@@ -6,7 +6,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { BereichFragen, StartFrage, UnternehmenFragen } from "../../components/EinrichtungFragen.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
-import { BEREICH_SCHRITTE } from "../../lib/bereiche.ts";
+import { BEREICH_SCHRITTE, nurGefragteAntworten } from "../../lib/bereiche.ts";
 import { type Antworten, antwortenAus, erneutDurchgehen, mitBereich, rueckfrageAenderungen, steuerangabenNach } from "../../lib/einrichtung.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { feldMitEigenemFehler } from "../../lib/use-submit-check.ts";
@@ -56,7 +56,7 @@ function EinrichtungPage() {
 
   function speichern() {
     void run(async () => {
-      const { orphanedDrafts } = await save({ data: antworten });
+      const { orphanedDrafts } = await save({ data: { ...antworten, bereiche: nurGefragteAntworten(antworten.bereiche, nachher.rechtsform) } });
       await router.invalidate();
       if (orphanedDrafts.length === 0) return router.navigate(ziel);
       setGespeichert(true);
@@ -123,7 +123,7 @@ function EinrichtungPage() {
             gruppen={BEREICH_SCHRITTE[schritt - 1]!.gruppen}
             bereiche={antworten.bereiche}
             setzen={(id, wert) => setzen("bereiche", mitBereich(antworten.bereiche, id, wert))}
-            einzelunternehmen={nachher.rechtsform === "einzelunternehmen"}
+            rechtsform={nachher.rechtsform}
           />
         )}
         <NoticeBanner notice={notice} />

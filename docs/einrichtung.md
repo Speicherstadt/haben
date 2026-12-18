@@ -106,7 +106,7 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in drei Schritten:
     - mit Steuerberatung deren Kontenrahmen;
     - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
 - **Verkauf:** ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt.
-- **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nur im Einzelunternehmen), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
+- **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nicht in GbR, GmbH und UG), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
 
 Nach Kontakten, Finanzamt, Fristen, Auswertungen, Buchungen, Konten, Archiv und bei GmbH und UG den Ausschüttungen fragt Haben nicht, die braucht fast jede Buchhaltung; du blendest sie nur unter [Einstellungen › Bereiche](#bereiche-ausblenden) aus.
 

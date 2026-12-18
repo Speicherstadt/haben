@@ -1,4 +1,5 @@
-import { NAV_GROUPS } from "./navigation.ts";
+import { isKapitalgesellschaft, type Rechtsform } from "@haben/core";
+import { NAV_GROUPS, navLinkSichtbar } from "./navigation.ts";
 
 /*
  * Einstellungen › Bereiche (#266). Ausblenden nimmt nur Menüpunkte aus Navigation und Schnellsuche und die Knöpfe, die
@@ -50,7 +51,7 @@ export const BEREICH_SCHRITTE: readonly { titel: string; gruppen: readonly Berei
  * Fragen der Einrichtung, je eine für mehrere Menüpunkte oder eine Funktion. Vor den einzelnen Menüpunkten
  * stand statt der Pfade die `id` der Frage in der Datenbank und in Exporten des Instanzwechsels; `ausblendungLesen`
  * übersetzt sie mit `ausblenden`. Deshalb die `id` nie umbenennen und `ausblenden` einer alten Frage nicht ändern; ein
- * weiterer Menüpunkt bekommt eine neue Frage. `nurEinzelunternehmen` wie am Menüpunkt (lib/navigation.ts).
+ * weiterer Menüpunkt bekommt eine neue Frage. Ob der Assistent fragt, folgt dem Menü (`bereichGefragt`).
  */
 export const BEREICHE = [
   {
@@ -92,7 +93,6 @@ export const BEREICHE = [
     frage: "Setzt du Pauschalen an, etwa für Homeoffice, Fahrten oder Verpflegung?",
     wirkung: "Im Menü: Pauschalen",
     ausblenden: ["/pauschalen"],
-    nurEinzelunternehmen: true,
   },
   {
     id: "anlagen",
@@ -115,7 +115,6 @@ export const BEREICHE = [
   frage: string;
   wirkung: string;
   ausblenden: readonly string[];
-  nurEinzelunternehmen?: true;
 }[];
 
 /**
@@ -126,6 +125,28 @@ export const BEREICHE = [
 export const NUR_IN_EINSTELLUNGEN = ["/kontakte", "/finanzamt", "/fristen", "/ausschuettungen", "/auswertungen", "/buchungen", "/konten", "/archiv"] as const;
 
 export type BereichId = (typeof BEREICHE)[number]["id"];
+
+const NAV_LINKS = new Map(NAV_GROUPS.flatMap((group) => group.links.map((link) => [link.to, link] as const)));
+
+/**
+ * Fragt der Assistent bei dieser Rechtsform nach dem Bereich? Wie die Navigation (navLinkSichtbar): nur, wenn es einen
+ * seiner Menüpunkte gibt, etwa keine Pauschalen in GbR, GmbH und UG. Bilanz und Mitarbeiter zählen nicht, Lohn steht
+ * auch ohne Mitarbeiter im Menü; eine Funktion ohne Menüpunkt gibt es immer.
+ */
+export function bereichGefragt(bereich: Pick<(typeof BEREICHE)[number], "ausblenden">, rechtsform: Rechtsform): boolean {
+  const kontext = { gesellschaft: isKapitalgesellschaft(rechtsform), gbr: rechtsform === "gbr", bilanz: true, hatMitarbeiter: true };
+  return bereich.ausblenden.some((schluessel) => {
+    const link = NAV_LINKS.get(schluessel);
+    return !link || navLinkSichtbar(link, kontext);
+  });
+}
+
+/** Nur die Antworten auf gestellte Fragen: Eine Antwort von vor einem Wechsel der Rechtsform in Schritt 1 gilt nicht */
+export function nurGefragteAntworten(bereiche: Partial<Record<BereichId, boolean>>, rechtsform: Rechtsform): Partial<Record<BereichId, boolean>> {
+  return Object.fromEntries(
+    BEREICHE.filter((bereich) => bereich.id in bereiche && bereichGefragt(bereich, rechtsform)).map((bereich) => [bereich.id, bereiche[bereich.id]]),
+  );
+}
 
 export const BEREICH_IDS = BEREICHE.map((b) => b.id) as [BereichId, ...BereichId[]];
 

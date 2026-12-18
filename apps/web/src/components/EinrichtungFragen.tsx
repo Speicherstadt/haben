@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
-import { BEREICHE, type BereichGruppe, type BereichId } from "../lib/bereiche.ts";
+import { BEREICHE, type BereichGruppe, type BereichId, bereichGefragt } from "../lib/bereiche.ts";
+import type { Rechtsform } from "@haben/core";
 import { type Antworten, rechtsformVon, SELBSTAENDIG, type Selbstaendig, type Stand } from "../lib/einrichtung.ts";
 import type { SettingsLocks } from "../server/modules/auswertungen/index.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -235,23 +236,23 @@ export function StartFrage({
 
 /**
  * Schritte nach „Dein Unternehmen“: die Fragen der Bereiche in `gruppen`, bei mehreren je ein Abschnitt mit Überschrift.
- * „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie, „weiß ich noch nicht“ lässt sie, wie sie sind. Fragen nur für
- * Einzelunternehmen fehlen, wenn die Antworten aus Schritt 1 eine andere Rechtsform ergeben; ihr Menüpunkt fehlt dann ohnehin.
+ * „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie, „weiß ich noch nicht“ lässt sie, wie sie sind. Gibt es die Menüpunkte
+ * bei der Rechtsform aus Schritt 1 nicht, fehlt die Frage (`bereichGefragt`), etwa die Pauschalen in der GmbH.
  */
 export function BereichFragen({
   gruppen,
   bereiche,
   setzen,
-  einzelunternehmen,
+  rechtsform,
 }: {
   gruppen: readonly BereichGruppe[];
   bereiche: Antworten["bereiche"];
   setzen: (id: BereichId, wert: boolean | null) => void;
-  einzelunternehmen: boolean;
+  rechtsform: Rechtsform;
 }) {
   const id = useId();
   const fragen = (gruppe: BereichGruppe) =>
-    BEREICHE.filter((bereich) => bereich.gruppe === gruppe && (einzelunternehmen || !("nurEinzelunternehmen" in bereich))).map((bereich) => (
+    BEREICHE.filter((bereich) => bereich.gruppe === gruppe && bereichGefragt(bereich, rechtsform)).map((bereich) => (
       <Frage
         key={bereich.id}
         frage={bereich.frage}

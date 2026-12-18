@@ -7,10 +7,11 @@ import {
   BEREICH_GRUPPEN,
   BEREICH_SCHRITTE,
   BEREICHE,
+  bereichGefragt,
   MENUEPUNKT_WIRKUNG,
   NUR_IN_EINSTELLUNGEN,
+  nurGefragteAntworten,
 } from "./bereiche.ts";
-import { NAV_GROUPS } from "./navigation.ts";
 
 describe("ausblendungLesen", () => {
   it("übersetzt die Fragen alter Stände in ihre Menüpunkte", () => {
@@ -71,11 +72,17 @@ describe("Fragen der Einrichtung und Einstellungen › Bereiche", () => {
     }
   });
 
-  it("eine Frage nur für Einzelunternehmen blendet nur Menüpunkte aus, die es nur dort gibt", () => {
-    const links = new Map(NAV_GROUPS.flatMap((g) => g.links.map((l) => [l.to, l] as const)));
-    for (const b of BEREICHE.filter((b) => "nurEinzelunternehmen" in b)) {
-      for (const s of b.ausblenden) expect(links.get(s)?.nurEinzelunternehmen).toBe(true);
-    }
+  it("fragt nach einem Bereich, wenn das Menü einen seiner Punkte bei der Rechtsform zeigt: Pauschalen auch beim e.K.", () => {
+    const pauschalen = BEREICHE.find((b) => b.id === "pauschalen")!;
+    for (const rechtsform of ["einzelunternehmen", "ek"] as const) expect(bereichGefragt(pauschalen, rechtsform), rechtsform).toBe(true);
+    for (const rechtsform of ["gbr", "gmbh", "ug"] as const) expect(bereichGefragt(pauschalen, rechtsform), rechtsform).toBe(false);
+    // Funktionen ohne Menüpunkt und Lohn (ohne Mitarbeiter da, dort entsteht der erste) gibt es immer
+    for (const b of BEREICHE.filter((b) => b.id !== "pauschalen")) expect(bereichGefragt(b, "gmbh"), b.id).toBe(true);
+  });
+
+  it("verwirft Antworten auf Fragen, die gerade nicht gestellt sind", () => {
+    expect(nurGefragteAntworten({ pauschalen: false, kasse: false }, "gmbh")).toEqual({ kasse: false });
+    expect(nurGefragteAntworten({ pauschalen: false, kasse: false }, "ek")).toEqual({ pauschalen: false, kasse: false });
   });
 
   it("jeder Abschnitt steht in genau einem Schritt, in der Reihenfolge der Abschnitte", () => {
