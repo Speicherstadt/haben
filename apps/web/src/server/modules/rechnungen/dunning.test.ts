@@ -85,7 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     expect(overdue).toMatchObject({ id: invoiceId, nextLevel: 1, waiting: false, lastDunning: null });
 
     const draft = await dunning.dunningDraft(invoiceId, "2026-10-15");
-    expect(draft).toMatchObject({ level: 1, dueDate: "2026-10-25", fee: 0, baseRate: 127 });
+    expect(draft).toMatchObject({ level: 1, dueDate: "2026-10-25", fees: { 1: 0, 2: 500, 3: 1_000 }, baseRate: 127 });
 
     const created = await dunning.createDunning(
       actor,
@@ -285,6 +285,24 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     const input = { invoiceId, level: 1 as const, dueDate: "2026-09-20", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
     await expect(dunning.createDunning(actor, input, "2026-09-10")).rejects.toThrow("noch nicht fällig");
     await expect(dunning.createDunning(actor, input, "2026-10-01")).rejects.toThrow("in der Zukunft");
+  });
+
+  it("lehnt die Verzugspauschale mit Zinsen für Verbraucher ab, im Entwurf wie beim Erstellen (§ 288 Abs. 5 BGB)", async () => {
+    const input = {
+      invoiceId,
+      level: 1 as const,
+      dueDate: "2026-10-25",
+      fee: 0,
+      flatFee: true,
+      interest: "verbraucher" as const,
+      intro: "Bitte zahlen.",
+      closing: "",
+    };
+    await expect(dunning.createDunning(actor, input, "2026-10-15")).rejects.toThrow("nur gegenüber Geschäftskunden");
+    await expect(dunning.dunningDraftPdf(input, "2026-10-15")).rejects.toThrow("nur gegenüber Geschäftskunden");
+    expect(await dunning.dunningsFor([invoiceId])).toEqual([]);
+    // Ohne Zinsen sagt die Eingabe nichts über den Kunden, die Pauschale bleibt möglich
+    expect(await dunning.createDunning(actor, { ...input, interest: null }, "2026-10-15")).toMatchObject({ flatFee: 4_000, interest: 0 });
   });
 
   describe("Vorschau", () => {
