@@ -30,7 +30,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Field } from "../../components/Field.tsx";
 import { Select } from "../../components/Select.tsx";
-import { ZEITRAEUME } from "../../components/Ledger.tsx";
+import { zeitraeume } from "../../components/Ledger.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { artZuCode, codeZuArt, laufendesJahr, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import { kasseDateiAdresse, kasseWahl, kasseZeitraumFelder, type KasseWahl } from "../../lib/kasse-auswahl.ts";
@@ -54,8 +54,6 @@ type Data = Awaited<ReturnType<typeof getCashBook>>;
 
 const KINDS = Object.keys(CASH_BOOKINGS) as CashBooking[];
 
-const ZEITRAUM_OPTIONEN = ZEITRAEUME.map(([value, label]) => ({ value, label }));
-
 /** Zeitraum und Jahr im Seitenkopf; die Pfeile blättern um den gewählten Zeitraum, auch über den Jahreswechsel */
 function ZeitraumImKopf({ jahr, art, beginnMonat }: KasseWahl & { beginnMonat: number }) {
   const navigate = useNavigate();
@@ -68,7 +66,7 @@ function ZeitraumImKopf({ jahr, art, beginnMonat }: KasseWahl & { beginnMonat: n
       <ZeitraumAuswahl
         label="Zeitraum"
         wert={art}
-        optionen={ZEITRAUM_OPTIONEN}
+        optionen={zeitraeume(jahr, beginnMonat)}
         onWahl={(zeitraum) => void navigate({ to: "/kasse", search: { jahr, zeitraum } })}
       />
       <JahrAuswahl

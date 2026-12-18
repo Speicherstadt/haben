@@ -19,7 +19,7 @@ import { BwaUnvollstaendig } from "../../components/BwaUnvollstaendig.tsx";
 import { BwaWarum } from "../../components/BwaWarum.tsx";
 import { Field } from "../../components/Field.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import { ZEITRAEUME } from "../../components/Ledger.tsx";
+import { zeitraeume } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { siehtSeite } from "../../lib/rollen.ts";
@@ -181,8 +181,6 @@ function AfaHinweis({ rolle }: { rolle: string }) {
   );
 }
 
-const ZEITRAUM_OPTIONEN = [...ZEITRAEUME.map(([value, label]) => ({ value, label })), { value: "frei", label: "Von–bis" }];
-
 /**
  * Zeitraum und Jahr im Seitenkopf (`Zeitraumwahl`), die Pfeile blättern um den gewählten Zeitraum, auch über den
  * Jahreswechsel; „Von–bis“ hat keine Pfeile, das Jahr ist dann gesperrt. Der Vergleich daneben steht wie sie ohne
@@ -223,7 +221,7 @@ function ZeitraumImKopf({
         <ZeitraumAuswahl
           label="Zeitraum"
           wert={art}
-          optionen={ZEITRAUM_OPTIONEN}
+          optionen={[...zeitraeume(jahr, beginnMonat), { value: "frei", label: "Von–bis" }]}
           onWahl={(wert) =>
             neu(
               wert === "frei"
