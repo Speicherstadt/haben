@@ -17,6 +17,7 @@ export {
   type InvoiceAttachment,
 } from "./attachments.ts";
 export { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
+export { attachDeliveryNoteToInvoice, deliveryNotesForInvoice, type InvoiceDeliveryNote } from "./invoice-delivery-notes.ts";
 export { addQuoteAttachment, listQuoteAttachments, loadQuoteAttachment, removeQuoteAttachment, type QuoteAttachment } from "./quote-attachments.ts";
 export {
   addQuoteDefaultAttachment,
