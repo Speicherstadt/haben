@@ -202,7 +202,8 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |
 | Versteuerung | Ist oder Soll, siehe unten |
 | Kleinunternehmer nach § 19 UStG | Haken setzen, wenn du die Kleinunternehmerregelung nutzt, siehe unten |
-| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung) |
+| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung). War eine GmbH oder UG schon vor der Eintragung nach außen tätig, der Tag der Beurkundung |
+| Beginn des Wirtschaftsjahres | Nur GmbH und UG: erster Monat des Wirtschaftsjahres, Vorgabe Januar; nur vor der ersten Buchung wählbar, siehe [Wirtschaftsjahr](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
 | Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG) | Haken nur, wenn alle Umsätze den Vorsteuerabzug ausschließen, siehe unten |
 
 Fehlt einer GmbH oder UG etwas davon, zeigt das Formular im Abschnitt **Handelsregister und Geschäftsführung** „Für Rechnungen und Geschäftsbriefe fehlt noch (§ 35a GmbHG): …“, etwa „Geschäftsführer fehlt“ oder bei „E. Mustermann“ den fehlenden ausgeschriebenen Vornamen.
@@ -264,10 +265,10 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | E-Bilanz an das Finanzamt | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#e-bilanz) | nein | [ja](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) |
 | [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
 
+**Wirtschaftsjahr.** Eine GmbH oder UG kann ein Wirtschaftsjahr haben, das nicht am 1. Januar beginnt (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG). Den ersten Monat wählst du in den Firmendaten unter **Beginn des Wirtschaftsjahres**, vor der ersten Buchung; danach ist er fest. Das Jahr heißt nach dem Kalenderjahr, in dem es endet: 01.10.2025 bis 30.09.2026 ist 2026, auf den Seiten „2025/26“. Abschluss, Saldenliste, BWA, Anlagen, Körperschaft- und Gewerbesteuer, E-Bilanz und DATEV-Export rechnen im Wirtschaftsjahr; Umsatzsteuer (§ 16 Abs. 1 Satz 2 UStG), Lohn, Nummernkreise und Archiv bleiben beim Kalenderjahr.
+
 > [!WARNING]
-> **Nur das Kalenderjahr als Wirtschaftsjahr:** Ein abweichendes Wirtschaftsjahr, wie es GmbH, UG und eingetragene Gewerbetreibende mit dem Finanzamt vereinbaren können (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG) oder Land- und Forstwirte haben (Nr. 1), unterstützt Haben nicht; Jahresabschluss, Hinterlegung, E-Bilanz, Körperschaft- und Gewerbesteuer und DATEV-Export wären dann falsch.
->
-> Freiberufler und nicht eingetragene Gewerbetreibende rechnen ohnehin im Kalenderjahr (§ 4a Abs. 1 Satz 1 und Satz 2 Nr. 3 EStG), die Umsatzsteuer immer (§ 16 Abs. 1 Satz 2 UStG).
+> Für ein kürzeres erstes Wirtschaftsjahr ab der Gründung (Rumpfwirtschaftsjahr) sind E-Bilanz, Körperschaft- und Gewerbesteuer noch nicht fertig. Eine spätere Umstellung des Wirtschaftsjahres braucht die Zustimmung des Finanzamts (§ 4a Abs. 1 Satz 2 Nr. 2 Satz 2 EStG) und geht in Haben noch nicht. Einzelunternehmen und GbR rechnen in Haben immer im Kalenderjahr, auch als eingetragene Gewerbetreibende oder Land- und Forstwirte (§ 4a Abs. 1 Satz 2 Nr. 1 und 3 EStG).
 
 Die Rechtsform lässt sich nur vor der ersten Buchung festlegen ([Sperren](#wann-sich-die-einstellungen-ändern-lassen)), ausgenommen der Wechsel Einzelunternehmen ↔ e.K.: Ein Wechsel des Rechtsträgers braucht eine eigene Buchhaltung.
 
@@ -444,7 +445,8 @@ Haben sperrt den Wechsel von Kontenrahmen und Versteuerung sowie das Einschalten
 
 | Einstellung | Gesperrt, wenn |
 | --- | --- |
-| Kontenrahmen | im laufenden Jahr gebucht wurde |
+| Kontenrahmen | im laufenden Jahr gebucht wurde; bei GmbH und UG ab der ersten Buchung |
+| Beginn des Wirtschaftsjahres (GmbH und UG) | es eine Buchung oder einen Jahresabschluss gibt |
 | Versteuerung (Ist oder Soll) | im laufenden Jahr gebucht wurde oder Rechnungen noch offen sind; ihre Umsatzsteuer würde sonst doppelt oder gar nicht angemeldet |
 | Kleinunternehmer einschalten | im laufenden Jahr gebucht wurde oder Vorsteuer auf ihre Umbuchung in dieses oder ein späteres Jahr wartet |
 | Kleinunternehmer ausschalten | nie; zum Tag der Regelbesteuerung siehe [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung) |

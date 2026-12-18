@@ -46,8 +46,10 @@ Sind alle Bestände übernommen, ist 9000 ausgeglichen.
 
 ## Jahresabschluss (GmbH und UG)
 
+Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, ohne Angabe der 31.12. ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)).
+
 > [!WARNING]
-> Haben rechnet jedes Geschäftsjahr als Kalenderjahr mit Stichtag 31.12. Für ein abweichendes Wirtschaftsjahr (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG) sind Abschluss, Hinterlegung, E-Bilanz und Steuern falsch ([Nur das Kalenderjahr als Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)).
+> Für ein kürzeres erstes Wirtschaftsjahr ab der Gründung (Rumpfwirtschaftsjahr) sind E-Bilanz, Körperschaft- und Gewerbesteuer noch nicht fertig.
 
 Unter **Buchhaltung › Jahresabschluss** zeigt Haben für eine GmbH oder UG Bilanz und Gewinn- und Verlustrechnung eines Jahres in der Form einer Kleinstkapitalgesellschaft (§ 267a HGB):
 
