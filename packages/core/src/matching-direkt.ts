@@ -301,7 +301,7 @@ export interface FreieSeite {
  */
 export function freieGegenbuchungFehler(a: FreieSeite, b: FreieSeite): string | null {
   if (a.bankAccountId === b.bankAccountId) return "Ein Geldtransit verbindet zwei verschiedene Konten.";
-  if (a.amount !== -b.amount) return "Die beiden Umsätze haben nicht denselben Betrag mit umgekehrtem Vorzeichen.";
+  if (a.amount === 0 || a.amount !== -b.amount) return "Die beiden Umsätze haben nicht denselben Betrag mit umgekehrtem Vorzeichen.";
   if (a.open !== a.amount || b.open !== b.amount) return "Beide Umsätze müssen noch ganz offen sein.";
   if (daysBetween(a.bookingDate, b.bookingDate) > 5) return "Die beiden Umsätze liegen mehr als fünf Tage auseinander.";
   if (!a.dienstleister && !b.dienstleister) return "Die freie Wahl gilt nur mit einem Zahlungsdienstleister; zwischen Bankkonten entscheidet das Gegenkonto.";

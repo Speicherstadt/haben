@@ -59,6 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Review #3441: freie Gegenbuchung, Randfälle"
     const b = await umsatz(fremd, "2026-04-10", 555_00);
     await sql`update bank_accounts set excluded_at = now() where id = ${fremd}`;
     expect((await bank.freieGegenbuchungen(a)).map((c) => c.id)).not.toContain(b);
+    expect(await bank.freieGegenbuchungen(b)).toEqual([]);
   });
 
   it("Konto ausgeschlossen: Buchen mit freier Wahl scheitert mit BankError statt Datenbankfehler", async () => {
@@ -79,5 +80,16 @@ describe.skipIf(!testDatabaseUrl)("Review #3441: freie Gegenbuchung, Randfälle"
     const ids = (await bank.freieGegenbuchungen(a)).map((c) => c.id);
     expect(ids).toContain(orig);
     expect(ids).not.toContain(kopie);
+  });
+
+  it("Als privat markierter Umsatz wird weder angeboten noch selbst vorgeschlagen", async () => {
+    const privat = (
+      await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Privatkonto', 'DE44500105175407324931', 'privat') returning id`
+    )[0]!.id;
+    const a = await umsatz(sonstige, "2026-06-10", -222_00);
+    const b = await umsatz(privat, "2026-06-10", 222_00);
+    await sql`insert into bank_private_marks (transaction_id) values (${b})`;
+    expect((await bank.freieGegenbuchungen(a)).map((c) => c.id)).not.toContain(b);
+    expect(await bank.freieGegenbuchungen(b)).toEqual([]);
   });
 });

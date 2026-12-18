@@ -275,6 +275,7 @@ describe("freieGegenbuchungFehler (#2094)", () => {
     expect(freieGegenbuchungFehler(seite(), gegen({ bankAccountId: "g" }))).toMatch(/verschiedene Konten/);
     expect(freieGegenbuchungFehler(seite(), gegen({ amount: 99_999, open: 99_999 }))).toMatch(/Betrag/);
     expect(freieGegenbuchungFehler(seite(), gegen({ amount: -100_000, open: -100_000 }))).toMatch(/Betrag/);
+    expect(freieGegenbuchungFehler(seite({ amount: 0, open: 0 }), gegen({ amount: 0, open: 0 }))).toMatch(/Betrag/);
     expect(freieGegenbuchungFehler(seite(), gegen({ bookingDate: "2026-02-11" }))).toMatch(/fünf Tage/);
     expect(freieGegenbuchungFehler(seite(), gegen({ open: 40_000 }))).toMatch(/ganz offen/);
     expect(freieGegenbuchungFehler(seite({ open: 0 }), gegen())).toMatch(/ganz offen/);

@@ -20,7 +20,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { bankDuplicateProposalEligibleSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
+import { bankDuplicateProposalEligibleSql, bankNotPrivateMarkedSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
 import { onLedger, PRIVAT_NICHT_BUCHBAR } from "./allocation.ts";
 import { lockTransactions } from "./payment-booking.ts";
 
@@ -118,7 +118,7 @@ export async function freieGegenbuchungen(transactionId: string): Promise<FreieG
     })
     .from(schema.bankTransactions)
     .innerJoin(schema.bankAccounts, eq(schema.bankTransactions.bankAccountId, schema.bankAccounts.id))
-    .where(eq(schema.bankTransactions.id, transactionId));
+    .where(and(eq(schema.bankTransactions.id, transactionId), isNull(schema.bankAccounts.excludedAt), bankNotPrivateMarkedSql));
   if (!self || self.open !== self.amount) return [];
   const rows = await db
     .select({
@@ -140,6 +140,7 @@ export async function freieGegenbuchungen(transactionId: string): Promise<FreieG
         sql`${schema.bankTransactions.bankAccountId} <> ${self.bankAccountId}`,
         eq(schema.bankTransactions.amount, -self.amount),
         isNull(schema.bankAccounts.excludedAt),
+        bankNotPrivateMarkedSql,
         sql`${schema.bankTransactions.bookingDate} between ${self.bookingDate}::date - 5 and ${self.bookingDate}::date + 5`,
         bankDuplicateProposalEligibleSql,
       ),
