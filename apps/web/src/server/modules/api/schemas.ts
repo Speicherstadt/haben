@@ -236,9 +236,7 @@ const draftApiFields = {
     .describe(
       "Abweichende Lieferanschrift: Empfänger (name), adresszusatz, strasse, plz, ort und land (ISO 3166-1, z. B. DE); im PDF im Kopfblock, in der E-Rechnung BT-70 und BG-15. null = wie die Anschrift des Kunden",
     ),
-  taxTreatment: draftFields.taxTreatment.describe(
-    "Umsatzsteuer der Rechnung; Vorgabe die des Kunden (taxTreatment am Kontakt, dann mit festem Satz für alle Positionen), sonst aus den Firmendaten",
-  ),
+  taxTreatment: draftFields.taxTreatment,
   exemptionReason: draftFields.exemptionReason,
   taxDetails: draftFields.taxDetails,
   priceMode: draftFields.priceMode.describe("Einzelpreise netto oder brutto inkl. USt"),
@@ -259,7 +257,17 @@ export const optional = <T extends Record<string, z.ZodType>>(shape: T) =>
   Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, value.optional()])) as { [K in keyof T]: z.ZodOptional<T[K]> };
 
 export const draftCreateSchema = z
-  .object({ ...optional(draftApiFields), lines: draftApiFields.lines, ...optional(referenceFields) })
+  .object({
+    ...optional(draftApiFields),
+    // Die Vorgabe vom Kunden gilt nur beim Anlegen (#2512)
+    taxTreatment: draftApiFields.taxTreatment
+      .optional()
+      .describe(
+        "Umsatzsteuer der Rechnung; ohne Angabe die des Kunden (taxTreatment am Kontakt, dann mit festem Satz für alle Positionen), sonst aus den Firmendaten",
+      ),
+    lines: draftApiFields.lines,
+    ...optional(referenceFields),
+  })
   .strict()
   .refine((d) => (d.externalSource === undefined) === (d.externalId === undefined), {
     message: "externalSource und externalId nur zusammen angeben",

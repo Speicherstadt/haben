@@ -160,6 +160,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "einstellungen-export.spec.ts",
       "handy-felder.spec.ts",
       "karten-handy.spec.ts",
+      "kontakt-umsatzsteuer.spec.ts",
       "listen-zeitraum.spec.ts",
       "zz-doku-screenshots.spec.ts",
     ],

@@ -1,4 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
+import { mitFestemSatz } from "@haben/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { InvoiceEditor } from "../../../components/InvoiceEditor.tsx";
@@ -36,6 +37,8 @@ function NewInvoicePage() {
           taxTreatment: abschlag.taxTreatment,
           taxDetails: abschlag.taxDetails,
           exemptionReason: abschlag.exemptionReason,
+          // Sätze zur Behandlung des Abschlags, nicht zur Vorgabe des Kunden (#2512)
+          lines: mitFestemSatz(draft.lines, abschlag.taxTreatment),
           priceMode: abschlag.priceMode,
           propertyRetention: abschlag.propertyRetention,
           groupedNumbering: abschlag.groupedNumbering,

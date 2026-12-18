@@ -22,7 +22,7 @@ import {
 import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
-import { gueltigesZahlungsziel, type InvoiceFormat, steuerBeiKundenwechsel } from "../lib/invoice.ts";
+import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -36,6 +36,7 @@ import { LinesCard } from "./LinesCard.tsx";
 import { SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
+import { useVorlageSteuer } from "./use-vorlage-steuer.ts";
 
 export type RecurringValues = {
   name: string;
@@ -103,20 +104,12 @@ export function RecurringForm({
 }) {
   const [v, setV] = useState<FormState>(() => formState(initial));
   const set = (patch: Partial<FormState>) => setV((prev) => ({ ...prev, ...patch }));
-  /**
-   * Umsatzsteuer selbst gewählt oder schon an der Vorlage (#2512): Dann bleibt sie beim Kundenwechsel; in einer neuen Vorlage
-   * folgt sie sonst der Vorgabe des Kunden wie im Rechnungseditor
-   */
-  const [steuerFest, setSteuerFest] = useState(initial.contactId !== "");
-  const setAbschnitte = (patch: Partial<FormState>) => {
-    if ("taxTreatment" in patch || "taxDetails" in patch || "exemptionReason" in patch) setSteuerFest(true);
-    set(patch);
-  };
   /** Getippter Name, wenn der Dialog für einen neuen Kunden offen ist; null = geschlossen */
   const [newContactName, setNewContactName] = useState<string | null>(null);
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
   // § 35a EStG (#712), dieselbe Regel wie im Rechnungseditor
   const [arbeitskosten, setArbeitskosten] = useArbeitskostenSchalter(lines, setLines);
+  const { setAbschnitte, chooseContact } = useVorlageSteuer({ gespeichert: initial.contactId !== "", contacts, kleinunternehmer, v, set, setLines });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
   const treatment = TAX_TREATMENTS[v.taxTreatment];
@@ -136,14 +129,6 @@ export function RecurringForm({
   const period = schedule?.period ?? null;
   const reference = schedule && !fehler.term ? (period ?? { from: v.nextDate, to: v.nextDate }) : null;
   const sum = parsed.reduce((s, l) => s + (l.valid ? lineAmount(l.quantity, l.unitPrice) : 0), 0);
-
-  function chooseContact(contactId: string, chosen: Partial<KontaktSteuer> | undefined = contacts.find((c) => c.id === contactId)) {
-    if (contactId !== v.contactId && !steuerFest) {
-      const { lines: neu, ...steuer } = steuerBeiKundenwechsel(chosen, kleinunternehmer, v.taxTreatment, lines);
-      set({ contactId, ...steuer });
-      setLines(neu);
-    } else set({ contactId });
-  }
 
   function submit(event: FormEvent) {
     event.preventDefault();

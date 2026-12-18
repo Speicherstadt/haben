@@ -112,7 +112,8 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setTaxTreatment(neu.taxTreatment);
     setTaxDetails(neu.taxDetails);
     setExemptionReason(neu.exemptionReason);
-    setLines(neu.lines);
+    // Auf den neuesten Stand: setLanguage hat die Positionen eben erst übersetzt (#2150)
+    setLines((prev) => steuerBeiKundenwechsel(chosen, kleinunternehmer, taxTreatment, prev).lines);
   }
 
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */

@@ -162,21 +162,7 @@ export function ContactWeitereAngaben({
           )}
         </Field>
         <LeitwegIdFeld value={leitwegId} onChange={setLeitwegId} />
-        {/* Die Nummer, unter der uns der Kunde führt (#711); nicht die Lieferantennummer unter „Allgemein“, die meint die Gegenrichtung */}
-        <Field
-          label="Unsere Lieferantennummer bei diesem Kunden"
-          hint="Vom Kunden vergeben. Steht im Kopf der Rechnung und in der E-Rechnung als Verkäuferkennung (BT-29)."
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="unsereLieferantennummer"
-              value={unsereLieferantennummer}
-              onChange={(e) => setUnsereLieferantennummer(e.target.value)}
-              placeholder="optional"
-            />
-          )}
-        </Field>
+        <UnsereLieferantennummerFeld value={unsereLieferantennummer} onChange={setUnsereLieferantennummer} />
         {kleinunternehmer !== undefined && <ContactSteuerVorgabe value={steuer} onChange={setSteuer} kleinunternehmer={kleinunternehmer} />}
         <Field label="Standardformat für Rechnungen">
           {(control) => (
@@ -236,6 +222,18 @@ function LeitwegIdFeld({ value, onChange }: { value: string; onChange: (value: s
           autoCapitalize="off"
         />
       )}
+    </Field>
+  );
+}
+
+/** Die Nummer, unter der uns der Kunde führt (#711); nicht die Lieferantennummer unter „Allgemein“, die meint die Gegenrichtung */
+function UnsereLieferantennummerFeld({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <Field
+      label="Unsere Lieferantennummer bei diesem Kunden"
+      hint="Vom Kunden vergeben. Steht im Kopf der Rechnung und in der E-Rechnung als Verkäuferkennung (BT-29)."
+    >
+      {(control) => <input {...control} name="unsereLieferantennummer" value={value} onChange={(e) => onChange(e.target.value)} placeholder="optional" />}
     </Field>
   );
 }
