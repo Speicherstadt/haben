@@ -161,6 +161,7 @@ Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht da
     ```
 
     Zum Einschalten entfällt die erste Zeile. Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu. Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen; dann startet Haben nicht, bis du sie aus dem Backup ersetzt hast.
+
 4. Haben starten: `docker compose up -d app`.
 
 Alte Fassungen bleiben, wo sie schon liegen: im Backup und in Versionen eines Buckets, bis deren Aufbewahrung endet. Ist ein alter Schlüssel oder Klartext in fremde Hände geraten, hilft nur ein neues Backup-Repository.
