@@ -30,8 +30,9 @@ else
   belegschluessel="${STORAGE_ENCRYPTION_KEY:-}"
 fi
 
-# Die 32 Byte des Schlüssels auf stdout
-schluessel_bytes() { printf '%s' "$belegschluessel" | base64 -d 2> /dev/null; }
+# Die 32 Byte des Schlüssels auf stdout. Die App nimmt ihn auch als base64url und ohne „=“ am Ende (parseKey in
+# packages/secrets/src/key.ts), base64 -d kennt nur das Standardalphabet.
+schluessel_bytes() { printf '%s=' "${belegschluessel%=}" | tr -- '-_' '+/' | base64 -d 2> /dev/null; }
 
 # HMAC-SHA256 über stdin mit dem Schlüssel $1 in Hex, Ergebnis in Hex
 hmac() { openssl mac -digest SHA256 -macopt "hexkey:$1" -binary HMAC | od -An -v -tx1 | tr -d ' \n'; }
