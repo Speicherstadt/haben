@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/belege/teilen")({
         if (!user) return seeOther("/login");
         if (!darf(user.role, "inhaber")) return new Response("Nur für den Inhaber", { status: 403 });
         const form = await request.formData();
-        const ids = await verweiseAufloesen(user.id, form);
+        const uploads = await verweiseAufloesen(user.id, form);
         try {
           // Mehrere liest erst belegAnlegen, eine nach der anderen (formDateien)
           const files = formDateien(form, "files").slice(0, 20);
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/api/belege/teilen")({
           const target = files.length === 1 && last ? `/belege/${last}` : "/belege";
           return seeOther(target);
         } finally {
-          await uploadsEntfernen(ids);
+          await uploadsEntfernen(uploads);
         }
       },
     },
