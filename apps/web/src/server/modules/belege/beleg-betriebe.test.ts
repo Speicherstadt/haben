@@ -435,6 +435,51 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
   }, 30_000);
 
+  it("Hardware der Photovoltaik zu 95 % privat neben Telefon der Lehrtätigkeit im selben Satz bleibt buchbar (Gegenprobe)", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    // Hardware 100,00 € netto (119,00 € brutto), davon 113,05 € brutto privat: unter 10 % betrieblicher Nutzung entfällt die
+    // Vorsteuer des ganzen Gegenstands (§ 15 Abs. 1 Satz 2 UStG). Das Telefon der Lehrtätigkeit (ohne Abzug) verliert keine Vorsteuer.
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, Math.floor(fileSeq / 256), 85]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `hardware-${fileSeq}.jpg` });
+    const position = (category: "hardware" | "telefon" | "privatentnahme", net: number, extra: { kost1Id?: string; tax?: number; parentId?: number }) => ({
+      category,
+      ownAccountId: null,
+      kost1Id: extra.kost1Id ?? null,
+      kost2Id: null,
+      taxRate: 1900 as const,
+      net,
+      tax: extra.tax ?? null,
+      description: "",
+      parentId: extra.parentId ?? null,
+    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Beispiel Technik GmbH",
+        supplierUstId: "",
+        invoiceNumber: `H-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        payment: "bank",
+        note: "",
+        vorsteuerAnteil: null,
+        reverseCharge: null,
+        amounts: [{ taxRate: 1900, net: 14_000, tax: 2_660 }],
+        positions: [
+          position("hardware", 500, { kost1Id: kosten.pvKost }),
+          position("telefon", 4_000, { kost1Id: kosten.lehreKost }),
+          position("privatentnahme", 9_500, { tax: 1_805, parentId: 1 }),
+        ],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document.status).toBe("gebucht");
+    expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
+  }, 30_000);
+
   it("Duplikat eines Belegs nur der Lehrtätigkeit übernimmt den Anteil 0 nicht: er kommt vom Betrieb", async () => {
     await reset("SKR04", "soll");
     const kosten = await zweiBetriebe();
@@ -477,6 +522,19 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
       text: "Einen abweichenden Vorsteueranteil gibt es nur, wenn alle Positionen zum selben Betrieb gehören",
       feld: "vorsteuerAnteil",
     });
+  });
+
+  it("die Buchungsreife der Seite sperrt das Geschenk der Photovoltaik neben Telefon der Lehrtätigkeit nicht, wie das Buchen (Gegenprobe)", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten, { geschenkPv: true });
+    const geladen = (await documents.getDocument(id))!;
+    const stammdaten = await import("../stammdaten/index.ts");
+    const firma = await stammdaten.loadCompany();
+    const { db } = await import("../../db/index.ts");
+    const betriebe = await belege.betriebeDerPositionen(db, geladen.positionen, firma);
+    const hinweise = belege.pageBookingIssues(geladen.document, geladen.amounts, "2026-09-16", geladen.positionen, { ...firma, betriebe });
+    expect(hinweise).toEqual([]);
   });
 
   it("ein Satz zu 0 % in zwei Betrieben ist kein gemischter Abzug: ein Beitrag für das Folgejahr bleibt buchbar", async () => {
