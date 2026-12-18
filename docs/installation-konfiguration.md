@@ -144,26 +144,44 @@ Datenbank und Belege gehören ins Backup, denn sie unterliegen der [Aufbewahrung
 
 ### Belegdateien verschlüsseln
 
-Mit `STORAGE_ENCRYPTION_KEY` verschlüsselt Haben jede Belegdatei, bevor sie ins Volume geht, auch die Teile unfertiger Uploads. Ein Abzug des Volumes oder ein Zugriff des Hosters zeigt dann weder Inhalte noch Dateinamen, die auf einen Beleg schließen lassen. Eigene [Belegvorlagen](belegvorlagen.md) im Ordner `vorlagen` bleiben unverschlüsselt. Ab Werk ist die Verschlüsselung aus.
+Mit `STORAGE_ENCRYPTION_KEY` verschlüsselt Haben jede Belegdatei, bevor sie ins Volume `haben-belege` geht, auch die Teile unfertiger Uploads. Ein Abzug dieses Volumes zeigt dann weder Inhalte noch Dateinamen, die auf einen Beleg schließen lassen. Unverschlüsselt bleiben eigene [Belegvorlagen](belegvorlagen.md) im Ordner `vorlagen` und die Datenbank mit den erfassten Angaben, dem Text der Belege für die Suche und den Rechnungen als XML. Ab Werk ist die Verschlüsselung aus.
 
 > [!IMPORTANT]
-> Ohne `STORAGE_ENCRYPTION_KEY` lässt sich kein verschlüsselter Beleg mehr lesen, auch nicht aus dem Backup. Sichere den Schlüssel wie `HABEN_ENCRYPTION_KEY` getrennt vom Server ([Backup](installation-backup.md#backup-und-wiederherstellen)).
+> Ohne `STORAGE_ENCRYPTION_KEY` lässt sich kein verschlüsselter Beleg mehr lesen, auch nicht aus dem Backup. Sichere den Schlüssel wie `HABEN_ENCRYPTION_KEY` getrennt vom Server ([Backup](installation-backup.md#backup-und-wiederherstellen)). Nach einem Wechsel oder dem Ausschalten bewahrst du auch den bisherigen auf, solange es Backups von vorher gibt: Nur mit ihm lassen sich deren Belege einspielen.
 
-Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Den Schlüssel braucht auch das Backup: Der [Test-Restore](installation-backup.md#test-restore) entschlüsselt damit die Stichprobe der Belege. Bei Compose steht er in der `.env`, und `compose.yml` gibt ihn beiden Diensten. Bei den Quadlets kommt er als Podman-Secret `haben-storage-key`, mit den vorbereiteten Zeilen in `haben-app.container` und `haben-backup.container`. Die Vorlagen für Synology, TrueNAS, Unraid und Coolify reichen ihn noch nicht durch.
+Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht dazu, startet Haben nicht und nennt den Befehl. Den Schlüssel braucht auch das Backup, denn der [Test-Restore](installation-backup.md#test-restore) entschlüsselt damit die Stichprobe der Belege:
+
+- **Compose:** Er steht in der `.env`, `compose.yml` gibt ihn App und Backup.
+- **Quadlets:** Er kommt als Podman-Secret `haben-storage-key`, mit den vorbereiteten Zeilen in `haben-app.container` und `haben-backup.container`.
+- Die Vorlagen für Synology, TrueNAS, Unraid und Coolify reichen ihn noch nicht durch.
 
 Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann gibt es nichts umzustellen. Sonst wird bei angehaltener App umgestellt:
 
-1. Haben anhalten: `docker compose stop app`.
-2. `STORAGE_ENCRYPTION_KEY` setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten).
-3. Den Bestand umstellen. Beim Ausschalten und beim Wechsel braucht der Lauf den bisherigen Schlüssel als `STORAGE_ENCRYPTION_KEY_ALT`; `read -rs` hält ihn aus der Shell-History:
+1. Haben anhalten: `docker compose stop app` bzw. `systemctl --user stop haben-app`.
+2. Den Schlüssel setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten); den bisherigen brauchst du im nächsten Schritt.
+    - Compose: `STORAGE_ENCRYPTION_KEY` in der `.env`.
+    - Quadlets: Das Secret anlegen mit `openssl rand -base64 32 | tr -d '\n' | podman secret create haben-storage-key -`, beim Wechsel vorher den alten Wert mit `podman secret inspect --showsecret haben-storage-key` auslesen und das Secret mit `podman secret rm` entfernen. Dann die beiden `Secret=`-Zeilen für `haben-storage-key` ein- oder auskommentieren und `systemctl --user daemon-reload`.
+3. Den Bestand umstellen. Beim Ausschalten und beim Wechsel braucht der Lauf den bisherigen Schlüssel als `STORAGE_ENCRYPTION_KEY_ALT`; `read -rs` hält ihn aus der Shell-History. Zum Einschalten entfallen die erste Zeile und `-e STORAGE_ENCRYPTION_KEY_ALT`.
 
     ```bash
     read -rs STORAGE_ENCRYPTION_KEY_ALT && export STORAGE_ENCRYPTION_KEY_ALT
     docker compose run --rm -e STORAGE_ENCRYPTION_KEY_ALT --entrypoint haben app dateien-umstellen
     ```
 
-    Zum Einschalten entfällt die erste Zeile. Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu. Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen; dann startet Haben nicht, bis du sie aus dem Backup ersetzt hast.
+    Mit den Quadlets statt der zweiten Zeile, beim Ausschalten ohne die Zeile mit `haben-storage-key`:
 
-4. Haben starten: `docker compose up -d`. Das startet auch das Backup mit dem neuen Schlüssel.
+    ```bash
+    podman run --rm --network haben --env-file ~/.config/haben/haben.env \
+      --secret haben-database-url,type=env,target=DATABASE_URL \
+      --secret haben-auth-secret,type=env,target=BETTER_AUTH_SECRET \
+      --secret haben-encryption-key,type=env,target=HABEN_ENCRYPTION_KEY \
+      --secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY \
+      -e STORAGE_ENCRYPTION_KEY_ALT -v haben-belege:/var/lib/haben/belege \
+      --entrypoint haben docker.io/tristanteu/haben:latest dateien-umstellen
+    ```
 
-Alte Fassungen bleiben, wo sie schon liegen: im Backup und in Versionen eines Buckets, bis deren Aufbewahrung endet. Ist ein alter Schlüssel oder Klartext in fremde Hände geraten, hilft nur ein neues Backup-Repository.
+    Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu. Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen: Ersetze sie aus dem Backup und rufe den Befehl noch einmal auf, vorher startet Haben nicht.
+
+4. Haben starten: `docker compose up -d` bzw. `systemctl --user start haben-app`. Das Backup läuft danach mit dem neuen Schlüssel.
+
+Alte Fassungen bleiben in den Backups, bis deren Aufbewahrung endet. Ist ein alter Schlüssel oder Klartext in fremde Hände geraten, hilft nur ein neues Backup-Repository.

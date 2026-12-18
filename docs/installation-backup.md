@@ -31,7 +31,7 @@ Ergebnis und Ziel stehen unter **Einstellungen › Prüfung und Betrieb** und in
 > Sichere diese Werte getrennt vom Server, zum Beispiel im Passwortmanager, und verwende sie beim Wiederherstellen unverändert:
 >
 > - `HABEN_ENCRYPTION_KEY` (Compose: `ENCRYPTION_KEY`, Quadlet-Secret: `haben-encryption-key`): Ohne ihn sind ELSTER-Zertifikat, PIN, Mail-Zugänge, Bankabruf, die Schlüssel für Lexoffice und sevDesk und der in den Einstellungen hinterlegte Schlüssel der KI-Auslesung im Backup nicht lesbar; den Schlüssel trägst du dann neu ein.
-> - `STORAGE_ENCRYPTION_KEY`, falls gesetzt ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)): Ohne ihn sind alle Belege verloren, auch im Backup.
+> - `STORAGE_ENCRYPTION_KEY` (Quadlet-Secret: `haben-storage-key`), falls gesetzt ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)): Ohne ihn sind alle Belege verloren, auch im Backup. Nach einem Wechsel auch den bisherigen, solange es Backups von vorher gibt.
 > - `BETTER_AUTH_SECRET` (Compose: `AUTH_SECRET`, Quadlet-Secret: `haben-auth-secret`): Ohne ihn sind Authenticator-Schlüssel und Wiederherstellungscodes nicht lesbar; die Passwort-Anmeldung mit aktiviertem Authenticator scheitert. Ein vorhandener Passkey bleibt nutzbar.
 > - `RESTIC_PASSWORD` (Quadlet-Secret: `haben-restic-password`): Ohne dieses Passwort lässt sich das Backup nicht öffnen.
 
@@ -228,7 +228,7 @@ Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup
 
 `RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch. Das Ergebnis steht in der App.
 
-Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest` und `/belege` nur lesend.
+Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest`, `/belege` nur lesend und bei verschlüsselten Belegen `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY`.
 
 ### Wiederherstellen
 
@@ -261,7 +261,7 @@ Danach meldest du dich an und prüfst Stichproben, etwa die letzte Rechnung, den
 
 Auf einem frischen System:
 
-1. Haben wie bei der [Installation](installation.md) einrichten, mit denselben Werten für `HABEN_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, das Passwort des Backups und `RESTIC_REPOSITORY`.
+1. Haben wie bei der [Installation](installation.md) einrichten, mit denselben Werten für `HABEN_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, `STORAGE_ENCRYPTION_KEY` (falls gesetzt), das Passwort des Backups und `RESTIC_REPOSITORY`.
 2. Nur die Datenbank starten (`docker compose up -d db` bzw. `systemctl --user start haben-db`).
 3. Die App-Rolle aus [Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) anlegen; der Dump enthält keine Rollen. Ihr Passwort darf neu sein, wenn `DATABASE_URL` dazu passt.
 4. Den Stand wie oben wiederherstellen und die App starten.
