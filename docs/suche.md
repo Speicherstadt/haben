@@ -50,6 +50,8 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 
 **Positionen und Texte** (nach dem Semikolon in der Tabelle) durchsucht Haben ab drei Zeichen, nicht bei einem Datum oder einem Betrag mit Cent, € oder EUR; eine Zahl wie `1190` sucht auch in Artikelnummern. In Positionen, Texten und Notiz passt auch ein Teil eines Worts: „Objekt Nord“ findet „Objekt Nordflügel“. Passt nur eine solche Stelle, zeigt der Treffer in der Schnellsuche sie, etwa „Position: Wartung Objekt Nord“. Die Listen der Rechnungen, Angebote und Belege suchen dort genauso.
 
+**Lieferant, Nummer und Dateiname** vergleicht die Suche bei Belegen nur über Buchstaben und Ziffern, klein und ohne Akzent: Punkt, Bindestrich, Leerzeichen, Schrägstrich und jedes andere Zeichen zählen nicht, „ABC“ findet „A.B.C. Energie GmbH“, „NL1“ findet „NL-1“, „Strasse“ findet „Straße“. Treffen diese Felder oder der Betrag, bleiben die Treffer aus Notiz, Positionen und PDF außen vor; erst wenn dort nichts passt, sucht Haben in diesen Texten weiter. So zeigt „Energie“ die Belege des Energieversorgers und nicht jeden, in dessen PDF das Wort vorkommt. Das gilt in der Schnellsuche und in der Belegliste.
+
 **Text im PDF** von Belegen, übernommenen Rechnungen und dem Umzugsarchiv findet die Suche über Wortanfänge in beliebiger Reihenfolge: „Lindenhof Hausmeister“ findet „Hausmeisterdienst Lindenhof“, „meisterdienst“ nicht. Scans ohne Textebene und Fotos findest du nur über ihre Felder.
 
 ## Aktionen
