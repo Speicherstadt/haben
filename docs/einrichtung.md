@@ -105,7 +105,10 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in drei Schritten:
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
     - mit Steuerberatung deren Kontenrahmen;
     - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
-- **Verkauf** sowie **Ausgaben, Geld und Personal**: ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt, feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nur im Einzelunternehmen), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast. Kontakte, Finanzamt, Fristen, Ausschüttungen, Auswertungen, Buchungen, Konten und Archiv braucht fast jede Buchhaltung; sie blendest du nur unter [Einstellungen › Bereiche](#bereiche-ausblenden) aus.
+- **Verkauf:** ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt.
+- **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nur im Einzelunternehmen), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
+
+Nach Kontakten, Finanzamt, Fristen, Auswertungen, Buchungen, Konten, Archiv und bei GmbH und UG den Ausschüttungen fragt Haben nicht, die braucht fast jede Buchhaltung; du blendest sie nur unter [Einstellungen › Bereiche](#bereiche-ausblenden) aus.
 
 Die Antworten schreiben die [Firmendaten](#firmendaten) und den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ab Januar des laufenden Jahres, mit denselben [Sperren](#wann-sich-die-einstellungen-ändern-lassen) wie dort.
 
