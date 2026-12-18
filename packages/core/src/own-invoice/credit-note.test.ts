@@ -93,6 +93,23 @@ describe("erhaltene Gutschrift erkennen", () => {
     expect(detectCreditNote({ lines, gross: 10_000, issuerIsContact: true }, company).level).toBe("keine");
   });
 
+  it("hält unsere eigene Gutschrift an einen Kunden nicht für eine erhaltene", () => {
+    const lines = [
+      line("Musterdesign Weber · Königstraße 1 · 70173 Stuttgart", 0.08),
+      line("Kunde AG", 0.19),
+      line("Hauptstraße 5", 0.21),
+      line("10115 Berlin", 0.23),
+      line("Gutschrift Nr. G-2026-001", 0.3),
+      line("Gestaltung Flyer -595,00 EUR", 0.5),
+      line("USt-IdNr. DE 811 907 980 · St.-Nr. 99/815/08150", 0.9),
+    ];
+    expect(detectCreditNote({ lines, gross: 59_500 }, company).level).toBe("keine");
+  });
+
+  it("erkennt einen Typ 389 auch mit Rechnungsbezug als Gutschrift", () => {
+    expect(detectCreditNote({ typeCode: "389", correctsInvoice: true, gross: 1073 }, company).level).toBe("sicher");
+  });
+
   it("wertet einen negativen Betrag als Gutschrift an uns", () => {
     expect(detectCreditNote({ lines: gutschriftLayout, gross: -1073, issuerIsContact: true }, company).level).toBe("keine");
   });

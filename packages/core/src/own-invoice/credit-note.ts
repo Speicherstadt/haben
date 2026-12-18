@@ -1,6 +1,7 @@
+import { mentionsOwnName } from "./company-match.ts";
 import { signal } from "./signal.ts";
 import { normalizeText } from "./terms.ts";
-import { steuernummerInTextRule, ustIdInTextRule } from "./text-rules.ts";
+import { HEADER_TO, steuernummerInTextRule, ustIdInTextRule } from "./text-rules.ts";
 import type { OwnCompany, OwnInvoiceSignal, OwnInvoiceVerdict, TextLine } from "./types.ts";
 import { verdictOf } from "./verdict.ts";
 
@@ -67,6 +68,16 @@ export function detectCreditNote(input: CreditNoteInput, company: OwnCompany): O
   // Das Wort ist Pflichtangabe, 389 die maschinenlesbare Fassung: Ohne beides keine Gutschrift, auch nicht „vermutlich“
   if (!typ && !titel) return { level: "keine", confidence: 0, signals };
 
+  // Unsere eigene Gutschrift an einen Kunden trägt unseren Briefkopf oder unsere Absenderzeile; dann ist sie keine
+  // erhaltene. Eine erhaltene nennt uns nur als Leistenden, etwa im Anschriftfeld oder im Informationsblock.
+  const eigenerBriefkopf = (input.lines ?? []).some(
+    (line) =>
+      line.page === 1 &&
+      mentionsOwnName(company, line.text) &&
+      (line.top < HEADER_TO || (line.top < 0.32 && company.plz.length >= 4 && line.text.includes(company.plz))),
+  );
+  if (eigenerBriefkopf) return { level: "keine", confidence: 0, signals };
+
   if (input.lines) {
     // Eine Kennung, ausdrücklich als Angabe des Empfängers beschriftet, spricht dagegen; der Rückfall „steht im Rumpf“
     // (0,3) ist bei einer Gutschrift normal und zählt hier nicht
@@ -77,7 +88,7 @@ export function detectCreditNote(input: CreditNoteInput, company: OwnCompany): O
   if (input.issuerIsContact) signals.push(signal("aussteller-ist-kontakt", "own", 0.4, "Der Aussteller steht als Kontakt in Haben."));
   if (input.isCreditNote)
     signals.push(signal("storno", "foreign", 0.95, "Die E-Rechnung ist ein Storno oder eine Rechnungskorrektur (Typ 381/384), keine Gutschrift an dich."));
-  if (input.correctsInvoice)
+  if (input.correctsInvoice && !typ)
     signals.push(signal("bezug-auf-rechnung", "foreign", 0.9, "Der Beleg nennt eine vorausgehende Rechnung; das ist ein Storno oder eine Korrektur."));
   if (stornoImTitel(input.lines)) signals.push(signal("storno-im-titel", "foreign", 0.9, "Der Titel nennt „Storno“ oder „Rechnungskorrektur“."));
   if ((input.gross ?? 0) < 0) signals.push(signal("negativer-betrag", "foreign", 0.8, "Der Betrag steht negativ; eine Gutschrift an dich trägt ihn positiv."));
