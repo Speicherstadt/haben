@@ -4,6 +4,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { belegVerschluesselung, speicherSchluessel } from "../../apps/web/src/server/storage-verschluesselung.ts";
 import { testDatabaseUrl } from "../../apps/web/src/server/test-db.ts";
 import { dumpAblegen, neuerStand, pruefen, type Stand, zusammenfassung } from "./test-pruefen.ts";
 
@@ -112,13 +113,25 @@ describe.skipIf(!testDatabaseUrl)("Test-Restore mit verschlüsselten Belegdateie
     expect(zusammenfassung(lauf)).toBe("1 Tabellen, 2 Dateien");
   });
 
-  it("Angriff: eine im Snapshot veränderte verschlüsselte Datei fällt mit ihrer Prüfsumme auf", async () => {
+  it("Angriff: eine im Snapshot veränderte verschlüsselte Datei meldet der Test-Restore als beschädigt", async () => {
     const s = await standMitBelegen(SCHLUESSEL);
     for (const pfad of dateien(s)) {
       const datei = join(s.snapshot, "belege", pfad);
       const inhalt = readFileSync(datei);
       inhalt[inhalt.length - 1] ^= 0x01;
       writeFileSync(datei, inhalt);
+    }
+
+    const lauf = pruefen(s, { STORAGE_ENCRYPTION_KEY: SCHLUESSEL });
+    expect(lauf.status).not.toBe(0);
+    expect(lauf.stderr).toContain("ist beschädigt");
+  });
+
+  it("Angriff: ein anderer Klartext mit gültigem Tag unter dem Namen einer Datei fällt mit seiner Prüfsumme auf", async () => {
+    const s = await standMitBelegen(SCHLUESSEL);
+    const verschluesselung = belegVerschluesselung(speicherSchluessel(SCHLUESSEL)!);
+    for (const pfad of dateien(s)) {
+      writeFileSync(join(s.snapshot, "belege", pfad), verschluesselung.verschluesseln(Buffer.from("%PDF-1.7 untergeschoben"), pfad));
     }
 
     const lauf = pruefen(s, { STORAGE_ENCRYPTION_KEY: SCHLUESSEL });
