@@ -10,7 +10,7 @@ import { BANK_WECHSEL_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
 import { BestaetigenLeiste, useBestaetigen, useLeertasteMarkiert, VorschlagText, ZeilenMarkierung } from "../../components/BankBestaetigen.tsx";
 import { BankSortierKopf } from "../../components/BankSortierKopf.tsx";
-import { type Data, nextOpenAfter, umsatzGrenzeText } from "./-bank-daten.ts";
+import { type Data, nextOpenAfter, umsatzGrenzeText, zuordnungsOptionen } from "./-bank-daten.ts";
 import { Fortschritt, LeereListe } from "./-bank-fortschritt.tsx";
 import { AllocationPanel } from "./-bank-zuordnung.tsx";
 import { useFintsZustand } from "../../components/FintsAbruf.tsx";
@@ -283,17 +283,6 @@ function useRestHoehe(ref: RefObject<HTMLDivElement | null>) {
       window.removeEventListener("resize", messen);
     };
   }, [ref]);
-}
-
-function zuordnungsOptionen(data: Data) {
-  const { directKinds, steuerarten, steuerPosten, loans, loanParts, kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre } = data;
-  return {
-    directKinds,
-    steuerOptionen: { steuerarten, steuerPosten },
-    darlehenOptionen: { loans, loanParts },
-    ueberzahlungOptionen: { angeboten: data.ueberzahlungAngeboten, offen: data.ueberzahlungen },
-    kategorieOptionen: { kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre },
-  };
 }
 
 /** Umsätze links mit Filter, Suche und Stand des Abrufs, Zuordnung rechts */
