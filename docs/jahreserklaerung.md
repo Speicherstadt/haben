@@ -99,7 +99,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Geschenke an Geschäftspartner (bis 50 €) | Geschenke (beschränkt abziehbar, Spalte „abziehbar“) |
 | Geschenke an Geschäftspartner (über 50 €, nicht abziehbar) | Geschenke, Spalte „nicht abziehbar“ (Kz 164), brutto mit der Umsatzsteuer; mindert den Gewinn nicht |
 | Bewirtung von Geschäftspartnern | Bewirtungsaufwendungen: 70 % „abziehbar“, 30 % „nicht abziehbar“. Die Vorsteuer bleibt voll abziehbar. |
-| Wareneinkauf (Handelsware) | Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten |
+| Wareneinkauf (Handelsware), Bezugsnebenkosten | Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten |
 | Fremdleistungen | Bezogene Fremdleistungen |
 | Lohn, Lohnsteuer und SV-Beiträge aus dem Bankabgleich ([Lohn](lohn.md#buchung)) | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge). Lohnzahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis (§ 11 Abs. 2 Satz 2 EStG) |
 | Kontoführung und Gebühren, Sonstiger Aufwand, Sonstiger Betriebsbedarf, Entsorgung | Übrige Betriebsausgaben |
@@ -134,7 +134,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 
 **Erstattete Umsatzsteuer überwiegt:** Wurde im Jahr mehr Umsatzsteuer erstattet als gezahlt, weist die Anlage EÜR den Betrag ohne Vorzeichen als Betriebseinnahme in der Zeile der erstatteten Umsatzsteuer aus, umgekehrt als Betriebsausgabe; ELSTER nimmt dort keine negativen Beträge. Der Gewinn bleibt gleich, die Vorprüfung nennt das Umgliedern als Hinweis.
 
-**Entnahmen und Einlagen** kommen aus dem Journal: alles, was auf den Privatkonten gebucht ist (Privatüberweisungen im Bankabgleich, private Steuern, privat bezahlte Belege, Pauschalen ohne Beleg, Privatanteile, Privatnutzung der Firmenwagen mit Umsatzsteuer, die Umsatzsteuer auf die Privatnutzung von Fahrrädern).
+**Entnahmen und Einlagen** kommen aus dem Journal: alles, was auf den Privatkonten gebucht ist (Privatüberweisungen im Bankabgleich, private Steuern, privat bezahlte Belege, Pauschalen ohne Beleg, Privatanteile, Privatnutzung der Firmenwagen mit Umsatzsteuer, die Umsatzsteuer auf die Privatnutzung von Fahrrädern). Ein Storno mindert die Seite der ursprünglichen Buchung. Überwiegen in einem Jahr Stornos aus dem Vorjahr, steht der Rest ohne Vorzeichen auf der anderen Seite.
 
 **Allgemeine Angaben:** Rechtsform „Angehörige freier Berufe“ bzw. „Einzelgewerbetreibende“, Betriebsinhaber ist die steuerpflichtige Person, keine Veräußerung von Grundstücken.
 

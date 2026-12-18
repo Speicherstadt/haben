@@ -266,9 +266,9 @@ export function renderUstidBestaetigungPdf(data: object, date: string): Uint8Arr
   return compilePdf(USTID_BESTAETIGUNG_TEMPLATE, data, date, "Bestätigung-PDF", {});
 }
 
-/** Entgeltabrechnung, Lohnkonto und BWA als PDF/A-3b, ohne Briefkopf; die Daten kommen fertig formatiert aus lohnabrechnungPdfData, lohnkontoPdfData bzw. bwaPdfData */
+/** Entgeltabrechnung, Lohnkonto, BWA und Kassenbuch als PDF/A-3b, ohne Briefkopf; die Daten kommen fertig formatiert aus lohnabrechnungPdfData, lohnkontoPdfData, bwaPdfData bzw. cashBookPdfData */
 export function renderLohnPdf(
-  template: "lohnabrechnung.typ" | "lohnkonto.typ" | "lohnsteuerbescheinigung.typ" | "bwa.typ",
+  template: "lohnabrechnung.typ" | "lohnkonto.typ" | "lohnsteuerbescheinigung.typ" | "bwa.typ" | "kassenbuch.typ",
   data: object,
   date: string,
   label: string,
@@ -324,7 +324,7 @@ export function legalLine(info: LegalInfo | undefined, t: Texts = TEXTS.de): str
 export function footerData(seller: InvoiceDocument["seller"], t: Texts = TEXTS.de, letterhead: Letterhead = {}, treatment: TaxTreatment = "regulaer") {
   const { options } = letterhead;
   // Nur mit Briefpapier: Ohne stünden die Pflichtangaben nirgends
-  if (letterhead.background && options?.footerHidden) return { footer: [], footerFormatted: null, legal: null };
+  if ((letterhead.background || letterhead.backgroundPdf) && options?.footerHidden) return { footer: [], footerFormatted: null, legal: null };
   const columns = options ? activeFooterColumns(options) : null;
   if (!columns) return { footer: footerColumns(seller, t), footerFormatted: null, legal: legalLine(seller.legalInfo, t) };
   const legal = !letterhead.legalFieldOnly && legalInFooter(columns, seller.legalInfo) ? null : legalLine(seller.legalInfo, t);
