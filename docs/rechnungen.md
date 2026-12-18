@@ -445,12 +445,12 @@ Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im
 
 ### Erhaltene Gutschrift
 
-Rechnet ein Kunde mit einer **Gutschrift** ab (Gutschriftverfahren, § 14 Abs. 2 Satz 5 UStG), ist sie deine Ausgangsrechnung: Erlös und Umsatzsteuer stehen dir zu, Nummer und PDF bleiben die des Kunden.
+Rechnet ein Kunde mit einer **Gutschrift** ab ([Gutschriftverfahren](https://www.gesetze-im-internet.de/ustg_1980/__14.html), § 14 Abs. 2 Satz 5 UStG), ist sie deine Ausgangsrechnung: Erlös und Umsatzsteuer stehen dir zu, Nummer und PDF bleiben die des Kunden.
 
-- **Aus einem Beleg:** Lädst du das PDF unter **Belege** hoch, erkennt Haben die Gutschrift am Wort „Gutschrift“ im Titel (§ 14 Abs. 4 Satz 1 Nr. 10 UStG) oder am Typ 389 der E-Rechnung und bietet **Als Gutschrift übernehmen** an. Die Datei geht ohne zweiten Upload nach **Rechnungen › Zu übernehmen**; Nummer, Datum, Kunde, Anschrift und Steuer sind vorbefüllt. Danach ist der Beleg **Abgelegt** („als Gutschrift übernommen“), gebucht ist die Rechnung.
-- **Direkt:** **Ausgangsrechnung hochladen** nimmt sie ebenso an; Typ 389 erkennt Haben selbst, beim PDF ohne E-Rechnung hakst du **Der Kunde hat sie ausgestellt (Gutschrift)** an.
+- **Aus einem Beleg:** Lädst du das PDF unter **Belege** hoch, erkennt Haben die Gutschrift am Wort „Gutschrift“ im Titel und an deiner Steuernummer oder USt-IdNr. als Angaben des Leistenden ([§ 14 Abs. 4 Satz 1 Nr. 10 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)); eine E-Rechnung erkennt es schon am Typ 389. Die Datei geht ohne zweiten Upload nach **Rechnungen › Zu übernehmen**; Nummer, Datum, Kunde und Steuer sind vorbefüllt, die Anschrift, soweit die Auslesung sie kennt (eine E-Rechnung nennt keine). Danach ist der Beleg **Abgelegt** („als Gutschrift übernommen“), gebucht ist die Rechnung.
+- **Direkt:** **Ausgangsrechnung hochladen** nimmt sie ebenso an; Typ 389 erkennt Haben selbst, beim PDF ohne E-Rechnung hakst du **Der Kunde hat diese Rechnung ausgestellt (Gutschrift)** an.
 - **Fälligkeit:** Oft nennt sie keine. Lass **Fällig am** leer; sie gilt mit ihrem Datum, den Zahlungseingang findet der [Bankabgleich](bank.md#vorschläge) über Betrag, Kunde und Verwendungszweck.
-- **Leistungszeitraum:** Nennt sie einen Monat („Zeitraum 08/2026“), trage bei Soll **Leistung von** und **Leistung bis** ein: Die Steuer entsteht mit der Leistung (§ 13 Abs. 1 Nr. 1 Buchst. a UStG).
+- **Leistungszeitraum:** Nennt sie einen Monat („Zeitraum 08/2026“), trage bei Soll **Leistung von** und **Leistung bis** ein: Die Steuer entsteht mit Ablauf des Monats, in dem die Leistung ausgeführt wurde ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)).
 - **Steuer:** Haben übernimmt den Ausweis und prüft ihn gegen deine Versteuerung; weicht er ab, etwa 19 % als Kleinunternehmer, lehnt es ab.
 
 Eine Gutschrift des Lieferanten an dich (Aufwandsminderung) bleibt ein Beleg.
