@@ -1,6 +1,6 @@
 import { isPdfError, type PageText, tableRows } from "@speicherstadt/pdf";
 import { ExtractionError } from "./extraction-schema.ts";
-import { mitPdf } from "./pdf-dienst.ts";
+import { mitPdf } from "../../pdf-leser.ts";
 
 const TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 20 * 1024 * 1024;
