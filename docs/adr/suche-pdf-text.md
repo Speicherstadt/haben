@@ -9,6 +9,7 @@ description: >-
 
 **Status:** umgesetzt mit den Pull Requests zu [#2160](https://github.com/Speicherstadt/haben/issues/2160): Belege in [#2241](https://github.com/Speicherstadt/haben/pull/2241), danach Umzugsarchiv und übernommene Rechnungen.
 **Bezug:** [Die Suche bleibt in PostgreSQL](suche-postgres.md), [Suchen](../suche.md#was-sie-findet), [#2075](https://github.com/Speicherstadt/haben/issues/2075) (Positionen und Texte).
+**Nachtrag (18.12.2026):** Seit [#3307](https://github.com/Speicherstadt/haben/issues/3307) liest der MuPDF-Prozess der Belegvorschau die Textebene, nicht mehr `pdftotext`; die Grenzen bleiben.
 
 **Anlass:** Positionen und Freitexte durchsucht Haben mit Trigrammen und `ilike`, also auch mitten im Wort. Die Textebene eines PDFs ist viel länger, oft mehrere Kilobyte, und häufige Wörter wie „Rechnung“ oder „GmbH“ stehen in fast jedem Beleg.
 

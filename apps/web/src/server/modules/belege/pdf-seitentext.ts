@@ -1,9 +1,6 @@
-import { isPdfError, type PageText, tableRows } from "@speicherstadt/pdf";
+import { isPdfError } from "@speicherstadt/pdf";
+import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
 import { ExtractionError } from "./extraction-schema.ts";
-import { mitPdf } from "./pdf-dienst.ts";
-
-const TIMEOUT_MS = 30_000;
-const MAX_OUTPUT = 20 * 1024 * 1024;
 
 /** So viel Text geht höchstens an das Modell; ein Beleg braucht weit weniger, ein lokales Modell hat wenig Kontext */
 export const MAX_TEXT_CHARS = 40_000;
@@ -13,41 +10,18 @@ const MIN_CHARS_PER_PAGE = 40;
 
 export type PdfToPageTexts = (pdf: Uint8Array, maxPages: number) => Promise<{ pages: string[]; truncated: boolean; cut?: boolean } | null>;
 
-function textFromPage(page: PageText): string {
-  return tableRows(page)
-    .rows.map(({ cells }) => cells.map(({ line }) => line.words.map((word) => word.text).join(" ")).join("  "))
-    .join("\n");
-}
-
 /**
  * Leere Seiten bleiben für die Seitennummern erhalten. Seitenlimit und gekürzte Texte haben getrennte Hinweise. Ist der
  * Leser ausgelastet, wirft es „pdf-ausgelastet“ wie die Seitenbilder; sonst gilt ein Lesefehler als PDF ohne Text.
  */
 export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
   try {
-    return await mitPdf(pdf, TIMEOUT_MS, async (reader, source, signal) => {
-      const pageCount = await reader.pageCount(source, { signal });
-      const pages: string[] = [];
-      // let: Größe beim Lesen begrenzen, ohne alle Wörter und Koordinaten im Speicher zu halten.
-      let bytes = 0;
-      // let: Die Wortgrenze des Lesers gilt je Seite, der Hinweis für das ganze Dokument.
-      let cut = false;
-      while (pages.length < Math.min(pageCount, maxPages)) {
-        const page = await reader.pageText(source, pages.length + 1, { signal });
-        const text = textFromPage(page);
-        bytes += Buffer.byteLength(text);
-        if (bytes > MAX_OUTPUT) return null;
-        cut ||= page.truncated;
-        pages.push(text);
-      }
-      return { pages, truncated: pageCount > maxPages, cut };
-    });
+    return await tabellenText(pdf, maxPages, (rows) => rows.map(({ cells }) => cells.map(zelltext).join("  ")).join("\n"));
   } catch (error) {
     if (isPdfError(error) && error.code === "busy") {
       throw new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
     }
-    // Ohne lesbare Textschicht kann ein Bildmodell den Beleg weiterhin auslesen.
-    return null;
+    throw error;
   }
 };
 
