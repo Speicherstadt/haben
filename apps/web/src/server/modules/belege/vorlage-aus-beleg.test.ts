@@ -274,7 +274,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
     const [doc] = await sql<{ status: string }[]>`select status from documents where id = ${b.id}`;
     expect(doc!.status).toBe("neu");
     expect(await vorlagegrundlage.inVorlageLautKi(b.id)).toBe(true);
-    expect(await vorlagegrundlage.vorlageHinweiseLautKi(b.id)).toEqual({ inVorlage: true, angekuendigterAbschlag: true });
+    expect(await vorlagegrundlage.vorlageHinweiseLautKi(b.id)).toEqual({ inVorlage: true, angekuendigterAbschlag: true, keinBeleg: false });
     expect(vorlagegrundlage.zustandVon({ status: "neu", abgelegtAm: null }, true)).toBe("in_vorlage");
     // ein zweites Mal geht nicht: Der Beleg hängt jetzt an einer Vorlage
     await expect(vorlageAusBeleg.dateiAusBeleg(b.id)).rejects.toThrow("Aus diesem Beleg lässt sich keine Vorlage anlegen.");
