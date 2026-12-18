@@ -206,6 +206,7 @@ export {
   type ForeignInvoiceProposal,
 } from "./fremdrechnung.ts";
 export { adoptForeignCancellationFile, foreignCancellationSchema, type ForeignCancellationInput } from "./fremdstorno.ts";
+export { adoptForeignCorrectionFile, foreignCorrectionSchema, type ForeignCorrectionInput } from "./fremdkorrektur-uebernommen.ts";
 export {
   adoptKorrekturVorStartFile,
   korrekturVorStartSchema,
