@@ -257,7 +257,9 @@ Laufende Rechnungen aus einem anderen Programm übernimmst du unter [Rechnungen 
 
 Mit der Rechnung kommen oft AGB, eine Widerrufsbelehrung, ein Lieferschein ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung. Erkennt die [KI-Auslesung](#ki-auslesung) so ein Dokument, steht am Beleg „Laut KI kein Beleg:“ mit dem Grund, wenn die KI einen nennt, und in der Liste „Kein Beleg?“ statt „Zu prüfen“; der Filter **Kein Beleg** zeigt sie, solange sie in keiner Vorlage stehen. Ein [Dauerbeleg](#dauerbelege) mit derselben Datei macht sie „In Vorlage übernommen“. Übernommen wird nur der Absender.
 
-Beginnt der Dateiname mit einem Datum der Form `JJJJ-MM-TT` (etwa `2022-07-06 Mietvertrag.pdf`), steht es als Belegdatum am Beleg, damit ein Vertrag ohne Datum im Text gleich eines hat. Ein Name ohne gültiges Datum am Anfang lässt das Feld leer; was die KI bei einem gewöhnlichen Beleg als Datum gelesen hat, bleibt unverändert.
+Nur bei einem Beleg mit dem Hinweis „Laut KI kein Beleg“ steht ein Datum der Form `JJJJ-MM-TT` am Anfang des Dateinamens (etwa `2022-07-06 Mietvertrag.pdf`) als Belegdatum am Beleg, damit ein Vertrag ohne Datum im Text gleich eines hat; ein Name ohne gültiges Datum am Anfang lässt das Feld leer.
+
+Bei einem gewöhnlichen Beleg gilt dieser Rückfall nicht: Was die KI als Datum gelesen hat, bleibt unverändert; ohne gelesenes Datum bleibt das Feld auch dann leer, wenn der Dateiname mit einem Datum beginnt.
 
 Das gilt auch für ein Anschreiben, das nur eine künftige Zahlung ankündigt — eine Vertragsbestätigung, ein Willkommensschreiben, ein Abschlagsplan mit Abschlag, Rate oder Vorschreibung ohne Entgelt und ohne ausgewiesene Steuer: Trägt es keine eigene Rechnungsnummer, ist der genannte Betrag keine Ausgabe, und die Vertrags- oder Kundennummer steht dann nicht als Rechnungsnummer am Beleg, wenn die KI sie auch als Vertrags-, Kunden- oder Zählernummer meldet.
 

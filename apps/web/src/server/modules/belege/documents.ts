@@ -83,7 +83,8 @@ async function applyFields(
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
     // Vertrag oder anderes Schreiben ohne Belegdaten (#3389): Beginnt der Dateiname mit einem Kalendertag, gilt er als
-    // Belegdatum, damit der Vertrag ohne Handarbeit ein Datum hat; ein ausgelesenes Datum wird nie überschrieben
+    // Belegdatum, damit der Vertrag ohne Handarbeit ein Datum hat; ein Feld `documentDate` aus der Auslesung wird nicht
+    // überschrieben (bei „kein Beleg“ räumt ohneBelegdaten es vorher weg)
     const documentDate = fields.documentDate ?? (keinBeleg ? datumAusDateiname(doc.filename) : null);
     // Neu ausgelesen bleibt die Steuerbehandlung des Belegs; § 13b und Erwerbsteuer rechnet der Server aus dem Netto.
     // Ist am Beleg noch nichts gewählt, gilt der Vorschlag aus dem Beleg (Reverse-Charge-Hinweis, #1054), nicht aber bei
