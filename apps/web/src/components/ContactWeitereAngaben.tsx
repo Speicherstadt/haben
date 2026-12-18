@@ -73,6 +73,14 @@ export const feldFehler = (feld: (typeof WEITERE_FELDER)[number], message: strin
  * bleiben im Formular, auch zugeklappt, und gehen wie zuvor mit dem Speichern an den Server. Den Skonto-Zustand hält die
  * Seite, weil sie ihn beim Speichern prüft; `offen` auch, damit sie den Bereich bei einem Fehler darin aufklappen kann.
  */
+/** Setter, der eine Änderung zusätzlich meldet: Die Auswahl ist ein Knopf und löst am Formular kein `input` aus (#2550) */
+function gemeldet<T>(setzen: (wert: T) => void, melden: (() => void) | undefined) {
+  return (wert: T) => {
+    setzen(wert);
+    melden?.();
+  };
+}
+
 export function ContactWeitereAngaben({
   initial,
   ownSkonto,
@@ -83,6 +91,7 @@ export function ContactWeitereAngaben({
   onOffen,
   bankverbindungen = { liste: [], standardIban: "" },
   kleinunternehmer,
+  onGeaendert: melden,
 }: {
   initial: ContactInput;
   ownSkonto: boolean;
@@ -95,6 +104,8 @@ export function ContactWeitereAngaben({
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
   /** Kleinunternehmerregelung der Firma für die Auswahl „Umsatzsteuer“ (#2512); ohne steht sie nicht da, die Vorgabe bleibt */
   kleinunternehmer?: boolean | undefined;
+  /** Eine Änderung ohne `input`-Ereignis, etwa an der Auswahl „Umsatzsteuer“: zählt für „Ohne Speichern verlassen?“ (#2550) */
+  onGeaendert?: (() => void) | undefined;
 }) {
   const [debitorNr, setDebitorNr] = useState(String(initial.debitorNr ?? ""));
   const [kreditorNr, setKreditorNr] = useState(String(initial.kreditorNr ?? ""));
@@ -163,7 +174,7 @@ export function ContactWeitereAngaben({
         </Field>
         <LeitwegIdFeld value={leitwegId} onChange={setLeitwegId} />
         <UnsereLieferantennummerFeld value={unsereLieferantennummer} onChange={setUnsereLieferantennummer} />
-        {kleinunternehmer !== undefined && <ContactSteuerVorgabe value={steuer} onChange={setSteuer} kleinunternehmer={kleinunternehmer} />}
+        {kleinunternehmer !== undefined && <ContactSteuerVorgabe value={steuer} onChange={gemeldet(setSteuer, melden)} kleinunternehmer={kleinunternehmer} />}
         <Field label="Standardformat für Rechnungen">
           {(control) => (
             <select {...control} name="defaultFormat" value={defaultFormat} onChange={(e) => setDefaultFormat(e.target.value as InvoiceFormat | "")}>

@@ -188,6 +188,7 @@ export function ContactForm({
           onOwnSkonto={setOwnSkonto}
           skontoRows={skontoRows}
           onSkontoRows={setSkontoRows}
+          onGeaendert={() => setAndereGeaendert(true)}
           offen={weitereOffen}
           onOffen={setWeitereOffen}
           {...(bankverbindungen ? { bankverbindungen } : {})}
@@ -283,7 +284,8 @@ function useKontaktSpeichern({
   const [fehlerFeld, setFehlerFeld] = useState<string | null>(null);
   useEffect(() => {
     if (busy || !fehlerFeld) return;
-    (form.current?.elements.namedItem(fehlerFeld) as HTMLElement | null)?.focus();
+    // Nicht namedItem: Bei einer Auswahl tragen Knopf und verstecktes Feld denselben Namen, dann käme eine Liste ohne focus()
+    form.current?.querySelector<HTMLElement>(`[name="${CSS.escape(fehlerFeld)}"]:not([type="hidden"])`)?.focus();
     setFehlerFeld(null);
   }, [busy, fehlerFeld]);
 

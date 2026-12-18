@@ -113,7 +113,26 @@ describe("Weitere Angaben am Kontakt", () => {
     expect(steuerVorgabeGruppen(true)[0]!.options[0]).toMatchObject({ value: "", label: "wie in den Einstellungen" });
     expect(gesperrt(true)).toContain("bauleistung_13b");
     expect(gesperrt(true)).not.toContain("kleinunternehmer");
-    expect(gesperrt(false)).toEqual(["kleinunternehmer"]);
+    expect(gesperrt(false).sort()).toEqual(["kleinunternehmer", "nicht_steuerbar"]);
+  });
+
+  it("sperrt Schadensersatz als Vorgabe und verspricht keinen Grund, den es am Kontakt nicht gibt", () => {
+    const optionen = steuerVorgabeGruppen(false).flatMap((g) => g.options);
+    const eintrag = (value: string) => optionen.find((o) => o.value === value);
+    // Ein einzelner Vorgang ohne Leistungsaustausch, keine Vorgabe je Kunde; im Beleg bleibt er wählbar
+    expect(eintrag("nicht_steuerbar")?.disabledReason).toMatch(/im Beleg/);
+    // Den Grund bei „mit Vorsteuerabzug“ wählt man im Beleg; nur „steuerfrei“ hat am Kontakt eine Vorschrift darunter
+    expect(eintrag("steuerfrei_vorsteuer")?.description).not.toMatch(/darunter/);
+    expect(eintrag("steuerfrei_vorsteuer")?.description).toMatch(/im Beleg/);
+    expect(eintrag("steuerfrei")?.description).toMatch(/darunter/);
+  });
+
+  it("stellt Umsatzsteuer und Befreiungsvorschrift über die volle Breite untereinander", () => {
+    const frei = render(true, { initial: { ...initial, taxTreatment: "steuerfrei", taxExemption: { number: "21" } }, kleinunternehmer: false });
+    // Im zweispaltigen Raster stünde die Vorschrift sonst links unter dem Feld davor statt unter „Umsatzsteuer“
+    for (const label of ["Umsatzsteuer", "Befreiungsvorschrift"]) {
+      expect(frei).toMatch(new RegExp(`<div class="field" style="grid-column:1 / -1;?"><label [^>]*>${label}</label>`));
+    }
   });
 
   it("schreibt „1 Tag“ im Singular", () => {

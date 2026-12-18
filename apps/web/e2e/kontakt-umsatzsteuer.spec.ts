@@ -34,6 +34,11 @@ test("Umsatzsteuer am Kontakt vorgeben, der neue Entwurf übernimmt sie mit dem 
   await kontaktAnlegen(page, BAUTRAEGER);
   await weitereAngabenOeffnen(page);
   await pickOption(page.getByRole("form", { name: "Kontakt" }).getByRole("combobox", { name: "Umsatzsteuer", exact: true }), BAU);
+  // Die Auswahl allein zählt als ungespeicherte Änderung (#2550)
+  await page.getByRole("link", { name: "Rechnungen", exact: true }).first().click();
+  const rueckfrage = page.getByRole("dialog", { name: "Ohne Speichern verlassen?" });
+  await expect(rueckfrage).toBeVisible();
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(/Gespeichert/)).toBeVisible();
 
