@@ -713,4 +713,55 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     },
     60_000,
   );
+
+  // Review Runde 3, 2: Eine Korrektur ohne KOST1 bringt in gewichteDerQuelle kein eigenes Gewicht (rechnungKost1Gewichte ist
+  // ohne KOST1 leer), ihre Verrechnung aber schon (Erlöse der Rechnung ohne minus mit Verrechnung, mit der Zeile ohne KOST1).
+  // Von Hand: Rechnung Lehre 800 €, PV 200 €, Fahrtkosten 100 € ohne KOST1; Korrektur der Fahrtkosten am 02.10., verrechnet am
+  // 05.10.; Zahlung 1.000 € am 20.10.; Korrektur der PV am 03.11. (gehalten 200 €), Rückzahlung 200 € am 10.12. November:
+  // Korrektur −200 € und gehalten +200 €, beides PV: 0 je Gruppe; Dezember Rückzahlung PV −200 €. Ohne KOST1 bleibt 0.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Ist (%s): verrechnete Korrektur einer Position ohne KOST1, später Korrektur der PV einer bezahlten Rechnung: gehaltener Betrag bei der PV, nichts bei Ohne KOST1",
+    async (kr) => {
+      await firma(kr, "ist");
+      const r = await rechnung(
+        "2026-09-10",
+        [
+          { preis: 80_000, satz: 0, kost: "LEHRE" },
+          { preis: 20_000, satz: 0, kost: "PV" },
+          { preis: 10_000, satz: 0, kost: null },
+        ],
+        { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+      );
+      const zeilen = await sql<{ id: string; kost1_id: string | null }[]>`select id, kost1_id from invoice_lines where invoice_id = ${r.id}`;
+      const korrekturOhne = await invoices.createCorrection(actor, r.id, "2026-10-02", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === null)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrekturOhne.id, kleinunternehmerStand);
+      await invoices.settleInvoices(actor, { invoiceId: r.id, counterInvoiceId: korrekturOhne.id, amount: 10_000, date: "2026-10-05", note: "Gutschrift" });
+      await zahlung("2026-10-20", 100_000, r.id);
+      const korrekturPv = await invoices.createCorrection(actor, r.id, "2026-11-03", {
+        kind: "positionen",
+        lineIds: [zeilen.find((z) => z.kost1_id === kost.PV)!.id],
+      });
+      await invoices.finalizeInvoice(actor, korrekturPv.id, kleinunternehmerStand);
+      await zahlung("2026-12-10", -20_000, korrekturPv.id);
+      const gesamt = async (month: number) => (await figures.computeVatFigures({ year: 2026, month })).kz48;
+      expect([await gesamt(11), await gesamt(12)]).toEqual([0, -20_000]);
+      const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48]);
+      expect({ nov: await kz48(11), dez: await kz48(12) }).toEqual({
+        nov: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+        dez: [
+          ["Photovoltaik", -20_000],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+      });
+    },
+    60_000,
+  );
 });
