@@ -101,7 +101,7 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in zwei Schritten:
 
 - **Dein Unternehmen:**
     - freiberuflich (Einkunftsart selbständige Arbeit), mit Gewerbe (Gewerbebetrieb), GbR mit EÜR, GmbH oder UG;
-    - Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung, ob du die Voranmeldung monatlich oder vierteljährlich abgibst und, wenn du vorher Kleinunternehmer warst, ab welchem Tag die [Regelbesteuerung](#wechsel-zur-regelbesteuerung) gilt;
+    - Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung, ob du die Voranmeldung monatlich oder vierteljährlich abgibst und, wenn du vorher Kleinunternehmer warst, ab welchem Tag die [Regelbesteuerung](#wechsel-zur-regelbesteuerung) gilt; warst du vorher regelbesteuert, siehe [Wechsel zum Kleinunternehmer](#wechsel-zum-kleinunternehmer);
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
     - mit Steuerberatung deren Kontenrahmen;
     - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
@@ -340,9 +340,9 @@ Nutzt du die Kleinunternehmerregelung nach § 19 UStG, setzt du unter **Einstell
 
 | Bereich | Wirkung |
 | --- | --- |
-| Rechnungen | Vorgabe ist „Kleinunternehmer, ohne Umsatzsteuer“ mit 0 % und dem entsprechenden Hinweis. Eigene Steuerbefreiungen nach § 4 Nr. 14 Buchst. a oder Nr. 21 und bestätigte Auslandsleistungen lassen sich gesondert zuordnen; eine regulär besteuerte Rechnung lässt sich nur für eine Leistung aus einem Jahr vor dem [Wechsel](#wechsel-zum-kleinunternehmer) festschreiben. Dieselbe Auswahl gilt für Angebote und wiederkehrende Rechnungen. Siehe [Rechnungen](rechnungen.md#umsatzsteuer-auf-der-rechnung). |
+| Rechnungen | Vorgabe ist „Kleinunternehmer, ohne Umsatzsteuer“ mit 0 % und dem entsprechenden Hinweis. Eigene Steuerbefreiungen nach § 4 Nr. 14 Buchst. a oder Nr. 21 und bestätigte Auslandsleistungen lassen sich gesondert zuordnen. Dieselbe Auswahl gilt für Angebote und wiederkehrende Rechnungen, nicht für eine Rechnung über eine Leistung aus einem Jahr vor dem [Wechsel](#wechsel-zum-kleinunternehmer). Siehe [Rechnungen](rechnungen.md#umsatzsteuer-auf-der-rechnung). |
 | Belege | Gebucht ohne Vorsteuerabzug: der Bruttobetrag geht auf das Aufwandskonto. Siehe [Belege](belege.md#ohne-vorsteuerabzug). |
-| Voranmeldung | Die Seite weist darauf hin, dass du in der Regel keine Voranmeldung abgibst. Nötig ist sie nur, wenn du selbst Steuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor dem Wechsel, die dir jetzt bezahlt wird. |
+| Voranmeldung | Die Seite weist darauf hin, dass du in der Regel keine Voranmeldung abgibst; wann doch, steht unter [Umsatzsteuer-Voranmeldung](umsatzsteuer.md#voraussetzungen). |
 | Übersicht | Die Aufgaben „Voranmeldung senden“, zum ELSTER-Zertifikat und zu den Firmendaten für ELSTER entfallen. |
 | EÜR | Die Einnahmen stehen in der Zeile „Betriebseinnahmen als umsatzsteuerlicher Kleinunternehmer“. |
 
@@ -364,7 +364,7 @@ Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet
 
 ### Wechsel zum Kleinunternehmer
 
-Setzt du den Haken, gilt die Kleinunternehmerregelung ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach mit Umsatzsteuer ab ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
+Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns. Einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach wie ohne Kleinunternehmerregelung ab, meist mit Umsatzsteuer ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)).
 
 Fängst du mit Haben als Kleinunternehmer an und warst vorher regelbesteuert, richte Haben zuerst ohne Kleinunternehmerregelung ein und setze den Haken danach in den Firmendaten. Sonst nimmt Haben die Kleinunternehmerregelung auch für die Jahre davor an, und eine Rechnung mit Umsatzsteuer über eine Leistung aus dem Vorjahr lässt sich nicht festschreiben.
 
