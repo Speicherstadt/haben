@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 import { EREIGNIS_ARTEN } from "./arten.ts";
 
 /** Jede Aktion meldet ihr Ereignis: echte Abläufe der Fachmodule, gezählt an den Zustellungen in der Outbox */
@@ -156,7 +157,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
   }, 30_000);
 
   it("meldet Hochladen und Buchen eines Belegs, eine doppelte Datei nicht", async () => {
-    const fields = {
+    const fields = mitKontierung({
       supplierName: "Telekom Deutschland GmbH",
       supplierUstId: "DE123475223",
       invoiceNumber: "MF-2026-09",
@@ -166,7 +167,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
       payment: "privat" as const,
       note: "",
       amounts: [{ taxRate: 1900 as const, net: 3857, tax: 733 }],
-    };
+    });
     const { id } = await belege.uploadDocument(actor, { bytes: JPEG, filename: "telekom.jpg" }, { fields });
     expect(await belege.uploadDocument(actor, { bytes: JPEG, filename: "nochmal.jpg" }, { fields })).toMatchObject({ duplicate: true });
     await belege.bookDocument(actor, id);

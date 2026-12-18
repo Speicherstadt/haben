@@ -45,7 +45,18 @@ export interface ApiRoute {
   scope: TokenScope;
   summary: string;
   description?: string;
-  tag: "Kontakte" | "Rechnungen" | "Angebote" | "Auftragsbestätigungen" | "Lieferscheine" | "Belege" | "Artikel" | "Leistungen" | "Bank" | "Übersicht" | "Webhooks";
+  tag:
+    | "Kontakte"
+    | "Rechnungen"
+    | "Angebote"
+    | "Auftragsbestätigungen"
+    | "Lieferscheine"
+    | "Belege"
+    | "Artikel"
+    | "Leistungen"
+    | "Bank"
+    | "Übersicht"
+    | "Webhooks";
   query?: z.ZodObject;
   /** Name in requestSchemas */
   requestBody?: string;
