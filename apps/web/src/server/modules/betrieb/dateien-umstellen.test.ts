@@ -44,6 +44,12 @@ async function alleDateien(): Promise<string[]> {
 
 const BELEGE = [Buffer.from("Rechnung 1"), Buffer.from("Rechnung 2"), randomBytes(5000)];
 
+/** Ein unfertiger Upload im Klartext, wie ihn die App ohne Schlüssel unter teil-uploads ablegt */
+async function abgebrochenerUpload() {
+  await mkdir(join(process.env.DOCUMENTS_DIR!, "teil-uploads", "abgebrochen"), { recursive: true });
+  await writeFile(join(process.env.DOCUMENTS_DIR!, "teil-uploads", "abgebrochen", "daten"), "halb");
+}
+
 describe("haben dateien-umstellen in der Hilfe", () => {
   it("nennt den Befehl", () => {
     const r = spawnSync(process.execPath, [CLI, "--help"], { encoding: "utf8", timeout: 20_000 });
@@ -70,8 +76,7 @@ describe.skipIf(!testDatabaseUrl)("haben dateien-umstellen (Postgres)", () => {
     ["wechselt den Schlüssel", ERSTER, { STORAGE_ENCRYPTION_KEY: ZWEITER, STORAGE_ENCRYPTION_KEY_OLD: ERSTER }],
   ] satisfies [string, string | undefined, Umgebung][])("%s, jede Datei danach unverändert lesbar", async (_, vorher, umgebung: Umgebung) => {
     const hashes = await Promise.all(BELEGE.map((bytes) => speicher(vorher).speichern(bytes)));
-    await mkdir(join(process.env.DOCUMENTS_DIR!, "teil-uploads", "abgebrochen"), { recursive: true });
-    await writeFile(join(process.env.DOCUMENTS_DIR!, "teil-uploads", "abgebrochen", "daten"), "halb");
+    await abgebrochenerUpload();
 
     const lauf = haben(umgebung);
     expect(lauf.status, lauf.stderr).toBe(0);
@@ -138,6 +143,35 @@ describe.skipIf(!testDatabaseUrl)("haben dateien-umstellen (Postgres)", () => {
       expect(lauf.status).toBe(1);
       expect(lauf.stderr).toContain("Haben läuft noch");
       expect(await alleDateien()).toEqual(vorher);
+    } finally {
+      await verbindung`select pg_advisory_unlock_shared(${APP_RUNNING_LOCK})`;
+      verbindung.release();
+    }
+  });
+
+  it.each([
+    ["nach einem Abbruch hinter der letzten Belegdatei", 1],
+    ["beim Einschalten ohne Belegdateien", 0],
+  ])("verwirft unfertige Uploads auch, wenn nichts umzustellen ist: %s", async (_, belege) => {
+    for (const bytes of BELEGE.slice(0, belege)) await speicher(ERSTER).speichern(bytes);
+    await abgebrochenerUpload();
+
+    const lauf = haben({ STORAGE_ENCRYPTION_KEY: ERSTER });
+    expect(lauf.status, lauf.stderr).toBe(0);
+    expect(lauf.stdout).toContain("Nichts umzustellen");
+    expect(lauf.stdout).toContain("Unfertige Uploads verworfen: 1");
+    expect(await readdir(join(process.env.DOCUMENTS_DIR!, "teil-uploads"))).toEqual([]);
+  });
+
+  it("Angriff: lässt unfertige Uploads liegen, solange Haben läuft, auch wenn nichts umzustellen ist", async () => {
+    await abgebrochenerUpload();
+    const verbindung = await sql.reserve();
+    try {
+      await verbindung`select pg_advisory_lock_shared(${APP_RUNNING_LOCK})`;
+      const lauf = haben({ STORAGE_ENCRYPTION_KEY: ERSTER });
+      expect(lauf.status).toBe(1);
+      expect(lauf.stderr).toContain("Haben läuft noch");
+      expect(await readdir(join(process.env.DOCUMENTS_DIR!, "teil-uploads"))).toEqual(["abgebrochen"]);
     } finally {
       await verbindung`select pg_advisory_unlock_shared(${APP_RUNNING_LOCK})`;
       verbindung.release();
