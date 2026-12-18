@@ -97,6 +97,7 @@ export const FELDER = {
       "archiveSearch",
       "mindestbestand",
       "liquiditaetLohn",
+      "liquiditaetZahlungsverhalten",
       // Nur ob die Firmendaten bewusst gespeichert waren: Der Import setzt den Zeitpunkt dann neu, sonst bleibt er leer
       "companySavedAt",
     ],
