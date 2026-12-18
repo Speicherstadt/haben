@@ -4,7 +4,7 @@ import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-ro
 import { Fragment } from "react";
 import { z } from "zod/mini";
 import { BalanceChart } from "../../../components/BalanceChart.tsx";
-import { SaldoBetrag, ZEITRAEUME, lastDayBefore, shortDate } from "../../../components/Ledger.tsx";
+import { SaldoBetrag, zeitraeume, lastDayBefore, shortDate } from "../../../components/Ledger.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useZielzeile, zielzeile } from "../../../lib/use-zielzeile.ts";
 import { getKontenblatt } from "../../../server/functions/ledger.ts";
@@ -60,7 +60,7 @@ function ZeitraumImKopf({
   const zurueck = vonBis ? null : zeitraumSchritt(jetzt, -1, beginnMonat);
   const vor = vonBis ? null : zeitraumSchritt(jetzt, 1, beginnMonat);
   const ziel = (z: { jahr: number; code: number }) => ({ jahr: z.jahr, zeitraum: codeZuArt(z.code) });
-  const optionen = ZEITRAEUME.map(([value, label]) => ({ value, label }));
+  const optionen = zeitraeume(jahr, beginnMonat);
   if (vonBis) optionen.push({ value: "frei", label: `${formatDate(vonBis.von)}–${formatDate(vonBis.bis)}` });
   return (
     <Zeitraumwahl

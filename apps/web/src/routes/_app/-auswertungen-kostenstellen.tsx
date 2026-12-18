@@ -1,4 +1,4 @@
-import { formatEuro, MONTHS } from "@haben/core";
+import { formatEuro } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Field } from "../../components/Field.tsx";
 import { BuchungLink } from "../../components/Ledger.tsx";
@@ -6,7 +6,7 @@ import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { Select } from "../../components/Select.tsx";
 import { JahrAuswahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { laufendesJahr, naheJahre } from "../../lib/jahre.ts";
+import { laufendesJahr, monateImJahr, naheJahre } from "../../lib/jahre.ts";
 import type { getKostenstellenBericht } from "../../server/functions/reports.ts";
 
 type Bericht = Awaited<ReturnType<typeof getKostenstellenBericht>>;
@@ -60,9 +60,9 @@ export function KostenstellenAnsicht({
                 onChange={(e) => void navigate({ to: "/auswertungen", search: { ...suche, monat: Number(e.target.value) || undefined, kost } })}
               >
                 <option value="">Gesamtes Jahr</option>
-                {MONTHS.map((name, i) => (
-                  <option key={name} value={i + 1}>
-                    {name}
+                {monateImJahr(jahr, beginnMonat).map((m) => (
+                  <option key={m.index} value={m.index + 1}>
+                    {m.name}
                   </option>
                 ))}
               </select>

@@ -3,7 +3,7 @@ import { formatEuro, kontenkennzahlen, kontenklasse } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
 import { z } from "zod/mini";
-import { SaldoBetrag, ZEITRAEUME, lastDayBefore } from "../../../components/Ledger.tsx";
+import { SaldoBetrag, zeitraeume, lastDayBefore } from "../../../components/Ledger.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { kontenrahmenDerZeilen, postenKacheln } from "../../../lib/konten-kacheln.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
@@ -41,8 +41,6 @@ function Kpi({ label, value, hint, children }: { label: string; value: number; h
   );
 }
 
-const ZEITRAUM_OPTIONEN = ZEITRAEUME.map(([value, label]) => ({ value, label }));
-
 /**
  * Zeitraum und Jahr im Seitenkopf; die Pfeile blättern um den gewählten Zeitraum, ein Jahr, ein Quartal oder einen Monat,
  * auch über den Jahreswechsel
@@ -61,7 +59,7 @@ function ZeitraumImKopf({ jahr, zeitraum, jahre, beginnMonat }: { jahr: number; 
       <ZeitraumAuswahl
         label="Zeitraum"
         wert={zeitraum}
-        optionen={ZEITRAUM_OPTIONEN}
+        optionen={zeitraeume(jahr, beginnMonat)}
         onWahl={(z) => void navigate({ to: "/konten", search: { jahr, zeitraum: z } })}
       />
       <JahrAuswahl jahr={jahr} jahre={jahre} beginnMonat={beginnMonat} onWahl={(j) => void navigate({ to: "/konten", search: { jahr: j, zeitraum } })} />

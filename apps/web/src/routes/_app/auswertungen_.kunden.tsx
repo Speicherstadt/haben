@@ -3,7 +3,7 @@ import { bwaZeitraumText, formatEuro, formatPercent } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
-import { ZEITRAEUME } from "../../components/Ledger.tsx";
+import { zeitraeume } from "../../components/Ledger.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { artZuCode, codeZuArt, ERSTES_JAHR, laufendesJahr, LETZTES_JAHR, naheJahre, tageZuArt, zeitraumSchritt } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
@@ -15,8 +15,6 @@ import styles from "../../styles/auswertungen.css?url";
  * Auswertungen › Kunden (#1384): Umsatz je Kunde mit Anteil und Vorjahr, Abhängigkeit von den größten Kunden und
  * Zahlungsdauer. Zeitraum (Jahr, Quartal, Monat) wie die Saldenliste, in der Adresse.
  */
-
-const ZEITRAUM_OPTIONEN = ZEITRAEUME.map(([value, label]) => ({ value, label }));
 
 export const Route = createFileRoute("/_app/auswertungen_/kunden")({
   validateSearch: z.object({
@@ -46,7 +44,7 @@ function ZeitraumImKopf({ jahr, art, beginnMonat }: { jahr: number; art: string;
       <ZeitraumAuswahl
         label="Zeitraum"
         wert={art}
-        optionen={ZEITRAUM_OPTIONEN}
+        optionen={zeitraeume(jahr, beginnMonat)}
         onWahl={(z) => void navigate({ to: "/auswertungen/kunden", search: { jahr, zeitraum: z } })}
       />
       <JahrAuswahl

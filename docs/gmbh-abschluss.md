@@ -11,7 +11,7 @@ Den Ablauf eines Jahres zeigt [GmbH und UG](gmbh.md), die Buchungslogik für all
 
 ## Saldenvortrag und Eröffnung (GmbH und UG)
 
-Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag.
+Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag. Ausnahme: Verlustvorträge stehen immer zum 31.12., zum Schluss des Veranlagungszeitraums (§ 10d Abs. 4 EStG, § 10a GewStG).
 
 Eine GmbH oder UG bilanziert: Ihre Bestandskonten laufen über den Jahreswechsel weiter. Haben trägt deshalb in der Saldenliste, im Kontenblatt und in den Kacheln der Seite **Konten** zum 1. Januar vor:
 
