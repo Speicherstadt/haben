@@ -764,4 +764,47 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
     },
     60_000,
   );
+  // Review Runde 3, 3 (seit bf6317a86, nicht durch die Fixes): Bei Soll zieht kennzahlenJeKost1 je Gruppe alle Bemessungen an
+  // Buchungen nach dem Leistungstag ab (zahlungOhneAnzahlung), auch die gehaltene Minderung, die das Journal mit dem Storno
+  // bucht (Zeilen mit `basis` und KOST1). Die Voranmeldung zieht bei Soll nur Anzahlungen und Zahlungen eines Ist-Jahres ab;
+  // die Differenz landet bei Ohne KOST1. Von Hand: September Lehre 800 €, PV 200 €; Oktober Storno −1.000 € und gehalten
+  // +1.000 €, je Betrieb 0; November Rückzahlung Lehre −800 €, PV −200 €. Ohne KOST1 bleibt 0.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Soll (%s): Storno einer bezahlten steuerfreien Rechnung Lehre und Photovoltaik, Rückzahlung im November: Kz 48 je Betrieb, nichts bei Ohne KOST1",
+    async (kr) => {
+      await firma(kr, "soll");
+      const r = await rechnung(
+        "2026-09-10",
+        [
+          { preis: 80_000, satz: 0, kost: "LEHRE" },
+          { preis: 20_000, satz: 0, kost: "PV" },
+        ],
+        { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" },
+      );
+      await zahlung("2026-09-20", 100_000, r.id);
+      const storno = await invoices.cancelInvoice(actor, r.id, "2026-10-02");
+      await zahlung("2026-11-10", -100_000, storno.id);
+      const gesamt = async (month: number) => (await figures.computeVatFigures({ year: 2026, month })).kz48;
+      expect([await gesamt(9), await gesamt(10), await gesamt(11)]).toEqual([100_000, 0, -100_000]);
+      const kz48 = async (month: number) => (await bericht({ year: 2026, month }))!.gruppen.map((g) => [g.name, g.kennzahlen.kz48]);
+      expect({ sep: await kz48(9), okt: await kz48(10), nov: await kz48(11) }).toEqual({
+        sep: [
+          ["Photovoltaik", 20_000],
+          ["Lehrtätigkeit", 80_000],
+          ["Ohne KOST1", 0],
+        ],
+        okt: [
+          ["Photovoltaik", 0],
+          ["Lehrtätigkeit", 0],
+          ["Ohne KOST1", 0],
+        ],
+        nov: [
+          ["Photovoltaik", -20_000],
+          ["Lehrtätigkeit", -80_000],
+          ["Ohne KOST1", 0],
+        ],
+      });
+    },
+    60_000,
+  );
 });
