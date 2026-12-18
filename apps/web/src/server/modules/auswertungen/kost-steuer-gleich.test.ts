@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { istSteuerkonto } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
@@ -6,22 +7,31 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { dkbCsv } from "../bank/test-kontoauszug.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 import golden from "./kost-steuer-gleich-datev.json" with { type: "json" };
+import goldenAuswertung from "./kost-steuer-gleich-auswertung.json" with { type: "json" };
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 /*
  * KOST1 an Umsatz- und Vorsteuerzeilen (#484, 2a-1) ändert keine Summe und keinen DATEV-Satz. Dasselbe Szenario läuft
- * einmal mit KOST1 an den Positionen und Kontierungen, einmal ganz ohne Kostenstellen (die Buchung ohne KOST ist die von
- * vor 2a-1).
- * 1. Voranmeldung (Kennzahlen je Zeitraum) und Anlage EÜR (alle Zeilen) sind exakt gleich.
+ * einmal mit KOST1 an den Positionen und Kontierungen, einmal ganz ohne Kostenstellen.
+ * 1. Voranmeldung (Kennzahlen je Zeitraum) und Anlage EÜR (alle Zeilen) sind in beiden Läufen gleich dem festen Ergebnis
+ *    aus `upstream/main` vor 2a-1 (kost-steuer-gleich-auswertung.json, Stand 5d215b224).
  * 2. Der DATEV-Stapel mit KOST1 ist der, den `upstream/main` vor 2a-1 für dasselbe Szenario erzeugt hat
- *    (kost-steuer-gleich-datev.json, Stand 0d239844a; je Buchungssatz die nicht leeren Felder der Datei). Ein Stapel nur
- *    ohne KOST zu vergleichen reicht nicht: Erlös- und Aufwandszeilen mit verschiedener KOST1 teilen den Stapel auch ohne
- *    Steuer in mehr Buchungssätze. Der Test fällt um, sobald `datevZeilen` Steuerzeilen nicht mehr zusammenfasst oder
- *    die Kostenstelle nicht mehr weglässt. Neu erzeugen: das Szenario auf einem Stand ohne 2a-1 laufen lassen und die
- *    Zeilen (`raw`) der vier Kombinationen ablegen.
+ *    (kost-steuer-gleich-datev.json, je Buchungssatz die nicht leeren Felder der Datei). Ein Stapel nur ohne KOST zu
+ *    vergleichen reicht nicht: Erlös- und Aufwandszeilen mit verschiedener KOST1 teilen den Stapel auch ohne Steuer in
+ *    mehr Buchungssätze. Der Test fällt um, sobald `datevZeilen` Steuerzeilen nicht mehr zusammenfasst oder die
+ *    Kostenstelle nicht mehr weglässt.
+ *
+ * Die beiden Dateien sind feste Ergebnisse, keine Vorlagen: Sie ändern sich nur, wenn sich Voranmeldung, EÜR oder
+ * DATEV-Stapel bewusst ändern. Dann mit `GOLDEN_SCHREIBEN=1 bun --bun vitest run <diese Datei>` neu schreiben, mit `bun --bun biome format --write` auf den
+ * beiden JSON-Dateien formatieren und ihre Änderung im Diff Zeile für Zeile prüfen und im Pull Request begründen. Vor 2a-1 liefen sie von
+ * `upstream/main` (5d215b224); dort gibt es keine KOST1 an Steuerzeilen.
  */
 
 /** Die Ids der beiden Durchläufe unterscheiden sich; alles andere muss gleich sein */
+const schreiben = process.env.GOLDEN_SCHREIBEN === "1";
+const neu = { auswertung: {} as Record<string, unknown>, datev: {} as Record<string, unknown> };
+const schreibe = (datei: string, inhalt: unknown) => writeFileSync(new URL(datei, import.meta.url), `${JSON.stringify(inhalt, null, 2)}\n`);
+
 const ohneIds = (wert: unknown) => JSON.parse(JSON.stringify(wert).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>"));
 
 describe.skipIf(!testDatabaseUrl)("Voranmeldung, EÜR und DATEV-Stapel mit und ohne KOST1 an den Steuerzeilen (Postgres, #484)", () => {
@@ -48,6 +58,10 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung, EÜR und DATEV-Stapel mit und o
   }, 30_000);
 
   afterAll(async () => {
+    if (schreiben) {
+      schreibe("./kost-steuer-gleich-auswertung.json", neu.auswertung);
+      schreibe("./kost-steuer-gleich-datev.json", neu.datev);
+    }
     await sql?.end();
   });
 
@@ -202,16 +216,22 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung, EÜR und DATEV-Stapel mit und o
     ["SKR04", "ist"],
     ["SKR04", "soll"],
   ] as const)(
-    "%s, %s: Voranmeldung und EÜR sind mit KOST1 an den Steuerzeilen exakt gleich wie ohne",
+    "%s, %s: Voranmeldung und EÜR sind mit und ohne KOST1 an den Steuerzeilen die von vor 2a-1",
     async (kr, versteuerung) => {
       const ohne = await szenario(kr, versteuerung, false);
       const mit = await szenario(kr, versteuerung, true);
+      const erwartet = { kennzahlen: ohneIds(ohne.kennzahlen), euer: ohneIds(ohne.euer) };
+      if (schreiben) {
+        neu.auswertung[`${kr} ${versteuerung}`] = erwartet;
+        return;
+      }
       // Ohne Vergleichswerte wäre die Gleichheit leer
       expect(ohne.kennzahlen.some((k) => k.tax81 !== 0 || k.tax86 !== 0)).toBe(true);
       expect(ohne.euer.totalEinnahmen).toBeGreaterThan(0);
       expect(ohne.euer.totalAusgaben).toBeGreaterThan(0);
-      expect(ohneIds(mit.kennzahlen)).toEqual(ohneIds(ohne.kennzahlen));
-      expect(ohneIds(mit.euer)).toEqual(ohneIds(ohne.euer));
+      const fest = goldenAuswertung[`${kr} ${versteuerung}`];
+      expect(erwartet).toEqual(fest);
+      expect({ kennzahlen: ohneIds(mit.kennzahlen), euer: ohneIds(mit.euer) }).toEqual(fest);
     },
     120_000,
   );
@@ -225,6 +245,10 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung, EÜR und DATEV-Stapel mit und o
     "%s, %s: der DATEV-Stapel ist Zeile für Zeile der von vor 2a-1, Steuerzeilen ohne Kostenstelle",
     async (kr, versteuerung) => {
       const { stapel } = await szenario(kr, versteuerung, true);
+      if (schreiben) {
+        neu.datev[`${kr} ${versteuerung}`] = stapel.map((b) => b.raw);
+        return;
+      }
       expect(stapel.map((b) => b.raw)).toEqual(golden[`${kr} ${versteuerung}`]);
 
       const steuerzeilen = stapel.filter((b) => istSteuerkonto(kr, b.account) || istSteuerkonto(kr, b.contraAccount));
