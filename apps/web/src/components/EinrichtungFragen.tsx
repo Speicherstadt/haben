@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
-import { BEREICHE, type BereichId } from "../lib/bereiche.ts";
+import { BEREICH_GRUPPEN, BEREICHE, type BereichId } from "../lib/bereiche.ts";
 import { type Antworten, rechtsformVon, SELBSTAENDIG, type Selbstaendig, type Stand } from "../lib/einrichtung.ts";
 import type { SettingsLocks } from "../server/modules/auswertungen/index.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -14,7 +14,7 @@ import { Field } from "./Field.tsx";
 
 type Option<T> = { value: T; label: string; disabled?: boolean };
 
-/** Eine Frage als Gruppe von Optionsfeldern; null ist „weiß ich nicht“ */
+/** Eine Frage als Gruppe von Optionsfeldern; null ist „weiß ich nicht“. `kurz`: kurze Antworten nebeneinander, am Handy umbrechend */
 export function Frage<T extends string | boolean>({
   frage,
   hinweis,
@@ -22,6 +22,7 @@ export function Frage<T extends string | boolean>({
   wert,
   onChange,
   unbekannt = "Weiß ich nicht",
+  kurz = false,
 }: {
   frage: string;
   hinweis?: string | null;
@@ -29,11 +30,12 @@ export function Frage<T extends string | boolean>({
   wert: T | null;
   onChange: (wert: T | null) => void;
   unbekannt?: string;
+  kurz?: boolean;
 }) {
   const id = useId();
   const alle: Option<T | null>[] = [...optionen, { value: null, label: unbekannt }];
   return (
-    <fieldset className="choice-group frage" aria-describedby={hinweis ? `${id}-hinweis` : undefined}>
+    <fieldset className={kurz ? "choice-group frage frage-kurz" : "choice-group frage"} aria-describedby={hinweis ? `${id}-hinweis` : undefined}>
       <legend>{frage}</legend>
       {hinweis && (
         <p id={`${id}-hinweis`} className="field-hint">
@@ -231,25 +233,39 @@ export function StartFrage({
   );
 }
 
-/** Schritt 2: Bereiche. „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie, „weiß ich noch nicht“ lässt sie, wie sie sind */
-export function BereichFragen({ bereiche, setzen }: { bereiche: Antworten["bereiche"]; setzen: (id: BereichId, wert: boolean | null) => void }) {
-  return (
-    <>
-      <p className="small muted" style={{ margin: 0 }}>
-        Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleiben die Menüpunkte, wie sie sind. Daten, Auswertungen und
-        Links bleiben, und unter Einstellungen › Bereiche schaltest du es jederzeit wieder ein.
-      </p>
-      {BEREICHE.map((bereich) => (
-        <Frage
-          key={bereich.id}
-          frage={bereich.frage}
-          hinweis={bereich.wirkung}
-          optionen={JA_NEIN}
-          wert={bereiche[bereich.id] ?? null}
-          onChange={(wert) => setzen(bereich.id, wert)}
-          unbekannt="Weiß ich noch nicht"
-        />
-      ))}
-    </>
-  );
+/**
+ * Schritt 2: Bereiche, unter den Überschriften aus BEREICH_GRUPPEN. „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie,
+ * „weiß ich noch nicht“ lässt sie, wie sie sind. Fragen nur für Einzelunternehmen fehlen, wenn die Antworten aus
+ * Schritt 1 eine andere Rechtsform ergeben; ihr Menüpunkt fehlt dann ohnehin.
+ */
+export function BereichFragen({
+  bereiche,
+  setzen,
+  einzelunternehmen,
+}: {
+  bereiche: Antworten["bereiche"];
+  setzen: (id: BereichId, wert: boolean | null) => void;
+  einzelunternehmen: boolean;
+}) {
+  const fragen = BEREICHE.filter((bereich) => einzelunternehmen || !("nurEinzelunternehmen" in bereich));
+  const id = useId();
+  return BEREICH_GRUPPEN.map((gruppe, i) => (
+    <section key={gruppe} className="form-section einrichtung-fragen" aria-labelledby={`${id}-${i}`}>
+      <h3 id={`${id}-${i}`}>{gruppe}</h3>
+      {fragen
+        .filter((bereich) => bereich.gruppe === gruppe)
+        .map((bereich) => (
+          <Frage
+            key={bereich.id}
+            frage={bereich.frage}
+            hinweis={bereich.wirkung}
+            optionen={JA_NEIN}
+            wert={bereiche[bereich.id] ?? null}
+            onChange={(wert) => setzen(bereich.id, wert)}
+            unbekannt="Weiß ich noch nicht"
+            kurz
+          />
+        ))}
+    </section>
+  ));
 }

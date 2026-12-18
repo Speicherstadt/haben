@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { AUSBLENDBAR, antwortNachAusblendung, ausblendungLesen, ausblendungNachAntworten } from "./bereiche.ts";
+import {
+  AUSBLENDBAR,
+  antwortNachAusblendung,
+  ausblendungLesen,
+  ausblendungNachAntworten,
+  BEREICHE,
+  MENUEPUNKT_WIRKUNG,
+  NUR_IN_EINSTELLUNGEN,
+} from "./bereiche.ts";
+import { NAV_GROUPS } from "./navigation.ts";
 
 describe("ausblendungLesen", () => {
   it("übersetzt die Fragen alter Stände in ihre Menüpunkte", () => {
@@ -41,5 +50,33 @@ describe("ausblendungNachAntworten", () => {
 
   it("übersetzt dabei alte Stände", () => {
     expect(ausblendungNachAntworten(["angebote"], { kasse: false })).toEqual(["/angebote", "/auftragsbestaetigungen", "/kasse", "/lieferscheine"]);
+  });
+});
+
+describe("Fragen der Einrichtung und Einstellungen › Bereiche", () => {
+  const gefragt: string[] = BEREICHE.flatMap((b) => [...b.ausblenden]);
+
+  it("jeder ausblendbare Menüpunkt hat eine Frage oder steht bewusst nur in den Einstellungen", () => {
+    const offen = AUSBLENDBAR.filter((s) => !gefragt.includes(s) && !(NUR_IN_EINSTELLUNGEN as readonly string[]).includes(s));
+    expect(offen).toEqual([]);
+  });
+
+  it("fragt keinen Menüpunkt doppelt und nennt in den Ausnahmen nur ausblendbare, die keine Frage haben", () => {
+    expect(new Set(gefragt).size).toBe(gefragt.length);
+    for (const s of NUR_IN_EINSTELLUNGEN) {
+      expect(AUSBLENDBAR).toContain(s);
+      expect(gefragt).not.toContain(s);
+    }
+  });
+
+  it("eine Frage nur für Einzelunternehmen blendet nur Menüpunkte aus, die es nur dort gibt", () => {
+    const links = new Map(NAV_GROUPS.flatMap((g) => g.links.map((l) => [l.to, l] as const)));
+    for (const b of BEREICHE.filter((b) => "nurEinzelunternehmen" in b)) {
+      for (const s of b.ausblenden) expect(links.get(s)?.nurEinzelunternehmen).toBe(true);
+    }
+  });
+
+  it("die Wirkung steht nur an ausblendbaren Menüpunkten", () => {
+    for (const s of Object.keys(MENUEPUNKT_WIRKUNG)) expect(AUSBLENDBAR).toContain(s);
   });
 });

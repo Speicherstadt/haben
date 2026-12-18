@@ -97,23 +97,33 @@ function EinrichtungPage() {
               Jede Frage lässt sich überspringen; bei „Weiß ich nicht“ bleibt die bisherige Angabe, die Übersicht fragt später nach.
             </p>
           )}
-        </div>
-        <section className="form-section einrichtung-fragen" aria-labelledby="einrichtung-schritt">
-          {schritt === 0 && (
-            <>
-              <UnternehmenFragen
-                antworten={antworten}
-                setzen={setzen}
-                stand={stand}
-                locks={locks}
-                steuerberatung={steuerberatung}
-                setSteuerberatung={setSteuerberatung}
-              />
-              <StartFrage wechsel={wechsel} setWechsel={setWechsel} euer={gewinnermittlungImJahr(nachher, currentYear()) === "euer"} />
-            </>
+          {schritt === 1 && (
+            <p className="small muted">
+              Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleibt es, wie es ist. Daten und Links bleiben, und unter
+              Einstellungen › Bereiche schaltest du jeden Menüpunkt einzeln wieder ein.
+            </p>
           )}
-          {schritt === 1 && <BereichFragen bereiche={antworten.bereiche} setzen={(id, wert) => setzen("bereiche", mitBereich(antworten.bereiche, id, wert))} />}
-        </section>
+        </div>
+        {schritt === 0 && (
+          <section className="form-section einrichtung-fragen" aria-labelledby="einrichtung-schritt">
+            <UnternehmenFragen
+              antworten={antworten}
+              setzen={setzen}
+              stand={stand}
+              locks={locks}
+              steuerberatung={steuerberatung}
+              setSteuerberatung={setSteuerberatung}
+            />
+            <StartFrage wechsel={wechsel} setWechsel={setWechsel} euer={gewinnermittlungImJahr(nachher, currentYear()) === "euer"} />
+          </section>
+        )}
+        {schritt === 1 && (
+          <BereichFragen
+            bereiche={antworten.bereiche}
+            setzen={(id, wert) => setzen("bereiche", mitBereich(antworten.bereiche, id, wert))}
+            einzelunternehmen={nachher.rechtsform === "einzelunternehmen"}
+          />
+        )}
         <NoticeBanner notice={notice} />
         {gespeichert ? (
           <div className="actions form-footer">

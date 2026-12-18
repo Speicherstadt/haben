@@ -92,15 +92,32 @@ test("Ersteinrichtung fragt Rechtsform und Bereiche, „weiß ich nicht“ erinn
   await expect(page.getByText("Schritt 2 von 2")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bereiche" })).toBeFocused();
 
+  // Die Fragen stehen in Abschnitten; Pauschalen fragt Haben nur im Einzelunternehmen, hier mit Gewerbe
+  for (const abschnitt of ["Verkauf", "Ausgaben und Geld", "Personal"])
+    await expect(page.getByRole("form", { name: "Bereiche" }).getByRole("region", { name: abschnitt })).toBeVisible();
+  await expect(frage(/Pauschalen/)).toBeVisible();
   await antworten(frage("Hast du Angestellte oder Minijobber?"), "Nein");
   await antworten(frage("Nimmst du Bargeld ein?"), "Nein");
+  await antworten(frage("Hast du feste Ausgaben wie Miete, Versicherung oder Abos?"), "Nein");
   await antworten(frage("Schreibst du Angebote?"), "Ja");
   await page.getByRole("button", { name: "Fertig" }).click();
   await page.waitForURL((url) => url.pathname === "/");
 
-  // Personal und Kasse fehlen in Navigation und Schnellsuche, alles andere ist da
-  for (const fehlt of ["Lohn", "SV-Meldeportal", "Kasse"]) await expect(menue().getByRole("link", { name: fehlt, exact: true })).toHaveCount(0);
-  for (const da of ["Angebote", "Rechnungen", "Lastschriften", "Belege", "Anlagen", "Bank", "Darlehen", "Umsatzsteuer", "Jahreserklärung"]) {
+  // Personal, Kasse und Dauerbelege fehlen in Navigation und Schnellsuche, alles andere ist da
+  for (const fehlt of ["Lohn", "SV-Meldeportal", "Kasse", "Dauerbelege"]) await expect(menue().getByRole("link", { name: fehlt, exact: true })).toHaveCount(0);
+  for (const da of [
+    "Angebote",
+    "Rechnungen",
+    "Lastschriften",
+    "Belege",
+    "Überweisungen",
+    "Pauschalen",
+    "Anlagen",
+    "Bank",
+    "Darlehen",
+    "Umsatzsteuer",
+    "Jahreserklärung",
+  ]) {
     await expect(menue().getByRole("link", { name: da, exact: true })).toBeVisible();
   }
   await expect(page.getByText("Kleinunternehmer klären")).toBeVisible();
@@ -428,6 +445,8 @@ test("Fragen erneut durchgehen: vorausgefüllt, geänderte Rechtsform erst nach 
   await antworten(frage("Wie bist du selbständig?"), "GmbH");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(frage("Nimmst du Bargeld ein?").getByRole("radio", { name: "Ja" })).toBeChecked();
+  // Eine GmbH hat keine Pauschalen, die Frage fehlt
+  await expect(frage(/Pauschalen/)).toHaveCount(0);
   await page.getByRole("button", { name: "Fertig" }).click();
   const dialog = page.getByRole("dialog", { name: "Angaben zur Firma ändern?" });
   await expect(dialog).toContainText("Rechtsform");
