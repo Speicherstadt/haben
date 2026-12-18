@@ -122,4 +122,42 @@ describe.skipIf(!testDatabaseUrl)("Folgebuchungen mit KOST1 bei Ist (Postgres, #
     const [verkauf] = await sql<{ anzahl: number }[]>`select count(*)::int as anzahl from journal_lines where account = '8820'`;
     expect(verkauf?.anzahl).toBeGreaterThan(0);
   });
+
+  it("Korrektur nur auf B, mit der Rechnung verrechnet, Rest bezahlt: „Umsatzsteuer nicht fällig“ je KOST1 auf 0", async () => {
+    const { a, b } = await kostenstellen();
+    const entwurf = (issueDate: string, lines: DraftInput["lines"], art?: { kind: "korrektur"; correctsId: string }) =>
+      invoices.createDraft(
+        actor,
+        { contactId, issueDate, serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd", note: "", lines } as DraftInput,
+        ...(art ? [art] : []),
+      );
+    const rechnung = await invoices.finalizeInvoice(
+      actor,
+      (
+        await entwurf("2026-10-05", [
+          { description: "Leistung A", quantity: 1000, unit: "Psch.", unitPrice: 60_000, taxRate: 1900, kost1Id: a },
+          { description: "Leistung B", quantity: 1000, unit: "Psch.", unitPrice: 40_000, taxRate: 1900, kost1Id: b },
+        ] as DraftInput["lines"])
+      ).id,
+      kleinunternehmerStand,
+    );
+    // Nachlass von 200,00 € netto nur auf Leistung B: 38,00 € weniger Umsatzsteuer, alles bei B
+    const korrektur = await invoices.finalizeInvoice(
+      actor,
+      (
+        await entwurf(
+          "2026-10-10",
+          [{ description: "Nachlass Leistung B", quantity: 1000, unit: "Psch.", unitPrice: -20_000, taxRate: 1900, kost1Id: b }] as DraftInput["lines"],
+          { kind: "korrektur", correctsId: rechnung.id },
+        )
+      ).id,
+      kleinunternehmerStand,
+    );
+    const { settleInvoices } = await import("./verrechnung.ts");
+    await settleInvoices(actor, { invoiceId: rechnung.id, counterInvoiceId: korrektur.id, amount: 23_800, date: "2026-10-12", note: "Nachlass Leistung B" });
+    await bank.createCashInvoiceEntry(actor, { invoiceId: rechnung.id, date: "2026-11-02", amount: 95_200 }, "2026-11-02");
+    // Fällig sind 152,00 €: 114,00 € aus A (600 €) und 38,00 € aus B (400 € − 200 €)
+    expect((await saldoJeKost1([unf])).reduce((s, z) => s + Number(z.split("|")[2]), 0)).toBe(0);
+    expect(await saldoJeKost1([unf])).toEqual([]);
+  });
 });
