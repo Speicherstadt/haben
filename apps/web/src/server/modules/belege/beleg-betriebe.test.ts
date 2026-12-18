@@ -82,6 +82,8 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     abrechnung?: { aufwand: number; zahlungen: number[]; saldo: number; kostensumme: number; betrag: number } | null;
     nurLehre?: boolean;
     negativ?: boolean;
+    /** Steuerfreier Beitrag (0 %) statt Telefon zu 19 %, mit eigenem Belegdatum */
+    steuerfrei?: { documentDate: string };
   };
 
   /** Telefonbeleg über 80,00 € netto + 15,20 € Steuer, Positionen je 40,00 € auf PV1 und LEHRE */
@@ -91,11 +93,11 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `telefon-${fileSeq}.jpg` });
     const vorzeichen = wahl.negativ ? -1 : 1;
     const position = (kost1Id: string) => ({
-      category: "telefon" as const,
+      category: wahl.steuerfrei ? ("versicherung" as const) : ("telefon" as const),
       ownAccountId: null,
       kost1Id,
       kost2Id: null,
-      taxRate: 1900,
+      taxRate: wahl.steuerfrei ? (0 as const) : (1900 as const),
       net: vorzeichen * 4_000,
       tax: null,
       description: "",
@@ -104,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     });
     const positions = wahl.nurLehre ? [position(kosten.lehreKost)] : [position(kosten.pvKost), position(kosten.lehreKost)];
     const net = vorzeichen * (wahl.nurLehre ? 4_000 : 8_000);
-    const tax = vorzeichen * (wahl.nurLehre ? 760 : 1_520);
+    const tax = wahl.steuerfrei ? 0 : vorzeichen * (wahl.nurLehre ? 760 : 1_520);
     await documents.updateDocument(
       actor,
       id,
@@ -112,7 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
         supplierName: "Beispiel Telekom GmbH",
         supplierUstId: "",
         invoiceNumber: `T-${fileSeq}`,
-        documentDate: "2026-09-15",
+        documentDate: wahl.steuerfrei?.documentDate ?? "2026-09-15",
         dueDate: null,
         serviceFrom: wahl.serviceFrom ?? null,
         serviceTo: wahl.serviceTo ?? null,
@@ -122,7 +124,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
         reverseCharge: wahl.reverseCharge ?? null,
         erstattetBezahltes: wahl.erstattetBezahltes ?? false,
         abrechnung: wahl.abrechnung ?? null,
-        amounts: [{ taxRate: 1900, net, tax: wahl.reverseCharge ? 0 : tax }],
+        amounts: [{ taxRate: wahl.steuerfrei ? 0 : 1900, net, tax: wahl.reverseCharge ? 0 : tax }],
         positions,
       }),
     );
@@ -407,4 +409,13 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
       feld: "vorsteuerAnteil",
     });
   });
+
+  it("ein Satz zu 0 % in zwei Betrieben ist kein gemischter Abzug: ein Beitrag für das Folgejahr bleibt buchbar", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    // Betriebshaftpflicht 2027 (steuerfrei), im Dezember 2026 über die Bank: es gibt keine Vorsteuer zu parken oder zu teilen
+    const id = await gemischterBeleg(kosten, { steuerfrei: { documentDate: "2026-12-15" }, serviceFrom: "2027-01-01", serviceTo: "2027-12-31" });
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document.status).toBe("gebucht");
+  }, 30_000);
 });

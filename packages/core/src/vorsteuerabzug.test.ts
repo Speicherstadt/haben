@@ -93,6 +93,8 @@ describe("gemischter Abzug eines Satzes (#484)", () => {
     expect(gemischterAbzug([zeile(760, 0), zeile(760, 0), zeile(190, null, "privatentnahme")], 1900)).toBeNull();
     expect(gemischterAbzug([zeile(760, null), zeile(760, null)], 1900)).toBeNull();
     expect(gemischterAbzug([], 1900)).toBeNull();
+    // Zu 0 % gibt es keine Vorsteuer, die zu teilen wäre
+    expect(gemischterAbzug([zeile(0, VOLLER_ABZUG, "versicherung", 0), zeile(0, 0, "versicherung", 0)], 0)).toBeNull();
   });
 
   it("lehnt Zeilen mit und ohne festgehaltenen Anteil und Teilanteile im selben Satz ab", () => {
