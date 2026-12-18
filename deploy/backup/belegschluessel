@@ -26,6 +26,8 @@ if [ -n "${STORAGE_ENCRYPTION_KEY_FILE:-}" ]; then
     || fail "STORAGE_ENCRYPTION_KEY und STORAGE_ENCRYPTION_KEY_FILE sind beide gesetzt; nur eines davon angeben."
   belegschluessel="$(cat -- "$STORAGE_ENCRYPTION_KEY_FILE" 2> /dev/null)" \
     || fail "STORAGE_ENCRYPTION_KEY_FILE lässt sich nicht lesen: $STORAGE_ENCRYPTION_KEY_FILE"
+  # $(…) schneidet nur „\n“ ab; die App nimmt auch eine Datei mit „\r\n“ am Ende (dateiLesen in secret-dateien.ts)
+  belegschluessel="${belegschluessel%$'\r'}"
 else
   belegschluessel="${STORAGE_ENCRYPTION_KEY:-}"
 fi
