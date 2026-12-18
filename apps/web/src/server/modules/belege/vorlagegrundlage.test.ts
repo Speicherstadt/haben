@@ -444,6 +444,12 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       await sql`update documents set extraction_status = ${status}::extraction_status where id = ${vertrag.id}`;
       expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
       expect(await vorlage.vorlagegrundlageLautKi(vertrag.id)).toBe(true);
+      // Das rohe Flag der Detailseite zählt die gespeicherte Antwort dann auch: sonst stünde an der gesperrten
+      // „Kein Beleg?“-Vorlagegrundlage „gebucht wird über den Dauerbeleg“ (#3386)
+      expect(await (await import("./kein-beleg.ts")).keinBelegLautKi(vertrag.id, true)).toBe(true);
+      const hinweise = await vorlage.vorlageHinweiseLautKi(vertrag.id);
+      expect(hinweise).toMatchObject({ inVorlage: true, keinBeleg: true });
+      expect((await vorlage.detailVorlage(vertrag.id, { status: "neu", abgelegtAm: null }, null)).keinBelegInVorlage).toBe(true);
       await expect(documents.reextractQueued(actor, vertrag.id)).rejects.toThrow("Eine Vorlagegrundlage wird nicht neu ausgelesen.");
       expect((await documents.queueExtraction(actor, [vertrag.id])).queued).toBe(0);
     }
@@ -459,6 +465,9 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     await sql`update documents set extraction_status = 'fehler'::extraction_status where id = ${vertrag.id}`;
     expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
     expect(await vorlage.vorlagegrundlageLautKi(vertrag.id)).toBe(true);
+    // Auch nach der gescheiterten Neuauslesung gilt die gespeicherte Antwort für den Hinweis an der Vorlagegrundlage (#3386)
+    expect(await (await import("./kein-beleg.ts")).keinBelegLautKi(vertrag.id, true)).toBe(true);
+    expect((await vorlage.detailVorlage(vertrag.id, { status: "neu", abgelegtAm: null }, null)).keinBelegInVorlage).toBe(true);
     await expect(documents.reextractQueued(actor, vertrag.id)).rejects.toThrow("Eine Vorlagegrundlage wird nicht neu ausgelesen.");
     expect((await documents.queueExtraction(actor, [vertrag.id])).queued).toBe(0);
   });
@@ -496,6 +505,46 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     // Gegenprobe N2: Mit Beträgen > 0 fällt „keinBeleg“ aus der Auslesung, die Ableitung „In Vorlage“ endet
     await documents.updateDocument(actor, vertrag.id, eingabe("2026-04-01", [{ taxRate: 1900, net: 10000, tax: 1900 }]));
     expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(false);
+  });
+
+  it("N2 mit gemeldeter Abschlagszahlung: „Kein Beleg“ mit Beträgen bleibt in Vorlage und gilt als angekündigter Abschlag (#3386)", async () => {
+    const sha = "n2-vertrag-abschlag";
+    await vorlageAnlegen(sha);
+    const vertrag = await beleg({
+      sha,
+      supplierName: "Hafen Immobilien",
+      // Die KI meldet neben „kein Beleg“ auch eine Abschlagszahlung — ein Fall der Fixture-Matrix im Abschlag-Test oben
+      extraction: { ...HINWEIS, abschlagszahlung: true, kuenftigeForderung: false, keinBeleg: true },
+    });
+    expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
+    expect((await vorlage.detailVorlage(vertrag.id, { status: "neu", abgelegtAm: null }, null)).keinBelegInVorlage).toBe(true);
+    await documents.updateDocument(
+      actor,
+      vertrag.id,
+      mitKontierung({
+        supplierName: "Hafen Immobilien",
+        supplierUstId: "",
+        invoiceNumber: "R-1",
+        documentDate: "2026-04-01",
+        dueDate: null,
+        serviceFrom: null,
+        serviceTo: null,
+        payment: "bank",
+        note: "",
+        reverseCharge: null,
+        currency: "EUR",
+        amounts: [{ taxRate: 1900, net: 10000, tax: 1900 }],
+      }),
+    );
+    const [nachher] = await sql<{ extraction: Record<string, unknown> }[]>`select extraction from documents where id = ${vertrag.id}`;
+    // Beträge nehmen das Flag „keinBeleg“ weg; weil die KI eine Abschlagszahlung gemeldet hat, bleibt der Beleg In Vorlage
+    expect(nachher!.extraction.keinBeleg).toBeUndefined();
+    expect(nachher!.extraction.abschlagszahlung).toBe(true);
+    const { schema } = dbMod;
+    const rows = await dbMod.db.select({ id: schema.documents.id, wert: vorlage.angekuendigterAbschlagSql(schema.documents) }).from(schema.documents);
+    expect(rows.find((row) => row.id === vertrag.id)?.wert).toBe(true);
+    expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
+    expect((await vorlage.detailVorlage(vertrag.id, { status: "neu", abgelegtAm: null }, null)).keinBelegInVorlage).toBe(false);
   });
 
   it("Korrektur vor der Übernahme: Positionen und Betrag ändern lässt den Abschlag offen (status neu)", async () => {

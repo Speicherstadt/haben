@@ -4,6 +4,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { angekuendigterAbschlagSql, inVorlageSql, keinBelegSql, vorlagegrundlageSql } from "../../db/vorlagegrundlage.ts";
 import { ABLEGEN_GRUND, belegZustand, VORLAGE_BUCHEN_TEXT, VORLAGE_HINWEIS, VORLAGE_NEU_AUSLESEN_TEXT, type BelegZustand } from "../../../lib/belegliste.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
+import { keinBelegSql as keinBelegFlagSql } from "./kein-beleg.ts";
 import { hatGespeichertePositionen } from "./positionen.ts";
 
 export {
@@ -29,13 +30,25 @@ export async function inVorlageLautKi(id: string, q: Db | Tx = db): Promise<bool
   return row?.inVorlage ?? false;
 }
 
-/** Hinweis „angekündigter Abschlag“ und abgeleitete Übernahme in einer Abfrage, für die Detailseite (#3298) */
-export async function vorlageHinweiseLautKi(id: string, q: Db | Tx = db): Promise<{ inVorlage: boolean; angekuendigterAbschlag: boolean }> {
+/**
+ * Hinweis „angekündigter Abschlag“, die abgeleitete Übernahme und das Rohflag „keinBeleg“ in einer Abfrage, für die
+ * Detailseite (#3298, #3386). Das Flag zählt auch bei wartender, laufender oder gescheiterter Neuauslesung, wie
+ * `inVorlage`: Die bisherige Auslesung steht noch am Beleg, und eine „Kein Beleg?“-Vorlagegrundlage bleibt gesperrt.
+ */
+export async function vorlageHinweiseLautKi(id: string, q: Db | Tx = db): Promise<{ inVorlage: boolean; angekuendigterAbschlag: boolean; keinBeleg: boolean }> {
   const [row] = await q
-    .select({ inVorlage: inVorlageSql(schema.documents), angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents) })
+    .select({
+      inVorlage: inVorlageSql(schema.documents),
+      angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents),
+      keinBeleg: keinBelegFlagSql(schema.documents, true),
+    })
     .from(schema.documents)
     .where(eq(schema.documents.id, id));
-  return { inVorlage: row?.inVorlage ?? false, angekuendigterAbschlag: row?.angekuendigterAbschlag ?? false };
+  return {
+    inVorlage: row?.inVorlage ?? false,
+    angekuendigterAbschlag: row?.angekuendigterAbschlag ?? false,
+    keinBeleg: row?.keinBeleg ?? false,
+  };
 }
 
 /** Der wirksame Zustand eines Belegs; `abgelegt` geht vor `in_vorlage` (#3298) */
@@ -50,10 +63,12 @@ export async function detailVorlage(
   doc: { status: "neu" | "gebucht" | "wartend"; abgelegtAm: Date | null },
   extraction: Record<string, unknown> | null,
 ) {
-  const { inVorlage, angekuendigterAbschlag } = await vorlageHinweiseLautKi(id);
+  const { inVorlage, angekuendigterAbschlag, keinBeleg } = await vorlageHinweiseLautKi(id);
   return {
     inVorlage,
     angekuendigterAbschlag,
+    // Für den Hinweis an einer „Kein Beleg?“-Vorlagegrundlage, die Vorlagegrundlage bleibt und gesperrt ist (#3386)
+    keinBelegInVorlage: inVorlage && keinBeleg,
     zustand: zustandVon(doc, inVorlage),
     vorlagen: await vorlagenZumBeleg(id),
     abschlag: await abschlagZeilen(id, extraction),

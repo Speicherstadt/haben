@@ -135,7 +135,8 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     const markup = renderToStaticMarkup(createElement(VorlagePositionen, { zustand: "in_vorlage", doc, zeilen: [], keinBeleg: true }, positionen));
     expect(markup).toContain("Belegangaben korrigieren");
     expect(markup).toContain("Mit Beträgen gespeichert fällt der Hinweis „Laut KI kein Beleg“ weg");
-    expect(markup).toContain("Mit Beträgen gespeichert wird er ein normaler Beleg; der Dauerbeleg bleibt unberührt.");
+    expect(markup).toContain("solange die KI keine künftige Forderung und keinen Abschlag gemeldet hat");
+    expect(markup).toContain("Mit Beträgen gespeichert wird er ein normaler Beleg, solange die KI keine künftige Forderung und keinen Abschlag gemeldet hat");
     expect(markup).not.toContain("gebucht wird über den Dauerbeleg");
     // Gegenprobe: beim Abschlag bleibt der Hinweis auf den Dauerbeleg, und der negative Betrag verliert ihn nicht
     const abschlag = renderToStaticMarkup(createElement(VorlagePositionen, { zustand: "in_vorlage", doc, zeilen: [] }, positionen));
