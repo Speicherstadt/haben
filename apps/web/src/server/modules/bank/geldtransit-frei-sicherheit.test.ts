@@ -10,11 +10,6 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 const GESCHAEFT_IBAN = "DE12120300001234567890";
 
-const VARIANTEN = [
-  ["SKR03", "soll", "1360"],
-  ["SKR04", "ist", "1460"],
-] as const;
-
 describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherheitsprüfung #2094)", () => {
   let bank: typeof import("./index.ts");
   let sql: postgres.Sql;
@@ -22,7 +17,6 @@ describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherh
   let geschaeft: string;
   let sonstige: string;
   let zweite: string;
-  let paypal: string;
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -45,7 +39,6 @@ describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherh
     geschaeft = konto!.id;
     sonstige = (await bank.createProviderAccount(actor, { name: "Marktplatz", provider: "sonstige" })).id;
     zweite = (await bank.createProviderAccount(actor, { name: "Zahlungsdienst", provider: "sonstige" })).id;
-    paypal = (await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" })).id;
   }
 
   let folge = 0;
@@ -61,14 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherh
     return row!.id;
   }
 
-  const transitSumme = async (transit: string) =>
-    (
-      await sql<{ n: number }[]>`select coalesce(sum(l.debit - l.credit), 0)::int as n
-        from journal_lines l join journal_entries e on e.id = l.entry_id
-       where e.source_type = 'allocation' and l.account = ${transit}`
-    )[0]!.n;
   const zugeordnet = async () => (await sql<{ n: number }[]>`select count(*)::int as n from allocations`)[0]!.n;
-
 
   const ausgeschlossen = async (konto: string) => sql`update bank_accounts set excluded_at = now() where id = ${konto}`;
 
@@ -85,7 +71,7 @@ describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherh
     const aus = await umsatz(geschaeft, "2026-02-05", -100_000);
     const ein = await umsatz(sonstige, "2026-02-05", 100_000);
     await ausgeschlossen(geschaeft);
-    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freieWahl: true })).rejects.toThrow();
+    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freeChoice: true })).rejects.toThrow();
     expect(await zugeordnet()).toBe(0);
   });
 
@@ -95,9 +81,9 @@ describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherh
     const e1 = await umsatz(sonstige, "2026-02-05", 100_000);
     const e2 = await umsatz(zweite, "2026-02-05", 100_000);
     const r = await Promise.allSettled([
-      bank.allocateTransfer(actor, { transactionId: aus, counterpartId: e1, freieWahl: true }),
-      bank.allocateTransfer(actor, { transactionId: e2, counterpartId: aus, freieWahl: true }),
-      bank.allocateTransfer(actor, { transactionId: e1, counterpartId: aus, freieWahl: true }),
+      bank.allocateTransfer(actor, { transactionId: aus, counterpartId: e1, freeChoice: true }),
+      bank.allocateTransfer(actor, { transactionId: e2, counterpartId: aus, freeChoice: true }),
+      bank.allocateTransfer(actor, { transactionId: e1, counterpartId: aus, freeChoice: true }),
     ]);
     expect(r.filter((x) => x.status === "fulfilled").length).toBe(1);
     expect(await zugeordnet()).toBe(2);
@@ -105,10 +91,12 @@ describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherh
 
   it("Übertrag Geschäfts- und Privatkonto ohne Dienstleister bleibt auch mit freier Wahl abgelehnt", async () => {
     await firma("SKR03", "soll");
-    const privat = (await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Privat', 'DE02120300000000202051', 'privat') returning id`)[0]!.id;
+    const privat = (
+      await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Privat', 'DE02120300000000202051', 'privat') returning id`
+    )[0]!.id;
     const aus = await umsatz(geschaeft, "2026-02-05", -100_000);
     const ein = await umsatz(privat, "2026-02-05", 100_000);
-    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freieWahl: true })).rejects.toThrow();
+    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freeChoice: true })).rejects.toThrow();
     expect(await zugeordnet()).toBe(0);
   });
 
@@ -117,7 +105,7 @@ describe.skipIf(!testDatabaseUrl)("Angriffstests freie Wahl Geldtransit (Sicherh
     const aus = await umsatz(geschaeft, "2025-02-05", -100_000);
     const ein = await umsatz(sonstige, "2025-02-05", 100_000);
     await sql`insert into year_closings (year) values (2025)`.catch(() => undefined);
-    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freieWahl: true })).rejects.toThrow();
+    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freeChoice: true })).rejects.toThrow();
     expect(await zugeordnet()).toBe(0);
   });
 });

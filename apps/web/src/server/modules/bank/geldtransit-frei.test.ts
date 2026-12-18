@@ -11,8 +11,8 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 const GESCHAEFT_IBAN = "DE12120300001234567890";
 
 const VARIANTEN = [
-  ["SKR03", "soll", "1360"],
-  ["SKR04", "ist", "1460"],
+  ["SKR03", "soll", "1360", "1200", "1361"],
+  ["SKR04", "ist", "1460", "1800", "1461"],
 ] as const;
 
 describe.skipIf(!testDatabaseUrl)("Geldtransit mit freier Wahl der Gegenbuchung (Postgres)", () => {
@@ -67,11 +67,20 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit mit freier Wahl der Gegenbuchung 
         from journal_lines l join journal_entries e on e.id = l.entry_id
        where e.source_type = 'allocation' and l.account = ${transit}`
     )[0]!.n;
+  /** Soll minus Haben je Konto über alle Buchungen der Zuordnungen, von Hand gegengerechnet */
+  const salden = async () =>
+    Object.fromEntries(
+      (
+        await sql<{ account: string; n: number }[]>`select l.account, sum(l.debit - l.credit)::int as n
+          from journal_lines l join journal_entries e on e.id = l.entry_id
+         where e.source_type = 'allocation' group by l.account order by l.account`
+      ).map((r) => [r.account, r.n]),
+    );
   const zugeordnet = async () => (await sql<{ n: number }[]>`select count(*)::int as n from allocations`)[0]!.n;
 
   it.each(VARIANTEN)(
     "Geschäftskonto und Konto „sonstige“: freie Wahl bucht beide Seiten über %s-Geldtransit (%s-Versteuerung, Konto %s)",
-    async (kontenrahmen, versteuerung, transit) => {
+    async (kontenrahmen, versteuerung, transit, bankKonto, verrechnung) => {
       await firma(kontenrahmen, versteuerung);
       const ausgang = await umsatz(geschaeft, "2026-02-05", -100_000, "Marktplatz GmbH", "Auszahlung");
       const eingang = await umsatz(sonstige, "2026-02-05", 100_000, "Auszahlung", "Auszahlung an Bank");
@@ -84,9 +93,11 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit mit freier Wahl der Gegenbuchung 
       expect((await bank.freieGegenbuchungen(eingang)).map((c) => c.id)).toEqual([ausgang]);
       expect((await bank.freieGegenbuchungen(ausgang)).map((c) => c.id)).toEqual([eingang]);
 
-      await bank.allocateTransfer(actor, { transactionId: eingang, counterpartId: ausgang, freieWahl: true });
+      await bank.allocateTransfer(actor, { transactionId: eingang, counterpartId: ausgang, freeChoice: true });
       expect(await zugeordnet()).toBe(2);
       expect(await transitSumme(transit)).toBe(0);
+      // Abgang −1.000,00 € vom Geschäftskonto, Zugang +1.000,00 € im Verrechnungskonto des Dienstleisters
+      expect(await salden()).toEqual({ [bankKonto]: -100_000, [transit]: 0, [verrechnung]: 100_000 });
       expect((await sql`select 1 from journal_entries where source_type = 'allocation'`).length).toBe(2);
       expect((await bank.freieGegenbuchungen(eingang)).length).toBe(0);
     },
@@ -100,7 +111,7 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit mit freier Wahl der Gegenbuchung 
       const aus = await umsatz(sonstige, "2026-02-05", -25_050, "Zahlungsdienst", "Umbuchung");
       const ein = await umsatz(zweite, "2026-02-09", 25_050, "Marktplatz", "Umbuchung");
       await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein })).rejects.toThrow(/Bankkonto/);
-      await bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freieWahl: true });
+      await bank.allocateTransfer(actor, { transactionId: aus, counterpartId: ein, freeChoice: true });
       expect(await zugeordnet()).toBe(2);
       expect(await transitSumme(transit)).toBe(0);
     },
@@ -150,7 +161,7 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit mit freier Wahl der Gegenbuchung 
       await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose)
       values ('Rücklagen', 'DE02120300000000202051', 'ruecklage') returning id`
     )[0]!.id;
-    const wahl = (transactionId: string, counterpartId: string) => bank.allocateTransfer(actor, { transactionId, counterpartId, freieWahl: true });
+    const wahl = (transactionId: string, counterpartId: string) => bank.allocateTransfer(actor, { transactionId, counterpartId, freeChoice: true });
     const aus = await umsatz(geschaeft, "2026-02-05", -100_000);
 
     await expect(wahl(aus, await umsatz(sonstige, "2026-02-05", 99_999))).rejects.toThrow(/Betrag/);
@@ -159,7 +170,7 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit mit freier Wahl der Gegenbuchung 
     // Teile einer Auszahlung gibt es nur im Vorschlag
     const teil1 = await umsatz(sonstige, "2026-02-05", 60_000, "Shop", "Auszahlung", "payout-77|1");
     const teil2 = await umsatz(sonstige, "2026-02-05", 40_000, "Shop", "Auszahlung", "payout-77|2");
-    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: teil1, payoutIds: [teil2], freieWahl: true })).rejects.toThrow(
+    await expect(bank.allocateTransfer(actor, { transactionId: aus, counterpartId: teil1, payoutIds: [teil2], freeChoice: true })).rejects.toThrow(
       /genau zwei Umsätze/,
     );
     expect(await zugeordnet()).toBe(0);

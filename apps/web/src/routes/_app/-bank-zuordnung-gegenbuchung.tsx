@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Field } from "../../components/Field.tsx";
 import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
 import { formatDate } from "../../lib/format.ts";
-import type { Data, Detail } from "./-bank-daten.ts";
+import type { Detail } from "./-bank-daten.ts";
+import type { Zuordnung } from "./-bank-zuordnung-zustand.ts";
 
 type Gegenbuchung = Detail["freieGegenbuchungen"][number];
 
@@ -17,24 +18,14 @@ const zeile = (g: Gegenbuchung) =>
  * Zahlungsdienstleister“ kein Muster für die Gegenpartei hat, wählt die Person den Umsatz auf dem anderen Konto. Haben
  * prüft dann nur Betrag, fünf Tage und „ganz offen“ (freieGegenbuchungFehler). `key` ist der Umsatz, damit die Wahl mit ihm wechselt.
  */
-export function FreieGegenbuchungKarte({
-  kandidaten,
-  partners,
-  eigenPrivat,
-  busy,
-  onBuchen,
-}: {
-  kandidaten: Gegenbuchung[];
-  /** Gesellschafter der GbR, wenn eine Seite ein Privatkonto ist; sonst null */
-  partners: Data["gbrPartners"];
-  /** Der Umsatz selbst liegt auf einem Privatkonto */
-  eigenPrivat: boolean;
-  busy: boolean;
-  onBuchen: (gegenbuchungId: string, partnerNumber?: number) => void;
-}) {
+export function FreieGegenbuchungKarte({ z }: { z: Zuordnung }) {
+  const kandidaten = z.detail.freieGegenbuchungen;
+  const { tx, busy, run, aufrufe } = z;
+  const onBuchen = (counterpartId: string, partnerNumber?: number) =>
+    void run(() => aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId, freeChoice: true, partnerNumber } }));
   const [gewaehlt, setGewaehlt] = useState("");
   const kandidat = kandidaten.find((k) => k.id === gewaehlt);
-  const partner = useGbrPartnerFeld(partners && (eigenPrivat || kandidat?.privat) ? partners : null, { feldregeln: true });
+  const partner = useGbrPartnerFeld(z.gbrPartners && (z.detail.privatKonto || kandidat?.privat) ? z.gbrPartners : null, { feldregeln: true });
   return (
     <form
       ref={partner.form}

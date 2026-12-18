@@ -68,7 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Review #3441: freie Gegenbuchung, Randfälle"
     const a = await umsatz(sonstige, "2026-04-20", -333_00);
     const b = await umsatz(fremd, "2026-04-20", 333_00);
     await sql`update bank_accounts set excluded_at = now() where id = ${fremd}`;
-    await expect(bank.allocateTransfer(actor, { transactionId: a, counterpartId: b, freieWahl: true })).rejects.toThrow(/ausgeschlossen/);
+    await expect(bank.allocateTransfer(actor, { transactionId: a, counterpartId: b, freeChoice: true })).rejects.toThrow(/ausgeschlossen/);
   });
 
   it("Dubletten-Verdacht: Umsatz mit offenem Verdacht wird nicht angeboten", async () => {

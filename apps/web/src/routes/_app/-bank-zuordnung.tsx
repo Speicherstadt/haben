@@ -168,18 +168,7 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
           }
         />
       )}
-      {z.detail.freieGegenbuchungen.length > 0 && (
-        <FreieGegenbuchungKarte
-          key={tx.id}
-          kandidaten={z.detail.freieGegenbuchungen}
-          partners={z.gbrPartners}
-          eigenPrivat={z.detail.privatKonto}
-          busy={busy}
-          onBuchen={(counterpartId, partnerNumber) =>
-            void z.run(() => aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId, freieWahl: true, partnerNumber } }))
-          }
-        />
-      )}
+      {z.detail.freieGegenbuchungen.length > 0 && <FreieGegenbuchungKarte key={tx.id} z={z} />}
     </>
   );
 }

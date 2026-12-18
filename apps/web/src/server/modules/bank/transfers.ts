@@ -178,7 +178,7 @@ export const transferSchema = z.object({
    * Die Person hat die Gegenbuchung selbst gewählt (#2094): Die Prüfung der Gegenpartei entfällt, nötig ist ein
    * Zahlungsdienstleister auf einer Seite. Betrag, fünf Tage und „ganz offen“ gelten weiter.
    */
-  freieWahl: z.boolean().optional(),
+  freeChoice: z.boolean().optional(),
 });
 
 /**
@@ -201,8 +201,8 @@ type TransferSeite = Parameters<typeof freieSeite>[0] & {
  * Passen die beiden Seiten zueinander? Mit freier Wahl (#2094) prüft nur `freieGegenbuchungFehler`; sonst muss bei einem
  * Zahlungsdienstleister die Bankseite ihn nennen, zwischen Bankkonten das Gegenkonto das andere Konto.
  */
-function gegenseitePruefen(first: TransferSeite, second: TransferSeite, umsaetze: number, freieWahl: boolean) {
-  if (freieWahl) {
+function gegenseitePruefen(first: TransferSeite, second: TransferSeite, umsaetze: number, freeChoice: boolean) {
+  if (freeChoice) {
     // Teile einer Auszahlung kommen nur aus dem Vorschlag; die freie Wahl verbindet genau zwei Umsätze
     if (umsaetze !== 2) throw new BankError("Die freie Wahl verbindet genau zwei Umsätze, keine Teile einer Auszahlung.");
     const fehler = freieGegenbuchungFehler(freieSeite(first), freieSeite(second));
@@ -278,7 +278,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
     // und Privatkonto bleibt abgelehnt, dort bucht Haben „Privat“ auf dem Geschäftskonto (#873).
     const privateSide = [first, second].find((r) => !aufKontoAngeboten("geldtransit", r.purpose));
     if (privateSide && !(privateSide === first ? second : first).provider) throw new BankError(PRIVAT_NICHT_BUCHBAR);
-    gegenseitePruefen(first, second, rows.length, input.freieWahl ?? false);
+    gegenseitePruefen(first, second, rows.length, input.freeChoice ?? false);
     const partner = await gbrPartnerForPosting(tx, company.rechtsform === "gbr" && !!privateSide, input.partnerNumber);
     for (const bank of rows) {
       const source = await reassignmentSource(tx, bank.id, bank.amount);
