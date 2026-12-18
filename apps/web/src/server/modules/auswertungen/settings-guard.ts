@@ -144,7 +144,8 @@ export function lockedChange(
   if (next.kleinunternehmer && !current.kleinunternehmer && locks.kleinunternehmer) return `Kleinunternehmer: ${locks.kleinunternehmer}`;
   if (!rechtsformBuchungsgleich(current.rechtsform, next.rechtsform) && locks.rechtsform) return `Rechtsform: ${locks.rechtsform}`;
   const beginn = next.wirtschaftsjahrBeginn;
-  if (beginn !== undefined && beginn !== current.wirtschaftsjahrBeginn && locks.wirtschaftsjahr) return `Beginn des Wirtschaftsjahres: ${locks.wirtschaftsjahr}`;
+  if (beginn !== undefined && beginn !== current.wirtschaftsjahrBeginn && locks.wirtschaftsjahr)
+    return `Beginn des Wirtschaftsjahres: ${locks.wirtschaftsjahr}`;
   return null;
 }
 

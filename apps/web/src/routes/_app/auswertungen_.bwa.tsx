@@ -23,7 +23,7 @@ import { ZEITRAEUME } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { siehtSeite } from "../../lib/rollen.ts";
-import { artZuCode, codeZuArt, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { artZuCode, codeZuArt, laufendesJahr, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import { auswahl, bwaExportAdresse, bwaJahr, bwaSuche, type BwaSuche as Suche, type BwaWahl } from "../../lib/bwa-auswahl.ts";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/functions/bwa.ts";
@@ -99,6 +99,7 @@ function BwaPage() {
           vergleichEntfaellt={Boolean(bericht.vergleichHinweis)}
           neu={neu}
           leer={suche.leer}
+          beginnMonat={wirtschaftsjahrBeginn}
         >
           <Export wahl={{ jahr, art, zeitraum, vergleich }} leer={suche.leer === 1} />
         </ZeitraumImKopf>
@@ -197,6 +198,7 @@ function ZeitraumImKopf({
   vergleichEntfaellt,
   neu,
   leer,
+  beginnMonat,
   children,
 }: {
   jahr: number;
@@ -206,13 +208,14 @@ function ZeitraumImKopf({
   vergleichEntfaellt: boolean;
   neu: (s: Partial<Suche>) => void;
   leer: Suche["leer"];
+  beginnMonat: number;
   /** Knöpfe nach der Auswahl */
   children: ReactNode;
 }) {
   const frei = art === "frei";
   const jetzt = { jahr, code: artZuCode(art) };
-  const zurueck = frei ? null : zeitraumSchritt(jetzt, -1);
-  const vor = frei ? null : zeitraumSchritt(jetzt, 1);
+  const zurueck = frei ? null : zeitraumSchritt(jetzt, -1, beginnMonat);
+  const vor = frei ? null : zeitraumSchritt(jetzt, 1, beginnMonat);
   // Wie `neu`: Vergleich und „Leere Zeilen“ bleiben, die aufgeklappte Zeile gehört zum alten Zeitraum
   const ziel = (z: { jahr: number; code: number }) => ({ jahr: z.jahr, zeitraum: codeZuArt(z.code), vergleich, leer });
   return (
@@ -234,7 +237,13 @@ function ZeitraumImKopf({
             )
           }
         />
-        <JahrAuswahl jahr={jahr} jahre={naheJahre(jahr)} disabled={frei} onWahl={(j) => neu({ jahr: j, zeile: undefined })} />
+        <JahrAuswahl
+          jahr={jahr}
+          jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
+          beginnMonat={beginnMonat}
+          disabled={frei}
+          onWahl={(j) => neu({ jahr: j, zeile: undefined })}
+        />
       </Zeitraumwahl>
       <Field label="Vergleich" hideLabel className="bwa-vergleich">
         {(control) => (

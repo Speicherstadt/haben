@@ -49,7 +49,10 @@ describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendat
     expect(company.companySchema.safeParse({ ...gmbh, wirtschaftsjahrBeginn: 10 }).success).toBe(true);
     expect(company.companySchema.safeParse({ ...gmbh, rechtsform: "ug", wirtschaftsjahrBeginn: 10 }).success).toBe(true);
     const einzel = company.companySchema.safeParse({ ...gmbh, rechtsform: "einzelunternehmen", wirtschaftsjahrBeginn: 10 });
-    expect(einzel.error?.issues[0]).toMatchObject({ path: ["wirtschaftsjahrBeginn"], message: "Ein abweichendes Wirtschaftsjahr gibt es in Haben nur für GmbH und UG" });
+    expect(einzel.error?.issues[0]).toMatchObject({
+      path: ["wirtschaftsjahrBeginn"],
+      message: "Ein abweichendes Wirtschaftsjahr gibt es in Haben nur für GmbH und UG",
+    });
     expect(company.companySchema.safeParse({ ...gmbh, rechtsform: "einzelunternehmen", wirtschaftsjahrBeginn: 1 }).success).toBe(true);
     expect(company.companySchema.safeParse({ ...gmbh, wirtschaftsjahrBeginn: 13 }).success).toBe(false);
   });
@@ -62,7 +65,9 @@ describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendat
     await cash.createCashEntry(actor, { kind: "einlage", date: "2026-10-01", amount: 5_000 }, today);
     expect((await guard.settingsLocks(today)).wirtschaftsjahr).toMatch(/nur vor der ersten Buchung festlegen/);
     const current = await eingabe();
-    await expect(guard.saveCompany(actor, { ...current, wirtschaftsjahrBeginn: 1 }, today)).rejects.toThrow(/^Beginn des Wirtschaftsjahres: Es gibt schon Buchungen/);
+    await expect(guard.saveCompany(actor, { ...current, wirtschaftsjahrBeginn: 1 }, today)).rejects.toThrow(
+      /^Beginn des Wirtschaftsjahres: Es gibt schon Buchungen/,
+    );
     // Andere Felder bleiben änderbar, mit dem gespeicherten Beginn oder ohne Angabe
     await guard.saveCompany(actor, { ...current, name: "Nordlicht Holding GmbH" }, today);
     await guard.saveCompany(actor, { ...current, wirtschaftsjahrBeginn: undefined, name: "Nordlicht GmbH" }, today);
@@ -75,7 +80,9 @@ describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendat
     await cash.createCashEntry(actor, { kind: "einlage", date: "2025-12-01", amount: 5_000 }, "2025-12-01");
     expect((await guard.settingsLocks("2026-01-02")).kontenrahmen).toMatch(/ab der ersten Buchung fest/);
     await expect(guard.saveCompany(actor, { ...(await eingabe()), kontenrahmen: "SKR04" }, "2026-01-02")).rejects.toThrow(/^Kontenrahmen: /);
-    expect(await failure(sql`update company set kontenrahmen = 'SKR04'`)).toMatch(/Der Kontenrahmen einer GmbH oder UG lässt sich nur vor der ersten Buchung festlegen/);
+    expect(await failure(sql`update company set kontenrahmen = 'SKR04'`)).toMatch(
+      /Der Kontenrahmen einer GmbH oder UG lässt sich nur vor der ersten Buchung festlegen/,
+    );
   });
 
   it("vor der ersten Buchung lässt sich der Kontenrahmen auch bei abweichendem Wirtschaftsjahr wechseln", async () => {

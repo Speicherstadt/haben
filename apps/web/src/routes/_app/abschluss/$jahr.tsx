@@ -20,7 +20,7 @@ import { closeYearFn, getJahresabschluss } from "../../../server/functions/absch
 import styles from "../../../styles/auswertungen.css?url";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
+import { jahrSchritt, jahrText, laufendesJahr, naheJahre } from "../../../lib/jahre.ts";
 
 export const Route = createFileRoute("/_app/abschluss/$jahr")({
   loader: ({ params }) => {
@@ -28,7 +28,10 @@ export const Route = createFileRoute("/_app/abschluss/$jahr")({
     if (!Number.isInteger(year) || year < 2000 || year > 2100) throw notFound();
     return getJahresabschluss({ data: year });
   },
-  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(`Jahresabschluss ${loaderData?.year ?? ""}`) }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: ({ loaderData, match }) => ({
+    meta: [{ title: tabTitel(`Jahresabschluss ${loaderData ? jahrText(loaderData.year, match.context.wirtschaftsjahrBeginn) : ""}`) }],
+    links: [{ rel: "stylesheet", href: styles }],
+  }),
   component: AbschlussPage,
 });
 
@@ -37,15 +40,16 @@ type Kapitalgesellschaft = Extract<Data, { bilanzierend: true }>;
 
 function AbschlussPage() {
   const data = Route.useLoaderData();
+  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
   const navigate = useNavigate();
-  const zurueck = jahrSchritt(data.year, -1);
-  const vor = jahrSchritt(data.year, 1);
+  const zurueck = jahrSchritt(data.year, -1, wirtschaftsjahrBeginn);
+  const vor = jahrSchritt(data.year, 1, wirtschaftsjahrBeginn);
   return (
     <>
       <div className="page-head">
         <div>
           <div className="eyebrow">Jahresabschluss</div>
-          <h1>Geschäftsjahr {data.year}</h1>
+          <h1>Geschäftsjahr {jahrText(data.year, wirtschaftsjahrBeginn)}</h1>
         </div>
         <div className="actions">
           <Zeitraumwahl
@@ -56,7 +60,8 @@ function AbschlussPage() {
           >
             <JahrAuswahl
               jahr={data.year}
-              jahre={naheJahre(data.year)}
+              jahre={naheJahre(data.year, laufendesJahr(wirtschaftsjahrBeginn))}
+              beginnMonat={wirtschaftsjahrBeginn}
               onWahl={(jahr) => void navigate({ to: "/abschluss/$jahr", params: { jahr: String(jahr) } })}
             />
           </Zeitraumwahl>
@@ -149,6 +154,8 @@ function JahrAbschliessen({ data }: { data: Kapitalgesellschaft }) {
   const { busy, notice, run } = useAction();
   const [confirming, setConfirming] = useState(false);
   const blocking = data.issues.filter((i) => i.tone === "fehler");
+  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const jahrName = jahrText(data.year, wirtschaftsjahrBeginn);
   return (
     <section className="card" aria-labelledby="close-heading">
       <h2 id="close-heading" style={{ marginTop: 0 }}>
@@ -166,19 +173,19 @@ function JahrAbschliessen({ data }: { data: Kapitalgesellschaft }) {
             Buchungen fest und zeigt hier, ob sie unverändert sind. Schließe erst ab, wenn die Steuerberatung den Abschluss freigegeben hat.
           </p>
           <button type="button" className="btn btn-primary" disabled={busy || blocking.length > 0} onClick={() => setConfirming(true)}>
-            {data.year} abschließen
+            {jahrName} abschließen
           </button>
           <ConfirmDialog
             open={confirming}
-            title={`Jahr ${data.year} endgültig abschließen?`}
-            confirmLabel={`${data.year} abschließen`}
+            title={`Jahr ${jahrName} endgültig abschließen?`}
+            confirmLabel={`${jahrName} abschließen`}
             danger
             acknowledge="Mir ist klar, dass das Jahr danach nicht mehr änderbar ist."
             onConfirm={() =>
               void run(async () => {
                 await close({ data: { year: data.year } });
                 await router.invalidate();
-              }, `Das Jahr ${data.year} ist abgeschlossen.`)
+              }, `Das Jahr ${jahrName} ist abgeschlossen.`)
             }
             onClose={() => setConfirming(false)}
           >

@@ -1,4 +1,4 @@
-import { currentYear, formatEuro } from "@haben/core";
+import { formatEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
@@ -7,6 +7,7 @@ import { Erklaerung } from "../../../components/Erklaerung.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Status, Tag } from "../../../components/Status.tsx";
+import { laufendesJahr } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { assignIabFn, correctIabFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
 import { type IabErfassung, IabErfassungsformular } from "./-iab-erfassen.tsx";
@@ -17,9 +18,21 @@ export type Position = IabDaten["bestand"][number];
 type Zuordnung = IabDaten["zuordnungen"][number];
 export type Anlage = { id: string; name: string; acquisitionDate: string; openingDate: string | null; bookedYears: number[] };
 
-const fristAbgelaufen = (row: Position) => row.jahr + 3 < currentYear();
+const fristAbgelaufen = (row: Position, beginnMonat: number) => row.jahr + 3 < laufendesJahr(beginnMonat);
 
-export function IabAnlagen({ daten, anlagen, jahr, kapitalgesellschaft }: { daten: IabDaten; anlagen: Anlage[]; jahr: number; kapitalgesellschaft: boolean }) {
+export function IabAnlagen({
+  daten,
+  anlagen,
+  jahr,
+  kapitalgesellschaft,
+  beginnMonat,
+}: {
+  daten: IabDaten;
+  anlagen: Anlage[];
+  jahr: number;
+  kapitalgesellschaft: boolean;
+  beginnMonat: number;
+}) {
   const router = useRouter();
   const speichern = useServerFn(saveIabFn);
   const zuordnen = useServerFn(assignIabFn);
@@ -51,6 +64,7 @@ export function IabAnlagen({ daten, anlagen, jahr, kapitalgesellschaft }: { date
       <IabAbzuege
         bestand={daten.bestand}
         busy={busy}
+        beginnMonat={beginnMonat}
         ergaenzen={(row) => {
           setEntwurf(row);
           setErfassenOffen(true);
@@ -106,7 +120,19 @@ export function IabAnlagen({ daten, anlagen, jahr, kapitalgesellschaft }: { date
 type Aendern = (aktion: () => Promise<unknown>, meldung: string, fertig?: () => void) => void;
 
 /** Je Abzug eine Zeile: Jahr und Betrag, der Stand als Status in der letzten Spalte, danach der Knopf, der ihn löst (DESIGN.md › Status) */
-function IabAbzuege({ bestand, busy, ergaenzen, aendern }: { bestand: Position[]; busy: boolean; ergaenzen: (row: Position) => void; aendern: Aendern }) {
+function IabAbzuege({
+  bestand,
+  busy,
+  beginnMonat,
+  ergaenzen,
+  aendern,
+}: {
+  bestand: Position[];
+  busy: boolean;
+  beginnMonat: number;
+  ergaenzen: (row: Position) => void;
+  aendern: Aendern;
+}) {
   const korrigieren = useServerFn(correctIabFn);
   const [rest, setRest] = useState<Position | null>(null);
   if (bestand.length === 0) {
@@ -144,7 +170,7 @@ function IabAbzuege({ bestand, busy, ergaenzen, aendern }: { bestand: Position[]
                 {formatEuro(row.betrag)}
               </td>
               <td data-label="Status" className="iab-status">
-                <IabStatus row={row} />
+                <IabStatus row={row} beginnMonat={beginnMonat} />
               </td>
               <td className="iab-aktion">
                 {!row.geprueft && (
@@ -189,7 +215,7 @@ function IabAbzuege({ bestand, busy, ergaenzen, aendern }: { bestand: Position[]
   );
 }
 
-function IabStatus({ row }: { row: Position }) {
+function IabStatus({ row, beginnMonat }: { row: Position; beginnMonat: number }) {
   if (!row.geprueft) {
     return (
       <Status tone="warn" emphasis="notice" detail="Angaben fehlen">
@@ -200,7 +226,7 @@ function IabStatus({ row }: { row: Position }) {
   if (row.offen <= 0) {
     return <Status tone="ok">Erledigt</Status>;
   }
-  if (fristAbgelaufen(row)) {
+  if (fristAbgelaufen(row, beginnMonat)) {
     return (
       <Status tone="warn" emphasis="urgent" detail={`${formatEuro(row.offen)} offen`}>
         Frist abgelaufen
