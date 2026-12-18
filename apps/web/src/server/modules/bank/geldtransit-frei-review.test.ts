@@ -21,17 +21,22 @@ describe.skipIf(!testDatabaseUrl)("Review #3441: freie Gegenbuchung, Randfälle"
                                    payment_term_days, rechtsform, kleinunternehmer)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
               'DE123456789', 'BY', ${IBAN}, 'soll', 'SKR03', 14, 'einzelunternehmen', false)`;
-    geschaeft = (await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', ${IBAN}, 'geschaeft') returning id`)[0]!.id;
+    geschaeft = (await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', ${IBAN}, 'geschaeft') returning id`)[0]!
+      .id;
     sonstige = (await bank.createProviderAccount(actor, { name: "Marktplatz", provider: "sonstige" })).id;
   }, 30_000);
-  afterAll(async () => { await sql?.end(); });
+  afterAll(async () => {
+    await sql?.end();
+  });
 
   async function umsatz(konto: string, datum: string, betrag: number) {
     n++;
     const [q] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
       values (${konto}, ${`d-${n}`}, ${`h-${n}`}, 'enablebanking', 1, 0) returning id`;
-    return (await sql<{ id: string }[]>`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
-      values (${konto}, ${q!.id}, ${datum}, ${betrag}, 'Gegenpartei', 'Übertrag', ${`dd-${n}`}) returning id`)[0]!.id;
+    return (
+      await sql<{ id: string }[]>`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${konto}, ${q!.id}, ${datum}, ${betrag}, 'Gegenpartei', 'Übertrag', ${`dd-${n}`}) returning id`
+    )[0]!.id;
   }
 
   it("Grenze: genau 5 Tage wählbar, 6 Tage nicht", async () => {
@@ -47,7 +52,9 @@ describe.skipIf(!testDatabaseUrl)("Review #3441: freie Gegenbuchung, Randfälle"
   });
 
   it("Konto ausgeschlossen: Gegenbuchung dort wird nicht angeboten", async () => {
-    const fremd = (await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Fremd', 'DE02120300000000202051', 'geschaeft') returning id`)[0]!.id;
+    const fremd = (
+      await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Fremd', 'DE02120300000000202051', 'geschaeft') returning id`
+    )[0]!.id;
     const a = await umsatz(sonstige, "2026-04-10", -555_00);
     const b = await umsatz(fremd, "2026-04-10", 555_00);
     await sql`update bank_accounts set excluded_at = now() where id = ${fremd}`;
@@ -55,9 +62,12 @@ describe.skipIf(!testDatabaseUrl)("Review #3441: freie Gegenbuchung, Randfälle"
   });
 
   it("Konto ausgeschlossen: Buchen mit freier Wahl scheitert mit BankError statt Datenbankfehler", async () => {
-    const [fremd] = await sql<{ id: string }[]>`select id from bank_accounts where name = 'Fremd'`;
+    const fremd = (
+      await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose) values ('Fremd 2', 'DE89370400440532013000', 'geschaeft') returning id`
+    )[0]!.id;
     const a = await umsatz(sonstige, "2026-04-20", -333_00);
-    const b = await umsatz(fremd!.id, "2026-04-20", 333_00);
+    const b = await umsatz(fremd, "2026-04-20", 333_00);
+    await sql`update bank_accounts set excluded_at = now() where id = ${fremd}`;
     await expect(bank.allocateTransfer(actor, { transactionId: a, counterpartId: b, freieWahl: true })).rejects.toThrow(/ausgeschlossen/);
   });
 

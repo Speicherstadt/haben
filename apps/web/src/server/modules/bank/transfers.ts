@@ -15,7 +15,7 @@ import {
   aufKontoAngeboten,
   privatKontoPosting,
 } from "@haben/core";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
@@ -139,6 +139,7 @@ export async function freieGegenbuchungen(transactionId: string): Promise<FreieG
       and(
         sql`${schema.bankTransactions.bankAccountId} <> ${self.bankAccountId}`,
         eq(schema.bankTransactions.amount, -self.amount),
+        isNull(schema.bankAccounts.excludedAt),
         sql`${schema.bankTransactions.bookingDate} between ${self.bookingDate}::date - 5 and ${self.bookingDate}::date + 5`,
         bankDuplicateProposalEligibleSql,
       ),
@@ -249,6 +250,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         ledgerIndex: schema.bankAccounts.ledgerIndex,
         bankLedgerIndex: schema.bankAccounts.bankLedgerIndex,
         purpose: schema.bankAccounts.purpose,
+        excludedAt: schema.bankAccounts.excludedAt,
         open: openAmountSql.mapWith(Number),
       })
       .from(schema.bankTransactions)
@@ -256,6 +258,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
       .where(inArray(schema.bankTransactions.id, ids))
       .orderBy(asc(schema.bankTransactions.id));
     if (rows.length !== ids.length) throw new BankError("Umsatz nicht gefunden.");
+    if (rows.some((r) => r.excludedAt)) throw new BankError("Ein Umsatz liegt auf einem ausgeschlossenen Konto.");
     if (rows.some((r) => r.open !== r.amount)) throw new BankError("Beide Umsätze müssen noch ganz offen sein.");
     // Zwei Seiten: der gewählte Umsatz und die Gegenbuchung; mehrere Umsätze nur als Teile einer Auszahlung
     const sides = [...new Set(rows.map((r) => r.bankAccountId))].map((account) => rows.filter((r) => r.bankAccountId === account));
