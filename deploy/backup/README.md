@@ -6,7 +6,7 @@ Backup für [Haben](https://github.com/Speicherstadt/haben), die selbst gehostet
 | --- | --- |
 | `ablegen` | `pg_dump` in der Version, in der die Datenbank läuft, damit sich der Dump in dieselbe Datenbank wieder einspielen lässt |
 | `einspielen` | Datenbank und Belege ersetzen, nur ohne offene Verbindung zur Datenbank |
-| `pruefen` | Test-Restore: Dump in eine Wegwerf-Datenbank, Hash-Kette und Siegel, Kopf der Kette gegen die laufende Datenbank, Stichprobe der Belege |
+| `pruefen` | Test-Restore: Dump in eine Wegwerf-Datenbank, Hash-Kette und Siegel, Kopf der Kette gegen die laufende Datenbank, Stichprobe der Belege; verschlüsselte Belege mit demselben `STORAGE_ENCRYPTION_KEY` (oder `STORAGE_ENCRYPTION_KEY_FILE`) wie die App |
 | `melden` | Jeden Lauf in die Tabelle `backup_status` der App eintragen (Einstellungen › Prüfung und Betrieb, Hinweis in der Übersicht) |
 
 - Compose: Dienst `backup` in [`deploy/compose.yml`](https://github.com/Speicherstadt/haben/blob/main/deploy/compose.yml), sichert täglich um `BACKUP_TIME` (Standard 03:15).

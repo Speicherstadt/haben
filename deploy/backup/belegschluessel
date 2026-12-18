@@ -1,0 +1,86 @@
+# shellcheck shell=bash
+# Belegdateien mit STORAGE_ENCRYPTION_KEY (#3434) im Test-Restore; pruefen liest diese Datei ein. Der Backup-Dienst
+# bekommt denselben Schlüssel wie die App, als Wert oder als Datei (STORAGE_ENCRYPTION_KEY_FILE). Haben legt eine Datei
+# dann unter enc/<Kennung>/<ab>/<Name> ab, im Format von @speicherstadt/secrets (Speicherstadt/bausteine,
+# packages/secrets/src/bytes.ts und derive.ts), den Namen bildet apps/web/src/server/storage-verschluesselung.ts.
+# Nachgebaut mit openssl aus dem Image; pruefen-verschluesselt.test.ts legt die Dateien mit Haben selbst ab:
+#
+#  - Kennung: die ersten 8 Hex-Zeichen des SHA-256 der 32 Byte des Schlüssels.
+#  - Name: HMAC-SHA256 über den SHA-256 der Datei (als Hex-Text) mit dem Unterschlüssel „belege-namen“: HKDF-SHA256
+#    (RFC 5869) ohne Salz, info = "speicherstadt/secrets/v1/subkey\n" | Länge 32 als 2 Byte | "belege-namen".
+#  - Datei: "SPSC" | 0x01 | Kennung (4) | Salz (32) | Nonce (12) | Tag (16) | Chiffrat. Schlüssel der Datei: HKDF-SHA256
+#    mit dem Salz, info = "speicherstadt/secrets/v1/bytes". AES-256-GCM verschlüsselt im Zählermodus ab Nonce | 00000002
+#    (NIST SP 800-38D, Abschnitt 7.1); openssl enc kennt GCM nicht, aber CTR. Den Tag prüft hier deshalb niemand: Die
+#    Prüfsumme des Klartexts zeigt, dass die Datei vollständig und richtig zurückkommt. Der Zähler liefe erst nach 64 GiB
+#    anders als bei GCM über.
+#
+# Der Schlüssel geht nur durch Pipes, nie in die Argumente eines Programms, die jeder Prozess im Container lesen kann:
+# HKDF beginnt mit HMAC(Salz, Schlüssel), der Schlüssel ist dort die Nachricht auf stdin. In Argumenten stehen nur die
+# abgeleiteten Schlüssel, der für die Namen und der einer Datei.
+
+belegschluessel=""
+belegschluessel_id=""
+namenschluessel=""
+if [ -n "${STORAGE_ENCRYPTION_KEY_FILE:-}" ]; then
+  [ -z "${STORAGE_ENCRYPTION_KEY:-}" ] \
+    || fail "STORAGE_ENCRYPTION_KEY und STORAGE_ENCRYPTION_KEY_FILE sind beide gesetzt; nur eines davon angeben."
+  belegschluessel="$(cat -- "$STORAGE_ENCRYPTION_KEY_FILE" 2> /dev/null)" \
+    || fail "STORAGE_ENCRYPTION_KEY_FILE lässt sich nicht lesen: $STORAGE_ENCRYPTION_KEY_FILE"
+else
+  belegschluessel="${STORAGE_ENCRYPTION_KEY:-}"
+fi
+
+# Die 32 Byte des Schlüssels auf stdout
+schluessel_bytes() { printf '%s' "$belegschluessel" | base64 -d 2> /dev/null; }
+
+# HMAC-SHA256 über stdin mit dem Schlüssel $1 in Hex, Ergebnis in Hex
+hmac() { openssl mac -digest SHA256 -macopt "hexkey:$1" -binary HMAC | od -An -v -tx1 | tr -d ' \n'; }
+
+# HKDF-SHA256 für 32 Byte, also ein Block (RFC 5869, Abschnitte 2.2 und 2.3): Salz $1 in Hex, info auf stdin
+hkdf() {
+  local prk
+  prk="$(schluessel_bytes | hmac "$1")" || return 1
+  { cat; printf '\001'; } | hmac "$prk"
+}
+
+if [ -n "$belegschluessel" ]; then
+  laenge="$(schluessel_bytes | wc -c)" && [ "$laenge" -eq 32 ] || fail "STORAGE_ENCRYPTION_KEY muss 32 Byte (base64) sein."
+  belegschluessel_id="$(schluessel_bytes | sha256sum | cut -c1-8)"
+  # Ohne Salz rechnet HKDF mit 32 Null-Byte; „\000\040“ ist die Länge 32 in 2 Byte
+  namenschluessel="$(printf 'speicherstadt/secrets/v1/subkey\n\000\040belege-namen' | hkdf "$(printf '%064d' 0)")"
+fi
+
+# Pfad der verschlüsselten Datei zum SHA-256 $1 im Snapshot
+verschluesselter_pfad() {
+  local name
+  name="$(printf '%s' "$1" | hmac "$namenschluessel")"
+  echo "/belege/enc/$belegschluessel_id/${name:0:2}/$name"
+}
+
+# stdin: eine verschlüsselte Datei, stdout: der SHA-256 ihres Klartexts. Scheitert, wenn sie nicht im Format oder unter
+# einem anderen Schlüssel vorliegt. dd liest genau den Kopf, openssl den Rest.
+entschluesselt_pruefsumme() {
+  local kopf wert
+  kopf="$(dd bs=69 count=1 iflag=fullblock status=none | od -An -v -tx1 | tr -d ' \n')"
+  [ "${#kopf}" -eq 138 ] && [ "${kopf:0:18}" = "5350534301$belegschluessel_id" ] || return 1
+  wert="$(printf 'speicherstadt/secrets/v1/bytes' | hkdf "${kopf:18:64}")" || return 1
+  openssl enc -d -aes-256-ctr -K "$wert" -iv "${kopf:82:24}00000002" | sha256sum | cut -d' ' -f1
+}
+
+# SHA-256 der Datei zum SHA-256 $1 im Snapshot. Mit Schlüssel liegt sie verschlüsselt, in einem Snapshot von vor dem
+# Umstellen (haben dateien-umstellen) noch unverschlüsselt.
+pruefsumme_im_snapshot() {
+  local summe
+  if [ -n "$belegschluessel" ] \
+    && summe="$(backup-datei "$(verschluesselter_pfad "$1")" 2> /dev/null | entschluesselt_pruefsumme)"; then
+    echo "$summe"
+  else
+    backup-datei "/belege/${1:0:2}/$1" | sha256sum | cut -d' ' -f1
+  fi
+}
+
+if [ -n "$belegschluessel" ]; then
+  datei_fehlt="fehlt im Snapshot $BACKUP_SNAPSHOT oder lässt sich mit STORAGE_ENCRYPTION_KEY nicht entschlüsseln."
+else
+  datei_fehlt="fehlt im Snapshot $BACKUP_SNAPSHOT. Liegen die Belege verschlüsselt, braucht der Backup-Dienst STORAGE_ENCRYPTION_KEY wie die App."
+fi
