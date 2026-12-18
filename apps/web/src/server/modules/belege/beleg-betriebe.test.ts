@@ -313,9 +313,64 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     expect(storno).toEqual(original.map(({ id: _id, ...line }) => ({ ...line, debit: line.credit, credit: line.debit })));
     expect((await vat.computeVatFigures({ year: 2026, month: 9 })).kz66).toBe(0);
 
-    // Neu erfassen übernimmt keinen Beleganteil: Der gemischte Abzug entsteht aus den Positionen und Betrieben neu
+    // Neu erfassen übernimmt weder Beleg-, Satz- noch Positionsanteile: Der Abzug entsteht beim Buchen neu
     const neu = await cancellation.reenterDocument(actor, id);
     expect((await documents.getDocument(neu))!.document.vorsteuerAnteil).toBeNull();
+    expect(await splitAnteile(neu)).toEqual([
+      { position: 1, vorsteuer_anteil: null },
+      { position: 2, vorsteuer_anteil: null },
+    ]);
+    await documents.bookDocument(actor, neu);
+  }, 30_000);
+
+  it("Neu erfassen, Duplizieren und kumuliertes Skonto bei verschiedenen Steuersätzen je Betrieb", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    fileSeq++;
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, 0, 88]),
+      filename: `fachbuch-${fileSeq}.jpg`,
+    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Fachbuch GmbH",
+        supplierUstId: "",
+        invoiceNumber: "B-2026-9",
+        documentDate: "2026-09-15",
+        dueDate: null,
+        payment: "bank",
+        note: "",
+        currency: "EUR",
+        reverseCharge: null,
+        amounts: [
+          { taxRate: 1900, net: 10_000, tax: 1_900 },
+          { taxRate: 700, net: 10_000, tax: 700 },
+        ],
+        positions: [
+          { category: "buero", kost1Id: kosten.pvKost, taxRate: 1900, net: 10_000 },
+          { category: "literatur", kost1Id: kosten.lehreKost, taxRate: 700, net: 10_000 },
+        ],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+
+    // Zwei Skonti je 1,00 €: kumuliert gerundet 17 ct Vorsteuerminderung (statt einzeln 2 × 9 = 18 ct)
+    await bank.writeOff(actor, { kind: "skontoErhalten", documentId: id, date: "2026-10-02", amount: -100 });
+    await bank.writeOff(actor, { kind: "skontoErhalten", documentId: id, date: "2026-10-03", amount: -100 });
+    expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(-17);
+    expect((await auswertungen.vatAbgleich({ year: 2026, month: 10 })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+
+    // Duplizieren lässt Beleg- und Satzanteile leer, damit das Duplikat wieder buchbar ist
+    const kopie = await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 92]), filename: "fachbuch-kopie.jpg" });
+    await documents.bookDocument(actor, kopie.id);
+
+    // Nach Storno bleibt auch die Neuerfassung ohne manuelles Löschen der Anteile buchbar
+    await cancellation.cancelDocument(actor, kopie.id, { reason: "Korrektur" }, "2026-09-20");
+    const neu = await cancellation.reenterDocument(actor, kopie.id);
+    expect((await documents.getDocument(neu))!.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null, null]);
+    await documents.bookDocument(actor, neu);
   }, 30_000);
 
   it("Duplizieren übernimmt bei einem gemischten Satz keinen Beleg- oder Satzanteil", async () => {

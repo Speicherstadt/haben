@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
+import { gemischterAbzug, saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -7,6 +7,8 @@ import { isUniqueViolation } from "../../errors.ts";
 import { documentBankAllocations, lockAllocatedTransactions, lockCash, reverseAllocationIn, reverseDocumentCashEntry } from "../bank/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { betriebeDerPositionen, hatMehrereBetriebe } from "./beleg-betriebe.ts";
 import { belegZeilen } from "./belegbuchung.ts";
 import { belegZahlungStornieren } from "./belegzahlung.ts";
 import { freigabeStornieren, PARKKONTEN } from "../umsatzsteuer/index.ts";
@@ -295,6 +297,10 @@ export async function reenterDocument(actor: string, id: string): Promise<string
         : positionenAusBeleg({ ...d, fremd: d.currency !== "EUR" }, amounts);
       await sperreEigeneKonten(tx, positionen);
       await sperreKostenstellen(tx, positionen);
+      // Positionen in mehreren Betrieben oder ein gemischter Satz (#484): Beleg- und Satzanteil bleiben leer, sonst
+      // sperrt betriebeVorsteuerHinweise das erneute Buchen (wie duplizieren.ts)
+      const betriebe = await betriebeDerPositionen(tx, positionen, await loadCompany(tx));
+      const nachBetrieb = hatMehrereBetriebe(betriebe) || amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null);
       const [created] = await tx
         .insert(schema.documents)
         .values({
@@ -324,9 +330,11 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           // Dieselbe Datei, dasselbe Gesamt laut Beleg (#1975)
           statedGross: d.statedGross,
           asset: d.asset,
-          // Belege mit festgehaltenem Anteil je Position (#484): null am Beleg heißt gemischter Satz, nicht „voll“.
+          // Belege mit festgehaltenem Anteil je Position (#484): null am Beleg heißt Anteil je Betrieb, nicht „voll“.
           // Nur der Altbestand ohne diese Angaben fällt auf seinen Boolean zurück.
-          vorsteuerAnteil: d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : d.vorsteuerAbzug ? 10_000 : 0),
+          vorsteuerAnteil: nachBetrieb
+            ? null
+            : (d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : d.vorsteuerAbzug ? 10_000 : 0)),
           reverseCharge: d.reverseCharge,
           // Die Neuerfassung mindert dasselbe Entgelt; die Angabe „erstattet bereits Bezahltes“ bleibt (#786)
           erstattetBezahltes: d.erstattetBezahltes,
@@ -349,7 +357,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
             taxRate: a.taxRate,
             net: a.net,
             tax: a.tax,
-            vorsteuerAnteil: ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
+            vorsteuerAnteil: nachBetrieb || ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
             originalNet: a.originalNet,
             originalTax: a.originalTax,
           })),

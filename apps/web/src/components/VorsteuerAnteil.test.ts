@@ -108,6 +108,26 @@ describe("Vorsteueranteil im Beleg", () => {
     expect(html).not.toContain("Gespeicherter Beleganteil: 100 %.");
   });
 
+  it("nennt bei gebuchten verschiedenen Sätzen je Betrieb keinen falschen Beleganteil von 100 %", () => {
+    const html = render({
+      value: "",
+      booked: true,
+      rows: [
+        { key: 1, taxRate: 1900, net: 10_000, tax: 1_900, vorsteuerAnteil: "100" },
+        { key: 2, taxRate: 700, net: 10_000, tax: 700, vorsteuerAnteil: "0" },
+      ],
+      positionen: [
+        { category: "buero", taxRate: 1900, tax: 1_900, vorsteuerAnteil: 10_000 },
+        { category: "literatur", taxRate: 700, tax: 700, vorsteuerAnteil: 0 },
+      ],
+    });
+    expect(html).toMatch(/Abziehbare Vorsteuer <strong class="amount">19,00\s€/);
+    expect(html).toMatch(/Nicht abziehbare Steuer <span class="amount">7,00\s€/);
+    expect(html).toContain("Der Anteil steht an den Positionen des Belegs.");
+    expect(html).not.toContain("Gespeicherter Beleganteil: 100 %.");
+    expect(html).not.toContain("Leer = Beleganteil (100 %).");
+  });
+
   it("liest alte gebuchte Belege aus ihrem Boolean und ignoriert heutige Firmendaten", () => {
     const html = render({ value: "", booked: true, storedDeduction: false, company: { kleinunternehmer: false, ohneVorsteuerabzug: false } });
     expect(html).toContain("Gespeicherter Beleganteil: 0 %.");

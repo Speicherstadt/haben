@@ -54,12 +54,17 @@ export function firmaDesBetriebs<F extends { ohneVorsteuerabzug: boolean }>(firm
   return abzug === null ? firma : { ...firma, ohneVorsteuerabzug: abzug };
 }
 
+/** Mehr als ein Betrieb unter den Positionen: dann gibt es keinen einheitlichen manuellen Anteil am Beleg (#484) */
+export function hatMehrereBetriebe(betriebe: BetriebeJePosition<unknown>): boolean {
+  return new Set([...betriebe.values()].map((b) => b.id)).size >= 2;
+}
+
 /** Der Abzug jeder betrieblichen Position nach ihrem Betrieb; null, wenn alle zu höchstens einem Betrieb gehören */
 export function vorgabenJePosition<P extends PositionArt>(
   firma: { kleinunternehmer: boolean; ohneVorsteuerabzug: boolean },
   betriebe: BetriebeJePosition<P>,
 ): ReadonlyMap<P, BasisPoints> | null {
-  if (new Set([...betriebe.values()].map((b) => b.id)).size < 2) return null;
+  if (!hatMehrereBetriebe(betriebe)) return null;
   return new Map([...betriebe].map(([p, b]) => [p, vorsteuerVorgabe(firma, b)]));
 }
 
