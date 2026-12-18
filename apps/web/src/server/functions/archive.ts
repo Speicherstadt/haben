@@ -180,7 +180,7 @@ export const uploadLexwareBackup = createServerFn({ method: "POST" })
     if (files.some((f) => f.size > MAX_ARCHIVE_SIZE)) throw new UserError("Ein Teil ist größer als 100 MB.");
     return { files };
   })
-  .handler(async ({ data, context }) => ({ id: await startWebImport(context.user.id, await nacheinanderLesen(data.files)) }));
+  .handler(async ({ data, context }) => ({ id: await startWebImport(context.user.id, await readOneByOne(data.files)) }));
 
 export const cancelLexofficeImport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -221,7 +221,7 @@ function bbFiles(input: unknown): { files: FormDatei[] } {
  * Die Bytes aller Dateien, eine nach der anderen gelesen: Das Format braucht sie zusammen, aber mit STORAGE_ENCRYPTION_KEY
  * läge sonst jede zusätzlich entschlüsselt im Speicher, bis alle gelesen sind (formDateien).
  */
-async function nacheinanderLesen(files: FormDatei[]): Promise<{ name: string; bytes: Uint8Array }[]> {
+async function readOneByOne(files: FormDatei[]): Promise<{ name: string; bytes: Uint8Array }[]> {
   const parts: { name: string; bytes: Uint8Array }[] = [];
   for (const file of files) parts.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
   return parts;
@@ -230,12 +230,12 @@ async function nacheinanderLesen(files: FormDatei[]): Promise<{ name: string; by
 export const previewBuchhaltungsbutlerImport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(bbFiles)
-  .handler(async ({ data }) => bbSummary(await previewBbExport(await nacheinanderLesen(data.files))));
+  .handler(async ({ data }) => bbSummary(await previewBbExport(await readOneByOne(data.files))));
 
 export const importBuchhaltungsbutler = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(bbFiles)
-  .handler(async ({ data, context }) => startBuchhaltungsbutlerImport(context.user.id, await nacheinanderLesen(data.files)));
+  .handler(async ({ data, context }) => startBuchhaltungsbutlerImport(context.user.id, await readOneByOne(data.files)));
 
 function wisoFile(input: unknown): { file: File } {
   if (!(input instanceof FormData)) throw new UserError("FormData erwartet");
