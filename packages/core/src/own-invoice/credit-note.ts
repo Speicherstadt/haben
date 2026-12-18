@@ -9,10 +9,11 @@ import { verdictOf } from "./verdict.ts";
  * Für den Leistenden ist sie seine Ausgangsrechnung: Erlös und Umsatzsteuer. Diese Erkennung unterscheidet sie von der
  * eigenen Rechnung und von einer Gutschrift des Lieferanten an uns (Aufwandsminderung).
  *
- * Das Wort „Gutschrift“ ist Pflichtangabe (§ 14 Abs. 4 Satz 1 Nr. 10 UStG) und steht im Titel; eine E-Rechnung trägt
- * stattdessen den Typcode 389 (Self-billed invoice). Beides ist das Tor: Ohne das Wort und ohne 389 gibt es kein
- * Ergebnis, sonst würde jede eigene Rechnung mit der eigenen Steuernummer zur Gutschrift. Der Aussteller ist der Kunde,
- * deshalb zählt sein Name nicht als fremder Rechnungssteller; die eigene Kennung zählt nur als Beleg des Leistenden.
+ * Das Wort „Gutschrift“ ist Pflichtangabe (§ 14 Abs. 4 Satz 1 Nr. 10 UStG); die Erkennung liest es im Titel der ersten
+ * Seite. Eine E-Rechnung trägt stattdessen den Typcode 389 (Self-billed invoice). Beides ist das Tor: Ohne das Wort und
+ * ohne 389 gibt es kein Ergebnis, sonst würde jede eigene Rechnung mit der eigenen Steuernummer zur Gutschrift. Der
+ * Aussteller ist der Kunde, deshalb zählt sein Name nicht als fremder Rechnungssteller; die eigene Kennung zählt nur als
+ * Beleg des Leistenden.
  */
 
 /** UNTDID 1001: 389 Self-billed invoice – Gutschrift im Gutschriftverfahren */
@@ -80,6 +81,10 @@ export function detectCreditNote(input: CreditNoteInput, company: OwnCompany): O
     signals.push(signal("bezug-auf-rechnung", "foreign", 0.9, "Der Beleg nennt eine vorausgehende Rechnung; das ist ein Storno oder eine Korrektur."));
   if (stornoImTitel(input.lines)) signals.push(signal("storno-im-titel", "foreign", 0.9, "Der Titel nennt „Storno“ oder „Rechnungskorrektur“."));
   if ((input.gross ?? 0) < 0) signals.push(signal("negativer-betrag", "foreign", 0.8, "Der Betrag steht negativ; eine Gutschrift an dich trägt ihn positiv."));
+  // Eine Gutschrift des Lieferanten an uns trägt dessen Steuernummer, nicht unsere (§ 14 Abs. 4 Satz 1 Nr. 2 UStG). Ohne
+  // eigene Kennung als Leistender bleibt es beim Titel allein: Das reicht nicht, um eine Aufwandsminderung als Erlös anzubieten
+  const eigeneKennung = signals.some((s) => s.direction === "own" && (s.rule === "steuernummer-im-text" || s.rule === "ust-id-im-text"));
+  if (!typ && !eigeneKennung) return { level: "keine", confidence: 0, signals };
   return verdictOf(signals);
 }
 

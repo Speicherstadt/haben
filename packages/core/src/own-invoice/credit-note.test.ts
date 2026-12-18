@@ -27,7 +27,7 @@ const gutschriftLayout: TextLine[] = [
   line("Für die Vermittlung von Umsätzen der Printshop Nord GmbH im Zeitraum vom 08/2026 schreiben wir Dir folgenden Betrag gut:", 0.32),
   line("08/2026 UmsatzsteuerID: DE811907980, Steuernummer: 99/815/08150", 0.36),
   line("Designpreis 9,02 EUR 1,71 EUR 10,73 EUR", 0.44),
-  line("Unsere USt-IdNr. (VAT-ID): DE 812 871 812", 0.6),
+  line("Unsere USt-IdNr. (VAT-ID): DE 999 999 999", 0.6),
   line("IBAN: DE89370400440532013000", 0.7),
 ];
 
@@ -79,6 +79,18 @@ describe("erhaltene Gutschrift erkennen", () => {
     const verdict = detectCreditNote({ lines: gutschriftLayout, typeCode: "381", isCreditNote: true, correctsInvoice: true, gross: 1073 }, company);
     expect(verdict.level).toBe("keine");
     expect(verdict.signals.map((s) => s.rule)).toEqual(expect.arrayContaining(["storno", "bezug-auf-rechnung"]));
+  });
+
+  it("hält eine Gutschrift des Lieferanten ohne eigene Kennung nicht für unsere Ausgangsrechnung", () => {
+    const lines = [
+      line("Cloud Services Ireland Ltd · 1 Dock Road · Dublin", 0.08),
+      line("Musterdesign Weber", 0.19),
+      line("Königstraße 1", 0.21),
+      line("70173 Stuttgart", 0.23),
+      line("Gutschrift Nr. 2026-0815", 0.3),
+      line("Erstattung 100,00 EUR", 0.6),
+    ];
+    expect(detectCreditNote({ lines, gross: 10_000, issuerIsContact: true }, company).level).toBe("keine");
   });
 
   it("wertet einen negativen Betrag als Gutschrift an uns", () => {
