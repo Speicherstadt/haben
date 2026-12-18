@@ -26,7 +26,7 @@ Fills the values that the user copied from their own Haben bookkeeping into the 
 
 ## Notes for the reviewer (Mozilla, and the test instructions of Chrome and Edge)
 
-The form pages of Mein ELSTER need a login with an ELSTER certificate, which requires a German tax identification number. Without one, the popup can be tested: paste the content of [`beispiel-euer.json`](beispiel-euer.json) and click "Werte übernehmen"; the status then reads "Geladen: Anlage EÜR 2025, 5 Werte". What the content script does on a form page is shown in the screenshots and covered by the test `apps/web/e2e/elster-helfer-erweiterung.spec.ts`, which loads the built extension in Chromium and serves a reproduced form page at the address of Mein ELSTER.
+The form pages of Mein ELSTER need a login with an ELSTER certificate, which requires a German tax identification number. Without one, the popup can be tested: paste the content of [`beispiel-euer.json`](beispiel-euer.json) and click "Werte übernehmen"; the status then reads "Geladen: Anlage EÜR 2025, 5 Werte. In Mein ELSTER das Formular öffnen." What the content script does on a form page is shown in the screenshots and covered by the test `apps/web/e2e/elster-helfer-erweiterung.spec.ts`, which loads the built extension in Chromium and serves a reproduced form page at the address of Mein ELSTER.
 
 To build the packages from the source archive (the whole repository; the extension is in `apps/elster-helfer`), with [Bun](https://bun.sh) in the version of `packageManager` in `package.json`:
 
