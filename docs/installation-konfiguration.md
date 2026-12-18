@@ -160,7 +160,10 @@ Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann 
 1. Haben anhalten: `docker compose stop app` bzw. `systemctl --user stop haben-app`.
 2. Den Schlüssel setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten); den bisherigen brauchst du im nächsten Schritt.
     - Compose: `STORAGE_ENCRYPTION_KEY` in der `.env`.
-    - Quadlets: Das Secret anlegen mit `openssl rand -base64 32 | tr -d '\n' | podman secret create haben-storage-key -`, beim Wechsel vorher den alten Wert mit `podman secret inspect --showsecret haben-storage-key` auslesen und das Secret mit `podman secret rm` entfernen. Dann die beiden `Secret=`-Zeilen für `haben-storage-key` ein- oder auskommentieren und `systemctl --user daemon-reload`.
+    - Quadlets: über das Secret `haben-storage-key` und die beiden `Secret=`-Zeilen dafür in `haben-app.container` und `haben-backup.container`, danach `systemctl --user daemon-reload`.
+        - Einschalten: das Secret anlegen mit `openssl rand -base64 32 | tr -d '\n' | podman secret create haben-storage-key -` und die beiden Zeilen einkommentieren.
+        - Wechseln: zuerst den bisherigen Wert mit `podman secret inspect --showsecret haben-storage-key` auslesen, dann das Secret mit `podman secret rm haben-storage-key` entfernen und wie beim Einschalten neu anlegen.
+        - Ausschalten: den bisherigen Wert auslesen wie beim Wechseln und die beiden Zeilen auskommentieren.
 3. Den Bestand umstellen. Beim Ausschalten und beim Wechsel braucht der Lauf den bisherigen Schlüssel als `STORAGE_ENCRYPTION_KEY_OLD` (auch als `_FILE`); `read -rs` hält ihn aus der Shell-History. Zum Einschalten entfallen die erste Zeile und `-e STORAGE_ENCRYPTION_KEY_OLD`.
 
     ```bash
@@ -179,6 +182,8 @@ Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann 
       -e STORAGE_ENCRYPTION_KEY_OLD -v haben-belege:/var/lib/haben/belege \
       --entrypoint haben docker.io/tristanteu/haben:latest dateien-umstellen
     ```
+
+    Mit Single Sign-on (`OIDC_ONLY=true`) kommt `--secret haben-oidc-client-secret,type=env,target=OIDC_CLIENT_SECRET` dazu, sonst startet der Befehl nicht.
 
     Der Befehl schreibt jede Datei neu, prüft sie und entfernt erst dann die alte Fassung. Bricht er ab, startest du ihn erneut; er macht dort weiter. Unfertige Uploads verwirft er, sie beginnen neu. Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen: Ersetze sie aus dem Backup und rufe den Befehl noch einmal auf, vorher startet Haben nicht.
 
