@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, readdirSync, rmSync, utimesSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,5 +39,26 @@ describe("Uploads in Teilen, verschlüsselt: Frist nach dem letzten Teil", () =>
 
     expect(await ablage.abgelaufeneUploadsEntfernen()).toBe(0);
     expect(readdirSync(join(dir, "teil-uploads"))).toEqual([id]);
+  });
+});
+
+/*
+ * TDD-Review zu #3448 (Gegenprobe): Ein Teil liegt erst als teile/<offset>.tmp und wird dann umbenannt. Bricht der Server
+ * dazwischen ab, bleibt die .tmp liegen; sie zählt nicht (teile() in teil-upload-ablage.ts), und der Teil kommt erneut.
+ * Kein Test legt eine solche Datei an.
+ */
+describe("Uploads in Teilen, verschlüsselt: halb geschriebener Teil", () => {
+  it("setzt den Upload fort und ein, wenn vom Abbruch eine teile/<offset>.tmp liegt", async () => {
+    const bytes = randomBytes(10);
+    const id = await ablage.uploadBeginnen("inhaber", { name: "a.pdf", type: "application/pdf", size: 10, sha256: sha(bytes) });
+    await anhaengen(id, bytes.subarray(0, 4), 0);
+    // Abbruch zwischen Schreiben und Umbenennen des zweiten Teils
+    writeFileSync(join(dir, "teil-uploads", id, "teile", "4.tmp"), "halb");
+
+    await anhaengen(id, bytes.subarray(4), 4);
+    const form = new FormData();
+    form.append("files", new File([], `haben-teil-upload-${id}`));
+    await ablage.verweiseAufloesen("inhaber", form);
+    expect(Buffer.from(await (form.get("files") as File).arrayBuffer()).equals(bytes)).toBe(true);
   });
 });
