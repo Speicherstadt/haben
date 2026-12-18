@@ -21,9 +21,11 @@ const html = (state: FilingState | null, warnings: number, hints: number) => {
     }),
   );
 };
-/** Der Status im Kopf: Text ohne Markup; als Knopf, wenn es etwas zu zeigen gibt */
+/** Der sichtbare Status im Kopf: Text ohne Markup; als Knopf, wenn es etwas zu zeigen gibt */
 const status = (markup: string) => {
-  const head = markup.slice(markup.indexOf("</h2>"), markup.indexOf('<p class="tax-return-result"'));
+  const head = markup
+    .slice(markup.indexOf("</h2>"), markup.indexOf('<p class="tax-return-result"'))
+    .replace(/<span class="visually-hidden">.*?<\/span>/g, "");
   const button = /<button.*?<\/button>/.exec(head)?.[0];
   return {
     button: button !== undefined,
@@ -35,6 +37,10 @@ const status = (markup: string) => {
 };
 
 describe("TaxReturnCard", () => {
+  it("nennt im Namen des Status die Erklärung, denn mehrere Karten haben „1 Warnung“", () => {
+    expect(html(OPEN, 1, 0)).toContain('<span class="visually-hidden">(Offene Punkte: Umsatzsteuererklärung)</span>');
+  });
+
   it("nennt statt „Offen“ die Zahl der Warnungen, die Punkte stehen im Popover daneben", () => {
     const markup = html(OPEN, 2, 1);
     expect(status(markup)).toEqual({ button: true, text: "2 Warnungen" });

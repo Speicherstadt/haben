@@ -126,6 +126,11 @@ export function AbgabeVermerken({
   const formular = (
     <FormDialog open={open} title={`${LABEL[art]} ${year} als abgegeben vermerken`} onClose={() => !busy && setOpen(false)}>
       <form ref={form} onSubmit={absenden} noValidate>
+        {dialog && (
+          <p className="small muted" style={{ margin: 0 }}>
+            Die Frist ist damit erledigt, und der Vorgang erscheint im Verlauf.
+          </p>
+        )}
         <Field label="Tag der Abgabe" error={error("filedOn")}>
           {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
         </Field>

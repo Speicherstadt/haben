@@ -66,6 +66,8 @@ export function StatusPopover({
     <div ref={root} className="status-popover" onPointerEnter={enter} onPointerLeave={leave} onBlur={blur}>
       <button ref={button} type="button" className="status-popover-button" aria-expanded={open} aria-controls={id} onClick={toggle}>
         {status}
+        {/* Mehrere Karten haben „1 Warnung“: Der Name sagt, zu welcher (WCAG 2.4.6) */}
+        <span className="visually-hidden">({title})</span>
         <Icon name="chevron-down" size={16} />
       </button>
       <div ref={popup} id={id} popover="manual" role="dialog" aria-label={title} className="combobox-popup status-popover-popup" onClickCapture={leaveContent}>

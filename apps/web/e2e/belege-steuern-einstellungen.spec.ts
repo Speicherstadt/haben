@@ -1191,7 +1191,7 @@ test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag: Neben dem Ti
 test("Jahreserklärung: Warnungen sperren „Für ELSTER kopieren“, der Status zählt sie und führt per Tastatur zur Behebung", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const { knopf, punkte } = offenePunkte(page, "Für die Einkommensteuer");
-  await expect(knopf).toHaveAccessibleName(/^\d+ Warnung(en)?$/);
+  await expect(knopf).toHaveAccessibleName(/^\d+ Warnung(en)? \(Offene Punkte: Für die Einkommensteuer\)$/);
   const anzahl = Number.parseInt((await knopf.textContent()) ?? "", 10);
   const kopieren = page.locator("#est").getByRole("button", { name: "Für ELSTER kopieren" });
   await expect(kopieren).toBeDisabled();

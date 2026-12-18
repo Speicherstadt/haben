@@ -70,7 +70,7 @@ Der Bereich zeigt nur, was mit deiner Einrichtung geht:
 - **Ohne ERiC** steht er zugeklappt als **Über ERiC senden** mit „nicht eingerichtet“ und dem Link **ERiC einrichten**. Aufgeklappt läuft alles [simuliert](#simulierter-modus).
 - **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz mit Link auf [Hersteller-ID beantragen](einrichtung-elster.md#hersteller-id-beantragen), ohne Knopf: ERiC lehnt dann schon das Prüfen ab. Dasselbe gilt für das Postfach.
 - **Ohne Zertifikat** geht nur **Nur prüfen**; PIN, Haken und Sendeknopf kommen mit dem Zertifikat.
-- **Ohne eigene Hersteller-ID** stehen **In Mein ELSTER eintragen** und **Schon anders abgegeben?** über dem Senden, denn dann ist Mein ELSTER der Hauptweg. Bei Umsatzsteuererklärung und Anlage EÜR ist **Für ELSTER kopieren** der Knopf; **Über ERiC senden** und **Abgabe außerhalb von Haben vermerken** stehen hinter dem Pfeil daneben.
+- **Ohne eigene Hersteller-ID** stehen **In Mein ELSTER eintragen** und **Schon anders abgegeben?** über dem Senden, denn dann ist Mein ELSTER der Hauptweg. Bei Umsatzsteuererklärung und Anlage EÜR ist **Für ELSTER kopieren** der Knopf; **Abgabe außerhalb von Haben vermerken** und **Über ERiC senden** stehen hinter dem Pfeil daneben, mit eingerichtetem ERiC statt des Sendens **Hersteller-ID für ERiC beantragen**.
 
 ### Simulierter Modus
 
@@ -126,7 +126,7 @@ Geht immer: Haben zeigt auf der Seite der Voranmeldung jede Kennzahl und bei Ums
 
 ## Abgabe außerhalb von Haben vermerken
 
-Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Programm oder über die Steuerberatung, hältst du das auf der Seite der Voranmeldung bzw. bei jeder Jahreserklärung fest: unter **Schon anders abgegeben?** im Bereich **Außerhalb von Haben abgegeben**, dann **Abgabe vermerken**. Bei der Voranmeldung steht der Bereich ohne eigene Hersteller-ID offen, bei Umsatzsteuererklärung und Anlage EÜR steht **Abgabe außerhalb von Haben vermerken** hinter dem Pfeil neben **Für ELSTER kopieren**.
+Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Programm oder über die Steuerberatung, hältst du das fest: bei der Voranmeldung und bei Körperschaft- und Gewerbesteuererklärung unter **Schon anders abgegeben?** im Bereich **Außerhalb von Haben abgegeben**, dann **Abgabe vermerken**; bei Umsatzsteuererklärung und Anlage EÜR mit **Abgabe außerhalb von Haben vermerken** hinter dem Pfeil neben **Für ELSTER kopieren**. Bei der Voranmeldung steht der Bereich ohne eigene Hersteller-ID offen.
 
 | Feld | Aus dem Übermittlungsprotokoll |
 | --- | --- |

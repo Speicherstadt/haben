@@ -9,7 +9,7 @@ description: >-
 
 Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen in EÜR-Jahren und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
 
-Die Erklärungen stehen untereinander in der Reihenfolge, in der sie anstehen. Links steht der Stand: „2 Warnungen“, solange etwas die Abgabe sperrt, „1 Hinweis“, wenn nur etwas zu prüfen ist (ein Klick darauf zeigt es), sonst „Offen“ oder „Abgegeben“ mit dem Tag. Darunter stehen das Ergebnis und die Abgabe, solange eine Warnung sie sperrt, ausgegraut. Rechts steht die Rechnung mit dem Ergebnis zuletzt; **Umsatzsteuer**, **Betriebseinnahmen** und **Betriebsausgaben** klappen ihre Zeilen mit Kennzahl bzw. Feldkennung auf.
+Die Erklärungen stehen untereinander in der Reihenfolge, in der sie anstehen. Links steht der Stand: „2 Warnungen“, solange etwas die Abgabe sperrt, „1 Hinweis“, wenn nur etwas zu prüfen ist (ein Klick darauf zeigt es), sonst „Offen“, „Abgegeben“ mit dem Tag oder, bei der Umsatzsteuer eines Kleinunternehmers ab 2024, „Keine Erklärung nötig“. Darunter stehen das Ergebnis und die Abgabe, solange eine Warnung sie sperrt, ausgegraut. Rechts steht die Rechnung mit dem Ergebnis zuletzt; **Umsatzsteuer**, **Betriebseinnahmen** und **Betriebsausgaben** klappen ihre Zeilen mit Kennzahl bzw. Feldkennung auf.
 
 ## Feststellung für die GbR
 

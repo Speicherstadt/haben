@@ -61,7 +61,7 @@ function SendenKarte({ form, data, blocked, sent }: { form: "kst" | "gewst"; dat
       setup={data}
       title={berichtigung ? `${name} berichtigen` : `${name} übermitteln`}
       ready={!blocked}
-      sperrgrund={data.laufend ? "Senden geht erst nach Ablauf des Jahres." : sperrgrund(kapg[form].issues)}
+      sperrgrund={kapg[form].issues.some((i) => i.laufend) ? "Senden geht erst nach Ablauf des Jahres." : sperrgrund(kapg[form].issues)}
       busy={busy}
       notice={notice}
       lockedHint={
