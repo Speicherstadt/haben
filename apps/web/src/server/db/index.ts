@@ -41,7 +41,8 @@ export type { DatabaseAccessInfo } from "./roles.ts";
 
 /**
  * Schließt die Verbindungen zu PostgreSQL, damit der Prozess sich beenden kann. Laufende Abfragen dürfen noch
- * `CLOSE_TIMEOUT_SECONDS` lang fertig werden; eine kürzere Frist ließe einen Versuch über das Ende hinaus leben.
+ * `CLOSE_TIMEOUT_SECONDS` lang fertig werden. Ein Versuch, der beim Aufruf schon eine Verbindung aufbaut, endet
+ * spätestens mit dieser Frist; eine kürzere ließe ihn über das Ende hinaus leben.
  */
 export async function closeDatabase(): Promise<void> {
   const open = [...clients];

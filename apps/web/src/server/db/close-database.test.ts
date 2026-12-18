@@ -31,13 +31,14 @@ describe("closeDatabase", () => {
     const query = db.execute(sql`select 1`).catch((error: unknown) => error);
     await connecting;
 
-    const closed = closeDatabase();
+    // Gesehen in dem Moment, in dem closeDatabase() fertig ist: Später zerstörte postgres.js den Socket ohnehin, auch
+    // wenn closeDatabase() kürzer wartete als die Grenze des Aufbaus
+    const destroyedWhenClosed = closeDatabase().then(() => hanging.every((socket) => socket.destroyed));
     // Die Frist von closeDatabase(), mit der end() laufende Abfragen abbricht
     await vi.advanceTimersByTimeAsync(5_000);
-    await closed;
 
     expect(hanging.length).toBeGreaterThan(0);
-    expect(hanging.every((socket) => socket.destroyed)).toBe(true);
+    expect(await destroyedWhenClosed).toBe(true);
     expect(await query).toBeInstanceOf(Error);
   });
 });
