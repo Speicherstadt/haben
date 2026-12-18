@@ -177,7 +177,21 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDFs (Postgres)", () => {
   const archivEintraege = () =>
     sql`select lexoffice_voucher_file_id, legacy_order_file_id, text from file_texts where document_id is null order by text nulls last`;
 
-  it.each(["timeout", "memory"] as const)("zählt %s zum Stapel und liest den nächsten Beleg weiter", async (code) => {
+  it("liest ein PDF über der Speichergrenze nicht in jedem Lauf erneut", async () => {
+    await beleg(textPdf([text("Groß")]));
+    const lesen = vi.spyOn(pdfDienst().leser, "pageText").mockRejectedValue(new PdfError("memory"));
+    try {
+      expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 1, ohneDatei: 0, lesefehler: false });
+      lesen.mockClear();
+      expect(await textebene.runDueTextebene()).toEqual({ ausgelesen: 0, ohneDatei: 0, lesefehler: false });
+      expect(lesen).not.toHaveBeenCalled();
+      expect(await eintraege()).toEqual([expect.objectContaining({ text: null })]);
+    } finally {
+      lesen.mockRestore();
+    }
+  });
+
+  it.each(["timeout"] as const)("zählt %s zum Stapel und liest den nächsten Beleg weiter", async (code) => {
     const alt = await beleg(textPdf([text("Alt")]));
     await sql`update documents set uploaded_at = '2024-01-01' where id = ${alt}`;
     await beleg(textPdf([text("Neu")]));
