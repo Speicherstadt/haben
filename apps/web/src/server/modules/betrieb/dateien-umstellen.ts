@@ -72,7 +72,7 @@ async function umziehen(quelle: FileStorage, eintrag: Speichereintrag, ziel: Fil
   return { art: "umgestellt", bytes: bytes.byteLength };
 }
 
-/** Unfertige Uploads liegen im alten Schema; der Upload beginnt neu. Gibt ihre Zahl zurück. */
+/** Unfertige Uploads können im alten Schema liegen; sie fallen alle weg, der Upload beginnt neu. Gibt ihre Zahl zurück. */
 async function uploadsVerwerfen(): Promise<number> {
   const uploads = await readdir(uploadWurzel()).catch(() => []);
   await Promise.all(uploads.map((name) => rm(join(uploadWurzel(), name), { recursive: true, force: true })));
@@ -94,7 +94,6 @@ async function umstellen(alle: FileStorage[], ziel: FileStorage): Promise<0 | 1>
     }
   }
   console.log(`Umgestellt: ${anzahl} ${anzahl === 1 ? "Datei" : "Dateien"}, ${bytes} Byte`);
-  console.log(`Unfertige Uploads verworfen: ${await uploadsVerwerfen()}`);
   if (befunde > 0)
     console.log(`Nicht umgestellt: ${befunde}. Diese Dateien aus dem Backup ersetzen und den Befehl noch einmal aufrufen; vorher startet Haben nicht.`);
   console.log(
@@ -111,15 +110,17 @@ export async function dateienUmstellen(): Promise<0 | 1> {
     console.error(alle.message);
     return 1;
   }
-  if (alle.length === 0) {
-    console.log("Nichts umzustellen: Die Belegdateien passen schon zu STORAGE_ENCRYPTION_KEY.");
-    return 0;
-  }
   return db.transaction(async (tx) => {
     const [sperre] = await tx.execute<{ frei: boolean }>(sql`select pg_try_advisory_xact_lock(${APP_RUNNING_LOCK}) as frei`);
     if (!sperre?.frei) {
       console.error("Haben läuft noch. Bitte die Anwendung zuerst stoppen. Nichts umgestellt.");
       return 1;
+    }
+    // Zuerst, damit kein Teil im alten Schema liegen bleibt, auch nach einem Abbruch hinter der letzten Belegdatei
+    console.log(`Unfertige Uploads verworfen: ${await uploadsVerwerfen()}`);
+    if (alle.length === 0) {
+      console.log("Nichts umzustellen: Die Belegdateien passen schon zu STORAGE_ENCRYPTION_KEY.");
+      return 0;
     }
     return umstellen(alle, ziel);
   });
