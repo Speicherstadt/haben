@@ -3732,6 +3732,13 @@
       "when": 1797511356191,
       "tag": "0532_belegsuche_suchform",
       "breakpoints": true
+    },
+    {
+      "idx": 533,
+      "version": "7",
+      "when": 1797580631577,
+      "tag": "0533_textebene_fremdrechnung",
+      "breakpoints": true
     }
   ]
 }
