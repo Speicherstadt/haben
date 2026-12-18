@@ -290,7 +290,16 @@ describe("Vorsteuervorschau mit Betrieben (#484)", () => {
       { id: "b-lehre", isFallback: false, ohneVorsteuerabzug: true },
     ],
   } as unknown as Detail;
-  const telefon = (kost1Id: string) => ({ category: "telefon", ownAccountId: null, kost1Id, description: "", taxRate: 1900 as const, net: 4_000, tax: 760, originalNet: null });
+  const telefon = (kost1Id: string) => ({
+    category: "telefon",
+    ownAccountId: null,
+    kost1Id,
+    description: "",
+    taxRate: 1900 as const,
+    net: 4_000,
+    tax: 760,
+    originalNet: null,
+  });
   const vorschau = (kosten: string[], daten = data) => {
     const z = {
       positionen: positionenAusDetail(kosten.map(telefon), [], false, "netto"),

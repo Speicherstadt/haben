@@ -268,7 +268,7 @@ function documentNote(voucher: LegacyVoucher, meldung: VorsteuerMeldung): string
 
 type VorsteuerMeldung = "angemeldet" | "nachtragen" | "berichtigen" | "keine";
 
-type Vorsteuer = ReturnType<typeof wirksameVorsteuer>;
+type Vorsteuer = ReturnType<typeof wirksameVorsteuer<{ taxRate: number; tax: number }, Belegposition>>;
 
 /** Ein abziehbarer Satz mit ausgewiesener Steuer; bei 0 % gibt es nichts nachzutragen oder zu berichtigen */
 const ausgewiesen = (vorsteuer: Vorsteuer) => vorsteuer.wirksameBetraege.some((a) => a.vorsteuerAnteil !== 0 && a.tax !== 0);

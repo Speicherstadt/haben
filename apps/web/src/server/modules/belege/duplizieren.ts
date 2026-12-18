@@ -1,6 +1,8 @@
 import {
   abziehbarerAnteil,
+  firmaDesBetriebs,
   gemischterAbzug,
+  hatMehrereBetriebe,
   distribute,
   PRIVATENTNAHME,
   saetzeOhneVorsteuerabzug,
@@ -16,7 +18,7 @@ import { ownAccountAssignmentProblem } from "../eigene-konten/index.ts";
 import { listCostCenters, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import { getContact, loadCompany } from "../stammdaten/index.ts";
 import type { UploadResult } from "./beleg-anlegen.ts";
-import { betriebeDerPositionen, firmaDesBetriebs, hatMehrereBetriebe } from "./beleg-betriebe.ts";
+import { betriebeDerPositionen } from "./beleg-betriebe.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
 import { DocumentError } from "./document-error.ts";
 import { uploadDocument, type Document, type DocumentAmount } from "./documents.ts";

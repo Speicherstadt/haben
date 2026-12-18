@@ -1,5 +1,9 @@
 import {
   abziehbarerAnteil,
+  anteileDesSatzes,
+  firmaDesBetriebs,
+  vorgabenJePosition,
+  wirksameAnteile,
   ELEKTRO_NUR_EINZELUNTERNEHMEN,
   einfuhrumsatzsteuerIssues,
   einzigeKontierung,
@@ -29,14 +33,7 @@ import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { belegBuchungstag, leistungNochNichtAusgefuehrt, totalsOf } from "./belegbuchung.ts";
-import {
-  anteileDesSatzes,
-  betriebeVorsteuerHinweise,
-  firmaDesBetriebs,
-  vorgabenJePosition,
-  wirksameAnteile,
-  type BetriebeJePosition,
-} from "./beleg-betriebe.ts";
+import { betriebeVorsteuerHinweise, type BetriebeJePosition } from "./beleg-betriebe.ts";
 import { igErwerbFirmaIssues, igErwerbIssues } from "./beleg-erwerb.ts";
 import { taxRateDate } from "./average-rate-confirmation.ts";
 import { kursHinweis } from "./kurs.ts";

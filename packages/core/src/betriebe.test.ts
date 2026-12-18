@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { betriebeAktiv, betriebeGruppe, ersterBetriebName, GRUPPE_OHNE_BETRIEB, GRUPPE_OHNE_KOST1, HAUPTBETRIEB_NAME, vorsteuerVorgabe } from "./betriebe.ts";
+import {
+  betriebeAktiv,
+  betriebeGruppe,
+  ersterBetriebName,
+  GRUPPE_OHNE_BETRIEB,
+  GRUPPE_OHNE_KOST1,
+  HAUPTBETRIEB_NAME,
+  ordneBetriebeZu,
+  vorsteuerVorgabe,
+} from "./betriebe.ts";
 import { RECHTSFORM_KEYS } from "./rechtsform.ts";
 
 describe("betriebeAktiv", () => {
@@ -48,5 +57,29 @@ describe("vorsteuerVorgabe", () => {
   });
   it("lässt einen Kleinunternehmer nie abziehen, auch nicht mit der Angabe „mit“ am Betrieb", () => {
     expect(vorsteuerVorgabe({ kleinunternehmer: true, ohneVorsteuerabzug: false }, { ohneVorsteuerabzug: false })).toBe(0);
+  });
+});
+
+describe("ordneBetriebeZu", () => {
+  const betriebe = [
+    { id: "pv", isFallback: true, ohneVorsteuerabzug: null },
+    { id: "lehre", isFallback: false, ohneVorsteuerabzug: true },
+  ];
+  it("nimmt den Betrieb der KOST1, sonst den Rückfall-Betrieb (ohne KOST1 und mit KOST1 ohne Betrieb)", () => {
+    const [a, b, c, d] = [{ kost1Id: "k-lehre" }, { kost1Id: null }, { kost1Id: "" }, { kost1Id: "k-alt" }];
+    const zuordnung = ordneBetriebeZu(
+      [a, b, c, d],
+      new Map([
+        ["k-lehre", "lehre"],
+        ["k-alt", null],
+      ]),
+      betriebe,
+    );
+    expect([a, b, c, d].map((p) => zuordnung.get(p))).toEqual([
+      { id: "lehre", ohneVorsteuerabzug: true },
+      { id: "pv", ohneVorsteuerabzug: null },
+      { id: "pv", ohneVorsteuerabzug: null },
+      { id: "pv", ohneVorsteuerabzug: null },
+    ]);
   });
 });
