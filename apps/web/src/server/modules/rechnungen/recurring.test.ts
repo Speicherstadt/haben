@@ -279,6 +279,15 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     ]);
   });
 
+  it("vergibt die Nummern bei gleichem Termin und Namen nach der id der Vorlage (#3428)", async () => {
+    // Angelegt in zufälliger Reihenfolge der ids; nur eine von 24 träfe die erwartete
+    for (const _ of [1, 2, 3, 4]) await recurring.createRecurring(actor, template({ nextDate: "2026-10-01", mode: "festschreiben" }));
+    expect(await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand)).toMatchObject({ finalized: 4, errors: [] });
+    const nachNummer = await sql`select recurring_id from invoices order by number`;
+    const nachId = await sql`select id from recurring_invoices order by id`;
+    expect(nachNummer.map((r) => r.recurring_id)).toEqual(nachId.map((r) => r.id));
+  });
+
   it("schreibt die Rechnung aus einer Vorlage mit einer Position zu 0,00 € fest, die Position bleibt (#2430)", async () => {
     const lines = [...template().lines, { description: "Anfahrt", quantity: 1000, unit: "Psch." as const, unitPrice: 0, taxRate: 1900 as const }];
     await recurring.createRecurring(actor, template({ mode: "festschreiben", nextDate: "2026-10-01", lines }));

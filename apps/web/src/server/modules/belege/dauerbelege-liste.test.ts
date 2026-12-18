@@ -13,7 +13,7 @@ const vorlage = (name: string, nextDate: string) => ({
   name,
   supplierName: "Hafen Immobilien GmbH",
   payment: "bank" as const,
-  amounts: [{ category: "sonstiges" as const, taxRate: 1900, net: 100_000, tax: 19_000 }],
+  amounts: [{ category: "sonstiges" as const, taxRate: 1900 as const, net: 100_000, tax: 19_000 }],
   taxShown: true,
   recurrence: "P1M" as const,
   nextDate,
@@ -46,5 +46,12 @@ describe.skipIf(!testDatabaseUrl)("Liste der Dauerbelege (Postgres)", () => {
     await dauer.createDauerbeleg(actor, vorlage("Zuerst fällig", "2026-12-31"), vertrag());
     const namen = (await dauer.listDauerbelege()).map((d) => d.vorlage.name);
     expect(namen).toEqual(["Zuerst fällig", "Internet", "Leasing", "Miete", "Strom", "Telefon", "Versicherung"]);
+  });
+
+  it("listet Dauerbelege mit demselben Termin und Namen nach id", async () => {
+    for (const _ of [1, 2, 3, 4]) await dauer.createDauerbeleg(actor, vorlage("Miete", "2027-02-01"), vertrag());
+    const nachId = await sql`select id from recurring_documents where next_date = '2027-02-01' order by id`;
+    const gelistet = (await dauer.listDauerbelege()).filter((d) => d.vorlage.nextDate === "2027-02-01").map((d) => d.vorlage.id);
+    expect(gelistet).toEqual(nachId.map((r) => r.id));
   });
 });
