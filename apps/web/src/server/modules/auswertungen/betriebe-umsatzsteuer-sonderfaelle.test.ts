@@ -849,4 +849,46 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb, Sonderfälle (Postgr
       ],
     });
   }, 60_000);
+
+  // N+1 (Review Runde 3): Die mindernden Belege einer Kette lädt gehalteneMinderungen nur für den Bericht je Betrieb, und für alle
+  // Ketten in einer Abfrage. Die Voranmeldung und die Kleinunternehmer stellen sie nicht (wie auf upstream/main).
+  it("Ist (SKR03): gehaltene Minderungen laden die mindernden Belege nur je Betrieb und in einer Abfrage für alle Ketten", async () => {
+    await firma("SKR03", "ist");
+    for (const tag of ["10", "11", "12"]) {
+      const r = await rechnung(`2026-09-${tag}`, [{ preis: 10_000, satz: 0, kost: "PV" }], {
+        taxTreatment: "steuerfrei",
+        exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG",
+      });
+      await zahlung("2026-09-20", 10_000, r.id);
+      await invoices.cancelInvoice(actor, r.id, "2026-10-02");
+    }
+    const { db } = await import("../../db/index.ts");
+    const { PgDialect } = await import("drizzle-orm/pg-core");
+    const { gehalteneMinderungen } = await import("../umsatzsteuer/leistung-belege.ts");
+    const dialect = new PgDialect();
+    const laden = async (jeKost1: boolean) => {
+      let abfragen = 0;
+      const q = new Proxy(db, {
+        get(ziel, name) {
+          const wert = Reflect.get(ziel, name, ziel);
+          if (name !== "execute") return typeof wert === "function" ? wert.bind(ziel) : wert;
+          return (anfrage: Parameters<typeof dialect.sqlToQuery>[0]) => {
+            if (dialect.sqlToQuery(anfrage).sql.includes("wurzel")) abfragen++;
+            return wert.call(ziel, anfrage);
+          };
+        },
+      });
+      const quellen = await gehalteneMinderungen(
+        { year: 2026, month: 10 },
+        ["steuerfrei"],
+        async () => true,
+        (r, taxes) => invoices.nachLeistungBisZurRueckzahlung(r, q, taxes),
+        q,
+        jeKost1,
+      );
+      return { abfragen, quellen: quellen.length };
+    };
+    expect(await laden(false)).toEqual({ abfragen: 0, quellen: 3 });
+    expect(await laden(true)).toEqual({ abfragen: 1, quellen: 3 });
+  }, 60_000);
 });
