@@ -100,7 +100,8 @@ jobs:
       packages: write
 
   # Die Stores prüfen jede hochgeladene Version: Nur eine fertige Version, die die Erweiterung seit der vorigen fertigen
-  # Version geändert hat, geht hin. Texte und Bilder der Store-Einträge (apps/elster-helfer/store) zählen nicht mit
+  # Version geändert hat, geht hin; dazu zählt paket.ts, das die Manifeste schreibt. Texte und Bilder der Store-Einträge
+  # (apps/elster-helfer/store) zählen nicht mit
   erweiterung-geaendert:
     if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
     runs-on: ubuntu-latest
@@ -118,7 +119,7 @@ jobs:
           set -euo pipefail
           vorige=$(git tag --list 'v*' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V \
             | awk -v aktuell="$GITHUB_REF_NAME" '$0 == aktuell {print vorher; exit} {vorher = $0}')
-          if [[ -z "$vorige" ]] || ! git diff --quiet "$vorige" HEAD -- apps/elster-helfer ':!apps/elster-helfer/store'; then
+          if [[ -z "$vorige" ]] || ! git diff --quiet "$vorige" HEAD -- apps/elster-helfer scripts/elster-helfer/paket.ts ':!apps/elster-helfer/store'; then
             echo "geaendert=true" >> "$GITHUB_OUTPUT"
           else
             echo "geaendert=false" >> "$GITHUB_OUTPUT"
