@@ -268,7 +268,7 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 **Wirtschaftsjahr.** Eine GmbH oder UG kann ein Wirtschaftsjahr haben, das nicht am 1. Januar beginnt (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG). Den ersten Monat wählst du in den Firmendaten unter **Beginn des Wirtschaftsjahres**, vor der ersten Buchung; danach ist er fest. Das Jahr heißt nach dem Kalenderjahr, in dem es endet: 01.10.2025 bis 30.09.2026 ist 2026, auf den Seiten „2025/26“. Abschluss, Saldenliste, BWA, Anlagen, Körperschaft- und Gewerbesteuer, E-Bilanz und DATEV-Export rechnen im Wirtschaftsjahr; Umsatzsteuer (§ 16 Abs. 1 Satz 2 UStG), Lohn, Nummernkreise und Archiv bleiben beim Kalenderjahr.
 
 > [!WARNING]
-> Für ein kürzeres erstes Wirtschaftsjahr ab der Gründung (Rumpfwirtschaftsjahr) sind E-Bilanz, Körperschaft- und Gewerbesteuer noch nicht fertig. Eine spätere Umstellung des Wirtschaftsjahres braucht die Zustimmung des Finanzamts (§ 4a Abs. 1 Satz 2 Nr. 2 Satz 2 EStG) und geht in Haben noch nicht. Einzelunternehmen und GbR rechnen in Haben immer im Kalenderjahr, auch als eingetragene Gewerbetreibende oder Land- und Forstwirte (§ 4a Abs. 1 Satz 2 Nr. 1 und 3 EStG).
+> Für ein kürzeres erstes Wirtschaftsjahr ab der Gründung (Rumpfwirtschaftsjahr) sind E-Bilanz, Körperschaft- und Gewerbesteuer noch nicht fertig. Eine spätere Umstellung auf ein vom Kalenderjahr abweichendes Wirtschaftsjahr braucht das Einvernehmen mit dem Finanzamt (§ 4a Abs. 1 Satz 2 Nr. 2 Satz 2 EStG, § 7 Abs. 4 Satz 3 KStG); Haben kann sie noch nicht. Einzelunternehmen, e.K. und GbR rechnen in Haben immer im Kalenderjahr, auch als eingetragene Gewerbetreibende oder Land- und Forstwirte (§ 4a Abs. 1 Satz 2 Nr. 1 und 3 EStG).
 
 Die Rechtsform lässt sich nur vor der ersten Buchung festlegen ([Sperren](#wann-sich-die-einstellungen-ändern-lassen)), ausgenommen der Wechsel Einzelunternehmen ↔ e.K.: Ein Wechsel des Rechtsträgers braucht eine eigene Buchhaltung.
 
@@ -445,7 +445,7 @@ Haben sperrt den Wechsel von Kontenrahmen und Versteuerung sowie das Einschalten
 
 | Einstellung | Gesperrt, wenn |
 | --- | --- |
-| Kontenrahmen | im laufenden Jahr gebucht wurde; bei GmbH und UG ab der ersten Buchung |
+| Kontenrahmen | im laufenden Jahr gebucht wurde; bei Bilanzierung ab der ersten Buchung |
 | Beginn des Wirtschaftsjahres (GmbH und UG) | es eine Buchung oder einen Jahresabschluss gibt |
 | Versteuerung (Ist oder Soll) | im laufenden Jahr gebucht wurde oder Rechnungen noch offen sind; ihre Umsatzsteuer würde sonst doppelt oder gar nicht angemeldet |
 | Kleinunternehmer einschalten | im laufenden Jahr gebucht wurde oder Vorsteuer auf ihre Umbuchung in dieses oder ein späteres Jahr wartet |

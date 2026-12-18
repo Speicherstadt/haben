@@ -116,7 +116,7 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
         : null,
     wirtschaftsjahr:
       anyEntry || anyClosing
-        ? "Es gibt schon Buchungen. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen; eine spätere Umstellung braucht die Zustimmung des Finanzamts (§ 4a Abs. 1 Satz 2 Nr. 2 Satz 2 EStG)."
+        ? "Es gibt schon Buchungen. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen; eine spätere Umstellung kann Haben noch nicht."
         : null,
   };
 }
