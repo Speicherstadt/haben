@@ -54,7 +54,7 @@
         "@myriaddreamin/typst-ts-node-compiler": "0.7.0",
         "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz",
         "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
-        "@speicherstadt/gobd-kern": "./../../.cache/pakete/speicherstadt-gobd-kern-0.6.0-vorab.7848f66.tgz",
+        "@speicherstadt/gobd-kern": "https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.6.46/gobd-kern.tgz",
         "@speicherstadt/mail": "https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz",
         "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.30/mcp.tgz",
         "@speicherstadt/pdf": "https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.41/pdf.tgz",
@@ -551,7 +551,7 @@
 
     "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.19/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.11.2", "pdf-lib": "^1.17.1" } }, "sha512-vHDsFh6TOGuNXm6waoGVUeNOl28lOVsI+xmS7seEG582dM6QsP4AA8wBhYPdjXPnptt/7PYMekumzN8BIYoNXA=="],
 
-    "@speicherstadt/gobd-kern": ["@speicherstadt/gobd-kern@./../../.cache/pakete/speicherstadt-gobd-kern-0.6.0-vorab.7848f66.tgz", { "dependencies": { "zod": "^4.6.5" } }, "sha512-NDEolnULFnt7pyzKtAeNdWCV5AP4WPKvBOa+rCdIRr5CH75mVV97QIpCqoqOBf6IVYiC0QTKDcxUrcWl6VaDTw=="],
+    "@speicherstadt/gobd-kern": ["@speicherstadt/gobd-kern@https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.6.46/gobd-kern.tgz", { "dependencies": { "zod": "^4.6.5" } }, "sha512-RzHBM/bYFsYsxMR/DTtHe8vKqGIvQramTuwUU+xqq/htATCHPjTAex4gtZsWO2ZwM0Ethi68+R6OREeq1OHcxw=="],
 
     "@speicherstadt/mail": ["@speicherstadt/mail@https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz", {}, "sha512-YSK34l9iJqvjO+z8bg3YcyDxQPcE6W1M7NbeW0x01CUrvsUDoCHTwFPf+wPAqwyn9hffsm3peTcfT6Q4WKt9hg=="],
 
