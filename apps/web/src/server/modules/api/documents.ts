@@ -100,7 +100,16 @@ function documentOut(
     vorsteuerAnteil: document.vorsteuerAnteil,
     vorsteuerAbzug: document.vorsteuerAbzug,
     amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
-    lines: vorlagegrundlage ? [] : positionen.map(({ category, description, taxRate, net, tax }) => ({ category, description, taxRate, net, tax })),
+    lines: vorlagegrundlage
+      ? []
+      : positionen.map(({ category, description, taxRate, net, tax, vorsteuerAnteil }) => ({
+          category,
+          description,
+          taxRate,
+          net,
+          tax,
+          vorsteuerAnteil: vorsteuerAnteil ?? null,
+        })),
     issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe }),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
