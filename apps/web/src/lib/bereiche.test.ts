@@ -4,6 +4,8 @@ import {
   antwortNachAusblendung,
   ausblendungLesen,
   ausblendungNachAntworten,
+  BEREICH_GRUPPEN,
+  BEREICH_SCHRITTE,
   BEREICHE,
   MENUEPUNKT_WIRKUNG,
   NUR_IN_EINSTELLUNGEN,
@@ -74,6 +76,10 @@ describe("Fragen der Einrichtung und Einstellungen › Bereiche", () => {
     for (const b of BEREICHE.filter((b) => "nurEinzelunternehmen" in b)) {
       for (const s of b.ausblenden) expect(links.get(s)?.nurEinzelunternehmen).toBe(true);
     }
+  });
+
+  it("jeder Abschnitt steht in genau einem Schritt, in der Reihenfolge der Abschnitte", () => {
+    expect(BEREICH_SCHRITTE.flatMap((schritt) => schritt.gruppen)).toEqual([...BEREICH_GRUPPEN]);
   });
 
   it("die Wirkung steht nur an ausblendbaren Menüpunkten", () => {

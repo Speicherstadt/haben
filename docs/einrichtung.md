@@ -97,7 +97,7 @@ Nach zu vielen falschen Codes sperrt Haben die Prüfung kurz. Prüfe bei wiederh
 
 ## Fragen zur Einrichtung
 
-Nach dem ersten Konto stellt Haben ein paar Fragen in zwei Schritten:
+Nach dem ersten Konto stellt Haben ein paar Fragen in drei Schritten:
 
 - **Dein Unternehmen:**
     - freiberuflich (Einkunftsart selbständige Arbeit), mit Gewerbe (Gewerbebetrieb), GbR mit EÜR, GmbH oder UG;
@@ -105,7 +105,7 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in zwei Schritten:
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
     - mit Steuerberatung deren Kontenrahmen;
     - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
-- **Bereiche**, nach Verkauf, Ausgaben und Geld und Personal geordnet: ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt, feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nur im Einzelunternehmen), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast. Kontakte, Finanzamt, Fristen, Ausschüttungen, Auswertungen, Buchungen, Konten und Archiv braucht fast jede Buchhaltung; sie blendest du nur unter [Einstellungen › Bereiche](#bereiche-ausblenden) aus.
+- **Verkauf** sowie **Ausgaben, Geld und Personal**: ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt, feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nur im Einzelunternehmen), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast. Kontakte, Finanzamt, Fristen, Ausschüttungen, Auswertungen, Buchungen, Konten und Archiv braucht fast jede Buchhaltung; sie blendest du nur unter [Einstellungen › Bereiche](#bereiche-ausblenden) aus.
 
 Die Antworten schreiben die [Firmendaten](#firmendaten) und den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ab Januar des laufenden Jahres, mit denselben [Sperren](#wann-sich-die-einstellungen-ändern-lassen) wie dort.
 

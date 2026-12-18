@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
-import { BEREICH_GRUPPEN, BEREICHE, type BereichId } from "../lib/bereiche.ts";
+import { BEREICHE, type BereichGruppe, type BereichId } from "../lib/bereiche.ts";
 import { type Antworten, rechtsformVon, SELBSTAENDIG, type Selbstaendig, type Stand } from "../lib/einrichtung.ts";
 import type { SettingsLocks } from "../server/modules/auswertungen/index.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -234,38 +234,46 @@ export function StartFrage({
 }
 
 /**
- * Schritt 2: Bereiche, unter den Überschriften aus BEREICH_GRUPPEN. „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie,
- * „weiß ich noch nicht“ lässt sie, wie sie sind. Fragen nur für Einzelunternehmen fehlen, wenn die Antworten aus
- * Schritt 1 eine andere Rechtsform ergeben; ihr Menüpunkt fehlt dann ohnehin.
+ * Schritte nach „Dein Unternehmen“: die Fragen der Bereiche in `gruppen`, bei mehreren je ein Abschnitt mit Überschrift.
+ * „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie, „weiß ich noch nicht“ lässt sie, wie sie sind. Fragen nur für
+ * Einzelunternehmen fehlen, wenn die Antworten aus Schritt 1 eine andere Rechtsform ergeben; ihr Menüpunkt fehlt dann ohnehin.
  */
 export function BereichFragen({
+  gruppen,
   bereiche,
   setzen,
   einzelunternehmen,
 }: {
+  gruppen: readonly BereichGruppe[];
   bereiche: Antworten["bereiche"];
   setzen: (id: BereichId, wert: boolean | null) => void;
   einzelunternehmen: boolean;
 }) {
-  const fragen = BEREICHE.filter((bereich) => einzelunternehmen || !("nurEinzelunternehmen" in bereich));
   const id = useId();
-  return BEREICH_GRUPPEN.map((gruppe, i) => (
+  const fragen = (gruppe: BereichGruppe) =>
+    BEREICHE.filter((bereich) => bereich.gruppe === gruppe && (einzelunternehmen || !("nurEinzelunternehmen" in bereich))).map((bereich) => (
+      <Frage
+        key={bereich.id}
+        frage={bereich.frage}
+        hinweis={bereich.wirkung}
+        optionen={JA_NEIN}
+        wert={bereiche[bereich.id] ?? null}
+        onChange={(wert) => setzen(bereich.id, wert)}
+        unbekannt="Weiß ich noch nicht"
+        kurz
+      />
+    ));
+  if (gruppen.length === 1) {
+    return (
+      <section className="form-section einrichtung-fragen" aria-labelledby="einrichtung-schritt">
+        {fragen(gruppen[0]!)}
+      </section>
+    );
+  }
+  return gruppen.map((gruppe, i) => (
     <section key={gruppe} className="form-section einrichtung-fragen" aria-labelledby={`${id}-${i}`}>
       <h3 id={`${id}-${i}`}>{gruppe}</h3>
-      {fragen
-        .filter((bereich) => bereich.gruppe === gruppe)
-        .map((bereich) => (
-          <Frage
-            key={bereich.id}
-            frage={bereich.frage}
-            hinweis={bereich.wirkung}
-            optionen={JA_NEIN}
-            wert={bereiche[bereich.id] ?? null}
-            onChange={(wert) => setzen(bereich.id, wert)}
-            unbekannt="Weiß ich noch nicht"
-            kurz
-          />
-        ))}
+      {fragen(gruppe)}
     </section>
   ));
 }

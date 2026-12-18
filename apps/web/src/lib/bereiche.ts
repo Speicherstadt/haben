@@ -35,8 +35,16 @@ export const AUSBLENDBAR = [...FUNKTIONEN.map((f) => f.id), ...NAV_GROUPS.flatMa
   ...string[],
 ];
 
-/** Überschriften der Fragen im Assistenten, in dieser Reihenfolge */
+/** Abschnitte der Fragen im Assistenten, in dieser Reihenfolge */
 export const BEREICH_GRUPPEN = ["Verkauf", "Ausgaben und Geld", "Personal"] as const;
+
+export type BereichGruppe = (typeof BEREICH_GRUPPEN)[number];
+
+/** Schritte des Assistenten nach „Dein Unternehmen“: je ein Thema, keiner mit nur einer Frage */
+export const BEREICH_SCHRITTE: readonly { titel: string; gruppen: readonly BereichGruppe[] }[] = [
+  { titel: "Verkauf", gruppen: ["Verkauf"] },
+  { titel: "Ausgaben, Geld und Personal", gruppen: ["Ausgaben und Geld", "Personal"] },
+];
 
 /**
  * Fragen der Einrichtung, je eine für mehrere Menüpunkte oder eine Funktion. Vor den einzelnen Menüpunkten
@@ -103,7 +111,7 @@ export const BEREICHE = [
   },
 ] as const satisfies readonly {
   id: string;
-  gruppe: (typeof BEREICH_GRUPPEN)[number];
+  gruppe: BereichGruppe;
   frage: string;
   wirkung: string;
   ausblenden: readonly string[];
