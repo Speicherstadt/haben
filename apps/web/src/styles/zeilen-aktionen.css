@@ -56,6 +56,17 @@
     padding-right: calc(var(--zeilen-aktionen-breite) + 12px);
   }
 }
+/* Neben den Schnellaktionen reichen die festen Spalten am schmalen Desktop/Tablet nicht: zusammenrücken wie in dokument-vorschau.css */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .card:has(.zeilen-aktionen) .invoice-cols {
+    grid-template-columns: 84px minmax(0, 1fr) 76px 84px 108px;
+    column-gap: 8px;
+  }
+  .card:has(.zeilen-aktionen) .invoice-cols > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
 /* Auf schmalen Bildschirmen bündelt das ⋯-Menü alle Aktionen, damit nichts übersteht */
 @media (max-width: 760px) {
   .zeilen-aktionen-direkt,
