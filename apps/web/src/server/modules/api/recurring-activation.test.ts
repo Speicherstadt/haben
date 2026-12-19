@@ -212,6 +212,34 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
     expect((await audits(id)).every((row) => /^api:/.test(row.actor))).toBe(true);
   });
 
+  it("bleibt pausiert, wenn der Aufruf kommt, während der Lauf die Vorlage abarbeitet", async () => {
+    await sql`update recurring_invoices set active = false where active`;
+    const id = await create();
+    expect((await call(activateToken, "POST", aktivieren(id), {})).status).toBe(200);
+
+    // Der Lauf hat die Vorlage gelesen und wartet beim Anlegen der Rechnung; in dieser Zeit pausiert der Dienst
+    const sperre = await sql.reserve();
+    try {
+      await sperre`begin`;
+      await sperre`lock table invoices in share mode`;
+      const lauf = rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand);
+      for (let i = 0; i < 100; i++) {
+        const [{ wartend }] = await sql`select count(*)::int as wartend from pg_locks where not granted and relation = 'invoices'::regclass`;
+        if (wartend > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect((await call(activateToken, "POST", pausieren(id))).status).toBe(200);
+      await sperre`commit`;
+      expect(await lauf).toMatchObject({ created: 1 });
+    } finally {
+      sperre.release();
+    }
+
+    // Die Rechnung des Termins entsteht noch, danach steht die Vorlage still
+    expect(await stored(id)).toMatchObject({ active: false, nextDate: "2026-02-28" });
+    expect(await rechnungen.runDueRecurring("2026-03-31", kleinunternehmerStand)).toMatchObject({ created: 0 });
+  });
+
   it("weist unbekannte Vorlagen, unbekannte Felder und ungültige Werte ab", async () => {
     const id = await create();
     const unbekannt = "00000000-0000-4000-8000-000000000000";
