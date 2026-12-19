@@ -214,7 +214,7 @@
   text-align: left;
   cursor: pointer;
 }
-.abrufprotokoll-knopf:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--small-radius); }
+.abrufprotokoll-knopf:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--small-radius); }
 .abrufprotokoll-pfeil { flex: none; width: 12px; color: var(--muted); transition: transform var(--fade); }
 .abrufprotokoll-pfeil.offen { transform: rotate(90deg); }
 .abrufprotokoll-kopf {
