@@ -179,6 +179,22 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(await zuordnungen()).toEqual([]);
   });
 
+  it("bucht nicht, wenn nur der Ziffernteil der Nummer im Verwendungszweck steht, bietet ihn aber zum Bestätigen an", async () => {
+    await firma();
+    await sql`update company set invoice_number_format = 'RE-{JJJJ}{NNN}'`;
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    expect(r.number).toBe("RE-2026001");
+    const kontoId = await konto();
+    // „Ware 2026001“: Ohne die Ziffernprüfung steckte RE-2026001 darin, der Betrag passt genau
+    await eingang([["06.10.26", "Nordwerk Software GmbH", "Ware 2026001", "595,00"]]);
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await zuordnungen()).toEqual([]);
+    const [umsatz] = (await bank.listTransactions(kontoId, "alle", "")).filter((u) => u.purpose === "Ware 2026001");
+    const detail = await bank.transactionDetail(umsatz!.id);
+    expect(detail?.suggestions[0]?.item.id).toBe(r.id);
+  });
+
   it("bucht nicht mit Skonto, auch wenn der gekürzte Betrag in der Frist kommt", async () => {
     await firma();
     const { id: contactId } = await kunde();
