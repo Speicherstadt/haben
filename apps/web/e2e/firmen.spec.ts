@@ -530,6 +530,9 @@ test.describe("mit 20 anderen Firmen", () => {
         "href",
         /^https:\/\/portal\.example\/\?modus=(system|hell|dunkel)$/,
       );
+      // Ein Rücklink auf die Startseite landet mit dem Modus auf der Seite der Steuerberatung (#3394)
+      const weiter = await stb.request.get(`${adresse}/?modus=dunkel`, { maxRedirects: 0 });
+      expect(weiter.headers().location).toMatch(/\/steuerberatung\?modus=dunkel$/);
       await expect(nav(stb).getByRole("link", { name: "Ablage" })).toHaveCount(0);
       await nav(stb).getByRole("button", { name: "Suche", exact: true }).click();
       const dialog = stb.getByRole("dialog", { name: "Befehlspalette" });

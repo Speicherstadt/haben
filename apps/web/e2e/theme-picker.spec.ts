@@ -530,4 +530,15 @@ test.describe("?modus= auf der Anmeldeseite (#3394)", () => {
     await expect.poll(() => new URL(page.url()).search).toBe("");
     expect(await stored(page)).toEqual([null, "dunkel"]);
   });
+
+  test("nimmt den Modus über die Weiterleitung zur Anmeldung mit", async ({ page }) => {
+    const antwort = await page.request.get("/?seite=2&modus=dunkel", { maxRedirects: 0 });
+    expect(antwort.headers().location).toMatch(/\/login\?modus=dunkel$/);
+    expect((await page.request.get("/?modus=euer", { maxRedirects: 0 })).headers().location).toMatch(/\/login$/);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/?modus=dunkel");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    expect(await stored(page)).toEqual([null, "dunkel"]);
+  });
 });

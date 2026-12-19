@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_MODE, MODE_KEY, MODES, mitModus, readMode, readTheme, THEME_KEY, THEME_SCRIPT, previewTheme } from "./theme.ts";
+import { DEFAULT_MODE, MODE_KEY, MODES, mitModus, modusWeitergeben, readMode, readTheme, THEME_KEY, THEME_SCRIPT, previewTheme } from "./theme.ts";
+
+describe("modusWeitergeben (#3394)", () => {
+  it("nimmt bei einer Weiterleitung genau einen gültigen Modus mit, sonst nichts", () => {
+    expect(modusWeitergeben("?modus=dunkel")).toBe("?modus=dunkel");
+    expect(modusWeitergeben("?seite=2&modus=system")).toBe("?modus=system");
+    for (const suche of ["", "?seite=2", "?modus=euer", "?modus=Hell", "?modus=hell&modus=dunkel", "?modus="]) expect(modusWeitergeben(suche), suche).toBe("");
+  });
+});
 
 describe("mitModus (#3394)", () => {
   it("hängt den Modus an, lässt Query und Anker stehen und ersetzt einen vorhandenen", () => {

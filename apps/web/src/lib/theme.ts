@@ -61,6 +61,15 @@ export function mitModus(url: string, modus: ModeId): string {
   return ziel.href;
 }
 
+/**
+ * Suchteil für eine Weiterleitung des Servers (Anmeldung, Startseite der Steuerberatung): nur ein gültiger Modus geht mit,
+ * damit THEME_SCRIPT ihn auf der Zielseite übernimmt; sonst leer (#3394)
+ */
+export function modusWeitergeben(searchStr: string): string {
+  const werte = new URLSearchParams(searchStr).getAll(MODUS_PARAM);
+  return werte.length === 1 && MODES.some((m) => m.id === werte[0]) ? `?${MODUS_PARAM}=${werte[0]}` : "";
+}
+
 /** Ein übergebener Modus, der sich nicht speichern ließ; setzt THEME_SCRIPT, gilt bis zur eigenen Wahl */
 type Uebergeben = { __habenModus?: string };
 
