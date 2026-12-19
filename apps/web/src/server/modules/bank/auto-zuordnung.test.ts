@@ -224,6 +224,21 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
   });
 
+  it("zwei Läufe zugleich (Import und stündlicher Lauf): einmal gebucht, und keiner meldet einen Fehler", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto(false);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
+    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoZuordnung: true });
+    const laeufe = await Promise.all([auto.automatischZuordnen(), auto.automatischZuordnen(), auto.automatischZuordnen()]);
+    expect(await zuordnungen()).toMatchObject([{ kind: "invoice", amount: 595_00, invoice_id: r.id }]);
+    expect(laeufe.reduce((summe, lauf) => summe + lauf.gebucht, 0)).toBe(1);
+    // Was ein anderer Lauf oder eine Person inzwischen gebucht hat, ist kein Fehler; sonst warnt die Überwachung grundlos
+    expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
+  });
+
   it("steht im Änderungsprotokoll unter eigenem Akteur, in Liste und Detail als automatisch, und lässt sich aufheben", async () => {
     await firma();
     const { id: contactId } = await kunde();
