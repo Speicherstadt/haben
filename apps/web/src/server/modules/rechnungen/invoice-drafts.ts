@@ -23,6 +23,7 @@ import {
   type Company,
   type RateFields,
 } from "../stammdaten/index.ts";
+import { assignProject, dropProjectOfOtherCustomer } from "../projekte/index.ts";
 import { deductionLinesFor, deductionProblems } from "./advance-deductions.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { attachmentFiles, removeFiles, unusedFiles } from "./attachments.ts";
@@ -257,6 +258,7 @@ export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra =
     .values({ ...values, ...extra, bankverbindungId, replacesInvoiceId: input.replacesInvoiceId ?? null })
     .returning();
   await storeLines(tx, invoice!, lines, calculation, taxes);
+  if (draft.projectId) await assignProject(tx, invoice!, draft.projectId, (message) => new InvoiceError(message));
   await syncQuoteBilling(tx, [invoice!.quoteId]);
   return invoice!;
 }
@@ -334,6 +336,8 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
       .where(eq(schema.invoices.id, id))
       .returning();
     await storeLines(tx, updated!, lines, calculation, taxes);
+    if (proposed.projectId === undefined) await dropProjectOfOtherCustomer(tx, updated!);
+    else await assignProject(tx, updated!, proposed.projectId, (message) => new InvoiceError(message));
     // Bezug oder Rechnungsart geändert: das bisherige und das neue Angebot neu bewerten
     await syncQuoteBilling(tx, quoteIds);
     return { ...updated!, version: (await draftVersion(tx, "rechnung", id))! };

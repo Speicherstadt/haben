@@ -3795,6 +3795,20 @@
       "when": 1797699543850,
       "tag": "0541_betriebe_vorsteuer",
       "breakpoints": true
+    },
+    {
+      "idx": 542,
+      "version": "7",
+      "when": 1797711573237,
+      "tag": "0542_projektbudgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 543,
+      "version": "7",
+      "when": 1797711581220,
+      "tag": "0543_projektbudgets_trigger",
+      "breakpoints": true
     }
   ]
 }

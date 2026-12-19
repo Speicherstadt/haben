@@ -194,7 +194,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur: Festschreiben (Postgres)"
     await fest("korrektur", -3_403, rechnung);
     await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: rechnung, date: "2026-11-10", amount: 4_515 });
 
-    const gruende = await (await import("./invoice-finalize.ts")).finalizeIssues(spaeter.id);
+    const gruende = await (await import("./invoice-finalize-issues.ts")).finalizeIssues(spaeter.id);
     expect(gruende.filter((g) => /ausgebucht/.test(g))).toEqual([]);
     const korrektur = await invoices.finalizeInvoice(actor, spaeter.id, kleinunternehmerStand);
     expect(await offen(korrektur.id)).toBe(-3_335);
@@ -513,7 +513,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur: Festschreiben (Postgres)"
   it("meldet nur einen Grund, nicht beide Prüfungen", async () => {
     const rechnung = await fest("rechnung", 13_361);
     const korrektur = await entwurf("korrektur", -13_361, rechnung);
-    const gruende = await (await import("./invoice-finalize.ts")).finalizeIssues(korrektur.id);
+    const gruende = await (await import("./invoice-finalize-issues.ts")).finalizeIssues(korrektur.id);
     const treffer = gruende.filter((g) => /ist ein Storno|unter 0/.test(g));
     expect(treffer).toHaveLength(1);
     expect(treffer[0]).toMatch(/ist ein Storno/);

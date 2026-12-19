@@ -2080,6 +2080,20 @@
       "function": "public.haben_require_locked_invoice_post_attachment()"
     },
     {
+      "table": "public.invoice_projects",
+      "name": "invoice_projects_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER invoice_projects_audit AFTER INSERT OR DELETE OR UPDATE ON public.invoice_projects FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.invoice_projects",
+      "name": "invoice_projects_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER invoice_projects_no_truncate BEFORE TRUNCATE ON public.invoice_projects FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.invoice_settlements",
       "name": "invoice_settlements_append_only",
       "enabled": "O",
@@ -3225,6 +3239,20 @@
       "name": "procedure_details_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER procedure_details_no_truncate BEFORE TRUNCATE ON public.procedure_details FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.projects",
+      "name": "projects_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER projects_audit AFTER INSERT OR DELETE OR UPDATE ON public.projects FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.projects",
+      "name": "projects_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER projects_no_truncate BEFORE TRUNCATE ON public.projects FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {

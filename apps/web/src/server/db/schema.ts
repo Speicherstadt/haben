@@ -1660,6 +1660,53 @@ export const serviceEntries = pgTable(
   ],
 );
 
+/**
+ * Projekte eines Kunden mit Budget und Enddatum. Das Budget ist netto in Euro (Cent); null = ohne Budget, null beim
+ * Enddatum = ohne Ende. Es ist eine Planungsangabe und bucht nichts. Mit zugeordneten Rechnungen nicht löschbar, nur archivierbar.
+ */
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    budgetCents: bigint("budget_cents", { mode: "number" }).$type<Cents>(),
+    endsOn: date("ends_on", { mode: "string" }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("projects_name", sql`length(btrim(${t.name})) between 1 and 120`),
+    check("projects_budget", sql`${t.budgetCents} is null or ${t.budgetCents} >= 0`),
+    uniqueIndex("projects_contact_name_key").on(t.contactId, sql`lower(btrim(${t.name}))`),
+  ],
+);
+
+/**
+ * Projekt einer Rechnung (kind „rechnung“), Entwurf oder festgeschrieben. Eigene Tabelle statt einer Spalte an invoices:
+ * Die Zuordnung ist eine Planungsangabe, die sich auch nach dem Festschreiben ändern lässt, und neue Spalten an invoices
+ * landen im Siegel. Storno und Korrektur zählen über corrects_id zum Projekt der Rechnung und haben keine eigene Zeile.
+ */
+export const invoiceProjects = pgTable(
+  "invoice_projects",
+  {
+    /** Eigene Kennung für das Audit-Log (row_id) */
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
+  },
+  (t) => [index("invoice_projects_project").on(t.projectId)],
+);
+
 /** Stand eines Kontakts je Version, nur anhängen */
 export const contactVersions = pgTable(
   "contact_versions",

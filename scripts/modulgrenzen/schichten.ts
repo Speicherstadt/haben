@@ -12,6 +12,7 @@ export const SCHICHTEN = [
   "stammdaten",
   "eigene-konten",
   "kostenstellen",
+  "projekte",
   "elster",
   "betrieb",
   "mail",

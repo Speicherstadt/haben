@@ -19,6 +19,7 @@ import { buchungenZu } from "../modules/buchhaltung/index.ts";
 import { kleinunternehmerStand, openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
 import { deliverSoon, deliveryForInvoice } from "../modules/ablage/index.ts";
 import { serviceEntriesOfInvoice } from "../modules/leistungen/index.ts";
+import { projectOfInvoice } from "../modules/projekte/index.ts";
 import { editorContext } from "../modules/stammdaten/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import {
@@ -31,6 +32,7 @@ import {
   documentPreviewSchema,
   draftSchema,
   finalizeInvoice,
+  ProjektRueckfrageError,
   UmsatzgrenzeError,
   finalizeIssues,
   type getInvoice,
@@ -229,6 +231,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       // Buchung der Rechnung im Journal (#1855); Zahlungen führen über ihren Umsatz dorthin
       buchungen: (await buchungenZu(["invoice"], [data])).get(data) ?? [],
       fromQuote: await quoteOfInvoice(data, result.invoice.quoteId),
+      /** Projekt der Rechnung, bei Storno und Korrektur das der korrigierten Rechnung */
+      project: await projectOfInvoice(data),
       open: listed?.open ?? 0,
       listStatus: listed?.listStatus ?? null,
       /** Für die Auskunft unter dem Status im Seitenkopf */
@@ -307,14 +311,20 @@ export const finalizeInvoiceDraft = createServerFn({ method: "POST" })
       bestaetigt: z
         .object({ umsatz: inCents(z.int()), rechnung: inCents(z.int()), grenze: inCents(z.int()), vorjahresumsatz: inCents(z.int()).optional() })
         .optional(),
+      /** Bestätigte Rückfrage zum Projekt (`projectConfirmationKey`); der Editor fragt immer */
+      projektBestaetigt: z.string().max(500).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     try {
-      const invoice = await finalizeInvoice(context.user.id, data.id, kleinunternehmerStand, data.bestaetigt, data.version);
+      const projekt = { bestaetigt: data.projektBestaetigt ?? null };
+      const invoice = await finalizeInvoice(context.user.id, data.id, kleinunternehmerStand, data.bestaetigt, data.version, projekt);
       deliverSoon();
       return { status: "final" as const, id: invoice.id };
     } catch (error) {
+      if (error instanceof ProjektRueckfrageError) {
+        return { status: "projekt" as const, id: data.id, projectName: error.projectName, warnings: error.warnings, key: error.key };
+      }
       if (!(error instanceof UmsatzgrenzeError)) throw error;
       return {
         status: "umsatzgrenze" as const,
