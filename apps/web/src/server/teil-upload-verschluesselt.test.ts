@@ -65,6 +65,26 @@ describe("Uploads in Teilen, verschlüsselt", () => {
     expect(Buffer.from(await datei.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
+  it("hält nach dem Einsetzen mehrerer Dateien keine entschlüsselt; ihr Lesen entschlüsselt jede erneut", async () => {
+    const erste = randomBytes(3000);
+    const zweite = randomBytes(2000);
+    const ids = [await hochladen(erste, [1000, 2000]), await hochladen(zweite, [2000])];
+    const form = new FormData();
+    for (const id of ids) form.append("files", new File([], `haben-teil-upload-${id}`));
+    await ablage.verweiseAufloesen("inhaber", form);
+
+    expect(form.getAll("files").some((wert) => wert instanceof File)).toBe(false);
+    const dateien = ablage.formDateien(form, "files");
+    expect(dateien.map((datei) => [datei.name, datei.type, datei.size])).toEqual([
+      [NAME, "application/pdf", 3000],
+      [NAME, "application/pdf", 2000],
+    ]);
+    expect(Buffer.from(await dateien[0]!.arrayBuffer()).equals(erste)).toBe(true);
+    // Die zweite liest erst ihr eigener Aufruf: Fehlt sie bis dahin, scheitert er
+    rmSync(join(dir, "teil-uploads", ids[1]!), { recursive: true });
+    await expect(dateien[1]!.arrayBuffer()).rejects.toThrow();
+  });
+
   it("lehnt einen Teil ab, der nicht anschließt, auch nach einem gespeicherten Teil", async () => {
     const bytes = randomBytes(10);
     const id = await hochladen(bytes, [6]);
