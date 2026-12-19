@@ -24,14 +24,12 @@ export function LieferscheinAuswahl({ contactId, onPick, onClose }: { contactId:
   const [suche, setSuche] = useState("");
 
   useEffect(() => {
-    let aktuell = true;
+    const abgebrochen = new AbortController();
     laden({ data: { contactId } }).then(
-      (notes) => aktuell && setStand({ status: "da", notes }),
-      (error) => aktuell && setStand({ status: "fehler", text: errorMessage(error) }),
+      (notes) => abgebrochen.signal.aborted || setStand({ status: "da", notes }),
+      (error) => abgebrochen.signal.aborted || setStand({ status: "fehler", text: errorMessage(error) }),
     );
-    return () => {
-      aktuell = false;
-    };
+    return () => abgebrochen.abort();
   }, [laden, contactId]);
 
   return (
