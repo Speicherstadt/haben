@@ -5316,6 +5316,11 @@ export const lexofficeVouchers = pgTable(
     // Belegnummer der DATEV-Buchung ohne Leerzeichen und führende Nullen (datevNormalisierteNummer in datev-belegnummer.ts),
     // Ausdruck genau wie dort (#2050)
     index("lexoffice_vouchers_number_normalized").on(sql`regexp_replace(lower(regexp_replace(${t.number}, '\\s+', '', 'g')), '^0+(?=.)', '')`),
+    // Auf 36 Zeichen gekürzte Belegnummer aus Lexware Office (lexwareGekuerzt in datev-belegnummer.ts), Ausdruck und
+    // Bedingung genau wie dort
+    index("lexoffice_vouchers_number_lexware_gekuerzt")
+      .on(sql`regexp_replace(lower(regexp_replace(left(${t.number}, 36), '\\s+', '', 'g')), '^0+(?=.)', '')`)
+      .where(sql`${t.source} = 'lexoffice' and length(${t.number}) > 36`),
     index("lexoffice_vouchers_source").on(t.source),
     index("lexoffice_vouchers_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("lexoffice_vouchers_contact_name_trgm_idx").using("gin", sql`haben_unaccent(${t.contactName}) gin_trgm_ops`),

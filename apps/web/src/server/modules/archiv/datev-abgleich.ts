@@ -4,6 +4,7 @@ import { ohneJit } from "../../db/ohne-jit.ts";
 import {
   datevBelegnummern,
   datevInternalId,
+  datevLexwareGekuerzteNummern,
   datevNormalisierteNummer,
   datevOhneBelegnummer,
   datevOpenBooking,
@@ -78,14 +79,16 @@ export async function datevBookingCounts(kontenrahmen: "SKR03" | "SKR04"): Promi
 
 export function datevBookingCountsSql(kontenrahmen: "SKR03" | "SKR04") {
   const nummerGefunden = sql<boolean>`nummern.schluessel is not null`;
-  const offen = datevOpenBooking(STACK_FIELDS, kontenrahmen, nummerGefunden);
+  const offen = datevOpenBooking(STACK_FIELDS, kontenrahmen, nummerGefunden, sql<boolean>`gekuerzt.schluessel is not null`);
+  const schluessel = datevNormalisierteNummer(STACK_FIELDS.number);
   const interneKennung = datevInternalId(STACK_FIELDS.number, nummerGefunden);
   const keineNummer = datevOhneBelegnummer(STACK_FIELDS.number);
   return sql`
-    with nummern as (${datevBelegnummern()}), einordnung as (
+    with nummern as (${datevBelegnummern()}), gekuerzt as (${datevLexwareGekuerzteNummern()}), einordnung as (
       select haben_wirtschaftsjahr(b.date) as year, b.voucher_field1 = '' as leer,
         ${offen} as offen, ${interneKennung} as intern, ${keineNummer} as keine_nummer, f.meta ? 'nebenstapelVon' as nebenstapel
-      from datev_bookings b join archive_files f on f.id = b.file_id left join nummern on nummern.schluessel = ${datevNormalisierteNummer(STACK_FIELDS.number)}
+      from datev_bookings b join archive_files f on f.id = b.file_id
+        left join nummern on nummern.schluessel = ${schluessel} left join gekuerzt on gekuerzt.schluessel = ${schluessel}
     )
     select year, count(*)::int as total,
       count(*) filter (where nebenstapel)::int as from_other_export,
