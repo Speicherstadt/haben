@@ -9,6 +9,7 @@ import {
   steuerKonten,
   type KapgSteuerAngaben,
   type KapgSteuern,
+  wirtschaftsjahrZu,
   type Kontenrahmen,
   type Prozent,
   inBasisPoints,
@@ -139,9 +140,7 @@ export async function kapgErklaerungAngaben(year: number, q: Db | Tx = db): Prom
  */
 function gruendungImJahr(company: Company, year: number): string | null {
   const { foundedOn } = company;
-  if (!foundedOn) return null;
-  const wj = wirtschaftsjahrDerFirma(company, year);
-  return foundedOn >= wj.von && foundedOn <= wj.bis ? foundedOn : null;
+  return foundedOn && wirtschaftsjahrZu(foundedOn, wirtschaftsjahrEinstellung(company)).jahr === year ? foundedOn : null;
 }
 
 /**

@@ -64,8 +64,8 @@ export function ebilanzZeitraum(input: { year: number; beginnMonat?: number; gru
   const einstellung = { beginnMonat: input.beginnMonat ?? 1 };
   const jahr = wirtschaftsjahr(input.year, einstellung)!;
   const vorjahr = wirtschaftsjahr(input.year - 1, einstellung)!;
-  const { gruendung } = input;
-  const von = gruendung && gruendung > jahr.von && gruendung <= jahr.bis ? gruendung : jahr.von;
+  // Mit Gründung im Jahr beginnt es mit ihr (wirtschaftsjahr in @haben/core); null, wenn sie nach dem Ende liegt
+  const von = (input.gruendung && wirtschaftsjahr(input.year, { ...einstellung, gruendung: input.gruendung })?.von) || jahr.von;
   return { von, bis: jahr.bis, vorjahrVon: vorjahr.von, vorjahrBis: vorjahr.bis };
 }
 
