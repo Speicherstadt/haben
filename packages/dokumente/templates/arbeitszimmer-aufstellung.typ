@@ -2,17 +2,15 @@
 // mit Fläche und betrieblichem/privatem Anteil, darunter die Jahrespauschale, am Ende die Hinweise. Alle Texte und Beträge
 // kommen fertig formatiert als JSON über sys.inputs.data; diese Vorlage rechnet nichts und liest nur `d`.
 
+// Beleg-Spalte: Ein Dateiname ohne Leerstelle (#3485) bricht in der Spalte um, statt in die Bezeichnung zu laufen
+#import "footer-format.typ": zellentext
+
 #let d = json(bytes(sys.inputs.data))
 
 #let muted = rgb("666666")
 #let ink = rgb("111111")
 #let rule = rgb("d5d5d5")
 #let semibold(body) = text(font: "IBM Plex Sans SmBld", body)
-// Beleg-Spalte: Ein Wort, das breiter ist als die Spalte (Dateiname ohne Leerstelle, #3485), bricht zwischen beliebigen
-// Zeichen um, statt in die Bezeichnung zu laufen. Die leere Box ist nur ein Umbruchpunkt; im Text des PDF bleibt nichts zurück.
-#let umbrechbar(s) = layout(platz => s.split(" ").map(wort => if measure(wort).width > platz.width {
-  wort.clusters().join(box())
-} else { wort }).join(" "))
 
 #set document(title: d.docTitle, author: d.firma)
 #set text(font: "IBM Plex Sans", size: 9pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
@@ -62,7 +60,7 @@
       ),
       ..b.zeilen.map(z => (
         z.datum,
-        umbrechbar(z.beleg),
+        zellentext(z.beleg),
         [#z.bezeichnung #text(size: 7.5pt, fill: muted, [#z.vermerk])],
         [#z.flaeche #if z.prozent != none [\ #text(size: 7.5pt, fill: muted, z.prozent)]],
         z.betrieblich,
