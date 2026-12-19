@@ -88,6 +88,33 @@ describe("eindeutigeRechnungszahlung", () => {
     expect(eindeutig(umsatz({ amount: -59_500 }), [rechnung({ open: -59_500 })])).toBeNull();
   });
 
+  describe("Rechnungsnummer mit Buchstaben: nur vollständig und für sich stehend", () => {
+    const re1001 = rechnung({ number: "RE-1001" });
+
+    it("„Rechnung RE-1001 vom …“: eindeutig", () => {
+      expect(eindeutig(umsatz({ purpose: "Rechnung RE-1001 vom 05.09.2026" }), [re1001])?.item.id).toBe("r31");
+    });
+
+    it("klein geschrieben und mit Leerzeichen statt Bindestrich: eindeutig", () => {
+      expect(eindeutig(umsatz({ purpose: "re 1001" }), [re1001])?.item.id).toBe("r31");
+      expect(eindeutig(umsatz({ purpose: "Rg. RE1001" }), [re1001])?.item.id).toBe("r31");
+    });
+
+    it("„Ware 1001“ nennt nur die Ziffern: kein Treffer, obwohl der Betrag genau passt", () => {
+      expect(eindeutig(umsatz({ purpose: "Ware 1001" }), [re1001])).toBeNull();
+    });
+
+    it("die Nummer als Teil einer längeren Folge („XRE-1001“, „RE-10012“): kein Treffer", () => {
+      expect(eindeutig(umsatz({ purpose: "Zahlung XRE-1001" }), [re1001])).toBeNull();
+      expect(eindeutig(umsatz({ purpose: "Zahlung RE-10012" }), [re1001])).toBeNull();
+    });
+
+    it("„Ware 1001“ bleibt ein Vorschlag zum Bestätigen", () => {
+      const [vorschlag] = suggestMatches(umsatz({ purpose: "Ware 1001" }), [re1001], 1);
+      expect(vorschlag?.item.id).toBe("r31");
+    });
+  });
+
   it("ohne Vorschlag: kein Treffer", () => {
     expect(eindeutigeRechnungszahlung(umsatz(), [])).toBeNull();
   });
