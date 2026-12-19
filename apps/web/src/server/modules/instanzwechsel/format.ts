@@ -51,4 +51,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 27: Briefpapier kann als geprüftes PDF vorliegen; ältere Instanzen kennen nur PNG und JPEG.
 // 28: Umsatzsteuer-Vorgabe am Kontakt (#2512). Eine ältere Datei hat keine; ihre Kontakte bekommen keine (contactSchema in
 // stammdaten/contact-input.ts), neue Entwürfe nehmen dann die Vorgabe aus den Firmendaten.
-export const SETTINGS_EXPORT_VERSION = 28;
+// 29: Kennzeichen Sammelkontakt am Kontakt (isSammelkontakt, #3442). Eine ältere Datei hat keines; ihre Kontakte sind keine.
+export const SETTINGS_EXPORT_VERSION = 29;

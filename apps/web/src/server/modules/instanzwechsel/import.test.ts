@@ -124,10 +124,10 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     // Weitere Zahlungskonten (#1887): eins als bevorzugtes des Kunden, eins ohne Kontakt
     await sql`insert into bankverbindungen(id, bezeichnung, iban, bank) values (${NORD}, 'Objekt Nord', 'DE02120300000000202051', 'Deutsche Kreditbank')`;
     await sql`insert into bankverbindungen(bezeichnung, iban) values ('Rücklage', 'DE75512108001245126199')`;
-    await sql`insert into contacts(id, kundennummer, name, adresszusatz, ort, email, kommunikation, debitor_nr, lexoffice_id, bankverbindung_id, lieferanschriften, vat_territory, tax_treatment, tax_exemption)
+    await sql`insert into contacts(id, kundennummer, name, adresszusatz, ort, email, kommunikation, debitor_nr, lexoffice_id, bankverbindung_id, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt)
       values (${KUNDE}, 'K-0041', 'Nordwerk GmbH', 'Abteilung Einkauf', 'Helgoland', 'einkauf@nordwerk.example',
         '[{"art":"email","zweck":"allgemein","wert":"einkauf@nordwerk.example"}]'::jsonb, 10041, 'lx-41', ${NORD}, ${JSON.stringify([LAGER])}::jsonb, 'helgoland',
-        'steuerfrei', '{"number":"21"}'::jsonb)`;
+        'steuerfrei', '{"number":"21"}'::jsonb, true)`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
     await sql`insert into contact_persons(contact_id, name, funktion, anrede, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', 'test-user')`;
     await sql`insert into text_blocks(name, kind, text, contact_id) values ('Rahmenvertrag', 'kopf', 'Gemäß Rahmenvertrag RV-17 berechnen wir:', ${KUNDE})`;
@@ -209,9 +209,11 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       [KUNDE, "K-0041", "Nordwerk GmbH", 10041, "lx-41", false],
     ]);
     expect(
-      (await sql`select bankverbindung_id, adresszusatz, lieferanschriften, vat_territory, tax_treatment, tax_exemption from contacts where id = ${KUNDE}`)[0],
+      (await sql`select bankverbindung_id, adresszusatz, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt from contacts where id = ${KUNDE}`)[0],
     ).toEqual({
       bankverbindung_id: NORD,
+      // Sammelkontakt (#3442)
+      is_sammelkontakt: true,
       adresszusatz: "Abteilung Einkauf",
       // Gespeicherte Lieferanschriften (#913) gehen mit, samt Vorgabe
       lieferanschriften: [LAGER],
@@ -888,7 +890,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
   it("übernimmt einen Textbaustein, dessen Kontakt inzwischen kein Kunde mehr ist", async () => {
     await testinstanz();
     // Erlaubt in der alten Instanz: updateTextBlock lässt den Kontakt am Baustein, auch wenn er nur noch Lieferant ist
-    await sql`update contacts set is_customer = false, is_supplier = true where id = ${KUNDE}`;
+    await sql`update contacts set is_customer = false, is_supplier = true, is_sammelkontakt = false where id = ${KUNDE}`;
 
     await instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE);
 
