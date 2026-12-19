@@ -7,6 +7,7 @@ import { LiquiditaetVerlauf } from "./LiquiditaetVerlauf.tsx";
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, search }: { children: ReactNode; to: string; search?: Record<string, number> }) =>
     createElement("a", { href: search ? `${to}?${new URLSearchParams(Object.entries(search).map(([k, v]) => [k, String(v)]))}` : to }, children),
+  linkOptions: <T>(options: T) => options,
 }));
 
 // Löhne (#1381) im aufgeklappten Zeitraum: der Inhaber springt in den Monat der Abrechnungen, die Steuerberatung sieht den Text
