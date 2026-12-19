@@ -396,6 +396,56 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     expect(r2026.betriebe.map((b) => b.zahllast / 100)).toEqual([380, 285]);
   });
 
+  it("SKR04 Ist, KOST1 ohne Betrieb: Teilzahlung 60 € und 35 €, die erste aufgehoben und neu zugeordnet; am Ende je Betrieb die eigene Zahllast", async () => {
+    await reset("SKR04", "ist");
+    // KOST1 ohne Betrieb gehört zur Beratung (Rückfall-Betrieb): Zahllast 190 €; Photovoltaik −95 € (Vorsteuer); Kz 83 95 €
+    await rechnung("2026-01-10", 100_000, "ALT", [["2026-01-15", 119_000]]);
+    await beleg("2026-01-12", 50_000);
+    const januar = await vermerkt(2026, 1, 9_500);
+    await zahlung(januar, "2026-02-10", -6_000);
+    await zahlung(januar, "2026-02-12", -3_500);
+    const [erste] = await sql<{ id: string; transaction_id: string }[]>`select id, transaction_id from allocations
+      where kind = 'ustVorauszahlung' and reverses_id is null and amount = -6000`;
+    await bank.reverseAllocation(actor, erste!.id, "2026-02-15");
+    await bank.allocate(actor, { kind: "ustva", transactionId: erste!.transaction_id, vatReturnId: januar, amount: -6_000 });
+    const r = await ergebnis(2026);
+    expect(zeile(r, "Beratung")).toEqual({ gezahlt: 190, erstattet: 0 });
+    expect(zeile(r, "Photovoltaik")).toEqual({ gezahlt: 0, erstattet: 95 });
+    expect(r.betriebe.map((b) => b.zahllast / 100)).toEqual([190, -95]);
+    expect(summe(r)).toBe(await euerSaldo(2026));
+  });
+
+  it("Zahlung für Dezember am 11. Januar zählt im Jahr der Zahlung, geteilt nach dem Dezember", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2025-12-10", 100_000, "PV");
+    await rechnung("2025-12-11", 50_000, "BER");
+    await zahlung(await vermerkt(2025, 12, 28_500), "2026-01-11", -28_500);
+    const r2025 = await ergebnis(2025);
+    expect(summe(r2025)).toBe(0);
+    const r2026 = await ergebnis(2026);
+    expect(zeile(r2026, "Photovoltaik")).toEqual({ gezahlt: 190, erstattet: 0 });
+    expect(zeile(r2026, "Beratung")).toEqual({ gezahlt: 95, erstattet: 0 });
+    expect(summe(r2026)).toBe(await euerSaldo(2026));
+  });
+
+  it("Vorjahr ohne Betriebe (nur KOST1 ohne Betrieb): Sondervorauszahlung ganz an die Beratung, im Dezember neutral", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2025-12-10", 400_000, "ALT");
+    await vermerkt(2025, 12, 76_000);
+    await sondervorauszahlung(2026, "2026-02-05", 60_000);
+    await rechnung("2026-12-15", 200_000, "BER");
+    await rechnung("2026-12-16", 50_000, "PV");
+    await zahlung(await vermerkt(2026, 12, -12_500, 60_000), "2027-02-20", 12_500);
+    const r2026 = await ergebnis(2026);
+    expect(zeile(r2026, "Beratung")).toEqual({ gezahlt: 600, erstattet: 0 });
+    expect(zeile(r2026, "Photovoltaik")).toEqual({ gezahlt: 0, erstattet: 0 });
+    // Dezember: Photovoltaik 95 €, Beratung −125 − 95 = −220 €; über beide Jahre Beratung 380 €, Photovoltaik 95 €
+    const r2027 = await ergebnis(2027);
+    expect(zeile(r2027, "Beratung")).toEqual({ gezahlt: 0, erstattet: 220 });
+    expect(zeile(r2027, "Photovoltaik")).toEqual({ gezahlt: 95, erstattet: 0 });
+    expect(summe(r2027)).toBe(await euerSaldo(2027));
+  });
+
   it("Schalter aus: keine Auswertung; EÜR, Voranmeldung und DATEV-Export sind mit und ohne Betriebe auf denselben Daten gleich", async () => {
     await reset("SKR03", "soll");
     await rechnung("2026-01-10", 100_000, "BER");
