@@ -253,6 +253,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
 
   it("beschreibt beide Endpunkte in OpenAPI mit dem eigenen Recht und nennt den Versand an der Vorlage", () => {
     const doc = api.openApiDocument();
+    // Die Einleitung nennt beide Rechte, über die gebucht wird, nicht nur rechnungen:festschreiben
+    expect(doc.info.description).toContain("rechnungen:vorlagen-aktivieren");
+    expect(doc.info.description).not.toContain("mit einer Ausnahme");
     expect(doc.paths[`${collection}/{id}/aktivieren`]).toMatchObject({
       post: {
         security: [{ token: ["rechnungen:vorlagen-aktivieren"] }],
