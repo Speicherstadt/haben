@@ -11,6 +11,8 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein an Rechnungsentwurf hängen (Pos
   let attachments: typeof import("./attachments.ts");
   let lieferscheine: typeof import("./invoice-delivery-notes.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let versions: typeof import("./draft-version.ts");
+  let dbModul: typeof import("../../db/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let nordwerk: string;
@@ -24,6 +26,8 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein an Rechnungsentwurf hängen (Pos
     attachments = await import("./attachments.ts");
     lieferscheine = await import("./invoice-delivery-notes.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    versions = await import("./draft-version.ts");
+    dbModul = await import("../../db/index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -114,6 +118,20 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein an Rechnungsentwurf hängen (Pos
 
     expect(await lieferscheine.attachDeliveryNoteToInvoice(actor, id, note.id)).toMatchObject({ id: added.id, duplicate: true });
     expect(await attachments.listInvoiceAttachments(id)).toHaveLength(1);
+  });
+
+  it("führt den Stand des Entwurfs mit, wie beim Hochladen (basis)", async () => {
+    const note = await lieferschein(nordwerk);
+    const { id } = await entwurf(nordwerk);
+    const vorher = await versions.draftVersion(dbModul.db, "rechnung", id);
+    expect(vorher).toEqual(expect.any(String));
+    const added = await lieferscheine.attachDeliveryNoteToInvoice(actor, id, note.id, vorher!);
+    const nachher = await versions.draftVersion(dbModul.db, "rechnung", id);
+    expect(nachher).not.toBe(vorher);
+    expect(added.version).toBe(nachher);
+    // Ein veralteter Stand (anderer Tab) wird nicht übernommen
+    const zweiter = await lieferschein(nordwerk, "2026-10-09");
+    expect((await lieferscheine.attachDeliveryNoteToInvoice(actor, id, zweiter.id, vorher!)).version).toBeNull();
   });
 
   it("lehnt fremde, stornierte, ersetzte, nicht festgeschriebene Lieferscheine und festgeschriebene Rechnungen ab", async () => {
