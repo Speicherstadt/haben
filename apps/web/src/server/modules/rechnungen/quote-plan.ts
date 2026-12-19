@@ -16,6 +16,7 @@ import {
 import { texts } from "@haben/dokumente";
 import { and, eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
+import { cancelledIds } from "./cancelled-invoices.ts";
 import { listInvoices, type Invoice } from "./invoices.ts";
 import { calcLines, orderCalculation, orderLines } from "./quote-calculation.ts";
 import type { Quote, QuoteLine } from "./quote-draft-schema.ts";
@@ -54,7 +55,7 @@ async function rowInvoice(tx: Tx, quoteId: string, row: number) {
       and(
         eq(schema.invoices.quoteId, quoteId),
         eq(schema.invoices.paymentPlanRow, row),
-        sql`not exists (select 1 from invoices s where s.corrects_id = ${schema.invoices.id} and s.kind = 'storno' and s.status = 'final')`,
+        sql`${schema.invoices.id} not in (${cancelledIds})`,
       ),
     )
     .limit(1);

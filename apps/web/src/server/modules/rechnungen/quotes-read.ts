@@ -1,6 +1,7 @@
 import { quoteStatus as coreQuoteStatus, type QuoteListStatus } from "@haben/core";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { cancelledIds } from "./cancelled-invoices.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { invoiceDocumentTotalsById } from "./invoice-taxes.ts";
 import { quoteChoices } from "./quote-choices.ts";
@@ -57,7 +58,8 @@ export async function quoteBilling(quoteId: string, invoiceId: string | null, q:
       paymentPlanRow: schema.invoices.paymentPlanRow,
       issueDate: schema.invoices.issueDate,
       gross: schema.invoices.gross,
-      cancelled: sql<boolean>`exists (select 1 from invoices s where s.corrects_id = ${schema.invoices.id} and s.kind = 'storno' and s.status = 'final')`,
+      // Nicht `exists (… where s.corrects_id = ${invoices.id})`: Drizzle setzt die Spalte dort ohne Tabelle als "id" ein, also s.id
+      cancelled: sql<boolean>`${schema.invoices.id} in (${cancelledIds})`,
     })
     .from(schema.invoices)
     .where(
