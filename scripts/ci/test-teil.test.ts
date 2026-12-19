@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { brauchtIsolation, gewichteNachMessung, gewichtFuer, parseTeilAngabe, verteileDateien } from "./test-teil.ts";
 
-describe("Vitest-Teile nach Gewicht (scripts/ci/test-teil.ts)", () => {
+describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
   it("ordnet jede Datei genau einem Teil zu und balanciert schwere Dateien aus", () => {
     const dateien = [
       { pfad: "a.test.ts", gewicht: 100 },
