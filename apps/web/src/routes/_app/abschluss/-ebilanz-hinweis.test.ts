@@ -20,7 +20,7 @@ vi.mock("../../../server/functions/gesellschafterbeschluss.ts", () => ({ erstell
 vi.mock("../../../lib/heute.ts", () => ({ useHeute: () => "2027-03-01" }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => ({}) }));
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: unknown) => ({ options, useLoaderData: () => state.data }),
+  createFileRoute: () => (options: unknown) => ({ options, useLoaderData: () => state.data, useRouteContext: () => ({ wirtschaftsjahrBeginn: 1 }) }),
   Link: ({ children, to }: { children: ReactNode; to: string }) => createElement("a", { href: to }, children),
   notFound: () => new Error("notFound"),
   useNavigate: () => async () => {},
@@ -48,6 +48,7 @@ const ebilanz = (year: number, issues: NonNullable<Kapitalgesellschaft["ebilanz"
 /** Wie `getJahresabschluss` für eine GmbH: leere Bilanz, Steuern und Hinterlegung wie im ersten Jahr ohne Angaben */
 const gmbh = (year: number, rechtsform: "gmbh" | "ug", status: Kapitalgesellschaft["status"]): Kapitalgesellschaft => ({
   year,
+  stichtag: `${year}-12-31`,
   rechtsform,
   kapitalgesellschaft: true,
   bilanzierend: true,

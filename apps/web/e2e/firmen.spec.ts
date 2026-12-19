@@ -274,15 +274,11 @@ async function betreiberPruefen(ort: Locator): Promise<void> {
 const quellcodeBleibt = (ort: Locator) =>
   expect(ort.getByRole("link", { name: "Quellcode (AGPL)" })).toHaveAttribute("href", "https://github.com/Speicherstadt/haben");
 
-test("Betreiber: Name und Links stehen unten in der Navigation, hell und dunkel, Quellcode (AGPL) bleibt", async () => {
-  for (const modus of ["hell", "dunkel"]) {
-    await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
-    await gehe(page, "/");
-    await betreiberPruefen(nav());
-    await quellcodeBleibt(nav());
-    expect(await axeVerstoesse(page), modus).toEqual([]);
-  }
-  await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
+// axe hell und dunkel auf derselben Seite mit den Angaben prüft „geöffnet ohne Verstöße gegen WCAG“
+test("Betreiber: Name und Links stehen unten in der Navigation, Quellcode (AGPL) bleibt", async () => {
+  await gehe(page, "/");
+  await betreiberPruefen(nav());
+  await quellcodeBleibt(nav());
 });
 
 test("Betreiber: in der eingeklappten Leiste stehen sie im Menü „Konto & Darstellung“ und laufen nicht über", async () => {
@@ -301,7 +297,8 @@ test("Betreiber: in der eingeklappten Leiste stehen sie im Menü „Konto & Dars
   await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
 });
 
-test("Betreiber: am Handy im Menü mit Tippflächen von 44px und ohne waagrechtes Scrollen", async () => {
+// axe und waagrechtes Scrollen am Handy mit offenem Menü prüft „am Handy im Menü: Escape schließt erst die Liste, dann das Menü“
+test("Betreiber: am Handy im Menü mit Tippflächen von 44px", async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   await gehe(page, "/");
   await nav().getByRole("button", { name: "Menü" }).click();
@@ -312,8 +309,6 @@ test("Betreiber: am Handy im Menü mit Tippflächen von 44px und ohne waagrechte
     await link.scrollIntoViewIfNeeded();
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  expect(await axeVerstoesse(page)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await nav().getByRole("button", { name: "Menü" }).click();
   await page.setViewportSize(DESKTOP);
 });
@@ -358,9 +353,9 @@ test.describe("mit 20 anderen Firmen", () => {
       expect(html).toContain(`<title>Anmelden · ${PRODUKTNAME}</title>`);
       expect(html).not.toMatch(/(?:portal|hilfe|archiv)[.]example/);
       await expect(login).toHaveTitle(`Anmelden · ${PRODUKTNAME}`);
-      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-hell.svg\?v=/);
+      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /logo-on-light.svg\?v=/);
       await login.emulateMedia({ colorScheme: "dark" });
-      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
+      await expect(login.locator(".brand img:visible")).toHaveAttribute("src", /logo-on-dark.svg\?v=/);
       await expect(login.locator('link[rel="icon"]')).toHaveAttribute("href", /symbol.svg\?v=/);
       const manifest = await anonym.request.get(`${adresse}/manifest.webmanifest`);
       expect(await manifest.json()).toMatchObject({ short_name: PRODUKTNAME });
@@ -370,7 +365,7 @@ test.describe("mit 20 anderen Firmen", () => {
       await anonym.close();
     }
     await gehe(page, `${adresse}/`);
-    await expect(nav().locator(".nav-schriftzug")).toHaveAttribute("src", /zeichen-auf-dunkel.svg\?v=/);
+    await expect(nav().locator(".nav-schriftzug")).toHaveAttribute("src", /logo-on-dark.svg\?v=/);
     await expect(nav().locator(".brand-firma")).toHaveText(FIRMA);
     await nav().getByRole("link", { name: "Belege", exact: true }).click();
     await expect(page).toHaveTitle(`Belege · ${PRODUKTNAME}`);
@@ -382,9 +377,18 @@ test.describe("mit 20 anderen Firmen", () => {
     expect(await hinweis.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     expect(await hinweis.locator(".produktname").evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
     await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(nav().locator(".produkt-symbol")).toBeVisible();
-    await expect(nav().locator(".produktname")).toHaveText(PRODUKTNAME);
+    for (const width of [375, 390, 860]) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect(nav().locator(".produkt-symbol")).toBeVisible();
+      await expect(nav().locator(".nav-schriftzug")).toBeVisible();
+      await expect(nav().locator(".produktname")).toBeHidden();
+      await expect(nav().locator(".brand")).toHaveAccessibleName(`${PRODUKTNAME} ${FIRMA}`);
+      expect(
+        await nav()
+          .locator(".brand")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
     await page.setViewportSize(DESKTOP);
   });
 

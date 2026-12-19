@@ -25,6 +25,7 @@ function dkbCsv(rows: string[][]) {
 
 describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
   let dauer: typeof import("./dauerbelege.ts");
+  let ende: typeof import("./dauerbeleg-beendet.ts");
   let lauf: typeof import("./dauerbelege-lauf.ts");
   let documents: typeof import("./documents.ts");
   let bank: typeof import("../bank/index.ts");
@@ -35,6 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     dauer = await import("./dauerbelege.ts");
+    ende = await import("./dauerbeleg-beendet.ts");
     lauf = await import("./dauerbelege-lauf.ts");
     documents = await import("./documents.ts");
     bank = await import("../bank/index.ts");
@@ -243,8 +245,10 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     ["SKR03", "ist", "ausgangsfrachten", "4730", "1576", "1600"],
     ["SKR04", "soll", "verpackung", "6710", "1406", "3300"],
     ["SKR04", "ist", "entsorgung", "6859", "1406", "3300"],
+    ["SKR03", "soll", "bezugsnebenkosten", "3800", "1576", "1600"],
+    ["SKR04", "ist", "bezugsnebenkosten", "5800", "1406", "3300"],
   ] as const)(
-    "%s, %s: Dauerbeleg mit der Kategorie „%s“ bucht auf deren Konto (#2918, #3301)",
+    "%s, %s: Dauerbeleg mit der Kategorie „%s“ bucht auf deren Konto (#2918, #3301, #3374)",
     async (kontenrahmen, versteuerung, category, aufwand, vorsteuer, verb) => {
       await reset(kontenrahmen, versteuerung);
       const vorlage = await dauer.createDauerbeleg(
@@ -384,9 +388,16 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
 
     await dauer.setDauerbelegStatus(actor, vorlage.id, "beenden", "2026-10-02");
     expect(await lauf.runDueDauerbelege("2026-12-15")).toEqual({ created: 0, errors: [] });
-    // Beenden ist endgültig (#308): kein Ändern, kein Fortsetzen
+    // Beenden ist nicht endgültig (#3111): Ändern bleibt gesperrt, Fortsetzen nimmt die Vorlage wieder auf, und Termine
+    // zwischen Beenden und Fortsetzen entstehen nicht
     await expect(dauer.updateDauerbeleg(actor, vorlage.id, miete(), null)).rejects.toThrow("beendet");
-    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-15")).rejects.toThrow("beendet");
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "pausieren", "2026-12-15")).rejects.toThrow("beendet");
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "beenden", "2026-12-15")).rejects.toThrow("beendet");
+    const wieder = await dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-15");
+    expect({ status: wieder.status, nextDate: wieder.nextDate }).toEqual({ status: "aktiv", nextDate: "2027-01-01" });
+    expect(await lauf.runDueDauerbelege("2026-12-31")).toEqual({ created: 0, errors: [] });
+    expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2026-06-01", "2026-10-01"]);
+    expect((await dauer.updateDauerbeleg(actor, vorlage.id, miete({ name: "Büromiete neu", nextDate: "2027-01-01" }), null)).name).toBe("Büromiete neu");
 
     // Mit Enddatum: der letzte Termin am Ende, danach beendet
     const befristet = await dauer.createDauerbeleg(actor, miete({ name: "Leasing", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Leasing"));
@@ -405,6 +416,80 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     await dauer.updateDauerbeleg(actor, pausiert.id, miete({ name: "Lager", nextDate: "2026-09-01", endDate: "2026-12-31" }), null);
     const weiter = await dauer.setDauerbelegStatus(actor, pausiert.id, "fortsetzen", "2026-09-02");
     expect({ status: weiter.status, nextDate: weiter.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-10-01" });
+  });
+
+  it("Fortsetzen einer über „Endet nach dem“ beendeten Vorlage: Ende zuerst verschieben, Termine dazwischen entstehen nicht (#3111)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ name: "Leasing", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Leasing"));
+    expect(await lauf.runDueDauerbelege("2026-12-01")).toEqual({ created: 2, errors: [] });
+    expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2026-09-15", "2026-10-15"]);
+    const [stand] = await sql`select status, next_date::text, end_date::text from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...stand }).toEqual({ status: "beendet", next_date: "2026-11-15", end_date: "2026-10-15" });
+    // Ohne verschobenes Ende bliebe der nächste Termin hinter dem Ende: Fortsetzen meldet es, die Vorlage bleibt beendet
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01")).rejects.toThrow("Endet nach dem");
+    const [noch] = await sql`select status, next_date::text from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...noch }).toEqual({ status: "beendet", next_date: "2026-11-15" });
+    // Ende verschieben, dann fortsetzen: nächster Termin ist der erste ab heute, die Termine dazwischen (11-15) entstehen nicht
+    await ende.beendetAendern(actor, vorlage.id, { endDate: "2027-03-31" });
+    const weiter = await dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01");
+    expect({ status: weiter.status, nextDate: weiter.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-12-15" });
+    expect(await lauf.runDueDauerbelege("2026-12-15")).toEqual({ created: 1, errors: [] });
+    expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2026-09-15", "2026-10-15", "2026-12-15"]);
+  });
+
+  it("beendetAendern: bei beendet lassen sich nur Ende und Datei ändern; eine Datei allein scheitert nicht am Ende (#3111)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ name: "Leasing", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Leasing"));
+    await lauf.runDueDauerbelege("2026-12-01");
+    // Bei aktiv ist die Funktion gesperrt, ebenso das volle Ändern einer beendeten Vorlage
+    const offen = await dauer.createDauerbeleg(actor, miete({ name: "Offen", nextDate: "2026-12-15" }), vertrag("Offen"));
+    await expect(ende.beendetAendern(actor, offen.id, { endDate: "2027-01-31" })).rejects.toThrow("Nur ein beendeter Dauerbeleg lässt sich so ändern.");
+    await expect(dauer.updateDauerbeleg(actor, vorlage.id, miete({ name: "Leasing" }), null)).rejects.toThrow("beendet");
+
+    // Ende vor dem nächsten Termin und Vertragsbeginn nach dem Ende werden abgewiesen
+    await expect(ende.beendetAendern(actor, vorlage.id, { endDate: "2026-10-01" })).rejects.toThrow("Das Ende liegt vor dem nächsten Termin.");
+    const [unveraendert] = await sql`select status, end_date::text from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...unveraendert }).toEqual({ status: "beendet", end_date: "2026-10-15" });
+
+    // Datei allein (ohne endDate) bei der über „Endet nach dem“ beendeten Vorlage, deren nextDate hinter dem Ende steht
+    const ohneDatei =
+      await sql`update recurring_documents set sha256 = null, filename = null, mime_type = null, size = null where id = ${vorlage.id} returning id`;
+    expect(ohneDatei).toHaveLength(1);
+    const mitDatei = await ende.beendetAendern(actor, vorlage.id, { file: vertrag("Nachtrag Leasing") });
+    expect(mitDatei.sha256).toEqual(expect.any(String));
+    expect(mitDatei.endDate).toBe("2026-10-15");
+    // Dasselbe Ende noch einmal mitgegeben und dazu eine neue Datei: unverändertes Ende wird nicht gegen nextDate geprüft
+    const nachtrag = await ende.beendetAendern(actor, vorlage.id, { endDate: "2026-10-15", file: vertrag("Zweiter Nachtrag") });
+    expect(nachtrag.sha256).not.toBe(mitDatei.sha256);
+
+    // Vertragsbeginn nach dem Ende: abgewiesen, auch wenn das Ende hinter dem nächsten Termin liegt
+    const frueh = await dauer.createDauerbeleg(actor, miete({ name: "Beginn", nextDate: "2026-09-15", startDate: "2026-12-01" }), vertrag("Beginn"));
+    await dauer.setDauerbelegStatus(actor, frueh.id, "beenden", "2026-09-01");
+    await expect(ende.beendetAendern(actor, frueh.id, { endDate: "2026-11-01" })).rejects.toThrow("Der Vertragsbeginn liegt nach dem Ende.");
+
+    // Ende setzen und leeren (unbefristet) ist erlaubt; ohne neues Ende und ohne Datei gibt es nichts zu tun
+    expect((await ende.beendetAendern(actor, frueh.id, { endDate: "2026-12-01" })).endDate).toBe("2026-12-01");
+    expect((await ende.beendetAendern(actor, frueh.id, { endDate: null })).endDate).toBeNull();
+    await expect(ende.beendetAendern(actor, frueh.id, { endDate: null })).rejects.toThrow("Verschiebe das Ende oder lade eine Datei hoch.");
+    await expect(ende.beendetAendern(actor, frueh.id, {})).rejects.toThrow("Verschiebe das Ende oder lade eine Datei hoch.");
+  });
+
+  it("Fortsetzen einer beendeten Vorlage ohne Datei braucht erst die Datei; Upload im beendet-Block macht sie fortsetzbar (#3111)", async () => {
+    await reset();
+    // Aus sevDesk übernommen und beendet: keine Datei, nextDate steht auf dem Termin nach dem Ende
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ name: "Ohne Datei", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Erst"));
+    await lauf.runDueDauerbelege("2026-12-01");
+    await sql`update recurring_documents set sha256 = null, filename = null, mime_type = null, size = null where id = ${vorlage.id}`;
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01")).rejects.toThrow(
+      "Lade zuerst den Vertrag oder die Dauerrechnung hoch.",
+    );
+    // Datei allein im Block hochladen, dann Ende verschieben und fortsetzen
+    const mitDatei = await ende.beendetAendern(actor, vorlage.id, { file: vertrag("Nachtrag ohne Datei") });
+    expect(mitDatei.sha256).toEqual(expect.any(String));
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01")).rejects.toThrow("Endet nach dem");
+    await ende.beendetAendern(actor, vorlage.id, { endDate: "2027-01-31" });
+    const weiter = await dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-01");
+    expect({ status: weiter.status, nextDate: weiter.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-12-15" });
   });
 
   it("Vorsteuer nur mit Dokument mit Steuerausweis, sonst 0 %", async () => {
@@ -489,6 +574,83 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     await dauer.updateDauerbeleg(actor, vorlage.id, miete({ nextDate: "2027-02-28", amounts: [{ taxRate: 1900, net: 110_000, tax: 20_900 }] }), null);
     await lauf.runDueDauerbelege("2027-04-01");
     expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+  });
+
+  it("Ankertag aus dem Feld: erster Termin 20.10., Anker 18 → Folgetermine am 18. (#3390)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ nextDate: "2026-10-20", anchorDay: 18 }), vertrag());
+    expect(vorlage.anchorDay).toBe(18);
+    expect((await dauer.getDauerbeleg(vorlage.id))!.termine).toEqual(["2026-10-20", "2026-11-18", "2026-12-18"]);
+    expect(await lauf.runDueDauerbelege("2026-10-20")).toEqual({ created: 1, errors: [] });
+    expect(await lauf.runDueDauerbelege("2026-11-18")).toEqual({ created: 1, errors: [] });
+    expect((await belege(vorlage.id)).map((r) => r.document_date)).toEqual(["2026-10-20", "2026-11-18"]);
+    const [stand] = await sql`select next_date::text, anchor_day from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...stand }).toEqual({ next_date: "2026-12-18", anchor_day: 18 });
+  });
+
+  it("ohne Ankertag im Aufruf bleibt die Ableitung aus dem ersten Termin wie bisher (#3390)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ nextDate: "2026-10-20" }), vertrag());
+    expect(vorlage.anchorDay).toBe(20);
+    expect((await dauer.getDauerbeleg(vorlage.id))!.termine).toEqual(["2026-10-20", "2026-11-20", "2026-12-20"]);
+  });
+
+  it("Anker 31 bei Termin 28.02.: Bearbeiten ohne Feld behält 31, mit Feld gilt die Eingabe (#3390)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ nextDate: "2027-01-31" }), vertrag());
+    expect(vorlage.anchorDay).toBe(31);
+    expect(await lauf.runDueDauerbelege("2027-02-01")).toEqual({ created: 1, errors: [] });
+    const [vorlauf] = await sql`select next_date::text, anchor_day from recurring_documents where id = ${vorlage.id}`;
+    expect({ ...vorlauf }).toEqual({ next_date: "2027-02-28", anchor_day: 31 });
+
+    // Formularweg ohne Änderung am Anker: schickt den gespeicherten Anker mit, Vorschau zeigt den 31.03.
+    const gehalten = await dauer.updateDauerbeleg(
+      actor,
+      vorlage.id,
+      miete({ nextDate: "2027-02-28", anchorDay: 31, amounts: [{ taxRate: 1900, net: 110_000, tax: 20_900 }] }),
+      null,
+    );
+    expect(gehalten.anchorDay).toBe(31);
+    expect((await dauer.getDauerbeleg(vorlage.id))!.termine).toEqual(["2027-02-28", "2027-03-31", "2027-04-30"]);
+
+    // Ohne Feld in der Eingabe (andere Aufrufer): unveränderter Termin behält den gespeicherten Anker
+    expect((await dauer.updateDauerbeleg(actor, vorlage.id, miete({ nextDate: "2027-02-28" }), null)).anchorDay).toBe(31);
+
+    // Feld geändert: die Eingabe gilt, auch bei unverändertem Termin
+    const geaendert = await dauer.updateDauerbeleg(actor, vorlage.id, miete({ nextDate: "2027-02-28", anchorDay: 15 }), null);
+    expect(geaendert.anchorDay).toBe(15);
+    expect((await dauer.getDauerbeleg(vorlage.id))!.termine).toEqual(["2027-02-28", "2027-03-15", "2027-04-15"]);
+  });
+
+  it("Termin geändert mit Ankertag im Feld: das Feld gilt, ohne Feld folgt der Anker dem Termin (#3390)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ nextDate: "2026-10-20" }), vertrag());
+    // Formular: Termin 05.11., Ankertag von Hand auf 18 gesetzt
+    const geaendert = await dauer.updateDauerbeleg(actor, vorlage.id, miete({ nextDate: "2026-11-05", anchorDay: 18 }), null);
+    expect(geaendert.anchorDay).toBe(18);
+    expect((await dauer.getDauerbeleg(vorlage.id))!.termine).toEqual(["2026-11-05", "2026-12-18", "2027-01-18"]);
+    // Ohne Feld behält ein unveränderter Termin den gespeicherten Anker; ein geänderter Termin gibt den Tag vor wie bisher
+    expect((await dauer.updateDauerbeleg(actor, vorlage.id, miete({ nextDate: "2026-11-05" }), null)).anchorDay).toBe(18);
+    expect((await dauer.updateDauerbeleg(actor, vorlage.id, miete({ nextDate: "2026-11-06" }), null)).anchorDay).toBe(6);
+  });
+
+  it("ungültige Ankertage 0 und 32 werden beim Anlegen und Ändern abgewiesen (#3390)", async () => {
+    await reset();
+    for (const anchorDay of [0, 32]) {
+      await expect(dauer.createDauerbeleg(actor, miete({ nextDate: "2026-10-20", anchorDay }), vertrag())).rejects.toThrow(
+        "Ankertag muss zwischen 1 und 31 liegen.",
+      );
+    }
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ nextDate: "2026-10-20" }), vertrag());
+    await expect(dauer.updateDauerbeleg(actor, vorlage.id, miete({ nextDate: "2026-10-20", anchorDay: 0 }), null)).rejects.toThrow(
+      "Ankertag muss zwischen 1 und 31 liegen.",
+    );
+  });
+
+  it("Wochen-Intervall: der Ankertag ändert die Termine nicht (#3390)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ recurrence: "P1W", nextDate: "2026-11-02", anchorDay: 18 }), vertrag());
+    expect((await dauer.getDauerbeleg(vorlage.id))!.termine).toEqual(["2026-11-02", "2026-11-09", "2026-11-16"]);
   });
 
   it("Buchen und zuordnen: scheitert die Zuordnung, bleibt der Beleg ungebucht", async () => {

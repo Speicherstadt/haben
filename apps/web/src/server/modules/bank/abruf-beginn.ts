@@ -2,6 +2,7 @@ import { eq, max } from "drizzle-orm";
 import { abgedecktBis } from "./andere-importe.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
+import { kalenderjahrZeitraum, kalenderjahr } from "@haben/core";
 
 /* Erster Tag eines Kontoabrufs über Enable Banking oder FinTS. */
 
@@ -40,11 +41,14 @@ export function followUpStart(syncedTo: string, coveredTo: string | null, today:
  * nicht im Anschluss an vorhandene Umsätze, dort ließe er still eine Lücke.
  */
 export function firstSyncStart(latestBooking: string | null, fetchFrom: string | undefined, today: string): { from: string; fallback: string | null } {
-  const afterLatest = latestBooking ? addDays(latestBooking, 1) : null;
+  const afterLatestRaw = latestBooking ? addDays(latestBooking, 1) : null;
+  // Vorgemerkte Umsätze können ein Datum nach heute tragen (#2481); ein Beginn in der Zukunft lehnt die Bank ab
+  const afterLatest = afterLatestRaw && afterLatestRaw > today ? today : afterLatestRaw;
   // Nahtlos an vorhandene Umsätze (auch wenn sie genau bis vor den gewählten Tag reichen);
   // ohne Rückfall, der ließe still eine Lücke dazwischen
   if (afterLatest && (!fetchFrom || afterLatest >= fetchFrom)) return { from: afterLatest, fallback: null };
-  const from = fetchFrom ?? `${today.slice(0, 4)}-01-01`;
+  // Kalenderjahr: Abruf der Bank ab Jahresbeginn, technische Vorgabe
+  const from = fetchFrom ?? kalenderjahrZeitraum(kalenderjahr(today)).von;
   const recent = addDays(today, -FALLBACK_HISTORY_DAYS);
   return { from, fallback: recent > from ? recent : null };
 }

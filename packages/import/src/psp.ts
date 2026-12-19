@@ -57,12 +57,25 @@ const PAYPAL_HOLD =
 
 /**
  * Bankgutschrift zu einer Zahlung per Lastschrift: PayPal lässt sie im Export „Ausstehend“, sie gleicht das Guthaben aber
- * aus (Wirkung „Haben“) und ist das Gegenstück der Lastschrift auf dem Bankkonto, also Geldtransit (#2025). Beleg: der
+ * aus (Wirkung „Haben“) und ist das Gegenstück der Lastschrift auf dem Bankkonto, also Geldtransit (#2025). Ebenso steht
+ * die Rücküberweisung einer Erstattung auf das Bankkonto („Allgemeine Abbuchung“, Wirkung „Soll“) dauerhaft auf
+ * „Ausstehend“ und gehört ins Konto, sonst bleibt es um den Betrag zu hoch (#2509). Beleg für die Gutschrift: der
  * Beispiel-Export in hledger (`examples/csv/other/paypal-custom.csv`, „Bank Deposit to PP Account“ mit „Pending“, die Spalte
  * „Balance“ geht damit von −6,99 auf 0,00 zurück) und das Beispiel im Issue.
  */
 function isBankFunding(type: string, impact: string): boolean {
-  return /^(haben|credit)$/i.test(impact) && /^(bankgutschrift auf paypal-konto|bank deposit to pp account)/i.test(type);
+  const gutschrift = /^(haben|credit)$/i.test(impact) && /^(bankgutschrift auf paypal-konto|bank deposit to pp account)/i.test(type);
+  const rueckueberweisung = /^(soll|debit)$/i.test(impact) && /^(allgemeine abbuchung|general withdrawal( from paypal account| - bank account)?)$/i.test(type);
+  return gutschrift || rueckueberweisung;
+}
+
+/**
+ * Sofortabbuchung vom PayPal-Guthaben aufs Bankkonto (Wirkung „Soll“): Sie bleibt dauerhaft auf „Wird bearbeitet“ (in der
+ * API Status R) und senkt das Guthaben, gehört also ins Konto (#3489). Der englische Text dieser Art ist noch nicht aus einem
+ * Export belegt und fehlt deshalb.
+ */
+function isInstantWithdrawal(type: string, impact: string): boolean {
+  return /^soll$/i.test(impact) && /^von nutzer eingeleitete abbuchung$/i.test(type);
 }
 
 /** Warum eine Zeile des Aktivitätenexports kein Umsatz ist; `undefined` heißt übernehmen */
@@ -73,7 +86,8 @@ function payPalSkip(type: string, impact: string, status: string, currency: stri
   // Ohne die Spalte bleibt auch die abgeschlossene Autorisierung als Abgang stehen; die Rückbuchung gleicht sie dann aus,
   // deshalb fällt das Paar nur mit Angabe der Wirkung weg (sonst wie vor #2025)
   if (impact && PAYPAL_HOLD.test(type)) return "hold";
-  const pendingFunding = /^(ausstehend|pending)$/i.test(status) && isBankFunding(type, impact);
+  const pendingFunding =
+    (/^(ausstehend|pending)$/i.test(status) && isBankFunding(type, impact)) || (/^wird bearbeitet$/i.test(status) && isInstantWithdrawal(type, impact));
   if (!/^(abgeschlossen|completed)$/i.test(status) && !pendingFunding) return "pending";
   if (currency.toUpperCase() !== "EUR") return "foreign";
   return undefined;

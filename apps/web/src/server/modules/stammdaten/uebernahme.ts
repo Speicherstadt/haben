@@ -53,6 +53,8 @@ const firmaZusatzSchema = z.object({
   mindestbestand: inCents(z.number().int().min(0).max(MINDESTBESTAND_MAX)).nullable().optional(),
   // Fehlt in Dateien vor Version 11
   liquiditaetLohn: z.boolean().nullable().optional(),
+  // Fehlt in Dateien vor Version 26
+  liquiditaetZahlungsverhalten: z.boolean().optional(),
 });
 
 /** Was zu den Firmendaten gehört, aber eigene Formulare hat: persönliche Angaben, Zahlungspläne, Kundennummern, Zeichen */
@@ -75,6 +77,7 @@ export async function firmaErgaenzen(tx: Tx, company: unknown): Promise<void> {
       archiveSearch: firma.archiveSearch,
       mindestbestand: firma.mindestbestand ?? null,
       liquiditaetLohn: firma.liquiditaetLohn ?? null,
+      liquiditaetZahlungsverhalten: firma.liquiditaetZahlungsverhalten ?? true,
       updatedAt: new Date(),
     })
     .where(eq(schema.company.id, 1));
@@ -144,6 +147,7 @@ const kontaktZusatzSchema = z.object({
   fastbillId: z.string().max(100).nullable(),
   // Erst seit dem Umzug aus MOCO in der Datei; ältere Sicherungen haben das Feld nicht
   mocoId: z.string().max(100).nullish(),
+  papierkramId: z.string().max(100).nullish(),
   archivedAt: zeitpunkt,
 });
 
@@ -160,10 +164,11 @@ export async function kontakteUebernehmen(tx: Tx, actor: string, contacts: reado
     await mitBezeichnung(bezeichnung, () => insertContact(tx, input, { id: zusatz.id, vergeben: false }));
     const { lexofficeId, sevdeskId, fastbillId, archivedAt } = zusatz;
     const mocoId = zusatz.mocoId ?? null;
-    if (lexofficeId || sevdeskId || fastbillId || mocoId || archivedAt) {
+    const papierkramId = zusatz.papierkramId ?? null;
+    if (lexofficeId || sevdeskId || fastbillId || mocoId || papierkramId || archivedAt) {
       await tx
         .update(schema.contacts)
-        .set({ lexofficeId, sevdeskId, fastbillId, mocoId, archivedAt: seitDerUebernahme(archivedAt) })
+        .set({ lexofficeId, sevdeskId, fastbillId, mocoId, papierkramId, archivedAt: seitDerUebernahme(archivedAt) })
         .where(eq(schema.contacts.id, zusatz.id));
     }
   }

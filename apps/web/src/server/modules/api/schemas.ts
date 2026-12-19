@@ -72,12 +72,14 @@ export const page = <T extends z.ZodType>(item: T) =>
 
 // ── Kontakte ──────────────────────────────────────────────────────────────────
 
-const contactFields = contactInputSchema.shape;
+// Die Gebietsangabe setzt eine ausdrückliche Bestätigung in Haben voraus.
+const contactApiInputSchema = contactInputSchema.omit({ vatTerritory: true });
+const contactFields = contactApiInputSchema.shape;
 
 /** Neuer Kontakt: nur der Name ist Pflicht, der Rest hat die Vorgaben der Oberfläche */
 export const contactCreateSchema = z
   .object({
-    ...contactInputSchema.partial().shape,
+    ...contactApiInputSchema.partial().shape,
     name: contactFields.name,
     kundennummer: contactFields.kundennummer.optional().describe("Leer: Haben vergibt die nächste Kundennummer, wenn ein Format eingestellt ist"),
     land: contactFields.land.optional().describe(`Ländercode nach ISO 3166-1, Vorgabe ${land.inland}`),
@@ -87,7 +89,7 @@ export const contactCreateSchema = z
   .register(requestSchemas, { id: "ContactCreate" });
 
 /** Änderung: nur die genannten Felder, der Rest bleibt */
-export const contactPatchSchema = contactInputSchema.partial().strict().register(requestSchemas, { id: "ContactPatch" });
+export const contactPatchSchema = contactApiInputSchema.partial().strict().register(requestSchemas, { id: "ContactPatch" });
 
 export const CONTACT_DEFAULTS = {
   kundennummer: "",
@@ -125,8 +127,17 @@ export const contactSchema = z
     leitwegId: z.string(),
     unsereLieferantennummer: z.string().describe("Unsere Lieferantennummer bei diesem Kunden, auf der Rechnung und im XML als BT-29; leer: keine"),
     hourlyRateCents: inCents(z.number().int()).nullable().describe("Stundensatz für Leistungseinträge in Cent; null: keiner hinterlegt"),
+    isSammelkontakt: z.boolean().describe("Sammelkontakt für Fremdrechnungen an Privatkunden ohne USt-IdNr. (#3442); nur Kunden"),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
     language: z.enum(["de", "en"]),
+    taxTreatment: z
+      .enum(TAX_TREATMENT_KEYS)
+      .nullable()
+      .describe("Umsatzsteuer-Behandlung für neue Rechnungen, Angebote und Vorlagen an diesen Kunden (#2512); null: wie in den Firmendaten"),
+    taxExemption: z
+      .object({ number: z.string(), letter: z.string().nullable().optional() })
+      .nullable()
+      .describe('Vorschrift nach § 4 UStG zu taxTreatment steuerfrei, z. B. {number: "21"}; sonst null'),
     lieferanschriften: z
       .array(
         z.object({
@@ -161,9 +172,9 @@ export const contactQuerySchema = z
 // ── Rechnungen ────────────────────────────────────────────────────────────────
 
 const draftFields = draftSchema.shape;
-// Rabatte bleiben der Oberfläche vorbehalten, wie Abschlags- und Schlussrechnung
+// Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten, wie Abschlags- und Schlussrechnung
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828)
-const { discount: _discount, confirmationPosition: _confirmationPosition, ...lineFields } = draftFields.lines.element.shape;
+const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, kost1Id: true, kost2Id: true }).shape;
 
 export const lineInputSchema = z
   .object({
@@ -247,7 +258,17 @@ export const optional = <T extends Record<string, z.ZodType>>(shape: T) =>
   Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, value.optional()])) as { [K in keyof T]: z.ZodOptional<T[K]> };
 
 export const draftCreateSchema = z
-  .object({ ...optional(draftApiFields), lines: draftApiFields.lines, ...optional(referenceFields) })
+  .object({
+    ...optional(draftApiFields),
+    // Die Vorgabe vom Kunden gilt nur beim Anlegen (#2512)
+    taxTreatment: draftApiFields.taxTreatment
+      .optional()
+      .describe(
+        "Umsatzsteuer der Rechnung; ohne Angabe die des Kunden (taxTreatment am Kontakt, dann mit festem Satz für alle Positionen), sonst aus den Firmendaten",
+      ),
+    lines: draftApiFields.lines,
+    ...optional(referenceFields),
+  })
   .strict()
   .refine((d) => (d.externalSource === undefined) === (d.externalId === undefined), {
     message: "externalSource und externalId nur zusammen angeben",
