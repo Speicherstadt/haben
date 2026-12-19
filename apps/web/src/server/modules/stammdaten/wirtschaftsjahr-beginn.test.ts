@@ -98,6 +98,23 @@ describe.skipIf(!testDatabaseUrl)("Beginn des Wirtschaftsjahres in den Firmendat
     );
   });
 
+  it("Ist/Soll und Kleinunternehmer bleiben bei Beginn Oktober im Kalenderjahr (§ 16 Abs. 1 Satz 2 UStG)", async () => {
+    await sql`update company set wirtschaftsjahr_beginn = 10`;
+    // Gebucht im November 2025: Wirtschaftsjahr 2026 (01.10.2025 bis 30.09.2026), Kalenderjahr 2025
+    await cash.createCashEntry(actor, { kind: "einlage", date: "2025-11-03", amount: 5_000 }, "2025-11-03");
+    // Am 02.01.2026 ist im Kalenderjahr 2026 noch nichts gebucht: Wechsel zum Jahreswechsel der Umsatzsteuer frei
+    const locks = await guard.settingsLocks("2026-01-02");
+    expect(locks).toMatchObject({ versteuerung: null, kleinunternehmer: null });
+    await guard.saveCompany(actor, { ...(await eingabe()), versteuerung: "ist" }, "2026-01-02");
+    expect((await company.loadCompany()).versteuerung).toBe("ist");
+    // Eine Buchung im Kalenderjahr 2026 sperrt beides wieder
+    await cash.createCashEntry(actor, { kind: "einlage", date: "2026-01-02", amount: 5_000 }, "2026-01-02");
+    expect(await guard.settingsLocks("2026-01-02")).toMatchObject({
+      versteuerung: expect.stringMatching(/Im Jahr 2026/),
+      kleinunternehmer: expect.any(String),
+    });
+  });
+
   it("lehnt einen Wechsel des Kontenrahmens bei abweichendem Wirtschaftsjahr auch vor der ersten Buchung ab", async () => {
     // Zusammen mit dem Beginn festlegen geht (Einrichtung, Übernahme einer Einstellungsdatei)
     await guard.saveCompany(actor, { ...(await eingabe()), wirtschaftsjahrBeginn: 10, kontenrahmen: "SKR03" }, today);

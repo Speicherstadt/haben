@@ -9,6 +9,7 @@ import { db, schema } from "../../db/index.ts";
 import { fileInUse } from "../../db/file-in-use.ts";
 import { removeFiles } from "../../datei-entfernen.ts";
 import { amountsByRate, fieldsFromEInvoice } from "./e-rechnung-felder.ts";
+import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
@@ -17,10 +18,10 @@ import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./ex
 import { loadFile, sniff } from "../../storage.ts";
 import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
-import { detectOwnInvoiceFor, ownInvoiceHint, ownInvoiceRecord, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
+import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
 import { textebeneNachUpload } from "../textebene/index.ts";
-import { supplierCategory, supplierPayment } from "./vorschlaege.ts";
+import { vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
@@ -29,7 +30,7 @@ import { resolveRate } from "./kurs.ts";
 import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
 import { DocumentError } from "./document-error.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
-import { applyOwnInvoiceHint } from "./own-invoice-hint.ts";
+import { applyBelegHinweis } from "./own-invoice-hint.ts";
 import { insertDocument, type UploadResult } from "./beleg-anlegen.ts";
 import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
@@ -48,19 +49,6 @@ export function extractedAt(extraction: Record<string, unknown> | null): string 
 export type Document = typeof schema.documents.$inferSelect;
 export type DocumentAmount = typeof schema.documentAmounts.$inferSelect;
 
-/**
- * Kategorie und Bezahlung aus den gebuchten Belegen desselben Lieferanten gehen vor (#295), sonst die der Auslesung;
- * gebucht wird erst auf Bestätigung. Keine Ausgabe (eigene Ausgangsrechnung, laut KI kein Beleg): kein Vorschlag.
- * Der Privatanteil kommt aus den Vorgaben der Firmendaten, z. B. Telefon 20 %.
- */
-async function vorschlaege(fields: ExtractedFields, categoryKnown: boolean, keineAusgabe: boolean, privateShares: Record<string, number>) {
-  if (keineAusgabe) return { category: null, payment: null, privateShare: 0 };
-  const lieferant = { supplierName: fields.supplierName, supplierUstId: fields.supplierUstId, supplierContactId: null };
-  const category = (await supplierCategory(lieferant))?.category ?? (categoryKnown ? fields.category : null);
-  const payment = (await supplierPayment(lieferant))?.payment ?? null;
-  return { category, payment, privateShare: category ? (privateShares[category] ?? 0) : 0 };
-}
-
 /** Übernimmt ausgelesene Felder, solange der Beleg noch nicht gebucht ist. */
 async function applyFields(
   actor: string,
@@ -70,11 +58,12 @@ async function applyFields(
   raw: Record<string, unknown>,
   categoryKnown: boolean,
   ownInvoice: OwnInvoiceVerdict | null = null,
+  creditNote: OwnInvoiceVerdict | null = null,
 ) {
-  // Eigene Ausgangsrechnung: keine Ausgabe vorschlagen, also keine Kategorie, auch nicht die des Lieferanten (= wir selbst)
-  const hint = ownInvoice && ownInvoiceHint(ownInvoice);
-  // Laut KI gar kein Beleg (#2353), außer es ist die eigene Ausgangsrechnung: deren Hinweis geht vor. Keine Ausgabe
-  // vorschlagen und keine Belegdaten speichern; den Grund nennen schon die Hinweise aus toFields
+  // Erhaltene Gutschrift geht vor: keine Ausgabe vorschlagen, sie trägt ebenso die eigenen Steuerdaten
+  const { hint, record } = belegHinweis(ownInvoice, creditNote);
+  // Laut KI gar kein Beleg (#2353), außer es ist die eigene Ausgangsrechnung oder eine erhaltene Gutschrift: deren Hinweis
+  // geht vor. Keine Ausgabe vorschlagen und keine Belegdaten speichern; den Grund nennen schon die Hinweise aus toFields
   const keinBeleg = ausgelesen.keinBeleg === true && !hint;
   const fields = keinBeleg ? ohneBelegdaten(ausgelesen) : ausgelesen;
   const keineAusgabe = Boolean(hint) || keinBeleg;
@@ -169,9 +158,9 @@ async function applyFields(
         // Wann ausgelesen wurde, zeigt die Belegansicht neben den Belegdaten; updatedAt ändert sich mit jedem Speichern
         extraction: {
           ...raw,
-          // Die getroffene Entscheidung steht gespeichert, Liste, Suche und Detailseite lesen sie (#2353, #3007)
+          // Die getroffene Entscheidung steht gespeichert, Liste, Suche und Detailseite lesen sie (#2353, #3007; #2584)
           keinBeleg,
-          ...(hint ? { eigeneRechnung: ownInvoiceRecord(ownInvoice) } : {}),
+          ...record,
           // Werte „laut Beleg“ für die Markierung im Formular, nicht bei einer Beilage ohne Belegdaten
           ...(keinBeleg ? {} : { [LAUT_BELEG]: lautBelegAus(fields) }),
           [EXTRACTED_AT]: new Date().toISOString(),
@@ -245,14 +234,18 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
       textLinesOf(bytes, sniffed.kind),
     ]);
     const gross = totalsOf(fields.amounts).gross;
-    const ownInvoice = await detectOwnInvoiceFor({
-      parties: partiesOfExtraction(extraction),
+    // Der gedruckte Betrag trägt das Vorzeichen; die ausgelesenen Beträge sind nach `istGutschrift` gedreht
+    const gedruckt = extraction.brutto ? (decimalToCentsGerundet(extraction.brutto)?.cents ?? gross) : gross;
+    const { ownInvoice, creditNote } = await detectBeleg({
       lines,
+      parties: partiesOfExtraction(extraction),
       invoiceNumber: fields.invoiceNumber,
       gross,
+      printedGross: gedruckt,
       currency: fields.currency,
+      issuerName: fields.supplierName,
     });
-    await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice);
+    await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice, creditNote);
   } catch (error) {
     // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter
     if (isPaused(error)) await setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
@@ -302,14 +295,19 @@ export async function uploadDocument(
       if (einvoice) {
         const { invoice } = einvoice;
         const lines = await textLinesOf(file.bytes, type.kind);
-        const ownInvoice = await detectOwnInvoiceFor({
-          parties: partiesOfEInvoice(invoice),
+        // Bei einer E-Rechnung ist der Aussteller der Käufer: Er stellt die Gutschrift aus (Typ 389, § 14 Abs. 2 Satz 5 UStG)
+        const { ownInvoice, creditNote } = await detectBeleg({
           lines,
+          parties: partiesOfEInvoice(invoice),
           invoiceNumber: invoice.number,
           gross: invoice.gross,
           currency: invoice.currency,
+          typeCode: invoice.typeCode,
+          isCreditNote: invoice.isCreditNote,
+          correctsInvoice: (invoice.precedingInvoices?.length ?? 0) > 0,
+          issuerName: invoice.buyer?.name,
         });
-        await applyFields(actor, id, fieldsFromEInvoice(invoice), einvoice.source, { ...invoice }, false, ownInvoice);
+        await applyFields(actor, id, fieldsFromEInvoice(invoice), einvoice.source, { ...invoice }, false, ownInvoice, creditNote);
         return { id, duplicate: false };
       }
     } catch (error) {
@@ -323,9 +321,11 @@ export async function uploadDocument(
 
   const ai = await extractionAvailable();
   if (!ai && type.kind === "pdf") {
-    // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung lässt sich trotzdem an der Textebene erkennen
+    // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung oder erhaltene Gutschrift lässt sich trotzdem an der
+    // Textebene erkennen
     const lines = await pdfTextLines(file.bytes);
-    if (lines) await applyOwnInvoiceHint(actor, id, await detectOwnInvoiceFor({ lines }));
+    const erkannt = lines ? await detectBeleg({ lines }) : null;
+    if (erkannt) await applyBelegHinweis(actor, id, erkannt.ownInvoice, erkannt.creditNote);
     return { id, duplicate: false };
   }
 

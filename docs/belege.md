@@ -70,7 +70,7 @@ Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen
 
 Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg.
 
-Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und Fotos liest die [KI](#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist; der Beleg zeigt solange „Wartet auf Auslesung“, dann „Wird ausgelesen“. Ohne E-Rechnung und ohne KI füllst du die Felder von Hand aus. Bei jedem Weg prüft Haben auch, ob es eine [eigene Ausgangsrechnung](#eigene-ausgangsrechnung-erkennen) ist.
+Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und Fotos liest die [KI](#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist; der Beleg zeigt solange „Wartet auf Auslesung“, dann „Wird ausgelesen“. Ohne E-Rechnung und ohne KI füllst du die Felder von Hand aus. Bei jedem Weg prüft Haben auch, ob es eine [eigene Ausgangsrechnung oder eine erhaltene Gutschrift](#eigene-ausgangsrechnung-erkennen) ist.
 
 ## Belege per E-Mail
 
@@ -81,7 +81,7 @@ Unter **Einstellungen › E-Mail › Belege per E-Mail** trägst du ein Postfach
 - **Abruf:** stündlich, solange **Stündlich abrufen** an ist, oder sofort mit **Jetzt abrufen**, je Lauf höchstens 50 Mails je Ordner. Haben holt jede ungelesene Mail mit möglichem Beleg und legt ihre Anhänge wie beim Hochladen als Belege ab, mit Absender und Betreff als Notiz. Eingebettete Bilder wie Logos lässt es aus; Dateien wie Word oder ZIP und Mails über 60 MB überspringt es mit Grund im Abrufprotokoll.
 - **Mails ohne möglichen Beleg** bleiben ungelesen und unverändert im Postfach, auch von freigegebenen Absendern: Mails ohne Anhang oder nur mit eingebetteten Bildern, Office-Dokumenten, Archiven wie ZIP, Kalendereinträgen oder Signaturen. Haben erkennt das am Aufbau der Mail, ohne sie zu laden, und nennt ihre Zahl nur in der Meldung von **Jetzt abrufen**; sie zählen nicht zu den 50 je Lauf. Jeder andere Anhang gilt als möglicher Beleg, auch einer mit unbekanntem Typ.
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur. So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
-- **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos und Rechnungskorrekturen, die ein Fremdsystem wie ein Shop schickt. Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
+- **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389), die ein Fremdsystem wie ein Shop schickt. Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
 - **Nach dem Abruf:** **Als gelesen markieren** (Standard), **In einen Ordner verschieben** (der Zielordner muss es schon geben) oder **Löschen**. Gelöscht wird eine Mail nur, wenn jeder Anhang in Haben liegt, sonst bleibt sie als gelesen im Ordner, ebenso eine Mail, deren Verarbeitung scheitert.
 
 Ein Hauptpostfach geht auch ohne Absenderliste. Dann holt Haben jede Mail mit möglichem Beleg, auch von neuen Lieferanten, aber ebenso Bewerbungen oder private Fotos, beim ersten Abruf auch alte ungelesene Mails. Ihre Anhänge werden Belege und gehen mit eingerichteter [KI-Auslesung](#ki-auslesung) an deren Anbieter; Absender und Betreff bleiben im Abrufprotokoll, auch wenn du den Beleg löschst. Was laut KI kein Beleg ist, zeigt die Liste unter [„Kein Beleg?“](#anhänge-die-kein-beleg-sind).
@@ -257,6 +257,10 @@ Lädst du eine Rechnung hoch, die du selbst ausgestellt hast, etwa das PDF aus e
 
 Laufende Rechnungen aus einem anderen Programm übernimmst du unter [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem).
 
+### Erhaltene Gutschrift
+
+Hat dein Kunde die Rechnung als **Gutschrift** ausgestellt (Gutschriftverfahren), ist sie für dich keine Ausgabe, sondern deine Ausgangsrechnung. Haben erkennt sie am Wort „Gutschrift“ im Titel und an deiner Steuernummer oder USt-IdNr. als Angaben des Leistenden, eine E-Rechnung am Typ 389. Am Beleg steht dann „Das ist eine Gutschrift deines Kunden an dich, keine Ausgabe“ (oder „vermutlich …“) mit **Als Gutschrift übernehmen**; die Datei geht ohne zweiten Upload nach **Rechnungen › Zu übernehmen**, danach ist der Beleg **Abgelegt**. Wie du sie prüfst und buchst, steht unter [Erhaltene Gutschrift](rechnungen.md#erhaltene-gutschrift).
+
 ## Anhänge, die kein Beleg sind
 
 Mit der Rechnung kommen oft AGB, eine Widerrufsbelehrung, ein Lieferschein ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung. Erkennt die [KI-Auslesung](#ki-auslesung) so ein Dokument, steht am Beleg „Laut KI kein Beleg:“ mit dem Grund, wenn die KI einen nennt, und in der Liste „Kein Beleg?“ statt „Zu prüfen“; der Filter **Kein Beleg** zeigt sie, solange sie in keiner Vorlage stehen. Ein [Dauerbeleg](#dauerbelege) mit derselben Datei macht sie „In Vorlage übernommen“. Übernommen wird nur der Absender.
@@ -279,7 +283,7 @@ Bei einer „Kein Beleg?“-Vorlagegrundlage nimmt Speichern mit Beträgen den H
 
 Legst du einen [Dauerbeleg](#dauerbelege) an oder hinterlegst eine neue Datei, deren Inhalt zu einem offenen Original mit dem Hinweis „Angekündigter Abschlag“ oder „Kein Beleg?“ passt, fragt Haben vor dem Speichern: „Dieser Beleg wird Vorlagegrundlage und danach gesperrt — jetzt sichten/korrigieren?“ Mit **Abbrechen** wird nichts gespeichert; mit **Trotzdem speichern** entsteht der Dauerbeleg und das Original ist danach **In Vorlage übernommen**. Besteht schon ein Dauerbeleg mit derselben Datei oder ist das Original abgelegt, entfällt die Rückfrage.
 
-Eine echte Rechnung bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt. Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
+Eine echte Rechnung bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt. Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen, außer der Beleg ist als Gutschrift übernommen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
 
 Solange ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ oder „Laut KI kein Beleg“ offen ist und an keiner Vorlage mit derselben Datei hängt, steht bei [eingeblendeten](einrichtung.md#bereiche-ausblenden) Dauerbelegen im Menü **⋯ › Als Vorlage anlegen**: Haben öffnet das Formular eines Dauerbelegs, vorbelegt aus der Auslesung. Nach dem Speichern ist der Beleg **In Vorlage übernommen**.
 
@@ -627,7 +631,7 @@ Unter „Zu prüfen“ steht, wann der Beleg hochgeladen wurde. Ein aus einem [D
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
 
-- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
+- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg oder als Gutschrift übernommen) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens. Der Link **Zu den Belegen** aus der [BWA](bwa.md) wählt **Offen im Zeitraum**: alle ungebuchten Belege des Zeitraums, auch ohne Belegdatum.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
@@ -640,7 +644,7 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Zu prüfen | Bereit zur Prüfung, noch nicht gebucht. |
 | Kein Beleg? | Laut KI kein Beleg, noch nicht gebucht, weder abgelegt noch in einer Vorlage. Siehe [Anhänge, die kein Beleg sind](#anhänge-die-kein-beleg-sind). |
 | In Vorlage übernommen | Angekündigter Abschlag oder „Kein Beleg?“ (Vertrag) an einem Dauerbeleg mit derselben Datei; nicht buchbar, „Abschlag laut Schreiben“ (bei negativem Betrag „Betrag laut Schreiben“) statt Positionen, wenn ein Betrag gelesen wurde. |
-| Abgelegt | Als kein Buchungsbeleg abgelegt; nicht buchbar, rückgängig zu machen. |
+| Abgelegt | Als kein Buchungsbeleg abgelegt; nicht buchbar, rückgängig zu machen. Ein als Gutschrift übernommener Beleg ist abgelegt („als Gutschrift übernommen“) und lässt sich nicht zurücknehmen; gebucht ist die Ausgangsrechnung. |
 | Prüfen | Die Auslesung ist fehlgeschlagen; der Grund steht am Beleg. |
 | Gebucht | Festgeschrieben, bar oder privat bezahlt (mit dem Buchen erledigt). Im Kopf der Belegseite, in der Schnellsuche und am Kontakt heißt jeder gebuchte, nicht stornierte Beleg so. |
 | Wartend | Zum Buchen freigegeben, wartet auf den USt-Umrechnungskurs des Monats. Haben versucht die Buchung, sobald der Kurs da ist ([Fremdwährung](belege-ausland.md#fremdwährung)). |

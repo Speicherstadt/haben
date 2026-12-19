@@ -5,7 +5,21 @@ import { alsBeleg } from "./test-kontierung.ts";
 import { invoiceDocument, ownSeller } from "./own-invoice-fixtures.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
-import { scanPdf } from "./test-text-pdf.ts";
+import { scanPdf, textPdf } from "./test-text-pdf.ts";
+
+/** Provisionsgutschrift einer Plattform: eigener Name im Anschriftfeld, „Gutschrift“ im Titel, eigene Steuernummer als Leistender */
+const gutschriftPdf = () =>
+  textPdf([
+    [
+      "\n\n\n\n\nPrintshop Nord GmbH | Hafenweg 3 | DE-20457 Hamburg",
+      ownSeller.name,
+      ownSeller.strasse,
+      `${ownSeller.plz} ${ownSeller.ort}`,
+      "Provisionsgutschrift Nr. PG-2026-0815",
+      `08/2026 UmsatzsteuerID: ${ownSeller.ustId}, Steuernummer: ${ownSeller.steuernummer}`,
+      "Designpreis 9,02 EUR 1,71 EUR 10,73 EUR",
+    ].join("\n"),
+  ]);
 
 // Die KI wird nicht aufgerufen; je Test liefert die Auslesung feste Werte oder ist gar nicht eingerichtet.
 vi.mock("./extraction.ts", async (importOriginal) => {
@@ -129,6 +143,55 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 1]), filename: "druck.jpg" });
     const geladen = (await documents.getDocument(id))!;
     expect(alsBeleg(geladen)).toMatchObject({ category: "werbung", extractionError: null });
+  });
+
+  it("ohne KI-Auslesung: erhaltene Gutschrift an der Textebene erkannt, nicht als eigene Rechnung", async () => {
+    vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
+    const { id } = await documents.uploadDocument(actor, { bytes: gutschriftPdf(), filename: "provisionsgutschrift.pdf" });
+    const { document } = (await documents.getDocument(id))!;
+    expect(document).toMatchObject({ extractionStatus: "fertig", extractedBy: null, category: null });
+    expect(document.extractionError).toMatch(/^Das ist eine Gutschrift deines Kunden an dich, keine Ausgabe\./);
+    expect(document.extraction).toMatchObject({ gutschrift: { stufe: "sicher" } });
+    expect(document.extraction).not.toHaveProperty("eigeneRechnung");
+  });
+
+  it("KI-Auslesung: Gutschrift bleibt eine Gutschrift, auch mit Beträgen als Gutschrift an uns", async () => {
+    const gelesen = {
+      ...kiExtraction,
+      lieferant: "Printshop Nord GmbH",
+      lieferantUstId: "DE999999999",
+      empfaenger: ownSeller.name,
+      rechnungsnummer: "PG-2026-0815",
+      belegdatum: "2026-09-15",
+      istGutschrift: true,
+      betraege: [{ steuersatz: "19" as const, netto: "9.02", steuer: "1.71" }],
+      brutto: "10.73",
+    };
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: gelesen, fields: extraction.toFields(gelesen) });
+    const { id } = await documents.uploadDocument(actor, { bytes: gutschriftPdf(), filename: "provisionsgutschrift.pdf" });
+    const { document } = (await documents.getDocument(id))!;
+    expect(document).toMatchObject({ extractedBy: "ki", category: null, supplierName: "Printshop Nord GmbH" });
+    expect(document.extractionError).toMatch(/^Das ist eine Gutschrift deines Kunden an dich, keine Ausgabe\./);
+    expect(document.extraction).toMatchObject({ gutschrift: { stufe: "sicher" } });
+    expect(document.extraction).not.toHaveProperty("eigeneRechnung");
+  });
+
+  it("KI-Auslesung: ein mit Minus gedruckter Betrag wird nicht als erhaltene Gutschrift erkannt", async () => {
+    const gelesen = {
+      ...kiExtraction,
+      lieferant: "Printshop Nord GmbH",
+      lieferantUstId: "DE999999999",
+      empfaenger: ownSeller.name,
+      rechnungsnummer: "PG-2026-0815",
+      belegdatum: "2026-09-15",
+      istGutschrift: false,
+      betraege: [{ steuersatz: "19" as const, netto: "-595.00", steuer: "-113.05" }],
+      brutto: "-595.00",
+    };
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: gelesen, fields: extraction.toFields(gelesen) });
+    const { id } = await documents.uploadDocument(actor, { bytes: gutschriftPdf(), filename: "provisionsgutschrift.pdf" });
+    const { document } = (await documents.getDocument(id))!;
+    expect(document.extraction).not.toHaveProperty("gutschrift");
   });
 
   it("ohne KI-Auslesung: eigene PDF-Rechnung ohne XML an der Textebene erkannt", async () => {

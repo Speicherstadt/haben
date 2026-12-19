@@ -1,5 +1,6 @@
 import { formatEuro, type SphaerenGruppe } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { Field } from "../../components/Field.tsx";
 import { BuchungLink } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
@@ -58,6 +59,7 @@ export function Kost1Ansicht<G extends string>({
   gruppe,
   seite,
   suche,
+  schalter,
 }: {
   data: Kost1Bericht;
   texte: Kost1Texte;
@@ -67,6 +69,8 @@ export function Kost1Ansicht<G extends string>({
   gruppe?: G;
   seite: number;
   suche: (angaben: { jahr: number; monat?: number; gruppe?: G; seite?: number }) => Kost1Suche;
+  /** Umschalter zwischen Ansichten des Berichts, nach der Wahl des Zeitraums (Betriebe: Ergebnis | Umsatzsteuer) */
+  schalter?: ReactNode;
 }) {
   const navigate = useNavigate();
   const auswahl = data.gruppen.find((g) => g.gruppe === gruppe);
@@ -102,6 +106,7 @@ export function Kost1Ansicht<G extends string>({
               </select>
             )}
           </Field>
+          {schalter}
         </div>
       </header>
       <Summen<G> data={data} texte={texte} gruppe={gruppe} link={(g) => suche({ jahr, monat, gruppe: g })} />

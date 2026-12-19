@@ -33,17 +33,22 @@ import {
   uploadDocument,
   reextractQueued,
   belegeMitGleicherNummer,
+  belegErkennung,
   deleteExtractionKey,
   documentIdsByText,
   extractionAvailable,
   extractionSettings,
-  keinBelegLautKi,
   saveExtractionKey,
   storedExtractionSchema,
   supplierSuggestion,
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
 import {
+  belegGirocodeFuer,
+  documentBankAllocations,
+  documentIbanCheck,
+  documentPaymentList,
+  documentSepaTransfers,
   listSettlements,
   openAmount,
   reversalSchema,
@@ -51,7 +56,9 @@ import {
   settleDocuments,
   settlementCandidates,
   settlementSchema,
+  zahlungVonHandMoeglich,
 } from "../modules/bank/index.ts";
+import { formDateien } from "../teil-upload.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { listCostCenters } from "../modules/kostenstellen/index.ts";
@@ -64,14 +71,6 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import {
-  belegGirocodeFuer,
-  documentBankAllocations,
-  documentIbanCheck,
-  documentPaymentList,
-  documentSepaTransfers,
-  zahlungVonHandMoeglich,
-} from "../modules/bank/index.ts";
 import { buchungenZu } from "../modules/buchhaltung/index.ts";
 import { db, schema } from "../db/index.ts";
 import { eq } from "drizzle-orm";
@@ -121,7 +120,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       document,
       ...vorlage,
       // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
-      keinBeleg: await keinBelegLautKi(data),
+      ...(await belegErkennung(data)),
       // Der Prozentsatz steht am Beleg selbst (Altbestand); die Vorschau rechnet ihn wie gebucht
       privatanteilAmBeleg: result.document.privateShare !== 0,
       // Nur der Zeitpunkt der Auslesung, für den Hinweis neben den Belegdaten
@@ -216,7 +215,7 @@ export const uploadDocuments = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => {
     if (!(data instanceof FormData)) throw new UserError("FormData erwartet");
-    const files = data.getAll("files").filter((f): f is File => f instanceof File);
+    const files = formDateien(data, "files");
     if (files.length === 0) throw new UserError("Keine Datei ausgewählt.");
     if (files.length > 50) throw new UserError("Höchstens 50 Dateien auf einmal.");
     return files;
