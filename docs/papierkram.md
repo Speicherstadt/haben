@@ -97,9 +97,9 @@ Eine Kundennummer trifft nur Kundennummern, eine Lieferantennummer nur Lieferant
 
 ### Kontoumsätze
 
-Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded` und `cleared`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`. Fehlt dort die ID-Spalte, ordnet Haben die Konten angenommenerweise in ihrer Zeilenreihenfolge den steigenden Kennungen in den Umsätzen zu, wenn es genauso viele sind, und übernimmt dann nur den Namen, nicht die IBAN.
+Aus `Kontoumsätze.csv` und optional `Bankverbindungen.csv`: alle Zeilen (auch `discarded` und `cleared`) landen in `legacy_bank_transactions` unter der Quelle `papierkram-export` — **nur Archiv**, nicht gebucht und nicht im Bankabgleich (wie die Bankumsätze aus sevDesk). Fehlt das Buchungsdatum, gilt die Valuta; fehlt auch die, lässt der Testlauf die Zeile aus und nennt ihre Zahl. `Bankverbindung-ID` ist die Kontokennung; Name und IBAN kommen aus `Bankverbindungen.csv`. Fehlt dort die ID-Spalte, ordnet Haben die Konten angenommenerweise in ihrer Zeilenreihenfolge den steigenden Kennungen in den Umsätzen zu, wenn es genauso viele sind, und übernimmt dann nur den Namen, weder IBAN noch Kontoart.
 
-Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern; gleiche Zeilen einer Datei bleiben einzeln und die zweite und jede weitere bekommt eine laufende Nummer (`…-2`, `…-3`). Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt.
+Ohne eigene Umsatz-ID (`Instref`) bildet Haben eine stabile Kennung aus Konto, Datum, Betrag und weiteren Feldern; gleiche Zeilen einer Datei bleiben einzeln und die zweite und jede weitere bekommt eine laufende Nummer (`…-2`, `…-3`). Im Jahresexport erscheinen sie unter `lexoffice/bankumsaetze.csv`, ohne Tage, die Haben für dasselbe Konto selbst führt (nicht bei Konten aus einer `Bankverbindungen.csv` ohne ID-Spalte).
 
 ### Zeiteinträge {#zeiteintraege}
 

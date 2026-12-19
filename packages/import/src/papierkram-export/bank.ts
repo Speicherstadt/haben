@@ -33,13 +33,14 @@ function externalIdOf(row: PapierkramExportBankRow): string {
 /**
  * Bildet Kontoumsätze auf Archivzeilen ab (wie sevDesk → legacy_bank_transactions). Ohne ID-Spalte in
  * Bankverbindungen.csv werden die Konten der Reihe nach den Umsatz-Kennungen zugeordnet, wenn es genauso viele sind;
- * dann nur mit Namen, ohne IBAN.
+ * dann nur mit Namen, ohne IBAN und Kontoart.
  */
 export function mapPapierkramBankTransactions(rows: PapierkramExportBankRow[], accounts: PapierkramBankAccount[]): PapierkramBankTransaction[] {
   const byId = new Map(accounts.filter((a) => a.id).map((a) => [a.id, a]));
   // Annahme ohne ID-Spalte in Bankverbindungen.csv: Die Konten stehen in der Reihenfolge der Kennungen in den Umsätzen
   // (#3026). Sonst bleiben Name und IBAN unbekannt und die Kennung steht als „Konto …“ da. Die IBAN übernimmt die
   // Annahme nicht: Ein falscher Name fällt im Archiv auf, eine falsche IBAN am Umsatz nicht.
+  // Ebenso nicht die Kontoart: Ein falsches PayPal-Konto nähme Umsätze aus dem Jahresarchiv (export-legacy-bank.ts).
   const nachReihenfolge = byId.size === 0;
   if (nachReihenfolge && accounts.length > 0) {
     const ids = [...new Set(rows.map((r) => r.accountId).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -65,7 +66,7 @@ export function mapPapierkramBankTransactions(rows: PapierkramExportBankRow[], a
       accountId: row.accountId,
       accountName: text(account?.name) ?? (row.accountId ? `Konto ${row.accountId}` : null),
       accountIban,
-      accountKind: accountKind(account),
+      accountKind: accountKind(nachReihenfolge ? undefined : account),
       currency: (row.currency || "EUR").toUpperCase(),
       date: row.date,
       valueDate: row.valueDate,

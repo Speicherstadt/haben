@@ -554,12 +554,39 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     expect(await zaehlen()).toBe(3);
     await pk.startPapierkramExportImport("test-user", zip(doppelt), "papierkram-2026-nochmal.zip");
     expect(await zaehlen()).toBe(3);
-    // Späteres Export mit denselben Zeilen in anderer Reihenfolge und einer neuen
+    // Späterer Export mit denselben Zeilen in anderer Reihenfolge und einer neuen
     await pk.startPapierkramExportImport(
       "test-user",
       zip(["cleared;5,00;EUR;2;02.03.2026;X;Büro", ...doppelt.slice(0, 2), "cleared;7,00;EUR;2;03.01.2027;;Neu"]),
       "papierkram-2027.zip",
     );
     expect(await zaehlen()).toBe(4);
+  }, 60_000);
+
+  it("ordnet Konten ohne ID-Spalte nach der Reihenfolge kein PayPal zu, das Umsätze aus dem Jahresarchiv nimmt (#3026)", async () => {
+    await leeren(sql)`truncate bank_transactions, bank_imports, bank_accounts cascade`;
+    const [paypal] = await sql`insert into bank_accounts (name, purpose, provider) values ('PayPal', 'zahlungsdienstleister', 'paypal') returning id`;
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
+      values (${paypal!.id}, 'paypal-maerz', ${"9".repeat(64)}, 'paypal-csv', 0, 0, '2026-03-01', '2026-03-31')`;
+    // In Wahrheit ist Kennung 1 PayPal und 2 das Geschäftskonto: Die angenommene Reihenfolge stimmt nicht
+    const zip = zipSync({
+      "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+      "CSV/Rechnungen.csv": fixture("Rechnungen.csv"),
+      "CSV/Belege.csv": fixture("Belege.csv"),
+      "CSV/Zahlungseingaenge.csv": fixture("Zahlungseingaenge.csv"),
+      "CSV/Bankverbindungen.csv": strToU8(["Name;IBAN", "Geschäft;DE89370400440532013000", "PayPal;"].join("\n")),
+      "CSV/Kontoumsaetze.csv": strToU8(
+        [
+          "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck",
+          "cleared;-12,34;EUR;1;05.03.2026;PP1;PayPal-Zahlung",
+          "cleared;250,00;EUR;2;06.03.2026;GK1;Eingang",
+        ].join("\n"),
+      ),
+    });
+    await pk.startPapierkramExportImport("test-user", zip, "ohne-id.zip");
+    const file = await (await import("./export-legacy-bank.ts")).legacyBankFile(2026);
+    const text = new TextDecoder().decode(file?.content as Uint8Array);
+    expect(text).toContain("GK1");
+    expect(text).toContain("PP1");
   }, 60_000);
 });
