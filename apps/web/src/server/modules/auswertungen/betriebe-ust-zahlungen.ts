@@ -4,6 +4,7 @@ import {
   kalenderjahr,
   GRUPPE_OHNE_BETRIEB,
   GRUPPE_OHNE_KOST1,
+  nachZeit,
   periodLabel,
   ustZahlungAnteile,
   ustZeilenJeBetrieb,
@@ -145,8 +146,6 @@ function zahllastCache(q: Db | Tx, rueckfall: string) {
   };
 }
 
-const nachZeit = (a: Zahlung, b: Zahlung) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
-
 /** Die Ereignisse eines Kontos in der Reihenfolge der Anteile; `soll` und `ziel` je nach den bis dahin kumulierten Zahlungen */
 function ereignisse(liste: Zahlung[], soll: (kumuliert: Cents) => Cents, ziel: (soll: Cents) => Map<string, Cents>): UstZahlungEreignis[] {
   const sortiert = [...liste].sort(nachZeit);
@@ -264,7 +263,7 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
   );
   const alle = await zahlungen(q);
   const { herein, hinaus } = await euerVerschiebung(year, q);
-  const imJahr = alle.filter((z) => herein.has(z.id) || (z.datum.startsWith(`${year}-`) && !hinaus.has(z.id)));
+  const imJahr = alle.filter((z) => herein.has(z.id) || (kalenderjahr(z.datum) === year && !hinaus.has(z.id)));
   const anteile: Anteile = new Map();
   for (const jahr of new Set(imJahr.flatMap((z) => (z.konto ? [z.konto.jahr] : [])))) {
     for (const [id, a] of await anteileDesJahres(r, alle, jahr)) anteile.set(id, a);

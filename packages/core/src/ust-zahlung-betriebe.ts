@@ -29,7 +29,8 @@ export interface UstZahlungEreignis {
   ziel: ReadonlyMap<string, Cents>;
 }
 
-const nachZeit = (a: UstZahlungEreignis, b: UstZahlungEreignis) =>
+/** Die feste Reihenfolge der Ereignisse eines Kontos: `createdAt`, dann `id` */
+export const nachZeit = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
   a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
 /** `betrag · zaehler / nenner`, kaufmännisch gerundet */
