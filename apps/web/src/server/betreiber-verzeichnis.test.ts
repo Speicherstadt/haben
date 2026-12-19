@@ -267,12 +267,12 @@ url = "https://archiv.example"
 open = "frame"
 mode = false`);
   expect(links).toEqual([
-    { id: "betreiber-1", name: "Portal", url: "https://portal.example/", position: "after", openMode: "same_tab", modus: true },
-    { id: "betreiber-2", name: "Konto", url: "https://konto.example/", position: "after", openMode: "new_tab", modus: true },
+    { id: "betreiber-1", name: "Portal", url: "https://portal.example/", position: "after", openMode: "same_tab", passesMode: true },
+    { id: "betreiber-2", name: "Konto", url: "https://konto.example/", position: "after", openMode: "new_tab", passesMode: true },
     { id: "betreiber-3", name: "Hilfe", url: "https://hilfe.example/", position: "after", openMode: "new_tab" },
     { id: "betreiber-4", name: "Archiv", url: "https://archiv.example/", position: "after", openMode: "frame" },
   ]);
-  expect(links.filter((link) => "modus" in link).map((link) => link.id)).toEqual(["betreiber-1", "betreiber-2"]);
+  expect(links.filter((link) => "passesMode" in link).map((link) => link.id)).toEqual(["betreiber-1", "betreiber-2"]);
 });
 
 it("lehnt mode = true mit open = frame ab (#3394)", () => {

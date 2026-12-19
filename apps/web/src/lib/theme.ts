@@ -34,11 +34,11 @@ const LEGACY: Record<string, [ThemeId, ModeId]> = {
 
 /**
  * Suchparameter, mit dem eine andere Anwendung den Modus übergibt, etwa ein Link des Betreibers zurück zu Haben (#3394).
- * Haben hängt ihn an Links des Betreibers mit `mode = true` an (mitModus).
+ * Haben hängt ihn an Links des Betreibers mit `mode = true` an (withMode).
  */
-export const MODUS_PARAM = "modus";
+export const MODE_PARAM = "modus";
 
-function parameterName(teil: string): string {
+function paramName(teil: string): string {
   const name = teil.split("=")[0]!;
   try {
     return decodeURIComponent(name.replace(/\+/g, " "));
@@ -51,13 +51,13 @@ function parameterName(teil: string): string {
  * Hängt den Modus als `?modus=` an eine absolute Adresse; ein vorhandener `modus` wird ersetzt, übrige Parameter und
  * Anker bleiben Zeichen für Zeichen (#3394)
  */
-export function mitModus(url: string, modus: ModeId): string {
+export function withMode(url: string, modus: ModeId): string {
   const ziel = new URL(url);
   const rest = ziel.search
     .slice(1)
     .split("&")
-    .filter((teil) => teil !== "" && parameterName(teil) !== MODUS_PARAM);
-  ziel.search = [...rest, `${MODUS_PARAM}=${modus}`].join("&");
+    .filter((teil) => teil !== "" && paramName(teil) !== MODE_PARAM);
+  ziel.search = [...rest, `${MODE_PARAM}=${modus}`].join("&");
   return ziel.href;
 }
 
@@ -65,13 +65,13 @@ export function mitModus(url: string, modus: ModeId): string {
  * Suchteil für eine Weiterleitung des Servers (Anmeldung, Startseite der Steuerberatung): nur ein gültiger Modus geht mit,
  * damit THEME_SCRIPT ihn auf der Zielseite übernimmt; sonst leer (#3394)
  */
-export function modusWeitergeben(searchStr: string): string {
-  const werte = new URLSearchParams(searchStr).getAll(MODUS_PARAM);
-  return werte.length === 1 && MODES.some((m) => m.id === werte[0]) ? `?${MODUS_PARAM}=${werte[0]}` : "";
+export function modeForRedirect(searchStr: string): string {
+  const werte = new URLSearchParams(searchStr).getAll(MODE_PARAM);
+  return werte.length === 1 && MODES.some((m) => m.id === werte[0]) ? `?${MODE_PARAM}=${werte[0]}` : "";
 }
 
 /** Ein übergebener Modus, der sich nicht speichern ließ; setzt THEME_SCRIPT, gilt bis zur eigenen Wahl */
-type Uebergeben = { __habenModus?: string };
+type PassedMode = { __habenModus?: string };
 
 /**
  * Läuft als Inline-Skript im <head>, bevor die Seite gezeichnet wird, damit nichts aufblitzt.
@@ -79,7 +79,7 @@ type Uebergeben = { __habenModus?: string };
  * Trägt die Adresse genau einen gültigen Modus in `?modus=` (#3394), wird er zur gespeicherten Wahl und verschwindet aus
  * der Adresse; andere Werte bleiben, denn die Auswertungen nutzen `modus` für Buchung und EÜR.
  */
-export const THEME_SCRIPT = `(function(){var tk=${JSON.stringify(THEME_KEY)},mk=${JSON.stringify(MODE_KEY)},mp=${JSON.stringify(MODUS_PARAM)},themes=${JSON.stringify(THEMES.map((t) => t.id))},modes=${JSON.stringify(MODES.map((m) => m.id))},legacy=${JSON.stringify(LEGACY)};
+export const THEME_SCRIPT = `(function(){var tk=${JSON.stringify(THEME_KEY)},mk=${JSON.stringify(MODE_KEY)},mp=${JSON.stringify(MODE_PARAM)},themes=${JSON.stringify(THEMES.map((t) => t.id))},modes=${JSON.stringify(MODES.map((m) => m.id))},legacy=${JSON.stringify(LEGACY)};
 var e=document.documentElement,b=e.dataset.basis,v=e.dataset.vorgabe;
 var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)");
 function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -128,7 +128,7 @@ export function readTheme(): ThemeId {
 }
 
 function passedMode(): ModeId | undefined {
-  const value = typeof window === "undefined" ? undefined : (window as Uebergeben).__habenModus;
+  const value = typeof window === "undefined" ? undefined : (window as PassedMode).__habenModus;
   return MODES.some((m) => m.id === value) ? (value as ModeId) : undefined;
 }
 
@@ -227,7 +227,7 @@ function save(theme: ThemeId, mode: ModeId | undefined) {
     if (mode) {
       localStorage.setItem(MODE_KEY, mode);
       // Die eigene Wahl ist gespeichert und gilt jetzt vor einem übergebenen Modus, auch im Skript im <head>
-      if (typeof window !== "undefined") delete (window as Uebergeben).__habenModus;
+      if (typeof window !== "undefined") delete (window as PassedMode).__habenModus;
     }
     unsaved = null;
   } catch {

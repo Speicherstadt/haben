@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_MODE, MODE_KEY, MODES, mitModus, modusWeitergeben, readMode, readTheme, THEME_KEY, THEME_SCRIPT, previewTheme } from "./theme.ts";
+import { DEFAULT_MODE, MODE_KEY, MODES, withMode, modeForRedirect, readMode, readTheme, THEME_KEY, THEME_SCRIPT, previewTheme } from "./theme.ts";
 
-describe("modusWeitergeben (#3394)", () => {
+describe("modeForRedirect (#3394)", () => {
   it("nimmt bei einer Weiterleitung genau einen gültigen Modus mit, sonst nichts", () => {
-    expect(modusWeitergeben("?modus=dunkel")).toBe("?modus=dunkel");
-    expect(modusWeitergeben("?seite=2&modus=system")).toBe("?modus=system");
-    for (const suche of ["", "?seite=2", "?modus=euer", "?modus=Hell", "?modus=hell&modus=dunkel", "?modus="]) expect(modusWeitergeben(suche), suche).toBe("");
+    expect(modeForRedirect("?modus=dunkel")).toBe("?modus=dunkel");
+    expect(modeForRedirect("?seite=2&modus=system")).toBe("?modus=system");
+    for (const suche of ["", "?seite=2", "?modus=euer", "?modus=Hell", "?modus=hell&modus=dunkel", "?modus="]) expect(modeForRedirect(suche), suche).toBe("");
   });
 });
 
-describe("mitModus (#3394)", () => {
+describe("withMode (#3394)", () => {
   it("hängt den Modus an, lässt Query und Anker stehen und ersetzt einen vorhandenen", () => {
-    expect(mitModus("https://app.example/x?a=1#y", "hell")).toBe("https://app.example/x?a=1&modus=hell#y");
-    expect(mitModus("https://app.example/?modus=dunkel", "system")).toBe("https://app.example/?modus=system");
-    expect(mitModus("https://app.example/?modus=a&modus=b&c=%20", "dunkel")).toBe("https://app.example/?c=%20&modus=dunkel");
-    expect(mitModus("https://app.example/", "dunkel")).toBe("https://app.example/?modus=dunkel");
+    expect(withMode("https://app.example/x?a=1#y", "hell")).toBe("https://app.example/x?a=1&modus=hell#y");
+    expect(withMode("https://app.example/?modus=dunkel", "system")).toBe("https://app.example/?modus=system");
+    expect(withMode("https://app.example/?modus=a&modus=b&c=%20", "dunkel")).toBe("https://app.example/?c=%20&modus=dunkel");
+    expect(withMode("https://app.example/", "dunkel")).toBe("https://app.example/?modus=dunkel");
   });
 });
 

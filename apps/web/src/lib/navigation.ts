@@ -3,7 +3,7 @@ import { type SettingsArea, settingsAreas } from "./settings-areas.ts";
 import { ACCENT_PATTERN, gewinnermittlungImJahr, isKapitalgesellschaft, inkOnAccent, needsEdgeOnNav, type Gewinnermittlungsbeginn } from "@haben/core";
 import type { IconName } from "../components/Icon.tsx";
 import { STEUERBERATUNG_START } from "./rollen.ts";
-import { mitModus, type ModeId } from "./theme.ts";
+import { withMode, type ModeId } from "./theme.ts";
 
 /** Bedingungen, unter denen ein Menüpunkt der Hauptnavigation erscheint */
 export interface NavBedingung {
@@ -218,15 +218,15 @@ export interface SichtbareSeite {
 
 export const vomBetreiber = (seite: EigeneSeiteNav) => seite.id.startsWith("betreiber-");
 
-/** `modus`: Link des Betreibers mit `mode = true`, er trägt die gewählte Darstellung in der Adresse (#3394) */
-export type EigeneSeiteNav = Pick<CustomPage, "id" | "name" | "url" | "position" | "openMode"> & { modus?: true };
+/** `passesMode`: Link des Betreibers mit `mode = true`, er trägt den gewählten Modus in der Adresse (#3394) */
+export type EigeneSeiteNav = Pick<CustomPage, "id" | "name" | "url" | "position" | "openMode"> & { passesMode?: true };
 
 /**
- * Gemeinsames Ziel für Menü, Einstellungen und Schnellsuche. Menü und Suche zeigen dazu ein Symbol (#3242). Mit `modus`
- * hängt ein Link des Betreibers die gewählte Darstellung an; ohne Wahl (Server-HTML) bleibt die Adresse nackt (#3394).
+ * Gemeinsames Ziel für Menü, Einstellungen und Schnellsuche. Menü und Suche zeigen dazu ein Symbol (#3242). Mit
+ * `passesMode` hängt ein Link des Betreibers den Modus an; ohne Wahl (`null`, Server-HTML) bleibt die Adresse nackt (#3394).
  */
-export function eigeneSeiteZiel(seite: EigeneSeiteNav, modus?: ModeId | null) {
-  const url = seite.modus && modus ? mitModus(seite.url, modus) : seite.url;
+export function eigeneSeiteZiel(seite: EigeneSeiteNav, modus: ModeId | null) {
+  const url = seite.passesMode && modus ? withMode(seite.url, modus) : seite.url;
   switch (seite.openMode) {
     case "new_tab":
       return { to: url, externalTarget: "_blank", icon: "external" } as const;
@@ -247,7 +247,7 @@ export function sichtbareNavSeiten({
   ausgeblendet,
   eigeneSeiten,
   oidcOnly = false,
-  modus,
+  modus = null,
 }: NavKontext & { inhaber: boolean; eigeneSeiten: readonly EigeneSeiteNav[]; oidcOnly?: boolean; modus?: ModeId | null }): SichtbareSeite[] {
   const gruppen = inhaber ? NAV_GROUPS : STEUERBERATUNG_NAV;
   const seiten: SichtbareSeite[] = [

@@ -525,7 +525,7 @@ test.describe("mit 20 anderen Firmen", () => {
     try {
       await stb.route("https://archiv.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Archiv</h1>" }));
       await gehe(stb, `${adresse}/steuerberatung`);
-      // mode = true (#3394): die Wahl im Browser der Steuerberatung, ohne eigene die Vorgabe des Betreibers
+      // mode = true (#3394): Auch die Steuerberatung gibt einen gültigen Modus mit; welcher, hängt von ihrem Browser ab
       await expect(nav(stb).getByRole("link", { name: "Zum Kundenportal" })).toHaveAttribute(
         "href",
         /^https:\/\/portal\.example\/\?modus=(system|hell|dunkel)$/,

@@ -15,7 +15,8 @@ const link = z
     ...seitenFelder,
     position: z.enum(["before", "after"], { error: "before oder after erwartet" }).default("after"),
     open: z.enum(["same-tab", "new-tab", "frame"], { error: "same-tab, new-tab oder frame erwartet" }).default("new-tab"),
-    // Hängt die gewählte Darstellung als ?modus= an die Adresse (#3394); eine eingebettete Seite hat ihr eigenes Fenster
+    // Hängt den gewählten Modus als ?modus= an die Adresse (#3394). Nicht im Rahmen: Die eingebettete Seite lädt einmal und
+    // bekäme einen späteren Wechsel in Haben nicht mit; dafür müsste der Rahmen bei jedem Wechsel neu laden
     mode: z.boolean({ error: "true oder false erwartet" }).default(false),
   })
   .refine((eintrag) => !eintrag.mode || eintrag.open !== "frame", { path: ["mode"], message: "nur mit open = same-tab oder new-tab" });
@@ -55,7 +56,7 @@ function leseToml(datei: Buffer, habenUrl?: string) {
         url: geprueft.url,
         position,
         openMode: open === "frame" ? "frame" : open === "same-tab" ? "same_tab" : "new_tab",
-        ...(mode ? { modus: true as const } : {}),
+        ...(mode ? { passesMode: true as const } : {}),
       };
     });
     return { ...result.data, links };
