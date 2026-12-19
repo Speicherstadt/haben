@@ -178,6 +178,9 @@ export async function createMcpToken(input: z.input<typeof mcpTokenInputSchema>,
       })
       .returning({ id: schema.mcpTokens.id });
     await tokenEvent(tx, actor, "api", created!.id, "angelegt", actor);
+    // mcp_tokens hat kein Audit-Log: Dass dieses Token auch unbezahlte Entwürfe festschreibt, also ohne Klick offene
+    // Rechnungen bucht, steht als eigenes Ereignis im Änderungsprotokoll. Zurückgenommen wird es nur mit dem Widerruf.
+    if (finalizeUnpaid) await tokenEvent(tx, actor, "api", created!.id, "unbezahlt-freigegeben", actor);
     return created!;
   });
   return { id: row.id, token };

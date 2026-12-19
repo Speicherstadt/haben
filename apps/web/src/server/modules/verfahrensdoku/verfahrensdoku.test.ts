@@ -100,7 +100,9 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     );
     // Der Schalter für unbezahlte Entwürfe steht beim Recht, damit die Dokumentation nennt, was ohne Klick gebucht wird
     expect(zugaenge.liste).toContainEqual(
-      expect.stringMatching(/^API-Token „Abo“: rechnungen:festschreiben \(nur Entwürfe der Quelle „abo“, auch unbezahlte\), gültig bis/),
+      expect.stringMatching(
+        /^API-Token „Abo“: rechnungen:festschreiben \(nur Entwürfe der Quelle „abo“, auch unbezahlte, Freigabe im Änderungsprotokoll als „unbezahlt-freigegeben“\), gültig bis/,
+      ),
     );
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
     const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");

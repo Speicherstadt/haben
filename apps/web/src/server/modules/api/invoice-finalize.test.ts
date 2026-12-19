@@ -166,6 +166,20 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
       ["eBay", false],
     ]);
 
+    // Der Schalter steht als eigenes Ereignis im Änderungsprotokoll, mit dem Konto, das das Token angelegt hat
+    const ereignisse = (id: string) => sql`select action, actor from token_events where token_id = ${id} order by id`;
+    expect((await ereignisse(mit.id)).map((e) => ({ ...e }))).toEqual([
+      { action: "angelegt", actor },
+      { action: "unbezahlt-freigegeben", actor },
+    ]);
+    expect((await ereignisse(ohne.id)).map((e) => ({ ...e }))).toEqual([{ action: "angelegt", actor }]);
+    const protokoll = await sql`select actor, new_value->>'action' as action from audit_log
+      where table_name = 'token_events' and new_value->>'token_id' = ${mit.id} order by seq`;
+    expect(protokoll.map((e) => ({ ...e }))).toEqual([
+      { actor, action: "angelegt" },
+      { actor, action: "unbezahlt-freigegeben" },
+    ]);
+
     const eins = await offen("1");
     const abgelehnt = await post(ohne.token, eins.id);
     expect(abgelehnt.status).toBe(422);

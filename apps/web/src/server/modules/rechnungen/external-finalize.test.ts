@@ -43,7 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     sent.length = 0;
     mailFails = false;
     await leeren(sql)`truncate mail_log, mail_settings, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
-      invoice_number_counters, contact_versions, contacts, company cascade`;
+      invoice_number_counters, sepa_mandate_files, sepa_mandate_revocations, sepa_mandates, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, bank, kleinunternehmer)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', true)`;
@@ -245,6 +245,35 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
       await rechnungen.finalizeInvoice(actor, vonHand.id, kleinunternehmerStand);
       expect(await runUnbezahlt(vonHand.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "gesendet" } });
       expect(sent).toHaveLength(2);
+    });
+
+    it("Lastschrift mit gültigem Mandat: mit dem Schalter festgeschrieben, ohne ihn 422; ohne Gläubiger-ID der Hinweis des Editors", async () => {
+      const stammdaten = await import("../stammdaten/index.ts");
+      const mandateId = await stammdaten.createMandate(
+        actor,
+        contactId,
+        {
+          reference: "KD-1042-01",
+          signedOn: "2026-08-01",
+          scheme: "CORE",
+          firstSequence: "FRST",
+          debtorName: "Erika Käuferin",
+          debtorIban: "DE02120300000000202051",
+        },
+        "2026-09-01",
+      );
+      const lastschrift = { paymentMethod: "lastschrift", sepaMandateId: mandateId, paidVia: null, paidOn: null, paymentTermDays: 14 };
+      const entwurf = await ebayDraft(lastschrift);
+      expect(await run(entwurf.id)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/Bereits bezahlt/) });
+      // Die Hinweise des Editors gelten auch hier: ohne Gläubiger-ID kein Einzug
+      expect(await runUnbezahlt(entwurf.id)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/Gläubiger-ID fehlt/) });
+      expect(await status(entwurf.id)).toBe("draft");
+      await sql`update company set glaeubiger_id = 'DE98ZZZ09999999999' where id = 1`;
+      expect(await runUnbezahlt(entwurf.id)).toMatchObject({
+        ok: true,
+        finalized: true,
+        invoice: { status: "final", paymentMethod: "lastschrift", sepaMandateId: mandateId },
+      });
     });
 
     it.each([
