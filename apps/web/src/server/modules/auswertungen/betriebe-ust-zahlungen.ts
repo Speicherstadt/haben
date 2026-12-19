@@ -1,6 +1,7 @@
 import {
   betriebeAktiv,
   filingPeriodsOfYear,
+  kalenderjahr,
   GRUPPE_OHNE_BETRIEB,
   GRUPPE_OHNE_KOST1,
   periodLabel,
@@ -104,7 +105,7 @@ async function zahlungen(q: Db | Tx): Promise<Zahlung[]> {
   // Zahlung ohne Bezug, die einen Posten genau trifft, gehört zu dessen Zeitraum (vatPostenStand)
   const ohneBezug = new Map((await ustvaPosten(q)).posten.flatMap((p) => p.zahlungen.filter((z) => z.ohneBezug).map((z) => [z.id, p] as const)));
   const konto = (r: (typeof rows)[number]): Zahlung["konto"] => {
-    if (r.kind === "sondervorauszahlung") return { art: "b", jahr: Number(r.datum.slice(0, 4)), monat: 0 };
+    if (r.kind === "sondervorauszahlung") return { art: "b", jahr: kalenderjahr(r.datum), monat: 0 };
     if (r.kind === "steuer") return { art: "c", jahr: r.taxYear!, monat: 0 };
     const posten = ohneBezug.get(r.id);
     if (r.jahr !== null && r.monat !== null) return { art: "a", jahr: r.jahr, monat: r.monat };
