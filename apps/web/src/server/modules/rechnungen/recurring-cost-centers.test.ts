@@ -133,4 +133,18 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen wiederkehrender Rechnungen (Pos
     await recurring.updateRecurring(actor, vorlage.id, { ...input, lines: [{ ...line, kost2Id: null }] });
     expect(await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
   });
+
+  it("prüft beim Ändern einer Vorlage neue Kostenstellen wie beim Anlegen", async () => {
+    const { createCostCenter, setCostCenterArchived } = await import("../kostenstellen/index.ts");
+    const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: "WARTUNG", name: "Wartung" });
+    const archiviert = await createCostCenter(actor, { dimension: "kost2", code: "SUED", name: "Standort Süd" });
+    await setCostCenterArchived(actor, archiviert, true);
+    const line = template().lines[0]!;
+    const input = template();
+    const vorlage = await recurring.createRecurring(actor, input);
+
+    await expect(recurring.updateRecurring(actor, vorlage.id, { ...input, lines: [{ ...line, kost2Id: kost1Id }] })).rejects.toThrow("gehört zu KOST1");
+    await expect(recurring.updateRecurring(actor, vorlage.id, { ...input, lines: [{ ...line, kost2Id: archiviert }] })).rejects.toThrow("archiviert");
+    expect((await recurring.getRecurring(vorlage.id))?.recurring.lines[0]).not.toHaveProperty("kost2Id");
+  });
 });
