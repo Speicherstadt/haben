@@ -17,8 +17,16 @@ describe("Kennzahlen je Betrieb (#484)", () => {
 
 describe("Zahlungen ans Finanzamt je Betrieb, Jahresansicht (#484)", () => {
   it("nennt die Zeilen der Anlage EÜR des Vordrucks: Zeile 58 im Jahr 2025, Zeile 59 ab 2026", () => {
-    expect(zahlungsSpalten(euerUstZeilen(2025))).toEqual({ gezahlt: "An das Finanzamt gezahlt (Zeile 58)", erstattet: "Erstattet (Zeile 18)" });
-    expect(zahlungsSpalten(euerUstZeilen(2026))).toEqual({ gezahlt: "An das Finanzamt gezahlt (Zeile 59)", erstattet: "Erstattet (Zeile 18)" });
+    expect(zahlungsSpalten(euerUstZeilen(2025))).toEqual({
+      gezahlt: "An das Finanzamt gezahlt (Zeile 58)",
+      gezahltKurz: "Gezahlt (Zeile 58)",
+      erstattet: "Erstattet (Zeile 18)",
+    });
+    expect(zahlungsSpalten(euerUstZeilen(2026))).toEqual({
+      gezahlt: "An das Finanzamt gezahlt (Zeile 59)",
+      gezahltKurz: "Gezahlt (Zeile 59)",
+      erstattet: "Erstattet (Zeile 18)",
+    });
   });
 
   it("zeigt beim Rückfall-Betrieb die Buchungen ohne Zuordnung als eigene Zeile, sodass die Anteile des Dialogs seine Zeile ergeben", () => {

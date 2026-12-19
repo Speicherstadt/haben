@@ -67,7 +67,7 @@ export function BetriebeUstJahrAnsicht({ data, jahr }: { data: Jahr; jahr: numbe
                 <td className="num" data-label="Zahllast">
                   {formatEuro(b.zahllast)}
                 </td>
-                <td className="num" data-label={spalten.gezahlt}>
+                <td className="num" data-label={spalten.gezahltKurz}>
                   {formatEuro(b.gezahlt)}
                 </td>
                 <td className="num" data-label={spalten.erstattet}>
@@ -85,7 +85,7 @@ export function BetriebeUstJahrAnsicht({ data, jahr }: { data: Jahr; jahr: numbe
               <td className="num" data-label="Zahllast">
                 {formatEuro(data.betriebe.reduce((s, b) => s + b.zahllast, 0))}
               </td>
-              <td className="num" data-label={spalten.gezahlt}>
+              <td className="num" data-label={spalten.gezahltKurz}>
                 {formatEuro(gezahlt)}
               </td>
               <td className="num" data-label={spalten.erstattet}>

@@ -27,9 +27,10 @@ export const ZEILEN: { kz: string; label: string; bemessung?: keyof JournalKennz
 /** Zeilen der Gruppe, die etwas tragen */
 export const belegteZeilen = (k: JournalKennzahlen) => ZEILEN.filter((z) => (z.bemessung && k[z.bemessung] !== 0) || (z.steuer && k[z.steuer] !== 0));
 
-/** Spaltenköpfe der Jahresansicht: Zeilen der Anlage EÜR im Vordruck des Jahres (`euerUstZeilen`) */
+/** Spaltenköpfe der Jahresansicht: Zeilen der Anlage EÜR im Vordruck des Jahres (`euerUstZeilen`); `gezahltKurz` beschriftet die Zelle am Handy (100 px breit) */
 export const zahlungsSpalten = (zeilen: { erstattet: number; gezahlt: number }) => ({
   gezahlt: `An das Finanzamt gezahlt (Zeile ${zeilen.gezahlt})`,
+  gezahltKurz: `Gezahlt (Zeile ${zeilen.gezahlt})`,
   erstattet: `Erstattet (Zeile ${zeilen.erstattet})`,
 });
 
