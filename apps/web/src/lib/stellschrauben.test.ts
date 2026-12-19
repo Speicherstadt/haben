@@ -45,11 +45,12 @@ describe("Stellschrauben für Betreiber", () => {
     const vorgaben = block(":root", ebene);
     expect(vorgaben["--ground-image"]).toBe("none");
     expect(vorgaben["--card-shadow"]).toBe("var(--shadow-xs)");
-    expect(vorgaben["--surface-blur"]).toBe("none");
-    expect(vorgaben["--focus"]).toBe("var(--accent)");
-    // Nur unter :root, damit --focus und --card-shadow jedem Modus und jedem Theme folgen
+    expect(vorgaben["--overlay-blur"]).toBe("none");
+    expect(vorgaben["--focus-ring"]).toBe("var(--accent)");
+    expect(vorgaben["--tab-indicator"]).toBe("var(--accent)");
+    // Nur unter :root, damit --focus-ring, --tab-indicator und --card-shadow jedem Modus und jedem Theme folgen
     for (const selektor of THEMES.flatMap(({ id }) => [`[data-theme="${id}"]`, `[data-theme="${id}"][data-mode="dark"]`]).concat('[data-mode="dark"]'))
-      for (const name of ["--ground-image", "--card-shadow", "--surface-blur", "--focus"])
+      for (const name of ["--ground-image", "--card-shadow", "--overlay-blur", "--focus-ring", "--tab-indicator"])
         expect(ebene.includes(`\n${selektor} {`) ? block(selektor, ebene)[name] : undefined, `${name} in ${selektor}`).toBeUndefined();
   });
 
@@ -89,7 +90,7 @@ describe("Stellschrauben für Betreiber", () => {
     expect(klein).toEqual(["styles.css: .btn"]);
     expect(css).toMatch(/@keyframes hervorheben \{[^@]*100% \{[^}]*box-shadow: var\(--card-shadow\)/);
     const glas = regeln(css).filter((regel) => regel.deklarationen.includes("backdrop-filter"));
-    expect(glas.map((regel) => regel.deklarationen.trim())).toEqual(["backdrop-filter: var(--surface-blur);"]);
+    expect(glas.map((regel) => regel.deklarationen.trim())).toEqual(["backdrop-filter: var(--overlay-blur);"]);
     // Das Positionsblatt hält Menüs mit position: fixed (MoreActionsMenu schwebend über LineHeader). Mit backdrop-filter
     // würde es deren Containing Block: Das Menü rutschte um die Lage des Blatts und würde abgeschnitten
     expect(glas[0]!.selektor).toBe(
@@ -107,19 +108,19 @@ describe("Stellschrauben für Betreiber", () => {
     ).toEqual([]);
   });
 
-  it("zeigen Fokusring und aktiven Reiter in --focus", () => {
-    expect(block(":focus-visible").outline).toBe("2px solid var(--focus)");
-    expect(block(".tab.active")["border-bottom-color"]).toBe("var(--focus)");
+  it("zeigen den Fokusring in --focus-ring, den aktiven Reiter in --tab-indicator", () => {
+    expect(block(":focus-visible").outline).toBe("2px solid var(--focus-ring)");
+    expect(block(".tab.active")["border-bottom-color"]).toBe("var(--tab-indicator)");
     // Die Schritte des Umzugs sind eine Leiste wie .tab, ihr aktueller Schritt trägt dieselbe Farbe
     const archiv = ohneKommentare(readFileSync(new URL("../styles/archiv.css", import.meta.url), "utf8"));
-    expect(block('.umzug-schritt[aria-current="step"]', archiv)["border-bottom-color"]).toBe("var(--focus)");
-    expect(block(".option-list-keyboard .combobox-option.active").outline).toBe("2px solid var(--focus)");
+    expect(block('.umzug-schritt[aria-current="step"]', archiv)["border-bottom-color"]).toBe("var(--tab-indicator)");
+    expect(block(".option-list-keyboard .combobox-option.active").outline).toBe("2px solid var(--focus-ring)");
     const mitAkzent = stylesheets().flatMap(([datei, text]) =>
       regeln(text)
         .filter((regel) => /:focus/.test(regel.selektor) && regel.deklarationen.includes("var(--accent)"))
         .map((regel) => `${datei}: ${regel.selektor}`),
     );
     expect(mitAkzent).toEqual([]);
-    expect(css).toMatch(/--pdf-viewer-focus: var\(--focus\);/);
+    expect(css).toMatch(/--pdf-viewer-focus: var\(--focus-ring\);/);
   });
 });

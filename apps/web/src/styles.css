@@ -95,7 +95,7 @@
     --sans: "IBM Plex Sans", system-ui, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, monospace;
     /* Einheitliche Höhe für Eingabefelder, Auswahllisten und Buttons; auf Touch-Geräten 44px als Tippfläche */
-    --control-h: 40px;
+    --control-height: 40px;
     --card-radius: 12px;
     --control-radius: 8px;
     --item-radius: 6px;
@@ -116,19 +116,20 @@
     /* Feiner Schatten unter Karten und Knöpfen, Fläche beim Überfahren, Dauer der Übergänge */
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
     /* Für Betreiber (#3241, docs/installation-instanzen.md): Bild über dem Grund (Ebenen der Kurzschrift background ohne
-       Farbe, auch mit fixed), Schatten der Karten, Glas schwebender Flächen, Fokusring und aktiver Reiter.
+       Farbe, auch mit fixed), Schatten der Karten, Glas schwebender Flächen, Fokusring und Unterstrich des aktiven Reiters.
        Ohne eigenes CSS wie bisher. Keine Regel für ::selection: WebKit zeichnet die Auswahl sonst nicht mehr selbst */
     --ground-image: none;
     --card-shadow: var(--shadow-xs);
-    --surface-blur: none;
-    --focus: var(--accent);
+    --overlay-blur: none;
+    --focus-ring: var(--accent);
+    --tab-indicator: var(--accent);
     /* Schatten an der Kante einer Tabelle, hinter der es seitlich weitergeht (ScrollTable.tsx) */
     --rand-schatten: rgb(0 0 0 / 0.14);
     --hover: var(--line-soft);
     --fade: 0.15s ease;
   }
 }
-@media (pointer: coarse) { :root { --control-h: 44px; } }
+@media (pointer: coarse) { :root { --control-height: 44px; } }
 /* Safari auf dem iPhone vergrößert die Seite beim Fokus in ein Feld mit weniger als 16 px Schrift und bleibt vergrößert:
    Die Seite lässt sich dann seitlich verschieben. Vergrößern per Geste bleibt erlaubt (kein maximum-scale). !important,
    weil die Felder ihre Schrift an vielen Stellen mit höherer Spezifität setzen; Häkchen und Datei-Wähler zoomen nicht. */
@@ -210,7 +211,7 @@ body { margin: 0; background: var(--ground-image) var(--ground); color: var(--in
 a { color: var(--link); }
 a:hover { color: var(--link-hover); }
 /* Sichtbarer Tastaturfokus für alles, was keinen eigenen hat */
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .nav :focus-visible { outline-color: var(--brand); }
 /* Sprunglink: erst sichtbar, wenn er den Fokus bekommt */
 .skip-link { position: absolute; left: 12px; top: -100px; z-index: 100; padding: 10px 16px; border-radius: var(--control-radius); background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
@@ -548,10 +549,10 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 dialog .form-footer, .form-dialog > form > .actions:last-child { justify-content: flex-end; }
 /* Ein Hauch Schatten hebt die Karte vom Grund ab; auf Dunkel trägt ihn kaum etwas, dort hält die Linie die Kante */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); padding: var(--card-pad); display: flex; flex-direction: column; gap: 12px; box-shadow: var(--card-shadow); min-width: 0; }
-/* Glas für Betreiber, die --surface durchscheinen lassen, nur was über der Seite schwebt (--surface-blur). Eine Karte mit
+/* Glas für Betreiber, die --surface durchscheinen lassen, nur was über der Seite schwebt (--overlay-blur). Eine Karte mit
    backdrop-filter wäre ein eigener Stapelkontext, die nächste Karte verdeckte dann Menüs, die über ihren Rand ragen.
    Das Positionsblatt bleibt ohne: backdrop-filter würde Containing Block seiner Menüs mit position: fixed */
-:is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .format-bar, .hilfe-tipp-blase, .chart-tooltip, .option-sheet, .design-sheet, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog) { backdrop-filter: var(--surface-blur); }
+:is(.combobox-popup, .split-menu, .month-picker-popup, .erklaerung-text, .format-bar, .hilfe-tipp-blase, .chart-tooltip, .option-sheet, .design-sheet, .confirm-dialog, .form-dialog, .muster-dialog, .cmd-dialog) { backdrop-filter: var(--overlay-blur); }
 code { overflow-wrap: anywhere; }
 /* Kachel als Link (Übersicht): sieht aus wie eine Karte, der Rahmen zeigt beim Überfahren, dass sie klickbar ist */
 .card-link { color: inherit; text-decoration: none; }
@@ -577,7 +578,7 @@ code { overflow-wrap: anywhere; }
 .kpi-label { font-size: 13px; color: var(--muted); min-height: 2.6em; }
 .kpi-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 0 16px; border-radius: var(--control-radius); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-xs); transition: background-color var(--fade), border-color var(--fade), color var(--fade), box-shadow var(--fade); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-height); padding: 0 16px; border-radius: var(--control-radius); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-xs); transition: background-color var(--fade), border-color var(--fade), color var(--fade), box-shadow var(--fade); }
 /* Beim Überfahren färbt sich die Fläche, nicht nur der Rahmen */
 .btn:hover:not(:disabled, [aria-disabled="true"]) { color: var(--ink); background: var(--hover); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
@@ -586,7 +587,7 @@ code { overflow-wrap: anywhere; }
 .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; }
 .btn-ghost:hover:not(:disabled) { border-color: transparent; }
 /* Quadratisch, nur mit Symbol; der Name steht in aria-label */
-.btn-icon { width: var(--control-h); padding: 0; }
+.btn-icon { width: var(--control-height); padding: 0; }
 .btn-icon.btn-sm { width: 36px; }
 /* Suchfeld mit Trefferliste (Combobox.tsx); die Pfeile und Maße wie bei den Auswahlfeldern */
 .field-label { align-self: flex-start; }
@@ -598,13 +599,13 @@ code { overflow-wrap: anywhere; }
 .field-end { position: absolute; top: 0; right: 32px; bottom: 0; display: flex; align-items: center; gap: 4px; }
 .field-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--small-radius); color: var(--muted); background: transparent; cursor: pointer; transition: background-color var(--fade), color var(--fade); }
 .field-icon:hover { color: var(--ink); background: var(--hover); }
-.field-icon:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.field-icon:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
 @media (pointer: coarse) {
   .combobox, .select { --field-icon: 44px; }
   .field-end { gap: 0; }
   .field-icon { width: 44px; height: 44px; }
 }
-.combobox input { width: 100%; min-height: var(--control-h); padding: 0 var(--field-end) 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; text-overflow: ellipsis; }
+.combobox input { width: 100%; min-height: var(--control-height); padding: 0 var(--field-end) 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; text-overflow: ellipsis; }
 /* .field input (padding 0 12px) steht später mit derselben Spezifität und nähme dem Pfeil sonst den Platz */
 .combobox input[role="combobox"] { padding-right: var(--field-end); }
 .combobox input::placeholder { text-overflow: ellipsis; }
@@ -621,7 +622,7 @@ code { overflow-wrap: anywhere; }
 .account-combobox .combobox-popup { min-width: min(360px, calc(100vw - 32px)); }
 /* In Tabellenzellen gilt sonst .report-table td input (auswertungen.css): Platz für den Pfeil, Fokusring auf dem Rahmen (DESIGN.md) */
 .report-table td .combobox input { padding: 0 var(--field-end) 0 12px; }
-.report-table td .combobox input:focus-visible { outline-offset: -1px; border-color: var(--focus); }
+.report-table td .combobox input:focus-visible { outline-offset: -1px; border-color: var(--focus-ring); }
 /* Am Handy und Tablet steht die Zeile als Karte (stack-table): Feld und Liste so breit wie die Spalte des Werts */
 @media (max-width: 1024px) { .account-combobox { min-width: 0; } .account-combobox .combobox-popup { min-width: 0; } }
 /* Die offene Liste ist ein Popover in der obersten Ebene (OptionList.tsx, #2222): Kein rollender Bereich schneidet sie ab,
@@ -664,7 +665,7 @@ html:has(.split-menu) { scroll-padding-block: 0; }
 .combo-field .combobox-popup { min-width: 160px; }
 /* Das Merkmal „Eigener Satz, § 24 UStG“ bricht in der schmalen Spalte um, statt über das Feld daneben zu ragen */
 .tax-rate-field .tag { height: auto; min-height: 20px; line-height: 16px; white-space: normal; }
-.combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 8px 12px; border-radius: var(--item-radius); font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-height); padding: 8px 12px; border-radius: var(--item-radius); font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 /* Beim Überfahren dieselbe Tönung wie am aktiven Eintrag, in Auswahl und Combobox. Nur mit Maus: Auf Touchgeräten bliebe
    :hover an der zuletzt getippten Zeile hängen, neben der aktiven */
 @media (hover: hover) { .combobox-option:hover { background: var(--accent-tint); } }
@@ -674,7 +675,7 @@ html:has(.split-menu) { scroll-padding-block: 0; }
 .combobox-option.active { background: var(--accent-tint); }
 /* Eigene Konten unter ihrer Kategorie (KategorieMitKonten): eingerückt wie eine Unterzeile */
 .combobox-option.combobox-option-einzug { padding-left: 28px; }
-.option-list-keyboard .combobox-option.active { outline: 2px solid var(--focus); outline-offset: -2px; }
+.option-list-keyboard .combobox-option.active { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 /* Combobox und Auswahl ohne Tastatur: Ist der aktive Eintrag der gewählte Wert (fett, in der Auswahl mit Haken), ändert
    Enter nichts, und getönt ist nur, was die Maus überfährt; sonst sähen nach dem Öffnen per Klick zwei Zeilen gleich aus.
    Jeder andere aktive Eintrag bleibt getönt, auch wenn die Maus die Liste verlässt: Enter und in der Auswahl Tab
@@ -701,12 +702,12 @@ html:has(.split-menu) { scroll-padding-block: 0; }
 @media (hover: hover) { .combobox-option.disabled:hover:not(.active) { background: transparent; } }
 .option-list-with-check .combobox-option { position: relative; padding-right: 36px; }
 /* Auf Höhe der ersten Zeile, auch wenn darunter eine Beschreibung steht */
-.option-list-check { position: absolute; top: calc(var(--control-h) / 2 - 8px); right: 10px; display: flex; color: var(--accent-ink); }
+.option-list-check { position: absolute; top: calc(var(--control-height) / 2 - 8px); right: 10px; display: flex; color: var(--accent-ink); }
 .option-list-footer { flex: none; display: flex; flex-direction: column; padding: 4px; border-top: 1px solid var(--line); }
 .option-list-action { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; border: 0; font: inherit; font-size: 14px; font-weight: 500; text-align: left; background: transparent; }
 /* Auswahl (Select.tsx): Knopf wie ein <select>, Liste wie die Combobox */
 .select { position: relative; min-width: 0; }
-.select-button { display: flex; align-items: center; width: 100%; min-height: var(--control-h); padding: 0 var(--field-end) 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); text-align: left; background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color var(--fade), box-shadow var(--fade); }
+.select-button { display: flex; align-items: center; width: 100%; min-height: var(--control-height); padding: 0 var(--field-end) 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); text-align: left; background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color var(--fade), box-shadow var(--fade); }
 .select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .select-placeholder { color: var(--muted); }
 .select .combobox-popup { max-height: min(560px, 70dvh); }
@@ -799,9 +800,9 @@ html:has(:is(.option-sheet, .position-blatt)[open]) body { padding-right: var(--
 /* FieldGroup: Die legend steht außerhalb des flex-Inhalts, den gap zum Inhalt gibt deshalb ihr Abstand */
 fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: 8px; }
-.field input { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
+.field input { min-height: var(--control-height); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
 /* Jede Auswahlliste sieht so aus, auch eine ohne `Field` (Positionszeilen, Tabellen); ein eigenes Aussehen setzt eine spezifischere Regel */
-select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
+select { min-height: var(--control-height); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
 /* DatumFeld (DatumFeld.tsx) statt <input type="date">: ein Textfeld, rechts darin das × zum Leeren (nur bei optionalen
    Feldern mit Wert) und der Knopf „Kalender öffnen“. Platz rechts wie im Endbereich von Combobox und Auswahl
    (--field-icons von der Komponente, das Kalendersymbol zählt mit), damit kein Datum darunter läuft */
@@ -831,7 +832,7 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 .datumfeld-tag[aria-current="date"] { font-weight: 600; text-decoration: underline 2px; text-underline-offset: 4px; }
 .datumfeld-tag[aria-pressed="true"], .datumfeld-tag[aria-pressed="true"]:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 .datumfeld-tag:disabled { opacity: 0.4; cursor: not-allowed; }
-.datumfeld-tag:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.datumfeld-tag:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 /* Auf dem gefüllten Tag trennt ein Ring in der Fläche den Fokusring von der Füllung */
 .datumfeld-tag[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 4px var(--surface); }
 .option-sheet .datumfeld-tag { height: 44px; font-size: 16px; }
@@ -847,19 +848,19 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 @media (forced-colors: active) { .datumfeld-tag[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* Monatsauswahl (MonthPicker.tsx): einheitlich in allen Browsern */
 .month-picker { position: relative; min-width: 0; }
-.month-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); cursor: pointer; text-align: left; transition: border-color var(--fade), box-shadow var(--fade); }
+.month-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--control-height); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); cursor: pointer; text-align: left; transition: border-color var(--fade), box-shadow var(--fade); }
 .month-picker-trigger svg { flex: none; color: var(--muted); }
 .month-picker-placeholder { color: var(--muted); }
 .month-picker-popup { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 256px); max-width: calc(100vw - 32px); padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); display: flex; flex-direction: column; gap: 8px; }
 .month-picker-header { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .month-picker-year { font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .month-picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.month-picker-cell { min-height: var(--control-h); padding: 0 8px; border: 0; border-radius: var(--item-radius); font: inherit; font-size: 13px; color: var(--ink); background: transparent; cursor: pointer; transition: background-color var(--fade), color var(--fade); }
+.month-picker-cell { min-height: var(--control-height); padding: 0 8px; border: 0; border-radius: var(--item-radius); font: inherit; font-size: 13px; color: var(--ink); background: transparent; cursor: pointer; transition: background-color var(--fade), color var(--fade); }
 .month-picker-cell:hover:not(:disabled) { background: var(--accent-tint); }
 .month-picker-cell.active { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 .month-picker-cell.active:hover:not(:disabled) { background: var(--accent-hover); }
 .month-picker-cell:disabled { opacity: 0.4; cursor: not-allowed; }
-.month-picker-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.month-picker-cell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -1px; }
 /* Zeitraum über Listen (#2330, `ZeitraumPicker`): Jahr, Quartale und Monate in vier Spalten, darunter von bis */
 .filter-leiste > .zeitraum-picker { width: 220px; }
 .zeitraum-popup { width: 300px; }
@@ -871,7 +872,7 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 /* Lange Texte wachsen mit dem Inhalt, wo der Browser das kann */
 textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .field input, .zeilen-feld, select, textarea, .combobox input { transition: border-color var(--fade), box-shadow var(--fade); }
-.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .field-error { color: var(--danger-ink); font-size: 13px; }
 /* Einstellungen: Bereiche links, Inhalt rechts in einer Spalte */
 .settings-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -1115,7 +1116,7 @@ section.elster-zu { gap: 4px; }
 }
 /* Kontrollkästchen mit Hinweis: Der Hinweis steht außerhalb des Labels (sonst zählte er zum Namen) und gehört per aria-describedby dazu.
    Er rückt auf die Textkante der Beschriftung ein: Kästchen (18px) plus Abstand (10px) plus Außenabstand des Kästchens (7px).
-   Auf Touchgeräten ist die Zeile mit dem Kästchen wie bei jedem Kontrollkästchen 44px hoch (--control-h in DESIGN.md) */
+   Auf Touchgeräten ist die Zeile mit dem Kästchen wie bei jedem Kontrollkästchen 44px hoch (--control-height in DESIGN.md) */
 .checkbox-hinted > .checkbox { align-items: flex-start; min-height: 0; }
 .checkbox-hinted > .field-hint, .checkbox-hinted > .field-error { display: block; padding-left: 35px; }
 /* Ein Fehler steht über dem Hinweis (DESIGN.md › Felder); ohne Luft läse sich beides als ein Absatz */
@@ -1609,7 +1610,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    Der Fokusring sitzt am Rahmen, weil die mask ihn am Bereich mit ausblenden würde. */
 .preview-pane-body, .preview-dialog-body { mask-image: linear-gradient(to bottom, rgb(0 0 0 / calc(1 - 1 * var(--fade-top, 0))) 0, rgb(0 0 0 / calc(1 - 0.56 * var(--fade-top, 0))) 18px, rgb(0 0 0 / calc(1 - 0.25 * var(--fade-top, 0))) 36px, rgb(0 0 0 / calc(1 - 0.06 * var(--fade-top, 0))) 54px, #000 72px, #000 calc(100% - 72px), rgb(0 0 0 / calc(1 - 0.06 * var(--fade-bottom, 0))) calc(100% - 54px), rgb(0 0 0 / calc(1 - 0.25 * var(--fade-bottom, 0))) calc(100% - 36px), rgb(0 0 0 / calc(1 - 0.56 * var(--fade-bottom, 0))) calc(100% - 18px), rgb(0 0 0 / calc(1 - 1 * var(--fade-bottom, 0))) 100%); }
 .preview-pane-body:focus-visible, .preview-dialog-body:focus-visible { outline: none; }
-.sheet-frame:has(> :focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sheet-frame:has(> :focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .sheet-frame { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .sheet-frame::before, .sheet-frame::after { content: ""; position: absolute; inset-inline: 0; z-index: 1; height: 72px; pointer-events: none; }
 .sheet-frame::before { top: 0; opacity: var(--fade-top, 0); background-image: linear-gradient(to bottom, rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.1) 25%, rgb(0 0 0 / 0.045) 50%, rgb(0 0 0 / 0.012) 75%, transparent); }
@@ -1638,9 +1639,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .split-btn > .more-actions-menu > .split-menu { left: 0; right: 0; width: auto; min-width: 0; }
 /* So breit wie der längste Punkt; erst an der Grenze von max-width bricht ein Punkt um, statt aus dem Menü zu laufen */
 .split-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; width: max-content; min-width: 280px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
-.split-menu [role="menuitem"] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--control-h); padding: 8px 12px; border: 0; border-radius: var(--item-radius); background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.split-menu [role="menuitem"] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--control-height); padding: 8px 12px; border: 0; border-radius: var(--item-radius); background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .split-menu [role="menuitem"]:hover, .split-menu [role="menuitem"]:focus-visible { background: var(--accent-soft); }
-.split-menu [role="menuitem"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.split-menu [role="menuitem"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .split-menu a[role="menuitem"] { box-sizing: border-box; text-decoration: none; }
 .split-menu [role="menuitem"] > svg { flex-shrink: 0; color: var(--muted); }
 .split-menu [role="menuitem"].danger { color: var(--danger-ink); }
@@ -1651,7 +1652,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .split-menu-trenner { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 /* Position: Art.-Nr. und Bezeichnung, darunter der Text, dann die Zahlen in festen Spalten unter der Kopfzeile.
    Die Spalte der Knöpfe hat eine feste Breite, damit Kopfzeile (ohne Knöpfe) und Positionen dieselben Spalten haben. */
-.line-row { --line-actions-w: calc(2 * var(--control-h) + 8px); display: grid; grid-template-columns: minmax(64px, 0.7fr) minmax(80px, 0.9fr) minmax(0, 1.2fr) minmax(76px, 0.8fr) minmax(0, 1fr) var(--line-actions-w); gap: 8px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.line-row { --line-actions-w: calc(2 * var(--control-height) + 8px); display: grid; grid-template-columns: minmax(64px, 0.7fr) minmax(80px, 0.9fr) minmax(0, 1.2fr) minmax(76px, 0.8fr) minmax(0, 1fr) var(--line-actions-w); gap: 8px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line-soft); }
 /* Rechnung und Angebot (#358, #355): vorn Art.-Nr., Bezeichnung und Beschreibung (.line-main), dahinter die Zahlen
    (.line-zahlen): Menge mit Einheit, Einzelpreis, USt, Rabatt, Betrag, jedes Feld mit seinem Namen darüber. ⋯ und Mülleimer
    stehen in der Linie über der Position (.line-header). Die Breite der Karte entscheidet, nicht die des Fensters, weil die
@@ -1673,7 +1674,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Ab zwei Alternativen steht jede in einem eigenen Block zum Tauschen (LineRows, Alternativen) */
 .positionen-beleg-rahmen .line-row:not(.line-alternative) + .sortable-block > .line-row.line-alternative::before { top: 0; }
 .line-header { display: contents; }
-:is(.positionen-beleg-rahmen, .positionen) .line-header { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 8px; min-height: var(--control-h); }
+:is(.positionen-beleg-rahmen, .positionen) .line-header { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 8px; min-height: var(--control-height); }
 :is(.positionen-beleg-rahmen, .positionen) .line-header::after { content: ""; flex: 1; order: 1; border-top: 1px solid var(--line-strong); }
 /* ⋯ und Mülleimer am Ende der Linie, der Mülleimer zuletzt am rechten Rand der Karte */
 :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions { order: 2; gap: 0; }
@@ -1681,17 +1682,17 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    weit auseinander, die Knöpfe behalten ihre Größe zum Tippen. Mit der Maus steht jedes Symbol mitten in seinem Knopf, damit
    die Fläche beim Darüberfahren um das Symbol liegt; der letzte Knopf schließt wie die Felder am rechten Rand ab. Die Linie
    endet so weit vor ⋯ wie ⋯ vor dem Mülleimer, gemessen an den Punkten und am Eimer (gut 16 px) */
-:is(.positionen-beleg-rahmen, .positionen) .line-header::after { margin-right: calc(28px - var(--control-h)); }
+:is(.positionen-beleg-rahmen, .positionen) .line-header::after { margin-right: calc(28px - var(--control-height)); }
 /* Mit Touch sind die Knöpfe 44 px groß und es gibt kein Darüberfahren: Die Symbole stehen rechts in ihrem Knopf, das letzte am
    rechten Rand der Karte. Die Knöpfe von ⋯ und Mülleimer überlappen sich, sonst stünden die Symbole fast 30 px auseinander:
    Der Mülleimer rückt unter den Knopf von ⋯, bis zwischen den Symbolen 8 px bleiben, mit ihrer eigenen Luft sichtbar so weit
    wie von der Linie zu ⋯. ⋯ liegt oben und behält seine ganze Fläche, der Mülleimer rechts davon 24 px (WCAG 2.5.8) */
 @media (pointer: coarse) {
-  :is(.positionen-beleg-rahmen, .positionen) .line-header::after { margin-right: calc(20px - var(--control-h)); }
+  :is(.positionen-beleg-rahmen, .positionen) .line-header::after { margin-right: calc(20px - var(--control-height)); }
   :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions .btn-icon,
   .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { justify-content: flex-end; }
   :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu:not(:last-child) > .btn-icon { position: relative; z-index: 1; }
-  :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu + .btn-icon { margin-left: calc(24px - var(--control-h)); }
+  :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu + .btn-icon { margin-left: calc(24px - var(--control-height)); }
 }
 /* Ohne ⋯ und Mülleimer (die einzige Position im freien Lieferschein) reicht die Linie bis an den Rand, nicht darüber hinaus */
 .positionen > .position-row > .line-header:not(:has(.btn-icon))::after { margin-right: 0; }
@@ -1714,13 +1715,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-cell-label { display: block; }
 .positionen-beleg-rahmen { --artnr-spalte: 96px; }
 /* Mit der Maus ein kleinerer Griff, damit die Linie nicht höher als eine Textzeile wird; bei Touch bleibt er groß genug */
-@media (pointer: fine) { :is(.positionen-beleg-rahmen, .positionen) .line-header { --control-h: 28px; } }
+@media (pointer: fine) { :is(.positionen-beleg-rahmen, .positionen) .line-header { --control-height: 28px; } }
 :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-kind-tag { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
 :is(.positionen-beleg-rahmen, .positionen) .line-header > .griff-platz { display: none; }
 /* Ohne Fläche kein Innenabstand: Art.-Nr., Überschrift und „Position hinzufügen“ stehen in einer Flucht mit „Positionen“,
    die Punkte des Griffs wie das „+“ der leisen Knöpfe auf derselben Kante, die Mülleimer am rechten Rand der Karte (#355) */
 .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) { padding: 0; border-top: 0; }
-:is(.positionen-beleg-rahmen, .positionen) .line-header > :first-child:not(:empty, .line-number) { margin-left: calc((16px - var(--control-h)) / 2); margin-right: calc((24px - var(--control-h)) / 2); }
+:is(.positionen-beleg-rahmen, .positionen) .line-header > :first-child:not(:empty, .line-number) { margin-left: calc((16px - var(--control-height)) / 2); margin-right: calc((24px - var(--control-height)) / 2); }
 .line-row.with-discount .line-title { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr); align-items: start; }
 .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr) minmax(11em, 16em); }
 /* In den Spalten der Bezeichnungszeile: Das „+“ steht wie bei „Beschreibung ergänzen“ 8 px innerhalb der Kante der Bezeichnung */
@@ -1767,7 +1768,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Am Handy steht über dem Preis der kurze Name, damit er nicht umbricht und das Feld tiefer setzt */
 .field-label > .label-kurz, .positionen-beleg-rahmen[data-breite="handy"] .field-label > .label-lang { display: none; }
 .positionen-beleg-rahmen[data-breite="handy"] .field-label > .label-kurz { display: inline; }
-.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { line-height: var(--control-h); }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { line-height: var(--control-height); }
 /* Überschrift und Zwischensumme wie eine Position: oben die Linie mit dem Mülleimer am Ende, darunter Feld bzw. Summe.
    Die Zwischensumme steht rechtsbündig unter dem Betrag der Positionen; die Linie ist durchgezogen wie die der Position (#355) */
 .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
@@ -1776,7 +1777,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-row.line-group-head > .line-heading { grid-row: 2; grid-column: 1 / -1; }
 .positionen-beleg-rahmen .line-row.line-subtotal-row::before { content: ""; grid-row: 1; grid-column: 1; border-top: 1px solid var(--line-strong); }
 .positionen-beleg-rahmen .line-row.line-subtotal-row > .line-subtotal { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--betrag-einzug) 0 0; border-top: 0; }
-@media (pointer: fine) { .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { --control-h: 28px; } }
+@media (pointer: fine) { .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { --control-height: 28px; } }
 .positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { display: flex; flex-direction: column; align-items: flex-end; }
 /* Eine Position hat keine Fläche, die Linie mit ihrer Nummer trennt sie von der vorigen. Breit steht sie in einer Reihe;
    die Beschreibung reicht dort unter den Zahlen bis zum Betrag, wie auf dem Blatt, aber nicht unter die Knöpfe */
@@ -1789,7 +1790,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="schmal"] .line-zahlen { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1fr); }
 .positionen-beleg-rahmen[data-breite="schmal"] .line-row .line-zahlen > .line-net { grid-row: 2; grid-column: 1 / 5; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row .line-zahlen > .line-net { align-items: stretch; padding: 0; text-align: right; }
-.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-net-value { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: 8px; min-height: var(--control-h); }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-net-value { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: 8px; min-height: var(--control-height); }
 /* Schmal der Betrag als eine Zeile „Gesamt netto 760,00 €“ unter dem Rabatt */
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row .line-zahlen > .line-net { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 8px; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen > .line-net > .line-cell-label { margin: 0; }
@@ -1833,10 +1834,10 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Ohne ⋯ und Mülleimer endet die Linie mit den Feldern, auch mit Touch (pointer: coarse rückt sie sonst unter die Knöpfe) */
 .positionen-bestaetigt .line-header::after { margin-right: 0; }
 .positionen-bestaetigt .line-row > .line-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.positionen-bestaetigt .line-fest-name { display: flex; align-items: center; min-height: var(--control-h); font-weight: 500; overflow-wrap: anywhere; }
+.positionen-bestaetigt .line-fest-name { display: flex; align-items: center; min-height: var(--control-height); font-weight: 500; overflow-wrap: anywhere; }
 .positionen-bestaetigt .line-fest-detail { font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .positionen-bestaetigt .line-zahlen-lieferung { display: grid; grid-template-columns: 88px 88px 184px; gap: 8px 16px; align-items: start; }
-.positionen-bestaetigt .line-fest-zahl { display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: center; column-gap: 4px; min-height: var(--control-h); font-variant-numeric: tabular-nums; }
+.positionen-bestaetigt .line-fest-zahl { display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: center; column-gap: 4px; min-height: var(--control-height); font-variant-numeric: tabular-nums; }
 .positionen-bestaetigt .line-fest-zahl > span { white-space: nowrap; }
 .positionen-bestaetigt .line-fest-wert > .line-cell-label { text-align: right; }
 .positionen-bestaetigt .line-row > .line-unter-name { grid-column: 1 / -1; }
@@ -1870,9 +1871,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row.line-group-head .griff-platz { width: 40px; flex-shrink: 0; }
 .line-row.line-group-head > .line-heading { flex: 1; min-width: 0; }
 .line-row.line-subtotal-row { display: flex; align-items: center; gap: 8px; padding-top: 0; border-top: 0; }
-.line-row.line-subtotal-row > .line-subtotal { flex: 1; min-width: 0; padding-right: calc(var(--line-actions-w) - var(--control-h)); }
+.line-row.line-subtotal-row > .line-subtotal { flex: 1; min-width: 0; padding-right: calc(var(--line-actions-w) - var(--control-height)); }
 /* Mülleimer von Überschrift und Zwischensumme unter dem der Position, vor der Spalte des Menüs */
-.line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { margin-right: calc(var(--control-h) + 8px); }
+.line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { margin-right: calc(var(--control-height) + 8px); }
 /* In Rechnung und Angebot ist der Mülleimer der Position der letzte Knopf: alle Mülleimer am Ende der Zeile */
 .btn.griff { cursor: grab; touch-action: none; color: var(--muted); }
 /* Ein Block (Hauptposition mit Alternativen) hält zwischen seinen Zeilen denselben Abstand wie die Karte zwischen ihren */
@@ -1880,8 +1881,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .sortable-block.dragging .btn.griff { cursor: grabbing; }
 .line-row > :is(.format-field, .line-add) { grid-column: 1 / -1; }
-.line-row .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
-.line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
+.line-row .line-detail { min-height: var(--control-height); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
+.line-row input, .line-row select { min-height: var(--control-height); padding: 0 8px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
 .line-row input.num { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
 /* Gliederung (#2084): Überschrift als Feld über der Position, Hinweis und Zwischensumme darunter; der Betrag der
@@ -1937,7 +1938,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
    Fokus und Sperre folgen und gehen bei gleicher Spezifität vor (felder-fehler.spec.ts) */
 .field input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], .combobox input[aria-invalid="true"], .month-picker-trigger[aria-invalid="true"], .select-button[aria-invalid="true"], .line-row input[aria-invalid="true"], .line-row .line-detail[aria-invalid="true"], .zeilen-feld[aria-invalid="true"], .kz-row input[aria-invalid="true"] { border-color: var(--danger-ink); }
 /* Bei Feldern liegt der Fokusring auf dem eigenen Rahmen statt als zweiter Rahmen daneben, auch bei einem Fehler */
-.field input:focus-visible, select:focus-visible, textarea:focus-visible, .combobox input:focus-visible, .month-picker-trigger:focus-visible, .select-button:focus-visible, .line-row input:focus-visible, .line-row .line-detail:focus-visible, .zeilen-feld:focus-visible, .kz-row input:focus-visible, .select-button[aria-expanded="true"] { outline: 2px solid var(--focus); outline-offset: -1px; border-color: var(--focus); }
+.field input:focus-visible, select:focus-visible, textarea:focus-visible, .combobox input:focus-visible, .month-picker-trigger:focus-visible, .select-button:focus-visible, .line-row input:focus-visible, .line-row .line-detail:focus-visible, .zeilen-feld:focus-visible, .kz-row input:focus-visible, .select-button[aria-expanded="true"] { outline: 2px solid var(--focus-ring); outline-offset: -1px; border-color: var(--focus-ring); }
 /* Gesperrte Felder sehen gleich aus, gebucht, nur zum Lesen oder kurz beim Speichern (DESIGN.md › Felder). Nach den
    Grundregeln oben, die Schrift und Fläche fest setzen; ohne Deckkraft, damit der Wert lesbar bleibt (theme-kontrast.test.ts).
    Safari malt die Schrift gesperrter Felder mit -webkit-text-fill-color, Chromium dimmt Auswahllisten mit opacity */
@@ -2042,11 +2043,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .doc-preview { width: 100%; height: var(--viewer-height); min-height: 520px; border: 1px solid var(--line); border-radius: calc(var(--card-radius) * 2 / 3); background: var(--ground); }
 .doc-image { width: 100%; max-height: var(--viewer-height); object-fit: contain; border: 1px solid var(--line); border-radius: calc(var(--card-radius) * 2 / 3); background: var(--ground); }
 /* Oben ausgerichtet: Ein Fehler unter einem Feld verschiebt sonst die Felder daneben */
-.split-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px var(--control-h); gap: 8px; align-items: start; }
+.split-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px var(--control-height); gap: 8px; align-items: start; }
 .split-row > .btn-icon { margin-top: 26px; }
 .split-row select, .split-row input { width: 100%; min-width: 0; }
 /* Eingabefeld in einer Zeile ohne `Field` (Positionen und Summen des Belegs): Rahmen, Höhe und Fokus wie ein Feld */
-.zeilen-feld { width: 100%; min-width: 0; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
+.zeilen-feld { width: 100%; min-width: 0; min-height: var(--control-height); padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
 /* font: inherit oben setzt die Ziffern von .num zurück */
 .zeilen-feld.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Positionen eines Belegs (#1975, #355): wie in Rechnung und Angebot ohne Fläche, je Position eine Linie mit Griff, Nummer,
@@ -2096,13 +2097,13 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-anteil { position: relative; display: grid; gap: 8px; align-items: end; padding: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 96px; grid-template-areas: "name prozent betrag ende"; }
 .mit-kost .position-anteil { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 120px 96px; grid-template-areas: "name prozent prozent betrag ende"; }
 .position-anteil::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: var(--anteil-linie) solid var(--line-strong); }
-.anteil-name { grid-area: name; align-self: end; display: flex; flex-direction: column; justify-content: center; height: var(--control-h); padding-left: calc(8px + var(--anteil-linie) + 16px); }
+.anteil-name { grid-area: name; align-self: end; display: flex; flex-direction: column; justify-content: center; height: var(--control-height); padding-left: calc(8px + var(--anteil-linie) + 16px); }
 .anteil-name > .small { white-space: nowrap; }
 .anteil-mitte { grid-area: prozent; justify-self: end; width: 96px; }
 .anteil-betrag { grid-area: betrag; }
-.anteil-ende { grid-area: ende; display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: var(--control-h); padding-left: 12px; }
+.anteil-ende { grid-area: ende; display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: var(--control-height); padding-left: 12px; }
 .anteil-ende > .btn-icon { margin-left: auto; }
-@media (pointer: fine) { .anteil-ende > .btn-icon { --control-h: 28px; } }
+@media (pointer: fine) { .anteil-ende > .btn-icon { --control-height: 28px; } }
 .prozent-feld { position: relative; display: block; }
 .prozent-feld > input { width: 100%; padding-right: 28px; }
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -2114,8 +2115,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .positionen[data-breite="handy"] .position-anteil { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "name ende" "prozent betrag"; align-items: end; }
 .positionen[data-breite="handy"] .anteil-ende > .small { display: none; }
 /* Am Handy steht das Kreuz neben dem Namen: die erste Zeile „davon privat“ so hoch wie ein Feld, das Kreuz mittig dazu */
-.positionen[data-breite="handy"] .anteil-name { align-self: start; justify-content: flex-start; height: auto; min-height: var(--control-h); }
-.positionen[data-breite="handy"] .anteil-name > :first-child { line-height: var(--control-h); }
+.positionen[data-breite="handy"] .anteil-name { align-self: start; justify-content: flex-start; height: auto; min-height: var(--control-height); }
+.positionen[data-breite="handy"] .anteil-name > :first-child { line-height: var(--control-height); }
 .positionen[data-breite="handy"] .anteil-name > .small { margin-top: -8px; }
 .positionen[data-breite="handy"] .anteil-ende { align-self: start; }
 .positionen[data-breite="handy"] .anteil-mitte { justify-self: stretch; width: auto; padding-left: calc(8px + var(--anteil-linie) + 16px); }
@@ -2180,7 +2181,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .knopf-kategorie { font-weight: 500; }
 .positionen.positionen-handy .sortable-block + .sortable-block { margin-top: -4px; padding-top: 4px; border-top: 1px solid var(--line-soft); }
 .positionen-handy .position-meldungen { margin-left: 8px; }
-.positionen-handy.mit-griff .position-meldungen { margin-left: calc(var(--control-h) + 12px); }
+.positionen-handy.mit-griff .position-meldungen { margin-left: calc(var(--control-height) + 12px); }
 /* „Position hinzufügen“ über die ganze Breite, unter Griff und Knopf */
 .positionen-handy .positionen-neu { flex: 1 1 100%; }
 /* Formular-Blatt: Kopf mit Linie, ohne Kreuz; Griff und Titel nehmen die Geste an */
@@ -2314,11 +2315,11 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .summen-satz { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .summen-satz-wahl { width: 96px; }
 .summen-feld-mit-aktion { display: inline-flex; align-items: center; gap: 4px; }
-/* Mit Maus 28 px wie der Mülleimer der Positionen und das × am Privatanteil, mit Touch bleibt er 44 px groß (--control-h) */
-@media (pointer: fine) { .summen-feld-mit-aktion > .btn-icon { --control-h: 28px; } }
+/* Mit Maus 28 px wie der Mülleimer der Positionen und das × am Privatanteil, mit Touch bleibt er 44 px groß (--control-height) */
+@media (pointer: fine) { .summen-feld-mit-aktion > .btn-icon { --control-height: 28px; } }
 /* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer und seinen Abstand (4px) ein, damit alle Beträge
    bündig unter dem Kopf stehen */
-.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: calc(var(--control-h) + 4px); }
+.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: calc(var(--control-height) + 4px); }
 @media (pointer: fine) { .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 32px; } }
 .summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: var(--summen-einzug); }
 .summen-tabelle:has(.summen-ohne-position) thead th:last-child { padding-right: var(--summen-einzug); }
@@ -2417,7 +2418,7 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
 }
 .search-box { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font-size: 13px; color: var(--muted); min-width: 200px; }
-.search-box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.search-box:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .search-box input { border: 0; outline: none; font: inherit; font-size: 13px; color: var(--ink); background: transparent; width: 100%; }
 .tx-cols { grid-template-columns: 84px minmax(0, 1fr) 120px 170px; padding: 0 var(--card-pad); min-height: 60px; }
 /* Spaltenkopf als Schaltfläche: sortiert die Liste, der zweite Klick dreht die Richtung (#681) */
@@ -2457,7 +2458,7 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
    (theme-kontrast.test.ts). 1 px statt der 2 px des Fokusrings, damit eine Zeile mit Tastaturfokus woanders nicht gleich aussieht;
    `outline` verschiebt nichts im Layout. Steht die Tastatur auf der gewählten Zeile, gilt der Fokusring darunter. */
 .tx-row.selected { background: var(--accent-tint); outline: 1px solid var(--accent); outline-offset: -1px; }
-.tx-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tx-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .section-label { font-size: 13px; color: var(--muted); }
 .match-card { border: 1px solid var(--accent); background: var(--accent-tint); border-radius: calc(var(--card-radius) * 5 / 6); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--accent-ink); }
@@ -2542,7 +2543,7 @@ fieldset.card > legend + * { clear: both; }
 /* Gespeichertes PDF mit „PDF öffnen“ darunter (PdfVorschau, #2113): Der Rahmen lässt dem Knopf Platz im Fenster. Handy-Browser
    zeigen PDFs nicht eingebettet: dort nur der Knopf */
 .pdf-vorschau { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.pdf-vorschau > .pdf-frame { height: calc(var(--viewer-height) - var(--control-h) - 8px); }
+.pdf-vorschau > .pdf-frame { height: calc(var(--viewer-height) - var(--control-height) - 8px); }
 .pdf-open { align-self: flex-start; }
 @media (max-width: 720px) {
   .pdf-frame, iframe.doc-preview { display: none; }
@@ -2559,7 +2560,7 @@ fieldset.card > legend + * { clear: both; }
    Vorgaben selbst, geerbt käme nichts an. Knöpfe so groß wie .btn-sm (36 px, am Finger 44 px) mit Symbolen
    von 16 px, „/ 2“ gedämpft; 16 px Rand um die Seiten */
 .beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) {
-  --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--focus); --pdf-viewer-page-shadow: var(--paper-shadow);
+  --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--focus-ring); --pdf-viewer-page-shadow: var(--paper-shadow);
   --pdf-viewer-muted: var(--muted); --pdf-viewer-button-size: 36px; --pdf-viewer-icon-size: 16px; --pdf-viewer-gap: 16px; }
 @media (pointer: coarse) { .beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) { --pdf-viewer-button-size: 44px; } }
 .preview-pane-file > .beleg-ansicht, .preview-dialog-body > .beleg-ansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
@@ -2665,24 +2666,24 @@ button.fund-eintrag { cursor: pointer; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-top: -8px; }
 .tab { display: inline-flex; align-items: center; min-height: 42px; padding: 0 14px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .tab:hover { color: var(--ink); }
-.tab.active { color: var(--ink); border-bottom-color: var(--focus); }
+.tab.active { color: var(--ink); border-bottom-color: var(--tab-indicator); }
 /* Am Handy füllen die Reiter ihre Zeile */
 @media (max-width: 520px) {
   .tabs { gap: 0; }
   .tab { flex: 1 1 auto; justify-content: center; padding: 0 4px; font-size: 13px; }
 }
-.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--small-radius); }
+.tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--small-radius); }
 
 /* Dateiauswahl: der Knopf sieht aus wie .btn, Text daneben senkrecht mittig */
 /* position: relative hält das versteckte <input type="file"> beim Knopf: Beim Fokus scrollt sonst der nächste positionierte Vorfahr, im Dialog der Dialog selbst */
-.file-picker { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--control-h); padding: 4px 6px; border: 1px dashed var(--line-strong); border-radius: var(--control-radius); background: var(--surface); cursor: pointer; }
+.file-picker { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--control-height); padding: 4px 6px; border: 1px dashed var(--line-strong); border-radius: var(--control-radius); background: var(--surface); cursor: pointer; }
 .file-picker .btn { flex-shrink: 0; white-space: nowrap; }
 .file-picker:hover .btn { border-color: var(--muted); }
 /* Fehler wie an jedem Feld: Das Eingabefeld ist unsichtbar, die Fläche zeigt ihn */
 .file-picker:has(input[aria-invalid="true"]) { border-style: solid; border-color: var(--danger-ink); }
 .file-picker:has(input:disabled) { cursor: default; opacity: 0.6; }
 .file-picker:has(input:disabled) .btn { border-color: var(--line-strong); }
-.file-picker input:focus-visible + .btn { outline: 2px solid var(--focus); outline-offset: 2px; }
+.file-picker input:focus-visible + .btn { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .file-picker-name { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 @media (max-width: 720px) {
@@ -2768,7 +2769,7 @@ summary { cursor: pointer; min-height: 24px; }
 .confirm-dialog-facts .confirm-dialog-fact-strong { font-weight: 600; }
 .confirm-dialog-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--line); }
 /* Sichtbar auch nach einem Mausklick auf den Auslöser: Der Rahmen zeigt, dass Enter abbricht */
-.confirm-dialog-actions .btn:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.confirm-dialog-actions .btn:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* Am Handy ein Blatt von unten (#404): die Knöpfe voll breit in Daumennähe, die Aktion über Abbrechen */
 @media (max-width: 640px) {
   .confirm-dialog { width: 100%; max-width: none; margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; }
@@ -2834,7 +2835,7 @@ summary { cursor: pointer; min-height: 24px; }
 .segmented .btn:hover, .segmented .btn:focus-visible { position: relative; z-index: 2; }
 /* Jahr und Zeitraum der Seite im Seitenkopf (`Zeitraumwahl`, DESIGN.md › Seitenkopf); am Handy beim Seitenkopf */
 .zeitraum-wahl { display: flex; align-items: center; gap: 4px; }
-.zeitraum-wahl-leer { flex: none; width: var(--control-h); }
+.zeitraum-wahl-leer { flex: none; width: var(--control-height); }
 /* Schmales Handy: Monat bzw. Zeitraum und Jahr passen neben den Pfeilen nur mit weniger Innenabstand ganz hinein, bei 320 px
    auch mit 44px-Pfeilen und der größeren Schrift am Touchgerät. Die Pfeile rücken dafür ohne Abstand an die Auswahl, ihre
    Fläche hat das Symbol ohnehin in der Mitte */
@@ -2859,7 +2860,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .kaestchen-liste .checkbox { color: var(--ink); }
 
 /* Segmented aus Links (`StandSchalter`): gewählt ist der mit aria-current; im Seitenkopf so hoch wie die Knöpfe daneben */
-.page-head .segmented .btn { min-height: var(--control-h); }
+.page-head .segmented .btn { min-height: var(--control-height); }
 .segmented .btn[aria-current="page"],
 .segmented .btn[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 /* Die anderen Ansichten einer Seite (`.ansichten`, Auswertungen: BWA, Kostenstellen, Liquidität) stehen verbunden wie der
@@ -2870,13 +2871,13 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 }
 .color-swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .color-swatch { width: 100%; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: var(--control-radius); background: none; cursor: pointer; }
-.color-swatch:focus-visible { outline: 2px solid var(--focus); }
+.color-swatch:focus-visible { outline: 2px solid var(--focus-ring); }
 .color-swatch > span { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; outline: 2px solid transparent; outline-offset: 2px; box-shadow: inset 0 0 0 1px var(--muted); }
 .color-swatch[aria-pressed="true"] > span, .color-swatch[data-active] > span { outline-color: var(--ink); }
 .color-swatch-custom { position: relative; cursor: pointer; }
 .color-swatch-custom > span { background: conic-gradient(#e53935, #fb8c00, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935); }
 .color-swatch-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
-.color-swatch-custom:has(input:focus-visible) { outline: 2px solid var(--focus); }
+.color-swatch-custom:has(input:focus-visible) { outline: 2px solid var(--focus-ring); }
 .color-swatch-dot { display: block; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; }
 .layouts-je-beleg > summary { display: flex; align-items: center; gap: 4px; min-height: 44px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 500; }
 .layouts-je-beleg > summary::-webkit-details-marker { display: none; }
@@ -2986,7 +2987,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .format-bar { position: absolute; z-index: 21; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: calc(var(--control-radius) * 0.75); background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); }
 .format-bar button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; padding: 0; border: 0; border-radius: var(--small-radius); background: transparent; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
 .format-bar button:hover { background: var(--line); }
-.format-bar button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.format-bar button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .format-status { display: block; margin-top: 4px; font-size: 12px; color: var(--danger-ink); }
 .footer-columns { display: grid; gap: 10px; }
 .footer-columns textarea { min-width: 0; font-size: 12px; line-height: 1.5; resize: vertical; }
@@ -3024,7 +3025,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .cmd-field { flex: 1; min-width: 0; position: relative; }
 .cmd-field > svg { position: absolute; inset-inline-start: 12px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
 .cmd-field input { width: 100%; padding-inline-start: 40px; }
-.cmd-field input:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: var(--focus); }
+.cmd-field input:focus { outline: 2px solid var(--focus-ring); outline-offset: -1px; border-color: var(--focus-ring); }
 .cmd-head .cmd-close { display: none; }
 .cmd-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 16px; }
 .cmd-group + .cmd-group { margin-top: 8px; }
@@ -3123,8 +3124,8 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 
 /* Ohne angehakten Monat setzt `fokusAufFehler` den Fokus in das erste Kästchen (felder-pruefen.ts); der Fokus kommt dann
    vom Mausklick, dort greift `:focus-visible` der Feldregel nicht, deshalb `:focus` (#3059, DESIGN.md › Felder) */
-.monats-haken input:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: var(--focus); }
-/* `.field input` setzt jedem Eingabefeld `min-height: var(--control-h)` (40px); am Kästchen zöge das die Kontur um einen
+.monats-haken input:focus { outline: 2px solid var(--focus-ring); outline-offset: -1px; border-color: var(--focus-ring); }
+/* `.field input` setzt jedem Eingabefeld `min-height: var(--control-height)` (40px); am Kästchen zöge das die Kontur um einen
    13 × 40 px hohen Kasten statt um das 13 × 13 px große Kästchen. Die Höhe sitzt deshalb am Label, das die Klickfläche
    trägt, und das Kästchen fällt auf seine eigene Größe zurück (#3059) */
 .monats-haken input { min-height: 0; }
@@ -3133,14 +3134,14 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--control-h);
+  min-height: var(--control-height);
   font-size: 0.9rem;
 }
 
 /* Karte, die eingeklappt beginnt, mit Erklärung als Toggletip neben der Überschrift (EinklappKarte.tsx) */
 .einklapp-karte-kopf { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin: -8px 0; }
 .einklapp-karte-kopf > h2 { margin: 0; }
-.einklapp-karte-knopf { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-h); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.einklapp-karte-knopf { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-height); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .einklapp-karte-knopf > svg { color: var(--muted); }
 .einklapp-karte-kurz { margin-left: auto; }
 .einklapp-karte-inhalt { display: flex; flex-direction: column; gap: 12px; }
