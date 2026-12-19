@@ -1,8 +1,11 @@
 {
-  "quelle": "CI-Läufe 50453544440, 50397381070 (https://github.com/Speicherstadt/haben/actions); rechnungen-abrechnung, -speichern und -editor anteilig nach den Tests des früheren rechnungen-abrechnung in 50453544440",
+  "quelle": "CI-Läufe 50453544440, 50397381070 (https://github.com/Speicherstadt/haben/actions); rechnungen-abrechnung, -speichern und -editor anteilig nach den Tests des früheren rechnungen-abrechnung in 50453544440; ablauf und seine Abschnitte anteilig nach den Tests eines lokalen Laufs",
   "projekte": {
     "ablage": { "arbeit": 81.3, "spanne": 81.6 },
-    "ablauf": { "arbeit": 129.9, "spanne": 135.7 },
+    "ablauf": { "arbeit": 77.4, "spanne": 80.8 },
+    "ablauf-dauerbeleg": { "arbeit": 11.4, "spanne": 12.0 },
+    "ablauf-kette": { "arbeit": 22.7, "spanne": 23.7 },
+    "ablauf-umzug": { "arbeit": 18.4, "spanne": 19.2 },
     "abschlusskontrollen": { "arbeit": 25.2, "spanne": 25.2 },
     "accountable-ohne-beleg": { "arbeit": 3.1, "spanne": 3.3 },
     "amazon-abruf": { "arbeit": 72.2, "spanne": 72.9 },
