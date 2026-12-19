@@ -226,7 +226,11 @@ export function KapgAngaben({ data }: { data: Data }) {
             )}
           </Field>
           {/* Das Einlagekonto steht zum Schluss des Wirtschaftsjahres (§ 27 Abs. 1 Satz 2, Abs. 2 KStG) */}
-          <Field label={`Einlagekonto ${stichtagText(data.year - 1, beginnMonat)}`} hint="Steuerliches Einlagekonto, meist 0" error={pruefung.error("einlagekonto")}>
+          <Field
+            label={`Einlagekonto ${stichtagText(data.year - 1, beginnMonat)}`}
+            hint="Steuerliches Einlagekonto, meist 0"
+            error={pruefung.error("einlagekonto")}
+          >
             {(control) => <input {...control} inputMode="decimal" value={einlagekonto} onChange={(e) => setEinlagekonto(e.target.value)} />}
           </Field>
           <Field label="Lizenzen nach § 50a EStG" hint="An beschränkt Steuerpflichtige" error={pruefung.error("rechte")}>

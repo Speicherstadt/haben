@@ -23,9 +23,7 @@ const html = (state: FilingState | null, warnings: number, hints: number) => {
 };
 /** Der sichtbare Status im Kopf: Text ohne Markup; als Knopf, wenn es etwas zu zeigen gibt */
 const status = (markup: string) => {
-  const head = markup
-    .slice(markup.indexOf("</h2>"), markup.indexOf('<p class="tax-return-result"'))
-    .replace(/<span class="visually-hidden">.*?<\/span>/g, "");
+  const head = markup.slice(markup.indexOf("</h2>"), markup.indexOf('<p class="tax-return-result"')).replace(/<span class="visually-hidden">.*?<\/span>/g, "");
   const button = /<button.*?<\/button>/.exec(head)?.[0];
   return {
     button: button !== undefined,
