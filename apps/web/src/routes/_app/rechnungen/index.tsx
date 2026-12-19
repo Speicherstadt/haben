@@ -54,14 +54,14 @@ const ladeTextTreffer = (suche: string) => getInvoiceTextHits({ data: { suche } 
 type Zeile = Awaited<ReturnType<typeof getInvoices>>[number];
 
 /**
- * Menü ⋯ einer Zeile: Öffnen, Duplizieren nur wo die Rechnung selbst „Kopieren“ anbietet (useInvoiceCopy), Entwurf löschen;
+ * Menü ⋯ einer Zeile: Öffnen, Kopieren nur wo die Rechnung selbst „Kopieren“ anbietet (useInvoiceCopy), Entwurf löschen;
  * ohne Aktion (null) fehlt der Punkt
  */
 function rechnungMenue(invoice: Zeile, duplizieren: ((id: string) => void) | null, loeschen: ((invoice: Zeile) => void) | null): ActionMenuItem[] {
   return [
     { key: "open", label: invoice.number ? "Öffnen" : "Entwurf öffnen", icon: "invoice", href: `/rechnungen/${invoice.id}` },
     ...(duplizieren && invoice.kind === "rechnung" && invoice.variant === null
-      ? [{ key: "duplicate", label: "Duplizieren", icon: "copy" as const, onSelect: () => duplizieren(invoice.id) }]
+      ? [{ key: "duplicate", label: "Kopieren", icon: "plus" as const, onSelect: () => duplizieren(invoice.id) }]
       : []),
     ...(loeschen && !invoice.number ? [entwurfLoeschenPunkt(() => loeschen(invoice))] : []),
   ];

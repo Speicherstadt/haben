@@ -87,7 +87,7 @@ test.afterAll(async ({ browser }) => {
   }
 });
 
-test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffnen, Duplizieren und axe", async ({ page }) => {
+test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffnen, Kopieren und axe", async ({ page }) => {
   await gehe(page, "/rechnungen");
   const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
   await expect(zeile).toBeVisible();
@@ -118,11 +118,11 @@ test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffne
   await zeile.getByRole("menuitem", { name: "Öffnen" }).click();
   await page.waitForURL(new RegExp(`${detailHref}$`));
 
-  // ⋯ → Duplizieren legt einen neuen Entwurf an; danach über das Listen-Menü wieder löschen (Abbrechen + Bestätigen)
+  // ⋯ → Kopieren legt einen neuen Entwurf an; danach über das Listen-Menü wieder löschen (Abbrechen + Bestätigen)
   await gehe(page, "/rechnungen");
   await zeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
   await expect(zeile.getByRole("menuitem", { name: "Entwurf löschen" })).toHaveCount(0);
-  await zeile.getByRole("menuitem", { name: "Duplizieren" }).click();
+  await zeile.getByRole("menuitem", { name: "Kopieren" }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   expect(page.url()).not.toContain(detailHref!);
   const draftId = page.url().split("/").at(-1)!;
@@ -162,7 +162,7 @@ test("Rechnungsliste bündelt Schnellaktionen am Handy im ⋯-Menü ohne Überla
   expect(ueberlauf).toBe(false);
 });
 
-test("Angebotsliste: PDF-Download, Drucken und Duplizieren mit Aufräumen", async ({ page }) => {
+test("Angebotsliste: PDF-Download, Drucken und Kopieren mit Aufräumen", async ({ page }) => {
   await gehe(page, "/angebote");
   const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
   await expect(zeile).toBeVisible();
@@ -172,7 +172,7 @@ test("Angebotsliste: PDF-Download, Drucken und Duplizieren mit Aufräumen", asyn
   const detailHref = await zeile.locator("a.table-row").getAttribute("href");
   await zeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
   await expect(zeile.getByRole("menuitem", { name: "Entwurf löschen" })).toHaveCount(0);
-  await zeile.getByRole("menuitem", { name: "Duplizieren" }).click();
+  await zeile.getByRole("menuitem", { name: "Kopieren" }).click();
   await page.waitForURL(/\/angebote\/[0-9a-f-]{36}$/);
   expect(page.url()).not.toContain(detailHref!);
   const draftId = page.url().split("/").at(-1)!;

@@ -9,7 +9,7 @@ description: >-
 
 Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Die Suche bleibt beim Neuladen und Teilen der Adresse erhalten.
 
-Wie in der [Rechnungsliste](rechnungen.md#rechnungsliste-und-status) stehen rechts in jeder Zeile **PDF herunterladen**, **Drucken** und das Menü `⋯` mit **Duplizieren** und, bei Entwürfen, **Entwurf löschen**. Auftragsbestätigungen und festgeschriebene Lieferscheine haben PDF und Drucken ebenso.
+Wie in der [Rechnungsliste](rechnungen.md#rechnungsliste-und-status) stehen rechts in jeder Zeile **PDF herunterladen**, **Drucken** und das Menü `⋯` mit **Kopieren** und, bei Entwürfen, **Entwurf löschen**. Auftragsbestätigungen und festgeschriebene Lieferscheine haben PDF und Drucken ebenso.
 
 ## Angebot schreiben
 

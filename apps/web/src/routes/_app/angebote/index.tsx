@@ -28,11 +28,11 @@ export const Route = createFileRoute("/_app/angebote/")({
 
 const ladeTextTreffer = (suche: string) => getQuoteTextHits({ data: { suche } });
 
-/** Menü ⋯ eines eigenen Angebots: Öffnen, Duplizieren und beim Entwurf „Entwurf löschen“ */
+/** Menü ⋯ eines eigenen Angebots: Öffnen, Kopieren und beim Entwurf „Entwurf löschen“ */
 function angebotMenue(quote: { id: string; number: string | null }, duplizieren: () => void, loeschen: () => void): ActionMenuItem[] {
   return [
     { key: "open", label: quote.number ? "Öffnen" : "Entwurf öffnen", icon: "quote", href: `/angebote/${quote.id}` },
-    { key: "duplicate", label: "Duplizieren", icon: "copy", onSelect: duplizieren },
+    { key: "duplicate", label: "Kopieren", icon: "plus", onSelect: duplizieren },
     ...(quote.number ? [] : [entwurfLoeschenPunkt(loeschen)]),
   ];
 }
