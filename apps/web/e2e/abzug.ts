@@ -6,7 +6,7 @@ import type { BrowserContext } from "@playwright/test";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
-import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
+import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer, specDatei } from "./durchlaeufe.ts";
 
 /**
  * Abzug einer Einrichtung (#1742): die Datenbank als Vorlage daneben (CREATE DATABASE … TEMPLATE), dazu die Belegdateien
@@ -29,7 +29,7 @@ function fingerabdruck(durchlauf: Durchlauf): string {
     .filter((name) => name.endsWith(".sql"))
     .sort())
     hash.update(readFileSync(drizzle + datei));
-  for (const datei of [`${durchlauf}.spec.ts`, "einrichtung.ts", "daten.ts", "abzug.ts"]) hash.update(readFileSync(new URL(datei, import.meta.url)));
+  for (const datei of [specDatei(durchlauf), "einrichtung.ts", "daten.ts", "abzug.ts"]) hash.update(readFileSync(new URL(datei, import.meta.url)));
   hash.update(currentDay());
   return hash.digest("hex");
 }
