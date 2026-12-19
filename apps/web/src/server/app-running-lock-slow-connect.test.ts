@@ -1,7 +1,7 @@
 import net, { type Server, type Socket } from "node:net";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { appLockPid, slowHandshakeProxy, viaProxy } from "./test-app-lock.ts";
+import { appLockPid, lockQueryDroppingProxy, slowHandshakeProxy, viaProxy } from "./test-app-lock.ts";
 import { setupTestDb, testDatabaseUrl } from "./test-db.ts";
 
 const target = vi.hoisted(() => ({ url: "" }));
@@ -33,11 +33,12 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
 
   it("nimmt die Sperre beim Start, auch wenn der Aufbau länger als zwei Sekunden dauert", async () => {
     const { holdAppRunningLock } = await import("./sso-mode.ts");
-    const release = await holdAppRunningLock();
+    const lock = holdAppRunningLock();
     try {
+      await lock.held;
       expect(await appLockPid(database)).not.toBeNull();
     } finally {
-      await release();
+      await lock.release();
     }
   }, 15_000);
 
@@ -45,14 +46,15 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
   it("nimmt sie nach einem Abbruch auch bei langsamem Aufbau neu", async () => {
     const { holdAppRunningLock } = await import("./sso-mode.ts");
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const release = await holdAppRunningLock();
+    const lock = holdAppRunningLock();
     try {
+      await lock.held;
       const before = await appLockPid(database);
       expect(before).not.toBeNull();
       await database`select pg_terminate_backend(${before})`;
       await expect.poll(() => appLockPid(database), { timeout: 10_000, interval: 250 }).toSatisfy((pid: number | null) => pid !== null && pid !== before);
     } finally {
-      await release();
+      await lock.release();
     }
   }, 20_000);
 
@@ -62,7 +64,8 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
   it("beendet beim Herunterfahren auch einen Versuch, dessen TCP-Verbindung nicht zustande kommt", async () => {
     const { holdAppRunningLock } = await import("./sso-mode.ts");
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const release = await holdAppRunningLock();
+    const lock = holdAppRunningLock();
+    await lock.held;
     const hanging: net.Socket[] = [];
     // postgres.js baut seine Verbindungen mit net.connect auf; ein Socket ohne Ziel verbindet nie und meldet keinen Fehler
     vi.spyOn(net, "connect").mockImplementation((() => {
@@ -74,11 +77,32 @@ describe.skipIf(!testDatabaseUrl)("App-Sperre bei langsamem Aufbau der Verbindun
     try {
       await database`select pg_terminate_backend(${await appLockPid(database)})`;
       await expect.poll(() => hanging.length, { timeout: 5_000, interval: 50 }).toBeGreaterThan(0);
-      await release();
+      await lock.release();
       stopped = true;
       await expect.poll(() => hanging.every((socket) => socket.destroyed), { timeout: 1_000, interval: 50 }).toBe(true);
     } finally {
-      if (!stopped) await release();
+      if (!stopped) await lock.release();
+    }
+  }, 20_000);
+
+  // Ist die Abfrage der Sperre beim Herunterfahren noch unterwegs, trifft sie der Abbruch nicht; ihre Antwort käme erst mit
+  // dem Ende eines Befehls, der die Sperre exklusiv hält. Darauf wartet das Herunterfahren nicht (#3433).
+  it("gibt beim Herunterfahren einen Erwerb sofort auf, dessen Abfrage noch unterwegs ist", async () => {
+    const dropped = { lockQuery: false };
+    const dropping = await lockQueryDroppingProxy(new URL(testDatabaseUrl!), sockets, () => (dropped.lockQuery = true));
+    target.url = viaProxy(testDatabaseUrl!, dropping);
+    const { holdAppRunningLock } = await import("./sso-mode.ts");
+    const lock = holdAppRunningLock();
+    try {
+      await expect.poll(() => dropped.lockQuery, { timeout: 5_000 }).toBe(true);
+      const start = Date.now();
+      await lock.release();
+      expect(Date.now() - start).toBeLessThan(1_000);
+      await expect(lock.held).rejects.toThrow();
+    } finally {
+      await lock.release();
+      target.url = viaProxy(testDatabaseUrl!, proxy);
+      await new Promise((r) => dropping.close(r));
     }
   }, 20_000);
 });

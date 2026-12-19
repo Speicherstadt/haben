@@ -14,7 +14,8 @@ import { runDueExchangeRates } from "./modules/stammdaten/index.ts";
 import { runDueFristenMails, runDuePostfachFetch } from "./modules/finanzamt/index.ts";
 import { runDueAmazonAbruf } from "./modules/amazon/index.ts";
 import { mindestbestandHinweis } from "./modules/liquiditaet/index.ts";
-import { applyPublishedRatesToDrafts, runDueBaseRate, runDueRecurring } from "./modules/rechnungen/index.ts";
+import { applyPublishedRatesToDrafts, bezahltMelden, runDueBaseRate, runDueRecurring } from "./modules/rechnungen/index.ts";
+import { aufraeumen, zustellerStarten } from "./modules/webhooks/index.ts";
 import { runDueEtsySyncs } from "./modules/etsy/index.ts";
 import { runDueStoreSyncs } from "./modules/stores/index.ts";
 import { runDueFreigaben, runDueUstIdPruefung } from "./modules/umsatzsteuer/index.ts";
@@ -258,6 +259,15 @@ const JOBS: ScheduledJob[] = [
     },
   },
   {
+    task: "webhook_cleanup",
+    label: "Protokoll der Webhooks",
+    run: async () => {
+      const geloescht = await aufraeumen();
+      if (geloescht > 0) console.log(`Protokoll der Webhooks: ${geloescht} alte Zustellungen gelöscht`);
+      return true;
+    },
+  },
+  {
     // Zuletzt: Ein Nachholabruf kann bis zu 30 Minuten dauern und soll die übrigen Jobs nicht aufhalten
     task: "amazon_reports",
     label: "Amazon-Abrechnungen",
@@ -337,4 +347,6 @@ export function startScheduler(): void {
   state.__habenScheduler = true;
   setTimeout(() => void runScheduledJobs(), 30_000).unref();
   setInterval(() => void runScheduledJobs(), HOUR).unref();
+  // Webhooks in eigenem Takt (15 Sekunden), damit ein langsamer Empfänger die Buchhaltungsjobs nicht aufhält
+  zustellerStarten(bezahltMelden);
 }

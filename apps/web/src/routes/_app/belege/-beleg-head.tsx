@@ -6,8 +6,9 @@ import { type DocumentPreview, PreviewButton } from "../../../components/Documen
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import { alsVorlageAnlegenMoeglich, buchenHinweis, istVorlagegrundlage } from "../../../lib/belegliste.ts";
+import { alsVorlageAnlegenMoeglich, istVorlagegrundlage, VORLAGE_NEU_AUSLESEN_TEXT } from "../../../lib/belegliste.ts";
 import { useKuerzelText } from "../../../lib/tastatur.ts";
+import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { BUCHEN_KUERZEL } from "../../../lib/tastenkuerzel.ts";
 import type { BelegFormApi } from "./-beleg-aktionen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -70,15 +71,12 @@ export function BelegHead({
             <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
               Speichern
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={gesperrt || vorlage}
-              title={buchenHinweis(data.zustand) ?? bookTitle}
-              onClick={() => headState.api.current?.book()}
-            >
-              Buchen
-            </button>
+            {/* Eine Vorlagegrundlage wird nie selbst gebucht (#3298, #3386): Der Knopf fehlt ganz, statt gesperrt dazustehen */}
+            {!vorlage && (
+              <button type="button" className="btn btn-primary" disabled={gesperrt} title={bookTitle} onClick={() => headState.api.current?.book()}>
+                Buchen
+              </button>
+            )}
           </>
         )}
         <BelegMenu data={data} headState={headState} />
@@ -113,15 +111,11 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
           <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
             Speichern
           </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={gesperrt || vorlage}
-            title={buchenHinweis(data.zustand) ?? undefined}
-            onClick={() => headState.api.current?.book()}
-          >
-            Buchen
-          </button>
+          {!vorlage && (
+            <button type="button" className="btn btn-primary" disabled={gesperrt} onClick={() => headState.api.current?.book()}>
+              Buchen
+            </button>
+          )}
         </>
       )}
     </ActionBar>
@@ -131,19 +125,26 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
 /** `⋯` mit allem Seltenen: Anlage, Original, Duplizieren, neu Auslesen und Löschen */
 function BelegMenu({ data, headState }: { data: Detail; headState: BelegHeadState }) {
   const navigate = useNavigate();
+  const dauerbelege = useBereichAktiv("/dauerbelege");
   return (
     <MoreActionsMenu
       items={belegMenuItems(
         data,
         headState,
         (id) => void navigate({ to: "/anlagen/$id", params: { id } }),
-        (id) => void navigate({ to: "/dauerbelege/neu", search: { beleg: id } }),
+        dauerbelege ? (id) => void navigate({ to: "/dauerbelege/neu", search: { beleg: id } }) : null,
       )}
     />
   );
 }
 
-export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlage: (id: string) => void, zurVorlage: (id: string) => void): ActionMenuItem[] {
+/** `zurVorlage` null: Dauerbelege unter Einstellungen › Bereiche ausgeblendet, dann fehlt „Als Vorlage anlegen“ */
+export function belegMenuItems(
+  data: Detail,
+  headState: BelegHeadState,
+  zurAnlage: (id: string) => void,
+  zurVorlage: ((id: string) => void) | null,
+): ActionMenuItem[] {
   const { document: doc, assetId, aiAvailable } = data;
   const offen = istOffen(data, headState.inhaber);
   const gesperrt = headState.busy || laeuft(doc);
@@ -160,7 +161,9 @@ export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlag
     ...(headState.inhaber && !laeuft(doc)
       ? [{ key: "duplizieren", label: "Beleg duplizieren", disabled: headState.duplizieren.busy, onSelect: headState.duplizieren.waehlen }]
       : []),
-    ...(headState.inhaber && alsVorlageAnlegenMoeglich(doc, { angekuendigterAbschlag: data.angekuendigterAbschlag, keinBeleg: data.keinBeleg }, data.vorlagen)
+    ...(zurVorlage &&
+    headState.inhaber &&
+    alsVorlageAnlegenMoeglich(doc, { angekuendigterAbschlag: data.angekuendigterAbschlag, keinBeleg: data.keinBeleg }, data.vorlagen)
       ? [{ key: "vorlage", label: "Als Vorlage anlegen", disabled: gesperrt, onSelect: () => zurVorlage(doc.id) }]
       : []),
     ...(headState.inhaber && original && !doc.abgelegtAm && !data.inVorlage
@@ -169,7 +172,17 @@ export function belegMenuItems(data: Detail, headState: BelegHeadState, zurAnlag
     ...(headState.inhaber && data.zustand === "abgelegt"
       ? [{ key: "zuruecknehmen", label: "Ablegen rückgängig", disabled: gesperrt, onSelect: () => headState.api.current?.ablegenZuruecknehmen() }]
       : []),
-    ...(offen && auslesbar ? [{ key: "ki", label: "Mit KI neu auslesen", disabled: gesperrt, onSelect: () => headState.api.current?.reextract() }] : []),
+    ...(offen && auslesbar
+      ? [
+          {
+            key: "ki",
+            label: "Mit KI neu auslesen",
+            disabled: gesperrt || vorlage,
+            hinweis: vorlage ? VORLAGE_NEU_AUSLESEN_TEXT : undefined,
+            onSelect: () => headState.api.current?.reextract(),
+          },
+        ]
+      : []),
     ...(offen
       ? [
           {

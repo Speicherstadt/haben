@@ -75,6 +75,36 @@ function ReportsPage() {
   return bericht && <BerichtSeite bericht={bericht} />;
 }
 
+/** Die anderen Ansichten der Auswertungen als verbundene Gruppe, nicht gleichrangig neben der Zeitraumgruppe (#2276) */
+function AnsichtenLinks({ year, sphaeren, betriebe }: { year: number; sphaeren: boolean; betriebe: boolean }) {
+  return (
+    <div className="segmented ansichten" role="group" aria-label="Weitere Auswertungen">
+      <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
+        BWA
+      </Link>
+      <Link className="btn" to="/auswertungen" search={{ jahr: year, kostenstellen: "ja" }}>
+        Kostenstellen
+      </Link>
+      {sphaeren && (
+        <Link className="btn" to="/auswertungen" search={{ jahr: year, sphaeren: "ja" }}>
+          Sphären
+        </Link>
+      )}
+      {betriebe && (
+        <Link className="btn" to="/auswertungen" search={{ jahr: year, betriebe: "ja" }}>
+          Betriebe
+        </Link>
+      )}
+      <Link className="btn" to="/auswertungen/kunden" search={{ jahr: year }}>
+        Kunden
+      </Link>
+      <Link className="btn" to="/auswertungen/liquiditaet">
+        Liquidität
+      </Link>
+    </div>
+  );
+}
+
 function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getReports>> }) {
   const { euer, open, years, stand, stichtag, versteuerung, gesamtumsatz } = bericht;
   // GmbH und UG bilanzieren (§ 238 HGB): Die Zahlen nach Zahlung sind dort keine EÜR, den Gewinn zeigt der Jahresabschluss
@@ -126,31 +156,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
             />
           </Zeitraumwahl>
           {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} ende={stichtagText(year, wirtschaftsjahrBeginn)} />}
-          {/* Die anderen Ansichten der Auswertungen stehen als verbundene Gruppe, nicht gleichrangig neben der Zeitraumgruppe (#2276) */}
-          <div className="segmented ansichten" role="group" aria-label="Weitere Auswertungen">
-            <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
-              BWA
-            </Link>
-            <Link className="btn" to="/auswertungen" search={{ jahr: year, kostenstellen: "ja" }}>
-              Kostenstellen
-            </Link>
-            {bericht.sphaeren && (
-              <Link className="btn" to="/auswertungen" search={{ jahr: year, sphaeren: "ja" }}>
-                Sphären
-              </Link>
-            )}
-            {bericht.betriebe && (
-              <Link className="btn" to="/auswertungen" search={{ jahr: year, betriebe: "ja" }}>
-                Betriebe
-              </Link>
-            )}
-            <Link className="btn" to="/auswertungen/kunden" search={{ jahr: year }}>
-              Kunden
-            </Link>
-            <Link className="btn" to="/auswertungen/liquiditaet">
-              Liquidität
-            </Link>
-          </div>
+          <AnsichtenLinks year={year} sphaeren={Boolean(bericht.sphaeren)} betriebe={Boolean(bericht.betriebe)} />
           {!bilanz && (
             <a className="btn btn-primary" href={`/api/auswertungen/${year}`} download>
               EÜR als CSV

@@ -1,21 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { createServer } from "node:net";
-import { starteEigenenServer, warteAufServer } from "./eigener-server.ts";
+import { freierPort, starteEigenenServer, warteAufServer } from "./eigener-server.ts";
 
 /*
  * Endet ein selbst gestarteter Server (beenden.spec.ts, langsame-anfrage.spec.ts), bevor er antwortet, sagt der Test
  * das sofort und mit dem Grund. Vorher meldete er nach 30 Sekunden nur „nicht erreichbar“ (#3429).
  */
-
-/** Ein Port, auf dem gerade niemand lauscht */
-async function freierPort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const adresse = server.address();
-  await new Promise((resolve) => server.close(resolve));
-  if (!adresse || typeof adresse === "string") throw new Error("kein Port");
-  return adresse.port;
-}
 
 test("ein Server, der sich beim Start beendet, scheitert sofort mit Exit-Code und Ausgabe (#3429)", async () => {
   const port = await freierPort();

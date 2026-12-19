@@ -313,6 +313,7 @@ In Kopftext, Überschriften, Bezeichnung und Beschreibung der Positionen und Fu�
 Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {jahr}“ wird zu „Wartung November 2026“. **Nächste Rechnung** neben dem Formular, in schmaleren Fenstern darunter, zeigt sie mit ihrem Leistungszeitraum.
 
 - Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
+- Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt.
 - Scheitert das Festschreiben, etwa weil die IBAN fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
@@ -344,16 +345,17 @@ Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen 
 - **PDF herunterladen** liefert `<Belegart>-<Nummer>.pdf`, etwa `Rechnung-RE-2026-0034.pdf`; **XML herunterladen** `<Belegart>-<Nummer>-cii.xml` bzw. `-ubl.xml`. Beide sind genau die Dateien vom Festschreiben.
 - Die Karte **Lieferscheine** zeigt die Lieferscheine aus der Rechnung. **Lieferschein anlegen** legt dort einen Entwurf mit Positionen und Mengen an, ohne Preise; festgeschrieben bekommt er eine eigene Nummer ([Lieferscheine](angebote.md#lieferscheine)).
 - **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen und dem Bezug zu einem Angebot; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
-- Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt **Barzahlung in der Kasse erfassen** ins Kassenbuch und, mit einem Konto für Umsätze von Hand, **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus).
+- Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt bei [eingeblendeter](einrichtung.md#bereiche-ausblenden) Kasse **Barzahlung in der Kasse erfassen** ins Kassenbuch und, mit einem Konto für Umsätze von Hand, **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus).
 - Mit einer [Ablage im Dokumentenarchiv](dokumentenarchiv.md) steht unter den Eckdaten der Stand der Übertragung.
 
 ## Zusätzliche Anhänge
 
-Manche Kunden wollen mit der Rechnung weitere Unterlagen: Stundenzettel, Leistungsnachweise, Abnahmeprotokolle.
+Manche Kunden wollen mit der Rechnung weitere Unterlagen: Lieferscheine, Stundenzettel, Leistungsnachweise, Abnahmeprotokolle.
 
 1. Den Entwurf einmal speichern. Danach steht unter den Positionen der eingeklappte Abschnitt **Anhänge**, in der Überschrift mit der Zahl der Dateien.
 2. **PDF anhängen** öffnet die Dateiauswahl; mehrere Dateien gehen auf einmal.
-3. **Entfernen** nimmt einen Anhang nach einer Rückfrage wieder ab, solange die Rechnung ein Entwurf ist. Nutzt sonst nichts die Datei, ist sie danach aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.
+3. **Lieferschein anhängen** zeigt die festgeschriebenen [Lieferscheine](angebote.md#lieferscheine) des gewählten Kunden, die weder storniert noch ersetzt sind; die Wahl hängt ihr PDF an, ohne Herunterladen und Hochladen. Ist die [Lieferscheinnummer](#bestellnummer-auftrag-und-lieferschein) noch leer, trägt Haben die Nummer dort ein; sie gilt nach dem Speichern. Den Knopf gibt es nur an einer Rechnung mit Kunden; hast du den Kunden gewechselt, bittet der Dialog erst ums Speichern. Lieferscheine an einen Empfänger ohne Kontakt stehen nicht in der Liste.
+4. **Entfernen** nimmt einen Anhang nach einer Rückfrage wieder ab, solange die Rechnung ein Entwurf ist. Nutzt sonst nichts die Datei, ist sie danach aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.
 
 Erlaubt sind PDF-Dateien bis 20 MB, höchstens zehn je Rechnung, den [Stundennachweis](leistungen.md#stundennachweis) eingerechnet. Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gesperrt. An einer festgeschriebenen Rechnung lassen sich über **PDF anhängen** weitere PDFs nachreichen — auch direkt im Formular unter **Per E-Mail**; sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert. Eigene Werkzeuge hängen PDFs über die [REST-API](api.md#anhänge-an-rechnungsentwürfen) an Entwürfe. Dieselben Anhänge im Entwurf gibt es am [Angebot](angebote.md#anhänge).
 
@@ -419,7 +421,7 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 
 Die [Schnellsuche](suche.md#was-sie-findet) und die Rechnungsliste finden auch Text im Original-PDF. Für bereits übernommene Rechnungen liest Haben den Text nach dem Update schrittweise im Hintergrund aus.
 
-Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bietet das Formular § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)); bei Steuerkategorie E schlägt Haben ihn dann vor. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
+Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bietet das Formular § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)); bei Steuerkategorie E schlägt Haben ihn dann vor. Nach dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer) bietet es für eine Leistung aus einem Jahr davor alle Behandlungen außer § 19 an und schlägt die aus der E-Rechnung vor. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
 **Alle eindeutigen übernehmen** unter **Zu übernehmen** übernimmt nach einer Rückfrage mit Nummer, Kunde, Steuerbehandlung und Betrag alle Rechnungen, bei denen das Formular nichts zu entscheiden hätte, gebucht wie mit **Übernehmen**. Eindeutig ist eine Rechnung, wenn
 
@@ -469,7 +471,7 @@ Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in d
     - **Umsatzsteuererklärung:** Haben rechnet sie aus den Buchungen, ohne diese Minderung ([Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung)). Du gibst sie [über Mein ELSTER](elster-abgabe.md#über-mein-elster) mit der Minderung ab und [vermerkst die Abgabe](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) in Haben.
     - **Archiv:** Die Notiz am Original nennt Voranmeldung und Umsatzsteuererklärung, ohne Beträge.
 
-Die Steuer folgt der Rechnung: Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Tag der Leistung ist das Ende des Leistungszeitraums der E-Rechnung, sonst das Datum der Rechnung.
+Die Steuer folgt der Rechnung: Lag ihre Leistung in deiner Zeit als Kleinunternehmer, bleibt die Korrektur nach § 19 UStG, auch nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) ([Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)); lag sie in einem Jahr vor dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer), mindert sie die Umsatzsteuer ([Abschn. 19.7 Abs. 8 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Tag der Leistung ist das Ende des Leistungszeitraums der E-Rechnung, sonst das Datum der Rechnung.
 
 Haben lehnt ab und nennt den Grund statt der Frage, wenn
 

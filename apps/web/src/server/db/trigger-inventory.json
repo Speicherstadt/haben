@@ -4313,6 +4313,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.webhooks",
+      "name": "webhooks_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER webhooks_audit AFTER INSERT OR DELETE ON public.webhooks FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.webhooks",
+      "name": "webhooks_audit_update",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER webhooks_audit_update AFTER UPDATE OF url, events, description, enabled, ciphertext, haben_url ON public.webhooks FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.webhooks",
+      "name": "webhooks_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER webhooks_no_truncate BEFORE TRUNCATE ON public.webhooks FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.write_offs",
       "name": "write_offs_append_only",
       "enabled": "O",

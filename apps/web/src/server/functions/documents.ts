@@ -31,8 +31,7 @@ import {
   loadExtractionLimits,
   updateDocument,
   uploadDocument,
-} from "../modules/belege/index.ts";
-import {
+  reextractQueued,
   belegeMitGleicherNummer,
   deleteExtractionKey,
   documentIdsByText,
@@ -333,7 +332,8 @@ export const reextractDocument = createServerFn({ method: "POST" })
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
     if (!(await extractionAvailable())) throw extractionMissing();
-    const { work } = await queueExtraction(context.user.id, [data], { first: true });
+    // Eine Vorlagegrundlage lehnt reextractQueued mit der Meldung aus dem Menü ab (#3386)
+    const { work } = await reextractQueued(context.user.id, data);
     inBackground(work);
     return { ok: true };
   });

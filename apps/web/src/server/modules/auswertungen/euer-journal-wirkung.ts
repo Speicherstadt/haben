@@ -91,6 +91,8 @@ export interface EuerLauf {
   anlagen: Set<string>;
   /** Rechnungen mit „Verkauf aus dem Anlagevermögen“ (#2022) */
   anlagenverkaeufe: Set<string>;
+  /** Rechnungen über eine Leistung aus einem Jahr vor dem Wechsel zum Kleinunternehmer (#2938): keine Einnahmen als Kleinunternehmer */
+  regelVorWechsel: Set<string>;
   zaehler: { ungeklaerteImporte: number };
   /** GmbH und UG: Importe auf Erfolgskonten ohne Zeile zählen nach dem GuV-Posten des Kontos (#2650, sonstigeNachKontoart) */
   nachKontoart: boolean;
@@ -327,6 +329,6 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   const anteil = u.anteile?.get(b.id);
   const kosten = u.kosten?.get(b.id);
   const zeilen = anteil ? alsZeilen(u.zeilen, anteil, kosten) : zahlungsAnteil(u.kontenrahmen, u.zeilen, u.gesamt, -ausgeglichen);
-  euerAusZeilen(u.kontenrahmen, zeilen, u.herkunft, summe, kleinunternehmer, false, kosten !== undefined);
+  euerAusZeilen(u.kontenrahmen, zeilen, u.herkunft, summe, kleinunternehmer && !l.regelVorWechsel.has(zielId), false, kosten !== undefined);
   return summe;
 }

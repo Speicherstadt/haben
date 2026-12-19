@@ -156,7 +156,8 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | `pip install -r requirements-docs.txt && zensical serve` | Diese Dokumentation als Website lokal auf Port 8000 (Zensical); `zensical build --strict` und `python scripts/doku-listen/haben_doku_listen.py site` wie in der CI. Regeln für die Seiten unter der Tabelle |
 | `bun run docs:screenshots` | Nimmt die Bilder in README und Doku neu auf (`docs/screenshot-*.png`, hell und dunkel, siehe [Bilder für README und Doku](#bilder-für-readme-und-doku)), danach Vorschaubild und Hero |
 | `bun run --cwd apps/firmenportal start` | Startet das Firmenportal (#504); die Variablen wie in `deploy/firmenportal/firmenportal.env.example`, etwa in `apps/firmenportal/.env` (Bun liest sie selbst). Mit `PORTAL_URL=http://localhost:…` geht die Anmeldung nur in Chromium: Safari und WebKit speichern die `Secure`-Cookies dort nicht, für sie gehört TLS davor; Tests laufen mit `bun run test` (`apps/firmenportal/src/*.test.ts`, gegen einen OIDC-Testanbieter auf Loopback) |
-| `bun run --cwd apps/elster-helfer build` | Baut die Erweiterung „Haben für Mein ELSTER“ nach `apps/elster-helfer/dist`; diesen Ordner lädt Chrome als entpackte Erweiterung |
+| `bun run --cwd apps/elster-helfer build` | Baut die Erweiterung „Haben für Mein ELSTER“ nach `apps/elster-helfer/dist`; diesen Ordner lädt Chrome als entpackte Erweiterung. Die ZIPs für Chrome und Firefox wie im Release: `bun scripts/elster-helfer/paket.ts v<Version> <Ordner>` |
+| `bun run elster-helfer:store-bilder` | Nimmt die Bilder der Store-Einträge der Erweiterung neu auf (`apps/elster-helfer/store/bilder`, mit Chromium von Playwright) |
 | `bun scripts/prs/rangliste.ts` | Rangliste der offenen Pull Requests vorschlagen (Skill `prs-abarbeiten`), mit `gh` |
 | `bun scripts/prs/migrationen.ts` | [Migrationswarteschlange](#migrationen) mit angemeldetem `gh` anzeigen |
 | `bun scripts/release/vorschau.ts` | Vorschau auf das nächste Release: Art, Commits, Issues, die es schließt, und Hinweise (Skill `release`), nur mit git |
@@ -185,7 +186,9 @@ Seiten der Doku:
 
 ## Tests
 
-Die Tests laufen mit Vitest (`vitest.config.ts`), in der CI nach Gewicht in vier Teilen (`bun scripts/ci/test-teil.ts <n>/4`, Budget 4 Minuten je Teil); Dateien ohne Mocks oder Umgebungsänderungen teilen sich dabei einen Worker (`--no-isolate`). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
+Die Tests laufen mit Vitest (`vitest.config.ts`), in der CI nach gemessener Dauer in vier Teilen (`bun scripts/ci/test-teil.ts <n>/4`, Budget 4 Minuten je Teil); Dateien ohne Mocks oder Umgebungsänderungen teilen sich dabei einen Worker (`--no-isolate`). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
+
+Die Dauer je Datei steht in `scripts/ci/vitest-laufzeiten.json`; eine neue Datei schätzt `test-teil.ts` nach Größe und Art, bis sie gemessen ist. Teil 1 bekommt weniger, weil er vorher die PDF-Funktionen ohne Poppler prüft. `bun scripts/ci/laufzeiten.ts` liest die Datei mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu (`<run-id> …` für bestimmte), je Datei mit dem langsamsten Wert. Neu messen lohnt, wenn die Teile auseinanderlaufen oder viele Tests dazugekommen sind.
 
 ```sh
 bun run test
@@ -309,29 +312,26 @@ Für den vollständigen Browserlauf mit getrennten App-Rollen braucht die eigene
 
 Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was eine Datei prüft, steht in ihrem Kopf:
 
-- **`app.spec.ts`** spielt den Betrieb in einer leeren Datenbank durch und legt an, was das Projekt `mit-daten` braucht.
-- **`mit-daten`** liest mit diesen Daten und dieser Sitzung, in drei Projekten `mit-daten`, `mit-daten-2` und `mit-daten-3`; darunter `seiten.spec.ts` (jede Seite am Desktop und am Handy) und `barrierefreiheit.spec.ts` ([Barrierefreiheit und Tastatur](barrierefreiheit.md#wie-das-geprüft-wird)). Dazwischen sichert das Projekt `abzug` den Stand als Vorlagendatenbank samt Belegen und Sitzung in `apps/web/.e2e-abzug/` (mit `E2E_ABZUG_EXPORT=1` zusätzlich als JSON-Export für andere CI-Runner) und spielt ihn ein (`e2e/abzug.ts`). Playwright startet beide mit, auch wenn nur eine dieser Dateien laufen soll; `E2E_ABZUG=1 bun run e2e --project mit-daten` lässt `app.spec.ts` aus und spielt den Abzug eines früheren Laufs ein, solange Migrationen, Einrichtung und Datum gleich sind.
+- **`ablauf`** (`app.spec.ts`) spielt den Betrieb in einer leeren Datenbank Schritt für Schritt über die Oberfläche durch, mit eigenem Server.
+- **`grundbestand`** legt dieselben Daten über die Server-Module an, in Sekunden statt Minuten (`e2e/grundbestand/`), und speichert die Sitzung. Ändert `app.spec.ts`, was `mit-daten` vorfindet, zieht `e2e/grundbestand/` mit.
+- **`mit-daten`** liest mit diesen Daten und dieser Sitzung, in drei Projekten `mit-daten`, `mit-daten-2` und `mit-daten-3`; darunter `seiten.spec.ts` (jede Seite am Desktop und am Handy) und `barrierefreiheit.spec.ts` ([Barrierefreiheit und Tastatur](barrierefreiheit.md#wie-das-geprüft-wird)). Playwright startet `grundbestand` mit, auch wenn nur eine dieser Dateien laufen soll.
 - **Eigene Durchläufe** mit eigenem Server und eigener Datenbank für Themen, die eigene Daten brauchen, etwa eine GmbH oder eine festgeschriebene Erklärung; Ports und Datenbanken stehen in `e2e/durchlaeufe.ts`.
 - **Abschnitte** eines langen Durchlaufs laufen parallel, jeder mit eigenem Server und eigener Datenbank: Der Durchlauf richtet sich ein und sichert den Stand am Ende mit `abzugSichern("<durchlauf>", page.context())`; jeder Abschnitt spielt ihn im `beforeAll` mit `abzugEinspielen("<durchlauf>", "<abschnitt>")` in seine Datenbank ein und meldet sich mit der zurückgegebenen Sitzung an (`durchlaufSeite(browser, sitzung)`). Ein Abschnitt steht in `DURCHLAEUFE` und mit seinem Durchlauf in `ABZUG_AUS` und im selben Teil; so sind `belege-steuern`, `rechnungen` und `gmbh` in parallele Abschnitte `belege-steuern-*.spec.ts`, `rechnungen-*.spec.ts` und `gmbh-*.spec.ts` geteilt. Innerhalb eines Abschnitts bleibt die Reihenfolge seriell.
 - **`ohne-daten`** für Tests, die keine Daten brauchen.
 
-Ein neuer Test gehört in den Durchlauf seines Themas; nach `app.spec.ts` nur, wenn `mit-daten` seine Daten braucht. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist (`aufgeklappt`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
+Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn er dessen Daten braucht, neue Daten dafür in `e2e/grundbestand/`. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist (`aufgeklappt`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
 
 Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEigenenServer` und `warteAufServer` aus `e2e/eigener-server.ts`: Endet der Server vorzeitig, scheitert das Warten sofort mit Exit-Code und Ausgabe.
 
 Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
-In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
-
-- **`e2e-vorlauf`** baut die App, spielt `app.spec.ts` einmal durch und sichert Build und Abzug als Artefakt `e2e-abzug` (`E2E_ABZUG_EXPORT=1`), sonst nichts: `e2e-mit-daten` wartet darauf.
-- **`e2e-teil`:** Parallel zu `e2e-vorlauf` laufen die unabhängigen Teile in `e2e-teil` (`belege-steuern`, `rechnungen`, `gmbh`, `importe`, `abrufe`).
-- **`e2e-mit-daten`:** Nach `e2e-vorlauf` starten die drei `e2e-mit-daten`-Jobs (`mit-daten`, `mit-daten-2`, `mit-daten-3`) mit Build und Abzug aus `e2e-vorlauf` (`E2E_ABZUG=1`, ohne zweiten Build und ohne `app.spec.ts`).
+In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts` als Matrix `e2e-teil`: Alle Teile starten gleichzeitig und bauen die App jeder selbst; die drei `mit-daten`-Teile legen vorher den Grundbestand an.
 
 `E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
-`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit `e2e-abzug`) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
+`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
-- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in die kürzeste Gruppe in `playwright.config.ts`, ein neuer Durchlauf in den kürzesten Teil, nie in `vorlauf`, sonst schlägt `e2e-teile.test.ts` fehl; ein neuer Teil auch in die Matrix in `ci.yml`.
+- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in die kürzeste Gruppe in `playwright.config.ts`, ein neuer Durchlauf in den kürzesten Teil, sonst schlägt `e2e-teile.test.ts` fehl; ein neuer Teil auch in die Matrix in `ci.yml`.
 - **Ziel:** jeder E2E-Job unter 5 Minuten; ab 4:30 warnt der Lauf. Ein Teil ist nie kürzer als sein längstes Projekt, denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker. Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Darüber wird der Job rot; Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`), oder eine Datei von `mit-daten` in eine kürzere Gruppe legen. Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
 - **Bericht und Traces** hängen als Artefakt `e2e-bericht-teil-<teil>` (`ci.yml`) bzw. `e2e-bericht-barrierefreiheit-voll` und `e2e-bericht-handy-webkit` (`ci-voll.yml`) am Lauf.
 
@@ -339,7 +339,7 @@ Die E2E-Jobs der CI laufen im Image `ghcr.io/speicherstadt/haben-ci` (`.github/c
 
 ### Bilder für README und Doku
 
-Die Bilder in README und Doku (`docs/screenshot-*.png`) nimmt `e2e/zz-doku-screenshots.spec.ts` mit den Daten von `app.spec.ts` auf; `bun run docs:screenshots` startet nur diese beiden Dateien, nicht die ganze Suite. Ohne `DOKU_SCREENSHOTS=1` überspringt sich die Spec, die CI wird also nicht langsamer.
+Die Bilder in README und Doku (`docs/screenshot-*.png`) nimmt `e2e/zz-doku-screenshots.spec.ts` mit dem Grundbestand auf; `bun run docs:screenshots` startet nur diese Datei und den Grundbestand, nicht die ganze Suite. Ohne `DOKU_SCREENSHOTS=1` überspringt sich die Spec, die CI wird also nicht langsamer.
 
 Jedes Bild entsteht in Wald hell und dunkel (`screenshot-<name>-dunkel.png`), die Stationen der Startseite zusätzlich in Handybreite (`screenshot-<name>-mobil.png`, die Übersicht als `screenshot-mobil.png`), ohne Rahmen im Bild: Kante und Schatten setzt die Doku per CSS, und Webseiten mit eigenem CSS (speicherstadt.org, teufel-it.de) nehmen die Bilder, wie sie sind. Die README wählt per `<picture>` und `prefers-color-scheme`, die Doku per `#only-light` und `#only-dark`. Die Hinweise zur Einrichtung von ERiC und Hersteller-ID blendet die Spec aus, damit die Bilder Haben eingerichtet zeigen.
 
@@ -649,7 +649,7 @@ Ein Tag `vX.Y.Z` veröffentlicht eine Version über `.github/workflows/release.y
 1. Der Tag muss zu `version` in der `package.json` im Wurzelverzeichnis passen.
 2. Die reguläre CI (`ci.yml`) läuft, außer die CI auf `main` hat denselben Code schon geprüft; die Vollprüfung (`ci-voll.yml`) läuft vor jedem Release immer.
 3. Das Image geht für `linux/amd64` und `linux/arm64` als `:x.y.z`, `:x.y` und `:latest` nach Docker Hub (`tristanteu/haben`) und GHCR (`ghcr.io/speicherstadt/haben`).
-4. Danach entsteht das GitHub-Release mit erzeugten Notizen und der Erweiterung „Haben für Mein ELSTER“ als ZIP. Der Job `sollbestand` hängt den Sollbestand der Sperren als `haben-sollbestand-X.Y.Z.json` an und schreibt seine Prüfsumme in die Notizen ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)). Über die Notizen kommen von Hand die [Hinweise für das Release](mitwirken.md#branches-titel-und-commits) aus den Pull Requests. Eine fertige Version schließt die umgesetzten Issues (siehe [Branches, Titel und Commits](mitwirken.md#branches-titel-und-commits)).
+4. Danach entsteht das GitHub-Release mit erzeugten Notizen und der Erweiterung „Haben für Mein ELSTER“ als ZIP für Chrome und für Firefox ([Erweiterung in den Stores](#erweiterung-in-den-stores)). Der Job `sollbestand` hängt den Sollbestand der Sperren als `haben-sollbestand-X.Y.Z.json` an und schreibt seine Prüfsumme in die Notizen ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)). Über die Notizen kommen von Hand die [Hinweise für das Release](mitwirken.md#branches-titel-und-commits) aus den Pull Requests. Eine fertige Version schließt die umgesetzten Issues (siehe [Branches, Titel und Commits](mitwirken.md#branches-titel-und-commits)).
 
 Vor dem Tag erzeugt `bun scripts/plz-orte/erzeugen.ts` (mit Netz) die Orte zur PLZ für das Kontaktformular neu aus GeoNames ([Kontakte](kontakte.md)) und schreibt Datenstand und SHA-256 der Quelle nach `scripts/plz-orte/quelle.json`; die geänderten Dateien kommen per Pull Request auf `main`. Entfallene PLZ nennt das Skript; sie sieht der Maintainer vor dem Merge an.
 
@@ -663,6 +663,22 @@ Secrets im Environment `release` (*Settings › Environments*), nicht unter den 
 Unter den Secrets des Repositorys:
 
 - `FINTS_PRODUKT_ID`: die Registrierungsnummer des Projekts für FinTS, die `release.yml` als Build-Secret ins Image gibt (`:edge` und `:next` eingeschlossen). Eine neue Nummer kommt erst mit dem nächsten Commit ins Image, nicht mit einem zweiten Lauf desselben. Fehlt das Secret in `Speicherstadt/haben` oder kann es keine Nummer sein, bricht der Job `fints-nummer` das Release ab, bevor das Image der App gebaut wird; ein Fork baut ohne Nummer. Geheim ist sie nicht: Jede Instanz schickt sie an die Bank, und sie steht im Image.
+
+### Erweiterung in den Stores
+
+Eine fertige Version, die `apps/elster-helfer` (ohne `store/`) oder `scripts/elster-helfer/paket.ts` seit der vorigen fertigen Version geändert hat, lädt die Erweiterung nach dem GitHub-Release mit [`browser-extension-stores.yml`](https://github.com/firsttris/workflows#browser-extension-stores) hoch: in den **Chrome Web Store** als Entwurf, den man im Dashboard zur Prüfung einreicht, zu **Mozilla Add-ons** mit dem Quellarchiv des Tags und zu **Microsoft Edge Add-ons** mit dem Paket für Chrome. Die Stores prüfen jede Version, deshalb nur dann.
+
+Die Variable `EXTENSION_STORES` des Repositorys nennt die Stores, etwa `chrome firefox edge`; ohne sie geht nichts hin. Ein Store kommt dazu, sobald sein Eintrag besteht: Die erste Version reicht der Maintainer im Dashboard ein, mit Texten und Bildern aus [`apps/elster-helfer/store/`](https://github.com/Speicherstadt/haben/tree/main/apps/elster-helfer/store); daher stammen die IDs für die Secrets.
+
+| Store | Secrets | Woher |
+| --- | --- | --- |
+| Chrome Web Store | `CHROME_EXTENSION_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN` | [chrome-webstore-upload-keys](https://github.com/fregante/chrome-webstore-upload-keys); die ID der Erweiterung im Dashboard nach dem ersten Upload |
+| Mozilla Add-ons | `AMO_JWT_ISSUER`, `AMO_JWT_SECRET` | [API-Schlüssel](https://addons.mozilla.org/developers/addon/api/key/) |
+| Microsoft Edge Add-ons | `EDGE_PRODUCT_ID`, `EDGE_CLIENT_ID`, `EDGE_API_KEY` | [Publish API](https://partner.microsoft.com/dashboard/microsoftedge/publishapi) |
+
+Die Secrets liegen unter denen des Repositorys, nicht im Environment `release`: `browser-extension-stores.yml` läuft in keinem Environment. Jeder mit Schreibrecht käme über einen eigenen Workflow an sie heran, und die Schlüssel gelten für das ganze Konto beim jeweiligen Store, nicht nur für diese Erweiterung.
+
+Eine vorhandene Version erneut hochladen, etwa nach einer Ablehnung: Actions › *Erweiterung in die Stores* auf dem Tag starten und die Stores anhaken, oder `gh workflow run erweiterung-stores.yml --ref v<Version> -f firefox=true`.
 
 ### Release Candidates
 

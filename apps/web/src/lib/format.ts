@@ -25,6 +25,9 @@ export function formatZeitraumAbJahresanfang(until: string | Date): string {
 /** „23.11.“, für die Auskunft unter einem Status, wo das Jahr aus dem Zusammenhang klar ist */
 export const formatDayMonth = (value: string | Date) => dayMonthFormat.format(new Date(value));
 
+/** Satzpunkt am Ende, wenn der Text noch keinen trägt (#3386) */
+export const mitPunkt = (text: string) => (text.endsWith(".") ? text : `${text}.`);
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

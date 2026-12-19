@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { betragszeileAus } from "../lib/betragszeile.ts";
-import { dauerbelegErrors } from "./DauerbelegForm.tsx";
+import { dauerbelegErrors, SichtcheckRueckfrage } from "./DauerbelegForm.tsx";
+import { sichtcheckVorSpeichern } from "./use-sichtcheck-speichern.ts";
 import { DauerbelegTermine, type DauerbelegState } from "./DauerbelegTeile.tsx";
 
 // Die Kontaktauswahl des Formulars zieht die Server Functions und damit die Umgebungsprüfung nach; hier wird nichts davon
@@ -155,5 +156,52 @@ describe("Vertragsbeginn (gilt ab) im Formular (#3274)", () => {
   it("ohne Termin vor dem Beginn kein Hinweis", () => {
     expect(termineHtml({ nextDate: "2026-10-01", startDate: "2026-10-01" })).not.toContain(HINWEIS_VOR_BEGINN);
     expect(termineHtml({ nextDate: "2026-10-01", startDate: "" })).not.toContain(HINWEIS_VOR_BEGINN);
+  });
+});
+
+describe("Sichtcheck vor dem Speichern (#3386)", () => {
+  it("fragt bei Treffern und speichert noch nicht", async () => {
+    const speichern = vi.fn(async () => {});
+    const fragen = vi.fn();
+    const treffer = [{ id: "beleg-1", name: "Nordlicht Energie" }];
+    await sichtcheckVorSpeichern(treffer, speichern, fragen);
+    expect(fragen).toHaveBeenCalledWith(treffer);
+    expect(speichern).not.toHaveBeenCalled();
+  });
+
+  it("speichert ohne Treffer sofort und fragt nicht", async () => {
+    const speichern = vi.fn(async () => {});
+    const fragen = vi.fn();
+    await sichtcheckVorSpeichern([], speichern, fragen);
+    expect(speichern).toHaveBeenCalledTimes(1);
+    expect(fragen).not.toHaveBeenCalled();
+  });
+});
+
+describe("Sichtcheck-Rückfrage (#3386)", () => {
+  it("nennt den Text, das betroffene Original und verdrahtet Abbrechen und Trotzdem speichern", () => {
+    const onSpeichern = vi.fn();
+    const onAbbrechen = vi.fn();
+    const dialog = SichtcheckRueckfrage({ treffer: [{ id: "beleg-1", name: "Nordlicht Energie" }], onSpeichern, onAbbrechen });
+    const props = dialog.props as {
+      open: boolean;
+      title: string;
+      confirmLabel: string;
+      onConfirm: () => void;
+      onClose: () => void;
+      children: Parameters<typeof renderToStaticMarkup>[0];
+    };
+    expect(props).toMatchObject({
+      open: true,
+      title: "Dieser Beleg wird Vorlagegrundlage und danach gesperrt — jetzt sichten/korrigieren?",
+      confirmLabel: "Trotzdem speichern",
+    });
+    const text = renderToStaticMarkup(props.children);
+    expect(text).toContain("Nordlicht Energie");
+    expect(text).toContain("In Vorlage übernommen");
+    props.onConfirm();
+    expect(onSpeichern).toHaveBeenCalledTimes(1);
+    props.onClose();
+    expect(onAbbrechen).toHaveBeenCalledTimes(1);
   });
 });

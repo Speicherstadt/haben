@@ -1,5 +1,5 @@
 import { parseDateSearch, parseEuroSearchRange } from "@haben/core";
-import { and, desc, eq, isNotNull, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import { amountIn, inEinerVon, likePattern, numberRank, unaccentIlike } from "../../../lib/search.ts";
 import { type Fundstelle, fundstelleText, istBetragseingabe, suchform } from "../../../lib/volltext.ts";
 import { db, schema } from "../../db/index.ts";
@@ -43,24 +43,18 @@ const texte = schema.fileTexts;
  * Ids der Belege nach Notiz und Positionsbeschreibung (#2075), jede Abfrage über ihren Trigramm-Index (schema.ts), und
  * nach der Textebene des PDFs über deren `tsvector`-Index (#2160)
  */
-function documentTextIds(query: string, pattern: string, nurOhne?: SQL) {
+function documentTextIds(query: string, pattern: string) {
   const anfrage = textebeneAnfrage(query);
-  const mit = (bedingung: SQL | undefined) => (nurOhne === undefined ? bedingung : and(bedingung, nurOhne));
   return [
-    db
-      .select({ id: d.id })
-      .from(d)
-      .where(mit(unaccentIlike(d.note, pattern))),
+    db.select({ id: d.id }).from(d).where(unaccentIlike(d.note, pattern)),
     // Positionen einer Vorlagegrundlage sind ausgeblendet und werden nicht durchsucht (#3298)
     db
       .select({ id: splits.documentId })
       .from(splits)
       .where(
-        mit(
-          and(
-            unaccentIlike(splits.description, pattern),
-            sql`not exists (select 1 from documents v where v.id = ${splits.documentId} and ${sql.raw(vorlagegrundlageText("v"))})`,
-          ),
+        and(
+          unaccentIlike(splits.description, pattern),
+          sql`not exists (select 1 from documents v where v.id = ${splits.documentId} and ${sql.raw(vorlagegrundlageText("v"))})`,
         ),
       ),
     ...(anfrage === null
@@ -69,7 +63,7 @@ function documentTextIds(query: string, pattern: string, nurOhne?: SQL) {
           db
             .select({ id: sql<string>`${texte.documentId}` })
             .from(texte)
-            .where(mit(textebeneTrifft(texte.text, anfrage))),
+            .where(textebeneTrifft(texte.text, anfrage)),
         ]),
   ];
 }
@@ -158,11 +152,11 @@ function documentsPart(query: string | { id: string }, limit: number) {
         .where(
           typeof query === "string"
             ? muster !== null && kurz !== undefined
-              ? // Texttreffer nur, wenn Lieferant, Nummer, Dateiname oder Betrag nichts treffen (#3360)
-                inEinerVon(d.id, [
-                  db.select({ id: d.id }).from(d).where(kurz),
-                  ...documentTextIds(query, muster, sql`not exists (select 1 from ${d} where ${kurz})`),
-                ])
+              ? // Texttreffer nur, wenn Lieferant, Nummer, Dateiname oder Betrag nichts treffen (#3360); CTE wertet kurz einmal statt viermal aus
+                sql`${d.id} in (with direkt as materialized (${db.select({ id: d.id }).from(d).where(kurz)}) select id from direkt union all select id from (${sql.join(
+                  documentTextIds(query, muster).map((abfrage) => sql`(${abfrage})`),
+                  sql` union `,
+                )}) text_treffer where not exists (select 1 from direkt))`
               : kurz
             : eq(d.id, query.id),
         )
