@@ -294,15 +294,30 @@ describe("Webserver aus playwright.config.ts", () => {
     expect(await ports("--project=rechnungen-kontakte")).toEqual([portFuer("rechnungen"), portFuer("rechnungen-kontakte")]);
   });
 
-  it("der erste Server bereitet die Datenbanken aller vor, die übrigen starten nur", async () => {
+  it("der erste Server bereitet die Datenbanken aller vor und startet alle gleichzeitig, die übrigen warten nur", async () => {
     process.argv = ["bun", "playwright", "test", "--project=rechnungen-kontakte"];
     vi.resetModules();
     const { default: config } = await import("../../playwright.config.ts");
     const [erster, ...weitere] = [config.webServer ?? []].flat();
-    expect(erster?.command).toBe("bun e2e/vorbereiten.ts && bun e2e/start-server.ts");
+    expect(erster?.command).toBe("bun e2e/vorbereiten.ts && bun e2e/server-gleichzeitig.ts");
+    expect(erster?.reuseExistingServer).toBe(false);
+    const alle = [erster, ...weitere];
     const datenbanken = JSON.parse(erster?.env?.E2E_VORBEREITEN ?? "[]") as { DATABASE_URL: string }[];
-    expect(datenbanken.map(({ DATABASE_URL }) => DATABASE_URL)).toEqual([erster, ...weitere].map((server) => server?.env?.DATABASE_URL));
-    for (const server of weitere) expect(server.command).toBe("bun e2e/start-server.ts");
+    expect(datenbanken.map(({ DATABASE_URL }) => DATABASE_URL)).toEqual(alle.map((server) => server?.env?.DATABASE_URL));
+    // Jeder Server bekommt seinen Port, seine Datenbank und seine Adresse, wie sein Eintrag sie nennt
+    const server = JSON.parse(erster?.env?.E2E_SERVER ?? "[]") as Record<string, string>[];
+    for (const name of ["PORT", "DATABASE_URL", "BETTER_AUTH_URL", "DOCUMENTS_DIR"])
+      expect(
+        server.map((umgebung) => umgebung[name]),
+        name,
+      ).toEqual(alle.map((eintrag) => eintrag?.env?.[name]));
+    // Die übrigen warten auf ihren Server und merken an der Prozessnummer des ersten, wenn er abstürzt
+    for (const eintrag of weitere) {
+      expect(eintrag.command).toBe("bun e2e/server-warten.ts");
+      expect(eintrag.reuseExistingServer).toBe(true);
+      expect(eintrag.env?.E2E_SERVER_PID).toBe(erster?.env?.E2E_SERVER_PID);
+    }
+    expect(erster?.env?.E2E_SERVER_PID).toBeTruthy();
     // Das Zeitlimit des ersten deckt auch das Vorbereiten aller Datenbanken
     expect(erster?.timeout).toBe(180_000 + datenbanken.length * 5_000);
   });

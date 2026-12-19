@@ -38,7 +38,7 @@ export async function eindeutigeFremdrechnung(
   const faelligkeitGenannt = read !== null && read !== "unlesbar" && Boolean(read.invoice.dueDate || (geparst?.success && geparst.data.dueDate));
   const ergebnis = eindeutigeAngaben(proposal, read, { kleinunternehmer: await unterKleinunternehmer(proposal), faelligkeitGenannt });
   if ("grund" in ergebnis) return { eindeutig: false, nummer, grund: ergebnis.grund };
-  // Was das Formular beim Buchen ablehnte (etwa eine Nummer mit Schrägstrich), bleibt mit Grund stehen, statt den Lauf abzubrechen
+  // Was das Formular beim Buchen ablehnte (etwa eine Nummer mit Steuerzeichen), bleibt mit Grund stehen, statt den Lauf abzubrechen
   try {
     nachSchema(foreignInvoiceSchema, ergebnis.angaben, "Die Rechnung lässt sich so nicht übernehmen");
   } catch (error) {

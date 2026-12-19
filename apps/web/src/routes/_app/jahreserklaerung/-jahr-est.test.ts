@@ -17,6 +17,7 @@ const anzeigen = (gewinnermittlung: "euer" | "bilanz", uebergang = 0, gewinn = 1
   renderToStaticMarkup(
     createElement(EstSection, {
       year: 2027,
+      laufend: false,
       est: { einkunftsart: "gewerbe", taetigkeit: "Musterbetrieb", gewinn, gewinnermittlung, uebergang, issues: [] },
     }),
   );
@@ -45,5 +46,13 @@ describe("Einkommensteuer beim Bilanzwechsel (#418)", () => {
     const html = anzeigen("bilanz");
     expect(html).toContain("Steuerlicher Gewinn");
     expect(html).not.toContain("Übergangsgewinn");
+  });
+  // Ohne seinen Namen läse sich der Betrag unter „Einkommensteuer“ als Steuer, und die rechnet Haben nicht (#2739)
+  it("nennt den Betrag unter der Überschrift Gewinn und behauptet keinen Stand", () => {
+    const html = anzeigen("euer");
+    expect(html).toContain('aria-label="Für die Einkommensteuer"');
+    expect(html).toMatch(/<span>Gewinn:<\/span> <span class="amount">1\.100,01/);
+    expect(html).toContain("Gewinn laut EÜR");
+    expect(html).not.toContain("Offen<");
   });
 });

@@ -5,7 +5,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { alleFristenZeigen, bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
-import { ericSenden, vermerkKarte } from "./elster-senden.ts";
+import { ericSenden, vermerkDialog } from "./elster-senden.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
@@ -151,8 +151,7 @@ async function erklaerungVermerken(href: string, titel: string) {
   if (!art) return;
   await go(href);
   const jahr = Number(href.split("/").at(-1));
-  await (await vermerkKarte(page, art, jahr)).getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: `${titel} als abgegeben vermerken` });
+  const dialog = await vermerkDialog(page, art, jahr);
   await dialog.getByLabel("Transferticket", { exact: true }).fill(`et${art}${jahr}k9m2q8w4x`);
   await dialog.getByLabel("Begründung", { exact: true }).fill("In Mein ELSTER abgegeben.");
   await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();

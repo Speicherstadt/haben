@@ -1,4 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ABZUG_AUS,
@@ -196,23 +198,41 @@ const mitAufruf = ausAufruf && mitAbhaengigkeiten(projekte, ausAufruf);
 const mitServer = (projekt: Projekt) => gewaehlt(projekt) && (!mitAufruf || mitAufruf.has(projekt));
 
 /**
- * Playwright startet die Server nacheinander und wartet auf jeden. Der erste setzt deshalb vorher die Datenbanken aller
- * zurück und migriert sie gleichzeitig (e2e/vorbereiten.ts); die übrigen starten danach nur noch.
+ * Playwright startet die Server aus `webServer` nacheinander und wartet auf jeden. Der erste Eintrag setzt deshalb die
+ * Datenbanken aller zurück und migriert sie gleichzeitig (e2e/vorbereiten.ts) und startet dann alle Server auf einmal
+ * (e2e/server-gleichzeitig.ts). Die übrigen Einträge warten nur, bis ihr Server antwortet: Antwortet er schon, nimmt
+ * Playwright ihn (reuseExistingServer), sonst läuft ein Platzhalter, bis er antwortet. Belegt ein alter Prozess einen der
+ * Ports, bricht server-gleichzeitig.ts vor dem Start ab, statt dass ein Eintrag den alten nimmt.
  */
-function mitVorbereitung(server: ReturnType<typeof webServer>[]) {
+function gleichzeitig(server: ReturnType<typeof webServer>[]) {
   const [erster, ...weitere] = server;
   if (!erster) return [];
   const datenbanken = server.map(({ env }) => ({ DATABASE_URL: env.DATABASE_URL, MIGRATION_DATABASE_URL: env.MIGRATION_DATABASE_URL }));
+  // Nur die Variablen, die bei einem Server vom Aufruf abweichen, die aber für jeden: alle Umgebungen ganz wären für eine
+  // Variable zu groß, und server-gleichzeitig.ts nimmt diese Namen aus dem Aufruf heraus
+  const umgebungen = server.map(({ env }): Record<string, string> => env);
+  const namen = new Set(umgebungen.flatMap((env) => Object.keys(env).filter((name) => process.env[name] !== env[name])));
+  const eigene = umgebungen.map((env) => Object.fromEntries(Object.entries(env).filter(([name]) => namen.has(name))));
+  // server-gleichzeitig.ts schreibt seine Prozessnummer hierher, server-warten.ts merkt daran, wenn es endet
+  // (nicht in test-results: das leert Playwright beim Start), je Aufruf von Playwright eine eigene, damit zwei Läufe mit
+  // gleichem E2E_PORT sich nicht stören
+  const pid = { E2E_SERVER_PID: join(tmpdir(), `haben-e2e-server-${process.pid}.pid`) };
   return [
     {
       ...erster,
-      command: `bun e2e/vorbereiten.ts && ${erster.command}`,
+      command: "bun e2e/vorbereiten.ts && bun e2e/server-gleichzeitig.ts",
       // Das Zeitlimit gilt bis zur ersten Antwort, also auch für das Vorbereiten: ein lokaler Volllauf mit allen
       // Durchläufen brauchte dafür über 150 s
       timeout: erster.timeout + datenbanken.length * 5_000,
-      env: { ...erster.env, E2E_VORBEREITEN: JSON.stringify(datenbanken) },
+      env: { ...erster.env, ...pid, E2E_VORBEREITEN: JSON.stringify(datenbanken), E2E_SERVER: JSON.stringify(eigene) },
     },
-    ...weitere,
+    ...weitere.map((eintrag) => ({
+      ...eintrag,
+      command: "bun e2e/server-warten.ts",
+      reuseExistingServer: true,
+      env: { ...eintrag.env, ...pid },
+      timeout: erster.timeout + datenbanken.length * 5_000,
+    })),
   ];
 }
 
@@ -246,5 +266,5 @@ export default defineConfig({
     },
   },
   projects: projekte,
-  webServer: mitVorbereitung([...(HAUPTPROJEKTE.some(mitServer) ? [webServer()] : []), ...durchlaeufe.filter(mitServer).map(webServer)]),
+  webServer: gleichzeitig([...(HAUPTPROJEKTE.some(mitServer) ? [webServer()] : []), ...durchlaeufe.filter(mitServer).map(webServer)]),
 });

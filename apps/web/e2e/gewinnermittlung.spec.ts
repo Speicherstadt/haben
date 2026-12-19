@@ -88,7 +88,7 @@ test("Bilanzbeginn prüfen und festschreiben, frühere EÜR erhalten", async ({ 
     await expect(page.getByRole("combobox", { name: "Vergleich", exact: true }).locator("option:checked")).toHaveText(/entfällt/);
     expect(await axeVerstoesse(page)).toEqual([]);
     await page.goto(`/jahreserklaerung/${currentYear()}#est`);
-    await expect(page.getByRole("region", { name: "Reihenfolge der Erklärungen" }).getByRole("link", { name: "Anlage EÜR", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Anlage EÜR", exact: true })).toHaveCount(0);
     const est = page.getByRole("region", { name: "Für die Einkommensteuer", exact: true });
     await expect(est.getByRole("rowheader", { name: "Steuerlicher Gewinn", exact: true })).toBeVisible();
     await expect(est.getByRole("row", { name: /Darin enthaltener Übergangsgewinn/ })).toContainText("100,01");

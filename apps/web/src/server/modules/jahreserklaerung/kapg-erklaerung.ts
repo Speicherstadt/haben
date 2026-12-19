@@ -34,11 +34,13 @@ export type KapgForm = "kst" | "gewst";
 export interface KapgHinweis {
   tone: "fehler" | "hinweis";
   text: string;
-  link?: "/einstellungen" | "/abschluss";
+  link?: "/einstellungen" | "/abschluss" | "#kapg-angaben";
   /** Bereich der Einstellungen für den Link; am Handy zeigt /einstellungen ohne Bereich nur die Liste */
   bereich?: "firma";
   /** Feld der Firmendaten, in das der Link springt */
   feld?: CompanyField;
+  /** Sperrt nur, weil das Jahr noch läuft (`Issue.laufend`) */
+  laufend?: true;
 }
 
 const FORM_NAME: Record<KapgForm, string> = { kst: "Körperschaftsteuererklärung", gewst: "Gewerbesteuererklärung" };
@@ -59,7 +61,7 @@ interface Grundlagen {
    * offenes Jahr; in einem abgeschlossenen bleiben nur die Kontrollen der Bilanz, und die lassen sich dort nicht mehr
    * korrigieren. Dann sind sie ein Hinweis (Entscheidung des Maintainers zu #2100).
    */
-  abschlussFehler: string[];
+  abschlussFehler: Pick<KapgHinweis, "text" | "laufend">[];
   /** Ausschüttungen des Jahres, Eigen- und Nennkapital für die Anlage KSt 1 F */
   einlagekonto: Awaited<ReturnType<typeof einlagekontoJahr>>;
 }
@@ -81,7 +83,9 @@ async function grundlagen(year: number, today: string): Promise<Grundlagen | nul
     steuerAngaben: jahr?.gespeichert ? jahr.angaben : null,
     erklaerung: angaben,
     closed: abschluss.kapitalgesellschaft ? Boolean(abschluss.status) : false,
-    abschlussFehler: abschluss.kapitalgesellschaft ? abschluss.issues.filter((i) => i.tone === "fehler").map((i) => i.text) : [],
+    abschlussFehler: abschluss.kapitalgesellschaft
+      ? abschluss.issues.filter((i) => i.tone === "fehler").map(({ text, laufend }) => ({ text, ...(laufend && { laufend }) }))
+      : [],
     einlagekonto,
     iab: iab.figures,
     anlagenkorrektur,
@@ -102,11 +106,11 @@ function issuesFor(form: KapgForm, year: number, g: Grundlagen): KapgHinweis[] {
       bereich: "firma" as const,
       feld,
     })),
-    ...g.abschlussFehler.map((text) => ({ tone: g.closed ? ("hinweis" as const) : ("fehler" as const), text, link: "/abschluss" as const })),
+    ...g.abschlussFehler.map((fehler) => ({ ...fehler, tone: g.closed ? ("hinweis" as const) : ("fehler" as const), link: "/abschluss" as const })),
   ];
   if (g.iabOffen) issues.push({ tone: "fehler", text: "Offene IAB-Pr\u00fcfungen oder abgelaufene Restbetr\u00e4ge sind zu kl\u00e4ren." });
   if (!g.steuern) issues.push({ tone: "fehler", text: "Hebesatz und Verlustvorträge fehlen; sie stehen beim Jahresabschluss.", link: "/abschluss" });
-  if (form === "kst" && g.erklaerung.anteilseigner.length === 0) issues.push({ tone: "fehler", text: "Die Anteilseigner fehlen." });
+  if (form === "kst" && g.erklaerung.anteilseigner.length === 0) issues.push({ tone: "fehler", text: "Die Anteilseigner fehlen.", link: "#kapg-angaben" });
   if (!g.closed) issues.push({ tone: "hinweis", text: `Echt senden lässt sich die Erklärung erst, wenn ${year} abgeschlossen ist.`, link: "/abschluss" });
   return issues;
 }

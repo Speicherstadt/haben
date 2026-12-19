@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 import { abzugSichern } from "./abzug.ts";
 import { currentYear } from "./daten.ts";
 import { bestaetigen, durchlaufSeite, faktenZeigen, fragenUeberspringen, umzugSchritt } from "./einrichtung.ts";
-import { ericSenden } from "./elster-senden.ts";
+import { ericSenden, offenePunkte } from "./elster-senden.ts";
 import { kontensuchePruefen } from "./kontensuche.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 /**
@@ -54,7 +54,9 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await expect(vorFestschreiben.getByRole("link", { name: "Firmendaten ergänzen" })).toHaveAttribute("href", "/einstellungen?bereich=firma");
   // Die Jahreserklärung führt mit „Zu den Firmendaten“ direkt ins erste leere Feld, auch weiter unten ins Bild
   await go("/jahreserklaerung");
-  await page.getByRole("link", { name: "Zu den Firmendaten" }).first().click();
+  const { knopf, punkte } = offenePunkte(page, "Umsatzsteuererklärung");
+  await knopf.click();
+  await punkte.getByRole("link", { name: "Zu den Firmendaten" }).first().click();
   const firma = page.getByRole("form", { name: "Firmendaten" });
   await expect(firma.getByLabel("Name", { exact: true })).toBeFocused();
   await go("/einstellungen?bereich=firma&feld=steuernummer");
@@ -100,7 +102,7 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toHaveCount(0);
   await go(`/jahreserklaerung/${currentYear() - 1}`);
-  await expect(page.getByRole("heading", { name: /^Umsatzsteuererklärung/ }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Anlage EÜR/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Einkommensteuererklärung/ })).toHaveCount(0);
 });
@@ -425,9 +427,14 @@ test("Hinterlegung: Registerangaben in den Firmendaten, Bilanz des Vorjahres als
 test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner erfassen", async () => {
   const year = currentYear() - 1;
   await go(`/jahreserklaerung/${year}`);
-  await expect(page.getByRole("heading", { name: "Körperschaftsteuererklärung", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Gewerbesteuererklärung", exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Körperschaftsteuererklärung/ }).first()).toContainText("Die Anteilseigner fehlen.");
+  await expect(page.getByRole("region", { name: "Gewerbesteuererklärung", exact: true })).toBeVisible();
+  const { knopf, punkte } = offenePunkte(page, "Körperschaftsteuererklärung");
+  await knopf.click();
+  await expect(punkte).toContainText("Die Anteilseigner fehlen.");
+  // Der Link führt zu den Angaben auf derselben Seite und schließt das Popover
+  await punkte.getByRole("link", { name: "Zu den Angaben" }).click();
+  await expect(punkte).toBeHidden();
+  await expect(page.locator("#kapg-angaben")).toBeInViewport();
 
   const form = page.getByRole("form", { name: "Angaben zur Körperschaft- und Gewerbesteuererklärung" });
   await form.getByRole("button", { name: "Anteilseigner hinzufügen" }).click();

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { FORM01 } from "@haben/core";
 import { bestaetigen, durchlaufSeite } from "./einrichtung.ts";
 import { currentDay, currentYear } from "./daten.ts";
-import { vermerkKarte } from "./elster-senden.ts";
+import { offenePunkte, vermerkDialog, vermerkKarte } from "./elster-senden.ts";
 import { amHandy, perTastaturBisSpalte } from "./handy-tabelle.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 import { optionList, pickOption } from "./pick-option.ts";
@@ -152,27 +152,12 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
 
   // Den Gewinn für die Einkommensteuer gibt es nur im Einzelunternehmen; Privatnutzung bucht eine GmbH nicht
   await go(`/jahreserklaerung/${jahr - 1}`);
-  await expect(page.getByRole("heading", { name: "Für die Einkommensteuer" })).toHaveCount(0);
-  // Statt der Sprungleiste stehen die drei Erklärungen der GmbH in ihrer Reihenfolge, mit dem nächsten Schritt (#2115)
-  const reihenfolge = page.getByRole("region", { name: "Reihenfolge der Erklärungen" });
-  await expect(page.getByRole("navigation", { name: "Abschnitte der Jahreserklärung" })).toHaveCount(0);
-  const eintraege = reihenfolge.getByRole("listitem");
-  await expect(eintraege).toHaveCount(3);
-  await expect(eintraege.nth(0)).toContainText("Umsatzsteuer");
-  await expect(eintraege.nth(1)).toContainText("Körperschaftsteuer");
-  await expect(eintraege.nth(2)).toContainText("Gewerbesteuer");
-  await expect(reihenfolge.getByRole("link", { name: "Für die Einkommensteuer" })).toHaveCount(0);
-  await expect(reihenfolge.getByRole("link", { name: "Angaben" })).toHaveAttribute("href", "#kapg-angaben");
-  await expect(reihenfolge.getByRole("link", { name: "Verlauf" })).toHaveAttribute("href", "#verlauf");
-  const naechster = reihenfolge.locator("p", { hasText: "Nächster Schritt:" }).getByRole("link");
-  const ziel = await naechster.getAttribute("href");
-  expect(ziel).toMatch(/^#(ust|kst|gewst)$/);
-  await naechster.click();
-  await expect(page.locator(ziel!)).toBeInViewport();
+  // Die drei Erklärungen der GmbH in ihrer Reihenfolge (#2115); Anlage EÜR und Einkommensteuer gibt es für sie nicht
+  await expect(page.locator(".tax-return").getByRole("heading", { level: 2 })).toHaveText(["Umsatzsteuer", "Körperschaftsteuer", "Gewerbesteuer"]);
+  await expect(page.locator("#kapg-angaben")).toBeVisible();
+  await expect(page.locator("#verlauf")).toBeVisible();
   // Hinweis unter der Umsatzsteuer (UstTabelle), nur im Einzelunternehmen
   await expect(page.getByText(/Privatnutzung von Firmenwagen und Fahrrädern/)).toHaveCount(0);
-  // Anlage EÜR und Einkommensteuer gibt es für eine Kapitalgesellschaft nicht, auch nicht im Stand der Erklärungen
-  await expect(page.getByRole("link", { name: "Anlage EÜR", exact: true })).toHaveCount(0);
 
   // Die Auswertung nach Zahlung ist keine EÜR; den Gewinn zeigt der Jahresabschluss
   await go(`/auswertungen?jahr=${jahr}`);
@@ -237,15 +222,18 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await expect(zuordnung.getByText("Privat", { exact: true })).toHaveCount(0);
 });
 
-test("Jahreserklärung: was Körperschaft- und Gewerbesteuer gleich melden, steht einmal über beiden", async () => {
+test("Jahreserklärung: Körperschaft- und Gewerbesteuer nennen je selbst, was sie sperrt; dass das Jahr läuft, steht einmal am Titel", async () => {
   const jahr = currentYear();
   await go(`/jahreserklaerung/${jahr}`);
-  const gemeinsam = page.getByRole("region", { name: "Hinweise zur Körperschaft- und Gewerbesteuererklärung" });
-  await expect(gemeinsam).toContainText(`Das Jahr ${jahr} ist noch nicht vorbei.`);
-  await expect(page.getByText(`Das Jahr ${jahr} ist noch nicht vorbei.`)).toHaveCount(1);
-  await expect(page.getByText(`Echt senden lässt sich die Erklärung erst, wenn ${jahr} abgeschlossen ist.`)).toHaveCount(1);
-  // Was nur eine Erklärung betrifft, bleibt in ihrer Karte
-  await expect(page.getByRole("region", { name: /^Gewerbesteuererklärung/ }).first()).toContainText(`nicht für ${jahr}`);
+  await expect(page.locator(".page-head")).toContainText(`Abgabe ab 01.01.${jahr + 1}`);
+  await expect(page.getByText(`Das Jahr ${jahr} ist noch nicht vorbei.`)).toHaveCount(0);
+  for (const name of ["Körperschaftsteuererklärung", "Gewerbesteuererklärung"]) {
+    const { knopf, punkte } = offenePunkte(page, name);
+    await knopf.click();
+    await expect(punkte).toContainText(`Echt senden lässt sich die Erklärung erst, wenn ${jahr} abgeschlossen ist.`);
+    await expect(punkte).toContainText(`nicht für ${jahr}`);
+    await page.keyboard.press("Escape");
+  }
   expect(await axe(), `/jahreserklaerung/${jahr} GmbH`).toEqual([]);
 });
 
@@ -350,9 +338,11 @@ test("BWA der GmbH nach DATEV-Form 01: Forderungsverlust neutral, Zeile bis zum 
 test("Abgeschlossenes Jahr ohne Steuerrückstellung: Hebesatz und Verlustvorträge lassen sich nachtragen (#2119)", async () => {
   // Das Vorjahr ist leer und abgeschlossen, ohne Angaben; die Erklärung schickt deshalb zum Jahresabschluss
   const year = currentYear() - 1;
-  const fehlen = page.getByText("Hebesatz und Verlustvorträge fehlen; sie stehen beim Jahresabschluss.");
   await go(`/jahreserklaerung/${year}`);
-  await expect(fehlen.first()).toBeVisible();
+  const { knopf, punkte } = offenePunkte(page, "Gewerbesteuererklärung");
+  await knopf.click();
+  const fehlen = punkte.getByText("Hebesatz und Verlustvorträge fehlen; sie stehen beim Jahresabschluss.");
+  await expect(fehlen).toBeVisible();
 
   await go(`/abschluss/${year}`);
   // Im Ablauf ist „Steuern“ wieder dran, „Abschließen“ bleibt erledigt (#2115)
@@ -431,16 +421,13 @@ test("Vermerke (#2174): E-Bilanz außerhalb übermittelt und Bilanz hinterlegt, 
 
   // Körperschaftsteuer, von der Steuerberatung über DATEV abgegeben: ohne Betrag, danach steht sie als abgegeben da
   await go(`/jahreserklaerung/${year}`);
-  const kst = await vermerkKarte(page, "kst", year);
-  await expect(kst).toContainText("Hat die Steuerberatung die Körperschaftsteuererklärung");
-  await kst.getByRole("button", { name: "Abgabe vermerken" }).click();
-  const kstDialog = page.getByRole("dialog", { name: `Körperschaftsteuererklärung ${year} als abgegeben vermerken` });
+  const kstDialog = await vermerkDialog(page, "kst", year);
   await expect(kstDialog.getByLabel("Betrag")).toHaveCount(0);
   await kstDialog.getByLabel("Transferticket").fill("KST123456789");
   await kstDialog.getByLabel("Begründung").fill("Von der Steuerberatung über DATEV übermittelt.");
   await kstDialog.getByRole("button", { name: "Vermerken" }).click();
-  await expect(page.getByRole("region", { name: `Abgabe außerhalb von Haben: Körperschaftsteuererklärung ${year}` })).toContainText(`Abgegeben am ${tag}`);
-  await expect(page.getByRole("region", { name: "Reihenfolge der Erklärungen" })).toContainText(`Außerhalb abgegeben am ${tag}`);
+  await expect(page.locator("#kst .tax-return-head")).toContainText(`Abgegeben am ${tag}`);
+  await expect(vermerkKarte(page, "kst", year)).toContainText("KST123456789");
   await expect(
     page.locator('form[aria-label="Körperschaftsteuererklärung übermitteln"], [aria-label="Über ERiC senden: Körperschaftsteuererklärung übermitteln"]'),
   ).toHaveCount(0);
