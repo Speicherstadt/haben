@@ -315,8 +315,12 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
     result.errors.push(`${recurring.name}: ${calendarError}`);
     lastError = [lastError, calendarError].filter(Boolean).join(" ");
   }
+  // Der Lauf beendet eine Vorlage nur (Enddatum); wer sie währenddessen pausiert hat, behält das
   await withActor(RECURRING_ACTOR, (tx) =>
-    tx.update(schema.recurringInvoices).set({ nextDate, active, lastRunAt: new Date(), lastError }).where(eq(schema.recurringInvoices.id, recurring.id)),
+    tx
+      .update(schema.recurringInvoices)
+      .set({ nextDate, ...(active ? {} : { active }), lastRunAt: new Date(), lastError })
+      .where(eq(schema.recurringInvoices.id, recurring.id)),
   );
 }
 
