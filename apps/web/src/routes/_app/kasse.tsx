@@ -13,6 +13,7 @@ import {
   parseEuro,
   type BareinnahmeAngabe,
   type CashBooking,
+  type WirtschaftsjahrEinstellung,
 } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -55,10 +56,10 @@ type Data = Awaited<ReturnType<typeof getCashBook>>;
 const KINDS = Object.keys(CASH_BOOKINGS) as CashBooking[];
 
 /** Zeitraum und Jahr im Seitenkopf; die Pfeile blättern um den gewählten Zeitraum, auch über den Jahreswechsel */
-function ZeitraumImKopf({ jahr, art, beginnMonat }: KasseWahl & { beginnMonat: number }) {
+function ZeitraumImKopf({ jahr, art, wj }: KasseWahl & { wj: WirtschaftsjahrEinstellung }) {
   const navigate = useNavigate();
   const ziel = (schritt: 1 | -1) => {
-    const s = zeitraumSchritt({ jahr, code: artZuCode(art) }, schritt, beginnMonat);
+    const s = zeitraumSchritt({ jahr, code: artZuCode(art) }, schritt, wj);
     return s ? { label: s.label, link: { to: "/kasse" as const, search: { jahr: s.ziel.jahr, zeitraum: codeZuArt(s.ziel.code) } } } : null;
   };
   return (
@@ -66,13 +67,13 @@ function ZeitraumImKopf({ jahr, art, beginnMonat }: KasseWahl & { beginnMonat: n
       <ZeitraumAuswahl
         label="Zeitraum"
         wert={art}
-        optionen={zeitraeume(jahr, beginnMonat)}
+        optionen={zeitraeume(jahr, wj.beginnMonat)}
         onWahl={(zeitraum) => void navigate({ to: "/kasse", search: { jahr, zeitraum } })}
       />
       <JahrAuswahl
         jahr={jahr}
-        jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
-        beginnMonat={beginnMonat}
+        jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+        wj={wj}
         onWahl={(j) => void navigate({ to: "/kasse", search: { jahr: j, zeitraum: art } })}
       />
     </Zeitraumwahl>
@@ -81,7 +82,7 @@ function ZeitraumImKopf({ jahr, art, beginnMonat }: KasseWahl & { beginnMonat: n
 
 function CashPage() {
   const data = Route.useLoaderData();
-  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const wahl = kasseWahl(Route.useSearch(), wirtschaftsjahrBeginn);
   const zeitraum = bwaZeitraumText(data.zeitraum);
   const summen = cashBookTotals(data.entries);
@@ -95,7 +96,7 @@ function CashPage() {
           <h1>Kassenbuch {zeitraum}</h1>
         </div>
         <div className="actions">
-          <ZeitraumImKopf {...wahl} beginnMonat={wirtschaftsjahrBeginn} />
+          <ZeitraumImKopf {...wahl} wj={wirtschaftsjahr} />
           <a className="btn" href={kasseDateiAdresse("csv", wahl)} download>
             CSV
           </a>

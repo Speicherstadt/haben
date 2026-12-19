@@ -16,11 +16,11 @@ export function DatevBookings({ year, years, gesamt, data, search }: { year: num
   const page = search.seite ?? 0;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   // DATEV-Stapel stehen unter dem Jahr, in dem ihr Wirtschaftsjahr endet (#3237)
-  const { wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
+  const { wirtschaftsjahr } = useRouteContext({ from: "/_app" });
 
   return (
     <div className="stack">
-      <YearSwitch year={year} years={years} search={search} beginnMonat={wirtschaftsjahrBeginn} />
+      <YearSwitch year={year} years={years} search={search} wj={wirtschaftsjahr} />
       {gesamt > 0 && (
         <ArchivFilter
           search={search}

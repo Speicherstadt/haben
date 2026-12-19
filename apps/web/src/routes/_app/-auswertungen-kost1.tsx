@@ -1,4 +1,4 @@
-import { formatEuro, type SphaerenGruppe } from "@haben/core";
+import { formatEuro, type SphaerenGruppe, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Field } from "../../components/Field.tsx";
@@ -54,7 +54,7 @@ export function Kost1Ansicht<G extends string>({
   data,
   texte,
   jahr,
-  beginnMonat,
+  wj,
   monat,
   gruppe,
   seite,
@@ -64,7 +64,7 @@ export function Kost1Ansicht<G extends string>({
   data: Kost1Bericht;
   texte: Kost1Texte;
   jahr: number;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
   monat?: number;
   gruppe?: G;
   seite: number;
@@ -86,8 +86,8 @@ export function Kost1Ansicht<G extends string>({
         <div className="actions">
           <JahrAuswahl
             jahr={jahr}
-            jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
-            beginnMonat={beginnMonat}
+            jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+            wj={wj}
             onWahl={(neu) => void navigate({ to: "/auswertungen", search: suche({ jahr: neu, monat, gruppe }) })}
           />
           <Field label="Zeitraum" hideLabel>
@@ -98,7 +98,7 @@ export function Kost1Ansicht<G extends string>({
                 onChange={(e) => void navigate({ to: "/auswertungen", search: suche({ jahr, monat: Number(e.target.value) || undefined, gruppe }) })}
               >
                 <option value="">Gesamtes Jahr</option>
-                {monateImJahr(jahr, beginnMonat).map((m) => (
+                {monateImJahr(jahr, wj.beginnMonat).map((m) => (
                   <option key={m.index} value={m.index + 1}>
                     {m.name}
                   </option>

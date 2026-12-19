@@ -1,8 +1,8 @@
-import { MONTHS } from "@haben/core";
+import { MONTHS, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, type RegisteredRouter, type ValidateLinkOptions } from "@tanstack/react-router";
 import type { MouseEvent, ReactNode } from "react";
 import { useFokusUeberWechsel } from "../lib/use-fokus-ueber-wechsel.ts";
-import { jahrText } from "../lib/jahre.ts";
+import { IM_KALENDERJAHR, jahrText } from "../lib/jahre.ts";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 
@@ -93,21 +93,21 @@ export function ZeitraumAuswahl({
   );
 }
 
-/** Auswahl des Jahres; jahre enthält das gezeigte. Mit `beginnMonat` heißen die Jahre wie das Wirtschaftsjahr („2025/26“, #2881) */
+/** Auswahl des Jahres; jahre enthält das gezeigte. Mit `wj` heißen die Jahre wie das Wirtschaftsjahr („2025/26“, #2881) */
 export function JahrAuswahl({
   jahr,
   jahre,
   onWahl,
   disabled,
-  beginnMonat = 1,
+  wj = IM_KALENDERJAHR,
 }: {
   jahr: number;
   jahre: readonly number[];
   onWahl: (jahr: number) => void;
   disabled?: boolean | undefined;
-  beginnMonat?: number;
+  wj?: WirtschaftsjahrEinstellung;
 }) {
-  const optionen = jahre.map((j) => ({ value: String(j), label: jahrText(j, beginnMonat) }));
+  const optionen = jahre.map((j) => ({ value: String(j), label: jahrText(j, wj) }));
   return <ZeitraumAuswahl label="Jahr" wert={String(jahr)} optionen={optionen} onWahl={(j) => onWahl(Number(j))} disabled={disabled} />;
 }
 

@@ -21,7 +21,7 @@ const QUARTALE = [
 /** DATEV-Buchungsstapel für die Steuerberatung (Einstellungen); Jahre und Nummern kommen aus dem Loader */
 export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaited<ReturnType<typeof datevNumbers>> }) {
   const save = useServerFn(saveDatevNumbersFn);
-  const { wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
+  const { wirtschaftsjahrBeginn, wirtschaftsjahr } = useRouteContext({ from: "/_app" });
   // Voreingestellt das laufende Wirtschaftsjahr, Monate in seiner Reihenfolge (#2881)
   const [year, setYear] = useState(() => numbers.aktuellesJahr);
   const [zeitraumKey, setZeitraumKey] = useState("");
@@ -121,7 +121,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
             <select {...control} value={year} onChange={(e) => setYear(Number(e.target.value))}>
               {years.map((y) => (
                 <option key={y} value={y}>
-                  {jahrText(y, wirtschaftsjahrBeginn)}
+                  {jahrText(y, wirtschaftsjahr)}
                 </option>
               ))}
             </select>

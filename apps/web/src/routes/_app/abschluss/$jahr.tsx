@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_app/abschluss/$jahr")({
     return getJahresabschluss({ data: year });
   },
   head: ({ loaderData, match }) => ({
-    meta: [{ title: tabTitel(`Jahresabschluss ${loaderData ? jahrText(loaderData.year, match.context.wirtschaftsjahrBeginn) : ""}`) }],
+    meta: [{ title: tabTitel(`Jahresabschluss ${loaderData ? jahrText(loaderData.year, match.context.wirtschaftsjahr) : ""}`) }],
     links: [{ rel: "stylesheet", href: styles }],
   }),
   component: AbschlussPage,
@@ -40,16 +40,16 @@ type Kapitalgesellschaft = Extract<Data, { bilanzierend: true }>;
 
 function AbschlussPage() {
   const data = Route.useLoaderData();
-  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const navigate = useNavigate();
-  const zurueck = jahrSchritt(data.year, -1, wirtschaftsjahrBeginn);
-  const vor = jahrSchritt(data.year, 1, wirtschaftsjahrBeginn);
+  const zurueck = jahrSchritt(data.year, -1, wirtschaftsjahr);
+  const vor = jahrSchritt(data.year, 1, wirtschaftsjahr);
   return (
     <>
       <div className="page-head">
         <div>
           <div className="eyebrow">Jahresabschluss</div>
-          <h1>Geschäftsjahr {jahrText(data.year, wirtschaftsjahrBeginn)}</h1>
+          <h1>Geschäftsjahr {jahrText(data.year, wirtschaftsjahr)}</h1>
         </div>
         <div className="actions">
           <Zeitraumwahl
@@ -61,7 +61,7 @@ function AbschlussPage() {
             <JahrAuswahl
               jahr={data.year}
               jahre={naheJahre(data.year, laufendesJahr(wirtschaftsjahrBeginn))}
-              beginnMonat={wirtschaftsjahrBeginn}
+              wj={wirtschaftsjahr}
               onWahl={(jahr) => void navigate({ to: "/abschluss/$jahr", params: { jahr: String(jahr) } })}
             />
           </Zeitraumwahl>
@@ -79,7 +79,7 @@ function AbschlussPage() {
 }
 
 function Report({ data }: { data: Kapitalgesellschaft }) {
-  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { wirtschaftsjahr } = Route.useRouteContext();
   const { report } = data;
   const blocking = data.issues.filter((i) => i.tone === "fehler");
 
@@ -119,15 +119,13 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
         names={data.names}
         kontoLinks
         vermerke={data.vermerke}
-        stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)}
-        jahrName={jahrText(data.year, wirtschaftsjahrBeginn)}
+        stichtag={stichtagText(data.year, wirtschaftsjahr)}
+        jahrName={jahrText(data.year, wirtschaftsjahr)}
       />
 
-      {data.restlaufzeiten && <Restlaufzeiten year={data.year} jahrName={jahrText(data.year, wirtschaftsjahrBeginn)} data={data.restlaufzeiten} />}
+      {data.restlaufzeiten && <Restlaufzeiten year={data.year} jahrName={jahrText(data.year, wirtschaftsjahr)} data={data.restlaufzeiten} />}
 
-      {data.steuern && (
-        <KapgSteuern year={data.year} data={data.steuern} closed={Boolean(data.status)} stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)} />
-      )}
+      {data.steuern && <KapgSteuern year={data.year} data={data.steuern} closed={Boolean(data.status)} stichtag={stichtagText(data.year, wirtschaftsjahr)} />}
 
       <JahrAbschliessen data={data} />
 
@@ -165,8 +163,8 @@ function JahrAbschliessen({ data }: { data: Kapitalgesellschaft }) {
   const { busy, notice, run } = useAction();
   const [confirming, setConfirming] = useState(false);
   const blocking = data.issues.filter((i) => i.tone === "fehler");
-  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
-  const jahrName = jahrText(data.year, wirtschaftsjahrBeginn);
+  const { wirtschaftsjahr } = Route.useRouteContext();
+  const jahrName = jahrText(data.year, wirtschaftsjahr);
   return (
     <section className="card" aria-labelledby="close-heading">
       <h2 id="close-heading" style={{ marginTop: 0 }}>

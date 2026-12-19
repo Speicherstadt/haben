@@ -8,6 +8,7 @@ import {
   type Form01Zeile,
   type Form43Zeile,
   type Vergleich,
+  type WirtschaftsjahrEinstellung,
   type Zeitraum,
 } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -71,7 +72,7 @@ const VERGLEICHE: [Vergleich, string][] = [
 
 function BwaPage() {
   const { bericht, details, warum, konten } = Route.useLoaderData();
-  const { user, wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { user, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const suche = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { jahr, art, zeitraum, vergleich } = auswahl(suche, wirtschaftsjahrBeginn);
@@ -99,7 +100,7 @@ function BwaPage() {
           vergleichEntfaellt={Boolean(bericht.vergleichHinweis)}
           neu={neu}
           leer={suche.leer}
-          beginnMonat={wirtschaftsjahrBeginn}
+          wj={wirtschaftsjahr}
         />
       </div>
 
@@ -194,7 +195,7 @@ function ZeitraumImKopf({
   vergleichEntfaellt,
   neu,
   leer,
-  beginnMonat,
+  wj,
 }: {
   jahr: number;
   art: string;
@@ -203,12 +204,12 @@ function ZeitraumImKopf({
   vergleichEntfaellt: boolean;
   neu: (s: Partial<Suche>) => void;
   leer: Suche["leer"];
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
 }) {
   const frei = art === "frei";
   const jetzt = { jahr, code: artZuCode(art) };
-  const zurueck = frei ? null : zeitraumSchritt(jetzt, -1, beginnMonat);
-  const vor = frei ? null : zeitraumSchritt(jetzt, 1, beginnMonat);
+  const zurueck = frei ? null : zeitraumSchritt(jetzt, -1, wj);
+  const vor = frei ? null : zeitraumSchritt(jetzt, 1, wj);
   // Wie `neu`: Vergleich und „Leere Zeilen“ bleiben, die aufgeklappte Zeile gehört zum alten Zeitraum
   const ziel = (z: { jahr: number; code: number }) => ({ jahr: z.jahr, zeitraum: codeZuArt(z.code), vergleich, leer });
   return (
@@ -221,7 +222,7 @@ function ZeitraumImKopf({
         <ZeitraumAuswahl
           label="Zeitraum"
           wert={art}
-          optionen={[...zeitraeume(jahr, beginnMonat), { value: "frei", label: "Von–bis" }]}
+          optionen={[...zeitraeume(jahr, wj.beginnMonat), { value: "frei", label: "Von–bis" }]}
           onWahl={(wert) =>
             neu(
               wert === "frei"
@@ -232,8 +233,8 @@ function ZeitraumImKopf({
         />
         <JahrAuswahl
           jahr={jahr}
-          jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
-          beginnMonat={beginnMonat}
+          jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+          wj={wj}
           disabled={frei}
           onWahl={(j) => neu({ jahr: j, zeile: undefined })}
         />

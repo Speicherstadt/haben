@@ -272,12 +272,12 @@ Eine Kapitalgesellschaft übermittelt Bilanz und GuV elektronisch an das Finanza
 
 **Taxonomie** (BMF-Schreiben vom 10. Juni 2025 und 8. Juni 2026):
 
-| Wirtschaftsjahr | Taxonomie | ERiC |
+| Wirtschaftsjahr beginnt | Taxonomie | ERiC |
 | --- | --- | --- |
-| bis 2026 | HGB-Taxonomie 6.9 | ab 43 |
-| ab 2027 | HGB-Taxonomie 6.10 | ab 45; Echtfälle voraussichtlich ab dem ERiC-Release im Mai 2027 |
+| bis 31.12.2026 | HGB-Taxonomie 6.9 | ab 43 |
+| ab 01.01.2027 | HGB-Taxonomie 6.10 | ab 45; Echtfälle voraussichtlich ab dem ERiC-Release im Mai 2027 |
 
-Mit einem älteren ERiC nennt der Abschnitt für 2027 einen offenen Punkt und sendet nicht.
+Ein Wirtschaftsjahr vom 01.10.2026 bis 30.09.2027 (2027) hat also noch 6.9. Im Rumpfwirtschaftsjahr ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)) beginnt der Zeitraum der E-Bilanz am Gründungsdatum aus den [Angaben zu den Erklärungen](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug), und die Taxonomie richtet sich nach diesem Beginn. Mit einem älteren ERiC nennt der Abschnitt für ein Jahr mit 6.10 einen offenen Punkt und sendet nicht.
 
 **Was gesendet wird:** ein Einzelabschluss nach deutschem Steuerrecht, Kerntaxonomie, GuV nach dem Gesamtkostenverfahren, mit
 

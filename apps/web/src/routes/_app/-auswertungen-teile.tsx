@@ -1,4 +1,4 @@
-import { formatEuro, type EuerLine } from "@haben/core";
+import { type EuerLine, formatEuro, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { useState } from "react";
 import { barPath, euroAxis, niceTicks, useChartWidth } from "../../lib/chart.ts";
 import { Accordion } from "../../components/Accordion.tsx";
@@ -236,9 +236,9 @@ export function MonatsTabelle({ jahr, monate, monthly }: { jahr: string; monate:
 }
 
 /** Einnahmen und Ausgaben je Monat als Diagramm und Tabelle, in der Reihenfolge des Wirtschaftsjahres (#2881) */
-export function MonatsKarte({ jahr, beginnMonat, monthly }: { jahr: number; beginnMonat: number; monthly: Data["euer"]["monthly"] }) {
-  const monate = monateImJahr(jahr, beginnMonat);
-  const text = jahrText(jahr, beginnMonat);
+export function MonatsKarte({ jahr, wj, monthly }: { jahr: number; wj: WirtschaftsjahrEinstellung; monthly: Data["euer"]["monthly"] }) {
+  const monate = monateImJahr(jahr, wj.beginnMonat);
+  const text = jahrText(jahr, wj);
   return (
     <section className="card" aria-labelledby="monthly-heading">
       <div className="chart-head">

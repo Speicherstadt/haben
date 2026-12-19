@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Field } from "../../components/Field.tsx";
 import { BuchungLink } from "../../components/Ledger.tsx";
@@ -15,14 +15,14 @@ type Suche = { kostenstellen: "ja"; jahr: number; monat?: number; dimension?: Be
 export function KostenstellenAnsicht({
   data,
   jahr,
-  beginnMonat,
+  wj,
   monat,
   kost,
   seite,
 }: {
   data: Bericht;
   jahr: number;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
   monat?: number;
   kost?: string;
   seite: number;
@@ -48,13 +48,13 @@ export function KostenstellenAnsicht({
         <div className="actions">
           <JahrAuswahl
             jahr={jahr}
-            jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
-            beginnMonat={beginnMonat}
+            jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+            wj={wj}
             onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, jahr: neu, kost } })}
           />
           <MonatAuswahl
             jahr={jahr}
-            beginnMonat={beginnMonat}
+            beginnMonat={wj.beginnMonat}
             monat={monat}
             onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, monat: neu, kost } })}
           />

@@ -79,4 +79,18 @@ describe.skipIf(!testDatabaseUrl)("Steuern der GmbH im Wirtschaftsjahr (Postgres
     await expect(kst.saveKapgErklaerungAngaben(actor, 2026, { ...angaben, gruendung: "2026-10-01" })).rejects.toThrow("nicht in 2026");
     await kst.saveKapgErklaerungAngaben(actor, 2026, { ...angaben, gruendung: "2025-10-15" });
   });
+
+  it("schlägt für das Jahr der Gründung das Gründungsdatum der Firmendaten vor, für die Jahre danach keines (#2881)", async () => {
+    await leeren(sql)`truncate journal_lines, journal_entries, corporate_tax_inputs, year_closings, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform,
+                                   wirtschaftsjahr_beginn, founded_on)
+      values (1, 'Nordlicht GmbH', 'Hafenallee 3', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY',
+              'SKR04', 'soll', 'gmbh', 10, '2026-03-15')`;
+    // Gegründet am 15.03.2026, Beginn Oktober: Rumpfwirtschaftsjahr 2026 vom 15.03. bis 30.09.2026, danach 2027
+    expect((await kst.kapgErklaerungAngaben(2026)).angaben.gruendung).toBe("2026-03-15");
+    expect((await kst.kapgErklaerungAngaben(2027)).angaben.gruendung).toBeNull();
+    // Gespeichert gilt das Gespeicherte, auch ohne Gründungsdatum
+    await kst.saveKapgErklaerungAngaben(actor, 2026, { anteilseigner: [], gruendung: null });
+    expect((await kst.kapgErklaerungAngaben(2026)).angaben.gruendung).toBeNull();
+  });
 });

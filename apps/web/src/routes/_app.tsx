@@ -5,7 +5,7 @@ import { Icon } from "../components/Icon.tsx";
 import { NavTip, NavVarianten, symbolWechseln } from "../components/NavMenu.tsx";
 import type { FlyoutWeg } from "../components/NavFlyout.tsx";
 import { getAuthState } from "../server/functions/setup.ts";
-import { currentYear } from "@haben/core";
+import { currentYear, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { CommandPalette } from "../components/CommandPalette.tsx";
 import { TastenkuerzelDialog } from "../components/TastenkuerzelDialog.tsx";
 import { Kuerzel } from "../components/Kuerzel.tsx";
@@ -35,6 +35,8 @@ function appKontext(state: AuthState, user: NonNullable<AuthState["user"]>) {
     bilanzAbJahr: state.bilanzAbJahr,
     bilanzEinstieg: state.bilanzEinstieg,
     wirtschaftsjahrBeginn: state.wirtschaftsjahrBeginn,
+    // Für jahrText, stichtagText und zeitraumText (lib/jahre.ts): Beginn und Gründungstag (#2881)
+    wirtschaftsjahr: { beginnMonat: state.wirtschaftsjahrBeginn, gruendung: state.gruendung } satisfies WirtschaftsjahrEinstellung,
     kontenrahmen: state.kontenrahmen ?? "SKR03",
     eigeneSeiten: state.eigeneSeiten,
     hatMitarbeiter: state.hatMitarbeiter,

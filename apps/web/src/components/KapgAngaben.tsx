@@ -182,7 +182,7 @@ function KapgVertraege({
 
 export function KapgAngaben({ data }: { data: Data }) {
   const router = useRouter();
-  const { wirtschaftsjahrBeginn: beginnMonat } = useRouteContext({ from: "/_app" });
+  const { wirtschaftsjahrBeginn: beginnMonat, wirtschaftsjahr } = useRouteContext({ from: "/_app" });
   const save = useServerFn(saveKapgErklaerung);
   const { busy, notice, run } = useAction();
   const a: Angaben = data.kapg!.angaben;
@@ -227,7 +227,7 @@ export function KapgAngaben({ data }: { data: Data }) {
           </Field>
           {/* Das Einlagekonto steht zum Schluss des Wirtschaftsjahres (§ 27 Abs. 1 Satz 2, Abs. 2 KStG) */}
           <Field
-            label={`Einlagekonto ${stichtagText(data.year - 1, beginnMonat)}`}
+            label={`Einlagekonto ${stichtagText(data.year - 1, wirtschaftsjahr)}`}
             hint="Steuerliches Einlagekonto, meist 0"
             error={pruefung.error("einlagekonto")}
           >

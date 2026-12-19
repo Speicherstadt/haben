@@ -61,7 +61,7 @@ function Steuern({ year, steuern }: { year: number; steuern: KapgSteuern }) {
 /** Bilanz, GuV und Steuern eines Jahres aus dem DATEV-Stapel, zum Vergleich mit dem Abschluss der Steuerberatung */
 export function DatevAbschluss({ data }: { data: Data }) {
   // Stapel im Archiv stehen unter dem Jahr, in dem ihr Wirtschaftsjahr endet (archiv/archive.ts)
-  const { wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
+  const { wirtschaftsjahr } = useRouteContext({ from: "/_app" });
   const id = useId();
   return (
     <div className="stack" style={{ gap: 24 }}>
@@ -89,8 +89,8 @@ export function DatevAbschluss({ data }: { data: Data }) {
         report={data.report}
         names={data.names}
         kontoLinks={false}
-        stichtag={stichtagText(data.year, wirtschaftsjahrBeginn)}
-        jahrName={jahrText(data.year, wirtschaftsjahrBeginn)}
+        stichtag={stichtagText(data.year, wirtschaftsjahr)}
+        jahrName={jahrText(data.year, wirtschaftsjahr)}
       />
       {data.steuern && <Steuern year={data.year} steuern={data.steuern} />}
     </div>

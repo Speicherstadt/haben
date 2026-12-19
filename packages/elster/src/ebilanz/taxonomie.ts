@@ -51,16 +51,22 @@ export class EbilanzError extends Error {}
  * 2026, für 2025 nicht beanstandet), die auch ERiC 44 prüft und ERiC 45 als Echtfall sendet; 6.10 nimmt ERiC 45.1 nur
  * mit Testmerker an (ERiC-Releasenotes 45.1, Kap. 3.1.8), und die Release-Notes 45.2.6.0 nennen keinen Wegfall.
  */
-export function ebilanzTaxonomie(year: number, beginnMonat = 1): EbilanzTaxonomie {
-  return wirtschaftsjahr(year, { beginnMonat })!.von > "2026-12-31" ? "6.10" : "6.9";
+export function ebilanzTaxonomie(year: number, beginnMonat = 1, gruendung?: string | null): EbilanzTaxonomie {
+  return ebilanzZeitraum({ year, beginnMonat, gruendung }).von > "2026-12-31" ? "6.10" : "6.9";
 }
 
-/** Erster und letzter Tag des Wirtschaftsjahres der E-Bilanz und des Vorjahres, JJJJ-MM-TT (#2880) */
-export function ebilanzZeitraum(input: { year: number; beginnMonat?: number }) {
+/**
+ * Erster und letzter Tag des Wirtschaftsjahres der E-Bilanz und des Vorjahres, JJJJ-MM-TT (#2880). Im Jahr der Gründung
+ * beginnt es mit ihr, wie in der Körperschaftsteuer (kstWirtschaftsjahr; Rumpfwirtschaftsjahr, § 8b Satz 2 Nr. 1 EStDV,
+ * #2881); eine Gründung außerhalb des Wirtschaftsjahres ändert nichts.
+ */
+export function ebilanzZeitraum(input: { year: number; beginnMonat?: number; gruendung?: string | null | undefined }) {
   const einstellung = { beginnMonat: input.beginnMonat ?? 1 };
   const jahr = wirtschaftsjahr(input.year, einstellung)!;
   const vorjahr = wirtschaftsjahr(input.year - 1, einstellung)!;
-  return { von: jahr.von, bis: jahr.bis, vorjahrVon: vorjahr.von, vorjahrBis: vorjahr.bis };
+  // Mit Gründung im Jahr beginnt es mit ihr (wirtschaftsjahr in @haben/core); null, wenn sie nach dem Ende liegt
+  const von = (input.gruendung && wirtschaftsjahr(input.year, { ...einstellung, gruendung: input.gruendung })?.von) || jahr.von;
+  return { von, bis: jahr.bis, vorjahrVon: vorjahr.von, vorjahrBis: vorjahr.bis };
 }
 
 /** Datum im Namensraum der Taxonomie, z. B. 2026-04-01 für 6.10 */
