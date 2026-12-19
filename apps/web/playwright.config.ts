@@ -221,7 +221,8 @@ export default defineConfig({
   // „ablauf“ läuft für sich nacheinander, die Gruppen von „mit-daten“ nach „grundbestand“ verteilt auf die Worker; die übrigen Durchläufe
   // mit eigenem Server und „ohne-daten“ von Anfang an daneben
   fullyParallel: true,
-  workers: 4,
+  // E2E_WORKER nur für Messungen in der CI; vier, so viele Kerne hat der Runner
+  workers: Number(process.env.E2E_WORKER ?? 4),
   retries: 0,
   timeout: 120_000,
   expect: { timeout: 15_000 },

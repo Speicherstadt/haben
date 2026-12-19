@@ -348,6 +348,8 @@ jobs:
         run: bun run e2e
         env:
           E2E_TEIL: ${{ matrix.teil }}/${{ strategy.job-total }}
+          # Versuch: drei Worker auf vier Kernen
+          E2E_WORKER: "3"
           # Grenze der Dauer je Projekt (e2e/dauern.ts)
           E2E_DAUER_PRUEFEN: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
