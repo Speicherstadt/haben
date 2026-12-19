@@ -87,4 +87,20 @@ describe("E-Bilanz im Wirtschaftsjahr ab Oktober", () => {
     expect(ebilanzTaxonomie(2028, OKTOBER)).toBe("6.10");
     expect(ebilanzTaxonomie(2027)).toBe("6.10");
   });
+
+  it("Rumpfwirtschaftsjahr ab der Gründung: beginnt am Gründungstag wie die Körperschaftsteuer (#2881)", () => {
+    const xml = buildEbilanzXml({ ...gmbh, gruendung: "2026-03-15" });
+    const fakt = (name: string) => xml.match(new RegExp(`report\\.period\\.${name}[^>]*>([^<]*)<`))?.[1];
+    expect(fakt("fiscalYearBegin")).toBe("2026-03-15");
+    expect(fakt("fiscalYearEnd")).toBe("2026-09-30");
+    expect(xml).toContain("<xbrli:startDate>2026-03-15</xbrli:startDate><xbrli:endDate>2026-09-30</xbrli:endDate>");
+    expect(xml).not.toContain("<xbrli:startDate>2025-10-01</xbrli:startDate>");
+  });
+
+  it("Taxonomie nach dem tatsächlichen Beginn: ein Rumpfwirtschaftsjahr ab dem 01.02.2027 bekommt 6.10", () => {
+    expect(ebilanzTaxonomie(2027, OKTOBER, "2027-02-01")).toBe("6.10");
+    expect(ebilanzTaxonomie(2027, OKTOBER, "2026-12-31")).toBe("6.9");
+    // Eine Gründung vor dem regulären Beginn ändert nichts
+    expect(ebilanzTaxonomie(2027, OKTOBER, "2020-05-01")).toBe("6.9");
+  });
 });

@@ -128,9 +128,8 @@ export async function kapgErklaerungAngaben(year: number, q: Db | Tx = db): Prom
   if (eigene) return { angaben: eigene, gespeichert: true };
   const vorjahr = await read(year - 1);
   const gruendung = gruendungImJahr(await loadCompany(q), year);
-  // Aus dem Vorjahr: Gründung und Änderungsvermerke gelten nicht fort
-  if (vorjahr)
-    return { angaben: { ...vorjahr, gruendung, anteilseigner: vorjahr.anteilseigner.map((a) => ({ ...a, geaendert: false })) }, gespeichert: false };
+  // Aus dem Vorjahr: Gründung und Änderungsvermerke gelten nicht fort; die Gründung schlagen die Firmendaten vor
+  if (vorjahr) return { angaben: { ...vorjahr, gruendung, anteilseigner: vorjahr.anteilseigner.map((a) => ({ ...a, geaendert: false })) }, gespeichert: false };
   return { angaben: { ...kapgErklaerungSchema.parse({}), gruendung }, gespeichert: false };
 }
 

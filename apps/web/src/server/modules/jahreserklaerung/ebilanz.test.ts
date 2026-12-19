@@ -122,6 +122,15 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
     30_000,
   );
 
+  it("beginnt im Jahr der Gründung am Gründungstag der Körperschaftsteuer, danach am regulären Beginn (#2881)", async () => {
+    await setup("SKR04", "soll");
+    // Gegründet am 15.03.2026, Beginn Oktober: Rumpfwirtschaftsjahr 2026 vom 15.03. bis 30.09.2026
+    await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
+    const company = await stammdaten.loadCompany();
+    expect((await ebilanz.ebilanzDaten(2026, company)).daten.gruendung).toBe("2026-03-15");
+    expect((await ebilanz.ebilanzDaten(2027, company)).daten.gruendung).toBeNull();
+  });
+
   it("ordnet beim Abgang einer IAB-Anlage AfA und Restbuchwert getrennt zu", async () => {
     await setup("SKR03", "soll");
     await book("2025-01-01", [
