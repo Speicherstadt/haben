@@ -7,7 +7,8 @@ import { ACTOR, firma, kunde } from "./test-liquiditaet.ts";
 
 /*
  * Abschläge aus Zahlungsplänen in der Liquiditätsvorschau (#2538) gegen Postgres: Entwurf und Zeile ohne Rechnung als Posten,
- * festgeschriebene Abschläge nur als offene Forderung, Storno macht die Zeile wieder offen, Steuer am Zahltag auch bei Soll,
+ * festgeschriebene Abschläge nur als offene Forderung, Storno macht die Zeile wieder offen, Steuer am Zahltag (bei Soll
+ * höchstens am Ende der Leistung),
  * was nicht zählt (abgelehnt, als Ganzes oder über die Auftragsbestätigung abgerechnet, bezahlter Entwurf, fremde Währung, ohne
  * Leistungszeitraum) und das Zahlungsverhalten des Kunden. GmbH mit SKR04 und Soll, Einzelunternehmen mit SKR03 und Ist.
  */
@@ -75,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
     ["gmbh", "SKR04", "soll"],
     ["einzelunternehmen", "SKR03", "ist"],
   ] as const)(
-    "Entwurf zur Fälligkeit, offene Zeile geschätzt, festgeschriebene nur als Forderung, Steuer am Zahltag; Storno öffnet die Zeile (%s, %s, %s)",
+    "Entwurf zur Fälligkeit, offene Zeile geschätzt, festgeschriebene nur als Forderung, Steuer nach Versteuerung; Storno öffnet die Zeile (%s, %s, %s)",
     async (rechtsform, kontenrahmen, versteuerung) => {
       await firma(sql, { rechtsform, kontenrahmen, versteuerung });
       const contactId = await kunde(contacts);
@@ -87,7 +88,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
       const k = await kontext.ladeKontext(HEUTE, "13w");
       const { posten, hinweise } = await abschlaege.abschlaegePosten(k);
       expect(hinweise).toEqual([]);
-      // Bei Ist wie bei Soll: Die Steuer einer Anzahlung entsteht mit der Zahlung (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG)
+      // Bei Ist wie bei Soll entsteht die Steuer einer Anzahlung mit der Zahlung (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG); ein
+      // Abschlag, der erst nach dem Ende der Leistung kommt, ist bei Soll keine Anzahlung mehr (Satz 1)
       expect(posten).toEqual([
         {
           datum: "2026-12-02",
@@ -106,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
           text: `3. Abschlag 20\u00a0% · ${quote.number} · Nordwerk Software GmbH`,
           quelle: { art: "abschlag", id: quote.id },
           sicherheit: "geschaetzt",
-          steuer: { betrag: 38_000, datum: "2027-02-12" },
+          steuer: { betrag: 38_000, datum: versteuerung === "soll" ? "2027-01-29" : "2027-02-12" },
         },
       ]);
       // Der festgeschriebene Abschlag steht einmal, als offene Forderung bzw. Anforderung
