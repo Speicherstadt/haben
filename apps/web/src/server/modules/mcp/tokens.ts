@@ -22,8 +22,10 @@ export class McpError extends UserError {}
 
 /**
  * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, die übrigen für die REST-API. Gebucht wird über ein
- * Token nur mit rechnungen:festschreiben: Es schreibt Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben
- * gewählt wird, samt Buchung, und versendet sie (#1918); Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
+ * Token nur mit zwei Rechten. rechnungen:festschreiben schreibt Entwürfe der einen externen Quelle fest, die beim Anlegen
+ * in Haben gewählt wird, samt Buchung, und versendet sie (#1918). rechnungen:vorlagen-aktivieren aktiviert Vorlagen für
+ * wiederkehrende Rechnungen und setzt ihren Ablauf; festgeschrieben wird dann im Lauf (recurring.ts), nicht im Aufruf.
+ * Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
  */
 export const TOKEN_SCOPES = [
   "haben:lesen",
@@ -35,6 +37,7 @@ export const TOKEN_SCOPES = [
   "rechnungen:extern",
   "rechnungen:vorlagen-anlegen",
   "rechnungen:vorlagen-bearbeiten",
+  "rechnungen:vorlagen-aktivieren",
   "angebote:lesen",
   "angebote:entwuerfe",
   "auftragsbestaetigungen:lesen",
@@ -64,6 +67,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "rechnungen:extern": "API: Ausgangsrechnungen und Stornos aus einem Fremdsystem einliefern; übernommen und gebucht wird in Haben",
   "rechnungen:vorlagen-anlegen": "API: Vorlagen für wiederkehrende Rechnungen anlegen",
   "rechnungen:vorlagen-bearbeiten": "API: Pausierte Vorlagen ändern und Vorlagen ohne erzeugte Rechnungen löschen",
+  "rechnungen:vorlagen-aktivieren":
+    "API: Vorlagen für wiederkehrende Rechnungen aktivieren und pausieren und festlegen, was am Termin passiert; aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, je nach Ablauf festgeschrieben, gebucht und versendet",
   "angebote:lesen": "API: Angebote und Entwürfe lesen",
   "angebote:entwuerfe": "API: Angebote lesen, Entwürfe anlegen, ändern und löschen",
   "auftragsbestaetigungen:lesen": "API: Auftragsbestätigungen und ihre PDFs lesen",

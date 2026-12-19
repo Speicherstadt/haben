@@ -1,10 +1,13 @@
 import { invoiceRecurrenceDueDate, invoiceRecurrenceSchedule, mitFestemSatz } from "@haben/core";
 import { z } from "zod";
 import {
+  activateRecurring,
   createRecurring,
   deleteRecurring,
   listRecurring,
   patchPausedRecurring,
+  pauseRecurring,
+  recurringActivationSchema,
   RecurringConflict,
   recurringInputSchema,
   recurringPatchSchema,
@@ -39,6 +42,7 @@ const recurringCreateSchema = recurringInputSchema
 const recurringCreatedSchema = z.object({ id: z.uuid(), active: z.literal(false), url: z.url() }).register(responseSchemas, { id: "RecurringInvoiceCreated" });
 recurringPatchSchema.register(requestSchemas, { id: "RecurringInvoicePatch" });
 const recurringUpdatedSchema = recurringCreatedSchema.clone().register(responseSchemas, { id: "RecurringInvoiceUpdated" });
+recurringActivationSchema.register(requestSchemas, { id: "RecurringInvoiceActivate" });
 const NOT_FOUND = "Vorlage nicht gefunden.";
 
 // ── Lesen (#2431) ─────────────────────────────────────────────────────────────
@@ -52,9 +56,7 @@ const recurringInvoiceSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
-    status: z
-      .enum(RECURRING_STATUS)
-      .describe("aktiv = erzeugt Rechnungen; pausiert = in Haben angehalten oder noch nicht aktiviert; beendet = Enddatum erreicht"),
+    status: z.enum(RECURRING_STATUS).describe("aktiv = erzeugt Rechnungen; pausiert = angehalten oder noch nicht aktiviert; beendet = Enddatum erreicht"),
     contactId: z.uuid(),
     customer: z.string().describe("Name des Kunden"),
     recurrence: recurringInputSchema.shape.recurrence,
@@ -64,6 +66,7 @@ const recurringInvoiceSchema = z
     lastError: z.string().nullable().describe("Fehler der letzten Ausführung; null = keiner"),
     servicePeriod: recurringInputSchema.shape.servicePeriod,
     mode: recurringInputSchema.shape.mode.describe("entwurf = Rechnung als Entwurf anlegen; festschreiben = gleich festschreiben"),
+    sendByMail: z.boolean().describe("Die festgeschriebene Rechnung geht mit der E-Mail-Vorlage an den Kunden; nur mit mode festschreiben"),
     format: recurringInputSchema.shape.format,
     paymentTermDays: z.number().int(),
     paymentMethod: recurringInputSchema.shape.paymentMethod.removeDefault(),
@@ -75,7 +78,7 @@ const recurringInvoiceSchema = z
     lines: z.array(recurringLineSchema),
     createdAt: timestamp,
     updatedAt: timestamp,
-    url: z.url().describe("Seite der Vorlage in Haben, dort wird sie aktiviert und pausiert"),
+    url: z.url().describe("Seite der Vorlage in Haben"),
   })
   .register(responseSchemas, { id: "RecurringInvoice" });
 const recurringListSchema = page(recurringInvoiceSchema).register(responseSchemas, { id: "RecurringInvoiceList" });
@@ -110,6 +113,7 @@ function recurringOut(recurring: RecurringInvoice, customer: string, baseUrl: st
     lastError: recurring.lastError,
     servicePeriod: recurring.servicePeriod,
     mode: recurring.mode,
+    sendByMail: recurring.sendByMail,
     format: recurring.format,
     paymentTermDays: recurring.paymentTermDays,
     paymentMethod: recurring.paymentMethod,
@@ -208,6 +212,22 @@ async function deleteRecurringInvoiceHandler(request: ApiRequest): Promise<ApiRe
   }
 }
 
+/** Antwort von Aktivieren und Pausieren: die Vorlage, wie GET sie liest */
+async function templateResult(request: ApiRequest, saved: RecurringInvoice | null): Promise<ApiResult> {
+  const [row] = saved ? await listRecurring(saved.id) : [];
+  return row ? ok(recurringOut(row.recurring, row.contactName, request.baseUrl)) : notFound(NOT_FOUND);
+}
+
+async function activateRecurringInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
+  const parsed = validate(recurringActivationSchema, request.body);
+  if ("failure" in parsed) return parsed.failure;
+  return templateResult(request, await activateRecurring(request.actor, request.params.id!, parsed.data, request.today));
+}
+
+async function pauseRecurringInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
+  return templateResult(request, await pauseRecurring(request.actor, request.params.id!));
+}
+
 export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
   {
     method: "GET",
@@ -236,7 +256,8 @@ export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
     scope: "rechnungen:vorlagen-anlegen",
     tag: "Rechnungen",
     summary: "Vorlage für wiederkehrende Rechnungen anlegen",
-    description: "Legt eine pausierte Vorlage im Entwurfsmodus an. Prüfung und Aktivierung erfolgen in Haben.",
+    description:
+      "Legt eine pausierte Vorlage im Entwurfsmodus an. Aktiviert wird sie in Haben oder mit dem Recht rechnungen:vorlagen-aktivieren über POST …/aktivieren.",
     requestBody: "RecurringInvoiceCreate",
     responses: { 201: { schema: "RecurringInvoiceCreated", description: "Vorlage angelegt; Location führt zur Vorlage in Haben" } },
     errors: { 422: "Folgetermin, Leistungszeitraum oder Fälligkeit passen nicht in den Kalender, oder das Enddatum liegt vor dem nächsten Termin" },
@@ -257,6 +278,35 @@ export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
       422: "Das Enddatum liegt vor dem nächsten Termin, ein Datum liegt außerhalb des Kalenders oder Positionen mit Kostenstellen würden ersetzt",
     },
     handler: updateRecurringInvoiceHandler,
+  },
+  {
+    method: "POST",
+    path: "/rechnungen/wiederkehrend/{id}/aktivieren",
+    scope: "rechnungen:vorlagen-aktivieren",
+    tag: "Rechnungen",
+    summary: "Vorlage für wiederkehrende Rechnungen aktivieren und den Ablauf am Termin setzen",
+    description:
+      "Ab jetzt entsteht zu jedem Termin eine Rechnung, ohne Klick in Haben: als Entwurf, festgeschrieben und gebucht oder festgeschrieben und per E-Mail versendet. " +
+      "Liegt der nächste Termin in der Vergangenheit, holt der Lauf alle verpassten Termine nach. Ohne mode und sendByMail ({}) bleibt der Ablauf der Vorlage; " +
+      "an einer aktiven Vorlage wechselt der Aufruf nur den Ablauf. Idempotent: Steht schon alles so, ändert sich nichts.",
+    requestBody: "RecurringInvoiceActivate",
+    responses: { 200: { schema: "RecurringInvoice", description: "Die Vorlage nach dem Aufruf" } },
+    errors: {
+      422: "Das Enddatum liegt vor dem nächsten Termin, sendByMail ohne mode festschreiben, ohne E-Mail-Zugang oder ohne E-Mail-Adresse des Kunden, oder bei Lastschrift kein Mandat, das am Einzugstag gilt; die Vorlage bleibt unverändert",
+    },
+    handler: activateRecurringInvoiceHandler,
+  },
+  {
+    method: "POST",
+    path: "/rechnungen/wiederkehrend/{id}/pausieren",
+    scope: "rechnungen:vorlagen-aktivieren",
+    tag: "Rechnungen",
+    summary: "Vorlage für wiederkehrende Rechnungen pausieren",
+    description:
+      "Ohne Body. Es entstehen keine Rechnungen mehr, bis die Vorlage wieder aktiviert wird; Termin und Ablauf bleiben stehen. " +
+      "Eine pausierte Vorlage lässt sich mit PATCH ändern. Idempotent.",
+    responses: { 200: { schema: "RecurringInvoice", description: "Die Vorlage nach dem Aufruf" } },
+    handler: pauseRecurringInvoiceHandler,
   },
   {
     method: "DELETE",

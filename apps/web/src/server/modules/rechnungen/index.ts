@@ -180,12 +180,14 @@ export {
   listRecurring,
   type ImportedRecurring,
   patchPausedRecurring,
+  RECURRING_ACTOR,
   RecurringConflict,
   type RecurringInvoice,
   runDueRecurring,
   updateRecurring,
 } from "./recurring.ts";
-export { recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
+export { activateRecurring, pauseRecurring } from "./recurring-activation.ts";
+export { recurringActivationSchema, recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
 export { lastFinalizedByCircle, startRunning, type NumberKind } from "./number-counter.ts";
 export {
   InvoiceSettlementError,

@@ -41,7 +41,7 @@ export const RECURRING_ACTOR = "system:wiederkehrend";
 
 const isoDate = z.iso.date();
 
-function checkDates(nextDate: string, endDate: string | null) {
+export function checkDates(nextDate: string, endDate: string | null) {
   if (endDate && endDate < nextDate) throw new RecurringError("Das Enddatum liegt vor dem nächsten Termin.");
 }
 
@@ -127,7 +127,7 @@ export async function updateRecurring(actor: string, id: string, input: Recurrin
 
 export function patchPausedRecurring(actor: string, id: string, input: z.output<typeof recurringPatchSchema>) {
   return saveRecurringUpdate(actor, id, (previous) => {
-    if (previous.active) throw new RecurringConflict("Aktivierte Vorlagen lassen sich nur in Haben ändern.");
+    if (previous.active) throw new RecurringConflict("Aktive Vorlagen ändert die REST-API nicht: erst pausieren, in Haben oder mit POST …/pausieren.");
     if (input.lines && hasRecurringCostCenter(previous.lines)) {
       throw new RecurringError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieser Vorlage in Haben.");
     }
@@ -235,7 +235,7 @@ export async function deleteRecurring(actor: string, id: string): Promise<boolea
  * eines nachgeholten Termins schon zurück, zählt das am Tag des Laufs gültige Mandat; sonst bliebe die Vorlage mit einem
  * nach diesem Tag unterschriebenen Mandat für immer stehen. Den Einzugstag prüft dann das Festschreiben.
  */
-async function mandateForRun(recurring: RecurringInvoice, date: string, today: string, bundesland: Company["bundesland"]): Promise<string> {
+export async function mandateForRun(recurring: RecurringInvoice, date: string, today: string, bundesland: Company["bundesland"]): Promise<string> {
   const dueDate = invoiceDueDate(date, recurring.paymentTermDays, bundesland);
   const mandate = (await validMandateOn(recurring.contactId, dueDate)) ?? (dueDate < today ? await validMandateOn(recurring.contactId, today) : null);
   if (mandate) return mandate.id;

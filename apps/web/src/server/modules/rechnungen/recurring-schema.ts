@@ -59,3 +59,18 @@ export const recurringPatchSchema = recurringInputSchema
   })
   .partial()
   .strict();
+
+/** Aktivieren über die REST-API: Ablauf am Termin; ohne Angabe bleibt, was an der Vorlage steht */
+export const recurringActivationSchema = z
+  .object({
+    mode: recurringInputSchema.shape.mode
+      .optional()
+      .describe("entwurf = Rechnung am Termin als Entwurf anlegen; festschreiben = gleich festschreiben und buchen. Ohne Angabe bleibt der Ablauf der Vorlage"),
+    sendByMail: z
+      .boolean()
+      .optional()
+      .describe(
+        "Die festgeschriebene Rechnung mit der E-Mail-Vorlage an den Kunden senden; nur mit mode festschreiben. Ohne Angabe bleibt der Wert der Vorlage",
+      ),
+  })
+  .strict();
