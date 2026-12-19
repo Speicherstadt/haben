@@ -137,6 +137,37 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       ]),
     );
 
+  // #3491: Nummern mit Schrägstrich, BT-25 nennt die Rechnung mit Schrägstrich
+  it("Storno zu einer Rechnung mit Schrägstrich in der Nummer wird zugeordnet und übernommen", async () => {
+    const contactId = await company("SKR03", "soll");
+    const rechnungMitStrich = (await buildEInvoice(sampleDocument({ number: "RE-2026/0042" }))).pdf;
+    const stornoMitStrich = (
+      await buildEInvoice({
+        ...sampleDocument({ kind: "storno", number: "RE-2026/0043" }),
+        corrects: { number: "RE-2026/0042", issueDate: "2026-10-02" },
+      })
+    ).pdf;
+    const vorschlag = await foreign.foreignInvoiceProposal(datei(rechnungMitStrich, "r.pdf"));
+    expect(vorschlag.number).toBe("RE-2026/0042");
+    const { id: rechnungId } = await foreign.adoptForeignInvoiceFile(
+      actor,
+      { ...vorschlag, contactId },
+      datei(rechnungMitStrich, "r.pdf"),
+      kleinunternehmerStand,
+    );
+    const proposal = await foreign.foreignInvoiceProposal(datei(stornoMitStrich, "s.pdf"));
+    expect(proposal.cancels).toMatchObject({ invoiceId: rechnungId, number: "RE-2026/0042", problem: null });
+    const { id } = await storno.adoptForeignCancellationFile(
+      actor,
+      { invoiceId: proposal.cancels!.invoiceId, number: proposal.number, issueDate: proposal.issueDate },
+      datei(stornoMitStrich, "s.pdf"),
+    );
+    expect(await sql`select number, corrects_id, external_id from invoices where id = ${id}`).toEqual([
+      { number: "RE-2026/0043", corrects_id: rechnungId, external_id: "RE-2026/0043" },
+    ]);
+    expect(await balances()).toEqual({});
+  }, 60_000);
+
   it.each([
     ["SKR03", "soll"],
     ["SKR04", "soll"],

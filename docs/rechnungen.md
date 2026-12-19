@@ -442,8 +442,10 @@ Die übrigen bleiben mit ihrem Grund stehen, auch eine Rechnung mit Rückfrage z
 | Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung erkennt Haben sie nicht: übernimm nur Rechnungen über erbrachte Leistungen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
 | Margenbesteuerung (§ 25 UStG), Dreiecksgeschäft, § 13b außer Bauleistung, steuerpflichtige und steuerfreie Positionen auf einer Rechnung | von Hand im Editor erfassen |
 | Steuer lässt sich nicht centgenau aus Netto je Satz nachbilden | Beträge wie auf der Rechnung prüfen; sonst von Hand erfassen |
-| Nummer gibt es schon, eigene oder fremde, oder sie enthält `/`, `\` oder Steuerzeichen | Nummer im Fremdsystem ändern |
+| Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen | Nummer im Fremdsystem ändern |
 | Zahlungsziel über 365 Tage oder Datei über 20 MB | Angaben bzw. Datei anpassen |
+
+Die Nummer bleibt, wie sie auf der Rechnung steht, auch mit `/` oder `\` (`RE-2026/0042`). In Dateinamen von Download, E-Mail-Anhang und Jahresarchiv wird daraus `-` (`RE-2026-0042`).
 
 Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html), Aufbewahrung der Rechnung in der ausgestellten Form nach [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html) und § 147 AO.
 

@@ -97,6 +97,8 @@ describe.skipIf(!testDatabaseUrl)("Mahnwesen (Postgres)", () => {
     const pdf = await dunning.loadDunningPdf(created.id);
     expect(Buffer.from(pdf!.pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
     expect(pdf!.filename).toMatch(/^Mahnung-2026-001\.pdf$/);
+    // Nummer aus dem Fremdsystem mit Schrägstrich (#3491): als Dateiname gültig, in Download und E-Mail derselbe
+    expect(dunning.dunningFilename(2, "RE-2026/0042")).toBe("Mahnung-RE-2026-0042.pdf");
 
     const [after] = await dunning.overdueInvoices("2026-10-20");
     expect(after).toMatchObject({ nextLevel: 3, waiting: true });

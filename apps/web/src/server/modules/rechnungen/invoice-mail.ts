@@ -19,6 +19,7 @@ import { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
+import { dunningFilename } from "./dunning.ts";
 import { attachmentsForMail, listInvoiceAttachments } from "./attachments.ts";
 import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachments.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
@@ -235,10 +236,6 @@ function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: ty
   };
 }
 
-/** Wie beim Download: Zahlungserinnerung-2026-001.pdf */
-const dunningFilename = (dunning: typeof schema.dunnings.$inferSelect, number: string) =>
-  `${DUNNING_LEVELS[dunning.level as DunningLevel].title.replace(/ /g, "-")}-${number}.pdf`;
-
 export async function dunningMailDraft(dunningId: string, senderName = "") {
   const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
   const values = dunningValues(dunning, invoice, company.name);
@@ -252,7 +249,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
     templates,
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company),
-    attachments: [dunningFilename(dunning, invoice.number!)],
+    attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!)],
     configured: Boolean(settings),
   };
 }
@@ -268,7 +265,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
-    attachments: [await generatedPdfAttachment(dunningFilename(dunning, invoice.number!), dunning)],
+    attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!), dunning)],
     invoiceId: invoice.id,
     dunningId,
   });

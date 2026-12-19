@@ -296,6 +296,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     expect((await send(t, "GET", "/rechnungen/extern/00000000-0000-4000-8000-000000000000")).status).toBe(404);
   }, 30_000);
 
+  it("Nummer mit Schrägstrich in angaben (#3491): wird abgelegt, übernommen und über GET /rechnungen mit ihrer Nummer gelesen; Steuerzeichen ergeben 400", async () => {
+    const t = await token(["rechnungen:extern", "rechnungen:lesen"]);
+    const created = await einliefern(t, pdf("s"), { angaben: angaben({ number: "RE-2026/0042" }) });
+    expect(created.status).toBe(201);
+    const [row] = await sql`select angaben from inbox_outgoing where id = ${created.json!.id as string}`;
+    const vorschlag = await rechnungen.foreignInvoiceProposal({ bytes: pdf("s"), filename: "Rechnung.pdf", mimeType: "application/pdf" }, row!.angaben);
+    expect(vorschlag).toMatchObject({ number: "RE-2026/0042" });
+    const { id } = await rechnungen.adoptForeignInvoice(actor, { ...vorschlag, contactId }, pdf("s"), kleinunternehmerStand);
+    expect((await send(t, "GET", `/rechnungen/${id}`)).json).toMatchObject({ number: "RE-2026/0042" });
+    expect((await einliefern(t, pdf("t"), { angaben: angaben({ number: `RE\u0000-1` }) })).status).toBe(400);
+  }, 30_000);
+
   it("Bestellnummer, Auftragsnummer und Verwendungszweck: aus den Angaben übernommen, über GET /rechnungen lesbar (#2554)", async () => {
     const referenzen = { buyerOrderReference: "PO-77812", sellerOrderReference: "AU-1001", paymentReference: "Kd 4711 Best SHOP-1001" };
     const t = await token(["rechnungen:extern", "rechnungen:lesen"]);
