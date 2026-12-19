@@ -127,9 +127,11 @@ if (import.meta.main) {
       laeufe.push(String(id));
   if (laeufe.length === 0) throw new Error("Kein grüner Lauf von ci.yml auf main gefunden");
   const jobs = laeufe.flatMap(
-    (lauf) => (JSON.parse(gh(`repos/${REPO}/actions/runs/${lauf}/jobs?per_page=100`)) as { jobs: { id: number; name: string }[] }).jobs,
+    (lauf) => (JSON.parse(gh(`repos/${REPO}/actions/runs/${lauf}/jobs?per_page=100`)) as { jobs: { id: number; name: string; conclusion: string }[] }).jobs,
   );
-  const logs = (praefix: string) => jobs.filter((job) => job.name.startsWith(praefix)).map((job) => gh(`repos/${REPO}/actions/jobs/${job.id}/logs`));
+  // Ein übersprungener Job (Lauf nur mit Doku) hat kein Log
+  const logs = (praefix: string) =>
+    jobs.filter((job) => job.name.startsWith(praefix) && job.conclusion === "success").map((job) => gh(`repos/${REPO}/actions/jobs/${job.id}/logs`));
   const e2e = logs("e2e-teil").map(e2eAusLog);
   const vitest = logs("test-teil").map(vitestAusLog);
   if (e2e.length === 0 || vitest.length === 0) throw new Error(`Läufe ${laeufe.join(", ")}: keine Jobs e2e-teil oder test-teil`);

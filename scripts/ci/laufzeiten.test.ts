@@ -66,5 +66,7 @@ describe("Laufzeiten aus den Logs der CI (scripts/ci/laufzeiten.ts)", () => {
       ].join("\n"),
     );
     expect(JSON.parse(text).projekte.a.arbeit).toBe(1.5);
+    const vitest = alsJson({ quelle: "Lauf 1", dateien: { "a.test.ts": 1500, "b.test.ts": 20 } });
+    expect(vitest).toBe(["{", '  "quelle": "Lauf 1",', '  "dateien": {', '    "a.test.ts": 1500,', '    "b.test.ts": 20', "  }", "}", ""].join("\n"));
   });
 });
