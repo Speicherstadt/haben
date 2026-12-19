@@ -13,8 +13,9 @@ import { rundeBruch } from "./euer-kostenanteile.ts";
  *   offen        = soll − Summe der Zahlungen früherer Ereignisse
  *   anteil_b     = rund(z · rest_b / offen)     (b ≠ Rückfall-Betrieb), der Rückfall-Betrieb trägt den Rest und den Rundungscent
  *
- * Ist z = offen, steht je Betrieb genau rest_b, ohne Rundung. Stufe 3 (Anlage EÜR je Betrieb) liest die Zeilen 18 und 59 aus
- * diesen Anteilen (`betriebeUstZahlungen`), nicht aus den Kostenanteilen der EÜR.
+ * Ist z = offen, steht je Betrieb genau rest_b, ohne Rundung; ist offen = 0, ist anteil_b = 0 und der Rückfall-Betrieb trägt alles.
+ * Stufe 3 (Anlage EÜR je Betrieb) liest die Zeilen der erstatteten und gezahlten Umsatzsteuer (`euerUstZeilen`) aus diesen Anteilen
+ * (`betriebeUstZahlungen`), nicht aus den Kostenanteilen der EÜR.
  */
 
 /** Eine Zahlung oder Erstattung (`z`, ans Finanzamt positiv) oder ihre Aufhebung (`aufhebt`: Zuordnung des Originals) */

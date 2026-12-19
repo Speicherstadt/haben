@@ -445,7 +445,7 @@ Jede abgegebene Voranmeldung, gesendet oder vermerkt, ist ein offener Posten üb
 
 Die Sondervorauszahlung selbst ist kein Posten der Voranmeldung (siehe [Buchen](#buchen)).
 
-Bei mehreren [Betrieben](buchhaltung.md#mehrere-betriebe) teilt Haben jede Zahlung für die Anlage EÜR auf die Betriebe; dafür braucht die Zahlung den Bezug auf die Voranmeldung.
+Bei mehreren [Betrieben](buchhaltung.md#mehrere-betriebe) teilt Haben die Zahlungen für die Anlage EÜR auf die Betriebe; eine Zahlung ohne Bezug nur, wenn sie den Posten genau trifft.
 
 ### In der alten Buchhaltung bezahlt
 
