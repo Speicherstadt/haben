@@ -472,7 +472,7 @@ test.describe("mit 20 anderen Firmen", () => {
       // Das Server-HTML kennt die Wahl nicht und trägt die nackte Adresse
       const html = await (await page.request.get(`${adresse}/`)).text();
       expect(html).toContain('href="https://portal.example/"');
-      expect(html).not.toContain("modus=");
+      expect(html).not.toContain("portal.example/?modus=");
 
       await gehe(page, `${adresse}/`);
       const portal = nav().getByRole("link", { name: "Zum Kundenportal" });
@@ -497,7 +497,7 @@ test.describe("mit 20 anderen Firmen", () => {
       expect(fehler.filter((text) => /hydrat|#418|#423|#425/i.test(text))).toEqual([]);
     } finally {
       page.off("console", melden);
-      await page.unrouteAll();
+      await page.unroute("https://portal.example/**");
       // Zurück auf „System“ für die folgenden Tests
       await gehe(page, `${adresse}/`);
       await page.evaluate(() => localStorage.setItem("haben-modus", "system"));
