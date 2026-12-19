@@ -1155,8 +1155,8 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
   /** Die daraus übernommene Rechnung */
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  /** Woher die Datei kam (#297): Abruf des Postfachs oder REST-API; bei der API steht in sender der Name des Tokens */
-  herkunft: text("herkunft", { enum: ["email", "api"] })
+  /** Woher die Datei kam (#297, #2584): Abruf des Postfachs, REST-API oder ein Beleg; bei der API steht in sender der Name des Tokens */
+  herkunft: text("herkunft", { enum: ["email", "api", "beleg"] })
     .notNull()
     .default("email"),
   /** Angaben, die das Fremdsystem über die API mitgeschickt hat; sie füllen das Formular vor, gebucht wird erst nach der Prüfung */
@@ -1429,6 +1429,8 @@ export const contacts = pgTable(
     /** Rollen: ein Kontakt kann Kunde, Lieferant oder beides sein; bestehende Kontakte sind Kunden */
     isCustomer: boolean("is_customer").notNull().default(true),
     isSupplier: boolean("is_supplier").notNull().default(false),
+    /** Sammelkontakt (#3442): ein Kunde, dem Fremdrechnungen an Privatkunden ohne USt-IdNr. zugeordnet werden; nur für Kunden */
+    isSammelkontakt: boolean("is_sammelkontakt").notNull().default(false),
     /** Nummer beim Lieferanten bzw. eigene Lieferantennummer, frei */
     lieferantennummer: text("lieferantennummer"),
     name: text("name").notNull(),
@@ -1455,6 +1457,13 @@ export const contacts = pgTable(
     defaultFormat: invoiceFormatEnum("default_format"),
     /** Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>(),
+    /**
+     * Umsatzsteuer-Behandlung für neue Rechnungen, Angebote und Vorlagen an diesen Kunden (#2512); null = wie in den
+     * Firmendaten. Nur eine Vorgabe: Der Entwurf speichert seine eigene Behandlung, das Festschreiben prüft sie.
+     */
+    taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }),
+    /** Vorschrift nach § 4 UStG zur Vorgabe „steuerfrei“ (#2512), sonst null */
+    taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -1499,6 +1508,13 @@ export const contacts = pgTable(
     index("contacts_iban_trgm_idx").using("gin", sql`haben_unaccent(${t.iban}) gin_trgm_ops`),
     index("contacts_debitor_nr_trgm_idx").using("gin", sql`haben_unaccent(${t.debitorNr}::text) gin_trgm_ops`),
     index("contacts_kreditor_nr_trgm_idx").using("gin", sql`haben_unaccent(${t.kreditorNr}::text) gin_trgm_ops`),
+    // Feldsuche in der Vergleichsform („ABC“ findet „A.B.C.“, #3447), Ausdruck aus volltext.ts
+    index("contacts_name_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.name)} gin_trgm_ops`),
+    index("contacts_kundennummer_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.kundennummer)} gin_trgm_ops`),
+    index("contacts_lieferantennummer_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.lieferantennummer)} gin_trgm_ops`),
+    index("contacts_email_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.email)} gin_trgm_ops`),
+    index("contacts_ort_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ort)} gin_trgm_ops`),
+    index("contacts_ust_id_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ustId)} gin_trgm_ops`),
     check("contacts_debitor_nr_bereich", sql`${t.debitorNr} between 10000 and 69999`),
     check("contacts_kreditor_nr_bereich", sql`${t.kreditorNr} between 70000 and 99999`),
   ],
@@ -1545,6 +1561,8 @@ export const betriebe = pgTable(
     /** null nur, weil company.einkunftsart es auch sein kann; neue Betriebe tragen sie immer */
     einkunftsart: text("einkunftsart", { enum: EINKUNFTSART_KEYS }),
     isFallback: boolean("is_fallback").notNull().default(false),
+    /** Vorsteuerabzug des Betriebs (§ 15 Abs. 2 und 4 UStG): null wie die Firmendaten, true ohne, false mit Abzug */
+    ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1684,6 +1702,9 @@ export const contactPersons = pgTable(
   (t) => [
     index("contact_persons_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("contact_persons_email_trgm_idx").using("gin", sql`haben_unaccent(${t.email}) gin_trgm_ops`),
+    // Feldsuche in der Vergleichsform (#3447), Ausdruck aus volltext.ts
+    index("contact_persons_name_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.name)} gin_trgm_ops`),
+    index("contact_persons_email_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.email)} gin_trgm_ops`),
     index("contact_persons_contact").on(t.contactId),
     check("contact_persons_name", sql`length(btrim(${t.name})) > 0`),
   ],
@@ -2883,6 +2904,8 @@ export const journalEntries = pgTable(
     index("journal_entries_source").on(t.sourceType, t.sourceId),
     foreignKey({ name: "journal_entries_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
     index("journal_entries_description_trgm_idx").using("gin", sql`haben_unaccent(${t.description}) gin_trgm_ops`),
+    // Buchungstext in der Vergleichsform (#3447), Ausdruck aus volltext.ts
+    index("journal_entries_description_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.description)} gin_trgm_ops`),
     // Ob eine Buchung storniert ist, fragt die Schnellsuche je Treffer (#617)
     index("journal_entries_reverses_idx").on(t.reversesId).where(sql`${t.reversesId} is not null`),
   ],
@@ -3393,6 +3416,12 @@ export const documentSplits = pgTable(
      * allocationSchema (core); der CHECK kennt die Arten. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */
     allocation: jsonb("allocation").$type<Allocation>(),
+    /**
+     * § 15 Abs. 4 UStG, bei mehreren Betrieben (#484): beim Buchen an jeder betrieblichen Position festgehalten. Hat ein Satz
+     * Positionen mit und ohne Abzug, steht der Abzug nur hier; `document_amounts.vorsteuer_anteil` bleibt dann leer. Ohne
+     * Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    vorsteuerAnteil: smallint("vorsteuer_anteil").$type<BasisPoints>(),
   },
   (t) => [
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
@@ -3402,6 +3431,7 @@ export const documentSplits = pgTable(
       "document_splits_parent_id_entnahme",
       sql`${t.parentId} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.parentId} <> ${t.id})`,
     ),
+    check("document_splits_vorsteuer_anteil_range", sql`${t.vorsteuerAnteil} between 0 and 10000`),
     check(
       "document_splits_allocation_entnahme",
       sql`${t.allocation} is null or coalesce(${t.category} = 'privatentnahme' and ${t.allocation} ->> 'kind' = 'area' and jsonb_typeof(${t.allocation} -> 'business') = 'number' and jsonb_typeof(${t.allocation} -> 'total') = 'number', false)`,
@@ -3776,6 +3806,9 @@ export const bankTransactions = pgTable(
     index("bank_transactions_account_date").on(t.bankAccountId, t.bookingDate),
     index("bank_transactions_counterparty_name_trgm_idx").using("gin", sql`haben_unaccent(${t.counterpartyName}) gin_trgm_ops`),
     index("bank_transactions_purpose_trgm_idx").using("gin", sql`haben_unaccent(${t.purpose}) gin_trgm_ops`),
+    // Feldsuche in der Vergleichsform (#3447), Ausdruck aus volltext.ts
+    index("bank_transactions_counterparty_name_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.counterpartyName)} gin_trgm_ops`),
+    index("bank_transactions_purpose_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.purpose)} gin_trgm_ops`),
     index("bank_transactions_counterparty_iban_trgm_idx").using("gin", sql`haben_unaccent(${t.counterpartyIban}) gin_trgm_ops`),
     index("bank_transactions_amount_search_idx").on(t.amount),
     index("bank_transactions_booking_date_search_idx").on(t.bookingDate),
@@ -5824,6 +5857,9 @@ export const recurringInvoices = pgTable(
           heading?: string;
           subtotalAfter?: boolean;
           hidePrice?: boolean;
+          /** Interne Kostenzuordnungen (#2521); Vorlagen von vor den Feldern haben keine. */
+          kost1Id?: string | null;
+          kost2Id?: string | null;
         }[]
       >()
       .notNull(),
@@ -6711,3 +6747,74 @@ export const archiveDeliveries = pgTable(
   },
   (t) => [uniqueIndex("archive_deliveries_invoice_url").on(t.invoiceId, t.url)],
 );
+
+/**
+ * Webhooks (#3186): Haben meldet Ereignisse wie „Rechnung festgeschrieben“ per POST an `url`, signiert nach Standard
+ * Webhooks. Angelegt in den Einstellungen oder über die REST-API (dann mit dem Token, das ihn angelegt hat). Das
+ * Signatur-Secret steht verschlüsselt in `ciphertext`, das haben_audit auslässt.
+ */
+export const webhooks = pgTable("webhooks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  url: text("url").notNull(),
+  /** Ereignisarten aus WEBHOOK_EREIGNISSE, etwa rechnung.festgeschrieben */
+  events: text("events").array().notNull(),
+  /** Frei gewählte Bezeichnung, etwa der Name des Workflows in n8n */
+  description: text("description").notNull().default(""),
+  enabled: boolean("enabled").notNull().default(true),
+  ciphertext: bytea("ciphertext").notNull(),
+  /**
+   * API-Token, das den Webhook angelegt hat; null: in den Einstellungen angelegt, ohne Prüfung eines Tokens. Ein gelöschtes
+   * Token nimmt seine Webhooks deshalb mit, statt sie still zu Webhooks des Inhabers zu machen
+   */
+  tokenId: uuid("token_id").references(() => mcpTokens.id, { onDelete: "cascade" }),
+  /** Adresse von Haben beim Anlegen oder Fortsetzen; eine Kopie unter anderer Adresse (Testinstanz aus dem Backup) stellt nichts zu */
+  habenUrl: text("haben_url").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Zustellungen der Webhooks (Outbox): Eine Aktion legt je passendem Webhook eine Zeile in ihrer eigenen Transaktion an,
+ * der Zusteller sendet danach. Alle Zeilen eines Ereignisses teilen `eventId` (Kopfzeile webhook-id). Betriebsdaten
+ * wie backup_status: ohne Audit-Log und Siegel; nach 30 Tagen gelöscht.
+ */
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    webhookId: uuid("webhook_id")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").notNull(),
+    type: text("type").notNull(),
+    objectId: uuid("object_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    status: text("status", { enum: ["offen", "zugestellt", "aufgegeben"] })
+      .notNull()
+      .default("offen"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Ein Zusteller hat die Zeile bis hierhin übernommen; danach darf ein anderer sie holen (mehrere App-Container) */
+    claimedUntil: timestamp("claimed_until", { withTimezone: true }),
+    httpStatus: integer("http_status"),
+    error: text("error"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("webhook_deliveries_status", sql`${t.status} in ('offen', 'zugestellt', 'aufgegeben')`),
+    index("webhook_deliveries_faellig").on(t.status, t.nextAttemptAt),
+    index("webhook_deliveries_webhook").on(t.webhookId, t.occurredAt),
+  ],
+);
+
+/**
+ * Rechnungen, die der Abgleich für rechnung.bezahlt schon als bezahlt kennt (#3186). Bezahlt ergibt sich aus vielen
+ * Wegen (Bank, Kasse, Verrechnung, Ausbuchung); der Abgleich im Takt des Zustellers vergleicht und meldet jede Rechnung
+ * einmal. Betriebsdaten wie webhook_deliveries: ohne Audit-Log.
+ */
+export const webhookBezahlt = pgTable("webhook_bezahlt", {
+  invoiceId: uuid("invoice_id")
+    .primaryKey()
+    .references(() => invoices.id),
+  gemeldetAt: timestamp("gemeldet_at", { withTimezone: true }).notNull().defaultNow(),
+});
