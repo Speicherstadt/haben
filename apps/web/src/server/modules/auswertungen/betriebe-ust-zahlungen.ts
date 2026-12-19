@@ -155,96 +155,118 @@ function ereignisse(liste: Zahlung[], soll: (kumuliert: Cents) => Cents, ziel: (
   });
 }
 
+type Anteile = Map<string, Map<string, Cents>>;
+
+/** Was die Konten eines Jahres brauchen: Zahllast je Betrieb und Zeitraum (einmal gerechnet) und die abgegebenen Voranmeldungen */
+interface Rechner {
+  rueckfall: string;
+  ohneRueckfall: string[];
+  zeitraeume: (jahr: number) => VatPeriod[];
+  zahllast: (period: VatPeriod) => Promise<Map<string, Cents>>;
+  /** Summe der Zahllast je Betrieb über die Zeiträume eines Jahres */
+  jahresZahllast: (jahr: number) => Promise<Map<string, Cents>>;
+  /** Die zuletzt abgegebene Voranmeldung des Zeitraums (bei Berichtigungen die berichtigte) */
+  anmeldung: (period: VatPeriod) => Promise<{ kz83: Cents; kz39: Cents } | undefined>;
+}
+
+async function rechner(q: Db | Tx, rueckfall: string, ohneRueckfall: string[]): Promise<Rechner> {
+  const zahllast = zahllastCache(q, rueckfall);
+  const frequenzen = await loadFrequencies(q);
+  const zeitraeume = (jahr: number) => filingPeriodsOfYear(frequenzen, jahr);
+  return {
+    rueckfall,
+    ohneRueckfall,
+    zeitraeume,
+    zahllast,
+    jahresZahllast: async (jahr) => {
+      const summe = new Map<string, Cents>();
+      for (const period of zeitraeume(jahr)) for (const [b, z] of await zahllast(period)) summe.set(b, (summe.get(b) ?? 0) + z);
+      return summe;
+    },
+    anmeldung: async (period) =>
+      (await returnsForPeriod(period, q)).filter((r) => r.status === "sent").sort((a, b) => (b.sentAt?.getTime() ?? 0) - (a.sentAt?.getTime() ?? 0))[0],
+  };
+}
+
+/** Anteile aller Zahlungen der Konten des Jahres: erst Zeiträume (a) und Sondervorauszahlung (b), dann der Abschluss (c) */
+async function anteileDesJahres(r: Rechner, alle: Zahlung[], jahr: number): Promise<Anteile> {
+  const anteile: Anteile = new Map();
+  const speichern = (e: UstZahlungEreignis[]) => {
+    for (const [id, a] of ustZahlungAnteile(e, r.rueckfall)) anteile.set(id, a);
+  };
+  const dieses = alle.filter((z) => z.konto?.jahr === jahr);
+  const art = (a: "a" | "b" | "c") => dieses.filter((z) => z.konto!.art === a);
+  const letzter = r.zeitraeume(jahr).at(-1)?.month;
+  const anrechnung = letzter === undefined ? 0 : ((await r.anmeldung({ year: jahr, month: letzter }))?.kz39 ?? 0);
+  // Anteile des Vorjahres: Zahllast je Betrieb gegenüber der Grundlage der Sondervorauszahlung (Kz 83 und Kz 39 der Anmeldungen)
+  const vorjahr =
+    art("b").length > 0 || anrechnung !== 0
+      ? {
+          zahllast: await r.jahresZahllast(jahr - 1),
+          grundlage: (await Promise.all(r.zeitraeume(jahr - 1).map(r.anmeldung))).reduce((s, m) => s + (m?.kz83 ?? 0) + (m?.kz39 ?? 0), 0),
+        }
+      : null;
+  const anteil = (b: string, betrag: Cents) => (vorjahr ? vorjahresAnteil(vorjahr.zahllast.get(b) ?? 0, vorjahr.grundlage, betrag) : 0);
+  for (const monat of new Set(art("a").map((z) => z.konto!.monat))) {
+    const period = { year: jahr, month: monat };
+    const z = await r.zahllast(period);
+    const abzug = monat === letzter ? anrechnung : 0;
+    const ziel = new Map(r.ohneRueckfall.map((b) => [b, (z.get(b) ?? 0) - anteil(b, abzug)]));
+    const soll = (await r.anmeldung(period))?.kz83 ?? 0;
+    speichern(
+      ereignisse(
+        art("a").filter((x) => x.konto!.monat === monat),
+        () => soll,
+        () => ziel,
+      ),
+    );
+  }
+  speichern(
+    ereignisse(
+      art("b"),
+      (k) => k,
+      (soll) => new Map(r.ohneRueckfall.map((b) => [b, anteil(b, soll)])),
+    ),
+  );
+  if (art("c").length > 0) {
+    const eigene = await r.jahresZahllast(jahr);
+    const schon = (b: string) => [...art("a"), ...art("b")].reduce((s, z) => s + (anteile.get(z.id)?.get(b) ?? 0), 0);
+    // Eigene Jahressteuer minus alles, was dem Betrieb aus den Zeiträumen und der Sondervorauszahlung schon zugeordnet ist
+    const ziel = new Map(r.ohneRueckfall.map((b) => [b, (eigene.get(b) ?? 0) - schon(b)]));
+    speichern(
+      ereignisse(
+        art("c"),
+        (k) => k,
+        () => ziel,
+      ),
+    );
+  }
+  return anteile;
+}
+
+const kontoName = (z: Zahlung) =>
+  !z.konto
+    ? null
+    : z.konto.art === "a"
+      ? periodLabel({ year: z.konto.jahr, month: z.konto.monat })
+      : `${z.konto.art === "b" ? "Sondervorauszahlung" : "Abschluss"} ${z.konto.jahr}`;
+
 export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promise<BetriebeUstZahlungen | null> {
   if (!betriebeAktiv(await loadCompany(q))) return null;
   const betriebe = await listBetriebe(q);
   const rueckfall = betriebe.find((b) => b.isFallback)?.id;
   if (!rueckfall) return null;
-  const ohneRueckfall = betriebe.filter((b) => !b.isFallback);
-  const zahllast = zahllastCache(q, rueckfall);
-  const frequenzen = await loadFrequencies(q);
-  const zeitraeume = (jahr: number) => filingPeriodsOfYear(frequenzen, jahr);
-  /** Summe der Zahllast je Betrieb über die Zeiträume eines Jahres */
-  const jahresZahllast = async (jahr: number) => {
-    const summe = new Map<string, Cents>();
-    for (const period of zeitraeume(jahr)) for (const [b, z] of await zahllast(period)) summe.set(b, (summe.get(b) ?? 0) + z);
-    return summe;
-  };
-
-  /** Die zuletzt abgegebene Voranmeldung des Zeitraums (bei Berichtigungen die berichtigte) */
-  const anmeldung = async (period: VatPeriod) =>
-    (await returnsForPeriod(period, q)).filter((r) => r.status === "sent").sort((a, b) => (b.sentAt?.getTime() ?? 0) - (a.sentAt?.getTime() ?? 0))[0];
-
+  const r = await rechner(
+    q,
+    rueckfall,
+    betriebe.filter((b) => !b.isFallback).map((b) => b.id),
+  );
   const alle = await zahlungen(q);
   const { herein, hinaus } = await euerVerschiebung(year, q);
   const imJahr = alle.filter((z) => herein.has(z.id) || (z.datum.startsWith(`${year}-`) && !hinaus.has(z.id)));
-
-  /** Anteile aller Zahlungen der Konten des Jahres: erst Zeiträume (a) und Sondervorauszahlung (b), dann der Abschluss (c) */
-  const anteileDesJahres = async (jahr: number) => {
-    const anteile = new Map<string, Map<string, Cents>>();
-    const dieses = alle.filter((z) => z.konto?.jahr === jahr);
-    const letzter = zeitraeume(jahr).at(-1)?.month;
-    // Anteile des Vorjahres: Zahllast je Betrieb gegenüber der Grundlage der Sondervorauszahlung (Kz 83 und Kz 39 der Anmeldungen)
-    const vorjahr = async () => {
-      const [vj, davor] = [await jahresZahllast(jahr - 1), await Promise.all(zeitraeume(jahr - 1).map(anmeldung))];
-      return { vj, v: davor.reduce((s, m) => s + (m?.kz83 ?? 0) + (m?.kz39 ?? 0), 0) };
-    };
-    const sonder = dieses.filter((z) => z.konto!.art === "b");
-    const vorjahresStand =
-      sonder.length > 0 || (letzter !== undefined && ((await anmeldung({ year: jahr, month: letzter }))?.kz39 ?? 0) !== 0) ? await vorjahr() : null;
-    const anteil = (b: string, betrag: Cents) => (vorjahresStand ? vorjahresAnteil(vorjahresStand.vj.get(b) ?? 0, vorjahresStand.v, betrag) : 0);
-    const zeitraumZahlungen = dieses.filter((z) => z.konto!.art === "a");
-    for (const monat of new Set(zeitraumZahlungen.map((z) => z.konto!.monat))) {
-      const liste = zeitraumZahlungen.filter((z) => z.konto!.monat === monat);
-      const z = await zahllast({ year: jahr, month: monat });
-      const anrechnung = monat === letzter ? ((await anmeldung({ year: jahr, month: monat }))?.kz39 ?? 0) : 0;
-      const ziel = new Map(ohneRueckfall.map((b) => [b.id, (z.get(b.id) ?? 0) - anteil(b.id, anrechnung)]));
-      const soll = (await anmeldung({ year: jahr, month: monat }))?.kz83 ?? 0;
-      for (const [id, a] of ustZahlungAnteile(
-        ereignisse(
-          liste,
-          () => soll,
-          () => ziel,
-        ),
-        rueckfall,
-      ))
-        anteile.set(id, a);
-    }
-    for (const [id, a] of ustZahlungAnteile(
-      ereignisse(
-        sonder,
-        (k) => k,
-        (soll) => new Map(ohneRueckfall.map((b) => [b.id, anteil(b.id, soll)])),
-      ),
-      rueckfall,
-    ))
-      anteile.set(id, a);
-    const abschluss = dieses.filter((z) => z.konto!.art === "c");
-    if (abschluss.length > 0) {
-      const eigene = await jahresZahllast(jahr);
-      // Eigene Jahressteuer minus alles, was dem Betrieb aus den Zeiträumen und der Sondervorauszahlung schon zugeordnet ist
-      const ziel = new Map(
-        ohneRueckfall.map((b) => [
-          b.id,
-          (eigene.get(b.id) ?? 0) - dieses.filter((z) => z.konto!.art !== "c").reduce((s, z) => s + (anteile.get(z.id)?.get(b.id) ?? 0), 0),
-        ]),
-      );
-      for (const [id, a] of ustZahlungAnteile(
-        ereignisse(
-          abschluss,
-          (k) => k,
-          () => ziel,
-        ),
-        rueckfall,
-      ))
-        anteile.set(id, a);
-    }
-    return anteile;
-  };
-
-  const anteile = new Map<string, Map<string, Cents>>();
+  const anteile: Anteile = new Map();
   for (const jahr of new Set(imJahr.flatMap((z) => (z.konto ? [z.konto.jahr] : [])))) {
-    for (const [id, a] of await anteileDesJahres(jahr)) anteile.set(id, a);
+    for (const [id, a] of await anteileDesJahres(r, alle, jahr)) anteile.set(id, a);
   }
   // Ohne Konto trägt der Rückfall-Betrieb die ganze Zahlung
   for (const z of imJahr) if (!anteile.has(z.id)) anteile.set(z.id, new Map([[rueckfall, z.z]]));
@@ -254,13 +276,7 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
   const euerBetrag = (key: string) => [...euer.einnahmen, ...euer.ausgaben].find((l) => l.key === key)?.amount ?? 0;
   const saldo = euerBetrag("gezahlteUst") - euerBetrag("erstatteteUst");
   const rest = saldo - imJahr.reduce((s, z) => s + z.z, 0);
-  const eigene = await jahresZahllast(year);
-  const kontoName = (z: Zahlung) =>
-    !z.konto
-      ? null
-      : z.konto.art === "a"
-        ? periodLabel({ year: z.konto.jahr, month: z.konto.monat })
-        : `${z.konto.art === "b" ? "Sondervorauszahlung" : "Abschluss"} ${z.konto.jahr}`;
+  const eigene = await r.jahresZahllast(year);
   return {
     year,
     zeilen: euerUstZeilen(year),
