@@ -214,8 +214,9 @@ function gleichzeitig(server: ReturnType<typeof webServer>[]) {
   const namen = new Set(umgebungen.flatMap((env) => Object.keys(env).filter((name) => process.env[name] !== env[name])));
   const eigene = umgebungen.map((env) => Object.fromEntries(Object.entries(env).filter(([name]) => namen.has(name))));
   // server-gleichzeitig.ts schreibt seine Prozessnummer hierher, server-warten.ts merkt daran, wenn es endet
-  // (nicht in test-results: das leert Playwright beim Start)
-  const pid = { E2E_SERVER_PID: join(tmpdir(), `haben-e2e-server-${portFuer()}.pid`) };
+  // (nicht in test-results: das leert Playwright beim Start), je Aufruf von Playwright eine eigene, damit zwei Läufe mit
+  // gleichem E2E_PORT sich nicht stören
+  const pid = { E2E_SERVER_PID: join(tmpdir(), `haben-e2e-server-${process.pid}.pid`) };
   return [
     {
       ...erster,

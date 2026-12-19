@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
-import { rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
+import { dirname, join } from "node:path";
 
 /**
  * Startet alle Server eines E2E-Laufs gleichzeitig (start-server.ts je Server). Playwright startet die Server aus
@@ -42,8 +43,25 @@ function portBelegt(port: number, host: string): Promise<boolean> {
 
 const pidDatei = process.env.E2E_SERVER_PID;
 if (pidDatei) {
+  altePidDateienLoeschen(dirname(pidDatei));
   writeFileSync(pidDatei, String(process.pid));
-  process.on("exit", () => rmSync(pidDatei, { force: true }));
+}
+
+// Playwright beendet dieses Skript mit SIGKILL, die Datei bleibt also liegen; die früherer Läufe hier aufräumen
+function altePidDateienLoeschen(ordner: string) {
+  for (const name of readdirSync(ordner).filter((name) => /^haben-e2e-server-\d+\.pid$/.test(name))) {
+    const datei = join(ordner, name);
+    if (!laeuft(Number(readFileSync(datei, "utf8")))) rmSync(datei, { force: true });
+  }
+}
+
+function laeuft(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const kinder = server.map((umgebung) => spawn("bun", ["e2e/start-server.ts"], { stdio: "inherit", env: { ...gemeinsam, ...umgebung } }));
