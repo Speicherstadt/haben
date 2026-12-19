@@ -11,8 +11,8 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
  * unabhängig von den Buchungen festliegt. Die erwarteten Werte sind von Hand aus den Beträgen gerechnet, nicht aus der Auswertung.
  */
 
-/** Zählt die Aufrufe von betriebeUmsatzsteuer (Plan, Abschnitt 4: höchstens 24 bei monatlicher Abgabe über zwei Jahre) */
-const aufrufe = { betriebeUmsatzsteuer: 0 };
+/** Zählt die Aufrufe von betriebeUmsatzsteuer (der ganze Bericht) und von kennzahlenJeKost1 je Zeitraum (das Journal je KOST1) */
+const aufrufe = { betriebeUmsatzsteuer: 0, kennzahlenJeKost1: new Map<string, number>() };
 vi.mock("./betriebe-umsatzsteuer.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("./betriebe-umsatzsteuer.ts")>();
   return {
@@ -20,6 +20,17 @@ vi.mock("./betriebe-umsatzsteuer.ts", async (importOriginal) => {
     betriebeUmsatzsteuer: (...args: Parameters<typeof original.betriebeUmsatzsteuer>) => {
       aufrufe.betriebeUmsatzsteuer++;
       return original.betriebeUmsatzsteuer(...args);
+    },
+  };
+});
+vi.mock("../umsatzsteuer/vat-journal.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../umsatzsteuer/vat-journal.ts")>();
+  return {
+    ...original,
+    kennzahlenJeKost1: (...args: Parameters<typeof original.kennzahlenJeKost1>) => {
+      const zeitraum = `${args[0].year}-${args[0].month}`;
+      aufrufe.kennzahlenJeKost1.set(zeitraum, (aufrufe.kennzahlenJeKost1.get(zeitraum) ?? 0) + 1);
+      return original.kennzahlenJeKost1(...args);
     },
   };
 });
@@ -464,7 +475,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     expect(summe(r2027)).toBe(await euerSaldo(2027));
   });
 
-  it("Leistung: Dauerfristverlängerung mit Sondervorauszahlung in zwei Jahren, höchstens 24 Aufrufe von betriebeUmsatzsteuer für ein Jahr", async () => {
+  it("Leistung: Dauerfristverlängerung mit Sondervorauszahlung in zwei Jahren, betriebeUmsatzsteuer nur für die 12 Zeiträume des angezeigten Jahres, kennzahlenJeKost1 je Zeitraum einmal", async () => {
     await reset("SKR03", "soll");
     await rechnung("2025-12-10", 100_000, "BER");
     await rechnung("2025-12-11", 300_000, "PV");
@@ -476,9 +487,12 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     await zahlung(await vermerkt(2026, 12, -12_500, 60_000), "2027-02-08", 12_500);
     await sondervorauszahlung(2027, "2027-02-09", 40_000);
     aufrufe.betriebeUmsatzsteuer = 0;
+    aufrufe.kennzahlenJeKost1.clear();
     const r = await ergebnis(2027);
     expect(summe(r)).toBe(await euerSaldo(2027));
-    expect(aufrufe.betriebeUmsatzsteuer).toBeLessThanOrEqual(24);
+    // Der ganze Bericht nur für 2027 (zwölf Monate); 2025 und 2026 liest Haben nur als Zahllast je Betrieb aus dem Journal je KOST1
+    expect(aufrufe.betriebeUmsatzsteuer).toBeLessThanOrEqual(12);
+    expect([...aufrufe.kennzahlenJeKost1.values()].filter((n) => n > 1)).toEqual([]);
   });
 
   it("Schalter aus: keine Auswertung; EÜR, Voranmeldung und DATEV-Export sind mit und ohne Betriebe auf denselben Daten gleich", async () => {

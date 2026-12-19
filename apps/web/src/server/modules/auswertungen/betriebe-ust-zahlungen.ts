@@ -19,7 +19,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { listBetriebe } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { loadFrequencies, returnsForPeriod, ustvaPosten } from "../umsatzsteuer/index.ts";
-import { betriebeUmsatzsteuer } from "./betriebe-umsatzsteuer.ts";
+import { betriebeUmsatzsteuer, zahllastJeBetrieb } from "./betriebe-umsatzsteuer.ts";
 import { euerVerschiebung } from "./euer-jahreswechsel.ts";
 import { euerForYear } from "./reports.ts";
 
@@ -128,23 +128,29 @@ async function zahlungen(q: Db | Tx): Promise<Zahlung[]> {
   }));
 }
 
-/** Das Journal und die Zeiträume eines Rechenlaufs: die Zahllast je Betrieb und Zeitraum rechnet Haben einmal */
-function zahllastCache(q: Db | Tx, rueckfall: string) {
+/**
+ * Das Journal und die Zeiträume eines Rechenlaufs: die Zahllast je Betrieb und Zeitraum rechnet Haben einmal. Für das angezeigte Jahr
+ * braucht die Anzeige den ganzen Bericht (betriebeUmsatzsteuer, auch für den Rückfall-Betrieb); jeder andere Zeitraum liest nur die
+ * Zahllast der Betriebe mit eigener KOST1 aus dem Journal (zahllastJeBetrieb), denn Ziel und Anteile des Vorjahres brauchen nur sie.
+ */
+function zahllastCache(q: Db | Tx, rueckfall: string, angezeigt: number, billig: (period: VatPeriod) => Promise<Map<string, Cents>>) {
   const bekannt = new Map<string, Promise<Map<string, Cents>>>();
   return (period: VatPeriod): Promise<Map<string, Cents>> => {
     const schluessel = `${period.year}-${period.month}`;
     if (!bekannt.has(schluessel)) {
       bekannt.set(
         schluessel,
-        betriebeUmsatzsteuer(period, q).then((bericht) => {
-          const je = new Map<string, Cents>();
-          // „KOST1 ohne Betrieb“ und „Ohne KOST1“ gehören zum Rückfall-Betrieb
-          for (const g of bericht?.gruppen ?? []) {
-            const betrieb = g.gruppe === GRUPPE_OHNE_BETRIEB || g.gruppe === GRUPPE_OHNE_KOST1 ? rueckfall : g.gruppe;
-            je.set(betrieb, (je.get(betrieb) ?? 0) + g.zahllast);
-          }
-          return je;
-        }),
+        period.year !== angezeigt
+          ? billig(period)
+          : betriebeUmsatzsteuer(period, q).then((bericht) => {
+              const je = new Map<string, Cents>();
+              // „KOST1 ohne Betrieb“ und „Ohne KOST1“ gehören zum Rückfall-Betrieb
+              for (const g of bericht?.gruppen ?? []) {
+                const betrieb = g.gruppe === GRUPPE_OHNE_BETRIEB || g.gruppe === GRUPPE_OHNE_KOST1 ? rueckfall : g.gruppe;
+                je.set(betrieb, (je.get(betrieb) ?? 0) + g.zahllast);
+              }
+              return je;
+            }),
       );
     }
     return bekannt.get(schluessel)!;
@@ -174,9 +180,10 @@ interface Rechner {
   anmeldung: (period: VatPeriod) => Promise<{ kz83: Cents; kz39: Cents } | undefined>;
 }
 
-async function rechner(q: Db | Tx, rueckfall: string, ohneRueckfall: string[]): Promise<Rechner> {
-  const zahllast = zahllastCache(q, rueckfall);
+async function rechner(q: Db | Tx, rueckfall: string, ohneRueckfall: string[], angezeigt: number): Promise<Rechner> {
+  const zahllast = zahllastCache(q, rueckfall, angezeigt, await zahllastJeBetrieb(q));
   const frequenzen = await loadFrequencies(q);
+  const anmeldungen = new Map<string, Promise<{ kz83: Cents; kz39: Cents } | undefined>>();
   const zeitraeume = (jahr: number) => filingPeriodsOfYear(frequenzen, jahr);
   return {
     rueckfall,
@@ -188,8 +195,18 @@ async function rechner(q: Db | Tx, rueckfall: string, ohneRueckfall: string[]): 
       for (const period of zeitraeume(jahr)) for (const [b, z] of await zahllast(period)) summe.set(b, (summe.get(b) ?? 0) + z);
       return summe;
     },
-    anmeldung: async (period) =>
-      (await returnsForPeriod(period, q)).filter((r) => r.status === "sent").sort((a, b) => (b.sentAt?.getTime() ?? 0) - (a.sentAt?.getTime() ?? 0))[0],
+    anmeldung: (period) => {
+      const schluessel = `${period.year}-${period.month}`;
+      if (!anmeldungen.has(schluessel)) {
+        anmeldungen.set(
+          schluessel,
+          returnsForPeriod(period, q).then(
+            (liste) => liste.filter((r) => r.status === "sent").sort((a, b) => (b.sentAt?.getTime() ?? 0) - (a.sentAt?.getTime() ?? 0))[0],
+          ),
+        );
+      }
+      return anmeldungen.get(schluessel)!;
+    },
   };
 }
 
@@ -265,6 +282,7 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
     q,
     rueckfall,
     betriebe.filter((b) => !b.isFallback).map((b) => b.id),
+    year,
   );
   const alle = await zahlungen(q);
   const { herein, hinaus } = await euerVerschiebung(year, q);
