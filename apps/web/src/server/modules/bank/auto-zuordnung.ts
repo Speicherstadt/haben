@@ -58,11 +58,7 @@ async function offeneEingaenge(kontoIds: readonly string[]) {
 
 /** Ob der Umsatz eine Zuordnung hat, etwa aus einem gleichzeitigen Lauf (Import und stündlicher Lauf) oder von Hand */
 async function zugeordnet(transactionId: string): Promise<boolean> {
-  const [zeile] = await db
-    .select({ id: schema.allocations.id })
-    .from(schema.allocations)
-    .where(eq(schema.allocations.transactionId, transactionId))
-    .limit(1);
+  const [zeile] = await db.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.transactionId, transactionId)).limit(1);
   return zeile !== undefined;
 }
 
