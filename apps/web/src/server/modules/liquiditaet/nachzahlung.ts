@@ -18,7 +18,7 @@ import type { Kontext } from "./kontext.ts";
  * Nachzahlung oder Erstattung der beiden letzten abgeschlossenen Jahre (#2538, Termine im Kern: liquiditaet-nachzahlung.ts):
  * Abschlusszahlung der Umsatzsteuer-Jahreserklärung für alle, die sie abgeben, bei GmbH und UG dazu Körperschaftsteuer mit
  * Soli und Gewerbesteuer aus der Steuerberechnung des Abschlusses (kapgSteuernJahr). Abgezogen wird, was im Bankabgleich
- * mit Steuerart und Bezugsjahr zugeordnet ist (Vorauszahlungen und Teilzahlungen); die Vorauszahlungen der Vorschau
+ * mit Steuerart und Bezugsjahr zugeordnet ist (Vorauszahlungen, Teilzahlungen, einbehaltene Kapitalertragsteuer); die Vorauszahlungen der Vorschau
  * betreffen nur das laufende Jahr. Solange eine Voranmeldung des Jahres fehlt, steht ihre Steuer als laufende Umsatzsteuer
  * in der Vorschau (umsatzsteuer.ts) und die Abschlusszahlung noch nicht.
  */
@@ -33,7 +33,7 @@ async function gezahlt(jahre: number[]): Promise<Map<string, Cents>> {
     from allocations a
     where a.kind = 'steuer' and a.tax_item = 'steuer' and a.reverses_id is null
       and not exists (select 1 from allocations r where r.reverses_id = a.id)
-      and a.tax_type in ('ust', 'kst', 'soli', 'gewst') and a.tax_year in (${sql.join(
+      and a.tax_type in ('ust', 'kst', 'soli', 'kapest', 'kapestSoli', 'gewst') and a.tax_year in (${sql.join(
         jahre.map((j) => sql`${j}`),
         sql`, `,
       )})
@@ -109,7 +109,8 @@ export async function nachzahlungenPosten(k: Kontext): Promise<{ posten: Liquidi
     if (!kapg) continue;
     const steuern = (await kapgSteuernJahr(j))?.steuern;
     if (steuern) {
-      posten.push(...nachzahlungPosten(jahr("kst", j, steuern.kst + steuern.soli, ["kst", "soli"]), regeln));
+      // Von der Bank einbehaltene Kapitalertragsteuer mit Soli wird angerechnet (§ 31 Abs. 1 KStG mit § 36 Abs. 2 Nr. 2 EStG)
+      posten.push(...nachzahlungPosten(jahr("kst", j, steuern.kst + steuern.soli, ["kst", "soli", "kapest", "kapestSoli"]), regeln));
       posten.push(...nachzahlungPosten(jahr("gewst", j, steuern.gewst, ["gewst"]), regeln));
     } else if (gebucht.has(j)) {
       hinweise.push(`Körperschaft- und Gewerbesteuer ${j} fehlen in der Vorschau, weil Hebesatz und Verlustvorträge im Abschluss ${j} fehlen.`);
