@@ -61,10 +61,10 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen wiederkehrender Rechnungen (Pos
   });
 
   it.each([
-    ["SKR03", "8400", "entwurf"],
-    ["SKR04", "4400", "festschreiben"],
-  ] as const)("übernimmt KOST1 und KOST2 in Serienrechnung, Erlösbuchung und DATEV (%s)", async (kontenrahmen, konto, mode) => {
-    await sql`update company set kontenrahmen = ${kontenrahmen}, datev_berater_nr = '29098', datev_mandant_nr = '55003'`;
+    ["SKR03", "8400", "entwurf", "ist"],
+    ["SKR04", "4400", "festschreiben", "soll"],
+  ] as const)("übernimmt KOST1 und KOST2 in Serienrechnung, Erlösbuchung und DATEV (%s)", async (kontenrahmen, konto, mode, versteuerung) => {
+    await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}, datev_berater_nr = '29098', datev_mandant_nr = '55003'`;
     const { createCostCenter } = await import("../kostenstellen/index.ts");
     const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: "WARTUNG", name: "Wartung" });
     const kost2Id = await createCostCenter(actor, { dimension: "kost2", code: "NORD", name: "Standort Nord" });
