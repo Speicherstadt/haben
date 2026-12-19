@@ -38,6 +38,19 @@ describe("Tabelle der Fristen (#3383)", () => {
     expect(html).not.toContain("UStVA August bis Oktober 2026");
   });
 
+  it("überfällige Termine stehen alle ohne Klick da, auch mehr als sechs (wie vor #3383)", () => {
+    // Sieben Monate keine Voranmeldung abgegeben: Mai bis November 2026, je am 10. des Folgemonats fällig
+    const monate = ["Mai", "Juni", "Juli", "August", "September", "Oktober", "November"];
+    const html = offene(...monate.map((m, i) => ustva(`${m} 2026`, { datum: `2026-${String(i + 6).padStart(2, "0")}-10` })));
+    expect(zeilen(html)).toBe(7);
+    expect(html).not.toContain("weitere");
+  });
+
+  it("die nächsten 30 Tage stehen alle ohne Klick da, auch mehr als sechs (wie vor #3383)", () => {
+    const bald = Array.from({ length: 7 }, (_, i) => frist(`Frist ${i}`, { datum: `2027-01-0${i + 1}` }));
+    expect(zeilen(offene(...bald))).toBe(7);
+  });
+
   it("zwei Aktionen stehen mit Leerzeichen dazwischen, sonst läse der Screenreader sie als ein Wort", () => {
     expect(offene(ustva("Januar 2027", { datum: "2027-02-10" }))).toMatch(/Abgabe<\/span> <span[^>]*>Zahlung/);
   });
