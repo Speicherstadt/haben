@@ -153,6 +153,17 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Fremdrechnung mit Sammelkontakt (P
     });
   });
 
+  it("mehrere eigene Kontakte zum Käufernamen: der Sammelkontakt gilt nicht, der Mensch wählt im Formular", async () => {
+    await firma();
+    const sammel = await kontakt("Webshop-Kunden", { isSammelkontakt: true });
+    await kontakt("Erika Beispiel");
+    await kontakt("Erika Beispiel", { plz: "10115", ort: "Berlin" });
+    expect(await invoices.eindeutigeFremdrechnung(await datei("SHOP-1008", { name: "Erika Beispiel" }), { contactId: sammel.id })).toMatchObject({
+      eindeutig: false,
+      grund: "Zu „Erika Beispiel“ gibt es eigene Kontakte; wähle den Kunden im Formular statt des Sammelkontakts „Webshop-Kunden“.",
+    });
+  });
+
   // Gebucht wie nach dem Formular: Die Buchung hängt nicht am Kontakt, also muss ein Sammelkontakt dieselben Konten treffen wie ein
   // gewöhnlicher Kunde (mit gleichem Namen wie der Käufer); der offene Posten gehört dem Sammelkontakt
   it.each([
