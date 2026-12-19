@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, rechnungFestschreiben, ueberSchnellsuche } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, rechnungFestschreiben, ueberSchnellsuche, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { gesamtrabattEintragen, gesamtrabattFeld } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { pickOption } from "./pick-option.ts";
@@ -593,6 +593,10 @@ test("Stornierte Rechnung als Ersatz erneut ausstellen, Leistungszeitraum und Be
   await go(original);
   await expect(page.getByRole("link", { name: ersatzTitel, exact: true })).toHaveAttribute("href", ersatz);
   await expect(ersatzAktion).toHaveCount(0);
+});
+
+test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
+  await ohneAxeVerstoesse(page, ["/angebote", "/rechnungen"]);
 });
 
 test("Keine Fehler im Browser", async () => {

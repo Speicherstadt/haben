@@ -3,7 +3,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { currentDay, day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, rechnungFestschreiben, ohneAxeVerstoesse } from "./einrichtung.ts";
 import {
   editorAbschnittDetails,
   editorAbschnittKopf,
@@ -628,6 +628,10 @@ test("Ausgeblendete Lieferscheine nehmen die leere Karte am Angebot mit (#3002)"
     await haken.check();
     await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
   }
+});
+
+test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
+  await ohneAxeVerstoesse(page, ["/angebote", "/auftragsbestaetigungen", "/rechnungen"]);
 });
 
 test("Keine Fehler im Browser", async () => {
