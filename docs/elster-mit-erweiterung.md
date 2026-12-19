@@ -24,6 +24,7 @@ Installiere die Erweiterung aus dem Store deines Browsers:
 
 - **Chrome**, Brave und andere Chromium-Browser: [Chrome Web Store](https://chromewebstore.google.com/detail/khcjicbohgemiejoiichologdgfolgke)
 - **Firefox** ab Version 140: [Mozilla Add-ons](https://addons.mozilla.org/de/firefox/addon/haben-fuer-mein-elster/)
+- **Edge**: [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/nkeiegokklhpdgpkhbihnoahfamilppp)
 
 Den Store-Eintrag hält der Browser selbst aktuell. Hefte die Erweiterung über das Puzzle-Symbol an die Symbolleiste; sie hat dasselbe Symbol wie Haben, ein dunkles „H“ auf Grün.
 
