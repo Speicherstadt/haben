@@ -353,6 +353,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const text = pdfText(datei.pdf);
     expect(text).toContain("Jahresaufstellung häusliches Arbeitszimmer 2025");
     expect(text).toContain("Zeitraum Februar · 16,00 von 48,00 qm");
+    // #3518: Datum-Hinweis und der Betrieb mit dem Namen aus den Stammdaten
+    expect(text).toContain("Betrieb: Testfirma");
+    expect(text.replace(/\s+/g, " ")).toContain("Datum = Buchungsdatum; bei wiederkehrenden Belegen die Fälligkeit aus der Vorlage.");
     // N4 (#3000): Der Satz zur fehlenden Handeingabe steht auf dem Blatt, nicht nur im Code. Im extrahierten Text
     // bricht die Zeile um, deshalb über den um Leerraum zusammengefassten Blatt-Text prüfen.
     expect(text.replace(/\s+/g, " ")).toContain("führt dieses Blatt bei tatsächlichen Kosten nicht");
@@ -363,6 +366,16 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(await aufstellung.arbeitszimmerAufstellungDatei(2024, "2025-12-31")).toBeNull();
     expect(await aufstellung.arbeitszimmerAufstellungJahr(2024)).toBeNull();
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2024)).toBe(false);
+  });
+
+  // #3518: Ohne Firmenname in den Stammdaten bleibt „Betrieb:“ nicht leer, sondern nennt den Grund
+  it("setzt bei leerem Firmennamen in den Stammdaten den Betrieb-Hinweis ins PDF", async () => {
+    await sql`update company set name = '' where id = 1`;
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const flach = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(flach).toContain("Betrieb: kein Firmenname in den Stammdaten hinterlegt");
+    expect(flach).not.toContain("Betrieb: Betrieb:");
   });
 
   it("nimmt eine Buchung am 31.12. ins Jahr und eine am 01.01. des Folgejahres nicht", async () => {

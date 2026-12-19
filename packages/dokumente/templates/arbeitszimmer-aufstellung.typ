@@ -28,7 +28,7 @@
 // Kopf: Titel, Betrieb und die Zeile der Anlage EÜR, um die es geht
 #semibold(text(size: 15pt, d.title))
 #linebreak()
-#text(size: 9.5pt, [Betrieb: #d.firma])
+#text(size: 9.5pt, [Betrieb: #d.betrieb])
 #linebreak()
 #text(size: 8.5pt, fill: muted, d.unterzeile)
 #v(4mm)
@@ -46,7 +46,11 @@
     #semibold(text(size: 11pt, [Zeitraum #b.titel]))
     #v(1mm)
     #table(
-      columns: (21mm, 22mm, 1fr, 32mm, 22mm, 22mm),
+      // Spaltenbreiten nach Inhalt (#3516): Summe 170 mm (A4 210 − 2×20 mm Rand). Gemessen mit `measure` in Typst
+      // (IBM Plex Sans, Zahlen 9 pt, Vermerk 7,5 pt, Inset 1,5 mm je Seite): Datum 16,97 mm, Fläche 28,95 mm,
+      // betrieblich 13,60 mm, privat 7,24 mm (Kopf; größte Summe 13,17 mm), dazu je 3 mm Inset. Die 1fr-Spalte
+      // Bezeichnung bekommt die 46,5 mm Rest.
+      columns: (20.5mm, 36.5mm, 1fr, 32.5mm, 17mm, 17mm),
       align: (left + bottom, left + bottom, left + bottom, left + bottom, right + bottom, right + bottom),
       stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
       inset: (x: 1.5mm, y: 1.1mm),

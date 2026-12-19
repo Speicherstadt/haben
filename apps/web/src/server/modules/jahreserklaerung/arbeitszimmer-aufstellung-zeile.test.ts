@@ -17,6 +17,39 @@ function pdfText(pdf: Uint8Array): string {
   }
 }
 
+/** Wörter des PDF mit Lage (pdftotext -bbox), um eine Spalte unabhängig von den Nachbarspalten zu lesen */
+function pdfWoerter(pdf: Uint8Array): { text: string; xMin: number; y: number; xMax: number }[] {
+  const dir = mkdtempSync(join(tmpdir(), "haben-az-zeile-"));
+  try {
+    writeFileSync(join(dir, "aufstellung.pdf"), pdf);
+    const html = execFileSync("pdftotext", ["-bbox", join(dir, "aufstellung.pdf"), "-"], { encoding: "utf8" });
+    return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
+      xMin: Number(m[1]),
+      y: Number(m[2]),
+      xMax: Number(m[3]),
+      text: m[4]!,
+    }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Text der Bezeichnungsspalte der Tabelle von oben nach unten. Der Vermerk bricht dort auf mehrere Zeilen um; die
+ * Wörter werden über ihre Lage gelesen, statt sich auf eine Layouthöhe der ganzen Tabellenzeile zu verlassen.
+ */
+function bezeichnungSpalte(pdf: Uint8Array): string {
+  const woerter = pdfWoerter(pdf);
+  const kopf = woerter.find((w) => w.text === "Bezeichnung")!;
+  const flaeche = woerter.find((w) => w.text === "Fläche")!;
+  const summe = woerter.find((w) => w.text === "Summe")!;
+  return woerter
+    .filter((w) => w.y > kopf.y && w.y < summe.y && w.xMin >= kopf.xMin - 1 && w.xMax < flaeche.xMin - 1)
+    .sort((a, b) => a.y - b.y || a.xMin - b.xMin)
+    .map((w) => w.text)
+    .join(" ");
+}
+
 /*
  * Netto, Steuer und Privatanteil hängen an der Journalzeile — an Konto, Steuerschlüssel und Kostenstelle —, nicht am
  * Steuersatz und nicht am ganzen Beleg (#3000, Nachprüfung): Zwei Positionen desselben Satzes in zwei Kostenstellen sind
@@ -250,14 +283,16 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const roh = pdfText(datei.pdf);
     const blatt = roh.replace(/\s+/g, " ");
-    // Die offene Zeile steht mit ihren Spaltenwerten im Blatt: Netto und USt mit 0,00 €, betrieblich 100,00, privat 0,00
-    const offen = roh.split("\n").filter((z) => z.includes("AZ-1") && z.includes("E6003101 · 0,00 € netto"));
+    // Die offene Zeile steht mit ihren Spaltenwerten im Blatt: Datum, Beleg, Fläche und die Beträge in der Zeile unten
+    // (die Spalten sind unten bündig); die Bezeichnungsspalte trägt den Vermerk, der dort umbrechen darf
+    const offen = roh.split("\n").filter((z) => z.includes("AZ-1") && /\s100,00\s+0,00$/.test(z.trimEnd()));
     expect(offen).toHaveLength(2);
     for (const z of offen) {
-      expect(z).toContain("E6003101 · 0,00 € netto · 0,00 € USt");
+      expect(z).toContain("10.02.2025");
       expect(z).toContain("50,00 %");
-      expect(z.trimEnd()).toMatch(/\s100,00\s+0,00$/);
     }
+    const vermerke = bezeichnungSpalte(datei.pdf).match(/E6003101 · 0,00 € netto · 0,00 € USt/g);
+    expect(vermerke).toHaveLength(2);
     // Der betriebliche Anteil und die Summe betrieblich bleiben, wie sie gebucht sind. Die Überschrift der Summe trägt
     // seit #3000 den Zeitraum der Fläche, nicht mehr „Jahr“
     expect(blatt).toContain("Summe Februar · 24,00 von 48,00 qm 200,00 0,00");
@@ -345,11 +380,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const roh = pdfText(datei.pdf);
     const blatt = roh.replace(/\s+/g, " ");
-    // Die Zeile steht mit 0,00 € netto und 0,00 € USt im Blatt und trägt ihren Betrag vollständig unter betrieblich
-    const zeile = roh.split("\n").filter((z) => z.includes("AZ-1") && z.includes("E6003101 · 0,00 € netto"));
+    // Die Zeile steht mit Datum, Beleg und ihren Beträgen im Blatt; in der Bezeichnungsspalte steht der Vermerk mit
+    // 0,00 € netto und 0,00 € USt (dort bricht er um), der Betrag steht vollständig unter betrieblich
+    const zeile = roh.split("\n").filter((z) => z.includes("AZ-1") && /\s9,50\s+0,00$/.test(z.trimEnd()));
     expect(zeile).toHaveLength(1);
-    expect(zeile[0]).toContain("E6003101 · 0,00 € netto · 0,00 € USt");
-    expect(zeile[0]!.trimEnd()).toMatch(/\s9,50\s+0,00$/);
+    expect(zeile[0]).toContain("10.02.2025");
+    expect(bezeichnungSpalte(datei.pdf)).toContain("E6003101 · 0,00 € netto · 0,00 € USt");
     // Und das Blatt sagt, warum die Zeile so aussieht: kein Betrag einer Position, die nicht abziehbare Vorsteuer
     expect(blatt).toContain("stammt der Betrag aus keiner Position des Belegs");
     expect(blatt).toContain("nicht abziehbare Vorsteuer (§ 15 Abs. 4 UStG)");
@@ -368,8 +404,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const roh = pdfText(datei.pdf);
     const blatt = roh.replace(/\s+/g, " ");
     // 19,00 € USt stehen neben dem Netto der Position, obwohl gebucht nur 9,50 € Vorsteuer sind. Der Vermerk bricht in
-    // der schmalen Bezeichnungsspalte um, deshalb am zusammengefassten Text geprüft
-    expect(blatt).toContain("Arbeitszimmer 1900 4288 · E6003101 · 100,00 € netto · 19,00 €");
+    // der Bezeichnungsspalte um, deshalb dort über ihre Lage gelesen und über den um Leerraum zusammengefassten Text
+    expect(bezeichnungSpalte(datei.pdf)).toContain("4288 · E6003101 · 100,00 € netto · 19,00 € USt");
     expect(blatt).not.toContain("9,50 € USt");
     // Die Spalten der Zeile: 100,00 betrieblich, 0,00 privat; die nicht abziehbare Hälfte steht als eigene Zeile mit 9,50
     const zeilen = roh.split("\n");

@@ -23,6 +23,34 @@ function pdfText(pdf: Uint8Array): string {
   }
 }
 
+/**
+ * Text der Bezeichnungsspalte der Tabelle von oben nach unten (Wörter über `pdftotext -bbox` mit Lage). Der Vermerk
+ * bricht dort auf mehrere Zeilen um; so bleibt er am Stück lesbar, ohne sich auf eine Layouthöhe der Zeile zu verlassen.
+ */
+function bezeichnungSpalte(pdf: Uint8Array): string {
+  const dir = mkdtempSync(join(tmpdir(), "haben-az-abrechnung-"));
+  try {
+    writeFileSync(join(dir, "aufstellung.pdf"), pdf);
+    const html = execFileSync("pdftotext", ["-bbox", join(dir, "aufstellung.pdf"), "-"], { encoding: "utf8" });
+    const woerter = [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
+      xMin: Number(m[1]),
+      y: Number(m[2]),
+      xMax: Number(m[3]),
+      text: m[4]!,
+    }));
+    const kopf = woerter.find((w) => w.text === "Bezeichnung")!;
+    const flaeche = woerter.find((w) => w.text === "Fläche")!;
+    const summe = woerter.find((w) => w.text === "Summe")!;
+    return woerter
+      .filter((w) => w.y > kopf.y && w.y < summe.y && w.xMin >= kopf.xMin - 1 && w.xMax < flaeche.xMin - 1)
+      .sort((a, b) => a.y - b.y || a.xMin - b.xMin)
+      .map((w) => w.text)
+      .join(" ");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnungen (Postgres, #3369)", () => {
   let documents: typeof import("../belege/documents.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
@@ -193,8 +221,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       // Auf dem PDF stehen Netto und USt des betrieblichen Anteils am Saldo und die Summenzeile mit derselben Summe privat
       const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
       const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-      expect(blatt).toContain("150,00 € netto · 28,50 € USt");
-      expect(blatt).toContain("60,00 € netto · 0,00 € USt");
+      // Der Vermerk darf in der Bezeichnungsspalte umbrechen; gelesen wird er dort über die Lage seiner Wörter
+      const spalte = bezeichnungSpalte(datei.pdf);
+      expect(spalte).toContain("150,00 € netto · 28,50 € USt");
+      expect(spalte).toContain("60,00 € netto · 0,00 € USt");
       expect(blatt).toContain("310,00 357,50");
     }, 30_000);
   }

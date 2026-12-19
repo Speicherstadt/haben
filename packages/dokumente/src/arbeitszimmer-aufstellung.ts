@@ -20,14 +20,24 @@ const flaecheText = (z: ArbeitszimmerAufstellung["zeitraeume"][number]["zeilen"]
 const prozentText = (z: ArbeitszimmerAufstellung["zeitraeume"][number]["zeilen"][number]): string | null =>
   z.flaeche ? `${formatHundredths(z.flaeche.prozent)} %` : null;
 
+/** Betrieb ohne Namen in den Stammdaten: Statt „Betrieb:“ ohne Text steht dieser Hinweis auf dem Blatt (#3518) */
+const BETRIEB_OHNE_NAME = "kein Firmenname in den Stammdaten hinterlegt";
+
+/** Was die Spalte „Datum“ meint (#3518): Buchungsdatum, bei Dauerbelegen die Fälligkeit aus der Vorlage */
+export const DATUM_HINWEIS =
+  "Datum = Buchungsdatum; bei wiederkehrenden Belegen die Fälligkeit aus der Vorlage. Den Leistungszeitraum einer Abrechnung nennt der Beleg.";
+
 /** Druckfertige Texte für templates/arbeitszimmer-aufstellung.typ */
 export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, firma: string, stand: string) {
   const betrag = (cents: number) => formatHundredths(cents);
+  const firmenname = firma.trim();
   return {
-    docTitle: `${a.kopf.titel} ${firma}`.trim(),
+    docTitle: `${a.kopf.titel} ${firmenname}`.trim(),
     title: a.kopf.titel,
     jahr: a.kopf.jahr,
-    firma,
+    firma: firmenname,
+    // Der Betrieb steht nur mit Namen auf dem Blatt; fehlt er, nennt der Hinweis den Grund (#3518)
+    betrieb: firmenname === "" ? BETRIEB_OHNE_NAME : firmenname,
     unterzeile:
       "Anlage EÜR, Zeile für das häusliche Arbeitszimmer (E6003101) · Beträge in Euro · " +
       "Die USt ist die Umsatzsteuer der Position oder bei einer Abrechnung des betrieblichen Anteils am Saldo, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)",
@@ -60,7 +70,8 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
           satz: a.pauschale.satz,
         }
       : null,
-    hinweise: a.hinweise.slice(1),
+    // Der Datum-Hinweis erklärt die Spalte „Datum“ auf jedem Blatt (#3518), vor den fachlichen Hinweisen
+    hinweise: [DATUM_HINWEIS, ...a.hinweise.slice(1)],
     erstellt: `Erstellt am ${formatDate(stand)}`,
     fussnote: "Erstellt mit Haben. Betrieblich und privat stehen so im Journal; dieses Blatt rechnet nichts nach.",
   };

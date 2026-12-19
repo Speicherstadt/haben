@@ -177,6 +177,45 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(pdfText(pdf)).toContain("kein Code");
   });
 
+  // #3518: Die Spalte „Datum“ ist das Buchungsdatum; das Blatt sagt es in einem Hinweis, statt es den Leser raten zu lassen
+  it("erklärt die Spalte Datum in einem Hinweis auf dem Blatt", () => {
+    const pdf = buildArbeitszimmerAufstellungPdf(aufstellung(), "Testfirma", "2026-12-31");
+    const flach = pdfText(pdf).replace(/\s+/g, " ");
+    expect(flach).toContain(
+      "Datum = Buchungsdatum; bei wiederkehrenden Belegen die Fälligkeit aus der Vorlage. Den Leistungszeitraum einer Abrechnung nennt der Beleg.",
+    );
+  });
+
+  // #3518: Ohne Firmenname in den Stammdaten stand „Betrieb:“ leer da; stattdessen nennt der Hinweis den Grund
+  it("setzt bei leerem Firmanamen einen Betrieb-Hinweis statt einer leeren Betrieb-Zeile", () => {
+    for (const leer of ["", "   "]) {
+      const d = arbeitszimmerAufstellungPdfData(aufstellung(), leer, "2026-12-31");
+      expect(d.betrieb).toBe("kein Firmenname in den Stammdaten hinterlegt");
+      expect(d.docTitle).toBe("Jahresaufstellung häusliches Arbeitszimmer 2026");
+      const flach = pdfText(buildArbeitszimmerAufstellungPdf(aufstellung(), leer, "2026-12-31")).replace(/\s+/g, " ");
+      expect(flach).toContain("Betrieb: kein Firmenname in den Stammdaten hinterlegt");
+    }
+    // Mit Namen bleibt die Zeile unverändert
+    const d = arbeitszimmerAufstellungPdfData(aufstellung(), "Testfirma", "2026-12-31");
+    expect(d.betrieb).toBe("Testfirma");
+    expect(pdfText(buildArbeitszimmerAufstellungPdf(aufstellung(), "Testfirma", "2026-12-31")).replace(/\s+/g, " ")).toContain("Betrieb: Testfirma");
+  });
+
+  // #3516: Die Beleg-Spalte ist 36,5 statt 22 mm breit; ein 37-Zeichen-Dateiname braucht zwei Zeilen statt vier
+  it("hält einen langen Dateinamen in der Beleg-Spalte auf höchstens drei Zeilen", () => {
+    const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile({ beleg: "Mietvertrag_Musterstrasse_12_2024.pdf", flaeche: null })], pauschale: null });
+    const woerter = pdfWoerter(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31"));
+    const beleg = woerter.find((w) => w.text === "Beleg")!;
+    const bezeichnung = woerter.find((w) => w.text === "Bezeichnung")!;
+    const summe = woerter.find((w) => w.text === "Summe")!;
+    const spalte = woerter.filter(
+      (w) => w.y > beleg.y && w.y < summe.y && w.xMin >= beleg.xMin - 1 && w.xMin < bezeichnung.xMin - 1 && !/^\d{2}\.\d{2}\.\d{4}$/.test(w.text),
+    );
+    // Mit 22 mm waren es vier Zeilen; die Spaltenbreiten richten sich nach dem Inhalt (#3516)
+    expect(new Set(spalte.map((w) => w.y.toFixed(1))).size).toBeLessThanOrEqual(3);
+    expect(spalte.map((w) => w.text).join("")).toBe("Mietvertrag_Musterstrasse_12_2024.pdf");
+  });
+
   // Ohne Rechnungsnummer steht der Dateiname in der Beleg-Spalte (#3485); Dateinamen haben oft keine Leerstelle
   it.each(["Mietvertrag_Musterstrasse_12_2024.pdf", "Mietvertrag-Musterstrasse-12-2024.pdf"])(
     "bricht den langen Dateinamen %s in der Beleg-Spalte um, statt in die Bezeichnung zu laufen",
