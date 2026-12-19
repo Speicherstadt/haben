@@ -115,11 +115,18 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
       const forderungen = await offene.offenePostenPosten(k, { ueberfaellige: true });
       expect(forderungen.filter((p) => p.quelle.id === anzahlung.id)).toHaveLength(1);
 
-      // Die Steuer der Abschläge geht in die geschätzte Umsatzsteuer, auch bei Soll; 6 Monate, damit der Zeitraum mit dem
-      // Abschlag im Februar mitzählt
+      // Die Steuer der Abschläge geht in die geschätzte Umsatzsteuer des Zeitraums, in dem sie entsteht, und ist mit ihm
+      // fällig wie jede andere; 6 Monate, damit der Zeitraum des letzten Abschlags mitzählt
       const k6 = await kontext.ladeKontext(HEUTE, "6m");
-      const summe = async (liste: typeof posten) => (await umsatzsteuer.umsatzsteuerPostenLaden(k6, liste)).reduce((s, p) => s + wirkung(p), 0);
-      expect((await summe(posten)) - (await summe([]))).toBe(-95_000);
+      const jeZeitraum = async (liste: typeof posten) =>
+        new Map((await umsatzsteuer.umsatzsteuerPostenLaden(k6, liste)).map((p) => [p.quelle.id, { datum: p.datum, wirkung: wirkung(p) }]));
+      const [mit, ohne] = [await jeZeitraum(posten), await jeZeitraum([])];
+      const differenz = [...mit].flatMap(([id, p]) => (p.wirkung !== (ohne.get(id)?.wirkung ?? 0) ? [[id, p.datum, p.wirkung - (ohne.get(id)?.wirkung ?? 0)]] : []));
+      // Monatliche Voranmeldung, fällig am 10. des Folgemonats (§ 18 Abs. 1 UStG), am Wochenende am Werktag danach (§ 108 Abs. 3 AO)
+      expect(differenz).toEqual([
+        ["2026-12", "2027-01-11", -57_000],
+        versteuerung === "soll" ? ["2027-01", "2027-02-10", -38_000] : ["2027-02", "2027-03-10", -38_000],
+      ]);
 
       // Storno der Anzahlung: Zeile 1 ist wieder offen und zählt zur Annahme bzw. ab heute plus Zahlungsziel
       await invoices.cancelInvoice(ACTOR, anzahlung.id, "2026-11-19");

@@ -17,10 +17,11 @@ import type { PlanRowStatus, PlanShare } from "./zahlungsplan.ts";
  * Festgeschriebene und bezahlte Zeilen stehen schon als offene Forderung bzw. Anforderung in der Vorschau, die letzte
  * Zeile (Rest) rechnet die Schlussrechnung ab: beide zählen hier nicht.
  *
- * Umsatzsteuer: Ein Abschlag vor der Leistung ist eine Anzahlung, die Steuer entsteht mit der Vereinnahmung, bei Ist
- * (§ 13 Abs. 1 Nr. 1 Buchst. b UStG) wie bei Soll (Buchst. a Satz 4). Anders als bei einer festgeschriebenen Rechnung steht
- * davon noch nichts im Journal, also zählt die Steuer am Zahltag auch bei Soll. Ausnahme: ein Entwurf über eine
- * Teilleistung bei Soll, dessen Steuer mit dem Ende der Teilleistung entsteht (Buchst. a Satz 2).
+ * Umsatzsteuer: Bei Ist entsteht sie am Zahltag (§ 13 Abs. 1 Nr. 1 Buchst. b UStG). Bei Soll ist ein Abschlag vor dem Ende
+ * der Leistung eine Anzahlung, die Steuer entsteht ebenfalls mit der Vereinnahmung (Buchst. a Satz 4); kommt er erst danach,
+ * entsteht sie im Monat der Leistung (Satz 1), bei einem Entwurf über eine Teilleistung am Ende der Teilleistung (Satz 2).
+ * Ende der Leistung ist das des Entwurfs, sonst das des Angebots. Anders als bei einer festgeschriebenen Rechnung steht davon
+ * noch nichts im Journal.
  */
 
 export interface AbschlagEntwurf {
@@ -97,7 +98,8 @@ export function abschlagPosten(plan: AbschlagPlan, r: AbschlagRegeln): { posten:
     const e = zeile.entwurf;
     const erwartet = e?.lastschrift ? null : r.erwartung(termin.faellig);
     const datum = erwartet?.datum ?? termin.faellig;
-    const steuerTag = e?.teilleistung && r.versteuerung(datum) === "soll" ? (e.serviceTo ?? datum) : datum;
+    const leistungsende = e?.serviceTo ?? plan.leistungBis;
+    const steuerTag = r.versteuerung(datum) === "soll" && leistungsende && leistungsende < datum ? leistungsende : datum;
     const steuer = r.kleinunternehmer(datum) ? 0 : (e?.tax ?? zeile.tax);
     const betrag = e?.gross ?? zeile.gross;
     if (betrag <= 0) return [];
