@@ -7,7 +7,7 @@ import { Erklaerung } from "../../../components/Erklaerung.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Status, Tag } from "../../../components/Status.tsx";
-import { laufendesJahr } from "../../../lib/jahre.ts";
+import { jahrText, laufendesJahr } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { assignIabFn, correctIabFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
 import { type IabErfassung, IabErfassungsformular } from "./-iab-erfassen.tsx";
@@ -74,6 +74,7 @@ export function IabAnlagen({
       <IabErfassen
         id={`${ids}-erfassen`}
         jahr={jahr}
+        beginnMonat={beginnMonat}
         busy={busy}
         entwurf={entwurf}
         setEntwurf={setEntwurf}
@@ -166,7 +167,7 @@ function IabAbzuege({
           ))}
         </tbody>
       </table>
-      <RestZuruecknehmen rest={rest} schliessen={() => setRest(null)} aendern={aendern} />
+      <RestZuruecknehmen rest={rest} beginnMonat={beginnMonat} schliessen={() => setRest(null)} aendern={aendern} />
     </>
   );
 }
@@ -175,6 +176,7 @@ function IabAbzuege({
 function IabErfassen({
   id,
   jahr,
+  beginnMonat,
   busy,
   entwurf,
   setEntwurf,
@@ -184,6 +186,7 @@ function IabErfassen({
 }: {
   id: string;
   jahr: number;
+  beginnMonat: number;
   busy: boolean;
   entwurf: Position | null;
   setEntwurf: (row: Position | null) => void;
@@ -195,7 +198,7 @@ function IabErfassen({
   return (
     <EinklappAbschnitt
       id={id}
-      titel={entwurf ? `IAB ${entwurf.jahr} ergänzen` : "IAB erfassen"}
+      titel={entwurf ? `IAB ${jahrText(entwurf.jahr, beginnMonat)} ergänzen` : "IAB erfassen"}
       offen={offen}
       onOffen={(offen) => {
         setOffen(offen);
@@ -227,29 +230,40 @@ function IabErfassen({
 }
 
 /** Rückfrage, bevor der offene Rest eines Abzugs zurückgenommen wird */
-function RestZuruecknehmen({ rest, schliessen, aendern }: { rest: Position | null; schliessen: () => void; aendern: Aendern }) {
+function RestZuruecknehmen({
+  rest,
+  beginnMonat,
+  schliessen,
+  aendern,
+}: {
+  rest: Position | null;
+  beginnMonat: number;
+  schliessen: () => void;
+  aendern: Aendern;
+}) {
   const korrigieren = useServerFn(correctIabFn);
+  const abzugsjahr = rest ? jahrText(rest.jahr, beginnMonat) : "";
   return (
     <ConfirmDialog
       open={rest !== null}
-      title={`IAB ${rest?.jahr ?? ""} zurücknehmen?`}
+      title={`IAB ${abzugsjahr} zurücknehmen?`}
       confirmLabel="Rest zurücknehmen"
       danger
       facts={
         rest
           ? [
-              { label: "Abzugsjahr", value: String(rest.jahr) },
+              { label: "Abzugsjahr", value: abzugsjahr },
               { label: "Zurückgenommen", value: formatEuro(rest.offen), strong: true },
             ]
           : undefined
       }
       onConfirm={() => {
-        if (rest) aendern(() => korrigieren({ data: rest.id }), `IAB-Rest für ${rest.jahr} korrigiert.`);
+        if (rest) aendern(() => korrigieren({ data: rest.id }), `IAB-Rest für ${abzugsjahr} korrigiert.`);
       }}
       onClose={schliessen}
     >
       <p>
-        Der offene Rest erhöht den Gewinn im Abzugsjahr {rest?.jahr}. Ist dessen Erklärung schon abgegeben, musst du sie berichtigen. Einer Anlage lässt sich
+        Der offene Rest erhöht den Gewinn im Abzugsjahr {abzugsjahr}. Ist dessen Erklärung schon abgegeben, musst du sie berichtigen. Einer Anlage lässt sich
         der Rest danach nicht mehr zuordnen.
       </p>
     </ConfirmDialog>
