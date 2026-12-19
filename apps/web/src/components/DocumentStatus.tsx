@@ -4,6 +4,7 @@ import {
   belegZustand,
   documentStatusText,
   type ExtractionStatus,
+  GUTSCHRIFT_GRUND,
   kursMonatKurz,
   wartendHinweis,
 } from "../lib/belegliste.ts";
@@ -25,6 +26,7 @@ export function DocumentStatus({
   zahlung = null,
   keinBeleg = false,
   abgelegtAm = null,
+  abgelegtGrund = null,
   inVorlage = false,
   kursMonat = null,
 }: {
@@ -44,6 +46,8 @@ export function DocumentStatus({
   keinBeleg?: boolean;
   /** Vorlagegrundlage (#3298): abgelegt gespeichert, in Vorlage übernommen abgeleitet; `abgelegt` geht vor */
   abgelegtAm?: string | Date | null;
+  /** Grund der Ablage; `gutschrift` heißt „als Ausgangsrechnung übernommen“ (#2584) */
+  abgelegtGrund?: string | null;
   inVorlage?: boolean;
   /** Status „wartend“: Monat (JJJJ-MM), auf dessen USt-Umrechnungskurs der Beleg wartet */
   kursMonat?: string | null;
@@ -51,7 +55,7 @@ export function DocumentStatus({
   const text = documentStatusText({ status, extractionStatus, cancelled, zahlung, keinBeleg, abgelegtAm, inVorlage });
   const zustand = belegZustand({ status, abgelegtAm, inVorlage });
   // Vorlagegrundlage (#3298): nie „Zu prüfen“; abgelegt geht vor der abgeleiteten Übernahme
-  if (zustand === "abgelegt") return <Status detail="kein Buchungsbeleg">{text}</Status>;
+  if (zustand === "abgelegt") return <Status detail={abgelegtGrund === GUTSCHRIFT_GRUND ? "als Gutschrift übernommen" : "kein Buchungsbeleg"}>{text}</Status>;
   if (zustand === "in_vorlage") return <Status detail="über Dauerbeleg">{text}</Status>;
   if (status === "gebucht" && cancelled)
     return (

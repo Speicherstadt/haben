@@ -82,6 +82,7 @@ function BelegZeile({
             zahlung={doc.zahlung}
             keinBeleg={doc.keinBeleg}
             abgelegtAm={doc.abgelegtAm}
+            abgelegtGrund={doc.abgelegtGrund}
             inVorlage={doc.inVorlage}
             kursMonat={doc.kursMonat}
           />

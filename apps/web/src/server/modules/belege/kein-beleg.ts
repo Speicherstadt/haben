@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { parseIso } from "../../../lib/date-input.ts";
 import { db, schema } from "../../db/index.ts";
 import { KEIN_BELEG_HINWEIS, type ExtractedFields } from "./extraction-schema.ts";
@@ -15,7 +15,7 @@ const auslesungZaehlt = (d: typeof schema.documents, auchLaufend: boolean) =>
  */
 export const keinBelegSql = (d: typeof schema.documents, auchLaufend = false) =>
   sql<boolean>`coalesce(${d.extractedBy} = 'ki' and ${auslesungZaehlt(d, auchLaufend)} and (${d.extraction} ->> 'keinBeleg')::boolean
-    and (${d.extraction} -> 'eigeneRechnung') is null, false)`;
+    and (${d.extraction} -> 'eigeneRechnung') is null and (${d.extraction} -> 'gutschrift') is null, false)`;
 
 /** keinBelegSql für einen Beleg, für die Detailseite */
 export async function keinBelegLautKi(id: string, auchLaufend = false): Promise<boolean> {
@@ -24,6 +24,26 @@ export async function keinBelegLautKi(id: string, auchLaufend = false): Promise<
     .from(schema.documents)
     .where(eq(schema.documents.id, id));
   return zeile?.keinBeleg ?? false;
+}
+
+/** Detailseite: kein Beleg laut KI (wie `keinBelegLautKi`, ohne laufende Auslesung), erhaltene Gutschrift (#2584) und die Rechnung zur Datei */
+export async function belegErkennung(id: string): Promise<{ keinBeleg: boolean; gutschrift: boolean; rechnungId: string | null }> {
+  const [zeile] = await db
+    .select({
+      keinBeleg: keinBelegSql(schema.documents),
+      gutschrift: sql<boolean>`(${schema.documents.extraction} -> 'gutschrift') is not null`,
+      sha256: schema.documents.sha256,
+    })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  const [rechnung] = zeile
+    ? await db
+        .select({ id: schema.invoices.id })
+        .from(schema.invoices)
+        .where(and(eq(schema.invoices.pdfSha256, zeile.sha256), eq(schema.invoices.status, "final")))
+        .limit(1)
+    : [];
+  return { keinBeleg: zeile?.keinBeleg ?? false, gutschrift: zeile?.gutschrift ?? false, rechnungId: rechnung?.id ?? null };
 }
 
 /**

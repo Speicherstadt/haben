@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     const kategorien = ((await positionen.positionenJeBeleg([id])).get(id) ?? []).map((p) => p.category);
     const inListe = (await liste.listDocuments()).find((d) => d.id === id)?.keinBeleg;
     const inSuche = (await suche.searchDocuments({ id })).hits[0]?.keinBeleg;
-    const amBeleg = await keinBeleg.keinBelegLautKi(id);
+    const amBeleg = (await keinBeleg.belegErkennung(id)).keinBeleg;
     const einig = inListe === inSuche && inSuche === amBeleg;
     return {
       hinweis: doc?.extraction_error ?? null,

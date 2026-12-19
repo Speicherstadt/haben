@@ -118,11 +118,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # checks pr vergleicht den Stand mit der gemeinsamen Basis des Pull Requests.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run lint
+      - if: github.event_name == 'pull_request'
+        run: bunx checks pr
       - run: bun run typecheck
       # Ausgabe von /api/metrics mit dem Parser von Prometheus selbst (#1858)
       - run: bun scripts/metriken/beispiel.ts | docker run --rm -i --entrypoint promtool prom/prometheus:v3.5.0 check metrics
@@ -448,13 +453,12 @@ jobs:
   # Auswahlblatt am iPhone (WebKit): im Pull Request nur bei Änderungen an OptionSheet, styles.css oder der Spec;
   # nachts und vor jedem Release läuft es zusätzlich in ci-voll.yml
   e2e-webkit:
-    needs: [changes, ci-image]
+    needs: [changes]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && needs.changes.outputs.webkit != 'false' }}
     runs-on: ubuntu-latest
-    container: ${{ needs.ci-image.outputs.image }}
     env:
-      DB_HOST: ${{ needs.ci-image.outputs.image != '' && 'postgres' || 'localhost' }}
-      CI_IMAGE: ${{ needs.ci-image.outputs.image }}
+      # Ohne Container: Das CI-Image hat nur Chromium, WebKit kommt aus dem Cache der Browser
+      DB_HOST: localhost
     services:
       postgres:
         image: postgres:19
@@ -470,33 +474,31 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - if: env.CI_IMAGE == ''
-        uses: oven-sh/setup-bun@v2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - if: env.CI_IMAGE == ''
-        run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
+      - run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
       - id: playwright
-        if: env.CI_IMAGE == ''
         working-directory: apps/web
         run: echo "version=$(bun --bun playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
       - id: browsers
-        if: env.CI_IMAGE == ''
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium-webkit
-      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit != 'true'
+      - if: steps.browsers.outputs.cache-hit != 'true'
         working-directory: apps/web
         run: bun --bun playwright install --with-deps chromium webkit
-      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit == 'true'
+      - if: steps.browsers.outputs.cache-hit == 'true'
         working-directory: apps/web
         run: bun --bun playwright install-deps chromium webkit
       - name: PostgreSQL ohne fsync
         env:
           PGPASSWORD: haben
-        run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+        run: docker exec ${{ job.services.postgres.id }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - run: bun run build
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       - name: Ende-zu-Ende-Tests, Teil handy-webkit
