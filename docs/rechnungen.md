@@ -301,6 +301,8 @@ Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kund
 | Kunde, Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
 | Zahlungsart | Überweisung oder SEPA-Lastschrift ([Lastschrift](rechnungen-zahlung.md#lastschrift)) |
 
+Unter **Kostenstellen je Position** kannst du KOST1 und KOST2 für jede Position wählen. Neue Rechnungen übernehmen die Zuordnung aus der Vorlage. Beim Festschreiben geht sie mit der jeweiligen Position ins Journal und in den DATEV-Export. Änderungen an der Vorlage gelten für künftige Rechnungen. Ist eine zugeordnete Kostenstelle archiviert, zeigt die Vorlage den Fehler. Wähle eine verfügbare Kostenstelle oder entferne die Zuordnung. Der Termin bleibt fällig.
+
 In Kopftext, Überschriften, Bezeichnung und Beschreibung der Positionen und Fußtext ersetzt Haben zusätzlich zu den [Platzhaltern für den Belegtext](rechnungen-texte.md#platzhalter):
 
 | Platzhalter | Beispiel |

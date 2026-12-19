@@ -1,17 +1,8 @@
-import {
-  type DocumentListStatus,
-  formatEuro,
-  germanDay,
-  inCentRange,
-  kategorieMitKonto,
-  parseDateSearch,
-  parseEuroSearchRange,
-  type Kontenrahmen,
-} from "@haben/core";
+import { type DocumentListStatus, formatEuro, germanDay, inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
 import { z } from "zod";
 import { formatDayMonth } from "./format.ts";
 import { imZeitraum, type ListenZeitraum, zeitraumFelder } from "./listen-zeitraum.ts";
-import { istBetragseingabe, suchform } from "./volltext.ts";
+import { suchform, suchformNadel } from "./volltext.ts";
 
 /*
  * Filter, Suche und Sortierung der Belegliste. Der Server wendet sie an und schickt höchstens die Grenze an Zeilen (#2118);
@@ -239,8 +230,10 @@ export function sucheBelege<T extends { id: string; supplierName: string; invoic
   const roh = query.trim().toLowerCase();
   if (!roh) return documents;
   const range = parseEuroSearchRange(query);
-  const vergleich = parseDateSearch(query) === null && !istBetragseingabe(query) ? suchform : (text: string) => text.toLowerCase();
-  const needle = vergleich(roh);
+  const nad = suchformNadel(query);
+  // Bei leerer Vergleichsform (etwa nur „.“) gibt es keine Direkttreffer; der Text-Rückfall unten bleibt (#3447)
+  const needle = nad ?? (suchform(query) === "" ? "" : roh);
+  const vergleich = nad !== null ? suchform : (text: string) => text.toLowerCase();
   const direkt = documents.filter(
     (doc) =>
       (needle !== "" && [doc.supplierName, doc.invoiceNumber, doc.filename].some((v) => v && vergleich(v).includes(needle))) ||
