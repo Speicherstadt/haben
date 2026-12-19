@@ -97,7 +97,7 @@ Nach zu vielen falschen Codes sperrt Haben die Prüfung kurz. Prüfe bei wiederh
 
 ## Fragen zur Einrichtung
 
-Nach dem ersten Konto stellt Haben ein paar Fragen in zwei Schritten:
+Nach dem ersten Konto stellt Haben ein paar Fragen in drei Schritten:
 
 - **Dein Unternehmen:**
     - freiberuflich (Einkunftsart selbständige Arbeit), mit Gewerbe (Gewerbebetrieb), GbR mit EÜR, GmbH oder UG;
@@ -105,7 +105,10 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in zwei Schritten:
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
     - mit Steuerberatung deren Kontenrahmen;
     - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
-- **Bereiche:** ob du deine Rechnungen mit Haben schreibst und mahnst, Artikel, Zeiteinträge und Textbausteine nutzt, Angebote schreibst, Angestellte hast, Bargeld einnimmst, per Lastschrift einziehst und Anlagen oder Darlehen hast.
+- **Verkauf:** ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt.
+- **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nicht in GbR, GmbH und UG), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
+
+Nach Kontakten, Finanzamt, Fristen, Auswertungen, Buchungen, Konten, Archiv und bei GmbH und UG den Ausschüttungen fragt Haben nicht, die braucht fast jede Buchhaltung; du blendest sie nur unter [Einstellungen › Bereiche](#bereiche-ausblenden) aus.
 
 Die Antworten schreiben die [Firmendaten](#firmendaten) und den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ab Januar des laufenden Jahres, mit denselben [Sperren](#wann-sich-die-einstellungen-ändern-lassen) wie dort.
 
@@ -121,17 +124,30 @@ Unter **Einstellungen › Bereiche** öffnet „Fragen erneut durchgehen“ die 
 
 Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen wie in der Navigation, darunter die Funktionen ohne Menüpunkt. Mit einem Haken blendest du jeden einzeln ein oder aus, mit dem Haken der Gruppe alle auf einmal; ist nur ein Teil ausgeblendet, steht er halb. Im Einrichtungsassistenten blendet „Nein“ die Menüpunkte der Frage aus, „Ja“ zeigt sie, „Weiß ich noch nicht“ lässt sie, wie sie sind.
 
-- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Mit den Auftragsbestätigungen fallen auch die Knöpfe zur Auftragsbestätigung am Angebot weg, mit den Lieferscheinen der Knopf „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung und, solange es noch keinen Lieferschein gibt, die Karte „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot, mit den Zeiteinträgen der Knopf „Zeiteinträge“ am Kontakt, mit den Textbausteinen der Link in den Firmendaten.
+- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Einige nehmen Knöpfe an anderer Stelle mit:
+
+    | Menüpunkt | Fällt auch weg |
+    | --- | --- |
+    | Auftragsbestätigungen | die Knöpfe zur Auftragsbestätigung am Angebot |
+    | Lieferscheine | „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung, und solange es noch keinen Lieferschein gibt, die Karte „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot |
+    | Artikel | die Rabatte auf Artikel am Kontakt |
+    | Zeiteinträge | der Knopf „Zeiteinträge“ am Kontakt |
+    | Textbausteine | der Link in den Firmendaten |
+    | Dauerbelege | „Als Vorlage anlegen“ im Menü `⋯` am Beleg |
+    | Kasse | „Barzahlung in der Kasse erfassen“ an der Rechnung |
+
 - **Rechnungen schreiben:** Die Knöpfe zum Schreiben, Abrechnen und Kopieren entfallen. Wiederkehrende Rechnungen, Storno, Korrektur, Ersatzrechnung und das Hochladen von Ausgangsrechnungen bleiben verfügbar.
 - **Mahnwesen:** Haben blendet den Reiter und die Einstiege zum Mahnen aus. Überfällige Rechnungen führen von der Übersicht zur Rechnungsliste.
 
-Daten, Buchungen, Auswertungen, Datentreffer der Schnellsuche, API und direkte Links bleiben verfügbar. Rechnungen, Belege, Bank, Umsatzsteuer, Jahreserklärung und bei GmbH und UG der Jahresabschluss stehen immer im Menü; in den Einstellungen sind sie ausgegraut. Das Menü der [Steuerberatung](steuerberatung.md) bleibt, wie es ist.
+Daten, Buchungen, Auswertungen, Datentreffer der Schnellsuche, API und direkte Links bleiben verfügbar. Rechnungen, Belege, Bank, Umsatzsteuer, Jahreserklärung und mit Bilanz der Jahresabschluss stehen immer im Menü; in den Einstellungen sind sie ausgegraut. Das Menü der [Steuerberatung](steuerberatung.md) bleibt, wie es ist.
 
 Darunter legt **Schnellsuche** fest, ob die [Schnellsuche](suche.md) auch Belege und Aufträge aus dem Archiv des Umzugs findet.
 
 ## Die Übersicht
 
 **Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
+
+Offene [Belege](belege.md) unter **Zu prüfen** stehen dort als „n Belege zu prüfen“ mit „Noch nicht gebucht“ und führen direkt zur Belegliste mit diesem Filter; gibt es keinen, fehlt der Eintrag.
 
 Voranmeldungen für Zeiträume vor deinem ersten Buchungsmonat zeigt die Übersicht nicht als fällig. War dein Unternehmen damals schon tätig, bleiben sie trotzdem beim Finanzamt abzugeben (§ 18 Abs. 1 UStG).
 

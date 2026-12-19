@@ -1,5 +1,5 @@
 {
-  "id": "0707e4b4-125b-4e2e-a890-8b1bb85426f6",
+  "id": "cc0ad8dc-b4d4-48db-9f51-8e1f4b280690",
   "prevId": "1740855c-4ead-4f81-b53b-e5b9549f6c2e",
   "version": "7",
   "dialect": "postgresql",
@@ -4432,6 +4432,36 @@
           "method": "gin",
           "with": {}
         },
+        "bank_transactions_counterparty_name_suchform_trgm_idx": {
+          "name": "bank_transactions_counterparty_name_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"counterparty_name\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "bank_transactions_purpose_suchform_trgm_idx": {
+          "name": "bank_transactions_purpose_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"purpose\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
         "bank_transactions_counterparty_iban_trgm_idx": {
           "name": "bank_transactions_counterparty_iban_trgm_idx",
           "columns": [
@@ -5792,6 +5822,36 @@
           "method": "gin",
           "with": {}
         },
+        "contact_persons_name_suchform_trgm_idx": {
+          "name": "contact_persons_name_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"name\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "contact_persons_email_suchform_trgm_idx": {
+          "name": "contact_persons_email_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"email\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
         "contact_persons_contact": {
           "name": "contact_persons_contact",
           "columns": [
@@ -6060,18 +6120,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tax_treatment": {
-          "name": "tax_treatment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tax_exemption": {
-          "name": "tax_exemption",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "lieferanschriften": {
           "name": "lieferanschriften",
           "type": "jsonb",
@@ -6294,6 +6342,96 @@
           "columns": [
             {
               "expression": "haben_unaccent(\"kreditor_nr\"::text) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "contacts_name_suchform_trgm_idx": {
+          "name": "contacts_name_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"name\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "contacts_kundennummer_suchform_trgm_idx": {
+          "name": "contacts_kundennummer_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"kundennummer\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "contacts_lieferantennummer_suchform_trgm_idx": {
+          "name": "contacts_lieferantennummer_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"lieferantennummer\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "contacts_email_suchform_trgm_idx": {
+          "name": "contacts_email_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"email\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "contacts_ort_suchform_trgm_idx": {
+          "name": "contacts_ort_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"ort\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "contacts_ust_id_suchform_trgm_idx": {
+          "name": "contacts_ust_id_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"ust_id\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -14859,6 +14997,21 @@
           "columns": [
             {
               "expression": "haben_unaccent(\"description\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "journal_entries_description_suchform_trgm_idx": {
+          "name": "journal_entries_description_suchform_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(regexp_replace(\"description\", '[^[:alnum:]]+', '', 'g')) gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"

@@ -310,6 +310,8 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 - **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor:
 
     - `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`;
+    - `art: "gutschrift"`, wenn der Kunde die Rechnung als [Gutschrift](rechnungen.md#erhaltene-gutschrift) ausgestellt hat; eine E-Rechnung vom Typ 389 erkennt Haben auch ohne die Angabe;
+    - `buyerContact` mit `name`, `ustId`, `strasse`, `plz`, `ort`, `land`, `email`: Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers;
     - `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal;
     - für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140;
     - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen).
@@ -319,7 +321,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 - **Storno und Korrektur:** Ein Storno oder eine Rechnungskorrektur zu einer übernommenen Rechnung kommt auf demselben Weg, als E-Rechnung mit Bezug auf die Rechnung (BT-25) und ohne `angaben` (sonst `422`). `art` ist `korrektur` mit der Rechnung in `korrigiert` (`id`, `number`), wenn die Datei eine in Haben übernommene Rechnung teilweise mindert, sonst `storno`, mit der Rechnung in `storniert`, sobald Haben sie kennt. Was schon beim Einliefern gegen die Übernahme spricht, steht in `hinweise`; ob die Rechnung inzwischen storniert oder ausgebucht ist, prüft erst die Übernahme.
 - **Vor dem Start:** Ebenso kommt ein Storno oder eine Rechnungskorrektur zu einer [Rechnung vor dem Start](rechnungen.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start); `art` ist `storno`, `storniert` und `korrigiert` bleiben leer, und ob Haben sie übernimmt, entscheidet erst das Formular unter **Zu übernehmen**. Nach der Übernahme meldet `GET /rechnungen/extern/{id}` sie mit `art: rechnung` und `invoiceId`.
 - **Antwort:** `201` mit `id`, `status` (`offen`), `art` (`rechnung`, `storno`, `korrektur` oder ohne E-Rechnung `unbekannt`), `storniert`, `korrigiert`, `hinweise` und `url`. Dieselbe Datei ein zweites Mal ergibt `200` mit dem vorhandenen Eintrag, auch wenn er schon übernommen oder verworfen ist.
-- **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`).
+- **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`). `herkunft` ist `email`, `api` oder `beleg` (aus einer im Beleg-Upload übernommenen Gutschrift).
 - **Verwendungszweck:** `GET /rechnungen` und `GET /rechnungen/{id}` nennen ihn als `paymentReference`. Bei eigenen Rechnungen ist er leer, und `POST /rechnungen` nimmt ihn nicht an: Deren E-Rechnung nennt als Verwendungszweck die Rechnungsnummer.
 
 ## Wiederkehrende Rechnungen
@@ -346,7 +348,7 @@ Ein ungültiges Intervall lehnt Haben mit `400` ab.
 
 Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. Öffne die pausierte Vorlage in Haben, prüfe die Daten und aktiviere sie dort. Nach der Aktivierung legt Haben zu jedem Termin einen Rechnungsentwurf an.
 
-`PATCH /rechnungen/wiederkehrend/{id}` ändert eine pausierte Vorlage. Sende die Felder, die du ändern willst, etwa `{"name":"Neuer Name"}`. `lines` ersetzt alle Positionen, `"endDate": null` entfernt das Enddatum. Je nach Steuerbehandlung leitet Haben die Preisart und den Befreiungshinweis ab. Ablaufmodus und E-Mail-Versand stellst du in Haben ein. Die Antwort `200 OK` enthält `id`, `active: false` und `url`. Für eine aktive Vorlage meldet Haben `409 Conflict`.
+`PATCH /rechnungen/wiederkehrend/{id}` ändert eine pausierte Vorlage. Sende die Felder, die du ändern willst, etwa `{"name":"Neuer Name"}`. `lines` ersetzt alle Positionen, `"endDate": null` entfernt das Enddatum. Je nach Steuerbehandlung leitet Haben die Preisart und den Befreiungshinweis ab. Ablaufmodus und E-Mail-Versand stellst du in Haben ein. Die Antwort `200 OK` enthält `id`, `active: false` und `url`. Für eine aktive Vorlage meldet Haben `409 Conflict`. Beim Ersetzen der `lines` einer pausierten Vorlage mit Kostenstellen meldet Haben `422 Unprocessable Content`. Die Kostenstellen bearbeitest du in Haben. Andere Felder dieser pausierten Vorlage kannst du weiterhin über `PATCH` ändern.
 
 `DELETE /rechnungen/wiederkehrend/{id}` löscht eine Vorlage und antwortet mit `204 No Content`. Solange eine daraus erzeugte Rechnung oder ein Entwurf vorhanden ist, meldet Haben `409 Conflict`. Fehlt die Vorlage, antworten alle Endpunkte mit `{id}` mit `404 Not Found`.
 
@@ -537,7 +539,7 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 | `wartend` | freigegeben, wartet auf den [Kurs](belege-ausland.md#fremdwährung); nicht festgeschrieben, änderbar | `false`, `null` |
 | `gebucht` | festgeschrieben | `true`, Zeitpunkt |
 
-Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
+Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`, oder `gutschrift` für eine als Ausgangsrechnung übernommene Gutschrift) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
 
 Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
 

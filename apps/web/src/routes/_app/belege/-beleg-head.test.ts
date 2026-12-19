@@ -7,6 +7,7 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...rest }: { children?: ReactNode; to: string }) => createElement("a", { href: to, ...rest }, children),
   useNavigate: () => async () => {},
+  useRouteContext: () => ({ ausgeblendet: [] }),
 }));
 
 /*
@@ -58,6 +59,10 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
     const eintrag = belegMenuItems(angaben(), kopf(), vi.fn(), zurVorlage).find((i) => i.key === "vorlage");
     eintrag?.onSelect?.();
     expect(zurVorlage).toHaveBeenCalledWith(belegId);
+  });
+
+  it("zeigt ihn nicht, wenn die Dauerbelege unter Einstellungen › Bereiche ausgeblendet sind", () => {
+    expect(belegMenuItems(angaben(), kopf(), vi.fn(), null).some((i) => i.key === "vorlage")).toBe(false);
   });
 
   it("zeigt ihn ohne Hinweis auf einen angekündigten Abschlag nicht", () => {

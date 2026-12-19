@@ -1,4 +1,5 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { parseIso } from "../../../lib/date-input.ts";
 import { db, schema } from "../../db/index.ts";
 import { KEIN_BELEG_HINWEIS, type ExtractedFields } from "./extraction-schema.ts";
 
@@ -14,7 +15,7 @@ const auslesungZaehlt = (d: typeof schema.documents, auchLaufend: boolean) =>
  */
 export const keinBelegSql = (d: typeof schema.documents, auchLaufend = false) =>
   sql<boolean>`coalesce(${d.extractedBy} = 'ki' and ${auslesungZaehlt(d, auchLaufend)} and (${d.extraction} ->> 'keinBeleg')::boolean
-    and (${d.extraction} -> 'eigeneRechnung') is null, false)`;
+    and (${d.extraction} -> 'eigeneRechnung') is null and (${d.extraction} -> 'gutschrift') is null, false)`;
 
 /** keinBelegSql für einen Beleg, für die Detailseite */
 export async function keinBelegLautKi(id: string, auchLaufend = false): Promise<boolean> {
@@ -25,9 +26,30 @@ export async function keinBelegLautKi(id: string, auchLaufend = false): Promise<
   return zeile?.keinBeleg ?? false;
 }
 
+/** Detailseite: kein Beleg laut KI (wie `keinBelegLautKi`, ohne laufende Auslesung), erhaltene Gutschrift (#2584) und die Rechnung zur Datei */
+export async function belegErkennung(id: string): Promise<{ keinBeleg: boolean; gutschrift: boolean; rechnungId: string | null }> {
+  const [zeile] = await db
+    .select({
+      keinBeleg: keinBelegSql(schema.documents),
+      gutschrift: sql<boolean>`(${schema.documents.extraction} -> 'gutschrift') is not null`,
+      sha256: schema.documents.sha256,
+    })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  const [rechnung] = zeile
+    ? await db
+        .select({ id: schema.invoices.id })
+        .from(schema.invoices)
+        .where(and(eq(schema.invoices.pdfSha256, zeile.sha256), eq(schema.invoices.status, "final")))
+        .limit(1)
+    : [];
+  return { keinBeleg: zeile?.keinBeleg ?? false, gutschrift: zeile?.gutschrift ?? false, rechnungId: rechnung?.id ?? null };
+}
+
 /**
  * Laut KI gar kein Beleg: Nur der Absender bleibt, damit man in der Liste sieht, von wem es kam. Preise, Nummer und Datum
  * eines Angebots oder Katalogs sind keine Ausgabe und werden nicht gespeichert; Hinweise zu ihnen lässt toFields weg.
+ * Ein Datum am Anfang des Dateinamens setzt applyFields als Belegdatum (#3389).
  */
 export function ohneBelegdaten(fields: ExtractedFields): ExtractedFields {
   const { positionen: _zeilen, ...rest } = fields;
@@ -43,6 +65,15 @@ export function ohneBelegdaten(fields: ExtractedFields): ExtractedFields {
     statedGross: null,
     abrechnung: null,
   };
+}
+
+/**
+ * Datum am Anfang eines Dateinamens („2022-07-06 Mietvertrag.pdf“) als Belegdatum (#3389). Nur der Anfang zählt, und
+ * direkt nach dem Tag darf keine Ziffer stehen („2022-07-061“ ist kein Datum); was kein Kalendertag ist, ergibt null.
+ */
+export function datumAusDateiname(filename: string): string | null {
+  const treffer = /^(\d{4}-\d{2}-\d{2})(?=\D|$)/.exec(filename)?.[1];
+  return treffer && parseIso(treffer) ? treffer : null;
 }
 
 /** Die Hinweise am Beleg ohne den zu „kein Beleg“; sie stehen mit „ · “ getrennt in einer Spalte */

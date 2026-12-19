@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { Icon } from "../../../components/Icon.tsx";
-import { ABLEGEN_GRUND, VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
+import { ABLEGEN_GRUND, GUTSCHRIFT_GRUND, VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
 import { formatDate } from "../../../lib/format.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -16,7 +16,7 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 
 /** Freitext aus `abgelegt_grund` lesbar: fester Wert oder „kein_buchungsbeleg: Freitext“ */
 export function ablegenGrundText(grund: string | null): string {
-  if (!grund || grund === ABLEGEN_GRUND) return "";
+  if (!grund || grund === ABLEGEN_GRUND || grund === GUTSCHRIFT_GRUND) return "";
   if (grund.startsWith(`${ABLEGEN_GRUND}: `)) return grund.slice(ABLEGEN_GRUND.length + 2);
   return grund;
 }
@@ -59,14 +59,19 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
   }
   const verweis = doc.recurringDocumentId === null && data.vorlagen.length > 0 ? <VorlageBanner vorlagen={data.vorlagen} hinweis={false} /> : null;
   if (data.zustand === "abgelegt") {
+    const gutschrift = doc.abgelegtGrund === GUTSCHRIFT_GRUND;
     const angaben = [ablegenGrundText(doc.abgelegtGrund), doc.abgelegtAm ? `am ${formatDate(doc.abgelegtAm)}` : ""].filter(Boolean).join(", ");
     return (
       <>
-        <div className="banner" role="status">
+        <div className={`banner${gutschrift ? " banner-ok" : ""}`} role="status">
           <Icon name="info" />
           <span>
-            Abgelegt als kein Buchungsbeleg{angaben ? ` (${angaben})` : ""}. Der Beleg bleibt im Archiv und als Anlage erhalten.
-            {inhaber && (
+            {gutschrift ? "Als Gutschrift übernommen" : "Abgelegt als kein Buchungsbeleg"}
+            {angaben ? ` (${angaben})` : ""}.{" "}
+            {gutschrift
+              ? "Der Beleg bleibt als Original erhalten; gebucht ist die übernommene Ausgangsrechnung."
+              : "Der Beleg bleibt im Archiv und als Anlage erhalten."}
+            {inhaber && !gutschrift && (
               <>
                 {" "}
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={onRueckgaengig}>
@@ -89,11 +94,13 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
  * auch ohne Abschlag und ohne Dauerbeleg; „Abschlag laut Schreiben“ und „gebucht wird über den Dauerbeleg“ gelten dort
  * nicht.
  */
-export function OhnePositionen() {
+export function OhnePositionen({ doc }: { doc: Detail["document"] }) {
   return (
-    <section className="card stack" aria-label="Abgelegt">
+    <section className="card stack" aria-label={doc.abgelegtGrund === GUTSCHRIFT_GRUND ? "Übernommen" : "Abgelegt"}>
       <p className="small muted" style={{ margin: 0 }}>
-        Keine Buchungspositionen: Der Beleg wird nicht gebucht.
+        {doc.abgelegtGrund === GUTSCHRIFT_GRUND
+          ? "Keine Buchungspositionen: Gebucht ist die übernommene Ausgangsrechnung, nicht der Beleg."
+          : "Keine Buchungspositionen: Der Beleg wird nicht gebucht."}
       </p>
     </section>
   );
@@ -134,7 +141,7 @@ export function VorlagePositionen({
   keinBeleg?: boolean;
   children?: ReactNode;
 }) {
-  if (zustand === "abgelegt") return <OhnePositionen />;
+  if (zustand === "abgelegt") return <OhnePositionen doc={doc} />;
   return (
     <>
       <AbschlagLautSchreiben doc={doc} zeilen={zeilen} keinBeleg={keinBeleg} />

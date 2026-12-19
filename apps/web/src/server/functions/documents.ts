@@ -33,11 +33,11 @@ import {
   uploadDocument,
   reextractQueued,
   belegeMitGleicherNummer,
+  belegErkennung,
   deleteExtractionKey,
   documentIdsByText,
   extractionAvailable,
   extractionSettings,
-  keinBelegLautKi,
   saveExtractionKey,
   storedExtractionSchema,
   supplierSuggestion,
@@ -121,7 +121,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       document,
       ...vorlage,
       // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
-      keinBeleg: await keinBelegLautKi(data),
+      ...(await belegErkennung(data)),
       // Der Prozentsatz steht am Beleg selbst (Altbestand); die Vorschau rechnet ihn wie gebucht
       privatanteilAmBeleg: result.document.privateShare !== 0,
       // Nur der Zeitpunkt der Auslesung, für den Hinweis neben den Belegdaten
