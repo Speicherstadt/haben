@@ -123,6 +123,12 @@ export const DURCHLAEUFE = {
   "ablauf-umzug": 86,
   "ablauf-dauerbeleg": 87,
   "ablauf-kette": 88,
+  // Gestaltung der Belege (#113), nach Thema geteilt: Die Tests einer Datei laufen nacheinander, weil sie dasselbe
+  // Standardprofil ändern; mit eigener Firma laufen die Dateien nebeneinander (e2e/gestaltung.ts)
+  "gestaltung-farbe": 89,
+  "gestaltung-schrift": 90,
+  "gestaltung-fusszeile": 91,
+  "gestaltung-briefpapier": 92,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -196,10 +202,10 @@ export const MIT_DATEN_DATEIEN = [
   "firmenname.spec.ts",
   "formularhinweise.spec.ts",
   "fundstellen.spec.ts",
-  "gestaltung.spec.ts",
   "handy-felder.spec.ts",
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
+  "kontakt-umsatzsteuer.spec.ts",
   "kopfzeile.spec.ts",
   "layouts.spec.ts",
   "liquiditaet.spec.ts",
@@ -274,7 +280,13 @@ export function mitAbhaengigkeiten(projekte: readonly { name: string; dependenci
   return gewaehlt;
 }
 
-/** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts; + 7 und + 8 belegen langsame-anfrage und beenden */
+/** Der Server mit langsamer Datenbank in langsame-anfrage.spec.ts */
+export const LANGSAME_ANFRAGE_PORT = PORT + 93;
+
+/** Der Server, den beenden.spec.ts beendet */
+export const BEENDEN_PORT = PORT + 94;
+
+/** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts */
 export const ENABLE_BANKING_PORT = PORT + 9;
 
 /** Nachgebaute FinTS-Bank in fints-abruf.spec.ts (@haben/import/fints-testbank) */

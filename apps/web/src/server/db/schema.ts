@@ -1429,6 +1429,8 @@ export const contacts = pgTable(
     /** Rollen: ein Kontakt kann Kunde, Lieferant oder beides sein; bestehende Kontakte sind Kunden */
     isCustomer: boolean("is_customer").notNull().default(true),
     isSupplier: boolean("is_supplier").notNull().default(false),
+    /** Sammelkontakt (#3442): ein Kunde, dem Fremdrechnungen an Privatkunden ohne USt-IdNr. zugeordnet werden; nur für Kunden */
+    isSammelkontakt: boolean("is_sammelkontakt").notNull().default(false),
     /** Nummer beim Lieferanten bzw. eigene Lieferantennummer, frei */
     lieferantennummer: text("lieferantennummer"),
     name: text("name").notNull(),
@@ -1455,6 +1457,13 @@ export const contacts = pgTable(
     defaultFormat: invoiceFormatEnum("default_format"),
     /** Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>(),
+    /**
+     * Umsatzsteuer-Behandlung für neue Rechnungen, Angebote und Vorlagen an diesen Kunden (#2512); null = wie in den
+     * Firmendaten. Nur eine Vorgabe: Der Entwurf speichert seine eigene Behandlung, das Festschreiben prüft sie.
+     */
+    taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }),
+    /** Vorschrift nach § 4 UStG zur Vorgabe „steuerfrei“ (#2512), sonst null */
+    taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
