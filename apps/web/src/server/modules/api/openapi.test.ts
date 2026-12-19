@@ -293,7 +293,7 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
   it("Kontakte nennen ihre Rollen und lassen sich nach role filtern (#3507)", () => {
     const list = (doc.paths["/kontakte"] as { get: { parameters: { name: string; in: string; required?: boolean; schema: Record<string, unknown> }[] } }).get;
     const role = list.parameters.find((p) => p.name === "role")!;
-    expect(role).toMatchObject({ in: "query", schema: { type: "string", enum: ["customer", "supplier"] } });
+    expect(role).toMatchObject({ in: "query", schema: { type: "string", enum: ["kunde", "lieferant"] } });
     expect(role.required).toBeFalsy();
     const contact = doc.components.schemas.Contact as { required: string[]; properties: Record<string, { type: string }> };
     expect(contact.properties.isCustomer!.type).toBe("boolean");

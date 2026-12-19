@@ -79,12 +79,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Rolle der Kontakte (Postgres, #3507
     expect(geaendert.body).toMatchObject({ isCustomer: true, isSupplier: true });
   });
 
-  it("role=customer liefert nur Kunden, role=supplier nur Lieferanten; wer beides ist, steht in beiden", async () => {
-    const kunden = await call("GET", "/kontakte?role=customer");
+  it("role=kunde liefert nur Kunden, role=lieferant nur Lieferanten; wer beides ist, steht in beiden", async () => {
+    const kunden = await call("GET", "/kontakte?role=kunde");
     expect(kunden.status).toBe(200);
     expect(namen(kunden)).toEqual(["Anna Muster", "Tonwerk Beispiel GmbH", "Webshop-Kunden"]);
     expect(kunden.body.total).toBe(3);
-    const lieferanten = await call("GET", "/kontakte?role=supplier");
+    const lieferanten = await call("GET", "/kontakte?role=lieferant");
     expect(namen(lieferanten)).toEqual(["Papier GmbH", "Tonwerk Beispiel GmbH"]);
     expect(lieferanten.body.total).toBe(2);
   });
@@ -96,22 +96,22 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Rolle der Kontakte (Postgres, #3507
   });
 
   it("lässt sich mit q, archived, limit und offset kombinieren; total zählt die gefilterten Treffer", async () => {
-    expect(namen(await call("GET", "/kontakte?role=customer&q=muster"))).toEqual(["Anna Muster"]);
-    expect(namen(await call("GET", "/kontakte?role=supplier&q=muster"))).toEqual([]);
-    expect(namen(await call("GET", "/kontakte?role=supplier&q=gmbh"))).toEqual(["Papier GmbH", "Tonwerk Beispiel GmbH"]);
+    expect(namen(await call("GET", "/kontakte?role=kunde&q=muster"))).toEqual(["Anna Muster"]);
+    expect(namen(await call("GET", "/kontakte?role=lieferant&q=muster"))).toEqual([]);
+    expect(namen(await call("GET", "/kontakte?role=lieferant&q=gmbh"))).toEqual(["Papier GmbH", "Tonwerk Beispiel GmbH"]);
 
-    const mitArchiv = await call("GET", "/kontakte?role=customer&archived=true");
+    const mitArchiv = await call("GET", "/kontakte?role=kunde&archived=true");
     expect(namen(mitArchiv)).toEqual(["Anna Muster", "Archiv Kundin Berta Beispiel", "Tonwerk Beispiel GmbH", "Webshop-Kunden"]);
     expect(mitArchiv.body.total).toBe(4);
-    expect(namen(await call("GET", "/kontakte?role=supplier&archived=true"))).toEqual(["Archiv Lager GmbH", "Papier GmbH", "Tonwerk Beispiel GmbH"]);
+    expect(namen(await call("GET", "/kontakte?role=lieferant&archived=true"))).toEqual(["Archiv Lager GmbH", "Papier GmbH", "Tonwerk Beispiel GmbH"]);
 
-    const seite = await call("GET", "/kontakte?role=customer&limit=2&offset=1");
+    const seite = await call("GET", "/kontakte?role=kunde&limit=2&offset=1");
     expect(namen(seite)).toEqual(["Tonwerk Beispiel GmbH", "Webshop-Kunden"]);
     expect(seite.body).toMatchObject({ total: 3, limit: 2, offset: 1 });
   });
 
   it("lehnt einen ungültigen Wert für role mit 400 und dem Feld ab", async () => {
-    for (const wert of ["kunde", "lieferant", "alle", ""]) {
+    for (const wert of ["customer", "supplier", "Kunde", "alle", ""]) {
       const falsch = await call("GET", `/kontakte?role=${wert}`);
       expect(falsch.status).toBe(400);
       expect(falsch.body.error).toMatchObject({ code: "validation_failed" });
