@@ -31,8 +31,9 @@ import { euerForYear } from "./reports.ts";
  *
  * Ein Konto ist der Zeitraum einer Voranmeldung (a), die Sondervorauszahlung eines Jahres (b) oder der Abschluss eines Jahres (c). Das
  * Jahr in der EÜR bestimmt der Buchungstag im Journal mit der Verschiebung der Vorauszahlungen im Januar (euerVerschiebung). Was die Konten
- * nicht erklären (Zinsen, übernommene Buchungen, Zahlungen ohne Bezug), trägt der Rückfall-Betrieb als Rest gegen die gemeinsame EÜR.
- * Stufe 3 liest die Zeilen 18 und 59 je Betrieb von hier, nicht aus den Kostenanteilen.
+ * nicht erklären (übernommene Buchungen, Zahlungen ohne Bezug), trägt der Rückfall-Betrieb als Rest gegen die gemeinsame EÜR.
+ * Stufe 3 liest die Zeilen 18 und 59 je Betrieb von hier, nicht aus den Kostenanteilen. Die Zeilen der Zinsen (57) und Zuschläge (61)
+ * brauchen je Betrieb dieselbe Aufteilung, weil der Aufteilungssatz der Anleitung direkt nach ihnen steht (Vordruck 2026).
  */
 
 export interface UstZahlungZeile {

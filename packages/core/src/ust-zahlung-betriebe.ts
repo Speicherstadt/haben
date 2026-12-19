@@ -4,7 +4,8 @@ import { rundeBruch } from "./euer-kostenanteile.ts";
 /*
  * Zahlungen ans Finanzamt je Betrieb (#484, Stufe 2b). Haben bucht keine KOST1 an diese Zahlungen; die Aufteilung auf die
  * Betriebe ist eine Vorgabe von Haben für die Auswertung, mit der Steuerberatung abzustimmen (die Anleitung zur Anlage EÜR
- * verlangt die Aufteilung, nennt aber keinen Schlüssel). Die Anteile hängen an einem Konto der Zahlungen: dem Zeitraum
+ * verlangt bei mehreren Betrieben eine Aufteilung „entsprechend der auf den einzelnen Betrieb entfallenden Zahlungen“, sagt aber nicht,
+ * wie diese zu bestimmen sind). Die Anteile hängen an einem Konto der Zahlungen: dem Zeitraum
  * einer Voranmeldung, der Sondervorauszahlung eines Jahres oder dem Abschluss eines Jahres. Je Ereignis eines Kontos gilt
  *
  *   zugeordnet_b = Summe der Anteile früherer Ereignisse (b ≠ Rückfall-Betrieb)

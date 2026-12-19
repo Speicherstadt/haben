@@ -37,8 +37,8 @@ export function BetriebeUstJahrAnsicht({ data, jahr }: { data: Jahr; jahr: numbe
         </div>
         <p className="muted small intro-absatz">
           Zahlungen und Erstattungen von Umsatzsteuer für die Anlage EÜR je Betrieb. Die Aufteilung ist eine Vorgabe von Haben: Die Anleitung zur Anlage EÜR
-          verlangt sie, nennt aber keinen Schlüssel. Stimme sie mit der Steuerberatung ab. Die Zeilen der Betriebe ergeben zusammen nicht die der gemeinsamen
-          Anlage EÜR, nur ihr Saldo. <NewTabLink href={DOKU}>So teilt Haben auf</NewTabLink>
+          verlangt sie, sagt aber nicht, wie die Zahlungen auf die Betriebe entfallen. Stimme sie mit der Steuerberatung ab. Die Zeilen der Betriebe ergeben
+          zusammen nicht die der gemeinsamen Anlage EÜR, nur ihr Saldo. <NewTabLink href={DOKU}>So teilt Haben auf</NewTabLink>
         </p>
         <ScrollTable className="report-table stack-table kost1-tabelle">
           <caption className="visually-hidden">Zahlungen ans Finanzamt je Betrieb, {data.year}</caption>
