@@ -44,6 +44,11 @@ import {
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
 import {
+  belegGirocodeFuer,
+  documentBankAllocations,
+  documentIbanCheck,
+  documentPaymentList,
+  documentSepaTransfers,
   listSettlements,
   openAmount,
   reversalSchema,
@@ -51,6 +56,7 @@ import {
   settleDocuments,
   settlementCandidates,
   settlementSchema,
+  zahlungVonHandMoeglich,
 } from "../modules/bank/index.ts";
 import { formDateien } from "../teil-upload.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
@@ -65,14 +71,6 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import {
-  belegGirocodeFuer,
-  documentBankAllocations,
-  documentIbanCheck,
-  documentPaymentList,
-  documentSepaTransfers,
-  zahlungVonHandMoeglich,
-} from "../modules/bank/index.ts";
 import { buchungenZu } from "../modules/buchhaltung/index.ts";
 import { db, schema } from "../db/index.ts";
 import { eq } from "drizzle-orm";
