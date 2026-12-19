@@ -67,8 +67,6 @@ const istGruppe = (projekt: string): projekt is Gruppe => (MIT_DATEN as readonly
 const zweitePhase = (projekt: string) => istGruppe(projekt) || projekt in ABZUG_AUS;
 const mitServer = (projekt: string) => projekt in DURCHLAEUFE;
 const QUELLEN: ReadonlySet<string> = new Set(Object.values(ABZUG_AUS));
-/** Die Abschnitte jedes Durchlaufs, der welche hat */
-const ABSCHNITTE: ReadonlyMap<string, readonly string[]> = Map.groupBy(Object.keys(ABZUG_AUS), (abschnitt) => ABZUG_AUS[abschnitt as Durchlauf]!);
 /**
  * Die Abschnitte von gmbh und ablauf sind zu wenige für einen eigenen Teil; sie laufen bei den Durchläufen ohne
  * Abschnitte wie in den Teilen, an denen sie gemessen sind (neben denen von belege-steuern 249 statt 99 s, Lauf 50460620687)
@@ -82,14 +80,11 @@ const familie = (projekt: string): string => {
 
 /**
  * Reihenfolge der Projekte in playwright.config.ts: das längste zuerst, damit es nicht als letztes beginnt und den Teil
- * verlängert. Eine Gruppe von „mit-daten“ zählt mit ihrer längsten Datei, ein Durchlauf mit Abschnitten mit seinem
- * längsten Abschnitt dazu: Die Abschnitte warten auf ihn, er beginnt deshalb vor gleich langen Projekten ohne Abschnitte
- * (gmbh begann sonst nach 143 s, Lauf 50516158613).
+ * verlängert. Eine Gruppe von „mit-daten“ zählt mit ihrer längsten Datei.
  */
 export function rang(laufzeiten: Laufzeiten, gruppen: Readonly<Record<Gruppe, readonly string[]>>, projekt: string): number {
   if (istGruppe(projekt)) return -Math.max(0, ...gruppen[projekt].map((datei) => messungDatei(laufzeiten, datei).spanne));
-  const abschnitte = ABSCHNITTE.get(projekt) ?? [];
-  return -messung(laufzeiten, projekt).spanne - Math.max(0, ...abschnitte.map((abschnitt) => messung(laufzeiten, abschnitt).spanne));
+  return -messung(laufzeiten, projekt).spanne;
 }
 
 /** Geschätzte Sekunden eines Teils ab dem Start von Playwright */

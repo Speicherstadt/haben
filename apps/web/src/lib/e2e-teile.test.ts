@@ -20,7 +20,6 @@ import {
   ladeLaufzeiten,
   phasendauer,
   projekteFuerTeil,
-  rang,
   SERVERSTART,
   schaetzeTeil,
   straenge,
@@ -215,14 +214,6 @@ describe("Schätzung eines Teils (e2e/zuschnitt.ts)", () => {
     // Das lange Projekt zuletzt verlängert die Phase: deshalb ordnet playwright.config.ts das längste zuerst
     expect(phasendauer([10, 10, 10, 10, 40])).toBe(50);
     expect(phasendauer([40, 10, 10, 10, 10])).toBe(40);
-  });
-
-  it("lässt einen Durchlauf mit Abschnitten vor gleich langen Projekten ohne beginnen", () => {
-    // gmbh begann nach den längeren Projekten seines Teils, seine Abschnitte warteten bis 263 s (Lauf 50516158613)
-    const mitAbschnitt: Laufzeiten = { projekte: { gmbh: messung(50), "gmbh-lohn": messung(60), steuerbefreiung: messung(80) }, mitDaten: {} };
-    expect(rang(mitAbschnitt, leer, "gmbh")).toBe(-110);
-    expect(rang(mitAbschnitt, leer, "gmbh")).toBeLessThan(rang(mitAbschnitt, leer, "steuerbefreiung"));
-    expect(rang(mitAbschnitt, leer, "gmbh-lohn")).toBe(-60);
   });
 
   it("lässt Abschnitte warten, bis alle Projekte ohne Abhängigkeit fertig sind, und zählt den Start der Server", () => {
