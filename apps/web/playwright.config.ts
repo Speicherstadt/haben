@@ -196,23 +196,33 @@ const mitAufruf = ausAufruf && mitAbhaengigkeiten(projekte, ausAufruf);
 const mitServer = (projekt: Projekt) => gewaehlt(projekt) && (!mitAufruf || mitAufruf.has(projekt));
 
 /**
- * Playwright startet die Server nacheinander und wartet auf jeden. Der erste setzt deshalb vorher die Datenbanken aller
- * zurück und migriert sie gleichzeitig (e2e/vorbereiten.ts); die übrigen starten danach nur noch.
+ * Playwright startet die Server aus `webServer` nacheinander und wartet auf jeden. Der erste Eintrag setzt deshalb die
+ * Datenbanken aller zurück und migriert sie gleichzeitig (e2e/vorbereiten.ts) und startet dann alle Server auf einmal
+ * (e2e/server-gleichzeitig.ts). Die übrigen Einträge warten nur, bis ihr Server antwortet: Antwortet er schon, nimmt
+ * Playwright ihn (reuseExistingServer), sonst läuft ein Platzhalter, bis er antwortet. Belegt ein alter Prozess einen der
+ * Ports, endet server-gleichzeitig.ts mit dem Fehler des Servers, statt dass ein Eintrag den alten nimmt.
  */
-function mitVorbereitung(server: ReturnType<typeof webServer>[]) {
+function gleichzeitig(server: ReturnType<typeof webServer>[]) {
   const [erster, ...weitere] = server;
   if (!erster) return [];
   const datenbanken = server.map(({ env }) => ({ DATABASE_URL: env.DATABASE_URL, MIGRATION_DATABASE_URL: env.MIGRATION_DATABASE_URL }));
+  // Nur was ein Server anders braucht als dieser Aufruf: alle Umgebungen ganz wären für eine Variable zu groß
+  const eigene = server.map(({ env }) => Object.fromEntries(Object.entries(env).filter(([name, wert]) => process.env[name] !== wert)));
   return [
     {
       ...erster,
-      command: `bun e2e/vorbereiten.ts && ${erster.command}`,
+      command: "bun e2e/vorbereiten.ts && bun e2e/server-gleichzeitig.ts",
       // Das Zeitlimit gilt bis zur ersten Antwort, also auch für das Vorbereiten: ein lokaler Volllauf mit allen
       // Durchläufen brauchte dafür über 150 s
       timeout: erster.timeout + datenbanken.length * 5_000,
-      env: { ...erster.env, E2E_VORBEREITEN: JSON.stringify(datenbanken) },
+      env: { ...erster.env, E2E_VORBEREITEN: JSON.stringify(datenbanken), E2E_SERVER: JSON.stringify(eigene) },
     },
-    ...weitere,
+    ...weitere.map((eintrag) => ({
+      ...eintrag,
+      command: `bun -e "setInterval(() => {}, 1 << 30)"`,
+      reuseExistingServer: true,
+      timeout: erster.timeout + datenbanken.length * 5_000,
+    })),
   ];
 }
 
@@ -246,5 +256,5 @@ export default defineConfig({
     },
   },
   projects: projekte,
-  webServer: mitVorbereitung([...(HAUPTPROJEKTE.some(mitServer) ? [webServer()] : []), ...durchlaeufe.filter(mitServer).map(webServer)]),
+  webServer: gleichzeitig([...(HAUPTPROJEKTE.some(mitServer) ? [webServer()] : []), ...durchlaeufe.filter(mitServer).map(webServer)]),
 });

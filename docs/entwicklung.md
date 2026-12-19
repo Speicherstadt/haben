@@ -304,7 +304,7 @@ E2E_DATABASE_URL=postgres://haben@localhost:5432/haben_e2e bun run e2e
 bun run e2e barrierefreiheit  # eine Datei
 ```
 
-Playwright startet selbst die Server ab Port 3100 (`E2E_PORT`), nacheinander; vor dem ersten leert `e2e/vorbereiten.ts` die Datenbanken aller und spielt die Migrationen ein, mehrere gleichzeitig; lokal ist das der Entwicklungsserver, in der CI der gebaute (`E2E_SERVER_COMMAND`). Die Datenbanken der eigenen Durchläufe legt `e2e/reset-db.ts` neben der genannten an; dafür braucht der Benutzer `CREATEDB`. Chromium kommt einmalig mit `bun --bun playwright install chromium` in `apps/web`, oder ein vorhandenes über `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+Playwright startet selbst die Server ab Port 3100 (`E2E_PORT`), alle gleichzeitig (`e2e/server-gleichzeitig.ts`); vorher leert `e2e/vorbereiten.ts` die Datenbanken aller und spielt die Migrationen ein, mehrere gleichzeitig; lokal ist das der Entwicklungsserver, in der CI der gebaute (`E2E_SERVER_COMMAND`). Die Datenbanken der eigenen Durchläufe legt `e2e/reset-db.ts` neben der genannten an; dafür braucht der Benutzer `CREATEDB`. Chromium kommt einmalig mit `bun --bun playwright install chromium` in `apps/web`, oder ein vorhandenes über `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 
 Für den vollständigen Browserlauf mit getrennten App-Rollen braucht die eigene Testinstanz `max_connections=400`; die CI setzt dies bei der Initialisierung. Jeder Durchlauf startet einen eigenen Server mit bis zu elf Verbindungen (Pool und Sperre), dazu kommen zusätzliche Server für Beenden, verzögerte Anfragen und viele Firmen. Diese Einstellung betrifft nur die Testdatenbank.
 
@@ -326,7 +326,7 @@ Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEi
 
 Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
-In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie seine Matrix Zahlen hat, alle gleichzeitig; jeder baut die App selbst, die drei mit `mit-daten` legen vorher den Grundbestand an. `e2e/zuschnitt.ts` verteilt die Projekte nach den [gemessenen Laufzeiten](#laufzeiten-der-tests) so, dass die Teile ähnlich lange brauchen. Dabei rechnet es mit, dass Playwright die Projekte mit Abhängigkeit (Abschnitte, `mit-daten`) erst startet, wenn alle ohne fertig sind, und die Server eines Teils nacheinander.
+In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie seine Matrix Zahlen hat, alle gleichzeitig; jeder baut die App selbst, die drei mit `mit-daten` legen vorher den Grundbestand an. `e2e/zuschnitt.ts` verteilt die Projekte nach den [gemessenen Laufzeiten](#laufzeiten-der-tests) so, dass die Teile ähnlich lange brauchen. Dabei rechnet es mit, dass Playwright die Projekte mit Abhängigkeit (Abschnitte, `mit-daten`) erst startet, wenn alle ohne fertig sind, und dass jeder Server beim Start Zeit kostet.
 
 Ein Teil mit Abschnitten von `rechnungen` oder `belege-steuern` hat nur die einer Familie samt ihrem Durchlauf; neben anderen Servern brauchten die langen Abschnitte bis zum Vierfachen. Die wenigen Abschnitte von `gmbh` und `ablauf` laufen bei den übrigen Durchläufen, ihr Durchlauf nur im Teil mit ihnen. `playwright.config.ts` ordnet die Projekte nach Dauer, damit das längste zuerst beginnt.
 

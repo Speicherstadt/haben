@@ -7,8 +7,8 @@
  * Abhängigkeit, dann, wenn die alle fertig sind, die mit einer (Abschnitte nach ABZUG_AUS, „mit-daten“ nach
  * „grundbestand“). In jeder Phase nimmt der nächste freie der vier Worker die nächste Testgruppe, in der Reihenfolge
  * der Projekte in playwright.config.ts (reihenfolge) und darin der Dateien. Ein Durchlauf läuft nacheinander in einer
- * Gruppe, die Dateien von „mit-daten“ verteilen sich je nach Datei. Vor dem ersten Test startet Playwright die Server
- * des Teils nacheinander.
+ * Gruppe, die Dateien von „mit-daten“ verteilen sich je nach Datei. Vor dem ersten Test startet e2e/server-gleichzeitig.ts
+ * die Server des Teils.
  */
 import { readFileSync } from "node:fs";
 import { ABZUG_AUS, DURCHLAEUFE, type Durchlauf, MIT_DATEN, MIT_DATEN_DATEIEN, NACHTLAUF_TEILE, type NachtlaufTeil, type Projekt } from "./durchlaeufe.ts";
