@@ -8,6 +8,11 @@
 #let ink = rgb("111111")
 #let rule = rgb("d5d5d5")
 #let semibold(body) = text(font: "IBM Plex Sans SmBld", body)
+// Beleg-Spalte: Ein Wort, das breiter ist als die Spalte (Dateiname ohne Leerstelle, #3485), bricht zwischen beliebigen
+// Zeichen um, statt in die Bezeichnung zu laufen. Die leere Box ist nur ein Umbruchpunkt; im Text des PDF bleibt nichts zurück.
+#let umbrechbar(s) = layout(platz => s.split(" ").map(wort => if measure(wort).width > platz.width {
+  wort.clusters().join(box())
+} else { wort }).join(" "))
 
 #set document(title: d.docTitle, author: d.firma)
 #set text(font: "IBM Plex Sans", size: 9pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
@@ -57,7 +62,7 @@
       ),
       ..b.zeilen.map(z => (
         z.datum,
-        z.beleg,
+        umbrechbar(z.beleg),
         [#z.bezeichnung #text(size: 7.5pt, fill: muted, [#z.vermerk])],
         [#z.flaeche #if z.prozent != none [\ #text(size: 7.5pt, fill: muted, z.prozent)]],
         z.betrieblich,
