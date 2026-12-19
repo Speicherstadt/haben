@@ -119,6 +119,10 @@ export const DURCHLAEUFE = {
   // Abschnitte aus rechnungen-abrechnung: Neben anderen Abschnitten brauchte er bis 405 s (e2e/dauern.ts)
   "rechnungen-speichern": 84,
   "rechnungen-editor": 85,
+  // Abschnitte von ablauf, jeder aus dem Abzug nach der Prüfung der Buchungen: unter Last brauchte ablauf allein bis 390 s
+  "ablauf-umzug": 86,
+  "ablauf-dauerbeleg": 87,
+  "ablauf-kette": 88,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -149,7 +153,13 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-editor": "rechnungen",
   "gmbh-buchhaltung": "gmbh",
   "gmbh-lohn": "gmbh",
+  "ablauf-umzug": "ablauf",
+  "ablauf-dauerbeleg": "ablauf",
+  "ablauf-kette": "ablauf",
 };
+
+/** Die Spec eines Durchlaufs; „ablauf“ heißt app.spec.ts */
+export const specDatei = (durchlauf: Durchlauf) => (durchlauf === "ablauf" ? "app.spec.ts" : `${durchlauf}.spec.ts`);
 
 /** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
 export const HAUPTPROJEKTE = ["grundbestand", "mit-daten", "mit-daten-2", "mit-daten-3", "handy-webkit", "ohne-daten"] as const;
