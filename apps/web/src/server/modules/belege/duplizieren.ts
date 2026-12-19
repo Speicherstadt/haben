@@ -16,9 +16,9 @@ import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { ownAccountAssignmentProblem } from "../eigene-konten/index.ts";
 import { listCostCenters, type CostCenterAssignment } from "../kostenstellen/index.ts";
-import { getContact, loadCompany } from "../stammdaten/index.ts";
+import { getContact, loadCompany, type Company } from "../stammdaten/index.ts";
 import type { UploadResult } from "./beleg-anlegen.ts";
-import { betriebeDerPositionen } from "./beleg-betriebe.ts";
+import { anteileGegenBetriebe, betriebeDerPositionen, type BetriebeJePosition } from "./beleg-betriebe.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
 import { DocumentError } from "./document-error.ts";
 import { uploadDocument, type Document, type DocumentAmount } from "./documents.ts";
@@ -47,7 +47,8 @@ function duplicateFields(
   amounts: DocumentAmount[],
   positionen: Belegposition[],
   vorgabe: BasisPoints,
-  nachBetrieb: boolean,
+  firma: Company,
+  betriebe: BetriebeJePosition,
   todayDate: string,
 ): DocumentInput {
   // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer); geerbt hielte er
@@ -58,9 +59,13 @@ function duplicateFields(
     amounts.map((a) => (ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil)),
     vorgabe,
   );
-  // Mehrere Betriebe oder gemischter Satz (#484): Der Abzug kommt von den Betrieben; Beleg- und Satzanteil bleiben leer und sperren sonst das Buchen
-  const gemischt = nachBetrieb || amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null);
-  const anteile = gemischt ? { beleg: null, saetze: amounts.map(() => null) } : uebernommen;
+  // Mehrere Betriebe oder gemischter Satz (#484): Der Abzug kommt von den Betrieben; ein Anteil am Beleg oder Satz bleibt nur, wo er
+  // davon abweicht (Altbeleg), und sperrt dann das Buchen
+  const anteile = hatMehrereBetriebe(betriebe)
+    ? anteileGegenBetriebe(firma, betriebe, positionen, original, amounts)
+    : amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null)
+      ? { beleg: null, saetze: amounts.map(() => null) }
+      : uebernommen;
   const fremd = original.currency !== "EUR";
   // Die Positionen einer Abrechnung über einen Zeitraum (#3005) sind ihre Kosten, die Beträge je Satz die Differenz: Beide
   // gehen unverändert mit dem Merker mit, ein Rest je Satz ergäbe hier keinen Sinn
@@ -178,7 +183,8 @@ export async function duplicateDocument(actor: string, id: string, file: { bytes
     amounts,
     zeilen,
     abziehbarerAnteil(firmaDesBetriebs(company, betriebe), null),
-    hatMehrereBetriebe(betriebe),
+    company,
+    betriebe,
     today(),
   );
   return uploadDocument(actor, file, { fields });

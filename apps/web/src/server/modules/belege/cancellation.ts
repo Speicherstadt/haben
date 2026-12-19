@@ -8,7 +8,7 @@ import { documentBankAllocations, lockAllocatedTransactions, lockCash, reverseAl
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { betriebeDerPositionen } from "./beleg-betriebe.ts";
+import { anteileGegenBetriebe, betriebeDerPositionen } from "./beleg-betriebe.ts";
 import { belegZeilen } from "./belegbuchung.ts";
 import { belegZahlungStornieren } from "./belegzahlung.ts";
 import { freigabeStornieren, PARKKONTEN } from "../umsatzsteuer/index.ts";
@@ -297,10 +297,13 @@ export async function reenterDocument(actor: string, id: string): Promise<string
         : positionenAusBeleg({ ...d, fremd: d.currency !== "EUR" }, amounts);
       await sperreEigeneKonten(tx, positionen);
       await sperreKostenstellen(tx, positionen);
-      // Positionen in mehreren Betrieben oder ein gemischter Satz (#484): Beleg- und Satzanteil bleiben leer, sonst
-      // sperrt betriebeVorsteuerHinweise das erneute Buchen (wie duplizieren.ts)
-      const betriebe = await betriebeDerPositionen(tx, positionen, await loadCompany(tx));
-      const nachBetrieb = hatMehrereBetriebe(betriebe) || amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null);
+      // Positionen in mehreren Betrieben oder ein gemischter Satz (#484): Beleg- und Satzanteil bleiben nur, wo sie vom Abzug der
+      // Betriebe abweichen (Altbeleg), sonst sperrt betriebeVorsteuerHinweise das erneute Buchen (wie duplizieren.ts)
+      const firma = await loadCompany(tx);
+      const betriebe = await betriebeDerPositionen(tx, positionen, firma);
+      const mehrere = hatMehrereBetriebe(betriebe);
+      const nachBetrieb = mehrere || amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null);
+      const gegenBetriebe = mehrere ? anteileGegenBetriebe(firma, betriebe, positionen, d, amounts) : null;
       const [created] = await tx
         .insert(schema.documents)
         .values({
@@ -333,7 +336,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           // Belege mit festgehaltenem Anteil je Position (#484): null am Beleg heißt Anteil je Betrieb, nicht „voll“.
           // Nur der Altbestand ohne diese Angaben fällt auf seinen Boolean zurück.
           vorsteuerAnteil: nachBetrieb
-            ? null
+            ? (gegenBetriebe?.beleg ?? null)
             : (d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : d.vorsteuerAbzug ? 10_000 : 0)),
           reverseCharge: d.reverseCharge,
           // Die Neuerfassung mindert dasselbe Entgelt; die Angabe „erstattet bereits Bezahltes“ bleibt (#786)
@@ -352,12 +355,12 @@ export async function reenterDocument(actor: string, id: string): Promise<string
       const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
       if (amounts.length > 0) {
         await tx.insert(schema.documentAmounts).values(
-          amounts.map((a) => ({
+          amounts.map((a, i) => ({
             documentId: created!.id,
             taxRate: a.taxRate,
             net: a.net,
             tax: a.tax,
-            vorsteuerAnteil: nachBetrieb || ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
+            vorsteuerAnteil: gegenBetriebe ? gegenBetriebe.saetze[i]! : nachBetrieb || ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
             originalNet: a.originalNet,
             originalTax: a.originalTax,
           })),

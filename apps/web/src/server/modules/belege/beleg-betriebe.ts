@@ -1,4 +1,12 @@
-import { anteileDesSatzes, betriebeAktiv, ordneBetriebeZu, type BasisPoints, type PositionBetrieb } from "@haben/core";
+import {
+  anteileDesSatzes,
+  betriebeAktiv,
+  ordneBetriebeZu,
+  saetzeOhneVorsteuerabzug,
+  wirksameVorsteuer,
+  type BasisPoints,
+  type PositionBetrieb,
+} from "@haben/core";
 import { inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { listBetriebe } from "../kostenstellen/index.ts";
@@ -33,6 +41,27 @@ export async function betriebeDerPositionen(
       : (await q.select({ id: cc.id, betriebId: cc.betriebId }).from(cc).where(inArray(cc.id, kennungen))).map((k) => [k.id, k.betriebId]),
   );
   return ordneBetriebeZu(betrieb, zuordnung, betriebe);
+}
+
+/**
+ * Anteile am Beleg und je Satz, die ein neuer Entwurf (Neu erfassen, Duplizieren) bei Positionen in mehreren Betrieben von einem
+ * Beleg übernimmt: nur die, die vom Abzug der Betriebe abweichen (wirksameVorsteuer). Ein Beleg, der vor der Je-Position-Speicherung
+ * gebucht wurde, trägt Anteile, die der Abzug der Betriebe nicht erklärt; verworfen änderten sie still das Steuerergebnis. Sie
+ * sperren dann das Buchen (betriebeVorsteuerHinweise), und die Nutzerin teilt auf oder leert das Feld.
+ */
+export function anteileGegenBetriebe(
+  firma: { kleinunternehmer: boolean; ohneVorsteuerabzug: boolean },
+  betriebe: BetriebeJePosition,
+  positionen: readonly Belegposition[],
+  doc: { vorsteuerAnteil: BasisPoints | null },
+  amounts: readonly { taxRate: BasisPoints; vorsteuerAnteil: BasisPoints | null }[],
+): { beleg: BasisPoints | null; saetze: (BasisPoints | null)[] } {
+  const wirksam = wirksameVorsteuer(firma, { vorsteuerAnteil: null }, amounts, positionen, betriebe);
+  const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
+  return {
+    beleg: doc.vorsteuerAnteil === wirksam.vorsteuerAnteil ? null : doc.vorsteuerAnteil,
+    saetze: amounts.map((a, i) => (ohneAbzug.has(a.taxRate) || a.vorsteuerAnteil === wirksam.wirksameBetraege[i]!.vorsteuerAnteil ? null : a.vorsteuerAnteil)),
+  };
 }
 
 /**
