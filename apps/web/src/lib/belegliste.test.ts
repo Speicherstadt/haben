@@ -198,6 +198,13 @@ describe("sucheBelege", () => {
     expect(sucheBelege(belege, "NL1")).toEqual([belege[0]]);
   });
 
+  it("trifft mit reiner Satzzeichen-Eingabe nichts direkt und fällt nicht auf den Punkt zurück (#3447)", () => {
+    const punkt = { id: "p", supplierName: "X.Y.Z. Energie GmbH", invoiceNumber: "X-1", filename: "x.pdf", gross: 8_000, status: "neu" as const };
+    expect(sucheBelege([punkt], ".")).toEqual([]);
+    // Der Text-Rückfall des Servers bleibt: passt ein Texttreffer, zeigt ihn die Liste
+    expect(sucheBelege([punkt], ".", new Set(["p"]))).toEqual([punkt]);
+  });
+
   it("nimmt Texttreffer nur, wenn Lieferant, Nummer, Dateiname oder Betrag nichts treffen (#3360)", () => {
     // Dateiname „Rechnung-7.pdf“ trifft direkt: der Beleg aus nachText bleibt draußen (sonst „fluten“ häufige PDF-Wörter die Liste)
     expect(sucheBelege(belege, "rechnung", new Set(["n"]))).toEqual([belege[1]]);

@@ -1,10 +1,19 @@
 import { parseDateSearch, parseEuroSearchRange } from "@haben/core";
 import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import { amountIn, inEinerVon, likePattern, numberRank, unaccentIlike } from "../../../lib/search.ts";
-import { type Fundstelle, fundstelleText, istBetragseingabe, suchform } from "../../../lib/volltext.ts";
+import { type Fundstelle, fundstelleText } from "../../../lib/volltext.ts";
 import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
-import { fundstelleFeld, fundstelleSql, suchformIlike, textebeneAnfrage, textebeneFund, textebeneTrifft, volltextMuster } from "../../db/volltext.ts";
+import {
+  fundstelleFeld,
+  fundstelleSql,
+  suchformIlike,
+  suchformMuster,
+  textebeneAnfrage,
+  textebeneFund,
+  textebeneTrifft,
+  volltextMuster,
+} from "../../db/volltext.ts";
 import { keinBelegSql } from "./kein-beleg.ts";
 import { inVorlageSql, vorlagegrundlageSql, vorlagegrundlageText } from "./vorlagegrundlage.ts";
 import { recurringDocumentsPart } from "./search-recurring.ts";
@@ -112,8 +121,7 @@ function documentsPart(query: string | { id: string }, limit: number) {
   const queryDate = typeof query === "string" ? parseDateSearch(query) : null;
   const muster = typeof query === "string" ? volltextMuster(query) : null;
   // Feldsuche ohne Punkt, Bindestrich und Leerzeichen („EON“ findet „E.ON“, #3360); bei Datum und Betrag bleibt sie wörtlich
-  const suchMuster =
-    typeof query === "string" && queryDate === null && !istBetragseingabe(query) && suchform(query) !== "" ? likePattern(suchform(query)) : null;
+  const suchMuster = typeof query === "string" ? suchformMuster(query) : null;
   const kurz =
     typeof query === "string"
       ? or(
