@@ -231,8 +231,7 @@ function ForeignInvoiceForm({
   const [contactId, setContactId] = useState(p.contactId ?? "");
   /** Offener Dialog „Neuer Kunde“ mit dem vorgetragenen Namen; null = geschlossen */
   const [newContactName, setNewContactName] = useState<string | null>(null);
-  const initialTreatment = startBehandlung(read);
-  const [treatment, setTreatment] = useState<TaxTreatment>(initialTreatment);
+  const [treatment, setTreatment] = useState<TaxTreatment>(() => startBehandlung(read));
   const [exemptionReason, setExemptionReason] = useState("");
   /** Nur der Leistungsort einer Auslandsleistung; null = ungeklärt, nie aus der Kundenanschrift vorbelegt */
   const [foreignPlace, setForeignPlace] = useState<OutgoingTaxDetails["foreignPlace"]>(null);

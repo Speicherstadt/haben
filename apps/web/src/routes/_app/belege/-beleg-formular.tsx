@@ -189,20 +189,25 @@ export function DocumentForm({
           )}
         </Field>
       </ConfirmDialog>
-      <ConfirmDialog
-        open={aktionen.gutschrift.offen}
-        title="Als Gutschrift übernehmen?"
-        confirmLabel="Übernehmen"
-        onConfirm={() => {
-          aktionen.gutschrift.now();
-        }}
-        onClose={aktionen.gutschrift.schliessen}
-      >
-        <p>
-          Der Beleg bleibt als Original erhalten. Die Datei geht als wartende Ausgangsrechnung nach Rechnungen; dort prüfst du die Angaben und übernimmst sie.
-        </p>
-      </ConfirmDialog>
+      <GutschriftRueckfrage gutschrift={aktionen.gutschrift} />
     </form>
+  );
+}
+
+/** Rückfrage vor „Als Gutschrift übernehmen“ (#2584) */
+function GutschriftRueckfrage({ gutschrift }: { gutschrift: ReturnType<typeof useBelegAktionen>["gutschrift"] }) {
+  return (
+    <ConfirmDialog
+      open={gutschrift.offen}
+      title="Als Gutschrift übernehmen?"
+      confirmLabel="Übernehmen"
+      onConfirm={gutschrift.now}
+      onClose={gutschrift.schliessen}
+    >
+      <p>
+        Der Beleg bleibt als Original erhalten. Die Datei geht als wartende Ausgangsrechnung nach Rechnungen; dort prüfst du die Angaben und übernimmst sie.
+      </p>
+    </ConfirmDialog>
   );
 }
 
