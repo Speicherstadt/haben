@@ -177,20 +177,24 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(pdfText(pdf)).toContain("kein Code");
   });
 
-  it("bricht einen langen Dateinamen in der Beleg-Spalte um, statt in die Bezeichnung zu laufen", () => {
-    // Ohne Rechnungsnummer steht der Dateiname in der Beleg-Spalte (#3485); Dateinamen haben oft keine Leerstelle
-    const datei = "Mietvertrag_Musterstrasse_12_2024.pdf";
-    const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile({ beleg: datei, flaeche: null })], pauschale: null });
-    const woerter = pdfWoerter(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31"));
-    const beleg = woerter.find((w) => w.text === "Beleg")!;
-    const bezeichnung = woerter.find((w) => w.text === "Bezeichnung")!;
-    const summe = woerter.find((w) => w.text === "Summe")!;
-    // Alles, was in der Beleg-Spalte beginnt, endet vor der Bezeichnung; zusammen ist es der ganze Dateiname,
-    // ohne unsichtbare Zeichen im Text, damit die Suche im PDF ihn findet
-    const spalte = woerter.filter(
-      (w) => w.y > beleg.y && w.y < summe.y && w.xMin >= beleg.xMin - 1 && w.xMin < bezeichnung.xMin - 1 && !/^\d{2}\.\d{2}\.\d{4}$/.test(w.text),
-    );
-    expect(spalte.map((w) => w.text).join("")).toBe(datei);
-    for (const w of spalte) expect(w.xMax, w.text).toBeLessThan(bezeichnung.xMin);
-  });
+  // Ohne Rechnungsnummer steht der Dateiname in der Beleg-Spalte (#3485); Dateinamen haben oft keine Leerstelle
+  it.each(["Mietvertrag_Musterstrasse_12_2024.pdf", "Mietvertrag-Musterstrasse-12-2024.pdf"])(
+    "bricht den langen Dateinamen %s in der Beleg-Spalte um, statt in die Bezeichnung zu laufen",
+    (datei) => {
+      const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile({ beleg: datei, flaeche: null })], pauschale: null });
+      const woerter = pdfWoerter(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31"));
+      const beleg = woerter.find((w) => w.text === "Beleg")!;
+      const bezeichnung = woerter.find((w) => w.text === "Bezeichnung")!;
+      const summe = woerter.find((w) => w.text === "Summe")!;
+      // Alles, was in der Beleg-Spalte beginnt, endet vor der Bezeichnung; zusammen ist es der ganze Dateiname,
+      // ohne unsichtbare Zeichen im Text, damit die Suche im PDF ihn findet
+      const spalte = woerter.filter(
+        (w) => w.y > beleg.y && w.y < summe.y && w.xMin >= beleg.xMin - 1 && w.xMin < bezeichnung.xMin - 1 && !/^\d{2}\.\d{2}\.\d{4}$/.test(w.text),
+      );
+      expect(spalte.map((w) => w.text).join("")).toBe(datei);
+      for (const w of spalte) expect(w.xMax, w.text).toBeLessThan(bezeichnung.xMin);
+      // Umgebrochen wird zuerst hinter Punkt, Bindestrich, @ und /, die Endung bleibt ganz
+      expect(spalte.at(-1)!.text).toMatch(/(^|\.)pdf$/);
+    },
+  );
 });
