@@ -145,6 +145,19 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(await erfassung()).not.toContain("„Rücklage“ ordnet");
   });
 
+  it("nennt alle Merkmale, an denen die Zuordnung ohne Klick die Rechnung erkennt, auch ihren Verwendungszweck", async () => {
+    // eindeutigeRechnungszahlung (packages/core) bucht auch auf den Verwendungszweck der Rechnung (BT-83), nicht nur
+    // auf die Nummer oder die Lastschrift-Referenz; die Verfahrensdokumentation muss das Verfahren vollständig beschreiben
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, iban, auto_zuordnung) values ('Geschäftskonto', 'DE89370400440532013000', true)`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toMatch(/ohne Klick.*Verwendungszweck der Rechnung/);
+  });
+
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {
     await seed();
     await sql`update inbox_settings set transport = 'graph', host = null, port = null, secure = null, ciphertext = null, username = 'rechnungen@example.com'`;
