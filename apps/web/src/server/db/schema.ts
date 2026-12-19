@@ -6093,6 +6093,8 @@ export const mcpTokens = pgTable("mcp_tokens", {
   scopes: text("scopes").array().notNull(),
   /** Mit rechnungen:festschreiben: die externe Quelle (invoices.external_source), deren Entwürfe das Token festschreiben darf (#1918) */
   finalizeSource: text("finalize_source"),
+  /** Schalter zu finalize_source: Das Token schreibt auch Entwürfe fest, die nicht „Bereits bezahlt“ sind (Überweisung, Lastschrift) */
+  finalizeUnpaid: boolean("finalize_unpaid").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),

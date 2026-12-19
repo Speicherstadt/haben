@@ -127,10 +127,17 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
 
 const rolle = (r: string | null) => (r && isRolle(r) ? ROLLEN_LABEL[r] : "ohne Rolle");
 
-/** Rechte eines Tokens; das Recht zum Festschreiben gilt nur für die eine Quelle, die beim Anlegen gewählt wurde (#1918) */
+/**
+ * Rechte eines Tokens; das Recht zum Festschreiben gilt nur für die eine Quelle, die beim Anlegen gewählt wurde (#1918),
+ * und für unbezahlte Entwürfe nur mit dem Schalter dafür
+ */
 const tokenRechte = (t: InstanzStand["tokens"][number]) =>
   t.scopes
-    .map((scope) => (scope === "rechnungen:festschreiben" && t.finalizeSource ? `${scope} (nur Entwürfe der Quelle „${t.finalizeSource}“)` : scope))
+    .map((scope) =>
+      scope === "rechnungen:festschreiben" && t.finalizeSource
+        ? `${scope} (nur Entwürfe der Quelle „${t.finalizeSource}“, ${t.finalizeUnpaid ? "auch unbezahlte" : "nur „Bereits bezahlt“"})`
+        : scope,
+    )
     .join(", ");
 
 export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {

@@ -51,7 +51,8 @@ export function McpCard({ data }: { data: Data }) {
     const scopes = values.getAll("scopes").map(String) as Data["scopes"][number]["id"][];
     const finalizeSource = scopes.includes("rechnungen:festschreiben") ? String(values.get("finalizeSource") ?? "") : null;
     const success = await run(async () => {
-      const { token } = await create({ data: { name, days: Number(values.get("days")) as 30 | 90 | 365, scopes, finalizeSource } });
+      const finalizeUnpaid = finalizeSource !== null && values.get("finalizeUnpaid") === "on";
+      const { token } = await create({ data: { name, days: Number(values.get("days")) as 30 | 90 | 365, scopes, finalizeSource, finalizeUnpaid } });
       setCopied(false);
       setCreated({ name, token, scopes });
       await router.invalidate();
@@ -262,6 +263,7 @@ function TokenZeile({
         {token.finalizeSource && (
           <span className="small muted">
             Festschreiben nur für die Quelle <span className="mono">{token.finalizeSource}</span>
+            {token.finalizeUnpaid ? ", auch unbezahlte Entwürfe" : ", nur „Bereits bezahlt“"}
           </span>
         )}
       </div>

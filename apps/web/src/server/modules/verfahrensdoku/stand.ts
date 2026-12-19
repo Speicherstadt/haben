@@ -48,7 +48,7 @@ export interface InstanzStand {
   } | null;
   sso: boolean;
   zugaenge: Zugang[];
-  tokens: { name: string; scopes: string[]; finalizeSource: string | null; expiresAt: Date }[];
+  tokens: { name: string; scopes: string[]; finalizeSource: string | null; finalizeUnpaid: boolean; expiresAt: Date }[];
   datenbank: DatabaseAccessInfo;
   backup: BackupOverview;
   versionen: AppVersionEntry[];
@@ -115,7 +115,7 @@ async function zugaenge(): Promise<Zugang[]> {
 async function tokens(now: Date) {
   const t = schema.mcpTokens;
   const rows = await db
-    .select({ name: t.name, scopes: t.scopes, finalizeSource: t.finalizeSource, expiresAt: t.expiresAt })
+    .select({ name: t.name, scopes: t.scopes, finalizeSource: t.finalizeSource, finalizeUnpaid: t.finalizeUnpaid, expiresAt: t.expiresAt })
     .from(t)
     .where(and(isNull(t.revokedAt), isNull(t.disabledAt)))
     .orderBy(t.createdAt);

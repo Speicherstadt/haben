@@ -10,7 +10,8 @@ const FESTSCHREIBEN = "rechnungen:festschreiben";
 
 /**
  * Neues Token: Name, Gültigkeit und Rechte. Das Recht zum Festschreiben gilt nur für eine Quelle, aus der schon
- * Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen.
+ * Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen. Unbezahlte Entwürfe schreibt das Token
+ * nur mit dem Haken darunter fest, der ohne Zutun aus ist.
  */
 export function TokenAnlegen({
   scopes,
@@ -82,6 +83,18 @@ export function TokenAnlegen({
               </select>
             )}
           </Field>
+        )}
+        {festschreiben && (
+          <label className="checkbox" style={{ gridColumn: "1 / -1" }}>
+            <input type="checkbox" name="finalizeUnpaid" />
+            <span>
+              Auch unbezahlte Entwürfe festschreiben
+              <span className="small muted">
+                {" "}
+                · sonst nur „Bereits bezahlt“. Mit dem Haken entstehen offene Rechnungen mit Überweisung oder Lastschrift ohne Klick in Haben.
+              </span>
+            </span>
+          </label>
         )}
         <div className="actions" style={{ gridColumn: "1 / -1" }}>
           <button type="submit" className="btn" disabled={busy}>

@@ -86,6 +86,12 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
   const run = (id: string, senden = false, umsatzStand: UmsatzStand = kleinunternehmerStand) =>
     external.finalizeExternalDraft(apiActor, id, { source: "ebay", senden, umsatzStand });
 
+  /** Wie run, mit dem Schalter „auch unbezahlte Entwürfe“ am Token */
+  const runUnbezahlt = (id: string, senden = false) =>
+    external.finalizeExternalDraft(apiActor, id, { source: "ebay", senden, umsatzStand: kleinunternehmerStand, auchUnbezahlt: true });
+
+  const UEBERWEISUNG = { paymentMethod: "ueberweisung", paidVia: null, paidOn: null, paymentTermDays: 14 };
+
   const status = async (id: string) => (await rechnungen.getInvoice(id))!.invoice.status;
 
   async function mailSettings() {
@@ -184,6 +190,76 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     await rechnungen.finalizeInvoice(actor, offen.id, kleinunternehmerStand);
     expect(await run(offen.id, true)).toMatchObject({ ok: false, code: "unprocessable" });
     expect(sent).toHaveLength(0);
+  });
+
+  describe("mit dem Schalter „auch unbezahlte Entwürfe“", () => {
+    it("schreibt einen Entwurf mit Überweisung fest, und ein zweiter Aufruf vergibt keine zweite Nummer", async () => {
+      const offen = await ebayDraft(UEBERWEISUNG);
+      const first = await runUnbezahlt(offen.id);
+      expect(first).toMatchObject({ ok: true, finalized: true, versand: { status: "nicht_verlangt" } });
+      const number = first.ok ? first.invoice.number : null;
+      expect(number).toBeTruthy();
+      expect(await runUnbezahlt(offen.id)).toMatchObject({ ok: true, finalized: false, invoice: { number } });
+      expect(await sql`select count(*)::int as n from invoices where number = ${number}`).toEqual([{ n: 1 }]);
+      expect(await sql`select actor from audit_log where table_name = 'invoices' and row_id = ${offen.id} order by id desc limit 1`).toEqual([
+        { actor: apiActor },
+      ]);
+      // Die Zahlungsart bleibt: offen wie von Hand festgeschrieben, bezahlt erst über den Bankabgleich
+      expect((await rechnungen.getInvoice(offen.id))!.invoice).toMatchObject({ status: "final", paymentMethod: "ueberweisung", paidOn: null });
+    });
+
+    it("ohne den Schalter bleibt es bei „Bereits bezahlt“", async () => {
+      const offen = await ebayDraft(UEBERWEISUNG);
+      expect(await run(offen.id)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/Bereits bezahlt/) });
+      expect(await status(offen.id)).toBe("draft");
+    });
+
+    it("die Prüfungen bleiben: fremde Quelle, Hinweise des Editors und die Kleinunternehmergrenze", async () => {
+      const etsy = await ebayDraft(UEBERWEISUNG, { externalSource: "etsy", externalId: "4711" });
+      expect(await runUnbezahlt(etsy.id)).toMatchObject({ ok: false, code: "forbidden" });
+      const ohnePosition = await ebayDraft({ ...UEBERWEISUNG, lines: [] }, { externalSource: "ebay", externalId: "2" });
+      expect(await runUnbezahlt(ohnePosition.id)).toMatchObject({
+        ok: false,
+        code: "unprocessable",
+        issues: ["Keine Positionen", "Gesamtbetrag muss positiv sein"],
+      });
+      const anDerGrenze = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "3" });
+      const kurzVorDerGrenze: UmsatzStand = async () => ({
+        aktuell: { netto: 99_990_00 },
+        vorjahr: { netto: 0 },
+        jahresgrenze: 100_000_00,
+        vorjahresgrenzeUeberschritten: false,
+      });
+      await expect(
+        external.finalizeExternalDraft(apiActor, anDerGrenze.id, { source: "ebay", senden: false, umsatzStand: kurzVorDerGrenze, auchUnbezahlt: true }),
+      ).rejects.toThrow(/Kleinunternehmergrenze/);
+      expect([await status(etsy.id), await status(ohnePosition.id), await status(anDerGrenze.id)]).toEqual(["draft", "draft", "draft"]);
+    });
+
+    it("mit senden: genau eine Mail, auch für eine von Hand festgeschriebene offene Rechnung", async () => {
+      await mailSettings();
+      const offen = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "1" });
+      expect(await runUnbezahlt(offen.id, true)).toMatchObject({ ok: true, finalized: true, versand: { status: "gesendet" } });
+      expect(await runUnbezahlt(offen.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "schon_gesendet" } });
+      const vonHand = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "2" });
+      await rechnungen.finalizeInvoice(actor, vonHand.id, kleinunternehmerStand);
+      expect(await runUnbezahlt(vonHand.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "gesendet" } });
+      expect(sent).toHaveLength(2);
+    });
+
+    it.each([
+      ["SKR03", "ist"],
+      ["SKR04", "soll"],
+    ] as const)("bucht im %s bei %s-Versteuerung wie das Festschreiben von Hand", async (kontenrahmen, versteuerung) => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung} where id = 1`;
+      const viaApi = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "A" });
+      const vonHand = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "B" });
+      await runUnbezahlt(viaApi.id);
+      await rechnungen.finalizeInvoice(actor, vonHand.id, kleinunternehmerStand);
+      const lines = (id: string) => sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
+        where e.source_type = 'invoice' and e.source_id = ${id} order by l.account, l.debit`;
+      expect(await lines(viaApi.id)).toEqual(await lines(vonHand.id));
+    });
   });
 
   it("zwei gleichzeitige Aufrufe liefern beide die Rechnung, statt dass einer mit 422 scheitert", async () => {

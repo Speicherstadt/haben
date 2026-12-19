@@ -14,6 +14,10 @@ import type { UmsatzStand } from "./umsatzgrenze.ts";
  * (recurring.ts): erst festschreiben, dann mit der Vorlage an die Adresse des Kunden. Welche Bestellung festgeschrieben
  * wird, entscheidet der Dienst; Haben schreibt nur fest, wenn nichts dagegen spricht, und nur Entwürfe der Quelle, für
  * die das Token in Haben freigegeben ist.
+ *
+ * Ohne den Schalter `auchUnbezahlt` am Token gilt das nur für „Bereits bezahlt“. Mit ihm schreibt ein Dienst auch
+ * Entwürfe mit Überweisung oder Lastschrift fest, etwa eine Abo-Plattform, die im Voraus abrechnet: derselbe Weg
+ * (finalizeInvoice), dieselben Hinweise, die Rechnung bleibt offen, bis der Bankabgleich die Zahlung zuordnet.
  */
 
 export type Versand = { status: "gesendet" | "schon_gesendet" | "nicht_verlangt" } | { status: "fehlgeschlagen"; fehler: string };
@@ -57,8 +61,8 @@ async function sendOnce(actor: string, id: string): Promise<Versand> {
 }
 
 /** Was gegen das Festschreiben spricht, bevor etwas geschrieben wird; null, wenn es losgehen kann */
-async function draftProblem(invoice: Invoice, senden: boolean): Promise<ExternalFinalizeResult | null> {
-  if (invoice.paymentMethod !== "bereits_bezahlt") {
+async function draftProblem(invoice: Invoice, senden: boolean, auchUnbezahlt: boolean): Promise<ExternalFinalizeResult | null> {
+  if (!auchUnbezahlt && invoice.paymentMethod !== "bereits_bezahlt") {
     return refused("unprocessable", "Über die API werden nur Entwürfe mit der Zahlungsart „Bereits bezahlt“ festgeschrieben.");
   }
   const issues = await finalizeIssues(invoice.id);
@@ -89,7 +93,7 @@ async function finalizeOrFinalized(actor: string, id: string, umsatzStand: Umsat
 export async function finalizeExternalDraft(
   actor: string,
   id: string,
-  { source, senden, umsatzStand }: { source: string; senden: boolean; umsatzStand: UmsatzStand },
+  { source, senden, umsatzStand, auchUnbezahlt = false }: { source: string; senden: boolean; umsatzStand: UmsatzStand; auchUnbezahlt?: boolean },
 ): Promise<ExternalFinalizeResult> {
   const found = await getInvoice(id);
   if (!found) return refused("not_found", "Rechnung nicht gefunden.");
@@ -101,13 +105,13 @@ export async function finalizeExternalDraft(
     return refused("forbidden", `Dieses Token darf nur Entwürfe der Quelle „${source}“ festschreiben, diese Rechnung kommt aus „${invoice.externalSource}“.`);
   }
   if (invoice.status !== "draft") {
-    // Auch eine in Haben von Hand festgeschriebene Rechnung der Quelle geht nur mit „Bereits bezahlt“ per API hinaus
-    if (senden && invoice.paymentMethod !== "bereits_bezahlt") {
+    // Auch eine in Haben von Hand festgeschriebene Rechnung der Quelle geht ohne den Schalter nur mit „Bereits bezahlt“ per API hinaus
+    if (senden && !auchUnbezahlt && invoice.paymentMethod !== "bereits_bezahlt") {
       return refused("unprocessable", "Über die API werden nur Rechnungen mit der Zahlungsart „Bereits bezahlt“ versendet.");
     }
     return { ok: true, invoice, finalized: false, versand: senden ? await sendOnce(actor, id) : { status: "nicht_verlangt" } };
   }
-  const problem = await draftProblem(invoice, senden);
+  const problem = await draftProblem(invoice, senden, auchUnbezahlt);
   if (problem) return problem;
   const result = await finalizeOrFinalized(actor, id, umsatzStand);
   return { ok: true, ...result, versand: senden ? await sendOnce(actor, id) : { status: "nicht_verlangt" } };
