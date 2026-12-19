@@ -563,6 +563,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 
 ### Oberfläche und Belegvorlagen
 
+- **Props:** Komponenten kommen mit etwa zwölf Props aus. Werte für viele Seiten lesen sie aus dem Routen-Kontext. Zusammengehörige Angaben wie Titel, Text und Knopf einer Rückfrage bilden ein Objekt. Ein Sammelobjekt für einen ganzen Bereich macht die Abhängigkeiten unsichtbar. Für Formularbausteine mit HTML-Attributen gilt die Zahl nicht.
 - **Oberfläche:** Gestaltung, Knopfarten, Seitenkopf, Rückfragen, Vorschau der Belegeditoren und Barrierefreiheit stehen in [`DESIGN.md`](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md).
 - **Daten der Belegvorlagen:** Jedes Feld, das eine Vorlage bekommt, steht mit Beschreibung im Feldvertrag (`packages/dokumente/src/layout-schema.ts`). Danach schreibt `bun scripts/feldvertrag/schreiben.ts` den Skill `belegvorlage` und die Feldtabellen in [Eigene Belegvorlagen](belegvorlagen.md) neu. Felder kommen nur dazu: Wegfallen, umbenennen oder den Typ wechseln darf keines einer veröffentlichten Version, sonst brechen eigene Layouts. Steigt `LAYOUT_SCHEMA_VERSION`, friert `bun scripts/feldvertrag/einfrieren.ts` den neuen Stand einmal als `layout-schema.v<n>.json` ein; eine vorhandene Datei überschreibt es nie.
 
