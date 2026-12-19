@@ -277,7 +277,7 @@ Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bek
 
 ### Unbezahlte Entwürfe
 
-Rechnet ein eigener Dienst im Voraus ab, etwa eine Abo-Plattform, soll die Rechnung ohne Klick hinausgehen, bevor sie bezahlt ist. Dafür setzt du beim Anlegen des Tokens unter **Quelle zum Festschreiben** den Haken **Auch unbezahlte Entwürfe festschreiben**. Ohne ihn ändert sich nichts: Das Token schreibt nur `bereits_bezahlt` fest.
+Rechnet ein eigener Dienst im Voraus ab, etwa eine Abo-Plattform, soll die Rechnung ohne Klick hinausgehen, bevor sie bezahlt ist. Dafür setzt du beim Anlegen des Tokens unter **Quelle zum Festschreiben** den Haken **Auch unbezahlte Entwürfe festschreiben**.
 
 - Mit dem Haken schreibt das Token auch Entwürfe seiner Quelle mit `ueberweisung` oder `lastschrift` fest und versendet sie. Alle anderen Bedingungen oben gelten weiter, auch die Hinweise des Editors und die Rückfrage zur Kleinunternehmergrenze.
 - Die Rechnung ist danach offen wie nach dem Festschreiben von Hand; bezahlt ist sie erst, wenn der [Bankabgleich](bank.md) die Zahlung zuordnet. Den Stand liest `GET /rechnungen/{id}`, das Ereignis `rechnung.bezahlt` meldet ihn ([Webhooks](webhooks.md)).
