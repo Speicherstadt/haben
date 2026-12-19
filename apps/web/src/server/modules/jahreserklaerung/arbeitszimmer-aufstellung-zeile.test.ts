@@ -405,7 +405,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const blatt = roh.replace(/\s+/g, " ");
     // 19,00 € USt stehen neben dem Netto der Position, obwohl gebucht nur 9,50 € Vorsteuer sind. Der Vermerk bricht in
     // der Bezeichnungsspalte um, deshalb dort über ihre Lage gelesen und über den um Leerraum zusammengefassten Text
-    expect(bezeichnungSpalte(datei.pdf)).toContain("4288 · E6003101 · 100,00 € netto · 19,00 € USt");
+    expect(bezeichnungSpalte(datei.pdf)).toContain("Arbeitszimmer 1900 4288 · E6003101 · 100,00 € netto · 19,00 € USt");
     expect(blatt).not.toContain("9,50 € USt");
     // Die Spalten der Zeile: 100,00 betrieblich, 0,00 privat; die nicht abziehbare Hälfte steht als eigene Zeile mit 9,50
     const zeilen = roh.split("\n");
