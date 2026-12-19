@@ -121,7 +121,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
       const jeZeitraum = async (liste: typeof posten) =>
         new Map((await umsatzsteuer.umsatzsteuerPostenLaden(k6, liste)).map((p) => [p.quelle.id, { datum: p.datum, wirkung: wirkung(p) }]));
       const [mit, ohne] = [await jeZeitraum(posten), await jeZeitraum([])];
-      const differenz = [...mit].flatMap(([id, p]) => (p.wirkung !== (ohne.get(id)?.wirkung ?? 0) ? [[id, p.datum, p.wirkung - (ohne.get(id)?.wirkung ?? 0)]] : []));
+      const differenz = [...mit].flatMap(([id, p]) =>
+        p.wirkung !== (ohne.get(id)?.wirkung ?? 0) ? [[id, p.datum, p.wirkung - (ohne.get(id)?.wirkung ?? 0)]] : [],
+      );
       // Monatliche Voranmeldung, fällig am 10. des Folgemonats (§ 18 Abs. 1 UStG), am Wochenende am Werktag danach (§ 108 Abs. 3 AO)
       expect(differenz).toEqual([
         ["2026-12", "2027-01-11", -57_000],
@@ -190,6 +192,40 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
         `Angebot ${chf.number}: Der Zahlungsplan in CHF fehlt in der Vorschau, sie rechnet in Euro.`,
       ]),
     );
+  }, 60_000);
+
+  it("nennt ein Angebot in fremder Währung nicht mehr, wenn alle Abschläge festgeschrieben sind (SKR04, Soll)", async () => {
+    await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const zuerich = await contacts.createContact(ACTOR, {
+      kundennummer: "",
+      name: "Zürich Digital AG",
+      strasse: "Bahnhofstrasse 1",
+      plz: "8001",
+      ort: "Zürich",
+      land: "CH",
+      email: "",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const chf = await angebot(zuerich.id, {
+      currency: "CHF",
+      taxTreatment: "drittland",
+      exemptionReason: "Nicht im Inland steuerbare Leistung",
+      lines: [{ description: "Umbau Filiale Zürich", quantity: 1000, unit: "Psch." as const, unitPrice: 1_000_000, taxRate: 0 as const }],
+    });
+    const hinweise = async () => (await abschlaege.abschlaegePosten(await kontext.ladeKontext(HEUTE, "13w"))).hinweise;
+    // Der Kurs des Monats der Leistung, damit die Abschläge Euro-Summen haben und sich festschreiben lassen
+    const { storeExchangeRates } = await import("../stammdaten/exchange-rates.ts");
+    await storeExchangeRates(ACTOR, [{ currency: "CHF", month: "2027-01", rate: "0.94" }], "bmf");
+    const abschlag = async (datum: string, zeile: number) => finalisieren((await invoices.abschlagFromPlan(ACTOR, chf.id, datum, zeile, null)).id);
+    for (const zeile of [0, 1]) await abschlag("2026-11-16", zeile);
+    // Die dritte Zeile ist noch offen
+    expect(await hinweise()).toEqual([`Angebot ${chf.number}: Der Zahlungsplan in CHF fehlt in der Vorschau, sie rechnet in Euro.`]);
+    await abschlag("2026-11-17", 2);
+    // Offen ist nur noch der Rest, den die Schlussrechnung abrechnet: Es fehlt nichts
+    expect(await hinweise()).toEqual([]);
   }, 60_000);
 
   it("folgt dem Zahlungsverhalten des Kunden (#2759) (SKR03, Ist)", async () => {
