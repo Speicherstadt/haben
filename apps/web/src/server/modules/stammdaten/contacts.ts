@@ -7,6 +7,7 @@ import {
   type PersonenkontoRolle,
   personenkontoProblem,
   sortSkonto,
+  type TaxTreatment,
   telefonText,
   vatTerritoriesFor,
 } from "@haben/core";
@@ -14,6 +15,7 @@ import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
+import { melden } from "../webhooks/index.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
 import type { ContactInput } from "./contact-input.ts";
 import { contactSearchFilter } from "./contact-search.ts";
@@ -118,6 +120,9 @@ export async function getContact(id: string) {
   return { contact, versions };
 }
 
+/** Eine Vorschrift nach § 4 hat am Kontakt nur „steuerfrei“, wie die Auswahl am Entwurf (kontaktSteuerVorgabe) */
+const mitVorschrift = (treatment: TaxTreatment | null) => treatment === "steuerfrei";
+
 function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
@@ -130,11 +135,14 @@ function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
     const problem = nr == null ? null : personenkontoProblem(rolle, nr);
     if (problem) throw new ContactError(problem, { felder: [`${rolle}Nr`] });
   }
+  if (input.isSammelkontakt && !isCustomer) throw new ContactError("Ein Sammelkontakt gibt es nur für Kunden.", { felder: ["isSammelkontakt"] });
   const kommunikation = input.kommunikation ?? kommunikationAusText({ email: input.email, telefon: input.telefon }, bisher);
   return {
     ...input,
     isCustomer,
     isSupplier,
+    // Wer kein Kunde mehr ist, ist auch kein Sammelkontakt mehr
+    ...(isCustomer ? {} : { isSammelkontakt: false }),
     lieferantennummer: input.lieferantennummer?.trim() || null,
     kundennummer: input.kundennummer || null,
     kommunikation,
@@ -143,6 +151,8 @@ function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
     ustId: input.ustId.replace(/\s/g, "").toUpperCase(),
     iban: input.iban.replace(/\s/g, "").toUpperCase(),
     ...(input.skonto === undefined ? {} : { skonto: input.skonto && sortSkonto(input.skonto) }),
+    // Die Vorschrift gehört nur zu „steuerfrei“ (#2512): nur zusammen mit der Behandlung; fehlt sie, bleiben beide, wie sie sind
+    taxExemption: input.taxTreatment === undefined ? undefined : mitVorschrift(input.taxTreatment) ? (input.taxExemption ?? null) : null,
   };
 }
 
@@ -150,7 +160,11 @@ export async function createContact(actor: string, input: ContactInput): Promise
   assertPlz(input);
   assertIban(input);
   assertUstId(input);
-  return withActor(actor, (tx) => insertContact(tx, input));
+  return withActor(actor, async (tx) => {
+    const contact = await insertContact(tx, input);
+    await melden(tx, "kontakt.angelegt", contact.id);
+    return contact;
+  });
 }
 
 /**
@@ -243,15 +257,18 @@ export async function updateContact(actor: string, id: string, input: ContactInp
         .returning(),
     );
     if (!updated) throw new ContactError("Kontakt nicht gefunden.");
+    await melden(tx, "kontakt.geaendert", id);
     return updated;
   });
 }
 
 export async function setContactArchived(actor: string, id: string, archived: boolean) {
-  await withActor(actor, (tx) =>
-    tx
+  await withActor(actor, async (tx) => {
+    const updated = await tx
       .update(schema.contacts)
       .set({ archivedAt: archived ? new Date() : null })
-      .where(eq(schema.contacts.id, id)),
-  );
+      .where(eq(schema.contacts.id, id))
+      .returning({ id: schema.contacts.id });
+    if (updated.length > 0) await melden(tx, "kontakt.geaendert", id);
+  });
 }

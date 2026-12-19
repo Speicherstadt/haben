@@ -4313,6 +4313,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.webhooks",
+      "name": "webhooks_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER webhooks_audit AFTER INSERT OR DELETE ON public.webhooks FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.webhooks",
+      "name": "webhooks_audit_update",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER webhooks_audit_update AFTER UPDATE OF url, events, description, enabled, ciphertext, haben_url ON public.webhooks FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.webhooks",
+      "name": "webhooks_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER webhooks_no_truncate BEFORE TRUNCATE ON public.webhooks FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.write_offs",
       "name": "write_offs_append_only",
       "enabled": "O",
@@ -5065,6 +5086,14 @@
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "definitionHash": "3a7cf6f59638a66a129fff3a3b5c05855aa13e055f51488cbfecdfd56ad38835"
+    },
+    {
+      "name": "public.haben_doc_documents_4(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "3c2225519eadb06736e57265b52bdee27927443f7e1535eac7a17e40aaa09b8f"
     },
     {
       "name": "public.haben_doc_invoices_0(rid uuid)",

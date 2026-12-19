@@ -71,6 +71,8 @@ export async function freigabeUmkehren(
       credit: schema.journalLines.credit,
       taxCode: schema.journalLines.taxCode,
       basis: schema.journalLines.basis,
+      kost1: schema.journalLines.kost1,
+      euerGruppierung: schema.journalLines.euerGruppierung,
     })
     .from(schema.journalLines)
     .where(eq(schema.journalLines.entryId, freigabe.id));
@@ -86,6 +88,9 @@ export async function freigabeUmkehren(
       credit: l.debit,
       taxCode: l.taxCode as TaxCode | null,
       basis: l.basis == null || ZWISCHENKONTEN.includes(l.account) ? l.basis : -l.basis,
+      // Die Gegenbuchung trägt dieselben KOST1 und Gruppen (#484), sonst blieben sie auf dem Zwischenkonto stehen
+      kost1: l.kost1,
+      euerGruppierung: l.euerGruppierung,
     })),
   });
 }

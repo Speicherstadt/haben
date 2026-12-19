@@ -230,6 +230,9 @@ async function storniereVerrechnung(
       credit: schema.journalLines.credit,
       taxCode: schema.journalLines.taxCode,
       basis: schema.journalLines.basis,
+      // Die Umbuchung der Vorsteuer trägt KOST1 (#484); die Gegenbuchung dreht sie mit
+      kost1: schema.journalLines.kost1,
+      euerGruppierung: schema.journalLines.euerGruppierung,
     })
     .from(schema.journalLines)
     .where(eq(schema.journalLines.entryId, original.id));

@@ -77,7 +77,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 Außerdem: [Fristen](https://haben.app/fristen.html) mit Kalender-Feed,
 [Pauschalen](https://haben.app/pauschalen.html), [Kasse](https://haben.app/kasse.html),
 [Anlagen und AfA](https://haben.app/anlagen.html), [CSV-Import](https://haben.app/csv-import.html),
-[REST-API](https://haben.app/api.html), [Dokumentenarchiv](https://haben.app/dokumentenarchiv.html),
+[REST-API](https://haben.app/api.html), [Webhooks](https://haben.app/webhooks.html), [Dokumentenarchiv](https://haben.app/dokumentenarchiv.html),
 [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html), [eigene Seiten](https://haben.app/eigene-seiten.html) im Menü,
 Anmeldung mit [Passkey](https://haben.app/einrichtung.html#konto-anlegen) oder [Single Sign-on](https://haben.app/installation-sso.html),
 Lesezugang für die [Steuerberatung](https://haben.app/steuerberatung.html),
@@ -193,7 +193,7 @@ Direkt aus Haben oder über das Portal Mein ELSTER ([alle Wege im Vergleich](htt
   ([ELSTER einrichten](https://haben.app/einrichtung-elster.html)).
 - **Über Mein ELSTER**, ohne Hersteller-ID: Die Voranmeldung lädst du als XML-Datei hoch. Voranmeldung, Umsatzsteuererklärung, Anlage EÜR
   und den Gewinn in der Einkommensteuererklärung trägt die Browser-Erweiterung [Haben für Mein ELSTER](https://haben.app/elster-mit-erweiterung.html)
-  ein, oder ein [KI-Assistent](https://haben.app/elster-mit-assistent.html) wie Claude in Chrome.
+  ein (für Chrome, Firefox und Edge aus deren Stores), oder ein [KI-Assistent](https://haben.app/elster-mit-assistent.html) wie Claude in Chrome.
   Absenden machst du dort selbst; die Abgabe der Voranmeldung vermerkst du danach in Haben mit Transferticket und Protokoll.
 </details>
 

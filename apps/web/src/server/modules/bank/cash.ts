@@ -257,6 +257,8 @@ async function cashLinesWieHeute(tx: Tx, original: CashEntry, kontenrahmen: Kont
   // Versteuerung des Kalenderjahres der Ursprungsbuchung (Umsatzsteuer)
   const year = kalenderjahr(original.date);
   if (!original.invoiceId) return gebucht;
+  // Eine Buchung mit KOST1 (#484) ist im heutigen Format gebucht; die Gegenbuchung dreht genau ihre Zeilen
+  if (gebucht.some((l) => l.kost1)) return gebucht;
   const [invoice] = await tx
     .select({ taxTreatment: schema.invoices.taxTreatment, lexofficeVoucherId: schema.invoices.lexofficeVoucherId, correctsId: schema.invoices.correctsId })
     .from(schema.invoices)
@@ -290,7 +292,16 @@ async function reverseBookedCashEntry(tx: Tx, original: CashEntry, date: string)
     .where(eq(schema.journalEntries.id, original.journalEntryId));
   const books = await openBooks(tx);
   const kontenrahmen = (entry?.kontenrahmen ?? books.kontenrahmen) as Kontenrahmen;
-  const gebucht = lines.map((l) => ({ account: l.account, debit: l.debit, credit: l.credit, taxCode: l.taxCode as PostingLine["taxCode"], basis: l.basis }));
+  const gebucht = lines.map((l) => ({
+    account: l.account,
+    debit: l.debit,
+    credit: l.credit,
+    taxCode: l.taxCode as PostingLine["taxCode"],
+    basis: l.basis,
+    kost1: l.kost1,
+    kost2: l.kost2,
+    euerGruppierung: l.euerGruppierung,
+  }));
   const journalEntryId = await post(tx, books, {
     date,
     description: text,

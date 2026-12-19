@@ -12,11 +12,12 @@ export {
   getDocument,
   inputTaxForPeriod,
   queueExtraction,
+  reextractQueued,
   resumeExtractionQueue,
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
-export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
+export { gutschriftUebernommen, ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
 export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
@@ -28,14 +29,18 @@ export { zeigtZahlungen } from "./zahlungen-karte.ts";
 export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, type RecurringDocumentHit } from "./search.ts";
-export { keinBelegLautKi } from "./kein-beleg.ts";
+export { belegErkennung } from "./kein-beleg.ts";
 export {
   ABLEGEN_GRUND,
+  GUTSCHRIFT_GRUND,
   VORLAGE_BUCHEN_TEXT,
   VORLAGE_HINWEIS,
+  VORLAGE_NEU_AUSLESEN_TEXT,
   detailVorlage,
   inVorlageLautKi,
   inVorlageSql,
+  offeneOriginaleZurSha,
+  vorlagegrundlageLautKi,
   vorlagegrundlageSql,
   vorlageHinweiseLautKi,
   vorlagenZumBeleg,
@@ -70,7 +75,8 @@ export {
 export { auswertungsKontierung, splitLines } from "./splits.ts";
 export { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
-export { belegZeilen, wirksameVorsteuer } from "./belegbuchung.ts";
+export { belegZeilen, kostenstellenDerPositionen, wirksameVorsteuer } from "./belegbuchung.ts";
+export { betriebeDerPositionen, type BetriebeJePosition } from "./beleg-betriebe.ts";
 export { supplierDocuments } from "./lieferant-belege.ts";
 export { documentReferenceSchema, type DocumentReference } from "./external-reference.ts";
 export { documentNavigation, type DocumentNavigation } from "./navigation.ts";
@@ -79,14 +85,18 @@ export { deleteInboxSettings, inboxSettingsSchema, inboxSummary, loadInboxSettin
 export {
   assertOutgoingOpen,
   discardOutgoing,
+  einliefernAusBeleg,
   einliefernAusgang,
   listOutgoing,
   markOutgoingAdopted,
   outgoingBySha256,
   outgoingEntry,
   outgoingFile,
+  aktualisiereAusBeleg,
+  wiederOeffnen,
   type OutgoingRow,
 } from "./inbox-ausgang.ts";
+export { alsGutschriftUebernommen, angabenFuerAusBeleg, einliefernGutschrift, type GutschriftEinlieferung } from "./gutschrift-uebernehmen.ts";
 export { eindeutigePruefen, eindeutigeUebernehmen, type EindeutigGeprueft, type EindeutigUebernommen } from "./inbox-ausgang-eindeutig.ts";
 export {
   createDauerbeleg,
@@ -109,6 +119,7 @@ export { beendetAendern, type BeendetAendernInput } from "./dauerbeleg-beendet.t
 export {
   createDauerbelegAusBeleg,
   dateiAusBeleg,
+  shaAusBeleg,
   vorlageAusBeleg,
   vorlageWerteAusBeleg,
   type VorlageAusBeleg,

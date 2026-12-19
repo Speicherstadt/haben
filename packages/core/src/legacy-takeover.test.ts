@@ -19,13 +19,9 @@ describe("legacyOpenAt: offen am Stichtag", () => {
     expect(legacyOpenAt(voucher, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 119_000, issue: null });
   });
 
-  it("im Dezember bezahlt: am Stichtag nicht offen", () => {
-    const voucher = invoice({ openAmount: 0, items: [paid("2025-12-20", 119_000)] }, "paid");
-    expect(legacyOpenAt(voucher, "2025-12-31").open).toBe(0);
-  });
-
-  it("am Stichtag selbst bezahlt zählt als bezahlt", () => {
-    const voucher = invoice({ openAmount: 0, items: [paid("2025-12-31", 119_000)] }, "paid");
+  // Am Stichtag selbst bezahlt zählt als bezahlt
+  it.each(["2025-12-20", "2025-12-31"])("am %s bezahlt: am Stichtag nicht offen", (datum) => {
+    const voucher = invoice({ openAmount: 0, items: [paid(datum, 119_000)] }, "paid");
     expect(legacyOpenAt(voucher, "2025-12-31").open).toBe(0);
   });
 

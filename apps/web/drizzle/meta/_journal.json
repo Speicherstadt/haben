@@ -3753,6 +3753,48 @@
       "when": 1797585979653,
       "tag": "0535_ust_nullsatz_kz87",
       "breakpoints": true
+    },
+    {
+      "idx": 536,
+      "version": "7",
+      "when": 1797592283814,
+      "tag": "0536_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1797592290408,
+      "tag": "0537_webhooks_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 538,
+      "version": "7",
+      "when": 1797628525719,
+      "tag": "0538_suche_suchform",
+      "breakpoints": true
+    },
+    {
+      "idx": 539,
+      "version": "7",
+      "when": 1797690308802,
+      "tag": "0539_kontakt_umsatzsteuer_vorgabe",
+      "breakpoints": true
+    },
+    {
+      "idx": 540,
+      "version": "7",
+      "when": 1797696555233,
+      "tag": "0540_kontakte_sammelkontakt",
+      "breakpoints": true
+    },
+    {
+      "idx": 541,
+      "version": "7",
+      "when": 1797699543850,
+      "tag": "0541_betriebe_vorsteuer",
+      "breakpoints": true
     }
   ]
 }
