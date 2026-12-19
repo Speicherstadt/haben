@@ -122,6 +122,11 @@
     --card-shadow: var(--shadow-xs);
     --surface-blur: none;
     --focus: var(--accent);
+    /* Für Betreiber (#3395): Strich unter Links im Inhalt (text-decoration-line, none schaltet ab) und seine Farbe, Rand der
+       Karten und Kontokarten. Ab Werk wie bisher: Der Browser unterstreicht Links in der Farbe der Schrift */
+    --link-decoration: underline;
+    --link-decoration-color: currentColor;
+    --card-border: 1px solid var(--line);
     /* Schatten an der Kante einer Tabelle, hinter der es seitlich weitergeht (ScrollTable.tsx) */
     --rand-schatten: rgb(0 0 0 / 0.14);
     --hover: var(--line-soft);
@@ -209,6 +214,9 @@ html { scrollbar-width: auto; }
 body { margin: 0; background: var(--ground-image) var(--ground); color: var(--ink); font-family: var(--sans); font-size: 14px; }
 a { color: var(--link); }
 a:hover { color: var(--link-hover); }
+/* Spezifität 0, damit jede Klasse mit eigenem text-decoration gewinnt (Navigation, Knöpfe, Zeilen, Kacheln). Nur :any-link:
+   Einen Anker ohne href unterstreicht der Browser nicht */
+:where(a:any-link) { text-decoration-line: var(--link-decoration); text-decoration-color: var(--link-decoration-color); }
 /* Sichtbarer Tastaturfokus für alles, was keinen eigenen hat */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .nav :focus-visible { outline-color: var(--brand); }
@@ -547,7 +555,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 /* Knopfzeilen (#394, DESIGN.md): Hauptaktion zuletzt im Markup; im Dialog rechtsbündig, sonst an der Kante der Felder */
 dialog .form-footer, .form-dialog > form > .actions:last-child { justify-content: flex-end; }
 /* Ein Hauch Schatten hebt die Karte vom Grund ab; auf Dunkel trägt ihn kaum etwas, dort hält die Linie die Kante */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); padding: var(--card-pad); display: flex; flex-direction: column; gap: 12px; box-shadow: var(--card-shadow); min-width: 0; }
+.card { background: var(--surface); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); display: flex; flex-direction: column; gap: 12px; box-shadow: var(--card-shadow); min-width: 0; }
 /* Glas für Betreiber, die --surface durchscheinen lassen, nur was über der Seite schwebt (--surface-blur). Eine Karte mit
    backdrop-filter wäre ein eigener Stapelkontext, die nächste Karte verdeckte dann Menüs, die über ihren Rand ragen.
    Das Positionsblatt bleibt ohne: backdrop-filter würde Containing Block seiner Menüs mit position: fixed */
