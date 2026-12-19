@@ -22,7 +22,7 @@ describe("passtZumKaeufer", () => {
 
 // Sammelkontakt (#3442): fasst Rechnungen an Privatkunden zusammen; passt nie von selbst, nur wenn man ihn nennt
 describe("zuordnungErlaubt", () => {
-  const sammel = { name: "Webshop-Kunden", ustId: "", istSammelkontakt: true };
+  const sammel = { name: "Webshop-Kunden", ustId: "", isSammelkontakt: true };
 
   it("Sammelkontakt passt nicht von selbst zu einem Privatkunden", () => {
     expect(passtZumKaeufer(kaeufer({ name: "Erika Beispiel", vatId: null }), sammel)).toBe(false);
@@ -40,7 +40,7 @@ describe("zuordnungErlaubt", () => {
   });
 
   it("ohne Kennzeichen bleibt es bei der Prüfung auf den Käufer", () => {
-    const normal = { name: "Webshop-Kunden", ustId: "", istSammelkontakt: false };
+    const normal = { name: "Webshop-Kunden", ustId: "", isSammelkontakt: false };
     expect(zuordnungErlaubt(kaeufer({ name: "Erika Beispiel", vatId: null }), normal)).toBe(false);
     expect(zuordnungErlaubt(kaeufer({ name: "webshop-kunden", vatId: null }), normal)).toBe(true);
     expect(zuordnungErlaubt(kaeufer({ name: "Erika Beispiel", vatId: null }), { name: "Webshop-Kunden", ustId: "" })).toBe(false);

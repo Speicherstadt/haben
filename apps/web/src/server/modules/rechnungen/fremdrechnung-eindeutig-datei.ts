@@ -45,7 +45,7 @@ export async function eindeutigeFremdrechnung(
     .select({
       name: schema.contacts.name,
       ustId: schema.contacts.ustId,
-      istSammelkontakt: schema.contacts.isSammelkontakt,
+      isSammelkontakt: schema.contacts.isSammelkontakt,
       archivedAt: schema.contacts.archivedAt,
     })
     .from(schema.contacts)

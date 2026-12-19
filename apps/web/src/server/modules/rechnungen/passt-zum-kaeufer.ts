@@ -16,6 +16,6 @@ export function passtZumKaeufer(invoice: Pick<IncomingInvoice, "buyer">, kontakt
  * USt-IdNr. nennt. Ein Unternehmen mit USt-IdNr. gehört an seinen eigenen Kontakt; den Sammelkontakt wählt Haben nie von selbst,
  * nur wer ihn nennt (REST-API) oder im Formular wählt.
  */
-export function zuordnungErlaubt(invoice: Pick<IncomingInvoice, "buyer">, kontakt: { name: string; ustId: string; istSammelkontakt?: boolean }): boolean {
-  return passtZumKaeufer(invoice, kontakt) || (kontakt.istSammelkontakt === true && !ustIdOf(invoice.buyer?.vatId));
+export function zuordnungErlaubt(invoice: Pick<IncomingInvoice, "buyer">, kontakt: { name: string; ustId: string; isSammelkontakt?: boolean }): boolean {
+  return passtZumKaeufer(invoice, kontakt) || (kontakt.isSammelkontakt === true && !ustIdOf(invoice.buyer?.vatId));
 }
