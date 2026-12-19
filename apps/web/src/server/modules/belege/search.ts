@@ -24,6 +24,8 @@ export interface DocumentHit {
   cancelledOn: string | null;
   lockedAt: Date | null;
   uploadedAt: Date;
+  /** Aus einem Dauerbeleg angelegt (#3399) */
+  recurringDocumentId: string | null;
   extractionStatus: typeof schema.documents.$inferSelect.extractionStatus;
   /** Laut KI gar kein Beleg, wie in der Liste „Kein Beleg?“ (#2353) */
   keinBeleg?: boolean;
@@ -142,6 +144,7 @@ function documentsPart(query: string | { id: string }, limit: number) {
       cancelledOn: schema.documentCancellations.date,
       lockedAt: d.lockedAt,
       uploadedAt: d.uploadedAt,
+      recurringDocumentId: d.recurringDocumentId,
       fundstelle: fundstelleFeld(kurz, muster, documentFundstelle(typeof query === "string" ? query : "")),
     },
     (fields) =>

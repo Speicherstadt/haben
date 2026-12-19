@@ -276,7 +276,8 @@ jobs:
             echo "::notice::$image fehlt, E2E ohne CI-Image"
           fi
 
-  # Die E2E-Teile, alle gleichzeitig (e2e/durchlaeufe.ts, TEILE); die „mit-daten“-Teile legen den Grundbestand selbst an
+  # Die E2E-Teile, alle gleichzeitig, nach gemessener Dauer zugeschnitten (e2e/zuschnitt.ts, e2e/laufzeiten.json); die
+  # Teile mit „mit-daten“ legen den Grundbestand selbst an. Ein Teil mehr: eine Zahl mehr in der Matrix
   e2e-teil:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -290,7 +291,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [belege-steuern, rechnungen, gmbh, mit-daten, mit-daten-2, mit-daten-3, importe, abrufe]
+        teil: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     services:
       postgres:
         image: postgres:19
@@ -346,7 +347,7 @@ jobs:
       - name: Ende-zu-Ende-Tests, Teil ${{ matrix.teil }}
         run: bun run e2e
         env:
-          E2E_TEIL: ${{ matrix.teil }}
+          E2E_TEIL: ${{ matrix.teil }}/${{ strategy.job-total }}
           # Grenze der Dauer je Projekt (e2e/dauern.ts)
           E2E_DAUER_PRUEFEN: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e

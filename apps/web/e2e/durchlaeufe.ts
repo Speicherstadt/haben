@@ -116,6 +116,9 @@ export const DURCHLAEUFE = {
   "regel-vor-kleinunternehmer": 82,
   // Der Betrieb in der leeren Datenbank, Schritt für Schritt über die Oberfläche (app.spec.ts); „mit-daten“ braucht ihn nicht
   ablauf: 83,
+  // Abschnitte aus rechnungen-abrechnung: Neben anderen Abschnitten brauchte er bis 405 s (e2e/dauern.ts)
+  "rechnungen-speichern": 84,
+  "rechnungen-editor": 85,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -142,6 +145,8 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
   "rechnungen-abrechnung": "rechnungen",
+  "rechnungen-speichern": "rechnungen",
+  "rechnungen-editor": "rechnungen",
   "gmbh-buchhaltung": "gmbh",
   "gmbh-lohn": "gmbh",
 };
@@ -150,108 +155,64 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
 export const HAUPTPROJEKTE = ["grundbestand", "mit-daten", "mit-daten-2", "mit-daten-3", "handy-webkit", "ohne-daten"] as const;
 export type Projekt = (typeof HAUPTPROJEKTE)[number] | Durchlauf;
 
-/** Die Projekte, die nach „grundbestand“ mit dessen Daten und Sitzung laufen; jedes in einem eigenen Teil */
+/** Die Gruppen, die nach „grundbestand“ mit dessen Daten und Sitzung laufen; jede in einem eigenen CI-Teil */
 export const MIT_DATEN = ["mit-daten", "mit-daten-2", "mit-daten-3"] as const satisfies readonly Projekt[];
 
 /**
- * Feste Verteilung der Projekte auf die CI-Teile (Matrix in .github/workflows/ci.yml, E2E_TEIL), nach Dauer statt
- * nach Datei wie `--shard`. Alle Teile laufen gleichzeitig: Jeder „mit-daten“-Teil legt den Grundbestand in Sekunden
- * selbst an. Nur „grundbestand“ steht in mehreren Teilen, jedes andere Kernprojekt in genau einem (e2e-teile.test.ts);
- * ein neuer Durchlauf kommt in den kürzesten Teil.
+ * Die Dateien, die nach „grundbestand“ mit dessen Daten und Sitzung laufen. e2e/zuschnitt.ts verteilt sie nach ihrer
+ * gemessenen Dauer auf die Gruppen in MIT_DATEN; eine neue Datei gehört hierher, wenn sie den Grundbestand liest.
  */
-export const TEILE = {
-  // Abrufe gegen nachgebaute APIs von Banken und Zahlungsdiensten, dazu kurze Durchläufe mit eigener Firma und der
-  // serielle Durchlauf durch die Oberfläche
-  abrufe: [
-    "ablauf",
-    "fints-abruf",
-    "etsy-abruf",
-    "fremdrechnung-kleinunternehmer",
-    "zahlung-gebuehr",
-    "bank-dubletten",
-    "bank-bestaetigen",
-    "bank-von-hand",
-    "amazon-abruf",
-    "stripe-abruf",
-    "paypal-abruf",
-    "vivid-abruf",
-    "ebay-abruf",
-    "eb-kontenwahl",
-    "kontakte-ort",
-    "elster-hintergrund",
-    "kleinunternehmer-wechsel",
-    "regel-vor-kleinunternehmer",
-    "ueberzahlung",
-    "bank-store",
-  ],
-  "mit-daten": ["grundbestand", "mit-daten"],
-  "mit-daten-2": ["grundbestand", "mit-daten-2"],
-  "mit-daten-3": ["grundbestand", "mit-daten-3"],
-  "belege-steuern": [
-    "belege-steuern",
-    "belege-steuern-belege",
-    "belege-steuern-erklaerungen",
-    "belege-steuern-bank",
-    "belege-steuern-einstellungen",
-    "belege-steuern-steuersatz",
-    "belege-steuern-handy",
-    "belege-steuern-positionen",
-    "belege-steuern-vorsteuer",
-    "belege-steuern-anlagen",
-    "belege-steuern-fremdwaehrung",
-  ],
-  rechnungen: [
-    "rechnungen",
-    "rechnungen-kontakte",
-    "rechnungen-artikel",
-    "rechnungen-kasse",
-    "rechnungen-angebote",
-    "rechnungen-verlassen",
-    "rechnungen-positionen",
-    "rechnungen-abrechnung",
-  ],
-  gmbh: [
-    "gmbh",
-    "gmbh-buchhaltung",
-    "gmbh-lohn",
-    "rueckfragen",
-    "belegimport",
-    "bb-import",
-    "beleg-storno",
-    "dauerfrist-euer",
-    "verrechnung",
-    "firmen",
-    "passwort",
-    "fastbill-import",
-    "moco-import",
-    "gbr",
-    "ek",
-    "gewinnermittlung",
-    "betriebe",
-  ],
-  importe: [
-    "abschlusskontrollen",
-    "gesellschafterbeschluss",
-    "wiso-import",
-    "sevdesk-export",
-    "sevdesk-anlagen",
-    "vorjahre",
-    "steuerbefreiung",
-    "ablage",
-    "einrichtung",
-    "umstellung",
-    "accountable-ohne-beleg",
-    "fremdrechnung",
-    "ki-warteschlange",
-    // Nutzt den Hauptserver, aber nicht dessen Daten: nie in einem Teil mit „grundbestand“, das dort das Konto anlegt
-    "ohne-daten",
-  ],
-} as const satisfies Record<string, readonly Projekt[]>;
-export type Teil = keyof typeof TEILE;
+export const MIT_DATEN_DATEIEN = [
+  "ankerziele.spec.ts",
+  "anmelden.spec.ts",
+  "anmeldestatus.spec.ts",
+  "archiv-seitenansicht.spec.ts",
+  "auswahl-blatt.spec.ts",
+  "auswahl-dialog.spec.ts",
+  "bank-sortierung.spec.ts",
+  "bankverbindungen.spec.ts",
+  "barrierefreiheit.spec.ts",
+  "basiszinssatz.spec.ts",
+  "befehlspalette.spec.ts",
+  "beleg-wort.spec.ts",
+  "belegvorschau.spec.ts",
+  "bestaetigung.spec.ts",
+  "bwa.spec.ts",
+  "csp.spec.ts",
+  "dateiauswahl.spec.ts",
+  "datumsfelder.spec.ts",
+  "einstellungen-export.spec.ts",
+  "firmenname.spec.ts",
+  "formularhinweise.spec.ts",
+  "fundstellen.spec.ts",
+  "gestaltung.spec.ts",
+  "handy-felder.spec.ts",
+  "karten-handy.spec.ts",
+  "knopfreihenfolge.spec.ts",
+  "kopfzeile.spec.ts",
+  "layouts.spec.ts",
+  "liquiditaet.spec.ts",
+  "listen-zeitraum.spec.ts",
+  "nav-einfahrbar.spec.ts",
+  "platzhalter.spec.ts",
+  "rechtsform.spec.ts",
+  "seiten.spec.ts",
+  "seitenansicht.spec.ts",
+  "seitenwechsel.spec.ts",
+  "serie-abschnitte.spec.ts",
+  "status-anordnung.spec.ts",
+  "steuerberatung.spec.ts",
+  "theme-picker.spec.ts",
+  "verfahrensdokumentation.spec.ts",
+  "vorschau.spec.ts",
+  "webhooks.spec.ts",
+  "zahlungsziel-vorlagen.spec.ts",
+  "zz-doku-screenshots.spec.ts",
+];
 
 /**
- * Zusätzliche E2E-Teile für den Nacht- und Release-Workflow (ci-voll.yml) sowie gezielte PR-Filter (e2e-webkit):
- * starten nur den Hauptserver statt aller Durchläufe. „barrierefreiheit-voll“ nimmt auch screenshots.yml für die
+ * E2E-Teile mit Namen für den Nacht- und Release-Workflow (ci-voll.yml) sowie gezielte PR-Filter (e2e-webkit):
+ * starten nur den Hauptserver statt aller Durchläufe. Die übrigen Teile schneidet e2e/zuschnitt.ts zu. „barrierefreiheit-voll“ nimmt auch screenshots.yml für die
  * Bilder der Doku (e2e-teile.test.ts).
  */
 export const NACHTLAUF_TEILE = {
@@ -259,14 +220,6 @@ export const NACHTLAUF_TEILE = {
   "handy-webkit": ["grundbestand", "handy-webkit"],
 } as const satisfies Record<string, readonly Projekt[]>;
 export type NachtlaufTeil = keyof typeof NACHTLAUF_TEILE;
-
-/** Projekte des Teils aus E2E_TEIL; ohne Angabe alle (undefined), ein unbekannter Name bricht ab */
-export function projekteFuerTeil(teil = process.env.E2E_TEIL): readonly Projekt[] | undefined {
-  if (!teil) return undefined;
-  if (teil in TEILE) return TEILE[teil as Teil];
-  if (teil in NACHTLAUF_TEILE) return NACHTLAUF_TEILE[teil as NachtlaufTeil];
-  throw new Error(`E2E_TEIL „${teil}“ unbekannt, erlaubt: ${[...Object.keys(TEILE), ...Object.keys(NACHTLAUF_TEILE)].join(", ")}`);
-}
 
 /**
  * Die Werte von `--project` im Aufruf von Playwright, wie Playwright sie liest (`--project=a`, `--project a b`, mehrfach);

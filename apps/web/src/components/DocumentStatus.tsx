@@ -21,6 +21,7 @@ export function DocumentStatus({
   cancelledOn,
   lockedAt,
   uploadedAt,
+  ausDauerbeleg = false,
   zahlung = null,
   keinBeleg = false,
   abgelegtAm = null,
@@ -35,6 +36,8 @@ export function DocumentStatus({
   cancelledOn?: string | null;
   lockedAt?: string | Date | null;
   uploadedAt?: string | Date | null;
+  /** Aus einem Dauerbeleg angelegt: dann steht darunter „angelegt“, nicht „hochgeladen“ (#3399) */
+  ausDauerbeleg?: boolean;
   /** Nur die Belegliste: Zahlungsstand gebuchter Belege über das Geschäftskonto (#2187) */
   zahlung?: BelegZahlung | null;
   /** Laut KI gar kein Beleg (#2353) */
@@ -96,7 +99,7 @@ export function DocumentStatus({
   if (keinBeleg) return <Status detail="laut KI">{text}</Status>;
   // Der Eingang wartet auf dich, wie „3 zu prüfen“ im Seitenkopf
   return (
-    <Status tone="warn" emphasis="notice" detail={uploadedAt ? `hochgeladen ${formatDayMonth(uploadedAt)}` : null}>
+    <Status tone="warn" emphasis="notice" detail={uploadedAt ? `${ausDauerbeleg ? "angelegt" : "hochgeladen"} ${formatDayMonth(uploadedAt)}` : null}>
       {text}
     </Status>
   );
