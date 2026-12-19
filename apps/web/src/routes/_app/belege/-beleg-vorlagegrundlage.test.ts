@@ -99,7 +99,7 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
   });
 
   it("zeigt beim Abgelegten den Abschlag-Kasten nicht, denn abgelegt wird jedes offene Original", () => {
-    const abgelegt = renderToStaticMarkup(createElement(OhnePositionen));
+    const abgelegt = renderToStaticMarkup(createElement(OhnePositionen, { doc: { abgelegtGrund: "kein_buchungsbeleg" } as never }));
     expect(abgelegt).not.toContain("Abgelegt als kein Buchungsbeleg");
     expect(abgelegt).toContain("Keine Buchungspositionen: Der Beleg wird nicht gebucht.");
     expect(abgelegt).not.toContain("Abschlag laut Schreiben");
@@ -205,7 +205,7 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
           busy: false,
           onRueckgaengig: () => {},
         }),
-        createElement(OhnePositionen),
+        createElement(OhnePositionen, { doc: doc as never }),
       ),
     );
     expect(markup.match(/Abgelegt als kein Buchungsbeleg/g)?.length).toBe(1);

@@ -25,6 +25,11 @@ concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
+# Hängt eine Verbindung zur npm-Registry, wartete bun install bis zum Neuversuch sechs Minuten (in etwa jedem
+# zehnten Lauf in irgendeinem Job); so nach 30 Sekunden ohne Daten. Gilt nur für Leerlauf, nicht für langsame Downloads
+env:
+  BUN_CONFIG_HTTP_IDLE_TIMEOUT: 30
+
 jobs:
   # Stellt fest, ob ein Pull Request nur Markdown, docs/ oder LICENSE ändert. Ein Job, der per if übersprungen wird,
   # zählt für die Regeln auf main als Erfolg, auch wenn er nur wegen eines fehlgeschlagenen needs-Jobs ausfällt. Darum
@@ -124,7 +129,7 @@ jobs:
       # Alarmregeln für dieselben Metriken mit ihren Unit-Tests (#1871)
       - run: docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint promtool prom/prometheus:v3.5.0 test rules scripts/metriken/regeln.test.yml
 
-  # Vier Teile parallel, nach Gewicht verteilt (scripts/ci/test-teil.ts); jeder migriert seine eigene Vorlage
+  # Vier Teile parallel, nach gemessener Dauer verteilt (scripts/ci/test-teil.ts, vitest-laufzeiten.json); jeder migriert seine eigene Vorlage
   test-teil:
     needs: changes
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -271,7 +276,8 @@ jobs:
             echo "::notice::$image fehlt, E2E ohne CI-Image"
           fi
 
-  # Die E2E-Teile, alle gleichzeitig (e2e/durchlaeufe.ts, TEILE); die „mit-daten“-Teile legen den Grundbestand selbst an
+  # Die E2E-Teile, alle gleichzeitig, nach gemessener Dauer zugeschnitten (e2e/zuschnitt.ts, e2e/laufzeiten.json); die
+  # Teile mit „mit-daten“ legen den Grundbestand selbst an. Ein Teil mehr: eine Zahl mehr in der Matrix
   e2e-teil:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -285,7 +291,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [belege-steuern, rechnungen, gmbh, mit-daten, mit-daten-2, mit-daten-3, importe, abrufe]
+        teil: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     services:
       postgres:
         image: postgres:19
@@ -341,7 +347,7 @@ jobs:
       - name: Ende-zu-Ende-Tests, Teil ${{ matrix.teil }}
         run: bun run e2e
         env:
-          E2E_TEIL: ${{ matrix.teil }}
+          E2E_TEIL: ${{ matrix.teil }}/${{ strategy.job-total }}
           # Grenze der Dauer je Projekt (e2e/dauern.ts)
           E2E_DAUER_PRUEFEN: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
@@ -442,13 +448,12 @@ jobs:
   # Auswahlblatt am iPhone (WebKit): im Pull Request nur bei Änderungen an OptionSheet, styles.css oder der Spec;
   # nachts und vor jedem Release läuft es zusätzlich in ci-voll.yml
   e2e-webkit:
-    needs: [changes, ci-image]
+    needs: [changes]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && needs.changes.outputs.webkit != 'false' }}
     runs-on: ubuntu-latest
-    container: ${{ needs.ci-image.outputs.image }}
     env:
-      DB_HOST: ${{ needs.ci-image.outputs.image != '' && 'postgres' || 'localhost' }}
-      CI_IMAGE: ${{ needs.ci-image.outputs.image }}
+      # Ohne Container: Das CI-Image hat nur Chromium, WebKit kommt aus dem Cache der Browser
+      DB_HOST: localhost
     services:
       postgres:
         image: postgres:19
@@ -464,33 +469,31 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - if: env.CI_IMAGE == ''
-        uses: oven-sh/setup-bun@v2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - if: env.CI_IMAGE == ''
-        run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
+      - run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
       - id: playwright
-        if: env.CI_IMAGE == ''
         working-directory: apps/web
         run: echo "version=$(bun --bun playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
       - id: browsers
-        if: env.CI_IMAGE == ''
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium-webkit
-      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit != 'true'
+      - if: steps.browsers.outputs.cache-hit != 'true'
         working-directory: apps/web
         run: bun --bun playwright install --with-deps chromium webkit
-      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit == 'true'
+      - if: steps.browsers.outputs.cache-hit == 'true'
         working-directory: apps/web
         run: bun --bun playwright install-deps chromium webkit
       - name: PostgreSQL ohne fsync
         env:
           PGPASSWORD: haben
-        run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+        run: docker exec ${{ job.services.postgres.id }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - run: bun run build
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       - name: Ende-zu-Ende-Tests, Teil handy-webkit

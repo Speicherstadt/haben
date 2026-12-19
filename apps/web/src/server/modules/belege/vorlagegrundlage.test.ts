@@ -239,6 +239,29 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     });
   });
 
+  it("listDocuments liefert angekuendigterAbschlag fuer die Betragsspalte der Liste (#3398)", async () => {
+    const MIETVERTRAG = { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: true };
+    await vorlageAnlegen("vertrag-fuer-liste", "Miete");
+    const vertrag = await beleg({ sha: "vertrag-fuer-liste", extraction: MIETVERTRAG, gross: 0 });
+    await vorlageAnlegen("abschlag-fuer-liste", "Abschlag");
+    const abschlag = await beleg({ sha: "abschlag-fuer-liste", extraction: HINWEIS, gross: 0 });
+    const ohneHinweis = await beleg({ extraction: { ...HINWEIS, abschlagszahlung: false } });
+
+    const alle = await liste.listDocuments();
+    expect(alle.find((d) => d.id === vertrag.id)).toMatchObject({ inVorlage: true, angekuendigterAbschlag: false });
+    expect(alle.find((d) => d.id === abschlag.id)).toMatchObject({ inVorlage: true, angekuendigterAbschlag: true });
+    expect(alle.find((d) => d.id === ohneHinweis.id)).toMatchObject({ inVorlage: false, angekuendigterAbschlag: false });
+  });
+
+  it("listDocuments: ein Abschlagsplan in Vorlage bleibt „Abschlag“, während die Neuauslesung wartet, läuft oder scheitert (#3398, #3386)", async () => {
+    for (const extractionStatus of ["wartet", "laeuft", "fehler"] as const) {
+      await vorlageAnlegen(`abschlag-${extractionStatus}`, "Abschlag");
+      const { id } = await beleg({ sha: `abschlag-${extractionStatus}`, extraction: HINWEIS, extractionStatus, gross: 0 });
+      const zeile = (await liste.listDocuments()).find((d) => d.id === id);
+      expect(zeile, extractionStatus).toMatchObject({ inVorlage: true, angekuendigterAbschlag: true });
+    }
+  });
+
   it("abschlagZeilenAus liest die Belegzeilen der Rohantwort fuer Abschlag laut Schreiben", () => {
     expect(vorlage.abschlagZeilenAus(null)).toEqual([]);
     expect(vorlage.abschlagZeilenAus({ positionen: "kaputt" })).toEqual([]);

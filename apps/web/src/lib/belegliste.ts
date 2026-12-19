@@ -1,17 +1,8 @@
-import {
-  type DocumentListStatus,
-  formatEuro,
-  germanDay,
-  inCentRange,
-  kategorieMitKonto,
-  parseDateSearch,
-  parseEuroSearchRange,
-  type Kontenrahmen,
-} from "@haben/core";
+import { type DocumentListStatus, formatEuro, germanDay, inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
 import { z } from "zod";
 import { formatDayMonth } from "./format.ts";
 import { imZeitraum, type ListenZeitraum, zeitraumFelder } from "./listen-zeitraum.ts";
-import { istBetragseingabe, suchform } from "./volltext.ts";
+import { suchform, suchformNadel } from "./volltext.ts";
 
 /*
  * Filter, Suche und Sortierung der Belegliste. Der Server wendet sie an und schickt höchstens die Grenze an Zeilen (#2118);
@@ -23,9 +14,10 @@ import { istBetragseingabe, suchform } from "./volltext.ts";
  * (#2872); „Alle“ steht deshalb ausdrücklich als `alle` in der Adresse. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“
  * bleiben. „Kein Beleg“ sind die ungebuchten, die laut KI gar kein Beleg sind (#2353); sie zählen auch zu „Zu prüfen“.
  * „In Vorlage“ und „Abgelegt“ sind die Vorlagegrundlagen (#3298): abgeleitet bzw. gespeichert, beide ungebucht.
+ * „Offen im Zeitraum“ ist der Filter aus dem BWA-Hinweis (#3400): ungebucht, Datum im Zeitraum oder ohne Datum.
  */
-export type BelegFilter = "alle" | "pruefen" | "kein-beleg" | "gebucht" | "in-vorlage" | "abgelegt";
-export const BELEG_FILTER = ["alle", "pruefen", "kein-beleg", "gebucht", "in-vorlage", "abgelegt"] as const satisfies readonly BelegFilter[];
+export type BelegFilter = "alle" | "pruefen" | "kein-beleg" | "gebucht" | "in-vorlage" | "abgelegt" | "unvollstaendig";
+export const BELEG_FILTER = ["alle", "pruefen", "kein-beleg", "gebucht", "in-vorlage", "abgelegt", "unvollstaendig"] as const satisfies readonly BelegFilter[];
 
 /** Spaltenköpfe, nach denen die Liste sortiert (#1112) */
 export const BELEG_SPALTEN = ["datum", "lieferant", "kategorie", "brutto", "status"] as const;
@@ -94,6 +86,23 @@ export function belegZustand(doc: { status: "neu" | "gebucht" | "wartend"; abgel
 /** Vorlagegrundlage: in eine Vorlage übernommen oder als kein Buchungsbeleg abgelegt (#3298); nie buchbar */
 export const istVorlagegrundlage = (zustand: BelegZustand) => zustand === "abgelegt" || zustand === "in_vorlage";
 
+/**
+ * Text der Betragsspalte in Belegliste und Listenfenster (#3398): „Abschlag“ nur an einer Vorlagegrundlage mit
+ * angekündigtem Abschlag; ein Vertrag („Kein Beleg“) zeigt „Kein Beleg“. Abgelegt bleibt „–“, sonst der Bruttobetrag.
+ */
+export function betragText(doc: {
+  gross: number;
+  status: "neu" | "gebucht" | "wartend";
+  abgelegtAm?: string | Date | null;
+  inVorlage?: boolean | null;
+  angekuendigterAbschlag?: boolean | null;
+}): string {
+  const zustand = belegZustand(doc);
+  if (zustand === "in_vorlage") return doc.angekuendigterAbschlag ? "Abschlag" : "Kein Beleg";
+  if (zustand === "abgelegt") return "–";
+  return doc.gross ? formatEuro(doc.gross) : "–";
+}
+
 /** Hinweis am Beleg: Vorlagegrundlagen werden über den Dauerbeleg gebucht, nie selbst (#3298) */
 export const VORLAGE_HINWEIS = "Vorlagegrundlage — wird über den Dauerbeleg gebucht.";
 
@@ -105,6 +114,9 @@ export const VORLAGE_NEU_AUSLESEN_TEXT = "Eine Vorlagegrundlage wird nicht neu a
 
 /** Fester Wert in `documents.abgelegt_grund`; ein Freitext des Nutzers wird mit „: “ angehängt (#3298) */
 export const ABLEGEN_GRUND = "kein_buchungsbeleg";
+
+/** `documents.abgelegt_grund`: als Gutschrift in eine Ausgangsrechnung übernommen (#2584) */
+export const GUTSCHRIFT_GRUND = "gutschrift";
 
 /**
  * „Als Vorlage anlegen“ (#3298): nur ein offenes Original mit dem Hinweis „angekündigter Abschlag“ oder „Laut KI kein
@@ -172,6 +184,7 @@ export function filterBelege<
   if (filter === "abgelegt") return documents.filter((doc) => belegZustand(doc) === "abgelegt");
   if (filter === "kein-beleg") return documents.filter((doc) => belegZustand(doc) === "neu" && doc.keinBeleg === true);
   if (filter === "pruefen") return documents.filter((doc) => belegZustand(doc) === "neu");
+  if (filter === "unvollstaendig") return documents.filter((doc) => doc.status !== "gebucht" && !doc.abgelegtAm && !doc.inVorlage);
   return documents.filter((doc) => {
     const zustand = belegZustand(doc);
     return zustand === "gebucht" || zustand === "wartend";
@@ -185,6 +198,23 @@ export const standardFilter = (offen: number): "pruefen" | "alle" => (offen > 0 
 export function belegeImZeitraum<T extends { documentDate: string | null; uploadedAt: Date | string }>(documents: T[], zeitraum: ListenZeitraum): T[] {
   if (!zeitraum.von && !zeitraum.bis) return documents;
   return documents.filter((doc) => imZeitraum(doc.documentDate ?? germanDay(new Date(doc.uploadedAt)), zeitraum));
+}
+
+/**
+ * Offene Belege im Zeitraum, genau wie die Vollständigkeitsprüfung sie zählt (#3400): ungebuchte ohne Vorlagegrundlage,
+ * mit Belegdatum im Zeitraum oder ganz ohne Datum. Ohne Datum entscheidet hier nicht der Hochladetag, denn der Hinweis
+ * der BWA zählt sie immer mit.
+ */
+export function offeneBelegeImZeitraum<
+  T extends {
+    status: "neu" | "gebucht" | "wartend";
+    keinBeleg?: boolean;
+    abgelegtAm?: string | Date | null;
+    inVorlage?: boolean | null;
+    documentDate: string | null;
+  },
+>(documents: T[], zeitraum: ListenZeitraum): T[] {
+  return filterBelege(documents, "unvollstaendig").filter((doc) => doc.documentDate === null || imZeitraum(doc.documentDate, zeitraum));
 }
 
 /**
@@ -203,8 +233,10 @@ export function sucheBelege<T extends { id: string; supplierName: string; invoic
   const roh = query.trim().toLowerCase();
   if (!roh) return documents;
   const range = parseEuroSearchRange(query);
-  const vergleich = parseDateSearch(query) === null && !istBetragseingabe(query) ? suchform : (text: string) => text.toLowerCase();
-  const needle = vergleich(roh);
+  const nad = suchformNadel(query);
+  // Bei leerer Vergleichsform (etwa nur „.“) gibt es keine Direkttreffer; der Text-Rückfall unten bleibt (#3447)
+  const needle = nad ?? (suchform(query) === "" ? "" : roh);
+  const vergleich = nad !== null ? suchform : (text: string) => text.toLowerCase();
   const direkt = documents.filter(
     (doc) =>
       (needle !== "" && [doc.supplierName, doc.invoiceNumber, doc.filename].some((v) => v && vergleich(v).includes(needle))) ||

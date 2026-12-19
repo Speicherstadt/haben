@@ -176,6 +176,7 @@ export function vorlageWerteAusBeleg(
   }));
   const zeilen = amounts.length > 0 ? amounts : [{ taxRate: 0 as const, net: 0, tax: 0, category: kategorie, description: "" }];
   const lieferant = doc.supplierName.trim();
+  const nextDate = naechsterMonatserster(heute);
   return {
     name: (lieferant ? `Abschlag ${lieferant}` : "Abschlag").slice(0, 200),
     supplierName: doc.supplierName,
@@ -188,9 +189,11 @@ export function vorlageWerteAusBeleg(
     kleinbetrag: false,
     note: "",
     recurrence: "P1M",
-    nextDate: naechsterMonatserster(heute),
+    nextDate,
+    // Ankertag wie am leeren Formular: der Tag des ersten Termins, änderbar (#3390)
+    anchorDay: Number(nextDate.slice(8, 10)),
     // Vertragsbeginn wie am leeren Formular (#3274): der erste Termin, änderbar
-    startDate: naechsterMonatserster(heute),
+    startDate: nextDate,
     endDate: null,
     dueDays: 0,
   };
