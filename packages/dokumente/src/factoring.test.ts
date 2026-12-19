@@ -6,6 +6,7 @@ import { toEInvoiceData } from "./daten.ts";
 import { pdfData, renderInvoicePdf } from "./pdf.ts";
 import { girocodeSvg } from "./qr.ts";
 import { sampleDocument } from "./samples.ts";
+import { validateForFormat } from "./validate.ts";
 import { buildEInvoice } from "./xml.ts";
 
 const factoring = {
@@ -89,6 +90,11 @@ describe("Offenes Factoring", () => {
     const allText = execFileSync("pdftotext", ["-", "-"], { input: pdf, encoding: "utf8" });
     expect(allText).toContain("Abtretungsbeginn");
     expect(allText).toContain("Abtretungsende");
+  });
+
+  it("meldet den Rechnungssteller als abweichenden Zahlungsempfänger vor der Ausgabe (BR-17)", () => {
+    const doc = { ...invoice, factoring: { ...factoring, name: ` ${invoice.seller.name} ` } };
+    expect(validateForFormat(doc)).toContain("Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden");
   });
 
   it("ignoriert Factoring bei einer bereits bezahlten Rechnung", () => {

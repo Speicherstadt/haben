@@ -1,7 +1,7 @@
 import { treatmentIssues } from "@haben/core";
 import { COUNTRY_CODES, CURRENCY_CODES, UNIT_CODES } from "@speicherstadt/einvoice/code-lists";
 import { unitCodeOf } from "./einheit-code.ts";
-import { invoicePaymentAccount, isCreditNote, paidInvoicePayment } from "./format.ts";
+import { activeFactoring, invoicePaymentAccount, isCreditNote, paidInvoicePayment } from "./format.ts";
 import type { InvoiceDocument } from "./types.ts";
 
 const blank = (value: string | undefined) => !value?.trim();
@@ -16,6 +16,10 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
   const xrechnung = doc.format !== "zugferd";
 
   if (blank(seller.name)) problems.push("Name des Rechnungsstellers fehlt");
+  const factoring = activeFactoring(doc);
+  if (factoring && factoring.name.trim() === seller.name.trim()) {
+    problems.push("Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden");
+  }
   if (blank(seller.strasse) || blank(seller.plz) || blank(seller.ort)) problems.push("Anschrift des Rechnungsstellers unvollständig");
   if (blank(seller.email)) problems.push("E-Mail-Adresse des Rechnungsstellers fehlt");
   if (blank(seller.steuernummer) && blank(seller.ustId)) problems.push("Steuernummer oder USt-IdNr. fehlt");
