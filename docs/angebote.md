@@ -9,7 +9,7 @@ description: >-
 
 Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Die Suche bleibt beim Neuladen und Teilen der Adresse erhalten.
 
-Wie in der [Rechnungsliste](rechnungen.md#rechnungsliste-und-status) stehen rechts in jeder Zeile **PDF herunterladen**, **Drucken** und das Menü `⋯` mit **Kopieren** und, bei Entwürfen, **Entwurf löschen**. Auftragsbestätigungen und festgeschriebene Lieferscheine haben PDF und Drucken ebenso.
+Rechts in jeder Zeile eines eigenen Angebots stehen dieselben Schnellaktionen wie in der [Rechnungsliste](rechnungen.md#rechnungsliste-und-status), **Entwurf löschen** nur bei Entwürfen. [Importierte Angebote](#importierte-angebote) haben keine.
 
 ## Angebot schreiben
 
@@ -137,6 +137,8 @@ Angebote aus dem [lokalen JSON-Import](belegimport.md) stehen unter **Verkauf �
 Mit **Als Entwurf übernehmen** legst du ein neues Angebot auf Basis des Originals an. Es ersetzt die importierte Zeile in der Angebotsliste. Das Original bleibt im Archiv. Setze den Vorgang am Entwurf oder an der bereits erstellten Auftragsbestätigung fort. Sind die Positionen nicht eindeutig übernehmbar, beginnt der Entwurf ohne Positionen.
 
 ## Auftragsbestätigung und Lieferschein
+
+In den Listen haben Auftragsbestätigungen und festgeschriebene Lieferscheine **PDF herunterladen** und **Drucken**, Lieferschein-Entwürfe **Entwurf löschen** im Menü `⋯`.
 
 Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer in der festen Form `AB-JJJJ-NNN` und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
 
