@@ -196,6 +196,23 @@ describe("Uploads in Teilen (#1301)", () => {
     expect(form.get("year")).toBe("2026");
   });
 
+  it("schreibt neben einem Verweis nur dessen Feld neu, nicht jedes andere", async () => {
+    const bytes = muster(10);
+    const id = await ablage.uploadBeginnen("inhaber", { name: "a.csv", type: "text/csv", size: 10, sha256: sha(bytes) });
+    await ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes, sha256: sha(bytes) });
+    const form = new FormData();
+    form.append("file", new File([], `haben-teil-upload-${id}`));
+    for (let i = 0; i < 100_000; i++) form.append(String(i), "");
+
+    const start = performance.now();
+    await ablage.verweiseAufloesen("inhaber", form);
+    const dauer = Math.round(performance.now() - start);
+
+    expect(form.get("file") instanceof File && form.get("file")).toMatchObject({ name: "a.csv", size: 10 });
+    expect([form.get("0"), form.get("99999")]).toEqual(["", ""]);
+    expect(dauer).toBeLessThan(1000);
+  }, 120_000);
+
   it("Angriff: Text im Formular, der wie ein zurückgestellter Upload aussieht, liest keinen", async () => {
     const bytes = muster(10);
     const id = await ablage.uploadBeginnen("inhaber", { name: "x.zip", type: "", size: 10, sha256: sha(bytes) });
