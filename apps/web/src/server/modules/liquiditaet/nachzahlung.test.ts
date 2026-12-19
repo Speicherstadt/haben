@@ -148,17 +148,17 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Nachzahlung der Vorjahr
       values ('ref-1', 'b-1', 'DivaBescheidKSt', '2025', '000/000/00000', '20261028', 'Körperschaftsteuerbescheid', 'application/pdf',
         'b.pdf', 'h', 1, false, ${request!.id})`;
 
-    const steuern = (await koerperschaft.kapgSteuernJahr(2025))!.steuern!;
-    expect(steuern.kst + steuern.soli).toBeGreaterThan(211_000);
     const { posten, hinweise } = await nachzahlung.nachzahlungenPosten(await kontext.ladeKontext(HEUTE, "13w"));
     expect(hinweise).toEqual(["Körperschaft- und Gewerbesteuer 2024 fehlen in der Vorschau, weil Hebesatz und Verlustvorträge im Abschluss 2024 fehlen."]);
     expect(posten.map((p) => [p.quelle.id, p.datum, p.richtung, p.betrag, p.sicherheit])).toEqual([
       // Umsatzsteuer nicht abgegeben: Frist 31.07. vorbei, heute + 1 Monat (Sonntag 20.12. → 21.12.)
       ["ust-2024", "2026-12-21", "aus", 19_000, "geschaetzt"],
       ["ust-2025", "2026-12-21", "aus", 950_000, "geschaetzt"],
-      ["kst-2025", "2026-12-02", "aus", steuern.kst + steuern.soli - 211_000, "erwartet"],
+      // 50.000 € Gewinn: KSt 15 % = 7.500 €, Soli 5,5 % davon = 412,50 €, abzüglich 2.110 € Vorauszahlungen
+      ["kst-2025", "2026-12-02", "aus", 580_250, "erwartet"],
       // Ohne Abgabe: heute + 3 Monate, Samstag 20.02.2027 → 22.02.
-      ["gewst-2025", "2027-02-22", steuern.gewst > 150_000 ? "aus" : "ein", Math.abs(steuern.gewst - 150_000), "geschaetzt"],
+      // Messbetrag 3,5 % = 1.750 € × 400 % = 7.000 €, abzüglich 1.500 € Vorauszahlung
+      ["gewst-2025", "2027-02-22", "aus", 550_000, "geschaetzt"],
     ]);
   }, 60_000);
 
@@ -210,8 +210,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Nachzahlung der Vorjahr
       ["30.12.25", 25_000, "kapest", 2025],
       ["30.12.25", 1_375, "kapestSoli", 2025],
     ]);
-    const steuern = (await koerperschaft.kapgSteuernJahr(2025))!.steuern!;
     const { posten } = await nachzahlung.nachzahlungenPosten(await kontext.ladeKontext(HEUTE, "13w"));
-    expect(posten.find((p) => p.quelle.id === "kst-2025")).toMatchObject({ richtung: "aus", betrag: steuern.kst + steuern.soli - 211_000 - 26_375 });
+    // 7.912,50 € KSt mit Soli abzüglich 2.110 € Vorauszahlungen und 263,75 € einbehalten
+    expect(posten.find((p) => p.quelle.id === "kst-2025")).toMatchObject({ richtung: "aus", betrag: 553_875 });
   }, 60_000);
 });
