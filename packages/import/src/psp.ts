@@ -87,8 +87,7 @@ function payPalSkip(type: string, impact: string, status: string, currency: stri
   // deshalb fällt das Paar nur mit Angabe der Wirkung weg (sonst wie vor #2025)
   if (impact && PAYPAL_HOLD.test(type)) return "hold";
   const pendingFunding =
-    (/^(ausstehend|pending)$/i.test(status) && isBankFunding(type, impact)) ||
-    (/^wird bearbeitet$/i.test(status) && isInstantWithdrawal(type, impact));
+    (/^(ausstehend|pending)$/i.test(status) && isBankFunding(type, impact)) || (/^wird bearbeitet$/i.test(status) && isInstantWithdrawal(type, impact));
   if (!/^(abgeschlossen|completed)$/i.test(status) && !pendingFunding) return "pending";
   if (currency.toUpperCase() !== "EUR") return "foreign";
   return undefined;
