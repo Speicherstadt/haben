@@ -311,7 +311,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 - **Datei:** ein PDF je Anfrage im Feld `datei` oder `file`, höchstens 20 MB; ein anderes Format ergibt `415`. Steckt eine E-Rechnung (ZUGFeRD) darin, liest Haben die Angaben daraus.
 - **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor:
 
-    - `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`; ist `contactId` ein [Sammelkontakt](rechnungen.md#sammelkontakt-für-privatkunden) (`isSammelkontakt` in `GET /kontakte/{id}`, gesetzt mit `POST` und `PATCH /kontakte`, nur für Kunden), gilt er bei **Alle eindeutigen übernehmen** für einen Käufer ohne USt-IdNr. als passender Kunde;
+    - `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`; `contactId` darf auch ein [Sammelkontakt](rechnungen.md#sammelkontakt-für-privatkunden) sein (`isSammelkontakt` bei `/kontakte`, nur für Kunden);
     - `art: "gutschrift"`, wenn der Kunde die Rechnung als [Gutschrift](rechnungen.md#erhaltene-gutschrift) ausgestellt hat; eine E-Rechnung vom Typ 389 erkennt Haben auch ohne die Angabe;
     - `buyerContact` mit `name`, `ustId`, `strasse`, `plz`, `ort`, `land`, `email`: Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers;
     - `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal;
