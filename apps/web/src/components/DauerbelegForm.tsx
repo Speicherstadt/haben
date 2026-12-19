@@ -213,8 +213,8 @@ function useAenderungenMelden(stand: unknown, hasFile: boolean, onDirtyChange?: 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 }
 
-/** Was das Formular beim Speichern schickt: Eingaben getrimmt und die Zeilen als Positionen (#1975, #2812, #3274) */
-function formularWerte(
+/** Was das Formular beim Speichern schickt: Eingaben getrimmt und die Zeilen als Positionen (#1975, #2812, #3274); exportiert für den Test */
+export function formularWerte(
   v: DauerbelegState,
   amounts: readonly Betragszeile[],
   parsed: ReturnType<typeof betragAus>[],

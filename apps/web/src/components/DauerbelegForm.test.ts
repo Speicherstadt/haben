@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { betragszeileAus } from "../lib/betragszeile.ts";
-import { dauerbelegErrors, SichtcheckRueckfrage } from "./DauerbelegForm.tsx";
+import { dauerbelegErrors, formularWerte, SichtcheckRueckfrage } from "./DauerbelegForm.tsx";
 import { sichtcheckVorSpeichern } from "./use-sichtcheck-speichern.ts";
 import { DauerbelegTermine, type DauerbelegState } from "./DauerbelegTeile.tsx";
 
@@ -194,6 +194,14 @@ describe("Ankertag im Formular (#3390)", () => {
   it("bei Wochen sperrt das ausgeblendete Feld das Speichern nicht", () => {
     const amounts = [{ ...betragszeileAus(1, 1900, 10_000, 1_900, false, false), category: "miete" }];
     expect(dauerbelegErrors({ ...zustand, anchorDay: "0", recurrence: "P1W" }, amounts, "ausweis", false, 11_900, false).anchorDay).toBeNull();
+  });
+
+  it("schickt bei Wochen den Tag des Termins statt eines ausgeblendeten, ungültigen Ankertags", () => {
+    // Monatlich „40“ getippt, dann auf wöchentlich gestellt: Das Feld ist weg, der Server nähme 40 nicht an (1–31)
+    const werte = (felder: Partial<DauerbelegState>) => formularWerte({ ...zustand, nextDate: "2026-09-23", ...felder }, [], [], "ausweis").anchorDay;
+    expect(werte({ recurrence: "P1W", anchorDay: "40", anchorDayManuell: true })).toBe(23);
+    expect(werte({ recurrence: "P2W", anchorDay: "", anchorDayManuell: true })).toBe(23);
+    expect(werte({ recurrence: "P1M", anchorDay: "18", anchorDayManuell: true })).toBe(18);
   });
 });
 
