@@ -50,8 +50,8 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
       keinBeleg: keinBelegSql(schema.documents),
-      /** Hinweis „angekündigter Abschlag“ der KI-Auslesung (#3398), für „Abschlag“ in der Betragsspalte */
-      angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents),
+      /** Hinweis „angekündigter Abschlag“ für „Abschlag“ in der Betragsspalte (#3398); wie „In Vorlage“ auch bei laufender Neuauslesung (#3386) */
+      angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents, true),
       supplierName: schema.documents.supplierName,
       invoiceNumber: schema.documents.invoiceNumber,
       documentDate: schema.documents.documentDate,
