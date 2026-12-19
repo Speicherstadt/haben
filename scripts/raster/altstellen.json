@@ -150,7 +150,7 @@
     "padding: 8px 10px 8px 0": 1
   },
   "apps/web/src/styles/auswertungen.css": {
-    "gap: 2px 12px": 2,
+    "gap: 2px 12px": 1,
     "gap: 6px": 1,
     "margin-left: 6px": 1,
     "margin-right: 6px": 1,
