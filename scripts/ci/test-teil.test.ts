@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { brauchtIsolation, gewichtFuer, parseTeilAngabe, verteileDateien } from "./test-teil.ts";
+import { brauchtIsolation, gewichteNachMessung, gewichtFuer, parseTeilAngabe, verteileDateien } from "./test-teil.ts";
 
 describe("Vitest-Teile nach Gewicht (scripts/ci/test-teil.ts)", () => {
   it("ordnet jede Datei genau einem Teil zu und balanciert schwere Dateien aus", () => {
@@ -48,5 +49,27 @@ describe("Vitest-Teile nach Gewicht (scripts/ci/test-teil.ts)", () => {
     expect(() => parseTeilAngabe("0/3")).toThrow();
     expect(() => parseTeilAngabe("4/3")).toThrow();
     expect(() => parseTeilAngabe("abc")).toThrow();
+  });
+
+  it("nimmt die gemessene Dauer und rechnet die Schätzung einer neuen Datei im Verhältnis der gemessenen um", () => {
+    const geschaetzt = [
+      { pfad: "a.test.ts", gewicht: 10 },
+      { pfad: "b.test.ts", gewicht: 30 },
+      { pfad: "neu.test.ts", gewicht: 20 },
+    ];
+    // Gemessen 4000 ms für geschätzt 40: 100 ms je Punkt der Schätzung
+    expect(gewichteNachMessung(geschaetzt, { "a.test.ts": 3000, "b.test.ts": 1000, "weg.test.ts": 9 })).toEqual([
+      { pfad: "a.test.ts", gewicht: 3000 },
+      { pfad: "b.test.ts", gewicht: 1000 },
+      { pfad: "neu.test.ts", gewicht: 2000 },
+    ]);
+    // Ohne Messung bleibt die Schätzung
+    expect(gewichteNachMessung(geschaetzt, {})).toEqual(geschaetzt);
+  });
+
+  it("kennt aus vitest-laufzeiten.json Pfade, wie `vitest list` sie nennt", () => {
+    const { dateien } = JSON.parse(readFileSync(new URL("./vitest-laufzeiten.json", import.meta.url), "utf8")) as { dateien: Record<string, number> };
+    expect(Object.keys(dateien).length).toBeGreaterThan(1000);
+    expect(dateien["scripts/ci/test-teil.test.ts"]).toBeTypeOf("number");
   });
 });

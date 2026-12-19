@@ -1,0 +1,188 @@
+/**
+ * Schneidet die Ende-zu-Ende-Tests nach den gemessenen Laufzeiten (e2e/laufzeiten.json, `bun scripts/ci/laufzeiten.ts`)
+ * in die Teile der CI (E2E_TEIL=<k>/<n>, Matrix in .github/workflows/ci.yml), statt sie von Hand zu verteilen. Jeder
+ * Job rechnet dasselbe aus denselben Zahlen.
+ *
+ * Wie Playwright einen Teil ausführt (playwright/lib/runner, createPhasesTask und Dispatcher): erst alle Projekte ohne
+ * Abhängigkeit, dann, wenn die alle fertig sind, die mit einer (Abschnitte nach ABZUG_AUS, „mit-daten“ nach
+ * „grundbestand“). In jeder Phase nimmt der nächste freie der vier Worker die nächste Testgruppe, in der Reihenfolge
+ * der Projekte in playwright.config.ts (reihenfolge) und darin der Dateien. Ein Durchlauf läuft nacheinander in einer
+ * Gruppe, die Dateien von „mit-daten“ verteilen sich je nach Datei. Vor dem ersten Test startet Playwright die Server
+ * des Teils nacheinander.
+ */
+import { readFileSync } from "node:fs";
+import { ABZUG_AUS, DURCHLAEUFE, type Durchlauf, MIT_DATEN, MIT_DATEN_DATEIEN, NACHTLAUF_TEILE, type NachtlaufTeil, type Projekt } from "./durchlaeufe.ts";
+
+export interface Messwert {
+  /** Summe der Testdauern in Sekunden */
+  arbeit: number;
+  /** Vom Beginn des ersten bis zum Ende des letzten Tests; bei Tests nacheinander so groß wie arbeit */
+  spanne: number;
+}
+
+export interface Laufzeiten {
+  projekte: Readonly<Record<string, Messwert>>;
+  mitDaten: Readonly<Record<string, Messwert>>;
+}
+
+export type Gruppe = (typeof MIT_DATEN)[number];
+
+export const WORKER = 4;
+/** Sekunden bis zum ersten Test: Playwright selbst, dazu je Server, gemessen an den CI-Teilen im Dezember 2026 */
+export const SERVERSTART = { basis: 10, jeServer: 3 };
+/** Budget eines Teils in Sekunden ab dem Start von Playwright (ci.yml, „Dauer des Teils“) */
+export const BUDGET_TEIL = 300;
+/** Für ein Projekt oder eine Datei ohne Messung, bis der nächste Stand der Laufzeiten sie kennt */
+const UNGEMESSEN = { projekt: { arbeit: 60, spanne: 60 }, datei: { arbeit: 30, spanne: 15 } } satisfies Record<string, Messwert>;
+/** Müssen in der Gruppe „mit-daten“ liegen: E2E_TEIL=barrierefreiheit-voll und docs:screenshots starten nur sie */
+const FEST_IN_MIT_DATEN = ["barrierefreiheit.spec.ts", "zz-doku-screenshots.spec.ts"];
+
+export function ladeLaufzeiten(): Laufzeiten {
+  return JSON.parse(readFileSync(new URL("./laufzeiten.json", import.meta.url), "utf8")) as Laufzeiten;
+}
+
+const messung = (laufzeiten: Laufzeiten, projekt: string) => laufzeiten.projekte[projekt] ?? UNGEMESSEN.projekt;
+const messungDatei = (laufzeiten: Laufzeiten, datei: string) => laufzeiten.mitDaten[datei] ?? UNGEMESSEN.datei;
+
+/** Teilt eine Messung in so viele gleich lange Stränge, wie Tests gleichzeitig liefen (höchstens WORKER) */
+export function straenge({ arbeit, spanne }: Messwert): number[] {
+  const anzahl = Math.max(1, Math.min(WORKER, Math.round(arbeit / Math.max(spanne, 0.1))));
+  return Array.from({ length: anzahl }, () => arbeit / anzahl);
+}
+
+/** Dauer einer Phase: jede Testgruppe der Reihe nach auf den Worker, der als erster frei wird */
+export function phasendauer(gruppen: readonly number[]): number {
+  const frei = new Array<number>(WORKER).fill(0);
+  for (const dauer of gruppen) {
+    const naechster = frei.indexOf(Math.min(...frei));
+    frei[naechster]! += dauer;
+  }
+  return Math.max(...frei);
+}
+
+const istGruppe = (projekt: string): projekt is Gruppe => (MIT_DATEN as readonly string[]).includes(projekt);
+const zweitePhase = (projekt: string) => istGruppe(projekt) || projekt in ABZUG_AUS;
+const mitServer = (projekt: string) => projekt in DURCHLAEUFE;
+
+/**
+ * Reihenfolge der Projekte in playwright.config.ts: das längste zuerst, damit es nicht als letztes beginnt und den Teil
+ * verlängert. Eine Gruppe von „mit-daten“ zählt mit ihrer längsten Datei.
+ */
+export function rang(laufzeiten: Laufzeiten, gruppen: Readonly<Record<Gruppe, readonly string[]>>, projekt: string): number {
+  if (istGruppe(projekt)) return -Math.max(0, ...gruppen[projekt].map((datei) => messungDatei(laufzeiten, datei).spanne));
+  return -messung(laufzeiten, projekt).spanne;
+}
+
+/** Geschätzte Sekunden eines Teils ab dem Start von Playwright */
+export function schaetzeTeil(laufzeiten: Laufzeiten, gruppen: Readonly<Record<Gruppe, readonly string[]>>, projekte: readonly string[]): number {
+  const geordnet = [...projekte].sort((a, b) => rang(laufzeiten, gruppen, a) - rang(laufzeiten, gruppen, b) || a.localeCompare(b));
+  const testgruppen = (projekt: string) =>
+    istGruppe(projekt) ? [...gruppen[projekt]].sort().flatMap((datei) => straenge(messungDatei(laufzeiten, datei))) : straenge(messung(laufzeiten, projekt));
+  const erste = geordnet.filter((projekt) => !zweitePhase(projekt)).flatMap(testgruppen);
+  const zweite = geordnet.filter(zweitePhase).flatMap(testgruppen);
+  const server = projekte.filter(mitServer).length + (projekte.some((projekt) => !mitServer(projekt)) ? 1 : 0);
+  return SERVERSTART.basis + SERVERSTART.jeServer * server + phasendauer(erste) + phasendauer(zweite);
+}
+
+/** Verteilt die Dateien von „mit-daten“ auf die Gruppen: die längste zuerst in die Gruppe, die dadurch am kürzesten bleibt */
+export function gruppiere(laufzeiten: Laufzeiten, dateien: readonly string[] = MIT_DATEN_DATEIEN): Record<Gruppe, string[]> {
+  const gruppen = Object.fromEntries(MIT_DATEN.map((gruppe) => [gruppe, [] as string[]])) as Record<Gruppe, string[]>;
+  for (const datei of FEST_IN_MIT_DATEN) if (dateien.includes(datei)) gruppen["mit-daten"].push(datei);
+  const dauer = (gruppe: Gruppe) => schaetzeTeil(laufzeiten, gruppen, ["grundbestand", gruppe]);
+  const offen = dateien
+    .filter((datei) => !FEST_IN_MIT_DATEN.includes(datei))
+    .sort((a, b) => messungDatei(laufzeiten, b).arbeit - messungDatei(laufzeiten, a).arbeit || a.localeCompare(b));
+  for (const datei of offen) {
+    let beste: { gruppe: Gruppe; sekunden: number } | undefined;
+    for (const gruppe of MIT_DATEN) {
+      gruppen[gruppe].push(datei);
+      const sekunden = dauer(gruppe);
+      gruppen[gruppe].pop();
+      if (!beste || sekunden < beste.sekunden) beste = { gruppe, sekunden };
+    }
+    gruppen[beste!.gruppe].push(datei);
+  }
+  return gruppen;
+}
+
+/** Die Projekte eines Teils: seine Einheiten, dazu der Durchlauf jedes Abschnitts, den der Teil nicht selbst hat */
+function mitQuellen(einheiten: readonly Projekt[]): Projekt[] {
+  const quellen = einheiten.flatMap((einheit) => {
+    const quelle = ABZUG_AUS[einheit as Durchlauf];
+    return quelle && !einheiten.includes(quelle) ? [quelle] : [];
+  });
+  return [...einheiten, ...new Set(quellen)];
+}
+
+/**
+ * Die Projekte je Teil. Jede Gruppe von „mit-daten“ bekommt einen eigenen Teil mit „grundbestand“; danach kommt jeder
+ * Durchlauf und „ohne-daten“, das längste zuerst, in den Teil, der dadurch am kürzesten bleibt. Ein Abschnitt bringt
+ * seinen Durchlauf mit, wenn der Teil ihn noch nicht hat: Der läuft dann in mehreren Teilen. Zuletzt wandern einzelne
+ * Einheiten aus dem längsten Teil in einen anderen oder tauschen mit einer dort, solange der längere der beiden kürzer
+ * wird; die erste Verteilung sieht nicht, dass eine spät gelegte Einheit ohne Abhängigkeit die Abschnitte im Teil warten lässt.
+ */
+export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzeiten()): { teile: Projekt[][]; gruppen: Record<Gruppe, string[]> } {
+  if (!Number.isInteger(anzahl) || anzahl < MIT_DATEN.length + 1) throw new Error(`Mindestens ${MIT_DATEN.length + 1} E2E-Teile, nicht ${anzahl}`);
+  const gruppen = gruppiere(laufzeiten);
+  const dauer = (einheiten: readonly Projekt[]) => schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
+  // Der Grundbestand legt auf dem gemeinsamen Hauptserver das Konto an, das „ohne-daten“ nicht haben darf
+  const erlaubt = (einheit: Projekt, einheiten: readonly Projekt[]) => !(einheit === "ohne-daten" && einheiten.includes("grundbestand"));
+  const fest = new Set<Projekt>(["grundbestand", ...MIT_DATEN]);
+
+  const teile: Projekt[][] = Array.from({ length: anzahl }, (_, index) => (index < MIT_DATEN.length ? ["grundbestand", MIT_DATEN[index]!] : []));
+  const offen: Projekt[] = [...(Object.keys(DURCHLAEUFE) as Durchlauf[]), "ohne-daten"];
+  offen.sort((a, b) => messung(laufzeiten, b).arbeit - messung(laufzeiten, a).arbeit || a.localeCompare(b));
+  for (const einheit of offen) {
+    let beste: { index: number; sekunden: number } | undefined;
+    teile.forEach((teil, index) => {
+      if (!erlaubt(einheit, teil)) return;
+      const sekunden = dauer([...teil, einheit]);
+      if (!beste || sekunden < beste.sekunden) beste = { index, sekunden };
+    });
+    teile[beste!.index]!.push(einheit);
+  }
+
+  const dauern = teile.map(dauer);
+  for (let runde = 0; runde < 1000; runde++) {
+    const laengster = dauern.indexOf(Math.max(...dauern));
+    const von = teile[laengster]!;
+    let besser: { nach: number; neuVon: Projekt[]; neuNach: Projekt[]; max: number } | undefined;
+    for (const einheit of von.filter((einheit) => !fest.has(einheit))) {
+      const ohne = von.filter((andere) => andere !== einheit);
+      teile.forEach((ziel, nach) => {
+        if (nach === laengster) return;
+        const kandidaten: [Projekt[], Projekt[]][] = [];
+        if (erlaubt(einheit, ziel)) kandidaten.push([ohne, [...ziel, einheit]]);
+        for (const tausch of ziel.filter((andere) => !fest.has(andere)))
+          if (erlaubt(einheit, ziel) && erlaubt(tausch, ohne))
+            kandidaten.push([
+              [...ohne, tausch],
+              [...ziel.filter((andere) => andere !== tausch), einheit],
+            ]);
+        for (const [neuVon, neuNach] of kandidaten) {
+          const max = Math.max(dauer(neuVon), dauer(neuNach));
+          if (max < dauern[laengster]! - 0.5 && (!besser || max < besser.max)) besser = { nach, neuVon, neuNach, max };
+        }
+      });
+    }
+    if (!besser) break;
+    teile[laengster] = besser.neuVon;
+    teile[besser.nach] = besser.neuNach;
+    dauern[laengster] = dauer(besser.neuVon);
+    dauern[besser.nach] = dauer(besser.neuNach);
+  }
+  return { teile: teile.map(mitQuellen), gruppen };
+}
+
+/** Projekte des Teils aus E2E_TEIL: `<k>/<n>` (der k-te von n zugeschnittenen) oder ein Name aus NACHTLAUF_TEILE; ohne Angabe alle */
+export function projekteFuerTeil(teil = process.env.E2E_TEIL): readonly Projekt[] | undefined {
+  if (!teil) return undefined;
+  const nummer = /^(\d+)\/(\d+)$/.exec(teil);
+  if (nummer) {
+    const [k, n] = [Number(nummer[1]), Number(nummer[2])];
+    if (k < 1 || k > n) throw new Error(`E2E_TEIL „${teil}“: Teil ${k} außerhalb von 1..${n}`);
+    return zuschneiden(n).teile[k - 1];
+  }
+  if (teil in NACHTLAUF_TEILE) return NACHTLAUF_TEILE[teil as NachtlaufTeil];
+  throw new Error(`E2E_TEIL „${teil}“ unbekannt, erlaubt: <k>/<n> oder ${Object.keys(NACHTLAUF_TEILE).join(", ")}`);
+}

@@ -23,12 +23,12 @@ import {
   type Projekt,
   portFuer,
   projekteAusAufruf,
-  projekteFuerTeil,
   mitAbhaengigkeiten,
   SEVDESK_PORT,
   STRIPE_PORT,
   VIVID_PORT,
 } from "./e2e/durchlaeufe.ts";
+import { gruppiere, ladeLaufzeiten, projekteFuerTeil, rang } from "./e2e/zuschnitt.ts";
 
 /**
  * Ende-zu-Ende-Tests gegen einen echten Server mit eigener, leerer Datenbank.
@@ -39,7 +39,7 @@ import {
  */
 const baseURL = `http://localhost:${portFuer()}`;
 const durchlaeufe = Object.keys(DURCHLAEUFE) as Durchlauf[];
-// Nur die Projekte und Server des CI-Teils aus E2E_TEIL (e2e/durchlaeufe.ts: TEILE); ohne Angabe alle
+// Nur die Projekte und Server des CI-Teils aus E2E_TEIL (e2e/zuschnitt.ts); ohne Angabe alle
 const imTeil = projekteFuerTeil();
 const gewaehlt = (projekt: Projekt) => !imTeil || imTeil.includes(projekt);
 
@@ -141,73 +141,16 @@ function webServer(durchlauf?: Durchlauf) {
   };
 }
 
-/** Dateien je Gruppe von „mit-daten“, nach den gemessenen CI-Zeiten auf drei ausgeglichene Gruppen verteilt */
-const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
-  "mit-daten": {
-    testMatch: [
-      "anmeldestatus.spec.ts",
-      "auswahl-dialog.spec.ts",
-      "bankverbindungen.spec.ts",
-      "barrierefreiheit.spec.ts",
-      "formularhinweise.spec.ts",
-      "bestaetigung.spec.ts",
-      "csp.spec.ts",
-      "dateiauswahl.spec.ts",
-      "einstellungen-export.spec.ts",
-      "handy-felder.spec.ts",
-      "karten-handy.spec.ts",
-      "listen-zeitraum.spec.ts",
-      "zz-doku-screenshots.spec.ts",
-    ],
-  },
-  "mit-daten-2": {
-    testMatch: [
-      "anmelden.spec.ts",
-      "befehlspalette.spec.ts",
-      "archiv-seitenansicht.spec.ts",
-      "belegvorschau.spec.ts",
-      "bwa.spec.ts",
-      "datumsfelder.spec.ts",
-      "firmenname.spec.ts",
-      "gestaltung.spec.ts",
-      "ankerziele.spec.ts",
-      "kopfzeile.spec.ts",
-      "liquiditaet.spec.ts",
-      "rechtsform.spec.ts",
-      "status-anordnung.spec.ts",
-      "vorschau.spec.ts",
-      "zahlungsziel-vorlagen.spec.ts",
-      "serie-abschnitte.spec.ts",
-    ],
-  },
-  "mit-daten-3": {
-    testMatch: [
-      "auswahl-blatt.spec.ts",
-      "bank-sortierung.spec.ts",
-      "basiszinssatz.spec.ts",
-      "beleg-wort.spec.ts",
-      "knopfreihenfolge.spec.ts",
-      "fundstellen.spec.ts",
-      "layouts.spec.ts",
-      "nav-einfahrbar.spec.ts",
-      "platzhalter.spec.ts",
-      "seiten.spec.ts",
-      "seitenansicht.spec.ts",
-      "seitenwechsel.spec.ts",
-      "steuerberatung.spec.ts",
-      "theme-picker.spec.ts",
-      "verfahrensdokumentation.spec.ts",
-      "webhooks.spec.ts",
-    ],
-  },
-};
+// Die Dateien von „mit-daten“ nach gemessener Dauer auf die Gruppen verteilt (e2e/zuschnitt.ts, e2e/laufzeiten.json)
+const laufzeiten = ladeLaufzeiten();
+const gruppen = gruppiere(laufzeiten);
 
 const projekte = [
   // Legt über die Server-Module in Sekunden an, was „mit-daten“ liest, und speichert die Sitzung (e2e/grundbestand)
   { name: "grundbestand", testMatch: "grundbestand.setup.ts", use: chromium },
   // Lesen, was „grundbestand“ angelegt hat, mit dessen Sitzung (e2e/daten.ts). Drei Gruppen ähnlicher Dauer für drei
-  // CI-Teile (TEILE); Playwright startet „grundbestand“ auch mit, wenn nur eine dieser Dateien laufen soll
-  ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["grundbestand"], use: chromium })),
+  // CI-Teile; Playwright startet „grundbestand“ auch mit, wenn nur eine dieser Dateien laufen soll
+  ...MIT_DATEN.map((name) => ({ name, testMatch: gruppen[name], dependencies: ["grundbestand"], use: chromium })),
   // Das Blatt am Handy auch in WebKit, der Engine von Safari am iPhone (Tastatur über visualViewport, Fokus, Top Layer);
   // läuft im Nacht- und Release-Workflow (ci-voll.yml) sowie im PR bei passenden Änderungen (e2e-webkit)
   { name: "handy-webkit", testMatch: "auswahl-blatt.spec.ts", grep: /Handy:/, dependencies: ["grundbestand"], use: { ...devices["iPhone 13"] } },
@@ -240,7 +183,10 @@ const projekte = [
     ],
     use: chromium,
   },
-].filter((projekt) => gewaehlt(projekt.name as Projekt));
+]
+  .filter((projekt) => gewaehlt(projekt.name as Projekt))
+  // Playwright verteilt die Testgruppen einer Phase in dieser Reihenfolge auf die Worker: das längste Projekt zuerst
+  .sort((a, b) => rang(laufzeiten, gruppen, a.name) - rang(laufzeiten, gruppen, b.name));
 
 // Server nur für die Projekte aus `--project` und ihre Abhängigkeiten; ohne `--project` für alle des Teils. Die Worker
 // laden die Konfiguration ohne `--project`, starten aber keine Server
