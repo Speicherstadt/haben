@@ -1,5 +1,5 @@
 {
-  "quelle": "CI-Läufe 50453544440, 50397381070 (https://github.com/Speicherstadt/haben/actions); rechnungen-abrechnung, -speichern und -editor anteilig nach den Tests des früheren rechnungen-abrechnung in 50453544440; ablauf und seine Abschnitte sowie gestaltung-* (früher gestaltung.spec.ts in mit-daten) anteilig nach den Tests eines lokalen Laufs",
+  "quelle": "CI-Läufe 50453544440, 50397381070 (https://github.com/Speicherstadt/haben/actions); rechnungen-abrechnung, -speichern und -editor anteilig nach den Tests des früheren rechnungen-abrechnung in 50453544440; ablauf und seine Abschnitte sowie gestaltung-* (früher gestaltung.spec.ts in mit-daten) anteilig nach den Tests eines lokalen Laufs; gmbh, gmbh-geschaeftsbrief und gmbh-abschluss nach einem lokalen Lauf",
   "projekte": {
     "ablage": { "arbeit": 81.3, "spanne": 81.6 },
     "ablauf": { "arbeit": 77.4, "spanne": 80.8 },
@@ -47,8 +47,9 @@
     "gestaltung-fusszeile": { "arbeit": 69.4, "spanne": 69.5 },
     "gestaltung-schrift": { "arbeit": 46.2, "spanne": 46.3 },
     "gewinnermittlung": { "arbeit": 20.3, "spanne": 20.3 },
-    "gmbh": { "arbeit": 19.7, "spanne": 18.2 },
-    "gmbh-buchhaltung": { "arbeit": 98.5, "spanne": 99 },
+    "gmbh": { "arbeit": 48.6, "spanne": 47.8 },
+    "gmbh-abschluss": { "arbeit": 49.0, "spanne": 50.6 },
+    "gmbh-geschaeftsbrief": { "arbeit": 35.0, "spanne": 36.3 },
     "gmbh-lohn": { "arbeit": 68.5, "spanne": 68.7 },
     "grundbestand": { "arbeit": 3, "spanne": 3 },
     "ki-warteschlange": { "arbeit": 30.2, "spanne": 30.6 },
