@@ -1,4 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ABZUG_AUS,
@@ -206,8 +208,14 @@ function gleichzeitig(server: ReturnType<typeof webServer>[]) {
   const [erster, ...weitere] = server;
   if (!erster) return [];
   const datenbanken = server.map(({ env }) => ({ DATABASE_URL: env.DATABASE_URL, MIGRATION_DATABASE_URL: env.MIGRATION_DATABASE_URL }));
-  // Nur was ein Server anders braucht als dieser Aufruf: alle Umgebungen ganz wären für eine Variable zu groß
-  const eigene = server.map(({ env }) => Object.fromEntries(Object.entries(env).filter(([name, wert]) => process.env[name] !== wert)));
+  // Nur die Variablen, die bei einem Server vom Aufruf abweichen, die aber für jeden: alle Umgebungen ganz wären für eine
+  // Variable zu groß, und server-gleichzeitig.ts nimmt diese Namen aus dem Aufruf heraus
+  const umgebungen = server.map(({ env }): Record<string, string> => env);
+  const namen = new Set(umgebungen.flatMap((env) => Object.keys(env).filter((name) => process.env[name] !== env[name])));
+  const eigene = umgebungen.map((env) => Object.fromEntries(Object.entries(env).filter(([name]) => namen.has(name))));
+  // server-gleichzeitig.ts schreibt seine Prozessnummer hierher, server-warten.ts merkt daran, wenn es endet
+  // (nicht in test-results: das leert Playwright beim Start)
+  const pid = { E2E_SERVER_PID: join(tmpdir(), `haben-e2e-server-${portFuer()}.pid`) };
   return [
     {
       ...erster,
@@ -215,12 +223,13 @@ function gleichzeitig(server: ReturnType<typeof webServer>[]) {
       // Das Zeitlimit gilt bis zur ersten Antwort, also auch für das Vorbereiten: ein lokaler Volllauf mit allen
       // Durchläufen brauchte dafür über 150 s
       timeout: erster.timeout + datenbanken.length * 5_000,
-      env: { ...erster.env, E2E_VORBEREITEN: JSON.stringify(datenbanken), E2E_SERVER: JSON.stringify(eigene) },
+      env: { ...erster.env, ...pid, E2E_VORBEREITEN: JSON.stringify(datenbanken), E2E_SERVER: JSON.stringify(eigene) },
     },
     ...weitere.map((eintrag) => ({
       ...eintrag,
-      command: `bun -e "setInterval(() => {}, 1 << 30)"`,
+      command: "bun e2e/server-warten.ts",
       reuseExistingServer: true,
+      env: { ...eintrag.env, ...pid },
       timeout: erster.timeout + datenbanken.length * 5_000,
     })),
   ];

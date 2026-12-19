@@ -311,10 +311,13 @@ describe("Webserver aus playwright.config.ts", () => {
         server.map((umgebung) => umgebung[name]),
         name,
       ).toEqual(alle.map((eintrag) => eintrag?.env?.[name]));
+    // Die übrigen warten auf ihren Server und merken an der Prozessnummer des ersten, wenn er abstürzt
     for (const eintrag of weitere) {
-      expect(eintrag.command).not.toContain("start-server");
+      expect(eintrag.command).toBe("bun e2e/server-warten.ts");
       expect(eintrag.reuseExistingServer).toBe(true);
+      expect(eintrag.env?.E2E_SERVER_PID).toBe(erster?.env?.E2E_SERVER_PID);
     }
+    expect(erster?.env?.E2E_SERVER_PID).toBeTruthy();
     // Das Zeitlimit des ersten deckt auch das Vorbereiten aller Datenbanken
     expect(erster?.timeout).toBe(180_000 + datenbanken.length * 5_000);
   });

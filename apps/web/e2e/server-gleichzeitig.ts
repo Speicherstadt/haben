@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 
 /**
@@ -7,32 +8,42 @@ import { connect } from "node:net";
  * in `webServer` ruft dieses Skript auf (playwright.config.ts), die übrigen warten nur, bis ihr Server antwortet.
  *
  * E2E_SERVER: je Server die Variablen, die er anders braucht als der Aufruf von Playwright. Endet ein Server, beendet das
- * Skript alle und endet mit Fehler: Playwright bricht den Lauf dann ab, statt auf eine Adresse zu warten, die nie antwortet.
+ * Skript alle und endet mit Fehler. Solange der erste Eintrag wartet, bricht Playwright dann ab; danach merken es die
+ * Einträge, die noch auf ihren Server warten (server-warten.ts), an der Prozessnummer in E2E_SERVER_PID.
  */
 
 const server = JSON.parse(process.env.E2E_SERVER ?? "[]") as Record<string, string>[];
 // Die Variablen eines Servers dürfen keinem anderen bleiben, auch wenn sie in diesem Aufruf stehen (die des ersten)
 const eigene = new Set(server.flatMap((umgebung) => Object.keys(umgebung)));
-const gemeinsam = Object.fromEntries(Object.entries(process.env).filter(([name]) => !eigene.has(name) && name !== "E2E_SERVER"));
+const gemeinsam = Object.fromEntries(Object.entries(process.env).filter(([name]) => !eigene.has(name) && name !== "E2E_SERVER" && name !== "E2E_SERVER_PID"));
 
 // Antwortet auf einem Port schon ein alter Prozess, nähme ihn der Eintrag des Servers in `webServer` (reuseExistingServer),
 // und der Entwicklungsserver von Vite wiche auf einen anderen Port aus: deshalb vorher abbrechen
-const belegt = await Promise.all(server.map(({ PORT }) => (PORT ? portBelegt(Number(PORT)) : false)));
+// Playwright fragt localhost, das je nach System 127.0.0.1 oder ::1 ist
+const belegt = await Promise.all(
+  server.map(async ({ PORT }) => PORT !== undefined && (await Promise.all(["127.0.0.1", "::1"].map((host) => portBelegt(Number(PORT), host)))).some(Boolean)),
+);
 const alte = server.filter((_, index) => belegt[index]).map(({ PORT }) => PORT);
 if (alte.length > 0) {
   console.error(`Auf Port ${alte.join(", ")} läuft schon ein Server, etwa aus einem abgebrochenen Lauf; erst beenden.`);
   process.exit(1);
 }
 
-function portBelegt(port: number): Promise<boolean> {
+function portBelegt(port: number, host: string): Promise<boolean> {
   return new Promise((ergebnis) => {
-    const verbindung = connect({ port, host: "127.0.0.1" });
+    const verbindung = connect({ port, host });
     verbindung.once("connect", () => {
       verbindung.destroy();
       ergebnis(true);
     });
     verbindung.once("error", () => ergebnis(false));
   });
+}
+
+const pidDatei = process.env.E2E_SERVER_PID;
+if (pidDatei) {
+  writeFileSync(pidDatei, String(process.pid));
+  process.on("exit", () => rmSync(pidDatei, { force: true }));
 }
 
 const kinder = server.map((umgebung) => spawn("bun", ["e2e/start-server.ts"], { stdio: "inherit", env: { ...gemeinsam, ...umgebung } }));
