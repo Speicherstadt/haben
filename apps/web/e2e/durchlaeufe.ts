@@ -123,6 +123,12 @@ export const DURCHLAEUFE = {
   "ablauf-umzug": 86,
   "ablauf-dauerbeleg": 87,
   "ablauf-kette": 88,
+  // Gestaltung der Belege (#113), nach Thema geteilt: Die Tests einer Datei laufen nacheinander, weil sie dasselbe
+  // Standardprofil ändern; mit eigener Firma laufen die Dateien nebeneinander (e2e/gestaltung.ts)
+  "gestaltung-farbe": 89,
+  "gestaltung-schrift": 90,
+  "gestaltung-fusszeile": 91,
+  "gestaltung-briefpapier": 92,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -196,7 +202,6 @@ export const MIT_DATEN_DATEIEN = [
   "firmenname.spec.ts",
   "formularhinweise.spec.ts",
   "fundstellen.spec.ts",
-  "gestaltung.spec.ts",
   "handy-felder.spec.ts",
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
