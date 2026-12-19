@@ -99,8 +99,25 @@ function SerienZeilen({ serie, today }: { serie: Serie<Frist>; today: string }) 
   );
 }
 
-/** Ein Abschnitt der Tabelle; lange kürzt er wie `TrimmedList`, das keine Tabellen kann (DESIGN.md › Aufklappen) */
-function Abschnitt({ titel, fristen, today, leer, dringend }: { titel: string; fristen: Frist[]; today: string; leer?: string; dringend?: boolean }) {
+/**
+ * Ein Abschnitt der Tabelle; mit `kurz` kürzt er lange wie `TrimmedList`, das keine Tabellen kann (DESIGN.md › Aufklappen).
+ * Nur „Später“ kürzt: Was überfällig oder bald fällig ist, steht ohne Klick da
+ */
+function Abschnitt({
+  titel,
+  fristen,
+  today,
+  leer,
+  dringend,
+  kurz,
+}: {
+  titel: string;
+  fristen: Frist[];
+  today: string;
+  leer?: string;
+  dringend?: boolean;
+  kurz?: boolean;
+}) {
   const [alle, setAlle] = useState(false);
   const id = useId();
   if (fristen.length === 0 && !leer) return null;
@@ -108,7 +125,7 @@ function Abschnitt({ titel, fristen, today, leer, dringend }: { titel: string; f
   const zeilen = (dringend ? fristen : fristenSerien(fristen)).map((z: Frist | Serie<Frist>) =>
     "fristen" in z ? <SerienZeilen key={z.titel} serie={z} today={today} /> : <FristZeile key={z.id} frist={z} today={today} />,
   );
-  const vorn = shownAtFirst(zeilen.length);
+  const vorn = kurz ? shownAtFirst(zeilen.length) : zeilen.length;
   return (
     <tbody aria-labelledby={id} className={dringend ? "ist-dringend" : undefined}>
       <tr className="fristen-abschnitt">
@@ -161,7 +178,7 @@ export function OffeneFristen({ fristen, today }: { fristen: Frist[]; today: str
           today={today}
           leer="In den nächsten 30 Tagen ist nichts fällig."
         />
-        <Abschnitt titel="Später" fristen={offen.filter((f) => !bald(f))} today={today} />
+        <Abschnitt titel="Später" fristen={offen.filter((f) => !bald(f))} today={today} kurz />
       </table>
     </section>
   );
