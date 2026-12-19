@@ -343,7 +343,7 @@ Die CI verteilt Vitest-Dateien und E2E-Projekte nach ihrer Dauer in grünen Läu
 - Neu messen lohnt, wenn Teile auseinanderlaufen (die Zusammenfassung des Jobs zeigt die Dauer jedes Teils) oder viele Tests dazugekommen sind; eine Datei oder ein Projekt ohne Messung bekommt bis dahin eine Schätzung.
 - Vitest-Teil 1 bekommt weniger Dateien, weil er vorher noch die PDF-Funktionen ohne Poppler prüft.
 
-Die E2E-Jobs der CI laufen im Image `ghcr.io/speicherstadt/haben-ci` (`.github/ci-image/Containerfile`: Playwright-Image mit Chromium, dazu Bun und `psql`). Der Tag besteht aus der Playwright-Version und einem Hash über Containerfile und Bun-Version (`.github/ci-image/tag.sh`). Der Workflow `ci-image.yml` baut es nach einer Änderung daran auf `main` oder von Hand; bis dahin, also auch im Pull Request, der Playwright oder Bun hebt, laufen die Jobs ohne Container und holen Browser und Pakete selbst.
+Die E2E-Jobs der CI mit Chromium laufen im Image `ghcr.io/speicherstadt/haben-ci` (`.github/ci-image/Containerfile`: Ubuntu mit Chromium samt Systembibliotheken, Bun und `psql`); die mit WebKit laufen ohne Container. Der Tag besteht aus der Playwright-Version und einem Hash über Containerfile und Bun-Version (`.github/ci-image/tag.sh`). Der Workflow `ci-image.yml` baut es nach einer Änderung daran auf `main` oder von Hand; bis dahin, also auch im Pull Request, der Playwright oder Bun hebt, laufen die Jobs ohne Container und holen Browser und Pakete selbst.
 
 ### Bilder für README und Doku
 

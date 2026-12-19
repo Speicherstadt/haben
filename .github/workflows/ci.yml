@@ -448,13 +448,13 @@ jobs:
   # Auswahlblatt am iPhone (WebKit): im Pull Request nur bei Änderungen an OptionSheet, styles.css oder der Spec;
   # nachts und vor jedem Release läuft es zusätzlich in ci-voll.yml
   e2e-webkit:
-    needs: [changes, ci-image]
+    needs: [changes]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && needs.changes.outputs.webkit != 'false' }}
     runs-on: ubuntu-latest
-    container: ${{ needs.ci-image.outputs.image }}
     env:
-      DB_HOST: ${{ needs.ci-image.outputs.image != '' && 'postgres' || 'localhost' }}
-      CI_IMAGE: ${{ needs.ci-image.outputs.image }}
+      # Ohne Container: Das CI-Image hat nur Chromium, WebKit kommt aus dem Cache der Browser
+      DB_HOST: localhost
+      CI_IMAGE: ""
     services:
       postgres:
         image: postgres:19
