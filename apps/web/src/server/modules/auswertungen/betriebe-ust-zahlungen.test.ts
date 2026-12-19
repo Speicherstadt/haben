@@ -313,6 +313,20 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     expect(summe(r)).toBe(await euerSaldo(2026));
   });
 
+  it("Aufhebung im Folgejahr einer Zahlung ohne Bezug: die Aufhebung zählt im Jahr ihres Tages; Σ je Betrieb = Saldo der gemeinsamen EÜR", async () => {
+    await reset("SKR03", "soll");
+    // Dezember 2025 ohne Bezug zugeordnet, am 20. Januar 2026 aufgehoben (Gegenzeile mit eigenem Tag, #782)
+    await bank.allocate(actor, { kind: "ustVorauszahlung", transactionId: await umsatz("2025-12-15", -12_345), amount: -12_345 });
+    const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
+    await bank.reverseAllocation(actor, zuordnung!.id, "2026-01-20");
+    // Gemeinsame EÜR 2026: die Aufhebung mindert die Zeile gezahlt um 123,45 € (#651), Saldo −123,45 €
+    expect(await euerSaldo(2026)).toBe(-12_345);
+    const r = await ergebnis(2026);
+    expect(r.saldo).toBe(-12_345);
+    expect(summe(r)).toBe(-12_345);
+    expect(zeile(r, "Beratung")).toEqual({ gezahlt: -123.45, erstattet: 0 });
+  });
+
   it("Schalter aus: keine Auswertung; EÜR, Voranmeldung und DATEV-Export sind mit und ohne Betriebe auf denselben Daten gleich", async () => {
     await reset("SKR03", "soll");
     await rechnung("2026-01-10", 100_000, "BER");
