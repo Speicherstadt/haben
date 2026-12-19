@@ -335,7 +335,12 @@ In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie sei
 
 ### Laufzeiten der Tests
 
-Die CI verteilt Vitest-Dateien und E2E-Projekte nach ihrer Dauer in grünen Läufen: `scripts/ci/vitest-laufzeiten.json` und `apps/web/e2e/laufzeiten.json`. `bun scripts/ci/laufzeiten.ts` liest sie mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu, `bun scripts/ci/laufzeiten.ts <run-id> …` aus bestimmten; je Test zählt der langsamste Lauf, weil dieselben Tests je nach Runner und Nachbarn im Teil bis zum Anderthalbfachen brauchen. Vitest-Teil 1 bekommt weniger Dateien, weil er vorher noch die PDF-Funktionen ohne Poppler prüft. Kein E2E-Teil wird kürzer als die längste Einheit allein: Die Tests eines Abschnitts laufen nacheinander, `rechnungen-kontakte` nach seinem Durchlauf braucht rund 350 s; darunter hilft nur, ihn zu teilen. Neu messen lohnt, wenn Teile auseinanderlaufen (die Zusammenfassung des Jobs zeigt die Dauer jedes Teils) oder viele Tests dazugekommen sind; eine Datei oder ein Projekt ohne Messung bekommt bis dahin eine Schätzung.
+Die CI verteilt Vitest-Dateien und E2E-Projekte nach ihrer Dauer in grünen Läufen: `scripts/ci/vitest-laufzeiten.json` und `apps/web/e2e/laufzeiten.json`.
+
+- `bun scripts/ci/laufzeiten.ts` liest sie mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu, `bun scripts/ci/laufzeiten.ts <run-id> …` aus bestimmten. Je Test zählt der langsamste Lauf: Dieselben Tests brauchen je nach Runner und Nachbarn im Teil bis zum Anderthalbfachen.
+- Neu messen lohnt, wenn Teile auseinanderlaufen (die Zusammenfassung des Jobs zeigt die Dauer jedes Teils) oder viele Tests dazugekommen sind; eine Datei oder ein Projekt ohne Messung bekommt bis dahin eine Schätzung.
+- Vitest-Teil 1 bekommt weniger Dateien, weil er vorher noch die PDF-Funktionen ohne Poppler prüft.
+- Kein E2E-Teil wird kürzer als die längste Einheit allein: Die Tests eines Abschnitts laufen nacheinander, `rechnungen-kontakte` nach seinem Durchlauf braucht rund 350 s. Darunter hilft nur, den Abschnitt zu teilen.
 
 Die E2E-Jobs der CI laufen im Image `ghcr.io/speicherstadt/haben-ci` (`.github/ci-image/Containerfile`: Playwright-Image mit Chromium, dazu Bun und `psql`). Der Tag besteht aus der Playwright-Version und einem Hash über Containerfile und Bun-Version (`.github/ci-image/tag.sh`). Der Workflow `ci-image.yml` baut es nach einer Änderung daran auf `main` oder von Hand; bis dahin, also auch im Pull Request, der Playwright oder Bun hebt, laufen die Jobs ohne Container und holen Browser und Pakete selbst.
 
