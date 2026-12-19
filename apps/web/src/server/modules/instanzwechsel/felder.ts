@@ -178,6 +178,7 @@ export const FELDER = {
       "kundennummer",
       "isCustomer",
       "isSupplier",
+      "isSammelkontakt",
       "lieferantennummer",
       "name",
       "adresszusatz",
@@ -197,6 +198,8 @@ export const FELDER = {
       "skonto",
       "lieferanschriften",
       "language",
+      "taxTreatment",
+      "taxExemption",
       // Herkunft aus einem Umzug: Holt die neue Instanz das Archiv aus demselben Programm, findet sie den Kontakt wieder
       "lexofficeId",
       "sevdeskId",

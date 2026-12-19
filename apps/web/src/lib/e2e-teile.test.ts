@@ -44,6 +44,14 @@ describe("E2E-Teile", () => {
     expect(new Set(ports).size).toBe(ports.length);
   });
 
+  it("gibt jedem Durchlauf und jedem eigenen Server einen eigenen Port", () => {
+    // langsame-anfrage und beenden lagen auf den Ports von moco-import und gbr; im selben Teil fragten sie den falschen Server
+    const eigene = Object.entries(durchlaeufe).flatMap(([name, port]) => (name.endsWith("_PORT") && typeof port === "number" ? [port - durchlaeufe.PORT] : []));
+    const abstaende = [...Object.values(DURCHLAEUFE), ...eigene];
+    expect(abstaende.filter((abstand, i) => abstaende.indexOf(abstand) !== i)).toEqual([]);
+    expect(eigene).toEqual(expect.arrayContaining([durchlaeufe.LANGSAME_ANFRAGE_PORT - durchlaeufe.PORT, durchlaeufe.BEENDEN_PORT - durchlaeufe.PORT]));
+  });
+
   it("belegt über E2E_PORT nicht mehr Ports, als Skill checks parallelen Agenten zuteilt", () => {
     // Agenten nehmen je ein Hundert ab 4100 und verlassen sich auf die Zahl im Skill: Ein Port darüber trifft den nächsten
     const skill = readFileSync(new URL("../../../../.agents/skills/checks/SKILL.md", import.meta.url), "utf8");

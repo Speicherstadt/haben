@@ -103,13 +103,13 @@ export const DURCHLAEUFE = {
   "rechnungen-positionen": 73,
   // Mehrere Betriebe eines Einzelunternehmers (#484): Rechtsform und Betriebe sind ab der ersten Buchung Sache der Firma, deshalb eigene Firma
   betriebe: 74,
-  // Abschnitte aus belege-steuern-belege, belege-steuern-bank, rechnungen-angebote und gmbh (das nur noch einrichtet),
+  // Abschnitte aus belege-steuern-belege, belege-steuern-bank, rechnungen-angebote und gmbh,
   // damit keiner allein seinen Teil bestimmt (e2e/dauern.ts)
   "belege-steuern-positionen": 75,
   "belege-steuern-vorsteuer": 76,
   "belege-steuern-anlagen": 77,
   "rechnungen-abrechnung": 78,
-  "gmbh-buchhaltung": 79,
+  "gmbh-geschaeftsbrief": 79,
   "gmbh-lohn": 80,
   "belege-steuern-fremdwaehrung": 81,
   // Rechnung mit Umsatzsteuer nach dem Wechsel zum Kleinunternehmer (#2938): einschalten geht nur in einer eigenen Firma ohne Buchung
@@ -123,6 +123,14 @@ export const DURCHLAEUFE = {
   "ablauf-umzug": 86,
   "ablauf-dauerbeleg": 87,
   "ablauf-kette": 88,
+  // Gestaltung der Belege (#113), nach Thema geteilt: Die Tests einer Datei laufen nacheinander, weil sie dasselbe
+  // Standardprofil ändern; mit eigener Firma laufen die Dateien nebeneinander (e2e/gestaltung.ts)
+  "gestaltung-farbe": 89,
+  "gestaltung-schrift": 90,
+  "gestaltung-fusszeile": 91,
+  "gestaltung-briefpapier": 92,
+  // Abschnitt von gmbh wie gmbh-geschaeftsbrief; 93 und 94 gehören langsame-anfrage und beenden
+  "gmbh-abschluss": 95,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -151,7 +159,8 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-abrechnung": "rechnungen",
   "rechnungen-speichern": "rechnungen",
   "rechnungen-editor": "rechnungen",
-  "gmbh-buchhaltung": "gmbh",
+  "gmbh-geschaeftsbrief": "gmbh",
+  "gmbh-abschluss": "gmbh",
   "gmbh-lohn": "gmbh",
   "ablauf-umzug": "ablauf",
   "ablauf-dauerbeleg": "ablauf",
@@ -196,10 +205,10 @@ export const MIT_DATEN_DATEIEN = [
   "firmenname.spec.ts",
   "formularhinweise.spec.ts",
   "fundstellen.spec.ts",
-  "gestaltung.spec.ts",
   "handy-felder.spec.ts",
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
+  "kontakt-umsatzsteuer.spec.ts",
   "kopfzeile.spec.ts",
   "layouts.spec.ts",
   "liquiditaet.spec.ts",
@@ -274,7 +283,13 @@ export function mitAbhaengigkeiten(projekte: readonly { name: string; dependenci
   return gewaehlt;
 }
 
-/** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts; + 7 und + 8 belegen langsame-anfrage und beenden */
+/** Der Server mit langsamer Datenbank in langsame-anfrage.spec.ts */
+export const LANGSAME_ANFRAGE_PORT = PORT + 93;
+
+/** Der Server, den beenden.spec.ts beendet */
+export const BEENDEN_PORT = PORT + 94;
+
+/** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts */
 export const ENABLE_BANKING_PORT = PORT + 9;
 
 /** Nachgebaute FinTS-Bank in fints-abruf.spec.ts (@haben/import/fints-testbank) */
