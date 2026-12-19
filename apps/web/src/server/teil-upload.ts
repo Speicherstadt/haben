@@ -36,8 +36,10 @@ export async function uploadBeginnen(userId: string, eingabe: unknown): Promise<
   return id;
 }
 
+type Upload = Meta & { id: string };
+
 /** Der Upload des Kontos; einen fremden behandelt es wie einen unbekannten */
-async function uploadLesen(userId: string, id: unknown): Promise<Meta & { id: string }> {
+async function uploadLesen(userId: string, id: unknown): Promise<Upload> {
   const gueltig = z.uuid().safeParse(id);
   const meta = gueltig.success
     ? await teilAblage()
@@ -75,15 +77,43 @@ export async function teilAnhaengen(userId: string, id: unknown, teil: { offset:
   }
 }
 
+/** Eine Datei aus dem Formular, wie `File` sie beschreibt; ihren Inhalt liest erst `arrayBuffer` */
+export type FormDatei = Pick<File, "name" | "size" | "type" | "arrayBuffer">;
+
+/** Anfang des Textes, der im Formular statt einer zurückgestellten Datei steht; was er meint, weiß nur `zurueckgestellt` */
+const PLATZHALTER = "haben-zurueckgestellt-";
+
+/** Je Formular die Dateien, die erst die Funktion liest, unter ihrem Platzhalter im Formular */
+const zurueckgestellt = new WeakMap<FormData, Map<string, FormDatei>>();
+
+/** Die fertige Datei, nach Größe und SHA-256 geprüft. Ohne Schlüssel liest sie von der Platte, mit liegt sie entschlüsselt im Speicher. */
+async function fertigeDatei(upload: Upload): Promise<File> {
+  const datei = await teilAblage().datei(upload.id);
+  if (datei.size !== upload.size) throw new UserError(`${upload.name}: nicht vollständig angekommen. Bitte erneut hochladen.`);
+  const hash = createHash("sha256");
+  for await (const teil of datei.stream()) hash.update(teil);
+  if (hash.digest("hex") !== upload.sha256) throw new UserError(`${upload.name}: Prüfsumme der Datei passt nicht. Bitte erneut hochladen.`);
+  return new File([datei], upload.name, { type: upload.type });
+}
+
 /**
- * Setzt in `form` für jeden Verweis auf einen Upload die fertige Datei ein, unter demselben Namen und an derselben
- * Stelle, und gibt die IDs zurück. Fehler gehen als Meldung für den Browser hinaus: Die Middleware läuft vor `authMiddleware`,
- * die sonst übersetzt (middleware.ts).
+ * Prüft jeden Verweis auf einen Upload in `form`, einen nach dem anderen, und gibt die IDs zurück. Einen einzelnen
+ * Verweis ersetzt es durch die geprüfte Datei, unter demselben Namen und in derselben Reihenfolge im Feld; nur Felder
+ * mit einem Verweis schreibt es neu, weil jedes `delete` das ganze Formular durchläuft. Hat das Formular mehrere,
+ * gleich in welchen Feldern, steht statt jeder ein Platzhalter: Mit STORAGE_ENCRYPTION_KEY lägen die Dateien sonst alle
+ * zugleich entschlüsselt im Speicher. Die Funktion liest sie mit `formDateien` nacheinander.
+ * Fehler gehen als Meldung für den Browser hinaus: Die Middleware läuft vor `authMiddleware`, die sonst übersetzt
+ * (middleware.ts).
  */
 export async function verweiseAufloesen(userId: string, form: FormData): Promise<string[]> {
-  const eintraege = [...form.entries()];
+  const verweise = [...form.entries()].filter(([, wert]) => verweisId(wert) !== null);
+  // Wie im Browser, der mehrere Dateien alle als Verweis schickt (grosseDateienAuslagern)
+  const zurueckstellen = verweise.length > 1;
+  const felder = new Set(verweise.map(([name]) => name));
+  const eintraege = [...form.entries()].filter(([name]) => felder.has(name));
   const ids: string[] = [];
   const neu: [string, FormDataEntryValue][] = [];
+  const dateien = new Map<string, FormDatei>();
   try {
     for (const [name, wert] of eintraege) {
       const id = verweisId(wert);
@@ -92,22 +122,44 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
         continue;
       }
       const upload = await uploadLesen(userId, id);
-      const datei = await teilAblage().datei(upload.id);
-      if (datei.size !== upload.size) throw new UserError(`${upload.name}: nicht vollständig angekommen. Bitte erneut hochladen.`);
-      const hash = createHash("sha256");
-      for await (const teil of datei.stream()) hash.update(teil);
-      if (hash.digest("hex") !== upload.sha256) throw new UserError(`${upload.name}: Prüfsumme der Datei passt nicht. Bitte erneut hochladen.`);
-      // Als File weitergeben: Die Fachfunktion prüft erst ihre Grenzen und liest dann nur die benötigten Dateien. Ohne
-      // Schlüssel liest sie von der Platte, mit liegt die Datei schon entschlüsselt im Speicher (teil-upload-ablage.ts).
-      neu.push([name, new File([datei], upload.name, { type: upload.type })]);
+      const datei = await fertigeDatei(upload);
       ids.push(upload.id);
+      if (!zurueckstellen) {
+        neu.push([name, datei]);
+        continue;
+      }
+      const text = PLATZHALTER + upload.id;
+      // Jedes Lesen prüft und entschlüsselt neu, damit nichts davon am Formular hängen bleibt
+      dateien.set(text, {
+        name: upload.name,
+        size: upload.size,
+        type: upload.type,
+        arrayBuffer: async () => (await fertigeDatei(upload)).arrayBuffer(),
+      });
+      neu.push([name, text]);
     }
   } catch (error) {
     throw clientError(error instanceof UserError ? error.message : reportInternalError("Upload in Teilen einsetzen", error));
   }
-  for (const name of new Set(eintraege.map(([name]) => name))) form.delete(name);
+  for (const name of felder) form.delete(name);
   for (const [name, wert] of neu) form.append(name, wert);
+  zurueckgestellt.set(form, dateien);
   return ids;
+}
+
+/**
+ * Die Dateien des Feldes `feld`, statt `form.getAll(feld)` oder `form.get(feld)` mit einem Filter auf File: auch die,
+ * die `verweiseAufloesen` zurückgestellt hat. Deren `arrayBuffer` prüft und entschlüsselt bei jedem Aufruf neu; liest
+ * die Funktion sie nacheinander und behält sie nicht, liegt höchstens eine zugleich im Speicher. Text, den nicht
+ * `verweiseAufloesen` für dieses Formular eingesetzt hat, übergeht sie.
+ */
+export function formDateien(form: FormData, feld: string): FormDatei[] {
+  const dateien = zurueckgestellt.get(form);
+  return form.getAll(feld).flatMap((wert) => {
+    if (wert instanceof File) return [wert];
+    const datei = dateien?.get(wert);
+    return datei ? [datei] : [];
+  });
 }
 
 export async function uploadsEntfernen(ids: string[]): Promise<void> {
