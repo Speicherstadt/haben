@@ -1,7 +1,6 @@
 # `let` declarations from before the check, per file with their count (checks let,
 # firsttris/workflows). The count may only go down; `checks let --clean` lowers it.
 1 apps/elster-helfer/src/fill.ts let box
-1 apps/elster-helfer/src/popup.ts let werte
 1 apps/firmenportal/src/oidc.ts let cache
 1 apps/firmenportal/src/oidc.ts let profil
 1 apps/firmenportal/src/schrift.ts let geladen

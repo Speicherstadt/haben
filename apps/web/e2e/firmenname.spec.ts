@@ -7,7 +7,7 @@ import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Mehrere Firmen (#504): Unter „Haben“ steht der Name aus den Firmendaten, damit man sieht, in welcher Instanz man
- * bucht. Mit den Daten und der Sitzung aus app.spec.ts (Projekt „mit-daten“); geschrieben wird nichts, lange Namen
+ * bucht. Mit den Daten und der Sitzung aus dem Grundbestand (Projekt „mit-daten“); geschrieben wird nichts, lange Namen
  * setzt der Test nur in die Seite. Dass die Steuerberatung den Namen sieht, prüft steuerberatung.spec.ts.
  */
 
@@ -18,7 +18,7 @@ const LANG = "Garten- und Landschaftsbau Müller und Söhne GmbH & Co. KG";
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Hauptnavigation" });
 
-/** Firmenname in der Seite ersetzen; die Firmendaten bleiben, wie app.spec.ts sie angelegt hat. Das Aufklappen liest den Text beim Überfahren aus der Seite */
+/** Firmenname in der Seite ersetzen; die Firmendaten bleiben, wie der Grundbestand sie angelegt hat. Das Aufklappen liest den Text beim Überfahren aus der Seite */
 async function nameSetzen(page: Page, name: string): Promise<void> {
   await warteAufHydrierung(page);
   await nav(page)

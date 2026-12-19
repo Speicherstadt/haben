@@ -4,7 +4,7 @@ import { gehe } from "./warten.ts";
 
 /**
  * Zeitraum in der Filterleiste von Bank und Belegen (#2330): Jahr aus dem Fenster und eigener Zeitraum in die Adresse,
- * Zähler, „Filter zurücksetzen“, Bis vor Von. Mit den Daten und der Sitzung aus app.spec.ts (Projekt „mit-daten“); geschrieben wird nichts.
+ * Zähler, „Filter zurücksetzen“, Bis vor Von. Mit den Daten und der Sitzung aus dem Grundbestand (Projekt „mit-daten“); geschrieben wird nichts.
  */
 
 test.use({ storageState: SESSION });

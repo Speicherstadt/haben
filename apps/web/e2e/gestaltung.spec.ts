@@ -14,7 +14,7 @@ import { belegTextFeld } from "./editor-abschnitte.ts";
 
 /**
  * Gestaltung der Belege (#113): Zahnrad in der Vorschau, Spalte neben dem Blatt, Speichern für alle künftigen Belege.
- * Mit der Sitzung aus app.spec.ts (Projekt „mit-daten“). Die Tests setzen die Gestaltung am Ende zurück.
+ * Mit der Sitzung aus dem Grundbestand (Projekt „mit-daten“). Die Tests setzen die Gestaltung am Ende zurück.
  */
 
 // Alle Tests ändern dasselbe Standardprofil und dasselbe Logo; nebeneinander überschrieben sie sich gegenseitig

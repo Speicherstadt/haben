@@ -7,7 +7,7 @@ import { bilder, gehe } from "./warten.ts";
  * Die Felder für Zertifikat und privaten Schlüssel liegen in `Field`, und `Field` umschließt seine Felder
  * bewusst nicht mit einem `<label>` (apps/web/src/components/Field.tsx). Der Klick auf „Datei wählen“
  * muss deshalb aus `FilePicker` selbst kommen — vorher blieb der Knopf dort ohne Wirkung, weil ihn erst
- * ein umschließendes `<label>` zum Auslöser machte. Mit den Daten und der Sitzung aus app.spec.ts
+ * ein umschließendes `<label>` zum Auslöser machte. Mit den Daten und der Sitzung aus dem Grundbestand
  * (Projekt „mit-daten“).
  */
 
@@ -82,7 +82,7 @@ test("Upload-Knöpfe: Klick und Tastatur öffnen an jeder Stelle genau einen Dia
   await uploadButtonPruefen(page, page.getByRole("button", { name: /^(Logo hochladen|Anderes Logo wählen)$/ }), "Logo");
   await uploadButtonPruefen(page, page.getByRole("button", { name: /^(Briefpapier hochladen|Anderes Briefpapier wählen)$/ }), "Briefpapier");
 
-  // Das Mandat mit PDF legt app.spec.ts an
+  // Das Mandat mit PDF legt der Grundbestand an
   await oeffnen(page, "/kontakte");
   await page
     .getByRole("region", { name: "Kontaktliste" })

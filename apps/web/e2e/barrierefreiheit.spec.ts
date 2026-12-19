@@ -7,7 +7,7 @@ import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, US
 import { warteAufHydrierung } from "./warten.ts";
 
 /**
- * Barrierefreiheit und Tastaturbedienung, mit den Daten und der Sitzung aus app.spec.ts (Projekt „mit-daten“ in
+ * Barrierefreiheit und Tastaturbedienung, mit den Daten und der Sitzung aus dem Grundbestand (Projekt „mit-daten“ in
  * playwright.config.ts). axe-core prüft jede Seite gegen WCAG 2.2 AA und die Best Practices von axe, nur im
  * Standard-Theme Wald, die Farbkontraste auch dunkel; die übrigen Farben prüft src/lib/theme-kontrast.test.ts an den Tokens. Die Tastaturtests melden sich ohne Maus an, springen mit dem
  * Sprunglink zum Inhalt und tabben durch die Seiten: Jedes Element mit Fokus muss einen sichtbaren Rahmen haben.
@@ -79,7 +79,7 @@ const PAGES = [
   `/konten?jahr=${YEAR}`,
   `/konten/1200?jahr=${YEAR}`,
   "/einstellungen?bereich=import",
-  // Altbelege aus der Web-Sicherung in app.spec.ts, mit den Filtern Richtung und „Ohne Datei“
+  // Altbelege aus der Web-Sicherung im Grundbestand, mit den Filtern Richtung und „Ohne Datei“
   "/archiv?ansicht=belege",
   "/archiv?ansicht=auftraege",
   "/archiv/auftrag/723bf34b-f8ab-48f0-b391-656af4b72a96",
@@ -278,7 +278,7 @@ for (const theme of THEMES.filter((t) => t !== "wald")) {
   });
 }
 
-// Die Adresse der eigenen Seite aus app.spec.ts steht erst zur Laufzeit fest; axe prüft auch den Inhalt im Rahmen
+// Die Adresse der eigenen Seite aus dem Grundbestand steht erst zur Laufzeit fest; axe prüft auch den Inhalt im Rahmen
 /** Seiten mit mehrzeiligen Feldern, Auswahlen und Eingaben; in dunklen Themes malt der Browser Felder ohne eigene Farbe grau */
 const FIELD_PAGES = ["/rechnungen/neu", "/dauerbelege/neu", "/anlagen/neu", "/finanzamt", "/einstellungen", "/einstellungen?bereich=email"];
 
@@ -347,27 +347,27 @@ for (const [device, viewport] of [
     await withTheme(page, "wald");
     await fakeEigeneSeite(page);
     const path = await firstLink(page, "/einstellungen?bereich=seiten", /^\/seiten\/[0-9a-f-]{36}$/);
-    expect(path, "app.spec.ts hat eine eigene Seite angelegt").not.toBeNull();
+    expect(path, "Der Grundbestand hat eine eigene Seite angelegt").not.toBeNull();
     await open(page, path!);
     await expect(page.frameLocator("iframe").getByRole("heading", { name: "Offene Bestellungen" })).toBeVisible();
     expect(await axe(page), path!).toEqual([]);
   });
 }
 
-// Stammdaten des Minijobbers aus app.spec.ts; die Adresse steht erst zur Laufzeit fest
+// Stammdaten des Minijobbers aus dem Grundbestand; die Adresse steht erst zur Laufzeit fest
 test("Stammdaten eines Mitarbeiters ohne axe-Verstöße", async ({ page }) => {
   await withTheme(page, "wald");
   const path = await firstLink(page, "/lohn", /^\/lohn\/mitarbeiter\/[0-9a-f-]{36}$/);
-  expect(path, "app.spec.ts hat einen Mitarbeiter angelegt").not.toBeNull();
+  expect(path, "Der Grundbestand hat einen Mitarbeiter angelegt").not.toBeNull();
   await open(page, path!);
   expect(await axe(page), path!).toEqual([]);
 });
 
-// Dauerbeleg aus app.spec.ts mit angelegtem Beleg
+// Dauerbeleg aus dem Grundbestand mit angelegtem Beleg
 test("Dauerbeleg ohne axe-Verstöße", async ({ page }) => {
   await withTheme(page, "wald");
   const path = await firstLink(page, "/dauerbelege", /^\/dauerbelege\/[0-9a-f-]{36}$/);
-  expect(path, "app.spec.ts hat einen Dauerbeleg angelegt").not.toBeNull();
+  expect(path, "Der Grundbestand hat einen Dauerbeleg angelegt").not.toBeNull();
   await open(page, path!);
   expect(await axe(page), path!).toEqual([]);
 });
