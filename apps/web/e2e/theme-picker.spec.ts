@@ -518,6 +518,11 @@ test.describe("?modus= in der Adresse (#3394)", () => {
     expect(new URL(page.url()).searchParams.get("modus")).toBe("euer");
     expect(await stored(page)).toEqual([null, "hell"]);
   });
+
+  test("angemeldet leitet /login den Modus an die Startseite weiter", async ({ page }) => {
+    expect((await page.request.get("/login?modus=dunkel", { maxRedirects: 0 })).headers().location).toMatch(/\/\?modus=dunkel$/);
+    expect((await page.request.get("/login?modus=euer", { maxRedirects: 0 })).headers().location).toMatch(/\/$/);
+  });
 });
 
 test.describe("?modus= auf der Anmeldeseite (#3394)", () => {

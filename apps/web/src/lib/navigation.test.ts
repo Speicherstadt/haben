@@ -47,7 +47,7 @@ describe("navLinkSichtbar", () => {
     const kontext = { ...navRechtsform({ rechtsform }, 2026), hatMitarbeiter: false };
     const seiten = sichtbareNavGruppen(NAV_GROUPS, kontext).flatMap((g) => g.links.map((l) => l.to));
     expect(seiten.filter((to) => ["/pauschalen", "/ausschuettungen", "/abschluss"].includes(to))).toEqual(erwartet);
-    const palette = sichtbareNavSeiten({ ...kontext, inhaber: true, eigeneSeiten: [] }).map((s) => s.to);
+    const palette = sichtbareNavSeiten({ modus: null, ...kontext, inhaber: true, eigeneSeiten: [] }).map((s) => s.to);
     expect(palette.filter((to) => ["/pauschalen", "/ausschuettungen", "/abschluss"].includes(to))).toEqual(erwartet);
   });
 
@@ -110,7 +110,15 @@ describe("navLinkSichtbar mit ausgeblendeten Menüpunkten", () => {
 
   it("zeigt der Steuerberatung ihr Menü, was immer die Firma ausblendet", () => {
     const ausgeblendet = [...AUSBLENDBAR];
-    const seiten = sichtbareNavSeiten({ inhaber: false, gesellschaft: false, bilanz: false, hatMitarbeiter: false, ausgeblendet, eigeneSeiten: [] });
+    const seiten = sichtbareNavSeiten({
+      modus: null,
+      inhaber: false,
+      gesellschaft: false,
+      bilanz: false,
+      hatMitarbeiter: false,
+      ausgeblendet,
+      eigeneSeiten: [],
+    });
     expect(seiten.map((s) => s.to)).toContain("/auswertungen");
   });
 });
@@ -179,6 +187,7 @@ describe("NAV_BACKGROUNDS", () => {
 describe("sichtbareNavSeiten", () => {
   it("filtert für Inhaber nach Rechtsform, Mitarbeitern und eigenen Seiten", () => {
     const euOhneMa = sichtbareNavSeiten({
+      modus: null,
       inhaber: true,
       gesellschaft: false,
       bilanz: false,
@@ -202,7 +211,9 @@ describe("sichtbareNavSeiten", () => {
     expect(euOhneMa.find((s) => s.label === "Bankportal")).toMatchObject({ to: "https://bank.example", externalTarget: "_blank", icon: "external" });
     expect(euOhneMa.find((s) => s.label === "Portal")).toMatchObject({ to: "https://portal.example", externalTarget: "_self", icon: "link" });
 
-    const gmbhMitMa = sichtbareNavSeiten({ inhaber: true, gesellschaft: true, bilanz: true, hatMitarbeiter: true, eigeneSeiten: [] }).map((s) => s.to);
+    const gmbhMitMa = sichtbareNavSeiten({ modus: null, inhaber: true, gesellschaft: true, bilanz: true, hatMitarbeiter: true, eigeneSeiten: [] }).map(
+      (s) => s.to,
+    );
     expect(gmbhMitMa).not.toContain("/pauschalen");
     expect(gmbhMitMa).toContain("/ausschuettungen");
     expect(gmbhMitMa).toContain("/abschluss");
@@ -211,6 +222,7 @@ describe("sichtbareNavSeiten", () => {
 
   it("lässt ausgeblendete Menüpunkte aus der Schnellsuche weg, wie aus der Navigation", () => {
     const pfade = sichtbareNavSeiten({
+      modus: null,
       inhaber: true,
       gesellschaft: false,
       bilanz: false,
@@ -226,6 +238,7 @@ describe("sichtbareNavSeiten", () => {
 
   it("begrenzt die Navigation für die Steuerberatung auf Lesepfade ohne Einstellungen und eigene Seiten", () => {
     const stb = sichtbareNavSeiten({
+      modus: null,
       inhaber: false,
       gesellschaft: true,
       bilanz: true,
@@ -333,7 +346,7 @@ describe("Hinweise der Arbeitsbereiche", () => {
   });
 
   it("trägt jede Seite der Schnellsuche den Satz ihrer Gruppe, Übersicht und Einstellungen keinen", () => {
-    const seiten = sichtbareNavSeiten({ inhaber: true, gesellschaft: false, bilanz: false, hatMitarbeiter: true, eigeneSeiten: [] });
+    const seiten = sichtbareNavSeiten({ modus: null, inhaber: true, gesellschaft: false, bilanz: false, hatMitarbeiter: true, eigeneSeiten: [] });
     for (const gruppe of NAV_GROUPS)
       for (const seite of seiten.filter((s) => s.group === gruppe.label)) {
         expect(seite.hinweis, seite.label).toBeTruthy();
@@ -343,7 +356,7 @@ describe("Hinweise der Arbeitsbereiche", () => {
   });
 
   it("gilt der Satz der Steuerberatung für ihre Seiten", () => {
-    const stb = sichtbareNavSeiten({ inhaber: false, gesellschaft: false, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] });
+    const stb = sichtbareNavSeiten({ modus: null, inhaber: false, gesellschaft: false, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] });
     const belege = stb.find((s) => s.to === "/belege");
     expect(belege?.hinweis).toBeTruthy();
     expect(belege?.hinweis).toBe(STEUERBERATUNG_NAV[0]?.hinweis);

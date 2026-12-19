@@ -472,7 +472,8 @@ test.describe("mit 20 anderen Firmen", () => {
       // Das Server-HTML kennt die Wahl nicht und trägt die nackte Adresse
       const html = await (await page.request.get(`${adresse}/`)).text();
       expect(html).toContain('href="https://portal.example/"');
-      expect(html).not.toContain("portal.example/?modus=");
+      // Kein Link nach außen trägt im Server-HTML einen Modus; „modus“ allein steht auch im Skript im <head>
+      expect(html).not.toMatch(/href="https:\/\/[^"]*[?&]modus=/);
 
       await gehe(page, `${adresse}/`);
       const portal = nav().getByRole("link", { name: "Zum Kundenportal" });

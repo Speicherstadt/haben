@@ -5,7 +5,9 @@ describe("modeForRedirect (#3394)", () => {
   it("nimmt bei einer Weiterleitung genau einen gültigen Modus mit, sonst nichts", () => {
     expect(modeForRedirect("?modus=dunkel")).toBe("?modus=dunkel");
     expect(modeForRedirect("?seite=2&modus=system")).toBe("?modus=system");
-    for (const suche of ["", "?seite=2", "?modus=euer", "?modus=Hell", "?modus=hell&modus=dunkel", "?modus="]) expect(modeForRedirect(suche), suche).toBe("");
+    // Den doppelten Parameter reicht der Router als JSON-Liste weiter (searchStr ist neu serialisiert)
+    for (const suche of ["", "?seite=2", "?modus=euer", "?modus=Hell", "?modus=hell&modus=dunkel", "?modus=%5B%22hell%22%2C%22dunkel%22%5D", "?modus="])
+      expect(modeForRedirect(suche), suche).toBe("");
   });
 });
 

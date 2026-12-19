@@ -247,8 +247,8 @@ export function sichtbareNavSeiten({
   ausgeblendet,
   eigeneSeiten,
   oidcOnly = false,
-  modus = null,
-}: NavKontext & { inhaber: boolean; eigeneSeiten: readonly EigeneSeiteNav[]; oidcOnly?: boolean; modus?: ModeId | null }): SichtbareSeite[] {
+  modus,
+}: NavKontext & { inhaber: boolean; eigeneSeiten: readonly EigeneSeiteNav[]; oidcOnly?: boolean; modus: ModeId | null }): SichtbareSeite[] {
   const gruppen = inhaber ? NAV_GROUPS : STEUERBERATUNG_NAV;
   const seiten: SichtbareSeite[] = [
     {
