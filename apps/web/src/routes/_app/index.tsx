@@ -5,7 +5,7 @@ import { daysUntil, formatDate, formatDateTime, formatLongDate, relativeDays } f
 import { EricHinweis } from "../../components/EricHinweis.tsx";
 import { KleinunternehmerHinweise } from "../../components/KleinunternehmerHinweise.tsx";
 import { shownAtFirst } from "../../components/TrimmedList.tsx";
-import { UebersichtAufgaben, fristAufgaben, mindestbestandAufgaben, ordneAufgaben, type Todo } from "../../components/UebersichtAufgaben.tsx";
+import { UebersichtAufgaben, belegeAufgaben, fristAufgaben, mindestbestandAufgaben, ordneAufgaben, type Todo } from "../../components/UebersichtAufgaben.tsx";
 import { LetzteRechnungen } from "../../components/UebersichtRechnungen.tsx";
 import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../../components/UebersichtKennzahlen.tsx";
 import { getBackupStatus } from "../../server/functions/backup.ts";
@@ -282,6 +282,7 @@ function OverviewPage() {
       to: "/rechnungen",
     });
   }
+  todos.push(...belegeAufgaben(data.belegeOffen));
   todos.push(...einstellungsAufgaben(data, data.backup));
 
   const geordnet = ordneAufgaben(todos);

@@ -250,6 +250,41 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(mietvertrag.keinBeleg).toBe(true);
   });
 
+  it("ein Vertrag ohne Datum bekommt das Datum vom Anfang des Dateinamens (#3389)", async () => {
+    await firma();
+    const mietvertrag = await hochladen({ ...antwort(true, "Mietvertrag ohne Beträge."), betraege: [], brutto: null }, "2022-07-06 mietvertrag.jpg");
+
+    expect(mietvertrag.keinBeleg).toBe(true);
+    expect(mietvertrag.datum).toBe("2022-07-06");
+  });
+
+  it("bei „kein Beleg“ gilt das Datum aus dem Dateinamen, auch wenn die KI ein Datum gelesen hat (#3389)", async () => {
+    await firma();
+    // Die KI las das Datum des Anschreibens; das verwirft „kein Beleg“, der Dateiname nennt das Datum des Vertrags
+    const angebot = await hochladen({ ...antwort(true, "Angebot, keine Rechnung."), belegdatum: "2026-10-30" }, "2022-07-06 angebot.jpg");
+
+    expect(angebot.keinBeleg).toBe(true);
+    expect(angebot.datum).toBe("2022-07-06");
+  });
+
+  it("ein Dateiname ohne gültigen Kalendertag am Anfang lässt das Datum leer (#3389)", async () => {
+    await firma();
+    // Kein Datum, einen Tag gibt es nicht, oder direkt nach dem Tag folgt eine Ziffer (2022-07-061): nichts wird geraten
+    for (const name of ["mietvertrag.jpg", "2022-13-40 mietvertrag.jpg", "2022-02-30 mietvertrag.jpg", "2022-07-061 mietvertrag.jpg"]) {
+      const beleg = await hochladen({ ...antwort(true, "Mietvertrag ohne Beträge."), betraege: [], brutto: null }, name);
+      expect(beleg.datum).toBeNull();
+    }
+  });
+
+  it("ein Beleg ohne „kein Beleg“ übernimmt kein Datum aus dem Dateinamen (#3389)", async () => {
+    await firma();
+    const rechnung = await hochladen(antwort(false), "2022-07-06 rechnung.jpg");
+    expect(rechnung.datum).toBe("2026-10-30");
+    // Auch ohne gelesenes Datum bleibt ein gewöhnlicher Beleg leer; der Rückfall gilt nur für „kein Beleg“
+    const ohneDatum = await hochladen({ ...antwort(false), belegdatum: null }, "2022-07-06 rechnung-ohne-datum.jpg");
+    expect(ohneDatum.datum).toBeNull();
+  });
+
   it("Hinweise zu den verworfenen Beträgen und zur Währung fallen weg, nur der Grund bleibt", async () => {
     await firma();
     const katalog = await hochladen({ ...antwort(true, "Katalog mit Preisen."), waehrung: "USD", brutto: "250.00" }, "katalog-usd.jpg");
