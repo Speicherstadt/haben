@@ -5824,6 +5824,9 @@ export const recurringInvoices = pgTable(
           heading?: string;
           subtotalAfter?: boolean;
           hidePrice?: boolean;
+          /** Interne Kostenzuordnungen (#2521); Vorlagen von vor den Feldern haben keine. */
+          kost1Id?: string | null;
+          kost2Id?: string | null;
         }[]
       >()
       .notNull(),

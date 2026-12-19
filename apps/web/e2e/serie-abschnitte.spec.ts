@@ -145,3 +145,56 @@ test("Serie: ein Fehler im zugeklappten Abschnitt klappt ihn auf und setzt den F
   for (const name of SERIE_ABSCHNITTE) await editorAbschnittOffen(page, name, false);
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend\/neu$/);
 });
+
+test("Serie: KOST1 und KOST2 je Position speichern, öffnen und getrennt leeren (#2521)", async ({ page }) => {
+  await gehe(page, "/einstellungen?bereich=konten");
+  const kostenstellen = page.getByRole("region", { name: "Kostenstellen", exact: true });
+  const neu = kostenstellen.getByRole("form", { name: "Neue Kostenstelle" });
+  const dimension = neu.getByRole("combobox", { name: "DATEV-Feld" });
+  const kennung = "SERIE2521";
+  let url: string | null = null;
+  try {
+    for (const [feld, name] of [
+      ["KOST1", "Projekt"],
+      ["KOST2", "Standort"],
+    ] as const) {
+      await pickOption(dimension, feld);
+      await neu.getByLabel("Kennung").fill(kennung);
+      await neu.getByLabel("Name", { exact: true }).fill(name);
+      await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
+      await expect(kostenstellen.getByText(`${feld} · ${kennung}`, { exact: true })).toBeVisible();
+    }
+
+    await gehe(page, "/rechnungen/wiederkehrend/neu");
+    await vorlageAusfuellen(page, "Serie Kostenstellen");
+    await expect(page.getByRole("heading", { name: "Kostenstellen je Position", exact: true })).toBeVisible();
+    await editorAbschnittOeffnen(page, "Kostenstellen je Position");
+    const projekt = page.getByRole("combobox", { name: "KOST1 Position 1", exact: true });
+    const standort = page.getByRole("combobox", { name: "KOST2 Position 1", exact: true });
+    await pickOption(projekt, `${kennung} Projekt`);
+    await pickOption(standort, `${kennung} Standort`);
+    await page.getByRole("button", { name: ANLEGEN, exact: true }).click();
+    await page.waitForURL(/\/rechnungen\/wiederkehrend\/[0-9a-f-]{36}$/);
+    url = page.url();
+
+    await gehe(page, url);
+    await editorAbschnittOeffnen(page, "Kostenstellen je Position");
+    await expect(projekt).toHaveText(`${kennung} Projekt`);
+    await expect(standort).toHaveText(`${kennung} Standort`);
+    await pickOption(standort, "Ohne Kostenstelle");
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByText("Gespeichert.", { exact: true })).toBeVisible();
+
+    await gehe(page, url);
+    await editorAbschnittOeffnen(page, "Kostenstellen je Position");
+    await expect(projekt).toHaveText(`${kennung} Projekt`);
+    await expect(standort).toHaveText("Ohne Kostenstelle");
+  } finally {
+    if (url) await vorlageLoeschen(page, url);
+    await gehe(page, "/einstellungen?bereich=konten");
+    for (const feld of ["KOST1", "KOST2"]) {
+      const archivieren = kostenstellen.getByRole("button", { name: `Kostenstelle ${feld} ${kennung} archivieren`, exact: true });
+      if (await archivieren.isVisible()) await archivieren.click();
+    }
+  }
+});
