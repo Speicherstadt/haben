@@ -185,6 +185,7 @@ export const MIT_DATEN_DATEIEN = [
   "basiszinssatz.spec.ts",
   "befehlspalette.spec.ts",
   "beleg-wort.spec.ts",
+  "belegliste-schnellaktionen.spec.ts",
   "belegvorschau.spec.ts",
   "bestaetigung.spec.ts",
   "bwa.spec.ts",
