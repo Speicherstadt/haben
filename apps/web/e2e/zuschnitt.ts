@@ -68,10 +68,10 @@ const zweitePhase = (projekt: string) => istGruppe(projekt) || projekt in ABZUG_
 const mitServer = (projekt: string) => projekt in DURCHLAEUFE;
 const QUELLEN: ReadonlySet<string> = new Set(Object.values(ABZUG_AUS));
 /**
- * Die Abschnitte von gmbh sind zu wenige für einen eigenen Teil; sie laufen bei den Durchläufen ohne Abschnitte wie in
- * den Teilen, an denen sie gemessen sind (neben denen von belege-steuern 249 statt 99 s, Lauf 50460620687)
+ * Die Abschnitte von gmbh und ablauf sind zu wenige für einen eigenen Teil; sie laufen bei den Durchläufen ohne
+ * Abschnitte wie in den Teilen, an denen sie gemessen sind (neben denen von belege-steuern 249 statt 99 s, Lauf 50460620687)
  */
-const GEMEINSAM: Readonly<Record<string, string>> = { gmbh: "" };
+const GEMEINSAM: Readonly<Record<string, string>> = { gmbh: "", ablauf: "" };
 /** Familie eines Projekts: der Durchlauf, aus dessen Abzug es als Abschnitt beginnt, oder es selbst; sonst leer */
 const familie = (projekt: string): string => {
   const quelle = ABZUG_AUS[projekt as Durchlauf] ?? (QUELLEN.has(projekt) ? projekt : "");
@@ -223,7 +223,8 @@ export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzei
   const gruppen = gruppiere(laufzeiten);
   const dauer: Dauer = (einheiten) => schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
   const fest = new Set<Projekt>(["grundbestand", ...MIT_DATEN]);
-  const offen: Projekt[] = [...(Object.keys(DURCHLAEUFE) as Durchlauf[]), "ohne-daten"];
+  // Ein Durchlauf aus GEMEINSAM kommt mit seinen Abschnitten (mitQuellen), sonst liefe er zweimal
+  const offen: Projekt[] = [...(Object.keys(DURCHLAEUFE) as Durchlauf[]).filter((durchlauf) => !Object.hasOwn(GEMEINSAM, durchlauf)), "ohne-daten"];
   offen.sort((a, b) => messung(laufzeiten, b).arbeit - messung(laufzeiten, a).arbeit || a.localeCompare(b));
 
   let beste: { teile: Projekt[][]; max: number } | undefined;
