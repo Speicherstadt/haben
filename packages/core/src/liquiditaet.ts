@@ -10,12 +10,13 @@ import { addMonthsAnchored } from "./recurring.ts";
  */
 
 /**
- * Wie sicher ein Posten ist: **fest** = Betrag und Termin stehen (abgegebene Voranmeldung, Verbindlichkeit mit
- * Fälligkeit oder Skontofrist), **erwartet** = der Betrag kommt aus Rechnung, Voranmeldung, Vorlage oder letzter Zahlung, ob
- * und wann er fließt, ist offen (offene Rechnung, Entwurf einer Abschlagsrechnung, Erstattung aus der Voranmeldung,
- * Dauerbeleg, wiederkehrende Rechnung, fortgeschriebene Vorauszahlung oder Darlehensrate), **geschätzt** = der Betrag ist
- * gerechnet (laufende Umsatzsteuer, Sondervorauszahlung ohne Anmeldung, überfällige Forderung, Abschlag aus einem
- * Zahlungsplan ohne Rechnung).
+ * Wie sicher ein Posten ist: **fest** = Betrag und Termin stehen (abgegebene Voranmeldung oder Umsatzsteuererklärung,
+ * Verbindlichkeit mit Fälligkeit oder Skontofrist), **erwartet** = der Betrag kommt aus Rechnung, Voranmeldung, Vorlage oder
+ * letzter Zahlung, ob und wann er fließt, ist offen (offene Rechnung, Entwurf einer Abschlagsrechnung, Erstattung aus
+ * Voranmeldung oder Erklärung, Dauerbeleg, wiederkehrende Rechnung, fortgeschriebene Vorauszahlung oder Darlehensrate,
+ * Körperschaftsteuer nach dem Bescheid), **geschätzt** = der Betrag ist gerechnet (laufende Umsatzsteuer,
+ * Sondervorauszahlung ohne Anmeldung, überfällige Forderung, Abschlag aus einem Zahlungsplan ohne Rechnung, Nachzahlung
+ * vor Abgabe oder Bescheid).
  */
 export const SICHERHEITEN = { fest: "fest", erwartet: "erwartet", geschaetzt: "geschätzt" } as const;
 export type Sicherheit = keyof typeof SICHERHEITEN;
@@ -35,6 +36,7 @@ export const LIQUIDITAET_QUELLEN = {
   lohnsteuer: "Lohnsteuer",
   sozialversicherung: "Sozialversicherung",
   abschlag: "Abschlag",
+  nachzahlung: "Nachzahlung",
 } as const;
 export type LiquiditaetsQuelle = keyof typeof LIQUIDITAET_QUELLEN;
 
@@ -62,6 +64,8 @@ const QUELLE_PFAD: Record<LiquiditaetsQuelle, (id: string) => string> = {
   sozialversicherung: (id) => `/sv-meldeportal${id ? monatSuche(id) : ""}`,
   // Das Angebot mit der Karte „Zahlungsplan“: Status je Zeile und, wenn es ihn gibt, der Entwurf der Abschlagsrechnung
   abschlag: (id) => `/angebote/${id}`,
+  // „ust-2025“ in die Jahreserklärung, „kst-2025“ und „gewst-2025“ in den Abschluss mit der Steuerberechnung
+  nachzahlung: (id) => (id.startsWith("ust-") ? `/jahreserklaerung/${id.slice(4)}` : `/abschluss/${id.slice(id.indexOf("-") + 1)}`),
 };
 
 export const quellePfad = (quelle: LiquiditaetsPosten["quelle"]): string => QUELLE_PFAD[quelle.art](quelle.id);

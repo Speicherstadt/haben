@@ -67,8 +67,8 @@ describe("Zahlungsverhalten in der Liquiditätsliste", () => {
   });
 });
 
-// Abschlag aus dem Zahlungsplan und Verbindlichkeit zum Skonto-Termin (#2538)
-describe("Abschlag und Skonto in der Liquiditätsliste", () => {
+// Abschlag aus dem Zahlungsplan, Verbindlichkeit zum Skonto-Termin und Nachzahlung (#2538)
+describe("Abschlag, Skonto und Nachzahlung in der Liquiditätsliste", () => {
   const vorschau2538 = liquiditaetsVorschau({
     heute: "2026-09-16",
     horizont: "4w",
@@ -82,6 +82,22 @@ describe("Abschlag und Skonto in der Liquiditätsliste", () => {
         quelle: { art: "beleg", id: "b1" },
         sicherheit: "fest",
         skonto: { faellig: "2026-09-29", prozent: 200, abzug: 4_31 },
+      },
+      {
+        datum: "2026-09-23",
+        betrag: 1400_00,
+        richtung: "aus",
+        text: "Umsatzsteuer 2025, Abschlusszahlung laut Jahreserklärung",
+        quelle: { art: "nachzahlung", id: "ust-2025" },
+        sicherheit: "fest",
+      },
+      {
+        datum: "2026-09-24",
+        betrag: 2000_00,
+        richtung: "aus",
+        text: "Gewerbesteuer 2025, Nachzahlung laut Steuerberechnung",
+        quelle: { art: "nachzahlung", id: "gewst-2025" },
+        sicherheit: "geschaetzt",
       },
       {
         datum: "2026-09-25",
@@ -104,5 +120,10 @@ describe("Abschlag und Skonto in der Liquiditätsliste", () => {
     const steuerberatung = html("steuerberatung");
     expect(steuerberatung).toContain("Abschlag</span> 1. Anzahlung 30 % · AN-2026-004 · Muster GmbH");
     expect(steuerberatung).not.toContain("/angebote/");
+  });
+
+  it("verlinkt die Nachzahlung der Umsatzsteuer in die Jahreserklärung, die der Gewerbesteuer in den Abschluss", () => {
+    expect(html("inhaber")).toContain('<a href="/jahreserklaerung/$jahr">Umsatzsteuer 2025, Abschlusszahlung laut Jahreserklärung</a>');
+    expect(html("inhaber")).toContain('<a href="/abschluss/$jahr">Gewerbesteuer 2025, Nachzahlung laut Steuerberechnung</a>');
   });
 });

@@ -130,6 +130,25 @@ function QuelleLink({ posten, rolle }: { posten: LiquiditaetsPosten; rolle: stri
       ) : (
         text
       );
+    case "nachzahlung": {
+      // „ust-2025“: die Jahreserklärung; „kst-2025“, „gewst-2025“: der Abschluss mit der Steuerberechnung
+      const jahr = id.slice(id.indexOf("-") + 1);
+      if (id.startsWith("ust-"))
+        return ziel(`/jahreserklaerung/${jahr}`) ? (
+          <Link to="/jahreserklaerung/$jahr" params={{ jahr }}>
+            {text}
+          </Link>
+        ) : (
+          text
+        );
+      return ziel(`/abschluss/${jahr}`) ? (
+        <Link to="/abschluss/$jahr" params={{ jahr }}>
+          {text}
+        </Link>
+      ) : (
+        text
+      );
+    }
     case "darlehen":
       // Die Rate kennt Haben nur aus dem Bankabgleich; die Seite der Darlehen zeigt Bestand und Konto
       return ziel("/darlehen") ? <Link to="/darlehen">{text}</Link> : text;

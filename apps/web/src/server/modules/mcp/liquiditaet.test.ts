@@ -212,6 +212,17 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
         sicherheit: "geschaetzt",
       }),
     ).toMatchObject({ quelle: { art: "Abschlag", id: "a1" }, link: "https://haben.example/angebote/a1" });
+    // Nachzahlung der Vorjahre: Umsatzsteuer in die Jahreserklärung, Körperschaftsteuer in den Abschluss
+    expect(
+      postenAusgabe({
+        datum: "2026-12-02",
+        betrag: 200_000,
+        richtung: "aus",
+        text: "Körperschaftsteuer und Soli 2025, Nachzahlung laut Steuerberechnung",
+        quelle: { art: "nachzahlung", id: "kst-2025" },
+        sicherheit: "erwartet",
+      }),
+    ).toMatchObject({ quelle: { art: "Nachzahlung", id: "kst-2025" }, link: "https://haben.example/abschluss/2025" });
     // Zum Skonto-Termin: Betrag schon gekürzt, dazu Fälligkeit, Satz und Abzug in Euro
     expect(
       postenAusgabe({
