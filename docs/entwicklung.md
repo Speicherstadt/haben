@@ -186,7 +186,9 @@ Seiten der Doku:
 
 ## Tests
 
-Die Tests laufen mit Vitest (`vitest.config.ts`), in der CI nach Gewicht in vier Teilen (`bun scripts/ci/test-teil.ts <n>/4`, Budget 4 Minuten je Teil); Dateien ohne Mocks oder Umgebungsänderungen teilen sich dabei einen Worker (`--no-isolate`). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
+Die Tests laufen mit Vitest (`vitest.config.ts`), in der CI nach gemessener Dauer in vier Teilen (`bun scripts/ci/test-teil.ts <n>/4`, Budget 4 Minuten je Teil); Dateien ohne Mocks oder Umgebungsänderungen teilen sich dabei einen Worker (`--no-isolate`). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
+
+Die Dauer je Datei steht in `scripts/ci/vitest-laufzeiten.json`; eine neue Datei schätzt `test-teil.ts` nach Größe und Art, bis sie gemessen ist. Teil 1 bekommt weniger, weil er vorher die PDF-Funktionen ohne Poppler prüft. `bun scripts/ci/laufzeiten.ts` liest die Datei mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu (`<run-id> …` für bestimmte), je Datei mit dem langsamsten Wert. Neu messen lohnt, wenn die Teile auseinanderlaufen oder viele Tests dazugekommen sind.
 
 ```sh
 bun run test

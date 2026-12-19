@@ -129,7 +129,7 @@ jobs:
       # Alarmregeln für dieselben Metriken mit ihren Unit-Tests (#1871)
       - run: docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint promtool prom/prometheus:v3.5.0 test rules scripts/metriken/regeln.test.yml
 
-  # Vier Teile parallel, nach Gewicht verteilt (scripts/ci/test-teil.ts); jeder migriert seine eigene Vorlage
+  # Vier Teile parallel, nach gemessener Dauer verteilt (scripts/ci/test-teil.ts, vitest-laufzeiten.json); jeder migriert seine eigene Vorlage
   test-teil:
     needs: changes
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
