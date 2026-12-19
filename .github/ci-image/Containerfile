@@ -5,7 +5,8 @@
 FROM ubuntu:noble
 ARG PLAYWRIGHT_VERSION
 ARG BUN_VERSION
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# UTF-8 wie im Playwright-Image: Ohne Locale schreibt Chromium Downloads mit Umlauten im Namen als „download“
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright LANG=C.UTF-8 LC_ALL=C.UTF-8
 # Bun von den Releases auf GitHub statt vom Docker Hub, dessen Abruflimit anonyme Builds trifft. git für
 # actions/checkout, das ohne git nur ein Archiv lädt
 RUN apt-get update \

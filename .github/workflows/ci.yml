@@ -470,6 +470,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - if: env.CI_IMAGE == ''
         uses: oven-sh/setup-bun@v2
         with:
