@@ -327,6 +327,7 @@ name = "Zurück zur Anwendung"
 url = "https://app.example.de"
 position = "before"
 open = "same-tab"
+mode = true
 
 [[links]]
 name = "Hilfe"
@@ -335,6 +336,8 @@ url = "https://hilfe.example.de"
 
 - `position` setzt den Link vor die Navigation (`before`) oder dahinter (`after`, Vorgabe).
 - `open` öffnet ihn im selben Tab (`same-tab`), in einem neuen Tab (`new-tab`, Vorgabe) oder im Rahmen neben der Navigation (`frame`).
+- `mode = true` hängt die gewählte Darstellung an die Adresse, als `?modus=hell`, `?modus=dunkel` oder `?modus=system`. Das geht nur mit `same-tab` und `new-tab`; Vorgabe ist `false`. So zeigt deine Anwendung denselben Modus wie Haben. Ohne `mode` gibt Haben nichts an fremde Adressen weiter.
+- Haben nimmt denselben Parameter beim Aufruf an: `https://haben.example.de/?modus=dunkel` speichert „Dunkel“ als Wahl im Browser und entfernt den Parameter aus der Adresse. Ein Link deiner Anwendung zurück zu Haben kann den Modus also ebenso mitgeben.
 - Für Name, Adresse und Rahmen gelten die Regeln für [eigene Seiten](eigene-seiten.md). Bei einem ungültigen Link bricht der Start ab. Die Meldung nennt die Datei, den Eintrag und den Grund. `links[2].url` meint die Adresse im zweiten Abschnitt `[[links]]`.
 
 Inhaber und Steuerberatung sehen diese Links nach der Anmeldung. Trage nur Adressen ein, die beide kennen dürfen. Die Links bleiben beim Instanzwechsel auf der jeweiligen Instanz.

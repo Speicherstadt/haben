@@ -176,10 +176,9 @@ describe("?modus= in der Adresse (#3394)", () => {
     const device: (() => void)[] = [];
     let full = true;
     const values: Record<string, string> = {};
-    const window = { matchMedia: () => ({ matches: false, addEventListener: (_: string, f: () => void) => device.push(f), removeEventListener: () => {} }) } as Record<
-      string,
-      unknown
-    >;
+    const window = {
+      matchMedia: () => ({ matches: false, addEventListener: (_: string, f: () => void) => device.push(f), removeEventListener: () => {} }),
+    } as Record<string, unknown>;
     const document = { documentElement: { dataset } };
     const localStorage = {
       getItem: (key: string) => values[key] ?? null,
