@@ -61,6 +61,8 @@ export interface AufstellungEingabe {
   /** Die gebuchten Zeilen des Jahres; die Abschnitte entstehen aus ihrer Fläche, nicht aus den Monaten der Pauschale */
   kosten: readonly AufstellungKostenzeile[];
   pauschale: AufstellungPauschale | null;
+  /** Ob im Jahr einschlägige Buchungen der Kategorie Miete für Geschäftsräume (Konto 4210/6310) existieren; nur dann steht der Hinweis darauf auf dem Blatt (#3528) */
+  geschaeftsraeume?: boolean;
 }
 
 /** Ein Block: die Kosten einer Fläche mit ihren Summen. Die Pauschale ist kein solcher Block. */
@@ -145,15 +147,37 @@ function abschnitte(imJahr: readonly AufstellungKostenzeile[]): AufstellungBlock
     .map((gruppe) => block(gruppe.flaeche === null ? "Jahr" : `${zeitraumText(gruppe.zeitraum)} · ${flaecheText(gruppe.flaeche)}`, gruppe.zeilen));
 }
 
+/**
+ * Der Kasten über der Tabelle nennt die gewählte Abzugsmethode und die nicht genutzte Alternative (#3523): Nur wenn keine
+ * Pauschale gebucht ist, zeigt das Blatt tatsächliche Kosten; nur wenn keine Kosten gebucht sind, gilt die Pauschale.
+ * Steht beides im selben Jahr, zeigt es beide getrennt und addiert sie nicht.
+ */
+function abzugsmethodeSatz(jahr: number, tatsaechlicheKosten: boolean, pauschaleGebucht: boolean): string {
+  if (!pauschaleGebucht)
+    return `Gewählte Abzugsmethode für ${jahr}: Tatsächliche Aufwendungen gemäß § 4 Abs. 5 Satz 1 Nr. 6b EStG. Die Jahrespauschale wird nicht in Anspruch genommen.`;
+  if (!tatsaechlicheKosten)
+    return `Gewählte Abzugsmethode für ${jahr}: Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG; tatsächliche Aufwendungen werden nicht angesetzt.`;
+  // Beides im selben Jahr gebucht (Fehlerfall, den `arbeitszimmerIssues` sperrt): getrennt zeigen, nicht addieren
+  return "Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt für das Jahr (BMF v. 15.8.2023, Rn. 1). In die Zeile E6003101 gehört nur eines von beidem; dieses Blatt zeigt beide getrennt und addiert sie nicht.";
+}
+
 /** Die Kosten eines Jahres als Aufstellung: zwei getrennte Wege, je Fläche ein Block, nie eine Gesamtsumme */
-export function arbeitszimmerAufstellung({ jahr, kosten, pauschale }: AufstellungEingabe): ArbeitszimmerAufstellung {
+export function arbeitszimmerAufstellung({ jahr, kosten, pauschale, geschaeftsraeume = false }: AufstellungEingabe): ArbeitszimmerAufstellung {
+  // Eine Pauschale über 0,00 € ist keine (#3000): Sie zählt weder als Block noch als gebuchte Abzugsmethode
+  const gebuchtePauschale = pauschale && pauschale.betrag > 0 ? pauschale : null;
   const hinweise: string[] = [
-    // Der Satz, der die beiden Wege trennt: Er steht vor den Blöcken, nicht als Summe darunter
-    `Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt für das Jahr (BMF v. 15.8.2023, Rn. 1). In die Zeile E6003101 gehört nur eines von beidem; dieses Blatt zeigt beide getrennt und addiert sie nicht.`,
-    "Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201 und deshalb nicht auf diesem Blatt: Hier stehen nur Aufwendungen der Kategorie Häusliches Arbeitszimmer.",
-    // Der Satz, der die fehlende Handeingabe ersetzt (#3000): Die Monate mit Mittelpunkt stehen bei tatsächlichen Kosten nirgends
-    "Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, führt dieses Blatt bei tatsächlichen Kosten nicht: Die Abschnitte kommen aus den Belegen selbst, je Fläche einer von der ersten bis zur letzten Buchung (§ 4 Abs. 7 EStG führt die Aufzeichnungen der Betrieb).",
+    // Die gewählte Abzugsmethode steht vor den Blöcken, nicht als Summe darunter (#3523)
+    abzugsmethodeSatz(jahr, kosten.length > 0, gebuchtePauschale !== null),
   ];
+  // Der Hinweis auf die Miete für Geschäftsräume erklärte eine Zeile, die ohne einschlägige Buchung gar nicht vermisst wird (#3528)
+  if (geschaeftsraeume)
+    hinweise.push(
+      "Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201 und deshalb nicht auf diesem Blatt: Hier stehen nur Aufwendungen der Kategorie Häusliches Arbeitszimmer.",
+    );
+  // Der Satz, der die fehlende Handeingabe ersetzt (#3000): Die Monate mit Mittelpunkt stehen bei tatsächlichen Kosten nirgends
+  hinweise.push(
+    "Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, führt dieses Blatt bei tatsächlichen Kosten nicht: Die Abschnitte kommen aus den Belegen selbst, je Fläche einer von der ersten bis zur letzten Buchung. Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst (§ 4 Abs. 7 EStG); eine Angabe dazu hat dieses Blatt nicht.",
+  );
 
   // Die Jahrespauschale gibt es erst ab 2023; ohne den Satz sucht man in einem älteren Jahr vergeblich nach ihr
   if (jahr < 2023 && pauschale === null)
@@ -180,7 +204,6 @@ export function arbeitszimmerAufstellung({ jahr, kosten, pauschale }: Aufstellun
 
   // Eine Pauschale über 0,00 € ist keine: Sie stünde als Zeile über null Euro mit dem vollen Gesetzestext auf dem Blatt und
   // sähe wie eine Aufwendung aus (#3000). Gebucht ist dann nichts, der Block entfällt, und der Hinweis sagt es.
-  const gebuchtePauschale = pauschale && pauschale.betrag > 0 ? pauschale : null;
   if (pauschale !== null && gebuchtePauschale === null)
     hinweise.push(
       `Für ${jahr} ist keine Jahrespauschale über 0,00 € gebucht: Ohne Betrag steht sie nicht auf diesem Blatt, und in die Zeile E6003101 gehören die tatsächlichen Kosten.`,

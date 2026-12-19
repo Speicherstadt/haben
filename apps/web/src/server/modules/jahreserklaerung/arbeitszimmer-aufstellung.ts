@@ -34,6 +34,9 @@ import { type Beleg, type Betraege, belege } from "./arbeitszimmer-belege.ts";
 /** Die Konten des häuslichen Arbeitszimmers, SKR03 und SKR04 (kontenplan.ts); ein Jahr ist in einem Kontenrahmen gebucht */
 const KONTEN = [EXPENSE_CATEGORIES.arbeitszimmer.SKR03, EXPENSE_CATEGORIES.arbeitszimmer.SKR04];
 
+/** Die Konten der Miete für Geschäftsräume, SKR03 und SKR04: einschlägige Buchungen für den Abgrenzungshinweis (#3528) */
+const MIETE_KONTEN = [EXPENSE_CATEGORIES.miete.SKR03, EXPENSE_CATEGORIES.miete.SKR04];
+
 /** Das Konto, auf dem die Aufwendungen des Arbeitszimmers stehen, in der Anlage EÜR (euer-felder.ts) */
 const KENNZAHL = "E6003101";
 
@@ -245,13 +248,34 @@ const aufwendungenVorhanden = (kosten: readonly AufstellungKostenzeile[], pausch
   kosten.length > 0 || pauschale !== null;
 
 /**
+ * Ob im Jahr einschlägige Buchungen der Kategorie Miete für Geschäftsräume existieren (Konto 4210/6310): Nur dann erklärt
+ * der Hinweis auf dem Blatt, warum ein Anteil dort nicht steht (#3528). Ein Buchungsdatum außerhalb des Jahres zählt nicht.
+ */
+async function geschaeftsraeumeImJahr(year: number, q: Db | Tx): Promise<boolean> {
+  const e = schema.journalEntries;
+  const l = schema.journalLines;
+  const zeitraum = kalenderjahrZeitraum(year);
+  const rows = await q
+    .select({ id: l.id })
+    .from(l)
+    .innerJoin(e, eq(l.entryId, e.id))
+    .where(and(gte(e.date, zeitraum.von), lte(e.date, zeitraum.bis), inArray(l.account, MIETE_KONTEN), ne(e.sourceType, "eroeffnung")))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
  * Die Aufstellung eines Jahres, oder null, wenn das Jahr weder Aufwendungen noch eine Jahrespauschale auf dem Arbeitszimmer
  * hat. Das Tor ist die Datenlage, nicht die Rechtsform: Belege mit Fläche gibt es auch in der GbR.
  */
 export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db): Promise<ArbeitszimmerAufstellung | null> {
-  const [{ kosten, offen, ohnePosition }, pauschale] = await Promise.all([kostenzeilen(year, q), pauschaleImJahr(year, q)]);
+  const [{ kosten, offen, ohnePosition }, pauschale, geschaeftsraeume] = await Promise.all([
+    kostenzeilen(year, q),
+    pauschaleImJahr(year, q),
+    geschaeftsraeumeImJahr(year, q),
+  ]);
   if (!aufwendungenVorhanden(kosten, pauschale)) return null;
-  const aufstellung = arbeitszimmerAufstellung({ jahr: year, kosten, pauschale });
+  const aufstellung = arbeitszimmerAufstellung({ jahr: year, kosten, pauschale, geschaeftsraeume });
   const offenHinweis = offeneZeilenHinweis(offen);
   if (offenHinweis) aufstellung.hinweise.push(offenHinweis);
   const ohneHinweis = ohnePositionHinweis(ohnePosition);

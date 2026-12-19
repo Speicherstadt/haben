@@ -88,7 +88,9 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(d.bloecke[0]!.zeilen[0]!.prozent).toBe("33,34 %");
     expect(d.bloecke[0]!.summeBetrieblich).toBe("453,40");
     expect(d.bloecke[0]!.summePrivat).toBe("1.026,60");
-    expect(d.bloecke[0]!.zeilen[0]!.vermerk).toBe("4288 · E6003101 · 333,40 € netto · 63,35 € USt");
+    expect(d.bloecke[0]!.zeilen[0]!.vermerk).toBe("333,40 € netto · 63,35 € USt");
+    // Konto und Kennzahl stehen einmal im Kopf, nicht in jedem Zeilenvermerk (#3528)
+    expect(d.kontenZeile).toBe("Konto 4288 · Anlage EÜR E6003101");
     // Zweiter Abschnitt: September bis Dezember auf der Fläche hinten, mit der eigenen Summe
     expect(d.bloecke[1]!.titel).toBe("September bis Dezember · 20,00 von 48,00 qm");
     expect(d.bloecke[1]!.zeilen[0]!.flaeche).toBe("20,00 von 48,00 qm");
@@ -126,9 +128,30 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(text).toContain("200,00");
     expect(text).toContain("280,00");
     expect(text).toContain("E6003101");
+    // #3523: Der Kasten nennt die gewählte Abzugsmethode (hier nur tatsächliche Kosten), nicht „zeigt beide getrennt“
+    expect(flach).toContain(
+      "Gewählte Abzugsmethode für 2026: Tatsächliche Aufwendungen gemäß § 4 Abs. 5 Satz 1 Nr. 6b EStG. Die Jahrespauschale wird nicht in Anspruch genommen.",
+    );
+    expect(flach).not.toContain("zeigt beide getrennt");
+    // #3528: Konto und Kennzahl stehen einmal im Kopf, nicht in jedem Zeilenvermerk
+    expect(flach).toContain("Konto 4288 · Anlage EÜR E6003101");
+    expect(flach).not.toContain("4288 · E6003101 ·");
     // Jeder Abschnitt trägt seine eigene Summe: eine Summe über beide Flächen gibt es nicht
     expect(text).not.toContain("653,40");
     expect(text).not.toContain("1.306,60");
+  });
+
+  // #3523: Beides im selben Jahr gebucht (Fehlerfall, den `arbeitszimmerIssues` sperrt): getrennt zeigen, nicht addieren
+  it("zeigt im Fehlerfall beider Wege den trennenden Satz und addiert sie nicht", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile()],
+      pauschale: { betrag: 63_000, monate: [1, 2, 3, 4, 5, 6, 9, 10, 11, 12] },
+    });
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31")).replace(/\s+/g, " ");
+    expect(text).toContain("dieses Blatt zeigt beide getrennt und addiert sie nicht");
+    expect(text).toContain("In die Zeile E6003101 gehört nur eines von beidem");
+    expect(text).not.toContain("Gewählte Abzugsmethode");
   });
 
   // N3 (#3000): Die Pauschale steht auf dem Blatt, wie sie gebucht ist; 1.260 € und 105 € stehen nur im Gesetzeszitat
@@ -152,6 +175,10 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(text).toContain("Jahrespauschale 2026, gebuchte Monate: 1, 2, 3, 4, 5, 6, 10, 11, 12");
     expect(text).toContain("1.050,00");
     expect(text).toContain("1.260 €");
+    // #3523: Nur die Pauschale gebucht — der Kasten nennt sie und sagt, dass tatsächliche Aufwendungen nicht angesetzt werden
+    expect(text.replace(/\s+/g, " ")).toContain(
+      "Gewählte Abzugsmethode für 2026: Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG; tatsächliche Aufwendungen werden nicht angesetzt.",
+    );
     // Nachgerechnet steht auf dem Blatt nichts: Der Betrag für neun Monate (9 × 105,00 € = 945,00 €) kommt nicht vor
     expect(text).not.toContain("945,00");
   });
@@ -164,6 +191,54 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     const text = pdfText(pdf);
     expect(text).toContain("Zeitraum Jahr");
     expect(text).not.toContain("Jahrespauschale statt tatsächlicher Kosten");
+  });
+
+  // #3528: Die Hinweise bleiben samt Fußnote zusammen, damit kein Rest allein auf einer fast leeren letzten Seite steht
+  it("hält die Hinweise samt Fußnote auf der letzten Seite zusammen, statt sie über zwei Seiten zu verteilen", async () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: Array.from({ length: 30 }, (_, k) =>
+        zeile({
+          beleg: `MB-${k + 1}`,
+          datum: `2026-${String((k % 12) + 1).padStart(2, "0")}-10`,
+          bezeichnung: `Miete und Nebenkosten für das Arbeitszimmer ${k + 1}`,
+        }),
+      ),
+      pauschale: null,
+    });
+    const pdf = buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31");
+    const doc = await PDFDocument.load(pdf);
+    expect(doc.getPageCount()).toBeGreaterThan(1);
+    const seiten = pdfText(pdf)
+      .split("\f")
+      .filter((s) => s.trim() !== "");
+    expect(seiten).toHaveLength(doc.getPageCount());
+    // Die ganze Hinweisliste und die Fußnote stehen auf der letzten Seite; keine Seite davor trägt einen Teil
+    const letzte = seiten.at(-1)!.replace(/\s+/g, " ");
+    expect(letzte).toContain("Hinweise");
+    expect(letzte).toContain("führt der Steuerpflichtige selbst (§ 4 Abs. 7 EStG)");
+    expect(letzte).toContain("Erstellt mit Haben.");
+    for (const seite of seiten.slice(0, -1)) {
+      expect(seite).not.toContain("Hinweise");
+      expect(seite).not.toContain("Welche Monate das Zimmer Mittelpunkt");
+    }
+  });
+
+  // #3528: Zu viele oder zu lange Hinweise dürfen umbrechen, statt dass der unteilbare Block Inhalt über den Seitenrand schiebt
+  it("bricht eine sehr lange Hinweisliste um, statt Inhalt zu verlieren", () => {
+    const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile()], pauschale: null });
+    a.hinweise.push(
+      ...Array.from(
+        { length: 40 },
+        (_, i) => `Zusatzhinweis ${i + 1}: ${"Eine lange Erläuterung, die den Block über eine Seite hinaus wachsen lässt. ".repeat(2)}`,
+      ),
+    );
+    const d = arbeitszimmerAufstellungPdfData(a, "Testfirma", "2026-12-31");
+    expect(d.hinweiseZusammen).toBe(false);
+    const pdf = buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31");
+    const text = pdfText(pdf);
+    for (const i of [1, 20, 40]) expect(text).toContain(`Zusatzhinweis ${i}:`);
+    expect(text).toContain("Erstellt mit Haben.");
   });
 
   it("setzt Texte ohne Typst-Quellcode auszuführen", async () => {

@@ -63,9 +63,30 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     const schluessel = [...Object.keys(a), ...a.zeitraeume.flatMap((z) => Object.keys(z))];
     expect(schluessel.filter((k) => /gesamt|zusammen/i.test(k))).toEqual([]);
     expect(Object.values(a).filter((v) => typeof v === "number")).toEqual([]);
-    // „nur eines von beidem“ steht als Satz da, nicht als Betrag
-    expect(a.hinweise[0]).toContain("E6003101");
-    expect(a.hinweise[0]).toContain("nur eines von beidem");
+    // Der Kasten nennt die gewählte Abzugsmethode (#3523), nicht „zeigt beide getrennt“: Hier stehen nur die tatsächlichen Kosten
+    expect(a.hinweise[0]).toBe(
+      "Gewählte Abzugsmethode für 2026: Tatsächliche Aufwendungen gemäß § 4 Abs. 5 Satz 1 Nr. 6b EStG. Die Jahrespauschale wird nicht in Anspruch genommen.",
+    );
+    expect(a.hinweise[0]).not.toContain("beide getrennt");
+  });
+
+  // #3523: Der Kasten über der Tabelle nennt die gewählte Abzugsmethode und die nicht genutzte Alternative in drei Fällen
+  it("nennt die gewählte Abzugsmethode in drei Fällen", () => {
+    const nurKosten = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile()], pauschale: null });
+    expect(nurKosten.hinweise[0]).toBe(
+      "Gewählte Abzugsmethode für 2026: Tatsächliche Aufwendungen gemäß § 4 Abs. 5 Satz 1 Nr. 6b EStG. Die Jahrespauschale wird nicht in Anspruch genommen.",
+    );
+
+    const nurPauschale = arbeitszimmerAufstellung({ jahr: 2026, kosten: [], pauschale: pauschale630 });
+    expect(nurPauschale.hinweise[0]).toBe(
+      "Gewählte Abzugsmethode für 2026: Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG; tatsächliche Aufwendungen werden nicht angesetzt.",
+    );
+
+    // Beides im selben Jahr gebucht (Fehlerfall, den `arbeitszimmerIssues` sperrt): getrennt zeigen, nicht addieren — Satz wie bisher
+    const beides = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile()], pauschale: pauschale630 });
+    expect(beides.hinweise[0]).toContain("E6003101");
+    expect(beides.hinweise[0]).toContain("nur eines von beidem");
+    expect(beides.hinweise[0]).toContain("zeigt beide getrennt und addiert sie nicht");
   });
 
   // Rotbeweis (b): die Monate der Pauschale erzeugen keinen Kostenabschnitt
@@ -96,6 +117,11 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     expect(texte).toContain(monatsSatz);
     expect(texte).toContain("je Fläche einer von der ersten bis zur letzten Buchung");
     expect(texte).toContain("§ 4 Abs. 7 EStG");
+    // Der Satz der Aufzeichnungspflicht ist grammatisch ganz: die Aufzeichnungen führt der Steuerpflichtige selbst (#3528)
+    expect(texte).not.toContain("führt die Aufzeichnungen der Betrieb");
+    expect(texte).toContain(
+      "Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst (§ 4 Abs. 7 EStG); eine Angabe dazu hat dieses Blatt nicht.",
+    );
   });
 
   it("trägt die Fläche je Kostenzeile und nicht einmal im Kopf", () => {
@@ -177,7 +203,7 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
   });
 
   it("nennt das Gesetzeszitat der Pauschale und die Aufzeichnungspflicht, ohne etwas zu empfehlen", () => {
-    const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [], pauschale: pauschale630 });
+    const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [], pauschale: pauschale630, geschaeftsraeume: true });
     expect(a.pauschale?.satz).toContain("§ 4 Abs. 5 Satz 1 Nr. 6b");
     expect(a.pauschale?.satz).toContain("1.260");
     expect(a.pauschale?.monate).toEqual([1, 2, 3, 4, 5, 6, 9, 10, 11, 12]);
@@ -186,6 +212,16 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     expect(JSON.stringify(a)).not.toMatch(/empfehl|günstiger|lohnt/i);
     // Ein leeres Blatt sagt es, statt leer zu wirken
     expect(a.hinweise.join(" ")).toContain("keine Aufwendungen");
+  });
+
+  // #3528: Der Hinweis auf die Miete für Geschäftsräume steht nur auf dem Blatt, wenn im Jahr einschlägige Buchungen existieren
+  it("zeigt den Geschäftsräume-Hinweis nur mit einschlägigen Buchungen und lässt ihn sonst weg", () => {
+    const ohne = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile()], pauschale: null });
+    expect(ohne.hinweise.join(" ")).not.toContain("E6003201");
+    expect(ohne.hinweise.join(" ")).not.toContain("Geschäftsräume");
+    const mit = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile()], pauschale: null, geschaeftsraeume: true });
+    expect(mit.hinweise.join(" ")).toContain("E6003201");
+    expect(mit.hinweise.join(" ")).toContain("Miete für Geschäftsräume");
   });
 
   it("meldet ein Jahr vor 2023 ohne Pauschale mit dem Grund", () => {
@@ -312,9 +348,9 @@ describe("Zahlenfälle der Jahresaufstellung (N1, N2, N4, N5, N7)", () => {
     expect(a.zeitraeume[0]!.summeBetrieblich).toBe(0);
     expect(a.zeitraeume[0]!.summePrivat).toBe(0);
     expect(a.pauschale).toBeNull();
-    // Drei Sätze zum Blatt, einer zu den fehlenden Aufwendungen. Einen Satz zu „keine Monate mit Mittelpunkt gebucht“
-    // gibt es nicht mehr: Die Monate führt das Blatt bei tatsächlichen Kosten nicht (#3000)
-    expect(a.hinweise).toHaveLength(4);
+    // Drei Sätze zum Blatt, einer zu den fehlenden Aufwendungen (ohne einschlägige Geschäftsräume-Buchungen, #3528). Einen
+    // Satz zu „keine Monate mit Mittelpunkt gebucht“ gibt es nicht mehr: Die Monate führt das Blatt bei tatsächlichen Kosten nicht (#3000)
+    expect(a.hinweise).toHaveLength(3);
     expect(a.hinweise.join(" ")).toContain(monatsSatz);
     expect(a.hinweise.join(" ")).toContain("keine Aufwendungen");
   });
@@ -379,7 +415,7 @@ describe("Zahlenfälle der Jahresaufstellung, zweite Runde (N8–N14)", () => {
     expect(a.zeitraeume.reduce((summe, z) => summe + z.summeBetrieblich, 0)).toBe(66_680);
   });
 
-  // N11: ohne Fläche gibt es keinen Privatanteil; das Blatt bleibt bei seinen drei Sätzen und erfindet keinen Hinweis
+  // N11: ohne Fläche gibt es keinen Privatanteil; das Blatt bleibt bei seinen zwei Sätzen und erfindet keinen Hinweis
   it("N11: lässt eine Zeile ohne Fläche ohne Privatanteil und ohne zusätzlichen Hinweis", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
@@ -391,7 +427,7 @@ describe("Zahlenfälle der Jahresaufstellung, zweite Runde (N8–N14)", () => {
     expect(z.privat).toBe(0);
     expect(z.betrieblich).toBe(10_000);
     expect(a.zeitraeume[0]!.summePrivat).toBe(0);
-    expect(a.hinweise).toHaveLength(3);
+    expect(a.hinweise).toHaveLength(2);
   });
 
   // N14: ein Cent bleibt ein Cent; der betriebliche Anteil ist 0,00 € und verschwindet nicht

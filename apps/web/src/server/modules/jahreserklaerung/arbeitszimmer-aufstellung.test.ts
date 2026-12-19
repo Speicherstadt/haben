@@ -110,6 +110,31 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     return id;
   }
 
+  /** Ein Beleg der Kategorie Miete für Geschäftsräume (Konto 4210, SKR03) im Jahr des Buchungsdatums (#3528) */
+  async function mieteBeleg(datum: string) {
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, fileSeq % 256, Math.floor(fileSeq / 256), 61]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `miete-${fileSeq}.jpg` });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Hausverwaltung Muster",
+      supplierUstId: "",
+      invoiceNumber: `MI-${fileSeq}`,
+      documentDate: datum,
+      dueDate: null,
+      category: null,
+      payment: "privat",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      positions: [{ category: "miete", ownAccountId: null, taxRate: 1900, net: 10_000, description: "Büromiete", parentId: null }],
+    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
   it("führt je Fläche des Belegs einen Abschnitt, mit erstem und letztem Monat (Umzug)", async () => {
     // Bis Juni das Zimmer mit 16 von 48 qm, ab Juli eines mit 24 von 48 qm: ein Umzug, zwei Flächen, zwei Abschnitte
     await arbeitszimmerBeleg("2025-02-10", 33_340, "privat", "Miete bis Juni");
@@ -376,6 +401,22 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const b = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
     expect(b.zeitraeume[0]!.zeilen).toHaveLength(1);
     expect(b.zeitraeume[0]!.zeilen[0]).toMatchObject({ beleg: "AZ-2", datum: "2026-01-01", betrieblich: 12_500 });
+  });
+
+  // #3528: Der Hinweis auf die Miete für Geschäftsräume steht nur auf dem Blatt, wenn im Jahr einschlägige Buchungen existieren
+  it("zeigt den Hinweis auf Miete für Geschäftsräume nur, wenn eine Buchung auf der Miete im Jahr existiert", async () => {
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
+    // Eine Miete-Buchung im Folgejahr zählt nicht für das Blatt des Jahres 2025
+    await mieteBeleg("2026-03-10");
+    const ohne = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(ohne.hinweise.join(" ")).not.toContain("E6003201");
+    expect(ohne.hinweise.join(" ")).not.toContain("Geschäftsräume");
+
+    // Dieselbe Buchung im Jahr 2025: Jetzt erklärt der Hinweis, warum ein Anteil der Miete nicht auf diesem Blatt steht
+    await mieteBeleg("2025-03-10");
+    const mit = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(mit.hinweise.join(" ")).toContain("E6003201");
+    expect(mit.hinweise.join(" ")).toContain("Miete für Geschäftsräume");
   });
 
   it("nennt die Differenz zur Anlage EÜR, wenn ein Beleg erst mit der Zahlung zählt", async () => {

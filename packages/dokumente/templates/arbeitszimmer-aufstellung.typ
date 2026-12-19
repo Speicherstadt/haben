@@ -31,6 +31,10 @@
 #text(size: 9.5pt, [Betrieb: #d.firma])
 #linebreak()
 #text(size: 8.5pt, fill: muted, d.unterzeile)
+#if d.kontenZeile != "" [
+  #linebreak()
+  #text(size: 8.5pt, fill: muted, d.kontenZeile)
+]
 #v(4mm)
 
 // "Jahrespauschale oder tatsächliche Kosten": der Satz steht vor den Blöcken, nicht als Summe darunter
@@ -89,12 +93,14 @@
   #text(size: 8pt, fill: muted, d.pauschale.satz)
 ]
 
-#v(5mm)
-#semibold(text(size: 10pt, [Hinweise]))
-#v(1mm)
-#for h in d.hinweise [
-  #block(above: 0.2em, below: 0.6em)[– #h]
-]
+#block(breakable: not d.hinweiseZusammen, width: 100%)[
+  #v(5mm)
+  #semibold(text(size: 10pt, [Hinweise]))
+  #v(1mm)
+  #for h in d.hinweise [
+    #block(above: 0.2em, below: 0.6em)[– #h]
+  ]
 
-#v(4mm)
-#text(size: 7.5pt, fill: muted, d.fussnote)
+  #v(4mm)
+  #text(size: 7.5pt, fill: muted, d.fussnote)
+]

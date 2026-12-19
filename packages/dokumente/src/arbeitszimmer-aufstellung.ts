@@ -23,15 +23,25 @@ const prozentText = (z: ArbeitszimmerAufstellung["zeitraeume"][number]["zeilen"]
 /** Druckfertige Texte für templates/arbeitszimmer-aufstellung.typ */
 export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, firma: string, stand: string) {
   const betrag = (cents: number) => formatHundredths(cents);
+  // Konto und Kennzahl stehen einmal im Kopf statt in jedem Zeilenvermerk (#3528); ohne Zeilen (nur Pauschale) fehlen sie
+  const zeilen = a.zeitraeume.flatMap((z) => z.zeilen);
+  const konten = [...new Set(zeilen.map((k) => k.konto))];
+  const kennzahlen = [...new Set(zeilen.map((k) => k.zeile))];
+  const hinweise = a.hinweise.slice(1);
+  // Die Hinweise bleiben zusammen, damit kein Rest allein auf einer fast leeren letzten Seite steht (#3528). Sind es so
+  // viele oder so lange, dass sie keine Seite mehr füllen würden, dürfen sie umbrechen, statt Inhalt zu verlieren.
+  const hinweiseZusammen = hinweise.length <= 10 && hinweise.join(" ").length <= 3000;
   return {
     docTitle: `${a.kopf.titel} ${firma}`.trim(),
     title: a.kopf.titel,
     jahr: a.kopf.jahr,
     firma,
     unterzeile:
-      "Anlage EÜR, Zeile für das häusliche Arbeitszimmer (E6003101) · Beträge in Euro · " +
+      "Anlage EÜR, Zeile für das häusliche Arbeitszimmer · Beträge in Euro · " +
       "Die USt ist die Umsatzsteuer der Position oder bei einer Abrechnung des betrieblichen Anteils am Saldo, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)",
-    // Der Satz, der die beiden Wege trennt, steht als Leitsatz über den Blöcken
+    kontenZeile:
+      zeilen.length === 0 ? "" : `${konten.length === 1 ? `Konto ${konten[0]}` : `Konten ${konten.join(", ")}`} · Anlage EÜR ${kennzahlen.join(", ")}`,
+    // Der Satz, der die Abzugsmethode nennt, steht als Leitsatz über den Blöcken (#3523)
     leitung: a.hinweise[0] ?? "",
     bloecke: a.zeitraeume.map((z) => ({
       titel: z.titel,
@@ -39,11 +49,10 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
         datum: formatDate(k.datum),
         beleg: k.beleg ?? "–",
         bezeichnung: k.bezeichnung,
-        // Konto, Kennzahl und die Beträge der Position; die USt ist die der Position (bei einer Abrechnung des
-        // betrieblichen Anteils am Saldo),
-        // nicht der abziehbare Teil (#3000, #3369). Nur „USt“: ein längeres Wort bricht die Bezeichnungsspalte; was sie
-        // meint, sagt die Unterzeile.
-        vermerk: `${k.konto} · ${k.zeile} · ${betrag(k.netto)} € netto · ${betrag(k.steuer)} € USt`,
+        // Die Beträge der Position; Konto und Kennzahl stehen einmal im Kopf. Die USt ist die der Position (bei einer
+        // Abrechnung des betrieblichen Anteils am Saldo), nicht der abziehbare Teil (#3000, #3369, #3528). Nur „USt“:
+        // ein längeres Wort bricht die Bezeichnungsspalte; was sie meint, sagt die Unterzeile.
+        vermerk: `${betrag(k.netto)} € netto · ${betrag(k.steuer)} € USt`,
         flaeche: flaecheText(k),
         prozent: prozentText(k),
         betrieblich: betrag(k.betrieblich),
@@ -60,7 +69,8 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
           satz: a.pauschale.satz,
         }
       : null,
-    hinweise: a.hinweise.slice(1),
+    hinweiseZusammen,
+    hinweise,
     erstellt: `Erstellt am ${formatDate(stand)}`,
     fussnote: "Erstellt mit Haben. Betrieblich und privat stehen so im Journal; dieses Blatt rechnet nichts nach.",
   };
