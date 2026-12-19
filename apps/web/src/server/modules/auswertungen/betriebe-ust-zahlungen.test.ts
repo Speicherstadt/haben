@@ -1,6 +1,6 @@
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
@@ -10,6 +10,19 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
  * Photovoltaik. Gebucht wird über die Module wie im Betrieb; die Voranmeldungen stehen als abgegeben (vermerkt) in vat_returns, damit die Kz 83
  * unabhängig von den Buchungen festliegt. Die erwarteten Werte sind von Hand aus den Beträgen gerechnet, nicht aus der Auswertung.
  */
+
+/** Zählt die Aufrufe von betriebeUmsatzsteuer (Plan, Abschnitt 4: höchstens 24 bei monatlicher Abgabe über zwei Jahre) */
+const aufrufe = { betriebeUmsatzsteuer: 0 };
+vi.mock("./betriebe-umsatzsteuer.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./betriebe-umsatzsteuer.ts")>();
+  return {
+    ...original,
+    betriebeUmsatzsteuer: (...args: Parameters<typeof original.betriebeUmsatzsteuer>) => {
+      aufrufe.betriebeUmsatzsteuer++;
+      return original.betriebeUmsatzsteuer(...args);
+    },
+  };
+});
 
 type Kontenrahmen = "SKR03" | "SKR04";
 
@@ -444,6 +457,23 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     expect(zeile(r2027, "Beratung")).toEqual({ gezahlt: 0, erstattet: 220 });
     expect(zeile(r2027, "Photovoltaik")).toEqual({ gezahlt: 95, erstattet: 0 });
     expect(summe(r2027)).toBe(await euerSaldo(2027));
+  });
+
+  it("Leistung: Dauerfristverlängerung mit Sondervorauszahlung in zwei Jahren, höchstens 24 Aufrufe von betriebeUmsatzsteuer für ein Jahr", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2025-12-10", 100_000, "BER");
+    await rechnung("2025-12-11", 300_000, "PV");
+    await vermerkt(2025, 12, 76_000);
+    await sondervorauszahlung(2026, "2026-02-05", 60_000);
+    await rechnung("2026-12-15", 200_000, "BER");
+    await rechnung("2026-12-16", 50_000, "PV");
+    // Dezember mit Dauerfristverlängerung: fällig am 10. Februar, zählt in der EÜR 2027
+    await zahlung(await vermerkt(2026, 12, -12_500, 60_000), "2027-02-08", 12_500);
+    await sondervorauszahlung(2027, "2027-02-09", 40_000);
+    aufrufe.betriebeUmsatzsteuer = 0;
+    const r = await ergebnis(2027);
+    expect(summe(r)).toBe(await euerSaldo(2027));
+    expect(aufrufe.betriebeUmsatzsteuer).toBeLessThanOrEqual(24);
   });
 
   it("Schalter aus: keine Auswertung; EÜR, Voranmeldung und DATEV-Export sind mit und ohne Betriebe auf denselben Daten gleich", async () => {
