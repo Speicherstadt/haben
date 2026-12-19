@@ -652,6 +652,92 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
   }, 30_000);
 
+  const kopieren = async (id: string, n: number) =>
+    (await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x52, 0x34, n]), filename: `r4-${n}.jpg` })).id;
+
+  it("Review R4: Altbeleg mit 50 % nur am Satz (am Beleg die Firmenvorgabe 100 %), beide Betriebe mit Abzug: der Beleganteil bleibt leer, nach Leeren des Satzes ist der Entwurf buchbar", async () => {
+    // v0.19 schrieb am Beleg abziehbarerAnteil(firma, null) = 100 %, am Satz die Eingabe 50 %: Der Beleganteil wirkte auf keinen Satz
+    const id = await gebuchterAltbeleg(5_000, true);
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update documents set vorsteuer_anteil = 10000 where id = ${id}`;
+    });
+    await cancellation.cancelDocument(actor, id, { reason: "Korrektur" }, "2026-09-20");
+    for (const entwurf of [await kopieren(id, 1), await cancellation.reenterDocument(actor, id)]) {
+      const geladen = (await documents.getDocument(entwurf))!;
+      expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([5_000]);
+      expect(await entwurfsHinweise(entwurf)).toContainEqual(SPERRE);
+      // Die Nutzerin leert den abweichenden Satz; ein Beleganteil, den sie nie eingegeben hat, darf nicht weiter sperren
+      await sql`update document_amounts set vorsteuer_anteil = null where document_id = ${entwurf}`;
+      expect(await entwurfsHinweise(entwurf)).not.toContainEqual(SPERRE);
+      expect(geladen.document.vorsteuerAnteil).toBeNull();
+    }
+  }, 30_000);
+
+  it("Review R4: Duplizieren eines Entwurfs (nie gebucht) mit Anteil am Beleg in mehreren Betrieben verwirft ihn wie vor c5f564e08", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    const id = await gemischterBeleg(kosten, { vorsteuerAnteil: 5_000 });
+    const geladen = (await documents.getDocument(await kopieren(id, 2)))!;
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+  }, 30_000);
+
+  it("Review R4: Altbeleg mit 50 %, die Firma ist heute Kleinunternehmerin: Duplizieren übernimmt nichts, was das Formular nicht leeren kann", async () => {
+    const id = await gebuchterAltbeleg(5_000, true);
+    // Umstellung zum Jahreswechsel nach dem Altbeleg; den Trigger dafür übergehen, statt Jahre zu buchen
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update company set kleinunternehmer = true`;
+    });
+    const kopie = await kopieren(id, 3);
+    // Im Formular ist das Feld am Beleg gesperrt (zeigt 0) und „Abweichend je Steuersatz“ ausgeblendet (VorsteuerAnteil.tsx)
+    expect(await entwurfsHinweise(kopie)).not.toContainEqual(SPERRE);
+  }, 30_000);
+
+  it("Review R4: Altbeleg mit Geschenk der Photovoltaik (19 %) und steuerfreier Position der Lehrtätigkeit (0 %), 50 % am Beleg: der Anteil am Satz zu 0 % sperrt nicht", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    await kostenstellen.updateBetrieb(actor, kosten.lehre, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: null });
+    fileSeq++;
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, 0, 0x52, 0x34]),
+      filename: `geschenk-null-${fileSeq}.jpg`,
+    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Beispiel Versand GmbH",
+        supplierUstId: "",
+        invoiceNumber: `N-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        payment: "bank",
+        note: "",
+        currency: "EUR",
+        reverseCharge: null,
+        amounts: [
+          { taxRate: 1900, net: 5_000, tax: 950 },
+          { taxRate: 0, net: 4_000, tax: 0 },
+        ],
+        positions: [
+          { category: "geschenkeNichtAbziehbar", kost1Id: kosten.pvKost, taxRate: 1900, net: 5_000 },
+          { category: "versicherung", kost1Id: kosten.lehreKost, taxRate: 0, net: 4_000 },
+        ],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    // v0.19 mit 50 % am Beleg: am Beleg 50 %, Geschenk-Satz 0, Satz zu 0 % 50 % (ohne Steuer, ohne Wirkung), je Position nichts
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update document_splits set vorsteuer_anteil = null where document_id = ${id}`;
+      await tx`update documents set vorsteuer_anteil = 5000 where id = ${id}`;
+      await tx`update document_amounts set vorsteuer_anteil = case when tax_rate = 0 then 5000 else 0 end where document_id = ${id}`;
+    });
+    expect(await entwurfsHinweise(await kopieren(id, 4))).not.toContainEqual(SPERRE);
+  }, 30_000);
+
   it("zwei Skonti auf einen gemischten Beleg: das Nebenbuch der Vorsteuer mindert wie das Journal kumuliert gerundet", async () => {
     await reset("SKR04", "soll");
     const kosten = await zweiBetriebe();
