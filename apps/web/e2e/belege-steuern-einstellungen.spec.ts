@@ -10,6 +10,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear, YEAR } from "./daten.ts";
 import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer, ENABLE_BANKING_PORT } from "./durchlaeufe.ts";
 import {
+  alleFristenZeigen,
   axeVerstoesse,
   bankVerbinden,
   bestaetigen,
@@ -485,17 +486,24 @@ test("Farbe und Modus wechseln, Version unten in der Navigation", async () => {
 test("Fristen und Kalender-Abo", async () => {
   await go("/fristen");
   await expect(page.getByRole("heading", { name: "Fristen", level: 1 })).toBeVisible();
-  // „Später“ zeigt erst sechs Fristen, der Rest klappt auf
-  const spaeter = page.getByRole("region", { name: /^Später/ });
-  await expect(spaeter.getByRole("row")).toHaveCount(7);
-  await spaeter.getByRole("button", { name: /^Alle \d+ zeigen$/ }).click();
-  await expect(spaeter.getByRole("button", { name: /^Alle \d+ zeigen$/ })).toHaveCount(0);
-  expect(await spaeter.getByRole("row").count()).toBeGreaterThan(7);
-  await expect(page.getByText(/Umsatzsteuer-Voranmeldung/).first()).toBeVisible();
-  await expect(page.getByText("Umsatzsteuer melden und zahlen").first()).toBeVisible();
-  const abo = page.getByRole("region", { name: "Erinnerungen im Kalender" });
-  await abo.getByRole("button", { name: "Kalender-Abo einrichten" }).click();
-  const url = await abo.getByLabel(/Abo-Link/).inputValue();
+  // Gleiche Termine stehen in „Später“ als Serie in einer Zeile und klappen darunter auf
+  const spaeter = page.getByRole("rowgroup", { name: /^Später/ });
+  const serie = spaeter.getByRole("button", { name: /^UStVA .+ bis .+ \d+ Termine$/ });
+  await expect(serie).toHaveAttribute("aria-expanded", "false");
+  await expect(spaeter.getByRole("link", { name: /^UStVA/ })).toHaveCount(0);
+  await serie.click();
+  await expect(serie).toHaveAttribute("aria-expanded", "true");
+  expect(await spaeter.getByRole("link", { name: /^UStVA/ }).count()).toBeGreaterThanOrEqual(3);
+  await page.getByRole("button", { name: "Welche Fristen hier stehen" }).click();
+  await expect(page.getByText("Umsatzsteuer-Voranmeldungen (UStVA)")).toBeVisible();
+  await page.keyboard.press("Escape");
+  const einrichten = page.getByRole("button", { name: "Kalender-Abo einrichten" });
+  const verwalten = page.getByRole("button", { name: "Kalender-Abo", exact: true });
+  const abo = page.getByRole("dialog", { name: "Erinnerungen im Kalender" });
+  await einrichten.click();
+  await expect(abo.getByLabel("Abo-Link")).toBeFocused();
+  expect(await axeVerstoesse(page), "Kalender-Abo mit neuem Link").toEqual([]);
+  const url = await abo.getByLabel("Abo-Link").inputValue();
   expect(url).toMatch(/\/api\/fristen\/kalender\?token=[\w-]{32}$/);
   const ics = await page.request.get(url);
   expect(ics.status()).toBe(200);
@@ -504,27 +512,34 @@ test("Fristen und Kalender-Abo", async () => {
 
   // Neuer Link: Der alte stirbt erst nach der Rückfrage
   await go("/fristen");
+  await verwalten.click();
+  expect(await axeVerstoesse(page), "Kalender-Abo verwalten").toEqual([]);
   await abo.getByRole("button", { name: "Neuen Link erzeugen" }).click();
   const neuerLink = page.getByRole("dialog", { name: "Neuen Abo-Link erzeugen?" });
   await expect(neuerLink).toContainText("sofort ungültig");
   await neuerLink.getByRole("button", { name: "Abbrechen", exact: true }).click();
   expect((await page.request.get(url)).status()).toBe(200);
   await abo.getByRole("button", { name: "Neuen Link erzeugen" }).click();
-  await bestaetigen(page, "Neuen Link erzeugen");
-  const zweiterLink = await abo.getByLabel(/Abo-Link/).inputValue();
-  expect(zweiterLink).not.toBe(url);
+  // Nicht über `bestaetigen`: Die Rückfrage steht über dem Dialog des Abos, der einen Knopf gleichen Namens hat
+  await neuerLink.getByRole("button", { name: "Neuen Link erzeugen" }).click();
+  await expect(abo.getByLabel("Abo-Link")).not.toHaveValue(url);
+  const zweiterLink = await abo.getByLabel("Abo-Link").inputValue();
   expect((await page.request.get(url)).status()).toBe(404);
 
   // Beenden ebenso
   await go("/fristen");
+  await verwalten.click();
   await abo.getByRole("button", { name: "Abo beenden" }).click();
   const beenden = page.getByRole("dialog", { name: "Kalender-Abo beenden?" });
   await expect(beenden).toContainText("nicht mehr");
   await beenden.getByRole("button", { name: "Abbrechen", exact: true }).click();
   expect((await page.request.get(zweiterLink)).status()).toBe(200);
   await abo.getByRole("button", { name: "Abo beenden" }).click();
-  await bestaetigen(page, "Abo beenden");
-  await expect(abo.getByRole("button", { name: "Kalender-Abo einrichten" })).toBeVisible();
+  await beenden.getByRole("button", { name: "Abo beenden" }).click();
+  await expect(einrichten).toBeVisible();
+  // Rückfrage und Dialog sind zu; der Fokus steht am Knopf im Seitenkopf statt auf der Seite
+  await expect(einrichten).toBeFocused();
+  await expect(page.getByText("Kalender-Abo beendet.")).toBeVisible();
   expect((await page.request.get(zweiterLink)).status()).toBe(404);
 });
 
@@ -532,11 +547,10 @@ test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinwe
   /** Alle Fristen aufklappen und die Titel der Einkommensteuer-Vorauszahlungen und Voranmeldungen zählen */
   const zaehlen = async () => {
     await go("/fristen");
-    for (const knopf of await page.getByRole("button", { name: /^Alle \d+ zeigen$/ }).all()) await knopf.click();
-    await expect(page.getByRole("button", { name: /^Alle \d+ zeigen$/ })).toHaveCount(0);
+    await alleFristenZeigen(page);
     return {
       vorauszahlungen: await page.getByRole("link", { name: /^Einkommensteuer-Vorauszahlung \d\/\d{4}$/ }).count(),
-      voranmeldungen: await page.getByRole("link", { name: /^Umsatzsteuer-Voranmeldung/ }).count(),
+      voranmeldungen: await page.getByRole("link", { name: /^UStVA/ }).count(),
     };
   };
   const vorher = await zaehlen();

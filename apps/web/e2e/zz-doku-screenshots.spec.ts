@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
+import { alleFristenZeigen, bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
@@ -166,8 +166,9 @@ async function erklaerungVermerken(href: string, titel: string) {
  */
 async function ueberfaelligeFristenErledigen() {
   await go("/fristen");
+  await alleFristenZeigen(page);
   const links = await page
-    .getByRole("region", { name: /^Überfällig/ })
+    .getByRole("rowgroup", { name: /^Überfällig/ })
     .getByRole("link")
     .evaluateAll((all) => all.map((a) => ({ href: a.getAttribute("href") ?? "", titel: a.textContent ?? "" })));
   for (const { href, titel } of links) {

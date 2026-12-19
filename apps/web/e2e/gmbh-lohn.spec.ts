@@ -1,7 +1,7 @@
 import { filePickerPruefen } from "./dateiauswahl.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { bestaetigen, faktenZeigen, ueberSchnellsuche } from "./einrichtung.ts";
+import { alleFristenZeigen, bestaetigen, faktenZeigen, ueberSchnellsuche } from "./einrichtung.ts";
 import { currentDay } from "./daten.ts";
 import { anzahlungsbilanzPruefen } from "./anzahlung-bilanz.ts";
 import { ericSenden } from "./elster-senden.ts";
@@ -190,7 +190,7 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(page.getByRole("region", { name: "Verlauf" }).locator(".verlauf-zeile", { hasText: "Prüfung" })).toContainText("OK");
   expect(await axe(), "/lohn/anmeldung").toEqual([]);
   await go("/fristen");
-  for (const alle of await page.getByRole("button", { name: /^Alle \d+ zeigen$/ }).all()) await alle.click();
+  await alleFristenZeigen(page);
   await expect(page.getByText(`Lohnsteuer-Anmeldung ${lohnMonatsname} ${lohnJahr}`, { exact: true }).first()).toBeVisible();
 
   // Buchung am Monatsende (SKR04): Geschäftsführergehalt an Verbindlichkeiten aus Lohn und Gehalt bzw. Lohn- und Kirchensteuer
@@ -346,6 +346,7 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
 
   // Frist bis Ende Februar des Folgejahres, offen wegen Erikas Entwurf
   await go("/fristen");
+  await alleFristenZeigen(page);
   await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toBeVisible();
   expect(await axe(), "/fristen mit Lohnsteuerbescheinigung").toEqual([]);
 
@@ -446,6 +447,7 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
 
   // Fristen: die Anmeldung ist offen, der Beitragsnachweis erledigt
   await go("/fristen");
+  await alleFristenZeigen(page);
   await expect(page.getByRole("row", { name: new RegExp(`Anmeldung Mia Aushilfe \\(Beginn 01\\.${mm}\\.${lohnJahr}\\)`) })).toBeVisible();
   // „Erledigt“ ist eine Zeile eines Accordions (#355), die Zahl steht als Auskunft dahinter
   await page.locator("summary", { hasText: "Erledigt" }).click();
