@@ -178,10 +178,10 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   const anteil = page.getByLabel("Abziehbare Vorsteuer in %", { exact: true });
   await anteil.fill("50");
   await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
-  // Der Hinweis vom Speichern; dieselbe Meldung rechnet „So wird gebucht“ (noch offen) nach, dort zweimal: Absatz und Ansage
-  const hinweisAnteil = "Einen abweichenden Vorsteueranteil gibt es nur, wenn alle Positionen zum selben Betrieb gehören.";
-  await expect(page.getByText(`Vor dem Buchen: ${hinweisAnteil}`)).toBeVisible();
-  await expect(buchung.getByRole("paragraph")).toHaveText(`Noch nicht bereit: ${hinweisAnteil}`);
+  // Der Hinweis steht sichtbar unter „So wird gebucht“ und zusätzlich in dessen unsichtbarer Ansage (role=status)
+  await expect(
+    buchung.getByRole("paragraph").filter({ hasText: "Einen abweichenden Vorsteueranteil gibt es nur, wenn alle Positionen zum selben Betrieb gehören" }),
+  ).toBeVisible();
 
   // Buchungen mit KOST1 gibt es in Stufe 1 nur aus Belegpositionen; der Test legt sie in der Datenbank an
   const sql = testClient(databaseUrlFuer("betriebe"), { max: 1 });

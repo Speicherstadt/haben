@@ -193,7 +193,7 @@ Direkt aus Haben oder über das Portal Mein ELSTER ([alle Wege im Vergleich](htt
   ([ELSTER einrichten](https://haben.app/einrichtung-elster.html)).
 - **Über Mein ELSTER**, ohne Hersteller-ID: Die Voranmeldung lädst du als XML-Datei hoch. Voranmeldung, Umsatzsteuererklärung, Anlage EÜR
   und den Gewinn in der Einkommensteuererklärung trägt die Browser-Erweiterung [Haben für Mein ELSTER](https://haben.app/elster-mit-erweiterung.html)
-  ein, oder ein [KI-Assistent](https://haben.app/elster-mit-assistent.html) wie Claude in Chrome.
+  ein (für Chrome, Firefox und Edge aus deren Stores), oder ein [KI-Assistent](https://haben.app/elster-mit-assistent.html) wie Claude in Chrome.
   Absenden machst du dort selbst; die Abgabe der Voranmeldung vermerkst du danach in Haben mit Transferticket und Protokoll.
 </details>
 

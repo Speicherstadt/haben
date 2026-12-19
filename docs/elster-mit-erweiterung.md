@@ -20,16 +20,25 @@ Die Werte liegen nur im Sitzungsspeicher der Erweiterung und sind weg, sobald du
 
 ## Einrichten
 
-Die Erweiterung liegt jedem [Release von Haben](https://github.com/Speicherstadt/haben/releases/latest) als ZIP bei, mit derselben Version wie Haben: `haben-fuer-mein-elster-chrome-<Version>.zip` für Chrome, Edge, Brave und andere Chromium-Browser, `haben-fuer-mein-elster-firefox-<Version>.zip` für Firefox ab Version 140. In Chromium-Browsern lädst du sie selbst:
+Installiere die Erweiterung aus dem Store deines Browsers:
+
+- **Chrome**, Brave und andere Chromium-Browser: [Chrome Web Store](https://chromewebstore.google.com/detail/khcjicbohgemiejoiichologdgfolgke)
+- **Firefox** ab Version 140: [Mozilla Add-ons](https://addons.mozilla.org/de/firefox/addon/haben-fuer-mein-elster/)
+- **Edge**: [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/haben-f%C3%BCr-mein-elster/nkeiegokklhpdgpkhbihnoahfamilppp)
+
+Den Store-Eintrag hält der Browser selbst aktuell. Hefte die Erweiterung über das Puzzle-Symbol an die Symbolleiste; sie hat dasselbe Symbol wie Haben, ein dunkles „H“ auf Grün.
+
+### Ohne Store
+
+Jedes [Release von Haben](https://github.com/Speicherstadt/haben/releases/latest) enthält die Erweiterung als ZIP, mit derselben Version wie Haben: `haben-fuer-mein-elster-chrome-<Version>.zip` für Chromium-Browser, `haben-fuer-mein-elster-firefox-<Version>.zip` für Firefox. Die Stores prüfen jede Version, bevor sie erscheint; brauchst du sie vorher, lädst du sie in Chromium-Browsern selbst:
 
 1. Beim Release deiner Haben-Version unter **Assets** `haben-fuer-mein-elster-chrome-<Version>.zip` herunterladen und in einen eigenen Ordner entpacken, etwa `haben-fuer-mein-elster`.
-2. Im Browser `chrome://extensions` öffnen (Brave: `brave://extensions`), oben rechts den **Entwicklermodus** einschalten.
+2. Im Browser `chrome://extensions` öffnen (Brave: `brave://extensions`, Edge: `edge://extensions`), den **Entwicklermodus** einschalten.
 3. **Entpackte Erweiterung laden** und den entpackten Ordner wählen (den, in dem `manifest.json` liegt).
-4. Die Erweiterung über das Puzzle-Symbol an die Symbolleiste anheften. Sie hat dasselbe Symbol wie Haben, ein dunkles „H“ auf Grün.
 
 Nach einem Update von Haben lädst du das neue ZIP, entpackst es in denselben Ordner und klickst bei der Erweiterung auf **Neu laden**.
 
-In Firefox `about:debugging#/runtime/this-firefox` öffnen, **Temporäres Add-on laden** und das ZIP für Firefox wählen. So geladen bleibt sie nur bis zum Neustart von Firefox; dauerhaft installiert Firefox nur Erweiterungen, die Mozilla signiert hat, also aus Mozilla Add-ons.
+In Firefox lädst du das ZIP unter `about:debugging#/runtime/this-firefox` mit **Temporäres Add-on laden**; so bleibt es nur bis zum Neustart von Firefox.
 
 ## Abgeben
 
