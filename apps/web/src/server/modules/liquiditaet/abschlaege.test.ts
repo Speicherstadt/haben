@@ -194,6 +194,21 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
     );
   }, 60_000);
 
+  it("Soll: Leistung in einem schon abgegebenen Monat, die Steuer der Abschläge fehlt nicht (Nachtrag, SKR04)", async () => {
+    await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const contactId = await kunde(contacts);
+    // Leistung bis 31.10., Voranmeldung Oktober schon gesendet (ohne die Abschläge: keine Rechnung im Journal)
+    await angebot(contactId, { serviceFrom: "2026-09-01", serviceTo: "2026-10-31" });
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 10, 'sent', 0, 0, 0, 0, now())`;
+    const k = await kontext.ladeKontext(HEUTE, "13w");
+    const { posten } = await abschlaege.abschlaegePosten(k);
+    // Drei offene Zeilen (30 %, 30 %, 20 % von 10.000 € netto): 1.520 € Umsatzsteuer
+    expect(posten.reduce((s, p) => s + (p.steuer?.betrag ?? 0), 0)).toBe(152_000);
+    const summe = async (liste: typeof posten) => (await umsatzsteuer.umsatzsteuerPostenLaden(k, liste)).reduce((s, p) => s + wirkung(p), 0);
+    // Die Steuer ist geschuldet (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 1 UStG) und geht ab, auch wenn ihr Monat schon abgegeben ist
+    expect((await summe(posten)) - (await summe([]))).toBe(-152_000);
+  }, 60_000);
+
   it("nennt ein Angebot in fremder Währung nicht mehr, wenn alle Abschläge festgeschrieben sind (SKR04, Soll)", async () => {
     await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll" });
     const zuerich = await contacts.createContact(ACTOR, {
