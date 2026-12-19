@@ -23,7 +23,7 @@ const prozentText = (z: ArbeitszimmerAufstellung["zeitraeume"][number]["zeilen"]
 /** Druckfertige Texte für templates/arbeitszimmer-aufstellung.typ */
 export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, firma: string, stand: string) {
   const betrag = (cents: number) => formatHundredths(cents);
-  // Konto und Kennzahl stehen einmal im Kopf statt in jedem Zeilenvermerk (#3528); ohne Zeilen (nur Pauschale) fehlen sie
+  // Konto und Kennzahl stehen einmal im Kopf statt in jedem Zeilenvermerk (#3528); ohne Zeilen (nur Pauschale) nennt der Kopf die Kennzahl ohne Konto
   const zeilen = a.zeitraeume.flatMap((z) => z.zeilen);
   const konten = [...new Set(zeilen.map((k) => k.konto))];
   const kennzahlen = [...new Set(zeilen.map((k) => k.zeile))];
@@ -40,7 +40,9 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       "Anlage EÜR, Zeile für das häusliche Arbeitszimmer · Beträge in Euro · " +
       "Die USt ist die Umsatzsteuer der Position oder bei einer Abrechnung des betrieblichen Anteils am Saldo, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)",
     kontenZeile:
-      zeilen.length === 0 ? "" : `${konten.length === 1 ? `Konto ${konten[0]}` : `Konten ${konten.join(", ")}`} · Anlage EÜR ${kennzahlen.join(", ")}`,
+      zeilen.length === 0
+        ? "Anlage EÜR E6003101"
+        : `${konten.length === 1 ? `Konto ${konten[0]}` : `Konten ${konten.join(", ")}`} · Anlage EÜR ${kennzahlen.join(", ")}`,
     // Der Satz, der die Abzugsmethode nennt, steht als Leitsatz über den Blöcken (#3523)
     leitung: a.hinweise[0] ?? "",
     bloecke: a.zeitraeume.map((z) => ({

@@ -170,9 +170,12 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     // Der Satz bleibt wörtlich (§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG); seine Zahlen sind die des Gesetzes
     expect(d.pauschale?.satz).toContain("Die Jahrespauschale beträgt 1.260 € im Jahr und ermäßigt sich um 105 €");
     expect(d.pauschale?.satz).toContain("§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG");
+    // Ohne Kostenzeilen nennt der Kopf die Anlage-EÜR-Kennzahl ohne Konto, damit sie auf dem Blatt nicht fehlt (#3528)
+    expect(d.kontenZeile).toBe("Anlage EÜR E6003101");
 
     const text = pdfText(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31"));
     expect(text).toContain("Jahrespauschale 2026, gebuchte Monate: 1, 2, 3, 4, 5, 6, 10, 11, 12");
+    expect(text).toContain("Anlage EÜR E6003101");
     expect(text).toContain("1.050,00");
     expect(text).toContain("1.260 €");
     // #3523: Nur die Pauschale gebucht — der Kasten nennt sie und sagt, dass tatsächliche Aufwendungen nicht angesetzt werden
@@ -216,7 +219,8 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     // Die ganze Hinweisliste und die Fußnote stehen auf der letzten Seite; keine Seite davor trägt einen Teil
     const letzte = seiten.at(-1)!.replace(/\s+/g, " ");
     expect(letzte).toContain("Hinweise");
-    expect(letzte).toContain("führt der Steuerpflichtige selbst (§ 4 Abs. 7 EStG)");
+    expect(letzte).toContain("führt der Steuerpflichtige selbst; die Aufwendungen für das Arbeitszimmer sind einzeln und getrennt");
+    expect(letzte).toContain("§ 4 Abs. 7 Satz 1 EStG");
     expect(letzte).toContain("Erstellt mit Haben.");
     for (const seite of seiten.slice(0, -1)) {
       expect(seite).not.toContain("Hinweise");
@@ -236,9 +240,10 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     const d = arbeitszimmerAufstellungPdfData(a, "Testfirma", "2026-12-31");
     expect(d.hinweiseZusammen).toBe(false);
     const pdf = buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31");
-    const text = pdfText(pdf);
-    for (const i of [1, 20, 40]) expect(text).toContain(`Zusatzhinweis ${i}:`);
-    expect(text).toContain("Erstellt mit Haben.");
+    const flach = pdfText(pdf).replace(/\s+/g, " ");
+    // Alle 40 Hinweise landen im PDF, nicht nur Stichproben (Review-Befund zur Aussage „alle 40 landen im PDF“)
+    for (let i = 1; i <= 40; i++) expect(flach).toContain(`Zusatzhinweis ${i}:`);
+    expect(flach).toContain("Erstellt mit Haben.");
   });
 
   it("setzt Texte ohne Typst-Quellcode auszuführen", async () => {

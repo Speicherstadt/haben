@@ -60,13 +60,13 @@ Der graue Kasten über der Tabelle nennt die gewählte Abzugsmethode des Jahres.
 
 Die Bezeichnung einer Zeile kommt aus der Beschreibung der Position; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten. In der Beleg-Spalte steht die Rechnungsnummer, und wenn keine hinterlegt ist (etwa bei Termin-Belegen aus einem Dauerbeleg), der Dateiname.
 
-Die Abschnitte kommen aus den Belegen selbst: je Fläche ein Abschnitt, von der ersten bis zur letzten Buchung, etwa beim Umzug. Ohne Fläche steht alles in einem Abschnitt „Jahr“. Welche Monate das Zimmer Mittelpunkt der betrieblichen Tätigkeit war, führt das Blatt bei tatsächlichen Kosten nicht; die Monate der Pauschale machen keinen Abschnitt, und Haben sperrt die Übermittlung, solange beides im selben Jahr gebucht ist. Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst (§ 4 Abs. 7 EStG); eine Angabe dazu hat das Blatt nicht.
+Die Abschnitte kommen aus den Belegen selbst: je Fläche ein Abschnitt, von der ersten bis zur letzten Buchung, etwa beim Umzug. Ohne Fläche steht alles in einem Abschnitt „Jahr“. Welche Monate das Zimmer Mittelpunkt der betrieblichen Tätigkeit war, führt das Blatt bei tatsächlichen Kosten nicht; die Monate der Pauschale machen keinen Abschnitt, und Haben sperrt die Übermittlung, solange beides im selben Jahr gebucht ist. Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst; die Aufwendungen für das Arbeitszimmer sind einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen (§ 4 Abs. 7 Satz 1 EStG). Eine Angabe dazu hat das Blatt nicht.
 
 Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile der Miete und deshalb nicht auf dem Blatt. Der Hinweis darauf steht nur auf dem Blatt, wenn im Jahr eine Buchung der Kategorie Miete für Geschäftsräume gebucht ist. Der Abruf erscheint, sobald das Jahr Aufwendungen oder eine Pauschale auf dem Arbeitszimmer hat ([#2934](https://github.com/Speicherstadt/haben/issues/2934)).
 
 Ein Abschnitt behauptet die Spanne von der ersten bis zur letzten Buchung, keine durchgehende Nutzung: Eine Lücke zwischen zwei Buchungen bleibt eine Lücke, und eine Stornozeile verlängert den Abschnitt bis zu ihrem Buchungsdatum — die Summe geht dann auf null.
 
-Konto und Kennzahl stehen einmal im Kopf des Blattes („Konto 4288 · Anlage EÜR E6003101“). Der Vermerk unter der Bezeichnung nennt Netto und USt der Position.
+Konto und Kennzahl stehen einmal im Kopf des Blattes („Konto 4288 · Anlage EÜR E6003101“); trägt ein Blatt nur die Jahrespauschale, nennt der Kopf die Kennzahl ohne Konto („Anlage EÜR E6003101“). Der Vermerk unter der Bezeichnung nennt Netto und USt der Position.
 
 Die USt dort ist die Umsatzsteuer der Position, nicht der abziehbare Teil; bei anteiligem Vorsteuerabzug (§ 15 Abs. 4 UStG) steht der nicht abziehbare Teil deshalb als eigene Zeile auf dem Blatt. Bei einer Abrechnung über einen Zeitraum zeigt die Zeile den gebuchten Saldo mit seinem privaten Anteil, nicht die Aufstellung der Kosten; Netto und USt sind dann die des betrieblichen Anteils am Saldo. Betrieblich und privat zeigen die Beträge, wie sie im Journal stehen.
 

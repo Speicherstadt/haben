@@ -116,12 +116,23 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     const texte = a.hinweise.join(" ");
     expect(texte).toContain(monatsSatz);
     expect(texte).toContain("je Fläche einer von der ersten bis zur letzten Buchung");
-    expect(texte).toContain("§ 4 Abs. 7 EStG");
-    // Der Satz der Aufzeichnungspflicht ist grammatisch ganz: die Aufzeichnungen führt der Steuerpflichtige selbst (#3528)
+    expect(texte).toContain("§ 4 Abs. 7 Satz 1 EStG");
+    // Der Satz der Aufzeichnungspflicht ist grammatisch ganz und nennt die Aufwendungen, nicht die Nutzung (§ 4 Abs. 7 Satz 1 EStG)
     expect(texte).not.toContain("führt die Aufzeichnungen der Betrieb");
+    expect(texte).not.toContain("selbst (§ 4 Abs. 7 EStG)");
     expect(texte).toContain(
-      "Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst (§ 4 Abs. 7 EStG); eine Angabe dazu hat dieses Blatt nicht.",
+      "Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst; die Aufwendungen für das Arbeitszimmer sind einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen (§ 4 Abs. 7 Satz 1 EStG). Eine Angabe dazu hat dieses Blatt nicht.",
     );
+  });
+
+  // Weder tatsächliche Kosten noch eine Pauschale über 0,00 € gebucht: Der Kasten behauptet keine gewählte Abzugsmethode
+  it("behauptet ohne gebuchte Kosten und ohne Jahrespauschale keine gewählte Abzugsmethode", () => {
+    const faelle: (AufstellungPauschale | null)[] = [null, { betrag: 0, monate: [] }];
+    for (const p of faelle) {
+      const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [], pauschale: p });
+      expect(a.hinweise[0]).toBe("Keine Abzugsmethode für 2026: Weder tatsächliche Aufwendungen noch eine Jahrespauschale sind gebucht.");
+      expect(a.hinweise[0]).not.toContain("Gewählte Abzugsmethode");
+    }
   });
 
   it("trägt die Fläche je Kostenzeile und nicht einmal im Kopf", () => {
@@ -207,7 +218,7 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     expect(a.pauschale?.satz).toContain("§ 4 Abs. 5 Satz 1 Nr. 6b");
     expect(a.pauschale?.satz).toContain("1.260");
     expect(a.pauschale?.monate).toEqual([1, 2, 3, 4, 5, 6, 9, 10, 11, 12]);
-    expect(a.hinweise.join(" ")).toContain("§ 4 Abs. 7 EStG");
+    expect(a.hinweise.join(" ")).toContain("§ 4 Abs. 7 Satz 1 EStG");
     expect(a.hinweise.join(" ")).toContain("E6003201");
     expect(JSON.stringify(a)).not.toMatch(/empfehl|günstiger|lohnt/i);
     // Ein leeres Blatt sagt es, statt leer zu wirken

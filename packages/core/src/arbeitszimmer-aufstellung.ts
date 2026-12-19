@@ -150,9 +150,12 @@ function abschnitte(imJahr: readonly AufstellungKostenzeile[]): AufstellungBlock
 /**
  * Der Kasten über der Tabelle nennt die gewählte Abzugsmethode und die nicht genutzte Alternative (#3523): Nur wenn keine
  * Pauschale gebucht ist, zeigt das Blatt tatsächliche Kosten; nur wenn keine Kosten gebucht sind, gilt die Pauschale.
- * Steht beides im selben Jahr, zeigt es beide getrennt und addiert sie nicht.
+ * Steht beides im selben Jahr, zeigt es beide getrennt und addiert sie nicht. Ist weder das eine noch das andere gebucht,
+ * behauptet der Kasten keine gewählte Methode.
  */
 function abzugsmethodeSatz(jahr: number, tatsaechlicheKosten: boolean, pauschaleGebucht: boolean): string {
+  if (!pauschaleGebucht && !tatsaechlicheKosten)
+    return `Keine Abzugsmethode für ${jahr}: Weder tatsächliche Aufwendungen noch eine Jahrespauschale sind gebucht.`;
   if (!pauschaleGebucht)
     return `Gewählte Abzugsmethode für ${jahr}: Tatsächliche Aufwendungen gemäß § 4 Abs. 5 Satz 1 Nr. 6b EStG. Die Jahrespauschale wird nicht in Anspruch genommen.`;
   if (!tatsaechlicheKosten)
@@ -176,7 +179,7 @@ export function arbeitszimmerAufstellung({ jahr, kosten, pauschale, geschaeftsra
     );
   // Der Satz, der die fehlende Handeingabe ersetzt (#3000): Die Monate mit Mittelpunkt stehen bei tatsächlichen Kosten nirgends
   hinweise.push(
-    "Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, führt dieses Blatt bei tatsächlichen Kosten nicht: Die Abschnitte kommen aus den Belegen selbst, je Fläche einer von der ersten bis zur letzten Buchung. Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst (§ 4 Abs. 7 EStG); eine Angabe dazu hat dieses Blatt nicht.",
+    "Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, führt dieses Blatt bei tatsächlichen Kosten nicht: Die Abschnitte kommen aus den Belegen selbst, je Fläche einer von der ersten bis zur letzten Buchung. Die Aufzeichnungen über die Nutzung führt der Steuerpflichtige selbst; die Aufwendungen für das Arbeitszimmer sind einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen (§ 4 Abs. 7 Satz 1 EStG). Eine Angabe dazu hat dieses Blatt nicht.",
   );
 
   // Die Jahrespauschale gibt es erst ab 2023; ohne den Satz sucht man in einem älteren Jahr vergeblich nach ihr
