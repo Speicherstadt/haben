@@ -18,7 +18,7 @@ import {
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { companyIssueSentences, kleinunternehmerForMonth, loadCompany } from "../modules/stammdaten/index.ts";
-import { inputTaxForPeriod } from "../modules/belege/index.ts";
+import { countDocuments, inputTaxForPeriod } from "../modules/belege/index.ts";
 import {
   computeVatFigures,
   dauerfristFor,
@@ -196,6 +196,8 @@ export const getOverview = createServerFn({ method: "GET" })
       // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig
       kleinunternehmer: await kleinunternehmerForMonth(last.year, last.month),
       afaPending: await pendingDepreciation(today()),
+      /** Offene Belege für „N Belege zu prüfen“: dieselbe Auswahl wie die Liste unter „Zu prüfen“ (neu, ohne Vorlagegrundlagen) */
+      belegeOffen: await countDocuments({ status: "neu" }),
       appeals: (await openAppealDeadlines(today())).map((d) => ({
         id: d.id,
         datenart: d.datenart,

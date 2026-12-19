@@ -115,7 +115,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 
 1. **Neuer Dauerbeleg** öffnen.
 2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, unter **Umsatzsteuer im Dokument** wählen, was das Dokument zur Steuer sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
-3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), optional **Vertragsbeginn (gilt ab)**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
+3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), den **Ankertag**, optional **Vertragsbeginn (gilt ab)**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
 4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
 5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
 6. **Dauerbeleg anlegen**.
@@ -123,6 +123,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 | Feld | Bedeutung |
 | --- | --- |
 | Erster Beleg am, später Nächster Beleg am | Belegdatum des nächsten Belegs, etwa der Zahlungsbeginn laut Vertrag. Die folgenden Termine liegen wie bei [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen). |
+| Ankertag | Tag im Monat der Folgetermine (1–31), etwa 18, wenn der erste Beleg am 20. liegt. Beim Anlegen mit dem Tag des ersten Termins vorbelegt und änderbar; der erste Beleg bleibt an seinem Datum. Bei wöchentlichem Intervall (auch alle 2 oder 4 Wochen) ohne Wirkung und ausgeblendet. |
 | Vertragsbeginn (gilt ab) | optional, mit dem ersten Termin vorbelegt. Hält den Vertragszeitraum fest und steuert den Lauf nicht: Ein Termin davor entsteht trotzdem. Liste und Detail zeigen daraus „gilt ab …“ (mit Ende „… bis …“, ohne Vertragsbeginn nur „bis …“; ohne beide Grenzen leer). |
 | Endet nach dem | optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag, danach ist der Dauerbeleg beendet. |
 | Fällig Tage nach dem Termin | Trag ganze Tage von 0 bis 120 ein. Für Fälligkeit am Termin trägst du 0 ein. Ein leeres Feld verhindert das Speichern. |
@@ -265,6 +266,8 @@ Das gilt auch für ein Anschreiben, das nur eine künftige Zahlung ankündigt �
 Ein Abschlagsplan mit Entgelt und ausgewiesener Steuer kann dagegen die Rechnung über die Abschläge sein (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV): Er bleibt dann ein Beleg, auch ohne eigene Rechnungsnummer, und seine Beträge sind eine Ausgabe. Nennt er ein Entgelt, weist aber keine Steuer aus (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer ist er ein Beleg, ohne sie ein Anschreiben. Eine Abschlagsrechnung bleibt ebenfalls ein Beleg: mit eigener Rechnungsnummer immer, mit der Vertrags- oder Kundennummer als Rechnungsnummer nur, solange die KI den Betrag nicht als künftige Forderung meldet.
 
 Trägt ein solches Anschreiben doch eine eigene Rechnungsnummer, bleibt es ein Beleg; am Beleg steht dann „Angekündigter Abschlag, keine abgerechnete Leistung“. Denselben Hinweis trägt der Abschlagsplan mit ausgewiesener Steuer und ebenso das Anschreiben zum ersten Abschlag, auch wenn die KI es als Beleg erfasst und seine Beträge vorschlägt: Der Hinweis sagt, dass darin keine Leistung abgerechnet ist, und ändert an der Einordnung nichts.
+
+Hat ein Beleg den Hinweis „Laut KI kein Beleg“ und beginnt sein Dateiname mit einem gültigen Datum `JJJJ-MM-TT` (etwa `2022-07-06 Mietvertrag.pdf`), steht es als Belegdatum am Beleg, damit ein Vertrag ohne Datum im Text gleich eines hat. Bei einem gewöhnlichen Beleg zählt nur das gelesene Datum, nie der Dateiname.
 
 Ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ **oder** „Laut KI kein Beleg“ (etwa ein Vertrag, ein AGB-Heft oder ein Anschreiben) ist eine **Vorlagegrundlage**, sobald ein [Dauerbeleg](#dauerbelege) mit derselben Datei besteht: Dann gilt er als **In Vorlage übernommen**, wird nie gebucht und zeigt „Abschlag laut Schreiben“ statt Positionen, sofern ein positiver Betrag gelesen wurde; ein negativer steht unter „Betrag laut Schreiben“ mit dem Hinweis, dass das eine Gutschrift oder ein Lesefehler sein kann; gebucht wird über den Dauerbeleg.
 
@@ -618,12 +621,14 @@ Nicht stornieren lassen sich:
 
 ## Liste und Status
 
-Die Liste zeigt je Beleg ein kleines Bild der ersten Seite, Datum, Lieferant mit Rechnungsnummer und Quelle (ZUGFeRD, XRechnung, KI oder Hand), Kategorie mit Kontonummer (bei einer Aufteilung „Aufgeteilt auf 3 Zeilen“), Bruttobetrag und Status.
+Die Liste zeigt je Beleg ein kleines Bild der ersten Seite, Datum, Lieferant mit Rechnungsnummer und Quelle (ZUGFeRD, XRechnung, KI oder Hand), Kategorie mit Kontonummer (bei einer Aufteilung „Aufgeteilt auf 3 Zeilen“), Bruttobetrag und Status. An einer Vorlagegrundlage steht in der Betragsspalte „Abschlag“ nur bei angekündigtem Abschlag, an einem Vertrag „Kein Beleg“; abgelegt zeigt „–“.
+
+Unter „Zu prüfen“ steht, wann der Beleg hochgeladen wurde. Ein aus einem [Dauerbeleg](#dauerbelege) angelegter Termin-Beleg nennt stattdessen „angelegt“ mit Tag.
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
 
 - **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
-- **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens.
+- **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens. Der Link **Zu den Belegen** aus der [BWA](bwa.md) wählt **Offen im Zeitraum**: alle ungebuchten Belege des Zeitraums, auch ohne Belegdatum.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
 Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt dieselbe Liste.

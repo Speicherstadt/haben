@@ -86,6 +86,8 @@ export const dauerbelegInputSchema = z.object({
   /** Abstand als Dauer nach ISO 8601, etwa P1W oder P1M (#1691) */
   recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall nicht unterstützt." }),
   nextDate: isoDate,
+  /** Ankertag für die Folgetermine, 1–31 (#3390); fehlt er, gilt der Tag von `nextDate` wie bisher */
+  anchorDay: z.number().int().min(1, "Ankertag muss zwischen 1 und 31 liegen.").max(31, "Ankertag muss zwischen 1 und 31 liegen.").optional(),
   /** Vertragsbeginn (gilt ab), optional: `undefined` heißt unverändert, `null` leer (#3274) */
   startDate: isoDate.nullable().optional(),
   endDate: isoDate.nullable(),
@@ -100,7 +102,7 @@ export interface DauerbelegFile {
   filename: string;
 }
 
-/** Felder aus der Eingabe; Ankertag aus dem nächsten Termin wie bei wiederkehrenden Rechnungen */
+/** Felder aus der Eingabe; Ankertag aus dem Feld, sonst aus dem nächsten Termin wie bei wiederkehrenden Rechnungen (#3390) */
 function values(raw: DauerbelegInput) {
   const input = dauerbelegInputSchema.parse(raw);
   const problems = dauerbelegProbleme(input);
@@ -110,7 +112,7 @@ function values(raw: DauerbelegInput) {
     // Jede Zeile behält ihren Schlüssel, damit ein Verweis darauf ein Verschieben der Zeilen übersteht (#1975)
     amounts: input.amounts.map((a) => ({ ...a, key: a.key ?? randomUUID() })),
     supplierUstId: input.supplierUstId.replace(/\s/g, "").toUpperCase(),
-    anchorDay: Number(input.nextDate.slice(8, 10)),
+    anchorDay: input.anchorDay ?? Number(input.nextDate.slice(8, 10)),
     updatedAt: new Date(),
   };
 }
@@ -224,6 +226,7 @@ async function checkUnitChange(tx: Tx, id: string, previous: Recurrence, next: R
  */
 export async function updateDauerbeleg(actor: string, id: string, input: DauerbelegInput, file: DauerbelegFile | null): Promise<Dauerbeleg> {
   const row = values(input);
+  const anchorGesetzt = input.anchorDay !== undefined;
   const { updated, unused } = await withActor(actor, async (tx) => {
     const previous = await lockVorlage(tx, id);
     if (previous.status === "beendet")
@@ -236,9 +239,10 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
     await pruefeBelegKostenstellen(tx, row.amounts, previous.amounts);
     await checkUnitChange(tx, id, previous.recurrence, row.recurrence);
     const contract = file ? await storeContract(tx, file) : {};
-    // Unveränderter Termin: Ankertag behalten, sonst würde aus dem Monatsletzten nach einer Änderung am 28.02. der 28.
-    // Nur bei Monaten: Wochenläufe schieben den Termin, nicht den Ankertag
-    const keepAnchor = row.nextDate === previous.nextDate && recurrenceParts(previous.recurrence).weeks === null;
+    // Ohne Ankertag in der Eingabe behält ein unveränderter Monatstermin den gespeicherten Ankertag, sonst würde aus dem
+    // Monatsletzten nach einer Änderung am 28.02. der 28. Mit Feld gilt die Eingabe (#3390). Nur bei Monaten: Wochenläufe
+    // schieben den Termin, nicht den Ankertag
+    const keepAnchor = !anchorGesetzt && row.nextDate === previous.nextDate && recurrenceParts(previous.recurrence).weeks === null;
     const anchorDay = keepAnchor ? previous.anchorDay : row.anchorDay;
     const [saved] = await tx
       .update(schema.recurringDocuments)

@@ -1,7 +1,7 @@
 import { gueltigesZahlungsziel } from "../lib/invoice.ts";
 import { DauerbelegKostenstellen } from "./DauerbelegKostenstellen.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
-import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Rechtsform } from "@haben/core";
+import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Rechtsform, recurrenceParts } from "@haben/core";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -60,7 +60,7 @@ export function SichtcheckRueckfrage({
 export function DauerbelegForm({
   initial,
   stammdaten: { suppliers, categories, kostenstellen, kleinunternehmer, rechtsform },
-  vorlage: { isNew, withoutFile = false, vertrag = null, datei = null, laeuft = true, anchorDay },
+  vorlage: { isNew, withoutFile = false, vertrag = null, datei = null, laeuft = true },
   busy,
   run,
   erfolg,
@@ -90,8 +90,6 @@ export function DauerbelegForm({
      * Termin ab heute weiter: Die Karte „Nächster Beleg“ fehlt dann, statt einen Termin zu nennen, an dem nichts entsteht
      */
     laeuft?: boolean;
-    /** Gespeicherter Ankertag einer Vorlage: Ein unveränderter Monatstermin behält ihn (naechsteTermine) */
-    anchorDay?: number;
   };
   busy: boolean;
   run: Aktion;
@@ -191,17 +189,7 @@ export function DauerbelegForm({
         </fieldset>
       </form>
       <div className="stack">
-        {laeuft && (
-          <DauerbelegVorschau
-            v={v}
-            gross={sums.gross}
-            termine={
-              terminUngueltig || endeUngueltig
-                ? []
-                : naechsteTermine(v, anchorDay === undefined ? null : { nextDate: initial.nextDate, recurrence: initial.recurrence, anchorDay }, 3)
-            }
-          />
-        )}
+        {laeuft && <DauerbelegVorschau v={v} gross={sums.gross} termine={terminUngueltig || endeUngueltig ? [] : naechsteTermine(v, 3)} />}
         {seite}
       </div>
       <NewContactDialog
@@ -225,15 +213,17 @@ function useAenderungenMelden(stand: unknown, hasFile: boolean, onDirtyChange?: 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 }
 
-/** Was das Formular beim Speichern schickt: Eingaben getrimmt und die Zeilen als Positionen (#1975, #2812, #3274) */
-function formularWerte(
+/** Was das Formular beim Speichern schickt: Eingaben getrimmt und die Zeilen als Positionen (#1975, #2812, #3274); exportiert für den Test */
+export function formularWerte(
   v: DauerbelegState,
   amounts: readonly Betragszeile[],
   parsed: ReturnType<typeof betragAus>[],
   nachweis: SteuerNachweis,
 ): DauerbelegValues {
+  const { anchorDayManuell: _manuell, anchorDay, ...rest } = v;
+  const wochen = recurrenceParts(v.recurrence).weeks !== null;
   return {
-    ...v,
+    ...rest,
     name: v.name.trim(),
     supplierName: v.supplierName.trim(),
     supplierUstId: v.supplierUstId.trim(),
@@ -243,6 +233,8 @@ function formularWerte(
     amounts: formularBetraege(parsed, amounts),
     taxShown: nachweis === "ausweis",
     kleinbetrag: nachweis === "kleinbetrag",
+    // Wochen kennen keinen Ankertag: Dort gilt wie bisher der Tag des Termins (#3390)
+    anchorDay: wochen ? Number(v.nextDate.slice(8, 10)) : Number(anchorDay),
     startDate: v.startDate || null,
     endDate: v.endDate || null,
     dueDays: Number(v.dueDays),
@@ -250,7 +242,14 @@ function formularWerte(
 }
 
 function dauerbelegState({ amounts: _amounts, taxShown: _taxShown, kleinbetrag: _kleinbetrag, ...values }: DauerbelegValues): DauerbelegState {
-  return { ...values, startDate: values.startDate ?? "", endDate: values.endDate ?? "", dueDays: String(values.dueDays) };
+  return {
+    ...values,
+    startDate: values.startDate ?? "",
+    endDate: values.endDate ?? "",
+    dueDays: String(values.dueDays),
+    anchorDay: String(values.anchorDay),
+    anchorDayManuell: false,
+  };
 }
 
 /** Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt */
@@ -301,10 +300,20 @@ export function dauerbelegErrors(
           ? `Der Name hat höchstens ${LIEFERANT_MAX} Zeichen.`
           : null,
     nextDate: v.nextDate ? null : "Wähle den Tag des ersten Belegs.",
+    // Wochen haben keinen Ankertag: Das Feld ist ausgeblendet und sperrt das Speichern nicht (#3390)
+    anchorDay: recurrenceParts(v.recurrence).weeks !== null || ankerTagGueltig(v.anchorDay) ? null : ANKERTAG_FEHLER,
     // Der Vertragsbeginn liegt nach dem Ende: Paar-Regel wie auf dem Server (`dauerbelegProbleme`, #3274)
     startDate: v.startDate && v.endDate && v.startDate > v.endDate ? "Der Vertragsbeginn liegt nach dem Ende." : null,
     endDate: v.endDate && v.endDate < v.nextDate ? "Wähle einen Tag ab dem ersten Beleg." : null,
     due: gueltigesZahlungsziel(v.dueDays) ? null : "Trag ganze Tage von 0 bis 120 ein.",
     file: fileMissing ? "Wähle den Vertrag oder die Dauerrechnung." : null,
   };
+}
+
+/** Ankertag: ganze Zahl von 1 bis 31 (#3390) */
+const ANKERTAG_FEHLER = "Trag einen Tag von 1 bis 31 ein.";
+
+function ankerTagGueltig(text: string): boolean {
+  const tag = Number(text);
+  return text.trim() !== "" && Number.isInteger(tag) && tag >= 1 && tag <= 31;
 }

@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("Pläne der Schnellsuche (#1051, Postgres)", (
     const { PgDialect } = await import("drizzle-orm/pg-core");
     const alle = await plan(new PgDialect().sqlToQuery(searchPartsQuery({ contacts: contactsPart("Bergblick") })));
     expect(teureScans(alle, ["contacts", "contact_persons"])).toEqual([]);
-    expect(alle.map((k) => k["Index Name"])).toEqual(expect.arrayContaining(["contacts_name_trgm_idx", "contact_persons_name_trgm_idx"]));
+    expect(alle.map((k) => k["Index Name"])).toEqual(expect.arrayContaining(["contacts_name_suchform_trgm_idx", "contact_persons_name_suchform_trgm_idx"]));
   }, 60_000);
 
   it("liest für ein Konto in jeder von 20.000 Buchungen nur die neuesten, nicht alle", async () => {

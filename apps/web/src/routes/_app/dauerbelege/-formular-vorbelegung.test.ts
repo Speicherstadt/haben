@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   context: { rechtsform: "einzelunternehmen" },
-  initial: null as { nextDate: string; startDate: string | null } | null,
+  initial: null as { nextDate: string; startDate: string | null; anchorDay?: number } | null,
   sichtcheck: null as ((file: File | null) => Promise<{ id: string; name: string }[]>) | null,
-  Formular: null as unknown as ComponentType<{ initial: { nextDate: string; startDate: string | null } }>,
+  Formular: null as unknown as ComponentType<{ initial: { nextDate: string; startDate: string | null; anchorDay?: number } }>,
 }));
 
 vi.mock("../../../server/functions/dauerbelege.ts", () => ({
@@ -18,7 +18,7 @@ vi.mock("../../../server/functions/dauerbelege.ts", () => ({
 // Das Formular selbst prüft DauerbelegForm.test.ts; hier zählt, was neu.tsx ihm vorbelegt
 vi.mock("../../../components/DauerbelegForm.tsx", () => {
   const DauerbelegForm: ComponentType<{
-    initial: { nextDate: string; startDate: string | null };
+    initial: { nextDate: string; startDate: string | null; anchorDay?: number };
     sichtcheck?: (file: File | null) => Promise<{ id: string; name: string }[]>;
   }> = (props) => {
     state.initial = props.initial;
@@ -73,6 +73,8 @@ describe("Neuer Dauerbeleg: Vertragsbeginn ist mit dem ersten Termin vorbelegt (
     render();
     expect(state.initial?.nextDate).toBe("2026-10-01");
     expect(state.initial?.startDate).toBe("2026-10-01");
+    // Der Ankertag einer neuen Vorlage ist der Tag des ersten Termins (#3390)
+    expect(state.initial?.anchorDay).toBe(1);
   });
 
   it("übernimmt über den Jahreswechsel dasselbe Datum in den Vertragsbeginn", () => {
