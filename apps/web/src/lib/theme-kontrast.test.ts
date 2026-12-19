@@ -156,8 +156,8 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         expect(ring.outline).toBe(focusRule.outline);
         expect(ring["outline-offset"]).toBe("-2px");
         expect(block(".combobox-option.active")["box-shadow"]).toBeUndefined();
-        expect(kontrast(t["--accent"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
-        expect(kontrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
+        expect(kontrast(t["--focus"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
+        expect(kontrast(t["--focus"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
       });
 
   it("Überfahren zeigt in Auswahl und Combobox dieselbe Fläche wie der aktive Eintrag", () => {
@@ -236,7 +236,9 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
   const BEDIENELEMENTE: [string, string[]][] = [
     // Felder stehen auf Karten und, etwa in der Filterleiste, direkt auf dem Grund
     ["--control-border", FLAECHEN],
-    // Fokusring: am Feld auf dem eigenen Rahmen, am Knopf daneben
+    // Fokusring (--focus, ab Werk --accent): am Feld auf dem eigenen Rahmen, am Knopf daneben; dazu der aktive Reiter
+    ["--focus", FLAECHEN],
+    // Akzent als Rahmen gewählter Einträge, etwa im Segment und an den Kacheln der Vorlagen
     ["--accent", FLAECHEN],
     // Felder der Navigation (Farbe und Modus, Firmensuche) und ihr Fokusring; der Fokusring auch um den gewählten Punkt
     ["--nav-control-border", ["--nav"]],
@@ -373,11 +375,11 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
         expect(kontrast(t["--muted"]!, t["--ground"]!)).toBeGreaterThanOrEqual(3);
       });
 
-  // Eine Regel für alle Felder statt einer je Bauteil (#2917). In der Kaskade danach der Fokus, damit der Ring in --accent
+  // Eine Regel für alle Felder statt einer je Bauteil (#2917). In der Kaskade danach der Fokus, damit der Ring in --focus
   // bleibt, und die gesperrten Felder, die auch mit Fehler blass bleiben; die Kaskade im Browser prüft felder-fehler.spec.ts
   it("Felder mit Fehler tragen den Rahmen aus --danger-ink, vor Fokus und Sperre", () => {
     expect(block(FELDER_MIT_FEHLER)["border-color"]).toBe("var(--danger-ink)");
-    expect(block(FELDER_MIT_FOKUS)).toEqual({ outline: "2px solid var(--accent)", "outline-offset": "-1px", "border-color": "var(--accent)" });
+    expect(block(FELDER_MIT_FOKUS)).toEqual({ outline: "2px solid var(--focus)", "outline-offset": "-1px", "border-color": "var(--focus)" });
     const stelle = (selektor: string) => css.indexOf(`\n${selektor} {`);
     expect(stelle(FELDER_MIT_FEHLER)).toBeLessThan(stelle(FELDER_MIT_FOKUS));
     expect(stelle(FELDER_MIT_FOKUS)).toBeLessThan(stelle(GESPERRTE_FELDER));

@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { receiptJpeg } from "./belegbild.ts";
 import { currentYear } from "./daten.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { kontaktAnlegen, einrichten, rechnungFestschreiben } from "./einrichtung.ts";
+import { alleFristenZeigen, kontaktAnlegen, einrichten, rechnungFestschreiben } from "./einrichtung.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 
 /*
@@ -213,13 +213,16 @@ test("Der Stichtag 31.12. steht in der Adresse und bleibt beim Jahreswechsel", a
 test("Überfällige Fristen: gleich auf Fristen, Übersicht und Voranmeldung, ab dem ersten Buchungsmonat (#2103)", async () => {
   // Nichts aus den Vorjahren ist abgegeben: Voranmeldungen ab dem ersten Buchungsmonat und die Erklärungen sind überfällig
   await gehe(page, "/fristen");
-  const ueberfaellig = page.getByRole("region", { name: /^Überfällig/ });
-  const zeilen = ueberfaellig.locator("tbody tr");
+  await alleFristenZeigen(page);
+  const ueberfaellig = page.getByRole("rowgroup", { name: /^Überfällig/ });
+  // Ohne die Zeile der Serie, die den Stand ihres ersten Termins wiederholt
+  const zeilen = ueberfaellig.getByRole("row").filter({ has: page.getByRole("link") });
   expect(await zeilen.count()).toBeGreaterThan(1);
-  await expect(ueberfaellig.locator(".status-label")).toHaveText(Array(await zeilen.count()).fill("Überfällig"));
+  await expect(zeilen.locator(".status-label")).toHaveText(Array(await zeilen.count()).fill("Überfällig"));
   await expect(zeilen.first()).toContainText(/seit \d+ Tagen/);
-  const aelteste = (await zeilen.first().getByRole("link").textContent())!;
-  const voranmeldung = zeilen.getByRole("link", { name: /^Umsatzsteuer-Voranmeldung/ }).first();
+  // Die Übersicht schreibt die Voranmeldung aus
+  const aelteste = (await zeilen.first().getByRole("link").textContent())!.replace(/^UStVA/, "Umsatzsteuer-Voranmeldung");
+  const voranmeldung = zeilen.getByRole("link", { name: /^UStVA/ }).first();
   const zeitraum = (await voranmeldung.getAttribute("href"))!;
 
   // Übersicht: ein Eintrag zu den Fristen, der die älteste nennt, nicht nur die Voranmeldung des letzten Zeitraums

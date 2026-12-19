@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-it("hält die zugesagten Farben und Rundungen in der Installationsanleitung und styles.css gleich", () => {
+/** Maße und Stellschrauben für Betreiber (#3241); ihre Vorgaben prüft stellschrauben.test.ts */
+const STELLSCHRAUBEN = ["--control-h", "--ground-image", "--card-shadow", "--surface-blur", "--focus"];
+
+it("hält die zugesagten Variablen in der Installationsanleitung und styles.css gleich", () => {
   const doku = readFileSync(new URL("../../../../docs/installation-instanzen.md", import.meta.url), "utf8");
   const tabelle = doku.split("| Einsatz | Zusammengehörige Variablen |")[1]!.split("\n\n")[0]!;
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
@@ -16,5 +19,7 @@ it("hält die zugesagten Farben und Rundungen in der Installationsanleitung und 
   const rollen = radien.some((name) => name !== "--sheet-radius");
   const stand = rollen ? tabelle : tabelle.split("| Weitere Rundungen ab ")[0]!;
   const zugesagt = Array.from(stand.matchAll(/`(--[\w-]+)`/g), (m) => m[1]!);
-  expect(zugesagt.sort()).toEqual([...new Set([...variablen, ...radien])].sort());
+  expect(zugesagt.sort()).toEqual([...new Set([...variablen, ...radien, ...STELLSCHRAUBEN])].sort());
+  // Jede Stellschraube liest styles.css auch, sonst bliebe sie in betreiber.css wirkungslos
+  expect(STELLSCHRAUBEN.filter((name) => !css.includes(`var(${name}`))).toEqual([]);
 });

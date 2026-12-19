@@ -224,6 +224,19 @@ export async function fristenOeffnen(page: Page): Promise<void> {
   await aufgeklappt(bereich);
 }
 
+/** Klappt auf der Seite Fristen alle Serien und gekürzten Abschnitte der offenen Fristen auf, damit jede Frist eine eigene Zeile hat */
+export async function alleFristenZeigen(page: Page): Promise<void> {
+  await warteAufHydrierung(page);
+  // Erst „n weitere“, dahinter können Serien stehen; jeder Klick nimmt den Knopf aus der Auswahl
+  for (const art of [".trimmed-more", ".fristen-serie"]) {
+    const zu = page.locator(`.fristen-card ${art}[aria-expanded="false"]`);
+    for (let n = await zu.count(); n > 0; n--) {
+      await zu.first().click();
+      await expect(zu).toHaveCount(n - 1);
+    }
+  }
+}
+
 /** Über die Schnellsuche (Strg+K) zum Treffer, ohne Neuladen: der Wechsel zwischen zwei Einträgen derselben Art, ohne dass der Browser die Seite neu lädt */
 export async function ueberSchnellsuche(page: Page, suche: string, treffer: RegExp): Promise<void> {
   await page.keyboard.press("Control+k");
