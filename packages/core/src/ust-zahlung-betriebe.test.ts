@@ -7,7 +7,11 @@ import { ustZahlungAnteile, ustZeilenJeBetrieb, vorjahresAnteil, type UstZahlung
  */
 
 const euro = (e: number) => Math.round(e * 100);
-const ziel = (a: number, b: number) => new Map([["A", euro(a)], ["B", euro(b)]]);
+const ziel = (a: number, b: number) =>
+  new Map([
+    ["A", euro(a)],
+    ["B", euro(b)],
+  ]);
 let zaehler = 0;
 /** Ein Ereignis mit steigender Zeit; `z` ist die Zahlung ans Finanzamt (positiv) bzw. die Erstattung (negativ) */
 const ereignis = (z: number, soll: number, zl: Map<string, number>, aufhebt: string | null = null, id = `e${++zaehler}`): UstZahlungEreignis => ({
@@ -19,7 +23,10 @@ const ereignis = (z: number, soll: number, zl: Map<string, number>, aufhebt: str
   ziel: zl,
 });
 const anteil = (m: Map<string, Map<string, number>>, id: string) => Object.fromEntries([...m.get(id)!].map(([b, c]) => [b, c / 100]));
-const zeile = (m: Map<string, { gezahlt: number; erstattet: number }>, b: string) => ({ gezahlt: m.get(b)!.gezahlt / 100, erstattet: m.get(b)!.erstattet / 100 });
+const zeile = (m: Map<string, { gezahlt: number; erstattet: number }>, b: string) => ({
+  gezahlt: m.get(b)!.gezahlt / 100,
+  erstattet: m.get(b)!.erstattet / 100,
+});
 
 describe("ustZahlungAnteile", () => {
   it("1: Kz 83 = 100, A +150 und B −50: Zahlung 100 ergibt A 150, B −50, R 0; Zeilen gezahlt und erstattet", () => {
@@ -98,7 +105,11 @@ describe("ustZahlungAnteile", () => {
 
   it("9: Sondervorauszahlung nach den Anteilen des Vorjahres, im Dezember mit denselben angerechnet", () => {
     const [vA, vB, v] = [euro(6600), euro(4400), euro(11000)];
-    const sonder = (betrag: number) => new Map([["A", vorjahresAnteil(vA, v, euro(betrag))], ["B", vorjahresAnteil(vB, v, euro(betrag))]]);
+    const sonder = (betrag: number) =>
+      new Map([
+        ["A", vorjahresAnteil(vA, v, euro(betrag))],
+        ["B", vorjahresAnteil(vB, v, euro(betrag))],
+      ]);
     const sv = ustZahlungAnteile([ereignis(1000, 1000, sonder(1000), null, "sv")], "R");
     expect(anteil(sv, "sv")).toEqual({ A: 600, B: 400, R: 0 });
     // Dezember: Z_A 500, Z_B 300, Kz 39 1.000, Kz 83 −200

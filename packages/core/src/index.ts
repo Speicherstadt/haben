@@ -78,6 +78,7 @@ export * from "./ust-verrechnung.ts";
 export * from "./journal-euer.ts";
 export * from "./euer-kostenanteile.ts";
 export * from "./steuer-kost1.ts";
+export * from "./ust-zahlung-betriebe.ts";
 export * from "./steuerkonten.ts";
 export * from "./journal-euer-zahlung.ts";
 export * from "./kontenrahmen-wechsel.ts";
