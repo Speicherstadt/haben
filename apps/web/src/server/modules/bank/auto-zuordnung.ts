@@ -56,6 +56,16 @@ async function offeneEingaenge(kontoIds: readonly string[]) {
   return umsaetze.filter((umsatz) => !schonZugeordnet.has(umsatz.id));
 }
 
+/** Ob der Umsatz eine Zuordnung hat, etwa aus einem gleichzeitigen Lauf (Import und stündlicher Lauf) oder von Hand */
+async function zugeordnet(transactionId: string): Promise<boolean> {
+  const [zeile] = await db
+    .select({ id: schema.allocations.id })
+    .from(schema.allocations)
+    .where(eq(schema.allocations.transactionId, transactionId))
+    .limit(1);
+  return zeile !== undefined;
+}
+
 /**
  * Bucht auf den Konten mit eingeschalteter Automatik jeden eindeutigen Zahlungseingang auf seine Rechnung, über
  * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste.
@@ -77,6 +87,8 @@ export async function automatischZuordnen(): Promise<{ gebucht: number; fehler: 
     try {
       gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], eindeutig));
     } catch (error) {
+      // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
+      if (await zugeordnet(id)) continue;
       fehler.push(`Automatische Zuordnung: ${error instanceof Error ? error.message : "Unbekannter Fehler"}`);
     }
   }
