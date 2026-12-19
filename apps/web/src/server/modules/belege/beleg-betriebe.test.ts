@@ -493,6 +493,79 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
   }, 30_000);
 
+  /** Ein unter v0.19 gebuchter Beleg: Anteil am Beleg und Satz, keiner je Position (document_splits.vorsteuer_anteil null) */
+  async function alsAltbeleg(id: string, anteil: number) {
+    // Die Sperre gebuchter Beträge (Trigger) übergehen, wie es die Migration des Altbestands tat
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update document_splits set vorsteuer_anteil = null where document_id = ${id}`;
+      await tx`update documents set vorsteuer_anteil = ${anteil} where id = ${id}`;
+      await tx`update document_amounts set vorsteuer_anteil = ${anteil} where document_id = ${id}`;
+    });
+  }
+
+  async function entwurfsHinweise(id: string) {
+    const geladen = (await documents.getDocument(id))!;
+    const stammdaten = await import("../stammdaten/index.ts");
+    const firma = await stammdaten.loadCompany();
+    const { db } = await import("../../db/index.ts");
+    const betriebe = await belege.betriebeDerPositionen(db, geladen.positionen, firma);
+    return belege.pageBookingIssues(geladen.document, geladen.amounts, "2026-09-16", geladen.positionen, { ...firma, betriebe });
+  }
+
+  const SPERRE = {
+    text: "Einen abweichenden Vorsteueranteil gibt es nur, wenn alle Positionen zum selben Betrieb gehören",
+    feld: "vorsteuerAnteil",
+  };
+
+  /** Der Beleg mit beiden Betrieben (Lehre ohne Abzug) oder, bei `beideMitAbzug`, mit einem zweiten Betrieb mit Abzug */
+  async function gebuchterAltbeleg(anteil: number, beideMitAbzug: boolean) {
+    await reset();
+    const kosten = await zweiBetriebe();
+    if (beideMitAbzug)
+      await kostenstellen.updateBetrieb(actor, kosten.lehre, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: false });
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+    await alsAltbeleg(id, anteil);
+    return id;
+  }
+
+  it("Neu erfassen eines Altbelegs mit abweichendem Anteil übernimmt ihn und sperrt das Buchen mit Hinweis am Feld", async () => {
+    const id = await gebuchterAltbeleg(5_000, false);
+    await cancellation.cancelDocument(actor, id, { reason: "Korrektur" }, "2026-09-20");
+    const neu = await cancellation.reenterDocument(actor, id);
+    const geladen = (await documents.getDocument(neu))!;
+    expect(geladen.document.vorsteuerAnteil).toBe(5_000);
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([5_000]);
+    expect(await entwurfsHinweise(neu)).toContainEqual(SPERRE);
+  }, 30_000);
+
+  it("Duplizieren eines Altbelegs mit abweichendem Anteil übernimmt ihn und sperrt das Buchen mit Hinweis am Feld", async () => {
+    const id = await gebuchterAltbeleg(5_000, false);
+    const kopie = await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 94]), filename: "alt-kopie.jpg" });
+    const geladen = (await documents.getDocument(kopie.id))!;
+    expect(geladen.document.vorsteuerAnteil).toBe(5_000);
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([5_000]);
+    expect(await entwurfsHinweise(kopie.id)).toContainEqual(SPERRE);
+  }, 30_000);
+
+  it("Altbeleg mit Anteil gleich dem Abzug der Betriebe (100 %): Neu erfassen und Duplizieren verwerfen ihn, der Entwurf ist buchbar (Gegenprobe)", async () => {
+    const id = await gebuchterAltbeleg(10_000, true);
+    const kopie = await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 95]), filename: "alt-gleich.jpg" });
+    const geladenKopie = (await documents.getDocument(kopie.id))!;
+    expect(geladenKopie.document.vorsteuerAnteil).toBeNull();
+    expect(geladenKopie.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+    expect(await entwurfsHinweise(kopie.id)).not.toContainEqual(SPERRE);
+    await documents.bookDocument(actor, kopie.id);
+
+    await cancellation.cancelDocument(actor, id, { reason: "Korrektur" }, "2026-09-20");
+    const neu = await cancellation.reenterDocument(actor, id);
+    const geladen = (await documents.getDocument(neu))!;
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+    await documents.bookDocument(actor, neu);
+  }, 30_000);
+
   it("zwei Skonti auf einen gemischten Beleg: das Nebenbuch der Vorsteuer mindert wie das Journal kumuliert gerundet", async () => {
     await reset("SKR04", "soll");
     const kosten = await zweiBetriebe();
