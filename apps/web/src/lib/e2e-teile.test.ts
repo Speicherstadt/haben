@@ -72,6 +72,16 @@ describe("E2E-Teile", () => {
     for (const teil of teile) if (teil.includes("ohne-daten")) expect(teil).not.toContain("grundbestand");
   });
 
+  it("legt Abschnitte nur zu Abschnitten und den Durchläufen, aus deren Abzug sie beginnen, nicht neben andere Server", () => {
+    const quellen = new Set<string>(Object.values(ABZUG_AUS));
+    for (const teil of teile)
+      if (teil.some((projekt) => projekt in ABZUG_AUS))
+        expect(
+          teil.filter((projekt) => !(projekt in ABZUG_AUS) && !quellen.has(projekt)),
+          teil.join(", "),
+        ).toEqual([]);
+  });
+
   it("legt jeden Abschnitt in einen Teil mit dem Durchlauf, aus dessen Abzug er beginnt", () => {
     for (const teil of teile)
       for (const projekt of teil) {
@@ -148,7 +158,7 @@ describe("E2E-Teile", () => {
     expect(projekteFuerTeil(`${anzahl}/${anzahl}`)).toEqual(teile[anzahl - 1]);
     expect(projekteFuerTeil("handy-webkit")).toEqual(["grundbestand", "handy-webkit"]);
     expect(() => projekteFuerTeil(`${anzahl + 1}/${anzahl}`)).toThrow("außerhalb");
-    expect(() => projekteFuerTeil("2/3")).toThrow("Mindestens");
+    expect(() => projekteFuerTeil("2/4")).toThrow("Mindestens");
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");
   });
 });

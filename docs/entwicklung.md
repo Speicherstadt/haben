@@ -323,7 +323,7 @@ Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEi
 
 Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
-In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie seine Matrix Zahlen hat, alle gleichzeitig; jeder baut die App selbst, die drei mit `mit-daten` legen vorher den Grundbestand an. `e2e/zuschnitt.ts` verteilt die Projekte nach den [gemessenen Laufzeiten](#laufzeiten-der-tests) so, dass die Teile ähnlich lange brauchen. Dabei rechnet es mit, dass Playwright die Projekte mit Abhängigkeit (Abschnitte, `mit-daten`) erst startet, wenn alle ohne fertig sind, und die Server eines Teils nacheinander. `playwright.config.ts` ordnet die Projekte nach Dauer, damit das längste zuerst beginnt.
+In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie seine Matrix Zahlen hat, alle gleichzeitig; jeder baut die App selbst, die drei mit `mit-daten` legen vorher den Grundbestand an. `e2e/zuschnitt.ts` verteilt die Projekte nach den [gemessenen Laufzeiten](#laufzeiten-der-tests) so, dass die Teile ähnlich lange brauchen. Dabei rechnet es mit, dass Playwright die Projekte mit Abhängigkeit (Abschnitte, `mit-daten`) erst startet, wenn alle ohne fertig sind, und die Server eines Teils nacheinander. Abschnitte laufen nur in Teilen mit Abschnitten und ihren Durchläufen: Neben den Servern anderer Durchläufe brauchten ihre langen Tests bis zum Doppelten. `playwright.config.ts` ordnet die Projekte nach Dauer, damit das längste zuerst beginnt.
 
 `E2E_TEIL=<k>/<n> bun run e2e` startet nur die Projekte und Server des k-ten von n Teilen, `E2E_TEIL=<name>` einen Teil aus `NACHTLAUF_TEILE` (`barrierefreiheit-voll`, `handy-webkit`); ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
@@ -337,7 +337,7 @@ In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie sei
 
 Die CI verteilt Vitest-Dateien und E2E-Projekte nach ihrer Dauer in grünen Läufen: `scripts/ci/vitest-laufzeiten.json` und `apps/web/e2e/laufzeiten.json`.
 
-- `bun scripts/ci/laufzeiten.ts` liest sie mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu, `bun scripts/ci/laufzeiten.ts <run-id> …` aus bestimmten. Je Test zählt der langsamste Lauf: Dieselben Tests brauchen je nach Runner und Nachbarn im Teil bis zum Anderthalbfachen.
+- `bun scripts/ci/laufzeiten.ts` liest sie mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu, `bun scripts/ci/laufzeiten.ts <run-id> …` aus bestimmten. Je Test zählt der langsamste Lauf, weil die Dauer je nach Runner schwankt.
 - Neu messen lohnt, wenn Teile auseinanderlaufen (die Zusammenfassung des Jobs zeigt die Dauer jedes Teils) oder viele Tests dazugekommen sind; eine Datei oder ein Projekt ohne Messung bekommt bis dahin eine Schätzung.
 - Vitest-Teil 1 bekommt weniger Dateien, weil er vorher noch die PDF-Funktionen ohne Poppler prüft.
 - Kein E2E-Teil wird kürzer als die längste Einheit allein: Die Tests eines Abschnitts laufen nacheinander, `rechnungen-kontakte` nach seinem Durchlauf braucht rund 350 s. Darunter hilft nur, den Abschnitt zu teilen.

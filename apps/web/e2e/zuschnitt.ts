@@ -63,6 +63,9 @@ export function phasendauer(gruppen: readonly number[]): number {
 const istGruppe = (projekt: string): projekt is Gruppe => (MIT_DATEN as readonly string[]).includes(projekt);
 const zweitePhase = (projekt: string) => istGruppe(projekt) || projekt in ABZUG_AUS;
 const mitServer = (projekt: string) => projekt in DURCHLAEUFE;
+const QUELLEN: ReadonlySet<string> = new Set(Object.values(ABZUG_AUS));
+/** Abschnitt oder Durchlauf, aus dessen Abzug Abschnitte beginnen */
+const mitAbschnitten = (projekt: string) => projekt in ABZUG_AUS || QUELLEN.has(projekt);
 
 /**
  * Reihenfolge der Projekte in playwright.config.ts: das längste zuerst, damit es nicht als letztes beginnt und den Teil
@@ -127,34 +130,27 @@ export function untergrenze(laufzeiten: Laufzeiten, gruppen: Readonly<Record<Gru
   return Math.max(...einheiten.map((einheit) => schaetzeTeil(laufzeiten, gruppen, einheit)));
 }
 
-/**
- * Die Projekte je Teil. Jede Gruppe von „mit-daten“ bekommt einen eigenen Teil mit „grundbestand“; danach kommt jeder
- * Durchlauf und „ohne-daten“, das längste zuerst, in den Teil, der dadurch am kürzesten bleibt. Ein Abschnitt bringt
- * seinen Durchlauf mit, wenn der Teil ihn noch nicht hat: Der läuft dann in mehreren Teilen. Zuletzt wandern einzelne
- * Einheiten aus dem längsten Teil in einen anderen oder tauschen mit einer dort, solange der längere der beiden kürzer
- * wird; die erste Verteilung sieht nicht, dass eine spät gelegte Einheit ohne Abhängigkeit die Abschnitte im Teil warten lässt.
- */
-export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzeiten()): { teile: Projekt[][]; gruppen: Record<Gruppe, string[]> } {
-  if (!Number.isInteger(anzahl) || anzahl < MIT_DATEN.length + 1) throw new Error(`Mindestens ${MIT_DATEN.length + 1} E2E-Teile, nicht ${anzahl}`);
-  const gruppen = gruppiere(laufzeiten);
-  const dauer = (einheiten: readonly Projekt[]) => schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
-  // Der Grundbestand legt auf dem gemeinsamen Hauptserver das Konto an, das „ohne-daten“ nicht haben darf
-  const erlaubt = (einheit: Projekt, einheiten: readonly Projekt[]) => !(einheit === "ohne-daten" && einheiten.includes("grundbestand"));
-  const fest = new Set<Projekt>(["grundbestand", ...MIT_DATEN]);
+type Dauer = (einheiten: readonly Projekt[]) => number;
+/** Ob eine Einheit in den Teil mit dem Index darf */
+type Erlaubt = (einheit: Projekt, index: number) => boolean;
 
-  const teile: Projekt[][] = Array.from({ length: anzahl }, (_, index) => (index < MIT_DATEN.length ? ["grundbestand", MIT_DATEN[index]!] : []));
-  const offen: Projekt[] = [...(Object.keys(DURCHLAEUFE) as Durchlauf[]), "ohne-daten"];
-  offen.sort((a, b) => messung(laufzeiten, b).arbeit - messung(laufzeiten, a).arbeit || a.localeCompare(b));
+/** Jede Einheit, die längste zuerst, in den erlaubten Teil, der dadurch am kürzesten bleibt */
+function ersteVerteilung(teile: Projekt[][], offen: readonly Projekt[], dauer: Dauer, erlaubt: Erlaubt): boolean {
   for (const einheit of offen) {
     let beste: { index: number; sekunden: number } | undefined;
     teile.forEach((teil, index) => {
-      if (!erlaubt(einheit, teil)) return;
+      if (!erlaubt(einheit, index)) return;
       const sekunden = dauer([...teil, einheit]);
       if (!beste || sekunden < beste.sekunden) beste = { index, sekunden };
     });
-    teile[beste!.index]!.push(einheit);
+    if (!beste) return false;
+    teile[beste.index]!.push(einheit);
   }
+  return true;
+}
 
+/** Einheiten aus dem längsten Teil wandern in einen anderen oder tauschen mit einer dort, solange der längere der beiden kürzer wird */
+function verbessere(teile: Projekt[][], fest: ReadonlySet<Projekt>, dauer: Dauer, erlaubt: Erlaubt) {
   const dauern = teile.map(dauer);
   for (let runde = 0; runde < 1000; runde++) {
     const laengster = dauern.indexOf(Math.max(...dauern));
@@ -163,28 +159,57 @@ export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzei
     for (const einheit of von.filter((einheit) => !fest.has(einheit))) {
       const ohne = von.filter((andere) => andere !== einheit);
       teile.forEach((ziel, nach) => {
-        if (nach === laengster) return;
-        const kandidaten: [Projekt[], Projekt[]][] = [];
-        if (erlaubt(einheit, ziel)) kandidaten.push([ohne, [...ziel, einheit]]);
-        for (const tausch of ziel.filter((andere) => !fest.has(andere)))
-          if (erlaubt(einheit, ziel) && erlaubt(tausch, ohne))
-            kandidaten.push([
-              [...ohne, tausch],
-              [...ziel.filter((andere) => andere !== tausch), einheit],
-            ]);
+        if (nach === laengster || !erlaubt(einheit, nach)) return;
+        const kandidaten: [Projekt[], Projekt[]][] = [[ohne, [...ziel, einheit]]];
+        for (const tausch of ziel.filter((andere) => !fest.has(andere) && erlaubt(andere, laengster)))
+          kandidaten.push([
+            [...ohne, tausch],
+            [...ziel.filter((andere) => andere !== tausch), einheit],
+          ]);
         for (const [neuVon, neuNach] of kandidaten) {
           const max = Math.max(dauer(neuVon), dauer(neuNach));
           if (max < dauern[laengster]! - 0.5 && (!besser || max < besser.max)) besser = { nach, neuVon, neuNach, max };
         }
       });
     }
-    if (!besser) break;
+    if (!besser) return;
     teile[laengster] = besser.neuVon;
     teile[besser.nach] = besser.neuNach;
     dauern[laengster] = dauer(besser.neuVon);
     dauern[besser.nach] = dauer(besser.neuNach);
   }
-  return { teile: teile.map(mitQuellen), gruppen };
+}
+
+/**
+ * Die Projekte je Teil. Jede Gruppe von „mit-daten“ bekommt einen eigenen Teil mit „grundbestand“. Die übrigen Teile
+ * nehmen entweder Abschnitte und die Durchläufe, aus deren Abzug Abschnitte beginnen, oder die anderen Durchläufe und
+ * „ohne-daten“: Neben anderen Servern brauchten die langen Abschnitte in der CI bis zum Doppelten (Läufe 50455369663 und
+ * 50457068140), unter sich so lange wie gemessen. Gewählt wird die Zahl der Teile für Abschnitte, bei der der längste Teil
+ * am kürzesten ist. Ein Abschnitt bringt seinen Durchlauf mit, wenn der Teil ihn noch nicht hat: Der läuft dann in
+ * mehreren Teilen. Nach der ersten Verteilung wandern oder tauschen Einheiten (verbessere); die erste Verteilung sieht
+ * nicht, dass eine spät gelegte Einheit ohne Abhängigkeit die Abschnitte im Teil warten lässt.
+ */
+export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzeiten()): { teile: Projekt[][]; gruppen: Record<Gruppe, string[]> } {
+  if (!Number.isInteger(anzahl) || anzahl < MIT_DATEN.length + 2) throw new Error(`Mindestens ${MIT_DATEN.length + 2} E2E-Teile, nicht ${anzahl}`);
+  const gruppen = gruppiere(laufzeiten);
+  const dauer: Dauer = (einheiten) => schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
+  const fest = new Set<Projekt>(["grundbestand", ...MIT_DATEN]);
+  const offen: Projekt[] = [...(Object.keys(DURCHLAEUFE) as Durchlauf[]), "ohne-daten"];
+  offen.sort((a, b) => messung(laufzeiten, b).arbeit - messung(laufzeiten, a).arbeit || a.localeCompare(b));
+
+  let beste: { teile: Projekt[][]; max: number } | undefined;
+  for (let abschnittsTeile = 1; abschnittsTeile <= anzahl - MIT_DATEN.length; abschnittsTeile++) {
+    // Die letzten Teile sind die für Abschnitte; „ohne-daten“ nie zu „grundbestand“, das auf dem gemeinsamen Hauptserver
+    // das Konto anlegt
+    const fuerAbschnitte = (index: number) => index >= anzahl - abschnittsTeile;
+    const erlaubt: Erlaubt = (einheit, index) => fuerAbschnitte(index) === mitAbschnitten(einheit) && !(einheit === "ohne-daten" && index < MIT_DATEN.length);
+    const teile: Projekt[][] = Array.from({ length: anzahl }, (_, index) => (index < MIT_DATEN.length ? ["grundbestand", MIT_DATEN[index]!] : []));
+    if (!ersteVerteilung(teile, offen, dauer, erlaubt)) continue;
+    verbessere(teile, fest, dauer, erlaubt);
+    const max = Math.max(...teile.map(dauer));
+    if (!beste || max < beste.max - 0.5) beste = { teile, max };
+  }
+  return { teile: beste!.teile.map(mitQuellen), gruppen };
 }
 
 /** Projekte des Teils aus E2E_TEIL: `<k>/<n>` (der k-te von n zugeschnittenen) oder ein Name aus NACHTLAUF_TEILE; ohne Angabe alle */

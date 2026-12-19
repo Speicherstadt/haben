@@ -6,8 +6,9 @@
  *   bun scripts/ci/laufzeiten.ts               die letzten drei grünen Läufe von ci.yml auf main
  *   bun scripts/ci/laufzeiten.ts <run-id> …    bestimmte Läufe
  *
- * Über mehrere Läufe zählt je Projekt und Datei der höchste Wert: Dieselben Tests brauchen je nach Runner und Nachbarn im
- * Teil bis zum Anderthalbfachen, und ein Teil soll auch im langsamen Fall unter dem Budget bleiben.
+ * Über mehrere Läufe zählt je Projekt und Datei der höchste Wert, damit ein Teil auch auf einem langsamen Runner im
+ * Budget bleibt. Nur Läufe mit dem Zuschnitt von main nehmen: Ein Lauf, in dem Abschnitte neben anderen Servern liefen,
+ * misst sie zu langsam (e2e/zuschnitt.ts).
  *
  * Braucht `gh` mit Lesezugriff auf das Repository. Die Logs reichen: Playwright (Reporter „list“) schreibt jede Zeile mit
  * Projekt, Datei und Dauer, GitHub stellt jeder Zeile die Uhrzeit voran; Vitest schreibt je Datei die Dauer.
