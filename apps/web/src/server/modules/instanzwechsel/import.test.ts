@@ -283,7 +283,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       await testinstanz();
       const gmbh = rechtsform === "gmbh";
       await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}, kleinunternehmer = ${kleinunternehmer}, rechtsform = ${rechtsform},
-      regelbesteuerung_ab = ${regelbesteuerungAb}, registergericht = ${gmbh ? "Amtsgericht Leipzig" : ""}, registernummer = ${gmbh ? "HRB 12345" : ""}, geschaeftsfuehrer = ${gmbh ? "Erika Mustermann" : ""}`;
+      regelbesteuerung_ab = ${regelbesteuerungAb}, registergericht = ${gmbh ? "Amtsgericht Leipzig" : ""}, registernummer = ${gmbh ? "HRB 12345" : ""}, geschaeftsfuehrer = ${gmbh ? "Erika Mustermann" : ""},
+      wirtschaftsjahr_beginn = ${gmbh ? 10 : 1}`;
       // Nummer und Kontenrahmen eines eigenen Kontos ändern sich nie (Trigger 0211): neu anlegen
       await sql`delete from own_accounts`;
       await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values (${kontenrahmen}, ${konto}, 'Software-Abos', 'software', 'test-user')`;
@@ -294,10 +295,33 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
 
       const nachher = einstellungen(await instanzwechsel.exportSettingsZip(new Date("2026-12-20T10:00:00Z")));
       expect(vergleichbar(nachher)).toEqual(vergleichbar(einstellungen(zip)));
-      expect(nachher.company).toMatchObject({ kontenrahmen, versteuerung, kleinunternehmer, regelbesteuerungAb, rechtsform });
+      expect(nachher.company).toMatchObject({
+        kontenrahmen,
+        versteuerung,
+        kleinunternehmer,
+        regelbesteuerungAb,
+        rechtsform,
+        wirtschaftsjahrBeginn: gmbh ? 10 : 1,
+      });
       expect(nachher.ownAccounts).toEqual([expect.objectContaining({ kontenrahmen, account: konto })]);
     },
   );
+
+  it("übernimmt Kontenrahmen und Beginn auch, wenn die neue Instanz schon ein abweichendes Wirtschaftsjahr gespeichert hat (#2881)", async () => {
+    await testinstanz();
+    await sql`update company set kontenrahmen = 'SKR04', rechtsform = 'gmbh', registergericht = 'Amtsgericht Leipzig', registernummer = 'HRB 12345',
+      geschaeftsfuehrer = 'Erika Mustermann', wirtschaftsjahr_beginn = 10`;
+    await sql`delete from own_accounts`;
+    const zip = await exportierenUndNeu();
+    await mailEinrichten();
+    // Die Firmendaten der neuen Instanz dürfen schon eingerichtet sein; die Datei überschreibt sie (#488)
+    await sql`insert into company(id, name, kontenrahmen, rechtsform, wirtschaftsjahr_beginn) values (1, 'Neu', 'SKR03', 'gmbh', 10)`;
+
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+    const nachher = einstellungen(await instanzwechsel.exportSettingsZip(new Date("2026-12-20T10:00:00Z")));
+    expect(nachher.company).toMatchObject({ kontenrahmen: "SKR04", rechtsform: "gmbh", wirtschaftsjahrBeginn: 10 });
+  });
 
   it("übersetzt die Fragen einer Datei älterer Versionen in ihre Menüpunkte, feste und unbekannte fallen weg", async () => {
     const { einrichtungUebernehmen } = await import("../stammdaten/uebernahme.ts");

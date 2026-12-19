@@ -1,5 +1,5 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { currentYear, formatEuro, SPHAEREN_GRUPPEN, vorjahresStand } from "@haben/core";
+import { formatEuro, SPHAEREN_GRUPPEN, vorjahresStand } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { formatDate } from "../../lib/format.ts";
@@ -14,12 +14,12 @@ import {
 import styles from "../../styles/auswertungen.css?url";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { Gesamtumsatz } from "../../components/Gesamtumsatz.tsx";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../lib/jahre.ts";
+import { ERSTES_JAHR, jahrText, laufendesJahr, LETZTES_JAHR, stichtagText } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { StandHinweis, StandSchalter } from "../../components/StandSchalter.tsx";
 import { AdvanceOpenTables, OpenTable } from "./-auswertungen-offen.tsx";
 import { ergebnisSatz } from "./-auswertungen-satz.ts";
-import { EuerCard, MonatsTabelle, MonthlyChart } from "./-auswertungen-teile.tsx";
+import { EuerCard, MonatsKarte } from "./-auswertungen-teile.tsx";
 import { KostenstellenAnsicht } from "./-auswertungen-kostenstellen.tsx";
 import { BetriebeAnsicht } from "./-auswertungen-betriebe.tsx";
 import { BetriebeUstAnsicht } from "./-auswertungen-betriebe-ust.tsx";
@@ -48,8 +48,8 @@ export const Route = createFileRoute("/_app/auswertungen")({
     seite: z.optional(z.int().check(z.minimum(1), z.maximum(100_000))),
   }),
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps }) => {
-    const year = deps.jahr ?? currentYear();
+  loader: async ({ deps, context }) => {
+    const year = deps.jahr ?? laufendesJahr(context.wirtschaftsjahrBeginn);
     if (deps.kostenstellen) {
       const data = await getKostenstellenBericht({
         data: { year, monat: deps.monat, kost: deps.kost, seite: deps.seite ?? 1, dimension: deps.dimension, modus: deps.modus },
@@ -76,11 +76,49 @@ export const Route = createFileRoute("/_app/auswertungen")({
 function ReportsPage() {
   const { bericht, kostenstellen, sphaeren, betriebe, betriebeUst } = Route.useLoaderData();
   const { jahr, monat, kost, gruppe, betrieb, seite } = Route.useSearch();
-  if (kostenstellen) return <KostenstellenAnsicht data={kostenstellen} jahr={jahr ?? currentYear()} monat={monat} kost={kost} seite={seite ?? 1} />;
-  if (sphaeren) return <SphaerenAnsicht data={sphaeren} jahr={jahr ?? currentYear()} monat={monat} gruppe={gruppe} seite={seite ?? 1} />;
-  if (betriebeUst) return <BetriebeUstAnsicht data={betriebeUst} jahr={jahr ?? currentYear()} />;
-  if (betriebe) return <BetriebeAnsicht data={betriebe} jahr={jahr ?? currentYear()} monat={monat} betrieb={betrieb} seite={seite ?? 1} />;
+  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const jahrOderLaufendes = jahr ?? laufendesJahr(wirtschaftsjahrBeginn);
+  if (kostenstellen)
+    return (
+      <KostenstellenAnsicht data={kostenstellen} jahr={jahrOderLaufendes} beginnMonat={wirtschaftsjahrBeginn} monat={monat} kost={kost} seite={seite ?? 1} />
+    );
+  if (sphaeren)
+    return <SphaerenAnsicht data={sphaeren} jahr={jahrOderLaufendes} beginnMonat={wirtschaftsjahrBeginn} monat={monat} gruppe={gruppe} seite={seite ?? 1} />;
+  // Betriebe gibt es nur im Einzelunternehmen, das immer im Kalenderjahr rechnet; die Umsatzsteuer ohnehin (§ 16 Abs. 1 Satz 2 UStG)
+  if (betriebeUst) return <BetriebeUstAnsicht data={betriebeUst} jahr={jahrOderLaufendes} />;
+  if (betriebe)
+    return <BetriebeAnsicht data={betriebe} jahr={jahrOderLaufendes} beginnMonat={wirtschaftsjahrBeginn} monat={monat} betrieb={betrieb} seite={seite ?? 1} />;
   return bericht && <BerichtSeite bericht={bericht} />;
+}
+
+/** Die anderen Ansichten der Auswertungen als verbundene Gruppe, nicht gleichrangig neben der Zeitraumgruppe (#2276) */
+function AnsichtenLinks({ year, sphaeren, betriebe }: { year: number; sphaeren: boolean; betriebe: boolean }) {
+  return (
+    <div className="segmented ansichten" role="group" aria-label="Weitere Auswertungen">
+      <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
+        BWA
+      </Link>
+      <Link className="btn" to="/auswertungen" search={{ jahr: year, kostenstellen: "ja" }}>
+        Kostenstellen
+      </Link>
+      {sphaeren && (
+        <Link className="btn" to="/auswertungen" search={{ jahr: year, sphaeren: "ja" }}>
+          Sphären
+        </Link>
+      )}
+      {betriebe && (
+        <Link className="btn" to="/auswertungen" search={{ jahr: year, betriebe: "ja" }}>
+          Betriebe
+        </Link>
+      )}
+      <Link className="btn" to="/auswertungen/kunden" search={{ jahr: year }}>
+        Kunden
+      </Link>
+      <Link className="btn" to="/auswertungen/liquiditaet">
+        Liquidität
+      </Link>
+    </div>
+  );
 }
 
 function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getReports>> }) {
@@ -90,7 +128,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
   const inhaber = user.role === "inhaber";
   const bilanz = bericht.gewinnermittlung === "bilanz";
   const year = euer.year;
-  const heute = currentYear();
+  const heute = laufendesJahr(wirtschaftsjahrBeginn);
   const navigate = useNavigate();
   // Der Schalter gilt nur für ein vergangenes Jahr: Im laufenden Jahr sind „heute“ und „31.12.“ dasselbe
   const stichtagMoeglich = year < heute;
@@ -100,7 +138,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
   const netOut = euer.monthly.ausgaben.reduce((s, v) => s + v, 0);
   const receivables = [...open.receivables, ...open.unbilledReceivables].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.number.localeCompare(b.number));
   const overdueCount = receivables.filter((r) => r.daysOverdue > 0).length;
-  const yearOptions = [...new Set([...years, year, currentYear()])].sort((a, b) => b - a);
+  const yearOptions = [...new Set([...years, year, heute])].sort((a, b) => b - a);
   // Was vor dem gewählten Jahr entstanden und noch offen ist (#1110), für Forderungen und Verbindlichkeiten getrennt
   const einstellung = { beginnMonat: wirtschaftsjahrBeginn };
   const vorjahr = { forderungen: vorjahresStand(receivables, year, einstellung), verbindlichkeiten: vorjahresStand(open.payables, year, einstellung) };
@@ -110,42 +148,31 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
       <div className="page-head">
         <div>
           <div className="eyebrow">{menueGruppe("/auswertungen", inhaber)}</div>
-          <h1>Auswertungen {year}</h1>
+          <h1>Auswertungen {jahrText(year, wirtschaftsjahrBeginn)}</h1>
         </div>
         <div className="actions">
           <Zeitraumwahl
             label="Jahr wählen"
-            zurueck={year > ERSTES_JAHR ? { label: `Vorjahr ${year - 1}`, link: { to: "/auswertungen", search: jahrLink(year - 1) } } : null}
-            vor={year < LETZTES_JAHR ? { label: `Folgejahr ${year + 1}`, link: { to: "/auswertungen", search: jahrLink(year + 1) } } : null}
+            zurueck={
+              year > ERSTES_JAHR
+                ? { label: `Vorjahr ${jahrText(year - 1, wirtschaftsjahrBeginn)}`, link: { to: "/auswertungen", search: jahrLink(year - 1) } }
+                : null
+            }
+            vor={
+              year < LETZTES_JAHR
+                ? { label: `Folgejahr ${jahrText(year + 1, wirtschaftsjahrBeginn)}`, link: { to: "/auswertungen", search: jahrLink(year + 1) } }
+                : null
+            }
           >
-            <JahrAuswahl jahr={year} jahre={yearOptions} onWahl={(y) => void navigate({ to: "/auswertungen", search: jahrLink(y) })} />
+            <JahrAuswahl
+              jahr={year}
+              jahre={yearOptions}
+              beginnMonat={wirtschaftsjahrBeginn}
+              onWahl={(y) => void navigate({ to: "/auswertungen", search: jahrLink(y) })}
+            />
           </Zeitraumwahl>
-          {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} />}
-          {/* Die anderen Ansichten der Auswertungen stehen als verbundene Gruppe, nicht gleichrangig neben der Zeitraumgruppe (#2276) */}
-          <div className="segmented ansichten" role="group" aria-label="Weitere Auswertungen">
-            <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
-              BWA
-            </Link>
-            <Link className="btn" to="/auswertungen" search={{ jahr: year, kostenstellen: "ja" }}>
-              Kostenstellen
-            </Link>
-            {bericht.sphaeren && (
-              <Link className="btn" to="/auswertungen" search={{ jahr: year, sphaeren: "ja" }}>
-                Sphären
-              </Link>
-            )}
-            {bericht.betriebe && (
-              <Link className="btn" to="/auswertungen" search={{ jahr: year, betriebe: "ja" }}>
-                Betriebe
-              </Link>
-            )}
-            <Link className="btn" to="/auswertungen/kunden" search={{ jahr: year }}>
-              Kunden
-            </Link>
-            <Link className="btn" to="/auswertungen/liquiditaet">
-              Liquidität
-            </Link>
-          </div>
+          {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} ende={stichtagText(year, wirtschaftsjahrBeginn)} />}
+          <AnsichtenLinks year={year} sphaeren={Boolean(bericht.sphaeren)} betriebe={Boolean(bericht.betriebe)} />
           {!bilanz && (
             <a className="btn btn-primary" href={`/api/auswertungen/${year}`} download>
               EÜR als CSV
@@ -157,7 +184,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
         {bilanz ? "Einnahmen und Ausgaben nach Zufluss und Abfluss." : "Einnahmen-Überschuss-Rechnung (EÜR) nach Zufluss und Abfluss."}
       </p>
 
-      {stichtag && <StandHinweis year={year} />}
+      {stichtag && <StandHinweis ende={stichtagText(year, wirtschaftsjahrBeginn)} />}
 
       <p className="ergebnis-satz">
         {ergebnisSatz({
@@ -172,19 +199,19 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
 
       <div className="grid-4">
         <div className="card">
-          <div className="kpi-label">Einnahmen {year} (netto)</div>
+          <div className="kpi-label">Einnahmen {jahrText(year, wirtschaftsjahrBeginn)} (netto)</div>
           <div className="kpi-value">{formatEuro(netIn)}</div>
           <div className="small muted">ohne Umsatzsteuer</div>
         </div>
         <div className="card">
-          <div className="kpi-label">Ausgaben {year} (netto)</div>
+          <div className="kpi-label">Ausgaben {jahrText(year, wirtschaftsjahrBeginn)} (netto)</div>
           <div className="kpi-value">{formatEuro(netOut)}</div>
           <div className="small muted">ohne Vorsteuer und Umsatzsteuer</div>
         </div>
         {/* Der Gewinn rechnet brutto, die Karten daneben zeigen netto: Die Zeile unter dem Gewinn nennt die Summen, aus denen er sich ergibt */}
         <div className="card">
           <div className="kpi-label">
-            {bilanz ? (euer.gewinn >= 0 ? "Überschuss" : "Fehlbetrag") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {year}
+            {bilanz ? (euer.gewinn >= 0 ? "Überschuss" : "Fehlbetrag") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {jahrText(year, wirtschaftsjahrBeginn)}
           </div>
           <div className="kpi-value">{formatEuro(euer.gewinn)}</div>
           <div className="small muted">
@@ -214,28 +241,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
 
       {gesamtumsatz && <Gesamtumsatz key={gesamtumsatz.year} result={gesamtumsatz} />}
 
-      <section className="card" aria-labelledby="monthly-heading">
-        <div className="chart-head">
-          <div>
-            <h2 id="monthly-heading">Einnahmen und Ausgaben je Monat</h2>
-            <p className="small muted" style={{ margin: "4px 0 0" }}>
-              Netto nach Zahlungsdatum, ohne Umsatzsteuer, Vorsteuer und Zahlungen an das Finanzamt
-            </p>
-          </div>
-          <ul className="chart-legend" aria-label="Legende">
-            <li>
-              <span className="swatch swatch-in" aria-hidden="true" />
-              Einnahmen
-            </li>
-            <li>
-              <span className="swatch swatch-out" aria-hidden="true" />
-              Ausgaben
-            </li>
-          </ul>
-        </div>
-        <MonthlyChart year={year} einnahmen={euer.monthly.einnahmen} ausgaben={euer.monthly.ausgaben} />
-        <MonatsTabelle year={year} monthly={euer.monthly} />
-      </section>
+      <MonatsKarte jahr={year} beginnMonat={wirtschaftsjahrBeginn} monthly={euer.monthly} />
 
       {!bilanz && <EuerCard euer={euer} versteuerung={versteuerung} />}
 

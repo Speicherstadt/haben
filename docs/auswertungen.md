@@ -144,7 +144,7 @@ Die drei Tabellen am Ende zeigen den Stand von heute oder, für ein vergangenes 
 
 Posten aus früheren Jahren stehen als Zeile über der Liste, die Spalte **Jahr** kennzeichnet sie. Eine Erstattung des Finanzamts ist nie überfällig; sie steht als „Erstattung erwartet“.
 
-Auf **31.12.** rechnen alle drei Tabellen zum Jahresende:
+Auf den letzten Tag des Jahres (etwa **31.12.2026**, bei Beginn des Wirtschaftsjahres im Oktober **30.09.2026**) rechnen alle drei Tabellen zum Jahresende:
 
 - **Zahlungen:** Offen ist, was bis einschließlich dieses Tages nicht gezahlt war.
 - **Belege und Rechnungen:** Eine Rechnung gilt ab ihrem Rechnungsdatum, ein Beleg ab seinem Belegdatum, ohne Datum ab dem Tag des Hochladens.

@@ -76,15 +76,24 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
   await expect(firma.getByLabel("Einkunftsart", { exact: true })).toHaveCount(0);
   await expect(firma.getByLabel("Privatanteil Telefon in %")).toHaveCount(0);
+  // Nur GmbH und UG wählen den Beginn des Wirtschaftsjahres (#2881); das Jahr der Bücher heißt dann „2025/26“
+  await expect(firma.getByLabel("Beginn des Wirtschaftsjahres")).toHaveValue("1");
+  await firma.getByLabel("Beginn des Wirtschaftsjahres").selectOption({ label: "Oktober (01.10. bis 30.09.)" });
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toHaveCount(0);
+  await go("/konten");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/\d{4}\/\d{2}$/);
   await go("/kasse");
   await expect(page.getByRole("combobox", { name: "Art" })).toHaveText("Vom Gesellschafter");
   await go("/einstellungen");
   await firma.getByLabel("Rechtsform").selectOption("einzelunternehmen");
   await expect(firma.getByLabel("Einkunftsart", { exact: true })).toBeVisible();
+  // Zurück im Einzelunternehmen: kein Wirtschaftsjahr zu wählen, gespeichert wird wieder das Kalenderjahr
+  await expect(firma.getByLabel("Beginn des Wirtschaftsjahres")).toHaveCount(0);
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toBeVisible();
+  await go("/konten");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/\d{4}$/);
 
   await go("/einstellungen?bereich=gestaltung");
   const logo = page.getByRole("region", { name: "Logo und Blatt" });
