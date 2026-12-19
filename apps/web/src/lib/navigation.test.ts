@@ -5,6 +5,7 @@ import type { IconName } from "../components/Icon.tsx";
 import { AUSBLENDBAR, BEREICHE } from "./bereiche.ts";
 import {
   aktiverNavLink,
+  eigeneSeiteZiel,
   firmaInNavigation,
   NAV_GROUPS,
   type NavBedingung,
@@ -235,6 +236,41 @@ describe("sichtbareNavSeiten", () => {
       ],
     });
     expect(stb.map((s) => s.to)).toEqual(["/steuerberatung", "/auswertungen", "/buchungen", "/konten", "/belege", "/rechnungen", "https://portal.example"]);
+  });
+
+  it("gibt den Modus nur an Betreiber-Links mit modus weiter (#3394)", () => {
+    const seiten = sichtbareNavSeiten({
+      inhaber: true,
+      gesellschaft: false,
+      bilanz: false,
+      hatMitarbeiter: false,
+      modus: "hell",
+      eigeneSeiten: [
+        { id: "betreiber-1", name: "Portal", url: "https://portal.example/", openMode: "same_tab", position: "before", modus: true },
+        { id: "betreiber-2", name: "Hilfe", url: "https://hilfe.example/", openMode: "new_tab", position: "after" },
+      ],
+    });
+    expect(seiten.filter((s) => s.group === "Eigene Seiten").map((s) => s.to)).toEqual(["https://portal.example/?modus=hell", "https://hilfe.example/"]);
+  });
+});
+
+describe("eigeneSeiteZiel (#3394)", () => {
+  const seite = { id: "betreiber-1", name: "Portal", url: "https://portal.example/a?b=1#c", position: "after" } as const;
+
+  it("hängt bei modus die Wahl an, sonst bleibt die Adresse", () => {
+    expect(eigeneSeiteZiel({ ...seite, openMode: "same_tab", modus: true }, "dunkel")).toEqual({
+      to: "https://portal.example/a?b=1&modus=dunkel#c",
+      externalTarget: "_self",
+      icon: "link",
+    });
+    expect(eigeneSeiteZiel({ ...seite, openMode: "new_tab", modus: true }, "system").to).toBe("https://portal.example/a?b=1&modus=system#c");
+    expect(eigeneSeiteZiel({ ...seite, openMode: "new_tab" }, "dunkel").to).toBe(seite.url);
+    expect(eigeneSeiteZiel({ ...seite, openMode: "same_tab", modus: true }, null).to).toBe(seite.url);
+    expect(eigeneSeiteZiel({ ...seite, openMode: "same_tab", modus: true }).to).toBe(seite.url);
+  });
+
+  it("lässt eingebettete Seiten bei ihrer Route", () => {
+    expect(eigeneSeiteZiel({ ...seite, openMode: "frame", modus: true }, "hell")).toEqual({ to: "/seiten/$id", params: { id: "betreiber-1" }, icon: "embed" });
   });
 });
 

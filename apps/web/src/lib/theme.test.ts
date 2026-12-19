@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_MODE, MODE_KEY, MODES, readMode, readTheme, THEME_KEY, THEME_SCRIPT, previewTheme } from "./theme.ts";
+import { DEFAULT_MODE, MODE_KEY, MODES, mitModus, readMode, readTheme, THEME_KEY, THEME_SCRIPT, previewTheme } from "./theme.ts";
+
+describe("mitModus (#3394)", () => {
+  it("hängt den Modus an, lässt Query und Anker stehen und ersetzt einen vorhandenen", () => {
+    expect(mitModus("https://app.example/x?a=1#y", "hell")).toBe("https://app.example/x?a=1&modus=hell#y");
+    expect(mitModus("https://app.example/?modus=dunkel", "system")).toBe("https://app.example/?modus=system");
+    expect(mitModus("https://app.example/?modus=a&modus=b&c=%20", "dunkel")).toBe("https://app.example/?c=%20&modus=dunkel");
+    expect(mitModus("https://app.example/", "dunkel")).toBe("https://app.example/?modus=dunkel");
+  });
+});
 
 /** Die Adresse beim Aufruf (#3394); `gesperrt`: localStorage.setItem wirft wie im privaten Fenster */
 type Aufruf = { search: string; pathname?: string; hash?: string; gesperrt?: boolean };

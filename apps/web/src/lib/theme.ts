@@ -38,6 +38,29 @@ const LEGACY: Record<string, [ThemeId, ModeId]> = {
  */
 export const MODUS_PARAM = "modus";
 
+function parameterName(teil: string): string {
+  const name = teil.split("=")[0]!;
+  try {
+    return decodeURIComponent(name.replace(/\+/g, " "));
+  } catch {
+    return name;
+  }
+}
+
+/**
+ * Hängt den Modus als `?modus=` an eine absolute Adresse; ein vorhandener `modus` wird ersetzt, übrige Parameter und
+ * Anker bleiben Zeichen für Zeichen (#3394)
+ */
+export function mitModus(url: string, modus: ModeId): string {
+  const ziel = new URL(url);
+  const rest = ziel.search
+    .slice(1)
+    .split("&")
+    .filter((teil) => teil !== "" && parameterName(teil) !== MODUS_PARAM);
+  ziel.search = [...rest, `${MODUS_PARAM}=${modus}`].join("&");
+  return ziel.href;
+}
+
 /** Ein übergebener Modus, der sich nicht speichern ließ; setzt THEME_SCRIPT, gilt bis zur eigenen Wahl */
 type Uebergeben = { __habenModus?: string };
 
