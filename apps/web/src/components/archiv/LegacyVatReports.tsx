@@ -6,6 +6,7 @@ import type { ArchiveSearch } from "../../routes/_app/archiv/index.tsx";
 import type { getLegacyVatReports } from "../../server/functions/sevdesk-voranmeldungen.ts";
 import { FormDialog } from "../FormDialog.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
+import { IM_KALENDERJAHR } from "../../lib/jahre.ts";
 import { YearSwitch } from "./YearSwitch.tsx";
 import { NewTabLink } from "../NewTabLink.tsx";
 
@@ -20,7 +21,7 @@ export function LegacyVatReports({ rows, year, years, search }: { rows: Row[]; y
         sendet sie nicht; deine Voranmeldungen in Haben bleiben davon unberührt.
       </p>
       {/* Kalenderjahr: Voranmeldungen gelten im Kalenderjahr (§ 18 UStG) */}
-      <YearSwitch year={year} years={years} search={search} beginnMonat={1} />
+      <YearSwitch year={year} years={years} search={search} wj={IM_KALENDERJAHR} />
       {rows.length === 0 ? (
         <p className="muted">Keine Voranmeldungen für dieses Jahr.</p>
       ) : (

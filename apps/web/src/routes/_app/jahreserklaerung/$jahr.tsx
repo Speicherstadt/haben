@@ -12,7 +12,7 @@ import { GbrKapitalSection } from "./-gbr-kapital.tsx";
 import { GbrZuordnungSection } from "./-gbr-zuordnung.tsx";
 import { EuerSection, History, UstSection } from "./-jahr-teile.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { jahrSchritt } from "../../../lib/jahre.ts";
+import { IM_KALENDERJAHR, jahrSchritt } from "../../../lib/jahre.ts";
 
 export const Route = createFileRoute("/_app/jahreserklaerung/$jahr")({
   loader: ({ params }) => {
@@ -27,8 +27,8 @@ export const Route = createFileRoute("/_app/jahreserklaerung/$jahr")({
 function AnnualPage() {
   const data = Route.useLoaderData();
   const navigate = useNavigate();
-  const zurueck = jahrSchritt(data.year, -1);
-  const vor = jahrSchritt(data.year, 1);
+  const zurueck = jahrSchritt(data.year, -1, IM_KALENDERJAHR);
+  const vor = jahrSchritt(data.year, 1, IM_KALENDERJAHR);
   // GmbH und UG: Körperschaftsteuer statt Einkommensteuer, Bilanz statt EÜR; hier bleibt die Umsatzsteuer
   const gesellschaft = isKapitalgesellschaft(data.rechtsform);
   const bilanz = data.gewinnermittlung === "bilanz";

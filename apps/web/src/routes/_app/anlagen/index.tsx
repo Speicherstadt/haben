@@ -36,7 +36,7 @@ function AssetsPage() {
   // Was das Buchen des Jahres bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085)
   const offen = data.afa.anlagen + data.afa.fahrzeuge.length;
   // Privatnutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
-  const { rechtsform, bilanzAbJahr, bilanzEinstieg, wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { rechtsform, bilanzAbJahr, bilanzEinstieg, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const person = !isKapitalgesellschaft(rechtsform);
   // Dieselbe Rückfrage wie am Fehler der Anlage EÜR (#2884); der Name sagt, was gebucht wird (DESIGN.md › Rückfragen)
   const afa = useAfaBuchen(data.afa, { person });
@@ -44,8 +44,8 @@ function AssetsPage() {
   const euer = gewinnermittlungImJahr({ rechtsform, bilanzAbJahr, bilanzEinstieg }, year) === "euer";
   const handelsplan = nutztHandelsplan(rechtsform);
 
-  const zurueck = jahrSchritt(year, -1, wirtschaftsjahrBeginn);
-  const vor = jahrSchritt(year, 1, wirtschaftsjahrBeginn);
+  const zurueck = jahrSchritt(year, -1, wirtschaftsjahr);
+  const vor = jahrSchritt(year, 1, wirtschaftsjahr);
   // Jahre, in denen es Anlagen gibt, und das aktuelle
   const heute = laufendesJahr(wirtschaftsjahrBeginn);
   const years = [...new Set([heute, year, ...assets.flatMap((a) => a.schedule.map((r) => r.year)).filter((y) => y <= heute + 1)])].sort((a, b) => b - a);
@@ -57,7 +57,7 @@ function AssetsPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">{menueGruppe("/anlagen")}</div>
-          <h1>Anlagen {jahrText(year, wirtschaftsjahrBeginn)}</h1>
+          <h1>Anlagen {jahrText(year, wirtschaftsjahr)}</h1>
         </div>
         <div className="actions">
           <Zeitraumwahl
@@ -65,7 +65,7 @@ function AssetsPage() {
             zurueck={zurueck ? { label: zurueck.label, link: { to: "/anlagen", search: { jahr: zurueck.jahr } } } : null}
             vor={vor ? { label: vor.label, link: { to: "/anlagen", search: { jahr: vor.jahr } } } : null}
           >
-            <JahrAuswahl jahr={year} jahre={years} beginnMonat={wirtschaftsjahrBeginn} onWahl={(jahr) => void navigate({ to: "/anlagen", search: { jahr } })} />
+            <JahrAuswahl jahr={year} jahre={years} wj={wirtschaftsjahr} onWahl={(jahr) => void navigate({ to: "/anlagen", search: { jahr } })} />
           </Zeitraumwahl>
           <Link to="/anlagen/neu" className="btn">
             Anlage übernehmen
@@ -95,13 +95,13 @@ function AssetsPage() {
       )}
       <NoticeBanner notice={afa.notice} />
 
-      <IabAnlagen daten={data.iab} anlagen={assets} jahr={year} kapitalgesellschaft={handelsplan} beginnMonat={wirtschaftsjahrBeginn} />
+      <IabAnlagen daten={data.iab} anlagen={assets} jahr={year} kapitalgesellschaft={handelsplan} wj={wirtschaftsjahr} />
 
       <section className="card" aria-label="Anlagen">
         {shown.length === 0 ? (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              Keine Anlagen in {jahrText(year, wirtschaftsjahrBeginn)}; neue entstehen beim Buchen eines Belegs mit der Kategorie „Anlagegut“.
+              Keine Anlagen in {jahrText(year, wirtschaftsjahr)}; neue entstehen beim Buchen eines Belegs mit der Kategorie „Anlagegut“.
             </p>
             <Link to="/anlagen/neu" className="btn" style={{ alignSelf: "flex-start" }}>
               Anlage übernehmen
@@ -116,7 +116,7 @@ function AssetsPage() {
               <div className="num">Zugang</div>
               <div className="num">{handelsplan ? "AfA" : "AfA inkl. Sonder-AfA"}</div>
               <div className="num">Abgang</div>
-              <div className="num">Buchwert {stichtagText(year, wirtschaftsjahrBeginn).slice(0, 6)}</div>
+              <div className="num">Buchwert {stichtagText(year, wirtschaftsjahr).slice(0, 6)}</div>
               <div>Status</div>
             </div>
             {shown.map((asset) => (

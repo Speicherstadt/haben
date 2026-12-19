@@ -50,16 +50,28 @@ export interface Zeitraum {
 /** Das Kalenderjahr als Zeitraum (Schlüssel 19), wie in der Lohnsteuer-Anmeldung */
 export const KALENDERJAHR = LSTA_KALENDERJAHR;
 
+/** Für Seiten, die immer im Kalenderjahr rechnen (Umsatzsteuer, Lohn, Jahresarchiv): Texte und Pfeile ohne Wirtschaftsjahr */
+export const IM_KALENDERJAHR: WirtschaftsjahrEinstellung = { beginnMonat: 1 };
+
 const SCHRITT_NAME = { monat: ["Vormonat", "Folgemonat"], quartal: ["Vorquartal", "Folgequartal"], jahr: ["Vorjahr", "Folgejahr"] } as const;
 
 /** Das laufende Jahr der Bücher: das Wirtschaftsjahr mit Beginn `beginnMonat`, das heute enthält (#2881) */
 export const laufendesJahr = (beginnMonat: number, heute = germanDay(new Date())): number => wirtschaftsjahrZu(heute, { beginnMonat }).jahr;
 
-/** Letzter Tag des Jahres der Bücher als TT.MM.JJJJ: „31.12.2026“, bei Beginn Oktober „30.09.2026“ */
-export const stichtagText = (jahr: number, beginnMonat = 1): string => datumDeutsch(wirtschaftsjahr(jahr, { beginnMonat })!.bis);
+/**
+ * Das Wirtschaftsjahr `jahr` für die Texte der Seiten: im Jahr der Gründung ab ihr (Rumpfwirtschaftsjahr, #2881), in den
+ * Jahren davor das reguläre, damit Auswahl und Blättern dort weiter einen Namen haben
+ */
+const jahrDerBuecher = (jahr: number, wj: WirtschaftsjahrEinstellung) => wirtschaftsjahr(jahr, wj) ?? wirtschaftsjahr(jahr, { beginnMonat: wj.beginnMonat })!;
 
-/** „2026“ oder bei abweichendem Wirtschaftsjahr „2025/26“ */
-export const jahrText = (jahr: number, beginnMonat = 1): string => wirtschaftsjahr(jahr, { beginnMonat })?.bezeichnung ?? String(jahr);
+/** Letzter Tag des Jahres der Bücher als TT.MM.JJJJ: „31.12.2026“, bei Beginn Oktober „30.09.2026“ */
+export const stichtagText = (jahr: number, wj: WirtschaftsjahrEinstellung): string => datumDeutsch(jahrDerBuecher(jahr, wj).bis);
+
+/**
+ * „2026“, bei abweichendem Wirtschaftsjahr „2025/26“; ein Rumpfwirtschaftsjahr vom 15.03. bis 30.09.2026 „2026“, denn es
+ * liegt in einem Kalenderjahr
+ */
+export const jahrText = (jahr: number, wj: WirtschaftsjahrEinstellung): string => jahrDerBuecher(jahr, wj).bezeichnung;
 
 /**
  * Monat, Quartal oder Jahr zurück (-1) oder weiter (1), über den Jahreswechsel; null jenseits der gültigen Jahre. Bei
@@ -74,18 +86,18 @@ export function nachbarZeitraum({ jahr, code }: Zeitraum, schritt: 1 | -1, begin
 }
 
 /** „Oktober 2026“, „4. Quartal 2026“, „2026“; bei abweichendem Wirtschaftsjahr „Oktober 2025“, „1. Quartal 2025/26“, „2025/26“ */
-export function zeitraumText({ jahr, code }: Zeitraum, beginnMonat = 1): string {
-  if (code === KALENDERJAHR) return jahrText(jahr, beginnMonat);
-  if (code >= 41) return `${code - 40}. Quartal ${jahrText(jahr, beginnMonat)}`;
-  return periodLabel({ year: kalenderjahr(bwaZeitraum("monat", jahr, code, { beginnMonat }).von), month: code });
+export function zeitraumText({ jahr, code }: Zeitraum, wj: WirtschaftsjahrEinstellung): string {
+  if (code === KALENDERJAHR) return jahrText(jahr, wj);
+  if (code >= 41) return `${code - 40}. Quartal ${jahrText(jahr, wj)}`;
+  return periodLabel({ year: kalenderjahr(bwaZeitraum("monat", jahr, code, { beginnMonat: wj.beginnMonat }).von), month: code });
 }
 
 /** Ziel eines Pfeils von `Zeitraumwahl` mit dem Namen, den Screenreader und Tooltip nennen, etwa „Vorquartal 4. Quartal 2025“ */
-export function zeitraumSchritt(zeitraum: Zeitraum, schritt: 1 | -1, beginnMonat = 1): { ziel: Zeitraum; label: string } | null {
-  const ziel = nachbarZeitraum(zeitraum, schritt, beginnMonat);
+export function zeitraumSchritt(zeitraum: Zeitraum, schritt: 1 | -1, wj: WirtschaftsjahrEinstellung): { ziel: Zeitraum; label: string } | null {
+  const ziel = nachbarZeitraum(zeitraum, schritt, wj.beginnMonat);
   if (!ziel) return null;
   const art = zeitraum.code === KALENDERJAHR ? "jahr" : zeitraum.code >= 41 ? "quartal" : "monat";
-  return { ziel, label: `${SCHRITT_NAME[art][schritt === -1 ? 0 : 1]} ${zeitraumText(ziel, beginnMonat)}` };
+  return { ziel, label: `${SCHRITT_NAME[art][schritt === -1 ? 0 : 1]} ${zeitraumText(ziel, wj)}` };
 }
 
 /** Zeitraum der Saldenliste, des Kontenblatts und der BWA in der Adresse („jahr“, „q1“–„q4“, „m1“–„m12“) als Schlüssel */
@@ -108,8 +120,8 @@ export function tageZuArt(jahr: number, art: string, einstellung: Wirtschaftsjah
 }
 
 /** Vor- oder Folgejahr als Ziel eines Pfeils („Vorjahr 2025“); null jenseits der gültigen Jahre */
-export function jahrSchritt(jahr: number, schritt: 1 | -1, beginnMonat = 1): { jahr: number; label: string } | null {
-  const s = zeitraumSchritt({ jahr, code: KALENDERJAHR }, schritt, beginnMonat);
+export function jahrSchritt(jahr: number, schritt: 1 | -1, wj: WirtschaftsjahrEinstellung): { jahr: number; label: string } | null {
+  const s = zeitraumSchritt({ jahr, code: KALENDERJAHR }, schritt, wj);
   return s && { jahr: s.ziel.jahr, label: s.label };
 }
 

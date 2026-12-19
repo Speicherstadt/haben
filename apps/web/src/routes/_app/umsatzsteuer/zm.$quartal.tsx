@@ -14,7 +14,7 @@ import { getZm, submitZmMeldung } from "../../../server/functions/zm.ts";
 import { ZmVermerkAbschnitt } from "../../../components/umsatzsteuer/ZmAbgabeVermerken.tsx";
 import { ZmBestaetigung } from "../../../components/umsatzsteuer/ZmBestaetigung.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { zeitraumSchritt } from "../../../lib/jahre.ts";
+import { IM_KALENDERJAHR, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 export const Route = createFileRoute("/_app/umsatzsteuer/zm/$quartal")({
@@ -34,8 +34,8 @@ type Zeile = Data["zeilen"][number];
 function QuartalImKopf({ period, quartale }: { period: VatPeriod; quartale: VatPeriod[] }) {
   const navigate = useNavigate();
   const zeitraum = { jahr: period.year, code: period.month };
-  const zurueck = zeitraumSchritt(zeitraum, -1);
-  const vor = zeitraumSchritt(zeitraum, 1);
+  const zurueck = zeitraumSchritt(zeitraum, -1, IM_KALENDERJAHR);
+  const vor = zeitraumSchritt(zeitraum, 1, IM_KALENDERJAHR);
   const ziel = (z: { jahr: number; code: number }) => periodKey({ year: z.jahr, month: z.code });
   return (
     <Zeitraumwahl

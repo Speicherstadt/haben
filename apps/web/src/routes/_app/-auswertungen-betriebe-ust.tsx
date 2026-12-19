@@ -7,7 +7,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { IM_KALENDERJAHR, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import type { getBetriebeUmsatzsteuer } from "../../server/functions/reports.ts";
 import { BetriebeSchalter } from "./-auswertungen-betriebe.tsx";
 import { belegteZeilen } from "./-auswertungen-betriebe-ust-zeilen.ts";
@@ -32,8 +32,8 @@ export function BetriebeUstAnsicht({ data, jahr }: { data: Bericht; jahr: number
     betriebeAnsicht: "umsatzsteuer" as const,
     ustZeitraum: z.code,
   });
-  const zurueck = zeitraumSchritt({ jahr, code: zeitraum }, -1);
-  const vor = zeitraumSchritt({ jahr, code: zeitraum }, 1);
+  const zurueck = zeitraumSchritt({ jahr, code: zeitraum }, -1, IM_KALENDERJAHR);
+  const vor = zeitraumSchritt({ jahr, code: zeitraum }, 1, IM_KALENDERJAHR);
   const { gesendet } = data.kz83;
   return (
     <>

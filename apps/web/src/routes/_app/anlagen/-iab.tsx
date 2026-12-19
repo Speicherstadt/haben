@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
@@ -18,20 +18,20 @@ export type Position = IabDaten["bestand"][number];
 type Zuordnung = IabDaten["zuordnungen"][number];
 export type Anlage = { id: string; name: string; acquisitionDate: string; openingDate: string | null; bookedYears: number[] };
 
-const fristAbgelaufen = (row: Position, beginnMonat: number) => row.jahr + 3 < laufendesJahr(beginnMonat);
+const fristAbgelaufen = (row: Position, wj: WirtschaftsjahrEinstellung) => row.jahr + 3 < laufendesJahr(wj.beginnMonat);
 
 export function IabAnlagen({
   daten,
   anlagen,
   jahr,
   kapitalgesellschaft,
-  beginnMonat,
+  wj,
 }: {
   daten: IabDaten;
   anlagen: Anlage[];
   jahr: number;
   kapitalgesellschaft: boolean;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
 }) {
   const router = useRouter();
   const zuordnen = useServerFn(assignIabFn);
@@ -63,7 +63,7 @@ export function IabAnlagen({
       <IabAbzuege
         bestand={daten.bestand}
         busy={busy}
-        beginnMonat={beginnMonat}
+        wj={wj}
         ergaenzen={(row) => {
           setEntwurf(row);
           setErfassenOffen(true);
@@ -74,7 +74,7 @@ export function IabAnlagen({
       <IabErfassen
         id={`${ids}-erfassen`}
         jahr={jahr}
-        beginnMonat={beginnMonat}
+        wj={wj}
         busy={busy}
         entwurf={entwurf}
         setEntwurf={setEntwurf}
@@ -103,13 +103,13 @@ type Aendern = (aktion: () => Promise<unknown>, meldung: string, fertig?: () => 
 function IabAbzuege({
   bestand,
   busy,
-  beginnMonat,
+  wj,
   ergaenzen,
   aendern,
 }: {
   bestand: Position[];
   busy: boolean;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
   ergaenzen: (row: Position) => void;
   aendern: Aendern;
 }) {
@@ -149,7 +149,7 @@ function IabAbzuege({
                 {formatEuro(row.betrag)}
               </td>
               <td data-label="Status" className="iab-status">
-                <IabStatus row={row} beginnMonat={beginnMonat} />
+                <IabStatus row={row} wj={wj} />
               </td>
               <td className="iab-aktion">
                 {!row.geprueft && (
@@ -167,7 +167,7 @@ function IabAbzuege({
           ))}
         </tbody>
       </table>
-      <RestZuruecknehmen rest={rest} beginnMonat={beginnMonat} schliessen={() => setRest(null)} aendern={aendern} />
+      <RestZuruecknehmen rest={rest} wj={wj} schliessen={() => setRest(null)} aendern={aendern} />
     </>
   );
 }
@@ -176,7 +176,7 @@ function IabAbzuege({
 function IabErfassen({
   id,
   jahr,
-  beginnMonat,
+  wj,
   busy,
   entwurf,
   setEntwurf,
@@ -186,7 +186,7 @@ function IabErfassen({
 }: {
   id: string;
   jahr: number;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
   busy: boolean;
   entwurf: Position | null;
   setEntwurf: (row: Position | null) => void;
@@ -198,7 +198,7 @@ function IabErfassen({
   return (
     <EinklappAbschnitt
       id={id}
-      titel={entwurf ? `IAB ${jahrText(entwurf.jahr, beginnMonat)} ergänzen` : "IAB erfassen"}
+      titel={entwurf ? `IAB ${jahrText(entwurf.jahr, wj)} ergänzen` : "IAB erfassen"}
       offen={offen}
       onOffen={(offen) => {
         setOffen(offen);
@@ -232,17 +232,17 @@ function IabErfassen({
 /** Rückfrage, bevor der offene Rest eines Abzugs zurückgenommen wird */
 function RestZuruecknehmen({
   rest,
-  beginnMonat,
+  wj,
   schliessen,
   aendern,
 }: {
   rest: Position | null;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
   schliessen: () => void;
   aendern: Aendern;
 }) {
   const korrigieren = useServerFn(correctIabFn);
-  const abzugsjahr = rest ? jahrText(rest.jahr, beginnMonat) : "";
+  const abzugsjahr = rest ? jahrText(rest.jahr, wj) : "";
   return (
     <ConfirmDialog
       open={rest !== null}
@@ -270,7 +270,7 @@ function RestZuruecknehmen({
   );
 }
 
-function IabStatus({ row, beginnMonat }: { row: Position; beginnMonat: number }) {
+function IabStatus({ row, wj }: { row: Position; wj: WirtschaftsjahrEinstellung }) {
   if (!row.geprueft) {
     return (
       <Status tone="warn" emphasis="notice" detail="Angaben fehlen">
@@ -281,7 +281,7 @@ function IabStatus({ row, beginnMonat }: { row: Position; beginnMonat: number })
   if (row.offen <= 0) {
     return <Status tone="ok">Erledigt</Status>;
   }
-  if (fristAbgelaufen(row, beginnMonat)) {
+  if (fristAbgelaufen(row, wj)) {
     return (
       <Status tone="warn" emphasis="urgent" detail={`${formatEuro(row.offen)} offen`}>
         Frist abgelaufen

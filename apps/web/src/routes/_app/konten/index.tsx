@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { formatEuro, kontenkennzahlen, kontenklasse } from "@haben/core";
+import { formatEuro, kontenkennzahlen, kontenklasse, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
 import { z } from "zod/mini";
@@ -45,11 +45,11 @@ function Kpi({ label, value, hint, children }: { label: string; value: number; h
  * Zeitraum und Jahr im Seitenkopf; die Pfeile blättern um den gewählten Zeitraum, ein Jahr, ein Quartal oder einen Monat,
  * auch über den Jahreswechsel
  */
-function ZeitraumImKopf({ jahr, zeitraum, jahre, beginnMonat }: { jahr: number; zeitraum: string; jahre: number[]; beginnMonat: number }) {
+function ZeitraumImKopf({ jahr, zeitraum, jahre, wj }: { jahr: number; zeitraum: string; jahre: number[]; wj: WirtschaftsjahrEinstellung }) {
   const navigate = useNavigate();
   const jetzt = { jahr, code: artZuCode(zeitraum) };
-  const zurueck = zeitraumSchritt(jetzt, -1, beginnMonat);
-  const vor = zeitraumSchritt(jetzt, 1, beginnMonat);
+  const zurueck = zeitraumSchritt(jetzt, -1, wj);
+  const vor = zeitraumSchritt(jetzt, 1, wj);
   return (
     <Zeitraumwahl
       label="Zeitraum wählen"
@@ -59,17 +59,17 @@ function ZeitraumImKopf({ jahr, zeitraum, jahre, beginnMonat }: { jahr: number; 
       <ZeitraumAuswahl
         label="Zeitraum"
         wert={zeitraum}
-        optionen={zeitraeume(jahr, beginnMonat)}
+        optionen={zeitraeume(jahr, wj.beginnMonat)}
         onWahl={(z) => void navigate({ to: "/konten", search: { jahr, zeitraum: z } })}
       />
-      <JahrAuswahl jahr={jahr} jahre={jahre} beginnMonat={beginnMonat} onWahl={(j) => void navigate({ to: "/konten", search: { jahr: j, zeitraum } })} />
+      <JahrAuswahl jahr={jahr} jahre={jahre} wj={wj} onWahl={(j) => void navigate({ to: "/konten", search: { jahr: j, zeitraum } })} />
     </Zeitraumwahl>
   );
 }
 
 function KontenPage() {
   const data = Route.useLoaderData();
-  const { user, wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { user, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const inhaber = user.role === "inhaber";
   const deps = Route.useSearch();
   const year = data.year;
@@ -100,10 +100,10 @@ function KontenPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">{menueGruppe("/konten", inhaber)}</div>
-          <h1>Konten {jahrText(year, wirtschaftsjahrBeginn)}</h1>
+          <h1>Konten {jahrText(year, wirtschaftsjahr)}</h1>
         </div>
         <div className="actions">
-          <ZeitraumImKopf jahr={year} zeitraum={zeitraum} jahre={years} beginnMonat={wirtschaftsjahrBeginn} />
+          <ZeitraumImKopf jahr={year} zeitraum={zeitraum} jahre={years} wj={wirtschaftsjahr} />
           <a className="btn" href={`/api/konten/${year}?zeitraum=${zeitraum}`}>
             CSV
           </a>

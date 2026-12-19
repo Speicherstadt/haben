@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { MONTHS, formatEuro, kontoart, type Kontenrahmen } from "@haben/core";
+import { MONTHS, formatEuro, kontoart, type Kontenrahmen, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { Fragment } from "react";
 import { z } from "zod/mini";
@@ -47,20 +47,20 @@ function ZeitraumImKopf({
   jahr,
   zeitraum,
   vonBis,
-  beginnMonat,
+  wj,
 }: {
   konto: string;
   jahr: number;
   zeitraum: string;
   vonBis: { von: string; bis: string } | null;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
 }) {
   const navigate = useNavigate();
   const jetzt = { jahr, code: artZuCode(zeitraum) };
-  const zurueck = vonBis ? null : zeitraumSchritt(jetzt, -1, beginnMonat);
-  const vor = vonBis ? null : zeitraumSchritt(jetzt, 1, beginnMonat);
+  const zurueck = vonBis ? null : zeitraumSchritt(jetzt, -1, wj);
+  const vor = vonBis ? null : zeitraumSchritt(jetzt, 1, wj);
   const ziel = (z: { jahr: number; code: number }) => ({ jahr: z.jahr, zeitraum: codeZuArt(z.code) });
-  const optionen = zeitraeume(jahr, beginnMonat);
+  const optionen = zeitraeume(jahr, wj.beginnMonat);
   if (vonBis) optionen.push({ value: "frei", label: `${formatDate(vonBis.von)}–${formatDate(vonBis.bis)}` });
   return (
     <Zeitraumwahl
@@ -76,8 +76,8 @@ function ZeitraumImKopf({
       />
       <JahrAuswahl
         jahr={jahr}
-        jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
-        beginnMonat={beginnMonat}
+        jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+        wj={wj}
         disabled={vonBis !== null}
         onWahl={(j) => void navigate({ to: "/konten/$konto", params: { konto }, search: { jahr: j, zeitraum } })}
       />
@@ -86,7 +86,7 @@ function ZeitraumImKopf({
 }
 
 function KontenblattPage() {
-  const { user, wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { user, wirtschaftsjahr } = Route.useRouteContext();
   const data = Route.useLoaderData();
   const { konto } = Route.useParams();
   const deps = Route.useSearch();
@@ -118,7 +118,7 @@ function KontenblattPage() {
         <div>
           <div className="eyebrow">
             <Link to="/konten" search={{ jahr: year, zeitraum: deps.zeitraum ?? "jahr" }}>
-              Konten {jahrText(year, wirtschaftsjahrBeginn)}
+              Konten {jahrText(year, wirtschaftsjahr)}
             </Link>{" "}
             · Kontenblatt
           </div>
@@ -127,7 +127,7 @@ function KontenblattPage() {
           </h1>
         </div>
         <div className="actions">
-          <ZeitraumImKopf konto={konto} jahr={year} zeitraum={zeitraum} vonBis={vonBis} beginnMonat={wirtschaftsjahrBeginn} />
+          <ZeitraumImKopf konto={konto} jahr={year} zeitraum={zeitraum} vonBis={vonBis} wj={wirtschaftsjahr} />
           <a
             className="btn"
             href={vonBis ? `/api/konten/${year}?von=${vonBis.von}&bis=${vonBis.bis}&konto=${konto}` : `/api/konten/${year}?zeitraum=${zeitraum}&konto=${konto}`}

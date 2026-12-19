@@ -182,7 +182,7 @@ function KapgVertraege({
 
 export function KapgAngaben({ data }: { data: Data }) {
   const router = useRouter();
-  const { wirtschaftsjahrBeginn: beginnMonat } = useRouteContext({ from: "/_app" });
+  const { wirtschaftsjahrBeginn: beginnMonat, wirtschaftsjahr } = useRouteContext({ from: "/_app" });
   const save = useServerFn(saveKapgErklaerung);
   const { busy, notice, run } = useAction();
   const a: Angaben = data.kapg!.angaben;
@@ -226,7 +226,7 @@ export function KapgAngaben({ data }: { data: Data }) {
             )}
           </Field>
           {/* Das Einlagekonto steht zum Schluss des Wirtschaftsjahres (§ 27 Abs. 1 Satz 2, Abs. 2 KStG) */}
-          <Field label={<>Steuerliches Einlagekonto zum {stichtagText(data.year - 1, beginnMonat)}</>} error={pruefung.error("einlagekonto")}>
+          <Field label={<>Steuerliches Einlagekonto zum {stichtagText(data.year - 1, wirtschaftsjahr)}</>} error={pruefung.error("einlagekonto")}>
             {(control) => <input {...control} inputMode="decimal" value={einlagekonto} onChange={(e) => setEinlagekonto(e.target.value)} />}
           </Field>
           <Field label="Lizenzen an beschränkt Steuerpflichtige (§ 50a EStG)" error={pruefung.error("rechte")}>

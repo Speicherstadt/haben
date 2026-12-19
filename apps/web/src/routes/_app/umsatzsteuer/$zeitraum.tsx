@@ -29,7 +29,7 @@ import { AbgabeSpalte, anmeldbar, useVoranmeldungAktionen, ZeitraumAblauf } from
 import { ZeitraumHinweise } from "./-zeitraum-hinweise.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { zeitraumSchritt } from "../../../lib/jahre.ts";
+import { IM_KALENDERJAHR, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 
 export const Route = createFileRoute("/_app/umsatzsteuer/$zeitraum")({
@@ -107,8 +107,8 @@ function describe(figures: Record<FieldKey, number>): string {
 function ZeitraumImKopf({ period, periods }: { period: VatPeriod; periods: VatPeriod[] }) {
   const navigate = useNavigate();
   const zeitraum = { jahr: period.year, code: period.month };
-  const zurueck = zeitraumSchritt(zeitraum, -1);
-  const vor = zeitraumSchritt(zeitraum, 1);
+  const zurueck = zeitraumSchritt(zeitraum, -1, IM_KALENDERJAHR);
+  const vor = zeitraumSchritt(zeitraum, 1, IM_KALENDERJAHR);
   const ziel = (z: { jahr: number; code: number }) => periodKey({ year: z.jahr, month: z.code });
   return (
     <Zeitraumwahl

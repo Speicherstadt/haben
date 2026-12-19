@@ -1,3 +1,4 @@
+import type { WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import type { MouseEvent } from "react";
 import { useFokusUeberWechsel } from "../../lib/use-fokus-ueber-wechsel.ts";
@@ -68,14 +69,14 @@ export function BetriebeSchalter({ ansicht, jahr, zeitraum }: { ansicht: "ergebn
 export function BetriebeAnsicht({
   data,
   jahr,
-  beginnMonat,
+  wj,
   monat,
   betrieb,
   seite,
 }: {
   data: Bericht;
   jahr: number;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
   monat?: number;
   betrieb?: string;
   seite: number;
@@ -85,7 +86,7 @@ export function BetriebeAnsicht({
       data={data}
       texte={TEXTE}
       jahr={jahr}
-      beginnMonat={beginnMonat}
+      wj={wj}
       monat={monat}
       gruppe={betrieb}
       seite={seite}

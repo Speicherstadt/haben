@@ -117,7 +117,7 @@ function Aenderungen({ data }: { data: Data["aenderungen"] }) {
 
 function Exporte({ years }: { years: number[] }) {
   const [year, setYear] = useState(() => currentYear());
-  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const { notice, setNotice, run } = useAction();
   // Über fetch, damit eine Ablehnung (etwa neue Personenkonten, die nur der Inhaber festschreibt) hier lesbar erscheint (#452),
   // ebenso Nummern, die im Belegfeld 1 zusammenfallen (#675)
@@ -136,7 +136,7 @@ function Exporte({ years }: { years: number[] }) {
         Prüfsummen. Der DATEV-Buchungsstapel braucht Berater- und Mandantennummer, die der Inhaber in den Einstellungen hinterlegt.
         {/* Ein Jahr für alle drei Knöpfe: das Archiv nach § 147 AO im Kalenderjahr, die Bücher im Wirtschaftsjahr (#2881) */}
         {wirtschaftsjahrBeginn !== 1 &&
-          ` Das Jahresarchiv umfasst das Kalenderjahr ${year}, Buchungsstapel und Saldenliste das Wirtschaftsjahr ${jahrText(year, wirtschaftsjahrBeginn)}.`}
+          ` Das Jahresarchiv umfasst das Kalenderjahr ${year}, Buchungsstapel und Saldenliste das Wirtschaftsjahr ${jahrText(year, wirtschaftsjahr)}.`}
       </p>
       <Field label="Jahr" style={{ maxWidth: 200 }}>
         {(control) => (

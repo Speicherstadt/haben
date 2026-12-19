@@ -162,7 +162,7 @@ function NavAccountActions({ onSignOut }: { onSignOut: () => void }) {
 }
 
 function NavUser({ flyout = false }: { flyout?: boolean }) {
-  const { user, wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
+  const { user, wirtschaftsjahrBeginn, wirtschaftsjahr } = useRouteContext({ from: "/_app" });
   return (
     <div className={flyout ? "nav-user nav-flyout-user" : "nav-user"}>
       <Avatar />
@@ -170,7 +170,7 @@ function NavUser({ flyout = false }: { flyout?: boolean }) {
         <span className="nav-user-name">{user.name}</span>
         <span className="nav-user-meta">
           {user.role === "inhaber"
-            ? `Geschäftsjahr ${jahrText(laufendesJahr(wirtschaftsjahrBeginn), wirtschaftsjahrBeginn)}`
+            ? `Geschäftsjahr ${jahrText(laufendesJahr(wirtschaftsjahrBeginn), wirtschaftsjahr)}`
             : `${ROLLEN_LABEL[user.role]} · nur lesen`}
         </span>
       </span>

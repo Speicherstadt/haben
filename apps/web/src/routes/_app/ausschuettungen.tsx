@@ -21,16 +21,16 @@ export const Route = createFileRoute("/_app/ausschuettungen")({
 
 function AusschuettungenPage() {
   const data = Route.useLoaderData();
-  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const navigate = useNavigate();
-  const zurueck = jahrSchritt(data.year, -1, wirtschaftsjahrBeginn);
-  const vor = jahrSchritt(data.year, 1, wirtschaftsjahrBeginn);
+  const zurueck = jahrSchritt(data.year, -1, wirtschaftsjahr);
+  const vor = jahrSchritt(data.year, 1, wirtschaftsjahr);
   return (
     <>
       <div className="page-head">
         <div>
           <div className="eyebrow">{menueGruppe("/ausschuettungen")}</div>
-          <h1>Ausschüttungen {jahrText(data.year, wirtschaftsjahrBeginn)}</h1>
+          <h1>Ausschüttungen {jahrText(data.year, wirtschaftsjahr)}</h1>
         </div>
         <div className="actions">
           <Zeitraumwahl
@@ -41,7 +41,7 @@ function AusschuettungenPage() {
             <JahrAuswahl
               jahr={data.year}
               jahre={naheJahre(data.year, laufendesJahr(wirtschaftsjahrBeginn))}
-              beginnMonat={wirtschaftsjahrBeginn}
+              wj={wirtschaftsjahr}
               onWahl={(jahr) => void navigate({ to: "/ausschuettungen", search: { jahr } })}
             />
           </Zeitraumwahl>
@@ -58,10 +58,10 @@ function AusschuettungenPage() {
           <NeueAusschuettung />
           {data.ausschuettungen.length === 0 ? (
             <p className="muted" style={{ maxWidth: 760 }}>
-              Noch keine Ausschüttung, die in {jahrText(data.year, wirtschaftsjahrBeginn)} bei den Gesellschaftern ankommt (steuerlich: Zufluss); erfasse sie
-              oben unter „Gewinnverwendungsbeschluss buchen“. Beispiel: Beschluss am 30.06.{data.year} über 20.000 € aus dem Gewinn{" "}
-              {jahrText(data.year - 1, wirtschaftsjahrBeginn)}; ohne Auszahlungstag im Beschluss gilt steuerlich der 01.07.{data.year} als Zufluss (§ 44 Abs. 2
-              Satz 2 EStG).
+              Noch keine Ausschüttung, die in {jahrText(data.year, wirtschaftsjahr)} bei den Gesellschaftern ankommt (steuerlich: Zufluss); erfasse sie oben
+              unter „Gewinnverwendungsbeschluss buchen“. Beispiel: Beschluss am 30.06.{data.year} über 20.000 € aus dem Gewinn{" "}
+              {jahrText(data.year - 1, wirtschaftsjahr)}; ohne Auszahlungstag im Beschluss gilt steuerlich der 01.07.{data.year} als Zufluss (§ 44 Abs. 2 Satz 2
+              EStG).
             </p>
           ) : (
             data.ausschuettungen.map((a) => <AusschuettungCard key={a.id} data={data} a={a} />)

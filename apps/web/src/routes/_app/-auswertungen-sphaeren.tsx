@@ -1,3 +1,4 @@
+import type { WirtschaftsjahrEinstellung } from "@haben/core";
 import type { getSphaerenBericht } from "../../server/functions/reports.ts";
 import { Kost1Ansicht, type Kost1Texte } from "./-auswertungen-kost1.tsx";
 
@@ -18,14 +19,14 @@ const TEXTE: Kost1Texte = {
 export function SphaerenAnsicht({
   data,
   jahr,
-  beginnMonat,
+  wj,
   monat,
   gruppe,
   seite,
 }: {
   data: Bericht;
   jahr: number;
-  beginnMonat: number;
+  wj: WirtschaftsjahrEinstellung;
   monat?: number;
   gruppe?: Gruppe;
   seite: number;
@@ -35,7 +36,7 @@ export function SphaerenAnsicht({
       data={data}
       texte={TEXTE}
       jahr={jahr}
-      beginnMonat={beginnMonat}
+      wj={wj}
       monat={monat}
       gruppe={gruppe}
       seite={seite}

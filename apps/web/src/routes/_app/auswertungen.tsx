@@ -76,18 +76,14 @@ export const Route = createFileRoute("/_app/auswertungen")({
 function ReportsPage() {
   const { bericht, kostenstellen, sphaeren, betriebe, betriebeUst } = Route.useLoaderData();
   const { jahr, monat, kost, gruppe, betrieb, seite } = Route.useSearch();
-  const { wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const jahrOderLaufendes = jahr ?? laufendesJahr(wirtschaftsjahrBeginn);
   if (kostenstellen)
-    return (
-      <KostenstellenAnsicht data={kostenstellen} jahr={jahrOderLaufendes} beginnMonat={wirtschaftsjahrBeginn} monat={monat} kost={kost} seite={seite ?? 1} />
-    );
-  if (sphaeren)
-    return <SphaerenAnsicht data={sphaeren} jahr={jahrOderLaufendes} beginnMonat={wirtschaftsjahrBeginn} monat={monat} gruppe={gruppe} seite={seite ?? 1} />;
+    return <KostenstellenAnsicht data={kostenstellen} jahr={jahrOderLaufendes} wj={wirtschaftsjahr} monat={monat} kost={kost} seite={seite ?? 1} />;
+  if (sphaeren) return <SphaerenAnsicht data={sphaeren} jahr={jahrOderLaufendes} wj={wirtschaftsjahr} monat={monat} gruppe={gruppe} seite={seite ?? 1} />;
   // Betriebe gibt es nur im Einzelunternehmen, das immer im Kalenderjahr rechnet; die Umsatzsteuer ohnehin (§ 16 Abs. 1 Satz 2 UStG)
   if (betriebeUst) return <BetriebeUstAnsicht data={betriebeUst} jahr={jahrOderLaufendes} />;
-  if (betriebe)
-    return <BetriebeAnsicht data={betriebe} jahr={jahrOderLaufendes} beginnMonat={wirtschaftsjahrBeginn} monat={monat} betrieb={betrieb} seite={seite ?? 1} />;
+  if (betriebe) return <BetriebeAnsicht data={betriebe} jahr={jahrOderLaufendes} wj={wirtschaftsjahr} monat={monat} betrieb={betrieb} seite={seite ?? 1} />;
   return bericht && <BerichtSeite bericht={bericht} />;
 }
 
@@ -124,7 +120,7 @@ function AnsichtenLinks({ year, sphaeren, betriebe }: { year: number; sphaeren: 
 function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getReports>> }) {
   const { euer, open, years, stand, stichtag, versteuerung, gesamtumsatz } = bericht;
   // GmbH und UG bilanzieren (§ 238 HGB): Die Zahlen nach Zahlung sind dort keine EÜR, den Gewinn zeigt der Jahresabschluss
-  const { user, wirtschaftsjahrBeginn } = Route.useRouteContext();
+  const { user, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const inhaber = user.role === "inhaber";
   const bilanz = bericht.gewinnermittlung === "bilanz";
   const year = euer.year;
@@ -148,30 +144,23 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
       <div className="page-head">
         <div>
           <div className="eyebrow">{menueGruppe("/auswertungen", inhaber)}</div>
-          <h1>Auswertungen {jahrText(year, wirtschaftsjahrBeginn)}</h1>
+          <h1>Auswertungen {jahrText(year, wirtschaftsjahr)}</h1>
         </div>
         <div className="actions">
           <Zeitraumwahl
             label="Jahr wählen"
             zurueck={
-              year > ERSTES_JAHR
-                ? { label: `Vorjahr ${jahrText(year - 1, wirtschaftsjahrBeginn)}`, link: { to: "/auswertungen", search: jahrLink(year - 1) } }
-                : null
+              year > ERSTES_JAHR ? { label: `Vorjahr ${jahrText(year - 1, wirtschaftsjahr)}`, link: { to: "/auswertungen", search: jahrLink(year - 1) } } : null
             }
             vor={
               year < LETZTES_JAHR
-                ? { label: `Folgejahr ${jahrText(year + 1, wirtschaftsjahrBeginn)}`, link: { to: "/auswertungen", search: jahrLink(year + 1) } }
+                ? { label: `Folgejahr ${jahrText(year + 1, wirtschaftsjahr)}`, link: { to: "/auswertungen", search: jahrLink(year + 1) } }
                 : null
             }
           >
-            <JahrAuswahl
-              jahr={year}
-              jahre={yearOptions}
-              beginnMonat={wirtschaftsjahrBeginn}
-              onWahl={(y) => void navigate({ to: "/auswertungen", search: jahrLink(y) })}
-            />
+            <JahrAuswahl jahr={year} jahre={yearOptions} wj={wirtschaftsjahr} onWahl={(y) => void navigate({ to: "/auswertungen", search: jahrLink(y) })} />
           </Zeitraumwahl>
-          {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} ende={stichtagText(year, wirtschaftsjahrBeginn)} />}
+          {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} ende={stichtagText(year, wirtschaftsjahr)} />}
           <AnsichtenLinks year={year} sphaeren={Boolean(bericht.sphaeren)} betriebe={Boolean(bericht.betriebe)} />
           {!bilanz && (
             <a className="btn btn-primary" href={`/api/auswertungen/${year}`} download>
@@ -184,7 +173,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
         {bilanz ? "Einnahmen und Ausgaben nach Zufluss und Abfluss." : "Einnahmen-Überschuss-Rechnung (EÜR) nach Zufluss und Abfluss."}
       </p>
 
-      {stichtag && <StandHinweis ende={stichtagText(year, wirtschaftsjahrBeginn)} />}
+      {stichtag && <StandHinweis ende={stichtagText(year, wirtschaftsjahr)} />}
 
       <p className="ergebnis-satz">
         {ergebnisSatz({
@@ -199,19 +188,19 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
 
       <div className="grid-4">
         <div className="card">
-          <div className="kpi-label">Einnahmen {jahrText(year, wirtschaftsjahrBeginn)} (netto)</div>
+          <div className="kpi-label">Einnahmen {jahrText(year, wirtschaftsjahr)} (netto)</div>
           <div className="kpi-value">{formatEuro(netIn)}</div>
           <div className="small muted">ohne Umsatzsteuer</div>
         </div>
         <div className="card">
-          <div className="kpi-label">Ausgaben {jahrText(year, wirtschaftsjahrBeginn)} (netto)</div>
+          <div className="kpi-label">Ausgaben {jahrText(year, wirtschaftsjahr)} (netto)</div>
           <div className="kpi-value">{formatEuro(netOut)}</div>
           <div className="small muted">ohne Vorsteuer und Umsatzsteuer</div>
         </div>
         {/* Der Gewinn rechnet brutto, die Karten daneben zeigen netto: Die Zeile unter dem Gewinn nennt die Summen, aus denen er sich ergibt */}
         <div className="card">
           <div className="kpi-label">
-            {bilanz ? (euer.gewinn >= 0 ? "Überschuss" : "Fehlbetrag") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {jahrText(year, wirtschaftsjahrBeginn)}
+            {bilanz ? (euer.gewinn >= 0 ? "Überschuss" : "Fehlbetrag") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {jahrText(year, wirtschaftsjahr)}
           </div>
           <div className="kpi-value">{formatEuro(euer.gewinn)}</div>
           <div className="small muted">
@@ -241,7 +230,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
 
       {gesamtumsatz && <Gesamtumsatz key={gesamtumsatz.year} result={gesamtumsatz} />}
 
-      <MonatsKarte jahr={year} beginnMonat={wirtschaftsjahrBeginn} monthly={euer.monthly} />
+      <MonatsKarte jahr={year} wj={wirtschaftsjahr} monthly={euer.monthly} />
 
       {!bilanz && <EuerCard euer={euer} versteuerung={versteuerung} />}
 
