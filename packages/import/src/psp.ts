@@ -75,7 +75,7 @@ function isBankFunding(type: string, impact: string): boolean {
  * Export belegt und fehlt deshalb.
  */
 function isInstantWithdrawal(type: string, impact: string): boolean {
-  return /^(soll|debit)$/i.test(impact) && /^von nutzer eingeleitete abbuchung$/i.test(type);
+  return /^soll$/i.test(impact) && /^von nutzer eingeleitete abbuchung$/i.test(type);
 }
 
 /** Warum eine Zeile des Aktivitätenexports kein Umsatz ist; `undefined` heißt übernehmen */
@@ -88,7 +88,7 @@ function payPalSkip(type: string, impact: string, status: string, currency: stri
   if (impact && PAYPAL_HOLD.test(type)) return "hold";
   const pendingFunding =
     (/^(ausstehend|pending)$/i.test(status) && isBankFunding(type, impact)) ||
-    (/^(ausstehend|pending|wird bearbeitet)$/i.test(status) && isInstantWithdrawal(type, impact));
+    (/^wird bearbeitet$/i.test(status) && isInstantWithdrawal(type, impact));
   if (!/^(abgeschlossen|completed)$/i.test(status) && !pendingFunding) return "pending";
   if (currency.toUpperCase() !== "EUR") return "foreign";
   return undefined;

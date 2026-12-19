@@ -109,10 +109,11 @@ describe("PayPal", () => {
       `"24.02.2026","12:07:00","MEZ","Beispiel Kunde","Website-Zahlung","Wird bearbeitet","EUR","-20,00","0,00","-20,00","2LL00000LL0000002","Soll"`,
       `"24.02.2026","12:08:00","MEZ","","Von Nutzer eingeleitete Abbuchung","Wird bearbeitet","EUR","-5,00","0,00","-5,00","3MM00000MM0000003",""`,
       `"24.02.2026","12:09:00","MEZ","","Bankgutschrift auf PayPal-Konto","Wird bearbeitet","EUR","5,00","0,00","5,00","4NN00000NN0000004","Haben"`,
+      `"24.02.2026","12:10:00","MEZ","","Von Nutzer eingeleitete Abbuchung","Ausstehend","EUR","-7,00","0,00","-7,00","5PP00000PP0000005","Soll"`,
     ].join("\n");
     const statement = parseStatement(bytes(andere), "paypal.csv");
     expect(brief(statement)).toEqual([]);
-    expect(statement.warnings).toEqual(["4 Zeilen übersprungen: nicht abgeschlossen (ausstehend, abgelehnt, storniert)."]);
+    expect(statement.warnings).toEqual(["5 Zeilen übersprungen: nicht abgeschlossen (ausstehend, abgelehnt, storniert)."]);
   });
 
   it("stornierte oder abgelehnte Bankgutschrift bleibt übersprungen, auch mit Wirkung „Haben“ (#2025)", () => {
