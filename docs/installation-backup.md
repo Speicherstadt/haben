@@ -224,7 +224,7 @@ Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup
 - Er liest einen Teil der Daten im Repository (`restic check`, `RESTORE_CHECK_SUBSET`, Standard `5%`).
 - Er spielt das neue Backup in eine Wegwerf-Datenbank ein und prüft darin Hash-Kette und Siegel wie **Kette prüfen**.
 - Er vergleicht darin den letzten Eintrag mit der laufenden Datenbank.
-- Er prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20). Verschlüsselte Belege entschlüsselt er dafür mit demselben `STORAGE_ENCRYPTION_KEY` wie die App ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)).
+- Er prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20). Verschlüsselte Belege entschlüsselt er dafür mit demselben `STORAGE_ENCRYPTION_KEY` wie die App ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)); eine Datei, die die App so nicht öffnen würde, lässt ihn scheitern.
 
 `RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch. Das Ergebnis steht in der App.
 
@@ -232,7 +232,7 @@ Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der D
 
 ### Wiederherstellen
 
-`restore.sh` im Backup-Image ersetzt Datenbank und Belege vollständig durch einen Stand aus dem Backup. Es fragt vorher nach und macht nur bei `ja` weiter. Läuft die App noch oder scheitert das Einspielen, bricht es ab, ohne etwas zu ändern.
+`restore.sh` im Backup-Image ersetzt Datenbank und Belege vollständig durch einen Stand aus dem Backup. Es fragt vorher nach und macht nur bei `ja` weiter. Läuft die App noch oder scheitert das Einspielen, bricht es ab, ohne etwas zu ändern. Ebenso, wenn die Belege im Stand [verschlüsselt](installation-konfiguration.md#belegdateien-verschlüsseln) liegen, aber keine unter dem eingetragenen `STORAGE_ENCRYPTION_KEY`. Die Meldung nennt die Kennung ihres Schlüssels, den Ordner unter `enc/`. Die Kennung eines aufbewahrten Schlüssels zeigt `base64 -d <datei mit dem Schlüssel> | sha256sum | cut -c1-8`.
 
 Mit Compose:
 
@@ -255,9 +255,9 @@ podman run --rm -it --network haben --env-file ~/.config/haben/backup.env -e PGH
 systemctl --user start haben-app
 ```
 
-Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root/.ssh:ro` dazu, bei einem rclone-Ziel `-v ~/haben/rclone.conf:/var/lib/haben-backup/rclone.conf:ro`.
+Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root/.ssh:ro` dazu, bei einem rclone-Ziel `-v ~/haben/rclone.conf:/var/lib/haben-backup/rclone.conf:ro`. Bei verschlüsselten Belegen kommt `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY` dazu.
 
-Stammt der Stand aus der Zeit vor einem Wechsel von `STORAGE_ENCRYPTION_KEY`, liegen seine Belege unter dem damaligen Schlüssel. Trag ihn vor dem Einspielen ein, in der `.env` bzw. im Secret `haben-storage-key` wie beim Wechseln unter [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln); sonst startet Haben danach nicht. `docker compose up -d` gibt App und Backup den geänderten Schlüssel, `start` würde die alten Container mit dem alten starten. Zum heutigen Schlüssel kommst du danach wie bei einem Wechsel.
+Stammt der Stand aus der Zeit vor einem Wechsel von `STORAGE_ENCRYPTION_KEY`, liegen seine Belege unter dem damaligen Schlüssel. Trag ihn vor dem Einspielen ein, in der `.env` bzw. im Secret `haben-storage-key` wie beim Wechseln unter [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln). `docker compose up -d` gibt App und Backup den geänderten Schlüssel, `start` würde die alten Container mit dem alten starten. Zum heutigen Schlüssel kommst du danach wie bei einem Wechsel.
 
 Danach meldest du dich an und prüfst Stichproben, etwa die letzte Rechnung, den letzten Beleg und die Bankumsätze.
 
