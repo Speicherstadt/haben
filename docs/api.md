@@ -177,6 +177,12 @@ Kontakt zu einer E-Mail-Adresse suchen (`q` sucht in Name, E-Mail und Kundennumm
 curl -s "$HABEN/kontakte?q=anna@example.com" -H "Authorization: Bearer $TOKEN"
 ```
 
+Jeder Kontakt nennt seine Rollen als `isCustomer` und `isSupplier`. `role=customer` listet nur Kunden, `role=supplier` nur Lieferanten; wer beides ist, steht in beiden Listen. Der Filter lässt sich mit `q`, `archived`, `limit` und `offset` verbinden, `total` zählt die gefilterten Treffer; ein anderer Wert ergibt `400`. So füllt ein Werkzeug die Auswahl eines Kunden, ohne an der Kundennummer zu raten:
+
+```sh
+curl -s "$HABEN/kontakte?role=customer" -H "Authorization: Bearer $TOKEN"
+```
+
 Kontakt anlegen; nur `name` ist Pflicht, `land` ist ohne Angabe `DE`, die Kundennummer vergibt Haben, wenn unter Einstellungen ein Format steht:
 
 ```sh
