@@ -1429,6 +1429,8 @@ export const contacts = pgTable(
     /** Rollen: ein Kontakt kann Kunde, Lieferant oder beides sein; bestehende Kontakte sind Kunden */
     isCustomer: boolean("is_customer").notNull().default(true),
     isSupplier: boolean("is_supplier").notNull().default(false),
+    /** Sammelkontakt (#3442): ein Kunde, dem Fremdrechnungen an Privatkunden ohne USt-IdNr. zugeordnet werden; nur für Kunden */
+    isSammelkontakt: boolean("is_sammelkontakt").notNull().default(false),
     /** Nummer beim Lieferanten bzw. eigene Lieferantennummer, frei */
     lieferantennummer: text("lieferantennummer"),
     name: text("name").notNull(),

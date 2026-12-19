@@ -360,6 +360,7 @@ function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoR
     skonto: ownSkonto ? skonto.stufen : null,
     isCustomer,
     isSupplier,
+    isSammelkontakt: isCustomer && form.get("isSammelkontakt") === "on",
     debitorNr: debitor.value,
     kreditorNr: kreditor.value,
     hourlyRateCents: rate,

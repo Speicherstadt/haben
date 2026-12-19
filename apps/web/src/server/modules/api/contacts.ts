@@ -26,6 +26,7 @@ export function contactOut(contact: Contact, baseUrl: string): ContactOut {
     leitwegId: contact.leitwegId,
     unsereLieferantennummer: contact.unsereLieferantennummer,
     hourlyRateCents: contact.hourlyRateCents,
+    isSammelkontakt: contact.isSammelkontakt,
     defaultFormat: contact.defaultFormat,
     language: contact.language,
     taxTreatment: contact.taxTreatment,

@@ -99,6 +99,12 @@ export const contactSchema = z.object({
   isCustomer: z.boolean().default(true),
   isSupplier: z.boolean().default(false),
   lieferantennummer: z.string().trim().max(40).default(""),
+  /** Sammelkontakt (#3442), nur für Kunden; fehlt = unverändert */
+  isSammelkontakt: z
+    .optional(z.boolean())
+    .describe(
+      "Sammelkontakt nur für Kunden: Rechnungen an Privatkunden ohne USt-IdNr., die ein Fremdsystem mit dieser contactId einliefert, gelten bei „Alle eindeutigen übernehmen“ als eindeutig; fehlt: unverändert",
+    ),
   /** DATEV-Personenkonten (#327); null = keins, fehlt = unverändert */
   debitorNr: personenkonto("debitor"),
   kreditorNr: personenkonto("kreditor"),

@@ -1,5 +1,5 @@
 import { formatiereUstId, gruppierteIban } from "@haben/core";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
 import { IbanInput } from "./IbanInput.tsx";
@@ -31,6 +31,7 @@ export function ContactBasics({
   kommunikation: KommunikationEintrag[];
   onKommunikation: (liste: KommunikationEintrag[]) => void;
 }) {
+  const [kunde, setKunde] = useState(initial.isCustomer ?? true);
   return (
     <section className="form-section" aria-labelledby="contact-basics">
       <h2 id="contact-basics">Allgemein</h2>
@@ -41,7 +42,7 @@ export function ContactBasics({
         <legend className="small">Rolle</legend>
         <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <label className="checkbox">
-            <input type="checkbox" name="isCustomer" defaultChecked={initial.isCustomer ?? true} />
+            <input type="checkbox" name="isCustomer" defaultChecked={initial.isCustomer ?? true} onChange={(e) => setKunde(e.target.checked)} />
             Kunde
           </label>
           <label className="checkbox">
@@ -50,6 +51,15 @@ export function ContactBasics({
           </label>
         </div>
         <p className="field-hint">Kunden stehen bei Rechnungen und Angeboten zur Auswahl, Lieferanten bei den Belegen. Beides geht.</p>
+        {/* Gesperrte Felder gehen nicht mit: Wer kein Kunde ist, speichert auch keinen Sammelkontakt (#3442) */}
+        <label className="checkbox">
+          <input type="checkbox" name="isSammelkontakt" defaultChecked={initial.isSammelkontakt ?? false} disabled={!kunde} />
+          Sammelkontakt
+        </label>
+        <p className="field-hint">
+          Für viele Privatkunden, etwa aus einem Webshop: Rechnungen ohne USt-IdNr. des Käufers lassen sich diesem Kunden zuordnen, wenn das Fremdsystem ihn
+          nennt.
+        </p>
       </fieldset>
       <ContactKommunikation value={kommunikation} onChange={onKommunikation} />
       <div className="form-row cols-2">

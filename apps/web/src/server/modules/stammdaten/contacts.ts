@@ -135,11 +135,14 @@ function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
     const problem = nr == null ? null : personenkontoProblem(rolle, nr);
     if (problem) throw new ContactError(problem, { felder: [`${rolle}Nr`] });
   }
+  if (input.isSammelkontakt && !isCustomer) throw new ContactError("Ein Sammelkontakt gibt es nur für Kunden.", { felder: ["isSammelkontakt"] });
   const kommunikation = input.kommunikation ?? kommunikationAusText({ email: input.email, telefon: input.telefon }, bisher);
   return {
     ...input,
     isCustomer,
     isSupplier,
+    // Wer kein Kunde mehr ist, ist auch kein Sammelkontakt mehr
+    ...(isCustomer ? {} : { isSammelkontakt: false }),
     lieferantennummer: input.lieferantennummer?.trim() || null,
     kundennummer: input.kundennummer || null,
     kommunikation,

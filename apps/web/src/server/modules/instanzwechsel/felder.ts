@@ -178,6 +178,7 @@ export const FELDER = {
       "kundennummer",
       "isCustomer",
       "isSupplier",
+      "isSammelkontakt",
       "lieferantennummer",
       "name",
       "adresszusatz",
