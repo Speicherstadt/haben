@@ -1,5 +1,5 @@
 import { formatiereUstId, gruppierteIban } from "@haben/core";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
 import { IbanInput } from "./IbanInput.tsx";
@@ -32,6 +32,7 @@ export function ContactBasics({
   onKommunikation: (liste: KommunikationEintrag[]) => void;
 }) {
   const [kunde, setKunde] = useState(initial.isCustomer ?? true);
+  const sammelHinweisId = useId();
   return (
     <section className="form-section" aria-labelledby="contact-basics">
       <h2 id="contact-basics">Allgemein</h2>
@@ -52,14 +53,22 @@ export function ContactBasics({
         </div>
         <p className="field-hint">Kunden stehen bei Rechnungen und Angeboten zur Auswahl, Lieferanten bei den Belegen. Beides geht.</p>
         {/* Gesperrte Felder gehen nicht mit: Wer kein Kunde ist, speichert auch keinen Sammelkontakt (#3442) */}
-        <label className="checkbox">
-          <input type="checkbox" name="isSammelkontakt" defaultChecked={initial.isSammelkontakt ?? false} disabled={!kunde} />
-          Sammelkontakt
-        </label>
-        <p className="field-hint">
-          Für viele Privatkunden, etwa aus einem Webshop: Rechnungen ohne USt-IdNr. des Käufers lassen sich diesem Kunden zuordnen, wenn das Fremdsystem ihn
-          nennt.
-        </p>
+        <div className="checkbox-hinted">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              name="isSammelkontakt"
+              defaultChecked={initial.isSammelkontakt ?? false}
+              disabled={!kunde}
+              aria-describedby={sammelHinweisId}
+            />
+            Sammelkontakt
+          </label>
+          <span id={sammelHinweisId} className="field-hint">
+            Für viele Privatkunden, etwa aus einem Webshop: Rechnungen ohne USt-IdNr. des Käufers lassen sich diesem Kunden zuordnen, wenn das Fremdsystem ihn
+            nennt.
+          </span>
+        </div>
       </fieldset>
       <ContactKommunikation value={kommunikation} onChange={onKommunikation} />
       <div className="form-row cols-2">
