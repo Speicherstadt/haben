@@ -566,6 +566,92 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     await documents.bookDocument(actor, neu);
   }, 30_000);
 
+  it("Review R3: Altbeleg mit Geschenk der Photovoltaik (19 %) und Fachbuch der Lehrtätigkeit (7 %), beide mit Abzug: Neu erfassen und Duplizieren sperren nicht", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    // Stand unter v0.19: Betriebe ohne eigene Angabe, es gilt die Firma (mit Abzug)
+    await kostenstellen.updateBetrieb(actor, kosten.lehre, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: null });
+    fileSeq++;
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, 0, 0x52, 0x33]),
+      filename: `geschenk-fachbuch-${fileSeq}.jpg`,
+    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Beispiel Buchhandlung GmbH",
+        supplierUstId: "",
+        invoiceNumber: `G-${fileSeq}`,
+        documentDate: "2026-09-15",
+        dueDate: null,
+        payment: "bank",
+        note: "",
+        currency: "EUR",
+        reverseCharge: null,
+        amounts: [
+          { taxRate: 1900, net: 5_000, tax: 950 },
+          { taxRate: 700, net: 4_000, tax: 280 },
+        ],
+        positions: [
+          { category: "geschenkeNichtAbziehbar", kost1Id: kosten.pvKost, taxRate: 1900, net: 5_000 },
+          { category: "literatur", kost1Id: kosten.lehreKost, taxRate: 700, net: 4_000 },
+        ],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    // Wie v0.19 gebucht hätte (belegbuchung.ts bei v0.19.1): am Beleg abziehbarerAnteil(firma, null) = 100 %, je Satz
+    // 0 (Geschenk) und 100 %, je Position nichts. Die Sätze schreibt 2a-4 schon so; nur der Beleg (2a-4: null) und die Positionen weichen ab.
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update document_splits set vorsteuer_anteil = null where document_id = ${id}`;
+      await tx`update documents set vorsteuer_anteil = 10000 where id = ${id}`;
+    });
+    expect((await documents.getDocument(id))!.amounts.map((a) => [a.taxRate, a.vorsteuerAnteil])).toEqual(
+      expect.arrayContaining([
+        [1900, 0],
+        [700, 10_000],
+      ]),
+    );
+
+    // Das Steuerergebnis des Altbelegs (Geschenk 0, Fachbuch voll) ist genau das der Betriebe: nichts zu sperren
+    const kopie = await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x52, 0x33, 1]), filename: "geschenk-kopie.jpg" });
+    expect(await entwurfsHinweise(kopie.id)).not.toContainEqual(SPERRE);
+    expect((await documents.getDocument(kopie.id))!.document.vorsteuerAnteil).toBeNull();
+
+    await cancellation.cancelDocument(actor, id, { reason: "Korrektur" }, "2026-09-20");
+    const neu = await cancellation.reenterDocument(actor, id);
+    expect(await entwurfsHinweise(neu)).not.toContainEqual(SPERRE);
+    expect((await documents.getDocument(neu))!.document.vorsteuerAnteil).toBeNull();
+  }, 30_000);
+
+  it("Review R3: nach 2a-4 gebuchter Beleg, Betrieb danach auf ohne Abzug gestellt: Duplizieren und Neu erfassen übernehmen keinen Anteil (wie vor c5f564e08)", async () => {
+    await reset();
+    const kosten = await zweiBetriebe();
+    await kostenstellen.updateBetrieb(actor, kosten.lehre, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: false });
+    const id = await gemischterBeleg(kosten);
+    await documents.bookDocument(actor, id);
+    // Unter 2a-4 gebucht: je Position festgehalten, am Beleg und Satz der einheitliche Abzug der Betriebe
+    const gebucht = (await documents.getDocument(id))!;
+    expect(gebucht.document.vorsteuerAnteil).toBe(10_000);
+    expect(gebucht.positionen.map((p) => p.vorsteuerAnteil)).toEqual([10_000, 10_000]);
+
+    // Später: Die Lehrtätigkeit zieht keine Vorsteuer mehr ab
+    await kostenstellen.updateBetrieb(actor, kosten.lehre, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: true });
+
+    const kopie = await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x52, 0x33, 2]), filename: "telefon-r3.jpg" });
+    const geladenKopie = (await documents.getDocument(kopie.id))!;
+    expect(geladenKopie.document.vorsteuerAnteil).toBeNull();
+    expect(geladenKopie.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+    expect(await entwurfsHinweise(kopie.id)).not.toContainEqual(SPERRE);
+
+    await cancellation.cancelDocument(actor, id, { reason: "Korrektur" }, "2026-09-20");
+    const neu = await cancellation.reenterDocument(actor, id);
+    const geladen = (await documents.getDocument(neu))!;
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
+    expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([null]);
+  }, 30_000);
+
   it("zwei Skonti auf einen gemischten Beleg: das Nebenbuch der Vorsteuer mindert wie das Journal kumuliert gerundet", async () => {
     await reset("SKR04", "soll");
     const kosten = await zweiBetriebe();
