@@ -6,6 +6,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
 import { gebundeneKonten } from "./abruf-bindung.ts";
+import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { BankError } from "./bank-error.ts";
 import { MovementConflictError, type BatchResult, storeBatch, type StoreBatchInput } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
@@ -199,6 +200,7 @@ export async function importExternalBatch(actor: string, body: unknown): Promise
   };
   try {
     const result = await withActor(actor, (tx) => storeBatch(tx, input, source.bankAccountId));
+    if (result.added > 0) await zuordnenNachImport();
     return { status: "ok", result };
   } catch (error) {
     if (!(error instanceof BankError)) throw error;

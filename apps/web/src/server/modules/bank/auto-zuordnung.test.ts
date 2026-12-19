@@ -1,0 +1,310 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+
+/*
+ * Eindeutige Zahlungseingänge ohne Klick zuordnen: Einstellung je Bankkonto, aus, solange niemand sie einschaltet.
+ * Gebucht wird über „Vorschläge bestätigen“ (bestaetigen.ts), also dieselbe Buchung wie von Hand.
+ */
+
+const COMPANY_IBAN = "DE89370400440532013000";
+const CUSTOMER_IBAN = "DE02100100100006820101";
+const KONTO_IBAN = "DE12120300001234567890";
+
+/** Konten je Kontenrahmen: Bank, Umsatzsteuer 19 %, Erlöse 19 %, Forderungen */
+const KONTEN = {
+  SKR03: { bank: "1200", ust: "1776", erloese: "8400" },
+  SKR04: { bank: "1800", ust: "3806", erloese: "4400" },
+} as const;
+
+type Zeile = [date: string, name: string, purpose: string, amount: string];
+
+function dkbCsv(rows: Zeile[]) {
+  const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
+  const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  const body = rows
+    .map(([date, name, purpose, amount]) => {
+      const ausgang = amount.startsWith("-");
+      return [
+        date,
+        date,
+        "Gebucht",
+        ausgang ? "Testfirma" : name,
+        ausgang ? name : "Testfirma",
+        purpose,
+        ausgang ? "Ausgang" : "Eingang",
+        CUSTOMER_IBAN,
+        amount,
+        "",
+        "",
+        "",
+      ]
+        .map((c) => `"${c}"`)
+        .join(";");
+    })
+    .join("\n");
+  return { bytes: new TextEncoder().encode(`﻿${header}${columns}${body}\n`), filename: "auszug.csv" };
+}
+
+describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuordnen (Postgres)", () => {
+  let bank: typeof import("./index.ts");
+  let auto: typeof import("./auto-zuordnung.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bank = await import("./index.ts");
+    auto = await import("./auto-zuordnung.ts");
+    invoices = await import("../rechnungen/index.ts");
+    contacts = await import("../stammdaten/contacts.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function firma(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "soll") {
+    await leeren(sql)`truncate write_offs, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries,
+      invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
+                                   payment_term_days)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
+              'DE123456789', 'BY', ${COMPANY_IBAN}, ${versteuerung}, ${kontenrahmen}, 14)`;
+  }
+
+  async function kunde(name = "Nordwerk Software GmbH") {
+    return contacts.createContact(actor, {
+      kundennummer: "",
+      name,
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "buchhaltung@nordwerk.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+  }
+
+  /** Festgeschriebene Rechnung vom 25.09.2026 über `netto` Cent mit 19 %; 50.000 netto sind 595,00 € brutto */
+  async function rechnung(contactId: string, netto = 50_000) {
+    const defaults = await invoices.newDraftDefaults("2026-09-25");
+    const draft = await invoices.createDraft(actor, {
+      ...defaults,
+      contactId,
+      skonto: [],
+      lines: [{ description: "Abo Oktober", quantity: 1000, unit: "Psch.", unitPrice: netto, taxRate: 1900 }],
+    });
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+  }
+
+  /** Legt das Konto über einen leeren Auszug an und schaltet die Einstellung ein */
+  async function konto(ein = true) {
+    await bank.importStatement(actor, dkbCsv([["01.10.26", "Niemand", "Kontoführung", "-1,00"]]), null);
+    const [row] = await sql<{ id: string; name: string }[]>`select id, name from bank_accounts where iban = ${KONTO_IBAN}`;
+    if (ein) await bank.updateAccount(actor, { id: row!.id, name: row!.name, autoZuordnung: true });
+    return row!.id;
+  }
+
+  const eingang = (rows: Zeile[]) => bank.importStatement(actor, dkbCsv(rows), null);
+  const zuordnungen = () =>
+    sql<{ purpose: string; kind: string; amount: number; invoice_id: string | null }[]>`
+      select t.purpose, a.kind, a.amount, a.invoice_id from allocations a join bank_transactions t on t.id = a.transaction_id order by t.purpose`;
+  const salden = async () =>
+    Object.fromEntries(
+      (await sql`select account, sum(debit - credit)::int as saldo from journal_lines group by account having sum(debit - credit) <> 0 order by 1`).map((r) => [
+        r.account,
+        r.saldo,
+      ]),
+    );
+
+  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    for (const versteuerung of ["ist", "soll"] as const) {
+      it(`${kontenrahmen}, ${versteuerung}: bucht den eindeutigen Eingang beim Import, mit derselben Buchung wie das Bestätigen von Hand`, async () => {
+        const k = KONTEN[kontenrahmen];
+        // Vergleich: dieselbe Zahlung von Hand bestätigt
+        await firma(kontenrahmen, versteuerung);
+        const { id: kundeVonHand } = await kunde();
+        const vonHand = await rechnung(kundeVonHand);
+        await konto(false);
+        await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${vonHand.number}`, "595,00"]]);
+        expect(await zuordnungen()).toEqual([]);
+        const [offen] = await sql<{ id: string }[]>`select id from bank_transactions where amount > 0`;
+        const { bestaetigeVorschlaege } = await import("./bestaetigen.ts");
+        await bestaetigeVorschlaege(actor, [offen!.id]);
+        const erwartet = await salden();
+        expect(erwartet[k.bank]).toBe(595_00);
+
+        await firma(kontenrahmen, versteuerung);
+        const { id: contactId } = await kunde();
+        const r = await rechnung(contactId);
+        await konto();
+        await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+        expect(await zuordnungen()).toEqual([{ purpose: `Rechnung ${r.number}`, kind: "invoice", amount: 595_00, invoice_id: r.id }]);
+        expect(await salden()).toEqual(erwartet);
+      });
+    }
+  }
+
+  it("ohne die Einstellung bleibt der Eingang ein Vorschlag, auch im Lauf", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    await konto(false);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await zuordnungen()).toEqual([]);
+  });
+
+  it("bucht nicht: Nummer fehlt, Betrag weicht ab, Ausgang, zwei Rechnungen mit demselben Betrag", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const gleich1 = await rechnung(contactId, 20_000);
+    await rechnung(contactId, 20_000);
+    await konto();
+    await eingang([
+      ["06.10.26", "Nordwerk Software GmbH", "Danke für die Zusammenarbeit", "595,00"],
+      ["06.10.26", "Nordwerk Software GmbH", `Teilzahlung ${r.number}`, "500,00"],
+      ["06.10.26", "Nordwerk Software GmbH", `Erstattung ${r.number}`, "-595,00"],
+      ["06.10.26", "Nordwerk Software GmbH", `Rechnung ${gleich1.number}`, "238,00"],
+    ]);
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await zuordnungen()).toEqual([]);
+  });
+
+  it("bucht nicht mit Skonto, auch wenn der gekürzte Betrag in der Frist kommt", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const defaults = await invoices.newDraftDefaults("2026-09-25");
+    const draft = await invoices.createDraft(actor, {
+      ...defaults,
+      contactId,
+      skonto: [{ days: 14, percent: 200 }],
+      lines: [{ description: "Abo Oktober", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+    });
+    const r = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await konto();
+    // 2 % von 595,00 € = 11,90 €
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "583,10"]]);
+    expect(await zuordnungen()).toEqual([]);
+  });
+
+  it("zwei Eingänge zur selben Rechnung: der erste wird gebucht, der zweite bleibt offen", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    await konto();
+    await eingang([
+      ["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"],
+      ["07.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number} nochmal`, "595,00"],
+    ]);
+    const gebucht = await zuordnungen();
+    expect(gebucht).toHaveLength(1);
+    expect(gebucht[0]).toMatchObject({ kind: "invoice", amount: 595_00, invoice_id: r.id });
+  });
+
+  it("der Lauf bucht, was beim Import noch ein Vorschlag blieb", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto(false);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    expect(await zuordnungen()).toEqual([]);
+    const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
+    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoZuordnung: true });
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 1, fehler: [] });
+    expect(await zuordnungen()).toMatchObject([{ kind: "invoice", amount: 595_00, invoice_id: r.id }]);
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+  });
+
+  it("steht im Änderungsprotokoll unter eigenem Akteur, in Liste und Detail als automatisch, und lässt sich aufheben", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto();
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    const [zuordnung] = await sql<{ id: string; transaction_id: string }[]>`select id, transaction_id from allocations`;
+    const protokoll = await sql<{ actor: string }[]>`
+      select actor from audit_log where table_name = 'allocations' and row_id = ${zuordnung!.id} and action = 'INSERT'`;
+    expect(protokoll).toEqual([{ actor: auto.AUTO_ZUORDNUNG_ACTOR }]);
+    expect(auto.AUTO_ZUORDNUNG_ACTOR).toBe("system:bank-zuordnung");
+
+    const liste = await bank.listTransactions(kontoId, "alle", "");
+    expect(liste.map((u) => [u.purpose, u.automatisch])).toEqual([
+      [`Rechnung ${r.number}`, true],
+      ["Kontoführung", false],
+    ]);
+    const detail = await bank.transactionDetail(zuordnung!.transaction_id);
+    expect(detail?.allocations.map((a) => a.automatisch)).toEqual([true]);
+
+    await bank.reverseAllocation(actor, zuordnung!.id);
+    const danach = await bank.listTransactions(kontoId, "alle", "");
+    expect(danach.find((u) => u.id === zuordnung!.transaction_id)).toMatchObject({ open: 595_00, automatisch: false });
+    // Aufgehoben von Hand: Die Automatik bucht denselben Umsatz nicht wieder
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+  });
+
+  it("von Hand bestätigt ist nicht automatisch", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto(false);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    const [offen] = await sql<{ id: string }[]>`select id from bank_transactions where amount > 0`;
+    const { bestaetigeVorschlaege } = await import("./bestaetigen.ts");
+    await bestaetigeVorschlaege(actor, [offen!.id]);
+    const liste = await bank.listTransactions(kontoId, "zugeordnet", "");
+    expect(liste.map((u) => u.automatisch)).toEqual([false]);
+  });
+
+  it("meldet die bezahlte Rechnung an Webhooks wie nach dem Bestätigen von Hand", async () => {
+    await firma();
+    await leeren(sql)`truncate webhook_deliveries, webhooks, webhook_bezahlt, mcp_tokens cascade`;
+    await sql`update company set mcp_enabled = true`;
+    const webhooks = await import("../webhooks/index.ts");
+    await webhooks.createWebhook(actor, { url: "http://127.0.0.1:1/haben", events: ["rechnung.bezahlt"] });
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    await konto();
+    expect(await invoices.bezahltMelden()).toBe(0);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    expect(await invoices.bezahltMelden()).toBe(1);
+    expect((await sql`select type, object_id from webhook_deliveries`).map((z) => [z.type, z.object_id])).toEqual([["rechnung.bezahlt", r.id]]);
+  });
+
+  it("das Ein- und Ausschalten steht im Änderungsprotokoll", async () => {
+    await firma();
+    const kontoId = await konto();
+    const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
+    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoZuordnung: false });
+    const protokoll = await sql<{ actor: string; alt: boolean; neu: boolean }[]>`
+      select actor, (old_value->>'auto_zuordnung')::boolean as alt, (new_value->>'auto_zuordnung')::boolean as neu
+        from audit_log where table_name = 'bank_accounts' and row_id = ${kontoId} and action = 'UPDATE' order by seq`;
+    expect(protokoll).toEqual([
+      { actor, alt: false, neu: true },
+      { actor, alt: true, neu: false },
+    ]);
+  });
+
+  it("ein Privatkonto nimmt die Einstellung nicht an, und der Wechsel zum Privatkonto schaltet sie aus", async () => {
+    await firma();
+    const kontoId = await konto();
+    await bank.updateAccount(actor, { id: kontoId, name: "Privat", purpose: "privat" });
+    const [nach] = await sql<{ auto_zuordnung: boolean }[]>`select auto_zuordnung from bank_accounts where id = ${kontoId}`;
+    expect(nach!.auto_zuordnung).toBe(false);
+    await expect(bank.updateAccount(actor, { id: kontoId, name: "Privat", autoZuordnung: true })).rejects.toThrow(/nur an einem Bankkonto/);
+  });
+
+  it("ein Fehler der Automatik lässt den Import nicht scheitern", async () => {
+    await firma();
+    await konto();
+    await expect(auto.zuordnenNachImport(async () => Promise.reject(new Error("kaputt")))).resolves.toBeUndefined();
+  });
+});

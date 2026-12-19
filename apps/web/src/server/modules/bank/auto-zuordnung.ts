@@ -1,0 +1,98 @@
+// Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen, je Bankkonto einschaltbar
+
+import { eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
+import { ownAccounts } from "./accounts.ts";
+import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
+
+import { bestaetigeVorschlaege, type NurWenn } from "./bestaetigen.ts";
+import { openItems } from "./offene-posten.ts";
+import { listTransactions, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
+import { mitHinweisen } from "./umsatzauswahl.ts";
+
+export { AUTO_ZUORDNUNG_ACTOR };
+
+/**
+ * Die Prüfung der Automatik am frisch berechneten Vorschlag: Bestätigbar wie von Hand (`bestaetigungFuer`) ist die
+ * Voraussetzung; dazu muss der Eingang ganz offen sein und genau eine Rechnung treffen (`eindeutigeRechnungszahlung`).
+ */
+const eindeutig: NurWenn = (zeile, items) => {
+  const vorschlag = zeile?.bestaetigung;
+  if (!zeile || !vorschlag || !("input" in vorschlag) || vorschlag.input.kind !== "invoice") return false;
+  if (zeile.amount <= 0 || zeile.open !== zeile.amount) return false;
+  const treffer = eindeutigeRechnungszahlung(zeile, suggestMatches(zeile, items, items.length));
+  return treffer?.item.id === vorschlag.input.invoiceId;
+};
+
+/** Konten mit eingeschalteter Automatik; ausgeschlossene Konten haben keinen Abgleich */
+async function kontenMitAutomatik(): Promise<string[]> {
+  const t = schema.bankAccounts;
+  const rows = await db
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.autoZuordnung, true), isNull(t.excludedAt)));
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Offene Eingänge dieser Konten, die nie zugeordnet waren. Wer eine Zuordnung aufhebt, hat entschieden: Die Automatik
+ * bucht denselben Umsatz nicht wieder.
+ */
+async function offeneEingaenge(kontoIds: readonly string[]) {
+  const umsaetze: Awaited<ReturnType<typeof listTransactions>> = [];
+  for (let offset = 0; ; offset += UMSATZ_LISTENLIMIT) {
+    const seite = await listTransactions(kontoIds, "offen", { text: "", richtung: "zugang" }, undefined, offset);
+    umsaetze.push(...seite);
+    if (seite.length < UMSATZ_LISTENLIMIT) break;
+  }
+  if (umsaetze.length === 0) return [];
+  const beruehrt = await db
+    .selectDistinct({ id: schema.allocations.transactionId })
+    .from(schema.allocations)
+    .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.allocations.transactionId))
+    .where(inArray(schema.bankTransactions.bankAccountId, [...kontoIds]));
+  const schonZugeordnet = new Set(beruehrt.map((row) => row.id));
+  return umsaetze.filter((umsatz) => !schonZugeordnet.has(umsatz.id));
+}
+
+/**
+ * Bucht auf den Konten mit eingeschalteter Automatik jeden eindeutigen Zahlungseingang auf seine Rechnung, über
+ * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste.
+ * Jeder Umsatz in seiner eigenen Transaktion: Scheitert einer, bleiben die anderen gebucht, und zwei Eingänge zur selben
+ * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Ohne eingeschaltetes Konto kostet
+ * der Lauf eine Abfrage.
+ */
+export async function automatischZuordnen(): Promise<{ gebucht: number; fehler: string[] }> {
+  const kontoIds = await kontenMitAutomatik();
+  if (kontoIds.length === 0) return { gebucht: 0, fehler: [] };
+  const umsaetze = await offeneEingaenge(kontoIds);
+  if (umsaetze.length === 0) return { gebucht: 0, fehler: [] };
+  // Vorauswahl mit einem Stand für alle; gebucht wird je Umsatz am neu berechneten Vorschlag
+  const [items, own] = await Promise.all([openItems(), ownAccounts()]);
+  const kandidaten = (await mitHinweisen(umsaetze, items, own, own)).filter((zeile) => eindeutig(zeile, items));
+  const gebucht: number[] = [];
+  const fehler: string[] = [];
+  for (const { id } of kandidaten) {
+    try {
+      gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], eindeutig));
+    } catch (error) {
+      fehler.push(`Automatische Zuordnung: ${error instanceof Error ? error.message : "Unbekannter Fehler"}`);
+    }
+  }
+  return { gebucht: gebucht.reduce((summe, anzahl) => summe + anzahl, 0), fehler };
+}
+
+/**
+ * Nach einem Import oder Abruf: Der Import ist dann schon gespeichert, ein Fehler der Automatik darf ihn nicht scheitern
+ * lassen. Er steht im Log, und der stündliche Lauf (scheduler.ts) versucht es erneut.
+ */
+export async function zuordnenNachImport(lauf: typeof automatischZuordnen = automatischZuordnen): Promise<void> {
+  try {
+    const { gebucht, fehler } = await lauf();
+    if (gebucht > 0) console.log(`Automatische Zuordnung: ${gebucht} Zahlungseingänge zugeordnet`);
+    for (const meldung of fehler) console.warn(meldung);
+  } catch (error) {
+    console.error("Automatische Zuordnung", error);
+  }
+}

@@ -1,0 +1,2 @@
+ALTER TABLE "bank_accounts" ADD COLUMN "auto_zuordnung" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "bank_accounts" ADD CONSTRAINT "bank_accounts_auto_zuordnung" CHECK (not "bank_accounts"."auto_zuordnung" or "bank_accounts"."purpose" in ('geschaeft', 'steuer', 'ruecklage'));

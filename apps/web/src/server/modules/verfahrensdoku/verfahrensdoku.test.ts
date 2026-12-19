@@ -128,6 +128,23 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(await erfassung()).toContain("Bei Kassenbewegungen aus einem früheren Programm ist das der Tag der Übernahme.");
   });
 
+  it("beschreibt die Zuordnung ohne Klick nur für die Konten, an denen sie eingeschaltet ist", async () => {
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE89370400440532013000'), ('Rücklage', 'DE02100100100006820101')`;
+    const erfassung = async () =>
+      doku
+        .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+        .abschnitte.find((a) => a.titel.startsWith("2."))!
+        .absaetze.join("\n");
+    expect(await erfassung()).not.toContain("ohne Klick");
+    await sql`update bank_accounts set auto_zuordnung = true where name = 'Geschäftskonto'`;
+    expect(await erfassung()).toMatch(
+      /Auf dem Konto „Geschäftskonto“ ordnet Haben eindeutige Zahlungseingänge ohne Klick .*Akteur „system:bank-zuordnung“.*lässt sich aufheben/,
+    );
+    expect(await erfassung()).not.toContain("„Rücklage“ ordnet");
+  });
+
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {
     await seed();
     await sql`update inbox_settings set transport = 'graph', host = null, port = null, secure = null, ciphertext = null, username = 'rechnungen@example.com'`;

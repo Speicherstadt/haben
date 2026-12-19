@@ -2,6 +2,7 @@ import { RECHTSFORMEN } from "@haben/core";
 import { abschnitt, angabenAbsaetze, fehlendeAngaben, type VerfahrensdokuAbschnitt } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { ROLLEN_LABEL, isRolle } from "../../../lib/rollen.ts";
 import type { ProcedureDetails } from "./angaben.ts";
+import { AUTO_ZUORDNUNG_ACTOR } from "../bank/index.ts";
 import type { InstanzStand } from "./stand.ts";
 
 /**
@@ -55,7 +56,16 @@ function bank(s: InstanzStand): string[] {
   return [
     "Kontoumsätze kommen aus importierten Kontoauszugsdateien (deren SHA-256 Haben festhält) oder aus dem Kontoabruf über Enable Banking, FinTS oder die Vivid Business API und sind ab dem Import unveränderlich. Jeder Umsatz wird einer Rechnung, einem Beleg oder einer Buchung ohne Beleg zugeordnet; aufgehobene Zuordnungen bleiben als Gegenzeile erhalten.",
     s.bankabruf.length || s.fintsabruf.length || s.vividabruf.length ? "" : "Ein Kontoabruf über Enable Banking, FinTS oder Vivid ist nicht eingerichtet.",
+    automatischeZuordnung(s),
   ];
+}
+
+/** Die Zuordnung ohne Klick ist ein automatisiertes Verfahren und gehört deshalb mit Regel und Kontrolle in die Dokumentation */
+function automatischeZuordnung(s: InstanzStand): string {
+  const konten = s.bankkonten.filter((k) => k.autoZuordnung).map((k) => `„${k.name}“`);
+  if (konten.length === 0) return "";
+  const wo = konten.length === 1 ? `Auf dem Konto ${konten[0]}` : `Auf den Konten ${konten.join(", ")}`;
+  return `${wo} ordnet Haben eindeutige Zahlungseingänge ohne Klick ihrer Ausgangsrechnung zu: nur wenn der Eingang genau den offenen Betrag einer festgeschriebenen Rechnung in Euro trifft, ihre Nummer im Verwendungszweck steht (oder die Referenz einer Lastschrift aus Haben) und kein anderer offener Posten in Frage kommt, ohne Skonto und ohne Teilzahlung. Gebucht wird wie beim Bestätigen von Hand; im Änderungsprotokoll steht die Zuordnung unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben. Alle anderen Umsätze bleiben Vorschläge, die eine Person bestätigt.`;
 }
 
 /** Nur was Haben selbst tut; wer zählt und vertritt, weiß Haben nicht und prüft auch nicht, ob es beschrieben ist */
