@@ -61,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Nachzahlung der Vorjahr
   }
 
   /** Zahlungen ans Finanzamt importieren und als Steuer zuordnen: [Datum TT.MM.JJ, Betrag in Cent, Steuerart, Bezugsjahr] */
-  async function zahlungen(liste: [datum: string, betrag: number, art: "ust" | "kst" | "soli" | "gewst", jahr: number][]) {
+  async function zahlungen(liste: [datum: string, betrag: number, art: "ust" | "kst" | "soli" | "gewst" | "kapest" | "kapestSoli", jahr: number][]) {
     const euro = (cent: number) => `-${(cent / 100).toFixed(2).replace(".", ",")}`;
     await bank.importStatement(ACTOR, dkbCsv(liste.map(([datum, betrag, art, jahr]) => [datum, "Finanzamt Regensburg", `${art} ${jahr}`, euro(betrag)])), null);
     for (const [, betrag, art, jahr] of liste) {
@@ -195,5 +195,23 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Nachzahlung der Vorjahr
       ["ust-2025", "2026-10-01", 19_000, "fest"],
       ["kst-2025", "2026-12-02", expect.any(Number), "erwartet"],
     ]);
+  }, 60_000);
+
+  it("GmbH (SKR04, Soll): von der Bank einbehaltene Kapitalertragsteuer mit Soli mindert die Nachzahlung (TDD-Review)", async () => {
+    await einrichten({ rechtsform: "gmbh", kontenrahmen: "SKR04", versteuerung: "soll" });
+    const contactId = await kunde(contacts);
+    await rechnung(contactId, "2025-03-03", 5_000_000, false);
+    await koerperschaft.saveKapgAngaben(ACTOR, 2025, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+    // Vorauszahlungen 2.110 €; auf Zinsen 2025 hat die Bank 250 € Kapitalertragsteuer und 13,75 € Soli einbehalten. Beides wird auf
+    // Körperschaftsteuer und Soli angerechnet (§ 31 Abs. 1 KStG mit § 36 Abs. 2 Nr. 2 EStG, § 51a Abs. 1 EStG), ist also schon gezahlt
+    await zahlungen([
+      ["10.03.25", 200_000, "kst", 2025],
+      ["10.03.25", 11_000, "soli", 2025],
+      ["30.12.25", 25_000, "kapest", 2025],
+      ["30.12.25", 1_375, "kapestSoli", 2025],
+    ]);
+    const steuern = (await koerperschaft.kapgSteuernJahr(2025))!.steuern!;
+    const { posten } = await nachzahlung.nachzahlungenPosten(await kontext.ladeKontext(HEUTE, "13w"));
+    expect(posten.find((p) => p.quelle.id === "kst-2025")).toMatchObject({ richtung: "aus", betrag: steuern.kst + steuern.soli - 211_000 - 26_375 });
   }, 60_000);
 });
