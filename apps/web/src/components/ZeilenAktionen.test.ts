@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baueZeilenMenue } from "./ZeilenAktionen.tsx";
+import { baueZeilenMenue, entwurfLoeschenPunkt } from "./ZeilenAktionen.tsx";
 
 describe("baueZeilenMenue", () => {
   it("lässt PDF-Einträge auf dem Desktop weg, wenn die Direktknöpfe sichtbar sind", () => {
@@ -37,5 +37,15 @@ describe("baueZeilenMenue", () => {
   it("gibt ohne pdfUrl auch bei includePdf nur die vorhandenen Aktionen zurück", () => {
     const items = [{ key: "open", label: "Entwurf öffnen", href: "/lieferscheine/1" }];
     expect(baueZeilenMenue({ items, includePdf: true })).toEqual(items);
+  });
+});
+
+describe("entwurfLoeschenPunkt", () => {
+  it("steht rot und abgesetzt im Menü und ruft nur die Rückfrage auf", () => {
+    const gefragt: string[] = [];
+    const punkt = entwurfLoeschenPunkt(() => gefragt.push("rueckfrage"));
+    expect(punkt).toMatchObject({ label: "Entwurf löschen", icon: "trash", danger: true, trenner: true });
+    punkt.onSelect?.();
+    expect(gefragt).toEqual(["rueckfrage"]);
   });
 });

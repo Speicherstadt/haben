@@ -1,4 +1,7 @@
+import { useRouter } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
 import { ButtonTip } from "./ButtonTip.tsx";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Icon } from "./Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
@@ -71,5 +74,45 @@ export function ZeilenAktionen({ name, pdfUrl, items, busy = false }: ZeilenAkti
         <MoreActionsMenu label={`Aktionen: ${name}`} items={schmalMenueItems} ghost schwebend />
       </div>
     </div>
+  );
+}
+
+/** „Entwurf löschen“ im Menü einer Belegzeile: rot und durch eine Linie abgesetzt am Ende, öffnet erst die Rückfrage (DESIGN.md, Menüknopf) */
+export function entwurfLoeschenPunkt(onSelect: () => void): ActionMenuItem {
+  return { key: "delete", label: "Entwurf löschen", icon: "trash", danger: true, trenner: true, onSelect };
+}
+
+type Entwurf = { id: string; kunde?: string };
+
+/**
+ * „Entwurf löschen“ aus einer Belegliste: `fragen` merkt sich den Entwurf für die Rückfrage, nach dem Bestätigen löscht
+ * `entfernen` ihn und die Liste lädt neu. Fehler meldet die Seite über `run` (useAction).
+ */
+export function useEntwurfLoeschen(entfernen: (id: string) => Promise<unknown>, run: (arbeit: () => Promise<unknown>) => Promise<boolean>) {
+  const router = useRouter();
+  const [entwurf, fragen] = useState<Entwurf | null>(null);
+  const bestaetigen = () => {
+    if (!entwurf) return;
+    void run(async () => {
+      await entfernen(entwurf.id);
+      await router.invalidate();
+    });
+  };
+  return { entwurf, fragen, bestaetigen, schliessen: () => fragen(null) };
+}
+
+/** Rückfrage vor dem Löschen eines Entwurfs aus der Liste, mit dem Text des Editors als `children` */
+export function EntwurfLoeschenDialog({ loeschen, children }: { loeschen: ReturnType<typeof useEntwurfLoeschen>; children: ReactNode }) {
+  return (
+    <ConfirmDialog
+      open={loeschen.entwurf !== null}
+      title="Entwurf löschen?"
+      confirmLabel="Entwurf löschen"
+      danger
+      onConfirm={loeschen.bestaetigen}
+      onClose={loeschen.schliessen}
+    >
+      {children}
+    </ConfirmDialog>
   );
 }

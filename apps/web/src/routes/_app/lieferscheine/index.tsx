@@ -1,13 +1,11 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
 import { z } from "zod/mini";
-import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
-import { ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
+import { EntwurfLoeschenDialog, entwurfLoeschenPunkt, useEntwurfLoeschen, ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -30,8 +28,6 @@ function DeliveryNotesPage() {
   const { data, total, unfilteredTotal: alle, limit, offset } = Route.useLoaderData();
   const { suche, seite = 1 } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const router = useRouter();
-  const [deleting, setDeleting] = useState<{ id: string } | null>(null);
   // Gesucht wird mit dem gekürzten Text, nicht mit dem rohen aus der Adresse
   const { suche: gesucht } = Route.useLoaderDeps();
   // Gesucht wird auf dem Server; die Adresse bekommt den Text nach einer kurzen Pause, eine neue Suche beginnt auf Seite 1
@@ -44,14 +40,7 @@ function DeliveryNotesPage() {
       const draft = await neu();
       await navigate({ to: "/lieferscheine/$id", params: { id: draft.id } });
     });
-  const onDeleteDraft = () => {
-    if (!deleting) return;
-    const { id } = deleting;
-    void run(async () => {
-      await deleteNote({ data: id });
-      await router.invalidate();
-    });
-  };
+  const loeschen = useEntwurfLoeschen((id) => deleteNote({ data: id }), run);
   const neuKnopf = (
     <button type="button" className="btn btn-primary" onClick={() => void onNeu()} disabled={busy}>
       Neuer Lieferschein
@@ -130,18 +119,7 @@ function DeliveryNotesPage() {
                       icon: "delivery-note",
                       href: `/lieferscheine/${row.id}`,
                     },
-                    ...(row.status === "draft"
-                      ? [
-                          {
-                            key: "delete",
-                            label: "Entwurf löschen",
-                            icon: "trash" as const,
-                            danger: true,
-                            trenner: true,
-                            onSelect: () => setDeleting({ id: row.id }),
-                          },
-                        ]
-                      : []),
+                    ...(row.status === "draft" ? [entwurfLoeschenPunkt(() => loeschen.fragen({ id: row.id }))] : []),
                   ]}
                 />
               </div>
@@ -163,16 +141,7 @@ function DeliveryNotesPage() {
           </nav>
         )}
       </section>
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Entwurf löschen?"
-        confirmLabel="Entwurf löschen"
-        danger
-        onConfirm={onDeleteDraft}
-        onClose={() => setDeleting(null)}
-      >
-        Der Entwurf verschwindet, eine Nummer ist noch nicht vergeben.
-      </ConfirmDialog>
+      <EntwurfLoeschenDialog loeschen={loeschen}>Der Entwurf verschwindet, eine Nummer ist noch nicht vergeben.</EntwurfLoeschenDialog>
     </>
   );
 }

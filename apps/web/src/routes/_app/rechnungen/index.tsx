@@ -1,14 +1,14 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { formatEuro, inCentRange, parseEuroSearchRange } from "@haben/core";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod/mini";
-import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
+import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
+import { EntwurfLoeschenDialog, entwurfLoeschenPunkt, useEntwurfLoeschen, ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
 import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
 import { FILTER_NAME, filterRechnungen, RECHNUNGSFILTER } from "../../../lib/rechnungsliste.ts";
@@ -51,16 +51,30 @@ export const Route = createFileRoute("/_app/rechnungen/")({
 
 const ladeTextTreffer = (suche: string) => getInvoiceTextHits({ data: { suche } });
 
+type Zeile = Awaited<ReturnType<typeof getInvoices>>[number];
+
+/**
+ * Menü ⋯ einer Zeile: Öffnen, Duplizieren nur wo die Rechnung selbst „Kopieren“ anbietet (useInvoiceCopy), Entwurf löschen;
+ * ohne Aktion (null) fehlt der Punkt
+ */
+function rechnungMenue(invoice: Zeile, duplizieren: ((id: string) => void) | null, loeschen: ((invoice: Zeile) => void) | null): ActionMenuItem[] {
+  return [
+    { key: "open", label: invoice.number ? "Öffnen" : "Entwurf öffnen", icon: "invoice", href: `/rechnungen/${invoice.id}` },
+    ...(duplizieren && invoice.kind === "rechnung" && invoice.variant === null
+      ? [{ key: "duplicate", label: "Duplizieren", icon: "copy" as const, onSelect: () => duplizieren(invoice.id) }]
+      : []),
+    ...(loeschen && !invoice.number ? [entwurfLoeschenPunkt(() => loeschen(invoice))] : []),
+  ];
+}
+
 function InvoicesPage() {
   const invoices = Route.useLoaderData();
   const rolle = Route.useRouteContext().user.role;
   const inhaber = rolle === "inhaber";
   const { suche, status, von, bis, uebernehmen } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const router = useRouter();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche, status, von, bis }, replace: true, resetScroll: false }));
   const [importing, setImporting] = useState(false);
-  const [deleting, setDeleting] = useState<{ id: string; customer: string } | null>(null);
   const schreiben = useBereichAktiv("rechnungserstellung");
   const copyInvoice = useServerFn(copyInvoiceAsDraft);
   const deleteInvoice = useServerFn(removeInvoiceDraft);
@@ -70,14 +84,7 @@ function InvoicesPage() {
       const draft = await copyInvoice({ data: id });
       await navigate({ to: "/rechnungen/$id", params: { id: draft.id } });
     });
-  const onDeleteDraft = () => {
-    if (!deleting) return;
-    const { id } = deleting;
-    void run(async () => {
-      await deleteInvoice({ data: id });
-      await router.invalidate();
-    });
-  };
+  const loeschen = useEntwurfLoeschen((id) => deleteInvoice({ data: id }), run);
   const needle = query.trim().toLowerCase();
   const range = parseEuroSearchRange(query);
   // Positionen, Einleitung, Hinweis und Lieferscheinnummer durchsucht der Server (#2075)
@@ -204,24 +211,11 @@ function InvoicesPage() {
                   name={`${invoice.number ?? "Entwurf"}, ${invoice.customer}`}
                   pdfUrl={invoice.number ? `/api/rechnung/${invoice.id}/pdf` : `/api/entwurf/rechnung/${invoice.id}`}
                   busy={busy}
-                  items={[
-                    { key: "open", label: invoice.number ? "Öffnen" : "Entwurf öffnen", icon: "invoice", href: `/rechnungen/${invoice.id}` },
-                    ...(inhaber && schreiben && invoice.kind === "rechnung" && invoice.variant === null
-                      ? [{ key: "duplicate", label: "Duplizieren", icon: "copy" as const, onSelect: () => onDuplicate(invoice.id) }]
-                      : []),
-                    ...(inhaber && !invoice.number
-                      ? [
-                          {
-                            key: "delete",
-                            label: "Entwurf löschen",
-                            icon: "trash" as const,
-                            danger: true,
-                            trenner: true,
-                            onSelect: () => setDeleting({ id: invoice.id, customer: invoice.customer }),
-                          },
-                        ]
-                      : []),
-                  ]}
+                  items={rechnungMenue(
+                    invoice,
+                    inhaber && schreiben ? onDuplicate : null,
+                    inhaber ? ({ id, customer }) => loeschen.fragen({ id, kunde: customer }) : null,
+                  )}
                 />
               </div>
             ))}
@@ -229,16 +223,9 @@ function InvoicesPage() {
           </div>
         )}
       </section>
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Entwurf löschen?"
-        confirmLabel="Entwurf löschen"
-        danger
-        onConfirm={onDeleteDraft}
-        onClose={() => setDeleting(null)}
-      >
-        Der Entwurf{deleting?.customer ? ` für ${deleting.customer}` : ""} wird endgültig entfernt. Das lässt sich nicht rückgängig machen.
-      </ConfirmDialog>
+      <EntwurfLoeschenDialog loeschen={loeschen}>
+        Der Entwurf{loeschen.entwurf?.kunde ? ` für ${loeschen.entwurf.kunde}` : ""} wird endgültig entfernt. Das lässt sich nicht rückgängig machen.
+      </EntwurfLoeschenDialog>
     </>
   );
 }

@@ -1,16 +1,15 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { formatCurrency, inCentRange, parseEuroSearchRange } from "@haben/core";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
 
 import { z } from "zod/mini";
-import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
 import { Status } from "../../../components/Status.tsx";
-import { ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
+import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
+import { EntwurfLoeschenDialog, entwurfLoeschenPunkt, useEntwurfLoeschen, ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
 import { ORDER_STATUSES } from "../../../lib/auftraege.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -29,13 +28,20 @@ export const Route = createFileRoute("/_app/angebote/")({
 
 const ladeTextTreffer = (suche: string) => getQuoteTextHits({ data: { suche } });
 
+/** Menü ⋯ eines eigenen Angebots: Öffnen, Duplizieren und beim Entwurf „Entwurf löschen“ */
+function angebotMenue(quote: { id: string; number: string | null }, duplizieren: () => void, loeschen: () => void): ActionMenuItem[] {
+  return [
+    { key: "open", label: quote.number ? "Öffnen" : "Entwurf öffnen", icon: "quote", href: `/angebote/${quote.id}` },
+    { key: "duplicate", label: "Duplizieren", icon: "copy", onSelect: duplizieren },
+    ...(quote.number ? [] : [entwurfLoeschenPunkt(loeschen)]),
+  ];
+}
+
 function QuotesPage() {
   const quotes = Route.useLoaderData();
   const { suche } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const router = useRouter();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche }, replace: true, resetScroll: false }));
-  const [deleting, setDeleting] = useState<{ id: string; customer: string } | null>(null);
   const copyQuote = useServerFn(copyQuoteFn);
   const deleteQuote = useServerFn(removeQuoteDraft);
   const { busy, notice, run } = useAction();
@@ -44,14 +50,7 @@ function QuotesPage() {
       const draft = await copyQuote({ data: id });
       await navigate({ to: "/angebote/$id", params: { id: draft.id } });
     });
-  const onDeleteDraft = () => {
-    if (!deleting) return;
-    const { id } = deleting;
-    void run(async () => {
-      await deleteQuote({ data: id });
-      await router.invalidate();
-    });
-  };
+  const loeschen = useEntwurfLoeschen((id) => deleteQuote({ data: id }), run);
   const needle = query.trim().toLowerCase();
   const range = parseEuroSearchRange(query);
   // Positionen, Einleitung und Hinweis durchsucht der Server (#2075)
@@ -165,22 +164,11 @@ function QuotesPage() {
                     name={`${quote.number ?? "Entwurf"}, ${quote.customer}`}
                     pdfUrl={quote.number ? `/api/angebot/${quote.id}` : `/api/entwurf/angebot/${quote.id}`}
                     busy={busy}
-                    items={[
-                      { key: "open", label: quote.number ? "Öffnen" : "Entwurf öffnen", icon: "quote", href: `/angebote/${quote.id}` },
-                      { key: "duplicate", label: "Duplizieren", icon: "copy", onSelect: () => onDuplicate(quote.id) },
-                      ...(!quote.number
-                        ? [
-                            {
-                              key: "delete",
-                              label: "Entwurf löschen",
-                              icon: "trash" as const,
-                              danger: true,
-                              trenner: true,
-                              onSelect: () => setDeleting({ id: quote.id, customer: quote.customer }),
-                            },
-                          ]
-                        : []),
-                    ]}
+                    items={angebotMenue(
+                      quote,
+                      () => onDuplicate(quote.id),
+                      () => loeschen.fragen({ id: quote.id, kunde: quote.customer }),
+                    )}
                   />
                 </div>
               ),
@@ -188,16 +176,9 @@ function QuotesPage() {
           </div>
         )}
       </section>
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Entwurf löschen?"
-        confirmLabel="Entwurf löschen"
-        danger
-        onConfirm={onDeleteDraft}
-        onClose={() => setDeleting(null)}
-      >
-        Der Entwurf{deleting?.customer ? ` für ${deleting.customer}` : ""} wird endgültig entfernt. Das lässt sich nicht rückgängig machen.
-      </ConfirmDialog>
+      <EntwurfLoeschenDialog loeschen={loeschen}>
+        Der Entwurf{loeschen.entwurf?.kunde ? ` für ${loeschen.entwurf.kunde}` : ""} wird endgültig entfernt. Das lässt sich nicht rückgängig machen.
+      </EntwurfLoeschenDialog>
     </>
   );
 }
