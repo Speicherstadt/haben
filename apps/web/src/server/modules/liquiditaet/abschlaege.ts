@@ -1,4 +1,4 @@
-import { abschlagPosten, type AbschlagZeile, type LiquiditaetsPosten } from "@haben/core";
+import { abschlagPosten, abschlagZaehlt, type AbschlagZeile, type LiquiditaetsPosten } from "@haben/core";
 import { acceptedQuotePlans, type PlanDraft } from "../rechnungen/index.ts";
 import type { Kontext } from "./kontext.ts";
 import { erwartung, ladeZahlungsverhalten } from "./zahlungsverhalten.ts";
@@ -24,10 +24,6 @@ export async function abschlaegePosten(k: Kontext): Promise<{ posten: Liquiditae
   if (plaene.length === 0) return { posten: [], hinweise: [] };
   const verhalten = await ladeZahlungsverhalten(k, []);
   const ergebnisse = plaene.map((plan) => {
-    if (plan.currency !== "EUR") {
-      return { posten: [], hinweis: `Angebot ${plan.number ?? ""}: Der Zahlungsplan in ${plan.currency} fehlt in der Vorschau, sie rechnet in Euro.` };
-    }
-    const median = plan.contactId ? verhalten.mediane.get(plan.contactId) : undefined;
     const zeilen: AbschlagZeile[] = plan.rows.map((r) => ({
       label: r.label,
       share: r.share,
@@ -37,6 +33,15 @@ export async function abschlaegePosten(k: Kontext): Promise<{ posten: Liquiditae
       tax: r.tax,
       entwurf: r.draft ? entwurf(r.draft) : null,
     }));
+    if (plan.currency !== "EUR") {
+      // Der Hinweis nur, solange ein Abschlag fehlt; festgeschriebene stehen als offene Forderung
+      const fehlt = zeilen.some(abschlagZaehlt);
+      return {
+        posten: [],
+        hinweis: fehlt ? `Angebot ${plan.number ?? ""}: Der Zahlungsplan in ${plan.currency} fehlt in der Vorschau, sie rechnet in Euro.` : null,
+      };
+    }
+    const median = plan.contactId ? verhalten.mediane.get(plan.contactId) : undefined;
     return abschlagPosten(
       { id: plan.id, nummer: plan.number ?? "", kunde: plan.customer, angenommenAm: plan.decidedOn, leistungBis: plan.serviceTo, zeilen },
       {

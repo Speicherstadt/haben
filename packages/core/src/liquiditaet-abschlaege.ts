@@ -72,6 +72,10 @@ export interface AbschlagRegeln {
 
 const spaeter = (a: string, b: string) => (a > b ? a : b);
 
+/** Ob eine Zeile in der Vorschau zählt: weder festgeschrieben noch bezahlt noch der Rest */
+export const abschlagZaehlt = (zeile: Pick<AbschlagZeile, "share" | "status">): boolean =>
+  zeile.share.kind !== "rest" && (zeile.status === "offen" || zeile.status === "entwurf");
+
 /** „2. Abschlag 40 % · AN-2026-004 · Muster GmbH“ */
 function abschlagText(plan: AbschlagPlan, zeile: AbschlagZeile, index: number): string {
   const anteil = zeile.share.kind === "prozent" ? ` ${formatPercent(zeile.share.value)}` : "";
@@ -89,9 +93,7 @@ function termin(plan: AbschlagPlan, zeile: AbschlagZeile, erste: boolean, r: Abs
 
 /** Posten der noch nicht festgeschriebenen Abschläge eines Plans und ein Hinweis, wenn welche ohne Termin fehlen */
 export function abschlagPosten(plan: AbschlagPlan, r: AbschlagRegeln): { posten: LiquiditaetsPosten[]; hinweis: string | null } {
-  const zeilen = plan.zeilen
-    .map((zeile, index) => ({ zeile, index }))
-    .filter(({ zeile }) => zeile.share.kind !== "rest" && (zeile.status === "offen" || zeile.status === "entwurf"));
+  const zeilen = plan.zeilen.map((zeile, index) => ({ zeile, index })).filter(({ zeile }) => abschlagZaehlt(zeile));
   const geplant = zeilen.map(({ zeile, index }) => ({ zeile, index, termin: termin(plan, zeile, index === 0, r) }));
   const posten = geplant.flatMap(({ zeile, index, termin }) => {
     if (!termin) return [];
