@@ -21,7 +21,8 @@ import type { Bundesland } from "./steuernummer.ts";
  *   § 20 Abs. 2 GewStG). Mit dem Körperschaftsteuerbescheid im ELSTER-Postfach steht der Termin, der Betrag bleibt Habens
  *   Rechnung: erwartet. Ohne Bescheid geschätzt: drei Monate nach der Abgabe, frühestens einen Monat nach heute; vor der
  *   Abgabe drei Monate nach heute, frühestens zur Abgabefrist. Den Bescheid der Gemeinde zur Gewerbesteuer kennt Haben nicht.
- * Ein fester Termin vor heute bleibt überfällig stehen, aber nur nach dem ersten Bankumsatz (`nachBankdatenBeginn`).
+ * Ein Termin vor heute bleibt überfällig stehen, welche Sicherheit er auch hat, aber nur nach dem ersten Bankumsatz
+ * (`nachBankdatenBeginn`).
  */
 
 export type NachzahlungsArt = "ust" | "kst" | "gewst";
