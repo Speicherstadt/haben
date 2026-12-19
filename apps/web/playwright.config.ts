@@ -200,7 +200,7 @@ const mitServer = (projekt: Projekt) => gewaehlt(projekt) && (!mitAufruf || mitA
  * Datenbanken aller zurück und migriert sie gleichzeitig (e2e/vorbereiten.ts) und startet dann alle Server auf einmal
  * (e2e/server-gleichzeitig.ts). Die übrigen Einträge warten nur, bis ihr Server antwortet: Antwortet er schon, nimmt
  * Playwright ihn (reuseExistingServer), sonst läuft ein Platzhalter, bis er antwortet. Belegt ein alter Prozess einen der
- * Ports, endet server-gleichzeitig.ts mit dem Fehler des Servers, statt dass ein Eintrag den alten nimmt.
+ * Ports, bricht server-gleichzeitig.ts vor dem Start ab, statt dass ein Eintrag den alten nimmt.
  */
 function gleichzeitig(server: ReturnType<typeof webServer>[]) {
   const [erster, ...weitere] = server;

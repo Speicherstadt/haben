@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { connect } from "node:net";
 
 /**
  * Startet alle Server eines E2E-Laufs gleichzeitig (start-server.ts je Server). Playwright startet die Server aus
@@ -13,6 +14,26 @@ const server = JSON.parse(process.env.E2E_SERVER ?? "[]") as Record<string, stri
 // Die Variablen eines Servers dürfen keinem anderen bleiben, auch wenn sie in diesem Aufruf stehen (die des ersten)
 const eigene = new Set(server.flatMap((umgebung) => Object.keys(umgebung)));
 const gemeinsam = Object.fromEntries(Object.entries(process.env).filter(([name]) => !eigene.has(name) && name !== "E2E_SERVER"));
+
+// Antwortet auf einem Port schon ein alter Prozess, nähme ihn der Eintrag des Servers in `webServer` (reuseExistingServer),
+// und der Entwicklungsserver von Vite wiche auf einen anderen Port aus: deshalb vorher abbrechen
+const belegt = await Promise.all(server.map(({ PORT }) => (PORT ? portBelegt(Number(PORT)) : false)));
+const alte = server.filter((_, index) => belegt[index]).map(({ PORT }) => PORT);
+if (alte.length > 0) {
+  console.error(`Auf Port ${alte.join(", ")} läuft schon ein Server, etwa aus einem abgebrochenen Lauf; erst beenden.`);
+  process.exit(1);
+}
+
+function portBelegt(port: number): Promise<boolean> {
+  return new Promise((ergebnis) => {
+    const verbindung = connect({ port, host: "127.0.0.1" });
+    verbindung.once("connect", () => {
+      verbindung.destroy();
+      ergebnis(true);
+    });
+    verbindung.once("error", () => ergebnis(false));
+  });
+}
 
 const kinder = server.map((umgebung) => spawn("bun", ["e2e/start-server.ts"], { stdio: "inherit", env: { ...gemeinsam, ...umgebung } }));
 

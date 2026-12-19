@@ -307,7 +307,10 @@ describe("Webserver aus playwright.config.ts", () => {
     // Jeder Server bekommt seinen Port, seine Datenbank und seine Adresse, wie sein Eintrag sie nennt
     const server = JSON.parse(erster?.env?.E2E_SERVER ?? "[]") as Record<string, string>[];
     for (const name of ["PORT", "DATABASE_URL", "BETTER_AUTH_URL", "DOCUMENTS_DIR"])
-      expect(server.map((umgebung) => umgebung[name]), name).toEqual(alle.map((eintrag) => eintrag?.env?.[name]));
+      expect(
+        server.map((umgebung) => umgebung[name]),
+        name,
+      ).toEqual(alle.map((eintrag) => eintrag?.env?.[name]));
     for (const eintrag of weitere) {
       expect(eintrag.command).not.toContain("start-server");
       expect(eintrag.reuseExistingServer).toBe(true);
