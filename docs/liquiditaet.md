@@ -1,8 +1,8 @@
 ---
 title: "Liquiditätsvorschau: Kontostand der nächsten Wochen und Monate"
 description: >-
-  Erwarteter Kontostand aus offenen Posten, Dauerbelegen, wiederkehrenden Rechnungen, Umsatzsteuer, Vorauszahlungen,
-  Darlehensraten und Löhnen samt Lohnsteuer und Beiträgen, mit Tiefpunkt und Sicherheit je Posten.
+  Erwarteter Kontostand aus offenen Posten, Abschlägen, Dauerbelegen, Steuern, Darlehen und Löhnen, mit Tiefpunkt,
+  Sicherheit je Posten und Skonto-Schalter.
 ---
 
 # Liquiditätsvorschau
@@ -25,7 +25,8 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 | Posten | Termin | Sicherheit |
 | --- | --- | --- |
 | Offene Rechnungen, bei GmbH und UG auch [Anforderungen vor der Leistung](buchhaltung.md#anzahlungen-vor-leistung) und zu erstattende Anzahlungen | Fälligkeit, mit [Zahlungsverhalten](#zahlungsverhalten) der Tag, an dem der Kunde erfahrungsgemäß zahlt; überfällige frühestens am nächsten Werktag, überfällige Eingänge per Schalter ausblendbar | erwartet, überfällige geschätzt |
-| Offene Belege mit Zahlung „Bank“ | Fälligkeit, ohne sie das Belegdatum | fest |
+| Offene Belege mit Zahlung „Bank“ | Fälligkeit, ohne sie das Belegdatum; mit dem Schalter [Skonto](#skonto) der letzte Tag der Skontofrist | fest |
+| Abschläge aus dem [Zahlungsplan](angebote.md#zahlungsplan) angenommener Angebote, noch nicht festgeschrieben | siehe [Abschläge](#abschläge-aus-zahlungsplänen) | Entwurf erwartet, ohne Rechnung geschätzt |
 | Abgegebene Voranmeldungen | Fälligkeit wie unter [Offene Posten](auswertungen.md#offene-posten) | Zahllast fest, Erstattung erwartet |
 | Aktive [Dauerbelege](belege.md#dauerbelege) mit Zahlung „Bank“ | jeder Termin ab dem nächsten, plus Zahlungsziel | erwartet |
 | Aktive [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) | jeder Termin ab dem nächsten, plus Zahlungsziel, mit [Zahlungsverhalten](#zahlungsverhalten) der erwartete Zahltag | erwartet |
@@ -51,9 +52,23 @@ Der Schalter „Zahlungsverhalten einrechnen“ unten auf der Seite ist ab Werk 
 
 Lastschriften, Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen bleiben bei der Fälligkeit. Bei Istversteuerung wandert die Umsatzsteuer einer Forderung mit dem Termin; bei Sollversteuerung bleibt sie. Ist der Schalter aus, rechnet die Vorschau wie zuvor mit der Fälligkeit.
 
+## Abschläge aus Zahlungsplänen
+
+Hat ein angenommenes, festgeschriebenes Angebot einen Zahlungsplan, stehen seine Abschläge in der Vorschau, solange sie nicht festgeschrieben sind; festgeschriebene stehen als offene Rechnung bzw. Anforderung. Den Termin schätzt Haben, denn der Plan nennt nur einen Text wie „bei Lieferung“:
+
+- Ein Entwurf der Abschlagsrechnung steht zu seiner Fälligkeit, liegt sie vor heute, heute plus sein Zahlungsziel.
+- Die erste Zeile des Plans ohne Rechnung steht zur Annahme plus Zahlungsziel aus den Firmendaten, frühestens heute plus Zahlungsziel.
+- Jede weitere Zeile ohne Rechnung steht zum Ende des Leistungszeitraums des Angebots plus Zahlungsziel. Nennt das Angebot keinen Leistungszeitraum, fehlen sie, und ein Hinweis oben nennt das Angebot.
+
+Die letzte Zeile (Rest) rechnet die Schlussrechnung ab und zählt nicht. Ein Angebot, das als Ganzes, mit der Schlussrechnung oder über eine [Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung) abgerechnet wird, zählt nicht, eines in fremder Währung auch nicht (ein Hinweis nennt es). Mit [Zahlungsverhalten](#zahlungsverhalten) steht ein Abschlag am Tag, an dem der Kunde erfahrungsgemäß zahlt, außer bei Lastschrift. Der Posten verlinkt auf das Angebot; die Steuerberatung sieht nur den Text.
+
+## Skonto
+
+Der Schalter „Verbindlichkeiten zum Skonto-Termin“ oben ist ab Werk aus und steht eingeschaltet in der Adresse (`skonto=true`). An, steht ein offener Beleg, dessen E-Rechnung Skonto anbietet, am letzten Tag der höchsten noch laufenden Stufe, um das Skonto gekürzt; die Liste nennt dazu Fälligkeit, Satz und Abzug. Es gelten die Stufen und Regeln der [Überweisungen](belege-bezahlen.md#skonto): nur auf ganz offene Belege, nicht mit § 13b, Privatanteil oder als Anlage. Das Skonto mindert die Vorsteuer (§ 17 Abs. 1 Satz 2 UStG), die geschätzte Umsatzsteuer steigt um ihren Anteil, bei Ist- wie bei Sollversteuerung. Übersicht und Fristen-Mail rechnen ohne Skonto.
+
 ## Umsatzsteuer
 
-Für jeden noch nicht abgegebenen Zeitraum nimmt Haben die Werte, die seine Voranmeldung heute hätte, plus die Steuer der erwarteten Posten im Zeitraum: Umsatzsteuer offener und wiederkehrender Rechnungen (bei Istversteuerung am erwarteten Zahlungseingang, bei Sollversteuerung im Monat der Leistung) und abziehbare Vorsteuer aus Dauerbelegen. Kleinunternehmer und die Vorgabe „Ohne Vorsteuerabzug“ haben keine Vorsteuer.
+Für jeden noch nicht abgegebenen Zeitraum nimmt Haben die Werte, die seine Voranmeldung heute hätte, plus die Steuer der erwarteten Posten im Zeitraum: Umsatzsteuer offener und wiederkehrender Rechnungen (bei Istversteuerung am erwarteten Zahlungseingang, bei Sollversteuerung im Monat der Leistung), Umsatzsteuer der Abschläge am erwarteten Zahltag, auch bei Sollversteuerung (Anzahlung, § 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG; ein Entwurf über eine Teilleistung dort am Ende der Teilleistung), abziehbare Vorsteuer aus Dauerbelegen und die Minderung der Vorsteuer durch Skonto. Kleinunternehmer und die Vorgabe „Ohne Vorsteuerabzug“ haben keine Vorsteuer.
 
 ## Vorauszahlungen
 
@@ -113,7 +128,8 @@ Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquid
 
 ## Grenzen
 
-- Beiträge zur Berufsgenossenschaft, Erstattungen aus U1 und U2, Privatentnahmen, Zahlungspläne aus Angeboten fehlen.
+- Beiträge zur Berufsgenossenschaft, Erstattungen aus U1 und U2, Privatentnahmen und angenommene Angebote ohne Zahlungsplan fehlen.
+- Skonto kennt Haben nur aus der E-Rechnung (BT-20); bei einem Beleg aus PDF oder Foto bleibt die Fälligkeit.
 - Vorauszahlungen zu Einkommen-, Gewerbe- und Körperschaftsteuer ohne frühere Zahlung fehlen; Haben schätzt keine Steuer.
 - Eine Steuerzahlung, die noch nicht im Bankabgleich zugeordnet ist, lässt ihren Termin überfällig erscheinen, ebenso Löhne, Lohnsteuer und Beiträge, solange ihre Zahlung nicht im Saldo des Kontos steht.
 - Bei Sollversteuerung steht die Steuer einer Anforderung im Zeitraum der Leistung, nicht im Monat des Zahlungseingangs, in dem sie schon entsteht (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG); die Summe stimmt, nur der Monat kann abweichen.

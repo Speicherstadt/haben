@@ -66,3 +66,43 @@ describe("Zahlungsverhalten in der Liquiditätsliste", () => {
     expect(zahlungsverhaltenText(-3)).toBe("3 Tage früher");
   });
 });
+
+// Abschlag aus dem Zahlungsplan und Verbindlichkeit zum Skonto-Termin (#2538)
+describe("Abschlag und Skonto in der Liquiditätsliste", () => {
+  const vorschau2538 = liquiditaetsVorschau({
+    heute: "2026-09-16",
+    horizont: "4w",
+    start: 5000_00,
+    posten: [
+      {
+        datum: "2026-09-22",
+        betrag: 211_32,
+        richtung: "aus",
+        text: "RE-2026/0815 · Netzwerk Hosting GmbH",
+        quelle: { art: "beleg", id: "b1" },
+        sicherheit: "fest",
+        skonto: { faellig: "2026-09-29", prozent: 200, abzug: 4_31 },
+      },
+      {
+        datum: "2026-09-25",
+        betrag: 3570_00,
+        richtung: "ein",
+        text: "1. Anzahlung 30 % · AN-2026-004 · Muster GmbH",
+        quelle: { art: "abschlag", id: "a1" },
+        sicherheit: "geschaetzt",
+      },
+    ],
+  });
+  const html = (rolle: string) => renderToStaticMarkup(createElement(LiquiditaetVerlauf, { vorschau: vorschau2538, offen: "2026-09-21", rolle }));
+
+  it("nennt beim Skonto-Termin Fälligkeit, Satz und Abzug", () => {
+    expect(html("inhaber")).toContain("fällig 29.09.2026, 2\u00a0% Skonto (-4,31\u00a0€)");
+  });
+
+  it("verlinkt den Abschlag für den Inhaber auf das Angebot, die Steuerberatung sieht den Text", () => {
+    expect(html("inhaber")).toContain('Abschlag</span> <a href="/angebote/$id">1. Anzahlung 30 % · AN-2026-004 · Muster GmbH</a>');
+    const steuerberatung = html("steuerberatung");
+    expect(steuerberatung).toContain("Abschlag</span> 1. Anzahlung 30 % · AN-2026-004 · Muster GmbH");
+    expect(steuerberatung).not.toContain("/angebote/");
+  });
+});

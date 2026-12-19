@@ -4,6 +4,7 @@ import {
   MONTHS,
   SICHERHEITEN,
   formatEuro,
+  formatPercent,
   wirkung,
   type LiquiditaetsPosten,
   type Vorschau,
@@ -120,6 +121,15 @@ function QuelleLink({ posten, rolle }: { posten: LiquiditaetsPosten; rolle: stri
           {text}
         </Link>
       );
+    case "abschlag":
+      // Das Angebot mit der Karte Zahlungsplan: Status je Zeile und der Entwurf der Abschlagsrechnung
+      return ziel(`/angebote/${id}`) ? (
+        <Link to="/angebote/$id" params={{ id }}>
+          {text}
+        </Link>
+      ) : (
+        text
+      );
     case "darlehen":
       // Die Rate kennt Haben nur aus dem Bankabgleich; die Seite der Darlehen zeigt Bestand und Konto
       return ziel("/darlehen") ? <Link to="/darlehen">{text}</Link> : text;
@@ -169,6 +179,14 @@ function PostenListe({ zeitraum, raster, rolle }: { zeitraum: ZeitraumStand; ras
                   {" "}
                   <span className="small muted">
                     fällig {formatDate(p.zahlungsverhalten.faellig)}, Kunde zahlt im Schnitt {zahlungsverhaltenText(p.zahlungsverhalten.tage)}
+                  </span>
+                </>
+              )}
+              {p.skonto && (
+                <>
+                  {" "}
+                  <span className="small muted">
+                    fällig {formatDate(p.skonto.faellig)}, {formatPercent(p.skonto.prozent)} Skonto ({formatEuro(-p.skonto.abzug)})
                   </span>
                 </>
               )}
