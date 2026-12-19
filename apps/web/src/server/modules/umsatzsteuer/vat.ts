@@ -57,6 +57,8 @@ export async function submissionsFor(returnIds: string[]) {
 export interface FiguresInput {
   kz81: Cents;
   kz86: Cents;
+  /** Umsätze zu 0 % nach § 12 Abs. 3 UStG (#3407) */
+  kz87?: Cents;
   kz21?: Cents;
   kz45?: Cents;
   kz60?: Cents;
@@ -86,6 +88,7 @@ function stored(ustva: ReturnType<typeof computeUstva>) {
   return {
     kz81: ustva.kz81,
     kz86: ustva.kz86,
+    kz87: ustva.kz87,
     kz21: ustva.kz21,
     kz45: ustva.kz45,
     kz60: ustva.kz60,
@@ -208,6 +211,7 @@ export async function createCorrection(actor: string, period: VatPeriod): Promis
         month: period.month,
         kz81: latest.kz81,
         kz86: latest.kz86,
+        kz87: latest.kz87,
         kz21: latest.kz21,
         kz45: latest.kz45,
         kz60: latest.kz60,

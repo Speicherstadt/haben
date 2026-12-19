@@ -83,16 +83,6 @@ test("PDF ohne E-Rechnung: Angaben von Hand eintragen, übernehmen, die Rechnung
   await expect(page.getByRole("link", { name: /FS-1001/ })).toBeVisible();
 });
 
-test("Dieselbe Nummer ein zweites Mal wird abgelehnt, es entsteht keine zweite Rechnung", async () => {
-  await formularOeffnen(page);
-  await datei(page, "FS-1001-nochmal.pdf", await fremdesPdf(page, "FS-1001"));
-  await angabenEintragen("FS-1001");
-  await kundeWaehlen(page, KUNDE);
-  await page.getByRole("button", { name: "Übernehmen" }).click();
-  await expect(page.getByRole("alert")).toContainText("gibt es in Haben schon");
-  await expect(page).toHaveURL(/\/rechnungen$/);
-});
-
 test("Fehlt der Kunde, legt man ihn im Formular an und er ist gleich gewählt", async () => {
   await formularOeffnen(page);
   await datei(page, "FS-1002.pdf", await fremdesPdf(page, "FS-1002"));
@@ -160,9 +150,10 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   // Verwendungszweck aus der Datei (BT-83, #2554): Haben schreibt in die eigene E-Rechnung die Rechnungsnummer
   await expect(page.getByLabel("Verwendungszweck")).toHaveValue(nummer);
 
-  // Es ist die eigene Rechnung: die Nummer gibt es schon
+  // Es ist die eigene Rechnung: die Nummer gibt es schon, es entsteht keine zweite Rechnung
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("alert")).toContainText("gibt es in Haben schon");
+  await expect(page).toHaveURL(/\/rechnungen$/);
 });
 
 test("Fremde Nummer im eigenen Format: die nächste eigene Rechnung bekommt eine höhere Nummer (#2569)", async () => {

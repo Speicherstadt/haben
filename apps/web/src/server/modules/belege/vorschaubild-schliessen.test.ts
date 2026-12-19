@@ -10,7 +10,7 @@ vi.mock("../../db/index.ts", () => ({ db: {}, schema: {} }));
 vi.mock("../../env.ts", () => ({ env: () => ({}) }));
 vi.mock("../../storage.ts", () => ({}));
 
-it("nutzt auch nach einem Neustart denselben Leser wie die Textebene", () => {
+it("nutzt auch nach einem Neustart denselben Leser wie Textebene und Briefpapier", () => {
   try {
     expect(pdfDienst().leser).toBe(pdfLeser().leser);
     schliessePdfLeser();
@@ -40,4 +40,15 @@ it("bricht das laufende Vorschaubild schon beim Laden ab", async () => {
   } finally {
     leser.close();
   }
+});
+
+it("beginnt beim Schließen hinter einem Listenbild keinen wartenden Dateiabruf der Belegansicht", async () => {
+  const bild = vorschaubild("a", async () => textPdf(["Liste"]));
+  const laden = vi.fn(() => textPdf(["Belegansicht"]));
+  const angaben = pdfDienst().leser.info({ key: "b", load: laden });
+  const auftraege = Promise.allSettled([bild, angaben]);
+  expect(laden).not.toHaveBeenCalled();
+  schliesseBelegseiten();
+  expect((await auftraege).map((auftrag) => auftrag.status)).toEqual(["rejected", "rejected"]);
+  expect(laden).not.toHaveBeenCalled();
 });

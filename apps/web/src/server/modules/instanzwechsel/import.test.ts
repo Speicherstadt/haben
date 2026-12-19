@@ -421,21 +421,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(await sql`select 1 from beleg_layouts`).toEqual([]);
   });
 
-  it("lehnt ein Layout ab, das ein Paket nur im Kommentar nennt", async () => {
-    await testinstanz();
-    const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
-    const source = "// @preview/cetz:0.3.4\n#let rechnung(daten) = [Rechnung]";
-    await sql`update beleg_layouts set source = ${source}, packages = ${JSON.stringify(cetz)}::jsonb where id = ${LAYOUT}`;
-
-    await expect(instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE)).rejects.toThrow();
-    expect(await sql`select 1 from beleg_layouts`).toEqual([]);
-  });
-
-  it("gibt ein Layout nicht frei, das nur die Meldung eines fehlenden Pakets nachahmt", async () => {
-    await testinstanz();
-    const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
+  it.each([
+    ["ein Paket nur im Kommentar nennt", "// @preview/cetz:0.3.4\n#let rechnung(daten) = [Rechnung]"],
     // Kein #import: Typst lädt nichts, die Meldung kommt aus dem Layout selbst
-    const source = `// @preview/cetz:0.3.4\n#panic("failed to download package")\n${startvorlage("beleg")}`;
+    ["nur die Meldung eines fehlenden Pakets nachahmt", `// @preview/cetz:0.3.4\n#panic("failed to download package")\n${startvorlage("beleg")}`],
+  ])("gibt ein Layout nicht frei, das %s", async (_, source) => {
+    await testinstanz();
+    const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
     await sql`update beleg_layouts set source = ${source}, packages = ${JSON.stringify(cetz)}::jsonb where id = ${LAYOUT}`;
 
     await expect(instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE)).rejects.toThrow();

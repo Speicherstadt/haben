@@ -1,7 +1,6 @@
 # `let` declarations from before the check, per file with their count (checks let,
 # firsttris/workflows). The count may only go down; `checks let --clean` lowers it.
 1 apps/elster-helfer/src/fill.ts let box
-1 apps/elster-helfer/src/popup.ts let werte
 1 apps/firmenportal/src/oidc.ts let cache
 1 apps/firmenportal/src/oidc.ts let profil
 1 apps/firmenportal/src/schrift.ts let geladen
@@ -342,7 +341,6 @@
 2 apps/web/src/server/modules/belege/extraction-openai.ts let json
 1 apps/web/src/server/modules/belege/extraction-openai.ts let raw
 1 apps/web/src/server/modules/belege/extraction-openai.ts let response
-1 apps/web/src/server/modules/belege/extraction-openai.ts let text
 1 apps/web/src/server/modules/belege/extraction-queue.ts let count
 1 apps/web/src/server/modules/belege/extraction-schema.ts let ohneVorzeichen
 1 apps/web/src/server/modules/belege/extraction.ts let result
@@ -409,7 +407,6 @@
 1 apps/web/src/server/modules/jahreserklaerung/erklaert-pruefen.ts let heute
 1 apps/web/src/server/modules/jahreserklaerung/erklaerung-xml.ts let figures
 1 apps/web/src/server/modules/jahreserklaerung/erklaerung-xml.ts let xml
-1 apps/web/src/server/modules/jahreserklaerung/euer-ku.ts let summe
 1 apps/web/src/server/modules/jahreserklaerung/gbr-kapital.ts let konten
 1 apps/web/src/server/modules/jahreserklaerung/gbr-kapital.ts let y
 1 apps/web/src/server/modules/jahreserklaerung/kapg-erklaerung.ts let correctsId

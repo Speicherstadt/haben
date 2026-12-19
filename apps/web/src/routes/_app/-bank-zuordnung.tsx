@@ -26,6 +26,7 @@ import { RestAktionen } from "./-bank-zuordnung-rest.tsx";
 import { BuchungsartWahl, KandidatWahl } from "./-bank-zuordnung-wahl.tsx";
 import { istStorno, VonHandAngaben } from "./-bank-von-hand.tsx";
 import { buchungstag, ReassignmentField } from "./-bank-wiederzuordnung.tsx";
+import { FreieGegenbuchungKarte } from "./-bank-zuordnung-gegenbuchung.tsx";
 import { BesterTreffer, DirektVorschlagKarte, UmsatzKopf, ZuordnungenListe } from "./-bank-zuordnung-teile.tsx";
 import { type Gebuehr, type Optionen, useEnterOrdnetZu, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
 import { aktiveKontovorgabe, BankKostenstellenWahl } from "./-bank-kostenstellen.tsx";
@@ -167,6 +168,7 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
           }
         />
       )}
+      {z.detail.freieGegenbuchungen.length > 0 && <FreieGegenbuchungKarte key={tx.id} z={z} />}
     </>
   );
 }

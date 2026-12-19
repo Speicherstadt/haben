@@ -1,34 +1,35 @@
-import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { alignTableRows, type TableRow } from "@speicherstadt/pdf";
+import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
 
-/** Der WISO-Kontaktimport liest die Spalten an festen Zeichenpositionen aus der Ausgabe von pdftotext -layout. */
-const run = promisify(execFile);
-const TIMEOUT_MS = 30_000;
-const MAX_OUTPUT = 20 * 1024 * 1024;
+/** Nur die Kontaktliste hat einen gemeinsamen Tabellenkopf für alle Textblöcke der Seite. */
+function kontaktspalten(zeilen: TableRow[]) {
+  const kopf = zeilen.findIndex(({ cells }) => cells.length === 6 && zelltext(cells[0]!) === "Name, Anschrift" && zelltext(cells[1]!) === "Telefon");
+  if (kopf < 0) return zeilen;
+  return [...zeilen.slice(0, kopf), ...alignTableRows(zeilen.slice(kopf), zeilen[kopf]!, { matchByOverlap: true })];
+}
 
+/** Der Kontaktimport erkennt die Spalten an den Zeichenpositionen der Überschriften.
+ * Die breiteste Zelle bestimmt den Platz je Spalte, auch wenn in einer Zeile Werte fehlen. */
 export async function wisoPageTexts(pdf: Uint8Array, maxPages: number) {
-  const dir = await mkdtemp(join(tmpdir(), "haben-wiso-")).catch(() => null);
-  if (!dir) return null;
-  try {
-    const input = join(dir, "beleg.pdf");
-    await writeFile(input, pdf);
-    // Eine Seite mehr lesen als erlaubt: so zeigt sich, ob das PDF länger ist
-    const { stdout } = await run("pdftotext", ["-layout", "-enc", "UTF-8", "-f", "1", "-l", String(maxPages + 1), input, "-"], {
-      timeout: TIMEOUT_MS,
-      maxBuffer: MAX_OUTPUT,
-      encoding: "utf8",
-    });
-    // pdftotext schließt jede Seite mit einem Seitenvorschub ab
-    const pages = stdout.split("\f");
-    if (pages.at(-1)?.trim() === "") pages.pop();
-    return { pages: pages.slice(0, maxPages), truncated: pages.length > maxPages };
-  } catch {
-    // Ohne pdftotext, bei beschädigten oder geschützten PDFs; die Ausgabe bleibt draußen, sie enthält Beleginhalt
-    return null;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  const result = await tabellenText(pdf, maxPages, (zeilen) => {
+    const rows = kontaktspalten(zeilen).map(({ cells }) => cells.map((cell) => ({ column: cell.column, text: zelltext(cell) })));
+    const breiten: number[] = [];
+    for (const row of rows) {
+      for (const { column, text } of row) breiten[column] = Math.max(breiten[column] ?? 0, text.length);
+    }
+    const positionen = [0];
+    for (const breite of breiten) positionen.push(positionen.at(-1)! + breite + 2);
+    return rows
+      .map((row) =>
+        row.reduce((line, { column, text }) => {
+          const start = positionen[column]!;
+          // Keine riesigen Leerläufe erzeugen oder Spalten beim Kürzen zusammenlegen.
+          if (start > 4096) throw new Error("WISO-Tabelle zu breit");
+          return line.padEnd(start) + text;
+        }, ""),
+      )
+      .join("\n");
+  });
+  // Unvollständige Zeilen können Beträge oder Teile einer Anschrift verlieren.
+  return result && !result.cut ? { pages: result.pages, truncated: result.truncated } : null;
 }

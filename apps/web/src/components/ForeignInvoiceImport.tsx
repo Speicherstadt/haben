@@ -1,4 +1,12 @@
-import { amountError, fixedRate, kleinunternehmerNachWechsel, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
+import {
+  amountError,
+  fixedRate,
+  kleinunternehmerNachWechsel,
+  kleinunternehmerRegelnGelten,
+  type OutgoingTaxDetails,
+  parseEuro,
+  type TaxTreatment,
+} from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
@@ -167,13 +175,17 @@ function useAdopt(file: File, postfach?: string, onAdopted?: () => void) {
   return { error, setError, busy, pending, setPending, adopt };
 }
 
-/** § 19 nach dem Wechsel zur Regelbesteuerung (#2014): War die Firma am Tag der eingetragenen Leistung Kleinunternehmer? */
+/** Nach einem Wechsel (#2014, #2938): Fällt die eingetragene Leistung unter § 19? */
 const kuAmLeistungstag = (read: Read, basics: Basics) =>
   kleinunternehmerNachWechsel(read.kleinunternehmerStand, {
     belegdatum: basics.issueDate,
     leistungVon: basics.serviceFrom || null,
     leistungBis: basics.serviceTo || null,
   });
+
+/** Als Kleinunternehmer § 19, außer die Leistung stammt aus einem Jahr vor dem Wechsel (#2938): dann der Vorschlag aus der E-Rechnung */
+const startBehandlung = (read: Read): TaxTreatment =>
+  kleinunternehmerRegelnGelten(read.kleinunternehmer, kuAmLeistungstag(read, basicsOf(read.proposal))) ? "kleinunternehmer" : read.proposal.taxTreatment;
 
 /** Nummer, Daten und Leistungszeitraum aus dem Vorschlag, als Werte der Eingabefelder */
 const basicsOf = (p: Read["proposal"]): Basics => ({
@@ -217,7 +229,7 @@ function ForeignInvoiceForm({
   const [contactId, setContactId] = useState(p.contactId ?? "");
   /** Offener Dialog „Neuer Kunde“ mit dem vorgetragenen Namen; null = geschlossen */
   const [newContactName, setNewContactName] = useState<string | null>(null);
-  const initialTreatment: TaxTreatment = read.kleinunternehmer ? "kleinunternehmer" : p.taxTreatment;
+  const initialTreatment = startBehandlung(read);
   const [treatment, setTreatment] = useState<TaxTreatment>(initialTreatment);
   const [exemptionReason, setExemptionReason] = useState("");
   /** Nur der Leistungsort einer Auslandsleistung; null = ungeklärt, nie aus der Kundenanschrift vorbelegt */

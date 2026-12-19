@@ -17,6 +17,11 @@ concurrency:
   group: ci-voll-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'schedule' }}
 
+# Hängt eine Verbindung zur npm-Registry, wartete bun install bis zum Neuversuch sechs Minuten (in etwa jedem
+# zehnten Lauf in irgendeinem Job); so nach 30 Sekunden ohne Daten. Gilt nur für Leerlauf, nicht für langsame Downloads
+env:
+  BUN_CONFIG_HTTP_IDLE_TIMEOUT: 30
+
 jobs:
   ci-image:
     runs-on: ubuntu-latest
@@ -85,8 +90,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: bun run build
       - name: Barrierefreiheit über alle Seiten
         run: bun run e2e barrierefreiheit.spec.ts
@@ -154,8 +157,6 @@ jobs:
         env:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
-      - if: env.CI_IMAGE == ''
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: bun run build
       - name: Auswahlblatt am iPhone (WebKit)
         run: bun run e2e

@@ -2700,6 +2700,10 @@ summary { cursor: pointer; min-height: 24px; }
 .frage { gap: 0; }
 .frage > legend:not(.visually-hidden) { font-size: 14px; font-weight: 500; color: var(--ink); }
 .frage > .field-hint { margin-bottom: 4px; }
+/* Bereiche: Ja, Nein und „Weiß ich noch nicht“ in einer Zeile, am Handy umbrechend; der Hinweis darüber in voller Breite */
+.frage-kurz { flex-direction: row; flex-wrap: wrap; column-gap: 24px; }
+.frage-kurz > .field-hint { flex-basis: 100%; }
+.einrichtung-fragen > h3 + .frage { margin-top: -4px; }
 /* Einstellungen › Bereiche */
 .bereiche-liste { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 /* Die Gruppen der Navigation nebeneinander, gleich breit und so breit, dass „Auftragsbestätigungen“ passt; die Punkte unter dem
