@@ -1,6 +1,7 @@
-# CI-Image für die E2E-Jobs mit Chromium (ci.yml: e2e-teil, e2e-sso): Ubuntu mit Bun, psql und nur Chromium samt
-# Systembibliotheken. Spart je Lauf `playwright install-deps` und apt, die an langsamen Spiegeln hängen (#1742). Das
-# volle Playwright-Image brachte dazu Firefox, WebKit und Node mit: 1,1 GB komprimiert, rund 30 s Abruf je Job.
+# CI-Image für die E2E-Jobs mit Chromium (ci.yml: e2e-teil, e2e-sso; ci-voll.yml: barrierefreiheit-voll): Ubuntu
+# mit Bun, psql und nur Chromium samt Systembibliotheken. Spart je Lauf `playwright install-deps` und apt, die an
+# langsamen Spiegeln hängen (#1742). Das volle Playwright-Image brachte dazu Firefox, WebKit und Node mit: 1,1 GB
+# komprimiert, rund 30 s Abruf je Job.
 # Gebaut von ci-image.yml; der Tag kommt aus tag.sh, die Versionen aus package.json und apps/web/package.json.
 FROM ubuntu:noble
 ARG PLAYWRIGHT_VERSION
