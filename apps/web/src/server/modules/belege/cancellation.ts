@@ -297,8 +297,8 @@ export async function reenterDocument(actor: string, id: string): Promise<string
         : positionenAusBeleg({ ...d, fremd: d.currency !== "EUR" }, amounts);
       await sperreEigeneKonten(tx, positionen);
       await sperreKostenstellen(tx, positionen);
-      // Positionen in mehreren Betrieben oder ein gemischter Satz (#484): Beleg- und Satzanteil bleiben nur, wo sie vom Abzug der
-      // Betriebe abweichen (Altbeleg), sonst sperrt betriebeVorsteuerHinweise das erneute Buchen (wie duplizieren.ts)
+      // Positionen in mehreren Betrieben oder ein gemischter Satz (#484): Der Satzanteil bleibt nur, wo er vom Abzug der
+      // Betriebe abweicht (Altbeleg), der am Beleg nie, sonst sperrt betriebeVorsteuerHinweise das erneute Buchen (wie duplizieren.ts)
       const firma = await loadCompany(tx);
       const betriebe = await betriebeDerPositionen(tx, positionen, firma);
       const mehrere = hatMehrereBetriebe(betriebe);
@@ -336,7 +336,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           // Belege mit festgehaltenem Anteil je Position (#484): null am Beleg heißt Anteil je Betrieb, nicht „voll“.
           // Nur der Altbestand ohne diese Angaben fällt auf seinen Boolean zurück.
           vorsteuerAnteil: nachBetrieb
-            ? (gegenBetriebe?.beleg ?? null)
+            ? null
             : (d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : d.vorsteuerAbzug ? 10_000 : 0)),
           reverseCharge: d.reverseCharge,
           // Die Neuerfassung mindert dasselbe Entgelt; die Angabe „erstattet bereits Bezahltes“ bleibt (#786)
@@ -360,7 +360,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
             taxRate: a.taxRate,
             net: a.net,
             tax: a.tax,
-            vorsteuerAnteil: gegenBetriebe ? gegenBetriebe.saetze[i]! : nachBetrieb || ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
+            vorsteuerAnteil: gegenBetriebe ? gegenBetriebe[i]! : nachBetrieb || ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
             originalNet: a.originalNet,
             originalTax: a.originalTax,
           })),

@@ -535,7 +535,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     await cancellation.cancelDocument(actor, id, { reason: "Korrektur" }, "2026-09-20");
     const neu = await cancellation.reenterDocument(actor, id);
     const geladen = (await documents.getDocument(neu))!;
-    expect(geladen.document.vorsteuerAnteil).toBe(5_000);
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
     expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([5_000]);
     expect(await entwurfsHinweise(neu)).toContainEqual(SPERRE);
   }, 30_000);
@@ -544,7 +544,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer je Betrieb (Postgres, #484)", () =>
     const id = await gebuchterAltbeleg(5_000, false);
     const kopie = await belege.duplicateDocument(actor, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 94]), filename: "alt-kopie.jpg" });
     const geladen = (await documents.getDocument(kopie.id))!;
-    expect(geladen.document.vorsteuerAnteil).toBe(5_000);
+    expect(geladen.document.vorsteuerAnteil).toBeNull();
     expect(geladen.amounts.map((a) => a.vorsteuerAnteil)).toEqual([5_000]);
     expect(await entwurfsHinweise(kopie.id)).toContainEqual(SPERRE);
   }, 30_000);

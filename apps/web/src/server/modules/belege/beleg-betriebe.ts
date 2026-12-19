@@ -44,35 +44,26 @@ export async function betriebeDerPositionen(
 }
 
 /**
- * Anteile am Beleg und je Satz, die ein neuer Entwurf (Neu erfassen, Duplizieren) bei Positionen in mehreren Betrieben von einem
- * Beleg übernimmt: nur bei einem Altbeleg (keine Position trägt einen Anteil) und nur die, die vom Abzug der Betriebe abweichen
- * (wirksameVorsteuer). Ein Beleg, der vor der Je-Position-Speicherung gebucht wurde, trägt Anteile, die der Abzug der Betriebe
- * nicht erklärt; verworfen änderten sie still das Steuerergebnis. Sie sperren dann das Buchen (betriebeVorsteuerHinweise), und die Nutzerin teilt auf oder leert das Feld.
+ * Anteile je Satz, die ein neuer Entwurf (Neu erfassen, Duplizieren) bei Positionen in mehreren Betrieben von einem Beleg
+ * übernimmt: nur bei einem gebuchten Altbeleg (keine Position trägt einen Anteil) und nur die, die vom Abzug der Betriebe abweichen
+ * (wirksameVorsteuer). Ein Beleg, der vor der Je-Position-Speicherung gebucht wurde, trägt an jedem Satz den gebuchten Anteil;
+ * der am Beleg wirkte dort nie und wird nie übernommen. Verworfen änderten die Sätze still das Steuerergebnis. Sie sperren dann
+ * das Buchen (betriebeVorsteuerHinweise), und die Nutzerin teilt auf oder leert das Feld.
  */
 export function anteileGegenBetriebe(
   firma: { kleinunternehmer: boolean; ohneVorsteuerabzug: boolean },
   betriebe: BetriebeJePosition,
   positionen: readonly Belegposition[],
-  doc: { vorsteuerAnteil: BasisPoints | null },
+  doc: { lockedAt: Date | null },
   amounts: readonly { taxRate: BasisPoints; vorsteuerAnteil: BasisPoints | null }[],
-): { beleg: BasisPoints | null; saetze: (BasisPoints | null)[] } {
-  // Nach 2a-4 gebucht (Anteil je Position festgehalten): nichts übernehmen, der Entwurf bucht den Abzug der Betriebe von heute
-  if (positionen.some((p) => p.vorsteuerAnteil != null)) return { beleg: null, saetze: amounts.map(() => null) };
-  const wirksam = wirksameVorsteuer(firma, { vorsteuerAnteil: null }, amounts, positionen, betriebe);
+): (BasisPoints | null)[] {
+  // Altbeleg: gebucht ohne Anteil je Position. Er trägt je Satz den gebuchten Anteil, der am Beleg wirkte nie; als Kleinunternehmerin wirkt keiner
+  const altbeleg = doc.lockedAt !== null && !firma.kleinunternehmer && !positionen.some((p) => p.vorsteuerAnteil != null);
+  const { wirksameBetraege } = wirksameVorsteuer(firma, { vorsteuerAnteil: null }, amounts, positionen, betriebe);
   const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
-  const saetze = amounts.map((a, i) =>
-    ohneAbzug.has(a.taxRate) || a.vorsteuerAnteil === wirksam.wirksameBetraege[i]!.vorsteuerAnteil ? null : a.vorsteuerAnteil,
+  return amounts.map((a, i) =>
+    altbeleg && a.taxRate !== 0 && !ohneAbzug.has(a.taxRate) && a.vorsteuerAnteil !== wirksameBetraege[i]!.vorsteuerAnteil ? a.vorsteuerAnteil : null,
   );
-  // Der Anteil am Beleg wirkte nur für Sätze ohne eigenen Wert (Sätze ohne Abzug, Geschenk, und zu 0 % zählen nicht) oder sperrt
-  // ohnehin, weil ein Satz abweicht
-  const wirkt =
-    doc.vorsteuerAnteil !== null &&
-    (saetze.some((s) => s !== null) ||
-      amounts.some(
-        (a, i) =>
-          a.vorsteuerAnteil === null && !ohneAbzug.has(a.taxRate) && a.taxRate !== 0 && doc.vorsteuerAnteil !== wirksam.wirksameBetraege[i]!.vorsteuerAnteil,
-      ));
-  return { beleg: wirkt ? doc.vorsteuerAnteil : null, saetze };
 }
 
 /**

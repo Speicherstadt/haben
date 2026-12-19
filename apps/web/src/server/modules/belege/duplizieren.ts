@@ -59,10 +59,10 @@ function duplicateFields(
     amounts.map((a) => (ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil)),
     vorgabe,
   );
-  // Mehrere Betriebe oder gemischter Satz (#484): Der Abzug kommt von den Betrieben; ein Anteil am Beleg oder Satz bleibt nur, wo er
-  // davon abweicht (Altbeleg), und sperrt dann das Buchen
+  // Mehrere Betriebe oder gemischter Satz (#484): Der Abzug kommt von den Betrieben; nur ein Anteil je Satz eines gebuchten Altbelegs
+  // bleibt, wo er davon abweicht, und sperrt dann das Buchen
   const anteile = hatMehrereBetriebe(betriebe)
-    ? anteileGegenBetriebe(firma, betriebe, positionen, original, amounts)
+    ? { beleg: null, saetze: anteileGegenBetriebe(firma, betriebe, positionen, original, amounts) }
     : amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null)
       ? { beleg: null, saetze: amounts.map(() => null) }
       : uebernommen;
