@@ -67,8 +67,11 @@ const istGruppe = (projekt: string): projekt is Gruppe => (MIT_DATEN as readonly
 const zweitePhase = (projekt: string) => istGruppe(projekt) || projekt in ABZUG_AUS;
 const mitServer = (projekt: string) => projekt in DURCHLAEUFE;
 const QUELLEN: ReadonlySet<string> = new Set(Object.values(ABZUG_AUS));
-/** Die Abschnitte von gmbh sind zu wenige für einen eigenen Teil; sie laufen bei denen von belege-steuern */
-const GEMEINSAM: Readonly<Record<string, string>> = { gmbh: "belege-steuern" };
+/**
+ * Die Abschnitte von gmbh sind zu wenige für einen eigenen Teil; sie laufen bei den Durchläufen ohne Abschnitte wie in
+ * den Teilen, an denen sie gemessen sind (neben denen von belege-steuern 249 statt 99 s, Lauf 50460620687)
+ */
+const GEMEINSAM: Readonly<Record<string, string>> = { gmbh: "" };
 /** Familie eines Projekts: der Durchlauf, aus dessen Abzug es als Abschnitt beginnt, oder es selbst; sonst leer */
 const familie = (projekt: string): string => {
   const quelle = ABZUG_AUS[projekt as Durchlauf] ?? (QUELLEN.has(projekt) ? projekt : "");
@@ -188,7 +191,7 @@ function verbessere(teile: Projekt[][], fest: ReadonlySet<Projekt>, dauer: Dauer
   }
 }
 
-const FAMILIEN = [...new Set([...QUELLEN].map(familie))].sort();
+const FAMILIEN = [...new Set([...QUELLEN].map(familie))].filter(Boolean).sort();
 
 /** Jede Aufteilung von `frei` Teilen auf die Familien (je mindestens einer) und Teile ohne Abschnitte */
 function artenDerTeile(frei: number): string[][] {
@@ -206,7 +209,7 @@ function artenDerTeile(frei: number): string[][] {
 
 /**
  * Die Projekte je Teil. Jede Gruppe von „mit-daten“ bekommt einen eigenen Teil mit „grundbestand“. Die übrigen Teile
- * nehmen entweder die Abschnitte einer Familie (eines Durchlaufs samt diesem, `GEMEINSAM`) oder die anderen Durchläufe und
+ * nehmen entweder die Abschnitte einer Familie (eines Durchlaufs samt diesem) oder die anderen Durchläufe (mit `GEMEINSAM`) und
  * „ohne-daten“: Neben anderen Servern oder Abschnitten anderer Familien brauchten die langen Abschnitte in der CI bis zum
  * Vierfachen (Läufe 50455369663, 50457068140 und 50458997146), unter sich so lange wie gemessen. Gewählt wird die
  * Zahl der Teile je Familie, bei der der längste Teil am kürzesten ist. Ein Abschnitt bringt seinen Durchlauf mit, wenn der Teil ihn noch nicht hat: Der läuft dann in

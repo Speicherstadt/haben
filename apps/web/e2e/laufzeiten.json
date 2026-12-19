@@ -1,5 +1,5 @@
 {
-  "quelle": "CI-Läufe 50453544440, 50397381070 (https://github.com/Speicherstadt/haben/actions)",
+  "quelle": "CI-Läufe 50453544440, 50397381070 (https://github.com/Speicherstadt/haben/actions); rechnungen-abrechnung, -speichern und -editor anteilig nach den Tests des früheren rechnungen-abrechnung in 50453544440",
   "projekte": {
     "ablage": { "arbeit": 81.3, "spanne": 81.6 },
     "ablauf": { "arbeit": 129.9, "spanne": 135.7 },
@@ -55,12 +55,14 @@
     "passwort": { "arbeit": 88.5, "spanne": 88.6 },
     "paypal-abruf": { "arbeit": 20.3, "spanne": 20.7 },
     "rechnungen": { "arbeit": 17.5, "spanne": 17.6 },
-    "rechnungen-abrechnung": { "arbeit": 179.8, "spanne": 180.9 },
+    "rechnungen-abrechnung": { "arbeit": 73.6, "spanne": 74.1 },
     "rechnungen-angebote": { "arbeit": 243.7, "spanne": 245.4 },
     "rechnungen-artikel": { "arbeit": 244.9, "spanne": 246.8 },
+    "rechnungen-editor": { "arbeit": 56.7, "spanne": 57 },
     "rechnungen-kasse": { "arbeit": 149.3, "spanne": 150.2 },
     "rechnungen-kontakte": { "arbeit": 274.9, "spanne": 276.4 },
     "rechnungen-positionen": { "arbeit": 20.3, "spanne": 20.5 },
+    "rechnungen-speichern": { "arbeit": 52.5, "spanne": 52.9 },
     "rechnungen-verlassen": { "arbeit": 48.4, "spanne": 48.8 },
     "regel-vor-kleinunternehmer": { "arbeit": 17.7, "spanne": 18 },
     "rueckfragen": { "arbeit": 125.7, "spanne": 126.8 },

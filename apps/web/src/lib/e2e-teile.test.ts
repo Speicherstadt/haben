@@ -72,13 +72,14 @@ describe("E2E-Teile", () => {
     for (const teil of teile) if (teil.includes("ohne-daten")) expect(teil).not.toContain("grundbestand");
   });
 
-  it("legt Abschnitte nur zu denen ihrer Familie, nicht neben andere Server oder andere Familien", () => {
-    // Familie: rechnungen oder belege-steuern, die von gmbh laufen bei belege-steuern
+  it("legt Abschnitte von rechnungen und belege-steuern nur zu denen ihrer Familie, die von gmbh zu Durchläufen ohne Abschnitte", () => {
+    // Familie: der Durchlauf, aus dessen Abzug ein Abschnitt beginnt; gmbh zählt wie auf main zu den übrigen Durchläufen
     const familie = (projekt: string) => {
       const quelle = ABZUG_AUS[projekt as keyof typeof ABZUG_AUS] ?? projekt;
-      return quelle === "gmbh" ? "belege-steuern" : quelle;
+      return quelle === "rechnungen" || quelle === "belege-steuern" ? quelle : "";
     };
-    for (const teil of teile) if (teil.some((projekt) => projekt in ABZUG_AUS)) expect(new Set(teil.map(familie)), teil.join(", ")).toHaveProperty("size", 1);
+    for (const teil of teile)
+      if (teil.some((projekt) => familie(projekt) !== "")) expect(new Set(teil.map(familie)), teil.join(", ")).toHaveProperty("size", 1);
   });
 
   it("legt jeden Abschnitt in einen Teil mit dem Durchlauf, aus dessen Abzug er beginnt", () => {

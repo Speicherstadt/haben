@@ -116,6 +116,9 @@ export const DURCHLAEUFE = {
   "regel-vor-kleinunternehmer": 82,
   // Der Betrieb in der leeren Datenbank, Schritt für Schritt über die Oberfläche (app.spec.ts); „mit-daten“ braucht ihn nicht
   ablauf: 83,
+  // Abschnitte aus rechnungen-abrechnung: Neben anderen Abschnitten brauchte er bis 405 s (e2e/dauern.ts)
+  "rechnungen-speichern": 84,
+  "rechnungen-editor": 85,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -142,6 +145,8 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-verlassen": "rechnungen",
   "rechnungen-positionen": "rechnungen",
   "rechnungen-abrechnung": "rechnungen",
+  "rechnungen-speichern": "rechnungen",
+  "rechnungen-editor": "rechnungen",
   "gmbh-buchhaltung": "gmbh",
   "gmbh-lohn": "gmbh",
 };
