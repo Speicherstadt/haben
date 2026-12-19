@@ -30,9 +30,10 @@ import {
   paymentProcedure,
   zeilenZurRechnung,
 } from "../rechnungen/index.ts";
+import { setContactIbanIfEmpty } from "../stammdaten/index.ts";
 import { belegTotals } from "../umsatzsteuer/index.ts";
 import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
-import { invoiceTaxShares, settledOn } from "./settled-amounts.ts";
+import { invoiceTaxSharesWithKost1, settledOn } from "./settled-amounts.ts";
 
 /** Ein stornierter Beleg (#237) ist erledigt: keine Zahlung, kein Skonto, keine Kursdifferenz mehr */
 export async function assertNotCancelled(tx: Tx, documentId: string): Promise<void> {
@@ -136,9 +137,12 @@ type GesperrteRechnung = NonNullable<Awaited<ReturnType<typeof lockInvoice>>>;
 /** Zeilen und Steueranteile einer Zahlung auf eine Rechnung (bei Rücklastschrift negativ), wie Bank und Lastschrift sie buchen */
 async function zahlungAufRechnung(tx: Tx, invoice: GesperrteRechnung, kontenrahmen: Kontenrahmen, amount: number) {
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
-  const taxShares = await invoiceTaxShares(tx, invoice.id, totals, amount);
+  const { shares: taxShares, kost1 } = await invoiceTaxSharesWithKost1(tx, invoice.id, totals, amount);
   const mode = await invoicePaymentPostingMode(invoice, tx);
-  return { lines: await zeilenZurRechnung(tx, invoice, invoicePaymentPosting(totals, amount, kontenrahmen, mode, taxShares, invoice.taxTreatment)), taxShares };
+  return {
+    lines: await zeilenZurRechnung(tx, invoice, invoicePaymentPosting(totals, amount, kontenrahmen, mode, taxShares, invoice.taxTreatment, kost1)),
+    taxShares,
+  };
 }
 
 /**
@@ -219,12 +223,7 @@ export async function invoiceBooking(
   }
   const { lines, taxShares } = await zahlungAufRechnung(tx, invoice, company.kontenrahmen, part.amount);
   // IBAN des Kunden für künftige Vorschläge merken
-  if (invoice.contactId && bank.counterpartyIban) {
-    await tx
-      .update(schema.contacts)
-      .set({ iban: bank.counterpartyIban })
-      .where(and(eq(schema.contacts.id, invoice.contactId), eq(schema.contacts.iban, "")));
-  }
+  if (invoice.contactId && bank.counterpartyIban) await setContactIbanIfEmpty(tx, invoice.contactId, bank.counterpartyIban);
   return {
     lines,
     description: `Zahlung ${invoice.number} · ${bank.counterpartyName}`,

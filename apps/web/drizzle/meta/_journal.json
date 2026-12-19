@@ -3753,6 +3753,20 @@
       "when": 1797585979653,
       "tag": "0535_ust_nullsatz_kz87",
       "breakpoints": true
+    },
+    {
+      "idx": 536,
+      "version": "7",
+      "when": 1797592283814,
+      "tag": "0536_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1797592290408,
+      "tag": "0537_webhooks_trigger",
+      "breakpoints": true
     }
   ]
 }

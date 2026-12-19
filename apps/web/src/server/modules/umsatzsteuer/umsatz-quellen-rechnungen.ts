@@ -1,5 +1,5 @@
 import { recordedTaxShares, kalenderjahr } from "@haben/core";
-import { and, eq, gte, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, ne, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { igMinderungVorLieferung, invoiceTotalsById, mixNachVerrechnungen } from "../rechnungen/index.ts";
 import { ausbuchungsQuelle } from "./ausbuchung-quelle.ts";
@@ -38,7 +38,8 @@ export async function rechnungsQuellen(q: Db | Tx, context: VatFiguresContext, s
         // aus Lexoffice übernommen: die Steuer ist dort schon angemeldet
         isNull(schema.invoices.lexofficeVoucherId),
       ),
-    );
+    )
+    .orderBy(asc(schema.invoices.issueDate), asc(schema.invoices.number), asc(schema.invoices.id));
   const totals = await invoiceTotalsById(
     issued.map((i) => i.id),
     q,
@@ -109,7 +110,8 @@ export async function ausbuchungsQuellen(
         // Kursdifferenzen ändern die Bemessungsgrundlage nicht, sie bleibt beim Kurs der Rechnung
         ne(schema.writeOffs.kind, "kursdifferenz"),
       ),
-    );
+    )
+    .orderBy(asc(schema.writeOffs.date), asc(schema.writeOffs.id));
   const totals = await invoiceTotalsById([...new Set(rows.map((r) => r.invoiceId))], q);
   // Nach einer Verrechnung trägt die Ausbuchung nur noch die Sätze, die die Rechnung nach der Korrektur hat (#877, Befund 2).
   const mix = await mixNachVerrechnungen(totals, q);

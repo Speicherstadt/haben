@@ -1,6 +1,7 @@
 import type { Server, Socket } from "node:net";
-import type postgres from "postgres";
+import postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { APP_RUNNING_LOCK } from "../db/app-lock.ts";
 import { appLockPid, slowHandshakeProxy, viaProxy } from "../test-app-lock.ts";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
@@ -64,7 +65,7 @@ describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)",
   // Verbindung wartet. Ein erst danach angemeldeter close-Hook liefe nie, und die reservierte Verbindung hielte den
   // Prozess bis zum SIGKILL am Leben (#3429).
   it("gibt die Sperre frei, wenn SIGTERM während ihres ersten Erwerbs kommt", async () => {
-    vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { closeHooks, nitroApp } = fakeNitroApp();
     const started = startPlugin(nitroApp);
@@ -77,6 +78,8 @@ describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)",
       await started;
       registeredLate.push(...closeHooks.slice(before));
       expect(await appLockPid(database)).toBeNull();
+      // Ein abgebrochener Erwerb beim Herunterfahren ist keine gescheiterte Startprüfung (#3433)
+      expect(exit).not.toHaveBeenCalled();
       const name = new URL(testDatabaseUrl!).pathname.slice(1);
       await expect
         .poll(async () => (await database`select pid from pg_stat_activity where datname = ${name} and pid <> pg_backend_pid()`).length, {
@@ -138,5 +141,58 @@ describe.skipIf(!testDatabaseUrl)("Startprüfung und Herunterfahren (Postgres)",
       process.off("unhandledRejection", onUnhandled);
       target.url = url;
     }
+  }, 20_000);
+
+  // Hält ein Befehl die Sperre exklusiv, wartet der erste Erwerb auf das Ende seiner Transaktion und mit ihm jede Anfrage
+  // (app-lock-middleware.ts). SIGTERM darf darauf nicht warten: podman stop schickt nach zehn Sekunden SIGKILL (#3433).
+  it("bricht bei SIGTERM einen Erwerb ab, der auf einen Befehl mit exklusiver Sperre wartet", async () => {
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const url = target.url;
+    target.url = testDatabaseUrl!;
+    const command = postgres(testDatabaseUrl!, { max: 1 });
+    let commit!: () => void;
+    const done = new Promise<void>((resolve) => (commit = resolve));
+    let taken!: (pid: number) => void;
+    const lockTaken = new Promise<number>((resolve) => (taken = resolve));
+    const transaction = command.begin(async (tx) => {
+      const [row] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid, pg_advisory_xact_lock(${APP_RUNNING_LOCK})`;
+      taken(row!.pid);
+      await done;
+    });
+    try {
+      const commandPid = await lockTaken;
+      const { closeHooks, nitroApp } = fakeNitroApp();
+      const started = startPlugin(nitroApp);
+      const { default: middleware } = await import("../app-lock-middleware.ts");
+      const request = (middleware as unknown as (event: unknown) => Promise<Response | undefined>)({});
+      // Nur in der eigenen Datenbank: Andere Worker warten womöglich gerade auch auf ihre Sperre
+      const waiting = () => database`
+        select 1 from pg_locks where locktype = 'advisory' and not granted and mode = 'ShareLock'
+        and database = (select oid from pg_database where datname = current_database())
+        and classid = ${Math.floor(APP_RUNNING_LOCK / 2 ** 32)}::oid and objid = ${APP_RUNNING_LOCK % 2 ** 32}::oid and objsubid = 1`;
+      await expect.poll(async () => (await waiting()).length, { timeout: 5_000 }).toBe(1);
+      // SIGTERM
+      const start = Date.now();
+      for (const hook of closeHooks.slice()) await hook();
+      await started;
+      expect(Date.now() - start).toBeLessThan(1_000);
+      expect((await request)?.status).toBe(503);
+      expect(exit).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      const name = new URL(testDatabaseUrl!).pathname.slice(1);
+      await expect
+        .poll(
+          async () => (await database`select pid from pg_stat_activity where datname = ${name} and pid <> pg_backend_pid() and pid <> ${commandPid}`).length,
+          { timeout: 2_000 },
+        )
+        .toBe(0);
+    } finally {
+      commit();
+      await transaction.catch(() => {});
+      await command.end();
+      target.url = url;
+    }
+    expect(await appLockPid(database)).toBeNull();
   }, 20_000);
 });

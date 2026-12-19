@@ -13,7 +13,7 @@ import { gehe } from "./warten.ts";
  * Rechnung, Intervall, Ende, Leistungszeitraum), unter den Positionen die eingeklappten Abschnitte „Zahlung“, „Steuer“,
  * „E-Rechnung“ und „Am Termin“ (DESIGN.md, Beleg-Editoren). Wie im Rechnungseditor (rechnungen-abrechnung.spec.ts) stehen alle zu,
  * auch mit Gesetztem: Die Überschrift nennt den Wert, nur ein Fehler klappt auf. Eigenständig mit der Sitzung aus
- * app.spec.ts, damit kein serieller Durchlauf gestört wird; jede Vorlage hier wird am Ende gelöscht.
+ * dem Grundbestand, damit kein serieller Durchlauf gestört wird; jede Vorlage hier wird am Ende gelöscht.
  */
 
 test.use({ storageState: SESSION });

@@ -9,7 +9,7 @@ import { paidTaxShares, type TaxShare } from "./steueranteile.ts";
 import { CUSTOM_RATE_MAX, CUSTOM_RATE_MIN } from "./tax-rate.ts";
 import type { TaxCode } from "./posting-tax-code.ts";
 import { istZahlungsanteil, mitBetragOderBasis } from "./ist-zahlung.ts";
-import { nachKost1, steuerzeilen } from "./steuer-kost1.ts";
+import { kost1Kennung, kost1Teile, nachKost1, steuerzeilen, type Kost1JeSatz } from "./steuer-kost1.ts";
 
 export * from "./kontenplan.ts";
 export type { TaxCode } from "./posting-tax-code.ts";
@@ -215,14 +215,22 @@ export function invoiceWriteOffPosting(
   versteuerung: Versteuerung,
   treatment: TaxTreatment = "regulaer",
   shares: TaxShare[] = paidTaxShares(totals, amount),
+  /** Steuer je KOST1 (#484), die Erlösschmälerung bleibt ohne KOST1; ohne Angabe eine Zeile je Satz */
+  kost1?: Kost1JeSatz,
 ): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
   const expense = kind === "skonto" ? accounts.skontiGewaehrt : accounts.forderungsverluste;
   const lines: PostingLine[] = [side(accounts.forderungen, amount, false, null)];
-  for (const { rate, base, tax } of shares) {
-    const code = revenueTaxCode(rate, treatment);
-    if (base !== 0) lines.push(side(expense, base, true, code));
-    if (tax !== 0) lines.push(side((versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust)[vatRate(rate)], tax, true, code));
+  for (const [index, share] of shares.entries()) {
+    const code = revenueTaxCode(share.rate, treatment);
+    if (share.base !== 0) lines.push(side(expense, share.base, true, code));
+    const teile = kost1Teile(kost1, share);
+    for (const teil of teile) {
+      if (teil.tax !== 0) {
+        const konto = (versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust)[vatRate(share.rate)];
+        lines.push({ ...side(konto, teil.tax, true, code), ...kost1Kennung(teil, teile.length, index) });
+      }
+    }
   }
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);
 }
@@ -266,16 +274,22 @@ export function invoiceVerrechnungPosting(amount: Cents, kontenrahmen: Kontenrah
  * Gutschrift positiv, also Soll Zwischenkonto / Haben Vorsteuer; eine Gegenbuchung dreht beide Seiten (reverseLines).
  * Sätze ohne Steuer (0 %) bleiben weg, sie haben nichts auf dem Zwischenkonto.
  */
-export function vorsteuerAusgleichPosting(shares: readonly TaxShare[], kontenrahmen: Kontenrahmen): PostingLine[] {
+export function vorsteuerAusgleichPosting(shares: readonly TaxShare[], kontenrahmen: Kontenrahmen, kost1?: Kost1JeSatz): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
   const lines: PostingLine[] = [];
-  for (const { rate, base, tax } of shares) {
+  for (const [index, share] of shares.entries()) {
+    const { rate, tax } = share;
     // Auch der Rundungsrest einer 0 %-Zeile bleibt weg: Sie hat kein eigenes Konto (vatRate lehnt 0 ab), und die
     // letzte Umbuchung zieht den Rest ohnehin nach, weil sie gegen das Journal fortschreibt
     if (rate === 0 || tax === 0) continue;
     const code = inputTaxCode(rate);
-    lines.push({ ...side(accounts.vorsteuerNochNichtAbziehbar, tax, true, code), basis: base });
-    lines.push(side(inputTaxAccount(kontenrahmen, rate), tax, false, code));
+    // Je KOST1 ein Paar Zeilen (#484); die Zeile des Zwischenkontos trägt die Bemessungsgrundlage ihres Teils
+    const teile = kost1Teile(kost1, share).filter((t) => t.tax !== 0);
+    for (const teil of teile) {
+      const kennung = kost1Kennung(teil, teile.length, index);
+      lines.push({ ...side(accounts.vorsteuerNochNichtAbziehbar, teil.tax, true, code), basis: teil.base, ...kennung });
+      lines.push({ ...side(inputTaxAccount(kontenrahmen, rate), teil.tax, false, code), ...kennung });
+    }
   }
   return lines;
 }
@@ -287,7 +301,9 @@ export function vorsteuerAusgleichPosting(shares: readonly TaxShare[], kontenrah
  * einer Rechnung trotzdem fällig, sonst bliebe sie auf „nicht fällig“ stehen.
  */
 export function exchangeDifferencePosting(
-  target: { kind: "invoice"; totals: InvoiceTotals; versteuerung: Versteuerung; shares?: TaxShare[]; treatment?: TaxTreatment } | { kind: "document" },
+  target:
+    | { kind: "invoice"; totals: InvoiceTotals; versteuerung: Versteuerung; shares?: TaxShare[]; treatment?: TaxTreatment; kost1?: Kost1JeSatz }
+    | { kind: "document" },
   amount: Cents,
   kontenrahmen: Kontenrahmen,
 ): PostingLine[] {
@@ -297,7 +313,7 @@ export function exchangeDifferencePosting(
     // Weniger erhalten als die Forderung in Euro: Aufwand; mehr (negativer Rest): Ertrag
     lines.push(side(accounts.forderungen, amount, false, null), side(amount > 0 ? accounts.kursAufwand : accounts.kursErtrag, amount, true, null));
     if (target.versteuerung === "ist") {
-      istZahlungsanteil(lines, target.shares ?? paidTaxShares(target.totals, amount), kontenrahmen, target.treatment ?? "regulaer");
+      istZahlungsanteil(lines, target.shares ?? paidTaxShares(target.totals, amount), kontenrahmen, target.treatment ?? "regulaer", target.kost1);
     }
     return lines.filter(mitBetragOderBasis);
   } else {

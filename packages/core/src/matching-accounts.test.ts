@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { eindeutigeGegenbuchung, findTransferCounterpart, providerMatcher, suggestDirectBooking, type OwnAccount } from "./matching.ts";
+import {
+  eindeutigeGegenbuchung,
+  findTransferCounterpart,
+  freieGegenbuchungFehler,
+  providerMatcher,
+  suggestDirectBooking,
+  type OwnAccount,
+} from "./matching.ts";
 
 const business: OwnAccount = { id: "g", name: "Geschäftskonto", iban: "DE02100100100006820101", purpose: "geschaeft" };
 const tax: OwnAccount = { id: "s", name: "Steuerkonto", iban: "DE12120300001234567890", purpose: "steuer" };
@@ -243,5 +250,35 @@ describe("eindeutigeGegenbuchung", () => {
     expect(eindeutigeGegenbuchung(ohne("a", "g", -60_000), ibanVon, [ohne("a", "g", -60_000), ohne("b", "s", 60_000)])).toBeNull();
     // Eine Seite ohne Gegen-IBAN genügt, wenn die andere das Konto nennt
     expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, seite("ein", "s", { counterpartyIban: null })])?.id).toBe("ein");
+  });
+});
+
+describe("freieGegenbuchungFehler (#2094)", () => {
+  const seite = (over: Partial<Parameters<typeof freieGegenbuchungFehler>[0]> = {}) => ({
+    bankAccountId: "g",
+    bookingDate: "2026-02-05",
+    amount: -100_000,
+    open: -100_000,
+    dienstleister: false,
+    ...over,
+  });
+  const gegen = (over: Partial<Parameters<typeof freieGegenbuchungFehler>[0]> = {}) =>
+    seite({ bankAccountId: "x", amount: 100_000, open: 100_000, dienstleister: true, ...over });
+
+  it("Bank und Dienstleister, sowie zwei Dienstleister: gleicher Betrag, fünf Tage, ganz offen", () => {
+    expect(freieGegenbuchungFehler(seite(), gegen())).toBeNull();
+    expect(freieGegenbuchungFehler(gegen(), seite({ dienstleister: true, bankAccountId: "y" }))).toBeNull();
+    expect(freieGegenbuchungFehler(seite(), gegen({ bookingDate: "2026-02-10" }))).toBeNull();
+  });
+
+  it("lehnt ab: gleiches Konto, anderer Betrag, gleiches Vorzeichen, mehr als fünf Tage, nicht ganz offen, zwei Bankkonten", () => {
+    expect(freieGegenbuchungFehler(seite(), gegen({ bankAccountId: "g" }))).toMatch(/verschiedene Konten/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ amount: 99_999, open: 99_999 }))).toMatch(/Betrag/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ amount: -100_000, open: -100_000 }))).toMatch(/Betrag/);
+    expect(freieGegenbuchungFehler(seite({ amount: 0, open: 0 }), gegen({ amount: 0, open: 0 }))).toMatch(/Betrag/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ bookingDate: "2026-02-11" }))).toMatch(/fünf Tage/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ open: 40_000 }))).toMatch(/ganz offen/);
+    expect(freieGegenbuchungFehler(seite({ open: 0 }), gegen())).toMatch(/ganz offen/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ dienstleister: false }))).toMatch(/Zahlungsdienstleister/);
   });
 });

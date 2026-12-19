@@ -43,25 +43,20 @@ describe("TEILE", () => {
     expect(bis).toBeLessThan(100);
   });
 
-  it("ordnet jedes Kernprojekt genau einem Teil zu, „ablauf“ einmal im Vorlauf, „abzug“ im Vorlauf und jedem mit-daten-Teil", () => {
+  it("ordnet jedes Kernprojekt genau einem Teil zu, „grundbestand“ jedem mit-daten-Teil", () => {
     const alle = [...HAUPTPROJEKTE, ...Object.keys(DURCHLAEUFE)];
-    const kern = alle.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && projekt !== "handy-webkit");
-    const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug");
+    const kern = alle.filter((projekt) => projekt !== "grundbestand" && projekt !== "handy-webkit");
+    const einmal = zugeordnet.filter((projekt) => projekt !== "grundbestand");
     expect([...einmal].sort()).toEqual(kern.sort());
-    expect(zugeordnet.filter((projekt) => projekt === "ablauf")).toHaveLength(1);
-    expect(zugeordnet.filter((projekt) => projekt === "abzug")).toHaveLength(1 + MIT_DATEN.length);
-    expect(NACHTLAUF_TEILE["handy-webkit"]).toEqual(["ablauf", "abzug", "handy-webkit"]);
-    expect(NACHTLAUF_TEILE["barrierefreiheit-voll"]).toEqual(["ablauf", "abzug", "mit-daten"]);
+    expect(zugeordnet.filter((projekt) => projekt === "grundbestand")).toHaveLength(MIT_DATEN.length);
+    expect(NACHTLAUF_TEILE["handy-webkit"]).toEqual(["grundbestand", "handy-webkit"]);
+    expect(NACHTLAUF_TEILE["barrierefreiheit-voll"]).toEqual(["grundbestand", "mit-daten"]);
   });
 
-  it("lässt im Vorlauf nur „ablauf“ und „abzug“, auf die e2e-mit-daten wartet", () => {
-    expect(TEILE.vorlauf).toEqual(["ablauf", "abzug"]);
-  });
-
-  it("legt jede Gruppe von „mit-daten“ in einen eigenen Teil mit „abzug“", () => {
+  it("legt jede Gruppe von „mit-daten“ in einen eigenen Teil mit „grundbestand“", () => {
     for (const gruppe of MIT_DATEN) {
       const teil = Object.values(TEILE).find((projekte) => (projekte as readonly string[]).includes(gruppe));
-      expect(teil, gruppe).toContain("abzug");
+      expect(teil, gruppe).toContain("grundbestand");
       expect(
         teil?.filter((projekt) => (MIT_DATEN as readonly string[]).includes(projekt)),
         gruppe,
@@ -69,8 +64,9 @@ describe("TEILE", () => {
     }
   });
 
-  it("legt „ohne-daten“ nie zu „abzug“, das die Datenbank des gemeinsamen Hauptservers ersetzt", () => {
-    for (const projekte of Object.values(TEILE) as readonly (readonly string[])[]) if (projekte.includes("ohne-daten")) expect(projekte).not.toContain("abzug");
+  it("legt „ohne-daten“ nie zu „grundbestand“, das auf dem gemeinsamen Hauptserver das Konto anlegt", () => {
+    for (const projekte of Object.values(TEILE) as readonly (readonly string[])[])
+      if (projekte.includes("ohne-daten")) expect(projekte).not.toContain("grundbestand");
   });
 
   it("legt jeden Abschnitt in den Teil des Durchlaufs, aus dessen Abzug er beginnt", () => {
@@ -88,10 +84,10 @@ describe("TEILE", () => {
       const zeile = ci.slice(start).match(/^\s+teil: \[(.*)\]$/m)?.[1] ?? "";
       return zeile.split(",").map((teil) => teil.trim());
     };
-    expect(ci).toContain("\n  e2e-vorlauf:");
-    expect(ci).toContain("E2E_TEIL: vorlauf");
-    const ciTeile = ["vorlauf", ...matrixVon("e2e-mit-daten"), ...matrixVon("e2e-teil")];
-    expect([...ciTeile].sort()).toEqual([...Object.keys(TEILE)].sort());
+    // Alle Teile in einer Matrix, ohne Job, auf den andere warten (#1742)
+    expect([...matrixVon("e2e-teil")].sort()).toEqual([...Object.keys(TEILE)].sort());
+    // Auf die Teile wartet nur der Sammel-Check „e2e“
+    expect(ci.match(/needs: \[[^\]]*\be2e-teil\b/g)).toHaveLength(1);
     expect(ci).toContain("\n  e2e-sso:");
     expect(ci).toContain("\n  e2e-webkit:");
 
@@ -99,7 +95,7 @@ describe("TEILE", () => {
     for (const teil of Object.keys(NACHTLAUF_TEILE)) expect(voll, teil).toContain(`E2E_TEIL: ${teil}`);
     expect(voll).toContain('E2E_VOLL: "1"');
 
-    // Jedes statische E2E_TEIL in ci.yml und ci-voll.yml muss in TEILE oder NACHTLAUF_TEILE stehen (inkl. vorlauf und e2e-webkit)
+    // Jedes statische E2E_TEIL in ci.yml und ci-voll.yml muss in TEILE oder NACHTLAUF_TEILE stehen (inkl. e2e-webkit)
     const erlaubt = new Set([...Object.keys(TEILE), ...Object.keys(NACHTLAUF_TEILE)]);
     for (const [datei, text] of [
       ["ci.yml", ci],
@@ -112,15 +108,13 @@ describe("TEILE", () => {
 
     // barrierefreiheit-voll führt barrierefreiheit.spec.ts nur aus, wenn die Spec im dort gelisteten mit-daten-Projekt liegt
     expect(dateienMitDaten(NACHTLAUF_TEILE["barrierefreiheit-voll"])).toContain('"barrierefreiheit.spec.ts"');
-    // mit-daten-Teile ohne „ablauf“ brauchen trotzdem den Hauptserver (reset-db + Server) und E2E_ABZUG=1
+    // mit-daten-Teile brauchen den Hauptserver (reset-db + Server), auf dem „grundbestand“ anlegt
     expect(config).toContain("HAUPTPROJEKTE.some(mitServer)");
     expect(config).toContain("const mitServer = (projekt: Projekt) => gewaehlt(projekt) &&");
-    expect(config).toContain('gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug');
   });
 
-  it("screenshots.yml nennt einen Teil, der „ablauf“ selbst durchspielt und zz-doku-screenshots.spec.ts enthält", () => {
-    // Der Workflow hat keinen Abzug aus einem Vorlauf, und ein unbekannter Teil bricht ab, bevor ein Test läuft.
-    // Der Teil steht im Befehl und im Kommentar darüber
+  it("screenshots.yml nennt einen Teil, der den Grundbestand selbst anlegt und zz-doku-screenshots.spec.ts enthält", () => {
+    // Ein unbekannter Teil bricht ab, bevor ein Test läuft. Der Teil steht im Befehl und im Kommentar darüber
     const screenshots = readFileSync(new URL("../../../../.github/workflows/screenshots.yml", import.meta.url), "utf8");
     const teileIn = (text: string) => [...text.matchAll(/\bE2E_TEIL=["']?([a-z0-9-]+)/g)].map(([, teil]) => teil);
     // Die Server wählt nur der Befehl: Ohne die Kommentarzeilen muss ein Teil übrig bleiben, sonst hielte der Kommentar
@@ -128,7 +122,7 @@ describe("TEILE", () => {
     expect(teileIn(screenshots.replace(/^\s*#.*$/gm, "")).length).toBeGreaterThan(0);
     for (const teil of teileIn(screenshots)) {
       const projekte: readonly string[] = projekteFuerTeil(teil) ?? [];
-      expect(projekte, teil).toContain("ablauf");
+      expect(projekte, teil).toContain("grundbestand");
       expect(dateienMitDaten(projekte), teil).toContain('"zz-doku-screenshots.spec.ts"');
     }
   });
@@ -145,8 +139,8 @@ describe("TEILE", () => {
       "rechnungen-positionen",
       "rechnungen-abrechnung",
     ]);
-    expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
-    expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten"]);
+    expect(projekteFuerTeil("handy-webkit")).toEqual(["grundbestand", "handy-webkit"]);
+    expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["grundbestand", "mit-daten"]);
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");
   });
 });
@@ -172,16 +166,15 @@ describe("projekteAusAufruf", () => {
 
 describe("mitAbhaengigkeiten", () => {
   const projekte = [
-    { name: "ablauf" },
-    { name: "abzug", dependencies: ["ablauf"] },
-    { name: "mit-daten", dependencies: ["abzug"] },
+    { name: "grundbestand" },
+    { name: "mit-daten", dependencies: ["grundbestand"] },
     { name: "rechnungen", dependencies: [] },
     { name: "rechnungen-kontakte", dependencies: ["rechnungen"] },
     { name: "gmbh" },
   ];
 
   it("nimmt die Abhängigkeiten mit, aber keine anderen Projekte", () => {
-    expect([...mitAbhaengigkeiten(projekte, ["mit-daten"])].sort()).toEqual(["ablauf", "abzug", "mit-daten"]);
+    expect([...mitAbhaengigkeiten(projekte, ["mit-daten"])].sort()).toEqual(["grundbestand", "mit-daten"]);
     expect([...mitAbhaengigkeiten(projekte, ["Rechnungen-Kontakte"])].sort()).toEqual(["rechnungen", "rechnungen-kontakte"]);
   });
 
@@ -229,5 +222,9 @@ describe("Webserver aus playwright.config.ts", () => {
 
   it("nur der Hauptserver für mit-daten", async () => {
     expect(await ports("--project", "mit-daten")).toEqual([portFuer()]);
+  });
+
+  it("„ablauf“ (app.spec.ts) mit eigenem Server, ohne den Hauptserver", async () => {
+    expect(await ports("--project=ablauf")).toEqual([portFuer("ablauf")]);
   });
 });

@@ -266,7 +266,8 @@ function VatReturnEditor({
               <Icon name="info" />
               <span>
                 Du bist als Kleinunternehmer (§ 19 UStG) eingetragen und gibst in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer
-                schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge).
+                schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge) oder bei Ist-Versteuerung für eine Leistung aus der Zeit vor
+                deinem Wechsel, die dir jetzt bezahlt wird.
               </span>
             </div>
           )}

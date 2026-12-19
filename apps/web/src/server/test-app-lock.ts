@@ -40,6 +40,32 @@ export function slowHandshakeProxy(database: URL, sockets: Socket[], onAccept: (
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
+/**
+ * Weiterleitung zu PostgreSQL, die die Abfrage der Sperre der laufenden App nie weitergibt (und nichts danach auf dieser
+ * Verbindung), wie ein Netz, das sie verschluckt: Der Erwerb wartet, bis ihn jemand abbricht. Alles andere geht durch;
+ * `onDropped` meldet die verschluckte Abfrage.
+ */
+export function lockQueryDroppingProxy(database: URL, sockets: Socket[], onDropped: () => void): Promise<Server> {
+  const server = createServer((client) => {
+    const upstream = createConnection({ host: database.hostname, port: Number(database.port || 5432) });
+    sockets.push(client, upstream);
+    const connection = { dropping: false };
+    client.on("data", (chunk: Buffer) => {
+      if (!connection.dropping && chunk.includes("pg_advisory_lock_shared")) {
+        connection.dropping = true;
+        onDropped();
+      }
+      if (!connection.dropping) upstream.write(chunk);
+    });
+    upstream.on("data", (chunk) => client.write(chunk));
+    client.on("error", () => upstream.destroy());
+    upstream.on("error", () => client.destroy());
+    client.on("close", () => upstream.end());
+    upstream.on("close", () => client.end());
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+
 /** DATABASE_URL über die Weiterleitung `proxy` statt direkt zu `databaseUrl` */
 export function viaProxy(databaseUrl: string, proxy: Server): string {
   const address = proxy.address();

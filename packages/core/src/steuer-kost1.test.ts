@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNTS } from "./kontenplan.ts";
 import { istSteuerkonto } from "./steuerkonten.ts";
-import { nachKost1, steuerzeilen, summeJeKost1, type Kost1Betrag } from "./steuer-kost1.ts";
+import { kost1Zuwachs, nachKost1, steuerzeilen, summeJeKost1, type Kost1Betrag } from "./steuer-kost1.ts";
 
 const summe = (teile: readonly Kost1Betrag[]) => teile.reduce((s, t) => s + t.betrag, 0);
 
@@ -67,6 +67,30 @@ describe("nachKost1", () => {
       { kost1: "B", betrag: -760 },
     ]);
     expect(summe(nachKost1(-7, gewichte))).toBe(-7);
+  });
+});
+
+describe("kost1Zuwachs", () => {
+  const gewichte = [
+    { kost1: "A", betrag: 3_333 },
+    { kost1: "B", betrag: 3_333 },
+    { kost1: "C", betrag: 3_334 },
+  ];
+
+  it("aufaddiert über drei Teilzahlungen ergibt es je KOST1 genau nachKost1(gesamt)", () => {
+    // Bis zum jeweiligen Stand bezahlte Steuer von insgesamt 1 900: nach der ersten, zweiten und dritten Teilzahlung
+    const staende = [0, 400, 1_330, 1_900];
+    const summiert = new Map<string | null, number>();
+    for (const [i, nachher] of staende.slice(1).entries()) {
+      for (const { kost1, betrag } of kost1Zuwachs(gewichte, staende[i]!, nachher)) summiert.set(kost1, (summiert.get(kost1) ?? 0) + betrag);
+    }
+    const gesamt = new Map(nachKost1(1_900, gewichte).map(({ kost1, betrag }) => [kost1, betrag]));
+    expect(summiert).toEqual(gesamt);
+    expect([...summiert.values()].reduce((s, b) => s + b, 0)).toBe(1_900);
+  });
+
+  it("jeder Zuwachs hat genau die Summe der Zahlung", () => {
+    expect(summe(kost1Zuwachs(gewichte, 400, 1_330))).toBe(930);
   });
 });
 

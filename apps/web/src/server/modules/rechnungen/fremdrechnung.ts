@@ -22,7 +22,7 @@ import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { TREATMENTS_OF_CATEGORY } from "./fremdrechnung-kategorien.ts";
-import { proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
+import { behandlungNachAngaben, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
@@ -296,9 +296,11 @@ export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mim
 
 /** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
 export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
-  const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
-  const ohneFaelligkeit = read !== null && read !== "unlesbar" && !read.invoice.dueDate;
-  return mitAngaben(await proposalOfFile(read, startInHaben), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
+  const gueltig = (angaben && foreignInvoiceAngabenSchema.safeParse(angaben).data) || null;
+  const invoice = read && read !== "unlesbar" ? read.invoice : null;
+  const datei = await proposalOfFile(read, startInHaben);
+  const taxTreatment = invoice ? await behandlungNachAngaben(invoice, datei, gueltig) : datei.taxTreatment;
+  return mitAngaben({ ...datei, taxTreatment }, gueltig, { ohneFaelligkeit: invoice !== null && !invoice.dueDate });
 }
 
 async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
