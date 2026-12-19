@@ -84,7 +84,7 @@ Der Schalter „Verbindlichkeiten zum Skonto-Termin“ oben ist ab Werk aus und 
 Für jeden noch nicht abgegebenen Zeitraum nimmt Haben die Werte, die seine Voranmeldung heute hätte, plus die Steuer der erwarteten Posten, die im Zeitraum entsteht:
 
 - Umsatzsteuer offener und wiederkehrender Rechnungen, bei Istversteuerung am erwarteten Zahlungseingang, bei Sollversteuerung im Monat der Leistung,
-- Umsatzsteuer der Abschläge am erwarteten Zahltag; bei Sollversteuerung nur, solange er vor dem Ende der Leistung liegt (Anzahlung, § 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG), sonst im Monat der Leistung, bei einem Entwurf über eine Teilleistung an ihrem Ende,
+- Umsatzsteuer der Abschläge am erwarteten Zahltag; bei Sollversteuerung nur, solange er vor dem Ende der Leistung liegt (Anzahlung, § 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG), sonst im Monat der Leistung, bei einem Entwurf über eine Teilleistung an ihrem Ende; ist dieser Zeitraum schon abgegeben, im nächsten offenen,
 - abziehbare Vorsteuer aus Dauerbelegen,
 - die Minderung der Vorsteuer durch Skonto.
 
