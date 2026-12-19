@@ -357,10 +357,10 @@ Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. 
 
 ### Aktivieren und pausieren
 
-Ein Dienst, der selbst Abos führt, schaltet seine Vorlagen mit dem Recht `rechnungen:vorlagen-aktivieren` ein und aus, statt dass du jede in Haben öffnest. Das Recht ist keinem Token vorgegeben; ohne es bleibt alles wie oben.
+Ein Dienst, der selbst Abos führt, schaltet Vorlagen mit dem Recht `rechnungen:vorlagen-aktivieren` ein und aus, statt dass du jede in Haben öffnest. Das Recht gilt für alle Vorlagen, auch für die in Haben angelegten oder pausierten, und ist keinem Token vorgegeben; ohne es bleibt alles wie oben.
 
 > [!WARNING]
-> Aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, mit `mode: "festschreiben"` samt Nummer und Buchung. Gib das Recht nur einem Dienst, dessen Vorlagen du nicht einzeln prüfen willst.
+> Aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, mit `mode: "festschreiben"` samt Nummer und Buchung. Gib das Recht nur einem Dienst, dem du alle Vorlagen anvertraust, ohne sie einzeln zu prüfen.
 
 `POST /rechnungen/wiederkehrend/{id}/aktivieren` aktiviert die Vorlage und legt fest, was [am Termin](rechnungen.md#wiederkehrende-rechnungen) passiert:
 
@@ -374,7 +374,7 @@ Ein Dienst, der selbst Abos führt, schaltet seine Vorlagen mit dem Recht `rechn
 - **Verpasste Termine:** Liegt `nextDate` in der Vergangenheit, holt der nächste Lauf jeden verpassten Termin nach. Setze `nextDate` vorher mit `PATCH`, wenn das nicht gewollt ist.
 - **Ablauf wechseln:** An einer aktiven Vorlage ändert der Aufruf nur `mode` und `sendByMail`.
 - **Abgelehnt mit `422`**, die Vorlage bleibt unverändert: das Enddatum liegt vor dem nächsten Termin, `sendByMail` ohne `mode: "festschreiben"`, ohne [E-Mail-Zugang](einrichtung-email.md) oder ohne E-Mail-Adresse am Kontakt, oder bei Lastschrift kein Mandat, das am Einzugstag des nächsten Termins gilt.
-- **Fehler im Lauf** stehen wie bisher an der Vorlage in `lastError`; Aktivieren löscht den alten.
+- **Fehler im Lauf** stehen an der Vorlage in `lastError`; Aktivieren löscht den alten.
 
 `POST /rechnungen/wiederkehrend/{id}/pausieren` (ohne Body) hält die Vorlage an; Termin und Ablauf bleiben stehen. Beide Aufrufe antworten mit der Vorlage wie `GET` und lassen sich gefahrlos wiederholen.
 
@@ -384,7 +384,7 @@ Ein Abo ändern oder beenden:
 2. `PATCH` mit den neuen Positionen oder einem Enddatum (`endDate`): Danach entstehen keine Rechnungen mehr.
 3. `POST …/aktivieren` mit `{}`. Soll sofort Schluss sein, bleibt die Vorlage pausiert.
 
-Im Änderungsprotokoll steht jeder dieser Aufrufe mit dem Token als Akteur. Die Rechnungen selbst legt der Lauf an und schreibt sie fest wie bei einer in Haben aktivierten Vorlage.
+Im Änderungsprotokoll steht jeder Aufruf, der etwas ändert, mit dem Token als Akteur. Die Rechnungen selbst legt der Lauf an und schreibt sie fest wie bei einer in Haben aktivierten Vorlage.
 
 ## Angebote
 
