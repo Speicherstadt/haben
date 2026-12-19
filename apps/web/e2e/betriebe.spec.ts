@@ -353,7 +353,7 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   const zahlungen = jahr.getByRole("button", { name: /Zahlung von Hauptbetrieb/ });
   await zahlungen.click();
   const zahlungenDialog = page.getByRole("dialog", { name: new RegExp(`^Zahlungen ans Finanzamt von Hauptbetrieb · ${currentYear()}`) });
-  await expect(zahlungenDialog.getByRole("row", { name: /Ohne Bezug zu einer Voranmeldung.*50,00 €.*50,00 €/ })).toBeVisible();
+  await expect(zahlungenDialog.getByRole("row", { name: /Ohne Bezug auf eine Voranmeldung.*50,00 €.*50,00 €/ })).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(zahlungenDialog).toBeHidden();

@@ -327,6 +327,11 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     const r = await ergebnis(2026);
     expect(zeile(r, "Beratung")).toEqual({ gezahlt: 623.45, erstattet: 0 });
     expect(zeile(r, "Photovoltaik")).toEqual({ gezahlt: 0, erstattet: 0 });
+    // Der Dialog der Beratung zeigt die Zahlung (123,45 €) und den Rest (500 €); zusammen ergeben sie die Zeile
+    const beratung = r.betriebe.find((b) => b.name === "Beratung")!;
+    expect(beratung.rest).toBe(50_000);
+    expect(beratung.zahlungen.reduce((s, z) => s + z.anteil, 0) + beratung.rest).toBe(62_345);
+    expect(r.betriebe.find((b) => b.name === "Photovoltaik")!.rest).toBe(0);
     expect(r.saldo).toBe(62_345);
     expect(summe(r)).toBe(await euerSaldo(2026));
   });

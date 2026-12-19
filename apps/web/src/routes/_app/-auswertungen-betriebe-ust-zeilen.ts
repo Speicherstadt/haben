@@ -32,3 +32,20 @@ export const zahlungsSpalten = (zeilen: { erstattet: number; gezahlt: number }) 
   gezahlt: `An das Finanzamt gezahlt (Zeile ${zeilen.gezahlt})`,
   erstattet: `Erstattet (Zeile ${zeilen.erstattet})`,
 });
+
+export const OHNE_BEZUG = "Ohne Bezug auf eine Voranmeldung";
+export const REST = "Rest (Buchungen ohne Zuordnung, Abweichung gegen die gemeinsame Anlage EÜR)";
+
+/**
+ * Zeilen des Dialogs eines Betriebs: seine Zahlungen und, beim Betrieb für Buchungen ohne KOST1, der Rest, der in seiner Zeile mitzählt.
+ * Die Anteile ergeben so gezahlt minus erstattet der Zeile.
+ */
+export function dialogZeilen(
+  zahlungen: readonly { id: string; datum: string; konto: string | null; betrag: number; anteil: number }[],
+  rest: number,
+): { id: string; datum: string | null; konto: string; betrag: number | null; anteil: number }[] {
+  return [
+    ...zahlungen.map((z) => ({ ...z, konto: z.konto ?? OHNE_BEZUG })),
+    ...(rest === 0 ? [] : [{ id: "rest", datum: null, konto: REST, betrag: null, anteil: rest }]),
+  ];
+}

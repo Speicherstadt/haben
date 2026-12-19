@@ -8,7 +8,7 @@ import { formatDate } from "../../lib/format.ts";
 import { KALENDERJAHR } from "../../lib/jahre.ts";
 import type { getBetriebeUstZahlungen } from "../../server/functions/reports.ts";
 import { UstKopf } from "./-auswertungen-betriebe-ust.tsx";
-import { zahlungsSpalten } from "./-auswertungen-betriebe-ust-zeilen.ts";
+import { dialogZeilen, zahlungsSpalten } from "./-auswertungen-betriebe-ust-zeilen.ts";
 
 type Jahr = NonNullable<Awaited<ReturnType<typeof getBetriebeUstZahlungen>>>;
 type Betrieb = Jahr["betriebe"][number];
@@ -30,9 +30,9 @@ export function BetriebeUstJahrAnsicht({ data, jahr }: { data: Jahr; jahr: numbe
         <div className="titel-mit-erklaerung">
           <h2 id="betriebe-ust-jahr">Umsatzsteuer je Betrieb · {data.year}</h2>
           <Erklaerung name="Wie die Zahlungen ans Finanzamt auf die Betriebe kommen">
-            Eine Zahlung zu einer Voranmeldung trägt je Betrieb seine gebuchte Zahllast im Zeitraum, abzüglich dessen, was ihm dafür schon zugeordnet ist. Ist
-            der Anteil negativ, ist er eine Erstattung, auch wenn insgesamt gezahlt wird. Das Jahr zählt wie in der Anlage EÜR (Vorauszahlungen bis zum 10.
-            Januar im Vorjahr).
+            Eine Zahlung zu einer Voranmeldung trägt je Betrieb seine gebuchte Zahllast im Zeitraum, abzüglich dessen, was ihm dafür schon zugeordnet ist. Der
+            Betrieb für Buchungen ohne KOST1 trägt den Rest, auch wenn die Zahllast heute von Kz 83 abweicht. Ist der Anteil negativ, ist er eine Erstattung,
+            auch wenn insgesamt gezahlt wird. Das Jahr zählt wie in der gemeinsamen Anlage EÜR, auch bei Vorauszahlungen zum Jahreswechsel.
           </Erklaerung>
         </div>
         <p className="muted small intro-absatz">
@@ -112,11 +112,12 @@ export function BetriebeUstJahrAnsicht({ data, jahr }: { data: Jahr; jahr: numbe
 /** „n Zahlungen“ in der Zeile, die Liste im Dialog */
 function Zahlungen({ betrieb: b, jahr }: { betrieb: Betrieb; jahr: number }) {
   const [offen, setOffen] = useState(false);
-  if (b.zahlungen.length === 0) return null;
+  const zeilen = dialogZeilen(b.zahlungen, b.rest);
+  if (zeilen.length === 0) return null;
   return (
     <>
       <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
-        {b.zahlungen.length === 1 ? "1 Zahlung" : `${b.zahlungen.length} Zahlungen`}
+        {b.zahlungen.length === 0 ? "Rest" : b.zahlungen.length === 1 ? "1 Zahlung" : `${b.zahlungen.length} Zahlungen`}
         <span className="visually-hidden"> von {b.name}</span>
       </button>
       <FormDialog open={offen} title={`Zahlungen ans Finanzamt von ${b.name} · ${jahr}`} onClose={() => setOffen(false)}>
@@ -138,12 +139,12 @@ function Zahlungen({ betrieb: b, jahr }: { betrieb: Betrieb; jahr: number }) {
               </tr>
             </thead>
             <tbody>
-              {b.zahlungen.map((z) => (
+              {zeilen.map((z) => (
                 <tr key={z.id}>
-                  <td data-label="Datum">{formatDate(z.datum)}</td>
-                  <th scope="row">{z.konto ?? "Ohne Bezug zu einer Voranmeldung"}</th>
+                  <td data-label="Datum">{z.datum && formatDate(z.datum)}</td>
+                  <th scope="row">{z.konto}</th>
                   <td className="num" data-label="Zahlung">
-                    {formatEuro(z.betrag)}
+                    {z.betrag !== null && formatEuro(z.betrag)}
                   </td>
                   <td className="num" data-label="Anteil">
                     {formatEuro(z.anteil)}

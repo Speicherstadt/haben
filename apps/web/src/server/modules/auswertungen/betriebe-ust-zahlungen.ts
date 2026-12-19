@@ -30,10 +30,12 @@ import { euerForYear } from "./reports.ts";
  * DATEV-Export bleiben unverändert. Die Aufteilung ist eine Vorgabe von Haben, mit der Steuerberatung abzustimmen.
  *
  * Ein Konto ist der Zeitraum einer Voranmeldung (a), die Sondervorauszahlung eines Jahres (b) oder der Abschluss eines Jahres (c). Das
- * Jahr in der EÜR bestimmt der Buchungstag im Journal mit der Verschiebung der Vorauszahlungen im Januar (euerVerschiebung). Was die Konten
- * nicht erklären (übernommene Buchungen, Zahlungen ohne Bezug), trägt der Rückfall-Betrieb als Rest gegen die gemeinsame EÜR.
- * Stufe 3 liest die Zeilen 18 und 59 je Betrieb von hier, nicht aus den Kostenanteilen. Die Zeilen der Zinsen (57) und Zuschläge (61)
- * brauchen je Betrieb dieselbe Aufteilung, weil der Aufteilungssatz der Anleitung direkt nach ihnen steht (Vordruck 2026).
+ * Jahr in der EÜR bestimmt der Buchungstag im Journal mit der Verschiebung der Vorauszahlungen im Januar (euerVerschiebung). Zahlungen
+ * ohne Konto (ohne Bezug und ohne genauen Treffer) trägt der Rückfall-Betrieb ganz, was keine Zuordnung erklärt (übernommene Buchungen)
+ * als Rest gegen die gemeinsame EÜR.
+ * Stufe 3 liest die Zeilen der erstatteten und gezahlten Umsatzsteuer (euerUstZeilen) je Betrieb von hier, nicht aus den
+ * Kostenanteilen. Die Zeilen der Zinsen (57) und Zuschläge (61) brauchen je Betrieb dieselbe Aufteilung, weil der Aufteilungssatz
+ * der Anleitung direkt nach ihnen steht (Vordruck 2026).
  */
 
 export interface UstZahlungZeile {
@@ -56,6 +58,8 @@ export interface BetriebeUstZahlungenBetrieb {
   gezahlt: Cents;
   erstattet: Cents;
   zahlungen: UstZahlungZeile[];
+  /** Was in der Zeile des Rückfall-Betriebs über die Zahlungen hinaus mitzählt (Buchungen ohne Zuordnung, Abweichung gegen die gemeinsame EÜR); gezahlt positiv, sonst erstattet; bei den anderen 0 */
+  rest: Cents;
 }
 
 export interface BetriebeUstZahlungen {
@@ -291,6 +295,7 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
         isFallback: b.isFallback,
         zahllast: eigene.get(b.id) ?? 0,
         ...mitRest,
+        rest: b.isFallback ? rest : 0,
         zahlungen: imJahr
           .flatMap((z) => {
             const betrag = anteile.get(z.id)?.get(b.id) ?? 0;
