@@ -1,9 +1,9 @@
 import { and, desc, eq, isNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
-import { generatedPdf } from "../../erzeugtes-pdf.ts";
 import { addInvoiceAttachment } from "./attachments.ts";
 import { cancellationsAndReplacements } from "./delivery-notes-list.ts";
+import { deliveryNoteFile } from "./delivery-notes-read.ts";
 import { InvoiceError } from "./invoice-error.ts";
 
 /*
@@ -60,16 +60,7 @@ export async function attachDeliveryNoteToInvoice(
   deliveryNoteId: string,
   basis?: string,
 ): Promise<{ id: string; duplicate: boolean; version?: string | null; number: string; filename: string }> {
-  const [note] = await db
-    .select({
-      number: finals.number,
-      contactId: finals.contactId,
-      pdf: finals.pdf,
-      pdfSha256: finals.pdfSha256,
-      language: sql<string>`${finals.document} ->> 'language'`,
-    })
-    .from(finals)
-    .where(eq(finals.id, deliveryNoteId));
+  const [note] = await db.select({ number: finals.number, contactId: finals.contactId }).from(finals).where(eq(finals.id, deliveryNoteId));
   if (!note) throw new InvoiceError("Lieferschein nicht gefunden. Anhängen lassen sich nur festgeschriebene Lieferscheine.");
   // Gegen den gespeicherten Kunden der Rechnung, nicht nur über die Liste: ein fremder Lieferschein gehört nicht an sie
   const [invoice] = await db.select({ contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
@@ -80,9 +71,8 @@ export async function attachDeliveryNoteToInvoice(
   if (cancelled(deliveryNoteId)) throw new InvoiceError(`Lieferschein ${note.number} ist storniert.`);
   const successor = replacedBy(deliveryNoteId);
   if (successor) throw new InvoiceError(`Lieferschein ${note.number} ist durch ${successor.number} ersetzt.`);
-  // Derselbe Dateiname wie beim Herunterladen (deliveryNoteFile)
-  const filename = `${note.language === "en" ? "Delivery-note" : "Lieferschein"}-${note.number}.pdf`;
-  const bytes = (await generatedPdf(note.pdf, note.pdfSha256))!;
+  // PDF und Dateiname wie beim Herunterladen; note ist festgeschrieben, also nie das Bild eines Entwurfs
+  const { pdf: bytes, filename } = await deliveryNoteFile(deliveryNoteId);
   const added = await addInvoiceAttachment(actor, invoiceId, { bytes, filename }, basis);
   return { ...added, number: note.number, filename };
 }
