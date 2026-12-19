@@ -1,11 +1,11 @@
-import { formatEuro, MONTHS, type SphaerenGruppe } from "@haben/core";
+import { formatEuro, type SphaerenGruppe } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Field } from "../../components/Field.tsx";
 import { BuchungLink } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { JahrAuswahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { naheJahre } from "../../lib/jahre.ts";
+import { laufendesJahr, monateImJahr, naheJahre } from "../../lib/jahre.ts";
 
 /** Suchparameter von /auswertungen für die Berichte je KOST1-Gruppe (Sphären #497, Betriebe #484) */
 export type Kost1Suche = {
@@ -53,6 +53,7 @@ export function Kost1Ansicht<G extends string>({
   data,
   texte,
   jahr,
+  beginnMonat,
   monat,
   gruppe,
   seite,
@@ -61,6 +62,7 @@ export function Kost1Ansicht<G extends string>({
   data: Kost1Bericht;
   texte: Kost1Texte;
   jahr: number;
+  beginnMonat: number;
   monat?: number;
   gruppe?: G;
   seite: number;
@@ -80,7 +82,8 @@ export function Kost1Ansicht<G extends string>({
         <div className="actions">
           <JahrAuswahl
             jahr={jahr}
-            jahre={naheJahre(jahr)}
+            jahre={naheJahre(jahr, laufendesJahr(beginnMonat))}
+            beginnMonat={beginnMonat}
             onWahl={(neu) => void navigate({ to: "/auswertungen", search: suche({ jahr: neu, monat, gruppe }) })}
           />
           <Field label="Zeitraum" hideLabel>
@@ -91,9 +94,9 @@ export function Kost1Ansicht<G extends string>({
                 onChange={(e) => void navigate({ to: "/auswertungen", search: suche({ jahr, monat: Number(e.target.value) || undefined, gruppe }) })}
               >
                 <option value="">Gesamtes Jahr</option>
-                {MONTHS.map((name, i) => (
-                  <option key={name} value={i + 1}>
-                    {name}
+                {monateImJahr(jahr, beginnMonat).map((m) => (
+                  <option key={m.index} value={m.index + 1}>
+                    {m.name}
                   </option>
                 ))}
               </select>

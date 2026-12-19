@@ -49,4 +49,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 26: Schalter „Zahlungsverhalten einrechnen“ in der Liquiditätsvorschau (#2759). Eine ältere Datei hat keinen; die Firma
 // bekommt die Vorgabe „an“ (firmaErgaenzen in stammdaten/uebernahme.ts).
 // 27: Briefpapier kann als geprüftes PDF vorliegen; ältere Instanzen kennen nur PNG und JPEG.
-export const SETTINGS_EXPORT_VERSION = 27;
+// 28: Beginn des Wirtschaftsjahres in den Firmendaten (#2881). Eine ältere Datei hat keinen; die Firma behält ihren, in einer
+// neuen Instanz also Januar (companySchema in stammdaten/company.ts, wirtschaftsjahrBeginnNach in auswertungen/settings-guard.ts).
+export const SETTINGS_EXPORT_VERSION = 28;
