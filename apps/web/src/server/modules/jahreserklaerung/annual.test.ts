@@ -31,7 +31,8 @@ const row = (date: string, party: string, purpose: string, amount: string) => [
 const TODAY = "2026-10-02";
 
 describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
-  let annual: typeof import("./annual.ts");
+  let annual: typeof import("./index.ts");
+  let erklaerungXml: typeof import("./erklaerung-xml.ts");
   let ustErklaerung: typeof import("./ust-erklaerung.ts");
   let euerHinweise: typeof import("./euer-hinweise.ts");
   let erklaerungHinweise: typeof import("./erklaerung-hinweise.ts");
@@ -50,7 +51,8 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    annual = await import("./annual.ts");
+    annual = await import("./index.ts");
+    erklaerungXml = await import("./erklaerung-xml.ts");
     ustErklaerung = await import("./ust-erklaerung.ts");
     euerHinweise = await import("./euer-hinweise.ts");
     erklaerungHinweise = await import("./erklaerung-hinweise.ts");
@@ -793,7 +795,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(euer.ausgaben).not.toBe(elster.euerTotals(euer.figures).ausgaben);
 
     // Und die Übermittlung trägt den verbliebenen März, nicht die gebuchten 132 € und nicht 0
-    const { xml } = await annual.annualXml("euer", 2025, { company: await loadCompany(), data: euer }, true, "00000");
+    const { xml } = await erklaerungXml.annualXml("euer", 2025, { company: await loadCompany(), data: euer }, true, "00000");
     expect(xml).toMatch(/<Tagespauschale_1>\s*<E6006405>60,00<\/E6006405>/);
     expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>630,00<\/E6003101>/);
   });
@@ -832,7 +834,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
       expect(issues.map((i) => i.tone)).toEqual(["hinweis"]);
       expect(issues[0]?.text).toContain("Prüfe, ob sich die Zeiträume decken");
 
-      const { xml } = await annual.annualXml("euer", 2025, { company, data: euer }, true, "00000");
+      const { xml } = await erklaerungXml.annualXml("euer", 2025, { company, data: euer }, true, "00000");
       expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>300,00<\/E6003101>/);
       expect(xml).toMatch(/<Tagespauschale_1>\s*<E6006405>60,00<\/E6006405>/);
     },
