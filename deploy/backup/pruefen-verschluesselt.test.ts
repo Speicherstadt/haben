@@ -49,7 +49,8 @@ const dateien = (s: Stand) =>
     .filter((eintrag) => eintrag.isFile())
     .map((eintrag) => join(eintrag.parentPath, eintrag.name).slice(join(s.snapshot, "belege").length + 1));
 
-describe.skipIf(!testDatabaseUrl)("Test-Restore mit verschlüsselten Belegdateien (Postgres)", () => {
+// Jeder Test startet das Prüfskript, das eine Wegwerf-Datenbank anlegt und den Dump einspielt: 2 bis 4 s, unter Last in der CI über 5 s.
+describe.skipIf(!testDatabaseUrl)("Test-Restore mit verschlüsselten Belegdateien (Postgres)", { timeout: 30_000 }, () => {
   it("entschlüsselt die Stichprobe mit STORAGE_ENCRYPTION_KEY und prüft ihre Prüfsumme", async () => {
     const s = await standMitBelegen(SCHLUESSEL);
     expect(dateien(s).every((pfad) => pfad.startsWith("enc/"))).toBe(true);

@@ -1561,6 +1561,8 @@ export const betriebe = pgTable(
     /** null nur, weil company.einkunftsart es auch sein kann; neue Betriebe tragen sie immer */
     einkunftsart: text("einkunftsart", { enum: EINKUNFTSART_KEYS }),
     isFallback: boolean("is_fallback").notNull().default(false),
+    /** Vorsteuerabzug des Betriebs (§ 15 Abs. 2 und 4 UStG): null wie die Firmendaten, true ohne, false mit Abzug */
+    ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -3414,6 +3416,12 @@ export const documentSplits = pgTable(
      * allocationSchema (core); der CHECK kennt die Arten. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */
     allocation: jsonb("allocation").$type<Allocation>(),
+    /**
+     * § 15 Abs. 4 UStG, bei mehreren Betrieben (#484): beim Buchen an jeder betrieblichen Position festgehalten. Hat ein Satz
+     * Positionen mit und ohne Abzug, steht der Abzug nur hier; `document_amounts.vorsteuer_anteil` bleibt dann leer. Ohne
+     * Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    vorsteuerAnteil: smallint("vorsteuer_anteil").$type<BasisPoints>(),
   },
   (t) => [
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
@@ -3423,6 +3431,7 @@ export const documentSplits = pgTable(
       "document_splits_parent_id_entnahme",
       sql`${t.parentId} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.parentId} <> ${t.id})`,
     ),
+    check("document_splits_vorsteuer_anteil_range", sql`${t.vorsteuerAnteil} between 0 and 10000`),
     check(
       "document_splits_allocation_entnahme",
       sql`${t.allocation} is null or coalesce(${t.category} = 'privatentnahme' and ${t.allocation} ->> 'kind' = 'area' and jsonb_typeof(${t.allocation} -> 'business') = 'number' and jsonb_typeof(${t.allocation} -> 'total') = 'number', false)`,
