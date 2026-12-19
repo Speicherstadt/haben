@@ -269,8 +269,8 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
   for (const jahr of new Set(imJahr.flatMap((z) => (z.konto ? [z.konto.jahr] : [])))) {
     for (const [id, a] of await anteileDesJahres(r, alle, jahr)) anteile.set(id, a);
   }
-  // Ohne Konto trägt der Rückfall-Betrieb die ganze Zahlung
-  for (const z of imJahr) if (!anteile.has(z.id)) anteile.set(z.id, new Map([[rueckfall, z.z]]));
+  // Ohne Konto trägt der Rückfall-Betrieb die ganze Zahlung; auch eine Aufhebung im Folgejahr findet so den Anteil ihres Originals
+  for (const z of alle) if (!anteile.has(z.id)) anteile.set(z.id, new Map([[rueckfall, z.z]]));
 
   const zeilen = ustZeilenJeBetrieb(imJahr, anteile);
   const euer = await euerForYear(year, q);
