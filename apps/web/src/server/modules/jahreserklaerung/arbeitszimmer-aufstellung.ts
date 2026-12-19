@@ -276,10 +276,24 @@ export interface ArbeitszimmerAufstellungDatei {
   filename: string;
 }
 
+/**
+ * Der Betrieb auf dem Blatt: der Firmenname; fehlt er, der Name der steuerpflichtigen Person aus „Persönliche Angaben“
+ * (`vorname name`, #3518 Nachtrag). Erst wenn beides fehlt, bleibt der Wert leer und die Vorlage setzt den Hinweis.
+ */
+function betriebAusStammdaten(firma: Awaited<ReturnType<typeof loadCompany>>): string {
+  const firmenname = firma.name.trim();
+  if (firmenname !== "") return firmenname;
+  const person = firma.taxpayer.a;
+  return [person?.vorname, person?.name]
+    .map((teil) => teil?.trim() ?? "")
+    .filter((teil) => teil !== "")
+    .join(" ");
+}
+
 /** Die Aufstellung als PDF/A-3b; `stand` ist das Datum der Fußzeile und des Zeitstempels */
 export async function arbeitszimmerAufstellungDatei(year: number, stand: string, q: Db | Tx = db): Promise<ArbeitszimmerAufstellungDatei | null> {
   const aufstellung = await arbeitszimmerAufstellungJahr(year, q);
   if (!aufstellung) return null;
   const firma = await loadCompany(q);
-  return { pdf: buildArbeitszimmerAufstellungPdf(aufstellung, firma.name, stand), filename: `Jahresaufstellung-Arbeitszimmer-${year}.pdf` };
+  return { pdf: buildArbeitszimmerAufstellungPdf(aufstellung, betriebAusStammdaten(firma), stand), filename: `Jahresaufstellung-Arbeitszimmer-${year}.pdf` };
 }

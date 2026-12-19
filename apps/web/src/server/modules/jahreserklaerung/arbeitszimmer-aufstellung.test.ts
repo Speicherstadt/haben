@@ -368,7 +368,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2024)).toBe(false);
   });
 
-  // #3518: Ohne Firmenname in den Stammdaten bleibt „Betrieb:“ nicht leer, sondern nennt den Grund
+  // #3518: Ohne Firmenname in den Stammdaten bleibt „Betrieb:“ nicht leer, sondern nennt den Grund — aber erst, wenn
+  // auch unter „Persönliche Angaben“ (`taxpayer.a`) kein Name steht
   it("setzt bei leerem Firmennamen in den Stammdaten den Betrieb-Hinweis ins PDF", async () => {
     await sql`update company set name = '' where id = 1`;
     await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
@@ -376,6 +377,30 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const flach = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(flach).toContain("Betrieb: kein Firmenname in den Stammdaten hinterlegt");
     expect(flach).not.toContain("Betrieb: Betrieb:");
+  });
+
+  // #3518 Nachtrag: Einzelunternehmer — fehlt `company.name`, ist der Betrieb der Name der steuerpflichtigen Person
+  it("bildet den Betrieb aus dem Namen der steuerpflichtigen Person, wenn der Firmenname fehlt", async () => {
+    await sql`update company set name = '', taxpayer = ${JSON.stringify({ a: { idnr: "86095742719", anrede: "Herrn", vorname: "Vorname", name: "Name", geburtsdatum: "1985-04-12" } })}::jsonb where id = 1`;
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const flach = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(flach).toContain("Betrieb: Vorname Name");
+    expect(flach).not.toContain("kein Firmenname in den Stammdaten hinterlegt");
+    // Leere Einzelwerte werden übersprungen und die Teile getrimmt
+    await sql`update company set taxpayer = ${JSON.stringify({ a: { idnr: "86095742719", anrede: "Herrn", vorname: "  Vorname  ", name: "   ", geburtsdatum: "1985-04-12" } })}::jsonb where id = 1`;
+    const nurVorname = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const nurFlach = pdfText(nurVorname.pdf).replace(/\s+/g, " ");
+    expect(nurFlach).toMatch(/Betrieb: Vorname(?! Name)/);
+  });
+
+  it("lässt den Firmennamen vor dem Namen der steuerpflichtigen Person den Vortritt", async () => {
+    await sql`update company set taxpayer = ${JSON.stringify({ a: { idnr: "86095742719", anrede: "Herrn", vorname: "Vorname", name: "Name", geburtsdatum: "1985-04-12" } })}::jsonb where id = 1`;
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const flach = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(flach).toContain("Betrieb: Testfirma");
+    expect(flach).not.toContain("Vorname Name");
   });
 
   it("nimmt eine Buchung am 31.12. ins Jahr und eine am 01.01. des Folgejahres nicht", async () => {
