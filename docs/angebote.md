@@ -171,7 +171,7 @@ Nummer, Vorschau, Entwurf löschen, Festschreiben, Stornieren und Korrigieren si
 
 Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst, dann die festgeschriebenen absteigend nach Nummer, jeder mit Kunde, Lieferdatum, Bezug (Auftragsbestätigung oder Rechnung) und Status. Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
 
-Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auftragsbestätigung oder Rechnung, Bestell- und Auftragsnummer (beim Lieferschein ohne Bezug entfallen diese drei), der [Lieferanschrift](rechnungen.md#lieferanschrift) und einem Feld für die Empfangsbestätigung; eine Korrektur nennt dort zusätzlich den ersetzten Lieferschein. Lieferscheine buchen nichts.
+Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auftragsbestätigung oder Rechnung, Bestell- und Auftragsnummer (beim Lieferschein ohne Bezug entfallen diese drei), der [Lieferanschrift](rechnungen.md#lieferanschrift) und einem Feld für die Empfangsbestätigung; eine Korrektur nennt dort zusätzlich den ersetzten Lieferschein. Lieferscheine buchen nichts. An eine Rechnung an denselben Kunden hängst du sein PDF im Entwurf mit [Lieferschein anhängen](rechnungen.md#zusätzliche-anhänge).
 
 ### Rechnungen zur Auftragsbestätigung
 

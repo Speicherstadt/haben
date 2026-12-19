@@ -25,6 +25,11 @@ concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
+# Hängt eine Verbindung zur npm-Registry, wartete bun install bis zum Neuversuch sechs Minuten (in etwa jedem
+# zehnten Lauf in irgendeinem Job); so nach 30 Sekunden ohne Daten. Gilt nur für Leerlauf, nicht für langsame Downloads
+env:
+  BUN_CONFIG_HTTP_IDLE_TIMEOUT: 30
+
 jobs:
   # Stellt fest, ob ein Pull Request nur Markdown, docs/ oder LICENSE ändert. Ein Job, der per if übersprungen wird,
   # zählt für die Regeln auf main als Erfolg, auch wenn er nur wegen eines fehlgeschlagenen needs-Jobs ausfällt. Darum
@@ -97,7 +102,7 @@ jobs:
             echo "bild=$bild" >> "$GITHUB_OUTPUT"
             if grep -Eq "^apps/firmenportal/|^apps/web/src/routes/(sso|login|setup|oauth|einladung)(/|\.)|^apps/web/src/routes/api/(auth|kennzeichen)(/|\.)|^apps/web/src/routes/_app\.tsx$|^apps/web/src/routes/_app/einstellungen\.tsx$|^apps/web/src/server/(auth|oidc|sso|anmeldung|rollen|env\.ts$|middleware\.ts$)|^apps/web/src/server/functions/(setup|zugang)\.ts$|^apps/web/src/server/db/(auth-schema|local-owner|sso-)|^apps/web/src/components/(Sso|FirmaWechsler)|^apps/web/src/lib/sso-|^apps/web/src/start\.ts$|^apps/web/e2e/(sso-|oidc-|durchlaeufe\.ts$)|^apps/web/playwright\.sso-only\.config\.ts$|^packages/core/src/firmen\.ts$|$always" <<< "$changed"; then sso=true; else sso=false; fi
             echo "sso=$sso" >> "$GITHUB_OUTPUT"
-            if grep -Eq "^apps/web/src/components/(OptionSheet|OptionList|SheetGrip|Combobox|Select)|^apps/web/src/lib/(use-swipe-to-close|sheet-inset|use-top-layer)|^apps/web/src/styles\.css$|^apps/web/e2e/(auswahl-blatt\.spec\.ts|durchlaeufe\.ts|abzug(\.setup)?\.ts)$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
+            if grep -Eq "^apps/web/src/components/(OptionSheet|OptionList|SheetGrip|Combobox|Select)|^apps/web/src/lib/(use-swipe-to-close|sheet-inset|use-top-layer)|^apps/web/src/styles\.css$|^apps/web/e2e/(auswahl-blatt\.spec\.ts|durchlaeufe\.ts|grundbestand\.setup\.ts|grundbestand/[^/]+\.ts)$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
             echo "webkit=$webkit" >> "$GITHUB_OUTPUT"
           fi
         # Als Umgebung statt ${{ }} im Skript, damit scripts/ci/doku-filter.test.ts den Block unverändert ausführen kann
