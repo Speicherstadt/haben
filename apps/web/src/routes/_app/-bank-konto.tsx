@@ -47,10 +47,13 @@ export function NameUndZweckDialog({
   const [marketplace, setMarketplace] = useState(account.marketplace ?? "");
   const [bankLedgerIndex, setBankLedgerIndex] = useState(account.bankLedgerIndex);
   const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>({});
+  const [autoZuordnung, setAutoZuordnung] = useState(account.autoZuordnung);
   const dienstleister = account.purpose === "zahlungsdienstleister";
   const anfangsbestand = useAnfangsbestand(account);
   // Ein Privatkonto zeigt keinen Stand; der Server lehnt ihn dort ab
   const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
+  // Ein Privatkonto bucht keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln für Zahlung und Gebühr
+  const mitAutomatik = !dienstleister && purpose !== "privat";
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
     name: name.trim() === "" ? "Trag einen Namen ein." : null,
@@ -72,6 +75,8 @@ export function NameUndZweckDialog({
           anfangsbestand: mitAnfangsbestand ? anfangsbestand.wert : undefined,
           defaultKost1Id: kostenwahl.kost1Id,
           defaultKost2Id: kostenwahl.kost2Id,
+          // Nur am Bankkonto; der Server schaltet sie am Privatkonto aus
+          autoZuordnung: mitAutomatik ? autoZuordnung : undefined,
         },
       });
       await router.invalidate();
@@ -147,6 +152,19 @@ export function NameUndZweckDialog({
           onChange={setKostenwahl}
         />
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} error={error} />}
+        {mitAutomatik && (
+          <div className="checkbox-hinted">
+            <label className="checkbox">
+              <input type="checkbox" checked={autoZuordnung} onChange={(e) => setAutoZuordnung(e.target.checked)} aria-describedby="auto-zuordnung-hinweis" />
+              <span>Eindeutige Zahlungseingänge automatisch zuordnen</span>
+            </label>
+            <span id="auto-zuordnung-hinweis" className="field-hint">
+              Haben bucht einen Eingang ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, die Rechnungsnummer im
+              Verwendungszweck steht und keine andere Rechnung in Frage kommt. Alles andere bleibt ein Vorschlag. Jede Zuordnung steht im Änderungsprotokoll und
+              lässt sich aufheben.
+            </span>
+          </div>
+        )}
         {!dienstleister && (
           <span className="small muted">
             Der Name ist nur Anzeige; Umsätze und Import über die IBAN bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen

@@ -100,6 +100,7 @@ export function ZuordnungenListe({
             <span className="small muted">
               {a.reversed ? "aufgehoben" : a.splitId ? `${a.amount < 0 ? "−" : "+"}${formatEuro(Math.abs(a.amount))}` : formatEuro(Math.abs(a.amount))}
               {a.splitId ? " · Teil einer Aufteilung" : ""}
+              {a.automatisch ? " · automatisch zugeordnet" : ""}
               {a.reassignsId && a.date && ` · neu zugeordnet zum ${formatDate(a.date)}`}
             </span>
             {a.buchungen.length > 0 && (

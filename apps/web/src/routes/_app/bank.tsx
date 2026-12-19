@@ -343,7 +343,9 @@ function UmsatzListe({
                   {tx.counterpartyName || "–"}
                 </span>
                 <span className="small muted ellipsis">
-                  {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.purpose].filter(Boolean).join(" · ")}
+                  {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.automatisch && "automatisch zugeordnet", tx.purpose]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
                 {tx.bestaetigung && <VorschlagText text={tx.bestaetigung.text} />}
               </div>
