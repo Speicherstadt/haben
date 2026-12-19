@@ -18,8 +18,9 @@ const REF = (id: string) => `#/components/schemas/${id}`;
 const DESCRIPTION = [
   "Allgemeine Schnittstelle von Haben für eigene Werkzeuge und Automationen. Sie liest und schreibt Kontakte,",
   "Rechnungs-, Angebots- und Lieferscheinentwürfe und Katalogartikel und legt Auftragsbestätigungen an. Eingangsbelege landen in Haben",
-  "als „Zu prüfen“. Sie bucht nichts, mit einer Ausnahme: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
-  "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch.",
+  "als „Zu prüfen“. Sie bucht nichts, außer mit zwei Rechten: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
+  "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch. Ein Token",
+  "mit rechnungen:vorlagen-aktivieren aktiviert Vorlagen für wiederkehrende Rechnungen; deren Rechnungen schreibt dann der Lauf fest.",
   "Storno, Korrektur und ELSTER bleiben ein Klick in Haben.",
   "",
   "Anmeldung mit einem API-Token aus Einstellungen › KI-Assistenten und API als `Authorization: Bearer hb_…`. Jeder",
@@ -130,7 +131,7 @@ function buildDocument() {
       {
         name: "Rechnungen",
         description:
-          "Alle Rechnungen lesen, festgeschriebene auch als PDF, Entwürfe anlegen, ändern und löschen, PDFs an Entwürfe anhängen, Entwürfe einer Quelle festschreiben und versenden",
+          "Alle Rechnungen lesen, festgeschriebene auch als PDF, Entwürfe anlegen, ändern und löschen, PDFs an Entwürfe anhängen, Entwürfe einer Quelle festschreiben und versenden, Vorlagen für wiederkehrende Rechnungen anlegen, ändern, aktivieren und pausieren",
       },
       {
         name: "Angebote",
