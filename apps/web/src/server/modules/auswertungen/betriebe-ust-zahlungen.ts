@@ -253,7 +253,7 @@ async function anteileDesJahres(r: Rechner, alle: Zahlung[], jahr: number): Prom
   if (art("c").length > 0) {
     const eigene = await r.jahresZahllast(jahr);
     const schon = (b: string) => [...art("a"), ...art("b")].reduce((s, z) => s + (anteile.get(z.id)?.get(b) ?? 0), 0);
-    // Eigene Jahressteuer minus alles, was dem Betrieb aus den Zeiträumen und der Sondervorauszahlung schon zugeordnet ist
+    // Eigene Zahllast des Jahres minus alles, was dem Betrieb aus den Zeiträumen und der Sondervorauszahlung schon zugeordnet ist
     const ziel = new Map(r.ohneRueckfall.map((b) => [b, (eigene.get(b) ?? 0) - schon(b)]));
     speichern(
       ereignisse(

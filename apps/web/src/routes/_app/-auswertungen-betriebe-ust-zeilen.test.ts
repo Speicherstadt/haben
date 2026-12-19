@@ -21,7 +21,7 @@ describe("Zahlungen ans Finanzamt je Betrieb, Jahresansicht (#484)", () => {
     expect(zahlungsSpalten(euerUstZeilen(2026))).toEqual({ gezahlt: "An das Finanzamt gezahlt (Zeile 59)", erstattet: "Erstattet (Zeile 18)" });
   });
 
-  it("zeigt beim Rückfall-Betrieb den Rest als eigene Zeile, sodass die Anteile des Dialogs seine Zeile ergeben", () => {
+  it("zeigt beim Rückfall-Betrieb die Buchungen ohne Zuordnung als eigene Zeile, sodass die Anteile des Dialogs seine Zeile ergeben", () => {
     const zahlungen = [{ id: "z1", datum: "2026-05-05", konto: null, betrag: 12_345, anteil: 12_345 }];
     const zeilen = dialogZeilen(zahlungen, 50_000);
     expect(zeilen.map((z) => [z.konto, z.betrag, z.anteil])).toEqual([
@@ -31,7 +31,7 @@ describe("Zahlungen ans Finanzamt je Betrieb, Jahresansicht (#484)", () => {
     expect(zeilen.reduce((s, z) => s + z.anteil, 0)).toBe(62_345);
   });
 
-  it("zeigt ohne Rest keine Zeile dafür, bei einem negativen Rest (Erstattung) mit Vorzeichen", () => {
+  it("zeigt ohne Buchungen ohne Zuordnung keine Zeile dafür, bei einem negativen Betrag (Erstattung) mit Vorzeichen", () => {
     const zahlungen = [{ id: "z1", datum: "2026-05-05", konto: "Mai 2026", betrag: 100, anteil: 100 }];
     expect(dialogZeilen(zahlungen, 0)).toHaveLength(1);
     expect(dialogZeilen([], -700).map((z) => z.anteil)).toEqual([-700]);

@@ -409,7 +409,7 @@ Für ein **Jahr** zeigt die Ansicht, wie sich die Zahlungen ans Finanzamt auf di
 - **Voranmeldung:** Jeder Betrieb trägt seine gebuchte Zahllast im Zeitraum, abzüglich dessen, was ihm für den Zeitraum schon zugeordnet ist. Weicht die Zahlung ab, etwa bei einer Teilzahlung, teilt Haben anteilig.
 - **Sondervorauszahlung:** Haben teilt sie nach den Anteilen des Vorjahres und rechnet sie im letzten Zeitraum mit denselben an.
 - **Abschluss:** Jeder Betrieb trägt seine Zahllast des Jahres abzüglich des schon Zugeordneten.
-- **Betrieb für Buchungen ohne KOST1:** Er trägt den Rest jeder Zahlung: die Rundung, die Abweichung der Kz 83 von der gebuchten Zahllast, Zahlungen ohne Bezug, die keine Voranmeldung genau treffen, Buchungen ohne Zuordnung wie übernommene und ohne Grundlage im Vorjahr die Sondervorauszahlung. Im Dialog seiner Zahlungen steht der Rest als eigene Zeile.
+- **Betrieb für Buchungen ohne KOST1:** Er trägt, was die anderen Betriebe an einer Zahlung nicht tragen: die Rundung, die Abweichung der Kz 83 von der gebuchten Zahllast, Zahlungen ohne Bezug, die keine Voranmeldung genau treffen, und ohne Grundlage im Vorjahr die Sondervorauszahlung. Dazu kommen Buchungen ohne Zuordnung wie übernommene; sie stehen im Dialog seiner Zahlungen als eigene Zeile.
 
 Haben teilt beim Lesen nach dem heutigen Journal. Buchst du später im Zeitraum, teilt Haben auch frühere Zahlungen neu, auch solche, die in einem früheren EÜR-Jahr zählen. Werte, die du schon in eine Anlage EÜR übernommen hast, können sich dadurch ändern.
 

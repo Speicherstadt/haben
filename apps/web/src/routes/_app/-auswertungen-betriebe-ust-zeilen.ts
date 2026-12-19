@@ -34,7 +34,7 @@ export const zahlungsSpalten = (zeilen: { erstattet: number; gezahlt: number }) 
 });
 
 export const OHNE_BEZUG = "Ohne Bezug auf eine Voranmeldung";
-export const REST = "Rest (Buchungen ohne Zuordnung, Abweichung gegen die gemeinsame Anlage EÜR)";
+export const REST = "Buchungen ohne Zuordnung (gegen die gemeinsame Anlage EÜR)";
 
 /**
  * Zeilen des Dialogs eines Betriebs: seine Zahlungen und, beim Betrieb für Buchungen ohne KOST1, der Rest, der in seiner Zeile mitzählt.
