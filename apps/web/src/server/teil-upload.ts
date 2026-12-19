@@ -98,16 +98,19 @@ async function fertigeDatei(upload: Upload): Promise<File> {
 
 /**
  * Prüft jeden Verweis auf einen Upload in `form`, einen nach dem anderen, und gibt die IDs zurück. Einen einzelnen
- * Verweis ersetzt es durch die geprüfte Datei, unter demselben Namen und an derselben Stelle. Hat das Formular mehrere,
+ * Verweis ersetzt es durch die geprüfte Datei, unter demselben Namen und in derselben Reihenfolge im Feld; nur Felder
+ * mit einem Verweis schreibt es neu, weil jedes `delete` das ganze Formular durchläuft. Hat das Formular mehrere,
  * gleich in welchen Feldern, steht statt jeder ein Platzhalter: Mit STORAGE_ENCRYPTION_KEY lägen die Dateien sonst alle
  * zugleich entschlüsselt im Speicher. Die Funktion liest sie mit `formDateien` nacheinander.
  * Fehler gehen als Meldung für den Browser hinaus: Die Middleware läuft vor `authMiddleware`, die sonst übersetzt
  * (middleware.ts).
  */
 export async function verweiseAufloesen(userId: string, form: FormData): Promise<string[]> {
-  const eintraege = [...form.entries()];
+  const verweise = [...form.entries()].filter(([, wert]) => verweisId(wert) !== null);
   // Wie im Browser, der mehrere Dateien alle als Verweis schickt (grosseDateienAuslagern)
-  const zurueckstellen = eintraege.filter(([, wert]) => verweisId(wert) !== null).length > 1;
+  const zurueckstellen = verweise.length > 1;
+  const felder = new Set(verweise.map(([name]) => name));
+  const eintraege = [...form.entries()].filter(([name]) => felder.has(name));
   const ids: string[] = [];
   const neu: [string, FormDataEntryValue][] = [];
   const dateien = new Map<string, FormDatei>();
@@ -138,7 +141,7 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
   } catch (error) {
     throw clientError(error instanceof UserError ? error.message : reportInternalError("Upload in Teilen einsetzen", error));
   }
-  for (const name of new Set(eintraege.map(([name]) => name))) form.delete(name);
+  for (const name of felder) form.delete(name);
   for (const [name, wert] of neu) form.append(name, wert);
   zurueckgestellt.set(form, dateien);
   return ids;

@@ -1,4 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
+import { darf } from "./rollen.ts";
 import { ssoFetch } from "./sso-erneuerung.ts";
 import { grosseDateienAuslagern, verweisId } from "./teil-upload-transfer.ts";
 
@@ -27,9 +28,10 @@ export const teilUploadMiddleware = createMiddleware({ type: "function" })
       import("../server/rollen.ts"),
       import("@tanstack/react-start/server"),
     ]);
-    // Ohne Sitzung bleibt das Formular, wie es ist; die Anmeldeprüfung der Funktion lehnt dann ab
+    // Ohne Sitzung oder Inhaberrecht bleibt das Formular, wie es ist; die Prüfung der Funktion lehnt dann ab. Uploads legt
+    // nur der Inhaber an (/api/hochladen); ein Konto, das seither nur noch lesen darf, setzt so auch keinen alten mehr ein
     const user = await sessionUser(getRequestHeaders());
-    if (!user) return next();
+    if (!user || !darf(user.role, "inhaber")) return next();
     const ids = await verweiseAufloesen(user.id, form);
     try {
       return await next();
