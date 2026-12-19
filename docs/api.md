@@ -348,7 +348,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 
 Ein ungültiges Intervall lehnt Haben mit `400` ab.
 
-`servicePeriod` wählt den [Leistungszeitraum](rechnungen.md#wiederkehrende-rechnungen): `laufend` (Vorgabe), `folgend`, `vorher`, `bis` oder `keiner`. Mit `folgend` nennt die Rechnung vom 17.12. den Januar, bei `P1Y` das ganze Folgejahr.
+`servicePeriod` wählt den [Leistungszeitraum](rechnungen.md#wiederkehrende-rechnungen): `laufend` (Vorgabe), `folgend`, `vorher`, `bis` oder `keiner`.
 
 Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. Öffne die pausierte Vorlage in Haben, prüfe die Daten und aktiviere sie dort. Nach der Aktivierung legt Haben zu jedem Termin einen Rechnungsentwurf an.
 
