@@ -95,8 +95,11 @@ export type EditorInitial = Omit<DraftInput, "lines"> & {
  */
 export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObject<Promise<boolean> | null> };
 
-/** Für „Lieferschein anhängen“ im Entwurf einer Rechnung: der gewählte Kunde und das Feld Lieferscheinnummer (BT-16) */
-export type LieferscheinBezug = { contactId: string; nummerVorschlagen: (nummer: string) => void };
+/**
+ * Für „Lieferschein anhängen“ im Entwurf einer Rechnung: der gewählte Kunde, ob er schon gespeichert ist (der Server prüft
+ * gegen den gespeicherten) und das Feld Lieferscheinnummer (BT-16)
+ */
+export type LieferscheinBezug = { contactId: string; kundeGespeichert: boolean; nummerVorschlagen: (nummer: string) => void };
 
 /** Stammdaten aus editorContext, bei Rechnungen ergänzt um Nummernstand, Abschläge und Angebote. */
 type EditorKontext = {

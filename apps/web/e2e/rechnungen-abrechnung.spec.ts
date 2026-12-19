@@ -478,18 +478,31 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
 
 test("Lieferschein anhängen: festgeschriebenen Lieferschein des Kunden wählen, Nummer als Lieferscheinnummer, PDF im XML", async () => {
   // Rheinpixel hat aus dem Test davor einen festgeschriebenen Lieferschein zur Abschlagsrechnung
+  // Erst für einen anderen Kunden gespeichert: Nach dem Wechsel zu Rheinpixel prüft der Server noch gegen den alten
   await go("/rechnungen/neu");
-  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await kundeWaehlen(page, "Alpenblick Media AG · München");
   await bezeichnungFeld(page, 1).fill("Restlieferung Relaunch");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
 
-  const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
-  await anhaenge.getByRole("button", { name: "Lieferschein anhängen" }).click();
   const dialog = page.getByRole("dialog", { name: "Lieferschein anhängen" });
+  await (await editorAbschnittOeffnen(page, "Anhänge")).getByRole("button", { name: "Lieferschein anhängen" }).click();
+  await expect(dialog.getByText("Du hast den Kunden gewechselt. Speichere den Entwurf, dann zeigt Haben die Lieferscheine des neuen Kunden.")).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Lieferschein" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await warteAufSeite(page);
+
+  // Nach dem Speichern baut die Seite den Editor neu auf und klappt die Abschnitte dabei zu; bis dahin erneut öffnen
+  const anhaenge = page.getByRole("region", { name: "Anhänge", exact: true });
+  await expect(async () => {
+    await editorAbschnittOeffnen(page, "Anhänge");
+    await anhaenge.getByRole("button", { name: "Lieferschein anhängen" }).click({ timeout: 2_000 });
+  }).toPass();
   const auswahl = dialog.getByRole("combobox", { name: "Lieferschein" });
   await auswahl.click();
   const treffer = (await optionList(auswahl)).getByRole("option", { name: /^LS-\d{4}-\d{3}/ });

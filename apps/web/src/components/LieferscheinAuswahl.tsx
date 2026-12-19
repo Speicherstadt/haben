@@ -9,7 +9,7 @@ import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 
-type Laden = { status: "laedt" } | { status: "fehler"; text: string } | { status: "da"; notes: InvoiceDeliveryNote[] };
+type Laden = { status: "laedt" } | { status: "ungespeichert" } | { status: "fehler"; text: string } | { status: "da"; notes: InvoiceDeliveryNote[] };
 
 const suchfelder = (note: InvoiceDeliveryNote) => [note.number, note.reference, formatDate(note.deliveryDate)];
 
@@ -18,19 +18,30 @@ const suchfelder = (note: InvoiceDeliveryNote) => [note.number, note.reference, 
  * der sich suchen lässt, weil die Liste wächst (DESIGN.md, Auswahl im Dialog). Die Wahl hängt direkt an; ein „Weiter“
  * hätte nichts mehr zu bestätigen. Geladen wird erst beim Öffnen, für den Kunden, der gerade im Formular steht.
  */
-export function LieferscheinAuswahl({ contactId, onPick, onClose }: { contactId: string; onPick: (note: InvoiceDeliveryNote) => void; onClose: () => void }) {
+export function LieferscheinAuswahl({
+  contactId,
+  kundeGespeichert,
+  onPick,
+  onClose,
+}: {
+  contactId: string;
+  kundeGespeichert: boolean;
+  onPick: (note: InvoiceDeliveryNote) => void;
+  onClose: () => void;
+}) {
   const laden = useServerFn(getInvoiceDeliveryNotes);
-  const [stand, setStand] = useState<Laden>({ status: "laedt" });
+  const [stand, setStand] = useState<Laden>(kundeGespeichert ? { status: "laedt" } : { status: "ungespeichert" });
   const [suche, setSuche] = useState("");
 
   useEffect(() => {
+    if (!kundeGespeichert) return;
     const abgebrochen = new AbortController();
     laden({ data: { contactId } }).then(
       (notes) => abgebrochen.signal.aborted || setStand({ status: "da", notes }),
       (error) => abgebrochen.signal.aborted || setStand({ status: "fehler", text: errorMessage(error) }),
     );
     return () => abgebrochen.abort();
-  }, [laden, contactId]);
+  }, [laden, contactId, kundeGespeichert]);
 
   return (
     <FormDialog open title="Lieferschein anhängen" onClose={onClose}>
@@ -39,6 +50,9 @@ export function LieferscheinAuswahl({ contactId, onPick, onClose }: { contactId:
           <p className="small muted" role="status">
             Lieferscheine werden geladen …
           </p>
+        )}
+        {stand.status === "ungespeichert" && (
+          <p className="small muted">Du hast den Kunden gewechselt. Speichere den Entwurf, dann zeigt Haben die Lieferscheine des neuen Kunden.</p>
         )}
         {stand.status === "fehler" && <p className="banner banner-danger">{stand.text}</p>}
         {stand.status === "da" && stand.notes.length === 0 && (

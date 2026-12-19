@@ -179,7 +179,14 @@ export function InvoiceAttachments({
         onFiles={send}
         onLieferschein={editable && lieferschein ? () => setAuswahl(true) : undefined}
       />
-      {auswahl && lieferschein && <LieferscheinAuswahl contactId={lieferschein.contactId} onPick={onLieferschein} onClose={() => setAuswahl(false)} />}
+      {auswahl && lieferschein && (
+        <LieferscheinAuswahl
+          contactId={lieferschein.contactId}
+          kundeGespeichert={lieferschein.kundeGespeichert}
+          onPick={onLieferschein}
+          onClose={() => setAuswahl(false)}
+        />
+      )}
       <Meldungen messages={messages} />
     </Rahmen>
   );
