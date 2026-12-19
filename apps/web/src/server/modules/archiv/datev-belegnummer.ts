@@ -40,42 +40,47 @@ function sevdeskNummern(alias: string) {
  * Die letzten 36 Zeichen der Nummer ergeben den Wert. Ob sevDesk Leerzeichen vor oder nach dem Kürzen entfernt, ist nicht
  * belegt: Das Beispiel aus #472 passt nur, wenn sie vorher wegfallen. Der DATEV-Parser schneidet außerdem ein Leerzeichen
  * am Anfang des Felds ab; ohne Leerzeichen zu vergleichen deckt das mit ab.
- *
- * Bei Lexware Office zählen die ersten 36 Zeichen (`lexwareGekuerzt`).
  */
 export function truncatedNumberMatches(alias: string, value: SQL): SQL<boolean> {
   const table = sql.raw(alias);
   const wanted = datevNormalisierteNummer(value);
   const nummer = sevdeskNummern(alias);
-  const lexware = lexwareGekuerzt(alias);
-  return sql<boolean>`((${table}.source = 'sevdesk' and (
+  return sql<boolean>`(${table}.source = 'sevdesk' and (
     ${nummer.erlaubteZeichen} = ${wanted} or (${nummer.lang} and (
-      ${nummer.hintereZeichen} = ${wanted} or ${nummer.hintereZeichenOhneLeerraum} = ${wanted}))))
-    or (${lexware.lang} and ${lexware.schluessel} = ${wanted}))`;
+      ${nummer.hintereZeichen} = ${wanted} or ${nummer.hintereZeichenOhneLeerraum} = ${wanted}))))`;
 }
 
 /**
  * Lexware Office kürzt eine längere Belegnummer auf ihre ersten 36 Zeichen, ohne Zeichen zu entfernen (belegt mit einem
  * DATEV-Export aus Lexware Office von 2025). Ausdruck und Bedingung hat genau so der Index
- * lexoffice_vouchers_number_lexware_gekuerzt (schema.ts).
+ * lexoffice_vouchers_number_lexware_gekuerzt (schema.ts). Zwei Belege können dieselben ersten 36 Zeichen haben; die
+ * gekürzte Nummer sagt dann nur, dass einer von ihnen da ist.
  */
-function lexwareGekuerzt(alias: string) {
+export function lexwareGekuerztMatches(alias: string, value: SQL): SQL<boolean> {
   const number = sql.raw(`${alias}.number`);
   const laenge = sql.raw(String(BELEGFELD_LENGTH));
-  return {
-    schluessel: datevNormalisierteNummer(sql`left(${number}, ${laenge})`),
-    lang: sql<boolean>`(${sql.raw(alias)}.source = 'lexoffice' and length(${number}) > ${laenge})`,
-  };
+  return sql<boolean>`(${sql.raw(alias)}.source = 'lexoffice' and length(${number}) > ${laenge}
+    and ${datevNormalisierteNummer(sql`left(${number}, ${laenge})`)} = ${datevNormalisierteNummer(value)})`;
+}
+
+/** Gibt es einen Beleg aus Lexware Office, dessen auf 36 Zeichen gekürzte Nummer im Belegfeld steht? */
+export function datevLexwareGekuerztFound(field: string): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from lexoffice_vouchers l where ${lexwareGekuerztMatches("l", sql.raw(field))})`;
+}
+
+/** Die gekürzten Nummern aus Lexware Office als Schlüssel, für den Jahresabgleich gesammelt wie `datevBelegnummern` */
+export function datevLexwareGekuerzteNummern() {
+  const laenge = sql.raw(String(BELEGFELD_LENGTH));
+  return sql`select distinct ${datevNormalisierteNummer(sql`left(v.number, ${laenge})`)} as schluessel from lexoffice_vouchers v
+    where v.source = 'lexoffice' and length(v.number) > ${laenge}`;
 }
 
 /** Alle Nummernschlüssel für den Jahresabgleich. Ein Schlüssel steht auch bei mehreren passenden Belegen nur einmal darin. */
 export function datevBelegnummern() {
   const nummer = sevdeskNummern("v");
-  const lexware = lexwareGekuerzt("v");
   return sql`select distinct schluessel from lexoffice_vouchers v
     cross join lateral unnest(array[
       ${datevNormalisierteNummer("v.number")},
-      case when ${lexware.lang} then ${lexware.schluessel} end,
       case when v.source = 'sevdesk' then ${nummer.erlaubteZeichen} end,
       case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichen} end,
       case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichenOhneLeerraum} end
@@ -135,13 +140,18 @@ function sevdeskExportLinked(linkField: string, fileField: string, dateField: st
 /**
  * Findet die Buchung ihren Beleg? Über die Belegnummer oder die GUID im Beleglink; Buchungen mit Beleglink aus der
  * Export-ZIP von sevDesk nur über die GUID. Zahlungen ohne Beleglink finden ihren Beleg weiter über die Nummer.
+ *
+ * Die gekürzte Nummer aus Lexware Office zählt nur ohne Beleglink: Zeigt der Link auf einen fehlenden Beleg, fände sie
+ * sonst einen anderen mit denselben ersten 36 Zeichen. Lexware setzt nicht an jede Zeile die ID des Belegs (eine zweite
+ * Zeile derselben Rechnung trug eine abgewandelte); solche Zeilen mit langer Nummer bleiben offen.
  */
 export function datevBookingFound(
   fields: { number: string; link: string; file: string; date: string },
   nummerGefunden = datevVoucherFound(fields.number),
+  gekuerztGefunden = datevLexwareGekuerztFound(fields.number),
 ): SQL<boolean> {
   return sql<boolean>`(case when ${sevdeskExportLinked(fields.link, fields.file, fields.date)} then ${datevGuidFound(fields.link)}
-    else ${nummerGefunden} or ${datevGuidFound(fields.link)} end)`;
+    else ${nummerGefunden} or ${datevGuidFound(fields.link)} or (${linkGuid(fields.link)} is null and ${gekuerztGefunden}) end)`;
 }
 
 /**
@@ -209,8 +219,13 @@ export interface DatevBookingFields {
  * Kennung und kein Konto ohne Belegpflicht. Liste und Abgleich teilen diese eine Definition, damit sie ein Belegfeld
  * ohne Nummer gleich einordnen (#1355).
  */
-export function datevOpenBooking(fields: DatevBookingFields, kontenrahmen: "SKR03" | "SKR04", nummerGefunden = datevVoucherFound(fields.number)): SQL<boolean> {
-  return sql<boolean>`(not ${datevBookingFound(fields, nummerGefunden)} and not ${datevInternalId(fields.number, nummerGefunden)}
+export function datevOpenBooking(
+  fields: DatevBookingFields,
+  kontenrahmen: "SKR03" | "SKR04",
+  nummerGefunden = datevVoucherFound(fields.number),
+  gekuerztGefunden = datevLexwareGekuerztFound(fields.number),
+): SQL<boolean> {
+  return sql<boolean>`(not ${datevBookingFound(fields, nummerGefunden, gekuerztGefunden)} and not ${datevInternalId(fields.number, nummerGefunden)}
     and not ${datevWithoutReceipt(kontenrahmen, fields.contra, fields.file)})`;
 }
 

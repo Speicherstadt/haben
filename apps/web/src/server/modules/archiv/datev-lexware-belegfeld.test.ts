@@ -3,12 +3,13 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { datevVoucherFound } from "./datev-belegnummer.ts";
+import { datevLexwareGekuerztFound } from "./datev-belegnummer.ts";
 
 /*
  * Lexware Office schreibt eine Belegnummer über 36 Zeichen gekürzt auf ihre ersten 36 ins Belegfeld 1 (DATEV-Format,
  * Feld 11, höchstens 36 Zeichen) und setzt an die Buchung des Belegs einen Beleglink `BEDI "<ID des Belegs>"`; die
- * Zahlungsbuchung hat keinen Link. Nummern, Namen und IDs erfunden.
+ * Zahlungsbuchung hat keinen Link. Die gekürzte Nummer zählt nur ohne Link: Zwei Belege können dieselben ersten 36 Zeichen
+ * haben. Nummern, Namen und IDs erfunden.
  */
 
 const NUMMER = "Auslage 3x Werkzeugkoffer DATUM 12.03.2025, 09.15 UHR";
@@ -30,12 +31,14 @@ const stapel = (zeilen: string[]) =>
 describe.skipIf(!testDatabaseUrl)("Gekürztes Belegfeld und Beleglink aus Lexware Office (Postgres)", () => {
   let abgleich: typeof import("./umzug-abgleich.ts");
   let archive: typeof import("./archive.ts");
+  let belege: typeof import("./umzug-belege.ts");
   let sql: postgres.Sql;
 
   beforeAll(async () => {
     sql = await setupTestDb();
     abgleich = await import("./umzug-abgleich.ts");
     archive = await import("./archive.ts");
+    belege = await import("./umzug-belege.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -90,6 +93,23 @@ describe.skipIf(!testDatabaseUrl)("Gekürztes Belegfeld und Beleglink aus Lexwar
     expect(zahlen).toEqual({ total: 1, unmatched: 0, withoutNumber: 0 });
   });
 
+  it("zählt eine Buchung mit Beleglink auf einen fehlenden Beleg nicht über die gekürzte Nummer eines anderen", async () => {
+    const vorhanden = "Auslage 2x Werkzeugkoffer DATUM 04.10.2025, 17.45 UHR";
+    const fehlend = "Auslage 2x Werkzeugkoffer DATUM 04.10.2025, 17.45 UH";
+    expect(vorhanden.slice(0, 36)).toBe(fehlend.slice(0, 36));
+    await beleg(vorhanden);
+
+    const { zahlen } = await laden([aufwand(fehlend.slice(0, 36), bedi("7c1e52d8-0b7c-4e52-9a10-3f6a2c4b5d6e"))]);
+
+    expect(zahlen).toEqual({ total: 1, unmatched: 1, withoutNumber: 0 });
+  });
+
+  it("findet den Beleg in der Belegsuche über die gekürzte Nummer", async () => {
+    await beleg(NUMMER);
+
+    expect((await belege.findLegacyVouchers(BELEGFELD)).map((v) => v.raw)).toHaveLength(1);
+  });
+
   it("Gegenprobe: ein Beleglink auf einen Beleg, den es nicht gibt, bleibt offen", async () => {
     await beleg("RE-2025-0815");
 
@@ -126,7 +146,7 @@ describe.skipIf(!testDatabaseUrl)("Gekürztes Belegfeld und Beleglink aus Lexwar
     await sql`analyze lexoffice_vouchers`;
     const text = (query: SQL) => new PgDialect().sqlToQuery(query).sql;
 
-    const plan = JSON.stringify(await sql.unsafe(`explain (format json) select ${text(datevVoucherFound(`'${BELEGFELD}'`))}`));
+    const plan = JSON.stringify(await sql.unsafe(`explain (format json) select ${text(datevLexwareGekuerztFound(`'${BELEGFELD}'`))}`));
 
     expect(plan).toContain("lexoffice_vouchers_number_lexware_gekuerzt");
     expect(plan).not.toContain('"Seq Scan"');
