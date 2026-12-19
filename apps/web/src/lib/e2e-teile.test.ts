@@ -99,7 +99,7 @@ describe("E2E-Teile", () => {
 
   it("verteilt die Dateien von „mit-daten“ ohne Lücke auf die Gruppen, Barrierefreiheit und Bilder der Doku in „mit-daten“", () => {
     expect(Object.values(gruppen).flat().sort()).toEqual([...MIT_DATEN_DATEIEN].sort());
-    expect(gruppen["mit-daten"]).toEqual(expect.arrayContaining(["barrierefreiheit.spec.ts", "zz-doku-screenshots.spec.ts"]));
+    expect(gruppen["mit-daten"]).toEqual(expect.arrayContaining(["barrierefreiheit.spec.ts", "csp.spec.ts", "zz-doku-screenshots.spec.ts"]));
     for (const datei of MIT_DATEN_DATEIEN) expect(() => readFileSync(new URL(`../../e2e/${datei}`, import.meta.url)), datei).not.toThrow();
   });
 

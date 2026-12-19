@@ -34,8 +34,11 @@ export const SERVERSTART = { basis: 10, jeServer: 3 };
 export const BUDGET_TEIL = 300;
 /** Für ein Projekt oder eine Datei ohne Messung, bis der nächste Stand der Laufzeiten sie kennt */
 const UNGEMESSEN = { projekt: { arbeit: 60, spanne: 60 }, datei: { arbeit: 30, spanne: 15 } } satisfies Record<string, Messwert>;
-/** Müssen in der Gruppe „mit-daten“ liegen: E2E_TEIL=barrierefreiheit-voll und docs:screenshots starten nur sie */
-const FEST_IN_MIT_DATEN = ["barrierefreiheit.spec.ts", "zz-doku-screenshots.spec.ts"];
+/**
+ * Müssen in der Gruppe „mit-daten“ liegen: E2E_TEIL=barrierefreiheit-voll und docs:screenshots starten nur sie,
+ * csp.spec.ts meldet sich nur in „mit-daten“ an
+ */
+const FEST_IN_MIT_DATEN = ["barrierefreiheit.spec.ts", "csp.spec.ts", "zz-doku-screenshots.spec.ts"];
 
 export function ladeLaufzeiten(): Laufzeiten {
   return JSON.parse(readFileSync(new URL("./laufzeiten.json", import.meta.url), "utf8")) as Laufzeiten;
