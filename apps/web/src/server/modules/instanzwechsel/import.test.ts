@@ -209,7 +209,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       [KUNDE, "K-0041", "Nordwerk GmbH", 10041, "lx-41", false],
     ]);
     expect(
-      (await sql`select bankverbindung_id, adresszusatz, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt from contacts where id = ${KUNDE}`)[0],
+      (
+        await sql`select bankverbindung_id, adresszusatz, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt from contacts where id = ${KUNDE}`
+      )[0],
     ).toEqual({
       bankverbindung_id: NORD,
       // Sammelkontakt (#3442)
