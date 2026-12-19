@@ -191,7 +191,7 @@ function verbessere(teile: Projekt[][], fest: ReadonlySet<Projekt>, dauer: Dauer
   }
 }
 
-const FAMILIEN = [...new Set([...QUELLEN].map(familie))].filter(Boolean).sort();
+export const FAMILIEN = [...new Set([...QUELLEN].map(familie))].filter(Boolean).sort();
 
 /** Jede Aufteilung von `frei` Teilen auf die Familien (je mindestens einer) und Teile ohne Abschnitte */
 function artenDerTeile(frei: number): string[][] {
@@ -217,7 +217,9 @@ function artenDerTeile(frei: number): string[][] {
  * nicht, dass eine spät gelegte Einheit ohne Abhängigkeit die Abschnitte im Teil warten lässt.
  */
 export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzeiten()): { teile: Projekt[][]; gruppen: Record<Gruppe, string[]> } {
-  if (!Number.isInteger(anzahl) || anzahl < MIT_DATEN.length + 2) throw new Error(`Mindestens ${MIT_DATEN.length + 2} E2E-Teile, nicht ${anzahl}`);
+  // Je Gruppe von „mit-daten“, je Familie und für die übrigen Durchläufe mit „ohne-daten“ ein Teil
+  const mindestens = MIT_DATEN.length + FAMILIEN.length + 1;
+  if (!Number.isInteger(anzahl) || anzahl < mindestens) throw new Error(`Mindestens ${mindestens} E2E-Teile, nicht ${anzahl}`);
   const gruppen = gruppiere(laufzeiten);
   const dauer: Dauer = (einheiten) => schaetzeTeil(laufzeiten, gruppen, mitQuellen(einheiten));
   const fest = new Set<Projekt>(["grundbestand", ...MIT_DATEN]);
@@ -248,6 +250,6 @@ export function projekteFuerTeil(teil = process.env.E2E_TEIL): readonly Projekt[
     if (k < 1 || k > n) throw new Error(`E2E_TEIL „${teil}“: Teil ${k} außerhalb von 1..${n}`);
     return zuschneiden(n).teile[k - 1];
   }
-  if (teil in NACHTLAUF_TEILE) return NACHTLAUF_TEILE[teil as NachtlaufTeil];
+  if (Object.hasOwn(NACHTLAUF_TEILE, teil)) return NACHTLAUF_TEILE[teil as NachtlaufTeil];
   throw new Error(`E2E_TEIL „${teil}“ unbekannt, erlaubt: <k>/<n> oder ${Object.keys(NACHTLAUF_TEILE).join(", ")}`);
 }

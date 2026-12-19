@@ -14,6 +14,7 @@ import {
 import * as durchlaeufe from "../../e2e/durchlaeufe.ts";
 import {
   BUDGET_TEIL,
+  FAMILIEN,
   gruppiere,
   type Laufzeiten,
   ladeLaufzeiten,
@@ -159,7 +160,12 @@ describe("E2E-Teile", () => {
     expect(projekteFuerTeil("handy-webkit")).toEqual(["grundbestand", "handy-webkit"]);
     expect(() => projekteFuerTeil(`${anzahl + 1}/${anzahl}`)).toThrow("außerhalb");
     expect(() => projekteFuerTeil("2/4")).toThrow("Mindestens");
+    // Je Familie und für die übrigen Durchläufe mindestens ein Teil neben denen für „mit-daten“
+    expect(() => zuschneiden(MIT_DATEN.length + FAMILIEN.length, laufzeiten)).toThrow("Mindestens");
+    expect(zuschneiden(MIT_DATEN.length + FAMILIEN.length + 1, laufzeiten).teile).toHaveLength(MIT_DATEN.length + FAMILIEN.length + 1);
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");
+    // Geerbte Schlüssel eines Objekts sind kein Teil
+    expect(() => projekteFuerTeil("toString")).toThrow("unbekannt");
   });
 });
 
