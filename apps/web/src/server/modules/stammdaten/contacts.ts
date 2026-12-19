@@ -7,6 +7,7 @@ import {
   type PersonenkontoRolle,
   personenkontoProblem,
   sortSkonto,
+  type TaxTreatment,
   telefonText,
   vatTerritoriesFor,
 } from "@haben/core";
@@ -119,6 +120,9 @@ export async function getContact(id: string) {
   return { contact, versions };
 }
 
+/** Eine Vorschrift nach § 4 hat am Kontakt nur „steuerfrei“, wie die Auswahl am Entwurf (kontaktSteuerVorgabe) */
+const mitVorschrift = (treatment: TaxTreatment | null) => treatment === "steuerfrei";
+
 function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
@@ -144,6 +148,8 @@ function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
     ustId: input.ustId.replace(/\s/g, "").toUpperCase(),
     iban: input.iban.replace(/\s/g, "").toUpperCase(),
     ...(input.skonto === undefined ? {} : { skonto: input.skonto && sortSkonto(input.skonto) }),
+    // Die Vorschrift gehört nur zu „steuerfrei“ (#2512): nur zusammen mit der Behandlung; fehlt sie, bleiben beide, wie sie sind
+    taxExemption: input.taxTreatment === undefined ? undefined : mitVorschrift(input.taxTreatment) ? (input.taxExemption ?? null) : null,
   };
 }
 
