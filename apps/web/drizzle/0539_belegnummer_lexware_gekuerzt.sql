@@ -1,0 +1,1 @@
+CREATE INDEX "lexoffice_vouchers_number_lexware_gekuerzt" ON "lexoffice_vouchers" USING btree (regexp_replace(lower(regexp_replace(left("number", 36), '\s+', '', 'g')), '^0+(?=.)', '')) WHERE "lexoffice_vouchers"."source" = 'lexoffice' and length("lexoffice_vouchers"."number") > 36;

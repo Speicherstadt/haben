@@ -3774,6 +3774,13 @@
       "when": 1797628525719,
       "tag": "0538_suche_suchform",
       "breakpoints": true
+    },
+    {
+      "idx": 539,
+      "version": "7",
+      "when": 1797686824905,
+      "tag": "0539_belegnummer_lexware_gekuerzt",
+      "breakpoints": true
     }
   ]
 }

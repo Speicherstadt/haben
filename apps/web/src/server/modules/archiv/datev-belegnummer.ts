@@ -1,7 +1,10 @@
 import { AUFLADUNG } from "@haben/core";
 import { sql, type SQL } from "drizzle-orm";
 
-/** Belegfeld 1 fasst 36 Zeichen; sevDesk schreibt von längeren Nummern die letzten 36 hinein (#472). */
+/**
+ * Belegfeld 1 fasst 36 Zeichen (DATEV-Format, Feld 11). Von längeren Nummern schreibt sevDesk die letzten 36 hinein (#472),
+ * Lexware Office die ersten 36.
+ */
 const BELEGFELD_LENGTH = 36;
 
 const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
@@ -37,22 +40,42 @@ function sevdeskNummern(alias: string) {
  * Die letzten 36 Zeichen der Nummer ergeben den Wert. Ob sevDesk Leerzeichen vor oder nach dem Kürzen entfernt, ist nicht
  * belegt: Das Beispiel aus #472 passt nur, wenn sie vorher wegfallen. Der DATEV-Parser schneidet außerdem ein Leerzeichen
  * am Anfang des Felds ab; ohne Leerzeichen zu vergleichen deckt das mit ab.
+ *
+ * Bei Lexware Office zählen die ersten 36 Zeichen (`lexwareGekuerzt`).
  */
 export function truncatedNumberMatches(alias: string, value: SQL): SQL<boolean> {
   const table = sql.raw(alias);
   const wanted = datevNormalisierteNummer(value);
   const nummer = sevdeskNummern(alias);
-  return sql<boolean>`(${table}.source = 'sevdesk' and (
+  const lexware = lexwareGekuerzt(alias);
+  return sql<boolean>`((${table}.source = 'sevdesk' and (
     ${nummer.erlaubteZeichen} = ${wanted} or (${nummer.lang} and (
-      ${nummer.hintereZeichen} = ${wanted} or ${nummer.hintereZeichenOhneLeerraum} = ${wanted}))))`;
+      ${nummer.hintereZeichen} = ${wanted} or ${nummer.hintereZeichenOhneLeerraum} = ${wanted}))))
+    or (${lexware.lang} and ${lexware.schluessel} = ${wanted}))`;
+}
+
+/**
+ * Lexware Office kürzt eine längere Belegnummer auf ihre ersten 36 Zeichen, ohne Zeichen zu entfernen (belegt mit einem
+ * DATEV-Export aus Lexware Office von 2025). Ausdruck und Bedingung hat genau so der Index
+ * lexoffice_vouchers_number_lexware_gekuerzt (schema.ts).
+ */
+function lexwareGekuerzt(alias: string) {
+  const number = sql.raw(`${alias}.number`);
+  const laenge = sql.raw(String(BELEGFELD_LENGTH));
+  return {
+    schluessel: datevNormalisierteNummer(sql`left(${number}, ${laenge})`),
+    lang: sql<boolean>`(${sql.raw(alias)}.source = 'lexoffice' and length(${number}) > ${laenge})`,
+  };
 }
 
 /** Alle Nummernschlüssel für den Jahresabgleich. Ein Schlüssel steht auch bei mehreren passenden Belegen nur einmal darin. */
 export function datevBelegnummern() {
   const nummer = sevdeskNummern("v");
+  const lexware = lexwareGekuerzt("v");
   return sql`select distinct schluessel from lexoffice_vouchers v
     cross join lateral unnest(array[
       ${datevNormalisierteNummer("v.number")},
+      case when ${lexware.lang} then ${lexware.schluessel} end,
       case when v.source = 'sevdesk' then ${nummer.erlaubteZeichen} end,
       case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichen} end,
       case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichenOhneLeerraum} end
@@ -83,12 +106,14 @@ function linkGuid(linkField: string): SQL {
  * GUID ab. Eine Rechnung kann mehrere Buchungszeilen haben (Hauptbetrag, Versand, Kleinteile); nur die
  * erste Zeile trägt dann die Belegnummer. Über die GUID finden auch die übrigen Zeilen ihren Beleg.
  * Ebenso die Belege aus der Export-ZIP von sevDesk (#1106): Schlüssel ist dort die GUID aus dem Beleglink.
+ * Lexware Office setzt an die Buchung eines Belegs dessen ID, unter der Haben ihn als `lexoffice_id` ablegt.
  */
 export function datevGuidFound(linkField: string): SQL<boolean> {
   const guid = linkGuid(linkField);
-  return sql<boolean>`(${guid} is not null and exists (
+  return sql<boolean>`(${guid} is not null and (exists (
     select 1 from lexoffice_vouchers g
-     where g.source in ('accountable', 'sevdesk-export') and lower(g.raw->>'guid') = lower(${guid})))`;
+     where g.source in ('accountable', 'sevdesk-export') and lower(g.raw->>'guid') = lower(${guid}))
+    or exists (select 1 from lexoffice_vouchers l where l.source = 'lexoffice' and l.lexoffice_id = ${guid})))`;
 }
 
 /**

@@ -110,6 +110,7 @@ Bei Schlussrechnungen rechnet Haben die verrechneten Abschläge je Steuersatz he
 - **Kategorie** eines übernommenen Ausgabebelegs leitet Haben grob aus den Kategorienamen ab.
 - **Gewerbesteuer und Einkommensteuer** erkennt Haben am Namen der Kategorie.
 - **Exporte:** den IDEA-Export für die Betriebsprüfung und den DATEV-Export findest du unter **Einstellungen › Export**.
+- **Lange Belegnummern:** Ins Belegfeld 1 des DATEV-Stapels passen 36 Zeichen. Lexware Office kürzt längere Nummern auf die ersten 36; Haben findet den Beleg trotzdem, über die gekürzte Nummer und über den Beleglink an der Buchung.
 
 ### Einordnung bei GmbH und UG
 
