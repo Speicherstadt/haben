@@ -97,10 +97,10 @@ async function fertigeDatei(upload: Upload): Promise<File> {
 }
 
 /**
- * Setzt in `form` für jeden Verweis auf einen Upload die geprüfte Datei ein, unter demselben Namen und an derselben
- * Stelle, und gibt die IDs zurück. Hat das Formular mehrere Verweise, setzt es keine Datei ein, gleich in welchen Feldern:
- * Mit STORAGE_ENCRYPTION_KEY lägen sie sonst alle zugleich entschlüsselt im Speicher. Dort steht ein Platzhalter; die
- * Funktion liest die Dateien mit `formDateien` nacheinander. Geprüft sind auch sie schon hier, eine nach der anderen.
+ * Prüft jeden Verweis auf einen Upload in `form`, einen nach dem anderen, und gibt die IDs zurück. Einen einzelnen
+ * Verweis ersetzt es durch die geprüfte Datei, unter demselben Namen und an derselben Stelle. Hat das Formular mehrere,
+ * gleich in welchen Feldern, steht statt jeder ein Platzhalter: Mit STORAGE_ENCRYPTION_KEY lägen die Dateien sonst alle
+ * zugleich entschlüsselt im Speicher. Die Funktion liest sie mit `formDateien` nacheinander.
  * Fehler gehen als Meldung für den Browser hinaus: Die Middleware läuft vor `authMiddleware`, die sonst übersetzt
  * (middleware.ts).
  */
@@ -146,9 +146,9 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
 
 /**
  * Die Dateien des Feldes `feld`, statt `form.getAll(feld)` oder `form.get(feld)` mit einem Filter auf File: auch die,
- * die `verweiseAufloesen` zurückgestellt hat. Deren `arrayBuffer` prüft und entschlüsselt beim Aufruf; liest die
- * Funktion sie nacheinander, liegt höchstens eine zugleich im Speicher. Text, den nicht `verweiseAufloesen` für dieses
- * Formular eingesetzt hat, übergeht sie.
+ * die `verweiseAufloesen` zurückgestellt hat. Deren `arrayBuffer` prüft und entschlüsselt bei jedem Aufruf neu; liest
+ * die Funktion sie nacheinander und behält sie nicht, liegt höchstens eine zugleich im Speicher. Text, den nicht
+ * `verweiseAufloesen` für dieses Formular eingesetzt hat, übergeht sie.
  */
 export function formDateien(form: FormData, feld: string): FormDatei[] {
   const dateien = zurueckgestellt.get(form);

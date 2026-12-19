@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * TDD-Review zu #3462: Akzeptanzkriterium aus #3452, Punkt 3: „Ein Formular mit zwei verschlüsselten Uploads in Teilen
- * hält beim Einsetzen höchstens eine entschlüsselte Datei zugleich im Speicher.“ Die Tests des PR legen beide Uploads in
- * dasselbe Feld. Hier liegen sie in zwei Feldern, wie bei der WISO-Prüfung (Buchungen, Summen und Salden). Die Feldnamen
- * wählt der Browser; die Middleware läuft vor jeder Server Function und vor deren Grenzen.
+ * hält beim Einsetzen höchstens eine entschlüsselte Datei zugleich im Speicher.“ Hier liegen die Uploads in zwei
+ * Feldern, wie bei der WISO-Prüfung (Buchungen, Summen und Salden). Die Feldnamen wählt der Browser; die Middleware läuft
+ * vor jeder Server Function und vor deren Grenzen.
  *
  * Ob eine Datei nach dem Einsetzen schon entschlüsselt im Speicher liegt, zeigt dasselbe Vorgehen wie im Test des PR:
  * Lässt sie sich noch lesen, nachdem ihr Upload von der Platte entfernt ist, war sie es.
