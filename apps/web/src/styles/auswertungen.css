@@ -227,13 +227,44 @@
 /* Kopf „Saldo“ über den Beträgen, nicht über dem S/H-Hinweis daneben (6px Abstand + 6.5em bei 12px) */
 .report-table th.saldo-head { padding-right: calc(8px + 6px + 78px); }
 
-/* Jahreserklärung: die drei Erklärungen in der Reihenfolge, in der sie anstehen */
-.reihenfolge { display: grid; gap: 12px; margin: 0; padding-left: 24px; }
-.reihenfolge li::marker { color: var(--muted); font-weight: 600; }
-.reihenfolge-zeile { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.reihenfolge-text { display: flex; flex: 1 1 320px; flex-direction: column; gap: 2px; }
-.reihenfolge-text > a { font-weight: 600; }
-/* Zusätzlich zu scroll-padding-top (styles.css): Luft über dem Abschnitt, den ein Link der Reihenfolge anspringt */
+/* Jahreserklärung: je Erklärung eine Karte (TaxReturnCard.tsx) */
+.tax-year-note { margin: 0; max-width: 760px; }
+/* Links Name, Stand und Abgabe, rechts die Rechnung dazu */
+.tax-return { display: grid; grid-template-columns: 344px minmax(0, 1fr); gap: 0; padding: 0; }
+/* Die Rechnung: Posten, fett das Ergebnis */
+.tax-return-figures { display: flex; flex-direction: column; min-width: 0; padding: 16px var(--card-pad) 12px; font-size: 14px; }
+.tax-return-figures .section-label { padding: 8px 0 8px 24px; }
+.tax-return-figures > p { margin: 0; padding: 8px 0 8px 24px; }
+.tax-return-figures .accordion.accordion-in-karte > .form-section-zu > details > summary { min-height: 0; padding: 8px 0 8px 24px; }
+.tax-return-figures .accordion-in-karte > .form-section-zu > details > summary > h3 { min-width: 0; font-weight: 400; }
+.tax-return-figures .accordion-in-karte .form-section-kurz { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+/* Beträge wie in den Zeilen ohne Pfeil, Auskünfte („Keine“) bleiben leise */
+.tax-return-figures .form-section-kurz > .amount { color: var(--ink); }
+.tax-return-figures .report-table :is(th, td) { padding-block: 8px; border-top: 0; }
+.tax-return-figures .report-table :is(th, td):first-child { padding-left: 24px; }
+.tax-return-figures .report-table :is(th, td):last-child { padding-right: 0; }
+.tax-return-figures .accordion-in-karte .report-table :is(th, td):first-child { padding-left: 0; }
+/* Nur Name und Betrag: füllt auch am Handy die Breite, statt in sich zu scrollen */
+.tax-return-figures .report-table:not(:has(td + td, td + th)) { display: table; }
+.tax-return-filing { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: var(--card-pad); border-right: 1px solid var(--line); }
+/* Der Knopf steht in jeder Karte unten bündig, ein Vermerk gleich unter dem Ergebnis */
+.tax-return-submission { gap: 12px; }
+.tax-return-submission:has(.btn) { margin-top: auto; }
+/* Name und Stand in einer Reihe, an den Kanten des Knopfs darunter */
+.tax-return-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 24px; }
+/* Das Ergebnis unter dem Namen: Name links, Betrag rechts an der Kante von Status und Knopf */
+.tax-return-result { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; line-height: 20px; }
+.tax-return-result > .amount { font-weight: 600; }
+/* Keine Karte in der Karte (DESIGN.md) */
+.tax-return-filing .card { padding: 0; border: 0; background: none; box-shadow: none; }
+.tax-return-filing .card > .actions > .btn { flex: 1; }
+.tax-return-filing .split-btn { display: flex; flex: 1; }
+.tax-return-filing .split-btn > .btn { flex: 1; }
+@media (max-width: 1100px) {
+  .tax-return { grid-template-columns: minmax(0, 1fr); }
+  .tax-return-filing { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+/* Zusätzlich zu scroll-padding-top (styles.css): Luft über dem Abschnitt, den ein Link anspringt */
 .jump-target { scroll-margin-top: 56px; }
 /* BWA (#1380): je Zeile der EÜR eine Tabelle, ihr Titel linksbündig über der Tabelle */
 .bwa-details caption { caption-side: top; text-align: left; font-weight: 600; padding: 16px 0 4px; }

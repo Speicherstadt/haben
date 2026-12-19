@@ -1,8 +1,7 @@
 import { amountError, formatDecimal, formatEuro, kalenderjahrZeitraum, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState, type FormEvent } from "react";
-import { formatDate } from "../../lib/format.ts";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useHeute } from "../../lib/heute.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
@@ -11,10 +10,10 @@ import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
 import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
-import { Status } from "../Status.tsx";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { DatumFeld } from "../DatumFeld.tsx";
 import { NewTabLink } from "../NewTabLink.tsx";
+import { JAHR_LAEUFT_ID } from "./TaxYearStatus.tsx";
 
 /**
  * Erster Tag nach dem Veranlagungszeitraum: Eine Jahreserklärung geht erst nach seinem Ablauf ab, auch bei abweichendem
@@ -41,6 +40,9 @@ const LABEL = {
 
 type VermerkArt = keyof typeof LABEL;
 
+/** Ob der Dialog zum Vermerken offen steht, wenn die Seite das hält */
+type VermerkDialog = { open: boolean; onOpen: (open: boolean) => void };
+
 /**
  * Abgabe außerhalb von Haben vermerken: Tag, Transferticket, Betrag, Begründung und optional das Protokoll. Ist die
  * Erklärung schon vermerkt, zeigt die Karte die Angaben und bietet keinen zweiten Vermerk an.
@@ -56,6 +58,7 @@ export function AbgabeVermerken({
   abweichung,
   onAbweichung: setAbweichung,
   gesperrt,
+  dialog,
 }: {
   art: VermerkArt;
   year: number;
@@ -70,12 +73,15 @@ export function AbgabeVermerken({
   onAbweichung: (hinweis: string | null) => void;
   /** Warum sich gerade nichts vermerken lässt (Körperschaft- und Gewerbesteuer vor dem Abschluss), sonst leer */
   gesperrt?: string | null;
+  /** Siehe VermerkAbschnitt */
+  dialog?: VermerkDialog | undefined;
 }) {
   const today = useHeute();
   const router = useRouter();
   const vermerken = useServerFn(fileAnnualElsewhere);
   const { busy, notice, run } = useAction();
-  const [open, setOpen] = useState(false);
+  const [eigenOffen, setEigenOffen] = useState(false);
+  const { open, onOpen: setOpen } = dialog ?? { open: eigenOffen, onOpen: setEigenOffen };
   const [filedOn, setFiledOn] = useState(today);
   const [ticket, setTicket] = useState("");
   const [betrag, setBetrag] = useState(() => formatDecimal(berechnet));
@@ -112,110 +118,142 @@ export function AbgabeVermerken({
     });
   }
 
-  if (vermerkt) return <VermerktKarte art={art} year={year} vermerkt={vermerkt} abweichung={abweichung} />;
+  // Noch kein gültiger Abgabetag; den Grund nennt die Seite oben (TaxYearStatus)
+  const laufend = today < nachJahr(year);
 
-  return (
-    <section className="card" aria-label={`Abgabe außerhalb von Haben: ${LABEL[art]} ${year}`}>
-      <h2 style={{ margin: 0 }}>Außerhalb von Haben abgegeben</h2>
-      <p className="small muted" style={{ margin: 0 }}>
-        {art === "kst" || art === "gewst"
-          ? `Hat die Steuerberatung die ${LABEL[art]} ${year} abgegeben, etwa über DATEV, oder du im ELSTER-Portal, hältst du das hier mit Tag und Transferticket fest.`
-          : `Hast du ${LABEL[art]} ${year} in WISO, Accountable oder im ELSTER-Portal abgegeben, hältst du das hier mit Tag, Transferticket${mitBetrag ? " und Betrag" : ""} fest.`}{" "}
-        Die Frist ist damit erledigt, und der Vorgang erscheint im Verlauf.
-      </p>
-      {/* Im laufenden Jahr gibt es noch keinen gültigen Abgabetag: kein Knopf, der Grund steht da (DESIGN.md, Gesperrte Knöpfe) */}
-      {today < nachJahr(year) || gesperrt ? (
-        <p className="small" style={{ margin: 0 }}>
-          {gesperrt && today >= nachJahr(year) ? gesperrt : `Vermerken geht erst nach Ablauf des Jahres ${year}.`}
-        </p>
-      ) : (
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setOpen(true)}>
-            Abgabe vermerken
-          </button>
-        </div>
-      )}
-      <FormDialog open={open} title={`${LABEL[art]} ${year} als abgegeben vermerken`} onClose={() => !busy && setOpen(false)}>
-        <form ref={form} onSubmit={absenden} noValidate>
-          <Field label="Tag der Abgabe" error={error("filedOn")}>
-            {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
-          </Field>
-          <Field label="Transferticket" hint="Steht im Übermittlungsprotokoll; mindestens 10 Zeichen." error={error("ticket")}>
+  if (vermerkt) return <VermerktKarte art={art} year={year} berechnet={berechnet} vermerkt={vermerkt} abweichung={abweichung} />;
+
+  const formular = (
+    <FormDialog open={open} title={`${LABEL[art]} ${year} als abgegeben vermerken`} onClose={() => !busy && setOpen(false)}>
+      <form ref={form} onSubmit={absenden} noValidate>
+        {dialog && (
+          <p className="small muted" style={{ margin: 0 }}>
+            Die Frist ist damit erledigt, und der Vorgang erscheint im Verlauf.
+          </p>
+        )}
+        <Field label="Tag der Abgabe" error={error("filedOn")}>
+          {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
+        </Field>
+        <Field label="Transferticket" hint="Steht im Übermittlungsprotokoll; mindestens 10 Zeichen." error={error("ticket")}>
+          {(control) => (
+            <input
+              {...control}
+              value={ticket}
+              onChange={(event) => setTicket(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              minLength={10}
+              required
+            />
+          )}
+        </Field>
+        {mitBetrag && (
+          <Field label="Betrag" hint={`Aus den Buchungen gerechnet: ${formatEuro(berechnet)}.`} error={error("betrag")}>
             {(control) => (
               <input
                 {...control}
-                value={ticket}
-                onChange={(event) => setTicket(event.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                minLength={10}
+                inputMode="decimal"
+                className="amount"
+                value={betrag}
+                onChange={(event) => {
+                  setBetrag(event.target.value);
+                  // Ein neuer Betrag ist eine neue Abweichung; der alte Haken darf nicht weiter gelten
+                  setBestaetigt(false);
+                }}
                 required
               />
             )}
           </Field>
-          {mitBetrag && (
-            <Field label="Betrag" hint={`Aus den Buchungen gerechnet: ${formatEuro(berechnet)}.`} error={error("betrag")}>
-              {(control) => (
+        )}
+        {weichtAb && cents !== null && (
+          <>
+            <p className="banner banner-warn" role="status">
+              Der Betrag weicht um {formatEuro(Math.abs(differenz))} vom in Haben gerechneten Wert ({formatEuro(berechnet)}) ab. Der Betrag laut Protokoll wird
+              gespeichert; die Abweichung bleibt am Vermerk stehen.
+            </p>
+            <div className="checkbox-hinted">
+              <label className="checkbox">
                 <input
-                  {...control}
-                  inputMode="decimal"
-                  className="amount"
-                  value={betrag}
-                  onChange={(event) => {
-                    setBetrag(event.target.value);
-                    // Ein neuer Betrag ist eine neue Abweichung; der alte Haken darf nicht weiter gelten
-                    setBestaetigt(false);
-                  }}
+                  type="checkbox"
+                  checked={bestaetigt}
+                  onChange={(event) => setBestaetigt(event.target.checked)}
                   required
+                  aria-invalid={error("bestaetigt") ? true : undefined}
+                  aria-describedby={error("bestaetigt") ? bestaetigtFehlerId : undefined}
                 />
+                Abweichung geprüft und bewusst übernommen
+              </label>
+              {error("bestaetigt") && (
+                <span id={bestaetigtFehlerId} className="field-error">
+                  {error("bestaetigt")}
+                </span>
               )}
-            </Field>
+            </div>
+          </>
+        )}
+        <Field label="Begründung" hint="Warum außerhalb von Haben, mindestens 10 Zeichen." error={error("begruendung")}>
+          {(control) => (
+            <textarea {...control} value={begruendung} onChange={(event) => setBegruendung(event.target.value)} rows={3} maxLength={2000} required />
           )}
-          {weichtAb && cents !== null && (
-            <>
-              <p className="banner banner-warn" role="status">
-                Der Betrag weicht um {formatEuro(Math.abs(differenz))} vom in Haben gerechneten Wert ({formatEuro(berechnet)}) ab. Der Betrag laut Protokoll
-                wird gespeichert; die Abweichung bleibt am Vermerk stehen.
-              </p>
-              <div className="checkbox-hinted">
-                <label className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={bestaetigt}
-                    onChange={(event) => setBestaetigt(event.target.checked)}
-                    required
-                    aria-invalid={error("bestaetigt") ? true : undefined}
-                    aria-describedby={error("bestaetigt") ? bestaetigtFehlerId : undefined}
-                  />
-                  Abweichung geprüft und bewusst übernommen
-                </label>
-                {error("bestaetigt") && (
-                  <span id={bestaetigtFehlerId} className="field-error">
-                    {error("bestaetigt")}
-                  </span>
-                )}
-              </div>
-            </>
-          )}
-          <Field label="Begründung" hint="Warum außerhalb von Haben, mindestens 10 Zeichen." error={error("begruendung")}>
-            {(control) => (
-              <textarea {...control} value={begruendung} onChange={(event) => setBegruendung(event.target.value)} rows={3} maxLength={2000} required />
-            )}
-          </Field>
-          <Field label="Übermittlungsprotokoll (PDF, optional)">
-            {(control) => <FilePicker {...control} accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />}
-          </Field>
-          <NoticeBanner notice={notice} />
-          <div className="actions">
-            <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>
-              Abbrechen
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              Vermerken
-            </button>
-          </div>
-        </form>
-      </FormDialog>
+        </Field>
+        <Field label="Übermittlungsprotokoll (PDF, optional)">
+          {(control) => <FilePicker {...control} accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />}
+        </Field>
+        <NoticeBanner notice={notice} />
+        <div className="actions">
+          <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>
+            Abbrechen
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            Vermerken
+          </button>
+        </div>
+      </form>
+    </FormDialog>
+  );
+  if (dialog) return formular;
+  return (
+    <VermerkKarte art={art} year={year} laufend={laufend} gesperrt={gesperrt ?? null} onOpen={() => setOpen(true)}>
+      {formular}
+    </VermerkKarte>
+  );
+}
+
+/** Der Weg zum Vermerk, wenn die Seite keinen eigenen Knopf dafür hat (Körperschaft- und Gewerbesteuer) */
+function VermerkKarte({
+  art,
+  year,
+  laufend,
+  gesperrt,
+  onOpen,
+  children,
+}: {
+  art: VermerkArt;
+  year: number;
+  laufend: boolean;
+  gesperrt: string | null;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="card" aria-label={`Abgabe außerhalb von Haben: ${LABEL[art]} ${year}`}>
+      <h2 style={{ margin: 0 }}>Außerhalb von Haben abgegeben</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        Hat die Steuerberatung die {LABEL[art]} {year} abgegeben, etwa über DATEV, oder du im ELSTER-Portal, hältst du das hier mit Tag und Transferticket fest.
+        Die Frist ist damit erledigt, und der Vorgang erscheint im Verlauf.
+      </p>
+      {gesperrt && !laufend ? (
+        <p className="small" style={{ margin: 0 }}>
+          {gesperrt}
+        </p>
+      ) : (
+        <div className="actions">
+          <button type="button" className="btn" onClick={onOpen} disabled={laufend} aria-describedby={laufend ? JAHR_LAEUFT_ID : undefined}>
+            Abgabe vermerken
+          </button>
+        </div>
+      )}
+      {children}
     </section>
   );
 }
@@ -230,20 +268,32 @@ export function VermerkAbschnitt({
   berechnet,
   vermerkt,
   gesperrt,
+  dialog,
 }: {
   art: VermerkArt;
   year: number;
   berechnet: number;
   vermerkt: JahresvermerkStand | null;
   gesperrt?: string | null;
+  /** Die Seite hat selbst einen Knopf dafür und öffnet nur den Dialog */
+  dialog?: VermerkDialog | undefined;
 }) {
   const [offen, setOffen] = useState(false);
   // Hier statt in der Karte: Mit dem Vermerk verlässt sie den Abschnitt, entsteht neu und verlöre den Hinweis des Servers
   const [abweichung, setAbweichung] = useState<string | null>(null);
   const karte = (
-    <AbgabeVermerken art={art} year={year} berechnet={berechnet} vermerkt={vermerkt} abweichung={abweichung} onAbweichung={setAbweichung} gesperrt={gesperrt} />
+    <AbgabeVermerken
+      art={art}
+      year={year}
+      berechnet={berechnet}
+      vermerkt={vermerkt}
+      abweichung={abweichung}
+      onAbweichung={setAbweichung}
+      gesperrt={gesperrt}
+      dialog={dialog}
+    />
   );
-  if (vermerkt) return karte;
+  if (vermerkt || dialog) return karte;
   return (
     <EinklappAbschnitt
       id={`jahr-${art}-vermerk`}
@@ -258,56 +308,54 @@ export function VermerkAbschnitt({
   );
 }
 
-/** Schon vermerkte Abgabe: Tag, Betrag und Ticket im Kopf, Begründung und Protokoll zum Aufklappen */
-function VermerktKarte({ art, year, vermerkt, abweichung }: { art: VermerkArt; year: number; vermerkt: JahresvermerkStand; abweichung: string | null }) {
-  // Der Kopf trägt, was man beim Nachschauen braucht; Begründung und Protokoll klappen darunter auf
-  const kopf = [vermerkt.filedOn ? `Abgegeben am ${formatDate(vermerkt.filedOn)}` : "Tag der Abgabe nicht vermerkt"];
-  kopf.push(vermerkt.amount === null ? "Betrag nicht vermerkt" : formatEuro(vermerkt.amount));
+/** Schon vermerkte Abgabe: Ticket, Begründung und Protokoll; Stand, Tag und Betrag nennt die Erklärung selbst (TaxReturnCard) */
+function VermerktKarte({
+  art,
+  year,
+  berechnet,
+  vermerkt,
+  abweichung,
+}: {
+  art: VermerkArt;
+  year: number;
+  berechnet: number;
+  vermerkt: JahresvermerkStand;
+  abweichung: string | null;
+}) {
+  const kopf = ["Außerhalb von Haben"];
+  if (!vermerkt.filedOn) kopf.push("Tag der Abgabe nicht vermerkt");
+  // Den Betrag nennt die Erklärung schon als Ergebnis; das Protokoll der Körperschaft- und Gewerbesteuer hat keinen (#1073)
+  if (art === "ust" || art === "euer") {
+    if (vermerkt.amount === null) kopf.push("Betrag nicht vermerkt");
+    else if (vermerkt.amount !== berechnet) kopf.push(`Haben rechnet ${formatEuro(berechnet)}`);
+  }
   return (
     <section className="card" aria-label={`Abgabe außerhalb von Haben: ${LABEL[art]} ${year}`}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0 }}>
-          <h2 style={{ margin: 0 }}>Außerhalb von Haben abgegeben</h2>
-          <p className="small muted" style={{ margin: "2px 0 0" }}>
-            {kopf.join(" · ")}
-            {vermerkt.transferTicket && (
-              <>
-                {" "}
-                · Ticket <span className="mono">{vermerkt.transferTicket}</span>
-              </>
-            )}
-          </p>
-        </div>
-        <Status tone="ok" inline>
-          Abgegeben
-        </Status>
-      </div>
       <p className="small muted" style={{ margin: 0 }}>
-        Ein zweiter Vermerk ist nicht möglich.
+        {kopf.join(" · ")}
+        {vermerkt.transferTicket && (
+          <>
+            {" "}
+            · Ticket <span className="mono">{vermerkt.transferTicket}</span>
+          </>
+        )}
       </p>
       {abweichung && (
         <p className="banner banner-info" role="status">
           {abweichung}
         </p>
       )}
-      {/* Offen, nicht eingeklappt (#355): zwei kurze Zeilen. Tabelle wie in #876: Die Begründung ist ein Satz, kein Wert, und
-          bricht hier in ihrer Spalte um. Tag, Ticket und Betrag stehen schon im Kopf, deshalb nur die zwei Zeilen. */}
-      <table className="report-table stack-table">
-        <tbody>
-          <tr>
-            <th scope="row">Begründung</th>
-            <td>{vermerkt.note ?? "–"}</td>
-          </tr>
-          {vermerkt.hasPdf && (
-            <tr>
-              <th scope="row">Protokoll</th>
-              <td>
-                <NewTabLink href={`/api/protokoll/${vermerkt.id}`}>Übermittlungsprotokoll (PDF)</NewTabLink>
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      {/* Offen, nicht eingeklappt (#355): höchstens zwei kurze Zeilen */}
+      {vermerkt.note && (
+        <p className="small" style={{ margin: 0 }}>
+          {vermerkt.note}
+        </p>
+      )}
+      {vermerkt.hasPdf && (
+        <p className="small" style={{ margin: 0 }}>
+          <NewTabLink href={`/api/protokoll/${vermerkt.id}`}>Übermittlungsprotokoll (PDF)</NewTabLink>
+        </p>
+      )}
     </section>
   );
 }

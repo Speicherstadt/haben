@@ -42,7 +42,7 @@ export function Row({
       )}
       <td
         className={text ? undefined : "num"}
-        style={text ? { textAlign: "right" } : undefined}
+        style={text ? { textAlign: "right" } : total ? { fontWeight: 600 } : undefined}
         data-label={extra !== undefined ? "Steuer" : text ? undefined : "Betrag"}
       >
         {value}

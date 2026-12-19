@@ -1,25 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { abgabePille, elsterNotice, finanzamtFakten, jahresergebnisFakt, submitKind, zahllastFakt } from "./elster.ts";
+import { elsterNotice, filingState, finanzamtFakten, jahresergebnisFakt, submitKind, zahllastFakt } from "./elster.ts";
 
-describe("abgabePille", () => {
-  const vermerk = { filedOn: "2025-09-29" };
+describe("filingState", () => {
+  const sent = { createdAt: "2025-08-14T10:00:00Z" };
+  const submitted = { filedOn: "2025-09-29" };
 
-  it("meldet Übermittlung und Abgabe außerhalb mit Datum", () => {
-    expect(abgabePille({ sent: "2025-08-14T10:00:00Z", submitted: null })).toEqual({ ok: true, text: "Übermittelt am 14.08.2025" });
-    expect(abgabePille({ sent: null, submitted: vermerk })).toEqual({ ok: true, text: "Außerhalb abgegeben am 29.09.2025" });
+  it("meldet Übermittlung und Abgabe außerhalb als abgegeben, mit dem Tag als Auskunft", () => {
+    expect(filingState({ sent, submitted: null })).toEqual({ done: true, text: "Abgegeben", detail: "am 14.08.2025" });
+    expect(filingState({ sent: null, submitted })).toEqual({ done: true, text: "Abgegeben", detail: "am 29.09.2025" });
     // Ohne Tag im Vermerk bleibt es beim Zustand allein
-    expect(abgabePille({ sent: null, submitted: { filedOn: null } }).text).toBe("Außerhalb abgegeben");
+    expect(filingState({ sent: null, submitted: { filedOn: null } })).toEqual({ done: true, text: "Abgegeben" });
   });
 
   it("nennt eine in Haben geführte Erklärung ohne Abgabe offen", () => {
-    expect(abgabePille({ sent: null, submitted: null })).toEqual({ ok: false, text: "Noch nicht übermittelt" });
+    expect(filingState({ sent: null, submitted: null })).toEqual({ done: false, text: "Offen" });
   });
 
   // Kleinunternehmer ab 2024 geben keine Umsatzsteuererklärung ab (§ 18 Abs. 3 UStG): nichts offen, nichts zu tun
   it("sagt bei einer nicht geschuldeten Erklärung „Keine Erklärung nötig“, nach Sendung oder Vermerk weiter das Genauere", () => {
-    expect(abgabePille({ sent: null, submitted: null, geschuldet: false })).toEqual({ ok: true, text: "Keine Erklärung nötig" });
-    expect(abgabePille({ sent: "2025-08-14T10:00:00Z", submitted: null, geschuldet: false }).text).toBe("Übermittelt am 14.08.2025");
-    expect(abgabePille({ sent: null, submitted: vermerk, geschuldet: false }).text).toBe("Außerhalb abgegeben am 29.09.2025");
+    expect(filingState({ sent: null, submitted: null, geschuldet: false })).toEqual({ done: true, text: "Keine Erklärung nötig" });
+    expect(filingState({ sent, submitted: null, geschuldet: false }).detail).toBe("am 14.08.2025");
+    expect(filingState({ sent: null, submitted, geschuldet: false }).detail).toBe("am 29.09.2025");
   });
 });
 

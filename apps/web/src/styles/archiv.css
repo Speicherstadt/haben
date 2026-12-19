@@ -83,7 +83,7 @@
 .umzug-schritte { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
 .umzug-schritt { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .umzug-schritt:hover { color: var(--ink); }
-.umzug-schritt[aria-current="step"] { color: var(--ink); border-bottom-color: var(--accent); }
+.umzug-schritt[aria-current="step"] { color: var(--ink); border-bottom-color: var(--focus); }
 .umzug-schritt:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--small-radius); }
 .umzug-schritt-inhalt:focus { outline: none; }
 .umzug-schritt-knoepfe { align-items: center; }

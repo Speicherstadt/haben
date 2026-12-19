@@ -13,7 +13,7 @@ import {
   mahnText,
   inCents,
 } from "@haben/core";
-import { buildDunningDraftPdf, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
+import { buildDunningDraftPdf, fileSafe, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
 import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany, mahnstufeStandard, standardTexte } from "../stammdaten/index.ts";
@@ -321,6 +321,9 @@ export async function createDunning(actor: string, input: DunningInput, today: s
   });
 }
 
+/** Dateiname der Mahnung in Download und E-Mail, die Nummer bereinigt (#3491): Zahlungserinnerung-RE-2026-0042.pdf */
+export const dunningFilename = (level: DunningLevel, number: string) => `${DUNNING_LEVELS[level].title.replace(/ /g, "-")}-${fileSafe(number)}.pdf`;
+
 export async function loadDunningPdf(id: string) {
   const [row] = await db
     .select({ pdf: schema.dunnings.pdf, sha256: schema.dunnings.pdfSha256, level: schema.dunnings.level, number: schema.invoices.number })
@@ -330,7 +333,7 @@ export async function loadDunningPdf(id: string) {
   if (!row) return null;
   return {
     pdf: (await generatedPdf(row.pdf, row.sha256))!,
-    filename: `${DUNNING_LEVELS[row.level as DunningLevel].title.replace(/ /g, "-")}-${row.number}.pdf`,
+    filename: dunningFilename(row.level as DunningLevel, row.number!),
   };
 }
 

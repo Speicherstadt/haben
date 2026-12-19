@@ -25,9 +25,6 @@
   "apps/web/src/components/EnableBankingCard.tsx": {
     "gap: 2": 1
   },
-  "apps/web/src/components/jahreserklaerung/AbgabeVermerken.tsx": {
-    "margin: \"2px 0 0\"": 1
-  },
   "apps/web/src/components/LastschriftVorschlag.tsx": {
     "gap: 10": 2,
     "gap: 2": 1
@@ -153,7 +150,6 @@
     "padding: 8px 10px 8px 0": 1
   },
   "apps/web/src/styles/auswertungen.css": {
-    "gap: 2px": 1,
     "gap: 2px 12px": 1,
     "gap: 6px": 1,
     "margin-left: 6px": 1,

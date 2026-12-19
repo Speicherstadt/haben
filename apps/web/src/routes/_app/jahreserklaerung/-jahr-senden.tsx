@@ -1,8 +1,10 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import type { ReactNode } from "react";
-import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
+import { useState } from "react";
+import { ElsterSubmit, HERSTELLER_ID_DOCS, sendeStand } from "../../../components/ElsterSubmit.tsx";
+import { FormDialog } from "../../../components/FormDialog.tsx";
 import { VermerkAbschnitt } from "../../../components/jahreserklaerung/AbgabeVermerken.tsx";
+import { JAHR_LAEUFT_ID } from "../../../components/jahreserklaerung/TaxYearStatus.tsx";
 import { MeinElsterWerte } from "../../../components/MeinElsterWerte.tsx";
 import { elsterNotice, jahresergebnisFakt } from "../../../lib/elster.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -30,8 +32,8 @@ export function SubmitPanel({
 }: {
   form: Form;
   data: Data;
-  /** Was die Abgabe sperrt, mit Link zu den Warnungen; null, wenn nichts sperrt */
-  sperrgrund: ReactNode;
+  /** Was die Abgabe sperrt; null, wenn nichts sperrt */
+  sperrgrund: string | null;
   sent: boolean;
   submitted: Data["ust"]["submitted"];
 }) {
@@ -40,22 +42,27 @@ export function SubmitPanel({
   const abwarten = useElsterAuftrag();
   const loadWerte = useServerFn(getMeinElsterWerte);
   const { busy, notice, setNotice, run } = useAction();
-  const blocked = Boolean(sperrgrund);
+  const [ericOffen, setEricOffen] = useState(false);
+  const [vermerkOffen, setVermerkOffen] = useState(false);
+  const blocked = Boolean(sperrgrund) || data.laufend;
   const berechnet = form === "ust" ? data.ust.abschluss : data.euer.gewinn;
   // Die Zahl der Tabelle: mit Vermerk der erklärte Betrag (der Dialog fehlt dann ohnehin)
   const ergebnis = jahresergebnisFakt(form, form === "ust" ? data.ust.anzeige.abschluss : data.euer.gewinn);
   // Die Anlage EÜR einer GbR gehört zu ihrer Feststellungserklärung; Haben sendet sie nicht und füllt sie nicht vor (#639)
   const uebertragbar = form !== "euer" || data.rechtsform !== "gbr";
 
-  // Ohne eigene Hersteller-ID ist Mein ELSTER der Weg, der geht: er steht zuerst, Vermerk und Senden über ERiC darunter (#2114)
+  // Ohne eigene Hersteller-ID ist Mein ELSTER der Weg, der geht: er ist der Knopf, Senden und Vermerken stehen hinter seinem Pfeil (#2114)
   const ohneSenden = !data.herstellerIdConfigured;
+  const zuMeinElster = uebertragbar && ohneSenden && !sent && !submitted;
   const berichtigung = form === "euer" && sent && data.euer.iabBerichtigung;
   const senden = uebertragbar && !submitted && (
     <ElsterSubmit
       setup={data}
       title={berichtigung ? "Anlage EÜR berichtigen" : `${FORM_LABEL[form]} übermitteln`}
       className="card"
+      onAbbrechen={zuMeinElster ? () => setEricOffen(false) : undefined}
       ready={!blocked}
+      sperrgrund={data.laufend ? "Senden geht erst nach Ablauf des Jahres." : sperrgrund}
       busy={busy}
       notice={notice}
       lockedHint={sent && !berichtigung ? "Schon übermittelt. Eine Berichtigung geht über das ELSTER-Portal." : undefined}
@@ -74,16 +81,49 @@ export function SubmitPanel({
       }
     />
   );
-  const meinElster = uebertragbar && ohneSenden && !sent && !submitted && (
-    <MeinElsterWerte load={() => loadWerte({ data: { form, year: data.year } })} label={`${FORM_LABEL[form]} ${data.year}`} sperrgrund={sperrgrund} />
-  );
 
   return (
-    <div className="stack sticky-panel">
-      {!ohneSenden && senden}
-      {meinElster}
-      <VermerkAbschnitt art={form} year={data.year} berechnet={berechnet} vermerkt={submitted} />
-      {ohneSenden && senden}
-    </div>
+    <>
+      {zuMeinElster && (
+        <MeinElsterWerte
+          load={() => loadWerte({ data: { form, year: data.year } })}
+          label={`${FORM_LABEL[form]} ${data.year}`}
+          sperrgrund={sperrgrund}
+          gesperrtDurch={data.laufend ? JAHR_LAEUFT_ID : undefined}
+          menu={[
+            // Mit ERiC, aber ohne Hersteller-ID nimmt ERiC nicht einmal eine Prüfung an (`sendeStand`)
+            sendeStand(data) === "ohne-hersteller-id"
+              ? { key: "hersteller-id", label: "Hersteller-ID für ERiC beantragen", href: HERSTELLER_ID_DOCS }
+              : { key: "eric", label: "Über ERiC senden", onSelect: () => setEricOffen(true) },
+            {
+              key: "vermerken",
+              label: "Abgabe außerhalb von Haben vermerken",
+              disabled: data.laufend,
+              hinweis: data.laufend ? "Erst nach Ablauf des Jahres" : undefined,
+              onSelect: () => setVermerkOffen(true),
+            },
+          ]}
+        />
+      )}
+      {zuMeinElster ? (
+        <FormDialog open={ericOffen} title={`${FORM_LABEL[form]} über ERiC senden`} onClose={() => setEricOffen(false)}>
+          {senden}
+        </FormDialog>
+      ) : (
+        senden
+      )}
+      {!zuMeinElster && !sent && !submitted && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setVermerkOffen(true)}
+          disabled={data.laufend}
+          aria-describedby={data.laufend ? JAHR_LAEUFT_ID : undefined}
+        >
+          Abgabe vermerken
+        </button>
+      )}
+      <VermerkAbschnitt art={form} year={data.year} berechnet={berechnet} vermerkt={submitted} dialog={{ open: vermerkOffen, onOpen: setVermerkOffen }} />
+    </>
   );
 }

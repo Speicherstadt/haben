@@ -60,7 +60,7 @@ export function EinklappAbschnitt({
 }: {
   id: string;
   titel: string;
-  kurz?: string;
+  kurz?: ReactNode;
   offen: boolean;
   onOffen: (offen: boolean) => void;
   ebene?: 2 | 3 | 4;

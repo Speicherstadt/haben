@@ -42,12 +42,12 @@ In Firefox lädst du das ZIP unter `about:debugging#/runtime/this-firefox` mit *
 
 ## Abgeben
 
-1. In Haben bei der Voranmeldung bzw. Jahreserklärung auf **Werte für Mein ELSTER kopieren** klicken. Der Knopf erscheint ohne eigene Hersteller-ID, solange die Erklärung offen ist; ist er gesperrt, steht darüber, warum, oder ein Link zu den Warnungen der Jahreserklärung.
+1. In Haben bei der Voranmeldung auf **Werte für Mein ELSTER kopieren** bzw. bei der Jahreserklärung auf **Für ELSTER kopieren** klicken. Der Knopf erscheint ohne eigene Hersteller-ID, solange die Erklärung offen ist; ist er gesperrt, steht darüber, warum, bei der Jahreserklärung als Zahl der Warnungen, die ein Klick zeigt.
 2. Auf das Symbol der Erweiterung (das grüne „H“) klicken, die Werte einfügen und **Werte übernehmen**.
 3. In Mein ELSTER das Formular für denselben Zeitraum öffnen (Formulare und Leistungen › Formular › Jahr), „Ohne Datenübernahme fortfahren“, bei Jahreserklärungen die Anlagen wählen.
 4. Seite für Seite durchgehen. Auf jeder Seite trägt die Erweiterung ein, was dorthin gehört, rahmt die Felder grün und zeigt unten rechts eine Leiste (siehe [unten](#was-die-leiste-zeigt)).
 5. Nach der letzten Seite in Mein ELSTER **Prüfen**, Fehler und Hinweise mit Haben abgleichen und selbst **Absenden**.
-6. Das Übermittlungsprotokoll herunterladen. Danach vermerkst du die Abgabe in Haben unter **Schon anders abgegeben?** im Bereich **Außerhalb von Haben abgegeben**, für die [Voranmeldung](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) wie für eine [Jahreserklärung](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken).
+6. Das Übermittlungsprotokoll herunterladen. Danach [vermerkst du die Abgabe](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) in Haben, für die [Voranmeldung](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) wie für eine [Jahreserklärung](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken).
 
 Hast du eine Seite verlassen und kommst zurück, trägt die Erweiterung erneut ein; was schon gleich ist, lässt sie stehen. „Erneut eintragen“ in der Leiste wiederholt das für die offene Seite.
 

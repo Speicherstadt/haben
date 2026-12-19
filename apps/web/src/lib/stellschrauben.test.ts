@@ -110,6 +110,9 @@ describe("Stellschrauben für Betreiber", () => {
   it("zeigen Fokusring und aktiven Reiter in --focus", () => {
     expect(block(":focus-visible").outline).toBe("2px solid var(--focus)");
     expect(block(".tab.active")["border-bottom-color"]).toBe("var(--focus)");
+    // Die Schritte des Umzugs sind eine Leiste wie .tab, ihr aktueller Schritt trägt dieselbe Farbe
+    const archiv = ohneKommentare(readFileSync(new URL("../styles/archiv.css", import.meta.url), "utf8"));
+    expect(block('.umzug-schritt[aria-current="step"]', archiv)["border-bottom-color"]).toBe("var(--focus)");
     expect(block(".option-list-keyboard .combobox-option.active").outline).toBe("2px solid var(--focus)");
     const mitAkzent = stylesheets().flatMap(([datei, text]) =>
       regeln(text)

@@ -1,58 +1,48 @@
+import type { ReactNode } from "react";
 import { formatEuro } from "@haben/core";
 import { ScrollTable } from "../ScrollTable.tsx";
 import { Block } from "./Block.tsx";
 import { Row } from "./Row.tsx";
 import type { Data } from "./typen.ts";
 
+type Zeilen = Data["euerRows"]["einnahmen"] | Data["euerRows"]["korrekturen"];
+
+function Posten({ zeilen }: { zeilen: Zeilen }) {
+  return zeilen.map((r) => <Row key={r.key} label={r.label} kz={r.kz} value={formatEuro(r.key === "iabAbzug" ? -r.amount : r.amount)} />);
+}
+
+/** Eine Summe, die ihre Zeilen mit Feldkennung aufklappt */
+function Summe({ id, title, summary, zeilen }: { id: string; title: string; summary: ReactNode; zeilen: Zeilen }) {
+  return (
+    <Block id={id} title={title} summary={summary}>
+      <ScrollTable className="report-table">
+        <tbody>
+          <Posten zeilen={zeilen} />
+        </tbody>
+      </ScrollTable>
+    </Block>
+  );
+}
+
 /**
- * Habens Rechnung zur Anlage EÜR: zuerst Summen und Gewinn, die Zeilen mit Feldkennung dahinter eingeklappt (#1253).
+ * Habens Rechnung zur Anlage EÜR: Einnahmen und Ausgaben klappen ihre Einzelposten auf, zuletzt der Gewinn (#1253).
+ * Entnahmen und Einlagen zählen nicht zum Gewinn, das sagt ihre Zeile.
  * Habens Rechnung bleibt stehen, auch wenn erklärte Zeilen vorliegen: was fehlt, kommt von hier (#869, #997).
  */
 export function EuerTabelle({ data }: { data: Data }) {
   const { euer, euerRows } = data;
-  const zeile = (r: (typeof euerRows.einnahmen | typeof euerRows.korrekturen)[number]) => (
-    <Row key={r.key} label={r.label} kz={r.kz} value={formatEuro(r.key === "iabAbzug" ? -r.amount : r.amount)} />
-  );
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      <div>
-        {Object.keys(euer.erklaert).length > 0 && (
-          <div className="section-label">Habens Rechnung aus den Buchungen, zum Vergleich mit den erklärten Zeilen</div>
-        )}
-        <ScrollTable className="report-table">
-          <thead>
-            <tr>
-              <th scope="col">Zeile</th>
-              <th scope="col" className="num">
-                Betrag
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <Row label="Summe Betriebseinnahmen" value={formatEuro(euer.einnahmen)} total />
-            <Row label="Summe Betriebsausgaben" value={formatEuro(euer.ausgaben)} total />
-            {euerRows.korrekturen.map(zeile)}
-            <Row label={euer.gewinn >= 0 ? "Gewinn" : "Verlust"} value={formatEuro(euer.gewinn)} total />
-          </tbody>
-        </ScrollTable>
-      </div>
-      <Block id="euer-zeilen" title="Zeilen mit Feldkennung" summary="Einnahmen, Ausgaben, Entnahmen und Einlagen">
-        <ScrollTable className="report-table">
-          <thead>
-            <tr>
-              <th scope="col">Zeile und Feldkennung</th>
-              <th scope="col" className="num">
-                Betrag
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {euerRows.einnahmen.map(zeile)}
-            {euerRows.ausgaben.map(zeile)}
-            {euerRows.privat.map(zeile)}
-          </tbody>
-        </ScrollTable>
-      </Block>
+    <div>
+      {Object.keys(euer.erklaert).length > 0 && <div className="section-label">Habens Rechnung aus den Buchungen, zum Vergleich mit den erklärten Zeilen</div>}
+      <Summe id="euer-einnahmen" title="Betriebseinnahmen" summary={<span className="amount">{formatEuro(euer.einnahmen)}</span>} zeilen={euerRows.einnahmen} />
+      <Summe id="euer-ausgaben" title="Betriebsausgaben" summary={<span className="amount">{formatEuro(euer.ausgaben)}</span>} zeilen={euerRows.ausgaben} />
+      <Summe id="euer-privat" title="Entnahmen und Einlagen" summary="Nicht im Gewinn" zeilen={euerRows.privat} />
+      <ScrollTable className="report-table">
+        <tbody>
+          <Posten zeilen={euerRows.korrekturen} />
+          <Row label={euer.gewinn >= 0 ? "Gewinn" : "Verlust"} value={formatEuro(euer.gewinn)} total />
+        </tbody>
+      </ScrollTable>
     </div>
   );
 }

@@ -27,7 +27,7 @@ import {
 import { LAPTOP } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
-import { ericSenden, vermerkKarte } from "./elster-senden.ts";
+import { andererWeg, offenePunkte, vermerkDialog, vermerkKarte } from "./elster-senden.ts";
 import { aufgeklappt, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
@@ -953,20 +953,21 @@ test("Jahreserklärung: Summen stehen offen, die Einzelzeilen in der Zeile zum A
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
   const euer = page.getByRole("region", { name: "Anlage EÜR", exact: true });
-  await expect(ust.getByRole("row", { name: /^Umsatzsteuer|^Überschuss/ })).toBeVisible();
+  // Der Kopf des Abschnitts nennt die Summe, aufgeklappt stehen darin ihre Zeilen
+  const umsatzsteuer = ust.locator("summary", { has: page.locator("#ust-zeilen") });
+  await expect(umsatzsteuer).toContainText(/^(Umsatzsteuer|Überschuss).*€/);
   await expect(ust.getByRole("row", { name: /^Abschlusszahlung|^Erstattung/ })).toBeVisible();
-  await expect(euer.getByRole("row", { name: /^Summe Betriebseinnahmen/ })).toBeVisible();
+  await expect(euer.locator("summary").filter({ hasText: "Betriebseinnahmen" })).toContainText("€");
   await expect(euer.getByRole("row", { name: /^Gewinn|^Verlust/ })).toBeVisible();
   // Zugeklappt: die Zeilen sind nicht zu sehen, der Knopf zum Aufklappen schon
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeHidden();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeHidden();
-  // Mit der Tastatur: Fokus auf „Zeilen mit Kennzahl“, Enter klappt auf
-  const summary = ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" });
-  await summary.focus();
+  // Mit der Tastatur: Fokus auf die Summe, Enter klappt auf
+  await umsatzsteuer.focus();
   await page.keyboard.press("Enter");
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /^Abziehbare Vorsteuer aus Rechnungen/ })).toBeVisible();
-  await euer.locator("summary").filter({ hasText: "Zeilen mit Feldkennung" }).click();
+  await euer.locator("summary").filter({ hasText: "Entnahmen und Einlagen" }).click();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeVisible();
 });
 
@@ -976,7 +977,7 @@ test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsa
   try {
     await go(`/jahreserklaerung/${jahr}`);
     const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
-    const steuer = ust.getByRole("row", { name: /^Umsatzsteuer|^Überschuss/ });
+    const steuer = ust.locator("summary", { has: page.locator("#ust-zeilen") });
     // Umsatzsteuer in Cent; der Überschuss steht ohne Vorzeichen
     const steuerCent = async () => {
       const text = (await steuer.textContent()) ?? "";
@@ -1019,7 +1020,7 @@ test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsa
     // Zurückzuzahlen erhöht die Umsatzsteuer, nachträglich abziehbar mindert sie; beides steht in den Zeilen
     await expect.poll(steuerCent).toBe(vorher + 22_250_00 - 1_200_00);
     await expect(block).toContainText(/1\.200,00\s€ abziehbar, 22\.250,00\s€ zurückzuzahlen/);
-    await ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" }).click();
+    await steuer.click();
     await expect(ust.getByRole("row", { name: /^Zurückzuzahlende Vorsteuer \(§.15a UStG\)/ })).toContainText("22.250,00");
     await expect(ust.getByRole("row", { name: /^Nachträglich abziehbare Vorsteuer \(§.15a UStG\)/ })).toContainText("1.200,00");
 
@@ -1057,29 +1058,38 @@ test("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeil
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
-  expect(namen.some((n) => n.includes("Zeilen mit Kennzahl"))).toBe(true);
+  expect(namen.some((n) => n.includes("Betriebseinnahmen"))).toBe(true);
   expect(namen.filter((n) => n.includes("›"))).toEqual([]);
 });
 
-test("Jahreserklärung: die Erklärungen stehen in einer nummerierten Reihenfolge, der nächste Schritt führt zum Abschnitt (#1253)", async () => {
+test("Jahreserklärung: je Erklärung eine Karte in der Reihenfolge der Abgabe, mit Ergebnis und Stand (#1253, #3383)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
-  const reihenfolge = page.getByRole("region", { name: "Reihenfolge der Erklärungen" });
-  const eintraege = reihenfolge.getByRole("listitem");
-  // Die Einkommensteuererklärung gibt man in Mein ELSTER ab (#2739): sie steht nicht in der Reihenfolge
-  await expect(eintraege).toHaveCount(2);
-  await expect(eintraege.nth(0)).toContainText("Umsatzsteuer");
-  await expect(eintraege.nth(1)).toContainText("Anlage EÜR");
-  // Die Sprungleiste ist darin aufgegangen: nur noch die Abschnitte darunter
-  await expect(page.getByRole("navigation", { name: "Abschnitte der Jahreserklärung" })).toHaveCount(0);
-  await expect(reihenfolge.getByRole("link", { name: "Für die Einkommensteuer" })).toHaveAttribute("href", "#est");
-  await expect(reihenfolge.getByRole("link", { name: "Verlauf" })).toBeVisible();
-  // Der nächste Schritt ist die erste Erklärung ohne Übermittlung und ohne Vermerk und verlinkt auf ihren Abschnitt
-  const schritt = reihenfolge.locator("p", { hasText: "Nächster Schritt:" });
-  await expect(schritt).toBeVisible();
-  const ziel = await schritt.getByRole("link").getAttribute("href");
-  expect(ziel).toMatch(/^#(ust|euer)$/);
-  await schritt.getByRole("link").click();
-  await expect(page.locator(ziel!)).toBeInViewport();
+  await expect(page.locator(".tax-return").getByRole("heading", { level: 2 })).toHaveText(["Umsatzsteuer", "Anlage EÜR", "Einkommensteuer"]);
+  await expect(page.locator(".tax-return-result")).toHaveText([/^(Abschlusszahlung|Erstattung): .*€$/, /^(Gewinn|Verlust): .*€$/, /^(Gewinn|Verlust): .*€$/]);
+});
+
+test("Jahreserklärung: der Status zeigt seine offenen Punkte beim Überfahren, ein Klick hält sie offen (#3383)", async () => {
+  await go(`/jahreserklaerung/${YEAR - 1}`);
+  const { knopf, punkte } = offenePunkte(page, "Für die Einkommensteuer");
+  await expect(punkte).toBeHidden();
+  await knopf.hover();
+  await expect(punkte).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(punkte).toBeHidden();
+
+  await knopf.click();
+  await page.mouse.move(0, 0);
+  await expect(knopf).toHaveAttribute("aria-expanded", "true");
+  await expect(punkte).toContainText("alles andere trägst du in Mein ELSTER ein");
+  // axe sieht das Popover erst offen (barrierefreiheit.spec.ts prüft nur den geladenen Zustand)
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(punkte).toBeHidden();
+  await knopf.press("Enter");
+  await expect(punkte).toBeVisible();
+  // Klick daneben schließt
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(punkte).toBeHidden();
 });
 
 test("Abgabe vermerken bei niedrigem Fenster: Tab hält jedes Feld über der Knopfzeile, der Dialog selbst scrollt nicht (WCAG 2.4.11)", async () => {
@@ -1090,9 +1100,7 @@ test("Abgabe vermerken bei niedrigem Fenster: Tab hält jedes Feld über der Kno
   ] as const) {
     await page.setViewportSize({ width: breite, height: hoehe });
     await go(`/jahreserklaerung/${jahr}`);
-    const karte = await vermerkKarte(page, "euer", jahr);
-    await karte.getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: `Anlage EÜR ${jahr} als abgegeben vermerken` });
+    const dialog = await vermerkDialog(page, "euer", jahr);
     // Das Datumsfeld hat drei Tab-Stopps (Tag, Monat, Jahr); der Lauf beginnt beim Ticket
     await dialog.getByLabel("Transferticket", { exact: true }).focus();
     for (const name of ["Betrag", "Begründung", "Übermittlungsprotokoll (PDF, optional)"]) {
@@ -1148,8 +1156,7 @@ test("Formular-Dialog bei niedrigem Fenster: Beim Öffnen bleibt das erste Feld 
     await expect(dialog).toBeHidden();
   };
   await go(`/jahreserklaerung/${jahr}`);
-  await (await vermerkKarte(page, "euer", jahr)).getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-  await pruefen(page.getByRole("dialog", { name: `Anlage EÜR ${jahr} als abgegeben vermerken` }), "Tag der Abgabe");
+  await pruefen(await vermerkDialog(page, "euer", jahr), "Tag der Abgabe");
   await go("/dauerbelege/neu");
   await neuenLieferantenOeffnen(page);
   await pruefen(page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" }), "Name oder Firma");
@@ -1159,9 +1166,7 @@ test("Formular-Dialog bei niedrigem Fenster: Beim Öffnen bleibt das erste Feld 
 test("Jahreserklärung: Abgabetag im Erklärungsjahr meldet das Feld, nicht erst der Server (Review #975)", async () => {
   const jahr = YEAR - 1;
   await go(`/jahreserklaerung/${jahr}`);
-  const karte = await vermerkKarte(page, "euer", jahr);
-  await karte.getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: `Anlage EÜR ${jahr} als abgegeben vermerken` });
+  const dialog = await vermerkDialog(page, "euer", jahr);
   // Alles stimmt bis auf den Tag: Er liegt im Erklärungsjahr, der Server nimmt erst ab dem 1. Januar des Folgejahres an (vermerk.ts)
   await dialog.getByLabel("Tag der Abgabe", { exact: true }).fill(`${jahr}-06-30`);
   await dialog.getByLabel("Transferticket", { exact: true }).fill("et9f3k2m7q1x");
@@ -1174,54 +1179,61 @@ test("Jahreserklärung: Abgabetag im Erklärungsjahr meldet das Feld, nicht erst
   await page.keyboard.press("Escape");
 });
 
-test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag, die Karte sagt warum statt eines Knopfs (Review #975, Runde 2)", async () => {
+test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag: Neben dem Titel steht ab wann, Kopieren und Vermerken sind gesperrt (Review #975, Runde 2)", async () => {
   // Das Kalenderjahr, nicht YEAR: das rechnet in den ersten Wochen des Jahres im Vorjahr (daten.ts)
   const jahr = currentYear();
   await go(`/jahreserklaerung/${jahr}`);
-  const karte = await vermerkKarte(page, "euer", jahr);
-  await expect(karte).toContainText(`Vermerken geht erst nach Ablauf des Jahres ${jahr}`);
-  await expect(karte.getByRole("button", { name: "Abgabe vermerken", exact: true })).toHaveCount(0);
-});
-
-test("Jahreserklärung: die gesperrte Karte „In Mein ELSTER eintragen“ zählt die Warnungen und springt per Tastatur zur ersten", async () => {
-  // Im laufenden Jahr sperrt mindestens das Jahresende die Einkommensteuer
-  const jahr = currentYear();
-  await go(`/jahreserklaerung/${jahr}`);
-  const est = page.locator("#est");
-  const karte = est.getByRole("region", { name: /in Mein ELSTER$/ });
-  await expect(karte.getByRole("button", { name: "Werte für Mein ELSTER kopieren" })).toHaveAccessibleDescription(
-    /^Gesperrt wegen (einer Warnung|\d+ Warnungen)\./,
-  );
-  const link = karte.getByRole("link", { name: /^Zu(r| den) Warnung/ });
-  await link.focus();
-  await page.keyboard.press("Enter");
-  // Ziel ist die erste Warnung derselben Erklärung, nicht die einer anderen
-  const ziel = est.locator("#est-warnung");
-  await expect(ziel).toBeFocused();
-  await expect(ziel).toBeInViewport();
-  await expect(ziel).toContainText("Warnung:");
-});
-
-test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine offene Karte, Senden über ERiC zugeklappt (#2114)", async () => {
-  const jahr = YEAR - 1;
-  await go(`/jahreserklaerung/${jahr}`);
-  for (const art of ["ust", "euer", "est"]) {
-    const spalte = page.locator(`#${art} .sticky-panel`);
-    await expect(spalte).toBeVisible();
-    await expect(spalte.locator(".card").filter({ visible: true }), art).toHaveCount(1);
-    // Was ohne Hersteller-ID geht, steht zuerst; vermerkt steht dort die Karte des Vermerks
-    await expect(spalte.locator(":scope > *").first(), art).toContainText(/In Mein ELSTER eintragen|Außerhalb von Haben abgegeben/);
+  const abJahresende = `Läuft noch Abgabe ab 01.01.${jahr + 1}`;
+  await expect(page.locator(".page-head")).toContainText(`Abgabe ab 01.01.${jahr + 1}`);
+  for (const name of ["Umsatzsteuererklärung", "Anlage EÜR", "Für die Einkommensteuer"]) {
+    const kopieren = page.getByRole("region", { name, exact: true }).getByRole("button", { name: "Für ELSTER kopieren" });
+    await expect(kopieren).toBeDisabled();
+    await expect(kopieren).toHaveAccessibleDescription(abJahresende);
   }
-  // In den Spalten der Erklärungen steht kein PIN-Feld
-  const spalten = page.locator(".sticky-panel");
-  await expect(spalten.getByLabel("Zertifikats-PIN").filter({ visible: true })).toHaveCount(0);
-  await expect(spalten.getByRole("button", { name: "Nur prüfen" }).filter({ visible: true })).toHaveCount(0);
-  // Aufgeklappt steht das simulierte Senden wie bisher da
-  const ust = page.locator("#ust");
-  await expect(ust.getByRole("link", { name: "ERiC einrichten" })).toHaveAttribute("href", "/einstellungen?bereich=elster");
-  const senden = await ericSenden(ust, "Umsatzsteuererklärung übermitteln");
-  await expect(senden.getByLabel("Zertifikats-PIN")).toBeVisible();
-  await expect(senden.getByRole("button", { name: "Nur prüfen" })).toBeVisible();
+  const vermerken = await andererWeg(page, "euer", "Abgabe außerhalb von Haben vermerken");
+  await expect(vermerken).toBeDisabled();
+  await expect(vermerken).toContainText("Erst nach Ablauf des Jahres");
+});
+
+test("Jahreserklärung: Warnungen sperren „Für ELSTER kopieren“, der Status zählt sie und führt per Tastatur zur Behebung", async () => {
+  await go(`/jahreserklaerung/${YEAR - 1}`);
+  const { knopf, punkte } = offenePunkte(page, "Für die Einkommensteuer");
+  await expect(knopf).toHaveAccessibleName(/^\d+ Warnung(en)? \(Offene Punkte: Für die Einkommensteuer\)$/);
+  const anzahl = Number.parseInt((await knopf.textContent()) ?? "", 10);
+  const kopieren = page.locator("#est").getByRole("button", { name: "Für ELSTER kopieren" });
+  await expect(kopieren).toBeDisabled();
+  await expect(kopieren).toHaveAccessibleDescription(anzahl === 1 ? "Gesperrt wegen einer Warnung." : `Gesperrt wegen ${anzahl} Warnungen.`);
+  await knopf.focus();
+  await page.keyboard.press("Enter");
+  await expect(punkte.getByRole("status").filter({ hasText: "Warnung:" })).toHaveCount(anzahl);
+  // Der nächste Tab-Stopp nach dem Status ist der Link, der die erste Warnung behebt
+  await page.keyboard.press("Tab");
+  await expect(punkte.getByRole("link").first()).toBeFocused();
+  // Esc schließt und legt den Fokus zurück auf den Status
+  await page.keyboard.press("Escape");
+  await expect(punkte).toBeHidden();
+  await expect(knopf).toBeFocused();
+});
+
+test("Jahreserklärung ohne eingerichtetes Senden: ein Knopf je Erklärung, Senden über ERiC im Dialog dahinter (#2114)", async () => {
+  await go(`/jahreserklaerung/${YEAR - 1}`);
+  for (const art of ["ust", "euer", "est"]) {
+    const abgabe = page.locator(`#${art} .tax-return-submission`);
+    await expect(abgabe.getByRole("button", { name: "Für ELSTER kopieren" }), art).toHaveCount(1);
+    await expect(abgabe.getByLabel("Zertifikats-PIN").filter({ visible: true }), art).toHaveCount(0);
+    await expect(abgabe.getByRole("button", { name: "Nur prüfen" }).filter({ visible: true }), art).toHaveCount(0);
+  }
+  // Die Einkommensteuererklärung sendet und vermerkt Haben nicht (#2739): kein Menü
+  await expect(page.locator("#est").getByRole("button", { name: "Andere Wege der Abgabe" })).toHaveCount(0);
+  // Im Dialog steht das simulierte Senden wie bisher da
+  await (await andererWeg(page, "ust", "Über ERiC senden")).click();
+  const dialog = page.getByRole("dialog", { name: "Umsatzsteuererklärung über ERiC senden" });
+  await expect(dialog.getByRole("link", { name: "ERiC einrichten" })).toHaveAttribute("href", "/einstellungen?bereich=elster");
+  await expect(dialog.getByLabel("Zertifikats-PIN")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Nur prüfen" })).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und ohne zweiten Vermerk", async () => {
@@ -1229,11 +1241,8 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   await go(`/jahreserklaerung/${jahr}`);
   const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
   // Die Karte traegt Formular und Jahr im Namen, weil sie auf der Seite zweimal vorkommt (USt und EÜR)
-  const karte = await vermerkKarte(page, "ust", jahr);
-  const uebermitteln = await ericSenden(ust, "Umsatzsteuererklärung übermitteln");
-  await karte.getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-
-  const dialog = page.getByRole("dialog", { name: `Umsatzsteuererklärung ${jahr} als abgegeben vermerken` });
+  const karte = vermerkKarte(page, "ust", jahr);
+  const dialog = await vermerkDialog(page, "ust", jahr);
   await randImDialog(dialog, [dialog.getByLabel("Transferticket", { exact: true }), dialog.getByRole("button", { name: "Vermerken", exact: true })]);
   // Leer abgeschickt: Fehler am Transferticket, der Fokus dort, der Dialog bleibt offen (DESIGN.md, Gesperrte Knöpfe)
   await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
@@ -1257,14 +1266,13 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   if (await haken.count()) await haken.check();
   await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
 
-  // Danach gilt die Erklärung als abgegeben; der Kopf nennt Tag, Betrag und Ticket, ein zweiter Vermerk fehlt (#871)
-  await expect(ust.getByText(`Außerhalb abgegeben am 02.01.${jahr + 1}`)).toBeVisible();
-  await expect(karte.locator("p", { hasText: `Abgegeben am 02.01.${jahr + 1}` })).toBeVisible();
-  await expect(karte).toContainText("Ein zweiter Vermerk ist nicht möglich.");
-  await expect(karte.getByRole("button", { name: "Abgabe vermerken" })).toHaveCount(0);
-  // Neben der Vermerk-Karte steht kein ausgegrauter Kasten zum Übermitteln mehr (#1080)
-  await expect(uebermitteln).toHaveCount(0);
-  await expect(ust.getByRole("heading", { name: "Über ERiC senden" })).toHaveCount(0);
+  // Danach gilt die Erklärung als abgegeben: der Status nennt den Tag, das Ergebnis den Betrag, der Vermerk Weg und Ticket (#871)
+  const status = ust.locator(".tax-return-head");
+  await expect(status).toContainText(`Abgegeben am 02.01.${jahr + 1}`);
+  await expect(karte).toContainText("Außerhalb von Haben");
+  await expect(karte).toContainText("et9f3k2m7q1x");
+  // Kein zweiter Vermerk und nichts mehr zum Kopieren oder Übermitteln (#1080)
+  await expect(ust.locator(".tax-return-submission").getByRole("button")).toHaveCount(0);
   // Begründung und Protokoll stehen offen darunter, nichts zum Aufklappen (#355)
   await expect(karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.")).toBeVisible();
   await expect(karte.locator("details, summary")).toHaveCount(0);
@@ -1275,15 +1283,14 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
 
   // Auch nach dem Neuladen bleibt der Vermerk stehen
   await go(`/jahreserklaerung/${jahr}`);
-  await expect(page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true }).getByText(`Außerhalb abgegeben am 02.01.${jahr + 1}`)).toBeVisible();
+  await expect(status).toContainText(`Abgegeben am 02.01.${jahr + 1}`);
 });
 
 test("Jahreserklärung: Nach dem Vermerk mit abweichendem Betrag steht der Hinweis auf die Abweichung da (#2114)", async () => {
   const jahr = YEAR - 2;
   await go(`/jahreserklaerung/${jahr}`);
-  const karte = await vermerkKarte(page, "ust", jahr);
-  await karte.getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: `Umsatzsteuererklärung ${jahr} als abgegeben vermerken` });
+  const karte = vermerkKarte(page, "ust", jahr);
+  const dialog = await vermerkDialog(page, "ust", jahr);
   await dialog.getByLabel("Tag der Abgabe", { exact: true }).fill(`${jahr + 1}-03-02`);
   await dialog.getByLabel("Transferticket", { exact: true }).fill("et9f3k2m7q2y");
   // Ein Betrag, den Haben nicht gerechnet hat: Der Dialog verlangt die Bestätigung, der Server meldet die Abweichung
@@ -1291,7 +1298,8 @@ test("Jahreserklärung: Nach dem Vermerk mit abweichendem Betrag steht der Hinwe
   await dialog.getByLabel("Abweichung geprüft und bewusst übernommen").check();
   await dialog.getByLabel("Begründung", { exact: true }).fill("Umsatzsteuererklärung extern mit WISO abgegeben.");
   await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
-  await expect(karte).toContainText("Ein zweiter Vermerk ist nicht möglich.");
+  await expect(page.locator("#ust .tax-return-result")).toContainText("987.654,32");
+  await expect(karte).toContainText("Haben rechnet");
   await expect(karte.getByRole("status").filter({ hasText: "weicht vom gerechneten Wert" })).toBeVisible();
 });
 
@@ -1300,11 +1308,8 @@ test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997
 
   // Der Durchlauf hat die Anlage EÜR weiter oben schon vermerkt; ohne Vermerk gäbe es keine Erklärung, zu
   // der Zeilen gehören können. Falls nicht, hier anlegen.
-  const karte = await vermerkKarte(page, "euer", YEAR - 1);
-  const vermerken = karte.getByRole("button", { name: "Abgabe vermerken" });
-  if (await vermerken.isVisible().catch(() => false)) {
-    await vermerken.click();
-    const dialog = page.getByRole("dialog", { name: `Anlage EÜR ${YEAR - 1} als abgegeben vermerken` });
+  if (!(await vermerkKarte(page, "euer", YEAR - 1).isVisible())) {
+    const dialog = await vermerkDialog(page, "euer", YEAR - 1);
     await dialog.getByLabel("Transferticket").fill("ABC123456789");
     await dialog.getByLabel("Begründung").fill("Anlage EÜR außerhalb von Haben mit WISO abgegeben.");
     // Der Betrag bleibt der aus den Buchungen gerechnete, damit keine Abweichung bestätigt werden muss
@@ -1334,7 +1339,12 @@ test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997
 
   // Die erklärten Werte ersetzen Habens Rechnung und nennen ihre Herkunft
   await expect(page.getByText("Diese Zahlen stammen aus dem Übermittlungsprotokoll", { exact: false })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("1.234,56\u00a0€").first()).toBeVisible();
+  await expect(page.locator("#euer").getByRole("row", { name: /^Steuerpflichtiger Gewinn/ })).toContainText("1.234,56\u00a0€");
+  // Das Protokoll nennt einen anderen Gewinn als der Vermerk: ein Hinweis, auch wenn die Erklärung schon abgegeben ist
+  const { knopf, punkte } = offenePunkte(page, "Anlage EÜR");
+  await knopf.click();
+  await expect(punkte).toContainText("1.234,56\u00a0€, der Vermerk nennt");
+  await page.keyboard.press("Escape");
 
   // Habens Rechnung bleibt stehen, und die Maske nimmt die noch fehlenden Zeilen auf (Review zu #997).
   // Vorher verschwand beides, sobald eine Zeile gespeichert war.
