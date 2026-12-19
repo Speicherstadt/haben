@@ -103,13 +103,13 @@ export const DURCHLAEUFE = {
   "rechnungen-positionen": 73,
   // Mehrere Betriebe eines Einzelunternehmers (#484): Rechtsform und Betriebe sind ab der ersten Buchung Sache der Firma, deshalb eigene Firma
   betriebe: 74,
-  // Abschnitte aus belege-steuern-belege, belege-steuern-bank, rechnungen-angebote und gmbh,
+  // Abschnitte aus belege-steuern-belege, belege-steuern-bank, rechnungen-angebote und gmbh (das nur noch einrichtet),
   // damit keiner allein seinen Teil bestimmt (e2e/dauern.ts)
   "belege-steuern-positionen": 75,
   "belege-steuern-vorsteuer": 76,
   "belege-steuern-anlagen": 77,
   "rechnungen-abrechnung": 78,
-  "gmbh-geschaeftsbrief": 79,
+  "gmbh-buchhaltung": 79,
   "gmbh-lohn": 80,
   "belege-steuern-fremdwaehrung": 81,
   // Rechnung mit Umsatzsteuer nach dem Wechsel zum Kleinunternehmer (#2938): einschalten geht nur in einer eigenen Firma ohne Buchung
@@ -129,8 +129,6 @@ export const DURCHLAEUFE = {
   "gestaltung-schrift": 90,
   "gestaltung-fusszeile": 91,
   "gestaltung-briefpapier": 92,
-  // Abschnitt von gmbh wie gmbh-geschaeftsbrief; 93 und 94 gehören langsame-anfrage und beenden
-  "gmbh-abschluss": 95,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -159,8 +157,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-abrechnung": "rechnungen",
   "rechnungen-speichern": "rechnungen",
   "rechnungen-editor": "rechnungen",
-  "gmbh-geschaeftsbrief": "gmbh",
-  "gmbh-abschluss": "gmbh",
+  "gmbh-buchhaltung": "gmbh",
   "gmbh-lohn": "gmbh",
   "ablauf-umzug": "ablauf",
   "ablauf-dauerbeleg": "ablauf",
