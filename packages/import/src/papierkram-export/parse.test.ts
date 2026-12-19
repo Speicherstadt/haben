@@ -126,7 +126,7 @@ describe("Papierkram-Export CSV", () => {
     expect(mapPapierkramBankTransactions(rows, []).map((t) => t.externalId)).toEqual(ids);
   });
 
-  it("ordnet Bankverbindungen ohne ID-Spalte den Kennungen der Umsätze zu (#3026)", () => {
+  it("ordnet Bankverbindungen ohne ID-Spalte den Kennungen der Umsätze zu, nur mit Namen (#3026)", () => {
     const accounts = readBankverbindungenCsv(strToU8(["Name;IBAN", "Geschäft;DE89370400440532013000", "Kasse;", "Rücklage;"].join("\n")));
     const csv = strToU8(
       [
@@ -138,7 +138,7 @@ describe("Papierkram-Export CSV", () => {
     );
     const { rows } = readKontoumsaetzeCsv(csv);
     const mapped = mapPapierkramBankTransactions(rows, accounts);
-    expect(mapped.find((t) => t.accountId === "1")).toMatchObject({ accountName: "Geschäft", accountIban: "DE89370400440532013000" });
+    expect(mapped.find((t) => t.accountId === "1")).toMatchObject({ accountName: "Geschäft", accountIban: null });
     expect(mapped.find((t) => t.accountId === "4")).toMatchObject({ accountName: "Kasse" });
     expect(mapped.find((t) => t.accountId === "7")).toMatchObject({ accountName: "Rücklage" });
 
