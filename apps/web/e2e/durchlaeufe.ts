@@ -279,7 +279,13 @@ export function mitAbhaengigkeiten(projekte: readonly { name: string; dependenci
   return gewaehlt;
 }
 
-/** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts; + 7 und + 8 belegen langsame-anfrage und beenden */
+/** Der Server mit langsamer Datenbank in langsame-anfrage.spec.ts */
+export const LANGSAME_ANFRAGE_PORT = PORT + 93;
+
+/** Der Server, den beenden.spec.ts beendet */
+export const BEENDEN_PORT = PORT + 94;
+
+/** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts */
 export const ENABLE_BANKING_PORT = PORT + 9;
 
 /** Nachgebaute FinTS-Bank in fints-abruf.spec.ts (@haben/import/fints-testbank) */
