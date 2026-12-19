@@ -173,12 +173,16 @@ function NeuerLink({ url, kalender: { notice } }: { url: string; kalender: Kalen
         <a className="btn" href={url.replace(/^https?:/, "webcal:")}>
           Im Kalender öffnen
         </a>
-        <button type="button" className="btn btn-primary" onClick={() =>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() =>
             void copyText(url).then((ok) => {
               setCopied(ok);
               if (!ok) feld.current?.focus();
             })
-          }>
+          }
+        >
           {copied ? "Kopiert" : "Link kopieren"}
         </button>
       </div>

@@ -31,7 +31,9 @@ describe("Tabelle der Fristen (#3383)", () => {
   });
 
   it("überfällige Termine stehen einzeln, auch drei gleiche", () => {
-    const html = offene(...["August", "September", "Oktober"].map((m) => ustva(`${m} 2026`, { datum: `2026-${m === "August" ? "09" : m === "September" ? "10" : "11"}-10` })));
+    const html = offene(
+      ...["August", "September", "Oktober"].map((m) => ustva(`${m} 2026`, { datum: `2026-${m === "August" ? "09" : m === "September" ? "10" : "11"}-10` })),
+    );
     expect(zeilen(html)).toBe(3);
     expect(html).not.toContain("UStVA August bis Oktober 2026");
   });
