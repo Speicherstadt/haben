@@ -156,6 +156,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       .abschnitte.find((a) => a.titel.startsWith("2."))!
       .absaetze.join("\n");
     expect(text).toMatch(/ohne Klick.*Verwendungszweck der Rechnung/);
+    // Die Nummer zählt ohne Klick nur ganz und für sich stehend, nicht nur ihr Ziffernteil (matching-eindeutig.ts)
+    expect(text).toMatch(/ohne Klick.*ganze Nummer.*ohne Buchstaben oder Ziffern direkt davor oder danach/);
   });
 
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {
