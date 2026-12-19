@@ -26,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
   const actor = "betriebe-ust-zahlungen";
   let lauf = 0;
   let pv: string;
-  let kost: { BER: string; PV: string };
+  let kost: { BER: string; PV: string; ALT: string };
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -62,13 +62,13 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
       )[0]!.id;
     const ber = await betrieb("Beratung", true);
     pv = await betrieb("Photovoltaik", false);
-    const kostenstelle = async (code: string, betriebId: string) =>
+    const kostenstelle = async (code: string, betriebId: string | null) =>
       (
         await sql<
           { id: string }[]
         >`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', ${code}, ${code}, ${betriebId}, 'test') returning id`
       )[0]!.id;
-    kost = { BER: await kostenstelle("KBER", ber), PV: await kostenstelle("KPV", pv) };
+    kost = { BER: await kostenstelle("KBER", ber), PV: await kostenstelle("KPV", pv), ALT: await kostenstelle("KALT", null) };
   }
 
   /** Ein Umsatz auf dem Konto: Betrag mit Vorzeichen in Cent */
@@ -138,12 +138,12 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     await documents.bookDocument(actor, id);
   }
 
-  /** Eine abgegebene (vermerkte) Voranmeldung mit festgelegter Kz 83 und Kz 39 */
-  async function vermerkt(year: number, month: number, kz83: number, kz39 = 0) {
+  /** Eine abgegebene (vermerkte) Voranmeldung mit festgelegter Kz 83 und Kz 39; `berichtigt` ist die berichtigte Anmeldung, jede neue ist die zuletzt abgegebene */
+  async function vermerkt(year: number, month: number, kz83: number, kz39 = 0, berichtigt: string | null = null) {
     return sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'test', true)`;
-      const [r] = await tx<{ id: string }[]>`insert into vat_returns (year, month, status, source, kz83, kz39, sent_at)
-        values (${year}, ${month}, 'sent', 'berechnet', ${kz83}, ${kz39}, now()) returning id`;
+      const [r] = await tx<{ id: string }[]>`insert into vat_returns (year, month, status, source, kz83, kz39, sent_at, berichtigt, corrects_id)
+        values (${year}, ${month}, 'sent', 'berechnet', ${kz83}, ${kz39}, now() + make_interval(secs => ${++lauf}), ${berichtigt !== null}, ${berichtigt}) returning id`;
       return r!.id;
     });
   }
@@ -153,6 +153,12 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     const transactionId = await umsatz(datum, betrag);
     await bank.allocate(actor, { kind: "ustva", transactionId, vatReturnId, amount: betrag });
     return transactionId;
+  }
+
+  /** Sondervorauszahlung des Jahres angemeldet und am `datum` gezahlt */
+  async function sondervorauszahlung(jahr: number, datum: string, betrag: number) {
+    await sql`insert into vat_extensions (year, active, sondervorauszahlung) values (${jahr}, true, ${betrag})`;
+    await bank.allocate(actor, { kind: "sondervorauszahlung", transactionId: await umsatz(datum, -betrag), amount: -betrag });
   }
 
   const ergebnis = async (year: number) => (await auswertung.betriebeUstZahlungen(year))!;
@@ -254,8 +260,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     await rechnung("2025-12-10", 100_000, "BER");
     await rechnung("2025-12-11", 300_000, "PV");
     await vermerkt(2025, 12, 76_000);
-    await sql`insert into vat_extensions (year, active, sondervorauszahlung) values (2026, true, 60_000)`;
-    await bank.allocate(actor, { kind: "sondervorauszahlung", transactionId: await umsatz("2026-02-05", -60_000), amount: -60_000 });
+    await sondervorauszahlung(2026, "2026-02-05", 60_000);
     // Dezember 2026: Beratung 380 €, Photovoltaik 95 €, davon 600 € Sondervorauszahlung angerechnet: Kz 83 −125 €
     await rechnung("2026-12-15", 200_000, "BER");
     await rechnung("2026-12-16", 50_000, "PV");
@@ -325,6 +330,70 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     expect(r.saldo).toBe(-12_345);
     expect(summe(r)).toBe(-12_345);
     expect(zeile(r, "Beratung")).toEqual({ gezahlt: -123.45, erstattet: 0 });
+  });
+
+  it("Gegenprobe: Berichtigung nach unten vor der Zahlung, verrechnet: die Zahlung folgt der Kz 83 der Berichtigung, Photovoltaik erstattet 95 €", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2026-01-10", 100_000, "BER");
+    const januar = await vermerkt(2026, 1, 19_000);
+    // Danach gebucht und berichtigt: Kz 83 190 € → 95 €; die Minderung ist mit der offenen Zahllast verrechnet (vatPostenStand)
+    await beleg("2026-01-12", 50_000);
+    await vermerkt(2026, 1, 9_500, 0, januar);
+    await zahlung(januar, "2026-02-20", -9_500);
+    const r = await ergebnis(2026);
+    expect(zeile(r, "Beratung")).toEqual({ gezahlt: 190, erstattet: 0 });
+    expect(zeile(r, "Photovoltaik")).toEqual({ gezahlt: 0, erstattet: 95 });
+    expect(summe(r)).toBe(9_500);
+    expect(summe(r)).toBe(await euerSaldo(2026));
+  });
+
+  it("Gegenprobe: Zahlung ohne Bezug, die erst die Berichtigung genau trifft, gehört zum Zeitraum: Photovoltaik trägt ihre 190 €", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2026-01-10", 100_000, "BER");
+    const januar = await vermerkt(2026, 1, 19_000);
+    await zahlung(januar, "2026-02-10", -19_000);
+    // Nachgebucht und berichtigt (Kz 83 380 €); die Nachzahlung von 190 € kommt ohne Bezug und trifft den Posten der Berichtigung
+    await rechnung("2026-01-20", 100_000, "PV");
+    await vermerkt(2026, 1, 38_000, 0, januar);
+    await bank.allocate(actor, { kind: "ustVorauszahlung", transactionId: await umsatz("2026-03-10", -19_000), amount: -19_000 });
+    const r = await ergebnis(2026);
+    expect(zeile(r, "Beratung")).toEqual({ gezahlt: 190, erstattet: 0 });
+    expect(zeile(r, "Photovoltaik")).toEqual({ gezahlt: 190, erstattet: 0 });
+    expect(r.betriebe.find((b) => b.name === "Photovoltaik")!.zahlungen.map((z) => z.konto)).toEqual(["Januar 2026", "Januar 2026"]);
+    expect(summe(r)).toBe(await euerSaldo(2026));
+  });
+
+  it("Gegenprobe: Sondervorauszahlung nach Vorjahr mit Kz 39, Abschluss eines Jahres mit Sondervorauszahlung: je Betrieb die eigene Zahllast", async () => {
+    await reset("SKR03", "soll");
+    // Vorjahr: Zahllast Dezember 2025 Beratung 190 €, Photovoltaik 570 €; Kz 39 200 €, Kz 83 560 €. Grundlage 760 €: Photovoltaik 75 %
+    await rechnung("2025-12-10", 100_000, "BER");
+    await rechnung("2025-12-11", 300_000, "PV");
+    await vermerkt(2025, 12, 56_000, 20_000);
+    await sondervorauszahlung(2026, "2026-02-05", 60_000);
+    // November 2026: Photovoltaik 190 €, vermerkt, nicht bezahlt; kommt mit dem Abschluss 2026
+    await rechnung("2026-11-10", 100_000, "PV");
+    await vermerkt(2026, 11, 19_000);
+    // Dezember 2026: Beratung 380 €, Photovoltaik 95 €, Kz 39 600 €, Kz 83 −125 €; erstattet am 20. Februar 2027
+    await rechnung("2026-12-15", 200_000, "BER");
+    await rechnung("2026-12-16", 50_000, "PV");
+    await zahlung(await vermerkt(2026, 12, -12_500, 60_000), "2027-02-20", 12_500);
+    await bank.allocate(actor, {
+      kind: "steuer",
+      transactionId: await umsatz("2027-03-10", -19_000),
+      amount: -19_000,
+      steuer: { art: "ust", jahr: 2026, posten: "steuer" },
+    });
+    // 2026: Sondervorauszahlung 600 € nach 25 % / 75 %
+    const r2026 = await ergebnis(2026);
+    expect(zeile(r2026, "Beratung")).toEqual({ gezahlt: 150, erstattet: 0 });
+    expect(zeile(r2026, "Photovoltaik")).toEqual({ gezahlt: 450, erstattet: 0 });
+    // 2027: Dezember Photovoltaik 95 − 450 = −355, Beratung 230; Abschluss Photovoltaik 285 − (450 − 355) = 190, Beratung 0
+    const r2027 = await ergebnis(2027);
+    expect(zeile(r2027, "Beratung")).toEqual({ gezahlt: 230, erstattet: 0 });
+    expect(zeile(r2027, "Photovoltaik")).toEqual({ gezahlt: 190, erstattet: 355 });
+    expect(summe(r2027)).toBe(await euerSaldo(2027));
+    // Über beide Jahre die eigene Zahllast 2026: Beratung 380 €, Photovoltaik 285 €
+    expect(r2026.betriebe.map((b) => b.zahllast / 100)).toEqual([380, 285]);
   });
 
   it("Schalter aus: keine Auswertung; EÜR, Voranmeldung und DATEV-Export sind mit und ohne Betriebe auf denselben Daten gleich", async () => {
