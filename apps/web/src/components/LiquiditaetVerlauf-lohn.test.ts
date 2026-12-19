@@ -34,3 +34,26 @@ describe("Liquiditätsvorschau: Löhne im Zeitraum", () => {
     expect(html).not.toContain('href="/lohn');
   });
 });
+
+// Gegenprobe (Nachtrag): Die fortgeschriebene Vorauszahlung verlinkt auf ihre letzte Zahlung im Bankabgleich
+describe("Liquiditätsvorschau: Vorauszahlung im Zeitraum", () => {
+  it("verlinkt auf den Bankumsatz der letzten Zahlung über alle Konten", () => {
+    const mitVorauszahlung = liquiditaetsVorschau({
+      heute: "2026-11-20",
+      horizont: "4w",
+      start: 5000_00,
+      posten: [
+        {
+          datum: "2026-11-20",
+          betrag: 800_00,
+          richtung: "aus",
+          text: "Einkommensteuer Q4",
+          quelle: { art: "vorauszahlung", id: "u-42" },
+          sicherheit: "erwartet",
+        },
+      ],
+    });
+    const html = renderToStaticMarkup(createElement(LiquiditaetVerlauf, { vorschau: mitVorauszahlung, offen: "2026-11-20", rolle: "inhaber" }));
+    expect(html).toContain('<a href="/bank?umsatz=u-42&amp;konto=alle&amp;filter=alle">Einkommensteuer Q4</a>');
+  });
+});
