@@ -495,6 +495,59 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     expect([...aufrufe.kennzahlenJeKost1.values()].filter((n) => n > 1)).toEqual([]);
   });
 
+  // Review Runde 2: Andere Jahre als das angezeigte liest Haben über zahllastJeBetrieb, nicht über den ganzen Bericht. Die Versteuerung
+  // wirkt in kennzahlenJeKost1 nur auf Bemessungsgrundlagen, nicht auf die Zahllast; der Test hält die Gleichwertigkeit fest.
+  it("Gleichwertigkeit: Vorjahr nach Ist und vierteljährlich, Jahr nach Soll und monatlich, Betrieb neu im Jahr: je Zeitraum dieselbe Zahllast wie im ganzen Bericht", async () => {
+    await reset("SKR03", "ist");
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      await tx`insert into vat_frequencies (year, from_month, frequency) values (2025, 1, 'vierteljaehrlich'), (2026, 1, 'monatlich')`;
+    });
+    // 4. Quartal 2025 nach Ist: Beratung 190 €, KOST1 ohne Betrieb 190 € (gehört zur Beratung); Photovoltaik 570 € erst bei Zahlung, also 0 €
+    await rechnung("2025-10-05", 100_000, "ALT", [["2025-10-15", 119_000]]);
+    await rechnung("2025-11-10", 100_000, "BER", [["2025-11-20", 119_000]]);
+    await rechnung("2025-12-11", 300_000, "PV");
+    await vermerkt(2025, 44, 38_000);
+    await sql`update company set versteuerung = 'soll'`;
+    const stammdatenFirma = await import("../stammdaten/company.ts");
+    expect([await stammdatenFirma.versteuerungForYear(2025), await stammdatenFirma.versteuerungForYear(2026)]).toEqual(["ist", "soll"]);
+    // Betrieb Lehre erst 2026 angelegt; März 2026 Lehre 190 €, bezahlt
+    const lehre = (
+      await sql<
+        { id: string }[]
+      >`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('Lehre', 'selbstaendig', false, 'test') returning id`
+    )[0]!.id;
+    (kost as Record<string, string>).LEHRE = (
+      await sql<
+        { id: string }[]
+      >`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', 'KLEHRE', 'KLEHRE', ${lehre}, 'test') returning id`
+    )[0]!.id;
+    await rechnung("2026-03-10", 100_000, "LEHRE" as never);
+    await zahlung(await vermerkt(2026, 3, 19_000), "2026-04-10", -19_000);
+    // Sondervorauszahlung 2026 nach dem Vorjahr: Grundlage 380 €, Photovoltaik und Lehre 0 € → ganz an die Beratung
+    await sondervorauszahlung(2026, "2026-02-05", 60_000);
+    const r = await ergebnis(2026);
+    expect(zeile(r, "Beratung")).toEqual({ gezahlt: 600, erstattet: 0 });
+    expect(zeile(r, "Photovoltaik")).toEqual({ gezahlt: 0, erstattet: 0 });
+    expect(zeile(r, "Lehre")).toEqual({ gezahlt: 190, erstattet: 0 });
+    expect(summe(r)).toBe(await euerSaldo(2026));
+    // Gleichwertigkeit: je Zeitraum beider Jahre und Betrieb außer dem Rückfall-Betrieb dieselbe Zahllast wie im ganzen Bericht
+    const bericht = await import("./betriebe-umsatzsteuer.ts");
+    const billig = await bericht.zahllastJeBetrieb();
+    const zeitraeume = [41, 42, 43, 44].map((month) => ({ year: 2025, month })).concat([...Array(12).keys()].map((m) => ({ year: 2026, month: m + 1 })));
+    for (const period of zeitraeume) {
+      const voll = (await bericht.betriebeUmsatzsteuer(period))!;
+      const je = await billig(period);
+      expect([...je.keys()].sort()).toEqual(
+        voll.gruppen
+          .filter((g) => r.betriebe.some((b) => b.gruppe === g.gruppe && !b.isFallback))
+          .map((g) => g.gruppe)
+          .sort(),
+      );
+      for (const [b, z] of je) expect([period, b, z]).toEqual([period, b, voll.gruppen.find((g) => g.gruppe === b)!.zahllast]);
+    }
+  });
+
   it("Schalter aus: keine Auswertung; EÜR, Voranmeldung und DATEV-Export sind mit und ohne Betriebe auf denselben Daten gleich", async () => {
     await reset("SKR03", "soll");
     await rechnung("2026-01-10", 100_000, "BER");
