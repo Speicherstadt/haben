@@ -325,7 +325,7 @@ Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso
 
 In der CI laufen die Kernprojekte im Job `e2e-teil` in so vielen Teilen, wie seine Matrix Zahlen hat, alle gleichzeitig; jeder baut die App selbst, die drei mit `mit-daten` legen vorher den Grundbestand an. `e2e/zuschnitt.ts` verteilt die Projekte nach den [gemessenen Laufzeiten](#laufzeiten-der-tests) so, dass die Teile ähnlich lange brauchen. Dabei rechnet es mit, dass Playwright die Projekte mit Abhängigkeit (Abschnitte, `mit-daten`) erst startet, wenn alle ohne fertig sind, und die Server eines Teils nacheinander.
 
-Abschnitte laufen nur in Teilen mit Abschnitten und ihren Durchläufen: Neben den Servern anderer Durchläufe brauchten ihre langen Tests bis zum Doppelten. `playwright.config.ts` ordnet die Projekte nach Dauer, damit das längste zuerst beginnt.
+Ein Teil mit Abschnitten hat nur die einer Familie, `rechnungen` oder `belege-steuern` (mit denen von `gmbh`), samt ihrem Durchlauf: Neben anderen Durchläufen oder Abschnitten anderer Familien brauchten ihre langen Tests bis zum Vierfachen. `playwright.config.ts` ordnet die Projekte nach Dauer, damit das längste zuerst beginnt.
 
 `E2E_TEIL=<k>/<n> bun run e2e` startet nur die Projekte und Server des k-ten von n Teilen, `E2E_TEIL=<name>` einen Teil aus `NACHTLAUF_TEILE` (`barrierefreiheit-voll`, `handy-webkit`); ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 

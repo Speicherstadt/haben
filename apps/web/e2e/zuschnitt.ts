@@ -67,8 +67,13 @@ const istGruppe = (projekt: string): projekt is Gruppe => (MIT_DATEN as readonly
 const zweitePhase = (projekt: string) => istGruppe(projekt) || projekt in ABZUG_AUS;
 const mitServer = (projekt: string) => projekt in DURCHLAEUFE;
 const QUELLEN: ReadonlySet<string> = new Set(Object.values(ABZUG_AUS));
-/** Abschnitt oder Durchlauf, aus dessen Abzug Abschnitte beginnen */
-const mitAbschnitten = (projekt: string) => projekt in ABZUG_AUS || QUELLEN.has(projekt);
+/** Die Abschnitte von gmbh sind zu wenige für einen eigenen Teil; sie laufen bei denen von belege-steuern */
+const GEMEINSAM: Readonly<Record<string, string>> = { gmbh: "belege-steuern" };
+/** Familie eines Projekts: der Durchlauf, aus dessen Abzug es als Abschnitt beginnt, oder es selbst; sonst leer */
+const familie = (projekt: string): string => {
+  const quelle = ABZUG_AUS[projekt as Durchlauf] ?? (QUELLEN.has(projekt) ? projekt : "");
+  return GEMEINSAM[quelle] ?? quelle;
+};
 
 /**
  * Reihenfolge der Projekte in playwright.config.ts: das längste zuerst, damit es nicht als letztes beginnt und den Teil
@@ -183,12 +188,28 @@ function verbessere(teile: Projekt[][], fest: ReadonlySet<Projekt>, dauer: Dauer
   }
 }
 
+const FAMILIEN = [...new Set([...QUELLEN].map(familie))].sort();
+
+/** Jede Aufteilung von `frei` Teilen auf die Familien (je mindestens einer) und Teile ohne Abschnitte */
+function artenDerTeile(frei: number): string[][] {
+  const ergebnis: string[][] = [];
+  const weiter = (index: number, bisher: string[]) => {
+    if (index === FAMILIEN.length) {
+      if (bisher.length <= frei) ergebnis.push([...new Array<string>(frei - bisher.length).fill(""), ...bisher]);
+      return;
+    }
+    for (let k = 1; bisher.length + k <= frei; k++) weiter(index + 1, [...bisher, ...new Array<string>(k).fill(FAMILIEN[index]!)]);
+  };
+  weiter(0, []);
+  return ergebnis;
+}
+
 /**
  * Die Projekte je Teil. Jede Gruppe von „mit-daten“ bekommt einen eigenen Teil mit „grundbestand“. Die übrigen Teile
- * nehmen entweder Abschnitte und die Durchläufe, aus deren Abzug Abschnitte beginnen, oder die anderen Durchläufe und
- * „ohne-daten“: Neben anderen Servern brauchten die langen Abschnitte in der CI bis zum Doppelten (Läufe 50455369663 und
- * 50457068140), unter sich so lange wie gemessen. Gewählt wird die Zahl der Teile für Abschnitte, bei der der längste Teil
- * am kürzesten ist. Ein Abschnitt bringt seinen Durchlauf mit, wenn der Teil ihn noch nicht hat: Der läuft dann in
+ * nehmen entweder die Abschnitte einer Familie (eines Durchlaufs samt diesem, `GEMEINSAM`) oder die anderen Durchläufe und
+ * „ohne-daten“: Neben anderen Servern oder Abschnitten anderer Familien brauchten die langen Abschnitte in der CI bis zum
+ * Vierfachen (Läufe 50455369663, 50457068140 und 50458997146), unter sich so lange wie gemessen. Gewählt wird die
+ * Zahl der Teile je Familie, bei der der längste Teil am kürzesten ist. Ein Abschnitt bringt seinen Durchlauf mit, wenn der Teil ihn noch nicht hat: Der läuft dann in
  * mehreren Teilen. Nach der ersten Verteilung wandern oder tauschen Einheiten (verbessere); die erste Verteilung sieht
  * nicht, dass eine spät gelegte Einheit ohne Abhängigkeit die Abschnitte im Teil warten lässt.
  */
@@ -201,11 +222,11 @@ export function zuschneiden(anzahl: number, laufzeiten: Laufzeiten = ladeLaufzei
   offen.sort((a, b) => messung(laufzeiten, b).arbeit - messung(laufzeiten, a).arbeit || a.localeCompare(b));
 
   let beste: { teile: Projekt[][]; max: number } | undefined;
-  for (let abschnittsTeile = 1; abschnittsTeile <= anzahl - MIT_DATEN.length; abschnittsTeile++) {
-    // Die letzten Teile sind die für Abschnitte; „ohne-daten“ nie zu „grundbestand“, das auf dem gemeinsamen Hauptserver
-    // das Konto anlegt
-    const fuerAbschnitte = (index: number) => index >= anzahl - abschnittsTeile;
-    const erlaubt: Erlaubt = (einheit, index) => fuerAbschnitte(index) === mitAbschnitten(einheit) && !(einheit === "ohne-daten" && index < MIT_DATEN.length);
+  for (const arten of artenDerTeile(anzahl - MIT_DATEN.length)) {
+    // Je Teil nach denen für „mit-daten“ eine Familie (Abschnitte eines Durchlaufs) oder keine; „ohne-daten“ nie zu
+    // „grundbestand“, das auf dem gemeinsamen Hauptserver das Konto anlegt
+    const art = (index: number) => (index < MIT_DATEN.length ? "" : arten[index - MIT_DATEN.length]!);
+    const erlaubt: Erlaubt = (einheit, index) => art(index) === familie(einheit) && !(einheit === "ohne-daten" && index < MIT_DATEN.length);
     const teile: Projekt[][] = Array.from({ length: anzahl }, (_, index) => (index < MIT_DATEN.length ? ["grundbestand", MIT_DATEN[index]!] : []));
     if (!ersteVerteilung(teile, offen, dauer, erlaubt)) continue;
     verbessere(teile, fest, dauer, erlaubt);
