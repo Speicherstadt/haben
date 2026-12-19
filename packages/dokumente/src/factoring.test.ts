@@ -66,6 +66,14 @@ describe("Offenes Factoring", () => {
     expect(xml).toContain(factoring.iban.replaceAll(" ", ""));
     expect(xml).not.toContain(invoice.seller.iban);
     expect(xml).not.toContain(invoice.seller.bic);
+    // BT-46 gehört zur Käuferpartei, unabhängig von der Referenz BT-10 und dem Zahlungsempfänger BG-10.
+    if (format === "xrechnung-ubl") {
+      const buyer = xml.split("<cac:AccountingCustomerParty>")[1]?.split("</cac:AccountingCustomerParty>")[0];
+      expect(buyer).toMatch(/<cac:PartyIdentification>\s*<cbc:ID>K-1007<\/cbc:ID>/);
+    } else {
+      const buyer = xml.split("<ram:BuyerTradeParty>")[1]?.split("</ram:BuyerTradeParty>")[0];
+      expect(buyer).toMatch(/^\s*<ram:ID>K-1007<\/ram:ID>/);
+    }
     if (format === "zugferd") expect(await extractFacturXXml(pdf)).toBe(xml);
   });
 

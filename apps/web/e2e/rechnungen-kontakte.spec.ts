@@ -1781,3 +1781,37 @@ test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });
+
+test("Festgeschriebene Rechnung zeigt den gespeicherten abweichenden Zahlungsempfänger in den Angaben (#1966)", async () => {
+  const angaben = page.getByRole("region", { name: "Angaben", exact: true });
+  const bezeichnungen = angaben.locator("dt");
+  await rechnungFestschreiben(page, { customer: INVOICES[0]!.customer, date: INVOICES[2]!.date, lines: [["Beratung", "1", "100"]], gross: "119,00" });
+  await expect(angaben).toBeVisible();
+  await expect(bezeichnungen.filter({ hasText: /^(Abweichender Zahlungsempfänger|IBAN|Kontoinhaber)$/ })).toHaveCount(0);
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await page.getByLabel("Rechnungsdatum").fill(INVOICES[2]!.date);
+  await bezeichnungFeld(page, 1).fill("Abgetretene Beratungsleistung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
+  const zahlung = await editorAbschnittOeffnen(page, "Zahlung");
+  await zahlung.getByRole("checkbox", { name: "Abweichender Zahlungsempfänger" }).check();
+  await zahlung.getByLabel("Name des Zahlungsempfängers").fill("Muster Factoring GmbH");
+  await zahlung.getByLabel("IBAN des Zahlungsempfängers").fill("DE06000000000000987321");
+  await zahlung.getByLabel("Kontoinhaber des Zahlungskontos (optional)").fill("Muster Zahlstelle");
+  await zahlung.getByLabel("Abtretungsvermerk").fill("Diese Forderung wurde abgetreten.");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+
+  await go(new URL(page.url()).pathname);
+  await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(angaben).toBeVisible();
+  await page.reload();
+  await expect(angaben.getByText("Abweichender Zahlungsempfänger", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("Muster Factoring GmbH", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("DE06 0000 0000 0000 9873 21", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("Muster Zahlstelle", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("Diese Forderung wurde abgetreten.", { exact: true })).toHaveCount(0);
+});
