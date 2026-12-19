@@ -40,7 +40,7 @@ export function InvoiceFactoringFields({ editor }: { editor: InvoiceEditorModel 
                 {...control}
                 name="factoringIban"
                 value={ibanAnzeige(factoring.iban)}
-                autoCapitalize="characters"
+                autoCapitalize="off"
                 spellCheck={false}
                 maxLength={80}
                 disabled={!editable}
