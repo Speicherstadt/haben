@@ -39,6 +39,12 @@ describe("Verbindlichkeit zum Skonto-Termin", () => {
     expect(termin).toEqual({ datum: "2026-12-02", prozent: 200, abzug: 1_000, vorsteuer: 65 });
   });
 
+  it("rundet den Steueranteil des Abzugs kaufmännisch auf den Cent (TDD-Review)", () => {
+    // 2 % von 215,63 € = 4,31 €; darin 4,31 € × 31,41 / 215,63 = 0,6278 € Vorsteuer → 0,63 €, nicht abgeschnitten 0,62 €
+    const termin = skontoTermin(beleg({ terms: [{ days: 20, percent: 200 }], offen: 21_563, tax: 3_141, gross: 21_563 }), HEUTE);
+    expect(termin).toMatchObject({ abzug: 431, vorsteuer: 63 });
+  });
+
   it("nimmt nur den abziehbaren Teil der Vorsteuer zurück, ohne Vorsteuerabzug keinen", () => {
     expect(skontoTermin(beleg({ vorsteuerAnteil: 5_000 }), HEUTE)!.vorsteuer).toBe(285);
     expect(skontoTermin(beleg({ vorsteuerAnteil: 0 }), HEUTE)!.vorsteuer).toBe(0);

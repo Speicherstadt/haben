@@ -215,4 +215,39 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
       steuer: { betrag: 57_000, datum: "2026-12-16" },
     });
   }, 60_000);
+
+  it("Annahme nach deutscher Zeit; ohne Plan, der nach der Auswahl des Kunden nicht aufgeht (SKR03, Ist, TDD-Review)", async () => {
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const contactId = await kunde(contacts);
+    // Angenommen am 10.11. um 00:30 Uhr in Berlin, in UTC noch der 09.11.
+    const quote = await angebot(contactId);
+    await sql`update quotes set decided_at = '2026-11-09T23:30:00Z' where id = ${quote.id}`;
+    // Plan mit 5.000 € Anzahlung; der Kunde wählt die Alternative über 1.000 € netto, der Plan übersteigt dann den Auftrag
+    const draft = await invoices.createQuoteDraft(ACTOR, {
+      contactId,
+      issueDate: "2026-11-02",
+      validUntil: "2026-12-31",
+      serviceFrom: "2026-11-16",
+      serviceTo: "2027-01-29",
+      note: "",
+      lines: [
+        { description: "Umbau Lager", quantity: 1000, unit: "Psch." as const, unitPrice: 1_000_000, taxRate: 1900 as const, kind: null },
+        { description: "Umbau Lager, klein", quantity: 1000, unit: "Psch." as const, unitPrice: 100_000, taxRate: 1900 as const, kind: "alternative" as const },
+      ],
+      paymentPlan: [
+        { label: "Anzahlung", share: { kind: "betrag", value: 500_000 }, due: "Auftragserteilung" },
+        { label: "Schluss", share: { kind: "rest" }, due: "Abnahme" },
+      ],
+    });
+    const zuGross = await invoices.finalizeQuote(ACTOR, draft.id);
+    await invoices.setQuoteDecision(ACTOR, zuGross.id, "angenommen", [2]);
+
+    const { posten } = await abschlaege.abschlaegePosten(await kontext.ladeKontext("2026-11-09", "13w"));
+    // 10.11. + 14 Tage = Dienstag, 24.11. (mit dem UTC-Tag 09.11. wäre es der 23.11.)
+    expect(posten.map((p) => [p.quelle.id, p.text.slice(0, 2), p.datum])).toEqual([
+      [quote.id, "1.", "2026-11-24"],
+      [quote.id, "2.", "2027-02-12"],
+      [quote.id, "3.", "2027-02-12"],
+    ]);
+  }, 60_000);
 });

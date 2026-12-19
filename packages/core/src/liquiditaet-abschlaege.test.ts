@@ -120,6 +120,17 @@ describe("Abschläge aus dem Zahlungsplan", () => {
     expect(abschlagPosten(plan(zeilen), regeln()).posten[0]).toMatchObject({ datum: "2026-11-30", sicherheit: "erwartet" });
   });
 
+  it("lässt einen Entwurf, der heute fällig ist, bei heute (TDD-Review)", () => {
+    const zeilen = [zeile("Anzahlung", 30, { status: "entwurf", entwurf: entwurf({ dueDate: HEUTE }) }), rest()];
+    // Nicht heute + 10 Tage Zahlungsziel: Die Fälligkeit liegt nicht vor heute
+    expect(abschlagPosten(plan(zeilen), regeln()).posten[0]).toMatchObject({ datum: HEUTE, sicherheit: "erwartet" });
+  });
+
+  it("lässt eine Zeile ohne Betrag weg, etwa einen Entwurf über 0 € (TDD-Review)", () => {
+    const zeilen = [zeile("Anzahlung", 30, { status: "entwurf", entwurf: entwurf({ gross: 0, tax: 0 }) }), zeile("Abschlag", 40), rest()];
+    expect(abschlagPosten(plan(zeilen), regeln()).posten.map((p) => p.text.slice(0, 2))).toEqual(["2."]);
+  });
+
   it("nennt Abschläge ohne Leistungszeitraum im Hinweis statt sie zu schätzen; die erste Zeile bleibt", () => {
     const zeilen = [zeile("Anzahlung", 20), zeile("Abschlag", 20), zeile("Abschlag", 20), rest()];
     const { posten, hinweis } = abschlagPosten(plan(zeilen, { leistungBis: null }), regeln());

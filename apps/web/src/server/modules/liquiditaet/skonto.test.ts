@@ -137,4 +137,29 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Verbindlichkeiten zum S
     },
     60_000,
   );
+
+  it("Schalter reicht bis in Vorschau und MCP-Werkzeug; als Kleinunternehmer ohne Vorsteuerkorrektur (SKR03, Ist, TDD-Review)", async () => {
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await eRechnung(3);
+    const vorschau = await import("./vorschau.ts");
+    const bericht = await vorschau.liquiditaetsvorschau(HEUTE, "13w", { skonto: true });
+    const posten = bericht.vorschau.zeitraeume.flatMap((z) => z.posten).find((p) => p.quelle.id === id);
+    expect(posten).toMatchObject({ datum: "2026-09-22", betrag: 21_132, skonto: { faellig: "2026-09-29", abzug: 431 } });
+    const { liquiditaet } = await import("../mcp/liquiditaet.ts");
+    const mcp = await liquiditaet({ horizont: "13w", ueberfaellige: true, skonto: true, limit: 200, offset: 0 }, HEUTE, (pfad) => pfad);
+    expect(mcp.posten.find((p) => p.link === `/belege/${id}`)).toMatchObject({
+      betrag: 211.32,
+      skonto: { faelligkeit: "2026-09-29", prozent: 2, abzug: 4.31 },
+    });
+
+    // Kleinunternehmer ziehen keine Vorsteuer ab, das Skonto nimmt also keine zurück; umgestellt am Wächter vorbei
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update company set kleinunternehmer = true`;
+    });
+    const ku = await offene.offenePostenPosten(await kontext.ladeKontext(HEUTE, "13w"), { ueberfaellige: true, skonto: true });
+    const kuPosten = ku.find((p) => p.quelle.id === id);
+    expect(kuPosten).toMatchObject({ betrag: 21_132, skonto: { abzug: 431 } });
+    expect(kuPosten).not.toHaveProperty("steuer");
+  }, 60_000);
 });

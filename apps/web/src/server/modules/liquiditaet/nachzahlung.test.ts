@@ -161,4 +161,39 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Nachzahlung der Vorjahr
       ["gewst-2025", "2027-02-22", steuern.gewst > 150_000 ? "aus" : "ein", Math.abs(steuern.gewst - 150_000), "geschaetzt"],
     ]);
   }, 60_000);
+
+  it("GmbH (SKR04, Soll): Tag laut Protokoll, aufgehobene Zahlung zählt nicht, letzter echter Bescheid; ohne Buchungen kein Hinweis (TDD-Review)", async () => {
+    await einrichten({ rechtsform: "gmbh", kontenrahmen: "SKR04", versteuerung: "soll" });
+    const contactId = await kunde(contacts);
+    // Nur 2025 gebucht: Für 2024 fehlen Angaben zur Steuerberechnung, aber ohne Buchung braucht es keinen Hinweis
+    await rechnung(contactId, "2025-03-03", 100_000, false);
+    await koerperschaft.saveKapgAngaben(ACTOR, 2025, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+    // Abgegeben laut Protokoll am Dienstag, 01.09.2026, vermerkt erst am 15.10.: fällig Donnerstag, 01.10.
+    await sql`insert into annual_submissions (form, year, kind, ok, code, message, filed_on, figures, request_xml, response_xml, server_response_xml, created_at)
+      values ('ust', 2025, 'vermerk', true, 0, '', '2026-09-01', ${JSON.stringify({ amount: 19_000 })}::jsonb, '', '', '', '2026-10-15T10:00:00+02:00')`;
+    // 50 € Umsatzsteuer 2025 zugeordnet und wieder aufgehoben: nichts gezahlt
+    await zahlungen([["02.03.26", 5_000, "ust", 2025]]);
+    const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where kind = 'steuer' and tax_type = 'ust'`;
+    await bank.reverseAllocation(ACTOR, zuordnung!.id, "2026-03-05");
+    // Bescheid vom 10.08.2026, geändert am 28.10.2026 (bekannt gegeben 02.11., fällig 02.12.); ein Testbescheid zählt nicht
+    const [request] = await sql`insert into postfach_requests (art, test, ok, code, message, bereitstellung_ids, fehler, request_xml,
+      response_xml, server_response_xml) values ('anfrage', false, true, 0, '', '{}'::text[], '[]'::jsonb, '', '', '') returning id`;
+    for (const [n, datum, test] of [
+      [1, "20260810", false],
+      [2, "20261028", false],
+      [3, "20261110", true],
+    ] as const) {
+      await sql`insert into postfach_documents (referenz_id, bereitstellung_id, datenart, veranlagungszeitraum, steuernummer,
+        bescheiddatum, dateibezeichnung, mime_type, filename, sha256, size, test, request_id)
+        values (${`ref-${n}`}, ${`b-${n}`}, 'DivaBescheidKSt', '2025', '000/000/00000', ${datum}, 'Körperschaftsteuerbescheid', 'application/pdf',
+          ${`b${n}.pdf`}, ${`h${n}`}, 1, ${test}, ${request!.id})`;
+    }
+
+    const { posten, hinweise } = await nachzahlung.nachzahlungenPosten(await kontext.ladeKontext(HEUTE, "13w"));
+    expect(hinweise).toEqual([]);
+    expect(posten.map((p) => [p.quelle.id, p.datum, p.betrag, p.sicherheit]).filter(([id]) => id !== "gewst-2025")).toEqual([
+      ["ust-2025", "2026-10-01", 19_000, "fest"],
+      ["kst-2025", "2026-12-02", expect.any(Number), "erwartet"],
+    ]);
+  }, 60_000);
 });
