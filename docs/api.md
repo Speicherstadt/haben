@@ -104,7 +104,7 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung und bei ungültigen 
 | 403 | `forbidden` | Dem Token fehlt das Recht; die Meldung nennt es |
 | 404 | `not_found` | Unbekannter Pfad oder Datensatz |
 | 405 | `method_not_allowed` | Methode gibt es hier nicht; `Allow` nennt die erlaubten |
-| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg |
+| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot oder einer Auftragsbestätigung); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg |
 | 413, 415 | `payload_too_large`, `unsupported_media_type` | Body größer als 1 MB (Beleg, Anhang: Datei größer als 20 MB) oder nicht als JSON (Beleg, Anhang: nicht als `multipart/form-data`, oder die Datei ist beim Beleg kein PDF, Bild oder E-Rechnungs-XML, beim Anhang kein PDF) |
 | 422 | `unprocessable` | Fachlich abgelehnt, etwa ein unbekannter Kontakt |
 | 429 | `rate_limited` | Zu viele Anfragen |
@@ -112,7 +112,7 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung und bei ungültigen 
 
 ## Bereits bezahlte Rechnungen
 
-Für `POST /rechnungen` und `PATCH /rechnungen/{id}` setzt du `paymentMethod` auf `bereits_bezahlt` und gibst `paidVia` (Zahlungsdienstleister oder `bar`) und `paidOn` (Datum als `JJJJ-MM-TT`) an. Das Zahlungsdatum darf vor dem Rechnungsdatum liegen. Bei `PATCH` bleiben ausgelassene Zahlungsangaben erhalten. Mit `paymentMethod: "ueberweisung"` entfernst du den Vermerk. Ohne Angabe gilt bei neuen Entwürfen Überweisung.
+Für `POST /rechnungen`, `PATCH /rechnungen/{id}` und [`POST /auftragsbestaetigungen/{id}/rechnung`](#rechnung-zur-auftragsbestätigung) setzt du `paymentMethod` auf `bereits_bezahlt` und gibst `paidVia` (Zahlungsdienstleister oder `bar`) und `paidOn` (Datum als `JJJJ-MM-TT`) an. Das Zahlungsdatum darf vor dem Rechnungsdatum liegen. Bei `PATCH` bleiben ausgelassene Zahlungsangaben erhalten. Mit `paymentMethod: "ueberweisung"` entfernst du den Vermerk. Ohne Angabe gilt bei neuen Entwürfen Überweisung.
 
 Die Antwort enthält die drei Felder. `paid`, `open` und `listStatus` folgen weiter der tatsächlichen Zahlungszuordnung. Siehe [Bereits bezahlt](rechnungen-zahlung.md#bereits-bezahlt).
 
@@ -416,7 +416,7 @@ Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert no
 
 Ist nichts mehr zu berechnen, wird das Angebot der Bestätigung schon am Angebot oder über eine andere Auftragsbestätigung desselben Angebots abgerechnet oder passt ein fester Rabatt nicht zur Teilmenge, antwortet Haben mit `409`. Eine Position, die nicht zur Bestätigung gehört (in `lineDetails`: nicht auf dieser Rechnung steht), eine doppelte Position in `quantities` und ein zu langer Text ergeben `422` mit dem Feld in `issues`. Mehr als bestätigt ist erlaubt.
 
-Den Entwurf änderst du nur in Haben; `PATCH /rechnungen/{id}` antwortet darauf mit `409`. Was ein Dienst setzen muss, gibt er deshalb beim Anlegen mit. Ein bereits bezahlter Entwurf mit externer Referenz lässt sich wie jeder andere über [Festschreiben und versenden](#festschreiben-und-versenden) festschreiben, sonst schreibst du ihn in Haben fest.
+Den Entwurf änderst du nur in Haben; `PATCH /rechnungen/{id}` antwortet darauf mit `409`. Ein bereits bezahlter Entwurf mit externer Referenz lässt sich wie jeder andere über [Festschreiben und versenden](#festschreiben-und-versenden) festschreiben, sonst schreibst du ihn in Haben fest.
 
 ## Lieferscheine
 

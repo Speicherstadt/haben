@@ -131,13 +131,14 @@ export const draftSchema = z
 
 export type DraftInput = z.input<typeof draftSchema>;
 
+export type LineInput = DraftInput["lines"][number] & { deductionOf?: string };
+
 /** Bereits bezahlt braucht Zahlungsweg und ein Zahlungsdatum, das nicht in der Zukunft liegt; auch für POST /auftragsbestaetigungen/{id}/rechnung */
 export function paidIssues(d: { paidVia?: string | null; paidOn?: string | null }, ctx: z.RefinementCtx) {
   if (!d.paidVia) ctx.addIssue({ code: "custom", message: "Zahlungsdienst oder „bar“ angeben.", path: ["paidVia"] });
   if (!d.paidOn) ctx.addIssue({ code: "custom", message: "Zahlungsdatum angeben.", path: ["paidOn"] });
   else if (d.paidOn > today()) ctx.addIssue({ code: "custom", message: "Das Zahlungsdatum liegt in der Zukunft.", path: ["paidOn"] });
 }
-export type LineInput = DraftInput["lines"][number] & { deductionOf?: string };
 
 /** Ohne Steuerausweis gibt es keine Bruttopreise: dort sind netto und brutto gleich */
 export function effectivePriceMode(input: { priceMode?: PriceMode | undefined; taxTreatment?: TaxTreatment | undefined }): PriceMode {

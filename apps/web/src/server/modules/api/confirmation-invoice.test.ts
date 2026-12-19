@@ -155,6 +155,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /auftragsbestaetigungen/{id}/re
     const missing = await call("POST", path(), { paymentMethod: "bereits_bezahlt", paidVia: "PayPal" });
     expect(missing.status).toBe(400);
     expect((missing.json as { error: { issues: { path: string }[] } }).error.issues.map((i) => i.path)).toEqual(["paidOn"]);
+    const noVia = await call("POST", path(), { paymentMethod: "bereits_bezahlt", paidOn: "2026-10-03" });
+    expect((noVia.json as { error: { issues: { path: string }[] } }).error.issues.map((i) => i.path)).toEqual(["paidVia"]);
     expect((await call("POST", path(), { paymentMethod: "bereits_bezahlt", paidVia: "bar", paidOn: "2999-01-01" })).status).toBe(400);
     expect((await call("POST", path(), { paymentMethod: "lastschrift" })).status).toBe(400);
 

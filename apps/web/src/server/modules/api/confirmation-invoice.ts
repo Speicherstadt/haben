@@ -76,14 +76,16 @@ async function create(request: ApiRequest): Promise<ApiResult> {
   const parsed = validate(createSchema, request.body);
   if ("failure" in parsed) return parsed.failure;
   const { externalSource, externalId, paymentMethod, paidVia, paidOn, ...options } = parsed.data;
-  // Ohne bereits_bezahlt keine Zahlungsangaben, wie im Editor
-  const payment = paymentMethod === "bereits_bezahlt" ? { paymentMethod, paidVia, paidOn } : paymentMethod ? { paymentMethod } : undefined;
   const reference = externalSource !== undefined && externalId !== undefined ? { externalSource, externalId } : undefined;
   const existing = reference && (await findInvoiceByReference(reference));
   if (existing) return respondWith(existing.id, request, 200);
   if (!(await getOrderConfirmation(request.params.id!))) return notFound("Auftragsbestätigung nicht gefunden.");
   try {
-    const invoice = await confirmationToInvoice(request.actor, request.params.id!, request.today, { ...options, payment, reference });
+    const invoice = await confirmationToInvoice(request.actor, request.params.id!, request.today, {
+      ...options,
+      payment: { paymentMethod, paidVia, paidOn },
+      reference,
+    });
     return respondWith(invoice.id, request, 201);
   } catch (error) {
     // Gleichzeitig mit derselben Referenz: Die andere Anfrage hat den Entwurf am eindeutigen Index schon angelegt
@@ -112,7 +114,6 @@ export const CONFIRMATION_INVOICE_ROUTES: ApiRoute[] = [
     },
     errors: {
       409: "Nichts mehr zu berechnen, das Angebot der Bestätigung wird schon am Angebot (Rechnung aus Angebot, Abschlag, Schlussrechnung) oder über eine andere Auftragsbestätigung desselben Angebots abgerechnet, oder ein fester Rabatt passt nicht zu einer Teilmenge",
-      400: "bereits_bezahlt ohne paidVia oder paidOn, oder paidOn in der Zukunft",
       422: "quantities oder lineDetails nennt eine Position außerhalb der Bestätigung bzw. dieser Rechnung, eine Position zweimal oder macht ihren Text zu lang (issues nennt das Feld)",
     },
     handler: create,
