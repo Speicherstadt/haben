@@ -118,16 +118,28 @@ test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffne
   await zeile.getByRole("menuitem", { name: "Öffnen" }).click();
   await page.waitForURL(new RegExp(`${detailHref}$`));
 
-  // ⋯ → Duplizieren legt einen neuen Entwurf an und navigiert dorthin; danach aufräumen
+  // ⋯ → Duplizieren legt einen neuen Entwurf an; danach über das Listen-Menü wieder löschen (Abbrechen + Bestätigen)
   await gehe(page, "/rechnungen");
   await zeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await expect(zeile.getByRole("menuitem", { name: "Entwurf löschen" })).toHaveCount(0);
   await zeile.getByRole("menuitem", { name: "Duplizieren" }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   expect(page.url()).not.toContain(detailHref!);
+  const draftId = page.url().split("/").at(-1)!;
   await expect(page.locator(".title-with-status")).toContainText("Entwurf");
-  await editorMenue(page, "Entwurf löschen");
+
+  await gehe(page, "/rechnungen");
+  const entwurfZeile = page.locator(`.doc-wrap:has(a.table-row[href="/rechnungen/${draftId}"])`);
+  await expect(entwurfZeile).toBeVisible();
+  await entwurfZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await entwurfZeile.getByRole("menuitem", { name: "Entwurf löschen" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Entwurf löschen?");
+  await bestaetigen(page, "Abbrechen");
+  await expect(entwurfZeile).toBeVisible();
+  await entwurfZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await entwurfZeile.getByRole("menuitem", { name: "Entwurf löschen" }).click();
   await bestaetigen(page, "Entwurf löschen");
-  await page.waitForURL(/\/rechnungen(?:\?|$)/);
+  await expect(entwurfZeile).toHaveCount(0);
 });
 
 test("Rechnungsliste bündelt Schnellaktionen am Handy im ⋯-Menü ohne Überlauf", async ({ page }) => {
@@ -159,13 +171,25 @@ test("Angebotsliste: PDF-Download, Drucken und Duplizieren mit Aufräumen", asyn
 
   const detailHref = await zeile.locator("a.table-row").getAttribute("href");
   await zeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await expect(zeile.getByRole("menuitem", { name: "Entwurf löschen" })).toHaveCount(0);
   await zeile.getByRole("menuitem", { name: "Duplizieren" }).click();
   await page.waitForURL(/\/angebote\/[0-9a-f-]{36}$/);
   expect(page.url()).not.toContain(detailHref!);
+  const draftId = page.url().split("/").at(-1)!;
   await expect(page.locator(".title-with-status")).toContainText("Entwurf");
-  await editorMenue(page, "Entwurf löschen");
+
+  await gehe(page, "/angebote");
+  const entwurfZeile = page.locator(`.doc-wrap:has(a.table-row[href="/angebote/${draftId}"])`);
+  await expect(entwurfZeile).toBeVisible();
+  await entwurfZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await entwurfZeile.getByRole("menuitem", { name: "Entwurf löschen" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Entwurf löschen?");
+  await bestaetigen(page, "Abbrechen");
+  await expect(entwurfZeile).toBeVisible();
+  await entwurfZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await entwurfZeile.getByRole("menuitem", { name: "Entwurf löschen" }).click();
   await bestaetigen(page, "Entwurf löschen");
-  await page.waitForURL(/\/angebote(?:\?|$)/);
+  await expect(entwurfZeile).toHaveCount(0);
 });
 
 test("Auftragsbestätigungen: PDF-Download (attachment), Drucken (inline) und Öffnen", async ({ page }) => {
@@ -183,16 +207,22 @@ test("Auftragsbestätigungen: PDF-Download (attachment), Drucken (inline) und Ö
 
 test("Lieferscheine: festgeschriebener mit PDF-Knöpfen, Entwurf ohne PDF-Knöpfe und kein Überlauf hell/dunkel", async ({ page }) => {
   await gehe(page, "/lieferscheine");
+  const finalZeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasText: "Festgeschrieben" }).first();
+  await expect(finalZeile).toBeVisible();
+  await pruefePdfLinks(page, finalZeile);
+  await finalZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
+  await expect(finalZeile.getByRole("menuitem", { name: "Entwurf löschen" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
   const entwurfZeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasText: "Entwurf" }).first();
   await expect(entwurfZeile).toBeVisible();
   await expect(entwurfZeile.locator(".zeilen-aktionen-direkt")).toHaveCount(0);
   await entwurfZeile.getByRole("button", { name: /^Weitere Aktionen:/ }).click();
   await expect(entwurfZeile.getByRole("menuitem", { name: "Entwurf öffnen" })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  const finalZeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasText: "Festgeschrieben" }).first();
-  await expect(finalZeile).toBeVisible();
-  await pruefePdfLinks(page, finalZeile);
+  await entwurfZeile.getByRole("menuitem", { name: "Entwurf löschen" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Entwurf löschen?");
+  await bestaetigen(page, "Abbrechen");
+  await expect(entwurfZeile).toBeVisible();
 
   for (const pfad of ["/rechnungen", "/angebote", "/auftragsbestaetigungen", "/lieferscheine"]) {
     await gehe(page, pfad);

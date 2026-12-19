@@ -1,9 +1,10 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { formatEuro, inCentRange, parseEuroSearchRange } from "@haben/core";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod/mini";
+import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -21,7 +22,7 @@ import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { VARIANT_TITLE } from "../../../lib/invoice.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
-import { copyInvoiceAsDraft, getInvoiceTextHits, getInvoices } from "../../../server/functions/invoices.ts";
+import { copyInvoiceAsDraft, getInvoiceTextHits, getInvoices, removeInvoiceDraft } from "../../../server/functions/invoices.ts";
 import styles from "../../../styles/dokument-vorschau.css?url";
 import aktionenStyles from "../../../styles/zeilen-aktionen.css?url";
 import { Icon } from "../../../components/Icon.tsx";
@@ -54,16 +55,27 @@ function InvoicesPage() {
   const inhaber = rolle === "inhaber";
   const { suche, status, von, bis } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const router = useRouter();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche, status, von, bis }, replace: true, resetScroll: false }));
   const [importing, setImporting] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: string; customer: string } | null>(null);
   const schreiben = useBereichAktiv("rechnungserstellung");
   const copyInvoice = useServerFn(copyInvoiceAsDraft);
+  const deleteInvoice = useServerFn(removeInvoiceDraft);
   const { busy, notice, run } = useAction();
   const onDuplicate = (id: string) =>
     void run(async () => {
       const draft = await copyInvoice({ data: id });
       await navigate({ to: "/rechnungen/$id", params: { id: draft.id } });
     });
+  const onDeleteDraft = () => {
+    if (!deleting) return;
+    const { id } = deleting;
+    void run(async () => {
+      await deleteInvoice({ data: id });
+      await router.invalidate();
+    });
+  };
   const needle = query.trim().toLowerCase();
   const range = parseEuroSearchRange(query);
   // Positionen, Einleitung, Hinweis und Lieferscheinnummer durchsucht der Server (#2075)
@@ -195,6 +207,18 @@ function InvoicesPage() {
                     ...(inhaber && schreiben && invoice.kind === "rechnung" && invoice.variant === null
                       ? [{ key: "duplicate", label: "Duplizieren", icon: "copy" as const, onSelect: () => onDuplicate(invoice.id) }]
                       : []),
+                    ...(inhaber && !invoice.number
+                      ? [
+                          {
+                            key: "delete",
+                            label: "Entwurf löschen",
+                            icon: "trash" as const,
+                            danger: true,
+                            trenner: true,
+                            onSelect: () => setDeleting({ id: invoice.id, customer: invoice.customer }),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </div>
@@ -203,6 +227,16 @@ function InvoicesPage() {
           </div>
         )}
       </section>
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Entwurf löschen?"
+        confirmLabel="Entwurf löschen"
+        danger
+        onConfirm={onDeleteDraft}
+        onClose={() => setDeleting(null)}
+      >
+        Der Entwurf{deleting?.customer ? ` für ${deleting.customer}` : ""} wird endgültig entfernt. Das lässt sich nicht rückgängig machen.
+      </ConfirmDialog>
     </>
   );
 }

@@ -1,9 +1,11 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { formatCurrency, inCentRange, parseEuroSearchRange } from "@haben/core";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 
 import { z } from "zod/mini";
+import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
@@ -13,7 +15,7 @@ import { ORDER_STATUSES } from "../../../lib/auftraege.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
-import { copyQuoteFn, getQuoteTextHits, getQuotes } from "../../../server/functions/quotes.ts";
+import { copyQuoteFn, getQuoteTextHits, getQuotes, removeQuoteDraft } from "../../../server/functions/quotes.ts";
 import aktionenStyles from "../../../styles/zeilen-aktionen.css?url";
 import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
@@ -31,14 +33,25 @@ function QuotesPage() {
   const quotes = Route.useLoaderData();
   const { suche } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const router = useRouter();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche }, replace: true, resetScroll: false }));
+  const [deleting, setDeleting] = useState<{ id: string; customer: string } | null>(null);
   const copyQuote = useServerFn(copyQuoteFn);
+  const deleteQuote = useServerFn(removeQuoteDraft);
   const { busy, notice, run } = useAction();
   const onDuplicate = (id: string) =>
     void run(async () => {
       const draft = await copyQuote({ data: id });
       await navigate({ to: "/angebote/$id", params: { id: draft.id } });
     });
+  const onDeleteDraft = () => {
+    if (!deleting) return;
+    const { id } = deleting;
+    void run(async () => {
+      await deleteQuote({ data: id });
+      await router.invalidate();
+    });
+  };
   const needle = query.trim().toLowerCase();
   const range = parseEuroSearchRange(query);
   // Positionen, Einleitung und Hinweis durchsucht der Server (#2075)
@@ -155,6 +168,18 @@ function QuotesPage() {
                     items={[
                       { key: "open", label: quote.number ? "Öffnen" : "Entwurf öffnen", icon: "quote", href: `/angebote/${quote.id}` },
                       { key: "duplicate", label: "Duplizieren", icon: "copy", onSelect: () => onDuplicate(quote.id) },
+                      ...(!quote.number
+                        ? [
+                            {
+                              key: "delete",
+                              label: "Entwurf löschen",
+                              icon: "trash" as const,
+                              danger: true,
+                              trenner: true,
+                              onSelect: () => setDeleting({ id: quote.id, customer: quote.customer }),
+                            },
+                          ]
+                        : []),
                     ]}
                   />
                 </div>
@@ -163,6 +188,16 @@ function QuotesPage() {
           </div>
         )}
       </section>
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Entwurf löschen?"
+        confirmLabel="Entwurf löschen"
+        danger
+        onConfirm={onDeleteDraft}
+        onClose={() => setDeleting(null)}
+      >
+        Der Entwurf{deleting?.customer ? ` für ${deleting.customer}` : ""} wird endgültig entfernt. Das lässt sich nicht rückgängig machen.
+      </ConfirmDialog>
     </>
   );
 }
