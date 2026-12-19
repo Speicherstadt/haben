@@ -322,7 +322,7 @@ Unter [**Name und Zweck …**](#name-und-zweck) schaltest du an einem Bankkonto 
 
 - ein Zahlungseingang, noch ganz offen und nie zugeordnet gewesen;
 - sein Betrag ist genau der offene Betrag einer festgeschriebenen Ausgangsrechnung in Euro, ohne Skonto, Kursdifferenz, Teilzahlung oder offene Korrektur;
-- der Verwendungszweck nennt die Rechnungsnummer oder den Verwendungszweck der Rechnung, oder der Umsatz trägt die Referenz einer [Lastschrift aus Haben](#lastschriften-aus-haben); IBAN und Name allein reichen nicht;
+- der Verwendungszweck nennt die ganze Rechnungsnummer oder den Verwendungszweck der Rechnung, ohne Buchstaben oder Ziffern direkt davor oder danach (`RE-1001` zählt in „Rechnung re 1001“, nicht in „Ware 1001“ oder „RE-10012“), oder der Umsatz trägt die Referenz einer [Lastschrift aus Haben](#lastschriften-aus-haben); IBAN und Name allein reichen nicht;
 - kein anderer offener Posten hat denselben Betrag oder ist ebenfalls genannt.
 
 Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung.

@@ -160,8 +160,8 @@ export function NameUndZweckDialog({
             </label>
             <span id="auto-zuordnung-hinweis" className="field-hint">
               Haben bucht einen Eingang ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, der Verwendungszweck die
-              Rechnungsnummer oder den Verwendungszweck der Rechnung nennt und keine andere Rechnung in Frage kommt. Alles andere bleibt ein Vorschlag. Jede
-              Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
+              vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt und keine andere Rechnung in Frage kommt. Alles andere bleibt ein
+              Vorschlag. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
             </span>
           </div>
         )}
