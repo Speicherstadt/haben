@@ -6,6 +6,7 @@ import { LiquiditaetVerlauf, zahlungsverhaltenText } from "./LiquiditaetVerlauf.
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => createElement("a", { href: to }, children),
+  linkOptions: <T>(options: T) => options,
 }));
 
 // Eine Darlehensrate (#1381) im aufgeklappten Zeitraum: Der Inhaber springt zu den Darlehen, die Steuerberatung sieht den Text

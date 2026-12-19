@@ -43,8 +43,8 @@ export type LiquiditaetsQuelle = keyof typeof LIQUIDITAET_QUELLEN;
 const monatSuche = (id: string) => `?jahr=${id.slice(0, 4)}&monat=${Number(id.slice(5, 7))}`;
 
 /**
- * Pfad der Seite zur Quelle eines Postens, für den Link je Posten im MCP-Werkzeug `liquiditaet`; die Seite verlinkt
- * dieselben Ziele (`QuelleLink`). Eine leere ID bei Lohn, Lohnsteuer und Sozialversicherung steht für das, was aus
+ * Pfad der Seite zur Quelle eines Postens, für den Link je Posten im MCP-Werkzeug `liquiditaet`; die Seite prüft damit,
+ * ob die Rolle das Ziel öffnen kann, und verlinkt dieselben Ziele (`quelleZiel` in `LiquiditaetVerlauf.tsx`). Eine leere ID bei Lohn, Lohnsteuer und Sozialversicherung steht für das, was aus
  * früheren Zeiträumen offen ist: dann die Seite ohne Zeitraum.
  */
 const QUELLE_PFAD: Record<LiquiditaetsQuelle, (id: string) => string> = {
