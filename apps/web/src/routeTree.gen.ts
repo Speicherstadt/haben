@@ -61,6 +61,7 @@ import { Route as AppAuftragsbestaetigungenNeuRouteImport } from './routes/_app/
 import { Route as AppAuswertungenBwaRouteImport } from './routes/_app/auswertungen_.bwa'
 import { Route as AppAuswertungenKundenRouteImport } from './routes/_app/auswertungen_.kunden'
 import { Route as AppAuswertungenLiquiditaetRouteImport } from './routes/_app/auswertungen_.liquiditaet'
+import { Route as AppAuswertungenProjekteRouteImport } from './routes/_app/auswertungen_.projekte'
 import { Route as AppBankVerbindungenRouteImport } from './routes/_app/bank_.verbindungen'
 import { Route as AppBelegeIndexRouteImport } from './routes/_app/belege/index'
 import { Route as AppBelegeIdRouteImport } from './routes/_app/belege/$id'
@@ -425,6 +426,11 @@ const AppAuswertungenLiquiditaetRoute =
     path: '/auswertungen/liquiditaet',
     getParentRoute: () => AppRoute,
   } as any)
+const AppAuswertungenProjekteRoute = AppAuswertungenProjekteRouteImport.update({
+  id: '/auswertungen_/projekte',
+  path: '/auswertungen/projekte',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppBankVerbindungenRoute = AppBankVerbindungenRouteImport.update({
   id: '/bank_/verbindungen',
   path: '/bank/verbindungen',
@@ -982,6 +988,7 @@ export interface FileRoutesByFullPath {
   '/auswertungen/bwa': typeof AppAuswertungenBwaRoute
   '/auswertungen/kunden': typeof AppAuswertungenKundenRoute
   '/auswertungen/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/auswertungen/projekte': typeof AppAuswertungenProjekteRoute
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
   '/buchungen/neu': typeof AppBuchungenNeuRoute
@@ -1132,6 +1139,7 @@ export interface FileRoutesByTo {
   '/auswertungen/bwa': typeof AppAuswertungenBwaRoute
   '/auswertungen/kunden': typeof AppAuswertungenKundenRoute
   '/auswertungen/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/auswertungen/projekte': typeof AppAuswertungenProjekteRoute
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
   '/buchungen/neu': typeof AppBuchungenNeuRoute
@@ -1284,6 +1292,7 @@ export interface FileRoutesById {
   '/_app/auswertungen_/bwa': typeof AppAuswertungenBwaRoute
   '/_app/auswertungen_/kunden': typeof AppAuswertungenKundenRoute
   '/_app/auswertungen_/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/_app/auswertungen_/projekte': typeof AppAuswertungenProjekteRoute
   '/_app/bank_/verbindungen': typeof AppBankVerbindungenRoute
   '/_app/belege/$id': typeof AppBelegeIdRoute
   '/_app/buchungen/neu': typeof AppBuchungenNeuRoute
@@ -1436,6 +1445,7 @@ export interface FileRouteTypes {
     | '/auswertungen/bwa'
     | '/auswertungen/kunden'
     | '/auswertungen/liquiditaet'
+    | '/auswertungen/projekte'
     | '/bank/verbindungen'
     | '/belege/$id'
     | '/buchungen/neu'
@@ -1586,6 +1596,7 @@ export interface FileRouteTypes {
     | '/auswertungen/bwa'
     | '/auswertungen/kunden'
     | '/auswertungen/liquiditaet'
+    | '/auswertungen/projekte'
     | '/bank/verbindungen'
     | '/belege/$id'
     | '/buchungen/neu'
@@ -1737,6 +1748,7 @@ export interface FileRouteTypes {
     | '/_app/auswertungen_/bwa'
     | '/_app/auswertungen_/kunden'
     | '/_app/auswertungen_/liquiditaet'
+    | '/_app/auswertungen_/projekte'
     | '/_app/bank_/verbindungen'
     | '/_app/belege/$id'
     | '/_app/buchungen/neu'
@@ -2281,6 +2293,13 @@ declare module '@tanstack/react-router' {
       path: '/auswertungen/liquiditaet'
       fullPath: '/auswertungen/liquiditaet'
       preLoaderRoute: typeof AppAuswertungenLiquiditaetRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/auswertungen_/projekte': {
+      id: '/_app/auswertungen_/projekte'
+      path: '/auswertungen/projekte'
+      fullPath: '/auswertungen/projekte'
+      preLoaderRoute: typeof AppAuswertungenProjekteRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/bank_/verbindungen': {
@@ -2993,6 +3012,7 @@ interface AppRouteChildren {
   AppAuswertungenBwaRoute: typeof AppAuswertungenBwaRoute
   AppAuswertungenKundenRoute: typeof AppAuswertungenKundenRoute
   AppAuswertungenLiquiditaetRoute: typeof AppAuswertungenLiquiditaetRoute
+  AppAuswertungenProjekteRoute: typeof AppAuswertungenProjekteRoute
   AppBankVerbindungenRoute: typeof AppBankVerbindungenRoute
   AppBelegeIdRoute: typeof AppBelegeIdRoute
   AppBuchungenNeuRoute: typeof AppBuchungenNeuRoute
@@ -3072,6 +3092,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuswertungenBwaRoute: AppAuswertungenBwaRoute,
   AppAuswertungenKundenRoute: AppAuswertungenKundenRoute,
   AppAuswertungenLiquiditaetRoute: AppAuswertungenLiquiditaetRoute,
+  AppAuswertungenProjekteRoute: AppAuswertungenProjekteRoute,
   AppBankVerbindungenRoute: AppBankVerbindungenRoute,
   AppBelegeIdRoute: AppBelegeIdRoute,
   AppBuchungenNeuRoute: AppBuchungenNeuRoute,

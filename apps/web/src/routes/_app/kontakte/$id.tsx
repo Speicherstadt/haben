@@ -11,6 +11,7 @@ import { LieferanschriftenCard } from "../../../components/LieferanschriftenCard
 import { MandateCard } from "../../../components/MandateCard.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { NumberingCard } from "../../../components/NumberingCard.tsx";
+import { ProjekteCard } from "../../../components/ProjekteCard.tsx";
 import { TrimmedList } from "../../../components/TrimmedList.tsx";
 import { UstIdBestaetigungCard } from "../../../components/UstIdBestaetigungCard.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
@@ -22,9 +23,10 @@ import { getBankverbindungAuswahl } from "../../../server/functions/bankverbindu
 import { getKleinunternehmer } from "../../../server/functions/company.ts";
 import { archiveContact, getContactDetail, getContactHistory } from "../../../server/functions/contacts.ts";
 import { getContactPersons } from "../../../server/functions/contact-persons.ts";
-import { getCustomerNumbering } from "../../../server/functions/invoices.ts";
+import { getCustomerNumbering } from "../../../server/functions/nummernkreise.ts";
 import { getContactServiceSummary } from "../../../server/functions/leistungen.ts";
 import { getMandates } from "../../../server/functions/mandate.ts";
+import { getProjects } from "../../../server/functions/projekte.ts";
 import { getUstIdBestaetigungen } from "../../../server/functions/ustid-bestaetigung.ts";
 import chartStyles from "../../../styles/auswertungen.css?url";
 import styles from "../../../styles/kontakte.css?url";
@@ -38,7 +40,7 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
   }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr }),
   loader: async ({ params, deps }) => {
-    const [detail, mandates, personen, history, ustid, kreise, service, bankverbindungen, rabatte, kleinunternehmer] = await Promise.all([
+    const [detail, mandates, personen, history, ustid, kreise, service, bankverbindungen, rabatte, kleinunternehmer, projekte] = await Promise.all([
       getContactDetail({ data: params.id }),
       getMandates({ data: params.id }),
       getContactPersons({ data: params.id }),
@@ -49,8 +51,9 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
       getBankverbindungAuswahl(),
       getArticleDiscounts({ data: params.id }),
       getKleinunternehmer(),
+      getProjects({ data: { contactId: params.id } }),
     ]);
-    return { ...detail, ...mandates, ...personen, history, ustid, kreise, service, bankverbindungen, rabatte, kleinunternehmer };
+    return { ...detail, ...mandates, ...personen, history, ustid, kreise, service, bankverbindungen, rabatte, kleinunternehmer, projekte };
   },
   head: ({ loaderData }) => ({
     meta: [{ title: tabTitel(loaderData?.contact.name ?? "Kontakt") }],
@@ -144,7 +147,7 @@ function ContactPage() {
 
 /** Karten neben dem Formular; nachSpeichern: nach dem Anlegen oder Speichern einmal beim BZSt nachfragen (#1385) */
 function ContactCards({ nachSpeichern, onNachSpeichernErledigt }: { nachSpeichern: boolean; onNachSpeichernErledigt: () => void }) {
-  const { contact, versions, mandates, persons, today, ustid, kreise, rabatte } = Route.useLoaderData();
+  const { contact, versions, mandates, persons, today, ustid, kreise, rabatte, projekte } = Route.useLoaderData();
   const artikel = useBereichAktiv("/artikel");
   return (
     <div className="stack">
@@ -184,6 +187,7 @@ function ContactCards({ nachSpeichern, onNachSpeichernErledigt }: { nachSpeicher
       )}
       <ContactPersonsCard contactId={contact.id} persons={persons} />
       {contact.isCustomer && <LieferanschriftenCard contactId={contact.id} lieferanschriften={contact.lieferanschriften} />}
+      {(contact.isCustomer || projekte.length > 0) && <ProjekteCard contactId={contact.id} projects={projekte} />}
       <MandateCard
         contactId={contact.id}
         contactName={contact.name}

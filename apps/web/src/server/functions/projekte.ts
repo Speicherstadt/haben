@@ -2,7 +2,7 @@ import { inCents } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
-import { createProject, deleteProject, listProjects, projectChoices, setInvoiceProject, setProjectArchived, updateProject } from "../modules/projekte/index.ts";
+import { createProject, deleteProject, listProjects, setInvoiceProject, setProjectArchived, updateProject } from "../modules/projekte/index.ts";
 import { today } from "../today.ts";
 
 const projectInput = {
@@ -16,12 +16,6 @@ export const getProjects = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(z.object({ contactId: z.uuid().optional(), archived: z.boolean().optional() }))
   .handler(({ data }) => listProjects(today(), data));
-
-/** Projekte, die der Rechnungseditor für den Kunden anbietet, mit Stand ohne die Rechnung selbst */
-export const getProjectChoices = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(z.object({ contactId: z.uuid(), invoiceId: z.uuid().nullable() }))
-  .handler(({ data }) => projectChoices(data.contactId, data.invoiceId));
 
 export const createProjectFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

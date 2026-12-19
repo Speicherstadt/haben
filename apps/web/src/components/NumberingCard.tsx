@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import type { FormEvent } from "react";
 import { useAction } from "../lib/use-action.ts";
-import { saveNextNumber } from "../server/functions/invoices.ts";
+import { saveNextNumber } from "../server/functions/nummernkreise.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Field } from "./Field.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";

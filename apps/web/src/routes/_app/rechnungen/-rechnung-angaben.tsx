@@ -7,6 +7,7 @@ import { FORMAT_LABEL } from "../../../lib/invoice.ts";
 import { legacySource } from "../../../lib/altbestand.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import type { Detail } from "./-rechnung-daten.ts";
+import { ProjektAngabe } from "./-rechnung-projekt.tsx";
 
 /** Angaben einer festgeschriebenen Rechnung: Kunde, Daten, Beträge, Bezüge und Archiv */
 export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: Detail["correctedBy"][number] | undefined }) {
@@ -21,6 +22,7 @@ export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: 
         <dd>{buyer?.name ?? "–"}</dd>
         <dt>Rechnungsdatum</dt>
         <dd>{formatDate(invoice.issueDate)}</dd>
+        <ProjektAngabe data={data} />
         {invoice.kind === "rechnung" &&
           (invoice.paymentMethod === "bereits_bezahlt" && invoice.paidOn ? (
             <>

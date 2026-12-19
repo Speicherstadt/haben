@@ -11,7 +11,7 @@ import { deliveryValues } from "./DeliveryAddressFields.tsx";
 import { orderReferenceValues } from "./OrderReferenceFields.tsx";
 import { toPlanRows } from "./PaymentPlanFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
-import type { ContactOption, InvoiceEditorProps } from "./invoice-editor-types.ts";
+import type { ContactOption, InvoiceEditorProps, ProjektRueckfrage } from "./invoice-editor-types.ts";
 import { useEditorAbschnitte } from "./use-invoice-editor-abschnitte.ts";
 
 // Eingabestand des Editors: Props mit Vorgaben, Felder, Dialoge und die Markierung „geändert“
@@ -51,9 +51,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const abschnitte = useEditorAbschnitte({ initial, busy, runAction });
   // Die Felder sind gesperrt, solange `busy` gilt (InvoiceEditor); nach einem Fehler steht der Fokus wieder im Feld
   useFokusNachSperre(busy);
-  const [confirming, setConfirming] = useState(false);
-  const [umsatzwarnung, setUmsatzwarnung] = useState<({ id: string; version: string } & UmsatzgrenzeBestaetigung) | null>(null);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const dialoge = useEditorDialoge();
 
   function touch<T>(setter: (value: T) => void) {
     return (value: T) => {
@@ -108,12 +106,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     busy,
     notice,
     setNotice,
-    confirming,
-    setConfirming,
-    umsatzwarnung,
-    setUmsatzwarnung,
-    confirmingDelete,
-    setConfirmingDelete,
+    ...dialoge,
     setNeuerEntwurf,
     touch,
     updateLine,
@@ -128,12 +121,37 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
 
 export type InvoiceEditorState = ReturnType<typeof useInvoiceEditorState>;
 
+/** Offene Dialoge des Editors: Festschreiben mit den Rückfragen zu Umsatzgrenze und Projekt, Löschen */
+function useEditorDialoge() {
+  const [confirming, setConfirming] = useState(false);
+  /** `projektBestaetigt`: die schon bestätigte Rückfrage zum Projekt, die beim nächsten Versuch mitgeht */
+  const [umsatzwarnung, setUmsatzwarnung] = useState<
+    ({ id: string; version: string; projektBestaetigt?: string | undefined } & UmsatzgrenzeBestaetigung) | null
+  >(null);
+  /** Rückfrage zum Projekt beim Festschreiben: Budget oder Ende überschritten; `key` ist der bestätigte Stand */
+  const [projektwarnung, setProjektwarnung] = useState<ProjektRueckfrage | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  return { confirming, setConfirming, umsatzwarnung, setUmsatzwarnung, projektwarnung, setProjektwarnung, confirmingDelete, setConfirmingDelete };
+}
+
 /** Die Vorgaben für Zahlungsplan und Skonto unterscheiden sich bei Angebot und Rechnung. */
 function editorProps({ kind, initial, kontext, entwurf, rateInfo = null, attachments, keptDeductions = [] }: InvoiceEditorProps) {
-  const { company, lastFinalized = {}, abschlaege = [], quotes = [], tageskurs, companySkonto, planTemplates, kostenstellen = [], ...gemeinsam } = kontext;
+  const {
+    company,
+    lastFinalized = {},
+    abschlaege = [],
+    quotes = [],
+    tageskurs,
+    companySkonto,
+    planTemplates,
+    kostenstellen = [],
+    projekte = [],
+    ...gemeinsam
+  } = kontext;
   return {
     ...gemeinsam,
     kostenstellen,
+    projekte: kind === "rechnung" ? projekte : [],
     kind,
     initial,
     seller: company,
@@ -157,6 +175,8 @@ function editorProps({ kind, initial, kontext, entwurf, rateInfo = null, attachm
 function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: ContactOption[]) {
   const [contactId, setContactId] = useState(initial.contactId ?? "");
   const [contactPersonId, setContactPersonId] = useState(initial.contactPersonId ?? "");
+  /** Projekt des Kunden (Projektbudget); leer = keins */
+  const [projectId, setProjectId] = useState(initial.projectId ?? "");
   /** Zahlungskonto (#1887); leer = Standard aus den Firmendaten */
   const [bankverbindungId, setBankverbindungId] = useState(initial.bankverbindungId ?? "");
   /** Offener Dialog „Neuer Kunde“ mit dem vorgetragenen Namen; null = geschlossen */
@@ -182,6 +202,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
     setContactId,
     contactPersonId,
     setContactPersonId,
+    projectId,
+    setProjectId,
     bankverbindungId,
     setBankverbindungId,
     newContactName,

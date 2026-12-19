@@ -40,6 +40,7 @@ const STEUERBERATUNG_LIEST = [
   "ledger.ts:getKontenblatt",
   "ledger.ts:getSaldenliste",
   "liquiditaet.ts:getLiquiditaet",
+  "projekte.ts:getProjects",
   "reports.ts:getReports",
   "reports.ts:getKostenstellenBericht",
   "reports.ts:getSphaerenBericht",

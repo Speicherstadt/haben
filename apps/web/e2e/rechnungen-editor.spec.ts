@@ -21,7 +21,8 @@ import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * umsatzsteuerliche Sondergebiete, PDF-Vorschau, die Abschnitte im Rechnungs- und Angebotseditor, Auftragsbestätigungen.
+ * umsatzsteuerliche Sondergebiete, PDF-Vorschau, die Abschnitte im Rechnungs- und Angebotseditor, Auftragsbestätigungen,
+ * Projektbudgets.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
  */
@@ -630,8 +631,46 @@ test("Ausgeblendete Lieferscheine nehmen die leere Karte am Angebot mit (#3002)"
   }
 });
 
+test("Projektbudget: am Kunden anlegen, im Entwurf wählen, Überschreitung beim Festschreiben bestätigen, im Bericht sehen", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const [kunde] = await sql`select id from contacts where name = 'Rheinpixel GmbH'`.finally(() => sql.end());
+  await go(`/kontakte/${kunde!.id}`);
+  const karte = page.getByRole("region", { name: "Projekte" });
+  await karte.getByRole("button", { name: "Projekt anlegen" }).click();
+  const formular = karte.getByRole("form", { name: "Neues Projekt" });
+  await formular.getByLabel("Name").fill("Website-Relaunch");
+  await formular.getByLabel("Budget netto (€, optional)").fill("1.000,00");
+  await formular.getByRole("button", { name: "Speichern" }).click();
+  await expect(karte.getByText("Website-Relaunch")).toBeVisible();
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await pickOption(page.getByRole("combobox", { name: "Projekt", exact: true }), "Website-Relaunch");
+  await bezeichnungFeld(page, 1).fill("Relaunch, erste Phase");
+  await page.getByLabel("Menge Position 1").fill("12");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
+  await expect(page.getByText("Diese Rechnung (1.200,00 € netto) übersteigt den Rest von 1.000,00 € um 200,00 €.")).toBeVisible();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+
+  // Erst die übliche Bestätigung, dann die Rückfrage zum Projekt; Abbrechen lässt den Entwurf stehen
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const rueckfrage = page.getByRole("dialog", { name: "Rechnung über das Projekt hinaus festschreiben?" });
+  await expect(rueckfrage).toContainText("um 200,00 €");
+  await rueckfrage.getByRole("button", { name: "Trotzdem festschreiben" }).click();
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Angaben" })).toContainText("Website-Relaunch");
+
+  await go("/auswertungen/projekte");
+  const zeile = page.getByRole("row", { name: /Website-Relaunch/ });
+  await expect(zeile).toContainText("1.200,00 €");
+  await expect(zeile).toContainText("Überschritten");
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/angebote", "/auftragsbestaetigungen", "/rechnungen"]);
+  await ohneAxeVerstoesse(page, ["/angebote", "/auftragsbestaetigungen", "/rechnungen", "/auswertungen/projekte"]);
 });
 
 test("Keine Fehler im Browser", async () => {

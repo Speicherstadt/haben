@@ -161,8 +161,8 @@ describe.skipIf(!testDatabaseUrl)("Projekte mit Budget (PostgreSQL)", () => {
       const p = await m.createProject(actor, kunde, { name: "Alt", budgetCents: null, endsOn: null });
       const draft = await invoices.createDraft(actor, entwurf(1_000, { projectId: p }));
       await m.setProjectArchived(actor, p, true);
-      expect((await m.projectChoices(kunde, null)).map((c) => c.id)).toEqual([]);
-      expect((await m.projectChoices(kunde, draft.id)).map((c) => c.id)).toEqual([p]);
+      expect((await m.projectChoices(null)).map((c) => c.id)).toEqual([]);
+      expect(await m.projectChoices(draft.id)).toMatchObject([{ id: p, contactId: kunde, archived: true, used: 0, planned: 0 }]);
       // Speichern mit demselben Projekt geht, ein neuer Entwurf damit nicht
       await invoices.updateDraft(actor, draft.id, entwurf(2_000, { projectId: p }));
       await expect(invoices.createDraft(actor, entwurf(1_000, { projectId: p }))).rejects.toThrow(/archiviert/);
@@ -185,6 +185,17 @@ describe.skipIf(!testDatabaseUrl)("Projekte mit Budget (PostgreSQL)", () => {
       expect(await m.projectOfInvoice(draft.id)).toMatchObject({ id: p });
       await invoices.updateDraft(actor, draft.id, entwurf(2_000, { contactId: andererKunde }));
       expect(await m.projectOfInvoice(draft.id)).toBeNull();
+    });
+
+    it("übernimmt das Projekt in Kopie und Ersatz, ein archiviertes nicht", async () => {
+      const p = await m.createProject(actor, kunde, { name: "Eigen", budgetCents: null, endsOn: null });
+      const rechnung = await festschreiben(1_000, p);
+      const kopie = await invoices.copyInvoice(actor, rechnung.id, heute);
+      await invoices.cancelInvoice(actor, rechnung.id, "2026-11-20");
+      const ersatz = await invoices.copyInvoice(actor, rechnung.id, heute, { replacement: true });
+      expect([await m.projectOfInvoice(kopie.id), await m.projectOfInvoice(ersatz.id)]).toMatchObject([{ id: p }, { id: p }]);
+      await m.setProjectArchived(actor, p, true);
+      expect(await m.projectOfInvoice((await invoices.copyInvoice(actor, rechnung.id, heute)).id)).toBeNull();
     });
   });
 

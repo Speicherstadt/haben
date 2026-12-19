@@ -110,6 +110,9 @@ function AnsichtenLinks({ year, sphaeren, betriebe }: { year: number; sphaeren: 
       <Link className="btn" to="/auswertungen/kunden" search={{ jahr: year }}>
         Kunden
       </Link>
+      <Link className="btn" to="/auswertungen/projekte">
+        Projekte
+      </Link>
       <Link className="btn" to="/auswertungen/liquiditaet">
         Liquidität
       </Link>

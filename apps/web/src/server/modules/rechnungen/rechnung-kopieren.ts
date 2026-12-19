@@ -1,5 +1,6 @@
 import { withActor } from "../../db/actor.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
+import { activeProjectOf } from "../projekte/index.ts";
 import { contactPersonProblem } from "../stammdaten/index.ts";
 import { draftInputOf } from "./external-reference.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -51,6 +52,8 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       replacesInvoiceId: replacement ? invoice.id : null,
       attachmentsInEInvoice: false,
       deducts: [],
+      // Kopie und Ersatz rechnen meist dasselbe Projekt ab; ein archiviertes nimmt keine neuen Rechnungen
+      projectId: await activeProjectOf(invoice.id, tx),
     });
     if (!replacement && (input.defaultKost1Id || input.defaultKost2Id || input.lines.some((line) => line.kost1Id || line.kost2Id))) {
       const aktiv = new Set((await listCostCenters(tx)).filter((k) => !k.archivedAt).map((k) => k.id));

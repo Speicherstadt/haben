@@ -5,10 +5,11 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { FestschreibenHinweise } from "./FestschreibenHinweise.tsx";
 import { FINALIZE_DIALOG_TEXT } from "./InvoiceEditorHinweise.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
+import { ProjektbudgetDialog } from "./ProjektbudgetDialog.tsx";
 import { UmsatzgrenzeDialog } from "./UmsatzgrenzeDialog.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
-// Dialoge des Editors: Festschreiben, Umsatzgrenze, Entwurf löschen, neuer Kunde und neuer Artikel
+// Dialoge des Editors: Festschreiben, Umsatzgrenze, Projektbudget, Entwurf löschen, neuer Kunde und neuer Artikel
 
 export function InvoiceEditorDialogs({ editor }: { editor: InvoiceEditorModel }) {
   const {
@@ -35,6 +36,8 @@ export function InvoiceEditorDialogs({ editor }: { editor: InvoiceEditorModel })
     setNewContactName,
     setUmsatzwarnung,
     umsatzwarnung,
+    projektwarnung,
+    setProjektwarnung,
     units,
     ustIdPruefen,
   } = editor;
@@ -73,10 +76,17 @@ export function InvoiceEditorDialogs({ editor }: { editor: InvoiceEditorModel })
           warnung={umsatzwarnung}
           action="festschreiben"
           onClose={() => setUmsatzwarnung(null)}
-          onConfirm={() => void run(() => finalizeSaved(umsatzwarnung.id, umsatzwarnung.version, umsatzwarnung))}
+          onConfirm={() => void run(() => finalizeSaved(umsatzwarnung.id, umsatzwarnung.version, umsatzwarnung, umsatzwarnung.projektBestaetigt))}
         >
           <p>Bei Abbruch bleibt die Rechnung als Entwurf gespeichert.</p>
         </UmsatzgrenzeDialog>
+      )}
+      {projektwarnung && (
+        <ProjektbudgetDialog
+          warnung={projektwarnung}
+          onClose={() => setProjektwarnung(null)}
+          onConfirm={() => void run(() => finalizeSaved(projektwarnung.id, projektwarnung.version, projektwarnung.bestaetigt, projektwarnung.key))}
+        />
       )}
       <ConfirmDialog
         open={confirmingDelete}

@@ -12,14 +12,17 @@ import type {
   OutgoingTaxDetails,
   TaxBreakdown,
   VatTerritory,
+  ProjectWarning,
 } from "@haben/core";
 import type { ReactNode, RefObject } from "react";
 import type { useAction } from "../lib/use-action.ts";
+import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { KIND_TITLE } from "../lib/invoice.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 import type { Lieferanschrift, MandateOption } from "../server/modules/stammdaten/index.ts";
+import type { ProjectChoice } from "../server/modules/projekte/index.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import type { ContactPersonOption } from "./ContactPersonField.tsx";
@@ -84,6 +87,19 @@ export interface QuoteOption {
   issueDate: string;
 }
 
+/**
+ * Rückfrage beim Festschreiben, wenn die Rechnung Budget oder Ende ihres Projekts überschreitet (projekt-rueckfrage.ts).
+ * `bestaetigt`: die schon bestätigte Rückfrage zur Umsatzgrenze, die beim nächsten Versuch mitgeht
+ */
+export type ProjektRueckfrage = {
+  id: string;
+  version: string;
+  projectName: string;
+  warnings: ProjectWarning[];
+  key: string;
+  bestaetigt?: UmsatzgrenzeBestaetigung | undefined;
+};
+
 /** Werte beim Öffnen; beim Angebot zusätzlich Gültigkeit und Zahlungsplan */
 export type EditorInitial = Omit<DraftInput, "lines"> & {
   lines: EditorLine[];
@@ -131,6 +147,8 @@ type EditorKontext = {
   /** Artikelkatalog zum Einfügen von Positionen */
   articles: ArticleOption[];
   kostenstellen?: readonly KostenstellenWahlwert[];
+  /** Projekte mit Budget aller Kunden, nur bei Rechnungen; der Editor zeigt die des gewählten Kunden */
+  projekte?: ProjectChoice[];
   /** Kopf- und Fußtexte zum Einfügen */
   textBlocks: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */

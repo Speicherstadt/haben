@@ -90,7 +90,22 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
  * Formular zeigt; hat ihn inzwischen ein anderer Tab geändert, lehnt der Server ab (draft-version.ts)
  */
 function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?: string) => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
-  const { anhangLaeuft, dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setNotice, setUmsatzwarnung, shownVersion } = editor;
+  const {
+    anhangLaeuft,
+    dirty,
+    id,
+    initialId,
+    pruefe,
+    quote,
+    reload,
+    run,
+    setConfirming,
+    setNeuerEntwurf,
+    setNotice,
+    setProjektwarnung,
+    setUmsatzwarnung,
+    shownVersion,
+  } = editor;
   const finalize = useServerFn(finalizeInvoiceDraft);
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
@@ -122,10 +137,15 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?
     });
   };
 
-  async function finalizeSaved(savedId: string, version: string, bestaetigt?: UmsatzgrenzeBestaetigung) {
-    const result = await finalize({ data: { id: savedId, version, bestaetigt } });
+  /** `bestaetigt` und `projektBestaetigt`: die Rückfragen, die die Person schon bestätigt hat; beide gelten zusammen weiter */
+  async function finalizeSaved(savedId: string, version: string, bestaetigt?: UmsatzgrenzeBestaetigung, projektBestaetigt?: string) {
+    const result = await finalize({ data: { id: savedId, version, bestaetigt, projektBestaetigt } });
     if (result.status === "umsatzgrenze") {
-      setUmsatzwarnung({ ...result, version });
+      setUmsatzwarnung({ ...result, version, projektBestaetigt });
+      return;
+    }
+    if (result.status === "projekt") {
+      setProjektwarnung({ id: result.id, version, projectName: result.projectName, warnings: result.warnings, key: result.key, bestaetigt });
       return;
     }
     if (initialId === null) await openSaved(result.id);
@@ -139,6 +159,7 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?
 export function draftInput(editor: InvoiceEditorFigures): DraftInput {
   const { advanceType, alreadyPaid, bankverbindungId, contactId, contactPersonId, currencyCode, deducted, discount, exchangeRate, exchangeRateDate, foreign } =
     editor;
+  const { projectId } = editor;
   const {
     attachmentsInEInvoice,
     format,
@@ -161,6 +182,8 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
   return {
     contactId: contactId || null,
     contactPersonId: contactPersonId || null,
+    // Storno und Korrektur zählen zum Projekt der Rechnung; ihr Entwurf schickt keins mit
+    projectId: kind === "rechnung" ? projectId || null : undefined,
     // Bei Lastschrift gilt der Standard, auf ihn lautet das Gläubigerkonto (draftSeller)
     bankverbindungId: lastschrift ? null : bankverbindungId || null,
     issueDate,
@@ -216,6 +239,7 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
     propertyRetention: _propertyRetention,
     defaultKost1Id: _kost1,
     defaultKost2Id: _kost2,
+    projectId: _project,
     ...common
   } = draftInput(editor);
   const quoteLines = keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ...line }) => line);

@@ -65,6 +65,7 @@ const PAGES = [
   "/auswertungen/bwa?zeitraum=jahr&zeile=erloese",
   "/auswertungen/liquiditaet?horizont=12m",
   `/auswertungen/kunden?jahr=${YEAR}`,
+  "/auswertungen/projekte",
   "/auswertungen/bwa?zeitraum=jahr&leer=1",
   "/buchungen",
   "/buchungen/neu",

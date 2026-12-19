@@ -73,6 +73,8 @@ function InvoicePage() {
 function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorProps["initial"] {
   return {
     contactId: invoice.contactId,
+    // Storno und Korrektur zählen zum Projekt der Rechnung und wählen keins
+    projectId: invoice.kind === "rechnung" ? (data.project?.id ?? null) : null,
     defaultKost1Id: invoice.defaultKost1Id,
     defaultKost2Id: invoice.defaultKost2Id,
     contactPersonId: invoice.contactPersonId,

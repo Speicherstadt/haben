@@ -110,6 +110,15 @@ Erst fragt Haben einfach, ob die Nummer gültig ist, dann mit Name und Anschrift
 
 Deutsche Nummern bestätigt das BZSt nicht. Mit `HABEN_EVATR=off` ([Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen)) fragt Haben nie.
 
+## Projekte
+
+Auf der Detailseite eines Kunden legst du in der Karte **Projekte** beauftragte Rahmen an: Name, **Budget netto** und **Ende**, beides optional. Der Name ist je Kunde eindeutig. Jede Zeile zeigt Budget, abgerechnet, Rest, was in Entwürfen steht, das Ende und einen Status: **Im Rahmen**, **Knapp** (erst mit den offenen Entwürfen reicht das Budget nicht), **Überschritten**, **Abgelaufen** oder **Archiviert**.
+
+- **Archivieren** nimmt ein Projekt aus der Auswahl im Editor; zugeordnete Rechnungen behalten es. **Zurückholen** macht es wieder wählbar.
+- **Löschen** gibt es nur für ein Projekt ohne Rechnungen und Entwürfe.
+
+Wie Rechnungen das Budget mindern, steht unter [Projekte und Budget](rechnungen-projekte.md).
+
 ## Rechnungen und Belege am Kontakt
 
 **Vom Kontakt aus abrechnen.** Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen. Oben auf der Detailseite eines Kunden öffnet **Rechnung schreiben** einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der einzige aktive [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer. **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.

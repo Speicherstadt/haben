@@ -1,4 +1,5 @@
 export {
+  activeProjectOf,
   assignProject,
   dropProjectOfOtherCustomer,
   projectCheck,

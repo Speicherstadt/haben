@@ -60,31 +60,10 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
 
 export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInvoiceEditorFigures>;
 
-/** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
-function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, { term, termValid }: { term: number; termValid: boolean }) {
-  const { abschlaege, bankverbindungen, companySkonto, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
-  const { kleinunternehmer, lines, steuerFest, taxTreatment } = state;
-  const {
-    setBankverbindungId,
-    setContactId,
-    setContactPersonId,
-    setDeducts,
-    setDelivery,
-    setFormat,
-    setLanguage,
-    setLines,
-    setMandateId,
-    setQuoteId,
-    setExemptionReason,
-    setSkontoRows,
-    setSteuerFest,
-    setTaxDetails,
-    setTaxTreatment,
-    setVariant,
-  } = state;
-  /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
-  const suggestedDeducts = (forQuote: string, forContact = contactId) =>
-    abschlaege.filter((a) => a.contactId === forContact && (!forQuote || a.quoteId === forQuote)).map((a) => a.id);
+/** Auswahl der Umsatzsteuer; wer sie selbst wählt, hält sie beim Kundenwechsel fest */
+function steuerChoices(state: InvoiceEditorState) {
+  const { kleinunternehmer, lines, steuerFest, taxTreatment, touch } = state;
+  const { setExemptionReason, setLines, setSteuerFest, setTaxDetails, setTaxTreatment } = state;
 
   function chooseTreatment(value: TaxTreatment) {
     setSteuerFest(true);
@@ -116,6 +95,35 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setLines((prev) => steuerBeiKundenwechsel(chosen, kleinunternehmer, taxTreatment, prev).lines);
   }
 
+  return { chooseExemptionReason, chooseTaxDetails, chooseTreatment, steuerNachKunde };
+}
+
+/** Auswahl, die weitere Felder mitsetzt: Kunde, Art, Angebot und abgezogene Abschläge, dazu die Umsatzsteuer */
+function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, { term, termValid }: { term: number; termValid: boolean }) {
+  const {
+    abschlaege,
+    bankverbindungen,
+    companySkonto,
+    contactId,
+    contactPersons,
+    contacts,
+    deducts,
+    delivery,
+    kind,
+    mandates,
+    projekte,
+    quoteId,
+    quotes,
+    touch,
+  } = state;
+  const { setBankverbindungId, setContactId, setContactPersonId, setDeducts, setDelivery, setFormat, setLanguage, setMandateId, setProjectId, setQuoteId } =
+    state;
+  const { setSkontoRows, setVariant } = state;
+  const { steuerNachKunde, ...steuer } = steuerChoices(state);
+  /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
+  const suggestedDeducts = (forQuote: string, forContact = contactId) =>
+    abschlaege.filter((a) => a.contactId === forContact && (!forQuote || a.quoteId === forQuote)).map((a) => a.id);
+
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */
   function chooseContact(value: string, saved?: SavedContact) {
     touch(setContactId)(value);
@@ -139,6 +147,8 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     }
     // Ein Mandat gehört zu genau einem Kunden: das jüngste gültige des neuen
     if (lastschrift) setMandateId(mandates.find((m) => m.contactId === value)?.id ?? "");
+    // Ein Projekt gehört zu genau einem Kunden
+    if (value !== contactId) setProjectId((current) => (projekte.some((p) => p.id === current && p.contactId === value) ? current : ""));
     // Ein Angebot gehört zu genau einem Kunden
     const keptQuote = quotes.some((q) => q.id === quoteId && q.contactId === value) ? quoteId : "";
     setQuoteId(keptQuote);
@@ -160,5 +170,5 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     touch(setDeducts)(on ? [...deducts, abschlagId] : deducts.filter((d) => d !== abschlagId));
   }
 
-  return { chooseContact, chooseExemptionReason, chooseQuote, chooseTaxDetails, chooseTreatment, chooseVariant, toggleDeduct };
+  return { chooseContact, chooseQuote, chooseVariant, toggleDeduct, ...steuer };
 }

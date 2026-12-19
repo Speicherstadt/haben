@@ -72,6 +72,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["bwa", `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`],
     ["liquiditaet", "/auswertungen/liquiditaet?horizont=12m"],
     ["kunden", `/auswertungen/kunden?jahr=${YEAR}`],
+    ["projekte", "/auswertungen/projekte"],
     ["kontakte", "/kontakte"],
     ["kontakt", details.kontakt],
     ["archiv", "/archiv"],

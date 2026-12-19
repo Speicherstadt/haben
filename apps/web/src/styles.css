@@ -2197,7 +2197,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* Ein Feld mit Platzhaltern steht in `.placeholder-events` (display: contents): Für das Raster zählt das Feld darin */
 .editor-kopf-grid > *, .editor-kopf-grid > .placeholder-events > * { grid-column: 1 / -1; min-width: 0; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
-.editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
+.editor-kopf-grid[data-breite="breit"] > :is(.ek-datum, .ek-projekt) { grid-column: span 2; }
 .editor-kopf-grid[data-breite="breit"] > .ek-halb, .editor-kopf-grid[data-breite="breit"] > .placeholder-events > .ek-halb { grid-column: span 3; }
 /* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
    stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
@@ -2205,7 +2205,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
    springt sie nach der Messung um */
 @media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
-  .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
+  .editor-kopf-grid:not([data-breite]) > :is(.ek-datum, .ek-projekt) { grid-column: span 2; }
   .editor-kopf-grid:not([data-breite]) > .ek-halb, .editor-kopf-grid:not([data-breite]) > .placeholder-events > .ek-halb { grid-column: span 3; }
 }
 /* Bei einer Spalte gehört der Hinweis zur Kundenanschrift direkt unter den Kunden, vor Ansprechpartner und Datum. */

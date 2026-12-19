@@ -50,9 +50,10 @@ export async function projectOfInvoice(invoiceId: string, q: Db | Tx = db): Prom
   return [...rows][0] ?? null;
 }
 
-/** Projekte, die der Editor einer Rechnung des Kunden anbietet, mit Stand ohne diese Rechnung */
+/** Projekte, die der Rechnungseditor anbietet, mit Stand ohne die Rechnung selbst; der Editor filtert nach dem Kunden */
 export interface ProjectChoice {
   id: string;
+  contactId: string;
   name: string;
   archived: boolean;
   budgetCents: Cents | null;
@@ -62,14 +63,21 @@ export interface ProjectChoice {
   planned: Cents;
 }
 
-/** Nicht archivierte Projekte des Kunden und das schon gewählte, auch wenn es inzwischen archiviert ist */
-export async function projectChoices(contactId: string, invoiceId: string | null, q: Db | Tx = db): Promise<ProjectChoice[]> {
+/** Nicht archivierte Projekte aller Kunden und das schon gewählte, auch wenn es inzwischen archiviert ist */
+export async function projectChoices(invoiceId: string | null, q: Db | Tx = db): Promise<ProjectChoice[]> {
   const p = schema.projects;
   const own = invoiceId ? await assignedProjectId(q, invoiceId) : null;
   const rows = await q
-    .select({ id: p.id, name: p.name, archived: sql<boolean>`${p.archivedAt} is not null`, budgetCents: p.budgetCents, endsOn: p.endsOn })
+    .select({
+      id: p.id,
+      contactId: p.contactId,
+      name: p.name,
+      archived: sql<boolean>`${p.archivedAt} is not null`,
+      budgetCents: p.budgetCents,
+      endsOn: p.endsOn,
+    })
     .from(p)
-    .where(sql`${p.contactId} = ${contactId} and (${p.archivedAt} is null or ${p.id} = ${own}::uuid)`)
+    .where(sql`${p.archivedAt} is null or ${p.id} = ${own}::uuid`)
     .orderBy(sql`lower(${p.name})`, p.id);
   const states = await projectStates(
     q,
@@ -77,6 +85,16 @@ export async function projectChoices(contactId: string, invoiceId: string | null
     invoiceId ?? undefined,
   );
   return rows.map((r) => ({ ...r, used: states.get(r.id)?.used ?? 0, planned: states.get(r.id)?.planned ?? 0 }));
+}
+
+/** Projekt einer Rechnung für ihre Kopie oder ihren Ersatz: nur, solange es nicht archiviert ist */
+export async function activeProjectOf(invoiceId: string, q: Db | Tx = db): Promise<string | null> {
+  const [row] = await q
+    .select({ id: schema.projects.id })
+    .from(schema.invoiceProjects)
+    .innerJoin(schema.projects, eq(schema.projects.id, schema.invoiceProjects.projectId))
+    .where(sql`${schema.invoiceProjects.invoiceId} = ${invoiceId} and ${schema.projects.archivedAt} is null`);
+  return row?.id ?? null;
 }
 
 async function assignedProjectId(q: Db | Tx, invoiceId: string): Promise<string | null> {

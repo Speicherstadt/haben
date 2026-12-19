@@ -57,7 +57,7 @@ import { getCompany, getExchangeRates } from "../../server/functions/company.ts"
 import reportStyles from "../../styles/auswertungen.css?url";
 import { getEricStatus } from "../../server/functions/eric.ts";
 import { getExportArea } from "../../server/functions/export.ts";
-import { getNumbering } from "../../server/functions/invoices.ts";
+import { getNumbering } from "../../server/functions/nummernkreise.ts";
 import { getInbox } from "../../server/functions/inbox.ts";
 import { getAppVersions, getChainHead, getDatabaseAccessInfo } from "../../server/functions/integrity.ts";
 import { getMailSettings } from "../../server/functions/mail.ts";
