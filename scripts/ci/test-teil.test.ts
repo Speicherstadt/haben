@@ -23,6 +23,12 @@ describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
     expect(teile.map((t) => t.reduce((sum, p) => sum + gewichte[p]!, 0))).toEqual([110, 105, 100]);
   });
 
+  it("rechnet die Vorlast eines Teils mit: Teil 1 bekommt weniger Dateien", () => {
+    const dateien = ["a", "b", "c", "d"].map((name) => ({ pfad: `${name}.test.ts`, gewicht: 50 }));
+    const teile = verteileDateien(dateien, 2, [100]);
+    expect(teile).toEqual([["c.test.ts"], ["a.test.ts", "b.test.ts", "d.test.ts"]]);
+  });
+
   it("bewertet DB-Tests, echtePdf, Matrizen und Typst-Layout-Tests deutlich höher als reine Unit-Tests", () => {
     const unit = "import { it, expect } from 'vitest'; it('ok', () => expect(1).toBe(1));";
     const db = `${"it('fall', () => {});\n".repeat(4)}import { setupTestDb } from './test-db.ts';`;

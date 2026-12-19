@@ -22,6 +22,7 @@ import {
   SERVERSTART,
   schaetzeTeil,
   straenge,
+  untergrenze,
   zuschneiden,
 } from "../../e2e/zuschnitt.ts";
 
@@ -79,11 +80,11 @@ describe("E2E-Teile", () => {
       }
   });
 
-  it("bleibt in jedem Teil unter dem Budget, sonst braucht ci.yml einen Teil mehr oder ein langes Projekt einen Abschnitt", () => {
-    // Geschätzt aus e2e/laufzeiten.json; 10 % über dem Budget sind erlaubt, so lange wie der längste Durchlauf allein
-    // (rechnungen-kontakte nach seiner Einrichtung) dauert es ohnehin
+  it("bleibt in jedem Teil unter dem Budget oder der längsten Einheit allein, sonst braucht ci.yml einen Teil mehr", () => {
+    // Geschätzt aus e2e/laufzeiten.json; 5 % Spielraum für die Verteilung
+    const grenze = Math.max(BUDGET_TEIL, untergrenze(laufzeiten, gruppen)) * 1.05;
     for (const [index, teil] of teile.entries())
-      expect(schaetzeTeil(laufzeiten, gruppen, teil), `Teil ${index + 1}: ${teil.join(", ")}`).toBeLessThanOrEqual(BUDGET_TEIL * 1.1);
+      expect(schaetzeTeil(laufzeiten, gruppen, teil), `Teil ${index + 1}: ${teil.join(", ")}`).toBeLessThanOrEqual(grenze);
   });
 
   it("verteilt die Dateien von „mit-daten“ ohne Lücke auf die Gruppen, Barrierefreiheit und Bilder der Doku in „mit-daten“", () => {

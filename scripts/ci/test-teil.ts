@@ -39,12 +39,21 @@ export function gewichtFuer(inhalt: string, pfad = ""): number {
   return Math.max(1, Math.floor(tests / 10));
 }
 
-/** Verteilt Dateien deterministisch per Greedy-LPT (schwerste zuerst in den jeweils leichtesten Teil) auf `gesamt` Teile */
-export function verteileDateien(dateien: readonly GewichteteDatei[], gesamt: number): string[][] {
+/**
+ * Vorlast von Teil 1 in Millisekunden der Messung: der Schritt „PDF-Funktionen ohne Poppler“ in ci.yml läuft nur dort,
+ * rund 70 s; in 70 s schaffen die vier Worker etwa 250 s gemessene Dateidauer (Lauf 50455369663)
+ */
+export const VORLAST_TEIL_1 = 250_000;
+
+/**
+ * Verteilt Dateien deterministisch per Greedy-LPT (schwerste zuerst in den jeweils leichtesten Teil) auf `gesamt` Teile;
+ * `vorlast[i]` steht schon vorher in Teil i+1
+ */
+export function verteileDateien(dateien: readonly GewichteteDatei[], gesamt: number, vorlast: readonly number[] = []): string[][] {
   if (!Number.isInteger(gesamt) || gesamt < 1) throw new Error(`Ungültige Anzahl Teile: ${gesamt}`);
   const sortiert = [...dateien].sort((a, b) => b.gewicht - a.gewicht || a.pfad.localeCompare(b.pfad));
   const teile: string[][] = Array.from({ length: gesamt }, () => []);
-  const summen = new Array<number>(gesamt).fill(0);
+  const summen = Array.from({ length: gesamt }, (_, i) => vorlast[i] ?? 0);
   for (const { pfad, gewicht } of sortiert) {
     let ziel = 0;
     for (let i = 1; i < gesamt; i++) if (summen[i]! < summen[ziel]!) ziel = i;
@@ -99,7 +108,7 @@ if (import.meta.main) {
     liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(inhalte.get(pfad)!, pfad) })),
     gemessen,
   );
-  const gewaehlt = verteileDateien(dateien, gesamt)[teil - 1] ?? [];
+  const gewaehlt = verteileDateien(dateien, gesamt, [VORLAST_TEIL_1])[teil - 1] ?? [];
   const ohneIsolation = gewaehlt.filter((pfad) => !brauchtIsolation(inhalte.get(pfad)!));
   const mitIsolation = gewaehlt.filter((pfad) => brauchtIsolation(inhalte.get(pfad)!));
   console.log(

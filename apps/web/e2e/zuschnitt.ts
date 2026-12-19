@@ -115,6 +115,19 @@ function mitQuellen(einheiten: readonly Projekt[]): Projekt[] {
 }
 
 /**
+ * Die kürzeste Dauer, die ein Teil haben kann: die der längsten Einheit allein, ein Abschnitt mit seinem Durchlauf, eine
+ * Gruppe von „mit-daten“ mit „grundbestand“. Die Tests eines Abschnitts laufen nacheinander; liegt sie über dem Budget,
+ * hilft kein weiterer Teil, nur ein neuer Abschnitt (docs/entwicklung.md, Laufzeiten der Tests).
+ */
+export function untergrenze(laufzeiten: Laufzeiten, gruppen: Readonly<Record<Gruppe, readonly string[]>>): number {
+  const einheiten: Projekt[][] = [
+    ...(Object.keys(DURCHLAEUFE) as Durchlauf[]).map((durchlauf) => mitQuellen([durchlauf])),
+    ...MIT_DATEN.map((gruppe): Projekt[] => ["grundbestand", gruppe]),
+  ];
+  return Math.max(...einheiten.map((einheit) => schaetzeTeil(laufzeiten, gruppen, einheit)));
+}
+
+/**
  * Die Projekte je Teil. Jede Gruppe von „mit-daten“ bekommt einen eigenen Teil mit „grundbestand“; danach kommt jeder
  * Durchlauf und „ohne-daten“, das längste zuerst, in den Teil, der dadurch am kürzesten bleibt. Ein Abschnitt bringt
  * seinen Durchlauf mit, wenn der Teil ihn noch nicht hat: Der läuft dann in mehreren Teilen. Zuletzt wandern einzelne

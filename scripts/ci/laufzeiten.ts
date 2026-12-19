@@ -1,10 +1,13 @@
 /*
- * Liest die Laufzeiten der Tests aus den Job-Logs eines grünen CI-Laufs auf main und schreibt sie in die Dateien, nach
+ * Liest die Laufzeiten der Tests aus den Job-Logs grüner CI-Läufe auf main und schreibt sie in die Dateien, nach
  * denen die CI ihre Teile zuschneidet: apps/web/e2e/laufzeiten.json (E2E-Projekte und Dateien von „mit-daten“, für
  * e2e/zuschnitt.ts) und scripts/ci/vitest-laufzeiten.json (Vitest-Dateien, für test-teil.ts).
  *
- *   bun scripts/ci/laufzeiten.ts            letzter grüner Lauf von ci.yml auf main
- *   bun scripts/ci/laufzeiten.ts <run-id>   ein bestimmter Lauf
+ *   bun scripts/ci/laufzeiten.ts               die letzten drei grünen Läufe von ci.yml auf main
+ *   bun scripts/ci/laufzeiten.ts <run-id> …    bestimmte Läufe
+ *
+ * Über mehrere Läufe zählt je Projekt und Datei der höchste Wert: Dieselben Tests brauchen je nach Runner und Nachbarn im
+ * Teil bis zum Anderthalbfachen, und ein Teil soll auch im langsamen Fall unter dem Budget bleiben.
  *
  * Braucht `gh` mit Lesezugriff auf das Repository. Die Logs reichen: Playwright (Reporter „list“) schreibt jede Zeile mit
  * Projekt, Datei und Dauer, GitHub stellt jeder Zeile die Uhrzeit voran; Vitest schreibt je Datei die Dauer.
@@ -117,17 +120,19 @@ const REPO = "Speicherstadt/haben";
 const gh = (pfad: string) => execFileSync("gh", ["api", pfad], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 
 if (import.meta.main) {
-  const lauf =
-    process.argv[2] ?? JSON.parse(gh(`repos/${REPO}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1`)).workflow_runs[0]?.id;
-  if (!lauf) throw new Error("Kein grüner Lauf von ci.yml auf main gefunden");
-  const { jobs } = JSON.parse(gh(`repos/${REPO}/actions/runs/${lauf}/jobs?per_page=100`)) as {
-    jobs: { id: number; name: string; conclusion: string }[];
-  };
+  const laeufe = process.argv.slice(2);
+  if (laeufe.length === 0)
+    for (const { id } of JSON.parse(gh(`repos/${REPO}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=3`)).workflow_runs)
+      laeufe.push(String(id));
+  if (laeufe.length === 0) throw new Error("Kein grüner Lauf von ci.yml auf main gefunden");
+  const jobs = laeufe.flatMap(
+    (lauf) => (JSON.parse(gh(`repos/${REPO}/actions/runs/${lauf}/jobs?per_page=100`)) as { jobs: { id: number; name: string }[] }).jobs,
+  );
   const logs = (praefix: string) => jobs.filter((job) => job.name.startsWith(praefix)).map((job) => gh(`repos/${REPO}/actions/jobs/${job.id}/logs`));
   const e2e = logs("e2e-teil").map(e2eAusLog);
   const vitest = logs("test-teil").map(vitestAusLog);
-  if (e2e.length === 0 || vitest.length === 0) throw new Error(`Lauf ${lauf}: keine Jobs e2e-teil oder test-teil`);
-  const quelle = `CI-Lauf ${lauf} (https://github.com/${REPO}/actions/runs/${lauf})`;
+  if (e2e.length === 0 || vitest.length === 0) throw new Error(`Läufe ${laeufe.join(", ")}: keine Jobs e2e-teil oder test-teil`);
+  const quelle = `CI-Läufe ${laeufe.join(", ")} (https://github.com/${REPO}/actions)`;
   const mehrArbeit = (a: Messwert, b: Messwert) => a.arbeit > b.arbeit;
   const e2eDaten: E2eLaufzeiten = {
     quelle,
