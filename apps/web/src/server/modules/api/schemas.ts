@@ -170,9 +170,9 @@ export const contactQuerySchema = z
     q: z.string().trim().max(200).optional().describe("Sucht in Name, E-Mail und Kundennummer, ohne Groß- und Kleinschreibung"),
     archived: z.enum(["true", "false"]).default("false").describe("true: auch archivierte Kontakte"),
     role: z
-      .enum(["customer", "supplier"])
+      .enum(["kunde", "lieferant"])
       .optional()
-      .describe("Nur Kunden (customer) oder nur Lieferanten (supplier); wer beides ist, steht in beiden. Fehlt = alle"),
+      .describe("Nur Kunden (kunde) oder nur Lieferanten (lieferant); wer beides ist, steht in beiden. Fehlt = alle"),
     ...pageQuery,
   })
   .strict();
