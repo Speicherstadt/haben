@@ -5,8 +5,9 @@ import { authMiddleware } from "../middleware.ts";
 import { draftVersionSchema } from "./schemas.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
 import {
-  addInvoiceAttachment,
   addQuoteAttachment,
+  attachDeliveryNoteToInvoice,
+  deliveryNotesForInvoice,
   addQuoteDefaultAttachment,
   listQuoteDefaultAttachments,
   InvoiceError,
@@ -15,6 +16,7 @@ import {
   removeInvoiceAttachment,
   removeQuoteAttachment,
   removeQuoteDefaultAttachment,
+  uploadInvoiceAttachment,
 } from "../modules/rechnungen/index.ts";
 
 /** Zusätzliche Anhänge an Rechnung (#272) oder Angebot (#415), dazu die Standardanhänge für Angebote in den Einstellungen */
@@ -33,7 +35,7 @@ type Actions = {
 };
 
 const ACTIONS: Record<AttachmentKind, Actions> = {
-  rechnung: { add: addInvoiceAttachment, remove: removeInvoiceAttachment, owned: true, noun: "Rechnung", perOwner: "je Rechnung" },
+  rechnung: { add: uploadInvoiceAttachment, remove: removeInvoiceAttachment, owned: true, noun: "Rechnung", perOwner: "je Rechnung" },
   angebot: { add: addQuoteAttachment, remove: removeQuoteAttachment, owned: true, noun: "Angebot", perOwner: "je Angebot" },
   standard: {
     add: (actor, _ownerId, file) => addQuoteDefaultAttachment(actor, file),
@@ -108,3 +110,15 @@ export const removeInvoiceAttachmentFn = createServerFn({ method: "POST" })
 export const getQuoteDefaultAttachments = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => (await listQuoteDefaultAttachments()).map(({ id, filename, size }) => ({ id, filename, size })));
+
+/** Festgeschriebene, wirksame Lieferscheine des Kunden zur Auswahl im Rechnungsentwurf */
+export const getInvoiceDeliveryNotes = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ contactId: z.uuid() }))
+  .handler(({ data }) => deliveryNotesForInvoice(data.contactId));
+
+/** Hängt das PDF eines festgeschriebenen Lieferscheins an den Rechnungsentwurf */
+export const attachDeliveryNoteFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ invoiceId: z.uuid(), deliveryNoteId: z.uuid(), basis: draftVersionSchema.optional() }))
+  .handler(({ data, context }) => attachDeliveryNoteToInvoice(context.user.id, data.invoiceId, data.deliveryNoteId, data.basis));

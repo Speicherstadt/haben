@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
   beforeAll(async () => {
     await (await setupTestDb()).end();
     sql = await migrationsDb();
-    await migrieren(sql, "0507_lohn_stufe_c_bestand");
+    await migrieren(sql, "0507_lohn_stufe_c_bestand", { vorgriff: true });
     lohn = await import("../modules/lohn/index.ts");
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
        values (1, 'Nordlicht', 'Testweg 3', '28217', 'Bremen', 'test@example.com', '60/145/12345', 'HB', 'SKR04', 'soll', 'gmbh')`;
@@ -116,7 +116,19 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
   it("erhält PDF, Lohnkonto, Buchung, Entwurf, Siegel und Audit-Kette ohne Befund", async () => {
     expect(vorher.buchungen).toHaveLength(1);
     expect(vorher.siegel.map((s) => s.table_name)).toEqual(expect.arrayContaining(["payslips", "journal_entries"]));
-    expect(await stand()).toEqual(vorher);
+    // 0519 legt für documents Format 3 (#3298), 0531 für invoices Format 4 (#2521) und 0535 für vat_returns Format 3 (#3407)
+    // an und schreibt das als system:migration ins Audit-Log. Der Bestand bleibt gleich, die Kette davor auch; dazu kommen
+    // genau diese drei Einträge.
+    const nachher = await stand();
+    expect(nachher.kette.slice(0, vorher.kette.length)).toEqual(vorher.kette);
+    const nachgetragen = await sql`select actor, table_name, action, new_value from audit_log where seq > ${Number(vorher.kette.at(-1)?.seq)} order by seq`;
+    expect(nachgetragen).toHaveLength(3);
+    expect(nachgetragen).toMatchObject([
+      { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "documents", format: 3 } },
+      { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "invoices", format: 4 } },
+      { actor: "system:migration", table_name: "seal_formats", action: "INSERT", new_value: { table_name: "vat_returns", format: 3 } },
+    ]);
+    expect({ ...nachher, kette: vorher.kette, letzte: vorher.letzte }).toEqual(vorher);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     expect(Buffer.from((await lohn.abrechnungDatei(fest, heute))!.data)).toEqual(pdf);
     expect((await lohn.lohnkontoDesJahres(employeeId, 2026))!.konto.zeilen).toMatchObject([{ monat: 10, brutto: 400000, netto: 261934 }]);

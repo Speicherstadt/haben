@@ -14,6 +14,7 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 
 - Ohne `MIGRATION_DATABASE_URL` startet eine bestehende Installation weiter mit dem bisherigen Zugang; **Einstellungen › Prüfung und Betrieb** warnt vor dessen weitergehenden Rechten.
 - Mit Trennung startet die App nicht, wenn ihr Zugang zu viele Rechte hat (etwa Superuser, Rollenverwaltung, Eigentümerrechte) oder per Login-Vorgabe `session_replication_role=replica` die Trigger ausschaltet. Korrigiere dann die Rolle; Haben überschreibt sie nicht.
+- Mit `HABEN_MIGRATION=extern` migriert ein eigener Dienst `migrate` vor der App, und nur er bekommt die Eigentümerverbindung ([Secrets als Dateien](#secrets-als-dateien)). Die App migriert dann nicht, prüft beim Start aber dieselben Rechte und den Stand der Datenbank. So startet sie auch nach einem Neustart des Hosts, bei dem Docker nur die App wieder hochfährt, nicht `migrate`. Fehlt eine Migration, etwa nach einem neuen Image ohne Lauf von `migrate`, startet sie nicht.
 
 **Bestehende Installation umstellen:**
 
@@ -31,12 +32,17 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 
 ## Umgebungsvariablen
 
-Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
+Die App prüft ihre Variablen beim Start und meldet Fehler im Log von `haben-app`.
+
+Für die automatisierte Einrichtung findest du im [GitHub-Release](https://github.com/Speicherstadt/haben/releases) die Datei `manifest.json`. Unter `env` beschreibt ein JSON Schema die öffentlichen Variablen, die der Server beim Start prüft. `ebene` unterscheidet gemeinsame Vorgaben (`betreiber`), Angaben je `instanz` und automatisch erzeugte Werte (`auto`). Werte mit `geheim: true` verschlüsselt speichern und nie anzeigen. Die Schalter `HABEN_SCHEDULER`, `HABEN_UPDATE_CHECK` und `HABEN_EVATR` sowie reine Einstellungen für Migrationen, Containerstart und Backup liegen außerhalb des Schemas.
+
+Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pfade für `DOCUMENTS_DIR` und `ERIC_DIR` auf den eingebundenen Volumes erhalten. Die `default`-Werte im Manifest gelten für den Server ohne Vorgaben des Images.
 
 | Variable | Pflicht | Bedeutung | Beispiel |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | ja | Echte PostgreSQL-Anmeldung der App; ohne zweite Adresse auch für Migrationen | `postgres://haben_app:…@haben-db:5432/haben` |
 | `MIGRATION_DATABASE_URL` | nein | Eigentümerverbindung nur für Migrationen und Rechtevergabe, siehe [Getrennte Datenbankrollen](#getrennte-datenbankrollen) | `postgres://haben:…@haben-db:5432/haben` |
+| `HABEN_MIGRATION` | nein | `extern`: Die App migriert beim Start nicht, das tut vorher ein eigener Dienst mit `haben-entrypoint migrate` ([Secrets als Dateien](#secrets-als-dateien)). Sie prüft nur ihre eigene Anmeldung und den Stand der Datenbank und startet nicht, wenn die Migration fehlt | `extern` |
 | `BETTER_AUTH_SECRET` | ja | Geheimnis für Sitzungen und Verschlüsselung der Authenticator-Schlüssel und Wiederherstellungscodes, mindestens 32 Zeichen | Ausgabe von `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | ja | Öffentliche Adresse, unter der Haben im Browser läuft. Bestimmt die Domain der Passkeys | `https://haben.example.de` |
 | `OIDC_ONLY` | nein | Betriebsart: `false` (Vorgabe) ausschließlich lokale Anmeldung, `true` ausschließlich SSO. Andere Werte verhindern den Start | `false` |
@@ -62,19 +68,19 @@ Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
 | `ERIC_WORKER_COMMAND` | nein | Befehl, der den ERiC-Worker statt der eigenen Laufzeit startet; `worker.ts` kommt als letztes Argument dazu. Mehrere Wörter durch Leerzeichen getrennt, ohne Anführungszeichen. Für ELSTER auf arm64 das Skript aus `deploy/eric-x86_64/einrichten.sh`, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64) | `/opt/haben-x86_64/worker.sh` |
 | `ELSTER_HERSTELLER_ID` | nein | Eigene Hersteller-ID, genau fünf Ziffern. Mit ERiC nötig für Prüfen, Test- und Echtübermittlung; ohne ERiC läuft alles simuliert | `12345` |
 | `DOCUMENTS_DIR` | nein | Ablage der Belegdateien. Standard `data/belege` (relativ zum Arbeitsverzeichnis); im Image `/var/lib/haben/belege` | `/var/lib/haben/belege` |
-| `ANTHROPIC_API_KEY` | nein | Schaltet die KI-Auslesung von Belegen mit Claude ein. Ohne sie lässt sich der Schlüssel in den Einstellungen eintragen; mit ihr (oder `EXTRACTION_BASE_URL`, `EXTRACTION_PROVIDER`) nicht | `sk-ant-…` |
+| `ANTHROPIC_API_KEY` | nein | Schaltet die KI-Auslesung von Belegen mit Claude ein. Ohne sie lässt sich der Zugang in den Einstellungen eintragen (Anthropic, OpenAI, OpenRouter, Ollama oder ein eigener OpenAI-kompatibler Dienst); mit ihr (oder `EXTRACTION_BASE_URL`, `EXTRACTION_PROVIDER`) nicht | `sk-ant-…` |
 | `EXTRACTION_BASE_URL` | nein | Basis-URL eines KI-Dienstes mit OpenAI-kompatibler Schnittstelle, selbst betrieben (Ollama) oder in der Cloud (OpenRouter, OpenAI, …). Ist sie gesetzt, liest nur dieser Dienst Belege aus, auch wenn `ANTHROPIC_API_KEY` gesetzt ist ([OpenAI-kompatible Schnittstelle](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | `http://host.docker.internal:11434/v1`, `https://openrouter.ai/api/v1` |
-| `EXTRACTION_MODEL` | mit `EXTRACTION_BASE_URL` | Name des Vision-Modells beim Dienst, so wie der Dienst ihn schreibt. Fehlt er, startet die App nicht | `qwen2.5vl:7b` |
+| `EXTRACTION_MODEL` | mit `EXTRACTION_BASE_URL` | Name des Modells beim Dienst, so wie der Dienst ihn schreibt. Fehlt er, startet die App nicht | `qwen2.5vl:7b` |
 | `EXTRACTION_API_KEY` | nein | Schlüssel des Dienstes, falls er einen verlangt; geht als `Authorization: Bearer …` mit | `…` |
 | `EXTRACTION_PROVIDER` | nein | Anbieter ausdrücklich wählen: `anthropic` oder `openai-compatible`. Ohne Angabe gilt der eigene Dienst, sobald `EXTRACTION_BASE_URL` gesetzt ist | `openai-compatible` |
 | `EXTRACTION_TIMEOUT_SECONDS` | nein | Wartezeit auf den eigenen Dienst je Beleg, 5 bis 3600. Standard `300` | `600` |
-| `EXTRACTION_MAX_PAGES` | nein | So viele PDF-Seiten gehen höchstens als Bild an den eigenen Dienst, 1 bis 20. Standard `4` | `2` |
-| `EXTRACTION_INPUT` | nein | Was bei PDFs an den eigenen Dienst geht: `text-und-bild` (Text der Seiten aus der Textschicht und Seitenbilder), `text` (nur Text, für ein reines Textmodell) oder `bild` (nur Seitenbilder). Standard `text-und-bild`, siehe [KI-Auslesung](belege.md#ki-auslesung) | `text` |
+| `EXTRACTION_MAX_PAGES` | nein | Wie viele Seiten ab dem Anfang des PDFs als Bild an den eigenen Dienst gehen, 1 bis 20. Standard `4`. Gilt nur für Bilder. | `2` |
+| `EXTRACTION_INPUT` | nein | Was bei PDFs an den eigenen Dienst geht: `text-und-bild` (Standard) sendet Text und Seitenbilder, `text` nur Text, `bild` nur Seitenbilder. Der [PDF-Text](belege.md#ki-auslesung) kann von allen Seiten stammen, insgesamt bis zu 40.000 Zeichen. | `text` |
 | `EXTRACTION_EXTRA_BODY` | nein | Zusätzliche Felder im Request-Body an den eigenen Dienst, als JSON-Objekt. Für Modelle, die sonst ihr Antwortbudget mit Denken verbrauchen (`reasoning_tokens`), etwa DeepSeek über ein Gateway: `{"reasoning_effort":"none"}`. `model`, `messages`, `stream` und `response_format` setzt Haben selbst und überschreibt sie. Ohne Angabe geht der Body unverändert raus, siehe [KI-Auslesung](belege.md#ki-auslesung) | `{"reasoning_effort":"none"}` |
 | `LAYOUTS_MAX_COUNT` | nein | Höchstzahl eigener Belegvorlagen ([Eigene Belegvorlagen](belegvorlagen.md)), damit niemand die Installation überlädt. Ohne Angabe unbegrenzt | `20` |
 | `LAYOUTS_MAX_MB` | nein | Speicher für eigene Belegvorlagen in MB, Quelltexte und freigegebene Pakete zusammen. Ohne Angabe unbegrenzt; eine einzelne Vorlage hat höchstens 256 KB | `50` |
 | `LAYOUTS_PACKAGES_URL` | nein | Andere Quelle für die Typst-Pakete eigener Belegvorlagen, etwa ein Spiegel ohne Zugang ins Internet; darunter je Paket `<name>-<version>.tar.gz`. Standard `https://packages.typst.org/preview` | `https://spiegel.example/typst/preview` |
-| `HABEN_SCHEDULER` | nein | `off` schaltet die stündlichen [Hintergrundjobs](installation-ueberwachung.md) ab, etwa für eine zweite Instanz auf derselben Datenbank; eine Instanz auf der Datenbank muss sie laufen lassen | `off` |
+| `HABEN_SCHEDULER` | nein | `off` schaltet die stündlichen [Hintergrundjobs](installation-ueberwachung.md) ab, etwa für eine zweite Instanz auf derselben Datenbank. Es schaltet auch den Takt der [Webhooks](webhooks.md) und das Ereignis `rechnung.bezahlt` ab. Eine Instanz auf der Datenbank muss sie laufen lassen; Ereignisse dieser Instanz stellt dann meist sie selbst sofort zu, sonst die andere mit ihrem Takt. | `off` |
 | `FILE_CHECK_TIME` | nein | Frühester Start der täglichen [Vollprüfung des Dokumentenspeichers](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen) in Berliner Zeit. Erlaubt ist `HH:MM` von `00:00` bis `23:59`. Ohne Angabe gilt ein Abstand von 24 Stunden. | `02:00` |
 | `HABEN_LOG_LEVEL` | nein | Ab welcher Stufe der Server ins Log schreibt: `debug`, `info`, `warn` oder `error`. Standard `info`. Bei `debug` meldet jeder Hintergrundjob Start, Dauer und Ergebnis, auch einen Lauf ohne Ergebnis. IBANs, Bearer-Tokens und SQL-Parameter stehen auf keiner Stufe im Log | `debug` |
 | `HABEN_LOG_FORMAT` | nein | `text` (Standard): eine Meldung je Zeile, bei einem „Interner Fehler“ mit Fehler-ID und Stack darunter. `json`: ein Objekt je Zeile mit `time`, `level`, `component` und `msg`, lesbar für Loki, Graylog, journald und andere; `component` nennt etwa den Hintergrundjob wie in den [Metriken](installation-ueberwachung.md) | `json` |
@@ -83,6 +89,7 @@ Die App prüft ihre Variablen; ein Fehler steht im Log von `haben-app`.
 | `HABEN_EVATR` | nein | `off` schaltet die [Bestätigung ausländischer USt-IdNrn. beim BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) ab, etwa für Instanzen ohne Internet. Sonst fragt der Server `api.evatr.vies.bzst.de` nur zu ausländischen USt-IdNrn. | `off` |
 | `HABEN_FIRMEN` | nein | Instanzen der eigenen Firmen für die Zeile „Firma wechseln“ in der Navigation: Name und Adresse je Firma, Format unter [Firma wechseln](installation-instanzen.md#firma-wechseln) | siehe dort |
 | `HABEN_FIRMENPORTAL_URL` | nein | Nur mit SSO: Adresse des Firmenportals, in das die Zeile „Zum Firmenportal“ führt, statt „Firma wechseln“ mit der Liste aus `HABEN_FIRMEN` (nicht beides), siehe [Firmenportal](installation-instanzen.md#firmenportal) | – |
+| `HABEN_BETREIBER_DIR` | nein | Verzeichnis im Container für die [eigene Marke](installation-instanzen.md#eigene-marke), [Links des Betreibers](installation-instanzen.md#links-des-betreibers) und [CSS-Variablen](installation-instanzen.md#farben-und-rundungen). Nur lesbar einhängen, nach Änderungen die App neu starten | `/etc/haben/betreiber` |
 | `HABEN_BETREIBER_NAME` | nein | Nur für Instanzen, die du für andere betreibst: Name des Betreibers, höchstens 80 Zeichen. Haben zeigt unten in der Navigation und auf der Anmeldeseite „Betrieben von …“, siehe [Für andere betreiben](installation-instanzen.md#für-andere-betreiben). Ohne die Variable steht die Zeile nicht da. Mit ERiC über `ERIC_HOME` nennt auch der Hinweis unter Einstellungen › ELSTER den Betreiber | `Muster Hosting` |
 | `HABEN_BETREIBER_SUPPORT_URL`, `HABEN_BETREIBER_IMPRESSUM_URL`, `HABEN_BETREIBER_DATENSCHUTZ_URL` | nein | Links des Betreibers zu Support, Impressum und Datenschutzerklärung, neben dem Namen in Navigation und Anmeldeseite. Jede Adresse wirkt für sich und öffnet in einem neuen Tab; mit `ERIC_HOME` und Namen steht die Support-Adresse auch im ERiC-Hinweis unter Einstellungen › ELSTER. Nur `https://`-Adressen ohne Zugangsdaten; andere lassen Haben nicht starten. „Quellcode (AGPL)“ bleibt immer sichtbar. Die Vorlagen für Synology, TrueNAS und Unraid reichen sie nicht durch | `https://muster-hosting.example/impressum` |
 | `ENABLE_BANKING_APP_ID` | nein | Application ID der Enable-Banking-Anwendung. Schaltet zusammen mit dem Schlüssel den automatischen Kontoabruf ein. Einfacher: unter Einstellungen › Bank hochladen; das geht dann vor | `0b7c3f1e-…` |
@@ -108,10 +115,18 @@ Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_
 
 - Ein Zeilenumbruch am Ende der Datei zählt nicht mit.
 - Je Variable nur eine Quelle: Stehen Variable und Datei mit verschiedenen Werten da, ist die Datei leer oder nicht lesbar, startet Haben nicht und nennt die Variable, bei der Datei auch den Pfad.
-- `MIGRATION_DATABASE_URL` bleibt eine Variable: Eine Datei bliebe im Container für den Server lesbar und höbe die [getrennten Datenbankrollen](#getrennte-datenbankrollen) auf. Damit bleibt auch `DB_PASSWORD` in `.env`.
-- Das Backup liest sein Passwort aus `RESTIC_PASSWORD_FILE` ([restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)).
+- `MIGRATION_DATABASE_URL_FILE` gilt nur in einem eigenen Dienst, der vor der App mit `haben-entrypoint migrate` die Migrationen anwendet und sich beendet. Im App-Container bliebe die Datei für den Server lesbar und höbe die [getrennten Datenbankrollen](#getrennte-datenbankrollen) auf, deshalb startet die App mit ihr nicht. Quadlets und Helm geben die Eigentümerverbindung weiter als Variable aus ihrem Secret-Speicher (`type=env` bzw. `existingSecret`).
+- Die Datenbank liest das Passwort des Eigentümers aus `POSTGRES_PASSWORD_FILE` ([postgres-Image](https://hub.docker.com/_/postgres), „Docker Secrets“), das Backup aus einer [Passwortdatei von libpq](https://www.postgresql.org/docs/current/libpq-pgpass.html) in `PGPASSFILE` mit der Zeile `*:*:*:haben:<Passwort>` und den Rechten 600.
+- Das Backup liest sein restic-Passwort aus `RESTIC_PASSWORD_FILE` ([restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)).
 
-Für Compose steht ein vollständiges Beispiel in `compose.override.example.yml`, Abschnitt „Secrets als Dateien“.
+Für Compose steht ein vollständiges Beispiel in `compose.override.example.yml`, Abschnitt „Secrets als Dateien“. Es nimmt die Passwörter der Datenbank, beide Schlüssel und das Backup-Passwort aus `.env`; weitere Secrets aus der Liste oben kommen nach demselben Muster dazu. App und `migrate` lesen ihre Dateien als UID 1000 (`chown 1000` und `chmod 600`), Datenbank und Backup als root (`chmod 600` genügt).
+
+Eine bestehende Installation umstellen:
+
+1. Ein Backup anlegen (`docker compose exec backup backup.sh`).
+2. Die Werte aus `.env` in die Dateien übernehmen. In `db-password`, `pgpass` und `migration-database-url` gehört das bisherige `DB_PASSWORD`: Eine bestehende Datenbank behält ihr Passwort, `POSTGRES_PASSWORD_FILE` gilt nur beim ersten Start.
+3. Die Zeilen aus `.env` löschen. Stehen `DB_PASSWORD` und die Datei beide da, startet die Datenbank nicht.
+4. `docker compose up -d`.
 
 ## Datenablage
 
