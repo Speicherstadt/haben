@@ -69,8 +69,6 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
         >`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', ${code}, ${code}, ${betriebId}, 'test') returning id`
       )[0]!.id;
     kost = { BER: await kostenstelle("KBER", ber), PV: await kostenstelle("KPV", pv) };
-    // Alle abgegebenen Voranmeldungen gelten als Posten, nicht als Altbestand vor den offenen Posten
-    await sql`insert into vat_items_since (id, since) values (1, '2000-01-01') on conflict (id) do update set since = '2000-01-01'`;
   }
 
   /** Ein Umsatz auf dem Konto: Betrag mit Vorzeichen in Cent */
@@ -140,12 +138,12 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     await documents.bookDocument(actor, id);
   }
 
-  /** Eine abgegebene (vermerkte) Voranmeldung mit festgelegter Kz 83 und Kz 39; `abgabe` ist der Tag der Abgabe */
-  async function vermerkt(year: number, month: number, kz83: number, abgabe: string, kz39 = 0) {
+  /** Eine abgegebene (vermerkte) Voranmeldung mit festgelegter Kz 83 und Kz 39 */
+  async function vermerkt(year: number, month: number, kz83: number, kz39 = 0) {
     return sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'test', true)`;
       const [r] = await tx<{ id: string }[]>`insert into vat_returns (year, month, status, source, kz83, kz39, sent_at)
-        values (${year}, ${month}, 'sent', 'berechnet', ${kz83}, ${kz39}, ${`${abgabe}T10:00:00Z`}) returning id`;
+        values (${year}, ${month}, 'sent', 'berechnet', ${kz83}, ${kz39}, now()) returning id`;
       return r!.id;
     });
   }
@@ -176,7 +174,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
       await reset(kr, versteuerung);
       await rechnung("2026-01-10", 100_000, "BER");
       await beleg("2026-01-12", 150_000);
-      const januar = await vermerkt(2026, 1, -9_500, "2026-02-05");
+      const januar = await vermerkt(2026, 1, -9_500);
       await zahlung(januar, "2026-02-20", 9_500);
       const r = await ergebnis(2026);
       expect(r.zeilen).toEqual({ erstattet: 18, gezahlt: 59 });
@@ -202,7 +200,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     it("eine aufgehobene und neu zugeordnete Zahlung ergibt dieselben Anteile; die Aufhebung steht in der Zeile des Originals", async () => {
       const vorher = await ergebnis(2026);
       const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
-      await bank.reverseAllocation(actor, zuordnung!.id, "2026-03-01");
+      await bank.reverseAllocation(actor, zuordnung!.id);
       const aufgehoben = await ergebnis(2026);
       expect(zeile(aufgehoben, "Beratung")).toEqual({ gezahlt: 0, erstattet: 0 });
       expect(zeile(aufgehoben, "Photovoltaik")).toEqual({ gezahlt: 0, erstattet: 0 });
@@ -218,7 +216,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
   it("vermerkt, dann nachgebucht: je Betrieb gezahlt minus erstattet ist seine eigene Zahllast, auch ohne Abschlusszahlung", async () => {
     await reset("SKR03", "soll");
     // Januar bis März als abgegeben eingetragen, bevor die Rechnungen und Belege der Monate gebucht sind
-    const anmeldungen = await Promise.all([1, 2, 3].map((m) => vermerkt(2026, m, 9_500, `2026-0${m + 1}-05`)));
+    const anmeldungen = await Promise.all([1, 2, 3].map((m) => vermerkt(2026, m, 9_500)));
     for (const monat of [1, 2, 3]) {
       await rechnung(`2026-0${monat}-10`, 100_000, "BER");
       await beleg(`2026-0${monat}-12`, 50_000);
@@ -238,7 +236,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
       ["2025-12-10", 59_500],
       ["2025-12-20", 59_500],
     ]);
-    const dezember = await vermerkt(2025, 12, 19_000, "2026-01-08");
+    const dezember = await vermerkt(2025, 12, 19_000);
     await zahlung(dezember, "2026-01-08", -19_000);
     const r2025 = await ergebnis(2025);
     expect(r2025.zeilen).toEqual({ erstattet: 18, gezahlt: 58 });
@@ -255,13 +253,13 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     // Vorjahr: Zahllast Dezember 2025 Beratung 190 €, Photovoltaik 570 €, Kz 83 760 €: Anteil der Photovoltaik 75 %
     await rechnung("2025-12-10", 100_000, "BER");
     await rechnung("2025-12-11", 300_000, "PV");
-    await vermerkt(2025, 12, 76_000, "2026-01-20");
+    await vermerkt(2025, 12, 76_000);
     await sql`insert into vat_extensions (year, active, sondervorauszahlung) values (2026, true, 60_000)`;
     await bank.allocate(actor, { kind: "sondervorauszahlung", transactionId: await umsatz("2026-02-05", -60_000), amount: -60_000 });
     // Dezember 2026: Beratung 380 €, Photovoltaik 95 €, davon 600 € Sondervorauszahlung angerechnet: Kz 83 −125 €
     await rechnung("2026-12-15", 200_000, "BER");
     await rechnung("2026-12-16", 50_000, "PV");
-    const dezember = await vermerkt(2026, 12, -12_500, "2027-02-05", 60_000);
+    const dezember = await vermerkt(2026, 12, -12_500, 60_000);
     await zahlung(dezember, "2027-02-20", 12_500);
     const r2026 = await ergebnis(2026);
     expect(zeile(r2026, "Beratung")).toEqual({ gezahlt: 150, erstattet: 0 });
@@ -279,8 +277,8 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     await rechnung("2025-11-10", 100_000, "PV");
     await rechnung("2025-12-10", 200_000, "PV");
     await rechnung("2025-12-12", 100_000, "BER");
-    await vermerkt(2025, 11, 19_000, "2025-12-05");
-    const dezember = await vermerkt(2025, 12, 57_000, "2026-01-15");
+    await vermerkt(2025, 11, 19_000);
+    const dezember = await vermerkt(2025, 12, 57_000);
     await zahlung(dezember, "2026-01-20", -57_000);
     // Die Novembersteuer der Photovoltaik fehlt in den Vorauszahlungen und kommt mit der Jahreserklärung
     await bank.allocate(actor, {
@@ -319,7 +317,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     await reset("SKR03", "soll");
     await rechnung("2026-01-10", 100_000, "BER");
     await beleg("2026-01-12", 150_000);
-    await zahlung(await vermerkt(2026, 1, -9_500, "2026-02-05"), "2026-02-20", 9_500);
+    await zahlung(await vermerkt(2026, 1, -9_500), "2026-02-20", 9_500);
     const stand = async () => ({
       euer: await reports.euerForYear(2026),
       voranmeldung: await figures.computeVatFigures({ year: 2026, month: 1 }),
