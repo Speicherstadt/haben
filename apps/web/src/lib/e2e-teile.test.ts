@@ -83,14 +83,23 @@ describe("E2E-Teile", () => {
       if (teil.some((projekt) => familie(projekt) !== "")) expect(new Set(teil.map(familie)), teil.join(", ")).toHaveProperty("size", 1);
   });
 
-  it("lässt gmbh und ablauf nur einmal laufen, im Teil mit ihren Abschnitten", () => {
-    // Ihre Abschnitte laufen bei den übrigen Durchläufen; die Einrichtung liefe sonst ein zweites Mal in einem anderen Teil
-    for (const quelle of ["gmbh", "ablauf"] as const) {
-      const mit = teile.filter((teil) => teil.includes(quelle));
-      expect(mit, quelle).toHaveLength(1);
-      for (const [abschnitt, von] of Object.entries(ABZUG_AUS)) if (von === quelle) expect(mit[0], abschnitt).toContain(abschnitt);
-    }
-  });
+  it("lässt gmbh und ablauf nur einmal laufen, im Teil mit ihren Abschnitten, bei jeder Zahl der Teile und anderen Messungen", () => {
+    // Ihre Abschnitte laufen bei den übrigen Durchläufen; die Einrichtung liefe sonst ein zweites Mal in einem anderen Teil.
+    // Lange Abschnitte verteilte der Zuschnitt sonst auf mehrere Teile.
+    const lang = { arbeit: 100, spanne: 100 };
+    const gestreckt = { ...laufzeiten, projekte: { ...laufzeiten.projekte, "ablauf-kette": lang, "ablauf-umzug": lang, "gmbh-lohn": lang } };
+    const faelle = [
+      { n: anzahl, teile },
+      ...[9, 12, 14].map((n) => ({ n, teile: zuschneiden(n, laufzeiten).teile })),
+      { n: anzahl, teile: zuschneiden(anzahl, gestreckt).teile },
+    ];
+    for (const fall of faelle)
+      for (const quelle of ["gmbh", "ablauf"] as const) {
+        const mit = fall.teile.filter((teil) => teil.includes(quelle));
+        expect(mit, `${quelle}, ${fall.n} Teile`).toHaveLength(1);
+        for (const [abschnitt, von] of Object.entries(ABZUG_AUS)) if (von === quelle) expect(mit[0], abschnitt).toContain(abschnitt);
+      }
+  }, 30_000);
 
   it("legt jeden Abschnitt in einen Teil mit dem Durchlauf, aus dessen Abzug er beginnt", () => {
     for (const teil of teile)

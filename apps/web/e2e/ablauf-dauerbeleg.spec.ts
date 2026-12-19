@@ -9,6 +9,7 @@ import { databaseUrlFuer, portFuer, type Durchlauf } from "./durchlaeufe.ts";
 import { dkb, durchlaufSeite } from "./einrichtung.ts";
 import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { ketteUnveraendert } from "./kette.ts";
 
 /**
  * Abschnitt von ablauf mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten: Lohn mit Minijob, Dauerbeleg
@@ -246,6 +247,11 @@ test("Umsatzsteuer an das Finanzamt ohne Beleg, für den Drilldown der BWA (#163
   await sql.end();
   await bank.allocate("e2e-ablauf", { kind: "ustVorauszahlung", transactionId: umsatz!.id, amount: -234_00 });
   await (await import("../src/server/db/index.ts")).closeDatabase();
+});
+
+// Auf main prüfte ablauf die Kette erst nach diesen Tests
+test("Kette prüfen: Kette, Siegel und Sperren nach den Tests dieses Abschnitts unverändert", async () => {
+  await ketteUnveraendert(page);
 });
 
 test("Keine Fehler im Browser", () => {

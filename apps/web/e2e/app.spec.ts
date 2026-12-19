@@ -32,7 +32,7 @@ import { abzugSichern } from "./abzug.ts";
  * Ein Durchlauf wie im echten Betrieb, in einer leeren Datenbank und mit eigenem Server (Durchlauf „ablauf“): Konto
  * einrichten, Kunden anlegen, Rechnungen schreiben, einen Beleg buchen, den Kontoauszug importieren und zuordnen. Danach
  * müssen Buchungen und Konten stimmen. Dieselben Daten legt e2e/grundbestand für das Projekt „mit-daten“ über die
- * Server-Module an; ändert sich hier, was „mit-daten“ vorfindet, dort mitziehen. Was diese Daten nicht braucht, spielen
+ * Server-Module an; ändert sich hier oder in einem Abschnitt, was „mit-daten“ vorfindet, dort mitziehen. Was diese Daten nicht braucht, spielen
  * rechnungen.spec.ts und belege-steuern.spec.ts mit eigenem Server daneben durch. Was danach kommt, beginnt mit dem Abzug
  * am Ende und läuft in den Abschnitten ablauf-*.spec.ts parallel.
  */

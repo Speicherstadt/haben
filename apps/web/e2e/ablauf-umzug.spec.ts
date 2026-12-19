@@ -7,6 +7,7 @@ import { webBackupZip } from "./grundbestand/umzug.ts";
 import { durchlaufSeite, umzugSchritt } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { ketteUnveraendert } from "./kette.ts";
 
 /**
  * Abschnitt von ablauf mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten: DATEV-Export, Umzug ohne Public API,
@@ -175,6 +176,11 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
 
 test("Eigene Seiten: im Menü einhängen, im Rahmen anzeigen, ändern und entfernen", async () => {
   await eigeneSeitenPruefen(page);
+});
+
+// Auf main prüfte ablauf die Kette erst nach diesen Tests
+test("Kette prüfen: Kette, Siegel und Sperren nach den Tests dieses Abschnitts unverändert", async () => {
+  await ketteUnveraendert(page);
 });
 
 test("Keine Fehler im Browser", () => {
