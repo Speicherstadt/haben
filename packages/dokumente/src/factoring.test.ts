@@ -97,6 +97,11 @@ describe("Offenes Factoring", () => {
     expect(validateForFormat(doc)).toContain("Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden");
   });
 
+  it("meldet gespeichertes Factoring bei einer vollständig verrechneten Schlussrechnung", () => {
+    const doc = { ...invoice, variant: "schluss" as const, totals: { net: 0, tax: 0, gross: 0, taxes: [] } };
+    expect(validateForFormat(doc)).toContain("Ein abweichender Zahlungsempfänger setzt einen positiven Zahlbetrag voraus");
+  });
+
   it("ignoriert Factoring bei einer bereits bezahlten Rechnung", () => {
     const doc = { ...invoice, paidPayment: { paidOn: invoice.issueDate, paidVia: "bar" } };
     const data = toEInvoiceData(doc);

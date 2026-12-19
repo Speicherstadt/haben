@@ -44,7 +44,7 @@ Sobald es ein weiteres gibt, steht in Rechnungen mit Überweisung und in Angebot
 
 ## Abweichender Zahlungsempfänger
 
-Für eine Rechnung per Überweisung kannst du im Zahlungsabschnitt **Abweichender Zahlungsempfänger** wählen. Trage Name, IBAN und den Abtretungsvermerk ein. Wenn der Kontoinhaber anders heißt, gib ihn zusätzlich an. Haben verwendet hier den Standard-Zahlungssatz. Eine Ersatzrechnung übernimmt den Zahlungsempfänger. Bei einer normalen Kopie kannst du ihn neu wählen.
+Für eine Rechnung per Überweisung kannst du im Zahlungsabschnitt **Abweichender Zahlungsempfänger** wählen. Ein abweichender Zahlungsempfänger setzt einen positiven Zahlbetrag voraus. Trage Name, IBAN und den Abtretungsvermerk ein. Wenn der Kontoinhaber anders heißt, gib ihn zusätzlich an. Haben verwendet hier den Standard-Zahlungssatz. Eine Ersatzrechnung übernimmt den Zahlungsempfänger. Bei einer normalen Kopie kannst du ihn neu wählen.
 
 Beim Festschreiben speichert Haben die Angaben mit der Rechnung. Im Rechnungsdetail unter **Angaben** siehst du den Zahlungsempfänger, die IBAN und gegebenenfalls den Kontoinhaber. PDF und E-Rechnung enthalten dieselbe Bankverbindung. Ein vorhandener [GiroCode](#girocode) verwendet sie ebenfalls. XRechnung (CII und UBL) und ZUGFeRD führen den Zahlungsempfänger im eigenen Feld. Der Abtretungsvermerk erscheint im PDF und als Bemerkung im XML. Im Standardlayout entfallen die Bankdaten des Verkäufers in der Fußzeile. Im Bankabgleich wird das Verkäuferkonto bei diesen Rechnungen nicht als erwartetes Zahlungskonto gewertet.
 

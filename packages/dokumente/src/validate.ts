@@ -16,6 +16,9 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
   const xrechnung = doc.format !== "zugferd";
 
   if (blank(seller.name)) problems.push("Name des Rechnungsstellers fehlt");
+  if (doc.kind === "rechnung" && doc.factoring && doc.totals.gross <= 0) {
+    problems.push("Ein abweichender Zahlungsempfänger setzt einen positiven Zahlbetrag voraus");
+  }
   const factoring = activeFactoring(doc);
   if (factoring && factoring.name.trim() === seller.name.trim()) {
     problems.push("Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden");
