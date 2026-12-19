@@ -324,10 +324,8 @@ export async function uploadDocument(
     // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung oder erhaltene Gutschrift lässt sich trotzdem an der
     // Textebene erkennen
     const lines = await pdfTextLines(file.bytes);
-    if (lines) {
-      const { ownInvoice, creditNote } = await detectBeleg({ lines });
-      await applyBelegHinweis(actor, id, ownInvoice, creditNote);
-    }
+    const erkannt = lines ? await detectBeleg({ lines }) : null;
+    if (erkannt) await applyBelegHinweis(actor, id, erkannt.ownInvoice, erkannt.creditNote);
     return { id, duplicate: false };
   }
 
