@@ -534,4 +534,32 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     const [datei] = await sql`select year from archive_files order by uploaded_at desc limit 1`;
     expect(datei?.year).toBe(2025);
   }, 30_000);
+
+  it("legt gleiche Kontoumsätze beim erneuten Import und aus dem nächsten Jahres-ZIP nicht doppelt an (#3026)", async () => {
+    const kopf = "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck";
+    const zip = (zeilen: string[]) =>
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": fixture("Rechnungen.csv"),
+        "CSV/Belege.csv": fixture("Belege.csv"),
+        "CSV/Zahlungseingaenge.csv": fixture("Zahlungseingaenge.csv"),
+        "CSV/Kontoumsaetze.csv": strToU8([kopf, ...zeilen].join("\n")),
+      });
+    const zaehlen = async () => (await sql`select count(*)::int as n from legacy_bank_transactions where source = 'papierkram-export'`)[0]?.n;
+    // Bestand vor dem PR: nur eine der beiden gleichen Zeilen archiviert
+    await pk.startPapierkramExportImport("test-user", zip(["cleared;10,00;EUR;2;01.03.2026;;Büro"]), "alt.zip");
+    expect(await zaehlen()).toBe(1);
+    const doppelt = ["cleared;10,00;EUR;2;01.03.2026;;Büro", "cleared;10,00;EUR;2;01.03.2026;;Büro", "cleared;5,00;EUR;2;02.03.2026;X;Büro"];
+    await pk.startPapierkramExportImport("test-user", zip(doppelt), "papierkram-2026.zip");
+    expect(await zaehlen()).toBe(3);
+    await pk.startPapierkramExportImport("test-user", zip(doppelt), "papierkram-2026-nochmal.zip");
+    expect(await zaehlen()).toBe(3);
+    // Späteres Export mit denselben Zeilen in anderer Reihenfolge und einer neuen
+    await pk.startPapierkramExportImport(
+      "test-user",
+      zip(["cleared;5,00;EUR;2;02.03.2026;X;Büro", ...doppelt.slice(0, 2), "cleared;7,00;EUR;2;03.01.2027;;Neu"]),
+      "papierkram-2027.zip",
+    );
+    expect(await zaehlen()).toBe(4);
+  }, 60_000);
 });
