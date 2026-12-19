@@ -46,6 +46,8 @@ export interface PapierkramExportVoucher {
   payment: ImportedPayments;
   files: PapierkramExportFile[];
   raw: Record<string, unknown>;
+  /** Warnung zur Kategorie-Abbildung (positives Brutto ohne bekannte Einordnung, #3023) */
+  categoryWarning?: string;
 }
 
 /** Eine Bankverbindung aus Bankverbindungen.csv (ID-Spalte optional) */
