@@ -14,7 +14,12 @@ Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-sei
 
 Für n8n gibt es einen [Community-Node](webhooks.md#n8n).
 
-Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausnahmen brauchen je ein eigenes Recht: bereits bezahlte Entwürfe einer freigegebenen Quelle ([Festschreiben und versenden](#festschreiben-und-versenden)) und Vorlagen für wiederkehrende Rechnungen, die ein Token aktiviert ([Aktivieren und pausieren](#aktivieren-und-pausieren)); deren Rechnungen schreibt dann der Lauf fest, wenn der Ablauf `festschreiben` ist. [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
+Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung.
+
+Ausnahmen brauchen je ein eigenes Recht:
+
+- bereits bezahlte Entwürfe einer freigegebenen Quelle ([Festschreiben und versenden](#festschreiben-und-versenden))
+- Vorlagen für wiederkehrende Rechnungen, die ein Token aktiviert ([Aktivieren und pausieren](#aktivieren-und-pausieren)); deren Rechnungen schreibt dann der Lauf fest, wenn der Ablauf `festschreiben` ist
 
 | Bereich | Was die API kann |
 | --- | --- |
@@ -389,7 +394,9 @@ Ein Abo ändern oder beenden:
 
 Im Änderungsprotokoll steht jeder Aufruf, der etwas ändert, mit dem Token als Akteur. Die Rechnungen selbst legt der Lauf an und schreibt sie fest wie bei einer in Haben aktivierten Vorlage.
 
-Jede Rechnung aus einer Vorlage mit Quelle trägt dieselbe `externalSource` und als `externalId` die Kennung `wiederkehrend:{Vorlagen-ID}:{Termin}`, etwa `wiederkehrend:3f2c…:2027-01-31`. So findet der Dienst seine Rechnungen mit `GET /rechnungen?externalSource=…` und schreibt einen Entwurf mit `rechnungen:festschreiben` [fest](#festschreiben-und-versenden), sobald er ihn mit `PATCH` auf „Bereits bezahlt“ gesetzt hat. Kennungen, die mit `wiederkehrend:` beginnen, vergibt nur der Lauf: Gibt es die Rechnung des Termins schon, liefert `POST /rechnungen` mit derselben Referenz sie wie üblich mit `200` zurück, eine noch freie Kennung lehnt es mit `422` ab. Trägt aus einer früheren Version von Haben schon eine andere Rechnung die Kennung eines Termins, legt der Lauf für ihn nichts an und meldet es in `lastError`.
+Jede Rechnung aus einer Vorlage mit Quelle trägt dieselbe `externalSource` und als `externalId` die Kennung `wiederkehrend:{Vorlagen-ID}:{Termin}`, etwa `wiederkehrend:3f2c…:2027-01-31`. So findet der Dienst seine Rechnungen mit `GET /rechnungen?externalSource=…` und schreibt einen Entwurf mit `rechnungen:festschreiben` [fest](#festschreiben-und-versenden), sobald er ihn mit `PATCH` auf „Bereits bezahlt“ gesetzt hat.
+
+Kennungen, die mit `wiederkehrend:` beginnen, vergibt nur der Lauf: Gibt es die Rechnung des Termins schon, liefert `POST /rechnungen` mit derselben Referenz sie wie üblich mit `200` zurück, eine noch freie Kennung lehnt es mit `422` ab. Trägt aus einer früheren Version von Haben schon eine andere Rechnung die Kennung eines Termins, legt der Lauf für ihn nichts an und meldet es in `lastError`.
 
 ## Angebote
 
