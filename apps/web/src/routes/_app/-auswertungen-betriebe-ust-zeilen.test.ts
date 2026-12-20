@@ -44,4 +44,9 @@ describe("Zahlungen ans Finanzamt je Betrieb, Jahresansicht (#484)", () => {
     expect(dialogZeilen(zahlungen, 0)).toHaveLength(1);
     expect(dialogZeilen([], -700).map((z) => z.anteil)).toEqual([-700]);
   });
+
+  it("reicht bei einer Zahlung mit festen Anteilen die Kennzeichnung an die Zeile des Dialogs weiter", () => {
+    const zahlungen = [{ id: "z1", datum: "2025-12-15", konto: "November 2025", betrag: 9_500, anteil: 19_000, eingefroren: true }];
+    expect(dialogZeilen(zahlungen, 0).map((z) => z.eingefroren)).toEqual([true]);
+  });
 });
