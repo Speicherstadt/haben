@@ -7,7 +7,7 @@ import type { BetriebeUstZahlungen } from "./betriebe-ust-zahlungen.ts";
  * Zahlungen ans Finanzamt je Betrieb nach der Abgabe der Anlage EÜR (#484, Stufe 3). Haben teilt sie beim Lesen nach dem heutigen
  * Journal (betriebe-ust-zahlungen.ts). Jede Abgabe einer Anlage EÜR, übermittelt oder vermerkt, hält deshalb in ihren Werten
  * (annual_submissions.figures, wie ZEHN_TAGE_REGEL) unter UST_ZAHLUNGEN_BETRIEBE fest, wie die Zahlungen verteilt waren, die im Jahr
- * zählen: je Zuordnung der Anteil jedes Betriebs. Gelesen werden diese Anteile statt der Formel, bis eine Buchung sie ändern wollte.
+ * zählen: je Zuordnung der Anteil jedes Betriebs. Gelesen werden diese Anteile statt der Formel, auch wenn eine spätere Buchung die Formel ändert.
  * Das gilt für alle Betriebe, auch wenn nur einer abgibt: Die Anteile einer Zahlung ergeben nur zusammen ihren Betrag.
  * Ohne eingeschaltete Betriebe schreibt Haben den Schlüssel nicht. Abgaben von vor dieser Regel tragen ihn nicht; ihr Jahr bleibt geteilt.
  */

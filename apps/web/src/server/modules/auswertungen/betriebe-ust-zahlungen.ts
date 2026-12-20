@@ -30,11 +30,11 @@ import { euerForYear } from "./reports.ts";
  * (betriebeUmsatzsteuer), mit der Formel aus @haben/core (ust-zahlung-betriebe.ts). Journal, Voranmeldung, gemeinsame EÜR und
  * DATEV-Export bleiben unverändert. Die Aufteilung ist eine Vorgabe von Haben, mit der Steuerberatung abzustimmen. Die Zahlungen,
  * die in einer abgegebenen Anlage EÜR zählen, teilt Haben nicht neu: Die Abgabe hat ihre Anteile festgehalten, und sie gelten
- * statt der Formel (betriebe-ust-einfrieren.ts). Spätere Buchungen gleichen die nächste Zahlung desselben Kontos aus, sonst den Abschluss.
+ * statt der Formel (betriebe-ust-einfrieren.ts). Spätere Buchungen gleichen die nächste Zahlung desselben Kontos aus, die noch nicht fest ist, sonst den Abschluss.
  *
  * Ein Konto ist der Zeitraum einer Voranmeldung (a), die Sondervorauszahlung eines Jahres (b) oder der Abschluss eines Jahres (c). Das
  * Jahr in der EÜR bestimmt der Buchungstag im Journal mit der Verschiebung der Vorauszahlungen im Januar (euerVerschiebung). Zahlungen
- * ohne Konto (ohne Bezug und ohne genauen Treffer) trägt der Rückfall-Betrieb ganz, solange keine Abgabe sie festhält, was keine Zuordnung erklärt (übernommene Buchungen)
+ * ohne Konto (ohne Bezug und ohne genauen Treffer) trägt der Rückfall-Betrieb ganz, solange keine Abgabe sie festhält. Was keine Zuordnung erklärt (übernommene Buchungen), trägt er
  * als Rest gegen die gemeinsame EÜR.
  * Stufe 3 liest die Zeilen der erstatteten und gezahlten Umsatzsteuer (euerUstZeilen) je Betrieb von hier, nicht aus den
  * Kostenanteilen. Die Zeilen der Zinsen (57) und Zuschläge (61) brauchen je Betrieb dieselbe Aufteilung, weil der Aufteilungssatz

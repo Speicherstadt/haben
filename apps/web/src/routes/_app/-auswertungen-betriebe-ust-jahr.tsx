@@ -33,8 +33,9 @@ export function BetriebeUstJahrAnsicht({ data, jahr }: { data: Jahr; jahr: numbe
             Eine Zahlung zu einer Voranmeldung trägt je Betrieb seine gebuchte Zahllast im Zeitraum, abzüglich dessen, was ihm dafür schon zugeordnet ist. Der
             Betrieb für Buchungen ohne KOST1 trägt, was übrig bleibt, auch wenn die Zahllast heute von Kz 83 abweicht. Ist der Anteil negativ, ist er eine
             Erstattung, auch wenn insgesamt gezahlt wird. Das Jahr zählt wie in der gemeinsamen Anlage EÜR, auch bei Vorauszahlungen zum Jahreswechsel. Ist die
-            Anlage EÜR des Jahres übermittelt oder vermerkt, bleibt die Aufteilung ihrer Zahlungen, wie sie abgegeben wurde; eine spätere Buchung gleicht die
-            nächste Zahlung desselben Zeitraums aus, sonst die Abschlusszahlung.
+            Anlage EÜR des Jahres übermittelt oder vermerkt, bleibt die Aufteilung ihrer Zahlungen, wie sie bei der Abgabe war (nicht bei Abgaben ohne
+            eingeschaltete Betriebe oder vor dieser Version); eine spätere Buchung gleicht die nächste Zahlung aus, die noch nicht fest ist, für denselben
+            Zeitraum oder sonst zum Abschluss.
           </Erklaerung>
         </div>
         <p className="muted small intro-absatz">
