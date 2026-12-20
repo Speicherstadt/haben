@@ -204,5 +204,15 @@ describe("ustZahlungAnteile", () => {
       expect(zeile(zeilen, "A")).toEqual({ gezahlt: -20, erstattet: 0 });
       expect(zeile(zeilen, "B")).toEqual({ gezahlt: -30, erstattet: 0 });
     });
+
+    it("F7: feste Ereignisse eines Kontos zählen vor den nicht festen, auch bei früherem createdAt; die nicht feste gleicht aus", () => {
+      const z = ziel(150, -50);
+      const nichtFest = ereignis(40, 100, z, null, "z1");
+      const feste = fest(ereignis(60, 100, z, null, "z2"), { A: 10, B: 10 });
+      const anteile = ustZahlungAnteile([nichtFest, feste], "R");
+      expect(anteil(anteile, "z2")).toEqual({ A: 10, B: 10, R: 40 });
+      expect(anteil(anteile, "z1")).toEqual({ A: 140, B: -60, R: -40 });
+      expect(ustZahlungAnteile([feste, nichtFest], "R")).toEqual(anteile);
+    });
   });
 });

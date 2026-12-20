@@ -435,4 +435,26 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     ]);
     expect(summe(danach)).toBe(danach.saldo);
   }, 60_000);
+
+  it("Teilzahlungen im Januar: die feste vom 5. Januar (Zehn-Tage-Regel, 2025) zählt vor der nicht festen vom 20. Januar, die eine spätere Buchung ausgleicht", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2025-12-10", 100_000, "BER");
+    await beleg("2025-12-12", 50_000);
+    const dezember = await vermerkt(2025, 12, 9_500);
+    // Die vom 20. Januar (2026, nicht fest) ist zuerst zugeordnet, die vom 5. Januar (2025) danach
+    await zahlung(dezember, "2026-01-20", -4_000);
+    await zahlung(dezember, "2026-01-05", -5_500);
+    await senden(2025);
+    expect(Object.values((await gespeichert())[0]!)).toEqual([{ [ber]: 11_000, [pv]: -5_500 }]);
+    // Photovoltaik jetzt 190 € Vorsteuer im Dezember: Die feste Zahlung bleibt (Photovoltaik −55 €), die vom 20. Januar bekommt den ganzen Rest (−135 €)
+    await beleg("2025-12-20", 50_000);
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 110, 0],
+      ["Photovoltaik", 0, 55],
+    ]);
+    expect(betriebe(await ergebnis(2026))).toEqual([
+      ["Beratung", 175, 0],
+      ["Photovoltaik", 0, 135],
+    ]);
+  }, 60_000);
 });
