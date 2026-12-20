@@ -377,7 +377,7 @@ Ein Dienst, der selbst Abos führt, schaltet seine Vorlagen mit dem Recht `rechn
 - **Verpasste Termine:** Liegt `nextDate` einer pausierten Vorlage vor heute, lehnt Haben mit `422` ab und nennt die Zahl der verpassten Termine. Mit `"nachholen": true` im Body aktiviert der Aufruf trotzdem, und der nächste Lauf erzeugt für jeden verpassten Termin eine Rechnung, je nach Ablauf festgeschrieben und versendet. Sonst setze `nextDate` vorher mit `PATCH`.
 - **Ablauf wechseln:** An einer aktiven Vorlage ändert der Aufruf nur `mode` und `sendByMail`. Läuft gerade ein Lauf, gilt der neue Ablauf ab dem nächsten.
 - **Abgelehnt mit `422`**, die Vorlage bleibt unverändert: das Enddatum liegt vor dem nächsten Termin, verpasste Termine ohne `nachholen`, `sendByMail` ohne `mode: "festschreiben"`, ohne [E-Mail-Zugang](einrichtung-email.md) oder ohne E-Mail-Adresse am Kontakt, oder bei Lastschrift kein Mandat, das am Einzugstag des nächsten Termins gilt.
-- **Fehler im Lauf** stehen an der Vorlage in `lastError`; Aktivieren löscht den alten.
+- **Fehler im Lauf** stehen an der Vorlage in `lastError`; ein Aktivieren, das etwas ändert, löscht den alten.
 
 `POST /rechnungen/wiederkehrend/{id}/pausieren` (ohne Body) hält die Vorlage an; Termin und Ablauf bleiben stehen. Beide Aufrufe antworten mit der Vorlage wie `GET` und lassen sich gefahrlos wiederholen.
 
