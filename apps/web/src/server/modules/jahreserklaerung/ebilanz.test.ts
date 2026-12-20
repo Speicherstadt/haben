@@ -122,13 +122,17 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
     30_000,
   );
 
-  it("beginnt im Jahr der Gründung am Gründungstag der Körperschaftsteuer, danach am regulären Beginn (#2881)", async () => {
+  it("beginnt im Jahr der Gründung am Gründungstag der Körperschaftsteuer, im Jahr danach das Vorjahr (#2881)", async () => {
     await setup("SKR04", "soll");
     // Gegründet am 15.03.2026, Beginn Oktober: Rumpfwirtschaftsjahr 2026 vom 15.03. bis 30.09.2026
     await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
     const company = await stammdaten.loadCompany();
     expect((await ebilanz.ebilanzDaten(2026, company)).daten.gruendung).toBe("2026-03-15");
-    expect((await ebilanz.ebilanzDaten(2027, company)).daten.gruendung).toBeNull();
+    // 2027 vom 01.10.2026 bis 30.09.2027, sein Vorjahr ist das Rumpfwirtschaftsjahr; die Taxonomie bleibt beim Beginn
+    const folgejahr = (await ebilanz.ebilanzDaten(2027, company)).daten;
+    expect(folgejahr.gruendung).toBe("2026-03-15");
+    expect(folgejahr.taxonomie).toBe("6.9");
+    expect((await ebilanz.ebilanzDaten(2028, company)).daten.gruendung).toBeNull();
   });
 
   it("wählt in Übersicht und Datei dieselbe Taxonomie nach dem Gründungstag: Rumpfwirtschaftsjahr ab 01.02.2027 mit 6.10 (#2881)", async () => {

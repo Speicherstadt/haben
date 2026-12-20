@@ -97,6 +97,16 @@ describe("E-Bilanz im Wirtschaftsjahr ab Oktober", () => {
     expect(xml).not.toContain("<xbrli:startDate>2025-10-01</xbrli:startDate>");
   });
 
+  it("Im Jahr nach dem Rumpfwirtschaftsjahr beginnt das Vorjahr am Gründungstag (#2881)", () => {
+    const xml = buildEbilanzXml({ ...gmbh, year: 2027, gruendung: "2026-03-15" });
+    const fakt = (name: string) => xml.match(new RegExp(`report\\.period\\.${name}[^>]*>([^<]*)<`))?.[1];
+    expect(fakt("fiscalYearBegin")).toBe("2026-10-01");
+    expect(fakt("fiscalYearEnd")).toBe("2027-09-30");
+    expect(fakt("fiscalPreviousYearBegin")).toBe("2026-03-15");
+    expect(fakt("fiscalPreviousYearEnd")).toBe("2026-09-30");
+    expect(fakt("balSheetClosingDatePreviousYear")).toBe("2026-09-30");
+  });
+
   it("Taxonomie nach dem tatsächlichen Beginn: ein Rumpfwirtschaftsjahr ab dem 01.02.2027 bekommt 6.10", () => {
     expect(ebilanzTaxonomie(2027, OKTOBER, "2027-02-01")).toBe("6.10");
     expect(ebilanzTaxonomie(2027, OKTOBER, "2026-12-31")).toBe("6.9");

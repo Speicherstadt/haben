@@ -282,6 +282,29 @@ describe.each(TAXONOMIEN)("E-Bilanz mit ERiC (Taxonomie %s, Wirtschaftsjahr %i)"
     60_000,
   );
 
+  // Wirtschaftsjahr ab Oktober, im Vorjahr am 15.03. gegründet: das Vorjahr beginnt am Gründungstag (#2881). Nicht für
+  // 2025: das Jahr begänne am 01.10.2024, vor dem Anwendungszeitraum von 6.9, und ERiC wiese schon den Beginn ab
+  (year > 2025 ? fall : it.skip)(
+    "Jahr nach dem Rumpfwirtschaftsjahr: Vorjahr ab der Gründung",
+    async () => {
+      await pruefe({
+        ...basis,
+        beginnMonat: 10,
+        gruendung: `${year - 1}-03-15`,
+        werte: {
+          "bs.ass.currAss.cashEquiv.bank": 3_200_000,
+          "bs.eqLiab.equity.subscribed.corp": 2_500_000,
+          "bs.eqLiab.equity.netIncome": 700_000,
+          [ERLOESE_19]: 1_000_000,
+          [SONSTIGE]: 300_000,
+        },
+        bvv: { eigenkapitalVorjahr: 2_500_000, ausschuettungen: 0, einlagen: 0 },
+        anlagen: [],
+      });
+    },
+    60_000,
+  );
+
   // Jedes Konto, das Haben bucht, mit einem Saldo auf seiner üblichen Seite; die Bank gleicht aus
   fall.each(["SKR03", "SKR04"] as const)(
     "%s: alle Konten der Zuordnung zusammen",
