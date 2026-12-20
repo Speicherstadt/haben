@@ -326,6 +326,11 @@ export function isSevVoucherImportable(v: SevVoucher): boolean {
  * Beleg aus der Buchhaltung. creditDebit D ist eine Einnahme, C eine Ausgabe: Die OpenAPI nennt nur „credit (C) or
  * debit (D)“, echte Antworten tragen bei C Aufwandskonten, bei D Erlöse und Erstattungen (#472). Negative Summen sind
  * Gutschriften und bleiben negativ, wie beim Lexoffice-Import.
+ *
+ * Trinkgeld (`tip`) führt sevDesk außerhalb der Positionen und zählt es in `sumGross` mit (#3629). Es trägt keine
+ * Umsatzsteuer und wird eine eigene Kategorie mit 0 % auf dem Konto der Hauptposition (größter Nettobetrag): Bei einer
+ * Bewirtung bleibt es Teil der Bewirtung (70 % abziehbar, § 4 Abs. 5 Satz 1 Nr. 2 EStG). Ohne diese Zeile fiele der
+ * Unterschied zwischen Kopf und Positionen in den größten Steuersatz.
  */
 export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMappedVoucher {
   const id = String(v.id);
@@ -345,6 +350,8 @@ export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMap
       rate: lexToBasisPoints(sevNumber(p.taxRate)),
     };
   });
+  const tip = tipCategory(categories, cents(v.tip), gross);
+  if (tip) categories.push(tip);
   const taxes = taxesFromPositions(
     categories.map((c) => ({ rate: c.rate, net: c.net, tax: c.tax })),
     net,
@@ -380,4 +387,13 @@ export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMap
     },
     payment: payments(status, gross, v.paidAmount, v.payDate),
   };
+}
+
+type VoucherCategory = LegacyVoucher["categories"][number];
+
+/** Trinkgeld als Kategorie mit 0 % auf dem Konto der Hauptposition, mit dem Vorzeichen des Belegs; ohne Trinkgeld null */
+function tipCategory(categories: readonly VoucherCategory[], tip: Cents, gross: Cents): VoucherCategory | null {
+  if (tip === 0 || categories.length === 0) return null;
+  const main = categories.reduce((best, c) => (Math.abs(c.net) > Math.abs(best.net) ? c : best));
+  return { categoryId: main.categoryId, net: gross < 0 ? -Math.abs(tip) : Math.abs(tip), tax: 0, rate: 0 };
 }

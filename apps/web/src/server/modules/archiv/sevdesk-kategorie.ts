@@ -1,5 +1,14 @@
 import { legacyAccountKindOf, type ExpenseCategory, type LegacyAccountKind } from "@haben/core";
-import { sevAccountCategory, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
+import {
+  sevAccountCategory,
+  sevAccountNumbersOf,
+  sevChartOf,
+  sevDatevNumbers,
+  sevSystemNumber,
+  type SevAccountAnswer,
+  type SevAccountCategory,
+  type SevAccountNumbers,
+} from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/index.ts";
 import type { LegacyCategoryRow } from "../../db/schema.ts";
@@ -66,6 +75,22 @@ export function sevdeskPositionAccountsOf(raw: unknown): (SevdeskPositionAccount
   });
 }
 
+/**
+ * Konto je Kategorie: in der Reihenfolge der Positionen. Eine Kategorie mehr als Positionen ist das Trinkgeld (mapSevVoucher,
+ * 0 % auf dem Konto der Hauptposition); es bekommt das Konto der Position mit derselben Kennung. Sonst, wenn die Positionen
+ * nicht zu den Kategorien passen, null.
+ */
+function accountsOfCategories(categories: readonly unknown[], accounts: (SevdeskPositionAccount | null)[] | null): (SevdeskPositionAccount | null)[] | null {
+  if (!accounts) return null;
+  if (accounts.length === categories.length) return accounts;
+  if (categories.length !== accounts.length + 1) return null;
+  const idOf = (c: unknown) => (c as { categoryId?: unknown } | null)?.categoryId;
+  const tip = categories.at(-1) as { categoryId?: unknown; rate?: unknown; tax?: unknown } | null;
+  if (tip?.rate !== 0 || tip.tax !== 0) return null;
+  const main = categories.findIndex((c, i) => i < accounts.length && idOf(c) === tip.categoryId);
+  return main < 0 ? null : [...accounts, accounts[main]!];
+}
+
 /** Kennung eines Kontos für Hinweise */
 const accountId = (account: SevdeskPositionAccount) => (typeof account === "string" ? account : account.id);
 
@@ -78,12 +103,19 @@ function resolve<T>(account: SevdeskPositionAccount, stamm: Map<string, T | null
 
 export type SevdeskAccountCategories = Map<string, SevAccountCategory | null>;
 
-/** Alle gespeicherten Antworten des Kontostamms je Konto */
-async function accountAnswers() {
-  const rows = await db.execute<{ id: string; answers: SevAccountNumbers[] }>(sql`
-    select accounting_type_id as id, jsonb_agg(jsonb_build_object('skr03', raw->>'skr03', 'skr04', raw->>'skr04')) as answers
+/**
+ * Alle gespeicherten Antworten des Kontostamms je Konto, als Nummern nach SKR03 und SKR04. Ein eigenes Konto ohne
+ * `skr03`/`skr04` bekommt die Nummer aus `accountingSystemNumber` im Kontenrahmen des sevDesk-Kontos, den die
+ * Standardkonten aller Antworten zeigen (sevChartOf). Die Archivkopie bleibt unverändert.
+ */
+async function accountAnswers(): Promise<{ id: string; answers: SevAccountNumbers[] }[]> {
+  const rows = await db.execute<{ id: string; answers: (SevAccountNumbers & { system: unknown })[] }>(sql`
+    select accounting_type_id as id,
+      jsonb_agg(jsonb_build_object('skr03', raw->>'skr03', 'skr04', raw->>'skr04', 'system', raw->'accountingSystemNumber')) as answers
     from sevdesk_accounting_types group by accounting_type_id`);
-  return [...rows];
+  const answers = rows.map((r) => ({ id: r.id, answers: r.answers.map(({ system, ...a }): SevAccountAnswer => ({ ...a, number: sevSystemNumber(system) })) }));
+  const chart = sevChartOf(answers.flatMap((r) => r.answers));
+  return answers.map((r) => ({ id: r.id, answers: r.answers.map((a) => sevAccountNumbersOf(a, chart)) }));
 }
 
 /** Kategorie je Konto aus allen gespeicherten Antworten; ein Konto ohne Antwort fehlt in der Map */
@@ -107,8 +139,9 @@ export function sevdeskAccountKinds(
   accounts: (SevdeskPositionAccount | null)[] | null,
   kinds: SevdeskAccountKinds,
 ): (LegacyAccountKind | null)[] | null {
-  if (!accounts || accounts.length !== categories.length) return null;
-  return accounts.map((account) => {
+  const aligned = accountsOfCategories(categories, accounts);
+  if (!aligned) return null;
+  return aligned.map((account) => {
     if (!account) return null;
     return resolve(account, kinds, legacyAccountKindOf) ?? null;
   });
@@ -126,9 +159,10 @@ export function sevdeskCategories(
   accounts: (SevdeskPositionAccount | null)[] | null,
   known: SevdeskAccountCategories,
 ): LegacyCategoryRow[] {
-  if (!accounts || accounts.length !== categories.length) return categories;
+  const aligned = accountsOfCategories(categories, accounts);
+  if (!aligned) return categories;
   return categories.map((c, i) => {
-    const account = accounts[i];
+    const account = aligned[i];
     if (!account) return c;
     return { ...c, name: resolve(account, known, sevAccountCategory)?.name ?? unknownAccountName(accountId(account)) };
   });
@@ -143,9 +177,10 @@ export function sevdeskExpenseCategory(
   accounts: (SevdeskPositionAccount | null)[] | null,
   known: SevdeskAccountCategories,
 ): ExpenseCategory | null {
-  if (!accounts || accounts.length !== categories.length || categories.length === 0) return null;
+  const aligned = accountsOfCategories(categories, accounts);
+  if (!aligned || categories.length === 0) return null;
   const largest = categories.reduce((best, c, i) => (Math.abs(c.net) > Math.abs(categories[best]!.net) ? i : best), 0);
-  const account = accounts[largest];
+  const account = aligned[largest];
   const category = account ? resolve(account, known, sevAccountCategory) : null;
   return category?.art === "ausgabe" ? category.kategorie : null;
 }

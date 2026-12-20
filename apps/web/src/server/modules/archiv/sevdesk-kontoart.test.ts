@@ -256,6 +256,23 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       expect((await lexoffice.legacyVoucherDetail(id))!.voucher).toMatchObject({ direction, accountingTypeIssue: null });
     });
 
+    // #3629: Ein früherer Abruf ohne Nummer zählt neben einem späteren mit Nummer nicht
+    it("eine Antwort ohne Nummer neben einer mit: gilt die Art der Nummer", async () => {
+      await answer({ ...dienstleister, skr03: null, skr04: null });
+      await answer(dienstleister);
+      const id = await insert("ID_66");
+      expect((await lexoffice.legacyVoucherDetail(id))!.voucher).toMatchObject({ direction: "ausgabe", accountingTypeIssue: null });
+    });
+
+    // Die Nummer eigener Konten aus accountingSystemNumber zählt bei Gutschriften nicht (altbestand-kontoart.ts): Die
+    // Gutschrift bleibt unklar und wird von Hand eingeordnet (#888)
+    it("eigenes Konto nur mit accountingSystemNumber: bleibt unklar", async () => {
+      await answer({ ...dienstleister, accountingSystemNumber: { number: "3100" } });
+      await answer({ id: "ID_80", objectName: "AccountingType", skr03: null, skr04: null, accountingSystemNumber: { number: "4400" } });
+      const id = await insert("ID_80");
+      expect((await lexoffice.legacyVoucherDetail(id))!.voucher.accountingTypeIssue).toMatch(/^Buchungskonto nicht erkannt/);
+    });
+
     it("zwei Antworten mit derselben Art: gilt diese Art", async () => {
       await answer(dienstleister);
       await answer({ ...dienstleister, name: "Dienstleister (umbenannt)" });

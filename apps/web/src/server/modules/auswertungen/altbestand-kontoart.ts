@@ -16,9 +16,14 @@ export function accountingTypeNumberKind(kontenrahmen: keyof typeof RANGES, valu
     else 'sonstig' end)`;
 }
 
-/** Art einer gespeicherten Antwort von GET /AccountingType */
+/**
+ * Art einer gespeicherten Antwort von GET /AccountingType; ohne Nummer null, die Antwort zählt dann nicht (etwa ein Abruf vor
+ * embed=accountingSystemNumber neben einem späteren). Die Nummer eigener Konten aus `accountingSystemNumber` zählt hier nicht:
+ * Ihr Kontenrahmen folgt aus allen Antworten (sevChartOf), und diese Unterabfrage je Beleg trieb die Kostenschätzung über die
+ * Schwellen des JIT. Eine Gutschrift auf ein eigenes Konto bleibt unklar und wird von Hand eingeordnet (#888, #3629).
+ */
 function answerKind(raw: string): string {
-  return `(select case when k.k03 is null and k.k04 is null then 'unklar'
+  return `(select case when k.k03 is null and k.k04 is null then null
       when coalesce(k.k03, k.k04) = coalesce(k.k04, k.k03) and coalesce(k.k03, k.k04) in ('erloes', 'aufwand') then coalesce(k.k03, k.k04)
       else 'unklar' end
     from (select ${accountingTypeNumberKind("SKR03", `${raw}->>'skr03'`)} as k03, ${accountingTypeNumberKind("SKR04", `${raw}->>'skr04'`)} as k04) k)`;
@@ -28,7 +33,10 @@ function isAccountingTypeNote(alias: string): string {
   return `(${alias}.source = 'sevdesk' and ${alias}.lexoffice_id like 'creditnote/%' and upper(coalesce(${alias}.raw->>'bookingCategory', '')) = 'ACCOUNTING_TYPE')`;
 }
 
-/** Art aller Antworten zum Konto der Gutschrift, ohne Antwort null; ein späterer Abruf kann einen neuen Stand anhängen */
+/**
+ * Art aller Antworten zum Konto der Gutschrift, ohne Antwort null; ein späterer Abruf kann einen neuen Stand anhängen. Eine
+ * Antwort ohne Nummer zählt nicht; haben alle keine, unklar.
+ */
 function stammKind(alias: string): string {
   return `(select case when count(*) = 0 then null when count(distinct sat_kind.kind) = 1 then min(sat_kind.kind) else 'unklar' end as kind
     from (select ${answerKind("sat.raw")} as kind from sevdesk_accounting_types sat
