@@ -78,6 +78,15 @@ const leer = (): Summen => ({
 const addiere = (m: Map<EuerLineKey, Cents>, key: EuerLineKey, betrag: Cents) => m.set(key, (m.get(key) ?? 0) + betrag);
 const wirkung = (key: EuerLineKey, betrag: Cents) => (euerZeilenart(key) === "einnahme" ? betrag : -betrag);
 
+/** AfA und Privatnutzung nach dem Plan für die Anlagen eines Betriebs; die gemieteten und geleasten Fahrzeuge trägt der Rückfall-Betrieb */
+async function planDerAnlagen(year: number, q: Db | Tx, anlagen: ReadonlySet<string>, fahrzeuge: { privateKfz: Cents; ustEntnahmen: Cents }) {
+  const entnahmen = await withdrawalsForEuer(year, q, anlagen);
+  return {
+    dep: await depreciationForEuer(year, q, anlagen),
+    entnahmen: { ...entnahmen, privateKfz: entnahmen.privateKfz + fahrzeuge.privateKfz, ustEntnahmen: entnahmen.ustEntnahmen + fahrzeuge.ustEntnahmen },
+  };
+}
+
 /** Die EÜR jedes Betriebs im Jahr, nach der Reihenfolge der Betriebe; null ohne eingeschaltete Betriebe */
 export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<string, BetriebEuer> | null> {
   const [z, ust] = await Promise.all([betriebeZuordnung(q), betriebeUstZahlungen(year, q)]);
@@ -86,7 +95,7 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<
   const summen = new Map(z.betriebe.map((b) => [b.id, leer()]));
   const rueckfall = summen.get(z.rueckfall)!;
   const importHinweise = new Map<string, EuerLineKey>();
-  let importKuAbzuege = 0;
+  const kuAbzuege: number[] = [];
   const company = await loadCompany(q);
   const journal = await euerAusJournal(
     year,
@@ -106,7 +115,7 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<
         }
       }
       // Importierte Buchungen gehören zum Rückfall-Betrieb (ohne KOST1)
-      importKuAbzuege += beitrag.importKuAbzuege ?? 0;
+      kuAbzuege.push(beitrag.importKuAbzuege ?? 0);
       for (const [text, key] of beitrag.importHinweise ?? []) importHinweise.set(text, key);
     },
     true,
@@ -138,18 +147,9 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<
     const s = summen.get(b.id)!;
     const ist = b.id === z.rueckfall;
     const zeilen = new Map(s.zeilen);
-    let plan: { dep?: Awaited<ReturnType<typeof depreciationForEuer>>; entnahmen?: Awaited<ReturnType<typeof withdrawalsForEuer>> } = {};
-    if (offen) {
-      for (const [key, betrag] of s.ausAnlagen) addiere(zeilen, key, -betrag);
-      const eigene = new Set(z.anlagen.filter((id) => (z.betriebJeAnlage.get(id) ?? z.rueckfall) === b.id));
-      const entnahmen = await withdrawalsForEuer(year, q, eigene);
-      plan = {
-        dep: await depreciationForEuer(year, q, eigene),
-        entnahmen: ist
-          ? { ...entnahmen, privateKfz: entnahmen.privateKfz + fahrzeuge.privateKfz, ustEntnahmen: entnahmen.ustEntnahmen + fahrzeuge.ustEntnahmen }
-          : entnahmen,
-      };
-    }
+    const eigene = new Set(z.anlagen.filter((id) => (z.betriebJeAnlage.get(id) ?? z.rueckfall) === b.id));
+    const plan = offen ? await planDerAnlagen(year, q, eigene, ist ? fahrzeuge : { privateKfz: 0, ustEntnahmen: 0 }) : { dep: undefined, entnahmen: undefined };
+    if (offen) for (const [key, betrag] of s.ausAnlagen) addiere(zeilen, key, -betrag);
     const euer = euerErgebnis(
       year,
       new Map([...zeilen].filter(([, betrag]) => betrag !== 0)),
@@ -160,6 +160,7 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<
     );
     const hinweise: string[] = [];
     if (ist) {
+      const importKuAbzuege = kuAbzuege.reduce((summe, betrag) => summe + betrag, 0);
       if (importKuAbzuege) euer.importKuAbzuege = importKuAbzuege;
       if (importHinweise.size) {
         euer.importHinweise = [...importHinweise.keys()];

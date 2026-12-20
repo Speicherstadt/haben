@@ -64,8 +64,7 @@ export async function privateMovementsJeBetrieb(year: number, zuordnung: EuerBet
   const kost1JeBuchung = new Map<string, (string | null)[]>();
   const buchungen = [...new Set(zeilen.map((z) => z.entryId))];
   // PostgreSQL nimmt höchstens 65 535 Parameter je Abfrage
-  for (let i = 0; i < buchungen.length; i += 5000) {
-    const block = buchungen.slice(i, i + 5000);
+  for (const block of Array.from({ length: Math.ceil(buchungen.length / 5000) }, (_, i) => buchungen.slice(i * 5000, (i + 1) * 5000))) {
     for (const r of await q
       .select({ entryId: l.entryId, kost1: l.kost1 })
       .from(l)
