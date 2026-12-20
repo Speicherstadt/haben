@@ -283,6 +283,36 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     }
   });
 
+  it("beschreibt Lastschriftmandate mit eigenen Rechten, Stichtag und Wiederholung (#2637)", () => {
+    expect(doc.paths["/kontakte/{id}/mandate"]).toMatchObject({
+      get: { security: [{ token: ["mandate:lesen"] }], tags: ["Lastschriftmandate"] },
+      post: {
+        security: [{ token: ["mandate:schreiben"] }],
+        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/MandateCreate" } } } },
+        responses: {
+          201: { content: { "application/json": { schema: { $ref: "#/components/schemas/MandateCreated" } } } },
+          200: { content: { "application/json": { schema: { $ref: "#/components/schemas/MandateCreated" } } } },
+          409: { description: expect.stringContaining("existingId") },
+        },
+      },
+    });
+    const list = (doc.paths["/kontakte/{id}/mandate"] as { get: { parameters: { name: string }[] } }).get;
+    expect(list.parameters.map((p) => p.name)).toEqual(expect.arrayContaining(["id", "am", "limit", "offset"]));
+    expect(doc.paths["/mandate/{id}"]).toMatchObject({ get: { security: [{ token: ["mandate:lesen"] }] } });
+    expect(doc.paths["/mandate/{id}/widerruf"]).toMatchObject({
+      post: {
+        security: [{ token: ["mandate:schreiben"] }],
+        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/MandateRevocation" } } } },
+        responses: { 200: { content: { "application/json": { schema: { $ref: "#/components/schemas/MandateRevoked" } } } } },
+      },
+    });
+    expect(doc.components.schemas.MandateCreate).toMatchObject({
+      additionalProperties: false,
+      required: expect.arrayContaining(["reference", "signedOn", "scheme", "firstSequence", "debtorName", "debtorIban"]),
+    });
+    expect(doc.components.securitySchemes.token.description).toContain("mandate:schreiben");
+  });
+
   it("Listen haben Query-Parameter mit Grenzen", () => {
     const list = (doc.paths["/rechnungen"] as { get: { parameters: { name: string; in: string; schema: Record<string, unknown> }[] } }).get;
     const names = list.parameters.map((p) => p.name);
