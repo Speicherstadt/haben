@@ -37,8 +37,12 @@ export interface Beleg {
   documentDate: string | null;
   /** Name des Dauerbelegs, aus dem der Beleg stammt; null bei einem gewöhnlichen Beleg (#3485) */
   dauerbelegName: string | null;
-  /** ID der Vorlage, aus der der Beleg stammt; null bei einem gewöhnlichen Beleg (#3576) */
-  dauerbelegId: string | null;
+  /**
+   * Schlüssel des Quelldokuments (#3579): Belege derselben Datei tragen denselben `sha256` in `documents` und damit
+   * denselben Schlüssel, unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer; ohne Hash zählt der normalisierte
+   * Dateiname, sonst die eigene Beleg-ID. `quelleFuerDokument` setzt ihn als `quelldokument`.
+   */
+  quelldokument: string;
   /** Bezeichnung aus der ersten Position mit Text; bei einem Abrechnungsbeleg der Buchungstext nach Saldo und Art (#3577) */
   beschreibung: string;
   flaeche: AufstellungKostenzeile["flaeche"];
@@ -193,6 +197,18 @@ async function dauerbelegNamen(ids: readonly string[], q: Db | Tx): Promise<Map<
   return result;
 }
 
+/**
+ * Schlüssel des Quelldokuments (#3579): Alle Belege derselben Datei tragen in `documents` denselben `sha256` — auch wenn
+ * sie als Vorlage, Abschlagsperiode, Abrechnung mit Rechnungsnummer oder eigener Beleg auftreten. Ohne Hash zählt der
+ * normalisierte Dateiname, ohne beides der Beleg selbst. Rollen, Perioden und Rechnungsnummern gehen nicht ein.
+ */
+export function quellSchluessel(doc: { id: string; sha256?: string | null; filename?: string | null }): string {
+  const hash = (doc.sha256 ?? "").trim().toLowerCase();
+  if (hash !== "") return `sha256:${hash}`;
+  const datei = (doc.filename ?? "").normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+  return datei !== "" ? `datei:${datei}` : doc.id;
+}
+
 /** Bezeichnung, Beträge und Fläche der Belege dieses Jahres; ein Eintrag je Beleg, die Beträge je Aufwandszeile */
 export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, Beleg>> {
   const result = new Map<string, Beleg>();
@@ -202,6 +218,7 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
   const docs = await q
     .select({
       id: d.id,
+      sha256: d.sha256,
       supplierName: d.supplierName,
       invoiceNumber: d.invoiceNumber,
       filename: d.filename,
@@ -272,7 +289,7 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
       dateiname: doc.filename,
       documentDate: doc.documentDate,
       dauerbelegName: doc.recurringDocumentId === null ? null : (vorlagen.get(doc.recurringDocumentId) ?? null),
-      dauerbelegId: doc.recurringDocumentId,
+      quelldokument: quellSchluessel(doc),
       beschreibung,
       flaeche: flaechen.length === 1 ? flaecheAus(mitFlaeche[0]!.allocation) : null,
       gruppen,

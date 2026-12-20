@@ -186,10 +186,7 @@ function hinweiseSammeln(
   hinweise.push(
     "Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201 und deshalb nicht auf diesem Blatt: Hier stehen nur Aufwendungen der Kategorie Häusliches Arbeitszimmer.",
   );
-  // Der Satz, der die fehlende Handeingabe ersetzt (#3000): Die Monate mit Mittelpunkt stehen bei tatsächlichen Kosten nirgends
-  hinweise.push(
-    "Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, führt dieses Blatt bei tatsächlichen Kosten nicht: Die Monate mit Mittelpunkt stehen nur an der Pauschalenbuchung (§ 4 Abs. 7 EStG führt die Aufzeichnungen der Betrieb).",
-  );
+  // Der Satz, der die fehlende Handeingabe ersetzte (#3000), ist mit #3583 entfallen: Er erklärte das Datenmodell statt der Aufstellung
   // Die Jahrespauschale gibt es erst ab 2023; ohne den Satz sucht man in einem älteren Jahr vergeblich nach ihr
   if (jahr < 2023 && pauschale === null)
     hinweise.push(`Die Jahrespauschale gibt es erst ab 2023. Für ${jahr} zeigt das Blatt deshalb nur die tatsächlichen Aufwendungen.`);
@@ -251,8 +248,8 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
   const hatKosten = imJahr.length + ohneZahlung.length > 0;
   const hinweise = hinweiseSammeln(jahr, pauschale, gebuchtePauschale, hatKosten, ohneZahlung, ausserhalb);
   const ausserhalbBlock = ausserhalb.length > 0 ? { titel: `Außerhalb des Jahres ${jahr}`, zeilen: sortiertNachDatum(ausserhalb) } : null;
-  // #3576 Kopfzahlen: Quelldokumente aus dem Verzeichnis; Buchungsvorgänge sind die eindeutigen Belege der Zeilen (je
-  // Monatsausprägung eines Dauerbelegs einer); Buchungspositionen sind alle Zeilen auf dem Blatt
+  // #3576, #3579 Kopfzahlen: Quelldokumente aus dem Verzeichnis (je Quelldatei eines); Buchungsvorgänge sind die eindeutigen
+  // Belege der Zeilen (je Monatsausprägung eines Dauerbelegs einer); Buchungspositionen sind alle Zeilen auf dem Blatt
   const buchungsvorgaenge = new Set(alle.map((z) => z.beleg)).size;
   return {
     kopf: {

@@ -51,7 +51,7 @@ Die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-f�
 
 - **Je Fläche ein Abschnitt.** Jede unterschiedliche Fläche (`allocation`) bekommt einen Abschnitt, von der ersten bis zur letzten Buchung dieser Fläche — etwa vor und nach einem Umzug, solange die Fläche je Beleg eindeutig ist. Trägt ein Beleg zwei Flächen, bleibt seine Fläche leer ([Nachtrag vom 12. Dezember 2026](#nachtrag-12-dezember-2026-die-fläche-trägt-auch-die-jahresaufstellung)), und seine Zeilen stehen wie alle ohne Fläche im Abschnitt „Jahr“. Ohne Fläche steht alles in einem Abschnitt „Jahr“.
 - **Die Pauschale gibt keinen Zeitraum mehr.** Sie bleibt ein eigener Block mit ihrem Betrag, ihre Monate erzeugen keinen Kostenabschnitt: Haben sperrt die Übermittlung, solange Pauschale und Belege im selben Jahr gebucht sind (`arbeitszimmer-hinweise.ts`); die Abschnitte hängen trotzdem nur an den Belegen.
-- **Ein Satz statt einer Handeingabe.** Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, steht bei tatsächlichen Kosten nirgends; das Blatt sagt das in einem Satz und verlangt keine Eingabe.
+- **Ein Satz statt einer Handeingabe.** Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, steht bei tatsächlichen Kosten nirgends; das Blatt verlangt dafür keine Eingabe und erklärt das Datenmodell nicht mehr in einem eigenen Absatz (#3583).
 
 ### Nachtrag (20. Dezember 2026): Halbjahresseiten statt Flächenabschnitte (#3538)
 

@@ -26,9 +26,9 @@ export interface AufstellungBelegQuelle {
   /** stabiler Schlüssel: `documents.id` oder `journal:<entryId>` für eine Buchung ohne Beleg */
   id: string;
   /**
-   * Schlüssel des Quelldokuments (#3576): Alle Ausprägungen eines Dauerbelegs tragen seine Vorlage
-   * (`vorlage:<recurringDocumentId>`) und damit eine Kennung; ein gewöhnlicher Beleg, eine Buchung ohne Beleg oder eine
-   * Zeile ohne Quelle steht mit ihrer eigenen `id` für sich. Fehlt der Eintrag, gilt `id`.
+   * Schlüssel des Quelldokuments (#3576, #3579): Alle Belege derselben Quelldatei tragen denselben Schlüssel
+   * (`sha256:<sha256>`, ohne Hash `datei:<Dateiname normalisiert>`, ohne beides ihre eigene `id`) und damit eine
+   * Kennung — unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer. Fehlt der Eintrag, gilt `id`.
    */
   quelldokument: string;
   rechnungsnummer: string | null;
@@ -131,7 +131,7 @@ export interface ArbeitszimmerAufstellung {
     von: string | null;
     bis: string | null;
     zeitraum: string | null;
-    /** eindeutige Quelldokumente auf dem Blatt (#3576): je Dauerbeleg die Vorlage, sonst der Beleg selbst */
+    /** eindeutige Quelldokumente auf dem Blatt (#3576, #3579): je Quelldatei einer, ohne Datei je Beleg einer */
     quelldokumente: number;
     /** Buchungsvorgänge: eindeutige Belege der Zeilen (je Dauerbeleg-Ausprägung einer, je gewöhnlichem Beleg einer) */
     buchungsvorgaenge: number;
@@ -232,12 +232,12 @@ export const summenVon = (zeilen: readonly AufstellungKostenzeile[]): Aufstellun
   );
 
 /**
- * Verzeichnis und Reihenfolge der Belege (Blocker 4.1, #3576): Ein Eintrag je **Quelldokument**, nicht je Ausprägung.
- * Ein Dauerbeleg bekommt eine Kennung, alle seine monatlichen Belege tragen sie; ein gewöhnlicher Beleg, eine Buchung ohne
- * Beleg und eine Zeile ohne Quelle stehen für sich. Die Reihenfolge folgt dem ersten Auftreten auf dem Blatt, also dem
- * wirksamen Datum der ersten Zeile aufsteigend, innerhalb desselben Tages der Zeilenreihenfolge (Journal); Einträge ohne
- * Datum folgen danach, sortiert nach Referenz. Jedes Quelldokument mit mindestens einer Zeile hat eine Kennung, auch im
- * Block „Ohne Zahlung“.
+ * Verzeichnis und Reihenfolge der Belege (Blocker 4.1, #3576, #3579): Ein Eintrag je **Quelldokument**, nicht je Ausprägung.
+ * Alle Quellen mit demselben Schlüssel (derselben Quelldatei, `sha256` oder normalisierter Dateiname) bekommen eine Kennung,
+ * unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer; eine Buchung ohne Beleg und eine Zeile ohne Quelle steht für
+ * sich. Die Reihenfolge folgt dem ersten Auftreten auf dem Blatt, also dem wirksamen Datum der ersten Zeile aufsteigend,
+ * innerhalb desselben Tages der Zeilenreihenfolge (Journal); Einträge ohne Datum folgen danach, sortiert nach Referenz. Jedes
+ * Quelldokument mit mindestens einer Zeile hat eine Kennung, auch im Block „Ohne Zahlung“.
  */
 export function verzeichnis(
   quellen: readonly AufstellungBelegQuelle[],

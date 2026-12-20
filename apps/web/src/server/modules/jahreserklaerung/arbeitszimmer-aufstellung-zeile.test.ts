@@ -31,6 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   let lauf: typeof import("../belege/dauerbelege-lauf.ts");
   let kostenstellen: typeof import("../kostenstellen/index.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
+  let belegeModul: typeof import("./arbeitszimmer-belege.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let fileSeq = 0;
@@ -42,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     lauf = await import("../belege/dauerbelege-lauf.ts");
     kostenstellen = await import("../kostenstellen/index.ts");
     aufstellung = await import("./arbeitszimmer-aufstellung.ts");
+    belegeModul = await import("./arbeitszimmer-belege.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -364,9 +366,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil");
-    // #3574: Der Betrag steht als gebuchte Vorsteuer in den Vorsteuerzeilen, ohne Abzugsversprechen (§ 15 UStG entscheidet die Buchung)
+    // #3574: Der Betrag steht als gebuchte Vorsteuer in den Vorsteuerzeilen, ohne Abzugsversprechen
     expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
-    expect(blatt).toContain("Ob und wie Vorsteuer abziehbar ist, entscheidet die Buchung (§ 15 UStG)");
+    // #3581: Abzugsberechtigung nach § 15 UStG, nicht „die Buchung entscheidet“
+    expect(blatt).toContain(
+      "Die ausgewiesene Vorsteuer entspricht den im Journal erfassten Vorsteuerbeträgen. Die Abzugsberechtigung richtet sich nach § 15 UStG.",
+    );
+    expect(blatt).not.toContain("entscheidet die Buchung");
     expect(blatt).not.toContain("Als Vorsteuer gebucht und abziehbar");
   });
 
@@ -491,6 +497,77 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Januar bis März 2025 · 2 Quelldokumente · 3 Buchungsvorgänge · 3 Buchungspositionen");
+  });
+
+  it("gibt Belegen derselben Quelldatei eine Kennung, auch bei verschiedener Rolle und Periode (#3579)", async () => {
+    // Eine Datei, drei Belege: zwei Abschlagsperioden aus der Vorlage und dieselbe Datei noch einmal als gewöhnlicher Beleg
+    // mit eigener Rechnungsnummer und eigenem Datum (Rolle und Periode verschieden, sha256 gleich)
+    const datei = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, 0x77, 0x01, 0x61]);
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      {
+        name: "Vorauszahlungen Betriebskosten",
+        supplierName: "Hausverwaltung Muster",
+        supplierUstId: "",
+        reference: "",
+        payment: "privat",
+        amounts: [{ category: "arbeitszimmer", taxRate: 1900, net: 30_000, tax: 5_700, description: "" }],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2025-01-10",
+        endDate: null,
+        dueDays: 0,
+      },
+      { bytes: datei, filename: "betriebskosten.jpg" },
+    );
+    await lauf.runDueDauerbelege("2025-01-10");
+    await lauf.runDueDauerbelege("2025-02-10");
+    const ausVorlage = await sql<{ id: string }[]>`
+      select id from documents where recurring_document_id = ${vorlage.id} order by document_date, id`;
+    expect(ausVorlage).toHaveLength(2);
+    for (const doc of ausVorlage) await documents.bookDocument(actor, doc.id);
+    // Dieselbe Datei als gewöhnlicher Beleg (kein Dauerbeleg): eigene Rechnungsnummer, eigenes Datum, eigener Dateiname
+    const { id: abrechnungId } = await documents.uploadDocument(actor, { bytes: datei, filename: "abrechnung-kopie.jpg" });
+    await documents.updateDocument(actor, abrechnungId, {
+      supplierName: "Hausverwaltung Muster",
+      supplierUstId: "",
+      invoiceNumber: "RE-2025-77",
+      documentDate: "2025-03-10",
+      dueDate: null,
+      category: null,
+      payment: "privat",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      positions: [betrieblich(1900, 10_000, null, "Nachzahlung Nebenkosten")],
+    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.bookDocument(actor, abrechnungId);
+    // Eine andere Datei bleibt eine eigene Kennung
+    await beleg("2025-04-10", [betrieblich(1900, 10_000, null, "Abschlag Strom")]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(alleZeilen(a).map((z) => [z.datum, z.belegId])).toEqual([
+      ["2025-01-10", "A"],
+      ["2025-02-10", "A"],
+      ["2025-03-10", "A"],
+      ["2025-04-10", "B"],
+    ]);
+    expect(a.belege.map((b) => b.id)).toEqual(["A", "B"]);
+    // Kopfzahlen: 2 Quelldokumente (die eine Datei und die Stromrechnung), 4 Buchungsvorgänge, 4 Positionen
+    expect([a.kopf.quelldokumente, a.kopf.buchungsvorgaenge, a.kopf.buchungspositionen]).toEqual([2, 4, 4]);
+  });
+
+  it("bildet den Quelle-Schlüssel aus sha256, sonst dem normalisierten Dateinamen, sonst der eigenen ID (#3579)", () => {
+    expect(belegeModul.quellSchluessel({ id: "d1", sha256: "ABCDEF", filename: "betriebskosten.jpg" })).toBe("sha256:abcdef");
+    expect(belegeModul.quellSchluessel({ id: "d2", sha256: "ABCDEF", filename: "ganz-anders.jpg" })).toBe("sha256:abcdef");
+    expect(belegeModul.quellSchluessel({ id: "d3", sha256: "", filename: "  Abrechnung.PDF  " })).toBe("datei:abrechnung.pdf");
+    expect(belegeModul.quellSchluessel({ id: "d4", sha256: null, filename: "abrechnung.pdf" })).toBe("datei:abrechnung.pdf");
+    expect(belegeModul.quellSchluessel({ id: "d5", sha256: "", filename: "wasser.pdf" })).toBe("datei:wasser.pdf");
+    expect(belegeModul.quellSchluessel({ id: "d6", sha256: "", filename: "   " })).toBe("d6");
   });
 
   it("nennt in den Hinweisen die Datei statt „ohne Belegnummer“, wenn die Rechnungsnummer fehlt", async () => {

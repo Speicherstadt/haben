@@ -281,10 +281,10 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(alt.hinweise.join(" ")).not.toContain("zeigt beide getrennt");
   });
 
-  it("gibt jedem Quelldokument eine Kennung und führt die Ausprägungen eines Dauerbelegs darauf (#3576)", () => {
+  it("gibt jedem Quelldokument eine Kennung und führt alle Belege derselben Quelldatei darauf (#3576, #3579)", () => {
     const monate = ["2026-01-10", "2026-02-10", "2026-03-10"];
     const kosten = [
-      // Drei Monate aus derselben Vorlage: drei Belege, ein Quelldokument
+      // Drei Monate aus derselben Vorlage: drei Belege, eine Quelldatei
       ...monate.map((datum, i) => zeile({ beleg: `miete-${i + 1}`, datum, bezeichnung: "Miete Arbeitszimmer" })),
       // Ein gewöhnlicher Beleg mit zwei Positionen: zwei Zeilen, eine Kennung
       zeile({ beleg: "strom-1", datum: "2026-02-20", bezeichnung: "Wasser/Abwasser" }),
@@ -296,7 +296,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
       ...monate.map((belegdatum, i) =>
         quelle({
           id: `miete-${i + 1}`,
-          quelldokument: "vorlage:dauer-1",
+          quelldokument: "sha256:dauer-1",
           rechnungsnummer: null,
           dateiname: "mietvertrag.pdf",
           vorlagenname: "Miete Arbeitszimmer",
@@ -307,7 +307,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
       quelle({ id: "strom-2", rechnungsnummer: "SW-2", belegdatum: "2026-04-20", beschreibung: "Abschlag Strom" }),
     ];
     const a = bauen(kosten, { belege });
-    // Das Verzeichnis hat einen Eintrag je Quelldokument, keinen zweiten für die Monatsausprägungen desselben Dauerbelegs
+    // Das Verzeichnis hat einen Eintrag je Quelldokument, keinen zweiten für die Monatsausprägungen derselben Quelldatei
     expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
       ["A", "mietvertrag.pdf"],
       ["B", "SW-1"],
@@ -328,6 +328,33 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(a.kopf.zeilen).toBe(6);
   });
 
+  it("vergibt eine Kennung je Quelldatei, auch bei verschiedener Rolle, Periode und Rechnungsnummer (#3579)", () => {
+    const kosten = [
+      // Dieselbe Datei dreimal: Vorlage/Vorauszahlung, Abrechnung mit Rechnungsnummer, weitere Abschlagsperiode
+      zeile({ beleg: "vorlage-1", datum: "2026-01-10", bezeichnung: "Vorauszahlungen Betriebskosten" }),
+      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Nachzahlung Nebenkosten" }),
+      zeile({ beleg: "periode-2", datum: "2026-03-10", bezeichnung: "Abschlag Wasser" }),
+      // Eine andere Datei bleibt eine eigene Kennung
+      zeile({ beleg: "strom-1", datum: "2026-04-10", bezeichnung: "Abschlag Strom" }),
+    ];
+    const belege = [
+      quelle({ id: "vorlage-1", quelldokument: "sha256:aa11", rechnungsnummer: "", vorlagenname: "Betriebskosten", belegdatum: "2026-01-10" }),
+      quelle({ id: "abrechnung-1", quelldokument: "sha256:aa11", rechnungsnummer: "RE-2025-7", belegdatum: "2026-02-10" }),
+      quelle({ id: "periode-2", quelldokument: "sha256:aa11", rechnungsnummer: "RE-2025-8", dateiname: "wasser.pdf", belegdatum: "2026-03-10" }),
+      quelle({ id: "strom-1", quelldokument: "sha256:bb22", rechnungsnummer: "ST-1", dateiname: "strom.pdf", belegdatum: "2026-04-10" }),
+    ];
+    const a = bauen(kosten, { belege });
+    expect(a.belege.map((b) => b.id)).toEqual(["A", "B"]);
+    expect(zeilenAus(a).map((z) => [z.datum, z.belegId])).toEqual([
+      ["2026-01-10", "A"],
+      ["2026-02-10", "A"],
+      ["2026-03-10", "A"],
+      ["2026-04-10", "B"],
+    ]);
+    // Drei Belege derselben Datei sind drei Buchungsvorgänge, aber ein Quelldokument
+    expect([a.kopf.quelldokumente, a.kopf.buchungsvorgaenge, a.kopf.buchungspositionen]).toEqual([2, 4, 4]);
+  });
+
   it("zeigt eine Pauschale über 0,00 € nicht als Block, sondern nennt sie im Hinweis", () => {
     const a = bauen([], { pauschale: { betrag: 0, monate: [] } });
     expect(a.pauschale).toBeNull();
@@ -342,9 +369,10 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const a = bauen([zeile({ datum: "2026-02-10" })], { vorsteuer: 17_100 });
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(17_100);
     expect(a.kopf.titel).toBe("Jahresaufstellung Arbeitszimmer 2026");
-    expect(a.hinweise.join(" ")).toContain("§ 4 Abs. 7 EStG");
     expect(a.hinweise.join(" ")).toContain("E6003201");
-    expect(a.hinweise.some((h) => h.includes("führt dieses Blatt bei tatsächlichen Kosten nicht"))).toBe(true);
+    // #3583: Der Mittelpunkt-Absatz entfällt; das Blatt erklärt nicht mehr sein Datenmodell
+    expect(a.hinweise.join(" ")).not.toContain("Mittelpunkt");
+    expect(a.hinweise.join(" ")).not.toContain("führt dieses Blatt bei tatsächlichen Kosten nicht");
     expect(JSON.stringify(a)).not.toMatch(/empfehl|günstiger|lohnt/i);
   });
 

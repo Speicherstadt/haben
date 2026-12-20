@@ -391,7 +391,11 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(blatt).toContain("16,00 m² / Wohnung 48,00 m²");
     expect(blatt).toContain("Belegverzeichnis");
     expect(blatt).toContain("Jahresübersicht nach Kostenart");
-    expect(blatt).toContain("führt dieses Blatt bei tatsächlichen Kosten nicht");
+    // #3583: Mittelpunkt-Absatz entfällt, neuer Schlusssatz; „Umfang der Aufstellung“ bleibt
+    expect(blatt).toContain("Umfang der Aufstellung");
+    expect(blatt).not.toContain("führt dieses Blatt bei tatsächlichen Kosten nicht");
+    expect(blatt).toContain("Erstellt mit Haben auf Grundlage der erfassten Journalbuchungen.");
+    expect(blatt).not.toContain("dieses Blatt rechnet nichts nach");
     expect(await aufstellung.arbeitszimmerAufstellungDatei(2024, "2025-12-31")).toBeNull();
     expect(await aufstellung.arbeitszimmerAufstellungJahr(2024)).toBeNull();
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2024)).toBe(false);

@@ -163,9 +163,10 @@
   ]
 ]
 
-// Je Halbjahr eine Seite mit den Zeilen je Monat, Monatssummen und „Summe Halbjahr“
+// Je Halbjahr eine Seite mit den Zeilen je Monat, Monatssummen und „Summe Halbjahr“. Der Umbruch ist weich (#3580): Reicht
+// Seite 1 einmal über, beginnt das erste Halbjahr auf derselben Seite wie der Rest statt auf einer fast leeren Folgeseite.
 #for h in d.halbjahre [
-  #pagebreak()
+  #pagebreak(weak: true)
   #semibold(text(size: 12pt, h.titel))
   #v(1.5mm)
   #if h.leer [
