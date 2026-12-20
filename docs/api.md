@@ -14,7 +14,7 @@ Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-sei
 
 Für n8n gibt es einen [Community-Node](webhooks.md#n8n).
 
-Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausnahmen gibt es nur für Rechnungen einer freigegebenen Quelle, je mit eigenem Recht: bereits bezahlte Entwürfe [festschreiben und versenden](#festschreiben-und-versenden), festgeschriebene [stornieren und korrigieren](#storno-und-korrektur) und überfällige [mahnen](#mahnungen). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Alles, was an ELSTER geht, bleibt ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
+Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausnahmen gibt es nur für Rechnungen einer freigegebenen Quelle, je mit eigenem Recht: bereits bezahlte Entwürfe [festschreiben und versenden](#festschreiben-und-versenden) und festgeschriebene [stornieren und korrigieren](#storno-und-korrektur). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Alles, was an ELSTER geht, bleibt ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
 
 | Bereich | Was die API kann |
 | --- | --- |
