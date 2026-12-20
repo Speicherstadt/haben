@@ -297,6 +297,25 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(await zuordnungen()).toEqual([]);
   });
 
+  it("im stündlichen Lauf vergisst die Automatik Meldungen ohne Anlass und meldet einen Eingang, der zwischendurch ohne Meldung war, wieder", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto(false);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    await sql`insert into year_closings (year) values (2026)`;
+    const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
+    const schalten = (ein: boolean) => bank.updateAccount(actor, { id: kontoId, name: name!.name, autoAllocationEnabled: ein });
+    await schalten(true);
+    expect((await auto.automatischZuordnen({ einmalMelden: true })).fehler).toHaveLength(1);
+    // Ausgeschaltet meldet der Lauf nichts; der Merker gilt nur für Meldungen des letzten Laufs und wächst nicht weiter
+    await schalten(false);
+    expect(await auto.automatischZuordnen({ einmalMelden: true })).toEqual({ gebucht: 0, fehler: [] });
+    await schalten(true);
+    expect((await auto.automatischZuordnen({ einmalMelden: true })).fehler).toHaveLength(1);
+    expect(await zuordnungen()).toEqual([]);
+  });
+
   it("hinterlegt die IBAN des Zahlers nicht am Kontakt; das bleibt der Bestätigung von Hand", async () => {
     await firma();
     const { id: contactId } = await kunde();
