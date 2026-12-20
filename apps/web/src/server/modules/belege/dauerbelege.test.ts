@@ -247,8 +247,10 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     ["SKR04", "ist", "entsorgung", "6859", "1406", "3300"],
     ["SKR03", "soll", "bezugsnebenkosten", "3800", "1576", "1600"],
     ["SKR04", "ist", "bezugsnebenkosten", "5800", "1406", "3300"],
+    ["SKR03", "ist", "zoelle", "3850", "1576", "1600"],
+    ["SKR04", "soll", "zoelle", "5840", "1406", "3300"],
   ] as const)(
-    "%s, %s: Dauerbeleg mit der Kategorie „%s“ bucht auf deren Konto (#2918, #3301, #3374)",
+    "%s, %s: Dauerbeleg mit der Kategorie „%s“ bucht auf deren Konto (#2918, #3301, #3374, #3601)",
     async (kontenrahmen, versteuerung, category, aufwand, vorsteuer, verb) => {
       await reset(kontenrahmen, versteuerung);
       const vorlage = await dauer.createDauerbeleg(
