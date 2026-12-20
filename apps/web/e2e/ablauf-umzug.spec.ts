@@ -5,7 +5,7 @@ import { eigeneSeitenPruefen } from "./eigene-seiten.ts";
 import { databaseUrlFuer, type Durchlauf } from "./durchlaeufe.ts";
 import { webBackupZip } from "./grundbestand/umzug.ts";
 import { durchlaufSeite, umzugSchritt } from "./einrichtung.ts";
-import { gehe } from "./warten.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ketteUnveraendert } from "./kette.ts";
@@ -207,6 +207,7 @@ test("Papierkram: Startjahr und Restkontingent nach einem abgebrochenen Abruf an
   await startjahr.fill("2026");
   await expect(startjahr).toHaveValue("2026");
   await page.reload();
+  await warteAufHydrierung(page);
   await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "Papierkram (API)");
   await page.getByRole("button", { name: "Import starten" }).click();
   await umzugSchritt(page, "Kontakte, Rechnungen und Belege abrufen");
