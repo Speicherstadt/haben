@@ -185,8 +185,8 @@ function AutomatikFeld({ checked, onChange }: { checked: boolean; onChange: (ein
       <span id="auto-zuordnung-hinweis" className="field-hint">
         Haben bucht einen Eingang in Euro ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, der Verwendungszweck die
         vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt, keine andere Rechnung in Frage kommt und sein Zeitraum noch nicht gemeldet
-        ist. Alles andere bleibt ein Vorschlag, ebenso alles nach dem Stilllegen des Kontos. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt. Jede
-        Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
+        ist. Alles andere bleibt ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des Kontos. Die IBAN des
+        Zahlers hinterlegt Haben dabei nicht am Kontakt. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
       </span>
     </div>
   );

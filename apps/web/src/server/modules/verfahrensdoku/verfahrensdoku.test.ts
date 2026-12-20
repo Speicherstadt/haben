@@ -170,6 +170,11 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(await erfassungMitAutomatik()).toMatch(/ohne Klick.*gesendete oder vermerkte Jahreserklärung/);
   });
 
+  it("nennt, dass Umsätze aus einer externen Quelle der REST-API nie ohne Klick gebucht werden", async () => {
+    // auto-zuordnung.ts übergeht sie: Das Recht bank:importieren liefert nur und bucht nichts
+    expect(await erfassungMitAutomatik()).toMatch(/ohne Klick.*externe Quelle über die REST-API.*nie ohne Klick.*„bank:importieren“/);
+  });
+
   it("beschreibt die Grenzen der Zuordnung ohne Klick: Währung, gemeldeter Zeitraum, IBAN, stillgelegtes Konto", async () => {
     // Was auto-zuordnung.ts zusätzlich zur Eindeutigkeit verlangt oder unterlässt, gehört zur Beschreibung des Verfahrens
     await seed();
