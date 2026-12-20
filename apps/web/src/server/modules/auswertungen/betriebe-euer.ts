@@ -13,7 +13,7 @@ import {
 import { eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { depreciationForEuer, offeneAfa, vehicleWithdrawalsForEuer, withdrawalsForEuer } from "../buchhaltung/index.ts";
-import { listBetriebe, listCostCenters, type Betrieb } from "../kostenstellen/index.ts";
+import { betriebJeKennung, listBetriebe, listCostCenters, type Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { betriebeUstZahlungen } from "./betriebe-ust-zahlungen.ts";
 import { euerAusJournal } from "./euer-journal.ts";
@@ -41,7 +41,6 @@ export async function betriebeZuordnung(q: Db | Tx = db): Promise<BetriebeZuordn
   const betriebe = await listBetriebe(q);
   const rueckfall = betriebe.find((b) => b.isFallback)?.id;
   if (!rueckfall) return null;
-  const betriebJeKennung = new Map((await listCostCenters(q)).flatMap((k) => (k.dimension === "kost1" && k.betriebId ? [[k.code, k.betriebId] as const] : [])));
   const anlagen = await q
     .select({ id: schema.assets.id, betriebId: schema.costCenters.betriebId })
     .from(schema.assets)
@@ -50,7 +49,7 @@ export async function betriebeZuordnung(q: Db | Tx = db): Promise<BetriebeZuordn
   return {
     betriebe,
     rueckfall,
-    betriebJeKennung,
+    betriebJeKennung: betriebJeKennung(await listCostCenters(q)),
     betriebJeAnlage: new Map(anlagen.flatMap((a) => (a.betriebId ? [[a.id, a.betriebId] as const] : []))),
     gewerbebetrieb: gewerbe.length === 1 ? gewerbe[0]!.id : null,
     anlagen: anlagen.map((a) => a.id),
@@ -90,8 +89,8 @@ async function planDerAnlagen(year: number, q: Db | Tx, anlagen: ReadonlySet<str
   };
 }
 
-/** Die EÜR jedes Betriebs im Jahr, nach der Reihenfolge der Betriebe; null ohne eingeschaltete Betriebe */
-export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<string, BetriebEuer> | null> {
+/** Die EÜR jedes Betriebs im Jahr (`je`, nach der Reihenfolge der Betriebe) mit der Zuordnung, nach der sie gerechnet ist; null ohne eingeschaltete Betriebe */
+export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<{ je: Map<string, BetriebEuer>; zuordnung: BetriebeZuordnung } | null> {
   const [z, ust] = await Promise.all([betriebeZuordnung(q), betriebeUstZahlungen(year, q)]);
   if (!z || !ust) return null;
   const ustAnteile = new Map(ust.betriebe.filter((b) => b.gezahlt > 0).map((b) => [b.gruppe, b.gezahlt] as const));
@@ -190,14 +189,14 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<
       : s.ohneZuordnung;
     ergebnis.set(b.id, { euer, ohneZuordnung: ist ? ohneZuordnung : 0, hinweise });
   }
-  return ergebnis;
+  return { je: ergebnis, zuordnung: z };
 }
 
 /** Die EÜR eines Betriebs nach id oder Name (MCP und REST); `fehler` nennt, was nicht geht, mit den Namen der vorhandenen Betriebe */
 export async function euerEinesBetriebs(year: number, angabe: string, q: Db | Tx = db): Promise<{ betrieb: Betrieb; euer: BetriebEuer } | { fehler: string }> {
-  const je = await euerJeBetrieb(year, q);
-  const betriebe = await betriebeZuordnung(q);
-  if (!je || !betriebe) return { fehler: "Mehrere Betriebe sind nicht eingeschaltet." };
+  const alle = await euerJeBetrieb(year, q);
+  if (!alle) return { fehler: "Mehrere Betriebe sind nicht eingeschaltet." };
+  const { je, zuordnung: betriebe } = alle;
   const gesucht = angabe.trim().toLowerCase();
   const betrieb = betriebe.betriebe.find((b) => b.id === angabe.trim() || b.name.toLowerCase() === gesucht);
   if (!betrieb) return { fehler: `Betrieb „${angabe}“ nicht gefunden. Vorhanden: ${betriebe.betriebe.map((b) => b.name).join(", ")}.` };

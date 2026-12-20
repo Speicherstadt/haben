@@ -1,7 +1,6 @@
 import { euerTotals, euerUstUmgliedern, type EuerFigures } from "@haben/elster";
 import { iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import {
-  betriebeZuordnung,
   euerJeBetrieb,
   lohnZahlungenUmJahreswechsel,
   umsatzsteuerVorjahreUmJahreswechsel,
@@ -21,11 +20,11 @@ import type { EuerYear } from "./typen.ts";
  * Kleinunternehmer-Abzüge und gemietete oder geleaste Fahrzeuge gehören zum Rückfall-Betrieb.
  */
 export async function euerYearJeBetrieb(year: number, betrieb: string): Promise<EuerYear> {
-  const je = await euerJeBetrieb(year);
-  if (!je) throw new AnnualError("Mehrere Betriebe sind nicht eingeschaltet.");
-  const eintrag = je.get(betrieb);
-  const zuordnung = await betriebeZuordnung();
-  if (!eintrag || !zuordnung) throw new AnnualError("Betrieb nicht gefunden.");
+  const alle = await euerJeBetrieb(year);
+  if (!alle) throw new AnnualError("Mehrere Betriebe sind nicht eingeschaltet.");
+  const { zuordnung } = alle;
+  const eintrag = alle.je.get(betrieb);
+  if (!eintrag) throw new AnnualError("Betrieb nicht gefunden.");
   const imBetrieb = (id: string) => (zuordnung.betriebJeAnlage.get(id) ?? zuordnung.rueckfall) === betrieb;
   const rueckfall = betrieb === zuordnung.rueckfall;
   const { euer } = eintrag;
@@ -38,8 +37,8 @@ export async function euerYearJeBetrieb(year: number, betrieb: string): Promise<
       vorauszahlungVorjahrHinweis(year),
       zehnTageKennzeichen(year),
       iabEuerWerte(year, db, betrieb),
-      tagespauschaleAusschluss(year, betrieb),
-      jahrespauschaleBetrag(year, betrieb),
+      tagespauschaleAusschluss(year, db, betrieb),
+      jahrespauschaleBetrag(year, db, betrieb),
       rueckfall ? pendingLeasedVehicles(year) : 0,
     ]);
   const eigene = assets.filter((a) => imBetrieb(a.id));

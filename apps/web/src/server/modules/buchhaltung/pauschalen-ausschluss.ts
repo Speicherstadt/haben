@@ -1,7 +1,7 @@
 import { type Cents, type PauschaleArt, betriebeAktiv, pauschaleMonateAusDetails, kalenderjahrZeitraum } from "@haben/core";
 import { and, gte, lt, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { listBetriebe, listCostCenters } from "../kostenstellen/index.ts";
+import { betriebJeKennung, listBetriebe, listCostCenters } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
 export interface PauschaleZeile {
@@ -50,7 +50,10 @@ export function tagespauschaleAusschlussAus(rows: readonly PauschaleZeile[], bet
   return { betrag: betroffen.reduce((summe, [, betrag]) => summe + betrag, 0), monate: betroffen.map(([monat]) => monat) };
 }
 
-/** Die Pauschalen des Jahres mit dem Betrieb ihrer KOST1 (die steht an der Aufwandszeile der Buchung); ohne eingeschaltete Betriebe ohne Betrieb */
+/**
+ * Die Pauschalen des Jahres; mit `betrieb` (und eingeschalteten Betrieben) trägt jede Zeile den Betrieb ihrer KOST1 (die steht an der
+ * Aufwandszeile der Buchung), sonst den Rückfall-Betrieb. `jeBetrieb` sagt, ob nach Betrieben gerechnet wird.
+ */
 async function pauschalenDesJahres(year: number, q: Db | Tx, betrieb: string | undefined) {
   const kost1 = sql<
     string | null
@@ -67,25 +70,25 @@ async function pauschalenDesJahres(year: number, q: Db | Tx, betrieb: string | u
     })
     .from(schema.pauschalen)
     .where(and(gte(schema.pauschalen.date, kalenderjahrZeitraum(year).von), lt(schema.pauschalen.date, kalenderjahrZeitraum(year + 1).von)));
-  if (betrieb === undefined || !betriebeAktiv(await loadCompany(q))) return rows.map((r) => ({ ...r, betrieb: undefined }));
+  if (betrieb === undefined || !betriebeAktiv(await loadCompany(q))) return { rows: rows.map((r) => ({ ...r, betrieb: undefined })), jeBetrieb: false };
   const rueckfall = (await listBetriebe(q)).find((b) => b.isFallback)?.id;
-  const betriebJeKennung = new Map((await listCostCenters(q)).flatMap((k) => (k.dimension === "kost1" && k.betriebId ? [[k.code, k.betriebId] as const] : [])));
-  return rows.map((r) => ({ ...r, betrieb: (r.kost1 && betriebJeKennung.get(r.kost1)) || rueckfall }));
+  const kennungen = betriebJeKennung(await listCostCenters(q));
+  return { rows: rows.map((r) => ({ ...r, betrieb: (r.kost1 && kennungen.get(r.kost1)) || rueckfall })), jeBetrieb: true };
 }
 
 /**
  * Liest die Pauschalen des Jahres und rechnet den Ausschluss; mit `betrieb` (#484) nur für die Tagespauschale dieses Betriebs, ohne
  * eingeschaltete Betriebe für alle
  */
-export async function tagespauschaleAusschluss(year: number, betrieb?: string, q: Db | Tx = db): Promise<TagespauschaleAusschluss> {
-  const rows = await pauschalenDesJahres(year, q, betrieb);
-  return tagespauschaleAusschlussAus(rows, rows[0]?.betrieb === undefined ? undefined : betrieb);
+export async function tagespauschaleAusschluss(year: number, q: Db | Tx = db, betrieb?: string): Promise<TagespauschaleAusschluss> {
+  const { rows, jeBetrieb } = await pauschalenDesJahres(year, q, betrieb);
+  return tagespauschaleAusschlussAus(rows, jeBetrieb ? betrieb : undefined);
 }
 
 /** Betrag der gebuchten Jahrespauschale eines Jahres nach Storno (0, wenn keine gebucht ist); mit `betrieb` (#484) nur die dieses Betriebs */
-export async function jahrespauschaleBetrag(year: number, betrieb?: string, q: Db | Tx = db): Promise<Cents> {
-  const rows = await pauschalenDesJahres(year, q, betrieb);
+export async function jahrespauschaleBetrag(year: number, q: Db | Tx = db, betrieb?: string): Promise<Cents> {
+  const { rows, jeBetrieb } = await pauschalenDesJahres(year, q, betrieb);
   const aufgehoben = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
-  const gilt = (r: (typeof rows)[number]) => r.betrieb === undefined || r.betrieb === betrieb;
+  const gilt = (r: (typeof rows)[number]) => !jeBetrieb || r.betrieb === betrieb;
   return rows.filter((r) => r.art === "arbeitszimmer" && !r.reversesId && !aufgehoben.has(r.id) && gilt(r)).reduce((sum, r) => sum + r.amount, 0);
 }

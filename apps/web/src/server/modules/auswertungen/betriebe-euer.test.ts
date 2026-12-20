@@ -58,7 +58,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
   /** Erst hier geladen: Das Modul gibt es erst mit der Umsetzung, die Fixtures laufen bis dahin */
   const jeBetrieb = async (year: number) => {
     auswertung ??= await import("./betriebe-euer.ts");
-    return (await auswertung.euerJeBetrieb(year))!;
+    return (await auswertung.euerJeBetrieb(year))!.je;
   };
 
   async function reset(kr: Kontenrahmen, versteuerung: "ist" | "soll") {
