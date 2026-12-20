@@ -101,7 +101,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.standText).toBe("Stand 31.12.2026");
     expect(d.title).toBe("Häusliches Arbeitszimmer");
     expect(d.steuerpflichtiger).toBe("Steuerpflichtiger: Testfirma");
-    expect(d.objekt).toBe("Objekt: Beispielweg 12, 12345 Musterstadt");
+    expect(d.anschriftDesBetriebs).toBe("Anschrift des Betriebs: Beispielweg 12, 12345 Musterstadt");
     expect(d.objektzeile).toBe("Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
     expect(d.betrieblicherAnteil).toMatchObject({ titel: "BETRIEBLICHER ANTEIL NETTO", betrag: "653,40" });
     expect(d.betrieblicherAnteil?.flaechen).toEqual([
@@ -160,9 +160,9 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     const flach = text.replace(/\s+/g, " ");
     expect(text).toContain("Häusliches Arbeitszimmer");
     expect(flach).toContain("Steuerpflichtiger: Testfirma");
-    expect(flach).toContain("Objekt: Beispielweg 12, 12345 Musterstadt");
+    expect(flach).toContain("Anschrift des Betriebs: Beispielweg 12, 12345 Musterstadt");
     expect(flach).toContain("Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
-    // #3621: Die Anschrift steht genau einmal auf dem Blatt (in der Objekt-Zeile), nicht zusätzlich in der Kopfzeile
+    // #3621: Die Anschrift steht genau einmal auf dem Blatt (in der Zeile „Anschrift des Betriebs“), nicht zusätzlich in der Kopfzeile
     expect(flach.match(/Beispielweg 12/g)).toHaveLength(1);
     expect(flach).toContain("Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.");
     expect(flach).toContain("BETRIEBLICHER ANTEIL NETTO");
@@ -195,31 +195,31 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(flach).toContain("Häusliches Arbeitszimmer / Musterstadt / 2026");
   });
 
-  it("nennt Steuerpflichtigen und Objekt aus den Firmendaten und lässt leere Teile weg (#3621)", () => {
+  it("nennt Steuerpflichtigen und Anschrift des Betriebs aus den Firmendaten und lässt leere Teile weg (#3621)", () => {
     const a = aufstellung();
     const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
     expect(d.steuerpflichtiger).toBe("Steuerpflichtiger: Testfirma");
-    expect(d.objekt).toBe("Objekt: Beispielweg 12, 12345 Musterstadt");
+    expect(d.anschriftDesBetriebs).toBe("Anschrift des Betriebs: Beispielweg 12, 12345 Musterstadt");
     expect(d.objektzeile.startsWith("Beispielweg")).toBe(false);
     // Ohne Straße und PLZ bleibt der Ort
     const nurOrt = arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "Musterstadt" }, "2026-12-31");
-    expect(nurOrt.objekt).toBe("Objekt: Musterstadt");
+    expect(nurOrt.anschriftDesBetriebs).toBe("Anschrift des Betriebs: Musterstadt");
     expect(nurOrt.steuerpflichtiger).toBe("Steuerpflichtiger: Testfirma");
-    // Ohne Anschrift entfällt die Objekt-Zeile ganz, die Kopfzeile der Zahlen bleibt
+    // Ohne Anschrift entfällt die Anschrift-des-Betriebs-Zeile ganz, die Kopfzeile der Zahlen bleibt
     const ohne = arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31");
-    expect(ohne.objekt).toBe("");
+    expect(ohne.anschriftDesBetriebs).toBe("");
     expect(ohne.objektzeile).toBe("Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
     const text = pdfText(buildArbeitszimmerAufstellungPdf(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31")).replace(/\s+/g, " ");
     expect(text).not.toContain("Beispielweg");
-    expect(text).not.toContain("Objekt:");
+    expect(text).not.toContain("Anschrift des Betriebs:");
     expect(text).toContain("Steuerpflichtiger: Testfirma");
     // Leere Firmendaten: beide Zeilen entfallen samt Beschriftung
     const leer = arbeitszimmerAufstellungPdfData(a, { name: "", strasse: "", plz: "", ort: "" }, "2026-12-31");
     expect(leer.steuerpflichtiger).toBe("");
-    expect(leer.objekt).toBe("");
+    expect(leer.anschriftDesBetriebs).toBe("");
     const textLeer = pdfText(buildArbeitszimmerAufstellungPdf(a, { name: "", strasse: "", plz: "", ort: "" }, "2026-12-31")).replace(/\s+/g, " ");
     expect(textLeer).not.toContain("Steuerpflichtiger");
-    expect(textLeer).not.toContain("Objekt:");
+    expect(textLeer).not.toContain("Anschrift des Betriebs:");
   });
 
   it("druckt bei mehreren Flächen je Fläche eine Zeile und zählt Buchungen ohne Fläche", () => {

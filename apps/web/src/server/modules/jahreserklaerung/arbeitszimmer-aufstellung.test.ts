@@ -420,9 +420,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const blatt = text.replace(/\s+/g, " ");
     expect(blatt).toContain("Jahresaufstellung Arbeitszimmer 2025");
     expect(blatt).toContain("Häusliches Arbeitszimmer");
-    // #3621: Steuerpflichtiger und Objekt stehen unter der Überschrift, die Anschrift nicht doppelt (#3623: Umfang-Satz)
+    // #3621: Steuerpflichtiger und Anschrift des Betriebs stehen unter der Überschrift, die Anschrift nicht doppelt (#3623: Umfang-Satz)
     expect(blatt).toContain("Steuerpflichtiger: Testfirma");
-    expect(blatt).toContain("Objekt: Musterstraße 1, 93047 Regensburg");
+    expect(blatt).toContain("Anschrift des Betriebs: Musterstraße 1, 93047 Regensburg");
     expect(blatt.match(/Musterstraße 1/g)).toHaveLength(1);
     expect(blatt).toContain("Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.");
     expect(blatt).toContain("333,40");

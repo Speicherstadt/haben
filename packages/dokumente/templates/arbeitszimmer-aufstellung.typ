@@ -38,9 +38,9 @@
   #linebreak()
   #text(size: 9.5pt, d.steuerpflichtiger)
 ]
-#if d.objekt != "" [
+#if d.anschriftDesBetriebs != "" [
   #linebreak()
-  #text(size: 9.5pt, d.objekt)
+  #text(size: 9.5pt, d.anschriftDesBetriebs)
 ]
 #if d.objektzeile != "" [
   #linebreak()

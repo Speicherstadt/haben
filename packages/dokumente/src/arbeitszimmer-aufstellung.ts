@@ -117,9 +117,9 @@ function summenZeile(s: { netto: number; steuer: number; brutto: number; privat:
 export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, firma: AufstellungFirma, stand: string) {
   const betrag = (cents: number) => formatHundredths(cents);
   const anschrift = anschriftText(firma);
-  // #3621: Steuerpflichtiger und Objekt stehen unter der Überschrift; die Anschrift nicht zusätzlich in der Kopfzeile
+  // #3621: Steuerpflichtiger und Anschrift des Betriebs stehen unter der Überschrift; die Anschrift nicht zusätzlich in der Kopfzeile
   const steuerpflichtiger = kopfZeile("Steuerpflichtiger", firma.name.trim());
-  const objekt = kopfZeile("Objekt", anschrift);
+  const anschriftDesBetriebs = kopfZeile("Anschrift des Betriebs", anschrift);
   const titel = "Häusliches Arbeitszimmer";
   const hatZeilen = a.kopf.zeilen > 0;
   // Abzugsmethode (#3523): eigener Satz, wenn vorhanden; sind beide Wege gebucht, trägt der Trenn-Satz die Einordnung
@@ -152,10 +152,9 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
     standText: `Stand ${formatDate(stand)}`,
     title: titel,
     steuerpflichtiger,
-    objekt,
+    anschriftDesBetriebs,
     objektzeile,
     firma: firma.name,
-    objektAnschrift: anschrift,
     // #3573: Der Trenn-Satz steht nur im gesperrten Fehlerfall über den Blöcken; die Jahrespauschale wird erst gezeigt,
     // wenn sie gebucht ist, und dann trägt der Pauschale-Block sie
     leitung: a.hinweise.includes(TRENNSATZ) ? TRENNSATZ : "",
