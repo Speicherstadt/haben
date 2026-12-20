@@ -20,7 +20,7 @@ const KOSTEN = /aufwand|aufwend|kosten|gebühr|gebuehr|schmälerung|schmaelerung
  * Nebenleistungen (Säumniszuschläge, Zinsen): Sie bleiben Ausgabe bzw. Erlös (legacy-einordnung.ts, SIDE_PAYMENT).
  */
 const UMSATZSTEUER =
-  /^(?!.*(einfuhr|13b|säumnis|saeumnis|verspätung|verspaetung|zuschlag|zins|erlös|erloes)).*umsatzsteuer.*(vorauszahlung|erstattung|nachzahlung|guthaben|frühere|fruehere|vorjahr)/i;
+  /^(?!.*(einfuhr|13b|säumnis|saeumnis|verspätung|verspaetung|zuschlag|zins|erlös|erloes))(?=.*umsatzsteuer).*(vorauszahlung|erstattung|nachzahlung|guthaben|zahllast|frühere|fruehere|vorjahr)/i;
 
 /** „Ertrag“ nicht als Teil von „Vertrag“ oder „Übertrag“, und nicht die Steuern vom Einkommen und Ertrag */
 const ERLOES = /^(?!.*(ertrags?steuer|steuern? vom)).*(erlös|erloes|einnahme|(?<![vb])ertr(a|ä|ae)g)/i;
@@ -29,7 +29,7 @@ const KINDS: [RegExp, PapierkramCategoryKind][] = [
   // Im Einzelunternehmen zählt die Gewerbesteuer im Abgleich als Ausgabe der alten Bücher, obwohl sie keine Betriebsausgabe
   // ist (§ 4 Abs. 5b EStG, legacy-einordnung.ts); für GmbH und UG ist sie Steuer vom Einkommen
   [/gewerbesteuer|körperschaftsteuer|koerperschaftsteuer/i, "ertragsteuern"],
-  [/umsatzsteuer.*sondervorauszahlung/i, "sondervorauszahlung"],
+  [/sondervorauszahlung/i, "sondervorauszahlung"],
   [UMSATZSTEUER, "umsatzsteuer"],
   // Zinsabschlag- und Kapitalertragsteuer werden auf die Einkommensteuer angerechnet (§ 36 Abs. 2 Nr. 2 EStG, § 12 Nr. 3 EStG)
   [/privat|einkommensteuer|kirchensteuer|zinsabschlag|kapitalertragsteuer/i, "privat"],
