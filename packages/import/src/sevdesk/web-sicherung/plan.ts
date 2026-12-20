@@ -42,6 +42,15 @@ const refId = (ref: unknown): string | null => {
   return id == null || String(id) === "" ? null : String(id);
 };
 
+/** Gleiche Werte, unabhängig von der Reihenfolge der Felder (wie isDeepStrictEqual in order-pdfs.ts, ohne node:util) */
+function gleich(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && gleich((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
 const alle = async <T>(liste: AsyncGenerator<T>): Promise<T[]> => {
   const out: T[] = [];
   for await (const o of liste) out.push(o);
@@ -143,14 +152,20 @@ async function belege(client: SevdeskClient, gelistet: Gelistet[], version: stri
         if (erwartet.kind === "verweis") await client.document(erwartet.documentId);
       } else {
         await client.orderRelatedObjects(g.id);
-        // Wie createOrderPdfImporter: PDF nur in geprüfter Version, Stand vor und nach dem PDF (auftragNachPdf); nach
-        // einer Änderung durch den Abruf kein weiteres Auftrags-PDF
+        // Wie createOrderPdfImporter: PDF nur in geprüfter Version, Stand vor und nach dem PDF (auftragNachPdf), auch nach
+        // einem gescheiterten Abruf; nach einem Fehler oder einer Änderung kein weiteres Auftrags-PDF
         const vorher = await client.order(g.id);
         if (!SEV_AUFTRAG_PDF_VERSIONEN.has(version) || auftragsPdf.gestoppt) return;
-        await client.orderPdf(g.id);
-        if (JSON.stringify(await client.order(g.id)) === JSON.stringify(vorher)) return;
+        const fehler = await client.orderPdf(g.id).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        if (isStatus(fehler, 401)) throw fehler;
+        const unveraendert = gleich(await client.order(g.id), vorher);
+        if (unveraendert && !fehler) return;
         auftragsPdf.gestoppt = true;
-        melde(`Auftrag ${g.id} hat sich beim Abruf des PDFs geändert. Weitere Auftrags-PDFs holt das Skript nicht; Haben nennt sie.`);
+        melde(`Auftrag ${g.id}: Abruf des PDFs ${fehler ? "gescheitert" : "hat ihn geändert"}. Weitere Auftrags-PDFs holt das Skript nicht; Haben nennt sie.`);
+        if (fehler) throw fehler;
       }
       // Buchungskonten der Positionen in Version 1.0 (sevdeskPositionAccount): ohne accountDatev zählt accountingType
       if (version !== "2.0" && g.kind !== "order")

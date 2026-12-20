@@ -188,6 +188,8 @@ export async function sicherungStarten(): Promise<void> {
       }
     }
     await laufSpeichern(db, { ...lauf, fertig: true });
+    // Die Buchhaltungsdaten stehen jetzt in den heruntergeladenen Dateien; im Browser von my.sevdesk.de bleiben sie nicht
+    await anfrage(db.transaction("antworten", "readwrite").objectStore("antworten").clear());
     log(
       "Fertig. Lade in Haben unter Einstellungen › Import › sevDesk alle Teile der Sicherung hoch, danach die DATEV-Exporte im Schritt „DATEV-Export übernehmen“.",
     );

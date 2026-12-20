@@ -33,7 +33,15 @@ export function pruefeSevdeskAnfrage(method: string, url: URL, origin: string): 
     return { mitAnmeldung: false };
   }
   if (url.origin !== origin || !url.pathname.startsWith("/api/v1/")) throw new SevdeskAnfrageAbgelehnt(`Adresse außerhalb der API: ${url.href}`);
-  if (GESPERRT.test(url.pathname)) throw new SevdeskAnfrageAbgelehnt(`Gesperrter Pfad: ${url.pathname}`);
+  // Auch kodiert gesperrt (etwa %4A für J); lässt sich der Pfad nicht dekodieren, ist er nicht vom Client
+  const pfad = (() => {
+    try {
+      return decodeURIComponent(url.pathname);
+    } catch {
+      throw new SevdeskAnfrageAbgelehnt(`Pfad nicht lesbar: ${url.pathname}`);
+    }
+  })();
+  if (GESPERRT.test(pfad)) throw new SevdeskAnfrageAbgelehnt(`Gesperrter Pfad: ${url.pathname}`);
   if (m === "GET") return { mitAnmeldung: true };
   if (m === "POST" && url.pathname === DATEV_AUFTRAG_PFAD && url.searchParams.getAll("enshrineDocuments").join() === "false") return { mitAnmeldung: true };
   throw new SevdeskAnfrageAbgelehnt(`${m} ${url.pathname} ist nicht erlaubt: Das Skript liest nur.`);

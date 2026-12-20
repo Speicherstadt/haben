@@ -272,7 +272,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Sicherung aus der Web-Oberfläche wi
     expect(plan.jahre).toEqual([2024]);
     const einteilung = teileEinteilen(
       [...speicher.antworten].map(([k, a]) => [k, a.body.byteLength] as [string, number]),
-      2_000,
+      8_000,
     );
     expect(einteilung.length).toBeGreaterThan(1);
     const kopf = { sicherung: "lauf-1", erstellt: new Date().toISOString(), stichtag, origin: "https://my.sevdesk.de" };

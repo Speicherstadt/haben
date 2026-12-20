@@ -27,6 +27,8 @@ describe("pruefeSevdeskAnfrage", () => {
     ["PATCH", "/api/v1/Invoice/1"],
     ["GET", "/api/v1/BookingJob/Factory/bookAllFailedBookingJobs"],
     ["GET", "/admin/steuerberater"],
+    ["GET", "/api/v1/Booking%4Aob/Factory/bookAllFailedBookingJobs"],
+    ["GET", "/api/v1/%E0%A4%A"],
   ])("lehnt %s %s ab", (method, pfad) => {
     expect(() => pruefeSevdeskAnfrage(method, url(pfad), ORIGIN)).toThrow(SevdeskAnfrageAbgelehnt);
   });

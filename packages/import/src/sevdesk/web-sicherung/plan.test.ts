@@ -8,7 +8,7 @@ import { wiedergabeFetch } from "./wiedergabe.ts";
 
 const ORIGIN = "https://my.sevdesk.de";
 const BASE = `${ORIGIN}/api/v1`;
-const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const PDF = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
 const auftrag = (id: string, version = "1") => ({
   id,
@@ -21,10 +21,11 @@ const auftrag = (id: string, version = "1") => ({
   currency: "EUR",
   sumNet: "100",
   sumGross: "119",
+  addressCountry: { id: "1", objectName: "StaticCountry" },
 });
 
-/** sevDesk mit zwei Angeboten; `aendert`: das PDF eines Auftrags ändert ihn (andere Version danach) */
-function sevdesk(buchhaltung: string, aendert: string | null = null) {
+/** sevDesk mit zwei Angeboten; `aendert`: das PDF eines Auftrags ändert ihn (andere Version danach); `umsortiert`: danach dieselben Felder in anderer Reihenfolge */
+function sevdesk(buchhaltung: string, aendert: string | null = null, umsortiert = false, scheitert = false) {
   const pdfs: string[] = [];
   const geaendert = new Set<string>();
   const fetch = (async (u: string | URL) => {
@@ -38,17 +39,23 @@ function sevdesk(buchhaltung: string, aendert: string | null = null) {
     if (pdf) {
       pdfs.push(pdf[1]!);
       if (pdf[1] === aendert) geaendert.add(pdf[1]!);
+      if (scheitert) return json({ error: { message: "kaputt" } }, 500);
       return new Response(PDF, { headers: { "content-type": "application/pdf" } });
     }
     const einzeln = /^\/Order\/(\d+)$/.exec(pfad);
-    if (einzeln) return json({ objects: [auftrag(einzeln[1]!, geaendert.has(einzeln[1]!) ? "2" : "1")] });
+    if (einzeln) {
+      const a = auftrag(einzeln[1]!, geaendert.has(einzeln[1]!) ? "2" : "1");
+      const nachPdf = umsortiert && pdfs.includes(einzeln[1]!);
+      // Auch verschachtelte Felder in anderer Reihenfolge, wie sie ein Server liefern darf
+      return json({ objects: [nachPdf ? { ...a, addressCountry: { objectName: "StaticCountry", id: "1" } } : a] });
+    }
     return liste([]);
   }) as typeof globalThis.fetch;
   return { fetch, pdfs };
 }
 
-async function aufzeichnen(buchhaltung: string, aendert: string | null = null) {
-  const konto = sevdesk(buchhaltung, aendert);
+async function aufzeichnen(buchhaltung: string, aendert: string | null = null, umsortiert = false, scheitert = false) {
+  const konto = sevdesk(buchhaltung, aendert, umsortiert, scheitert);
   const speicher = speicherImArbeitsspeicher();
   const { fetch } = aufzeichnenderFetch({ fetch: konto.fetch, speicher, origin: ORIGIN, baseUrl: BASE });
   const client = new SevdeskClient({ apiKey: "web-sitzung", baseUrl: BASE, fetch, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} });
@@ -66,6 +73,18 @@ describe("Sicherungsplan: Auftrags-PDFs", () => {
     const { pdfs, speicher } = await aufzeichnen("1.0");
     expect(pdfs).toEqual(["1", "2"]);
     expect([...speicher.antworten.keys()]).toEqual(expect.arrayContaining(["GET /Order/1", "GET /Order/1 nach PDF"]));
+  });
+
+  it("hält dieselben Felder in anderer Reihenfolge nicht für eine Änderung", async () => {
+    const { pdfs } = await aufzeichnen("1.0", null, true);
+    expect(pdfs).toEqual(["1", "2"]);
+  });
+
+  it("prüft auch nach einem gescheiterten PDF nach und holt dann keine weiteren", async () => {
+    // Wie retrievePdf in order-pdfs.ts: Auch ein fehlgeschlagener Abruf kann den Auftrag verändert haben
+    const { pdfs, speicher } = await aufzeichnen("1.0", "1", false, true);
+    expect(pdfs).toEqual(["1"]);
+    expect(speicher.antworten.has("GET /Order/1 nach PDF")).toBe(true);
   });
 
   it("hört nach einer Änderung am Auftrag mit weiteren Auftrags-PDFs auf, und die Wiedergabe sieht die Änderung", async () => {

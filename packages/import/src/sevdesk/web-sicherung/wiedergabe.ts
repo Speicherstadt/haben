@@ -90,7 +90,7 @@ export function leseSevdeskSicherung(parts: { name: string; bytes: Uint8Array }[
     const eintraege = z.array(eintragSchema).safeParse(json(files, "anfragen.json", part.name));
     if (!eintraege.success) throw new SevdeskWebSicherungError(`${part.name}: anfragen.json hat ein unerwartetes Format.`);
     for (const e of eintraege.data) {
-      const body = files[e.datei];
+      const body = Object.hasOwn(files, e.datei) ? files[e.datei] : undefined;
       if (!body) throw new SevdeskWebSicherungError(`${part.name}: ${e.datei} fehlt.`);
       antworten.set(e.schluessel, { status: e.status, contentType: e.contentType, contentDisposition: e.contentDisposition, body });
     }
