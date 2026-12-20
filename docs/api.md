@@ -74,7 +74,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
 
-Bei `rechnungen:festschreiben`, `rechnungen:stornieren`, `rechnungen:korrigieren` und `rechnungen:mahnen` wählst du unter **Quelle des Dienstes** die `externalSource`, etwa `ebay`; alle vier gelten nur für Rechnungen dieser Quelle, keine schließt eine andere oder das Lesen ein. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib diesen Rechten ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen.
+Bei `rechnungen:festschreiben`, `rechnungen:stornieren`, `rechnungen:korrigieren` und `rechnungen:mahnen` wählst du unter **Quelle des Dienstes** die `externalSource`, etwa `ebay`; alle vier gelten nur für Rechnungen dieser Quelle, keines schließt ein anderes ein, und nur `rechnungen:festschreiben` schließt das Lesen ein. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib diesen Rechten ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen.
 
 ## Grundlagen
 
