@@ -55,14 +55,18 @@ async function mailProblem(invoice: { buyer: unknown; contactId: string | null }
   return null;
 }
 
-/** Mail mit der Vorlage der Stufe, nur solange zu dieser Mahnung noch keine erfolgreich gegangen ist */
-async function sendOnce(actor: string, dunningId: string): Promise<Versand> {
+async function schonGesendet(dunningId: string): Promise<boolean> {
   const [sent] = await db
     .select({ id: schema.mailLog.id })
     .from(schema.mailLog)
     .where(and(eq(schema.mailLog.dunningId, dunningId), eq(schema.mailLog.ok, true)))
     .limit(1);
-  if (sent) return { status: "schon_gesendet" };
+  return Boolean(sent);
+}
+
+/** Mail mit der Vorlage der Stufe, nur solange zu dieser Mahnung noch keine erfolgreich gegangen ist */
+async function sendOnce(actor: string, dunningId: string): Promise<Versand> {
+  if (await schonGesendet(dunningId)) return { status: "schon_gesendet" };
   try {
     const draft = await dunningMailDraft(dunningId);
     const result = await sendDunningMail(actor, dunningId, {
@@ -88,7 +92,14 @@ export async function dunExternalInvoice(
   if (!checked.ok) return checked;
   const versenden = async (dunning: Dunning) => (input.senden ? await sendOnce(actor, dunning.id) : { status: "nicht_verlangt" as const });
   const before = await dunningOfLevel(db, id, input.level);
-  if (before) return { ok: true, dunning: before, created: false, versand: await versenden(before) };
+  if (before) {
+    // Eine vorhandene Mahnung geht nur noch per Mail, solange etwas offen ist, nicht nach Zahlung oder Storno
+    const offen = async () => ((await finalInvoice(id, input.today))?.open ?? 0) > 0;
+    if (input.senden && !(await schonGesendet(before.id)) && !(await offen())) {
+      return abgelehnt("unprocessable", "Für diese Rechnung ist nichts offen. Keine Mahnung gesendet.");
+    }
+    return { ok: true, dunning: before, created: false, versand: await versenden(before) };
+  }
   const problem = input.senden ? await mailProblem(checked.invoice) : null;
   if (problem) return abgelehnt("unprocessable", `${problem} Keine Mahnung erstellt.`);
   const { dunning, created } = await createOnce(actor, await vorgaben(id, input), input.today);

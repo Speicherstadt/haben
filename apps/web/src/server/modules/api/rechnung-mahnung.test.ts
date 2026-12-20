@@ -209,6 +209,23 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     expect(sent).toHaveLength(1);
   }, 60_000);
 
+  it("vorhandene Stufe nachträglich senden: nach Storno nichts mehr offen, 422 und keine Mail", async () => {
+    const invoice = await rechnung({ externalSource: "abo", externalId: "4711" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    const ohneVersand = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 });
+    expect(ohneVersand.status).toBe(200);
+    await rechnungen.cancelInvoice(actor, invoice.id, "2026-10-15");
+    await mailZugang();
+
+    // Ein Dienst, der seinen Aufruf mit senden wiederholt, mahnt eine stornierte Rechnung nicht per Mail
+    const nachStorno = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true });
+    expect(nachStorno.status).toBe(422);
+    expect(await nachStorno.json()).toMatchObject({ error: { code: "unprocessable", message: expect.stringMatching(/nichts offen/) } });
+    expect(sent).toHaveLength(0);
+    // Ohne senden bleibt der Aufruf wiederholbar und liefert die vorhandene Mahnung
+    expect(await (await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 })).json()).toMatchObject({ gemahnt: false });
+  }, 60_000);
+
   it("nicht überfällig, bezahlt per Lastschrift oder ungültige Stufe: Rückfragen wie in Haben", async () => {
     const neu = await rechnung({ externalSource: "abo", externalId: "4712" }, "2026-10-10");
     const { token: bearer } = await token(["rechnungen:mahnen"]);

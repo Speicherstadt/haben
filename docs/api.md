@@ -313,7 +313,7 @@ Es gelten alle Prüfungen von Hand, eine Rückfrage kommt als `422`, und nichts 
 - `level`: 1 Zahlungserinnerung, 2 Mahnung, 3 letzte Mahnung. Eine frühere Stufe als die nächste geht wie in Haben nicht.
 - Frist (heute plus die Frist aus den Einstellungen), Mahngebühr der Stufe sowie Einleitung und Schluss kommen aus den Einstellungen, wie sie das Formular vorschlägt. `flatFee` setzt die Verzugspauschale an, `interest` (`geschaeftskunde`, `verbraucher`) die Verzugszinsen.
 - `senden` schickt die Mahnung mit der Vorlage der Stufe und dem PDF an den Kunden. Ohne E-Mail-Zugang oder Adresse kommt `422`, und keine Mahnung entsteht. `versand` in der Antwort wie beim [Festschreiben](#festschreiben-und-versenden).
-- Jede Stufe entsteht über die API höchstens einmal: Gibt es sie schon, kommt sie mit `gemahnt: false` zurück, und eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist.
+- Jede Stufe entsteht über die API höchstens einmal: Gibt es sie schon, kommt sie mit `gemahnt: false` zurück, und eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist und die Rechnung noch offen ist; nach Zahlung oder Storno kommt mit `senden` eine `422`.
 
 Ist die Rechnung nicht fällig oder nichts mehr offen, kommt `422`. Gebühren und Zinsen bucht Haben nicht; für Mahnungen gibt es keinen Webhook.
 

@@ -142,7 +142,8 @@ export const INVOICE_DUNNING_ROUTES: ApiRoute[] = [
       "Nur überfällige, festgeschriebene Rechnungen aus der Quelle, für die das Token in Haben freigegeben ist. Haben erstellt die Mahnung " +
       "der gewählten Stufe wie unter Mahnwesen: Frist heute plus die Frist aus den Einstellungen, Mahngebühr der Stufe, Einleitung und Schluss " +
       "aus der Vorlage der Stufe, PDF im Briefbogen; mit senden geht sie per E-Mail an den Kunden. Idempotent: Gibt es die Stufe schon, " +
-      "kommt diese Mahnung zurück, eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist. Gebühren und Zinsen bucht Haben nicht.",
+      "kommt diese Mahnung zurück, eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist und die Rechnung offen ist. " +
+      "Gebühren und Zinsen bucht Haben nicht.",
     requestBody: "DunningCreate",
     responses: {
       200: { schema: "DunningCreated", description: "Die Mahnung, mit diesem Aufruf erstellt oder schon vorhanden, mit dem Ergebnis des Versands" },
