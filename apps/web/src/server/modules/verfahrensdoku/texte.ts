@@ -150,6 +150,11 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
       s.company?.mcpEnabled
         ? "Programme und KI-Assistenten greifen mit API-Tokens zu, die der Inhaber anlegt und widerruft; jedes Token hat nur die genannten Rechte und läuft ab. Im Änderungsprotokoll steht das Token als Akteur."
         : "Der Zugang für Programme über API-Tokens (MCP, REST-API) ist ausgeschaltet.",
+      ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:festschreiben"))
+        ? [
+            "Festschreiben über die API: Ein Token mit rechnungen:festschreiben schreibt Entwürfe seiner einen Quelle ohne Klick fest, auf demselben Weg wie von Hand (Nummer, PDF, E-Rechnung, Buchung) und mit denselben Prüfungen; Storno und Korrektur bleiben in Haben. Unbezahlte Entwürfe nur, wenn der Inhaber das beim Anlegen des Tokens erlaubt hat. Quelle und Freigabe lassen sich danach nicht ändern; die Freigabe steht mit Konto und Zeitpunkt im Änderungsprotokoll („unbezahlt-freigegeben“), ihr Ende mit dem Widerruf des Tokens.",
+          ]
+        : []),
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",
     ],
     liste: [

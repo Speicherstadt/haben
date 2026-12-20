@@ -104,6 +104,14 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
         /^API-Token „Abo“: rechnungen:festschreiben \(nur Entwürfe der Quelle „abo“, auch unbezahlte, Freigabe im Änderungsprotokoll als „unbezahlt-freigegeben“\), gültig bis/,
       ),
     );
+    // Wer festschreiben darf, wer unbezahlte Entwürfe freigibt und wie das protokolliert ist, steht im Absatz zu den Tokens (#3558)
+    const festschreiben =
+      /Festschreiben über die API: .*ohne Klick.*wie von Hand.*nur, wenn der Inhaber.*beim Anlegen.*nicht ändern.*„unbezahlt-freigegeben“.*Widerruf/;
+    expect(zugaenge.absaetze.join("\n")).toMatch(festschreiben);
+    const stand = await doku.readInstanzStand(now);
+    const ohneFestschreiben = { ...stand, tokens: stand.tokens.filter((t) => !t.scopes.includes("rechnungen:festschreiben")) };
+    const ohne = doku.buildProcedureDocument(ohneFestschreiben, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
+    expect(ohne.absaetze.join("\n")).not.toMatch(/Festschreiben über die API/);
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
     const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");
     expect(system).toContain(`„${rolle!.login}“`);
