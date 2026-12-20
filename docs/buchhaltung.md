@@ -443,7 +443,7 @@ Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab 
 
 Eine Zeile der EÜR gehört zum Betrieb ihrer KOST1, bei Pauschalen und Anlagen wie gebucht. Die Summe aller Betriebe ist je Zeile die gemeinsame EÜR, bei gezahlter und erstatteter Umsatzsteuer ihr Saldo. Buchungen einer Anlage, auch Privatnutzung und Entnahme, gehören zum Betrieb der Anlage. Gewerbesteuer gehört zum einzigen Betrieb mit Einkunftsart Gewerbe, sonst zum ersten Betrieb. Zinsen und Zuschläge zur Umsatzsteuer teilt Haben nach den Anteilen der Betriebe an der gezahlten Umsatzsteuer.
 
-Entnahmen und Einlagen folgen der KOST1 ihrer Zeile, sonst dem einen Betrieb der übrigen Zeilen der Buchung. Was keine KOST1 trägt, etwa Lohn, Bareinnahmen, gemietete Fahrzeuge und Abzüge als Kleinunternehmer, steht beim ersten Betrieb, der es als „ohne Zuordnung“ ausweist. Diese Zuordnungen sind Vorgaben von Haben; stimme sie mit der Steuerberatung ab. Die Aufgabe eines Betriebs und der Wechsel des Betriebs für Buchungen ohne KOST1 sind noch nicht möglich.
+Entnahmen und Einlagen folgen der KOST1 ihrer Zeile, sonst dem einen Betrieb der übrigen Zeilen der Buchung. Was keine KOST1 trägt, etwa Lohn, Bareinnahmen und gemietete Fahrzeuge, steht beim ersten Betrieb, der es als „ohne Zuordnung“ ausweist; dort stehen auch die Abzüge als Kleinunternehmer. Diese Zuordnungen sind Vorgaben von Haben; stimme sie mit der Steuerberatung ab. Die Aufgabe eines Betriebs und der Wechsel des Betriebs für Buchungen ohne KOST1 sind noch nicht möglich.
 
 ## Buchungssätze
 
