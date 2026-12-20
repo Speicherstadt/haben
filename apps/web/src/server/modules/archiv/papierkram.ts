@@ -59,17 +59,35 @@ export async function removePapierkramKey(actor: string): Promise<void> {
   await withActor(actor, (tx) => tx.delete(connection).where(eq(connection.id, 1)));
 }
 
-export async function startPapierkramImport(actor: string, options: { wait?: boolean; fetch?: typeof globalThis.fetch } = {}): Promise<string> {
+export async function startPapierkramImport(
+  actor: string,
+  options: { wait?: boolean; fetch?: typeof globalThis.fetch; belegeAbJahr?: number } = {},
+): Promise<string> {
   const [stored] = await db.select().from(connection).where(eq(connection.id, 1));
   if (!stored) throw new UserError("Hinterlege zuerst deinen Papierkram-Zugang.");
 
-  const progress: LexofficeImportProgress = { phase: "kontakte", contacts: 0, contactsLinked: 0, listed: 0, imported: 0, skipped: 0, files: 0, failed: [] };
+  const abruf: NonNullable<LexofficeImportProgress["papierkramAbruf"]> = { belegeAbJahr: options.belegeAbJahr };
+  const progress: LexofficeImportProgress = {
+    phase: "kontakte",
+    contacts: 0,
+    contactsLinked: 0,
+    listed: 0,
+    imported: 0,
+    skipped: 0,
+    files: 0,
+    failed: [],
+    papierkramAbruf: abruf,
+  };
   const controller = new AbortController();
   const client = createPapierkramClient({
     domain: stored.domain,
     apiKey: decrypt(stored.ciphertext).toString("utf8"),
     signal: controller.signal,
     fetch: options.fetch,
+    belegeAbJahr: options.belegeAbJahr,
+    onRemainingQuota(quota) {
+      abruf.remainingQuota = quota;
+    },
   });
   await refreshImportRuns();
   const [run] = await withActor(actor, (tx) =>
@@ -83,9 +101,19 @@ export async function startPapierkramImport(actor: string, options: { wait?: boo
 
   const job = runPapierkramImport(actor, id, stored.domain, client, progress, controller.signal)
     .then(() => finish(id, progress, "fertig", null))
-    .catch((error: unknown) =>
-      finish(id, progress, controller.signal.aborted ? "abgebrochen" : "fehler", controller.signal.aborted ? "Abgebrochen." : errorMessage(error)),
-    )
+    .catch((error: unknown) => {
+      if (controller.signal.aborted) return finish(id, progress, "abgebrochen", "Abgebrochen.");
+      if (error instanceof PapierkramApiError && error.status === 429) abruf.remainingQuota = error.remainingQuota;
+      const message = errorMessage(error);
+      return finish(
+        id,
+        progress,
+        "fehler",
+        abruf.remainingQuota !== undefined && error instanceof PapierkramApiError && error.status === 429
+          ? `${message} API-Restkontingent: ${abruf.remainingQuota}.`
+          : message,
+      );
+    })
     .catch((error: unknown) => console.error("Papierkram-Abruf: Abschluss nicht gespeichert", error))
     .finally(() => running.delete(id));
 

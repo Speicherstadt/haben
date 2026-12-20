@@ -47,6 +47,58 @@ describe("Papierkram-API (lesender Abruf)", () => {
     });
   });
 
+  it.each([
+    ["invoices", "/income/invoices"],
+    ["vouchers", "/expense/vouchers"],
+    ["companies", "/contact/companies"],
+    ["estimates", "/income/estimates"],
+    ["bankConnections", "/banking/bank_connections"],
+  ] as const)("begrenzt %s nur bei Rechnungen und Belegen auf das Startjahr", async (resource, path) => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(response(1, true, [101]))
+      .mockResolvedValueOnce(response(2, false, [102]));
+    const client = createPapierkramClient({ domain, apiKey, fetch, belegeAbJahr: 2025 });
+
+    await collect(client.list(resource));
+
+    const filter = resource === "invoices" || resource === "vouchers" ? "&document_date_range_start=2025-01-01" : "";
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `https://muster.papierkram.de/api/v1${path}?page=1&page_size=100${filter}`,
+      `https://muster.papierkram.de/api/v1${path}?page=2&page_size=100${filter}`,
+    ]);
+  });
+
+  it("liest das Restkontingent der ersten Antwort und liefert den Wert im endgültigen 429", async () => {
+    const first = response(1, true, [101]);
+    first.headers.set("X-Remaining-Quota", "12");
+    const rateLimit = new Response(null, { status: 429, headers: { "Retry-After": "1", "X-Remaining-Quota": "11" } });
+    const quotaLimit = new Response(null, { status: 429, headers: { "X-Remaining-Quota": "0" } });
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(first).mockResolvedValueOnce(rateLimit).mockResolvedValueOnce(quotaLimit);
+    const sleep = vi.fn<(ms: number) => Promise<void>>().mockResolvedValue(undefined);
+    const onRemainingQuota = vi.fn();
+    const client = createPapierkramClient({ domain, apiKey, fetch, sleep, onRemainingQuota });
+
+    await expect(collect(client.list("invoices"))).rejects.toMatchObject({ status: 429, remainingQuota: 0 });
+    expect(onRemainingQuota).toHaveBeenCalledExactlyOnceWith(12);
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(1000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([null, "", "-1", "1.5", "9007199254740992"])("ignoriert ungültiges oder fehlendes Restkontingent %s", async (header) => {
+    const first = response(1, true, [101]);
+    if (header !== null) first.headers.set("X-Remaining-Quota", header);
+    const second = response(2, false, [102]);
+    second.headers.set("X-Remaining-Quota", "12");
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    const onRemainingQuota = vi.fn();
+    const client = createPapierkramClient({ domain, apiKey, fetch, onRemainingQuota });
+
+    await collect(client.list("invoices"));
+
+    expect(onRemainingQuota).not.toHaveBeenCalled();
+  });
+
   it("bricht einen falschen Seitenumschlag mit Hinweis ab", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(1, true, []));
     const client = createPapierkramClient({ domain, apiKey, fetch });

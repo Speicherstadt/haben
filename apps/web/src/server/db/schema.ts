@@ -5056,6 +5056,8 @@ export type LexofficeImportProgress = {
   papierkramExport?: PapierkramExportProgress;
   /** Papierkram: Kontoumsätze ins Archiv (legacy_bank_transactions), neu und schon früher */
   papierkramBank?: { imported: number; known: number; accounts: number };
+  /** Papierkram-API: gewähltes Startjahr für Belege und vom Anbieter gemeldetes Restkontingent. */
+  papierkramAbruf?: { belegeAbJahr?: number; remainingQuota?: number };
   /** Papierkram: Zeiteinträge als service_entries, neu und aktualisiert */
   papierkramTimes?: { created: number; updated: number; failed: number };
   /** Papierkram: Artikel aus Waren_oder_Dienstleistungen, neu und schon vorhanden */
