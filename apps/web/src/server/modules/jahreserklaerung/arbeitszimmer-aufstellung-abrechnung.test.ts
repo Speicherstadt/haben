@@ -376,4 +376,40 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(blatt).not.toContain("Wasserabrechnung");
     expect(blatt).not.toContain("Wasser Grundpreis");
   }, 30_000);
+
+  it("benennt eine Strom-Abrechnung „Gutschrift Strom“ und hält das Wortkriterium bei „Grundpreis“ fest (#3577)", async () => {
+    await firma("SKR03");
+    // Strom 19 %: 100,00 € und 20,00 € Grundpreis, je halb privat. Beide Beschreibungen tragen „Strom“ („Strom Grundpreis“),
+    // also Gutschrift Strom; Zahlungen 214,20 € gegen Aufwand 142,80 € → Guthaben 71,40 €.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 10_000, beschreibung: "Strom" },
+        { taxRate: 1900, gesamt: 4_000, privat: 2_000, beschreibung: "Strom Grundpreis" },
+      ],
+      -7_140,
+      21_420,
+      "Stromabrechnung",
+    );
+    // Gegenprobe zum Wortkriterium: Ein Posten, der nur „Grundpreis“ heißt, enthält `strom` nicht; dann bleibt es Nebenkosten.
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 10_000, beschreibung: "Strom" },
+        { taxRate: 1900, gesamt: 4_000, privat: 2_000, beschreibung: "Grundpreis" },
+      ],
+      7_140,
+      7_140,
+      "Stromabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Gutschrift Strom", "Nachzahlung Nebenkosten"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Strom");
+    expect(blatt).toContain("Nachzahlung Nebenkosten");
+    expect(blatt).not.toContain("Stromabrechnung");
+  }, 30_000);
 });

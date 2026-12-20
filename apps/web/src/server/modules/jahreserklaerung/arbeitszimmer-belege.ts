@@ -60,8 +60,10 @@ const quadratmeter = (milli: number) => Math.round(milli / 10) / 100;
 const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): string => texte.find((text) => (text ?? "").trim() !== "") ?? "";
 
 /**
- * Die Arten, die eine Abrechnung über eine einzelne Leistung nennt (#3577): Nennen alle Kostenpositionen das Wort (Wasser
- * samt Abwasser, Strom samt Grundpreis), trägt der Buchungstext es; sonst sind es verschiedene Kostenarten (Nebenkosten).
+ * Die Arten, die eine Abrechnung über eine einzelne Leistung nennt (#3577): Enthält jede nicht-leere Beschreibung der
+ * Kostenpositionen dasselbe Wort `wasser` oder `strom` (auch in Zusammensetzungen wie „Abwasser“ oder „Strom Grundpreis“),
+ * trägt der Buchungstext die Art; sonst sind es verschiedene Kostenarten (Nebenkosten). Ein Posten, der nur „Grundpreis“
+ * heißt, trägt das Wort nicht und macht aus der Abrechnung keine Stromabrechnung.
  */
 const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
   ["wasser", "Wasser"],

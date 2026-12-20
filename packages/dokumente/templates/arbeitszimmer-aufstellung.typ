@@ -32,17 +32,17 @@
   text(size: 8pt, fill: muted, d.kopfLinks),
   text(size: 8pt, fill: muted, d.standText),
 )
-#v(2mm)
+#v(1.5mm)
 #semibold(text(size: 15pt, d.title))
 #if d.objektzeile != "" [
   #linebreak()
   #text(size: 9.5pt, d.objektzeile)
 ]
-#v(3mm)
+#v(2mm)
 
 // BETRIEBLICHER ANTEIL NETTO mit Fläche und Flächenanteil; entfällt in einem Jahr nur mit Pauschale
 #if d.betrieblicherAnteil != none [
-  #block(width: 100%, fill: rgb("f4f4f4"), inset: 3mm, radius: 1mm)[
+  #block(width: 100%, fill: rgb("f4f4f4"), inset: 2.5mm, radius: 1mm)[
     #grid(
       columns: (1fr, auto),
       align: (left + bottom, right + bottom),
@@ -53,7 +53,7 @@
       #text(size: 8pt, fill: muted, f)
     ]
   ]
-  #v(2.5mm)
+  #v(2mm)
 ]
 
 #if d.abzugsmethode != "" [
@@ -70,14 +70,14 @@
 
 // Jahresübersicht nach Kostenart
 #if d.jahresuebersicht != none [
-  #v(4mm)
+  #v(2.5mm)
   #semibold(text(size: 11pt, d.jahresuebersicht.titel))
   #v(1mm)
   #table(
     columns: (1fr, 22mm, 22mm, 22mm, 22mm, 22mm),
     align: (left + bottom, right + bottom, right + bottom, right + bottom, right + bottom, right + bottom),
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
-    inset: (x: 1.4mm, y: 1mm),
+    inset: (x: 1.4mm, y: 0.85mm),
     table.header(
       text(size: 8pt, fill: muted, [Kostenart]),
       text(size: 8pt, fill: muted, [Betr. netto]),
@@ -105,7 +105,7 @@
 
 // Jahrespauschale statt tatsächlicher Kosten (zwischen Jahresübersicht und Hinweis/Verzeichnis)
 #if d.pauschale != none [
-  #v(4mm)
+  #v(2.5mm)
   #semibold(text(size: 11pt, d.pauschale.titel))
   #v(1mm)
   #table(
@@ -121,19 +121,19 @@
 ]
 
 // USt- und Vorsteuer-Hinweis
-#v(3mm)
+#v(2mm)
 #text(size: 8pt, fill: muted, d.ustHinweis)
 
 // Belegverzeichnis: verwirft Belegkennungen auf Seite 1, die Spalte ID der Tabellen trägt den Buchstaben
 #if d.belegverzeichnis.zeilen.len() > 0 [
-  #v(4mm)
+  #v(2.5mm)
   #semibold(text(size: 11pt, d.belegverzeichnis.titel))
   #v(1mm)
   #table(
     columns: (10mm, 60mm, 1fr),
     align: (left + bottom, left + bottom, left + bottom),
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
-    inset: (x: 1.4mm, y: 1mm),
+    inset: (x: 1.4mm, y: 0.85mm),
     table.header(
       text(size: 8pt, fill: muted, [ID]),
       text(size: 8pt, fill: muted, [Referenz]),
@@ -148,14 +148,14 @@
 ]
 
 // Umfang der Aufstellung
-#v(4mm)
+#v(2.5mm)
 #semibold(text(size: 10pt, d.umfang.titel))
 #v(1mm)
 #text(size: 8pt, d.umfang.text)
 
 // Hinweise gesammelt unter den Tabellen
 #if d.hinweise.len() > 0 [
-  #v(4mm)
+  #v(2.5mm)
   #semibold(text(size: 10pt, d.hinweiseTitel))
   #v(1mm)
   #for h in d.hinweise [

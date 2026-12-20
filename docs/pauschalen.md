@@ -76,7 +76,9 @@ Die **Vorsteuer** kommt aus den gebuchten Vorsteuerzeilen derselben Buchungen: B
 
 Die **Bezeichnung** einer Zeile kommt aus der Beschreibung der Arbeitszimmer-Position der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“.
 
-Bei einem Abrechnungsbeleg kommt die Bezeichnung nicht aus einer einzelnen Kostenposition, deren Reihenfolge stammt aus der Auslesung. Die Buchung trägt den Saldo und heißt nach seiner Richtung: „Gutschrift Nebenkosten“ bei negativem Saldo, „Nachzahlung Nebenkosten“ bei positivem. Nennen alle Kostenpositionen dieselbe Art — Wasser samt Abwasser, Strom samt Grundpreis —, steht sie im Text: „Gutschrift Wasser“ ([#3577](https://github.com/Speicherstadt/haben/issues/3577)).
+Bei einem Abrechnungsbeleg kommt die Bezeichnung nicht aus einer einzelnen Kostenposition, deren Reihenfolge stammt aus der Auslesung. Die Buchung trägt den Saldo und heißt nach seiner Richtung: „Gutschrift Nebenkosten“ bei negativem Saldo, „Nachzahlung Nebenkosten“ bei positivem. Fehlt der Saldo, entscheidet das Vorzeichen des Betrags; bei 0 bleibt die erste Positionsbeschreibung stehen.
+
+Enthält jede nicht-leere Beschreibung der Kostenpositionen dasselbe Wort `wasser` oder `strom` — auch in Zusammensetzungen wie „Abwasser“ oder „Strom Grundpreis“ —, steht die Art im Text: „Gutschrift Wasser“, „Gutschrift Strom“. Ein Posten, der nur „Grundpreis“ heißt, trägt das Wort nicht; dann heißt es „Nebenkosten“ ([#3577](https://github.com/Speicherstadt/haben/issues/3577)).
 
 Das **Belegverzeichnis** vergibt Kennungen `A` bis `Z`, dann `AA`, `AB` … je **Quelldokument** in der Reihenfolge des ersten Auftretens auf dem Blatt: Alle Monatsausprägungen eines Dauerbelegs tragen die Kennung seiner Vorlage, ein gewöhnlicher Beleg und eine Buchung ohne Beleg haben je eine eigene; Einträge ohne Datum sortiert es nach ihrer Referenz, der Block „Ohne Zahlung“ behält dagegen die Eingabereihenfolge. Datum und Kennung stehen in eigenen Spalten, damit sie nicht aneinanderkleben.
 

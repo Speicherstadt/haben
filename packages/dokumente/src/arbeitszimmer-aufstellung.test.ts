@@ -469,4 +469,60 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     const doc = await PDFDocument.load(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31"));
     expect(doc.getPageCount()).toBe(3);
   });
+
+  it("hält Seite 1 auch bei acht Quelldokumenten und neun Kostenarten zusammen (#3538)", async () => {
+    // Wie eine volle Abnahme: acht Quelldokumente A–H mit langen Referenzen (das Verzeichnis braucht 18 Zeilen), neun
+    // Kostenarten in der Jahresübersicht und die beiden festen Hinweise. Ohne die verdichteten Abstände läuft der letzte
+    // Hinweis auf Seite 2 und das Blatt hat vier Seiten statt drei. Alle Namen, Nummern und Beträge sind erfunden.
+    const arten = [
+      "Miete Arbeitszimmer",
+      "Vorauszahlungen Betriebskosten und Heizung",
+      "Abschlag Wasser",
+      "Abschlag Strom",
+      "Grundsteuer",
+      "Gebäudeversicherung",
+      "Haftpflichtversicherung",
+      "Winterdienst",
+      "Schornsteinfeger",
+    ];
+    const kosten: AufstellungZeile[] = [];
+    for (let i = 0; i < 63; i++) {
+      kosten.push(
+        zeile({
+          beleg: `b${(i % 8) + 1}`,
+          bezeichnung: arten[i % arten.length]!,
+          datum: `2026-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 3) * 8 + 10).padStart(2, "0")}`,
+          netto: 10_000 + i * 100,
+          steuer: 1_900,
+          brutto: 11_900,
+          betrieblich: 10_000,
+          privat: 30_000,
+        }),
+      );
+    }
+    const lang = [
+      ["2022-07-06_Hausverwaltung_Muster_Mietvertrag_Wohnung.pdf", "Hausverwaltung Muster GmbH", "Miete Arbeitszimmer"],
+      ["2026-08-31_Hausverwaltung_Muster_Jahresabrechnung.pdf", "Hausverwaltung Muster GmbH", "Vorauszahlungen Betriebskosten"],
+      ["2026-10-01_Stadtwerke_Muster_Abschlag_Wasser.pdf", "Stadtwerke Muster", "Abschlag Wasser"],
+      ["2026-01-24_Versorger_Muster_Abschlag_Strom.pdf", "Versorger Muster Energie", "Abschlag Strom"],
+      ["2026-03-01_Gemeinde_Muster_Grundsteuerbescheid.pdf", "Gemeinde Muster", "Grundsteuer"],
+      ["2026-04-01_Versicherung_Muster_Gebaeudeversicherung.pdf", "Versicherung Muster AG", "Gebäudeversicherung"],
+      ["2026-05-01_Versicherung_Muster_Haftpflichtversicherung.pdf", "Versicherung Muster AG", "Haftpflichtversicherung"],
+      ["2026-11-01_Winterdienst_Muster_Rechnung_2026.pdf", "Winterdienst Muster", "Winterdienst"],
+    ] as const;
+    const quellen = lang.map(([dateiname, lieferant, beschreibung], i) =>
+      quelle({ id: `b${i + 1}`, rechnungsnummer: "", dateiname, lieferant, beschreibung, belegdatum: `2026-0${i + 1}-01` }),
+    );
+    kosten.push(zeile({ beleg: "b8", bezeichnung: "Schornsteinfeger", datum: "2026-06-15" }));
+    const a = arbeitszimmerAufstellung({ jahr: 2026, kosten, ohneZahlung: [], belege: quellen, pauschale: null, vorsteuerAbziehbar: 0 });
+    expect(a.belege.map((b) => b.id)).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
+    expect(a.jahresuebersicht).toHaveLength(9);
+    const pdf = buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31");
+    const doc = await PDFDocument.load(pdf);
+    expect(doc.getPageCount()).toBe(3);
+    // Der letzte Hinweis steht auf Seite 1, nicht auf einer fast leeren Seite 2
+    const seite1 = pdfText(pdf).split("\f")[0]!.replace(/\s+/g, " ");
+    expect(seite1).toContain("Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war");
+    expect(seite1).toContain("Seite 1 von 3");
+  });
 });
