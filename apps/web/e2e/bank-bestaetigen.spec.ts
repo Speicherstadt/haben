@@ -305,6 +305,10 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
     await gehe(page, "/bank?filter=alle");
     const eingang = zeile(`Rechnung ${nummer}`);
     await expect(eingang).toContainText("automatisch zugeordnet");
+    // Das Kennzeichen steht ganz da und verschwindet nicht hinter dem gekürzten Verwendungszweck
+    const kennzeichen = eingang.getByText(/automatisch zugeordnet/);
+    await expect(kennzeichen).toBeVisible();
+    expect(await kennzeichen.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await expect(eingang).toContainText("Zugeordnet");
     await eingang.locator(".tx-row").click();
     await expect(page.getByRole("complementary", { name: "Zuordnung" }).getByText(/· automatisch zugeordnet/)).toBeVisible();
