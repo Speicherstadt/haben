@@ -255,6 +255,19 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
   });
 
+  it("ein Eingang in anderer Währung als die Rechnung bleibt ein Vorschlag, auch bei gleichem Betrag und ganzer Nummer", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto();
+    // Ein Umsatz in US-Dollar mit demselben Betrag; die Datei-Importe kennen eine Währung je Umsatz (bank_transactions.currency)
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, '2026-10-06', 59500, 'USD', 'Nordwerk Software GmbH', ${`Rechnung ${r.number}`}, 'usd-1'
+        from bank_transactions where bank_account_id = ${kontoId} limit 1`;
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await zuordnungen()).toEqual([]);
+  });
+
   it("auf einem stillgelegten Konto bleibt der Eingang ein Vorschlag, auch im letzten Auszug", async () => {
     await firma();
     const { id: contactId } = await kunde();

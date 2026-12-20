@@ -22,8 +22,9 @@ const umsatz = (over: Partial<MatchTransaction> = {}): MatchTransaction => ({
   ...over,
 });
 
-/** Wie die Automatik: alle Vorschläge, nicht nur der beste */
-const eindeutig = (tx: MatchTransaction, items: OpenItem[]) => eindeutigeRechnungszahlung(tx, suggestMatches(tx, items, items.length));
+/** Wie die Automatik: alle Vorschläge, nicht nur der beste; der Umsatz in Euro, wenn nichts anderes steht */
+const eindeutig = (tx: MatchTransaction, items: OpenItem[], currency = "EUR") =>
+  eindeutigeRechnungszahlung({ ...tx, currency }, suggestMatches(tx, items, items.length));
 
 describe("eindeutigeRechnungszahlung", () => {
   it("exakter Betrag und Rechnungsnummer im Verwendungszweck, sonst kein Posten: eindeutig", () => {
@@ -43,6 +44,11 @@ describe("eindeutigeRechnungszahlung", () => {
   it("der eindeutige Verwendungszweck einer Rechnung aus einem Fremdsystem zählt wie die Rechnungsnummer", () => {
     const item = rechnung({ number: "SHOP-1042", paymentReference: "Bestellung 77123456" });
     expect(eindeutig(umsatz({ purpose: "Bestellung 77123456" }), [item])?.item.id).toBe("r31");
+  });
+
+  it("ein Umsatz in anderer Währung als die Rechnung: kein Treffer, auch bei gleichem Betrag und ganzer Nummer", () => {
+    expect(eindeutig(umsatz(), [rechnung()], "USD")).toBeNull();
+    expect(eindeutig(umsatz(), [rechnung({ currency: "EUR" })], "CHF")).toBeNull();
   });
 
   it("ohne Rechnungsnummer im Verwendungszweck: kein Treffer, auch bei exaktem Betrag, IBAN und Name", () => {
