@@ -345,6 +345,44 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(text).toContain("pdf");
   });
 
+  it("zeigt die Hinweise auf Geschäftsraummiete und den Block „Ohne Zahlung“ nur, wenn es die Daten gibt (#3591)", () => {
+    const ohne = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile()],
+      ohneZahlung: [],
+      belege: [quelle()],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const datenOhne = arbeitszimmerAufstellungPdfData(ohne, firma, "2026-12-31");
+    expect(datenOhne.hinweise.join(" ")).not.toContain("E6003201");
+    expect(datenOhne.umfang.text).not.toContain("Belege ohne Zahlung");
+    expect(datenOhne.umfang.text).toContain("Maßgeblich ist das Zahlungsdatum nach § 11 Abs. 2 EStG, nicht das Buchungsdatum.");
+    expect(datenOhne.umfang.text).toContain("Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG");
+    const blattOhne = pdfText(buildArbeitszimmerAufstellungPdf(ohne, firma, "2026-12-31")).replace(/\s+/g, " ");
+    expect(blattOhne).not.toContain("E6003201");
+    expect(blattOhne).not.toContain("Ein Anteil, der als Miete für Geschäftsräume gebucht ist");
+    expect(blattOhne).not.toContain("Belege ohne Zahlung stehen ohne Datum");
+
+    const mit = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile()],
+      ohneZahlung: [
+        zeile({ beleg: "b2", datum: null, bezeichnung: "Offener Abschlag", betrieblich: 9_500, netto: 8_000, steuer: 1_520, brutto: 9_520, privat: 0 }),
+      ],
+      belege: [quelle(), quelle({ id: "b2", rechnungsnummer: "OFFEN-1", belegdatum: "2026-06-10" })],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+      geschaeftsraummiete: true,
+    });
+    const datenMit = arbeitszimmerAufstellungPdfData(mit, firma, "2026-12-31");
+    expect(datenMit.hinweise.join(" ")).toContain("Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201");
+    expect(datenMit.umfang.text).toContain("Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“ und zählen in keine Summe.");
+    const blattMit = pdfText(buildArbeitszimmerAufstellungPdf(mit, firma, "2026-12-31")).replace(/\s+/g, " ");
+    expect(blattMit).toContain("Ein Anteil, der als Miete für Geschäftsräume gebucht ist");
+    expect(blattMit).toContain("Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“");
+  });
+
   it("führt Belege ohne Zahlung am Ende mit Strich in der Datumsspalte und nennt sie im Hinweis", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
@@ -530,7 +568,15 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
       quelle({ id: `b${i + 1}`, rechnungsnummer: "", dateiname, lieferant, beschreibung, belegdatum: `2026-0${i + 1}-01` }),
     );
     kosten.push(zeile({ beleg: "b8", bezeichnung: "Schornsteinfeger", datum: "2026-06-15" }));
-    const a = arbeitszimmerAufstellung({ jahr: 2026, kosten, ohneZahlung: [], belege: quellen, pauschale: null, vorsteuerAbziehbar: 0 });
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten,
+      ohneZahlung: [],
+      belege: quellen,
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+      geschaeftsraummiete: true,
+    });
     expect(a.belege.map((b) => b.id)).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
     expect(a.jahresuebersicht).toHaveLength(9);
     const pdf = buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31");

@@ -14,6 +14,7 @@ import { pauschaleImJahr } from "./arbeitszimmer-aufstellung-abfragen.ts";
 import { kostenzeilen } from "./arbeitszimmer-aufstellung-kostenzeilen.ts";
 import { quelleOhneDokument } from "./arbeitszimmer-aufstellung-zeilen.ts";
 import { euerYear } from "./annual.ts";
+import type { EuerYear } from "./typen.ts";
 
 /*
  * Jahresaufstellung des häuslichen Arbeitszimmers (#2934, #3538): der Abruf an der Anlage EÜR.
@@ -94,8 +95,7 @@ function ohnePositionHinweis(
  * dieses Jahres kumulativ (`bisher`), die EÜR rechnet über alle Raten des Belegs fort. Weicht nur die Jahrespauschale ab,
  * nennt der Hinweis sie — der Rundungssatz gilt allein der Kostensumme, sonst stünden dort zwei gleiche Zahlen.
  */
-async function abgleichHinweis(year: number, kosten: readonly AufstellungZeile[], pauschale: AufstellungPauschale | null): Promise<string | null> {
-  const euer = await euerYear(year);
+function abgleichHinweis(euer: EuerYear, kosten: readonly AufstellungZeile[], pauschale: AufstellungPauschale | null): string | null {
   const kostenSumme = kosten.reduce((summe, z) => summe + z.betrieblich, 0);
   // figures.arbeitszimmer trägt die Belege UND die Jahrespauschale (annual.ts); erst ohne die Pauschale ist es der Vergleich
   const erwartet = (euer.figures.arbeitszimmer ?? 0) - euer.jahrespauschale;
@@ -147,6 +147,8 @@ export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db
     pauschaleImJahr(year, q),
   ]);
   if (!aufwendungenVorhanden(kosten, ohneZahlung, pauschale)) return null;
+  // #3591: Der Hinweis zur Geschäftsraummiete hängt an den Buchungen der Zeile E6003201 (Figur `miete` der Anlage EÜR)
+  const euer = await euerYear(year);
   const aufstellung = arbeitszimmerAufstellung({
     jahr: year,
     kosten,
@@ -154,6 +156,7 @@ export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db
     belege: quellen,
     pauschale,
     vorsteuerAbziehbar,
+    geschaeftsraummiete: (euer.figures.miete ?? 0) !== 0,
   });
   const quellenVon = new Map(quellen.map((quelle) => [quelle.id, quelle]));
   const ersteDaten = ersteDatenJeBeleg(kosten, ohneZahlung);
@@ -161,7 +164,7 @@ export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db
   if (offenHinweis) aufstellung.hinweise.push(offenHinweis);
   const ohneHinweis = ohnePositionHinweis(ohnePosition, quellenVon, ersteDaten);
   if (ohneHinweis) aufstellung.hinweise.push(ohneHinweis);
-  const hinweis = await abgleichHinweis(year, kosten, pauschale);
+  const hinweis = abgleichHinweis(euer, kosten, pauschale);
   if (hinweis) aufstellung.hinweise.push(hinweis);
   return aufstellung;
 }

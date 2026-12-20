@@ -68,6 +68,7 @@ const bauen = (
     pauschale?: AufstellungPauschale | null;
     jahr?: number;
     vorsteuer?: number;
+    geschaeftsraummiete?: boolean;
   } = {},
 ) =>
   arbeitszimmerAufstellung({
@@ -77,6 +78,7 @@ const bauen = (
     belege: optional.belege ?? [quelle({ id: "beleg-1" }), ...kosten.flatMap((k) => (k.beleg === "beleg-1" ? [] : [quelle({ id: k.beleg })]))],
     pauschale: optional.pauschale === undefined ? null : optional.pauschale,
     vorsteuerAbziehbar: optional.vorsteuer ?? 0,
+    geschaeftsraummiete: optional.geschaeftsraummiete ?? false,
   });
 
 const zeilenAus = (a: ReturnType<typeof arbeitszimmerAufstellung>): AufstellungKostenzeile[] => a.halbjahre.flatMap((h) => h.monate.flatMap((m) => m.zeilen));
@@ -374,11 +376,105 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const a = bauen([zeile({ datum: "2026-02-10" })], { vorsteuer: 17_100 });
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(17_100);
     expect(a.kopf.titel).toBe("Jahresaufstellung Arbeitszimmer 2026");
-    expect(a.hinweise.join(" ")).toContain("E6003201");
+    // #3591: Der Hinweis zur Geschäftsraummiete steht nur auf dem Blatt, wenn es Buchungen in E6003201 gibt
+    expect(a.hinweise.join(" ")).not.toContain("E6003201");
+    const mitMiete = bauen([zeile({ datum: "2026-02-10" })], { geschaeftsraummiete: true });
+    expect(mitMiete.hinweise.join(" ")).toContain("E6003201");
+    expect(mitMiete.hinweise.join(" ")).toContain("Ein Anteil, der als Miete für Geschäftsräume gebucht ist");
     // #3583: Der Mittelpunkt-Absatz entfällt; das Blatt erklärt nicht mehr sein Datenmodell
     expect(a.hinweise.join(" ")).not.toContain("Mittelpunkt");
     expect(a.hinweise.join(" ")).not.toContain("führt dieses Blatt bei tatsächlichen Kosten nicht");
     expect(JSON.stringify(a)).not.toMatch(/empfehl|günstiger|lohnt/i);
+  });
+
+  it("nennt im Kurztext eines Quelldokuments alle seine Rollen und Perioden, bei einer Rolle wie bisher (#3590)", () => {
+    const belege = [
+      // Betriebskosten-Datei: Vorlage (Vorauszahlungen) und Abrechnung (Gutschrift)
+      quelle({
+        id: "voraus-1",
+        quelldokument: "sha256:betrieb",
+        rechnungsnummer: "",
+        vorlagenname: "Vorauszahlungen Betriebskosten und Heizung",
+        beschreibung: "",
+        belegdatum: "2026-01-10",
+      }),
+      quelle({
+        id: "abrechnung-1",
+        quelldokument: "sha256:betrieb",
+        rechnungsnummer: "BK-1",
+        vorlagenname: null,
+        beschreibung: "Gutschrift Nebenkosten",
+        belegdatum: "2026-02-10",
+      }),
+      // Wasser-Datei: zwei Abschlagsperioden und Gutschrift
+      quelle({
+        id: "wasser-1",
+        quelldokument: "sha256:wasser",
+        rechnungsnummer: "",
+        vorlagenname: "Stadtwerke Muster Abschlag Wasser 2025/26",
+        beschreibung: "",
+        belegdatum: "2026-01-18",
+      }),
+      quelle({
+        id: "wasser-2",
+        quelldokument: "sha256:wasser",
+        rechnungsnummer: "",
+        vorlagenname: "Stadtwerke Muster Abschlag Wasser 2026/27",
+        beschreibung: "",
+        belegdatum: "2026-02-18",
+      }),
+      quelle({
+        id: "wasser-gutschrift",
+        quelldokument: "sha256:wasser",
+        rechnungsnummer: "W-1",
+        vorlagenname: null,
+        beschreibung: "Gutschrift Wasser",
+        belegdatum: "2026-03-18",
+      }),
+      // Nur Abschläge (eine Rolle, eine Periode): Der Kurztext bleibt wie bisher
+      quelle({
+        id: "nur-abschlag",
+        quelldokument: "sha256:abschlag",
+        rechnungsnummer: "ST-1",
+        vorlagenname: "Versorger Muster Abschlag Strom",
+        beschreibung: "",
+        belegdatum: "2026-04-16",
+      }),
+      // Nur Abschläge (eine Rolle, zwei Perioden): ebenfalls wie bisher, die erste Quelle
+      quelle({
+        id: "nur-abschlag-2a",
+        quelldokument: "sha256:abschlag2",
+        rechnungsnummer: "ST-2",
+        vorlagenname: "Abschlag Wasser 2025/26",
+        beschreibung: "",
+        belegdatum: "2026-05-05",
+      }),
+      quelle({
+        id: "nur-abschlag-2b",
+        quelldokument: "sha256:abschlag2",
+        rechnungsnummer: "ST-3",
+        vorlagenname: "Abschlag Wasser 2026/27",
+        beschreibung: "",
+        belegdatum: "2026-06-05",
+      }),
+    ];
+    const kosten = [
+      zeile({ beleg: "voraus-1", datum: "2026-01-10", bezeichnung: "Vorauszahlungen Betriebskosten" }),
+      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Gutschrift Nebenkosten" }),
+      zeile({ beleg: "wasser-1", datum: "2026-01-18", bezeichnung: "Abschlag Wasser" }),
+      zeile({ beleg: "wasser-2", datum: "2026-02-18", bezeichnung: "Abschlag Wasser" }),
+      zeile({ beleg: "wasser-gutschrift", datum: "2026-03-18", bezeichnung: "Gutschrift Wasser" }),
+      zeile({ beleg: "nur-abschlag", datum: "2026-04-16", bezeichnung: "Versorger Muster Abschlag Strom" }),
+      zeile({ beleg: "nur-abschlag-2a", datum: "2026-05-05", bezeichnung: "Abschlag Wasser" }),
+      zeile({ beleg: "nur-abschlag-2b", datum: "2026-06-05", bezeichnung: "Abschlag Wasser" }),
+    ];
+    const a = bauen(kosten, { belege });
+    expect(a.belege.map((b) => b.kurztext)).toEqual([
+      "Hausverwaltung Muster · Vorauszahlungen Betriebskosten und Heizung einschließlich Gutschrift Nebenkosten",
+      "Hausverwaltung Muster · Stadtwerke Muster Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschrift Wasser",
+      "Hausverwaltung Muster · Versorger Muster Abschlag Strom",
+      "Hausverwaltung Muster · Abschlag Wasser 2025/26",
+    ]);
   });
 
   it("nennt einen Zeitraum in Worten", () => {

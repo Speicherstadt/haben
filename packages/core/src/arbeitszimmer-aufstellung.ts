@@ -179,13 +179,16 @@ function hinweiseSammeln(
   hatKosten: boolean,
   ohneZahlung: readonly AufstellungKostenzeile[],
   ausserhalb: readonly AufstellungKostenzeile[],
+  geschaeftsraummiete: boolean,
 ): string[] {
   const hinweise: string[] = [];
   const methode = abzugsmethodeHinweis(jahr, gebuchtePauschale, hatKosten);
   if (methode) hinweise.push(methode);
-  hinweise.push(
-    "Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201 und deshalb nicht auf diesem Blatt: Hier stehen nur Aufwendungen der Kategorie Häusliches Arbeitszimmer.",
-  );
+  // #3591: nur wenn es im Jahr tatsächlich Buchungen auf E6003201 gibt; sonst sagt der Satz nichts aus
+  if (geschaeftsraummiete)
+    hinweise.push(
+      "Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201 und deshalb nicht auf diesem Blatt: Hier stehen nur Aufwendungen der Kategorie Häusliches Arbeitszimmer.",
+    );
   // Der Satz, der die fehlende Handeingabe ersetzte (#3000), ist mit #3583 entfallen: Er erklärte das Datenmodell statt der Aufstellung
   // Die Jahrespauschale gibt es erst ab 2023; ohne den Satz sucht man in einem älteren Jahr vergeblich nach ihr
   if (jahr < 2023 && pauschale === null)
@@ -246,7 +249,7 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
   const jahresuebersicht = uebersichtAus(imJahrSortiert);
   const gebuchtePauschale = pauschale && pauschale.betrag > 0 ? pauschale : null;
   const hatKosten = imJahr.length + ohneZahlung.length > 0;
-  const hinweise = hinweiseSammeln(jahr, pauschale, gebuchtePauschale, hatKosten, ohneZahlung, ausserhalb);
+  const hinweise = hinweiseSammeln(jahr, pauschale, gebuchtePauschale, hatKosten, ohneZahlung, ausserhalb, eingabe.geschaeftsraummiete === true);
   const ausserhalbBlock = ausserhalb.length > 0 ? { titel: `Außerhalb des Jahres ${jahr}`, zeilen: sortiertNachDatum(ausserhalb) } : null;
   // #3576, #3579 Kopfzahlen: Quelldokumente aus dem Verzeichnis (je Quelldatei eines); Buchungsvorgänge sind die eindeutigen
   // Belege der Zeilen (je Monatsausprägung eines Dauerbelegs einer); Buchungspositionen sind alle Zeilen auf dem Blatt

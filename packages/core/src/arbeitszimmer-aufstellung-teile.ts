@@ -120,6 +120,11 @@ export interface AufstellungEingabe {
   pauschale: AufstellungPauschale | null;
   /** gebuchte Vorsteuerzeilen derselben Buchungen (Blocker 3) */
   vorsteuerAbziehbar: Cents;
+  /**
+   * Gibt es im Jahr Buchungen auf E6003201 (Miete/Pacht für Geschäftsräume)? Nur dann steht der Hinweis dazu auf dem
+   * Blatt (#3591); der Server liest es aus der Figur `miete` der Anlage EÜR, ohne neues Feld.
+   */
+  geschaeftsraummiete?: boolean;
 }
 
 export interface ArbeitszimmerAufstellung {
@@ -211,6 +216,62 @@ export function belegKurztext(quelle: AufstellungBelegQuelle): string {
   return teile.length === 0 ? "–" : teile.join(" · ");
 }
 
+/**
+ * Die Rolle eines Belegs im Belegverzeichnis (#3590), aus den vorhandenen Angaben gelesen: Der Vorlagenname nennt
+ * Vorauszahlung, Abschlag oder Miete, sonst ist es eine Vorlage; der Buchungstext eines Abrechnungsbelegs beginnt mit
+ * „Gutschrift“ oder „Nachzahlung“, sonst ist es ein gewöhnlicher Beleg.
+ */
+function rolleVon(quelle: AufstellungBelegQuelle): { art: string; text: string } | null {
+  const vorlage = (quelle.vorlagenname ?? "").trim();
+  if (vorlage !== "") {
+    const klein = vorlage.toLowerCase();
+    if (klein.includes("vorauszahlung") || klein.includes("vorzahlung")) return { art: "vorauszahlung", text: vorlage };
+    if (klein.includes("abschlag")) return { art: "abschlag", text: vorlage };
+    if (klein.includes("miete")) return { art: "miete", text: vorlage };
+    return { art: "vorlage", text: vorlage };
+  }
+  const text = (quelle.beschreibung ?? "").trim();
+  if (text === "") return null;
+  const klein = text.toLowerCase();
+  if (klein.startsWith("gutschrift")) return { art: "gutschrift", text };
+  if (klein.startsWith("nachzahlung")) return { art: "nachzahlung", text };
+  return { art: "beleg", text };
+}
+
+/** Texte einer Rolle: Ein gemeinsamer Wortanfang steht einmal vorn („Abschlag Wasser 2025/26 und 2026/27“) */
+function rollenTexte(texte: readonly string[]): string {
+  if (texte.length === 1) return texte[0]!;
+  const woerter = texte.map((t) => t.split(/\s+/));
+  const erste = woerter[0]!;
+  let gleich = 0;
+  while (gleich < erste.length && woerter.every((w) => w.length > gleich && w[gleich] === erste[gleich])) gleich += 1;
+  if (gleich === 0 || !woerter.every((w) => w.length > gleich)) return texte.join(" und ");
+  const anfang = erste.slice(0, gleich).join(" ");
+  return `${anfang} ${woerter.map((w) => w.slice(gleich).join(" ")).join(" und ")}`;
+}
+
+/**
+ * Kurztext eines Quelldokuments (#3590): Bei einer Rolle bleibt es wie bisher (`belegKurztext` der ersten Quelle). Hat
+ * die Quelldatei mehrere Rollen — etwa Vorlage (Vorauszahlungen, Abschläge) und Abrechnung (Gutschrift, Nachzahlung) —
+ * nennt der Text die erste Rolle und alle weiteren mit „einschließlich“, samt der Perioden der zugehörigen Belege.
+ */
+function kurztextQuelldokument(quellen: readonly AufstellungBelegQuelle[], erste: AufstellungBelegQuelle): string {
+  const rollen = new Map<string, string[]>();
+  for (const q of quellen) {
+    const rolle = rolleVon(q);
+    if (!rolle) continue;
+    const texte = rollen.get(rolle.art) ?? [];
+    if (!texte.includes(rolle.text)) texte.push(rolle.text);
+    rollen.set(rolle.art, texte);
+  }
+  if (rollen.size <= 1) return belegKurztext(erste);
+  const gruppen = [...rollen.values()].map((texte) => rollenTexte(texte));
+  const zweiter = `${gruppen[0]} einschließlich ${gruppen.slice(1).join(" sowie ")}`;
+  const lieferant = (erste.lieferant ?? "").trim();
+  const teile = [lieferant, zweiter].filter((t) => t !== "");
+  return teile.length === 0 ? "–" : teile.join(" · ");
+}
+
 export const jahrVon = (datum: string): number => Number(datum.slice(0, 4));
 
 /** Monat eines Zahlungsdatums, 1 bis 12; ein unlesbares Datum zählt als 0 (kein Zeitraum) */
@@ -239,7 +300,7 @@ export const summenVon = (zeilen: readonly AufstellungKostenzeile[]): Aufstellun
  * Zeilenreihenfolge (Journal); Einträge ohne Datum folgen danach, sortiert nach Referenz. Jedes Quelldokument mit mindestens
  * einer Zeile hat eine Kennung, auch im Block „Ohne Zahlung“. Referenz eines zusammengelegten Eintrags ist die erste
  * Rechnungsnummer der Quelldatei in Reihenfolge des Auftretens, sonst die Referenz der ersten Zeile (Dateiname, Beleg vom
- * Datum); der Kurztext kommt von der ersten Zeile (firsttris Punkt 6).
+ * Datum); der Kurztext nennt die Rollen aller Belege der Quelldatei (#3590).
  */
 function referenzQuelle(auspraegungen: readonly AufstellungBelegQuelle[], erste: AufstellungBelegQuelle): AufstellungBelegQuelle {
   return auspraegungen.find((q) => (q.rechnungsnummer ?? "").trim() !== "") ?? erste;
@@ -282,7 +343,7 @@ export function verzeichnis(
         dokumentId: null,
       } as AufstellungBelegQuelle);
     const referenz = belegReferenz(referenzQuelle(auspraegungen.get(key) ?? [], quelle), wert.datum);
-    const kurztext = belegKurztext(quelle);
+    const kurztext = kurztextQuelldokument(auspraegungen.get(key) ?? [quelle], quelle);
     const dokumentId = quelle.dokumentId ?? "";
     return { key, quelleId: wert.quelleId, wert, referenz, kurztext, dokumentId };
   });

@@ -301,6 +301,38 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(a.belege).toEqual([{ id: "A", referenz: "AZ-1", kurztext: "Hausverwaltung Muster · Miete Arbeitszimmer" }]);
   });
 
+  it("zeigt den Hinweis zur Geschäftsraummiete nur mit Buchungen auf E6003201 (#3591)", async () => {
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
+    const ohneMiete = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(ohneMiete.hinweise.join(" ")).not.toContain("E6003201");
+
+    // Eine Miete für Geschäftsräume im Jahr: Sie steht in E6003201 und nicht auf dem Blatt; der Hinweis erklärt das
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, fileSeq % 256, Math.floor(fileSeq / 256), 61]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `geschaeftsraum-${fileSeq}.jpg` });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Vermieter Muster",
+      supplierUstId: "",
+      invoiceNumber: `MM-${fileSeq}`,
+      documentDate: "2025-02-15",
+      dueDate: null,
+      category: null,
+      payment: "privat",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 0, net: 100_000, tax: 0 }],
+      positions: [{ category: "miete", ownAccountId: null, taxRate: 0, net: 100_000, description: "Miete Geschäftsraum", parentId: null }],
+    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.bookDocument(actor, id);
+
+    const mitMiete = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(mitMiete.hinweise.join(" ")).toContain("Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201");
+    expect(mitMiete.belege.map((b) => b.referenz)).toEqual(["AZ-1"]);
+  });
+
   it("zählt eine Privatentnahme ohne Fläche mit ihrem gebuchten Betrag in privat und Summe privat", async () => {
     await arbeitszimmerBelegOhneFlaeche("2025-02-10", 20_000, 40_000);
     await arbeitszimmerBelegOhneFlaeche("2025-03-10", 10_000, null);
