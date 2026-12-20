@@ -60,7 +60,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
 | `invoices` | Ausgangsrechnungen, Stornos und Korrekturen mit PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`), XML, SHA-256 und umsatzsteuerlicher Behandlung | gesperrt ab Festschreibung, Audit ohne PDF/XML |
-| `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart | Audit |
+| `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart, Quelle des Dienstes bei Anlage über die REST-API (`external_source`) | Audit |
 | `dunnings` | Zahlungserinnerungen und Mahnungen mit Stufe, Frist, Gebühr, Pauschale, Zinsen und PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`) | nur anhängen, Audit mit SHA-256 statt PDF |
 | `invoice_lines` | Positionen einer Rechnung: Bezeichnung, optionaler mehrzeiliger Text, Artikelnummer, Einzelpreis wie eingegeben, Positionsrabatt wie eingegeben, Zeilennetto nach Rabatt, Kennzeichen Arbeits-, Maschinen- und Fahrtkosten, Gliederung | gesperrt mit der Rechnung, Audit |
 | `invoice_taxes` | Netto und Umsatzsteuer je Steuersatz, beim Speichern des Entwurfs berechnet, bei einer Korrektur beim Festschreiben noch einmal aus dem Gesamtstand, beim Storno die negierten Werte des stornierten Belegs | gesperrt mit der Rechnung, Audit |
@@ -249,7 +249,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sso_issuers`, `sso_takeovers` | Einrichtung je Issuer und Betreiberzuordnung | nur anhängen, Audit |
 | `sso_roles` | Zuletzt bestätigte externe Rolle je Konto und Issuer | Audit |
 | `token_events`, `local_owner_recoveries` | Token-Verwaltung ohne Geheimnisse und Offline-Vorbereitung eines lokalen Inhabers | nur anhängen, Audit |
-| `mcp_tokens` | API-Tokens für MCP und REST-API: Name, SHA-256 des Tokens, Anfang zum Wiedererkennen, Rechte, mit `rechnungen:festschreiben` die Quelle, Ablauf, letzte Nutzung, Widerruf | ohne Audit (Zugangsdaten wie die Passkeys) |
+| `mcp_tokens` | API-Tokens für MCP und REST-API: Name, SHA-256 des Tokens, Anfang zum Wiedererkennen, Rechte, mit `rechnungen:festschreiben` oder `rechnungen:vorlagen-aktivieren` die Quelle, Ablauf, letzte Nutzung, Widerruf | ohne Audit (Zugangsdaten wie die Passkeys) |
 | `webhooks` | Ausgehende Webhooks: Adresse, Ereignisse, Beschreibung, pausiert, Secret verschlüsselt in `ciphertext`, Token, das ihn über die API angelegt hat (wird es gelöscht, auch der Webhook), Adresse von Haben beim Anlegen (eine Kopie unter anderer Adresse stellt nichts zu) | Audit ohne Secret |
 | `webhook_deliveries` | Outbox der Meldungen je Webhook: Ereignis, Objekt, Versuche, nächster Versuch, Ergebnis; nach 30 Tagen gelöscht | ohne Audit (Betriebsdaten) |
 | `webhook_bezahlt` | Rechnungen, die der Abgleich als bezahlt gemeldet hat, damit jede nur einmal meldet | ohne Audit (Betriebsdaten) |

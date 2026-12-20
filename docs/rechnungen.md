@@ -318,7 +318,7 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 - Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt.
 - Scheitert das Festschreiben, etwa weil die IBAN fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
-- Eigene Werkzeuge legen Vorlagen über die [REST-API](api.md#wiederkehrende-rechnungen) pausiert an; über die API aktivieren und pausieren kann Vorlagen nur ein Token mit eigenem Recht ([Aktivieren und pausieren](api.md#aktivieren-und-pausieren)).
+- Eigene Werkzeuge legen Vorlagen über die [REST-API](api.md#wiederkehrende-rechnungen) pausiert an; über die API aktivieren und pausieren kann sie nur ein Token mit eigenem Recht und nur, wenn sie mit seiner Quelle angelegt wurden; verpasste Termine holt es nur auf ausdrücklichen Wunsch nach ([Aktivieren und pausieren](api.md#aktivieren-und-pausieren)). In Haben angelegte Vorlagen schaltet kein Token.
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
 
 ## Rechnungsliste und Status

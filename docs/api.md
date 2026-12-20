@@ -52,7 +52,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `rechnungen:extern` | `POST /rechnungen/extern`, `GET /rechnungen/extern/{id}` |
 | `rechnungen:vorlagen-anlegen` | `POST /rechnungen/wiederkehrend` |
 | `rechnungen:vorlagen-bearbeiten` | `PATCH /rechnungen/wiederkehrend/{id}`, `DELETE /rechnungen/wiederkehrend/{id}` |
-| `rechnungen:vorlagen-aktivieren` | `POST /rechnungen/wiederkehrend/{id}/aktivieren`, `POST /rechnungen/wiederkehrend/{id}/pausieren` |
+| `rechnungen:vorlagen-aktivieren` | `POST /rechnungen/wiederkehrend/{id}/aktivieren`, `POST /rechnungen/wiederkehrend/{id}/pausieren` (nur Vorlagen der gewählten Quelle) |
 | `angebote:lesen` | `GET /angebote`, `GET /angebote/{id}`, `GET /angebote/{id}/pdf` |
 | `angebote:entwuerfe` | dazu `POST /angebote`, `PATCH /angebote/{id}`, `DELETE /angebote/{id}` |
 | `auftragsbestaetigungen:lesen` | `GET /auftragsbestaetigungen`, `GET /auftragsbestaetigungen/{id}`, `GET /auftragsbestaetigungen/{id}/pdf` |
@@ -72,7 +72,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
 
-Bei `rechnungen:festschreiben` wählst du unter **Quelle zum Festschreiben** die `externalSource`, etwa `ebay`. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib dem Festschreiben ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen.
+Bei `rechnungen:festschreiben` und `rechnungen:vorlagen-aktivieren` wählst du unter **Quelle des Dienstes** die `externalSource`, etwa `ebay`; die eine Quelle gilt für beide Rechte. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen oder Vorlagen gibt; lege also zuerst mit einem anderen Token einen Entwurf oder eine Vorlage mit `externalSource` an. Gib diesen Rechten ein eigenes Token, getrennt vom Token zum Anlegen: So kannst du es einzeln widerrufen.
 
 ## Grundlagen
 
@@ -329,7 +329,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 
 ## Wiederkehrende Rechnungen
 
-`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`), den Ablauf am Termin (`mode`, `sendByMail`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage.
+`GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`), den Ablauf am Termin (`mode`, `sendByMail`), die Quelle (`externalSource`, `null` bei in Haben angelegten) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage.
 
 `POST /rechnungen/wiederkehrend` legt eine [Vorlage](rechnungen.md#wiederkehrende-rechnungen) für einen vorhandenen Kunden an. Beispiel für einen Termin alle vier Monate:
 
@@ -339,6 +339,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
   "contactId": "00000000-0000-4000-8000-000000000000",
   "nextDate": "2027-01-31",
   "recurrence": "P4M",
+  "externalSource": "abo-plattform",
   "lines": [
     { "description": "Servicepauschale", "quantity": 1000, "unit": "Stk.", "unitPrice": 5000, "taxRate": 1900 }
   ]
@@ -349,6 +350,8 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 
 Ein ungültiges Intervall lehnt Haben mit `400` ab.
 
+`externalSource` ist optional und nennt den Dienst, aus dem die Vorlage kommt, in Kleinbuchstaben wie bei der [externen Referenz](#externe-referenz-eine-rechnung-je-bestellung). Nur mit ihr lässt sich die Vorlage über die API [aktivieren](#aktivieren-und-pausieren). Die Quelle lässt sich danach nicht ändern.
+
 Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. Öffne die pausierte Vorlage in Haben, prüfe die Daten und aktiviere sie dort, oder ein Token mit eigenem Recht [aktiviert sie](#aktivieren-und-pausieren). Nach der Aktivierung legt Haben zu jedem Termin einen Rechnungsentwurf an, solange kein anderer Ablauf gewählt ist.
 
 `PATCH /rechnungen/wiederkehrend/{id}` ändert eine pausierte Vorlage. Sende die Felder, die du ändern willst, etwa `{"name":"Neuer Name"}`. `lines` ersetzt alle Positionen, `"endDate": null` entfernt das Enddatum. Je nach Steuerbehandlung leitet Haben die Preisart und den Befreiungshinweis ab. Ablaufmodus und E-Mail-Versand ändert `PATCH` nicht. Die Antwort `200 OK` enthält `id`, `active: false` und `url`. Für eine aktive Vorlage meldet Haben `409 Conflict`; pausiere sie vorher. Beim Ersetzen der `lines` einer pausierten Vorlage mit Kostenstellen meldet Haben `422 Unprocessable Content`. Die Kostenstellen bearbeitest du in Haben. Andere Felder dieser pausierten Vorlage kannst du weiterhin über `PATCH` ändern.
@@ -357,10 +360,10 @@ Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. 
 
 ### Aktivieren und pausieren
 
-Ein Dienst, der selbst Abos führt, schaltet Vorlagen mit dem Recht `rechnungen:vorlagen-aktivieren` ein und aus, statt dass du jede in Haben öffnest. Das Recht gilt für alle Vorlagen, auch für die in Haben angelegten oder pausierten, und ist keinem Token vorgegeben; ohne es bleibt alles wie oben.
+Ein Dienst, der selbst Abos führt, schaltet seine Vorlagen mit dem Recht `rechnungen:vorlagen-aktivieren` ein und aus, statt dass du jede in Haben öffnest. Das Recht gilt nur für Vorlagen, die mit der [Quelle des Tokens](#einrichten) als `externalSource` angelegt wurden. Vorlagen einer anderen Quelle, ohne Quelle und alle in Haben angelegten fasst es nicht an (`403`). Kein Token hat das Recht von selbst; ohne es bleibt alles wie oben.
 
 > [!WARNING]
-> Aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, mit `mode: "festschreiben"` samt Nummer und Buchung. Gib das Recht nur einem Dienst, dem du alle Vorlagen anvertraust, ohne sie einzeln zu prüfen.
+> Aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, mit `mode: "festschreiben"` samt Nummer und Buchung. Gib das Recht nur einem Dienst, dem du die Vorlagen seiner Quelle anvertraust, ohne sie einzeln zu prüfen.
 
 `POST /rechnungen/wiederkehrend/{id}/aktivieren` aktiviert die Vorlage und legt fest, was [am Termin](rechnungen.md#wiederkehrende-rechnungen) passiert:
 
@@ -371,9 +374,9 @@ Ein Dienst, der selbst Abos führt, schaltet Vorlagen mit dem Recht `rechnungen:
 | `{"mode": "festschreiben"}` | Sofort festschreiben |
 | `{"mode": "festschreiben", "sendByMail": true}` | Festschreiben und per E-Mail senden |
 
-- **Verpasste Termine:** Liegt `nextDate` in der Vergangenheit, holt der nächste Lauf jeden verpassten Termin nach. Setze `nextDate` vorher mit `PATCH`, wenn das nicht gewollt ist.
-- **Ablauf wechseln:** An einer aktiven Vorlage ändert der Aufruf nur `mode` und `sendByMail`.
-- **Abgelehnt mit `422`**, die Vorlage bleibt unverändert: das Enddatum liegt vor dem nächsten Termin, `sendByMail` ohne `mode: "festschreiben"`, ohne [E-Mail-Zugang](einrichtung-email.md) oder ohne E-Mail-Adresse am Kontakt, oder bei Lastschrift kein Mandat, das am Einzugstag des nächsten Termins gilt.
+- **Verpasste Termine:** Liegt `nextDate` vor heute, lehnt Haben mit `422` ab und nennt die Zahl der verpassten Termine. Mit `"nachholen": true` im Body aktiviert der Aufruf trotzdem, und der nächste Lauf erzeugt für jeden verpassten Termin eine Rechnung, je nach Ablauf festgeschrieben und versendet. Sonst setze `nextDate` vorher mit `PATCH`.
+- **Ablauf wechseln:** An einer aktiven Vorlage ändert der Aufruf nur `mode` und `sendByMail`. Läuft gerade ein Lauf, gilt der neue Ablauf ab dem nächsten.
+- **Abgelehnt mit `422`**, die Vorlage bleibt unverändert: das Enddatum liegt vor dem nächsten Termin, verpasste Termine ohne `nachholen`, `sendByMail` ohne `mode: "festschreiben"`, ohne [E-Mail-Zugang](einrichtung-email.md) oder ohne E-Mail-Adresse am Kontakt, oder bei Lastschrift kein Mandat, das am Einzugstag des nächsten Termins gilt.
 - **Fehler im Lauf** stehen an der Vorlage in `lastError`; Aktivieren löscht den alten.
 
 `POST /rechnungen/wiederkehrend/{id}/pausieren` (ohne Body) hält die Vorlage an; Termin und Ablauf bleiben stehen. Beide Aufrufe antworten mit der Vorlage wie `GET` und lassen sich gefahrlos wiederholen.
@@ -659,7 +662,7 @@ Die Antwort (`201`):
 ## Sicherheit
 
 - Der Zugang ist standardmäßig aus. Tokens laufen nach 30, 90 oder 365 Tagen ab und lassen sich einzeln widerrufen. Gespeichert ist nur ihr SHA-256-Hash.
-- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur mit zwei Rechten: `rechnungen:festschreiben` [schreibt Entwürfe seiner Quelle fest](#festschreiben-und-versenden) und fasst von Hand angelegte nicht an; `rechnungen:vorlagen-aktivieren` [aktiviert Vorlagen](#aktivieren-und-pausieren), deren Rechnungen der Lauf dann festschreibt.
+- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur mit zwei Rechten: `rechnungen:festschreiben` [schreibt Entwürfe seiner Quelle fest](#festschreiben-und-versenden) und fasst von Hand angelegte nicht an; `rechnungen:vorlagen-aktivieren` [aktiviert Vorlagen seiner Quelle](#aktivieren-und-pausieren), deren Rechnungen der Lauf dann festschreibt, und fasst in Haben angelegte nicht an.
     - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand, nicht `GET /rechnungen`.
     - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
