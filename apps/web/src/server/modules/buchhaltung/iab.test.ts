@@ -431,7 +431,14 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
   it("ändert ohne Betriebe die KOST1 einer Anlage mit IAB wie bisher", async () => {
     const [k1, k2] = await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, created_by)
       values ('kost1', 'A', 'A', 'test'), ('kost1', 'B', 'B', 'test') returning id`;
-    const abzug = await iab.iabErfassen("test-user", { art: "neu", jahr: 2025, betrag: 1_000_000, kosten: 2_000_000, gewinn: 5_000_000, bestandVollstaendig: true });
+    const abzug = await iab.iabErfassen("test-user", {
+      art: "neu",
+      jahr: 2025,
+      betrag: 1_000_000,
+      kosten: 2_000_000,
+      gewinn: 5_000_000,
+      bestandVollstaendig: true,
+    });
     const [anlage] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, kost1_id, acquisition_date, cost, useful_life_months)
       values ('Laptop', 'sonstiges', 'linear', '0490', ${k1!.id}, '2026-01-01', 3000000, 120) returning id`;
     await iab.iabZuordnen("test-user", anlage!.id, { iabId: abzug.id, hinzurechnung: 500_000, herabsetzung: 0, nutzungBestaetigt: true });
