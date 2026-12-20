@@ -86,7 +86,7 @@ export interface UstZeile {
 /**
  * Zeilen je Betrieb (Zeile „gezahlt“ und „erstattet“ der Anlage EÜR): ein positiver Anteil geht in `gezahlt`, ein negativer
  * als Betrag in `erstattet`, auch wenn insgesamt gezahlt wird. Eine Aufhebung steht in der Zeile ihres Originals mit
- * umgekehrtem Vorzeichen (#651). `anteile` enthält auch Originale außerhalb von `ereignisse`.
+ * umgekehrtem Vorzeichen (#651).
  */
 export function ustZeilenJeBetrieb(
   ereignisse: readonly Pick<UstZahlungEreignis, "id" | "aufhebt">[],
@@ -97,8 +97,8 @@ export function ustZeilenJeBetrieb(
     for (const [betrieb, betrag] of anteile.get(e.id) ?? []) {
       const zeile = zeilen.get(betrieb) ?? { gezahlt: 0, erstattet: 0 };
       zeilen.set(betrieb, zeile);
-      // Die Zeile bestimmt das Vorzeichen des Originals; die Aufhebung trägt das umgekehrte
-      const massgebend = e.aufhebt ? (anteile.get(e.aufhebt)?.get(betrieb) ?? 0) : betrag;
+      // Die Aufhebung trägt das umgekehrte Vorzeichen ihres Originals, auch wenn ihre Anteile fest sind
+      const massgebend = e.aufhebt ? -betrag : betrag;
       if (massgebend > 0) zeile.gezahlt += betrag;
       else if (massgebend < 0) zeile.erstattet -= betrag;
     }
