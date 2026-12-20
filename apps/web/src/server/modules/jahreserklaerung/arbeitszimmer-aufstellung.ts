@@ -90,21 +90,30 @@ function ohnePositionHinweis(
 
 /**
  * Hinweis, wenn die Zeilen des Blattes und die Anlage EÜR auseinanderliegen. Beide kommen aus demselben EÜR-Lauf; eine
- * Differenz ist ein Rundungsbetrag aus einer Ratenzahlung über die Jahresgrenze: Das Blatt teilt die Raten dieses Jahres
- * kumulativ (`bisher`), die EÜR rechnet über alle Raten des Belegs fort.
+ * Differenz der Zeilen ist ein Rundungsbetrag aus einer Ratenzahlung über die Jahresgrenze: Das Blatt teilt die Raten
+ * dieses Jahres kumulativ (`bisher`), die EÜR rechnet über alle Raten des Belegs fort. Weicht nur die Jahrespauschale ab,
+ * nennt der Hinweis sie — der Rundungssatz gilt allein der Kostensumme, sonst stünden dort zwei gleiche Zahlen.
  */
 async function abgleichHinweis(year: number, kosten: readonly AufstellungZeile[], pauschale: AufstellungPauschale | null): Promise<string | null> {
   const euer = await euerYear(year);
   const kostenSumme = kosten.reduce((summe, z) => summe + z.betrieblich, 0);
   // figures.arbeitszimmer trägt die Belege UND die Jahrespauschale (annual.ts); erst ohne die Pauschale ist es der Vergleich
   const erwartet = (euer.figures.arbeitszimmer ?? 0) - euer.jahrespauschale;
-  if (kostenSumme === erwartet && (pauschale?.betrag ?? 0) === euer.jahrespauschale) return null;
+  const pauschaleBetrag = pauschale?.betrag ?? 0;
+  const kostenWeichenAb = kostenSumme !== erwartet;
+  if (!kostenWeichenAb && pauschaleBetrag === euer.jahrespauschale) return null;
   const text = (cents: number) => formatEuro(cents);
-  return (
-    `Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben ${text(kostenSumme)}, die Zeile E6003101 ohne Jahrespauschale ${text(erwartet)}. ` +
-    "Die Differenz ist ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. " +
-    "Beide Werte stammen aus demselben EÜR-Lauf."
-  );
+  const teile = [
+    `Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben ${text(kostenSumme)}, die Zeile E6003101 ohne Jahrespauschale ${text(erwartet)}.`,
+  ];
+  if (kostenWeichenAb)
+    teile.push(
+      "Die Differenz ist ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort.",
+      "Beide Werte stammen aus demselben EÜR-Lauf.",
+    );
+  if (pauschaleBetrag !== euer.jahrespauschale)
+    teile.push(`Die Jahrespauschale dieses Blattes beträgt ${text(pauschaleBetrag)}, die Anlage EÜR rechnet mit ${text(euer.jahrespauschale)}.`);
+  return teile.join(" ");
 }
 
 /** Das Tor beider Funktionen: Aufwendungen auf dem Konto (bezahlt oder ohne Zahlung) oder eine gebuchte Jahrespauschale */

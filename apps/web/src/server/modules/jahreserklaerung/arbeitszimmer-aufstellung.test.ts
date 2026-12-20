@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -31,6 +32,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
   let pauschalen: typeof import("../buchhaltung/pauschalen.ts");
   let annual: typeof import("./annual.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
+  let database: typeof import("../../db/index.ts");
+  let mitAkteur: typeof import("../../db/actor.ts").withActor;
   let sql: postgres.Sql;
   const actor = "test-user";
   const TODAY = "2026-01-15";
@@ -38,6 +41,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    database = await import("../../db/index.ts");
+    mitAkteur = (await import("../../db/actor.ts")).withActor;
     documents = await import("../belege/documents.ts");
     cancellation = await import("../belege/cancellation.ts");
     pauschalen = await import("../buchhaltung/pauschalen.ts");
@@ -424,5 +429,33 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Ohne Zahlung");
     expect(blatt).toContain("333,40");
+  });
+
+  it("nennt eine abweichende Jahrespauschale, ohne bei gleicher Kostensumme einen Rundungsbetrag zu behaupten", async () => {
+    // Das Blatt liest über `q` (hier die offene Transaktion), die Anlage EÜR den festgeschriebenen Stand: Nur die
+    // Jahrespauschale weicht ab, die Kostensumme ist auf beiden Seiten 0,00 €. Der Hinweis darf dann keinen
+    // Rundungsbetrag der Kosten nennen — sonst stünden dort zwei gleiche Zahlen.
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6] }, TODAY);
+    const a = await mitAkteur(actor, async (tx) => {
+      const [vorlage] = await tx
+        .select({ journalEntryId: database.schema.pauschalen.journalEntryId })
+        .from(database.schema.pauschalen)
+        .where(eq(database.schema.pauschalen.art, "arbeitszimmer"));
+      // Pauschalen sind nur anhängbar: eine zweite Zeile in der Transaktion, die die Anlage EÜR nicht sieht
+      await tx.insert(database.schema.pauschalen).values({
+        art: "arbeitszimmer",
+        date: "2025-12-31",
+        description: "Arbeitszimmer",
+        details: { jahr: 2025, monate: [7, 8] },
+        amount: 7_000,
+        journalEntryId: vorlage!.journalEntryId,
+      });
+      return (await aufstellung.arbeitszimmerAufstellungJahr(2025, tx))!;
+    });
+    expect(a.pauschale).toMatchObject({ betrag: 70_000 });
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 0,00\u00a0€, die Zeile E6003101 ohne Jahrespauschale 0,00\u00a0€. " +
+        "Die Jahrespauschale dieses Blattes beträgt 700,00\u00a0€, die Anlage EÜR rechnet mit 630,00\u00a0€.",
+    ]);
   });
 });
