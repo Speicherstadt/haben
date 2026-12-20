@@ -441,7 +441,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
         .select({ journalEntryId: database.schema.pauschalen.journalEntryId })
         .from(database.schema.pauschalen)
         .where(eq(database.schema.pauschalen.art, "arbeitszimmer"));
-      // Pauschalen sind nur anhängbar: eine zweite Zeile in der Transaktion, die die Anlage EÜR nicht sieht
+      // Künstlicher Zustand: direktes Insert in die nur anhängbare Tabelle, erreichbar nur über die
+      // Transaktionsgrenze (kein Produktionsaufrufer übergibt `q`, euerYear liest die festgeschriebene DB).
+      // Es umgeht createPauschale — eine zweite Arbeitszimmer-Pauschale 2025 ist dort abgelehnt, und
+      // 7_000 entspricht nicht dem Satz für zwei Monate (210,00 €). Die Anlage EÜR sieht die Zeile nicht.
       await tx.insert(database.schema.pauschalen).values({
         art: "arbeitszimmer",
         date: "2025-12-31",
