@@ -10,14 +10,11 @@ import {
   revokeMcpToken,
   reactivateMcpToken,
   setMcpEnabled,
-  QUELLEN_RECHTE,
-  TOKEN_SCOPE_LABELS,
-  TOKEN_SCOPES,
 } from "../modules/mcp/index.ts";
 import { externalInvoiceSources } from "../modules/rechnungen/index.ts";
 import { authMiddleware } from "../middleware.ts";
 
-/** Einstellungen → KI-Assistenten und API: Schalter, Zugänge, letzte Aufrufe, die angebotenen Werkzeuge und die Rechte */
+/** Einstellungen → KI-Assistenten und API: Schalter, Zugänge, letzte Aufrufe, die angebotenen Werkzeuge und Quellen */
 export const getMcpSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
@@ -32,9 +29,7 @@ export const getMcpSettings = createServerFn({ method: "GET" })
       tokens,
       calls,
       tools: MCP_TOOLS.map((t) => ({ name: t.name, title: t.title })),
-      /** quelle: Das Recht gilt nur für eine Quelle, die beim Anlegen gewählt wird */
-      scopes: TOKEN_SCOPES.map((id) => ({ id, label: TOKEN_SCOPE_LABELS[id], quelle: (QUELLEN_RECHTE as readonly string[]).includes(id) })),
-      /** Quellen für die Rechte der Quelle: aus ihnen gibt es schon Rechnungen */
+      /** Quellen für die Rechte der Quelle (QUELLEN_RECHTE): aus ihnen gibt es schon Rechnungen */
       quellen,
     };
   });
