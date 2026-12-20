@@ -1226,7 +1226,7 @@ section.elster-zu { gap: 4px; }
 .banner-warn { background: var(--warn-soft); color: var(--warn-ink); }
 .banner-ok { background: var(--accent-soft); color: var(--accent-ink); }
 .banner-danger { background: var(--danger-soft); color: var(--danger-ink); }
-.banner a:not(.btn), .banner .link-button { color: inherit; font-weight: 500; }
+.banner a:not(.btn), .banner .link-button { color: inherit; font-weight: 500; text-decoration-line: underline; text-decoration-color: currentColor; }
 /* Hinweis mit Aktion (#1951): der Text links, der Knopf rechts daneben, auch am Handy; der Text bricht um, der Knopf nicht */
 .banner-aktion { align-items: center; }
 .banner-aktion > :not(svg, .btn) { flex: 1; min-width: 0; }
