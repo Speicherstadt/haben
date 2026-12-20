@@ -29,6 +29,8 @@ export interface UstZahlungEreignis {
   soll: Cents;
   /** Was jeder Betrieb am Konto trägt, ohne den Rückfall-Betrieb */
   ziel: ReadonlyMap<string, Cents>;
+  /** Die Anteile, wie eine abgegebene Anlage EÜR sie festhält (Betrieb zu Anteil): Sie ersetzen die Formel; ein Betrieb ohne Eintrag trägt 0 */
+  fest?: ReadonlyMap<string, Cents>;
 }
 
 /** Die feste Reihenfolge der Ereignisse eines Kontos: `createdAt`, dann `id` */
@@ -49,6 +51,8 @@ export function vorjahresAnteil(vb: Cents, v: Cents, betrag: Cents): Cents {
 /**
  * Anteile je Ereignis und Betrieb für die Ereignisse eines Kontos, in der Reihenfolge `createdAt`, `id`. Der Rückfall-Betrieb
  * steht in jedem Ergebnis; die Anteile ergeben zusammen `z`. Eine Aufhebung bekommt die negierten Anteile ihres Originals.
+ * Hat ein Ereignis feste Anteile (`fest`), gelten sie für die Betriebe statt der Formel; der Rückfall-Betrieb trägt, was zu `z` fehlt,
+ * und die späteren Ereignisse desselben Kontos zählen sie wie jeden früheren Anteil in `zugeordnet`.
  */
 export function ustZahlungAnteile(ereignisse: readonly UstZahlungEreignis[], rueckfall: string): Map<string, Map<string, Cents>> {
   const anteile = new Map<string, Map<string, Cents>>();
@@ -57,7 +61,9 @@ export function ustZahlungAnteile(ereignisse: readonly UstZahlungEreignis[], rue
   for (const [i, e] of sortiert.entries()) {
     const anteil = new Map<string, Cents>();
     const original = e.aufhebt ? anteile.get(e.aufhebt) : undefined;
-    if (original) {
+    if (e.fest) {
+      for (const [betrieb, betrag] of e.fest) if (betrieb !== rueckfall) anteil.set(betrieb, betrag);
+    } else if (original) {
       for (const [betrieb, betrag] of original) if (betrieb !== rueckfall) anteil.set(betrieb, -betrag);
     } else {
       const offen = e.soll - sortiert.slice(0, i).reduce((summe, vorher) => summe + vorher.z, 0);

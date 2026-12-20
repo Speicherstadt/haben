@@ -184,8 +184,8 @@ describe("ustZahlungAnteile", () => {
     });
 
     it("F4: die Aufhebung negiert die festen Anteile des Originals", () => {
-      const e = [fest(ereignis(100, 100, ziel(150, -50), null, "z"), { A: 20, B: 30 }), ereignis(-100, 100, ziel(150, -50), "z", "aufhebung")];
-      expect(anteil(ustZahlungAnteile(e, "R"), "aufhebung")).toEqual({ A: -20, B: -30, R: -50 });
+      const e = [fest(ereignis(100, 100, ziel(150, -50), null, "z1"), { A: 20, B: 30 }), ereignis(-100, 100, ziel(150, -50), "z1", "z2")];
+      expect(anteil(ustZahlungAnteile(e, "R"), "z2")).toEqual({ A: -20, B: -30, R: -50 });
     });
 
     it("F5: weicht die Summe der festen Anteile von z ab, geht der Unterschied an R; ein Betrieb ohne festen Anteil bekommt 0", () => {
