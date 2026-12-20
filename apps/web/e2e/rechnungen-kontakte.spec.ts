@@ -1215,7 +1215,22 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   await form.getByLabel("Quelle zum Festschreiben").selectOption("e2eshop");
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
-  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop/)).toBeVisible();
+  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
+
+  // Unbezahlte Entwürfe nur mit dem Haken, den es erst mit dem Recht zum Festschreiben gibt und der aus ist (#3558)
+  await go("/einstellungen?bereich=ki");
+  await form.getByLabel("Name").fill("Shop-Abo");
+  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  const unbezahlt = form.getByRole("checkbox", { name: /Auch unbezahlte Entwürfe festschreiben/ });
+  await expect(unbezahlt).toHaveCount(0);
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
+  await expect(unbezahlt).not.toBeChecked();
+  await unbezahlt.check();
+  await form.getByLabel("Quelle zum Festschreiben").selectOption("e2eshop");
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  await expect(page.getByLabel(/Token für „Shop-Abo“/)).toBeVisible();
+  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, auch unbezahlte Entwürfe/)).toBeVisible();
+  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
 
   // Ohne „Bereits bezahlt“ bleibt der Entwurf stehen; so ändert der Test keine Nummern und keine Buchungen
   const abgelehnt = await page.request.post(`/api/v1/rechnungen/${invoice.id}/festschreiben`, { headers: festschreiben, data: {} });
