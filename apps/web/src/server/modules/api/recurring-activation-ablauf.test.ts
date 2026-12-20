@@ -30,6 +30,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Ablauf aktivierter Vorlagen und der
     await u.sql`update recurring_invoices set active = false where active`;
   });
 
+  it("fragt an einer schon aktiven Vorlage mit verpasstem Termin beim Ablaufwechsel nicht nach; den Termin holt der Lauf ohnehin nach", async () => {
+    await u.sql`update recurring_invoices set active = false where active`;
+    const id = await create();
+    expect((await call(u.activateToken, "POST", aktivieren(id), {})).status).toBe(200);
+    // Der Lauf ist am 31.12.2025 ausgefallen, die aktive Vorlage steht noch auf diesem Termin
+    await u.sql`update recurring_invoices set next_date = '2025-12-31' where id = ${id}`;
+
+    const wechsel = await call(u.activateToken, "POST", aktivieren(id), { mode: "festschreiben" });
+    expect(wechsel.status).toBe(200);
+    expect(await wechsel.json()).toMatchObject({ status: "aktiv", mode: "festschreiben", nextDate: "2025-12-31" });
+    await u.sql`update recurring_invoices set active = false where active`;
+  });
+
   it("ein Ablaufwechsel während des Laufs gilt ab dem nächsten Lauf", async () => {
     await u.sql`update recurring_invoices set active = false where active`;
     const id = await create();
