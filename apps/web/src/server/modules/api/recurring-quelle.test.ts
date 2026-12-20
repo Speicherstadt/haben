@@ -83,6 +83,28 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Rechnungen aus Vorlagen mit Quelle"
     await u.sql`update recurring_invoices set active = false where active`;
   });
 
+  it("eine andere Integration mit rechnungen:entwuerfe nimmt die Kennung eines Termins nicht vorweg", async () => {
+    await u.sql`update recurring_invoices set active = false where active`;
+    const id = await create();
+    expect((await call(u.activateToken, "POST", aktivieren(id), {})).status).toBe(200);
+    // Angriff: Ein Token ohne Quelle legt vor dem Termin einen eigenen Entwurf unter der Kennung des Termins an. Gelänge
+    // es, legte der Lauf keine Rechnung an, und der Dienst fände unter seiner Kennung den untergeschobenen Entwurf.
+    const fremd = (await u.mcp.createMcpToken({ name: "Webshop", days: 30, scopes: ["rechnungen:entwuerfe"] }, new Date(), actor)).token;
+    const kennung = `wiederkehrend:${id}:2026-01-31`;
+    await call(fremd, "POST", "/rechnungen", {
+      contactId: u.contactWithMail,
+      externalSource: quelle,
+      externalId: kennung,
+      lines: [{ description: "Untergeschoben", quantity: 1000, unit: "Stk.", unitPrice: 99_900, taxRate: 0 }],
+    });
+
+    const lauf = await u.rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand);
+    expect(lauf).toMatchObject({ created: 1, errors: [] });
+    const gefunden = (await (await call(u.readToken, "GET", `/rechnungen?externalSource=${quelle}&externalId=${kennung}`)).json()).data;
+    expect(gefunden).toEqual([expect.objectContaining({ recurringId: id, recurringDate: "2026-01-31", contactId: u.contactId })]);
+    await u.sql`update recurring_invoices set active = false where active`;
+  });
+
   it("meldet an der Vorlage, wenn eine andere Rechnung die Kennung des Termins schon trägt", async () => {
     await u.sql`update recurring_invoices set active = false where active`;
     const id = await create();
