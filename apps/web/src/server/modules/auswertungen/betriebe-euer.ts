@@ -67,6 +67,8 @@ interface Summen {
   ausAnlagen: Map<EuerLineKey, Cents>;
   nichtAbziehbar: EuerNichtAbziehbar;
   ohneZuordnung: Cents;
+  /** Der Teil von ohneZuordnung aus den Buchungen von Anlagen und Fahrzeugen ohne Betrieb: Solange der Plan sie ersetzt, zählt er statt dessen */
+  ohneZuordnungAusAnlagen: Cents;
 }
 
 const leer = (): Summen => ({
@@ -74,6 +76,7 @@ const leer = (): Summen => ({
   ausAnlagen: new Map(),
   nichtAbziehbar: { bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0 },
   ohneZuordnung: 0,
+  ohneZuordnungAusAnlagen: 0,
 });
 const addiere = (m: Map<EuerLineKey, Cents>, key: EuerLineKey, betrag: Cents) => m.set(key, (m.get(key) ?? 0) + betrag);
 const wirkung = (key: EuerLineKey, betrag: Cents) => (euerZeilenart(key) === "einnahme" ? betrag : -betrag);
@@ -111,7 +114,10 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<
           }
           addiere(s.zeilen, teil.key, t.betrag);
           if (quelle.sourceType === "asset" || quelle.sourceType === "fahrzeug") addiere(s.ausAnlagen, teil.key, t.betrag);
-          if (!t.zugeordnet) s.ohneZuordnung += wirkung(teil.key, t.betrag);
+          if (!t.zugeordnet) {
+            s.ohneZuordnung += wirkung(teil.key, t.betrag);
+            if (quelle.sourceType === "asset" || quelle.sourceType === "fahrzeug") s.ohneZuordnungAusAnlagen += wirkung(teil.key, t.betrag);
+          }
         }
       }
       // Importierte Buchungen gehören zum Rückfall-Betrieb (ohne KOST1)
@@ -175,7 +181,14 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<Map<
         );
       }
     }
-    ergebnis.set(b.id, { euer, ohneZuordnung: ist ? s.ohneZuordnung : 0, hinweise });
+    // Der Plan der Anlagen ohne Betrieb (und der gemieteten Fahrzeuge) ersetzt deren Buchungen: ohneZuordnung zählt dann ihre Gewinnwirkung
+    const ohneBetrieb = ist && offen ? await planDerAnlagen(year, q, new Set(z.anlagen.filter((id) => !z.betriebJeAnlage.has(id))), fahrzeuge) : null;
+    const ohneZuordnung = ohneBetrieb
+      ? s.ohneZuordnung -
+        s.ohneZuordnungAusAnlagen +
+        euerErgebnis(year, new Map(), { einnahmen: nullen(), ausgaben: nullen() }, leer().nichtAbziehbar, ohneBetrieb.dep, ohneBetrieb.entnahmen).gewinn
+      : s.ohneZuordnung;
+    ergebnis.set(b.id, { euer, ohneZuordnung: ist ? ohneZuordnung : 0, hinweise });
   }
   return ergebnis;
 }
