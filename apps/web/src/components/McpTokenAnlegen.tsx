@@ -262,6 +262,8 @@ function ErweiterteRechteAbschnitt({
 }) {
   const basisId = useId();
   const quellenOptionen = quellen.map((quelle) => ({ value: quelle, label: quelle }));
+  // Die Wahl der Quelle steht direkt unter dem letzten Recht der Quelle, nicht am Ende der Liste
+  const letztesQuellenRecht = ERWEITERTE_RECHTE.filter((recht) => istQuellenScope(recht.scope)).at(-1)?.scope;
   return (
     <Accordion inKarte>
       <EinklappAbschnitt id="mcp-erweiterte-rechte" titel="Weitere Rechte" kurz={erweiterteKurzstatus(selected)} offen={offen} onOffen={onOffen}>
@@ -289,32 +291,32 @@ function ErweiterteRechteAbschnitt({
                   {recht.hint}
                   {istQuelle && quellen.length === 0 && " Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat."}
                 </span>
+                {recht.scope === letztesQuellenRecht && [...selected].some(istQuellenScope) && (
+                  <div className="token-festschreiben-quelle">
+                    <Field
+                      label="Quelle des Dienstes"
+                      hint="Die gewählten Rechte der Quelle gelten nur für Rechnungen dieser Quelle (externalSource), für keine anderen."
+                      error={finalizeSourceError}
+                    >
+                      {(control) => (
+                        <Select
+                          {...control}
+                          name="finalizeSource"
+                          value={finalizeSource || null}
+                          onChange={onFinalizeSourceChange}
+                          options={quellenOptionen}
+                          placeholder="Quelle wählen"
+                          required
+                          disabled={busy}
+                        />
+                      )}
+                    </Field>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
-        {[...selected].some(istQuellenScope) && (
-          <div className="token-festschreiben-quelle">
-            <Field
-              label="Quelle des Dienstes"
-              hint="Die gewählten Rechte der Quelle gelten nur für Rechnungen dieser Quelle (externalSource), für keine anderen."
-              error={finalizeSourceError}
-            >
-              {(control) => (
-                <Select
-                  {...control}
-                  name="finalizeSource"
-                  value={finalizeSource || null}
-                  onChange={onFinalizeSourceChange}
-                  options={quellenOptionen}
-                  placeholder="Quelle wählen"
-                  required
-                  disabled={busy}
-                />
-              )}
-            </Field>
-          </div>
-        )}
       </EinklappAbschnitt>
     </Accordion>
   );
