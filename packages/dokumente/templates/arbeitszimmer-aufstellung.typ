@@ -34,6 +34,14 @@
 )
 #v(1.5mm)
 #semibold(text(size: 15pt, d.title))
+#if d.steuerpflichtiger != "" [
+  #linebreak()
+  #text(size: 9.5pt, d.steuerpflichtiger)
+]
+#if d.objekt != "" [
+  #linebreak()
+  #text(size: 9.5pt, d.objekt)
+]
 #if d.objektzeile != "" [
   #linebreak()
   #text(size: 9.5pt, d.objektzeile)
