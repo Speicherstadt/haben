@@ -84,7 +84,7 @@ Papierkram führt unter den Belegen auch Erlöse ohne Rechnung, Zahlungen an das
 | Kategorie nennt | Beispiele | In Haben |
 | --- | --- | --- |
 | Erlös, Einnahme, Ertrag | „Provisionserlöse“, „Zinsen und ähnliche Erträge“, „Sonstige Einnahme (Erlöse)“ | Positiver Betrag: Einnahme (`salesinvoice`) |
-| Umsatzsteuer mit Vorauszahlung, Erstattung, Nachzahlung, Guthaben oder Vorjahr | „Umsatzsteuervorauszahlungen“, „Umsatzsteuer Erstattung frühere Jahre“ | Weder Einnahme noch Ausgabe: Umsatzsteuer an das Finanzamt |
+| Umsatzsteuer zusammen mit Vorauszahlung, Erstattung, Nachzahlung, Guthaben, Zahllast oder Vorjahr; Sondervorauszahlung | „Umsatzsteuervorauszahlungen“, „Umsatzsteuer Erstattung frühere Jahre“ | Weder Einnahme noch Ausgabe: Umsatzsteuer an das Finanzamt |
 | Privat, Einkommen-, Kirchen-, Zinsabschlag-, Kapitalertragsteuer | „Privatentnahmen allgemein“, „Privateinlagen“, „Zinsabschlagsteuer“ | Weder Einnahme noch Ausgabe: Privat (GmbH und UG: Gesellschafter) |
 | Geldtransit, Darlehen, Tilgung | „Geldtransit“ | Weder Einnahme noch Ausgabe |
 | Gewerbe- oder Körperschaftsteuer | „Gewerbesteuer Nachzahlung oder Erstattung“ | Einzelunternehmen: zählt im Abgleich als Ausgabe, die Erstattung mindert sie; unter „Offene Posten übernehmen“ gesperrt, weil sie keine Betriebsausgabe ist. GmbH und UG: Steuern vom Einkommen, weder Einnahme noch Ausgabe |
@@ -97,7 +97,7 @@ Papierkram führt unter den Belegen auch Erlöse ohne Rechnung, Zahlungen an das
 - Stehen mehrere Kategorien an einem Beleg, gilt eine Einordnung nur, wenn jede Kategorie sie ergibt. Der Export nennt keinen Betrag je Kategorie.
 - Ein Beleg mit Umsatzsteuer bleibt Einnahme bzw. Ausgabe, auch mit einer privaten Kategorie.
 - Was weder Einnahme noch Ausgabe ist, steht im [Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr) getrennt mit Zufluss und Abfluss und unter „Offene Posten übernehmen“ gesperrt mit dem Hinweis, wie die Zahlung im Bankabgleich zuzuordnen ist. Das gilt auch für Belege, die eine frühere Version importiert hat; eine Erstattung steht bei ihnen als negativer Abfluss statt als Zufluss.
-- Der Testlauf nennt bis zu fünf Kategorien der Belege mit positivem Betrag, die Gutschrift eines Lieferanten bleiben. Ist ein Erlös darunter, etwa unter einer selbst benannten Kategorie, zählt er in Haben als negative Ausgabe: Der Gewinn stimmt, Einnahmen und Ausgaben sind um den Betrag zu niedrig.
+- Der Testlauf nennt bis zu fünf Kategorien der Belege mit positivem Betrag, die Gutschrift eines Lieferanten bleiben; die Erstattung der Gewerbe- oder Körperschaftsteuer fehlt darin, sie ist als Gutschrift richtig. Ist ein Erlös darunter, etwa unter einer selbst benannten Kategorie, zählt er in Haben als negative Ausgabe: Der Gewinn stimmt, Einnahmen und Ausgaben sind um den Betrag zu niedrig.
 - Belege mit Erlös-Kategorie, die eine Version bis 0.19.1 importiert hat, bleiben Gutschrift eines Lieferanten: Ein erneuter Upload ändert vorhandene Belege nicht.
 
 Prüfe bei ausländischen Steuersätzen den Originalbeleg. Bei 1,37 € netto und 0,27 € USt. erkennt Haben wegen der Toleranz von einem Cent 19 %. Tatsächlich könnten es 20 % sein.
