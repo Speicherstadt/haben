@@ -130,6 +130,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     zahlungen: number,
     beschreibung: string,
     vorDemBuchen?: (id: string) => Promise<void>,
+    optionen: { betrag?: number; buchen?: boolean } = {},
   ) {
     const id = await hochladen("abrechnung");
     const zeilen = positionen(kosten, beschreibung);
@@ -149,10 +150,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       exchangeRate: null,
       amounts: [],
       positions: zeilen,
-      abrechnung: { aufwand, zahlungen: [zahlungen], saldo, kostensumme: aufwand, betrag: saldo },
+      abrechnung: { aufwand, zahlungen: [zahlungen], saldo, kostensumme: aufwand, betrag: optionen.betrag ?? saldo },
     } as Parameters<typeof documents.updateDocument>[2]);
     if (vorDemBuchen) await vorDemBuchen(id);
-    await documents.bookDocument(actor, id);
+    if (optionen.buchen !== false) await documents.bookDocument(actor, id);
     return id;
   }
 
@@ -528,7 +529,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       "Wasserabrechnung",
     );
     const { drizzle } = await import("drizzle-orm/postgres-js");
-    const { schema } = await import("../../db/schema.ts");
+    const { schema } = await import("../../db/index.ts");
     const { belege } = await import("./arbeitszimmer-belege.ts");
     const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
     expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Abwasser"]);
@@ -596,5 +597,32 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(blatt).toContain("Gutschrift Strom");
     expect(blatt).toContain("Nachzahlung Nebenkosten");
     expect(blatt).not.toContain("Stromabrechnung");
+  }, 30_000);
+
+  it("lässt bei Saldo 0 die erste Positionsbeschreibung stehen und nimmt keine Ein-Art-Benennung (#3616)", async () => {
+    await firma("SKR03");
+    // Der Beleg nennt Saldo 0 (Aufwand und Zahlungen gleich), der eingetragene Betrag weicht davon ab (etwa nach einer
+    // Korrektur an der Maske). Ohne Richtung gilt keine Ein-Art-Benennung „Gutschrift Frischwasser“/„Gutschrift
+    // Abwasser“: Belegtext und jede Gruppe tragen die erste nicht-leere Positionsbeschreibung. Gespeichert als Entwurf,
+    // denn die Betragsprobe gegen den Saldo hält die Buchung an.
+    const id = await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      0,
+      31_400,
+      "Wasserabrechnung",
+      undefined,
+      { betrag: -15_700, buchen: false },
+    );
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { belege } = await import("./arbeitszimmer-belege.ts");
+    const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
+    expect(beleg.beschreibung).toBe("Frischwasser");
+    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Frischwasser", "Frischwasser"]);
+    expect(beleg.ganz.beschreibung).toBe("Frischwasser");
   }, 30_000);
 });
