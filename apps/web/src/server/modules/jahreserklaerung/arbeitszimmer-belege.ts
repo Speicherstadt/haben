@@ -67,8 +67,11 @@ type Splitzeile = Pick<
 /** Tausendstel (Fläche wie gespeichert) in Quadratmetern, zwei Nachkommastellen */
 const quadratmeter = (milli: number) => Math.round(milli / 10) / 100;
 
-/** Erste nicht-leere Beschreibung einer Liste, sonst leer */
-const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): string => texte.find((text) => (text ?? "").trim() !== "") ?? "";
+/** Erste nicht-leere Beschreibung einer Liste, ohne umschließende Leerzeichen, sonst leer */
+const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): string => {
+  const text = texte.find((t) => (t ?? "").trim() !== "");
+  return (text ?? "").trim();
+};
 
 /**
  * Die eine Art, die eine Abrechnung über eine einzelne Leistung nennt (#3577, #3616): Enthält jede nicht-leere

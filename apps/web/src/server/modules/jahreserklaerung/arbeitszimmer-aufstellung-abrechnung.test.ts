@@ -129,6 +129,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     saldo: number,
     zahlungen: number,
     beschreibung: string,
+    vorDemBuchen?: (id: string) => Promise<void>,
   ) {
     const id = await hochladen("abrechnung");
     const zeilen = positionen(kosten, beschreibung);
@@ -150,6 +151,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       positions: zeilen,
       abrechnung: { aufwand, zahlungen: [zahlungen], saldo, kostensumme: aufwand, betrag: saldo },
     } as Parameters<typeof documents.updateDocument>[2]);
+    if (vorDemBuchen) await vorDemBuchen(id);
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -487,6 +489,50 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     // Belegverzeichnis/Kurztext: weiter der Buchungstext des Belegs, nicht die einzelne Positionsbeschreibung
     expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Wasser");
     expect(blatt).not.toContain("Wasserabrechnung");
+  }, 30_000);
+
+  it("trimmt umschließende Leerzeichen einer gespeicherten Positionsbeschreibung (#3616)", async () => {
+    await firma("SKR03");
+    // Rohwerte wie aus Import oder Altbestand umgehen den Eingabefilter (`splits.ts` trimmt beim Speichern); in die
+    // Bezeichnung gehören sie ohne umschließende Leerzeichen. Die Schreibweise bleibt die gespeicherte Beschreibung.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      -15_700,
+      31_400,
+      "Wasserabrechnung",
+      async (docId) => {
+        await sql`update document_splits set description = '  Frischwasser  ' where document_id = ${docId} and category = 'arbeitszimmer' and tax_rate = 700`;
+        await sql`update document_splits set description = ' Abwasser ' where document_id = ${docId} and category = 'arbeitszimmer' and tax_rate = 0`;
+      },
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Abwasser"]);
+  }, 30_000);
+
+  it("setzt ganz.beschreibung einer Ein-Art-Abrechnung mit zwei Sätzen auf die erste Gruppe (#3616)", async () => {
+    await firma("SKR03");
+    const id = await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      -15_700,
+      31_400,
+      "Wasserabrechnung",
+    );
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/schema.ts");
+    const { belege } = await import("./arbeitszimmer-belege.ts");
+    const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
+    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Abwasser"]);
+    expect(beleg.ganz.beschreibung).toBe("Gutschrift Frischwasser");
   }, 30_000);
 
   it("nimmt bei mehreren Beschreibungen eines Satzes die erste in Lesereihenfolge (#3616)", async () => {
