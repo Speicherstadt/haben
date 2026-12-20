@@ -128,6 +128,38 @@ async function auszahlungSonstigeAnlegen() {
   await anlegen(konto.id, 75_00, "Auszahlung", "konto");
 }
 
+/** Eine festgeschriebene, offene Rechnung über 595,00 € (#3561), angelegt wie im Modul; gibt die Rechnungsnummer zurück */
+async function offeneRechnungAnlegen(): Promise<string> {
+  const contacts = await import("../src/server/modules/stammdaten/contacts.ts");
+  const invoices = await import("../src/server/modules/rechnungen/index.ts");
+  const { kleinunternehmerStand } = await import("../src/server/modules/auswertungen/test-umsatz-stand.ts");
+  const kunde = await contacts.createContact(ACTOR, {
+    kundennummer: "",
+    name: "Lindenhof Studio GmbH",
+    strasse: "Lindenweg 3",
+    plz: "10115",
+    ort: "Berlin",
+    land: "DE",
+    email: "buchhaltung@lindenhof.example",
+    ustId: "",
+    iban: "",
+    leitwegId: "",
+    defaultFormat: null,
+  });
+  const entwurf = await invoices.createDraft(ACTOR, {
+    contactId: kunde.id,
+    issueDate: "2026-10-05",
+    serviceFrom: null,
+    serviceTo: null,
+    paymentTermDays: 14,
+    format: "zugferd",
+    note: "",
+    lines: [{ description: "Fotoproduktion", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+  });
+  const rechnung = await invoices.finalizeInvoice(ACTOR, entwurf.id, kleinunternehmerStand);
+  return rechnung.number ?? "";
+}
+
 test.afterAll(async () => {
   const { closeDatabase } = await import("../src/server/db/index.ts");
   await closeDatabase();
@@ -251,6 +283,31 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
     await expect(page).toHaveURL(/konto=(%22)?1200/);
     await expect(konto).toHaveValue("1200");
     await expect(text).toHaveValue("Reparatur");
+  });
+
+  await test.step("Eindeutigen Zahlungseingang ohne Klick zuordnen, wenn am Konto eingeschaltet (#3561)", async () => {
+    const nummer = await offeneRechnungAnlegen();
+    // Noch gibt es nur das Girokonto; nach dem Übertrag im nächsten Schritt hieße ein zweites Konto genauso
+    await gehe(page, "/bank?filter=alle");
+    await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
+    await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+    const automatik = dialog.getByRole("checkbox", { name: "Eindeutige Zahlungseingänge automatisch zuordnen" });
+    await expect(automatik).not.toBeChecked();
+    await automatik.check();
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toBeHidden();
+
+    // Der Import ordnet den Eingang gleich zu: Betrag genau offen, vollständige Rechnungsnummer im Verwendungszweck. Der
+    // Tag liegt vor dem Übertrag vom 20.10., den der nächste Schritt importiert
+    const bank = await import("../src/server/modules/bank/index.ts");
+    await bank.importStatement(ACTOR, dkbCsv([["17.10.26", "Lindenhof Studio GmbH", `Rechnung ${nummer}`, "595,00"]]), null);
+    await gehe(page, "/bank?filter=alle");
+    const eingang = zeile(`Rechnung ${nummer}`);
+    await expect(eingang).toContainText("automatisch zugeordnet");
+    await expect(eingang).toContainText("Zugeordnet");
+    await eingang.locator(".tx-row").click();
+    await expect(page.getByRole("complementary", { name: "Zuordnung" }).getByText(/· automatisch zugeordnet/)).toBeVisible();
   });
 
   await test.step("Geldtransit zwischen eigenen Konten sammelweise bestätigen (#2856)", async () => {
