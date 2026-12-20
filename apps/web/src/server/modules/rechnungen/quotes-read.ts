@@ -76,7 +76,7 @@ export async function quoteBilling(quoteId: string, invoiceId: string | null, q:
       paymentPlanRow: schema.invoices.paymentPlanRow,
       issueDate: schema.invoices.issueDate,
       gross: schema.invoices.gross,
-      // Nicht als exists mit ${schema.invoices.id}: ohne Tabellennamen zeigte die Spalte auf das innere invoices (#3494)
+      // Nicht `exists (… where s.corrects_id = ${invoices.id})`: Drizzle setzt die Spalte dort ohne Tabelle als "id" ein, also s.id
       cancelled: sql<boolean>`${schema.invoices.id} in (${cancelledIds})`,
     })
     .from(schema.invoices)

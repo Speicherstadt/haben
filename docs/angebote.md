@@ -72,6 +72,8 @@ Bei größeren Aufträgen legst du im Abschnitt **Zahlungsplan** fest, in welche
 
 Bei mehreren Steuersätzen teilt sich jede Zahlung anteilig auf: Bei 7.000 € zu 19 % und 3.000 € zu 7 % ergeben 30 % also 2.100 € und 900 €.
 
+Ist das Angebot angenommen, rechnet die [Liquiditätsvorschau](liquiditaet.md#abschläge-aus-zahlungsplänen) mit den noch nicht festgeschriebenen Abschlägen.
+
 ### Anhänge
 
 PDF-Dateien wie AGB, Widerrufsbelehrung oder eine Leistungsbeschreibung hängst du im Entwurf an, genau wie [an einer Rechnung](rechnungen.md#zusätzliche-anhänge), höchstens zehn je Angebot. Beim Versand wählst du, welche mitgehen.
