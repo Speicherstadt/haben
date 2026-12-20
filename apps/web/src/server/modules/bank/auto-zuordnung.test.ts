@@ -398,6 +398,51 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     ]);
   });
 
+  it("hinter der Grenze einer Seite: ein Eingang der REST-API und einer nach einem Konflikt übernommener bleiben Vorschläge", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const geliefert = await rechnung(contactId);
+    const uebernommen = await rechnung(contactId, 60_000);
+    const ausDatei = await rechnung(contactId, 70_000);
+    const kontoId = await konto(false);
+    // Vor dem Stichtag der Quelle, sonst nimmt das Konto sie nicht
+    await eingang([["01.10.26", "Nordwerk Software GmbH", `Rechnung ${ausDatei.number}`, "833,00"]]);
+    await bank.addExternalSource(actor, { accountId: kontoId, provider: "eigene-abo-plattform", externalAccountId: "konto-1", cutoverDate: "2026-10-02" });
+    const bewegung = (sourceEventId: string, amount: number, purpose: string) => ({
+      sourceEventId,
+      component: "main",
+      kind: "payment",
+      bookingDate: "2026-10-06",
+      amount,
+      currency: "EUR",
+      counterpartyName: "Nordwerk Software GmbH",
+      purpose,
+    });
+    const lieferung = (key: string, erste: ReturnType<typeof bewegung>) => ({
+      contractVersion: 1,
+      provider: "eigene-abo-plattform",
+      externalAccountId: "konto-1",
+      idempotencyKey: key,
+      fetchedAt: "2026-10-07T08:00:00+02:00",
+      coverage: { from: "2026-10-02", to: "2026-10-06" },
+      part: { fetchId: key, index: 0, last: true },
+      movements: [erste, bewegung("E-2", 595_00, `Rechnung ${geliefert.number}`)],
+    });
+    expect(await bank.importExternalBatch("api:t:Dienst", lieferung("harmlos", bewegung("E-1", 1_00, "Spende")))).toMatchObject({ status: "ok" });
+    expect(await bank.importExternalBatch("api:t:Dienst", lieferung("geaendert", bewegung("E-1", 714_00, `Rechnung ${uebernommen.number}`)))).toMatchObject({
+      status: "conflict",
+    });
+    const [offen] = await bank.openConflicts();
+    await bank.resolveConflict(actor, { conflictId: offen!.id, decision: "add" });
+    // Neuere Eingänge ohne Rechnung füllen die erste Seite; die drei Eingänge stehen auf der zweiten
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, '2026-10-20', 1000, 'EUR', 'Erika Mustermann', 'Spende', 'fuellung-' || n
+        from bank_transactions, generate_series(1, 600) as n where purpose = ${`Rechnung ${ausDatei.number}`}`;
+    await sql`update bank_accounts set auto_allocation_enabled = true where id = ${kontoId}`;
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 1, fehler: [] });
+    expect((await zuordnungen()).map((z) => z.invoice_id)).toEqual([ausDatei.id]);
+  });
+
   it("auf einem stillgelegten Konto bleibt der Eingang ein Vorschlag, auch im letzten Auszug", async () => {
     await firma();
     const { id: contactId } = await kunde();
