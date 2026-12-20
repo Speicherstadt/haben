@@ -146,7 +146,11 @@ Weitere Felder an Rechnungs- und Angebotsentwürfen, beschrieben in der OpenAPI:
 }
 ```
 
-Ohne `taxTreatment` beginnt ein neuer Entwurf (`POST /rechnungen`, `POST /angebote`, `POST /rechnungen/wiederkehrend`) mit der [Umsatzsteuer des Kunden](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), sonst mit der aus den Firmendaten. Mit der des Kunden setzt Haben alle Positionen auf den festen Satz der Behandlung, bei § 13b also auf 0 %. Am Kontakt stehen die Vorgabe in `taxTreatment` (`null`: wie in den Firmendaten) und bei `steuerfrei` die Vorschrift in `taxExemption`, etwa `{"number": "21"}`; ein `PATCH` mit nur einem der beiden Felder lässt das andere, wie es ist, und eine Vorschrift zu einer anderen Behandlung speichert Haben nicht.
+Ohne `taxTreatment` beginnt ein neuer Entwurf (`POST /rechnungen`, `POST /angebote`, `POST /rechnungen/wiederkehrend`) mit der [Umsatzsteuer des Kunden](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), sonst mit der aus den Firmendaten. Mit der des Kunden setzt Haben alle Positionen auf den festen Satz der Behandlung, bei § 13b also auf 0 %. Am Kontakt:
+
+- `taxTreatment` ist die Vorgabe (`null`: wie in den Firmendaten), bei `steuerfrei` steht die Vorschrift in `taxExemption`, etwa `{"number": "21"}`.
+- Ein `PATCH` mit nur einem der beiden Felder lässt das andere, wie es ist; eine Vorschrift zu einer anderen Behandlung speichert Haben nicht.
+- `nicht_steuerbar` (Schadensersatz oder Mahnkosten) betrifft einen einzelnen Vorgang und ist als Vorgabe gesperrt wie in der Oberfläche: `POST` und `PATCH /kontakte` lehnen es mit `400` ab, im Beleg bleibt es wählbar.
 
 Den Leistungsort in `foreignPlace` musst du selbst geprüft haben: Die Kundenanschrift ersetzt diese Prüfung nicht, und änderst du den Ort, bestätigst du die Behandlung neu. Ausländische Steuersätze, OSS und § 19a UStG sind nicht enthalten. Fehlende Angaben bleiben in der Gesamtumsatz-Auswertung ungeklärt; beim Festschreiben gelten dieselben Prüfungen wie im Editor, einschließlich der Kleinunternehmer-Sperren.
 

@@ -23,6 +23,13 @@ export const KLEINUNTERNEHMER_BEHANDLUNGEN: readonly TaxTreatment[] = [
   "nicht_steuerbar",
 ];
 
+/**
+ * Was nicht als Vorgabe je Kunde taugt (#2512): Schadensersatz oder Mahnkosten ohne Leistungsaustausch betreffen einen
+ * einzelnen Vorgang. Im Beleg bleibt die Behandlung wählbar; am Kontakt sperren sie Auswahl und Schema mit diesem Grund.
+ */
+export const KEINE_KONTAKT_VORGABE: readonly TaxTreatment[] = ["nicht_steuerbar"];
+export const KEINE_KONTAKT_VORGABE_GRUND = "Ein einzelner Vorgang, keine Vorgabe je Kunde; im Beleg wählbar.";
+
 /** Passt die Behandlung zur Kleinunternehmerregelung aus den Firmendaten? Ohne Regelung gibt es § 19 nicht. */
 export function behandlungPasstZurFirma(treatment: TaxTreatment, kleinunternehmer: boolean): boolean {
   return kleinunternehmer ? KLEINUNTERNEHMER_BEHANDLUNGEN.includes(treatment) : treatment !== "kleinunternehmer";
@@ -46,7 +53,8 @@ export function kontaktSteuerVorgabe(
   kleinunternehmer: boolean,
 ): { taxTreatment: TaxTreatment; exemption: Section4Provision | null } | null {
   const treatment = contact?.taxTreatment;
-  if (!treatment || !behandlungPasstZurFirma(treatment, kleinunternehmer)) return null;
+  // Eine schon gespeicherte Vorgabe, die es nicht geben soll, wirkt nicht
+  if (!treatment || KEINE_KONTAKT_VORGABE.includes(treatment) || !behandlungPasstZurFirma(treatment, kleinunternehmer)) return null;
   return { taxTreatment: treatment, exemption: treatment === "steuerfrei" ? (contact.taxExemption ?? null) : null };
 }
 

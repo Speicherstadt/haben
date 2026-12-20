@@ -1,4 +1,4 @@
-import { type Section4Provision, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
+import { KEINE_KONTAKT_VORGABE, KEINE_KONTAKT_VORGABE_GRUND, type Section4Provision, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { befreiungsOptionen } from "./BefreiungFelder.tsx";
 import { Field } from "./Field.tsx";
 import { treatmentGroups } from "./OutgoingTaxFields.tsx";
@@ -18,7 +18,7 @@ export const steuerVorgabeKurz = (taxTreatment: TaxTreatment | "") => (taxTreatm
  * Kunde; den Grund bei „mit Vorsteuerabzug“ wählt man im Beleg, am Kontakt steht nur bei „steuerfrei“ eine Vorschrift darunter
  */
 const AM_KONTAKT: Partial<Record<TaxTreatment, Partial<SelectOption>>> = {
-  nicht_steuerbar: { disabledReason: "Ein einzelner Vorgang, keine Vorgabe je Kunde; im Beleg wählbar." },
+  ...Object.fromEntries(KEINE_KONTAKT_VORGABE.map((t) => [t, { disabledReason: KEINE_KONTAKT_VORGABE_GRUND }])),
   steuerfrei_vorsteuer: {
     description: "Ohne Umsatzsteuer, der Vorsteuerabzug bleibt, etwa für Ausrüstung oder Versorgung von Flugzeugen; den Grund wählst du im Beleg.",
   },

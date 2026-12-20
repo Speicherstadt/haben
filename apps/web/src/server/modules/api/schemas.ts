@@ -1,4 +1,4 @@
-import { INVOICE_PAYMENT_METHODS, PRICE_MODES, TAX_TREATMENT_KEYS, inBasisPoints, inCents, inMillis } from "@haben/core";
+import { INVOICE_PAYMENT_METHODS, PRICE_MODES, TAX_TREATMENT_KEYS, inBasisPoints, inCents, inMillis, section4ProvisionSchema } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
@@ -134,10 +134,7 @@ export const contactSchema = z
       .enum(TAX_TREATMENT_KEYS)
       .nullable()
       .describe("Umsatzsteuer-Behandlung für neue Rechnungen, Angebote und Vorlagen an diesen Kunden (#2512); null: wie in den Firmendaten"),
-    taxExemption: z
-      .object({ number: z.string(), letter: z.string().nullable().optional() })
-      .nullable()
-      .describe('Vorschrift nach § 4 UStG zu taxTreatment steuerfrei, z. B. {number: "21"}; sonst null'),
+    taxExemption: section4ProvisionSchema.nullable().describe('Vorschrift nach § 4 UStG zu taxTreatment steuerfrei, z. B. {number: "21"}; sonst null'),
     lieferanschriften: z
       .array(
         z.object({
