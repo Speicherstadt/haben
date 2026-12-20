@@ -255,6 +255,25 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
   });
 
+  it("hinterlegt die IBAN des Zahlers nicht am Kontakt; das bleibt der Bestätigung von Hand", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    await konto();
+    // Wer Nummer und Betrag kennt, bezahlt die Rechnung; die Stammdaten des Kunden ändert er damit nicht
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    expect(await zuordnungen()).toMatchObject([{ kind: "invoice", invoice_id: r.id }]);
+    const iban = async () => (await sql<{ iban: string | null }[]>`select iban from contacts where id = ${contactId}`)[0]!.iban ?? "";
+    expect(await iban()).toBe("");
+
+    // Von Hand zugeordnet merkt sich Haben die IBAN wie bisher für künftige Vorschläge
+    const zweite = await rechnung(contactId, 20_000);
+    await eingang([["07.10.26", "Nordwerk Software GmbH", "Danke", "200,00"]]);
+    const [offen] = await sql<{ id: string }[]>`select id from bank_transactions where amount = 20000`;
+    await bank.allocate(actor, { transactionId: offen!.id, kind: "invoice", invoiceId: zweite.id, amount: 200_00 });
+    expect(await iban()).toBe(CUSTOMER_IBAN);
+  });
+
   it("ein Eingang in anderer Währung als die Rechnung bleibt ein Vorschlag, auch bei gleichem Betrag und ganzer Nummer", async () => {
     await firma();
     const { id: contactId } = await kunde();
