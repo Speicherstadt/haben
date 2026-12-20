@@ -298,7 +298,7 @@ Für festgeschriebene Rechnungen aus der Quelle des Tokens. Haben geht denselben
 - `lines` wählt Positionen der Rechnung über `position`, ohne `lines` alle. `quantity` (Tausendstel) und `unitPrice` (Cent, positiv) mindern Menge oder Einzelpreis; mehr als in der Rechnung geht nicht. Bei einem festen Rabatt änderst du Menge und Preis in Haben.
 - Die Antwort ist die Korrektur, dazu `korrigiert`. Mit ihr geht `rechnung.festgeschrieben` hinaus.
 
-Es gelten alle Prüfungen von Hand, eine Rückfrage kommt als `422`, und nichts wird angelegt: etwa eine schon stornierte, ausgebuchte oder verrechnete Rechnung, ein abgeschlossenes Jahr oder eine Korrektur, die eine unbezahlte Rechnung ganz aufhebt (dafür ist das Storno da). Eine Rechnung aus einer anderen Quelle oder eine in Haben angelegte lehnt die API mit `403` ab, einen Entwurf mit `422`.
+Es gelten alle Prüfungen von Hand, eine Rückfrage kommt als `422`, und nichts wird angelegt: etwa eine schon stornierte, ausgebuchte oder verrechnete Rechnung, ein abgeschlossenes Jahr oder eine Korrektur, die eine unbezahlte Rechnung ganz aufhebt (dafür ist das Storno da). Eine Rechnung aus einer anderen Quelle lehnt die API mit `403` ab, eine in Haben angelegte wie beim [Festschreiben](#festschreiben-und-versenden) mit `422`, ebenso einen Entwurf.
 
 ## Mahnungen
 

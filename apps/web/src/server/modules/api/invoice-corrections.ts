@@ -95,8 +95,8 @@ export const INVOICE_CORRECTION_ROUTES: ApiRoute[] = [
       "Ohne Body. Idempotent: Ist die Rechnung schon storniert, kommt das vorhandene Storno zurück.",
     responses: { 200: { schema: "InvoiceCancelled", description: "Das Storno, mit diesem Aufruf angelegt oder schon vorhanden" } },
     errors: {
-      403: "Dem Token fehlt das Recht rechnungen:stornieren, oder die Rechnung kommt aus einer anderen Quelle oder ist in Haben angelegt",
-      422: "Rückfrage wie in Haben, etwa ein Entwurf, eine Korrektur, eine ausgebuchte oder verrechnete Rechnung oder ein abgeschlossenes Jahr; nichts wird angelegt",
+      403: "Dem Token fehlt das Recht rechnungen:stornieren, oder die Rechnung kommt aus einer anderen Quelle",
+      422: "Rückfrage wie in Haben, etwa eine in Haben angelegte Rechnung, ein Entwurf, eine Korrektur, ein Storno, eine ausgebuchte oder verrechnete Rechnung oder ein abgeschlossenes Jahr; nichts wird angelegt",
     },
     handler: cancelHandler,
   },
@@ -113,9 +113,9 @@ export const INVOICE_CORRECTION_ROUTES: ApiRoute[] = [
     requestBody: "InvoiceCorrection",
     responses: { 200: { schema: "InvoiceCorrected", description: "Die Korrektur, mit diesem Aufruf festgeschrieben oder schon vorhanden" } },
     errors: {
-      403: "Dem Token fehlt das Recht rechnungen:korrigieren, oder die Rechnung kommt aus einer anderen Quelle oder ist in Haben angelegt",
+      403: "Dem Token fehlt das Recht rechnungen:korrigieren, oder die Rechnung kommt aus einer anderen Quelle",
       409: "externalId trägt schon ein anderer Beleg der Quelle",
-      422: "Rückfrage wie in Haben, etwa eine unbekannte Position, mehr als in der Rechnung, eine Korrektur, die eine unbezahlte Rechnung ganz aufhebt (dann Storno), ein abgeschlossenes Jahr; nichts wird angelegt",
+      422: "Rückfrage wie in Haben, etwa eine in Haben angelegte Rechnung, eine unbekannte Position, mehr als in der Rechnung, eine Korrektur, die eine unbezahlte Rechnung ganz aufhebt (dann Storno), ein abgeschlossenes Jahr; nichts wird angelegt",
     },
     handler: correctHandler,
   },
