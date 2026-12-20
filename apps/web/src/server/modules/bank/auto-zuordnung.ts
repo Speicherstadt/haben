@@ -11,7 +11,7 @@ import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
 
 import { bestaetigeVorschlaege, type NurWenn } from "./bestaetigen.ts";
 import { openItems } from "./offene-posten.ts";
-import { listTransactions, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
+import { listenGrenze, listTransactions, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
 import { mitHinweisen } from "./umsatzauswahl.ts";
 
 export { AUTO_ZUORDNUNG_ACTOR };
@@ -74,16 +74,24 @@ async function ausExternerQuelle(kontoIds: readonly string[]): Promise<Set<strin
 }
 
 /**
+ * Alle offenen Eingänge dieser Konten aus der Umsatzliste, die je Abfrage höchstens eine Seite liefert: die erste Seite,
+ * und steht sie an der Grenze, die übrigen Seiten nach der Zahl der Treffer.
+ */
+async function alleOffenenEingaenge(kontoIds: readonly string[]) {
+  const suche = { text: "", richtung: "zugang" } as const;
+  const erste = await listTransactions(kontoIds, "offen", suche, undefined, 0);
+  const treffer = (await listenGrenze(kontoIds, "offen", suche, erste.length))?.treffer ?? 0;
+  const weitere = Array.from({ length: Math.max(0, Math.ceil(treffer / UMSATZ_LISTENLIMIT) - 1) }, (_, i) => (i + 1) * UMSATZ_LISTENLIMIT);
+  const seiten = await Promise.all(weitere.map((offset) => listTransactions(kontoIds, "offen", suche, undefined, offset)));
+  return [erste, ...seiten].flat();
+}
+
+/**
  * Offene Eingänge dieser Konten, die nie zugeordnet waren und nicht über die REST-API kamen. Wer eine Zuordnung aufhebt,
  * hat entschieden: Die Automatik bucht denselben Umsatz nicht wieder.
  */
 async function offeneEingaenge(kontoIds: readonly string[]) {
-  const umsaetze: Awaited<ReturnType<typeof listTransactions>> = [];
-  for (let offset = 0; ; offset += UMSATZ_LISTENLIMIT) {
-    const seite = await listTransactions(kontoIds, "offen", { text: "", richtung: "zugang" }, undefined, offset);
-    umsaetze.push(...seite);
-    if (seite.length < UMSATZ_LISTENLIMIT) break;
-  }
+  const umsaetze = await alleOffenenEingaenge(kontoIds);
   if (umsaetze.length === 0) return [];
   const beruehrt = await db
     .selectDistinct({ id: schema.allocations.transactionId })

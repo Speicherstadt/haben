@@ -348,6 +348,21 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(await zuordnungen()).toEqual([]);
   });
 
+  it("liest alle offenen Eingänge, auch hinter der Grenze einer Seite der Umsatzliste", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto(false);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    // Neuere Eingänge ohne Rechnung füllen die erste Seite (500, neueste zuerst); der passende steht auf der zweiten
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, '2026-10-20', 1000, 'EUR', 'Erika Mustermann', 'Spende', 'fuellung-' || n
+        from bank_transactions, generate_series(1, 600) as n where bank_account_id = ${kontoId} and amount > 0`;
+    await sql`update bank_accounts set auto_allocation_enabled = true where id = ${kontoId}`;
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 1, fehler: [] });
+    expect(await zuordnungen()).toMatchObject([{ kind: "invoice", invoice_id: r.id }]);
+  });
+
   it("auf einem stillgelegten Konto bleibt der Eingang ein Vorschlag, auch im letzten Auszug", async () => {
     await firma();
     const { id: contactId } = await kunde();
