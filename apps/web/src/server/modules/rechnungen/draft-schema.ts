@@ -121,12 +121,7 @@ export const draftSchema = z
     if (discountProblem) ctx.addIssue({ code: "custom", message: discountProblem, path: ["discount"] });
   })
   .superRefine((d, ctx) => {
-    if (d.paymentMethod === "bereits_bezahlt") {
-      if (!d.paidVia) ctx.addIssue({ code: "custom", message: "Zahlungsdienst oder „bar“ angeben.", path: ["paidVia"] });
-      if (!d.paidOn) ctx.addIssue({ code: "custom", message: "Zahlungsdatum angeben.", path: ["paidOn"] });
-      else if (d.paidOn > today()) ctx.addIssue({ code: "custom", message: "Das Zahlungsdatum liegt in der Zukunft.", path: ["paidOn"] });
-      return;
-    }
+    if (d.paymentMethod === "bereits_bezahlt") return paidIssues(d, ctx);
     if (d.skonto.length === 0) return;
     // Der Bankabgleich erkennt Skonto am Betrag in Euro; bei Fremdwährung stimmt der nach dem Kurs nicht
     if (d.currency !== "EUR") ctx.addIssue({ code: "custom", message: "Skonto gibt es nur bei Rechnungen in Euro.", path: ["skonto"] });
@@ -135,7 +130,15 @@ export const draftSchema = z
   });
 
 export type DraftInput = z.input<typeof draftSchema>;
+
 export type LineInput = DraftInput["lines"][number] & { deductionOf?: string };
+
+/** Bereits bezahlt braucht Zahlungsweg und ein Zahlungsdatum, das nicht in der Zukunft liegt; auch für POST /auftragsbestaetigungen/{id}/rechnung */
+export function paidIssues(d: { paidVia?: string | null; paidOn?: string | null }, ctx: z.RefinementCtx) {
+  if (!d.paidVia) ctx.addIssue({ code: "custom", message: "Zahlungsdienst oder „bar“ angeben.", path: ["paidVia"] });
+  if (!d.paidOn) ctx.addIssue({ code: "custom", message: "Zahlungsdatum angeben.", path: ["paidOn"] });
+  else if (d.paidOn > today()) ctx.addIssue({ code: "custom", message: "Das Zahlungsdatum liegt in der Zukunft.", path: ["paidOn"] });
+}
 
 /** Ohne Steuerausweis gibt es keine Bruttopreise: dort sind netto und brutto gleich */
 export function effectivePriceMode(input: { priceMode?: PriceMode | undefined; taxTreatment?: TaxTreatment | undefined }): PriceMode {

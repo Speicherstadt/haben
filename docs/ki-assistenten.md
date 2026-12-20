@@ -22,7 +22,7 @@ Was der Assistent über die Werkzeuge liest, geht an den Anbieter des Modells. B
 
 ## Einrichten
 
-Zugang einschalten und ein Token anlegen wie unter [REST-API › Einrichten](api.md#einrichten); unter **Rechte** ist „KI-Assistent (MCP): Buchhaltung lesen“ (`haben:lesen`) schon angekreuzt, mehr braucht ein Assistent nicht. Gib jedem Assistenten sein eigenes Token, etwa „Claude Code am Laptop“.
+Zugang einschalten und ein Token anlegen wie unter [REST-API › Einrichten](api.md#einrichten); unter **Rechte** steht **KI-Assistent (MCP)** schon auf *Lesen* (`haben:lesen`), mehr braucht ein Assistent nicht. Gib jedem Assistenten sein eigenes Token, etwa „Claude Code am Laptop“.
 
 ### Claude Code
 

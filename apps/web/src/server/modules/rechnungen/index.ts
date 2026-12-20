@@ -119,7 +119,7 @@ export { InvoiceError } from "./invoice-error.ts";
 export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
 export { abschlagLinks, anzahlungsAbzuege, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
-export { correctionSelectionSchema, draftSchema, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
+export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
 export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
 export { bezahltMelden } from "./webhook-bezahlt.ts";

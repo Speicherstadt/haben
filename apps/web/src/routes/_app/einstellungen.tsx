@@ -76,6 +76,7 @@ import { getUnits } from "../../server/functions/units.ts";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
 import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
+import { ElsterMeldungenCard } from "../../components/ElsterMeldungenCard.tsx";
 import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
 import { loadGestaltung } from "./-einstellungen-gestaltung.ts";
 
@@ -318,6 +319,7 @@ function SettingsPage() {
           )}
           {bereich === "elster" && (
             <>
+              <ElsterMeldungenCard />
               <CertificateForm />
               <EricCard />
             </>
