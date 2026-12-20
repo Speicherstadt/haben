@@ -74,7 +74,7 @@ export function TokenAnlegen({
           ))}
         </fieldset>
         {mitQuelle.size > 0 && (
-          <Field label="Quelle der Rechnungen" hint="Die gewählten Rechte gelten nur für Rechnungen dieser Quelle (externalSource), für keine anderen.">
+          <Field label="Quelle des Dienstes" hint="Die gewählten Rechte gelten nur für Rechnungen dieser Quelle (externalSource), für keine anderen.">
             {(control) => (
               <select {...control} name="finalizeSource" required defaultValue="">
                 <option value="" disabled>

@@ -1212,7 +1212,7 @@ test("REST-API: Rechte der Quelle (festschreiben, stornieren, mahnen) nur mit Qu
   await form.getByLabel("Name").fill("Shop-Festschreiben");
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
-  await form.getByLabel("Quelle der Rechnungen").selectOption("e2eshop");
+  await form.getByLabel("Quelle des Dienstes").selectOption("e2eshop");
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
   await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop/).first()).toBeVisible();
@@ -1221,11 +1221,11 @@ test("REST-API: Rechte der Quelle (festschreiben, stornieren, mahnen) nur mit Qu
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Storno");
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
-  await expect(form.getByLabel("Quelle der Rechnungen")).toHaveCount(0);
+  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(0);
   await rechte.getByRole("checkbox", { name: /rechnungen:stornieren/ }).check();
   await rechte.getByRole("checkbox", { name: /rechnungen:mahnen/ }).check();
   await rechte.getByRole("checkbox", { name: /rechnungen:stornieren/ }).uncheck();
-  await form.getByLabel("Quelle der Rechnungen").selectOption("e2eshop");
+  await form.getByLabel("Quelle des Dienstes").selectOption("e2eshop");
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const mahnen = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Storno“/).inputValue()}` };
   // Ein Entwurf wird nicht gemahnt; so bleiben Nummern und Mahnungen unverändert
