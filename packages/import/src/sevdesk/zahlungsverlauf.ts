@@ -87,9 +87,13 @@ const chronological = (a: { create?: string | null; id: string | number }, b: { 
  * Einzelzahlungen je Beleg ("invoice/1") aus den Statusverläufen, in der Reihenfolge ihres Eintrags. Fällt der Status von
  * „teilweise bezahlt“ oder „bezahlt“ auf „offen“ oder „Entwurf“ zurück, hat jemand die Zuordnung aufgehoben: Die Zahlungen
  * davor gelten nicht mehr (am Konto belegt: `1000 → 200` ohne Betrag, danach die neue Zahlung). Einträge über 0 € sind
- * keine Zahlung.
+ * keine Zahlung. `archivedAt` nennt je Beleg den Abruf seiner Archivkopie: Eine Aufhebung danach gilt für sie nicht, sonst
+ * fehlte der Kopie die Zahlung, die ihren Stand erklärt.
  */
-export function mapSevStatusPayments(logs: { invoice: SevStatusLog[]; voucher: SevStatusLog[]; creditNote: SevStatusLog[] }): Map<string, SevStatusPayment[]> {
+export function mapSevStatusPayments(
+  logs: { invoice: SevStatusLog[]; voucher: SevStatusLog[]; creditNote: SevStatusLog[] },
+  archivedAt: (key: string) => string | null = () => null,
+): Map<string, SevStatusPayment[]> {
   const byObject = new Map<string, { kind: string; log: SevStatusLog }[]>();
   const add = (kind: string, field: "invoice" | "voucher" | "creditNote", list: SevStatusLog[]) => {
     for (const log of list) {
@@ -103,16 +107,23 @@ export function mapSevStatusPayments(logs: { invoice: SevStatusLog[]; voucher: S
 
   const out = new Map<string, SevStatusPayment[]>();
   for (const [key, entries] of byObject) {
+    const until = archivedAt(key);
     const payments = entries
       .sort((a, b) => chronological(a.log, b.log))
       .reduce<SevStatusPayment[]>((kept, { kind, log }) => {
-        const reset = sevNumber(log.fromStatus) >= PAID_PARTLY && sevNumber(log.toStatus) < PAID_PARTLY;
+        const reset = sevNumber(log.fromStatus) >= PAID_PARTLY && sevNumber(log.toStatus) < PAID_PARTLY && !after(log.create, until);
         const payment = statusPayment(kind, log);
         return [...(reset ? [] : kept), ...(payment ? [payment] : [])];
       }, []);
     if (payments.length > 0) out.set(key, payments);
   }
   return out;
+}
+
+/** Liegt der Zeitpunkt nach `until`? Ohne einen der beiden: nein */
+function after(timestamp: string | null | undefined, until: string | null): boolean {
+  if (!timestamp || !until) return false;
+  return Date.parse(timestamp) > Date.parse(until);
 }
 
 function statusPayment(kind: string, log: SevStatusLog): SevStatusPayment | null {
@@ -177,7 +188,7 @@ export function sevHistoryItems(input: {
   const unused = [...input.bank];
   const added: (SevHistoryItem & { create: string | null })[] = [];
   for (const p of input.status) {
-    const match = unused.findIndex((b) => b.date === p.date && Math.abs(b.amount) === Math.abs(p.amount));
+    const match = unused.findIndex((b) => b.date === p.date && b.amount === p.amount * flow);
     if (match >= 0) {
       unused.splice(match, 1);
       continue;

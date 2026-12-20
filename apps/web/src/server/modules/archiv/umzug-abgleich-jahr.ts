@@ -129,7 +129,8 @@ function jahresSummen(year: number, d: ReconciliationData, vouchers: Beleg[], ye
 function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets }: ReconciliationData) {
   return legacyVatByMonth(
     businessRows
-      .filter((v) => (versteuerung === "ist" ? true : v.date.startsWith(`${year}-`)))
+      // Soll: auch Belege früherer Jahre, deren Skonto ins Jahr fällt (§ 17 Abs. 1 UStG, #3629)
+      .filter((v) => versteuerung === "ist" || v.date.startsWith(`${year}-`) || legacyReductions(v).some((r) => r.date.startsWith(`${year}-`)))
       .map((v) => ({
         direction: v.direction,
         date: v.date,

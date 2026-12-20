@@ -80,6 +80,38 @@ describe("Statusverlauf (InvoiceLog, VoucherLog, CreditNoteLog)", () => {
   });
 });
 
+describe("Statusverlauf zum Stand der Archivkopie", () => {
+  const entry = (id: string, from: string, to: string, amount: string | null, create: string) =>
+    sevStatusLogSchema.parse({
+      id,
+      objectName: "InvoiceLog",
+      create,
+      invoice: { id: "1", objectName: "Invoice" },
+      fromStatus: from,
+      toStatus: to,
+      ammountPayed: amount,
+      bookingDate: create,
+    });
+  const logs = [
+    entry("1", "200", "750", "50", "2025-01-01T10:00:00+01:00"),
+    entry("2", "750", "200", null, "2025-01-03T10:00:00+01:00"),
+    entry("3", "200", "750", "60", "2025-01-04T10:00:00+01:00"),
+  ];
+
+  it("hebt eine Zahlung nicht auf, wenn die Aufhebung erst nach dem Abruf des Belegs kam", () => {
+    const result = mapSevStatusPayments({ invoice: logs, voucher: [], creditNote: [] }, () => "2025-01-02T12:00:00+01:00");
+    expect(result.get("invoice/1")!.map((p) => p.sourceId)).toEqual(["invoicelog/1", "invoicelog/3"]);
+  });
+
+  it("ohne Abrufzeit gilt der letzte Stand", () => {
+    expect(
+      mapSevStatusPayments({ invoice: logs, voucher: [], creditNote: [] })
+        .get("invoice/1")!
+        .map((p) => p.sourceId),
+    ).toEqual(["invoicelog/3"]);
+  });
+});
+
 describe("Korrekturen (AccountingCorrection)", () => {
   const byVoucher = () => mapSevCorrections(corrections.objects.map((c) => sevAccountingCorrectionSchema.parse(c)));
 
@@ -138,6 +170,17 @@ describe("Zahlungsverlauf eines Belegs", () => {
       corrections: [],
     });
     expect(items.map((i) => i.sourceId)).toEqual(["invoicelog/2"]);
+  });
+
+  it("hält eine Rückzahlung im Statusverlauf nicht für den Bankeingang über denselben Betrag", () => {
+    const items = sevHistoryItems({
+      income: true,
+      gross: 11900,
+      bank: [bank("1", "2025-01-02", 11900)],
+      status: [log("invoicelog/2", "2025-01-02", -11900), log("invoicelog/1", "2025-01-02", 11900)],
+      corrections: [],
+    });
+    expect(items).toEqual([expect.objectContaining({ sourceId: "invoicelog/2", amount: -11900 })]);
   });
 
   it("legt die Korrektur „Sonstiges“ (O) auf den Tag der letzten Zahlung, in Richtung der Zahlung", () => {

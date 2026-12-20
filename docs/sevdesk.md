@@ -158,7 +158,7 @@ Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Ba
 
 | Korrektur in sevDesk | Wirkung in Haben |
 | --- | --- |
-| Skonto, Sonstiges | Mindert Erlös bzw. Aufwand des Belegs. Die Umsatzsteuer bzw. Vorsteuer mindert sich anteilig im Monat der letzten Zahlung ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); bei Ist-Versteuerung zählt ohnehin nur der gezahlte Betrag. |
+| Skonto, Sonstiges | Gleicht den Beleg aus, ohne als Zahlung zu zählen. Die Umsatzsteuer bzw. Vorsteuer mindert sich anteilig im Monat der letzten Zahlung ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); bei Ist-Versteuerung zählt ohnehin nur der gezahlte Betrag. |
 | Kosten des Geldverkehrs | Keine: sevDesk legt dafür einen eigenen Beleg „… Transaktionsgebühr“ an, der als Ausgabe zählt. |
 | Teilzahlung | Keine: Der Rest bleibt offen. |
 | Mahngebühr | Der Teil der Zahlung ist kein Entgelt und ändert die Umsatzsteuer nicht (UStAE 1.3 Abs. 6). |

@@ -36,10 +36,17 @@ import { LexofficeError } from "./umzug-gemeinsam.ts";
 export function legacyPayments(v: LegacyPaymentSource) {
   if (paymentHistoryIssue(v)) return [];
   const direction = moneyDirection(v.payment);
-  // Mahngebühr und Kursschwankung (sevDesk, #3629) berichtigen die Zahlung auf das Entgelt: mit ihrem Vorzeichen relativ zur Zahlung
-  return (v.payment?.items ?? [])
-    .filter((p) => (LEGACY_PAYMENT_TYPES.has(p.type) || LEGACY_PAYMENT_ADJUSTMENTS.has(p.type)) && p.date && p.amount !== 0)
-    .map((p) => ({ date: p.date, amount: Math.sign(v.gross) * (LEGACY_PAYMENT_TYPES.has(p.type) ? Math.abs(p.amount) : p.amount * direction) }));
+  const items = (v.payment?.items ?? []).filter((p) => p.date && p.amount !== 0);
+  const payments = items.filter((p) => LEGACY_PAYMENT_TYPES.has(p.type)).map((p) => ({ date: p.date, amount: Math.sign(v.gross) * Math.abs(p.amount) }));
+  // Mahngebühr und Kursschwankung (sevDesk, #3629) berichtigen die Zahlung auf das Entgelt. Sie gehen in die Zahlung desselben
+  // Tages bzw. die letzte davor ein, damit die Steuer nicht für beide getrennt gerundet wird; ohne solche Zahlung stehen sie allein
+  for (const adjustment of items.filter((p) => LEGACY_PAYMENT_ADJUSTMENTS.has(p.type))) {
+    const amount = Math.sign(v.gross) * adjustment.amount * direction;
+    const target = payments.filter((p) => p.date <= adjustment.date).at(-1);
+    if (target) target.amount += amount;
+    else payments.push({ date: adjustment.date, amount });
+  }
+  return payments.filter((p) => p.amount !== 0);
 }
 
 /**

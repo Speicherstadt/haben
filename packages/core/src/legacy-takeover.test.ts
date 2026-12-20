@@ -63,6 +63,13 @@ describe("legacyOpenAt: offen am Stichtag", () => {
     expect(legacyOpenAt(voucher, "2025-12-31")).toEqual({ open: 0, paidAfter: 0, issue: null });
   });
 
+  it("Mahngebühr und Kursschwankung nach dem Stichtag: offen ist die Forderung, angekommen der Anteil darauf", () => {
+    const fee = invoice({ openAmount: 0, items: [paid("2026-01-15", 119_500), paid("2026-01-15", -500, "dunningFee")] }, "paid");
+    expect(legacyOpenAt(fee, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 119_000, issue: null });
+    const loss = invoice({ openAmount: 0, items: [paid("2026-01-15", 118_000), paid("2026-01-15", 1_000, "exchangeRateDifference")] }, "paid");
+    expect(legacyOpenAt(loss, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 119_000, issue: null });
+  });
+
   it("unbekannte Zahlungsart oder Zahlung ohne Datum nach dem Stichtag: Stand unklar", () => {
     const unknown = invoice({ openAmount: 0, items: [paid("2026-01-15", 119_000, "somethingNew")] }, "paid");
     expect(legacyOpenAt(unknown, "2025-12-31").issue).toMatch(/somethingNew/);

@@ -51,6 +51,7 @@ export async function importSevdeskPayments(
         effectiveGross: effectiveAmount("lexoffice_vouchers", "gross"),
         gross: schema.lexofficeVouchers.gross,
         status: schema.lexofficeVouchers.status,
+        createdAt: schema.lexofficeVouchers.createdAt,
         payment: effectivePayment("lexoffice_vouchers"),
       })
       .from(schema.lexofficeVouchers)
@@ -78,7 +79,11 @@ export async function importSevdeskPayments(
     ]);
     const raw = new Map(logs.map((l) => [String(l.id), l]));
     const bank = mapSevPaymentLogs(logs);
-    const status = mapSevStatusPayments({ invoice: invoiceLogs, voucher: voucherLogs, creditNote: creditNoteLogs });
+    // Aufhebungen nach dem Abruf einer Archivkopie gelten für sie nicht
+    const status = mapSevStatusPayments({ invoice: invoiceLogs, voucher: voucherLogs, creditNote: creditNoteLogs }, (key) => {
+      const createdAt = pending.get(key)?.createdAt;
+      return createdAt ? new Date(createdAt).toISOString() : null;
+    });
     const correctionsByVoucher = mapSevCorrections(corrections);
     const rows = [...pending].flatMap(([key, v]) => {
       const items = bank.get(key) ?? [];

@@ -84,10 +84,11 @@ export function legacyOpenAt(voucher: LegacyOpenVoucher, cutoff: string): Legacy
   const beforeSum = voucher.payment.items.filter((i) => i.date && i.date <= cutoff).reduce((s, i) => s + i.amount, 0);
   const sign = (total !== 0 ? total : beforeSum) < 0 ? -1 : 1;
   const sum = (items: typeof later) => items.reduce((s, i) => s + sign * i.amount, 0);
-  const paidAfter = Math.max(0, sum(later.filter((i) => LEGACY_PAYMENT_TYPES.has(i.type))));
+  // Mahngebühr und Kursschwankung gehören zur Zahlung: angekommen ist nur der Anteil auf die Forderung
+  const paidAfter = Math.max(0, sum(later.filter((i) => LEGACY_PAYMENT_TYPES.has(i.type) || LEGACY_PAYMENT_ADJUSTMENTS.has(i.type))));
   const rawOpen = openNow + sum(later);
   const open = Math.max(0, rawOpen);
-  const unknown = later.find((i) => i.date && !LEGACY_PAYMENT_TYPES.has(i.type) && !SETTLING_TYPES.has(i.type));
+  const unknown = later.find((i) => i.date && !LEGACY_PAYMENT_TYPES.has(i.type) && !SETTLING_TYPES.has(i.type) && !LEGACY_PAYMENT_ADJUSTMENTS.has(i.type));
   const issue = later.some((i) => !i.date)
     ? "Zahlung ohne Datum"
     : unknown

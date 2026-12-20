@@ -110,6 +110,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Korrekturen und Zahlungsverlauf (Post
     invoice("9403", { status: "750", paidAmount: 50, payDate: "2026-04-02T00:00:00+02:00" }),
     invoice("9404", { paidAmount: 122.57, payDate: "2026-04-02T00:00:00+02:00" }),
     invoice("9405", { status: "200", paidAmount: 0, payDate: null }),
+    invoice("9406", { invoiceDate: "2025-12-20T00:00:00+01:00", paidAmount: 116.62, payDate: "2026-01-05T00:00:00+01:00" }),
   ];
   const bankLogs = [
     bank("8101", ref("9101", "Voucher"), -317.88, "2025-07-31", "2025-09-19T21:53:20+02:00"),
@@ -120,6 +121,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Korrekturen und Zahlungsverlauf (Post
     bank("8403", ref("9403", "Invoice"), 50, "2026-04-02", "2026-04-03T09:00:00+02:00"),
     bank("8404", ref("9404", "Invoice"), 122.57, "2026-04-02", "2026-04-03T09:00:00+02:00"),
     // Erst nach dem Abruf der Archivkopie zugeordnet (Eintrag in der Zukunft des Testlaufs)
+    bank("8406", ref("9406", "Invoice"), 116.62, "2026-01-05", "2026-01-06T09:00:00+01:00"),
     bank("8405", ref("9405", "Invoice"), 119, "2026-05-02", "2099-01-01T00:00:00+01:00"),
   ];
   const corrections = [
@@ -128,6 +130,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Korrekturen und Zahlungsverlauf (Post
     correction("7402", ref("9402", "Invoice"), "OF", "5", "2026-04-03T09:00:01+02:00"),
     correction("7403", ref("9403", "Invoice"), "N", "69", "2026-04-03T09:00:01+02:00"),
     correction("7404", ref("9404", "Invoice"), "CF", "3.57", "2026-04-03T09:00:01+02:00"),
+    correction("7406", ref("9406", "Invoice"), "CB", "2.38", "2026-01-06T09:00:01+01:00"),
   ];
 
   beforeAll(async () => {
@@ -266,6 +269,58 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Korrekturen und Zahlungsverlauf (Post
     it("Soll: Rechnungen im März, Skonto mindert im April", async () => {
       expect(await month("soll", "2026-03")).toMatchObject({ kz81: 50000, tax81: 9500 });
       expect(await month("soll", "2026-04")).toMatchObject({ kz81: -200, tax81: -38 });
+    });
+
+    // 9406: Rechnung vom Dezember 2025, Skonto bei Zahlung im Januar 2026
+    it("Skonto im Folgejahr berichtigt die Steuer im Januar (Soll) bzw. zählt nur die Zahlung (Ist)", async () => {
+      expect(await month("soll", "2026-01")).toMatchObject({ kz81: -200, tax81: -38 });
+      expect(await month("ist", "2026-01")).toMatchObject({ kz81: 9800, tax81: 1862 });
+    });
+  });
+
+  const sevVoucher = (items: { type: string; date: string; amount: number }[], gross = 11_952) => ({
+    source: "sevdesk" as const,
+    gross,
+    status: "paid",
+    payment: { status: "balanced", openAmount: 0, paidDate: "2025-04-02", items, history: "sevdesk" as const },
+  });
+
+  describe("legacyPayments mit sevDesk-Korrekturen", () => {
+    let legacyPayments: typeof import("./umzug-umsatzsteuer.ts").legacyPayments;
+    let legacyReductions: typeof import("./umzug-umsatzsteuer.ts").legacyReductions;
+    beforeAll(async () => {
+      ({ legacyPayments, legacyReductions } = await import("./umzug-umsatzsteuer.ts"));
+    });
+
+    it("verrechnet eine Kursschwankung mit der Zahlung desselben Tages, damit die Steuer nicht einzeln gerundet wird", () => {
+      const v = sevVoucher([
+        { type: "partPaymentFinancialTransaction", date: "2025-04-02", amount: 11_786 },
+        { type: "exchangeRateDifference", date: "2025-04-02", amount: 166 },
+      ]);
+      expect(legacyPayments(v)).toEqual([{ date: "2025-04-02", amount: 11_952 }]);
+    });
+
+    it("zieht eine Mahngebühr von der Zahlung ab", () => {
+      const v = sevVoucher(
+        [
+          { type: "partPaymentFinancialTransaction", date: "2025-04-02", amount: 12_400 },
+          { type: "dunningFee", date: "2025-04-02", amount: -500 },
+        ],
+        11_900,
+      );
+      expect(legacyPayments(v)).toEqual([{ date: "2025-04-02", amount: 11_900 }]);
+    });
+
+    it("Skonto ist keine Zahlung, aber eine Minderung mit dem Vorzeichen des Belegs", () => {
+      const v = sevVoucher(
+        [
+          { type: "partPaymentFinancialTransaction", date: "2025-04-02", amount: -11_662 },
+          { type: "cashDiscount", date: "2025-04-02", amount: -238 },
+        ],
+        11_900,
+      );
+      expect(legacyPayments(v)).toEqual([{ date: "2025-04-02", amount: 11_662 }]);
+      expect(legacyReductions(v)).toEqual([{ date: "2025-04-02", amount: 238 }]);
     });
   });
 });
