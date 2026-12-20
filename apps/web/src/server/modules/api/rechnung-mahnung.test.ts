@@ -235,6 +235,33 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     expect(await sql`select dunning_id from mail_log where kind = 'mahnung' and ok`).toHaveLength(2);
   }, 60_000);
 
+  /** Mehr gleichzeitige Aufrufe mit senden als Verbindungen im Pool (10), bei langsamem Mailserver; antwortet einer nicht in 20 s, „haengt“ */
+  async function zwoelfZugleich(vorher: boolean) {
+    mailVersand.setMailTransportForTests(() => ({
+      sendMail: async (message) => {
+        sent.push(message as never);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return {};
+      },
+    }));
+    await mailZugang();
+    const invoices = [];
+    for (let i = 0; i < 12; i++) invoices.push(await rechnung({ externalSource: "abo", externalId: `70${i}` }));
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    if (vorher) for (const invoice of invoices) expect((await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 })).status).toBe(200);
+    const alle = Promise.all(
+      invoices.map(async (invoice) => {
+        const r = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true });
+        return ((await r.json()) as { versand: { status: string } }).versand.status;
+      }),
+    );
+    const frist = new Promise<"haengt">((resolve) => setTimeout(() => resolve("haengt"), 20_000));
+    expect(await Promise.race([alle, frist])).toEqual(Array(12).fill("gesendet"));
+    expect(sent).toHaveLength(12);
+  }
+
+  it("ein Dienst sendet zwölf vorhandene Mahnungen zugleich: alle Antworten kommen, je Mahnung eine Mail", () => zwoelfZugleich(true), 90_000);
+
   it("vorhandene Stufe nachträglich senden: nach Storno nichts mehr offen, 422 und keine Mail", async () => {
     const invoice = await rechnung({ externalSource: "abo", externalId: "4711" });
     const { token: bearer } = await token(["rechnungen:mahnen"]);
