@@ -106,6 +106,13 @@ Mit einem Investitionsabzugsbetrag (IAB) ziehst du künftige Anschaffungskosten 
 
 Die Liste zeigt den offenen Betrag mit Frist und kennzeichnet fehlende Angaben als **Zu prüfen**. **Angaben ergänzen** öffnet das Erfassungsformular; Fehler stehen direkt am betroffenen Feld. Das Fragezeichen neben dem Titel erklärt den IAB bei Mauszeiger, Tastaturfokus oder Tipp. Vor dem Zurücknehmen fragt Haben nach: beim Rest mit Abzugsjahr und offenem Betrag, bei einer Zuordnung mit Anlage, Hinzurechnung und Herabsetzung.
 
+Bei [mehreren Betrieben](buchhaltung.md#mehrere-betriebe) gilt § 7g je Betrieb ([BMF vom 15.06.2022](https://esth.bundesfinanzministerium.de/esth/2024/C-Anhaenge/Anhang-18/inhalt.html), Rz. 10 und 15):
+
+- **Höchstbetrag und Gewinn:** Beim Erfassen wählst du den Betrieb, vorgewählt ist der für Buchungen ohne KOST1. Die Grenze von 200.000 € für den offenen Bestand rechnet Haben je Betrieb, den Gewinn trägst du für den gewählten Betrieb ein. Ein IAB aus der Zeit vor dem Einschalten zählt zu diesem Betrieb.
+- **Zuordnen:** Die Anlage gehört über ihre KOST1 zu einem Betrieb, ohne KOST1 zu dem für Buchungen ohne KOST1. Ein IAB lässt sich nur einer Anlage seines Betriebs zuordnen (§ 7g Abs. 2 EStG).
+- **Betrieb ändern:** In der Liste wählst du einen anderen Betrieb, solange keine Anlage zugeordnet ist und die Anlage EÜR des Abzugsjahres nicht abgegeben ist; die Grenze des neuen Betriebs gilt auch dann.
+- **Nutzung:** Nutzt ein anderer deiner Betriebe die Anlage zu mehr als 10 %, ist das schädlich, außer bei Vermietung (Rz. 45). Haben prüft das nicht; die Bestätigung beim Zuordnen weist darauf hin. Die Ausnahme der Rz. 46 (ein Unternehmen, das nur steuerlich in zwei Betriebe geteilt ist, mit gemeinsamen Grenzen) bildet Haben nicht ab.
+
 Bei einem Abgang vor Ende des Folgejahres verlangt Haben zuerst die Rücknahme der Zuordnung; steuerliche Ausnahmen für vorzeitige Abgänge klärst du außerhalb von Haben. Hebst du eine Zuordnung auf, ist der Betrag wieder frei; schon gebuchte AfA berichtigt Haben im Einzelunternehmen und in der GbR mit einer Differenzbuchung in den offenen Jahren, bei GmbH und UG ändert sich der steuerliche Abschreibungsplan.
 
 ## Sonder-AfA nach § 7g EStG
