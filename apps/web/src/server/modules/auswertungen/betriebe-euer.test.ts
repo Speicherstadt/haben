@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EuerResult } from "@haben/core";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { dkbCsv } from "../bank/test-kontoauszug.ts";
@@ -13,6 +13,9 @@ import type { LeseAnfrage } from "../../lese-route.ts";
  * aus den Beträgen gerechnet. Die Invariante: Für jede Zeile außer den Zahlungen ans Finanzamt (18 und 59) ist die Summe der Betriebe die
  * gemeinsame EÜR, für 18 und 59 der Saldo, und der Gewinn aller Betriebe ist der gemeinsame Gewinn.
  */
+
+// Die Route für die Steuerberatung, die auch diese CSV abruft: Zugriff „lesen“ (lese-route.ts)
+vi.mock("../../rollen.ts", () => ({ pruefeZugriff: async () => ({ id: "stb", name: "Kanzlei", email: "k@example.de", role: "steuerberatung" }) }));
 
 type Kontenrahmen = "SKR03" | "SKR04";
 const TODAY = "2026-10-02";
@@ -541,6 +544,77 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect(ber.figures.gezahlteUst).toBe(19_000);
     expect(ber.figures.erstatteteUst).toBeUndefined();
     await pruefeInvariante(2026);
+  });
+
+  describe("Größerer Bestand (Zufall mit festem Seed 484)", () => {
+    /** mulberry32: derselbe Seed erzeugt überall dieselbe Folge */
+    const zufall = (seed: number) => {
+      let a = seed >>> 0;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+
+    it("90 Belege, 40 Rechnungen mit Teilzahlungen und 6 Anlagen: die Invariante hält; Laufzeit je Betrieb gegen die gemeinsame EÜR", async () => {
+      await reset("SKR04", "ist");
+      const r = zufall(484);
+      const ziehe = <T>(liste: readonly T[]) => liste[Math.floor(r() * liste.length)]!;
+      const tag = (jahr: number) => `${jahr}-${String(1 + Math.floor(r() * 12)).padStart(2, "0")}-${String(1 + Math.floor(r() * 28)).padStart(2, "0")}`;
+      const stellen = ["BER", "PV", "LEHRE", "ALT", null] as const;
+      for (let i = 0; i < 90; i++) {
+        const positionen = Array.from(
+          { length: 1 + Math.floor(r() * 3) },
+          () => [ziehe(stellen), 1_000 + Math.floor(r() * 90_000)] as [keyof typeof kost | null, number],
+        );
+        const zahlung = ziehe(["privat", "bank"] as const);
+        const id = await beleg(tag(2025), positionen, zahlung, ziehe(["software", "telefon", "buero"]));
+        if (zahlung === "bank" && r() < 0.7) {
+          const netto = positionen.reduce((s, [, n]) => s + n, 0);
+          const brutto = netto + Math.round(netto * 0.19);
+          await bank.allocate(actor, { kind: "document", transactionId: await umsatz(tag(2025), -brutto, "Lieferant"), documentId: id, amount: -brutto });
+        }
+      }
+      for (let i = 0; i < 40; i++) {
+        const netto = 10_000 + Math.floor(r() * 400_000);
+        const brutto = netto + Math.round(netto * 0.19);
+        const erste = Math.floor(brutto * (0.3 + r() * 0.4));
+        const zahlungen: [string, number][] = [];
+        if (r() < 0.8) zahlungen.push([tag(2025), erste]);
+        if (zahlungen.length && r() < 0.7)
+          zahlungen.push([r() < 0.5 ? tag(2025) : `2026-01-${String(2 + Math.floor(r() * 20)).padStart(2, "0")}`, brutto - erste]);
+        await rechnung(`2025-${String(1 + Math.floor(r() * 12)).padStart(2, "0")}-05`, netto, ziehe(["BER", "PV", "LEHRE", "ALT"] as const), zahlungen);
+      }
+      for (let i = 0; i < 6; i++) {
+        await assets.createAsset(actor, {
+          ...sonstige,
+          name: `Anlage ${i}`,
+          method: ziehe(["linear", "gwg", "sammelposten"] as const),
+          acquisitionDate: tag(2025),
+          cost: 26_000 + Math.floor(r() * 53_000),
+          usefulLifeMonths: 48,
+          kost1Id: ziehe([kost.BER, kost.PV, kost.LEHRE, undefined]),
+        } as never);
+      }
+      const messen = async <T>(f: () => Promise<T>) => {
+        const von = performance.now();
+        const wert = await f();
+        return { wert, ms: Math.round(performance.now() - von) };
+      };
+      const gemeinsam = await messen(() => annual.euerYear(2025));
+      const proBetrieb = await messen(() => annual.euerYear(2025, betriebe.PV));
+      const zahlungen = await messen(async () => (await import("./betriebe-ust-zahlungen.ts")).betriebeUstZahlungen(2025));
+      const ganz = await messen(() => pruefeInvariante(2025));
+      console.log(
+        `Laufzeit EÜR 2025 (90 Belege, 40 Rechnungen, 6 Anlagen): gemeinsam ${gemeinsam.ms} ms, ein Betrieb (Durchlauf aller Betriebe) ${proBetrieb.ms} ms, davon Zahlungen ans Finanzamt (Stufe 2b) ${zahlungen.ms} ms, Invariante samt gemeinsamer EÜR ${ganz.ms} ms`,
+      );
+      expect(gemeinsam.wert.gewinn).not.toBe(0);
+      // Die Zahlungen ans Finanzamt (höchstens 24 Voranmeldungszeiträume) kosten schon seit 2b; der Durchlauf je Betrieb selbst bleibt unter dem Dreifachen
+      expect(proBetrieb.ms - zahlungen.ms).toBeLessThan(gemeinsam.ms * 3 + 300);
+    }, 300_000);
   });
 
   describe("Ausgabe", () => {

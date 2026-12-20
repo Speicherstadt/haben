@@ -25,6 +25,7 @@ import { erklaerteZeilen } from "./zeilenwerte.ts";
 import { gesendeteEuerWerte, iabBerichtigungNoetig, submissions } from "./abgaben.ts";
 import { privateMovements } from "./entnahmen-einlagen.ts";
 import { aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
+import { euerYearJeBetrieb } from "./euer-betriebe.ts";
 import { abweichungHinweis, companyDataIssues, yearIssues } from "./erklaerung-hinweise.ts";
 import { annualXml, type Checked } from "./erklaerung-xml.ts";
 import { estGewinnIssues, type EstGewinn } from "./est-gewinn.ts";
@@ -40,7 +41,9 @@ export type { AnnualForm } from "./typen.ts";
 
 // ------------------------------------------------------------------ Anlage EÜR
 
-export async function euerYear(year: number): Promise<EuerYear> {
+/** Die Anlage EÜR des Jahres; mit `betrieb` (id, nur bei eingeschalteten Betrieben, #484) die dieses Betriebs, sonst die gemeinsame */
+export async function euerYear(year: number, betrieb?: string): Promise<EuerYear> {
+  if (betrieb !== undefined) return euerYearJeBetrieb(year, betrieb);
   const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab, ausschluss] = await Promise.all([
     euerForYear(year),
     privateMovements(year),
