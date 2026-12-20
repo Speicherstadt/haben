@@ -320,7 +320,7 @@ In der Detailansicht bleiben: keine oder mehrere passende Gegenbuchungen (etwa z
 
 Unter [**Name und Zweck …**](#name-und-zweck) schaltest du an einem Bankkonto **Eindeutige Zahlungseingänge automatisch zuordnen** ein; ohne den Haken bucht Haben nichts von selbst. Am Privatkonto und am Zahlungsdienstleister gibt es ihn nicht, auf einem [stillgelegten Konto](#konto-stilllegen) wirkt er nicht mehr. Haben bestätigt dann nach jedem Abruf oder Import und einmal je Stunde die Vorschläge, bei denen nichts zu entscheiden ist, auf demselben Weg wie [**… bestätigen**](#vorschläge-bestätigen), mit derselben Buchung und denselben Sperren. Dafür muss alles zutreffen:
 
-- ein Zahlungseingang in Euro, noch ganz offen und nie zugeordnet gewesen;
+- ein Zahlungseingang in Euro, noch ganz offen und nie zugeordnet gewesen, nicht von einer [externen Quelle](#externe-quelle) über die REST-API geliefert;
 - sein Betrag ist genau der offene Betrag einer festgeschriebenen Ausgangsrechnung in Euro, ohne Skonto, Kursdifferenz, Teilzahlung oder offene Korrektur;
 - der Verwendungszweck nennt die ganze Rechnungsnummer oder den Verwendungszweck der Rechnung, ohne Buchstaben oder Ziffern direkt davor oder danach (`RE-1001` zählt in „Rechnung re 1001“, nicht in „Ware 1001“ oder „RE-10012“), oder der Umsatz trägt die Referenz einer [Lastschrift aus Haben](#lastschriften-aus-haben); IBAN und Name allein reichen nicht;
 - kein anderer offener Posten hat denselben Betrag oder ist ebenfalls genannt;

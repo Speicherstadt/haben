@@ -1,7 +1,8 @@
 // Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen, je Bankkonto einschaltbar
 
 import { eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { INTERNAL_PROVIDERS } from "@haben/import";
+import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
@@ -57,8 +58,24 @@ async function kontenMitAutomatik(): Promise<string[]> {
 }
 
 /**
- * Offene Eingänge dieser Konten, die nie zugeordnet waren. Wer eine Zuordnung aufhebt, hat entschieden: Die Automatik
- * bucht denselben Umsatz nicht wieder.
+ * Umsätze dieser Konten aus einer externen Quelle der REST-API (externe-quellen.ts). Das Recht `bank:importieren` liefert
+ * nur und bucht nichts; bucht die Automatik solche Umsätze, setzte jedes Token mit Nummer und Betrag einer Rechnung sie
+ * auf bezahlt. Die eigenen Abrufe von Haben (`INTERNAL_PROVIDERS`) zählen nicht dazu.
+ */
+async function ausExternerQuelle(kontoIds: readonly string[]): Promise<Set<string>> {
+  const m = schema.importMovements;
+  const q = schema.importSources;
+  const rows = await db
+    .selectDistinct({ id: m.transactionId })
+    .from(m)
+    .innerJoin(q, eq(q.id, m.sourceId))
+    .where(and(inArray(q.bankAccountId, [...kontoIds]), notInArray(q.provider, [...INTERNAL_PROVIDERS])));
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
+ * Offene Eingänge dieser Konten, die nie zugeordnet waren und nicht über die REST-API kamen. Wer eine Zuordnung aufhebt,
+ * hat entschieden: Die Automatik bucht denselben Umsatz nicht wieder.
  */
 async function offeneEingaenge(kontoIds: readonly string[]) {
   const umsaetze: Awaited<ReturnType<typeof listTransactions>> = [];
@@ -74,7 +91,8 @@ async function offeneEingaenge(kontoIds: readonly string[]) {
     .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.allocations.transactionId))
     .where(inArray(schema.bankTransactions.bankAccountId, [...kontoIds]));
   const schonZugeordnet = new Set(beruehrt.map((row) => row.id));
-  return umsaetze.filter((umsatz) => !schonZugeordnet.has(umsatz.id));
+  const extern = await ausExternerQuelle(kontoIds);
+  return umsaetze.filter((umsatz) => !schonZugeordnet.has(umsatz.id) && !extern.has(umsatz.id));
 }
 
 /** Ob der Umsatz eine Zuordnung hat, etwa aus einem gleichzeitigen Lauf (Import und stündlicher Lauf) oder von Hand */
