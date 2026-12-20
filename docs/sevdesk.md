@@ -165,7 +165,7 @@ Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Ba
 | Kursschwankung | Die Umsatzsteuer bleibt beim Betrag des Belegs ([§ 16 Abs. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). |
 | Teil einer Sammelbuchung | Keine. |
 
-Die Belegansicht zeigt jede Zahlung und Korrektur. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung. Ergeben sie ihn nicht (etwa bei Verrechnung oder Zahlung und Rückbuchung), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
+Die Belegansicht zeigt jede Zahlung und die Korrekturen mit Wirkung. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung. Ergeben sie ihn nicht (etwa bei Verrechnung oder Zahlung und Rückbuchung), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
 
 Zahlungen, die sevDesk erst nach dem Abruf eines Belegs eingetragen hat, holt jeder neue Abruf mit. Sie zählen noch nicht, weil die Archivkopie den Stand ihres Abrufs zeigt ([#2645](https://github.com/Speicherstadt/haben/issues/2645)).
 
