@@ -96,4 +96,17 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(html).toContain("1 Recht gewählt");
     expect(html).toContain("Token anlegen");
   });
+
+  test("sperrt rechnungen:festschreiben ohne externe Quellen und gibt es mit Quellen frei", () => {
+    const ohneQuellen = renderToStaticMarkup(createElement(TokenAnlegen, { quellen: [], busy: false, onCreate: async () => true }));
+    expect(ohneQuellen).toMatch(
+      /<div class="checkbox-hinted" data-gesperrt=""><label class="checkbox"><input type="checkbox" disabled=""[^>]*\/><span>Entwürfe festschreiben/,
+    );
+    expect(ohneQuellen).toContain("Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat.");
+
+    const mitQuellen = renderToStaticMarkup(createElement(TokenAnlegen, { quellen: ["testshop"], busy: false, onCreate: async () => true }));
+    expect(mitQuellen).toMatch(/<div class="checkbox-hinted"><label class="checkbox"><input type="checkbox"[^>]*\/><span>Entwürfe festschreiben/);
+    expect(mitQuellen).not.toMatch(/<input type="checkbox" disabled=""[^>]*\/><span>Entwürfe festschreiben/);
+    expect(mitQuellen).not.toContain("Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat.");
+  });
 });
