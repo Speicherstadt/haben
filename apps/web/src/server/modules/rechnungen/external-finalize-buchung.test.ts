@@ -62,50 +62,54 @@ describe.skipIf(!testDatabaseUrl)("Unbezahlte Entwürfe per API festschreiben: B
     ["SKR03", "ist"],
     ["SKR04", "soll"],
     ["SKR04", "ist"],
-  ] as const)("%s, %s-Versteuerung: Forderung, Erlös und Umsatzsteuer; Kette und Siegel intakt", async (kontenrahmen, versteuerung) => {
-    await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung} where id = 1`;
-    const input = rechnungen.draftSchema.parse({
-      contactId,
-      issueDate: "2026-09-01",
-      serviceFrom: "2026-09-01",
-      serviceTo: null,
-      paymentTermDays: 14,
-      paymentMethod: "ueberweisung",
-      paidVia: null,
-      paidOn: null,
-      format: "zugferd",
-      note: "",
-      taxTreatment: "regulaer",
-      priceMode: "netto",
-      lines: [{ description: "Abo September 2026", quantity: 1000, unit: "Stk.", unitPrice: 10_000, taxRate: 1900 }],
-    });
-    const { invoice: draft } = await rechnungen.createDraftForReference(actor, input, { externalSource: "abo", externalId: "A-1" });
-    const result = await external.finalizeExternalDraft(apiActor, draft.id, {
-      source: "abo",
-      senden: false,
-      umsatzStand: kleinunternehmerStand,
-      auchUnbezahlt: true,
-    });
-    expect(result).toMatchObject({ ok: true, finalized: true, invoice: { status: "final", net: 10_000, tax: 1_900, gross: 11_900, paidOn: null } });
+  ] as const)(
+    "%s, %s-Versteuerung: Forderung, Erlös und Umsatzsteuer; Kette und Siegel intakt",
+    async (kontenrahmen, versteuerung) => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung} where id = 1`;
+      const input = rechnungen.draftSchema.parse({
+        contactId,
+        issueDate: "2026-09-01",
+        serviceFrom: "2026-09-01",
+        serviceTo: null,
+        paymentTermDays: 14,
+        paymentMethod: "ueberweisung",
+        paidVia: null,
+        paidOn: null,
+        format: "zugferd",
+        note: "",
+        taxTreatment: "regulaer",
+        priceMode: "netto",
+        lines: [{ description: "Abo September 2026", quantity: 1000, unit: "Stk.", unitPrice: 10_000, taxRate: 1900 }],
+      });
+      const { invoice: draft } = await rechnungen.createDraftForReference(actor, input, { externalSource: "abo", externalId: "A-1" });
+      const result = await external.finalizeExternalDraft(apiActor, draft.id, {
+        source: "abo",
+        senden: false,
+        umsatzStand: kleinunternehmerStand,
+        auchUnbezahlt: true,
+      });
+      expect(result).toMatchObject({ ok: true, finalized: true, invoice: { status: "final", net: 10_000, tax: 1_900, gross: 11_900, paidOn: null } });
 
-    const a = ACCOUNTS[kontenrahmen];
-    const steuerkonto = versteuerung === "ist" ? a.ustNichtFaellig[1900] : a.ust[1900];
-    // Salden der Buchungen zur Rechnung; bei Soll steht die Steuer nach der Umbuchung im Monat der Leistung auf „fällig“
-    const salden = await sql`select l.account, sum(l.debit - l.credit)::int as saldo from journal_lines l
+      const a = ACCOUNTS[kontenrahmen];
+      const steuerkonto = versteuerung === "ist" ? a.ustNichtFaellig[1900] : a.ust[1900];
+      // Salden der Buchungen zur Rechnung; bei Soll steht die Steuer nach der Umbuchung im Monat der Leistung auf „fällig“
+      const salden = await sql`select l.account, sum(l.debit - l.credit)::int as saldo from journal_lines l
       join journal_entries e on e.id = l.entry_id where e.source_type = 'invoice' and e.source_id = ${draft.id}
       group by l.account having sum(l.debit - l.credit) <> 0 order by l.account`;
-    expect(Object.fromEntries(salden.map((z) => [z.account, z.saldo]))).toEqual({
-      [a.forderungen]: 11_900,
-      [a.erloese[1900]]: -10_000,
-      [steuerkonto]: -1_900,
-    });
-    // Ist: vor dem Zahlungseingang keine Umsatzsteuer in der Voranmeldung
-    expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject(
-      versteuerung === "soll" ? { kz81: 10_000, tax81: 1_900 } : { kz81: 0, tax81: 0 },
-    );
+      expect(Object.fromEntries(salden.map((z) => [z.account, z.saldo]))).toEqual({
+        [a.forderungen]: 11_900,
+        [a.erloese[1900]]: -10_000,
+        [steuerkonto]: -1_900,
+      });
+      // Ist: vor dem Zahlungseingang keine Umsatzsteuer in der Voranmeldung
+      expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject(
+        versteuerung === "soll" ? { kz81: 10_000, tax81: 1_900 } : { kz81: 0, tax81: 0 },
+      );
 
-    const report = await integrity.checkIntegrity();
-    expect([...report.problems, ...report.triggerHints]).toEqual([]);
-    expect(report.seals).toBeGreaterThan(0);
-  }, 30_000);
+      const report = await integrity.checkIntegrity();
+      expect([...report.problems, ...report.triggerHints]).toEqual([]);
+      expect(report.seals).toBeGreaterThan(0);
+    },
+    30_000,
+  );
 });
