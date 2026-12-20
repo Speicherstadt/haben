@@ -171,7 +171,13 @@ async function iabAnlage(tx: Tx, assetId: string, kapitalgesellschaft: boolean) 
 }
 
 /** Ein IAB gehört zu seinem Betrieb (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG): Die Anlage gehört über ihre KOST1 zu einem Betrieb, ohne KOST1 zum Rückfall-Betrieb */
-async function pruefeBetriebDerAnlage(tx: Tx, asset: { kost1Id: string | null }, iab: { betriebId: string | null }, hinweis = ""): Promise<void> {
+async function pruefeBetriebDerAnlage(
+  tx: Tx,
+  asset: { kost1Id: string | null },
+  iab: { betriebId: string | null },
+  anlageGehoert = "die Anlage gehört",
+  hinweis = "",
+): Promise<void> {
   const betriebe = await ladeBetriebe(tx);
   if (!betriebe) return;
   const [kost1] = asset.kost1Id
@@ -180,7 +186,7 @@ async function pruefeBetriebDerAnlage(tx: Tx, asset: { kost1Id: string | null },
   const betrieb = betriebVon(betriebe, kost1?.betriebId ?? null);
   if (betrieb !== betriebVon(betriebe, iab.betriebId)) {
     throw new IabError(
-      `Ein IAB gehört zu seinem Betrieb (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG); die Anlage gehört zu ${betriebe.liste.find((b) => b.id === betrieb)?.name}.${hinweis}`,
+      `Ein IAB gehört zu seinem Betrieb (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG); ${anlageGehoert} zu ${betriebe.liste.find((b) => b.id === betrieb)?.name}.${hinweis}`,
     );
   }
 }
@@ -192,7 +198,7 @@ export async function pruefeBetriebDerZuordnungen(tx: Tx, assetId: string, kost1
     .from(zuordnung)
     .innerJoin(abzug, eq(abzug.id, zuordnung.iabId))
     .where(eq(zuordnung.assetId, assetId));
-  for (const iab of iabs) await pruefeBetriebDerAnlage(tx, { kost1Id }, iab, " Nimm die Zuordnung zuerst zurück.");
+  for (const iab of iabs) await pruefeBetriebDerAnlage(tx, { kost1Id }, iab, "mit dieser KOST1 gehörte die Anlage", " Nimm die Zuordnung zuerst zurück.");
 }
 
 export async function iabZuordnen(actor: string, assetId: string, input: z.input<typeof iabZuordnungSchema>) {

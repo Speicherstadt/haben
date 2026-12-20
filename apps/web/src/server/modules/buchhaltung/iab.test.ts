@@ -368,7 +368,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       await iab.iabZuordnen("test-user", laptop, zuordnung(abzug.id));
       const { updateAsset } = await import("./assets.ts");
       await expect(updateAsset("test-user", laptop, { name: "Laptop", kost1Id: kostPv })).rejects.toThrow(
-        "die Anlage gehört zu Photovoltaik. Nimm die Zuordnung zuerst zurück.",
+        "mit dieser KOST1 gehörte die Anlage zu Photovoltaik. Nimm die Zuordnung zuerst zurück.",
       );
       // ohne KOST1 gehört die Anlage zum Rückfall-Betrieb Beratung, also zum Betrieb des IAB
       expect(await updateAsset("test-user", laptop, { name: "Laptop", kost1Id: null })).toMatchObject({ kost1Id: null });
