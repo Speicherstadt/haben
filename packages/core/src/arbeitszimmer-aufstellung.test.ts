@@ -553,6 +553,30 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ]);
   });
 
+  it("hält ein Quelldokument mit bezahltem und unbezahltem Beleg an seinem ersten Zahlungsdatum im Verzeichnis", () => {
+    // Dauerbeleg derselben Quelldatei: Januar bezahlt, Dezember noch ohne Zahlung; ein späterer Beleg (Februar) folgt dahinter.
+    const belege = [
+      quelle({ id: "miete-jan", quelldokument: "sha256:miete", rechnungsnummer: "M-01", belegdatum: "2026-01-01" }),
+      quelle({ id: "miete-dez", quelldokument: "sha256:miete", rechnungsnummer: "M-12", belegdatum: "2026-12-01" }),
+      quelle({ id: "strom-feb", quelldokument: "sha256:strom", rechnungsnummer: "S-02", belegdatum: "2026-02-01" }),
+    ];
+    const a = bauen(
+      [
+        zeile({ beleg: "miete-jan", datum: "2026-01-10", bezeichnung: "Miete" }),
+        zeile({ beleg: "strom-feb", datum: "2026-02-10", bezeichnung: "Strom" }),
+      ],
+      {
+        ohneZahlung: [zeile({ beleg: "miete-dez", datum: null, bezeichnung: "Miete" })],
+        belege,
+      },
+    );
+    expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
+      ["A", "M-01"],
+      ["B", "S-02"],
+    ]);
+    expect(a.ohneZahlung[0]!.belegId).toBe("A");
+  });
+
   it("nennt einen Zeitraum in Worten", () => {
     expect(zeitraumText({ von: 9, bis: 12 })).toBe("September bis Dezember");
     expect(zeitraumText({ von: 5, bis: 5 })).toBe("Mai");
