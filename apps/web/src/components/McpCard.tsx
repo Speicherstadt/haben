@@ -49,7 +49,8 @@ export function McpCard({ data }: { data: Data }) {
     const values = new FormData(form);
     const name = String(values.get("name") ?? "").trim();
     const scopes = values.getAll("scopes").map(String) as Data["scopes"][number]["id"][];
-    const finalizeSource = scopes.includes("rechnungen:festschreiben") ? String(values.get("finalizeSource") ?? "") : null;
+    const mitQuelle = data.scopes.some((scope) => scope.quelle && scopes.includes(scope.id));
+    const finalizeSource = mitQuelle ? String(values.get("finalizeSource") ?? "") : null;
     const success = await run(async () => {
       const { token } = await create({ data: { name, days: Number(values.get("days")) as 30 | 90 | 365, scopes, finalizeSource } });
       setCopied(false);
@@ -261,7 +262,7 @@ function TokenZeile({
         <span className="small muted">Rechte: {token.scopes.map(label).join(" · ")}</span>
         {token.finalizeSource && (
           <span className="small muted">
-            Festschreiben nur für die Quelle <span className="mono">{token.finalizeSource}</span>
+            Nur für Rechnungen der Quelle <span className="mono">{token.finalizeSource}</span>
           </span>
         )}
       </div>

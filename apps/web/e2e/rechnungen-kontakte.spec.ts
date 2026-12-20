@@ -1180,7 +1180,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   await expect(calls.getByText("POST /belege").first()).toBeVisible();
 });
 
-test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
+test("REST-API: Rechte der Quelle (festschreiben, stornieren, mahnen) nur mit Quelle (#1918, #3562)", async () => {
   await go("/einstellungen?bereich=ki");
   const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await zugang.isChecked())) await zugang.click();
@@ -1212,10 +1212,27 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   await form.getByLabel("Name").fill("Shop-Festschreiben");
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
-  await form.getByLabel("Quelle zum Festschreiben").selectOption("e2eshop");
+  await form.getByLabel("Quelle der Rechnungen").selectOption("e2eshop");
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
-  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop/)).toBeVisible();
+  await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop/).first()).toBeVisible();
+
+  // Stornieren, korrigieren und mahnen (#3562) brauchen ebenso die Quelle; die Wahl erscheint mit dem ersten dieser Rechte
+  await go("/einstellungen?bereich=ki");
+  await form.getByLabel("Name").fill("Shop-Storno");
+  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await expect(form.getByLabel("Quelle der Rechnungen")).toHaveCount(0);
+  await rechte.getByRole("checkbox", { name: /rechnungen:stornieren/ }).check();
+  await rechte.getByRole("checkbox", { name: /rechnungen:mahnen/ }).check();
+  await rechte.getByRole("checkbox", { name: /rechnungen:stornieren/ }).uncheck();
+  await form.getByLabel("Quelle der Rechnungen").selectOption("e2eshop");
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const mahnen = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Storno“/).inputValue()}` };
+  // Ein Entwurf wird nicht gemahnt; so bleiben Nummern und Mahnungen unverändert
+  const mahnung = await page.request.post(`/api/v1/rechnungen/${invoice.id}/mahnungen`, { headers: mahnen, data: { level: 1 } });
+  expect(mahnung.status()).toBe(422);
+  expect(((await mahnung.json()) as { error: { message: string } }).error.message).toMatch(/Entwurf/);
+  expect((await page.request.post(`/api/v1/rechnungen/${invoice.id}/stornieren`, { headers: mahnen })).status()).toBe(403);
 
   // Ohne „Bereits bezahlt“ bleibt der Entwurf stehen; so ändert der Test keine Nummern und keine Buchungen
   const abgelehnt = await page.request.post(`/api/v1/rechnungen/${invoice.id}/festschreiben`, { headers: festschreiben, data: {} });
