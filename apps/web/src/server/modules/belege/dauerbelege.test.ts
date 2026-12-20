@@ -819,6 +819,33 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     }
   });
 
+  it("speichert neu gesetzte Beschreibungen je Position und übernimmt sie in künftige Termin-Belege (#3612)", async () => {
+    await reset();
+    const wasser = (beschreibungen: readonly [string, string]) =>
+      miete({
+        category: "arbeitszimmer",
+        amounts: [
+          { taxRate: 700, net: 3_000, tax: 210, description: beschreibungen[0] },
+          { taxRate: 0, net: 1_000, tax: 0, description: beschreibungen[1] },
+        ],
+      });
+    const vorlage = await dauer.createDauerbeleg(actor, wasser(["", ""]), vertrag());
+    await dauer.updateDauerbeleg(actor, vorlage.id, wasser(["Frischwasser", "Abwasser"]), null);
+    const [gespeichert] = await sql<
+      { amounts: { taxRate: number; description?: string }[] }[]
+    >`select amounts from recurring_documents where id = ${vorlage.id}`;
+    expect(gespeichert!.amounts.map((a) => [a.taxRate, a.description])).toEqual([
+      [700, "Frischwasser"],
+      [0, "Abwasser"],
+    ]);
+    expect(await lauf.runDueDauerbelege("2026-09-05")).toEqual({ created: 1, errors: [] });
+    const [beleg] = await belege(vorlage.id);
+    expect(await sql`select tax_rate, description from document_splits where document_id = ${beleg!.id} order by position`).toEqual([
+      { tax_rate: 700, description: "Frischwasser" },
+      { tax_rate: 0, description: "Abwasser" },
+    ]);
+  });
+
   it("Platzhalter in Vertragsnummer, Beschreibung und Notiz: jeder Beleg mit dem Zeitraum seines Termins, die Vorlage behält sie (#2855)", async () => {
     await reset();
     const vorlage = await dauer.createDauerbeleg(

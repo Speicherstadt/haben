@@ -41,6 +41,7 @@ const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[])
         { value: "internet", label: "Internet" },
       ],
       amounts,
+      platzhalter: [],
       parsed,
       nachweis: "ausweis" as const,
       sums: { net: 100_000, tax: 19_000, gross: 119_000 },
@@ -73,6 +74,28 @@ describe("Positionen: Kategorie und Fläche je Position (#2816, #2812)", () => {
     expect(html).toContain('aria-label="Kategorie Position 2"');
     expect(html).not.toContain('value="Miete"');
     expect(html).toContain('value="Telefon"');
+  });
+
+  it("jede Position zeigt ihr Beschreibungsfeld mit ihrem Wert und höchstens 200 Zeichen (#3612)", () => {
+    const html = render(
+      [
+        zeile({ key: 1, taxRate: 700, net: "30,00", tax: "2,10", gross: "32,10", description: "Frischwasser" }),
+        zeile({ key: 2, taxRate: 0, net: "10,00", tax: "0,00", gross: "10,00", description: "Abwasser" }),
+      ],
+      [
+        { net: 3_000, tax: 210 },
+        { net: 1_000, tax: 0 },
+      ],
+    );
+    expect(html).toMatch(/aria-label="Beschreibung Position 1"[^>]*value="Frischwasser"/);
+    expect(html).toMatch(/aria-label="Beschreibung Position 2"[^>]*value="Abwasser"/);
+    expect(html).toMatch(/aria-label="Beschreibung Position 1"[^>]*maxlength="200"/);
+    expect(html).toContain('name="beschreibung-1"');
+  });
+
+  it("eine leere Beschreibung bleibt ein leeres Feld", () => {
+    const html = render([zeile({ key: 1, description: "" })], [{ net: 100_000, tax: 19_000 }]);
+    expect(html).toMatch(/aria-label="Beschreibung Position 1"[^>]*value=""/);
   });
 
   it("die Fläche steht als Unterzeile an der Miete, mit Rechnung und Entnahme nach dem Satz", () => {
