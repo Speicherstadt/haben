@@ -194,5 +194,15 @@ describe("ustZahlungAnteile", () => {
       const zuviel = [fest(ereignis(100, 100, ziel(150, -50), null, "y"), { A: 80, B: 50 })];
       expect(anteil(ustZahlungAnteile(zuviel, "R"), "y")).toEqual({ A: 80, B: 50, R: -30 });
     });
+
+    it("F6: die Zeile einer festen Aufhebung folgt ihrem eigenen Anteil, nicht dem heutigen Anteil des Originals", () => {
+      // Das Original (nicht fest) würde A +150, B −50 teilen; die Aufhebung hält A −20, B −30 fest: B −30 hebt eine Zahlung auf, steht also in „gezahlt“
+      const original = ereignis(100, 100, ziel(150, -50), null, "z1");
+      const aufhebung = fest(ereignis(-100, 100, ziel(150, -50), "z1", "z2"), { A: -20, B: -30 });
+      const anteile = ustZahlungAnteile([original, aufhebung], "R");
+      const zeilen = ustZeilenJeBetrieb([aufhebung], anteile);
+      expect(zeile(zeilen, "A")).toEqual({ gezahlt: -20, erstattet: 0 });
+      expect(zeile(zeilen, "B")).toEqual({ gezahlt: -30, erstattet: 0 });
+    });
   });
 });

@@ -188,6 +188,16 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     );
   }
 
+  /** Prüflauf, Testübermittlung oder Übermittlung der Anlage EÜR `year`; `scheitert`: ELSTER lehnt die Übermittlung ab */
+  async function abgabe(year: number, kind: "validate" | "test" | "send", scheitert = false) {
+    const client = new EricGeprueftClient();
+    const send = scheitert
+      ? async (...args: Parameters<typeof client.send>) => ({ ...(await client.send(...args)), ok: false, code: 610301200, message: "Abgelehnt" })
+      : client.send.bind(client);
+    const lokal = { validate: client.validate.bind(client), send, fetchPostfach: client.fetchPostfach.bind(client) };
+    return annual.submitAnnual(actor, "euer", year, lokal, { kind, pin: "1234", herstellerId: "12345", today: TODAY });
+  }
+
   /** Die gespeicherten Anteile der Abgaben (Zuordnung zu Betrieb zu Cent) in der Reihenfolge der Abgaben; null: der Schlüssel fehlt */
   async function gespeichert() {
     const rows = await sql<{ figures: Record<string, unknown> }[]>`select figures from annual_submissions
@@ -355,5 +365,74 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
       ["Beratung", 0, 0],
       ["Photovoltaik", 190, 0],
     ]);
+  }, 60_000);
+
+  it("Gegenprobe: Prüflauf und Testübermittlung halten nichts fest; eine Buchung danach teilt das Jahr neu", async () => {
+    await novemberGezahlt();
+    expect((await abgabe(2025, "validate")).ok).toBe(true);
+    expect((await abgabe(2025, "test")).ok).toBe(true);
+    // Beide Läufe speichern den Schlüssel mit (prepare), gelten aber nicht als Abgabe
+    const [zaehlung] = await sql<
+      { n: number }[]
+    >`select count(*)::int as n from annual_submissions where figures ? ${SCHLUESSEL} and kind in ('validate', 'test')`;
+    expect(zaehlung?.n).toBe(2);
+    await beleg("2025-11-20", 50_000);
+    // Photovoltaik jetzt −190 € Zahllast im November: die Zahlung von 95 € gibt ihr −190 €, Beratung 285 €
+    const r = await ergebnis(2025);
+    expect(betriebe(r)).toEqual([
+      ["Beratung", 285, 0],
+      ["Photovoltaik", 0, 190],
+    ]);
+    expect(r.betriebe.flatMap((b) => b.zahlungen).some((z) => z.eingefroren)).toBe(false);
+  }, 60_000);
+
+  it("Gegenprobe: eine abgelehnte Übermittlung hält nichts fest; eine Buchung danach teilt das Jahr neu", async () => {
+    await novemberGezahlt();
+    expect((await abgabe(2025, "send", true)).ok).toBe(false);
+    const [zaehlung] = await sql<{ n: number }[]>`select count(*)::int as n from annual_submissions where figures ? ${SCHLUESSEL} and kind = 'send' and not ok`;
+    expect(zaehlung?.n).toBe(1);
+    await beleg("2025-11-20", 50_000);
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 285, 0],
+      ["Photovoltaik", 0, 190],
+    ]);
+  }, 60_000);
+
+  it("Aufhebung im abgegebenen Jahr, Original in einem Jahr ohne feste Aufteilung: eine spätere Buchung beim Original ändert das abgegebene Jahr nicht", async () => {
+    await novemberGezahlt();
+    // Die Anlage EÜR 2025 ist vor dieser Regel vermerkt (ohne Schlüssel): 2025 teilt Haben weiter nach dem heutigen Journal
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      await tx`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, filed_on, figures, request_xml, response_xml, server_response_xml)
+        values ('euer', 2025, 'vermerk', true, 0, 'Außerhalb von Haben abgegeben', 'alt-2025', '2026-02-01', '{}'::jsonb, '', '', '')`;
+    });
+    const [original] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
+    await bank.reverseAllocation(actor, original!.id, "2026-01-20");
+    // 2026: die Aufhebung der Zahlung von 95 € steht mit umgekehrtem Vorzeichen in den Zeilen des Originals (#651)
+    const vorher = await ergebnis(2026);
+    expect(betriebe(vorher)).toEqual([
+      ["Beratung", -190, 0],
+      ["Photovoltaik", 0, -95],
+    ]);
+    expect(summe(vorher)).toBe(-9_500);
+    // Die Anlage EÜR 2026 wird vermerkt und hält die Aufhebung fest (Beratung −190 €, Photovoltaik 95 €)
+    const gewinn = (await annual.euerYear(2026)).gewinn;
+    await vermerk.vermerkeJahresabgabe(
+      actor,
+      "euer",
+      2026,
+      { filedOn: "2027-02-01", transferTicket: "1234567890126", amount: gewinn, note: "Mit der Steuerberatung abgegeben" },
+      "2027-03-01",
+    );
+    expect(Object.values((await gespeichert()).at(-1)!)).toEqual([{ [ber]: -19_000, [pv]: 9_500 }]);
+    // Danach eine Rechnung der Photovoltaik im November 2025 (95 € Umsatzsteuer): Ihre Zahllast im November ist jetzt 0 €, das
+    // Original (2025, nicht fest) gibt ihr 0 €. Das abgegebene Jahr 2026 bleibt, wie es abgegeben ist; Σ = Saldo der gemeinsamen EÜR
+    await rechnung("2025-11-25", 50_000, "PV");
+    const danach = await ergebnis(2026);
+    expect(betriebe(danach)).toEqual([
+      ["Beratung", -190, 0],
+      ["Photovoltaik", 0, -95],
+    ]);
+    expect(summe(danach)).toBe(danach.saldo);
   }, 60_000);
 });
