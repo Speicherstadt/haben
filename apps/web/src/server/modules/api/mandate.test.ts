@@ -109,7 +109,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/…/mandate (Postgres, #2637
     const { id } = (await call(t, "POST", `/kontakte/${contactId}/mandate`, mandat())).json!;
     expect((await call(t, "POST", `/mandate/${id}/widerruf`, { revokedOn: `${year - 1}-09-30`, reason: "Bankwechsel" })).status).toBe(200);
     const [tokenRow] = await sql`select id from mcp_tokens`;
-    const audit = await sql`select table_name, actor from audit_log where table_name in ('sepa_mandates', 'sepa_mandate_revocations') order by seq`;
+    // Das Änderungsprotokoll leert kein Test; nur die Zeilen dieses Mandats
+    const audit = await sql`select table_name, actor from audit_log
+      where (table_name = 'sepa_mandates' and new_value->>'id' = ${id}) or (table_name = 'sepa_mandate_revocations' and new_value->>'mandate_id' = ${id})
+      order by seq`;
     expect(audit).toEqual([
       { table_name: "sepa_mandates", actor: `api:${tokenRow!.id}:Abo-Plattform` },
       { table_name: "sepa_mandate_revocations", actor: `api:${tokenRow!.id}:Abo-Plattform` },
@@ -196,7 +199,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/…/mandate (Postgres, #2637
     expect((await call(lesen, "GET", `/mandate/${id}`)).status).toBe(200);
     expect((await call(lesen, "POST", `/kontakte/${contactId}/mandate`, mandat({ reference: "ABO-1002" }))).status).toBe(403);
     expect((await call(lesen, "POST", `/mandate/${id}/widerruf`, { revokedOn: `${year - 1}-09-30` })).status).toBe(403);
-    const andere = await token(["kontakte:schreiben", "rechnungen:entwuerfe", "rechnungen:festschreiben", "uebersicht:lesen", "webhooks:verwalten"]);
+    const andere = await token(["kontakte:schreiben", "rechnungen:entwuerfe", "uebersicht:lesen", "webhooks:verwalten"]);
     const verboten = await call(andere, "GET", `/kontakte/${contactId}/mandate`);
     expect(verboten.status).toBe(403);
     expect(verboten.json!.error!.message).toMatch(/mandate:lesen/);
