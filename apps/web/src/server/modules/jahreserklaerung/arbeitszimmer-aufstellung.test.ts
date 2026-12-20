@@ -280,7 +280,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(zeile.flaeche).toEqual({ arbeitszimmer: 16, wohnung: 48, prozent: 3_334 });
     expect(zeile.bezeichnung).toBe("Miete Arbeitszimmer");
     expect(zeile.belegId).toBe("A");
-    expect(zeile.referenz).toBe("AZ-1");
+    // #3600: Die Referenz ist der vollständige Dateiname (documents.filename), nicht die Rechnungsnummer
+    expect(zeile.referenz).toBe("arbeitszimmer-1.jpg");
     expect(zeile.datum).toBe("2025-02-10");
     expect(zeile.konto).toBe("4288");
     expect(zeile.zeile).toBe("E6003101");
@@ -298,7 +299,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
       gesamt: 119_000,
       vorsteuerAbziehbar: 6_335,
     });
-    expect(a.belege).toEqual([{ id: "A", referenz: "AZ-1", kurztext: "Hausverwaltung Muster · Miete Arbeitszimmer" }]);
+    expect(a.belege).toEqual([{ id: "A", referenz: "arbeitszimmer-1.jpg", kurztext: "Hausverwaltung Muster · Miete Arbeitszimmer" }]);
   });
 
   it("zeigt den Hinweis zur Geschäftsraummiete nur mit Buchungen auf E6003201 (#3591)", async () => {
@@ -330,7 +331,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
 
     const mitMiete = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(mitMiete.hinweise.join(" ")).toContain("Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201");
-    expect(mitMiete.belege.map((b) => b.referenz)).toEqual(["AZ-1"]);
+    expect(mitMiete.belege.map((b) => b.referenz)).toEqual(["arbeitszimmer-1.jpg"]);
   });
 
   it("zählt eine Privatentnahme ohne Fläche mit ihrem gebuchten Betrag in privat und Summe privat", async () => {
@@ -338,8 +339,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     await arbeitszimmerBelegOhneFlaeche("2025-03-10", 10_000, null);
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     const zeilen = a.halbjahre[0]!.monate.flatMap((m) => m.zeilen);
-    const mitEntnahme = zeilen.find((z) => z.referenz === "AZ-1")!;
-    const ohneEntnahme = zeilen.find((z) => z.referenz === "AZ-2")!;
+    const mitEntnahme = zeilen.find((z) => z.referenz === "arbeitszimmer-ohne-flaeche-1.jpg")!;
+    const ohneEntnahme = zeilen.find((z) => z.referenz === "arbeitszimmer-ohne-flaeche-2.jpg")!;
     // Die Entnahme bucht das Journal brutto: 400,00 netto plus 76,00 USt
     expect(mitEntnahme).toMatchObject({ betrieblich: 20_000, privat: 47_600, flaeche: null });
     expect(ohneEntnahme).toMatchObject({ betrieblich: 10_000, privat: 0, flaeche: null });
@@ -438,11 +439,11 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     await arbeitszimmerBeleg("2026-01-01", 12_500, "privat", "Miete Neujahr");
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(alleZeilen(a)).toHaveLength(1);
-    expect(alleZeilen(a)[0]).toMatchObject({ referenz: "AZ-1", datum: "2025-12-31", betrieblich: 33_340 });
+    expect(alleZeilen(a)[0]).toMatchObject({ referenz: "arbeitszimmer-1.jpg", datum: "2025-12-31", betrieblich: 33_340 });
     expect(a.zusammenfassung.netto).toBe(33_340);
     const b = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
     expect(alleZeilen(b)).toHaveLength(1);
-    expect(alleZeilen(b)[0]).toMatchObject({ referenz: "AZ-2", datum: "2026-01-01", betrieblich: 12_500 });
+    expect(alleZeilen(b)[0]).toMatchObject({ referenz: "arbeitszimmer-2.jpg", datum: "2026-01-01", betrieblich: 12_500 });
   });
 
   it("stellt einen Beleg auf Ziel ohne Zahlung ohne Datum in den Block „Ohne Zahlung“ und zählt ihn nicht", async () => {
@@ -454,9 +455,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(a.kopf.zeilen).toBe(0);
     expect(a.kopf.zeitraum).toBeNull();
     expect(a.ohneZahlung).toHaveLength(1);
-    expect(a.ohneZahlung[0]).toMatchObject({ belegId: "A", referenz: "AZ-1", datum: null, betrieblich: 33_340, netto: 33_340, steuer: 6_335 });
+    expect(a.ohneZahlung[0]).toMatchObject({ belegId: "A", referenz: "arbeitszimmer-1.jpg", datum: null, betrieblich: 33_340, netto: 33_340, steuer: 6_335 });
     expect(a.zusammenfassung).toEqual({ netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0, vorsteuerAbziehbar: 0 });
-    expect(a.hinweise.some((h) => h.includes("Ohne Zahlung gebucht: A (AZ-1) über 333,40"))).toBe(true);
+    expect(a.hinweise.some((h) => h.includes("Ohne Zahlung gebucht: A (arbeitszimmer-1.jpg) über 333,40"))).toBe(true);
     // Blatt und Anlage EÜR zählen denselben Zahlungstag: Der offene Beleg ist keine Differenz mehr (B1, #3538)
     expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
     // Das Tor des Abrufs ist die Datenlage und nicht die EÜR-Zahl

@@ -192,15 +192,16 @@ export function belegKennung(index: number): string {
 }
 
 /**
- * Referenz eines Belegs (Blocker 4, #3538): Rechnungsnummer (getrimmt, nicht leer) → Dateiname (#3485) → „Beleg vom
- * {Belegdatum}“. Das Datum kommt aus `documents.documentDate`; fehlt es, aus dem wirksamen Datum der ersten Zeile; fehlt
- * auch das, steht „Beleg ohne Datum“.
+ * Referenz eines Belegs (Blocker 4, #3538, #3600): aussagekräftigste verfügbare Dokumentreferenz zuerst — der
+ * vollständige Dateiname (`documents.filename`, getrimmt, nicht leer), sonst die Rechnungsnummer (#3485), sonst „Beleg
+ * vom {Belegdatum}“. Das Datum kommt aus `documents.documentDate`; fehlt es, aus dem wirksamen Datum der ersten Zeile;
+ * fehlt auch das, steht „Beleg ohne Datum“.
  */
 export function belegReferenz(quelle: AufstellungBelegQuelle, erstesDatum: string | null): string {
-  const nummer = (quelle.rechnungsnummer ?? "").trim();
-  if (nummer !== "") return nummer;
   const datei = (quelle.dateiname ?? "").trim();
   if (datei !== "") return datei;
+  const nummer = (quelle.rechnungsnummer ?? "").trim();
+  if (nummer !== "") return nummer;
   const datum = (quelle.belegdatum ?? "").trim() !== "" ? quelle.belegdatum : erstesDatum;
   return datum ? `Beleg vom ${tagText(datum)}` : "Beleg ohne Datum";
 }
@@ -299,12 +300,13 @@ export const summenVon = (zeilen: readonly AufstellungKostenzeile[]): Aufstellun
  * Kostenart und Rechnungsnummer; eine Buchung ohne Beleg und eine Zeile ohne Quelle steht für sich. Die Reihenfolge folgt dem
  * ersten Auftreten auf dem Blatt, also dem wirksamen Datum der ersten Zeile aufsteigend, innerhalb desselben Tages der
  * Zeilenreihenfolge (Journal); Einträge ohne Datum folgen danach, sortiert nach Referenz. Jedes Quelldokument mit mindestens
- * einer Zeile hat eine Kennung, auch im Block „Ohne Zahlung“. Referenz eines zusammengelegten Eintrags ist die erste
- * Rechnungsnummer der Quelldatei in Reihenfolge des Auftretens, sonst die Referenz der ersten Zeile (Dateiname, Beleg vom
- * Datum); der Kurztext nennt die Rollen aller Belege der Quelldatei (#3590).
+ * einer Zeile hat eine Kennung, auch im Block „Ohne Zahlung“. Referenz eines zusammengelegten Eintrags ist die
+ * aussagekräftigste verfügbare Dokumentreferenz (#3600): der erste Dateiname der Quelldatei in Reihenfolge des Auftretens,
+ * sonst die erste Rechnungsnummer, sonst die Referenz der ersten Zeile (Beleg vom Datum); der Kurztext nennt die Rollen
+ * aller Belege der Quelldatei (#3590).
  */
 function referenzQuelle(auspraegungen: readonly AufstellungBelegQuelle[], erste: AufstellungBelegQuelle): AufstellungBelegQuelle {
-  return auspraegungen.find((q) => (q.rechnungsnummer ?? "").trim() !== "") ?? erste;
+  return auspraegungen.find((q) => (q.dateiname ?? "").trim() !== "") ?? auspraegungen.find((q) => (q.rechnungsnummer ?? "").trim() !== "") ?? erste;
 }
 
 export function verzeichnis(

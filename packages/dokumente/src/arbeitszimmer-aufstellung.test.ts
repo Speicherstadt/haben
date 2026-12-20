@@ -123,10 +123,10 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.ustHinweis).not.toContain("ganze Vorsteuer des Belegs");
     expect(d.ustHinweis).toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(d.belegverzeichnis.zeilen.map((b) => [b.id, b.referenz])).toEqual([
-      ["A", "MB-1"],
-      ["B", "MB-2"],
-      ["C", "MB-3"],
-      ["D", "MB-4"],
+      ["A", "miete.pdf"],
+      ["B", "abschlag.pdf"],
+      ["C", "miete2.pdf"],
+      ["D", "miete3.pdf"],
     ]);
     expect(d.halbjahre.map((h) => h.titel)).toEqual(["Januar bis Juni", "Juli bis Dezember"]);
     const februar = d.halbjahre[0]!.monate[0]!;
@@ -313,7 +313,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(pdfText(pdf)).toContain("kein Code");
   });
 
-  it("kürzt eine fehlende Rechnungsnummer auf den Dateinamen und dann auf das Belegdatum", () => {
+  it("bevorzugt den Dateinamen und fällt auf Rechnungsnummer und Belegdatum zurück (#3600)", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       kosten: [
@@ -324,7 +324,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
       ],
       ohneZahlung: [],
       belege: [
-        quelle({ id: "b1", rechnungsnummer: "  MB-1 ", dateiname: "egal.pdf", belegdatum: "2026-02-10" }),
+        quelle({ id: "b1", rechnungsnummer: "  MB-1 ", dateiname: "", belegdatum: "2026-02-10" }),
         quelle({ id: "b2", rechnungsnummer: "", dateiname: "Mietvertrag_Musterstrasse_12_2024.pdf", belegdatum: "2026-03-10" }),
         quelle({ id: "b3", rechnungsnummer: "", dateiname: "", belegdatum: "2026-04-10" }),
         quelle({ id: "b4", rechnungsnummer: "", dateiname: "", belegdatum: null }),
@@ -390,7 +390,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
       ohneZahlung: [
         zeile({ beleg: "b2", datum: null, bezeichnung: "Offener Abschlag", betrieblich: 9_500, netto: 8_000, steuer: 1_520, brutto: 9_520, privat: 0 }),
       ],
-      belege: [quelle({ id: "b1" }), quelle({ id: "b2", rechnungsnummer: "OFFEN-1", belegdatum: "2026-06-10" })],
+      belege: [quelle({ id: "b1" }), quelle({ id: "b2", rechnungsnummer: "OFFEN-1", dateiname: "", belegdatum: "2026-06-10" })],
       pauschale: null,
       vorsteuerAbziehbar: 0,
     });
@@ -504,8 +504,8 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
           belegdatum,
         }),
       ),
-      quelle({ id: "strom-1", rechnungsnummer: "SW-1", belegdatum: "2026-03-20", beschreibung: "Abschlag Strom" }),
-      quelle({ id: "strom-2", rechnungsnummer: "SW-2", belegdatum: "2026-05-20", beschreibung: "Abschlag Strom" }),
+      quelle({ id: "strom-1", rechnungsnummer: "SW-1", dateiname: null, belegdatum: "2026-03-20", beschreibung: "Abschlag Strom" }),
+      quelle({ id: "strom-2", rechnungsnummer: "SW-2", dateiname: null, belegdatum: "2026-05-20", beschreibung: "Abschlag Strom" }),
     ];
     const a = arbeitszimmerAufstellung({ jahr: 2026, kosten, ohneZahlung: [], belege: quellen, pauschale: null, vorsteuerAbziehbar: 0 });
     // Das Verzeichnis nennt drei Einträge, keinen zweiten für die zwölf Monatsausprägungen derselben Quelldatei

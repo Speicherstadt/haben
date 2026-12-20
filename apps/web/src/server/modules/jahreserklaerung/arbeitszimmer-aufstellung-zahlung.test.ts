@@ -138,7 +138,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
     expect(a.kopf.zeilen).toBe(1);
     expect(a.halbjahre[0]!.monate.map((m) => [m.name, m.zeilen.length])).toEqual([["Januar", 1]]);
-    expect(zeilen(a)[0]).toMatchObject({ referenz: "AZ-1", datum: "2026-01-08", betrieblich: 10_000, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0 });
+    expect(zeilen(a)[0]).toMatchObject({
+      referenz: "az-zahlung-1.jpg",
+      datum: "2026-01-08",
+      betrieblich: 10_000,
+      netto: 10_000,
+      steuer: 1_900,
+      brutto: 11_900,
+      privat: 0,
+    });
     expect(a.zusammenfassung).toEqual({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, gesamt: 11_900, vorsteuerAbziehbar: 1_900 });
     // Auch die Anlage EÜR zählt den Beleg im Jahr der Zahlung
     expect((await annual.euerYear(2026)).figures.arbeitszimmer ?? 0).toBe(10_000);
@@ -149,7 +157,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     expect(vorjahr.kopf.zeitraum).toBeNull();
     expect(vorjahr.halbjahre.every((h) => h.monate.length === 0)).toBe(true);
     expect(vorjahr.ohneZahlung).toHaveLength(1);
-    expect(vorjahr.ohneZahlung[0]).toMatchObject({ referenz: "AZ-1", datum: null, betrieblich: 10_000 });
+    expect(vorjahr.ohneZahlung[0]).toMatchObject({ referenz: "az-zahlung-1.jpg", datum: null, betrieblich: 10_000 });
     expect(vorjahr.zusammenfassung.gesamt).toBe(0);
   }, 30_000);
 
@@ -216,7 +224,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
     expect(a.kopf.zeilen).toBe(1);
     expect(a.halbjahre[0]!.monate.map((m) => m.name)).toEqual(["Mai"]);
-    expect(zeilen(a)[0]).toMatchObject({ referenz: "AZ-1", datum: "2026-05-05", betrieblich: 10_000, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0 });
+    expect(zeilen(a)[0]).toMatchObject({
+      referenz: "az-zahlung-1.jpg",
+      datum: "2026-05-05",
+      betrieblich: 10_000,
+      netto: 10_000,
+      steuer: 1_900,
+      brutto: 11_900,
+      privat: 0,
+    });
   }, 30_000);
 
   it("5. Zahlungsstorno: Zahlung 01.03.2026 und Gegenbuchung 01.07.2026 stehen mit Vorzeichen, Summe 0", async () => {
@@ -268,7 +284,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     expect(a.kopf.zeilen).toBe(0);
     expect(a.kopf.zeitraum).toBeNull();
     expect(a.ohneZahlung).toHaveLength(1);
-    expect(a.ohneZahlung[0]).toMatchObject({ referenz: "AZ-1", datum: null, netto: 10_000, steuer: 1_900, brutto: 11_900, betrieblich: 10_000 });
+    expect(a.ohneZahlung[0]).toMatchObject({ referenz: "az-zahlung-1.jpg", datum: null, netto: 10_000, steuer: 1_900, brutto: 11_900, betrieblich: 10_000 });
     expect(a.zusammenfassung).toEqual({ netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0, vorsteuerAbziehbar: 0 });
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2026)).toBe(true);
   }, 30_000);

@@ -185,9 +185,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
       const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
       const { zeilen, summe } = await zaehlen(a);
-      const zeile = (referenz: string) => zeilen.find((z) => z.referenz === referenz)!;
+      const zeile = (datei: string) => zeilen.find((z) => z.referenz === datei)!;
+      // #3600: Die Referenz ist der vollständige Dateiname, nicht mehr die Rechnungsnummer
       // Terminbeleg unverändert: Entnahme brutto 200,00 + 38,00 USt
-      expect(zeile("AZ-1")).toMatchObject({
+      expect(zeile("arbeitszimmer-1.jpg")).toMatchObject({
         bezeichnung: "Miete Arbeitszimmer",
         konto: aufwand,
         netto: 20_000,
@@ -197,11 +198,18 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
         privat: 23_800,
       });
       // Abrechnung mit USt: Saldo 300,00 netto und 57,00 USt, je Satz einmal gerundet, davon 50 % privat
-      expect(zeile("AZ-2")).toMatchObject({ konto: aufwand, netto: 15_000, steuer: 2_850, brutto: 17_850, betrieblich: 15_000, privat: 17_850 });
+      expect(zeile("abrechnung-2.jpg")).toMatchObject({ konto: aufwand, netto: 15_000, steuer: 2_850, brutto: 17_850, betrieblich: 15_000, privat: 17_850 });
       // 0 %: Saldo 120,00 netto, privat 60,00
-      expect(zeile("AZ-3")).toMatchObject({ konto: aufwand, netto: 6_000, steuer: 0, brutto: 6_000, betrieblich: 6_000, privat: 6_000 });
+      expect(zeile("abrechnung-3.jpg")).toMatchObject({ konto: aufwand, netto: 6_000, steuer: 0, brutto: 6_000, betrieblich: 6_000, privat: 6_000 });
       // Guthaben dreht Saldo und Entnahme ins Minus
-      expect(zeile("AZ-4")).toMatchObject({ konto: aufwand, netto: -10_000, steuer: -1_900, brutto: -11_900, betrieblich: -10_000, privat: -11_900 });
+      expect(zeile("abrechnung-4.jpg")).toMatchObject({
+        konto: aufwand,
+        netto: -10_000,
+        steuer: -1_900,
+        brutto: -11_900,
+        betrieblich: -10_000,
+        privat: -11_900,
+      });
 
       // Der Terminbeleg ist privat bezahlt und steht in den Halbjahren; die drei Belege auf Ziel haben keine Zahlung und
       // stehen ohne Datum im Block „Ohne Zahlung“ — alle vier zusammen sind der Saldo des Journals

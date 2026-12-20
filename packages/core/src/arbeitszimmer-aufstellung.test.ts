@@ -31,7 +31,8 @@ function quelle(over: Partial<AufstellungBelegQuelle> = {}): AufstellungBelegQue
     id,
     quelldokument: over.quelldokument ?? id,
     rechnungsnummer: over.rechnungsnummer ?? "MB-1",
-    dateiname: "beleg.jpg",
+    // #3600: Der Dateiname geht der Rechnungsnummer vor; wo ein Fall die Nummer als Referenz prüft, bleibt er leer
+    dateiname: null,
     belegdatum: "2026-02-01",
     lieferant: "Hausverwaltung Muster",
     vorlagenname: null,
@@ -229,8 +230,12 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(a.belege.map((b) => b.referenz)).toEqual(["R-Z", "R-E", "R-O", "R-UA", "R-UB"]);
   });
 
-  it("bildet die Referenz aus Rechnungsnummer, Dateiname, Belegdatum und Zahlungsdatum und den Kurztext aus Lieferant und Vorlage", () => {
+  it("bildet die Referenz aus Dateiname, Rechnungsnummer, Belegdatum und Zahlungsdatum und den Kurztext aus Lieferant und Vorlage", () => {
     const basis = quelle({ id: "q" });
+    // #3600: der vollständige Dateiname geht vor — auch neben einer vorhandenen Rechnungsnummer
+    expect(belegReferenz({ ...basis, rechnungsnummer: "R-7", dateiname: " 2026-01-10 Stadtwerke Muster Stromrechnung RE-7.pdf " }, null)).toBe(
+      "2026-01-10 Stadtwerke Muster Stromrechnung RE-7.pdf",
+    );
     expect(belegReferenz({ ...basis, rechnungsnummer: "  R-7  " }, null)).toBe("R-7");
     expect(belegReferenz({ ...basis, rechnungsnummer: "   ", dateiname: "miete.pdf" }, null)).toBe("miete.pdf");
     expect(belegReferenz({ ...basis, rechnungsnummer: "", dateiname: null, belegdatum: "2026-01-10" }, null)).toBe("Beleg vom 10.01.2026");
@@ -347,10 +352,11 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ];
     const a = bauen(kosten, { belege });
     expect(a.belege.map((b) => b.id)).toEqual(["A", "B"]);
-    // Der zusammengelegte Eintrag zeigt die erste Rechnungsnummer der Quelldatei: vorlage-1 hat keine, abrechnung-1 nennt RE-2025-7
+    // Der zusammengelegte Eintrag bevorzugt die aussagekräftigste Referenz (#3600): periode-2 trägt den vollständigen
+    // Dateinamen wasser.pdf, also steht er da — nicht die erste Rechnungsnummer RE-2025-7 der Datei
     expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
-      ["A", "RE-2025-7"],
-      ["B", "ST-1"],
+      ["A", "wasser.pdf"],
+      ["B", "strom.pdf"],
     ]);
     expect(zeilenAus(a).map((z) => [z.datum, z.belegId])).toEqual([
       ["2026-01-10", "A"],
@@ -360,6 +366,38 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ]);
     // Drei Belege derselben Datei sind drei Buchungsvorgänge, aber ein Quelldokument
     expect([a.kopf.quelldokumente, a.kopf.buchungsvorgaenge, a.kopf.buchungspositionen]).toEqual([2, 4, 4]);
+  });
+
+  it("bevorzugt als Referenz den vollständigen Dateinamen und fällt ohne ihn auf die Rechnungsnummer zurück (#3600)", () => {
+    // Zwei Quelldokumente, je zwei Belege derselben Datei: Die erste Datei trägt einen Dateinamen, die zweite nicht
+    const kosten = [
+      zeile({ beleg: "mit-datei-1", datum: "2026-01-10" }),
+      zeile({ beleg: "mit-datei-2", datum: "2026-02-10" }),
+      zeile({ beleg: "ohne-datei-1", datum: "2026-03-10" }),
+      zeile({ beleg: "ohne-datei-2", datum: "2026-04-10" }),
+    ];
+    const belege = [
+      quelle({ id: "mit-datei-1", quelldokument: "sha256:aa33", rechnungsnummer: "RE-2026-1", dateiname: "2026-01-10 Abschlag Muster Strom.pdf" }),
+      quelle({ id: "mit-datei-2", quelldokument: "sha256:aa33", rechnungsnummer: "RE-2026-2", dateiname: null }),
+      quelle({ id: "ohne-datei-1", quelldokument: "sha256:bb44", rechnungsnummer: "RE-2026-3", dateiname: null }),
+      quelle({ id: "ohne-datei-2", quelldokument: "sha256:bb44", rechnungsnummer: "RE-2026-4", dateiname: null }),
+    ];
+    const a = bauen(kosten, { belege });
+    expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
+      ["A", "2026-01-10 Abschlag Muster Strom.pdf"],
+      ["B", "RE-2026-3"],
+    ]);
+    // Einzelbelege folgen derselben Regel: mit Dateiname der Dateiname, ohne ihn die Rechnungsnummer
+    const einzeln = bauen([zeile({ beleg: "einzeln-1", datum: "2026-01-10" }), zeile({ beleg: "einzeln-2", datum: "2026-02-10" })], {
+      belege: [
+        quelle({ id: "einzeln-1", rechnungsnummer: "RE-2026-5", dateiname: "2026-01-10 Rechnung Muster.pdf" }),
+        quelle({ id: "einzeln-2", rechnungsnummer: "RE-2026-6", dateiname: null }),
+      ],
+    });
+    expect(einzeln.belege.map((b) => [b.id, b.referenz])).toEqual([
+      ["A", "2026-01-10 Rechnung Muster.pdf"],
+      ["B", "RE-2026-6"],
+    ]);
   });
 
   it("zeigt eine Pauschale über 0,00 € nicht als Block, sondern nennt sie im Hinweis", () => {

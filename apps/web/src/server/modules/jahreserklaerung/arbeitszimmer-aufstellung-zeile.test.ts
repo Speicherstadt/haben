@@ -243,7 +243,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const hinweis = a.hinweise.filter((h) => h.includes("keineVSt"));
     expect(hinweis).toHaveLength(1);
     expect(hinweis[0]).toContain("2 Zeilen");
-    expect(hinweis[0]).toContain("AZ-1");
+    // #3600: Der Hinweis nennt die Referenz der Zeile, also den vollständigen Dateinamen
+    expect(hinweis[0]).toContain("az-zeile-1.jpg");
     expect(hinweis[0]).toContain("100,00\u00a0€");
     expect(hinweis[0]).toContain("Betr. brutto");
   });
@@ -329,7 +330,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(950);
     const hinweis = a.hinweise.filter((h) => h.includes("keiner Position des Belegs"));
     expect(hinweis).toHaveLength(1);
-    expect(hinweis[0]).toContain("AZ-1");
+    expect(hinweis[0]).toContain("az-zeile-1.jpg");
     expect(hinweis[0]).toContain("9,50\u00a0€");
     expect(hinweis[0]).toContain("§ 15 Abs. 4 UStG");
     expect(hinweis[0]).toContain("Betr. brutto stehen in diesen Zeilen mit 0,00 €");
@@ -441,12 +442,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Miete Arbeitszimmer");
   });
 
-  it("behält die Vertragsnummer des Dauerbelegs in der Referenz", async () => {
+  it("gibt der Referenz den vollständigen Dateinamen vor der Vertragsnummer des Dauerbelegs (#3600)", async () => {
     await dauerbelegBeleg("2025-02-10", "Miete Arbeitszimmer", { reference: "MV-2026-17" });
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     const zeilen = alleZeilen(a);
-    expect(zeilen[0]).toMatchObject({ bezeichnung: "Miete Arbeitszimmer", referenz: "MV-2026-17" });
+    expect(zeilen[0]).toMatchObject({ bezeichnung: "Miete Arbeitszimmer", referenz: "miete.pdf" });
   });
 
   it("bleibt ohne Dauerbeleg beim Lieferanten und nennt die Datei in der Referenz", async () => {
@@ -497,7 +498,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     // Verzeichnis ohne Doppel: die Vorlage einmal, der gewöhnliche Beleg einmal
     expect(a.belege).toEqual([
       { id: "A", referenz: "miete.pdf", kurztext: "Hausverwaltung Muster · Miete Arbeitszimmer" },
-      { id: "B", referenz: "AZ-1", kurztext: "Hausverwaltung Muster · Abschlag Strom" },
+      { id: "B", referenz: "az-zeile-1.jpg", kurztext: "Hausverwaltung Muster · Abschlag Strom" },
     ]);
     // Kopfzahlen: 2 Quelldokumente, 3 Buchungsvorgänge (zwei Monatsausprägungen und der gewöhnliche Beleg), 3 Positionen
     expect([a.kopf.quelldokumente, a.kopf.buchungsvorgaenge, a.kopf.buchungspositionen]).toEqual([2, 3, 3]);
@@ -564,10 +565,11 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
       ["2025-04-10", "B"],
     ]);
     expect(a.belege.map((b) => b.id)).toEqual(["A", "B"]);
-    // Der zusammengelegte Eintrag trägt die erste Rechnungsnummer der Quelldatei, nicht den Dateinamen der Vorlagenausprägung
+    // Der zusammengelegte Eintrag trägt die aussagekräftigste verfügbare Referenz (#3600): den Dateinamen der ersten
+    // Ausprägung (betriebskosten.jpg), nicht die Rechnungsnummer RE-2025-77 der Abrechnungskopie
     expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
-      ["A", "RE-2025-77"],
-      ["B", "AZ-1"],
+      ["A", "betriebskosten.jpg"],
+      ["B", "az-zeile-1.jpg"],
     ]);
     // Kopfzahlen: 2 Quelldokumente (die eine Datei und die Stromrechnung), 4 Buchungsvorgänge, 4 Positionen
     expect([a.kopf.quelldokumente, a.kopf.buchungsvorgaenge, a.kopf.buchungspositionen]).toEqual([2, 4, 4]);
