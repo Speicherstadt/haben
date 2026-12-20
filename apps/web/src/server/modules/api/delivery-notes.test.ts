@@ -458,7 +458,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       (await (await call("GET", `/lieferscheine?${query}`, undefined, reader)).json()) as { total: number; data: { id: string }[] };
     const einzeln: string[] = [];
     for (let offset = 0; offset < 5; offset++) einzeln.push(...(await seite(`limit=1&offset=${offset}`)).data.map((n) => n.id));
-    // Entwürfe neueste zuerst, dann die festgeschriebenen nach Nummer absteigend
+    // Entwürfe neueste zuerst, dann die festgeschriebenen nach Belegdatum absteigend
     expect(einzeln).toEqual([ids[3], ids[2], ids[1], ids[0]]);
     expect((await seite("limit=3&offset=1")).data.map((n) => n.id)).toEqual([ids[2], ids[1], ids[0]]);
     expect((await seite("limit=3&offset=3")).total).toBe(4);
