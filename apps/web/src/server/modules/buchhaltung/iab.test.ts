@@ -261,7 +261,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
       const pvAnlage = await anlage("PV-Anlage", kostPv);
       await expect(iab.iabZuordnen("test-user", pvAnlage, zuordnung(abzug.id))).rejects.toThrow(
-        "Ein IAB gehört zu seinem Betrieb (§ 7g Abs. 2 EStG); die Anlage gehört zu Photovoltaik.",
+        "Ein IAB gehört zu seinem Betrieb (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG); die Anlage gehört zu Photovoltaik.",
       );
       const pvAbzug = await iab.iabErfassen("test-user", abzugFuer(pv, 1_000_000));
       await iab.iabZuordnen("test-user", pvAnlage, zuordnung(pvAbzug.id));
