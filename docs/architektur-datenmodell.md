@@ -174,6 +174,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `assets` | Anlagenverzeichnis: Art, Abschreibung, Anlagekonto, Kostenstellen, Anschaffung, Nutzungsdauer, degressiver Satz, Wechsel zur linearen AfA, Erinnerungswert, Übernahme, Sonder-AfA, Abgang samt Entnahme | Grundlagen samt Kostenstellen fest und versiegelt nach der ersten Buchung (Wechsel zur linearen AfA, Sonder-AfA und Abgang nur für noch nicht gebuchte Jahre), Audit |
 | `asset_depreciations` | Gebuchte AfA je Anlage und Jahr mit Verweis auf die Buchung | nur anhängen, Audit |
 | `iab_abzuege` | Investitionsabzugsbeträge: Abzugsjahr, Betrag, Art (neu oder übernommener Altbestand), Kosten, Gewinn, Prüfstand, Korrektur und `betrieb_id` (Betrieb eines Einzelunternehmens; leer gilt als Betrieb für Buchungszeilen ohne KOST1 und ohne Betriebe als der eine) | Audit, Sperre gegen `TRUNCATE` |
+| `iab_zuordnungen` | Zuordnung eines IAB zu einer Anlage mit Hinzurechnung und Herabsetzung | Audit, Sperre gegen `TRUNCATE` |
 | `leased_vehicles` | Gemietete und geleaste Fahrzeuge mit Privatnutzung: Bezeichnung, Listenpreis, Antrieb, Satz, Umsatzsteuer ja oder nein, Leasing ab und bis, In Haben ab, Notiz | nach der ersten Buchung Grundlagen, Beginn und „In Haben ab“ fest, das Ende nur in ein noch nicht gebuchtes Jahr, nicht löschbar; Audit, TRUNCATE gesperrt |
 | `leased_vehicle_years` | Gebuchte Privatnutzung je Fahrzeug und Jahr (Entnahme, Umsatzsteuer) mit Verweis auf die Buchung des ersten Monats | nur anhängen, versiegelt, Audit, TRUNCATE gesperrt |
 
