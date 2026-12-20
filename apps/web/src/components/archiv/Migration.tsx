@@ -33,7 +33,10 @@ export function startSource(data: MigrationData): Source {
 /** Vorgewählte Antwort auf die Frage nach der API, wenn Verbindung oder Übernommenes sie schon zeigt */
 function startWeg(source: Source, data: MigrationData): ApiWeg | null {
   if (source === "lexoffice") return data.connection ? "api" : data.lastImport ? "ohne" : null;
-  if (source === "sevdesk") return data.sevdeskConnection || data.sevdeskImport ? "api" : data.sevdeskExportImport ? "ohne" : null;
+  if (source === "sevdesk") {
+    if (data.sevdeskConnection || (data.sevdeskImport && !data.sevdeskImport.progress?.sevdeskWeb)) return "api";
+    return data.sevdeskImport || data.sevdeskExportImport ? "ohne" : null;
+  }
   return null;
 }
 
