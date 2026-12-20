@@ -46,5 +46,6 @@ export { bwaDatei, bwaExport, type BwaAuswahl, type BwaDatei } from "./bwa-expor
 export { kostenstellenBericht } from "./kostenstellen-bericht.ts";
 export { betriebeBericht } from "./betriebe-bericht.ts";
 export { betriebeUmsatzsteuer, betriebeUstStandardzeitraum } from "./betriebe-umsatzsteuer.ts";
+export { betriebeUstZahlungen, type BetriebeUstZahlungen } from "./betriebe-ust-zahlungen.ts";
 export { sphaerenBericht } from "./sphaeren-bericht.ts";
 export { kundenBericht, zahlungsdauern, type KundenBericht, type KundenZeile } from "./kunden.ts";
