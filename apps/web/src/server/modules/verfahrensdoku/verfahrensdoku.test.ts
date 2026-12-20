@@ -145,19 +145,29 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(await erfassung()).not.toContain("„Rücklage“ ordnet");
   });
 
-  it("nennt alle Merkmale, an denen die Zuordnung ohne Klick die Rechnung erkennt, auch ihren Verwendungszweck", async () => {
-    // eindeutigeRechnungszahlung (packages/core) bucht auch auf den Verwendungszweck der Rechnung (BT-83), nicht nur
-    // auf die Nummer oder die Lastschrift-Referenz; die Verfahrensdokumentation muss das Verfahren vollständig beschreiben
+  /** Abschnitt 2 der Dokumentation mit einem Konto, an dem die Zuordnung ohne Klick eingeschaltet ist */
+  async function erfassungMitAutomatik() {
     await seed();
     await sql`delete from bank_accounts`;
     await sql`insert into bank_accounts (name, iban, auto_allocation_enabled) values ('Geschäftskonto', 'DE89370400440532013000', true)`;
-    const text = doku
+    return doku
       .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
       .abschnitte.find((a) => a.titel.startsWith("2."))!
       .absaetze.join("\n");
+  }
+
+  it("nennt alle Merkmale, an denen die Zuordnung ohne Klick die Rechnung erkennt, auch ihren Verwendungszweck", async () => {
+    // eindeutigeRechnungszahlung (packages/core) bucht auch auf den Verwendungszweck der Rechnung (BT-83), nicht nur
+    // auf die Nummer oder die Lastschrift-Referenz; die Verfahrensdokumentation muss das Verfahren vollständig beschreiben
+    const text = await erfassungMitAutomatik();
     expect(text).toMatch(/ohne Klick.*Verwendungszweck der Rechnung/);
     // Die Nummer zählt ohne Klick nur ganz und für sich stehend, nicht nur ihr Ziffernteil (matching-eindeutig.ts)
     expect(text).toMatch(/ohne Klick.*ganze Nummer.*ohne Buchstaben oder Ziffern direkt davor oder danach/);
+  });
+
+  it("zählt zum gemeldeten Zeitraum der Zuordnung ohne Klick auch eine vermerkte Jahreserklärung", async () => {
+    // periodReported (buchhaltung/gemeldet.ts) zählt Jahreserklärungen, die gesendet oder vermerkt sind
+    expect(await erfassungMitAutomatik()).toMatch(/ohne Klick.*gesendete oder vermerkte Jahreserklärung/);
   });
 
   it("beschreibt die Grenzen der Zuordnung ohne Klick: Währung, gemeldeter Zeitraum, IBAN, stillgelegtes Konto", async () => {
