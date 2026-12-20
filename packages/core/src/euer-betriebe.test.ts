@@ -112,7 +112,10 @@ describe("betriebDerPrivatzeile (Entnahmen und Einlagen)", () => {
     expect(betriebDerPrivatzeile({ kost1: "K-LEHRE", andereKost1: ["K-PV"] }, quelle(), z)).toBe("LEHRE");
   });
   it("ohne eigene KOST1: der eine Betrieb der übrigen Zeilen derselben Buchung", () => {
-    expect(betriebDerPrivatzeile({ kost1: null, andereKost1: ["K-PV", null, "K-PV"] }, quelle(), z)).toBe("PV");
+    expect(betriebDerPrivatzeile({ kost1: null, andereKost1: ["K-PV", "K-PV"] }, quelle(), z)).toBe("PV");
+  });
+  it("übrige Zeilen mit einem Betrieb und einer Zeile ohne KOST1: zwei Betriebe (ohne KOST1 ist der Rückfall-Betrieb), Rückfall-Betrieb", () => {
+    expect(betriebDerPrivatzeile({ kost1: null, andereKost1: ["K-PV", null, "K-PV"] }, quelle(), z)).toBe("BER");
   });
   it("übrige Zeilen mit zwei Betrieben: Rückfall-Betrieb", () => {
     expect(betriebDerPrivatzeile({ kost1: null, andereKost1: ["K-PV", "K-LEHRE"] }, quelle(), z)).toBe("BER");
