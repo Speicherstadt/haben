@@ -528,7 +528,7 @@ describe("Papierkram-Export ZIP", () => {
     expect(gutschrift.voucher.type).toBe("purchasecreditnote");
     expect(gutschrift.voucher.net).toBe(-10_000);
     expect(gutschrift.voucher.tax).toBe(-1900);
-    expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", name: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
+    expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
   });
 
   it("rastet den Steuersatz aus Netto und USt. auf 19, 7, 16 und 5 % ein, wenn genau einer passt (#3021)", () => {
@@ -600,7 +600,7 @@ describe("Papierkram-Export ZIP", () => {
     expect(satz("2103")).toEqual([0]);
     const beleg401 = preview.vouchers.find((v) => v.voucher.number === "401")!.voucher;
     expect(beleg401.taxes).toEqual([{ rate: 1900, net: 588, tax: 112 }]);
-    expect(beleg401.categories).toEqual([{ categoryId: "Software/EDV", name: "Software/EDV", net: 588, tax: 112, rate: 1900 }]);
+    expect(beleg401.categories).toEqual([{ categoryId: "Software/EDV", net: 588, tax: 112, rate: 1900 }]);
   });
 
   it("setzt stornierte und gelöschte Dokumente auf cancelled und behält ihre Zahlungszeilen (#3020)", () => {
@@ -909,7 +909,7 @@ describe("Papierkram-Export: Belege nach Kategorie (#3023)", () => {
     expect(kurz(preview, "B-2")).toEqual(["salesinvoice", "einnahme", 500, 0, 500]);
     const erloes = preview.vouchers.find((v) => v.voucher.number === "B-1")!;
     expect(erloes.voucher.taxes).toEqual([{ rate: 1900, net: 10_000, tax: 1900 }]);
-    expect(erloes.voucher.categories).toEqual([{ categoryId: "Provisionserlöse", name: "Provisionserlöse", net: 10_000, tax: 1900, rate: 1900 }]);
+    expect(erloes.voucher.categories).toEqual([{ categoryId: "Provisionserlöse", net: 10_000, tax: 1900, rate: 1900 }]);
     expect(preview.warnings.filter((w) => w.includes("positivem Betrag"))).toEqual([]);
   });
 
