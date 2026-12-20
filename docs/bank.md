@@ -328,7 +328,7 @@ Unter [**Name und Zweck …**](#name-und-zweck) schaltest du an einem Bankkonto 
 
 Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
 
-In der Liste steht hinter dem Verwendungszweck **automatisch zugeordnet**, ebenso an der Zuordnung in den Details; im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) trägt sie den Akteur `system:bank-zuordnung`, das Ein- und Ausschalten den Namen dessen, der es getan hat. [Aufheben](#zuordnung-aufheben) geht wie bei jeder Zuordnung; einen aufgehobenen Umsatz ordnet Haben nicht noch einmal von selbst zu. Ist die Rechnung damit bezahlt, meldet Haben [`rechnung.bezahlt`](webhooks.md) wie nach einer Zuordnung von Hand.
+In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso an der Zuordnung in den Details; im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) trägt sie den Akteur `system:bank-zuordnung`, das Ein- und Ausschalten den Namen dessen, der es getan hat. [Aufheben](#zuordnung-aufheben) geht wie bei jeder Zuordnung; einen aufgehobenen Umsatz ordnet Haben nicht noch einmal von selbst zu. Ist die Rechnung damit bezahlt, meldet Haben [`rechnung.bezahlt`](webhooks.md) wie nach einer Zuordnung von Hand.
 
 ## Vorschläge
 

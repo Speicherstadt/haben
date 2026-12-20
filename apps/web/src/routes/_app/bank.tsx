@@ -343,11 +343,10 @@ function UmsatzListe({
                   {tx.counterpartyName || "–"}
                 </span>
                 <span className="small muted ellipsis">
-                  {/* Das Kennzeichen der Automatik nach dem Zweck: Die Zeile kürzt hinten, Rechnungsnummer und Zweck sollen zuerst sichtbar bleiben */}
-                  {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.purpose, tx.automatisch && "automatisch zugeordnet"]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.purpose].filter(Boolean).join(" · ")}
                 </span>
+                {/* Eigene Zeile wie der Vorschlag: Hinter dem Zweck schnitt die gekürzte Zeile das Kennzeichen ab */}
+                {tx.automatisch && <span className="small muted">automatisch zugeordnet</span>}
                 {tx.bestaetigung && <VorschlagText text={tx.bestaetigung.text} />}
               </div>
               <UmsatzBetrag betrag={tx.amount} gebuehr={gebuehr?.amount ?? null} />
