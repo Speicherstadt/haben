@@ -1,10 +1,11 @@
 import { isEinzelunternehmen, kalenderjahrZeitraum } from "@haben/core";
 import { PauschaleError, prepare } from "./pauschalen-vorbereiten.ts";
 import { ACCOUNTS, auslandsorte, homeofficeSatz, PAUSCHALE_KONTEN, type Cents, type Kontenrahmen, type PauschaleArt, type PostingLine } from "@haben/core";
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { reverseLinesIn } from "./gegenbuchung.ts";
+import { loadCostCenterCodes, type CostCenterCodes } from "../kostenstellen/index.ts";
 import { openBooks, post } from "./ledger.ts";
 import { tagespauschaleAusschlussAus } from "./pauschalen-ausschluss.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -24,16 +25,20 @@ const sqlLock = sql`select pg_advisory_xact_lock(hashtext('haben.pauschalen'))`;
 
 const isoDate = z.iso.date();
 const description = z.string().trim().max(300);
+// KOST1 der Pauschale (#484); ob sie existiert und zu KOST1 gehört, prüft createPauschale
+const kost1Id = { kost1Id: z.uuid().nullable().optional() };
 
 export const pauschaleInputSchema = z.discriminatedUnion("art", [
   z.object({
     art: z.literal("homeoffice"),
+    ...kost1Id,
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat fehlt"),
     tage: z.number().int().min(1, "Mindestens ein Tag").max(31),
     description: description.default(""),
   }),
   z.object({
     art: z.literal("fahrt"),
+    ...kost1Id,
     date: isoDate,
     description: description.min(1, "Anlass und Ziel fehlen"),
     km: z.number().positive("Kilometer fehlen").max(5000),
@@ -43,6 +48,7 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
   }),
   z.object({
     art: z.literal("verpflegung"),
+    ...kost1Id,
     date: isoDate,
     description: description.min(1, "Anlass und Ort fehlen"),
     tag: z.enum(["eintaegig", "anreise", "abreise", "ganztag"]),
@@ -51,6 +57,7 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
   }),
   z.object({
     art: z.literal("arbeitszimmer"),
+    ...kost1Id,
     // Einmal je Jahr, nicht je Monat: die Pauschale ersetzt zwölf Monatsbeträge (§ 4 Abs. 5 Satz 1 Nr. 6b EStG)
     jahr: z.number().int().min(2023, "Die Jahrespauschale gibt es erst ab 2023").max(2100),
     // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur für die Monate mit
@@ -60,6 +67,7 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
   }),
   z.object({
     art: z.literal("entfernung"),
+    ...kost1Id,
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat fehlt"),
     tage: z.number().int().min(1, "Mindestens ein Tag").max(31),
     // Nur volle Kilometer der einfachen Strecke zählen (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 1 EStG)
@@ -82,8 +90,11 @@ async function pauschalenBuecher(tx: Tx) {
   return books;
 }
 
-/** Bucht eine Pauschale: Aufwand an Privateinlage */
-async function postEntry(tx: Tx, input: { id: string; art: PauschaleArt; date: string; text: string; amount: Cents }): Promise<string> {
+/** Bucht eine Pauschale: Aufwand an Privateinlage, die KOST1 an der Aufwandszeile, nicht an der Einlage */
+async function postEntry(
+  tx: Tx,
+  input: { id: string; art: PauschaleArt; date: string; text: string; amount: Cents; kost1: CostCenterCodes["kost1"] },
+): Promise<string> {
   const books = await pauschalenBuecher(tx);
   // Die Jahrespauschale trägt eine eigene Herkunft: Mit "pauschale" würde 4288 beim Auswerten zu 4287 umgebogen und
   // landete in E6006405 statt in E6003101 (§ 4 Abs. 5 Satz 1 Nr. 6b gegen Nr. 6c EStG)
@@ -94,7 +105,7 @@ async function postEntry(tx: Tx, input: { id: string; art: PauschaleArt; date: s
     sourceType,
     sourceId: input.id,
     lines: [
-      { account: PAUSCHALE_KONTEN[input.art][books.kontenrahmen].konto, debit: input.amount, credit: 0, taxCode: null },
+      { account: PAUSCHALE_KONTEN[input.art][books.kontenrahmen].konto, debit: input.amount, credit: 0, taxCode: null, kost1: input.kost1 },
       { account: ACCOUNTS[books.kontenrahmen].privateinlagen, debit: 0, credit: input.amount, taxCode: null },
     ],
   });
@@ -114,6 +125,8 @@ async function postReversal(tx: Tx, input: { id: string; text: string; buchung: 
       credit: schema.journalLines.credit,
       taxCode: schema.journalLines.taxCode,
       basis: schema.journalLines.basis,
+      kost1: schema.journalLines.kost1,
+      kost2: schema.journalLines.kost2,
     })
     .from(schema.journalLines)
     .where(eq(schema.journalLines.entryId, buchung.id));
@@ -139,8 +152,9 @@ export async function createPauschale(actor: string, input: PauschaleInput, toda
   return withActor(actor, async (tx) => {
     await tx.execute(sqlLock);
     const p = await prepare(tx, parsed, today);
+    const { kost1 } = await loadCostCenterCodes(tx, parsed);
     const id = crypto.randomUUID();
-    const journalEntryId = await postEntry(tx, { id, art: p.art, date: p.date, text: p.text, amount: p.amount });
+    const journalEntryId = await postEntry(tx, { id, art: p.art, date: p.date, text: p.text, amount: p.amount, kost1 });
     const [row] = await tx
       .insert(schema.pauschalen)
       .values({ id, art: p.art, date: p.date, description: p.description, details: p.details, amount: p.amount, journalEntryId })
@@ -176,8 +190,12 @@ export async function reversePauschale(actor: string, id: string): Promise<void>
 
 /** Pauschalen eines Jahres, neueste zuerst, mit Summen je Art, den Homeoffice-Tagen und den Auslandssätzen des Jahres */
 export async function listPauschalen(year: number) {
+  // Die KOST1 steht nur an der Aufwandszeile der Buchung (die Einlage trägt keine), wie bei Direktbuchung und Bareinnahme
+  const kost1 = sql<
+    string | null
+  >`(select l.kost1 from journal_lines l where l.entry_id = ${schema.pauschalen.journalEntryId} and l.kost1 is not null limit 1)`;
   const rows = await db
-    .select()
+    .select({ ...getTableColumns(schema.pauschalen), kost1 })
     .from(schema.pauschalen)
     .where(and(gte(schema.pauschalen.date, kalenderjahrZeitraum(year).von), lt(schema.pauschalen.date, kalenderjahrZeitraum(year + 1).von)))
     .orderBy(asc(schema.pauschalen.date), asc(schema.pauschalen.createdAt));
