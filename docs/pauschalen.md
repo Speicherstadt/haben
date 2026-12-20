@@ -76,7 +76,7 @@ Die **Vorsteuer** kommt aus den gebuchten Vorsteuerzeilen derselben Buchungen: B
 
 Der Umfang der Aufstellung zitiert das Gesetz: Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“. Den Block „Ohne Zahlung“ nennt er nur, wenn es Belege ohne Zahlung gibt.
 
-Die **Bezeichnung** einer Zeile kommt aus der Beschreibung der Arbeitszimmer-Position der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“. Verschiedene Beschreibungen trennen die Gruppen in eigene Zeilen der Jahresübersicht; Feld und Platzhalter stehen unter [Dauerbelege › Platzhalter](belege.md#platzhalter).
+Die **Bezeichnung** einer Zeile kommt aus der ersten nicht-leeren Beschreibung der Arbeitszimmer-Positionen der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“. Die Beschreibung beschriftet die Gruppe je Satz und Kostenstelle; die Gruppen entstehen aus Satz und Kostenstelle, nicht aus der Beschreibung. Feld und Platzhalter stehen unter [Dauerbelege › Platzhalter](belege.md#platzhalter).
 
 Für einen Abrechnungsbeleg über gemischte Kostenarten (Nebenkosten) kommt die Bezeichnung des Buchungstexts nicht aus einer einzelnen Kostenposition, deren Reihenfolge stammt aus der Auslesung: Die Buchung trägt den Saldo und heißt nach seiner Richtung „Gutschrift Nebenkosten“ bei negativem, „Nachzahlung Nebenkosten“ bei positivem Saldo. Fehlt der Saldo, entscheidet das Vorzeichen des Betrags; bei 0 bleibt die erste Positionsbeschreibung stehen.
 

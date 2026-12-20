@@ -473,7 +473,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Miete Arbeitszimmer");
   });
 
-  it("trennt Frischwasser und Abwasser in der Jahresübersicht, wenn die Dauerbeleg-Positionen verschieden beschrieben sind (#3612)", async () => {
+  it("trennt Frischwasser und Abwasser in der Jahresübersicht nach Steuersatz und beschriftet die Zeilen mit ihrer Beschreibung (#3612)", async () => {
     await dauerbelegWasser(["Frischwasser", "Abwasser"]);
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
