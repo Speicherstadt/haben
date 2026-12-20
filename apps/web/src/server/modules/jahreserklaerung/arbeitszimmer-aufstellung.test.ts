@@ -260,7 +260,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
       ["Juli", 1],
       ["Dezember", 1],
     ]);
-    expect(a.kopf.buchungen).toBe(4);
+    expect(a.kopf.zeilen).toBe(4);
     expect(a.kopf.zeitraum).toBe("Februar bis Dezember 2025");
     expect(a.zusammenfassung.netto).toBe(133_360);
     expect(a.pauschale).toBeNull();
@@ -359,7 +359,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6] }, TODAY);
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(alleZeilen(a)).toEqual([]);
-    expect(a.kopf.buchungen).toBe(0);
+    expect(a.kopf.zeilen).toBe(0);
     expect(a.konten).toEqual([]);
     expect(a.pauschale).toMatchObject({ betrag: 63_000, monate: [1, 2, 3, 4, 5, 6] });
     expect(a.hinweise.join(" ")).toContain("keine Aufwendungen");
@@ -368,6 +368,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(blatt).toContain("Anlage EÜR E6003101");
     expect(blatt).not.toContain("Konto 4288");
     expect(blatt).not.toContain("Januar bis Juni");
+    // N1 (#3538): Kein Vorsteuer-Hinweis und keine Spalte „USt betr.“ in einem Jahr nur mit Pauschale
+    expect(blatt).not.toContain("Gebuchte Vorsteuer");
+    expect(blatt).not.toContain("USt betr.");
   });
 
   it("erzeugt das PDF mit den Summen im Text, und ein Jahr ohne Daten hat keines", async () => {
@@ -407,12 +410,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const euer = await annual.euerYear(2025);
     expect(euer.figures.arbeitszimmer ?? 0).toBe(0);
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
-    expect(a.kopf.buchungen).toBe(0);
+    expect(a.kopf.zeilen).toBe(0);
     expect(a.kopf.zeitraum).toBeNull();
     expect(a.ohneZahlung).toHaveLength(1);
     expect(a.ohneZahlung[0]).toMatchObject({ belegId: "A", referenz: "AZ-1", datum: null, betrieblich: 33_340, netto: 33_340, steuer: 6_335 });
     expect(a.zusammenfassung).toEqual({ netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0, vorsteuerAbziehbar: 0 });
     expect(a.hinweise.some((h) => h.includes("Ohne Zahlung gebucht: A (AZ-1) über 333,40"))).toBe(true);
+    // Blatt und Anlage EÜR zählen denselben Zahlungstag: Der offene Beleg ist keine Differenz mehr (B1, #3538)
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
     // Das Tor des Abrufs ist die Datenlage und nicht die EÜR-Zahl
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2025)).toBe(true);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;

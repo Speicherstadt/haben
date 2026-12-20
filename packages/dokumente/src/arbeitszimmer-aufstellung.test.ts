@@ -98,7 +98,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.kopfLinks).toBe("Jahresaufstellung Arbeitszimmer 2026 / EÜR 2026");
     expect(d.standText).toBe("Stand 31.12.2026");
     expect(d.title).toBe("Häusliches Arbeitszimmer");
-    expect(d.objektzeile).toBe("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 / 4 Buchungen");
+    expect(d.objektzeile).toBe("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 / 4 Zeilen");
     expect(d.betrieblicherAnteil).toMatchObject({ titel: "BETRIEBLICHER ANTEIL NETTO", betrag: "653,40" });
     expect(d.betrieblicherAnteil?.flaechen).toEqual([
       "Arbeitszimmer 16,00 m² / Wohnung 48,00 m² · Flächenanteil 33,34 % · Februar bis März",
@@ -143,7 +143,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     const text = pdfText(pdf);
     const flach = text.replace(/\s+/g, " ");
     expect(text).toContain("Häusliches Arbeitszimmer");
-    expect(flach).toContain("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 / 4 Buchungen");
+    expect(flach).toContain("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 / 4 Zeilen");
     expect(flach).toContain("BETRIEBLICHER ANTEIL NETTO");
     expect(flach).toContain("Konto 4288 / Anlage EÜR E6003101");
     expect(flach).toContain("Jahresübersicht nach Kostenart");
@@ -172,7 +172,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
       /^Musterstadt \/ /,
     );
     const ohne = arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31");
-    expect(ohne.objektzeile).toBe("Februar bis Dezember 2026 / 4 Buchungen");
+    expect(ohne.objektzeile).toBe("Februar bis Dezember 2026 / 4 Zeilen");
     const text = pdfText(buildArbeitszimmerAufstellungPdf(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31"));
     expect(text).not.toContain("Beispielweg");
   });
@@ -193,7 +193,24 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
       "1 Buchung ohne Fläche",
     ]);
     expect(d.kontoZeile).toBe("Konto 4288 / Anlage EÜR E6003101");
+    // Die Zeilen tragen Umsatzsteuer, gebucht ist aber keine Vorsteuer: der Zusatz ist belegt
     expect(d.ustHinweis).toContain("Gebuchte Vorsteuer: 0,00 € (ohne Vorsteuerabzug gebucht)");
+  });
+
+  it("N1: behauptet ohne Umsatzsteuer auf den Zeilen keinen Verzicht und nennt die eine Zeile im Kopf", () => {
+    // 0 % Satz: Die Zeile trägt weder Umsatzsteuer noch Vorsteuer; „ohne Vorsteuerabzug gebucht“ wäre hier nicht belegt
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile({ netto: 10_000, steuer: 0, brutto: 10_000, betrieblich: 10_000, privat: 0 })],
+      ohneZahlung: [],
+      belege: [quelle()],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.objektzeile).toBe("Beispielweg 12, 12345 Musterstadt / Februar 2026 / 1 Zeile");
+    expect(d.ustHinweis).toBe("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Gebuchte Vorsteuer: 0,00 €.");
+    expect(d.ustHinweis).not.toContain("ohne Vorsteuerabzug");
   });
 
   it("zeigt bei gemischten Konten beide im Kopf", () => {
@@ -226,6 +243,8 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.halbjahre).toEqual([]);
     expect(d.kontoZeile).toBe("Anlage EÜR E6003101");
     expect(d.abzugsmethode).toContain("Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG");
+    // N1 (#3538): Ohne Zeilen gibt es die Spalte „USt betr.“ nicht, also auch keinen Hinweis darauf
+    expect(d.ustHinweis).toBe("");
 
     const text = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31"));
     expect(text).toContain("Jahrespauschale 2026, gebuchte Monate: 1, 2, 3, 4, 5, 6, 10, 11, 12");
@@ -235,7 +254,10 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(text).not.toContain("Januar bis Juni");
     expect(text).not.toContain("BETRIEBLICHER ANTEIL NETTO");
     expect(text).not.toContain("Jahresübersicht nach Kostenart");
-    expect(text).not.toContain("4 Buchungen");
+    expect(text).not.toContain("4 Zeilen");
+    // N1 (#3538): Ein Jahr nur mit Pauschale hat keine Spalte „USt betr.“ und keinen Vorsteuer-Hinweis
+    expect(text).not.toContain("USt betr.");
+    expect(text).not.toContain("Gebuchte Vorsteuer");
   });
 
   it("druckt ein leeres Halbjahr mit Hinweis und Summe 0,00", () => {

@@ -230,7 +230,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     // Der Beleg auf Ziel ist nicht bezahlt: seine zwei Zeilen stehen ohne Datum im Block „Ohne Zahlung“
-    expect(a.kopf.buchungen).toBe(0);
+    expect(a.kopf.zeilen).toBe(0);
     const zeilen = a.ohneZahlung;
     expect(zeilen).toHaveLength(2);
     // 19 %: Saldo 120,00 brutto sind 100,84 netto und 19,16 USt; davon 50 % privat (50,42 netto und 9,58 USt).

@@ -73,7 +73,7 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
   const betrag = (cents: number) => formatHundredths(cents);
   const anschrift = anschriftText(firma);
   const titel = "Häusliches Arbeitszimmer";
-  const hatZeilen = a.kopf.buchungen > 0;
+  const hatZeilen = a.kopf.zeilen > 0;
   // Abzugsmethode (#3523): eigener Satz, wenn vorhanden; sonst trägt der Leitsatz die Einordnung (beide gebucht, vor 2023)
   const abzugsmethode = a.hinweise.find((h) => h.startsWith("Gewählte Abzugsmethode")) ?? "";
   const kontoZeile =
@@ -82,17 +82,16 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       : a.konten.length > 1
         ? `Konten ${a.konten.join(", ")} / Anlage EÜR E6003101`
         : "Anlage EÜR E6003101";
-  const objektzeile = [
-    anschrift,
-    hatZeilen ? (a.kopf.zeitraum ?? "") : "",
-    hatZeilen ? `${a.kopf.buchungen} ${a.kopf.buchungen === 1 ? "Buchung" : "Buchungen"}` : "",
-  ]
+  const objektzeile = [anschrift, hatZeilen ? (a.kopf.zeitraum ?? "") : "", hatZeilen ? `${a.kopf.zeilen} ${a.kopf.zeilen === 1 ? "Zeile" : "Zeilen"}` : ""]
     .filter((t) => t !== "")
     .join(" / ");
   const vorsteuer = a.zusammenfassung.vorsteuerAbziehbar;
-  const ustHinweis =
-    vorsteuer === 0
-      ? "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Gebuchte Vorsteuer: 0,00 € (ohne Vorsteuerabzug gebucht)."
+  // Die Spalte „USt betr.“ gibt es nur mit Zeilen; ein Jahr nur mit Pauschale hat keine Tabelle und keinen Hinweis dazu (N1, #3538).
+  // Der Klammerzusatz behauptet einen Verzicht nur, wenn die Zeilen überhaupt Umsatzsteuer tragen und trotzdem keine Vorsteuer gebucht ist.
+  const ustHinweis = !hatZeilen
+    ? ""
+    : vorsteuer === 0
+      ? `Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Gebuchte Vorsteuer: 0,00 €${a.zusammenfassung.steuer === 0 ? "." : " (ohne Vorsteuerabzug gebucht)."}`
       : `Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Als Vorsteuer gebucht und abziehbar: ${betrag(vorsteuer)} € aus den Vorsteuerzeilen derselben Buchungen (nicht aus der USt-Spalte; bei einem Beleg mit Positionen außerhalb des Arbeitszimmers die ganze Vorsteuer des Belegs).`;
 
   const halbjahre = hatZeilen

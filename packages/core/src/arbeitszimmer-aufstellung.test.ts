@@ -101,7 +101,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     // Monatssumme der Juli-Zeile
     expect(a.halbjahre[1]!.monate[0]!.summe).toEqual({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, gesamt: 11_900 });
     // Kopf zählt die Zeilen des Jahres und nennt erste und letzte Zahlung
-    expect(a.kopf.buchungen).toBe(4);
+    expect(a.kopf.zeilen).toBe(4);
     expect(a.kopf.von).toBe("2026-02-10");
     expect(a.kopf.bis).toBe("2026-12-01");
     expect(a.kopf.zeitraum).toBe("Februar bis Dezember 2026");
@@ -133,7 +133,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(a.ohneZahlung[0]!.datum).toBeNull();
     expect(a.ohneZahlung[0]!.belegId).toBe("B");
     expect(a.zusammenfassung.netto).toBe(33_340);
-    expect(a.kopf.buchungen).toBe(1);
+    expect(a.kopf.zeilen).toBe(1);
     expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
       ["A", "MB-1"],
       ["B", "OFFEN-1"],
@@ -147,7 +147,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
       ohneZahlung: [zeile({ datum: null, betrieblich: 9_500, netto: 8_000, steuer: 1_520, brutto: 9_520, privat: 0 })],
       belege: [quelle({ id: "beleg-1" })],
     });
-    expect(a.kopf.buchungen).toBe(0);
+    expect(a.kopf.zeilen).toBe(0);
     expect(a.kopf.zeitraum).toBeNull();
     expect(a.zusammenfassung).toEqual({ netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0, vorsteuerAbziehbar: 0 });
     expect(a.ohneZahlung).toHaveLength(1);

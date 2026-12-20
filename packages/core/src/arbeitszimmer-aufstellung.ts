@@ -131,7 +131,8 @@ export interface ArbeitszimmerAufstellung {
   kopf: {
     jahr: number;
     titel: string;
-    buchungen: number;
+    /** Zeilen des Jahres auf den Halbjahren, je Buchungszeile eine (ein Beleg mit zwei Zahlungen zählt zwei); „Ohne Zahlung“ zählt nicht */
+    zeilen: number;
     von: string | null;
     bis: string | null;
     zeitraum: string | null;
@@ -474,7 +475,7 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
     kopf: {
       jahr,
       titel: `Jahresaufstellung Arbeitszimmer ${jahr}`,
-      buchungen: imJahr.length,
+      zeilen: imJahr.length,
       von,
       bis,
       zeitraum,

@@ -136,7 +136,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-01-08"), documentId: id, amount: -11_900 });
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
-    expect(a.kopf.buchungen).toBe(1);
+    expect(a.kopf.zeilen).toBe(1);
     expect(a.halbjahre[0]!.monate.map((m) => [m.name, m.zeilen.length])).toEqual([["Januar", 1]]);
     expect(zeilen(a)[0]).toMatchObject({ referenz: "AZ-1", datum: "2026-01-08", betrieblich: 10_000, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0 });
     expect(a.zusammenfassung).toEqual({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, gesamt: 11_900, vorsteuerAbziehbar: 1_900 });
@@ -145,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
 
     const vorjahr = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(vorjahr).not.toBeNull();
-    expect(vorjahr.kopf.buchungen).toBe(0);
+    expect(vorjahr.kopf.zeilen).toBe(0);
     expect(vorjahr.kopf.zeitraum).toBeNull();
     expect(vorjahr.halbjahre.every((h) => h.monate.length === 0)).toBe(true);
     expect(vorjahr.ohneZahlung).toHaveLength(1);
@@ -176,7 +176,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-03-04"), documentId: id, amount: -10_710 });
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
-    expect(a.kopf.buchungen).toBe(2);
+    expect(a.kopf.zeilen).toBe(2);
     expect(a.halbjahre[0]!.monate.map((m) => [m.name, m.zeilen.length])).toEqual([
       ["Februar", 1],
       ["März", 1],
@@ -200,7 +200,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
       "privat",
     );
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
-    expect(a.kopf.buchungen).toBe(1);
+    expect(a.kopf.zeilen).toBe(1);
     expect(a.halbjahre[0]!.monate.map((m) => m.name)).toEqual(["April"]);
     expect(zeilen(a)[0]).toMatchObject({ datum: "2026-04-02", betrieblich: 10_000, netto: 10_000, steuer: 1_900, privat: 0 });
     expect(a.ohneZahlung).toEqual([]);
@@ -214,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     await bank.settleDocuments(actor, { documentId: miete, counterDocumentId: gutschrift, amount: 11_900, date: "2026-05-05", note: "Verrechnung" });
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
-    expect(a.kopf.buchungen).toBe(1);
+    expect(a.kopf.zeilen).toBe(1);
     expect(a.halbjahre[0]!.monate.map((m) => m.name)).toEqual(["Mai"]);
     expect(zeilen(a)[0]).toMatchObject({ referenz: "AZ-1", datum: "2026-05-05", betrieblich: 10_000, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0 });
   }, 30_000);
@@ -229,7 +229,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     await bank.reverseAllocation(actor, allocation!.id, "2026-07-01");
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
-    expect(a.kopf.buchungen).toBe(2);
+    expect(a.kopf.zeilen).toBe(2);
     expect(a.halbjahre[0]!.monate.map((m) => m.name)).toEqual(["März"]);
     expect(a.halbjahre[1]!.monate.map((m) => m.name)).toEqual(["Juli"]);
     const rows = zeilen(a);
@@ -249,7 +249,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-03-15"), documentId: id, amount: -22_600 });
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
-    expect(a.kopf.buchungen).toBe(2);
+    expect(a.kopf.zeilen).toBe(2);
     const rows = zeilen(a);
     expect(rows).toHaveLength(2);
     expect(rows.map((z) => [z.datum, z.bezeichnung, z.netto, z.steuer, z.brutto, z.betrieblich])).toEqual([
@@ -265,11 +265,44 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
     expect(a).not.toBeNull();
-    expect(a.kopf.buchungen).toBe(0);
+    expect(a.kopf.zeilen).toBe(0);
     expect(a.kopf.zeitraum).toBeNull();
     expect(a.ohneZahlung).toHaveLength(1);
     expect(a.ohneZahlung[0]).toMatchObject({ referenz: "AZ-1", datum: null, netto: 10_000, steuer: 1_900, brutto: 11_900, betrieblich: 10_000 });
     expect(a.zusammenfassung).toEqual({ netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0, vorsteuerAbziehbar: 0 });
     expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2026)).toBe(true);
+  }, 30_000);
+
+  it("8. Abgleich-Hinweis: Ratenzahlung über die Jahresgrenze, die Anlage EÜR trägt einen Cent anders fort (#3538)", async () => {
+    // 20.000,00 € netto zu 0 %: Arbeitszimmer 3.333,33, Entnahme 16.666,67; zwei Raten zu je 10.000,00 € (halbe Belegsumme).
+    // Die Hälfte von 3.333,33 € sind 1.666,665 €: Dieses Blatt teilt die Rate des Jahres kumulativ ab Null und rundet 1.666,67 €,
+    // die Anlage EÜR rechnet über alle Raten des Belegs fort und führt im zweiten Jahr den Rest 1.666,66 €.
+    const id = await azBeleg("2025-11-10", [
+      { category: "arbeitszimmer", ownAccountId: null, taxRate: 0, net: 333_333, description: "Miete November", parentId: null },
+      { category: "privatentnahme", ownAccountId: null, taxRate: 0, net: 1_666_667, description: "", parentId: 1 },
+    ]);
+    await importRows([
+      ["01.12.25", "-10000,00"],
+      ["15.01.26", "-10000,00"],
+    ]);
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2025-12-01"), documentId: id, amount: -1_000_000 });
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-01-15"), documentId: id, amount: -1_000_000 });
+
+    const euer25 = await annual.euerYear(2025);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(euer25.figures.arbeitszimmer).toBe(166_667);
+    expect(zeilen(a).map((z) => [z.datum, z.betrieblich])).toEqual([["2025-12-01", 166_667]]);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
+
+    const euer26 = await annual.euerYear(2026);
+    const b = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
+    expect(euer26.figures.arbeitszimmer).toBe(166_666);
+    expect(zeilen(b).map((z) => [z.datum, z.betrieblich])).toEqual([["2026-01-15", 166_667]]);
+    const hinweis = b.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"));
+    expect(hinweis).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 1.666,67\u00a0€, die Zeile E6003101 ohne Jahrespauschale 1.666,66\u00a0€. " +
+        "Die Differenz ist ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. " +
+        "Beide Werte stammen aus demselben EÜR-Lauf.",
+    ]);
   }, 30_000);
 });
