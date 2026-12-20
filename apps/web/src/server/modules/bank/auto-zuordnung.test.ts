@@ -1,7 +1,9 @@
+import { type EbTransaction, enableBankingBatch, enableBankingStatement, entryReferenceOf } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import type { BankError } from "./bank-error.ts";
 
 /*
  * Eindeutige Zahlungseingänge ohne Klick zuordnen: Einstellung je Bankkonto, aus, solange niemand sie einschaltet.
@@ -540,6 +542,47 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(await zuordnungen()).toEqual([]);
     const [rechnungJetzt] = await sql<{ status: string }[]>`select status from invoices where id = ${r.id}`;
     expect(rechnungJetzt!.status).toBe("final");
+  });
+
+  it("ein Umsatz aus dem eigenen Abruf von Haben, den eine Person nach einem Konflikt als weiteren übernimmt, bucht die Automatik", async () => {
+    // Gegenstück: Nur eine Klärung an einer externen Quelle hält die Automatik an, nicht eine am Abruf von Haben
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto();
+    const { db } = await import("../../db/index.ts");
+    const abruf = async (fetchId: string, amount: string, purpose: string) => {
+      const transactions: EbTransaction[] = [
+        {
+          entry_reference: "ER-1",
+          transaction_amount: { currency: "EUR", amount },
+          credit_debit_indicator: "CRDT",
+          status: "BOOK",
+          booking_date: "2026-10-06",
+          debtor: { name: "Nordwerk Software GmbH" },
+          remittance_information: [purpose],
+        },
+      ];
+      const fenster = { transactions, balances: [], dateFrom: "2026-10-02", dateTo: "2026-10-06" };
+      const input = {
+        batch: enableBankingBatch({ externalAccountId: "hash-1", ...fenster, fetchedAt: "2026-10-07T08:00:00+02:00", fetchId }),
+        binding: { provider: "enablebanking", externalAccountId: "hash-1", accountKind: "bank" as const },
+        statement: enableBankingStatement({ account: { uid: "u", account_id: { iban: KONTO_IBAN }, name: "Girokonto" }, ...fenster }),
+        eventOf: entryReferenceOf(transactions),
+        source: { filename: `Abruf ${fetchId}`, sha256: fetchId.padEnd(64, "0") },
+      };
+      try {
+        await db.transaction((t) => bank.storeBatch(t, input, kontoId));
+      } catch (error) {
+        await db.transaction((t) => bank.recordRefusedBatch(t, kontoId, input, error as BankError));
+      }
+    };
+    await abruf("abruf-1", "1.00", "Spende");
+    await abruf("abruf-2", "595.00", `Rechnung ${r.number}`);
+    const [offen] = await bank.openConflicts();
+    await bank.resolveConflict(actor, { conflictId: offen!.id, decision: "add" });
+    await auto.automatischZuordnen({ einmalMelden: true });
+    expect(await zuordnungen()).toEqual([{ purpose: `Rechnung ${r.number}`, kind: "invoice", amount: 595_00, invoice_id: r.id }]);
   });
 
   it("ein Fehler der Automatik lässt den Import nicht scheitern", async () => {
