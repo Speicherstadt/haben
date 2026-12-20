@@ -349,6 +349,20 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
   });
 
+  it("Beleg Photovoltaik und ohne KOST1, privat bezahlt: zwei Betriebe (ohne KOST1 ist der Rückfall-Betrieb), die Einlage bleibt dort", async () => {
+    await reset("SKR03", "ist");
+    await beleg("2025-05-10", [
+      ["PV", 10_000],
+      [null, 10_000],
+    ]);
+    const { je } = await pruefeInvariante(2025);
+    expect(betrag(je.get(betriebe.PV)!.euer, "ausgabe:software")).toBe(10_000);
+    expect(betrag(je.get(betriebe.BER)!.euer, "ausgabe:software")).toBe(10_000);
+    // Plan 3.5: „Ohne KOST1 … Rückfall-Betrieb“; die übrigen Zeilen gehören also zu zwei Betrieben
+    expect((await annual.euerYear(2025, betriebe.PV)).figures.einlagen ?? 0).toBe(0);
+    expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen).toBe(23_800);
+  });
+
   it("Kfz mit KOST1 Photovoltaik: AfA und Privatnutzung stehen bei Photovoltaik, nicht beim Rückfall-Betrieb", async () => {
     await reset("SKR03", "ist");
     await assets.createAsset(actor, { ...kfz, kost1Id: kost.PV } as never);
