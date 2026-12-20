@@ -250,7 +250,7 @@ export async function iabBetriebAendern(actor: string, iabId: string, betriebId:
     const betrieb = pruefeBetrieb(betriebe, betriebId);
     const row = (await iabBestand(tx)).find((entry) => entry.id === iabId);
     if (!row) throw new IabError("Der IAB wurde nicht gefunden.");
-    if (row.betriebId === betrieb) return;
+    if (betriebVon(betriebe, row.betriebId) === betrieb) return;
     const [zugeordnet] = await tx.select({ assetId: zuordnung.assetId }).from(zuordnung).where(eq(zuordnung.iabId, iabId)).limit(1);
     if (zugeordnet) throw new IabError("Der IAB ist einer Anlage zugeordnet. Nimm die Zuordnung zuerst zurück.");
     const neu = row.art === "neu";
