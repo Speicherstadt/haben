@@ -74,7 +74,8 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | `partially_paid` bzw. mehrere Zahlungszeilen | `partlyPaid`, offener Rest = \|Brutto\| − Summe \|Zahlungen\| |
 | Beleg `canceled` oder `deleted`, Rechnung „Storniert“ | Beleg `voided`, Zahlungsstand `cancelled`, nichts offen; Zahlung und Stornozeile bleiben am Beleg sichtbar. Unter „Offene Posten übernehmen“ steht er gesperrt mit „Original storniert“, auch ohne Zahlungszeilen und auch, wenn 0.18.0 ihn als offen importiert hat: [nichts zu tun](umzug.md#was-nicht-übernommen-wird). Ist er nach dem Stichtag ausgestellt, steht dort stattdessen „nach dem Stichtag ausgestellt“; auch dann ist nichts zu tun |
 | `Typ` „Stornorechnung“ | Wie das stornierte Original `voided` mit Zahlungsstand `cancelled`: Im [Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr) zählen beide nicht, die Einnahmen stimmen auch, wenn Original und Stornorechnung in verschiedenen Jahres-ZIPs liegen. Die Belegliste zeigt beide. Eine Gutschrift mit anderem `Typ` zählt weiter |
-| Privatanteil, Herkunftsort, Kategorie | Rohdaten / Bemerkung; **keine** Privatanteil-Buchung |
+| Privatanteil, Herkunftsort | Rohdaten / Bemerkung; **keine** Privatanteil-Buchung |
+| Kategorie | Bemerkung und Einordnung, siehe [Belege, die keine Ausgabe sind](#belege-die-keine-ausgabe-sind) |
 
 ### Belege, die keine Ausgabe sind
 
@@ -82,18 +83,21 @@ Papierkram führt unter den Belegen auch Erlöse ohne Rechnung, Zahlungen an das
 
 | Kategorie nennt | Beispiele | In Haben |
 | --- | --- | --- |
-| Erlös, Einnahme, Ertrag | „Provisionserlöse“, „Zinsen und ähnliche Erträge“, „Sonstige Einnahme (Erlöse)“ | Einnahme (`salesinvoice`); mit negativem Betrag deren Gutschrift (`salescreditnote`) |
-| Umsatzsteuer | „Umsatzsteuervorauszahlungen“, „Umsatzsteuer Erstattung frühere Jahre“ | Weder Einnahme noch Ausgabe: Umsatzsteuer an das Finanzamt |
+| Erlös, Einnahme, Ertrag | „Provisionserlöse“, „Zinsen und ähnliche Erträge“, „Sonstige Einnahme (Erlöse)“ | Positiver Betrag: Einnahme (`salesinvoice`) |
+| Umsatzsteuer mit Vorauszahlung, Erstattung, Nachzahlung, Guthaben oder Vorjahr | „Umsatzsteuervorauszahlungen“, „Umsatzsteuer Erstattung frühere Jahre“ | Weder Einnahme noch Ausgabe: Umsatzsteuer an das Finanzamt |
 | Privat, Einkommen-, Kirchen-, Zinsabschlag-, Kapitalertragsteuer | „Privatentnahmen allgemein“, „Privateinlagen“, „Zinsabschlagsteuer“ | Weder Einnahme noch Ausgabe: Privat (GmbH und UG: Gesellschafter) |
 | Geldtransit, Darlehen, Tilgung | „Geldtransit“ | Weder Einnahme noch Ausgabe |
-| Gewerbe- oder Körperschaftsteuer | „Gewerbesteuer Nachzahlung oder Erstattung“ | Einzelunternehmen: Ausgabe, die Erstattung mindert sie; GmbH und UG: Steuern vom Einkommen, weder Einnahme noch Ausgabe |
+| Gewerbe- oder Körperschaftsteuer | „Gewerbesteuer Nachzahlung oder Erstattung“ | Einzelunternehmen: zählt im Abgleich als Ausgabe, die Erstattung mindert sie; unter „Offene Posten übernehmen“ gesperrt, weil sie keine Betriebsausgabe ist. GmbH und UG: Steuern vom Einkommen, weder Einnahme noch Ausgabe |
 | Alles andere | „Wareneingang“, „Telefon“ | Ausgabe; mit positivem Betrag Gutschrift eines Lieferanten |
 
-- Kosten bleiben Ausgabe, auch wenn der Name Zinsen, ein Darlehen oder Privates nennt („Zinsaufwendungen für Darlehen“), ebenso Vorsteuer und Lohnsteuer.
+- Kosten bleiben Ausgabe, auch wenn der Name Zinsen, ein Darlehen oder Privates nennt („Zinsaufwendungen für Darlehen“), ebenso Vorsteuer, Lohnsteuer, Einfuhrumsatzsteuer, die Steuer nach § 13b UStG und Säumniszuschläge oder Zinsen zur Umsatzsteuer.
+- Ein Beleg mit negativem Betrag bleibt Ausgabe, auch mit einer Erlös-Kategorie: Der Name allein bringt keine Ausgabe auf die Einnahme-Seite.
+- „Erlöse 19 % Umsatzsteuer“ und „Umsatzsteuerfreie Erlöse“ sind Erlöse; „Steuern vom Einkommen und Ertrag“ ist keiner.
+- Bei Ist-Versteuerung zählt eine Einnahme in der Umsatzsteuer je Monat erst mit ihrer Zahlungszeile aus `Zahlungseingaenge.csv`. Ein Beleg mit Status `paid` ohne solche Zeile fehlt dort.
 - Stehen mehrere Kategorien an einem Beleg, gilt eine Einordnung nur, wenn jede Kategorie sie ergibt. Der Export nennt keinen Betrag je Kategorie.
 - Ein Beleg mit Umsatzsteuer bleibt Einnahme bzw. Ausgabe, auch mit einer privaten Kategorie.
-- Was weder Einnahme noch Ausgabe ist, steht im [Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr) getrennt mit Zufluss und Abfluss und unter „Offene Posten übernehmen“ gesperrt mit dem Hinweis, wie die Zahlung im Bankabgleich zuzuordnen ist. Das gilt auch für Belege, die eine frühere Version importiert hat.
-- Der Testlauf nennt die Kategorien der Belege mit positivem Betrag, die Gutschrift eines Lieferanten bleiben. Ist ein Erlös darunter, etwa unter einer selbst benannten Kategorie, zählt er in Haben als negative Ausgabe: Der Gewinn stimmt, Einnahmen und Ausgaben sind um den Betrag zu niedrig.
+- Was weder Einnahme noch Ausgabe ist, steht im [Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr) getrennt mit Zufluss und Abfluss und unter „Offene Posten übernehmen“ gesperrt mit dem Hinweis, wie die Zahlung im Bankabgleich zuzuordnen ist. Das gilt auch für Belege, die eine frühere Version importiert hat; eine Erstattung steht bei ihnen als negativer Abfluss statt als Zufluss.
+- Der Testlauf nennt bis zu fünf Kategorien der Belege mit positivem Betrag, die Gutschrift eines Lieferanten bleiben. Ist ein Erlös darunter, etwa unter einer selbst benannten Kategorie, zählt er in Haben als negative Ausgabe: Der Gewinn stimmt, Einnahmen und Ausgaben sind um den Betrag zu niedrig.
 - Belege mit Erlös-Kategorie, die eine Version bis 0.19.1 importiert hat, bleiben Gutschrift eines Lieferanten: Ein erneuter Upload ändert vorhandene Belege nicht.
 
 Prüfe bei ausländischen Steuersätzen den Originalbeleg. Bei 1,37 € netto und 0,27 € USt. erkennt Haben wegen der Toleranz von einem Cent 19 %. Tatsächlich könnten es 20 % sein.
