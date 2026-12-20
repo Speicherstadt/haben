@@ -85,8 +85,9 @@ export async function startPapierkramImport(
     signal: controller.signal,
     fetch: options.fetch,
     belegeAbJahr: options.belegeAbJahr,
-    onRemainingQuota(quota) {
+    async onRemainingQuota(quota) {
       abruf.remainingQuota = quota;
+      await saveProgress(actor, id, progress);
     },
   });
   await refreshImportRuns();
@@ -103,16 +104,11 @@ export async function startPapierkramImport(
     .then(() => finish(id, progress, "fertig", null))
     .catch((error: unknown) => {
       if (controller.signal.aborted) return finish(id, progress, "abgebrochen", "Abgebrochen.");
-      if (error instanceof PapierkramApiError && error.status === 429) abruf.remainingQuota = error.remainingQuota;
+      const quotaError = error instanceof PapierkramApiError && error.status === 429 ? error : undefined;
+      if (quotaError) abruf.remainingQuota = quotaError.remainingQuota;
       const message = errorMessage(error);
-      return finish(
-        id,
-        progress,
-        "fehler",
-        abruf.remainingQuota !== undefined && error instanceof PapierkramApiError && error.status === 429
-          ? `${message} API-Restkontingent: ${abruf.remainingQuota}.`
-          : message,
-      );
+      const remaining = quotaError?.remainingQuota;
+      return finish(id, progress, "fehler", remaining === undefined ? message : `${message} API-Restkontingent: ${remaining}.`);
     })
     .catch((error: unknown) => console.error("Papierkram-Abruf: Abschluss nicht gespeichert", error))
     .finally(() => running.delete(id));
@@ -128,6 +124,10 @@ export function cancelPapierkramImport(id: string): boolean {
   return true;
 }
 
+async function saveProgress(actor: string, id: string, progress: LexofficeImportProgress) {
+  await withActor(actor, (tx) => tx.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, id)));
+}
+
 async function runPapierkramImport(
   actor: string,
   id: string,
@@ -140,7 +140,7 @@ async function runPapierkramImport(
   let lastSave = 0;
   const save = async (force = false) => {
     if (!force && Date.now() - lastSave < 1000) return;
-    await withActor(actor, (tx) => tx.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, id)));
+    await saveProgress(actor, id, progress);
     lastSave = Date.now();
   };
   for await (const raw of client.list("companies")) {

@@ -136,9 +136,11 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Umzug: Zugang, Kontakte und Rechnu
     const allowed = deferred();
     const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
       const path = new URL(String(input)).pathname;
-      if (path === "/api/v1/income/invoices") {
+      if (path === "/api/v1/contact/companies/11/persons") {
         requested.resolve();
         await allowed.promise;
+      }
+      if (path === "/api/v1/income/invoices/41/pdf") {
         return new Response(null, { status: 429, headers: { "X-Remaining-Quota": "0" } });
       }
       const response = await apiFetch(input, init);
@@ -151,7 +153,7 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Umzug: Zugang, Kontakte und Rechnu
       await Promise.race([
         requested.promise,
         job.then(() => {
-          throw new Error("Rechnungsliste wurde nicht abgerufen");
+          throw new Error("Ansprechpartner wurden nicht abgerufen");
         }),
       ]);
       expect(await papierkram.latestPapierkramImport()).toMatchObject({ status: "laeuft", progress: { papierkramAbruf: { remainingQuota: 12 } } });

@@ -35,7 +35,7 @@ interface PapierkramClientOptions {
   sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
   belegeAbJahr?: number;
-  onRemainingQuota?: (quota: number) => void;
+  onRemainingQuota?: (quota: number) => void | Promise<void>;
 }
 
 export class PapierkramApiError extends Error {
@@ -93,6 +93,7 @@ async function pdfBytes(response: Response, id: number, path: string): Promise<U
   return bytes;
 }
 
+/** X-Remaining-Quota und 429 sind in info.description der oben verlinkten OpenAPI beschrieben. */
 function remainingQuota(headers: Headers): number | undefined {
   const raw = headers.get("x-remaining-quota");
   if (raw === null || !/^\d+$/.test(raw)) return undefined;
@@ -107,7 +108,7 @@ function firstResponseQuota(onQuota: PapierkramClientOptions["onRemainingQuota"]
     if (responseSeen) return;
     responseSeen = true;
     const quota = remainingQuota(headers);
-    if (quota !== undefined) onQuota?.(quota);
+    if (quota !== undefined) return onQuota?.(quota);
   };
 }
 
@@ -143,7 +144,7 @@ export function createPapierkramClient(options: PapierkramClientOptions) {
         await sleep(backoff(attempt));
         continue;
       }
-      reportFirstQuota(response.headers);
+      await reportFirstQuota(response.headers);
       if (response.ok) return response;
       await response.body?.cancel();
       const retryAfter = response.headers.get("retry-after");
@@ -211,6 +212,7 @@ export function createPapierkramClient(options: PapierkramClientOptions) {
       return parsed.data;
     },
     list(resource: Resource) {
+      // Die OpenAPI definiert den Belegdatumsfilter nur für GET /income/invoices und GET /expense/vouchers.
       const filters = belegeAb !== undefined && (resource === "invoices" || resource === "vouchers") ? { document_date_range_start: belegeAb } : undefined;
       return listPages(resources[resource], filters);
     },
