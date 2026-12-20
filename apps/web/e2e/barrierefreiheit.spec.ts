@@ -1252,3 +1252,16 @@ test("Import: Umzug als eigene Seite, Schritt in der Adresse, API-Fragen führen
     await expect(frage).toBeVisible();
   }
 });
+
+test("Import: Ein Schritt hinter der API-Frage aus der Adresse springt nicht beim Antworten (WCAG 3.2.2)", async ({ page }) => {
+  // Die Antwort steht nur im Zustand der Seite: Nach Neu laden ist „Verbindung“ noch nicht freigeschaltet
+  await open(page, "/einstellungen/umzug?quelle=lexoffice&schritt=verbindung");
+  const frage = page.getByRole("region", { name: "Zugang zu Lexware Office", exact: true });
+  await expect(frage).toBeVisible();
+  await expect(page).toHaveURL(/schritt=zugang/);
+  await frage.getByRole("radio").first().check();
+  // Erst „Weiter“ führt zum nächsten Schritt, nicht schon die Wahl
+  await expect(frage).toBeVisible();
+  await page.getByRole("button", { name: "Weiter: Verbindung zu Lexware Office", exact: true }).click();
+  await expect(page).toHaveURL(/schritt=verbindung/);
+});

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "../Icon.tsx";
 import { Anfangsbestaende } from "./Anfangsbestaende.tsx";
 import { ArchiveUpload } from "./ArchiveUpload.tsx";
@@ -51,7 +51,7 @@ export function Migration({
   data: MigrationData;
   source: Source;
   schritt: string | undefined;
-  onSchritt: (schritt: string) => void;
+  onSchritt: (schritt: string, ersetzen?: boolean) => void;
 }) {
   const config = ALL_SOURCES[source];
   // Das Anlagenverzeichnis liefert nur die API von sevDesk
@@ -118,15 +118,19 @@ function UmzugSchrittfolge({
 }: {
   schritte: Schritt[];
   aktuell: string | undefined;
-  onSchritt: (schritt: string) => void;
+  onSchritt: (schritt: string, ersetzen?: boolean) => void;
   frageOffen: boolean;
   children: ReactNode;
 }) {
   // Über den Schlüssel, nicht die Stelle: Die Antwort auf die API-Frage ändert die Schritte danach, nicht den aktuellen
-  const index = Math.max(
-    0,
-    schritte.findIndex((s) => s.key === aktuell),
-  );
+  const gefunden = schritte.findIndex((s) => s.key === aktuell);
+  const index = Math.max(0, gefunden);
+  const erster = schritte[0]!.key;
+  // Ein Schritt aus der Adresse, den die Antwort auf die API-Frage erst freischaltet (nach Neu laden), wird zum ersten;
+  // sonst sprünge schon die Wahl im Optionsfeld dorthin statt erst „Weiter“ (WCAG 3.2.2)
+  useEffect(() => {
+    if (aktuell !== undefined && gefunden === -1) onSchritt(erster, true);
+  }, [aktuell, gefunden, erster, onSchritt]);
   const schritt = schritte[index]!;
   const zurueck = schritte[index - 1];
   const weiter = schritte[index + 1];

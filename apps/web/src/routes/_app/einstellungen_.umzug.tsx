@@ -54,7 +54,7 @@ function UmzugSeite() {
         data={data}
         source={source}
         schritt={search.schritt}
-        onSchritt={(schritt) => void navigate({ search: (prev) => ({ ...prev, schritt }), resetScroll: false })}
+        onSchritt={(schritt, ersetzen) => void navigate({ search: (prev) => ({ ...prev, schritt }), resetScroll: false, replace: ersetzen })}
       />
     </>
   );
