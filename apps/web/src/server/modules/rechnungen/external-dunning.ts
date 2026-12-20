@@ -91,6 +91,7 @@ async function mitSperrPlatz<T>(work: () => Promise<T>): Promise<T> {
 const sendOnce = (actor: string, dunningId: string): Promise<Versand> => mitSperrPlatz(() => sendLocked(actor, dunningId));
 
 async function sendLocked(actor: string, dunningId: string): Promise<Versand> {
+  // let: Der Versand beginnt in der Transaktion; scheitert sie danach, zählt sein Ergebnis im catch (wie underSendLock)
   let arbeit: Promise<Versand> | undefined;
   try {
     return await db.transaction(async (tx) => {
