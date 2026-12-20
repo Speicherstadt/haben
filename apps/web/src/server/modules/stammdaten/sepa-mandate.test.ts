@@ -118,7 +118,11 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Lastschriftmandate am Kontakt (Postgres,
     const id = await mandates.createMandate(actor, contactId, input(), "2026-11-09");
     const error: unknown = await mandates.createMandate(actor, contactId, input(), "2026-11-09").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(mandates.MandateReferenceError);
-    expect(error).toMatchObject({ existingId: id, existingContactId: contactId, message: "Die Mandatsreferenz KD-1042-01 gibt es schon (Nordwerk Software GmbH)." });
+    expect(error).toMatchObject({
+      existingId: id,
+      existingContactId: contactId,
+      message: "Die Mandatsreferenz KD-1042-01 gibt es schon (Nordwerk Software GmbH).",
+    });
     const [vorhanden] = await mandates.listMandates(contactId, "2026-11-09");
     expect(mandates.sameMandate(vorhanden!, input())).toBe(true);
     // Verglichen wird wie gespeichert: IBAN ohne Leerzeichen, BIC in Großbuchstaben, Text ohne Leerzeichen am Rand

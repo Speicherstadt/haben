@@ -216,7 +216,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/…/mandate (Postgres, #2637
     const widerruf = { revokedOn: `${year - 1}-09-30`, reason: "Bankwechsel" };
     const revoked = await call(t, "POST", `/mandate/${id}/widerruf`, widerruf);
     expect(revoked.status).toBe(200);
-    expect(revoked.json).toMatchObject({ id, widerrufen: true, revocation: widerruf, status: { valid: false, reason: "widerrufen", since: widerruf.revokedOn } });
+    expect(revoked.json).toMatchObject({
+      id,
+      widerrufen: true,
+      revocation: widerruf,
+      status: { valid: false, reason: "widerrufen", since: widerruf.revokedOn },
+    });
     const again = await call(t, "POST", `/mandate/${id}/widerruf`, widerruf);
     expect(again.status).toBe(200);
     expect(again.json).toMatchObject({ id, widerrufen: false, revocation: widerruf });

@@ -16,7 +16,7 @@ const DOCS = "https://haben.app/api.html";
 const REF = (id: string) => `#/components/schemas/${id}`;
 
 const DESCRIPTION = [
-  "Allgemeine Schnittstelle von Haben für eigene Werkzeuge und Automationen. Sie liest und schreibt Kontakte,",
+  "Allgemeine Schnittstelle von Haben für eigene Werkzeuge und Automationen. Sie liest und schreibt Kontakte, Lastschriftmandate,",
   "Rechnungs-, Angebots- und Lieferscheinentwürfe und Katalogartikel und legt Auftragsbestätigungen an. Eingangsbelege landen in Haben",
   "als „Zu prüfen“. Sie bucht nichts, mit einer Ausnahme: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
   "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch.",
@@ -127,6 +127,10 @@ function buildDocument() {
     servers: [{ url: "/api/v1" }],
     tags: [
       { name: "Kontakte", description: "Kunden; versioniert, nicht löschbar" },
+      {
+        name: "Lastschriftmandate",
+        description: "SEPA-Lastschriftmandate der Kunden mit Status am Stichtag lesen, anlegen und widerrufen; ändern und löschen lassen sie sich nicht",
+      },
       {
         name: "Rechnungen",
         description:
