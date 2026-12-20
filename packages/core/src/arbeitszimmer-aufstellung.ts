@@ -222,8 +222,13 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
   const imJahrRoh = alle.filter((z) => z.datum !== null && jahrVon(z.datum) === jahr);
   const ausserhalbRoh = alle.filter((z) => z.datum !== null && jahrVon(z.datum) !== jahr);
   const ohneZahlungRoh = alle.filter((z) => z.datum === null);
-  // Belegverzeichnis über alle Zeilen, die auf das Blatt kommen; Eingabereihenfolge stabil nach Datum
-  const sortiert = [...alle].sort((a, b) => (a.datum ?? "").localeCompare(b.datum ?? ""));
+  // Belegverzeichnis über alle Zeilen, die auf das Blatt kommen; datierte Zeilen nach Datum vor undatierten („Ohne Zahlung“)
+  const sortiert = [...alle].sort((a, b) => {
+    if (a.datum === null && b.datum === null) return 0;
+    if (a.datum === null) return 1;
+    if (b.datum === null) return -1;
+    return a.datum.localeCompare(b.datum);
+  });
   const { belege, vonQuelle } = verzeichnis(
     eingabe.belege,
     sortiert.map((z, index) => ({ quelle: z.beleg, datum: z.datum, index })),
