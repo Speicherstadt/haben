@@ -121,6 +121,9 @@ export function createPapierkramClient(options: PapierkramClientOptions) {
   const fetchFn = options.fetch ?? globalThis.fetch;
   const signal = options.signal;
   const reportFirstQuota = firstResponseQuota(options.onRemainingQuota);
+  if (options.belegeAbJahr !== undefined && (!Number.isInteger(options.belegeAbJahr) || options.belegeAbJahr < 1000 || options.belegeAbJahr > 9999)) {
+    throw new Error("Papierkram-Startjahr muss ein vierstelliges Jahr sein.");
+  }
   const belegeAb = options.belegeAbJahr === undefined ? undefined : kalenderjahrZeitraum(options.belegeAbJahr).von;
   const sleep = options.sleep ?? ((ms: number) => sleepFor(ms, undefined, { signal }));
 
