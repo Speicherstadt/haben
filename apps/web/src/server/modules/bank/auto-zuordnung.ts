@@ -60,17 +60,24 @@ async function kontenMitAutomatik(): Promise<string[]> {
 /**
  * Umsätze dieser Konten aus einer externen Quelle der REST-API (externe-quellen.ts). Das Recht `bank:importieren` liefert
  * nur und bucht nichts; bucht die Automatik solche Umsätze, setzte jedes Token mit Nummer und Betrag einer Rechnung sie
- * auf bezahlt. Die eigenen Abrufe von Haben (`INTERNAL_PROVIDERS`) zählen nicht dazu.
+ * auf bezahlt. Dazu zählt ein Umsatz, den eine Person nach einem Konflikt als weiteren übernommen hat (import-konflikt.ts):
+ * Die Klärung legt ihn an, bestätigt aber keine Zuordnung. Die eigenen Abrufe von Haben (`INTERNAL_PROVIDERS`) zählen nicht dazu.
  */
 async function ausExternerQuelle(kontoIds: readonly string[]): Promise<Set<string>> {
   const m = schema.importMovements;
   const q = schema.importSources;
-  const rows = await db
-    .selectDistinct({ id: m.transactionId })
-    .from(m)
-    .innerJoin(q, eq(q.id, m.sourceId))
-    .where(and(inArray(q.bankAccountId, [...kontoIds]), notInArray(q.provider, [...INTERNAL_PROVIDERS])));
-  return new Set(rows.map((row) => row.id));
+  const extern = and(inArray(q.bankAccountId, [...kontoIds]), notInArray(q.provider, [...INTERNAL_PROVIDERS]));
+  const [geliefert, uebernommen] = await Promise.all([
+    db.selectDistinct({ id: m.transactionId }).from(m).innerJoin(q, eq(q.id, m.sourceId)).where(extern),
+    db
+      .selectDistinct({ id: schema.importResolutions.transactionId })
+      .from(schema.importResolutions)
+      .innerJoin(schema.importConflicts, eq(schema.importConflicts.id, schema.importResolutions.conflictId))
+      .innerJoin(m, eq(m.id, schema.importConflicts.movementId))
+      .innerJoin(q, eq(q.id, m.sourceId))
+      .where(extern),
+  ]);
+  return new Set([...geliefert, ...uebernommen].flatMap((row) => (row.id ? [row.id] : [])));
 }
 
 /**
