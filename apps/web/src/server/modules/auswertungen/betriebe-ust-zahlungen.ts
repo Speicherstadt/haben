@@ -34,7 +34,7 @@ import { euerForYear } from "./reports.ts";
  *
  * Ein Konto ist der Zeitraum einer Voranmeldung (a), die Sondervorauszahlung eines Jahres (b) oder der Abschluss eines Jahres (c). Das
  * Jahr in der EÜR bestimmt der Buchungstag im Journal mit der Verschiebung der Vorauszahlungen im Januar (euerVerschiebung). Zahlungen
- * ohne Konto (ohne Bezug und ohne genauen Treffer) trägt der Rückfall-Betrieb ganz, was keine Zuordnung erklärt (übernommene Buchungen)
+ * ohne Konto (ohne Bezug und ohne genauen Treffer) trägt der Rückfall-Betrieb ganz, solange keine Abgabe sie festhält, was keine Zuordnung erklärt (übernommene Buchungen)
  * als Rest gegen die gemeinsame EÜR.
  * Stufe 3 liest die Zeilen der erstatteten und gezahlten Umsatzsteuer (euerUstZeilen) je Betrieb von hier, nicht aus den
  * Kostenanteilen. Die Zeilen der Zinsen (57) und Zuschläge (61) brauchen je Betrieb dieselbe Aufteilung, weil der Aufteilungssatz
@@ -299,8 +299,14 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
   for (const jahr of new Set(imJahr.flatMap((z) => (z.konto ? [z.konto.jahr] : [])))) {
     for (const [id, a] of await anteileDesJahres(r, alle, jahr)) anteile.set(id, a);
   }
-  // Ohne Konto trägt der Rückfall-Betrieb die ganze Zahlung; auch eine Aufhebung im Folgejahr findet so den Anteil ihres Originals
-  for (const z of alle) if (!anteile.has(z.id)) anteile.set(z.id, new Map([[rueckfall, z.z]]));
+  // Ohne Konto trägt der Rückfall-Betrieb die ganze Zahlung; eine feste Aufteilung gilt auch hier, denn ob eine Zahlung ein Konto hat,
+  // hängt am heutigen Stand der Posten. Auch eine Aufhebung im Folgejahr findet so den Anteil ihres Originals
+  const ohneKonto = ereignisse(
+    alle.filter((z) => !anteile.has(z.id)),
+    () => 0,
+    () => new Map(),
+  );
+  for (const [id, a] of ustZahlungAnteile(ohneKonto, rueckfall)) anteile.set(id, a);
 
   const zeilen = ustZeilenJeBetrieb(imJahr, anteile);
   const euer = await euerForYear(year, q);
