@@ -61,8 +61,8 @@ export interface InstanzStand {
   ablage: { origin: string; since: Date } | null;
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
-  /** autoZuordnung: eindeutige Zahlungseingänge bucht Haben an diesem Konto ohne Klick */
-  bankkonten: { name: string; purpose: string; autoZuordnung: boolean }[];
+  /** autoAllocationEnabled: eindeutige Zahlungseingänge bucht Haben an diesem Konto ohne Klick */
+  bankkonten: { name: string; purpose: string; autoAllocationEnabled: boolean }[];
   /** Kassenbuch (#3363), null ohne Zeilen; uebernommen: mit Zeilen aus einem Umzug, deren Erfassung der Tag der Übernahme ist */
   kasse: { uebernommen: boolean } | null;
   bankabruf: { aspspName: string; status: string; validUntil: Date | null; lastSyncAt: Date | null }[];
@@ -155,7 +155,11 @@ async function voranmeldungenGesendet(): Promise<number> {
 
 async function bankkonten() {
   const a = schema.bankAccounts;
-  return db.select({ name: a.name, purpose: a.purpose, autoZuordnung: a.autoZuordnung }).from(a).where(isNull(a.excludedAt)).orderBy(a.createdAt);
+  return db
+    .select({ name: a.name, purpose: a.purpose, autoAllocationEnabled: a.autoAllocationEnabled })
+    .from(a)
+    .where(isNull(a.excludedAt))
+    .orderBy(a.createdAt);
 }
 
 async function kasse(): Promise<InstanzStand["kasse"]> {

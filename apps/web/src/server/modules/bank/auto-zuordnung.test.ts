@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
   async function konto(ein = true) {
     await bank.importStatement(actor, dkbCsv([["01.10.26", "Niemand", "Kontoführung", "-1,00"]]), null);
     const [row] = await sql<{ id: string; name: string }[]>`select id, name from bank_accounts where iban = ${KONTO_IBAN}`;
-    if (ein) await bank.updateAccount(actor, { id: row!.id, name: row!.name, autoZuordnung: true });
+    if (ein) await bank.updateAccount(actor, { id: row!.id, name: row!.name, autoAllocationEnabled: true });
     return row!.id;
   }
 
@@ -234,7 +234,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
     expect(await zuordnungen()).toEqual([]);
     const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
-    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoZuordnung: true });
+    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoAllocationEnabled: true });
     expect(await auto.automatischZuordnen()).toEqual({ gebucht: 1, fehler: [] });
     expect(await zuordnungen()).toMatchObject([{ kind: "invoice", amount: 595_00, invoice_id: r.id }]);
     expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
@@ -247,7 +247,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     const kontoId = await konto(false);
     await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
     const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
-    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoZuordnung: true });
+    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoAllocationEnabled: true });
     const laeufe = await Promise.all([auto.automatischZuordnen(), auto.automatischZuordnen(), auto.automatischZuordnen()]);
     expect(await zuordnungen()).toMatchObject([{ kind: "invoice", amount: 595_00, invoice_id: r.id }]);
     expect(laeufe.reduce((summe, lauf) => summe + lauf.gebucht, 0)).toBe(1);
@@ -314,9 +314,9 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     await firma();
     const kontoId = await konto();
     const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
-    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoZuordnung: false });
+    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoAllocationEnabled: false });
     const protokoll = await sql<{ actor: string; alt: boolean; neu: boolean }[]>`
-      select actor, (old_value->>'auto_zuordnung')::boolean as alt, (new_value->>'auto_zuordnung')::boolean as neu
+      select actor, (old_value->>'auto_allocation_enabled')::boolean as alt, (new_value->>'auto_allocation_enabled')::boolean as neu
         from audit_log where table_name = 'bank_accounts' and row_id = ${kontoId} and action = 'UPDATE' order by seq`;
     expect(protokoll).toEqual([
       { actor, alt: false, neu: true },
@@ -328,9 +328,9 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     await firma();
     const kontoId = await konto();
     await bank.updateAccount(actor, { id: kontoId, name: "Privat", purpose: "privat" });
-    const [nach] = await sql<{ auto_zuordnung: boolean }[]>`select auto_zuordnung from bank_accounts where id = ${kontoId}`;
-    expect(nach!.auto_zuordnung).toBe(false);
-    await expect(bank.updateAccount(actor, { id: kontoId, name: "Privat", autoZuordnung: true })).rejects.toThrow(/nur an einem Bankkonto/);
+    const [nach] = await sql<{ auto_allocation_enabled: boolean }[]>`select auto_allocation_enabled from bank_accounts where id = ${kontoId}`;
+    expect(nach!.auto_allocation_enabled).toBe(false);
+    await expect(bank.updateAccount(actor, { id: kontoId, name: "Privat", autoAllocationEnabled: true })).rejects.toThrow(/nur an einem Bankkonto/);
   });
 
   it("ein Fehler der Automatik lässt den Import nicht scheitern", async () => {

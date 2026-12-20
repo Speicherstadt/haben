@@ -1,5 +1,5 @@
 {
-  "id": "d8514a55-a23f-49cc-a1b1-c9ef8fc7688f",
+  "id": "28713fdb-52ad-4935-860d-cf6a23513291",
   "prevId": "37dee13f-f195-468e-86a5-430b1171f183",
   "version": "7",
   "dialect": "postgresql",
@@ -3082,8 +3082,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "auto_zuordnung": {
-          "name": "auto_zuordnung",
+        "auto_allocation_enabled": {
+          "name": "auto_allocation_enabled",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -3152,9 +3152,9 @@
       },
       "policies": {},
       "checkConstraints": {
-        "bank_accounts_auto_zuordnung": {
-          "name": "bank_accounts_auto_zuordnung",
-          "value": "not \"bank_accounts\".\"auto_zuordnung\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
+        "bank_accounts_auto_allocation": {
+          "name": "bank_accounts_auto_allocation",
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",

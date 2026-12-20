@@ -138,7 +138,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
         .abschnitte.find((a) => a.titel.startsWith("2."))!
         .absaetze.join("\n");
     expect(await erfassung()).not.toContain("ohne Klick");
-    await sql`update bank_accounts set auto_zuordnung = true where name = 'Geschäftskonto'`;
+    await sql`update bank_accounts set auto_allocation_enabled = true where name = 'Geschäftskonto'`;
     expect(await erfassung()).toMatch(
       /Auf dem Konto „Geschäftskonto“ ordnet Haben eindeutige Zahlungseingänge ohne Klick .*Akteur „system:bank-zuordnung“.*lässt sich aufheben/,
     );
@@ -150,7 +150,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     // auf die Nummer oder die Lastschrift-Referenz; die Verfahrensdokumentation muss das Verfahren vollständig beschreiben
     await seed();
     await sql`delete from bank_accounts`;
-    await sql`insert into bank_accounts (name, iban, auto_zuordnung) values ('Geschäftskonto', 'DE89370400440532013000', true)`;
+    await sql`insert into bank_accounts (name, iban, auto_allocation_enabled) values ('Geschäftskonto', 'DE89370400440532013000', true)`;
     const text = doku
       .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
       .abschnitte.find((a) => a.titel.startsWith("2."))!

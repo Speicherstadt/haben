@@ -31,7 +31,7 @@ async function kontenMitAutomatik(): Promise<string[]> {
   const rows = await db
     .select({ id: t.id })
     .from(t)
-    .where(and(eq(t.autoZuordnung, true), isNull(t.excludedAt)));
+    .where(and(eq(t.autoAllocationEnabled, true), isNull(t.excludedAt)));
   return rows.map((row) => row.id);
 }
 

@@ -47,7 +47,7 @@ export function NameUndZweckDialog({
   const [marketplace, setMarketplace] = useState(account.marketplace ?? "");
   const [bankLedgerIndex, setBankLedgerIndex] = useState(account.bankLedgerIndex);
   const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>({});
-  const [autoZuordnung, setAutoZuordnung] = useState(account.autoZuordnung);
+  const [autoAllocationEnabled, setAutoAllocationEnabled] = useState(account.autoAllocationEnabled);
   const dienstleister = account.purpose === "zahlungsdienstleister";
   const anfangsbestand = useAnfangsbestand(account);
   // Ein Privatkonto zeigt keinen Stand; der Server lehnt ihn dort ab
@@ -76,7 +76,7 @@ export function NameUndZweckDialog({
           defaultKost1Id: kostenwahl.kost1Id,
           defaultKost2Id: kostenwahl.kost2Id,
           // Nur am Bankkonto; der Server schaltet sie am Privatkonto aus
-          autoZuordnung: mitAutomatik ? autoZuordnung : undefined,
+          autoAllocationEnabled: mitAutomatik ? autoAllocationEnabled : undefined,
         },
       });
       await router.invalidate();
@@ -155,7 +155,12 @@ export function NameUndZweckDialog({
         {mitAutomatik && (
           <div className="checkbox-hinted">
             <label className="checkbox">
-              <input type="checkbox" checked={autoZuordnung} onChange={(e) => setAutoZuordnung(e.target.checked)} aria-describedby="auto-zuordnung-hinweis" />
+              <input
+                type="checkbox"
+                checked={autoAllocationEnabled}
+                onChange={(e) => setAutoAllocationEnabled(e.target.checked)}
+                aria-describedby="auto-zuordnung-hinweis"
+              />
               <span>Eindeutige Zahlungseingänge automatisch zuordnen</span>
             </label>
             <span id="auto-zuordnung-hinweis" className="field-hint">

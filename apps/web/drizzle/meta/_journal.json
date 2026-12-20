@@ -3799,8 +3799,8 @@
     {
       "idx": 542,
       "version": "7",
-      "when": 1797720756603,
-      "tag": "0542_bank_auto_zuordnung",
+      "when": 1797725813584,
+      "tag": "0542_bank_auto_allocation",
       "breakpoints": true
     }
   ]
