@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { loadMailSettings } from "../mail/index.ts";
+import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
+import { InvoiceError } from "./invoice-error.ts";
 import { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
 import { customerEmail } from "./mail-empfaenger.ts";
@@ -18,6 +20,9 @@ import type { UmsatzStand } from "./umsatzgrenze.ts";
  * Ohne den Schalter `auchUnbezahlt` am Token gilt das nur für „Bereits bezahlt“. Mit ihm schreibt ein Dienst auch
  * Entwürfe mit Überweisung oder Lastschrift fest, etwa eine Abo-Plattform, die im Voraus abrechnet: derselbe Weg
  * (finalizeInvoice), dieselben Hinweise, die Rechnung bleibt offen, bis der Bankabgleich die Zahlung zuordnet.
+ *
+ * Geprüft wird am gelesenen Stand des Entwurfs. Festgeschrieben wird nur, wenn er unter der Sperre noch derselbe ist
+ * (draft-version.ts); sonst, etwa nach einem PATCH eines zweiten Tokens, beginnt die Prüfung von vorn.
  */
 
 export type Versand = { status: "gesendet" | "schon_gesendet" | "nicht_verlangt" } | { status: "fehlgeschlagen"; fehler: string };
@@ -72,31 +77,41 @@ async function draftProblem(invoice: Invoice, senden: boolean, auchUnbezahlt: bo
 }
 
 /**
- * Festschreiben. Hat ein gleichzeitiger Aufruf denselben Entwurf schon festgeschrieben (etwa ein Wiederholen nach einer
- * Zeitüberschreitung), kommt die Rechnung zurück statt des Fehlers aus lockDraft. Die Rückfrage zur
- * Kleinunternehmergrenze kann ein Token nicht bestätigen: UmsatzgrenzeError wird zur 422.
+ * Festschreiben, nur auf dem geprüften Stand `version`. Hat ein gleichzeitiger Aufruf denselben Entwurf schon
+ * festgeschrieben (etwa ein Wiederholen nach einer Zeitüberschreitung), kommt die Rechnung zurück statt des Fehlers aus
+ * lockDraft; hat jemand ihn seit der Prüfung geändert, „geaendert“. Die Rückfrage zur Kleinunternehmergrenze kann ein
+ * Token nicht bestätigen: UmsatzgrenzeError wird zur 422.
  */
-async function finalizeOrFinalized(actor: string, id: string, umsatzStand: UmsatzStand): Promise<{ invoice: Invoice; finalized: boolean }> {
+async function finalizeOrFinalized(
+  actor: string,
+  id: string,
+  umsatzStand: UmsatzStand,
+  version: string,
+): Promise<{ invoice: Invoice; finalized: boolean } | "geaendert"> {
   try {
-    return { invoice: await finalizeInvoice(actor, id, umsatzStand), finalized: true };
+    return { invoice: await finalizeInvoice(actor, id, umsatzStand, undefined, version), finalized: true };
   } catch (error) {
     const now = await getInvoice(id);
     if (now && now.invoice.status !== "draft") return { invoice: now.invoice, finalized: false };
+    if (error instanceof InvoiceError && error.message === DRAFT_CHANGED) return "geaendert";
     throw error;
   }
 }
+
+type Optionen = { source: string; senden: boolean; umsatzStand: UmsatzStand; auchUnbezahlt?: boolean };
 
 /**
  * Schreibt den Entwurf fest und versendet ihn auf Wunsch. Idempotent: Eine schon festgeschriebene Rechnung kommt
  * unverändert zurück; mit `senden` geht sie nur dann per E-Mail, wenn sie noch nie erfolgreich gegangen ist.
  */
-export async function finalizeExternalDraft(
-  actor: string,
-  id: string,
-  { source, senden, umsatzStand, auchUnbezahlt = false }: { source: string; senden: boolean; umsatzStand: UmsatzStand; auchUnbezahlt?: boolean },
-): Promise<ExternalFinalizeResult> {
-  const found = await getInvoice(id);
-  if (!found) return refused("not_found", "Rechnung nicht gefunden.");
+export async function finalizeExternalDraft(actor: string, id: string, optionen: Optionen): Promise<ExternalFinalizeResult> {
+  return attempt(actor, id, optionen, 1);
+}
+
+async function attempt(actor: string, id: string, optionen: Optionen, versuch: number): Promise<ExternalFinalizeResult> {
+  const { source, senden, umsatzStand, auchUnbezahlt = false } = optionen;
+  const { version, result: found } = await withDraftVersion("rechnung", id, () => getInvoice(id));
+  if (!found || !version) return refused("not_found", "Rechnung nicht gefunden.");
   const { invoice } = found;
   if (invoice.kind !== "rechnung" || !invoice.externalSource) {
     return refused("unprocessable", "Über die API werden nur Rechnungsentwürfe mit externer Referenz (externalSource) festgeschrieben.");
@@ -113,6 +128,10 @@ export async function finalizeExternalDraft(
   }
   const problem = await draftProblem(invoice, senden, auchUnbezahlt);
   if (problem) return problem;
-  const result = await finalizeOrFinalized(actor, id, umsatzStand);
+  const result = await finalizeOrFinalized(actor, id, umsatzStand, version);
+  if (result === "geaendert") {
+    if (versuch < 3) return attempt(actor, id, optionen, versuch + 1);
+    return refused("unprocessable", "Der Entwurf wurde während des Festschreibens mehrmals geändert. Nichts festgeschrieben.");
+  }
   return { ok: true, ...result, versand: senden ? await sendOnce(actor, id) : { status: "nicht_verlangt" } };
 }

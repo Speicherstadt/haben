@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import type postgres from "postgres";
+import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
@@ -289,6 +289,52 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
         where e.source_type = 'invoice' and e.source_id = ${id} order by l.account, l.debit`;
       expect(await lines(viaApi.id)).toEqual(await lines(vonHand.id));
     });
+  });
+
+  /** Wartet, bis eine Verbindung dieser Datenbank auf eine Sperre wartet */
+  async function wartetAufSperre() {
+    const watch = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    try {
+      for (let i = 0; i < 200; i++) {
+        const [row] = await watch`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+        if (row!.n >= 1) return;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      throw new Error("keine wartende Verbindung");
+    } finally {
+      await watch.end();
+    }
+  }
+
+  it("ändert ein zweites Token die Zahlungsart, während das Festschreiben auf die Sperre wartet: nichts festgeschrieben", async () => {
+    const draft = await ebayDraft();
+    const holderSql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    let weiter!: () => void;
+    const freigabe = new Promise<void>((r) => (weiter = r));
+    let gesperrt!: () => void;
+    const istGesperrt = new Promise<void>((r) => (gesperrt = r));
+    // Wie PATCH /rechnungen/{id} eines zweiten Tokens mit rechnungen:entwuerfe, in einer eigenen Verbindung
+    const patch = holderSql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'api:00000000-0000-0000-0000-000000000002:Entwürfe', true)`;
+      await tx`select id from invoices where id = ${draft.id} for update`;
+      gesperrt();
+      await freigabe;
+      await tx`update invoices set payment_method = 'ueberweisung', paid_via = null, paid_on = null, payment_term_days = 14 where id = ${draft.id}`;
+    });
+    try {
+      await istGesperrt;
+      // Die Prüfung sieht noch „Bereits bezahlt“, dann wartet das Festschreiben auf die Sperre des Entwurfs
+      const festschreiben = run(draft.id);
+      await wartetAufSperre();
+      weiter();
+      await patch;
+      expect(await festschreiben).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/Bereits bezahlt/) });
+      expect((await rechnungen.getInvoice(draft.id))!.invoice).toMatchObject({ status: "draft", paymentMethod: "ueberweisung" });
+    } finally {
+      weiter();
+      await patch.catch(() => {});
+      await holderSql.end();
+    }
   });
 
   it("zwei gleichzeitige Aufrufe liefern beide die Rechnung, statt dass einer mit 422 scheitert", async () => {
