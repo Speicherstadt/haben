@@ -4,15 +4,15 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { sha256Of, storeFile } from "../../storage.ts";
-import { jahrDesTages } from "../stammdaten/index.ts";
 import { MAX_ARCHIVE_SIZE, mimeTypeOf } from "./archive-store.ts";
 import { latestList } from "./sevdesk-zusatzdaten.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 
 /*
- * Dateiablage aus sevDesk (#3629): Dateien an Kontakten und ohne Bezug als „Sonstiges“ ins Archiv, im Jahr ihres Hochladens.
+ * Dateiablage aus sevDesk (#3629): Dateien an Kontakten und ohne Bezug als „Sonstiges“ ins Archiv, im Kalenderjahr ihres
+ * Hochladens.
  * Ordner, Kontakt und Kennung in sevDesk stehen in der Notiz und unter `meta.sevdeskDocument`. Nicht noch einmal abgelegt:
- * das PDF einer Rechnung, Gutschrift oder eines Auftrags, den Haben schon übernommen hat (`baseObject`), die Datei eines
+ * das PDF einer Rechnung, Gutschrift oder eines Auftrags, den Haben schon mit Datei übernommen hat (`baseObject`), die Datei eines
  * Belegs und eine Datei, die schon im Archiv liegt. `contentHash` ist der SHA-256 des Inhalts (am echten Konto belegt): Ein
  * erneuter Abruf lädt nur Dateien, deren Prüfsumme Haben noch nicht kennt, ohne sie die, deren Kennung noch nicht im Archiv
  * steht. Jede Datei scheitert für sich.
@@ -43,31 +43,35 @@ async function archivedDocuments(files: readonly SevStoredFile[]): Promise<{ key
   return { keys: new Set(rows.map((r) => key(String(r.meta.id), r.meta.contentHash ?? null))), hashes: new Set(known.map((k) => k.sha256)) };
 }
 
-/** Was Haben schon mit Beleg oder Auftrag aus sevDesk hat: Kennungen im Archiv, Dateien der Belege, ihre Prüfsummen */
+/**
+ * Was Haben schon mit Beleg oder Auftrag aus sevDesk hat: Kennungen der Belege und Aufträge mit mindestens einer Datei (ohne
+ * Datei holt der Abruf die Kopie aus der Ablage), Kennungen der Dateien von Belegen und die Prüfsummen aller dieser Dateien
+ */
 async function withVoucher(files: readonly SevStoredFile[]) {
   const voucherKeys = files.flatMap((f) => (f.baseObject && !f.baseObject.startsWith("order/") ? [f.baseObject] : []));
   const orderIds = files.flatMap((f) => (f.baseObject?.startsWith("order/") ? [f.baseObject.slice("order/".length)] : []));
+  const v = schema.lexofficeVouchers;
+  const vf = schema.lexofficeVoucherFiles;
   const vouchers = voucherKeys.length
     ? await db
-        .select({ id: schema.lexofficeVouchers.lexofficeId })
-        .from(schema.lexofficeVouchers)
-        .where(and(eq(schema.lexofficeVouchers.source, "sevdesk"), inArray(schema.lexofficeVouchers.lexofficeId, voucherKeys)))
+        .selectDistinct({ id: v.lexofficeId })
+        .from(v)
+        .innerJoin(vf, eq(vf.voucherId, v.id))
+        .where(and(eq(v.source, "sevdesk"), inArray(v.lexofficeId, voucherKeys)))
     : [];
-  const orders = orderIds.length
-    ? await db
-        .select({ id: schema.legacyOrderDocuments.externalId })
-        .from(schema.legacyOrderDocuments)
-        .where(and(eq(schema.legacyOrderDocuments.source, "sevdesk"), inArray(schema.legacyOrderDocuments.externalId, orderIds)))
-    : [];
+  const o = schema.legacyOrderDocuments;
+  const of = schema.legacyOrderFiles;
+  const orders = await db.select({ id: o.externalId, sha256: of.sha256 }).from(o).innerJoin(of, eq(of.orderId, o.id)).where(eq(o.source, "sevdesk"));
   const voucherFiles = await db
-    .select({ fileId: schema.lexofficeVoucherFiles.lexofficeFileId, sha256: schema.lexofficeVoucherFiles.sha256 })
-    .from(schema.lexofficeVoucherFiles)
-    .innerJoin(schema.lexofficeVouchers, eq(schema.lexofficeVouchers.id, schema.lexofficeVoucherFiles.voucherId))
-    .where(eq(schema.lexofficeVouchers.source, "sevdesk"));
+    .select({ fileId: vf.lexofficeFileId, sha256: vf.sha256 })
+    .from(vf)
+    .innerJoin(v, eq(v.id, vf.voucherId))
+    .where(eq(v.source, "sevdesk"));
+  const wanted = new Set(orderIds);
   return {
-    objects: new Set([...vouchers.map((v) => v.id), ...orders.map((o) => `order/${o.id}`)]),
+    objects: new Set([...vouchers.map((r) => r.id), ...orders.filter((r) => wanted.has(r.id)).map((r) => `order/${r.id}`)]),
     fileIds: new Set(voucherFiles.flatMap((f) => (f.fileId ? [f.fileId] : []))),
-    hashes: new Set(voucherFiles.map((f) => f.sha256)),
+    hashes: new Set([...voucherFiles.map((f) => f.sha256), ...orders.map((r) => r.sha256)]),
   };
 }
 
@@ -148,7 +152,8 @@ async function storeDocument(
   if (loaded.bytes.byteLength > MAX_ARCHIVE_SIZE) throw new Error(`größer als ${MAX_ARCHIVE_SIZE / 1024 / 1024} MB.`);
   const sha256 = sha256Of(loaded.bytes);
   if (voucherHashes.has(sha256)) return "withVoucher";
-  const year = await jahrDesTages(file.date ?? new Date().toISOString().slice(0, 10));
+  // Das Archiv ist nach Kalenderjahren geordnet (jahr.ts), wie die Uploads unter Sonstiges
+  const year = Number((file.date ?? new Date().toISOString()).slice(0, 4));
   return withActor(actor, async (tx) => {
     const [same] = await tx.select({ id: schema.archiveFiles.id }).from(schema.archiveFiles).where(eq(schema.archiveFiles.sha256, sha256));
     if (same) return "known";

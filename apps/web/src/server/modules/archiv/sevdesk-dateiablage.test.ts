@@ -67,13 +67,15 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateiablage, Kontaktfelder, Zeiten u
     await sql`insert into lexoffice_imports (status, progress, source) values ('fertig', '{"failed":[],"files":0}', 'sevdesk')`;
     for (const [lexofficeId, number] of [
       ["invoice/5003", "RE-1"],
+      ["invoice/5004", "RE-2"],
       ["voucher/9001", "B-1"],
     ])
       await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
         values (${lexofficeId!}, 'sevdesk', (select id from lexoffice_imports limit 1), 'invoice', 'einnahme', ${number!}, '2026-12-16', 'paid',
           'Kunde', 10000, 1900, 11900, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb)`;
     await sql`insert into lexoffice_voucher_files (voucher_id, role, lexoffice_file_id, filename, mime_type, sha256, size)
-      values ((select id from lexoffice_vouchers where lexoffice_id = 'voucher/9001'), 'anhang', '8888', 'beleg.png', 'image/png', ${sha(bytesOf("3014"))}, 10)`;
+      values ((select id from lexoffice_vouchers where lexoffice_id = 'voucher/9001'), 'anhang', '8888', 'beleg.png', 'image/png', ${sha(bytesOf("3014"))}, 10),
+        ((select id from lexoffice_vouchers where lexoffice_id = 'invoice/5003'), 'pdf', null, 'RE-1.pdf', 'application/pdf', ${sha(bytesOf("pdf-5003"))}, 10)`;
     // Ein Kontakt mit eigener Leitweg-ID in Haben, die bleibt
     await sql`insert into contacts (name, sevdesk_id, leitweg_id) values ('Nordwerk GmbH', '7101', 'BLEIBT')`;
   }, 30_000);
@@ -136,6 +138,27 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateiablage, Kontaktfelder, Zeiten u
     documents = ablageFixture.Document.objects.map(withHash);
   });
 
+  it("holt das PDF eines Belegs ohne Datei aus der Ablage; erkennt eine Belegdatei an Kennung und, ohne Prüfsumme, nach dem Laden", async () => {
+    const invoicePdf = ablageFixture.Document.objects[0]!;
+    const loose = ablageFixture.Document.objects[3]!;
+    await sql`insert into lexoffice_voucher_files (voucher_id, role, lexoffice_file_id, filename, mime_type, sha256, size)
+      values ((select id from lexoffice_vouchers where lexoffice_id = 'voucher/9001'), 'anhang', '3031', 'b.pdf', 'application/pdf', 'f0', 10),
+        ((select id from lexoffice_vouchers where lexoffice_id = 'voucher/9001'), 'anhang', '7777', 'c.pdf', 'application/pdf', ${sha(bytesOf("3032"))}, 10)`;
+    documents = [
+      ...ablageFixture.Document.objects.map(withHash),
+      { ...invoicePdf, id: "3030", baseObject: { id: "5004", objectName: "Invoice" } },
+      { ...loose, id: "3031", contentHash: null },
+      { ...loose, id: "3032", contentHash: null },
+    ];
+    downloads.length = 0;
+    await sevdesk.startSevdeskImport("test-user", { wait: true });
+    expect((await latest()).progress.sevdeskFileStore).toEqual({ imported: 1, known: 3, withVoucher: 4 });
+    expect(downloads.sort()).toEqual(["3030", "3032"]);
+    expect((await archived()).map((r) => r.document_id)).toContain("3030");
+    expect((await archived()).map((r) => r.document_id)).not.toContain("3032");
+    documents = ablageFixture.Document.objects.map(withHash);
+  });
+
   it("füllt die Leitweg-ID nur in leere Felder und nennt, was Haben nicht übernimmt", async () => {
     const leitweg = await sql<
       { sevdesk_id: string; leitweg_id: string }[]
@@ -195,6 +218,9 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateiablage, Kontaktfelder, Zeiten u
       times = [{ ...zeitenFixture.ContactTimeTracking.objects[0]!, id: "4999", date: "2018-05-02T10:00:00+02:00" }];
       await sevdesk.startSevdeskImport("test-user", { wait: true });
       expect(await archiveExport.exportYears()).toContain(2018);
+      // Zeiten früherer Abrufe bleiben im Export, auch wenn sevDesk sie nicht mehr nennt
+      expect((await files(2018)).get("sevdesk/zeiten.csv")).toContain(";4999");
+      expect((await files(2026)).get("sevdesk/zeiten.csv")).toContain(";4003");
       times = zeitenFixture.ContactTimeTracking.objects;
     });
   });

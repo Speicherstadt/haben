@@ -19,7 +19,7 @@ import {
   type SevTextTemplateRow,
   type SevTimeEntry,
 } from "@haben/import";
-import { desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress, SevdeskListEndpoint } from "../../db/schema.ts";
@@ -201,9 +201,18 @@ export async function legacyContactFields(): Promise<SevContactFieldValue[]> {
   return [...standard, ...sevContactFieldValues(fields, await latestList<SevContactCustomFieldSetting>("ContactCustomFieldSetting"))];
 }
 
-/** Zeiten des jüngsten Abrufs (#3629), nach Tag und Kennung */
+/**
+ * Zeiten aus allen Abrufen (#3629), je Eintrag die Fassung des jüngsten Abrufs, der ihn nennt: Eine in sevDesk später
+ * gelöschte Zeit bleibt im Export. Nach Tag und Kennung.
+ */
 export async function legacyTimeEntries(): Promise<SevTimeEntry[]> {
-  return (await latestList<SevContactTimeTracking>("ContactTimeTracking"))
+  const snapshots = await db
+    .select({ raw: schema.sevdeskListSnapshots.raw })
+    .from(schema.sevdeskListSnapshots)
+    .where(eq(schema.sevdeskListSnapshots.endpoint, "ContactTimeTracking"))
+    .orderBy(asc(schema.sevdeskListSnapshots.createdAt), asc(schema.sevdeskListSnapshots.id));
+  const byId = new Map((snapshots.flatMap((s) => s.raw) as SevContactTimeTracking[]).map((t) => [String(t.id), t]));
+  return [...byId.values()]
     .map(mapSevTimeTracking)
     .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.externalId.localeCompare(b.externalId, "de", { numeric: true }));
 }

@@ -97,6 +97,12 @@ Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten un
 
 **Debitor und Kreditor** (DATEV-Personenkonten) übernimmt Haben, damit der [DATEV-Export](exporte.md#personenkonten) dieselben Nummern nennt wie der alte Stand bei der Steuerberatung. Haben setzt eine Nummer nur, wenn der Kontakt noch keine hat, sie im [Bereich](kontakte.md) liegt und kein anderer Kontakt sie trägt, trug oder mit ihr exportiert wurde; sonst nennt der Abruf Kontakt und Grund, und du entscheidest unter **Kontakte**, mit der Steuerberatung. Nummern gelöschter Kontakte hält Haben frei, weil bei der Steuerberatung noch Buchungen darunter stehen.
 
+### Weitere Kontaktfelder
+
+Die **Leitweg-ID** füllt nur ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Ist sie länger als 46 Zeichen, nennt der Abruf den Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (eine Befreiung nach § 4 UStG wie die Ausfuhr, Reverse Charge oder Kleinunternehmer): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
+
+Für Behörde, Zahlungsziel, Rabatt, Skonto, IBAN, BIC und Mandatsreferenz hat der Kontakt in Haben kein Feld. Sie stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+
 ## Wie sevDesk-Belege abgebildet werden
 
 <a id="belege-aus-sevdesk"></a>
@@ -176,19 +182,13 @@ Zu jedem Bankkonto in Haben, das zu einem Zahlungskonto in sevDesk passt (gleich
 
 **Bestätigen** übernimmt den Stand aus sevDesk, **Betrag festlegen** den vom Kontoauszug (bei Fremdwährung in Euro zum Stichtag). Gebucht wird nichts. Ohne Kontoauszug mit Salden rechnet Haben den Saldo des Kontos aus diesem Stand und den Umsätzen danach, außer bei einem Privatkonto ([Anfangsbestand](bank-von-hand.md#anfangsbestand)). Bei GmbH und UG schlägt Haben den Bestand in der [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) vor, private Konten nicht; **In die Buchung übernehmen** ergänzt das Formular, gebucht wird erst mit **Buchen**. Steht schon eine Eröffnung aus dem DATEV-Stapel, entfällt der Vorschlag.
 
-### Weitere Kontaktfelder
-
-Die **Leitweg-ID** füllt nur ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Ist sie länger als 46 Zeichen, nennt der Abruf den Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (§ 4 UStG, Ausfuhr, Reverse Charge oder Kleinunternehmer): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
-
-Für Behörde, Zahlungsziel, Rabatt, Skonto, IBAN, BIC und Mandatsreferenz hat der Kontakt in Haben kein Feld. Sie stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
-
 ### Tags, Kontaktfelder und Verlauf
 
 Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) kommen nur ins Archiv und in den Jahresexport (`sevdesk/kontaktfelder.csv`, `sevdesk/verlauf.csv`, Spalte „Tags“ in `belege.csv`), ohne Wirkung auf Buchung und Steuer.
 
 ### Dateiablage, Zeiten und Textvorlagen
 
-**Dateiablage:** Dateien an Kontakten und ohne Bezug legt Haben als „Sonstiges“ ins Archiv, im Jahr des Hochladens, mit Ordner und Kontakt in der Notiz. Das PDF einer Rechnung oder eines Auftrags, das sevDesk im Ordner des Kontakts ablegt, kommt nicht noch einmal: Haben hat es schon mit dem Beleg. Ein erneuter Abruf holt nur neue Dateien.
+**Dateiablage:** Dateien an Kontakten und ohne Bezug legt Haben als „Sonstiges“ ins Archiv, im Jahr des Hochladens, mit Ordner und Kontakt in der Notiz. Das PDF einer Rechnung, Gutschrift oder eines Auftrags, das sevDesk im Ordner des Kontakts ablegt, kommt nicht noch einmal, wenn Haben den Beleg oder Auftrag schon übernommen hat. Ein erneuter Abruf holt nur neue Dateien.
 
 **Zeiten** und **Textvorlagen** stehen im Archiv und im Jahresexport (`sevdesk/zeiten.csv` je Jahr, `sevdesk/textvorlagen.csv` in jedem Jahr). Offene Zeiten werden keine Leistungen in Haben.
 

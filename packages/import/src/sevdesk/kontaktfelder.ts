@@ -14,7 +14,7 @@ const MAX_LEITWEG_ID = 46;
 
 /** Grund, warum Haben „umsatzsteuerbefreit“ nicht übernimmt; der Abruf nennt ihn, solange der Kontakt keine Vorgabe hat */
 export const SEV_EXEMPT_VAT_HINT =
-  "in sevDesk umsatzsteuerbefreit; sevDesk nennt nicht, warum (§ 4 UStG, Ausfuhr, Reverse Charge, Kleinunternehmer). Umsatzsteuer am Kontakt selbst wählen";
+  "in sevDesk umsatzsteuerbefreit; sevDesk nennt nicht, warum (Befreiung nach § 4 UStG wie die Ausfuhr, Reverse Charge, Kleinunternehmer). Umsatzsteuer am Kontakt selbst wählen";
 
 const text = (value: string | number | boolean | null | undefined) => (value == null ? "" : String(value).trim());
 
