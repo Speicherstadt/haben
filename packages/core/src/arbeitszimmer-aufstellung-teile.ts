@@ -243,8 +243,9 @@ function rollenTexte(texte: readonly string[]): string {
   if (texte.length === 1) return texte[0]!;
   const woerter = texte.map((t) => t.split(/\s+/));
   const erste = woerter[0]!;
-  let gleich = 0;
-  while (gleich < erste.length && woerter.every((w) => w.length > gleich && w[gleich] === erste[gleich])) gleich += 1;
+  // Gemeinsamer Wortanfang: Das erste Wort, das fehlt oder abweicht, beendet ihn — ohne Zählschleife.
+  const abweichend = erste.findIndex((_wort, i) => !woerter.every((w) => w.length > i && w[i] === erste[i]));
+  const gleich = abweichend === -1 ? erste.length : abweichend;
   if (gleich === 0 || !woerter.every((w) => w.length > gleich)) return texte.join(" und ");
   const anfang = erste.slice(0, gleich).join(" ");
   return `${anfang} ${woerter.map((w) => w.slice(gleich).join(" ")).join(" und ")}`;
