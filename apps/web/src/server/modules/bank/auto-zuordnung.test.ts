@@ -365,6 +365,39 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(await zuordnungen()).toMatchObject([{ kind: "invoice", invoice_id: r.id }]);
   });
 
+  it("hinter der Grenze einer Seite: eine aufgehobene Zuordnung zählt weiter, eine bestehende an einem anderen Umsatz stört nicht", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const aufgehoben = await rechnung(contactId);
+    const offen = await rechnung(contactId, 60_000);
+    const vonHand = await rechnung(contactId, 70_000);
+    const kontoId = await konto(false);
+    await eingang([
+      ["06.10.26", "Nordwerk Software GmbH", `Rechnung ${aufgehoben.number}`, "595,00"],
+      ["06.10.26", "Nordwerk Software GmbH", `Rechnung ${offen.number}`, "714,00"],
+      ["06.10.26", "Nordwerk Software GmbH", `Rechnung ${vonHand.number}`, "833,00"],
+    ]);
+    const umsatz = async (zweck: string) => (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${zweck}`)[0]!.id;
+    const { bestaetigeVorschlaege } = await import("./bestaetigen.ts");
+    await bestaetigeVorschlaege(actor, [await umsatz(`Rechnung ${aufgehoben.number}`), await umsatz(`Rechnung ${vonHand.number}`)]);
+    const [zuordnung] = await sql<{ id: string }[]>`
+      select a.id from allocations a join bank_transactions t on t.id = a.transaction_id where t.purpose = ${`Rechnung ${aufgehoben.number}`}`;
+    await bank.reverseAllocation(actor, zuordnung!.id);
+    // Neuere Eingänge ohne Rechnung füllen die erste Seite; die drei Eingänge stehen auf der zweiten
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, '2026-10-20', 1000, 'EUR', 'Erika Mustermann', 'Spende', 'fuellung-' || n
+        from bank_transactions, generate_series(1, 600) as n where id = ${await umsatz(`Rechnung ${offen.number}`)}`;
+    await sql`update bank_accounts set auto_allocation_enabled = true where id = ${kontoId}`;
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 1, fehler: [] });
+    // Die aufgehobene behält nur Zuordnung und Gegenbuchung; neu gebucht ist allein der nie zugeordnete Eingang
+    expect((await zuordnungen()).map((z) => [z.invoice_id, z.amount]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([
+      [aufgehoben.id, -595_00],
+      [aufgehoben.id, 595_00],
+      [offen.id, 714_00],
+      [vonHand.id, 833_00],
+    ]);
+  });
+
   it("auf einem stillgelegten Konto bleibt der Eingang ein Vorschlag, auch im letzten Auszug", async () => {
     await firma();
     const { id: contactId } = await kunde();
