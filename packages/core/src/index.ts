@@ -78,6 +78,7 @@ export * from "./ust-verprobung.ts";
 export * from "./ust-verrechnung.ts";
 export * from "./journal-euer.ts";
 export * from "./euer-kostenanteile.ts";
+export * from "./euer-beitragsteile.ts";
 export * from "./steuer-kost1.ts";
 export * from "./ust-zahlung-betriebe.ts";
 export * from "./steuerkonten.ts";
