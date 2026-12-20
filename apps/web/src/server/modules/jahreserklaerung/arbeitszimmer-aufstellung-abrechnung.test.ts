@@ -625,4 +625,38 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Frischwasser", "Frischwasser"]);
     expect(beleg.ganz.beschreibung).toBe("Frischwasser");
   }, 30_000);
+
+  it("führt die Gruppen einer Abrechnung nach Steuersatz absteigend, unabhängig von der Zeilenreihenfolge der Beträge (#3616)", async () => {
+    await firma("SKR03");
+    // Drei Sätze derselben Wasser-Abrechnung, keine private Nutzung: 19 % „Wasser“, 7 % „Frischwasser“, 0 % „Abwasser“.
+    // Die Betragszeilen stehen in der Tabelle in aufsteigender Satzreihenfolge (in dieser Reihenfolge eingefügt), die
+    // Gruppen müssen trotzdem absteigend kommen: höchster Satz zuerst, wie die Betragsliste des Belegs. Daran hängt auch
+    // `ganz.beschreibung`, das die erste Gruppe nimmt.
+    const id = await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 10_000, privat: 0, beschreibung: "Wasser" },
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      -10_000,
+      53_300,
+      "Wasserabrechnung",
+      async (docId) => {
+        const zeilen = await sql<{ taxRate: number; net: number; tax: number }[]>`
+          select tax_rate as "taxRate", net, tax from document_amounts where document_id = ${docId} order by tax_rate asc`;
+        await sql`delete from document_amounts where document_id = ${docId}`;
+        for (const z of zeilen) {
+          await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${docId}, ${z.taxRate}, ${z.net}, ${z.tax})`;
+        }
+      },
+    );
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { belege } = await import("./arbeitszimmer-belege.ts");
+    const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
+    expect(beleg.gruppen.map((g) => g.satz)).toEqual([1900, 700, 0]);
+    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Gutschrift Wasser", "Gutschrift Frischwasser", "Gutschrift Abwasser"]);
+    expect(beleg.ganz.beschreibung).toBe("Gutschrift Wasser");
+  }, 30_000);
 });

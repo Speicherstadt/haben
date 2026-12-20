@@ -1,5 +1,5 @@
 import { type Allocation, type AufstellungKostenzeile, einzigeKontierung, flaechenSatz } from "@haben/core";
-import { asc, inArray } from "drizzle-orm";
+import { asc, desc, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { abrechnungPrivatteil } from "../belege/index.ts";
 
@@ -200,7 +200,12 @@ function gruppenAusAbrechnung(
   return gruppen;
 }
 
-/** Die Saldo-Beträge der Abrechnungsbelege, je Beleg; Belege ohne Abrechnung fehlen in der Map */
+/**
+ * Die Saldo-Beträge der Abrechnungsbelege, je Beleg; Belege ohne Abrechnung fehlen in der Map. Je Beleg höchster
+ * Steuersatz zuerst — wie die Betragsliste des Belegs (`documents.ts`) und der Privatanteil je Satz
+ * (`abrechnungPrivatteil`). Die Zeilen der Tabelle tragen eine zufällige uuid als Schlüssel; ohne Sortierung läge die
+ * Reihenfolge der Gruppen und damit die erste Gruppe für `ganz.beschreibung` (in `belege()`) im Belieben von Postgres.
+ */
 async function abrechnungsBetraege(ids: readonly string[], q: Db | Tx): Promise<Map<string, { taxRate: number; net: number; tax: number }[]>> {
   const a = schema.documentAmounts;
   const result = new Map<string, { taxRate: number; net: number; tax: number }[]>();
@@ -208,7 +213,8 @@ async function abrechnungsBetraege(ids: readonly string[], q: Db | Tx): Promise<
   const rows = await q
     .select({ documentId: a.documentId, taxRate: a.taxRate, net: a.net, tax: a.tax })
     .from(a)
-    .where(inArray(a.documentId, [...ids]));
+    .where(inArray(a.documentId, [...ids]))
+    .orderBy(desc(a.taxRate));
   for (const row of rows) result.set(row.documentId, [...(result.get(row.documentId) ?? []), row]);
   return result;
 }
