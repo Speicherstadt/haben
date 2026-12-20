@@ -99,4 +99,13 @@ describe("Gewinnermittlung von sevDesk je Jahr", () => {
     expect(Object.fromEntries(urls[0]!.searchParams)).toEqual({ startDate: "1704063600", endDate: "1735599600", actualTaxation: "true" });
     expect(objects).toEqual(gewinn["2024-true"].objects);
   });
+
+  it("liefert null, wenn sevDesk statt der Gewinnermittlung eine leere Liste schickt", async () => {
+    const client = new SevdeskClient({
+      apiKey: "token",
+      minIntervalMs: 0,
+      fetch: (async () => new Response(JSON.stringify({ objects: [] }), { headers: { "content-type": "application/json" } })) as typeof fetch,
+    });
+    expect(await sevProfitAndLoss(client, 2024, true)).toBeNull();
+  });
 });

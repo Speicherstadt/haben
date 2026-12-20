@@ -56,7 +56,8 @@ export async function importSevdeskSettings(
     for (const year of await sevdeskYears()) {
       // Wie die Web-App: EÜR nach Zu- und Abfluss, außer sevDesk stand zum Jahresende auf GuV
       const euer = settingAtYearEnd(changes, year)?.euer ?? true;
-      entries.push({ year, euer, objects: stripSevProfitAndLoss(await sevProfitAndLoss(client, year, euer)) });
+      const objects = await sevProfitAndLoss(client, year, euer);
+      if (objects) entries.push({ year, euer, objects: stripSevProfitAndLoss(objects) });
     }
     if (entries.length > 0) await saveList(actor, importId, "ProfitAndLossCalculation", entries, progress);
   });
