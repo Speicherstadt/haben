@@ -262,6 +262,8 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
 
   it("ein Dienst sendet zwölf vorhandene Mahnungen zugleich: alle Antworten kommen, je Mahnung eine Mail", () => zwoelfZugleich(true), 90_000);
 
+  it("ein Dienst mahnt zwölf Rechnungen zugleich mit senden: alle Antworten kommen, je Rechnung eine Mail", () => zwoelfZugleich(false), 90_000);
+
   it("vorhandene Stufe nachträglich senden: nach Storno nichts mehr offen, 422 und keine Mail", async () => {
     const invoice = await rechnung({ externalSource: "abo", externalId: "4711" });
     const { token: bearer } = await token(["rechnungen:mahnen"]);
