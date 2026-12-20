@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 /** Maße und Stellschrauben für Betreiber (#3241); ihre Vorgaben prüft stellschrauben.test.ts */
-const STELLSCHRAUBEN = ["--control-h", "--ground-image", "--card-shadow", "--surface-blur", "--focus"];
+const STELLSCHRAUBEN = ["--control-height", "--ground-image", "--card-shadow", "--overlay-blur", "--focus-ring", "--tab-indicator"];
 
 it("hält die zugesagten Variablen in der Installationsanleitung und styles.css gleich", () => {
   const doku = readFileSync(new URL("../../../../docs/installation-instanzen.md", import.meta.url), "utf8");

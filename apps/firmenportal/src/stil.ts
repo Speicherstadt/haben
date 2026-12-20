@@ -19,7 +19,7 @@ export const STIL = `${schriften}
   --brand: #3fa284; --info-ink: #1d4e89; --info-soft: #e6eef8; --danger-ink: #9b1c1c; --danger-soft: #fbe4e4;
   /* Rahmen des Suchfelds wie --control-border in Haben (Wald): 3 : 1 auf --surface, stil.test.ts (WCAG 1.4.11, #2234) */
   --control-border: #87908b;
-  --firma-hover: var(--line-soft); --sans: "IBM Plex Sans", system-ui, sans-serif; --control-h: 40px; --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05); --fade: 0.15s ease;
+  --firma-hover: var(--line-soft); --sans: "IBM Plex Sans", system-ui, sans-serif; --control-height: 40px; --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05); --fade: 0.15s ease;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -30,7 +30,7 @@ export const STIL = `${schriften}
     --firma-hover: var(--line);
   }
 }
-@media (pointer: coarse) { :root { --control-h: 44px; } }
+@media (pointer: coarse) { :root { --control-height: 44px; } }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 14px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -48,7 +48,7 @@ p { margin: 0; line-height: 1.5; }
 .klein { font-size: 13px; }
 .meldung { padding: 8px 12px; border-radius: 8px; background: var(--danger-soft); color: var(--danger-ink); }
 .hinweis { padding: 8px 12px; border-radius: 8px; background: var(--info-soft); color: var(--info-ink); }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-h); padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-xs); transition: background var(--fade); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-height); padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-xs); transition: background var(--fade); }
 .btn:hover { background: var(--line-soft); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
@@ -68,7 +68,7 @@ p { margin: 0; line-height: 1.5; }
 .fuss form { margin-left: auto; }
 .aktionen { display: flex; justify-content: flex-end; width: 100%; }
 .suche { display: flex; gap: 8px; width: 100%; }
-.suche input { flex: 1; min-width: 0; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.suche input { flex: 1; min-width: 0; min-height: var(--control-height); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
 .suche input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .firma-pfeil, .btn, .firma { transition: none; } }
 `;

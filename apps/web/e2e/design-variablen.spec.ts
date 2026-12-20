@@ -51,11 +51,12 @@ for (const { id, label } of THEMES)
 const STELLSCHRAUBEN = {
   "--ground-image": "linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6)) fixed",
   "--card-shadow": "rgb(7, 8, 9) 0px 2px 4px 0px",
-  "--surface-blur": "blur(6px)",
-  "--focus": "rgb(10, 11, 12)",
+  "--overlay-blur": "blur(6px)",
+  "--focus-ring": "rgb(10, 11, 12)",
+  "--tab-indicator": "rgb(13, 14, 15)",
 } as const;
 
-/** Was die Stellschrauben auf der Anmeldung steuern, dazu Akzent und kleiner Schatten als Vergleich ab Werk */
+/** Was die Stellschrauben auf der Anmeldung steuern (der Reiter als eingefügtes Element, die Anmeldung hat keinen), dazu Akzent und kleiner Schatten als Vergleich ab Werk */
 async function gezeichnet(page: Page) {
   await page.keyboard.press("Shift");
   await page.locator(".auth-card .btn-primary").first().focus();
@@ -64,10 +65,12 @@ async function gezeichnet(page: Page) {
     const knopf = getComputedStyle(document.activeElement!);
     const menue = document.createElement("div");
     menue.className = "split-menu";
+    const reiter = document.createElement("div");
+    reiter.className = "tab active";
     const vergleich = document.createElement("div");
     vergleich.style.color = "var(--accent)";
     vergleich.style.boxShadow = "var(--shadow-xs)";
-    document.body.append(menue, vergleich);
+    document.body.append(menue, reiter, vergleich);
     const ab = getComputedStyle(vergleich);
     const werte = {
       grund: `${getComputedStyle(document.body).backgroundImage} ${getComputedStyle(document.body).backgroundAttachment}`,
@@ -75,10 +78,12 @@ async function gezeichnet(page: Page) {
       glas: getComputedStyle(menue).backdropFilter,
       karteGlas: karte.backdropFilter,
       fokus: knopf.outlineColor,
+      reiter: getComputedStyle(reiter).borderBottomColor,
       akzent: ab.color,
       klein: ab.boxShadow,
     };
     menue.remove();
+    reiter.remove();
     vergleich.remove();
     return werte;
   });
@@ -94,6 +99,7 @@ for (const mode of ["light", "dark"] as const)
       glas: "none",
       karteGlas: "none",
       fokus: abWerk.akzent,
+      reiter: abWerk.akzent,
     });
 
     await testStylesheet(page, regel(":root", STELLSCHRAUBEN));
@@ -101,9 +107,10 @@ for (const mode of ["light", "dark"] as const)
     expect(await gezeichnet(page)).toMatchObject({
       grund: STELLSCHRAUBEN["--ground-image"],
       schatten: STELLSCHRAUBEN["--card-shadow"],
-      glas: STELLSCHRAUBEN["--surface-blur"],
+      glas: STELLSCHRAUBEN["--overlay-blur"],
       // Karten bleiben ohne Glas, sonst verdeckte die nächste Karte ihre Menüs (stellschrauben.test.ts)
       karteGlas: "none",
-      fokus: STELLSCHRAUBEN["--focus"],
+      fokus: STELLSCHRAUBEN["--focus-ring"],
+      reiter: STELLSCHRAUBEN["--tab-indicator"],
     });
   });
