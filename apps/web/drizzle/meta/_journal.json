@@ -3809,6 +3809,13 @@
       "when": 1797779879792,
       "tag": "0543_angebot_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 544,
+      "version": "7",
+      "when": 1797791017195,
+      "tag": "0544_kontakte_externe_referenz",
+      "breakpoints": true
     }
   ]
 }
