@@ -4,6 +4,7 @@ import {
   arbeitszimmerAufstellung,
   belegReferenz,
   formatEuro,
+  isLegacyLineOnNewInputTaxAccount,
   istOffenerPostenKonto,
   kalenderjahrZeitraum,
   pauschaleMonateAusDetails,
@@ -40,7 +41,13 @@ import { type Beleg, type Betraege, belege } from "./arbeitszimmer-belege.ts";
  * gebuchte, und der Abgleich gegen `figures.arbeitszimmer` steht als Hinweis auf dem Blatt, wenn er nicht aufgeht.
  */
 
-/** Die Konten des häuslichen Arbeitszimmers, SKR03 und SKR04 (kontenplan.ts) */
+/**
+ * Die Konten des häuslichen Arbeitszimmers, SKR03 und SKR04 (kontenplan.ts). Ein eigenes Sachkonto (#270) kann es hier
+ * nicht geben: `EXPENSE_CATEGORIES.arbeitszimmer.nicht` führt „eigenesKonto“, `ownAccountProblem` lehnt die
+ * Elternkategorie ab und `ownAccountParents` führt sie nicht (ADR arbeitszimmer-eine-kategorie: 4288 und 6348 sind die
+ * einzigen Konten). Deshalb genügt der Vergleich der rohen Journalzeile gegen diese zwei Nummern; eine Auflösung wie im
+ * EÜR-Lauf (`resolveOwnAccount`) hätte hier nichts zu tun.
+ */
 const KONTEN: string[] = [EXPENSE_CATEGORIES.arbeitszimmer.SKR03, EXPENSE_CATEGORIES.arbeitszimmer.SKR04];
 
 /** Das Konto, auf dem die Aufwendungen des Arbeitszimmers stehen, in der Anlage EÜR (euer-felder.ts) */
@@ -92,22 +99,12 @@ function vorsteuerKonten(kontenrahmen: Kontenrahmen): Set<string> {
 }
 
 /**
- * Bestandsschutz wie die EÜR (`isLegacyLineOnNewInputTaxAccount`, journal-euer.ts:141): Eine Zeile auf den 2020-Konten
- * (16 %, 5 %) oder dem eigenen Satz ohne passenden Schlüssel zählt nicht als Vorsteuer.
+ * Eine Vorsteuerzeile derselben Buchung: Konto der abziehbaren Vorsteuer, aber nicht die Bestandsregel der EÜR
+ * (`isLegacyLineOnNewInputTaxAccount` aus @haben/core: die 2020-Konten 16 %, 5 % und der eigene Satz zählen nur mit
+ * passendem Schlüssel). Dieselbe Regel wie die EÜR, nicht eine zweite Fassung daneben.
  */
-function istBestandsVorsteuerzeile(kontenrahmen: Kontenrahmen, zeile: { account: string; taxCode: string | null }): boolean {
-  const konten = ACCOUNTS[kontenrahmen].vorsteuer;
-  const erlaubt: Record<string, readonly string[]> = {
-    [konten[1600]]: ["VSt16"],
-    [konten[500]]: ["VSt5"],
-    [konten.custom]: ["VStAndere", "VSt16", "VSt5"],
-  };
-  const codes = erlaubt[zeile.account];
-  return codes !== undefined && !codes.includes(zeile.taxCode ?? "");
-}
-
 function istVorsteuerzeile(kontenrahmen: Kontenrahmen, zeile: { account: string; taxCode: string | null }): boolean {
-  return vorsteuerKonten(kontenrahmen).has(zeile.account) && !istBestandsVorsteuerzeile(kontenrahmen, zeile);
+  return vorsteuerKonten(kontenrahmen).has(zeile.account) && !isLegacyLineOnNewInputTaxAccount(kontenrahmen, zeile);
 }
 
 /** Die gebuchte Jahrespauschale des Jahres nach Storno: Betrag und Monate, oder null ohne Buchung */
@@ -473,7 +470,8 @@ async function kostenzeilen(year: number, q: Db | Tx): Promise<KostenzeilenErgeb
     const verteilzeilen = zwischenkontoAlsVorsteuer(kr, alleZeilen) as unknown as Journalzeile[];
     const azJeBuchung = new Map<string, number>();
     for (const z of alleZeilen) if (KONTEN.includes(z.account)) azJeBuchung.set(z.entryId, (azJeBuchung.get(z.entryId) ?? 0) + 1);
-    // Kumulierter Anteil je AZ-Journalzeile (Index in `verteilzeilen`)
+    // Kumulierter Anteil je AZ-Journalzeile (Index in `verteilzeilen`). Jedes Jahresblatt beginnt bei 0 und rundet je Jahr
+    // für sich; die Blätter zusammen können darum um einen Cent vom Beleg abweichen (zahlung.test.ts Fall 9).
     const kumuliert = new Map<number, number>();
     let bisher = 0;
 

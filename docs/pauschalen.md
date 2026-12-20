@@ -66,6 +66,8 @@ Die Zeilen stehen am **wirksamen Zahlungsdatum nach § 11 Abs. 2 EStG**, nicht a
 
 Ein Beleg ohne Zahlung steht ohne Datum im Block „Ohne Zahlung“ und zählt in keine Summe; das Blatt erscheint auch dann, wenn das Jahr nur solche Belege oder nur eine Pauschale hat. Ein Belegstorno (offener Posten null) zählt gar nicht.
 
+Zahlt jemand denselben Beleg in Raten über mehrere Kalenderjahre, beginnt jedes Jahresblatt wieder bei Null und rundet je Jahr für sich; die Blätter zusammen können deshalb um einen Cent vom Beleg abweichen.
+
 Die Spalten je Zeile sind **Betr. netto**, **USt betr.**, **Betr. brutto**, **Privat brutto** und **Gesamt**. „USt betr.“ ist die Umsatzsteuer auf den betrieblichen Anteil, nicht der abziehbare Teil; „Betr. brutto“ ist Netto plus USt, „Privat brutto“ die Entnahme brutto, „Gesamt“ beides zusammen. Der Betrag, mit dem die Zeile in E6003101 steht, wird nicht gedruckt. Die **Vorsteuer** kommt aus den gebuchten Vorsteuerzeilen derselben Buchungen: Bei einem Beleg auf Ziel anteilig im Zahlungsjahr, bei einem Mischbeleg die ganze Vorsteuer des Belegs, auch wenn „USt betr.“ nur die Steuer der Arbeitszimmer-Position zeigt. Ob Vorsteuer gebucht ist, entscheiden die Zeilen, nicht ein Firmenflag.
 
 Die **Bezeichnung** einer Zeile kommt aus der Beschreibung der Arbeitszimmer-Position der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“. Das **Belegverzeichnis** vergibt Kennungen `A` bis `Z`, dann `AA`, `AB` … in der Reihenfolge des ersten Auftretens auf dem Blatt; Belege ohne Datum sortiert es nach ihrer Referenz, der Block „Ohne Zahlung“ behält dagegen die Eingabereihenfolge.

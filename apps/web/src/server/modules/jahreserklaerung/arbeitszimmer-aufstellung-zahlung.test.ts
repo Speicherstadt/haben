@@ -305,4 +305,47 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
         "Beide Werte stammen aus demselben EÜR-Lauf.",
     ]);
   }, 30_000);
+
+  it("9. Raten über die Jahresgrenze: jedes Jahresblatt rundet ab Null, die drei Blätter weichen zusammen um einen Cent vom Beleg ab (#3538)", async () => {
+    // Beleg 119,00 € (100,00 netto + 19,00 USt), drei Raten 39,67 / 39,67 / 39,66 in drei Kalenderjahren. Das Blatt teilt je
+    // Jahr ab `bisher = 0` (anteilig): 100,00 × 39,67 / 119,00 sind 33,3361 €, je Jahr gerundet 33,34 €, 33,34 €, 33,33 €.
+    // Zusammen sind das 100,01 € betrieblich und 18,99 € USt gegen 100,00 € und 19,00 € des Belegs. Gemessen (siehe
+    // `euer`): Die Anlage EÜR trägt in diesem Fall je Jahr dieselben Beträge, der Abgleich-Hinweis schweigt also in allen
+    // drei Jahren — die Abweichung steht zwischen den Blättern zusammen und dem Beleg, nicht zwischen Blatt und EÜR.
+    const id = await azBeleg("2025-11-10", [
+      { category: "arbeitszimmer", ownAccountId: null, taxRate: 1900, net: 10_000, description: "Miete November", parentId: null },
+    ]);
+    await importRows([
+      ["01.12.25", "-39,67"],
+      ["05.01.26", "-39,67"],
+      ["10.01.27", "-39,66"],
+    ]);
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2025-12-01"), documentId: id, amount: -3_967 });
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-01-05"), documentId: id, amount: -3_967 });
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2027-01-10"), documentId: id, amount: -3_966 });
+
+    const blatt = async (jahr: number) => {
+      const a = (await aufstellung.arbeitszimmerAufstellungJahr(jahr))!;
+      return {
+        jahr,
+        zeile: zeilen(a)[0]!,
+        anzahlZeilen: zeilen(a).length,
+        hinweise: a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR")),
+        euer: (await annual.euerYear(jahr)).figures.arbeitszimmer ?? 0,
+      };
+    };
+    const blaetter = [await blatt(2025), await blatt(2026), await blatt(2027)];
+    expect(blaetter.map((b) => b.anzahlZeilen)).toEqual([1, 1, 1]);
+    expect(blaetter.map((b) => [b.jahr, b.zeile.netto, b.zeile.steuer, b.zeile.brutto, b.zeile.betrieblich, b.euer])).toEqual([
+      [2025, 3_334, 633, 3_967, 3_334, 3_334],
+      [2026, 3_334, 633, 3_967, 3_334, 3_334],
+      [2027, 3_333, 633, 3_966, 3_333, 3_333],
+    ]);
+    // Die drei Blätter zusammen gegen den Beleg: 100,01 € betrieblich und 18,99 € USt statt 100,00 € und 19,00 €
+    expect(blaetter.reduce((summe, b) => summe + b.zeile.betrieblich, 0)).toBe(10_001);
+    expect(blaetter.reduce((summe, b) => summe + b.zeile.steuer, 0)).toBe(1_899);
+    expect(blaetter.reduce((summe, b) => summe + b.euer, 0)).toBe(10_001);
+    // Blatt und Anlage EÜR stimmen in jedem der drei Jahre überein, deshalb steht kein Abgleich-Hinweis auf dem Blatt
+    expect(blaetter.map((b) => b.hinweise.length)).toEqual([0, 0, 0]);
+  }, 60_000);
 });
