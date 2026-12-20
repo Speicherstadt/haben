@@ -65,11 +65,32 @@ async function schonGesendet(dunningId: string): Promise<boolean> {
 }
 
 /**
+ * Jede Transaktion der Sperre hält eine Verbindung und braucht für den Versand weitere aus demselben Pool (10). Mehr
+ * gleichzeitige Sperren als Verbindungen blockierten sich gegenseitig, darum warten weitere Aufrufe hier ohne Verbindung.
+ */
+const sperrPlaetze = { frei: 4, wartend: [] as (() => void)[] };
+
+async function mitSperrPlatz<T>(work: () => Promise<T>): Promise<T> {
+  if (sperrPlaetze.frei > 0) sperrPlaetze.frei--;
+  else await new Promise<void>((resolve) => sperrPlaetze.wartend.push(resolve));
+  try {
+    return await work();
+  } finally {
+    // Der Platz geht direkt an den nächsten Wartenden
+    const naechster = sperrPlaetze.wartend.shift();
+    if (naechster) naechster();
+    else sperrPlaetze.frei++;
+  }
+}
+
+/**
  * Mail mit der Vorlage der Stufe, nur solange zu dieser Mahnung noch keine erfolgreich gegangen ist. Unter einer Sperre je
  * Mahnung wie underSendLock (elster-gateway.ts): Ein gleichzeitiger Aufruf wartet, bis die erste Mail protokolliert ist.
  * Die Transaktion hält nur die Sperre; Versand und Protokoll laufen auf anderen Verbindungen.
  */
-async function sendOnce(actor: string, dunningId: string): Promise<Versand> {
+const sendOnce = (actor: string, dunningId: string): Promise<Versand> => mitSperrPlatz(() => sendLocked(actor, dunningId));
+
+async function sendLocked(actor: string, dunningId: string): Promise<Versand> {
   let arbeit: Promise<Versand> | undefined;
   try {
     return await db.transaction(async (tx) => {
