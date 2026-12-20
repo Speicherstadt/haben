@@ -1205,6 +1205,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.delivery_note_number_counters",
+      "name": "delivery_note_number_counters_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_number_counters_audit AFTER INSERT OR UPDATE ON public.delivery_note_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.delivery_note_number_counters",
+      "name": "delivery_note_number_counters_monotonic",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_number_counters_monotonic BEFORE DELETE OR UPDATE ON public.delivery_note_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_counter_monotonic()",
+      "function": "public.haben_counter_monotonic()"
+    },
+    {
+      "table": "public.delivery_note_number_counters",
+      "name": "delivery_note_number_counters_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_number_counters_no_truncate BEFORE TRUNCATE ON public.delivery_note_number_counters FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.delivery_notes",
       "name": "delivery_notes_append_only",
       "enabled": "O",
@@ -2903,6 +2924,27 @@
       "name": "moco_recurring_templates_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER moco_recurring_templates_no_truncate BEFORE TRUNCATE ON public.moco_recurring_templates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.order_confirmation_number_counters",
+      "name": "order_confirmation_number_counters_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER order_confirmation_number_counters_audit AFTER INSERT OR UPDATE ON public.order_confirmation_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.order_confirmation_number_counters",
+      "name": "order_confirmation_number_counters_monotonic",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER order_confirmation_number_counters_monotonic BEFORE DELETE OR UPDATE ON public.order_confirmation_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_counter_monotonic()",
+      "function": "public.haben_counter_monotonic()"
+    },
+    {
+      "table": "public.order_confirmation_number_counters",
+      "name": "order_confirmation_number_counters_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER order_confirmation_number_counters_no_truncate BEFORE TRUNCATE ON public.order_confirmation_number_counters FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {

@@ -3802,6 +3802,20 @@
       "when": 1797754920944,
       "tag": "0542_rechnung_abweichender_zahlungsempfaenger",
       "breakpoints": true
+    },
+    {
+      "idx": 543,
+      "version": "7",
+      "when": 1797790439315,
+      "tag": "0543_nummernkreise_ab_ls",
+      "breakpoints": true
+    },
+    {
+      "idx": 544,
+      "version": "7",
+      "when": 1797790462438,
+      "tag": "0544_nummernkreise_ab_ls_trigger",
+      "breakpoints": true
     }
   ]
 }
