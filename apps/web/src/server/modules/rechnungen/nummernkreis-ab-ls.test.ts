@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-const MIGRATION = readFileSync(new URL("../../../../drizzle/0544_nummernkreise_ab_ls_trigger.sql", import.meta.url), "utf8");
+const MIGRATION = readFileSync(new URL("../../../../drizzle/0545_nummernkreise_ab_ls_trigger.sql", import.meta.url), "utf8");
 
 /** Format, durchlaufender Zähler und nächste Nummer für Auftragsbestätigungen und Lieferscheine (#3610) */
 describe.skipIf(!testDatabaseUrl)("Nummernkreise der Auftragsbestätigungen und Lieferscheine (Postgres, #3610)", () => {
@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Nummernkreise der Auftragsbestätigungen und 
     expect((await rechnungen.listFinalDeliveryNotes({ year: 2027 })).map((note) => note.number)).toEqual(["LS0370"]);
   });
 
-  it("Migration 0544: die Zähler beginnen hinter der höchsten vergebenen Nummer je Jahr", async () => {
+  it("Migration 0545: die Zähler beginnen hinter der höchsten vergebenen Nummer je Jahr", async () => {
     await bestaetigung("2025-11-03");
     await lieferschein("2025-11-04");
     await bestaetigung("2026-01-05");

@@ -4,7 +4,7 @@ import {
   kalenderjahr,
   GRUPPE_OHNE_BETRIEB,
   GRUPPE_OHNE_KOST1,
-  nachZeit,
+  nachReihenfolge,
   periodLabel,
   ustZahlungAnteile,
   ustZeilenJeBetrieb,
@@ -20,6 +20,7 @@ import { listBetriebe } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { loadFrequencies, returnsForPeriod, ustvaPosten } from "../umsatzsteuer/index.ts";
 import { betriebeUmsatzsteuer, zahllastJeBetrieb } from "./betriebe-umsatzsteuer.ts";
+import { anteileZumEinfrieren, eingefroreneAnteile, type FesteAnteile } from "./betriebe-ust-einfrieren.ts";
 import { euerVerschiebung } from "./euer-jahreswechsel.ts";
 import { euerForYear } from "./reports.ts";
 
@@ -27,11 +28,13 @@ import { euerForYear } from "./reports.ts";
  * Zahlungen ans Finanzamt je Betrieb (#484, Stufe 2b), für die Zeilen „gezahlt“ und „erstattet“ der Anlage EÜR je Betrieb. Haben bucht
  * keine KOST1 an diese Zahlungen und teilt sie beim Lesen: nach der Zahllast je Betrieb, wie sie heute im Journal steht
  * (betriebeUmsatzsteuer), mit der Formel aus @haben/core (ust-zahlung-betriebe.ts). Journal, Voranmeldung, gemeinsame EÜR und
- * DATEV-Export bleiben unverändert. Die Aufteilung ist eine Vorgabe von Haben, mit der Steuerberatung abzustimmen.
+ * DATEV-Export bleiben unverändert. Die Aufteilung ist eine Vorgabe von Haben, mit der Steuerberatung abzustimmen. Die Zahlungen,
+ * die in einer abgegebenen Anlage EÜR zählen, teilt Haben nicht neu: Die Abgabe hat ihre Anteile festgehalten, und sie gelten
+ * statt der Formel (betriebe-ust-einfrieren.ts). Spätere Buchungen gleichen die nächste Zahlung desselben Kontos aus, die noch nicht fest ist, sonst den Abschluss.
  *
  * Ein Konto ist der Zeitraum einer Voranmeldung (a), die Sondervorauszahlung eines Jahres (b) oder der Abschluss eines Jahres (c). Das
  * Jahr in der EÜR bestimmt der Buchungstag im Journal mit der Verschiebung der Vorauszahlungen im Januar (euerVerschiebung). Zahlungen
- * ohne Konto (ohne Bezug und ohne genauen Treffer) trägt der Rückfall-Betrieb ganz, was keine Zuordnung erklärt (übernommene Buchungen)
+ * ohne Konto (ohne Bezug und ohne genauen Treffer) trägt der Rückfall-Betrieb ganz, solange keine Abgabe sie festhält. Was keine Zuordnung erklärt (übernommene Buchungen), trägt er
  * als Rest gegen die gemeinsame EÜR.
  * Stufe 3 liest die Zeilen der erstatteten und gezahlten Umsatzsteuer (euerUstZeilen) je Betrieb von hier, nicht aus den
  * Kostenanteilen. Die Zeilen der Zinsen (57) und Zuschläge (61) brauchen je Betrieb dieselbe Aufteilung, weil der Aufteilungssatz
@@ -47,6 +50,8 @@ export interface UstZahlungZeile {
   betrag: Cents;
   /** Der Anteil des Betriebs daran */
   anteil: Cents;
+  /** Der Anteil steht fest, wie ihn die abgegebene Anlage EÜR festhält (betriebe-ust-einfrieren.ts) */
+  eingefroren: boolean;
 }
 
 export interface BetriebeUstZahlungenBetrieb {
@@ -77,6 +82,8 @@ interface Zahlung {
   aufhebt: string | null;
   z: Cents;
   datum: string;
+  /** Die festen Anteile aus einer abgegebenen Anlage EÜR */
+  fest?: Map<string, Cents>;
   /** Kontoart und Jahr, bei (a) mit dem Zeitraum; null ohne Konto */
   konto: { art: "a" | "b" | "c"; jahr: number; monat: number } | null;
 }
@@ -159,10 +166,10 @@ function zahllastCache(q: Db | Tx, rueckfall: string, angezeigt: number, billig:
 
 /** Die Ereignisse eines Kontos in der Reihenfolge der Anteile; `soll` und `ziel` je nach den bis dahin kumulierten Zahlungen */
 function ereignisse(liste: Zahlung[], soll: (kumuliert: Cents) => Cents, ziel: (soll: Cents) => Map<string, Cents>): UstZahlungEreignis[] {
-  const sortiert = [...liste].sort(nachZeit);
+  const sortiert = nachReihenfolge(liste);
   return sortiert.map((z, i) => {
     const s = soll(sortiert.slice(0, i + 1).reduce((summe, x) => summe + x.z, 0));
-    return { id: z.id, createdAt: z.createdAt, aufhebt: z.aufhebt, z: z.z, soll: s, ziel: ziel(s) };
+    return { id: z.id, createdAt: z.createdAt, aufhebt: z.aufhebt, z: z.z, soll: s, ziel: ziel(s), ...(z.fest && { fest: z.fest }) };
   });
 }
 
@@ -284,15 +291,22 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
     betriebe.filter((b) => !b.isFallback).map((b) => b.id),
     year,
   );
-  const alle = await zahlungen(q);
+  const fest = await eingefroreneAnteile(q);
+  const alle = (await zahlungen(q)).map((z) => ({ ...z, ...(fest.has(z.id) && { fest: fest.get(z.id) }) }));
   const { herein, hinaus } = await euerVerschiebung(year, q);
   const imJahr = alle.filter((z) => herein.has(z.id) || (kalenderjahr(z.datum) === year && !hinaus.has(z.id)));
   const anteile: Anteile = new Map();
   for (const jahr of new Set(imJahr.flatMap((z) => (z.konto ? [z.konto.jahr] : [])))) {
     for (const [id, a] of await anteileDesJahres(r, alle, jahr)) anteile.set(id, a);
   }
-  // Ohne Konto trägt der Rückfall-Betrieb die ganze Zahlung; auch eine Aufhebung im Folgejahr findet so den Anteil ihres Originals
-  for (const z of alle) if (!anteile.has(z.id)) anteile.set(z.id, new Map([[rueckfall, z.z]]));
+  // Ohne Konto trägt der Rückfall-Betrieb die ganze Zahlung; eine feste Aufteilung gilt auch hier, denn ob eine Zahlung ein Konto hat,
+  // hängt am heutigen Stand der Posten. Auch eine Aufhebung im Folgejahr findet so den Anteil ihres Originals
+  const ohneKonto = ereignisse(
+    alle.filter((z) => !anteile.has(z.id)),
+    () => 0,
+    () => new Map(),
+  );
+  for (const [id, a] of ustZahlungAnteile(ohneKonto, rueckfall)) anteile.set(id, a);
 
   const zeilen = ustZeilenJeBetrieb(imJahr, anteile);
   const euer = await euerForYear(year, q);
@@ -317,10 +331,16 @@ export async function betriebeUstZahlungen(year: number, q: Db | Tx = db): Promi
         zahlungen: imJahr
           .flatMap((z) => {
             const betrag = anteile.get(z.id)?.get(b.id) ?? 0;
-            return betrag === 0 ? [] : [{ id: z.id, datum: z.datum, konto: kontoName(z), betrag: z.z, anteil: betrag }];
+            return betrag === 0 ? [] : [{ id: z.id, datum: z.datum, konto: kontoName(z), betrag: z.z, anteil: betrag, eingefroren: fest.has(z.id) }];
           })
           .sort((x, y) => x.datum.localeCompare(y.datum) || x.id.localeCompare(y.id)),
       };
     }),
   };
+}
+
+/** Die Anteile der Zahlungen, die in der Anlage EÜR `year` zählen, zum Festhalten mit ihrer Abgabe; null ohne eingeschaltete Betriebe */
+export async function ustZahlungenZumEinfrieren(year: number, q: Db | Tx = db): Promise<FesteAnteile | null> {
+  const zahlungen = await betriebeUstZahlungen(year, q);
+  return zahlungen && anteileZumEinfrieren(zahlungen);
 }

@@ -311,7 +311,7 @@ Den Zustand eines Objekts (Rechnung, Angebot, Beleg, Umsatz, Bankverbindung, Fri
 | --- | --- | --- |
 | `neutral` | Wartet, ohne dass etwas fehlt | Offen, Getrennt, Storno, Kein Beleg? |
 | `ok` | Erledigt, gültig, angenommen | Bezahlt, Gebucht, Aktiv, Gesendet, OK |
-| `info` | Läuft oder ist zur Hälfte da, auch was ohne dein Zutun gleich weitergeht | Teilbezahlt, Wird ausgelesen, Wartend, Vorschlag, Hinweis |
+| `info` | Läuft oder ist zur Hälfte da, auch was ohne dein Zutun gleich weitergeht; dazu eine Fassung, an deren Stelle eine neuere getreten ist | Teilbezahlt, Wird ausgelesen, Wartend, Vorschlag, Hinweis, Ersetzt |
 | `warn` | Etwas fehlt oder ist abgelaufen | Überfällig, Beleg fehlt, Zu prüfen, Abgelaufen, Prüfen |
 | `danger` | Aufgehoben oder fehlgeschlagen | Storniert, Abgelehnt, Fehler, Fehlgeschlagen |
 

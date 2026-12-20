@@ -49,6 +49,15 @@ export const REST_BEREICHE: readonly RestBereich[] = [
     ],
   },
   {
+    id: "mandate",
+    label: "Lastschriftmandate",
+    stufen: [
+      { value: "aus", label: "Aus", name: "Kein Zugriff auf SEPA-Lastschriftmandate" },
+      { value: "mandate:lesen", label: "Lesen", name: "SEPA-Lastschriftmandate lesen, mit Kontoinhaber und IBAN (mandate:lesen)" },
+      { value: "mandate:schreiben", label: "Schreiben", name: "SEPA-Lastschriftmandate lesen, anlegen und widerrufen (mandate:schreiben)" },
+    ],
+  },
+  {
     id: "rechnungen",
     label: "Rechnungen",
     stufen: [

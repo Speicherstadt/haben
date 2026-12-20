@@ -2221,7 +2221,18 @@ export const quotes = pgTable(
     externalSource: text("external_source"),
     externalId: text("external_id"),
     status: invoiceStatusEnum("status").notNull().default("draft"),
+    /** Nummer wie gedruckt; ab Revision 2 mit Zusatz, etwa „AN-2026-004 Rev. 2“ (quoteRevisionNumber) */
     number: text("number").unique(),
+    /**
+     * Fassung des Angebots (#1570): leer an der ersten, 2 an der ersten Revision, jede weitere eins mehr. Ohne Standardwert,
+     * damit festgeschriebene Angebote nichts eingetragen bekommen. Eine Revision zieht keinen Zähler, ihre Zählerspalten
+     * bleiben leer; sie trägt die Nummer der ersten Fassung mit Zusatz.
+     */
+    revision: smallint("revision"),
+    /** Fassung, die diese Revision ersetzt; ersetzt ist jene, sobald diese festgeschrieben ist. Je Fassung höchstens eine */
+    replacesQuoteId: uuid("replaces_quote_id")
+      .unique()
+      .references((): AnyPgColumn => quotes.id, { onDelete: "restrict" }),
     /** Kreis des Zählers: Jahr des Belegdatums, 0 = durchlaufender Zähler (counterCircle) */
     numberYear: smallint("number_year"),
     numberCounter: integer("number_counter"),
@@ -2303,6 +2314,7 @@ export const quotes = pgTable(
     check("quotes_decision_final", sql`${t.decision} is null or ${t.status} = 'final'`),
     check("quotes_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("quotes_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
+    check("quotes_revision", sql`(${t.revision} is null) = (${t.replacesQuoteId} is null) and coalesce(${t.revision} >= 2, true)`),
     index("quotes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("quotes_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
     index("quotes_texte_trgm_idx").using("gin", sql`haben_unaccent(${freitexte(t.intro, t.note)}) gin_trgm_ops`),

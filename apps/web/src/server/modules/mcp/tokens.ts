@@ -29,6 +29,8 @@ export const TOKEN_SCOPES = [
   "haben:lesen",
   "kontakte:lesen",
   "kontakte:schreiben",
+  "mandate:lesen",
+  "mandate:schreiben",
   "rechnungen:lesen",
   "rechnungen:entwuerfe",
   "rechnungen:festschreiben",
@@ -59,6 +61,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "haben:lesen": "KI-Assistent (MCP): Buchhaltung lesen",
   "kontakte:lesen": "API: Kontakte lesen",
   "kontakte:schreiben": "API: Kontakte lesen, anlegen und ändern",
+  "mandate:lesen": "API: SEPA-Lastschriftmandate der Kunden mit Kontoinhaber und IBAN lesen",
+  "mandate:schreiben": "API: SEPA-Lastschriftmandate lesen, anlegen und widerrufen",
   "rechnungen:lesen": "API: Rechnungen, Entwürfe und Vorlagen für wiederkehrende Rechnungen lesen",
   "rechnungen:entwuerfe": "API: Rechnungen lesen, Entwürfe anlegen, ändern und löschen",
   "rechnungen:festschreiben": "API: Entwürfe einer externen Quelle festschreiben und auf Wunsch per E-Mail versenden; Storno und Korrektur bleiben in Haben",
@@ -87,6 +91,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
 /** Ein Recht schließt ein anderes mit ein: wer schreiben darf, darf auch lesen */
 const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "kontakte:schreiben": "kontakte:lesen",
+  "mandate:schreiben": "mandate:lesen",
   "rechnungen:entwuerfe": "rechnungen:lesen",
   "rechnungen:festschreiben": "rechnungen:lesen",
   "angebote:entwuerfe": "angebote:lesen",

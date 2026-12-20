@@ -42,9 +42,9 @@ export const REST = "Buchungen ohne Zuordnung (gegen die gemeinsame Anlage EÜR)
  * Die Anteile ergeben so gezahlt minus erstattet der Zeile.
  */
 export function dialogZeilen(
-  zahlungen: readonly { id: string; datum: string; konto: string | null; betrag: number; anteil: number }[],
+  zahlungen: readonly { id: string; datum: string; konto: string | null; betrag: number; anteil: number; eingefroren?: boolean }[],
   rest: number,
-): { id: string; datum: string | null; konto: string; betrag: number | null; anteil: number }[] {
+): { id: string; datum: string | null; konto: string; betrag: number | null; anteil: number; eingefroren?: boolean }[] {
   return [
     ...zahlungen.map((z) => ({ ...z, konto: z.konto ?? OHNE_BEZUG })),
     ...(rest === 0 ? [] : [{ id: "rest", datum: null, konto: REST, betrag: null, anteil: rest }]),

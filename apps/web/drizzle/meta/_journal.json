@@ -3806,15 +3806,22 @@
     {
       "idx": 543,
       "version": "7",
-      "when": 1797790439315,
-      "tag": "0543_nummernkreise_ab_ls",
+      "when": 1797779879792,
+      "tag": "0543_angebot_revision",
       "breakpoints": true
     },
     {
       "idx": 544,
       "version": "7",
-      "when": 1797790462438,
-      "tag": "0544_nummernkreise_ab_ls_trigger",
+      "when": 1797793856997,
+      "tag": "0544_nummernkreise_ab_ls",
+      "breakpoints": true
+    },
+    {
+      "idx": 545,
+      "version": "7",
+      "when": 1797793859667,
+      "tag": "0545_nummernkreise_ab_ls_trigger",
       "breakpoints": true
     }
   ]

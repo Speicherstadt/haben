@@ -32,7 +32,10 @@ export function BetriebeUstJahrAnsicht({ data, jahr }: { data: Jahr; jahr: numbe
           <Erklaerung name="Wie die Zahlungen ans Finanzamt auf die Betriebe kommen">
             Eine Zahlung zu einer Voranmeldung trägt je Betrieb seine gebuchte Zahllast im Zeitraum, abzüglich dessen, was ihm dafür schon zugeordnet ist. Der
             Betrieb für Buchungen ohne KOST1 trägt, was übrig bleibt, auch wenn die Zahllast heute von Kz 83 abweicht. Ist der Anteil negativ, ist er eine
-            Erstattung, auch wenn insgesamt gezahlt wird. Das Jahr zählt wie in der gemeinsamen Anlage EÜR, auch bei Vorauszahlungen zum Jahreswechsel.
+            Erstattung, auch wenn insgesamt gezahlt wird. Das Jahr zählt wie in der gemeinsamen Anlage EÜR, auch bei Vorauszahlungen zum Jahreswechsel. Ist die
+            Anlage EÜR des Jahres übermittelt oder vermerkt, bleibt die Aufteilung ihrer Zahlungen, wie sie bei der Abgabe war (nicht bei Abgaben ohne
+            eingeschaltete Betriebe oder aus einer Version, die sie noch nicht festhielt); eine spätere Buchung gleicht die nächste Zahlung aus, die noch nicht
+            fest ist, für denselben Zeitraum oder sonst zum Abschluss.
           </Erklaerung>
         </div>
         <p className="muted small intro-absatz">
@@ -142,7 +145,10 @@ function Zahlungen({ betrieb: b, jahr }: { betrieb: Betrieb; jahr: number }) {
               {zeilen.map((z) => (
                 <tr key={z.id}>
                   <td data-label="Datum">{z.datum && formatDate(z.datum)}</td>
-                  <th scope="row">{z.konto}</th>
+                  <th scope="row">
+                    {z.konto}
+                    {z.eingefroren && <div className="small muted">fest seit der Abgabe der Anlage EÜR {jahr}</div>}
+                  </th>
                   <td className="num" data-label="Zahlung">
                     {z.betrag !== null && formatEuro(z.betrag)}
                   </td>
