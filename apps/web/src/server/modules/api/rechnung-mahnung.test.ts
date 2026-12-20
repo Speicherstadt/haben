@@ -210,6 +210,31 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     expect(sent).toHaveLength(1);
   }, 60_000);
 
+  it("zwei Aufrufe mit senden zugleich, neu oder für eine vorhandene Stufe: eine Mail an den Kunden", async () => {
+    // Ein langsamer Mailserver: Der zweite Aufruf kommt, während die erste Mail noch unterwegs ist (etwa ein Wiederholen nach Zeitüberschreitung)
+    mailVersand.setMailTransportForTests(() => ({
+      sendMail: async (message) => {
+        sent.push(message as never);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return {};
+      },
+    }));
+    await mailZugang();
+    const neu = await rechnung({ externalSource: "abo", externalId: "6001" });
+    const vorhanden = await rechnung({ externalSource: "abo", externalId: "6002" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    expect((await request(bearer, `/rechnungen/${vorhanden.id}/mahnungen`, { level: 1 })).status).toBe(200);
+
+    for (const invoice of [neu, vorhanden]) {
+      sent = [];
+      const antworten = await Promise.all([1, 2].map(() => request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true })));
+      const versand = await Promise.all(antworten.map(async (r) => ((await r.json()) as { versand: { status: string } }).versand.status));
+      expect(versand.sort()).toEqual(["gesendet", "schon_gesendet"]);
+      expect(sent).toHaveLength(1);
+    }
+    expect(await sql`select dunning_id from mail_log where kind = 'mahnung' and ok`).toHaveLength(2);
+  }, 60_000);
+
   it("vorhandene Stufe nachträglich senden: nach Storno nichts mehr offen, 422 und keine Mail", async () => {
     const invoice = await rechnung({ externalSource: "abo", externalId: "4711" });
     const { token: bearer } = await token(["rechnungen:mahnen"]);
