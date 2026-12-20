@@ -2,11 +2,11 @@ import { formatEuro } from "./money.ts";
 import {
   belegReferenz,
   jahrVon,
-  LEITSATZ,
   MONATE,
   monatVon,
   PAUSCHALE_SATZ,
   summenVon,
+  TRENNSATZ,
   verzeichnis,
   zeitraumText,
   type AufstellungEingabe,
@@ -46,7 +46,7 @@ export type {
   AufstellungZeile,
   ArbeitszimmerAufstellung,
 } from "./arbeitszimmer-aufstellung-teile.ts";
-export { belegKennung, belegKurztext, belegReferenz, flaecheWorte, zeitraumText } from "./arbeitszimmer-aufstellung-teile.ts";
+export { belegKennung, belegKurztext, belegReferenz, flaecheWorte, TRENNSATZ, zeitraumText } from "./arbeitszimmer-aufstellung-teile.ts";
 
 /** Monate eines Halbjahres mit ihren Zeilen und Summen; Monate ohne Zeile fehlen, das leere Halbjahr bleibt leer */
 function halbjahr(vonMonat: number, bisMonat: number, zeilen: readonly AufstellungKostenzeile[]): AufstellungHalbjahr {
@@ -91,6 +91,7 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
         belegReferenz(
           {
             id: z.beleg,
+            quelldokument: z.beleg,
             rechnungsnummer: null,
             dateiname: null,
             belegdatum: null,
@@ -159,13 +160,16 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
   }
   const jahresuebersicht = [...uebersicht.entries()].map(([buchung, zeilen]) => ({ buchung, summe: summenVon(zeilen) }));
 
-  const hinweise: string[] = [LEITSATZ];
+  const hinweise: string[] = [];
   const gebuchtePauschale = pauschale && pauschale.betrag > 0 ? pauschale : null;
   const hatKosten = imJahr.length + ohneZahlung.length > 0;
 
-  // #3523 Abzugsmethode: nur bei tatsächlichen Kosten bzw. nur bei Pauschale; vor 2023 trägt der Hinweis unten den Grund.
-  // Sind beide gebucht (gesperrter Fehlerfall), trägt der Leitsatz den Trenn-Satz.
-  if (jahr >= 2023 && !(gebuchtePauschale && hatKosten)) {
+  // #3523, #3573 Abzugsmethode: Ein Kasten, der tatsächliche Kosten und Jahrespauschale nebeneinander behauptet, steht
+  // nicht mehr über den Blöcken — die Pauschale wird erst gezeigt, wenn sie gebucht ist, und dann trägt der Pauschale-Block
+  // sie. Vor 2023 trägt der Hinweis unten den Grund. Sind beide gebucht (gesperrter Fehlerfall), steht dort der Trenn-Satz.
+  if (gebuchtePauschale && hatKosten) {
+    hinweise.push(TRENNSATZ);
+  } else if (jahr >= 2023) {
     if (gebuchtePauschale) {
       hinweise.push(
         `Gewählte Abzugsmethode für ${jahr}: Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG; tatsächliche Aufwendungen werden nicht angesetzt.`,
@@ -225,6 +229,10 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
 
   const ausserhalbBlock = ausserhalb.length > 0 ? { titel: `Außerhalb des Jahres ${jahr}`, zeilen: sortiertNachDatum(ausserhalb) } : null;
 
+  // #3576 Kopfzahlen: Quelldokumente aus dem Verzeichnis; Buchungsvorgänge sind die eindeutigen Belege der Zeilen (je
+  // Monatsausprägung eines Dauerbelegs einer); Buchungspositionen sind alle Zeilen auf dem Blatt
+  const buchungsvorgaenge = new Set(alle.map((z) => z.beleg)).size;
+
   return {
     kopf: {
       jahr,
@@ -233,6 +241,9 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
       von,
       bis,
       zeitraum,
+      quelldokumente: belege.length,
+      buchungsvorgaenge,
+      buchungspositionen: alle.length,
     },
     zusammenfassung,
     konten,

@@ -37,6 +37,8 @@ export interface Beleg {
   documentDate: string | null;
   /** Name des Dauerbelegs, aus dem der Beleg stammt; null bei einem gewöhnlichen Beleg (#3485) */
   dauerbelegName: string | null;
+  /** ID der Vorlage, aus der der Beleg stammt; null bei einem gewöhnlichen Beleg (#3576) */
+  dauerbelegId: string | null;
   /** Bezeichnung aus der ersten Position mit Text */
   beschreibung: string;
   flaeche: AufstellungKostenzeile["flaeche"];
@@ -242,6 +244,7 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
       dateiname: doc.filename,
       documentDate: doc.documentDate,
       dauerbelegName: doc.recurringDocumentId === null ? null : (vorlagen.get(doc.recurringDocumentId) ?? null),
+      dauerbelegId: doc.recurringDocumentId,
       beschreibung: ersteBeschreibung(positionen.map((z) => z.description)),
       flaeche: flaechen.length === 1 ? flaecheAus(mitFlaeche[0]!.allocation) : null,
       gruppen,

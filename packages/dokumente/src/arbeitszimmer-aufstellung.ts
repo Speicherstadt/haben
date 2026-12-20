@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { type ArbeitszimmerAufstellung, type AufstellungKostenzeile, formatHundredths, zeitraumText } from "@haben/core";
+import { type ArbeitszimmerAufstellung, type AufstellungKostenzeile, formatHundredths, TRENNSATZ, zeitraumText } from "@haben/core";
 import { formatDate } from "./format.ts";
 import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 
@@ -43,6 +43,44 @@ function flaechenZeilen(a: ArbeitszimmerAufstellung): string[] {
   return zeilen;
 }
 
+/** Zahl mit Einzahl und Mehrzahl: „1 Quelldokument“, „2 Quelldokumente“ */
+const anzahl = (n: number, eins: string, viele: string): string => `${n} ${n === 1 ? eins : viele}`;
+
+/**
+ * Kopfzeile (#3576): Zeitraum und drei Zahlen statt der alten Zeilenzahl — Quelldokumente, Buchungsvorgänge,
+ * Buchungspositionen. Ohne Zeilen bleibt sie leer; ein Jahr nur mit Pauschale hat keine.
+ */
+function kopfzeileText(a: ArbeitszimmerAufstellung): string {
+  if (a.kopf.buchungspositionen === 0) return "";
+  return [
+    a.kopf.zeitraum ?? "",
+    anzahl(a.kopf.quelldokumente, "Quelldokument", "Quelldokumente"),
+    anzahl(a.kopf.buchungsvorgaenge, "Buchungsvorgang", "Buchungsvorgänge"),
+    anzahl(a.kopf.buchungspositionen, "Buchungsposition", "Buchungspositionen"),
+  ]
+    .filter((t) => t !== "")
+    .join(" · ");
+}
+
+/**
+ * USt- und Vorsteuer-Hinweis unter der Jahresübersicht (#3538, #3574): „USt betr.“ ist die Umsatzsteuer auf den
+ * betrieblichen Anteil. Der zweite Satz nennt den Betrag, der als gebuchte Vorsteuer in den Vorsteuerzeilen derselben
+ * Buchungen steht — aus den Zeilen gelesen, nicht aus der USt-Spalte abgeleitet, und ohne Abzugsversprechen: Was
+ * abziehbar ist, entscheidet die Buchung (§ 15 UStG). Die Spalte gibt es nur mit Zeilen, ein Jahr nur mit Pauschale hat
+ * keinen Hinweis dazu (N1); der Klammerzusatz behauptet einen Verzicht nur, wenn die Zeilen Umsatzsteuer tragen und
+ * trotzdem keine Vorsteuer gebucht ist.
+ */
+function ustHinweisText(a: ArbeitszimmerAufstellung): string {
+  if (a.kopf.zeilen === 0) return "";
+  const vorsteuer = a.zusammenfassung.vorsteuerAbziehbar;
+  const betrag = (cents: number) => formatHundredths(cents);
+  const kopf = "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil.";
+  const schluss = "Ob und wie Vorsteuer abziehbar ist, entscheidet die Buchung (§ 15 UStG).";
+  if (vorsteuer === 0)
+    return `${kopf} Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 0,00 €${a.zusammenfassung.steuer === 0 ? "" : " (ohne Vorsteuerabzug gebucht)"}. ${schluss}`;
+  return `${kopf} Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt ${betrag(vorsteuer)} € (kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal). ${schluss}`;
+}
+
 /** Eine Zeile der Tabellen mit fertig formatierten Beträgen */
 function tabellenZeile(z: AufstellungKostenzeile) {
   return {
@@ -74,7 +112,7 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
   const anschrift = anschriftText(firma);
   const titel = "Häusliches Arbeitszimmer";
   const hatZeilen = a.kopf.zeilen > 0;
-  // Abzugsmethode (#3523): eigener Satz, wenn vorhanden; sonst trägt der Leitsatz die Einordnung (beide gebucht, vor 2023)
+  // Abzugsmethode (#3523): eigener Satz, wenn vorhanden; sind beide Wege gebucht, trägt der Trenn-Satz die Einordnung
   const abzugsmethode = a.hinweise.find((h) => h.startsWith("Gewählte Abzugsmethode")) ?? "";
   const kontoZeile =
     a.konten.length === 1
@@ -82,17 +120,8 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       : a.konten.length > 1
         ? `Konten ${a.konten.join(", ")} / Anlage EÜR E6003101`
         : "Anlage EÜR E6003101";
-  const objektzeile = [anschrift, hatZeilen ? (a.kopf.zeitraum ?? "") : "", hatZeilen ? `${a.kopf.zeilen} ${a.kopf.zeilen === 1 ? "Zeile" : "Zeilen"}` : ""]
-    .filter((t) => t !== "")
-    .join(" / ");
-  const vorsteuer = a.zusammenfassung.vorsteuerAbziehbar;
-  // Die Spalte „USt betr.“ gibt es nur mit Zeilen; ein Jahr nur mit Pauschale hat keine Tabelle und keinen Hinweis dazu (N1, #3538).
-  // Der Klammerzusatz behauptet einen Verzicht nur, wenn die Zeilen überhaupt Umsatzsteuer tragen und trotzdem keine Vorsteuer gebucht ist.
-  const ustHinweis = !hatZeilen
-    ? ""
-    : vorsteuer === 0
-      ? `Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Gebuchte Vorsteuer: 0,00 €${a.zusammenfassung.steuer === 0 ? "." : " (ohne Vorsteuerabzug gebucht)."}`
-      : `Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Als Vorsteuer gebucht und abziehbar: ${betrag(vorsteuer)} € aus den Vorsteuerzeilen derselben Buchungen (nicht aus der USt-Spalte; bei einem Beleg mit Positionen außerhalb des Arbeitszimmers die ganze Vorsteuer des Belegs).`;
+  const objektzeile = [anschrift, kopfzeileText(a)].filter((t) => t !== "").join(" / ");
+  const ustHinweis = ustHinweisText(a);
 
   const halbjahre = hatZeilen
     ? a.halbjahre.map((h) => ({
@@ -115,8 +144,9 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
     objektzeile,
     firma: firma.name,
     objektAnschrift: anschrift,
-    // Der Satz, der die beiden Wege trennt, steht als Leitsatz über den Blöcken
-    leitung: a.hinweise[0] ?? "",
+    // #3573: Der Trenn-Satz steht nur im gesperrten Fehlerfall über den Blöcken; die Jahrespauschale wird erst gezeigt,
+    // wenn sie gebucht ist, und dann trägt der Pauschale-Block sie
+    leitung: a.hinweise.includes(TRENNSATZ) ? TRENNSATZ : "",
     betrieblicherAnteil: hatZeilen
       ? {
           titel: "BETRIEBLICHER ANTEIL NETTO",
@@ -160,8 +190,8 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       zeilen: a.ohneZahlung.map(tabellenZeile),
     },
     ausserhalb: a.ausserhalb ? { titel: a.ausserhalb.titel, zeilen: a.ausserhalb.zeilen.map(tabellenZeile) } : null,
-    // Der Leitsatz und die Abzugsmethode stehen oben; alles andere steht gesammelt unter den Tabellen
-    hinweise: a.hinweise.slice(1).filter((h) => h !== abzugsmethode),
+    // Der Trenn-Satz und die Abzugsmethode stehen oben; alles andere steht gesammelt unter den Tabellen
+    hinweise: a.hinweise.filter((h) => h !== abzugsmethode && h !== TRENNSATZ),
     hinweiseTitel: "Hinweise",
     fussnote: "Erstellt mit Haben. Betrieblich und privat stehen so im Journal; dieses Blatt rechnet nichts nach.",
     fussLinks: [titel, firma.ort.trim(), String(a.kopf.jahr)].filter((t) => t !== "").join(" / "),

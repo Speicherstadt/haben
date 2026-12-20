@@ -374,7 +374,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(blatt).not.toContain("Konto 4288");
     expect(blatt).not.toContain("Januar bis Juni");
     // N1 (#3538): Kein Vorsteuer-Hinweis und keine Spalte „USt betr.“ in einem Jahr nur mit Pauschale
-    expect(blatt).not.toContain("Gebuchte Vorsteuer");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
     expect(blatt).not.toContain("USt betr.");
   });
 

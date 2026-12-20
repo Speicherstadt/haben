@@ -62,7 +62,7 @@
 ]
 #text(size: 8.5pt, semibold(d.kontoZeile))
 
-// Leitsatz: Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander, nie als Summe
+// Trenn-Satz nur im gesperrten Fehlerfall: Pauschale und tatsächliche Kosten zugleich gebucht (#3523, #3573)
 #if d.leitung != "" [
   #v(2mm)
   #block(fill: rgb("f4f4f4"), inset: 2.5mm, radius: 1mm, width: 100%, text(size: 8pt, d.leitung))
@@ -173,7 +173,7 @@
     #v(2mm)
   ]
   #table(
-    columns: (17mm, 8mm, 1fr, 20mm, 18mm, 20mm, 20mm, 20mm),
+    columns: (21mm, 9mm, 1fr, 20mm, 18mm, 20mm, 20mm, 20mm),
     align: (left + bottom, left + bottom, left + bottom, right + bottom, right + bottom, right + bottom, right + bottom, right + bottom),
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
     inset: (x: 1.2mm, y: 0.9mm),
@@ -220,7 +220,7 @@
   #semibold(text(size: 12pt, d.ohneZahlung.titel))
   #v(1.5mm)
   #table(
-    columns: (17mm, 8mm, 1fr, 20mm, 18mm, 20mm, 20mm, 20mm),
+    columns: (21mm, 9mm, 1fr, 20mm, 18mm, 20mm, 20mm, 20mm),
     align: (left + bottom, left + bottom, left + bottom, right + bottom, right + bottom, right + bottom, right + bottom, right + bottom),
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
     inset: (x: 1.2mm, y: 0.9mm),
@@ -253,7 +253,7 @@
   #semibold(text(size: 12pt, d.ausserhalb.titel))
   #v(1.5mm)
   #table(
-    columns: (17mm, 8mm, 1fr, 20mm, 18mm, 20mm, 20mm, 20mm),
+    columns: (21mm, 9mm, 1fr, 20mm, 18mm, 20mm, 20mm, 20mm),
     align: (left + bottom, left + bottom, left + bottom, right + bottom, right + bottom, right + bottom, right + bottom, right + bottom),
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
     inset: (x: 1.2mm, y: 0.9mm),

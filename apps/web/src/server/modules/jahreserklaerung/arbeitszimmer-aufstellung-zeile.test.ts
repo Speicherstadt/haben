@@ -350,7 +350,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(blatt).toContain("stammt der Betrag aus keiner Position des Belegs");
     expect(blatt).toContain("nicht abziehbare Vorsteuer (§ 15 Abs. 4 UStG)");
     expect(blatt).toContain("9,50 €");
-    expect(blatt).toContain("Als Vorsteuer gebucht und abziehbar: 9,50 €");
+    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
     expect(blatt).not.toContain("steht nicht fest, welche Position");
   });
 
@@ -364,7 +364,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil");
-    expect(blatt).toContain("Als Vorsteuer gebucht und abziehbar: 9,50 €");
+    // #3574: Der Betrag steht als gebuchte Vorsteuer in den Vorsteuerzeilen, ohne Abzugsversprechen (§ 15 UStG entscheidet die Buchung)
+    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
+    expect(blatt).toContain("Ob und wie Vorsteuer abziehbar ist, entscheidet die Buchung (§ 15 UStG)");
+    expect(blatt).not.toContain("Als Vorsteuer gebucht und abziehbar");
   });
 
   it("nimmt die Vorsteuer aus den gebuchten Zeilen, nicht aus einem Firmenflag", async () => {
@@ -375,10 +378,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(1_900);
   });
 
-  it("zählt die ganze Vorsteuer des Mischbelegs und nur die USt der Arbeitszimmer-Position in „USt betr.“", async () => {
+  it("bucht die Vorsteuer des Mischbelegs aus den Vorsteuerzeilen und zeigt in „USt betr.“ nur die USt der Arbeitszimmer-Position", async () => {
     // Arbeitszimmer 100,00/19,00 plus Position 50,00/9,50 eines anderen Kontos: Das Journal bucht die Vorsteuer je Satz für
     // den ganzen Beleg (document-split-posting.ts), also 28,50 €. Die Spalte USt betr. zeigt nur die USt der
-    // Arbeitszimmer-Position (19,00 €).
+    // Arbeitszimmer-Position (19,00 €). Der USt-Hinweis nennt die gebuchte Vorsteuer ohne „ganze Vorsteuer des Belegs“ (#3574).
     await beleg("2025-02-10", [
       betrieblich(1900, 10_000, null),
       { category: "software", ownAccountId: null, taxRate: 1900, net: 5_000, description: "Lizenz", parentId: null },
@@ -391,8 +394,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(2_850);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain("Als Vorsteuer gebucht und abziehbar: 28,50 €");
-    expect(blatt).toContain("bei einem Beleg mit Positionen außerhalb des Arbeitszimmers die ganze Vorsteuer des Belegs");
+    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 28,50 €");
+    expect(blatt).toContain("(kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal)");
+    expect(blatt).not.toContain("ganze Vorsteuer des Belegs");
   });
 
   it("nennt die Zeile nach dem Dauerbeleg und in der Referenz die Datei, wenn Beschreibung und Rechnungsnummer fehlen", async () => {
@@ -440,6 +444,53 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const zeilen = alleZeilen(a);
     expect(zeilen).toHaveLength(1);
     expect(zeilen[0]).toMatchObject({ bezeichnung: "Hausverwaltung Muster", referenz: "az-zeile-1.jpg" });
+  });
+
+  it("gibt allen Terminbelegen derselben Vorlage eine Kennung und dem gewöhnlichen Beleg seine eigene (#3576)", async () => {
+    // Zwei Monatsausprägungen aus einer Vorlage: zwei Belege, ein Quelldokument
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      {
+        name: "Miete Arbeitszimmer",
+        supplierName: "Hausverwaltung Muster",
+        supplierUstId: "",
+        reference: "",
+        payment: "privat",
+        amounts: [{ category: "arbeitszimmer", taxRate: 1900, net: 30_000, tax: 5_700, description: "" }],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2025-01-10",
+        endDate: null,
+        dueDays: 0,
+      },
+      { bytes: new TextEncoder().encode("%PDF-1.4\n% Vertrag\n%%EOF\n"), filename: "miete.pdf" },
+    );
+    await lauf.runDueDauerbelege("2025-01-10");
+    await lauf.runDueDauerbelege("2025-02-10");
+    const ausVorlage = await sql<{ id: string }[]>`
+      select id from documents where recurring_document_id = ${vorlage.id} order by document_date, id`;
+    expect(ausVorlage).toHaveLength(2);
+    for (const doc of ausVorlage) await documents.bookDocument(actor, doc.id);
+    // Ein gewöhnlicher Beleg bleibt eine eigene Quelle mit eigener Kennung
+    await beleg("2025-03-10", [betrieblich(1900, 10_000, null, "Abschlag Strom")]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(alleZeilen(a).map((z) => [z.datum, z.belegId, z.bezeichnung])).toEqual([
+      ["2025-01-10", "A", "Miete Arbeitszimmer"],
+      ["2025-02-10", "A", "Miete Arbeitszimmer"],
+      ["2025-03-10", "B", "Abschlag Strom"],
+    ]);
+    // Verzeichnis ohne Doppel: die Vorlage einmal, der gewöhnliche Beleg einmal
+    expect(a.belege).toEqual([
+      { id: "A", referenz: "miete.pdf", kurztext: "Hausverwaltung Muster · Miete Arbeitszimmer" },
+      { id: "B", referenz: "AZ-1", kurztext: "Hausverwaltung Muster · Abschlag Strom" },
+    ]);
+    // Kopfzahlen: 2 Quelldokumente, 3 Buchungsvorgänge (zwei Monatsausprägungen und der gewöhnliche Beleg), 3 Positionen
+    expect([a.kopf.quelldokumente, a.kopf.buchungsvorgaenge, a.kopf.buchungspositionen]).toEqual([2, 3, 3]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Januar bis März 2025 · 2 Quelldokumente · 3 Buchungsvorgänge · 3 Buchungspositionen");
   });
 
   it("nennt in den Hinweisen die Datei statt „ohne Belegnummer“, wenn die Rechnungsnummer fehlt", async () => {

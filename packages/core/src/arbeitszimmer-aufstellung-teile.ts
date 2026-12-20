@@ -25,6 +25,12 @@ export interface AufstellungBeleg {
 export interface AufstellungBelegQuelle {
   /** stabiler Schlüssel: `documents.id` oder `journal:<entryId>` für eine Buchung ohne Beleg */
   id: string;
+  /**
+   * Schlüssel des Quelldokuments (#3576): Alle Ausprägungen eines Dauerbelegs tragen seine Vorlage
+   * (`vorlage:<recurringDocumentId>`) und damit eine Kennung; ein gewöhnlicher Beleg, eine Buchung ohne Beleg oder eine
+   * Zeile ohne Quelle steht mit ihrer eigenen `id` für sich. Fehlt der Eintrag, gilt `id`.
+   */
+  quelldokument: string;
   rechnungsnummer: string | null;
   dateiname: string | null;
   belegdatum: string | null;
@@ -125,6 +131,12 @@ export interface ArbeitszimmerAufstellung {
     von: string | null;
     bis: string | null;
     zeitraum: string | null;
+    /** eindeutige Quelldokumente auf dem Blatt (#3576): je Dauerbeleg die Vorlage, sonst der Beleg selbst */
+    quelldokumente: number;
+    /** Buchungsvorgänge: eindeutige Belege der Zeilen (je Dauerbeleg-Ausprägung einer, je gewöhnlichem Beleg einer) */
+    buchungsvorgaenge: number;
+    /** Buchungspositionen: alle Zeilen auf dem Blatt, „Ohne Zahlung“ und „Außerhalb des Jahres“ mitgezählt */
+    buchungspositionen: number;
   };
   zusammenfassung: AufstellungSummen & { vorsteuerAbziehbar: Cents };
   konten: string[];
@@ -146,9 +158,13 @@ export const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Ju
 export const PAUSCHALE_SATZ =
   "Die Jahrespauschale beträgt 1.260 € im Jahr und ermäßigt sich um 105 € für jeden vollen Kalendermonat, in dem das Arbeitszimmer nicht der Mittelpunkt der gesamten betrieblichen Tätigkeit war (§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG).";
 
-/** Der Satz, der die beiden Wege trennt: Er steht vor den Blöcken, nicht als Summe darunter */
-export const LEITSATZ =
-  "Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt für das Jahr (BMF v. 15.8.2023, Rn. 1). In die Zeile E6003101 gehört nur eines von beidem; dieses Blatt zeigt beide getrennt und addiert sie nicht.";
+/**
+ * Der Trenn-Satz für den gesperrten Fehlerfall (#3523, #3573): Pauschale und tatsächliche Kosten sind zugleich gebucht.
+ * Sonst steht er nicht auf dem Blatt — die Jahrespauschale wird erst gezeigt, wenn sie gebucht ist, und dann trägt sie
+ * der Pauschale-Block. Er steht vor den Blöcken, nicht als Summe darunter.
+ */
+export const TRENNSATZ =
+  "Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt für das Jahr (BMF v. 15.8.2023, Rn. 1). In die Zeile E6003101 gehört nur eines von beidem; gebucht sind hier beide Wege zugleich, die Jahrespauschale steht als eigener Block daneben und wird nicht zu den tatsächlichen Kosten addiert.";
 
 export const NULLSUMME: AufstellungSummen = { netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0 };
 
@@ -216,9 +232,12 @@ export const summenVon = (zeilen: readonly AufstellungKostenzeile[]): Aufstellun
   );
 
 /**
- * Verzeichnis und Reihenfolge der Belege (Blocker 4.1): nach dem ersten Auftreten auf dem Blatt, also wirksames Datum der
- * ersten Zeile aufsteigend, innerhalb desselben Tages die Zeilenreihenfolge (Journal); Belege ohne Datum folgen danach,
- * sortiert nach Referenz. Jeder Beleg mit mindestens einer Zeile hat eine Kennung, auch der Block „Ohne Zahlung“.
+ * Verzeichnis und Reihenfolge der Belege (Blocker 4.1, #3576): Ein Eintrag je **Quelldokument**, nicht je Ausprägung.
+ * Ein Dauerbeleg bekommt eine Kennung, alle seine monatlichen Belege tragen sie; ein gewöhnlicher Beleg, eine Buchung ohne
+ * Beleg und eine Zeile ohne Quelle stehen für sich. Die Reihenfolge folgt dem ersten Auftreten auf dem Blatt, also dem
+ * wirksamen Datum der ersten Zeile aufsteigend, innerhalb desselben Tages der Zeilenreihenfolge (Journal); Einträge ohne
+ * Datum folgen danach, sortiert nach Referenz. Jedes Quelldokument mit mindestens einer Zeile hat eine Kennung, auch im
+ * Block „Ohne Zahlung“.
  */
 export function verzeichnis(
   quellen: readonly AufstellungBelegQuelle[],
@@ -226,16 +245,19 @@ export function verzeichnis(
 ): { belege: AufstellungBeleg[]; vonQuelle: Map<string, AufstellungBeleg> } {
   const quelleVon = new Map<string, AufstellungBelegQuelle>();
   for (const q of quellen) quelleVon.set(q.id, q);
-  const erste = new Map<string, { datum: string | null; index: number; reihenfolge: number }>();
+  const schluessel = (id: string): string => quelleVon.get(id)?.quelldokument ?? id;
+  const erste = new Map<string, { quelleId: string; datum: string | null; reihenfolge: number }>();
   for (const z of zeilen) {
-    if (erste.has(z.quelle)) continue;
-    erste.set(z.quelle, { datum: z.datum, index: erste.size, reihenfolge: z.index });
+    const key = schluessel(z.quelle);
+    if (erste.has(key)) continue;
+    erste.set(key, { quelleId: z.quelle, datum: z.datum, reihenfolge: z.index });
   }
-  const eintraege = [...erste.entries()].map(([id, wert]) => {
+  const eintraege = [...erste.entries()].map(([key, wert]) => {
     const quelle =
-      quelleVon.get(id) ??
+      quelleVon.get(wert.quelleId) ??
       ({
-        id,
+        id: wert.quelleId,
+        quelldokument: key,
         rechnungsnummer: null,
         dateiname: null,
         belegdatum: null,
@@ -247,7 +269,7 @@ export function verzeichnis(
     const referenz = belegReferenz(quelle, wert.datum);
     const kurztext = belegKurztext(quelle);
     const dokumentId = quelle.dokumentId ?? "";
-    return { quelle, wert, referenz, kurztext, dokumentId };
+    return { key, quelleId: wert.quelleId, wert, referenz, kurztext, dokumentId };
   });
   eintraege.sort((a, b) => {
     const aDatiert = a.wert.datum !== null;
@@ -270,7 +292,13 @@ export function verzeichnis(
   eintraege.forEach((e, i) => {
     const beleg: AufstellungBeleg = { id: belegKennung(i), referenz: e.referenz, kurztext: e.kurztext };
     belege.push(beleg);
-    vonQuelle.set(e.quelle.id, beleg);
+    vonQuelle.set(e.key, beleg);
+    vonQuelle.set(e.quelleId, beleg);
   });
+  // Jede Ausprägung eines Dauerbelegs trägt die Kennung ihres Quelldokuments, auch wenn eine andere seine erste Zeile stellt
+  for (const q of quellen) {
+    const beleg = vonQuelle.get(schluessel(q.id));
+    if (beleg) vonQuelle.set(q.id, beleg);
+  }
   return { belege, vonQuelle };
 }

@@ -26,8 +26,10 @@ const zimmerVorn = flaeche(16, 48, 3_334);
 const zimmerHinten = flaeche(20, 48, 4_167);
 
 function quelle(over: Partial<AufstellungBelegQuelle> = {}): AufstellungBelegQuelle {
+  const id = over.id ?? "beleg-1";
   return {
-    id: "beleg-1",
+    id,
+    quelldokument: over.quelldokument ?? id,
     rechnungsnummer: over.rechnungsnummer ?? "MB-1",
     dateiname: "beleg.jpg",
     belegdatum: "2026-02-01",
@@ -239,13 +241,14 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(belegKurztext({ ...basis, lieferant: " ", vorlagenname: null, beschreibung: "" })).toBe("–");
   });
 
-  it("nennt die Abzugsmethode je Fall und addiert die Pauschale nie zu den tatsächlichen Kosten", () => {
+  it("nennt die Abzugsmethode je Fall, streicht den alten Kasten und addiert die Pauschale nie zu den tatsächlichen Kosten", () => {
     const nurKosten = bauen([zeile({ datum: "2026-02-10" })]);
-    expect(nurKosten.hinweise[0]).toContain("E6003101");
-    expect(nurKosten.hinweise[0]).toContain("nur eines von beidem");
-    expect(nurKosten.hinweise[1]).toBe(
+    // #3573: Über den Blöcken steht kein Kasten mehr; der Abzugsmethoden-Satz ist der erste Hinweis und sagt nicht „getrennt“
+    expect(nurKosten.hinweise[0]).toBe(
       "Gewählte Abzugsmethode für 2026: Tatsächliche Aufwendungen gemäß § 4 Abs. 5 Satz 1 Nr. 6b EStG. Die Jahrespauschale wird nicht in Anspruch genommen.",
     );
+    expect(nurKosten.hinweise.join(" ")).not.toContain("zeigt beide getrennt");
+    expect(nurKosten.hinweise.join(" ")).not.toContain("nur eines von beidem");
     // Keine Gesamtsumme über beide Wege: die Zusammenfassung zählt nur die Zeilen, der Pauschalenblock steht daneben
     expect(nurKosten.pauschale).toBeNull();
     expect(nurKosten.zusammenfassung.gesamt).toBe(39_675 + 66_660);
@@ -253,7 +256,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const nurPauschale = bauen([], { pauschale: pauschale630 });
     expect(nurPauschale.pauschale).toMatchObject({ betrag: 63_000, monate: [1, 2, 3, 4, 5, 6, 9, 10, 11, 12] });
     expect(nurPauschale.pauschale?.satz).toContain("1.260");
-    expect(nurPauschale.hinweise[1]).toBe(
+    expect(nurPauschale.hinweise[0]).toBe(
       "Gewählte Abzugsmethode für 2026: Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG; tatsächliche Aufwendungen werden nicht angesetzt.",
     );
     expect(nurPauschale.zusammenfassung.gesamt).toBe(0);
@@ -261,11 +264,68 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(nurPauschale.kopf.zeitraum).toBeNull();
     expect(nurPauschale.hinweise.join(" ")).toContain("keine Aufwendungen");
 
+    // Sind Pauschale und tatsächliche Kosten zugleich gebucht (gesperrter Fehlerfall), trägt der Trenn-Satz die Einordnung
+    const beide = bauen([zeile({ datum: "2026-02-10" })], { pauschale: pauschale630 });
+    expect(beide.hinweise[0]).toContain("stehen anstelle voneinander");
+    expect(beide.hinweise[0]).toContain("nur eines von beidem");
+    expect(beide.hinweise[0]).toContain("gebucht sind hier beide Wege zugleich");
+    expect(beide.hinweise[0]).not.toContain("zeigt beide getrennt");
+    expect(beide.hinweise.some((h) => h.startsWith("Gewählte Abzugsmethode"))).toBe(false);
+
     // Vor 2023 trägt der Hinweis den Grund, die Abzugsmethode schreibt nicht „wird nicht in Anspruch genommen“
     const alt = bauen([zeile({ datum: "2022-02-10" })], { jahr: 2022 });
     expect(alt.pauschale).toBeNull();
     expect(alt.hinweise.join(" ")).toContain("Die Jahrespauschale gibt es erst ab 2023");
     expect(alt.hinweise.some((h) => h.startsWith("Gewählte Abzugsmethode"))).toBe(false);
+    expect(alt.hinweise.join(" ")).not.toContain("wird nicht in Anspruch genommen");
+    expect(alt.hinweise.join(" ")).not.toContain("zeigt beide getrennt");
+  });
+
+  it("gibt jedem Quelldokument eine Kennung und führt die Ausprägungen eines Dauerbelegs darauf (#3576)", () => {
+    const monate = ["2026-01-10", "2026-02-10", "2026-03-10"];
+    const kosten = [
+      // Drei Monate aus derselben Vorlage: drei Belege, ein Quelldokument
+      ...monate.map((datum, i) => zeile({ beleg: `miete-${i + 1}`, datum, bezeichnung: "Miete Arbeitszimmer" })),
+      // Ein gewöhnlicher Beleg mit zwei Positionen: zwei Zeilen, eine Kennung
+      zeile({ beleg: "strom-1", datum: "2026-02-20", bezeichnung: "Wasser/Abwasser" }),
+      zeile({ beleg: "strom-1", datum: "2026-02-20", bezeichnung: "Abschlag Strom" }),
+      // Ein zweiter gewöhnlicher Beleg bekommt seine eigene Kennung, auch wenn er dieselbe Bezeichnung trägt
+      zeile({ beleg: "strom-2", datum: "2026-04-20", bezeichnung: "Abschlag Strom" }),
+    ];
+    const belege = [
+      ...monate.map((belegdatum, i) =>
+        quelle({
+          id: `miete-${i + 1}`,
+          quelldokument: "vorlage:dauer-1",
+          rechnungsnummer: null,
+          dateiname: "mietvertrag.pdf",
+          vorlagenname: "Miete Arbeitszimmer",
+          belegdatum,
+        }),
+      ),
+      quelle({ id: "strom-1", rechnungsnummer: "SW-1", belegdatum: "2026-02-20", beschreibung: "Abschlag Strom" }),
+      quelle({ id: "strom-2", rechnungsnummer: "SW-2", belegdatum: "2026-04-20", beschreibung: "Abschlag Strom" }),
+    ];
+    const a = bauen(kosten, { belege });
+    // Das Verzeichnis hat einen Eintrag je Quelldokument, keinen zweiten für die Monatsausprägungen desselben Dauerbelegs
+    expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
+      ["A", "mietvertrag.pdf"],
+      ["B", "SW-1"],
+      ["C", "SW-2"],
+    ]);
+    expect(zeilenAus(a).map((z) => [z.datum, z.belegId])).toEqual([
+      ["2026-01-10", "A"],
+      ["2026-02-10", "A"],
+      ["2026-02-20", "B"],
+      ["2026-02-20", "B"],
+      ["2026-03-10", "A"],
+      ["2026-04-20", "C"],
+    ]);
+    // Kopfzahlen: 3 Quelldokumente, 5 Buchungsvorgänge (drei Monatsausprägungen und zwei gewöhnliche Belege) und 6 Buchungspositionen
+    expect(a.kopf.quelldokumente).toBe(3);
+    expect(a.kopf.buchungsvorgaenge).toBe(5);
+    expect(a.kopf.buchungspositionen).toBe(6);
+    expect(a.kopf.zeilen).toBe(6);
   });
 
   it("zeigt eine Pauschale über 0,00 € nicht als Block, sondern nennt sie im Hinweis", () => {

@@ -144,6 +144,9 @@ export function bezeichnungAus(zuordnung: Zuordnung | null, beleg: Beleg | undef
 export function quelleFuerDokument(dokumentId: string, beleg: Beleg | undefined): AufstellungBelegQuelle {
   return {
     id: dokumentId,
+    // #3576: Ein Beleg aus einem Dauerbeleg gehört mit allen seinen Monatsausprägungen zur Vorlage; ein gewöhnlicher Beleg
+    // und eine Buchung ohne Beleg stehen für sich selbst
+    quelldokument: beleg?.dauerbelegId ? `vorlage:${beleg.dauerbelegId}` : dokumentId,
     rechnungsnummer: beleg?.invoiceNumber ?? null,
     dateiname: beleg?.dateiname ?? null,
     belegdatum: beleg?.documentDate ?? null,
@@ -158,6 +161,7 @@ export function quelleFuerDokument(dokumentId: string, beleg: Beleg | undefined)
 export function quelleOhneDokument(schluessel: string): AufstellungBelegQuelle {
   return {
     id: schluessel,
+    quelldokument: schluessel,
     rechnungsnummer: null,
     dateiname: null,
     belegdatum: null,
