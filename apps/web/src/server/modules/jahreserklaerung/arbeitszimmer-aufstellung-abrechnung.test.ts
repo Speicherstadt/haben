@@ -470,6 +470,52 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Wasser"]);
   }, 30_000);
 
+  it("benennt die allein tragende Zeile einer Ein-Satz-Abrechnung einer Art „Gutschrift Frischwasser“ (#3616)", async () => {
+    await firma("SKR03");
+    // Frischwasser 7 % (200,00 € brutto, 14,00 € USt), keine private Nutzung; Guthaben 100,00 €. Die eine Aufwandszeile
+    // trägt den ganzen Beleg (`ganz.beschreibung`); sie heißt wie ihre Gruppe, der Belegtext im Belegverzeichnis bleibt der
+    // Art-Text „Gutschrift Wasser“. Der Fall hält die Änderung an `ganz.beschreibung` fest (Plan-Review-R1-Blocker 2).
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" }], -10_000, 31_400, "Wasserabrechnung");
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(1);
+    expect(a.ohneZahlung[0]!.bezeichnung).toBe("Gutschrift Frischwasser");
+    expect(a.ohneZahlung[0]!.netto + a.ohneZahlung[0]!.steuer).toBe(-10_000);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Frischwasser");
+    // Belegverzeichnis/Kurztext: weiter der Buchungstext des Belegs, nicht die einzelne Positionsbeschreibung
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Wasser");
+    expect(blatt).not.toContain("Wasserabrechnung");
+  }, 30_000);
+
+  it("nimmt bei mehreren Beschreibungen eines Satzes die erste in Lesereihenfolge (#3616)", async () => {
+    await firma("SKR03");
+    // Dieselbe Wasser-Abrechnung wie oben, aber „Wasser Grundpreis“ steht vor „Wasser“: Je Satz gilt die erste nicht-leere
+    // Beschreibung seiner Posten in Positionsreihenfolge, auch wenn die knappere dahinter steht — wie bei jeder gewöhnlichen
+    // Gruppe (#3519). Der Test hält die Reihenfolge fest, statt sie zu verschweigen; die Gegenrichtung steht oben.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 6_000, privat: 3_000, beschreibung: "Wasser Grundpreis" },
+        { taxRate: 700, gesamt: 24_000, privat: 12_000, beschreibung: "Wasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 5_000, beschreibung: "Abwasser" },
+      ],
+      -24_800,
+      66_900,
+      "Wasserabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Wasser Grundpreis", "Gutschrift Abwasser"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Wasser Grundpreis");
+    expect(blatt).toContain("Gutschrift Abwasser");
+    expect(blatt).not.toContain("Wasserabrechnung");
+  }, 30_000);
+
   it("benennt eine Strom-Abrechnung „Gutschrift Strom“ und hält das Wortkriterium bei „Grundpreis“ fest (#3577)", async () => {
     await firma("SKR03");
     // Strom 19 %: 100,00 € und 20,00 € Grundpreis, je halb privat. Beide Beschreibungen tragen „Strom“ („Strom Grundpreis“),

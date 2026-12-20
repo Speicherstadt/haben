@@ -24,7 +24,11 @@ export interface Gruppe extends Betraege {
   satz: number;
   kost1: string | null;
   kost2: string | null;
-  /** erste nicht-leere Beschreibung der Positionen dieser Gruppe (#3519); bei einem Abrechnungsbeleg der Buchungstext (#3577) */
+  /**
+   * erste nicht-leere Beschreibung der Positionen dieser Gruppe (#3519). Bei einem Abrechnungsbeleg einer Art („wasser“/
+   * „strom“) ist es die Richtung mit der ersten Beschreibung ihres Satzes (#3616, „Gutschrift Frischwasser“), sonst der
+   * Buchungstext nach Saldo und Art (#3577).
+   */
   beschreibung: string;
 }
 
@@ -292,6 +296,8 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
       doc.abrechnung === null
         ? gruppenAusPositionen(positionen, entnahmen, kennungen)
         : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung, richtungAus(doc.abrechnung));
+    // Die eine Zeile, die den ganzen Beleg trägt, heißt wie ihre Gruppe (#3616): bei einer Ein-Satz-Abrechnung einer Art mit
+    // eigener Beschreibung „Gutschrift Frischwasser“. Der Belegtext bleibt `Beleg.beschreibung` für Kurztext und Belegverzeichnis.
     const ganz = { netto: 0, steuer: 0, privat: 0, beschreibung: ersteBeschreibung(gruppen.map((g) => g.beschreibung)) };
     for (const g of gruppen) {
       ganz.netto += g.netto;
