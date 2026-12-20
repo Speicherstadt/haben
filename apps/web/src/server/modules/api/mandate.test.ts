@@ -249,4 +249,28 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/…/mandate (Postgres, #2637
     expect(nachher.status).toBe(422);
     expect(nachher.json!.error!.message).toMatch(/kein gültiges Lastschriftmandat/);
   });
+
+  it("Liste blättert mit limit und offset, das jüngste zuerst; total zählt alle", async () => {
+    const t = await token(["mandate:schreiben"]);
+    const path = `/kontakte/${contactId}/mandate`;
+    await call(t, "POST", path, mandat({ reference: "ABO-ALT", signedOn: `${year - 2}-01-10` }));
+    await call(t, "POST", path, mandat({ reference: "ABO-NEU", signedOn: `${year - 1}-01-10` }));
+    await call(t, "POST", path, mandat({ reference: "ABO-MITTE", signedOn: `${year - 1}-01-05` }));
+    const seite = await call(t, "GET", `${path}?limit=1&offset=1`);
+    expect(seite.json).toMatchObject({ total: 3, limit: 1, offset: 1 });
+    expect((seite.json!.data as { reference: string }[]).map((m) => m.reference)).toEqual(["ABO-MITTE"]);
+    const rest = await call(t, "GET", `${path}?limit=2&offset=1`);
+    expect((rest.json!.data as { reference: string }[]).map((m) => m.reference)).toEqual(["ABO-MITTE", "ABO-ALT"]);
+    expect((await call(t, "GET", `${path}?offset=3`)).json).toMatchObject({ total: 3, data: [] });
+  });
+
+  it("zweiter Widerruf mit gleichem Grund, aber anderem Datum: 422, der erste bleibt", async () => {
+    const t = await token(["mandate:schreiben"]);
+    const { id } = (await call(t, "POST", `/kontakte/${contactId}/mandate`, mandat())).json!;
+    expect((await call(t, "POST", `/mandate/${id}/widerruf`, { revokedOn: `${year - 1}-09-30`, reason: "Bankwechsel" })).status).toBe(200);
+    const anderesDatum = await call(t, "POST", `/mandate/${id}/widerruf`, { revokedOn: `${year - 1}-10-31`, reason: "Bankwechsel" });
+    expect(anderesDatum.status).toBe(422);
+    expect(anderesDatum.json!.error!.message).toBe("Das Mandat ist schon widerrufen.");
+    expect((await call(t, "GET", `/mandate/${id}`)).json).toMatchObject({ revocation: { revokedOn: `${year - 1}-09-30` } });
+  });
 });
