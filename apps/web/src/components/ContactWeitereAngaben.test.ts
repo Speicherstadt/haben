@@ -1,10 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
 import { steuerVorgabeGruppen, steuerVorgabeKurz } from "./ContactSteuerVorgabe.tsx";
 import { initialValues } from "./ContactForm.tsx";
 import { ContactWeitereAngaben, feldFehler, type KontaktWeitereWerte, kontaktWeitereKurz, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
+
+// ContactForm importiert Server-Funktionen, die ohne Env-Variablen beim Laden scheitern; initialValues braucht keinen Server
+vi.mock("../server/functions/contacts.ts", () => ({ saveContact: vi.fn(), findContactsByUstIdFn: vi.fn() }));
 
 const leer: KontaktWeitereWerte = {
   debitorNr: "",
