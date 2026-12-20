@@ -477,6 +477,44 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ]);
   });
 
+  it("nennt eine Nachzahlung als eigene Rolle und reiht sie ab der dritten mit „sowie“ ein (#3590)", () => {
+    const belege = [
+      quelle({
+        id: "abschlag-1",
+        quelldokument: "sha256:betrieb",
+        rechnungsnummer: "",
+        vorlagenname: "Vorauszahlungen Betriebskosten",
+        beschreibung: "",
+        belegdatum: "2026-01-10",
+      }),
+      quelle({
+        id: "hausmeister-1",
+        quelldokument: "sha256:betrieb",
+        rechnungsnummer: "",
+        vorlagenname: null,
+        beschreibung: "Hausmeister",
+        belegdatum: "2026-02-10",
+      }),
+      quelle({
+        id: "nachzahlung-1",
+        quelldokument: "sha256:betrieb",
+        rechnungsnummer: "BK-2",
+        vorlagenname: null,
+        beschreibung: "Nachzahlung Betriebskosten",
+        belegdatum: "2026-03-10",
+      }),
+    ];
+    const kosten = [
+      zeile({ beleg: "abschlag-1", datum: "2026-01-10", bezeichnung: "Vorauszahlungen Betriebskosten" }),
+      zeile({ beleg: "hausmeister-1", datum: "2026-02-10", bezeichnung: "Hausmeister" }),
+      zeile({ beleg: "nachzahlung-1", datum: "2026-03-10", bezeichnung: "Nachzahlung Betriebskosten" }),
+    ];
+    const a = bauen(kosten, { belege });
+    expect(a.belege.map((b) => b.kurztext)).toEqual([
+      "Hausverwaltung Muster · Vorauszahlungen Betriebskosten einschließlich Hausmeister sowie Nachzahlung Betriebskosten",
+    ]);
+  });
+
   it("nennt einen Zeitraum in Worten", () => {
     expect(zeitraumText({ von: 9, bis: 12 })).toBe("September bis Dezember");
     expect(zeitraumText({ von: 5, bis: 5 })).toBe("Mai");
