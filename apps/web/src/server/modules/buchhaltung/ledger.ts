@@ -1,6 +1,7 @@
 import {
   ACCOUNTS,
   carryForward,
+  sphaerenAktiv,
   resolveOwnAccount,
   gewinnermittlungImJahr,
   einzelunternehmerVortrag,
@@ -19,6 +20,7 @@ import { z } from "zod";
 import { loadCompany, wirtschaftsjahrEinstellung, type Company } from "../stammdaten/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadOwnAccountParents, refreshOwnAccountNames } from "../eigene-konten/index.ts";
+import { pruefeSphaeren } from "./sphaeren.ts";
 import { openingAfter } from "./eroeffnung.ts";
 import { accountName, herkunftVerweise } from "./journal.ts";
 import { UserError } from "../../errors.ts";
@@ -125,6 +127,7 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
     zeilen: posting.lines,
   });
   const lines = kontiert.filter((line) => line.debit !== 0 || line.credit !== 0 || (line.basis ?? 0) !== 0);
+  if (posting.sphaeren && sphaerenAktiv(current)) await pruefeSphaeren(tx, current.kontenrahmen, lines, posting.sphaeren);
   if (lines.length > 0) await tx.insert(schema.journalLines).values(lines.map((line) => ({ entryId: entry!.id, ...line })));
   await tx.update(schema.journalEntries).set({ lockedAt: new Date() }).where(eq(schema.journalEntries.id, entry!.id));
   return entry!.id;

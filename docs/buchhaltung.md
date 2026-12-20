@@ -374,9 +374,13 @@ Wähle **Sammelposten** beim Anlegen ausdrücklich aus. Eine vorhandene `9` ohne
 
 Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im selben Feld nicht erneut vergeben. Ist eine Standardkennung belegt, vereinbare mit der Kanzlei eine freie Kennung, etwa `KULTUR`. Eine Standardkennung kannst du ohne Zuordnung oder mit der Zuordnung aus der Tabelle anlegen.
 
+Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragszeile beim Festschreiben von eigenen Rechnungen, Eingangsbelegen und Direktbuchungen im Bankabgleich eine KOST1 mit Sphäre. Im Bankabgleich gilt das auch für Einnahmen ohne Rechnung und Gebühren. Für automatisch zugeordnete Rücklastschriftgebühren hinterlegst du eine KOST1 mit Sphäre am Bankkonto. Bestandskonten brauchen keine Sphäre. KOST2 bleibt frei für Projekte.
+
+Bereits gebuchte Vorgänge bleiben unverändert. Du kannst sie auch ohne Sphäre stornieren.
+
 Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und der Bericht. Gespeicherte Zuordnungen bleiben erhalten. Ein alter Link zum Bericht öffnet dann die Übersicht der Auswertungen.
 
-Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Noch nicht möglich sind eine Pflicht zur Zuordnung beim Buchen und der Kontenrahmen SKR42.
+Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Der Kontenrahmen SKR42 ist noch nicht verfügbar.
 
 ### Mehrere Betriebe
 

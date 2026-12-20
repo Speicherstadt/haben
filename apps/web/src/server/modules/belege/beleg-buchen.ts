@@ -54,6 +54,7 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
     date: buchungstag,
     description: `Beleg ${doc.invoiceNumber || doc.filename} · ${doc.supplierName}`,
     sourceType: "document",
+    sphaeren: { positionen },
     sourceId: id,
     gbrPartnerNumber: gesellschafter.beleg,
     lines,

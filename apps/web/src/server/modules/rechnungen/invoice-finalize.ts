@@ -313,7 +313,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
     erloeseJeKost1(positionen, totals.taxes, waehrung),
   );
 
-  await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung);
+  await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung, lines);
   // Festgeschrieben bzw. storniert: welche Rechnung das Angebot abrechnet, kann sich damit ändern
   await syncQuoteBilling(tx, quoteIds);
   await melden(tx, "rechnung.festgeschrieben", id);

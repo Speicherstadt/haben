@@ -13,7 +13,7 @@ import { datevKostenstellenProblem, type openBooks, post, reverseLinesIn } from 
 import { invoiceBookings } from "./invoice-booking-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
-import type { Invoice } from "./invoices.ts";
+import type { Invoice, InvoiceLine } from "./invoices.ts";
 
 /** Die Rechnung dokumentiert dieselbe Leistung. Nur die bereits gebuchten Zeilen ihres Papierstornos ausgleichen. */
 async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof openBooks>>, replacementId: string, replacedId: string, description: string) {
@@ -59,6 +59,7 @@ export async function postInvoice(
   description: string,
   positionen?: readonly InvoiceRevenuePosition[],
   waehrung?: Erloeswaehrung,
+  originalzeilen?: readonly InvoiceLine[],
 ): Promise<void> {
   const replacedId = normalReplacementId(invoice);
   if (replacedId) return restorePaperCancellation(tx, company, invoice.id, replacedId, description);
@@ -74,6 +75,7 @@ export async function postInvoice(
         description,
         sourceType: "invoice",
         sourceId: invoice.id,
+        sphaeren: originalzeilen && invoice.kind !== "storno" ? { positionen: originalzeilen } : undefined,
         // Die Forderung der EÜR bleibt gebucht. Kz 41 erhält ihre Basis aus dem Plan zur Schlusslieferung.
         lines,
       });

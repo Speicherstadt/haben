@@ -17,5 +17,7 @@ export interface Posting {
   /** Storno: die aufgehobene Buchung */
   reversesId?: string | null;
   gbrPartnerNumber?: number | null;
+  /** Erfassungswege mit wählbarer KOST1 (#3325), keine automatischen Folgebuchungen oder Stornos. */
+  sphaeren?: { positionen: readonly { position: number; kost1Id?: string | null; kost2Id?: string | null; net: number }[] } | { teil?: number };
   lines: PostingLine[];
 }

@@ -198,6 +198,7 @@ export async function bookPart(
   bank: LockedTransaction,
   part: Part & z.infer<typeof allocationOptionsSchema>,
   splitId: string | null,
+  teil?: number,
 ) {
   // Gebühren, Zinserträge, Privat und Geldtransit ergeben auf einem privaten Konto keinen Geschäftsvorfall (#873)
   if (!aufKontoAngeboten(part.kind, bank.purpose)) throw new BankError(PRIVAT_NICHT_BUCHBAR);
@@ -268,6 +269,7 @@ export async function bookPart(
     date,
     description,
     sourceType: "allocation",
+    sphaeren: direktMitKostenstelle(kind) ? { teil } : undefined,
     sourceId: allocation!.id,
     gbrPartnerNumber,
     lines: onLedger(lines, company.kontenrahmen, bank),
@@ -340,7 +342,7 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   const ids = input.parts.flatMap(({ kost1Id, kost2Id }) => [kost1Id, kost2Id]).filter((id): id is string => id != null);
   const t = schema.costCenters;
   if (ids.length) await tx.select({ id: t.id }).from(t).where(inArray(t.id, ids)).orderBy(asc(t.id)).for("share");
-  for (const part of input.parts) await bookPart(tx, company, bank, part, splitId);
+  for (const [i, part] of input.parts.entries()) await bookPart(tx, company, bank, part, splitId, i + 1);
 }
 
 /**
