@@ -389,7 +389,7 @@ Ein Abo ändern oder beenden:
 
 Im Änderungsprotokoll steht jeder Aufruf, der etwas ändert, mit dem Token als Akteur. Die Rechnungen selbst legt der Lauf an und schreibt sie fest wie bei einer in Haben aktivierten Vorlage.
 
-Jede Rechnung aus einer Vorlage mit Quelle trägt dieselbe `externalSource` und als `externalId` die Kennung `wiederkehrend:{Vorlagen-ID}:{Termin}`, etwa `wiederkehrend:3f2c…:2027-01-31`. So findet der Dienst seine Rechnungen mit `GET /rechnungen?externalSource=…` und schreibt einen Entwurf mit `rechnungen:festschreiben` [fest](#festschreiben-und-versenden), sobald er ihn mit `PATCH` auf „Bereits bezahlt“ gesetzt hat. Trägt schon eine andere Rechnung diese Kennung, legt der Lauf für den Termin nichts an und meldet es in `lastError`.
+Jede Rechnung aus einer Vorlage mit Quelle trägt dieselbe `externalSource` und als `externalId` die Kennung `wiederkehrend:{Vorlagen-ID}:{Termin}`, etwa `wiederkehrend:3f2c…:2027-01-31`. So findet der Dienst seine Rechnungen mit `GET /rechnungen?externalSource=…` und schreibt einen Entwurf mit `rechnungen:festschreiben` [fest](#festschreiben-und-versenden), sobald er ihn mit `PATCH` auf „Bereits bezahlt“ gesetzt hat. Kennungen, die mit `wiederkehrend:` beginnen, vergibt nur der Lauf; `POST /rechnungen` lehnt sie mit 422 ab.
 
 ## Angebote
 

@@ -198,6 +198,13 @@ async function kontoDerRechnung(tx: Tx, invoiceId: string): Promise<string | nul
   return (await bankverbindungNachIban(tx, original?.seller?.iban)) ?? null;
 }
 
+/**
+ * Anfang der Kennung, die eine Vorlage mit Quelle je Termin vergibt (recurringReference in recurring.ts). Nur der Lauf
+ * vergibt sie: Trüge ein Entwurf von außen die Kennung, legte der Lauf für den Termin keine Rechnung an, und der Dienst
+ * fände unter seiner Kennung einen fremden Entwurf.
+ */
+export const RECURRING_REFERENCE_PREFIX = "wiederkehrend:";
+
 type DraftExtra = Partial<
   Pick<Invoice, "kind" | "correctsId" | "recurringId" | "recurringDate" | "externalSource" | "externalId" | "paymentPlanRow" | "orderConfirmationId">
 >;
@@ -233,6 +240,9 @@ async function lockDraftReferences(tx: Tx, input: DraftInput, draftId: string | 
 
 /** Legt einen Entwurf in einer laufenden Transaktion an, z. B. zusammen mit dem Festschreiben (Storno) */
 export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra = {}): Promise<Invoice> {
+  if (extra.externalId?.startsWith(RECURRING_REFERENCE_PREFIX) && !extra.recurringId) {
+    throw new InvoiceError(`Kennungen, die mit „${RECURRING_REFERENCE_PREFIX}“ beginnen, vergibt Haben für wiederkehrende Rechnungen.`);
+  }
   await lockQuotes(tx, await quotesTouching(tx, [draft.replacesInvoiceId], [draft.quoteId]));
   const quoteId = await lockDraftReferences(tx, draft, null, extra.kind ?? "rechnung", extra.correctsId);
   const input = { ...draft, quoteId };

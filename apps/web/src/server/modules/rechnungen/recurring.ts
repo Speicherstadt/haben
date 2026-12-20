@@ -20,7 +20,7 @@ import { recurringInputSchema, type recurringPatchSchema, type RecurringInput } 
 import { defaultSkonto } from "./skonto.ts";
 import { contactRoleProblem, loadCompany, validMandateOn, type Company } from "../stammdaten/index.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
-import { createDraft } from "./invoice-drafts.ts";
+import { createDraft, RECURRING_REFERENCE_PREFIX } from "./invoice-drafts.ts";
 import { finalizeInvoice } from "./invoice-finalize.ts";
 import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
 import { MailError } from "../mail/index.ts";
@@ -268,7 +268,7 @@ function describe(error: unknown): string {
  * Die Kennung aus Vorlage und Termin ist je Rechnung eindeutig und bleibt bei jedem Lauf gleich. Ohne Quelle keine Referenz.
  */
 export function recurringReference(recurring: Pick<RecurringInvoice, "id" | "externalSource">, date: string) {
-  return recurring.externalSource ? { externalSource: recurring.externalSource, externalId: `wiederkehrend:${recurring.id}:${date}` } : null;
+  return recurring.externalSource ? { externalSource: recurring.externalSource, externalId: `${RECURRING_REFERENCE_PREFIX}${recurring.id}:${date}` } : null;
 }
 
 /** Hat der Termin schon eine Rechnung? */
@@ -307,6 +307,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
     } catch (error) {
       // Gleichzeitiger Lauf hat den Termin schon angelegt; welcher der beiden Indizes zuerst greift, ist offen
       if (isUniqueViolation(error, "invoices_recurring_date") || (await invoiceExistsFor(recurring.id, date))) continue;
+      // Eine andere Rechnung mit der Kennung kann nur aus der Zeit stammen, bevor insertDraft sie dem Lauf vorbehielt
       if (reference && isUniqueViolation(error, "invoices_external_ref")) {
         throw new RecurringError(`Die Kennung ${reference.externalId} der Quelle „${reference.externalSource}“ trägt schon eine andere Rechnung.`);
       }

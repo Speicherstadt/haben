@@ -109,15 +109,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Rechnungen aus Vorlagen mit Quelle"
     await u.sql`update recurring_invoices set active = false where active`;
     const id = await create();
     expect((await call(u.activateToken, "POST", aktivieren(id), {})).status).toBe(200);
-    // Ein Dienst hat einen Entwurf mit genau dieser Kennung angelegt
+    // Ein Entwurf trägt genau diese Kennung: über die API geht das nicht mehr, also aus der Zeit davor
     const entwuerfe = (await u.mcp.createMcpToken({ name: "Abo-Plattform", days: 30, scopes: ["rechnungen:entwuerfe"] }, new Date(), actor)).token;
     const angelegt = await call(entwuerfe, "POST", "/rechnungen", {
       contactId: u.contactId,
-      externalSource: quelle,
-      externalId: `wiederkehrend:${id}:2026-01-31`,
       lines: [{ description: "Einzelposten", quantity: 1000, unit: "Stk.", unitPrice: 1000, taxRate: 0 }],
     });
     expect(angelegt.status).toBe(201);
+    await u.sql`update invoices set external_source = ${quelle}, external_id = ${`wiederkehrend:${id}:2026-01-31`} where id = ${(await angelegt.json()).id}`;
 
     const lauf = await u.rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand);
     expect(lauf).toMatchObject({ created: 0 });
