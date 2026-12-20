@@ -368,10 +368,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil");
     // #3574: Der Betrag steht als gebuchte Vorsteuer in den Vorsteuerzeilen, ohne Abzugsversprechen
     expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
-    // #3581: Abzugsberechtigung nach § 15 UStG, nicht „die Buchung entscheidet“
+    // #3581: Wortlaut des Maintainers, nicht die abgelehnte Fassung „entspricht den im Journal erfassten Vorsteuerbeträgen“
     expect(blatt).toContain(
-      "Die ausgewiesene Vorsteuer entspricht den im Journal erfassten Vorsteuerbeträgen. Die Abzugsberechtigung richtet sich nach § 15 UStG.",
+      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
     );
+    expect(blatt).not.toContain("entspricht den im Journal erfassten Vorsteuerbeträgen");
+    expect(blatt).not.toContain("Die Abzugsberechtigung richtet sich");
     expect(blatt).not.toContain("entscheidet die Buchung");
     expect(blatt).not.toContain("Als Vorsteuer gebucht und abziehbar");
   });
@@ -387,7 +389,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   it("bucht die Vorsteuer des Mischbelegs aus den Vorsteuerzeilen und zeigt in „USt betr.“ nur die USt der Arbeitszimmer-Position", async () => {
     // Arbeitszimmer 100,00/19,00 plus Position 50,00/9,50 eines anderen Kontos: Das Journal bucht die Vorsteuer je Satz für
     // den ganzen Beleg (document-split-posting.ts), also 28,50 €. Die Spalte USt betr. zeigt nur die USt der
-    // Arbeitszimmer-Position (19,00 €). Der USt-Hinweis nennt die gebuchte Vorsteuer ohne „ganze Vorsteuer des Belegs“ (#3574).
+    // Arbeitszimmer-Position (19,00 €). Der USt-Hinweis nennt die gebuchte Vorsteuer und sagt, dass es bei Belegen mit
+    // weiteren Positionen die Vorsteuer der ganzen Buchung ist (#3574).
     await beleg("2025-02-10", [
       betrieblich(1900, 10_000, null),
       { category: "software", ownAccountId: null, taxRate: 1900, net: 5_000, description: "Lizenz", parentId: null },
@@ -400,8 +403,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(2_850);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 28,50 €");
-    expect(blatt).toContain("(kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal)");
+    expect(blatt).toContain(
+      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 28,50 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
+    );
+    expect(blatt).toContain("Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal");
+    // #3574: Der Betrag ist beim Mischbeleg die Vorsteuer der ganzen Buchung, auch wenn „USt betr.“ nur 19,00 € zeigt
+    expect(blatt).toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(blatt).not.toContain("ganze Vorsteuer des Belegs");
   });
 

@@ -65,20 +65,24 @@ function kopfzeileText(a: ArbeitszimmerAufstellung): string {
 /**
  * USt- und Vorsteuer-Hinweis unter der Jahresübersicht (#3538, #3574, #3581): „USt betr.“ ist die Umsatzsteuer auf den
  * betrieblichen Anteil. Der zweite Satz nennt den Betrag, der als gebuchte Vorsteuer in den Vorsteuerzeilen derselben
- * Buchungen steht — aus den Zeilen gelesen, nicht aus der USt-Spalte abgeleitet. Die Abzugsberechtigung richtet sich
- * nach § 15 UStG; weder die Buchung noch das Blatt entscheidet darüber. Die Spalte gibt es nur mit Zeilen, ein Jahr nur
- * mit Pauschale hat keinen Hinweis dazu (N1); der Klammerzusatz behauptet einen Verzicht nur, wenn die Zeilen
- * Umsatzsteuer tragen und trotzdem keine Vorsteuer gebucht ist.
+ * Buchungen steht — aus den Zeilen gelesen, nicht aus der USt-Spalte abgeleitet. Ob sie abziehbar ist, richtet sich
+ * nach § 15 UStG; weder die Buchung noch das Blatt entscheidet darüber. Der Klammerzusatz nennt den Mischbeleg: Bei
+ * einem Beleg mit weiteren Positionen ist der Betrag die Vorsteuer der ganzen Buchung, auch wenn „USt betr.“ nur die
+ * Arbeitszimmer-Position zeigt. Die Spalte gibt es nur mit Zeilen, ein Jahr nur mit Pauschale hat keinen Hinweis dazu
+ * (N1); „ohne Vorsteuerabzug gebucht“ steht nur, wenn die Zeilen Umsatzsteuer tragen und trotzdem keine Vorsteuer
+ * gebucht ist.
  */
 function ustHinweisText(a: ArbeitszimmerAufstellung): string {
   if (a.kopf.zeilen === 0) return "";
   const vorsteuer = a.zusammenfassung.vorsteuerAbziehbar;
   const betrag = (cents: number) => formatHundredths(cents);
   const kopf = "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil.";
-  const schluss = "Die ausgewiesene Vorsteuer entspricht den im Journal erfassten Vorsteuerbeträgen. Die Abzugsberechtigung richtet sich nach § 15 UStG.";
-  if (vorsteuer === 0)
-    return `${kopf} Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 0,00 €${a.zusammenfassung.steuer === 0 ? "" : " (ohne Vorsteuerabzug gebucht)"}. ${schluss}`;
-  return `${kopf} Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt ${betrag(vorsteuer)} € (kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal). ${schluss}`;
+  const gebucht = "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt";
+  const abziehbar = "Ob sie abziehbar ist, richtet sich nach § 15 UStG.";
+  const vorbehalt =
+    "Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal (bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung).";
+  if (vorsteuer === 0) return `${kopf} ${gebucht} 0,00 €${a.zusammenfassung.steuer === 0 ? "" : " (ohne Vorsteuerabzug gebucht)"}. ${abziehbar}`;
+  return `${kopf} ${gebucht} ${betrag(vorsteuer)} €. ${abziehbar} ${vorbehalt}`;
 }
 
 /** Eine Zeile der Tabellen mit fertig formatierten Beträgen */
@@ -172,7 +176,7 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       titel: "Umfang der Aufstellung",
       text:
         "Dieses Blatt weist die gebuchten Aufwendungen des häuslichen Arbeitszimmers aus. Maßgeblich ist das Zahlungsdatum nach § 11 Abs. 2 EStG, nicht das Buchungsdatum; Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“ und zählen in keine Summe. " +
-        "Die Aufwendungen für das häusliche Arbeitszimmer werden gemäß § 4 Abs. 7 EStG einzeln und getrennt von den sonstigen Betriebsausgaben aufgezeichnet.",
+        "Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“.",
     },
     pauschale: a.pauschale
       ? {

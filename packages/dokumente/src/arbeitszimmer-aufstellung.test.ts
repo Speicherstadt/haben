@@ -110,15 +110,18 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.jahresuebersicht?.zeilen.map((z) => z.kostenart)).toEqual(["Miete Arbeitszimmer", "Abschlag Strom"]);
     expect(d.jahresuebersicht?.summe).toMatchObject({ kostenart: "Summe in Euro", netto: "653,40", brutto: "777,55", privat: "1.306,60", gesamt: "2.084,15" });
     expect(d.ustHinweis).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 171,00 €");
-    expect(d.ustHinweis).toContain("(kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal)");
-    // #3581: Abzugsberechtigung nach § 15 UStG, nicht „die Buchung entscheidet“
+    expect(d.ustHinweis).toContain("Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal");
+    // #3581: Wortlaut des Maintainers, nicht „entspricht den im Journal erfassten Vorsteuerbeträgen“
     expect(d.ustHinweis).toContain(
-      "Die ausgewiesene Vorsteuer entspricht den im Journal erfassten Vorsteuerbeträgen. Die Abzugsberechtigung richtet sich nach § 15 UStG.",
+      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 171,00 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
     );
+    expect(d.ustHinweis).not.toContain("entspricht den im Journal erfassten Vorsteuerbeträgen");
+    expect(d.ustHinweis).not.toContain("Die Abzugsberechtigung richtet sich");
     expect(d.ustHinweis).not.toContain("entscheidet die Buchung");
-    // #3574: kein Abzugsversprechen und nicht „die ganze Vorsteuer des Belegs“
+    // #3574: kein Abzugsversprechen; der Mischbeleg wird im Hinweis genannt
     expect(d.ustHinweis).not.toContain("Als Vorsteuer gebucht und abziehbar");
     expect(d.ustHinweis).not.toContain("ganze Vorsteuer des Belegs");
+    expect(d.ustHinweis).toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(d.belegverzeichnis.zeilen.map((b) => [b.id, b.referenz])).toEqual([
       ["A", "MB-1"],
       ["B", "MB-2"],
@@ -160,10 +163,11 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(flach).toContain("Jahresübersicht nach Kostenart");
     expect(flach).toContain("Belegverzeichnis");
     expect(flach).toContain("Umfang der Aufstellung");
-    // #3582: sinngemäßer Satz ohne Anführungszeichen, nicht der angebliche Gesetzeswortlaut
+    // #3582: echtes Teilzitat in Anführungszeichen, nicht der lange Paraphrase-Satz
     expect(flach).toContain(
-      "Die Aufwendungen für das häusliche Arbeitszimmer werden gemäß § 4 Abs. 7 EStG einzeln und getrennt von den sonstigen Betriebsausgaben aufgezeichnet.",
+      "Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“.",
     );
+    expect(flach).not.toContain("werden gemäß § 4 Abs. 7 EStG einzeln und getrennt");
     expect(flach).not.toContain("Der Steuerpflichtige hat die Aufwendungen");
     // #3583: neuer Schlusssatz, kein Mittelpunkt-Absatz
     expect(flach).toContain("Erstellt mit Haben auf Grundlage der erfassten Journalbuchungen.");
@@ -229,7 +233,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
     expect(d.objektzeile).toBe("Beispielweg 12, 12345 Musterstadt / Februar 2026 · 1 Quelldokument · 1 Buchungsvorgang · 1 Buchungsposition");
     expect(d.ustHinweis).toBe(
-      "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 0,00 €. Die ausgewiesene Vorsteuer entspricht den im Journal erfassten Vorsteuerbeträgen. Die Abzugsberechtigung richtet sich nach § 15 UStG.",
+      "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 0,00 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
     );
     expect(d.ustHinweis).not.toContain("ohne Vorsteuerabzug");
   });
