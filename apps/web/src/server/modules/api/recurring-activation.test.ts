@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -20,8 +20,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
   const path = (id: string) => `${collection}/${id}`;
   const aktivieren = (id: string) => `${path(id)}/aktivieren`;
   const pausieren = (id: string) => `${path(id)}/pausieren`;
+  /** Quelle der Abo-Plattform: Vorlagen tragen sie als externalSource, das Token zum Aktivieren gilt nur für sie */
+  const quelle = "abo-plattform";
 
   beforeAll(async () => {
+    // Heute ist der 20.01.2026: Termine ab dem 31.01. liegen in der Zukunft, frühere sind verpasst
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-20T12:00:00Z") });
     sql = await setupTestDb();
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber')`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, bank, kleinunternehmer)
@@ -34,14 +38,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
     const token = async (scopes: Scope[]) => (await mcp.createMcpToken({ name: "Abo-Plattform", days: 30, scopes }, new Date(), actor)).token;
     createToken = await token(["kontakte:schreiben", "rechnungen:vorlagen-anlegen"]);
     editToken = await token(["rechnungen:vorlagen-bearbeiten"]);
-    activateToken = await token(["rechnungen:vorlagen-aktivieren"]);
     readToken = await token(["rechnungen:lesen"]);
     const adresse = { strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg" };
     contactId = (await (await call(createToken, "POST", "/kontakte", { name: "Kunde ohne Adresse", ...adresse })).json()).id;
     contactWithMail = (await (await call(createToken, "POST", "/kontakte", { name: "Kunde mit Adresse", email: "kunde@example.com", ...adresse })).json()).id;
+    // Die Quelle gibt es erst, wenn der Dienst eine Vorlage mit ihr angelegt hat
+    await create();
+    activateToken = (
+      await mcp.createMcpToken({ name: "Abo-Plattform", days: 30, scopes: ["rechnungen:vorlagen-aktivieren"], finalizeSource: quelle }, new Date(), actor)
+    ).token;
   }, 30_000);
 
   afterAll(async () => {
+    vi.useRealTimers();
     await sql?.end();
   });
 
@@ -62,6 +71,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
       nextDate: "2026-01-31",
       recurrence: "P1M",
       lines: [{ description: "Abo {monat} {jahr}", quantity: 1000, unit: "Stk.", unitPrice: 5000, taxRate: 0 }],
+      externalSource: quelle,
       ...overrides,
     });
     expect(response.status).toBe(201);
@@ -79,6 +89,118 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
       expect((await call(token, "POST", pausieren(id))).status).toBe(403);
     }
     expect(await stored(id)).toMatchObject({ active: false, mode: "entwurf", sendByMail: false });
+  });
+
+  it("ein Token bekommt das Recht nur mit einer Quelle, aus der es Rechnungen oder Vorlagen gibt", async () => {
+    const recht = { name: "Abo-Plattform", days: 30 as const, scopes: ["rechnungen:vorlagen-aktivieren" as Scope] };
+    await expect(mcp.createMcpToken(recht, new Date(), actor)).rejects.toThrow(/Quelle wählen/);
+    await expect(mcp.createMcpToken({ ...recht, finalizeSource: "unbekannt" }, new Date(), actor)).rejects.toThrow(/noch keine Rechnungen und keine Vorlagen/);
+    const { id } = await mcp.createMcpToken({ ...recht, finalizeSource: quelle }, new Date(), actor);
+    expect((await mcp.listMcpTokens(new Date(), actor)).find((t) => t.id === id)).toMatchObject({ finalizeSource: quelle });
+  });
+
+  it("legt die Vorlage mit ihrer Quelle an; das Änderungsprotokoll nennt sie, PATCH ändert sie nicht", async () => {
+    const id = await create();
+    expect(await stored(id)).toMatchObject({ externalSource: quelle });
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ externalSource: quelle });
+    const [angelegt] = await sql`select new_value->>'external_source' as quelle from audit_log
+      where table_name = 'recurring_invoices' and action = 'INSERT' and new_value->>'id' = ${id}`;
+    expect(angelegt).toMatchObject({ quelle });
+    expect((await call(editToken, "PATCH", path(id), { externalSource: "anderer-dienst" })).status).toBe(400);
+    expect((await call(createToken, "POST", collection, { name: "Abo", externalSource: "Mit Leerzeichen" })).status).toBe(400);
+    expect(await stored(id)).toMatchObject({ externalSource: quelle });
+  });
+
+  it("schaltet nur Vorlagen der eigenen Quelle: fremde Quelle, ohne Quelle und in Haben angelegte 403", async () => {
+    const fremd = await create({ externalSource: "anderer-dienst" });
+    const ohneQuelle = await create({ externalSource: undefined });
+    const ausHaben = (
+      await rechnungen.createRecurring(actor, {
+        name: "Wartung",
+        active: true,
+        contactId,
+        format: "zugferd",
+        paymentTermDays: 14,
+        note: "",
+        taxTreatment: "kleinunternehmer",
+        exemptionReason: "",
+        lines: [{ description: "Wartung", quantity: 1000, unit: "Stk.", unitPrice: 5000, taxRate: 0 }],
+        recurrence: "P1M",
+        nextDate: "2026-01-31",
+        endDate: null,
+        servicePeriod: "laufend",
+        mode: "entwurf",
+      })
+    ).id;
+    expect(await stored(ohneQuelle)).toMatchObject({ externalSource: null });
+    expect(await stored(ausHaben)).toMatchObject({ externalSource: null, active: true });
+    for (const id of [fremd, ohneQuelle, ausHaben]) {
+      const aktiviert = await call(activateToken, "POST", aktivieren(id), { mode: "festschreiben" });
+      expect(aktiviert.status).toBe(403);
+      expect(await aktiviert.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringContaining(quelle) } });
+      expect((await call(activateToken, "POST", pausieren(id))).status).toBe(403);
+    }
+    expect(await stored(fremd)).toMatchObject({ active: false, mode: "entwurf" });
+    expect(await stored(ohneQuelle)).toMatchObject({ active: false, mode: "entwurf" });
+    expect(await stored(ausHaben)).toMatchObject({ active: true, mode: "entwurf" });
+    expect(await audits(ausHaben)).toHaveLength(0);
+    await sql`update recurring_invoices set active = false where id = ${ausHaben}`;
+  });
+
+  it("lehnt ab, wenn der nächste Termin verpasst ist, und nennt die Zahl; mit nachholen holt der Lauf sie nach", async () => {
+    await sql`update recurring_invoices set active = false where active`;
+    const id = await create({ nextDate: "2025-11-30" });
+    const abgelehnt = await call(activateToken, "POST", aktivieren(id), { mode: "festschreiben" });
+    expect(abgelehnt.status).toBe(422);
+    // Verpasst sind der 30.11. und der 30.12.2025 (Ankertag 30); der 30.01.2026 kommt erst noch
+    expect(await abgelehnt.json()).toMatchObject({ error: { code: "unprocessable", message: expect.stringMatching(/2 verpasste Termine.*nachholen/) } });
+    expect(await stored(id)).toMatchObject({ active: false, mode: "entwurf" });
+    expect(await audits(id)).toHaveLength(0);
+
+    const nachgeholt = await call(activateToken, "POST", aktivieren(id), { mode: "festschreiben", nachholen: true });
+    expect(nachgeholt.status).toBe(200);
+    expect(await nachgeholt.json()).toMatchObject({ status: "aktiv", mode: "festschreiben" });
+    expect(await rechnungen.runDueRecurring("2026-01-20", kleinunternehmerStand)).toMatchObject({ created: 2, finalized: 2, errors: [] });
+    expect(await stored(id)).toMatchObject({ active: true, nextDate: "2026-01-30" });
+
+    // Ein Termin heute ist nicht verpasst, den erzeugt der Lauf heute
+    const heute = await create({ nextDate: "2026-01-20" });
+    expect((await call(activateToken, "POST", aktivieren(heute), {})).status).toBe(200);
+    await sql`update recurring_invoices set active = false where active`;
+  });
+
+  it("ein Ablaufwechsel während des Laufs gilt ab dem nächsten Lauf", async () => {
+    await sql`update recurring_invoices set active = false where active`;
+    const id = await create();
+    expect((await call(activateToken, "POST", aktivieren(id), {})).status).toBe(200);
+
+    // Der Lauf hat die Vorlage im Entwurfsmodus gelesen und wartet beim Anlegen der Rechnung; jetzt stellt der Dienst um
+    const sperre = await sql.reserve();
+    try {
+      await sperre`begin`;
+      await sperre`lock table invoices in share mode`;
+      const lauf = rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand);
+      for (let i = 0; i < 100; i++) {
+        const [{ wartend }] = await sql`select count(*)::int as wartend from pg_locks where not granted and relation = 'invoices'::regclass`;
+        if (wartend > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect((await call(activateToken, "POST", aktivieren(id), { mode: "festschreiben" })).status).toBe(200);
+      await sperre`commit`;
+      expect(await lauf).toMatchObject({ created: 1, finalized: 0 });
+    } finally {
+      sperre.release();
+    }
+
+    // Die Rechnung dieses Laufs bleibt Entwurf; der Ablauf steht danach auf festschreiben, der nächste Lauf schreibt fest
+    expect(await stored(id)).toMatchObject({ active: true, mode: "festschreiben", nextDate: "2026-02-28" });
+    expect(await rechnungen.runDueRecurring("2026-02-28", kleinunternehmerStand)).toMatchObject({ created: 1, finalized: 1, errors: [] });
+    const rechnungenDerVorlage = (await rechnungen.getRecurring(id))!.invoices;
+    expect(rechnungenDerVorlage.map((i) => [i.recurringDate, i.status])).toEqual([
+      ["2026-02-28", "final"],
+      ["2026-01-31", "draft"],
+    ]);
+    await sql`update recurring_invoices set active = false where active`;
   });
 
   it("aktiviert eine pausierte Vorlage ohne Angaben im gespeicherten Ablauf und protokolliert das Token", async () => {
@@ -248,6 +370,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
     expect((await call(activateToken, "POST", aktivieren(id), { mode: "senden" })).status).toBe(400);
     expect((await call(activateToken, "POST", aktivieren(id), { active: true })).status).toBe(400);
     expect((await call(activateToken, "POST", aktivieren(id), { nextDate: "2026-02-28" })).status).toBe(400);
+    expect((await call(activateToken, "POST", aktivieren(id), { nachholen: "ja" })).status).toBe(400);
     expect(await stored(id)).toMatchObject({ active: false, nextDate: "2026-01-31" });
   });
 
@@ -272,6 +395,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
     expect(doc.components.schemas.RecurringInvoiceActivate).toMatchObject({ additionalProperties: false });
     expect(doc.components.schemas.RecurringInvoiceActivate).not.toHaveProperty("required");
     expect(doc.components.schemas.RecurringInvoice!.properties).toHaveProperty("sendByMail");
+    expect(doc.components.schemas.RecurringInvoice!.properties).toHaveProperty("externalSource");
+    expect(doc.components.schemas.RecurringInvoiceCreate!.properties).toHaveProperty("externalSource");
+    expect(doc.components.schemas.RecurringInvoiceActivate!.properties).toHaveProperty("nachholen");
+    expect(doc.paths[`${collection}/{id}/aktivieren`]!.post!.responses).toHaveProperty("403");
     // Ändern bleibt getrennt: PATCH kennt weiter weder Aktivierung noch Ablauf
     expect(doc.components.schemas.RecurringInvoicePatch).not.toHaveProperty("properties.active");
     expect(doc.components.schemas.RecurringInvoicePatch).not.toHaveProperty("properties.mode");
