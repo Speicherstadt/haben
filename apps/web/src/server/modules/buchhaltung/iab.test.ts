@@ -306,6 +306,17 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       expect(await werte(beratung)).toEqual({ iabHinzurechnungVorjahr: 500_000 });
       expect(await werte(pv)).toEqual({});
     });
+
+    it("übernimmt beim Wechsel des Betriebs nicht den Gewinn des alten Betriebs als geprüft", async () => {
+      const { beratung, pv } = await zweiBetriebe();
+      // Gewinn 100.000 € ist der Gewinn der Beratung; die Gewinngrenze gilt je Betrieb (§ 7g Abs. 1 Satz 2 Nr. 1 Buchst. b EStG, BMF vom 15.06.2022, Rz. 15)
+      // Abzugsjahr 2026: Die Abgabe der Anlage EÜR 2025 aus „ändert den Betrieb eines IAB …“ bleibt in annual_submissions stehen
+      const abzug = await iab.iabErfassen("test-user", { ...abzugFuer(beratung, 1_000_000), jahr: 2026 });
+      await iab.iabBetriebAendern("test-user", abzug.id, pv);
+      const row = (await iab.iabBestand()).find(({ id }) => id === abzug.id);
+      expect(row?.betriebId).toBe(pv);
+      expect({ geprueft: row?.geprueft, gewinn: row?.gewinn }).not.toEqual({ geprueft: true, gewinn: 10_000_000 });
+    });
   });
 
   it("ändert ohne Betriebe nichts an der Berichtigung der Anlage EÜR", async () => {
