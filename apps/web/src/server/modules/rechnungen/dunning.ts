@@ -304,7 +304,7 @@ export async function insertDunning(
   if (confirmed && (doc.amounts.total !== confirmed.total || doc.buyer.name !== confirmed.customer)) {
     throw new DunningChangedError("Kunde oder Betrag haben sich geändert. Lade die Seite neu.");
   }
-  const pdf = await withCustomLayout("mahnung", doc, (letterhead) => buildDunningPdf({ ...doc, ...letterhead }));
+  const pdf = await withCustomLayout("mahnung", doc, (letterhead) => buildDunningPdf({ ...doc, ...letterhead }), tx);
   const pdfSha256 = await storeGeneratedPdf(tx, pdf);
   const [created] = await tx
     .insert(schema.dunnings)
