@@ -33,9 +33,12 @@ export interface UstZahlungEreignis {
   fest?: ReadonlyMap<string, Cents>;
 }
 
-/** Die feste Reihenfolge der Ereignisse eines Kontos: `createdAt`, dann `id` */
-export const nachZeit = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
-  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+/**
+ * Die feste Reihenfolge der Ereignisse eines Kontos: erst die mit festen Anteilen (sie sind schon zugeordnet), dann nach `createdAt`, dann `id`.
+ * So gleicht ein späteres Ereignis, das noch nicht fest ist, den Unterschied aus, auch wenn es früher angelegt wurde als ein festes.
+ */
+export const nachReihenfolge = (a: { createdAt: string; id: string; fest?: unknown }, b: { createdAt: string; id: string; fest?: unknown }) =>
+  Number(!a.fest) - Number(!b.fest) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** `betrag · zaehler / nenner`, kaufmännisch gerundet */
 function bruchteil(betrag: Cents, zaehler: Cents, nenner: Cents): Cents {
@@ -49,7 +52,7 @@ export function vorjahresAnteil(vb: Cents, v: Cents, betrag: Cents): Cents {
 }
 
 /**
- * Anteile je Ereignis und Betrieb für die Ereignisse eines Kontos, in der Reihenfolge `createdAt`, `id`. Der Rückfall-Betrieb
+ * Anteile je Ereignis und Betrieb für die Ereignisse eines Kontos, in der Reihenfolge `nachReihenfolge`. Der Rückfall-Betrieb
  * steht in jedem Ergebnis; die Anteile ergeben zusammen `z`. Eine Aufhebung bekommt die negierten Anteile ihres Originals.
  * Hat ein Ereignis feste Anteile (`fest`), gelten sie für die Betriebe statt der Formel; der Rückfall-Betrieb trägt, was zu `z` fehlt,
  * und die späteren Ereignisse desselben Kontos zählen sie wie jeden früheren Anteil in `zugeordnet`.
@@ -57,7 +60,7 @@ export function vorjahresAnteil(vb: Cents, v: Cents, betrag: Cents): Cents {
 export function ustZahlungAnteile(ereignisse: readonly UstZahlungEreignis[], rueckfall: string): Map<string, Map<string, Cents>> {
   const anteile = new Map<string, Map<string, Cents>>();
   const zugeordnet = new Map<string, Cents>();
-  const sortiert = [...ereignisse].sort(nachZeit);
+  const sortiert = [...ereignisse].sort(nachReihenfolge);
   for (const [i, e] of sortiert.entries()) {
     const anteil = new Map<string, Cents>();
     const original = e.aufhebt ? anteile.get(e.aufhebt) : undefined;
