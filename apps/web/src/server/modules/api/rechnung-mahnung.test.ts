@@ -1,0 +1,222 @@
+import type postgres from "postgres";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+
+/* Mahnung über die API (#3562): nächste Stufe für eine überfällige Rechnung der Quelle, Gebühr und Texte aus den Einstellungen */
+describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3562)", () => {
+  let api: typeof import("./index.ts");
+  let mcp: typeof import("../mcp/index.ts");
+  let rechnungen: typeof import("../rechnungen/index.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  let mailVersand: typeof import("../mail/mail.ts");
+  let integrity: typeof import("../auswertungen/integrity.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  let contactId: string;
+  let sent: { to?: unknown; subject?: unknown; attachments?: { filename?: string }[] }[] = [];
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    process.env.HABEN_SCHEDULER = "off";
+    await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber') on conflict do nothing`;
+    api = await import("./index.ts");
+    mcp = await import("../mcp/index.ts");
+    rechnungen = await import("../rechnungen/index.ts");
+    stammdaten = await import("../stammdaten/index.ts");
+    mailVersand = await import("../mail/mail.ts");
+    integrity = await import("../auswertungen/integrity.ts");
+    mailVersand.setMailTransportForTests(() => ({
+      sendMail: async (message) => {
+        sent.push(message as never);
+        return {};
+      },
+    }));
+  }, 30_000);
+  afterAll(async () => {
+    await sql?.end();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  beforeEach(async () => {
+    sent = [];
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T10:00:00Z") });
+    await leeren(sql)`truncate seals, audit_log, audit_chain, webhook_deliveries, webhooks, mcp_calls, mcp_tokens, mail_log, mail_settings,
+      dunnings, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices, invoice_number_counters, contact_versions, contacts,
+      company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, kontenrahmen, dunning)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 'SKR03',
+              '{"baseRate": 127, "fees": {"1": 0, "2": 500, "3": 1000}, "deadlineDays": 10}')`;
+    await mcp.setMcpEnabled(actor, true);
+    contactId = (
+      await stammdaten.createContact(actor, {
+        kundennummer: "",
+        name: "Erika Mustermann",
+        strasse: "Hafenstraße 5",
+        plz: "20457",
+        ort: "Hamburg",
+        land: "DE",
+        email: "erika@example.com",
+        ustId: "",
+        iban: "",
+        leitwegId: "",
+        defaultFormat: null,
+      })
+    ).id;
+  }, 30_000);
+
+  async function mailZugang() {
+    await mailVersand.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "test",
+      password: "testpasswort",
+      fromAddress: "rechnung@example.com",
+      reminderTo: "inhaber@example.com",
+      remindersEnabled: false,
+      reminderDays: [],
+    });
+  }
+
+  /** Festgeschriebene Rechnung vom 1. September, fällig am 15.; ohne Quelle wie in Haben angelegt */
+  async function rechnung(reference: { externalSource: string; externalId: string } | null, issueDate = "2026-09-01") {
+    const input = rechnungen.draftSchema.parse({
+      contactId,
+      issueDate,
+      serviceFrom: issueDate,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      taxTreatment: "regulaer",
+      priceMode: "netto",
+      lines: [{ description: "Abo September", quantity: 1000, unit: "Monat", unitPrice: 2_000, taxRate: 1900 }],
+    });
+    const draft = reference ? (await rechnungen.createDraftForReference(actor, input, reference)).invoice : await rechnungen.createDraft(actor, input);
+    return rechnungen.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+  }
+
+  const token = (scopes: string[], finalizeSource: string | null = "abo") =>
+    mcp.createMcpToken({ name: "Abo-Plattform", days: 365, scopes: scopes as never, finalizeSource }, new Date(), actor);
+
+  const request = (bearer: string, path: string, body?: unknown) =>
+    api.handleApiRequest(
+      new Request(`http://localhost:3000/api/v1${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { Authorization: `Bearer ${bearer}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+
+  const mahnungen = async (invoiceId: string) => sql`select level, fee, total from dunnings where invoice_id = ${invoiceId} order by created_at`;
+
+  it("ohne Recht, für eine fremde Quelle oder eine in Haben angelegte Rechnung 403; keine Mahnung entsteht", async () => {
+    const eigene = await rechnung({ externalSource: "abo", externalId: "1" });
+    const fremde = await rechnung({ externalSource: "shop", externalId: "1" });
+    const vonHand = await rechnung(null);
+    const { token: ohne } = await token(["rechnungen:stornieren", "rechnungen:korrigieren", "rechnungen:lesen"]);
+    const { token: mahnen } = await token(["rechnungen:mahnen"]);
+
+    const fehlt = await request(ohne, `/rechnungen/${eigene.id}/mahnungen`, { level: 1 });
+    expect(fehlt.status).toBe(403);
+    expect(await fehlt.json()).toMatchObject({ error: { message: expect.stringMatching(/rechnungen:mahnen/) } });
+    for (const other of [fremde, vonHand]) {
+      const response = await request(mahnen, `/rechnungen/${other.id}/mahnungen`, { level: 1 });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringMatching(/„abo“/) } });
+    }
+    // Den Mahnstand liest das Leserecht, nicht das Recht zum Mahnen
+    expect((await request(mahnen, `/rechnungen/${eigene.id}/mahnungen`)).status).toBe(403);
+    expect(await sql`select id from dunnings`).toHaveLength(0);
+  });
+
+  it("Mahnung ohne Versand: Stufe, Gebühr und Frist aus den Einstellungen, Änderungsprotokoll mit dem Token, Wiederholung ohne zweite", async () => {
+    const invoice = await rechnung({ externalSource: "abo", externalId: "4711" });
+    const { id: tokenId, token: bearer } = await token(["rechnungen:mahnen", "rechnungen:lesen"]);
+
+    const vorher = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`);
+    expect(await vorher.json()).toMatchObject({ invoiceId: invoice.id, overdue: true, open: 2_380, nextLevel: 1, waiting: false, data: [] });
+
+    const response = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 });
+    const body = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(200);
+    expect(body).toMatchObject({
+      invoiceId: invoice.id,
+      level: 1,
+      levelLabel: "Zahlungserinnerung",
+      date: "2026-10-15",
+      dueDate: "2026-10-25",
+      open: 2_380,
+      fee: 0,
+      total: 2_380,
+      gemahnt: true,
+      versand: { status: "nicht_verlangt" },
+    });
+    expect(body.pdfUrl).toBe(`http://localhost:3000/api/v1/rechnungen/${invoice.id}/mahnungen/${body.id}/pdf`);
+    const pdf = await request(bearer, `/rechnungen/${invoice.id}/mahnungen/${body.id}/pdf`);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toMatch(/application\/pdf/);
+    expect(pdf.headers.get("content-disposition")).toMatch(/Zahlungserinnerung-/);
+    expect((await sql`select distinct actor from audit_log where table_name = 'dunnings' and row_id = ${body.id}`).map((r) => r.actor)).toEqual([
+      `api:${tokenId}:Abo-Plattform`,
+    ]);
+
+    const nochmal = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 });
+    expect(await nochmal.json()).toMatchObject({ id: body.id, gemahnt: false });
+    expect(await mahnungen(invoice.id)).toHaveLength(1);
+
+    const stand = await (await request(bearer, `/rechnungen/${invoice.id}/mahnungen`)).json();
+    expect(stand).toMatchObject({ nextLevel: 2, waiting: true, data: [{ id: body.id, level: 1, dueDate: "2026-10-25" }] });
+
+    // Die nächste Stufe mit der Gebühr aus den Einstellungen; die frühere ist danach gesperrt wie in Haben
+    const zweite = await (await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 2, flatFee: false, interest: null })).json();
+    expect(zweite).toMatchObject({ level: 2, levelLabel: "1. Mahnung", fee: 500, total: 2_880, gemahnt: true });
+    expect(await (await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 })).json()).toMatchObject({ id: body.id, gemahnt: false });
+    expect((await mahnungen(invoice.id)).map((m) => Number(m.level))).toEqual([1, 2]);
+
+    const { problems, triggerHints } = await integrity.checkIntegrity();
+    expect([...problems, ...triggerHints]).toEqual([]);
+  }, 60_000);
+
+  it("Mahnung mit Versand: Mail mit PDF an den Kunden, beim Wiederholen keine zweite; ohne Zugang 422 und nichts angelegt", async () => {
+    const invoice = await rechnung({ externalSource: "abo", externalId: "4711" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+
+    const ohneZugang = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true });
+    expect(ohneZugang.status).toBe(422);
+    expect(await ohneZugang.json()).toMatchObject({ error: { message: expect.stringMatching(/E-Mail-Zugang/) } });
+    expect(await mahnungen(invoice.id)).toHaveLength(0);
+
+    await mailZugang();
+    const response = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true });
+    const body = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(200);
+    expect(body).toMatchObject({ gemahnt: true, versand: { status: "gesendet" } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe("erika@example.com");
+    expect(sent[0]!.attachments?.map((a) => a.filename)).toEqual([expect.stringMatching(/^Zahlungserinnerung-.*\.pdf$/)]);
+    expect(await sql`select dunning_id from mail_log where kind = 'mahnung' and ok`).toEqual([{ dunning_id: body.id }]);
+
+    expect(await (await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true })).json()).toMatchObject({
+      id: body.id,
+      gemahnt: false,
+      versand: { status: "schon_gesendet" },
+    });
+    expect(sent).toHaveLength(1);
+  }, 60_000);
+
+  it("nicht überfällig, bezahlt per Lastschrift oder ungültige Stufe: Rückfragen wie in Haben", async () => {
+    const neu = await rechnung({ externalSource: "abo", externalId: "4712" }, "2026-10-10");
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    const frueh = await request(bearer, `/rechnungen/${neu.id}/mahnungen`, { level: 1 });
+    expect(frueh.status).toBe(422);
+    expect(await frueh.json()).toMatchObject({ error: { message: "Die Rechnung ist noch nicht fällig." } });
+    expect((await request(bearer, `/rechnungen/${neu.id}/mahnungen`, { level: 4 })).status).toBe(400);
+    expect((await request(bearer, `/rechnungen/${neu.id}/mahnungen`, {})).status).toBe(400);
+    expect(await sql`select id from dunnings`).toHaveLength(0);
+  });
+});

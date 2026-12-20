@@ -289,4 +289,31 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(names).toEqual(expect.arrayContaining(["status", "externalSource", "externalId", "limit", "offset"]));
     expect(list.parameters.find((p) => p.name === "limit")!.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 500, default: 100 });
   });
+  it("beschreibt Storno, Korrektur und Mahnung mit je eigenem Recht, den Mahnstand und das PDF der Mahnung mit dem Leserecht (#3562)", () => {
+    const schema = (name: string) => ({ content: { "application/json": { schema: { $ref: `#/components/schemas/${name}` } } } });
+    expect(doc.paths["/rechnungen/{id}/stornieren"]).toMatchObject({
+      post: { security: [{ token: ["rechnungen:stornieren"] }], responses: { 200: schema("InvoiceCancelled"), 403: {}, 422: {} } },
+    });
+    expect((doc.paths["/rechnungen/{id}/stornieren"] as { post: object }).post).not.toHaveProperty("requestBody");
+    expect(doc.paths["/rechnungen/{id}/korrigieren"]).toMatchObject({
+      post: {
+        security: [{ token: ["rechnungen:korrigieren"] }],
+        requestBody: schema("InvoiceCorrection"),
+        responses: { 200: schema("InvoiceCorrected"), 403: {}, 409: {}, 422: {} },
+      },
+    });
+    expect(doc.paths["/rechnungen/{id}/mahnungen"]).toMatchObject({
+      get: { security: [{ token: ["rechnungen:lesen"] }], responses: { 200: schema("DunningStatus") } },
+      post: { security: [{ token: ["rechnungen:mahnen"] }], requestBody: schema("DunningCreate"), responses: { 200: schema("DunningCreated"), 422: {} } },
+    });
+    expect(doc.paths["/rechnungen/{id}/mahnungen/{mahnungId}/pdf"]).toMatchObject({
+      get: { security: [{ token: ["rechnungen:lesen"] }], responses: { 200: { content: { "application/pdf": {} } } } },
+    });
+    const correction = doc.components.schemas.InvoiceCorrection as { required: string[]; properties: Record<string, unknown> };
+    expect(correction.required).toEqual(["externalId"]);
+    expect(Object.keys(correction.properties).sort()).toEqual(["externalId", "lines", "note"]);
+    const dunning = doc.components.schemas.DunningCreate as { required: string[]; properties: Record<string, unknown> };
+    expect(dunning.required).toEqual(["level"]);
+    expect(Object.keys(dunning.properties).sort()).toEqual(["flatFee", "interest", "level", "senden"]);
+  });
 });

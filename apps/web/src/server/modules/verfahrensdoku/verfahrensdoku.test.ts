@@ -69,6 +69,9 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       values ('Claude am Laptop', ${GEHEIMNISSE.tokenHash}, ${GEHEIMNISSE.tokenPrefix}, ${["haben:lesen"]}, '2027-06-01T00:00:00Z')`;
     await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, expires_at)
       values ('Shop', ${`${GEHEIMNISSE.tokenHash}-2`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:festschreiben"]}, 'ebay', '2027-06-01T00:00:00Z')`;
+    await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, expires_at)
+      values ('Abo-Plattform', ${`${GEHEIMNISSE.tokenHash}-3`}, ${GEHEIMNISSE.tokenPrefix},
+              ${["rechnungen:lesen", "rechnungen:stornieren", "rechnungen:korrigieren", "rechnungen:mahnen"]}, 'abo', '2027-06-01T00:00:00Z')`;
     await sql`delete from elster_certificates`;
     await sql`insert into elster_certificates (filename, ciphertext, valid_until, pin_ciphertext)
       values ('zertifikat.pfx', ${Buffer.from(GEHEIMNISSE.zertifikat)}, '2028-03-31', ${Buffer.from(GEHEIMNISSE.zertifikat)})`;
@@ -94,6 +97,11 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(zugaenge.liste).toContainEqual(expect.stringMatching(/^API-Token „Claude am Laptop“: haben:lesen, gültig bis/));
     // Festschreiben über die API gilt nur für eine Quelle (#1918); die gehört zum Recht
     expect(zugaenge.liste).toContainEqual(expect.stringMatching(/^API-Token „Shop“: rechnungen:festschreiben \(nur Entwürfe der Quelle „ebay“\), gültig bis/));
+    // Storno, Korrektur und Mahnung über die API ebenso (#3562)
+    expect(zugaenge.liste).toContainEqual(
+      "API-Token „Abo-Plattform“: rechnungen:lesen, rechnungen:stornieren (nur Rechnungen der Quelle „abo“), rechnungen:korrigieren (nur Rechnungen der Quelle „abo“), rechnungen:mahnen (nur Rechnungen der Quelle „abo“), gültig bis 01.06.2027",
+    );
+    expect(zugaenge.absaetze.join("\n")).toMatch(/stornieren, korrigieren und mahnen sie nur mit dem jeweiligen Recht/);
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
     const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");
     expect(system).toContain(`„${rolle!.login}“`);
