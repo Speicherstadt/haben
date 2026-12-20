@@ -38,11 +38,21 @@ function startWeg(source: Source, data: MigrationData): ApiWeg | null {
 }
 
 /**
- * Die Schritte des Umzugs aus einer Quelle, einer nach dem anderen (DESIGN.md › Umzug im Dialog): oben die Leiste aller
- * Schritte, darunter nur der aktuelle, unten Zurück und Weiter. Gewählt wird die Quelle in UmzugStart; `start` springt
- * zu den offenen Posten, wenn ein geänderter Stichtag die Seite neu lädt.
+ * Die Schritte des Umzugs aus einer Quelle, einer nach dem anderen (DESIGN.md › Einrichtung in Schritten): oben die Leiste
+ * aller Schritte, darunter nur der aktuelle, unten Zurück und Weiter. Quelle und Schritt stehen in der Adresse der Seite
+ * (`einstellungen_.umzug.tsx`); ein unbekannter oder noch nicht freigeschalteter Schritt zeigt den ersten.
  */
-export function Migration({ data, source, start }: { data: MigrationData; source: Source; start: "anfang" | "offene-posten" }) {
+export function Migration({
+  data,
+  source,
+  schritt,
+  onSchritt,
+}: {
+  data: MigrationData;
+  source: Source;
+  schritt: string | undefined;
+  onSchritt: (schritt: string) => void;
+}) {
   const config = ALL_SOURCES[source];
   // Das Anlagenverzeichnis liefert nur die API von sevDesk
   const assets = source === "sevdesk" && Boolean(data.sevdeskConnection);
@@ -89,7 +99,7 @@ export function Migration({ data, source, start }: { data: MigrationData; source
           </Link>
         </p>
       )}
-      <UmzugSchrittfolge schritte={schritte} start={start} frageOffen={weg === null}>
+      <UmzugSchrittfolge schritte={schritte} aktuell={schritt} onSchritt={onSchritt} frageOffen={weg === null}>
         {source === "papierkram"
           ? "Sichere deine Daten aus Papierkram und prüfe sie anhand der Originalunterlagen. Bankumsätze landen im Archiv. Offene Posten und fehlende Dateien prüfst du vor dem Umstieg."
           : `Haben übernimmt alle Jahre aus ${config.product}, damit du nach der Kündigung jede Frage des Finanzamts aus Haben beantworten kannst. Kündige erst, wenn der Abgleich im letzten Schritt für jedes Jahr aufgeht. Alles, was hier landet, ist danach unveränderlich.`}
@@ -99,9 +109,20 @@ export function Migration({ data, source, start }: { data: MigrationData; source
 }
 
 /** Navigation und Fokus beim Wechsel; fachliche Schritte und ihr Inhalt kommen aus Migration. */
-function UmzugSchrittfolge({ schritte, start, frageOffen, children }: { schritte: Schritt[]; start: string; frageOffen: boolean; children: ReactNode }) {
+function UmzugSchrittfolge({
+  schritte,
+  aktuell,
+  onSchritt,
+  frageOffen,
+  children,
+}: {
+  schritte: Schritt[];
+  aktuell: string | undefined;
+  onSchritt: (schritt: string) => void;
+  frageOffen: boolean;
+  children: ReactNode;
+}) {
   // Über den Schlüssel, nicht die Stelle: Die Antwort auf die API-Frage ändert die Schritte danach, nicht den aktuellen
-  const [aktuell, setAktuell] = useState(start === "offene-posten" ? "offene-posten" : schritte[0]!.key);
   const index = Math.max(
     0,
     schritte.findIndex((s) => s.key === aktuell),
@@ -119,7 +140,7 @@ function UmzugSchrittfolge({ schritte, start, frageOffen, children }: { schritte
   };
   const gehe = (key: string) => {
     gewechselt.current = true;
-    setAktuell(key);
+    onSchritt(key);
   };
   return (
     <>

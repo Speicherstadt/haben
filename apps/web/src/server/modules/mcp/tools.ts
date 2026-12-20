@@ -285,7 +285,7 @@ export const MCP_TOOLS: McpTool[] = [
             umsatzsteuerJeMonat: y.vat.map(legacyVatMonth),
             umsatzsteuerJeMonatGesperrt: y.vatIssue,
           })),
-        link: link("/einstellungen?bereich=import"),
+        link: link("/einstellungen/umzug?schritt=abgleich"),
       };
     },
   }),

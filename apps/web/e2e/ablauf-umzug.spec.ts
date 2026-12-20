@@ -77,7 +77,7 @@ test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () =
 
 test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen", async () => {
   await go("/einstellungen?bereich=import");
-  await page.getByRole("button", { name: "Import starten" }).click();
+  await page.getByRole("link", { name: "Import starten" }).click();
   // Ohne Antwort auf die Frage nach der Public API zeigt der Umzug noch keinen Weg
   const card = page.getByRole("region", { name: "Ohne Public API: Sicherung aus der Web-Oberfläche" });
   await expect(card).toHaveCount(0);
