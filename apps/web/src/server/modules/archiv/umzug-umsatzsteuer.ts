@@ -3,6 +3,8 @@ import { effectivePayment, paymentHistoryIssue, unclearFrom } from "../auswertun
 import { accountingTypeIssue } from "./sevdesk-kontoart.ts";
 import { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 import {
+  LEGACY_DISCOUNT_TYPES,
+  LEGACY_PAYMENT_ADJUSTMENTS,
   LEGACY_PAYMENT_TYPES,
   legacyNeutralKind,
   legacyNeutralSums,
@@ -31,11 +33,34 @@ import { LexofficeError } from "./umzug-gemeinsam.ts";
  * Zahlungen, die bei Ist-Versteuerung als Entgelt zählen, mit dem Vorzeichen des Belegs (Gutschriften mindern die Umsätze).
  * Eine Zuordnung über 0 € ist keine Zahlung (#472).
  */
-export function legacyPayments(v: { source: LegacySource; gross: number; status: string; payment: LegacyPayment | null }) {
+export function legacyPayments(v: LegacyPaymentSource) {
   if (paymentHistoryIssue(v)) return [];
+  const direction = moneyDirection(v.payment);
+  // Mahngebühr und Kursschwankung (sevDesk, #3629) berichtigen die Zahlung auf das Entgelt: mit ihrem Vorzeichen relativ zur Zahlung
   return (v.payment?.items ?? [])
-    .filter((p) => LEGACY_PAYMENT_TYPES.has(p.type) && p.date && p.amount !== 0)
-    .map((p) => ({ date: p.date, amount: Math.sign(v.gross) * Math.abs(p.amount) }));
+    .filter((p) => (LEGACY_PAYMENT_TYPES.has(p.type) || LEGACY_PAYMENT_ADJUSTMENTS.has(p.type)) && p.date && p.amount !== 0)
+    .map((p) => ({ date: p.date, amount: Math.sign(v.gross) * (LEGACY_PAYMENT_TYPES.has(p.type) ? Math.abs(p.amount) : p.amount * direction) }));
+}
+
+/**
+ * Minderungen des Entgelts aus sevDesk-Korrekturen (Skonto, Sonstiges; #3629) mit dem Vorzeichen des Belegs: berichtigen die
+ * Steuer im Monat der Minderung (§ 17 Abs. 1 UStG). Skonto aus Lexoffice bleibt wie bisher unberücksichtigt.
+ */
+export function legacyReductions(v: LegacyPaymentSource) {
+  if (v.source !== "sevdesk" || paymentHistoryIssue(v)) return [];
+  const direction = moneyDirection(v.payment);
+  return (v.payment?.items ?? [])
+    .filter((p) => LEGACY_DISCOUNT_TYPES.has(p.type) && p.date && p.amount !== 0)
+    .map((p) => ({ date: p.date, amount: Math.sign(v.gross) * p.amount * direction }));
+}
+
+type LegacyPaymentSource = { source: LegacySource; gross: number; status: string; payment: LegacyPayment | null };
+
+/** Richtung des Geldes zum Beleg: Vorzeichen der Zahlungen, ohne Zahlung das der ersten Korrektur */
+function moneyDirection(payment: LegacyPayment | null): number {
+  const items = payment?.items ?? [];
+  const money = items.filter((i) => LEGACY_PAYMENT_TYPES.has(i.type)).reduce((s, i) => s + i.amount, 0);
+  return Math.sign(money) || Math.sign(items.find((i) => i.amount !== 0)?.amount ?? 1) || 1;
 }
 
 /**

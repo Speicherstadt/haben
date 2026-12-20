@@ -154,7 +154,20 @@ sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Ums
 
 ### Zahlungen
 
-Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Bankumsatz zugeordnet hat. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung, und die Belegansicht zeigt jede Zahlung. Ergeben sie ihn nicht (etwa bei Skonto, Verrechnung oder Barzahlung ohne Umsatz), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
+Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Bankumsatz zugeordnet hat. Dazu kommen aus dem Statusverlauf des Belegs Zahlungen ohne Bankumsatz („ohne Bankumsatz“) und die Korrekturen, mit denen sevDesk eine Differenz zur Zahlung erklärt. Eine Zahlung, die im Statusverlauf und bei einem Bankumsatz steht, zählt einmal.
+
+| Korrektur in sevDesk | Wirkung in Haben |
+| --- | --- |
+| Skonto, Sonstiges | Mindert Erlös bzw. Aufwand des Belegs. Die Umsatzsteuer bzw. Vorsteuer mindert sich anteilig im Monat der letzten Zahlung ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); bei Ist-Versteuerung zählt ohnehin nur der gezahlte Betrag. |
+| Kosten des Geldverkehrs | Keine: sevDesk legt dafür einen eigenen Beleg „… Transaktionsgebühr“ an, der als Ausgabe zählt. |
+| Teilzahlung | Keine: Der Rest bleibt offen. |
+| Mahngebühr | Der Teil der Zahlung ist kein Entgelt und ändert die Umsatzsteuer nicht (UStAE 1.3 Abs. 6). |
+| Kursschwankung | Die Umsatzsteuer bleibt beim Betrag des Belegs ([§ 16 Abs. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). |
+| Teil einer Sammelbuchung | Keine. |
+
+Die Belegansicht zeigt jede Zahlung und Korrektur. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung. Ergeben sie ihn nicht (etwa bei Verrechnung oder Zahlung und Rückbuchung), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
+
+Zahlungen, die sevDesk erst nach dem Abruf eines Belegs eingetragen hat, holt jeder neue Abruf mit. Sie zählen noch nicht, weil die Archivkopie den Stand ihres Abrufs zeigt ([#2645](https://github.com/Speicherstadt/haben/issues/2645)).
 
 ### Stornierte Rechnungen
 

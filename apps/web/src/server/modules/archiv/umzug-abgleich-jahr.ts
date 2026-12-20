@@ -6,7 +6,7 @@ import { bookingsCheckDetail, type DatevBookingCounts } from "./datev-abgleich.t
 import { fastbillPartlyCanceledChecks, fastbillWaitingChecks } from "./fastbill-abgleich.ts";
 import { mocoOverpaidChecks } from "./moco-abgleich.ts";
 import type { ReconciliationCheck, ReconciliationData } from "./umzug-abgleich.ts";
-import { legacyPayments } from "./umzug-umsatzsteuer.ts";
+import { legacyPayments, legacyReductions } from "./umzug-umsatzsteuer.ts";
 import { SEVDESK_EXPORT_IST_CHECK, sevdeskExportIstIssue, sevdeskExportYear, voucherSourceChecks, withoutExportImage } from "./sevdesk-export-abgleich.ts";
 import { accountingTypeChecks, ACCOUNTING_TYPE_VAT_ISSUE, unclearAccountingTypes } from "./sevdesk-kontoart.ts";
 import { vatFieldsOf } from "./sevdesk-steuerarten.ts";
@@ -138,6 +138,7 @@ function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets 
         gross: v.gross,
         taxes: v.taxes,
         payments: legacyPayments(v),
+        reductions: legacyReductions(v),
         taxType: v.taxType,
         taxSubType: v.taxSubType,
         vatFields: vatFieldsOf(v.taxSetId, taxSets, v.taxType),

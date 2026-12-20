@@ -79,6 +79,17 @@ export {
 } from "./anlagen.ts";
 export { sevAccountCategory, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "./kategorie.ts";
 export { mapSevBankumsaetze, sevBankKontoArt, SEV_UMSATZ_STATUS, type SevBankKontoArt, type SevBankumsatz } from "./bankumsaetze.ts";
+export {
+  mapSevCorrections,
+  mapSevStatusPayments,
+  sevHistoryItems,
+  type SevAccountingCorrection,
+  type SevCorrection,
+  type SevHistoryItem,
+  type SevSettlingCorrection,
+  type SevStatusLog,
+  type SevStatusPayment,
+} from "./zahlungsverlauf.ts";
 export { mapSevPersonenkonten, type SevAccountingContact, type SevPersonenkonto, type SevPersonenkontoOhneKontakt } from "./personenkonten.ts";
 export { isSevOrderImportable, SEV_AUFTRAG_PDF_VERSIONEN, SEV_ORDER_TYPES } from "./auftrag.ts";
 export { sevPositionenQuelle, type SevPositionenArt, type SevPositionenQuelle } from "./positionen-quelle.ts";

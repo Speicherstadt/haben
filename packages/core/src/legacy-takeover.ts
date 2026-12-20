@@ -26,7 +26,31 @@ export const LEGACY_PAYMENT_TYPES: ReadonlySet<string> = new Set([
  * Bücher von Haben: Die Steuer wird für den Zeitraum berichtigt, in dem das Entgelt sich mindert bzw. uneinbringlich wird
  * (§ 17 Abs. 1 Satz 8, Abs. 2 Nr. 1 UStG); am Stichtag war der Betrag offen.
  */
-const SETTLING_TYPES: ReadonlySet<string> = new Set(["cashDiscount", "irrecoverableReceivable"]);
+const SETTLING_TYPES: ReadonlySet<string> = new Set(["cashDiscount", "paymentDifference", "irrecoverableReceivable"]);
+
+/**
+ * Minderungen des Entgelts ohne Geldfluss: Skonto und eine sonstige Differenz aus sevDesk (Korrektur „O“, #3629). Die Steuer
+ * mindert sich anteilig im Monat der Minderung (§ 17 Abs. 1 UStG).
+ */
+export const LEGACY_DISCOUNT_TYPES: ReadonlySet<string> = new Set(["cashDiscount", "paymentDifference"]);
+
+/**
+ * Was eine Zahlung über oder unter dem Betrag erklärt, ohne das Entgelt zu ändern: Mahngebühr (kein Entgelt, UStAE 1.3
+ * Abs. 6) und Kursdifferenz (§ 16 Abs. 6 UStG). Mit Vorzeichen relativ zur Zahlung: negativ, wenn mehr gezahlt wurde.
+ */
+export const LEGACY_PAYMENT_ADJUSTMENTS: ReadonlySet<string> = new Set(["dunningFee", "exchangeRateDifference"]);
+
+/**
+ * Erledigter Betrag ohne Vorzeichen: Zahlungen in ihrer Richtung, Korrekturen mit ihrem Vorzeichen relativ dazu. `mixed`:
+ * Zahlung und Rückbuchung in einem Beleg; dann erklären die Einzelzahlungen den Stand nicht sicher.
+ */
+export function legacySettlement(items: readonly { type: string; amount: Cents }[]): { mixed: boolean; settled: Cents } {
+  const money = items.filter((i) => LEGACY_PAYMENT_TYPES.has(i.type) && i.amount !== 0);
+  const signs = new Set(money.map((i) => Math.sign(i.amount)));
+  const total = money.reduce((s, i) => s + i.amount, 0);
+  const direction = Math.sign(total) || Math.sign(items.find((i) => i.amount !== 0)?.amount ?? 1);
+  return { mixed: signs.size > 1, settled: items.reduce((s, i) => s + i.amount * direction, 0) + 0 };
+}
 
 /** Status ohne Zahlungsdaten, die „offen“ heißen */
 const OPEN_STATUS: ReadonlySet<string> = new Set(["open", "overdue", "sepadebit"]);
