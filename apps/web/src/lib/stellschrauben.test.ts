@@ -147,6 +147,11 @@ describe("Stellschrauben für Betreiber", () => {
         .map((regel) => `${datei}: ${regel.selektor}`),
     );
     expect(mitStrich).toEqual(["styles.css: :where(a:any-link)", "styles.css: .link-button"]);
+    // In Hinweis-Bannern haben Links dieselbe Farbe wie der Text (color: inherit); ohne Strich oder mit fremder
+    // Strichfarbe gingen Handlungslinks im Text unter (WCAG 1.4.1)
+    const bannerLink = block(".banner a:not(.btn), .banner .link-button");
+    expect(bannerLink["text-decoration-line"]).toBe("underline");
+    expect(bannerLink["text-decoration-color"]).toBe("currentColor");
   });
 
   // Nur Karten und Kontokarten; Trenner, Tabellenlinien, Dialoge und Gruppen behalten --line
