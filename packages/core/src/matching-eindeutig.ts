@@ -16,18 +16,23 @@ function nenntSicher(tx: Pick<MatchTransaction, "purpose">, { item, reasons }: S
  * Der Vorschlag, den die Bankliste ohne Klick buchen darf, sonst null. `vorschlaege` sind alle Vorschläge von
  * `suggestMatches` für den Umsatz, nicht nur der beste. Eindeutig ist ein Zahlungseingang nur, wenn
  * - er genau den offenen Betrag einer Ausgangsrechnung in Euro trifft, ohne Skonto, Kursdifferenz oder offene Korrektur,
+ *   und selbst in der Währung der Rechnung steht (`currency` des Umsatzes; ein Betrag in anderer Währung ist ein anderer),
  * - der Umsatz die Rechnung nennt: ihre vollständige Nummer oder ihren eindeutigen Verwendungszweck (BT-83), jeweils
  *   ohne angrenzende Buchstaben oder Ziffern, oder er trägt die Referenz einer Lastschrift aus Haben,
  * - und kein anderer offener Posten denselben Betrag hat oder ebenfalls genannt ist.
  * IBAN und Name allein reichen nie: Sie sagen, wer zahlt, nicht welche Rechnung.
  */
-export function eindeutigeRechnungszahlung(tx: Pick<MatchTransaction, "amount" | "purpose">, vorschlaege: readonly Suggestion[]): Suggestion | null {
+export function eindeutigeRechnungszahlung(
+  tx: Pick<MatchTransaction, "amount" | "purpose"> & { currency: string },
+  vorschlaege: readonly Suggestion[],
+): Suggestion | null {
   if (tx.amount <= 0) return null;
   const treffer = vorschlaege.filter((v) => v.reasons.includes(GRUND_BETRAG_EXAKT) || v.reasons.some(nenntPosten));
   const [einziger] = treffer;
   if (!einziger || treffer.length !== 1) return null;
   const { item } = einziger;
-  if (item.type !== "invoice" || (item.currency !== undefined && item.currency !== "EUR")) return null;
+  const waehrung = item.currency ?? "EUR";
+  if (item.type !== "invoice" || waehrung !== "EUR" || tx.currency !== waehrung) return null;
   if (item.open !== tx.amount || einziger.amount !== tx.amount) return null;
   if (einziger.skonto || einziger.exchangeDifference || einziger.corrections || item.openCorrections?.length) return null;
   return einziger.reasons.includes(GRUND_BETRAG_EXAKT) && nenntSicher(tx, einziger) ? einziger : null;

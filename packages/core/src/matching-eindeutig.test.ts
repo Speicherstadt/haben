@@ -122,6 +122,6 @@ describe("eindeutigeRechnungszahlung", () => {
   });
 
   it("ohne Vorschlag: kein Treffer", () => {
-    expect(eindeutigeRechnungszahlung(umsatz(), [])).toBeNull();
+    expect(eindeutigeRechnungszahlung({ ...umsatz(), currency: "EUR" }, [])).toBeNull();
   });
 });

@@ -16,14 +16,29 @@ export { AUTO_ZUORDNUNG_ACTOR };
 /**
  * Die Prüfung der Automatik am frisch berechneten Vorschlag: Bestätigbar wie von Hand (`bestaetigungFuer`) ist die
  * Voraussetzung; dazu muss der Eingang ganz offen sein und genau eine Rechnung treffen (`eindeutigeRechnungszahlung`).
+ * `waehrungen` nennt die Währung je Umsatz; die Liste der Umsätze führt sie nicht, und sie ändert sich nie.
  */
-const eindeutig: NurWenn = (zeile, items) => {
-  const vorschlag = zeile?.bestaetigung;
-  if (!zeile || !vorschlag || !("input" in vorschlag) || vorschlag.input.kind !== "invoice") return false;
-  if (zeile.amount <= 0 || zeile.open !== zeile.amount) return false;
-  const treffer = eindeutigeRechnungszahlung(zeile, suggestMatches(zeile, items, items.length));
-  return treffer?.item.id === vorschlag.input.invoiceId;
-};
+const eindeutigIn =
+  (waehrungen: ReadonlyMap<string, string>): NurWenn =>
+  (zeile, items) => {
+    const vorschlag = zeile?.bestaetigung;
+    if (!zeile || !vorschlag || !("input" in vorschlag) || vorschlag.input.kind !== "invoice") return false;
+    if (zeile.amount <= 0 || zeile.open !== zeile.amount) return false;
+    const currency = waehrungen.get(zeile.id);
+    if (!currency) return false;
+    const treffer = eindeutigeRechnungszahlung({ ...zeile, currency }, suggestMatches(zeile, items, items.length));
+    return treffer?.item.id === vorschlag.input.invoiceId;
+  };
+
+/** Währung je Umsatz */
+async function waehrungenVon(ids: readonly string[]): Promise<Map<string, string>> {
+  const t = schema.bankTransactions;
+  const rows = await db
+    .select({ id: t.id, currency: t.currency })
+    .from(t)
+    .where(inArray(t.id, [...ids]));
+  return new Map(rows.map((row) => [row.id, row.currency]));
+}
 
 /**
  * Konten mit eingeschalteter Automatik; ausgeschlossene Konten haben keinen Abgleich. Ein stillgelegtes Konto nimmt noch
@@ -79,7 +94,8 @@ export async function automatischZuordnen(): Promise<{ gebucht: number; fehler: 
   const umsaetze = await offeneEingaenge(kontoIds);
   if (umsaetze.length === 0) return { gebucht: 0, fehler: [] };
   // Vorauswahl mit einem Stand für alle; gebucht wird je Umsatz am neu berechneten Vorschlag
-  const [items, own] = await Promise.all([openItems(), ownAccounts()]);
+  const [items, own, waehrungen] = await Promise.all([openItems(), ownAccounts(), waehrungenVon(umsaetze.map((umsatz) => umsatz.id))]);
+  const eindeutig = eindeutigIn(waehrungen);
   const kandidaten = (await mitHinweisen(umsaetze, items, own, own)).filter((zeile) => eindeutig(zeile, items));
   const gebucht: number[] = [];
   const fehler: string[] = [];
