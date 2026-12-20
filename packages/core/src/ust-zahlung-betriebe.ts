@@ -34,11 +34,17 @@ export interface UstZahlungEreignis {
 }
 
 /**
- * Die feste Reihenfolge der Ereignisse eines Kontos: erst die mit festen Anteilen (sie sind schon zugeordnet), dann nach `createdAt`, dann `id`.
- * So gleicht ein späteres Ereignis, das noch nicht fest ist, den Unterschied aus, auch wenn es früher angelegt wurde als ein festes.
+ * Die feste Reihenfolge der Ereignisse eines Kontos: erst die mit festen Anteilen (sie sind schon zugeordnet), dann nach `createdAt`, dann `id`;
+ * eine Aufhebung mit ihrem Original. So gleicht ein späteres Ereignis, das noch nicht fest ist, den Unterschied aus, auch wenn es früher
+ * angelegt wurde als ein festes, und ein Original zählt nie seine eigene Aufhebung als frühere Zahlung.
  */
-export const nachReihenfolge = (a: { createdAt: string; id: string; fest?: unknown }, b: { createdAt: string; id: string; fest?: unknown }) =>
-  Number(!a.fest) - Number(!b.fest) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+export function nachReihenfolge<T extends { createdAt: string; id: string; aufhebt: string | null; fest?: unknown }>(liste: readonly T[]): T[] {
+  const fest = new Set(liste.filter((e) => e.fest).map((e) => e.id));
+  const rang = (e: T) => Number(!fest.has(e.aufhebt ?? e.id));
+  return [...liste].sort(
+    (a, b) => rang(a) - rang(b) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
 
 /** `betrag · zaehler / nenner`, kaufmännisch gerundet */
 function bruchteil(betrag: Cents, zaehler: Cents, nenner: Cents): Cents {
@@ -60,7 +66,7 @@ export function vorjahresAnteil(vb: Cents, v: Cents, betrag: Cents): Cents {
 export function ustZahlungAnteile(ereignisse: readonly UstZahlungEreignis[], rueckfall: string): Map<string, Map<string, Cents>> {
   const anteile = new Map<string, Map<string, Cents>>();
   const zugeordnet = new Map<string, Cents>();
-  const sortiert = [...ereignisse].sort(nachReihenfolge);
+  const sortiert = nachReihenfolge(ereignisse);
   for (const [i, e] of sortiert.entries()) {
     const anteil = new Map<string, Cents>();
     const original = e.aufhebt ? anteile.get(e.aufhebt) : undefined;

@@ -166,7 +166,7 @@ function zahllastCache(q: Db | Tx, rueckfall: string, angezeigt: number, billig:
 
 /** Die Ereignisse eines Kontos in der Reihenfolge der Anteile; `soll` und `ziel` je nach den bis dahin kumulierten Zahlungen */
 function ereignisse(liste: Zahlung[], soll: (kumuliert: Cents) => Cents, ziel: (soll: Cents) => Map<string, Cents>): UstZahlungEreignis[] {
-  const sortiert = [...liste].sort(nachReihenfolge);
+  const sortiert = nachReihenfolge(liste);
   return sortiert.map((z, i) => {
     const s = soll(sortiert.slice(0, i + 1).reduce((summe, x) => summe + x.z, 0));
     return { id: z.id, createdAt: z.createdAt, aufhebt: z.aufhebt, z: z.z, soll: s, ziel: ziel(s), ...(z.fest && { fest: z.fest }) };
