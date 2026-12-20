@@ -81,6 +81,20 @@ async function zugeordnet(transactionId: string): Promise<boolean> {
   return zeile !== undefined;
 }
 
+/** Was die Automatik zu einem Umsatz meldet, statt zu buchen */
+interface Meldung {
+  umsatzId: string;
+  text: string;
+}
+
+/**
+ * Die zuletzt gemeldete Meldung je Umsatz im stündlichen Lauf. Ein Eingang, der sich nie buchen lässt, soll die
+ * Überwachung nicht jede Stunde neu warnen lassen (docs/installation-ueberwachung.md: ein Fehler zählt einmal, dann
+ * wartet der Job, wie der Kontoabruf). Neu gemeldet wird, wenn sich die Meldung ändert oder der Umsatz zwischendurch
+ * ohne Meldung war; nach einem Neustart einmal. Versucht wird es trotzdem jede Stunde.
+ */
+let gemeldet = new Map<string, string>();
+
 /**
  * Bucht auf den Konten mit eingeschalteter Automatik jeden eindeutigen Zahlungseingang auf seine Rechnung, über
  * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste.
@@ -88,27 +102,42 @@ async function zugeordnet(transactionId: string): Promise<boolean> {
  * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Ohne eingeschaltetes Konto kostet
  * der Lauf eine Abfrage.
  */
-export async function automatischZuordnen(): Promise<{ gebucht: number; fehler: string[] }> {
+async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
   const kontoIds = await kontenMitAutomatik();
-  if (kontoIds.length === 0) return { gebucht: 0, fehler: [] };
+  if (kontoIds.length === 0) return { gebucht: 0, meldungen: [] };
   const umsaetze = await offeneEingaenge(kontoIds);
-  if (umsaetze.length === 0) return { gebucht: 0, fehler: [] };
+  if (umsaetze.length === 0) return { gebucht: 0, meldungen: [] };
   // Vorauswahl mit einem Stand für alle; gebucht wird je Umsatz am neu berechneten Vorschlag
   const [items, own, waehrungen] = await Promise.all([openItems(), ownAccounts(), waehrungenVon(umsaetze.map((umsatz) => umsatz.id))]);
   const eindeutig = eindeutigIn(waehrungen);
   const kandidaten = (await mitHinweisen(umsaetze, items, own, own)).filter((zeile) => eindeutig(zeile, items));
-  const gebucht: number[] = [];
-  const fehler: string[] = [];
+  let gebucht = 0;
+  const meldungen: Meldung[] = [];
   for (const { id } of kandidaten) {
     try {
-      gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: eindeutig, buchung: { ibanAmKontakt: false } }));
+      gebucht += await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: eindeutig, buchung: { ibanAmKontakt: false } });
     } catch (error) {
       // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
       if (await zugeordnet(id)) continue;
-      fehler.push(`Automatische Zuordnung: ${error instanceof Error ? error.message : "Unbekannter Fehler"}`);
+      meldungen.push({ umsatzId: id, text: `Automatische Zuordnung: ${error instanceof Error ? error.message : "Unbekannter Fehler"}` });
     }
   }
-  return { gebucht: gebucht.reduce((summe, anzahl) => summe + anzahl, 0), fehler };
+  return { gebucht, meldungen };
+}
+
+/**
+ * Ein Lauf der Automatik mit seinen Meldungen. `einmalMelden` (stündlicher Lauf, scheduler.ts) lässt Meldungen weg, die
+ * schon im vorigen Lauf zum selben Umsatz kamen; nach einem Import stehen alle im Log.
+ */
+export async function automatischZuordnen({ einmalMelden = false }: { einmalMelden?: boolean } = {}): Promise<{
+  gebucht: number;
+  fehler: string[];
+}> {
+  const { gebucht, meldungen } = await zuordnen();
+  if (!einmalMelden) return { gebucht, fehler: meldungen.map((m) => m.text) };
+  const neu = meldungen.filter((m) => gemeldet.get(m.umsatzId) !== m.text);
+  gemeldet = new Map(meldungen.map((m) => [m.umsatzId, m.text]));
+  return { gebucht, fehler: neu.map((m) => m.text) };
 }
 
 /**

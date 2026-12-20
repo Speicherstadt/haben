@@ -132,7 +132,8 @@ const JOBS: ScheduledJob[] = [
     task: "bank_auto_allocation",
     label: "Automatische Zuordnung",
     run: async () => {
-      const result = await automatischZuordnen();
+      // Ein Eingang, der sich nicht buchen lässt, warnt einmal, nicht jede Stunde
+      const result = await automatischZuordnen({ einmalMelden: true });
       if (result.gebucht > 0) console.log(`Automatische Zuordnung: ${result.gebucht} Zahlungseingänge zugeordnet`);
       return warnAll(result.fehler);
     },
