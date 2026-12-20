@@ -255,6 +255,27 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
   });
 
+  for (const versteuerung of ["ist", "soll"] as const) {
+    it(`${versteuerung}: bucht nicht in einen Monat mit gesendeter Voranmeldung, lässt den Vorschlag und meldet es einmal`, async () => {
+      await firma("SKR03", versteuerung);
+      const { id: contactId } = await kunde();
+      const r = await rechnung(contactId);
+      const kontoId = await konto();
+      // Die Voranmeldung für Oktober ist gesendet; der Auszug mit dem Eingang vom 6. Oktober kommt erst danach
+      await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 10, 'sent', 0, 0, 0, 0, now())`;
+      await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+      expect(await zuordnungen()).toEqual([]);
+      const lauf = await auto.automatischZuordnen({ einmalMelden: true });
+      expect(lauf.gebucht).toBe(0);
+      expect(lauf.fehler).toEqual([expect.stringMatching(/Nordwerk Software GmbH vom 06\.10\.2026.*schon gemeldet/)]);
+      expect(await auto.automatischZuordnen({ einmalMelden: true })).toEqual({ gebucht: 0, fehler: [] });
+      expect(await zuordnungen()).toEqual([]);
+      // Von Hand bleibt der Vorschlag, wie ohne die Automatik
+      const [umsatz] = (await bank.listTransactions(kontoId, "offen", "")).filter((u) => u.amount > 0);
+      expect((await bank.transactionDetail(umsatz!.id))?.suggestions[0]?.item.id).toBe(r.id);
+    });
+  }
+
   it("im stündlichen Lauf meldet ein Eingang, der sich nicht buchen lässt, seine Warnung einmal, nicht jede Stunde", async () => {
     await firma();
     const { id: contactId } = await kunde();
