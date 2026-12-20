@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
 
   async function firma(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "soll") {
     await leeren(sql)`truncate write_offs, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries,
-      invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+      invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company, vat_returns, annual_submissions, year_closings cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
                                    payment_term_days)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
@@ -253,6 +253,27 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(laeufe.reduce((summe, lauf) => summe + lauf.gebucht, 0)).toBe(1);
     // Was ein anderer Lauf oder eine Person inzwischen gebucht hat, ist kein Fehler; sonst warnt die Überwachung grundlos
     expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
+  });
+
+  it("im stündlichen Lauf meldet ein Eingang, der sich nicht buchen lässt, seine Warnung einmal, nicht jede Stunde", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto(false);
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    // Abgeschlossenes Jahr: Gebucht wird darin nie mehr, auch von Hand nicht
+    await sql`insert into year_closings (year) values (2026)`;
+    const [name] = await sql<{ name: string }[]>`select name from bank_accounts where id = ${kontoId}`;
+    await bank.updateAccount(actor, { id: kontoId, name: name!.name, autoAllocationEnabled: true });
+    const erster = await auto.automatischZuordnen({ einmalMelden: true });
+    expect(erster.gebucht).toBe(0);
+    expect(erster.fehler).toHaveLength(1);
+    // Derselbe Umsatz mit derselben Meldung: Die Überwachung warnt nicht jede Stunde neu
+    expect(await auto.automatischZuordnen({ einmalMelden: true })).toEqual({ gebucht: 0, fehler: [] });
+    expect(await auto.automatischZuordnen({ einmalMelden: true })).toEqual({ gebucht: 0, fehler: [] });
+    // Nach einem Import steht die Meldung weiter im Log
+    expect((await auto.automatischZuordnen()).fehler).toEqual(erster.fehler);
+    expect(await zuordnungen()).toEqual([]);
   });
 
   it("hinterlegt die IBAN des Zahlers nicht am Kontakt; das bleibt der Bestätigung von Hand", async () => {
