@@ -103,6 +103,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(zugaenge.absaetze).toContainEqual(
       expect.stringMatching(/Vorlagen seiner Quelle.*verpasste Termine.*nur nach, wenn der Aufruf es ausdrücklich verlangt/),
     );
+    // Das Recht liest wie rechnungen:lesen alle Rechnungen und Vorlagen
+    expect(zugaenge.absaetze).toContainEqual(expect.stringMatching(/rechnungen:vorlagen-aktivieren liest wie rechnungen:lesen alle Rechnungen und Vorlagen/));
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
     const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");
     expect(system).toContain(`„${rolle!.login}“`);

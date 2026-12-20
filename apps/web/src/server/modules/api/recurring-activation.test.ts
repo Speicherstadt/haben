@@ -17,6 +17,24 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
     expect(await stored(id)).toMatchObject({ active: false, mode: "entwurf", sendByMail: false });
   });
 
+  it("schließt rechnungen:lesen ein wie rechnungen:festschreiben: Vorlagen und ihre Rechnungen lesen, sonst nichts", async () => {
+    const id = await create();
+    expect(u.mcp.hasScope(["rechnungen:vorlagen-aktivieren"], "rechnungen:lesen")).toBe(true);
+    expect((await call(u.activateToken, "GET", path(id))).status).toBe(200);
+    expect((await call(u.activateToken, "GET", collection)).status).toBe(200);
+    expect((await call(u.activateToken, "GET", `/rechnungen?recurringId=${id}`)).status).toBe(200);
+    // Ändern, Löschen, Anlegen und andere Bereiche bleiben bei ihren eigenen Rechten
+    expect((await call(u.activateToken, "PATCH", path(id), { name: "Neu" })).status).toBe(403);
+    expect((await call(u.activateToken, "DELETE", path(id))).status).toBe(403);
+    expect((await call(u.activateToken, "POST", "/rechnungen", { contactId: u.contactId, lines: [] })).status).toBe(403);
+    expect((await call(u.activateToken, "GET", "/kontakte")).status).toBe(403);
+    // Die Beschreibung des Rechts nennt das Lesen
+    expect(u.mcp.TOKEN_SCOPE_LABELS["rechnungen:vorlagen-aktivieren"]).toMatch(/^API: Rechnungen und Vorlagen lesen/);
+    expect(u.api.openApiDocument().components.securitySchemes.token.description).toContain(
+      "rechnungen:vorlagen-aktivieren (API: Rechnungen und Vorlagen lesen",
+    );
+  });
+
   it("ein Token bekommt das Recht nur mit einer Quelle, aus der es Rechnungen oder Vorlagen gibt", async () => {
     const recht = { name: "Abo-Plattform", days: 30 as const, scopes: ["rechnungen:vorlagen-aktivieren" as Scope] };
     await expect(u.mcp.createMcpToken(recht, new Date(), actor)).rejects.toThrow(/Quelle wählen/);
