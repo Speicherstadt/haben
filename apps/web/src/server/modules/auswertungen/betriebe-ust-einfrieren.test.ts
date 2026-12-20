@@ -457,4 +457,71 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
       ["Photovoltaik", 0, 135],
     ]);
   }, 60_000);
+  /** Die Anlage EÜR `year` ohne eingeschaltete Betriebe vermerkt (ohne Schlüssel, wie jede Abgabe vor dieser Regel); danach Betriebe wieder an */
+  async function ohneBetriebeVermerkt(year: number) {
+    await sql`update company set mehrere_betriebe = false`;
+    await vermerken(year);
+    await sql`update company set mehrere_betriebe = true`;
+  }
+
+  /** Die Anlage EÜR 2026 vermerkt (nach der Abgabe 2025) */
+  async function vermerkt2026() {
+    const gewinn = (await annual.euerYear(2026)).gewinn;
+    await vermerk.vermerkeJahresabgabe(
+      actor,
+      "euer",
+      2026,
+      { filedOn: "2027-02-01", transferTicket: "1234567890126", amount: gewinn, note: "Mit der Steuerberatung abgegeben" },
+      "2027-03-01",
+    );
+  }
+
+  it("Review R2: Abschluss 2024, 2025 gezahlt und 2026 aufgehoben; der Vermerk 2026 ändert das nicht feste Jahr 2025 nicht", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2024-11-10", 100_000, "BER");
+    await beleg("2024-11-12", 50_000);
+    // Zahllast 2024: Beratung 190 €, Photovoltaik −95 €. Die Abschlusszahlung 2024 über 95 € am 10.03.2025 gibt Photovoltaik −95 €, Beratung 190 €
+    await bank.allocate(actor, {
+      kind: "steuer",
+      transactionId: await umsatz("2025-03-10", -9_500),
+      amount: -9_500,
+      steuer: { art: "ust", jahr: 2024, posten: "steuer" },
+    });
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 190, 0],
+      ["Photovoltaik", 0, 95],
+    ]);
+    await ohneBetriebeVermerkt(2025);
+    const [original] = await sql<{ id: string }[]>`select id from allocations where kind = 'steuer' and reverses_id is null`;
+    await bank.reverseAllocation(actor, original!.id, "2026-01-20");
+    const vorher = await ergebnis(2025);
+    expect(betriebe(vorher)).toEqual([
+      ["Beratung", 190, 0],
+      ["Photovoltaik", 0, 95],
+    ]);
+    expect(betriebe(await ergebnis(2026))).toEqual([
+      ["Beratung", -190, 0],
+      ["Photovoltaik", 0, -95],
+    ]);
+    // Die Anlage EÜR 2026 hält die Aufhebung fest (Beratung −190 €, Photovoltaik 95 €). Am Journal ändert sich nichts: 2025 bleibt, wie es war
+    await vermerkt2026();
+    expect(Object.values((await gespeichert()).at(-1)!)).toEqual([{ [ber]: -19_000, [pv]: 9_500 }]);
+    expect(betriebe(await ergebnis(2025))).toEqual(betriebe(vorher));
+  }, 60_000);
+
+  it("Review R2: Original in einem Jahr ohne feste Aufteilung, Aufhebung fest; nach einer Buchung teilt Haben das Original nach dem heutigen Journal", async () => {
+    await novemberGezahlt();
+    await ohneBetriebeVermerkt(2025);
+    const [original] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
+    await bank.reverseAllocation(actor, original!.id, "2026-01-20");
+    await vermerkt2026();
+    expect(Object.values((await gespeichert()).at(-1)!)).toEqual([{ [ber]: -19_000, [pv]: 9_500 }]);
+    // Rechnung der Photovoltaik im November 2025 (95 € Umsatzsteuer): Zahllast November jetzt Beratung 190 €, Photovoltaik 0 €, Kz 83 weiter 95 €.
+    // 2025 ist nicht fest: Die Zahlung von 95 € trägt Photovoltaik 0 €, Beratung 95 €
+    await rechnung("2025-11-25", 50_000, "PV");
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 95, 0],
+      ["Photovoltaik", 0, 0],
+    ]);
+  }, 60_000);
 });
