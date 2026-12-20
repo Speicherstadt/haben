@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import type { getMcpSettings } from "../server/functions/mcp.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { Field } from "./Field.tsx";
@@ -25,6 +25,7 @@ export function TokenAnlegen({
   onCreate: (event: FormEvent<HTMLFormElement>) => Promise<boolean>;
 }) {
   const [festschreiben, setFestschreiben] = useState(false);
+  const unbezahltHinweis = useId();
   useFokusNachSperre(busy);
   return (
     <form
@@ -85,16 +86,15 @@ export function TokenAnlegen({
           </Field>
         )}
         {festschreiben && (
-          <label className="checkbox" style={{ gridColumn: "1 / -1" }}>
-            <input type="checkbox" name="finalizeUnpaid" />
-            <span>
+          <div className="checkbox-hinted" style={{ gridColumn: "1 / -1" }}>
+            <label className="checkbox">
+              <input type="checkbox" name="finalizeUnpaid" aria-describedby={unbezahltHinweis} />
               Auch unbezahlte Entwürfe festschreiben
-              <span className="small muted">
-                {" "}
-                · sonst nur „Bereits bezahlt“. Mit dem Haken entstehen offene Rechnungen mit Überweisung oder Lastschrift ohne Klick in Haben.
-              </span>
+            </label>
+            <span id={unbezahltHinweis} className="field-hint">
+              Sonst nur „Bereits bezahlt“. Mit dem Haken entstehen offene Rechnungen mit Überweisung oder Lastschrift ohne Klick in Haben.
             </span>
-          </label>
+          </div>
         )}
         <div className="actions" style={{ gridColumn: "1 / -1" }}>
           <button type="submit" className="btn" disabled={busy}>
