@@ -360,7 +360,7 @@ Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. 
 
 ### Aktivieren und pausieren
 
-Ein Dienst, der selbst Abos führt, schaltet seine Vorlagen mit dem Recht `rechnungen:vorlagen-aktivieren` ein und aus, statt dass du jede in Haben öffnest. Das Recht gilt nur für Vorlagen, die mit der [Quelle des Tokens](#einrichten) als `externalSource` angelegt wurden. Vorlagen einer anderen Quelle, ohne Quelle und alle in Haben angelegten fasst es nicht an (`403`). Lesen darf das Token wie mit `rechnungen:lesen` alle Rechnungen und Vorlagen, damit der Dienst Stand und Fehler (`lastError`) seiner Vorlagen und die Rechnungen daraus sieht. Kein Token hat das Recht von selbst; ohne es bleibt alles wie oben.
+Ein Dienst, der selbst Abos führt, schaltet seine Vorlagen mit dem Recht `rechnungen:vorlagen-aktivieren` ein und aus, statt dass du jede in Haben öffnest. Das Recht gilt nur für Vorlagen, die mit der [Quelle des Tokens](#einrichten) als `externalSource` angelegt wurden. Vorlagen einer anderen Quelle, ohne Quelle und alle in Haben angelegten fasst es nicht an (`403`). Lesen darf das Token wie mit `rechnungen:lesen` alle Rechnungen und Vorlagen, damit der Dienst Stand und Fehler (`lastError`) seiner Vorlagen und die Rechnungen daraus sieht.
 
 > [!WARNING]
 > Aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, mit `mode: "festschreiben"` samt Nummer und Buchung. Gib das Recht nur einem Dienst, dem du die Vorlagen seiner Quelle anvertraust, ohne sie einzeln zu prüfen.
