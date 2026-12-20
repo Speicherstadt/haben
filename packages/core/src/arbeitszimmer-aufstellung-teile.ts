@@ -27,8 +27,8 @@ export interface AufstellungBelegQuelle {
   id: string;
   /**
    * Schlüssel des Quelldokuments (#3576, #3579): Alle Belege derselben Quelldatei tragen denselben Schlüssel
-   * (`sha256:<sha256>`, ohne Hash `datei:<Dateiname normalisiert>`, ohne beides ihre eigene `id`) und damit eine
-   * Kennung — unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer. Fehlt der Eintrag, gilt `id`.
+   * `sha256:<sha256>` aus `documents.sha256` und damit eine Kennung — unabhängig von Rolle, Periode, Kostenart und
+   * Rechnungsnummer. Eine Buchung ohne Beleg trägt ihren eigenen Schlüssel.
    */
   quelldokument: string;
   rechnungsnummer: string | null;
@@ -233,12 +233,18 @@ export const summenVon = (zeilen: readonly AufstellungKostenzeile[]): Aufstellun
 
 /**
  * Verzeichnis und Reihenfolge der Belege (Blocker 4.1, #3576, #3579): Ein Eintrag je **Quelldokument**, nicht je Ausprägung.
- * Alle Quellen mit demselben Schlüssel (derselben Quelldatei, `sha256` oder normalisierter Dateiname) bekommen eine Kennung,
- * unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer; eine Buchung ohne Beleg und eine Zeile ohne Quelle steht für
- * sich. Die Reihenfolge folgt dem ersten Auftreten auf dem Blatt, also dem wirksamen Datum der ersten Zeile aufsteigend,
- * innerhalb desselben Tages der Zeilenreihenfolge (Journal); Einträge ohne Datum folgen danach, sortiert nach Referenz. Jedes
- * Quelldokument mit mindestens einer Zeile hat eine Kennung, auch im Block „Ohne Zahlung“.
+ * Alle Quellen mit demselben Schlüssel (derselben Quelldatei, `sha256`) bekommen eine Kennung, unabhängig von Rolle, Periode,
+ * Kostenart und Rechnungsnummer; eine Buchung ohne Beleg und eine Zeile ohne Quelle steht für sich. Die Reihenfolge folgt dem
+ * ersten Auftreten auf dem Blatt, also dem wirksamen Datum der ersten Zeile aufsteigend, innerhalb desselben Tages der
+ * Zeilenreihenfolge (Journal); Einträge ohne Datum folgen danach, sortiert nach Referenz. Jedes Quelldokument mit mindestens
+ * einer Zeile hat eine Kennung, auch im Block „Ohne Zahlung“. Referenz eines zusammengelegten Eintrags ist die erste
+ * Rechnungsnummer der Quelldatei in Reihenfolge des Auftretens, sonst die Referenz der ersten Zeile (Dateiname, Beleg vom
+ * Datum); der Kurztext kommt von der ersten Zeile (firsttris Punkt 6).
  */
+function referenzQuelle(auspraegungen: readonly AufstellungBelegQuelle[], erste: AufstellungBelegQuelle): AufstellungBelegQuelle {
+  return auspraegungen.find((q) => (q.rechnungsnummer ?? "").trim() !== "") ?? erste;
+}
+
 export function verzeichnis(
   quellen: readonly AufstellungBelegQuelle[],
   zeilen: readonly { quelle: string; datum: string | null; index: number }[],
@@ -246,6 +252,15 @@ export function verzeichnis(
   const quelleVon = new Map<string, AufstellungBelegQuelle>();
   for (const q of quellen) quelleVon.set(q.id, q);
   const schluessel = (id: string): string => quelleVon.get(id)?.quelldokument ?? id;
+  const auspraegungen = new Map<string, AufstellungBelegQuelle[]>();
+  for (const z of zeilen) {
+    const q = quelleVon.get(z.quelle);
+    if (!q) continue;
+    const key = schluessel(z.quelle);
+    const liste = auspraegungen.get(key) ?? [];
+    if (!liste.some((x) => x.id === q.id)) liste.push(q);
+    auspraegungen.set(key, liste);
+  }
   const erste = new Map<string, { quelleId: string; datum: string | null; reihenfolge: number }>();
   for (const z of zeilen) {
     const key = schluessel(z.quelle);
@@ -266,7 +281,7 @@ export function verzeichnis(
         beschreibung: null,
         dokumentId: null,
       } as AufstellungBelegQuelle);
-    const referenz = belegReferenz(quelle, wert.datum);
+    const referenz = belegReferenz(referenzQuelle(auspraegungen.get(key) ?? [], quelle), wert.datum);
     const kurztext = belegKurztext(quelle);
     const dokumentId = quelle.dokumentId ?? "";
     return { key, quelleId: wert.quelleId, wert, referenz, kurztext, dokumentId };

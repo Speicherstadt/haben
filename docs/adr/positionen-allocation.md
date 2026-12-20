@@ -51,7 +51,7 @@ Die [Jahresaufstellung des Arbeitszimmers](../pauschalen.md#jahresaufstellung-f�
 
 - **Je Fläche ein Abschnitt.** Jede unterschiedliche Fläche (`allocation`) bekommt einen Abschnitt, von der ersten bis zur letzten Buchung dieser Fläche — etwa vor und nach einem Umzug, solange die Fläche je Beleg eindeutig ist. Trägt ein Beleg zwei Flächen, bleibt seine Fläche leer ([Nachtrag vom 12. Dezember 2026](#nachtrag-12-dezember-2026-die-fläche-trägt-auch-die-jahresaufstellung)), und seine Zeilen stehen wie alle ohne Fläche im Abschnitt „Jahr“. Ohne Fläche steht alles in einem Abschnitt „Jahr“.
 - **Die Pauschale gibt keinen Zeitraum mehr.** Sie bleibt ein eigener Block mit ihrem Betrag, ihre Monate erzeugen keinen Kostenabschnitt: Haben sperrt die Übermittlung, solange Pauschale und Belege im selben Jahr gebucht sind (`arbeitszimmer-hinweise.ts`); die Abschnitte hängen trotzdem nur an den Belegen.
-- **Ein Satz statt einer Handeingabe.** Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, steht bei tatsächlichen Kosten nirgends; das Blatt verlangt dafür keine Eingabe und erklärt das Datenmodell nicht mehr in einem eigenen Absatz (#3583).
+- **Ein Satz statt einer Handeingabe.** Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, steht bei tatsächlichen Kosten nirgends; das Blatt sagt das in einem Satz und verlangt keine Eingabe.
 
 ### Nachtrag (20. Dezember 2026): Halbjahresseiten statt Flächenabschnitte (#3538)
 
@@ -60,3 +60,5 @@ Mit [#3538](https://github.com/Speicherstadt/haben/issues/3538) gliedert die [Ja
 Die Fläche steht nur noch als Infozeile im Block „Betrieblicher Anteil netto“. `arbeitszimmerAufstellung` in `packages/core` sammelt die unterschiedlichen Flächen (`flaechen`, nach dem ersten Monat sortiert, mit Zeitraum) und zählt die Buchungen ohne Fläche (`zeilenOhneFlaeche`). `flaechenZeilen` in `packages/dokumente` formt daraus eine Zeile je Fläche mit Anteil und — bei mehr als einer Fläche — Zeitraum und hängt die Buchungen ohne Fläche an; die Vorlage `arbeitszimmer-aufstellung.typ` setzt sie unter den Betrag.
 
 Die Regel des Nachtrags vom 13. Dezember 2026 gilt fort: Die Fläche folgt den Buchungen und nicht den Monaten der Pauschale, die Pauschale gibt keinen Zeitraum, und die Monate mit Mittelpunkt verlangt das Blatt bei tatsächlichen Kosten nicht.
+
+Mit [#3583](https://github.com/Speicherstadt/haben/issues/3583) entfällt der frühere Mittelpunkt-Absatz auf dem Blatt: Es weist den Mittelpunkt der Betätigung nicht mehr aus und erklärt das Datenmodell nicht mehr in einem eigenen Absatz. Der Nachtrag vom 13. Dezember 2026 bleibt unverändert stehen.

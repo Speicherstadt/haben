@@ -144,7 +144,7 @@ export function bezeichnungAus(zuordnung: Zuordnung | null, beleg: Beleg | undef
 export function quelleFuerDokument(dokumentId: string, beleg: Beleg | undefined): AufstellungBelegQuelle {
   return {
     id: dokumentId,
-    // #3579: Maßgeblich ist die Quelldatei (sha256, sonst normalisierter Dateiname), nicht die Dauerbeleg-Vorlage; alle
+    // #3579: Maßgeblich ist die Quelldatei (`documents.sha256`), nicht die Dauerbeleg-Vorlage; alle
     // Rollen und Perioden derselben Datei teilen sich eine Kennung. Ohne Beleg steht die Buchung für sich selbst.
     quelldokument: beleg?.quelldokument ?? dokumentId,
     rechnungsnummer: beleg?.invoiceNumber ?? null,

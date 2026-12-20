@@ -564,17 +564,20 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
       ["2025-04-10", "B"],
     ]);
     expect(a.belege.map((b) => b.id)).toEqual(["A", "B"]);
+    // Der zusammengelegte Eintrag trägt die erste Rechnungsnummer der Quelldatei, nicht den Dateinamen der Vorlagenausprägung
+    expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
+      ["A", "RE-2025-77"],
+      ["B", "AZ-1"],
+    ]);
     // Kopfzahlen: 2 Quelldokumente (die eine Datei und die Stromrechnung), 4 Buchungsvorgänge, 4 Positionen
     expect([a.kopf.quelldokumente, a.kopf.buchungsvorgaenge, a.kopf.buchungspositionen]).toEqual([2, 4, 4]);
   });
 
-  it("bildet den Quelle-Schlüssel aus sha256, sonst dem normalisierten Dateinamen, sonst der eigenen ID (#3579)", () => {
-    expect(belegeModul.quellSchluessel({ id: "d1", sha256: "ABCDEF", filename: "betriebskosten.jpg" })).toBe("sha256:abcdef");
-    expect(belegeModul.quellSchluessel({ id: "d2", sha256: "ABCDEF", filename: "ganz-anders.jpg" })).toBe("sha256:abcdef");
-    expect(belegeModul.quellSchluessel({ id: "d3", sha256: "", filename: "  Abrechnung.PDF  " })).toBe("datei:abrechnung.pdf");
-    expect(belegeModul.quellSchluessel({ id: "d4", sha256: null, filename: "abrechnung.pdf" })).toBe("datei:abrechnung.pdf");
-    expect(belegeModul.quellSchluessel({ id: "d5", sha256: "", filename: "wasser.pdf" })).toBe("datei:wasser.pdf");
-    expect(belegeModul.quellSchluessel({ id: "d6", sha256: "", filename: "   " })).toBe("d6");
+  it("bildet den Quelle-Schlüssel allein aus documents.sha256 (#3579)", () => {
+    // Die Spalte ist notNull; ein Fallback auf Dateiname oder Beleg-ID gibt es nicht (firsttris Punkt 6)
+    expect(belegeModul.quellSchluessel({ sha256: "ABCDEF" })).toBe("sha256:abcdef");
+    expect(belegeModul.quellSchluessel({ sha256: "  ABCDEF " })).toBe("sha256:abcdef");
+    expect(belegeModul.quellSchluessel({ sha256: "0000beef" })).toBe("sha256:0000beef");
   });
 
   it("nennt in den Hinweisen die Datei statt „ohne Belegnummer“, wenn die Rechnungsnummer fehlt", async () => {

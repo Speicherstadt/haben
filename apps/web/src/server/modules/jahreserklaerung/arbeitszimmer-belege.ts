@@ -39,8 +39,8 @@ export interface Beleg {
   dauerbelegName: string | null;
   /**
    * Schlüssel des Quelldokuments (#3579): Belege derselben Datei tragen denselben `sha256` in `documents` und damit
-   * denselben Schlüssel, unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer; ohne Hash zählt der normalisierte
-   * Dateiname, sonst die eigene Beleg-ID. `quelleFuerDokument` setzt ihn als `quelldokument`.
+   * denselben Schlüssel, unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer. `quelleFuerDokument` setzt ihn als
+   * `quelldokument`.
    */
   quelldokument: string;
   /** Bezeichnung aus der ersten Position mit Text; bei einem Abrechnungsbeleg der Buchungstext nach Saldo und Art (#3577) */
@@ -199,15 +199,11 @@ async function dauerbelegNamen(ids: readonly string[], q: Db | Tx): Promise<Map<
 
 /**
  * Schlüssel des Quelldokuments (#3579): Alle Belege derselben Datei tragen in `documents` denselben `sha256` — auch wenn
- * sie als Vorlage, Abschlagsperiode, Abrechnung mit Rechnungsnummer oder eigener Beleg auftreten. Ohne Hash zählt der
- * normalisierte Dateiname, ohne beides der Beleg selbst. Rollen, Perioden und Rechnungsnummern gehen nicht ein.
+ * sie als Vorlage, Abschlagsperiode, Abrechnung mit Rechnungsnummer oder eigener Beleg auftreten. Die Spalte ist `notNull`,
+ * ein Fallback auf Dateiname oder Beleg-ID gibt es nicht (firsttris Punkt 6). Rollen, Perioden und
+ * Rechnungsnummern gehen nicht ein.
  */
-export function quellSchluessel(doc: { id: string; sha256?: string | null; filename?: string | null }): string {
-  const hash = (doc.sha256 ?? "").trim().toLowerCase();
-  if (hash !== "") return `sha256:${hash}`;
-  const datei = (doc.filename ?? "").normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
-  return datei !== "" ? `datei:${datei}` : doc.id;
-}
+export const quellSchluessel = (doc: { sha256: string }): string => `sha256:${doc.sha256.trim().toLowerCase()}`;
 
 /** Bezeichnung, Beträge und Fläche der Belege dieses Jahres; ein Eintrag je Beleg, die Beträge je Aufwandszeile */
 export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, Beleg>> {

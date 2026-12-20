@@ -345,6 +345,11 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ];
     const a = bauen(kosten, { belege });
     expect(a.belege.map((b) => b.id)).toEqual(["A", "B"]);
+    // Der zusammengelegte Eintrag zeigt die erste Rechnungsnummer der Quelldatei: vorlage-1 hat keine, abrechnung-1 nennt RE-2025-7
+    expect(a.belege.map((b) => [b.id, b.referenz])).toEqual([
+      ["A", "RE-2025-7"],
+      ["B", "ST-1"],
+    ]);
     expect(zeilenAus(a).map((z) => [z.datum, z.belegId])).toEqual([
       ["2026-01-10", "A"],
       ["2026-02-10", "A"],
