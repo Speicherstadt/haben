@@ -184,10 +184,13 @@ export function YearCheck({ year, versteuerung, product }: { year: MigrationData
       {product === SOURCES.papierkram.product && year.papierkramBank.length > 0 && <PapierkramBankSums year={year.year} rows={year.papierkramBank} />}
       {year.neutral.length > 0 && <NeutralSums year={year.year} rows={year.neutral} />}
       {year.versteuerungHinweis && (
-        <p className="banner" role="status">
+        <div className="banner banner-aktion" role="status">
           <Icon name="alert" />
           <span>{year.versteuerungHinweis}</span>
-        </p>
+          <Link to="/einrichtung" className="btn btn-sm">
+            Zur Einrichtung
+          </Link>
+        </div>
       )}
       {year.vatIssue && (
         <p className="banner banner-info" role="status">
@@ -275,30 +278,33 @@ function UmsatzsteuerJeMonat({ year, versteuerung, product }: { year: MigrationD
 
 type EuerVergleich = NonNullable<MigrationData["years"][number]["sevdeskEuer"]>;
 
+/** Basis, dann was abweicht oder fehlt; „stimmt mit Haben“ nur, wenn auch kein Beleg unklar ist */
+function euerKurz(vergleich: EuerVergleich, abweichend: number): string {
+  const basis = vergleich.basis === "zufluss" ? "nach Zahlung" : "nach Belegdatum";
+  const teile = [
+    abweichend > 0 ? `${abweichend} ${abweichend === 1 ? "Summe weicht" : "Summen weichen"} ab` : null,
+    vergleich.unklar > 0 ? `${vergleich.unklar} ${vergleich.unklar === 1 ? "Beleg" : "Belege"} ohne klare Zahlung` : null,
+  ].filter(Boolean);
+  return `${basis} · ${teile.length > 0 ? teile.join(", ") : "stimmt mit Haben"}`;
+}
+
 /**
- * Gewinnermittlung von sevDesk neben denselben Zahlen aus den übernommenen Belegen (#3629): zu, weil selten gebraucht; die
- * Auskunft sagt, ob alles stimmt
+ * Gewinnermittlung von sevDesk neben denselben Zahlen aus den übernommenen Belegen (#3629): zu, weil selten gebraucht. Die
+ * Auskunft nennt die Basis und ob alles stimmt; eine Differenz von 0 steht als „–“, damit die abweichende auffällt
  */
 function GewinnermittlungSevdesk({ year, vergleich }: { year: number; vergleich: EuerVergleich }) {
   const [offen, setOffen] = useState(false);
   const abweichend = vergleich.zeilen.filter((z) => z.haben != null && z.sevdesk != null && z.haben !== z.sevdesk).length;
   const titel = vergleich.basis === "zufluss" ? "EÜR in sevDesk" : "GuV in sevDesk";
   return (
-    <EinklappAbschnitt
-      id={`sevdesk-euer-${year}`}
-      titel={titel}
-      kurz={abweichend === 0 ? "stimmt mit Haben" : `${abweichend} ${abweichend === 1 ? "Summe weicht" : "Summen weichen"} ab`}
-      offen={offen}
-      onOffen={setOffen}
-      ebene={4}
-    >
+    <EinklappAbschnitt id={`sevdesk-euer-${year}`} titel={titel} kurz={euerKurz(vergleich, abweichend)} offen={offen} onOffen={setOffen} ebene={4}>
       <ScrollBox label={`${titel} ${year}`}>
         <table className="data-table">
           <thead>
             <tr>
               <th>Summe</th>
-              <th className="num">Haben</th>
-              <th className="num">sevDesk</th>
+              <th className="num">laut Haben</th>
+              <th className="num">laut sevDesk</th>
               <th className="num">Differenz</th>
             </tr>
           </thead>
@@ -308,7 +314,7 @@ function GewinnermittlungSevdesk({ year, vergleich }: { year: number; vergleich:
                 <td>{z.label}</td>
                 <td className="num">{z.haben == null ? "–" : formatEuro(z.haben)}</td>
                 <td className="num">{z.sevdesk == null ? "–" : formatEuro(z.sevdesk)}</td>
-                <td className="num">{z.haben == null || z.sevdesk == null ? "–" : formatEuro(z.haben - z.sevdesk)}</td>
+                <td className="num">{z.haben == null || z.sevdesk == null || z.haben === z.sevdesk ? "–" : formatEuro(z.haben - z.sevdesk)}</td>
               </tr>
             ))}
           </tbody>
@@ -319,7 +325,8 @@ function GewinnermittlungSevdesk({ year, vergleich }: { year: number; vergleich:
           ? "Nach Zu- und Abfluss: Haben zählt je Beleg aus sevDesk den Teil, der im Jahr gezahlt wurde."
           : "sevDesk stand zum Jahresende auf GuV: beide nach Belegdatum."}{" "}
         sevDesk zählt bei den Ausgaben die Abschreibung statt der Anschaffung und rechnet Konten wie Darlehen mit, die Haben weder als Einnahme noch als Ausgabe
-        zählt. Umsatzsteuer an das und Erstattungen vom Finanzamt stehen nur im Gewinn von sevDesk; ihn rechnet Haben für übernommene Jahre nicht.
+        zählt. Zahlungen der Umsatzsteuer an das Finanzamt und Erstattungen von dort stehen nur im Gewinn von sevDesk. Den Gewinn rechnet Haben für übernommene
+        Jahre nicht.
         {vergleich.unklar > 0 &&
           ` ${vergleich.unklar} ${vergleich.unklar === 1 ? "Beleg hat" : "Belege haben"} keine klaren Einzelzahlungen und ${vergleich.unklar === 1 ? "fehlt" : "fehlen"} in den Zahlen aus Haben.`}
       </p>

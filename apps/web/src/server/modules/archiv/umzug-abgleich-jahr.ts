@@ -41,6 +41,18 @@ const vatIssueOf = (year: number, d: ReconciliationData) =>
     .filter(Boolean)
     .join(" ") || null;
 
+/**
+ * Was sevDesk im Jahr anders hatte als Haben: Voranmeldungen, dazu die Einstellungen, ohne eine gleichbleibende Versteuerung,
+ * die jene schon nennen. Einstellungen nur für Jahre, in denen sevDesk genutzt wurde.
+ */
+function versteuerungHinweisImJahr(year: number, d: ReconciliationData): string | null {
+  const voranmeldungen = d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null;
+  const einstellungen = d.sevdeskJahre.has(year)
+    ? einstellungenJahrHinweis(d.sevdeskEinstellungen, year, d.habenEinstellungen, { ohneVersteuerung: voranmeldungen != null })
+    : null;
+  return [voranmeldungen, einstellungen].filter(Boolean).join(" ") || null;
+}
+
 /** Ein Geschäftsjahr im Abgleich: Summen, Umsatzsteuer je Monat, Dateistand und was bis zur Kündigung fehlt */
 export function abgleichJahr(year: number, d: ReconciliationData) {
   const vouchers = d.businessRows.filter((v) => v.date.startsWith(`${year}-`));
@@ -80,13 +92,7 @@ export function abgleichJahr(year: number, d: ReconciliationData) {
     vat,
     vatIssue,
     /** Was sevDesk im Jahr anders hatte als Haben, aus Voranmeldungen und Einstellungen; null, wenn alles passt */
-    versteuerungHinweis:
-      [
-        d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null,
-        einstellungenJahrHinweis(d.sevdeskEinstellungen, year, d.habenEinstellungen),
-      ]
-        .filter(Boolean)
-        .join(" ") || null,
+    versteuerungHinweis: versteuerungHinweisImJahr(year, d),
     /** Gewinnermittlung von sevDesk neben den Zahlen aus Haben (#3629); null ohne Abruf */
     sevdeskEuer: euerVergleich(year, d.businessRows, d.sevdeskEuer.get(year)),
     taxTypes: steuerartenDerEinnahmen(vouchers),

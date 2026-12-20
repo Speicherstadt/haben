@@ -149,4 +149,28 @@ describe("Einstellungen aus sevDesk gegen Haben (#3629)", () => {
       ),
     ).toBeNull();
   });
+
+  it("lässt die Versteuerung weg, wenn die Voranmeldungen sie schon nennen, und behält den Rest", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", false, true)];
+    const hinweis = einstellungenJahrHinweis(changes, 2024, haben("ist"), { ohneVersteuerung: true })!;
+    expect(hinweis).not.toContain("Versteuerung");
+    expect(hinweis).toContain("Kleinunternehmer (Haben: regelbesteuert)");
+    expect(einstellungenJahrHinweis([change("2022-01-01T00:00:00+01:00", false)], 2024, haben("ist"), { ohneVersteuerung: true })).toBeNull();
+  });
+
+  it("behält einen Wechsel der Versteuerung im Jahr, auch wenn die Voranmeldungen abweichen", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", false), change("2023-12-29T10:00:00+01:00", true)];
+    expect(einstellungenJahrHinweis(changes, 2023, haben("ist"), { ohneVersteuerung: true })).toContain("Versteuerung Soll, ab 29.12.2023 Ist (Haben: Ist)");
+  });
+
+  it("erkennt Kleinunternehmer auch, wenn Haben und sevDesk an verschiedenen Tagen im Jahr wechseln", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", false, true), change("2024-08-01T10:00:00+02:00", false, false)];
+    expect(
+      einstellungenJahrHinweis(
+        changes,
+        2024,
+        haben("soll", (d) => d < "2024-07-01"),
+      ),
+    ).toContain("Kleinunternehmer, ab 01.08.2024 regelbesteuert (Haben: wechselt im Jahr)");
+  });
 });

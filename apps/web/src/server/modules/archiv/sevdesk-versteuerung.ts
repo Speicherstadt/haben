@@ -1,4 +1,4 @@
-import { datumDeutsch, monthsOfPeriod, periodLabel, type Gewinnermittlungsart, type Versteuerung } from "@haben/core";
+import { datumDeutsch, kalenderjahr, monthsOfPeriod, periodLabel, type Gewinnermittlungsart, type Versteuerung } from "@haben/core";
 import type { SevSettingsChange } from "@haben/import";
 
 /*
@@ -159,11 +159,17 @@ function abschnitte(changes: readonly SevSettingsChange[], year: number, pick: (
     const value = pick(c);
     return value == null ? [] : [{ day: c.at.slice(0, 10), value }];
   });
-  const start = known.findLast((c) => c.day < `${year}-01-01`);
-  const inYear = known.filter((c) => c.day.startsWith(`${year}-`));
+  const start = known.findLast((c) => kalenderjahr(c.day) < year);
+  const inYear = known.filter((c) => kalenderjahr(c.day) === year);
   const days = [...new Map(inYear.map((c) => [c.day, c.value])).entries()].map(([day, value]) => ({ ab: day, value }));
   const list: Abschnitt[] = start ? [{ ab: null, value: start.value }, ...days] : days.map((d, i) => (i === 0 ? { ...d, ab: null } : d));
   return list.filter((a, i) => i === 0 || a.value !== list[i - 1]!.value);
+}
+
+/** Alle Tage des Jahres als JJJJ-MM-TT */
+function tageImJahr(year: number): string[] {
+  const count = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000;
+  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(year, 0, 1 + i)).toISOString().slice(0, 10));
 }
 
 const stand = (list: readonly Abschnitt[], name: (v: boolean) => string) =>
@@ -171,19 +177,28 @@ const stand = (list: readonly Abschnitt[], name: (v: boolean) => string) =>
 
 /**
  * Hinweis im Jahr, wenn sevDesk laut Verlauf der Einstellungen anders stand als Haben: Versteuerung, Kleinunternehmer,
- * Gewinnermittlung; null, wenn alles passt oder der Verlauf fehlt
+ * Gewinnermittlung; null, wenn alles passt oder der Verlauf fehlt. `ohneVersteuerung`, wenn die Voranmeldungen des Jahres
+ * die Versteuerung schon nennen: Sie zeigen, was übermittelt wurde, und eine gleichbleibende Versteuerung steht nicht zweimal.
  */
-export function einstellungenJahrHinweis(changes: readonly SevSettingsChange[], year: number, haben: HabenEinstellungen): string | null {
+export function einstellungenJahrHinweis(
+  changes: readonly SevSettingsChange[],
+  year: number,
+  haben: HabenEinstellungen,
+  { ohneVersteuerung = false } = {},
+): string | null {
   const teile: string[] = [];
   const ist = abschnitte(changes, year, (c) => c.ist);
-  if (ist.some((a) => (a.value ? "ist" : "soll") !== haben.versteuerung)) {
+  // Ein Wechsel im Jahr bleibt stehen: Sein Tag steht in keiner Voranmeldung
+  if (!(ohneVersteuerung && ist.length === 1) && ist.some((a) => (a.value ? "ist" : "soll") !== haben.versteuerung)) {
     teile.push(`Versteuerung ${stand(ist, (v) => (v ? "Ist" : "Soll"))} (Haben: ${NAME[haben.versteuerung]})`);
   }
   const ku = abschnitte(changes, year, (c) => c.kleinunternehmer);
-  const tage = (a: Abschnitt, i: number) => [a.ab ?? `${year}-01-01`, ...(i === ku.length - 1 ? [`${year}-12-31`] : [])];
-  if (ku.some((a, i) => tage(a, i).some((d) => haben.kleinunternehmerAm(d) !== a.value))) {
-    const habenKu = [`${year}-01-01`, `${year}-12-31`].map(haben.kleinunternehmerAm);
-    const habenText = habenKu[0] === habenKu[1] ? (habenKu[0] ? "Kleinunternehmer" : "regelbesteuert") : "wechselt im Jahr";
+  // Tag für Tag, weil Haben und sevDesk an verschiedenen Tagen wechseln können
+  const tage = tageImJahr(year);
+  const kuAm = (day: string) => ku.findLast((a) => a.ab == null || a.ab <= day)?.value;
+  if (ku.length > 0 && tage.some((d) => haben.kleinunternehmerAm(d) !== kuAm(d))) {
+    const habenKu = new Set(tage.map(haben.kleinunternehmerAm));
+    const habenText = habenKu.size > 1 ? "wechselt im Jahr" : habenKu.has(true) ? "Kleinunternehmer" : "regelbesteuert";
     teile.push(`${stand(ku, (v) => (v ? "Kleinunternehmer" : "regelbesteuert"))} (Haben: ${habenText})`);
   }
   const euer = abschnitte(changes, year, (c) => c.euer);
@@ -194,6 +209,6 @@ export function einstellungenJahrHinweis(changes: readonly SevSettingsChange[], 
   if (teile.length === 0) return null;
   return (
     `In den Einstellungen von sevDesk ${year}: ${teile.join("; ")}. ` +
-    "sevDesk nennt den Tag der Änderung, nicht ab welchem Monat sie galt. Prüfe die Einstellungen in Haben; Haben stellt nichts selbst um."
+    "sevDesk nennt den Tag der Änderung, nicht ab welchem Monat sie galt. Prüfe die Einstellungen in Haben. Haben stellt nichts selbst um."
   );
 }

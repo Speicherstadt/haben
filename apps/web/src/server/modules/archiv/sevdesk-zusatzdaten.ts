@@ -33,7 +33,7 @@ const LABELS: Record<SevdeskListEndpoint | "Feed", string> = {
   ContactCustomField: "Eigene Kontaktfelder",
   ContactCustomFieldSetting: "Namen der eigenen Kontaktfelder",
   SevClientBookkeepingSettingsHistory: "Verlauf der Buchhaltungseinstellungen",
-  ProfitAndLossCalculation: "Gewinnermittlung je Jahr",
+  ProfitAndLossCalculation: "Gewinnermittlung",
   Feed: "Verlauf",
 };
 
@@ -44,19 +44,29 @@ function isFatal(error: unknown, signal: AbortSignal): boolean {
 
 /**
  * Ein Teil des Schritts: Abruf und Speichern. Ein Fehler, auch beim Speichern, steht im Fortschritt, und die übrigen Teile
- * laufen weiter; 404 endet still; 401, 403 und Abbruch beenden den Umzug wie in den anderen Schritten.
+ * laufen weiter; 404 endet still; 401, 403 und Abbruch beenden den Umzug wie in den anderen Schritten. `detail` grenzt den
+ * Teil ein (etwa das Jahr); false, wenn er gescheitert ist.
  */
-export async function part(endpoint: SevdeskListEndpoint | "Feed", progress: LexofficeImportProgress, signal: AbortSignal, run: () => Promise<void>) {
+export async function part(
+  endpoint: SevdeskListEndpoint | "Feed",
+  progress: LexofficeImportProgress,
+  signal: AbortSignal,
+  run: () => Promise<void>,
+  detail?: string,
+): Promise<boolean> {
   try {
     await run();
+    return true;
   } catch (error) {
     if (isFatal(error, signal)) throw error;
-    if (error instanceof SevdeskApiError && error.status === 404) return;
+    if (error instanceof SevdeskApiError && error.status === 404) return true;
+    const label = detail ? `${LABELS[endpoint]} ${detail}` : LABELS[endpoint];
     progress.failed.push({
-      lexofficeId: endpoint.toLowerCase(),
-      number: LABELS[endpoint],
-      message: `${LABELS[endpoint]} nicht abgerufen: ${progressMessage(error)}`,
+      lexofficeId: detail ? `${endpoint.toLowerCase()}-${detail}` : endpoint.toLowerCase(),
+      number: label,
+      message: `${label} nicht abgerufen: ${progressMessage(error)}`,
     });
+    return false;
   }
 }
 

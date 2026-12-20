@@ -9,6 +9,7 @@ import {
   type SevSettingsChange,
   type SevSettingsHistory,
 } from "@haben/import";
+import { kalenderjahr } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
@@ -29,12 +30,11 @@ export function settingAtYearEnd(changes: readonly SevSettingsChange[], year: nu
 }
 
 /** Jahre mit Belegen oder Voranmeldungen aus sevDesk */
-async function sevdeskYears(): Promise<number[]> {
-  const rows = await db.execute<{ year: number }>(sql`
-    select distinct extract(year from date)::int as year from lexoffice_vouchers where source = 'sevdesk'
-    union select distinct year from legacy_vat_reports where source = 'sevdesk'
-    order by year`);
-  return rows.map((r) => Number(r.year));
+export async function sevdeskYears(): Promise<number[]> {
+  const dates = await db.execute<{ date: string }>(sql`select distinct date::text as date from lexoffice_vouchers where source = 'sevdesk'`);
+  const reports = await db.execute<{ year: number }>(sql`select distinct year from legacy_vat_reports where source = 'sevdesk'`);
+  const years = new Set([...dates.map((r) => kalenderjahr(r.date)), ...reports.map((r) => Number(r.year))]);
+  return [...years].sort((a, b) => a - b);
 }
 
 export async function importSevdeskSettings(
@@ -50,15 +50,27 @@ export async function importSevdeskSettings(
     // Jedes Konto hat mindestens den Eintrag vom Anlegen; leer heißt, sevDesk liefert den Verlauf nicht
     if (history.length > 0) await saveList(actor, importId, "SevClientBookkeepingSettingsHistory", history as Record<string, unknown>[], progress);
   });
-  const changes = mapSevSettingsHistory(history);
+  // Ohne frischen Verlauf gilt der zuletzt archivierte, damit ein GuV-Jahr nicht als EÜR abgerufen wird
+  const changes = history.length > 0 ? mapSevSettingsHistory(history) : await legacySettingsChanges();
+  const previous = await latestList<ProfitAndLossEntry>("ProfitAndLossCalculation");
+  const entries: ProfitAndLossEntry[] = [];
+  for (const year of await sevdeskYears()) {
+    // Wie die Web-App: EÜR nach Zu- und Abfluss, außer sevDesk stand zum Jahresende auf GuV
+    const euer = settingAtYearEnd(changes, year)?.euer ?? true;
+    const ok = await part(
+      "ProfitAndLossCalculation",
+      progress,
+      signal,
+      async () => {
+        const objects = await sevProfitAndLoss(client, year, euer);
+        if (objects) entries.push({ year, euer, objects: stripSevProfitAndLoss(objects) });
+      },
+      String(year),
+    );
+    // Ein gescheitertes Jahr behält seinen letzten Stand
+    if (!ok) entries.push(...previous.filter((e) => e.year === year));
+  }
   await part("ProfitAndLossCalculation", progress, signal, async () => {
-    const entries: ProfitAndLossEntry[] = [];
-    for (const year of await sevdeskYears()) {
-      // Wie die Web-App: EÜR nach Zu- und Abfluss, außer sevDesk stand zum Jahresende auf GuV
-      const euer = settingAtYearEnd(changes, year)?.euer ?? true;
-      const objects = await sevProfitAndLoss(client, year, euer);
-      if (objects) entries.push({ year, euer, objects: stripSevProfitAndLoss(objects) });
-    }
     if (entries.length > 0) await saveList(actor, importId, "ProfitAndLossCalculation", entries, progress);
   });
 }

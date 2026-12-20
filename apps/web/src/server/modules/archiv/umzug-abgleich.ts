@@ -12,7 +12,7 @@ import { papierkramBankSums } from "./papierkram-bank.ts";
 import { abgleichJahr } from "./umzug-abgleich-jahr.ts";
 import { legacyTaxSetFields } from "./sevdesk-steuerarten.ts";
 import { latestImportFor } from "./umzug-lauf.ts";
-import { legacyProfitAndLoss, legacySettingsChanges } from "./sevdesk-einstellungen.ts";
+import { legacyProfitAndLoss, legacySettingsChanges, sevdeskYears } from "./sevdesk-einstellungen.ts";
 import { versteuerungAbweichung, versteuerungHinweis } from "./sevdesk-versteuerung.ts";
 import { neutralKindOf } from "./umzug-umsatzsteuer.ts";
 import { reconciliationVoucherRows, reconciliationDatevRows, reconciliationSourceFiles, reconciliationVatTaxations } from "./umzug-abgleich-daten.ts";
@@ -77,6 +77,8 @@ async function reconciliationData() {
     gewinnermittlungImJahr: (year: number) => gewinnermittlungImJahr(company, year),
   };
   const sevdeskEuer = await legacyProfitAndLoss();
+  // Nur Jahre, in denen sevDesk genutzt wurde: Danach gilt der letzte Stand dort nicht mehr
+  const sevdeskJahre = new Set(await sevdeskYears());
 
   // Ausgaben aus FastBill, die noch auf ihren Beleg warten, liegen nicht in lexoffice_vouchers: sonst sähe ein Jahr vollständig aus
   const fastbillWaiting = await fastbillWaitingByYear();
@@ -118,6 +120,7 @@ async function reconciliationData() {
     sevdeskEinstellungen,
     habenEinstellungen,
     sevdeskEuer,
+    sevdeskJahre,
     years,
   };
 }

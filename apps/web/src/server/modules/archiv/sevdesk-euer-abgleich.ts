@@ -1,4 +1,4 @@
-import type { Cents } from "@haben/core";
+import { kalenderjahr, type Cents } from "@haben/core";
 import type { SevEuerSummen } from "@haben/import";
 import type { LegacyPayment, LegacySource } from "../../db/schema.ts";
 import { unclearFrom } from "../auswertungen/index.ts";
@@ -31,15 +31,19 @@ export type EuerVergleich = {
   unklar: number;
 };
 
-/** Anteil eines Belegs im Jahr: nach Zahlungen im Jahr bzw. ganz, wenn sein Datum im Jahr liegt */
+/**
+ * Anteil eines Belegs im Jahr: nach Zahlungen im Jahr bzw. ganz, wenn sein Datum im Jahr liegt. Die Steuer rundet über alle
+ * Zahlungen bis zum Jahresende, damit Teilzahlungen über mehrere Jahre zusammen auf den Cent die Steuer des Belegs ergeben;
+ * Netto ist der Rest der Zahlung.
+ */
 function anteil(v: Beleg, year: number, zufluss: boolean): { net: number; tax: number } {
   if (!zufluss) return v.date.startsWith(`${year}-`) ? { net: v.net, tax: v.tax } : { net: 0, tax: 0 };
   if (v.gross === 0) return { net: 0, tax: 0 };
-  const paid = legacyPayments(v)
-    .filter((p) => p.date.startsWith(`${year}-`))
-    .reduce((s, p) => s + p.amount, 0);
-  const share = paid / v.gross;
-  return { net: Math.round(v.net * share), tax: Math.round(v.tax * share) };
+  const payments = legacyPayments(v);
+  const paidBefore = (y: number) => payments.filter((p) => kalenderjahr(p.date) < y).reduce((s, p) => s + p.amount, 0);
+  const [before, through] = [paidBefore(year), paidBefore(year + 1)];
+  const tax = Math.round((v.tax * through) / v.gross) - Math.round((v.tax * before) / v.gross);
+  return { net: through - before - tax, tax };
 }
 
 export function euerVergleich(year: number, rows: readonly Beleg[], sevdesk: SevEuerSummen | undefined): EuerVergleich | null {
