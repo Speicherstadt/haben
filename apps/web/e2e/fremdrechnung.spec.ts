@@ -611,6 +611,7 @@ test("Zu übernehmen: ein Fremdsystem liefert über die REST-API ein, die Angabe
     const rechte = form.getByRole("group", { name: "Rechte" });
     await form.getByLabel("Name").fill("Webshop-Anbindung");
     await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+    await rechte.getByText("Erweiterte & buchungsrelevante Rechte").click();
     await rechte.getByRole("checkbox", { name: /rechnungen:extern/ }).check();
     await form.getByRole("button", { name: "Token anlegen" }).click();
     const auth = { Authorization: `Bearer ${await page.getByLabel(/Token für „Webshop-Anbindung“/).inputValue()}` };

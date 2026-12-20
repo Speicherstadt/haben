@@ -3169,3 +3169,28 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
   .einklapp-karte-kopf { position: relative; }
   .hilfe-tipp-blase { left: 0; right: 0; width: auto; }
 }
+
+/* Einstellungen → KI & API: Token-Rechte nach Bereichen und Vorlagen (#3585) */
+.token-vorlage { grid-column: 1 / -1; max-width: 440px; }
+.token-rechte { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 16px; }
+.token-rechte-legende { font-weight: 500; margin-bottom: 8px; }
+.token-rechte-gruppe { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.token-rechte-kopf { font-size: 13px; font-weight: 600; color: var(--ink); }
+.token-rechte-hinweis { margin: 0; }
+.token-matrix { display: flex; flex-direction: column; border-top: 1px solid var(--line-soft); }
+.token-matrix-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--line-soft); }
+.token-matrix-bereich { font-size: 14px; color: var(--ink); }
+.token-matrix .segmented .btn { min-height: 32px; padding-inline: 12px; font-size: 13px; }
+.token-erweitert-liste { display: flex; flex-direction: column; gap: 12px; }
+.token-festschreiben-quelle { margin-top: 8px; padding-left: 36px; max-width: 440px; }
+.token-fuss { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.token-zaehler { margin: 0; }
+@media (pointer: coarse) {
+  .token-matrix .segmented .btn { min-height: 44px; }
+}
+@media (max-width: 520px) {
+  .token-matrix-zeile { flex-direction: column; align-items: stretch; gap: 8px; }
+  .token-matrix .segmented { width: 100%; }
+  .token-matrix .segmented .btn { flex: 1 1 0; padding-inline: 8px; }
+  .token-festschreiben-quelle { padding-left: 0; }
+}

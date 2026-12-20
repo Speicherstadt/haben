@@ -1113,16 +1113,16 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   const rechte = form.getByRole("group", { name: "Rechte" });
   await expect(rechte.getByRole("checkbox", { name: /haben:lesen/ })).toBeChecked();
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
-  await rechte.getByRole("checkbox", { name: /kontakte:lesen/ }).check();
-  await rechte.getByRole("checkbox", { name: /rechnungen:entwuerfe/ }).check();
-  await rechte.getByRole("checkbox", { name: /belege:anlegen/ }).check();
+  await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
+  await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
+  await rechte.getByRole("group", { name: "Belege" }).getByRole("button", { name: "Hochladen" }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const token = await page.getByLabel(/Token für „Shop-Automation“/).inputValue();
   expect(token).toMatch(/^hb_/);
   // Ohne MCP-Recht kein Befehl für Claude Code, dafür der Hinweis auf die REST-API
   await expect(page.getByLabel("In Claude Code eintragen")).toHaveCount(0);
   await expect(page.getByText(/Für die REST-API: Adresse/)).toBeVisible();
-  await expect(page.getByText(/Rechte: API: Kontakte lesen · API: Rechnungen lesen, Entwürfe .* · API: Belege lesen und hochladen/)).toBeVisible();
+  await expect(page.getByText("Rechte: Kontakte: Lesen · Rechnungen: Entwürfe · Belege: Hochladen")).toBeVisible();
 
   // Die Sitzung im Browser reicht der API nicht, nur das Token
   expect((await page.request.get("/api/v1/kontakte")).status()).toBe(401);
@@ -1191,8 +1191,8 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   // Ein Dienst legt zuerst einen Entwurf mit externer Referenz an; erst dann gibt es eine Quelle zur Wahl
   await form.getByLabel("Name").fill("Shop-Entwürfe");
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
-  await rechte.getByRole("checkbox", { name: /kontakte:lesen/ }).check();
-  await rechte.getByRole("checkbox", { name: /rechnungen:entwuerfe/ }).check();
+  await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
+  await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const auth = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Entwürfe“/).inputValue()}` };
   const kontakte = (await (await page.request.get("/api/v1/kontakte?q=Nordwerk", { headers: auth })).json()) as { data: { id: string }[] };
@@ -1211,8 +1211,10 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Festschreiben");
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByText("Erweiterte & buchungsrelevante Rechte").click();
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
-  await form.getByLabel("Quelle zum Festschreiben").selectOption("e2eshop");
+  await form.getByLabel("Quelle zum Festschreiben").click();
+  await page.getByRole("option", { name: "e2eshop", exact: true }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
   await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop/)).toBeVisible();
