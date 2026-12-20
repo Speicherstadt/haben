@@ -226,6 +226,37 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     expect(await (await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 })).json()).toMatchObject({ gemahnt: false });
   }, 60_000);
 
+  it("vorhandene Stufe nachträglich senden: nach Teilzahlung geht die Mail, nach voller Zahlung oder einer Korrektur über den Rest nicht", async () => {
+    const bank = await import("../bank/index.ts");
+    const teil = await rechnung({ externalSource: "abo", externalId: "5001" });
+    const voll = await rechnung({ externalSource: "abo", externalId: "5002" });
+    const korrigiert = await rechnung({ externalSource: "abo", externalId: "5003" });
+    const { token: bearer } = await token(["rechnungen:mahnen", "rechnungen:korrigieren"]);
+    const mahnen = (id: string, senden: boolean) => request(bearer, `/rechnungen/${id}/mahnungen`, { level: 1, senden });
+    const bar = (invoiceId: string, amount: number) =>
+      bank.createCashInvoiceEntry(actor, { invoiceId, date: "2026-10-14", amount, text: "Barzahlung" }, "2026-10-15");
+    for (const invoice of [teil, voll, korrigiert]) expect((await mahnen(invoice.id, false)).status).toBe(200);
+    await mailZugang();
+
+    // 23,80 € brutto: Nach 10,00 € ist noch etwas offen, die Mahnung geht wie in Haben
+    await bar(teil.id, 1_000);
+    expect(await (await mahnen(teil.id, true)).json()).toMatchObject({ gemahnt: false, versand: { status: "gesendet" } });
+    expect(sent).toHaveLength(1);
+
+    await bar(voll.id, 2_380);
+    const nachZahlung = await mahnen(voll.id, true);
+    expect(nachZahlung.status).toBe(422);
+    expect(await nachZahlung.json()).toMatchObject({ error: { message: expect.stringMatching(/nichts offen/) } });
+
+    // Die Hälfte ist bezahlt, eine Korrektur über die andere Hälfte (10,00 € netto, 11,90 € brutto) lässt nichts offen
+    await bar(korrigiert.id, 1_190);
+    const korrektur = await request(bearer, `/rechnungen/${korrigiert.id}/korrigieren`, { externalId: "k-1", lines: [{ position: 1, unitPrice: 1_000 }] });
+    expect(korrektur.status, JSON.stringify(await korrektur.clone().json())).toBe(200);
+    const nachKorrektur = await mahnen(korrigiert.id, true);
+    expect(nachKorrektur.status).toBe(422);
+    expect(sent).toHaveLength(1);
+  }, 60_000);
+
   it("nicht überfällig, bezahlt per Lastschrift oder ungültige Stufe: Rückfragen wie in Haben", async () => {
     const neu = await rechnung({ externalSource: "abo", externalId: "4712" }, "2026-10-10");
     const { token: bearer } = await token(["rechnungen:mahnen"]);
