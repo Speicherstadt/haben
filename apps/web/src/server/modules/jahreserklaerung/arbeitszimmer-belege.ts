@@ -64,15 +64,28 @@ const quadratmeter = (milli: number) => Math.round(milli / 10) / 100;
 const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): string => texte.find((text) => (text ?? "").trim() !== "") ?? "";
 
 /**
- * Die Arten, die eine Abrechnung über eine einzelne Leistung nennt (#3577): Enthält jede nicht-leere Beschreibung der
- * Kostenpositionen dasselbe Wort `wasser` oder `strom` (auch in Zusammensetzungen wie „Abwasser“ oder „Strom Grundpreis“),
- * trägt der Buchungstext die Art; sonst sind es verschiedene Kostenarten (Nebenkosten). Ein Posten, der nur „Grundpreis“
- * heißt, trägt das Wort nicht und macht aus der Abrechnung keine Stromabrechnung.
+ * Die eine Art, die eine Abrechnung über eine einzelne Leistung nennt (#3577, #3616): Enthält jede nicht-leere
+ * Beschreibung der Kostenpositionen dasselbe Wort `wasser` oder `strom` (auch in Zusammensetzungen wie „Abwasser“ oder
+ * „Strom Grundpreis“), liefert die Funktion das Wortpaar und damit den Art-Text; sonst sind es verschiedene Kostenarten
+ * (Nebenkosten). Ein Posten, der nur „Grundpreis“ heißt, trägt das Wort nicht und macht aus der Abrechnung keine
+ * Stromabrechnung.
  */
 const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
   ["wasser", "Wasser"],
   ["strom", "Strom"],
 ];
+
+function einzelneArt(positionen: readonly Splitzeile[]): readonly [string, string] | undefined {
+  const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");
+  return texte.length > 0 ? EINZELNE_ARTEN.find(([wort]) => texte.every((text) => text.includes(wort))) : undefined;
+}
+
+/** Die Richtung eines Abrechnungsbelegs nach seinem Saldo (#3577): negativ Gutschrift, positiv Nachzahlung, 0 keine */
+function richtungAus(abrechnung: { saldo: number | null; betrag: number }): "Gutschrift" | "Nachzahlung" | null {
+  const saldo = abrechnung.saldo ?? abrechnung.betrag;
+  if (saldo === 0) return null;
+  return saldo < 0 ? "Gutschrift" : "Nachzahlung";
+}
 
 /**
  * Der Buchungstext eines Abrechnungsbelegs (#3577): Gebucht wird der Saldo aus Aufwand und Zahlungen, nicht eine
@@ -83,11 +96,9 @@ const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
  * der Beleg keine Buchung, die den Text braucht.
  */
 function abrechnungsText(abrechnung: { saldo: number | null; betrag: number }, positionen: readonly Splitzeile[]): string {
-  const saldo = abrechnung.saldo ?? abrechnung.betrag;
-  if (saldo === 0) return ersteBeschreibung(positionen.map((p) => p.description));
-  const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");
-  const art = texte.length > 0 ? EINZELNE_ARTEN.find(([wort]) => texte.every((text) => text.includes(wort))) : undefined;
-  return `${saldo < 0 ? "Gutschrift" : "Nachzahlung"} ${art?.[1] ?? "Nebenkosten"}`;
+  const richtung = richtungAus(abrechnung);
+  if (richtung === null) return ersteBeschreibung(positionen.map((p) => p.description));
+  return `${richtung} ${einzelneArt(positionen)?.[1] ?? "Nebenkosten"}`;
 }
 
 /** Fläche einer Entnahme in Quadratmetern und Hundertsteln Prozent, wie sie am Beleg steht */
@@ -142,6 +153,7 @@ function gruppenAusAbrechnung(
   amounts: readonly { taxRate: number; net: number; tax: number }[],
   kennungen: ReadonlyMap<string, string>,
   beschreibung: string,
+  richtung: "Gutschrift" | "Nachzahlung" | null,
 ): Gruppe[] {
   // Der Verweis der Entnahme zählt den Platz ihrer Ausgangsposition in der Liste, wie in belege/positionen.ts
   const platzDer = new Map(alleZeilen.map((z, i) => [z.id, i + 1]));
@@ -158,6 +170,10 @@ function gruppenAusAbrechnung(
   const eine = einzigeKontierung(alleZeilen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   const kost1 = eine?.kost1Id ? (kennungen.get(eine.kost1Id) ?? null) : null;
   const kost2 = eine?.kost2Id ? (kennungen.get(eine.kost2Id) ?? null) : null;
+  // Eine Abrechnung über eine einzelne Art nennt je Steuersatz die Beschreibung ihrer Position (#3616); gemischte Arten
+  // (Nebenkosten) und ein Saldo 0 ohne Richtung behalten den Belegtext für jede Gruppe
+  const kosten = alleZeilen.filter((z) => z.category === "arbeitszimmer");
+  const art = richtung === null ? undefined : einzelneArt(kosten);
   const gruppen: Gruppe[] = [];
   for (const a of amounts) {
     const anteil = privat.privatteil.find((s) => s.rate === a.taxRate);
@@ -166,7 +182,10 @@ function gruppenAusAbrechnung(
     const netto = a.net - privatNetto;
     const steuer = a.tax - privatSteuer;
     if (netto === 0 && steuer === 0 && privatNetto === 0 && privatSteuer === 0) continue;
-    gruppen.push({ satz: a.taxRate, kost1, kost2, beschreibung, netto, steuer, privat: privatNetto + privatSteuer });
+    // Fehlt die Beschreibung des Satzes, bleibt der Art-Text (etwa „Gutschrift Wasser“)
+    const eigene = art === undefined ? "" : ersteBeschreibung(kosten.filter((z) => z.taxRate === a.taxRate).map((z) => z.description));
+    const text = art !== undefined && eigene !== "" ? `${richtung} ${eigene}` : beschreibung;
+    gruppen.push({ satz: a.taxRate, kost1, kost2, beschreibung: text, netto, steuer, privat: privatNetto + privatSteuer });
   }
   return gruppen;
 }
@@ -272,7 +291,7 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
     const gruppen =
       doc.abrechnung === null
         ? gruppenAusPositionen(positionen, entnahmen, kennungen)
-        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung);
+        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung, richtungAus(doc.abrechnung));
     const ganz = { netto: 0, steuer: 0, privat: 0, beschreibung: ersteBeschreibung(gruppen.map((g) => g.beschreibung)) };
     for (const g of gruppen) {
       ganz.netto += g.netto;
