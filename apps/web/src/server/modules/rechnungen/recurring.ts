@@ -262,6 +262,24 @@ function describe(error: unknown): string {
   return message ?? reportInternalError("Wiederkehrende Rechnung", error);
 }
 
+/**
+ * Externe Referenz der Rechnung eines Termins: Eine Vorlage mit Quelle (über die REST-API angelegt) vererbt sie, damit der
+ * Dienst seine Rechnungen erkennt und mit rechnungen:festschreiben seiner Quelle festschreiben kann (external-finalize.ts).
+ * Die Kennung aus Vorlage und Termin ist je Rechnung eindeutig und bleibt bei jedem Lauf gleich. Ohne Quelle keine Referenz.
+ */
+export function recurringReference(recurring: Pick<RecurringInvoice, "id" | "externalSource">, date: string) {
+  return recurring.externalSource ? { externalSource: recurring.externalSource, externalId: `wiederkehrend:${recurring.id}:${date}` } : null;
+}
+
+/** Hat der Termin schon eine Rechnung? */
+async function invoiceExistsFor(recurringId: string, date: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: schema.invoices.id })
+    .from(schema.invoices)
+    .where(and(eq(schema.invoices.recurringId, recurringId), eq(schema.invoices.recurringDate, date)));
+  return !!row;
+}
+
 async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: UmsatzStand, result: RunResult): Promise<void> {
   let lastError: string | null = null;
   // Sprache und Skonto aus dem Kontakt, wie beim Anlegen im Editor
@@ -274,23 +292,24 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
   // Bei Lastschrift kein Skonto: eingezogen wird der volle Betrag
   const skonto = recurring.paymentMethod === "lastschrift" ? [] : defaultSkonto(company, contact, recurring.paymentTermDays);
   for (const date of dates) {
-    const [existing] = await db
-      .select({ id: schema.invoices.id })
-      .from(schema.invoices)
-      .where(and(eq(schema.invoices.recurringId, recurring.id), eq(schema.invoices.recurringDate, date)));
-    if (existing) continue;
+    if (await invoiceExistsFor(recurring.id, date)) continue;
     const mandateId = recurring.paymentMethod === "lastschrift" ? await mandateForRun(recurring, date, today, company.bundesland) : null;
+    const reference = recurringReference(recurring, date);
     let draftId: string;
     try {
       const draft = await createDraft(RECURRING_ACTOR, invoiceForDate(recurring, date, contact?.language, skonto, mandateId), {
         recurringId: recurring.id,
         recurringDate: date,
+        ...reference,
       });
       draftId = draft.id;
       result.created++;
     } catch (error) {
-      // Gleichzeitiger Lauf hat den Termin schon angelegt
-      if (isUniqueViolation(error, "invoices_recurring_date")) continue;
+      // Gleichzeitiger Lauf hat den Termin schon angelegt; welcher der beiden Indizes zuerst greift, ist offen
+      if (isUniqueViolation(error, "invoices_recurring_date") || (await invoiceExistsFor(recurring.id, date))) continue;
+      if (reference && isUniqueViolation(error, "invoices_external_ref")) {
+        throw new RecurringError(`Die Kennung ${reference.externalId} der Quelle „${reference.externalSource}“ trägt schon eine andere Rechnung.`);
+      }
       throw error;
     }
     if (recurring.mode === "festschreiben") {

@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Rechnungen aus Vorlagen mit Quelle"
     const bezahlt = await call(entwuerfe, "PATCH", `/rechnungen/${entwurf!.id}`, {
       paymentMethod: "bereits_bezahlt",
       paidVia: "Abo-Plattform",
-      paidOn: "2026-01-31",
+      paidOn: "2026-01-20",
     });
     expect(bezahlt.status, JSON.stringify(await bezahlt.clone().json())).toBe(200);
     expect(await bezahlt.json()).toMatchObject({ externalSource: quelle, externalId: `wiederkehrend:${id}:2026-01-31` });
