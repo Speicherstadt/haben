@@ -14,7 +14,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
   }, 30_000);
 
   beforeEach(async () => {
-    await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, assets, journal_entries, cost_centers, betriebe, annual_submissions cascade`;
+    await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, assets, journal_entries, cost_centers, betriebe, annual_submissions, year_closings cascade`;
     await sql`update company set mehrere_betriebe = false`;
   });
 
@@ -313,7 +313,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       await iab.iabZuordnen("test-user", laptop, zuordnung(abzug.id));
       // Ein IAB gehört nur zu einer Anlage seines Betriebs (§ 7g Abs. 2 EStG), auch wenn die Anlage vor ihrer ersten AfA noch geändert wird
       const { updateAsset } = await import("./assets.ts");
-      await updateAsset("test-user", laptop, { name: "Laptop", kost1Id: kostPv }).catch(() => undefined);
+      await expect(updateAsset("test-user", laptop, { name: "Laptop", kost1Id: kostPv })).rejects.toThrow("Nimm die Zuordnung zuerst zurück.");
       const [stand] = await sql<{ betrieb_id: string | null }[]>`select cc.betrieb_id from iab_zuordnungen z
         join assets a on a.id = z.asset_id left join cost_centers cc on cc.id = a.kost1_id where z.iab_id = ${abzug.id}`;
       expect(stand?.betrieb_id).toBe(beratung);
@@ -328,8 +328,57 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
       await iab.iabBetriebAendern("test-user", abzug.id, pv);
       const row = (await iab.iabBestand()).find(({ id }) => id === abzug.id);
-      expect(row?.betriebId).toBe(pv);
-      expect({ geprueft: row?.geprueft, gewinn: row?.gewinn }).not.toEqual({ geprueft: true, gewinn: 10_000_000 });
+      expect(row).toMatchObject({ betriebId: pv, geprueft: false, gewinn: null, bestandVollstaendig: false, betrag: 1_000_000, kosten: 2_000_000 });
+    });
+
+    it("prüft einen rückdatierten Abzug nur gegen die Folgejahre seines Betriebs", async () => {
+      const { beratung, pv } = await zweiBetriebe();
+      await iab.iabErfassen("test-user", abzugFuer(pv, 18_000_000));
+      expect(await iab.iabErfassen("test-user", { ...abzugFuer(beratung, 5_000_000), jahr: 2024 })).toMatchObject({ geprueft: true, betriebId: beratung });
+      await iab.iabErfassen("test-user", abzugFuer(beratung, 14_000_000));
+      await expect(iab.iabErfassen("test-user", { ...abzugFuer(beratung, 2_000_000), jahr: 2023 })).rejects.toThrow("Bestandsgrenze für 2025");
+    });
+
+    it("wechselt einen Altbestand nur innerhalb der Bestandsgrenze des neuen Betriebs", async () => {
+      const { beratung, pv } = await zweiBetriebe();
+      await iab.iabErfassen("test-user", abzugFuer(pv, 15_000_000));
+      const alt = await iab.iabErfassen("test-user", { jahr: 2024, betrag: 10_000_000, art: "altbestand", betriebId: beratung });
+      await expect(iab.iabBetriebAendern("test-user", alt.id, pv)).rejects.toThrow("Bestandsgrenze für 2025");
+      expect((await iab.iabBestand()).find(({ id }) => id === alt.id)?.betriebId).toBe(beratung);
+    });
+
+    it("lässt die KOST1 einer Anlage mit IAB im selben Betrieb ändern und nennt beim anderen Betrieb den Grund", async () => {
+      const { beratung, kostBeratung, kostPv } = await zweiBetriebe();
+      const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
+      const laptop = await anlage("Laptop", kostBeratung);
+      await iab.iabZuordnen("test-user", laptop, zuordnung(abzug.id));
+      const { updateAsset } = await import("./assets.ts");
+      await expect(updateAsset("test-user", laptop, { name: "Laptop", kost1Id: kostPv })).rejects.toThrow(
+        "die Anlage gehört zu Photovoltaik. Nimm die Zuordnung zuerst zurück.",
+      );
+      // ohne KOST1 gehört die Anlage zum Rückfall-Betrieb Beratung, also zum Betrieb des IAB
+      expect(await updateAsset("test-user", laptop, { name: "Laptop", kost1Id: null })).toMatchObject({ kost1Id: null });
+    });
+
+    it("weist einen IAB ohne Betrieb in der Anlage EÜR beim Rückfall-Betrieb aus, offene Reste je Betrieb", async () => {
+      const { beratung, pv } = await zweiBetriebe();
+      // vor dem Einschalten erfasst; offene Reste zählen erst nach Ablauf der Frist, daher 2022
+      await sql`insert into iab_abzuege (jahr, betrag, art, kosten, gewinn, bestand_vollstaendig, geprueft)
+        values (2022, 2000000, 'neu', 4000000, 5000000, true, true)`;
+      await iab.iabErfassen("test-user", { ...abzugFuer(pv, 3_000_000), jahr: 2022 });
+      expect(await iab.iabEuerWerte(2022, undefined, beratung)).toMatchObject({ figures: { iabAbzug: 2_000_000 }, offeneIabReste: 1 });
+      expect(await iab.iabEuerWerte(2022, undefined, pv)).toMatchObject({ figures: { iabAbzug: 3_000_000 }, offeneIabReste: 1 });
+      expect(await iab.iabEuerWerte(2022)).toMatchObject({ figures: { iabAbzug: 5_000_000 }, offeneIabReste: 2 });
+    });
+
+    it("ändert den Betrieb eines IAB nicht im abgeschlossenen Jahr", async () => {
+      const { beratung, pv } = await zweiBetriebe();
+      const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
+      await sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'test-user', true)`;
+        await tx`insert into year_closings (year) values (2025)`;
+      });
+      await expect(iab.iabBetriebAendern("test-user", abzug.id, pv)).rejects.toThrow("Das Jahr 2025 ist bereits abgeschlossen.");
     });
   });
 
@@ -363,5 +412,16 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       iab.iabZuordnen("test-user", anlage!.id, { iabId: abzug.id, hinzurechnung: 100_000, herabsetzung: 100_000, nutzungBestaetigt: true }),
     ).rejects.toThrow("abgeschlossen");
     expect(await iab.iabEuerWerte(2026)).toEqual(vorher);
+  });
+
+  it("ändert ohne Betriebe die KOST1 einer Anlage mit IAB wie bisher", async () => {
+    const [k1, k2] = await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, created_by)
+      values ('kost1', 'A', 'A', 'test'), ('kost1', 'B', 'B', 'test') returning id`;
+    const abzug = await iab.iabErfassen("test-user", { art: "neu", jahr: 2025, betrag: 1_000_000, kosten: 2_000_000, gewinn: 5_000_000, bestandVollstaendig: true });
+    const [anlage] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, kost1_id, acquisition_date, cost, useful_life_months)
+      values ('Laptop', 'sonstiges', 'linear', '0490', ${k1!.id}, '2026-01-01', 3000000, 120) returning id`;
+    await iab.iabZuordnen("test-user", anlage!.id, { iabId: abzug.id, hinzurechnung: 500_000, herabsetzung: 0, nutzungBestaetigt: true });
+    const { updateAsset } = await import("./assets.ts");
+    expect(await updateAsset("test-user", anlage!.id, { name: "Laptop", kost1Id: k2!.id })).toMatchObject({ kost1Id: k2!.id });
   });
 });
