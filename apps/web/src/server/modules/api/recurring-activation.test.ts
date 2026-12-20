@@ -144,7 +144,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: wiederkehrende Vorlagen aktivieren 
     expect(doc.components.schemas.RecurringInvoice!.properties).toHaveProperty("externalSource");
     expect(doc.components.schemas.RecurringInvoiceCreate!.properties).toHaveProperty("externalSource");
     expect(doc.components.schemas.RecurringInvoiceActivate!.properties).toHaveProperty("nachholen");
-    expect(doc.paths[`${collection}/{id}/aktivieren`]!.post!.responses).toHaveProperty("403");
+    expect(doc.paths[`${collection}/{id}/aktivieren`]).toHaveProperty(["post", "responses", "403"]);
     // Ändern bleibt getrennt: PATCH kennt weiter weder Aktivierung noch Ablauf
     expect(doc.components.schemas.RecurringInvoicePatch).not.toHaveProperty("properties.active");
     expect(doc.components.schemas.RecurringInvoicePatch).not.toHaveProperty("properties.mode");

@@ -7,6 +7,12 @@ import { actor, aktivieren, path, pausieren, umgebung } from "./test-vorlagen-ak
 
 describe.skipIf(!testDatabaseUrl)("REST-API: Ablauf aktivierter Vorlagen und der Lauf", () => {
   const { u, call, create, stored, audits } = umgebung();
+  /** Zahl der Sperren auf invoices, auf die eine Verbindung wartet: Der Lauf steht dann beim Anlegen der Rechnung */
+  const wartendeAufRechnungen = async () => {
+    const [{ wartend } = { wartend: 0 }] = await u.sql<{ wartend: number }[]>`
+      select count(*)::int as wartend from pg_locks where not granted and relation = 'invoices'::regclass`;
+    return wartend;
+  };
 
   it("lehnt ab, wenn der nächste Termin verpasst ist, und nennt die Zahl; mit nachholen holt der Lauf sie nach", async () => {
     await u.sql`update recurring_invoices set active = false where active`;
@@ -55,8 +61,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Ablauf aktivierter Vorlagen und der
       await sperre`lock table invoices in share mode`;
       const lauf = u.rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand);
       for (let i = 0; i < 100; i++) {
-        const [{ wartend }] = await u.sql`select count(*)::int as wartend from pg_locks where not granted and relation = 'invoices'::regclass`;
-        if (wartend > 0) break;
+        if ((await wartendeAufRechnungen()) > 0) break;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
       expect((await call(u.activateToken, "POST", aktivieren(id), { mode: "festschreiben" })).status).toBe(200);
@@ -208,8 +213,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Ablauf aktivierter Vorlagen und der
       await sperre`lock table invoices in share mode`;
       const lauf = u.rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand);
       for (let i = 0; i < 100; i++) {
-        const [{ wartend }] = await u.sql`select count(*)::int as wartend from pg_locks where not granted and relation = 'invoices'::regclass`;
-        if (wartend > 0) break;
+        if ((await wartendeAufRechnungen()) > 0) break;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
       expect((await call(u.activateToken, "POST", pausieren(id))).status).toBe(200);
