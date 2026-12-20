@@ -105,6 +105,22 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Rechnungen aus Vorlagen mit Quelle"
     await u.sql`update recurring_invoices set active = false where active`;
   });
 
+  it("POST /rechnungen lehnt eine Kennung mit wiederkehrend: mit 422 ab, auch mit Leerzeichen davor, und legt nichts an", async () => {
+    const entwuerfe = (await u.mcp.createMcpToken({ name: "Webshop", days: 30, scopes: ["rechnungen:entwuerfe"] }, new Date(), actor)).token;
+    const vorher = (await u.sql`select count(*)::int as n from invoices`)[0]!.n;
+    for (const externalId of ["wiederkehrend:00000000-0000-4000-8000-000000000001:2026-03-31", "  wiederkehrend:frei"]) {
+      const response = await call(entwuerfe, "POST", "/rechnungen", {
+        contactId: u.contactWithMail,
+        externalSource: "webshop",
+        externalId,
+        lines: [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 1000, taxRate: 0 }],
+      });
+      expect(response.status, externalId).toBe(422);
+      expect(JSON.stringify(await response.json())).toContain("wiederkehrend:");
+    }
+    expect((await u.sql`select count(*)::int as n from invoices`)[0]!.n).toBe(vorher);
+  });
+
   it("meldet an der Vorlage, wenn eine andere Rechnung die Kennung des Termins schon trägt", async () => {
     await u.sql`update recurring_invoices set active = false where active`;
     const id = await create();
