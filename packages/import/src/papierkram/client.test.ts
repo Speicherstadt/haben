@@ -69,6 +69,10 @@ describe("Papierkram-API (lesender Abruf)", () => {
     ]);
   });
 
+  it.each([0, -1, 999, 10_000, 2025.5, Number.NaN])("weist ungültiges Startjahr %s ab", (belegeAbJahr) => {
+    expect(() => createPapierkramClient({ domain, apiKey, fetch: vi.fn(), belegeAbJahr })).toThrow(/Jahr/);
+  });
+
   it("liest das Restkontingent der ersten Antwort und liefert den Wert im endgültigen 429", async () => {
     // Gekürzter, anonymisierter Originalmitschnitt der Rechnungsseite aus #416 (Kommentar 6736346706).
     // Die Header für den Kontingenttest sind nachgebildet.
