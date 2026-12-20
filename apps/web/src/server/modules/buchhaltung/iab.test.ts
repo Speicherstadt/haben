@@ -14,7 +14,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
   }, 30_000);
 
   beforeEach(async () => {
-    await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, assets, journal_entries, cost_centers, betriebe cascade`;
+    await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, assets, journal_entries, cost_centers, betriebe, annual_submissions cascade`;
     await sql`update company set mehrere_betriebe = false`;
   });
 
@@ -232,7 +232,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       expect(await iab.iabErfassen("test-user", { ...erfassung, betrag: 5_000_000, kosten: 10_000_000 })).toMatchObject({ betriebId: beratung });
     });
 
-    it("nimmt den Gewinn je Betrieb: über 200.000 € in einem Betrieb sperrt den anderen nicht", async () => {
+    it("nimmt die Gewinneingabe: über 200.000 € bei einem Betrieb lehnt den Abzug ab, bei dem anderen mit kleinerem Gewinn nicht", async () => {
       const { beratung, pv } = await zweiBetriebe();
       await expect(iab.iabErfassen("test-user", { ...abzugFuer(beratung, 1_000_000), gewinn: 20_000_001 })).rejects.toThrow(/Gewinn- oder Bestandsgrenze/);
       expect(await iab.iabErfassen("test-user", { ...abzugFuer(pv, 1_000_000), gewinn: 5_000_000 })).toMatchObject({ geprueft: true, betriebId: pv });
@@ -275,7 +275,12 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       const { beratung, pv, kostBeratung } = await zweiBetriebe();
       const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 15_000_000));
       await iab.iabErfassen("test-user", abzugFuer(pv, 10_000_000));
-      await expect(iab.iabBetriebAendern("test-user", abzug.id, pv)).rejects.toThrow(/Bestandsgrenze/);
+      // Der Wechsel macht den IAB wieder zum Entwurf; die Grenze des neuen Betriebs prüft „Angaben ergänzen“
+      await iab.iabBetriebAendern("test-user", abzug.id, pv);
+      const ergaenzung = { ...erfassung, betrag: 15_000_000, kosten: 30_000_000 };
+      await expect(iab.iabErfassen("test-user", { ...ergaenzung, betriebId: pv }, abzug.id)).rejects.toThrow(/Bestandsgrenze/);
+      await iab.iabBetriebAendern("test-user", abzug.id, beratung);
+      await iab.iabErfassen("test-user", { ...ergaenzung, betriebId: beratung }, abzug.id);
       const klein = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
       await iab.iabBetriebAendern("test-user", klein.id, pv);
       expect((await iab.iabBestand()).find(({ id }) => id === klein.id)?.betriebId).toBe(pv);
@@ -320,8 +325,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
     it("übernimmt beim Wechsel des Betriebs nicht den Gewinn des alten Betriebs als geprüft", async () => {
       const { beratung, pv } = await zweiBetriebe();
       // Gewinn 100.000 € ist der Gewinn der Beratung; die Gewinngrenze gilt je Betrieb (§ 7g Abs. 1 Satz 2 Nr. 1 Buchst. b EStG, BMF vom 15.06.2022, Rz. 15)
-      // Abzugsjahr 2026: Die Abgabe der Anlage EÜR 2025 aus „ändert den Betrieb eines IAB …“ bleibt in annual_submissions stehen
-      const abzug = await iab.iabErfassen("test-user", { ...abzugFuer(beratung, 1_000_000), jahr: 2026 });
+      const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
       await iab.iabBetriebAendern("test-user", abzug.id, pv);
       const row = (await iab.iabBestand()).find(({ id }) => id === abzug.id);
       expect(row?.betriebId).toBe(pv);

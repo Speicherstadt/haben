@@ -136,9 +136,11 @@ export async function iabErfassen(actor: string, input: z.input<typeof iabErfass
       throw new IabError("Der Abzug überschreitet die Kosten-, Gewinn- oder Bestandsgrenze nach § 7g EStG.");
     }
     if (!altbestand && data.gewinn !== null && data.gewinn > 20_000_000) throw new IabError("Der Gewinn liegt über 200.000 €.");
+    const { betriebId: _angabe, ...angaben } = data;
     const values = {
-      ...data,
-      betriebId: betrieb,
+      ...angaben,
+      // Ausschalten blendet die Betriebe nur aus: Ein Entwurf behält dann seinen gespeicherten Betrieb
+      ...(betriebe || !entwurfId ? { betriebId: betrieb } : {}),
       bestandVollstaendig: !altbestand && data.bestandVollstaendig,
       geprueft: altbestand || grenze !== null,
     };
@@ -236,7 +238,9 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
 
 /**
  * Betrieb eines IAB ändern (#484), etwa für einen aus der Zeit vor dem Einschalten der Betriebe: nur ohne Zuordnung zu einer
- * Anlage, solange die Anlage EÜR des Abzugsjahres nicht abgegeben ist, und innerhalb der Bestandsgrenze des neuen Betriebs.
+ * Anlage und solange die Anlage EÜR des Abzugsjahres nicht abgegeben ist. Gewinn, Bestandsangabe und Prüfung gelten je Betrieb
+ * (§ 7g Abs. 1 Satz 2 Nr. 1 Buchst. b EStG, BMF vom 15.06.2022, Rz. 15): Ein neuer IAB wird wieder zum Entwurf, „Angaben ergänzen“
+ * prüft sie für den neuen Betrieb. Ein übernommener Altbestand hat keine Prüfung und braucht nur die Bestandsgrenze des neuen Betriebs.
  */
 export async function iabBetriebAendern(actor: string, iabId: string, betriebId: string): Promise<void> {
   return withActor(actor, async (tx) => {
@@ -249,8 +253,9 @@ export async function iabBetriebAendern(actor: string, iabId: string, betriebId:
     if (row.betriebId === betrieb) return;
     const [zugeordnet] = await tx.select({ assetId: zuordnung.assetId }).from(zuordnung).where(eq(zuordnung.iabId, iabId)).limit(1);
     if (zugeordnet) throw new IabError("Der IAB ist einer Anlage zugeordnet. Nimm die Zuordnung zuerst zurück.");
+    const neu = row.art === "neu";
     // Ein übernommener Altbestand steht in keiner Anlage EÜR dieses Jahres
-    if (row.art === "neu") {
+    if (neu) {
       await iabOffenesJahr(tx, row.jahr);
       const a = schema.annualSubmissions;
       const [abgegeben] = await tx
@@ -260,8 +265,11 @@ export async function iabBetriebAendern(actor: string, iabId: string, betriebId:
         .limit(1);
       if (abgegeben) throw new IabError(`Die Anlage EÜR ${row.jahr} ist bereits abgegeben; den Betrieb des IAB ändern geht nur vorher.`);
     }
-    await tx.update(abzug).set({ betriebId: betrieb }).where(eq(abzug.id, iabId));
-    if (row.geprueft) {
+    await tx
+      .update(abzug)
+      .set(neu ? { betriebId: betrieb, gewinn: null, geprueft: false, bestandVollstaendig: false } : { betriebId: betrieb })
+      .where(eq(abzug.id, iabId));
+    if (!neu) {
       const jahre = [0, 1, 2, 3].map((n) => row.jahr + n);
       await pruefeBestandsgrenze(tx, jahre, imBetrieb(betriebe, betrieb), "Der Betrieb");
     }
