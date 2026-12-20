@@ -325,7 +325,7 @@ Unter [**Name und Zweck …**](#name-und-zweck) schaltest du an einem Bankkonto 
 - der Verwendungszweck nennt die ganze Rechnungsnummer oder den Verwendungszweck der Rechnung, ohne Buchstaben oder Ziffern direkt davor oder danach (`RE-1001` zählt in „Rechnung re 1001“, nicht in „Ware 1001“ oder „RE-10012“), oder der Umsatz trägt die Referenz einer [Lastschrift aus Haben](#lastschriften-aus-haben); IBAN und Name allein reichen nicht;
 - kein anderer offener Posten hat denselben Betrag oder ist ebenfalls genannt.
 
-Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung.
+Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
 
 In der Liste steht unter dem Umsatz **automatisch zugeordnet**, ebenso an der Zuordnung in den Details; im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) trägt sie den Akteur `system:bank-zuordnung`, das Ein- und Ausschalten den Namen dessen, der es getan hat. [Aufheben](#zuordnung-aufheben) geht wie bei jeder Zuordnung; einen aufgehobenen Umsatz ordnet Haben nicht noch einmal von selbst zu. Ist die Rechnung damit bezahlt, meldet Haben [`rechnung.bezahlt`](webhooks.md) wie nach einer Zuordnung von Hand.
 
@@ -408,7 +408,7 @@ Unter **Zugeordnet** führt „Buchung vom …“ zur Buchung im [Journal](buchh
 
 Ein Umsatz kann auf mehrere Posten verteilt werden: Betrag verringern, zuordnen, dann für den Rest den nächsten Posten wählen. Rechts steht dann „Noch offen: …“, in der Liste „Teilweise“. Umgekehrt kann eine Rechnung über mehrere Zahlungen bezahlt werden; sie steht bis zum vollen Betrag als „Teilbezahlt“ bzw. „Überfällig“ in der [Rechnungsliste](rechnungen.md#rechnungsliste-und-status). Mehr als den offenen Teil von Umsatz und Posten ordnet Haben nicht zu.
 
-Beim ersten Zahlungseingang auf eine Rechnung merkt sich Haben die IBAN der Gegenseite am Kontakt, wenn dort noch keine steht. Spätere Zahlungen bekommen dadurch den Grund „IBAN bekannt vom Kontakt“.
+Beim ersten Zahlungseingang auf eine Rechnung merkt sich Haben die IBAN der Gegenseite am Kontakt, wenn dort noch keine steht, nicht aber bei einer [Zuordnung ohne Klick](#eindeutige-zahlungseingänge-automatisch-zuordnen). Spätere Zahlungen bekommen dadurch den Grund „IBAN bekannt vom Kontakt“.
 
 ### Aufteilen (Splitbuchung)
 

@@ -101,7 +101,7 @@ export async function automatischZuordnen(): Promise<{ gebucht: number; fehler: 
   const fehler: string[] = [];
   for (const { id } of kandidaten) {
     try {
-      gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], eindeutig));
+      gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: eindeutig, buchung: { ibanAmKontakt: false } }));
     } catch (error) {
       // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
       if (await zugeordnet(id)) continue;

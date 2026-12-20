@@ -4,7 +4,7 @@ import { listAccounts, ownAccounts } from "./accounts.ts";
 import { allocateIn, allocateSplitIn, type Part } from "./allocation.ts";
 import { allocateTransferIn } from "./transfers.ts";
 import { openItems } from "./offene-posten.ts";
-import { lockPaymentTargets, lockTransactions } from "./payment-booking.ts";
+import { type Buchungsoptionen, lockPaymentTargets, lockTransactions } from "./payment-booking.ts";
 import { listTransactions } from "./transaction-list.ts";
 import { BankError } from "./bank-error.ts";
 import { mitHinweisen } from "./umsatzauswahl.ts";
@@ -22,9 +22,14 @@ export type NurWenn = (zeile: Zeile | undefined, items: Awaited<ReturnType<typeo
  * Browser übernommen. Alles geschieht in einer Transaktion: Scheitert ein Umsatz, wird nichts gebucht, und die Meldung
  * nennt ihn. Ein Geldtransit bucht beide Seiten (#2856), auch wenn nur eine markiert ist, und ein Paar mit zwei Haken
  * einmal. Zurück kommt die Zahl der gebuchten Umsätze. Mit `nur` (auto-zuordnung.ts) bucht dies nur die Umsätze, die
- * die Prüfung bestehen, und übergeht die übrigen ohne Fehler.
+ * die Prüfung bestehen, und übergeht die übrigen ohne Fehler; `buchung` gibt die Optionen der Zahlung weiter
+ * (`Buchungsoptionen`, nur für einen Vorschlag ohne Aufteilung, wie ihn die Automatik bucht).
  */
-export async function bestaetigeVorschlaege(actor: string, transactionIds: readonly string[], nur?: NurWenn): Promise<number> {
+export async function bestaetigeVorschlaege(
+  actor: string,
+  transactionIds: readonly string[],
+  { nur, buchung }: { nur?: NurWenn; buchung?: Buchungsoptionen } = {},
+): Promise<number> {
   const gewaehlt = [...new Set(transactionIds)];
   if (gewaehlt.length === 0) throw new BankError("Kein Umsatz gewählt.");
   if (gewaehlt.length > BESTAETIGEN_HOECHSTENS) throw new BankError(`Höchstens ${BESTAETIGEN_HOECHSTENS} Umsätze auf einmal.`);
@@ -73,7 +78,7 @@ export async function bestaetigeVorschlaege(actor: string, transactionIds: reado
     for (const { row, bestaetigung } of arbeit) {
       try {
         if ("transfer" in bestaetigung) await allocateTransferIn(tx, bestaetigung.transfer);
-        else await ("split" in bestaetigung ? allocateSplitIn(tx, bestaetigung.split) : allocateIn(tx, bestaetigung.input));
+        else await ("split" in bestaetigung ? allocateSplitIn(tx, bestaetigung.split) : allocateIn(tx, bestaetigung.input, buchung));
       } catch (error) {
         const reason = error instanceof Error ? error.message : "Unbekannter Fehler";
         throw new BankError(`Umsatz ${name(row)}: ${reason} Es wurde nichts gebucht.`);
