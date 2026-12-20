@@ -160,6 +160,24 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*ganze Nummer.*ohne Buchstaben oder Ziffern direkt davor oder danach/);
   });
 
+  it("beschreibt die Grenzen der Zuordnung ohne Klick: Währung, gemeldeter Zeitraum, IBAN, stillgelegtes Konto", async () => {
+    // Was auto-zuordnung.ts zusätzlich zur Eindeutigkeit verlangt oder unterlässt, gehört zur Beschreibung des Verfahrens
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, iban, auto_allocation_enabled, closed_on)
+      values ('Geschäftskonto', 'DE89370400440532013000', true, null), ('Altkonto', 'DE02100100100006820101', true, '2026-01-31')`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toContain("Auf dem Konto „Geschäftskonto“ ordnet Haben");
+    expect(text).not.toContain("„Altkonto“");
+    expect(text).toMatch(/ohne Klick.*Zahlungseingang in Euro/);
+    expect(text).toMatch(/ohne Klick.*schon gemeldet.*bleibt .*Vorschlag/);
+    expect(text).toMatch(/ohne Klick.*IBAN des Zahlers.*nicht am Kontakt/);
+    expect(text).toMatch(/ohne Klick.*stillgelegt/);
+  });
+
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {
     await seed();
     await sql`update inbox_settings set transport = 'graph', host = null, port = null, secure = null, ciphertext = null, username = 'rechnungen@example.com'`;
