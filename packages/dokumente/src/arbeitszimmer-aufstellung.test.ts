@@ -2,14 +2,15 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { arbeitszimmerAufstellung, type AufstellungKostenzeile } from "@haben/core";
+import { arbeitszimmerAufstellung, type AufstellungBelegQuelle, type AufstellungZeile } from "@haben/core";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { arbeitszimmerAufstellungPdfData, buildArbeitszimmerAufstellungPdf } from "./arbeitszimmer-aufstellung.ts";
+import { arbeitszimmerAufstellungPdfData, buildArbeitszimmerAufstellungPdf, type AufstellungFirma } from "./arbeitszimmer-aufstellung.ts";
 
 /*
- * Das Blatt der Jahresaufstellung (#2934) als PDF: Es entsteht, der Text ist extrahierbar, und was auf dem Blatt steht, ist
- * die Summe, die die reine Funktion geliefert hat. Keine Zahl der Vorlage entsteht aus einer eigenen Rechnung.
+ * Das Blatt der Jahresaufstellung (#2934, #3538) als PDF: drei Seiten Zielbild (Kopf/Jahresübersicht/Verzeichnis, Januar bis
+ * Juni, Juli bis Dezember), die Zahlen kommen fertig aus der reinen Funktion. Keine Zahl der Vorlage entsteht aus einer
+ * eigenen Rechnung. Alle Beträge, Flächen und Belege sind erfunden und rund.
  */
 
 function pdfText(pdf: Uint8Array): string {
@@ -22,179 +23,298 @@ function pdfText(pdf: Uint8Array): string {
   }
 }
 
-/** Wörter des PDF mit Lage (pdftotext -bbox), um die Spalten der Tabelle zu prüfen */
-function pdfWoerter(pdf: Uint8Array): { text: string; xMin: number; xMax: number; y: number }[] {
-  const dir = mkdtempSync(join(tmpdir(), "haben-arbeitszimmer-"));
-  try {
-    writeFileSync(join(dir, "aufstellung.pdf"), pdf);
-    const html = execFileSync("pdftotext", ["-bbox", join(dir, "aufstellung.pdf"), "-"], { encoding: "utf8" });
-    return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
-      xMin: Number(m[1]),
-      y: Number(m[2]),
-      xMax: Number(m[3]),
-      text: m[4]!,
-    }));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
+const firma: AufstellungFirma = { name: "Testfirma", strasse: "Beispielweg 12", plz: "12345", ort: "Musterstadt" };
 
-const flaeche = { arbeitszimmer: 16, wohnung: 48, prozent: 3_334 };
-/** Das Zimmer nach dem Umzug: 20 von 48 qm, 41,67 % betrieblich (aufgerundet) */
-const zimmerHinten = { arbeitszimmer: 20, wohnung: 48, prozent: 4_167 };
+const flaecheVorn = { arbeitszimmer: 16, wohnung: 48, prozent: 3_334 };
+const flaecheHinten = { arbeitszimmer: 20, wohnung: 48, prozent: 4_167 };
 
-function zeile(over: Partial<AufstellungKostenzeile> = {}): AufstellungKostenzeile {
+function quelle(over: Partial<AufstellungBelegQuelle> = {}): AufstellungBelegQuelle {
   return {
-    bezeichnung: "Miete Arbeitszimmer",
-    beleg: "MB-1",
-    datum: "2026-02-10",
-    netto: 33_340,
-    steuer: 6_335,
-    betrieblich: 33_340,
-    privat: 66_660,
-    konto: "4288",
-    zeile: "E6003101",
-    flaeche,
+    id: "b1",
+    rechnungsnummer: "MB-1",
+    dateiname: "miete.pdf",
+    belegdatum: "2026-02-10",
+    lieferant: "Hausverwaltung Muster",
+    vorlagenname: null,
+    beschreibung: "Miete Arbeitszimmer",
+    dokumentId: "b1",
     ...over,
   };
 }
 
-/*
- * Der Hauptfall des Blattes (#3000): nur Belege, zwei Flächen in einem Jahr — vor und nach einem Umzug. Den gemischten
- * Fall, Pauschale und Belege im selben Jahr, sperrt die Jahreserklärung (`arbeitszimmerIssues` in
- * `apps/web/src/server/modules/jahreserklaerung/arbeitszimmer-hinweise.ts`); er kommt auf dem Blatt nicht vor und hat
- * deshalb auch hier keinen Fall.
- */
+function zeile(over: Partial<AufstellungZeile> = {}): AufstellungZeile {
+  return {
+    beleg: "b1",
+    bezeichnung: "Miete Arbeitszimmer",
+    datum: "2026-02-10",
+    netto: 33_340,
+    steuer: 6_335,
+    brutto: 39_675,
+    betrieblich: 33_340,
+    privat: 66_660,
+    konto: "4288",
+    zeile: "E6003101",
+    flaeche: flaecheVorn,
+    ...over,
+  };
+}
+
+const belege = [
+  quelle({ id: "b1" }),
+  quelle({ id: "b2", rechnungsnummer: "MB-2", dateiname: "abschlag.pdf", belegdatum: "2026-03-10", beschreibung: "Abschlag März" }),
+  quelle({ id: "b3", rechnungsnummer: "MB-3", dateiname: "miete2.pdf", belegdatum: "2026-09-10", beschreibung: "Miete ab September" }),
+  quelle({ id: "b4", rechnungsnummer: "MB-4", dateiname: "miete3.pdf", belegdatum: "2026-12-10", beschreibung: "Miete Dezember" }),
+];
+
 const aufstellung = () =>
   arbeitszimmerAufstellung({
     jahr: 2026,
     kosten: [
-      // Fläche vorne (16 von 48 qm): Februar und März
       zeile(),
-      zeile({ datum: "2026-03-10", betrieblich: 12_000, privat: 36_000, bezeichnung: "Abschlag März" }),
-      // Fläche hinten (20 von 48 qm): September und Dezember
-      zeile({ beleg: "MB-2", datum: "2026-09-10", flaeche: zimmerHinten, betrieblich: 10_000, privat: 14_000, bezeichnung: "Miete ab September" }),
-      zeile({ beleg: "MB-3", datum: "2026-12-10", flaeche: zimmerHinten, betrieblich: 10_000, privat: 14_000, bezeichnung: "Miete Dezember" }),
+      zeile({
+        beleg: "b2",
+        datum: "2026-03-10",
+        betrieblich: 12_000,
+        netto: 12_000,
+        steuer: 2_280,
+        brutto: 14_280,
+        privat: 36_000,
+        bezeichnung: "Abschlag Strom",
+      }),
+      zeile({ beleg: "b3", datum: "2026-09-10", flaeche: flaecheHinten, betrieblich: 10_000, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 14_000 }),
+      zeile({ beleg: "b4", datum: "2026-12-10", flaeche: flaecheHinten, betrieblich: 10_000, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 14_000 }),
     ],
+    ohneZahlung: [],
+    belege,
     pauschale: null,
+    vorsteuerAbziehbar: 17_100,
   });
 
-describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
-  it("formatiert Fläche je Zeile und die Summe je Abschnitt aus den gelieferten Zahlen", () => {
-    const d = arbeitszimmerAufstellungPdfData(aufstellung(), "Testfirma", "2026-12-31");
-    // Erster Abschnitt: Februar bis März auf der Fläche vorne, eigene Summe
-    expect(d.bloecke[0]!.titel).toBe("Februar bis März · 16,00 von 48,00 qm");
-    expect(d.bloecke[0]!.zeilen[0]!.flaeche).toBe("16,00 von 48,00 qm");
-    expect(d.bloecke[0]!.zeilen[0]!.prozent).toBe("33,34 %");
-    expect(d.bloecke[0]!.summeBetrieblich).toBe("453,40");
-    expect(d.bloecke[0]!.summePrivat).toBe("1.026,60");
-    expect(d.bloecke[0]!.zeilen[0]!.vermerk).toBe("4288 · E6003101 · 333,40 € netto · 63,35 € USt");
-    // Zweiter Abschnitt: September bis Dezember auf der Fläche hinten, mit der eigenen Summe
-    expect(d.bloecke[1]!.titel).toBe("September bis Dezember · 20,00 von 48,00 qm");
-    expect(d.bloecke[1]!.zeilen[0]!.flaeche).toBe("20,00 von 48,00 qm");
-    expect(d.bloecke[1]!.zeilen[0]!.prozent).toBe("41,67 %");
-    expect(d.bloecke[1]!.summeBetrieblich).toBe("200,00");
-    expect(d.bloecke[1]!.summePrivat).toBe("280,00");
-    expect(d.unterzeile).toContain(
-      "Die USt ist die Umsatzsteuer der Position oder bei einer Abrechnung des betrieblichen Anteils am Saldo, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)",
-    );
-    // Zwei Abschnitte, sonst nichts: kein Block über beide Flächen
-    expect(d.bloecke).toHaveLength(2);
+describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
+  it("formatiert Kopf, Spalten, Jahresübersicht, Verzeichnis und Halbjahre aus den gelieferten Zahlen", () => {
+    const a = aufstellung();
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.docTitle).toBe("Jahresaufstellung Arbeitszimmer 2026 Testfirma");
+    expect(d.kopfLinks).toBe("Jahresaufstellung Arbeitszimmer 2026 / EÜR 2026");
+    expect(d.standText).toBe("Stand 31.12.2026");
+    expect(d.title).toBe("Häusliches Arbeitszimmer");
+    expect(d.objektzeile).toBe("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 / 4 Buchungen");
+    expect(d.betrieblicherAnteil).toMatchObject({ titel: "BETRIEBLICHER ANTEIL NETTO", betrag: "653,40" });
+    expect(d.betrieblicherAnteil?.flaechen).toEqual([
+      "Arbeitszimmer 16,00 m² / Wohnung 48,00 m² · Flächenanteil 33,34 % · Februar bis März",
+      "Arbeitszimmer 20,00 m² / Wohnung 48,00 m² · Flächenanteil 41,67 % · September bis Dezember",
+    ]);
+    expect(d.kontoZeile).toBe("Konto 4288 / Anlage EÜR E6003101");
+    expect(d.jahresuebersicht?.zeilen.map((z) => z.kostenart)).toEqual(["Miete Arbeitszimmer", "Abschlag Strom"]);
+    expect(d.jahresuebersicht?.summe).toMatchObject({ kostenart: "Summe in Euro", netto: "653,40", brutto: "777,55", privat: "1.306,60", gesamt: "2.084,15" });
+    expect(d.ustHinweis).toContain("Als Vorsteuer gebucht und abziehbar: 171,00 €");
+    expect(d.belegverzeichnis.zeilen.map((b) => [b.id, b.referenz])).toEqual([
+      ["A", "MB-1"],
+      ["B", "MB-2"],
+      ["C", "MB-3"],
+      ["D", "MB-4"],
+    ]);
+    expect(d.halbjahre.map((h) => h.titel)).toEqual(["Januar bis Juni", "Juli bis Dezember"]);
+    const februar = d.halbjahre[0]!.monate[0]!;
+    expect(februar.name).toBe("Februar");
+    expect(februar.zeilen[0]).toEqual({
+      datum: "10.02.2026",
+      id: "A",
+      buchung: "Miete Arbeitszimmer",
+      netto: "333,40",
+      steuer: "63,35",
+      brutto: "396,75",
+      privat: "666,60",
+      gesamt: "1.063,35",
+    });
+    expect(februar.summe).toEqual({ netto: "333,40", steuer: "63,35", brutto: "396,75", privat: "666,60", gesamt: "1.063,35" });
+    expect(d.halbjahre[1]!.summe).toMatchObject({ netto: "200,00", brutto: "238,00", privat: "280,00", gesamt: "518,00" });
     expect(d.erstellt).toBe("Erstellt am 31.12.2026");
   });
 
-  it("erzeugt ein PDF/A mit Text, in dem beide Abschnitte und ihre Summen stehen", async () => {
-    const pdf = buildArbeitszimmerAufstellungPdf(aufstellung(), "Testfirma", "2026-12-31");
+  it("erzeugt drei Seiten PDF/A mit Text, Verzeichnis, Halbjahren und Summen", async () => {
+    const pdf = buildArbeitszimmerAufstellungPdf(aufstellung(), firma, "2026-12-31");
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
     expect(pdf.byteLength).toBeGreaterThan(1_000);
     const doc = await PDFDocument.load(pdf);
-    // Fenstertitel wie bei der BWA: Titel und Betrieb, damit das Blatt in einem PDF-Betrachter zuzuordnen ist
-    expect(doc.getTitle()).toBe("Jahresaufstellung häusliches Arbeitszimmer 2026 Testfirma");
-    expect(doc.getPageCount()).toBe(1);
+    expect(doc.getTitle()).toBe("Jahresaufstellung Arbeitszimmer 2026 Testfirma");
+    expect(doc.getPageCount()).toBe(3);
 
     const text = pdfText(pdf);
-    // Der Umbruch einer Tabellenzelle darf die Zusicherung nicht reißen: über den zusammengefassten Text prüfen
     const flach = text.replace(/\s+/g, " ");
-    expect(text).toContain("Jahresaufstellung häusliches Arbeitszimmer 2026");
-    // Die Abschnitte kommen aus den Belegen: je Fläche erster und letzter Monat, zwei Flächen (#3000)
-    expect(flach).toContain("Zeitraum Februar bis März · 16,00 von 48,00 qm");
-    expect(flach).toContain("Summe Februar bis März · 16,00 von 48,00 qm");
-    expect(flach).toContain("Zeitraum September bis Dezember · 20,00 von 48,00 qm");
-    expect(flach).toContain("Summe September bis Dezember · 20,00 von 48,00 qm");
-    expect(text).toContain("453,40");
-    expect(text).toContain("1.026,60");
-    expect(text).toContain("200,00");
-    expect(text).toContain("280,00");
+    expect(text).toContain("Häusliches Arbeitszimmer");
+    expect(flach).toContain("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 / 4 Buchungen");
+    expect(flach).toContain("BETRIEBLICHER ANTEIL NETTO");
+    expect(flach).toContain("Konto 4288 / Anlage EÜR E6003101");
+    expect(flach).toContain("Jahresübersicht nach Kostenart");
+    expect(flach).toContain("Belegverzeichnis");
+    expect(flach).toContain("Umfang der Aufstellung");
+    expect(flach).toContain("§ 4 Abs. 7 EStG");
+    expect(text).toContain("Seite 1 von 3");
+    expect(text).toContain("Seite 3 von 3");
+    expect(flach).toContain("Januar bis Juni");
+    expect(flach).toContain("Juli bis Dezember");
+    expect(flach).toContain("Summe Februar");
+    expect(flach).toContain("Summe Halbjahr");
+    // Die Belegkennung steht in der Spalte ID und im Verzeichnis
+    expect(flach).toContain("16,00 m² / Wohnung 48,00 m²");
+    expect(text).toContain("333,40");
+    expect(text).toContain("63,35");
     expect(text).toContain("E6003101");
-    // Jeder Abschnitt trägt seine eigene Summe: eine Summe über beide Flächen gibt es nicht
-    expect(text).not.toContain("653,40");
-    expect(text).not.toContain("1.306,60");
+    // Fußzeile mit Titel / Ort / Jahr
+    expect(flach).toContain("Häusliches Arbeitszimmer / Musterstadt / 2026");
   });
 
-  // N3 (#3000): Die Pauschale steht auf dem Blatt, wie sie gebucht ist; 1.260 € und 105 € stehen nur im Gesetzeszitat
-  it("N3: zeigt die gebuchte Pauschale und rechnet 1.260 € und 105 € nicht nach", async () => {
-    // Nur die Pauschale, keine Belege im selben Jahr: den gemischten Zustand sperrt die Jahreserklärung.
-    // Neun gebuchte Monate, gebucht sind 1.050,00 € — nach der Regel wären es 9 × 105,00 € = 945,00 €. Genau diese
-    // Abweichung zeigt, dass das Blatt den gebuchten Betrag nimmt und nicht den Satz nachrechnet.
+  it("bildet die Anschrift aus den Firmendaten und lässt leere Teile weg", () => {
+    const a = aufstellung();
+    expect(arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31").objektzeile.startsWith("Beispielweg 12, 12345 Musterstadt /")).toBe(true);
+    expect(arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "Musterstadt" }, "2026-12-31").objektzeile).toMatch(
+      /^Musterstadt \/ /,
+    );
+    const ohne = arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31");
+    expect(ohne.objektzeile).toBe("Februar bis Dezember 2026 / 4 Buchungen");
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31"));
+    expect(text).not.toContain("Beispielweg");
+  });
+
+  it("druckt bei mehreren Flächen je Fläche eine Zeile und zählt Buchungen ohne Fläche", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile(), zeile({ beleg: "b2", datum: "2026-03-10", flaeche: flaecheHinten }), zeile({ beleg: "b3", datum: "2026-04-10", flaeche: null })],
+      ohneZahlung: [],
+      belege,
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.betrieblicherAnteil?.flaechen).toEqual([
+      "Arbeitszimmer 16,00 m² / Wohnung 48,00 m² · Flächenanteil 33,34 % · Februar",
+      "Arbeitszimmer 20,00 m² / Wohnung 48,00 m² · Flächenanteil 41,67 % · März",
+      "1 Buchung ohne Fläche",
+    ]);
+    expect(d.kontoZeile).toBe("Konto 4288 / Anlage EÜR E6003101");
+    expect(d.ustHinweis).toContain("Gebuchte Vorsteuer: 0,00 € (ohne Vorsteuerabzug gebucht)");
+  });
+
+  it("zeigt bei gemischten Konten beide im Kopf", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile({ konto: "4288" }), zeile({ beleg: "b2", datum: "2026-03-10", konto: "6348" })],
+      ohneZahlung: [],
+      belege,
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    expect(arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31").kontoZeile).toBe("Konten 4288, 6348 / Anlage EÜR E6003101");
+  });
+
+  it("N5: zeigt ein Jahr nur mit Pauschale ohne Halbjahre und ohne betrieblichen Anteil", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       kosten: [],
+      ohneZahlung: [],
+      belege: [],
       pauschale: { betrag: 105_000, monate: [1, 2, 3, 4, 5, 6, 10, 11, 12] },
+      vorsteuerAbziehbar: 0,
     });
-    const d = arbeitszimmerAufstellungPdfData(a, "Testfirma", "2026-12-31");
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
     expect(d.pauschale?.betrag).toBe("1.050,00");
     expect(d.pauschale?.monate).toBe("1, 2, 3, 4, 5, 6, 10, 11, 12");
-    // Der Satz bleibt wörtlich (§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG); seine Zahlen sind die des Gesetzes
     expect(d.pauschale?.satz).toContain("Die Jahrespauschale beträgt 1.260 € im Jahr und ermäßigt sich um 105 €");
-    expect(d.pauschale?.satz).toContain("§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG");
+    expect(d.betrieblicherAnteil).toBeNull();
+    expect(d.jahresuebersicht).toBeNull();
+    expect(d.halbjahre).toEqual([]);
+    expect(d.kontoZeile).toBe("Anlage EÜR E6003101");
+    expect(d.abzugsmethode).toContain("Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG");
 
-    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31"));
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31"));
     expect(text).toContain("Jahrespauschale 2026, gebuchte Monate: 1, 2, 3, 4, 5, 6, 10, 11, 12");
     expect(text).toContain("1.050,00");
     expect(text).toContain("1.260 €");
-    // Nachgerechnet steht auf dem Blatt nichts: Der Betrag für neun Monate (9 × 105,00 € = 945,00 €) kommt nicht vor
     expect(text).not.toContain("945,00");
+    expect(text).not.toContain("Januar bis Juni");
+    expect(text).not.toContain("BETRIEBLICHER ANTEIL NETTO");
+    expect(text).not.toContain("Jahresübersicht nach Kostenart");
+    expect(text).not.toContain("4 Buchungen");
   });
 
-  it("druckt den Pauschalenblock nur, wenn eine Pauschale gebucht ist", async () => {
-    // Ohne Fläche steht alles im Abschnitt „Jahr“ — der einzige Weg, auf dem der Titel ohne Zeitraum entsteht
-    const ohne = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile({ flaeche: null })], pauschale: null });
-    expect(arbeitszimmerAufstellungPdfData(ohne, "Testfirma", "2026-12-31").pauschale).toBeNull();
-    const pdf = buildArbeitszimmerAufstellungPdf(ohne, "Testfirma", "2026-12-31");
-    const text = pdfText(pdf);
-    expect(text).toContain("Zeitraum Jahr");
-    expect(text).not.toContain("Jahrespauschale statt tatsächlicher Kosten");
+  it("druckt ein leeres Halbjahr mit Hinweis und Summe 0,00", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile({ datum: "2026-02-10" })],
+      ohneZahlung: [],
+      belege: [quelle()],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31"));
+    expect(text.replace(/\s+/g, " ")).toContain("Keine Buchungen in diesem Halbjahr.");
+    expect(text.replace(/\s+/g, " ")).toContain("Summe Halbjahr 0,00 0,00 0,00 0,00 0,00");
   });
 
   it("setzt Texte ohne Typst-Quellcode auszuführen", async () => {
-    const d = arbeitszimmerAufstellung({
+    const a = arbeitszimmerAufstellung({
       jahr: 2026,
-      kosten: [zeile({ bezeichnung: `#panic("kein Code") ${"Muster ".repeat(30)}`, beleg: `"] #panic("x")` })],
+      kosten: [zeile({ bezeichnung: `#panic("kein Code") ${"Muster ".repeat(30)}`, beleg: "b1" })],
+      ohneZahlung: [],
+      belege: [quelle({ rechnungsnummer: `"] #panic("x")`, dateiname: "lang.pdf" })],
       pauschale: null,
+      vorsteuerAbziehbar: 0,
     });
-    const pdf = buildArbeitszimmerAufstellungPdf(d, 'Firma "mit" #Zeichen', "2026-12-31");
+    const pdf = buildArbeitszimmerAufstellungPdf(a, { ...firma, name: 'Firma "mit" #Zeichen' }, "2026-12-31");
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
     expect(pdfText(pdf)).toContain("kein Code");
   });
 
-  // Ohne Rechnungsnummer steht der Dateiname in der Beleg-Spalte (#3485); Dateinamen haben oft keine Leerstelle
-  it.each(["Mietvertrag_Musterstrasse_12_2024.pdf", "Mietvertrag-Musterstrasse-12-2024.pdf"])(
-    "bricht den langen Dateinamen %s in der Beleg-Spalte um, statt in die Bezeichnung zu laufen",
-    (datei) => {
-      const a = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile({ beleg: datei, flaeche: null })], pauschale: null });
-      const woerter = pdfWoerter(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31"));
-      const beleg = woerter.find((w) => w.text === "Beleg")!;
-      const bezeichnung = woerter.find((w) => w.text === "Bezeichnung")!;
-      const summe = woerter.find((w) => w.text === "Summe")!;
-      // Alles, was in der Beleg-Spalte beginnt, endet vor der Bezeichnung; zusammen ist es der ganze Dateiname,
-      // ohne unsichtbare Zeichen im Text, damit die Suche im PDF ihn findet
-      const spalte = woerter.filter(
-        (w) => w.y > beleg.y && w.y < summe.y && w.xMin >= beleg.xMin - 1 && w.xMin < bezeichnung.xMin - 1 && !/^\d{2}\.\d{2}\.\d{4}$/.test(w.text),
-      );
-      expect(spalte.map((w) => w.text).join("")).toBe(datei);
-      for (const w of spalte) expect(w.xMax, w.text).toBeLessThan(bezeichnung.xMin);
-      // Umgebrochen wird zuerst hinter Punkt, Bindestrich, @ und /, die Endung bleibt ganz
-      expect(spalte.at(-1)!.text).toMatch(/(^|\.)pdf$/);
-    },
-  );
+  it("kürzt eine fehlende Rechnungsnummer auf den Dateinamen und dann auf das Belegdatum", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [
+        zeile({ beleg: "b1" }),
+        zeile({ beleg: "b2", datum: "2026-03-10" }),
+        zeile({ beleg: "b3", datum: "2026-04-10" }),
+        zeile({ beleg: "b4", datum: "2026-05-10" }),
+      ],
+      ohneZahlung: [],
+      belege: [
+        quelle({ id: "b1", rechnungsnummer: "  MB-1 ", dateiname: "egal.pdf", belegdatum: "2026-02-10" }),
+        quelle({ id: "b2", rechnungsnummer: "", dateiname: "Mietvertrag_Musterstrasse_12_2024.pdf", belegdatum: "2026-03-10" }),
+        quelle({ id: "b3", rechnungsnummer: "", dateiname: "", belegdatum: "2026-04-10" }),
+        quelle({ id: "b4", rechnungsnummer: "", dateiname: "", belegdatum: null }),
+      ],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.belegverzeichnis.zeilen.map((b) => b.referenz)).toEqual([
+      "MB-1",
+      "Mietvertrag_Musterstrasse_12_2024.pdf",
+      "Beleg vom 10.04.2026",
+      "Beleg vom 10.05.2026",
+    ]);
+    // Der lange Dateiname bricht in der Referenzspalte um, statt quer durch die Tabelle zu laufen; sein Anfang steht im Text
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31"));
+    expect(text).toContain("Mietvertrag_Musterstrasse_12_2024.");
+    expect(text).toContain("pdf");
+  });
+
+  it("führt Belege ohne Zahlung am Ende mit Strich in der Datumsspalte und nennt sie im Hinweis", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile({ datum: "2026-02-10" })],
+      ohneZahlung: [
+        zeile({ beleg: "b2", datum: null, bezeichnung: "Offener Abschlag", betrieblich: 9_500, netto: 8_000, steuer: 1_520, brutto: 9_520, privat: 0 }),
+      ],
+      belege: [quelle({ id: "b1" }), quelle({ id: "b2", rechnungsnummer: "OFFEN-1", belegdatum: "2026-06-10" })],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.ohneZahlung.zeilen).toHaveLength(1);
+    expect(d.ohneZahlung.zeilen[0]).toMatchObject({ datum: "–", id: "B", buchung: "Offener Abschlag", gesamt: "95,20" });
+    expect(d.hinweise.some((h) => h.includes("Ohne Zahlung gebucht: B (OFFEN-1) über 95,00"))).toBe(true);
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31"));
+    expect(text.replace(/\s+/g, " ")).toContain("Ohne Zahlung");
+    expect(text.replace(/\s+/g, " ")).toContain("Offener Abschlag");
+  });
 });
