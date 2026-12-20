@@ -118,7 +118,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     ]);
     await expect(sql`update order_confirmations set pdf = 'falsch'`).rejects.toThrow();
     await expect(sql`delete from order_confirmations`).rejects.toThrow();
-    await expect(sql`truncate order_confirmations`).rejects.toThrow();
+    await expect(sql`truncate order_confirmations, order_confirmation_number_counters, delivery_note_number_counters`).rejects.toThrow();
   });
 
   it("verwendet nur ausgewählte Angebotspositionen und vergibt nach einem Fehler keine Nummer", async () => {

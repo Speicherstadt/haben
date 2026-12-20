@@ -34,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   beforeEach(async () => {
     await leeren(
       sql,
-    )`truncate delivery_notes, delivery_note_drafts, order_confirmations, journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, quote_lines, quotes, quote_number_counters cascade`;
+    )`truncate delivery_notes, delivery_note_drafts, order_confirmations, journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, quote_lines, quotes, quote_number_counters, order_confirmation_number_counters, delivery_note_number_counters cascade`;
   });
 
   afterAll(async () => {

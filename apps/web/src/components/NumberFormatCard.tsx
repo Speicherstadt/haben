@@ -111,10 +111,6 @@ const DEFAULTS = {
 
 type Circles = Record<keyof typeof DEFAULTS, Circle>;
 
-/**
- * Aufbau der Nummern von Rechnungen, Angeboten, Auftragsbestätigungen und Lieferscheinen, etwa mit eigenem Präfix, ob
- * der Zähler jährlich neu beginnt und bei Rechnungen und Angeboten, ob jeder Kunde einen eigenen Zähler bekommt
- */
 /** Die Nummerneinstellungen der Firma, wie sie gespeichert sind */
 export interface SavedNumberFormats {
   invoiceNumberFormat: string;
@@ -129,6 +125,10 @@ export interface SavedNumberFormats {
   quoteCounterPerCustomer: boolean;
 }
 
+/**
+ * Aufbau der Nummern von Rechnungen, Angeboten, Auftragsbestätigungen und Lieferscheinen, etwa mit eigenem Präfix, ob
+ * der Zähler jährlich neu beginnt und bei Rechnungen und Angeboten, ob jeder Kunde einen eigenen Zähler bekommt
+ */
 export function NumberFormatCard({ company: c, date }: { company: SavedNumberFormats; date: string }) {
   const router = useRouter();
   const save = useServerFn(saveNumberFormatSettings);
