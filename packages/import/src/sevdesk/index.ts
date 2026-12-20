@@ -42,7 +42,22 @@ export { sevFileExpectation, sevFileFinding, type SevFileExpectation, type SevFi
 export { SEV_HEAD_RATES, SEV_TEMPORARY_HEAD_RATES } from "./steuersaetze.ts";
 export { isSevDunning, mapSevDunning, type SevMappedDunning } from "./mahnung.ts";
 export { sevTaxSetFields, type SevTaxSetFields } from "./steuerart.ts";
-export type { SevContactCustomField, SevContactCustomFieldSetting, SevFeed, SevTag, SevTagRelation } from "./types-zusatzdaten.ts";
+export type {
+  SevArchiveList,
+  SevContactCustomField,
+  SevContactCustomFieldSetting,
+  SevContactTimeTracking,
+  SevContactWithDetails,
+  SevDocumentFolder,
+  SevFeed,
+  SevStoredDocument,
+  SevTag,
+  SevTagRelation,
+  SevTextTemplate,
+} from "./types-zusatzdaten.ts";
+export { mapSevStoredDocument, sevFolderPaths, type SevStoredFile } from "./dateiablage.ts";
+export { mapSevContactDetails, SEV_EXEMPT_VAT_HINT, sevContactArchiveFields, sevFlag, type SevContactDetails } from "./kontaktfelder.ts";
+export { mapSevTextTemplate, mapSevTimeTracking, type SevTextTemplateRow, type SevTimeEntry } from "./zeiten.ts";
 export {
   mapSevFeed,
   SEV_FEED_CONTACT_CREATED,

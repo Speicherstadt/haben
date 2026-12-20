@@ -72,11 +72,11 @@ Nur die API liefert Positionen, Steuerregel, Zahlungsstand, Angebote und Aufträ
 
 <a id="schritt-1-verbindung-zu-sevdesk"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="andere-api-adresse"></a><a id="grenzen-des-aktuellen-imports"></a>Füge den Token ein und klicke **Prüfen und speichern**. **Alles abrufen** holt dann:
 
-1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse, Haupt-E-Mail und USt-IdNr., Kunden mit Kundennummer; Ansprechpartner werden keine eigenen Kontakte. Siehe [Kontaktrollen und Nummern](#kontaktrollen-und-nummern-prüfen).
+1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse, Haupt-E-Mail, USt-IdNr. und Leitweg-ID, Kunden mit Kundennummer; Ansprechpartner werden keine eigenen Kontakte. Siehe [Kontaktrollen und Nummern](#kontaktrollen-und-nummern-prüfen) und [weitere Kontaktfelder](#weitere-kontaktfelder).
 2. **[Artikel](#artikel).**
 3. **Rechnungen, Gutschriften und Belege** mit Positionen, dem PDF bzw. der hochgeladenen Datei und bei E-Rechnungen dem XML. Der Abruf markiert keine Rechnung als versendet. Belege aus einer Vorlage für wiederkehrende Belege bekommen deren Datei, wenn sie nach dem Hochladen entstanden sind; spätere Dateien holt jeder neue Abruf nach.
 4. **[Mahnungen](#mahnungen)** und **[übermittelte Voranmeldungen](#übermittelte-voranmeldungen)**.
-5. **[Bankumsätze](#bankumsätze)** und **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)**, nur ins Archiv.
+5. **[Bankumsätze](#bankumsätze)**, **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)** und **[Dateiablage, Zeiten und Textvorlagen](#dateiablage-zeiten-und-textvorlagen)**, nur ins Archiv.
 6. **Vorlagen** für [wiederkehrende Belege](#vorlagen-für-wiederkehrende-belege) und [Rechnungen](#wiederkehrende-rechnungen), angehalten bzw. pausiert.
 7. **[Auftragsdokumente](#angebote-auftragsbestätigungen-und-lieferscheine).**
 
@@ -176,9 +176,21 @@ Zu jedem Bankkonto in Haben, das zu einem Zahlungskonto in sevDesk passt (gleich
 
 **Bestätigen** übernimmt den Stand aus sevDesk, **Betrag festlegen** den vom Kontoauszug (bei Fremdwährung in Euro zum Stichtag). Gebucht wird nichts. Ohne Kontoauszug mit Salden rechnet Haben den Saldo des Kontos aus diesem Stand und den Umsätzen danach, außer bei einem Privatkonto ([Anfangsbestand](bank-von-hand.md#anfangsbestand)). Bei GmbH und UG schlägt Haben den Bestand in der [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) vor, private Konten nicht; **In die Buchung übernehmen** ergänzt das Formular, gebucht wird erst mit **Buchen**. Steht schon eine Eröffnung aus dem DATEV-Stapel, entfällt der Vorschlag.
 
+### Weitere Kontaktfelder
+
+Die **Leitweg-ID** füllt nur ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Ist sie länger als 46 Zeichen, nennt der Abruf den Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (§ 4 UStG, Ausfuhr, Reverse Charge oder Kleinunternehmer): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
+
+Für Behörde, Zahlungsziel, Rabatt, Skonto, IBAN, BIC und Mandatsreferenz hat der Kontakt in Haben kein Feld. Sie stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+
 ### Tags, Kontaktfelder und Verlauf
 
 Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) kommen nur ins Archiv und in den Jahresexport (`sevdesk/kontaktfelder.csv`, `sevdesk/verlauf.csv`, Spalte „Tags“ in `belege.csv`), ohne Wirkung auf Buchung und Steuer.
+
+### Dateiablage, Zeiten und Textvorlagen
+
+**Dateiablage:** Dateien an Kontakten und ohne Bezug legt Haben als „Sonstiges“ ins Archiv, im Jahr des Hochladens, mit Ordner und Kontakt in der Notiz. Das PDF einer Rechnung oder eines Auftrags, das sevDesk im Ordner des Kontakts ablegt, kommt nicht noch einmal: Haben hat es schon mit dem Beleg. Ein erneuter Abruf holt nur neue Dateien.
+
+**Zeiten** und **Textvorlagen** stehen im Archiv und im Jahresexport (`sevdesk/zeiten.csv` je Jahr, `sevdesk/textvorlagen.csv` in jedem Jahr). Offene Zeiten werden keine Leistungen in Haben.
 
 <a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast. Die API nennt je Beleg nur eine Datei; weitere Anhänge eines Belegs in sevDesk sieht Haben nicht, sichere sie bei Bedarf selbst.
 

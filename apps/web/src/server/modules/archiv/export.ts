@@ -13,6 +13,7 @@ import { documentFiles } from "./export-documents.ts";
 import { invoiceFiles, quoteFiles } from "./export-invoices.ts";
 import { legacyFiles, orderFiles } from "./export-legacy.ts";
 import { sevdeskHistoryFiles } from "./export-legacy-verlauf.ts";
+import { sevdeskTimeFiles } from "./export-legacy-zeiten.ts";
 import { masterDataFiles } from "./export-master-data.ts";
 import { orderConfirmationFiles } from "./export-order-confirmations.ts";
 import { deliveryNoteFiles } from "./export-delivery-notes.ts";
@@ -85,6 +86,9 @@ export async function exportYears(now = new Date()): Promise<number[]> {
     union select extract(year from date)::int from datev_bookings
     union select extract(year from date)::int from legacy_bank_transactions
     union select extract(year from date)::int from legacy_feed_entries where date is not null
+    union select substring(t->>'date' from 1 for 4)::int from (
+      select raw from sevdesk_list_snapshots where endpoint = 'ContactTimeTracking' order by created_at desc, id desc limit 1
+    ) s, jsonb_array_elements(s.raw) t where t->>'date' ~ '^[0-9]{4}-'
     union select year::int from legacy_vat_reports
     union select year::int from archive_files where year is not null`);
   const current = kalenderjahr(today(now));
@@ -126,6 +130,7 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   yield* dunningFiles(year, problems);
   yield* await vatReportFiles(year, problems);
   yield* sevdeskHistoryFiles(year);
+  yield* sevdeskTimeFiles(year);
 
   // Stammdaten ------------------------------------------------------------
   yield* masterDataFiles(year, company, accounts);
