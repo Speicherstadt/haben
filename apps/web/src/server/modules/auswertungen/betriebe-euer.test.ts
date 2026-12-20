@@ -363,6 +363,20 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen).toBe(23_800);
   });
 
+  it("Altbeleg Photovoltaik, privat bezahlt, Vorsteuerzeile ohne KOST1: die Steuerzeile zählt nicht als Zeile des Rückfall-Betriebs, die Einlage bleibt bei Photovoltaik", async () => {
+    await reset("SKR03", "ist");
+    await beleg("2025-05-10", [["PV", 10_000]]);
+    // Ältere Buchungen tragen die KOST1 nur an der Nettozeile
+    const geaendert = await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      return tx`update journal_lines set kost1 = null where account = '1576' returning id`;
+    });
+    expect(geaendert.length).toBeGreaterThan(0);
+    await pruefeInvariante(2025);
+    expect((await annual.euerYear(2025, betriebe.PV)).figures.einlagen).toBe(11_900);
+    expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
+  });
+
   it("Kfz mit KOST1 Photovoltaik: AfA und Privatnutzung stehen bei Photovoltaik, nicht beim Rückfall-Betrieb", async () => {
     await reset("SKR03", "ist");
     await assets.createAsset(actor, { ...kfz, kost1Id: kost.PV } as never);

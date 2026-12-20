@@ -82,8 +82,8 @@ export function euerTeilZuordnen(
 
 /**
  * Der Betrieb einer Zeile auf einem Privatkonto (Entnahme oder Einlage): die KOST1 der Zeile; ohne sie der eine Betrieb der übrigen
- * Zeilen derselben Buchung (privat bezahlter Beleg, Pauschale, Privatnutzung), sonst der Rückfall-Betrieb. Buchungen einer Anlage:
- * Betrieb der Anlage. Eine KOST1 ohne Betrieb zählt als Rückfall-Betrieb.
+ * Zeilen mit Wirkung auf die EÜR derselben Buchung, ohne Steueranteile (privat bezahlter Beleg, Pauschale, Privatnutzung), sonst der Rückfall-Betrieb. Buchungen einer Anlage:
+ * Betrieb der Anlage. Eine Zeile ohne KOST1 und eine KOST1 ohne Betrieb zählen als Rückfall-Betrieb.
  */
 export function betriebDerPrivatzeile(
   zeile: { kost1: string | null; andereKost1: readonly (string | null)[] },
@@ -92,6 +92,6 @@ export function betriebDerPrivatzeile(
 ): string {
   if (quelle.sourceType === "asset") return z.betriebJeAnlage.get(quelle.sourceId) ?? z.rueckfall;
   if (zeile.kost1 !== null) return betriebDerKennung(zeile.kost1, z) ?? z.rueckfall;
-  const betriebe = new Set(zeile.andereKost1.flatMap((k) => (k === null ? [] : [betriebDerKennung(k, z) ?? z.rueckfall])));
+  const betriebe = new Set(zeile.andereKost1.map((k) => (k === null ? z.rueckfall : (betriebDerKennung(k, z) ?? z.rueckfall))));
   return betriebe.size === 1 ? [...betriebe][0]! : z.rueckfall;
 }

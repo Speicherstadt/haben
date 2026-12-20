@@ -1,5 +1,5 @@
-import { ACCOUNTS, STEUER_KONTEN, betriebDerPrivatzeile, type EuerBetriebeZuordnung, type Kontenrahmen } from "@haben/core";
-import { and, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { ACCOUNTS, STEUER_KONTEN, betriebDerPrivatzeile, euerZuordnung, istEuerSteueranteil, type EuerBetriebeZuordnung, type Kontenrahmen } from "@haben/core";
+import { and, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 
@@ -66,9 +66,12 @@ export async function privateMovementsJeBetrieb(year: number, zuordnung: EuerBet
   // PostgreSQL nimmt höchstens 65 535 Parameter je Abfrage
   for (const block of Array.from({ length: Math.ceil(buchungen.length / 5000) }, (_, i) => buchungen.slice(i * 5000, (i + 1) * 5000))) {
     for (const r of await q
-      .select({ entryId: l.entryId, kost1: l.kost1 })
+      .select({ entryId: l.entryId, kontenrahmen: e.kontenrahmen, account: l.account, taxCode: l.taxCode, kost1: l.kost1 })
       .from(l)
-      .where(and(inArray(l.entryId, block), isNotNull(l.kost1)))) {
+      .innerJoin(e, eq(e.id, l.entryId))
+      .where(inArray(l.entryId, block))) {
+      // Übrige Zeilen sind die mit Wirkung auf die EÜR, ohne Steueranteile (sie folgen ihren Nettozeilen); ohne KOST1 gehören sie zum Rückfall-Betrieb
+      if (euerZuordnung(r.kontenrahmen, r.account) === null || istEuerSteueranteil(r.kontenrahmen, r, "sonst")) continue;
       kost1JeBuchung.set(r.entryId, [...(kost1JeBuchung.get(r.entryId) ?? []), r.kost1]);
     }
   }
