@@ -502,6 +502,46 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(rechnungJetzt!.status).toBe("final");
   }, 30_000);
 
+  it("ein Umsatz der REST-API, den eine Person nach einem Konflikt als weiteren übernimmt, bleibt ohne Klick ein Vorschlag", async () => {
+    // Angriff: Die Quelle liefert erst einen harmlosen Eingang, dann dasselbe Ereignis mit Nummer und Betrag einer offenen
+    // Rechnung. Wer den Konflikt mit „als weiteren Umsatz übernehmen“ klärt, legt den Umsatz an (import_resolutions, keine
+    // Zeile in import_movements), bestätigt aber keine Zuordnung
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto();
+    await bank.addExternalSource(actor, { accountId: kontoId, provider: "eigene-abo-plattform", externalAccountId: "konto-1", cutoverDate: "2026-10-02" });
+    const lieferung = (key: string, amount: number, purpose: string) => ({
+      contractVersion: 1,
+      provider: "eigene-abo-plattform",
+      externalAccountId: "konto-1",
+      idempotencyKey: key,
+      fetchedAt: "2026-10-07T08:00:00+02:00",
+      coverage: { from: "2026-10-02", to: "2026-10-06" },
+      part: { fetchId: key, index: 0, last: true },
+      movements: [
+        {
+          sourceEventId: "E-1",
+          component: "main",
+          kind: "payment",
+          bookingDate: "2026-10-06",
+          amount,
+          currency: "EUR",
+          counterpartyName: "Nordwerk Software GmbH",
+          purpose,
+        },
+      ],
+    });
+    expect(await bank.importExternalBatch("api:t:Dienst", lieferung("harmlos", 1_00, "Spende"))).toMatchObject({ status: "ok" });
+    expect(await bank.importExternalBatch("api:t:Dienst", lieferung("geaendert", 595_00, `Rechnung ${r.number}`))).toMatchObject({ status: "conflict" });
+    const [offen] = await bank.openConflicts();
+    await bank.resolveConflict(actor, { conflictId: offen!.id, decision: "add" });
+    await auto.automatischZuordnen({ einmalMelden: true });
+    expect(await zuordnungen()).toEqual([]);
+    const [rechnungJetzt] = await sql<{ status: string }[]>`select status from invoices where id = ${r.id}`;
+    expect(rechnungJetzt!.status).toBe("final");
+  });
+
   it("ein Fehler der Automatik lässt den Import nicht scheitern", async () => {
     await firma();
     await konto();
