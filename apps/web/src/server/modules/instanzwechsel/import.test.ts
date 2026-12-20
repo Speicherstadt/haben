@@ -711,6 +711,20 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(await sql`select tax_treatment, tax_exemption from contacts where id = ${KUNDE}`).toEqual([{ tax_treatment: null, tax_exemption: null }]);
   });
 
+  it("liest eine Datei der Version 30: Kontakte ohne externe Referenz bekommen keine (#3500)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.contacts).toContainEqual(expect.objectContaining({ externalSource: "abo", externalId: "K-4711" }));
+    const kontakte = inhalt.contacts.map(({ externalSource: _q, externalId: _k, ...rest }: Record<string, unknown>) => rest);
+    const alt = withChecksum({ ...inhalt, version: 30, contacts: kontakte });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, external_source, external_id from contacts order by name`).toEqual([
+      { name: "Altlieferant KG", external_source: null, external_id: null },
+      { name: "Nordwerk GmbH", external_source: null, external_id: null },
+    ]);
+  });
+
   it("übernimmt eigene Seiten der Version 21 hinter der Navigation und behält das Öffnen bei (#3242)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
