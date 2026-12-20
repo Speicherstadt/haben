@@ -15,7 +15,7 @@ import {
 } from "@haben/core";
 import { hatJahresPlugin } from "../eric-plugins.ts";
 import { parseWorkerCommand } from "../factory.ts";
-import type { EbilanzTaxonomie } from "./taxonomie.ts";
+import { ebilanzTaxonomie, type EbilanzTaxonomie } from "./taxonomie.ts";
 import { buildEbilanzXml, ebilanzKontensalden, ebilanzWerte, type EbilanzInput } from "./xbrl.ts";
 
 /**
@@ -282,9 +282,10 @@ describe.each(TAXONOMIEN)("E-Bilanz mit ERiC (Taxonomie %s, Wirtschaftsjahr %i)"
     60_000,
   );
 
-  // Wirtschaftsjahr ab Oktober, im Vorjahr am 15.03. gegründet: das Vorjahr beginnt am Gründungstag (#2881). Nicht für
-  // 2025: das Jahr begänne am 01.10.2024, vor dem Anwendungszeitraum von 6.9, und ERiC wiese schon den Beginn ab
-  (year > 2025 ? fall : it.skip)(
+  // Wirtschaftsjahr ab Oktober, im Vorjahr am 15.03. gegründet: das Vorjahr beginnt am Gründungstag (#2881). Nur mit der
+  // Taxonomie, die Haben für dieses Jahr wählt, und nicht für 2025: das Jahr begänne am 01.10.2024, vor dem
+  // Anwendungszeitraum von 6.9
+  (year > 2025 && ebilanzTaxonomie(year, 10, `${year - 1}-03-15`) === taxonomie ? fall : it.skip)(
     "Jahr nach dem Rumpfwirtschaftsjahr: Vorjahr ab der Gründung",
     async () => {
       await pruefe({

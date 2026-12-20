@@ -40,7 +40,7 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
 
   async function setup(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
     await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, iab_abzuege, annual_submissions,
-      elster_certificates, residual_terms, abschluss_vermerke, company cascade`;
+      elster_certificates, residual_terms, abschluss_vermerke, corporate_tax_inputs, company cascade`;
     await sql.begin(async (tx) => {
       for (const table of ["year_closings", "annual_submissions"]) {
         await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
@@ -133,6 +133,18 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
     expect(folgejahr.gruendung).toBe("2026-03-15");
     expect(folgejahr.taxonomie).toBe("6.9");
     expect((await ebilanz.ebilanzDaten(2028, company)).daten.gruendung).toBeNull();
+  });
+
+  it("nimmt im Jahr nach der Gründung das Gründungsdatum der gespeicherten Erklärung des Vorjahres (#2881)", async () => {
+    await setup("SKR03", "ist");
+    await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
+    const kst = await import("../koerperschaft/koerperschaft.ts");
+    // Die Erklärung 2026 nennt einen anderen Tag als die Firmendaten, die von 2027 keinen
+    await kst.saveKapgErklaerungAngaben(actor, 2026, { gruendung: "2026-04-01" });
+    await kst.saveKapgErklaerungAngaben(actor, 2027, {});
+    await sql`update company set founded_on = null`;
+    const company = await stammdaten.loadCompany();
+    expect((await ebilanz.ebilanzDaten(2027, company)).daten.gruendung).toBe("2026-04-01");
   });
 
   it("wählt in Übersicht und Datei dieselbe Taxonomie nach dem Gründungstag: Rumpfwirtschaftsjahr ab 01.02.2027 mit 6.10 (#2881)", async () => {
