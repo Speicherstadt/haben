@@ -25,7 +25,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-import type { Buyer, DeliveryAddress, DeliveryNoteDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
+import type { Buyer, DeliveryAddress, DeliveryNoteDocument, InvoiceDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
 import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
 import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
@@ -1989,6 +1989,8 @@ export const invoices = pgTable(
      * auf ihn lautet das Gläubigerkonto. Beim Festschreiben geleert: Dann gilt die Kopie im Verkäufer (seller).
      */
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),
+    /** Abtretungsangaben (#1966); beim Festschreiben zusammen mit der Rechnung versiegelt. */
+    factoring: jsonb("factoring").$type<NonNullable<InvoiceDocument["factoring"]>>(),
     recurringId: uuid("recurring_id"),
     recurringDate: date("recurring_date", { mode: "string" }),
     /** Offene Rechnung aus Lexoffice übernommen: Original-PDF, Eröffnungsbuchung statt Erlösbuchung */
@@ -2009,6 +2011,7 @@ export const invoices = pgTable(
     // Zahlungskonto nur im Entwurf (#1887): festgeschrieben gilt die Kopie im Verkäufer. So berührt ON DELETE SET NULL nie
     // eine gesperrte, versiegelte Zeile, und versiegelt ist hier immer NULL
     check("invoices_bankverbindung_entwurf", sql`${t.status} = 'draft' or ${t.bankverbindungId} is null`),
+    check("invoices_factoring_ueberweisung", sql`${t.factoring} is null or (${t.kind} = 'rechnung' and ${t.paymentMethod} = 'ueberweisung')`),
     check(
       "invoices_paid_payment",
       sql`case when ${t.paymentMethod} = 'bereits_bezahlt'
@@ -5056,6 +5059,8 @@ export type LexofficeImportProgress = {
   papierkramExport?: PapierkramExportProgress;
   /** Papierkram: Kontoumsätze ins Archiv (legacy_bank_transactions), neu und schon früher */
   papierkramBank?: { imported: number; known: number; accounts: number };
+  /** Papierkram-API: gewähltes Startjahr für Belege und vom Anbieter gemeldetes Restkontingent. */
+  papierkramAbruf?: { belegeAbJahr?: number; remainingQuota?: number };
   /** Papierkram: Zeiteinträge als service_entries, neu und aktualisiert */
   papierkramTimes?: { created: number; updated: number; failed: number };
   /** Papierkram: Artikel aus Waren_oder_Dienstleistungen, neu und schon vorhanden */

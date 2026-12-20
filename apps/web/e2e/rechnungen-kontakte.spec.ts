@@ -909,6 +909,64 @@ test("Kontakt: Beim Wechsel ohne Neuladen bleiben „Gespeichert.“ und ein Feh
   }
 });
 
+test("Abweichender Zahlungsempfänger: prüfen, im Entwurf behalten und wieder entfernen (#1966)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Beratungsleistung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
+  const section = await editorAbschnittOeffnen(page, "Zahlung");
+  const toggle = section.getByRole("checkbox", { name: "Abweichender Zahlungsempfänger" });
+  const name = section.getByLabel("Name des Zahlungsempfängers");
+  const iban = section.getByLabel("IBAN des Zahlungsempfängers");
+  const kontoinhaber = section.getByLabel("Kontoinhaber des Zahlungskontos (optional)");
+  const vermerk = section.getByLabel("Abtretungsvermerk");
+  const speichern = page.getByRole("button", { name: "Speichern", exact: true });
+  const text = "Die Forderung ist an Muster Factoring abgetreten.";
+  const vorschau = page.getByLabel("Vorschau der Rechnung");
+
+  await expect(toggle).not.toBeChecked();
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await erwartenValidierung();
+  await name.fill("Muster Factoring GmbH");
+  await iban.fill("DE88370400440532013000");
+  await kontoinhaber.fill("Muster Factoring Zahlstelle");
+  await vermerk.fill(text);
+  await speichern.click();
+  await expect(iban).toBeFocused();
+  await expect(iban).toHaveAccessibleDescription(/gültige IBAN/);
+  await iban.fill("DE89370400440532013000");
+  await expect(vorschau).toContainText(text);
+  await speichern.click();
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+
+  await go(new URL(page.url()).pathname);
+  await editorAbschnittOeffnen(page, "Zahlung");
+  await expect(toggle).toBeChecked();
+  await expect(name).toHaveValue("Muster Factoring GmbH");
+  await expect(iban).toHaveValue("DE89 3704 0044 0532 0130 00");
+  await expect(kontoinhaber).toHaveValue("Muster Factoring Zahlstelle");
+  await expect(vermerk).toHaveValue(text);
+
+  await toggle.uncheck();
+  await expect(vorschau).not.toContainText(text);
+  await speichern.click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await go(new URL(page.url()).pathname);
+  await editorAbschnittOeffnen(page, "Zahlung");
+  await expect(toggle).not.toBeChecked();
+  await expect(name).toHaveCount(0);
+
+  async function erwartenValidierung() {
+    await editorAbschnittKopf(page, "Zahlung").click();
+    await speichern.click();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAccessibleDescription(/Namen des Zahlungsempfängers/);
+    await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  }
+});
+
 test("Teilleistung ohne Leistungsdatum: Entwurf speichern nennt das Feld (Review #974)", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
@@ -1752,4 +1810,38 @@ test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
 
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
+});
+
+test("Festgeschriebene Rechnung zeigt den gespeicherten abweichenden Zahlungsempfänger in den Angaben (#1966)", async () => {
+  const angaben = page.getByRole("region", { name: "Angaben", exact: true });
+  const bezeichnungen = angaben.locator("dt");
+  await rechnungFestschreiben(page, { customer: INVOICES[0]!.customer, date: INVOICES[2]!.date, lines: [["Beratung", "1", "100"]], gross: "119,00" });
+  await expect(angaben).toBeVisible();
+  await expect(bezeichnungen.filter({ hasText: /^(Abweichender Zahlungsempfänger|IBAN|Kontoinhaber)$/ })).toHaveCount(0);
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await page.getByLabel("Rechnungsdatum").fill(INVOICES[2]!.date);
+  await bezeichnungFeld(page, 1).fill("Abgetretene Beratungsleistung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
+  const zahlung = await editorAbschnittOeffnen(page, "Zahlung");
+  await zahlung.getByRole("checkbox", { name: "Abweichender Zahlungsempfänger" }).check();
+  await zahlung.getByLabel("Name des Zahlungsempfängers").fill("Muster Factoring GmbH");
+  await zahlung.getByLabel("IBAN des Zahlungsempfängers").fill("DE06000000000000987321");
+  await zahlung.getByLabel("Kontoinhaber des Zahlungskontos (optional)").fill("Muster Zahlstelle");
+  await zahlung.getByLabel("Abtretungsvermerk").fill("Diese Forderung wurde abgetreten.");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+
+  await go(new URL(page.url()).pathname);
+  await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(angaben).toBeVisible();
+  await page.reload();
+  await expect(angaben.getByText("Abweichender Zahlungsempfänger", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("Muster Factoring GmbH", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("DE06 0000 0000 0000 9873 21", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("Muster Zahlstelle", { exact: true })).toBeVisible();
+  await expect(angaben.getByText("Diese Forderung wurde abgetreten.", { exact: true })).toHaveCount(0);
 });
