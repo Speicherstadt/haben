@@ -541,7 +541,7 @@ Neben jedem Format wählst du je Belegart, wie der Zähler läuft:
 
 Beides ist zulässig; eine Rechnungsnummer muss nur einmalig sein (UStAE 14.5 Abs. 10).
 
-- **Auf „läuft weiter“ umschalten:** Haben zählt hinter der letzten Nummer des jüngsten Jahres weiter; die nächste Nummer kannst du danach im Abschnitt der Belegart setzen, etwa auf die nächste aus sevDesk oder Lexoffice (dort laufen Auftragsbestätigungen und Lieferscheine meist als `AB{NNNN}` und `LS{NNNN}` durch).
+- **Auf „läuft weiter“ umschalten:** Haben zählt hinter der letzten Nummer des jüngsten Jahres weiter; die nächste Nummer kannst du danach im Abschnitt der Belegart setzen, etwa auf die nächste aus sevDesk oder Lexoffice: Mit dem Format `AB{NNNN}` folgt auf `AB0646` dort `AB0647` in Haben.
 - **Zurück auf „beginnt jedes Jahr neu“:** geht nur mit dem Jahr im Format; der Zähler des Jahres steht dann, wo er vor dem Umschalten stand. Ergibt das eine schon vergebene Nummer, meldet Haben sie wie bei einem Formatwechsel (unten).
 - Storno und Korrektur zählen im selben Kreis wie Rechnungen.
 - **Eigener Zähler je Kunde** gibt es für Rechnungen und Angebote, mit beiden Zähler-Arten: Jeder Kunde zählt in einem eigenen Kreis, das Format braucht dann `{KUNDENNR}`. Beim Einschalten übernimmt der Kundenkreis den höchsten Zählerstand seiner bisherigen Belege und der übernommenen Fremdrechnungen mit seiner Kundennummer in der Nummer, sonst beginnt er bei 1; die nächste Nummer steht auf der Seite des Kontakts. Die Kundennummer muss über alle Kontakte eindeutig sein und ist gesperrt, sobald ein Beleg in ihrem Kreis festgeschrieben ist.
