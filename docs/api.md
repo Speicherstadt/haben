@@ -14,7 +14,7 @@ Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-sei
 
 Für n8n gibt es einen [Community-Node](webhooks.md#n8n).
 
-Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausnahmen brauchen je ein eigenes Recht: bereits bezahlte Entwürfe einer freigegebenen Quelle ([Festschreiben und versenden](#festschreiben-und-versenden)) und Vorlagen für wiederkehrende Rechnungen, die ein Token aktiviert ([Aktivieren und pausieren](#aktivieren-und-pausieren)); deren Rechnungen schreibt dann der Lauf fest. [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
+Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausnahmen brauchen je ein eigenes Recht: bereits bezahlte Entwürfe einer freigegebenen Quelle ([Festschreiben und versenden](#festschreiben-und-versenden)) und Vorlagen für wiederkehrende Rechnungen, die ein Token aktiviert ([Aktivieren und pausieren](#aktivieren-und-pausieren)); deren Rechnungen schreibt dann der Lauf fest, wenn der Ablauf `festschreiben` ist. [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
 
 | Bereich | Was die API kann |
 | --- | --- |
@@ -664,7 +664,7 @@ Die Antwort (`201`):
 ## Sicherheit
 
 - Der Zugang ist standardmäßig aus. Tokens laufen nach 30, 90 oder 365 Tagen ab und lassen sich einzeln widerrufen. Gespeichert ist nur ihr SHA-256-Hash.
-- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur mit zwei Rechten: `rechnungen:festschreiben` [schreibt Entwürfe seiner Quelle fest](#festschreiben-und-versenden) und fasst von Hand angelegte nicht an; `rechnungen:vorlagen-aktivieren` [aktiviert Vorlagen seiner Quelle](#aktivieren-und-pausieren), deren Rechnungen der Lauf dann festschreibt, und fasst in Haben angelegte nicht an.
+- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur mit zwei Rechten: `rechnungen:festschreiben` [schreibt Entwürfe seiner Quelle fest](#festschreiben-und-versenden) und fasst von Hand angelegte nicht an; `rechnungen:vorlagen-aktivieren` [aktiviert Vorlagen seiner Quelle](#aktivieren-und-pausieren), deren Rechnungen der Lauf dann mit `mode: "festschreiben"` festschreibt, und fasst in Haben angelegte nicht an.
     - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand, nicht `GET /rechnungen`.
     - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
