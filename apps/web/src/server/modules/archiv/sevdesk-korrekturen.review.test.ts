@@ -49,7 +49,6 @@ describe.skipIf(!testDatabaseUrl)("Review #3629: Zahlungsverlauf bei Belegen fr√
           correctionType: "O",
         };
       },
-      // eslint-disable-next-line require-yield
       async *statusLogs() {},
     } as unknown as Parameters<typeof payments.importSevdeskPayments>[2];
     const progress = { failed: [] } as unknown as Parameters<typeof payments.importSevdeskPayments>[3];

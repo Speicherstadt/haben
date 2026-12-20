@@ -14,7 +14,7 @@ import { schema } from "../../db/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
-import { effectivePayment, paymentHistoryIssue } from "../auswertungen/index.ts";
+import { effectiveAmount, effectiveDirection, effectivePayment, paymentHistoryIssue } from "../auswertungen/index.ts";
 
 /*
  * Einzelzahlungen aus sevDesk (#343): CheckAccountTransactionLog ordnet einen Bankumsatz mit Betrag einem Beleg zu,
@@ -46,7 +46,9 @@ export async function importSevdeskPayments(
         id: schema.lexofficeVouchers.id,
         lexofficeId: schema.lexofficeVouchers.lexofficeId,
         source: schema.lexofficeVouchers.source,
-        direction: schema.lexofficeVouchers.direction,
+        // Richtung des Geldes zur Laufzeit: Frühere Abrufe haben Belege mit creditDebit C als Einnahme gespeichert (#472)
+        direction: effectiveDirection("lexoffice_vouchers"),
+        effectiveGross: effectiveAmount("lexoffice_vouchers", "gross"),
         gross: schema.lexofficeVouchers.gross,
         status: schema.lexofficeVouchers.status,
         payment: effectivePayment("lexoffice_vouchers"),
@@ -83,7 +85,7 @@ export async function importSevdeskPayments(
       const base = { voucherId: v.id, importId, source: "sevdesk" as const };
       const extra = sevHistoryItems({
         income: v.direction === "einnahme",
-        gross: v.gross,
+        gross: v.effectiveGross,
         bank: items,
         status: status.get(key) ?? [],
         corrections: correctionsByVoucher.get(key) ?? [],
