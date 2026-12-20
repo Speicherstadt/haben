@@ -5729,9 +5729,15 @@ export const iabAbzuege = pgTable(
     bestandVollstaendig: boolean("bestand_vollstaendig").notNull(),
     korrektur: bigint("korrektur", { mode: "number" }).$type<Cents>().notNull().default(0),
     geprueft: boolean("geprueft").notNull(),
+    /** Betrieb eines Einzelunternehmers (#484, § 7g Abs. 1 EStG je Betrieb); null = Rückfall-Betrieb bzw. ohne Betriebe */
+    betriebId: uuid("betrieb_id").references(() => betriebe.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("iab_abzuege_betrag", sql`${t.betrag} between 1 and 20000000`), index("iab_abzuege_jahr_idx").on(t.jahr)],
+  (t) => [
+    check("iab_abzuege_betrag", sql`${t.betrag} between 1 and 20000000`),
+    index("iab_abzuege_jahr_idx").on(t.jahr),
+    index("iab_abzuege_betrieb_idx").on(t.betriebId),
+  ],
 );
 
 export const iabZuordnungen = pgTable(
