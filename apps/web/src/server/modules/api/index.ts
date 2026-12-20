@@ -1,7 +1,8 @@
 /*
  * REST-API unter /api/v1 (#199): Kontakte und Rechnungsentwürfe für eigene Werkzeuge und Automationen, mit den
  * API-Tokens aus dem Modul mcp und einer OpenAPI-Beschreibung unter /api/v1/openapi.json. Festschreiben (samt Buchung)
- * und Versenden nur für Entwürfe einer externen Quelle mit dem Recht rechnungen:festschreiben (invoice-finalize.ts, #1918).
+ * und Versenden nur für Entwürfe einer externen Quelle mit dem Recht rechnungen:festschreiben (invoice-finalize.ts, #1918);
+ * Storno, Korrektur und Mahnung ebenso nur für die Quelle, mit je eigenem Recht (invoice-corrections.ts, invoice-dunning.ts, #3562).
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).

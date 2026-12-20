@@ -22,8 +22,10 @@ export class McpError extends UserError {}
 
 /**
  * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, die übrigen für die REST-API. Gebucht wird über ein
- * Token nur mit rechnungen:festschreiben: Es schreibt Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben
- * gewählt wird, samt Buchung, und versendet sie (#1918); Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
+ * Token nur mit den Rechten der Quelle (QUELLEN_RECHTE): Sie gelten für Rechnungen der einen externen Quelle, die beim
+ * Anlegen in Haben gewählt wird. rechnungen:festschreiben schreibt deren Entwürfe fest und versendet sie (#1918),
+ * rechnungen:stornieren, rechnungen:korrigieren und rechnungen:mahnen stornieren, korrigieren und mahnen sie (#3562). ELSTER
+ * bleibt ein Klick in Haben.
  */
 export const TOKEN_SCOPES = [
   "haben:lesen",
@@ -32,6 +34,9 @@ export const TOKEN_SCOPES = [
   "rechnungen:lesen",
   "rechnungen:entwuerfe",
   "rechnungen:festschreiben",
+  "rechnungen:stornieren",
+  "rechnungen:korrigieren",
+  "rechnungen:mahnen",
   "rechnungen:extern",
   "rechnungen:vorlagen-anlegen",
   "rechnungen:vorlagen-bearbeiten",
@@ -60,7 +65,10 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "kontakte:schreiben": "API: Kontakte lesen, anlegen und ändern",
   "rechnungen:lesen": "API: Rechnungen, Entwürfe und Vorlagen für wiederkehrende Rechnungen lesen",
   "rechnungen:entwuerfe": "API: Rechnungen lesen, Entwürfe anlegen, ändern und löschen",
-  "rechnungen:festschreiben": "API: Entwürfe einer externen Quelle festschreiben und auf Wunsch per E-Mail versenden; Storno und Korrektur bleiben in Haben",
+  "rechnungen:festschreiben": "API: Entwürfe einer externen Quelle festschreiben und auf Wunsch per E-Mail versenden",
+  "rechnungen:stornieren": "API: Festgeschriebene Rechnungen einer externen Quelle stornieren",
+  "rechnungen:korrigieren": "API: Rechnungskorrekturen zu festgeschriebenen Rechnungen einer externen Quelle festschreiben",
+  "rechnungen:mahnen": "API: Überfällige Rechnungen einer externen Quelle mahnen und die Mahnung auf Wunsch per E-Mail versenden",
   "rechnungen:extern": "API: Ausgangsrechnungen und Stornos aus einem Fremdsystem einliefern; übernommen und gebucht wird in Haben",
   "rechnungen:vorlagen-anlegen": "API: Vorlagen für wiederkehrende Rechnungen anlegen",
   "rechnungen:vorlagen-bearbeiten": "API: Pausierte Vorlagen ändern und Vorlagen ohne erzeugte Rechnungen löschen",
@@ -95,6 +103,14 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "leistungen:schreiben": "leistungen:lesen",
 };
 
+/**
+ * Rechte, die nur für die eine Quelle (externalSource) gelten, die beim Anlegen gewählt wird; keins schließt ein anderes
+ * ein. Gespeichert ist die Quelle in mcp_tokens.finalize_source, benannt nach dem ersten dieser Rechte.
+ */
+export const QUELLEN_RECHTE = ["rechnungen:festschreiben", "rechnungen:stornieren", "rechnungen:korrigieren", "rechnungen:mahnen"] as const;
+
+const brauchtQuelle = (scopes: readonly TokenScope[]) => scopes.some((scope) => (QUELLEN_RECHTE as readonly TokenScope[]).includes(scope));
+
 export function hasScope(granted: readonly TokenScope[], needed: TokenScope): boolean {
   return granted.some((scope) => scope === needed || IMPLIED[scope] === needed);
 }
@@ -115,16 +131,16 @@ export const mcpTokenInputSchema = z
       .min(1, "Bitte mindestens ein Recht wählen.")
       .default(["haben:lesen"])
       .transform((scopes) => TOKEN_SCOPES.filter((scope) => scopes.includes(scope))),
-    /** Nur mit rechnungen:festschreiben: die externe Quelle, deren Entwürfe das Token festschreiben darf */
+    /** Nur mit einem Recht aus QUELLEN_RECHTE: die externe Quelle, deren Rechnungen das Token bearbeiten darf */
     finalizeSource: z.string().trim().max(50).nullish(),
   })
-  .refine((input) => !input.scopes.includes("rechnungen:festschreiben") || !!input.finalizeSource, {
-    message: "Bitte die Quelle wählen, deren Entwürfe das Token festschreiben darf.",
+  .refine((input) => !brauchtQuelle(input.scopes) || !!input.finalizeSource, {
+    message: "Bitte die Quelle wählen, deren Rechnungen das Token bearbeiten darf.",
     path: ["finalizeSource"],
   })
   .transform(({ finalizeSource, ...input }) => ({
     ...input,
-    finalizeSource: input.scopes.includes("rechnungen:festschreiben") ? finalizeSource! : null,
+    finalizeSource: brauchtQuelle(input.scopes) ? finalizeSource! : null,
   }));
 
 export interface McpAccess {
@@ -132,7 +148,7 @@ export interface McpAccess {
   /** Name des Zugangs, für Protokoll und Anzeige */
   clientName: string;
   scopes: TokenScope[];
-  /** Externe Quelle für rechnungen:festschreiben, sonst null */
+  /** Externe Quelle für die Rechte aus QUELLEN_RECHTE, sonst null */
   finalizeSource: string | null;
 }
 

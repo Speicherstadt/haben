@@ -49,10 +49,12 @@ export {
   dunningDraftPdf,
   dunningInputSchema,
   dunningPreview,
+  type Dunning,
   type DunningPreviewInput,
   dunningPreviewSchema,
   DunningChangedError,
   dunningsFor,
+  dunningFilename,
   loadDunningPdf,
   overdueInvoices,
 } from "./dunning.ts";
@@ -121,7 +123,9 @@ export { abschlagLinks, anzahlungsAbzuege, openAbschlaege } from "./advance-dedu
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { correctionSelectionSchema, draftSchema, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
-export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
+export { cancelInvoice, createCorrection, type CorrectionChange } from "./invoice-cancellation.ts";
+export { cancelExternalInvoice, correctExternalInvoice, type ExternalCorrectionInput } from "./external-cancellation.ts";
+export { dunExternalInvoice, dunningStatus, type ExternalDunningInput } from "./external-dunning.ts";
 export { bezahltMelden } from "./webhook-bezahlt.ts";
 export { buyerFrom, sellerFrom } from "./invoice-document.ts";
 export { assertCustomer, createDraft, deleteDraft, insertDraft, newDraftDefaults, updateDraft } from "./invoice-drafts.ts";

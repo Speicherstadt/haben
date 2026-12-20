@@ -23,7 +23,7 @@ import { invoiceWrittenOff } from "./zahlungsstand.ts";
 /* Storno (sofort festgeschrieben) und Rechnungskorrektur (als Entwurf) einer festgeschriebenen Rechnung */
 
 /** Erst nach der Sperre sind ein gleichzeitiges Storno und der aktuelle Rest zuverlässig sichtbar. */
-async function finalOriginal(tx: Tx, id: string) {
+export async function finalOriginal(tx: Tx, id: string) {
   await lockInvoice(tx, id);
   const data = await getInvoice(id, tx);
   if (!data) throw new InvoiceError("Rechnung nicht gefunden.");
@@ -182,10 +182,29 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
   });
 }
 
+/** Abweichung je Position einer Korrektur aus der API (#3562): kleinere Menge oder kleinerer Einzelpreis als im Original */
+export type CorrectionChange = { quantity?: number; unitPrice?: number };
+
+/** Positionen mit umgekehrtem Vorzeichen, je gewählter Position mit der Abweichung; mehr als im Original geht nicht */
+function changedLines(services: InvoiceLine[], items: LineInput[], changes: ReadonlyMap<string, CorrectionChange>): LineInput[] {
+  return items.map((item, i) => {
+    const line = services[i]!;
+    const change = changes.get(line.id);
+    if (!change) return item;
+    if (change.quantity !== undefined && (change.quantity <= 0 || change.quantity > line.quantity)) {
+      throw new InvoiceError(`Position ${line.position}: Die Menge der Korrektur muss größer als 0 sein und darf die Menge der Rechnung nicht übersteigen.`);
+    }
+    if (change.unitPrice !== undefined && (line.unitPrice <= 0 || change.unitPrice <= 0 || change.unitPrice > line.unitPrice)) {
+      throw new InvoiceError(`Position ${line.position}: Der Einzelpreis der Korrektur muss größer als 0 sein und darf den der Rechnung nicht übersteigen.`);
+    }
+    return { ...item, quantity: change.quantity ?? item.quantity, unitPrice: change.unitPrice === undefined ? item.unitPrice : -change.unitPrice };
+  });
+}
+
 /** Reihenfolge und Werte kommen aus dem Original. Auch ein übermittelter Abschlag ist keine wählbare Position. */
-function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[]) {
+function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[], changes: ReadonlyMap<string, CorrectionChange> = new Map()) {
   const services = lines.filter((line) => !line.deductionOf);
-  const items = negatedLines(services);
+  const items = changedLines(services, negatedLines(services), changes);
   const discount = negatedDiscount(invoice);
   if (!ids) return { lines: items, discount };
   const wanted = new Set(ids);
@@ -194,42 +213,59 @@ function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[])
   return result;
 }
 
-/** Die Anhänge der Rechnung kommen mit (#2166). Die Auswahl wird beim Anlegen auf dem aktuellen Stand aufgelöst. */
+/** Was eine Korrektur aus der API mitbringt (#3562): ihre externe Referenz, einen Hinweis und Abweichungen je Position */
+export interface CorrectionExtra {
+  reference?: { externalSource: string; externalId: string };
+  note?: string;
+  changes?: ReadonlyMap<string, CorrectionChange>;
+}
+
+/** Korrekturentwurf in einer laufenden Transaktion, das Original ist gesperrt (finalOriginal). Die Anhänge kommen mit (#2166). */
+export async function insertCorrectionDraft(
+  tx: Tx,
+  { invoice, lines }: { invoice: Invoice; lines: InvoiceLine[] },
+  today: string,
+  selection?: CorrectionSelection,
+  extra: CorrectionExtra = {},
+): Promise<Invoice> {
+  const items =
+    selection?.kind === "rest"
+      ? { lines: await remainingLines(invoice, tx), discount: null }
+      : correctionItems(invoice, lines, selection?.lineIds, extra.changes);
+  const draft = await insertDraft(
+    tx,
+    {
+      contactId: invoice.contactId,
+      issueDate: today,
+      serviceFrom: invoice.serviceFrom,
+      serviceTo: invoice.serviceTo,
+      paymentTermDays: 0,
+      format: invoice.format,
+      note: extra.note ?? "",
+      propertyRetention: invoice.propertyRetention,
+      groupedNumbering: invoice.groupedNumbering,
+      // Die Anhänge kommen mit, ob sie ins XML gehen, auch
+      attachmentsInEInvoice: invoice.attachmentsInEInvoice,
+      ...referenceColumns(invoice),
+      deliveryAddress: invoice.deliveryAddress,
+      taxTreatment: invoice.taxTreatment,
+      exemptionReason: invoice.exemptionReason,
+      taxDetails: invoice.taxDetails,
+      priceMode: invoice.priceMode,
+      language: invoice.language,
+      ...items,
+    },
+    { kind: "korrektur", correctsId: invoice.id, ...extra.reference },
+  );
+  if (selection?.kind === "rest") {
+    const problem = await reductionProblem(draft, invoice, tx);
+    if (problem) throw new InvoiceError(problem);
+  }
+  await copyInvoiceAttachments(tx, invoice.id, draft.id);
+  return draft;
+}
+
+/** Korrekturentwurf; die Auswahl wird beim Anlegen auf dem aktuellen Stand aufgelöst. */
 export async function createCorrection(actor: string, id: string, today: string, selection?: CorrectionSelection): Promise<Invoice> {
-  return withActor(actor, async (tx) => {
-    const { invoice, lines } = await finalOriginal(tx, id);
-    const items =
-      selection?.kind === "rest" ? { lines: await remainingLines(invoice, tx), discount: null } : correctionItems(invoice, lines, selection?.lineIds);
-    const draft = await insertDraft(
-      tx,
-      {
-        contactId: invoice.contactId,
-        issueDate: today,
-        serviceFrom: invoice.serviceFrom,
-        serviceTo: invoice.serviceTo,
-        paymentTermDays: 0,
-        format: invoice.format,
-        note: "",
-        propertyRetention: invoice.propertyRetention,
-        groupedNumbering: invoice.groupedNumbering,
-        // Die Anhänge kommen mit, ob sie ins XML gehen, auch
-        attachmentsInEInvoice: invoice.attachmentsInEInvoice,
-        ...referenceColumns(invoice),
-        deliveryAddress: invoice.deliveryAddress,
-        taxTreatment: invoice.taxTreatment,
-        exemptionReason: invoice.exemptionReason,
-        taxDetails: invoice.taxDetails,
-        priceMode: invoice.priceMode,
-        language: invoice.language,
-        ...items,
-      },
-      { kind: "korrektur", correctsId: invoice.id },
-    );
-    if (selection?.kind === "rest") {
-      const problem = await reductionProblem(draft, invoice, tx);
-      if (problem) throw new InvoiceError(problem);
-    }
-    await copyInvoiceAttachments(tx, invoice.id, draft.id);
-    return draft;
-  });
+  return withActor(actor, async (tx) => insertCorrectionDraft(tx, await finalOriginal(tx, id), today, selection));
 }
