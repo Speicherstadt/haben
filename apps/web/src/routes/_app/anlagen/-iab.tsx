@@ -10,7 +10,7 @@ import { Status, Tag } from "../../../components/Status.tsx";
 import { jahrText, laufendesJahr } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { assignIabFn, changeIabBetriebFn, correctIabFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
-import { BetriebWahl } from "./-iab-betrieb.tsx";
+import { BetriebWahl, betriebGeaendert } from "./-iab-betrieb.tsx";
 import { type IabErfassung, IabErfassungsformular } from "./-iab-erfassen.tsx";
 import { IabZuordnungsformular } from "./-iab-zuordnen.tsx";
 
@@ -165,7 +165,7 @@ function IabAbzuege({
                     row={row}
                     fest={zugeordnet.has(row.id)}
                     busy={busy}
-                    aendern={(betriebId) => aendern(() => aendereBetrieb({ data: { iabId: row.id, betriebId } }), "Betrieb geändert.")}
+                    aendern={(betriebId) => aendern(() => aendereBetrieb({ data: { iabId: row.id, betriebId } }), betriebGeaendert(row))}
                   />
                 </td>
               )}

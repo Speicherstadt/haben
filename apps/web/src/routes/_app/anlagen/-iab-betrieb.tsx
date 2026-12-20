@@ -27,3 +27,9 @@ export function BetriebWahl({
     />
   );
 }
+
+/** Meldung nach dem Wechsel: Ein neuer, geprüfter IAB wird wieder zum Entwurf, denn Gewinn und Bestand gelten je Betrieb */
+export const betriebGeaendert = (row: Position) =>
+  row.art === "neu" && row.geprueft
+    ? "Betrieb geändert. Der IAB steht wieder unter „Zu prüfen“: Ergänze Gewinn und Bestand des neuen Betriebs."
+    : "Betrieb geändert.";
