@@ -623,4 +623,33 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
       ["umsatzsteuer", 2, 30_000, 50_000],
     ]);
   }, 30_000);
+
+  it("sperrt offene Belege, die weder Einnahme noch Ausgabe sind, mit dem Weg über den Bankabgleich (#3023)", async () => {
+    const beleg = (nr: string, brutto: string, kategorien: string) =>
+      `${nr};Buchung;Beispiel GmbH;10.02.2026;;;unpaid;${brutto};0,00;${brutto};0;domestic;${kategorien};;;;;`;
+    const zip = zipSync({
+      "CSVs/Kontakte.csv": strToU8("Name;Kontaktart;Kunden-/Lieferantennr."),
+      "CSVs/Rechnungen.csv": strToU8(
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+      ),
+      "CSVs/Belege.csv": strToU8(
+        [
+          "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+          beleg("B-1", "-500,00", "Umsatzsteuervorauszahlungen"),
+          beleg("B-2", "-9.000,00", "Privatentnahmen allgemein"),
+          beleg("B-3", "-182,00", "Gewerbesteuer"),
+          beleg("B-4", "-50,00", "Telefon"),
+        ].join("\n"),
+      ),
+      "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+    });
+    await pk.startPapierkramExportImport("test-user", zip, "papierkram-2026.zip");
+    const items = await legacy.openLegacyItems("2026-06-30");
+    const grund = (nr: string) => items.find((item) => item.source === "papierkram-export" && item.number === nr)?.blocker;
+    expect(grund("B-1")).toMatch(/^Umsatzsteuer an das Finanzamt/);
+    expect(grund("B-2")).toMatch(/^Privatentnahme – kein offener Posten/);
+    expect(grund("B-3")).toMatch(/^Gewerbesteuer – keine Betriebsausgabe/);
+    // Gewöhnliche Ausgabe: gesperrt nur, weil dem Beleg die Datei fehlt
+    expect(grund("B-4")).toBe("keine Datei aus Papierkram-Export");
+  }, 30_000);
 });
