@@ -14,12 +14,12 @@ Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-sei
 
 Für n8n gibt es einen [Community-Node](webhooks.md#n8n).
 
-Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Einzige Ausnahme sind bereits bezahlte Entwürfe einer freigegebenen Quelle ([Festschreiben und versenden](#festschreiben-und-versenden)). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
+Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausnahmen gibt es nur für Rechnungen einer freigegebenen Quelle, je mit eigenem Recht: bereits bezahlte Entwürfe [festschreiben und versenden](#festschreiben-und-versenden), festgeschriebene [stornieren und korrigieren](#storno-und-korrektur) und überfällige [mahnen](#mahnungen). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Alles, was an ELSTER geht, bleibt ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
 
 | Bereich | Was die API kann |
 | --- | --- |
 | Kontakte | auflisten und suchen, lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert) |
-| Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); bereits bezahlte Entwürfe einer freigegebenen Quelle [festschreiben und versenden](#festschreiben-und-versenden) |
+| Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); [Mahnstand](#mahnungen) lesen; für eine freigegebene Quelle bereits bezahlte Entwürfe [festschreiben und versenden](#festschreiben-und-versenden), Rechnungen [stornieren, korrigieren](#storno-und-korrektur) und [mahnen](#mahnungen) |
 | Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur als E-Rechnung; übernommen und gebucht wird in Haben |
 | Wiederkehrende Rechnungen | [Vorlagen lesen, anlegen, ändern und löschen](#wiederkehrende-rechnungen); an jeder Rechnung steht, aus welcher Vorlage sie entstand |
 | Angebote | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote), der Antwort des Kunden und der Rechnung daraus; [Entwürfe](#angebotsentwürfe) anlegen, ändern und löschen, solange sie Entwurf sind; aus einem festgeschriebenen Angebot einen [Rechnungsentwurf](#rechnung-aus-einem-angebot) anlegen |
@@ -46,9 +46,12 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | --- | --- |
 | `kontakte:lesen` | `GET /kontakte`, `GET /kontakte/{id}` |
 | `kontakte:schreiben` | dazu `POST /kontakte`, `PATCH /kontakte/{id}` |
-| `rechnungen:lesen` | `GET /rechnungen`, `GET /rechnungen/{id}`, `GET /rechnungen/{id}/pdf`, `GET /rechnungen/{id}/anhaenge`, `GET /rechnungen/wiederkehrend`, `GET /rechnungen/wiederkehrend/{id}` |
+| `rechnungen:lesen` | `GET /rechnungen`, `GET /rechnungen/{id}`, `GET /rechnungen/{id}/pdf`, `GET /rechnungen/{id}/mahnungen` samt PDF, `GET /rechnungen/{id}/anhaenge`, `GET /rechnungen/wiederkehrend`, `GET /rechnungen/wiederkehrend/{id}` |
 | `rechnungen:entwuerfe` | dazu `POST /rechnungen`, `PATCH /rechnungen/{id}`, `DELETE /rechnungen/{id}`, `POST /rechnungen/{id}/anhaenge`, `DELETE /rechnungen/{id}/anhaenge/{anhangId}`, `POST /angebote/{id}/rechnung`, `POST /auftragsbestaetigungen/{id}/rechnung` |
 | `rechnungen:festschreiben` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/festschreiben` (nur Entwürfe der gewählten Quelle) |
+| `rechnungen:stornieren` | nur `POST /rechnungen/{id}/stornieren` (nur Rechnungen der gewählten Quelle) |
+| `rechnungen:korrigieren` | nur `POST /rechnungen/{id}/korrigieren` (nur Rechnungen der gewählten Quelle) |
+| `rechnungen:mahnen` | nur `POST /rechnungen/{id}/mahnungen` (nur Rechnungen der gewählten Quelle) |
 | `rechnungen:extern` | `POST /rechnungen/extern`, `GET /rechnungen/extern/{id}` |
 | `rechnungen:vorlagen-anlegen` | `POST /rechnungen/wiederkehrend` |
 | `rechnungen:vorlagen-bearbeiten` | `PATCH /rechnungen/wiederkehrend/{id}`, `DELETE /rechnungen/wiederkehrend/{id}` |
@@ -71,7 +74,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
 
-Bei `rechnungen:festschreiben` wählst du unter **Quelle zum Festschreiben** die `externalSource`, etwa `ebay`. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib dem Festschreiben ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen.
+Bei `rechnungen:festschreiben`, `rechnungen:stornieren`, `rechnungen:korrigieren` und `rechnungen:mahnen` wählst du unter **Quelle der Rechnungen** die `externalSource`, etwa `ebay`; alle vier gelten nur für Rechnungen dieser Quelle, keine schließt eine andere oder das Lesen ein. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib diesen Rechten ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen.
 
 ## Grundlagen
 
@@ -243,7 +246,7 @@ Entwurf löschen (antwortet `204`), etwa wenn die Bestellung storniert wurde, be
 curl -s -X DELETE "$HABEN/rechnungen/5f3e…" -H "Authorization: Bearer $TOKEN"
 ```
 
-Ist die Rechnung schon festgeschrieben, antworten Ändern und Löschen mit `409`. Korrigiert wird dann in Haben per Storno ([Rechnungen](rechnungen.md)). Ob eine Rechnung bezahlt ist, zeigen `listStatus`, `paid` und `open` aus dem Bankabgleich.
+Ist die Rechnung schon festgeschrieben, antworten Ändern und Löschen mit `409`. Korrigiert wird dann per Storno oder Rechnungskorrektur, in Haben ([Rechnungen](rechnungen-korrigieren.md)) oder für eine freigegebene Quelle über die API ([Storno und Korrektur](#storno-und-korrektur)). Ob eine Rechnung bezahlt ist, zeigen `listStatus`, `paid` und `open` aus dem Bankabgleich.
 
 ## Ablauf für Bestellungen
 
@@ -274,6 +277,45 @@ Die Antwort `200` ist die Rechnung wie bei `GET /rechnungen/{id}`, dazu `festges
 | `fehlgeschlagen` | festgeschrieben, die Mail nicht; `versand.fehler` nennt den Grund |
 
 Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bekommt keine zweite Nummer, und eine Mail geht nur, solange noch keine erfolgreich gegangen ist. Nach `fehlgeschlagen` holt derselbe Aufruf den Versand nach.
+
+## Storno und Korrektur
+
+Für festgeschriebene Rechnungen aus der Quelle des Tokens. Haben geht denselben Weg wie [von Hand](rechnungen-korrigieren.md#storno-und-rechnungskorrektur): Der Beleg bekommt eine eigene Nummer im Nummernkreis der Rechnungen, das Datum von heute, PDF, E-Rechnung und Buchung, und verweist auf die Rechnung (`correctsId`). Die Rechnung selbst bleibt unverändert. Im Änderungsprotokoll steht das Token.
+
+`POST /rechnungen/{id}/stornieren` ohne Body storniert mit dem Recht `rechnungen:stornieren`. Festgeschriebene Korrekturen der Rechnung bekommen je ein eigenes Storno, und der [Webhook](webhooks.md) `rechnung.storniert` geht hinaus. Die Antwort ist das Storno wie bei `GET /rechnungen/{id}`, dazu `storniert` (`false`, wenn die Rechnung schon storniert war; dann kommt das vorhandene Storno zurück).
+
+`POST /rechnungen/{id}/korrigieren` schreibt mit dem Recht `rechnungen:korrigieren` eine Rechnungskorrektur fest:
+
+```json
+{
+  "externalId": "gutschrift-4711",
+  "lines": [{ "position": 2 }, { "position": 1, "quantity": 500 }, { "position": 3, "unitPrice": 1000 }],
+  "note": "Gutschrift für den Ausfall am 3. Oktober"
+}
+```
+
+- `externalId` ist die Kennung des Dienstes für die Korrektur. Mit der Quelle des Tokens gehört sie an den Beleg, wie bei einem Rechnungsentwurf. Derselbe Aufruf noch einmal gibt die vorhandene Korrektur mit `korrigiert: false` zurück, auch mit anderen Positionen. Trägt schon ein anderer Beleg die Kennung, kommt `409`.
+- `lines` wählt Positionen der Rechnung über `position`, ohne `lines` alle. `quantity` (Tausendstel) und `unitPrice` (Cent, positiv) mindern Menge oder Einzelpreis; mehr als in der Rechnung geht nicht. Bei einem festen Rabatt änderst du Menge und Preis in Haben.
+- Die Antwort ist die Korrektur, dazu `korrigiert`. Mit ihr geht `rechnung.festgeschrieben` hinaus.
+
+Es gelten alle Prüfungen von Hand, eine Rückfrage kommt als `422`, und nichts wird angelegt: etwa eine schon stornierte, ausgebuchte oder verrechnete Rechnung, ein abgeschlossenes Jahr oder eine Korrektur, die eine unbezahlte Rechnung ganz aufhebt (dafür ist das Storno da). Eine Rechnung aus einer anderen Quelle oder eine in Haben angelegte lehnt die API mit `403` ab, einen Entwurf mit `422`.
+
+## Mahnungen
+
+`GET /rechnungen/{id}/mahnungen` liest mit `rechnungen:lesen` den Mahnstand wie unter [Mahnwesen](rechnungen-zahlung.md#mahnwesen): `overdue`, den gemahnten offenen Betrag `open`, die nächste Stufe `nextLevel`, ob die Frist der letzten Mahnung noch läuft (`waiting`), und unter `data` die Mahnungen aus Haben. `pdfUrl` an jeder Mahnung liefert ihr PDF.
+
+`POST /rechnungen/{id}/mahnungen` mahnt mit dem Recht `rechnungen:mahnen` eine überfällige Rechnung aus der Quelle des Tokens:
+
+```json
+{ "level": 2, "senden": true, "flatFee": false, "interest": null }
+```
+
+- `level`: 1 Zahlungserinnerung, 2 Mahnung, 3 letzte Mahnung. Eine frühere Stufe als die nächste geht wie in Haben nicht.
+- Frist (heute plus die Frist aus den Einstellungen), Mahngebühr der Stufe sowie Einleitung und Schluss kommen aus den Einstellungen, wie sie das Formular vorschlägt. `flatFee` setzt die Verzugspauschale an, `interest` (`geschaeftskunde`, `verbraucher`) die Verzugszinsen.
+- `senden` schickt die Mahnung mit der Vorlage der Stufe und dem PDF an den Kunden. Ohne E-Mail-Zugang oder Adresse kommt `422`, und keine Mahnung entsteht. `versand` in der Antwort wie beim [Festschreiben](#festschreiben-und-versenden).
+- Jede Stufe entsteht über die API höchstens einmal: Gibt es sie schon, kommt sie mit `gemahnt: false` zurück, und eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist.
+
+Ist die Rechnung nicht fällig oder nichts mehr offen, kommt `422`. Gebühren und Zinsen bucht Haben nicht; für Mahnungen gibt es keinen Webhook.
 
 ## PDF festgeschriebener Rechnungen und Angebote
 
@@ -627,7 +669,7 @@ Die Antwort (`201`):
 ## Sicherheit
 
 - Der Zugang ist standardmäßig aus. Tokens laufen nach 30, 90 oder 365 Tagen ab und lassen sich einzeln widerrufen. Gespeichert ist nur ihr SHA-256-Hash.
-- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur beim [Festschreiben](#festschreiben-und-versenden) mit `rechnungen:festschreiben`; von Hand angelegte Entwürfe fasst es nicht an.
+- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur mit den Rechten der Quelle: beim [Festschreiben](#festschreiben-und-versenden) mit `rechnungen:festschreiben` und bei [Storno und Korrektur](#storno-und-korrektur) mit `rechnungen:stornieren` und `rechnungen:korrigieren`; `rechnungen:mahnen` bucht nichts. Rechnungen aus anderen Quellen und von Hand angelegte fassen diese Rechte nicht an.
     - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand, nicht `GET /rechnungen`.
     - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.

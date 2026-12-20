@@ -407,7 +407,7 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 ## Stornieren und korrigieren
 
-<a id="storno-und-rechnungskorrektur"></a><a id="rechnung-für-dieselbe-leistung-austauschen"></a><a id="bereits-bezahlte-rechnung"></a><a id="ausbuchen"></a><a id="verrechnen-ohne-zahlung"></a>Storno, Rechnungskorrektur, Ersatzrechnung, Rest ausbuchen und Verrechnen stehen unter [Rechnung stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md).
+<a id="storno-und-rechnungskorrektur"></a><a id="rechnung-für-dieselbe-leistung-austauschen"></a><a id="bereits-bezahlte-rechnung"></a><a id="ausbuchen"></a><a id="verrechnen-ohne-zahlung"></a>Storno, Rechnungskorrektur, Ersatzrechnung, Rest ausbuchen und Verrechnen stehen unter [Rechnung stornieren, korrigieren, ausbuchen](rechnungen-korrigieren.md). Rechnungen, die ein eigener Dienst über die REST-API anlegt, kann er mit eigenen Rechten auch selbst [stornieren, korrigieren](api.md#storno-und-korrektur) und [mahnen](api.md#mahnungen).
 
 ## Entwürfe aus der REST-API
 
