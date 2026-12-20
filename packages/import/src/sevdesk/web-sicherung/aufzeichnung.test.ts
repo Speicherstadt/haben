@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { SevdeskClient } from "../client.ts";
 import { isStatus } from "../error.ts";
 import { aufzeichnenderFetch, speicherImArbeitsspeicher } from "./aufzeichnung.ts";
-import { sevWebSchluessel } from "./format.ts";
-import { teilBauen, teileEinteilen } from "./teile.ts";
+import { SEV_WEB_TEILE_HOECHSTENS, sevWebSchluessel } from "./format.ts";
+import { teilBauen, teileEinteilen, teileFuerHaben } from "./teile.ts";
 import { leseSevdeskSicherung, SevdeskWebSicherungError, wiedergabeFetch } from "./wiedergabe.ts";
 
 /* #3629: Aufzeichnen im Browser, Anhalten bei 401, Fortsetzen ohne Doppeltes, Wiedergabe in Haben */
@@ -176,6 +176,22 @@ describe("Sicherung in Teilen und Wiedergabe", () => {
     expect(() => leseSevdeskSicherung(parts.slice(1))).toThrow(/Es fehlen? (Teil|die Teile) 1 /);
     const fremd = teilBauen({ ...kopf, sicherung: "lauf-2" }, 1, parts.length, []);
     expect(() => leseSevdeskSicherung([...parts.slice(1), { name: "fremd.zip", bytes: fremd }])).toThrow(/anderen Sicherung/);
+  });
+
+  it("lehnt eine Teilzahl über der Grenze des Uploads und einen Teil hinter der letzten Nummer ab", () => {
+    const zuViele = teilBauen(kopf, 1, SEV_WEB_TEILE_HOECHSTENS + 1, []);
+    expect(() => leseSevdeskSicherung([{ name: "a.zip", bytes: zuViele }])).toThrow(/keine Sicherung/);
+    const dahinter = teilBauen(kopf, 3, 2, []);
+    expect(() => leseSevdeskSicherung([{ name: "b.zip", bytes: dahinter }])).toThrow(/keine Sicherung/);
+  });
+
+  it("teilt nie in mehr Teile, als Haben in einem Upload annimmt", () => {
+    const mb = 1024 * 1024;
+    // 30 Antworten zu je 40 MB: zu 50 MB wären es 30 Teile, zu 95 MB passen zwei in einen
+    const gross = Array.from({ length: 30 }, (_, n) => [`k${n}`, 40 * mb] as [string, number]);
+    expect(teileFuerHaben(gross).length).toBeLessThanOrEqual(SEV_WEB_TEILE_HOECHSTENS);
+    const zuGross = Array.from({ length: 50 }, (_, n) => [`k${n}`, 90 * mb] as [string, number]);
+    expect(() => teileFuerHaben(zuGross)).toThrow(/mehr als 20 Teile/);
   });
 
   it("ordnet Abfragen unabhängig von ihrer Reihenfolge zu", () => {

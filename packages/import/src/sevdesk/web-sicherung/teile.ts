@@ -1,5 +1,5 @@
 import { zipSync } from "fflate";
-import { SEV_WEB_FORMAT, SEV_WEB_VERSION, type SevWebAntwort, type SevWebEintrag, type SevWebManifest } from "./format.ts";
+import { SEV_WEB_FORMAT, SEV_WEB_TEILE_HOECHSTENS, SEV_WEB_VERSION, type SevWebAntwort, type SevWebEintrag, type SevWebManifest } from "./format.ts";
 
 /* ZIP-Teile der Sicherung aus der Web-Oberfläche (#3629): einteilen nach Größe und je Teil bauen, ohne Kompression */
 
@@ -17,6 +17,20 @@ export function teileEinteilen(groessen: Iterable<[string, number]>, grenze = SE
     } else teile.push({ schluessel: [schluessel], summe: groesse });
   }
   return teile.length ? teile.map((t) => t.schluessel) : [[]];
+}
+
+/** Größere Teile, falls 50 MB je Teil mehr als SEV_WEB_TEILE_HOECHSTENS ergäben; unter den 100 MB je Datei des Uploads */
+const GRENZEN = [SEV_WEB_TEIL_GRENZE, 75 * 1024 * 1024, 95 * 1024 * 1024];
+
+/** Einteilung, die Haben in einem Upload annimmt: höchstens SEV_WEB_TEILE_HOECHSTENS Teile, sonst ein Fehler vor dem Download */
+export function teileFuerHaben(groessen: [string, number][]): string[][] {
+  for (const grenze of GRENZEN) {
+    const teile = teileEinteilen(groessen, grenze);
+    if (teile.length <= SEV_WEB_TEILE_HOECHSTENS) return teile;
+  }
+  throw new Error(
+    `Die Sicherung braucht mehr als ${SEV_WEB_TEILE_HOECHSTENS} Teile zu je ${GRENZEN.at(-1)! / 1024 / 1024} MB. So viel nimmt Haben in einem Upload nicht an; nimm den Weg über den API-Token oder die Exporte.`,
+  );
 }
 
 /** Baut einen Teil: manifest.json, anfragen.json und je Antwort ihren Inhalt */

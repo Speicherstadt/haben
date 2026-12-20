@@ -37,13 +37,13 @@ Die Web-Oberfläche von sevDesk fragt selbst dieselben Adressen ab wie die REST-
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
-Das Skript liest nur. Jede Anfrage prüft es, bevor sie hinausgeht: nur lesende Abfragen unter `/api/v1`. Einzige Ausnahme ist der Auftrag für den DATEV-Export je Jahr, den sevDesk nur als POST annimmt; er steht fest auf „nicht festschreiben“ (`enshrineDocuments=false`), wie beim [DATEV-Export über die API](#schritt-3-5-und-6). Bis zum Herunterladen liegen die Antworten im Speicher des Browsers für `my.sevdesk.de`; ein neuer Lauf nach mehr als einem Tag beginnt von vorn. Wer später noch einmal sichert und hochlädt, bekommt fehlende Belege und Dateien nach, Vorhandenes überspringt Haben.
+Das Skript liest nur. Jede Anfrage prüft es, bevor sie hinausgeht: nur lesende Abfragen unter `/api/v1`. Einzige Ausnahme ist der Auftrag für den DATEV-Export je Jahr, den sevDesk nur als POST annimmt; er steht fest auf „nicht festschreiben“ (`enshrineDocuments=false`), wie beim [DATEV-Export über die API](#schritt-3-5-und-6). Bis zum Herunterladen liegen die Antworten im Speicher des Browsers für `my.sevdesk.de`; nach mehr als einem Tag oder in einem anderen sevDesk-Konto beginnt das Skript von vorn. Wer später noch einmal sichert und hochlädt, bekommt fehlende Belege und Dateien nach, Vorhandenes überspringt Haben.
 
 Ein Skript aus einer älteren Version von Haben kann Antworten auslassen, die eine neuere braucht. Haben nennt solche Belege unter den offenen Punkten des Abrufs („Nicht in der Sicherung“); kopiere das Skript dann neu und sichere noch einmal.
 
 #### Darf ich das?
 
-Es gilt dasselbe wie für alle [Skripte im Browser](umzug.md#darf-ich-das). Dazu bei sevDesk: Haben meldet sich nie selbst bei sevDesk an und bekommt deine Sitzung nicht. Das Skript läuft nur in deinem Browser, liest mit deiner Anmeldung, was die Web-Oberfläche dir ohnehin zeigt, und schickt nichts an Haben; die Dateien lädst du selbst hoch. So bleibt die REST-API, die sevDesk für Buchhaltung Pro vorsieht, unberührt. Für einen Abruf über die API kannst du stattdessen **vorübergehend auf Buchhaltung Pro wechseln** (Laufzeit und Kündigungsfrist vorher bei sevDesk prüfen).
+Es gilt dasselbe wie für alle [Skripte im Browser](umzug.md#darf-ich-das). Dazu bei sevDesk: Haben meldet sich nie selbst bei sevDesk an und bekommt deine Sitzung nicht. So bleibt die REST-API, die sevDesk für Buchhaltung Pro vorsieht, unberührt. Für einen Abruf über die API kannst du stattdessen **vorübergehend auf Buchhaltung Pro wechseln** (Laufzeit und Kündigungsfrist vorher bei sevDesk prüfen).
 
 #### Nur über den Export
 

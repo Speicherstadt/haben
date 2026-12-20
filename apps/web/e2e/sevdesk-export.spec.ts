@@ -99,7 +99,7 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   await expect(page.getByRole("navigation", { name: "Schritte des Umzugs" }).getByRole("button", { name: "Verbindung zu sevDesk" })).toHaveCount(0);
   // Davor die Sicherung aus der Web-Oberfläche: das Skript bündelt den Client und prüft jede Anfrage (#3629)
   await umzugSchritt(page, "Sicherung aus der Web-Oberfläche");
-  const sicherung = page.getByRole("region", { name: "Ohne REST-API: Sicherung aus der Web-Oberfläche" });
+  const sicherung = page.getByRole("region", { name: "Ohne API-Token: Sicherung aus der Web-Oberfläche" });
   await expect(sicherung.getByRole("button", { name: "Skript kopieren" })).toBeVisible();
   await expect(sicherung.getByRole("note")).toContainText("nie Code, den dir jemand schickt");
   const skript = await page.request.get((await sicherung.getByRole("link", { name: "Skript ansehen" }).getAttribute("href"))!);
@@ -199,12 +199,12 @@ test("sevDesk ohne API: Sicherung aus der Web-Oberfläche in allen Teilen hochla
   await gehe(page, "/einstellungen/umzug?quelle=sevdesk&schritt=zugang");
   await page.getByRole("radio", { name: "Nein", exact: true }).check();
   await umzugSchritt(page, "Sicherung aus der Web-Oberfläche");
-  const card = page.getByRole("region", { name: "Ohne REST-API: Sicherung aus der Web-Oberfläche" });
+  const card = page.getByRole("region", { name: "Ohne API-Token: Sicherung aus der Web-Oberfläche" });
   const teile = await sevdeskSicherungTeile();
   expect(teile.length).toBeGreaterThan(1);
   await card.getByLabel("Teile der Sicherung").setInputFiles(teile.map((t) => ({ name: t.name, mimeType: "application/zip", buffer: Buffer.from(t.bytes) })));
   await card.getByRole("button", { name: "Hochladen und übernehmen" }).click();
   await expect(card.getByRole("status")).toContainText(`Alle ${teile.length} Teile sind übernommen`, { timeout: 60_000 });
-  await expect(page.getByRole("region", { name: "Kontakte, Rechnungen und Belege abrufen" })).toContainText("Fertig am");
+  await expect(page.getByRole("region", { name: "Stand der Übernahme" })).toContainText("Fertig am");
   expect(pageErrors).toEqual([]);
 });

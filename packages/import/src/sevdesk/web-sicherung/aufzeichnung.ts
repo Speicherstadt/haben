@@ -1,5 +1,5 @@
 import { RETRY_STATUSES } from "../../retry.ts";
-import { antwortAlsResponse, OHNE_INHALT, type SevWebAntwort, sevWebSchluessel } from "./format.ts";
+import { antwortAlsResponse, auftragNachPdf, OHNE_INHALT, type SevWebAntwort, sevWebSchluessel } from "./format.ts";
 import { pruefeSevdeskAnfrage, SevdeskAnfrageAbgelehnt } from "./pruefung.ts";
 
 /*
@@ -35,6 +35,7 @@ export function aufzeichnenderFetch(options: {
   baseUrl: string;
 }): { fetch: typeof fetch; zustand: AufzeichnungsZustand } {
   const zustand: AufzeichnungsZustand = { abgelaufen: false, abgelehnt: null, ausNetz: 0, ausSpeicher: 0 };
+  const nachPdf = auftragNachPdf();
   const abgelaufen = () => new Response(JSON.stringify({ status: 401, message: "Sitzung abgelaufen" }), { status: 401 });
   const pruefen = (method: string, url: URL) => {
     try {
@@ -51,7 +52,7 @@ export function aufzeichnenderFetch(options: {
     if (zustand.abgelaufen) return abgelaufen();
     // Der Dateispeicher des DATEV-Exports: durchreichen, nicht in die Sicherung
     if (!mitAnmeldung) return options.fetch(url, { method, signal: init.signal, redirect: init.redirect, credentials: "omit" });
-    const schluessel = sevWebSchluessel(method, url, options.baseUrl);
+    const schluessel = nachPdf(sevWebSchluessel(method, url, options.baseUrl));
     const fluechtig = FLUECHTIG.test(schluessel);
     const gespeichert = fluechtig ? undefined : await options.speicher.lesen(schluessel);
     if (gespeichert) {

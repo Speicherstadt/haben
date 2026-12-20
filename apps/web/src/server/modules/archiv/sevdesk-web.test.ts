@@ -204,6 +204,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Sicherung aus der Web-Oberfläche wi
   let sql: postgres.Sql;
   let sevdesk: typeof import("./sevdesk.ts");
   let web: typeof import("./sevdesk-web.ts");
+  let sicherung: { name: string; bytes: Uint8Array }[] = [];
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -296,5 +297,23 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Sicherung aus der Web-Oberfläche wi
     expect(webLauf!.progress.failed).toEqual([]);
     expect(await bestand(sql, tabellen)).toEqual(api);
     expect(apiAufrufe.size).toBeGreaterThan(20);
+    sicherung = teile;
+  }, 60_000);
+
+  it("holt in einem Folgelauf einzelne offene Belege aus derselben Sicherung nach", async () => {
+    expect(sicherung.length).toBeGreaterThan(0);
+    // Wie nach einem fehlgeschlagenen Beleg: eine der zwölf Rechnungen ist nicht übernommen, die übrigen schon. Haben fragt
+    // dann nicht je Beleg, sondern wie das Skript im Massenabruf, sonst fehlt die Antwort in der Sicherung
+    const [rechnung] = await sql<{ id: string }[]>`select lexoffice_id as id from lexoffice_vouchers where lexoffice_id like 'invoice/%' order by 1 limit 1`;
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from lexoffice_vouchers where lexoffice_id = ${rechnung!.id}`;
+    });
+    await web.startSevdeskWebImport("test-user", sicherung, { wait: true });
+    const [lauf] = await sql`select status, progress from lexoffice_imports order by started_at desc limit 1`;
+    expect(lauf!.status).toBe("fertig");
+    expect(lauf!.progress.failed).toEqual([]);
+    const [wieder] = await sql`select count(*)::int as n from lexoffice_vouchers where lexoffice_id = ${rechnung!.id}`;
+    expect(wieder!.n).toBe(1);
   }, 60_000);
 });

@@ -1,5 +1,5 @@
 import { kalenderjahr } from "@haben/core/wirtschaftsjahr";
-import { isSevOrderImportable } from "../auftrag.ts";
+import { isSevOrderImportable, SEV_AUFTRAG_PDF_VERSIONEN } from "../auftrag.ts";
 import type { SevdeskClient } from "../client.ts";
 import { sevFileExpectation } from "../dateistand.ts";
 import { isStatus } from "../error.ts";
@@ -83,7 +83,7 @@ export async function sevdeskSicherungsplan(
   await belege(client, gelistet, version, schritt, melde);
   await nurArchiv(client, schritt, melde);
   await vorlagen(client, gelistet, schritt, melde);
-  melde("Zahlungen, Bankumsätze und Anlagen …");
+  melde("Zahlungen und Bankumsätze …");
   await schritt("Zahlungen", async () => {
     await alle(client.checkAccountTransactionLogs());
     await alle(client.checkAccounts());
@@ -93,7 +93,6 @@ export async function sevdeskSicherungsplan(
     await alle(client.checkAccountTransactions());
     for (const konto of konten) await schritt(`Kontostand ${konto.name ?? konto.id}`, () => client.balanceAtDate(String(konto.id), stichtag));
   });
-  await schritt("Anlagen", () => alle(client.assets()));
 
   const jahre = new Set<number>();
   for (const g of gelistet) {
@@ -124,6 +123,7 @@ async function liste(client: SevdeskClient, schritt: Schritt): Promise<Gelistet[
 async function belege(client: SevdeskClient, gelistet: Gelistet[], version: string, schritt: Schritt, melde: (text: string) => void) {
   const positionen = sevPositionenQuelle(client, gelistet as { kind: SevPositionenArt }[], gelistet as { kind: SevPositionenArt }[]);
   const konten = new Set<string>();
+  const auftragsPdf = { gestoppt: false };
   for (const [n, g] of gelistet.entries()) {
     if (n % 50 === 0) melde(`Beleg ${n + 1} von ${gelistet.length} …`);
     await schritt(`${g.kind}/${g.id}`, async () => {
@@ -143,9 +143,14 @@ async function belege(client: SevdeskClient, gelistet: Gelistet[], version: stri
         if (erwartet.kind === "verweis") await client.document(erwartet.documentId);
       } else {
         await client.orderRelatedObjects(g.id);
-        // Wie createOrderPdfImporter: Stand vor und nach dem PDF; beide Male dieselbe Antwort aus der Sicherung
-        await client.order(g.id);
+        // Wie createOrderPdfImporter: PDF nur in geprüfter Version, Stand vor und nach dem PDF (auftragNachPdf); nach
+        // einer Änderung durch den Abruf kein weiteres Auftrags-PDF
+        const vorher = await client.order(g.id);
+        if (!SEV_AUFTRAG_PDF_VERSIONEN.has(version) || auftragsPdf.gestoppt) return;
         await client.orderPdf(g.id);
+        if (JSON.stringify(await client.order(g.id)) === JSON.stringify(vorher)) return;
+        auftragsPdf.gestoppt = true;
+        melde(`Auftrag ${g.id} hat sich beim Abruf des PDFs geändert. Weitere Auftrags-PDFs holt das Skript nicht; Haben nennt sie.`);
       }
       // Buchungskonten der Positionen in Version 1.0 (sevdeskPositionAccount): ohne accountDatev zählt accountingType
       if (version !== "2.0" && g.kind !== "order")

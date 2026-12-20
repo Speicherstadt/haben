@@ -266,14 +266,14 @@ Die Bestätigung speichert Name, Uhrzeit und Notiz und lässt sich mit Grund zur
 
 ## Skripte im Browser
 
-Wo die Schnittstelle Daten nicht hergibt, holt ein Skript aus deiner Haben-Instanz sie in deinem angemeldeten Browser: die Sicherung aus [Lexware Office](lexoffice.md#sicherung-aus-der-web-oberfläche) und [sevDesk](sevdesk.md#sicherung-aus-der-web-oberfläche) sowie [Belege](fastbill.md#belege-die-fastbill-nur-im-browser-herausgibt) und [Buchungsstapel](fastbill.md#buchungsstapel-per-skript) aus FastBill. Du kopierst es in Haben mit **Skript kopieren**, fügst es in der Konsole der Entwicklerwerkzeuge (F12) ein und lädst die heruntergeladenen Dateien in Haben hoch. Es ändert beim Anbieter nichts und schickt nichts an Haben; bei sevDesk legt es nur die DATEV-Exporte als Auftrag an, ohne festzuschreiben.
+Wo die Schnittstelle Daten nicht hergibt, holt ein Skript aus deiner Haben-Instanz sie in deinem angemeldeten Browser: die Sicherung aus [Lexware Office](lexoffice.md#sicherung-aus-der-web-oberfläche) und [sevDesk](sevdesk.md#sicherung-aus-der-web-oberfläche) sowie [Belege](fastbill.md#belege-die-fastbill-nur-im-browser-herausgibt) und [Buchungsstapel](fastbill.md#buchungsstapel-per-skript) aus FastBill. Du kopierst es in Haben mit **Skript kopieren**, fügst es in der Konsole der Entwicklerwerkzeuge (F12) ein und lädst die heruntergeladenen Dateien in Haben hoch. Es schickt nichts an Haben und ändert beim Anbieter nichts, außer dem [Auftrag für den DATEV-Export bei sevDesk](sevdesk.md#sicherung-aus-der-web-oberfläche).
 
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
 ### Darf ich das?
 
-Wir halten das für zulässig, können es aber nicht zusichern; das ist keine Rechtsberatung. Das Skript ist dafür gedacht, deine eigenen Daten zum Umzug mitzunehmen, nicht für den laufenden Betrieb. Du holst sie mit deiner eigenen Anmeldung, das Skript umgeht keinen Schutz und ändert nichts. Dafür sprechen:
+Wir halten das für zulässig, können es aber nicht zusichern; das ist keine Rechtsberatung. Das Skript ist dafür gedacht, deine eigenen Daten zum Umzug mitzunehmen, nicht für den laufenden Betrieb. Du holst sie mit deiner eigenen Anmeldung, das Skript umgeht keinen Schutz und ändert nichts an deinen Daten. Dafür sprechen:
 
 - **EU Data Act** ([Verordnung (EU) 2023/2854](https://eur-lex.europa.eu/eli/reg/2023/2854/oj), Art. 23 ff., seit 12. September 2025): Anbieter von Cloud- und Software-Diensten dürfen den Wechsel zu einem anderen Dienst und die Mitnahme deiner Daten nicht behindern.
 - **Datenübertragbarkeit** ([Art. 20 DSGVO](https://eur-lex.europa.eu/eli/reg/2016/679/oj)), soweit die Daten dich als Person betreffen, etwa als Einzelunternehmer.

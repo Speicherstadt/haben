@@ -11,6 +11,8 @@
 
 export const SEV_WEB_FORMAT = "haben-sevdesk-web";
 export const SEV_WEB_VERSION = 1;
+/** So viele Teile nimmt Haben auf einmal an (Upload, functions/web-sicherung.ts); das Skript teilt nie in mehr */
+export const SEV_WEB_TEILE_HOECHSTENS = 20;
 
 /** Eine Antwort von sevDesk, wie sie in der Sicherung steht */
 export interface SevWebAntwort {
@@ -66,4 +68,19 @@ export function antwortAlsResponse(a: SevWebAntwort): Response {
   if (a.contentType) headers.set("content-type", a.contentType);
   if (a.contentDisposition) headers.set("content-disposition", a.contentDisposition);
   return new Response(OHNE_INHALT.has(a.status) ? null : (a.body as Uint8Array<ArrayBuffer>), { status: a.status, headers });
+}
+
+/**
+ * Schlüssel des Auftrags nach seinem PDF: createOrderPdfImporter fragt den Auftrag vor und nach GET /Order/{id}/getPdf ab,
+ * um eine Änderung durch den Abruf zu erkennen. Unter demselben Schlüssel bekäme die Wiedergabe beide Male den Stand von
+ * vorher. Aufzeichnung und Wiedergabe führen deshalb je Lauf mit, welche PDFs schon angefragt sind.
+ */
+export function auftragNachPdf(): (schluessel: string) => string {
+  const mitPdf = new Set<string>();
+  return (schluessel) => {
+    const pdf = /^GET \/Order\/([^/?]+)\/getPdf(\?|$)/.exec(schluessel);
+    if (pdf) mitPdf.add(pdf[1]!);
+    const auftrag = /^GET \/Order\/([^/?]+)$/.exec(schluessel);
+    return auftrag && mitPdf.has(auftrag[1]!) ? `${schluessel} nach PDF` : schluessel;
+  };
 }

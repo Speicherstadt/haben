@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { EntpackGrenzeError, entpackBudget, unzipBegrenzt } from "../../entpack-grenze.ts";
-import { antwortAlsResponse, SEV_WEB_FORMAT, SEV_WEB_VERSION, type SevWebAntwort, sevWebSchluessel } from "./format.ts";
+import {
+  antwortAlsResponse,
+  auftragNachPdf,
+  SEV_WEB_FORMAT,
+  SEV_WEB_TEILE_HOECHSTENS,
+  SEV_WEB_VERSION,
+  type SevWebAntwort,
+  sevWebSchluessel,
+} from "./format.ts";
 
 /*
  * Haben liest die Teile einer Sicherung aus der Web-Oberfläche von sevDesk (#3629) und spielt die Antworten über
@@ -11,15 +19,17 @@ import { antwortAlsResponse, SEV_WEB_FORMAT, SEV_WEB_VERSION, type SevWebAntwort
 
 export class SevdeskWebSicherungError extends Error {}
 
-const manifestSchema = z.looseObject({
-  format: z.string(),
-  version: z.number().int(),
-  sicherung: z.string().min(1),
-  teil: z.number().int().min(1),
-  teile: z.number().int().min(1),
-  erstellt: z.string(),
-  stichtag: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
+const manifestSchema = z
+  .looseObject({
+    format: z.string(),
+    version: z.number().int(),
+    sicherung: z.string().min(1),
+    teil: z.number().int().min(1),
+    teile: z.number().int().min(1).max(SEV_WEB_TEILE_HOECHSTENS),
+    erstellt: z.string(),
+    stichtag: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  })
+  .refine((m) => m.teil <= m.teile);
 
 const eintragSchema = z.object({
   schluessel: z.string().min(1),
@@ -97,9 +107,10 @@ export function leseSevdeskSicherung(parts: { name: string; bytes: Uint8Array }[
 /** fetch für den SevdeskClient aus einer Sicherung; `fehlend` sammelt die Schlüssel, die nicht darin stehen */
 export function wiedergabeFetch(sicherung: Pick<SevWebSicherung, "antworten">, baseUrl: string): { fetch: typeof fetch; fehlend: string[] } {
   const fehlend: string[] = [];
+  const nachPdf = auftragNachPdf();
   const wiedergabe = async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = input instanceof Request ? input.url : String(input);
-    const schluessel = sevWebSchluessel(init.method ?? "GET", url, baseUrl);
+    const schluessel = nachPdf(sevWebSchluessel(init.method ?? "GET", url, baseUrl));
     const antwort = sicherung.antworten.get(schluessel);
     if (antwort) return antwortAlsResponse(antwort);
     fehlend.push(schluessel);

@@ -38,3 +38,18 @@ export function pruefeSevdeskAnfrage(method: string, url: URL, origin: string): 
   if (m === "POST" && url.pathname === DATEV_AUFTRAG_PFAD && url.searchParams.getAll("enshrineDocuments").join() === "false") return { mitAnmeldung: true };
   throw new SevdeskAnfrageAbgelehnt(`${m} ${url.pathname} ist nicht erlaubt: Das Skript liest nur.`);
 }
+
+/**
+ * Darf der Browser den DATEV-Export über den Link selbst laden, nachdem fetch gescheitert ist? Nur, wenn fetch am Netz
+ * scheiterte (TypeError: der Dateispeicher erlaubt kein fetch von dieser Seite) und der Link auf den Dateispeicher zeigt.
+ * Lehnt die Prüfung in downloadDatevExport den Link ab (Host, http, Größe), lädt das Skript ihn nie.
+ */
+export function datevLinkImBrowser(error: unknown, link: string): boolean {
+  if (!(error instanceof TypeError)) return false;
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" && S3_HOST.test(url.hostname);
+  } catch {
+    return false;
+  }
+}

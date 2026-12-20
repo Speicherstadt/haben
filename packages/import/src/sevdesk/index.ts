@@ -80,7 +80,7 @@ export {
 export { sevAccountCategory, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "./kategorie.ts";
 export { mapSevBankumsaetze, sevBankKontoArt, SEV_UMSATZ_STATUS, type SevBankKontoArt, type SevBankumsatz } from "./bankumsaetze.ts";
 export { mapSevPersonenkonten, type SevAccountingContact, type SevPersonenkonto, type SevPersonenkontoOhneKontakt } from "./personenkonten.ts";
-export { isSevOrderImportable, SEV_ORDER_TYPES } from "./auftrag.ts";
+export { isSevOrderImportable, SEV_AUFTRAG_PDF_VERSIONEN, SEV_ORDER_TYPES } from "./auftrag.ts";
 export { sevPositionenQuelle, type SevPositionenArt, type SevPositionenQuelle } from "./positionen-quelle.ts";
 export { SEV_WEB_FORMAT, SEV_WEB_VERSION, type SevWebAntwort, sevWebSchluessel } from "./web-sicherung/format.ts";
 export { aufzeichnenderFetch, speicherImArbeitsspeicher, type SevWebSpeicher } from "./web-sicherung/aufzeichnung.ts";

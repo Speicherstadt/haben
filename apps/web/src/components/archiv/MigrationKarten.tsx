@@ -151,7 +151,7 @@ function lexofficeSchritte(data: MigrationData, weg: ApiWeg | null, onWeg: (weg:
         node: (
           <>
             <WebBackup />
-            {lastImport && abruf}
+            {lastImport && <ImportCard key={lastImport.id} source="lexoffice" connected={false} initial={lastImport} sicherung />}
           </>
         ),
       },
@@ -161,7 +161,7 @@ function lexofficeSchritte(data: MigrationData, weg: ApiWeg | null, onWeg: (weg:
 
 /**
  * sevDesk hat zwei Wege (docs/sevdesk.md): mit API-Token Abruf, DATEV-Export über die API und Anlagen; ohne die
- * Sicherung aus der Web-Oberfläche (Skript, #3629) und den DATEV-Export als ZIP. Neutral gefragt, ohne Tarif; „weiß ich
+ * Sicherung aus der Web-Oberfläche (Skript, #3629) und den DATEV-Export als ZIP. Neutral gefragt, der Tarif steht nur im Hinweis; „weiß ich
  * nicht“ führt zur API, weil sie mehr bringt und Schritt 1 sagt, wo der Token steht. Mit Token oder Abruf über die API
  * steht die Antwort fest, mit Sicherung oder übernommenem Export „ohne“.
  */
@@ -215,7 +215,7 @@ function sevdeskSchritte(data: MigrationData, weg: ApiWeg | null, onWeg: (weg: A
         node: (
           <>
             <WebBackup quelle="sevdesk" />
-            {sevdeskImport && <ImportCard key={sevdeskImport.id} source="sevdesk" connected={false} initial={sevdeskImport} />}
+            {sevdeskImport && <ImportCard key={sevdeskImport.id} source="sevdesk" connected={false} initial={sevdeskImport} sicherung />}
           </>
         ),
       },

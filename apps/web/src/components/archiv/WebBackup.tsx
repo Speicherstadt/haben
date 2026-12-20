@@ -26,7 +26,8 @@ const ANBIETER = {
     /** sevDesk: alle Teile zusammen, eine Antwort kann in jedem Teil stehen */
     einzeln: false,
     text: "Ein Skript holt deine Daten über die Web-Oberfläche, mit deiner Anmeldung in sevDesk: dieselben wie der Abruf mit API-Token, mit Positionen, Dateien, Zahlungen und Bankumsätzen, danach je Jahr den DATEV-Export. Es liest nur und lädt ZIP-Dateien herunter (je bis etwa 50 MB).",
-    anmelden: "In my.sevdesk.de anmelden und die Entwicklerwerkzeuge öffnen (F12), dort die Konsole. Die Seite „Mein Steuerberater“ dabei nicht öffnen.",
+    anmelden:
+      "In my.sevdesk.de anmelden und die Entwicklerwerkzeuge öffnen (F12), dort die Konsole. Die Seite „Mein Steuerberater“ dabei nicht öffnen: Sie bucht beim Laden fehlgeschlagene Buchungen nach.",
     fertig:
       "Meldet sevDesk nach etwa einer Stunde die Anmeldung ab, hält das Skript an: Seite neu laden, Skript wieder einfügen, es setzt fort. Wenn die Konsole „Fertig“ meldet, alle Teile der Sicherung zusammen hier hochladen.",
     weiter: "Die DATEV-Exporte (sevdesk-datev-<Jahr>.zip) lädst du im nächsten Schritt hoch.",
@@ -110,7 +111,7 @@ export function WebBackup({ quelle = "lexoffice" }: { quelle?: keyof typeof ANBI
   return (
     <section className="card stack" aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`} style={{ margin: 0 }}>
-        {quelle === "sevdesk" ? "Ohne REST-API" : "Ohne Public API"}: Sicherung aus der Web-Oberfläche
+        {quelle === "sevdesk" ? "Ohne API-Token" : "Ohne Public API"}: Sicherung aus der Web-Oberfläche
       </h2>
       <p className="small muted" style={{ margin: 0 }}>
         {anbieter.text}
@@ -133,7 +134,9 @@ export function WebBackup({ quelle = "lexoffice" }: { quelle?: keyof typeof ANBI
         </NewTabLink>
       </div>
       <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)} style={{ gap: 12 }}>
-        <Field label="Teile der Sicherung (ZIP)">{(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}</Field>
+        <Field label="Teile der Sicherung (ZIP)">
+          {(control) => <FilePicker {...control} inputRef={fileInput} multiple required accept=".zip,application/zip" />}
+        </Field>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? "Übernehme …" : "Hochladen und übernehmen"}

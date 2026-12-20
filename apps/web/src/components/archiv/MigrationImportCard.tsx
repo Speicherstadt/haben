@@ -36,10 +36,13 @@ export function ImportCard({
   connected,
   initial,
   onRunning,
+  sicherung = false,
 }: {
   source: ConnectedSource | "accountable";
   connected: boolean;
   initial: ImportRow | null;
+  /** Stand einer Übernahme aus der Sicherung der Web-Oberfläche: kein eigener Start, neu startet ein Upload darüber */
+  sicherung?: boolean;
   /** Meldet, ob gerade ein Abruf läuft, etwa damit die offenen Zeiten so lange warten */
   onRunning?: (running: boolean) => void;
 }) {
@@ -114,15 +117,23 @@ export function ImportCard({
   const accountable = source === "accountable";
   return (
     <section className={`card stack${done ? " step-done" : ""}`} aria-labelledby="import-heading">
-      <div className="step-head">
-        <span className="step-num">{done ? <Icon name="check" /> : "2"}</span>
+      {sicherung ? (
         <h2 id="import-heading" style={{ margin: 0 }}>
-          {accountable ? "Accountable-Export übernehmen" : "Kontakte, Rechnungen und Belege abrufen"}
+          Stand der Übernahme
         </h2>
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        {config.importHelp}
-      </p>
+      ) : (
+        <div className="step-head">
+          <span className="step-num">{done ? <Icon name="check" /> : "2"}</span>
+          <h2 id="import-heading" style={{ margin: 0 }}>
+            {accountable ? "Accountable-Export übernehmen" : "Kontakte, Rechnungen und Belege abrufen"}
+          </h2>
+        </div>
+      )}
+      {!sicherung && (
+        <p className="small muted" style={{ margin: 0 }}>
+          {config.importHelp}
+        </p>
+      )}
       {accountable && !running && (
         <form noValidate className="stack" onSubmit={nachPruefung(onUpload)} style={{ gap: 12 }}>
           <Field label="Exportdatei (ZIP)">{(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}</Field>
@@ -155,7 +166,7 @@ export function ImportCard({
             Abbrechen
           </button>
         </div>
-      ) : source === "papierkram" ? (
+      ) : sicherung ? null : source === "papierkram" ? (
         <PapierkramStartForm run={run} disabled={!connected || action.busy} start={(jahr) => void onStart("papierkram", jahr)} />
       ) : (
         source !== "accountable" && (

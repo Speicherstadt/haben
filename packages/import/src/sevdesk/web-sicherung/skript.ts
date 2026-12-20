@@ -3,12 +3,14 @@ import { SevdeskClient } from "../client.ts";
 import { isStatus } from "../error.ts";
 import { type AufzeichnungsZustand, aufzeichnenderFetch, type SevWebSpeicher } from "./aufzeichnung.ts";
 import type { SevWebAntwort } from "./format.ts";
+import { laufFortsetzen, type SevWebLauf, sevWebKonto } from "./lauf.ts";
 import { sevdeskSicherungsplan } from "./plan.ts";
-import { teilBauen, teileEinteilen } from "./teile.ts";
+import { datevLinkImBrowser, pruefeSevdeskAnfrage } from "./pruefung.ts";
+import { teilBauen, teileFuerHaben } from "./teile.ts";
 
 /*
- * Einstieg des Sicherungsskripts für sevDesk (#3629). scripts/sevdesk-sicherung/bauen.ts bündelt diese Datei mit dem
- * SevdeskClient nach apps/web/public/sevdesk-sicherung.js; die Anleitung steht oben in jener Datei und in docs/sevdesk.md.
+ * Einstieg des Sicherungsskripts für sevDesk (#3629). Der Build von apps/web bündelt diese Datei mit dem SevdeskClient
+ * zu /sevdesk-sicherung.js (festeSkripte in apps/web/vite.config.ts); die Anleitung steht dort und in docs/sevdesk.md.
  *
  * Ablauf: Der Plan ruft über den Client alles ab, was der Umzug braucht. Jede Antwort landet in IndexedDB der Seite
  * my.sevdesk.de. Läuft die Sitzung ab (401), hält das Skript an; nach dem Neuladen setzt es mit demselben Speicher fort
@@ -16,21 +18,7 @@ import { teilBauen, teileEinteilen } from "./teile.ts";
  */
 
 const DB_NAME = "haben-sevdesk-sicherung";
-/** Ein unfertiger Lauf gilt so lange; danach beginnt das Skript neu (Antworten wären veraltet) */
-const LAUF_GILT_MS = 24 * 60 * 60 * 1000;
 const PAUSE_MS = 100;
-
-interface Lauf {
-  id: string;
-  erstellt: string;
-  stichtag: string;
-  /** Teile schon heruntergeladen */
-  teile: boolean;
-  /** Jahre mit Belegen, für die DATEV-Exporte; gesetzt nach den Teilen */
-  jahre: number[];
-  /** Jahre, deren DATEV-Export schon heruntergeladen ist */
-  datev: number[];
-}
 
 const log = (...args: unknown[]) => console.log("[Haben-Sicherung]", ...args);
 
@@ -60,21 +48,32 @@ function speicher(db: IDBDatabase): SevWebSpeicher {
 
 const berlinTag = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d);
 
-/** Fortsetzen, wenn ein unfertiger Lauf jünger als ein Tag ist; sonst neu beginnen und den Speicher leeren */
-async function laufHolen(db: IDBDatabase): Promise<{ lauf: Lauf; fortgesetzt: boolean }> {
-  const alt = (await anfrage(db.transaction("lauf").objectStore("lauf").get("lauf"))) as (Lauf & { fertig?: boolean }) | undefined;
-  if (alt && !alt.fertig && Date.now() - Date.parse(alt.erstellt) < LAUF_GILT_MS) return { lauf: alt, fortgesetzt: true };
+/** Kennung des angemeldeten sevDesk-Kontos, immer frisch vom Netz (nie aus dem Speicher); null bei abgelaufener Sitzung */
+async function kontoKennung(): Promise<string | null> {
+  const url = new URL("/api/v1/SevClient", location.origin);
+  pruefeSevdeskAnfrage("GET", url, location.origin);
+  const res = await window.fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+  if (res.status === 401) return null;
+  const konto = res.ok ? sevWebKonto(await res.json()) : null;
+  if (!konto) throw new Error(`sevDesk nennt das angemeldete Konto nicht (GET /SevClient: ${res.status}).`);
+  return konto;
+}
+
+/** Fortsetzen, wenn ein unfertiger Lauf desselben Kontos jünger als ein Tag ist; sonst neu beginnen und den Speicher leeren */
+async function laufHolen(db: IDBDatabase, konto: string): Promise<{ lauf: SevWebLauf; fortgesetzt: boolean }> {
+  const alt = (await anfrage(db.transaction("lauf").objectStore("lauf").get("lauf"))) as Partial<SevWebLauf> | undefined;
+  if (laufFortsetzen(alt, konto, Date.now())) return { lauf: alt, fortgesetzt: true };
+  if (alt && !alt.fertig && alt.konto !== konto) log("Der angefangene Lauf gehört zu einem anderen sevDesk-Konto; beginne neu.");
   const tx = db.transaction(["antworten", "lauf"], "readwrite");
   tx.objectStore("antworten").clear();
   const jetzt = new Date();
-  const lauf: Lauf = { id: crypto.randomUUID(), erstellt: jetzt.toISOString(), stichtag: berlinTag(jetzt), teile: false, jahre: [], datev: [] };
+  const lauf: SevWebLauf = { id: crypto.randomUUID(), erstellt: jetzt.toISOString(), stichtag: berlinTag(jetzt), konto, teile: false, jahre: [], datev: [] };
   tx.objectStore("lauf").put(lauf, "lauf");
   await anfrage(tx.objectStore("lauf").get("lauf"));
   return { lauf, fortgesetzt: false };
 }
 
-const laufSpeichern = (db: IDBDatabase, lauf: Lauf & { fertig?: boolean }) =>
-  anfrage(db.transaction("lauf", "readwrite").objectStore("lauf").put(lauf, "lauf"));
+const laufSpeichern = (db: IDBDatabase, lauf: SevWebLauf) => anfrage(db.transaction("lauf", "readwrite").objectStore("lauf").put(lauf, "lauf"));
 
 function herunterladen(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -88,7 +87,7 @@ function herunterladen(blob: Blob, name: string) {
 }
 
 /** Teilt nach Größe ein (erster Durchgang über den Speicher), baut dann jeden Teil einzeln und lädt ihn herunter */
-async function teileHerunterladen(db: IDBDatabase, lauf: Lauf) {
+async function teileHerunterladen(db: IDBDatabase, lauf: SevWebLauf) {
   const groessen: [string, number][] = [];
   await new Promise<void>((resolve, reject) => {
     const req = db.transaction("antworten").objectStore("antworten").openCursor();
@@ -100,7 +99,7 @@ async function teileHerunterladen(db: IDBDatabase, lauf: Lauf) {
       cursor.continue();
     };
   });
-  const teile = teileEinteilen(groessen);
+  const teile = teileFuerHaben(groessen);
   const lesen = speicher(db).lesen;
   for (const [n, schluessel] of teile.entries()) {
     const antworten: [string, SevWebAntwort][] = [];
@@ -132,16 +131,18 @@ async function datevExport(client: SevdeskClient, jahr: number) {
   const name = `sevdesk-datev-${jahr}.zip`;
   try {
     herunterladen(new Blob([(await client.datevExportDownload(info.link)) as Uint8Array<ArrayBuffer>], { type: "application/zip" }), name);
-  } catch {
-    // Erlaubt der Dateispeicher kein fetch von dieser Seite, lädt der Browser die Datei über den Link selbst
+    log(`DATEV-Export ${jahr} heruntergeladen (${name}).`);
+  } catch (error) {
+    if (!datevLinkImBrowser(error, info.link)) throw error;
+    // Erlaubt der Dateispeicher kein fetch von dieser Seite, lädt der Browser die Datei über den geprüften Link selbst
     const link = document.createElement("a");
     link.href = info.link;
     link.rel = "noopener";
     document.body.appendChild(link);
     link.click();
     link.remove();
+    log(`DATEV-Export ${jahr}: Download im Browser angestoßen (${info.filename ?? name}).`);
   }
-  log(`DATEV-Export ${jahr} heruntergeladen (${info.filename ?? name}).`);
 }
 
 function abgelaufenMelden(zustand: AufzeichnungsZustand) {
@@ -157,8 +158,10 @@ function abgelaufenMelden(zustand: AufzeichnungsZustand) {
 
 export async function sicherungStarten(): Promise<void> {
   if (location.hostname !== "my.sevdesk.de") throw new Error("Bitte in my.sevdesk.de ausführen, angemeldet, in der Konsole der Entwicklerwerkzeuge.");
+  const konto = await kontoKennung();
+  if (!konto) return abgelaufenMelden({ abgelaufen: true, abgelehnt: null, ausNetz: 0, ausSpeicher: 0 });
   const db = await oeffnen();
-  const { lauf, fortgesetzt } = await laufHolen(db);
+  const { lauf, fortgesetzt } = await laufHolen(db, konto);
   log(fortgesetzt ? `Setze die Sicherung vom ${lauf.erstellt.slice(0, 16).replace("T", " ")} fort …` : "Neue Sicherung …");
   const baseUrl = `${location.origin}/api/v1`;
   const { fetch: aufzeichnend, zustand } = aufzeichnenderFetch({ fetch: window.fetch.bind(window), speicher: speicher(db), origin: location.origin, baseUrl });
@@ -185,7 +188,9 @@ export async function sicherungStarten(): Promise<void> {
       }
     }
     await laufSpeichern(db, { ...lauf, fertig: true });
-    log("Fertig. Lade in Haben unter Archiv › Umzug › sevDesk alle Teile der Sicherung hoch, danach die DATEV-Exporte im Schritt „DATEV-Export übernehmen“.");
+    log(
+      "Fertig. Lade in Haben unter Einstellungen › Import › sevDesk alle Teile der Sicherung hoch, danach die DATEV-Exporte im Schritt „DATEV-Export übernehmen“.",
+    );
   } catch (error) {
     if (zustand.abgelaufen || zustand.abgelehnt || isStatus(error, 401)) return abgelaufenMelden(zustand);
     throw error;

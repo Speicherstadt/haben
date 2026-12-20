@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SevdeskClient } from "../client.ts";
 import { aufzeichnenderFetch, speicherImArbeitsspeicher } from "./aufzeichnung.ts";
-import { pruefeSevdeskAnfrage, SevdeskAnfrageAbgelehnt } from "./pruefung.ts";
+import { datevLinkImBrowser, pruefeSevdeskAnfrage, SevdeskAnfrageAbgelehnt } from "./pruefung.ts";
 
 /* #3629: Das Sicherungsskript liest nur; einziger POST ist der DATEV-Auftrag mit enshrineDocuments=false. */
 
@@ -60,5 +60,18 @@ describe("DATEV-Auftrag aus dem Skript", () => {
     expect(new URL(u).searchParams.getAll("enshrineDocuments")).toEqual(["false"]);
     expect(init.credentials).toBe("same-origin");
     expect(new Headers(init.headers).has("authorization")).toBe(false);
+  });
+});
+
+describe("DATEV-Export über den Link im Browser", () => {
+  const S3 = "https://sevdesk-exports.s3.eu-central-1.amazonaws.com/datev.zip?X-Amz-Signature=abc";
+
+  it("nur nach einem Netzfehler von fetch und nur zum Dateispeicher", () => {
+    expect(datevLinkImBrowser(new TypeError("Failed to fetch"), S3)).toBe(true);
+    // Die Prüfung in downloadDatevExport hat abgelehnt (fremder Host, http, Größe): nie über den Link
+    expect(datevLinkImBrowser(new Error("Der Link zum DATEV-Export zeigt nicht auf den Dateispeicher von sevDesk."), S3)).toBe(false);
+    expect(datevLinkImBrowser(new TypeError("Failed to fetch"), "https://evil.example/datev.zip")).toBe(false);
+    expect(datevLinkImBrowser(new TypeError("Failed to fetch"), "http://sevdesk-exports.s3.amazonaws.com/datev.zip")).toBe(false);
+    expect(datevLinkImBrowser(new TypeError("Failed to fetch"), "javascript:alert(1)")).toBe(false);
   });
 });
