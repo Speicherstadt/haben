@@ -70,19 +70,41 @@ describe("Papierkram-API (lesender Abruf)", () => {
   });
 
   it("liest das Restkontingent der ersten Antwort und liefert den Wert im endgültigen 429", async () => {
-    const first = response(1, true, [101]);
-    first.headers.set("X-Remaining-Quota", "12");
+    // Gekürzter, anonymisierter Originalmitschnitt der Rechnungsseite aus #416 (Kommentar 6736346706).
+    // Die Header für den Kontingenttest sind nachgebildet.
+    const first = Response.json(
+      {
+        type: "list",
+        page: 1,
+        page_size: 100,
+        total_pages: 3,
+        total_entries: 250,
+        has_more: true,
+        entries: [{ type: "invoice", id: 400002, document_date: "2026-11-23", invoice_no: null, state: "draft", total_gross: 2571.69 }],
+      },
+      { headers: { "X-Remaining-Quota": "12" } },
+    );
     const rateLimit = new Response(null, { status: 429, headers: { "Retry-After": "1", "X-Remaining-Quota": "11" } });
     const quotaLimit = new Response(null, { status: 429, headers: { "X-Remaining-Quota": "0" } });
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(first).mockResolvedValueOnce(rateLimit).mockResolvedValueOnce(quotaLimit);
     const sleep = vi.fn<(ms: number) => Promise<void>>().mockResolvedValue(undefined);
     const onRemainingQuota = vi.fn();
-    const client = createPapierkramClient({ domain, apiKey, fetch, sleep, onRemainingQuota });
+    const client = createPapierkramClient({ domain, apiKey, fetch, sleep, onRemainingQuota, belegeAbJahr: 2026 });
 
-    await expect(collect(client.list("invoices"))).rejects.toMatchObject({ status: 429, remainingQuota: 0 });
+    const invoices = client.list("invoices");
+    expect(await invoices.next()).toEqual({
+      done: false,
+      value: { type: "invoice", id: 400002, document_date: "2026-11-23", invoice_no: null, state: "draft", total_gross: 2571.69 },
+    });
+    await invoices.return(undefined);
+    await expect(client.pdf("invoices", 400003)).rejects.toMatchObject({ status: 429, remainingQuota: 0 });
     expect(onRemainingQuota).toHaveBeenCalledExactlyOnceWith(12);
     expect(sleep).toHaveBeenCalledExactlyOnceWith(1000);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://muster.papierkram.de/api/v1/income/invoices?page=1&page_size=100&document_date_range_start=2026-01-01",
+      "https://muster.papierkram.de/api/v1/income/invoices/400003/pdf",
+      "https://muster.papierkram.de/api/v1/income/invoices/400003/pdf",
+    ]);
   });
 
   it.each([null, "", "-1", "1.5", "9007199254740992"])("ignoriert ungültiges oder fehlendes Restkontingent %s", async (header) => {
