@@ -363,7 +363,7 @@ test("Artikel-API: Token, Anlegen, Suchen und Ändern im Katalog (#297)", async 
   const scopes = form.getByRole("group", { name: "Rechte" });
   async function tokenHeaders(name: string, scope: "artikel:lesen" | "artikel:schreiben") {
     await form.getByLabel("Name").fill(name);
-    await scopes.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+    await scopes.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
     const stufe = scope === "artikel:lesen" ? "Lesen" : "Schreiben";
     await scopes.getByRole("group", { name: "Artikel" }).getByRole("button", { name: stufe }).click();
     await form.getByRole("button", { name: "Token anlegen" }).click();

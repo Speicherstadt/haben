@@ -1111,8 +1111,9 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   const form = page.getByRole("form", { name: "Neues Token" });
   await form.getByLabel("Name").fill("Shop-Automation");
   const rechte = form.getByRole("group", { name: "Rechte" });
-  await expect(rechte.getByRole("checkbox", { name: /haben:lesen/ })).toBeChecked();
-  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  const mcp = rechte.getByRole("group", { name: "KI-Assistent (MCP)" });
+  await expect(mcp.getByRole("button", { name: "Lesen" })).toHaveAttribute("aria-pressed", "true");
+  await mcp.getByRole("button", { name: "Aus" }).click();
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
   await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
   await rechte.getByRole("group", { name: "Belege" }).getByRole("button", { name: "Hochladen" }).click();
@@ -1190,7 +1191,7 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
 
   // Ein Dienst legt zuerst einen Entwurf mit externer Referenz an; erst dann gibt es eine Quelle zur Wahl
   await form.getByLabel("Name").fill("Shop-Entwürfe");
-  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
   await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
@@ -1210,8 +1211,8 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
 
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Festschreiben");
-  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
-  await rechte.getByText("Erweiterte & buchungsrelevante Rechte").click();
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+  await rechte.getByText("Weitere Rechte").click();
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
   await form.getByLabel("Quelle zum Festschreiben").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();

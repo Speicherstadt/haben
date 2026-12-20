@@ -12,18 +12,17 @@ import {
   erweiterteKurzstatus,
   FESTSCHREIBEN_SCOPE,
   GUELTIGKEIT_OPTIONEN,
+  MCP_BEREICH,
   MCP_SCOPE,
   rechteZaehlerText,
   REST_BEREICHE,
-  scopesFuerVorlage,
   setzeBereichStufe,
   setzeScope,
-  VORLAGE_OPTIONEN,
   type RestBereich,
-  type TokenVorlageId,
 } from "./mcp-token-rechte.ts";
 import { Segmented } from "./Segmented.tsx";
 import { Select } from "./Select.tsx";
+import "./mcp-token-anlegen.css";
 
 export interface NeuesTokenEingabe {
   name: string;
@@ -33,13 +32,12 @@ export interface NeuesTokenEingabe {
 }
 
 /**
- * Neues Token: Name, Gültigkeit, Vorlage und nach Bereichen geordnete Rechte (#3585). Das Recht zum Festschreiben gilt nur
- * für eine Quelle, aus der schon Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen.
+ * Neues Token: Name, Gültigkeit und nach Bereichen geordnete Rechte (#3585). Das Recht zum Festschreiben gilt nur für eine
+ * Quelle, aus der schon Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen.
  */
 export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; busy: boolean; onCreate: (eingabe: NeuesTokenEingabe) => Promise<boolean> }) {
   const [name, setName] = useState("");
   const [days, setDays] = useState<"30" | "90" | "365">("90");
-  const [vorlage, setVorlage] = useState<TokenVorlageId>("mcp");
   const [selected, setSelected] = useState<Set<TokenScope>>(() => new Set([MCP_SCOPE]));
   const [finalizeSource, setFinalizeSource] = useState("");
   const [erweitertOffen, setErweitertOffen] = useState(false);
@@ -56,28 +54,16 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
   });
 
   useFokusNachSperre(busy);
-
   const scopesErrorId = useId();
   const scopesError = fieldError("scopes");
-
-  function onVorlageChange(wert: string) {
-    const id = wert as TokenVorlageId;
-    setVorlage(id);
-    const neu = scopesFuerVorlage(id);
-    if (!neu) return;
-    setSelected(neu);
-    if (!neu.has(FESTSCHREIBEN_SCOPE)) setFinalizeSource("");
-  }
 
   function onBereichChange(bereich: RestBereich, stufe: "aus" | TokenScope) {
     if (bereichStufe(selected, bereich) === stufe) return;
     setSelected((aktuell) => setzeBereichStufe(aktuell, bereich, stufe));
-    setVorlage("benutzerdefiniert");
   }
 
   function onScopeToggle(scope: TokenScope, aktiv: boolean) {
     setSelected((aktuell) => setzeScope(aktuell, scope, aktiv));
-    setVorlage("benutzerdefiniert");
     if (scope === FESTSCHREIBEN_SCOPE && !aktiv) setFinalizeSource("");
   }
 
@@ -93,40 +79,26 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
       scopes: [...selected],
       finalizeSource: hatFestschreiben ? finalizeSource : null,
     });
-    if (ok) {
-      setName("");
-      setDays("90");
-      setVorlage("mcp");
-      setSelected(new Set([MCP_SCOPE]));
-      setFinalizeSource("");
-      setErweitertOffen(false);
-    }
+    if (!ok) return;
+    setName("");
+    setDays("90");
+    setSelected(new Set([MCP_SCOPE]));
+    setFinalizeSource("");
+    setErweitertOffen(false);
   }
 
   return (
     <form ref={form} noValidate onSubmit={onSubmit} aria-label="Neues Token">
       <fieldset className="form-grid fieldset-plain" disabled={busy}>
-        <TokenBasisFelder
-          name={name}
-          nameError={fieldError("name")}
-          days={days}
-          vorlage={vorlage}
-          busy={busy}
-          onNameChange={setName}
-          onDaysChange={setDays}
-          onVorlageChange={onVorlageChange}
-        />
-
+        <TokenBasisFelder name={name} nameError={fieldError("name")} days={days} busy={busy} onNameChange={setName} onDaysChange={setDays} />
         <fieldset
           className="token-rechte fieldset-plain"
           aria-invalid={scopesError ? true : undefined}
           aria-describedby={scopesError ? scopesErrorId : undefined}
         >
           <legend className="small token-rechte-legende">Rechte</legend>
-
-          <McpRechtZeile aktiv={selected.has(MCP_SCOPE)} busy={busy} onToggle={(aktiv) => onScopeToggle(MCP_SCOPE, aktiv)} />
+          <McpBereichZeile selected={selected} busy={busy} onChange={onBereichChange} />
           <RestApiMatrix selected={selected} busy={busy} onChange={onBereichChange} />
-
           <ErweiterteRechteAbschnitt
             selected={selected}
             quellen={quellen}
@@ -139,7 +111,6 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
             onFinalizeSourceChange={setFinalizeSource}
           />
         </fieldset>
-
         <div className="token-fuss">
           {scopesError && (
             <p id={scopesErrorId} className="field-error" role="alert">
@@ -162,20 +133,16 @@ function TokenBasisFelder({
   name,
   nameError,
   days,
-  vorlage,
   busy,
   onNameChange,
   onDaysChange,
-  onVorlageChange,
 }: {
   name: string;
   nameError: string | undefined;
   days: "30" | "90" | "365";
-  vorlage: TokenVorlageId;
   busy: boolean;
   onNameChange: (wert: string) => void;
   onDaysChange: (wert: "30" | "90" | "365") => void;
-  onVorlageChange: (wert: string) => void;
 }) {
   return (
     <>
@@ -204,28 +171,36 @@ function TokenBasisFelder({
           />
         )}
       </Field>
-      <Field label="Vorlage" className="token-vorlage">
-        {(control) => <Select {...control} name="vorlage" value={vorlage} onChange={onVorlageChange} options={VORLAGE_OPTIONEN} disabled={busy} />}
-      </Field>
     </>
   );
 }
 
-function McpRechtZeile({ aktiv, busy, onToggle }: { aktiv: boolean; busy: boolean; onToggle: (aktiv: boolean) => void }) {
-  const hintId = useId();
+function McpBereichZeile({
+  selected,
+  busy,
+  onChange,
+}: {
+  selected: ReadonlySet<TokenScope>;
+  busy: boolean;
+  onChange: (bereich: RestBereich, stufe: "aus" | TokenScope) => void;
+}) {
   return (
     <div className="token-rechte-gruppe">
-      <div className="token-rechte-kopf">KI-Assistent (MCP)</div>
-      <div className="checkbox-hinted">
-        <label className="checkbox">
-          <input type="checkbox" checked={aktiv} disabled={busy} aria-describedby={hintId} onChange={(e) => onToggle(e.currentTarget.checked)} />
-          <span>
-            Buchhaltung lesen <span className="mono small muted">{MCP_SCOPE}</span>
-          </span>
-        </label>
-        <span className="field-hint" id={hintId}>
-          Für Claude Code, Claude Desktop oder lokale Modelle. Liest nur — bucht nicht und sendet nichts an ELSTER.
-        </span>
+      <h3 className="token-rechte-kopf">KI-Assistent (MCP)</h3>
+      <div className="token-matrix">
+        <div className="token-matrix-zeile" data-stufen={MCP_BEREICH.stufen.length}>
+          <div className="token-matrix-text">
+            <span className="token-matrix-bereich">{MCP_BEREICH.label}</span>
+            <span className="small muted">Für Claude Code, Claude Desktop oder lokale Modelle – bucht nicht und sendet nichts an ELSTER.</span>
+          </div>
+          <Segmented
+            label="KI-Assistent (MCP)"
+            options={[...MCP_BEREICH.stufen]}
+            value={bereichStufe(selected, MCP_BEREICH)}
+            onChange={(stufe) => onChange(MCP_BEREICH, stufe)}
+            disabled={busy}
+          />
+        </div>
       </div>
     </div>
   );
@@ -242,11 +217,11 @@ function RestApiMatrix({
 }) {
   return (
     <div className="token-rechte-gruppe">
-      <div className="token-rechte-kopf">REST-API nach Bereich</div>
+      <h3 className="token-rechte-kopf">REST-API</h3>
       <p className="small muted token-rechte-hinweis">Schreibrechte schließen das Leserecht ihres Bereichs automatisch mit ein.</p>
       <div className="token-matrix">
         {REST_BEREICHE.map((bereich) => (
-          <div key={bereich.id} className="token-matrix-zeile">
+          <div key={bereich.id} className="token-matrix-zeile" data-stufen={bereich.stufen.length}>
             <span className="token-matrix-bereich">{bereich.label}</span>
             <Segmented
               label={bereich.label}
@@ -287,13 +262,7 @@ function ErweiterteRechteAbschnitt({
   const quellenOptionen = quellen.map((quelle) => ({ value: quelle, label: quelle }));
   return (
     <Accordion inKarte>
-      <EinklappAbschnitt
-        id="mcp-erweiterte-rechte"
-        titel="Erweiterte & buchungsrelevante Rechte"
-        kurz={erweiterteKurzstatus(selected)}
-        offen={offen}
-        onOffen={onOffen}
-      >
+      <EinklappAbschnitt id="mcp-erweiterte-rechte" titel="Weitere Rechte" kurz={erweiterteKurzstatus(selected)} offen={offen} onOffen={onOffen}>
         <div className="token-erweitert-liste">
           {ERWEITERTE_RECHTE.map((recht) => {
             const istFestschreiben = recht.scope === FESTSCHREIBEN_SCOPE;

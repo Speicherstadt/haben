@@ -10,16 +10,15 @@ import {
   bereichStufe,
   erweiterteKurzstatus,
   kurzLabelFuerScope,
+  MCP_BEREICH,
   rechteZaehlerText,
   REST_BEREICHE,
-  scopesFuerVorlage,
   setzeBereichStufe,
   setzeScope,
-  TOKEN_VORLAGEN,
 } from "./mcp-token-rechte.ts";
 import { TokenAnlegen } from "./McpTokenAnlegen.tsx";
 
-describe("McpTokenAnlegen: Rechte-Ordnung und Vorlagen (#3585)", () => {
+describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
   test("jeder Scope aus TOKEN_SCOPES ist genau einmal in der Oberfläche abgebildet", () => {
     const abgebildet = alleAbgebildetenScopes();
     const eindeutig = new Set(abgebildet);
@@ -34,31 +33,19 @@ describe("McpTokenAnlegen: Rechte-Ordnung und Vorlagen (#3585)", () => {
     expect(abgebildet).toHaveLength(TOKEN_SCOPES.length);
   });
 
-  test("Vorlagen setzen bekannte Rechte; Benutzerdefiniert ändert die Auswahl nicht", () => {
-    for (const vorlage of TOKEN_VORLAGEN) {
-      const scopes = scopesFuerVorlage(vorlage.id);
-      if (vorlage.id === "benutzerdefiniert") {
-        expect(scopes).toBeNull();
-        continue;
-      }
-      expect(scopes).not.toBeNull();
-      expect(scopes!.size).toBeGreaterThan(0);
-      for (const scope of scopes!) {
-        expect(TOKEN_SCOPES).toContain(scope);
-      }
-    }
-    expect([...scopesFuerVorlage("mcp")!]).toEqual(["haben:lesen"]);
-    expect([...scopesFuerVorlage("belegarchiv")!]).toEqual(["belege:anlegen"]);
-  });
-
-  test("Matrix-Mapping schaltet Stufen je Bereich ohne doppelte Lese-/Schreibrechte", () => {
+  test("Matrix-Mapping schaltet MCP und REST-Stufen je Bereich ohne doppelte Lese-/Schreibrechte", () => {
     const kontakte = REST_BEREICHE.find((bereich) => bereich.id === "kontakte")!;
     const belege = REST_BEREICHE.find((bereich) => bereich.id === "belege")!;
 
-    const leer = new Set<TokenScope>(["haben:lesen"]);
-    expect(bereichStufe(leer, kontakte)).toBe("aus");
+    const standard = new Set<TokenScope>(["haben:lesen"]);
+    expect(bereichStufe(standard, MCP_BEREICH)).toBe("haben:lesen");
+    expect(bereichStufe(standard, kontakte)).toBe("aus");
 
-    const lesen = setzeBereichStufe(leer, kontakte, "kontakte:lesen");
+    const ohneMcp = setzeBereichStufe(standard, MCP_BEREICH, "aus");
+    expect(bereichStufe(ohneMcp, MCP_BEREICH)).toBe("aus");
+    expect(ohneMcp.size).toBe(0);
+
+    const lesen = setzeBereichStufe(standard, kontakte, "kontakte:lesen");
     expect(bereichStufe(lesen, kontakte)).toBe("kontakte:lesen");
     expect([...lesen]).toEqual(["haben:lesen", "kontakte:lesen"]);
 
@@ -73,9 +60,9 @@ describe("McpTokenAnlegen: Rechte-Ordnung und Vorlagen (#3585)", () => {
     expect(bereichStufe(ohneKontakte, belege)).toBe("belege:anlegen");
   });
 
-  test("Kurzstatus im Abschnitt der erweiterten Rechte nennt Anzahl und aktive Rechte", () => {
-    expect(erweiterteKurzstatus(new Set())).toBe("Keine gewählt");
-    expect(erweiterteKurzstatus(new Set(["haben:lesen", "kontakte:lesen"]))).toBe("Keine gewählt");
+  test("Kurzstatus im Abschnitt „Weitere Rechte“ nennt Inhalte bzw. aktive Rechte", () => {
+    expect(erweiterteKurzstatus(new Set())).toBe("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks");
+    expect(erweiterteKurzstatus(new Set(["haben:lesen", "kontakte:lesen"]))).toBe("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks");
     expect(erweiterteKurzstatus(new Set(["rechnungen:festschreiben"]))).toBe("1 aktiv: Festschreiben");
     expect(erweiterteKurzstatus(new Set(["rechnungen:festschreiben", "webhooks:verwalten"]))).toBe("2 aktiv: Festschreiben, Webhooks");
   });
@@ -98,14 +85,14 @@ describe("McpTokenAnlegen: Rechte-Ordnung und Vorlagen (#3585)", () => {
     expect(kurzLabelFuerScope("unbekannt:scope")).toBe("unbekannt:scope");
   });
 
-  test("rendert ohne natives <select>, mit Vorlage, MCP, REST-Matrix und EinklappAbschnitt", () => {
+  test("rendert ohne natives <select> und ohne Vorlage, mit MCP-Segmented, REST-API und Weitere Rechte", () => {
     const html = renderToStaticMarkup(createElement(TokenAnlegen, { quellen: ["testshop"], busy: false, onCreate: async () => true }));
     expect(html).not.toContain("<select");
-    expect(html).toContain("Vorlage");
+    expect(html).not.toContain('name="vorlage"');
     expect(html).toContain("KI-Assistent (MCP)");
-    expect(html).toContain("REST-API nach Bereich");
-    expect(html).toContain("Erweiterte &amp; buchungsrelevante Rechte");
-    expect(html).toContain("Keine gewählt");
+    expect(html).toContain("REST-API");
+    expect(html).toContain("Weitere Rechte");
+    expect(html).toContain("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks");
     expect(html).toContain("1 Recht gewählt");
     expect(html).toContain("Token anlegen");
   });

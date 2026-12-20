@@ -4,73 +4,6 @@ import type { SelectOption } from "./Select.tsx";
 export const MCP_SCOPE: TokenScope = "haben:lesen";
 export const FESTSCHREIBEN_SCOPE: TokenScope = "rechnungen:festschreiben";
 
-export type TokenVorlageId = "mcp" | "webshop" | "belegarchiv" | "zeiterfassung" | "auswertung" | "benutzerdefiniert";
-
-export interface TokenVorlage {
-  id: TokenVorlageId;
-  label: string;
-  description: string;
-  /** null bei „Benutzerdefiniert“: behält die aktuelle Auswahl unverändert */
-  scopes: readonly TokenScope[] | null;
-}
-
-/** Typische Rechte-Profile als Startpunkt beim Anlegen eines Tokens (#3585) */
-export const TOKEN_VORLAGEN: readonly TokenVorlage[] = [
-  {
-    id: "mcp",
-    label: "KI-Assistent (MCP, nur lesen)",
-    description: "Claude, lokales Modell oder Chat liest die Buchhaltung über MCP.",
-    scopes: ["haben:lesen"],
-  },
-  {
-    id: "webshop",
-    label: "Webshop / Faktura (Entwürfe)",
-    description: "Kontakte pflegen, Rechnungsentwürfe anlegen und Katalogartikel lesen.",
-    scopes: ["kontakte:schreiben", "rechnungen:entwuerfe", "artikel:lesen"],
-  },
-  {
-    id: "belegarchiv",
-    label: "Belegarchiv",
-    description: "Belege aus DMS oder Scanner hochladen (landen als „Zu prüfen“).",
-    scopes: ["belege:anlegen"],
-  },
-  {
-    id: "zeiterfassung",
-    label: "Zeiterfassung",
-    description: "Kontakte lesen und erfasste Leistungen eintragen.",
-    scopes: ["kontakte:lesen", "leistungen:schreiben"],
-  },
-  {
-    id: "auswertung",
-    label: "Auswertung (nur lesen)",
-    description: "Alle REST-API-Bereiche nur zum Lesen, ohne Schreibrechte und ohne MCP.",
-    scopes: [
-      "kontakte:lesen",
-      "rechnungen:lesen",
-      "angebote:lesen",
-      "auftragsbestaetigungen:lesen",
-      "lieferscheine:lesen",
-      "belege:lesen",
-      "artikel:lesen",
-      "leistungen:lesen",
-      "anlagen:lesen",
-      "uebersicht:lesen",
-    ],
-  },
-  {
-    id: "benutzerdefiniert",
-    label: "Benutzerdefiniert",
-    description: "Rechte einzeln nach Bereich zusammenstellen.",
-    scopes: null,
-  },
-];
-
-export const VORLAGE_OPTIONEN: SelectOption[] = TOKEN_VORLAGEN.map((vorlage) => ({
-  value: vorlage.id,
-  label: vorlage.label,
-  description: vorlage.description,
-}));
-
 export const GUELTIGKEIT_OPTIONEN: SelectOption[] = [
   { value: "30", label: "30 Tage" },
   { value: "90", label: "90 Tage" },
@@ -89,6 +22,17 @@ export interface RestBereich {
   kurz?: string;
   stufen: readonly BereichStufe[];
 }
+
+/** MCP-Zugang als einheitliche Aus-|Lesen-Zeile, getrennt von den REST-API-Bereichen (#3585) */
+export const MCP_BEREICH: RestBereich = {
+  id: "mcp",
+  label: "Buchhaltung lesen",
+  kurz: "KI-Assistent (MCP)",
+  stufen: [
+    { value: "aus", label: "Aus", name: "Kein Zugriff für KI-Assistenten über MCP" },
+    { value: MCP_SCOPE, label: "Lesen", name: "KI-Assistent (MCP): Buchhaltung lesen (haben:lesen)" },
+  ],
+};
 
 /**
  * Standard-Bereiche der REST-API als Matrix mit Segmented-Stufen: Eine höhere Stufe schließt das Leserecht automatisch mit
@@ -216,7 +160,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   {
     scope: "rechnungen:extern",
     label: "Fremdrechnungen einliefern",
-    kurz: "Fremdsystem",
+    kurz: "Fremdrechnungen",
     zeilenLabel: "Rechnungen: Fremdsystem",
     hint: "Liefert Ausgangsrechnungen und Stornos aus einem Fremdsystem ein; übernommen und gebucht wird in Haben.",
   },
@@ -246,14 +190,18 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     label: "Webhooks verwalten",
     kurz: "Webhooks",
     zeilenLabel: "Webhooks: Verwalten",
-    hint: "Legt eigene Webhooks an, liest, testet und löscht sie — nur für Ereignisse zu Daten, die das Token lesen darf.",
+    hint: "Legt eigene Webhooks an, liest, testet und löscht sie – nur für Ereignisse zu Daten, die das Token lesen darf.",
   },
 ];
 
+const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks";
+
 /** Alle in der Oberfläche abgebildeten Scopes (mit etwaigen Doppelten, damit der Vollständigkeitstest sie findet) */
 export function alleAbgebildetenScopes(): TokenScope[] {
-  const matrixScopes = REST_BEREICHE.flatMap((bereich) => bereich.stufen.map((stufe) => stufe.value).filter((value): value is TokenScope => value !== "aus"));
-  return [MCP_SCOPE, ...matrixScopes, ...ERWEITERTE_RECHTE.map((recht) => recht.scope)];
+  const bereichScopes = [MCP_BEREICH, ...REST_BEREICHE].flatMap((bereich) =>
+    bereich.stufen.map((stufe) => stufe.value).filter((value): value is TokenScope => value !== "aus"),
+  );
+  return [...bereichScopes, ...ERWEITERTE_RECHTE.map((recht) => recht.scope)];
 }
 
 /** Aktive Stufe eines Bereichs in der Matrix; bei mehreren gilt die höchste Stufe der Liste */
@@ -278,15 +226,10 @@ export function setzeScope(selected: ReadonlySet<TokenScope>, scope: TokenScope,
   return neu;
 }
 
-export function scopesFuerVorlage(vorlageId: TokenVorlageId): Set<TokenScope> | null {
-  const vorlage = TOKEN_VORLAGEN.find((eintrag) => eintrag.id === vorlageId);
-  return vorlage?.scopes ? new Set(vorlage.scopes) : null;
-}
-
-/** Kurzstatus für den Kopf des zugeklappten Abschnitts „Erweiterte & buchungsrelevante Rechte“ */
+/** Kurzstatus für den Kopf des zugeklappten Abschnitts „Weitere Rechte“ */
 export function erweiterteKurzstatus(selected: ReadonlySet<TokenScope>): string {
   const aktiv = ERWEITERTE_RECHTE.filter((recht) => selected.has(recht.scope)).map((recht) => recht.kurz);
-  if (aktiv.length === 0) return "Keine gewählt";
+  if (aktiv.length === 0) return WEITERE_RECHTE_UEBERSICHT;
   return `${aktiv.length} aktiv: ${aktiv.join(", ")}`;
 }
 

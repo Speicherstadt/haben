@@ -554,7 +554,7 @@ test("Auftragsbestätigungen: lange Wörter in Kunde und externer Referenz brech
   const form = tokens.getByRole("form", { name: "Neues Token" });
   const rechte = form.getByRole("group", { name: "Rechte" });
   await form.getByLabel("Name").fill("AB anlegen Review");
-  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByRole("group", { name: "Auftragsbestätigungen" }).getByRole("button", { name: "Festschreiben" }).click();
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Schreiben" }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
