@@ -290,6 +290,22 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       expect(await werte(2026, pv)).toEqual({ iabHinzurechnungVorjahr: 4_000_000 });
       expect(await werte(2026)).toEqual({ iabHinzurechnungVorjahr: 10_000_000, iabHerabsetzung: 3_000_000 });
     });
+
+    it("hält einen zugeordneten IAB im Betrieb seiner Anlage, auch wenn danach jemand die KOST1 der Anlage ändert", async () => {
+      const { beratung, pv, kostBeratung, kostPv } = await zweiBetriebe();
+      const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
+      const laptop = await anlage("Laptop", kostBeratung);
+      await iab.iabZuordnen("test-user", laptop, zuordnung(abzug.id));
+      // Ein IAB gehört nur zu einer Anlage seines Betriebs (§ 7g Abs. 2 EStG), auch wenn die Anlage vor ihrer ersten AfA noch geändert wird
+      const { updateAsset } = await import("./assets.ts");
+      await updateAsset("test-user", laptop, { name: "Laptop", kost1Id: kostPv }).catch(() => undefined);
+      const [stand] = await sql<{ betrieb_id: string | null }[]>`select cc.betrieb_id from iab_zuordnungen z
+        join assets a on a.id = z.asset_id left join cost_centers cc on cc.id = a.kost1_id where z.iab_id = ${abzug.id}`;
+      expect(stand?.betrieb_id).toBe(beratung);
+      const werte = (betrieb: string) => iab.iabEuerWerte(2026, undefined, betrieb).then(({ figures }) => figures);
+      expect(await werte(beratung)).toEqual({ iabHinzurechnungVorjahr: 500_000 });
+      expect(await werte(pv)).toEqual({});
+    });
   });
 
   it("ändert ohne Betriebe nichts an der Berichtigung der Anlage EÜR", async () => {
