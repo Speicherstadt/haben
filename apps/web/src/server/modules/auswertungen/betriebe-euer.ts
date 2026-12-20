@@ -89,6 +89,13 @@ async function planDerAnlagen(year: number, q: Db | Tx, anlagen: ReadonlySet<str
   };
 }
 
+/** Gewinnwirkung des Plans (AfA, Privatnutzung) der Anlagen ohne Betrieb und der gemieteten oder geleasten Fahrzeuge, nach derselben Rechnung wie die Zeilen */
+async function gewinnOhneBetrieb(year: number, q: Db | Tx, z: BetriebeZuordnung, fahrzeuge: { privateKfz: Cents; ustEntnahmen: Cents }): Promise<Cents> {
+  const plan = await planDerAnlagen(year, q, new Set(z.anlagen.filter((id) => !z.betriebJeAnlage.has(id))), fahrzeuge);
+  const nullen = Array.from({ length: 12 }, () => 0);
+  return euerErgebnis(year, new Map(), { einnahmen: nullen, ausgaben: nullen }, leer().nichtAbziehbar, plan.dep, plan.entnahmen).gewinn;
+}
+
 /** Die EÜR jedes Betriebs im Jahr (`je`, nach der Reihenfolge der Betriebe) mit der Zuordnung, nach der sie gerechnet ist; null ohne eingeschaltete Betriebe */
 export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<{ je: Map<string, BetriebEuer>; zuordnung: BetriebeZuordnung } | null> {
   const [z, ust] = await Promise.all([betriebeZuordnung(q), betriebeUstZahlungen(year, q)]);
@@ -181,12 +188,7 @@ export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<{ je
       }
     }
     // Der Plan der Anlagen ohne Betrieb (und der gemieteten Fahrzeuge) ersetzt deren Buchungen: ohneZuordnung zählt dann ihre Gewinnwirkung
-    const ohneBetrieb = ist && offen ? await planDerAnlagen(year, q, new Set(z.anlagen.filter((id) => !z.betriebJeAnlage.has(id))), fahrzeuge) : null;
-    const ohneZuordnung = ohneBetrieb
-      ? s.ohneZuordnung -
-        s.ohneZuordnungAusAnlagen +
-        euerErgebnis(year, new Map(), { einnahmen: nullen(), ausgaben: nullen() }, leer().nichtAbziehbar, ohneBetrieb.dep, ohneBetrieb.entnahmen).gewinn
-      : s.ohneZuordnung;
+    const ohneZuordnung = ist && offen ? s.ohneZuordnung - s.ohneZuordnungAusAnlagen + (await gewinnOhneBetrieb(year, q, z, fahrzeuge)) : s.ohneZuordnung;
     ergebnis.set(b.id, { euer, ohneZuordnung: ist ? ohneZuordnung : 0, hinweise });
   }
   return { je: ergebnis, zuordnung: z };
