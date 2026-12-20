@@ -130,10 +130,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
   });
 
   it("verlangt „Bereits bezahlt“ und meldet die Hinweise des Editors, ohne etwas zu schreiben", async () => {
-    const offen = await ebayDraft(
-      { paymentMethod: "ueberweisung", paidVia: null, paidOn: null, paymentTermDays: 14 },
-      { externalSource: "ebay", externalId: "1" },
-    );
+    const offen = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "1" });
     expect(await run(offen.id)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/Bereits bezahlt/) });
     const ohnePosition = await ebayDraft({ lines: [] }, { externalSource: "ebay", externalId: "2" });
     expect(await run(ohnePosition.id)).toMatchObject({ ok: false, code: "unprocessable", issues: ["Keine Positionen", "Gesamtbetrag muss positiv sein"] });
@@ -186,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
 
   it("mit senden: keine Mail für eine von Hand festgeschriebene Rechnung, die nicht „Bereits bezahlt“ ist", async () => {
     await mailSettings();
-    const offen = await ebayDraft({ paymentMethod: "ueberweisung", paidVia: null, paidOn: null, paymentTermDays: 14 });
+    const offen = await ebayDraft(UEBERWEISUNG);
     await rechnungen.finalizeInvoice(actor, offen.id, kleinunternehmerStand);
     expect(await run(offen.id, true)).toMatchObject({ ok: false, code: "unprocessable" });
     expect(sent).toHaveLength(0);
