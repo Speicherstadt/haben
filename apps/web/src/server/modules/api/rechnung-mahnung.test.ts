@@ -264,6 +264,28 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
 
   it("ein Dienst mahnt zwölf Rechnungen zugleich mit senden: alle Antworten kommen, je Rechnung eine Mail", () => zwoelfZugleich(false), 90_000);
 
+  it("scheitert die Transaktion der Sperre so oft, wie Versände zugleich laufen dürfen (4), geht die nächste Mahnung trotzdem", async () => {
+    const { db } = await import("../../db/index.ts");
+    await mailZugang();
+    const invoice = await rechnung({ externalSource: "abo", externalId: "7101" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    expect((await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 })).status).toBe(200);
+    // Etwa ein Verbindungsabbruch, bevor die Sperre steht; der Platz für den Versand muss trotzdem frei werden
+    const abbruch = vi.spyOn(db, "transaction").mockRejectedValue(new Error("Verbindung zur Datenbank verloren"));
+    try {
+      for (let i = 0; i < 4; i++) expect((await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true })).status).toBe(500);
+    } finally {
+      abbruch.mockRestore();
+    }
+    expect(sent).toHaveLength(0);
+    const antwort = request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true }).then(
+      async (r) => ((await r.json()) as { versand: { status: string } }).versand.status,
+    );
+    const frist = new Promise<"haengt">((resolve) => setTimeout(() => resolve("haengt"), 10_000));
+    expect(await Promise.race([antwort, frist])).toBe("gesendet");
+    expect(sent).toHaveLength(1);
+  }, 60_000);
+
   it("vorhandene Stufe nachträglich senden: nach Storno nichts mehr offen, 422 und keine Mail", async () => {
     const invoice = await rechnung({ externalSource: "abo", externalId: "4711" });
     const { token: bearer } = await token(["rechnungen:mahnen"]);
