@@ -93,7 +93,7 @@ export function satzAuswahl(amounts: readonly Betragszeile[], i: number) {
 }
 
 /** Beschreibung der Position: optional, bis 200 Zeichen, Platzhalter setzt Haben mit dem Termin ein (#3612) */
-function BeschreibungFeld(
+export function BeschreibungFeld(
   props: Pick<Parameters<typeof DauerbelegPositionen>[0], "error" | "platzhalter" | "updateAmount"> & { a: Betragszeile; nummer: number },
 ) {
   const { error, platzhalter, updateAmount, a, nummer } = props;
