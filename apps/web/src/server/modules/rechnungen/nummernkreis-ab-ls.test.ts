@@ -157,6 +157,41 @@ describe.skipIf(!testDatabaseUrl)("Nummernkreise der Auftragsbestätigungen und 
     expect(await sql`select count(*)::int as n from order_confirmations`).toEqual([{ n: 1 }]);
   });
 
+  it("Lieferscheine: beim Umschalten auf „läuft weiter“ geht es hinter der letzten Nummer des Jahres weiter", async () => {
+    expect(await lieferschein("2026-03-02")).toBe("LS-2026-001");
+    expect(await lieferschein("2026-03-03")).toBe("LS-2026-002");
+    await save({ deliveryNote: "LS{NNNN}", deliveryNoteRunning: true });
+    expect(await lieferschein("2026-03-04")).toBe("LS0003");
+  });
+
+  it("ändern sich die Einstellungen zwischen Lesen und Verbrauchen der Nummer, rollt das Festschreiben zurück", async () => {
+    const counter = await import("./number-counter.ts");
+    const { withActor } = await import("../../db/actor.ts");
+    await expect(
+      withActor(actor, async (tx) => {
+        const numbered = await counter.peekDocumentNumber(tx, "auftragsbestaetigung", "2026-05-04");
+        expect(numbered.number).toBe("AB-2026-001");
+        // Eine andere Sitzung speichert ein neues Format, bevor die Nummer verbraucht ist
+        await save({ orderConfirmation: "AU-{JJJJ}-{NNN}" });
+        await counter.takeDocumentNumber(tx, "auftragsbestaetigung", numbered, "2026-05-04");
+      }),
+    ).rejects.toThrow("Die Nummernkreise wurden gerade in den Einstellungen geändert.");
+    expect((await bestaetigung("2026-05-04")).number).toBe("AU-2026-001");
+  });
+
+  it("das Jahresarchiv bietet das Jahr eines Belegs im durchlaufenden Kreis an", async () => {
+    await save({ orderConfirmation: "AB{NNNN}", orderConfirmationRunning: true, deliveryNote: "LS{NNNN}", deliveryNoteRunning: true });
+    await lieferschein("2019-06-03");
+    const { exportYears } = await import("../archiv/index.ts");
+    const years = await exportYears(new Date("2026-12-20T12:00:00Z"));
+    expect(years).toContain(2019);
+    expect(years).not.toContain(0);
+    const files: string[] = [];
+    const { deliveryNoteFiles } = await import("../archiv/export-delivery-notes.ts");
+    for await (const file of deliveryNoteFiles(2019, [])) files.push(file.path);
+    expect(files.filter((path) => path.endsWith(".pdf"))).toEqual(["lieferscheine/LS0001.pdf"]);
+  });
+
   it("vergibt beim durchlaufenden Zähler auch zwei gleichzeitigen Bestätigungen fortlaufende Nummern", async () => {
     await save({ orderConfirmation: "AB{NNNN}", orderConfirmationRunning: true });
     const results = await Promise.all([bestaetigung("2026-12-31"), bestaetigung("2027-01-01")]);
