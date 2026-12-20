@@ -343,7 +343,8 @@ function UmsatzListe({
                   {tx.counterpartyName || "–"}
                 </span>
                 <span className="small muted ellipsis">
-                  {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.automatisch && "automatisch zugeordnet", tx.purpose]
+                  {/* Das Kennzeichen der Automatik nach dem Zweck: Die Zeile kürzt hinten, Rechnungsnummer und Zweck sollen zuerst sichtbar bleiben */}
+                  {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.purpose, tx.automatisch && "automatisch zugeordnet"]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
