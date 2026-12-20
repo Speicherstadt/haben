@@ -131,7 +131,7 @@ Die Antwort enthält `paymentMethod` und `sepaMandateId`.
 
 Mandate pflegt ein eigenes System, etwa eine Abo-Plattform oder ein CRM, mit denselben Feldern und Prüfungen wie die [Mandate am Kontakt](kontakte.md#sepa-lastschriftmandate). Die Rechte sind eigene, weil Mandate den Einzug steuern und Kontoinhaber und IBAN enthalten: `mandate:lesen` und `mandate:schreiben`.
 
-- **Lesen:** `GET /kontakte/{id}/mandate` liefert die Mandate eines Kontakts, das jüngste zuerst, `GET /mandate/{id}` eines. Mit `?am=JJJJ-MM-TT` steht unter `status` der Stand an diesem Tag, sonst heute: `valid`, bis wann es ohne weiteren Einzug gilt (`validUntil`), oder warum nicht (`reason`: `noch_nicht_gueltig`, `widerrufen`, `abgelaufen`) und seit wann (`since`).
+- **Lesen:** `GET /kontakte/{id}/mandate` liefert die Mandate eines Kontakts, das jüngste zuerst, `GET /mandate/{id}` eines. Mit `?am=JJJJ-MM-TT` steht unter `status` der Stand an diesem Tag, sonst heute: `valid`, bis wann es ohne weiteren Einzug gilt (`validUntil`), oder warum nicht (`reason`: `noch_nicht_gueltig`, `widerrufen`, `abgelaufen`) und seit wann, bei `noch_nicht_gueltig` ab wann es gilt (`since`).
 - **Anlegen:** `POST /kontakte/{id}/mandate` mit `reference`, `signedOn`, `scheme` (`CORE` oder `B2B`), `firstSequence`, `debtorName`, `debtorIban` und freiwillig `debtorBic`. Für ein Mandat, auf das schon vor Haben eingezogen wurde, `firstSequence: "RCUR"` und `lastCollectionBefore`. Was Haben in der Oberfläche ablehnt, lehnt die API mit `422` und dem Grund ab, etwa eine IBAN außerhalb des EWR oder einen Kontakt, der kein Kunde ist.
 - **Widerrufen:** `POST /mandate/{id}/widerruf` mit `revokedOn` und `reason`. Ab diesem Tag zieht Haben auf das Mandat nicht mehr ein, und `POST /rechnungen` wählt es nicht mehr.
 
