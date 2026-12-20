@@ -255,6 +255,19 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
   });
 
+  it("auf einem stillgelegten Konto bleibt der Eingang ein Vorschlag, auch im letzten Auszug", async () => {
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto();
+    // Letzter Tag des Kontos; den letzten Auszug bis dahin nimmt ein stillgelegtes Konto noch an (docs/bank.md, Konto stilllegen)
+    await sql`update bank_accounts set closed_on = '2026-10-31' where id = ${kontoId}`;
+    await eingang([["06.10.26", "Nordwerk Software GmbH", `Rechnung ${r.number}`, "595,00"]]);
+    expect(await zuordnungen()).toEqual([]);
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await zuordnungen()).toEqual([]);
+  });
+
   it("steht im Änderungsprotokoll unter eigenem Akteur, in Liste und Detail als automatisch, und lässt sich aufheben", async () => {
     await firma();
     const { id: contactId } = await kunde();
