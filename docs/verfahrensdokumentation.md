@@ -29,7 +29,7 @@ Fehlt eine Angabe, steht im Dokument „Fehlt: …“, und der Kopf zeigt „Unv
 
 ## Fassungen
 
-Jede Fassung trägt das Datum und die Haben-Version. Das [Jahresarchiv](exporte.md#jahresexport) enthält die Fassung vom Tag, an dem es erstellt wird, als `verfahrensdokumentation.md`. Änderungen an den Angaben stehen im Änderungsprotokoll, die Versionen in `protokoll/versionen.csv`. Den Stand der API-Tokens, Läufe des Backups und ob die Belegdateien verschlüsselt liegen führt Haben ohne Änderungsprotokoll (von den Tokens stehen dort nur Anlegen, Freigabe unbezahlter Entwürfe und Widerruf als Ereignis); Fassungen zwischen zwei Jahresarchiven bewahrst du selbst auf, etwa als PDF, damit die Änderungshistorie nach Rz. 154 vollständig ist.
+Jede Fassung trägt das Datum und die Haben-Version. Das [Jahresarchiv](exporte.md#jahresexport) enthält die Fassung vom Tag, an dem es erstellt wird, als `verfahrensdokumentation.md`. Änderungen an den Angaben stehen im Änderungsprotokoll, die Versionen in `protokoll/versionen.csv`. Den Stand der API-Tokens, Läufe des Backups und ob die Belegdateien verschlüsselt liegen führt Haben ohne Änderungsprotokoll (von den Tokens stehen dort nur Ereignisse wie Anlegen, Freigabe unbezahlter Entwürfe, Deaktivieren und Widerruf); Fassungen zwischen zwei Jahresarchiven bewahrst du selbst auf, etwa als PDF, damit die Änderungshistorie nach Rz. 154 vollständig ist.
 
 Zum Weitergeben druckst du die Seite oder sicherst sie im Druckdialog als PDF; Navigation und Formular erscheinen dabei nicht, auch im dunklen Modus kommt das Blatt hell. „Als Markdown“ lädt dieselbe Fassung als Text.
 
