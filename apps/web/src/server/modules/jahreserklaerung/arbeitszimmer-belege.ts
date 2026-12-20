@@ -27,7 +27,7 @@ export interface Gruppe extends Betraege {
   /**
    * erste nicht-leere Beschreibung der Positionen dieser Gruppe (#3519). Bei einem Abrechnungsbeleg einer Art („wasser“/
    * „strom“) ist es die Richtung mit der ersten Beschreibung ihres Satzes (#3616, „Gutschrift Frischwasser“), sonst der
-   * Buchungstext nach Saldo und Art (#3577).
+   * Buchungstext nach Richtung und Art (#3577); bei Saldo 0 bleibt die erste Positionsbeschreibung (`abrechnungsText`).
    */
   beschreibung: string;
 }
@@ -47,7 +47,10 @@ export interface Beleg {
    * `quelldokument`.
    */
   quelldokument: string;
-  /** Bezeichnung aus der ersten Position mit Text; bei einem Abrechnungsbeleg der Buchungstext nach Saldo und Art (#3577) */
+  /**
+   * Bezeichnung aus der ersten Position mit Text; bei einem Abrechnungsbeleg der Buchungstext nach Richtung und Art,
+   * bei Saldo 0 die erste Positionsbeschreibung (#3577).
+   */
   beschreibung: string;
   flaeche: AufstellungKostenzeile["flaeche"];
   /** Eine Gruppe je Aufwandszeile: Satz und Kostenstelle mit Netto, Steuer und Entnahme */
