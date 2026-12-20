@@ -19,7 +19,10 @@ export const contactReferenceSchema = z.object({
     .min(1)
     .max(40)
     .regex(/^[a-z0-9][a-z0-9._-]*$/, "Quelle in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. abo")
-    .refine((source) => source !== schema.FREMDSYSTEM, `„${schema.FREMDSYSTEM}“ ist reserviert für übernommene Daten`),
+    .refine(
+      (source) => source !== schema.FREMDSYSTEM,
+      () => ({ message: `„${schema.FREMDSYSTEM}“ ist reserviert für übernommene Daten` }),
+    ),
   /** Kennung des Kontakts in der Quelle */
   externalId: z
     .string()
