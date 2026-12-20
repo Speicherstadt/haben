@@ -2,7 +2,7 @@ import type { BasisPoints, Cents } from "@haben/core";
 import type { ImportedPayments, LegacyVoucher, LegacyVoucherType } from "../lexoffice/map.ts";
 import { SEV_HEAD_RATES } from "../sevdesk/steuersaetze.ts";
 import type { ExpenseCsvRow, InvoiceCsvRow } from "./csv.ts";
-import { papierkramCategoryArt } from "./kategorie.ts";
+import { papierkramCategoryKind } from "./kategorie.ts";
 import type { PapierkramExportFile, PapierkramExportPaymentRow, PapierkramExportVoucher } from "./types.ts";
 
 const ID_PREFIX = "papierkram-export/";
@@ -177,7 +177,7 @@ type ExpenseSide = Pick<LegacyVoucher, "type" | "direction"> & { negative: boole
  * eines Lieferanten (#2480), auch die Erstattung der Gewerbesteuer: Sie mindert die Ausgaben, in denen die Zahlung steht.
  */
 function expenseSide(row: ExpenseCsvRow): ExpenseSide {
-  const art = papierkramCategoryArt(row.categories);
+  const art = papierkramCategoryKind(row.categories);
   const inflow = row.gross > 0;
   if (art === "erloes") return { type: inflow ? "salesinvoice" : "salescreditnote", direction: "einnahme", negative: !inflow };
   if (inflow && art !== null && art !== "ertragsteuern" && row.tax === 0) return { type: "salesinvoice", direction: "einnahme", negative: false };

@@ -20,7 +20,7 @@ import {
   type InvoiceCsvRow,
 } from "./csv.ts";
 import { PapierkramExportError } from "./errors.ts";
-import { papierkramCategoryArt } from "./kategorie.ts";
+import { papierkramCategoryKind } from "./kategorie.ts";
 import { mergePapierkramContacts } from "./kontakte.ts";
 import { mapExpense, mapInvoice, paymentsForExpense, paymentsForInvoice } from "./map.ts";
 import { indexPdfs, isSepaPath, type PapierkramPdfIndex } from "./pdfs.ts";
@@ -113,7 +113,7 @@ function ordersAndDunningsOf(files: Record<string, Uint8Array>, pdfs: Papierkram
  */
 function supplierCreditWarning(rows: ExpenseCsvRow[], vouchers: PapierkramExportVoucher[]): string | null {
   const credits = new Set(vouchers.filter((v) => v.kind === "expense" && v.voucher.type === "purchasecreditnote").map((v) => v.voucher.number));
-  const unclear = rows.filter((row) => credits.has(row.number) && papierkramCategoryArt(row.categories) !== "ertragsteuern");
+  const unclear = rows.filter((row) => credits.has(row.number) && papierkramCategoryKind(row.categories) !== "ertragsteuern");
   if (unclear.length === 0) return null;
   const names = [...new Set(unclear.map((row) => row.categories.trim() || "ohne Kategorie"))];
   const shown = names.slice(0, 5).join("; ");

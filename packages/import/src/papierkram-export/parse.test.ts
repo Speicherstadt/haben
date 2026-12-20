@@ -21,7 +21,7 @@ import {
 } from "./csv.ts";
 import { PapierkramExportError } from "./errors.ts";
 import { matchDeliveryNotePdf, matchDunningPdf, matchExpensePdf, matchInvoicePdf, matchOfferPdf } from "./pdfs.ts";
-import { papierkramCategoryArt } from "./kategorie.ts";
+import { papierkramCategoryKind } from "./kategorie.ts";
 import { mergePapierkramContacts } from "./kontakte.ts";
 import type { WarenCsvRow } from "./csv-extra.ts";
 import { papierkramExportSummary, papierkramExportYear, readPapierkramExport } from "./source.ts";
@@ -868,7 +868,7 @@ describe("Papierkram-Export: Belege nach Kategorie (#3023)", () => {
         "Lohnsteuer",
         "Erlösschmälerungen",
         "",
-      ].map(papierkramCategoryArt),
+      ].map(papierkramCategoryKind),
     ).toEqual([
       "erloes",
       "erloes",
@@ -897,10 +897,10 @@ describe("Papierkram-Export: Belege nach Kategorie (#3023)", () => {
   });
 
   it("nimmt bei mehreren Kategorien nur eine Einordnung, die für alle gilt", () => {
-    expect(papierkramCategoryArt("Provisionserlöse, Zinsen und ähnliche Erträge")).toBe("erloes");
-    expect(papierkramCategoryArt("Zinsen und ähnliche Erträge, Umsatzsteuer Erstattung frühere Jahre")).toBeNull();
-    expect(papierkramCategoryArt("Wareneingang, Provisionserlöse")).toBeNull();
-    expect(papierkramCategoryArt("Zeitschriften, Bücher")).toBeNull();
+    expect(papierkramCategoryKind("Provisionserlöse, Zinsen und ähnliche Erträge")).toBe("erloes");
+    expect(papierkramCategoryKind("Zinsen und ähnliche Erträge, Umsatzsteuer Erstattung frühere Jahre")).toBeNull();
+    expect(papierkramCategoryKind("Wareneingang, Provisionserlöse")).toBeNull();
+    expect(papierkramCategoryKind("Zeitschriften, Bücher")).toBeNull();
   });
 
   it("macht einen Beleg mit positivem Betrag und Erlös-Kategorie zur Einnahme", () => {
@@ -913,9 +913,44 @@ describe("Papierkram-Export: Belege nach Kategorie (#3023)", () => {
     expect(preview.warnings.filter((w) => w.includes("positivem Betrag"))).toEqual([]);
   });
 
-  it("führt einen negativen Beleg mit Erlös-Kategorie als Gutschrift auf der Einnahme-Seite", () => {
-    const preview = lies(beleg("B-1", "-100,00", "-19,00", "-119,00", "Provisionserlöse"));
-    expect(kurz(preview, "B-1")).toEqual(["salescreditnote", "einnahme", -10_000, -1900, -11_900]);
+  it("lässt einen Beleg mit negativem Betrag Ausgabe, auch wenn die Kategorie nach Erlös klingt", () => {
+    const preview = lies(beleg("B-1", "-100,00", "-19,00", "-119,00", "Provisionserlöse"), beleg("B-2", "-100,00", "-19,00", "-119,00", "Wartungsverträge"));
+    expect(kurz(preview, "B-1")).toEqual(["purchaseinvoice", "ausgabe", 10_000, 1900, 11_900]);
+    expect(kurz(preview, "B-2")).toEqual(["purchaseinvoice", "ausgabe", 10_000, 1900, 11_900]);
+  });
+
+  it("hält ein Teilwort nicht für einen Ertrag", () => {
+    expect(
+      ["Wartungsverträge", "Leasingvertrag Kfz", "Vertragsstrafen", "Übertrag", "Steuern vom Einkommen und Ertrag", "Ertragsteuern"].map(
+        papierkramCategoryKind,
+      ),
+    ).toEqual([null, null, null, null, null, null]);
+    expect(["Zinserträge", "Umsatzsteuerfreie Erlöse", "Erlöse 19% Umsatzsteuer", "Mieteinnahmen"].map(papierkramCategoryKind)).toEqual([
+      "erloes",
+      "erloes",
+      "erloes",
+      "erloes",
+    ]);
+  });
+
+  it("nimmt als Umsatzsteuer an das Finanzamt nur Vorauszahlung, Erstattung und Vorjahre", () => {
+    expect(
+      [
+        "Bezahlte Einfuhrumsatzsteuer",
+        "Umsatzsteuer nach § 13b UStG",
+        "Säumniszuschläge Umsatzsteuer",
+        "Zinsen zur Umsatzsteuer",
+        "Umsatzsteuer",
+        "Umsatzsteuer Nachzahlung Vorjahr",
+      ].map(papierkramCategoryKind),
+    ).toEqual([null, null, null, null, null, "umsatzsteuer"]);
+  });
+
+  it("kürzt die Warnung auf fünf Kategorien", () => {
+    const preview = lies(...["A", "B", "C", "D", "E", "F", "G"].map((k, i) => beleg(`B-${i}`, "10,00", "0,00", "10,00", `Posten ${k}`)));
+    expect(preview.warnings).toContain(
+      "7 Beleg(e) mit positivem Betrag als Gutschrift eines Lieferanten übernommen, weil die Kategorie keine Einnahme nennt: Posten A; Posten B; Posten C; Posten D; Posten E und 2 weitere.",
+    );
   });
 
   it("lässt einen Beleg mit Umsatzsteuer trotz privater Kategorie Ausgabe bzw. Gutschrift", () => {

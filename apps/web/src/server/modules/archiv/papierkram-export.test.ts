@@ -639,6 +639,7 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
           beleg("B-2", "-9.000,00", "Privatentnahmen allgemein"),
           beleg("B-3", "-182,00", "Gewerbesteuer"),
           beleg("B-4", "-50,00", "Telefon"),
+          "B-5;Buchung;Beispiel GmbH;10.02.2026;;;unpaid;-100,00;-19,00;-119,00;0;domestic;Privatentnahmen allgemein;;;;;",
         ].join("\n"),
       ),
       "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
@@ -651,5 +652,7 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     expect(grund("B-3")).toMatch(/^Gewerbesteuer – keine Betriebsausgabe/);
     // Gewöhnliche Ausgabe: gesperrt nur, weil dem Beleg die Datei fehlt
     expect(grund("B-4")).toBe("keine Datei aus Papierkram-Export");
+    // Mit Umsatzsteuer bleibt der Beleg Ausgabe wie im Abgleich, trotz privater Kategorie
+    expect(grund("B-5")).toBe("keine Datei aus Papierkram-Export");
   }, 30_000);
 });
