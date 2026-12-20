@@ -561,10 +561,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
       quelle({ id: "strom-feb", quelldokument: "sha256:strom", rechnungsnummer: "S-02", belegdatum: "2026-02-01" }),
     ];
     const a = bauen(
-      [
-        zeile({ beleg: "miete-jan", datum: "2026-01-10", bezeichnung: "Miete" }),
-        zeile({ beleg: "strom-feb", datum: "2026-02-10", bezeichnung: "Strom" }),
-      ],
+      [zeile({ beleg: "miete-jan", datum: "2026-01-10", bezeichnung: "Miete" }), zeile({ beleg: "strom-feb", datum: "2026-02-10", bezeichnung: "Strom" })],
       {
         ohneZahlung: [zeile({ beleg: "miete-dez", datum: null, bezeichnung: "Miete" })],
         belege,
