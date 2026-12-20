@@ -95,7 +95,7 @@ interface Meldung {
  * wartet der Job, wie der Kontoabruf). Neu gemeldet wird, wenn sich die Meldung ändert oder der Umsatz zwischendurch
  * ohne Meldung war; nach einem Neustart einmal. Versucht wird es trotzdem jede Stunde.
  */
-let gemeldet = new Map<string, string>();
+const gemeldet = new Map<string, string>();
 
 /**
  * Bucht auf den Konten mit eingeschalteter Automatik jeden eindeutigen Zahlungseingang auf seine Rechnung, über
@@ -113,7 +113,7 @@ async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
   const [items, own, waehrungen] = await Promise.all([openItems(), ownAccounts(), waehrungenVon(umsaetze.map((umsatz) => umsatz.id))]);
   const eindeutig = eindeutigIn(waehrungen);
   const kandidaten = (await mitHinweisen(umsaetze, items, own, own)).filter((zeile) => eindeutig(zeile, items));
-  let gebucht = 0;
+  const gebucht: number[] = [];
   const meldungen: Meldung[] = [];
   for (const { id, bookingDate, counterpartyName } of kandidaten) {
     // Von Hand bucht Haben auch in einen gemeldeten Monat, und der Abgleich im Journal verlangt danach eine berichtigte
@@ -127,14 +127,14 @@ async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
       continue;
     }
     try {
-      gebucht += await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: eindeutig, buchung: { ibanAmKontakt: false } });
+      gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: eindeutig, buchung: { ibanAmKontakt: false } }));
     } catch (error) {
       // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
       if (await zugeordnet(id)) continue;
       meldungen.push({ umsatzId: id, text: `Automatische Zuordnung: ${error instanceof Error ? error.message : "Unbekannter Fehler"}` });
     }
   }
-  return { gebucht, meldungen };
+  return { gebucht: gebucht.reduce((summe, anzahl) => summe + anzahl, 0), meldungen };
 }
 
 /**
@@ -148,7 +148,8 @@ export async function automatischZuordnen({ einmalMelden = false }: { einmalMeld
   const { gebucht, meldungen } = await zuordnen();
   if (!einmalMelden) return { gebucht, fehler: meldungen.map((m) => m.text) };
   const neu = meldungen.filter((m) => gemeldet.get(m.umsatzId) !== m.text);
-  gemeldet = new Map(meldungen.map((m) => [m.umsatzId, m.text]));
+  gemeldet.clear();
+  for (const m of meldungen) gemeldet.set(m.umsatzId, m.text);
   return { gebucht, fehler: neu.map((m) => m.text) };
 }
 
