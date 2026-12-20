@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { kontaktwege } from "@haben/core";
+import { gespeicherteKontaktVorgabe, kontaktwege } from "@haben/core";
 import { contactSchema as contactInputSchema, createContact, getContact, listContacts, updateContact, type Contact } from "../stammdaten/index.ts";
 import { notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { CONTACT_DEFAULTS, contactCreateSchema, contactPatchSchema, contactQuerySchema, type contactSchema } from "./schemas.ts";
@@ -29,7 +29,7 @@ export function contactOut(contact: Contact, baseUrl: string): ContactOut {
     isSammelkontakt: contact.isSammelkontakt,
     defaultFormat: contact.defaultFormat,
     language: contact.language,
-    taxTreatment: contact.taxTreatment,
+    taxTreatment: gespeicherteKontaktVorgabe(contact.taxTreatment),
     taxExemption: contact.taxExemption,
     lieferanschriften: contact.lieferanschriften.map((address) => ({ adresszusatz: "", ...address })),
     version: contact.version,
@@ -66,7 +66,7 @@ function inputOf(contact: Contact) {
     lieferantennummer: contact.lieferantennummer ?? "",
     unsereLieferantennummer: contact.unsereLieferantennummer,
     // Die Vorschrift nur mit ihrer Behandlung (#2512): So ändert ein PATCH die eine, ohne die andere zu verlieren
-    taxTreatment: contact.taxTreatment,
+    taxTreatment: gespeicherteKontaktVorgabe(contact.taxTreatment),
     taxExemption: contact.taxExemption,
   };
 }

@@ -289,4 +289,12 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(names).toEqual(expect.arrayContaining(["status", "externalSource", "externalId", "limit", "offset"]));
     expect(list.parameters.find((p) => p.name === "limit")!.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 500, default: 100 });
   });
+
+  it("nennt Schadensersatz bei der Umsatzsteuer-Vorgabe des Kontakts nicht als erlaubten Wert (#2512)", () => {
+    for (const name of ["ContactCreate", "ContactPatch"]) {
+      const feld = JSON.stringify((doc.components.schemas[name] as { properties: Record<string, unknown> }).properties.taxTreatment);
+      expect(feld, name).toContain("bauleistung_13b");
+      expect(feld, name).not.toContain("nicht_steuerbar");
+    }
+  });
 });

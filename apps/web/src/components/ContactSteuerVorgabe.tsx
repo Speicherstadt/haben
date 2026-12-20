@@ -14,8 +14,8 @@ export interface SteuerVorgabe {
 export const steuerVorgabeKurz = (taxTreatment: TaxTreatment | "") => (taxTreatment ? `Umsatzsteuer ${TAX_TREATMENTS[taxTreatment].kurz}` : "");
 
 /**
- * Was am Kontakt anders ist als im Beleg: Schadensersatz betrifft einen einzelnen Vorgang und taugt nicht als Vorgabe je
- * Kunde; den Grund bei „mit Vorsteuerabzug“ wählt man im Beleg, am Kontakt steht nur bei „steuerfrei“ eine Vorschrift darunter
+ * Was am Kontakt anders ist als im Beleg: gesperrt, was nicht als Vorgabe taugt (KEINE_KONTAKT_VORGABE im Kern); den Grund
+ * bei „mit Vorsteuerabzug“ wählt man im Beleg, am Kontakt steht nur bei „steuerfrei“ eine Vorschrift darunter
  */
 const AM_KONTAKT: Partial<Record<TaxTreatment, Partial<SelectOption>>> = {
   ...Object.fromEntries(KEINE_KONTAKT_VORGABE.map((t) => [t, { disabledReason: KEINE_KONTAKT_VORGABE_GRUND }])),

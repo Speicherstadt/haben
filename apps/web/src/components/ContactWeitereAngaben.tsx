@@ -115,7 +115,10 @@ export function ContactWeitereAngaben({
   const [defaultFormat, setDefaultFormat] = useState<InvoiceFormat | "">(initial.defaultFormat ?? "");
   const [bankverbindungId, setBankverbindungId] = useState(initial.bankverbindungId ?? "");
   const bankverbindung = bankverbindungen.liste.find((b) => b.id === bankverbindungId)?.bezeichnung ?? "";
-  const [steuer, setSteuer] = useState<SteuerVorgabe>({ taxTreatment: initial.taxTreatment ?? "", taxExemption: initial.taxExemption ?? null });
+  const [steuer, setSteuer] = useState<SteuerVorgabe>({
+    taxTreatment: initial.taxTreatment ?? "",
+    taxExemption: initial.taxExemption ?? null,
+  });
   const kurz = kontaktWeitereKurz({
     debitorNr,
     kreditorNr,

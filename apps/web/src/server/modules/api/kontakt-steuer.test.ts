@@ -108,6 +108,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Umsatzsteuer-Vorgabe des Kunden (Po
     expect(entwurf.body).toMatchObject({ taxTreatment: "nicht_steuerbar" });
   });
 
+  it("ein PATCH an einem Kontakt mit schon gespeichertem Schadensersatz gelingt und lässt die unwirksame Vorgabe weg", async () => {
+    // So konnte es die API vor der Sperre speichern
+    await sql`update contacts set tax_treatment = 'nicht_steuerbar' where id = ${contactId}`;
+    // Sie wirkt nicht, also zeigt die API keine
+    expect((await call("GET", `/kontakte/${contactId}`)).body).toMatchObject({ taxTreatment: null });
+    const geaendert = await call("PATCH", `/kontakte/${contactId}`, { name: "Bauträger Neu GmbH" });
+    expect(geaendert.status).toBe(200);
+    expect(geaendert.body).toMatchObject({ name: "Bauträger Neu GmbH", taxTreatment: null });
+  });
+
   it("als Kleinunternehmer gilt eine Vorgabe nur, wenn § 19 sie zulässt", async () => {
     await sql`update company set kleinunternehmer = true`;
     const created = await call("POST", "/rechnungen", { contactId, lines: [{ ...line, taxRate: 0 }] });

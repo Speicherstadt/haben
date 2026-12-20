@@ -6,6 +6,7 @@ import {
   personenkontoProblem,
   KEINE_KONTAKT_VORGABE,
   KEINE_KONTAKT_VORGABE_GRUND,
+  keineKontaktVorgabe,
   section4ProvisionSchema,
   skontoProblem,
   skontoStufenSchema,
@@ -119,7 +120,12 @@ export const contactSchema = z.object({
    * unverändert. Zur Kleinunternehmerregelung muss sie erst beim Entwurf passen (kontaktSteuerVorgabe); was nur einen
    * einzelnen Vorgang betrifft, lehnt sie ab wie die Auswahl am Kontakt (KEINE_KONTAKT_VORGABE).
    */
-  taxTreatment: z.optional(z.nullable(z.enum(TAX_TREATMENT_KEYS).refine((t) => !KEINE_KONTAKT_VORGABE.includes(t), KEINE_KONTAKT_VORGABE_GRUND))),
+  // exclude statt refine: So fehlt der Wert auch in der Liste der OpenAPI, und ein Tippfehler bekommt die übliche Meldung
+  taxTreatment: z.optional(
+    z.nullable(
+      z.enum(TAX_TREATMENT_KEYS).exclude(KEINE_KONTAKT_VORGABE, { error: (iss) => (keineKontaktVorgabe(iss.input) ? KEINE_KONTAKT_VORGABE_GRUND : undefined) }),
+    ),
+  ),
   /** Vorschrift nach § 4 UStG zu „steuerfrei“ (#2512); bei anderen Behandlungen gespeichert als null */
   taxExemption: z.optional(z.nullable(section4ProvisionSchema)),
   /** Bankverbindung für neue Rechnungen und Angebote (#1887); null = Standard, fehlt = unverändert */

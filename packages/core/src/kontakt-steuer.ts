@@ -27,8 +27,22 @@ export const KLEINUNTERNEHMER_BEHANDLUNGEN: readonly TaxTreatment[] = [
  * Was nicht als Vorgabe je Kunde taugt (#2512): Schadensersatz oder Mahnkosten ohne Leistungsaustausch betreffen einen
  * einzelnen Vorgang. Im Beleg bleibt die Behandlung wählbar; am Kontakt sperren sie Auswahl und Schema mit diesem Grund.
  */
-export const KEINE_KONTAKT_VORGABE: readonly TaxTreatment[] = ["nicht_steuerbar"];
+export const KEINE_KONTAKT_VORGABE = ["nicht_steuerbar"] as const satisfies readonly TaxTreatment[];
 export const KEINE_KONTAKT_VORGABE_GRUND = "Ein einzelner Vorgang, keine Vorgabe je Kunde; im Beleg wählbar.";
+
+/** Ist das eine Behandlung, die am Kontakt nicht als Vorgabe stehen darf? Nimmt auch ungeprüfte Werte, etwa aus einer Datei */
+export const keineKontaktVorgabe = (treatment: unknown): boolean => (KEINE_KONTAKT_VORGABE as readonly unknown[]).includes(treatment);
+
+/**
+ * Eine gespeicherte Vorgabe, die wieder eingelesen wird (Formular, PATCH, Instanzwechsel): Was gesperrt ist, aber vor der
+ * Sperre über die API gespeichert werden konnte, gilt als keine Vorgabe. So scheitert das Speichern daran nicht, und die
+ * Vorgabe, die nie wirkte, fällt weg.
+ */
+export const gespeicherteKontaktVorgabe = (treatment: TaxTreatment | null | undefined): KontaktVorgabe | null =>
+  treatment && !keineKontaktVorgabe(treatment) ? (treatment as KontaktVorgabe) : null;
+
+/** Was am Kontakt als Vorgabe stehen darf */
+export type KontaktVorgabe = Exclude<TaxTreatment, (typeof KEINE_KONTAKT_VORGABE)[number]>;
 
 /** Passt die Behandlung zur Kleinunternehmerregelung aus den Firmendaten? Ohne Regelung gibt es § 19 nicht. */
 export function behandlungPasstZurFirma(treatment: TaxTreatment, kleinunternehmer: boolean): boolean {
@@ -54,7 +68,7 @@ export function kontaktSteuerVorgabe(
 ): { taxTreatment: TaxTreatment; exemption: Section4Provision | null } | null {
   const treatment = contact?.taxTreatment;
   // Eine schon gespeicherte Vorgabe, die es nicht geben soll, wirkt nicht
-  if (!treatment || KEINE_KONTAKT_VORGABE.includes(treatment) || !behandlungPasstZurFirma(treatment, kleinunternehmer)) return null;
+  if (!treatment || keineKontaktVorgabe(treatment) || !behandlungPasstZurFirma(treatment, kleinunternehmer)) return null;
   return { taxTreatment: treatment, exemption: treatment === "steuerfrei" ? (contact.taxExemption ?? null) : null };
 }
 
