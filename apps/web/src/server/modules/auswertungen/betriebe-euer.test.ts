@@ -390,6 +390,26 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect(betrag(je.get(betriebe.BER)!.euer, "sammelposten")).toBe(betrag(gemeinsam, "sammelposten"));
   });
 
+  it("Anlage ohne KOST1: die AfA nach Plan zählt wie gebucht als „ohne Zuordnung“ des Rückfall-Betriebs", async () => {
+    await reset("SKR03", "ist");
+    await assets.createAsset(actor, {
+      ...sonstige,
+      name: "Kamera",
+      method: "linear",
+      acquisitionDate: "2025-03-10",
+      cost: 240_000,
+      usefulLifeMonths: 48,
+    } as never);
+    const vorher = (await jeBetrieb(2025)).get(betriebe.BER)!;
+    expect(betrag(vorher.euer, "afa")).toBe(50_000);
+    await assets.bookDepreciation(actor, 2025, TODAY);
+    const nachher = (await jeBetrieb(2025)).get(betriebe.BER)!;
+    expect(nachher.euer.gewinn).toBe(vorher.euer.gewinn);
+    // Gebucht weist Haben die AfA der Anlage ohne Betrieb als „ohne Zuordnung“ aus; vorher aus dem Plan muss es dasselbe sein
+    expect(nachher.ohneZuordnung).toBe(-50_000);
+    expect(vorher.ohneZuordnung).toBe(nachher.ohneZuordnung);
+  });
+
   it("Gewerbesteuer: bei genau einem Gewerbebetrieb dort, bei zweien beim Rückfall-Betrieb mit Hinweis", async () => {
     await reset("SKR03", "ist");
     await bank.allocate(actor, {
