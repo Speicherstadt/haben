@@ -4,9 +4,9 @@ import { THEMES } from "./theme.ts";
 
 /**
  * Stellschrauben für Betreiber (#3241, #3395): Hintergrund, Schatten und Rand der Karten, Glas schwebender Flächen, Fokus
- * und Strich unter Links. Jede ist
- * optional, ihre Vorgabe ist der Wert von vorher, sodass sich ohne `betreiber.css` nichts ändert
- * (docs/installation-instanzen.md › Farben und Rundungen). Ob die Werte im Browser greifen, prüft e2e/design-variablen.spec.ts.
+ * und Strich unter Links. Jede ist optional, ihre Vorgabe ist der Wert von vorher, sodass sich ohne `betreiber.css` nichts
+ * ändert (docs/installation-instanzen.md › Farben und Rundungen). Ob die Werte im Browser greifen, prüft
+ * e2e/design-variablen.spec.ts.
  */
 
 const ohneKommentare = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]+/gm, "");
@@ -136,12 +136,17 @@ describe("Stellschrauben für Betreiber", () => {
       "text-decoration-color": "var(--link-decoration-color)",
     });
     expect(block("a").color).toBe("var(--link)");
+    // Knöpfe im Linkstil stehen neben Links (etwa im Banner) und tragen denselben Strich
+    const knopf = block(".link-button");
+    expect(knopf["text-decoration-line"]).toBe("var(--link-decoration)");
+    expect(knopf["text-decoration-color"]).toBe("var(--link-decoration-color)");
+    expect(knopf["text-decoration"]).toBeUndefined();
     const mitStrich = stylesheets().flatMap(([datei, text]) =>
       regeln(text)
         .filter((regel) => regel.deklarationen.includes("var(--link-decoration"))
         .map((regel) => `${datei}: ${regel.selektor}`),
     );
-    expect(mitStrich).toEqual(["styles.css: :where(a:any-link)"]);
+    expect(mitStrich).toEqual(["styles.css: :where(a:any-link)", "styles.css: .link-button"]);
   });
 
   // Nur Karten und Kontokarten; Trenner, Tabellenlinien, Dialoge und Gruppen behalten --line
@@ -156,5 +161,10 @@ describe("Stellschrauben für Betreiber", () => {
         .map((regel) => `${datei}: ${regel.selektor}`),
     );
     expect(mitRand).toEqual(["styles.css: .card", "styles/bank.css: .konto-karte", "styles/bank.css: .konto-klein"]);
+    // Eine angesprungene Karte blendet in ihren eigenen Rand aus; eine feste Farbe im letzten Schritt bliebe mit forwards
+    // stehen und wiche vom Rand des Betreibers ab
+    const ende = css.match(/@keyframes hervorheben \{[^@]*?100% \{([^}]*)\}/)?.[1];
+    expect(ende).toBeDefined();
+    expect(ende).not.toMatch(/border-color/);
   });
 });

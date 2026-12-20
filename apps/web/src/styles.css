@@ -2659,8 +2659,8 @@ button.fund-eintrag { cursor: pointer; }
 /* Senden-Karte neben langen Formularen bleibt beim Scrollen sichtbar */
 @media (min-width: 1101px) { .sticky-panel { position: sticky; top: calc(var(--below-head) + 16px); align-self: start; } }
 
-/* Knopf, der wie ein Link aussieht (z. B. „per E-Mail“ in Listen) */
-.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
+/* Knopf, der wie ein Link aussieht (z. B. „per E-Mail“ in Listen), mit demselben Strich wie Links (#3395) */
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration-line: var(--link-decoration); text-decoration-color: var(--link-decoration-color); cursor: pointer; }
 .link-button:hover { color: var(--link-hover); }
 .banner .link-button:hover { color: inherit; }
 
@@ -3153,11 +3153,12 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .einklapp-karte-kurz { margin-left: auto; }
 .einklapp-karte-inhalt { display: flex; flex-direction: column; gap: 12px; }
 .einklapp-karte-inhalt[hidden] { display: none; }
-/* Angesprungen per Anker: Rahmen in der Akzentfarbe, der nach etwa drei Sekunden verblasst */
+/* Angesprungen per Anker: Rahmen in der Akzentfarbe, der nach etwa drei Sekunden verblasst. Der letzte Schritt nennt keine
+   Randfarbe, so endet er im Rand der Karte (--card-border) */
 .card[data-hervorgehoben] { animation: hervorheben 4s ease-in forwards; scroll-margin-top: calc(var(--below-head, 0px) + 16px); }
 @keyframes hervorheben {
   0%, 70% { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-  100% { border-color: var(--line); box-shadow: var(--card-shadow); }
+  100% { box-shadow: var(--card-shadow); }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Ohne Übergang: der Rahmen steht drei Sekunden und verschwindet dann */

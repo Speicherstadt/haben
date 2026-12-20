@@ -80,7 +80,11 @@ async function gezeichnet(page: Page) {
     navLink.className = "nav-link";
     const ohneHref = document.createElement("a");
     ohneHref.textContent = "Anker";
-    document.querySelector(".auth-card")!.append(link, navLink, ohneHref);
+    // Ein Knopf im Linkstil trägt denselben Strich wie ein Link
+    const linkKnopf = document.createElement("button");
+    linkKnopf.className = "link-button";
+    linkKnopf.textContent = "Knopf";
+    document.querySelector(".auth-card")!.append(link, navLink, ohneHref, linkKnopf);
     const ab = getComputedStyle(vergleich);
     const imInhalt = getComputedStyle(link);
     const werte = {
@@ -97,8 +101,11 @@ async function gezeichnet(page: Page) {
       linkSchrift: imInhalt.color,
       navLink: getComputedStyle(navLink).textDecorationLine,
       ohneHref: getComputedStyle(ohneHref).textDecorationLine,
+      linkKnopf: getComputedStyle(linkKnopf).textDecorationLine,
+      linkKnopfFarbe: getComputedStyle(linkKnopf).textDecorationColor,
+      linkKnopfSchrift: getComputedStyle(linkKnopf).color,
     };
-    for (const element of [menue, vergleich, link, navLink, ohneHref]) element.remove();
+    for (const element of [menue, vergleich, link, navLink, ohneHref, linkKnopf]) element.remove();
     return werte;
   });
 }
@@ -119,6 +126,8 @@ for (const mode of ["light", "dark"] as const)
       linkFarbe: abWerk.linkSchrift,
       navLink: "none",
       ohneHref: "none",
+      linkKnopf: "underline",
+      linkKnopfFarbe: abWerk.linkKnopfSchrift,
     });
 
     await testStylesheet(page, regel(":root", STELLSCHRAUBEN));
@@ -135,6 +144,7 @@ for (const mode of ["light", "dark"] as const)
       linkFarbe: STELLSCHRAUBEN["--link-decoration-color"],
       navLink: "none",
       ohneHref: "none",
+      linkKnopf: "none",
     });
   });
 
@@ -148,5 +158,7 @@ test("Nur die Farbe des Strichs gesetzt: Links bleiben unterstrichen, die Naviga
     linkFarbe: STELLSCHRAUBEN["--link-decoration-color"],
     navLink: "none",
     ohneHref: "none",
+    linkKnopf: "underline",
+    linkKnopfFarbe: STELLSCHRAUBEN["--link-decoration-color"],
   });
 });
