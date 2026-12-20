@@ -5558,8 +5558,18 @@ export const bankOpeningBalances = pgTable(
   (t) => [index("bank_opening_balances_account").on(t.bankAccountId, t.cutoff), check("bank_opening_balances_kind", sql`${t.kind} in ('confirmed', 'set')`)],
 );
 
-/** Listen aus sevDesk, die Haben nur archiviert (#2377, #2378) */
-export const SEVDESK_LIST_ENDPOINTS = ["Tag", "TagRelation", "ContactCustomField", "ContactCustomFieldSetting"] as const;
+/**
+ * Listen aus sevDesk, die Haben nur archiviert (#2377, #2378), dazu der Verlauf der Buchhaltungseinstellungen und die
+ * Gewinnermittlung je Jahr (#3629; `ProfitAndLossCalculation`: je Jahr `{ year, euer, objects }` ohne die gezählten Belege)
+ */
+export const SEVDESK_LIST_ENDPOINTS = [
+  "Tag",
+  "TagRelation",
+  "ContactCustomField",
+  "ContactCustomFieldSetting",
+  "SevClientBookkeepingSettingsHistory",
+  "ProfitAndLossCalculation",
+] as const;
 export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
 
 /**

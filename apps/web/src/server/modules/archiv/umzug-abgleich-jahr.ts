@@ -10,7 +10,8 @@ import { legacyPayments } from "./umzug-umsatzsteuer.ts";
 import { SEVDESK_EXPORT_IST_CHECK, sevdeskExportIstIssue, sevdeskExportYear, voucherSourceChecks, withoutExportImage } from "./sevdesk-export-abgleich.ts";
 import { accountingTypeChecks, ACCOUNTING_TYPE_VAT_ISSUE, unclearAccountingTypes } from "./sevdesk-kontoart.ts";
 import { vatFieldsOf } from "./sevdesk-steuerarten.ts";
-import { versteuerungJahrHinweis } from "./sevdesk-versteuerung.ts";
+import { euerVergleich } from "./sevdesk-euer-abgleich.ts";
+import { einstellungenJahrHinweis, versteuerungJahrHinweis } from "./sevdesk-versteuerung.ts";
 
 type Beleg = ReconciliationData["classified"][number];
 
@@ -78,8 +79,16 @@ export function abgleichJahr(year: number, d: ReconciliationData) {
     bookings: bookings ? { total: bookings.total, unmatched: bookings.unmatched, withoutNumber: bookings.withoutNumber } : null,
     vat,
     vatIssue,
-    /** Zeiträume des Jahres, die sevDesk anders versteuert hat als Haben; null, wenn alles passt */
-    versteuerungHinweis: d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null,
+    /** Was sevDesk im Jahr anders hatte als Haben, aus Voranmeldungen und Einstellungen; null, wenn alles passt */
+    versteuerungHinweis:
+      [
+        d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null,
+        einstellungenJahrHinweis(d.sevdeskEinstellungen, year, d.habenEinstellungen),
+      ]
+        .filter(Boolean)
+        .join(" ") || null,
+    /** Gewinnermittlung von sevDesk neben den Zahlen aus Haben (#3629); null ohne Abruf */
+    sevdeskEuer: euerVergleich(year, d.businessRows, d.sevdeskEuer.get(year)),
     taxTypes: steuerartenDerEinnahmen(vouchers),
     lastInvoiceNumber: letzteRechnungsnummer(numberRows, yearRows),
     checks,

@@ -215,6 +215,20 @@ Haben archiviert jede Voranmeldung, die sevDesk an ELSTER übermittelt hat, mit 
 
 Ob sevDesk nach Ist oder Soll versteuert hat, steht in den Voranmeldungen. Weicht das von Haben ab, nennt der Abgleich die Zeiträume; prüfe die [Versteuerung](einrichtung.md#versteuerung-ist-oder-soll) mit **Zur Einrichtung**.
 
+Dazu holt Haben den Verlauf der Buchhaltungseinstellungen: Versteuerung, Kleinunternehmer und Gewinnermittlung je Änderung. Stand sevDesk in einem Jahr anders als Haben, nennt die Karte des Jahres die Stände mit dem Tag der Änderung. sevDesk speichert nur diesen Tag, nicht den Monat, ab dem die Änderung galt: Eine Umstellung auf Ist am 29. Dezember kann schon für das 4. Quartal gelten. Haben stellt nichts selbst um.
+
+#### Gewinnermittlung von sevDesk
+
+Je Jahr mit Belegen oder Voranmeldungen holt Haben die Gewinnermittlung von sevDesk: als EÜR nach Zu- und Abfluss, als GuV nach Belegdatum, wenn sevDesk zum Jahresende auf GuV stand. Das gilt unabhängig von Ist- oder Soll-Versteuerung. Die Karte des Jahres zeigt unter **EÜR in sevDesk** Einnahmen, Umsatzsteuer, Ausgaben, Vorsteuer und Gewinn neben denselben Summen aus den übernommenen Belegen mit Differenz. Haben rechnet dafür je Beleg den Teil, der im Jahr gezahlt wurde.
+
+Kleine Differenzen sind normal. Größere haben meist einen dieser Gründe:
+
+- sevDesk zählt bei den Ausgaben die Abschreibung, Haben die Anschaffung.
+- sevDesk rechnet Konten wie Darlehen mit, die Haben weder als Einnahme noch als Ausgabe zählt.
+- Ein Beleg ohne klare Einzelzahlungen fehlt auf der Seite von Haben; die Karte nennt ihre Zahl.
+
+Umsatzsteuer an das und Erstattungen vom Finanzamt stehen nur im Gewinn von sevDesk.
+
 ## Schritt 4: Anlagen übernehmen
 
 Mit verbundenem Token schlägt Haben jede Anlage aus sevDesk zur [Übernahme mit Restbuchwert](anlagen.md#übernahme-aus-lexoffice) vor. Gebucht wird nichts, bis du die AfA des Jahres buchst.

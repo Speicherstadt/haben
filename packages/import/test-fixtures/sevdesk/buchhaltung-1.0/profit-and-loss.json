@@ -1,0 +1,687 @@
+{
+  "2023-true": {
+    "objects": {
+      "earnings": {
+        "revenue_without_tax": {
+          "value": 0,
+          "objects": []
+        },
+        "revenue": {
+          "value": 20508.18,
+          "objects": {
+            "Invoice-1": {
+              "id": "1",
+              "objectName": "Invoice",
+              "additionalInformation": {
+                "value": 888
+              }
+            }
+          }
+        },
+        "taxin": {
+          "value": 3896.56,
+          "objects": {
+            "Invoice-1": {
+              "id": "1",
+              "objectName": "Invoice",
+              "additionalInformation": {
+                "value": 168.72
+              }
+            }
+          }
+        }
+      },
+      "costs": {
+        "vatout": {
+          "value": 2402.02,
+          "objects": {
+            "VoucherPos-1": {
+              "id": "1",
+              "objectName": "VoucherPos",
+              "additionalInformation": {
+                "value": 664.62
+              }
+            }
+          }
+        },
+        "taxout": {
+          "value": 446.18
+        },
+        "ic": {
+          "10": {
+            "translationCode": "ACCOUNTING_TYPE_PARKING_RENT",
+            "name": "Stellplatz/Garagenmiete",
+            "value": 7.5,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 1.86
+                }
+              }
+            }
+          },
+          "44": {
+            "translationCode": "ACCOUNTING_TYPE_BUSINESS_LUNCH",
+            "name": "Geschäftsessen",
+            "value": 40.58,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 3.05
+                }
+              }
+            }
+          },
+          "66": {
+            "translationCode": "ACCOUNTING_TYPE_ACCOMMODATION_BREAKFAST",
+            "name": "Übernachtungskosten / Frühstück",
+            "value": 31.85,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 27.84
+                }
+              }
+            }
+          },
+          "68": {
+            "translationCode": "ACCOUNTING_TYPE_INCIDENTALS",
+            "name": "Kleingeräte",
+            "value": 147.94,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 134.61
+                }
+              }
+            }
+          },
+          "71": {
+            "translationCode": "ACCOUNTING_TYPE_PURCHASES",
+            "name": "Sonstige Anschaffungen",
+            "value": 15.64,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 5.71
+                }
+              }
+            }
+          },
+          "74": {
+            "translationCode": "ACCOUNTING_TYPE_ACCOUNT_CARD_FEE",
+            "name": "Kontoführung / Kartengebühren",
+            "value": 0.03,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 0.03
+                }
+              }
+            }
+          },
+          "89": {
+            "translationCode": "ACCOUNTING_TYPE_INTERNET",
+            "name": "Internet",
+            "value": 37.66,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 15.9
+                }
+              }
+            }
+          },
+          "90": {
+            "translationCode": "ACCOUNTING_TYPE_MOBILE",
+            "name": "Mobil",
+            "value": 25.11,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 3.1
+                }
+              }
+            }
+          },
+          "92": {
+            "translationCode": "ACCOUNTING_TYPE_PUBLIC_LIABILITY",
+            "name": "Betriebshaftpflicht",
+            "value": 267.35,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 66.84
+                }
+              }
+            }
+          },
+          "93": {
+            "translationCode": "ACCOUNTING_TYPE_GUILD_ASSOCIATION_FEES",
+            "name": "Innungs- und Verbandsbeiträge",
+            "value": 14.06,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 14.06
+                }
+              }
+            }
+          },
+          "1598": {
+            "translationCode": "ACCOUNTING_TYPE_NON_DEDUCTIBLE_COSTS",
+            "name": "Nicht abzugsfähige Bewirtung (30%)",
+            "value": -12.17,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": -0.91
+                }
+              }
+            }
+          },
+          "2819": {
+            "translationCode": "ACCOUNTING_TYPE_SOFTWARE",
+            "name": "Software-Miete / Lizenzen",
+            "value": 148.88,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 3.29
+                }
+              }
+            }
+          },
+          "932306": {
+            "name": "<anon>",
+            "value": 43.63,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 3.73
+                }
+              }
+            }
+          },
+          "total": {
+            "value": 768.07
+          }
+        },
+        "dc": {
+          "18": {
+            "translationCode": "ACCOUNTING_TYPE_MATERIAL_PURCHASE",
+            "name": "Materialeinkauf",
+            "value": 1.34,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 1.34
+                }
+              }
+            }
+          },
+          "19": {
+            "translationCode": "ACCOUNTING_TYPE_GOODS_PURCHASE",
+            "name": "Wareneinkauf",
+            "value": 889.47,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 124.06
+                }
+              }
+            }
+          },
+          "total": {
+            "value": 890.8
+          }
+        },
+        "de": {
+          "68": {
+            "translationCode": "ACCOUNTING_TYPE_INCIDENTALS",
+            "name": "Kleingeräte",
+            "value": 56.65,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 37.23
+                }
+              }
+            }
+          },
+          "71": {
+            "translationCode": "ACCOUNTING_TYPE_PURCHASES",
+            "name": "Sonstige Anschaffungen",
+            "value": 12.96,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 12.96
+                }
+              }
+            }
+          },
+          "932306": {
+            "name": "<anon>",
+            "value": 786.36,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 24.16
+                }
+              }
+            }
+          },
+          "total": {
+            "value": 855.96
+          }
+        }
+      },
+      "totalrevenue": {
+        "value": 20508.18
+      },
+      "totalearnings": {
+        "value": 24404.73
+      },
+      "totalcosts": {
+        "value": 5363.03
+      },
+      "profit": {
+        "value": 19041.7
+      }
+    }
+  },
+  "2023-false": {
+    "objects": {
+      "earnings": {
+        "revenue_without_tax": {
+          "value": 0,
+          "objects": []
+        },
+        "revenue": {
+          "value": 19086.45,
+          "objects": {
+            "Invoice-1": {
+              "id": "1",
+              "objectName": "Invoice",
+              "additionalInformation": {
+                "value": 888
+              }
+            }
+          }
+        },
+        "taxin": {
+          "value": 1372.26,
+          "objects": {
+            "VoucherPos-1": {
+              "id": "1",
+              "objectName": "VoucherPos",
+              "additionalInformation": {
+                "value": 224.96
+              }
+            }
+          }
+        }
+      },
+      "costs": {
+        "ic": {
+          "total": {
+            "value": 763.95
+          }
+        },
+        "dc": {
+          "total": {
+            "value": 890.8
+          }
+        },
+        "de": {
+          "total": {
+            "value": 855.96
+          }
+        }
+      },
+      "totalrevenue": {
+        "value": 19086.45
+      },
+      "totalearnings": {
+        "value": 19086.45
+      },
+      "totalcosts": {
+        "value": 2510.72
+      },
+      "profit": {
+        "value": 16575.73
+      }
+    }
+  },
+  "2024-true": {
+    "objects": {
+      "earnings": {
+        "revenue_without_tax": {
+          "value": 0,
+          "objects": []
+        },
+        "revenue": {
+          "value": 23445.36,
+          "objects": {
+            "Invoice-1": {
+              "id": "1",
+              "objectName": "Invoice",
+              "additionalInformation": {
+                "value": 58.28
+              }
+            }
+          }
+        },
+        "taxin": {
+          "value": 4454.63,
+          "objects": {
+            "Invoice-1": {
+              "id": "1",
+              "objectName": "Invoice",
+              "additionalInformation": {
+                "value": 11.07
+              }
+            }
+          }
+        },
+        "vatin": {
+          "value": 813.78,
+          "objects": {
+            "VoucherPos-1": {
+              "id": "1",
+              "objectName": "VoucherPos",
+              "additionalInformation": {
+                "value": 813.78
+              }
+            }
+          }
+        }
+      },
+      "costs": {
+        "vatout": {
+          "value": 3221.31,
+          "objects": {
+            "VoucherPos-1": {
+              "id": "1",
+              "objectName": "VoucherPos",
+              "additionalInformation": {
+                "value": 767.37
+              }
+            }
+          }
+        },
+        "taxout": {
+          "value": 1640.96
+        },
+        "ic": {
+          "5": {
+            "translationCode": "ACCOUNTING_TYPE_PETROL",
+            "name": "Benzin",
+            "value": 192.81,
+            "objects": {}
+          },
+          "6": {
+            "translationCode": "ACCOUNTING_TYPE_INSPECTION_REPAIR",
+            "name": "Inspektion/Reparatur",
+            "value": 171.8,
+            "objects": {}
+          },
+          "7": {
+            "translationCode": "ACCOUNTING_TYPE_VEHICLE_TAX",
+            "name": "KFZ-Steuer",
+            "value": 24.42,
+            "objects": {}
+          },
+          "8": {
+            "translationCode": "ACCOUNTING_TYPE_VEHICLE_INSURANCE",
+            "name": "KFZ-Versicherung",
+            "value": 191.09,
+            "objects": {}
+          },
+          "11": {
+            "translationCode": "ACCOUNTING_TYPE_CAR_MAINTENANCE",
+            "name": "Wagenpflege",
+            "value": 3.11,
+            "objects": {}
+          },
+          "12": {
+            "translationCode": "ACCOUNTING_TYPE_OTHER_VEHICLE_COSTS",
+            "name": "Sonstige KFZ-Kosten",
+            "value": 205.68,
+            "objects": {}
+          },
+          "23": {
+            "translationCode": "ACCOUNTING_TYPE_TAX_CONSULTANT",
+            "name": "Steuerberater",
+            "value": 114.59,
+            "objects": {}
+          },
+          "62": {
+            "translationCode": "ACCOUNTING_TYPE_TRAIN_PLANE_TICKET",
+            "name": "Bahn- / Flugticket, Mietwagen",
+            "value": 7.88,
+            "objects": {}
+          },
+          "72": {
+            "translationCode": "ACCOUNTING_TYPE_OFFICE_SUPPLIES",
+            "name": "Bürobedarf",
+            "value": 2.73,
+            "objects": {}
+          },
+          "73": {
+            "translationCode": "ACCOUNTING_TYPE_ACCOUNT_RATES",
+            "name": "Girokonto Zinsen",
+            "value": 1.11,
+            "objects": {}
+          },
+          "74": {
+            "translationCode": "ACCOUNTING_TYPE_ACCOUNT_CARD_FEE",
+            "name": "Kontoführung / Kartengebühren",
+            "value": 0.03,
+            "objects": {}
+          },
+          "79": {
+            "translationCode": "ACCOUNTING_TYPE_REMINDER_FEES",
+            "name": "Mahngebühren",
+            "value": 1.85,
+            "objects": {}
+          },
+          "89": {
+            "translationCode": "ACCOUNTING_TYPE_INTERNET",
+            "name": "Internet",
+            "value": 143.05,
+            "objects": {}
+          },
+          "90": {
+            "translationCode": "ACCOUNTING_TYPE_MOBILE",
+            "name": "Mobil",
+            "value": 48.36,
+            "objects": {}
+          },
+          "92": {
+            "translationCode": "ACCOUNTING_TYPE_PUBLIC_LIABILITY",
+            "name": "Betriebshaftpflicht",
+            "value": 267.35,
+            "objects": {}
+          },
+          "93": {
+            "translationCode": "ACCOUNTING_TYPE_GUILD_ASSOCIATION_FEES",
+            "name": "Innungs- und Verbandsbeiträge",
+            "value": 17.21,
+            "objects": {}
+          },
+          "2816": {
+            "translationCode": "ACCOUNTING_TYPE_COSTS_BOOKKEEPING",
+            "name": "Buchführungskosten",
+            "value": 14.8,
+            "objects": {}
+          },
+          "2819": {
+            "translationCode": "ACCOUNTING_TYPE_SOFTWARE",
+            "name": "Software-Miete / Lizenzen",
+            "value": 122.28,
+            "objects": {}
+          },
+          "65231": {
+            "translationCode": "ACCOUNTING_TYPE_OTHER_DUES",
+            "name": "Sonstige Abgaben",
+            "value": 5.55,
+            "objects": {}
+          },
+          "932306": {
+            "name": "<anon>",
+            "value": 111.17,
+            "objects": {}
+          },
+          "1080100": {
+            "name": "<anon>",
+            "value": 18.66,
+            "objects": {}
+          },
+          "1128015": {
+            "name": "<anon>",
+            "value": -4649.97,
+            "objects": {
+              "VoucherPos-1": {
+                "id": "1",
+                "objectName": "VoucherPos",
+                "additionalInformation": {
+                  "value": 12.03
+                }
+              }
+            }
+          },
+          "total": {
+            "value": -2984.46
+          }
+        },
+        "dc": {
+          "19": {
+            "translationCode": "ACCOUNTING_TYPE_GOODS_PURCHASE",
+            "name": "Wareneinkauf",
+            "value": 812.99,
+            "objects": {}
+          },
+          "2821": {
+            "translationCode": "ACCOUNTING_TYPE_ADVANCED_EDUCATION",
+            "name": "Fortbildung / Weiterbildung",
+            "value": 40.57,
+            "objects": {}
+          },
+          "25227": {
+            "translationCode": "ACCOUNTING_TYPE_MINIJOB_TAX",
+            "name": "Pauschale Steuern für Minijobber",
+            "value": 183.32,
+            "objects": {}
+          },
+          "25228": {
+            "translationCode": "ACCOUNTING_TYPE_MINIJOB_WAGE",
+            "name": "Löhne für Minijobs",
+            "value": 995.3,
+            "objects": {}
+          },
+          "1080101": {
+            "name": "<anon>",
+            "value": 82.71,
+            "objects": {}
+          },
+          "1081316": {
+            "name": "<anon>",
+            "value": 31.09,
+            "objects": {}
+          },
+          "1191986": {
+            "name": "<anon>",
+            "value": 92.5,
+            "objects": {}
+          },
+          "total": {
+            "value": 2238.47
+          }
+        },
+        "de": {
+          "68": {
+            "translationCode": "ACCOUNTING_TYPE_INCIDENTALS",
+            "name": "Kleingeräte",
+            "value": 65.15,
+            "objects": {}
+          },
+          "72": {
+            "translationCode": "ACCOUNTING_TYPE_OFFICE_SUPPLIES",
+            "name": "Bürobedarf",
+            "value": 6.27,
+            "objects": {}
+          },
+          "2812": {
+            "translationCode": "ACCOUNTING_TYPE_CARS",
+            "name": "PKW",
+            "value": 464.27,
+            "objects": {}
+          },
+          "932306": {
+            "name": "<anon>",
+            "value": 468.49,
+            "objects": {}
+          },
+          "1080100": {
+            "name": "<anon>",
+            "value": 206.44,
+            "objects": {}
+          },
+          "total": {
+            "value": 1210.6
+          }
+        }
+      },
+      "totalrevenue": {
+        "value": 23445.36
+      },
+      "totalearnings": {
+        "value": 28713.77
+      },
+      "totalcosts": {
+        "value": 5326.89
+      },
+      "profit": {
+        "value": 23386.88
+      }
+    }
+  }
+}

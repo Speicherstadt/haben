@@ -32,6 +32,8 @@ const LABELS: Record<SevdeskListEndpoint | "Feed", string> = {
   TagRelation: "Zuordnungen der Tags",
   ContactCustomField: "Eigene Kontaktfelder",
   ContactCustomFieldSetting: "Namen der eigenen Kontaktfelder",
+  SevClientBookkeepingSettingsHistory: "Verlauf der Buchhaltungseinstellungen",
+  ProfitAndLossCalculation: "Gewinnermittlung je Jahr",
   Feed: "Verlauf",
 };
 
@@ -44,7 +46,7 @@ function isFatal(error: unknown, signal: AbortSignal): boolean {
  * Ein Teil des Schritts: Abruf und Speichern. Ein Fehler, auch beim Speichern, steht im Fortschritt, und die übrigen Teile
  * laufen weiter; 404 endet still; 401, 403 und Abbruch beenden den Umzug wie in den anderen Schritten.
  */
-async function part(endpoint: SevdeskListEndpoint | "Feed", progress: LexofficeImportProgress, signal: AbortSignal, run: () => Promise<void>) {
+export async function part(endpoint: SevdeskListEndpoint | "Feed", progress: LexofficeImportProgress, signal: AbortSignal, run: () => Promise<void>) {
   try {
     await run();
   } catch (error) {
@@ -58,7 +60,7 @@ async function part(endpoint: SevdeskListEndpoint | "Feed", progress: LexofficeI
   }
 }
 
-async function fetchAll<T>(items: () => AsyncGenerator<T>): Promise<T[]> {
+export async function fetchAll<T>(items: () => AsyncGenerator<T>): Promise<T[]> {
   const out: T[] = [];
   for await (const item of items()) out.push(item);
   return out;
@@ -79,22 +81,31 @@ export async function importSevdeskExtras(
   ];
   for (const [endpoint, items] of lists) {
     await part(endpoint, progress, signal, async () => {
-      const raw = (await fetchAll(items)) as Record<string, unknown>[];
-      // Ein unveränderter Stand kommt nicht noch einmal an: die Tabelle und das Audit-Log wachsen nur mit Änderungen
-      await withActor(actor, async (tx) => {
-        const [same] = await tx.execute<{ same: boolean }>(sql`
-          select raw = ${JSON.stringify(raw)}::jsonb as same from sevdesk_list_snapshots where endpoint = ${endpoint}
-          order by created_at desc, id desc limit 1`);
-        if (same?.same) return;
-        await tx
-          .insert(schema.sevdeskListSnapshots)
-          .values({ importId, endpoint, raw })
-          .onConflictDoNothing({ target: [schema.sevdeskListSnapshots.importId, schema.sevdeskListSnapshots.endpoint] });
-      });
-      progress.sevdeskLists = { ...progress.sevdeskLists, [endpoint]: raw.length };
+      await saveList(actor, importId, endpoint, (await fetchAll(items)) as Record<string, unknown>[], progress);
     });
   }
   await part("Feed", progress, signal, () => importFeed(actor, importId, client, progress));
+}
+
+/** Speichert den Stand einer Liste; ein unveränderter kommt nicht noch einmal an, Tabelle und Audit-Log wachsen nur mit Änderungen */
+export async function saveList(
+  actor: string,
+  importId: string,
+  endpoint: SevdeskListEndpoint,
+  raw: Record<string, unknown>[],
+  progress: LexofficeImportProgress,
+): Promise<void> {
+  await withActor(actor, async (tx) => {
+    const [same] = await tx.execute<{ same: boolean }>(sql`
+      select raw = ${JSON.stringify(raw)}::jsonb as same from sevdesk_list_snapshots where endpoint = ${endpoint}
+      order by created_at desc, id desc limit 1`);
+    if (same?.same) return;
+    await tx
+      .insert(schema.sevdeskListSnapshots)
+      .values({ importId, endpoint, raw })
+      .onConflictDoNothing({ target: [schema.sevdeskListSnapshots.importId, schema.sevdeskListSnapshots.endpoint] });
+  });
+  progress.sevdeskLists = { ...progress.sevdeskLists, [endpoint]: raw.length };
 }
 
 /** Verlauf aller Objekte; je Eintrag und Stand eine Zeile, ein weiterer Abruf ergänzt nur neue Fassungen */
@@ -137,7 +148,7 @@ async function importFeed(actor: string, importId: string, client: SevdeskClient
  * Jüngster gespeicherter Stand einer Liste, je Liste für sich: Scheitert in einem späteren Abruf nur /Tag, bleiben die
  * Namen des früheren Abrufs gültig. Leer, wenn nie abgerufen.
  */
-async function latestList<T>(endpoint: SevdeskListEndpoint): Promise<T[]> {
+export async function latestList<T>(endpoint: SevdeskListEndpoint): Promise<T[]> {
   const [row] = await db
     .select({ raw: schema.sevdeskListSnapshots.raw })
     .from(schema.sevdeskListSnapshots)

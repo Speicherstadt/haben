@@ -1,10 +1,15 @@
-import { monthsOfPeriod, periodLabel, type Versteuerung } from "@haben/core";
+import { datumDeutsch, monthsOfPeriod, periodLabel, type Gewinnermittlungsart, type Versteuerung } from "@haben/core";
+import type { SevSettingsChange } from "@haben/import";
 
 /*
- * Versteuerungsart in sevDesk gegen die Einstellung in Haben (#472). sevDesk nennt sie nur in den übermittelten
- * Voranmeldungen (`actualTaxation` in GET /VatReport, siehe packages/import/src/sevdesk/voranmeldung.ts); die OpenAPI hat
- * dafür kein Feld an SevClient oder in den Einstellungen. Sie gilt deshalb je Zeitraum, und ein Wechsel zwischen Jahren
- * zeigt sich als Wechsel zwischen Voranmeldungen. Haben warnt nur, es stellt nichts um.
+ * Versteuerungsart in sevDesk gegen die Einstellung in Haben (#472), aus zwei Quellen:
+ *
+ * - Die übermittelten Voranmeldungen (`actualTaxation` in GET /VatReport, siehe packages/import/src/sevdesk/voranmeldung.ts)
+ *   nennen sie je Zeitraum; ein Wechsel zwischen Jahren zeigt sich als Wechsel zwischen Voranmeldungen.
+ * - Der Verlauf der Buchhaltungseinstellungen (#3629, packages/import/src/sevdesk/einstellungen.ts) nennt dazu
+ *   Kleinunternehmer und Gewinnermittlung, aber nur den Tag der Änderung, nicht ab welchem Monat sie galt.
+ *
+ * Haben warnt nur, es stellt nichts um.
  */
 
 export type SevVatTaxation = {
@@ -131,4 +136,64 @@ export function versteuerungJahrHinweis(a: VersteuerungAbweichung, year: number)
   const imJahr = a.jahre.get(year);
   if (!imJahr) return null;
   return `In sevDesk nach ${NAME[a.sevdesk]} übermittelt: ${imJahr.join(", ")}. Haben rechnet nach ${NAME[a.haben]}; die Umsatzsteuer je Monat kann dort von den Voranmeldungen abweichen.`;
+}
+
+// ------------------------------------------------------------ Verlauf der Einstellungen (#3629)
+
+/** Was Haben für ein Jahr eingestellt hat */
+export type HabenEinstellungen = {
+  versteuerung: Versteuerung;
+  kleinunternehmerAm: (date: string) => boolean;
+  gewinnermittlungImJahr: (year: number) => Gewinnermittlungsart;
+};
+
+/** Ein Stand im Jahr: ab dem Tag der Änderung (JJJJ-MM-TT), null ab Jahresbeginn */
+type Abschnitt = { ab: string | null; value: boolean };
+
+/**
+ * Stände eines Feldes im Jahr: der vom Jahresbeginn, dann jede Änderung im Jahr. Mehrere Änderungen an einem Tag zählen als
+ * die letzte; vor der ersten Änderung überhaupt gilt ihr Stand (Anlegen des Kontos).
+ */
+function abschnitte(changes: readonly SevSettingsChange[], year: number, pick: (c: SevSettingsChange) => boolean | null): Abschnitt[] {
+  const known = changes.flatMap((c) => {
+    const value = pick(c);
+    return value == null ? [] : [{ day: c.at.slice(0, 10), value }];
+  });
+  const start = known.findLast((c) => c.day < `${year}-01-01`);
+  const inYear = known.filter((c) => c.day.startsWith(`${year}-`));
+  const days = [...new Map(inYear.map((c) => [c.day, c.value])).entries()].map(([day, value]) => ({ ab: day, value }));
+  const list: Abschnitt[] = start ? [{ ab: null, value: start.value }, ...days] : days.map((d, i) => (i === 0 ? { ...d, ab: null } : d));
+  return list.filter((a, i) => i === 0 || a.value !== list[i - 1]!.value);
+}
+
+const stand = (list: readonly Abschnitt[], name: (v: boolean) => string) =>
+  list.map((a) => (a.ab ? `ab ${datumDeutsch(a.ab)} ${name(a.value)}` : name(a.value))).join(", ");
+
+/**
+ * Hinweis im Jahr, wenn sevDesk laut Verlauf der Einstellungen anders stand als Haben: Versteuerung, Kleinunternehmer,
+ * Gewinnermittlung; null, wenn alles passt oder der Verlauf fehlt
+ */
+export function einstellungenJahrHinweis(changes: readonly SevSettingsChange[], year: number, haben: HabenEinstellungen): string | null {
+  const teile: string[] = [];
+  const ist = abschnitte(changes, year, (c) => c.ist);
+  if (ist.some((a) => (a.value ? "ist" : "soll") !== haben.versteuerung)) {
+    teile.push(`Versteuerung ${stand(ist, (v) => (v ? "Ist" : "Soll"))} (Haben: ${NAME[haben.versteuerung]})`);
+  }
+  const ku = abschnitte(changes, year, (c) => c.kleinunternehmer);
+  const tage = (a: Abschnitt, i: number) => [a.ab ?? `${year}-01-01`, ...(i === ku.length - 1 ? [`${year}-12-31`] : [])];
+  if (ku.some((a, i) => tage(a, i).some((d) => haben.kleinunternehmerAm(d) !== a.value))) {
+    const habenKu = [`${year}-01-01`, `${year}-12-31`].map(haben.kleinunternehmerAm);
+    const habenText = habenKu[0] === habenKu[1] ? (habenKu[0] ? "Kleinunternehmer" : "regelbesteuert") : "wechselt im Jahr";
+    teile.push(`${stand(ku, (v) => (v ? "Kleinunternehmer" : "regelbesteuert"))} (Haben: ${habenText})`);
+  }
+  const euer = abschnitte(changes, year, (c) => c.euer);
+  const habenEuer = haben.gewinnermittlungImJahr(year) === "euer";
+  if (euer.some((a) => a.value !== habenEuer)) {
+    teile.push(`Gewinnermittlung ${stand(euer, (v) => (v ? "EÜR" : "GuV"))} (Haben: ${habenEuer ? "EÜR" : "Bilanz"})`);
+  }
+  if (teile.length === 0) return null;
+  return (
+    `In den Einstellungen von sevDesk ${year}: ${teile.join("; ")}. ` +
+    "sevDesk nennt den Tag der Änderung, nicht ab welchem Monat sie galt. Prüfe die Einstellungen in Haben; Haben stellt nichts selbst um."
+  );
 }

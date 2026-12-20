@@ -88,3 +88,6 @@ export { DATEV_AUFTRAG_PFAD, pruefeSevdeskAnfrage, SevdeskAnfrageAbgelehnt } fro
 export { sevdeskSicherungsplan, type SevPlanErgebnis } from "./web-sicherung/plan.ts";
 export { SEV_WEB_TEIL_GRENZE, teilBauen, teileEinteilen } from "./web-sicherung/teile.ts";
 export { leseSevdeskSicherung, SevdeskWebSicherungError, type SevWebSicherung, wiedergabeFetch } from "./web-sicherung/wiedergabe.ts";
+export { sevProfitAndLoss, sevSettingsHistory } from "./client-einstellungen.ts";
+export { mapSevSettingsHistory, type SevSettingsChange, type SevSettingsHistory } from "./einstellungen.ts";
+export { sevEuerSummen, stripSevProfitAndLoss, sevYearRange, type SevEuerSummen } from "./euer.ts";

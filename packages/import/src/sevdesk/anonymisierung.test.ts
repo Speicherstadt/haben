@@ -141,7 +141,8 @@ function pruefeJson(datei: string, wert: unknown): string[] {
     if (feld === "reportingValues") return platzhalterKennzahlen(inhalt) ? [] : [`${datei}: ${feld} = ${String(inhalt)}`];
     const erlaubt =
       feld === "name"
-        ? NAME_FREI.has(String(objekt.objectName))
+        ? // Buchungskonto in der Gewinnermittlung (profit-and-loss.json): mit translationCode eines von sevDesk, eigene ohne
+          NAME_FREI.has(String(objekt.objectName)) || String(objekt.translationCode ?? "").startsWith("ACCOUNTING_TYPE_")
           ? null
           : nurAnon
         : feld === "text" && objekt.objectName === "TaxSet"

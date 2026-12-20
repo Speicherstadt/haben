@@ -64,6 +64,9 @@ import {
 import { type SevAccountingContact, sevAccountingContactSchema } from "./personenkonten.ts";
 
 export { SevdeskApiError };
+/** Verbindung für Abrufe in eigenen Dateien des Pakets (client-*.ts), damit diese Datei nicht weiter wächst */
+export const connectionOf = (client: SevdeskClient): Connection => connections.get(client)!;
+const connections = new WeakMap<SevdeskClient, Connection>();
 
 /**
  * Lesender Client für die sevDesk-API. Alle Requests laufen nacheinander durch eine Drossel.
@@ -76,6 +79,7 @@ export class SevdeskClient {
 
   constructor(options: SevdeskClientOptions) {
     this.#connection = createConnection(options);
+    connections.set(this, this.#connection);
   }
 
   // ------------------------------------------------------------ Endpunkte
