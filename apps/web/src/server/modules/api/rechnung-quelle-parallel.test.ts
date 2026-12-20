@@ -162,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Storno, Korrektur und Mahnung über die API: 
     await pruefungOhneBefund();
   }, 60_000);
 
-  it("über Umwege: Storno und Korrektur per Id stornieren, korrigieren oder mahnen 403/422; Mahnung einer anderen Rechnung nicht über deren Pfad", async () => {
+  it("über Umwege: Storno und Korrektur per Id stornieren, korrigieren oder mahnen 422; Mahnung einer anderen Rechnung nicht über deren Pfad", async () => {
     const erste = await rechnung("4711");
     const zweite = await rechnung("4712");
     const bearer = await token(["rechnungen:stornieren", "rechnungen:korrigieren", "rechnungen:mahnen", "rechnungen:lesen"]);
@@ -180,9 +180,9 @@ describe.skipIf(!testDatabaseUrl)("Storno, Korrektur und Mahnung über die API: 
 
     const storno = await (await request(bearer, "POST", `/rechnungen/${erste.id}/stornieren`)).json();
     expect(storno).toMatchObject({ kind: "storno", storniert: true });
-    // Das Storno selbst und die stornierte Rechnung: kein zweites Storno, keine Korrektur, keine Mahnung
-    expect((await request(bearer, "POST", `/rechnungen/${storno.id}/stornieren`)).status).toBe(403);
-    expect((await request(bearer, "POST", `/rechnungen/${storno.id}/korrigieren`, { externalId: "g-3" })).status).toBe(403);
+    // Das Storno selbst (ohne Quelle) und die stornierte Rechnung: kein zweites Storno, keine Korrektur, keine Mahnung
+    expect((await request(bearer, "POST", `/rechnungen/${storno.id}/stornieren`)).status).toBe(422);
+    expect((await request(bearer, "POST", `/rechnungen/${storno.id}/korrigieren`, { externalId: "g-3" })).status).toBe(422);
     expect((await request(bearer, "POST", `/rechnungen/${erste.id}/korrigieren`, { externalId: "g-4", lines: [{ position: 1 }] })).status).toBe(422);
     expect((await request(bearer, "POST", `/rechnungen/${erste.id}/mahnungen`, { level: 1 })).status).toBe(422);
     expect(await sql`select id from invoices where kind = 'storno'`).toHaveLength(2);

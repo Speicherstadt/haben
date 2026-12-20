@@ -139,7 +139,7 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur über die API mit Recht 
       ]);
     });
 
-    it("ohne Recht, für eine fremde Quelle oder eine in Haben angelegte Rechnung 403; nichts entsteht", async () => {
+    it("ohne Recht oder für eine fremde Quelle 403, für eine in Haben angelegte Rechnung 422 wie beim Festschreiben; nichts entsteht", async () => {
       amTag("2026-10-15");
       await reset();
       const eigene = await rechnung({ externalSource: "abo", externalId: "1" });
@@ -153,11 +153,15 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur über die API mit Recht 
         expect(response.status, path).toBe(403);
         expect(await response.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringMatching(/rechnungen:(stornieren|korrigieren)/) } });
       }
-      for (const other of [fremde, vonHand]) {
-        const storno = await post(alles, `/rechnungen/${other.id}/stornieren`);
-        expect(storno.status).toBe(403);
-        expect(await storno.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringMatching(/„abo“/) } });
-        expect((await post(alles, `/rechnungen/${other.id}/korrigieren`, { externalId: "k-1" })).status).toBe(403);
+      const storno = await post(alles, `/rechnungen/${fremde.id}/stornieren`);
+      expect(storno.status).toBe(403);
+      expect(await storno.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringMatching(/„abo“/) } });
+      expect((await post(alles, `/rechnungen/${fremde.id}/korrigieren`, { externalId: "k-1" })).status).toBe(403);
+      // Ohne externe Referenz wie beim Festschreiben (external-finalize.ts): 422, nicht 403
+      for (const path of [`/rechnungen/${vonHand.id}/stornieren`, `/rechnungen/${vonHand.id}/korrigieren`]) {
+        const response = await post(alles, path, path.endsWith("korrigieren") ? { externalId: "k-1" } : undefined);
+        expect(response.status, path).toBe(422);
+        expect(await response.json()).toMatchObject({ error: { code: "unprocessable", message: expect.stringMatching(/externer Referenz/) } });
       }
       expect(await sql`select id from invoices where kind <> 'rechnung'`).toHaveLength(0);
     });

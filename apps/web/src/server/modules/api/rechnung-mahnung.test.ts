@@ -114,7 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
 
   const mahnungen = async (invoiceId: string) => sql`select level, fee, total from dunnings where invoice_id = ${invoiceId} order by created_at`;
 
-  it("ohne Recht, für eine fremde Quelle oder eine in Haben angelegte Rechnung 403; keine Mahnung entsteht", async () => {
+  it("ohne Recht oder für eine fremde Quelle 403, für eine in Haben angelegte Rechnung 422; keine Mahnung entsteht", async () => {
     const eigene = await rechnung({ externalSource: "abo", externalId: "1" });
     const fremde = await rechnung({ externalSource: "shop", externalId: "1" });
     const vonHand = await rechnung(null);
@@ -124,11 +124,12 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     const fehlt = await request(ohne, `/rechnungen/${eigene.id}/mahnungen`, { level: 1 });
     expect(fehlt.status).toBe(403);
     expect(await fehlt.json()).toMatchObject({ error: { message: expect.stringMatching(/rechnungen:mahnen/) } });
-    for (const other of [fremde, vonHand]) {
-      const response = await request(mahnen, `/rechnungen/${other.id}/mahnungen`, { level: 1 });
-      expect(response.status).toBe(403);
-      expect(await response.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringMatching(/„abo“/) } });
-    }
+    const fremd = await request(mahnen, `/rechnungen/${fremde.id}/mahnungen`, { level: 1 });
+    expect(fremd.status).toBe(403);
+    expect(await fremd.json()).toMatchObject({ error: { code: "forbidden", message: expect.stringMatching(/„abo“/) } });
+    const ohneReferenz = await request(mahnen, `/rechnungen/${vonHand.id}/mahnungen`, { level: 1 });
+    expect(ohneReferenz.status).toBe(422);
+    expect(await ohneReferenz.json()).toMatchObject({ error: { code: "unprocessable", message: expect.stringMatching(/externer Referenz/) } });
     // Den Mahnstand liest das Leserecht, nicht das Recht zum Mahnen
     expect((await request(mahnen, `/rechnungen/${eigene.id}/mahnungen`)).status).toBe(403);
     expect(await sql`select id from dunnings`).toHaveLength(0);
