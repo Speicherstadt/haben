@@ -152,24 +152,7 @@ export function NameUndZweckDialog({
           onChange={setKostenwahl}
         />
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} error={error} />}
-        {mitAutomatik && (
-          <div className="checkbox-hinted">
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={autoAllocationEnabled}
-                onChange={(e) => setAutoAllocationEnabled(e.target.checked)}
-                aria-describedby="auto-zuordnung-hinweis"
-              />
-              <span>Eindeutige Zahlungseingänge automatisch zuordnen</span>
-            </label>
-            <span id="auto-zuordnung-hinweis" className="field-hint">
-              Haben bucht einen Eingang ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, der Verwendungszweck die
-              vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt und keine andere Rechnung in Frage kommt. Alles andere bleibt ein
-              Vorschlag. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
-            </span>
-          </div>
-        )}
+        {mitAutomatik && <AutomatikFeld checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
         {!dienstleister && (
           <span className="small muted">
             Der Name ist nur Anzeige; Umsätze und Import über die IBAN bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen
@@ -188,6 +171,24 @@ export function NameUndZweckDialog({
         </div>
       </form>
     </FormDialog>
+  );
+}
+
+/** Haken der Zuordnung ohne Klick (auto-zuordnung.ts) mit dem Hinweis, wann sie bucht */
+function AutomatikFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
+  return (
+    <div className="checkbox-hinted">
+      <label className="checkbox">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="auto-zuordnung-hinweis" />
+        <span>Eindeutige Zahlungseingänge automatisch zuordnen</span>
+      </label>
+      <span id="auto-zuordnung-hinweis" className="field-hint">
+        Haben bucht einen Eingang in Euro ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, der Verwendungszweck die
+        vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt, keine andere Rechnung in Frage kommt und sein Zeitraum noch nicht gemeldet
+        ist. Alles andere bleibt ein Vorschlag, ebenso alles nach dem Stilllegen des Kontos. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt. Jede
+        Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
+      </span>
+    </div>
   );
 }
 
