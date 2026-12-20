@@ -2,7 +2,9 @@
 
 import { eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
+import { periodReported } from "../buchhaltung/index.ts";
 import { ownAccounts } from "./accounts.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
 
@@ -113,7 +115,17 @@ async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
   const kandidaten = (await mitHinweisen(umsaetze, items, own, own)).filter((zeile) => eindeutig(zeile, items));
   let gebucht = 0;
   const meldungen: Meldung[] = [];
-  for (const { id } of kandidaten) {
+  for (const { id, bookingDate, counterpartyName } of kandidaten) {
+    // Von Hand bucht Haben auch in einen gemeldeten Monat, und der Abgleich im Journal verlangt danach eine berichtigte
+    // Meldung; ohne Klick sähe das niemand. Ein abgeschlossenes Jahr ließe die Buchung ohnehin scheitern
+    if (await periodReported(db, bookingDate)) {
+      const umsatz = `${counterpartyName || "ohne Gegenpartei"} vom ${formatDate(bookingDate)}`;
+      meldungen.push({
+        umsatzId: id,
+        text: `Automatische Zuordnung: Der Umsatz ${umsatz} bleibt ein Vorschlag, sein Zeitraum ist schon gemeldet (Voranmeldung, Jahreserklärung oder abgeschlossenes Jahr). Ordne ihn von Hand zu, wenn er dorthin gehört.`,
+      });
+      continue;
+    }
     try {
       gebucht += await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: eindeutig, buchung: { ibanAmKontakt: false } });
     } catch (error) {
