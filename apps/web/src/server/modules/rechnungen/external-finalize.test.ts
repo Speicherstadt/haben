@@ -337,6 +337,20 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     }
   });
 
+  it("versendet keine stornierte Rechnung, mit und ohne den Schalter; ohne senden kommt sie zurück", async () => {
+    await mailSettings();
+    const offen = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "1" });
+    const bezahlt = await ebayDraft({}, { externalSource: "ebay", externalId: "2" });
+    for (const { id } of [offen, bezahlt]) {
+      await rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
+      await rechnungen.cancelInvoice(actor, id, "2026-09-02");
+    }
+    expect(await runUnbezahlt(offen.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/storniert/) });
+    expect(await run(bezahlt.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/storniert/) });
+    expect(await runUnbezahlt(offen.id)).toMatchObject({ ok: true, finalized: false, versand: { status: "nicht_verlangt" } });
+    expect(sent).toHaveLength(0);
+  });
+
   it("zwei gleichzeitige Aufrufe liefern beide die Rechnung, statt dass einer mit 422 scheitert", async () => {
     const draft = await ebayDraft();
     const results = await Promise.all([run(draft.id), run(draft.id)]);

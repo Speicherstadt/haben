@@ -22,7 +22,8 @@ import type { UmsatzStand } from "./umsatzgrenze.ts";
  * (finalizeInvoice), dieselben Hinweise, die Rechnung bleibt offen, bis der Bankabgleich die Zahlung zuordnet.
  *
  * Geprüft wird am gelesenen Stand des Entwurfs. Festgeschrieben wird nur, wenn er unter der Sperre noch derselbe ist
- * (draft-version.ts); sonst, etwa nach einem PATCH eines zweiten Tokens, beginnt die Prüfung von vorn.
+ * (draft-version.ts); sonst, etwa nach einem PATCH eines zweiten Tokens, beginnt die Prüfung von vorn. Eine stornierte
+ * Rechnung versendet die API nicht, auch wenn das in Haben von Hand geht.
  */
 
 export type Versand = { status: "gesendet" | "schon_gesendet" | "nicht_verlangt" } | { status: "fehlgeschlagen"; fehler: string };
@@ -98,6 +99,9 @@ async function finalizeOrFinalized(
   }
 }
 
+/** Ein Storno nimmt die ganze Rechnung zurück; eine Zahlungsaufforderung danach wäre falsch */
+const storniert = (correctedBy: { kind: string; status: string }[]) => correctedBy.some((c) => c.kind === "storno" && c.status === "final");
+
 type Optionen = { source: string; senden: boolean; umsatzStand: UmsatzStand; auchUnbezahlt?: boolean };
 
 /**
@@ -123,6 +127,9 @@ async function attempt(actor: string, id: string, optionen: Optionen, versuch: n
     // Auch eine in Haben von Hand festgeschriebene Rechnung der Quelle geht ohne den Schalter nur mit „Bereits bezahlt“ per API hinaus
     if (senden && !auchUnbezahlt && invoice.paymentMethod !== "bereits_bezahlt") {
       return refused("unprocessable", "Über die API werden nur Rechnungen mit der Zahlungsart „Bereits bezahlt“ versendet.");
+    }
+    if (senden && storniert(found.correctedBy)) {
+      return refused("unprocessable", "Die Rechnung ist storniert. Über die API werden keine stornierten Rechnungen versendet.");
     }
     return { ok: true, invoice, finalized: false, versand: senden ? await sendOnce(actor, id) : { status: "nicht_verlangt" } };
   }
