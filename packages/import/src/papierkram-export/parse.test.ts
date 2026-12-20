@@ -946,6 +946,19 @@ describe("Papierkram-Export: Belege nach Kategorie (#3023)", () => {
     ).toEqual([null, null, null, null, null, "umsatzsteuer"]);
   });
 
+  it("erkennt die Umsatzsteuer an das Finanzamt in jeder Wortfolge", () => {
+    expect(
+      [
+        "Erstattung Umsatzsteuer",
+        "Nachzahlung Umsatzsteuer",
+        "Vorauszahlung Umsatzsteuer",
+        "Umsatzsteuer-Zahllast",
+        "Sondervorauszahlung",
+        "Sondervorauszahlung Umsatzsteuer",
+      ].map(papierkramCategoryKind),
+    ).toEqual(["umsatzsteuer", "umsatzsteuer", "umsatzsteuer", "umsatzsteuer", "sondervorauszahlung", "sondervorauszahlung"]);
+  });
+
   it("kürzt die Warnung auf fünf Kategorien", () => {
     const preview = lies(...["A", "B", "C", "D", "E", "F", "G"].map((k, i) => beleg(`B-${i}`, "10,00", "0,00", "10,00", `Posten ${k}`)));
     expect(preview.warnings).toContain(
