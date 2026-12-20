@@ -331,6 +331,20 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       expect(row).toMatchObject({ betriebId: pv, geprueft: false, gewinn: null, bestandVollstaendig: false, betrag: 1_000_000, kosten: 2_000_000 });
     });
 
+    it("lässt einen geprüften IAB ohne gespeicherten Betrieb beim Wechsel auf den Rückfall-Betrieb unverändert", async () => {
+      const { beratung } = await zweiBetriebe();
+      // vor dem Einschalten erfasst: kein Betrieb gespeichert, gilt als Rückfall-Betrieb
+      const [vorher] = await sql<{ id: string }[]>`insert into iab_abzuege (jahr, betrag, art, kosten, gewinn, bestand_vollstaendig, geprueft)
+        values (2025, 1000000, 'neu', 2000000, 10000000, true, true) returning id`;
+      await iab.iabBetriebAendern("test-user", vorher!.id, beratung);
+      expect((await iab.iabBestand()).find(({ id }) => id === vorher!.id)).toMatchObject({
+        betriebId: null,
+        geprueft: true,
+        gewinn: 10_000_000,
+        bestandVollstaendig: true,
+      });
+    });
+
     it("prüft einen rückdatierten Abzug nur gegen die Folgejahre seines Betriebs", async () => {
       const { beratung, pv } = await zweiBetriebe();
       await iab.iabErfassen("test-user", abzugFuer(pv, 18_000_000));
