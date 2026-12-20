@@ -286,6 +286,50 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     ]);
   }, 60_000);
 
+  /** Wie novemberGezahlt, aber ohne Bezug zugeordnet: Die Zahlung trifft den Posten November genau und gehört so zu seinem Zeitraum */
+  async function novemberOhneBezug() {
+    await reset("SKR03", "soll");
+    await rechnung("2025-11-10", 100_000, "BER");
+    await beleg("2025-11-12", 50_000);
+    const november = await vermerkt(2025, 11, 9_500);
+    await bank.allocate(actor, { kind: "ustVorauszahlung", transactionId: await umsatz("2025-12-15", -9_500), amount: -9_500 });
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 190, 0],
+      ["Photovoltaik", 0, 95],
+    ]);
+    await senden(2025);
+    return november;
+  }
+
+  it("eine eingefrorene Zahlung ohne Bezug, die nach der Abgabe aufgehoben wird, bleibt im abgegebenen Jahr wie abgegeben", async () => {
+    await novemberOhneBezug();
+    // Die Aufhebung nimmt dem Original den Treffer (vatPayments lässt aufgehobene Zahlungen weg): ohne Konto
+    const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
+    await bank.reverseAllocation(actor, zuordnung!.id, "2026-01-20");
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 190, 0],
+      ["Photovoltaik", 0, 95],
+    ]);
+    // Die Aufhebung 2026 trägt die negierten festen Anteile in den Zeilen des Originals (#651); Σ = Saldo der gemeinsamen EÜR (−95 €)
+    const r2026 = await ergebnis(2026);
+    expect(betriebe(r2026)).toEqual([
+      ["Beratung", -190, 0],
+      ["Photovoltaik", 0, -95],
+    ]);
+    expect(summe(r2026)).toBe(-9_500);
+  }, 60_000);
+
+  it("eine eingefrorene Zahlung ohne Bezug, deren Posten eine spätere Berichtigung verrechnet, bleibt im abgegebenen Jahr wie abgegeben", async () => {
+    const november = await novemberOhneBezug();
+    // Nachgebucht und berichtigt (Kz 83 95 € → 0 €): Der Posten der Berichtigung (−95 €) verrechnet den ersten, die Zahlung trifft keinen mehr
+    await beleg("2025-11-20", 50_000);
+    await vermerkt(2025, 11, 0, 0, november);
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 190, 0],
+      ["Photovoltaik", 0, 95],
+    ]);
+  }, 60_000);
+
   it("ohne eingeschaltete Betriebe schreibt die Abgabe den Schlüssel nicht", async () => {
     await novemberGezahlt();
     await sql`update company set mehrere_betriebe = false`;
