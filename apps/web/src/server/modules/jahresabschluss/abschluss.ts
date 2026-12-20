@@ -24,6 +24,8 @@ import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 export class AbschlussError extends UserError {}
 
 export interface AbschlussHinweis {
+  /** Sperrt nur, weil das Jahr noch läuft: Die Jahreserklärung sagt das einmal am Seitentitel */
+  laufend?: true;
   /** fehler: hindert den Abschluss; hinweis: zu klären, hindert ihn nicht */
   tone: "fehler" | "hinweis";
   text: string;
@@ -118,7 +120,7 @@ export async function jahresabschluss(year: number, today: string, q: Db | Tx = 
   const wj = wirtschaftsjahrDerFirma(company, year);
   const yearOver = wj.bis < today;
   const issues = [
-    ...(yearOver ? [] : [{ tone: "fehler" as const, text: `Das Jahr ${year} ist noch nicht vorbei.` }]),
+    ...(yearOver ? [] : [{ tone: "fehler" as const, text: `Das Jahr ${year} ist noch nicht vorbei.`, laufend: true as const }]),
     ...(status ? [] : await openWork(year, wj, q, company.bundesland)),
     ...reportIssues(report, company.kontenrahmen),
   ];

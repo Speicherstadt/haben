@@ -185,6 +185,25 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     }
   }
 
+  // #3491: Eine Nummer wie „RE-2026/0042“ ist üblich und steht schon auf der verschickten Rechnung
+  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    for (const versteuerung of ["ist", "soll"] as const) {
+      it(`${kontenrahmen}, ${versteuerung}: Nummer mit Schrägstrich und Rückstrich bleibt, wie sie ist`, async () => {
+        await company(kontenrahmen, versteuerung);
+        const contactId = await customer();
+        const a = ACCOUNTS[kontenrahmen];
+        for (const number of ["RE-2026/0042", String.raw`RE-2026\0043`]) {
+          const { id } = await foreign.adoptForeignInvoice(actor, input(contactId, { number }), pdf, kleinunternehmerStand);
+          expect(await sql`select number, external_id from invoices where id = ${id}`).toEqual([{ number, external_id: number }]);
+          const [entry] = await sql`select description from journal_entries where source_id = ${id}`;
+          expect(entry!.description).toContain(number);
+          await expect(foreign.adoptForeignInvoice(actor, input(contactId, { number }), pdf, kleinunternehmerStand)).rejects.toThrow(/gibt es in Haben schon/);
+        }
+        expect(await balances()).toMatchObject({ [a.forderungen]: 952_000, [a.erloese[1900]]: -800_000 });
+      }, 30_000);
+    }
+  }
+
   // #2873: Verkauf einer Anlage, Rechnung aus einem anderen System; Konten wie in euer-anlagenverkauf.test.ts (#2022)
   for (const [kontenrahmen, versteuerung, verkaufskonto] of [
     ["SKR03", "ist", "8820"],
@@ -499,13 +518,12 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     ).rejects.toThrow(/PDF/);
     expect(await sql`select 1 from invoices`).toHaveLength(1);
   }, 30_000);
-  it("lehnt ab, was beim Festschreiben einer eigenen Rechnung auch scheitert: negativer Betrag, Steuerzeichen in der Nummer, Zahlungsziel, Rundung je Satz", async () => {
+  it("lehnt ab, was beim Festschreiben einer eigenen Rechnung auch scheitert: negativer Betrag, Steuerzeichen in der Nummer (Schrägstrich geht, #3491), Zahlungsziel, Rundung je Satz", async () => {
     await company("SKR03", "soll");
     const contactId = await customer();
     await expect(
       foreign.adoptForeignInvoice(actor, input(contactId, { taxes: [{ rate: 1900, net: -10_000, tax: -1_900 }] }), pdf, kleinunternehmerStand),
     ).rejects.toThrow();
-    await expect(foreign.adoptForeignInvoice(actor, input(contactId, { number: "A/../B" }), pdf, kleinunternehmerStand)).rejects.toThrow(/Rechnungsnummer/);
     await expect(foreign.adoptForeignInvoice(actor, input(contactId, { number: `A${String.fromCharCode(10)}B` }), pdf, kleinunternehmerStand)).rejects.toThrow(
       /Rechnungsnummer/,
     );

@@ -9,6 +9,7 @@ import {
   steuerKonten,
   type KapgSteuerAngaben,
   type KapgSteuern,
+  wirtschaftsjahrZu,
   type Kontenrahmen,
   type Prozent,
   inBasisPoints,
@@ -23,7 +24,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { createManualEntry, iabAnlagenGewinn, iabEuerWerte, ledgerRange, saldenliste } from "../buchhaltung/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
-import { loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
+import { type Company, loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 
 /*
  * Körperschaft- und Gewerbesteuer einer GmbH oder UG: Angaben je Jahr (Hebesatz, Verlustvorträge laut Bescheid), die
@@ -127,10 +128,19 @@ export async function kapgErklaerungAngaben(year: number, q: Db | Tx = db): Prom
   const eigene = await read(year);
   if (eigene) return { angaben: eigene, gespeichert: true };
   const vorjahr = await read(year - 1);
-  // Aus dem Vorjahr: Gründung und Änderungsvermerke gelten nicht fort
-  if (vorjahr)
-    return { angaben: { ...vorjahr, gruendung: null, anteilseigner: vorjahr.anteilseigner.map((a) => ({ ...a, geaendert: false })) }, gespeichert: false };
-  return { angaben: kapgErklaerungSchema.parse({}), gespeichert: false };
+  const gruendung = gruendungImJahr(await loadCompany(q), year);
+  // Aus dem Vorjahr: Gründung und Änderungsvermerke gelten nicht fort; die Gründung schlagen die Firmendaten vor
+  if (vorjahr) return { angaben: { ...vorjahr, gruendung, anteilseigner: vorjahr.anteilseigner.map((a) => ({ ...a, geaendert: false })) }, gespeichert: false };
+  return { angaben: { ...kapgErklaerungSchema.parse({}), gruendung }, gespeichert: false };
+}
+
+/**
+ * Vorschlag für das Gründungsdatum der Erklärung: das aus den Firmendaten, wenn es im Wirtschaftsjahr `year` liegt
+ * (#2881). Dann ist `year` ein Rumpfwirtschaftsjahr ab der Gründung (§ 8b Satz 2 Nr. 1 EStDV) oder beginnt mit ihr.
+ */
+function gruendungImJahr(company: Company, year: number): string | null {
+  const { foundedOn } = company;
+  return foundedOn && wirtschaftsjahrZu(foundedOn, wirtschaftsjahrEinstellung(company)).jahr === year ? foundedOn : null;
 }
 
 /**

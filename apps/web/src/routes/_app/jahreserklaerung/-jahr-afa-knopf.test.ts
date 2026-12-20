@@ -13,7 +13,6 @@ vi.mock("../../../server/functions/annual.ts", () => ({ saveAnnualFigures: vi.fn
 vi.mock("../../../server/functions/assets.ts", () => ({ bookDepreciationFn: vi.fn() }));
 vi.mock("../../../components/jahreserklaerung/ErklaerteZeilen.tsx", () => ({ ErklaerteZeilen: () => null }));
 vi.mock("../../../components/jahreserklaerung/EuerTabelle.tsx", () => ({ EuerTabelle: () => null }));
-vi.mock("../../../components/jahreserklaerung/Reihenfolge.tsx", () => ({ SentPill: () => null }));
 vi.mock("../../../components/AfaBuchen.tsx", () => ({
   useAfaBuchen: (stand: { jahr: number }) => ({ titel: `AfA ${stand.jahr} buchen`, busy: false, notice: null, oeffnen: () => {}, rueckfrage: null }),
 }));
@@ -42,7 +41,7 @@ const html = (buchbar: boolean) =>
 describe("EuerSection: Knopf am AfA-Fehler (#2884)", () => {
   it("zeigt den Knopf nur, wenn sich das Jahr buchen lässt, sonst den Link zu den Anlagen", () => {
     expect(html(true)).toContain(">AfA 2025 buchen</button>");
-    expect(html(false)).not.toContain("<button");
+    expect(html(false)).not.toContain("buchen</button>");
     expect(html(false)).toContain("<a>Zu den Anlagen</a>");
   });
 });

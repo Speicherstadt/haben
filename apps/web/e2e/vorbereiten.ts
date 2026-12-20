@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 
 /**
  * Setzt die Datenbanken aller Server eines E2E-Laufs gleichzeitig zurück und migriert sie (reset-db.ts, db:migrate).
- * Playwright startet die Server aus `webServer` nacheinander; einzeln brauchte jeder dafür einige Sekunden, bei 20 Servern
- * über eine Minute. Der erste Server ruft dieses Skript auf (playwright.config.ts), die übrigen starten danach nur noch.
+ * Einzeln brauchte jeder Server dafür einige Sekunden, bei 20 Servern über eine Minute. Der erste Eintrag in `webServer`
+ * ruft dieses Skript vor e2e/server-gleichzeitig.ts auf (playwright.config.ts).
  */
 
 type Datenbank = { DATABASE_URL: string; MIGRATION_DATABASE_URL: string };

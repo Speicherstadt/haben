@@ -175,7 +175,10 @@ export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number
   if (data.missingMonths.length > 0 && !kleinunternehmer && !vermerkt) {
     issues.push({
       tone: "hinweis",
-      text: `${data.missingMonths.length === 12 ? "Für keinen Monat gibt es" : `Für ${data.missingMonths.length} Monat${data.missingMonths.length === 1 ? "" : "e"} fehlt`} eine in Haben gesendete Voranmeldung. Als Vorauszahlungssoll zählen nur diese; Voranmeldungen aus einem anderen Programm fehlen darin.`,
+      text:
+        data.missingMonths.length === 12
+          ? "Im Vorauszahlungssoll fehlen Voranmeldungen, die du nicht mit Haben gesendet hast."
+          : `Im Vorauszahlungssoll ${data.missingMonths.length === 1 ? "fehlt 1 Monat, den" : `fehlen ${data.missingMonths.length} Monate, die`} du nicht mit Haben gesendet hast.`,
       link: "/umsatzsteuer",
       ...(data.lastFilingPeriod ? { zeitraum: data.lastFilingPeriod } : {}),
     });

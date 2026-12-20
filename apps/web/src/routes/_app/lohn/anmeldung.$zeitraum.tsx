@@ -28,7 +28,7 @@ import { useAction } from "../../../lib/use-action.ts";
 import { getLsta, saveLstaTurnusFn, submitLstaFn } from "../../../server/functions/lsta.ts";
 import { Field } from "../../../components/Field.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { zeitraumSchritt } from "../../../lib/jahre.ts";
+import { IM_KALENDERJAHR, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
@@ -52,8 +52,8 @@ type Data = Awaited<ReturnType<typeof getLsta>>;
 function ZeitraumImKopf({ zeitraum, optionen }: { zeitraum: LstaZeitraum; optionen: { value: string; label: string }[] }) {
   const navigate = useNavigate();
   const jetzt = { jahr: zeitraum.year, code: zeitraum.zeitraum };
-  const zurueck = zeitraumSchritt(jetzt, -1);
-  const vor = zeitraumSchritt(jetzt, 1);
+  const zurueck = zeitraumSchritt(jetzt, -1, IM_KALENDERJAHR);
+  const vor = zeitraumSchritt(jetzt, 1, IM_KALENDERJAHR);
   const ziel = (z: { jahr: number; code: number }) => lstaKey({ year: z.jahr, zeitraum: z.code });
   return (
     <Zeitraumwahl

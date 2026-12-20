@@ -10,8 +10,11 @@ const html = (sperrgrund: ReactNode) =>
 const knopf = (markup: string) => /<button[^>]*>/.exec(markup)?.[0] ?? "";
 
 describe("MeinElsterWerte", () => {
-  it("ohne Sperrgrund: Knopf frei, kein Satz darüber", () => {
+  it("ohne Sperrgrund: kurzer Satz mit Anleitungslink, Knopf frei, kein Satz darüber", () => {
     const markup = html(null);
+    expect(markup).toContain("Haben für Mein ELSTER");
+    expect(markup).toContain("Anleitung");
+    expect(markup).not.toContain("Ohne eigene Hersteller-ID");
     expect(knopf(markup)).not.toContain("disabled");
     expect(knopf(markup)).not.toContain("aria-describedby");
   });

@@ -3778,8 +3778,29 @@
     {
       "idx": 539,
       "version": "7",
-      "when": 1797685409924,
-      "tag": "0539_rechnung_abweichender_zahlungsempfaenger",
+      "when": 1797690308802,
+      "tag": "0539_kontakt_umsatzsteuer_vorgabe",
+      "breakpoints": true
+    },
+    {
+      "idx": 540,
+      "version": "7",
+      "when": 1797696555233,
+      "tag": "0540_kontakte_sammelkontakt",
+      "breakpoints": true
+    },
+    {
+      "idx": 541,
+      "version": "7",
+      "when": 1797699543850,
+      "tag": "0541_betriebe_vorsteuer",
+      "breakpoints": true
+    },
+    {
+      "idx": 542,
+      "version": "7",
+      "when": 1797754920944,
+      "tag": "0542_rechnung_abweichender_zahlungsempfaenger",
       "breakpoints": true
     }
   ]

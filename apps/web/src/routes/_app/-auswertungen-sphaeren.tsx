@@ -1,3 +1,4 @@
+import type { WirtschaftsjahrEinstellung } from "@haben/core";
 import type { getSphaerenBericht } from "../../server/functions/reports.ts";
 import { Kost1Ansicht, type Kost1Texte } from "./-auswertungen-kost1.tsx";
 
@@ -15,12 +16,27 @@ const TEXTE: Kost1Texte = {
 };
 
 /** Sphärenbericht (#497): Ertrag, Aufwand und Ergebnis je Sphäre, mit Durchstieg zu den Buchungszeilen */
-export function SphaerenAnsicht({ data, jahr, monat, gruppe, seite }: { data: Bericht; jahr: number; monat?: number; gruppe?: Gruppe; seite: number }) {
+export function SphaerenAnsicht({
+  data,
+  jahr,
+  wj,
+  monat,
+  gruppe,
+  seite,
+}: {
+  data: Bericht;
+  jahr: number;
+  wj: WirtschaftsjahrEinstellung;
+  monat?: number;
+  gruppe?: Gruppe;
+  seite: number;
+}) {
   return (
     <Kost1Ansicht<Gruppe>
       data={data}
       texte={TEXTE}
       jahr={jahr}
+      wj={wj}
       monat={monat}
       gruppe={gruppe}
       seite={seite}

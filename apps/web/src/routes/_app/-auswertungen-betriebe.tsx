@@ -1,3 +1,4 @@
+import type { WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import type { MouseEvent } from "react";
 import { useFokusUeberWechsel } from "../../lib/use-fokus-ueber-wechsel.ts";
@@ -65,12 +66,27 @@ export function BetriebeSchalter({ ansicht, jahr, zeitraum }: { ansicht: "ergebn
 }
 
 /** Bericht je Betrieb (#484): Ertrag, Aufwand und Ergebnis je Betrieb und gesamt, mit Durchstieg zu den Buchungszeilen */
-export function BetriebeAnsicht({ data, jahr, monat, betrieb, seite }: { data: Bericht; jahr: number; monat?: number; betrieb?: string; seite: number }) {
+export function BetriebeAnsicht({
+  data,
+  jahr,
+  wj,
+  monat,
+  betrieb,
+  seite,
+}: {
+  data: Bericht;
+  jahr: number;
+  wj: WirtschaftsjahrEinstellung;
+  monat?: number;
+  betrieb?: string;
+  seite: number;
+}) {
   return (
     <Kost1Ansicht<string>
       data={data}
       texte={TEXTE}
       jahr={jahr}
+      wj={wj}
       monat={monat}
       gruppe={betrieb}
       seite={seite}

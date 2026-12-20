@@ -31,6 +31,8 @@ export interface EbilanzInput {
   year: number;
   /** Monat, in dem das Wirtschaftsjahr beginnt; ohne Angabe das Kalenderjahr (#2880) */
   beginnMonat?: number;
+  /** Gründungstag, wenn das Jahr mit ihm beginnt (Rumpfwirtschaftsjahr, #2881); sonst ohne Angabe */
+  gruendung?: string | null;
   /** Taxonomie nach dem Wirtschaftsjahr, ebilanzTaxonomie() */
   taxonomie: EbilanzTaxonomie;
   berichtigt?: boolean;
@@ -110,7 +112,7 @@ function gaapFacts(summen: Map<string, Cents>, version: EbilanzTaxonomie, einzel
  * übergeordneten Positionen bis bs.ass.fixAss summiert; der Buchwert je Position muss dem Bilanzwert gleichen.
  */
 function anlagenspiegel(
-  input: Pick<EbilanzInput, "year" | "anlagen" | "taxonomie"> & Partial<Pick<EbilanzInput, "rechtsform" | "beginnMonat">>,
+  input: Pick<EbilanzInput, "year" | "anlagen" | "taxonomie"> & Partial<Pick<EbilanzInput, "rechtsform" | "beginnMonat" | "gruendung">>,
   summen: Map<string, Cents>,
   entity: string,
 ): string[] {
@@ -202,7 +204,7 @@ export function datenlieferant(firma: EbilanzInput["firma"]): string {
  * Passiva, Anlagenspiegel gegen Bilanz. Gibt die Summen samt Betriebsvermögensvergleich zurück.
  */
 export function ebilanzPruefen(
-  input: Pick<EbilanzInput, "year" | "taxonomie" | "werte" | "bvv" | "anlagen"> & Partial<Pick<EbilanzInput, "rechtsform" | "beginnMonat">>,
+  input: Pick<EbilanzInput, "year" | "taxonomie" | "werte" | "bvv" | "anlagen"> & Partial<Pick<EbilanzInput, "rechtsform" | "beginnMonat" | "gruendung">>,
 ): Map<string, Cents> {
   const bilanz = ebilanzSummen(input.werte, input.taxonomie);
   const positionen = ebilanzPositionen(input.taxonomie, input.rechtsform === "einzelunternehmen" || input.rechtsform === "ek");

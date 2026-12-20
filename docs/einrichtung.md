@@ -103,7 +103,7 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in drei Schritten:
     - freiberuflich (Einkunftsart selbständige Arbeit), mit Gewerbe (Gewerbebetrieb), GbR mit EÜR, GmbH oder UG;
     - Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung, ob du die Voranmeldung monatlich oder vierteljährlich abgibst und, wenn du vorher Kleinunternehmer warst, ab welchem Tag die [Regelbesteuerung](#wechsel-zur-regelbesteuerung) gilt; warst du vorher regelbesteuert, siehe [Wechsel zum Kleinunternehmer](#wechsel-zum-kleinunternehmer);
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
-    - mit Steuerberatung deren Kontenrahmen;
+    - mit Steuerberatung deren Kontenrahmen und wer die Meldungen abgibt ([ELSTER-Hinweise ausblenden](einrichtung-elster.md#wenn-die-steuerberatung-die-meldungen-abgibt));
     - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug unter Einstellungen › Import. Haben speichert diese Antwort nicht.
 - **Verkauf:** ob du deine Rechnungen mit Haben schreibst und mahnst, Angebote schreibst, per Lastschrift einziehst, Artikel, Zeiteinträge und Textbausteine nutzt.
 - **Ausgaben, Geld und Personal:** ob du feste Ausgaben wie Miete hast, Eingangsrechnungen per SEPA-Datei bezahlst, Pauschalen ansetzt (nicht in GbR, GmbH und UG), Anlagen oder Darlehen hast, Bargeld einnimmst und Angestellte hast.
@@ -138,6 +138,7 @@ Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen
 
 - **Rechnungen schreiben:** Die Knöpfe zum Schreiben, Abrechnen und Kopieren entfallen. Wiederkehrende Rechnungen, Storno, Korrektur, Ersatzrechnung und das Hochladen von Ausgangsrechnungen bleiben verfügbar.
 - **Mahnwesen:** Haben blendet den Reiter und die Einstiege zum Mahnen aus. Überfällige Rechnungen führen von der Übersicht zur Rechnungsliste.
+- **ELSTER-Hinweise in der Übersicht:** dieselbe Auswahl wie „Meldungen gibt die Steuerberatung ab“ unter Einstellungen › ELSTER, siehe [ELSTER einrichten](einrichtung-elster.md#wenn-die-steuerberatung-die-meldungen-abgibt).
 
 Daten, Buchungen, Auswertungen, Datentreffer der Schnellsuche, API und direkte Links bleiben verfügbar. Rechnungen, Belege, Bank, Umsatzsteuer, Jahreserklärung und mit Bilanz der Jahresabschluss stehen immer im Menü; in den Einstellungen sind sie ausgegraut. Das Menü der [Steuerberatung](steuerberatung.md) bleibt, wie es ist.
 
@@ -218,7 +219,8 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |
 | Versteuerung | Ist oder Soll, siehe unten |
 | Kleinunternehmer nach § 19 UStG | Haken setzen, wenn du die Kleinunternehmerregelung nutzt, siehe unten |
-| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung) |
+| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung). War eine GmbH oder UG als Vorgesellschaft schon ab der Beurkundung nach außen tätig, der Tag der Beurkundung: Ab dann ist die Vorgesellschaft steuerpflichtig (H 1.1 KStH, Beginn der Steuerpflicht) |
+| Beginn des Wirtschaftsjahres | Nur GmbH und UG: erster Monat des Wirtschaftsjahres, Vorgabe Januar; nur vor der ersten Buchung wählbar, siehe [Wirtschaftsjahr](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
 | Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG) | Haken nur, wenn alle Umsätze den Vorsteuerabzug ausschließen, siehe unten |
 
 Fehlt einer GmbH oder UG etwas davon, zeigt das Formular im Abschnitt **Handelsregister und Geschäftsführung** „Für Rechnungen und Geschäftsbriefe fehlt noch (§ 35a GmbHG): …“, etwa „Geschäftsführer fehlt“ oder bei „E. Mustermann“ den fehlenden ausgeschriebenen Vornamen.
@@ -280,10 +282,10 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | E-Bilanz an das Finanzamt | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#e-bilanz) | nein | [ja](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) |
 | [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
 
+**Wirtschaftsjahr.** Eine GmbH oder UG kann ein Wirtschaftsjahr haben, das nicht am 1. Januar beginnt (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG). Den ersten Monat wählst du in den Firmendaten unter **Beginn des Wirtschaftsjahres**, vor der ersten Buchung; danach ist er fest. Das Jahr heißt nach dem Kalenderjahr, in dem es endet: 01.10.2025 bis 30.09.2026 ist 2026, auf den Seiten „2025/26“. Abschluss, Saldenliste, BWA, Anlagen, Körperschaft- und Gewerbesteuer, E-Bilanz und DATEV-Export rechnen im Wirtschaftsjahr; Umsatzsteuer (§ 16 Abs. 1 Satz 2 UStG), Lohn, Nummernkreise und Jahresarchiv bleiben beim Kalenderjahr. Wird die Firma im Laufe eines Wirtschaftsjahres gegründet, beginnt das erste am **Gründungsdatum** (Rumpfwirtschaftsjahr, § 8b Satz 2 Nr. 1 EStDV): gegründet am 15.03.2026, Beginn Oktober, läuft 2026 vom 15.03. bis 30.09.2026 und heißt auf den Seiten „2026“; Körperschaftsteuererklärung und E-Bilanz nennen diesen Zeitraum.
+
 > [!WARNING]
-> **Nur das Kalenderjahr als Wirtschaftsjahr:** Ein abweichendes Wirtschaftsjahr, wie es GmbH, UG und eingetragene Gewerbetreibende mit dem Finanzamt vereinbaren können (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG) oder Land- und Forstwirte haben (Nr. 1), unterstützt Haben nicht; Jahresabschluss, Hinterlegung, E-Bilanz, Körperschaft- und Gewerbesteuer und DATEV-Export wären dann falsch.
->
-> Freiberufler und nicht eingetragene Gewerbetreibende rechnen ohnehin im Kalenderjahr (§ 4a Abs. 1 Satz 1 und Satz 2 Nr. 3 EStG), die Umsatzsteuer immer (§ 16 Abs. 1 Satz 2 UStG).
+> Eine spätere Umstellung auf ein vom Kalenderjahr abweichendes Wirtschaftsjahr braucht das Einvernehmen mit dem Finanzamt (§ 4a Abs. 1 Satz 2 Nr. 2 Satz 2 EStG, § 7 Abs. 4 Satz 3 KStG); Haben kann sie noch nicht. Für Land- und Forstwirte (Wirtschaftsjahr 1.7. bis 30.6., § 4a Abs. 1 Satz 2 Nr. 1 EStG) und für Einzelunternehmen, e.K. oder GbR mit abweichendem Wirtschaftsjahr (Nr. 2) passt Haben nicht: Jahresabschluss, Steuern und DATEV-Export rechnen bei ihnen im Kalenderjahr und wären dann falsch.
 
 Die Rechtsform lässt sich nur vor der ersten Buchung festlegen ([Sperren](#wann-sich-die-einstellungen-ändern-lassen)), ausgenommen der Wechsel Einzelunternehmen ↔ e.K.: Ein Wechsel des Rechtsträgers braucht eine eigene Buchhaltung.
 
@@ -335,7 +337,7 @@ Der Kontenrahmen legt fest, auf welche Kontonummern Haben bucht. Wähle denselbe
 
 - **Wirkung:** auf alle Buchungen (Rechnungen, Belege, Zahlungen) und auf die Kontonamen im Journal. Jede Buchung speichert den Kontenrahmen, mit dem sie erstellt wurde; ein späterer Wechsel ändert bestehende Buchungen nicht.
 - **Wechsel:** nur zum Jahresbeginn, bevor im neuen Jahr gebucht wird.
-- **GmbH und UG:** Der Kontenrahmen ist ab der ersten Buchung fest: Die Bestandskonten tragen ihre Salden vor, und im neuen Kontenrahmen kämen die Vorträge nicht an. Einen Wechsel stellt die Steuerberatung mit einer neuen Eröffnungsbilanz um.
+- **GmbH und UG:** Der Kontenrahmen ist ab der ersten Buchung fest: Die Bestandskonten tragen ihre Salden vor, und im neuen Kontenrahmen kämen die Vorträge nicht an. Einen Wechsel stellt die Steuerberatung mit einer neuen Eröffnungsbilanz um. Bei abweichendem Wirtschaftsjahr ist der Kontenrahmen auch vor der ersten Buchung fest: Ein Wechsel ginge nur zum Beginn eines Wirtschaftsjahres, und den kann Haben noch nicht. Vor der ersten Buchung stellst du dafür erst den Beginn auf Januar.
 
 Einige Beispiele:
 
@@ -411,7 +413,7 @@ Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen
 1. Hast du einer Rechnung schon eine Bankzahlung zugeordnet, [hebe die Zuordnung auf](bank.md#zuordnung-aufheben). Die Zahlung ist eine eigene Buchung.
 2. Storniere die betroffenen [Belege](belege.md#stornieren-und-neu-erfassen), [freien Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) und [Rechnungen](rechnungen.md#stornieren-und-korrigieren). Für Rechnungen brauchst du ein festgeschriebenes Storno. Eine Teilkorrektur reicht nicht.
 3. Nimm unter **Einstellungen › Firma** den Haken **Kleinunternehmer nach § 19 UStG** heraus, trage bei **Regelbesteuerung ab** den 1. Januar ein und speichere.
-4. Erfasse die Vorgänge neu und ordne die Zahlungen wieder zu. **Neu erfassen** übernimmt am Beleg auch den bisherigen Vorsteueranteil. Prüfe **Abziehbare Vorsteuer in %** vor dem Buchen. Kläre bei Rechnungen mit deiner Steuerberatung, ob du die Umsatzsteuer zusätzlich berechnest oder aus dem vereinbarten Betrag herausrechnest.
+4. Erfasse die Vorgänge neu und ordne die Zahlungen wieder zu. **Neu erfassen** übernimmt am Beleg auch den bisherigen Vorsteueranteil, bei Positionen in mehreren Betrieben nur bei einem älteren Beleg, dessen Anteil je Steuersatz vom Abzug der Betriebe abweicht; dann sperrt er das Buchen, bis du die Felder unter **Abweichend je Steuersatz** leerst. Prüfe **Abziehbare Vorsteuer in %** vor dem Buchen. Kläre bei Rechnungen mit deiner Steuerberatung, ob du die Umsatzsteuer zusätzlich berechnest oder aus dem vereinbarten Betrag herausrechnest.
 
 ## Steuerfreie Umsätze nach § 4 UStG
 
@@ -466,7 +468,8 @@ Haben sperrt den Wechsel von Kontenrahmen und Versteuerung sowie das Einschalten
 
 | Einstellung | Gesperrt, wenn |
 | --- | --- |
-| Kontenrahmen | im laufenden Jahr gebucht wurde |
+| Kontenrahmen | im laufenden Jahr gebucht wurde; bei Bilanzierung ab der ersten Buchung; solange ein Beginn des Wirtschaftsjahres außer Januar gespeichert ist |
+| Beginn des Wirtschaftsjahres (GmbH und UG) | es eine Buchung oder einen Jahresabschluss gibt |
 | Versteuerung (Ist oder Soll) | im laufenden Jahr gebucht wurde oder Rechnungen noch offen sind; ihre Umsatzsteuer würde sonst doppelt oder gar nicht angemeldet |
 | Kleinunternehmer einschalten | im laufenden Jahr gebucht wurde oder Vorsteuer auf ihre Umbuchung in dieses oder ein späteres Jahr wartet |
 | Kleinunternehmer ausschalten | nie; zum Tag der Regelbesteuerung siehe [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung) |

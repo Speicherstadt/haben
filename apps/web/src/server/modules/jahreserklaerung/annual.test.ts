@@ -394,8 +394,8 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
         .ustIssues(false, { ...basis, missingMonths: [1, 2] }, 2025, { vermerkt })
         .map((i) => i.text)
         .join(" | ");
-    expect(hinweis(false)).toContain("fehlt eine in Haben gesendete Voranmeldung");
-    expect(hinweis(true)).not.toContain("fehlt eine in Haben gesendete Voranmeldung");
+    expect(hinweis(false)).toContain("Im Vorauszahlungssoll fehl");
+    expect(hinweis(true)).not.toContain("Im Vorauszahlungssoll fehl");
     const gesperrt = ustErklaerung.ustIssues(
       false,
       {

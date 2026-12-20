@@ -3,6 +3,7 @@
 Was Chrome Web Store, Mozilla Add-ons und Microsoft Edge Add-ons beim Einreichen von „Haben für Mein ELSTER“ fragen.
 Das Hochladen selbst macht der Release-Workflow ([Erweiterung in den Stores](../../../docs/entwicklung.md#erweiterung-in-den-stores)).
 Die Texte für die Prüfer stehen auf Englisch, so lesen sie alle drei Stores.
+Die Einträge: [Chrome Web Store](https://chromewebstore.google.com/detail/khcjicbohgemiejoiichologdgfolgke), [Mozilla Add-ons](https://addons.mozilla.org/de/firefox/addon/haben-fuer-mein-elster/), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/haben-f%C3%BCr-mein-elster/nkeiegokklhpdgpkhbihnoahfamilppp).
 
 - **Name und Kurzbeschreibung:** aus `manifest.json`, wie sie sind.
 - **Beschreibung:** `description.de.txt` (Hauptsprache), `description.en.txt`.

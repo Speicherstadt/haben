@@ -1,5 +1,5 @@
 {
-  "id": "8db1d96a-52fc-461a-be1d-96aa13d70d10",
+  "id": "b5d00763-8481-4d89-b38d-70750b2a8b2a",
   "prevId": "cc0ad8dc-b4d4-48db-9f51-8e1f4b280690",
   "version": "7",
   "dialect": "postgresql",
@@ -6116,6 +6116,18 @@
         },
         "skonto": {
           "name": "skonto",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax_treatment": {
+          "name": "tax_treatment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax_exemption": {
+          "name": "tax_exemption",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -14306,12 +14318,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "factoring": {
-          "name": "factoring",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "recurring_id": {
           "name": "recurring_id",
           "type": "uuid",
@@ -14829,10 +14835,6 @@
         "invoices_bankverbindung_entwurf": {
           "name": "invoices_bankverbindung_entwurf",
           "value": "\"invoices\".\"status\" = 'draft' or \"invoices\".\"bankverbindung_id\" is null"
-        },
-        "invoices_factoring_ueberweisung": {
-          "name": "invoices_factoring_ueberweisung",
-          "value": "\"invoices\".\"factoring\" is null or (\"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"payment_method\" = 'ueberweisung')"
         },
         "invoices_paid_payment": {
           "name": "invoices_paid_payment",

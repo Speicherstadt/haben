@@ -23,25 +23,51 @@ export function ericSenden(bereich: Page | Locator, titel: string): Promise<Loca
   return aufklappen(abschnitt, bereich.getByRole("form", { name: titel, exact: true }));
 }
 
-/** Klappt auf der Jahreserklärung „Schon anders abgegeben?“ bei beiden Erklärungen auf, damit jeder „Abgabe vermerken“ zu sehen ist */
-export async function vermerkeAufklappen(page: Page, jahr: number): Promise<void> {
-  for (const art of ["ust", "euer"] as const) await vermerkKarte(page, art, jahr);
+const ERKLAERUNG = {
+  ust: "Umsatzsteuererklärung",
+  euer: "Anlage EÜR",
+  kst: "Körperschaftsteuererklärung",
+  gewst: "Gewerbesteuererklärung",
+} as const;
+type Art = keyof typeof ERKLAERUNG;
+
+/** Die Karte der Jahreserklärung mit dem Vermerk einer Abgabe außerhalb von Haben */
+export const vermerkKarte = (page: Page, art: Art, jahr: number): Locator =>
+  page.getByRole("region", { name: `Abgabe außerhalb von Haben: ${ERKLAERUNG[art]} ${jahr}`, exact: true });
+
+/** Der Status einer Jahreserklärung als Knopf, etwa „2 Warnungen“, und das Popover mit den offenen Punkten */
+export function offenePunkte(page: Page, name: string): { knopf: Locator; punkte: Locator } {
+  const erklaerung = page.getByRole("region", { name, exact: true });
+  return {
+    knopf: erklaerung.getByRole("button", { name: /^\d+ (Warnung|Hinweis)/ }),
+    punkte: erklaerung.getByRole("dialog", { name: `Offene Punkte: ${name}` }),
+  };
+}
+
+/** Ein Punkt im Menü „Andere Wege der Abgabe“ neben „Für ELSTER kopieren“ (Umsatzsteuer und Anlage EÜR, ohne eigene Hersteller-ID) */
+export async function andererWeg(page: Page, art: "ust" | "euer", punkt: string): Promise<Locator> {
+  const erklaerung = page.getByRole("region", { name: ERKLAERUNG[art], exact: true });
+  const ziel = erklaerung.getByRole("menuitem", { name: punkt });
+  // Nochmal, falls die Hydrierung einen frühen Klick verschluckt
+  await expect(async () => {
+    if (!(await ziel.isVisible())) await erklaerung.getByRole("button", { name: "Andere Wege der Abgabe" }).click();
+    await expect(ziel).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return ziel;
 }
 
 /**
- * Auf der Jahreserklärung steht „Außerhalb von Haben abgegeben“ zugeklappt unter „Schon anders abgegeben?“ (#2114), bei GmbH
- * und UG auch für Körperschaft- und Gewerbesteuer (#2174). Klappt ihn für `art` auf und gibt die Karte zurück; ist die
- * Erklärung schon vermerkt, steht die Karte ohne Abschnitt da.
+ * Öffnet auf der Jahreserklärung den Dialog zum Vermerken: bei Umsatzsteuer und Anlage EÜR über das Menü am Knopf, bei
+ * Körperschaft- und Gewerbesteuer unter „Schon anders abgegeben?“ (#2174).
  */
-export async function vermerkKarte(page: Page, art: "ust" | "euer" | "kst" | "gewst", jahr: number): Promise<Locator> {
-  const titel = {
-    ust: "Umsatzsteuererklärung",
-    euer: "Anlage EÜR",
-    kst: "Körperschaftsteuererklärung",
-    gewst: "Gewerbesteuererklärung",
-  }[art];
-  const karte = page.getByRole("region", { name: `Abgabe außerhalb von Haben: ${titel} ${jahr}`, exact: true });
-  const abschnitt = page.locator(`section:has(> details > summary > #jahr-${art}-vermerk)`);
-  if ((await abschnitt.count()) === 0) return karte;
-  return aufklappen(abschnitt, karte);
+export async function vermerkDialog(page: Page, art: Art, jahr: number): Promise<Locator> {
+  if (art === "ust" || art === "euer") {
+    await (await andererWeg(page, art, "Abgabe außerhalb von Haben vermerken")).click();
+  } else {
+    const karte = await aufklappen(page.locator(`section:has(> details > summary > #jahr-${art}-vermerk)`), vermerkKarte(page, art, jahr));
+    await karte.getByRole("button", { name: "Abgabe vermerken" }).click();
+  }
+  const dialog = page.getByRole("dialog", { name: `${ERKLAERUNG[art]} ${jahr} als abgegeben vermerken` });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }

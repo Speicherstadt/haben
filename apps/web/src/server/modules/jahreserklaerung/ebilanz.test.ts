@@ -122,6 +122,49 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
     30_000,
   );
 
+  it("beginnt im Jahr der Gründung am Gründungstag der Körperschaftsteuer, danach am regulären Beginn (#2881)", async () => {
+    await setup("SKR04", "soll");
+    // Gegründet am 15.03.2026, Beginn Oktober: Rumpfwirtschaftsjahr 2026 vom 15.03. bis 30.09.2026
+    await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
+    const company = await stammdaten.loadCompany();
+    expect((await ebilanz.ebilanzDaten(2026, company)).daten.gruendung).toBe("2026-03-15");
+    expect((await ebilanz.ebilanzDaten(2027, company)).daten.gruendung).toBeNull();
+  });
+
+  it("wählt in Übersicht und Datei dieselbe Taxonomie nach dem Gründungstag: Rumpfwirtschaftsjahr ab 01.02.2027 mit 6.10 (#2881)", async () => {
+    await setup("SKR04", "soll");
+    // Beginn Oktober: das reguläre Jahr 2027 begänne am 01.10.2026 (6.9), das Rumpfwirtschaftsjahr erst am 01.02.2027
+    await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2027-02-01'`;
+    const company = await stammdaten.loadCompany();
+    expect((await ebilanz.ebilanzDaten(2027, company)).daten.taxonomie).toBe("6.10");
+    expect((await ebilanz.ebilanzOverview(2027, today))?.taxonomie).toBe("6.10");
+  });
+
+  it.each([
+    ["SKR03", "ist", { bank: "1200", kapital: "0800", erloes: "8400" }],
+    ["SKR04", "soll", { bank: "1800", kapital: "2900", erloes: "4400" }],
+  ] as const)(
+    "%s, %s: E-Bilanz des Rumpfwirtschaftsjahres 15.03. bis 30.09.2026 besteht die Prüfung (#2881)",
+    async (kontenrahmen, versteuerung, k) => {
+      await setup(kontenrahmen, versteuerung);
+      await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
+      // Neu gegründet: keine Eröffnungsbilanz, die Einlage des Stammkapitals ist eine normale Buchung
+      await book("2026-03-16", [
+        [k.bank, 2_500_000, 0],
+        [k.kapital, 0, 2_500_000],
+      ]);
+      await book("2026-05-04", [
+        [k.bank, 1_000_000, 0],
+        [k.erloes, 0, 1_000_000],
+      ]);
+      const result = await ebilanz.submitEbilanz(actor, 2026, new EricGeprueftClient(), { kind: "validate", today });
+      expect(result.ok).toBe(true);
+      const [pruefung] = await sql`select request_xml from annual_submissions where form = 'ebilanz' and year = 2026`;
+      expect(pruefung?.request_xml).toContain("<xbrli:startDate>2026-03-15</xbrli:startDate><xbrli:endDate>2026-09-30</xbrli:endDate>");
+    },
+    30_000,
+  );
+
   it("ordnet beim Abgang einer IAB-Anlage AfA und Restbuchwert getrennt zu", async () => {
     await setup("SKR03", "soll");
     await book("2025-01-01", [

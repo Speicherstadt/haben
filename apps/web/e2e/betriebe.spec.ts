@@ -1,11 +1,14 @@
 import { ACCOUNTS, periodKey } from "@haben/core";
 import { expect, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
-import { currentYear } from "./daten.ts";
+import { receiptJpeg } from "./belegbild.ts";
+import { gesamtLautBeleg, nettoEintragen, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
+import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, kontrasteInThemes } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten, kontrasteInThemes, weitereAngabenOeffnen } from "./einrichtung.ts";
+import { waehleKategorie } from "./kategorie.ts";
 import { pickOption } from "./pick-option.ts";
-import { gehe } from "./warten.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /*
  * Mehrere Betriebe eines Einzelunternehmers (#484, Stufe 1) in eigener Firma und Datenbank (Durchlauf „betriebe“): einschalten,
@@ -130,6 +133,55 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await pickOption(neueKost.getByRole("combobox", { name: "DATEV-Feld" }), "KOST2");
   await expect(betriebFeld).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Vorsteuer je Betrieb (#484, Stufe 2a-4): Die Lehrtätigkeit zieht keine Vorsteuer, ein Telefonbeleg in beiden
+  // Betrieben bucht deshalb nur die Hälfte der Steuer als Vorsteuer; der Rest bleibt Aufwand der Lehrtätigkeit.
+  await betriebe.getByRole("button", { name: "Betrieb Lehrtätigkeit bearbeiten", exact: true }).click();
+  await pickOption(betriebe.getByRole("combobox", { name: "Vorsteuerabzug von Lehrtätigkeit", exact: true }), "Ohne");
+  await betriebe.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(betriebe).toContainText("Ohne Vorsteuerabzug");
+
+  await gehe(page, "/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "telefon-betriebe.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Funknetz Mobil GmbH") }]);
+  await expect(page.getByText("telefon-betriebe.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /telefon-betriebe\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByLabel("Lieferant", { exact: true }).fill("Funknetz Mobil GmbH");
+  await page.getByLabel("Belegdatum").fill(currentDay());
+  const karte = positionsKarte(page);
+  await waehleKategorie(karte.getByLabel("Kategorie Position 1", { exact: true }), "telefon");
+  const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
+  await pickOption(kost(1), "PV1 PV-Anlage 1");
+  await nettoEintragen(page, "40,00");
+  await positionHinzufuegen(page);
+  await pickOption(kost(2), "LEHRE Dozentur");
+  await nettoEintragen(page, "40,00", 2);
+  await gesamtLautBeleg(page).fill("95,20");
+  const buchung = page.getByRole("region", { name: "So wird gebucht" });
+  await buchung.locator("summary").click();
+  await expect(buchung).toContainText("7,60 €");
+  await expect(buchung).toContainText("47,60 €");
+  // Die Vorsteuervorschau unter „Steuer und Währung“ rechnet im Entwurf wie das Buchen: je Betrieb, nicht nach den Firmendaten
+  await weitereAngabenOeffnen(page);
+  await expect(page.getByRole("status", { name: "Vorsteuervorschau" })).toContainText("Abziehbare Vorsteuer 7,60");
+  await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Funknetz Mobil GmbH", level: 1 })).toBeVisible();
+
+  // Ein abweichender Anteil am Beleg würde die Teilung je Betrieb überlagern: Der Beleg bleibt mit Hinweis Entwurf.
+  await weitereAngabenOeffnen(page);
+  const anteil = page.getByLabel("Abziehbare Vorsteuer in %", { exact: true });
+  await anteil.fill("50");
+  await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
+  // Der Hinweis steht sichtbar unter „So wird gebucht“ und zusätzlich in dessen unsichtbarer Ansage (role=status)
+  await expect(
+    buchung.getByRole("paragraph").filter({ hasText: "Einen abweichenden Vorsteueranteil gibt es nur, wenn alle Positionen zum selben Betrieb gehören" }),
+  ).toBeVisible();
 
   // Buchungen mit KOST1 gibt es in Stufe 1 nur aus Belegpositionen; der Test legt sie in der Datenbank an
   const sql = testClient(databaseUrlFuer("betriebe"), { max: 1 });

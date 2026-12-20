@@ -19,7 +19,7 @@
 .chart .hit { fill: transparent; }
 .chart .month { cursor: default; outline: none; }
 .chart .month.active .hit { fill: var(--ground); }
-.chart .month:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+.chart .month:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .chart .bar-in { fill: var(--series-in); }
 .chart .bar-out { fill: var(--series-out); }
 .chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; pointer-events: none; }
@@ -47,7 +47,7 @@
 /* Feld mit Fehler in einer Tabellenzeile wie jedes Feld mit Fehler (styles.css, DESIGN.md › Felder); eigene Regel, weil
    die Grundregel oben spezifischer ist */
 .report-table td input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"], .report-table td select[aria-invalid="true"] { border-color: var(--danger-ink); }
-.report-table td input:focus-visible, .report-table td select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.report-table td input:focus-visible, .report-table td select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .report-table tfoot th, .report-table tfoot td { border-top: 2px solid var(--ink); font-weight: 600; }
 @media (max-width: 720px) {
   .kostenstellen-summen th, .kostenstellen-summen td { padding-inline: 4px; }
@@ -76,7 +76,7 @@
 .report-table .group-row th, .report-table .group-row td { background: var(--ground); font-size: 13px; padding-top: 8px; padding-bottom: 8px; }
 .report-table .subtotal-row th, .report-table .subtotal-row td { color: var(--muted); font-size: 13px; }
 .group-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); }
-.group-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--small-radius); }
+.group-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--small-radius); }
 .chevron { display: inline-block; width: 12px; transition: transform var(--fade); color: var(--muted); }
 .chevron.open { transform: rotate(90deg); }
 .saldo-hint { display: inline-block; min-width: 4.5em; text-align: left; margin-left: 6px; font-size: 12px; color: var(--muted); font-family: var(--sans); }
@@ -94,7 +94,7 @@
 .journal-table .lines-row td { background: var(--ground); font-size: 13px; padding-top: 4px; padding-bottom: 4px; border-top: 0; }
 .journal-table .more { font-size: 12px; color: var(--muted); margin-left: 4px; }
 .expand-btn { all: unset; cursor: pointer; color: var(--muted); padding: 0 4px; border-radius: var(--small-radius); }
-.expand-btn:focus-visible { outline: 2px solid var(--accent); }
+.expand-btn:focus-visible { outline: 2px solid var(--focus); }
 
 /* Saldoverlauf im Kontenblatt */
 .chart .line-series { fill: none; stroke: var(--series-in); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -176,17 +176,6 @@
   .journal-table td[data-label="Betrag"] { font-weight: 600; }
 }
 
-/* Fristen auf dem Handy: Datum und Art in einer Zeile, darunter die Frist, ohne wiederholte Beschriftungen */
-@media (max-width: 720px) {
-  .fristen-table tr { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; }
-  .fristen-table td[data-label] { padding-left: 0 !important; width: auto !important; }
-  .fristen-table td[data-label]::before { content: none; }
-  .fristen-table td[data-label="Datum"] { grid-column: 1; grid-row: 1; }
-  .fristen-table td[data-label="Status"] { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
-  .fristen-table td[data-label="Frist"] { grid-column: 1; grid-row: 2; }
-  .fristen-table td[data-label="Art"] { grid-column: 1; grid-row: 3; color: var(--muted); }
-}
-
 /* Investitionsabzugsbeträge (anlagen/-iab.tsx, DESIGN.md › Status): der Status in der letzten Spalte, 12px mehr Abstand zur
    Spalte davor und zwei Zeilen hoch (die Fläche eines dringenden Worts ragt wie in Listen nach links, styles.css); danach
    rechts der Knopf, der ihn löst */
@@ -238,13 +227,44 @@
 /* Kopf „Saldo“ über den Beträgen, nicht über dem S/H-Hinweis daneben (6px Abstand + 6.5em bei 12px) */
 .report-table th.saldo-head { padding-right: calc(8px + 6px + 78px); }
 
-/* Jahreserklärung: die drei Erklärungen in der Reihenfolge, in der sie anstehen */
-.reihenfolge { display: grid; gap: 12px; margin: 0; padding-left: 24px; }
-.reihenfolge li::marker { color: var(--muted); font-weight: 600; }
-.reihenfolge-zeile { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.reihenfolge-text { display: flex; flex: 1 1 320px; flex-direction: column; gap: 2px; }
-.reihenfolge-text > a { font-weight: 600; }
-/* Zusätzlich zu scroll-padding-top (styles.css): Luft über dem Abschnitt, den ein Link der Reihenfolge anspringt */
+/* Jahreserklärung: je Erklärung eine Karte (TaxReturnCard.tsx) */
+.tax-year-note { margin: 0; max-width: 760px; }
+/* Links Name, Stand und Abgabe, rechts die Rechnung dazu */
+.tax-return { display: grid; grid-template-columns: 344px minmax(0, 1fr); gap: 0; padding: 0; }
+/* Die Rechnung: Posten, fett das Ergebnis */
+.tax-return-figures { display: flex; flex-direction: column; min-width: 0; padding: 16px var(--card-pad) 12px; font-size: 14px; }
+.tax-return-figures .section-label { padding: 8px 0 8px 24px; }
+.tax-return-figures > p { margin: 0; padding: 8px 0 8px 24px; }
+.tax-return-figures .accordion.accordion-in-karte > .form-section-zu > details > summary { min-height: 0; padding: 8px 0 8px 24px; }
+.tax-return-figures .accordion-in-karte > .form-section-zu > details > summary > h3 { min-width: 0; font-weight: 400; }
+.tax-return-figures .accordion-in-karte .form-section-kurz { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+/* Beträge wie in den Zeilen ohne Pfeil, Auskünfte („Keine“) bleiben leise */
+.tax-return-figures .form-section-kurz > .amount { color: var(--ink); }
+.tax-return-figures .report-table :is(th, td) { padding-block: 8px; border-top: 0; }
+.tax-return-figures .report-table :is(th, td):first-child { padding-left: 24px; }
+.tax-return-figures .report-table :is(th, td):last-child { padding-right: 0; }
+.tax-return-figures .accordion-in-karte .report-table :is(th, td):first-child { padding-left: 0; }
+/* Nur Name und Betrag: füllt auch am Handy die Breite, statt in sich zu scrollen */
+.tax-return-figures .report-table:not(:has(td + td, td + th)) { display: table; }
+.tax-return-filing { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: var(--card-pad); border-right: 1px solid var(--line); }
+/* Der Knopf steht in jeder Karte unten bündig, ein Vermerk gleich unter dem Ergebnis */
+.tax-return-submission { gap: 12px; }
+.tax-return-submission:has(.btn) { margin-top: auto; }
+/* Name und Stand in einer Reihe, an den Kanten des Knopfs darunter */
+.tax-return-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 24px; }
+/* Das Ergebnis unter dem Namen: Name links, Betrag rechts an der Kante von Status und Knopf */
+.tax-return-result { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; line-height: 20px; }
+.tax-return-result > .amount { font-weight: 600; }
+/* Keine Karte in der Karte (DESIGN.md) */
+.tax-return-filing .card { padding: 0; border: 0; background: none; box-shadow: none; }
+.tax-return-filing .card > .actions > .btn { flex: 1; }
+.tax-return-filing .split-btn { display: flex; flex: 1; }
+.tax-return-filing .split-btn > .btn { flex: 1; }
+@media (max-width: 1100px) {
+  .tax-return { grid-template-columns: minmax(0, 1fr); }
+  .tax-return-filing { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+/* Zusätzlich zu scroll-padding-top (styles.css): Luft über dem Abschnitt, den ein Link anspringt */
 .jump-target { scroll-margin-top: 56px; }
 /* BWA (#1380): je Zeile der EÜR eine Tabelle, ihr Titel linksbündig über der Tabelle */
 .bwa-details caption { caption-side: top; text-align: left; font-weight: 600; padding: 16px 0 4px; }
@@ -277,3 +297,87 @@
 /* Gesamtumsatz nach § 19: lange Dateinamen als Quelle (DATEV-Stapel ohne Leerzeichen) brechen um, statt die Spalte so
    breit zu machen, dass die Begründung der Einordnung in einer schmalen Spalte viele Zeilen hoch wird */
 .gesamtumsatz-quelle { overflow-wrap: anywhere; min-width: 12ch; }
+
+/* Fristen (-fristen-tabelle.tsx): eine Tabelle bis an den Kartenrand, jede Frist in einer Zeile */
+.fristen-kopf { position: relative; display: flex; align-items: center; gap: 8px; }
+.fristen-kopf :is(ul, p) { margin: 0; }
+.fristen-kopf ul, .kalender-abo-liste { display: grid; gap: 4px; padding-left: 16px; }
+.fristen-kopf ul + p { margin-top: 8px; }
+.fristen-card, .fristen-erledigt { container-type: inline-size; }
+.fristen-card { --card-radius-inner: max(0px, var(--card-radius) - 1px); padding: 0; gap: 0; }
+.fristen-table :is(thead, tbody) :is(th, td) { padding: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fristen-table :is(thead, tbody) :is(th, td):first-child { width: 108px; padding-left: var(--card-pad); }
+.fristen-table :is(thead, tbody) :is(th, td):nth-child(3) { width: 200px; }
+.fristen-table :is(thead, tbody) :is(th, td):nth-child(4) { width: 132px; }
+/* 12px mehr Abstand zur Spalte davor (DESIGN.md, Status) */
+.fristen-table :is(thead, tbody) :is(th, td):nth-child(5) { width: 224px; padding-left: 24px; }
+.fristen-table :is(thead, tbody) :is(th, td):last-child { padding-right: var(--card-pad); }
+.fristen-card thead th { background: var(--ground); }
+.fristen-card thead th:first-child { border-top-left-radius: var(--card-radius-inner); }
+.fristen-card thead th:last-child { border-top-right-radius: var(--card-radius-inner); }
+.fristen-table tbody .fristen-abschnitt th { padding-top: 16px; padding-bottom: 4px; border-top-color: var(--line); font-size: 12px; font-weight: 500; color: var(--muted); }
+.fristen-table .ist-dringend .fristen-abschnitt th { color: var(--warn-ink); }
+.fristen-abschnitt + tr td { border-top: 0; }
+.fristen-anzahl { margin-left: 4px; font-weight: 400; color: var(--muted); }
+/* Bezug für den Text der Erklärung */
+.fristen-zeile { position: relative; }
+.fristen-zeile td { transition: background-color var(--fade); }
+/* Lange Titel (Sondervorauszahlung, Dateiname eines Bescheids) brechen um, statt in die nächste Spalte zu laufen */
+.fristen-table tbody td[data-label="Frist"] { white-space: normal; overflow-wrap: anywhere; }
+.fristen-titel { display: inline-flex; align-items: center; gap: 4px; }
+.fristen-titel a, .fristen-serie { font-weight: 500; }
+/* Der Knopf der Erklärung macht die Zeile nicht höher */
+.fristen-titel .erklaerung { margin-block: -8px; }
+.fristen-titel .erklaerung-text { left: 108px; white-space: normal; }
+.fristen-serie { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--ink); font-family: inherit; font-size: inherit; text-align: left; cursor: pointer; }
+/* Der Pfeil steht im Rand der Karte am Anfang der Zeile, damit Datum und Titel in der Flucht der anderen bleiben */
+.fristen-serie::before { content: "›"; content: "›" / ""; position: absolute; left: 4px; width: 8px; text-align: center; color: var(--muted); transition: transform var(--fade); }
+.fristen-serie[aria-expanded="true"]::before { transform: rotate(90deg); }
+.fristen-serie .tag { flex: none; gap: 4px; margin-block: -4px; }
+.fristen-zeile.in-serie td[data-label="Frist"] { padding-left: 24px; }
+.fristen-aktionen { display: inline-flex; gap: 4px; }
+.fristen-table tbody .fristen-mehr td { padding: 0; }
+.fristen-mehr .trimmed-more { padding-inline: var(--card-pad); border-radius: 0; }
+.fristen-mehr .trimmed-more:focus-visible { outline-offset: -2px; }
+.fristen-card tbody:last-child > tr:last-child .trimmed-more { border-radius: 0 0 var(--card-radius-inner) var(--card-radius-inner); }
+@media (pointer: fine) { .fristen-titel .btn-icon { width: 24px; height: 24px; min-height: 24px; padding: 0; } }
+@media (min-width: 721px) {
+  .fristen-zeile:hover td { background: var(--hover); }
+  /* Punkt, Wort und Auskunft fluchten über alle Zeilen; die Fläche eines dringenden Worts ragt dafür nach links hinaus */
+  .fristen-zeile .status { flex-direction: row; align-items: center; gap: 8px; margin-left: 0; }
+  .fristen-zeile .status-label { min-width: 84px; }
+  .fristen-zeile .status-urgent .status-label { min-width: 92px; margin-left: -8px; padding-left: 8px; }
+  /* Passt ohne Scrollen, deshalb kein Block wie andere Tabellen am Tablet (styles.css) */
+  :is(.fristen-card, .fristen-erledigt) > .report-table.stack-table.fristen-table { display: table; table-layout: fixed; }
+  /* Wird es eng, weichen dem Titel erst die Art, dann die Aktion. Breite null statt `display: none`, weil die Zeilen der
+     Abschnitte über alle fünf Spalten gehen */
+  @container (max-width: 1000px) {
+    .fristen-table :is(thead, tbody) :is(th, td):nth-child(3) { width: 0; padding-inline: 0; overflow: hidden; }
+  }
+  @container (max-width: 680px) {
+    .fristen-table :is(thead, tbody) :is(th, td):nth-child(4) { width: 0; padding-inline: 0; overflow: hidden; }
+  }
+}
+/* Am Handy je Frist drei Zeilen: Datum und Status, Titel, Art und Aktion, ohne wiederholte Beschriftungen */
+@media (max-width: 720px) {
+  .fristen-table tr { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+  .fristen-card .fristen-table tr { padding-inline: var(--card-pad); }
+  .fristen-card .fristen-table .fristen-mehr { padding: 0; grid-template-columns: minmax(0, 1fr); }
+  .fristen-table td[data-label] { width: auto !important; padding-left: 0 !important; }
+  .fristen-zeile.in-serie td[data-label="Frist"] { padding-left: 12px !important; }
+  .fristen-table td[data-label]::before { content: none; }
+  .fristen-table td[data-label="Frist"] { grid-area: 2 / 1 / auto / -1; }
+  .fristen-table td[data-label="Status"] { grid-area: 1 / 2; justify-self: end; }
+  .fristen-table td[data-label="Art"] { grid-area: 3 / 1; white-space: normal; }
+  .fristen-table td[data-label="Aktion"] { grid-area: 3 / 2; justify-self: end; }
+  /* Hier ist die Zelle der Bezug, nicht die Zeile (.stack-table) */
+  .fristen-serie::before { left: -12px; }
+  .fristen-titel .erklaerung-text { left: var(--card-pad); max-width: calc(100% - 2 * var(--card-pad)); }
+}
+
+/* Kalender-Abo (-kalender-abo.tsx) */
+.form-dialog:has(> .kalender-abo) { width: min(560px, calc(100vw - 32px)); }
+.kalender-abo p { margin: 0; }
+.kalender-abo-liste { margin: 0; color: var(--ink-2); }
+/* „Abo beenden“ steht allein links (DESIGN.md, Reihenfolge der Knöpfe) */
+.kalender-abo .btn-danger { margin-right: auto; }

@@ -261,21 +261,19 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     expect((await sql`select number from invoices order by number`).map((r) => r.number)).toEqual(["SHOP-5", "SHOP-6"]);
   }, 60_000);
 
-  it("Rechnungsnummer mit Schrägstrich, die Haben nicht übernimmt: bleibt mit Grund offen, die übrigen werden übernommen", async () => {
+  it("Rechnungsnummer mit Schrägstrich ist eindeutig und wird mit ihrer Nummer übernommen (#3491)", async () => {
     await firma("SKR03", "ist");
-    // „RE/2026/0001“ ist eine übliche Nummer, als Nummer aus dem Fremdsystem aber nicht erlaubt (fremdNummerSchema)
-    const schraeg = await einliefern(await bestellung("RE/2026/0001"), "RE-2026-0001.pdf");
+    const schraeg = await einliefern(await bestellung("RE-2026/0042"), "RE-2026-0042.pdf");
     const danach = await einliefern(await bestellung("SHOP-9"), "SHOP-9.pdf");
 
-    const [geprueft] = await belege.eindeutigePruefen([schraeg]);
-    expect(geprueft).toMatchObject({ id: schraeg, eindeutig: false, grund: expect.stringContaining("Schrägstrich") });
+    expect(await belege.eindeutigePruefen([schraeg])).toMatchObject([{ id: schraeg, eindeutig: true, nummer: "RE-2026/0042" }]);
 
     const ergebnis = await belege.eindeutigeUebernehmen(actor, [schraeg, danach], kleinunternehmerStand);
     expect(ergebnis).toEqual([
-      { id: schraeg, nummer: "RE/2026/0001", grund: expect.stringContaining("Schrägstrich") },
+      { id: schraeg, nummer: "RE-2026/0042", invoiceId: expect.any(String) },
       { id: danach, nummer: "SHOP-9", invoiceId: expect.any(String) },
     ]);
-    expect((await sql`select number from invoices`).map((r) => r.number)).toEqual(["SHOP-9"]);
+    expect((await sql`select number from invoices order by number`).map((r) => r.number)).toEqual(["RE-2026/0042", "SHOP-9"]);
   }, 30_000);
 
   it("E-Rechnung ohne Fälligkeit (BT-9): nur mit der Fälligkeit aus den Angaben der REST-API eindeutig", async () => {
