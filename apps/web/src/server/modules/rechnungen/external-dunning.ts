@@ -1,5 +1,5 @@
 import { addDays, type DunningLevel } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
@@ -64,8 +64,27 @@ async function schonGesendet(dunningId: string): Promise<boolean> {
   return Boolean(sent);
 }
 
-/** Mail mit der Vorlage der Stufe, nur solange zu dieser Mahnung noch keine erfolgreich gegangen ist */
+/**
+ * Mail mit der Vorlage der Stufe, nur solange zu dieser Mahnung noch keine erfolgreich gegangen ist. Unter einer Sperre je
+ * Mahnung wie underSendLock (elster-gateway.ts): Ein gleichzeitiger Aufruf wartet, bis die erste Mail protokolliert ist.
+ * Die Transaktion hält nur die Sperre; Versand und Protokoll laufen auf anderen Verbindungen.
+ */
 async function sendOnce(actor: string, dunningId: string): Promise<Versand> {
+  let arbeit: Promise<Versand> | undefined;
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`haben.mahnung-versand.${dunningId}`}))`);
+      arbeit = sendUnlocked(actor, dunningId);
+      return arbeit;
+    });
+  } catch (error) {
+    // Ist die Mail schon unterwegs, zählt ihr Ergebnis, auch wenn die Transaktion der Sperre scheitert
+    if (arbeit) return arbeit;
+    throw error;
+  }
+}
+
+async function sendUnlocked(actor: string, dunningId: string): Promise<Versand> {
   if (await schonGesendet(dunningId)) return { status: "schon_gesendet" };
   try {
     const draft = await dunningMailDraft(dunningId);
