@@ -24,7 +24,7 @@ export interface Gruppe extends Betraege {
   satz: number;
   kost1: string | null;
   kost2: string | null;
-  /** erste nicht-leere Beschreibung der Positionen dieser Gruppe (#3519) */
+  /** erste nicht-leere Beschreibung der Positionen dieser Gruppe (#3519); bei einem Abrechnungsbeleg der Buchungstext (#3577) */
   beschreibung: string;
 }
 
@@ -39,7 +39,7 @@ export interface Beleg {
   dauerbelegName: string | null;
   /** ID der Vorlage, aus der der Beleg stammt; null bei einem gewöhnlichen Beleg (#3576) */
   dauerbelegId: string | null;
-  /** Bezeichnung aus der ersten Position mit Text */
+  /** Bezeichnung aus der ersten Position mit Text; bei einem Abrechnungsbeleg der Buchungstext nach Saldo und Art (#3577) */
   beschreibung: string;
   flaeche: AufstellungKostenzeile["flaeche"];
   /** Eine Gruppe je Aufwandszeile: Satz und Kostenstelle mit Netto, Steuer und Entnahme */
@@ -58,6 +58,31 @@ const quadratmeter = (milli: number) => Math.round(milli / 10) / 100;
 
 /** Erste nicht-leere Beschreibung einer Liste, sonst leer */
 const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): string => texte.find((text) => (text ?? "").trim() !== "") ?? "";
+
+/**
+ * Die Arten, die eine Abrechnung über eine einzelne Leistung nennt (#3577): Nennen alle Kostenpositionen das Wort (Wasser
+ * samt Abwasser, Strom samt Grundpreis), trägt der Buchungstext es; sonst sind es verschiedene Kostenarten (Nebenkosten).
+ */
+const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
+  ["wasser", "Wasser"],
+  ["strom", "Strom"],
+];
+
+/**
+ * Der Buchungstext eines Abrechnungsbelegs (#3577): Gebucht wird der Saldo aus Aufwand und Zahlungen, nicht eine
+ * Kostenaufstellung. Der Text nennt deshalb die Richtung und die Art des Belegs, nicht die erste Kostenposition — deren
+ * Reihenfolge stammt aus der Auslesung („Hausmeister“ bei einer Gutschrift über dreizehn Posten). Negativ ist eine
+ * Gutschrift („Ihr Guthaben“), positiv eine Nachzahlung; die Art kommt aus den Beschreibungen der Kostenpositionen.
+ * Ohne Saldo entscheidet das Vorzeichen des Betrags; bei Null bleibt die erste Positionsbeschreibung, denn dann trägt
+ * der Beleg keine Buchung, die den Text braucht.
+ */
+function abrechnungsText(abrechnung: { saldo: number | null; betrag: number }, positionen: readonly Splitzeile[]): string {
+  const saldo = abrechnung.saldo ?? abrechnung.betrag;
+  if (saldo === 0) return ersteBeschreibung(positionen.map((p) => p.description));
+  const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");
+  const art = texte.length > 0 ? EINZELNE_ARTEN.find(([wort]) => texte.every((text) => text.includes(wort))) : undefined;
+  return `${saldo < 0 ? "Gutschrift" : "Nachzahlung"} ${art?.[1] ?? "Nebenkosten"}`;
+}
 
 /** Fläche einer Entnahme in Quadratmetern und Hundertsteln Prozent, wie sie am Beleg steht */
 function flaecheAus(allocation: unknown): AufstellungKostenzeile["flaeche"] {
@@ -110,6 +135,7 @@ function gruppenAusAbrechnung(
   alleZeilen: readonly Splitzeile[],
   amounts: readonly { taxRate: number; net: number; tax: number }[],
   kennungen: ReadonlyMap<string, string>,
+  beschreibung: string,
 ): Gruppe[] {
   // Der Verweis der Entnahme zählt den Platz ihrer Ausgangsposition in der Liste, wie in belege/positionen.ts
   const platzDer = new Map(alleZeilen.map((z, i) => [z.id, i + 1]));
@@ -126,7 +152,6 @@ function gruppenAusAbrechnung(
   const eine = einzigeKontierung(alleZeilen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   const kost1 = eine?.kost1Id ? (kennungen.get(eine.kost1Id) ?? null) : null;
   const kost2 = eine?.kost2Id ? (kennungen.get(eine.kost2Id) ?? null) : null;
-  const beschreibung = ersteBeschreibung(alleZeilen.map((z) => z.description));
   const gruppen: Gruppe[] = [];
   for (const a of amounts) {
     const anteil = privat.privatteil.find((s) => s.rate === a.taxRate);
@@ -135,8 +160,7 @@ function gruppenAusAbrechnung(
     const netto = a.net - privatNetto;
     const steuer = a.tax - privatSteuer;
     if (netto === 0 && steuer === 0 && privatNetto === 0 && privatSteuer === 0) continue;
-    const eigene = ersteBeschreibung(alleZeilen.filter((z) => z.taxRate === a.taxRate).map((z) => z.description));
-    gruppen.push({ satz: a.taxRate, kost1, kost2, beschreibung: eigene || beschreibung, netto, steuer, privat: privatNetto + privatSteuer });
+    gruppen.push({ satz: a.taxRate, kost1, kost2, beschreibung, netto, steuer, privat: privatNetto + privatSteuer });
   }
   return gruppen;
 }
@@ -228,10 +252,12 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
     // Fläche bestimmt keine Fläche, ihr Betrag zählt aber in privat und Summe privat mit
     const mitFlaeche = entnahmen.filter((z) => z.allocation !== null);
     const flaechen = [...new Set(mitFlaeche.map((z) => JSON.stringify(z.allocation)))];
+    // Der Buchungstext: bei einem gewöhnlichen Beleg die erste Positionsbeschreibung, beim Abrechnungsbeleg Saldo und Art
+    const beschreibung = doc.abrechnung === null ? ersteBeschreibung(positionen.map((z) => z.description)) : abrechnungsText(doc.abrechnung, positionen);
     const gruppen =
       doc.abrechnung === null
         ? gruppenAusPositionen(positionen, entnahmen, kennungen)
-        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen);
+        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung);
     const ganz = { netto: 0, steuer: 0, privat: 0, beschreibung: ersteBeschreibung(gruppen.map((g) => g.beschreibung)) };
     for (const g of gruppen) {
       ganz.netto += g.netto;
@@ -245,7 +271,7 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
       documentDate: doc.documentDate,
       dauerbelegName: doc.recurringDocumentId === null ? null : (vorlagen.get(doc.recurringDocumentId) ?? null),
       dauerbelegId: doc.recurringDocumentId,
-      beschreibung: ersteBeschreibung(positionen.map((z) => z.description)),
+      beschreibung,
       flaeche: flaechen.length === 1 ? flaecheAus(mitFlaeche[0]!.allocation) : null,
       gruppen,
       ganz,

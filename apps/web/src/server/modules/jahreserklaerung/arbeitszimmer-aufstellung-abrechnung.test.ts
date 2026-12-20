@@ -67,11 +67,18 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     allocation?: { kind: "area"; business: number; total: number };
   }
 
-  /** Die Positionen eines Belegs: je Satz die betriebliche Position und die Entnahme nach Fläche (halbe-halbe) */
-  function positionen(kosten: readonly { taxRate: number; gesamt: number; privat: number }[], beschreibung: string): Position[] {
+  /** Die Positionen eines Belegs: je Satz die betriebliche Position und die Entnahme nach Fläche (halbe-halbe); `beschreibung` am Posten überschreibt den gemeinsamen Text */
+  function positionen(kosten: readonly { taxRate: number; gesamt: number; privat: number; beschreibung?: string }[], beschreibung: string): Position[] {
     const zeilen: Position[] = [];
     for (const k of kosten) {
-      zeilen.push({ category: "arbeitszimmer", ownAccountId: null, taxRate: k.taxRate, net: k.gesamt - k.privat, description: beschreibung, parentId: null });
+      zeilen.push({
+        category: "arbeitszimmer",
+        ownAccountId: null,
+        taxRate: k.taxRate,
+        net: k.gesamt - k.privat,
+        description: k.beschreibung ?? beschreibung,
+        parentId: null,
+      });
       if (k.privat === 0) continue;
       const platz = zeilen.length;
       zeilen.push({ category: "privatentnahme", ownAccountId: null, taxRate: k.taxRate, net: k.privat, description: "", parentId: platz, allocation: flaeche });
@@ -118,7 +125,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
    */
   async function abrechnungBeleg(
     datum: string,
-    kosten: readonly { taxRate: number; gesamt: number; privat: number }[],
+    kosten: readonly { taxRate: number; gesamt: number; privat: number; beschreibung?: string }[],
     saldo: number,
     zahlungen: number,
     beschreibung: string,
@@ -180,7 +187,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       const { zeilen, summe } = await zaehlen(a);
       const zeile = (referenz: string) => zeilen.find((z) => z.referenz === referenz)!;
       // Terminbeleg unverändert: Entnahme brutto 200,00 + 38,00 USt
-      expect(zeile("AZ-1")).toMatchObject({ konto: aufwand, netto: 20_000, steuer: 3_800, brutto: 23_800, betrieblich: 20_000, privat: 23_800 });
+      expect(zeile("AZ-1")).toMatchObject({
+        bezeichnung: "Miete Arbeitszimmer",
+        konto: aufwand,
+        netto: 20_000,
+        steuer: 3_800,
+        brutto: 23_800,
+        betrieblich: 20_000,
+        privat: 23_800,
+      });
       // Abrechnung mit USt: Saldo 300,00 netto und 57,00 USt, je Satz einmal gerundet, davon 50 % privat
       expect(zeile("AZ-2")).toMatchObject({ konto: aufwand, netto: 15_000, steuer: 2_850, brutto: 17_850, betrieblich: 15_000, privat: 17_850 });
       // 0 %: Saldo 120,00 netto, privat 60,00
@@ -205,8 +220,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
       const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
       expect(blatt).toContain("Ohne Zahlung");
-      expect(blatt).toContain("Betriebskosten");
-      expect(blatt).toContain("Gutschrift Betriebskosten");
+      // Die Abrechnungsbelege tragen den Buchungstext nach Saldo und Art (#3577), nicht ihre Kostenbeschreibungen
+      expect(blatt).toContain("Nachzahlung Nebenkosten");
+      expect(blatt).toContain("Gutschrift Nebenkosten");
       expect(blatt).toContain("150,00");
       expect(blatt).toContain("28,50");
       expect(blatt).toContain("238,00");
@@ -274,5 +290,90 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     const hinweis = a.hinweise.filter((h) => h.includes("keiner Position des Belegs"));
     expect(hinweis).toHaveLength(1);
     expect(hinweis[0]).toContain("50,00\u00a0€");
+  }, 30_000);
+
+  it("nennt die Buchung einer Betriebskosten-Gutschrift „Gutschrift Nebenkosten“ statt der ersten Kostenposition (#3577)", async () => {
+    await firma("SKR03");
+    // Dreizehn Kostenposten zu 19 %, je halb privat: 1.547,00 € Aufwand brutto (13 × 119,00 €), Zahlungen 1.785,00 € → Guthaben 238,00 €.
+    // Der erste Posten „Hausmeister“ steht nur zufällig vorn; der eine Posten „Wasser“ unter dreizehn macht daraus keine Wasserabrechnung.
+    const posten = [
+      "Hausmeister",
+      "Versicherung",
+      "Grundsteuer",
+      "Müllabfuhr",
+      "Schornsteinfeger",
+      "Außenanlage",
+      "Beleuchtung",
+      "Aufzug",
+      "Heizungswartung",
+      "Wasser",
+      "Reinigung",
+      "Fahrstuhl",
+      "Sonstiges",
+    ];
+    await abrechnungBeleg(
+      "2025-09-30",
+      posten.map((beschreibung) => ({ taxRate: 1900, gesamt: 10_000, privat: 5_000, beschreibung })),
+      -23_800,
+      178_500,
+      "Betriebskosten",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(1);
+    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Gutschrift Nebenkosten", netto: -10_000, steuer: -1_900, privat: -11_900 });
+
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Nebenkosten");
+    expect(blatt).not.toContain("Hausmeister");
+    expect(blatt).not.toContain("Gutschrift Wasser");
+    // Auch der Kurztext im Belegverzeichnis trägt den Buchungstext, nicht die erste Kostenposition
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Nebenkosten");
+  }, 30_000);
+
+  it("nennt die Buchung einer Betriebskosten-Nachzahlung „Nachzahlung Nebenkosten“ (#3577)", async () => {
+    await firma("SKR03");
+    // 19 %: Hausmeister 600,00 €, 0 %: Grundsteuer 400,00 €, je halb privat; Zahlungen 914,00 €, Nachzahlung 200,00 €
+    await abrechnungBeleg(
+      "2025-05-05",
+      [
+        { taxRate: 1900, gesamt: 60_000, privat: 30_000, beschreibung: "Hausmeister" },
+        { taxRate: 0, gesamt: 40_000, privat: 20_000, beschreibung: "Grundsteuer" },
+      ],
+      20_000,
+      91_400,
+      "Betriebskosten",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Nebenkosten", "Nachzahlung Nebenkosten"]);
+  }, 30_000);
+
+  it("benennt eine Wasser-Abrechnung nach ihrer Art: „Gutschrift Wasser“ statt „Abwasser“/„Wasser Grundpreis“ (#3577)", async () => {
+    await firma("SKR03");
+    // Wasser 7 % (300,00 €, davon 60,00 € Grundpreis) und Abwasser 0 % (100,00 €), je halb privat; Aufwand 421,00 €,
+    // Zahlungen 669,00 € → Guthaben 248,00 €. Jede Kostenposition nennt Wasser (auch Abwasser), also trägt der Text die Art.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 24_000, privat: 12_000, beschreibung: "Wasser" },
+        { taxRate: 700, gesamt: 6_000, privat: 3_000, beschreibung: "Wasser Grundpreis" },
+        { taxRate: 0, gesamt: 10_000, privat: 5_000, beschreibung: "Abwasser" },
+      ],
+      -24_800,
+      66_900,
+      "Wasserabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Wasser", "Gutschrift Wasser"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Wasser");
+    expect(blatt).not.toContain("Wasserabrechnung");
+    expect(blatt).not.toContain("Wasser Grundpreis");
   }, 30_000);
 });
