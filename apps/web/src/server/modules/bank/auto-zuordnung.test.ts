@@ -439,6 +439,54 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     await expect(bank.updateAccount(actor, { id: kontoId, name: "Privat", autoAllocationEnabled: true })).rejects.toThrow(/nur an einem Bankkonto/);
   });
 
+  it("eine Lieferung über die REST-API mit dem Recht bank:importieren bucht nichts, auch nicht im stündlichen Lauf", async () => {
+    // Angriff: Ein Token, das laut Recht nur Umsätze liefert und nichts bucht, liefert einen erfundenen Eingang mit Nummer
+    // und Betrag einer offenen Rechnung in ein Konto mit eingeschalteter Automatik; die Rechnung stünde dann als bezahlt da
+    await firma();
+    const { id: contactId } = await kunde();
+    const r = await rechnung(contactId);
+    const kontoId = await konto();
+    await bank.addExternalSource(actor, { accountId: kontoId, provider: "eigene-abo-plattform", externalAccountId: "konto-1", cutoverDate: "2026-10-02" });
+    await sql`insert into "user"(id, name, email, role) values (${actor}, 'Testinhaber', 'inhaber@example.com', 'inhaber') on conflict do nothing`;
+    const mcp = await import("../mcp/index.ts");
+    const api = await import("../api/index.ts");
+    await mcp.setMcpEnabled(actor, true);
+    const { token } = await mcp.createMcpToken({ name: "Abo-Lieferung", days: 30, scopes: ["bank:importieren"] }, new Date(), actor);
+    const lieferung = {
+      contractVersion: 1,
+      provider: "eigene-abo-plattform",
+      externalAccountId: "konto-1",
+      idempotencyKey: "angriff-1",
+      fetchedAt: "2026-10-07T08:00:00+02:00",
+      coverage: { from: "2026-10-02", to: "2026-10-06" },
+      part: { fetchId: "angriff-1", index: 0, last: true },
+      movements: [
+        {
+          sourceEventId: "E-1",
+          component: "main",
+          kind: "payment",
+          bookingDate: "2026-10-06",
+          amount: 595_00,
+          currency: "EUR",
+          counterpartyName: "Nordwerk Software GmbH",
+          purpose: `Rechnung ${r.number}`,
+        },
+      ],
+    };
+    const antwort = await api.handleApiRequest(
+      new Request("http://localhost:3000/api/v1/bankimporte", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(lieferung),
+      }),
+    );
+    expect(antwort.status).toBe(201);
+    await auto.automatischZuordnen({ einmalMelden: true });
+    expect(await zuordnungen()).toEqual([]);
+    const [rechnungJetzt] = await sql<{ status: string }[]>`select status from invoices where id = ${r.id}`;
+    expect(rechnungJetzt!.status).toBe("final");
+  }, 30_000);
+
   it("ein Fehler der Automatik lässt den Import nicht scheitern", async () => {
     await firma();
     await konto();
