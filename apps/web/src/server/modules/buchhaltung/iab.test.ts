@@ -246,6 +246,16 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       await expect(iab.iabErfassen("test-user", abzugFuer(null, 10_000_000))).rejects.toThrow(/Bestandsgrenze/);
     });
 
+    it("behält beim Ergänzen eines Entwurfs bei ausgeschalteten Betrieben den gespeicherten Betrieb", async () => {
+      const { pv } = await zweiBetriebe();
+      const [entwurf] = await sql<{ id: string }[]>`insert into iab_abzuege (jahr, betrag, art, bestand_vollstaendig, geprueft, betrieb_id)
+        values (2025, 1000000, 'neu', false, false, ${pv}) returning id`;
+      await sql`update company set mehrere_betriebe = false`;
+      await iab.iabErfassen("test-user", { ...erfassung, betrag: 1_000_000, kosten: 2_000_000 }, entwurf!.id);
+      // Ausschalten blendet die Betriebe nur aus; nach dem Einschalten gehört der IAB weiter zu seinem Betrieb
+      expect((await iab.iabBestand()).find(({ id }) => id === entwurf!.id)).toMatchObject({ geprueft: true, betriebId: pv });
+    });
+
     it("ordnet einen IAB nur einer Anlage seines Betriebs zu", async () => {
       const { beratung, pv, kostPv } = await zweiBetriebe();
       const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
