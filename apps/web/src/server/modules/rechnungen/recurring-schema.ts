@@ -72,5 +72,11 @@ export const recurringActivationSchema = z
       .describe(
         "Die festgeschriebene Rechnung mit der E-Mail-Vorlage an den Kunden senden; nur mit mode festschreiben. Ohne Angabe bleibt der Wert der Vorlage",
       ),
+    nachholen: z
+      .boolean()
+      .optional()
+      .describe(
+        "Liegt der nächste Termin vor heute, lehnt das Aktivieren ab; mit true erzeugt der Lauf für jeden verpassten Termin eine Rechnung, je nach Ablauf festgeschrieben und versendet",
+      ),
   })
   .strict();

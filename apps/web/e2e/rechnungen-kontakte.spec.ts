@@ -1180,7 +1180,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   await expect(calls.getByText("POST /belege").first()).toBeVisible();
 });
 
-test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
+test("REST-API: Rechte zum Festschreiben und zum Aktivieren von Vorlagen nur mit Quelle (#1918, #3559)", async () => {
   await go("/einstellungen?bereich=ki");
   const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await zugang.isChecked())) await zugang.click();
@@ -1212,7 +1212,7 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   await form.getByLabel("Name").fill("Shop-Festschreiben");
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
-  await form.getByLabel("Quelle zum Festschreiben").selectOption("e2eshop");
+  await form.getByLabel("Quelle des Dienstes").selectOption("e2eshop");
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
   await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop/)).toBeVisible();
@@ -1222,6 +1222,44 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   expect(abgelehnt.status()).toBe(422);
   expect(((await abgelehnt.json()) as { error: { message: string } }).error.message).toMatch(/Bereits bezahlt/);
   expect((await page.request.delete(`/api/v1/rechnungen/${invoice.id}`, { headers: auth })).status()).toBe(204);
+
+  // Vorlagen schaltet ein Token nur für die Quelle, die beim Anlegen gewählt wird; die Wahl gilt für beide Rechte
+  await go("/einstellungen?bereich=ki");
+  await form.getByLabel("Name").fill("Abo-Vorlagen");
+  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByRole("checkbox", { name: /rechnungen:vorlagen-anlegen/ }).check();
+  await rechte.getByRole("checkbox", { name: /rechnungen:vorlagen-bearbeiten/ }).check();
+  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(0);
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const vorlagen = { Authorization: `Bearer ${await page.getByLabel(/Token für „Abo-Vorlagen“/).inputValue()}` };
+  const vorlage = await page.request.post("/api/v1/rechnungen/wiederkehrend", {
+    headers: vorlagen,
+    data: {
+      name: "Abo",
+      contactId: kontakte.data[0]!.id,
+      nextDate: "2099-01-31",
+      recurrence: "P1M",
+      externalSource: "e2eabo",
+      lines: [{ description: "Abo {monat} {jahr}", quantity: 1000, unit: "Stk.", unitPrice: 990, taxRate: 1900 }],
+    },
+  });
+  expect(vorlage.status()).toBe(201);
+  const { id: vorlageId } = (await vorlage.json()) as { id: string };
+
+  await go("/einstellungen?bereich=ki");
+  await form.getByLabel("Name").fill("Abo-Aktivieren");
+  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByRole("checkbox", { name: /rechnungen:vorlagen-aktivieren/ }).check();
+  await form.getByLabel("Quelle des Dienstes").selectOption("e2eabo");
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const aktivieren = { Authorization: `Bearer ${await page.getByLabel(/Token für „Abo-Aktivieren“/).inputValue()}` };
+  await expect(page.getByText(/Vorlagen aktivieren und pausieren nur für die Quelle e2eabo/)).toBeVisible();
+
+  const aktiv = await page.request.post(`/api/v1/rechnungen/wiederkehrend/${vorlageId}/aktivieren`, { headers: aktivieren, data: {} });
+  expect(aktiv.status()).toBe(200);
+  expect(((await aktiv.json()) as { status: string }).status).toBe("aktiv");
+  expect((await page.request.post(`/api/v1/rechnungen/wiederkehrend/${vorlageId}/pausieren`, { headers: aktivieren })).status()).toBe(200);
+  expect((await page.request.delete(`/api/v1/rechnungen/wiederkehrend/${vorlageId}`, { headers: vorlagen })).status()).toBe(204);
 });
 
 test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und in den Einstellungen widerrufen", async () => {

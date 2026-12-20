@@ -4,6 +4,7 @@ import {
   activateRecurring,
   createRecurring,
   deleteRecurring,
+  externalReferenceSchema,
   listRecurring,
   patchPausedRecurring,
   pauseRecurring,
@@ -12,6 +13,7 @@ import {
   recurringInputSchema,
   recurringPatchSchema,
   type RecurringInvoice,
+  RecurringSourceMismatch,
 } from "../rechnungen/index.ts";
 import { getContact, loadCompany } from "../stammdaten/index.ts";
 import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
@@ -35,6 +37,9 @@ const recurringCreateSchema = recurringInputSchema
     exemptionReason: recurringInputSchema.shape.exemptionReason.default(""),
     endDate: recurringInputSchema.shape.endDate.default(null),
     servicePeriod: recurringInputSchema.shape.servicePeriod.default("laufend"),
+    externalSource: externalReferenceSchema.shape.externalSource
+      .optional()
+      .describe("Quelle des Dienstes, z. B. abo-plattform; nur Tokens mit rechnungen:vorlagen-aktivieren für diese Quelle schalten die Vorlage"),
   })
   .strict()
   .register(requestSchemas, { id: "RecurringInvoiceCreate" });
@@ -67,6 +72,7 @@ const recurringInvoiceSchema = z
     servicePeriod: recurringInputSchema.shape.servicePeriod,
     mode: recurringInputSchema.shape.mode.describe("entwurf = Rechnung als Entwurf anlegen; festschreiben = gleich festschreiben"),
     sendByMail: z.boolean().describe("Die festgeschriebene Rechnung geht mit der E-Mail-Vorlage an den Kunden; nur mit mode festschreiben"),
+    externalSource: z.string().nullable().describe("Quelle aus dem Anlegen über die API; null = in Haben oder ohne Quelle angelegt"),
     format: recurringInputSchema.shape.format,
     paymentTermDays: z.number().int(),
     paymentMethod: recurringInputSchema.shape.paymentMethod.removeDefault(),
@@ -114,6 +120,7 @@ function recurringOut(recurring: RecurringInvoice, customer: string, baseUrl: st
     servicePeriod: recurring.servicePeriod,
     mode: recurring.mode,
     sendByMail: recurring.sendByMail,
+    externalSource: recurring.externalSource,
     format: recurring.format,
     paymentTermDays: recurring.paymentTermDays,
     paymentMethod: recurring.paymentMethod,
@@ -167,25 +174,29 @@ async function createRecurringInvoiceHandler(request: ApiRequest): Promise<ApiRe
   const parsed = validate(recurringCreateSchema, request.body);
   if ("failure" in parsed) return parsed.failure;
 
-  const { data } = parsed;
+  const { externalSource, ...data } = parsed.data;
   const company = await loadCompany();
   const contact = data.contactId ? (await getContact(data.contactId))?.contact : undefined;
   // Umsatzsteuer des Kunden (#2512): Eigene Angaben zu Vorschrift und Hinweis gehen vor
   const steuer = await kundenSteuer(contact, request.body);
-  const { id } = await createRecurring(request.actor, {
-    ...data,
-    ...(steuer && {
-      taxDetails: data.taxDetails ?? steuer.taxDetails,
-      exemptionReason: data.exemptionReason || steuer.exemptionReason,
-      lines: mitFestemSatz(data.lines, steuer.taxTreatment),
-    }),
-    format: data.format ?? company.defaultFormat,
-    taxTreatment: data.taxTreatment ?? steuer?.taxTreatment ?? (company.kleinunternehmer ? "kleinunternehmer" : "regulaer"),
-    paymentTermDays: data.paymentTermDays ?? company.paymentTermDays,
-    active: false,
-    mode: "entwurf",
-    sendByMail: false,
-  });
+  const { id } = await createRecurring(
+    request.actor,
+    {
+      ...data,
+      ...(steuer && {
+        taxDetails: data.taxDetails ?? steuer.taxDetails,
+        exemptionReason: data.exemptionReason || steuer.exemptionReason,
+        lines: mitFestemSatz(data.lines, steuer.taxTreatment),
+      }),
+      format: data.format ?? company.defaultFormat,
+      taxTreatment: data.taxTreatment ?? steuer?.taxTreatment ?? (company.kleinunternehmer ? "kleinunternehmer" : "regulaer"),
+      paymentTermDays: data.paymentTermDays ?? company.paymentTermDays,
+      active: false,
+      mode: "entwurf",
+      sendByMail: false,
+    },
+    { externalSource: externalSource ?? null },
+  );
   const result = pausedTemplateLink(request.baseUrl, id) satisfies z.output<typeof recurringCreatedSchema>;
   return ok(result, 201, { Location: result.url });
 }
@@ -218,14 +229,27 @@ async function templateResult(request: ApiRequest, saved: RecurringInvoice | nul
   return row ? ok(recurringOut(row.recurring, row.contactName, request.baseUrl)) : notFound(NOT_FOUND);
 }
 
+/** Nur Vorlagen der Quelle des Tokens; ein Token mit dem Recht hat immer eine (mcpTokenInputSchema) */
+async function withOwnSource(request: ApiRequest, work: (source: string) => Promise<ApiResult>): Promise<ApiResult> {
+  if (!request.finalizeSource) return fail("forbidden", "Diesem Token ist keine Quelle zugeordnet.");
+  try {
+    return await work(request.finalizeSource);
+  } catch (error) {
+    if (error instanceof RecurringSourceMismatch) return fail("forbidden", error.message);
+    throw error;
+  }
+}
+
 async function activateRecurringInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
   const parsed = validate(recurringActivationSchema, request.body);
   if ("failure" in parsed) return parsed.failure;
-  return templateResult(request, await activateRecurring(request.actor, request.params.id!, parsed.data, request.today));
+  return withOwnSource(request, async (source) =>
+    templateResult(request, await activateRecurring(request.actor, request.params.id!, parsed.data, request.today, source)),
+  );
 }
 
 async function pauseRecurringInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
-  return templateResult(request, await pauseRecurring(request.actor, request.params.id!));
+  return withOwnSource(request, async (source) => templateResult(request, await pauseRecurring(request.actor, request.params.id!, source)));
 }
 
 export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
@@ -257,7 +281,7 @@ export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Vorlage für wiederkehrende Rechnungen anlegen",
     description:
-      "Legt eine pausierte Vorlage im Entwurfsmodus an. Aktiviert wird sie in Haben oder mit dem Recht rechnungen:vorlagen-aktivieren über POST …/aktivieren.",
+      "Legt eine pausierte Vorlage im Entwurfsmodus an. Aktiviert wird sie in Haben oder, mit externalSource, über POST …/aktivieren von einem Token mit dem Recht rechnungen:vorlagen-aktivieren für diese Quelle.",
     requestBody: "RecurringInvoiceCreate",
     responses: { 201: { schema: "RecurringInvoiceCreated", description: "Vorlage angelegt; Location führt zur Vorlage in Haben" } },
     errors: { 422: "Folgetermin, Leistungszeitraum oder Fälligkeit passen nicht in den Kalender, oder das Enddatum liegt vor dem nächsten Termin" },
@@ -286,13 +310,16 @@ export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Vorlage für wiederkehrende Rechnungen aktivieren und den Ablauf am Termin setzen",
     description:
+      "Nur Vorlagen, die mit der Quelle des Tokens (externalSource) angelegt wurden. " +
       "Ab jetzt entsteht zu jedem Termin eine Rechnung, ohne Klick in Haben: als Entwurf, festgeschrieben und gebucht oder festgeschrieben und per E-Mail versendet. " +
-      "Liegt der nächste Termin in der Vergangenheit, holt der Lauf alle verpassten Termine nach. Ohne mode und sendByMail ({}) bleibt der Ablauf der Vorlage; " +
+      "Liegt der nächste Termin vor heute, lehnt der Aufruf mit der Zahl der verpassten Termine ab; mit nachholen: true holt der Lauf sie alle nach. " +
+      "Ohne mode und sendByMail ({}) bleibt der Ablauf der Vorlage; " +
       "an einer aktiven Vorlage wechselt der Aufruf nur den Ablauf. Idempotent: Steht schon alles so, ändert sich nichts.",
     requestBody: "RecurringInvoiceActivate",
     responses: { 200: { schema: "RecurringInvoice", description: "Die Vorlage nach dem Aufruf" } },
     errors: {
-      422: "Das Enddatum liegt vor dem nächsten Termin, sendByMail ohne mode festschreiben, ohne E-Mail-Zugang oder ohne E-Mail-Adresse des Kunden, oder bei Lastschrift kein Mandat, das am Einzugstag gilt; die Vorlage bleibt unverändert",
+      403: "Dem Token fehlt das Recht, oder die Vorlage kommt aus einer anderen oder keiner Quelle",
+      422: "Das Enddatum liegt vor dem nächsten Termin, der nächste Termin ist verpasst und nachholen fehlt, sendByMail ohne mode festschreiben, ohne E-Mail-Zugang oder ohne E-Mail-Adresse des Kunden, oder bei Lastschrift kein Mandat, das am Einzugstag gilt; die Vorlage bleibt unverändert",
     },
     handler: activateRecurringInvoiceHandler,
   },
@@ -303,9 +330,10 @@ export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Vorlage für wiederkehrende Rechnungen pausieren",
     description:
-      "Ohne Body. Es entstehen keine Rechnungen mehr, bis die Vorlage wieder aktiviert wird; Termin und Ablauf bleiben stehen. " +
+      "Ohne Body. Nur Vorlagen der Quelle des Tokens. Es entstehen keine Rechnungen mehr, bis die Vorlage wieder aktiviert wird; Termin und Ablauf bleiben stehen. " +
       "Eine pausierte Vorlage lässt sich mit PATCH ändern. Idempotent.",
     responses: { 200: { schema: "RecurringInvoice", description: "Die Vorlage nach dem Aufruf" } },
+    errors: { 403: "Dem Token fehlt das Recht, oder die Vorlage kommt aus einer anderen oder keiner Quelle" },
     handler: pauseRecurringInvoiceHandler,
   },
   {

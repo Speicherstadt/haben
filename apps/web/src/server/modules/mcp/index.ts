@@ -21,6 +21,7 @@ export {
   revokeMcpToken,
   reactivateMcpToken,
   setMcpEnabled,
+  SOURCE_SCOPES,
   TOKEN_SCOPE_LABELS,
   TOKEN_SCOPES,
   type McpAccess,

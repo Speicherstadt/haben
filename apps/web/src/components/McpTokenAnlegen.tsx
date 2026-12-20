@@ -6,11 +6,10 @@ import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getMcpSettings>>;
 
-const FESTSCHREIBEN = "rechnungen:festschreiben";
-
 /**
- * Neues Token: Name, Gültigkeit und Rechte. Das Recht zum Festschreiben gilt nur für eine Quelle, aus der schon
- * Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen.
+ * Neues Token: Name, Gültigkeit und Rechte. Die Rechte zum Festschreiben (#1918) und zum Aktivieren von Vorlagen gelten
+ * nur für eine Quelle, aus der schon Rechnungen oder Vorlagen kommen; ohne sie lassen sie sich nicht wählen. Die eine
+ * gewählte Quelle gilt für beide.
  */
 export function TokenAnlegen({
   scopes,
@@ -23,13 +22,13 @@ export function TokenAnlegen({
   busy: boolean;
   onCreate: (event: FormEvent<HTMLFormElement>) => Promise<boolean>;
 }) {
-  const [festschreiben, setFestschreiben] = useState(false);
+  const [mitQuelle, setMitQuelle] = useState<string[]>([]);
   useFokusNachSperre(busy);
   return (
     <form
       noValidate
       onSubmit={nachPruefung(async (event) => {
-        if (await onCreate(event)) setFestschreiben(false);
+        if (await onCreate(event)) setMitQuelle([]);
       })}
       aria-label="Neues Token"
     >
@@ -55,20 +54,30 @@ export function TokenAnlegen({
                 name="scopes"
                 value={scope.id}
                 defaultChecked={scope.id === "haben:lesen"}
-                disabled={scope.id === FESTSCHREIBEN && quellen.length === 0}
-                onChange={scope.id === FESTSCHREIBEN ? (e) => setFestschreiben(e.currentTarget.checked) : undefined}
+                disabled={scope.mitQuelle && quellen.length === 0}
+                onChange={
+                  scope.mitQuelle
+                    ? (e) => {
+                        const checked = e.currentTarget.checked;
+                        setMitQuelle((ids) => (checked ? [...ids, scope.id] : ids.filter((id) => id !== scope.id)));
+                      }
+                    : undefined
+                }
               />
               <span>
                 {scope.label} <span className="mono small muted">{scope.id}</span>
-                {scope.id === FESTSCHREIBEN && quellen.length === 0 && (
-                  <span className="small muted"> · erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat</span>
+                {scope.mitQuelle && quellen.length === 0 && (
+                  <span className="small muted"> · erst wählbar, wenn ein Dienst Entwürfe oder Vorlagen mit externalSource angelegt hat</span>
                 )}
               </span>
             </label>
           ))}
         </fieldset>
-        {festschreiben && (
-          <Field label="Quelle zum Festschreiben" hint="Das Token schreibt nur Entwürfe dieser Quelle (externalSource) fest, keine anderen.">
+        {mitQuelle.length > 0 && (
+          <Field
+            label="Quelle des Dienstes"
+            hint="Das Token schreibt nur Entwürfe dieser Quelle (externalSource) fest und schaltet nur Vorlagen dieser Quelle ein und aus, keine anderen."
+          >
             {(control) => (
               <select {...control} name="finalizeSource" required defaultValue="">
                 <option value="" disabled>

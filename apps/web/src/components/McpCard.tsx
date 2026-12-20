@@ -49,7 +49,8 @@ export function McpCard({ data }: { data: Data }) {
     const values = new FormData(form);
     const name = String(values.get("name") ?? "").trim();
     const scopes = values.getAll("scopes").map(String) as Data["scopes"][number]["id"][];
-    const finalizeSource = scopes.includes("rechnungen:festschreiben") ? String(values.get("finalizeSource") ?? "") : null;
+    const mitQuelle = data.scopes.some((scope) => scope.mitQuelle && scopes.includes(scope.id));
+    const finalizeSource = mitQuelle ? String(values.get("finalizeSource") ?? "") : null;
     const success = await run(async () => {
       const { token } = await create({ data: { name, days: Number(values.get("days")) as 30 | 90 | 365, scopes, finalizeSource } });
       setCopied(false);
@@ -156,8 +157,8 @@ function McpIntro() {
         Belege, etwa aus einem Dokumentenarchiv; sie landen unter Belege als „Zu prüfen“. Die API bucht nichts und schreibt nichts fest, außer mit zwei Rechten:
         Ein Token mit dem Recht <span className="mono">rechnungen:festschreiben</span> schreibt bereits bezahlte Entwürfe der Quelle, die du beim Anlegen
         wählst, fest (samt Buchung) und versendet sie auf Wunsch per E-Mail. Aus Vorlagen, die ein Token mit{" "}
-        <span className="mono">rechnungen:vorlagen-aktivieren</span> aktiviert, entstehen Rechnungen ohne Klick in Haben.{" "}
-        <NewTabLink href={API_DOCS}>Anleitung zur API</NewTabLink>
+        <span className="mono">rechnungen:vorlagen-aktivieren</span> aktiviert, entstehen Rechnungen ohne Klick in Haben; es schaltet nur Vorlagen derselben
+        Quelle. <NewTabLink href={API_DOCS}>Anleitung zur API</NewTabLink>
       </p>
       <div className="banner banner-info" style={{ maxWidth: 760 }}>
         Was der Assistent liest, geht an den Anbieter des Modells, bei Claude also an die Server von Anthropic, auch wenn Haben nur im Heimnetz läuft. Ganz
@@ -224,6 +225,15 @@ function NeuesToken({
 
 type Token = Data["tokens"][number];
 
+/** Was ein Token nur für seine Quelle darf, für die Zeile in der Liste */
+function quellenRechte(scopes: readonly string[]): string {
+  const rechte = [
+    scopes.includes("rechnungen:festschreiben") && "Festschreiben",
+    scopes.includes("rechnungen:vorlagen-aktivieren") && "Vorlagen aktivieren und pausieren",
+  ].filter(Boolean);
+  return rechte.join(" und ");
+}
+
 function TokenZeile({
   token,
   label,
@@ -263,7 +273,7 @@ function TokenZeile({
         <span className="small muted">Rechte: {token.scopes.map(label).join(" · ")}</span>
         {token.finalizeSource && (
           <span className="small muted">
-            Festschreiben nur für die Quelle <span className="mono">{token.finalizeSource}</span>
+            {quellenRechte(token.scopes)} nur für die Quelle <span className="mono">{token.finalizeSource}</span>
           </span>
         )}
       </div>

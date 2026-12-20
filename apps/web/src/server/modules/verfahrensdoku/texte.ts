@@ -127,10 +127,16 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
 
 const rolle = (r: string | null) => (r && isRolle(r) ? ROLLEN_LABEL[r] : "ohne Rolle");
 
-/** Rechte eines Tokens; das Recht zum Festschreiben gilt nur für die eine Quelle, die beim Anlegen gewählt wurde (#1918) */
+/** Was ein Recht nur für die eine Quelle umfasst, die beim Anlegen gewählt wurde (#1918) */
+const NUR_DER_QUELLE: Record<string, string> = {
+  "rechnungen:festschreiben": "Entwürfe",
+  "rechnungen:vorlagen-aktivieren": "Vorlagen",
+};
+
+/** Rechte eines Tokens; Festschreiben und Aktivieren von Vorlagen mit der Quelle */
 const tokenRechte = (t: InstanzStand["tokens"][number]) =>
   t.scopes
-    .map((scope) => (scope === "rechnungen:festschreiben" && t.finalizeSource ? `${scope} (nur Entwürfe der Quelle „${t.finalizeSource}“)` : scope))
+    .map((scope) => (NUR_DER_QUELLE[scope] && t.finalizeSource ? `${scope} (nur ${NUR_DER_QUELLE[scope]} der Quelle „${t.finalizeSource}“)` : scope))
     .join(", ");
 
 export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
@@ -143,6 +149,9 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
       s.company?.mcpEnabled
         ? "Programme und KI-Assistenten greifen mit API-Tokens zu, die der Inhaber anlegt und widerruft; jedes Token hat nur die genannten Rechte und läuft ab. Im Änderungsprotokoll steht das Token als Akteur."
         : "Der Zugang für Programme über API-Tokens (MCP, REST-API) ist ausgeschaltet.",
+      s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:vorlagen-aktivieren"))
+        ? "Ein Token mit dem Recht rechnungen:vorlagen-aktivieren schaltet nur Vorlagen seiner Quelle für wiederkehrende Rechnungen ein und aus; die Rechnungen erzeugt, bucht und versendet danach der tägliche Lauf wie bei einer in Haben aktivierten Vorlage. Liegen beim Aktivieren verpasste Termine vor, holt der Lauf sie nur nach, wenn der Aufruf es ausdrücklich verlangt."
+        : "",
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",
     ],
     liste: [

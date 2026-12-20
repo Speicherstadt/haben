@@ -108,9 +108,14 @@ async function checkCustomer(tx: Tx, contactId: string) {
   if (problem) throw new RecurringError(problem);
 }
 
-export async function createRecurring(actor: string, input: RecurringInput): Promise<RecurringInvoice> {
+/** externalSource: Quelle des Dienstes, der die Vorlage über die REST-API anlegt; in Haben angelegte haben keine */
+export async function createRecurring(
+  actor: string,
+  input: RecurringInput,
+  { externalSource = null }: { externalSource?: string | null } = {},
+): Promise<RecurringInvoice> {
   return withActor(actor, async (tx) => {
-    const row = values(input);
+    const row = { ...values(input), externalSource };
     await checkCustomer(tx, row.contactId);
     await pruefeVorlagenKostenstellen(tx, row.lines);
     const [created] = await tx.insert(schema.recurringInvoices).values(row).returning();

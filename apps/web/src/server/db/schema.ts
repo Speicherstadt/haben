@@ -5878,6 +5878,11 @@ export const recurringInvoices = pgTable(
     paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull().default("ueberweisung"),
     /** Nur mit festschreiben: die Rechnung gleich per E-Mail an den Kunden schicken */
     sendByMail: boolean("send_by_mail").notNull().default(false),
+    /**
+     * Quelle eines Dienstes, der die Vorlage über die REST-API angelegt hat (externalSource), sonst null. Ein Token mit
+     * rechnungen:vorlagen-aktivieren schaltet nur Vorlagen seiner Quelle (mcp_tokens.finalize_source).
+     */
+    externalSource: text("external_source"),
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     lastError: text("last_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

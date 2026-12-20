@@ -22,10 +22,10 @@ export class McpError extends UserError {}
 
 /**
  * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, die übrigen für die REST-API. Gebucht wird über ein
- * Token nur mit zwei Rechten. rechnungen:festschreiben schreibt Entwürfe der einen externen Quelle fest, die beim Anlegen
- * in Haben gewählt wird, samt Buchung, und versendet sie (#1918). rechnungen:vorlagen-aktivieren aktiviert Vorlagen für
- * wiederkehrende Rechnungen und setzt ihren Ablauf; festgeschrieben wird dann im Lauf (recurring.ts), nicht im Aufruf.
- * Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
+ * Token nur mit zwei Rechten, beide nur für die eine externe Quelle, die beim Anlegen in Haben gewählt wird
+ * (finalizeSource). rechnungen:festschreiben schreibt Entwürfe dieser Quelle fest, samt Buchung, und versendet sie (#1918).
+ * rechnungen:vorlagen-aktivieren aktiviert Vorlagen dieser Quelle für wiederkehrende Rechnungen und setzt ihren Ablauf;
+ * festgeschrieben wird dann im Lauf (recurring.ts), nicht im Aufruf. Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
  */
 export const TOKEN_SCOPES = [
   "haben:lesen",
@@ -68,7 +68,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "rechnungen:vorlagen-anlegen": "API: Vorlagen für wiederkehrende Rechnungen anlegen",
   "rechnungen:vorlagen-bearbeiten": "API: Pausierte Vorlagen ändern und Vorlagen ohne erzeugte Rechnungen löschen",
   "rechnungen:vorlagen-aktivieren":
-    "API: Vorlagen für wiederkehrende Rechnungen aktivieren und pausieren und festlegen, was am Termin passiert; aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, je nach Ablauf festgeschrieben, gebucht und versendet",
+    "API: Vorlagen einer externen Quelle für wiederkehrende Rechnungen aktivieren und pausieren und festlegen, was am Termin passiert; aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, je nach Ablauf festgeschrieben, gebucht und versendet",
   "angebote:lesen": "API: Angebote und Entwürfe lesen",
   "angebote:entwuerfe": "API: Angebote lesen, Entwürfe anlegen, ändern und löschen",
   "auftragsbestaetigungen:lesen": "API: Auftragsbestätigungen und ihre PDFs lesen",
@@ -110,6 +110,13 @@ export const OAUTH_ACCESS_PREFIX = "hba_";
 /** Protokoll der Aufrufe so lange aufheben */
 const CALL_RETENTION_DAYS = 90;
 
+/** Rechte, die nur für die eine Quelle des Tokens gelten */
+export const SOURCE_SCOPES = ["rechnungen:festschreiben", "rechnungen:vorlagen-aktivieren"] as const satisfies readonly TokenScope[];
+
+function needsSource(scopes: readonly TokenScope[]): boolean {
+  return scopes.some((scope) => (SOURCE_SCOPES as readonly TokenScope[]).includes(scope));
+}
+
 export const mcpTokenInputSchema = z
   .object({
     name: z.string().trim().min(1, "Bitte einen Namen angeben.").max(80),
@@ -120,16 +127,16 @@ export const mcpTokenInputSchema = z
       .min(1, "Bitte mindestens ein Recht wählen.")
       .default(["haben:lesen"])
       .transform((scopes) => TOKEN_SCOPES.filter((scope) => scopes.includes(scope))),
-    /** Nur mit rechnungen:festschreiben: die externe Quelle, deren Entwürfe das Token festschreiben darf */
+    /** Nur mit einem Recht aus SOURCE_SCOPES: die externe Quelle, deren Entwürfe und Vorlagen das Token anfassen darf */
     finalizeSource: z.string().trim().max(50).nullish(),
   })
-  .refine((input) => !input.scopes.includes("rechnungen:festschreiben") || !!input.finalizeSource, {
-    message: "Bitte die Quelle wählen, deren Entwürfe das Token festschreiben darf.",
+  .refine((input) => !needsSource(input.scopes) || !!input.finalizeSource, {
+    message: "Bitte die Quelle wählen, deren Entwürfe das Token festschreiben und deren Vorlagen es aktivieren darf.",
     path: ["finalizeSource"],
   })
   .transform(({ finalizeSource, ...input }) => ({
     ...input,
-    finalizeSource: input.scopes.includes("rechnungen:festschreiben") ? finalizeSource! : null,
+    finalizeSource: needsSource(input.scopes) ? finalizeSource! : null,
   }));
 
 export interface McpAccess {
@@ -137,7 +144,7 @@ export interface McpAccess {
   /** Name des Zugangs, für Protokoll und Anzeige */
   clientName: string;
   scopes: TokenScope[];
-  /** Externe Quelle für rechnungen:festschreiben, sonst null */
+  /** Externe Quelle für rechnungen:festschreiben und rechnungen:vorlagen-aktivieren, sonst null */
   finalizeSource: string | null;
 }
 
@@ -155,7 +162,7 @@ export async function createMcpToken(input: z.input<typeof mcpTokenInputSchema>,
   const { name, days, scopes, finalizeSource } = mcpTokenInputSchema.parse(input);
   if (!(await mcpEnabled())) throw new McpError("Erst den Zugang für KI-Assistenten und API einschalten.");
   if (finalizeSource && !(await externalInvoiceSources()).includes(finalizeSource)) {
-    throw new McpError(`Aus der Quelle „${finalizeSource}“ gibt es noch keine Rechnungen.`);
+    throw new McpError(`Aus der Quelle „${finalizeSource}“ gibt es noch keine Rechnungen und keine Vorlagen.`);
   }
   const { token, hash, display } = createApiToken(TOKEN_PREFIX);
   if (!actor) throw new McpError("Der verantwortliche Inhaber fehlt.");

@@ -20,7 +20,7 @@ const DESCRIPTION = [
   "Rechnungs-, Angebots- und Lieferscheinentwürfe und Katalogartikel und legt Auftragsbestätigungen an. Eingangsbelege landen in Haben",
   "als „Zu prüfen“. Sie bucht nichts, außer mit zwei Rechten: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
   "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch. Ein Token",
-  "mit rechnungen:vorlagen-aktivieren aktiviert Vorlagen für wiederkehrende Rechnungen; deren Rechnungen schreibt dann der Lauf fest.",
+  "mit rechnungen:vorlagen-aktivieren aktiviert Vorlagen für wiederkehrende Rechnungen derselben Quelle; deren Rechnungen schreibt dann der Lauf fest.",
   "Storno, Korrektur und ELSTER bleiben ein Klick in Haben.",
   "",
   "Anmeldung mit einem API-Token aus Einstellungen › KI-Assistenten und API als `Authorization: Bearer hb_…`. Jeder",
