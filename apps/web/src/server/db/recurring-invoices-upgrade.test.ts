@@ -11,11 +11,12 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 const TARGET = "0433_freie_rechnungsintervalle";
 
-function migrationsBefore(dir: string) {
+/** Legt in `dir` die Migrationen bis ausschließlich bzw. einschließlich TARGET an */
+function migrationsUntil(dir: string, inclusive: boolean) {
   const journal = JSON.parse(readFileSync(join(MIGRATIONS, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
   const index = journal.entries.findIndex(({ tag }) => tag === TARGET);
   if (index < 0) throw new Error(`Migration ${TARGET} fehlt.`);
-  const entries = journal.entries.slice(0, index);
+  const entries = journal.entries.slice(0, inclusive ? index + 1 : index);
   mkdirSync(join(dir, "meta"));
   writeFileSync(join(dir, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
   for (const { tag } of entries) symlinkSync(join(MIGRATIONS, `${tag}.sql`), join(dir, `${tag}.sql`));
@@ -32,9 +33,11 @@ describe.skipIf(!testDatabaseUrl)("Upgrade für freie Rechnungsintervalle (Postg
       await admin.end();
     }
     const before = mkdtempSync(join(tmpdir(), "haben-migration-rechnungsintervalle-"));
+    const until = mkdtempSync(join(tmpdir(), "haben-migration-rechnungsintervalle-bis-"));
     const sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     try {
-      migrationsBefore(before);
+      migrationsUntil(before, false);
+      migrationsUntil(until, true);
       const database = drizzle(sql);
       await migrate(database, { migrationsFolder: before });
       const presets = ["P1W", "P2W", "P4W", "P1M", "P2M", "P3M", "P6M", "P1Y"];
@@ -52,7 +55,8 @@ describe.skipIf(!testDatabaseUrl)("Upgrade für freie Rechnungsintervalle (Postg
       const originalRows = await invoices();
       const originalAudit = await audit();
       const originalDocumentsConstraint = await documentsConstraint();
-      await migrate(database, { migrationsFolder: MIGRATIONS });
+      // Bis einschließlich dieser Migration: Spätere (etwa 0542 mit einer neuen Spalte) prüft der Test nicht
+      await migrate(database, { migrationsFolder: until });
       expect(await invoices()).toEqual(originalRows);
       expect(await audit()).toEqual(originalAudit);
       expect(await documentsConstraint()).toEqual(originalDocumentsConstraint);
@@ -69,6 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Upgrade für freie Rechnungsintervalle (Postg
     } finally {
       await sql.end();
       rmSync(before, { recursive: true, force: true });
+      rmSync(until, { recursive: true, force: true });
     }
   }, 120_000);
 });
