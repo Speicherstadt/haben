@@ -150,7 +150,7 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
         ? "Programme und KI-Assistenten greifen mit API-Tokens zu, die der Inhaber anlegt und widerruft; jedes Token hat nur die genannten Rechte und läuft ab. Im Änderungsprotokoll steht das Token als Akteur."
         : "Der Zugang für Programme über API-Tokens (MCP, REST-API) ist ausgeschaltet.",
       s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:vorlagen-aktivieren"))
-        ? "Ein Token mit dem Recht rechnungen:vorlagen-aktivieren schaltet nur Vorlagen seiner Quelle für wiederkehrende Rechnungen ein und aus; die Rechnungen erzeugt, bucht und versendet danach der tägliche Lauf wie bei einer in Haben aktivierten Vorlage. Liegen beim Aktivieren verpasste Termine vor, holt der Lauf sie nur nach, wenn der Aufruf es ausdrücklich verlangt."
+        ? "Ein Token mit dem Recht rechnungen:vorlagen-aktivieren liest wie rechnungen:lesen alle Rechnungen und Vorlagen und schaltet nur Vorlagen seiner Quelle für wiederkehrende Rechnungen ein und aus; die Rechnungen erzeugt, bucht und versendet danach der tägliche Lauf wie bei einer in Haben aktivierten Vorlage. Liegen beim Aktivieren verpasste Termine vor, holt der Lauf sie nur nach, wenn der Aufruf es ausdrücklich verlangt."
         : "",
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",
     ],

@@ -68,7 +68,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "rechnungen:vorlagen-anlegen": "API: Vorlagen für wiederkehrende Rechnungen anlegen",
   "rechnungen:vorlagen-bearbeiten": "API: Pausierte Vorlagen ändern und Vorlagen ohne erzeugte Rechnungen löschen",
   "rechnungen:vorlagen-aktivieren":
-    "API: Vorlagen einer externen Quelle für wiederkehrende Rechnungen aktivieren und pausieren und festlegen, was am Termin passiert; aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, je nach Ablauf festgeschrieben, gebucht und versendet",
+    "API: Rechnungen und Vorlagen lesen, Vorlagen einer externen Quelle für wiederkehrende Rechnungen aktivieren und pausieren und festlegen, was am Termin passiert; aus einer aktiven Vorlage entstehen Rechnungen ohne Klick in Haben, je nach Ablauf festgeschrieben, gebucht und versendet",
   "angebote:lesen": "API: Angebote und Entwürfe lesen",
   "angebote:entwuerfe": "API: Angebote lesen, Entwürfe anlegen, ändern und löschen",
   "auftragsbestaetigungen:lesen": "API: Auftragsbestätigungen und ihre PDFs lesen",
@@ -92,6 +92,8 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "kontakte:schreiben": "kontakte:lesen",
   "rechnungen:entwuerfe": "rechnungen:lesen",
   "rechnungen:festschreiben": "rechnungen:lesen",
+  // Der Dienst liest den Stand seiner Vorlagen (lastError) und die Rechnungen daraus, wie beim Festschreiben
+  "rechnungen:vorlagen-aktivieren": "rechnungen:lesen",
   "angebote:entwuerfe": "angebote:lesen",
   "auftragsbestaetigungen:anlegen": "auftragsbestaetigungen:lesen",
   "lieferscheine:entwuerfe": "lieferscheine:lesen",
