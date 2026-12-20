@@ -23,8 +23,7 @@ export function vatPaymentBlocker(voucher: LegacyVoucher, accountKinds: AccountK
 
 /** Kontoart je Position für Belege aus sevDesk und der Export-ZIP von Papierkram; der Kontostamm wird nur gelesen, wenn sevDesk dabei ist */
 export async function accountKindsLookup(vouchers: readonly LegacyVoucher[]): Promise<(v: LegacyVoucher) => AccountKinds> {
-  if (!vouchers.some((v) => v.source === "sevdesk")) return (v) => papierkramExportAccountKinds(v.source, v.categories);
+  if (!vouchers.some((v) => v.source === "sevdesk")) return papierkramExportAccountKinds;
   const kinds = await loadSevdeskAccountKinds();
-  return (v) =>
-    v.source === "sevdesk" ? sevdeskAccountKinds(v.categories, sevdeskPositionAccountsOf(v.raw), kinds) : papierkramExportAccountKinds(v.source, v.categories);
+  return (v) => (v.source === "sevdesk" ? sevdeskAccountKinds(v.categories, sevdeskPositionAccountsOf(v.raw), kinds) : papierkramExportAccountKinds(v));
 }

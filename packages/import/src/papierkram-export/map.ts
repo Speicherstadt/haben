@@ -170,18 +170,18 @@ export function mapInvoice(row: InvoiceCsvRow, paymentRows: PapierkramExportPaym
 type ExpenseSide = Pick<LegacyVoucher, "type" | "direction"> & { negative: boolean };
 
 /**
- * Belege.csv führt Ausgaben mit Minus und alles, was Geld hereinbringt, mit Plus (#3023). Was es ist, sagt die Kategorie
- * (kategorie.ts): ein Erlös ist Einnahme, mit Minus dessen Gutschrift. Umsatzsteuer an das Finanzamt, Privates,
- * Geldtransit und Darlehen sind weder Einnahme noch Ausgabe, die Seite zeigt nur, ob Geld herein- oder hinausging; mit
- * Umsatzsteuer im Beleg gilt das nicht (Leistungsaustausch, legacyNeutralKind). Alles andere mit Plus bleibt Gutschrift
- * eines Lieferanten (#2480), auch die Erstattung der Gewerbesteuer: Sie mindert die Ausgaben, in denen die Zahlung steht.
+ * Belege.csv führt Ausgaben mit Minus und alles, was Geld hereinbringt, mit Plus (#3023). Was ein Beleg mit Plus ist, sagt
+ * die Kategorie (kategorie.ts): ein Erlös ist Einnahme. Umsatzsteuer vom Finanzamt, Privates, Geldtransit und Darlehen sind
+ * weder Einnahme noch Ausgabe und stehen als Zufluss; mit Umsatzsteuer im Beleg gilt das nicht (Leistungsaustausch,
+ * legacyNeutralKind). Alles andere mit Plus bleibt Gutschrift eines Lieferanten (#2480), auch die Erstattung der
+ * Gewerbesteuer: Sie mindert die Ausgaben, in denen die Zahlung steht. Ein Beleg mit Minus bleibt Ausgabe, was immer die
+ * Kategorie nennt: Der Name allein soll keine Ausgabe auf die Einnahme-Seite bringen.
  */
 function expenseSide(row: ExpenseCsvRow): ExpenseSide {
-  const art = papierkramCategoryKind(row.categories);
-  const inflow = row.gross > 0;
-  if (art === "erloes") return { type: inflow ? "salesinvoice" : "salescreditnote", direction: "einnahme", negative: !inflow };
-  if (inflow && art !== null && art !== "ertragsteuern" && row.tax === 0) return { type: "salesinvoice", direction: "einnahme", negative: false };
-  return { type: inflow ? "purchasecreditnote" : "purchaseinvoice", direction: "ausgabe", negative: inflow };
+  if (row.gross <= 0) return { type: "purchaseinvoice", direction: "ausgabe", negative: false };
+  const kind = papierkramCategoryKind(row.categories);
+  const inflow = kind === "erloes" || (kind !== null && kind !== "ertragsteuern" && row.tax === 0);
+  return inflow ? { type: "salesinvoice", direction: "einnahme", negative: false } : { type: "purchasecreditnote", direction: "ausgabe", negative: true };
 }
 
 /**

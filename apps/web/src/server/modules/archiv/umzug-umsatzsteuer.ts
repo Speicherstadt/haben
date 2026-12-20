@@ -67,7 +67,7 @@ async function withNeutralKind<
       {
         ...r,
         categories: sevdeskCategories(r.categories, r.position_accounts, known),
-        accountKinds: sevdeskAccountKinds(r.categories, r.position_accounts, kinds) ?? papierkramExportAccountKinds(r.source, r.categories),
+        accountKinds: sevdeskAccountKinds(r.categories, r.position_accounts, kinds) ?? papierkramExportAccountKinds(r),
       },
       rechtsform,
     ),

@@ -35,7 +35,7 @@ async function reconciliationData() {
   const [known, kinds] = await Promise.all([loadSevdeskAccountCategories(), loadSevdeskAccountKinds()]);
   const classified = voucherRows.map((v) => {
     const categories = sevdeskCategories(v.categories, v.positionAccounts, known);
-    const accountKinds = sevdeskAccountKinds(v.categories, v.positionAccounts, kinds) ?? papierkramExportAccountKinds(v.source, v.categories);
+    const accountKinds = sevdeskAccountKinds(v.categories, v.positionAccounts, kinds) ?? papierkramExportAccountKinds(v);
     return {
       ...v,
       categories,

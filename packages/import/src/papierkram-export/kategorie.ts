@@ -14,21 +14,33 @@ export type PapierkramCategoryKind = "erloes" | LegacyAccountKind;
 /** Kosten, auch wenn der Name Zinsen, ein Darlehen oder Privates nennt; Vorsteuer ist keine Zahlung an das Finanzamt */
 const KOSTEN = /aufwand|aufwend|kosten|gebühr|gebuehr|schmälerung|schmaelerung|vorsteuer|lohn|gehalt/i;
 
-const ARTEN: [RegExp, PapierkramCategoryKind][] = [
-  // Für das Einzelunternehmen Ausgabe (§ 4 Abs. 5b EStG, legacy-einordnung.ts), für GmbH und UG Steuer vom Einkommen
+/**
+ * Umsatzsteuer an das Finanzamt wie in legacy-kontoart.ts: Vorauszahlung samt Guthaben, Erstattung, Nachzahlung und
+ * Vorjahre. Nicht die Einfuhrumsatzsteuer, die Steuer nach § 13b UStG, Erlöse mit oder ohne Umsatzsteuer und steuerliche
+ * Nebenleistungen (Säumniszuschläge, Zinsen): Sie bleiben Ausgabe bzw. Erlös (legacy-einordnung.ts, SIDE_PAYMENT).
+ */
+const UMSATZSTEUER =
+  /^(?!.*(einfuhr|13b|säumnis|saeumnis|verspätung|verspaetung|zuschlag|zins|erlös|erloes)).*umsatzsteuer.*(vorauszahlung|erstattung|nachzahlung|guthaben|frühere|fruehere|vorjahr)/i;
+
+/** „Ertrag“ nicht als Teil von „Vertrag“ oder „Übertrag“, und nicht die Steuern vom Einkommen und Ertrag */
+const ERLOES = /^(?!.*(ertrags?steuer|steuern? vom)).*(erlös|erloes|einnahme|(?<![vb])ertr(a|ä|ae)g)/i;
+
+const KINDS: [RegExp, PapierkramCategoryKind][] = [
+  // Im Einzelunternehmen zählt die Gewerbesteuer im Abgleich als Ausgabe der alten Bücher, obwohl sie keine Betriebsausgabe
+  // ist (§ 4 Abs. 5b EStG, legacy-einordnung.ts); für GmbH und UG ist sie Steuer vom Einkommen
   [/gewerbesteuer|körperschaftsteuer|koerperschaftsteuer/i, "ertragsteuern"],
-  [/sondervorauszahlung/i, "sondervorauszahlung"],
-  [/umsatzsteuer/i, "umsatzsteuer"],
+  [/umsatzsteuer.*sondervorauszahlung/i, "sondervorauszahlung"],
+  [UMSATZSTEUER, "umsatzsteuer"],
   // Zinsabschlag- und Kapitalertragsteuer werden auf die Einkommensteuer angerechnet (§ 36 Abs. 2 Nr. 2 EStG, § 12 Nr. 3 EStG)
   [/privat|einkommensteuer|kirchensteuer|zinsabschlag|kapitalertragsteuer/i, "privat"],
   [/geldtransit/i, "geldtransit"],
   [/^(?!.*zins).*(darlehen|tilgung)/i, "darlehen"],
-  [/^(?!.*steuer).*(erlös|erloes|einnahme|ertrag|erträge|ertraege)/i, "erloes"],
+  [ERLOES, "erloes"],
 ];
 
-function artOf(category: string): PapierkramCategoryKind | null {
+function kindOf(category: string): PapierkramCategoryKind | null {
   if (KOSTEN.test(category)) return null;
-  return ARTEN.find(([pattern]) => pattern.test(category))?.[1] ?? null;
+  return KINDS.find(([pattern]) => pattern.test(category))?.[1] ?? null;
 }
 
 /**
@@ -40,7 +52,7 @@ export function papierkramCategoryKind(categories: string): PapierkramCategoryKi
     .split(",")
     .map((category) => category.trim())
     .filter((category) => category !== "")
-    .map(artOf);
+    .map(kindOf);
   const first = arten[0] ?? null;
   return arten.every((art) => art === first) ? first : null;
 }
