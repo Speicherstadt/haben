@@ -2,7 +2,8 @@
 
 import { eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
 import { INTERNAL_PROVIDERS } from "@haben/import";
-import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, eq, isNull, notInArray, type SQL, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
@@ -15,6 +16,12 @@ import { listenGrenze, listTransactions, UMSATZ_LISTENLIMIT } from "./transactio
 import { mitHinweisen } from "./umsatzauswahl.ts";
 
 export { AUTO_ZUORDNUNG_ACTOR };
+
+/**
+ * Die IDs als ein Array-Parameter statt als Liste: Alle offenen Eingänge können mehr sein, als der Treiber Parameter je
+ * Abfrage nimmt (65 533), wie in rechnungen/zahlungsstand.ts
+ */
+const unter = (spalte: AnyPgColumn, ids: readonly string[]): SQL => sql`${spalte} = any(${sql.param([...ids])}::uuid[])`;
 
 /**
  * Die Prüfung der Automatik am frisch berechneten Vorschlag: Bestätigbar wie von Hand (`bestaetigungFuer`) ist die
@@ -36,10 +43,7 @@ const eindeutigIn =
 /** Währung je Umsatz */
 async function waehrungenVon(ids: readonly string[]): Promise<Map<string, string>> {
   const t = schema.bankTransactions;
-  const rows = await db
-    .select({ id: t.id, currency: t.currency })
-    .from(t)
-    .where(inArray(t.id, [...ids]));
+  const rows = await db.select({ id: t.id, currency: t.currency }).from(t).where(unter(t.id, ids));
   return new Map(rows.map((row) => [row.id, row.currency]));
 }
 
@@ -58,24 +62,30 @@ async function kontenMitAutomatik(): Promise<string[]> {
 }
 
 /**
- * Umsätze dieser Konten aus einer externen Quelle der REST-API (externe-quellen.ts). Das Recht `bank:importieren` liefert
- * nur und bucht nichts; bucht die Automatik solche Umsätze, setzte jedes Token mit Nummer und Betrag einer Rechnung sie
- * auf bezahlt. Dazu zählt ein Umsatz, den eine Person nach einem Konflikt als weiteren übernommen hat (import-konflikt.ts):
- * Die Klärung legt ihn an, bestätigt aber keine Zuordnung. Die eigenen Abrufe von Haben (`INTERNAL_PROVIDERS`) zählen nicht dazu.
+ * Welche dieser Umsätze aus einer externen Quelle der REST-API kamen (externe-quellen.ts). Das Recht `bank:importieren`
+ * liefert nur und bucht nichts; bucht die Automatik solche Umsätze, setzte jedes Token mit Nummer und Betrag einer Rechnung
+ * sie auf bezahlt. Dazu zählt ein Umsatz, den eine Person nach einem Konflikt als weiteren übernommen hat
+ * (import-konflikt.ts): Die Klärung legt ihn an, bestätigt aber keine Zuordnung. Die eigenen Abrufe von Haben
+ * (`INTERNAL_PROVIDERS`) zählen nicht dazu. Eine Quelle liefert nur auf ihr eigenes Konto, das Konto steckt also im Umsatz.
  */
-async function ausExternerQuelle(kontoIds: readonly string[]): Promise<Set<string>> {
+async function ausExternerQuelle(umsatzIds: readonly string[]): Promise<Set<string>> {
   const m = schema.importMovements;
   const q = schema.importSources;
-  const extern = and(inArray(q.bankAccountId, [...kontoIds]), notInArray(q.provider, [...INTERNAL_PROVIDERS]));
+  const r = schema.importResolutions;
+  const extern = notInArray(q.provider, [...INTERNAL_PROVIDERS]);
   const [geliefert, uebernommen] = await Promise.all([
-    db.selectDistinct({ id: m.transactionId }).from(m).innerJoin(q, eq(q.id, m.sourceId)).where(extern),
     db
-      .selectDistinct({ id: schema.importResolutions.transactionId })
-      .from(schema.importResolutions)
-      .innerJoin(schema.importConflicts, eq(schema.importConflicts.id, schema.importResolutions.conflictId))
+      .selectDistinct({ id: m.transactionId })
+      .from(m)
+      .innerJoin(q, eq(q.id, m.sourceId))
+      .where(and(unter(m.transactionId, umsatzIds), extern)),
+    db
+      .selectDistinct({ id: r.transactionId })
+      .from(r)
+      .innerJoin(schema.importConflicts, eq(schema.importConflicts.id, r.conflictId))
       .innerJoin(m, eq(m.id, schema.importConflicts.movementId))
       .innerJoin(q, eq(q.id, m.sourceId))
-      .where(extern),
+      .where(and(unter(r.transactionId, umsatzIds), extern)),
   ]);
   return new Set([...geliefert, ...uebernommen].flatMap((row) => (row.id ? [row.id] : [])));
 }
@@ -100,13 +110,13 @@ async function alleOffenenEingaenge(kontoIds: readonly string[]) {
 async function offeneEingaenge(kontoIds: readonly string[]) {
   const umsaetze = await alleOffenenEingaenge(kontoIds);
   if (umsaetze.length === 0) return [];
-  const beruehrt = await db
-    .selectDistinct({ id: schema.allocations.transactionId })
-    .from(schema.allocations)
-    .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.allocations.transactionId))
-    .where(inArray(schema.bankTransactions.bankAccountId, [...kontoIds]));
+  // Nur die Zuordnungen und Lieferungen dieser Umsätze, nicht aller je gebuchten der Konten
+  const ids = umsaetze.map((umsatz) => umsatz.id);
+  const [beruehrt, extern] = await Promise.all([
+    db.selectDistinct({ id: schema.allocations.transactionId }).from(schema.allocations).where(unter(schema.allocations.transactionId, ids)),
+    ausExternerQuelle(ids),
+  ]);
   const schonZugeordnet = new Set(beruehrt.map((row) => row.id));
-  const extern = await ausExternerQuelle(kontoIds);
   return umsaetze.filter((umsatz) => !schonZugeordnet.has(umsatz.id) && !extern.has(umsatz.id));
 }
 
