@@ -214,5 +214,13 @@ describe("ustZahlungAnteile", () => {
       expect(anteil(anteile, "z1")).toEqual({ A: 140, B: -60, R: -40 });
       expect(ustZahlungAnteile([feste, nichtFest], "R")).toEqual(anteile);
     });
+
+    it("F8: eine feste Aufhebung steht nach ihrem nicht festen Original; das Original rechnet ohne die Aufhebung", () => {
+      const original = ereignis(100, 100, ziel(150, -50), null, "z1");
+      const aufhebung = fest(ereignis(-100, 0, ziel(150, -50), "z1", "z2"), { A: -20, B: -30 });
+      const anteile = ustZahlungAnteile([aufhebung, original], "R");
+      expect(anteil(anteile, "z1")).toEqual({ A: 150, B: -50, R: 0 });
+      expect(anteil(anteile, "z2")).toEqual({ A: -20, B: -30, R: -50 });
+    });
   });
 });
