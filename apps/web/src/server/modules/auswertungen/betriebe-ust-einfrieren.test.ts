@@ -524,4 +524,35 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
       ["Photovoltaik", 0, 0],
     ]);
   }, 60_000);
+  it("Review R2, Gegenprobe: Abschluss in zwei Teilen, die feste Teilzahlung zuletzt zugeordnet; die nicht feste gleicht eine Buchung danach aus", async () => {
+    await reset("SKR03", "soll");
+    await rechnung("2024-11-10", 100_000, "BER");
+    await beleg("2024-11-12", 50_000);
+    const abschluss = async (datum: string, betrag: number) =>
+      bank.allocate(actor, {
+        kind: "steuer",
+        transactionId: await umsatz(datum, betrag),
+        amount: betrag,
+        steuer: { art: "ust", jahr: 2024, posten: "steuer" },
+      });
+    // Zahllast 2024: Beratung 190 €, Photovoltaik −95 €. Der Abschluss (95 €) in zwei Teilen; die vom 10.03.2026 ist zuerst zugeordnet und trägt
+    // als erste Zahlung das ganze Ziel (Photovoltaik −95 €, Beratung 135 €), die vom 10.03.2025 nur noch Beratung 55 €
+    await abschluss("2026-03-10", -4_000);
+    await abschluss("2025-03-10", -5_500);
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 55, 0],
+      ["Photovoltaik", 0, 0],
+    ]);
+    await senden(2025);
+    // Photovoltaik 2024 jetzt −190 €: Die feste Zahlung bleibt, die vom 10.03.2026 (40 €) trägt Photovoltaik −190 €, Beratung 230 €
+    await beleg("2024-11-20", 50_000);
+    expect(betriebe(await ergebnis(2025))).toEqual([
+      ["Beratung", 55, 0],
+      ["Photovoltaik", 0, 0],
+    ]);
+    expect(betriebe(await ergebnis(2026))).toEqual([
+      ["Beratung", 230, 0],
+      ["Photovoltaik", 0, 190],
+    ]);
+  }, 60_000);
 });
