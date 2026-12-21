@@ -622,7 +622,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
 
   it("übernimmt weitere Markenprofile mit Kontaktangaben, Zahlungskonto, Logo und den Verweis am Kontakt (#245)", async () => {
     await testinstanz();
-    await sql`insert into letterhead_profiles(id, name, is_default, settings, marke, email, telefon, website, bankverbindung_id, logo, logo_format, logo_sha256)
+    await sql`insert into letterhead_profiles(id, name, is_default, settings, brand, email, phone, website, bankverbindung_id, logo, logo_format, logo_sha256)
       values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb, 'Muster Studio', 'hallo@studio.example', '+49 341 1234', 'studio.example',
         ${NORD}, ${Buffer.from(PNG)}, 'png', 'm')`;
     await sql`update contacts set letterhead_profile_id = ${MARKE} where id = ${KUNDE}`;
@@ -630,17 +630,17 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
 
     await instanzwechsel.importSettings(actor, text, HEUTE);
 
-    const profile = await sql`select id, name, is_default, marke, email, telefon, website, bankverbindung_id, logo_sha256, settings->>'accent' as accent
+    const profile = await sql`select id, name, is_default, brand, email, phone, website, bankverbindung_id, logo_sha256, settings->>'accent' as accent
       from letterhead_profiles order by is_default desc`;
     expect(profile).toEqual([
-      expect.objectContaining({ name: "Standard", is_default: true, marke: "", bankverbindung_id: null }),
+      expect.objectContaining({ name: "Standard", is_default: true, brand: "", bankverbindung_id: null }),
       {
         id: MARKE,
         name: "Studio",
         is_default: false,
-        marke: "Muster Studio",
+        brand: "Muster Studio",
         email: "hallo@studio.example",
-        telefon: "+49 341 1234",
+        phone: "+49 341 1234",
         website: "studio.example",
         bankverbindung_id: NORD,
         logo_sha256: createHash("sha256").update(PNG).digest("hex"),
@@ -656,14 +656,14 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const logo = { format: "png", file: "logo.png", sha256: createHash("sha256").update(PNG).digest("hex") };
     const profile = inhalt.letterheadProfiles.map(
-      ({ logo: _l, background: _b, marke: _m, email: _e, telefon: _t, website: _w, bankverbindungId: _k, ...alt }: Zeile) => alt,
+      ({ logo: _l, background: _b, brand: _m, email: _e, phone: _t, website: _w, bankverbindungId: _k, ...alt }: Zeile) => alt,
     );
     const kontakte = inhalt.contacts.map(({ letterheadProfileId: _p, ...alt }: Zeile) => alt);
     const alt = withChecksum({ ...inhalt, version: 31, letterheadProfiles: profile, contacts: kontakte, logo });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)), "logo.png": PNG }), HEUTE);
 
-    const [standard] = await sql`select logo, marke from letterhead_profiles where is_default`;
-    expect(standard).toEqual({ logo: Buffer.from(PNG), marke: "" });
+    const [standard] = await sql`select logo, brand from letterhead_profiles where is_default`;
+    expect(standard).toEqual({ logo: Buffer.from(PNG), brand: "" });
     expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBeNull();
   });
 

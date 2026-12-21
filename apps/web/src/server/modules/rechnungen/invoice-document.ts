@@ -86,16 +86,17 @@ export async function draftSeller(
 }
 
 /**
- * Kontaktangaben des Markenprofils statt der Firmendaten (#245): E-Mail und Telefon (auch in der E-Rechnung, BT-42 und
- * BT-43), dazu Marke und Website für Layout und Fußzeile. Name, Anschrift und Steuerdaten bleiben die der Firma.
+ * Kontaktangaben des Markenprofils statt der Firmendaten (#245): E-Mail und Telefon (auch in der E-Rechnung, BT-34, BT-42
+ * und BT-43), dazu Marke und Website für Layout und Fußzeile. Name, Anschrift und Steuerdaten bleiben die der Firma: Auf
+ * der Rechnung steht der vollständige Name des leistenden Unternehmers (§ 14 Abs. 4 Nr. 1 UStG), die Marke kommt nur dazu.
  */
 export function mitProfil(seller: Seller, profil: ProfilFuerBeleg | null): Seller {
   if (!profil) return seller;
   return {
     ...seller,
     ...(profil.email ? { email: profil.email } : {}),
-    ...(profil.telefon ? { telefon: profil.telefon } : {}),
-    ...(profil.marke ? { marke: profil.marke } : {}),
+    ...(profil.phone ? { telefon: profil.phone } : {}),
+    ...(profil.brand ? { marke: profil.brand } : {}),
     ...(profil.website ? { website: profil.website } : {}),
     profil: { id: profil.id, name: profil.name },
   };

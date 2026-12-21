@@ -27,9 +27,9 @@ export const MAX_MARKENPROFILE = 10;
 
 export const markenprofilSchema = z.object({
   name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(60),
-  marke: z.string().trim().max(120),
+  brand: z.string().trim().max(120),
   email: z.union([z.literal(""), z.string().trim().pipe(z.email("Keine gültige E-Mail-Adresse").max(320))]),
-  telefon: z.string().trim().max(40),
+  phone: z.string().trim().max(40),
   website: z.string().trim().max(200),
   bankverbindungId: z.uuid().nullable(),
 });
@@ -52,9 +52,9 @@ export async function listMarkenprofile(q: Db | Tx = db): Promise<Markenprofil[]
       name: profiles.name,
       isDefault: profiles.isDefault,
       settings: profiles.settings,
-      marke: profiles.marke,
+      brand: profiles.brand,
       email: profiles.email,
-      telefon: profiles.telefon,
+      phone: profiles.phone,
       website: profiles.website,
       bankverbindungId: profiles.bankverbindungId,
       logo: profiles.logoSha256,
@@ -75,7 +75,7 @@ export async function markenprofileFuerEditor(q: Db | Tx = db) {
 }
 
 /** Was ein Beleg aus dem Profil übernimmt; null, solange es kein Profil gibt (dann gelten die Firmendaten) */
-export type ProfilFuerBeleg = Pick<Markenprofil, "id" | "name" | "marke" | "email" | "telefon" | "website" | "bankverbindungId">;
+export type ProfilFuerBeleg = Pick<Markenprofil, "id" | "name" | "brand" | "email" | "phone" | "website" | "bankverbindungId">;
 
 /** Profil eines Belegs: das genannte, ohne Angabe oder wenn es das nicht mehr gibt das Standardprofil (profilBedingung) */
 export async function markenprofilFuerBeleg(q: Db | Tx, profil: string | null | undefined): Promise<ProfilFuerBeleg | null> {
@@ -83,9 +83,9 @@ export async function markenprofilFuerBeleg(q: Db | Tx, profil: string | null | 
     .select({
       id: profiles.id,
       name: profiles.name,
-      marke: profiles.marke,
+      brand: profiles.brand,
       email: profiles.email,
-      telefon: profiles.telefon,
+      phone: profiles.phone,
       website: profiles.website,
       bankverbindungId: profiles.bankverbindungId,
     })

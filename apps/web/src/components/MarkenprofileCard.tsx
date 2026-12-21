@@ -16,16 +16,16 @@ export interface MarkenprofilZeile {
   id: string;
   name: string;
   isDefault: boolean;
-  marke: string;
+  brand: string;
   email: string;
-  telefon: string;
+  phone: string;
   website: string;
   bankverbindungId: string | null;
 }
 
 type Eingabe = Omit<MarkenprofilZeile, "id" | "isDefault">;
 
-const LEER: Eingabe = { name: "", marke: "", email: "", telefon: "", website: "", bankverbindungId: null };
+const LEER: Eingabe = { name: "", brand: "", email: "", phone: "", website: "", bankverbindungId: null };
 
 /** Höchstens so viele Profile; die Grenze prüft der Server (MAX_MARKENPROFILE) */
 const MAXIMUM = 10;
@@ -66,7 +66,7 @@ export function MarkenprofileCard({
 
   function oeffnen(row: MarkenprofilZeile | null) {
     setEingabe(
-      row ? { name: row.name, marke: row.marke, email: row.email, telefon: row.telefon, website: row.website, bankverbindungId: row.bankverbindungId } : LEER,
+      row ? { name: row.name, brand: row.brand, email: row.email, phone: row.phone, website: row.website, bankverbindungId: row.bankverbindungId } : LEER,
     );
     setOffen(row?.id ?? "neu");
   }
@@ -201,7 +201,7 @@ function ProfilTabelle({
             <td>
               {row.name} {row.isDefault && <Tag>Standard</Tag>}
               <div className="small muted">
-                {[row.marke, row.email, row.telefon, row.website].filter(Boolean).join(" · ") || "Kontaktangaben aus den Firmendaten"}
+                {[row.brand, row.email, row.phone, row.website].filter(Boolean).join(" · ") || "Kontaktangaben aus den Firmendaten"}
               </div>
             </td>
             <td>
@@ -247,8 +247,8 @@ function ProfilFelder({
         <Field label="Name" hint="Für die Auswahl, steht nicht auf dem Beleg" error={error("name")}>
           {(control) => <input {...control} value={eingabe.name} maxLength={60} onChange={(e) => setze("name")(e.target.value)} />}
         </Field>
-        <Field label="Marke" hint="Für die Fußzeile ({marke}) und eigene Layouts; leer = keine">
-          {(control) => <input {...control} value={eingabe.marke} maxLength={120} onChange={(e) => setze("marke")(e.target.value)} />}
+        <Field label="Marke" hint="Für die Fußzeile ({brand}) und eigene Layouts; leer = keine">
+          {(control) => <input {...control} value={eingabe.brand} maxLength={120} onChange={(e) => setze("brand")(e.target.value)} />}
         </Field>
       </div>
       <div className="form-row cols-2">
@@ -258,7 +258,7 @@ function ProfilFelder({
           )}
         </Field>
         <Field label="Telefon" hint="Statt der aus den Firmendaten">
-          {(control) => <input {...control} type="tel" value={eingabe.telefon} maxLength={40} onChange={(e) => setze("telefon")(e.target.value)} />}
+          {(control) => <input {...control} type="tel" value={eingabe.phone} maxLength={40} onChange={(e) => setze("phone")(e.target.value)} />}
         </Field>
       </div>
       <div className="form-row cols-2">

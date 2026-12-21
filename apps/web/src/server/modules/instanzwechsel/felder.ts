@@ -130,7 +130,7 @@ export const FELDER = {
   // Ab Version 32 (#245) mit allen Markenprofilen, je Profil Logo und Briefpapier als Datei im ZIP
   letterheadProfiles: felder(
     schema.letterheadProfiles,
-    ["id", "name", "isDefault", "settings", "marke", "email", "telefon", "website", "bankverbindungId", "logo", "logoFormat", "background", "backgroundFormat"],
+    ["id", "name", "isDefault", "settings", "brand", "email", "phone", "website", "bankverbindungId", "logo", "logoFormat", "background", "backgroundFormat"],
     { logoSha256: "Ergibt sich aus der Datei", backgroundSha256: "Ergibt sich aus der Datei", updatedAt: GEAENDERT },
   ),
   customFonts: felder(schema.customFonts, ["filename", "font"], {

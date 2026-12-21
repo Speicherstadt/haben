@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     await sql`insert into mail_settings(id, transport, host, port, secure, username, ciphertext, from_address, from_name, reply_to, reminder_to, templates)
       values (1, 'smtp', 'smtp.example.org', 587, false, 'versand@example.org', ${Buffer.from("geheimes-passwort")}, 'rechnung@example.org',
         'Muster Design', 'antworten@example.org', 'erika@example.org', ${JSON.stringify({ rechnung: { betreff: "Rechnung {nummer}", text: "Hallo {name}" } })}::jsonb)`;
-    await sql`insert into letterhead_profiles(id, name, is_default, settings, marke, email, logo, logo_format, logo_sha256)
+    await sql`insert into letterhead_profiles(id, name, is_default, settings, brand, email, logo, logo_format, logo_sha256)
       values (${MARKE}, 'Zweite Marke', false, '{}', 'Muster Studio', 'hallo@studio.example', ${Buffer.from(PNG)}, 'png', 'm')`;
     await sql`insert into contacts(id, kundennummer, name, ort, email, debitor_nr, lexoffice_id, letterhead_profile_id)
       values (${KUNDE}, 'K-0041', 'Nordwerk GmbH', 'Hamburg', 'buchhaltung@nordwerk.example', 10041, 'lx-41', ${MARKE})`;
@@ -184,7 +184,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
         id: MARKE,
         name: "Zweite Marke",
         isDefault: false,
-        marke: "Muster Studio",
+        brand: "Muster Studio",
         email: "hallo@studio.example",
         bankverbindungId: null,
         logo: { format: "png", file: "profil-2-logo.png", sha256: sha256(PNG) },

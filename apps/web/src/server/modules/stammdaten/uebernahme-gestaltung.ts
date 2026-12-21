@@ -48,9 +48,9 @@ const profilSchema = z.object({
   isDefault: z.boolean(),
   settings: z.looseObject({ layouts: z.partialRecord(z.enum(LAYOUT_DOCUMENT_TYPES), refSchema).default({}) }),
   // Ab Version 32 (#245); ältere Dateien haben keine Kontaktangaben am Profil
-  marke: z.string().default(""),
+  brand: z.string().default(""),
   email: z.string().default(""),
-  telefon: z.string().default(""),
+  phone: z.string().default(""),
   website: z.string().default(""),
   bankverbindungId: z.uuid().nullable().default(null),
 });

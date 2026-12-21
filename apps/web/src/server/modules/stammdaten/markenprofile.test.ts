@@ -19,9 +19,9 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
   const png = new Uint8Array(readFileSync(new URL("../../../../public/icon-192.png", import.meta.url)));
   const profil = (extra: Record<string, unknown> = {}) => ({
     name: "Studio",
-    marke: "Muster Studio",
+    brand: "Muster Studio",
     email: "hallo@studio.example",
-    telefon: "+49 341 1234",
+    phone: "+49 341 1234",
     website: "studio.example",
     bankverbindungId: null,
     ...extra,
@@ -68,7 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
       ["Standard", true],
       ["Studio", false],
     ]);
-    expect(liste[1]).toMatchObject({ id, marke: "Muster Studio", email: "hallo@studio.example", accent: "#0055AA", logo: null });
+    expect(liste[1]).toMatchObject({ id, brand: "Muster Studio", email: "hallo@studio.example", accent: "#0055AA", logo: null });
   });
 
   it("legt ohne gespeicherte Gestaltung zuerst das Standardprofil an", async () => {
@@ -106,19 +106,19 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     const id = await markenprofile.markenprofilAnlegen(actor, profil());
     await letterhead.saveAccentColor(actor, "#AA3355", id);
 
-    await markenprofile.markenprofilAendern(actor, id, profil({ marke: "Studio Nord", bankverbindungId: konto!.id }));
+    await markenprofile.markenprofilAendern(actor, id, profil({ brand: "Studio Nord", bankverbindungId: konto!.id }));
 
     expect(await markenprofile.markenprofilFuerBeleg(db, id)).toEqual({
       id,
       name: "Studio",
-      marke: "Studio Nord",
+      brand: "Studio Nord",
       email: "hallo@studio.example",
-      telefon: "+49 341 1234",
+      phone: "+49 341 1234",
       website: "studio.example",
       bankverbindungId: konto!.id,
     });
     const [geaendert] = (await markenprofile.listMarkenprofile()).filter((p) => p.id === id);
-    expect(geaendert).toMatchObject({ marke: "Studio Nord", bankverbindungId: konto!.id, accent: "#AA3355" });
+    expect(geaendert).toMatchObject({ brand: "Studio Nord", bankverbindungId: konto!.id, accent: "#AA3355" });
   });
 
   it("wechselt das Standardprofil", async () => {

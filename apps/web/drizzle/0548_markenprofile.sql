@@ -6,9 +6,9 @@ SELECT haben_migration_begin();
 --> statement-breakpoint
 ALTER TABLE "contacts" ADD COLUMN "letterhead_profile_id" uuid;--> statement-breakpoint
 ALTER TABLE "invoices" ADD COLUMN "letterhead_profile_id" uuid;--> statement-breakpoint
-ALTER TABLE "letterhead_profiles" ADD COLUMN "marke" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "letterhead_profiles" ADD COLUMN "brand" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "letterhead_profiles" ADD COLUMN "email" text DEFAULT '' NOT NULL;--> statement-breakpoint
-ALTER TABLE "letterhead_profiles" ADD COLUMN "telefon" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "letterhead_profiles" ADD COLUMN "phone" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "letterhead_profiles" ADD COLUMN "website" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "letterhead_profiles" ADD COLUMN "bankverbindung_id" uuid;--> statement-breakpoint
 ALTER TABLE "letterhead_profiles" ADD COLUMN "logo" "bytea";--> statement-breakpoint

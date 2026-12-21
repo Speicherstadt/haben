@@ -1,5 +1,5 @@
 {
-  "id": "539a60d2-4a5a-4de6-b5fc-4e07729a1b8c",
+  "id": "70f2c45c-f77b-4da1-84f7-1bd92b4f331c",
   "prevId": "0e8d79df-3890-464c-81fc-a1a9224bd8a4",
   "version": "7",
   "dialect": "postgresql",
@@ -17391,8 +17391,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "marke": {
-          "name": "marke",
+        "brand": {
+          "name": "brand",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -17405,8 +17405,8 @@
           "notNull": true,
           "default": "''"
         },
-        "telefon": {
-          "name": "telefon",
+        "phone": {
+          "name": "phone",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

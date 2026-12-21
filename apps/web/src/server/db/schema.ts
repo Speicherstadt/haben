@@ -2649,10 +2649,10 @@ export const letterheadProfiles = pgTable(
     isDefault: boolean("is_default").notNull().default(false),
     settings: jsonb("settings").$type<LetterheadDesign>().notNull(),
     /** Marke auf den Belegen (#245), etwa über {marke} in der Fußzeile; leer = keine */
-    marke: text("marke").notNull().default(""),
+    brand: text("brand").notNull().default(""),
     /** Kontaktangaben der Marke; leer = die aus den Firmendaten */
     email: text("email").notNull().default(""),
-    telefon: text("telefon").notNull().default(""),
+    phone: text("phone").notNull().default(""),
     website: text("website").notNull().default(""),
     /** Zahlungskonto der Marke (#1887); null = das aus den Firmendaten. Ein Konto am Kontakt oder Beleg geht vor */
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),

@@ -71,9 +71,9 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile an Rechnung, Angebot, Mahnung u
     ).id;
     studio = await stammdaten.markenprofilAnlegen(actor, {
       name: "Studio",
-      marke: "Muster Studio",
+      brand: "Muster Studio",
       email: "hallo@studio.example",
-      telefon: "+49 40 555 01",
+      phone: "+49 40 555 01",
       website: "studio.example",
       bankverbindungId: nordId,
     });
@@ -207,9 +207,9 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile an Rechnung, Angebot, Mahnung u
     });
     const zweites = await stammdaten.markenprofilAnlegen(actor, {
       name: "Beratung",
-      marke: "",
+      brand: "",
       email: "",
-      telefon: "",
+      phone: "",
       website: "",
       bankverbindungId: null,
     });
