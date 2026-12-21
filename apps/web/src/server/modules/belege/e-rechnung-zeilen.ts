@@ -10,7 +10,7 @@ import type { IncomingLine } from "@haben/dokumente";
  * - Sätze über 25 % kennt document_amounts nicht (dieselbe Filterung wie bei den Beträgen je Satz, #696).
  * - Das Netto der Zeilen muss je Satz dem Netto laut Steuerübersicht entsprechen. Ein Gesamtrabatt (BG-20) oder Zuschlag
  *   (BG-21) steht nicht auf einer Zeile, und eine verlorene Zeile fiele erst beim Buchen auf (satzIssues).
- * - Ein Satz mit Plus- und Minuszeilen lässt sich nicht verteilen (satzIssues weist ihn ab).
+ * - Ein Satz mit Plus- und Minuszeilen lässt sich nicht buchen (satzIssues weist ihn ab).
  */
 
 /** Steuersätze, die Haben bucht (document_amounts): die Vorgaben und ein eigener Satz bis 25 % (#696) */

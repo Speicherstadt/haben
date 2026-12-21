@@ -1,4 +1,4 @@
-import { allocateSplitTax, type DocumentRateAmount } from "./document-split.ts";
+import { allocateSplitTax, gemischteVorzeichen, type DocumentRateAmount } from "./document-split.ts";
 import { PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
 import { taxOf, type BasisPoints, type Cents } from "./money.ts";
 
@@ -65,13 +65,17 @@ export function steuerDerBelegpositionen(positionen: readonly Belegposition[], e
     ];
   });
   const verteilt = steuerJePosition(ganze);
-  // Ohne Zuteilung bleibt der Satz unverteilt, etwa bei Entnahmen mit gemischten Vorzeichen (#1976).
+  // Ohne Zuteilung bleibt der Satz unverteilt, etwa ohne Beträge des Satzes (Abrechnung über einen Zeitraum).
   const verteilteSaetze = new Set(positionen.flatMap((p, i) => (steuern[i] ? [p.taxRate] : [])));
   for (const taxRate of verteilteSaetze) {
     // Freie Entnahmen können untereinander runden. Fest vorgegebene Entnahmen behalten ihren Betrag.
     const satz = ganze.filter((p) => p.taxRate === taxRate);
-    for (const privat of [false, true]) {
-      const gruppe = satz.filter((p) => (privat ? p.rang === 2 && positionen[p.key]!.tax == null : p.rang < 2));
+    const betrieblich = satz.filter((p) => p.rang < 2);
+    const frei = satz.filter((p) => p.rang === 2 && positionen[p.key]!.tax == null);
+    // Bei Plus und Minus im Satz (#3608) teilt allocateSplitTax nicht zwischen Betrieb und Entnahme; der Rundungscent
+    // einer Position darf deshalb auf beiden Seiten stehen
+    const gruppen = gemischteVorzeichen(satz.map((p) => p.net)) ? [[...betrieblich, ...frei]] : [betrieblich, frei];
+    for (const gruppe of gruppen) {
       const ziel = gruppe.reduce((summe, p) => summe + steuern[p.key]!, 0);
       // Das eingegebene Brutto unterscheidet z. B. 9,98 und 9,99 bei gleichem Netto von 8,39.
       // Bei einer Steuerkorrektur oder abweichender Entnahme gilt weiterhin der Anteil laut Beleg.

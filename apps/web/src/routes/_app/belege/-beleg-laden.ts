@@ -1,9 +1,12 @@
 import {
   bruttoDerEntnahme,
+  gemischteVorzeichen,
+  steuerDerBelegpositionen,
   verteileSteuerLautBeleg,
   type Allocation,
   formatDecimal,
   PRIVATENTNAHME,
+  privatanteilInProzent,
   taxOf,
   type BasisPoints,
   type Cents,
@@ -43,12 +46,43 @@ export interface GespeicherterSatz {
 }
 
 /**
+ * Die Steuer je Position in Euro. Bis #3608 speicherte Haben bei Plus und Minus im selben Satz 0 € an jeder Position, das
+ * Formular zeigte dann das Netto als Brutto. Solche Entwürfe bekommen ihre Steuer hier wieder: aus dem Netto der ganzen
+ * Position, die der Entnahme aus ihrem Anteil daran. Steht auch am Satz 0 €, wurde der Beleg mit den falsch angezeigten
+ * Beträgen noch einmal gespeichert; dann zählt die Steuer aus dem Netto.
+ */
+function steuerInEuro(positionen: readonly GespeichertePosition[], saetze: readonly GespeicherterSatz[]): Cents[] {
+  const imSatz = (rate: BasisPoints) => positionen.filter((p) => p.taxRate === rate);
+  const ohneSteuer = saetze.filter(
+    ({ taxRate }) => taxRate > 0 && gemischteVorzeichen(imSatz(taxRate).map((p) => p.net)) && imSatz(taxRate).every((p) => p.tax === 0),
+  );
+  if (ohneSteuer.length === 0) return positionen.map((p) => p.tax);
+  const verteilt = steuerDerBelegpositionen(
+    positionen.map((p) => ({ ...p, tax: null })),
+    ohneSteuer.map((a) => ({ taxRate: a.taxRate, net: a.net, tax: a.tax || taxOf(a.net, a.taxRate) })),
+  );
+  const steuern = positionen.map((p, i) => (ohneSteuer.some((a) => a.taxRate === p.taxRate) ? verteilt[i]! : p.tax));
+  positionen.forEach((p, i) => {
+    const position = p.parentId ? p.parentId - 1 : -1;
+    if (!positionen[position] || !ohneSteuer.some((a) => a.taxRate === p.taxRate)) return;
+    const ganz = { net: positionen[position].net + p.net, tax: steuern[position]! + steuern[i]! };
+    const privat = bruttoDerEntnahme(ganz, p.net, privatanteilInProzent(ganz, { net: p.net, tax: steuern[i]! }, true)) - p.net;
+    steuern[i] = privat;
+    steuern[position] = ganz.tax - privat;
+  });
+  return steuern;
+}
+
+/**
  * Netto und Anteil an der gespeicherten Steuer des Satzes je Position, in Belegwährung (`fremd`) oder Euro. In Euro
  * verteilt der Server die Steuer schon (`tax`); in Belegwährung verteilt Haben die des Satzes nach Netto. Ein
  * festgeschriebener Altbeleg in Fremdwährung hat keine Zeilen; seine Position je Satz bekommt das Netto des Satzes.
  */
 function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: readonly GespeicherterSatz[], fremd: boolean) {
-  if (!fremd) return positionen.map((p) => ({ net: p.net, tax: p.tax }));
+  if (!fremd) {
+    const steuern = steuerInEuro(positionen, saetze);
+    return positionen.map((p, i) => ({ net: p.net, tax: steuern[i]! }));
+  }
   const satz = new Map(saetze.map((a) => [a.taxRate, a]));
   const einzig = (rate: BasisPoints) => positionen.filter((p) => p.taxRate === rate).length === 1;
   const netto = positionen.map((p) => p.originalNet ?? (einzig(p.taxRate) ? (satz.get(p.taxRate)?.originalNet ?? 0) : 0));
@@ -61,6 +95,7 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
         : verteileSteuerLautBeleg(
             a.originalTax,
             idx.map((i) => ({ net: netto[i]!, platz: i + 1, parentId: positionen[i]!.parentId })),
+            rate,
           );
     if (!verteilt) continue;
     for (const [j, i] of idx.entries()) steuer[i] = verteilt[j]!;

@@ -1,5 +1,5 @@
 import { bruttoAnteileGruppe, type NettoSteuer, type Privatanteil } from "./beleg-anteile.ts";
-import { allocateSplitTax } from "./document-split.ts";
+import { allocateSplitTax, gemischteVorzeichen, steuerBeiPlusUndMinus } from "./document-split.ts";
 import { PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { flaechenSatz, type Allocation } from "./privatanteil-flaeche.ts";
@@ -22,8 +22,17 @@ type Steuerzeile = { net: Cents; platz: number; parentId?: number | null | undef
 /** Für Gleichstände gilt die Formularreihenfolge: jede Entnahme direkt hinter ihrer Ausgangsposition. */
 const formularplatz = (z: Steuerzeile) => (z.parentId == null ? 2 * z.platz : 2 * z.parentId + 1);
 
-/** Steuer in Belegwährung je gespeicherter Zeile. Der Rest nach dem Abschneiden geht an den größten Nettobetrag. */
-export function verteileSteuerLautBeleg(summe: Cents, zeilen: readonly Steuerzeile[]): Cents[] | null {
+/**
+ * Steuer eines Satzes in Belegwährung je gespeicherter Zeile. Der Rest nach dem Abschneiden geht an den größten
+ * Nettobetrag; bei Plus und Minus im Satz trägt jede Zeile die Steuer ihres Nettos (#3608).
+ */
+export function verteileSteuerLautBeleg(summe: Cents, zeilen: readonly Steuerzeile[], taxRate: BasisPoints): Cents[] | null {
+  if (gemischteVorzeichen(zeilen.map((z) => z.net)))
+    return steuerBeiPlusUndMinus(
+      zeilen.map(({ net }) => ({ net })),
+      taxRate,
+      summe,
+    );
   const basis = zeilen.reduce((summe, z) => summe + z.net, 0);
   if (basis === 0) return null;
   const roh = zeilen.map((z) => Math.trunc((summe * z.net) / basis));
@@ -86,6 +95,7 @@ export function positionenInEuro<P extends Position>(positionen: readonly P[], s
     const belegsteuer = verteileSteuerLautBeleg(
       satz.originalTax ?? 0,
       indices.map((i) => ({ net: lautBeleg(i), platz: i + 1, parentId: positionen[i]!.parentId })),
+      satz.taxRate,
     );
     const steuerDerZeile = new Map(indices.map((i, k) => [i, belegsteuer?.[k] ?? 0]));
     const verbunden = gruppen.flatMap((i, k) => {
