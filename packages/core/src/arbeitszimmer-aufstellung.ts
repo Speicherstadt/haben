@@ -128,9 +128,9 @@ function rangDerKostenart(buchung: string): number {
   const gutschrift = text.includes("gutschrift");
   const nachzahlung = text.includes("nachzahlung");
   if (text.includes("strom")) {
-    if (gutschrift) return 42;
-    if (nachzahlung) return 41;
-    return text.includes("abschlag") ? 40 : 43;
+    if (gutschrift) return 43;
+    if (nachzahlung) return 42;
+    return text.includes("abschlag") ? 40 : 41;
   }
   if (text.includes("wasser")) {
     const abwasser = text.includes("abwasser");
