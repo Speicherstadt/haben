@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Ohne Datenbank: Das Modul liest beim Laden nur die Tabellen, nie die Verbindung
+vi.mock("../../db/index.ts", async () => ({ db: {}, schema: await import("../../db/schema.ts") }));
+
 import { euerVergleich } from "./sevdesk-euer-abgleich.ts";
 
 /* Vergleich der Gewinnermittlung von sevDesk mit den Belegen aus sevDesk (#3629), ohne Datenbank */
