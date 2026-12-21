@@ -21,7 +21,8 @@ import { saveContact } from "../server/functions/contacts.ts";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ContactBasics, ContactInvoices, ContactTax, type IbanSuggestion } from "./ContactFormTeile.tsx";
-import { ContactWeitereAngaben, feldFehler, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
+import { ContactWeitereAngaben, feldFehler, type MarkenprofilOption, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
+import { steuerVorgabe } from "./ContactSteuerVorgabe.tsx";
 import { parseSkontoRows, type SkontoRow, toSkontoRows } from "./SkontoFields.tsx";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -74,6 +75,7 @@ export function ContactForm({
   saved = false,
   onUpdated,
   bankverbindungen,
+  markenprofile,
   kleinunternehmer,
   anlegenText = "Kontakt anlegen",
 }: {
@@ -93,6 +95,8 @@ export function ContactForm({
   onUpdated?: () => void;
   /** Weitere Zahlungskonten (#1887) zur Auswahl des bevorzugten am Kontakt */
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
+  /** Markenprofile (#245) zur Auswahl am Kontakt; die Auswahl erst ab dem zweiten */
+  markenprofile?: readonly MarkenprofilOption[];
   /** Kleinunternehmerregelung der Firma (#2512): Nur damit steht die Auswahl „Umsatzsteuer“ da; Dialoge lassen die Vorgabe, wie sie ist */
   kleinunternehmer?: boolean;
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
@@ -193,6 +197,7 @@ export function ContactForm({
           offen={weitereOffen}
           onOffen={setWeitereOffen}
           {...(bankverbindungen ? { bankverbindungen } : {})}
+          {...(markenprofile ? { markenprofile } : {})}
           kleinunternehmer={kleinunternehmer}
         />
       </fieldset>
@@ -368,17 +373,11 @@ function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoR
     hourlyRateCents: rate,
     // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
     ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
+    // Ebenso das Markenprofil (#245), erst ab dem zweiten Profil
+    ...(form.has("letterheadProfileId") ? { letterheadProfileId: text("letterheadProfileId") || null } : {}),
     // Ebenso die Umsatzsteuer-Vorgabe (#2512), die nur auf der Kontaktseite steht
     ...(form.has("taxTreatment") ? steuerVorgabe(text("taxTreatment"), text("taxExemption")) : {}),
   } satisfies ContactInput;
-}
-
-/** Behandlung und Vorschrift aus den versteckten Feldern von ContactSteuerVorgabe; der Server prüft beide (contactSchema) */
-function steuerVorgabe(treatment: string, exemption: string): Pick<ContactInput, "taxTreatment" | "taxExemption"> {
-  return {
-    taxTreatment: (treatment || null) as ContactInput["taxTreatment"],
-    taxExemption: treatment === "steuerfrei" && exemption ? (JSON.parse(exemption) as ContactInput["taxExemption"]) : null,
-  };
 }
 
 /** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. und IBAN ohne Leerzeichen, Land als Code aus der Auswahl */

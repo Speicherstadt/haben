@@ -39,6 +39,7 @@ import { Rechnungskostenstelle } from "./InvoiceEditorKostenstellen.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import { SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import type { TextBlockOption } from "./TextBlockField.tsx";
+import type { MarkenprofilOption } from "./ContactWeitereAngaben.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
 import { useVorlageSteuer } from "./use-vorlage-steuer.ts";
 
@@ -66,6 +67,8 @@ export type RecurringValues = {
   sendByMail: boolean;
   /** Überweisung oder Lastschrift (#445); das Mandat wählt jeder Lauf selbst */
   paymentMethod: PaymentMethod;
+  /** Markenprofil (#245); null = das des Kunden bei jedem Lauf */
+  letterheadProfileId: string | null;
 };
 
 /** ID des Formulars: Speichern steht im Seitenkopf (`form`) */
@@ -84,6 +87,7 @@ export function RecurringForm({
   textBlocks = [],
   units = [],
   kostenstellen,
+  markenprofile,
   kleinunternehmer,
   busy,
   run,
@@ -99,6 +103,8 @@ export function RecurringForm({
   /** Eigene Einheiten (#748) neben den festen */
   units?: readonly string[];
   kostenstellen: readonly KostenstellenWahlwert[];
+  /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
+  markenprofile?: readonly MarkenprofilOption[];
   kleinunternehmer: boolean;
   busy: boolean;
   run: Aktion;
@@ -140,22 +146,8 @@ export function RecurringForm({
     event.preventDefault();
     abschnitte.vorPruefung(fehler);
     if (!check() || !valid || recurrence === null) return;
-    const { interval: _interval, intervalCount: _count, ...values } = v;
-    void abschnitte.run(
-      () =>
-        onSubmit({
-          ...values,
-          recurrence,
-          name: v.name.trim(),
-          paymentTermDays: Number(v.paymentTermDays),
-          exemptionReason: treatment.note === null ? "" : taxNote,
-          priceMode: grossPrices ? "brutto" : "netto",
-          lines: parsed.map(({ valid: _valid, ...line }) => line),
-          endDate: v.endDate || null,
-          sendByMail: v.mode === "festschreiben" && v.sendByMail,
-        }),
-      erfolg,
-    );
+    const exemptionReason = treatment.note === null ? "" : taxNote;
+    void abschnitte.run(() => onSubmit(gespeicherteWerte(v, recurrence, parsed, { exemptionReason, grossPrices })), erfolg);
   }
 
   return (
@@ -164,7 +156,15 @@ export function RecurringForm({
         {/* Gesperrt, solange gespeichert wird: Danach baut die Seite das Formular mit dem neuen `updatedAt` im `key` neu auf,
             und was man bis dahin tippt, ginge verloren (#1793) */}
         <fieldset className="stack fieldset-plain" disabled={busy}>
-          <RecurringDetails v={v} set={set} error={error} contacts={contacts} onChooseContact={chooseContact} onCreateContact={setNewContactName} />
+          <RecurringDetails
+            v={v}
+            set={set}
+            error={error}
+            contacts={contacts}
+            onChooseContact={chooseContact}
+            onCreateContact={setNewContactName}
+            {...(markenprofile ? { markenprofile } : {})}
+          />
           <RecurringSchedule v={v} set={set} error={error} intervalProblem={fehler.recurrence ?? null} />
           <RecurringLinesCard
             v={v}
@@ -214,6 +214,28 @@ export function RecurringForm({
       />
     </div>
   );
+}
+
+/** Die Vorlage, wie sie gespeichert wird: aus dem Formular, mit dem Intervall als `recurrence` und geprüften Positionen */
+function gespeicherteWerte(
+  v: FormState,
+  recurrence: string,
+  parsed: ReturnType<typeof parseLine>[],
+  { exemptionReason, grossPrices }: { exemptionReason: string; grossPrices: boolean },
+): RecurringValues {
+  const { interval: _interval, intervalCount: _count, ...values } = v;
+  return {
+    ...values,
+    recurrence,
+    name: v.name.trim(),
+    paymentTermDays: Number(v.paymentTermDays),
+    exemptionReason,
+    priceMode: grossPrices ? "brutto" : "netto",
+    lines: parsed.map(({ valid: _valid, ...line }) => line),
+    endDate: v.endDate || null,
+    sendByMail: v.mode === "festschreiben" && v.sendByMail,
+    letterheadProfileId: v.letterheadProfileId || null,
+  };
 }
 
 /** Je Position wie auf der Rechnung, ohne Vorgabe für die ganze Vorlage. */
@@ -314,6 +336,7 @@ function formState({ lines: _lines, recurrence, ...values }: RecurringValues): F
     paymentTermDays: String(values.paymentTermDays),
     endDate: values.endDate ?? "",
     taxDetails: values.taxDetails ?? null,
+    letterheadProfileId: values.letterheadProfileId ?? "",
     interval: preset ? recurrence : recurrence.endsWith("Y") ? "years" : "months",
     intervalCount: preset ? "" : recurrence.slice(1, -1),
   };

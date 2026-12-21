@@ -3,6 +3,7 @@ import { befreiungsOptionen } from "./BefreiungFelder.tsx";
 import { Field } from "./Field.tsx";
 import { treatmentGroups } from "./OutgoingTaxFields.tsx";
 import { Select, type SelectGroup, type SelectOption } from "./Select.tsx";
+import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 
 /** Die Vorgabe am Kontakt (#2512): Behandlung, leer = wie in den Firmendaten, und die Vorschrift bei „steuerfrei“ */
 export interface SteuerVorgabe {
@@ -96,4 +97,12 @@ export function ContactSteuerVorgabe({
       <input type="hidden" name="taxExemption" value={taxTreatment === "steuerfrei" && taxExemption ? JSON.stringify(taxExemption) : ""} />
     </>
   );
+}
+
+/** Behandlung und Vorschrift aus den versteckten Feldern dieses Bauteils; der Server prüft beide (contactSchema) */
+export function steuerVorgabe(treatment: string, exemption: string): Pick<ContactInput, "taxTreatment" | "taxExemption"> {
+  return {
+    taxTreatment: (treatment || null) as ContactInput["taxTreatment"],
+    taxExemption: treatment === "steuerfrei" && exemption ? (JSON.parse(exemption) as ContactInput["taxExemption"]) : null,
+  };
 }

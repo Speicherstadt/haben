@@ -6,8 +6,16 @@ import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { type BankverbindungOption, BankverbindungField } from "./BankverbindungField.tsx";
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
 import { Field } from "./Field.tsx";
+import { Select } from "./Select.tsx";
 import { parseSkontoRows, SkontoFields, type SkontoRow } from "./SkontoFields.tsx";
 import { WeitereAngaben } from "./WeitereAngaben.tsx";
+
+/** Markenprofil zur Auswahl am Kontakt (#245) */
+export interface MarkenprofilOption {
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
 
 export interface KontaktWeitereWerte {
   debitorNr: string;
@@ -21,6 +29,8 @@ export interface KontaktWeitereWerte {
   skonto: readonly SkontoStufe[];
   /** Bezeichnung des bevorzugten Zahlungskontos (#1887); leer = Standard */
   bankverbindung?: string;
+  /** Name des Markenprofils (#245); leer = Standardprofil */
+  markenprofil?: string;
   /** Umsatzsteuer-Vorgabe (#2512), wie steuerVorgabeKurz sie nennt; leer = wie in den Einstellungen */
   steuer?: string;
 }
@@ -42,6 +52,7 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     werte.defaultFormat && `Format ${FORMAT_LABEL[werte.defaultFormat].split(" · ")[0]}`,
     skonto,
     werte.bankverbindung && `Zahlungskonto ${werte.bankverbindung}`,
+    werte.markenprofil && `Markenprofil ${werte.markenprofil}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -58,6 +69,7 @@ const WEITERE_FELDER = [
   "defaultFormat",
   "skonto",
   "bankverbindungId",
+  "letterheadProfileId",
   "taxTreatment",
   "taxExemption",
 ] as const;
@@ -90,6 +102,7 @@ export function ContactWeitereAngaben({
   offen,
   onOffen,
   bankverbindungen = { liste: [], standardIban: "" },
+  markenprofile = [],
   kleinunternehmer,
   onGeaendert: melden,
 }: {
@@ -102,6 +115,8 @@ export function ContactWeitereAngaben({
   onOffen: (offen: boolean) => void;
   /** Weitere Zahlungskonten (#1887); ohne keine Auswahl */
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
+  /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
+  markenprofile?: readonly MarkenprofilOption[];
   /** Kleinunternehmerregelung der Firma für die Auswahl „Umsatzsteuer“ (#2512); ohne steht sie nicht da, die Vorgabe bleibt */
   kleinunternehmer?: boolean | undefined;
   /** Eine Änderung ohne `input`-Ereignis, etwa an der Auswahl „Umsatzsteuer“: zählt für „Ohne Speichern verlassen?“ (#2550) */
@@ -115,6 +130,11 @@ export function ContactWeitereAngaben({
   const [defaultFormat, setDefaultFormat] = useState<InvoiceFormat | "">(initial.defaultFormat ?? "");
   const [bankverbindungId, setBankverbindungId] = useState(initial.bankverbindungId ?? "");
   const bankverbindung = bankverbindungen.liste.find((b) => b.id === bankverbindungId)?.bezeichnung ?? "";
+  // Das Standardprofil steht als leere Wahl da: null am Kontakt folgt dem Standard, auch wenn er wechselt
+  const [letterheadProfileId, setLetterheadProfileId] = useState(
+    markenprofile.some((p) => p.id === initial.letterheadProfileId && !p.isDefault) ? initial.letterheadProfileId! : "",
+  );
+  const markenprofil = markenprofile.find((p) => p.id === letterheadProfileId && !p.isDefault)?.name ?? "";
   const [steuer, setSteuer] = useState<SteuerVorgabe>({ taxTreatment: initial.taxTreatment ?? "", taxExemption: initial.taxExemption ?? null });
   const kurz = kontaktWeitereKurz({
     debitorNr,
@@ -126,6 +146,7 @@ export function ContactWeitereAngaben({
     ownSkonto,
     skonto: parseSkontoRows(skontoRows).stufen,
     bankverbindung,
+    markenprofil,
     steuer: steuerVorgabeKurz(steuer.taxTreatment),
   });
   return (
@@ -213,6 +234,7 @@ export function ContactWeitereAngaben({
           hint="Dein Konto, das neue Rechnungen und Angebote an diesen Kunden vorschlagen; im Beleg lässt es sich ändern. Die IBAN des Kunden steht oben."
           onChange={setBankverbindungId}
         />
+        <MarkenprofilVorgabeFeld markenprofile={markenprofile} value={letterheadProfileId} onChange={gemeldet(setLetterheadProfileId, melden)} />
       </WeitereAngaben>
     </div>
   );
@@ -246,5 +268,39 @@ function UnsereLieferantennummerFeld({ value, onChange }: { value: string; onCha
     >
       {(control) => <input {...control} name="unsereLieferantennummer" value={value} onChange={(e) => onChange(e.target.value)} placeholder="optional" />}
     </Field>
+  );
+}
+
+/**
+ * Markenprofil, das neue Belege an den Kunden vorschlagen (#245), erst ab dem zweiten Profil. Das Standardprofil ist die
+ * leere Wahl; die Auswahl schickt keinen Formularwert, daher das versteckte Feld.
+ */
+function MarkenprofilVorgabeFeld({
+  markenprofile,
+  value,
+  onChange,
+}: {
+  markenprofile: readonly MarkenprofilOption[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  if (markenprofile.length < 2) return null;
+  return (
+    <>
+      <Field
+        label="Markenprofil"
+        hint="Gestaltung, Logo, Kontaktangaben und Zahlungskonto, die neue Rechnungen, Angebote und Serienrechnungen an diesen Kunden vorschlagen; im Beleg lässt es sich ändern."
+      >
+        {(control) => (
+          <Select
+            {...control}
+            value={value}
+            options={markenprofile.map((p) => ({ value: p.isDefault ? "" : p.id, label: p.isDefault ? `${p.name} (Standard)` : p.name }))}
+            onChange={onChange}
+          />
+        )}
+      </Field>
+      <input type="hidden" name="letterheadProfileId" value={value} />
+    </>
   );
 }

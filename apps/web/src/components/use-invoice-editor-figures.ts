@@ -63,6 +63,7 @@ export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInv
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
 function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, { term, termValid }: { term: number; termValid: boolean }) {
   const { abschlaege, bankverbindungen, companySkonto, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
+  const { markenprofile, setLetterheadProfileId } = state;
   const { kleinunternehmer, lines, steuerFest, taxTreatment } = state;
   const {
     setBankverbindungId,
@@ -126,6 +127,9 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     if (value !== contactId) {
       const vorgabe = contacts.find((c) => c.id === value)?.bankverbindungId;
       setBankverbindungId(bankverbindungen.some((b) => b.id === vorgabe) ? vorgabe! : "");
+      // Ebenso sein Markenprofil (#245), wie kontaktMarkenprofil im Server
+      const profil = contacts.find((c) => c.id === value)?.letterheadProfileId;
+      setLetterheadProfileId(markenprofile.some((p) => p.id === profil) ? profil! : "");
     }
     // Lieferanschrift (#913)
     if (value !== contactId) setDelivery(deliveryNachKundenwechsel(delivery, contacts.find((c) => c.id === value)?.lieferanschriften));
