@@ -72,6 +72,35 @@ export function useSchwebendeLage(
   return lage;
 }
 
+/** Tasten im offenen Menü: Pfeile, Pos1 und Ende wandern, Escape und Tab schließen es */
+function menuTaste(e: KeyboardEvent, menu: HTMLElement | null, schliessen: (focusTrigger: boolean) => void) {
+  const all = enabledMenuItems(menu);
+  if (all.length === 0) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      schliessen(true);
+    }
+    return;
+  }
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  const move = (to: number) => {
+    e.preventDefault();
+    all[(to + all.length) % all.length]?.focus();
+  };
+  if (e.key === "ArrowDown") move(at + 1);
+  else if (e.key === "ArrowUp") move(at - 1);
+  else if (e.key === "Home") move(0);
+  else if (e.key === "End") move(all.length - 1);
+  else if (e.key === " " && document.activeElement instanceof HTMLAnchorElement) {
+    // Ein Link löst nur mit Enter aus; im Menü gilt die Leertaste wie bei den Knöpfen daneben (WAI-ARIA APG), und die Seite rollt nicht
+    e.preventDefault();
+    document.activeElement.click();
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    schliessen(true);
+  } else if (e.key === "Tab") schliessen(false);
+}
+
 /**
  * Menüknopf `⋯` für weitere Aktionen in der Aktionsleiste am Handy (#396, Variante E), nach dem Muster „Menu Button“
  * der WAI-ARIA APG: öffnet mit Enter, Leertaste oder Pfeil nach unten/oben, hält die Pfeiltasten im Menü und setzt den
@@ -154,34 +183,6 @@ export function MoreActionsMenu({
     }
   };
 
-  const onMenuKey = (e: KeyboardEvent) => {
-    const all = enabledMenuItems(menu.current);
-    if (all.length === 0) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeMenu(true);
-      }
-      return;
-    }
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    const move = (to: number) => {
-      e.preventDefault();
-      all[(to + all.length) % all.length]?.focus();
-    };
-    if (e.key === "ArrowDown") move(at + 1);
-    else if (e.key === "ArrowUp") move(at - 1);
-    else if (e.key === "Home") move(0);
-    else if (e.key === "End") move(all.length - 1);
-    else if (e.key === " " && document.activeElement instanceof HTMLAnchorElement) {
-      // Ein Link löst nur mit Enter aus; im Menü gilt die Leertaste wie bei den Knöpfen daneben (WAI-ARIA APG), und die Seite rollt nicht
-      e.preventDefault();
-      document.activeElement.click();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      closeMenu(true);
-    } else if (e.key === "Tab") setOpen(false);
-  };
-
   return (
     <div ref={container} className="more-actions-menu">
       <button
@@ -217,7 +218,7 @@ export function MoreActionsMenu({
           aria-label={name}
           className={schwebend ? "split-menu split-menu-schwebend" : "split-menu"}
           style={lage}
-          onKeyDown={onMenuKey}
+          onKeyDown={(e) => menuTaste(e, menu.current, closeMenu)}
         >
           <MenuPunkte items={items} schliessen={() => closeMenu(true)} />
         </div>
