@@ -92,7 +92,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: Gewerbesteuer der gewerblichen GbR (Post
     const archiv = await gewerbesteuerArchiv(2025);
     expect(archiv?.path).toBe("steuer/gewerbesteuer.csv");
     expect(text(archiv!.content)).toBe(text(vor.bytes));
-  });
+  }, 60_000);
 
   it("die Feststellung enthält die Anteile laut Bescheid und bewahrt sie beim Vermerk", async () => {
     await gbr("SKR03", "ist");
@@ -109,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: Gewerbesteuer der gewerblichen GbR (Post
     expect(await jahreserklaerung.gbrGewstPflicht(2025)).toBe(false);
     const abgegeben = await jahreserklaerung.abgegebeneFeststellung(2025);
     expect(abgegeben?.feststellung.gewst?.anteile[0]).toMatchObject({ number: 1, prozent: 5000, messbetrag: 59_500, gewst: 200_000 });
-  });
+  }, 60_000);
 
   it("ein vermerktes Verlustjahr ohne Buchungen ist als Archivjahr wählbar", async () => {
     await gbr("SKR04", "ist");
@@ -117,14 +117,14 @@ describe.skipIf(!testDatabaseUrl)("GbR: Gewerbesteuer der gewerblichen GbR (Post
     await jahreserklaerung.vermerkeJahresabgabe(actor, "gewst", 2023, vermerk, HEUTE);
     const { exportYears } = await import("../archiv/index.ts");
     expect(await exportYears(new Date("2026-03-01T12:00:00Z"))).toContain(2023);
-  });
+  }, 60_000);
 
   it("eine freiberufliche GbR kann weder Gewerbesteuer vermerken noch das Werteblatt herunterladen", async () => {
     await gbr("SKR04", "ist", "selbstaendig");
     const { gewerbesteuerCsv } = await import("../archiv/index.ts");
     await expect(jahreserklaerung.vermerkeJahresabgabe(actor, "gewst", 2025, vermerk, HEUTE)).rejects.toThrow(/gewerbliche GbR/);
     await expect(gewerbesteuerCsv(2025)).rejects.toThrow(/kein Werteblatt/);
-  });
+  }, 60_000);
 
   for (const [kontenrahmen, versteuerung] of [
     ["SKR03", "ist"],

@@ -1367,7 +1367,7 @@ test("Pauschalen: KOST1 am Homeoffice in Liste und Journal", async () => {
     });
     await go("/pauschalen?jahr=2024");
     const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-    await neu.getByLabel("Kostenstelle", { exact: true }).selectOption({ label: "BETRIEB_A Betrieb A" });
+    await pickOption(neu.getByLabel("Kostenstelle", { exact: true }), "BETRIEB_A Betrieb A");
     const homeoffice = neu.getByRole("form", { name: "Homeoffice-Pauschale" });
     await homeoffice.getByLabel("Tage im Homeoffice", { exact: true }).fill("6");
     await homeoffice.getByRole("button", { name: "36,00\u00a0€ buchen" }).click();

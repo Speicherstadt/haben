@@ -29,7 +29,7 @@ import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { offeneLohnverbindlichkeit, sperreLohnzahlung } from "../lohn/index.ts";
-import { loadCostCenterCodes } from "../kostenstellen/index.ts";
+import { loadCostCenterCodes, ohneSphaere, SPHAERE_ANLEGEN } from "../kostenstellen/index.ts";
 import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { kontierungSteuerzahlung, sperreSteuerrueckstellung, steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
@@ -188,6 +188,20 @@ async function buchungsKostenstellen(tx: Tx, bank: LockedTransaction, { kind, ko
   return kost1 || kost2 ? { kost1, kost2 } : undefined;
 }
 
+/** Direkt gebuchter Aufwand und Ertrag braucht eine Sphäre (#3325), gewählt oder als Vorgabe am Konto */
+async function pruefeSphaere(
+  tx: Tx,
+  company: Awaited<ReturnType<typeof openBooks>>,
+  bank: LockedTransaction,
+  { kind, kost1Id }: Part & z.infer<typeof allocationOptionsSchema>,
+  teil?: number,
+) {
+  if (!direktMitKostenstelle(kind)) return;
+  const ort = `${teil ? `Teil ${teil}: ` : ""}${kind === "gebuehren" ? "Gebühr" : "Direktbuchung"}`;
+  const problem = await ohneSphaere(tx, company, [{ ort, kost1Id: kost1Id === undefined ? bank.standardKost1Id : kost1Id }]);
+  if (problem) throw new BankError(`${problem}. Wähle eine KOST1 mit Sphäre oder hinterlege sie am Bankkonto unter „Name und Zweck“. ${SPHAERE_ANLEGEN}.`);
+}
+
 /**
  * Bucht einen Teil eines Umsatzes auf Rechnung, Beleg oder eine Buchung ohne Beleg. Der Betrag trägt das Vorzeichen,
  * mit dem er das Konto bewegt; geprüft wird hier nur gegen das Ziel (offener Betrag der Rechnung bzw. des Belegs).
@@ -198,6 +212,7 @@ export async function bookPart(
   bank: LockedTransaction,
   part: Part & z.infer<typeof allocationOptionsSchema>,
   splitId: string | null,
+  teil?: number,
 ) {
   // Gebühren, Zinserträge, Privat und Geldtransit ergeben auf einem privaten Konto keinen Geschäftsvorfall (#873)
   if (!aufKontoAngeboten(part.kind, bank.purpose)) throw new BankError(PRIVAT_NICHT_BUCHBAR);
@@ -209,6 +224,7 @@ export async function bookPart(
   const source = await reassignmentSource(tx, bank.id, part.amount, part.reassignsId);
   const date = source?.date ?? bank.bookingDate;
   const kostenstellen = await buchungsKostenstellen(tx, bank, part);
+  await pruefeSphaere(tx, company, bank, part, teil);
   let lines: PostingLine[];
   let description: string;
   let target: Zuordnungsziel = {};
@@ -340,7 +356,7 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   const ids = input.parts.flatMap(({ kost1Id, kost2Id }) => [kost1Id, kost2Id]).filter((id): id is string => id != null);
   const t = schema.costCenters;
   if (ids.length) await tx.select({ id: t.id }).from(t).where(inArray(t.id, ids)).orderBy(asc(t.id)).for("share");
-  for (const part of input.parts) await bookPart(tx, company, bank, part, splitId);
+  for (const [i, part] of input.parts.entries()) await bookPart(tx, company, bank, part, splitId, i + 1);
 }
 
 /**

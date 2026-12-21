@@ -256,7 +256,7 @@ export function hinzurechnungAusEuer(
       // Gedeckelt: Mehr als in der Gruppe steht, nimmt die Sondervergütung nicht heraus
       const ohneSonderverguetungen = Math.min(ohneGebuehren, sonderverguetungen[art] ?? 0);
       const brutto = ohneGebuehren - ohneSonderverguetungen;
-      const z = gruppe(art, text, art === "zinsen" ? brutto + sonderzinsen + steuerzinsen : brutto, quote);
+      const z = gruppe(art, text, art === "zinsen" ? Math.max(0, brutto + sonderzinsen + steuerzinsen) : brutto, quote);
       return ohneSonderverguetungen > 0 ? { ...z, ohneSonderverguetungen } : z;
     })
     .filter((z) => z.betrag !== 0 || z.ohneSonderverguetungen);
