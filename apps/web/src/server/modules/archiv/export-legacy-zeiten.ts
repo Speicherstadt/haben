@@ -4,8 +4,8 @@ import type { ArchiveFile } from "./export-zip.ts";
 import { legacyTextTemplates, legacyTimeEntries } from "./sevdesk-zusatzdaten.ts";
 
 /*
- * Zeiten und Textvorlagen aus sevDesk im Jahresarchiv (#3629), aus dem jüngsten Abruf. Die Zeiten zählen nach ihrem Tag;
- * die Textvorlagen sind wie stammdaten/ der Stand beim Export und stehen in jedem Jahr.
+ * Zeiten und Textvorlagen aus sevDesk im Jahresarchiv (#3629). Die Zeiten kommen aus allen Abrufen (je Kennung die jüngste
+ * Fassung) und zählen nach ihrem Tag; die Textvorlagen kommen aus dem jüngsten Abruf, sind wie stammdaten/ der Stand beim Export und stehen in jedem Jahr.
  */
 
 export async function* sevdeskTimeFiles(year: number): AsyncGenerator<ArchiveFile> {

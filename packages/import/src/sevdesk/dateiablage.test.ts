@@ -72,10 +72,10 @@ describe("Weitere Kontaktfelder aus sevDesk", () => {
     mapSevContactDetails,
   );
 
-  it("übernimmt die Leitweg-ID und hält Bankverbindung und Zahlungsziel nur fürs Archiv", () => {
-    expect(plain).toMatchObject({ leitwegId: "9", problems: {} });
+  it("übernimmt eine Käuferreferenz ohne Form einer Leitweg-ID nicht und hält Bankverbindung und Zahlungsziel nur fürs Archiv", () => {
+    expect(plain).toMatchObject({ leitwegId: "", problems: { leitwegId: "Käuferreferenz „9“ ist keine Leitweg-ID, nur im Archiv" } });
     expect(plain!.archiveOnly).toEqual([
-      { name: "Leitweg-ID", value: "9" },
+      { name: "Käuferreferenz", value: "9" },
       { name: "Zahlungsziel", value: "14 Tage" },
       { name: "IBAN", value: "<anon>" },
       { name: "BIC", value: "<anon>" },
@@ -85,13 +85,21 @@ describe("Weitere Kontaktfelder aus sevDesk", () => {
   it("nennt Behörde, Rabatt in Prozent, Skonto, Mandatsreferenz und meldet „umsatzsteuerbefreit“", () => {
     expect(agency).toMatchObject({ leitwegId: "04011000-1234512345-06", problems: { steuerfrei: SEV_EXEMPT_VAT_HINT } });
     expect(agency!.archiveOnly).toEqual([
-      { name: "Leitweg-ID", value: "04011000-1234512345-06" },
+      { name: "Käuferreferenz", value: "04011000-1234512345-06" },
       { name: "Behörde", value: "ja" },
       { name: "Rabatt", value: "2,5 %" },
       { name: "Skonto", value: "2 % in 10 Tagen" },
       { name: "Umsatzsteuerbefreit", value: "ja" },
       { name: "Mandatsreferenz", value: "<anon>" },
     ]);
+  });
+
+  it("übernimmt eine Leitweg-ID in ihrer Form, mit und ohne Feinadressierung", () => {
+    const leitweg = (buyerReference: string) => mapSevContactDetails({ id: "1", buyerReference } as SevContact).leitwegId;
+    expect(leitweg("991-01234-44")).toBe("991-01234-44");
+    expect(leitweg("04011000-44")).toBe("04011000-44");
+    expect(leitweg("99")).toBe("");
+    expect(leitweg("ABC-12")).toBe("");
   });
 
   it("lässt eine zu lange Leitweg-ID weg und nennt den Grund; ein fester Rabatt in Euro", () => {

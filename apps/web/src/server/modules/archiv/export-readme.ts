@@ -139,7 +139,7 @@ sevdesk/                 Nur bei Umzug aus sevDesk: Angebote, Auftragsbestätigu
                          Einträgen des Systems (verlauf.csv; eine bearbeitete Notiz mit jeder
                          Fassung), die Notizen je Kontakt als Text (kontaktnotizen.txt), die
                          Zeiten des Jahres (zeiten.csv) und beim Export die Kontaktfelder,
-                         für die Haben kein Feld hat, samt den eigenen (kontaktfelder.csv)
+                         die Haben nur archiviert, samt den eigenen (kontaktfelder.csv)
                          und die Textvorlagen (textvorlagen.csv).
 protokoll/audit.csv      Änderungsprotokoll des Jahres mit altem und neuem Wert, in der
                          Reihenfolge der Hash-Kette mit Vorgänger-Hash und Hash je Eintrag.

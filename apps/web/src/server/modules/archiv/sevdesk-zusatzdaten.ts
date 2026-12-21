@@ -189,8 +189,8 @@ export async function legacyTagsOf(objectName: string, objectId: string): Promis
 }
 
 /**
- * Werte der Kontaktfelder mit dem Feldnamen: erst die Felder von sevDesk, für die Haben kein Feld hat (Behörde,
- * Zahlungsziel, Rabatt, Bankverbindung, Mandatsreferenz, #3629), dann die eigenen
+ * Werte der Kontaktfelder mit dem Feldnamen: erst die Felder von sevDesk, die Haben nur archiviert (Käuferreferenz,
+ * Behörde, Zahlungsziel, Rabatt, Skonto, Bankverbindung, Mandatsreferenz, #3629), dann die eigenen
  */
 export async function legacyContactFields(): Promise<SevContactFieldValue[]> {
   const standard = (await latestList<SevContact>("Contact")).flatMap((c) =>

@@ -99,9 +99,9 @@ Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten un
 
 ### Weitere Kontaktfelder
 
-Die **Leitweg-ID** füllt nur ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Ist sie länger als 46 Zeichen, nennt der Abruf den Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (eine Befreiung nach § 4 UStG wie die Ausfuhr, Reverse Charge oder Kleinunternehmer): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
+Die **Käuferreferenz** wird Leitweg-ID, wenn sie die Form einer Leitweg-ID hat (etwa `991-01234-44`), und nur in ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Mit Leitweg-ID schlägt Haben für den Kunden XRechnung vor. Eine andere Käuferreferenz (etwa „9“) oder eine längere als 46 Zeichen nennt der Abruf beim Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (etwa eine Befreiung nach § 4 UStG, eine Ausfuhr, Reverse Charge nach § 13b UStG oder Kleinunternehmer nach § 19 UStG): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
 
-Für Behörde, Zahlungsziel, Rabatt, Skonto, IBAN, BIC und Mandatsreferenz hat der Kontakt in Haben kein Feld. Sie stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+Für Behörde, Zahlungsziel und Rabatt hat der Kontakt in Haben kein Feld. Skonto, IBAN, BIC und Mandatsreferenz übernimmt Haben nicht an den Kontakt; prüfe sie dort selbst. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
 
 ## Wie sevDesk-Belege abgebildet werden
 

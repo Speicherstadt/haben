@@ -1,9 +1,11 @@
 import { mapSevStoredDocument, SevdeskApiError, sevFolderPaths, type SevdeskClient, type SevDocumentFolder, type SevStoredFile } from "@haben/import";
+import { kalenderjahr } from "@haben/core";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { sha256Of, storeFile } from "../../storage.ts";
+import { today } from "../../today.ts";
 import { MAX_ARCHIVE_SIZE, mimeTypeOf } from "./archive-store.ts";
 import { latestList } from "./sevdesk-zusatzdaten.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
@@ -153,7 +155,7 @@ async function storeDocument(
   const sha256 = sha256Of(loaded.bytes);
   if (voucherHashes.has(sha256)) return "withVoucher";
   // Das Archiv ist nach Kalenderjahren geordnet (jahr.ts), wie die Uploads unter Sonstiges
-  const year = Number((file.date ?? new Date().toISOString()).slice(0, 4));
+  const year = kalenderjahr(file.date ?? today());
   return withActor(actor, async (tx) => {
     const [same] = await tx.select({ id: schema.archiveFiles.id }).from(schema.archiveFiles).where(eq(schema.archiveFiles.sha256, sha256));
     if (same) return "known";
