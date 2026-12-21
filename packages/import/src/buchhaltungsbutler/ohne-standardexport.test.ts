@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zipSync } from "fflate";
 import { previewBuchhaltungsbutlerExport } from "./parse.ts";
+import { BuchhaltungsbutlerError } from "./types.ts";
 import type { ExportPart } from "./export-files.ts";
 
 // Umzug nur mit EXTF-Buchungsstapel und Belegen samt document.xml, ohne BB Standardexport
@@ -134,5 +135,40 @@ describe("BuchhaltungsButler ohne BB Standardexport", () => {
   it("lehnt Belegdaten ohne Jahr in einem Stapel über zwei Wirtschaftsjahre ab", () => {
     const datev = stapel([{ id: "8", date: "1809" }], kopf("20250101", "20261231"));
     expect(() => previewBuchhaltungsbutlerExport(parts(datev, {}), "SKR03")).toThrow(/ohne Jahr.*2025-01-01 bis 2026-12-31.*ein Wirtschaftsjahr/);
+  });
+});
+
+// Angriffe über präparierte Exporte: Die Vorschau läuft synchron im Serverprozess und blockiert ihn, solange sie rechnet.
+describe("BuchhaltungsButler-Export aus fremder Hand", () => {
+  const dauer = (lauf: () => void) => {
+    const start = performance.now();
+    try {
+      lauf();
+    } catch {
+      // Nur die Zeit zählt
+    }
+    return performance.now() - start;
+  };
+  const kopfXml = `<?xml version="1.0"?><archive xmlns="http://xml.datev.de/bedi/tps/document/v04.0"><content>`;
+
+  it.each([
+    ["offene <document>", "<document>".repeat(40_000)],
+    ["offene <extension", `<document guid="a">${"<extension ".repeat(30_000)}</document>`],
+  ])("liest eine document.xml mit %s in linearer Zeit", (_, body) => {
+    const upload = parts(stapel([{ id: "8" }]), { "Belege/document.xml": new TextEncoder().encode(kopfXml + body) });
+    expect(dauer(() => previewBuchhaltungsbutlerExport(upload, "SKR03"))).toBeLessThan(1000);
+  });
+
+  it("probiert „?“ in einem langen Original-Dateinamen nicht gegen jede Datei und jede Teilliste", () => {
+    const belege = Object.fromEntries(Array.from({ length: 800 }, (_, i) => [`Belege/f${i}.pdf`, PDF]));
+    const upload = parts(stapel([{ id: "7", original: Array(300).fill("x?").join(",") }]), belege);
+    expect(dauer(() => previewBuchhaltungsbutlerExport(upload, "SKR03"))).toBeLessThan(1000);
+  });
+
+  it("lehnt eine Zeichenreferenz außerhalb von Unicode als Fehler im Export ab, nicht als Absturz", () => {
+    const guid = "aaaa";
+    const datev = stapel([{ id: "7", original: "a.pdf", guid }]);
+    const belege = { "Belege/document.xml": manifest({ [guid]: ["a&#x110000;.pdf"] }), "Belege/a.pdf": PDF };
+    expect(() => previewBuchhaltungsbutlerExport(parts(datev, belege), "SKR03")).toThrow(BuchhaltungsbutlerError);
   });
 });
