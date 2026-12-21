@@ -264,12 +264,39 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       expect((await lexoffice.legacyVoucherDetail(id))!.voucher).toMatchObject({ direction: "ausgabe", accountingTypeIssue: null });
     });
 
-    // Die Nummer eigener Konten aus accountingSystemNumber zählt bei Gutschriften nicht (altbestand-kontoart.ts): Die
-    // Gutschrift bleibt unklar und wird von Hand eingeordnet (#888)
-    it("eigenes Konto nur mit accountingSystemNumber: bleibt unklar", async () => {
-      await answer({ ...dienstleister, accountingSystemNumber: { number: "3100" } });
-      await answer({ id: "ID_80", objectName: "AccountingType", skr03: null, skr04: null, accountingSystemNumber: { number: "4400" } });
+    // Eigenes Konto ohne skr03/skr04: Die Nummer aus accountingSystemNumber zählt im Kontenrahmen aus accountingSystem
+    // (1 SKR03, 2 SKR04). 4400 ist in SKR03 Aufwand, in SKR04 Erlös.
+    it.each([
+      ["1", "ausgabe"],
+      ["2", "einnahme"],
+    ])("eigenes Konto mit accountingSystem %s: gilt die Nummer aus accountingSystemNumber", async (system, direction) => {
+      await answer({
+        id: "ID_80",
+        objectName: "AccountingType",
+        skr03: null,
+        skr04: null,
+        accountingSystemNumber: { id: "9", objectName: "AccountingSystemNumber" },
+      });
+      await answer({
+        id: "ID_80",
+        objectName: "AccountingType",
+        skr03: null,
+        skr04: null,
+        accountingSystemNumber: { number: "4400", accountingSystem: { id: system } },
+      });
       const id = await insert("ID_80");
+      expect((await lexoffice.legacyVoucherDetail(id))!.voucher).toMatchObject({ direction, accountingTypeIssue: null });
+    });
+
+    it("eigenes Konto in einem Kontenrahmen, den Haben nicht kennt: bleibt unklar", async () => {
+      await answer({
+        id: "ID_81",
+        objectName: "AccountingType",
+        skr03: null,
+        skr04: null,
+        accountingSystemNumber: { number: "4400", accountingSystem: { id: "3" } },
+      });
+      const id = await insert("ID_81");
       expect((await lexoffice.legacyVoucherDetail(id))!.voucher.accountingTypeIssue).toMatch(/^Buchungskonto nicht erkannt/);
     });
 

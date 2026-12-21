@@ -4,11 +4,11 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * #3629: Eigene Kategorien aus sevDesk (Buchhaltungsversion 1.0) haben im Kontostamm weder `skr03` noch `skr04`, nur die
- * Nummer unter `accountingSystemNumber` im Kontenrahmen des sevDesk-Kontos. Den Kontenrahmen zeigen die Standardkonten: Dort
- * gleicht diese Nummer `skr03` oder `skr04`. Darlehen, Einkommensteuer und Umsatzsteuer früherer Jahre zählen damit im
- * Abgleich neutral, nicht abziehbare Zinsen zu Steuern sind keine Betriebsausgabe. Dazu Trinkgeld als eigene Kategorie mit
- * 0 % auf dem Konto der Hauptposition (mapSevVoucher). Kennungen, Namen und Beträge erfunden, Nummern nach den
- * DATEV-Kontenrahmen 2026 wie im Echtkonto beobachtet.
+ * Nummer unter `accountingSystemNumber` mit dem Kontenrahmen des sevDesk-Kontos in `accountingSystem` (1 SKR03, 2 SKR04;
+ * Aufbau wie in test-fixtures/sevdesk/buchhaltung-1.0/accounting-type-eigene.json). Darlehen, Einkommensteuer und
+ * Umsatzsteuer früherer Jahre zählen damit im Abgleich neutral, nicht abziehbare Zinsen zu Steuern sind keine
+ * Betriebsausgabe. Dazu Trinkgeld als eigene Kategorie mit 0 % auf dem Konto der Hauptposition (mapSevVoucher).
+ * Kennungen und Beträge erfunden, Nummern wie im Echtkonto.
  */
 
 /** Eigene Konten: id → Nummer in SKR03, in SKR04 */
@@ -37,8 +37,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     await sql?.end();
   });
 
-  /** Kontostamm wie gespeichert; `chart` ist der Kontenrahmen des sevDesk-Kontos, null = kein Standardkonto mit Nummer */
-  async function setup(chart: "SKR03" | "SKR04" | null) {
+  /** Kontostamm wie gespeichert; `system` ist `accountingSystem` des sevDesk-Kontos (1 SKR03, 2 SKR04, 3 SKRAT) */
+  async function setup(system: "1" | "2" | "3") {
     await leeren(
       sql,
     )`truncate sevdesk_accounting_types, legacy_voucher_payments, lexoffice_voucher_files, lexoffice_vouchers, lexoffice_imports, company cascade`;
@@ -48,20 +48,19 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     importId = run!.id as string;
     const answer = (raw: Record<string, unknown>) =>
       sql`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw) values (${importId}, ${String(raw.id)}, ${JSON.stringify(raw)}::jsonb)`;
-    // Standardkonto Bürobedarf: Nummer im Kontenrahmen des sevDesk-Kontos neben skr03 und skr04
-    const buero = chart === "SKR04" ? "6815" : "4930";
-    await answer({ id: "buero", objectName: "AccountingType", skr03: "4930", skr04: "6815", ...(chart ? { accountingSystemNumber: { number: buero } } : {}) });
     for (const [id, [skr03, skr04]] of Object.entries(EIGENE)) {
-      // Abruf vor dem embed: ohne accountingSystemNumber; er zählt neben dem späteren nicht
-      await answer({ id, objectName: "AccountingType", name: `Eigenes Konto ${id}`, skr03: null, skr04: null });
-      const number = chart === "SKR04" ? skr04 : skr03;
+      const konto = { id, objectName: "AccountingType", name: `Eigenes Konto ${id}`, skr03: null, skr04: null };
+      // Abruf vor dem embed: nur der Verweis; er zählt neben dem späteren nicht
+      await answer({ ...konto, accountingSystemNumber: { id: `asn-${id}`, objectName: "AccountingSystemNumber" } });
+      const number = system === "2" ? skr04 : skr03;
       await answer({
-        id,
-        objectName: "AccountingType",
-        name: `Eigenes Konto ${id}`,
-        skr03: null,
-        skr04: null,
-        accountingSystemNumber: { id: `asn-${id}`, number },
+        ...konto,
+        accountingSystemNumber: {
+          id: `asn-${id}`,
+          objectName: "AccountingSystemNumber",
+          number,
+          accountingSystem: { id: system, objectName: "AccountingSystem" },
+        },
       });
     }
   }
@@ -123,10 +122,10 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
   const year = async () => (await lexoffice.reconciliation()).years.find((y) => y.year === 2025)!;
   const neutralOf = (y: Awaited<ReturnType<typeof year>>) => y.neutral.map((n) => [n.kind, n.count, n.zufluss, n.abfluss]);
 
-  it.each(["SKR03", "SKR04"] as const)(
-    "sevDesk-Konto mit %s: Darlehen, Einkommensteuer und Umsatzsteuer früherer Jahre zählen neutral, nicht abziehbare Zinsen wie die Gewerbesteuer",
-    async (chart) => {
-      await setup(chart);
+  it.each(["1", "2"] as const)(
+    "sevDesk-Konto mit accountingSystem %s (SKR03, SKR04): Darlehen, Einkommensteuer und Umsatzsteuer früherer Jahre zählen neutral, nicht abziehbare Zinsen wie die Gewerbesteuer",
+    async (system) => {
+      await setup(system);
       await vouchers();
       const y = await year();
       expect(y.einnahmen.count).toBe(0);
@@ -148,8 +147,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     },
   );
 
-  it("ohne Standardkonto mit Nummer bleibt der Kontenrahmen offen: eigene Konten bleiben nicht erkannt", async () => {
-    await setup(null);
+  it("in einem Kontenrahmen, den Haben nicht kennt (SKRAT), bleiben eigene Konten nicht erkannt", async () => {
+    await setup("3");
     await vouchers();
     const y = await year();
     expect(y.einnahmen.count).toBe(1);
@@ -157,7 +156,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
   });
 
   it("übernimmt eine offene Tilgung auf ein eigenes Darlehenskonto nicht als Ausgabe", async () => {
-    await setup("SKR03");
+    await setup("1");
     await voucher({ number: "E-6", account: "darlehen", net: 50_000, open: true });
     await voucher({ number: "E-7", account: "zinsen233a", net: 3_000, open: true });
     const items = await legacy.openLegacyItems("2025-12-31");
@@ -166,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
   });
 
   it("Trinkgeld: bekommt Namen und Kontoart der Hauptposition, im Abgleich mit dem ganzen Betrag", async () => {
-    await setup("SKR04");
+    await setup("2");
     const id = await voucher({ number: "E-8", account: "tanken", net: 5_000, tax: 950, tip: 300 });
     expect((await lexoffice.legacyVoucherDetail(id))!.voucher.categories.map((c) => [c.name, c.rate, c.net])).toEqual([
       ["Kfz: Laden, Tanken, Wartung", 1900, 5_000],

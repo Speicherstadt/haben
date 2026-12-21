@@ -52,44 +52,29 @@ export type SevAccountCategory =
 export type SevAccountNumbers = { skr03?: string | null; skr04?: string | null };
 
 /**
- * Antwort des Kontostamms mit der Nummer aus `accountingSystemNumber` (GET /AccountingType/{id}?embed=accountingSystemNumber).
- * Eigene Konten aus sevDesk (Kategorien, die man selbst anlegt) haben weder `skr03` noch `skr04`, nur diese Nummer im
- * Kontenrahmen des sevDesk-Kontos (#3629).
+ * Kontenrahmen je `accountingSystem` in sevDesk (GET /AccountingSystem): 1 SKR03, 2 SKR04; die übrigen (SKRAT, SKRCH,
+ * Frankreich, …) kennt Haben nicht.
  */
-export type SevAccountAnswer = SevAccountNumbers & { number?: string | null };
+const SEV_ACCOUNTING_SYSTEMS: Record<string, Kontenrahmen> = { "1": "SKR03", "2": "SKR04" };
 
 const filled = (value: string | null | undefined) => (value ?? "").trim() !== "";
 
-/** Nummer aus `accountingSystemNumber` einer gespeicherten Antwort, als Objekt oder als Liste mit einem Eintrag; sonst null */
-export function sevSystemNumber(value: unknown): string | null {
-  const entry = Array.isArray(value) ? (value.length === 1 ? value[0] : null) : value;
-  const number = (entry as { number?: unknown } | null | undefined)?.number;
-  return typeof number === "string" || typeof number === "number" ? String(number).trim() || null : null;
-}
-
 /**
- * Kontenrahmen des sevDesk-Kontos aus den Standardkonten: Dort stehen `skr03`, `skr04` und die Nummer im eigenen
- * Kontenrahmen; die Nummer gleicht einer der beiden. Weisen die Antworten in beide Richtungen oder in keine, null: Dann
- * zählt die Nummer eigener Konten nicht.
+ * Nummern einer gespeicherten Antwort von GET /AccountingType/{id}?embed=accountingSystemNumber: `skr03` und `skr04`, wie
+ * sevDesk sie nennt. Eigene Konten aus sevDesk (Kategorien, die man selbst anlegt) haben beide nicht, nur
+ * `accountingSystemNumber` mit `number` (ohne führende Null) und `accountingSystem`, dem Kontenrahmen des sevDesk-Kontos
+ * (#3629, test-fixtures/sevdesk/buchhaltung-1.0/accounting-type-eigene.json). Dann zählt diese Nummer in diesem
+ * Kontenrahmen; ohne erkannten Kontenrahmen keine Nummer.
  */
-export function sevChartOf(answers: readonly SevAccountAnswer[]): Kontenrahmen | null {
-  const charts = new Set<Kontenrahmen>();
-  for (const { skr03, skr04, number } of answers) {
-    if (!filled(number) || !filled(skr03) || !filled(skr04) || skr03!.trim() === skr04!.trim()) continue;
-    if (number!.trim() === skr03!.trim()) charts.add("SKR03");
-    else if (number!.trim() === skr04!.trim()) charts.add("SKR04");
-  }
-  return charts.size === 1 ? [...charts][0]! : null;
-}
-
-/**
- * Nummern einer Antwort: `skr03` und `skr04`, wie sevDesk sie nennt; fehlen beide, die Nummer aus `accountingSystemNumber`
- * im Kontenrahmen des sevDesk-Kontos (sevChartOf). Ohne bekannten Kontenrahmen bleibt die Antwort ohne Nummer.
- */
-export function sevAccountNumbersOf(answer: SevAccountAnswer, chart: Kontenrahmen | null): SevAccountNumbers {
-  if (filled(answer.skr03) || filled(answer.skr04)) return { skr03: answer.skr03 ?? null, skr04: answer.skr04 ?? null };
-  if (!chart || !filled(answer.number)) return { skr03: null, skr04: null };
-  return chart === "SKR03" ? { skr03: answer.number!.trim(), skr04: null } : { skr03: null, skr04: answer.number!.trim() };
+export function sevAccountNumbersOf(raw: { skr03?: unknown; skr04?: unknown; accountingSystemNumber?: unknown }): SevAccountNumbers {
+  const text = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value) : null);
+  const [skr03, skr04] = [text(raw.skr03), text(raw.skr04)];
+  if (filled(skr03) || filled(skr04)) return { skr03, skr04 };
+  const own = raw.accountingSystemNumber as { number?: unknown; accountingSystem?: { id?: unknown } | null } | null | undefined;
+  const number = text(own?.number)?.trim() ?? "";
+  const chart = SEV_ACCOUNTING_SYSTEMS[text(own?.accountingSystem?.id) ?? ""];
+  if (number === "" || !chart) return { skr03: null, skr04: null };
+  return chart === "SKR03" ? { skr03: number, skr04: null } : { skr03: null, skr04: number };
 }
 
 /** Nummern eines Buchungskontos aus Buchhaltungsversion 2.0 (`accountDatev`) wie im Kontostamm von 1.0 */

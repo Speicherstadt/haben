@@ -1,53 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { sevAccountCategory, sevAccountNumbersOf, sevChartOf, sevSystemNumber } from "./kategorie.ts";
+import antworten from "../../test-fixtures/sevdesk/buchhaltung-1.0/accounting-type-eigene.json" with { type: "json" };
+import { sevAccountCategory, sevAccountNumbersOf } from "./kategorie.ts";
 
 /*
  * #3629: Eigene Kategorien aus sevDesk (AccountingType mit hoher ID) haben weder `skr03` noch `skr04`, nur die Nummer unter
- * `accountingSystemNumber` im Kontenrahmen des sevDesk-Kontos. Paare aus einem Echtkonto mit SKR03 (Name in sevDesk → Nummer),
- * die SKR04-Nummern nach DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175).
+ * `accountingSystemNumber` mit dem Kontenrahmen des sevDesk-Kontos in `accountingSystem` (1 SKR03, 2 SKR04). Antworten aus
+ * einem Echtkonto mit SKR03 (accounting-type-eigene.json), die SKR04-Nummern nach DATEV-Kontenrahmen 2026 (SKR03
+ * Art.-Nr. 11174, SKR04 Art.-Nr. 11175).
  */
 
-const eigen = (number: string) => ({ skr03: null, skr04: null, number });
-const kat = (number: string, chart: "SKR03" | "SKR04") => sevAccountCategory([sevAccountNumbersOf(eigen(number), chart)]);
-
-describe("sevChartOf", () => {
-  it("erkennt den Kontenrahmen an den Standardkonten, deren Nummer skr03 oder skr04 gleicht", () => {
-    expect(sevChartOf([{ skr03: "4930", skr04: "6815", number: "4930" }, eigen("1705")])).toBe("SKR03");
-    expect(sevChartOf([{ skr03: "4930", skr04: "6815", number: "6815" }, eigen("3560")])).toBe("SKR04");
-  });
-
-  it("bleibt offen ohne Standardkonto mit Nummer, bei gleichen Nummern und bei Widerspruch", () => {
-    expect(sevChartOf([eigen("1705"), { skr03: "4930", skr04: "6815" }])).toBeNull();
-    // Gleiche Nummer in beiden Kontenrahmen sagt nichts
-    expect(sevChartOf([{ skr03: "4900", skr04: "4900", number: "4900" }])).toBeNull();
-    expect(
-      sevChartOf([
-        { skr03: "4930", skr04: "6815", number: "4930" },
-        { skr03: "4964", skr04: "6837", number: "6837" },
-      ]),
-    ).toBeNull();
-    expect(sevChartOf([])).toBeNull();
-  });
-});
-
-describe("sevSystemNumber", () => {
-  it("liest die Nummer aus dem eingebetteten accountingSystemNumber, als Objekt oder Liste mit einem Eintrag", () => {
-    expect(sevSystemNumber({ id: "1", objectName: "AccountingSystemNumber", number: "1705" })).toBe("1705");
-    expect(sevSystemNumber([{ number: 1705 }])).toBe("1705");
-    expect(sevSystemNumber([{ number: "1705" }, { number: "3560" }])).toBeNull();
-    expect(sevSystemNumber({ id: "1", objectName: "AccountingSystemNumber" })).toBeNull();
-    expect(sevSystemNumber({ number: " " })).toBeNull();
-    expect(sevSystemNumber(null)).toBeNull();
-  });
-});
+const eigen = (number: string, system: string) => ({ skr03: null, skr04: null, accountingSystemNumber: { number, accountingSystem: { id: system } } });
+const kat = (number: string, chart: "SKR03" | "SKR04") => sevAccountCategory([sevAccountNumbersOf(eigen(number, chart === "SKR03" ? "1" : "2"))]);
+const ausDatei = (name: string) => [antworten.eigenesKonto, ...antworten.weitereEigeneKonten].find((a) => a.name === name)!;
 
 describe("sevAccountNumbersOf", () => {
-  it("nimmt skr03 und skr04, wenn eine davon dasteht, sonst die Nummer im Kontenrahmen des sevDesk-Kontos", () => {
-    expect(sevAccountNumbersOf({ skr03: "4930", skr04: null, number: "9999" }, "SKR04")).toEqual({ skr03: "4930", skr04: null });
-    expect(sevAccountNumbersOf(eigen("1705"), "SKR03")).toEqual({ skr03: "1705", skr04: null });
-    expect(sevAccountNumbersOf(eigen(" 3560 "), "SKR04")).toEqual({ skr03: null, skr04: "3560" });
-    expect(sevAccountNumbersOf(eigen("1705"), null)).toEqual({ skr03: null, skr04: null });
-    expect(sevAccountNumbersOf({ skr03: "", skr04: null, number: null }, "SKR03")).toEqual({ skr03: null, skr04: null });
+  it("liest die Antworten aus dem Echtkonto: eigenes Konto mit der Nummer in SKR03, Standardkonto mit skr03 und skr04", () => {
+    expect(sevAccountNumbersOf(antworten.eigenesKonto)).toEqual({ skr03: "1705", skr04: null });
+    expect(sevAccountNumbersOf(antworten.standardkonto)).toEqual({ skr03: "640", skr04: "1365" });
+  });
+
+  it("nimmt die Nummer im Kontenrahmen aus accountingSystem, SKR04 ebenso", () => {
+    expect(sevAccountNumbersOf(eigen(" 3560 ", "2"))).toEqual({ skr03: null, skr04: "3560" });
+  });
+
+  it("bleibt ohne Nummer bei anderem oder fehlendem Kontenrahmen, ohne embed und ohne Nummer", () => {
+    expect(sevAccountNumbersOf(eigen("3705", "3"))).toEqual({ skr03: null, skr04: null });
+    expect(sevAccountNumbersOf({ skr03: null, skr04: null, accountingSystemNumber: { number: "1705" } })).toEqual({ skr03: null, skr04: null });
+    expect(sevAccountNumbersOf({ skr03: null, skr04: null, accountingSystemNumber: { id: "1175637", objectName: "AccountingSystemNumber" } })).toEqual({
+      skr03: null,
+      skr04: null,
+    });
+    expect(sevAccountNumbersOf({ skr03: "", skr04: null, accountingSystemNumber: null })).toEqual({ skr03: null, skr04: null });
   });
 });
 
@@ -57,20 +40,21 @@ describe("sevAccountCategory: eigene Konten aus dem Echtkonto", () => {
     ["Umsatzsteuer frühere Jahre", "1791", "3845", { art: "neutral", kontoart: "umsatzsteuer" }],
     ["Umsatzsteuer-Vorauszahlungen 1/11", "1781", "3830", { art: "neutral", kontoart: "sondervorauszahlung" }],
     ["Nachzahlungen zur Einkommensteuer", "1810", "2150", { art: "neutral", kontoart: "privat" }],
-    ["Gewerbesteuer Vorjahre § 4 Abs. 5b", "2281", "7641", { art: "neutral", kontoart: "ertragsteuern" }],
-    ["abzugsfähige Verspätungszuschläge", "4396", "6436", { art: "ausgabe", kategorie: "sonstiges" }],
-    ["nicht abzugsfähige Verspätungszuschläge", "4397", "6437", { art: "neutral", kontoart: "ertragsteuern" }],
-    ["Zinsen § 233a AO nicht abzugsfähig", "2105", "7308", { art: "neutral", kontoart: "ertragsteuern" }],
-    ["Zinsen §§ 234 bis 237 AO", "2108", "7306", { art: "neutral", kontoart: "ertragsteuern" }],
+    ["Gewerbesteuernachzahlungen und -erstattungen für Vorjahre, § 4 Abs. 5b EStG", "2281", "7641", { art: "neutral", kontoart: "ertragsteuern" }],
+    ["Steuerlich abzugsfähige Verspätungszuschläge und Zwangsgelder", "4396", "6436", { art: "ausgabe", kategorie: "sonstiges" }],
+    ["Steuerlich nicht abzugsfähige Verspätungszuschläge und Zwangsgelder", "4397", "6437", { art: "neutral", kontoart: "ertragsteuern" }],
+    ["Zinsaufwendungen § 233a AO nicht abzugsfähig", "2105", "7308", { art: "neutral", kontoart: "ertragsteuern" }],
+    ["Zinsaufwendungen §§ 234 bis 237 AO nicht abzugsfähig", "2108", "7306", { art: "neutral", kontoart: "ertragsteuern" }],
     ["Sonstiger Betriebsbedarf", "4980", "6850", { art: "ausgabe", kategorie: "betriebsbedarf" }],
-    ["Reparaturen BGA", "4805", "6470", { art: "ausgabe", kategorie: "reparatur" }],
-    ["Berufsgenossenschaft", "4138", "6120", { art: "ausgabe", kategorie: "berufsgenossenschaft" }],
+    ["Reparaturen und Instandhaltungen von anderen Anlagen und BGA", "4805", "6470", { art: "ausgabe", kategorie: "reparatur" }],
+    ["Beiträge zur Berufsgenossenschaft", "4138", "6120", { art: "ausgabe", kategorie: "berufsgenossenschaft" }],
     // Die Nummer zählt, nicht der Name, den man in sevDesk frei vergibt: 4960 ist „Mieten für Einrichtungen“
-    ["Versicherungsbeiträge", "4960", "6835", { art: "ausgabe", kategorie: "geraeteMiete" }],
+    ["Versicherungsbeiträge (netto, steuerfrei)", "4960", "6835", { art: "ausgabe", kategorie: "geraeteMiete" }],
     ["Geringwertige Wirtschaftsgüter", "480", "670", { art: "ausgabe", kategorie: "hardware" }],
-    ["Sonstige BGA", "490", "690", { art: "anlage" }],
+    ["Sonstige Betriebs- und Geschäftsausstattung", "490", "690", { art: "anlage" }],
     ["Sonstige Transportmittel", "380", "560", { art: "anlage" }],
-  ] as const)("„%s“ (SKR03 %s, SKR04 %s)", (_name, skr03, skr04, expected) => {
+  ] as const)("„%s“ (SKR03 %s, SKR04 %s)", (name, skr03, skr04, expected) => {
+    expect(sevAccountCategory([sevAccountNumbersOf(ausDatei(name))])).toMatchObject(expected);
     expect(kat(skr03, "SKR03")).toMatchObject(expected);
     expect(kat(skr04, "SKR04")).toMatchObject(expected);
   });
@@ -78,13 +62,10 @@ describe("sevAccountCategory: eigene Konten aus dem Echtkonto", () => {
   it.each([
     ["Benzin PKW", "4531"],
     ["Sonstige KFZ Kosten PKW", "4581"],
-    ["Mobilfunk aus Miete", "3401"],
-  ])("„%s“ (%s) ist kein Konto des DATEV-Kontenrahmens und bleibt nicht erkannt", (_name, number) => {
+    ["Mobilfunkverträge aus Miete", "3401"],
+  ])("„%s“ (%s) ist kein Konto des DATEV-Kontenrahmens und bleibt nicht erkannt", (name, number) => {
+    expect(sevAccountCategory([sevAccountNumbersOf(ausDatei(name))])).toBeNull();
     expect(kat(number, "SKR03")).toBeNull();
-  });
-
-  it("ohne Kontenrahmen bleibt ein eigenes Konto nicht erkannt", () => {
-    expect(sevAccountCategory([sevAccountNumbersOf(eigen("1705"), null)])).toBeNull();
   });
 });
 

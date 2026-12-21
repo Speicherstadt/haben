@@ -80,10 +80,7 @@ export {
 export {
   sevAccountCategory,
   sevAccountNumbersOf,
-  sevChartOf,
   sevDatevNumbers,
-  sevSystemNumber,
-  type SevAccountAnswer,
   type SevAccountCategory,
   type SevAccountNumbers,
 } from "./kategorie.ts";

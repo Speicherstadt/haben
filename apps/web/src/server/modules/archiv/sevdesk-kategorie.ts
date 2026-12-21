@@ -1,14 +1,5 @@
 import { legacyAccountKindOf, type ExpenseCategory, type LegacyAccountKind } from "@haben/core";
-import {
-  sevAccountCategory,
-  sevAccountNumbersOf,
-  sevChartOf,
-  sevDatevNumbers,
-  sevSystemNumber,
-  type SevAccountAnswer,
-  type SevAccountCategory,
-  type SevAccountNumbers,
-} from "@haben/import";
+import { sevAccountCategory, sevAccountNumbersOf, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/index.ts";
 import type { LegacyCategoryRow } from "../../db/schema.ts";
@@ -104,18 +95,15 @@ function resolve<T>(account: SevdeskPositionAccount, stamm: Map<string, T | null
 export type SevdeskAccountCategories = Map<string, SevAccountCategory | null>;
 
 /**
- * Alle gespeicherten Antworten des Kontostamms je Konto, als Nummern nach SKR03 und SKR04. Ein eigenes Konto ohne
- * `skr03`/`skr04` bekommt die Nummer aus `accountingSystemNumber` im Kontenrahmen des sevDesk-Kontos, den die
- * Standardkonten aller Antworten zeigen (sevChartOf). Die Archivkopie bleibt unverändert.
+ * Alle gespeicherten Antworten des Kontostamms je Konto, als Nummern nach SKR03 und SKR04; ein eigenes Konto mit der
+ * Nummer aus `accountingSystemNumber` (sevAccountNumbersOf). Die Archivkopie bleibt unverändert.
  */
 async function accountAnswers(): Promise<{ id: string; answers: SevAccountNumbers[] }[]> {
-  const rows = await db.execute<{ id: string; answers: (SevAccountNumbers & { system: unknown })[] }>(sql`
+  const rows = await db.execute<{ id: string; answers: Parameters<typeof sevAccountNumbersOf>[0][] }>(sql`
     select accounting_type_id as id,
-      jsonb_agg(jsonb_build_object('skr03', raw->>'skr03', 'skr04', raw->>'skr04', 'system', raw->'accountingSystemNumber')) as answers
+      jsonb_agg(jsonb_build_object('skr03', raw->'skr03', 'skr04', raw->'skr04', 'accountingSystemNumber', raw->'accountingSystemNumber')) as answers
     from sevdesk_accounting_types group by accounting_type_id`);
-  const answers = rows.map((r) => ({ id: r.id, answers: r.answers.map(({ system, ...a }): SevAccountAnswer => ({ ...a, number: sevSystemNumber(system) })) }));
-  const chart = sevChartOf(answers.flatMap((r) => r.answers));
-  return answers.map((r) => ({ id: r.id, answers: r.answers.map((a) => sevAccountNumbersOf(a, chart)) }));
+  return rows.map((r) => ({ id: r.id, answers: r.answers.map(sevAccountNumbersOf) }));
 }
 
 /** Kategorie je Konto aus allen gespeicherten Antworten; ein Konto ohne Antwort fehlt in der Map */
