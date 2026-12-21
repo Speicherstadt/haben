@@ -406,9 +406,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(blatt).toContain("Anlage EÜR E6003101");
     expect(blatt).not.toContain("Konto 4288");
     expect(blatt).not.toContain("Januar bis Juni");
-    // N1 (#3538): Kein Vorsteuer-Hinweis und keine Spalte „USt betr.“ in einem Jahr nur mit Pauschale
+    // N1 (#3538): Kein Vorsteuer-Hinweis, keine Spalte „USt betr.“ und keine E6003101-Zeile zu tatsächlichen Aufwendungen in einem Jahr nur mit Pauschale
     expect(blatt).not.toContain("Die gebuchte Vorsteuer");
     expect(blatt).not.toContain("USt betr.");
+    expect(blatt).not.toContain("berücksichtigte tatsächliche Aufwendungen");
   });
 
   it("erzeugt das PDF mit den Summen im Text, und ein Jahr ohne Daten hat keines", async () => {

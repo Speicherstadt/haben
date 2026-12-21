@@ -43,7 +43,7 @@ export interface AufstellungBelegQuelle {
 /**
  * Eine Zeile auf dem Blatt: Belegkennung und Referenz aus dem Verzeichnis, das wirksame Zahlungsdatum (null im Block „Ohne
  * Zahlung“), die Spalten Betr. netto / USt betr. / Betr. brutto / Privat brutto und daneben `betrieblich` als Betrag in
- * E6003101 (nicht gedruckt).
+ * E6003101; die Summe dieser Anteile steht unter der Jahresübersicht auf dem Blatt (#3624).
  */
 export interface AufstellungKostenzeile {
   belegId: string;

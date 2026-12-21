@@ -22,7 +22,7 @@ function pdfText(pdf: Uint8Array): string {
  * Steuersatz und nicht am ganzen Beleg (#3000, Nachprüfung, #3538): Zwei Positionen desselben Satzes in zwei Kostenstellen
  * sind zwei Journalzeilen, und ohne Vorsteuerabzug bucht das Journal je Satz Netto und Steuer in einem Betrag unter
  * `keineVSt`. In beiden Fällen trägt jede Zeile ihre eigene Position. Die Spalten der Zeile sind Betr. netto, USt betr.,
- * Betr. brutto, Privat brutto; `betrieblich` steht in E6003101 und wird nicht gedruckt.
+ * Betr. brutto, Privat brutto; die Summe von `betrieblich` steht unter der Jahresübersicht als Zeile zu E6003101 (#3624).
  */
 
 describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzeile (Postgres)", () => {
@@ -32,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   let kostenstellen: typeof import("../kostenstellen/index.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
   let belegeModul: typeof import("./arbeitszimmer-belege.ts");
+  let annual: typeof import("./annual.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let fileSeq = 0;
@@ -44,6 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     kostenstellen = await import("../kostenstellen/index.ts");
     aufstellung = await import("./arbeitszimmer-aufstellung.ts");
     belegeModul = await import("./arbeitszimmer-belege.ts");
+    annual = await import("./annual.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -345,7 +347,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(hinweis[0]).toContain("1.140,00\u00a0€");
   });
 
-  it("setzt den Hinweis der Zeile ohne Position auf das Blatt und nennt die Vorsteuer im USt-Hinweis", async () => {
+  it("setzt den Hinweis der Zeile ohne Position auf das Blatt und nennt den E6003101-Betrag", async () => {
     await beleg("2025-02-10", [betrieblich(1900, 10_000, null)], 5_000);
 
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
@@ -353,11 +355,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(blatt).toContain("stammt der Betrag aus keiner Position des Belegs");
     expect(blatt).toContain("nicht abziehbare Vorsteuer (§ 15 Abs. 4 UStG)");
     expect(blatt).toContain("9,50 €");
-    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
+    // #3624: Statt der Kontrollsumme der Vorsteuerzeilen steht die Summe von betrieblich (10.000 + 950) als E6003101-Zeile
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 109,50 €");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
+    expect((await annual.euerYear(2025)).figures.arbeitszimmer ?? 0).toBe(10_950);
     expect(blatt).not.toContain("steht nicht fest, welche Position");
   });
 
-  it("nennt im USt-Hinweis die Steuer der Position, nicht den abziehbaren Teil, und die Vorsteuer getrennt", async () => {
+  it("trennt die Steuer der Position von der nicht abziehbaren Vorsteuer und druckt die E6003101-Zeile", async () => {
     await beleg("2025-02-10", [betrieblich(1900, 10_000, null)], 5_000);
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
@@ -367,12 +373,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil");
-    // #3574: Der Betrag steht als gebuchte Vorsteuer in den Vorsteuerzeilen, ohne Abzugsversprechen
-    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
-    // #3581: Wortlaut des Maintainers, nicht die abgelehnte Fassung „entspricht den im Journal erfassten Vorsteuerbeträgen“
-    expect(blatt).toContain(
-      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
-    );
+    expect(blatt).toContain("Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    // #3624: Die Kontrollsumme der gebuchten Vorsteuer ist entfallen; die E6003101-Zeile trägt die Summe von betrieblich
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 109,50 €");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("Kein zusätzlicher Abzug");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(blatt).not.toContain("entspricht den im Journal erfassten Vorsteuerbeträgen");
     expect(blatt).not.toContain("Die Abzugsberechtigung richtet sich");
     expect(blatt).not.toContain("entscheidet die Buchung");
@@ -390,8 +396,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   it("bucht die Vorsteuer des Mischbelegs aus den Vorsteuerzeilen und zeigt in „USt betr.“ nur die USt der Arbeitszimmer-Position", async () => {
     // Arbeitszimmer 100,00/19,00 plus Position 50,00/9,50 eines anderen Kontos: Das Journal bucht die Vorsteuer je Satz für
     // den ganzen Beleg (document-split-posting.ts), also 28,50 €. Die Spalte USt betr. zeigt nur die USt der
-    // Arbeitszimmer-Position (19,00 €). Der USt-Hinweis nennt die gebuchte Vorsteuer und sagt, dass es bei Belegen mit
-    // weiteren Positionen die Vorsteuer der ganzen Buchung ist (#3574).
+    // Arbeitszimmer-Position (19,00 €). #3624: Die Kontrollsumme der ganzen Buchung ist entfallen; die E6003101-Zeile
+    // trägt die betriebliche Summe des Arbeitszimmers, nicht die Vorsteuer des Mischbelegs.
     await beleg("2025-02-10", [
       betrieblich(1900, 10_000, null),
       { category: "software", ownAccountId: null, taxRate: 1900, net: 5_000, description: "Lizenz", parentId: null },
@@ -402,15 +408,37 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(zeilen).toHaveLength(1);
     expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, betrieblich: 10_000 });
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(2_850);
+    expect((await annual.euerYear(2025)).figures.arbeitszimmer ?? 0).toBe(10_000);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain(
-      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 28,50 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
-    );
-    expect(blatt).toContain("Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal");
-    // #3574: Der Betrag ist beim Mischbeleg die Vorsteuer der ganzen Buchung, auch wenn „USt betr.“ nur 19,00 € zeigt
-    expect(blatt).toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
+    expect(blatt).toContain("USt betr.");
+    expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 100,00 €");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(blatt).not.toContain("ganze Vorsteuer des Belegs");
+  });
+
+  it("druckt bei Kleinunternehmer ohne Vorsteuerabzug den Bruttobetrag als E6003101-Zeile und trifft damit die Anlage EÜR (#3624)", async () => {
+    await sql`update company set kleinunternehmer = true where id = 1`;
+    // 19 % 300,00 + 300,00 privat und 7 % 100,00 + 100,00 privat: ohne Vorsteuerabzug bucht das Journal je Satz brutto
+    await beleg("2025-02-10", [betrieblich(1900, 30_000, null), entnahme(1900, 30_000, 1), betrieblich(700, 10_000, null), entnahme(700, 10_000, 3)]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen.reduce((summe, z) => summe + z.betrieblich, 0)).toBe(46_400);
+    // Die Nettosumme der Zeilen ist 400,00 €, in E6003101 stehen 464,00 € brutto
+    expect(a.zusammenfassung.netto).toBe(40_000);
+    expect(a.zusammenfassung.brutto).toBe(46_400);
+    expect((await annual.euerYear(2025)).figures.arbeitszimmer ?? 0).toBe(46_400);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 464,00 €");
+    expect(blatt).toContain("USt betr.");
+    expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
   });
 
   it("nennt die Zeile nach dem Dauerbeleg und in der Referenz die Datei, wenn Beschreibung und Rechnungsnummer fehlen", async () => {

@@ -32,7 +32,7 @@ import {
  * Das Blatt hat drei Teile (#3538): Seite 1 mit Kopf, betriebenem Anteil, Abzugsmethode, Jahresübersicht nach Kostenart,
  * Belegverzeichnis und Umfang; danach je ein Halbjahr (Januar bis Juni, Juli bis Dezember) mit Monatssummen. Die Spalten je
  * Zeile sind Betr. netto, USt betr., Betr. brutto, Privat brutto und Gesamt; `betrieblich` bleibt der Betrag, mit dem die
- * Zeile in der Anlage EÜR (E6003101) steht, und wird nicht gedruckt. Bezugsbasis der Zeilen ist das wirksame Zahlungsdatum
+ * Zeile in der Anlage EÜR (E6003101) steht, und wird als Summe unter der Jahresübersicht gedruckt (#3624). Bezugsbasis der Zeilen ist das wirksame Zahlungsdatum
  * (§ 11 Abs. 2 EStG); Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“ und zählen in keine Summe.
  */
 
