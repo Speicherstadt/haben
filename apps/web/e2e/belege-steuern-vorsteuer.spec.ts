@@ -838,12 +838,12 @@ test("Leistungszeitraum: zwei Felder am Beleg, gespeichert und wieder angezeigt 
 });
 
 /**
- * Letzter Tag des zweiten Monatsabschnitts ab `von` (§ 188 Abs. 2 und 3 BGB, wie teilleistungsmonate in @haben/core):
+ * Letzter Tag des dritten Monatsabschnitts ab `von` (§ 188 Abs. 2 und 3 BGB, wie teilleistungsmonate in @haben/core):
  * Teilleistungen je Monat gehen nur mit ganzen Abschnitten.
  */
-function zweiMonateAb(von: string): string {
+function dreiMonateAb(von: string): string {
   const [jahr, monat, tag] = von.split("-").map(Number) as [number, number, number];
-  const ziel = monat + 1; // Monatsindex ab 0: zwei Monate nach `von`
+  const ziel = monat + 2; // Monatsindex ab 0: drei Monate nach `von`
   const letzter = new Date(Date.UTC(jahr, ziel + 1, 0)).getUTCDate();
   return new Date(Date.UTC(jahr, ziel, tag > letzter ? letzter : tag - 1)).toISOString().slice(0, 10);
 }
@@ -870,11 +870,10 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await waehleKategorie(page.getByLabel("Kategorie"), "software");
   await nettoEintragen(page, "300,00");
   await weitereAngabenOeffnen(page);
-  // Zwei ganze Monatsabschnitte: Die Teilleistungen enden in verschiedenen Monaten. Ab dem 2. eines Monats endeten beide im
-  // selben, sobald unten ein Tag fehlt (02.10. bis 30.11.), und das Häkchen verschwände zu Recht; dann ab dem 1.
-  const beginn = day(-80).endsWith("-02") ? day(-81) : day(-80);
-  const ende = zweiMonateAb(beginn);
-  await page.getByLabel("Leistung von").fill(beginn);
+  // Drei ganze Monatsabschnitte: auch ein Tag zu früh endet noch in mehreren Monaten (sonst fällt das Häkchen weg, wenn `von` auf den 2. fällt)
+  const von = day(-110);
+  const ende = dreiMonateAb(von);
+  await page.getByLabel("Leistung von").fill(von);
   await page.getByLabel("Leistung bis").fill(ende);
   const haekchen = page.getByRole("checkbox", { name: /^Teilleistungen je Monat/ });
   // Ohne § 13b, beim Drittland und mit einem Zeitraum in nur einem Monat ändert es nichts und fehlt
@@ -886,9 +885,9 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await umsatzsteuerWaehlen(page, "drittland");
   await expect(haekchen).toHaveCount(0);
   await umsatzsteuerWaehlen(page, "eu");
-  await page.getByLabel("Leistung von").fill(day(-20));
+  await page.getByLabel("Leistung von").fill(ende);
   await expect(haekchen).toHaveCount(0);
-  await page.getByLabel("Leistung von").fill(beginn);
+  await page.getByLabel("Leistung von").fill(von);
   await haekchen.check();
   await expect(page.locator("details:has(> summary > #steuer-und-waehrung) > summary")).toContainText("je Monat");
 
