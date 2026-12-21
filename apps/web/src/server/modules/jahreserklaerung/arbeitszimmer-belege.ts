@@ -1,12 +1,13 @@
 import { type Allocation, type AufstellungKostenzeile, einzigeKontierung, flaechenSatz } from "@haben/core";
 import { asc, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { abrechnungPrivatteil } from "../belege/index.ts";
+import { abrechnungPrivatteil, positionenAusBeleg } from "../belege/index.ts";
 
 /*
  * Die Belege eines Jahres für die Jahresaufstellung des Arbeitszimmers (#2934, #3369, #3538): je Beleg eine Gruppe pro
  * Aufwandszeile des Journals — Satz und Kostenstelle mit Netto, Steuer und Entnahme. Bei einem gewöhnlichen Beleg kommen
- * sie aus seinen Positionen und den Entnahmen darunter. Bei einer Abrechnung über einen Zeitraum (#3005,
+ * sie aus seinen Positionen und den Entnahmen darunter; hat ein Altbestandsbeleg keine Positionen, aus Kategorie,
+ * Privatanteil und Beträgen am Beleg (#3624). Bei einer Abrechnung über einen Zeitraum (#3005,
  * docs/adr/abrechnung-privatanteil.md) bucht das Journal nicht die Aufstellung der Kosten, sondern den Saldo je
  * Steuersatz; die Gruppen kommen deshalb aus dem Abrechnungsmodell: den Saldo-Beträgen (`document_amounts`) und dem
  * privaten Anteil aus `abrechnungPrivatteil`. So trägt die Aufstellung dieselben Werte wie das Journal.
@@ -171,10 +172,13 @@ function gruppenAusAbrechnung(
   return gruppen;
 }
 
-/** Die Saldo-Beträge der Abrechnungsbelege, je Beleg; Belege ohne Abrechnung fehlen in der Map */
-async function abrechnungsBetraege(ids: readonly string[], q: Db | Tx): Promise<Map<string, { taxRate: number; net: number; tax: number }[]>> {
+/** Ein Betrag je Steuersatz aus `document_amounts`, wie die Tabelle ihn liefert */
+type Betrag = Pick<typeof schema.documentAmounts.$inferSelect, "taxRate" | "net" | "tax">;
+
+/** Die Beträge je Steuersatz aus `document_amounts`, je Beleg; Belege ohne Beträge fehlen in der Map */
+async function betraegeJeBeleg(ids: readonly string[], q: Db | Tx): Promise<Map<string, Betrag[]>> {
   const a = schema.documentAmounts;
-  const result = new Map<string, { taxRate: number; net: number; tax: number }[]>();
+  const result = new Map<string, Betrag[]>();
   if (ids.length === 0) return result;
   const rows = await q
     .select({ documentId: a.documentId, taxRate: a.taxRate, net: a.net, tax: a.tax })
@@ -182,6 +186,50 @@ async function abrechnungsBetraege(ids: readonly string[], q: Db | Tx): Promise<
     .where(inArray(a.documentId, [...ids]));
   for (const row of rows) result.set(row.documentId, [...(result.get(row.documentId) ?? []), row]);
   return result;
+}
+
+/**
+ * Die Zeilen eines Altbestandsbelegs ohne `document_splits` (#3624): Kategorie, eigenes Konto und Privatanteil stehen am
+ * Beleg (`positionenAusBeleg`), die Beträge in `document_amounts` — dieselben Werte, aus denen das Journal gebucht hat.
+ * Kennung und Verweis (`parentId`) sind hier der Platz in der Liste, weil es keine Zeilen-Kennungen gibt.
+ */
+function altbestandZeilen(
+  doc: Pick<typeof schema.documents.$inferSelect, "id" | "category" | "ownAccountId" | "privateShare">,
+  amounts: readonly Betrag[],
+): Splitzeile[] {
+  const positionen = positionenAusBeleg({ category: doc.category, ownAccountId: doc.ownAccountId, privateShare: doc.privateShare, fremd: false }, amounts);
+  const kennung = (platz: number) => `altbestand:${doc.id}:${platz}`;
+  return positionen.map((p, i) => ({
+    id: kennung(i + 1),
+    documentId: doc.id,
+    category: p.category,
+    description: p.description,
+    ownAccountId: p.ownAccountId,
+    kost1Id: p.kost1Id ?? null,
+    kost2Id: p.kost2Id ?? null,
+    taxRate: p.taxRate,
+    net: p.net,
+    tax: p.tax,
+    parentId: p.parentId == null ? null : kennung(p.parentId),
+    allocation: p.allocation ?? null,
+  }));
+}
+
+/** Die Beträge der Belege: der Altbestand ohne Zeilen und die Abrechnungsbelege */
+async function betraegeDerBelege(
+  docs: readonly { id: string; abrechnung: unknown }[],
+  mitZeilen: ReadonlySet<string>,
+  q: Db | Tx,
+): Promise<{ alt: Map<string, Betrag[]>; salden: Map<string, Betrag[]> }> {
+  const alt = await betraegeJeBeleg(
+    docs.filter((doc) => !mitZeilen.has(doc.id)).map((doc) => doc.id),
+    q,
+  );
+  const salden = await betraegeJeBeleg(
+    docs.filter((doc) => doc.abrechnung !== null).map((doc) => doc.id),
+    q,
+  );
+  return { alt, salden };
 }
 
 /** Namen der Dauerbelege zu den Beleg-IDs; ein Beleg ohne Dauerbeleg fehlt in der Map */
@@ -221,6 +269,9 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
       documentDate: d.documentDate,
       recurringDocumentId: d.recurringDocumentId,
       abrechnung: d.abrechnung,
+      category: d.category,
+      ownAccountId: d.ownAccountId,
+      privateShare: d.privateShare,
     })
     .from(d)
     .where(inArray(d.id, [...ids]));
@@ -253,15 +304,15 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
   const kennungen = new Map(
     (stellen.length === 0 ? [] : await q.select({ id: k.id, code: k.code }).from(k).where(inArray(k.id, stellen))).map((c) => [c.id, c.code]),
   );
-  const salden = await abrechnungsBetraege(
-    docs.filter((doc) => doc.abrechnung !== null).map((doc) => doc.id),
-    q,
-  );
+  const mitZeilen = new Set(zeilen.map((z) => z.documentId));
+  const { alt: altBetraege, salden } = await betraegeDerBelege(docs, mitZeilen, q);
   for (const doc of docs) {
-    const eigeneZeilen = zeilen.filter((z) => z.documentId === doc.id);
+    // Ein Altbestandsbeleg ohne Zeilen (#3624) liest seine Positionen aus Kategorie, Privatanteil und Beträgen am Beleg
+    const eigeneZeilen = mitZeilen.has(doc.id) ? zeilen.filter((z) => z.documentId === doc.id) : altbestandZeilen(doc, altBetraege.get(doc.id) ?? []);
     const positionen = eigeneZeilen.filter((z) => z.category === "arbeitszimmer");
     if (positionen.length === 0) continue;
-    // Jede „davon privat“-Entnahme einer Position; sie trägt ihren Betrag in privat, mit oder ohne Fläche
+    // Jede „davon privat“-Entnahme einer Position; sie trägt ihren Betrag in privat, mit oder ohne Fläche. Eine
+    // eigenständige Privatentnahme ohne Verweis gehört zu keiner Arbeitszimmer-Position und zählt hier nicht mit.
     const entnahmen = eigeneZeilen.filter((z) => z.parentId !== null && positionen.some((p) => p.id === z.parentId));
     // Eine Fläche je Beleg: Zwei Räume an einem Beleg lassen sich nicht auf eine Zeile zurückführen. Eine Entnahme ohne
     // Fläche bestimmt keine Fläche, ihr Betrag zählt aber in privat und Summe privat mit

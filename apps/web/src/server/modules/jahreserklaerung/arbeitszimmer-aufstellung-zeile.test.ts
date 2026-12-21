@@ -624,4 +624,52 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const b = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(alleZeilen(b)[0]!.referenz).toBe("Beleg vom 10.02.2025");
   });
+
+  it("liest einen Altbestand-Beleg ohne Positionen aus Kategorie und Beträgen", async () => {
+    // Beleg aus der Zeit vor #1975: Kategorie und Privatanteil stehen am Beleg, Positionen gibt es nicht. Das Journal
+    // bucht ihn korrekt; die Aufstellung nimmt Satz, Netto, Steuer und Entnahme aus denselben Werten.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 0 where id = ${docId}`;
+    });
+    const [doc] = await sql<{ filename: string }[]>`select filename from documents where id = ${id}`;
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, betrieblich: 10_000 });
+    expect(a.zusammenfassung).toEqual({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, gesamt: 11_900, vorsteuerAbziehbar: 1_900 });
+    expect(a.belege.map((b) => b.referenz)).toEqual([doc!.filename]);
+  });
+
+  it("rechnet den Privatanteil eines Altbestandsbelegs ohne Positionen wie das Journal", async () => {
+    // Altbestand mit Privatanteil am Beleg (50 %): das Journal bucht den betrieblichen Teil als Aufwand und 59,50 € privat;
+    // die Aufstellung zeigt dieselbe Entnahme statt 0,00 €.
+    await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 50 where id = ${docId}`;
+    });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 5_000, steuer: 950, brutto: 5_950, privat: 5_950, betrieblich: 5_000 });
+    expect(a.zusammenfassung).toEqual({ netto: 5_000, steuer: 950, brutto: 5_950, privat: 5_950, gesamt: 11_900, vorsteuerAbziehbar: 950 });
+  });
+
+  it("zählt eine eigenständige Privatentnahme ohne Verweis nicht als Privatanteil des Arbeitszimmers", async () => {
+    // Eine losgelöste Zeile `privatentnahme` gehört zu keiner Arbeitszimmer-Position; das Journal bucht sie auf 1800, der
+    // Arbeitszimmer-Aufwand bleibt voll betrieblich. Als bekannte Grenze in docs/pauschalen.md beschrieben.
+    await beleg("2025-02-10", [
+      betrieblich(1900, 10_000, null, "Miete AZ"),
+      { category: "software", ownAccountId: null, taxRate: 1900, net: 20_000, description: "Lizenz", parentId: null },
+      { category: "privatentnahme", ownAccountId: null, taxRate: 1900, net: 5_000, tax: 950, description: "privat", parentId: null },
+    ]);
+    const b = await sql<
+      { account: string; debit: number; credit: number }[]
+    >`select l.account, l.debit, l.credit from journal_lines l where l.account = '1800'`;
+    expect(b.reduce((s, z) => s + z.debit - z.credit, 0)).toBe(5_950);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, betrieblich: 10_000 });
+  });
 });

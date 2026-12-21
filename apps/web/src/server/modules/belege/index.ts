@@ -66,6 +66,7 @@ export {
   einzigePosition,
   istEntnahme,
   loadPositionen,
+  positionenAusBeleg,
   positionenJeBeleg,
   privatteil,
   schreibePositionenAusBeleg,
