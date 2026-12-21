@@ -53,10 +53,14 @@ export async function einliefernGutschrift(actor: string, documentId: string): P
   const { row } = await einliefernAusBeleg(actor, { bytes, filename: doc.filename }, { sender, angaben });
   if (row.status === "uebernommen") {
     // Nach dem Storno legte ein weiterer Klick den Beleg nur wieder ab und führte zur stornierten Rechnung (#3543)
-    if ((await rechnungZurDatei(doc.sha256)).rechnungStorniert)
-      throw new DocumentError("Die Rechnung aus dieser Datei ist storniert. Um sie neu zu buchen, lade die Datei unter „Ausgangsrechnung hochladen“ hoch.");
+    const { rechnungId, rechnungStorniert } = await rechnungZurDatei(doc.sha256);
+    if (rechnungStorniert)
+      throw new DocumentError(
+        "Die Rechnung aus dieser Datei ist storniert, ihre Nummer bleibt vergeben. Unter „Ausgangsrechnung hochladen“ nimmt Haben die Datei nur mit einer anderen Nummer noch einmal an.",
+      );
     await withActor(actor, (tx) => belegeDerDateiAblegen(tx, doc.sha256, GUTSCHRIFT_GRUND));
-    return { schonUebernommen: true, invoiceId: row.invoiceId };
+    // Der Eintrag kennt nur seine eigene Übernahme; nach Storno und neuer Übernahme gilt eine andere Rechnung
+    return { schonUebernommen: true, invoiceId: rechnungId ?? row.invoiceId };
   }
   if (row.status === "verworfen") await wiederOeffnen(actor, row.id);
   // Wartet die Datei schon, gilt der jetzige Stand: Die Auslesung oder die Zuordnung zum Kunden kann sich geändert haben

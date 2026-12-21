@@ -24,7 +24,9 @@ vi.mock("./-beleg-steuer-satz.tsx", () => ({ SteuerSatzHinweis: () => null, steu
 vi.mock("./-beleg-so-wird-gebucht.tsx", () => ({ SoWirdGebucht: () => null }));
 vi.mock("./-beleg-weitere-angaben.tsx", () => ({ Notiz: () => null, SteuerUndWaehrung: () => null }));
 vi.mock("../../../components/Accordion.tsx", () => ({ Accordion: ({ children }: { children: unknown }) => createElement("div", null, children as never) }));
-vi.mock("../../../components/ConfirmDialog.tsx", () => ({ ConfirmDialog: () => null }));
+vi.mock("../../../components/ConfirmDialog.tsx", () => ({
+  ConfirmDialog: ({ open, children }: { open: boolean; children: unknown }) => (open ? createElement("dialog", null, children as never) : null),
+}));
 vi.mock("../../../components/Field.tsx", () => ({ Field: () => null }));
 vi.mock("../../../components/GbrPartnerSelect.tsx", () => ({ GbrPartnerSelect: () => null }));
 vi.mock("../../../components/Icon.tsx", () => ({ Icon: () => null }));
@@ -172,5 +174,16 @@ describe("Belegformular einer Vorlagegrundlage (#3386)", () => {
     expect(mitGrund("kein_buchungsbeleg")).toContain("keine Ausgabe.");
     expect(mitGrund("ausgangsrechnung")).not.toContain("keine Ausgabe.");
     expect(mitGrund("gutschrift")).not.toContain("keine Ausgabe.");
+  });
+
+  it("verspricht im Dialog „Beleg ablegen?“ das Rückgängig nur, solange keine Rechnung aus derselben Datei gilt (#3543)", () => {
+    mocks.form = form();
+    mocks.aktionen = { ...aktionen, ablegenOffen: true };
+    const dialog = (rechnungId: string | null, rechnungStorniert = false) =>
+      render({ ...detail({}), zustand: "neu", inVorlage: false, rechnungId, rechnungStorniert } as unknown as Detail);
+    expect(dialog(null)).toContain("Rückgängig geht jederzeit.");
+    expect(dialog("rechnung-1", true)).toContain("Rückgängig geht jederzeit.");
+    expect(dialog("rechnung-1")).toContain("rückgängig geht es erst nach deren Storno.");
+    expect(dialog("rechnung-1")).not.toContain("jederzeit");
   });
 });

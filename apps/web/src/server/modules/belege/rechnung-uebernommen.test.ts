@@ -230,8 +230,21 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
     const { id: invoiceId } = await uebernehmen("gutschrift", storniert.postfach, { bytes, number: "PG-815" });
     await rechnungen.cancelInvoice(actor, invoiceId, "2026-09-20");
     await belege.ablegenZuruecknehmen(actor, storniert.id);
-    await expect(belege.einliefernGutschrift(actor, storniert.id)).rejects.toThrow(/ist storniert/);
+    await expect(belege.einliefernGutschrift(actor, storniert.id)).rejects.toThrow(/ist storniert.*nur mit einer anderen Nummer/);
     expect(await stand(storniert.id)).toEqual(OFFEN);
+  });
+
+  it("führt „Als Gutschrift übernehmen“ nach Storno und neuer Übernahme zur geltenden Rechnung", async () => {
+    await firma();
+    const { row } = await belege.einliefernAusgang("api:test:Webshop", { bytes: pdf, filename: "SHOP-2041.pdf" }, { tokenName: "Webshop", angaben: null });
+    const { id: vertippt } = await uebernehmen("gutschrift", row.id, { number: "SHOP-2014" });
+    await rechnungen.cancelInvoice(actor, vertippt, "2026-09-20");
+    const { id: richtig } = await uebernehmen("gutschrift");
+    // Dieselbe Datei kommt danach noch als Beleg herein
+    const id = await beleg();
+    await sql`update documents set extraction = '{"gutschrift": {"stufe": "sicher"}}'::jsonb where id = ${id}`;
+    expect(await belege.einliefernGutschrift(actor, id)).toEqual({ schonUebernommen: true, invoiceId: richtig });
+    expect(await stand(id)).toEqual({ status: "neu", abgelegt: true, grund: "gutschrift" });
   });
 
   it("verklemmt sich nicht mit „Mit KI auslesen“ für mehrere Belege", async () => {

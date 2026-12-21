@@ -10,7 +10,7 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
-import { alsRechnungUebernommen, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
+import { ablegenRuecknehmbar, alsRechnungUebernommen, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime, mitPunkt } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
@@ -170,7 +170,9 @@ export function DocumentForm({
       >
         <p>
           Der Beleg wird als „kein Buchungsbeleg“ abgelegt. Er bleibt im Archiv und als Anlage erhalten, wird aber weder gebucht noch als Ausgabe gezählt.
-          Rückgängig geht jederzeit.
+          {ablegenRuecknehmbar(data)
+            ? "Rückgängig geht jederzeit."
+            : "Dieselbe Datei ist als Ausgangsrechnung gebucht; rückgängig geht es erst nach deren Storno."}
         </p>
         <Field label="Grund (optional)">
           {(control) => (
