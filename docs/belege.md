@@ -521,7 +521,7 @@ Beispiel: Softwarelizenz über 100,00 € netto zu 19 %, über das Geschäftskon
 
 Bei privater Zahlung steht statt Verbindlichkeiten das Konto Privateinlagen (SKR03 1890, SKR04 2180) im Haben. Vorsteuer zu 7 % geht auf 1571 bzw. 1401. Bei Gutschriften tauschen Soll und Haben die Seiten. Die Zahlung selbst buchst du im [Bankabgleich](bank.md): Verbindlichkeiten an Bank.
 
-Ein späteres **Bezahlt am** bei „Privat bezahlt (Privateinlage)“ bucht den Beleg am Belegdatum gegen Verbindlichkeiten und die Zahlung an ihrem Tag; die Vorsteuer bleibt beim Belegdatum ([Belege bezahlen](belege-bezahlen.md#bezahlung)).
+Ein späteres **Bezahlt am** bei „Privat bezahlt (Privateinlage)“ bucht den Beleg am Belegdatum gegen Verbindlichkeiten und die Zahlung an ihrem Tag ([Belege bezahlen](belege-bezahlen.md#bezahlung)).
 
 Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin; abgelegte und in eine Vorlage übernommene Belege (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
 

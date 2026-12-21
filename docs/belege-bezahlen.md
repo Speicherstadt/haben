@@ -30,7 +30,7 @@ In der GbR fragt **Buchen** bei einem privat bezahlten Beleg und bei einem mit [
 
 Bei **Privat bezahlt (Privateinlage)** steht darunter das optionale Feld **Bezahlt am**, vorbelegt mit dem Belegdatum und nicht davor. Leer oder das Belegdatum bucht wie bisher. Ein abweichender Tag bucht den Beleg am Belegdatum gegen Verbindlichkeiten und die Zahlung „Verbindlichkeiten an Privateinlage“ an diesem Tag: In der EÜR zählt die Ausgabe im Jahr der Zahlung (§ 11 Abs. 2 Satz 1 EStG).
 
-Die Vorsteuer bleibt beim Belegdatum (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), Kz 66 ändert sich nicht. Das Feld gibt es nur bei dieser Zahlungsart; Pauschalen, Fahrten und Sacheinlagen haben keine Belegzahlung.
+Die Vorsteuer zählt sonst im Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG); liegt die Leistung danach oder greift § 13b, steht sie unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Das Feld gibt es nur bei dieser Zahlungsart; Pauschalen, Fahrten und Sacheinlagen haben keine Belegzahlung.
 
 Unter **Zahlungen** stehen an einem gebuchten, nicht stornierten Beleg, der über das Geschäftskonto oder bar bezahlt wird, seine Zahlungen mit Datum und Betrag, jede einzeln, auch Teilzahlungen und mehrere Umsätze zu einem Beleg:
 
