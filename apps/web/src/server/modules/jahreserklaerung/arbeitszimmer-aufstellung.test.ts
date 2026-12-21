@@ -519,4 +519,25 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen (ohne Jahrespauschale): 333,40 €");
     expect(blatt).not.toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 963,40 €");
   });
+
+  it("faltet für 2023 die verbleibende Tagespauschale in die E6003101-Zeile wie die Anlage EÜR (#3624)", async () => {
+    // 2023 hatte die Tagespauschale noch kein eigenes Feld; das XML trägt sie mit dem Arbeitszimmer in E6003101. Ein
+    // Arbeitszimmer-Beleg sperrt die Tagespauschale nicht (Nr. 6c Satz 3 gilt nur „soweit“, ein Beleg trägt keinen
+    // Zeitraum), deshalb bleibt der Ausschluss 0 und die zehn Homeoffice-Tage im März stehen ganz.
+    await arbeitszimmerBeleg("2023-02-10", 33_340, "privat");
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2023-03", tage: 10 }, TODAY);
+    const euer = await annual.euerYear(2023);
+    expect(euer.figures.arbeitszimmer).toBe(33_340);
+    expect(euer.figures.tagespauschale).toBe(6_000);
+    expect(euer.tagespauschaleAusschluss).toEqual({ betrag: 0, monate: [] });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2023))!;
+    expect(a.e6003101).toBe(39_340);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 333,40\u00a0€, die Zeile E6003101 ohne Jahrespauschale 393,40\u00a0€. " +
+        "Darin steckt die verbleibende Tagespauschale von 60,00\u00a0€: Für 2023 führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab.",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2023, "2023-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 393,40 €");
+  });
 });

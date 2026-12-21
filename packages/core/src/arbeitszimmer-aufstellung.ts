@@ -33,9 +33,10 @@ import {
  * Belegverzeichnis und Umfang; danach je ein Halbjahr (Januar bis Juni, Juli bis Dezember) mit Monatssummen. Die Spalten je
  * Zeile sind Betr. netto, USt betr., Betr. brutto, Privat brutto und Gesamt; `betrieblich` bleibt der Betrag der Zeile,
  * dessen Summe die tatsächlichen Aufwendungen ergibt und ohne EÜR-Figur den Wert von `e6003101` bildet. `e6003101`
- * trägt die tatsächlichen Aufwendungen aus E6003101 laut Anlage EÜR (ohne Jahrespauschale) für die Zeile unter der
- * Jahresübersicht; sie kann bei einer Ratenzahlung über die Jahresgrenze um einen Cent von der Summe `betrieblich`
- * abweichen (#3624). Bezugsbasis der Zeilen ist das wirksame Zahlungsdatum
+ * trägt die Zeile E6003101 der Anlage EÜR (ohne Jahrespauschale) für die Zeile unter der Jahresübersicht: ab 2024 die
+ * tatsächlichen Aufwendungen, für 2023 samt der verbleibenden Tagespauschale, die dort mitgezählt wird; bei einer
+ * Ratenzahlung über die Jahresgrenze kann sie um einen Cent von der Summe `betrieblich` abweichen (#3624). Bezugsbasis
+ * der Zeilen ist das wirksame Zahlungsdatum
  * (§ 11 Abs. 2 EStG); Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“ und zählen in keine Summe.
  */
 
@@ -286,8 +287,8 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
   const flaechen = flaechenAus(imJahrSortiert);
   const zeilenOhneFlaeche = imJahrSortiert.filter((z) => z.flaeche === null).length;
   const jahresuebersicht = uebersichtAus(imJahrSortiert);
-  // #3624: Die Zeile unter der Jahresübersicht nennt die tatsächlichen Aufwendungen aus E6003101 laut Anlage EÜR
-  // (ohne Jahrespauschale); ohne EÜR-Figur gilt die Summe von `betrieblich` der Zeilen des Jahres
+  // #3624: Die Zeile unter der Jahresübersicht nennt die Zeile E6003101 der Anlage EÜR (ohne Jahrespauschale; der Server
+  // reicht `euerFigurenFuerXml` durch, für 2023 samt verbleibender Tagespauschale); ohne EÜR-Figur die Summe `betrieblich`
   const tatsaechlichSumme = imJahrSortiert.reduce((summe, z) => summe + z.betrieblich, 0);
   const e6003101 = eingabe.euerArbeitszimmer === undefined ? tatsaechlichSumme : eingabe.euerArbeitszimmer - (eingabe.euerJahrespauschale ?? 0);
   const gebuchtePauschale = pauschale && pauschale.betrag > 0 ? pauschale : null;

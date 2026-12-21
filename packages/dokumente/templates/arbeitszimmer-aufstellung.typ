@@ -111,7 +111,7 @@
   )
 ]
 
-// E6003101-Zeile (#3624): die tatsächlichen Aufwendungen aus E6003101 laut Anlage EÜR (ohne Jahrespauschale)
+// E6003101-Zeile (#3624): die Zeile E6003101 der Anlage EÜR (ohne Jahrespauschale; 2023 samt der verbleibenden Tagespauschale)
 #if d.e6003101Zeile != "" [
   #v(2mm)
   #semibold(text(size: 9.5pt, d.e6003101Zeile))

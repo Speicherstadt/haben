@@ -78,8 +78,9 @@ function ustHinweisText(a: ArbeitszimmerAufstellung): string {
 }
 
 /**
- * Die Zeile unter der Jahresübersicht (#3624): die tatsächlichen Aufwendungen, die die Anlage EÜR in Kennzahl E6003101
- * führt (`ArbeitszimmerAufstellung.e6003101`, die EÜR-Figur ohne die Jahrespauschale). Sie kann bei einer Ratenzahlung
+ * Die Zeile unter der Jahresübersicht (#3624): der Betrag, den die Anlage EÜR in Kennzahl E6003101 führt
+ * (`ArbeitszimmerAufstellung.e6003101`, ohne die Jahrespauschale): ab 2024 die tatsächlichen Aufwendungen, für 2023 samt
+ * der verbleibenden Tagespauschale, die dort kein eigenes Feld hatte. Sie kann bei einer Ratenzahlung
  * über die Jahresgrenze um einen Cent von der Summe `betrieblich` der Zeilen abweichen; der Abgleich-Hinweis nennt
  * beide. Ist zusätzlich die Jahrespauschale gebucht (gesperrter Fehlerfall), trägt die Zeile nur die tatsächlichen
  * Aufwendungen und sagt das mit „ohne Jahrespauschale“; die Pauschale steht in ihrem eigenen Block. Ohne Vorsteuerabzug
