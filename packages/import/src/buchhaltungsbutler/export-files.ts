@@ -108,17 +108,19 @@ function isBediManifest(filename: string, content: Uint8Array): boolean {
  */
 function readBediManifest(content: Uint8Array): Map<string, string[]> {
   const xml = new TextDecoder().decode(content);
-  const result = new Map<string, string[]>();
-  for (const [, attributes, body] of xml.matchAll(/<document\b([^>]*)>([\s\S]*?)<\/document>/g)) {
-    const guid = attribute(attributes!, "guid")?.toLowerCase();
-    if (!guid) continue;
-    const names = [...body!.matchAll(/<extension\b([^>]*)\/?>/g)].flatMap(([, a]) => attribute(a!, "name") ?? []);
-    result.set(
-      guid,
-      names.map((name) => name.normalize("NFC")),
-    );
-  }
-  return result;
+  // Je Abschnitt bis „</document>“ das letzte öffnende Tag. Tags nur bis zum nächsten „<“: Ein offenes Tag ließ den Ausdruck
+  // sonst jedes Mal den Rest der Datei durchsuchen, und eine kleine präparierte document.xml hielt den Server minutenlang auf.
+  const entries = xml
+    .split("</document>")
+    .slice(0, -1)
+    .flatMap((chunk) => {
+      const open = [...chunk.matchAll(/<document\b([^<>]*)>/g)].at(-1);
+      const guid = open && attribute(open[1]!, "guid")?.toLowerCase();
+      if (!guid) return [];
+      const names = [...chunk.slice(open.index + open[0].length).matchAll(/<extension\b([^<>]*)>/g)].flatMap(([, a]) => attribute(a!, "name") ?? []);
+      return [[guid, names.map((name) => name.normalize("NFC"))] as const];
+    });
+  return new Map(entries);
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -128,7 +130,9 @@ function attribute(attributes: string, name: string): string | null {
   if (!value) return null;
   return (value[1] ?? value[2]!).replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (entity, code: string) => {
     if (code[0] !== "#") return ENTITIES[code] ?? entity;
-    return String.fromCodePoint(code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : Number(code.slice(1)));
+    const point = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+    // Außerhalb von Unicode bleibt die Referenz stehen; die Datei findet sich dann nicht
+    return point <= 0x10ffff ? String.fromCodePoint(point) : entity;
   });
 }
 
