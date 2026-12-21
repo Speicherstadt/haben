@@ -1,5 +1,5 @@
 {
-  "id": "28713fdb-52ad-4935-860d-cf6a23513291",
+  "id": "91eaf640-8b7f-460e-b1f0-027653c7e866",
   "prevId": "37dee13f-f195-468e-86a5-430b1171f183",
   "version": "7",
   "dialect": "postgresql",
@@ -3082,13 +3082,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "auto_allocation_enabled": {
-          "name": "auto_allocation_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3152,10 +3145,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "bank_accounts_auto_allocation": {
-          "name": "bank_accounts_auto_allocation",
-          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
-        },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
           "value": "\"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'zahlungsdienstleister')"
@@ -14352,6 +14341,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "factoring": {
+          "name": "factoring",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "recurring_id": {
           "name": "recurring_id",
           "type": "uuid",
@@ -14869,6 +14864,10 @@
         "invoices_bankverbindung_entwurf": {
           "name": "invoices_bankverbindung_entwurf",
           "value": "\"invoices\".\"status\" = 'draft' or \"invoices\".\"bankverbindung_id\" is null"
+        },
+        "invoices_factoring_ueberweisung": {
+          "name": "invoices_factoring_ueberweisung",
+          "value": "\"invoices\".\"factoring\" is null or (\"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"payment_method\" = 'ueberweisung')"
         },
         "invoices_paid_payment": {
           "name": "invoices_paid_payment",

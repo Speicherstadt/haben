@@ -6,7 +6,7 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
   let api: typeof import("./index.ts");
-  let schemas: typeof import("./schemas.ts");
+  let schemas: typeof import("./schemas.ts") & typeof import("./contacts-schemas.ts");
   let mcp: typeof import("../mcp/index.ts");
   let mcpServer: typeof import("../mcp/server.ts");
   let rechnungen: typeof import("../rechnungen/index.ts");
@@ -20,7 +20,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
     sql = await setupTestDb();
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber')`;
     api = await import("./index.ts");
-    schemas = await import("./schemas.ts");
+    schemas = { ...(await import("./schemas.ts")), ...(await import("./contacts-schemas.ts")) };
     mcp = await import("../mcp/index.ts");
     mcpServer = await import("../mcp/server.ts");
     rechnungen = await import("../rechnungen/index.ts");
@@ -898,6 +898,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/angebote/{id}",
         "/angebote/{id}/pdf",
         "/angebote/{id}/rechnung",
+        "/anlagen",
+        "/anlagen/{id}",
         "/artikel",
         "/artikel/{id}",
         "/auftragsbestaetigungen",
@@ -910,11 +912,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/belege/{id}",
         "/kontakte",
         "/kontakte/{id}",
+        "/kontakte/{id}/mandate",
         "/leistungen",
         "/leistungen/{id}",
         "/lieferscheine",
         "/lieferscheine/{id}",
         "/lieferscheine/{id}/pdf",
+        "/mandate/{id}",
+        "/mandate/{id}/widerruf",
         "/offene-posten",
         "/rechnungen",
         "/rechnungen/extern",
@@ -940,6 +945,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(doc.paths["/rechnungen/{id}/festschreiben"]!.post!.security).toEqual([{ token: ["rechnungen:festschreiben"] }]);
       expect(doc.paths["/rechnungen/extern"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
       expect(doc.paths["/uebersicht"]!.get!.security).toEqual([{ token: ["uebersicht:lesen"] }]);
+      expect(doc.paths["/anlagen/{id}"]!.get!.security).toEqual([{ token: ["anlagen:lesen"] }]);
     });
   });
 });

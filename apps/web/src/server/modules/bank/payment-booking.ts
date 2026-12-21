@@ -117,6 +117,7 @@ export async function lockTransaction(tx: Tx, id: string) {
       ledgerIndex: schema.bankAccounts.ledgerIndex,
       bankLedgerIndex: schema.bankAccounts.bankLedgerIndex,
       purpose: schema.bankAccounts.purpose,
+      standardKost1Id: vorgabe1.id,
       standardKost1: vorgabe1.code,
       standardKost2: vorgabe2.code,
       open: openAmountSql.mapWith(Number),

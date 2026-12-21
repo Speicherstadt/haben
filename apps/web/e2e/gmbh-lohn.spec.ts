@@ -66,6 +66,15 @@ test("Sphären an KOST1 erfassen, auswerten und wieder ausschalten (#497)", asyn
   await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
   await expect(karte.getByText("KOST1 · 9")).toBeVisible();
 
+  // Die Auswahllisten nennen die Sphäre unter dem Namen (#3325), das geschlossene Feld nicht
+  await go("/anlagen/neu");
+  const kost1 = page.getByRole("combobox", { name: "Kostenstelle", exact: true });
+  await kost1.click();
+  const eintrag = page.getByRole("option", { name: "KULTUR Kulturverein", exact: true });
+  await expect(eintrag).toHaveAccessibleDescription("Ideeller Bereich");
+  await eintrag.click();
+  await expect(kost1).toHaveText("KULTUR Kulturverein");
+
   await go("/auswertungen");
   await page.getByRole("link", { name: "Sphären", exact: true }).click();
   await page.getByRole("link", { name: "Ideeller Bereich", exact: true }).click();
