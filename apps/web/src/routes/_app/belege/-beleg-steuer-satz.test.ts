@@ -241,9 +241,12 @@ describe("Zusatz „gerechnet …“ unter der USt-Summe (#3512)", () => {
     expect(summen(zwoelfAbschlaege, { 1900: "300,00" }, { reverseCharge: "eu" }).zelle("19")).toBe("229,55 €");
   });
 
-  it("eine von Haben festgehaltene Steuer ist nicht vom Beleg: kein Zusatz, eingetippt steht er", () => {
-    expect(summen(zwoelfAbschlaege, { 1900: "300,00" }, { gehalten: [1900] }).zelle("19")).toBe("300,00 €");
-    expect(summen(zwoelfAbschlaege, { 1900: "300,00" }).zelle("19")).toMatch(/^300,00 €\s+gerechnet 229,55 €$/);
+  it("eine von Haben festgehaltene Steuer: Rundung ohne Zusatz, weit neben dem Satz mit, auch wenn der Hinweis schweigt", () => {
+    expect(summen(zwoelfAbschlaege, { 1900: "229,56" }, { gehalten: [1900] }).zelle("19")).toBe("229,56 €");
+    // „laut Beleg“ geleert und auf Netto umgeschaltet: Haben hält die 9,76 € fest, aus −188,61 € netto wären es −35,84 €
+    const daneben = summen(gleiche(1, 1900, "-188,61", -18_861), { 1900: "9,76" }, { gehalten: [1900] });
+    expect(daneben).toMatchObject({ hinweis: false });
+    expect(daneben.zelle("19")).toMatch(/^9,76 €\s+gerechnet -35,84 €$/);
   });
 
   it("gebucht gilt die gebuchte Steuer, auch weit neben dem Satz ohne Zusatz", () => {
