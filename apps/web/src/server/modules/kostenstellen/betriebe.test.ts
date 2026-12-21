@@ -109,13 +109,13 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
       einkunftsart: "selbstaendig",
       steuernummer: " 198/113/10010 ",
       bundesland: "BY",
-      wIdnr: " de123456789-00002 ",
+      wIdnr: " de123456788-00002 ",
     });
     const lese = async () => (await m.listBetriebe()).find((b) => b.id === lehre);
-    expect(await lese()).toMatchObject({ steuernummer: "198/113/10010", bundesland: "BY", wIdnr: "DE123456789-00002" });
+    expect(await lese()).toMatchObject({ steuernummer: "198/113/10010", bundesland: "BY", wIdnr: "DE123456788-00002" });
     // Ohne Angabe bleibt alles, wie es war
     await m.updateBetrieb(actor, lehre, { name: "Lehre", einkunftsart: "selbstaendig" });
-    expect(await lese()).toMatchObject({ steuernummer: "198/113/10010", bundesland: "BY", wIdnr: "DE123456789-00002" });
+    expect(await lese()).toMatchObject({ steuernummer: "198/113/10010", bundesland: "BY", wIdnr: "DE123456788-00002" });
     await m.updateBetrieb(actor, lehre, { name: "Lehre", einkunftsart: "selbstaendig", steuernummer: "198/113/10010", bundesland: "BY", wIdnr: null });
     expect(await lese()).toMatchObject({ steuernummer: "198/113/10010", bundesland: "BY", wIdnr: null });
     // Leere Steuernummer: die der Firma gilt wieder, das Bundesland entfällt mit ihr
@@ -129,7 +129,7 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     await expect(m.createBetrieb(actor, { ...eingabe, steuernummer: "198/113/10010" })).rejects.toMatchObject({ felder: ["bundesland"] });
     await expect(m.createBetrieb(actor, { ...eingabe, steuernummer: "198/113/10011", bundesland: "BY" })).rejects.toMatchObject({ felder: ["steuernummer"] });
     await expect(m.createBetrieb(actor, { ...eingabe, steuernummer: "12", bundesland: "BY" })).rejects.toThrow(/Steuernummer/);
-    for (const wIdnr of ["DE123456789-00000", "DE123456789", "123456789-00001"]) {
+    for (const wIdnr of ["DE123456788-00000", "DE123456789", "123456789-00001"]) {
       await expect(m.createBetrieb(actor, { ...eingabe, wIdnr })).rejects.toMatchObject({ felder: ["wIdnr"] });
     }
     expect(await m.listBetriebe()).toHaveLength(1);

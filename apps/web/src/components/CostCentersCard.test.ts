@@ -162,14 +162,14 @@ describe("Betriebe an KOST1 (#484)", () => {
   });
 
   it("bietet Steuernummer, Bundesland und W-IdNr an und zeigt die gespeicherten Steuerdaten (#484)", () => {
-    const mitSteuer = { ...lehre, steuernummer: "198/113/10010", bundesland: "BY", wIdnr: "DE123456789-00001" } as const;
+    const mitSteuer = { ...lehre, steuernummer: "198/113/10010", bundesland: "BY", wIdnr: "DE123456788-00001" } as const;
     const karte = renderToStaticMarkup(
       createElement(BetriebeKarte, { betriebe: [pv, mitSteuer], aktiv: true, firmaOhneVorsteuerabzug: false, firmaBundesland: "BY" }),
     );
     expect(karte).toContain("Steuernummer</label>");
     expect(karte).toContain("W-IdNr</label>");
     expect(karte).toContain("Eigene Steuernummer 198/113/10010");
-    expect(karte).toContain("W-IdNr DE123456789-00001");
+    expect(karte).toContain("W-IdNr DE123456788-00001");
     expect(karte.match(/Eigene Steuernummer/g)).toHaveLength(1);
     const formular = renderToStaticMarkup(
       createElement(BetriebBearbeiten, {
@@ -183,7 +183,7 @@ describe("Betriebe an KOST1 (#484)", () => {
       }),
     );
     expect(formular).toContain('value="198/113/10010"');
-    expect(formular).toContain('value="DE123456789-00001"');
+    expect(formular).toContain('value="DE123456788-00001"');
   });
 
   it("nennt bei einer alten KOST1 ohne Betrieb „Ohne Betrieb“, bei KOST2 nichts", () => {

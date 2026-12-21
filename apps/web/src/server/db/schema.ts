@@ -1602,7 +1602,7 @@ export const betriebe = pgTable(
     /** Eigene Steuernummer des Betriebs im Landesformat wie bei der Firma, mit ihrem Bundesland; null: die der Firma (Vorsatz der Anlage EÜR) */
     steuernummer: text("steuernummer"),
     bundesland: bundeslandEnum("bundesland"),
-    /** Wirtschafts-Identifikationsnummer mit Unterscheidungsmerkmal (`DE123456789-00001`), wenn sie bekannt ist */
+    /** Wirtschafts-Identifikationsnummer mit Unterscheidungsmerkmal (`DE123456788-00001`), wenn sie bekannt ist */
     wIdnr: text("w_idnr"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

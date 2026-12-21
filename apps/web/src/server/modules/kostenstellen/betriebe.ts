@@ -1,4 +1,4 @@
-import { betriebeAktiv, ersterBetriebName, erkenneSteuernummer, isEinzelunternehmen, W_IDNR_MUSTER, type Bundesland, type Einkunftsart } from "@haben/core";
+import { betriebeAktiv, ersterBetriebName, erkenneSteuernummer, isEinzelunternehmen, wIdnrProblem, type Bundesland, type Einkunftsart } from "@haben/core";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -77,9 +77,8 @@ function steuerdaten(eingabe: Steuerdaten, aktuell: Pick<Betrieb, "steuernummer"
     if (erkannt.fehler !== undefined) throw new BetriebError(`Steuernummer: ${erkannt.fehler}`, { felder: ["steuernummer"] });
   }
   const wIdnr = eingabe.wIdnr === undefined ? (aktuell?.wIdnr ?? null) : eingabe.wIdnr?.trim().toUpperCase() || null;
-  if (wIdnr !== null && !W_IDNR_MUSTER.test(wIdnr)) {
-    throw new BetriebError("Die W-IdNr hat die Form DE123456789-00001 (Unterscheidungsmerkmal ab 00001).", { felder: ["wIdnr"] });
-  }
+  const wIdnrFehler = wIdnr === null ? null : wIdnrProblem(wIdnr);
+  if (wIdnrFehler) throw new BetriebError(wIdnrFehler, { felder: ["wIdnr"] });
   return { steuernummer: nummer, bundesland: land, wIdnr };
 }
 

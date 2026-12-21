@@ -124,7 +124,7 @@ export function BetriebSteuerdaten({
       <Field
         label={`W-IdNr${von}`}
         error={fehler.wIdnr}
-        hint="Wirtschafts-Identifikationsnummer mit Unterscheidungsmerkmal, etwa DE123456789-00001; nur, wenn sie bekannt ist."
+        hint="Wirtschafts-Identifikationsnummer mit Unterscheidungsmerkmal, etwa DE123456788-00001; nur, wenn sie bekannt ist."
         announceError
       >
         {(control) => (

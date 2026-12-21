@@ -7,6 +7,8 @@ import {
   SteuernummerError,
   toElsterSteuernummer,
   W_IDNR_MUSTER,
+  wIdnrPruefzifferStimmt,
+  wIdnrProblem,
 } from "./steuernummer.ts";
 
 /** ELSTER, „Prüfung der Steuer- und Steueridentifikationsnummer“, Tabelle 4-1: Bescheid- und ELSTER-Format je Land */
@@ -152,7 +154,7 @@ describe("toElsterSteuernummer", () => {
 
 describe("W-IdNr mit Unterscheidungsmerkmal (E6000404, Schema E77)", () => {
   it("nimmt DE, neun Ziffern, Bindestrich und ein Merkmal ab 00001 an", () => {
-    for (const ok of ["DE123456789-00001", "DE000000000-99999"]) expect(W_IDNR_MUSTER.test(ok)).toBe(true);
+    for (const ok of ["DE123456788-00001", "DE000000011-99999"]) expect(W_IDNR_MUSTER.test(ok)).toBe(true);
     for (const falsch of [
       "DE123456789-00000",
       "de123456789-00001",
@@ -164,5 +166,14 @@ describe("W-IdNr mit Unterscheidungsmerkmal (E6000404, Schema E77)", () => {
     ]) {
       expect(W_IDNR_MUSTER.test(falsch)).toBe(false);
     }
+  });
+
+  it("prüft die neunte Ziffer nach ISO 7064 Mod 11,10 (Werte von ERiC 45.2.6.0 angenommen)", () => {
+    for (const ok of ["DE123456788", "DE000000011", "DE987654328", "DE246801352", "DE555555551", "DE100000008"])
+      expect(wIdnrPruefzifferStimmt(`${ok}-00001`)).toBe(true);
+    for (const falsch of ["DE123456789", "DE000000010", "DE987654321"]) expect(wIdnrPruefzifferStimmt(`${falsch}-00001`)).toBe(false);
+    expect(wIdnrProblem("DE123456788-00001")).toBeNull();
+    expect(wIdnrProblem("DE123456789-00001")).toMatch(/Prüfziffer/);
+    expect(wIdnrProblem("DE123456788-00000")).toMatch(/Form/);
   });
 });

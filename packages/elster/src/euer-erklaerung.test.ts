@@ -508,22 +508,34 @@ describe("Anlage EÜR je Betrieb: Art des Betriebs, Leitsteuernummer und W-IdNr 
   });
 
   it("schreibt Wirtschafts-Identifikationsnummer und Leitsteuernummer in der Reihenfolge des Schemas zwischen Name und Art des Betriebs", () => {
-    const betrieb = { ...photovoltaik, wIdnr: "DE123456789-00002", leitsteuernummer13: "2893081508152" };
+    const betrieb = { ...photovoltaik, wIdnr: "DE123456788-00002", leitsteuernummer13: "2893081508152" };
     const xml = buildEuerXml({ ...base, steuernummer13: "9198011310010", bundesland: "BY", allgemein: betrieb, figures, anlagen: [] });
     expect(checkXml(xml)).toBeUndefined();
     expect(tag(xml, "StNr")).toBe("9198011310010");
-    expect(tag(xml, "E6000404")).toBe("DE123456789-00002");
+    expect(tag(xml, "E6000404")).toBe("DE123456788-00002");
     expect(tag(xml, "E6000026")).toBe("2893081508152");
     const [name, wIdnr, leit, art] = order(xml, ["E6000016", "E6000404", "E6000026", "E6000017"]);
     expect([name, wIdnr, leit, art]).toEqual([...[name, wIdnr, leit, art]].sort((x, y) => x! - y!));
     expect(name).toBeGreaterThan(-1);
     // Jede Angabe für sich
-    expect(buildEuerXml({ ...base, allgemein: { ...photovoltaik, wIdnr: "DE123456789-00002" }, figures, anlagen: [] })).not.toContain("E6000026");
+    expect(buildEuerXml({ ...base, allgemein: { ...photovoltaik, wIdnr: "DE123456788-00002" }, figures, anlagen: [] })).not.toContain("E6000026");
     expect(buildEuerXml({ ...base, allgemein: { ...photovoltaik, leitsteuernummer13: "2893081508152" }, figures, anlagen: [] })).not.toContain("E6000404");
   });
 
+  it("lässt W-IdNr und Leitsteuernummer vor 2025 weg: das Schema E77 dieser Jahre kennt die Felder nicht", () => {
+    const xml = buildEuerXml({
+      ...base,
+      year: 2024,
+      allgemein: { ...photovoltaik, wIdnr: "DE123456788-00002", leitsteuernummer13: "2893081508152" },
+      figures,
+      anlagen: [],
+    });
+    expect(xml).not.toContain("E6000404");
+    expect(xml).not.toContain("E6000026");
+  });
+
   it("lehnt eine W-IdNr ohne Muster und eine Leitsteuernummer ohne 13 Ziffern ab", () => {
-    for (const wIdnr of ["DE123456789-00000", "DE123456789", "de123456789-00001"]) {
+    for (const wIdnr of ["DE123456788-00000", "DE123456789", "de123456788-00001"]) {
       expect(() => buildEuerXml({ ...base, allgemein: { ...beratung, wIdnr }, figures, anlagen: [] })).toThrow(ElsterEingabeError);
     }
     expect(() => buildEuerXml({ ...base, allgemein: { ...beratung, leitsteuernummer13: "198/113/10010" }, figures, anlagen: [] })).toThrow(ElsterEingabeError);
