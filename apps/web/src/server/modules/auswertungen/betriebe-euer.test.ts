@@ -142,7 +142,13 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
   }
 
   /** Beleg mit Positionen (Kostenstelle, Netto zu 19 %), bar oder privat bezahlt bzw. offen für die Bank */
-  async function beleg(datum: string, positionen: [keyof typeof kost | null, number][], payment: "bank" | "privat" = "privat", category = "software") {
+  async function beleg(
+    datum: string,
+    positionen: [keyof typeof kost | null, number][],
+    payment: "bank" | "privat" = "privat",
+    category = "software",
+    asset: object | null = null,
+  ) {
     lauf++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, lauf % 256, Math.floor(lauf / 256), 77]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `b-${lauf}.jpg` });
@@ -161,6 +167,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
         note: "",
         amounts: [{ taxRate: 1900, net: netto, tax: Math.round(netto * 0.19) }],
         positions: positionen.map(([k, n]) => ({ category, taxRate: 1900, net: n, kost1Id: k ? kost[k] : null })),
+        asset,
       } as never),
     );
     await documents.bookDocument(actor, id);
@@ -389,6 +396,17 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect((await annual.euerYear(2025, betriebe.PV)).figures.einlagen).toBe(11_900);
     expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
   });
+
+  it.each(["SKR03", "SKR04"] as const)(
+    "Anlage Photovoltaik als Beleg (%s), privat bezahlt: die Einlage zählt bei Photovoltaik (Anlagekonto als übrige Zeile der Buchung)",
+    async (kr) => {
+      await reset(kr, "ist");
+      // Anlagenkonto (SKR03 0490, SKR04 0690) und Vorsteuer mit KOST1 Photovoltaik an Privateinlage ohne KOST1
+      await beleg("2025-05-10", [["PV", 300_000]], "privat", "anlage", { name: "Wechselrichter", kind: "sonstiges", method: "linear", usefulLifeMonths: 120 });
+      expect((await annual.euerYear(2025, betriebe.PV)).figures.einlagen).toBe(357_000);
+      expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
+    },
+  );
 
   it("Kfz mit KOST1 Photovoltaik: AfA und Privatnutzung stehen bei Photovoltaik, nicht beim Rückfall-Betrieb", async () => {
     await reset("SKR03", "ist");
