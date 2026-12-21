@@ -206,6 +206,7 @@ export { documentPaymentList, invoicePaymentList, type InvoicePayment } from "./
 export {
   adoptForeignInvoice,
   adoptForeignInvoiceFile,
+  type ForeignArt,
   foreignInvoiceProposal,
   foreignInvoiceSchema,
   type ForeignInvoiceInput,
@@ -221,7 +222,7 @@ export {
   versteuerungDerRechnung,
 } from "./fremdkorrektur-vor-start.ts";
 export { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
-export { looksLikePdf } from "./fremdsystem.ts";
+export { looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 export { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
 export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";

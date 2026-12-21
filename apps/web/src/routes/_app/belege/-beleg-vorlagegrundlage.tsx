@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { Icon } from "../../../components/Icon.tsx";
-import { ABLEGEN_GRUND, GUTSCHRIFT_GRUND, VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
+import { ABLEGEN_GRUND, ablegenRuecknehmbar, alsRechnungUebernommen, GUTSCHRIFT_GRUND, VORLAGE_HINWEIS } from "../../../lib/belegliste.ts";
 import { formatDate } from "../../../lib/format.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -16,7 +16,7 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 
 /** Freitext aus `abgelegt_grund` lesbar: fester Wert oder „kein_buchungsbeleg: Freitext“ */
 export function ablegenGrundText(grund: string | null): string {
-  if (!grund || grund === ABLEGEN_GRUND || grund === GUTSCHRIFT_GRUND) return "";
+  if (!grund || grund === ABLEGEN_GRUND || alsRechnungUebernommen(grund)) return "";
   if (grund.startsWith(`${ABLEGEN_GRUND}: `)) return grund.slice(ABLEGEN_GRUND.length + 2);
   return grund;
 }
@@ -51,6 +51,25 @@ function VorlageBanner({ vorlagen, hinweis }: { vorlagen: Detail["vorlagen"]; hi
   );
 }
 
+/** Was statt des Belegs gebucht ist, mit Weg zur Rechnung; nach deren Storno darf der Beleg wieder gebucht werden (#3543) */
+function UebernommeneRechnung({ data }: { data: Detail }) {
+  return (
+    <>
+      {data.rechnungStorniert
+        ? "Die Rechnung ist inzwischen storniert. Ist der Beleg doch eine Ausgabe, mach das Ablegen rückgängig."
+        : "Der Beleg bleibt als Original erhalten; gebucht ist die übernommene Ausgangsrechnung."}
+      {data.rechnungId && (
+        <>
+          {" "}
+          <Link to="/rechnungen/$id" params={{ id: data.rechnungId }}>
+            Zur Rechnung
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
 /** Hinweise über dem Formular: Kette zur Vorlage oder Ablage mit Rückgängig-Knopf */
 export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data: Detail; inhaber: boolean; busy: boolean; onRueckgaengig: () => void }) {
   const doc = data.document;
@@ -59,27 +78,25 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
   }
   const verweis = doc.recurringDocumentId === null && data.vorlagen.length > 0 ? <VorlageBanner vorlagen={data.vorlagen} hinweis={false} /> : null;
   if (data.zustand === "abgelegt") {
-    const gutschrift = doc.abgelegtGrund === GUTSCHRIFT_GRUND;
+    const uebernommen = alsRechnungUebernommen(doc.abgelegtGrund);
+    const titel = uebernommen
+      ? `Als ${doc.abgelegtGrund === GUTSCHRIFT_GRUND ? "Gutschrift" : "Ausgangsrechnung"} übernommen`
+      : "Abgelegt als kein Buchungsbeleg";
     const angaben = [ablegenGrundText(doc.abgelegtGrund), doc.abgelegtAm ? `am ${formatDate(doc.abgelegtAm)}` : ""].filter(Boolean).join(", ");
+    const rueckgaengig = inhaber && ablegenRuecknehmbar(doc.abgelegtGrund, data.rechnungStorniert);
     return (
       <>
-        <div className={`banner${gutschrift ? " banner-ok" : ""}`} role="status">
+        <div className={`banner${uebernommen && !data.rechnungStorniert ? " banner-ok" : ""}${rueckgaengig ? " banner-aktion" : ""}`} role="status">
           <Icon name="info" />
           <span>
-            {gutschrift ? "Als Gutschrift übernommen" : "Abgelegt als kein Buchungsbeleg"}
-            {angaben ? ` (${angaben})` : ""}.{" "}
-            {gutschrift
-              ? "Der Beleg bleibt als Original erhalten; gebucht ist die übernommene Ausgangsrechnung."
-              : "Der Beleg bleibt im Archiv und als Anlage erhalten."}
-            {inhaber && !gutschrift && (
-              <>
-                {" "}
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={onRueckgaengig}>
-                  Rückgängig
-                </button>
-              </>
-            )}
+            {titel}
+            {angaben ? ` (${angaben})` : ""}. {uebernommen ? <UebernommeneRechnung data={data} /> : "Der Beleg bleibt im Archiv und als Anlage erhalten."}
           </span>
+          {rueckgaengig && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={onRueckgaengig}>
+              Rückgängig
+            </button>
+          )}
         </div>
         {verweis}
       </>
@@ -95,12 +112,11 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
  * nicht.
  */
 export function OhnePositionen({ doc }: { doc: Detail["document"] }) {
+  const uebernommen = alsRechnungUebernommen(doc.abgelegtGrund);
   return (
-    <section className="card stack" aria-label={doc.abgelegtGrund === GUTSCHRIFT_GRUND ? "Übernommen" : "Abgelegt"}>
+    <section className="card stack" aria-label={uebernommen ? "Übernommen" : "Abgelegt"}>
       <p className="small muted" style={{ margin: 0 }}>
-        {doc.abgelegtGrund === GUTSCHRIFT_GRUND
-          ? "Keine Buchungspositionen: Gebucht ist die übernommene Ausgangsrechnung, nicht der Beleg."
-          : "Keine Buchungspositionen: Der Beleg wird nicht gebucht."}
+        {uebernommen ? "Keine Buchungspositionen: Der Beleg ist als Ausgangsrechnung übernommen." : "Keine Buchungspositionen: Der Beleg wird nicht gebucht."}
       </p>
     </section>
   );

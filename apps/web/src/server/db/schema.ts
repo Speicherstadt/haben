@@ -3300,8 +3300,9 @@ export const documents = pgTable(
     /** Grund, weshalb eine freigegebene automatische Buchung abgelehnt wurde. */
     wartendFehler: text("wartend_fehler"),
     /**
-     * Als „kein Buchungsbeleg“ abgelegt (#3298): gespeicherter Zustand „Abgelegt“, `status` bleibt `neu`. Der Grund steht
-     * in `abgelegt_grund` (fester Wert `kein_buchungsbeleg`, optional mit Freitext); Rückgängig leert beide Spalten.
+     * Abgelegt (#3298): `status` bleibt `neu`. Der Grund steht in `abgelegt_grund`: `kein_buchungsbeleg`, optional mit
+     * Freitext, oder `gutschrift` bzw. `ausgangsrechnung`, wenn dieselbe Datei als Ausgangsrechnung übernommen ist
+     * (#2584, #3543). Rückgängig leert beide Spalten.
      */
     abgelegtAm: timestamp("abgelegt_am", { withTimezone: true }),
     abgelegtGrund: text("abgelegt_grund"),
