@@ -400,6 +400,14 @@ Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphä
 
 Wählst du **Gesamtes Jahr**, zeigt der Bericht einen Hinweis, wenn der Saldo des Sammelpostens von null abweicht. Über **Buchungen des Sammelpostens ansehen** prüfst du, welche Kosten du zum Jahresende noch auf die Sphären verteilen musst. Haben bucht nichts automatisch um und sperrt den Abschluss nicht.
 
+#### Kosten des Sammelpostens umlegen
+
+Öffne im Jahresbericht den **Sammelposten**. Als Inhaber kannst du unter **Kosten umlegen** die Aufwandszeilen der aktuellen Seite auswählen, die du nach demselben Schlüssel verteilen möchtest. Gib je Zielkostenstelle den Anteil in Prozent ein. Bei 200 € Verwaltungskosten ergeben 70 % für den ideellen Bereich und 30 % für den Zweckbetrieb 140 € und 60 €.
+
+Mit **Umlage prüfen** siehst du die Verteilung und das Buchungsdatum. Erst **Umlage buchen** schreibt je ausgewählter Zeile eine Umbuchung fest, im laufenden Wirtschaftsjahr zum heutigen Tag, sonst zum letzten Tag des offenen Wirtschaftsjahrs. Sachkonto, KOST2 und Gesamtergebnis bleiben gleich.
+
+Im Journal kannst du die Umlage stornieren und die Kosten danach erneut verteilen. Wenn du den ursprünglichen Beleg stornierst, storniere auch die Umlage. Im DATEV-Export läuft die Umbuchung über das Verrechnungskonto, damit jede Kostenstelle ihren eigenen Buchungssatz erhält.
+
 ### Mehrere Betriebe
 
 Ein Einzelunternehmen oder ein e.K. mit mehreren Betrieben, etwa einer Photovoltaikanlage und einer Lehrtätigkeit, kann unter **Einstellungen › Eigene Konten › Betriebe** **Mehrere Betriebe erfassen** einschalten. GbR, GmbH und UG gibt es dafür nicht: Mehrere gewerbliche Betriebe kann nach [BFH X R 8/23, Rz. 19](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137) nur eine natürliche Person unterhalten.
