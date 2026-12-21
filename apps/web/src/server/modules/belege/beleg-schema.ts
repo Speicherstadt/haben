@@ -43,7 +43,8 @@ const documentFields = z.object({
   payment: z.enum(["bank", "privat", "kasse"]),
   /**
    * „Bezahlt am“ bei „Privat bezahlt (Privateinlage)“ (#3625): der Tag des Abflusses (§ 11 Abs. 2 Satz 1 EStG), nicht
-   * vor dem Belegdatum; null = Belegdatum wie bisher. Die Vorsteuer bleibt beim Belegdatum.
+   * vor dem Belegdatum; null = Belegdatum wie bisher. Die Vorsteuer zählt im Monat des Belegdatums, soweit die Leistung
+   * bis dahin ausgeführt ist.
    */
   paidAt: isoDate.nullable().default(null),
   note: z.string().max(2000),

@@ -35,7 +35,7 @@ export function Bezahlung({ f, data }: { f: DocumentFormState; data: Detail }) {
         <Field
           label="Bezahlt am"
           error={f.error("paidAt")}
-          hint="Leer oder das Belegdatum: wie bisher. Ein späterer Tag bucht den Beleg am Belegdatum und die Zahlung an diesem Tag; die Vorsteuer bleibt beim Belegdatum."
+          hint="Leer oder das Belegdatum: wie bisher. Ein späterer Tag bucht den Beleg am Belegdatum und die Zahlung an diesem Tag; die Vorsteuer zählt im Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist."
         >
           {(control) => <DatumFeld {...control} value={f.paidAt} min={f.documentDate || undefined} onChange={touch(f.setPaidAt)} disabled={f.fieldsDisabled} />}
         </Field>
