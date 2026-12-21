@@ -101,7 +101,8 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
           taxCode: z.satz ? steuerschluessel(z.satz, fall) : null,
         })),
       evidence: {
-        datev: { zeile: b.row, buSchluessel: b.buKey, belegfeld1: b.voucherField1, belegfeld2: b.voucherField2, beleglink: b.documentLink },
+        // Ohne Zeile: Ein neuer Export mit einer Buchung davor ließe die Buchung sonst als verändert gelten
+        datev: { buSchluessel: b.buKey, belegfeld1: b.voucherField1, belegfeld2: b.voucherField2, beleglink: b.documentLink },
         beleginfo: datevInfo(b.raw),
       },
     });
