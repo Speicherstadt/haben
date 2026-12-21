@@ -8,7 +8,7 @@ import {
   letterheadDesignInputSchema,
   STANDARD_LAYOUT_ID,
 } from "@haben/core";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type Tx } from "../../db/index.ts";
 import { geprueft, mitBezeichnung } from "../../errors.ts";
@@ -97,7 +97,10 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
   return ids;
 }
 
-/** Ein Profil mit seinen Layouts: das Standardprofil ersetzt das dieser Instanz, ein weiteres kommt mit seiner Id dazu */
+/**
+ * Ein Profil mit seinen Layouts: das Standardprofil ersetzt das dieser Instanz, ein weiteres das gleichen Namens (wie die
+ * übrige Gestaltung); sonst kommt es mit seiner Id dazu
+ */
 async function profilUebernehmen(tx: Tx, profil: z.infer<typeof profilSchema>, arten: ReadonlyMap<string, LayoutArt>): Promise<string> {
   const settings = einstellungen(profil, arten);
   const name = profil.name || "Standard";
@@ -105,6 +108,15 @@ async function profilUebernehmen(tx: Tx, profil: z.infer<typeof profilSchema>, a
   if (await bankverbindungProblem(tx, kontakt.bankverbindungId)) throw new UebernahmeError("Das Zahlungskonto des Markenprofils fehlt in der Datei.");
   const profiles = schema.letterheadProfiles;
   if (!profil.isDefault) {
+    const [vorhanden] = await tx.select({ id: profiles.id, isDefault: profiles.isDefault }).from(profiles).where(sql`lower(${profiles.name}) = lower(${name})`);
+    if (vorhanden?.isDefault) throw new UebernahmeError(`So heißt hier schon das Standardprofil; benenne eins von beiden um.`);
+    if (vorhanden) {
+      await tx
+        .update(profiles)
+        .set({ name, settings, ...kontakt, updatedAt: new Date() })
+        .where(eq(profiles.id, vorhanden.id));
+      return vorhanden.id;
+    }
     const [row] = await tx
       .insert(profiles)
       .values({ ...(profil.id ? { id: profil.id } : {}), name, isDefault: false, settings, ...kontakt })

@@ -115,6 +115,8 @@ export interface EditorMarkenprofil {
   design: LetterheadDesign;
   /** SHA-256 des Logos; null = keins */
   logo: string | null;
+  /** Zahlungskonto des Profils; null = das aus den Firmendaten */
+  bankverbindungId: string | null;
 }
 
 /** Stammdaten aus editorContext, bei Rechnungen ergänzt um Nummernstand, Abschläge und Angebote. */

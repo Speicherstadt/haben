@@ -1,6 +1,6 @@
 import { formatEuro, skontoFristen } from "@haben/core";
 import { formatDate } from "../lib/format.ts";
-import { BankverbindungField } from "./BankverbindungField.tsx";
+import { BankverbindungField, standardIbanFuer } from "./BankverbindungField.tsx";
 import { ContactCombobox } from "./ContactCombobox.tsx";
 import { ContactPersonField } from "./ContactPersonField.tsx";
 import { Field } from "./Field.tsx";
@@ -186,13 +186,25 @@ function InvoicePaymentMethod({ editor }: { editor: InvoiceEditorModel }) {
  * Firmendaten. Ohne weitere Zahlungskonten steht das Feld nicht da (BankverbindungField).
  */
 function InvoiceBankverbindungField({ editor }: { editor: InvoiceEditorModel }) {
-  const { bankverbindungen, bankverbindungId, editable, kind, paymentMethod, quote, setBankverbindungId, standardIban, touch } = editor;
+  const {
+    bankverbindungen,
+    bankverbindungId,
+    editable,
+    kind,
+    letterheadProfileId,
+    markenprofile,
+    paymentMethod,
+    quote,
+    setBankverbindungId,
+    standardIban,
+    touch,
+  } = editor;
   if (!quote && !(kind === "rechnung" && paymentMethod === "ueberweisung")) return null;
   return (
     <BankverbindungField
       label="Zahlungskonto"
       bankverbindungen={bankverbindungen}
-      standardIban={standardIban}
+      standardIban={standardIbanFuer(standardIban, bankverbindungen, markenprofile, letterheadProfileId)}
       value={bankverbindungId}
       disabled={!editable}
       hint={

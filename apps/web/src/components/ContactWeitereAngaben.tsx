@@ -3,7 +3,7 @@ import { useState } from "react";
 import { fehlerFelder } from "../lib/format.ts";
 import { FORMAT_LABEL, FORMATS, type InvoiceFormat } from "../lib/invoice.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
-import { type BankverbindungOption, BankverbindungField } from "./BankverbindungField.tsx";
+import { type BankverbindungOption, BankverbindungField, standardIbanFuer } from "./BankverbindungField.tsx";
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
@@ -15,6 +15,8 @@ export interface MarkenprofilOption {
   id: string;
   name: string;
   isDefault: boolean;
+  /** Zahlungskonto des Profils; „Standard“ im Feld darüber meint dann dieses (standardIbanFuer) */
+  bankverbindungId: string | null;
 }
 
 export interface KontaktWeitereWerte {
@@ -228,7 +230,7 @@ export function ContactWeitereAngaben({
           label="Bevorzugtes Zahlungskonto"
           name="bankverbindungId"
           bankverbindungen={bankverbindungen.liste}
-          standardIban={bankverbindungen.standardIban}
+          standardIban={standardIbanFuer(bankverbindungen.standardIban, bankverbindungen.liste, markenprofile, letterheadProfileId)}
           value={bankverbindungId}
           disabled={false}
           hint="Dein Konto, das neue Rechnungen und Angebote an diesen Kunden vorschlagen; im Beleg lässt es sich ändern. Die IBAN des Kunden steht oben."

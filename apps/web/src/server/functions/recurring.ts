@@ -31,7 +31,7 @@ async function formContext() {
   return {
     kostenstellen,
     /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
-    markenprofile: markenprofile.map(({ id, name, isDefault }) => ({ id, name, isDefault })),
+    markenprofile: markenprofile.map(({ id, name, isDefault, bankverbindungId }) => ({ id, name, isDefault, bankverbindungId })),
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
     /** Eigene Einheiten (#748), ohne archivierte */
     units: units.filter((unit) => !unit.archivedAt).map((unit) => unit.label),

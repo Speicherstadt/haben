@@ -68,7 +68,14 @@ export async function listMarkenprofile(q: Db | Tx = db): Promise<Markenprofil[]
 /** Profile für den Editor von Rechnung und Angebot: Auswahl, Gestaltung des Panels und Logo; das Standardprofil zuerst */
 export async function markenprofileFuerEditor(q: Db | Tx = db) {
   const rows = await q
-    .select({ id: profiles.id, name: profiles.name, isDefault: profiles.isDefault, settings: profiles.settings, logo: profiles.logoSha256 })
+    .select({
+      id: profiles.id,
+      name: profiles.name,
+      isDefault: profiles.isDefault,
+      settings: profiles.settings,
+      logo: profiles.logoSha256,
+      bankverbindungId: profiles.bankverbindungId,
+    })
     .from(profiles)
     .orderBy(desc(profiles.isDefault), asc(profiles.name));
   return rows.map(({ settings, ...row }) => ({ ...row, design: designWithDefaults(settings) }));
@@ -134,10 +141,11 @@ async function pruefen(tx: Tx, input: unknown, id: string | null): Promise<Marke
  */
 export async function markenprofilAnlegen(actor: string, input: unknown): Promise<string> {
   return withActor(actor, async (tx) => {
+    // Erst das Standardprofil, damit auch ein erstes Profil namens „Standard“ als doppelter Name auffällt
+    const standard = await profilZumSchreiben(tx);
     const daten = await pruefen(tx, input, null);
     const [{ anzahl } = { anzahl: 0 }] = await tx.select({ anzahl: sql<number>`count(*)::int` }).from(profiles);
     if (anzahl >= MAX_MARKENPROFILE) throw new MarkenprofilError(`Mehr als ${MAX_MARKENPROFILE} Markenprofile gehen nicht.`);
-    const standard = await profilZumSchreiben(tx);
     const [vorlage] = await tx.select({ settings: profiles.settings }).from(profiles).where(eq(profiles.id, standard));
     const [row] = await tx
       .insert(profiles)

@@ -19,7 +19,7 @@ export const getMarkenprofile = createServerFn({ method: "GET" })
 /** Auswahl am Kontakt und in der Serienrechnung: Name und Standard, das Standardprofil zuerst */
 export const getMarkenprofilAuswahl = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => (await listMarkenprofile()).map(({ id, name, isDefault }) => ({ id, name, isDefault })));
+  .handler(async () => (await listMarkenprofile()).map(({ id, name, isDefault, bankverbindungId }) => ({ id, name, isDefault, bankverbindungId })));
 
 export const createMarkenprofil = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
