@@ -25,7 +25,7 @@ export { AnnualError } from "./fehler.ts";
 import { AnnualError } from "./fehler.ts";
 import { erklaerteZeilen } from "./zeilenwerte.ts";
 import { abgabeImVerlauf, gesendeteEuerWerte, iabBerichtigungNoetig, submissions } from "./abgaben.ts";
-import { abgabeBetrieb, abgabeSperre, imBetrieb } from "./euer-abgabe-betrieb.ts";
+import { abgabeBetrieb, abgabeSperre, euerAbgabeModus, imBetrieb } from "./euer-abgabe-betrieb.ts";
 import { euerBetriebeStand } from "./euer-betriebe-stand.ts";
 import { privateMovements } from "./entnahmen-einlagen.ts";
 import { aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
@@ -34,7 +34,7 @@ import { abweichungHinweis, betriebIssues, companyDataIssues, yearIssues } from 
 import { annualXml, type Checked } from "./erklaerung-xml.ts";
 import { estGewinnIssues, type EstGewinn } from "./est-gewinn.ts";
 import { euerIssues } from "./euer-hinweise.ts";
-import type { AnnualForm, AnnualSubmitOptions, EuerYear } from "./typen.ts";
+import type { AnnualForm, AnnualSubmitOptions, EuerYear, Issue } from "./typen.ts";
 import { ustIssues, ustYear, type UstYear } from "./ust-erklaerung.ts";
 
 // Bleiben aus annual.ts importierbar für index.ts und mein-elster.ts, deren Importzeilen #3000 und #2978 berühren
@@ -96,8 +96,14 @@ export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, history] = await Promise.all([ustYear(year), submissions(year)]);
   // Mit eingeschalteten Betrieben geht die Anlage EÜR je Betrieb; ein Jahr mit gemeinsamer Abgabe bleibt gemeinsam (euer-abgabe-betrieb.ts)
-  const gemeinsamAbgegeben = history.some((h) => h.form === "euer" && h.betriebId === null && h.ok && (h.kind === "send" || h.kind === "vermerk"));
-  const jeBetrieb = gemeinsamAbgegeben || gewinnermittlungImJahr(company, year) === "bilanz" ? null : await euerJeBetrieb(year);
+  const modus = await euerAbgabeModus(year);
+  const bilanz = gewinnermittlungImJahr(company, year) === "bilanz";
+  const jeBetrieb = modus.gemeinsam || bilanz ? null : await euerJeBetrieb(year);
+  // Ein Jahr, das je Betrieb abgegeben ist, bleibt je Betrieb; sind die Betriebe danach ausgeschaltet, gibt es keine Abgabe mehr dafür
+  const betriebeAus: Issue[] =
+    !bilanz && modus.jeBetrieb && !jeBetrieb
+      ? [{ tone: "fehler", text: `Die Anlage EÜR ${year} ist je Betrieb abgegeben; schalte mehrere Betriebe wieder ein, um sie zu sehen.` }]
+      : [];
   const euer = await euerYear(year);
   const steuergewinn = isEinzelunternehmen(company.rechtsform) && gewinnermittlungImJahr(company, year) === "bilanz" ? await einzelBilanzgewinn(year) : euer;
   // Eine Zeile für alles, was in den Firmendaten fehlt; die Anlage EÜR nennt dazu Einkunftsart und Art des Betriebs
@@ -137,6 +143,7 @@ export async function annualOverview(year: number, today: string) {
       ...euer,
       issues: [
         ...base(betriebe ? [] : missingAnnualFields(company)),
+        ...betriebeAus,
         ...euerIssues(euer, { vermerkt: euerVermerk !== null }),
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
@@ -157,7 +164,10 @@ export async function annualOverview(year: number, today: string) {
           gewinnermittlung: gewinnermittlungImJahr(company, year),
           uebergang: "uebergang" in steuergewinn ? steuergewinn.uebergang : 0,
           betriebe: betriebe?.map((b) => ({ name: b.betrieb.name, einkunftsart: b.betrieb.einkunftsart, gewinn: b.gewinn })) ?? null,
-          issues: [...estGewinnIssues(company, steuergewinn, year, today, betriebe !== null), ...(jeBetrieb?.zuordnung.betriebe.flatMap(betriebIssues) ?? [])],
+          issues: [
+            ...estGewinnIssues(company, steuergewinn, year, today, betriebe !== null),
+            ...(jeBetrieb?.zuordnung.betriebe.filter((b) => betriebe?.some((s) => s.betrieb.id === b.id)).flatMap(betriebIssues) ?? []),
+          ],
         } satisfies EstGewinn)
       : null,
     history,
