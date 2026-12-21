@@ -125,8 +125,7 @@ export async function sevdeskSicherungsplan(
 async function gewinnermittlung(client: SevdeskClient, jahre: number[], schritt: Schritt, melde: (text: string) => void) {
   melde("Einstellungen und Gewinnermittlung je Jahr …");
   const verlauf = mapSevSettingsHistory((await schritt("Verlauf der Einstellungen", () => alle(sevSettingsHistory(client)))) ?? []);
-  for (const jahr of jahre)
-    await schritt(`Gewinnermittlung ${jahr}`, () => sevProfitAndLoss(client, jahr, sevEuerAtYearEnd(verlauf, jahr)));
+  for (const jahr of jahre) await schritt(`Gewinnermittlung ${jahr}`, () => sevProfitAndLoss(client, jahr, sevEuerAtYearEnd(verlauf, jahr)));
 }
 
 type Schritt = <T>(name: string, run: () => Promise<T>) => Promise<T | null>;
