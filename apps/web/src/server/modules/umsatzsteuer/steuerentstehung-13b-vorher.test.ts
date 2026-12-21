@@ -219,6 +219,38 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Leistung nach dem Belegmonat (#218
     ]);
   });
 
+  it("privat bezahlt mit „Bezahlt am“ mitten im Plan: freigabeNachziehen bucht den Rest nicht zum Monatsende zurück (#3625)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-02-11T12:00:00Z") });
+    await f.firma();
+    const id = await f.beleg({
+      datum: "2026-12-28",
+      von: "2027-01-01",
+      bis: "2027-03-31",
+      teilleistungen: true,
+      payment: "privat",
+      paidAt: "2027-02-10",
+    });
+    // Teilleistungen Januar bis März: Januar ein Drittel, am 10.02. zahlt „Bezahlt am“ den Rest, Februar voll, März leer
+    const drittel = { ...leer13b, kz46: 33_333, kz47: 6_333, kz67: 6_333 };
+    const rest = { ...leer13b, kz46: 66_667, kz47: 12_667, kz67: 12_667 };
+    expect([await f.monat(2027, 1), await f.monat(2027, 2), await f.monat(2027, 3)]).toEqual([drittel, rest, leer13b]);
+    const buchhaltung = await import("../buchhaltung/index.ts");
+    await db.transaction(async (tx) => {
+      expect(await umsatzsteuer.freigabeNachziehen(tx, id, await buchhaltung.openBooks(tx), "2027-02-20")).toBe(true);
+    });
+    // Ohne den Zahlungstag im Stand (erledigt13b) wäre das Ziel im Februar 2/3: −1/3 am 20.02. und +1/3 am 31.03.
+    const freigaben = async () =>
+      (await sql`select date::text as date from journal_entries where source_type = 'freigabe' and source_id = ${id} order by date`).map((r) => r.date);
+    expect(await freigaben()).toEqual(["2027-01-31", "2027-02-10"]);
+    expect([await f.monat(2027, 1), await f.monat(2027, 2), await f.monat(2027, 3)]).toEqual([drittel, rest, leer13b]);
+    expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
+    await ohneAbweichung([
+      [2027, 1],
+      [2027, 2],
+      [2027, 3],
+    ]);
+  });
+
   it("Vorkasse vor dem Belegdatum: die Steuer im Monat der Zahlung, auch vor dem Belegmonat", async () => {
     await f.firma();
     const id = await f.beleg({ datum: "2026-11-20" });
