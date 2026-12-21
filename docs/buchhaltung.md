@@ -398,6 +398,8 @@ Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und
 
 Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Der Kontenrahmen SKR42 ist noch nicht verfügbar.
 
+Wählst du **Gesamtes Jahr**, zeigt der Bericht einen Hinweis, wenn der Saldo des Sammelpostens von null abweicht. Über **Buchungen des Sammelpostens ansehen** prüfst du, welche Kosten du zum Jahresende noch auf die Sphären verteilen musst. Haben bucht nichts automatisch um und sperrt den Abschluss nicht.
+
 ### Mehrere Betriebe
 
 Ein Einzelunternehmen oder ein e.K. mit mehreren Betrieben, etwa einer Photovoltaikanlage und einer Lehrtätigkeit, kann unter **Einstellungen › Eigene Konten › Betriebe** **Mehrere Betriebe erfassen** einschalten. GbR, GmbH und UG gibt es dafür nicht: Mehrere gewerbliche Betriebe kann nach [BFH X R 8/23, Rz. 19](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137) nur eine natürliche Person unterhalten.
