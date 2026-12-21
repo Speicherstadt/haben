@@ -1,4 +1,13 @@
-import { ACCOUNTS, STEUER_KONTEN, betriebDerPrivatzeile, euerZuordnung, istEuerSteueranteil, type EuerBetriebeZuordnung, type Kontenrahmen } from "@haben/core";
+import {
+  ACCOUNTS,
+  ASSET_ACCOUNTS,
+  STEUER_KONTEN,
+  betriebDerPrivatzeile,
+  euerZuordnung,
+  istEuerSteueranteil,
+  type EuerBetriebeZuordnung,
+  type Kontenrahmen,
+} from "@haben/core";
 import { and, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
@@ -70,13 +79,12 @@ export async function privateMovementsJeBetrieb(year: number, zuordnung: EuerBet
       .from(l)
       .innerJoin(e, eq(e.id, l.entryId))
       .where(inArray(l.entryId, block))) {
-      // Übrige Zeilen sind die mit Wirkung auf die EÜR, ohne Steueranteile (sie folgen ihren Nettozeilen); ohne KOST1 gehören sie zum Rückfall-Betrieb.
+      // Übrige Zeilen sind die mit Wirkung auf die EÜR und die auf Anlagekonten (privat bezahlte Anlage als Beleg), ohne Steueranteile
+      // (sie folgen ihren Nettozeilen); ohne KOST1 gehören sie zum Rückfall-Betrieb.
       // Die Konten der Tages-, Verpflegungs- und Entfernungspauschale haben nur mit der Herkunft der Pauschale eine Zeile.
-      if (
-        euerZuordnung(r.kontenrahmen, r.account, r.sourceType === "pauschale" ? "pauschale" : "sonst") === null ||
-        istEuerSteueranteil(r.kontenrahmen, r, "sonst")
-      )
-        continue;
+      const uebrig =
+        euerZuordnung(r.kontenrahmen, r.account, r.sourceType === "pauschale" ? "pauschale" : "sonst") !== null || istAnlagekonto(r.kontenrahmen, r.account);
+      if (!uebrig || istEuerSteueranteil(r.kontenrahmen, r, "sonst")) continue;
       kost1JeBuchung.set(r.entryId, [...(kost1JeBuchung.get(r.entryId) ?? []), r.kost1]);
     }
   }
@@ -86,6 +94,12 @@ export async function privateMovementsJeBetrieb(year: number, zuordnung: EuerBet
     jeBetrieb.set(betrieb, [...(jeBetrieb.get(betrieb) ?? []), z]);
   }
   return new Map([...jeBetrieb].map(([betrieb, salden]) => [betrieb, privatbewegungen(salden)]));
+}
+
+/** Konten, auf die Haben die Anschaffung einer Anlage bucht (assetAccount) */
+function istAnlagekonto(kr: Kontenrahmen, account: string) {
+  const a = ASSET_ACCOUNTS[kr];
+  return [...Object.values(a.anlage), a.gwg, a.sammelposten].includes(account as never);
 }
 
 type Salden = { kontenrahmen: Kontenrahmen; account: string; saldo: string | number }[];

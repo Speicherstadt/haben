@@ -82,7 +82,8 @@ export function euerTeilZuordnen(
 
 /**
  * Der Betrieb einer Zeile auf einem Privatkonto (Entnahme oder Einlage): die KOST1 der Zeile; ohne sie der eine Betrieb der übrigen
- * Zeilen mit Wirkung auf die EÜR derselben Buchung, ohne Steueranteile (privat bezahlter Beleg, Pauschale, Privatnutzung), sonst der Rückfall-Betrieb. Buchungen einer Anlage:
+ * Zeilen mit Wirkung auf die EÜR oder auf Anlagekonten derselben Buchung, ohne Steueranteile (privat bezahlter Beleg, auch einer Anlage,
+ * Pauschale, Privatnutzung), sonst der Rückfall-Betrieb. Buchungen einer Anlage:
  * Betrieb der Anlage. Eine Zeile ohne KOST1 und eine KOST1 ohne Betrieb zählen als Rückfall-Betrieb.
  */
 export function betriebDerPrivatzeile(
