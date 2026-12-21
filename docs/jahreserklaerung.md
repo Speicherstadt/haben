@@ -25,7 +25,7 @@ Haben bildet [Vorabgewinne](gbr-sonderbetrieb.md#vorabgewinn) nicht ab. Das kann
 2. **Einstellungen:** Für die Anlage EÜR braucht Haben die **Einkunftsart** (selbständige Arbeit oder Gewerbebetrieb) und die **Art des Betriebs** (z. B. „Softwareentwicklung“). Bei [mehreren Betrieben](buchhaltung.md#mehrere-betriebe) stehen beide am Betrieb, und die Anlage EÜR geht [je Betrieb](#mehrere-betriebe) raus.
 3. **Abgeben:** mit eigener Hersteller-ID **Nur prüfen**, testweise und echt senden; sonst **Für ELSTER kopieren** mit der [Erweiterung](elster-mit-erweiterung.md) und danach die Abgabe vermerken. Beides steht unter [Abgabe an ELSTER](elster-abgabe.md). Vor der echten Übermittlung immer erst prüfen oder testweise senden: Die Vordrucke ändern sich jedes Jahr ein wenig.
 
-Je Erklärung und Jahr gibt es eine Erstübermittlung. Eine aus Haben übermittelte Anlage EÜR kannst du bei geänderten Werten zum Investitionsabzugsbetrag (IAB) berichtigen, Körperschaft- und Gewerbesteuererklärungen von GmbH und UG mit gespeichertem Vergleichsstand bei Änderungen durch IAB oder Sonder-AfA. Andere Berichtigungen reichst du über Mein ELSTER oder deine Steuerberatung ein. Fristen: [Fristen und Erinnerungen](fristen.md#welche-fristen).
+Je Erklärung und Jahr gibt es eine Erstübermittlung, bei der Anlage EÜR mit mehreren Betrieben je Betrieb. Eine aus Haben übermittelte Anlage EÜR kannst du bei geänderten Werten zum Investitionsabzugsbetrag (IAB) berichtigen, Körperschaft- und Gewerbesteuererklärungen von GmbH und UG mit gespeichertem Vergleichsstand bei Änderungen durch IAB oder Sonder-AfA. Andere Berichtigungen reichst du über Mein ELSTER oder deine Steuerberatung ein. Fristen: [Fristen und Erinnerungen](fristen.md#welche-fristen).
 
 ## Abgabe außerhalb von Haben vermerken
 
@@ -153,9 +153,17 @@ Nicht abgebildet sind Wege zwischen Wohnung und Betriebsstätte mit einem Fahrze
 
 Sind [mehrere Betriebe](buchhaltung.md#mehrere-betriebe) eingeschaltet, gibst du für jeden Betrieb eine eigene Anlage EÜR ab ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Über der Karte wählst du bei **Anlage EÜR für** einen Betrieb oder **Gesamt**. Je Betrieb stehen Stand, Zeilen, Anlagenverzeichnis und die Abgabe: übermitteln, vermerken oder für ELSTER kopieren. **Gesamt** zeigt die Summe ohne Abgabe. Beim Betrieb für Buchungen ohne KOST1 steht, was davon „ohne Zuordnung“ ist.
 
-Haben übermittelt den Namen des Betriebs als Art des Betriebs und seine Einkunftsart; fehlt sie, sperrt ein Fehler mit Link zu den Betrieben die Abgabe. Alle Betriebe laufen unter der Steuernummer der Firma. Hat ein Betrieb eine eigene Steuernummer, steht sie im Vorsatz und die der Firma als Leitsteuernummer, dazu die W-IdNr, wenn du sie erfasst hast; das gibt es ab dem Jahr 2025. Ob ein Betrieb unter der Steuernummer der Firma oder einer eigenen abgegeben wird, ist eine Vorgabe von Haben; stimme sie mit der Steuerberatung ab.
+Haben übermittelt den Namen des Betriebs als Art des Betriebs (höchstens 25 Zeichen; ein längerer Name sperrt die Abgabe mit einem Fehler, bis du ihn kürzt) und seine Einkunftsart; fehlt sie, sperrt ein Fehler mit Link zu den Betrieben die Abgabe.
 
-Ein Jahr geht ganz je Betrieb oder ganz gemeinsam: Mit eingeschalteten Betrieben ist die gemeinsame Abgabe gesperrt, ein Jahr, das du vorher gemeinsam abgegeben hast, bleibt gemeinsam. Die Frist der Anlage EÜR und der Wechsel zur Bilanz warten, bis alle Betriebe abgegeben sind. Eine [Berichtigung](#ablauf) wegen des Investitionsabzugsbetrags betrifft nur den Betrieb des IAB. Wie sich die Zahlungen ans Finanzamt aufteilen, hält die erste Abgabe für alle Betriebe fest ([Mehrere Betriebe](buchhaltung.md#mehrere-betriebe)).
+Ohne eigene Steuernummer geht der Betrieb unter der Steuernummer der Firma raus. Mit eigener steht sie in jedem Jahr im Vorsatz. Ab dem Jahr 2025 kommen die Steuernummer der Firma als Leitsteuernummer und die W-IdNr dazu, wenn du sie erfasst hast.
+
+Haben kennt nur die Steuernummer der Firma und gibt damit auch die Einkommensteuer ab. Sie gilt als Leitsteuernummer. Das ist eine Vorgabe von Haben; stimme sie mit der Steuerberatung ab.
+
+Ein Jahr geht ganz je Betrieb oder ganz gemeinsam: Mit eingeschalteten Betrieben ist die gemeinsame Abgabe gesperrt, ein Jahr, das du vorher gemeinsam abgegeben hast, bleibt gemeinsam. Sind die Betriebe nach einer Abgabe je Betrieb wieder ausgeschaltet, bietet die Seite für das Jahr keine Abgabe an; schalte sie dafür wieder ein.
+
+Für ein Jahr zählen der Betrieb für Buchungen ohne KOST1 und jeder Betrieb, der bis zum Jahresende angelegt wurde. Ein später angelegter Betrieb zählt, wenn er im Jahr Buchungen mit seiner KOST1, einen Investitionsabzugsbetrag oder eine Anlage hat oder für das Jahr schon abgegeben ist. Die Frist der Anlage EÜR und der Wechsel zur Bilanz warten, bis alle Betriebe, die für das Jahr zählen, abgegeben sind.
+
+Eine [Berichtigung](#ablauf) wegen des Investitionsabzugsbetrags betrifft nur den Betrieb des IAB. Wie sich die Zahlungen ans Finanzamt aufteilen, hält die erste Abgabe für alle Betriebe fest ([Mehrere Betriebe](buchhaltung.md#mehrere-betriebe)).
 
 ### Anlage AVEÜR
 
