@@ -229,6 +229,28 @@ describe.skipIf(!testDatabaseUrl)("§ 13b bar oder privat bezahlt: Beleg zum Tag
     await ohneAbweichung(2027);
   });
 
+  it("Erwerb privat bezahlt mit „Bezahlt am“ nach dem Belegdatum: Steuer im Monat der Entstehung, Zahlung an ihrem Tag (#3625)", async () => {
+    await firma();
+    const id = await beleg({ datum: "2027-01-10", payment: "privat", rc: "ig_erwerb", von: "2026-10-20", bis: null, paidAt: "2027-01-20" });
+    expect(await buchungen(id)).toEqual([
+      { source_type: "document", date: "2026-11-30", soll: 119_000 },
+      { source_type: "belegzahlung", date: "2027-01-20", soll: 100_000 },
+    ]);
+    expect((await figures.computeVatFigures({ year: 2026, month: 11 })).kz89).toBe(100_000);
+    expect((await figures.computeVatFigures({ year: 2027, month: 1 })).kz89).toBe(0);
+    await ohneAbweichung(2026);
+  });
+
+  it("„Bezahlt am“ mit DATEV-Personenkonten und ohne Lieferanten: getrennt wie über die Bank, der Export verlangt den Kontakt (#3625)", async () => {
+    await firma();
+    await sql`update company set datev_personenkonten_ab = 2026`;
+    const id = await beleg({ datum: "2026-12-28", payment: "privat", rc: null, paidAt: "2027-01-04" });
+    expect(await buchungen(id)).toEqual([
+      { source_type: "document", date: "2026-12-28", soll: 119_000 },
+      { source_type: "belegzahlung", date: "2027-01-04", soll: 119_000 },
+    ]);
+  });
+
   it("Gutschrift und Rechnung im Monat der Leistung: eine Buchung zum Belegdatum wie bisher", async () => {
     await firma();
     const gutschrift = await beleg({ datum: "2026-11-03", payment: "privat", netto: -20_000 });

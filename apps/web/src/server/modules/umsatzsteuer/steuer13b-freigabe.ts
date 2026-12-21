@@ -45,8 +45,9 @@ async function buchen(tx: Tx, books: Books, doc: Beleg13b, date: string, anteil:
 const summe13b = (teile: readonly Steuer13b[]): Steuer13b =>
   teile.reduce((s, t) => ({ base: s.base + t.base, tax: s.tax + t.tax, abziehbar: s.abziehbar + t.abziehbar }), { base: 0, tax: 0, abziehbar: 0 });
 
-/** Bar oder privat bezahlt und getrennt gebucht (#2147): Nur solche Belege parken ohne Zahlung über die Bank */
-export const bezahltAmGetrennt = (doc: { payment: string; documentDate: string | null }): string | null => (doc.payment === "bank" ? null : doc.documentDate);
+/** Bar oder privat bezahlt und getrennt gebucht (#2147): Nur solche Belege parken ohne Zahlung über die Bank. Bei privat bezahlt ist der Tag der Zahlung „Bezahlt am“ (#3625), sonst das Belegdatum */
+export const bezahltAmGetrennt = (doc: { payment: string; documentDate: string | null; paidAt?: string | null }): string | null =>
+  doc.payment === "bank" ? null : ((doc.payment === "privat" ? doc.paidAt : null) ?? doc.documentDate);
 
 /**
  * Was zu den Tagen des Plans bis `bis` noch nicht umgebucht ist: je Tag, was dann entstanden ist, abzüglich dessen, was das
