@@ -27,7 +27,7 @@ export interface DatevZeile {
   steuer?: "ust" | "vorsteuer";
   /** Steuer, die der Empfänger selbst schuldet und als Vorsteuer gleich wieder abzieht (§ 13b, innergemeinschaftlicher Erwerb) */
   selbstgeschuldet?: true;
-  /** Die Zeile, von der die Steuer abgeteilt ist (Bemessungsgrundlage), mit Art und Satz */
+  /** Art und Satz der abgeteilten Steuer, an der Bemessungsgrundlage und an ihren Steuerzeilen */
   satz?: DatevSteuersatz;
 }
 
@@ -84,12 +84,12 @@ function abteilen(kontenrahmen: Kontenrahmen, zeile: DatevZeile, satz: DatevSteu
   if (satz.art === "ust" || satz.art === "vorsteuer") {
     const tax = Math.round((betrag * satz.rate) / (10_000 + satz.rate));
     zeile.saldo = sign * (betrag - tax);
-    return [{ account: konten[satz.art]!, saldo: sign * tax, steuer: satz.art }];
+    return [{ account: konten[satz.art]!, saldo: sign * tax, steuer: satz.art, satz }];
   }
   const tax = Math.round((betrag * satz.rate) / 10_000);
   return [
-    { account: konten.vorsteuer!, saldo: sign * tax, steuer: "vorsteuer", selbstgeschuldet: true },
-    { account: konten.ust!, saldo: -sign * tax, steuer: "ust", selbstgeschuldet: true },
+    { account: konten.vorsteuer!, saldo: sign * tax, steuer: "vorsteuer", selbstgeschuldet: true, satz },
+    { account: konten.ust!, saldo: -sign * tax, steuer: "ust", selbstgeschuldet: true, satz },
   ];
 }
 
