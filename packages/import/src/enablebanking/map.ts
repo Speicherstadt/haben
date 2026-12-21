@@ -91,7 +91,8 @@ export function enableBankingStatement(input: {
     .map((t, order) => ({ t, order }))
     .sort((a, b) => a.t.bookingDate.localeCompare(b.t.bookingDate) || a.order - b.order)
     .map(({ t }, index) => ({ ...t, providerRowIndex: t.index, index }));
-  // Umsätze nach dem Ende des Abrufs, am Wochenende etwa schon zum nächsten Werktag gebucht (#3592), zählen nicht zum Saldo von heute
+  // Am Wochenende bucht manche Bank schon zum nächsten Werktag (#3592). `booking_date` ist der Tag, an dem der Umsatz in den
+  // Büchern steht (https://enablebanking.com/docs/api/reference/, Transaction): Nach dem Stichtag des Saldos zählt er nicht dazu
   const inWindow = transactions.filter((t) => t.bookingDate <= input.dateTo);
   // Wie applyStatedBalance: nicht vor dem letzten Buchungstag, nicht nach dem Ende des Abrufs
   const lastBooking = inWindow.at(-1)?.bookingDate;

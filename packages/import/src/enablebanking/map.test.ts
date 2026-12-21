@@ -107,36 +107,50 @@ describe("enableBankingStatement", () => {
   });
 
   // Am Wochenende bucht die Bank schon zum nächsten Werktag (#3592): Abruf am Sonntag, 20.12.2026
-  const sonntag = { dateFrom: "2026-12-13", dateTo: "2026-12-20" };
-  const samstagsumsatz: EbTransaction = { ...incoming, entry_reference: "ref-sa", booking_date: "2026-12-19", value_date: "2026-12-19" };
-  const montagsumsatz: EbTransaction = { ...outgoing, entry_reference: "ref-mo", booking_date: "2026-12-21", value_date: "2026-12-21" };
-  const saldo = (balance_type: string, reference_date: string) => ({ balance_amount: { currency: "EUR", amount: "1000.00" }, balance_type, reference_date });
+  const sundayWindow = { dateFrom: "2026-12-13", dateTo: "2026-12-20" };
+  const saturday: EbTransaction = { ...incoming, entry_reference: "ref-sa", booking_date: "2026-12-19", value_date: "2026-12-19" };
+  const monday: EbTransaction = { ...outgoing, entry_reference: "ref-mo", booking_date: "2026-12-21", value_date: "2026-12-21" };
+  const balanceOf = (balance_type: string, reference_date: string, amount = "1000.00") => ({
+    balance_amount: { currency: "EUR", amount },
+    balance_type,
+    reference_date,
+  });
 
-  it.each(["CLBD", "ITBD"])("übernimmt den Saldo (%s) vom Tag des Abrufs trotz eines Umsatzes zum nächsten Werktag", (art) => {
-    const abruf = { transactions: [montagsumsatz, samstagsumsatz], balances: [saldo(art, "2026-12-20")], ...sonntag };
-    const statement = enableBankingStatement({ account, ...abruf });
+  it.each(["CLBD", "ITBD"])("übernimmt den Saldo (%s) vom Tag des Abrufs trotz eines Umsatzes zum nächsten Werktag", (type) => {
+    const fetched = { transactions: [monday, saturday], balances: [balanceOf(type, "2026-12-20")], ...sundayWindow };
+    const statement = enableBankingStatement({ account, ...fetched });
     expect(statement.warnings).toEqual([]);
     expect(statement.closingBalance).toBe(100000);
     // Nur der Samstagsumsatz liegt zwischen Anfangs- und Endsaldo
     expect(statement.openingBalance).toBe(100000 - 11900);
     expect(statement.periodTo).toBe("2026-12-20");
 
-    const batch = enableBankingBatch({ externalAccountId: "konto", fetchedAt: "2026-12-20T10:00:00+01:00", fetchId: "abruf-1", ...abruf });
+    const batch = enableBankingBatch({ externalAccountId: "konto", fetchedAt: "2026-12-20T10:00:00+01:00", fetchId: "abruf-1", ...fetched });
     expect(batch.movements.map((m) => m.sourceEventId)).toEqual(["ref-sa"]);
     expect(batch.unsupported.map((u) => u.sourceEventId)).toEqual(["ref-mo"]);
   });
 
   it("übernimmt den Saldo auch, wenn im Abruf nur Umsätze zum nächsten Werktag stehen", () => {
-    const statement = enableBankingStatement({ account, transactions: [montagsumsatz], balances: [saldo("CLBD", "2026-12-19")], ...sonntag });
+    const statement = enableBankingStatement({ account, transactions: [monday], balances: [balanceOf("CLBD", "2026-12-19")], ...sundayWindow });
     expect([statement.openingBalance, statement.closingBalance, statement.warnings]).toEqual([100000, 100000, []]);
+  });
+
+  it("nimmt den gebuchten Saldo vom Sonntag, wenn der Tagesendsaldo vor dem Samstagsumsatz liegt", () => {
+    const statement = enableBankingStatement({
+      account,
+      transactions: [saturday, monday],
+      balances: [balanceOf("CLBD", "2026-12-18", "881.00"), balanceOf("ITBD", "2026-12-20")],
+      ...sundayWindow,
+    });
+    expect([statement.openingBalance, statement.closingBalance, statement.warnings]).toEqual([88100, 100000, []]);
   });
 
   it("verwirft einen Saldo vor dem letzten Umsatz im Fenster weiter, auch neben einem Umsatz zum nächsten Werktag", () => {
     const statement = enableBankingStatement({
       account,
-      transactions: [samstagsumsatz, montagsumsatz],
-      balances: [saldo("CLBD", "2026-12-18")],
-      ...sonntag,
+      transactions: [saturday, monday],
+      balances: [balanceOf("CLBD", "2026-12-18")],
+      ...sundayWindow,
     });
     expect([statement.openingBalance, statement.closingBalance]).toEqual([undefined, undefined]);
     expect(statement.warnings).toEqual(["Der Kontostand vom 2026-12-18 passt nicht zum Zeitraum der Umsätze; Salden werden nicht übernommen."]);
