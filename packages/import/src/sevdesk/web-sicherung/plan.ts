@@ -3,7 +3,7 @@ import { isSevOrderImportable, SEV_AUFTRAG_PDF_VERSIONEN } from "../auftrag.ts";
 import type { SevdeskClient } from "../client.ts";
 import { sevProfitAndLoss, sevSettingsHistory } from "../client-einstellungen.ts";
 import { sevFileExpectation } from "../dateistand.ts";
-import { mapSevSettingsHistory, settingAtYearEnd } from "../einstellungen.ts";
+import { mapSevSettingsHistory, sevEuerAtYearEnd } from "../einstellungen.ts";
 import { isStatus } from "../error.ts";
 import { isSevDunning } from "../mahnung.ts";
 import { isSevCreditNoteImportable, isSevInvoiceImportable, isSevVoucherImportable } from "../map.ts";
@@ -126,7 +126,7 @@ async function gewinnermittlung(client: SevdeskClient, jahre: number[], schritt:
   melde("Einstellungen und Gewinnermittlung je Jahr …");
   const verlauf = mapSevSettingsHistory((await schritt("Verlauf der Einstellungen", () => alle(sevSettingsHistory(client)))) ?? []);
   for (const jahr of jahre)
-    await schritt(`Gewinnermittlung ${jahr}`, () => sevProfitAndLoss(client, jahr, settingAtYearEnd(verlauf, jahr)?.euer ?? true));
+    await schritt(`Gewinnermittlung ${jahr}`, () => sevProfitAndLoss(client, jahr, sevEuerAtYearEnd(verlauf, jahr)));
 }
 
 type Schritt = <T>(name: string, run: () => Promise<T>) => Promise<T | null>;

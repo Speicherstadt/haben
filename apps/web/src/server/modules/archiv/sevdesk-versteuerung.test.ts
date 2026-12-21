@@ -95,7 +95,7 @@ describe("Versteuerung aus sevDesk gegen Haben", () => {
 });
 
 describe("Einstellungen aus sevDesk gegen Haben (#3629)", () => {
-  const change = (at: string, ist: boolean, kleinunternehmer = false, euer = true) => ({ at, ist, kleinunternehmer, euer, kontenrahmen: null });
+  const change = (at: string, ist: boolean, kleinunternehmer = false, euer = true) => ({ at, ist, kleinunternehmer, euer });
   const haben = (versteuerung: "ist" | "soll", ku: (d: string) => boolean = () => false, bilanzAb = 9999) => ({
     versteuerung,
     kleinunternehmerAm: ku,

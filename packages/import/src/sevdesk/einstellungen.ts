@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { id, ref, str } from "./types.ts";
+import { id, str } from "./types.ts";
 
 /*
  * Verlauf der Buchhaltungseinstellungen (GET /SevClientBookkeepingSettingsHistory, nicht in der OpenAPI), #3629. Je
@@ -9,7 +9,6 @@ import { id, ref, str } from "./types.ts";
  * - `taxationTarget` "1" Ist-, "0" Soll-Versteuerung (`BASIC_SETTINGS_IS_DEBIT_TAXATION` hat den Wert false).
  * - `smallSettlement` "1" Kleinunternehmer.
  * - `profitDeterminationMethod` "1" EÜR, "0" GuV (`BASIC_SETTINGS_IS_EUER` hat den Wert true).
- * - `accountingSystem.id` 1 SKR03, 2 SKR04 (GET /AccountingSystem).
  * - `create` ist der Zeitpunkt der Änderung. Ab welchem Monat sie galt, wählt man im Dialog, gespeichert wird es hier
  *   nicht: Am Konto stand die Umstellung auf Ist am 29.12.2023, die Voranmeldung für das 4. Quartal 2023 war schon Ist.
  */
@@ -21,7 +20,6 @@ export const sevSettingsHistorySchema = z.looseObject({
   smallSettlement: str,
   taxationTarget: str,
   profitDeterminationMethod: str,
-  accountingSystem: ref,
 });
 export type SevSettingsHistory = z.infer<typeof sevSettingsHistorySchema>;
 
@@ -32,7 +30,6 @@ export interface SevSettingsChange {
   ist: boolean | null;
   kleinunternehmer: boolean | null;
   euer: boolean | null;
-  kontenrahmen: "SKR03" | "SKR04" | null;
 }
 
 function flag(value: string | null | undefined): boolean | null {
@@ -46,20 +43,20 @@ export function mapSevSettingsHistory(entries: readonly SevSettingsHistory[]): S
   return entries
     .filter((e) => e.create && Number.isFinite(Date.parse(e.create)))
     .sort((a, b) => Date.parse(a.create!) - Date.parse(b.create!) || Number(a.id) - Number(b.id))
-    .map((e) => {
-      const system = e.accountingSystem?.id == null ? null : String(e.accountingSystem.id);
-      return {
-        at: e.create!,
-        ist: flag(e.taxationTarget),
-        kleinunternehmer: flag(e.smallSettlement),
-        euer: flag(e.profitDeterminationMethod),
-        kontenrahmen: system === "1" ? "SKR03" : system === "2" ? "SKR04" : null,
-      };
-    });
+    .map((e) => ({
+      at: e.create!,
+      ist: flag(e.taxationTarget),
+      kleinunternehmer: flag(e.smallSettlement),
+      euer: flag(e.profitDeterminationMethod),
+    }));
 }
 
-/** Stand der Einstellung am Ende des Jahres (Mitternacht deutscher Zeit); vor der ersten Änderung gilt die erste, ohne Verlauf null */
-export function settingAtYearEnd(changes: readonly SevSettingsChange[], year: number): SevSettingsChange | null {
+/**
+ * Gewinnermittlung von sevDesk zum Jahresende (Mitternacht deutscher Zeit), wie die Web-App sie abfragt: true EÜR, false
+ * GuV. Vor der ersten Änderung gilt die erste; ohne Verlauf oder ohne Angabe die EÜR. Abruf (sevdesk-einstellungen.ts in
+ * apps/web) und Sicherung aus der Web-Oberfläche (web-sicherung/plan.ts) fragen damit gleich ab.
+ */
+export function sevEuerAtYearEnd(changes: readonly SevSettingsChange[], year: number): boolean {
   const end = Date.UTC(year + 1, 0, 1) - 3600_000;
-  return changes.findLast((c) => Date.parse(c.at) < end) ?? changes[0] ?? null;
+  return (changes.findLast((c) => Date.parse(c.at) < end) ?? changes[0])?.euer ?? true;
 }

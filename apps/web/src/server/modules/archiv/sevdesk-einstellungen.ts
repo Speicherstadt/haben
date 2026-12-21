@@ -1,6 +1,6 @@
 import {
   mapSevSettingsHistory,
-  settingAtYearEnd,
+  sevEuerAtYearEnd,
   sevProfitAndLoss,
   sevSettingsHistory,
   sevEuerSummen,
@@ -51,7 +51,7 @@ export async function importSevdeskSettings(
   const entries: ProfitAndLossEntry[] = [];
   for (const year of await sevdeskYears()) {
     // Wie die Web-App: EÜR nach Zu- und Abfluss, außer sevDesk stand zum Jahresende auf GuV
-    const euer = settingAtYearEnd(changes, year)?.euer ?? true;
+    const euer = sevEuerAtYearEnd(changes, year);
     const ok = await part(
       "ProfitAndLossCalculation",
       progress,

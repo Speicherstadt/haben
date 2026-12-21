@@ -125,17 +125,17 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen und Gewinnermittlung aus sevDes
       unklar: 0,
       zeilen: [
         // Die Rechnung vom Dezember zählt erst 2024
-        { label: "Einnahmen netto", haben: 2_000_000, sevdesk: 2_344_536 },
-        { label: "Umsatzsteuer", haben: 380_000, sevdesk: 445_463 },
-        { label: "Ausgaben netto", haben: 40_000, sevdesk: 46_462 },
-        { label: "Vorsteuer", haben: 7_600, sevdesk: 322_131 },
-        { label: "Gewinn", haben: null, sevdesk: 2_338_688 },
+        { label: "Einnahmen netto", haben: 2_000_000, sevdesk: 1_200_000 },
+        { label: "Umsatzsteuer", haben: 380_000, sevdesk: 228_000 },
+        { label: "Ausgaben netto", haben: 40_000, sevdesk: 473_825 },
+        { label: "Vorsteuer", haben: 7_600, sevdesk: 60_000 },
+        { label: "Gewinn", haben: null, sevdesk: 759_175 },
       ],
     });
     expect(years.find((y) => y.year === 2024)!.sevdeskEuer!.zeilen.slice(0, 3)).toEqual([
-      { label: "Einnahmen netto", haben: 100_000, sevdesk: 2_344_536 },
-      { label: "Umsatzsteuer", haben: 19_000, sevdesk: 445_463 },
-      { label: "Ausgaben netto", haben: 10_000, sevdesk: 46_462 },
+      { label: "Einnahmen netto", haben: 100_000, sevdesk: 1_200_000 },
+      { label: "Umsatzsteuer", haben: 19_000, sevdesk: 228_000 },
+      { label: "Ausgaben netto", haben: 10_000, sevdesk: 473_825 },
     ]);
   });
 

@@ -11,13 +11,13 @@ import { sevEuerSummen, sevYearRange, stripSevProfitAndLoss } from "./euer.ts";
 describe("Verlauf der Buchhaltungseinstellungen", () => {
   const changes = mapSevSettingsHistory(verlauf.objects.map((o) => sevSettingsHistorySchema.parse(o)));
 
-  it("liest Versteuerung, Kleinunternehmer, Gewinnermittlung und Kontenrahmen je Änderung", () => {
-    expect(changes.map((c) => [c.at.slice(0, 10), c.ist, c.kleinunternehmer, c.euer, c.kontenrahmen])).toEqual([
-      ["2023-06-10", false, false, true, "SKR04"],
-      ["2023-11-26", true, false, true, "SKR04"],
-      ["2023-11-26", false, false, true, "SKR04"],
-      ["2023-12-29", true, false, true, "SKR04"],
-      ["2023-12-29", true, false, true, "SKR03"],
+  it("liest Versteuerung, Kleinunternehmer, und Gewinnermittlung je Änderung", () => {
+    expect(changes.map((c) => [c.at.slice(0, 10), c.ist, c.kleinunternehmer, c.euer])).toEqual([
+      ["2023-06-10", false, false, true],
+      ["2023-11-26", true, false, true],
+      ["2023-11-26", false, false, true],
+      ["2023-12-29", true, false, true],
+      ["2023-12-29", true, false, true],
     ]);
   });
 
@@ -40,7 +40,7 @@ describe("Verlauf der Buchhaltungseinstellungen", () => {
         accountingSystem: { id: "3" },
       },
     ]);
-    expect(c).toEqual({ at: "2024-01-01T00:00:00+01:00", ist: null, kleinunternehmer: null, euer: null, kontenrahmen: null });
+    expect(c).toEqual({ at: "2024-01-01T00:00:00+01:00", ist: null, kleinunternehmer: null, euer: null });
   });
 });
 
@@ -48,38 +48,44 @@ describe("Gewinnermittlung von sevDesk je Jahr", () => {
   it("rechnet die EÜR in Cent: Ausgaben ohne Vorsteuer und Umsatzsteuer an das Finanzamt", () => {
     expect(sevEuerSummen(gewinn["2024-true"].objects, true)).toEqual({
       euer: true,
-      einnahmenNetto: 2344536,
-      umsatzsteuer: 445463,
-      // totalcosts 5326.89 − vatout 3221.31 − taxout 1640.96; ein Darlehen (eigenes Konto 1128015) mindert in sevDesk die Kosten
-      ausgabenNetto: 46462,
-      vorsteuer: 322131,
-      ustZahlungen: 164096,
-      ustErstattungen: 81378,
-      gewinn: 2338688,
+      einnahmenNetto: 1200000,
+      umsatzsteuer: 228000,
+      // totalcosts 6838.25 − vatout 600 − taxout 1500; ein Darlehen (eigenes Konto 900003) mindert in sevDesk die Kosten
+      ausgabenNetto: 473825,
+      vorsteuer: 60000,
+      ustZahlungen: 150000,
+      ustErstattungen: 15000,
+      gewinn: 759175,
     });
   });
 
   it("zählt im Jahr mit Soll-Versteuerung nach Zufluss; nach Belegdatum (GuV) ohne Steuern", () => {
     const euer = sevEuerSummen(gewinn["2023-true"].objects, true);
     const guv = sevEuerSummen(gewinn["2023-false"].objects, false);
-    expect(euer.einnahmenNetto).toBe(2050818);
+    expect(euer.einnahmenNetto).toBe(1000000);
     expect(guv).toEqual({
       euer: false,
-      einnahmenNetto: 1908645,
+      einnahmenNetto: 900000,
       umsatzsteuer: null,
-      ausgabenNetto: 251072,
+      ausgabenNetto: 150000,
       vorsteuer: null,
       ustZahlungen: null,
       ustErstattungen: null,
-      gewinn: 1657573,
+      gewinn: 800000,
     });
+  });
+
+  it("nimmt die Einnahmen netto aus totalrevenue, der Summe von sevDesk", () => {
+    const o = gewinn["2024-true"].objects;
+    const mitSteuerfreien = { ...o, earnings: { ...o.earnings, revenue_without_tax: { value: 50 } }, totalrevenue: { value: 12050 } };
+    expect(sevEuerSummen(mitSteuerfreien, true).einnahmenNetto).toBe(1205000);
   });
 
   it("nimmt fürs Archiv die gezählten Belege heraus, Werte und Namen der Konten bleiben", () => {
     const stripped = stripSevProfitAndLoss(gewinn["2024-true"].objects) as (typeof gewinn)["2024-true"]["objects"];
     expect(JSON.stringify(stripped)).not.toContain("VoucherPos");
-    expect(stripped.costs.ic["1128015"]).toEqual({ name: "<anon>", value: -4649.97 });
-    expect(stripped.profit).toEqual({ value: 23386.88 });
+    expect(stripped.costs.ic["900003"]).toEqual({ name: "<anon>", value: -1000 });
+    expect(stripped.profit).toEqual({ value: 7591.75 });
     expect(sevEuerSummen(stripped, true)).toEqual(sevEuerSummen(gewinn["2024-true"].objects, true));
   });
 

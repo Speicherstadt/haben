@@ -7,14 +7,16 @@ import { lexToCents } from "../lexoffice/map.ts";
  * Web-App ruft sie mit `startDate` und `endDate` als Unix-Zeit (Mitternacht deutscher Zeit am 1.1. und am 31.12., der
  * 31.12. zählt ganz) und `actualTaxation` auf. `actualTaxation` ist nicht die Ist-Versteuerung der Umsatzsteuer, sondern die
  * Gewinnermittlung: Die Web-App setzt dort `defaultModelCalculationProfitAndLoss` ein, true für die EÜR nach Zu- und
- * Abfluss, false für die GuV nach Belegdatum. Am Konto belegt (test-fixtures/sevdesk/buchhaltung-1.0/profit-and-loss.json):
- * Mit true zählt eine Rechnung vom Dezember im Jahr ihrer Zahlung, auch in einem Jahr mit Soll-Versteuerung (2023).
+ * Abfluss, false für die GuV nach Belegdatum. Am Konto belegt (20.12.2026, Aufbau in
+ * test-fixtures/sevdesk/buchhaltung-1.0/profit-and-loss.json, Beträge dort erfunden): Mit true zählt eine Rechnung vom
+ * Dezember im Jahr ihrer Zahlung, auch in einem Jahr mit Soll-Versteuerung (2023).
  *
  * Aufbau mit true: `earnings` mit `revenue` (Betriebseinnahmen netto), `revenue_without_tax`, `taxin` (vereinnahmte
  * Umsatzsteuer) und `vatin` (Erstattung vom Finanzamt); `costs` mit `vatout` (gezahlte Vorsteuer), `taxout` (Umsatzsteuer
  * an das Finanzamt) und den Kosten je Buchungskonto in `ic`, `dc` und `de` (Abschreibungen), je mit `total`. Jeder Knoten
  * hat `value` in Euro als Zahl mit Rundungsresten und unter `objects` die gezählten Belege bzw. Positionen ganz.
- * `totalearnings` = Summe von `earnings`, `totalcosts` = Summe von `costs`, `profit` = Differenz. Mit false fehlen
+ * `totalrevenue` = Einnahmen netto samt `revenue_without_tax` (im Konto 0; Haben nimmt diese Summe von sevDesk, statt selbst
+ * zu addieren), `totalearnings` = Summe von `earnings`, `totalcosts` = Summe von `costs`, `profit` = Differenz. Mit false fehlen
  * `vatin`, `vatout` und `taxout`, `taxin` hat dann eine andere Bedeutung.
  */
 
@@ -63,7 +65,7 @@ export function sevEuerSummen(raw: unknown, euer: boolean): SevEuerSummen {
   const ustZahlungen = euro(p.costs?.taxout);
   return {
     euer,
-    einnahmenNetto: euro(p.earnings?.revenue) + euro(p.earnings?.revenue_without_tax),
+    einnahmenNetto: euro(p.totalrevenue),
     umsatzsteuer: euer ? euro(p.earnings?.taxin) : null,
     ausgabenNetto: euro(p.totalcosts) - (euer ? vorsteuer + ustZahlungen : 0),
     vorsteuer: euer ? vorsteuer : null,
