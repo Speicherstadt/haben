@@ -128,34 +128,35 @@ export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): I
   const t = texts(sprache, doc.currency);
   // Ein eigener Zahlungssatz könnte das Firmenkonto als Ziel nennen; bei Abtretung gilt der Satz des Belegs.
   const paid = paidInvoicePayment(doc);
-  let slug: BelegtextSlug | undefined;
-  let zusaetzlich: Record<string, string> = {};
-  if (doc.kind === "storno") slug = "rechnung.storno";
-  else if (doc.kind === "korrektur" && doc.totals.gross < 0) slug = "rechnung.korrektur";
-  else if (doc.totals.gross <= 0) slug = "rechnung.zahlung.keine";
-  else if (paid) {
-    slug = "rechnung.zahlung.bereits_bezahlt";
-    zusaetzlich = {
-      bezahlt_am: parseBelegtextPlatzhalter("bezahlt_am", paid.paidOn, sprache, doc.currency),
-      bezahlt_ueber: parseBelegtextPlatzhalter("bezahlt_ueber", paid.paidVia, sprache, doc.currency),
-    };
-  } else if (collectedByDirectDebit(doc)) {
-    slug = "rechnung.zahlung.lastschrift";
-    zusaetzlich = {
-      betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, sprache, doc.currency),
-      einzugsdatum: parseBelegtextPlatzhalter("einzugsdatum", doc.directDebit.collectionDate, sprache, doc.currency),
-      iban: parseBelegtextPlatzhalter("iban", doc.directDebit.debtorIban, sprache, doc.currency),
-      mandatsreferenz: parseBelegtextPlatzhalter("mandatsreferenz", doc.directDebit.mandateReference, sprache, doc.currency),
-      glaeubiger_id: parseBelegtextPlatzhalter("glaeubiger_id", doc.directDebit.creditorId, sprache, doc.currency),
-    };
-  }
-  let paymentText: string | undefined;
-  let statusPaymentText: string | undefined;
-  let skontoTexts: string[] | undefined;
-  if (slug) {
-    statusPaymentText = eigenerBelegtext(saetze, slug, sprache, { ...werte, ...zusaetzlich });
-  } else if (!doc.factoring) {
-    paymentText = eigenerBelegtext(saetze, "rechnung.zahlung.ueberweisung", sprache, werte) ?? satzUnterSumme(saetze.zahlungssatz, doc, werte);
+  const { slug, zusaetzlich } = ((): { slug: BelegtextSlug | undefined; zusaetzlich: Record<string, string> } => {
+    if (doc.kind === "storno") return { slug: "rechnung.storno" as const, zusaetzlich: {} };
+    if (doc.kind === "korrektur" && doc.totals.gross < 0) return { slug: "rechnung.korrektur" as const, zusaetzlich: {} };
+    if (doc.totals.gross <= 0) return { slug: "rechnung.zahlung.keine" as const, zusaetzlich: {} };
+    if (paid)
+      return {
+        slug: "rechnung.zahlung.bereits_bezahlt" as const,
+        zusaetzlich: {
+          bezahlt_am: parseBelegtextPlatzhalter("bezahlt_am", paid.paidOn, sprache, doc.currency),
+          bezahlt_ueber: parseBelegtextPlatzhalter("bezahlt_ueber", paid.paidVia, sprache, doc.currency),
+        },
+      };
+    if (collectedByDirectDebit(doc))
+      return {
+        slug: "rechnung.zahlung.lastschrift" as const,
+        zusaetzlich: {
+          betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, sprache, doc.currency),
+          einzugsdatum: parseBelegtextPlatzhalter("einzugsdatum", doc.directDebit.collectionDate, sprache, doc.currency),
+          iban: parseBelegtextPlatzhalter("iban", doc.directDebit.debtorIban, sprache, doc.currency),
+          mandatsreferenz: parseBelegtextPlatzhalter("mandatsreferenz", doc.directDebit.mandateReference, sprache, doc.currency),
+          glaeubiger_id: parseBelegtextPlatzhalter("glaeubiger_id", doc.directDebit.creditorId, sprache, doc.currency),
+        },
+      };
+    return { slug: undefined, zusaetzlich: {} };
+  })();
+  const { paymentText, statusPaymentText, skontoTexts } = (() => {
+    if (slug) return { statusPaymentText: eigenerBelegtext(saetze, slug, sprache, { ...werte, ...zusaetzlich }) };
+    if (doc.factoring) return {};
+    const paymentText = eigenerBelegtext(saetze, "rechnung.zahlung.ueberweisung", sprache, werte) ?? satzUnterSumme(saetze.zahlungssatz, doc, werte);
     const skonto = invoiceSkonto(doc);
     const eigeneSkontoSaetze = skonto.map((stufe) =>
       eigenerBelegtext(saetze, "rechnung.zahlung.skonto", sprache, {
@@ -166,12 +167,14 @@ export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): I
         zu_zahlen: parseBelegtextPlatzhalter("zu_zahlen", stufe.payable, sprache, doc.currency),
       }),
     );
-    if (eigeneSkontoSaetze.some(Boolean))
-      skontoTexts = eigeneSkontoSaetze.map((satz, index) => {
-        const stufe = skonto[index]!;
-        return satz ?? t.skonto(t.percent(stufe.percent), t.date(stufe.until), t.money(stufe.amount), t.money(stufe.payable));
-      });
-  }
+    const skontoTexts = eigeneSkontoSaetze.some(Boolean)
+      ? eigeneSkontoSaetze.map((satz, index) => {
+          const stufe = skonto[index]!;
+          return satz ?? t.skonto(t.percent(stufe.percent), t.date(stufe.until), t.money(stufe.amount), t.money(stufe.payable));
+        })
+      : undefined;
+    return { paymentText, skontoTexts };
+  })();
   return {
     ...mitPlatzhaltern(doc, werte),
     ...(paymentText ? { paymentText } : {}),
