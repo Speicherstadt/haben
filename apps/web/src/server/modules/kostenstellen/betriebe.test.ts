@@ -139,6 +139,23 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     });
   });
 
+  // tdd-review 3-5: erkenneSteuernummer nimmt eine 13-stellige Nummer im ELSTER-Format auch an, wenn sie zu einem anderen Land gehört als
+  // dem gewählten (es nennt das erkannte Land). steuerdaten speichert aber das gewählte; toElsterSteuernummer lehnt das Paar beim Senden ab.
+  it("tdd-review 3-5: eine 13-stellige Steuernummer eines anderen Landes speichert Haben nicht unter dem gewählten Bundesland", async () => {
+    await m.setBetriebe(actor, true);
+    const { toElsterSteuernummer } = await import("@haben/core");
+    // ELSTER-Format eines Finanzamts in Nordrhein-Westfalen; das Bundesland ist wie im Formular mit dem der Firma vorbelegt (Bayern)
+    const id = await m
+      .createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig", steuernummer: "5400081508159", bundesland: "BY" })
+      .catch((error: unknown) => {
+        expect(error).toBeInstanceOf(m.BetriebError);
+        return null;
+      });
+    if (id === null) return;
+    const betrieb = (await m.listBetriebe()).find((b) => b.id === id)!;
+    expect(() => toElsterSteuernummer(betrieb.steuernummer!, betrieb.bundesland!)).not.toThrow();
+  });
+
   it("ändert nur die Einkunftsart oder nur die Schreibweise des eigenen Namens, ohne den Betrieb für einen anderen gleichen Namens zu halten", async () => {
     await m.setBetriebe(actor, true);
     const lehre = await m.createBetrieb(actor, { name: "Lehre", einkunftsart: "selbstaendig" });

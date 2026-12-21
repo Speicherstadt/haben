@@ -468,4 +468,34 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     const protokoll = await annual.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
     expect(protokoll?.filename).toBe(`EUER-${YEAR}-Photovoltaik-Protokoll.pdf`);
   }, 120_000);
+
+  // tdd-review 3-5: Ein Betrieb, der bis zum Jahresende angelegt ist, im Jahr aber keine Werte hat (Tätigkeit beendet oder erst im Folgejahr
+  // begonnen), zählt nach betriebeDesJahres für das Jahr. Seine Anlage EÜR sperrt euerIssues mit „Keine Betriebseinnahmen und -ausgaben im Jahr“:
+  // Haben erwartet eine Abgabe, die es nicht zulässt; Frist, „Alle abgegeben“ und der Wechsel zur Bilanz bleiben offen.
+  it("tdd-review 3-5: jeder Betrieb, den Haben für das Jahr erwartet, lässt sich abgeben; danach ist die Frist erledigt", async () => {
+    await reset();
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2024-03-01T10:00:00Z')`;
+    for (const b of (await annual.annualOverview(YEAR, TODAY)).euer.betriebe!) {
+      expect(
+        b.issues.filter((i) => i.tone === "fehler").map((i) => i.text),
+        b.betrieb.name,
+      ).toEqual([]);
+      expect((await abgabe("send", b.betrieb.id)).ok, b.betrieb.name).toBe(true);
+    }
+    expect((await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status).toBe("erledigt");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+  }, 120_000);
+
+  // tdd-review 3-5: dateiteil zerlegt Akzente mit NFKD, ersetzt das abgetrennte Zeichen dann aber durch einen Bindestrich („Cre-me“)
+  it("tdd-review 3-5: der Dateiname des Protokolls schreibt Akzente im Namen des Betriebs ohne Bindestrich mitten im Wort", async () => {
+    await reset();
+    await sql`alter table betriebe disable trigger user`;
+    await sql`update betriebe set name = 'Café Crème' where id = ${pv}`;
+    await sql`alter table betriebe enable trigger user`;
+    await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, protocol_pdf)
+      values ('euer', ${YEAR}, ${pv}, 'send', true, 0, '', '{}', '<x/>', '<y/>', '<z/>', 'pdf')`;
+    const protokoll = await annual.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
+    expect(protokoll?.filename).toBe(`EUER-${YEAR}-Cafe-Creme-Protokoll.pdf`);
+  }, 120_000);
 });
