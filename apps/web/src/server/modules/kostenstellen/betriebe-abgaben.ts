@@ -1,13 +1,14 @@
-import { germanDay } from "@haben/core";
 import { and, between, eq, inArray, isNull, lt, or, isNotNull } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /**
- * Die Betriebe, die für ein Jahr eine Anlage EÜR haben (#484, Stufe 3-5), nach der Frist und der Übersicht gleich. Ein Betrieb zählt, wenn er
- * der Rückfall-Betrieb ist, bis zum Jahresende angelegt wurde, im Jahr Buchungszeilen mit einer KOST1 von ihm hat, ein IAB-Abzug oder eine
- * IAB-Hinzurechnung des Jahres (Abzug in den drei Jahren davor) zu ihm gehört, eine Anlage mit seiner KOST1 bis zum Jahresende angeschafft
- * ist (AfA, Privatnutzung) oder für das Jahr schon eine Abgabe oder ein Vermerk vorliegt. Ein später angelegter Betrieb ohne Werte im Jahr
- * öffnet ein erledigtes Jahr so nicht wieder. Pauschalen und Umsatzsteuer-Zahlungsanteile entstehen aus Buchungszeilen mit KOST1.
+ * Die Betriebe, die für ein Jahr eine Anlage EÜR haben (#484, Stufe 3-5), nach der Frist und der Übersicht gleich: die, die eine abgeben
+ * können oder schon abgegeben haben. Ein Betrieb zählt, wenn er der Rückfall-Betrieb ist, für das Jahr schon eine Abgabe oder ein Vermerk
+ * vorliegt oder er im Jahr Werte hat. Das nähert eine billige Abfrage an (kein Durchlauf der EÜR je Jahr): Buchungszeilen des Jahres mit
+ * einer KOST1 von ihm, ein IAB-Abzug des Jahres oder der drei Jahre davor, eine Anlage mit seiner KOST1 bis zum Jahresende angeschafft
+ * (AfA, Privatnutzung). Ein Betrieb ohne Werte im Jahr, ob später angelegt oder nicht mehr tätig, sperrt das Jahr so nicht.
+ * Pauschalen und Umsatzsteuer-Zahlungsanteile entstehen aus Buchungszeilen mit KOST1. Buchungszeilen zählen auch, wenn die KOST1 nur
+ * auf einem Konto ohne Zeile der EÜR steht; dann gäbe es für den Betrieb eine Abgabe ohne Werte.
  */
 export async function betriebeDesJahres(q: Db | Tx, year: number): Promise<Set<string>> {
   const bis = `${year + 1}-01-01`;
@@ -15,7 +16,7 @@ export async function betriebeDesJahres(q: Db | Tx, year: number): Promise<Set<s
   const kost1 = and(eq(c.dimension, "kost1"), isNotNull(c.betriebId));
   const s = schema.annualSubmissions;
   const [betriebe, buchungen, iab, anlagen, abgaben] = await Promise.all([
-    q.select({ id: schema.betriebe.id, isFallback: schema.betriebe.isFallback, createdAt: schema.betriebe.createdAt }).from(schema.betriebe),
+    q.select({ id: schema.betriebe.id, isFallback: schema.betriebe.isFallback }).from(schema.betriebe),
     q
       .selectDistinct({ id: c.betriebId })
       .from(schema.journalLines)
@@ -37,7 +38,7 @@ export async function betriebeDesJahres(q: Db | Tx, year: number): Promise<Set<s
       .where(and(eq(s.form, "euer"), eq(s.year, year), eq(s.ok, true), inArray(s.kind, ["send", "vermerk"]))),
   ]);
   const mitWerten = new Set([...buchungen, ...iab, ...anlagen, ...abgaben].flatMap((r) => (r.id ? [r.id] : [])));
-  return new Set(betriebe.filter((b) => b.isFallback || germanDay(b.createdAt) < bis || mitWerten.has(b.id)).map((b) => b.id));
+  return new Set(betriebe.filter((b) => b.isFallback || mitWerten.has(b.id)).map((b) => b.id));
 }
 
 /*

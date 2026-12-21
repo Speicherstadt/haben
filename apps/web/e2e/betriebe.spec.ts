@@ -390,12 +390,12 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
 
   // Anlage EÜR je Betrieb (#484, 3-5): der Schalter wählt den Betrieb, die Abgabe gehört zu ihm, Gesamt hat keine, die Einkommensteuer kopiert nichts
   const vorjahr = currentYear() - 1;
-  // Die Lehrtätigkeit entstand erst in diesem Jahr und hätte im Vorjahr keine Anlage EÜR (betriebeDesJahres); für den Schalter gilt sie dort als angelegt
+  // Die Lehrtätigkeit hat im Vorjahr keine Werte und bekäme dort keine Anlage EÜR (betriebeDesJahres); ihr IAB gilt dafür als Abzug des Vorjahres
   const sqlBetrieb = testClient(databaseUrlFuer("betriebe"), { max: 1 });
   try {
-    await sqlBetrieb`alter table betriebe disable trigger user`;
-    await sqlBetrieb`update betriebe set created_at = ${`${vorjahr}-06-01T00:00:00Z`} where name = 'Lehrtätigkeit'`;
-    await sqlBetrieb`alter table betriebe enable trigger user`;
+    await sqlBetrieb`alter table iab_abzuege disable trigger user`;
+    await sqlBetrieb`update iab_abzuege set jahr = ${vorjahr} where betrieb_id = (select id from betriebe where name = 'Lehrtätigkeit')`;
+    await sqlBetrieb`alter table iab_abzuege enable trigger user`;
   } finally {
     await sqlBetrieb.end();
   }
