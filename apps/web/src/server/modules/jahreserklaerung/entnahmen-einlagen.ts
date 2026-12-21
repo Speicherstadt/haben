@@ -66,12 +66,17 @@ export async function privateMovementsJeBetrieb(year: number, zuordnung: EuerBet
   // PostgreSQL nimmt höchstens 65 535 Parameter je Abfrage
   for (const block of Array.from({ length: Math.ceil(buchungen.length / 5000) }, (_, i) => buchungen.slice(i * 5000, (i + 1) * 5000))) {
     for (const r of await q
-      .select({ entryId: l.entryId, kontenrahmen: e.kontenrahmen, account: l.account, taxCode: l.taxCode, kost1: l.kost1 })
+      .select({ entryId: l.entryId, sourceType: e.sourceType, kontenrahmen: e.kontenrahmen, account: l.account, taxCode: l.taxCode, kost1: l.kost1 })
       .from(l)
       .innerJoin(e, eq(e.id, l.entryId))
       .where(inArray(l.entryId, block))) {
-      // Übrige Zeilen sind die mit Wirkung auf die EÜR, ohne Steueranteile (sie folgen ihren Nettozeilen); ohne KOST1 gehören sie zum Rückfall-Betrieb
-      if (euerZuordnung(r.kontenrahmen, r.account) === null || istEuerSteueranteil(r.kontenrahmen, r, "sonst")) continue;
+      // Übrige Zeilen sind die mit Wirkung auf die EÜR, ohne Steueranteile (sie folgen ihren Nettozeilen); ohne KOST1 gehören sie zum Rückfall-Betrieb.
+      // Die Konten der Tages-, Verpflegungs- und Entfernungspauschale haben nur mit der Herkunft der Pauschale eine Zeile.
+      if (
+        euerZuordnung(r.kontenrahmen, r.account, r.sourceType === "pauschale" ? "pauschale" : "sonst") === null ||
+        istEuerSteueranteil(r.kontenrahmen, r, "sonst")
+      )
+        continue;
       kost1JeBuchung.set(r.entryId, [...(kost1JeBuchung.get(r.entryId) ?? []), r.kost1]);
     }
   }
