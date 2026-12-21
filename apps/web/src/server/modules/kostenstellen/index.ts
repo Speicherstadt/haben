@@ -1,4 +1,4 @@
-export { euerAbgegebeneJahre, euerAbgegeben } from "./betriebe-abgaben.ts";
+export { betriebeDesJahres, euerAbgegebeneJahre, euerAbgegeben } from "./betriebe-abgaben.ts";
 export { BetriebError, createBetrieb, listBetriebe, setBetriebe, updateBetrieb, type Betrieb } from "./betriebe.ts";
 export {
   COST_CENTER_DIMENSIONS,

@@ -1,7 +1,7 @@
 import { betriebeAktiv } from "@haben/core";
 import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { listBetriebe, type Betrieb } from "../kostenstellen/index.ts";
+import { betriebeDesJahres, listBetriebe, type Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { AnnualError } from "./fehler.ts";
 
@@ -51,5 +51,7 @@ export async function abgabeBetrieb(form: string, year: number, betriebId: strin
   if (betriebId === undefined) throw new AnnualError("Mit mehreren Betrieben geht die Anlage EÜR je Betrieb; bitte den Betrieb angeben.");
   const betrieb = (await listBetriebe()).find((b) => b.id === betriebId);
   if (!betrieb) throw new AnnualError("Betrieb nicht gefunden.");
+  if (!(await betriebeDesJahres(db, year)).has(betriebId))
+    throw new AnnualError(`${betrieb.name} hat für ${year} keine Anlage EÜR: Er wurde erst später angelegt und hat in dem Jahr keine Werte.`);
   return betrieb;
 }
