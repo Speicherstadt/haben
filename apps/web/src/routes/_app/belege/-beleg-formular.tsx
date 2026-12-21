@@ -169,7 +169,7 @@ export function DocumentForm({
         onClose={() => aktionen.setAblegenOffen(false)}
       >
         <p>
-          Der Beleg wird als „kein Buchungsbeleg“ abgelegt. Er bleibt im Archiv und als Anlage erhalten, wird aber weder gebucht noch als Ausgabe gezählt.
+          Der Beleg wird als „kein Buchungsbeleg“ abgelegt. Er bleibt im Archiv und als Anlage erhalten, wird aber weder gebucht noch als Ausgabe gezählt.{" "}
           {ablegenRuecknehmbar(data)
             ? "Rückgängig geht jederzeit."
             : "Dieselbe Datei ist als Ausgangsrechnung gebucht; rückgängig geht es erst nach deren Storno."}
