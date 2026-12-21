@@ -395,8 +395,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
   it("trennt die Gutschrift einer Wasser-Abrechnung in „Gutschrift Frischwasser“ und „Gutschrift Abwasser“ (#3616)", async () => {
     await firma("SKR03");
-    // Frischwasser 7 % (200,00 € brutto) und Abwasser 0 % (100,00 € brutto), keine private Nutzung; Zahlungen 157,00 €
-    // gegen Aufwand 314,00 € → Guthaben 157,00 €, je Satz im Verhältnis der Kosten (7 %: 107,00 €, 0 %: 50,00 €).
+    // Frischwasser 7 % (200,00 € netto) und Abwasser 0 % (100,00 € brutto), keine private Nutzung; Zahlungen 471,00 €
+    // gegen Aufwand 314,00 € → Guthaben 157,00 €, je Satz im Verhältnis der Kosten.
     await abrechnungBeleg(
       "2025-08-20",
       [
@@ -404,7 +404,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
         { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
       ],
       -15_700,
-      31_400,
+      47_100,
       "Wasserabrechnung",
     );
 
@@ -457,7 +457,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
   it("nennt die Nachzahlung einer Wasser-Abrechnung nach ihrer Kostenart: „Nachzahlung Frischwasser“/„Nachzahlung Abwasser“ (#3616)", async () => {
     await firma("SKR03");
-    // Frischwasser 7 % (200,00 € brutto) und Abwasser 0 % (100,00 € brutto), Zahlungen 157,00 € → Nachzahlung 157,00 €
+    // Frischwasser 7 % (200,00 € netto) und Abwasser 0 % (100,00 € brutto), Zahlungen 157,00 € → Nachzahlung 157,00 €
     await abrechnungBeleg(
       "2025-08-20",
       [
@@ -479,7 +479,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
   it("fällt für einen Satz ohne Beschreibung auf den Art-Text der Abrechnung zurück (#3616)", async () => {
     await firma("SKR03");
-    // Frischwasser 7 % (200,00 € brutto) und Abwasser 0 % (100,00 € brutto) ohne eigene Beschreibung; die eine Art ist
+    // Frischwasser 7 % (200,00 € netto) und Abwasser 0 % (100,00 € brutto) ohne eigene Beschreibung; die eine Art ist
     // über den 7 %-Posten belegt, der 0 %-Satz trägt deshalb den Art-Text „Gutschrift Frischwasser“ (#3668).
     // Der 7 %-Posten trägt bewusst eine Mischbeschreibung, damit sich der Rückfall von seiner eigenen Beschreibung unterscheidet.
     await abrechnungBeleg(
@@ -489,7 +489,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
         { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "" },
       ],
       -15_700,
-      31_400,
+      47_100,
       "Wasserabrechnung",
     );
 
