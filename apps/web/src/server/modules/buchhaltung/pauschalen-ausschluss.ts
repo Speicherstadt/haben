@@ -27,8 +27,10 @@ export interface TagespauschaleAusschluss {
  * Mittelpunkt nur einen Teil des Jahres hat, verliert die Tagespauschale nur für diese Monate. Ohne Arbeitszimmer
  * gibt es nichts auszuschließen.
  *
- * Mit `betrieb` (#484) zählt nur die Tagespauschale dieses Betriebs. Das Arbeitszimmer gilt für alle Betriebe: Nr. 6c Satz 3 ist
- * personenbezogen, die Jahrespauschale eines Betriebs schließt die Tagespauschale jedes Betriebs in diesen Monaten aus.
+ * Mit `betrieb` (#484) zählt nur die Tagespauschale dieses Betriebs. Das Arbeitszimmer gilt für alle Betriebe: Die Jahrespauschale ist
+ * personenbezogen (BMF-Schreiben vom 15.8.2023, Rn. 1 und 20), und Nr. 6c Satz 3 schließt die Tagespauschale für die Zeiträume aus,
+ * für die sie abgezogen wird (Rn. 39), nicht nur für eine Tätigkeit; die Jahrespauschale eines Betriebs schließt also die
+ * Tagespauschale jedes Betriebs in diesen Monaten aus.
  *
  * Die Rechnung steht ohne Datenbank da, damit sie ohne Postgres geprüft werden kann.
  */
