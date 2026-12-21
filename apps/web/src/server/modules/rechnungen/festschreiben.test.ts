@@ -266,6 +266,42 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
     expect((await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand)).number).toBe(`${year}-001`);
   }, 60_000);
 
+  // Holte es sich eine zweite aus dem Pool (10), warteten zehn gleichzeitige Aufrufe für immer aufeinander (#3589)
+  it.each(["eingebaut", "eigen"] as const)(
+    "kommt mit der Verbindung seiner Transaktion aus, Layout %s",
+    async (kind) => {
+      if (kind === "eigen") {
+        const { startvorlage } = await import("@haben/dokumente");
+        const layouts = await import("../stammdaten/layouts.ts");
+        const created = await layouts.createLayout(actor, { name: "Eigenes", art: "beleg", source: startvorlage("beleg") });
+        if (!("id" in created)) throw new Error("Rückfrage statt Anlegen");
+        await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id: created.id });
+      }
+      const { db } = await import("../../db/index.ts");
+      const entwurf = await invoices.createDraft(actor, draft());
+      let freigeben!: () => void;
+      const freigabe = new Promise<void>((r) => (freigeben = r));
+      let belegt = 0;
+      const halter = Array.from({ length: 9 }, () =>
+        db.transaction(async (tx) => {
+          await tx.execute("select 1");
+          belegt++;
+          await freigabe;
+        }),
+      );
+      try {
+        await expect.poll(() => belegt).toBe(9);
+        const nummer = invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand).then((invoice) => invoice.number);
+        const frist = new Promise<"haengt">((r) => setTimeout(() => r("haengt"), 10_000));
+        expect(await Promise.race([nummer, frist])).toBe(`${year}-001`);
+      } finally {
+        freigeben();
+        await Promise.all(halter);
+      }
+    },
+    60_000,
+  );
+
   it("die nächste Nummer festzulegen wartet auf ein laufendes Festschreiben und sieht danach dessen Nummer", async () => {
     const created = await invoices.createDraft(actor, draft());
     let change: Promise<string> | undefined;
