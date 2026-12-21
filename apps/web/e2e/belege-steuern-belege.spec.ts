@@ -205,7 +205,7 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await kategorie.fill("telefon");
   await kategorie.press("Tab");
   await expect(kategorie).toHaveValue(kategorieName("telefon"));
-  // Stichwörter, die nicht im Namen stehen („Karton“, „Eingangsfracht“, „Müll“), prüft CategoryCombobox.test.ts
+  // Stichwörter, die nicht im Namen stehen („Karton“, „Eingangsfracht“, „Einfuhrzoll“, „Müll“), prüft CategoryCombobox.test.ts
   // Mehrere Wörter in beliebiger Reihenfolge, gewählt per Klick
   await kategorie.fill("leasing kfz");
   await trefferliste(page).getByRole("option", { name: "Kfz: Leasing" }).click();
@@ -1125,11 +1125,12 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
   // Seit #2391 mit dem häuslichen Arbeitszimmer eine Kategorie mehr, seit #2474 zusätzlich
-  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten, seit #3301 Entsorgung, seit #3374 Bezugsnebenkosten
-  await expect(liste).toHaveCount(44);
+  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten, seit #3301 Entsorgung, seit #3374 Bezugsnebenkosten, seit #3601 Zölle und Einfuhrabgaben
+  await expect(liste).toHaveCount(45);
   await expect(liste.filter({ hasText: "Waren und Fremdleistungen" })).toHaveText([
     /Wareneinkauf/,
     /Bezugsnebenkosten/,
+    /Zölle und Einfuhrabgaben/,
     /Fremdleistungen \(/,
     /Verpackungsmaterial/,
     /Ausgangsfrachten/,
