@@ -207,11 +207,14 @@ export const company = pgTable(
     /** Nummernformate mit Platzhaltern {JJJJ}, {JJ}, {MM}, {N…} (packages/core/src/number-format.ts) */
     invoiceNumberFormat: text("invoice_number_format").notNull().default("{JJJJ}-{NNN}"),
     quoteNumberFormat: text("quote_number_format").notNull().default("AN-{JJJJ}-{NNN}"),
-    /** Lieferscheine (#2479); der Zähler beginnt jedes Jahr neu, das Format braucht deshalb das Jahr */
+    /** Lieferscheine (#2479) und Auftragsbestätigungen (#3610) */
     deliveryNoteNumberFormat: text("delivery_note_number_format").notNull().default("LS-{JJJJ}-{NNN}"),
+    orderConfirmationNumberFormat: text("order_confirmation_number_format").notNull().default("AB-{JJJJ}-{NNN}"),
     /** Zähler je Kreis: false = beginnt jedes Jahr bei 1, true = läuft über den Jahreswechsel weiter (#328) */
     invoiceCounterRunning: boolean("invoice_counter_running").notNull().default(false),
     quoteCounterRunning: boolean("quote_counter_running").notNull().default(false),
+    orderConfirmationCounterRunning: boolean("order_confirmation_counter_running").notNull().default(false),
+    deliveryNoteCounterRunning: boolean("delivery_note_counter_running").notNull().default(false),
     /** Zähler je Kunde: eigener Nummernkreis pro Kontakt statt gemeinsamem Kreis; {KUNDENNR} wird im Format Pflicht (#1426) */
     invoiceCounterPerCustomer: boolean("invoice_counter_per_customer").notNull().default(false),
     quoteCounterPerCustomer: boolean("quote_counter_per_customer").notNull().default(false),
@@ -2331,7 +2334,7 @@ export const quotes = pgTable(
 );
 
 /**
- * Festgeschriebene Auftragsbestätigung (#1572): eigene Nummer je Belegjahr, das PDF und der Stand der Daten, aus dem es
+ * Festgeschriebene Auftragsbestätigung (#1572): eigene Nummer im Nummernkreis (#3610), das PDF und der Stand der Daten, aus dem es
  * erzeugt wurde. Nur anhängbar; externe Referenz für Wiederholungen aus der REST-API.
  */
 export const orderConfirmations = pgTable(
@@ -2357,8 +2360,8 @@ export const orderConfirmations = pgTable(
     uniqueIndex("order_confirmations_external_ref").on(t.externalSource, t.externalId),
     check("order_confirmations_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     check("order_confirmations_has_pdf", sql`${t.pdf} is not null or ${t.pdfSha256} is not null`),
-    // Kalenderjahr: Nummernkreis des Belegs (SQL)
-    check("order_confirmations_number_year", sql`${t.numberYear} = extract(year from ${t.issueDate}) and ${t.numberCounter} > 0`),
+    // Kalenderjahr: Nummernkreis des Belegs (SQL), 0 = durchlaufender Zähler (#3610)
+    check("order_confirmations_number_circle", sql`(${t.numberYear} = 0 or ${t.numberYear} = extract(year from ${t.issueDate})) and ${t.numberCounter} > 0`),
   ],
 );
 
@@ -2475,8 +2478,8 @@ export const deliveryNotes = pgTable(
     index("delivery_notes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("delivery_notes_customer_trgm_idx").using("gin", sql`haben_unaccent(${t.document} #>> '{buyer,name}') gin_trgm_ops`),
     check("delivery_notes_has_pdf", sql`${t.pdf} is not null or ${t.pdfSha256} is not null`),
-    // Kalenderjahr: Nummernkreis des Belegs (SQL)
-    check("delivery_notes_number_year", sql`${t.numberYear} = extract(year from ${t.issueDate}) and ${t.numberCounter} > 0`),
+    // Kalenderjahr: Nummernkreis des Belegs (SQL), 0 = durchlaufender Zähler (#3610)
+    check("delivery_notes_number_circle", sql`(${t.numberYear} = 0 or ${t.numberYear} = extract(year from ${t.issueDate})) and ${t.numberCounter} > 0`),
   ],
 );
 
@@ -2829,6 +2832,31 @@ export const quoteNumberCounters = pgTable(
     contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "restrict" }),
   },
   (t) => [unique().on(t.year, t.contactId).nullsNotDistinct()],
+);
+
+/**
+ * Letzte Nummer je Nummernkreis der Auftragsbestätigungen und Lieferscheine (#3610), Kreise wie bei
+ * `invoiceNumberCounters`. Einen Zähler je Kunde gibt es hier nicht, `contact_id` ist immer NULL; die Spalte bleibt,
+ * damit number-counter.ts alle Arten gleich behandelt.
+ */
+export const orderConfirmationNumberCounters = pgTable(
+  "order_confirmation_number_counters",
+  {
+    year: smallint("year").notNull(),
+    last: integer("last").notNull(),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "restrict" }),
+  },
+  (t) => [unique().on(t.year, t.contactId).nullsNotDistinct(), check("order_confirmation_number_counters_shared", sql`${t.contactId} is null`)],
+);
+
+export const deliveryNoteNumberCounters = pgTable(
+  "delivery_note_number_counters",
+  {
+    year: smallint("year").notNull(),
+    last: integer("last").notNull(),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "restrict" }),
+  },
+  (t) => [unique().on(t.year, t.contactId).nullsNotDistinct(), check("delivery_note_number_counters_shared", sql`${t.contactId} is null`)],
 );
 
 /** Gesellschafter einer GbR (#639); die Beteiligtennummer (wie in der Feststellungserklärung) ist der Schlüssel und bleibt über die Jahre gleich */

@@ -65,9 +65,12 @@ export function exportFilename(year: number, now = new Date()): string {
 export async function exportYears(now = new Date()): Promise<number[]> {
   // Kalenderjahr: das Archiv ist nach Kalenderjahren geordnet (jahr.ts)
   const rows = await db.execute<{ y: number }>(sql`
-    select extract(year from issue_date)::int as y from invoices where status = 'final'
-    union select number_year::int from order_confirmations
-    union select number_year::int from delivery_notes
+    select extract(year from issue_date)::int as y from (
+      select issue_date from invoices where status = 'final'
+      -- Belegdatum statt number_year: Beim durchlaufenden Zähler ist der Kreis 0 (#3610)
+      union select issue_date from order_confirmations
+      union select issue_date from delivery_notes
+    ) belege
     union select extract(year from coalesce(document_date, (uploaded_at at time zone 'Europe/Berlin')::date))::int from documents
     union select extract(year from date)::int from journal_entries
     union select extract(year from booking_date)::int from bank_transactions where bank_account_id not in (select id from bank_accounts where excluded_at is not null)

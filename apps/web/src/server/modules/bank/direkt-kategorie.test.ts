@@ -275,6 +275,24 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
   });
 
   it.each([
+    ["SKR03", "ist", { bank: "1200", aufwand: "3850" }],
+    ["SKR04", "soll", { bank: "1800", aufwand: "5840" }],
+  ] as const)("%s, %s: direkt gebuchte Zölle stehen in der Zeile des Wareneinkaufs (#3601)", async (kr, versteuerung, konten) => {
+    await firma(kr, versteuerung);
+    await bank.importStatement(actor, dkbCsv([["12.06.26", "Zoll Musterstadt", "Einfuhrabgaben Mai", "-45,00"]]), null);
+    const transactionId = await umsatz(-45_00);
+    await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -45_00, kategorie: { kategorie: "zoelle", steuersatz: 0 } });
+    expect(await salden()).toEqual({ [konten.bank]: -45_00, [konten.aufwand]: 45_00 });
+    expect((await figures.computeVatFigures({ year: 2026, month: 6 })).kz66).toBe(0);
+    const euer = await reports.euerForYear(2026);
+    expect(euer.ausgaben.find((l) => l.key === "ausgabe:zoelle")?.amount).toBe(45_00);
+    const anlage = await annual.euerYear(2026);
+    expect(anlage.figures.waren).toBe(45_00);
+    expect(anlage.figures.uebrige).toBeUndefined();
+    await keineAbweichung(2026, 6);
+  });
+
+  it.each([
     ["SKR03", "soll", { bank: "1200", aufwand: "4969" }],
     ["SKR04", "ist", { bank: "1800", aufwand: "6859" }],
   ] as const)("%s, %s: direkt gebuchte Entsorgung steht bei den übrigen Betriebsausgaben (#3301)", async (kr, versteuerung, konten) => {

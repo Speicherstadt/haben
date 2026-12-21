@@ -356,13 +356,18 @@ export const copyInvoiceAsReplacementDraft = createServerFn({ method: "POST" })
     return { id: draft.id };
   });
 
-/** Nummernkreise für Rechnungen und Angebote, heute: im Jahr oder durchlaufend */
+/** Nummernkreise für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine, heute: im Jahr oder durchlaufend */
 export const getNumbering = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const date = today();
-    const [invoice, quote] = await Promise.all([numbering(date, "rechnung"), numbering(date, "angebot")]);
-    return { invoice, quote };
+    const [invoice, quote, orderConfirmation, deliveryNote] = await Promise.all([
+      numbering(date, "rechnung"),
+      numbering(date, "angebot"),
+      numbering(date, "auftragsbestaetigung"),
+      numbering(date, "lieferschein"),
+    ]);
+    return { invoice, quote, orderConfirmation, deliveryNote };
   });
 
 /** Die Nummernkreise eines Kunden (#1426): je Art nur, wenn deren Zähler je Kunde läuft, sonst null */
@@ -376,7 +381,7 @@ export const saveNextNumber = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
-      kind: z.enum(["rechnung", "angebot"]).default("rechnung"),
+      kind: z.enum(["rechnung", "angebot", "auftragsbestaetigung", "lieferschein"]).default("rechnung"),
       next: z.number().int().min(1).max(999_999),
       contactId: z.string().uuid().nullable().optional(),
     }),
