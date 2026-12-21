@@ -19,14 +19,14 @@ Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angebo
 
 Name, Anschrift, Steuernummer, USt-IdNr., Registerangaben und Nummernkreise bleiben die der Firma, auf jedem Beleg.
 
-- Das erste Profil heißt **Standard**; es ist die Gestaltung, die du bisher hattest. Ein neues Profil übernimmt dessen Gestaltung, du änderst danach, was anders sein soll. Höchstens zehn Profile.
+- Das erste Profil heißt **Standard**; es ist die Gestaltung, die du bisher hattest. Ein neues Profil übernimmt dessen Akzentfarbe, Schrift, Fußzeile und Layouts; Logo und Briefpapier lädst du je Profil hoch. Höchstens zehn Profile.
 - Ab dem zweiten Profil wählst du oben in der Karte, für welches Profil die Karten darunter gelten (**Gestaltung bearbeiten für**). Das Zahnrad in der [Vorschau](rechnungen.md#vorschau) bearbeitet das Profil des Belegs.
 - **Als Standard** macht ein anderes Profil zum Standard. Es gilt für Kontakte und Entwürfe ohne eigene Wahl, für Lohnabrechnungen und Ausschüttungen, Auftragsbestätigungen und Lieferscheine ohne Angebot oder Rechnung sowie das Logo in der Navigation.
 - Am [Kontakt](kontakte.md) wählst du unter **Weitere Angaben** das Profil, das neue Rechnungen, Angebote und Serienrechnungen an ihn vorschlagen. In Rechnung und Angebot steht das Feld **Markenprofil** unter dem Kunden; ein anderer Kunde bringt sein Profil mit.
 - Beim Festschreiben hält der Beleg sein Profil mit Kontaktangaben und Zahlungskonto fest wie die übrigen Angaben zum Verkäufer. Storno, Korrektur, Kopie, Mahnung, Auftragsbestätigung, Lieferschein und die Rechnung aus dem Angebot erscheinen im Profil des Belegs, auf den sie sich beziehen, mit der Gestaltung von heute.
 - **Löschen** fragt nach; das Standardprofil lässt sich nicht löschen. Kontakte, Entwürfe und Serienrechnungen mit diesem Profil nehmen danach das Standardprofil, festgeschriebene Belege behalten ihr PDF und ihre Angaben.
 
-Mit nur einem Profil ändert sich nichts: Es gibt keine Auswahl, und alle Belege erscheinen wie bisher.
+Mit nur einem Profil gibt es keine Auswahl.
 
 ## Logo
 
