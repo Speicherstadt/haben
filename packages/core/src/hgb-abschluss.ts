@@ -1,5 +1,6 @@
 import type { Cents } from "./money.ts";
 import type { Kontenrahmen } from "./posting.ts";
+import { personenkontoRolle, sammelkontoFuerSaldo } from "./personenkonten.ts";
 import { carriesForward } from "./vortrag.ts";
 import { isBilanz, postenForSaldo, postenOf, type BilanzPosten, type GuvPosten, type Posten } from "./hgb.ts";
 
@@ -87,8 +88,11 @@ export function abschluss(kontenrahmen: Kontenrahmen, salden: readonly Abschluss
       offeneVortraege.push({ account, saldo });
       continue;
     }
-    const posten = postenForSaldo(kontenrahmen, account, saldo);
-    if (posten === null || isBilanz(posten) !== carriesForward(kontenrahmen, account)) {
+    // Ein Personenkonto aus einem Belegimport steht, wo sein Sammelkonto mit diesem Saldo stünde
+    const rolle = personenkontoRolle(account);
+    const konto = rolle ? sammelkontoFuerSaldo(kontenrahmen, rolle, saldo) : account;
+    const posten = postenForSaldo(kontenrahmen, konto, saldo);
+    if (posten === null || isBilanz(posten) !== carriesForward(kontenrahmen, konto)) {
       nichtZugeordnet.push({ account, saldo });
       continue;
     }
