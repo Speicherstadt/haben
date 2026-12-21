@@ -55,7 +55,7 @@ export type SevAccountNumbers = { skr03?: string | null; skr04?: string | null }
  * Kontenrahmen je `accountingSystem` in sevDesk (GET /AccountingSystem): 1 SKR03, 2 SKR04; die übrigen (SKRAT, SKRCH,
  * Frankreich, …) kennt Haben nicht.
  */
-const SEV_ACCOUNTING_SYSTEMS: Record<string, Kontenrahmen> = { "1": "SKR03", "2": "SKR04" };
+export const SEV_ACCOUNTING_SYSTEMS: Record<string, Kontenrahmen> = { "1": "SKR03", "2": "SKR04" };
 
 const filled = (value: string | null | undefined) => (value ?? "").trim() !== "";
 

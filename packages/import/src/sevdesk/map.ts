@@ -329,7 +329,7 @@ export function isSevVoucherImportable(v: SevVoucher): boolean {
  *
  * Trinkgeld (`tip`) führt sevDesk außerhalb der Positionen und zählt es in `sumGross` mit (#3629). Es trägt keine
  * Umsatzsteuer und wird eine eigene Kategorie mit 0 % auf dem Konto der Hauptposition (größter Nettobetrag): Bei einer
- * Bewirtung bleibt es Teil der Bewirtung (70 % abziehbar, § 4 Abs. 5 Satz 1 Nr. 2 EStG). Ohne diese Zeile fiele der
+ * Bewirtung bleibt es Teil der Bewirtung (R 4.10 Abs. 5 EStR, 70 % abziehbar nach § 4 Abs. 5 Satz 1 Nr. 2 EStG). Ohne diese Zeile fiele der
  * Unterschied zwischen Kopf und Positionen in den größten Steuersatz.
  */
 export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMappedVoucher {

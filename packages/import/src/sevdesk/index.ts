@@ -79,6 +79,7 @@ export {
 } from "./anlagen.ts";
 export {
   sevAccountCategory,
+  SEV_ACCOUNTING_SYSTEMS,
   sevAccountNumbersOf,
   sevDatevNumbers,
   type SevAccountCategory,

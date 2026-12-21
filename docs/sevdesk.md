@@ -123,9 +123,9 @@ Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten un
 | Erlöskonto | Erlöse |
 | anderes Konto, Konto ohne Nummer | „Sonstiges“, in der Belegansicht mit dem Konto; ändere übernommene Belege bei Bedarf in Haben. Im Abgleich zählen sie als Einnahme bzw. Ausgabe: Privates, Darlehen und Umsatzsteuer an das Finanzamt darunter ziehst du selbst ab |
 
-**Eigene Kategorien** aus sevDesk haben keine Nummer nach SKR03 und SKR04, nur die Nummer im Kontenrahmen deines sevDesk-Kontos. Haben liest sie mit dem Kontenrahmen ab, den sevDesk dazu nennt. Eine eigene Kategorie „Darlehen“ auf 1705 zählt dann wie das Darlehenskonto. Eine Nummer, die der DATEV-Kontenrahmen nicht kennt (etwa 4531), bleibt „Sonstiges“, ebenso jede eigene Kategorie aus einem anderen Kontenrahmen als SKR03 und SKR04. Ein Abruf vor Haben 0.20 hat die Nummer nicht mitgeholt: Ruf einmal erneut ab.
+**Eigene Kategorien** aus sevDesk haben keine Nummer nach SKR03 und SKR04, nur die Nummer im Kontenrahmen deines sevDesk-Kontos. Haben liest sie mit dem Kontenrahmen ab, den sevDesk dazu nennt. Eine eigene Kategorie „Darlehen“ auf 1705 zählt dann wie das Darlehenskonto. Eine Nummer, die der DATEV-Kontenrahmen nicht kennt (etwa 4531), bleibt „Sonstiges“, ebenso jede eigene Kategorie aus einem anderen Kontenrahmen als SKR03 und SKR04. Ein früherer Abruf hat die Nummer nicht mitgeholt: Ruf einmal erneut ab.
 
-Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag. **Trinkgeld** führt sevDesk neben den Positionen. Haben nimmt es ohne Umsatzsteuer zur Kategorie der Position mit dem größten Nettobetrag, bei einer Bewirtung also zur Bewirtung. Belege, die vor Haben 0.20 abgerufen wurden, behalten die alte Aufteilung: Dort steckt das Trinkgeld im Netto des größten Steuersatzes, ein neuer Abruf ändert sie nicht.
+Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag. **Trinkgeld** führt sevDesk neben den Positionen. Haben nimmt es ohne Umsatzsteuer zur Kategorie der Position mit dem größten Nettobetrag, bei einer Bewirtung also zur Bewirtung. Belege aus einem früheren Abruf behalten die alte Aufteilung: Dort steckt das Trinkgeld im Netto des größten Steuersatzes, ein neuer Abruf ändert sie nicht.
 
 ### Weder Einnahme noch Ausgabe
 

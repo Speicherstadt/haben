@@ -1,4 +1,4 @@
-import { RANGES } from "@haben/import";
+import { RANGES, SEV_ACCOUNTING_SYSTEMS } from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
 
 const ranges = (list: [number, number][]) => `array[${list.map(([from, to]) => `int4range(${from}, ${to}, '[]')`).join(", ")}]`;
@@ -21,7 +21,8 @@ export function accountingTypeNumberKind(kontenrahmen: keyof typeof RANGES, valu
  * beide (eigenes Konto), `accountingSystemNumber.number` im Kontenrahmen aus `accountingSystem` (1 SKR03, 2 SKR04, #3629).
  */
 function answerNumber(raw: string, field: "skr03" | "skr04"): string {
-  const system = field === "skr03" ? "1" : "2";
+  const chart = field === "skr03" ? "SKR03" : "SKR04";
+  const system = Object.keys(SEV_ACCOUNTING_SYSTEMS).find((id) => SEV_ACCOUNTING_SYSTEMS[id] === chart);
   return `(case when coalesce(${raw}->>'skr03', '') = '' and coalesce(${raw}->>'skr04', '') = ''
       and ${raw}->'accountingSystemNumber'->'accountingSystem'->>'id' = '${system}'
     then trim(${raw}->'accountingSystemNumber'->>'number') else ${raw}->>'${field}' end)`;
