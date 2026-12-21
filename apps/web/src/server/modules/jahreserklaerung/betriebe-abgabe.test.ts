@@ -386,4 +386,50 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
       ["Photovoltaik", "gewerbe", (await annual.euerYear(YEAR, pv)).gewinn],
     ]);
   }, 120_000);
+
+  // Selbstprüfung 3-5, Befund 1: Die eigene Steuernummer des Betriebs gehört in jedem Jahr in den Vorsatz („Tragen Sie die Steuernummer, unter der der
+  // Betrieb geführt wird“, Anleitung zur Anlage EÜR, Allgemeine Angaben). Erst ab 2025 gibt es Leitsteuernummer und W-IdNr; ERiC 45.2.6.0 nimmt eine
+  // Anlage EÜR 2023 und 2024 mit einer anderen Steuernummer im Vorsatz und ohne Leitsteuernummer an.
+  it("Review 3-5: auch vor 2025 steht die eigene Steuernummer des Betriebs im Vorsatz, nur Leitsteuernummer und W-IdNr fehlen", async () => {
+    await reset();
+    await sql`alter table betriebe disable trigger user`;
+    await sql`update betriebe set steuernummer = '296/815/08153', bundesland = 'BY', w_idnr = 'DE123456788-00002' where id = ${pv}`;
+    await sql`alter table betriebe enable trigger user`;
+    // Das XML der Abgabe 2024 (ohne Buchungen in 2024 bräche checkAnnual mit „Keine Betriebseinnahmen“ ab, darum direkt)
+    const { annualXml } = await import("./erklaerung-xml.ts");
+    const { listBetriebe } = await import("../kostenstellen/index.ts");
+    const betrieb = (await listBetriebe()).find((b) => b.id === pv)!;
+    const checked = { company: await stammdaten.loadCompany(), data: await annual.euerYear(2024, pv), betrieb };
+    const { xml } = await annualXml("euer", 2024, checked, true, "12345");
+    expect(tag(xml, "StNr")).toBe("9296081508153");
+    expect(xml).not.toContain("E6000026");
+    expect(xml).not.toContain("E6000404");
+  }, 120_000);
+
+  // Selbstprüfung 3-5, Befund 2: Ein Betrieb, der nach den Abgaben aller Betriebe eines Jahres angelegt wird (eine neue Tätigkeit im Folgejahr), macht
+  // das schon erledigte Jahr wieder offen: Frist überfällig, Wechsel zur Bilanz gesperrt, und Haben verlangt für ihn eine leere Anlage EÜR.
+  it("Review 3-5: ein nach den Abgaben neu angelegter Betrieb öffnet das abgegebene Jahr nicht wieder", async () => {
+    await reset();
+    const status = async () => (await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status;
+    await abgabe("send", ber);
+    await abgabe("send", pv);
+    expect(await status()).toBe("erledigt");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('Lehrtätigkeit', 'selbstaendig', false, 'test')`;
+    expect(await status()).toBe("erledigt");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+  }, 120_000);
+
+  // Selbstprüfung 3-5, Befund 3: Der Name des Betriebs ist die Art des Betriebs (E6000017), die das Schema E77 auf 25 Zeichen begrenzt
+  // (String_MinL1_MaxL25; ERiC: „darf maximal 25 Zeichen enthalten“); Namen dürfen 80 Zeichen haben. Die Übersicht muss das vor dem Senden
+  // und vor „Für ELSTER kopieren“ als Fehler am Betrieb zeigen.
+  it("Review 3-5: ein Betriebsname über 25 Zeichen ist ein Fehler am Betrieb, bevor ERiC ihn ablehnt", async () => {
+    await reset();
+    await sql`alter table betriebe disable trigger user`;
+    await sql`update betriebe set name = 'Photovoltaikanlage Dach Nord' where id = ${pv}`;
+    await sql`alter table betriebe enable trigger user`;
+    const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
+    const fehler = stand.betriebe!.find((b) => b.betrieb.id === pv)!.issues.filter((i) => i.tone === "fehler");
+    expect(fehler.map((i) => i.text).join(" ")).toMatch(/25/);
+  }, 120_000);
 });
