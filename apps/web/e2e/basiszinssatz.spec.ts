@@ -450,6 +450,7 @@ test("Belegtext Zahlung: eigener Satz in der Vorschau der Rechnung, zurück zum 
   const standardtext = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
   const karte = page.getByRole("region", { name: "Belegtexte" });
   const ueberweisung = karte.getByRole("region", { name: "Zahlung per Überweisung" });
+  const dialog = page.getByRole("dialog", { name: "Zahlung per Überweisung" });
   const bearbeiten = async () => {
     await gehe(page, "/einstellungen?bereich=belegtexte");
     await ueberweisung.getByRole("button", { name: "Text bearbeiten" }).click();
@@ -458,14 +459,14 @@ test("Belegtext Zahlung: eigener Satz in der Vorschau der Rechnung, zurück zum 
   const zuruecksetzen = async () => {
     const deutsch = await bearbeiten();
     await deutsch.getByRole("textbox", { name: "Deutsch" }).fill("");
-    await deutsch.getByRole("button", { name: "Speichern und schließen" }).click();
+    await dialog.getByRole("button", { name: "Speichern und schließen" }).click();
     await expect(ueberweisung).toContainText(standardtext);
   };
 
   const deutsch = await bearbeiten();
   try {
     await deutsch.getByRole("textbox", { name: "Deutsch" }).fill(eigenerText);
-    await deutsch.getByRole("button", { name: "Speichern und schließen" }).click();
+    await dialog.getByRole("button", { name: "Speichern und schließen" }).click();
     await expect(ueberweisung).toContainText(eigenerText);
 
     // Ohne Betrag stünde „Es ist keine Zahlung erforderlich.“: eine Position, gespeichert wird der Entwurf nicht
