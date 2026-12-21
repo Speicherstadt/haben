@@ -221,7 +221,7 @@ export function bookingIssueList(
   // falschem Vorzeichen im Feld ließe sich aber speichern, und die Richtung steht im Merker (`saldo`), nicht im Betrag.
   const betragProblem = abrechnungBetragProblem(doc, amounts);
   if (betragProblem) issues.push({ text: betragProblem, feld: "abrechnung" });
-  const aufteilung = abrechnungAufteilungIssue(doc.abrechnung, amounts, positionen);
+  const aufteilung = abrechnungAufteilungIssue(doc, amounts, positionen);
   if (aufteilung) issues.push(aufteilung);
   // Nicht abziehbare Geschenke (#2474): ohne Vorsteuer zu ihrem Satz, nicht mit § 13b oder Erwerb
   const ohneAbzug = vorsteuerabzugProblem(positionen, doc.reverseCharge, anteil);

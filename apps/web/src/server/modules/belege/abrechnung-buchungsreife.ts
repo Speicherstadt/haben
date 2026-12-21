@@ -3,7 +3,7 @@ import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechn
 import { abrechnungNichtTeilbar } from "./beleg-eingabe.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
-import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
+import { abrechnungBetraege, ohneTeilung, type Betragszeile } from "./extraction-abrechnung.ts";
 import { ganzPrivat, istEntnahme, type Belegposition } from "./positionen.ts";
 
 /*
@@ -40,28 +40,33 @@ export function abrechnungKontierung(
 
 /**
  * Passt die gespeicherte Aufteilung der Differenz zu den Kostenpositionen? Bis v0.19.1 zählte eine Minus-Position beim
- * Verteilen wie eine Plus-Position, und ohne Vorauszahlung verschob ein Rundungscent den ganzen Betrag. „Buchen“ speichert
- * nur einen geänderten Beleg, und eine Neuerfassung übernimmt die Beträge des Originals: Ohne diese Probe buchten solche
- * Entwürfe weiter die falsche Vorsteuer, während die Vorschau schon die richtige zeigt. Speichern rechnet neu; dafür steht
- * `amounts` am Hinweis, daran erkennt das Formular den Beleg als geändert (-beleg-felder.ts).
+ * Verteilen wie eine Plus-Position, und wo es nichts zu teilen gab, verschob ein Rundungscent den ganzen Betrag. „Buchen“
+ * speichert nur einen geänderten Beleg, und eine Neuerfassung übernimmt die Beträge des Originals: Ohne diese Probe buchten
+ * solche Entwürfe weiter die falsche Vorsteuer, während die Vorschau schon die richtige zeigt. Speichern rechnet neu; dafür
+ * steht `amounts` am Hinweis, daran erkennt das Formular den Beleg als geändert (-beleg-felder.ts).
  *
- * Mit Vorauszahlungen und ohne Minus neben Plus bleibt die Aufteilung der Auslesung, wie sie ist. Ohne Vorauszahlung darf
- * der Beleg die Steuer anders runden als Haben, bis zu einem Cent je Position.
+ * Geteilte Beträge ohne Minus neben Plus bleiben, wie die Auslesung sie las. Ergeben die Positionen schon die Differenz,
+ * darf der Beleg die Steuer anders runden als Haben, bis zu einem Cent je Position. Bei § 13b und Erwerb ist der Betrag
+ * netto, die Aufteilung rechnet brutto: Dort gibt es keine Probe.
  */
 export function abrechnungAufteilungIssue(
-  merker: AbrechnungMerker | null,
-  amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
+  { abrechnung: merker, reverseCharge }: Pick<Document, "abrechnung" | "reverseCharge">,
+  amounts: readonly Betragszeile[],
   positionen: readonly Belegposition[],
 ): { text: string; feld?: "amounts" } | null {
-  if (!merker) return null;
+  if (!merker || reverseCharge) return null;
   const gemischt = gemischteVorzeichen(positionen.map((p) => p.net));
-  if (!gemischt && merker.zahlungen.length > 0) return null;
+  const ungeteilt = ohneTeilung(positionen, merker.betrag) !== null;
+  if (!gemischt && !ungeteilt) return null;
   const soll = abrechnungBetraege(positionen, merker);
   if (soll === null) return gemischt ? { text: abrechnungNichtTeilbar(positionen).replace(/\.$/, "") } : null;
-  const spielraum = gemischt ? 0 : positionen.length;
+  const spielraum = ungeteilt ? positionen.length : 0;
   const gleich = (a: Cents, b: Cents) => Math.abs(a - b) <= spielraum;
+  // Eine kostenlose Zeile oder ein aufgehobener Satz bucht nichts und fehlt deshalb oft auf einer der beiden Seiten
+  const mitBetrag = (zeilen: readonly Betragszeile[]) => zeilen.filter((a) => a.net !== 0 || a.tax !== 0);
+  const [ist, erwartet] = [mitBetrag(amounts), mitBetrag(soll)];
   const passt =
-    soll.length === amounts.length && soll.every((s) => amounts.some((a) => a.taxRate === s.taxRate && gleich(a.net, s.net) && gleich(a.tax, s.tax)));
+    erwartet.length === ist.length && erwartet.every((s) => ist.some((a) => a.taxRate === s.taxRate && gleich(a.net, s.net) && gleich(a.tax, s.tax)));
   return passt ? null : { text: "Die Aufteilung der Differenz passt nicht zu den Kostenpositionen; speichere den Beleg neu", feld: "amounts" };
 }
 

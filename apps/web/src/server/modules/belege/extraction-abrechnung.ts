@@ -149,7 +149,7 @@ export function saetzeGegenlaeufig(kosten: readonly Betragszeile[]): boolean {
  * Satz rundet, gilt das bis zu einem halben Cent für jede davon; den Rest trägt wie bei `distribute` der größte Anteil,
  * hier unter den Sätzen mit Steuer. `null` heißt: Es bleibt mehr als eine Rundung.
  */
-function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betragszeile[] | null {
+export function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betragszeile[] | null {
   const jeSatz = betraegeJeSatz(kosten).map(({ taxRate, net }) => ({ taxRate, net, tax: taxOf(net, taxRate) }));
   const summe = bruttosumme(jeSatz);
   const richtung = Math.sign(summe) === Math.sign(gross) ? 1 : -1;
