@@ -1,5 +1,5 @@
 {
-  "id": "6cdaeb27-bce5-453f-bfbd-ed795640f538",
+  "id": "ae4d8808-6c02-47d1-a2fb-29cad9332444",
   "prevId": "30576f8a-bdf8-413a-941c-5ef76689c193",
   "version": "7",
   "dialect": "postgresql",
@@ -11682,135 +11682,6 @@
         "gbr_shares_weight": {
           "name": "gbr_shares_weight",
           "value": "\"gbr_shares\".\"weight\" between 0 and 1000000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.gbr_special_items": {
-      "name": "gbr_special_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "partner_number": {
-          "name": "partner_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subkind": {
-          "name": "subkind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "gbr_special_items_date": {
-          "name": "gbr_special_items_date",
-          "columns": [
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gbr_special_items_partner_number_gbr_partners_id_fk": {
-          "name": "gbr_special_items_partner_number_gbr_partners_id_fk",
-          "tableFrom": "gbr_special_items",
-          "tableTo": "gbr_partners",
-          "columnsFrom": [
-            "partner_number"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "gbr_special_items_document_id_documents_id_fk": {
-          "name": "gbr_special_items_document_id_documents_id_fk",
-          "tableFrom": "gbr_special_items",
-          "tableTo": "documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "gbr_special_items_kind": {
-          "name": "gbr_special_items_kind",
-          "value": "\"gbr_special_items\".\"kind\" in ('einnahme', 'ausgabe', 'verguetung')"
-        },
-        "gbr_special_items_subkind": {
-          "name": "gbr_special_items_subkind",
-          "value": "(\"gbr_special_items\".\"kind\" = 'verguetung' and \"gbr_special_items\".\"subkind\" is not null and \"gbr_special_items\".\"subkind\" in ('taetigkeit', 'darlehen', 'unbeweglich', 'beweglich', 'rechte')) or (\"gbr_special_items\".\"kind\" = 'ausgabe' and (\"gbr_special_items\".\"subkind\" is null or \"gbr_special_items\".\"subkind\" = 'zinsen')) or (\"gbr_special_items\".\"kind\" = 'einnahme' and \"gbr_special_items\".\"subkind\" is null)"
-        },
-        "gbr_special_items_amount": {
-          "name": "gbr_special_items_amount",
-          "value": "\"gbr_special_items\".\"amount\" between 1 and 100000000000"
-        },
-        "gbr_special_items_text": {
-          "name": "gbr_special_items_text",
-          "value": "char_length(trim(\"gbr_special_items\".\"text\")) between 1 and 200"
         }
       },
       "isRLSEnabled": false
@@ -27438,6 +27309,52 @@
           "value": "\"webhook_deliveries\".\"status\" in ('offen', 'zugestellt', 'aufgegeben')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.webhook_rechnung_zahlung": {
+      "name": "webhook_rechnung_zahlung",
+      "schema": "",
+      "columns": {
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "zeilen": {
+          "name": "zeilen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gemeldet_at": {
+          "name": "gemeldet_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "webhook_rechnung_zahlung_invoice_id_invoices_id_fk": {
+          "name": "webhook_rechnung_zahlung_invoice_id_invoices_id_fk",
+          "tableFrom": "webhook_rechnung_zahlung",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.webhooks": {

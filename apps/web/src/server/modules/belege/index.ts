@@ -17,7 +17,7 @@ export {
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
-export { gutschriftUebernommen, ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
+export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
 export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
@@ -96,7 +96,8 @@ export {
   wiederOeffnen,
   type OutgoingRow,
 } from "./inbox-ausgang.ts";
-export { alsGutschriftUebernommen, angabenFuerAusBeleg, einliefernGutschrift, type GutschriftEinlieferung } from "./gutschrift-uebernehmen.ts";
+export { rechnungUebernommen } from "./rechnung-uebernommen.ts";
+export { angabenFuerAusBeleg, einliefernGutschrift, type GutschriftEinlieferung } from "./gutschrift-uebernehmen.ts";
 export { eindeutigePruefen, eindeutigeUebernehmen, type EindeutigGeprueft, type EindeutigUebernommen } from "./inbox-ausgang-eindeutig.ts";
 export {
   createDauerbeleg,
