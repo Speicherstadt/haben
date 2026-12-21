@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { extractWithAnthropic } from "./extraction-anthropic.ts";
 import { limitGate, type SentRequest } from "./extraction-limits.ts";
-import { extractionSchema } from "./extraction-schema.ts";
+import { EXTRACTION_INSTRUCTIONS, extractionSchema } from "./extraction-schema.ts";
 import { startTestService, type Reply, type TestService } from "./test-ki-dienst.ts";
 
 /*
@@ -105,47 +106,64 @@ interface Schema {
   $ref?: string;
   $defs?: Record<string, Schema>;
   type?: string | string[];
+  description?: string;
   anyOf?: Schema[];
   items?: Schema;
   properties?: Record<string, Schema>;
   required?: string[];
 }
 
-/** Felder mit Union und optionale Felder, auch in Listen, Unterobjekten und hinter `$ref` */
-function felderZaehlen(wurzel: Schema) {
-  const mitUnion: string[] = [];
-  const optional: string[] = [];
-  const aufloesen = (schema: Schema): Schema => (schema.$ref ? aufloesen(wurzel.$defs![schema.$ref.split("/").at(-1)!]!) : schema);
-  const lesen = (roh: Schema, pfad: string) => {
-    const schema = aufloesen(roh);
-    for (const variante of schema.anyOf ?? []) lesen(variante, pfad);
-    if (schema.items) lesen(schema.items, pfad);
-    for (const [name, feld] of Object.entries(schema.properties ?? {})) {
-      const { anyOf, type } = aufloesen(feld);
-      if (anyOf || Array.isArray(type)) mitUnion.push(pfad + name);
-      if (!schema.required?.includes(name)) optional.push(pfad + name);
-      lesen(feld, `${pfad}${name}.`);
-    }
-  };
-  lesen(wurzel, "");
-  return { mitUnion, optional };
+interface Feld {
+  pfad: string;
+  schema: Schema;
+  pflicht: boolean;
 }
 
+/** Alle Felder und Listeneinträge mit Pfad, auch in Unterobjekten und hinter `$ref` */
+function alleFelder(wurzel: Schema): Feld[] {
+  const aufloesen = (schema: Schema): Schema => (schema.$ref ? aufloesen(wurzel.$defs![schema.$ref.split("/").at(-1)!]!) : schema);
+  const feld = (roh: Schema, pfad: string, pflicht: boolean): Feld[] => {
+    const schema = aufloesen(roh);
+    return [{ pfad, schema, pflicht }, ...unterfelder(schema, pfad)];
+  };
+  const unterfelder = (schema: Schema, pfad: string): Feld[] => [
+    ...(schema.anyOf ?? []).flatMap((variante) => unterfelder(aufloesen(variante), pfad)),
+    ...(schema.items ? feld(schema.items, `${pfad}[]`, true) : []),
+    ...Object.entries(schema.properties ?? {}).flatMap(([name, wert]) => feld(wert, `${pfad}.${name}`, !!schema.required?.includes(name))),
+  ];
+  return unterfelder(wurzel, "");
+}
+
+const pfade = (felder: Feld[]) => felder.map(({ pfad }) => pfad);
+
 describe("Anthropic: Schema der strukturierten Ausgabe (#3687)", () => {
+  const gesendet = async () => {
+    await auslesen(TELEFONRECHNUNG);
+    return service.requests.at(-1)!.body as { system: string; output_config: { format: { type: string; schema: Schema } } };
+  };
+
   // Grenzen bis Claude 5.5: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules#explicit-limits
   it("bleibt in den Grenzen der API: höchstens 16 Felder mit Union, höchstens 24 optionale", async () => {
-    await auslesen(TELEFONRECHNUNG).catch(() => {});
-    const { format } = service.requests.at(-1)!.body.output_config as { format: { type: string; schema: Schema } };
+    const { format } = (await gesendet()).output_config;
     expect(format.type).toBe("json_schema");
-    const { mitUnion, optional } = felderZaehlen(format.schema);
+    const felder = alleFelder(format.schema);
+    const mitUnion = pfade(felder.filter(({ schema }) => schema.anyOf || Array.isArray(schema.type)));
+    const optional = pfade(felder.filter(({ pflicht }) => !pflicht));
     expect(mitUnion.length, mitUnion.join(", ")).toBeLessThanOrEqual(16);
     expect(optional.length, optional.join(", ")).toBeLessThanOrEqual(24);
   });
 
-  it("fragt jedes Feld des gemeinsamen Schemas ab", async () => {
-    await auslesen(TELEFONRECHNUNG);
-    const { format } = service.requests.at(-1)!.body.output_config as { format: { schema: Schema } };
-    expect(Object.keys(format.schema.properties!)).toEqual(Object.keys(extractionSchema.shape));
+  it("fragt jedes Feld des gemeinsamen Schemas mit seiner Beschreibung ab, fehlende Texte als leeren Text", async () => {
+    const body = await gesendet();
+    expect(body.system).toBe(EXTRACTION_INSTRUCTIONS);
+    const felder = alleFelder(body.output_config.format.schema);
+    const gemeinsam = alleFelder(z.toJSONSchema(extractionSchema) as Schema);
+    expect(pfade(felder)).toEqual(pfade(gemeinsam));
+    for (const [i, { pfad, schema }] of gemeinsam.entries()) {
+      const { type, description = "" } = felder[i]!.schema;
+      expect(description, pfad).toContain(schema.description ?? "");
+      if (Array.isArray(schema.type) && type === "string") expect(description, pfad).toContain("leerer Text statt null");
+    }
   });
 
   it("liest einen leeren Text als fehlende Angabe, auch in der Abrechnung", async () => {
