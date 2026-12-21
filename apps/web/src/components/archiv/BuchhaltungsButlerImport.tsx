@@ -55,8 +55,8 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
         </h2>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        Wähle <code>datenexport.zip</code> und <code>EXTF_Buchungsstapel.csv</code> aus. Alternativ kannst du BB_Buchungsstapel.csv, Belege.zip und den
-        EXTF-Buchungsstapel getrennt auswählen. Kontenrahmen, Rechtsform und Versteuerungsart liest Haben aus den Firmendaten.
+        Wähle <code>datenexport.zip</code> und <code>EXTF_Buchungsstapel.csv</code> aus, oder den EXTF-Buchungsstapel und Belege.zip, dazu
+        BB_Buchungsstapel.csv, wenn du ihn hast. Kontenrahmen, Rechtsform und Versteuerungsart liest Haben aus den Firmendaten.
       </p>
       <form noValidate className="stack" onSubmit={nachPruefung(onPreview)}>
         <Field label="BuchhaltungsButler-Exporte" hint="Der Testlauf schreibt noch nichts in die Datenbank.">

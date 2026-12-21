@@ -6,6 +6,8 @@ export type BuchhaltungsbutlerRow = Record<string, string>;
 export interface BuchhaltungsbutlerInfo {
   bookingId: string;
   url: string;
+  /** GUID aus „Beleglink“ (`BEDI "<guid>"`), klein geschrieben; leer ohne Verweis auf den DATEV-Belegtransfer */
+  guid: string;
   contactName: string;
   invoiceNumber: string;
   grossText: string;

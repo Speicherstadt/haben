@@ -22,11 +22,12 @@ export function requireBookingId(row: BuchhaltungsbutlerRow): string {
   return id;
 }
 
-export function readInfo(row: BuchhaltungsbutlerRow): BuchhaltungsbutlerInfo {
+export function readInfo(row: BuchhaltungsbutlerRow, documentLink = ""): BuchhaltungsbutlerInfo {
   const raw = datevInfo(row);
   return {
     bookingId: requireBookingId(row),
     url: raw.URL ?? "",
+    guid: /^BEDI\s+"([^"]+)"/i.exec(documentLink.trim())?.[1]?.toLowerCase() ?? "",
     contactName: raw.Gegenpartei ?? "",
     invoiceNumber: raw.Rechnungsnummer ?? "",
     grossText: raw.Betrag ?? "",
@@ -42,9 +43,11 @@ function requireBbBookingId(row: BuchhaltungsbutlerRow): string {
   return id;
 }
 
-export function joinRows(bbRows: BuchhaltungsbutlerRow[], datevRows: DatevBooking[]): BuchhaltungsbutlerJoinedRow[] {
-  const bbById = uniqueBy(bbRows, requireBbBookingId, "BB-Buchungsstapel");
+/** Ohne BB Standardexport (`bbRows` null) stehen die Belegdaten nur in den Beleginfo-Feldern des Buchungsstapels. */
+export function joinRows(bbRows: BuchhaltungsbutlerRow[] | null, datevRows: DatevBooking[]): BuchhaltungsbutlerJoinedRow[] {
   const datevById = uniqueBy(datevRows, (row) => requireBookingId(row.raw), "DATEV-Buchungsstapel");
+  if (!bbRows) return datevRows.map((datev) => joined({}, datev));
+  const bbById = uniqueBy(bbRows, requireBbBookingId, "BB-Buchungsstapel");
   for (const id of Object.keys(bbById)) {
     if (!datevById[id]) throw new BuchhaltungsbutlerError(`Buchung ${id} fehlt im DATEV-Buchungsstapel.`);
   }
@@ -54,15 +57,17 @@ export function joinRows(bbRows: BuchhaltungsbutlerRow[], datevRows: DatevBookin
   return datevRows.map((datev) => {
     const bb = bbById[requireBookingId(datev.raw)]!;
     compareRows(bb, datev);
-    return {
-      bb,
-      datev,
-      info: readInfo(datev.raw),
-      debitAccount: datev.side === "S" ? datev.account : datev.contraAccount,
-      creditAccount: datev.side === "H" ? datev.account : datev.contraAccount,
-    };
+    return joined(bb, datev);
   });
 }
+
+const joined = (bb: BuchhaltungsbutlerRow, datev: DatevBooking): BuchhaltungsbutlerJoinedRow => ({
+  bb,
+  datev,
+  info: readInfo(datev.raw, datev.documentLink),
+  debitAccount: datev.side === "S" ? datev.account : datev.contraAccount,
+  creditAccount: datev.side === "H" ? datev.account : datev.contraAccount,
+});
 
 function uniqueBy<T>(rows: T[], idOf: (row: T) => string, label: string): Record<string, T> {
   const result: Record<string, T> = {};
