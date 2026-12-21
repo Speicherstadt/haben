@@ -432,4 +432,40 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     const fehler = stand.betriebe!.find((b) => b.betrieb.id === pv)!.issues.filter((i) => i.tone === "fehler");
     expect(fehler.map((i) => i.text).join(" ")).toMatch(/25/);
   }, 120_000);
+
+  // Selbstprüfung 3-5, Befund 2: Was für ein Jahr zählt (betriebeDesJahres): der Rückfall-Betrieb, wer bis zum Jahresende angelegt ist, im Jahr bucht,
+  // einen IAB hat oder schon eine Abgabe; ein sonst später angelegter Betrieb nicht
+  it("ein später angelegter Betrieb bekommt für das Jahr keine Abgabe, solange er dort keine Werte hat; ein IAB des Jahres zählt", async () => {
+    await reset();
+    const { euerAbgabeModus, abgabeBetrieb } = await import("./euer-abgabe-betrieb.ts");
+    expect(await euerAbgabeModus(YEAR)).toEqual({ gemeinsam: false, jeBetrieb: true });
+    const [neu] = await sql<
+      { id: string }[]
+    >`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('Lehrtätigkeit', 'selbstaendig', false, 'test') returning id`;
+    const namen = async () => (await annual.annualOverview(YEAR, TODAY)).euer.betriebe!.map((b) => b.betrieb.name);
+    expect(await namen()).toEqual(["Beratung", "Photovoltaik"]);
+    await expect(abgabeBetrieb("euer", YEAR, neu!.id)).rejects.toThrow(/keine Anlage EÜR/);
+    await sql`insert into iab_abzuege (jahr, betrag, art, bestand_vollstaendig, geprueft, betrieb_id) values (${YEAR}, 100000, 'neu', false, false, ${neu!.id})`;
+    expect(await namen()).toEqual(["Beratung", "Photovoltaik", "Lehrtätigkeit"]);
+    await expect(abgabeBetrieb("euer", YEAR, neu!.id)).resolves.toMatchObject({ name: "Lehrtätigkeit" });
+  }, 120_000);
+
+  // Selbstprüfung 3-5, Befund 5: Ein je Betrieb abgegebenes Jahr, dessen Betriebe danach ausgeschaltet wurden, zeigt keine offene gemeinsame Abgabe
+  it("ein je Betrieb abgegebenes Jahr bei ausgeschalteten Betrieben meldet einen Fehler an der Karte", async () => {
+    await reset();
+    await abgabe("send", ber);
+    await sql`update company set mehrere_betriebe = false`;
+    const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
+    expect(stand.betriebe).toBeNull();
+    expect(stand.issues.filter((i) => i.tone === "fehler").map((i) => i.text)).toContainEqual(expect.stringMatching(/je Betrieb abgegeben/));
+  }, 120_000);
+
+  // Selbstprüfung 3-5, Befund 4: Das Protokoll einer Anlage EÜR je Betrieb trägt den Namen des Betriebs im Dateinamen
+  it("der Dateiname des Protokolls nennt den Betrieb, dateisicher", async () => {
+    await reset();
+    await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, protocol_pdf)
+      values ('euer', ${YEAR}, ${pv}, 'send', true, 0, '', '{}', '<x/>', '<y/>', '<z/>', 'pdf')`;
+    const protokoll = await annual.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
+    expect(protokoll?.filename).toBe(`EUER-${YEAR}-Photovoltaik-Protokoll.pdf`);
+  }, 120_000);
 });
