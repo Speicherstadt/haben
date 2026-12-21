@@ -705,6 +705,56 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 0, brutto: 10_000, privat: 0, betrieblich: 10_000 });
   });
 
+  it("teilt den Privatanteil eines Altbestandsbelegs mit mehreren Sätzen je Satz wie das Journal", async () => {
+    // Altbestand mit 19 %, 7 % und 0 % am selben Beleg, 30 % privat: Das Journal rundet den Anteil je Satz getrennt
+    // (belegAnteile) und bucht 0 % ohne Vorsteuer; das Blatt braucht je Satz eine Zeile mit denselben Werten.
+    const id = await beleg(
+      "2025-02-10",
+      [betrieblich(1900, 1_004, null, "Miete AZ"), betrieblich(700, 2_333, null, "Strom AZ"), betrieblich(0, 500, null, "Beitrag AZ")],
+      null,
+      {},
+      async (docId) => {
+        await sql`delete from document_splits where document_id = ${docId}`;
+        await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 30 where id = ${docId}`;
+      },
+    );
+    const konten = await sql<{ account: string; debit: number; credit: number }[]>`select l.account, l.debit, l.credit
+      from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${id}`;
+    const summe = (konto: string) => konten.filter((z) => z.account === konto).reduce((s, z) => s + z.debit - z.credit, 0);
+    expect({ entnahme: summe("1800"), aufwand: summe("4288"), vorsteuer19: summe("1576"), vorsteuer7: summe("1571") }).toEqual({
+      entnahme: 1_257,
+      aufwand: 2_686,
+      vorsteuer19: 134,
+      vorsteuer7: 114,
+    });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a).sort((x, y) => y.netto - x.netto);
+    expect(zeilen).toHaveLength(3);
+    expect(zeilen.map((z) => [z.netto, z.steuer, z.privat, z.betrieblich])).toEqual([
+      [1_633, 114, 749, 1_633],
+      [703, 134, 358, 703],
+      [350, 0, 150, 350],
+    ]);
+    expect(a.zusammenfassung).toEqual({ netto: 2_686, steuer: 248, brutto: 2_934, privat: 1_257, gesamt: 4_191, vorsteuerAbziehbar: 248 });
+  });
+
+  it("führt einen Altbestandsbeleg mit 100 % Privatanteil nicht im Blatt, das Journal bucht ihn ganz auf 1800", async () => {
+    // 100 % privat an einem Altbestandsbeleg: Das Journal setzt den ganzen Bruttobetrag auf 1800 und bucht nichts als
+    // Aufwand oder Vorsteuer. Ohne Arbeitszimmer-Journalzeile erscheint der Beleg nicht im Blatt — eine bekannte Grenze,
+    // die nur der Beleg daneben zeigt; dokumentiert in docs/pauschalen.md. Vor #3624 fiel er an derselben Stelle weg.
+    await beleg("2025-03-10", [betrieblich(1900, 10_000, null, "Miete AZ")]);
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 100 where id = ${docId}`;
+    });
+    expect(await journalZeilen(id)).toEqual({ privat: 11_900, aufwand: 0, vorsteuer: 0 });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen.map((z) => z.datum)).toEqual(["2025-03-10"]);
+    expect(a.belege).toHaveLength(1);
+  });
+
   it("zählt eine eigenständige Privatentnahme ohne Verweis nicht als Privatanteil des Arbeitszimmers", async () => {
     // Eine losgelöste Zeile `privatentnahme` gehört zu keiner Arbeitszimmer-Position; das Journal bucht sie auf 1800, der
     // Arbeitszimmer-Aufwand bleibt voll betrieblich. Als bekannte Grenze in docs/pauschalen.md beschrieben.

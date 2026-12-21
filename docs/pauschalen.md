@@ -104,6 +104,8 @@ Auch der Privatanteil steht in diesen Hinweiszeilen mit 0,00 €; die Summe priv
 
 Ein Beleg aus dem Altbestand (vor #1975 gebucht, ohne gespeicherte Positionen) zählt mit Kategorie, Privatanteil und Beträgen des Belegs; das Blatt nimmt dieselben Werte wie das Journal. Eine eigenständige Position `privatentnahme` ohne Verweis auf eine Arbeitszimmer-Position (etwa eine privat gekaufte Sache auf demselben Beleg) steht nicht unter „Privat brutto“: Sie gehört zu keiner Aufwandszeile des Arbeitszimmers und bucht nur auf SKR03 1800, SKR04 2100.
 
+Ein Altbestandsbeleg mit 100 % Privatanteil erscheint nicht auf dem Blatt: Das Journal bucht ihn ganz auf SKR03 1800, SKR04 2100 und nichts auf dem Arbeitszimmerkonto.
+
 ## Fahrten mit dem Privatfahrzeug
 
 Für Fahrten zu Kunden und Terminen und auf Geschäftsreisen gelten diese Kilometersätze nach dem Bundesreisekostengesetz:
