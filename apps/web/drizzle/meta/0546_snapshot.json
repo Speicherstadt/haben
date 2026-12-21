@@ -1,5 +1,5 @@
 {
-  "id": "8fc6426f-161d-4a3b-93d5-65ecbccbc93f",
+  "id": "ae4d8808-6c02-47d1-a2fb-29cad9332444",
   "prevId": "30576f8a-bdf8-413a-941c-5ef76689c193",
   "version": "7",
   "dialect": "postgresql",
@@ -11746,12 +11746,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "betrieb_id": {
-          "name": "betrieb_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -11775,38 +11769,9 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "iab_abzuege_betrieb_idx": {
-          "name": "iab_abzuege_betrieb_idx",
-          "columns": [
-            {
-              "expression": "betrieb_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
-      "foreignKeys": {
-        "iab_abzuege_betrieb_id_betriebe_id_fk": {
-          "name": "iab_abzuege_betrieb_id_betriebe_id_fk",
-          "tableFrom": "iab_abzuege",
-          "tableTo": "betriebe",
-          "columnsFrom": [
-            "betrieb_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -27344,6 +27309,52 @@
           "value": "\"webhook_deliveries\".\"status\" in ('offen', 'zugestellt', 'aufgegeben')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.webhook_rechnung_zahlung": {
+      "name": "webhook_rechnung_zahlung",
+      "schema": "",
+      "columns": {
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "zeilen": {
+          "name": "zeilen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gemeldet_at": {
+          "name": "gemeldet_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "webhook_rechnung_zahlung_invoice_id_invoices_id_fk": {
+          "name": "webhook_rechnung_zahlung_invoice_id_invoices_id_fk",
+          "tableFrom": "webhook_rechnung_zahlung",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.webhooks": {

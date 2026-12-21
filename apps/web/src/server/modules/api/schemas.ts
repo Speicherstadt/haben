@@ -1,6 +1,7 @@
 import { INVOICE_PAYMENT_METHODS, PRICE_MODES, TAX_TREATMENT_KEYS, inBasisPoints, inCents, inMillis } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
+import { paymentsSchema } from "./zahlungen-schema.ts";
 import { draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 
 /*
@@ -273,6 +274,7 @@ export const invoiceSchema = z
     createdAt: timestamp,
     updatedAt: timestamp,
     lockedAt: timestamp.nullable().describe("Zeitpunkt des Festschreibens"),
+    payments: paymentsSchema,
   })
   .register(responseSchemas, { id: "Invoice" });
 
