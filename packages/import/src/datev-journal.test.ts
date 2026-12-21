@@ -107,6 +107,23 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz84: 10_000, kz85: 1_900, kz67: 1_900 });
   });
 
+  // Umbuchung zwischen zwei Erlöskonten mit Automatik (8400 mit 19 %, 8300 mit 7 %): DATEV teilt auf beiden Seiten ab, jede
+  // Bemessungsgrundlage gehört in die Kennzahl ihres Satzes. 119,00 brutto zu 19 % = 100,00 netto; 119,00 zu 7 % = 111,21 netto.
+  it("Automatik auf beiden Seiten: jede Bemessungsgrundlage mit ihrem eigenen Steuerschlüssel", () => {
+    const j = datevJournal(stapel([{ betrag: "119,00", sh: "S", konto: "8400", gegen: "8300", nummer: "7" }]), { kontenrahmen: "SKR03" });
+    expect(j.probleme).toEqual([]);
+    expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz81: -10_000, tax81: -1_900, kz86: 11_121, tax86: 779 });
+  });
+
+  // Ein neuer Export desselben Jahres mit einer nachgebuchten Zeile davor: Buchung 2025/12 ist unverändert und muss beim
+  // zweiten Lauf als schon übernommen gelten (Payload-Hash in external-import.ts), nicht als „verändert“.
+  it("dieselbe Buchung bleibt gleich, wenn ein neuer Export eine Zeile davor einfügt", () => {
+    const buchung = { betrag: "119,00", konto: "1200", gegen: "4930", bu: "9", nummer: "12" };
+    const erst = datevJournal(stapel([buchung]), { kontenrahmen: "SKR03" });
+    const neu = datevJournal(stapel([{ betrag: "10,00", konto: "1200", gegen: "4930", bu: "9", nummer: "11" }, buchung]), { kontenrahmen: "SKR03" });
+    expect(neu.entries.find((e) => e.externalId === "2025/12")).toEqual(erst.entries[0]);
+  });
+
   it("lehnt Saldenvorträge und unbekannte Steuerschlüssel ab, statt brutto zu buchen", () => {
     const j = datevJournal(
       stapel([
