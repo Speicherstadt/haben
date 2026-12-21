@@ -88,6 +88,10 @@ describe("Steuer laut Beleg bei Plus und Minus im selben Satz (#3608)", () => {
     expect(verteileSteuerLautBeleg(0, zeilen(10_000, -10_000), 1900)).toEqual([1_900, -1_900]);
   });
 
+  it("lässt jede Zeile ohne Steuer, wenn der Beleg keine ausweist", () => {
+    expect(verteileSteuerLautBeleg(0, zeilen(10_000, -5_000), 1900)).toEqual([0, 0]);
+  });
+
   it("verteilt bei einem Vorzeichen weiter nach Netto, den Rest an die größte Zeile", () => {
     expect(verteileSteuerLautBeleg(120, zeilen(379, 252), 1900)).toEqual([73, 47]);
     expect(verteileSteuerLautBeleg(-120, zeilen(-379, -252), 1900)).toEqual([-73, -47]);

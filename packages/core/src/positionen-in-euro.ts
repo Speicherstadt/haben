@@ -1,5 +1,5 @@
 import { bruttoAnteileGruppe, type NettoSteuer, type Privatanteil } from "./beleg-anteile.ts";
-import { allocateSplitTax, gemischteVorzeichen, steuerBeiPlusUndMinus } from "./document-split.ts";
+import { allocateSplitTax, gemischteVorzeichen, ohneAusgewieseneSteuer, steuerBeiPlusUndMinus } from "./document-split.ts";
 import { PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { flaechenSatz, type Allocation } from "./privatanteil-flaeche.ts";
@@ -24,15 +24,18 @@ const formularplatz = (z: Steuerzeile) => (z.parentId == null ? 2 * z.platz : 2 
 
 /**
  * Steuer eines Satzes in Belegwährung je gespeicherter Zeile. Der Rest nach dem Abschneiden geht an den größten
- * Nettobetrag; bei Plus und Minus im Satz trägt jede Zeile die Steuer ihres Nettos (#3608).
+ * Nettobetrag; bei Plus und Minus im Satz trägt jede Zeile die Steuer ihres Nettos (#3608), sofern der Beleg eine ausweist.
  */
 export function verteileSteuerLautBeleg(summe: Cents, zeilen: readonly Steuerzeile[], taxRate: BasisPoints): Cents[] | null {
-  if (gemischteVorzeichen(zeilen.map((z) => z.net)))
+  const nettos = zeilen.map((z) => z.net);
+  if (gemischteVorzeichen(nettos)) {
+    if (ohneAusgewieseneSteuer(nettos, taxRate, summe)) return nettos.map(() => 0);
     return steuerBeiPlusUndMinus(
-      zeilen.map(({ net }) => ({ net })),
+      nettos.map((net) => ({ net })),
       taxRate,
       summe,
     );
+  }
   const basis = zeilen.reduce((summe, z) => summe + z.net, 0);
   if (basis === 0) return null;
   const roh = zeilen.map((z) => Math.trunc((summe * z.net) / basis));

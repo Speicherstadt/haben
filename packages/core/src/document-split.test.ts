@@ -466,6 +466,16 @@ describe("Gemischte Vorzeichen (#1976)", () => {
     expect(allocateSplitTax(lines, [{ taxRate: 1900, net: 100, tax: 21 }]).map((line) => line.tax)).toEqual([1_901, -1_880]);
   });
 
+  it.each([[], [0]])("stehen nur Entnahmen mit eigener Steuer im Satz, tragen sie die Abweichung (#3608)", (...weitere) => {
+    const lines: DocumentSplitLine[] = [
+      { category: entnahmeKategorie, taxRate: 1900, net: 1_000, tax: 190 },
+      { category: entnahmeKategorie, taxRate: 1900, net: -500, tax: -95 },
+      ...weitere.map((net) => ({ category: "buero" as const, taxRate: 1900, net })),
+    ];
+    const steuern = allocateSplitTax(lines, [{ taxRate: 1900, net: 500, tax: 80 }]).map((line) => line.tax);
+    expect(steuern).toEqual([180, -100, ...weitere]);
+  });
+
   it("nimmt eine Steuer der Entnahme mit anderem Vorzeichen oder über ihrem Netto nicht an (#3608)", () => {
     for (const tax of [-190, 1_001]) {
       const lines: DocumentSplitLine[] = [

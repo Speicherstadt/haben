@@ -31,8 +31,9 @@ export interface DocumentSplitLine {
   net: Cents;
   /**
    * Zählt nur an einer Entnahme: ihr Anteil an der Steuer ihrer Position (privatanteilAbspalten), den allocateSplitTax ihr
-   * lässt. Ohne Angabe und wenn sie nicht zur Steuer des Satzes passt, verteilt allocateSplitTax nach Netto; an den
-   * übrigen Zeilen verteilt es die Steuer immer neu.
+   * lässt. Ohne Angabe und wenn sie nicht zur Steuer des Satzes passt, verteilt allocateSplitTax nach Netto; bei Plus und
+   * Minus im Satz muss sie nur zu ihrem eigenen Netto passen (steuerBeiPlusUndMinus). An den übrigen Zeilen verteilt es
+   * die Steuer immer neu.
    */
   tax?: Cents;
   /**
@@ -85,20 +86,24 @@ function entnahmeAnteil(lines: readonly DocumentSplitLine[], entnahme: readonly 
   return { fest: [], frei: [...entnahme], steuer: nachNetto(entnahme) };
 }
 
+/** Der Beleg weist für den Satz 0 € Steuer aus, obwohl seine Zeilen mehr als Rundungscent ergeben (Steuer laut Beleg) */
+export function ohneAusgewieseneSteuer(nettos: readonly Cents[], taxRate: BasisPoints, satzSteuer: Cents): boolean {
+  return satzSteuer === 0 && Math.abs(sum(nettos.map((net) => taxOf(net, taxRate)))) > nettos.length;
+}
+
 /**
  * Die Steuer eines Satzes mit Plus- und Minuszeilen (#3608). Nach Netto gewichtet hätte jeder Anteil einen Nenner, in dem
  * sich Plus und Minus aufheben: Eine Zeile bekäme ein Vielfaches ihrer Steuer, bei Netto 0 bekämen alle 0. Deshalb trägt
  * jede Zeile die Steuer ihres eigenen Nettos; eine mitgebrachte (`tax`, abgespaltene Entnahme) bleibt, solange sie zu
- * ihrem Netto passt. Was der Satz mehr oder weniger ausweist (Rundung, Steuer laut Rechnung), tragen die übrigen Zeilen
- * nach ihren Beträgen ohne Vorzeichen.
+ * ihrem Netto passt. 0 € zählt nicht als mitgebracht: So stehen Entwürfe von vor #3608 da. Was der Satz mehr oder
+ * weniger ausweist (Rundung, Steuer laut Rechnung), tragen die übrigen Zeilen nach ihren Beträgen ohne Vorzeichen; gibt
+ * es keine übrigen mit Betrag, tragen es die mitgebrachten.
  */
 export function steuerBeiPlusUndMinus(zeilen: readonly { net: Cents; tax?: Cents | undefined }[], taxRate: BasisPoints, satzSteuer: Cents): Cents[] {
-  const fest = zeilen.map((z) => z.tax !== undefined && innerhalb(z.tax, z.net));
+  const fest = zeilen.map((z) => Boolean(z.tax) && innerhalb(z.tax!, z.net));
   const eigene = zeilen.map((z, i) => (fest[i] ? z.tax! : taxOf(z.net, taxRate)));
-  const abweichung = distribute(
-    satzSteuer - sum(eigene),
-    zeilen.map((z, i) => (fest[i] && !fest.every(Boolean) ? 0 : Math.abs(z.net))),
-  );
+  const uebrige = zeilen.map((z, i) => (fest[i] ? 0 : Math.abs(z.net)));
+  const abweichung = distribute(satzSteuer - sum(eigene), uebrige.some(Boolean) ? uebrige : zeilen.map((z) => Math.abs(z.net)));
   return eigene.map((steuer, i) => steuer + abweichung[i]!);
 }
 
@@ -110,14 +115,19 @@ export function steuerBeiPlusUndMinus(zeilen: readonly { net: Cents; tax?: Cents
  * Stimmt das Netto der Zeilen (noch) nicht, wird nach ihrem eigenen Netto verteilt; ohne Netto bleibt die Steuer bei 0,
  * das meldet splitIssues.
  *
- * Plus und Minus im selben Satz rechnet steuerBeiPlusUndMinus. Buchen lässt sich so ein Satz nicht (satzIssues); die
+ * Plus und Minus im selben Satz rechnet steuerBeiPlusUndMinus. Buchen lässt sich so ein Satz nicht (satzIssues), außer
+ * als Aufstellung einer Abrechnung über einen Zeitraum, die ihre Steuer selbst rechnet (positionenDerAbrechnung). Die
  * Steuer je Zeile braucht der Entwurf, damit er seine Beträge brutto wieder so zeigt, wie sie eingegeben sind (#3608).
+ * Weist der Beleg für den Satz keine Steuer aus, bekommt auch keine Zeile eine. Mit Entnahme gilt das nicht: 0 € an jeder
+ * Zeile hielte das Formular beim Öffnen für einen Entwurf von vor #3608 und rechnete die Steuer nach.
  */
 export function allocateSplitTax(lines: DocumentSplitLine[], amounts: DocumentRateAmount[]): AllocatedSplitLine[] {
   const result: AllocatedSplitLine[] = lines.map((line) => ({ ...line, tax: 0 }));
   for (const amount of amounts) {
     const indexes = lines.flatMap((line, i) => (line.taxRate === amount.taxRate ? [i] : []));
-    if (gemischteVorzeichen(indexes.map((i) => lines[i]!.net))) {
+    const nettos = indexes.map((i) => lines[i]!.net);
+    if (gemischteVorzeichen(nettos)) {
+      if (!indexes.some((i) => istEntnahmezeile(lines[i]!)) && ohneAusgewieseneSteuer(nettos, amount.taxRate, amount.tax)) continue;
       const zeilen = indexes.map((i) => ({ net: lines[i]!.net, tax: istEntnahmezeile(lines[i]!) ? lines[i]!.tax : undefined }));
       const steuern = steuerBeiPlusUndMinus(zeilen, amount.taxRate, amount.tax);
       indexes.forEach((i, k) => {
@@ -125,7 +135,7 @@ export function allocateSplitTax(lines: DocumentSplitLine[], amounts: DocumentRa
       });
       continue;
     }
-    const base = sum(indexes.map((i) => lines[i]!.net));
+    const base = sum(nettos);
     if (base === 0) continue;
     const betrieb = indexes.filter((i) => !istEntnahmezeile(lines[i]!));
     const entnahme = indexes.filter((i) => istEntnahmezeile(lines[i]!));

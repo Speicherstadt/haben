@@ -1,6 +1,7 @@
 import {
   bruttoDerEntnahme,
   gemischteVorzeichen,
+  ohneAusgewieseneSteuer,
   steuerDerBelegpositionen,
   verteileSteuerLautBeleg,
   type Allocation,
@@ -48,18 +49,29 @@ export interface GespeicherterSatz {
 /**
  * Die Steuer je Position in Euro. Bis #3608 speicherte Haben bei Plus und Minus im selben Satz 0 € an jeder Position, das
  * Formular zeigte dann das Netto als Brutto. Solche Entwürfe bekommen ihre Steuer hier wieder: aus dem Netto der ganzen
- * Position, die der Entnahme aus ihrem Anteil daran. Steht auch am Satz 0 €, wurde der Beleg mit den falsch angezeigten
- * Beträgen noch einmal gespeichert; dann zählt die Steuer aus dem Netto.
+ * Position, die der Entnahme aus ihrem Anteil daran. Die Steuer des Satzes zählt nur, wenn sie mehr als einen Rundungscent
+ * je Position davon abweicht, also laut Beleg eingetragen ist. Bei 0 € am Satz wurde ein Beleg mit Entnahme mit den falsch
+ * angezeigten Beträgen noch einmal gespeichert; ohne Entnahme sind 0 € eine Steuer laut Beleg und bleiben.
  */
 function steuerInEuro(positionen: readonly GespeichertePosition[], saetze: readonly GespeicherterSatz[]): Cents[] {
   const imSatz = (rate: BasisPoints) => positionen.filter((p) => p.taxRate === rate);
-  const ohneSteuer = saetze.filter(
-    ({ taxRate }) => taxRate > 0 && gemischteVorzeichen(imSatz(taxRate).map((p) => p.net)) && imSatz(taxRate).every((p) => p.tax === 0),
-  );
+  const ohneSteuer = saetze.filter(({ taxRate, tax }) => {
+    const zeilen = imSatz(taxRate);
+    const nettos = zeilen.map((p) => p.net);
+    if (taxRate === 0 || !gemischteVorzeichen(nettos) || zeilen.some((p) => p.tax !== 0)) return false;
+    return zeilen.some((p) => p.category === PRIVATENTNAHME) || !ohneAusgewieseneSteuer(nettos, taxRate, tax);
+  });
   if (ohneSteuer.length === 0) return positionen.map((p) => p.tax);
   const verteilt = steuerDerBelegpositionen(
-    positionen.map((p) => ({ ...p, tax: null })),
-    ohneSteuer.map((a) => ({ taxRate: a.taxRate, net: a.net, tax: a.tax || taxOf(a.net, a.taxRate) })),
+    positionen.map((p) => ({ ...p, tax: null, rundungscent: 0 })),
+    ohneSteuer.map(({ taxRate, net, tax }) => {
+      const ganze = positionen.flatMap((p, i) =>
+        p.taxRate === taxRate && p.parentId == null ? [p.net + (positionen.find((kind) => kind.parentId === i + 1)?.net ?? 0)] : [],
+      );
+      const gerechnet = ganze.reduce<Cents>((summe, ganz) => summe + taxOf(ganz, taxRate), 0);
+      const lautBeleg = tax !== 0 && Math.abs(tax - gerechnet) > ganze.length;
+      return { taxRate, net, tax: lautBeleg ? tax : gerechnet };
+    }),
   );
   const steuern = positionen.map((p, i) => (ohneSteuer.some((a) => a.taxRate === p.taxRate) ? verteilt[i]! : p.tax));
   positionen.forEach((p, i) => {

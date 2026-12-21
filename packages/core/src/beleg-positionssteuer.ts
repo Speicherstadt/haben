@@ -47,8 +47,17 @@ interface Belegposition {
 /** Beim Speichern gelten die Steuer laut Beleg und der Anteil der Entnahmen (#1976). Für die
  * Rundung im Formular gehört der abgespaltene Privatanteil wieder zu seiner Ausgangsposition. */
 export function steuerDerBelegpositionen(positionen: readonly Belegposition[], euro: readonly DocumentRateAmount[]): Cents[] {
+  const gemischt = new Set(
+    positionen.map((p) => p.taxRate).filter((rate) => gemischteVorzeichen(positionen.flatMap((p) => (p.taxRate === rate ? [p.net] : [])))),
+  );
+  // Bei Plus und Minus im Satz (#3608) trägt eine freie Entnahme Rundung und Abweichung mit wie jede andere Position. Ihre
+  // gespeicherte Steuer ist schon so verteilt; gälte sie beim nächsten Speichern als fest, verschöbe sich ein Cent
+  const feste = (p: Belegposition) => (gemischt.has(p.taxRate) && p.parentId == null ? null : (p.tax ?? null));
   const steuern = allocateSplitTax(
-    positionen.map((p) => ({ category: p.category as ExpenseCategory, taxRate: p.taxRate, net: p.net, ...(p.tax != null ? { tax: p.tax } : {}) })),
+    positionen.map((p) => {
+      const tax = feste(p);
+      return { category: p.category as ExpenseCategory, taxRate: p.taxRate, net: p.net, ...(tax !== null ? { tax } : {}) };
+    }),
     [...euro],
   ).map((p) => p.tax);
   const kinder = new Map(positionen.flatMap((p, i) => (p.parentId == null ? [] : [[p.parentId, i] as const])));
@@ -71,10 +80,10 @@ export function steuerDerBelegpositionen(positionen: readonly Belegposition[], e
     // Freie Entnahmen können untereinander runden. Fest vorgegebene Entnahmen behalten ihren Betrag.
     const satz = ganze.filter((p) => p.taxRate === taxRate);
     const betrieblich = satz.filter((p) => p.rang < 2);
-    const frei = satz.filter((p) => p.rang === 2 && positionen[p.key]!.tax == null);
-    // Bei Plus und Minus im Satz (#3608) teilt allocateSplitTax nicht zwischen Betrieb und Entnahme; der Rundungscent
-    // einer Position darf deshalb auf beiden Seiten stehen
-    const gruppen = gemischteVorzeichen(satz.map((p) => p.net)) ? [[...betrieblich, ...frei]] : [betrieblich, frei];
+    const frei = satz.filter((p) => p.rang === 2 && feste(positionen[p.key]!) === null);
+    // Bei Plus und Minus teilt allocateSplitTax nicht zwischen Betrieb und Entnahme; der Rundungscent einer Position darf
+    // deshalb auf beiden Seiten stehen
+    const gruppen = gemischt.has(taxRate) ? [[...betrieblich, ...frei]] : [betrieblich, frei];
     for (const gruppe of gruppen) {
       const ziel = gruppe.reduce((summe, p) => summe + steuern[p.key]!, 0);
       // Das eingegebene Brutto unterscheidet z. B. 9,98 und 9,99 bei gleichem Netto von 8,39.

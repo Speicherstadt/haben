@@ -1,4 +1,4 @@
-import { formatDecimal, gemischteVorzeichen } from "@haben/core";
+import { flaecheIssues, formatDecimal, gemischteVorzeichen, parseEuro } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
 import { betraegeDerEingabe, positionenDerEingabe } from "../../../server/modules/belege/beleg-eingabe.ts";
 import { positionInputSchema } from "../../../server/modules/belege/splits.ts";
@@ -49,6 +49,15 @@ const sichtbar = (positionen: PositionState[], basis: Basis = "brutto") =>
       const anteil = anteilVon(positionen, p.key);
       return anteil ? [p.betrag, prozentAnzeige(p, anteil, basis).text] : [p.betrag];
     });
+
+/** Wiederholbare Zufallszahlen von 0 bis unter `limit` */
+function zufallszahlen(start: number) {
+  let seed = start;
+  return (limit: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 8) % limit;
+  };
+}
 
 const beispiel: Zeile[] = [{ betrag: "59,99", prozent: "70" }, { betrag: "-30,00" }];
 
@@ -103,11 +112,7 @@ describe("Plus und Minus im selben Steuersatz (#3608)", () => {
   });
 
   it("zufällige Belege: jedes Brutto und jede Entnahme bleibt, die Summe je Satz ist die Steuer des Belegs", () => {
-    let seed = 3608;
-    const zufall = (limit: number) => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return (seed >>> 8) % limit;
-    };
+    const zufall = zufallszahlen(3608);
     for (let lauf = 0; lauf < 400; lauf++) {
       const zeilen = Array.from({ length: 2 + zufall(6) }, (_, i) => ({
         betrag: formatDecimal((i % 2 ? -1 : 1) * (500 + zufall(20_000))),
@@ -132,6 +137,44 @@ describe("Plus und Minus im selben Steuersatz (#3608)", () => {
         expect(summe, fall).toBe(satz.tax);
       }
     }
+  });
+
+  it("ein Privatanteil nach Fläche neben einer Minus-Position passt beim Speichern zur Fläche", () => {
+    // 20 von 80 m² betrieblich: 75 % von 119,00 € sind 89,25 € (75,00 € und 14,25 €); mit 0 € Steuer wies flaecheIssues das ab
+    const raum = { category: "miete", taxRate: 1900, ownAccountId: null, description: "" };
+    const eingabe = {
+      currency: "EUR",
+      amounts: [],
+      positions: positionInputSchema.array().parse([
+        { ...raum, net: 2_500 },
+        { ...raum, category: "privatentnahme", net: 7_500, tax: 1_425, parentId: 1, allocation: { kind: "area", business: 20, total: 80 } },
+        { ...raum, net: -5_000 },
+      ]),
+    };
+    const positionen = positionenDerEingabe(eingabe, betraegeDerEingabe(eingabe));
+    expect(positionen.map((p) => p.tax)).toEqual([475, 1_425, -950]);
+    expect(flaecheIssues(positionen)).toEqual([]);
+  });
+
+  it("weist der Beleg 0,00 € Steuer aus, trägt auch keine Position eine", () => {
+    const beleg = speichern(eingeben([{ betrag: "119,00" }, { betrag: "-59,50" }]), "brutto", { 1900: "0,00" });
+    expect(beleg.saetze.map((s) => [s.net, s.tax])).toEqual([[5_000, 0]]);
+    expect(beleg.positionen.map((p) => p.tax)).toEqual([0, 0]);
+    // Auch beim Öffnen, obwohl jede Position 0 € trägt wie in einem Entwurf von vor #3608
+    expect(sichtbar(oeffnen(beleg))).toEqual([["100,00"], ["-50,00"]]);
+    expect(abweichendeSteuer(beleg.positionen, beleg.saetze, false, false).map((s) => s.tax)).toEqual([0]);
+  });
+
+  it("noch einmal gespeichert verschiebt eine Steuer laut Beleg neben einer freien Privatentnahme keinen Cent", () => {
+    // Gerechnet wären es 10,96 €, laut Beleg sind es 11,01 €
+    const zeilen = [{ betrag: "21,45", category: "privatentnahme" }, { betrag: "-91,02" }, { betrag: "138,23" }];
+    const einmal = oeffnen(speichern(eingeben(zeilen), "brutto", { 1900: "11,01" }));
+    expect(sichtbar(oeffnen(speichern(einmal, "brutto", { 1900: "11,01" })))).toEqual(sichtbar(einmal));
+  });
+
+  it("eine Position, deren Steuer auf 0 Cent rundet, macht den Beleg nicht zum alten Entwurf", () => {
+    const zeilen: Zeile[] = [{ betrag: "0,02" }, { betrag: "82,87", prozent: "29" }, { betrag: "-6,86" }];
+    expect(sichtbar(oeffnen(speichern(eingeben(zeilen), "brutto")))).toEqual([["0,02"], ["82,87", "29"], ["-6,86"]]);
   });
 
   it("eine abweichende Steuer laut Beleg verschiebt die Positionen nur um die Abweichung", () => {
@@ -159,6 +202,39 @@ describe("Entwürfe, die Haben vor #3608 ohne Steuer je Position gespeichert hat
       [3_528, 671],
       [-2_521, -479],
     ]);
+  });
+
+  it("behalten eine von Hand eingetragene Steuer laut Beleg", () => {
+    const beleg = ohneSteuer(500);
+    expect(abweichendeSteuer(beleg.positionen, beleg.saetze, false, false).map((satz) => satz.tax)).toEqual([500]);
+    const nochmal = speichern(oeffnen(beleg), "brutto", { 1900: "5,00" });
+    expect(nochmal.positionen.reduce((summe, p) => summe + p.tax, 0)).toBe(500);
+  });
+
+  it.each<Zeile[][]>([
+    [[{ betrag: "48,73", prozent: "48" }, { betrag: "-9,75" }]],
+    [[{ betrag: "59,99", prozent: "70" }, { betrag: "-30,00" }, { betrag: "10,70", satz: 700 }]],
+  ])("rechnen die Entnahme aus ihrem Anteil und lassen andere Sätze stehen (%j)", (zeilen) => {
+    const { positionen, saetze } = speichern(eingeben(zeilen), "brutto");
+    const alt = positionen.map((p) => (p.taxRate === 1900 ? { ...p, tax: 0 } : p));
+    expect(sichtbar(oeffnen({ positionen: alt, saetze }))).toEqual(zeilen.map(({ betrag, prozent }) => (prozent ? [betrag, prozent] : [betrag])));
+  });
+
+  it("zufällige Entwürfe: jedes Brutto höchstens einen Cent daneben, keine Steuer erscheint als „laut Beleg“", () => {
+    const zufall = zufallszahlen(1976);
+    for (let lauf = 0; lauf < 400; lauf++) {
+      const zeilen = Array.from({ length: 2 + zufall(6) }, (_, i) => ({
+        betrag: formatDecimal((i % 2 ? -1 : 1) * (500 + zufall(20_000))),
+        ...(zufall(2) ? { prozent: String(5 + zufall(90)) } : {}),
+      }));
+      const { positionen, saetze } = speichern(eingeben(zeilen), "brutto");
+      const alt = positionen.map((p) => ({ ...p, tax: 0 }));
+      const fall = JSON.stringify(zeilen);
+      const geoeffnet = oeffnen({ positionen: alt, saetze }).filter((p) => p.parentKey === null);
+      const daneben = geoeffnet.map((p, i) => Math.abs(parseEuro(p.betrag)! - parseEuro(zeilen[i]!.betrag)!));
+      expect(Math.max(...daneben), fall).toBeLessThanOrEqual(1);
+      expect(abweichendeSteuer(alt, saetze, false, false), fall).toEqual([]);
+    }
   });
 
   it("lassen Belege in Ruhe, deren Satz keine Steuer oder nur ein Vorzeichen hat", () => {

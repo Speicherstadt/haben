@@ -1,4 +1,4 @@
-import { CUSTOM_RATE_MAX, formatEuro, formatTaxRate, type BasisPoints, type Cents } from "@haben/core";
+import { CUSTOM_RATE_MAX, formatEuro, formatTaxRate, gemischteVorzeichen, type BasisPoints, type Cents } from "@haben/core";
 import type { IncomingLine } from "@haben/dokumente";
 
 /*
@@ -49,9 +49,8 @@ export function positionenAusRechnungszeilen(
   const betraege = nettoJeSatz(amounts);
   const gelesen = nettoJeSatz(zeilen);
   for (const [satz, netto] of gelesen) {
-    const zeilenDesSatzes = zeilen.filter((zeile) => zeile.taxRate === satz);
-    if (zeilenDesSatzes.some((zeile) => zeile.net > 0) && zeilenDesSatzes.some((zeile) => zeile.net < 0))
-      return abweichend(`${satz / 100} % hat Plus- und Minuszeilen`);
+    const nettos = zeilen.filter((zeile) => zeile.taxRate === satz).map((zeile) => zeile.net);
+    if (gemischteVorzeichen(nettos)) return abweichend(`${satz / 100} % hat Plus- und Minuszeilen`);
     const betrag = betraege.get(satz) ?? 0;
     if (netto !== betrag) return abweichend(`bei ${satz / 100} % Zeilen ${formatEuro(netto)} netto, Rechnung ${formatEuro(betrag)}`);
   }
