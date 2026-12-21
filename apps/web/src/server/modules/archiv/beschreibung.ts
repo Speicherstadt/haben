@@ -43,6 +43,7 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
     zahlen: ["Betrag bisher", "Betrag geliefert"],
     daten: ["Buchungstag bisher", "Buchungstag geliefert"],
   },
+  { pfad: /^steuer\/gewerbesteuer\.csv$/, zahlen: ["EUR", "Prozent"], daten: [] },
   {
     pfad: /^steuer\/feststellung\.csv$/,
     zahlen: [

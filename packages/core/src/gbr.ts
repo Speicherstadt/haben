@@ -1,3 +1,4 @@
+import type { HinzurechnungArt } from "./gewerbesteuer.ts";
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen } from "./posting.ts";
 
@@ -50,7 +51,7 @@ export type SonderbetriebArt = keyof typeof SONDERBETRIEB_ARTEN;
  * Überlassung getrennt wie die Gruppen der Hinzurechnung nach § 8 Nr. 1 d, e und f GewStG: Die Gewerbesteuer der GbR
  * (#2542) rechnet eine erfasste Sondervergütung dort nicht hinzu. Eine Sonderbetriebsausgabe kann Zinsen sein, etwa für
  * ein Darlehen, mit dem ein Gesellschafter seine Einlage finanziert; die rechnet die Gewerbesteuer hinzu (§ 8 Nr. 1
- * Buchst. a GewStG). Eine Sonderbetriebseinnahme hat keine.
+ * Buchst. a GewStG, sonderbetriebszinsen). Eine Sonderbetriebseinnahme hat keine.
  */
 export const SONDERBETRIEB_UNTERARTEN = {
   zinsen: "Zinsen",
@@ -100,4 +101,29 @@ export function sonderergebnisse(posten: readonly { partnerNumber: number; kind:
     ergebnisse.set(partnerNumber, e);
   }
   return ergebnisse;
+}
+
+/** Summe der Zinsen unter den Sonderbetriebsausgaben eines Jahres, für die Hinzurechnung nach § 8 Nr. 1 Buchst. a GewStG (#2542) */
+export const sonderbetriebszinsen = (posten: readonly { kind: SonderbetriebArt; subkind: SonderbetriebUnterart | null; amount: Cents }[]): Cents =>
+  posten.reduce((summe, p) => (p.kind === "ausgabe" && p.subkind === "zinsen" ? summe + p.amount : summe), 0);
+
+/** Gruppe der Hinzurechnung nach § 8 Nr. 1 GewStG je Unterart der Sondervergütung; die Tätigkeit gehört zu keiner */
+const GRUPPE_DER_VERGUETUNG: Record<Exclude<VerguetungUnterart, "taetigkeit">, HinzurechnungArt> = {
+  darlehen: "zinsen",
+  unbeweglich: "unbeweglich",
+  beweglich: "beweglich",
+  rechte: "rechte",
+};
+
+/** Erfasste Sondervergütungen eines Jahres je Gruppe der Hinzurechnung, die die Gewerbesteuer der GbR herausnimmt (#2542) */
+export function sonderverguetungenJeGruppe(
+  posten: readonly { kind: SonderbetriebArt; subkind: SonderbetriebUnterart | null; amount: Cents }[],
+): Partial<Record<HinzurechnungArt, Cents>> {
+  const summen: Partial<Record<HinzurechnungArt, Cents>> = {};
+  for (const { kind, subkind, amount } of posten) {
+    const art =
+      kind === "verguetung" && subkind && subkind in GRUPPE_DER_VERGUETUNG ? GRUPPE_DER_VERGUETUNG[subkind as keyof typeof GRUPPE_DER_VERGUETUNG] : null;
+    if (art) summen[art] = (summen[art] ?? 0) + amount;
+  }
+  return summen;
 }

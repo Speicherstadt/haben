@@ -1,15 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
-import { feststellungCsv } from "../modules/archiv/index.ts";
+import { feststellungCsv, gewerbesteuerCsv } from "../modules/archiv/index.ts";
 import {
   assignGbrPartner,
   deleteGbrSpecialItem,
   gbrAssignmentSchema,
   gbrBelegeFuerSonderbetrieb,
   gbrCapitalOpeningsSchema,
+  gbrGewerbesteuerAngabenSchema,
   gbrSpecialItemSchema,
   saveGbrCapitalOpenings,
+  saveGbrGewerbesteuerAngaben,
   saveGbrSpecialItem,
 } from "../modules/jahreserklaerung/index.ts";
 import { gbrPartnerSchema, gbrSharesSchema, saveGbrPartner, saveGbrShares } from "../modules/stammdaten/index.ts";
@@ -34,6 +36,19 @@ export const assignGbrPartnerFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(gbrAssignmentSchema)
   .handler(({ context, data }) => assignGbrPartner(context.user.id, data));
+
+export const saveGbrGewerbesteuerFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ year: yearSchema, angaben: gbrGewerbesteuerAngabenSchema }))
+  .handler(({ context, data }) => saveGbrGewerbesteuerAngaben(context.user.id, data.year, data.angaben));
+
+export const getGbrGewstCsv = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(yearSchema)
+  .handler(async ({ data: year }) => {
+    const { filename, bytes } = await gewerbesteuerCsv(year);
+    return { filename, base64: Buffer.from(bytes).toString("base64") };
+  });
 
 export const getGbrReportCsv = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

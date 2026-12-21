@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { depreciationSchedule, type ScheduleAsset } from "./afa.ts";
 import { anlagenspiegelZeile, EBILANZ_AUFFANG, ebilanzPosition } from "./ebilanz.ts";
-import { GEWST_HINZURECHNUNG_KONTEN } from "./koerperschaft.ts";
+import { GEWST_HINZURECHNUNG_KONTEN } from "./gewerbesteuer.ts";
 
 const PKW = "bs.ass.fixAss.tan.otherEquipm.passengerCars";
 const GWG = "bs.ass.fixAss.tan.otherEquipm.gwg";

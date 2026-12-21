@@ -144,6 +144,76 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(page.getByRole("row", { name: /Büromiete/ })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Gewinnanteil gesamt" })).toHaveCount(0);
 
+  // Gewerbesteuer (#2542): nur mit Einkunftsart Gewerbebetrieb
+  await expect(page.getByRole("heading", { name: `Gewerbesteuer ${year}` })).toHaveCount(0);
+  await gehe(page, "/einstellungen");
+  await firma.getByLabel("Einkunftsart").selectOption("gewerbe");
+  await firma.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+
+  // Vorjahr ohne Verteilungsschlüssel: Steuer gerechnet, keine Anteile am Messbetrag
+  await gehe(page, `/jahreserklaerung/${year - 1}`);
+  const angaben = page.getByRole("form", { name: "Angaben zur Gewerbesteuer" });
+  await angaben.getByLabel("Hebesatz der Gemeinde (%)").fill("150");
+  await angaben.getByRole("button", { name: "Angaben speichern" }).click();
+  await expect(angaben.getByText(`Der Hebesatz beträgt ${year - 1} mindestens 200 %.`)).toBeVisible();
+  await angaben.getByLabel("Hebesatz der Gemeinde (%)").fill("400");
+  await angaben.getByRole("button", { name: "Angaben speichern" }).click();
+  await expect(angaben.getByText("Angaben gespeichert.")).toBeVisible();
+  const vorjahr = page.getByRole("region", { name: `Gewerbesteuer ${year - 1}` });
+  await expect(vorjahr.getByRole("row", { name: /Gewerbesteuer \(Hebesatz 400 %\)/ })).toContainText("0,00");
+  await expect(vorjahr.getByText(/nicht mehr als 24\.500 €, und kein Gewerbeverlust/)).toBeVisible();
+  await expect(vorjahr.getByText(`Ohne Verteilungsschlüssel für ${year - 1} rechnet Haben keine Anteile am Steuermessbetrag`, { exact: false })).toBeVisible();
+
+  // Jahr mit Schlüssel 1:2: Vorschlag aus dem Vorjahr, Anteile je Gesellschafter
+  await gehe(page, `/jahreserklaerung/${year}`);
+  const gewst = page.getByRole("region", { name: `Gewerbesteuer ${year}` });
+  await expect(gewst.getByText(`Vorschlag aus ${year - 1}`, { exact: false })).toBeVisible();
+  await expect(gewst.getByLabel("Hebesatz der Gemeinde (%)")).toHaveValue("400");
+  await expect(gewst.getByRole("row", { name: /Testperson A/ })).toHaveText(/^1Testperson A33,33\s%0,00\s€0,00\s€$/);
+
+  // Erlös 59.500 € brutto, Ist-Versteuerung: die Umsatzsteuer ist Betriebseinnahme, Gewinn 59.500 €; nach Freibetrag
+  // 35.000 €, Messbetrag 1.225,00 €, Steuer 4.900,00 €; 1 : 2 mit Restcent nach dem größten Rest
+  await gehe(page, "/buchungen/neu");
+  const erloes = page.getByRole("form", { name: "Manuelle Buchung" });
+  await erloes.getByLabel("Buchungstext").fill("Erlös Testkunde");
+  await erloes.getByLabel("Konto Zeile 1").fill("1800");
+  await erloes.getByLabel("Soll Zeile 1").fill("59.500,00");
+  await erloes.getByLabel("Konto Zeile 2").fill("8400");
+  await erloes.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
+  await erloes.getByLabel("Haben Zeile 2").fill("59.500,00");
+  // Gegenkonto Privat: In der GbR gehört der Gesellschafter dazu (#2540)
+  await erloes.getByRole("button", { name: "Buchen" }).click();
+  await erloes.getByLabel("Gesellschafter").selectOption("2");
+  await erloes.getByRole("button", { name: "Buchen" }).click();
+  await page.waitForURL(/\/buchungen\?/);
+  await gehe(page, `/jahreserklaerung/${year}`);
+  const zeile = (name: RegExp) => gewst.getByRole("row", { name });
+  await expect(zeile(/^Gewinn laut Anlage EÜR/)).toHaveText(/^Gewinn laut Anlage EÜR59\.500,00\s€$/);
+  await expect(zeile(/^− Freibetrag/)).toHaveText(/GewStG\)\W24\.500,00\s€$/);
+  await expect(zeile(/^Gewerbeertrag nach Freibetrag/)).toHaveText(/35\.000,00\s€$/);
+  await expect(zeile(/^Steuermessbetrag/)).toHaveText(/^Steuermessbetrag 3,5 %1\.225,00\s€$/);
+  await expect(zeile(/^Gewerbesteuer \(Hebesatz 400 %\)/)).toHaveText(/^Gewerbesteuer \(Hebesatz 400 %\)4\.900,00\s€$/);
+  await expect(gewst.getByText(/Gewerbeertrag vor Gewerbeverlust und Freibetrag 59\.500,00\s€, mehr als 24\.500 €/)).toBeVisible();
+  await expect(zeile(/Testperson A/)).toHaveText(/^1Testperson A33,33\s%408,33\s€1\.633,33\s€$/);
+  await expect(zeile(/Testperson B/)).toHaveText(/^2Testperson B66,67\s%816,67\s€3\.266,67\s€$/);
+  await expect(gewst.getByRole("columnheader", { name: "Gewerbesteuer laut Rechnung von Haben, kein Bescheid eingetragen" })).toBeVisible();
+
+  // § 35 Abs. 2 Satz 1 EStG: tatsächlich zu zahlende Gewerbesteuer laut Bescheid, Anteile daraus, Werteblatt bleibt
+  await gewst.getByLabel("Tatsächlich zu zahlende Gewerbesteuer laut Bescheid").fill("5.000,00");
+  await gewst.getByRole("button", { name: "Angaben speichern" }).click();
+  await expect(gewst.getByText("Angaben gespeichert.")).toBeVisible();
+  await expect(gewst.getByRole("columnheader", { name: "Gewerbesteuer laut Bescheid" })).toBeVisible();
+  await expect(zeile(/Testperson A/)).toHaveText(/^1Testperson A33,33\s%408,33\s€1\.666,67\s€$/);
+  await expect(zeile(/Testperson B/)).toHaveText(/^2Testperson B66,67\s%816,67\s€3\.333,33\s€$/);
+  await expect(zeile(/^Gewerbesteuer \(Hebesatz 400 %\)/)).toHaveText(/4\.900,00\s€$/);
+
+  const csvWarten = page.waitForEvent("download");
+  await gewst.getByRole("button", { name: "Gewerbesteuer als CSV herunterladen" }).click();
+  const gewstCsv = await csvWarten;
+  expect(gewstCsv.suggestedFilename()).toBe(`Gewerbesteuer-${year}.csv`);
+  expect(await readFile((await gewstCsv.path())!, "utf8")).toContain(`${year};Gewerbesteuer;4900,00;`);
+
   // Privat bezahlter Beleg (#2540): „Buchen“ erst mit Gesellschafter, die Einlage steht dann bei ihm
   await gehe(page, "/belege");
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);

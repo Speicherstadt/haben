@@ -10,7 +10,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./posting.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { hinzurechnungPositionen } from "./ebilanz-hinzurechnung.ts";
-import { hinzurechnungStandardkonto } from "./koerperschaft.ts";
+import { hinzurechnungStandardkonto } from "./gewerbesteuer.ts";
 import type { EbilanzZiel } from "./ebilanz-kategorien.ts";
 import { GESELLSCHAFTER, GS, IS, KATEGORIEN, MAT, OC, SALES, UMSATZSTEUER, VAT_RECEIVABLE } from "./ebilanz-kategorien.ts";
 

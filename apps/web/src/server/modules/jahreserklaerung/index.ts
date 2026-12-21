@@ -52,5 +52,7 @@ export {
   saveGbrSpecialItem,
   type GbrSpecialItem,
 } from "./gbr-sonderbetrieb.ts";
+export { abgegebeneGbrGewst, aktuelleGbrGewst, gbrGewstAnsicht, type GbrGewstWerte } from "./gbr-gewst-abgabe.ts";
+export { gbrGewerbesteuerAngabenSchema, gbrGewerbesteuerJahr, saveGbrGewerbesteuerAngaben } from "./gbr-gewerbesteuer.ts";
 
 export { einzelBilanzgewinn } from "./bilanzgewinn.ts";

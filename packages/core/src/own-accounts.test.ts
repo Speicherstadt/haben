@@ -3,7 +3,7 @@ import { kostenartOf } from "./bwa-kostenart.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { bereichPosten } from "./hgb.ts";
 import { euerZuordnung } from "./journal-euer.ts";
-import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt } from "./koerperschaft.ts";
+import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt } from "./gewerbesteuer.ts";
 import { ledgerManagedAccounts } from "./manual.ts";
 import {
   ownAccountNameProblem,

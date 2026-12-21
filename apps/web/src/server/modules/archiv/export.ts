@@ -17,6 +17,7 @@ import { masterDataFiles } from "./export-master-data.ts";
 import { orderConfirmationFiles } from "./export-order-confirmations.ts";
 import { deliveryNoteFiles } from "./export-delivery-notes.ts";
 import { HABEN_VERSION, readme } from "./export-readme.ts";
+import { gewerbesteuerArchiv } from "./gbr-gewst-csv.ts";
 import { gbrReportCsv } from "./gbr-csv.ts";
 import { vatFiles } from "./export-vat.ts";
 import { type ArchiveFile, zipArchive } from "./export-zip.ts";
@@ -107,6 +108,8 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   // Anlage EÜR so, wie sie abgegeben wurde
   if (company?.rechtsform === "gbr") {
     const report = (await abgegebeneFeststellung(year))?.feststellung ?? (await gbrReport(year, (await euerYear(year)).gewinn));
+    const gewst = await gewerbesteuerArchiv(year);
+    if (gewst) yield gewst;
     if (report.gewichtSumme > 0) yield { path: "steuer/feststellung.csv", content: gbrReportCsv(report), compress: true };
   }
 
