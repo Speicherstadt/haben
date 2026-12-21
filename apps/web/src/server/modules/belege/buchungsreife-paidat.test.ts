@@ -103,8 +103,15 @@ describe("Buchungsreife: „Bezahlt am“ (#3625)", () => {
     expect(issues).toContainEqual({ text: "„Bezahlt am“ darf nicht vor dem Belegdatum liegen", feld: "paidAt" });
   });
 
-  it("lässt einen gültigen Tag bei privat bezahlt zu", () => {
-    const issues = bookingIssueList(baseDoc({ payment: "privat", paidAt: "2026-07-01" }), [amount()], "2026-06-20", [position()]);
+  it("lässt heute und frühere Tage bei privat bezahlt zu", () => {
+    const issues = bookingIssueList(baseDoc({ payment: "privat", paidAt: "2026-06-20" }), [amount()], "2026-06-20", [position()]);
     expect(issues.filter((i) => i.text.includes("Bezahlt am"))).toEqual([]);
+    const frueher = bookingIssueList(baseDoc({ payment: "privat", paidAt: "2026-06-16" }), [amount()], "2026-06-20", [position()]);
+    expect(frueher.filter((i) => i.text.includes("Bezahlt am"))).toEqual([]);
+  });
+
+  it("meldet einen Tag in der Zukunft am Feld paidAt", () => {
+    const issues = bookingIssueList(baseDoc({ payment: "privat", paidAt: "2026-06-21" }), [amount()], "2026-06-20", [position()]);
+    expect(issues).toContainEqual({ text: "„Bezahlt am“ darf nicht in der Zukunft liegen", feld: "paidAt" });
   });
 });

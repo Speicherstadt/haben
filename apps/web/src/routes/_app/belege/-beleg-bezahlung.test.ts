@@ -34,7 +34,7 @@ describe("Bezahlung: „Bezahlt am“ nur bei privat bezahlt (#3625)", () => {
       fieldsDisabled: false,
       readOnly: false,
     } as unknown as DocumentFormState;
-    const data = { rechtsform: "einzelunternehmen", paymentHint: null } as unknown as Detail;
+    const data = { rechtsform: "einzelunternehmen", paymentHint: null, today: "2026-12-21" } as unknown as Detail;
     return renderToStaticMarkup(createElement(Bezahlung, { f, data }));
   }
 

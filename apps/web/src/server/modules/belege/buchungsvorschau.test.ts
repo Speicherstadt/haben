@@ -1,6 +1,6 @@
 import type { ExpenseCategory } from "@haben/core";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { LAUT_BELEG } from "./laut-beleg.ts";
 import { mitKontierung } from "./test-kontierung.ts";
@@ -28,6 +28,8 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
     documents = await import("./documents.ts");
     vorschau = await import("./buchungsvorschau.ts");
   }, 30_000);
+
+  afterEach(() => vi.useRealTimers());
 
   afterAll(async () => {
     await sql?.end();
@@ -196,6 +198,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
   });
 
   it("privat bezahlt mit „Bezahlt am“: Beleg am Belegdatum, die Zahlung an diesem Tag (#3625)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-05T12:00:00Z") });
     await reset("SKR03");
     const fall: Partial<Eingabe> = {
       documentDate: "2026-12-28",

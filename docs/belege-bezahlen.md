@@ -28,7 +28,7 @@ Unter **Bezahlung** am Beleg wählst du, wie er bezahlt wurde:
 
 In der GbR fragt **Buchen** bei einem privat bezahlten Beleg und bei einem mit [Privatanteil](belege.md#privatanteil), welcher Gesellschafter ihn bezahlt hat bzw. den Anteil trägt. Einlage und Entnahme zählen dann bei ihm, in der [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr) und im [Kapitalkonto](gbr-kapitalkonten.md#kapitalkonten-und-privatkonten); ein Storno folgt ihm.
 
-Bei **Privat bezahlt (Privateinlage)** – in GmbH und UG **Vom Gesellschafter ausgelegt (Verrechnungskonto)** – steht darunter das optionale Feld **Bezahlt am**, vorbelegt mit dem Belegdatum und nicht davor. Leer oder das Belegdatum bucht wie bisher.
+Bei **Privat bezahlt (Privateinlage)** – in GmbH und UG **Vom Gesellschafter ausgelegt (Verrechnungskonto)** – steht darunter das optionale Feld **Bezahlt am**, vorbelegt mit dem Belegdatum, nicht davor und nicht nach heute; ein Tag in der Zukunft wird abgelehnt. Leer oder das Belegdatum bucht wie bisher.
 
 Ein abweichender Tag bucht den Beleg am Belegdatum gegen Verbindlichkeiten (bei § 13b und Erwerb an dem Tag, an dem die Steuer entsteht) und die Zahlung an Privateinlagen – in GmbH und UG an das Gesellschafter-Verrechnungskonto (SKR03 0730, SKR04 3510) – an diesem Tag. In der EÜR (Einzelunternehmen, GbR) zählt die Ausgabe im Jahr der Zahlung (§ 11 Abs. 2 Satz 1 EStG).
 

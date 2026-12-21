@@ -104,6 +104,13 @@ async function freigabeBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, date: st
 const alsFreigabe = (stand: TaxShare[]): TaxShare[] => stand.map((a) => ({ rate: a.rate, base: -a.base, tax: -a.tax }));
 
 /**
+ * „Bezahlt am“ für den Vorsteuer-Pfad (#3625): nur bei privat bezahlt mit Angabe; bar bezahlte und privat ohne Angabe
+ * geben null, damit ihre Vorsteuer wie bisher am Tag der Ausführung frei wird (die Barzahlung steht am Kassenbuch, nicht
+ * am Belegdatum)
+ */
+export const privatBezahltAm = (doc: { payment: string; paidAt?: string | null }): string | null => (doc.payment === "privat" ? (doc.paidAt ?? null) : null);
+
+/**
  * Tag, an dem die geparkte Vorsteuer dieses Belegs abziehbar wird: die Ausführung, mit „Bezahlt am“ davor (#3625) der Tag
  * der Zahlung, frühestens der der Rechnung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 Satz 2). Die privat
  * bezahlte Rechnung ist an diesem Tag bezahlt, auch wenn die Leistung erst später ausgeführt ist.
@@ -264,7 +271,7 @@ export async function freigabenNachholen(tx: Tx, documentId: string, books: Book
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return 0;
   if ((await parkart(tx, doc.id)) === "13b") return (await nachholen13b(tx, doc, books, bis, gesperrt, bezahltAmGetrennt(doc))).length;
-  return (await vorsteuerNachholen(tx, doc, books, bis, gesperrt, bezahltAmGetrennt(doc))) ? 1 : 0;
+  return (await vorsteuerNachholen(tx, doc, books, bis, gesperrt, privatBezahltAm(doc))) ? 1 : 0;
 }
 
 /** Würde freigabenNachholen für diesen Beleg bis `bis` jetzt etwas buchen? Bucht nichts, sperrt nichts */
@@ -272,6 +279,6 @@ export async function freigabenAusstehend(tx: Tx, documentId: string, bis: strin
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return false;
   if ((await parkart(tx, doc.id)) === "13b") return (await ausstehend13b(tx, doc, bis, gesperrt, bezahltAmGetrennt(doc))).some((o) => !spaeteresJahr(o.tag));
-  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt, bezahltAmGetrennt(doc));
+  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt, privatBezahltAm(doc));
   return offen !== null && !spaeteresJahr(offen.tag);
 }

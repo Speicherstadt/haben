@@ -11,6 +11,7 @@ import {
   teilleistungenProblem,
 } from "@haben/core";
 import { z } from "zod";
+import { today } from "../../today.ts";
 import { MAX_POSITIONEN, positionInputSchema } from "./splits.ts";
 
 const isoDate = z.iso.date();
@@ -43,8 +44,9 @@ const documentFields = z.object({
   payment: z.enum(["bank", "privat", "kasse"]),
   /**
    * „Bezahlt am“ bei „Privat bezahlt (Privateinlage)“ (#3625): der Tag des Abflusses (§ 11 Abs. 2 Satz 1 EStG), nicht
-   * vor dem Belegdatum; null = Belegdatum wie bisher. Die Vorsteuer zählt im Monat des Belegdatums, soweit die Leistung
-   * bis dahin ausgeführt ist, sonst im Monat der Zahlung, wenn sie vor der Ausführung liegt.
+   * vor dem Belegdatum und nicht in der Zukunft; null = Belegdatum wie bisher. Die Vorsteuer zählt im Monat des
+   * Belegdatums, soweit die Leistung bis dahin ausgeführt ist, sonst im Monat der Zahlung, wenn sie vor der Ausführung
+   * liegt.
    */
   paidAt: isoDate.nullable().default(null),
   note: z.string().max(2000),
@@ -158,6 +160,11 @@ export const documentInputSchema = documentFields
   })
   .refine((d) => d.paidAt === null || (d.documentDate !== null && d.paidAt >= d.documentDate), {
     message: "„Bezahlt am“ darf nicht vor dem Belegdatum liegen",
+    path: ["paidAt"],
+  })
+  // Ein Tag in der Zukunft bucht die Zahlung sofort in ein künftiges Jahr und sperrt dort den Jahreswechsel (#3625)
+  .refine((d) => d.paidAt === null || d.paidAt <= today(), {
+    message: "„Bezahlt am“ darf nicht in der Zukunft liegen",
     path: ["paidAt"],
   })
   // Das Formular schickt das Häkchen nur, wo es gilt; ein gesetztes an einem Beleg, an dem es nichts ändern könnte, wäre ein Fehler
