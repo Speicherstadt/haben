@@ -78,22 +78,17 @@ async function draftProblem(invoice: Invoice, senden: boolean, auchUnbezahlt: bo
 }
 
 /**
- * Festschreiben, nur auf dem geprüften Stand `version`. Hat ein gleichzeitiger Aufruf denselben Entwurf schon
- * festgeschrieben (etwa ein Wiederholen nach einer Zeitüberschreitung), kommt die Rechnung zurück statt des Fehlers aus
- * lockDraft; hat jemand ihn seit der Prüfung geändert, „geaendert“. Die Rückfrage zur Kleinunternehmergrenze kann ein
+ * Festschreiben, nur auf dem geprüften Stand `version`. Hat jemand den Entwurf seit der Prüfung geändert, kommt
+ * „geaendert“ zurück; hat ein anderer ihn schon festgeschrieben (etwa ein Wiederholen nach einer Zeitüberschreitung),
+ * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfrage zur Kleinunternehmergrenze kann ein
  * Token nicht bestätigen: UmsatzgrenzeError wird zur 422.
  */
-async function finalizeOrFinalized(
-  actor: string,
-  id: string,
-  umsatzStand: UmsatzStand,
-  version: string,
-): Promise<{ invoice: Invoice; finalized: boolean } | "geaendert"> {
+async function finalizeChecked(actor: string, id: string, umsatzStand: UmsatzStand, version: string): Promise<Invoice | "geaendert" | "festgeschrieben"> {
   try {
-    return { invoice: await finalizeInvoice(actor, id, umsatzStand, undefined, version), finalized: true };
+    return await finalizeInvoice(actor, id, umsatzStand, undefined, version);
   } catch (error) {
     const now = await getInvoice(id);
-    if (now && now.invoice.status !== "draft") return { invoice: now.invoice, finalized: false };
+    if (now && now.invoice.status !== "draft") return "festgeschrieben";
     if (error instanceof InvoiceError && error.message === DRAFT_CHANGED) return "geaendert";
     throw error;
   }
@@ -135,10 +130,12 @@ async function attempt(actor: string, id: string, optionen: Optionen, versuch: n
   }
   const problem = await draftProblem(invoice, senden, auchUnbezahlt);
   if (problem) return problem;
-  const result = await finalizeOrFinalized(actor, id, umsatzStand, version);
+  const result = await finalizeChecked(actor, id, umsatzStand, version);
+  // Ohne Zähler: Festgeschrieben bleibt festgeschrieben, der nächste Durchlauf endet oben mit den Sperren für den Versand
+  if (result === "festgeschrieben") return attempt(actor, id, optionen, versuch);
   if (result === "geaendert") {
     if (versuch < 3) return attempt(actor, id, optionen, versuch + 1);
     return refused("unprocessable", "Der Entwurf wurde während des Festschreibens mehrmals geändert. Nichts festgeschrieben.");
   }
-  return { ok: true, ...result, versand: senden ? await sendOnce(actor, id) : { status: "nicht_verlangt" } };
+  return { ok: true, invoice: result, finalized: true, versand: senden ? await sendOnce(actor, id) : { status: "nicht_verlangt" } };
 }
