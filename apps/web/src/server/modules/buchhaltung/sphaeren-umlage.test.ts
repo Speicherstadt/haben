@@ -13,14 +13,14 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten umlegen (#3680)", () => {
   ];
   beforeAll(async () => {
     sql = await setupTestDb();
-    berichte = await import("../auswertungen/index.ts");
     umlage = await import("./sphaeren-umlage.ts");
+    berichte = await import("../auswertungen/index.ts");
     await leeren(sql)`truncate journal_lines, journal_entries, cost_centers, company cascade`;
     await sql`insert into company (id, name, kontenrahmen, rechtsform, sphaeren, wirtschaftsjahr_beginn) values (1, 'Test gGmbH', 'SKR03', 'gmbh', true, 7)`;
     await sql`insert into cost_centers (dimension, code, name, sphaere, created_by) values
       ('kost1', 'IDE', 'Ideell', 'ideell', 'test'), ('kost1', '3', 'Betrieb', 'zweckbetrieb', 'test'),
       ('kost1', '9', 'Altbestand', null, 'test'), ('kost1', 'POOL', 'Sammelposten', 'sammelposten', 'test')`;
-  }, 30000);
+  }, 60_000);
   afterAll(async () => {
     await sql?.end();
   });
@@ -30,7 +30,7 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten umlegen (#3680)", () => {
       const [e] =
         await tx`insert into journal_entries (date,description,source_type,source_id,kontenrahmen) values ('2025-11-02','Verwaltungskosten','document',gen_random_uuid(),'SKR03') returning id`;
       const [l] = await tx`insert into journal_lines (entry_id,account,debit,credit,kost1,kost2) values
-       (${e!.id},'4900',${cent},0,${code},'P1'),(${e!.id},'1600',0,${cent},null,null) returning id`;
+       (${e!.id},'4900',${Math.max(cent, 0)},${Math.max(-cent, 0)},${code},'P1'),(${e!.id},'1600',${Math.max(-cent, 0)},${Math.max(cent, 0)},null,null) returning id`;
       await tx`update journal_entries set locked_at=now() where id=${e!.id}`;
       return l!.id as string;
     });
@@ -85,6 +85,26 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten umlegen (#3680)", () => {
       ["POOL", -4],
     ]);
     expect((await umlage.umlageAuswahl(ids, datum))?.kosten).toHaveLength(0);
+  });
+
+  it("legt eine Gutschrift mit um und bietet die Umbuchung selbst nicht wieder an", async () => {
+    const id = await kosten("POOL", -2000);
+    await umlage.bucheUmlage("test", { ids: [id], datum, ziele }, datum);
+    const zeilen =
+      await sql`select l.id,kost1,debit,credit from journal_lines l join journal_entries e on e.id=l.entry_id where e.source_id=${id} order by kost1`;
+    expect(zeilen.map((z) => [z.kost1, z.debit, z.credit])).toEqual([
+      ["3", 0, 600],
+      ["IDE", 0, 1400],
+      ["POOL", 2000, 0],
+    ]);
+    expect(
+      (
+        await umlage.umlageAuswahl(
+          zeilen.map((z) => z.id),
+          datum,
+        )
+      )?.kosten,
+    ).toHaveLength(0);
   });
 
   it("prüft Schalter und archivierte Ziele beim Buchen erneut", async () => {

@@ -388,7 +388,7 @@ Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 - Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
 - Skonto, Forderungsausfall und andere Ausbuchungen;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
-- Löhne, Bareinnahmen ohne Rechnung, manuelle Buchungen und übernommene Fremdrechnungen.
+- Löhne, Bareinnahmen ohne Rechnung, manuelle Buchungen ohne KOST1 und übernommene Fremdrechnungen.
 
 Abschreibungen folgen der KOST1 der [Anlage](anlagen.md#so-gehst-du-vor). Wähle sie vor der ersten Abschreibung, danach ist sie fest.
 
@@ -402,7 +402,9 @@ Wählst du **Gesamtes Jahr**, zeigt der Bericht einen Hinweis, wenn der Saldo de
 
 #### Kosten des Sammelpostens umlegen
 
-Öffne im Jahresbericht den **Sammelposten**. Als Inhaber kannst du unter **Kosten umlegen** die Aufwandszeilen der aktuellen Seite auswählen, die du nach demselben Schlüssel verteilen möchtest. Gib je Zielkostenstelle den Anteil in Prozent ein. Bei 200 € Verwaltungskosten ergeben 70 % für den ideellen Bereich und 30 % für den Zweckbetrieb 140 € und 60 €.
+Öffne im Jahresbericht den **Sammelposten**. Ist das Buchungsdatum offen, wählst du als Inhaber unter **Kosten umlegen** die noch nicht verteilten Aufwandszeilen der aktuellen Seite aus. Dazu zählen auch Gutschriften. Stornierte Zeilen, Gegenbuchungen und künftige Buchungen stehen nicht zur Wahl.
+
+Wähle nur Kosten mit demselben Schlüssel. Gib je Zielkostenstelle den Anteil in Prozent ein. Bei 200 € Verwaltungskosten ergeben 70 % für den ideellen Bereich und 30 % für den Zweckbetrieb 140 € und 60 €.
 
 Mit **Umlage prüfen** siehst du die Verteilung und das Buchungsdatum. Erst **Umlage buchen** schreibt je ausgewählter Zeile eine Umbuchung fest, im laufenden Wirtschaftsjahr zum heutigen Tag, sonst zum letzten Tag des offenen Wirtschaftsjahrs. Sachkonto, KOST2 und Gesamtergebnis bleiben gleich.
 

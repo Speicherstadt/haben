@@ -13,7 +13,7 @@ import type { getSphaerenBericht } from "../../server/functions/reports.ts";
 
 type Auswahl = NonNullable<NonNullable<Awaited<ReturnType<typeof getSphaerenBericht>>>["umlage"]>;
 
-function vorschau(kosten: Auswahl["kosten"], ziele: { code: string; punkte: number }[]) {
+function vorschau(kosten: Auswahl["kosten"], ziele: (Auswahl["ziele"][number] & { punkte: number })[]) {
   // Je Ausgangszeile runden, genau wie im Journal. Erst danach die Zielbeträge addieren.
   const teile = kosten.map((k) =>
     gewinnanteile(
@@ -21,9 +21,14 @@ function vorschau(kosten: Auswahl["kosten"], ziele: { code: string; punkte: numb
       ziele.map((z) => z.punkte),
     ),
   );
+  const gruppen = new Map<string, number>();
+  for (const [i, z] of ziele.entries()) {
+    const name = SPHAEREN[z.sphaere];
+    gruppen.set(name, (gruppen.get(name) ?? 0) + teile.reduce((s, t) => s + t[i]!, 0));
+  }
   return [
     { label: "Entlastung Sammelposten", value: formatEuro(kosten.reduce((s, k) => s + k.betrag, 0)), strong: true },
-    ...ziele.map((z, i) => ({ label: `KOST1 ${z.code} · ${anteilText(z.punkte)} %`, value: formatEuro(teile.reduce((s, t) => s + t[i]!, 0)) })),
+    ...Array.from(gruppen, ([label, betrag]) => ({ label, value: formatEuro(betrag) })),
   ];
 }
 
@@ -35,13 +40,16 @@ export function SphaerenUmlage({ daten }: { daten: Auswahl }) {
   const [werte, setWerte] = useState(new Map<string, string>());
   const [offen, setOffen] = useState(false);
   const kosten = daten.kosten.filter((k) => ids.includes(k.id));
-  const ziele = daten.ziele.flatMap(({ code }) => (werte.get(code)?.trim() ? [{ code, punkte: parseAnteil(werte.get(code)!) ?? 0 }] : []));
+  const ziele = daten.ziele.flatMap((z) => {
+    const wert = werte.get(z.code)?.trim();
+    return wert ? [{ ...z, punkte: parseAnteil(wert) ?? 0 }] : [];
+  });
   const summe = ziele.reduce((s, z) => s + z.punkte, 0);
   const gueltig = kosten.length > 0 && kosten.length === ids.length && summe === 10000 && ziele.every((z) => z.punkte > 0);
   async function bestaetigen() {
     if (!gueltig || busy) return;
     await run(async () => {
-      await buchen({ data: { ids, datum: daten.datum, ziele } });
+      await buchen({ data: { ids, datum: daten.datum, ziele: ziele.map(({ code, punkte }) => ({ code, punkte })) } });
       setIds([]);
       setWerte(new Map());
       await router.invalidate();

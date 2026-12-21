@@ -1,5 +1,5 @@
-import { gewinnanteile, guvArt, resolveOwnAccount, sphaerenAktiv, wirtschaftsjahrZu, type PostingLine } from "@haben/core";
-import { and, asc, eq, type SQLWrapper, gt, gte, inArray, isNull, lte, notExists } from "drizzle-orm";
+import { gewinnanteile, guvArt, side, resolveOwnAccount, sphaerenAktiv, wirtschaftsjahrZu, type PostingLine } from "@haben/core";
+import { and, asc, eq, type SQLWrapper, ne, gte, inArray, isNull, lte, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -23,6 +23,7 @@ export const umlageSchema = z.object({
 const l = schema.journalLines;
 const e = schema.journalEntries;
 const umlage = alias(e, "umlage");
+const quelle = alias(l, "quelle");
 const storno = alias(e, "storno");
 
 // Die Herkunft der manuellen Umbuchung ist die ID der verteilten Journalzeile. Nach einem Storno ist sie wieder frei.
@@ -32,13 +33,20 @@ function ohneStorno(q: Db | Tx, id: SQLWrapper) {
 
 async function offeneKosten(q: Db | Tx, ids: string[], von: string, datum: string) {
   return q
-    .select({ id: l.id, konto: l.account, kost1: l.kost1, kost2: l.kost2, betrag: l.debit, text: e.description, tag: e.date })
+    .select({ id: l.id, konto: l.account, kost1: l.kost1, kost2: l.kost2, soll: l.debit, haben: l.credit, text: e.description, tag: e.date })
     .from(l)
     .innerJoin(e, eq(e.id, l.entryId))
     .where(
       and(
         inArray(l.id, ids),
-        gt(l.debit, 0),
+        ne(l.debit, l.credit),
+        // Auch Gutschriften verteilen, aber keine Entlastungszeile einer früheren Umlage.
+        notExists(
+          q
+            .select({ id: quelle.id })
+            .from(quelle)
+            .where(and(eq(e.sourceType, "manuell"), eq(quelle.id, e.sourceId))),
+        ),
         gte(e.date, von),
         lte(e.date, datum),
         isNull(e.reversesId),
@@ -68,7 +76,7 @@ export async function umlageAuswahl(ids: string[], datum: string, q: Db | Tx = d
   const kosten = (await offeneKosten(q, ids, von, datum)).filter(
     (k) => k.kost1 && pool.has(k.kost1) && guvArt(firma.kontenrahmen, resolveOwnAccount(firma.kontenrahmen, k.konto, eigene)) === "aufwand",
   );
-  return { datum, kosten, ziele };
+  return { datum, kosten: kosten.map(({ soll, haben, ...k }) => ({ ...k, betrag: soll - haben })), ziele };
 }
 
 type Eingabe = z.infer<typeof umlageSchema>;
@@ -79,10 +87,10 @@ function umbuchung(k: Kosten, { datum, ziele }: Eingabe) {
     k.betrag,
     ziele.map((z) => z.punkte),
   );
-  const gemeinsam = { account: k.konto, kost2: k.kost2, taxCode: null };
-  const lines: PostingLine[] = [{ ...gemeinsam, kost1: k.kost1, debit: 0, credit: k.betrag }];
+  const zeile = (kost1: string | null, betrag: number) => ({ ...side(k.konto, betrag, true, null), kost1, kost2: k.kost2 });
+  const lines: PostingLine[] = [zeile(k.kost1, -k.betrag)];
   for (const [i, z] of ziele.entries()) {
-    if (anteile[i]) lines.push({ ...gemeinsam, kost1: z.code, debit: anteile[i]!, credit: 0 });
+    if (anteile[i]) lines.push(zeile(z.code, anteile[i]!));
   }
   return { date: datum, description: `Umlage Sammelposten · ${k.text}`, sourceType: "manuell" as const, sourceId: k.id, lines };
 }
