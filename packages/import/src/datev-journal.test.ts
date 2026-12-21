@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kennzahlenAusJournal } from "@haben/core";
+import { abschluss, kennzahlenAusJournal } from "@haben/core";
 import { datevJournal } from "./datev-journal.ts";
 import { parseDatevBuchungsstapel } from "./datev.ts";
 
@@ -122,6 +122,20 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     const erst = datevJournal(stapel([buchung]), { kontenrahmen: "SKR03" });
     const neu = datevJournal(stapel([{ betrag: "10,00", konto: "1200", gegen: "4930", bu: "9", nummer: "11" }, buchung]), { kontenrahmen: "SKR03" });
     expect(neu.entries.find((e) => e.externalId === "2025/12")).toEqual(erst.entries[0]);
+  });
+
+  // Sachkontenlänge 5: Personenkonten sind sechsstellig (DATEV-Format, Feld Konto). Haben kennt Personenkonten nur
+  // fünfstellig (personenkontoRolle); ein sechsstelliges im Journal hätte im Abschluss keinen Posten.
+  it("Sachkontenlänge 5: das Personenkonto hat im Abschluss einen Posten oder die Buchung wird abgelehnt", () => {
+    const s = stapel([{ betrag: "1190,00", sh: "S", konto: "100000", gegen: "84000", nummer: "1" }]);
+    const j = datevJournal({ ...s, header: { ...s.header, accountLength: 5 } }, { kontenrahmen: "SKR03" });
+    const salden = new Map<string, number>();
+    for (const l of j.entries.flatMap((e) => e.lines)) salden.set(l.account, (salden.get(l.account) ?? 0) + l.debit - l.credit);
+    const a = abschluss(
+      "SKR03",
+      [...salden].map(([account, saldo]) => ({ account, saldo })),
+    );
+    expect(j.probleme.length > 0 || a.nichtZugeordnet.length === 0).toBe(true);
   });
 
   it("lehnt Saldenvorträge und unbekannte Steuerschlüssel ab, statt brutto zu buchen", () => {
