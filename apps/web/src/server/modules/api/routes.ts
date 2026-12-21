@@ -151,7 +151,7 @@ export const API_ROUTES: ApiRoute[] = [
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
       200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
     },
-    errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie, die Meldung auch ihre Nummer" },
+    errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie" },
     handler: createInvoiceHandler,
   },
   ...RECURRING_INVOICE_ROUTES,
