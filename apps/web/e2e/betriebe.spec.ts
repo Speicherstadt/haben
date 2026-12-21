@@ -388,6 +388,35 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(iab.getByText(/Rz\. 45/)).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
+  // Anlage EÜR je Betrieb (#484, 3-5): der Schalter wählt den Betrieb, die Abgabe gehört zu ihm, Gesamt hat keine, die Einkommensteuer kopiert nichts
+  const vorjahr = currentYear() - 1;
+  await gehe(page, `/jahreserklaerung/${vorjahr}`);
+  const betriebWahl = page.getByRole("combobox", { name: "Anlage EÜR für" });
+  await expect(betriebWahl).toBeVisible();
+  // Der Hauptbetrieb steht zuerst und ist noch offen, also beginnt die Seite bei ihm
+  const euerHaupt = page.getByRole("region", { name: "Anlage EÜR Hauptbetrieb", exact: true });
+  await expect(euerHaupt).toBeVisible();
+  await euerHaupt.getByRole("button", { name: "Andere Wege der Abgabe" }).click();
+  await euerHaupt.getByRole("menuitem", { name: "Abgabe außerhalb von Haben vermerken" }).click();
+  const vermerk = page.getByRole("dialog", { name: `Anlage EÜR ${vorjahr} (Hauptbetrieb) als abgegeben vermerken` });
+  await vermerk.getByLabel("Tag der Abgabe", { exact: true }).fill(`${vorjahr + 1}-01-01`);
+  await vermerk.getByLabel("Transferticket", { exact: true }).fill("et9f3k2m7q1x");
+  await vermerk.getByLabel("Begründung", { exact: true }).fill("Anlage EÜR des Hauptbetriebs mit der Steuerberatung abgegeben.");
+  await vermerk.getByRole("button", { name: "Vermerken", exact: true }).click();
+  await expect(vermerk).toBeHidden();
+  await expect(euerHaupt).toContainText("Abgegeben");
+  // Der zweite Betrieb ist offen, Gesamt trägt keine Abgabe
+  await pickOption(betriebWahl, "Lehrtätigkeit");
+  await expect(page.getByRole("region", { name: "Anlage EÜR Lehrtätigkeit", exact: true })).toContainText("Offen");
+  await pickOption(betriebWahl, "Gesamt");
+  const euerGesamt = page.getByRole("region", { name: "Anlage EÜR", exact: true });
+  await expect(euerGesamt).toContainText("Die Anlage EÜR geht je Betrieb raus");
+  await expect(euerGesamt.getByRole("button", { name: "Andere Wege der Abgabe" })).toHaveCount(0);
+  const est = page.getByRole("region", { name: "Für die Einkommensteuer", exact: true });
+  await expect(est).toContainText("je Betrieb in Mein ELSTER");
+  await expect(est.getByRole("button", { name: "Für ELSTER kopieren" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
   // Ausschalten blendet nur aus: Zuordnungen bleiben, ein gespeicherter Berichtslink führt zur Übersicht
   await gehe(page, "/einstellungen?bereich=konten");
   await betriebe.getByRole("checkbox", { name: "Mehrere Betriebe erfassen" }).uncheck();
