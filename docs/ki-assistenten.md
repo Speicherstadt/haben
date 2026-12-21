@@ -95,7 +95,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `ustva_ausfuellliste` | Werte der Voranmeldung zum Eintragen in Mein ELSTER, in der Reihenfolge des Formulars, siehe [Mein ELSTER mit KI-Assistent](elster-mit-assistent.md) |
 | `ustid_bestaetigungen` | letzte [Antwort des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) je USt-IdNr. oder die Nummern der nächsten Zusammenfassenden Meldung ohne frische gültige Antwort; fragt nie selbst beim BZSt |
 | `euer` | Einnahmen-Überschuss-Rechnung eines Jahres mit Monatswerten; mit `betrieb` (Name oder id, bei eingeschalteten [Betrieben](buchhaltung.md#mehrere-betriebe)) die Zeilen dieses Betriebs ohne Monatswerte und, was ohne Zuordnung beim ersten Betrieb steht |
-| `jahreserklaerung` | Stand von Umsatzsteuererklärung und Anlage EÜR mit Hinweisen, im Einzelunternehmen der Gewinn für die Einkommensteuer |
+| `jahreserklaerung` | Stand von Umsatzsteuererklärung und Anlage EÜR mit Hinweisen, im Einzelunternehmen der Gewinn für die Einkommensteuer, mit mehreren Betrieben je Betrieb |
 | `archiv_auftragsdokumente` | aus sevDesk, FastBill, MOCO oder lokalen Paketen archivierte Angebote, Auftragsbestätigungen und Lieferscheine eines Jahres, filterbar nach Art und Nummer oder Kontakt, siehe [Umzug aus sevDesk](sevdesk.md#angebote-auftragsbestätigungen-und-lieferscheine) und [Umzug aus FastBill](fastbill.md#angebote) und [Umzug aus MOCO](moco.md) |
 | `archiv_auftragsdokument` | ein archiviertes Auftragsdokument mit Positionen und Dateien |
 | `lexoffice_abgleich` | Umzug aus Lexware Office: Verbindung, letzter Abruf mit fehlgeschlagenen Belegen, je Jahr die Prüfungen, Summen, Steuerarten und die nachgerechnete Umsatzsteuer je Monat |
