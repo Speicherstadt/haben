@@ -903,7 +903,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   // Die einzelne Gebühr passt nie auf die Rechnung; Gebühren und Gutschriften des Monats zusammen schon
   await expect(panel.getByText(`Beleg ETSY-${year}-10`, { exact: true })).toBeVisible();
   await erwarteErklaerung(panel, "Betrag stimmt exakt");
-  await wegWaehlen(panel, "Rest ausbuchen");
+  await wegWaehlen(panel, "Rest oder Gebühren buchen");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: `Alle offenen Gebühren aus 10.${year} diesem Beleg zuordnen` }).click());
   for (const zeile of await gebuehren.all()) await expect(zeile).toContainText("Zugeordnet");
 

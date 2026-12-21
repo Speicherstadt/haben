@@ -7,10 +7,12 @@
 .konto-kachel:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Gewählt: Fläche und Rand in Akzent */
 .konto-kachel[aria-current="page"], .konto-kachel[aria-current="page"]:hover { background: var(--accent-soft); border-color: var(--accent); }
+/* Im Kontrastmodus fallen Fläche und Randfarbe weg */
+@media (forced-colors: active) { .konto-kachel[aria-current="page"] { border-color: Highlight; box-shadow: none; outline: 2px solid Highlight; } }
 .konto-kachel-zeile { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .konto-kachel-zeile + .konto-kachel-zeile { line-height: 24px; }
-/* Mit einem Status ist die Kachel so breit, dass Name und Status ganz zu lesen sind */
-.konto-kachel:has(.status) { flex-basis: max-content; max-width: none; }
+/* Mit Status oder Vorbehalt ist die Kachel so breit, dass Name und Text ganz zu lesen sind */
+.konto-kachel:has(.status, .konto-vorbehalt) { flex-basis: max-content; max-width: 440px; }
 /* Der Saldo ist die Hauptsache */
 .konto-saldo { font-size: 18px; font-weight: 600; color: var(--ink); }
 .konto-saldo.betrag-negativ { color: var(--danger-ink); }
@@ -30,7 +32,8 @@
 .tx-filter-zeile .filter-zaehler { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* Menüs der Bankseite: so breit wie ihr längster Punkt, dichte Zeilen; Symbol, Name, rechts das Häkchen */
 /* Viele Filter zugleich kürzt der Knopf, statt Suche und Kalender hinauszuschieben */
-.tx-filter-zeile :is(.tx-menue, .more-actions-menu) { min-width: 0; }
+.tx-filter-zeile :is(.tx-menue, .more-actions-menu, .more-actions-menu > .btn) { min-width: 0; }
+.tx-filter-zeile .more-actions-menu { display: flex; max-width: 100%; }
 .tx-filter-zeile .tx-menue .btn { max-width: 100%; box-sizing: border-box; font-weight: 400; }
 .tx-menue > .more-actions-menu > .split-menu { left: auto; right: 0; width: max-content; min-width: 208px; }
 .tx-menue .split-menu > [role^="menuitem"] { gap: 8px; padding: 0 12px; }
@@ -50,6 +53,12 @@
 .card:has(.tx-check) .tx-kopf > .table-row.head.tx-cols { padding-left: 4px; }
 .tx-kopf > .tx-confirm-bar { padding: 0 var(--card-pad) 0 4px; }
 
+/* Neben dem Panel bleibt der Kopf beim Rollen stehen, unter dem Seitenkopf; Zeilen, die per Taste in den Blick rollen, stehen darunter */
+@media (min-width: 1101px) {
+  .tx-kopf.tx-wrap { position: sticky; top: var(--below-head); z-index: 2; }
+  .tx-karte .tx-row { scroll-margin-top: 48px; }
+}
+
 /* Jeder Umsatz eine Zeile, jede Angabe in ihrer Spalte */
 .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 4fr) minmax(0, 5fr) 104px 156px; }
 .card.tx-karte:has(.tx-row) :is(.tx-wrap:not(.tx-kopf), .tx-row) { border-top: 0; }
@@ -67,8 +76,7 @@
 /* Eine kurze Liste reicht so weit hinunter wie das Panel */
 .bank-grid > .tx-karte { align-self: stretch; }
 .tx-panel { position: sticky; top: calc(var(--below-head) + 12px); border-radius: var(--card-radius); }
-/* Solange eine Erklärung offen ist, rollt das Panel nicht: Sie ragt unten heraus und würde sonst abgeschnitten */
-.tx-panel:not(:has(.erklaerung-text:not([hidden]))) { max-height: calc(100dvh - var(--below-head) - 44px); overflow-y: auto; overscroll-behavior: contain; }
+.tx-panel { max-height: calc(100dvh - var(--below-head) - 44px); overflow-y: auto; overscroll-behavior: contain; }
 /* Bis zum unteren Rand des Fensters: 210px Kopf und Kacheln darüber, 32px Rand der Seite darunter. So rollt eine kurze Liste nicht */
 .tx-panel > .card { padding: 0; gap: 0; box-sizing: border-box; min-height: calc(100dvh - 242px); }
 .tx-panel > .card > :not(.tx-detail) { margin: 0 var(--card-pad) 20px; }
@@ -76,9 +84,13 @@
 .tx-detail-kopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; box-sizing: border-box; padding: 8px var(--card-pad); border-bottom: 1px solid var(--line); font-size: 16px; line-height: 24px; font-weight: 600; }
 /* Darunter jede Angabe eine Zeile: Name links, Wert rechts */
 .tx-fakten { display: flex; flex-direction: column; gap: 12px; padding: 20px var(--card-pad); }
+.tx-panel > .card > .tx-leer { margin-top: 20px; }
 .tx-handeln { display: flex; flex-direction: column; gap: 12px; }
 .tx-detail-kopf > h2 { margin: 0; font: inherit; overflow-wrap: anywhere; }
 .tx-detail-kopf > .zugang { color: var(--accent-ink); }
+/* Die Liste zählt für Screenreader; den Abstand der Zeilen setzt der Behälter */
+.fact-list { display: contents; }
+.fact-row > dd { margin: 0; }
 .fact-row { position: relative; display: flex; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 20px; }
 .fact-row > :first-child { flex: none; color: var(--muted); }
 .fact-row > :last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -111,14 +123,17 @@
 }
 /* Schmaler steht der Status unter dem Betrag */
 @container (max-width: 640px) {
-  .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) auto; gap: 0 12px; }
+  /* Ein langer Status endet mit „…“, statt den Namen zu verdrängen */
+  .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) fit-content(50%); gap: 0 12px; }
+  .card.tx-karte .tx-row :is(.status, .status-label) { max-width: 100%; min-width: 0; }
+  .card.tx-karte .head.tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) auto auto; }
   .card.tx-karte .tx-cols > * { display: block; margin: 0; }
-  .card.tx-karte .head.tx-cols > :is(:nth-child(3), :nth-child(5)) { display: none; }
+  .card.tx-karte .head.tx-cols > :nth-child(3) { display: none; }
   .card.tx-karte .tx-row > :nth-child(1) { grid-area: 1 / 1; }
   .card.tx-karte .tx-row > .tx-name { grid-area: 1 / 2; }
   .card.tx-karte .tx-row > .tx-zweck { grid-area: 2 / 2; }
   .card.tx-karte .tx-row > :nth-child(4) { grid-area: 1 / 3; text-align: right; }
-  .card.tx-karte .tx-row > :nth-child(5) { grid-area: 2 / 3; justify-self: end; }
+  .card.tx-karte .tx-row > :nth-child(5) { grid-area: 2 / 3; justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; }
 }
 /* Das Panel steht unter der Liste; die Auswahl rollt dorthin */
 @media (max-width: 1100px) {
@@ -132,7 +147,9 @@
 @media (max-width: 720px) {
   .konto-aktionen { width: 100%; }
   .konto-aktionen > .small { flex-basis: 100%; text-align: left; }
-  .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; }
+  .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 0 minmax(0, 1fr) fit-content(55%); column-gap: 0; }
+  .card.tx-karte .head.tx-cols.tx-cols { grid-template-columns: 0 minmax(0, 1fr) auto auto; }
+  .card.tx-karte .head.tx-cols > :nth-child(5) { margin-left: 12px; }
   .card.tx-karte .tx-cols > :nth-child(1) { overflow: hidden; visibility: hidden; }
   .card.tx-karte .tx-row > :is(:nth-child(4), :nth-child(5)) { margin-left: 12px; }
 }

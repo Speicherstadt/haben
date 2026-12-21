@@ -3,14 +3,18 @@ import { Erklaerung } from "./Erklaerung.tsx";
 
 /** Zeilen im Panel eines Bankumsatzes: Name links, Wert rechts; leere Werte entfallen */
 export function FactRows({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
-  return rows.map(
-    ([label, value]) =>
-      value && (
-        <div key={label} className="fact-row">
-          <span>{label}</span>
-          <span>{value}</span>
-        </div>
-      ),
+  return (
+    <dl className="fact-list">
+      {rows.map(
+        ([label, value]) =>
+          value && (
+            <div key={label} className="fact-row">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ),
+      )}
+    </dl>
   );
 }
 
@@ -33,16 +37,18 @@ export function MatchSummary({
 }) {
   return (
     <>
-      <div className="fact-row fact-row-match">
-        <span>
-          {label}
-          <Erklaerung name={`Erklärung zu ${label}`}>
-            {reasons.join(" · ")}
-            {note && <span className="match-note">{note}</span>}
-          </Erklaerung>
-        </span>
-        <span>{title}</span>
-      </div>
+      <dl className="fact-list">
+        <div className="fact-row fact-row-match">
+          <dt>
+            {label}
+            <Erklaerung name={`Erklärung zu ${label}`}>
+              {reasons.join(" · ")}
+              {note && <span className="match-note">{note}</span>}
+            </Erklaerung>
+          </dt>
+          <dd>{title}</dd>
+        </div>
+      </dl>
       <FactRows rows={rows} />
     </>
   );

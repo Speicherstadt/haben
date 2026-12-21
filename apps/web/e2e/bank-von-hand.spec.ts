@@ -143,14 +143,13 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
   const zuordnung = page.getByRole("complementary", { name: "Zuordnung" });
   await expect(zuordnung).toContainText("Büromarkt Nord");
-  await expect(angabe(zuordnung, "Datum")).toContainText("05.10.2026 · von Hand");
+  await expect(angabe(zuordnung, "Von Hand")).toContainText(/eingetragen \d\d\.\d\d\.\d{4}/);
   await expect(angabe(zuordnung, "Fundstelle")).toHaveCount(0);
   const zeile = umsaetze.locator(".tx-row", { hasText: "Büromarkt Nord" });
   await expect(zeile).toContainText("−49,90 €");
   await expect(zeile).toContainText("von Hand · Druckerpapier");
 
   await wegWaehlen(zuordnung, "Fundstelle eintragen");
-  await expect(zuordnung).toContainText("Von Hand eingetragen am");
   await zuordnung.getByLabel("Fundstelle auf dem Kontoauszug").fill("Auszug 10/2026, Position 3");
   await zuordnung.getByRole("button", { name: "Fundstelle speichern" }).click();
   await expect(angabe(zuordnung, "Fundstelle")).toContainText("Auszug 10/2026, Position 3");
@@ -160,7 +159,7 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   await expect(rueckfrage).toContainText("05.10.2026");
   await expect(rueckfrage).toContainText("Büromarkt Nord");
   await rueckfrage.getByRole("button", { name: "Stornieren" }).click();
-  await expect(angabe(zuordnung, "Herkunft")).toContainText("Von Hand, storniert");
+  await expect(angabe(zuordnung, "Von Hand")).toContainText("storniert");
   await zuordnung.getByRole("button", { name: "Weitere Möglichkeiten" }).click();
   await expect(zuordnung.getByRole("menuitem")).toHaveText(["Fundstelle ändern"]);
   await page.keyboard.press("Escape");
@@ -172,7 +171,7 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   const gegenzeile = umsaetze.locator(".tx-row", { hasText: "Storno: Druckerpapier" });
   await expect(gegenzeile).toContainText("+49,90 €");
   await gegenzeile.click();
-  await expect(zuordnung).toContainText("Storno, von Hand");
+  await expect(angabe(zuordnung, "Von Hand")).toContainText("Storno");
   await expect(zuordnung.getByRole("button", { name: "Weitere Möglichkeiten" })).toHaveCount(0);
 
   await test.step("Zahlung von Hand an der Rechnung: vorbelegt, eingetragen und zugeordnet", async () => {
@@ -278,6 +277,8 @@ async function kostenstellenBuchen(page: Page, kontoId: string) {
     await expect(panel.getByLabel("KOST1", { exact: true })).toHaveText("PROJEKT Projekt Nord");
     await expect(panel.getByLabel("KOST2", { exact: true })).toHaveText("NORD Standort Nord");
     await wegWaehlen(panel, "Aufteilen");
+    // Der Pfeil weicht dem Formular: Der Fokus geht mit, sonst buchte das nächste Enter
+    await expect(panel.locator(":focus")).toHaveCount(1);
     const teile = panel.locator(".split-row");
     for (const [index, betrag] of ["119,00", "119,00"].entries()) {
       const teil = teile.nth(index);

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import { seitenbildUrl } from "../../lib/belegseiten.ts";
 import type { Detail } from "./-bank-daten.ts";
@@ -39,6 +39,17 @@ export function DocumentThumbnail({ preview }: { preview: Preview | null }) {
   const [offen, setOffen] = useState<(OffeneVorschau & { lauf: number }) | null>(null);
   const lauf = useRef(0);
   const src = preview && quellen(preview.ziel)[versuch];
+  // Beim schnellen Blättern ist der Server kurz ausgelastet (429): einmal neu, dann bleibt es beim Symbol
+  const erneut = useRef(true);
+  const gescheitert = Boolean(preview && !src);
+  useEffect(() => {
+    if (!gescheitert || !erneut.current) return;
+    const uhr = setTimeout(() => {
+      erneut.current = false;
+      setVersuch(0);
+    }, 3000);
+    return () => clearTimeout(uhr);
+  }, [gescheitert]);
   if (!preview || !src)
     return (
       <div className="tx-miniatur tx-miniatur-leer">

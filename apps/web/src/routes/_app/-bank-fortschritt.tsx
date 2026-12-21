@@ -13,7 +13,7 @@ import {
 
 const bankRoute = getRouteApi("/_app/bank");
 
-/** Sind alle Umsätze zugeordnet, der nächste Schritt (#1253); wie viele offen sind, sagen Chip und Zähler */
+/** Sind alle Umsätze zugeordnet, der nächste Schritt (#1253); wie viele offen sind, sagt der Filter */
 export function Fortschritt({ data }: { data: Data }) {
   const { offen, hatUmsaetze } = bankStand(gezeigteKonten(data));
   const art = fortschrittArt(offen, hatUmsaetze);
@@ -39,15 +39,16 @@ export function Fortschritt({ data }: { data: Data }) {
 }
 
 /** Sprung zum nächsten offenen Umsatz oder null; `sichtbar` die Umsätze der Zeilen (ohne Gebühr einer Zahlung) */
-export function useNaechsterOffener(sichtbar: Data["transactions"], selectedId: string | undefined): (() => void) | null {
+export function useNaechsterOffener(sichtbar: Data["transactions"], selectedId: string | undefined, gewaehlt: (id: string) => void): (() => void) | null {
   const search = bankRoute.useSearch();
   const navigate = useNavigate({ from: "/bank" });
   const naechster = nextOpenAfter(sichtbar, selectedId);
   const ziel = naechstenOffenenZiel(naechster, search.filter, search.suche, search);
   if (!ziel) return null;
   return () => {
+    if (naechster) gewaehlt(naechster);
     void navigate({ search: { ...search, ...ziel }, replace: true, resetScroll: false });
-    document.getElementById(`tx-${naechster}`)?.focus();
+    document.getElementById(`tx-${naechster}`)?.focus({ preventScroll: window.matchMedia("(max-width: 1100px)").matches });
   };
 }
 

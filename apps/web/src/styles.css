@@ -2460,12 +2460,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 @media (min-width: 761px) {
   .card:has(.tx-check) .tx-cols { grid-template-columns: 84px minmax(0, 1fr) 112px 112px; }
 }
-/* Das Kästchen „alle markieren“ ohne den Rand des Browsers: an der Innenkante wie die Kästchen der Zeilen darunter */
-.tx-confirm-bar > .checkbox input { margin-inline: 0; }
 .tx-confirm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px var(--card-pad) 8px; }
 .tx-fortschritt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; padding: 4px var(--card-pad) 8px; }
-/* Im Filter „Offen“ steht „Nächsten offenen“ allein, weiter rechts */
-.tx-fortschritt > .btn { margin-left: auto; }
 /* Die gewählte Zeile (Detailansicht rechts) ist getönt und trägt eine Kontur rundum in der Akzentfarbe, nach innen versetzt: Kein
    Balken an einer Seite, und die Tönung allein wäre mit etwa 1,1 : 1 kein Merkmal (WCAG 1.4.11); die Kontur erreicht 3 : 1
    (theme-kontrast.test.ts). 1 px statt der 2 px des Fokusrings, damit eine Zeile mit Tastaturfokus woanders nicht gleich aussieht;

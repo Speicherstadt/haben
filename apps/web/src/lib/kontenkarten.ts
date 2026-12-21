@@ -71,6 +71,8 @@ export type Kontokarte = {
   quelle: string;
   /** Zeitpunkt der letzten Aktualisierung, kurz: heute die Uhrzeit, sonst der Tag; null ohne Import und stillgelegt */
   aktualisiert: string | null;
+  /** Steht auf der Karte vor dem Zeitpunkt, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stillgelegt seit …“ */
+  vorbehalt: string | null;
   status: KartenStatus | null;
   /** Verbindung, die das Konto abruft; null bei einem Konto, das nur Dateien bekommt */
   zugang: { art: ZugangArt; verbindungId: string } | null;
@@ -137,9 +139,11 @@ export function kartenStatus(zugang: KontoZugang | undefined, konflikte: number,
   return null;
 }
 
-/** Eine Teilsumme sähe wie der ganze Bestand aus, darum nur mit dem Saldo jedes Kontos */
-const summeSalden = (karten: readonly Kontokarte[]): number | null =>
-  karten.some((k) => k.saldo === null || k.saldoSeit) ? null : karten.reduce((summe, k) => summe + (k.saldo ?? 0), 0);
+/** Eine Teilsumme sähe wie der ganze Bestand aus, darum nur mit dem vollständigen Saldo jedes Kontos, auch stillgelegt */
+const summeSalden = (karten: readonly Kontokarte[], accounts: readonly KontoEingabe[]): number | null =>
+  karten.some((k) => k.saldo === null) || accounts.some((a) => a.purpose === "zahlungsdienstleister" && a.providerBalanceSince)
+    ? null
+    : karten.reduce((summe, k) => summe + (k.saldo ?? 0), 0);
 
 /**
  * Karten aller Konten, Banken vor Zahlungsdienstleistern, innerhalb der Gruppe in der Reihenfolge der Eingabe, stillgelegte
@@ -178,6 +182,7 @@ export function kontenkarten(input: {
             : weg
           : "Noch kein Import",
       aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
+      vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
       status: account.closedOn ? null : kartenStatus(zugang, konflikte, stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
@@ -193,7 +198,7 @@ export function kontenkarten(input: {
     karten: sortiert,
     alle: {
       konten: karten.length,
-      saldo: summeSalden(karten),
+      saldo: summeSalden(karten, input.accounts),
       offen: karten.reduce((summe, k) => summe + k.offen, 0),
       mitStatus: karten.filter((k) => k.status).length,
     },

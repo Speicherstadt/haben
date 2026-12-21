@@ -255,6 +255,7 @@ function FundstelleFormular({
     <form
       noValidate
       aria-label="Fundstelle ändern"
+      className="stack"
       onSubmit={nachPruefung((e) => {
         e.preventDefault();
         onSave(String(new FormData(e.currentTarget).get("fundstelle")));
@@ -277,7 +278,7 @@ function FundstelleFormular({
  * Herkunft „von Hand“ am gewählten Umsatz: Fundstelle mit Ändern (eine neue Zeile, die frühere bleibt im Verlauf) und, solange nicht
  * storniert, Stornieren
  */
-export function useVonHandAktionen(detail: Detail): { punkte: ActionMenuItem[]; bereich: ReactNode } {
+export function useVonHandAktionen(detail: Detail, fokusNach: (ziel: "pfeil") => void): { punkte: ActionMenuItem[]; bereich: ReactNode; offen: boolean } {
   const router = useRouter();
   const stornieren = useServerFn(umsatzStornierenFn);
   const fundstelleSetzen = useServerFn(fundstelleSetzenFn);
@@ -286,7 +287,7 @@ export function useVonHandAktionen(detail: Detail): { punkte: ActionMenuItem[]; 
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const angaben = detail.vonHand;
-  if (!angaben) return { punkte: [], bereich: null };
+  if (!angaben) return { punkte: [], bereich: null, offen: false };
   const tx = detail.transaction;
 
   async function ausfuehren(aktion: () => Promise<unknown>) {
@@ -294,6 +295,7 @@ export function useVonHandAktionen(detail: Detail): { punkte: ActionMenuItem[]; 
     setFehler(null);
     try {
       await aktion();
+      fokusNach("pfeil");
       setAendern(false);
       await router.invalidate();
     } catch (error) {
@@ -330,18 +332,16 @@ export function useVonHandAktionen(detail: Detail): { punkte: ActionMenuItem[]; 
   const bereich = (
     <>
       {aendern && (
-        <>
-          <p className="small muted" style={{ margin: 0 }}>
-            Von Hand eingetragen am {formatDate(angaben.createdAt)}
-          </p>
-          <FundstelleFormular
-            fundstelle={angaben.reference}
-            label={vonHandTexte(angaben.kontoZweck).fundstelle}
-            busy={busy}
-            onSave={(reference) => void ausfuehren(() => fundstelleSetzen({ data: { transactionId: tx.id, reference } }))}
-            onCancel={() => setAendern(false)}
-          />
-        </>
+        <FundstelleFormular
+          fundstelle={angaben.reference}
+          label={vonHandTexte(angaben.kontoZweck).fundstelle}
+          busy={busy}
+          onSave={(reference) => void ausfuehren(() => fundstelleSetzen({ data: { transactionId: tx.id, reference } }))}
+          onCancel={() => {
+            fokusNach("pfeil");
+            setAendern(false);
+          }}
+        />
       )}
       {fehler && (
         <p className="error" role="alert" style={{ margin: 0 }}>
@@ -368,5 +368,5 @@ export function useVonHandAktionen(detail: Detail): { punkte: ActionMenuItem[]; 
       </ConfirmDialog>
     </>
   );
-  return { punkte, bereich };
+  return { punkte, bereich, offen: aendern };
 }

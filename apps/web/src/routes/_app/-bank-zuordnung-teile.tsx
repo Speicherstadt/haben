@@ -7,7 +7,7 @@ import { FactRows, MatchSummary } from "../../components/MatchSummary.tsx";
 import { NewTabLink } from "../../components/NewTabLink.tsx";
 import { UploadButton } from "../../components/UploadButton.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
-import { formatDate } from "../../lib/format.ts";
+import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { type Allocation, type Data, type Detail, itemLabel, zuordnungText } from "./-bank-daten.ts";
 import { type OffeneVorschau, VorschauKnopf, ZuordnungVorschau } from "./-bank-zuordnung-vorschau.tsx";
 
@@ -22,9 +22,8 @@ type Direct = NonNullable<Detail["direct"]>;
 type Counterpart = NonNullable<Direct["counterpart"]>;
 
 /** Der gewählte Umsatz: in der Kopfleiste Name und Betrag, darunter seine Angaben in Zeilen; was fehlt, entfällt */
-export function UmsatzKopf({ tx, vonHand = null }: { tx: Detail["transaction"]; vonHand?: Detail["vonHand"] | null }) {
-  // Von Hand ist ein Zusatz am Datum; erst ein Storno braucht eine eigene Zeile
-  const storno = vonHand && (vonHand.stornoVon ? "Storno, von Hand" : vonHand.storniert && "Von Hand, storniert");
+export function UmsatzKopf({ tx, konto, vonHand = null }: { tx: Detail["transaction"]; konto?: string | undefined; vonHand?: Detail["vonHand"] | null }) {
+  const storno = vonHand && (vonHand.stornoVon ? "Storno, " : vonHand.storniert ? "storniert, " : "");
   return (
     <section aria-label="Umsatzdetails" className="tx-detail">
       <div className="tx-detail-kopf">
@@ -37,12 +36,13 @@ export function UmsatzKopf({ tx, vonHand = null }: { tx: Detail["transaction"]; 
       <div className="tx-fakten">
         <FactRows
           rows={[
-            ["Datum", `${formatDate(tx.bookingDate)}${vonHand && !storno ? " · von Hand" : ""}`],
+            ["Konto", konto],
+            ["Datum", formatDate(tx.bookingDate)],
             ["Wertstellung", tx.valueDate && tx.valueDate !== tx.bookingDate && formatDate(tx.valueDate)],
             ["Zweck", tx.purpose],
             ["IBAN", tx.counterpartyIban?.replace(/(.{4})/g, "$1 ").trim()],
             ["Referenz", tx.bankReference],
-            ["Herkunft", storno && `${storno} · ${formatDate(vonHand.createdAt)}`],
+            ["Von Hand", vonHand && `${storno}eingetragen ${formatDateTime(vonHand.createdAt)}`],
             ["Fundstelle", vonHand?.reference],
             ["Noch offen", tx.open !== 0 && tx.open !== tx.amount && formatEuro(Math.abs(tx.open))],
           ]}
@@ -155,13 +155,15 @@ function ZuordnungName({ a, gesellschaft }: { a: Allocation; gesellschaft: boole
   );
 }
 
-export function BesterTreffer({ best }: { best: Detail["suggestions"][number] }) {
+/** `gegenpartei`: Name am Umsatz; heißt der Lieferant des Belegs anders, steht er dabei */
+export function BesterTreffer({ best, gegenpartei }: { best: Detail["suggestions"][number]; gegenpartei: string | null }) {
   const { item } = best;
   return (
     <MatchSummary
       label="Vorschlag"
       title={item.type === "document" ? `Beleg ${item.number || item.partyName}` : itemLabel(item)}
       rows={[
+        ["Lieferant", item.type === "document" && item.number && item.partyName !== gegenpartei && item.partyName],
         [
           item.type === "ustva" && item.open >= 0 ? "Erstattung ab" : "Fällig",
           item.type === "ustva" ? formatDate(item.date) : item.dueDate && formatDate(item.dueDate),

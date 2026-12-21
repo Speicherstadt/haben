@@ -79,6 +79,7 @@ export function useSchwebendeLage(
  * („Konto verbinden ▾“ auf der Bankseite, #1951); sein Text ist dann auch der Name des Menüs, mit `label` davor („Filter: Offen · 9“).
  */
 export function MoreActionsMenu({
+  id,
   label,
   text,
   icon = "more",
@@ -89,6 +90,8 @@ export function MoreActionsMenu({
   ghost = false,
   schwebend = false,
 }: {
+  /** ID des Auslösers, etwa als Ziel für den Fokus */
+  id?: string | undefined;
   label?: string;
   text?: string;
   /** Symbol des Auslösers ohne Text, ab Werk `⋯` */
@@ -183,6 +186,7 @@ export function MoreActionsMenu({
     <div ref={container} className="more-actions-menu">
       <button
         ref={setTriggerRef}
+        id={id}
         type="button"
         className={`btn${text ? "" : " btn-icon"}${primary ? " btn-primary" : ""}${ghost ? " btn-ghost" : ""}${griff ? " griff" : ""}`}
         aria-label={name === text ? undefined : name}

@@ -15,7 +15,7 @@ describe("Zeilen im Panel eines Umsatzes", () => {
         ],
       }),
     );
-    expect(html).toBe('<div class="fact-row"><span>Datum</span><span>13.11.2026</span></div>');
+    expect(html).toBe('<dl class="fact-list"><div class="fact-row"><dt>Datum</dt><dd>13.11.2026</dd></div></dl>');
   });
 
   it("stellen Gründe und Folge der Buchung hinter das Fragezeichen am Namen", () => {
@@ -30,6 +30,6 @@ describe("Zeilen im Panel eines Umsatzes", () => {
     expect(html).toContain('aria-label="Erklärung zu Vorschlag"');
     expect(html).toContain("Betrag stimmt exakt · Name passt");
     expect(html).toContain("Bucht Bank an Forderungen.");
-    expect(html).toContain("<span>Rechnung 2026-034</span>");
+    expect(html).toContain("<dd>Rechnung 2026-034</dd>");
   });
 });

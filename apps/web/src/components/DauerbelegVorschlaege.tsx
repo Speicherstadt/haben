@@ -12,11 +12,14 @@ import { MatchSummary } from "./MatchSummary.tsx";
  */
 export function DauerbelegVorschlaege({
   suggestions,
+  gegenpartei,
   busy,
   onBook,
   aktion = (knopf) => knopf,
 }: {
   suggestions: (Suggestion & { selfAssessed: boolean })[];
+  /** Name am Umsatz; heißt der Lieferant anders, steht er dabei */
+  gegenpartei?: string | null;
   busy: boolean;
   onBook: (documentId: string) => void;
   aktion?: (knopf: ReactNode) => ReactNode;
@@ -41,6 +44,7 @@ export function DauerbelegVorschlaege({
           label="Dauerbeleg"
           title={beleg(s.item.number || s.item.partyName)}
           rows={[
+            ["Lieferant", s.item.number && s.item.partyName !== gegenpartei && s.item.partyName],
             ["Fällig", s.item.dueDate && formatDate(s.item.dueDate)],
             ["Offen", Math.abs(s.item.open) !== Math.abs(s.amount) && formatEuro(Math.abs(s.item.open))],
           ]}

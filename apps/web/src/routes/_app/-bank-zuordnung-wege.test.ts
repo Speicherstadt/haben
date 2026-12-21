@@ -21,7 +21,7 @@ const zuordnung = ({ mode = "other", best = null, open = -100_00, gegenumsatz = 
 
 let ergebnis: ReturnType<typeof useWege>;
 function Probe({ stand, vorschlag }: { stand: Stand; vorschlag: boolean }) {
-  ergebnis = useWege(zuordnung(stand), vorschlag);
+  ergebnis = useWege(zuordnung(stand), vorschlag, () => {});
   return null;
 }
 const wege = (stand: Stand, vorschlag = false) => {

@@ -22,6 +22,7 @@ const karte = (k: Partial<Kontokarte> = {}): Kontokarte => ({
   offen: 3,
   quelle: "FinTS · heute 06:00",
   aktualisiert: "06:00",
+  vorbehalt: null,
   status: null,
   zugang: null,
   fehler: null,
@@ -53,6 +54,10 @@ describe("Kacheln der Konten", () => {
     expect(html).toContain("13.11.");
     expect(html).toContain("|FinTS · heute 06:00|");
     expect(html).not.toContain("offen");
+  });
+
+  it("nennen statt der Zeit, was den Saldo einschränkt", () => {
+    expect(text(kacheln([karte({ vorbehalt: "Summe seit 02.12." })]))).toBe("|Girokonto|Summe seit 02.12.|1.234,56\u00a0€|3 offen|");
   });
 
   it("stellen ab zwei Konten „Alle Konten“ voran und markieren genau das Konto der Adresse", () => {

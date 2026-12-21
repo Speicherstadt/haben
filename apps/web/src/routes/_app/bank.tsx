@@ -270,7 +270,7 @@ function UmsatzListe({
   const { detail } = data;
   const selectedId = detail?.transaction.id;
   const { panel, setGewaehlt } = useZumPanel(selectedId);
-  const naechster = useNaechsterOffener(sichtbar, selectedId);
+  const naechster = useNaechsterOffener(sichtbar, selectedId, setGewaehlt);
   const accountName = new Map(data.accounts.map((a) => [a.id, a.name]));
   return (
     <div className="bank-grid">
@@ -297,7 +297,7 @@ function UmsatzListe({
               <span className="muted">{formatDate(tx.bookingDate)}</span>
               <span className="tx-name">{tx.counterpartyName || "–"}</span>
               <span className="tx-zweck muted">
-                {[tx.vonHand && "von Hand", tx.purpose, data.allAccounts && accountName.get(tx.bankAccountId)].filter(Boolean).join(" · ")}
+                {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.purpose].filter(Boolean).join(" · ")}
               </span>
               <UmsatzBetrag betrag={tx.amount} gebuehr={gebuehr?.amount ?? null} />
               <span>{tx.bestaetigung ? <VorschlagText text={tx.bestaetigung.text} /> : <TransactionStatus tx={tx} />}</span>
@@ -322,9 +322,7 @@ function UmsatzListe({
           />
         ) : (
           <aside className="card" aria-label="Zuordnung">
-            <p className="muted" style={{ margin: 0 }}>
-              Umsatz links auswählen.
-            </p>
+            <p className="muted tx-leer">Umsatz auswählen.</p>
           </aside>
         )}
       </div>

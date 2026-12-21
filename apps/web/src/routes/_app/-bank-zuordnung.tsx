@@ -28,7 +28,7 @@ import { BesterTreffer, DirektVorschlagKarte, UmsatzKopf, ZuordnungenListe } fro
 import { type Gebuehr, type Optionen, useEnterOrdnetZu, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
 import { aktiveKontovorgabe, BankKostenstellenWahl } from "./-bank-kostenstellen.tsx";
 import { DocumentThumbnail, linkedDocument } from "./-bank-zuordnung-miniatur.tsx";
-import { HauptAktion, useWege } from "./-bank-zuordnung-wege.tsx";
+import { HauptAktion, useFokusImPanel, useWege } from "./-bank-zuordnung-wege.tsx";
 
 const bankRoute = getRouteApi("/_app/bank");
 
@@ -39,24 +39,27 @@ export function AllocationPanel({
   naechster,
   ...optionen
 }: Omit<Optionen, "kostenstellen" | "kostenVorgabe"> & { detail: Detail; nextOpenId: string | undefined; gebuehr: Gebuehr; naechster: (() => void) | null }) {
-  const { accounts, kostenstellen } = bankRoute.useLoaderData();
+  const { accounts, kostenstellen, allAccounts } = bankRoute.useLoaderData();
   const konto = accounts.find((a) => a.id === detail.transaction.bankAccountId);
   const z = useZuordnung(detail, { ...optionen, kostenstellen, kostenVorgabe: aktiveKontovorgabe(kostenstellen, konto) }, nextOpenId, gebuehr);
   const { tx, busy, notice, run, aufrufe } = z;
+  // Ist ein Konto gewählt, nennt es schon die Kachel
+  const kontoName = allAccounts ? konto?.name : undefined;
   const duplicateNotice = (
     <BankDuplicateNotice tx={tx} reviews={detail.duplicateReviews} busy={busy} onDecision={(data) => void run(() => aufrufe.decideDuplicateFn({ data }))} />
   );
-  const vonHand = useVonHandAktionen(detail);
+  const fokusNach = useFokusImPanel();
+  const vonHand = useVonHandAktionen(detail, fokusNach);
   // Ein Vorschlag mit eigenem Knopf steht allein da; die übrigen Wege stehen an dessen Pfeil
   const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed));
-  const wege = useWege(z, vorschlag);
+  const wege = useWege(z, vorschlag, fokusNach);
   // Auf einem privaten Konto ohne Buchungsart bleibt nur die Kennzeichnung: „Zuordnen", „Direkt buchen" und „Aufteilen"
   // wären beim selben Umsatz eine zweite Aussage zum selben Vorgang — sie gelten erst, wenn die Kennzeichnung aufgehoben
   // ist (#1088)
   if (detail.privat)
     return (
       <aside ref={z.panel} className="card" aria-label="Umsatz">
-        <UmsatzKopf tx={tx} />
+        <UmsatzKopf tx={tx} konto={kontoName} />
         <div className="tx-handeln">
           <PrivatUmsatz busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
           {duplicateNotice}
@@ -66,6 +69,8 @@ export function AllocationPanel({
     );
 
   const { mode } = z.wahl;
+  // Ein Formular mit eigenem Hauptknopf steht allein da
+  const zuordnen = tx.open !== 0 && !wege.allein && !vonHand.offen;
   const beleg = linkedDocument(z, wege.nurVorschlag);
   const punkte = [
     ...wege.punkte,
@@ -74,24 +79,30 @@ export function AllocationPanel({
   ];
   return (
     <aside ref={z.panel} className="card" aria-label="Zuordnung">
-      <UmsatzKopf tx={tx} vonHand={detail.vonHand} />
+      <UmsatzKopf tx={tx} konto={kontoName} vonHand={detail.vonHand} />
       <div className="tx-handeln">
         {duplicateNotice}
         <Stand z={z} />
-        {tx.open !== 0 && mode === "split" && <Aufteilen z={z} />}
-        {tx.open !== 0 && mode !== "split" && (
+        {zuordnen && mode === "split" && (
           <>
-            {(wege.nurVorschlag || mode === "best" || !vorschlag) && <Vorschlaege z={z} punkte={wege.nurVorschlag ? punkte : []} />}
+            <Aufteilen z={z} />
+            <HauptAktion punkte={punkte.filter((p) => !wege.punkte.includes(p))} />
+          </>
+        )}
+        {zuordnen && mode !== "split" && (
+          <>
+            {wege.nurVorschlag && <Gesellschafter z={z} />}
+            <Vorschlaege z={z} punkte={wege.nurVorschlag ? punkte : []} mitKnopf={wege.nurVorschlag || mode === "best" || !vorschlag} />
             {!wege.nurVorschlag && (
               <>
                 <Auswahl z={z} />
                 <Knoepfe z={z} punkte={punkte} />
               </>
             )}
-            {wege.formular}
           </>
         )}
-        {tx.open === 0 && (naechster || vonHand.punkte.length > 0) && (
+        {!vonHand.offen && mode !== "split" && tx.open !== 0 && wege.formular}
+        {tx.open === 0 && !vonHand.offen && (naechster || vonHand.punkte.length > 0) && (
           <HauptAktion punkte={vonHand.punkte} primary={false}>
             {naechster && <NaechsterKnopf onClick={naechster} />}
           </HauptAktion>
@@ -159,10 +170,15 @@ function Stand({ z }: { z: Zuordnung }) {
   );
 }
 
-/** Lastschrift, Dauerbelege und der beste Treffer oder der Vorschlag ohne Rechnung */
-function Vorschlaege({ z, punkte }: { z: Zuordnung; punkte: ActionMenuItem[] }) {
+/**
+ * Lastschrift, Dauerbelege und der beste Treffer oder der Vorschlag ohne Rechnung. `mitKnopf`: Vorschläge mit eigenem Knopf
+ * (Lastschrift, Dauerbeleg) weichen, sobald jemand anders zuordnet; alles andere bleibt stehen.
+ */
+function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenuItem[]; mitKnopf: boolean }) {
   const { tx, busy, aufrufe, runAndAdvance, wahl } = z;
-  const { lastschrift, dauerbelege, direct } = z.detail;
+  const { direct } = z.detail;
+  const lastschrift = mitKnopf ? z.detail.lastschrift : null;
+  const dauerbelege = mitKnopf ? z.detail.dauerbelege : [];
   return (
     <>
       <LastschriftVorschlag
@@ -178,10 +194,11 @@ function Vorschlaege({ z, punkte }: { z: Zuordnung; punkte: ActionMenuItem[] }) 
           )
         }
       />
-      {lastschrift && dauerbelege.length === 0 && <HauptAktion punkte={punkte} />}
+      {lastschrift && dauerbelege.every((d) => d.selfAssessed) && <HauptAktion punkte={punkte} />}
       <DauerbelegVorschlaege
         aktion={(knopf) => <HauptAktion punkte={punkte}>{knopf}</HauptAktion>}
         suggestions={dauerbelege}
+        gegenpartei={tx.counterpartyName}
         busy={busy}
         onBook={(documentId) =>
           runAndAdvance(
@@ -190,7 +207,7 @@ function Vorschlaege({ z, punkte }: { z: Zuordnung; punkte: ActionMenuItem[] }) 
           )
         }
       />
-      {wahl.mode === "best" && wahl.best && <BesterTreffer best={wahl.best} />}
+      {wahl.mode === "best" && wahl.best && <BesterTreffer best={wahl.best} gegenpartei={tx.counterpartyName} />}
       {wahl.mode === "direct" && direct && (
         <DirektVorschlagKarte
           direct={direct}
@@ -206,6 +223,14 @@ function Vorschlaege({ z, punkte }: { z: Zuordnung; punkte: ActionMenuItem[] }) 
       )}
       {z.detail.freieGegenbuchungen.length > 0 && <FreieGegenbuchungKarte key={tx.id} z={z} />}
     </>
+  );
+}
+
+function Gesellschafter({ z }: { z: Zuordnung }) {
+  return (
+    z.partnerWahl && (
+      <GbrPartnerSelect partners={z.partnerWahl} value={z.wahl.partnerNumber} onChange={z.wahl.setPartnerNumber} error={z.error("partnerNumber")} />
+    )
   );
 }
 
@@ -238,9 +263,7 @@ function Auswahl({ z }: { z: Zuordnung }) {
           onChange={wahl.setDirectKind}
         />
       )}
-      {z.partnerWahl && (
-        <GbrPartnerSelect partners={z.partnerWahl} value={wahl.partnerNumber} onChange={wahl.setPartnerNumber} error={error("partnerNumber")} />
-      )}
+      <Gesellschafter z={z} />
       {mode === "direct" && directKind === "steuer" && (
         <SteuerFelder options={optionen.steuerOptionen} value={wahl.steuer} onChange={wahl.setSteuer} jahrFehler={error("jahr")} />
       )}

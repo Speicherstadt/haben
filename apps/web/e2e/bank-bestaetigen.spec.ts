@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { erwarteOffen, wegWaehlen } from "./bank-panel.ts";
+import { erwarteOffen, filtern, wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
@@ -184,6 +184,18 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
   // Das Suchfeld ist mit geleert, sonst setzte es die Suche kurz darauf wieder ein
   await expect(page.getByLabel("Umsätze durchsuchen")).toHaveValue("");
   await expect(page.locator(".tx-row")).toHaveCount(3);
+
+  // Schmales Handy: Mit langem Filtertext weichen Suche und Text, der Kalender bleibt frei und nichts rollt waagrecht
+  const breite = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 720 });
+  await gehe(page, "/bank?filter=alle");
+  await filtern(page, "Abgänge");
+  const filter = page.getByRole("button", { name: /^Filter: Alle, Abgänge/ });
+  const rechts = await filter.evaluate((e) => e.getBoundingClientRect().right);
+  const kalender = await page.getByRole("button", { name: "Zeitraum wählen" }).evaluate((e) => e.getBoundingClientRect().left);
+  expect(rechts).toBeLessThanOrEqual(kalender);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  if (breite) await page.setViewportSize(breite);
 
   await gehe(page, "/bank?filter=alle");
 

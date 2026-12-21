@@ -5,7 +5,7 @@ import { amazonMenuePunkt } from "../../components/AmazonAbruf.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
 import { Status } from "../../components/Status.tsx";
-import { type Kontokarte, saldoSeitText } from "../../lib/kontenkarten.ts";
+import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import type { KontoAbruf } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
@@ -43,6 +43,7 @@ function Kachel({
   offen,
   status,
   aktualisiert = null,
+  vorbehalt = null,
   leise,
 }: {
   konto: string;
@@ -54,6 +55,7 @@ function Kachel({
   status: Kontokarte["status"];
   /** Zeitpunkt der letzten Aktualisierung, kurz */
   aktualisiert?: string | null;
+  vorbehalt?: string | null;
   /** Statt des Saldos, wenn keiner bekannt ist: Weg und Zeit */
   leise: string;
 }) {
@@ -67,12 +69,16 @@ function Kachel({
           </Status>
         ) : (
           saldo !== null &&
-          aktualisiert && (
-            <span title={`Aktualisiert: ${leise}`}>
-              <span className="visually-hidden">aktualisiert </span>
-              {aktualisiert}
-            </span>
-          )
+          (vorbehalt ? (
+            <span className="konto-vorbehalt">{vorbehalt}</span>
+          ) : (
+            aktualisiert && (
+              <span title={`Aktualisiert: ${leise}`}>
+                <span className="visually-hidden">aktualisiert </span>
+                {aktualisiert}
+              </span>
+            )
+          ))
         )}
       </span>
       <span className="konto-kachel-zeile">
@@ -88,20 +94,25 @@ function Kachel({
   );
 }
 
+/** Rollt die Leiste, bis die Kachel ganz zu sehen ist und die davor noch hereinragt; die Seite bleibt stehen */
+function zeigeKachel(kachel: Element | null | undefined) {
+  const leiste = kachel?.parentElement;
+  if (!kachel || !leiste) return;
+  const [k, l] = [kachel.getBoundingClientRect(), leiste.getBoundingClientRect()];
+  if (k.right > l.right || k.left < l.left) leiste.scrollLeft += k.left - l.left - 48;
+}
+
 export function KontenKacheln({ data, filter }: Props) {
   const gewaehlt = useGewaehlt(data);
   const ref = useRef<HTMLElement>(null);
   // Die gewählte Kachel ist auch bei vielen Konten zu sehen, ohne dass die Seite rollt
   useLayoutEffect(() => {
-    const aktiv = ref.current?.querySelector<HTMLElement>("[aria-current='page']");
-    if (!gewaehlt || !ref.current || !aktiv) return;
-    const kachel = aktiv.getBoundingClientRect();
-    const leiste = ref.current.getBoundingClientRect();
-    if (kachel.right > leiste.right || kachel.left < leiste.left) ref.current.scrollLeft += kachel.left - leiste.left - 48;
+    if (gewaehlt) zeigeKachel(ref.current?.querySelector("[aria-current='page']"));
   }, [gewaehlt]);
   const { karten, alle } = data.karten;
   return (
-    <nav ref={ref} className="konten-kacheln" aria-label="Konten">
+    // Per Tastatur rollt der Browser eine angeschnittene Kachel nicht von selbst herein; beim Klick bliebe sie sonst nicht unter dem Zeiger
+    <nav ref={ref} className="konten-kacheln" aria-label="Konten" onFocus={(e) => e.target.matches(":focus-visible") && zeigeKachel(e.target)}>
       {karten.length > 1 && (
         <Kachel
           konto="alle"
@@ -125,6 +136,7 @@ export function KontenKacheln({ data, filter }: Props) {
           offen={k.offen}
           status={k.status}
           aktualisiert={k.aktualisiert}
+          vorbehalt={k.vorbehalt}
           leise={k.quelle}
         />
       ))}
@@ -140,8 +152,7 @@ export function KontoAktionen({ karte, abruf, punkte }: { karte: Kontokarte | nu
   const z = karte ? abrufZugang(karte.zugang) : null;
   const grund = z ? abruf.abrufbar(z).grund : null;
   // Die Kachel nennt nur den Zeitpunkt, hier steht der Weg dazu; ohne Saldo steht beides schon in der Kachel
-  const stand =
-    karte && (karte.saldo !== null || karte.status) ? [karte.saldoSeit && saldoSeitText(karte.saldoSeit), karte.quelle].filter(Boolean).join(" · ") : "";
+  const stand = karte && (karte.saldo !== null || karte.status) ? [karte.saldoSeit && karte.vorbehalt, karte.quelle].filter(Boolean).join(" · ") : "";
   return (
     <div className="actions konto-aktionen">
       {karte && (stand || grund) && (
@@ -164,7 +175,14 @@ export function KontoAktionen({ karte, abruf, punkte }: { karte: Kontokarte | nu
           {z && erste.key === "abrufen" && abruf.laeuft(z) ? "Rufe ab …" : erste.label}
         </button>
       )}
-      {weitere.length > 0 && <MoreActionsMenu label={`Aktionen für ${karte?.name ?? "alle Konten"}`} items={weitere} />}
+      {weitere.length > 0 && (
+        <MoreActionsMenu
+          // Ziel der Schnellsuche, wenn der Import im Menü steht (Amazon mit Datenabruf)
+          id={weitere.some((p) => p.key === "datei") ? "bank-datei-import" : undefined}
+          label={`Aktionen für ${karte?.name ?? "alle Konten"}`}
+          items={weitere}
+        />
+      )}
     </div>
   );
 }
