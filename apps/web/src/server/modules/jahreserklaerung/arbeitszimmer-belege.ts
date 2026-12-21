@@ -74,11 +74,7 @@ const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): strin
   return (text ?? "").trim();
 };
 
-/**
- * Eine Art liegt vor, wenn alle nicht-leeren Kostenbeschreibungen dasselbe Wort enthalten (#3577, #3616).
- * „Abwasser“ muss vor „Wasser“ stehen, sonst nennt das Belegverzeichnis selbst bei reinem Abwasser „Frischwasser“
- * (#3590, #3668). „Strom Grundpreis“ zählt zu Strom, „Grundpreis“ allein nicht.
- */
+/** Das Wort muss in jeder nicht-leeren Kostenbeschreibung stehen. „Strom Grundpreis“ zählt zu Strom, „Grundpreis“ allein nicht (#3577, #3616). */
 const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
   ["wasser", "Frischwasser"],
   ["strom", "Strom"],
@@ -87,7 +83,7 @@ const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
 function einzelneArt(positionen: readonly Splitzeile[]): readonly [string, string] | undefined {
   const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");
   if (texte.length === 0) return undefined;
-  // „Wasser/Abwasser“ und „Frischwasser und Abwasser“ sind gemeinsame Wasserposten.
+  // Nur reines Abwasser vor Wasser erkennen. „Wasser/Abwasser“ bleibt ein gemeinsamer Wasserposten (#3590, #3668).
   if (texte.every((text) => text.includes("abwasser") && !text.replaceAll("abwasser", "").includes("wasser"))) return ["abwasser", "Abwasser"];
   return EINZELNE_ARTEN.find(([wort]) => texte.every((text) => text.includes(wort)));
 }
