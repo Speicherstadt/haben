@@ -1,4 +1,4 @@
-import { kalenderjahr } from "@haben/core";
+import { kalenderjahr, personenkontoRolle } from "@haben/core";
 import { datevInfo } from "./buchhaltungsbutler/datev-info.ts";
 import type { Kontenrahmen } from "./datev-konten.ts";
 import type { DatevSteuersatz } from "./datev-automatikkonten.ts";
@@ -75,6 +75,12 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
       probleme.push(
         `${wo}: Steuer nicht eindeutig (${hinweis.art === "konto" ? `Automatik von Konto ${hinweis.konto}` : `Steuerschlüssel ${hinweis.schluessel}`}).`,
       );
+      continue;
+    }
+    // Haben kennt Personenkonten fünfstellig (personenkontoRolle); ein längeres hätte in Abschluss und Voranmeldung keine Rolle
+    const person = zeilen.find((z) => z.person && personenkontoRolle(z.account) === null);
+    if (person) {
+      probleme.push(`${wo}: Personenkonto ${person.account}; übernommen werden nur fünfstellige Personenkonten (Sachkontenlänge 4).`);
       continue;
     }
     // Bemessungsgrundlage des § 13b; mit Automatik auf beiden Seiten trägt jede Seite ihren eigenen Satz

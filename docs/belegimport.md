@@ -42,7 +42,7 @@ bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_202
 - Ein Stapel je Geschäftsjahr, in Reihenfolge der Jahre; den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) ins Folgejahr rechnet Haben aus dem Journal. Saldenvorträge (9000 bis 9009) im Stapel lehnt der Befehl ab; die Bestände zu Beginn des ersten Jahres bucht in GmbH und UG die Eröffnungsbuchung.
 - `--kontenrahmen` nur, wenn der Stapel keinen nennt; beim Anwenden muss er zu den Firmendaten passen.
 - **[§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger):** Ob eine Leistung aus dem EU-Ausland (Kz 46/47, `=eu`) oder ein anderer Fall (Kz 84/85, `=drittland`) vorliegt, steht nicht verlässlich im Stapel. `--rc` legt es fest, je Steuerschlüssel (`511=drittland`), je Automatikkonto (`konto:3125=drittland`) oder je Buchung (`2026/402=eu`, Jahr und Buchungsnummer); die Buchung geht vor. Fehlt die Angabe, nennt der Prüflauf die Buchungen.
-- Steht im Stapel eine Buchung mit unbekanntem oder nicht eindeutigem Steuerschlüssel, Generalumkehr, Kostenstelle, anderer Währung als Euro oder Betrag 0, übernimmt der Befehl nichts und nennt die Buchung.
+- Steht im Stapel eine Buchung mit unbekanntem oder nicht eindeutigem Steuerschlüssel, Generalumkehr, Kostenstelle, Personenkonto mit mehr als fünf Stellen, anderer Währung als Euro oder Betrag 0, übernimmt der Befehl nichts und nennt die Buchung.
 - Kennung einer Buchung ist Jahr und Buchungsnummer aus der Beleginfo, sonst die Buchungs-GUID, sonst die Zeile; ein zweiter Lauf legt nichts doppelt an. Beleginfo und Belegfelder bleiben im Importdatensatz der Buchung erhalten.
 
 ## Zahlungen, Journal und EÜR
