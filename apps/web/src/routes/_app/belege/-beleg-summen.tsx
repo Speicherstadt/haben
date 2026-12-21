@@ -93,7 +93,7 @@ function SatzZeilen({ f, data, satz }: { f: DocumentFormState; data: Detail; sat
   const fehler = error(`steuer-${satz.taxRate}`);
   // Dieselbe Prüfung wie der Hinweis über dem Formular, mit seiner Toleranz für die Rundung je Position (#3512); bei § 13b,
   // Erwerb und einer von Haben festgehaltenen Steuer meldet sie nichts. Am gebuchten Beleg sind beide Werte gleich
-  const weichtAb = satz.tax !== satz.berechnet && steuerWeichtVomSatzAb(f.parsed.filter((p) => p.taxRate === satz.taxRate)).length > 0;
+  const weichtAb = satz.tax !== satz.berechnet && steuerWeichtVomSatzAb(f.parsed).some((z) => z.taxRate === satz.taxRate);
   return (
     <>
       <tr>

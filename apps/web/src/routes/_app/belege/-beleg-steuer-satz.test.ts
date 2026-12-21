@@ -180,10 +180,17 @@ const zwoelfAbschlaege = gleiche(12, 1900, "100,68", 10_068);
 function summen(
   positionen: ReturnType<typeof gleiche>,
   steuerLautBeleg: Record<number, string>,
-  { basis = "netto", reverseCharge = null, gebucht }: { basis?: "netto" | "brutto"; reverseCharge?: "eu" | null; gebucht?: Detail["amounts"] } = {},
+  {
+    basis = "netto",
+    reverseCharge = null,
+    gebucht,
+    gehalten = [],
+  }: { basis?: "netto" | "brutto"; reverseCharge?: "eu" | null; gebucht?: Detail["amounts"]; gehalten?: number[] } = {},
 ) {
   const locked = gebucht !== undefined;
-  const zeilen = { positionen, steuerLautBeleg, zusatzSaetze: [], verworfeneSaetze: [], vorsteuerAnteile: {}, gesamt: "", basis } as unknown as DocumentRows;
+  const steuerGehalten = { current: new Set(gehalten) };
+  const saetze = { steuerLautBeleg, steuerGehalten, zusatzSaetze: [], verworfeneSaetze: [], vorsteuerAnteile: {} };
+  const zeilen = { positionen, ...saetze, gesamt: "", basis } as unknown as DocumentRows;
   const angaben = { ...felder, reverseCharge } as DocumentFields;
   const data = { ...beleg(fall1, null), amounts: gebucht ?? [], lautBeleg: null, issues: [] } as unknown as Detail;
   const figures = documentFigures(angaben, zeilen, data, locked);
@@ -232,6 +239,11 @@ describe("Zusatz „gerechnet …“ unter der USt-Summe (#3512)", () => {
 
   it("§ 13b: Die Steuer rechnet Haben, ein stehen gebliebener Betrag laut Beleg bringt keinen Zusatz", () => {
     expect(summen(zwoelfAbschlaege, { 1900: "300,00" }, { reverseCharge: "eu" }).zelle("19")).toBe("229,55 €");
+  });
+
+  it("eine von Haben festgehaltene Steuer ist nicht vom Beleg: kein Zusatz, eingetippt steht er", () => {
+    expect(summen(zwoelfAbschlaege, { 1900: "300,00" }, { gehalten: [1900] }).zelle("19")).toBe("300,00 €");
+    expect(summen(zwoelfAbschlaege, { 1900: "300,00" }).zelle("19")).toMatch(/^300,00 €\s+gerechnet 229,55 €$/);
   });
 
   it("gebucht gilt die gebuchte Steuer, auch weit neben dem Satz ohne Zusatz", () => {
