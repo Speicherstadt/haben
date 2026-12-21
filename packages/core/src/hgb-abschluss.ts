@@ -84,12 +84,12 @@ export function abschluss(kontenrahmen: Kontenrahmen, salden: readonly Abschluss
   };
   for (const { account, saldo } of salden) {
     if (saldo === 0) continue;
-    if (account.startsWith("9")) {
+    // Ein Personenkonto aus einem Belegimport steht, wo sein Sammelkonto mit diesem Saldo stünde; Kreditoren reichen bis 99999
+    const rolle = personenkontoRolle(account);
+    if (!rolle && account.startsWith("9")) {
       offeneVortraege.push({ account, saldo });
       continue;
     }
-    // Ein Personenkonto aus einem Belegimport steht, wo sein Sammelkonto mit diesem Saldo stünde
-    const rolle = personenkontoRolle(account);
     const konto = rolle ? sammelkontoFuerSaldo(kontenrahmen, rolle, saldo) : account;
     const posten = postenForSaldo(kontenrahmen, konto, saldo);
     if (posten === null || isBilanz(posten) !== carriesForward(kontenrahmen, konto)) {
