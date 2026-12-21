@@ -1,0 +1,1 @@
+ALTER TABLE "company" ADD COLUMN "belegtexte" jsonb DEFAULT '{}'::jsonb NOT NULL;

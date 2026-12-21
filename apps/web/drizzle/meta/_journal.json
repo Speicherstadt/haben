@@ -3841,8 +3841,43 @@
     {
       "idx": 548,
       "version": "7",
-      "when": 1797880682988,
-      "tag": "0548_belegtexte",
+      "when": 1797854891996,
+      "tag": "0548_nummernkreise_ab_ls",
+      "breakpoints": true
+    },
+    {
+      "idx": 549,
+      "version": "7",
+      "when": 1797854894411,
+      "tag": "0549_nummernkreise_ab_ls_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 550,
+      "version": "7",
+      "when": 1797854895411,
+      "tag": "0550_gbr_sonderbetrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 551,
+      "version": "7",
+      "when": 1797854896411,
+      "tag": "0551_gbr_sonderbetrieb_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 552,
+      "version": "7",
+      "when": 1797880529511,
+      "tag": "0552_bank_auto_allocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 553,
+      "version": "7",
+      "when": 1797887566109,
+      "tag": "0553_belegtexte",
       "breakpoints": true
     }
   ]

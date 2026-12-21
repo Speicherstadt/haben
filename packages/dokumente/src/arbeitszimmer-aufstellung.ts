@@ -66,26 +66,31 @@ function kopfzeileText(a: ArbeitszimmerAufstellung): string {
 }
 
 /**
- * USt- und Vorsteuer-Hinweis unter der Jahresübersicht (#3538, #3574, #3581): „USt betr.“ ist die Umsatzsteuer auf den
- * betrieblichen Anteil. Der zweite Satz nennt den Betrag, der als gebuchte Vorsteuer in den Vorsteuerzeilen derselben
- * Buchungen steht — aus den Zeilen gelesen, nicht aus der USt-Spalte abgeleitet. Ob sie abziehbar ist, richtet sich
- * nach § 15 UStG; weder die Buchung noch das Blatt entscheidet darüber. Der Klammerzusatz nennt den Mischbeleg: Bei
- * einem Beleg mit weiteren Positionen ist der Betrag die Vorsteuer der ganzen Buchung, auch wenn „USt betr.“ nur die
- * Arbeitszimmer-Position zeigt. Die Spalte gibt es nur mit Zeilen, ein Jahr nur mit Pauschale hat keinen Hinweis dazu
- * (N1); „ohne Vorsteuerabzug gebucht“ steht nur, wenn die Zeilen Umsatzsteuer tragen und trotzdem keine Vorsteuer
- * gebucht ist.
+ * USt-Hinweis unter der Jahresübersicht (#3538, #3574, #3581, #3624): „USt betr.“ ist die Umsatzsteuer auf den
+ * betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG; weder die Buchung noch das Blatt entscheidet
+ * darüber. Die Kontrollsumme der gebuchten Vorsteuerzeilen samt Klammer zum Mischbeleg ist mit #3624 entfallen; an
+ * ihrer Stelle steht die Zeile zu E6003101 (siehe `e6003101ZeileText`). Die Spalte gibt es nur mit Zeilen, ein Jahr nur
+ * mit Pauschale hat keinen Hinweis dazu (N1).
  */
 function ustHinweisText(a: ArbeitszimmerAufstellung): string {
   if (a.kopf.zeilen === 0) return "";
-  const vorsteuer = a.zusammenfassung.vorsteuerAbziehbar;
-  const betrag = (cents: number) => formatHundredths(cents);
-  const kopf = "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil.";
-  const gebucht = "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt";
-  const abziehbar = "Ob sie abziehbar ist, richtet sich nach § 15 UStG.";
-  const vorbehalt =
-    "Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal (bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung).";
-  if (vorsteuer === 0) return `${kopf} ${gebucht} 0,00 €${a.zusammenfassung.steuer === 0 ? "" : " (ohne Vorsteuerabzug gebucht)"}. ${abziehbar}`;
-  return `${kopf} ${gebucht} ${betrag(vorsteuer)} €. ${abziehbar} ${vorbehalt}`;
+  return "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG.";
+}
+
+/**
+ * Die Zeile unter der Jahresübersicht (#3624): der Betrag, den die Anlage EÜR in Kennzahl E6003101 führt
+ * (`ArbeitszimmerAufstellung.e6003101`, ohne die Jahrespauschale): ab 2024 die tatsächlichen Aufwendungen, für 2023 samt
+ * der verbleibenden Tagespauschale, die dort kein eigenes Feld hatte. Sie kann bei einer Ratenzahlung
+ * über die Jahresgrenze um einen Cent von der Summe `betrieblich` der Zeilen abweichen; der Abgleich-Hinweis nennt
+ * beide. Ist zusätzlich die Jahrespauschale gebucht (gesperrter Fehlerfall), trägt die Zeile nur die tatsächlichen
+ * Aufwendungen und sagt das mit „ohne Jahrespauschale“; die Pauschale steht in ihrem eigenen Block. Ohne Vorsteuerabzug
+ * ist der Betrag brutto (§ 9b Abs. 1 EStG). Ein Jahr ohne datierte Zeilen hat keine Jahresübersicht und damit auch
+ * diese Zeile nicht.
+ */
+function e6003101ZeileText(a: ArbeitszimmerAufstellung): string {
+  if (a.kopf.zeilen === 0) return "";
+  const ohnePauschale = a.pauschale ? " (ohne Jahrespauschale)" : "";
+  return `In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen${ohnePauschale}: ${formatHundredths(a.e6003101)} €`;
 }
 
 /** Eine Zeile der Tabellen mit fertig formatierten Beträgen */
@@ -174,6 +179,7 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
           summe: { kostenart: "Summe in Euro", ...summenZeile(a.zusammenfassung) },
         }
       : null,
+    e6003101Zeile: e6003101ZeileText(a),
     ustHinweis,
     belegverzeichnis: {
       titel: "Belegverzeichnis",

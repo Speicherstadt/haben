@@ -56,13 +56,13 @@ Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, a
 
 ### Jahresaufstellung für den Steuerberater
 
-In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, den USt- und Vorsteuer-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
+In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, die Zeile zu E6003101, den USt-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
 
 Die **Jahresübersicht** sortiert sachlich nach Kostenart: Miete, Betriebskosten und Heizung, Gutschrift Nebenkosten, Nachzahlung Nebenkosten, Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser, Gutschrift Frischwasser, Abwasser, Gutschrift Abwasser), danach die übrigen alphabetisch. Die Summenzeile bleibt unten.
 
 Danach folgen je eine Seite für Januar bis Juni und Juli bis Dezember mit den Zeilen je Monat, Monatssummen und der „Summe Halbjahr“; reicht Seite 1 nicht, läuft das Verzeichnis auf die nächste Seite und die Halbjahre rücken nach.
 
-Ein Jahr nur mit Pauschale oder nur mit Belegen ohne Zahlung hat keine datierten Zeilen: Dann fehlen die beiden Halbjahresseiten, der Block „Betrieblicher Anteil netto“, die Jahresübersicht und der USt-Hinweis, und die Kontenzeile lautet nur „Anlage EÜR E6003101“ ohne Kontonummer. Bei reiner Pauschale fehlt auch das Belegverzeichnis.
+Ein Jahr nur mit Pauschale oder nur mit Belegen ohne Zahlung hat keine datierten Zeilen: Dann fehlen die beiden Halbjahresseiten, der Block „Betrieblicher Anteil netto“, die Jahresübersicht, die Zeile zu E6003101 und der USt-Hinweis, und die Kontenzeile lautet nur „Anlage EÜR E6003101“ ohne Kontonummer. Bei reiner Pauschale fehlt auch das Belegverzeichnis.
 
 Belege ohne Zahlung stehen am Ende in einer eigenen Tabelle „Ohne Zahlung“, erste Spalte „–“. Es rechnet nichts nach: Die Jahrespauschale steht erst dann auf dem Blatt, wenn sie gebucht ist, und wird nie zu den tatsächlichen Kosten addiert — in E6003101 gehört nur eines von beidem.
 
@@ -74,9 +74,13 @@ Ein Beleg ohne Zahlung steht ohne Datum im Block „Ohne Zahlung“ und zählt i
 
 Zahlt jemand denselben Beleg in Raten über mehrere Kalenderjahre, beginnt jedes Jahresblatt wieder bei Null und rundet je Jahr für sich; die Blätter zusammen können deshalb um einen Cent vom Beleg abweichen.
 
-Die Spalten je Zeile sind **Betr. netto**, **USt betr.**, **Betr. brutto**, **Privat brutto** und **Gesamt**. „USt betr.“ ist die Umsatzsteuer auf den betrieblichen Anteil, nicht der abziehbare Teil; „Betr. brutto“ ist Netto plus USt, „Privat brutto“ die Entnahme brutto, „Gesamt“ beides zusammen. Der Betrag, mit dem die Zeile in E6003101 steht, wird nicht gedruckt.
+Die Spalten je Zeile sind **Betr. netto**, **USt betr.**, **Betr. brutto**, **Privat brutto** und **Gesamt**. „USt betr.“ ist die Umsatzsteuer auf den betrieblichen Anteil, nicht der abziehbare Teil; „Betr. brutto“ ist Netto plus USt, „Privat brutto“ die Entnahme brutto, „Gesamt“ beides zusammen.
 
-Die **Vorsteuer** kommt aus den gebuchten Vorsteuerzeilen derselben Buchungen: Bei einem Beleg auf Ziel anteilig im Zahlungsjahr, bei einem Mischbeleg der Betrag, der dort gebucht ist, auch wenn „USt betr.“ nur die Steuer der Arbeitszimmer-Position zeigt. Der USt-Hinweis unter der Jahresübersicht nennt ihn als gebuchte Vorsteuer und verspricht keinen Abzug: Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt … €, und ob sie abziehbar ist, richtet sich nach § 15 UStG; bei Belegen mit weiteren Positionen ist der genannte Betrag die Vorsteuer der ganzen Buchung. Ob Vorsteuer gebucht ist, entscheiden die Zeilen, nicht ein Firmenflag.
+Unter der Jahresübersicht steht die Zeile **In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: … €**. Sie nennt die Zeile E6003101 der Anlage EÜR desselben Laufs (ohne Vorsteuerabzug brutto, § 9b Abs. 1 EStG). Bei einer Ratenzahlung über die Jahresgrenze rechnet die Anlage EÜR über alle Raten fort; der Abgleich-Hinweis nennt die Cent-Differenz. Für 2023 trägt E6003101 außerdem die verbleibende Tagespauschale, weil es dafür kein eigenes Feld gab; die Zeile folgt dieser Faltung und der Abgleich-Hinweis nennt sie. Ohne EÜR-Figur gilt die Summe von `betrieblich` der Zeilen des Jahres.
+
+Ist zusätzlich die Jahrespauschale gebucht (gesperrter Fehlerfall), steht sie als eigener Block daneben und die Zeile ist mit „ohne Jahrespauschale“ gekennzeichnet.
+
+Der **USt-Hinweis** unter der Jahresübersicht sagt, was die Spalte „USt betr.“ zeigt: die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG. Bei einem Mischbeleg zeigt „USt betr.“ nur die Umsatzsteuer der Arbeitszimmer-Position, auch wenn die Vorsteuer der Buchung die des ganzen Belegs ist.
 
 Der Umfang der Aufstellung zitiert das Gesetz: Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“. Den Block „Ohne Zahlung“ nennt er nur, wenn es Belege ohne Zahlung gibt. Den Abschluss bildet der Satz „Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.“
 
@@ -105,6 +109,10 @@ Bei einer Abrechnung über einen Zeitraum zeigt die Zeile den gebuchten Saldo mi
 Trägt eine Buchungszeile einen Betrag, der zu keiner Position des Belegs eindeutig gehört — zwei Positionen mit demselben Betrag ohne Satz im Steuerschlüssel, oder die nicht abziehbare Vorsteuer bei teilweisem Vorsteuerabzug (§ 15 Abs. 4 UStG) —, nennt das Blatt die Zeile in einem Hinweis. Bei der mehrdeutigen Zeile stehen Netto und USt mit 0,00 €, der gebuchte Betrag unter „Betr. brutto“. Bei der nicht abziehbaren Vorsteuer stehen alle Spalten mit 0,00 €, weil der Betrag zusätzlich gebucht ist und sonst in „Betr. brutto“ und „Gesamt“ doppelt zählte; er steht allein in E6003101 und wird im Hinweis genannt.
 
 Auch der Privatanteil steht in diesen Hinweiszeilen mit 0,00 €; die Summe privat des Blattes kann deshalb zu niedrig sein, wenn solche Zeilen eine Entnahme tragen.
+
+Ein Beleg aus dem Altbestand (vor [#1975](https://github.com/Speicherstadt/haben/issues/1975) gebucht, ohne gespeicherte Positionen) zählt mit Kategorie, Privatanteil und Beträgen des Belegs; das Blatt nimmt dieselben Werte wie das Journal. Eine eigenständige Position `privatentnahme` ohne Verweis auf eine Arbeitszimmer-Position (etwa eine privat gekaufte Sache auf demselben Beleg) steht nicht unter „Privat brutto“: Sie gehört zu keiner Aufwandszeile des Arbeitszimmers und bucht nur auf SKR03 1800, SKR04 2100.
+
+Ein Altbestandsbeleg mit 100 % Privatanteil erscheint nicht auf dem Blatt: Das Journal bucht ihn ganz auf SKR03 1800, SKR04 2100 und nichts auf das Arbeitszimmerkonto. Ebenso erscheint er nicht, wenn sein betrieblicher Anteil auf 0 Cent rundet (etwa 1 Cent netto zu 0 % bei 50 % Privatanteil): Das Journal bucht dann nur die Entnahme auf 1800/2100, das Blatt führt seine Zeilen aber nach dem Arbeitszimmerkonto und hat für ihn keine.
 
 ## Fahrten mit dem Privatfahrzeug
 

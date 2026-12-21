@@ -153,7 +153,7 @@ Mit **Als Entwurf übernehmen** legst du ein neues Angebot auf Basis des Origina
 
 In den Listen haben Auftragsbestätigungen und festgeschriebene Lieferscheine **PDF herunterladen** und **Drucken**, Lieferschein-Entwürfe **Entwurf löschen** im Menü `⋯`.
 
-Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer in der festen Form `AB-JJJJ-NNN` und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
+Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
 
 - **direkt** unter **Verkauf › Auftragsbestätigungen** mit Kunde, Belegdatum und Positionen wie im Rechnungseditor. Wähle Artikel aus dem Katalog oder gib sie von Hand ein. [Rabatte je Kunde](rechnungen-texte.md#rabatte-je-kunde) gelten auch hier. Die Bestellnummer des Kunden steht eingeklappt unter **Bestellung**.
 - **aus einem angenommenen Angebot** mit **Bestätigung festschreiben** unter **Antwort des Kunden**: mit der Auswahl des Kunden, Preisen, Rabatten und Lieferanschrift, auf Wunsch mit Zahlungsplan; das Belegdatum liegt frühestens am Tag der Annahme. Zu einem Angebot kann es mehrere geben.
@@ -186,7 +186,7 @@ Nummer, Vorschau, Entwurf löschen, Festschreiben, Stornieren und Korrigieren si
 - Ist das Datum auf der Rechnung falsch, stornierst du sie und schreibst eine neue. **Ersatzrechnung erstellen** passt dafür nicht, sie behält den [Leistungszeitraum](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen). Für Schlussrechnungen gelten [eigene Regeln](rechnungen.md#abschlags--und-schlussrechnung).
 - Zu einer Rechnung kann es mehrere geben; die Karte zeigt sie alle mit Status, Storno und Ersatz.
 
-Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst, dann die festgeschriebenen absteigend nach Nummer, jeder mit Kunde, Lieferdatum, Bezug (Auftragsbestätigung oder Rechnung) und Status. Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
+Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst, dann die festgeschriebenen, die neuesten zuerst, jeder mit Kunde, Lieferdatum, Bezug (Auftragsbestätigung oder Rechnung) und Status. Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
 
 Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auftragsbestätigung oder Rechnung, Bestell- und Auftragsnummer (beim Lieferschein ohne Bezug entfallen diese drei), der [Lieferanschrift](rechnungen.md#lieferanschrift) und einem Feld für die Empfangsbestätigung; eine Korrektur nennt dort zusätzlich den ersetzten Lieferschein. Lieferscheine buchen nichts. An eine Rechnung an denselben Kunden hängst du sein PDF im Entwurf mit [Lieferschein anhängen](rechnungen.md#zusätzliche-anhänge).
 

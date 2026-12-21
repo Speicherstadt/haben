@@ -62,6 +62,7 @@ export * from "./datev-eroeffnung.ts";
 export * from "./hinterlegung.ts";
 export * from "./bilanzvermerke.ts";
 export * from "./ebilanz.ts";
+export * from "./gewerbesteuer.ts";
 export * from "./koerperschaft.ts";
 export * from "./ausschuettung.ts";
 export * from "./matching.ts";
@@ -172,6 +173,7 @@ export * from "./konto-angebot.ts";
 export * from "./bareinnahme.ts";
 export * from "./cash-book.ts";
 export * from "./kleinunternehmer-stand.ts";
+export * from "./kleinbetragsrechnung.ts";
 export * from "./kleinunternehmer-umsatz.ts";
 export * from "./leistung.ts";
 export {

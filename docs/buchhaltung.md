@@ -376,9 +376,29 @@ Wähle **Sammelposten** beim Anlegen ausdrücklich aus. Eine vorhandene `9` ohne
 
 Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im selben Feld nicht erneut vergeben. Ist eine Standardkennung belegt, vereinbare mit der Kanzlei eine freie Kennung, etwa `KULTUR`. Eine Standardkennung kannst du ohne Zuordnung oder mit der Zuordnung aus der Tabelle anlegen.
 
+Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOST1 mit Sphäre, auch der Sammelposten zählt. Geprüft wird beim Festschreiben von eigenen Rechnungen, beim Buchen von Eingangsbelegen und bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) samt Gebühren. Die Auswahllisten nennen die Sphäre unter dem Namen der Kostenstelle. Bestandskonten brauchen keine Sphäre, auch **Hardware** und Anlagegüter nicht. KOST2 bleibt frei für Projekte.
+
+- **Schlussrechnung:** Die KOST1 steht an den Leistungen, Anzahlungen und ihre Abzüge brauchen keine.
+- **Korrektur:** Fehlt auf der ursprünglichen Rechnung bei einer Erlösposition die Sphäre, darf auch die Korrektur ohne bleiben. Sonst stünde nur die Minderung in einer Sphäre. Positionen mit Nettobetrag null und Anzahlungsabzüge zählen dabei nicht mit.
+- **Storno und Rechnungsaustausch:** Beide behalten die Zuordnung der ursprünglichen Rechnung.
+- **Steuerfreie Rechnung mit einer Minusposition:** Plus und Minus passen nur mit derselben KOST1 in einen DATEV-Satz. Stelle für verschiedene Sphären getrennte Rechnungen.
+
+Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
+
+- Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
+- Skonto, Forderungsausfall und andere Ausbuchungen;
+- Abschreibung und Abgang einer Anlage ohne KOST1;
+- Löhne, Bareinnahmen ohne Rechnung, manuelle Buchungen und übernommene Fremdrechnungen.
+
+Abschreibungen folgen der KOST1 der [Anlage](anlagen.md#so-gehst-du-vor). Wähle sie vor der ersten Abschreibung, danach ist sie fest.
+
+Bereits gebuchte Vorgänge bleiben unverändert. Du kannst sie auch ohne Sphäre stornieren.
+
 Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und der Bericht. Gespeicherte Zuordnungen bleiben erhalten. Ein alter Link zum Bericht öffnet dann die Übersicht der Auswertungen.
 
-Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Noch nicht möglich sind eine Pflicht zur Zuordnung beim Buchen und der Kontenrahmen SKR42.
+Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Der Kontenrahmen SKR42 ist noch nicht verfügbar.
+
+Wählst du **Gesamtes Jahr**, zeigt der Bericht einen Hinweis, wenn der Saldo des Sammelpostens von null abweicht. Über **Buchungen des Sammelpostens ansehen** prüfst du, welche Kosten du zum Jahresende noch auf die Sphären verteilen musst. Haben bucht nichts automatisch um und sperrt den Abschluss nicht.
 
 ### Mehrere Betriebe
 
@@ -496,7 +516,7 @@ Auf der Seite **Buchungen** steht der Knopf **Buchung erfassen**. Damit buchst d
 | Auslagen des Gesellschafters in ein längerfristiges Darlehen umwandeln | 0730 an 0740 Verbindlichkeiten gegenüber Gesellschaftern, Restlaufzeit 1 bis 5 Jahre | 3510 an 3514 |
 | Falsche Kontierung umbuchen | neues an altes Aufwandskonto | ebenso |
 
-Im Einzelunternehmen und in der GbR braucht der Bank-Anfangsbestand keine Buchung für die EÜR ([§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Wenn der letzte Import oder Abruf einen Endsaldo liefert, zeigt Haben ihn unter [Bank](bank.md) auf der Karte des Kontos; ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
+Im Einzelunternehmen und in der GbR braucht der Bank-Anfangsbestand keine Buchung für die EÜR ([§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Wenn der letzte Import oder Abruf einen Endsaldo liefert, zeigt Haben ihn unter [Bank](bank.md) auf der Kachel des Kontos; ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
 
 Eine Zeile hat ein Konto mit vier Ziffern und einen Betrag im Soll oder im Haben, bis zu 20 Zeilen je Buchung; Soll und Haben müssen gleich sein. Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapital“.
 

@@ -33,6 +33,7 @@ import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
+import { belegOhneSphaere } from "./beleg-sphaeren.ts";
 import { belegBuchungstag, leistungNochNichtAusgefuehrt, totalsOf } from "./belegbuchung.ts";
 import { betriebeVorsteuerHinweise, type BetriebeJePosition } from "./beleg-betriebe.ts";
 import { igErwerbFirmaIssues, igErwerbIssues } from "./beleg-erwerb.ts";
@@ -82,13 +83,19 @@ export interface BookingIssue {
   feld?: keyof DocumentInput;
 }
 
+type PruefFirma = Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & {
+  tageskurs?: boolean;
+  betriebe?: BetriebeJePosition;
+  ohneSphaere?: string | null;
+};
+
 /** Was vor dem Buchen fehlt; leere Liste = bereit. Geprüft werden die Positionen (#1975). */
 export function bookingIssues(
   doc: DocumentMitZustand,
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
-  company?: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & { tageskurs?: boolean; betriebe?: BetriebeJePosition },
+  company?: PruefFirma,
 ): string[] {
   // Mit der Firma wie die Belegseite: Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung § 24 (#696)
   const issues = company ? pageBookingIssues(doc, amounts, todayDate, positionen, company) : bookingIssueList(doc, amounts, todayDate, positionen);
@@ -161,8 +168,11 @@ export function pageBookingIssues(
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
-  /** `betriebe`: die Betriebe der Positionen (betriebeDerPositionen), bei mehreren Betrieben mit eigenem Abzug (#484) */
-  company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & { tageskurs?: boolean; betriebe?: BetriebeJePosition },
+  /**
+   * `betriebe`: die Betriebe der Positionen (betriebeDerPositionen), bei mehreren Betrieben mit eigenem Abzug (#484);
+   * `ohneSphaere`: was an Sphären fehlt (belegOhneSphaere, #3325)
+   */
+  company: PruefFirma,
 ): BookingIssue[] {
   const customAmount = amounts.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, todayDate), Boolean(doc.reverseCharge)));
   const betriebe = company.betriebe ?? new Map();
@@ -173,6 +183,7 @@ export function pageBookingIssues(
   return [
     ...bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible, company.tageskurs, anteil),
     ...betriebeVorsteuerHinweise(doc, amounts, vorgaben && wirksameAnteile(vorgaben, ohneAbzug), leistungNochNichtAusgefuehrt(doc, positionen)),
+    ...(company.ohneSphaere ? [{ text: company.ohneSphaere }] : []),
   ];
 }
 
@@ -376,6 +387,8 @@ export async function pruefeBuchungsreife(
   const gespeichert = positionen.map((p) => p.ownAccountId);
   const konten = await documentOwnAccountProblems(tx, positionen, gespeichert);
   issues.push(...konten.map((p) => p.replace(/.$/, "")));
+  const sphaeren = await belegOhneSphaere(tx, company, positionen);
+  if (sphaeren) issues.push(sphaeren);
   // Mit den Feldern der Hinweise, damit die Seite sie zeigen kann
   const felder = vorab.flatMap((issue) => (issue.feld ? [issue.feld] : []));
   if (issues.length > 0) throw new DocumentError(`Noch nicht bereit: ${issues.join(", ")}.`, { felder });

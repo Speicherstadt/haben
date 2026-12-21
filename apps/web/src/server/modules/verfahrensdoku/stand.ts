@@ -37,6 +37,9 @@ export interface InstanzStand {
     invoiceNumberFormat: string;
     quoteNumberFormat: string;
     deliveryNoteNumberFormat: string;
+    orderConfirmationNumberFormat: string;
+    orderConfirmationCounterRunning: boolean;
+    deliveryNoteCounterRunning: boolean;
     invoiceCounterRunning: boolean;
     quoteCounterRunning: boolean;
     invoiceCounterPerCustomer: boolean;
@@ -61,7 +64,8 @@ export interface InstanzStand {
   ablage: { origin: string; since: Date } | null;
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
-  bankkonten: { name: string; purpose: string }[];
+  /** autoAllocationEnabled: eindeutige Zahlungseingänge bucht Haben an diesem Konto ohne Klick, außer es ist stillgelegt (closedOn) */
+  bankkonten: { name: string; purpose: string; autoAllocationEnabled: boolean; closedOn: string | null }[];
   /** Kassenbuch (#3363), null ohne Zeilen; uebernommen: mit Zeilen aus einem Umzug, deren Erfassung der Tag der Übernahme ist */
   kasse: { uebernommen: boolean } | null;
   bankabruf: { aspspName: string; status: string; validUntil: Date | null; lastSyncAt: Date | null }[];
@@ -88,6 +92,9 @@ async function company(): Promise<InstanzStand["company"]> {
       invoiceNumberFormat: c.invoiceNumberFormat,
       quoteNumberFormat: c.quoteNumberFormat,
       deliveryNoteNumberFormat: c.deliveryNoteNumberFormat,
+      orderConfirmationNumberFormat: c.orderConfirmationNumberFormat,
+      orderConfirmationCounterRunning: c.orderConfirmationCounterRunning,
+      deliveryNoteCounterRunning: c.deliveryNoteCounterRunning,
       invoiceCounterRunning: c.invoiceCounterRunning,
       quoteCounterRunning: c.quoteCounterRunning,
       invoiceCounterPerCustomer: c.invoiceCounterPerCustomer,
@@ -154,7 +161,11 @@ async function voranmeldungenGesendet(): Promise<number> {
 
 async function bankkonten() {
   const a = schema.bankAccounts;
-  return db.select({ name: a.name, purpose: a.purpose }).from(a).where(isNull(a.excludedAt)).orderBy(a.createdAt);
+  return db
+    .select({ name: a.name, purpose: a.purpose, autoAllocationEnabled: a.autoAllocationEnabled, closedOn: a.closedOn })
+    .from(a)
+    .where(isNull(a.excludedAt))
+    .orderBy(a.createdAt);
 }
 
 async function kasse(): Promise<InstanzStand["kasse"]> {

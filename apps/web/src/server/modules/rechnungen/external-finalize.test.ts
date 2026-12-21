@@ -206,4 +206,35 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
       where e.source_type = 'invoice' and e.source_id = ${id} order by l.account, l.debit`;
     expect(await lines(viaApi.id)).toEqual(await lines(vonHand.id));
   });
+
+  // § 33 UStDV mit § 34a Satz 2 UStDV: Bis 250 € brutto genügt auch Kleinunternehmern eine Rechnung ohne Anschrift des Kunden
+  // (#3639). eBay liefert Name und Straße nur etwa 90 Tage; ältere Bestellungen kommen ohne Straße an
+  it("schreibt eine Kleinbetragsrechnung ohne Straße des Kunden fest, über die API und von Hand; über 250 € nicht", async () => {
+    await sql`update contacts set strasse = '' where id = ${contactId}`;
+    const viaApi = await ebayDraft({}, { externalSource: "ebay", externalId: "K1" });
+    expect(await run(viaApi.id)).toMatchObject({ ok: true, finalized: true });
+    const [gespeichert] = await sql<{ xml: string; pdf_sha256: string | null }[]>`select xml, pdf_sha256 from invoices where id = ${viaApi.id}`;
+    expect(gespeichert!.pdf_sha256).toBeTruthy();
+    expect(gespeichert!.xml).toMatch(/<ram:BuyerTradeParty>[\s\S]*<ram:PostcodeCode>20457<\/ram:PostcodeCode>\s*<ram:CityName>Hamburg<\/ram:CityName>/);
+    expect(gespeichert!.xml).not.toMatch(/<ram:BuyerTradeParty>[\s\S]*<ram:LineOne>[\s\S]*<\/ram:BuyerTradeParty>/);
+
+    const vonHand = await ebayDraft(
+      { lines: [{ description: "Steuer-Software 2026", quantity: 1000, unit: "Stk.", unitPrice: 25_000, taxRate: 0 }] },
+      {
+        externalSource: "ebay",
+        externalId: "K2",
+      },
+    );
+    expect((await rechnungen.finalizeInvoice(actor, vonHand.id, kleinunternehmerStand)).status).toBe("final");
+
+    const zuGross = await ebayDraft(
+      { lines: [{ description: "Steuer-Software 2026", quantity: 1000, unit: "Stk.", unitPrice: 25_001, taxRate: 0 }] },
+      {
+        externalSource: "ebay",
+        externalId: "K3",
+      },
+    );
+    expect(await rechnungen.finalizeIssues(zuGross.id)).toContain("Anschrift des Kunden unvollständig");
+    expect(await run(zuGross.id)).toMatchObject({ ok: false, code: "unprocessable", issues: ["Anschrift des Kunden unvollständig"] });
+  });
 });

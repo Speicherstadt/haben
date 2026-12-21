@@ -128,6 +128,71 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(await erfassung()).toContain("Bei Kassenbewegungen aus einem früheren Programm ist das der Tag der Übernahme.");
   });
 
+  it("beschreibt die Zuordnung ohne Klick nur für die Konten, an denen sie eingeschaltet ist", async () => {
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE89370400440532013000'), ('Rücklage', 'DE02100100100006820101')`;
+    const erfassung = async () =>
+      doku
+        .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+        .abschnitte.find((a) => a.titel.startsWith("2."))!
+        .absaetze.join("\n");
+    expect(await erfassung()).not.toContain("ohne Klick");
+    await sql`update bank_accounts set auto_allocation_enabled = true where name = 'Geschäftskonto'`;
+    expect(await erfassung()).toMatch(
+      /Auf dem Konto „Geschäftskonto“ ordnet Haben eindeutige Zahlungseingänge ohne Klick .*Akteur „system:bank-zuordnung“.*lässt sich aufheben/,
+    );
+    expect(await erfassung()).not.toContain("„Rücklage“ ordnet");
+  });
+
+  /** Abschnitt 2 der Dokumentation mit einem Konto, an dem die Zuordnung ohne Klick eingeschaltet ist */
+  async function erfassungMitAutomatik() {
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, iban, auto_allocation_enabled) values ('Geschäftskonto', 'DE89370400440532013000', true)`;
+    return doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+  }
+
+  it("nennt alle Merkmale, an denen die Zuordnung ohne Klick die Rechnung erkennt, auch ihren Verwendungszweck", async () => {
+    // eindeutigeRechnungszahlung (packages/core) bucht auch auf den Verwendungszweck der Rechnung (BT-83), nicht nur
+    // auf die Nummer oder die Lastschrift-Referenz; die Verfahrensdokumentation muss das Verfahren vollständig beschreiben
+    const text = await erfassungMitAutomatik();
+    expect(text).toMatch(/ohne Klick.*Verwendungszweck der Rechnung/);
+    // Die Nummer zählt ohne Klick nur ganz und für sich stehend, nicht nur ihr Ziffernteil (matching-eindeutig.ts)
+    expect(text).toMatch(/ohne Klick.*ganze Nummer.*ohne Buchstaben oder Ziffern direkt davor oder danach/);
+  });
+
+  it("zählt zum gemeldeten Zeitraum der Zuordnung ohne Klick auch eine vermerkte Jahreserklärung", async () => {
+    // periodReported (buchhaltung/gemeldet.ts) zählt Jahreserklärungen, die gesendet oder vermerkt sind
+    expect(await erfassungMitAutomatik()).toMatch(/ohne Klick.*gesendete oder vermerkte Jahreserklärung/);
+  });
+
+  it("nennt, dass Umsätze aus einer externen Quelle der REST-API nie ohne Klick gebucht werden", async () => {
+    // auto-zuordnung.ts übergeht sie: Das Recht bank:importieren liefert nur und bucht nichts
+    expect(await erfassungMitAutomatik()).toMatch(/ohne Klick.*externe Quelle über die REST-API.*nie ohne Klick.*„bank:importieren“/);
+  });
+
+  it("beschreibt die Grenzen der Zuordnung ohne Klick: Währung, gemeldeter Zeitraum, IBAN, stillgelegtes Konto", async () => {
+    // Was auto-zuordnung.ts zusätzlich zur Eindeutigkeit verlangt oder unterlässt, gehört zur Beschreibung des Verfahrens
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, iban, auto_allocation_enabled, closed_on)
+      values ('Geschäftskonto', 'DE89370400440532013000', true, null), ('Altkonto', 'DE02100100100006820101', true, '2026-01-31')`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toContain("Auf dem Konto „Geschäftskonto“ ordnet Haben");
+    expect(text).not.toContain("„Altkonto“");
+    expect(text).toMatch(/ohne Klick.*Zahlungseingang in Euro/);
+    expect(text).toMatch(/ohne Klick.*schon gemeldet.*bleibt .*Vorschlag/);
+    expect(text).toMatch(/ohne Klick.*IBAN des Zahlers.*nicht am Kontakt/);
+    expect(text).toMatch(/ohne Klick.*stillgelegt/);
+  });
+
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {
     await seed();
     await sql`update inbox_settings set transport = 'graph', host = null, port = null, secure = null, ciphertext = null, username = 'rechnungen@example.com'`;

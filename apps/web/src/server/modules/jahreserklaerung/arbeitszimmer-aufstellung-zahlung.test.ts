@@ -1,3 +1,4 @@
+import { arbeitszimmerAufstellungPdfData } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -16,6 +17,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
   let documents: typeof import("../belege/documents.ts");
   let annual: typeof import("./annual.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
+  let pauschalen: typeof import("../buchhaltung/pauschalen.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let seq = 0;
@@ -26,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     documents = await import("../belege/documents.ts");
     annual = await import("./annual.ts");
     aufstellung = await import("./arbeitszimmer-aufstellung.ts");
+    pauschalen = await import("../buchhaltung/pauschalen.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -314,6 +317,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     const b = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
     expect(euer26.figures.arbeitszimmer).toBe(166_666);
     expect(zeilen(b).map((z) => [z.datum, z.betrieblich])).toEqual([["2026-01-15", 166_667]]);
+    const firma = { name: "Testfirma", strasse: "Musterstraße 1", plz: "93047", ort: "Regensburg" };
+    // #3624: Die E6003101-Zeile trägt die EÜR-Figur (ohne Jahrespauschale), nicht die um einen Cent höhere Blattsumme
+    expect(arbeitszimmerAufstellungPdfData(a, firma, "2025-12-31").e6003101Zeile).toBe(
+      "In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 1.666,67 €",
+    );
+    expect(arbeitszimmerAufstellungPdfData(b, firma, "2026-12-31").e6003101Zeile).toBe(
+      "In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 1.666,66 €",
+    );
     const hinweis = b.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"));
     expect(hinweis).toEqual([
       "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 1.666,67\u00a0€, die Zeile E6003101 ohne Jahrespauschale 1.666,66\u00a0€. " +
@@ -364,4 +375,33 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     // Blatt und Anlage EÜR stimmen in jedem der drei Jahre überein, deshalb steht kein Abgleich-Hinweis auf dem Blatt
     expect(blaetter.map((b) => b.hinweise.length)).toEqual([0, 0, 0]);
   }, 60_000);
+
+  it("10. Abgleich 2023: verbleibende Tagespauschale und Rundungsrest einer Ratenzahlung über die Jahresgrenze (#3624)", async () => {
+    // Beleg vom November 2022, je 10.000,00 € im Dezember 2022 und Januar 2023 bezahlt: Das Blatt 2023 teilt die Rate
+    // ab Null und rundet 1.666,67 €, die Anlage EÜR rechnet über alle Raten fort und führt 1.666,66 €. Dazu zehn
+    // Homeoffice-Tage im März 2023 (60,00 €), die 2023 noch in derselben Zeile E6003101 stehen.
+    const id = await azBeleg("2022-11-10", [
+      { category: "arbeitszimmer", ownAccountId: null, taxRate: 0, net: 333_333, description: "Miete November", parentId: null },
+      { category: "privatentnahme", ownAccountId: null, taxRate: 0, net: 1_666_667, description: "", parentId: 1 },
+    ]);
+    await importRows([
+      ["01.12.22", "-10000,00"],
+      ["15.01.23", "-10000,00"],
+    ]);
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2022-12-01"), documentId: id, amount: -1_000_000 });
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2023-01-15"), documentId: id, amount: -1_000_000 });
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2023-03", tage: 10 }, "2026-01-15");
+
+    const euer = await annual.euerYear(2023);
+    expect(euer.figures.arbeitszimmer).toBe(166_666);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2023))!;
+    expect(zeilen(a).map((z) => [z.datum, z.betrieblich])).toEqual([["2023-01-15", 166_667]]);
+    expect(a.e6003101).toBe(172_666);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 1.666,67\u00a0€, die Zeile E6003101 ohne Jahrespauschale 1.726,66\u00a0€. " +
+        "Darin steckt die verbleibende Tagespauschale von 60,00\u00a0€: Für 2023 führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab. " +
+        "Der Rest ist ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. " +
+        "Beide Werte stammen aus demselben EÜR-Lauf.",
+    ]);
+  }, 30_000);
 });
