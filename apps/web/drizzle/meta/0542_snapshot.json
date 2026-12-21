@@ -1,5 +1,5 @@
 {
-  "id": "6586755c-3f27-4ce8-8096-16610bc79465",
+  "id": "91eaf640-8b7f-460e-b1f0-027653c7e866",
   "prevId": "37dee13f-f195-468e-86a5-430b1171f183",
   "version": "7",
   "dialect": "postgresql",
@@ -14341,6 +14341,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "factoring": {
+          "name": "factoring",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "recurring_id": {
           "name": "recurring_id",
           "type": "uuid",
@@ -14858,6 +14864,10 @@
         "invoices_bankverbindung_entwurf": {
           "name": "invoices_bankverbindung_entwurf",
           "value": "\"invoices\".\"status\" = 'draft' or \"invoices\".\"bankverbindung_id\" is null"
+        },
+        "invoices_factoring_ueberweisung": {
+          "name": "invoices_factoring_ueberweisung",
+          "value": "\"invoices\".\"factoring\" is null or (\"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"payment_method\" = 'ueberweisung')"
         },
         "invoices_paid_payment": {
           "name": "invoices_paid_payment",
@@ -18984,13 +18994,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "finalize_unpaid": {
-          "name": "finalize_unpaid",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",

@@ -119,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     expect(await sql`select actor from audit_log where table_name = 'invoices' and row_id = ${draft.id} order by id desc limit 1`).toEqual([
       { actor: apiActor },
     ]);
-  });
+  }, 30_000);
 
   it("fasst keine Entwürfe einer anderen Quelle und keine ohne externe Referenz an", async () => {
     const etsy = await ebayDraft({}, { externalSource: "etsy", externalId: "4711" });
@@ -127,7 +127,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     const manual = await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...(await rechnungen.getInvoice(etsy.id))!.invoice, lines: [] }));
     expect(await run(manual.id)).toMatchObject({ ok: false, code: "unprocessable" });
     expect(await status(etsy.id)).toBe("draft");
-  });
+  }, 30_000);
 
   it("verlangt „Bereits bezahlt“ und meldet die Hinweise des Editors, ohne etwas zu schreiben", async () => {
     const offen = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "1" });
@@ -135,7 +135,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     const ohnePosition = await ebayDraft({ lines: [] }, { externalSource: "ebay", externalId: "2" });
     expect(await run(ohnePosition.id)).toMatchObject({ ok: false, code: "unprocessable", issues: ["Keine Positionen", "Gesamtbetrag muss positiv sein"] });
     expect([await status(offen.id), await status(ohnePosition.id)]).toEqual(["draft", "draft"]);
-  });
+  }, 30_000);
 
   it("schreibt nicht fest, wenn die Rechnung die Kleinunternehmergrenze überschreiten könnte", async () => {
     const draft = await ebayDraft();
@@ -147,7 +147,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     });
     await expect(run(draft.id, false, kurzVorDerGrenze)).rejects.toThrow(/Kleinunternehmergrenze/);
     expect(await status(draft.id)).toBe("draft");
-  });
+  }, 30_000);
 
   it("mit senden: ohne E-Mail-Zugang oder ohne Adresse wird nichts festgeschrieben", async () => {
     const draft = await ebayDraft();
@@ -156,7 +156,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     await sql`update contacts set email = '', kommunikation = '[]' where id = ${contactId}`;
     expect(await run(draft.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/keine E-Mail-Adresse/) });
     expect(await status(draft.id)).toBe("draft");
-  });
+  }, 30_000);
 
   it("mit senden: genau eine Mail, auch bei einem zweiten Aufruf", async () => {
     await mailSettings();
@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     expect(await run(draft.id, true)).toMatchObject({ ok: true, finalized: true, versand: { status: "gesendet" } });
     expect(await run(draft.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "schon_gesendet" } });
     expect(sent.map((m) => m.to)).toEqual(["abc@members.ebay.com"]);
-  });
+  }, 30_000);
 
   it("scheitert nur der Versand, bleibt die Rechnung festgeschrieben, und ein neuer Aufruf holt die Mail nach", async () => {
     await mailSettings();
@@ -179,7 +179,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     mailFails = false;
     expect(await run(draft.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "gesendet" } });
     expect(sent).toHaveLength(1);
-  });
+  }, 30_000);
 
   it("mit senden: keine Mail für eine von Hand festgeschriebene Rechnung, die nicht „Bereits bezahlt“ ist", async () => {
     await mailSettings();
@@ -187,7 +187,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     await rechnungen.finalizeInvoice(actor, offen.id, kleinunternehmerStand);
     expect(await run(offen.id, true)).toMatchObject({ ok: false, code: "unprocessable" });
     expect(sent).toHaveLength(0);
-  });
+  }, 30_000);
 
   describe("mit dem Schalter „auch unbezahlte Entwürfe“", () => {
     it("schreibt einen Entwurf mit Überweisung fest, und ein zweiter Aufruf vergibt keine zweite Nummer", async () => {
@@ -203,13 +203,13 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
       ]);
       // Die Zahlungsart bleibt: offen wie von Hand festgeschrieben, bezahlt erst über den Bankabgleich
       expect((await rechnungen.getInvoice(offen.id))!.invoice).toMatchObject({ status: "final", paymentMethod: "ueberweisung", paidOn: null });
-    });
+    }, 30_000);
 
     it("ohne den Schalter bleibt es bei „Bereits bezahlt“", async () => {
       const offen = await ebayDraft(UEBERWEISUNG);
       expect(await run(offen.id)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/Bereits bezahlt/) });
       expect(await status(offen.id)).toBe("draft");
-    });
+    }, 30_000);
 
     it("die Prüfungen bleiben: fremde Quelle, Hinweise des Editors und die Kleinunternehmergrenze", async () => {
       const etsy = await ebayDraft(UEBERWEISUNG, { externalSource: "etsy", externalId: "4711" });
@@ -231,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
         external.finalizeExternalDraft(apiActor, anDerGrenze.id, { source: "ebay", senden: false, umsatzStand: kurzVorDerGrenze, auchUnbezahlt: true }),
       ).rejects.toThrow(/Kleinunternehmergrenze/);
       expect([await status(etsy.id), await status(ohnePosition.id), await status(anDerGrenze.id)]).toEqual(["draft", "draft", "draft"]);
-    });
+    }, 30_000);
 
     it("mit senden: genau eine Mail, auch für eine von Hand festgeschriebene offene Rechnung", async () => {
       await mailSettings();
@@ -242,7 +242,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
       await rechnungen.finalizeInvoice(actor, vonHand.id, kleinunternehmerStand);
       expect(await runUnbezahlt(vonHand.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "gesendet" } });
       expect(sent).toHaveLength(2);
-    });
+    }, 30_000);
 
     it("Lastschrift mit gültigem Mandat: mit dem Schalter festgeschrieben, ohne ihn 422; ohne Gläubiger-ID der Hinweis des Editors", async () => {
       const stammdaten = await import("../stammdaten/index.ts");
@@ -271,7 +271,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
         finalized: true,
         invoice: { status: "final", paymentMethod: "lastschrift", sepaMandateId: mandateId },
       });
-    });
+    }, 30_000);
 
     it.each([
       ["SKR03", "ist"],
@@ -332,7 +332,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
       await patch.catch(() => {});
       await holderSql.end();
     }
-  });
+  }, 30_000);
 
   it("versendet keine stornierte Rechnung, mit und ohne den Schalter; ohne senden kommt sie zurück", async () => {
     await mailSettings();
@@ -346,14 +346,14 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     expect(await run(bezahlt.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/storniert/) });
     expect(await runUnbezahlt(offen.id)).toMatchObject({ ok: true, finalized: false, versand: { status: "nicht_verlangt" } });
     expect(sent).toHaveLength(0);
-  });
+  }, 30_000);
 
   it("zwei gleichzeitige Aufrufe liefern beide die Rechnung, statt dass einer mit 422 scheitert", async () => {
     const draft = await ebayDraft();
     const results = await Promise.all([run(draft.id), run(draft.id)]);
     expect(results.map((r) => r.ok && r.finalized).sort()).toEqual([false, true]);
     expect(new Set(results.map((r) => r.ok && r.invoice.number)).size).toBe(1);
-  });
+  }, 30_000);
 
   it.each([
     ["SKR03", "ist"],

@@ -107,8 +107,13 @@ umsatzsteuer/<JJJJ-MM>/  Voranmeldung mit den gespeicherten Kennzahlen (anmeldun
                          ERiC-Protokoll (PDF) und gesendetem bzw. empfangenem XML;
                          bei einer Abgabe außerhalb von Haben der Vermerk mit dem
                          Übermittlungsprotokoll aus Mein ELSTER (PDF).
+steuer/gewerbesteuer.csv Werteblatt der gewerblichen GbR, nach Übermittlung oder Vermerk
+                         in der abgegebenen Fassung.
+steuer/gewerbesteuer/    Nach erfolgreicher Übermittlung aus Haben: Erklärung (XML),
+                         Nachweis mit Transferticket (JSON) und, soweit vorhanden,
+                         Antwort (XML) und Übermittlungsprotokoll (PDF).
 steuer/feststellung.csv  Bei einer GbR mit gespeichertem Verteilungsschlüssel: Gewinnanteile,
-                         Einlagen und Entnahmen des Jahres je Gesellschafter, nach dem
+                         Sonderbetrieb, Gesamtanteil, Einlagen und Entnahmen je Gesellschafter, nach dem
                          Vermerk der Anlage EÜR so, wie sie abgegeben wurden.
 stammdaten/              Kontakte (aktueller Stand und alle Versionen), Bankkonten und
                          Firmendaten. Das ELSTER-Zertifikat ist absichtlich nicht enthalten.

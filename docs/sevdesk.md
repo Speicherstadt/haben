@@ -1,13 +1,15 @@
 ---
 title: "Umzug aus sevDesk mit Abgleich je Jahr"
 description: >-
-  Von sevDesk zu Haben wechseln: über die REST-API oder nur über den Export, mit Belegarten,
+  Von sevDesk zu Haben wechseln: über die REST-API, ohne sie per Skript aus der Web-Oberfläche oder nur über den Export, mit Belegarten,
   Steuerarten, Zahlungen, Anfangsbestand der Bankkonten, Anlagen und wiederkehrenden Rechnungen.
 ---
 
 # Umzug aus sevDesk
 
-Haben übernimmt deinen Bestand aus sevDesk über die REST-API oder, ohne API, aus dem Export. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei sevDesk anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „sevDesk“ und klickst **Import starten**. Der erste Schritt fragt, ob du einen API-Token hast: Mit Token (oder wenn du es nicht weißt) folgen Verbindung, Abruf und DATEV-Export; mit „Nein, nur den Export“ geht es direkt zum DATEV-Export. Mit API kommt nach den offenen Posten [Schritt 4](#schritt-4-anlagen-übernehmen) für die Anlagen dazu.
+Haben übernimmt deinen Bestand aus sevDesk über die REST-API oder, ohne API, aus einer Sicherung aus der Web-Oberfläche und dem DATEV-Export. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei sevDesk anders ist.
+
+Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „sevDesk“ und klickst **Import starten**. Der erste Schritt fragt, ob du einen API-Token hast: Mit Token (oder wenn du es nicht weißt) folgen Verbindung, Abruf und DATEV-Export; mit „Nein“ folgen die [Sicherung aus der Web-Oberfläche](#sicherung-aus-der-web-oberfläche) und der DATEV-Export. Mit API kommt nach den offenen Posten [Schritt 4](#schritt-4-anlagen-übernehmen) für die Anlagen dazu.
 
 > [!WARNING]
 > Der Abruf ist gegen die öffentliche OpenAPI-Beschreibung von sevDesk gebaut, mit nachgestellten Antworten getestet und in Teilen an echten Konten der Buchhaltungsversionen 1.0 und 2.0 geprüft; ein vollständiger Umzug wurde noch nicht getestet. Prüfe nach dem Abruf den Punkt „Jeder Beleg hat eine Datei“ und kündige erst, wenn der Abgleich für jedes Jahr aufgeht.
@@ -22,7 +24,32 @@ Haben übernimmt deinen Bestand aus sevDesk über die REST-API oder, ohne API, a
 
 ### Ohne REST-API
 
-<a id="export-übernehmen"></a><a id="abgleich-für-jahre-aus-dem-export"></a><a id="was-der-export-anders-enthält-als-die-api"></a>Ist die REST-API nicht Teil deines Tarifs, kannst du **vorübergehend auf Buchhaltung Pro wechseln**, für die Dauer des Abrufs (Laufzeit und Kündigungsfrist vorher bei sevDesk prüfen), oder nur über den Export umziehen:
+<a id="export-übernehmen"></a><a id="abgleich-für-jahre-aus-dem-export"></a><a id="was-der-export-anders-enthält-als-die-api"></a>Ist die REST-API nicht Teil deines Tarifs, holt ein Skript dieselben Daten aus der Web-Oberfläche von sevDesk, in jedem Tarif. Was für Skripte im Browser gilt, steht unter [Skripte im Browser](umzug.md#skripte-im-browser).
+
+#### Sicherung aus der Web-Oberfläche
+
+Die Web-Oberfläche von sevDesk fragt selbst dieselben Adressen ab wie die REST-API, mit deiner Anmeldung. Das Skript ruft sie mit dem Client von Haben auf, wie der Abruf mit Token, und lädt die Antworten als ZIP-Dateien herunter. Haben spielt sie beim Hochladen in denselben Abruf ein; [Schritt 2](#schritt-1-und-2) übernimmt also dasselbe wie mit Token. Nur das [Anlagenverzeichnis](#schritt-4-anlagen-übernehmen) fehlt.
+
+1. In Haben im Schritt **Sicherung aus der Web-Oberfläche** auf **Skript kopieren** klicken. „Skript ansehen“ zeigt es vorher; es liegt auch unter `/sevdesk-sicherung.js` deiner Haben-Instanz.
+2. In `my.sevdesk.de` anmelden, die Entwicklerwerkzeuge öffnen (F12) und dort die **Konsole**. Skript einfügen und mit Enter starten. Chrome, Edge und Brave verlangen beim ersten Einfügen, dass du „allow pasting“ eintippst. Die Seite **Mein Steuerberater** dabei nicht öffnen: Sie bucht beim Laden fehlgeschlagene Buchungen nach.
+3. Nach etwa einer Stunde meldet sevDesk die Anmeldung ab. Das Skript hält dann an und sagt es in der Konsole: Seite neu laden (F5), Skript wieder einfügen. Es setzt fort und fragt nichts doppelt ab, auch keinen zweiten DATEV-Export.
+4. Meldet die Konsole „Fertig“, liegen `sevdesk-sicherung-<Datum>-teil-01.zip`, `…-teil-02.zip` usw. im Download-Ordner, dazu je Jahr `sevdesk-datev-<Jahr>.zip`. Alle Teile der Sicherung zusammen auswählen und **Hochladen und übernehmen**; den Fortschritt zeigt der Kasten darunter.
+5. Die DATEV-Exporte im Schritt **DATEV-Export übernehmen** hochladen, je Jahr eine ZIP.
+
+> [!WARNING]
+> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
+
+Das Skript liest nur. Jede Anfrage prüft es, bevor sie hinausgeht: nur lesende Abfragen unter `/api/v1`. Einzige Ausnahme ist der Auftrag für den DATEV-Export je Jahr, den sevDesk nur als POST annimmt; er steht fest auf „nicht festschreiben“ (`enshrineDocuments=false`), wie beim [DATEV-Export über die API](#schritt-3-5-und-6). Bis zum Herunterladen liegen die Antworten im Speicher des Browsers für `my.sevdesk.de`; nach mehr als einem Tag oder in einem anderen sevDesk-Konto beginnt das Skript von vorn. Wer später noch einmal sichert und hochlädt, bekommt fehlende Belege und Dateien nach, Vorhandenes überspringt Haben.
+
+Ein Skript aus einer älteren Version von Haben kann Antworten auslassen, die eine neuere braucht. Haben nennt solche Belege unter den offenen Punkten des Abrufs („Nicht in der Sicherung“); kopiere das Skript dann neu und sichere noch einmal.
+
+#### Darf ich das?
+
+Es gilt dasselbe wie für alle [Skripte im Browser](umzug.md#darf-ich-das). Dazu bei sevDesk: Haben meldet sich nie selbst bei sevDesk an und bekommt deine Sitzung nicht. So bleibt die REST-API, die sevDesk für Buchhaltung Pro vorsieht, unberührt. Für einen Abruf über die API kannst du stattdessen **vorübergehend auf Buchhaltung Pro wechseln** (Laufzeit und Kündigungsfrist vorher bei sevDesk prüfen).
+
+#### Nur über den Export
+
+Ohne Skript und ohne API:
 
 1. In sevDesk unter **Steuern › Mein Steuerberater** je Geschäftsjahr den Datei-Export **Buchungsdaten & Belegbilder** erstellen, mit Belegbildern und mit den Häkchen für festgeschriebene Daten und für offene Rechnungen und Belege ([sevDesk-Hilfe: Export](https://hilfe.sevdesk.de/de/articles/9373838-export)).
 2. In Haben bei **DATEV-Export übernehmen** unter „Oder Export-ZIP hochladen“ die ZIP wählen (höchstens 100 MB, sonst kürzere Zeiträume exportieren), **Hochladen und prüfen**, dann **Übernehmen**.
