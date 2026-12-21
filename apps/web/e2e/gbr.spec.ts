@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { currentDay, currentYear } from "./daten.ts";
+import { wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { ericSenden } from "./elster-senden.ts";
 import { einrichten } from "./einrichtung.ts";
@@ -396,7 +397,7 @@ async function privatkontoBuchen(page: Page, feststellung: Locator) {
     .click();
   await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
-  await panel.getByRole("button", { name: "Direkt buchen", exact: true }).click();
+  await wegWaehlen(panel, "Direkt buchen");
   await panel.getByLabel("Buchen als").selectOption("kategorie");
   await waehleKategorie(panel.getByLabel("Kategorie"), "buero");
   // Ohne Wahl meldet das Feld den Fehler und bekommt den Fokus (DESIGN.md, Gesperrte Knöpfe)

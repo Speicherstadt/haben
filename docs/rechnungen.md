@@ -176,9 +176,15 @@ Der Editor listet auf, was noch fehlt:
 | Steuernummer oder USt-IdNr. | Pflicht | Pflicht |
 | Telefonnummer des Rechnungsstellers | – | Pflicht |
 | IBAN (bei Rechnungen mit positivem Betrag) | Pflicht | Pflicht |
-| Name und vollständige Anschrift des Kunden | Pflicht | Pflicht |
+| Name des Kunden | Pflicht | Pflicht |
+| Vollständige Anschrift des Kunden | Pflicht, außer bei einer Kleinbetragsrechnung | Pflicht |
 | E-Mail-Adresse oder Leitweg-ID des Kunden | – | Pflicht |
 | Bezug zur ursprünglichen Rechnung (Storno, Korrektur) | Pflicht | Pflicht |
+
+**Kleinbetragsrechnung:** Bis 250,00 € brutto genügt eine Rechnung ohne Anschrift des Kunden ([§ 33 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__33.html)), auch als Kleinunternehmer ([§ 34a Satz 2 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html)). Fehlen am Kontakt Straße, PLZ oder Ort, schreibt Haben eine solche Rechnung trotzdem fest, und der Editor sagt das unter dem Kunden. Auf dem PDF und in der E-Rechnung steht nur, was am Kontakt steht. Das gilt auch für Storno und Korrektur mit einem Betrag bis 250 €. Ausgenommen sind:
+
+- [Reverse Charge](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird) (EU-Dienstleistung oder Bauleistung, § 13b UStG) und innergemeinschaftliche Lieferung (§ 6a UStG), nach [§ 33 Satz 3 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__33.html);
+- in Haben außerdem Rechnungen in einer anderen Währung als Euro und eine Schlussrechnung, deren Gesamtbetrag nach Abzug der Abschläge nicht der der Leistung ist.
 
 ## Was beim Festschreiben passiert
 

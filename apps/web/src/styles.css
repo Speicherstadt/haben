@@ -1652,16 +1652,18 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .split-btn > .more-actions-menu > .split-menu { left: 0; right: 0; width: auto; min-width: 0; }
 /* So breit wie der längste Punkt; erst an der Grenze von max-width bricht ein Punkt um, statt aus dem Menü zu laufen */
 .split-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; width: max-content; min-width: 280px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
-.split-menu [role="menuitem"] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--control-h); padding: 8px 12px; border: 0; border-radius: var(--item-radius); background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
-.split-menu [role="menuitem"]:hover, .split-menu [role="menuitem"]:focus-visible { background: var(--accent-soft); }
-.split-menu [role="menuitem"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Schwebend ist es höchstens so hoch wie das Fenster und rollt in sich (`schwebend` an MoreActionsMenu) */
+.split-menu-schwebend { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+.split-menu [role^="menuitem"] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--control-h); padding: 8px 12px; border: 0; border-radius: var(--item-radius); background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.split-menu [role^="menuitem"]:hover, .split-menu [role^="menuitem"]:focus-visible { background: var(--accent-soft); }
+.split-menu [role^="menuitem"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .split-menu a[role="menuitem"] { box-sizing: border-box; text-decoration: none; }
-.split-menu [role="menuitem"] > svg { flex-shrink: 0; color: var(--muted); }
-.split-menu [role="menuitem"].danger { color: var(--danger-ink); }
-.split-menu [role="menuitem"].danger > svg { color: inherit; }
+.split-menu [role^="menuitem"] > svg { flex-shrink: 0; color: var(--muted); }
+.split-menu [role^="menuitem"].danger { color: var(--danger-ink); }
+.split-menu [role^="menuitem"].danger > svg { color: inherit; }
 .split-menu-text { display: flex; flex-direction: column; gap: 2px; }
-.split-menu [role="menuitem"]:disabled { color: var(--muted); cursor: default; }
-.split-menu [role="menuitem"]:disabled:hover { background: none; }
+.split-menu [role^="menuitem"]:disabled { color: var(--muted); cursor: default; }
+.split-menu [role^="menuitem"]:disabled:hover { background: none; }
 .split-menu-trenner { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 /* Position: Art.-Nr. und Bezeichnung, darunter der Text, dann die Zahlen in festen Spalten unter der Kopfzeile.
    Die Spalte der Knöpfe hat eine feste Breite, damit Kopfzeile (ohne Knöpfe) und Positionen dieselben Spalten haben. */
@@ -2433,7 +2435,7 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .search-box { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font-size: 13px; color: var(--muted); min-width: 200px; }
 .search-box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .search-box input { border: 0; outline: none; font: inherit; font-size: 13px; color: var(--ink); background: transparent; width: 100%; }
-.tx-cols { grid-template-columns: 84px minmax(0, 1fr) 120px 170px; padding: 0 var(--card-pad); min-height: 60px; }
+.tx-cols { padding: 0 var(--card-pad); min-height: 60px; }
 /* Spaltenkopf als Schaltfläche: sortiert die Liste, der zweite Klick dreht die Richtung (#681) */
 .sort-head { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 4px; }
 .sort-head.num { justify-content: flex-end; }
@@ -2457,15 +2459,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 /* 4px nach der Spalte: Der Text der Zeilen beginnt wie „alle markieren“ darüber 28px hinter der Kante des Kästchens (18 + 10) */
 .card:has(.tx-check) .tx-wrap .tx-cols { padding-left: 4px; }
 .card:has(.tx-check) .table-row.head.tx-cols { padding-left: calc(var(--card-pad) + var(--check-spalte) + 4px); }
-@media (min-width: 761px) {
-  .card:has(.tx-check) .tx-cols { grid-template-columns: 84px minmax(0, 1fr) 112px 112px; }
-}
-/* Das Kästchen „alle markieren“ ohne den Rand des Browsers: an der Innenkante wie die Kästchen der Zeilen darunter */
-.tx-confirm-bar > .checkbox input { margin-inline: 0; }
 .tx-confirm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px var(--card-pad) 8px; }
 .tx-fortschritt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; padding: 4px var(--card-pad) 8px; }
-/* Im Filter „Offen“ steht „Nächsten offenen“ allein, weiter rechts */
-.tx-fortschritt > .btn { margin-left: auto; }
 /* Die gewählte Zeile (Detailansicht rechts) ist getönt und trägt eine Kontur rundum in der Akzentfarbe, nach innen versetzt: Kein
    Balken an einer Seite, und die Tönung allein wäre mit etwa 1,1 : 1 kein Merkmal (WCAG 1.4.11); die Kontur erreicht 3 : 1
    (theme-kontrast.test.ts). 1 px statt der 2 px des Fokusrings, damit eine Zeile mit Tastaturfokus woanders nicht gleich aussieht;
@@ -2476,10 +2471,6 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .match-card { border: 1px solid var(--accent); background: var(--accent-tint); border-radius: calc(var(--card-radius) * 5 / 6); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--accent-ink); }
 .reasons li { display: flex; align-items: center; gap: 8px; }
-@media (max-width: 760px) {
-  .tx-cols { grid-template-columns: minmax(0, 1fr) 110px; }
-  .tx-cols > :nth-child(1), .tx-cols > :nth-child(4) { display: none; }
-}
 
 /* Speichern der Zeilenwerte aus dem Übermittlungsprotokoll, der Stand daneben */
 .zeilenwerte-aktion { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }

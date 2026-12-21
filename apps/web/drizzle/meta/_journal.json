@@ -3869,8 +3869,15 @@
     {
       "idx": 552,
       "version": "7",
-      "when": 1797877637986,
-      "tag": "0552_festschreiben_unbezahlt",
+      "when": 1797880529511,
+      "tag": "0552_bank_auto_allocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 553,
+      "version": "7",
+      "when": 1797880530511,
+      "tag": "0553_festschreiben_unbezahlt",
       "breakpoints": true
     }
   ]
