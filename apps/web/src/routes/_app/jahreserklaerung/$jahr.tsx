@@ -22,6 +22,10 @@ export const Route = createFileRoute("/_app/jahreserklaerung/$jahr")({
     return getAnnualReturns({ data: year });
   },
   head: ({ loaderData }) => ({ meta: [{ title: tabTitel(`Jahreserklärung ${loaderData?.year ?? ""}`) }], links: [{ rel: "stylesheet", href: styles }] }),
+  // betrieb: Die Wahl „Anlage EÜR für“ mit eingeschalteten Betrieben (#484): ein Betrieb oder „gesamt“
+  validateSearch: (search: Record<string, unknown>): { betrieb?: string } => ({
+    ...(typeof search.betrieb === "string" && /^([0-9a-f-]{36}|gesamt)$/i.test(search.betrieb) ? { betrieb: search.betrieb } : {}),
+  }),
   component: AnnualPage,
   // Jedes Jahr fängt neu an: Eingaben und Aufgeklapptes gehören zu seinem Stand
   remountDeps: ({ params }) => params.jahr,
@@ -29,6 +33,7 @@ export const Route = createFileRoute("/_app/jahreserklaerung/$jahr")({
 
 function AnnualPage() {
   const data = Route.useLoaderData();
+  const { betrieb } = Route.useSearch();
   const navigate = useNavigate();
   const zurueck = jahrSchritt(data.year, -1, IM_KALENDERJAHR);
   const vor = jahrSchritt(data.year, 1, IM_KALENDERJAHR);
@@ -72,7 +77,9 @@ function AnnualPage() {
 
       <div className="stack">
         <UstSection data={data} />
-        {data.gewinnermittlung !== "bilanz" && <EuerSection data={data} />}
+        {data.gewinnermittlung !== "bilanz" && (
+          <EuerSection data={data} gewaehlt={betrieb} onWahl={(wahl) => void navigate({ to: ".", search: { betrieb: wahl }, resetScroll: false })} />
+        )}
         {data.est && <EstSection year={data.year} est={data.est} laufend={data.laufend} />}
         {data.gbr && <GbrSection report={data.gbr} vermerkt={data.euer.submitted !== null} />}
         {data.gbrGewerbesteuer && <GbrGewerbesteuer key={data.year} data={data} daten={data.gbrGewerbesteuer} />}

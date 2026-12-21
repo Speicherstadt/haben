@@ -58,7 +58,11 @@ const data = (betriebe: object[]) =>
 describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
   it("zeigt den Schalter und beginnt beim ersten Betrieb ohne Abgabe", () => {
     const html = renderToStaticMarkup(
-      createElement(EuerSection, { data: data([betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), betrieb("b", "Photovoltaik", null)]) }),
+      createElement(EuerSection, {
+        data: data([betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), betrieb("b", "Photovoltaik", null)]),
+        gewaehlt: undefined,
+        onWahl: () => {},
+      }),
     );
     expect(html).toContain("Anlage EÜR für");
     expect(html).toContain("Anlage EÜR Photovoltaik");
@@ -66,11 +70,23 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     expect(html).toContain("Abgabe Photovoltaik");
   });
 
+  it("zeigt den Betrieb aus der Adresse, nicht den ersten offenen; ein unbekannter fällt auf den Anfang zurück", () => {
+    const betriebe = [betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), betrieb("b", "Photovoltaik", null)];
+    const mit = (gewaehlt: string) => renderToStaticMarkup(createElement(EuerSection, { data: data(betriebe), gewaehlt, onWahl: () => {} }));
+    expect(mit("a")).toContain("Anlage EÜR Beratung");
+    expect(mit("gesamt")).toContain("Anlage EÜR Gesamt");
+    expect(mit("c")).toContain("Anlage EÜR Photovoltaik");
+  });
+
   it("beginnt bei Gesamt, wenn alle Betriebe abgegeben sind, und bietet dort keine Abgabe an", () => {
     const sent = { createdAt: "2026-03-01T10:00:00Z" };
-    const html = renderToStaticMarkup(createElement(EuerSection, { data: data([betrieb("a", "Beratung", sent), betrieb("b", "Photovoltaik", sent)]) }));
+    const html = renderToStaticMarkup(
+      createElement(EuerSection, { data: data([betrieb("a", "Beratung", sent), betrieb("b", "Photovoltaik", sent)]), gewaehlt: undefined, onWahl: () => {} }),
+    );
     expect(html).toContain("Anlage EÜR Gesamt");
-    expect(html).toContain("Die Anlage EÜR geht je Betrieb raus");
+    expect(html).toContain("Die Anlage EÜR gibst du je Betrieb ab");
+    // Region und Überschrift heißen gleich
+    expect(html).toContain('aria-label="Anlage EÜR Gesamt"');
     expect(html).not.toContain("Abgabe ");
   });
 
@@ -97,9 +113,10 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
   // Selbstprüfung 3-5, Befund 4: Im Verlauf stehen die Übermittlungen der Betriebe als gleiche Zeilen „Anlage EÜR“ untereinander; welcher Betrieb
   // gemeint ist, sieht man nicht
   it("Review 3-5: nennt im Verlauf den Betrieb einer Anlage EÜR", () => {
-    const eintrag = (id: string, betriebId: string) => ({
+    const eintrag = (id: string, betriebId: string, betriebName: string) => ({
       id,
       betriebId,
+      betriebName,
       form: "euer",
       kind: "send",
       ok: true,
@@ -112,10 +129,36 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     });
     const d = {
       ...data([betrieb("a", "Beratung", null), betrieb("b", "Photovoltaik", null)]),
-      history: [eintrag("1", "a"), eintrag("2", "b")],
+      history: [eintrag("1", "a", "Beratung"), eintrag("2", "b", "Photovoltaik")],
     } as unknown as Data;
     const html = renderToStaticMarkup(createElement(History, { data: d }));
     expect(html).toContain("Beratung");
     expect(html).toContain("Photovoltaik");
+  });
+
+  // Design-Prüfung 3-5, P2-6: Den Namen liefert der Server mit der Abgabe, auch wenn die Betriebe danach ausgeschaltet sind
+  it("Design 3-5: nennt im Verlauf den Betrieb auch ohne eingeschaltete Betriebe", () => {
+    const ohne = data([]);
+    const d = {
+      ...ohne,
+      euer: { ...ohne.euer, betriebe: null },
+      history: [
+        {
+          id: "1",
+          betriebId: "a",
+          betriebName: "Beratung",
+          form: "euer",
+          kind: "send",
+          ok: true,
+          code: 0,
+          message: "",
+          correctsId: null,
+          transferTicket: null,
+          hasPdf: false,
+          createdAt: "2026-03-01T10:00:00Z",
+        },
+      ],
+    } as unknown as Data;
+    expect(renderToStaticMarkup(createElement(History, { data: d }))).toContain("Beratung");
   });
 });

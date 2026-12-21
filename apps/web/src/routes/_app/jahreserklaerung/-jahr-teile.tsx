@@ -55,9 +55,10 @@ export function ArbeitszimmerAufstellungLink({ year, vorhanden }: { year: number
   );
 }
 
-export function EuerSection({ data }: { data: Data }) {
+/** `gewaehlt` und `onWahl`: der Betrieb der Auswahl „Anlage EÜR für“, der in der Adresse steht (Suchparameter `betrieb`); nur mit Betrieben */
+export function EuerSection({ data, gewaehlt, onWahl }: { data: Data; gewaehlt: string | undefined; onWahl: (betrieb: string) => void }) {
   const { betriebe } = data.euer;
-  return betriebe ? <EuerJeBetrieb data={data} betriebe={betriebe} /> : <EuerKarte data={data} />;
+  return betriebe ? <EuerJeBetrieb data={data} betriebe={betriebe} gewaehlt={gewaehlt} onWahl={onWahl} /> : <EuerKarte data={data} />;
 }
 
 /**
@@ -77,6 +78,7 @@ function EuerKarte({
   gesamt?: boolean;
 }) {
   const { euer } = data;
+  const bezeichnung = betrieb ? `Anlage EÜR ${betrieb.name}` : gesamt ? "Anlage EÜR Gesamt" : "Anlage EÜR";
   // Fehlt nur die AfA des Jahres, lässt sie sich hier buchen (#2884); die Anlage EÜR gibt es nie in GmbH und UG, Privatnutzung also immer
   const afa = useAfaBuchen(euer.afaBuchen ?? { jahr: data.year, anlagen: 0, summe: 0, fahrzeuge: [], buchbar: false }, { person: true, zuDenAnlagen: true });
   const afaKnopf = euer.afaBuchen?.buchbar ? (
@@ -87,8 +89,8 @@ function EuerKarte({
   return (
     <TaxReturnCard
       id="euer"
-      name={betrieb ? `Anlage EÜR ${betrieb.name}` : "Anlage EÜR"}
-      title={betrieb ? `Anlage EÜR ${betrieb.name}` : gesamt ? "Anlage EÜR Gesamt" : "Anlage EÜR"}
+      name={bezeichnung}
+      title={bezeichnung}
       state={gesamt ? null : filingState(euer)}
       issues={cardIssues(euer.issues, { "afa-buchen": afaKnopf })}
       result={jahresergebnisFakt("euer", euer.submitted?.amount ?? euer.gewinn)}
@@ -152,7 +154,7 @@ function EuerKarte({
       submission={
         gesamt ? (
           <p className="small muted">
-            Die Anlage EÜR geht je Betrieb raus. Gesamt zeigt die Summe aller Betriebe; übermittelt oder vermerkt wird beim Betrieb.
+            Die Anlage EÜR gibst du je Betrieb ab. Gesamt zeigt die Summe aller Betriebe; übermitteln oder vermerken kannst du beim Betrieb.
           </p>
         ) : (
           <SubmitPanel form="euer" data={data} betrieb={betrieb} sperrgrund={sperrgrund(euer.issues)} sent={Boolean(euer.sent)} submitted={euer.submitted} />
@@ -162,32 +164,51 @@ function EuerKarte({
   );
 }
 
-/** Mit eingeschalteten Betrieben: der Schalter „Anlage EÜR für“ wählt einen Betrieb oder Gesamt, die Karte zeigt dessen Stand */
-function EuerJeBetrieb({ data, betriebe }: { data: Data; betriebe: NonNullable<Data["euer"]["betriebe"]> }) {
+/**
+ * Mit eingeschalteten Betrieben: der Schalter „Anlage EÜR für“ wählt einen Betrieb oder Gesamt, die Karte zeigt dessen Stand. Die Wahl
+ * steht in der Adresse (DESIGN.md, Filter in der Adresse); ohne sie gilt der erste Betrieb ohne Abgabe, den die Seite beim Laden
+ * festhält, damit sie nach einer Abgabe nicht von selbst zum nächsten springt.
+ */
+function EuerJeBetrieb({
+  data,
+  betriebe,
+  gewaehlt: gewaehltInAdresse,
+  onWahl,
+}: {
+  data: Data;
+  betriebe: NonNullable<Data["euer"]["betriebe"]>;
+  gewaehlt: string | undefined;
+  onWahl: (betrieb: string) => void;
+}) {
   const GESAMT = "gesamt";
-  // Zuerst der erste Betrieb ohne Abgabe, sonst Gesamt
-  const [gewaehlt, setGewaehlt] = useState(() => betriebe.find((b) => !b.sent && !b.submitted)?.betrieb.id ?? GESAMT);
+  const [anfang] = useState(() => betriebe.find((b) => !b.sent && !b.submitted)?.betrieb.id ?? GESAMT);
+  // Eine Adresse mit unbekanntem Betrieb (gelöschte Lesezeichen, anderes Jahr) fällt auf den Anfang zurück
+  const inAdresse = gewaehltInAdresse === GESAMT || betriebe.some((b) => b.betrieb.id === gewaehltInAdresse) ? gewaehltInAdresse : undefined;
+  const gewaehlt = inAdresse ?? anfang;
   const eintrag = betriebe.find((b) => b.betrieb.id === gewaehlt);
   const zeilen = data.euerBetriebe?.find((b) => b.id === gewaehlt)?.euerRows;
   return (
-    <div className="stack">
-      <Field label="Anlage EÜR für">
-        {(control) => (
-          <Select
-            {...control}
-            value={gewaehlt}
-            onChange={setGewaehlt}
-            options={[
-              ...betriebe.map((b) => ({
-                value: b.betrieb.id,
-                label: b.betrieb.name,
-                description: filingState(b).done ? "Abgegeben" : "Offen",
-              })),
-              { value: GESAMT, label: "Gesamt", description: "Summe aller Betriebe, ohne Abgabe" },
-            ]}
-          />
-        )}
-      </Field>
+    // Der Schalter gehört zur Karte darunter: enger Abstand, halbe Breite wie die Paare im Formular
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="form-row cols-2">
+        <Field label="Anlage EÜR für">
+          {(control) => (
+            <Select
+              {...control}
+              value={gewaehlt}
+              onChange={onWahl}
+              options={[
+                ...betriebe.map((b) => ({
+                  value: b.betrieb.id,
+                  label: b.betrieb.name,
+                  description: filingState(b).done ? "Abgegeben" : "Offen",
+                })),
+                { value: GESAMT, label: "Gesamt", description: "Summe aller Betriebe, ohne Abgabe" },
+              ]}
+            />
+          )}
+        </Field>
+      </div>
       {eintrag && zeilen ? (
         <EuerKarte
           key={eintrag.betrieb.id}
@@ -203,8 +224,6 @@ function EuerJeBetrieb({ data, betriebe }: { data: Data; betriebe: NonNullable<D
 }
 
 export function History({ data }: { data: Data }) {
-  // Je Betrieb steht eine eigene Anlage EÜR im Verlauf: der Name sagt, welche
-  const betriebName = (id: string | null) => data.euer.betriebe?.find((b) => b.betrieb.id === id)?.betrieb.name;
   return (
     <section className="card jump-target" id="verlauf" aria-labelledby="history-heading">
       <h2 id="history-heading">Verlauf {data.year}</h2>
@@ -216,7 +235,8 @@ export function History({ data }: { data: Data }) {
         <HistoryList
           entries={data.history.map((entry) => ({
             id: entry.id,
-            title: [FORM_LABEL[entry.form], entry.form === "euer" ? betriebName(entry.betriebId) : undefined].filter(Boolean).join(" · "),
+            // Je Betrieb steht eine eigene Anlage EÜR im Verlauf: der Name sagt, welche, auch wenn die Betriebe danach ausgeschaltet sind
+            title: [FORM_LABEL[entry.form], entry.betriebName].filter(Boolean).join(" · "),
             facts: [`${ELSTER_KIND_LABEL[entry.kind]}${entry.correctsId ? " (Berichtigung)" : ""}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
             error: outcomeError(entry),
             protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,

@@ -35,6 +35,8 @@ const html = (buchbar: boolean) =>
         year: 2025,
         euer: { issues: [fehler], afaBuchen: { jahr: 2025, anlagen: 1, summe: 600_000, fahrzeuge: [], buchbar }, erklaert: [], submitted: null, anlagen: [] },
       } as unknown as Data,
+      gewaehlt: undefined,
+      onWahl: () => {},
     }),
   );
 
