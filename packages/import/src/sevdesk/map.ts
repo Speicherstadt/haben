@@ -353,7 +353,8 @@ export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMap
       rate: lexToBasisPoints(sevNumber(p.taxRate)),
     };
   });
-  const tip = tipCategory(categories, cents(v.tip), gross);
+  // Trinkgeld auf Ausgabebelegen trägt keine USt; auf Einnahmebelegen an den Unternehmer ist es steuerpflichtiges Entgelt (UStAE 10.1 Abs. 5)
+  const tip = income ? null : tipCategory(categories, cents(v.tip), gross);
   if (tip) categories.push(tip);
   const taxes = taxesFromPositions(
     categories.map((c) => ({ rate: c.rate, net: c.net, tax: c.tax })),

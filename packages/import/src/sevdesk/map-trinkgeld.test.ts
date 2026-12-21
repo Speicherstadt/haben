@@ -96,4 +96,12 @@ describe("mapSevVoucher: Trinkgeld", () => {
     expect(voucher.categories).toHaveLength(1);
     expect(voucher.taxes).toEqual([{ rate: 1900, net: 10_000, tax: 1_900 }]);
   });
+
+  it("erzeugt bei einem Einnahmebeleg (creditDebit D) keine steuerfreie 0-%-Trinkgeld-Zeile (UStAE 10.1 Abs. 5)", () => {
+    const { voucher } = mapSevVoucher(kopf({ creditDebit: "D", sumNet: "100.00", sumTax: "19.00", sumGross: "124.00", tip: "5" }), [
+      position(1, "erloes", "19", "100", "19"),
+    ]);
+    expect(voucher.categories).toHaveLength(1);
+    expect(voucher.taxes.find((t) => t.rate === 0)).toBeUndefined();
+  });
 });
