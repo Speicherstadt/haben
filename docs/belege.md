@@ -116,7 +116,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 1. **Neuer Dauerbeleg** öffnen.
 2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, unter **Umsatzsteuer im Dokument** wählen, was das Dokument zur Steuer sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
 3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), den **Ankertag**, optional **Vertragsbeginn (gilt ab)**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
-4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
+4. Unter **Positionen** je Position **Kategorie**, **Steuersatz**, Betrag und optional eine **Beschreibung** (bis 200 Zeichen) eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
 5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
 6. **Dauerbeleg anlegen**.
 
@@ -132,11 +132,13 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 
 Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Jeder Steuersatz ist je Kategorie einmal möglich. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz. **Position hinzufügen** übernimmt die Kategorie der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
 
+Eine **Beschreibung** ist optional und steht am Termin-Beleg an der Position; wie die [Jahresaufstellung für den Steuerberater](pauschalen.md#jahresaufstellung-für-den-steuerberater) sie verwendet, steht dort. Die Beschreibung gilt für künftig erzeugte Termin-Belege; eine nachträglich am Dauerbeleg eingetragene Beschreibung tragen schon erzeugte Termin-Belege nicht an der Position, sie stehen unter dem Namen des Dauerbelegs, bis du sie im [Beleg](#beträge) änderst.
+
 Mit [**⋯ › Privatanteil nach Fläche**](#nach-fläche) legst du unter der Position eine Entnahme an oder ersetzt ihren bisherigen Privatanteil. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
 
 ### Platzhalter
 
-In **Vertrags- oder Kundennummer** und **Notiz an jedem Beleg** ersetzt Haben beim Anlegen jedes Belegs die Platzhalter `{monat}`, `{jahr}`, `{quartal}` und `{zeitraum}` aus den [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen).
+In **Vertrags- oder Kundennummer**, **Beschreibung der Positionen** und **Notiz an jedem Beleg** ersetzt Haben beim Anlegen jedes Belegs die Platzhalter `{monat}`, `{jahr}`, `{quartal}` und `{zeitraum}` aus den [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen).
 
 - Bezug ist der Termin des Belegs: „Prämie {quartal} {jahr}“ wird beim Termin am 10.12.2026 zu „Prämie Q4 2026“, `{zeitraum}` zu „Dezember 2026“, auch bei wöchentlichen Terminen der Monat, nicht die Woche.
 - Einsetzen wie in den [Belegtexten](rechnungen-texte.md#platzhalter), mit **{ } Platzhalter** oder `{`. Das Menü zeigt den Wert zum nächsten Termin.
@@ -255,7 +257,7 @@ Lädst du eine Rechnung hoch, die du selbst ausgestellt hast, etwa das PDF aus e
 - **Vergleich:** Haben vergleicht E-Rechnung, Text im PDF und KI-Auslesung mit deinen [Firmendaten](einrichtung.md) (USt-IdNr., Steuernummer, IBAN, Name und PLZ) und mit deinen festgeschriebenen Rechnungen.
 - **Hinweis:** Spricht genug dafür, steht am Beleg „Das ist eine eigene Ausgangsrechnung, keine Ausgabe“ oder „vermutlich …“ mit den Gründen, und Haben schlägt keine Kategorie vor. Gebucht oder gelöscht wird nichts.
 
-Laufende Rechnungen aus einem anderen Programm übernimmst du unter [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem).
+Laufende Rechnungen aus einem anderen Programm übernimmst du unter [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem). Ein offener Beleg mit derselben Datei ist danach **Abgelegt** und verweist auf die Rechnung.
 
 ### Erhaltene Gutschrift
 
@@ -283,7 +285,7 @@ Bei einer „Kein Beleg?“-Vorlagegrundlage nimmt Speichern mit Beträgen den H
 
 Legst du einen [Dauerbeleg](#dauerbelege) an oder hinterlegst eine neue Datei, deren Inhalt zu einem offenen Original mit dem Hinweis „Angekündigter Abschlag“ oder „Kein Beleg?“ passt, fragt Haben vor dem Speichern: „Dieser Beleg wird Vorlagegrundlage und danach gesperrt — jetzt sichten/korrigieren?“ Mit **Abbrechen** wird nichts gespeichert; mit **Trotzdem speichern** entsteht der Dauerbeleg und das Original ist danach **In Vorlage übernommen**. Besteht schon ein Dauerbeleg mit derselben Datei oder ist das Original abgelegt, entfällt die Rückfrage.
 
-Eine echte Rechnung bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt. Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; **Abgelegt** lässt sich rückgängig machen, außer der Beleg ist als Gutschrift übernommen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
+Eine echte Rechnung bleibt „Zu prüfen“, auch wenn ihre Datei an einem Dauerbeleg hängt. Alternativ legst du ein Original unter **⋯ › Ablegen — kein Buchungsbeleg** ab; das lässt sich rückgängig machen. Termin-Belege sind nie Vorlagegrundlage, und ein solches Original lässt sich nicht löschen, solange die Vorlage besteht.
 
 Solange ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ oder „Laut KI kein Beleg“ offen ist und an keiner Vorlage mit derselben Datei hängt, steht bei [eingeblendeten](einrichtung.md#bereiche-ausblenden) Dauerbelegen im Menü **⋯ › Als Vorlage anlegen**: Haben öffnet das Formular eines Dauerbelegs, vorbelegt aus der Auslesung. Nach dem Speichern ist der Beleg **In Vorlage übernommen**.
 
@@ -321,6 +323,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
 | Bezugsnebenkosten (Fracht und Versand beim Wareneinkauf) | 3800 | 5800 |
+| Zölle und Einfuhrabgaben | 3850 | 5840 |
 | Fremdleistungen | 3100 | 5900 |
 | Verpackungsmaterial | 4710 | 6710 |
 | Ausgangsfrachten (Versand an Kunden) | 4730 | 6740 |
@@ -349,6 +352,10 @@ Die Kategorie bestimmt das Aufwandskonto.
 **Verpackungsmaterial** und **Ausgangsfrachten** gehören zu den Kosten der Warenabgabe. **Ausgangsfrachten** ist der Versand der Ware an deine Kunden, **Porto** die Post deiner Verwaltung.
 
 **Bezugsnebenkosten** sind Fracht und Versand, die du für den Einkauf von Ware zahlst, etwa die Lieferung eingekaufter Handelsware oder von Ersatzteilen zum Weiterverkauf. Fracht zu Hardware oder einem Anlagegut gehört zu dessen Anschaffungskosten. Bezugsnebenkosten zählen in der Anlage EÜR in derselben Zeile wie der **Wareneinkauf** (einschließlich der Nebenkosten), in der BWA beim Material- und Wareneinkauf. Anders als beim Wareneinkauf kann bei Fracht aus dem Ausland die Steuerschuldnerschaft nach [§ 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) gelten.
+
+**Zölle und Einfuhrabgaben** sind der Zoll aus dem Bescheid bei der Einfuhr aus einem Drittland. Er trägt keine Umsatzsteuer: Trage ihn als Betrag zu 0 % ein. Die Einfuhrumsatzsteuer desselben Bescheids buchst du getrennt mit der Kategorie [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer), denn nur sie ist Vorsteuer (Kz 62); beides in einem Beleg geht noch nicht.
+
+Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum Weiterverkauf gehört er zu den Anschaffungskosten (§ 255 Abs. 1 HGB); lass dir von der Steuerberatung bestätigen, ob du ihn so buchst. Zoll auf Hardware oder ein Anlagegut gehört zu dessen Anschaffungskosten und hat hier keine Kategorie.
 
 **Entsorgung** ist die Abholung von Müll, Bauschutt oder Altgeräten, etwa ein Container oder eine Rechnung des Wertstoffhofs (DATEV „Aufwendungen für Abraum- und Abfallbeseitigung“). Hast du schon ein [eigenes Konto](buchhaltung.md#eigene-konten) auf 4969 bzw. 6859 angelegt, meldet „Kette prüfen“ es unter [Kontenkollisionen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Solange es besteht, auch archiviert, zählt Haben alles auf dieser Nummer wie seine Elternkategorie, auch Belege mit **Entsorgung**. Zeigt noch kein Beleg, keine Bankzuordnung und keine Buchung darauf, lösche es; sonst kläre den Umgang mit deiner Steuerberatung.
 
@@ -633,7 +640,7 @@ Unter „Zu prüfen“ steht, wann der Beleg hochgeladen wurde. Ein aus einem [D
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
 
-- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg oder als Gutschrift übernommen) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
+- **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg, als Gutschrift oder als Ausgangsrechnung übernommen) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens. Der Link **Zu den Belegen** aus der [BWA](bwa.md) wählt **Offen im Zeitraum**: alle ungebuchten Belege des Zeitraums, auch ohne Belegdatum.
 - **Sortieren:** über die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status.
 
@@ -646,7 +653,7 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Zu prüfen | Bereit zur Prüfung, noch nicht gebucht. |
 | Kein Beleg? | Laut KI kein Beleg, noch nicht gebucht, weder abgelegt noch in einer Vorlage. Siehe [Anhänge, die kein Beleg sind](#anhänge-die-kein-beleg-sind). |
 | In Vorlage übernommen | Angekündigter Abschlag oder „Kein Beleg?“ (Vertrag) an einem Dauerbeleg mit derselben Datei; nicht buchbar, „Abschlag laut Schreiben“ (bei negativem Betrag „Betrag laut Schreiben“) statt Positionen, wenn ein Betrag gelesen wurde. |
-| Abgelegt | Als kein Buchungsbeleg abgelegt; nicht buchbar, rückgängig zu machen. Ein als Gutschrift übernommener Beleg ist abgelegt („als Gutschrift übernommen“) und lässt sich nicht zurücknehmen; gebucht ist die Ausgangsrechnung. |
+| Abgelegt | Als kein Buchungsbeleg abgelegt oder dieselbe Datei als Ausgangsrechnung übernommen („als Gutschrift“, „als Ausgangsrechnung“); nicht buchbar. Rückgängig zu machen, bei einer Ausgangsrechnung aus derselben Datei erst nach deren Storno. |
 | Prüfen | Die Auslesung ist fehlgeschlagen; der Grund steht am Beleg. |
 | Gebucht | Festgeschrieben, bar oder privat bezahlt (mit dem Buchen erledigt). Im Kopf der Belegseite, in der Schnellsuche und am Kontakt heißt jeder gebuchte, nicht stornierte Beleg so. |
 | Wartend | Zum Buchen freigegeben, wartet auf den USt-Umrechnungskurs des Monats. Haben versucht die Buchung, sobald der Kurs da ist ([Fremdwährung](belege-ausland.md#fremdwährung)). |

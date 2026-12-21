@@ -276,6 +276,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
 | Bezugsnebenkosten (Fracht und Versand beim Wareneinkauf) | 3800 | 5800 |
+| Zölle und Einfuhrabgaben | 3850 | 5840 |
 | Fremdleistungen | 3100 | 5900 |
 | Verpackungsmaterial | 4710 | 6710 |
 | Ausgangsfrachten (Versand an Kunden) | 4730 | 6740 |
@@ -315,7 +316,7 @@ Die Konten der Kategorien reichen nicht immer: Wer Software, Fahrzeuge oder Proj
 
 | Angabe | Bedeutung |
 | --- | --- |
-| Elternkategorie | Eine Ausgabekategorie. Das eigene Konto zählt für Umsatzsteuer, EÜR und Bilanz wie sie. Nicht zur Wahl stehen Anlagen, Hardware, Einfuhrumsatzsteuer, Wareneinkauf, Bezugsnebenkosten, Fremdleistung, Kontoführung, Kfz-Steuer und nicht abziehbare Geschenke. |
+| Elternkategorie | Eine Ausgabekategorie. Das eigene Konto zählt für Umsatzsteuer, EÜR und Bilanz wie sie. Nicht zur Wahl stehen Anlagen, Hardware, Einfuhrumsatzsteuer, Wareneinkauf, Bezugsnebenkosten, Zölle und Einfuhrabgaben, Fremdleistung, Kontoführung, Kfz-Steuer und nicht abziehbare Geschenke. |
 | Kontonummer | Genau vier Ziffern in der Aufwandsklasse des Kontenrahmens (SKR03 4000 bis 4999, SKR04 6000 bis 6999), **im selben Bereich wie das Konto der Elternkategorie**: Die Steuerberatung bekommt im DATEV-Export die eigene Nummer und legt sie nach dem Kontenrahmen aus; läge sie in einem anderen Bereich, zählte das Konto dort als andere Art Aufwand. Ein Konto mit der Elternkategorie Software im Bereich Personalaufwand lehnt Haben ab. |
 | Name | Bis 80 Zeichen; er lässt sich später ändern. |
 
@@ -343,6 +344,7 @@ Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenb
 
 Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Beide Felder stehen auch im [Anlagenformular](anlagen.md#so-gehst-du-vor) zur Verfügung. Beim Anlegen aus einem Eingangsbeleg übernimmt die Anlage die Zuordnung der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
 Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) stehen ebenfalls KOST1 und KOST2 zur Wahl.
+Bei [Pauschalen](pauschalen.md#buchung-und-storno) steht nur KOST1 zur Wahl.
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 
@@ -410,6 +412,8 @@ Am Betrieb wählst du den **Vorsteuerabzug**: wie in den Firmendaten, mit oder o
 
 Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen und in der Vorsteuervorschau des Belegs; die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug).
 
+Für den [Investitionsabzugsbetrag](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) gilt § 7g EStG je Betrieb.
+
 Schaltest du die Betriebe aus, verschwinden die Betriebe in den Einstellungen und der Bericht. Betriebe und Zuordnungen bleiben gespeichert; ein alter Link zum Bericht öffnet die Übersicht der Auswertungen.
 
 Unter **Auswertungen › Betriebe** stehen Ertrag, Aufwand und Ergebnis je Betrieb nach Buchungsdatum für ein Jahr oder einen Monat; das ist nicht der Gewinn der EÜR nach Zufluss. Getrennt davon stehen KOST1-Kennungen ohne Betrieb, wenn auf sie gebucht ist, und Buchungen ohne KOST1; diese gehören zum ersten Betrieb. Zusammen ergeben alle Zeilen das Gesamtergebnis. Von jeder Zeile gelangst du zu den Buchungen.
@@ -429,7 +433,9 @@ Für ein **Jahr** zeigt die Ansicht, wie sich die Zahlungen ans Finanzamt auf di
 - **Abschluss:** Jeder Betrieb trägt seine Zahllast des Jahres abzüglich des schon Zugeordneten.
 - **Betrieb für Buchungen ohne KOST1:** Er trägt, was die anderen Betriebe an einer Zahlung nicht tragen: die Rundung, die Abweichung der Kz 83 von der gebuchten Zahllast, Zahlungen ohne Bezug, die keine Voranmeldung genau treffen, und ohne Grundlage im Vorjahr die Sondervorauszahlung. Dazu kommen Buchungen ohne Zuordnung wie übernommene; sie stehen im Dialog seiner Zahlungen als eigene Zeile.
 
-Haben teilt beim Lesen nach dem heutigen Journal. Buchst du später im Zeitraum, teilt Haben auch frühere Zahlungen neu, auch solche, die in einem früheren EÜR-Jahr zählen. Werte, die du schon in eine Anlage EÜR übernommen hast, können sich dadurch ändern.
+Haben teilt beim Lesen nach dem heutigen Journal; buchst du später im Zeitraum, teilt es auch frühere Zahlungen neu. Das gilt nicht mehr, sobald die Anlage EÜR des Jahres übermittelt oder vermerkt ist: Die Aufteilung der Zahlungen, die darin zählen, bleibt dann, wie sie bei der Abgabe war, für alle Betriebe. Eine spätere Buchung gleicht die nächste Zahlung für denselben Zeitraum aus, die noch nicht fest ist, sonst den Abschluss.
+
+Hast du die Anlage EÜR ohne eingeschaltete Betriebe oder mit einer Version von Haben abgegeben, die die Aufteilung noch nicht festhielt, teilt Haben dieses Jahr weiter nach dem heutigen Journal; Werte, die du daraus schon übernommen hast, können sich dann ändern.
 
 Die Anleitung zur Anlage EÜR verlangt bei mehreren Betrieben eine Aufteilung „entsprechend der auf den einzelnen Betrieb entfallenden Zahlungen“, sagt aber nicht, wie diese zu bestimmen sind ([Anleitung 2026, Zeile 59](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2026)). Die Aufteilung ist daher eine Vorgabe von Haben; stimme sie mit der Steuerberatung ab. Buchungen, Voranmeldung und Export ändern sich dadurch nicht.
 

@@ -29,11 +29,22 @@ export interface UstZahlungEreignis {
   soll: Cents;
   /** Was jeder Betrieb am Konto trägt, ohne den Rückfall-Betrieb */
   ziel: ReadonlyMap<string, Cents>;
+  /** Die Anteile, wie eine abgegebene Anlage EÜR sie festhält (Betrieb zu Anteil): Sie ersetzen die Formel; ein Betrieb ohne Eintrag trägt 0 */
+  fest?: ReadonlyMap<string, Cents>;
 }
 
-/** Die feste Reihenfolge der Ereignisse eines Kontos: `createdAt`, dann `id` */
-export const nachZeit = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
-  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+/**
+ * Die feste Reihenfolge der Ereignisse eines Kontos: erst die mit festen Anteilen (sie sind schon zugeordnet), dann nach `createdAt`, dann `id`;
+ * eine Aufhebung mit ihrem Original. So gleicht ein späteres Ereignis, das noch nicht fest ist, den Unterschied aus, auch wenn es früher
+ * angelegt wurde als ein festes, und ein Original zählt nie seine eigene Aufhebung als frühere Zahlung.
+ */
+export function nachReihenfolge<T extends { createdAt: string; id: string; aufhebt: string | null; fest?: unknown }>(liste: readonly T[]): T[] {
+  const fest = new Set(liste.filter((e) => e.fest).map((e) => e.id));
+  const rang = (e: T) => Number(!fest.has(e.aufhebt ?? e.id));
+  return [...liste].sort(
+    (a, b) => rang(a) - rang(b) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
 
 /** `betrag · zaehler / nenner`, kaufmännisch gerundet */
 function bruchteil(betrag: Cents, zaehler: Cents, nenner: Cents): Cents {
@@ -47,17 +58,21 @@ export function vorjahresAnteil(vb: Cents, v: Cents, betrag: Cents): Cents {
 }
 
 /**
- * Anteile je Ereignis und Betrieb für die Ereignisse eines Kontos, in der Reihenfolge `createdAt`, `id`. Der Rückfall-Betrieb
+ * Anteile je Ereignis und Betrieb für die Ereignisse eines Kontos, in der Reihenfolge `nachReihenfolge`. Der Rückfall-Betrieb
  * steht in jedem Ergebnis; die Anteile ergeben zusammen `z`. Eine Aufhebung bekommt die negierten Anteile ihres Originals.
+ * Hat ein Ereignis feste Anteile (`fest`), gelten sie für die Betriebe statt der Formel; der Rückfall-Betrieb trägt, was zu `z` fehlt,
+ * und die späteren Ereignisse desselben Kontos zählen sie wie jeden früheren Anteil in `zugeordnet`.
  */
 export function ustZahlungAnteile(ereignisse: readonly UstZahlungEreignis[], rueckfall: string): Map<string, Map<string, Cents>> {
   const anteile = new Map<string, Map<string, Cents>>();
   const zugeordnet = new Map<string, Cents>();
-  const sortiert = [...ereignisse].sort(nachZeit);
+  const sortiert = nachReihenfolge(ereignisse);
   for (const [i, e] of sortiert.entries()) {
     const anteil = new Map<string, Cents>();
     const original = e.aufhebt ? anteile.get(e.aufhebt) : undefined;
-    if (original) {
+    if (e.fest) {
+      for (const [betrieb, betrag] of e.fest) if (betrieb !== rueckfall) anteil.set(betrieb, betrag);
+    } else if (original) {
       for (const [betrieb, betrag] of original) if (betrieb !== rueckfall) anteil.set(betrieb, -betrag);
     } else {
       const offen = e.soll - sortiert.slice(0, i).reduce((summe, vorher) => summe + vorher.z, 0);
@@ -80,7 +95,7 @@ export interface UstZeile {
 /**
  * Zeilen je Betrieb (Zeile „gezahlt“ und „erstattet“ der Anlage EÜR): ein positiver Anteil geht in `gezahlt`, ein negativer
  * als Betrag in `erstattet`, auch wenn insgesamt gezahlt wird. Eine Aufhebung steht in der Zeile ihres Originals mit
- * umgekehrtem Vorzeichen (#651). `anteile` enthält auch Originale außerhalb von `ereignisse`.
+ * umgekehrtem Vorzeichen (#651).
  */
 export function ustZeilenJeBetrieb(
   ereignisse: readonly Pick<UstZahlungEreignis, "id" | "aufhebt">[],
@@ -91,8 +106,8 @@ export function ustZeilenJeBetrieb(
     for (const [betrieb, betrag] of anteile.get(e.id) ?? []) {
       const zeile = zeilen.get(betrieb) ?? { gezahlt: 0, erstattet: 0 };
       zeilen.set(betrieb, zeile);
-      // Die Zeile bestimmt das Vorzeichen des Originals; die Aufhebung trägt das umgekehrte
-      const massgebend = e.aufhebt ? (anteile.get(e.aufhebt)?.get(betrieb) ?? 0) : betrag;
+      // Die Aufhebung trägt das umgekehrte Vorzeichen ihres Originals, auch wenn ihre Anteile fest sind
+      const massgebend = e.aufhebt ? -betrag : betrag;
       if (massgebend > 0) zeile.gezahlt += betrag;
       else if (massgebend < 0) zeile.erstattet -= betrag;
     }

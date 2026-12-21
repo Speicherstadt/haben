@@ -1,7 +1,7 @@
 ---
 title: "REST-API für Kontakte, Artikel, Rechnungsentwürfe, Angebote, Aufträge, Lieferscheine, Bankumsätze und Übersicht"
 description: >-
-  Kontakte, Artikel, Rechnungs-, Angebots- und Lieferscheinentwürfe aus eigenen Werkzeugen über die REST-API in Haben
+  Kontakte mit Lastschriftmandaten, Artikel, Rechnungs-, Angebots- und Lieferscheinentwürfe aus eigenen Werkzeugen über die REST-API in Haben
   pflegen, Auftragsbestätigungen festschreiben, Bankumsätze liefern und den Stand mit den offenen Posten lesen.
   Mit OpenAPI-Beschreibung.
 ---
@@ -18,7 +18,8 @@ Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der
 
 | Bereich | Was die API kann |
 | --- | --- |
-| Kontakte | auflisten und suchen, lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert) |
+| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert) |
+| Lastschriftmandate | [je Kunde lesen, mit Status am Stichtag, anlegen und widerrufen](#lastschriftmandate); nicht ändern oder löschen |
 | Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); bereits bezahlte Entwürfe einer freigegebenen Quelle [festschreiben und versenden](#festschreiben-und-versenden) |
 | Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur als E-Rechnung; übernommen und gebucht wird in Haben |
 | Wiederkehrende Rechnungen | [Vorlagen lesen, anlegen, ändern und löschen](#wiederkehrende-rechnungen); an jeder Rechnung steht, aus welcher Vorlage sie entstand |
@@ -32,7 +33,7 @@ Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der
 | Übersicht | [Stand auf einen Blick und offene Posten](api-uebersicht.md) lesen, für die Anzeige in eigenen Programmen |
 | Webhooks | [Ereignisse melden](webhooks.md), etwa „Rechnung bezahlt“ an n8n; eigene Webhooks anlegen, lesen und löschen |
 
-Die vollständige Beschreibung als OpenAPI 3.1 liefert Haben selbst unter `https://<deine Adresse>/api/v1/openapi.json`, ohne Token. Werkzeuge wie Swagger UI, Bruno oder Postman lesen sie ein.
+Die vollständige Beschreibung als OpenAPI 3.1 liefert Haben selbst unter `https://<deine Adresse>/api/v1/openapi.json`, ohne Token. Werkzeuge wie Swagger UI, Bruno oder Postman lesen sie ein. Ab dem ersten Release nach Version 0.19.1 hängt sie auch an jedem [GitHub-Release](https://github.com/Speicherstadt/haben/releases), als Datei `haben-openapi-X.Y.Z.json`.
 
 ## Einrichten
 
@@ -46,6 +47,8 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | --- | --- |
 | `kontakte:lesen` | `GET /kontakte`, `GET /kontakte/{id}` |
 | `kontakte:schreiben` | dazu `POST /kontakte`, `PATCH /kontakte/{id}` |
+| `mandate:lesen` | `GET /kontakte/{id}/mandate`, `GET /mandate/{id}` |
+| `mandate:schreiben` | dazu `POST /kontakte/{id}/mandate`, `POST /mandate/{id}/widerruf` |
 | `rechnungen:lesen` | `GET /rechnungen`, `GET /rechnungen/{id}`, `GET /rechnungen/{id}/pdf`, `GET /rechnungen/{id}/anhaenge`, `GET /rechnungen/wiederkehrend`, `GET /rechnungen/wiederkehrend/{id}` |
 | `rechnungen:entwuerfe` | dazu `POST /rechnungen`, `PATCH /rechnungen/{id}`, `DELETE /rechnungen/{id}`, `POST /rechnungen/{id}/anhaenge`, `DELETE /rechnungen/{id}/anhaenge/{anhangId}`, `POST /angebote/{id}/rechnung`, `POST /auftragsbestaetigungen/{id}/rechnung` |
 | `rechnungen:festschreiben` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/festschreiben` (nur Entwürfe der gewählten Quelle) |
@@ -105,7 +108,7 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung und bei ungültigen 
 | 403 | `forbidden` | Dem Token fehlt das Recht; die Meldung nennt es |
 | 404 | `not_found` | Unbekannter Pfad oder Datensatz |
 | 405 | `method_not_allowed` | Methode gibt es hier nicht; `Allow` nennt die erlaubten |
-| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot oder einer Auftragsbestätigung); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg |
+| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot oder einer Auftragsbestätigung); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg; bei Mandaten: die Referenz ist vergeben |
 | 413, 415 | `payload_too_large`, `unsupported_media_type` | Body größer als 1 MB (Beleg, Anhang: Datei größer als 20 MB) oder nicht als JSON (Beleg, Anhang: nicht als `multipart/form-data`, oder die Datei ist beim Beleg kein PDF, Bild oder E-Rechnungs-XML, beim Anhang kein PDF) |
 | 422 | `unprocessable` | Fachlich abgelehnt, etwa ein unbekannter Kontakt |
 | 429 | `rate_limited` | Zu viele Anfragen |
@@ -119,11 +122,23 @@ Die Antwort enthält die drei Felder. `paid`, `open` und `listStatus` folgen wei
 
 ## Rechnungen mit Lastschrift
 
-Mit `paymentMethod: "lastschrift"` legen `POST /rechnungen` und `PATCH /rechnungen/{id}` einen Entwurf an, den du am Fälligkeitstag per Lastschrift einziehst; Haben erzeugt dafür die Sammeldatei für deine Bank ([Lastschrift](rechnungen-zahlung.md#lastschrift)). Das Mandat gibst du in `sepaMandateId` an. Ohne Angabe nimmt Haben das einzige Mandat des Kunden, das am Fälligkeitstag der Rechnung gilt; hat der Kunde keins oder mehrere, antwortet die API mit `422` und nennt den Grund, bei mehreren auch ihre IDs. Ein genanntes Mandat muss zum Kunden der Rechnung gehören, sonst `422`.
+Mit `paymentMethod: "lastschrift"` legen `POST /rechnungen` und `PATCH /rechnungen/{id}` einen Entwurf an, den du am Fälligkeitstag per Lastschrift einziehst; Haben erzeugt dafür die Sammeldatei für deine Bank ([Lastschrift](rechnungen-zahlung.md#lastschrift)). Das Mandat gibst du in `sepaMandateId` an. Ohne Angabe nimmt Haben das einzige Mandat des Kunden, das am Fälligkeitstag der Rechnung gilt; hat der Kunde keins oder mehrere, antwortet die API mit `422` und nennt den Grund, bei mehreren auch ihre IDs. Ein genanntes Mandat muss zum Kunden der Rechnung gehören, sonst `422`. Welche Mandate ein Kunde hat und ob sie am Fälligkeitstag gelten, liest `GET /kontakte/{id}/mandate?am=JJJJ-MM-TT` ([Lastschriftmandate](#lastschriftmandate)).
 
 Wie im Editor gehen Lastschrift und Skonto nicht zusammen: Ohne `skonto` bleibt es leer, eine Stufe in `skonto` lehnt die API mit `422` ab. Wechselt bei `PATCH` der Kunde und nennst du kein Mandat, gilt wieder das einzige gültige Mandat des neuen Kunden. Mit `paymentMethod: "ueberweisung"` entfällt das Mandat.
 
 Die Antwort enthält `paymentMethod` und `sepaMandateId`.
+
+## Lastschriftmandate
+
+Mandate pflegt ein eigenes System, etwa eine Abo-Plattform oder ein CRM, mit denselben Feldern und Prüfungen wie die [Mandate am Kontakt](kontakte.md#sepa-lastschriftmandate). Die Rechte sind eigene, weil Mandate den Einzug steuern und Kontoinhaber und IBAN enthalten: `mandate:lesen` und `mandate:schreiben`.
+
+- **Lesen:** `GET /kontakte/{id}/mandate` liefert die Mandate eines Kontakts, das jüngste zuerst, `GET /mandate/{id}` eines. Mit `?am=JJJJ-MM-TT` steht unter `status` der Stand an diesem Tag, sonst heute: `valid`, bis wann es ohne weiteren Einzug gilt (`validUntil`), oder warum nicht (`reason`: `noch_nicht_gueltig`, `widerrufen`, `abgelaufen`) und seit wann, bei `noch_nicht_gueltig` ab wann es gilt (`since`).
+- **Anlegen:** `POST /kontakte/{id}/mandate` mit `reference`, `signedOn`, `scheme` (`CORE` oder `B2B`), `firstSequence`, `debtorName`, `debtorIban` und freiwillig `debtorBic`. Für ein Mandat, auf das schon vor Haben eingezogen wurde, `firstSequence: "RCUR"` und `lastCollectionBefore`. Was Haben in der Oberfläche ablehnt, lehnt die API mit `422` und dem Grund ab, etwa eine IBAN außerhalb des EWR oder einen Kontakt, der kein Kunde ist.
+- **Widerrufen:** `POST /mandate/{id}/widerruf` mit `revokedOn` und `reason`. Ab diesem Tag zieht Haben auf das Mandat nicht mehr ein, und `POST /rechnungen` wählt es nicht mehr.
+
+Ändern oder löschen lässt sich ein Mandat nicht. Wechselt ein Kunde die Bank, widerrufst du das alte und legst ein neues mit eigener Referenz an. Das unterschriebene PDF hinterlegst du in Haben; die API sagt nur mit `hasFile`, ob es da ist.
+
+Wiederholen ist sicher: Dieselbe Referenz beim selben Kontakt mit denselben Angaben liefert das vorhandene Mandat mit `200` und `angelegt: false` (neu: `201`, `angelegt: true`). Mit anderen Angaben antwortet die API mit `409` und nennt das Mandat in `existingId`; gehört die Referenz einem anderen Kontakt, kommt `409` ohne Angaben zu ihm. Derselbe Widerruf noch einmal liefert `200` mit `widerrufen: false`, ein anderer `422`.
 
 ## Bestell-, Auftrags- und Lieferscheinnummer
 
@@ -166,6 +181,15 @@ Ein Rechnungsentwurf kann eine externe Referenz tragen: `externalSource` ist die
 - **Kein Duplikat:** Schickt ein Workflow dieselbe Bestellung ein zweites Mal, legt Haben nichts an, sondern antwortet mit `200` und der vorhandenen Rechnung, unverändert. Neu angelegt heißt `201`. Das gilt auch, wenn zwei Anfragen gleichzeitig kommen.
 - **Rechnung zur Bestellung finden:** `GET /rechnungen?externalSource=etsy&externalId=3141592653`.
 - **Die Referenz gehört zum Vorgang:** Sie lässt sich nach dem Anlegen nicht ändern. Wird der Entwurf gelöscht, ist sie wieder frei. Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt wie die übrigen Felder ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Bestellung liefert dann weiter diese Rechnung. Ein Storno trägt keine Referenz.
+
+## Externe Referenz am Kontakt
+
+Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine eigene Abo-Plattform, seine Kunden in Haben wiederfindet: `externalSource` ist das System (Format wie bei Rechnungen, etwa `abo`), `externalId` die Kennung des Kunden dort (bis 100 Zeichen). Beide gibt es nur zusammen, und zusammen sind sie in der Instanz eindeutig. Die Quelle `fremdsystem` ist reserviert für übernommene Daten.
+
+- **Kein Duplikat:** `POST /kontakte` mit einer Referenz, die schon ein Kontakt trägt, legt nichts an und antwortet mit `200` und diesem Kontakt, unverändert, auch wenn er archiviert ist. Neu angelegt heißt `201`, auch bei gleichzeitigen Anfragen.
+- **Kontakt finden:** `GET /kontakte?externalSource=abo&externalId=K-4711`; einen archivierten nur mit `archived=true`.
+- **Ändern:** Anders als bei Rechnungen lässt sich die Referenz ändern: `PATCH /kontakte/{id}` mit beiden Feldern setzt oder ersetzt sie, beide `null` entfernen sie, ohne die Felder bleibt sie. Trägt ein anderer Kontakt sie schon, kommt `409` mit dessen `existingId`.
+- Die Referenz gehört zum Kontakt, nicht zu einer Version; jede [Version](kontakte.md) hält fest, welche Referenz damals galt. Die Webhooks `kontakt.angelegt` und `kontakt.geaendert` nennen wie alle Ereignisse nur den Kontakt; die Referenz liest der Empfänger mit `GET /kontakte/{id}`. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) geht sie mit.
 
 ## Beispiele
 
@@ -257,6 +281,22 @@ curl -s -X DELETE "$HABEN/rechnungen/5f3e…" -H "Authorization: Bearer $TOKEN"
 ```
 
 Ist die Rechnung schon festgeschrieben, antworten Ändern und Löschen mit `409`. Korrigiert wird dann in Haben per Storno ([Rechnungen](rechnungen.md)). Ob eine Rechnung bezahlt ist, zeigen `listStatus`, `paid` und `open` aus dem Bankabgleich.
+
+## Zahlungen einer Rechnung
+
+`GET /rechnungen/{id}` nennt unter `payments` jede Zahlung auf die Rechnung, nach Datum. Beim Rechnungsaustausch (`replacesInvoiceId`) nennt die Ersatzrechnung auch die Zahlungen auf die Rechnungen, die sie ersetzt, wie die Zahlungen in der Oberfläche. Bei einer Schlussrechnung in der Bilanz nennt jede Rechnung der Kette die Zahlungen auf alle:
+
+| Feld | Inhalt |
+| --- | --- |
+| `id` | Kennung der Zahlung; daran erkennt dein Werkzeug, welche es schon kennt |
+| `date` | Tag, an dem die Zahlung wirkt (`JJJJ-MM-TT`); bei der Bank der Buchungstag des Umsatzes, wenn die Zuordnung keinen eigenen Tag nennt |
+| `amount` | Betrag in Cent; negativ für eine Gegenzeile und eine Rücklastschrift |
+| `kind` | `bank` (Bankabgleich), `kasse` (Kassenbuch), `verrechnung` (mit einer Korrektur) oder `ausbuchung` (Skonto, Forderungsausfall, Kursdifferenz) |
+| `reverses` | bei einer Gegenzeile die `id` der aufgehobenen Zahlung, sonst `null` |
+
+Die Summe der Beträge ist `paid`. Zahlungen auf einen Abschlag stehen an der Abschlagsrechnung, nicht an der Schlussrechnung.
+
+Eine Verrechnung steht an der Rechnung und an ihrer Korrektur. Jede neue Zeile meldet der Webhook [`rechnung.zahlung`](webhooks.md) an jede Rechnung, die sie nennt.
 
 ## Ablauf für Bestellungen
 
@@ -369,9 +409,11 @@ Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. 
 
 ## Angebote
 
-`GET /angebote` listet alle Angebote, Entwürfe zuerst, dann nach Nummer absteigend; `status` (`draft` oder `final`), `contactId` und `number` grenzen die Liste ein. Mit `number` prüft etwa eine Auftragsverwaltung die Angebotsnummer an einem Auftrag. `GET /angebote/{id}` liefert das Angebot mit Positionen.
+`GET /angebote` listet alle Angebote, Entwürfe zuerst, dann nach Nummer absteigend; `status` (`draft` oder `final`), `contactId` und `number` grenzen die Liste ein. Mit `number` prüft etwa eine Auftragsverwaltung die Angebotsnummer an einem Auftrag. Eine Revision hat ihre eigene Nummer (`AN-2026-004 Rev. 2`); `number` vergleicht genau und findet mit der Nummer der ersten Fassung nur diese. `GET /angebote/{id}` liefert das Angebot mit Positionen.
 
-`listStatus` ist der Stand wie in der Angebotsliste: `entwurf`, `offen`, `abgelaufen` (nach `validUntil`), `angenommen`, `abgelehnt` oder `abgerechnet`, sobald es eine nicht stornierte Rechnung über das ganze Angebot gibt, also die Rechnung aus dem Angebot oder die Schlussrechnung (`invoiceId`, `invoiceNumber`, auch als Entwurf). Abschlagsrechnungen zählen dabei nicht: Nach einem Abschlag bleibt das Angebot `angenommen` und `invoiceId` leer. Optionale Positionen und Alternativen tragen `kind` (`optional` oder `alternative`) und zählen nicht zu `net`, `tax` und `gross`; welche davon der Kunde gewählt hat, steht in `choices` (Positionsnummern). Rabatte sind wie bei Rechnungen in den Beträgen enthalten, aber nicht einzeln ausgewiesen.
+`listStatus` ist der Stand wie in der Angebotsliste: `entwurf`, `offen`, `abgelaufen` (nach `validUntil`), `angenommen`, `abgelehnt`, `ersetzt`, sobald eine [neue Revision](angebote.md#neue-revision) festgeschrieben ist, oder `abgerechnet`, sobald es eine nicht stornierte Rechnung über das ganze Angebot gibt, also die Rechnung aus dem Angebot oder die Schlussrechnung (`invoiceId`, `invoiceNumber`, auch als Entwurf). Abschlagsrechnungen zählen dabei nicht: Nach einem Abschlag bleibt das Angebot `angenommen` und `invoiceId` leer.
+
+Optionale Positionen und Alternativen tragen `kind` (`optional` oder `alternative`) und zählen nicht zu `net`, `tax` und `gross`; welche davon der Kunde gewählt hat, steht in `choices` (Positionsnummern). Rabatte sind wie bei Rechnungen in den Beträgen enthalten, aber nicht einzeln ausgewiesen.
 
 Die Antwort des Kunden, Abschlags- und Schlussrechnungen bleiben ein Klick in [Angebote](angebote.md); die Rechnung über alles legt auch die API an ([Rechnung aus einem Angebot](#rechnung-aus-einem-angebot)). `url` führt zur Seite des Angebots.
 
@@ -395,7 +437,7 @@ Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst
 - `deliveryAddress`: die [Lieferanschrift](rechnungen.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die des Angebots.
 - `externalSource` und `externalId`: wie bei `POST /rechnungen`. Gibt es die Referenz schon, kommt diese Rechnung mit `200` unverändert zurück.
 
-Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, gibt es zu einer seiner Auftragsbestätigungen schon eine Rechnung oder hat es festgeschriebene Abschlagsrechnungen, antwortet Haben mit `409`; die Schlussrechnung legst du dann in Haben an. Passen Auswahl, Zusatzzeilen oder `lineDetails` nicht, kommt `422` mit dem Feld in `issues`.
+Ist das Angebot Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, gibt es zu einer seiner Auftragsbestätigungen schon eine Rechnung oder hat es festgeschriebene Abschlagsrechnungen, antwortet Haben mit `409`; die Schlussrechnung legst du dann in Haben an. Passen Auswahl, Zusatzzeilen oder `lineDetails` nicht, kommt `422` mit dem Feld in `issues`.
 
 Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jeder Entwurf aus der API: in Haben, ein bereits bezahlter mit externer Referenz auch über [Festschreiben und versenden](#festschreiben-und-versenden).
 
@@ -558,7 +600,7 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 | `wartend` | freigegeben, wartet auf den [Kurs](belege-ausland.md#fremdwährung); nicht festgeschrieben, änderbar | `false`, `null` |
 | `gebucht` | festgeschrieben | `true`, Zeitpunkt |
 
-Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`, oder `gutschrift` für eine als Ausgangsrechnung übernommene Gutschrift) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
+Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`, `gutschrift` oder `ausgangsrechnung`, wenn dieselbe Datei als Gutschrift oder eigene Rechnung übernommen ist) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
 
 Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
 
@@ -663,6 +705,7 @@ Die Antwort (`201`):
     - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
     - `uebersicht:lesen` liest nur, was die [Übersicht](api-uebersicht.md) nennt, keine PDFs und keine einzelnen Bankumsätze.
+    - Die Mandate eines Kunden mit Kontoinhaber und IBAN liest nur `mandate:lesen` oder `mandate:schreiben`; das PDF einer Rechnung per Lastschrift (`rechnungen:lesen`) nennt die IBAN ihres Mandats. Kein Token ändert oder löscht ein Mandat.
 - Die API meldet sich nur mit dem Token an, nie mit dem Sitzungscookie. Eine fremde Webseite, die du im selben Browser öffnest, kann sie deshalb nicht in deinem Namen aufrufen.
 - Ein Token ist so viel wert wie seine Rechte. Halte es in den Zugangsdaten deines Werkzeugs, nicht im Klartext in Skripten oder Workflows, und erreichst du Haben aus dem Internet, dann nur über HTTPS.
 - Im SSO-Modus hat jedes Token einen verantwortlichen Inhaber; verliert er die Inhaberrolle, deaktiviert Haben seine Tokens, siehe [Tokens nach Gruppenentzug](installation-sso.md#tokens-nach-gruppenentzug).

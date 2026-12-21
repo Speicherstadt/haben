@@ -22,6 +22,11 @@ const ereignis = (z: number, soll: number, zl: Map<string, number>, aufhebt: str
   soll: euro(soll),
   ziel: zl,
 });
+/** Das Ereignis mit den Anteilen, wie sie eine abgegebene Anlage EÜR festhält (Betrieb zu Euro) */
+const fest = (e: UstZahlungEreignis, anteile: Record<string, number>): UstZahlungEreignis => ({
+  ...e,
+  fest: new Map(Object.entries(anteile).map(([b, euroBetrag]) => [b, euro(euroBetrag)])),
+});
 const anteil = (m: Map<string, Map<string, number>>, id: string) => Object.fromEntries([...m.get(id)!].map(([b, c]) => [b, c / 100]));
 const zeile = (m: Map<string, { gezahlt: number; erstattet: number }>, b: string) => ({
   gezahlt: m.get(b)!.gezahlt / 100,
@@ -146,5 +151,76 @@ describe("ustZahlungAnteile", () => {
     // gleiche Zeit: die id entscheidet
     const gleich = [{ ...e[1]!, createdAt: e[0]!.createdAt }, e[0]!];
     expect(ustZahlungAnteile(gleich, "R")).toEqual(ustZahlungAnteile([...gleich].reverse(), "R"));
+  });
+
+  describe("feste Anteile einer abgegebenen Anlage EÜR (#484, Stufe 3)", () => {
+    it("F1: feste Anteile ersetzen die Formel: A 20, B 30 statt A 150, B −50; R trägt den Rest", () => {
+      const e = [fest(ereignis(100, 100, ziel(150, -50), null, "z"), { A: 20, B: 30 })];
+      expect(anteil(ustZahlungAnteile(e, "R"), "z")).toEqual({ A: 20, B: 30, R: 50 });
+    });
+
+    it("F2: das nächste Ereignis desselben Kontos gleicht aus: nach 60 mit A 10, B 10 bekommen die letzten 40 den Rest von Ziel", () => {
+      const z = ziel(150, -50);
+      const e = [fest(ereignis(60, 100, z, null, "z1"), { A: 10, B: 10 }), ereignis(40, 100, z, null, "z2")];
+      expect(anteil(ustZahlungAnteile(e, "R"), "z2")).toEqual({ A: 140, B: -60, R: -40 });
+    });
+
+    it("F3: der Abschluss gleicht aus, wenn kein weiteres Ereignis kommt: eigene Zahllast 200/100 minus fest zugeordnet 20/30", () => {
+      const vorher = ustZahlungAnteile([fest(ereignis(50, 50, ziel(0, 0), null, "z"), { A: 20, B: 30 })], "R");
+      const schon = (b: string) => vorher.get("z")!.get(b)!;
+      const abschluss = [
+        ereignis(
+          250,
+          250,
+          new Map([
+            ["A", euro(200) - schon("A")],
+            ["B", euro(100) - schon("B")],
+          ]),
+          null,
+          "abschluss",
+        ),
+      ];
+      expect(anteil(ustZahlungAnteile(abschluss, "R"), "abschluss")).toEqual({ A: 180, B: 70, R: 0 });
+    });
+
+    it("F4: die Aufhebung negiert die festen Anteile des Originals", () => {
+      const e = [fest(ereignis(100, 100, ziel(150, -50), null, "z1"), { A: 20, B: 30 }), ereignis(-100, 100, ziel(150, -50), "z1", "z2")];
+      expect(anteil(ustZahlungAnteile(e, "R"), "z2")).toEqual({ A: -20, B: -30, R: -50 });
+    });
+
+    it("F5: weicht die Summe der festen Anteile von z ab, geht der Unterschied an R; ein Betrieb ohne festen Anteil bekommt 0", () => {
+      const e = [fest(ereignis(100, 100, ziel(150, -50), null, "z"), { A: 80 })];
+      expect(anteil(ustZahlungAnteile(e, "R"), "z")).toEqual({ A: 80, R: 20 });
+      const zuviel = [fest(ereignis(100, 100, ziel(150, -50), null, "y"), { A: 80, B: 50 })];
+      expect(anteil(ustZahlungAnteile(zuviel, "R"), "y")).toEqual({ A: 80, B: 50, R: -30 });
+    });
+
+    it("F6: die Zeile einer festen Aufhebung folgt ihrem eigenen Anteil, nicht dem heutigen Anteil des Originals", () => {
+      // Das Original (nicht fest) würde A +150, B −50 teilen; die Aufhebung hält A −20, B −30 fest: B −30 hebt eine Zahlung auf, steht also in „gezahlt“
+      const original = ereignis(100, 100, ziel(150, -50), null, "z1");
+      const aufhebung = fest(ereignis(-100, 100, ziel(150, -50), "z1", "z2"), { A: -20, B: -30 });
+      const anteile = ustZahlungAnteile([original, aufhebung], "R");
+      const zeilen = ustZeilenJeBetrieb([aufhebung], anteile);
+      expect(zeile(zeilen, "A")).toEqual({ gezahlt: -20, erstattet: 0 });
+      expect(zeile(zeilen, "B")).toEqual({ gezahlt: -30, erstattet: 0 });
+    });
+
+    it("F7: feste Ereignisse eines Kontos zählen vor den nicht festen, auch bei früherem createdAt; die nicht feste gleicht aus", () => {
+      const z = ziel(150, -50);
+      const nichtFest = ereignis(40, 100, z, null, "z1");
+      const feste = fest(ereignis(60, 100, z, null, "z2"), { A: 10, B: 10 });
+      const anteile = ustZahlungAnteile([nichtFest, feste], "R");
+      expect(anteil(anteile, "z2")).toEqual({ A: 10, B: 10, R: 40 });
+      expect(anteil(anteile, "z1")).toEqual({ A: 140, B: -60, R: -40 });
+      expect(ustZahlungAnteile([feste, nichtFest], "R")).toEqual(anteile);
+    });
+
+    it("F8: eine feste Aufhebung steht nach ihrem nicht festen Original; das Original rechnet ohne die Aufhebung", () => {
+      const original = ereignis(100, 100, ziel(150, -50), null, "z1");
+      const aufhebung = fest(ereignis(-100, 0, ziel(150, -50), "z1", "z2"), { A: -20, B: -30 });
+      const anteile = ustZahlungAnteile([aufhebung, original], "R");
+      expect(anteil(anteile, "z1")).toEqual({ A: 150, B: -50, R: 0 });
+      expect(anteil(anteile, "z2")).toEqual({ A: -20, B: -30, R: -50 });
+    });
   });
 });

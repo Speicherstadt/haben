@@ -10,7 +10,7 @@ description: >-
 | --- | --- | --- |
 | Rechnung ohne Umsatzsteuer für eine Dienstleistung aus dem Ausland (Software, Cloud, Beratung) oder eine Bauleistung im Inland | **Umsatzsteuer**: **§ 13b, EU-Leistung**, **§ 13b, Drittland-Leistung** oder **§ 13b, Bauleistung im Inland** | [Reverse Charge](#reverse-charge-als-leistungsempfänger--13b) |
 | Rechnung ohne Umsatzsteuer für Ware, die aus einem anderen EU-Land zu dir kommt | **Umsatzsteuer**: **§ 1a, Erwerb aus der EU** | [Innergemeinschaftlicher Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg) |
-| Einfuhrabgabenbescheid des Zolls | Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)** | [Einfuhrumsatzsteuer](#einfuhrumsatzsteuer) |
+| Einfuhrabgabenbescheid des Zolls | Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)**; der Zoll desselben Bescheids als eigener Beleg mit **Zölle und Einfuhrabgaben** | [Einfuhrumsatzsteuer](#einfuhrumsatzsteuer) |
 | Rechnung in US-Dollar, Pfund oder einer anderen Währung | **Währung** unter **Steuer und Währung** | [Fremdwährung](#fremdwährung) |
 
 Was Haben bei § 13b, beim innergemeinschaftlichen Erwerb und bei Fremdwährung nicht abdeckt, steht unter [Grenzen](#grenzen).
@@ -137,7 +137,7 @@ Der innergemeinschaftliche Erwerb und § 13b für eine EU-Leistung setzen voraus
 Bei der Einfuhr von Waren aus dem Drittland erhebt der Zoll die Einfuhrumsatzsteuer. Sie ist als Vorsteuer abziehbar (§ 15 Abs. 1 Satz 1 Nr. 2 UStG) und steht in der Voranmeldung in Kz 62.
 
 1. Den Bescheid des Zolls (Einfuhrabgabenbescheid) als Beleg hochladen und die Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)** wählen.
-2. Nur die Steuer eintragen, als **ein Betrag zu 0 %**. Zölle und andere Abgaben auf demselben Bescheid gehören nicht in diesen Beleg, sondern zu den Kosten der Ware.
+2. Nur die Steuer eintragen, als **ein Betrag zu 0 %**. Den Zoll und andere Abgaben desselben Bescheids buchst du als eigenen Beleg mit der Kategorie **Zölle und Einfuhrabgaben** ([Kategorien](belege.md#kategorien)), nicht in diesem Beleg.
 3. Die Rechnung des Lieferanten über die Ware getrennt buchen, ohne Vorsteuer, mit der Kategorie der Ware.
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |

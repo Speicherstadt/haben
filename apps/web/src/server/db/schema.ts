@@ -1493,6 +1493,12 @@ export const contacts = pgTable(
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),
     /** Stundensatz für Leistungseinträge (#417); null = keiner hinterlegt */
     hourlyRateCents: bigint("hourly_rate_cents", { mode: "number" }).$type<Cents>(),
+    /**
+     * Referenz eines Dienstes außerhalb von Haben (#3500): Quelle und Kennung des Kontakts dort, über die REST-API gesetzt.
+     * Gehört zum Kontakt, nicht zur Version, und bleibt beim Ändern; der Stand je Version steht in contact_versions.
+     */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     version: integer("version").notNull().default(1),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1517,6 +1523,8 @@ export const contacts = pgTable(
     index("contacts_ust_id_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ustId)} gin_trgm_ops`),
     check("contacts_debitor_nr_bereich", sql`${t.debitorNr} between 10000 and 69999`),
     check("contacts_kreditor_nr_bereich", sql`${t.kreditorNr} between 70000 and 99999`),
+    check("contacts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
+    uniqueIndex("contacts_external_ref").on(t.externalSource, t.externalId),
   ],
 );
 
@@ -2218,7 +2226,18 @@ export const quotes = pgTable(
     externalSource: text("external_source"),
     externalId: text("external_id"),
     status: invoiceStatusEnum("status").notNull().default("draft"),
+    /** Nummer wie gedruckt; ab Revision 2 mit Zusatz, etwa „AN-2026-004 Rev. 2“ (quoteRevisionNumber) */
     number: text("number").unique(),
+    /**
+     * Fassung des Angebots (#1570): leer an der ersten, 2 an der ersten Revision, jede weitere eins mehr. Ohne Standardwert,
+     * damit festgeschriebene Angebote nichts eingetragen bekommen. Eine Revision zieht keinen Zähler, ihre Zählerspalten
+     * bleiben leer; sie trägt die Nummer der ersten Fassung mit Zusatz.
+     */
+    revision: smallint("revision"),
+    /** Fassung, die diese Revision ersetzt; ersetzt ist jene, sobald diese festgeschrieben ist. Je Fassung höchstens eine */
+    replacesQuoteId: uuid("replaces_quote_id")
+      .unique()
+      .references((): AnyPgColumn => quotes.id, { onDelete: "restrict" }),
     /** Kreis des Zählers: Jahr des Belegdatums, 0 = durchlaufender Zähler (counterCircle) */
     numberYear: smallint("number_year"),
     numberCounter: integer("number_counter"),
@@ -2300,6 +2319,7 @@ export const quotes = pgTable(
     check("quotes_decision_final", sql`${t.decision} is null or ${t.status} = 'final'`),
     check("quotes_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("quotes_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
+    check("quotes_revision", sql`(${t.revision} is null) = (${t.replacesQuoteId} is null) and coalesce(${t.revision} >= 2, true)`),
     index("quotes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("quotes_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
     index("quotes_texte_trgm_idx").using("gin", sql`haben_unaccent(${freitexte(t.intro, t.note)}) gin_trgm_ops`),
@@ -3280,8 +3300,9 @@ export const documents = pgTable(
     /** Grund, weshalb eine freigegebene automatische Buchung abgelehnt wurde. */
     wartendFehler: text("wartend_fehler"),
     /**
-     * Als „kein Buchungsbeleg“ abgelegt (#3298): gespeicherter Zustand „Abgelegt“, `status` bleibt `neu`. Der Grund steht
-     * in `abgelegt_grund` (fester Wert `kein_buchungsbeleg`, optional mit Freitext); Rückgängig leert beide Spalten.
+     * Abgelegt (#3298): `status` bleibt `neu`. Der Grund steht in `abgelegt_grund`: `kein_buchungsbeleg`, optional mit
+     * Freitext, oder `gutschrift` bzw. `ausgangsrechnung`, wenn dieselbe Datei als Ausgangsrechnung übernommen ist
+     * (#2584, #3543). Rückgängig leert beide Spalten.
      */
     abgelegtAm: timestamp("abgelegt_am", { withTimezone: true }),
     abgelegtGrund: text("abgelegt_grund"),
@@ -5015,6 +5036,8 @@ export type LexofficeImportProgress = {
   nachgeladen?: number;
   /** sevDesk: Vorlagen wiederkehrender Belege, in diesem Lauf als Dauerbelege übernommen */
   recurring?: number;
+  /** sevDesk: Lauf aus einer Sicherung aus der Web-Oberfläche (#3629), mit dem Zeitpunkt der Sicherung */
+  sevdeskWeb?: { erstellt: string };
   /** BuchhaltungsButler: Archivdateien mit dem DATEV-Stapel des Exports, auch wenn sie schon vorher im Archiv lagen */
   datevFileIds?: string[];
   /** Accountable: Analyse des Exports und offene Posten; nur beim Accountable-Lauf gesetzt */
@@ -5709,9 +5732,15 @@ export const iabAbzuege = pgTable(
     bestandVollstaendig: boolean("bestand_vollstaendig").notNull(),
     korrektur: bigint("korrektur", { mode: "number" }).$type<Cents>().notNull().default(0),
     geprueft: boolean("geprueft").notNull(),
+    /** Betrieb eines Einzelunternehmers (#484, § 7g Abs. 1 EStG je Betrieb); null = Rückfall-Betrieb bzw. ohne Betriebe */
+    betriebId: uuid("betrieb_id").references(() => betriebe.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("iab_abzuege_betrag", sql`${t.betrag} between 1 and 20000000`), index("iab_abzuege_jahr_idx").on(t.jahr)],
+  (t) => [
+    check("iab_abzuege_betrag", sql`${t.betrag} between 1 and 20000000`),
+    index("iab_abzuege_jahr_idx").on(t.jahr),
+    index("iab_abzuege_betrieb_idx").on(t.betriebId),
+  ],
 );
 
 export const iabZuordnungen = pgTable(
@@ -6821,5 +6850,25 @@ export const webhookBezahlt = pgTable("webhook_bezahlt", {
   invoiceId: uuid("invoice_id")
     .primaryKey()
     .references(() => invoices.id),
+  gemeldetAt: timestamp("gemeldet_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Stand der Zahlungen je Rechnung für rechnung.zahlung (#3551): Zahl der Zeilen aus Bank, Kasse, Verrechnung und
+ * Ausbuchung. Diese Tabellen nehmen nur an, eine Aufhebung ist eine Gegenzeile; ändert sich die Zahl, meldet der Abgleich.
+ */
+export const webhookRechnungZahlung = pgTable("webhook_rechnung_zahlung", {
+  invoiceId: uuid("invoice_id")
+    .primaryKey()
+    .references(() => invoices.id),
+  zeilen: integer("zeilen").notNull(),
+  gemeldetAt: timestamp("gemeldet_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Belege, die der Abgleich für beleg.bezahlt schon als bezahlt kennt (#3499), wie webhook_bezahlt für Rechnungen */
+export const webhookBelegBezahlt = pgTable("webhook_beleg_bezahlt", {
+  documentId: uuid("document_id")
+    .primaryKey()
+    .references(() => documents.id),
   gemeldetAt: timestamp("gemeldet_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -117,7 +117,36 @@ function flaechenAus(zeilen: readonly AufstellungKostenzeile[]): { flaeche: Aufs
   return [...jeFlaeche.entries()].sort(([ka, a], [kb, b]) => a.von - b.von || a.bis - b.bis || ka.localeCompare(kb)).map(([, wert]) => wert);
 }
 
-/** Jahresübersicht nach Kostenart: Gruppierung nach Bezeichnung, Reihenfolge des ersten Vorkommens */
+/**
+ * Sachliche Rangfolge der Kostenarten in der Jahresübersicht (#3622): Miete, Betriebskosten/Heizung, Gutschrift
+ * Nebenkosten (dann Nachzahlung Nebenkosten), Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser,
+ * Gutschrift Frischwasser, Abwasser, Gutschrift Abwasser), danach die übrigen alphabetisch. Innerhalb eines Rangs
+ * sortiert die Bezeichnung.
+ */
+function rangDerKostenart(buchung: string): number {
+  const text = buchung.toLowerCase();
+  const gutschrift = text.includes("gutschrift");
+  const nachzahlung = text.includes("nachzahlung");
+  if (text.includes("strom")) {
+    if (gutschrift) return 43;
+    if (nachzahlung) return 42;
+    return text.includes("abschlag") ? 40 : 41;
+  }
+  if (text.includes("wasser")) {
+    const abwasser = text.includes("abwasser");
+    if (gutschrift) return abwasser ? 53 : 51;
+    return abwasser ? 52 : 50;
+  }
+  if (text.includes("miete")) return 10;
+  if (text.includes("betriebskosten") || text.includes("heizung") || text.includes("nebenkosten")) {
+    if (gutschrift) return 30;
+    if (nachzahlung) return 31;
+    return 20;
+  }
+  return 90;
+}
+
+/** Jahresübersicht nach Kostenart: Gruppierung nach Bezeichnung, sachlich sortiert (#3622) */
 function uebersichtAus(zeilen: readonly AufstellungKostenzeile[]): { buchung: string; summe: AufstellungSummen }[] {
   const uebersicht = new Map<string, AufstellungKostenzeile[]>();
   for (const z of zeilen) {
@@ -125,7 +154,9 @@ function uebersichtAus(zeilen: readonly AufstellungKostenzeile[]): { buchung: st
     liste.push(z);
     uebersicht.set(z.bezeichnung, liste);
   }
-  return [...uebersicht.entries()].map(([buchung, desBelegs]) => ({ buchung, summe: summenVon(desBelegs) }));
+  return [...uebersicht.entries()]
+    .map(([buchung, desBelegs]) => ({ buchung, summe: summenVon(desBelegs) }))
+    .sort((a, b) => rangDerKostenart(a.buchung) - rangDerKostenart(b.buchung) || a.buchung.localeCompare(b.buchung, "de"));
 }
 
 /**

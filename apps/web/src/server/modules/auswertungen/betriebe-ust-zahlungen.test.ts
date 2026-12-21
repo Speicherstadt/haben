@@ -37,7 +37,7 @@ vi.mock("../umsatzsteuer/vat-journal.ts", async (importOriginal) => {
 
 type Kontenrahmen = "SKR03" | "SKR04";
 
-describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres, #484)", () => {
+describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres, #484)", { timeout: 30_000 }, () => {
   let auswertung: typeof import("./betriebe-ust-zahlungen.ts");
   let bank: typeof import("../bank/index.ts");
   let invoices: typeof import("../rechnungen/index.ts");

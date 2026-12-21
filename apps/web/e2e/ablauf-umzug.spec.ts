@@ -78,7 +78,7 @@ test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () =
 
 test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen", async () => {
   await go("/einstellungen?bereich=import");
-  await page.getByRole("button", { name: "Import starten" }).click();
+  await page.getByRole("link", { name: "Import starten" }).click();
   // Ohne Antwort auf die Frage nach der Public API zeigt der Umzug noch keinen Weg
   const card = page.getByRole("region", { name: "Ohne Public API: Sicherung aus der Web-Oberfläche" });
   await expect(card).toHaveCount(0);
@@ -94,7 +94,7 @@ test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen
     .setInputFiles({ name: "lexware-sicherung-teil-01.zip", mimeType: "application/zip", buffer: Buffer.from(webBackupZip()) });
   await card.getByRole("button", { name: "Hochladen und übernehmen" }).click();
   await expect(card.getByRole("status")).toContainText("Der Teil ist übernommen", { timeout: 60_000 });
-  const step2 = page.getByRole("region", { name: "Kontakte, Rechnungen und Belege abrufen" });
+  const step2 = page.getByRole("region", { name: "Stand der Übernahme" });
   await expect(step2).toContainText("Fertig am");
   // Die überfällige Ausgabe steht als offener Posten bereit
   await umzugSchritt(page, "Offene Posten übernehmen");
@@ -184,7 +184,7 @@ test("Papierkram: Startjahr und Restkontingent nach einem abgebrochenen Abruf an
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e', true)`;
-      // Den Papierkram-Abruf prüfen die Integrationstests. Hier zeigt der Dialog nur den gespeicherten Stand.
+      // Den Papierkram-Abruf prüfen die Integrationstests. Hier zeigt der Umzug nur den gespeicherten Stand.
       await tx`insert into papierkram_connection (domain, ciphertext) values ('musterfirma', decode('00', 'hex'))`;
       await tx`insert into lexoffice_imports (source, status, progress, error, finished_at)
         values ('papierkram', 'fehler', '{"phase":"belege","contacts":0,"contactsLinked":0,"listed":0,"imported":0,"skipped":0,"files":0,"failed":[],"papierkramAbruf":{"belegeAbJahr":2025,"remainingQuota":0}}',
@@ -196,7 +196,7 @@ test("Papierkram: Startjahr und Restkontingent nach einem abgebrochenen Abruf an
 
   await go("/einstellungen?bereich=import");
   await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "Papierkram (API)");
-  await page.getByRole("button", { name: "Import starten" }).click();
+  await page.getByRole("link", { name: "Import starten" }).click();
   await umzugSchritt(page, "Kontakte, Rechnungen und Belege abrufen");
   const abruf = page.getByRole("region", { name: "Kontakte, Rechnungen und Belege abrufen" });
   const startjahr = abruf.getByLabel("Belege ab Jahr (optional)");
@@ -206,11 +206,10 @@ test("Papierkram: Startjahr und Restkontingent nach einem abgebrochenen Abruf an
 
   await startjahr.fill("2026");
   await expect(startjahr).toHaveValue("2026");
+  // Neu laden bleibt im Schritt (Adresse); das getippte Jahr ist nicht gespeichert
   await page.reload();
   await warteAufHydrierung(page);
-  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "Papierkram (API)");
-  await page.getByRole("button", { name: "Import starten" }).click();
-  await umzugSchritt(page, "Kontakte, Rechnungen und Belege abrufen");
+  await expect(page).toHaveURL(/quelle=papierkram&schritt=abruf/);
   await expect(startjahr).toHaveValue("2025");
 });
 
