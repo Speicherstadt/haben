@@ -811,6 +811,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
       await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 100 where id = ${docId}`;
     });
     expect(await journalZeilen(id)).toEqual({ privat: 11_900, aufwand: 0, vorsteuer: 0 });
+    // `belege()` selbst führt den Beleg nicht: die Grenze hängt nicht erst an der Kandidatenauswahl des Blatts
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    expect((await belegeModul.belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belegeModul.belege>[1])).has(id)).toBe(false);
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     const zeilen = alleZeilen(a);
     expect(zeilen.map((z) => z.datum)).toEqual(["2025-03-10"]);

@@ -241,6 +241,8 @@ function altbestandZeilen(
     const platz = i + 1;
     const netto = belegAnteile(p.net, doc.privateShare);
     const steuer = belegAnteile(p.tax, doc.privateShare);
+    // Bei 100 % Privatanteil bucht das Journal nichts aufs Arbeitszimmerkonto: keine Aufwandszeile, keine Entnahme
+    if (netto.business === 0 && steuer.business === 0) continue;
     const gemeinsam = { documentId: doc.id, description: p.description, taxRate: p.taxRate, allocation: p.allocation ?? null };
     zeilen.push({
       ...gemeinsam,
