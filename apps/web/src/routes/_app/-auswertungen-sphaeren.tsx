@@ -49,7 +49,7 @@ export function SphaerenAnsicht({
           <div className="banner banner-info" role="note">
             <Icon name="info" />
             <span>
-              Der Saldo des Sammelpostens beträgt {formatEuro(saldo)}. Prüfe zum Jahresende, ob noch Kosten auf die Sphären zu verteilen sind.{" "}
+              Prüfe zum Jahresende, ob noch Kosten auf die Sphären zu verteilen sind. Der Saldo des Sammelpostens beträgt {formatEuro(saldo)}.{" "}
               <Link to="/auswertungen" search={{ jahr, sphaeren: "ja", gruppe: "sammelposten" }} hash="kost1-einzelbuchungen">
                 Buchungen des Sammelpostens ansehen
               </Link>
