@@ -32,6 +32,7 @@ import { lineLayout } from "./draft-line.ts";
 import { openAbschlaege } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
+import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
@@ -160,7 +161,9 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
     const { number } = numbering;
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot
     const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), company);
-    const pdf = await withCustomLayout("angebot", await loadLetterhead(), (letterhead) => buildQuotePdf({ ...doc, ...letterhead }));
+    const pdf = await withCustomLayout("angebot", await loadLetterhead(undefined, quote.letterheadProfileId), (letterhead) =>
+      buildQuotePdf({ ...doc, ...letterhead }),
+    );
     const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const now = new Date();
     await numbering.take();
@@ -174,6 +177,8 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
         seller,
         // Ab hier gilt die Kopie des Zahlungskontos im Verkäufer; ohne Verweis lässt sich das Konto löschen (#1887)
         bankverbindungId: null,
+        // Ebenso das Markenprofil (#245): Folgebelege finden es über seller.profil
+        letterheadProfileId: null,
         buyer,
         net: doc.totals.net,
         tax: doc.totals.tax,
@@ -291,6 +296,7 @@ export async function quoteToInvoice(
         contactId: locked.contactId,
         contactPersonId,
         bankverbindungId: await uebernommeneBankverbindung(tx, locked),
+        letterheadProfileId: await uebernommenesMarkenprofil(tx, locked),
         issueDate: today,
         serviceFrom: newFinal ? today : locked.serviceFrom,
         serviceTo: newFinal ? null : locked.serviceTo,
@@ -340,6 +346,7 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
   const input: QuoteDraftInput = {
     contactId: quote.contactId,
     bankverbindungId: await uebernommeneBankverbindung(db, quote),
+    letterheadProfileId: await uebernommenesMarkenprofil(db, quote),
     // Eine Kopie behält die Person, solange sie noch aktiv ist
     contactPersonId: quote.contactPersonId && (await contactPersonProblem(db, quote.contactId, quote.contactPersonId)) === null ? quote.contactPersonId : null,
     issueDate: today,

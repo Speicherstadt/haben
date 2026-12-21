@@ -60,6 +60,8 @@ interface DraftContact<S, L> {
   language: L;
   skonto: S[] | null;
   bankverbindungId?: string | null;
+  /** Markenprofil des Kunden (#245); null = Standardprofil */
+  letterheadProfileId?: string | null;
   lieferanschriften?: readonly (DeliveryAddress & { vorgabe: boolean })[];
   /** Umsatzsteuer-Vorgabe (#2512); fehlt = keine */
   taxTreatment?: KontaktSteuer["taxTreatment"];
@@ -100,7 +102,7 @@ export function lieferVorgabe(saved: DraftContact<unknown, unknown>["lieferansch
 /**
  * Neuer Entwurf für einen Kunden (Kontaktseite, #1557; Schlussrechnung) mit seinen Vorgaben wie beim Wählen im Editor
  * (chooseContact in use-invoice-editor-figures.ts): Format (mit Leitweg-ID XRechnung), Sprache, Skonto ohne Fristen über das
- * Zahlungsziel hinaus, der einzige aktive Ansprechpartner (einzigerAnsprechpartner), das bevorzugte Zahlungskonto (#1887), die Lieferanschrift aus der Vorgabe (#913), die Umsatzsteuer (kontaktSteuerFelder, #2512). null, wenn der Kontakt fehlt (archiviert, unbekannt) oder kein Kunde ist.
+ * Zahlungsziel hinaus, der einzige aktive Ansprechpartner (einzigerAnsprechpartner), das bevorzugte Zahlungskonto (#1887), das Markenprofil (#245), die Lieferanschrift aus der Vorgabe (#913), die Umsatzsteuer (kontaktSteuerFelder, #2512). null, wenn der Kontakt fehlt (archiviert, unbekannt) oder kein Kunde ist.
  */
 export function customerDraft<S extends { days: number }, L, D extends { format: InvoiceFormat; paymentTermDays: number }>(
   draft: D,
@@ -120,6 +122,7 @@ export function customerDraft<S extends { days: number }, L, D extends { format:
       skonto: S[];
       contactPersonId: string;
       bankverbindungId: string | null;
+      letterheadProfileId: string | null;
       deliveryAddress: DeliveryAddress | null;
     } & Partial<NonNullable<ReturnType<typeof kontaktSteuerFelder>>>)
   | null {
@@ -133,6 +136,8 @@ export function customerDraft<S extends { days: number }, L, D extends { format:
     skonto: (contact.skonto ?? companySkonto).filter((s) => s.days <= draft.paymentTermDays),
     contactPersonId: einzigerAnsprechpartner(persons, contact.id),
     bankverbindungId: bankverbindungen.some((b) => b.id === contact.bankverbindungId) ? contact.bankverbindungId! : null,
+    // Das Profil gibt es immer: Mit ihm gelöscht, steht am Kontakt null (#245)
+    letterheadProfileId: contact.letterheadProfileId ?? null,
     deliveryAddress: lieferVorgabe(contact.lieferanschriften),
     ...steuerNachKunde(draft, contact, kleinunternehmer),
   };

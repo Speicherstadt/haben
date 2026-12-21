@@ -16,6 +16,12 @@ export { MarkenprofilError };
 
 const profiles = schema.letterheadProfiles;
 
+/** Markenprofil aus ?profil= der Adresse, etwa für Logo und Briefpapier in den Einstellungen; ungültig oder fehlt = Standardprofil */
+export function markenprofilAusAdresse(request: Request): string | null {
+  const profil = new URL(request.url).searchParams.get("profil");
+  return z.uuid().safeParse(profil).success ? profil : null;
+}
+
 /** Mehr Marken hat kaum ein Unternehmen; die Grenze hält auch die Einstellungsdatei mit Logo und Briefpapier je Profil klein */
 export const MAX_MARKENPROFILE = 10;
 
@@ -57,6 +63,15 @@ export async function listMarkenprofile(q: Db | Tx = db): Promise<Markenprofil[]
     .from(profiles)
     .orderBy(desc(profiles.isDefault), asc(profiles.name));
   return rows.map(({ settings, ...row }) => ({ ...row, accent: designWithDefaults(settings).accent }));
+}
+
+/** Profile für den Editor von Rechnung und Angebot: Auswahl, Gestaltung des Panels und Logo; das Standardprofil zuerst */
+export async function markenprofileFuerEditor(q: Db | Tx = db) {
+  const rows = await q
+    .select({ id: profiles.id, name: profiles.name, isDefault: profiles.isDefault, settings: profiles.settings, logo: profiles.logoSha256 })
+    .from(profiles)
+    .orderBy(desc(profiles.isDefault), asc(profiles.name));
+  return rows.map(({ settings, ...row }) => ({ ...row, design: designWithDefaults(settings) }));
 }
 
 /** Was ein Beleg aus dem Profil übernimmt; null, solange es kein Profil gibt (dann gelten die Firmendaten) */

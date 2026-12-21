@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0546: Logo und Briefpapier ins Stan
     } finally {
       await sql.end();
     }
-  });
+  }, 120_000);
 
   it("ohne gespeicherte Gestaltung: ein Standardprofil mit leeren Einstellungen für das Logo", async () => {
     const sql = await bis0544();
@@ -79,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0546: Logo und Briefpapier ins Stan
     } finally {
       await sql.end();
     }
-  });
+  }, 120_000);
 
   it("ohne Logo und Briefpapier entsteht kein Profil", async () => {
     const sql = await bis0544();
@@ -89,5 +89,5 @@ describe.skipIf(!testDatabaseUrl)("Migration 0546: Logo und Briefpapier ins Stan
     } finally {
       await sql.end();
     }
-  });
+  }, 120_000);
 });

@@ -363,7 +363,12 @@ export async function finalizeDeliveryNote(actor: string, id: string, version?: 
     if (content.lines.length === 0) throw new DeliveryNoteError("Mindestens eine Position mit Menge eintragen.");
     const { number, numberYear, numberCounter } = await deliveryNoteNumber(tx, draft.issueDate, content.buyer.kundennummer);
     const document = { ...content, number };
-    const pdf = await withCustomLayout("lieferschein", await loadLetterhead(tx), (letterhead) => buildDeliveryNotePdf({ ...document, ...letterhead }), tx);
+    const pdf = await withCustomLayout(
+      "lieferschein",
+      await loadLetterhead(tx, content.seller.profil?.id),
+      (letterhead) => buildDeliveryNotePdf({ ...document, ...letterhead }),
+      tx,
+    );
     const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     await tx.insert(finals).values({
       id,

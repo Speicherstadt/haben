@@ -14,9 +14,9 @@ import { datumImBereich } from "../../../lib/jahre.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import type { DeliveryNoteLineRef } from "../../db/schema.ts";
-import { assertKnownUnit, deliveryAddressSchema, loadCompany, standardTexte, UnitError } from "../stammdaten/index.ts";
+import { assertKnownUnit, deliveryAddressSchema, loadCompany, markenprofilFuerBeleg, standardTexte, UnitError } from "../stammdaten/index.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
-import { buyerFrom, sellerFrom } from "./invoice-document.ts";
+import { buyerFrom, mitProfil, sellerFrom } from "./invoice-document.ts";
 import { deliveryNoteContent, orderReferencesOf } from "./order-documents.ts";
 
 /*
@@ -174,7 +174,8 @@ export async function freeDraftContent(q: Db | Tx, draft: Draft) {
       deliveryDate: draft.deliveryDate,
       serviceFrom: invoice?.serviceFrom ?? null,
       // Aus der Rechnung wie auf ihr, nur Name und Anschrift von heute (deliveryNoteContent)
-      seller: invoice?.seller ?? sellerFrom(await loadCompany(q)),
+      // Ohne Rechnung in der Gestaltung des Standardprofils (#245)
+      seller: invoice?.seller ?? mitProfil(sellerFrom(await loadCompany(q)), await markenprofilFuerBeleg(q, null)),
       // Beim Kunden der Rechnung ihr Käufer mit Ansprechpartner (#424), Name und Anschrift von heute (deliveryNoteContent)
       buyer: draft.contactId && invoice?.contactId === draft.contactId ? invoice.buyer : recipient.buyer,
       contactId: draft.contactId,
