@@ -101,7 +101,7 @@ describe("Konten", () => {
     }
     expect(saldoAnzeige(kr, "70001", -20_000)).toEqual({ betrag: 20_000, hinweis: "Schuld" });
     // Eine offene Rechnung auf einem Kreditor ist weder Ertrag noch Aufwand in den Kacheln
-    expect(kontenkennzahlen([saldenzeile(kr, "70001", 0, 20_000)], false)).toMatchObject({ ertraege: 0, aufwand: 0 });
+    expect(kontenkennzahlen([saldenzeile(kr, "70001", 0, 20_000)], 0)).toMatchObject({ ertraege: 0, aufwand: 0 });
   });
 
   it("rechnet Kennzahlen für die Kacheln", () => {
@@ -118,7 +118,7 @@ describe("Konten", () => {
         row("4930", 5_000, 0),
         row("8400", 0, 100_000),
       ],
-      false,
+      0,
     );
     expect(k).toEqual({ bank: 113_050, forderungen: 0, verbindlichkeiten: 5_950, umsatzsteuer: 19_000 - 950 - 10_000, ertraege: 100_000, aufwand: 5_000 });
   });
@@ -127,7 +127,7 @@ describe("Konten", () => {
     ["SKR03", "1588"],
     ["SKR04", "1433"],
   ] as const)("%s: entstandene Einfuhrumsatzsteuer (%s) mindert die Umsatzsteuer wie Vorsteuer", (kr, konto) => {
-    expect(kontenkennzahlen([saldenzeile(kr, konto, 380_00, 0)], false).umsatzsteuer).toBe(-380_00);
+    expect(kontenkennzahlen([saldenzeile(kr, konto, 380_00, 0)], 0).umsatzsteuer).toBe(-380_00);
   });
 });
 
@@ -140,11 +140,18 @@ describe.each([
   ["SKR04", { ust: "3806", vorsteuer: "1406", vorauszahlung: "3820", laufend: "3840", vorjahr: "3841", frueher: "3845" }],
 ] as const)("Kachel Umsatzsteuer: Verrechnung mit dem Finanzamt (%s)", (kr, k) => {
   const zeile = (account: string, soll: number, haben: number, vortrag = 0) => saldenzeile(kr, account, soll, haben, vortrag);
-  const kachel = (zeilen: SaldenZeile[], mitVortrag = false) => kontenkennzahlen(zeilen, mitVortrag).umsatzsteuer;
+  const kachel = (zeilen: SaldenZeile[], umgebuchteUst: number | null) => kontenkennzahlen(zeilen, umgebuchteUst).umsatzsteuer;
 
-  it.each([false, true])("zählt das laufende Jahr im Haben als Zahllast, im Soll als Erstattung (Vortrag: %s)", (mitVortrag) => {
-    expect(kachel([zeile(k.laufend, 0, 1_900_00)], mitVortrag)).toBe(1_900_00);
-    expect(kachel([zeile(k.laufend, 700_00, 0)], mitVortrag)).toBe(-700_00);
+  it("mit Vortrag zählt das laufende Jahr im Haben als Zahllast, im Soll als Erstattung", () => {
+    expect(kachel([zeile(k.laufend, 0, 1_900_00)], null)).toBe(1_900_00);
+    expect(kachel([zeile(k.laufend, 700_00, 0)], null)).toBe(-700_00);
+  });
+
+  it("ohne Vortrag zählt vom laufenden Jahr nur, was der Abschluss umgebucht hat", () => {
+    expect(kachel([zeile(k.laufend, 0, 1_900_00)], 1_900_00)).toBe(1_900_00);
+    expect(kachel([zeile(k.laufend, 700_00, 0)], -700_00)).toBe(-700_00);
+    // „1789 an 1790“ zu Jahresbeginn: Die Schuld steht im Vorjahr
+    expect(kachel([zeile(k.laufend, 150_00, 0), zeile(k.vorjahr, 0, 150_00)], 0)).toBe(0);
   });
 
   it("bleibt nach der Umbuchung im Abschluss gleich", () => {
@@ -155,27 +162,28 @@ describe.each([
       zeile(k.vorauszahlung, 800_00, 800_00),
       zeile(k.laufend, 1_750_00, 1_900_00),
     ];
-    expect(kachel(vorher)).toBe(150_00);
-    expect(kachel(nachher)).toBe(150_00);
+    expect([kachel(vorher, 0), kachel(vorher, null)]).toEqual([150_00, 150_00]);
+    expect([kachel(nachher, 150_00), kachel(nachher, null)]).toEqual([150_00, 150_00]);
   });
 
   it("ohne Vortrag zählen Zahlungen für Vorjahre nicht: ihre Schuld steht im Vorjahr", () => {
-    const laufendesJahr: string[] = [k.vorauszahlung, ACCOUNTS[kr].sondervorauszahlung, k.laufend];
-    const uebrige = ustVerrechnungskonten(kr).filter((konto) => !laufendesJahr.includes(konto));
+    const vorauszahlungen: string[] = [k.vorauszahlung, ACCOUNTS[kr].sondervorauszahlung];
+    for (const konto of vorauszahlungen) expect(kachel([zeile(konto, 150_00, 0)], 0), konto).toBe(-150_00);
+    const uebrige = ustVerrechnungskonten(kr).filter((konto) => !vorauszahlungen.includes(konto));
     expect(uebrige).toEqual(expect.arrayContaining([k.vorjahr, k.frueher]));
-    for (const konto of uebrige) expect(kachel([zeile(konto, 150_00, 0)]), konto).toBe(0);
+    for (const konto of uebrige) expect(kachel([zeile(konto, 150_00, 0)], 0), konto).toBe(0);
   });
 
   it("mit Vortrag tilgt die Zahlung für das Vorjahr die vorgetragene Schuld", () => {
     const vorgetragen = zeile(k.laufend, 0, 0, -150_00);
-    expect(kachel([vorgetragen], true)).toBe(150_00);
-    expect(kachel([vorgetragen, zeile(k.vorjahr, 150_00, 0)], true)).toBe(0);
-    expect(kachel([vorgetragen, zeile(k.frueher, 150_00, 0)], true)).toBe(0);
+    expect(kachel([vorgetragen], null)).toBe(150_00);
+    expect(kachel([vorgetragen, zeile(k.vorjahr, 150_00, 0)], null)).toBe(0);
+    expect(kachel([vorgetragen, zeile(k.frueher, 150_00, 0)], null)).toBe(0);
     // Die Kanzlei bucht den Vortrag auf das Vorjahr um: weiter dieselbe Schuld
-    expect(kachel([zeile(k.laufend, 150_00, 0, -150_00), zeile(k.vorjahr, 0, 150_00)], true)).toBe(150_00);
+    expect(kachel([zeile(k.laufend, 150_00, 0, -150_00), zeile(k.vorjahr, 0, 150_00)], null)).toBe(150_00);
   });
 
   it("mit Vortrag zählt jedes Konto der Verrechnung genau einmal", () => {
-    for (const konto of ustVerrechnungskonten(kr)) expect(kachel([zeile(konto, 0, 100_00)], true), konto).toBe(100_00);
+    for (const konto of ustVerrechnungskonten(kr)) expect(kachel([zeile(konto, 0, 100_00)], null), konto).toBe(100_00);
   });
 });

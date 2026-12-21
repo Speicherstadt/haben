@@ -2,7 +2,7 @@ import { csvDecimal, toCsv, type Cents } from "./money.ts";
 import { istBankSachkonto } from "./bank-sachkonto.ts";
 import { istPersonenkonto } from "./personenkonten.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./posting.ts";
-import { UST_LAUFENDES_JAHR, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /** Kontenklassen nach der ersten Ziffer der Kontonummer */
 export const KONTENKLASSEN: Record<Kontenrahmen, Record<string, string>> = {
@@ -90,7 +90,7 @@ export interface Kontenkennzahlen {
 
 /**
  * Konten der Kachel „Umsatzsteuer“: fällige Umsatzsteuer, Vorsteuer und die Verrechnung mit dem Finanzamt. Ohne Saldenvortrag
- * (EÜR) davon nur das laufende Jahr: Eine Zahlung für das Vorjahr (SKR03 1790) stünde sonst ohne ihre Schuld da und sähe wie
+ * (EÜR) davon nur die Vorauszahlungen: Eine Zahlung für das Vorjahr (SKR03 1790) stünde sonst ohne ihre Schuld da und sähe wie
  * eine Erstattung aus. Mit Vortrag tilgt sie die vorgetragene Schuld, auch wenn die auf „Umsatzsteuer laufendes Jahr“ steht (#2949).
  */
 function umsatzsteuerKonten(kontenrahmen: Kontenrahmen, mitVortrag: boolean): ReadonlySet<string> {
@@ -104,13 +104,17 @@ function umsatzsteuerKonten(kontenrahmen: Kontenrahmen, mitVortrag: boolean): Re
     ...Object.values(a.vorsteuerIge),
     // Entstandene Einfuhrumsatzsteuer (Kz 62) ist Vorsteuer wie die übrigen
     EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
-    ...(mitVortrag ? ustVerrechnungskonten(kontenrahmen) : [a.ustVorauszahlung, a.sondervorauszahlung, UST_LAUFENDES_JAHR[kontenrahmen]]),
+    ...(mitVortrag ? ustVerrechnungskonten(kontenrahmen) : [a.ustVorauszahlung, a.sondervorauszahlung]),
   ]);
 }
 
-/** Kennzahlen für die Kacheln über der Saldenliste; `mitVortrag`, wenn die Zeilen den Saldenvortrag der Vorjahre enthalten (Bilanz) */
-export function kontenkennzahlen(rows: SaldenZeile[], mitVortrag: boolean): Kontenkennzahlen {
-  const result: Kontenkennzahlen = { bank: 0, forderungen: 0, verbindlichkeiten: 0, umsatzsteuer: 0, ertraege: 0, aufwand: 0 };
+/**
+ * Kennzahlen für die Kacheln über der Saldenliste. `umgebuchteUst` ist in EÜR-Jahren die Zahllast, die der Abschluss auf
+ * „Umsatzsteuer laufendes Jahr“ umgebucht hat; null bei Bilanzierung, dort zählt der Saldo des Kontos samt Vortrag.
+ */
+export function kontenkennzahlen(rows: SaldenZeile[], umgebuchteUst: Cents | null): Kontenkennzahlen {
+  const mitVortrag = umgebuchteUst === null;
+  const result: Kontenkennzahlen = { bank: 0, forderungen: 0, verbindlichkeiten: 0, umsatzsteuer: umgebuchteUst ?? 0, ertraege: 0, aufwand: 0 };
   const steuer = { SKR03: umsatzsteuerKonten("SKR03", mitVortrag), SKR04: umsatzsteuerKonten("SKR04", mitVortrag) };
   for (const r of rows) {
     const a = ACCOUNTS[r.kontenrahmen];

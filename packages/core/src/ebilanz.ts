@@ -158,9 +158,10 @@ function lohnKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
 const INTEREST = "is.netIncome.regular.fin.netInterest";
 
 /**
- * Konten der Steuerzahlungen im Bankabgleich (steuerzahlung.ts), Umsatzsteuer früherer Jahre in ustVerrechnungPositionen: Zinsen
- * und Zuschläge nach ihrer Abziehbarkeit auf den Positionen der Taxonomie für steuerliche Nebenleistungen, Verspätungszuschläge
- * und Zwangsgelder bei den sonstigen beschränkt abziehbaren Aufwendungen, Erstattungszinsen § 233a AO bei den Zinserträgen
+ * Konten der Steuerzahlungen im Bankabgleich (steuerzahlung.ts): Zinsen und Zuschläge nach ihrer Abziehbarkeit auf den
+ * Positionen der Taxonomie für steuerliche Nebenleistungen, Verspätungszuschläge und Zwangsgelder bei den sonstigen beschränkt
+ * abziehbaren Aufwendungen, Erstattungszinsen § 233a AO bei den Zinserträgen. Die Umsatzsteuer früherer Jahre steht in
+ * ustVerrechnungPositionen.
  */
 function steuerzahlungKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
   const k = STEUER_KONTEN[kontenrahmen];
