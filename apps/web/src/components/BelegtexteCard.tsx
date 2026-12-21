@@ -1,4 +1,4 @@
-import { BELEGTEXT_VORLAGEN, type BelegtextSlug, type BelegtextSprache } from "@haben/dokumente";
+import { BELEGTEXT_VORLAGEN, type BelegtextSlug, type BelegtextSprache } from "@haben/dokumente/belegtexte";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
