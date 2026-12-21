@@ -206,7 +206,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     }
   }, 120_000);
 
-  it("ein Betrieb lässt sich nicht zweimal übermitteln; die Sperre gilt je Betrieb", async () => {
+  it("ein Betrieb lässt sich nicht zweimal übermitteln", async () => {
     await reset();
     await abgabe("send", ber);
     await expect(abgabe("send", ber)).rejects.toThrow(/schon übermittelt/);
@@ -521,10 +521,9 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect((await sql<{ betrieb_id: string }[]>`select betrieb_id from iab_abzuege where id = ${id}`)[0]!.betrieb_id).toBe(ber);
   }, 180_000);
   /*
-   * sicherheit-pruefen 3-5: Die Übermittlung sperrt je Betrieb (abgabeSperre), die gemeinsame Abgabe hat einen eigenen Schlüssel, und der eindeutige
-   * Index trennt null vom Betrieb. Läuft die Übermittlung eines Betriebs noch (ERiC braucht Sekunden), wenn die Betriebe ausgeschaltet werden,
-   * sieht die gemeinsame Abgabe desselben Jahres keine Abgabe je Betrieb und wartet auf keine Sperre: Das Finanzamt bekäme für ein Jahr eine
-   * gemeinsame Anlage EÜR und eine je Betrieb. Vor dem Pull Request serialisierte eine Sperre je Formular und Jahr alle Abgaben.
+   * sicherheit-pruefen 3-5: Der eindeutige Index trennt null vom Betrieb. Läuft die Übermittlung eines Betriebs noch (ERiC braucht Sekunden),
+   * wenn die Betriebe ausgeschaltet werden, sieht die gemeinsame Abgabe desselben Jahres keine Abgabe je Betrieb. Darum nehmen beide dieselbe
+   * Sperre je Formular und Jahr (abgabeSperre); sonst bekäme das Finanzamt für ein Jahr eine gemeinsame Anlage EÜR und eine je Betrieb.
    */
   async function waehrendBetriebSendet(gegenzug: () => Promise<unknown>) {
     await reset();

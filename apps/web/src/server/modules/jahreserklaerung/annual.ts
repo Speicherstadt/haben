@@ -179,11 +179,11 @@ export async function annualOverview(year: number, today: string) {
 
 /**
  * Prüft oder übermittelt eine Jahreserklärung über das ELSTER-Gateway; jeder Versuch wird mit XML und Werten gespeichert.
- * Mit eingeschalteten Betrieben geht die Anlage EÜR je Betrieb (`options.betriebId`), unter einer Sperre je Betrieb.
+ * Mit eingeschalteten Betrieben geht die Anlage EÜR je Betrieb (`options.betriebId`), unter einer Sperre je Formular und Jahr.
  */
 export function submitAnnual(actor: string, form: AnnualForm, year: number, client: ElsterClient, options: AnnualSubmitOptions): Promise<ElsterResult> {
   return uebermitteln(client, {
-    sperre: abgabeSperre(form, year, options.betriebId),
+    sperre: abgabeSperre(form, year),
     vorgang: options.kind,
     herstellerId: options.herstellerId,
     pin: options.pin,

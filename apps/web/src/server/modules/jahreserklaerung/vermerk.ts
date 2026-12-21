@@ -230,10 +230,10 @@ async function bestandPruefen(form: VermerkForm, year: number, transferTicket: s
 export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, year: number, input: JahresvermerkInput, heute = today()): Promise<Jahresvermerk> {
   const { data, gbrGewst } = await eingabePruefen(form, year, input, heute);
   const transferTicket = data.transferTicket.trim();
-  const betrieb = await abgabeBetrieb(form, year, data.betriebId);
-  const betriebId = betrieb?.id ?? null;
 
-  return underSendLock(abgabeSperre(form, year, betriebId), "send", async () => {
+  return underSendLock(abgabeSperre(form, year), "send", async () => {
+    const betrieb = await abgabeBetrieb(form, year, data.betriebId);
+    const betriebId = betrieb?.id ?? null;
     await bestandPruefen(form, year, transferTicket, gbrGewst, betrieb);
     const gewst = gbrGewst ? await gbrGewstFesthalten(year) : {};
 

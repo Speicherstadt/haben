@@ -11,9 +11,11 @@ import { AnnualError } from "./fehler.ts";
  * bleibt das Jahr gemeinsam; liegt eine je Betrieb vor, bleibt es je Betrieb, auch wenn die Betriebe danach ausgeschaltet wurden.
  */
 
-/** Sperre unter der Übermittlung und dem Vermerk: je Formular, Jahr und Betrieb, damit zwei Betriebe nicht aufeinander warten */
-export const abgabeSperre = (form: string, year: number, betriebId: string | null | undefined) =>
-  `haben.jahreserklaerung.${form}.${year}${betriebId ? `.${betriebId}` : ""}`;
+/**
+ * Sperre unter der Übermittlung und dem Vermerk: je Formular und Jahr, nicht je Betrieb. Sonst sähe eine gemeinsame Abgabe
+ * die laufende eines Betriebs nicht, und das Finanzamt bekäme beide Arten für dasselbe Jahr.
+ */
+export const abgabeSperre = (form: string, year: number) => `haben.jahreserklaerung.${form}.${year}`;
 
 /** Bedingung auf die Abgaben eines Betriebs; null: die gemeinsame Abgabe ohne Betrieb */
 export const imBetrieb = (betriebId: string | null): SQL =>
