@@ -80,14 +80,16 @@ const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): strin
  * (#3590, #3668). „Strom Grundpreis“ zählt zu Strom, „Grundpreis“ allein nicht.
  */
 const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
-  ["abwasser", "Abwasser"],
   ["wasser", "Frischwasser"],
   ["strom", "Strom"],
 ];
 
 function einzelneArt(positionen: readonly Splitzeile[]): readonly [string, string] | undefined {
   const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");
-  return texte.length > 0 ? EINZELNE_ARTEN.find(([wort]) => texte.every((text) => text.includes(wort))) : undefined;
+  if (texte.length === 0) return undefined;
+  // „Wasser/Abwasser“ und „Frischwasser und Abwasser“ sind gemeinsame Wasserposten.
+  if (texte.every((text) => text.includes("abwasser") && !text.replaceAll("abwasser", "").includes("wasser"))) return ["abwasser", "Abwasser"];
+  return EINZELNE_ARTEN.find(([wort]) => texte.every((text) => text.includes(wort)));
 }
 
 /** Die Richtung eines Abrechnungsbelegs nach seinem Saldo (#3577): negativ Gutschrift, positiv Nachzahlung, 0 keine */
