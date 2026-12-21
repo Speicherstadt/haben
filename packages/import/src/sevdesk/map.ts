@@ -329,11 +329,8 @@ export function isSevVoucherImportable(v: SevVoucher): boolean {
  * Beleg aus der Buchhaltung. creditDebit D ist eine Einnahme, C eine Ausgabe: Die OpenAPI nennt nur „credit (C) or
  * debit (D)“, echte Antworten tragen bei C Aufwandskonten, bei D Erlöse und Erstattungen (#472). Negative Summen sind
  * Gutschriften und bleiben negativ, wie beim Lexoffice-Import.
- *
- * Trinkgeld (`tip`) führt sevDesk außerhalb der Positionen und zählt es in `sumGross` mit (#3629). Es trägt keine
- * Umsatzsteuer und wird eine eigene Kategorie mit 0 % auf dem Konto der Hauptposition (größter Nettobetrag): Bei einer
- * Bewirtung bleibt es Teil der Bewirtung (R 4.10 Abs. 5 EStR, 70 % abziehbar nach § 4 Abs. 5 Satz 1 Nr. 2 EStG). Ohne diese Zeile fiele der
- * Unterschied zwischen Kopf und Positionen in den größten Steuersatz.
+ * Trinkgeld (`tip`) führt sevDesk außerhalb der Positionen in `sumGross` (#3629): Auf Ausgabebelegen als 0-%-Kategorie
+ * auf dem Konto der Hauptposition (R 4.10 Abs. 5 EStR / § 4 Abs. 5 S. 1 Nr. 2 EStG); bei Einnahmen steuerpflichtig (UStAE 10.1 Abs. 5).
  */
 export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMappedVoucher {
   const id = String(v.id);
@@ -353,11 +350,10 @@ export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMap
       rate: lexToBasisPoints(sevNumber(p.taxRate)),
     };
   });
-  // Trinkgeld auf Ausgabebelegen trägt keine USt; auf Einnahmebelegen an den Unternehmer ist es steuerpflichtiges Entgelt (UStAE 10.1 Abs. 5)
   const tip = income ? null : tipCategory(categories, cents(v.tip), gross);
   if (tip) categories.push(tip);
   const taxes = taxesFromPositions(
-    categories.map((c) => ({ rate: c.rate, net: c.net, tax: c.tax })),
+    categories.map(({ rate, net: n, tax: t }) => ({ rate, net: n, tax: t })),
     net,
     tax,
   );
