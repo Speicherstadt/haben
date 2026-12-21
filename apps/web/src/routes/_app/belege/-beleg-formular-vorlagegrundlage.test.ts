@@ -181,9 +181,9 @@ describe("Belegformular einer Vorlagegrundlage (#3386)", () => {
     mocks.aktionen = { ...aktionen, ablegenOffen: true };
     const dialog = (rechnungId: string | null, rechnungStorniert = false) =>
       render({ ...detail({}), zustand: "neu", inVorlage: false, rechnungId, rechnungStorniert } as unknown as Detail);
-    expect(dialog(null)).toContain("Rückgängig geht jederzeit.");
-    expect(dialog("rechnung-1", true)).toContain("Rückgängig geht jederzeit.");
-    expect(dialog("rechnung-1")).toContain("rückgängig geht es erst nach deren Storno.");
+    expect(dialog(null)).toContain("gezählt. Rückgängig geht jederzeit.");
+    expect(dialog("rechnung-1", true)).toContain("gezählt. Rückgängig geht jederzeit.");
+    expect(dialog("rechnung-1")).toContain("gezählt. Dieselbe Datei ist als Ausgangsrechnung gebucht; rückgängig geht es erst nach deren Storno.");
     expect(dialog("rechnung-1")).not.toContain("jederzeit");
   });
 });
