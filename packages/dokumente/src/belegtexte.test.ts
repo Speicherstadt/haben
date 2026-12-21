@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEXTS } from "./i18n.ts";
-import { BELEGTEXT_VORLAGEN, belegtextProblem } from "./belegtexte.ts";
+import { BELEGTEXT_PLATZHALTER, BELEGTEXT_VORLAGEN, belegtextBeispiel, belegtextProblem, parseBelegtextPlatzhalter } from "./belegtexte.ts";
 
 describe("Belegtext-Vorlagen", () => {
   it("führt stabile Slugs mit vollständigen DE- und EN-Standardtexten", () => {
@@ -31,6 +31,14 @@ describe("Belegtext-Vorlagen", () => {
   it("weist unvollständige oder kaputte Platzhalter zurück", () => {
     expect(belegtextProblem("{betrag} am {einzugsdatum}", "rechnung.zahlung.lastschrift")).toMatch(/\{iban\} fehlt/);
     expect(belegtextProblem("Text {kaputt", "rechnung.storno")).toBe("Ungültiger Platzhalter.");
+  });
+
+  it("formatiert Beispielwerte mit denselben Platzhalterparsern wie die Belegansicht", () => {
+    expect(BELEGTEXT_VORLAGEN.flatMap(({ platzhalter }) => platzhalter).every((name) => BELEGTEXT_PLATZHALTER[name])).toBe(true);
+    expect(parseBelegtextPlatzhalter("faellig", "2027-01-04", "en")).toBe("4 Jan 2027");
+    expect(belegtextBeispiel("Please transfer the amount by {faellig}, quoting the invoice number.", "en")).toBe(
+      "Please transfer the amount by 4 Jan 2027, quoting the invoice number.",
+    );
   });
 
   it("behält die bisherigen Sätze als Vorgabe in beiden Sprachen bei", () => {

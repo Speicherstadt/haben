@@ -1400,6 +1400,17 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 }
 /* Die Tabelle in einer ScrollBox rollt mit: Sie erbt die Werte des Rahmens nicht, sonst stünde der Schatten doppelt */
 .table-scroll > * { --rand-start: 0; --rand-ende: 0; }
+.belegtext-eintrag { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.belegtext-kopf { grid-column: 1 / -1; min-width: 0; }
+.belegtext-kopf h3 { margin: 0; }
+.belegtext-platzhalterhinweis { display: grid; gap: 4px; }
+.belegtext-platzhalterhinweis > p { margin: 0; }
+.belegtext-sprache-editor + .belegtext-sprache-editor { padding-top: 16px; border-top: 1px solid var(--line); }
+.belegtext-slug { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.belegtext-sprachen { display: grid; gap: 8px; min-width: 0; }
+.belegtext-sprache { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: baseline; gap: 12px; min-width: 0; }
+.belegtext-vorschau { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.belegtext-bearbeiten { grid-column: 2; grid-row: 2; align-self: center; white-space: nowrap; }
 .plan-cols { grid-template-columns: 60px repeat(5, minmax(100px, 1fr)) 80px; }
 .dunning-cols { grid-template-columns: 100px minmax(0, 1.4fr) 110px 120px minmax(0, 1.4fr) 170px; }
 /* Am Laptop sagt der Kopf der Spalte „Überfällig“ */

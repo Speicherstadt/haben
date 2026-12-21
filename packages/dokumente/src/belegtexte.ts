@@ -1,4 +1,74 @@
-import { SATZ_VORGABE } from "@haben/core";
+import { SATZ_VORGABE, gruppierteIban, inCents } from "@haben/core";
+import { z } from "zod";
+import { texts } from "./i18n.ts";
+
+const centValue = inCents(z.number().int()).parse;
+
+type BelegtextPlatzhalterDefinition = {
+  label: string;
+  parser: "datum" | "betrag" | "prozent" | "iban" | "zahlungsart" | "text";
+  dummy: string | number;
+};
+
+/** Parser und Rohwert für die Vorschau; dieselben Parser formatierten auch die Werte des fertigen Belegs. */
+export const BELEGTEXT_PLATZHALTER: Record<string, BelegtextPlatzhalterDefinition> = {
+  faellig: { label: "Fälligkeit", parser: "datum", dummy: "2027-01-04" },
+  gueltig: { label: "Gültig bis", parser: "datum", dummy: "2027-01-04" },
+  bezahlt_am: { label: "Zahlungsdatum", parser: "datum", dummy: "2027-01-04" },
+  bezahlt_ueber: { label: "Zahlungsart", parser: "zahlungsart", dummy: "Karte" },
+  betrag: { label: "Gesamtbetrag", parser: "betrag", dummy: 123456 },
+  einzugsdatum: { label: "Einzugsdatum", parser: "datum", dummy: "2027-01-04" },
+  iban: { label: "IBAN", parser: "iban", dummy: "DE89370400440532013000" },
+  mandatsreferenz: { label: "Mandatsreferenz", parser: "text", dummy: "M-2026-001" },
+  glaeubiger_id: { label: "Gläubiger-ID", parser: "text", dummy: "DE98ZZZ09999999999" },
+  skonto_prozent: { label: "Skonto in Prozent", parser: "prozent", dummy: 200 },
+  skonto_faellig: { label: "Skonto fällig bis", parser: "datum", dummy: "2027-01-04" },
+  skonto_betrag: { label: "Skontobetrag", parser: "betrag", dummy: 2469 },
+  zu_zahlen: { label: "Zu zahlender Betrag", parser: "betrag", dummy: 121031 },
+};
+
+/** Formatiert einen Platzhalter wie in `server/modules/rechnungen/beleg-platzhalter.ts`. */
+export function parseBelegtextPlatzhalter(name: string, value: string | number, sprache: BelegtextSprache, waehrung = "EUR"): string {
+  const definition = BELEGTEXT_PLATZHALTER[name];
+  if (!definition) return String(value);
+  const t = texts(sprache, waehrung);
+  switch (definition.parser) {
+    case "datum":
+      return t.date(String(value));
+    case "betrag":
+      return t.money(centValue(Number(value)));
+    case "prozent":
+      return t.percent(Number(value));
+    case "iban":
+      return gruppierteIban(String(value));
+    case "zahlungsart":
+      return sprache === "de"
+        ? String(value).toLowerCase() === "bar"
+          ? " bar bezahlt"
+          : ` über ${value} bezahlt`
+        : String(value).toLowerCase() === "bar"
+          ? "paid in cash"
+          : `paid via ${value}`;
+    case "text":
+      return String(value);
+  }
+}
+
+/** Setzt Platzhalter ein; unbekannte Namen bleiben wie auf dem Beleg sichtbar stehen. */
+export function fillBelegtextTemplate(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
+}
+
+/** Vorschautext mit denselben Ersetzungs- und Formatierungsfunktionen wie beim Festschreiben des Belegs. */
+export function belegtextBeispiel(template: string, sprache: BelegtextSprache): string {
+  const values = Object.fromEntries(
+    [...template.matchAll(/\{(\w+)\}/g)].flatMap(([, name]) => {
+      const definition = BELEGTEXT_PLATZHALTER[name!];
+      return definition ? [[name!, parseBelegtextPlatzhalter(name!, definition.dummy, sprache)]] : [];
+    }),
+  );
+  return fillBelegtextTemplate(template, values);
+}
 
 export const BELEGTEXT_VORLAGEN = [
   {

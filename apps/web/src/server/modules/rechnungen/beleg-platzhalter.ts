@@ -5,7 +5,9 @@ import {
   type BelegtextSprache,
   type Buyer,
   type InvoiceDocument,
+  fillBelegtextTemplate as fillTemplate,
   invoiceKindTitle,
+  parseBelegtextPlatzhalter,
   type NumberedConfirmationDocument,
   type QuoteDocument,
   texts,
@@ -20,11 +22,6 @@ import type { Company } from "../stammdaten/index.ts";
  * (#1211); der steht nur im PDF. Die Namen sind die der E-Mail-Vorlagen; neu sind {leistungszeitraum}, {iban} und
  * {bic}. Unbekannte Platzhalter bleiben stehen (fillTemplate), damit ein Tippfehler auffällt.
  */
-
-/** Ersetzt {name} durch den Wert; unbekannte Platzhalter bleiben stehen. Auch für die E-Mail-Vorlagen (invoice-mail.ts) */
-export function fillTemplate(template: string, values: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
-}
 
 type Werte = Record<keyof typeof BELEG_PLATZHALTER, string>;
 
@@ -56,8 +53,8 @@ export function rechnungsWerte(doc: InvoiceDocument): Werte {
     ...gemeinsameWerte(doc, t),
     ...(doc.factoring ? { iban: gruppierteIban(doc.factoring.iban), bic: "" } : {}),
     art: invoiceKindTitle(t, doc),
-    betrag: t.money(doc.totals.gross),
-    faellig: doc.dueDate ? t.date(doc.dueDate) : "",
+    betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
+    faellig: doc.dueDate ? parseBelegtextPlatzhalter("faellig", doc.dueDate, doc.language ?? "de", doc.currency) : "",
     gueltig: "",
   };
 }
@@ -65,7 +62,13 @@ export function rechnungsWerte(doc: InvoiceDocument): Werte {
 export function angebotsWerte(doc: QuoteDocument): Werte {
   // Betrag in der Währung des Angebots wie im PDF (#2063)
   const t = texts(doc.language, doc.currency);
-  return { ...gemeinsameWerte(doc, t), art: t.titles.angebot, betrag: t.money(doc.totals.gross), faellig: "", gueltig: t.date(doc.validUntil) };
+  return {
+    ...gemeinsameWerte(doc, t),
+    art: t.titles.angebot,
+    betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
+    faellig: "",
+    gueltig: parseBelegtextPlatzhalter("gueltig", doc.validUntil, doc.language ?? "de", doc.currency),
+  };
 }
 
 /** Einleitung und Hinweis mit aufgelösten Platzhaltern; alles andere bleibt, wie es ist */
@@ -80,7 +83,13 @@ export function mitPlatzhaltern<D extends InvoiceDocument | NumberedConfirmation
 /** Festgeschriebene Auftragsbestätigung (#1572): Werte der bestätigten Auswahl und ihrer eigenen Nummer */
 export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument): NumberedConfirmationDocument {
   const t = texts(doc.language, doc.currency);
-  return mitPlatzhaltern(doc, { ...gemeinsameWerte(doc, t), art: t.confirmation, betrag: t.money(doc.totals.gross), faellig: "", gueltig: "" });
+  return mitPlatzhaltern(doc, {
+    ...gemeinsameWerte(doc, t),
+    art: t.confirmation,
+    betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
+    faellig: "",
+    gueltig: "",
+  });
 }
 
 /** Eigene Sätze unter der Summe aus den Firmendaten (#1211); leer = Vorgabe */
@@ -125,24 +134,17 @@ export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): I
   else if (paid) {
     slug = "rechnung.zahlung.bereits_bezahlt";
     zusaetzlich = {
-      bezahlt_am: t.date(paid.paidOn),
-      bezahlt_ueber:
-        sprache === "de"
-          ? paid.paidVia.toLowerCase() === "bar"
-            ? " bar bezahlt"
-            : ` über ${paid.paidVia} bezahlt`
-          : paid.paidVia.toLowerCase() === "bar"
-            ? "paid in cash"
-            : `paid via ${paid.paidVia}`,
+      bezahlt_am: parseBelegtextPlatzhalter("bezahlt_am", paid.paidOn, sprache, doc.currency),
+      bezahlt_ueber: parseBelegtextPlatzhalter("bezahlt_ueber", paid.paidVia, sprache, doc.currency),
     };
   } else if (collectedByDirectDebit(doc)) {
     slug = "rechnung.zahlung.lastschrift";
     zusaetzlich = {
-      betrag: t.money(doc.totals.gross),
-      einzugsdatum: t.date(doc.directDebit.collectionDate),
-      iban: gruppierteIban(doc.directDebit.debtorIban),
-      mandatsreferenz: doc.directDebit.mandateReference,
-      glaeubiger_id: doc.directDebit.creditorId,
+      betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, sprache, doc.currency),
+      einzugsdatum: parseBelegtextPlatzhalter("einzugsdatum", doc.directDebit.collectionDate, sprache, doc.currency),
+      iban: parseBelegtextPlatzhalter("iban", doc.directDebit.debtorIban, sprache, doc.currency),
+      mandatsreferenz: parseBelegtextPlatzhalter("mandatsreferenz", doc.directDebit.mandateReference, sprache, doc.currency),
+      glaeubiger_id: parseBelegtextPlatzhalter("glaeubiger_id", doc.directDebit.creditorId, sprache, doc.currency),
     };
   }
   let paymentText: string | undefined;
@@ -156,10 +158,10 @@ export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): I
     const eigeneSkontoSaetze = skonto.map((stufe) =>
       eigenerBelegtext(saetze, "rechnung.zahlung.skonto", sprache, {
         ...werte,
-        skonto_prozent: t.percent(stufe.percent),
-        skonto_faellig: t.date(stufe.until),
-        skonto_betrag: t.money(stufe.amount),
-        zu_zahlen: t.money(stufe.payable),
+        skonto_prozent: parseBelegtextPlatzhalter("skonto_prozent", stufe.percent, sprache, doc.currency),
+        skonto_faellig: parseBelegtextPlatzhalter("skonto_faellig", stufe.until, sprache, doc.currency),
+        skonto_betrag: parseBelegtextPlatzhalter("skonto_betrag", stufe.amount, sprache, doc.currency),
+        zu_zahlen: parseBelegtextPlatzhalter("zu_zahlen", stufe.payable, sprache, doc.currency),
       }),
     );
     if (eigeneSkontoSaetze.some(Boolean))

@@ -141,7 +141,7 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
     const eigene = {
       ...vorgabe,
       belegtexte: {
-        "rechnung.zahlung.ueberweisung": { de: "Zahle bis {faellig}." },
+        "rechnung.zahlung.ueberweisung": { de: "Zahle bis {faellig}.", en: "Please transfer the amount by {faellig}, quoting the invoice number." },
         "rechnung.zahlung.bereits_bezahlt": { de: "Bezahlt am {bezahlt_am}{bezahlt_ueber}.", en: "{bezahlt_ueber} on {bezahlt_am}." },
         "rechnung.zahlung.lastschrift": { de: "{betrag} am {einzugsdatum} von {iban}, {mandatsreferenz}, {glaeubiger_id}." },
         "rechnung.storno": { de: "Diese Rechnung ist storniert." },
@@ -156,6 +156,9 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
     expect(paymentSentence(korrektur, texts("de"))).toBe("Diese Rechnung ist berichtigt.");
     const ohneZahlbetrag = rechnungMitPlatzhaltern(rechnung({ totals: { net: 0, tax: 0, gross: 0, taxes: [] } }), eigene);
     expect(paymentSentence(ohneZahlbetrag, texts("de"))).toBe("Es ist nichts zu zahlen.");
+    expect(paymentSentence(rechnungMitPlatzhaltern(rechnung({ dueDate: "2027-01-04", language: "en" }), eigene), texts("en"))).toBe(
+      "Please transfer the amount by 4 Jan 2027, quoting the invoice number.",
+    );
     const barBezahlt = rechnungMitPlatzhaltern(rechnung({ paidPayment: { paidOn: "2026-11-02", paidVia: "bar" } }), eigene);
     expect(paymentSentence(barBezahlt, texts("de"))).toBe("Bezahlt am 02.11.2026 bar bezahlt.");
     const karteBezahlt = rechnungMitPlatzhaltern(rechnung({ paidPayment: { paidOn: "2026-11-02", paidVia: "Karte" }, language: "en" }), eigene);

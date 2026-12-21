@@ -1,19 +1,22 @@
-import { BELEGTEXT_VORLAGEN, type BelegtextSlug, type BelegtextSprache } from "@haben/dokumente/belegtexte";
+import { BELEGTEXT_PLATZHALTER, BELEGTEXT_VORLAGEN, belegtextBeispiel, type BelegtextSlug, type BelegtextSprache } from "@haben/dokumente/belegtexte";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useAction } from "../lib/use-action.ts";
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { resetBelegtextSetting, saveBelegtext } from "../server/functions/company.ts";
-import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { ScrollTable } from "./ScrollTable.tsx";
+import { PlaceholderField } from "./PlaceholderField.tsx";
 
 type Ueberschreibungen = Record<string, Partial<Record<BelegtextSprache, string>>>;
-const SPRACHEN: { id: BelegtextSprache; label: string }[] = [
-  { id: "de", label: "Deutsch" },
-  { id: "en", label: "Englisch" },
+const SPRACHEN: { id: BelegtextSprache; label: string; kuerzel: string }[] = [
+  { id: "de", label: "Deutsch", kuerzel: "DEU" },
+  { id: "en", label: "Englisch", kuerzel: "ENG" },
 ];
+
+const belegtextPlatzhalter: (namen: readonly string[]) => PlaceholderGroup[] = (namen) =>
+  namen.length ? [{ label: "Belegtext", items: namen.map((key) => ({ key, label: BELEGTEXT_PLATZHALTER[key]?.label ?? key })) }] : [];
 
 export function BelegtexteCard({ texte }: { texte: Ueberschreibungen }) {
   const [offen, setOffen] = useState<BelegtextSlug | null>(null);
@@ -22,114 +25,136 @@ export function BelegtexteCard({ texte }: { texte: Ueberschreibungen }) {
     <section className="card" aria-labelledby="belegtexte-heading">
       <h2 id="belegtexte-heading">Belegtexte</h2>
       <p className="small muted">Ein Text wird nur gespeichert, wenn alle für seinen Slug aufgeführten Platzhalter mindestens einmal vorkommen.</p>
-      <ScrollTable className="report-table" aria-label="Anpassbare Belegtexte">
-        <thead>
-          <tr>
-            <th scope="col">Bezeichnung</th>
-            <th scope="col">Slug</th>
-            <th scope="col">Standard (DE)</th>
-            <th scope="col">Verwendet (DE)</th>
-            <th scope="col">Standard (EN)</th>
-            <th scope="col">Verwendet (EN)</th>
-            <th scope="col">Bearbeiten</th>
-          </tr>
-        </thead>
-        <tbody>
-          {BELEGTEXT_VORLAGEN.map((eintrag) => (
-            <tr key={eintrag.slug}>
-              <th scope="row">{eintrag.label}</th>
-              <td>
-                <code>{eintrag.slug}</code>
-              </td>
-              {SPRACHEN.flatMap(({ id }) => [
-                <td key={`${id}:standard`}>{eintrag.standard[id]}</td>,
-                <td key={`${id}:verwendet`}>{texte[eintrag.slug]?.[id] ?? <span className="muted">Standardtext</span>}</td>,
-              ])}
-              <td>
-                <button type="button" className="btn btn-sm" onClick={() => setOffen(eintrag.slug)}>
-                  Text bearbeiten
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </ScrollTable>
+      {BELEGTEXT_VORLAGEN.map((eintrag) => (
+        <section className="belegtext-eintrag" key={eintrag.slug} aria-labelledby={`belegtext-${eintrag.slug}`}>
+          <header className="belegtext-kopf">
+            <h3 id={`belegtext-${eintrag.slug}`}>{eintrag.label}</h3>
+            <code className="belegtext-slug">{eintrag.slug}</code>
+          </header>
+          <div className="belegtext-sprachen">
+            {SPRACHEN.map(({ id, kuerzel }) => (
+              <div className="belegtext-sprache" key={id}>
+                <span className="small muted">{kuerzel}</span>
+                <span className="belegtext-vorschau">{texte[eintrag.slug]?.[id] ?? eintrag.standard[id]}</span>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="btn btn-sm belegtext-bearbeiten" onClick={() => setOffen(eintrag.slug)}>
+            Text bearbeiten
+          </button>
+        </section>
+      ))}
       {vorlage && (
         <FormDialog open title={vorlage.label} onClose={() => setOffen(null)}>
-          <p className="small muted">
-            Gültige Platzhalter für <code>{vorlage.slug}</code>:
-          </p>
-          <p className="small">
-            {vorlage.platzhalter.length ? vorlage.platzhalter.map((name) => <code key={name}>{`{${name}} `}</code>) : "Dieser Text hat keine Platzhalter."}
-          </p>
-          {SPRACHEN.map(({ id, label }) => (
-            <BelegtextSpracheFeld
-              key={`${vorlage.slug}:${id}`}
-              slug={vorlage.slug}
-              sprache={id}
-              label={label}
-              standard={vorlage.standard[id]}
-              wert={texte[vorlage.slug]?.[id]}
-            />
-          ))}
-          <div className="actions">
-            <button type="button" className="btn" onClick={() => setOffen(null)}>
-              Schließen
-            </button>
-          </div>
+          <BelegtextDialog vorlage={vorlage} texte={texte[vorlage.slug]} onClose={() => setOffen(null)} />
         </FormDialog>
       )}
     </section>
   );
 }
 
-function BelegtextSpracheFeld({
-  slug,
-  sprache,
-  label,
-  standard,
-  wert,
+function BelegtextDialog({
+  vorlage,
+  texte,
+  onClose,
 }: {
-  slug: BelegtextSlug;
-  sprache: BelegtextSprache;
-  label: string;
-  standard: string;
-  wert?: string;
+  vorlage: (typeof BELEGTEXT_VORLAGEN)[number];
+  texte?: Partial<Record<BelegtextSprache, string>>;
+  onClose: () => void;
 }) {
   const router = useRouter();
   const speichern = useServerFn(saveBelegtext);
   const zuruecksetzen = useServerFn(resetBelegtextSetting);
   const { busy, notice, run } = useAction();
-  const [text, setText] = useState(wert ?? standard);
-  const speichernText = () =>
+  const [werte, setWerte] = useState<Record<BelegtextSprache, string>>({ de: texte?.de ?? "", en: texte?.en ?? "" });
+  const platzhalter = belegtextPlatzhalter(vorlage.platzhalter);
+  const speichernUndSchliessen = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     void run(async () => {
-      await speichern({ data: { slug, sprache, text } });
+      for (const { id } of SPRACHEN) {
+        const text = werte[id];
+        if (!text.trim()) {
+          if (texte?.[id] !== undefined) await zuruecksetzen({ data: { slug: vorlage.slug, sprache: id } });
+          continue;
+        }
+        await speichern({ data: { slug: vorlage.slug, sprache: id, text } });
+      }
       await router.invalidate();
-    }, `${label}: Text gespeichert.`);
-  const standardWiederherstellen = () =>
-    void run(async () => {
-      await zuruecksetzen({ data: { slug, sprache } });
-      await router.invalidate();
-      setText(standard);
-    }, `${label}: Standardtext wiederhergestellt.`);
+      onClose();
+    }, "Belegtexte gespeichert.");
+  };
   return (
-    <fieldset className="choice-group">
-      <legend>{label}</legend>
-      <p className="small muted">Standard: {standard}</p>
-      <Field label={`Eigener Text auf ${label}`}>
-        {(control) => <textarea {...control} rows={3} value={text} maxLength={300} onChange={(event) => setText(event.target.value)} />}
-      </Field>
-      <NoticeBanner notice={notice} />
-      <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={speichernText} disabled={busy}>
-          Speichern
-        </button>
-        {wert !== undefined && (
-          <button type="button" className="btn" onClick={standardWiederherstellen} disabled={busy}>
-            Auf Standard zurücksetzen
-          </button>
+    <form noValidate onSubmit={speichernUndSchliessen}>
+      <p className="small muted">
+        Slug: <code>{vorlage.slug}</code>
+      </p>
+      <div className="belegtext-platzhalterhinweis">
+        <p className="small muted">
+          {vorlage.platzhalter.length
+            ? "Für diesen Belegtext sind folgende Platzhalter verpflichtend:"
+            : "Für diesen Belegtext sind keine Platzhalter erforderlich."}
+        </p>
+        {vorlage.platzhalter.length > 0 && (
+          <p className="small">
+            {vorlage.platzhalter.map((name) => (
+              <code key={name}>{`{${name}} `}</code>
+            ))}
+          </p>
         )}
       </div>
-    </fieldset>
+      {SPRACHEN.map(({ id, label }) => (
+        <BelegtextSpracheFeld
+          key={`${vorlage.slug}:${id}`}
+          label={label}
+          standard={vorlage.standard[id]}
+          text={werte[id]}
+          onChange={(text) => setWerte((aktuell) => ({ ...aktuell, [id]: text }))}
+          platzhalter={platzhalter}
+          beispiel={belegtextBeispiel(werte[id] || vorlage.standard[id], id)}
+        />
+      ))}
+      <NoticeBanner notice={notice} />
+      <div className="actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          Speichern und schließen
+        </button>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          Abbrechen
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function BelegtextSpracheFeld({
+  label,
+  standard,
+  text,
+  onChange,
+  platzhalter,
+  beispiel,
+}: {
+  label: string;
+  standard: string;
+  text: string;
+  onChange: (text: string) => void;
+  platzhalter: PlaceholderGroup[];
+  beispiel: string;
+}) {
+  return (
+    <section className="belegtext-sprache-editor" aria-label={label}>
+      <PlaceholderField
+        label={label}
+        placeholders={platzhalter}
+        value={text}
+        hint={
+          <>
+            Beispiel: <span className="mono">{beispiel}</span>
+          </>
+        }
+      >
+        {(control) => <textarea {...control} rows={3} value={text} maxLength={300} placeholder={standard} onChange={(event) => onChange(event.target.value)} />}
+      </PlaceholderField>
+    </section>
   );
 }
