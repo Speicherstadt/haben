@@ -152,6 +152,8 @@ export interface SevPaymentItem {
   accountId: string | null;
   date: string;
   amount: Cents;
+  /** Eintrag der Zuordnung in sevDesk */
+  create?: string | null;
 }
 
 const LOG_OBJECTS: Record<string, string> = { Invoice: "invoice", CreditNote: "creditnote", Voucher: "voucher" };
@@ -177,6 +179,7 @@ export function mapSevPaymentLogs(logs: SevCheckAccountTransactionLog[]): Map<st
       accountId: refId(tx?.checkAccount),
       date,
       amount: cents(log.amountPaid),
+      create: log.create ?? null,
     };
     const key = `${kind}/${objectId}`;
     out.set(key, [...(out.get(key) ?? []), item]);

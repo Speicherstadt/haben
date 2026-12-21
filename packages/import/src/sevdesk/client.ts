@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { all, checkAborted, type Connection, createConnection, json, optionalFile, pages, request, type SevdeskClientOptions } from "./anfragen.ts";
-import { contentType, parseJson, type RawResponse } from "./antwort.ts";
+import { parseJson } from "./antwort.ts";
+import { invoiceXml } from "./e-rechnung-xml.ts";
 import { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";
 import { DATEV_EXPORT_MAX_BYTES, downloadDatevExport } from "./datev-download.ts";
-import { isStatus, SevdeskApiError } from "./error.ts";
+import { SevdeskApiError } from "./error.ts";
 import { byParent } from "./nach-beleg.ts";
 import {
   listSchema,
@@ -64,6 +65,7 @@ import {
   type SevTagRelation,
 } from "./types-zusatzdaten.ts";
 import { type SevAccountingContact, sevAccountingContactSchema } from "./personenkonten.ts";
+import { type SevAccountingCorrection, sevAccountingCorrectionSchema, type SevStatusLog, sevStatusLogSchema } from "./zahlungsverlauf.ts";
 
 export { SevdeskApiError };
 
@@ -300,27 +302,8 @@ export class SevdeskClient {
   }
 
   /** E-Rechnungs-XML; null, wenn die Rechnung keine E-Rechnung ist. */
-  async invoiceXml(invoiceId: string): Promise<SevFile | null> {
-    const path = `/Invoice/${enc(invoiceId)}/getXml`;
-    let res: RawResponse;
-    try {
-      res = await request(this.#connection, path, {}, "application/json, application/xml");
-    } catch (e) {
-      if (isStatus(e, 400, 404, 406, 422)) return null;
-      throw e;
-    }
-    const text = new TextDecoder().decode(res.bytes);
-    let xml = text;
-    if (contentType(res.headers).includes("json")) {
-      try {
-        const objects = (JSON.parse(text) as { objects?: unknown }).objects;
-        xml = typeof objects === "string" ? objects : "";
-      } catch {
-        xml = "";
-      }
-    }
-    if (!xml.trimStart().startsWith("<")) return null;
-    return { bytes: new TextEncoder().encode(xml), mimeType: "application/xml", filename: null };
+  invoiceXml(invoiceId: string): Promise<SevFile | null> {
+    return invoiceXml(this.#connection, `/Invoice/${enc(invoiceId)}/getXml`);
   }
 
   /** Angaben zu einer Datei ohne ihren Inhalt; sevDesk liefert sie als Liste mit einem Eintrag oder als Objekt. */
@@ -335,6 +318,16 @@ export class SevdeskClient {
   /** Listen nur fürs Archiv: Dateiablage, Ordner, Zeiten und Textvorlagen (#3629, SEV_ARCHIVE_LISTS) */
   archiveList<K extends keyof typeof SEV_ARCHIVE_LISTS>(name: K): AsyncGenerator<SevArchiveListItem<K>> {
     return pages(this.#connection, SEV_ARCHIVE_LISTS[name].path, {}, SEV_ARCHIVE_LISTS[name].schema) as AsyncGenerator<SevArchiveListItem<K>>;
+  }
+
+  /** Korrekturen zu Zahlungsdifferenzen (Skonto, Gebühren, Sonstiges …), nicht in der OpenAPI (#3629) */
+  accountingCorrections(): AsyncGenerator<SevAccountingCorrection> {
+    return pages(this.#connection, "/AccountingCorrection", {}, sevAccountingCorrectionSchema);
+  }
+
+  /** Statusverlauf einer Belegart mit Tag und Betrag jeder Zahlung, nicht in der OpenAPI (#3629) */
+  statusLogs(kind: "Invoice" | "Voucher" | "CreditNote"): AsyncGenerator<SevStatusLog> {
+    return pages(this.#connection, `/${kind}Log`, {}, sevStatusLogSchema);
   }
 
   // ------------------------------------------------------------ DATEV-Export (#472)

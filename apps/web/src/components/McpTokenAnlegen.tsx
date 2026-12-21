@@ -29,17 +29,21 @@ export interface NeuesTokenEingabe {
   days: 30 | 90 | 365;
   scopes: TokenScope[];
   finalizeSource: string | null;
+  /** Auch Entwürfe ohne „Bereits bezahlt“ festschreiben (#3558); ab Werk aus */
+  finalizeUnpaid: boolean;
 }
 
 /**
  * Neues Token: Name, Gültigkeit und nach Bereichen geordnete Rechte (#3585). Das Recht zum Festschreiben gilt nur für eine
- * Quelle, aus der schon Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen.
+ * Quelle, aus der schon Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen. Unbezahlte Entwürfe schreibt das Token nur
+ * mit dem Haken darunter fest (#3558).
  */
 export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; busy: boolean; onCreate: (eingabe: NeuesTokenEingabe) => Promise<boolean> }) {
   const [name, setName] = useState("");
   const [days, setDays] = useState<"30" | "90" | "365">("90");
   const [selected, setSelected] = useState<Set<TokenScope>>(() => new Set([MCP_SCOPE]));
   const [finalizeSource, setFinalizeSource] = useState("");
+  const [finalizeUnpaid, setFinalizeUnpaid] = useState(false);
   const [erweitertOffen, setErweitertOffen] = useState(false);
 
   const hatFestschreiben = selected.has(FESTSCHREIBEN_SCOPE);
@@ -64,7 +68,10 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
 
   function onScopeToggle(scope: TokenScope, aktiv: boolean) {
     setSelected((aktuell) => setzeScope(aktuell, scope, aktiv));
-    if (scope === FESTSCHREIBEN_SCOPE && !aktiv) setFinalizeSource("");
+    if (scope === FESTSCHREIBEN_SCOPE && !aktiv) {
+      setFinalizeSource("");
+      setFinalizeUnpaid(false);
+    }
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -78,12 +85,14 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
       days: Number(days) as 30 | 90 | 365,
       scopes: [...selected],
       finalizeSource: hatFestschreiben ? finalizeSource : null,
+      finalizeUnpaid: hatFestschreiben && finalizeUnpaid,
     });
     if (!ok) return;
     setName("");
     setDays("90");
     setSelected(new Set([MCP_SCOPE]));
     setFinalizeSource("");
+    setFinalizeUnpaid(false);
     setErweitertOffen(false);
   }
 
@@ -104,11 +113,13 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
             quellen={quellen}
             finalizeSource={finalizeSource}
             finalizeSourceError={fieldError("finalizeSource")}
+            finalizeUnpaid={finalizeUnpaid}
             offen={erweitertOffen}
             busy={busy}
             onOffen={setErweitertOffen}
             onToggle={onScopeToggle}
             onFinalizeSourceChange={setFinalizeSource}
+            onFinalizeUnpaidChange={setFinalizeUnpaid}
           />
         </fieldset>
         <div className="token-fuss">
@@ -242,24 +253,27 @@ function ErweiterteRechteAbschnitt({
   quellen,
   finalizeSource,
   finalizeSourceError,
+  finalizeUnpaid,
   offen,
   busy,
   onOffen,
   onToggle,
   onFinalizeSourceChange,
+  onFinalizeUnpaidChange,
 }: {
   selected: ReadonlySet<TokenScope>;
   quellen: string[];
   finalizeSource: string;
   finalizeSourceError: string | undefined;
+  finalizeUnpaid: boolean;
   offen: boolean;
   busy: boolean;
   onOffen: (offen: boolean) => void;
   onToggle: (scope: TokenScope, aktiv: boolean) => void;
   onFinalizeSourceChange: (quelle: string) => void;
+  onFinalizeUnpaidChange: (aktiv: boolean) => void;
 }) {
   const basisId = useId();
-  const quellenOptionen = quellen.map((quelle) => ({ value: quelle, label: quelle }));
   return (
     <Accordion inKarte>
       <EinklappAbschnitt id="mcp-erweiterte-rechte" titel="Weitere Rechte" kurz={erweiterteKurzstatus(selected)} offen={offen} onOffen={onOffen}>
@@ -288,26 +302,15 @@ function ErweiterteRechteAbschnitt({
                   {istFestschreiben && quellen.length === 0 && " Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat."}
                 </span>
                 {istFestschreiben && aktiv && (
-                  <div className="token-festschreiben-quelle">
-                    <Field
-                      label="Quelle zum Festschreiben"
-                      hint="Das Token schreibt nur Entwürfe dieser Quelle (externalSource) fest, keine anderen."
-                      error={finalizeSourceError}
-                    >
-                      {(control) => (
-                        <Select
-                          {...control}
-                          name="finalizeSource"
-                          value={finalizeSource || null}
-                          onChange={onFinalizeSourceChange}
-                          options={quellenOptionen}
-                          placeholder="Quelle wählen"
-                          required
-                          disabled={busy}
-                        />
-                      )}
-                    </Field>
-                  </div>
+                  <FestschreibenQuelle
+                    quellen={quellen}
+                    finalizeSource={finalizeSource}
+                    finalizeSourceError={finalizeSourceError}
+                    finalizeUnpaid={finalizeUnpaid}
+                    busy={busy}
+                    onFinalizeSourceChange={onFinalizeSourceChange}
+                    onFinalizeUnpaidChange={onFinalizeUnpaidChange}
+                  />
                 )}
               </div>
             );
@@ -315,5 +318,64 @@ function ErweiterteRechteAbschnitt({
         </div>
       </EinklappAbschnitt>
     </Accordion>
+  );
+}
+
+/** Zum Recht rechnungen:festschreiben: die Quelle und ob auch unbezahlte Entwürfe */
+function FestschreibenQuelle({
+  quellen,
+  finalizeSource,
+  finalizeSourceError,
+  finalizeUnpaid,
+  busy,
+  onFinalizeSourceChange,
+  onFinalizeUnpaidChange,
+}: {
+  quellen: string[];
+  finalizeSource: string;
+  finalizeSourceError: string | undefined;
+  finalizeUnpaid: boolean;
+  busy: boolean;
+  onFinalizeSourceChange: (quelle: string) => void;
+  onFinalizeUnpaidChange: (aktiv: boolean) => void;
+}) {
+  const hinweisId = useId();
+  return (
+    <div className="token-festschreiben-quelle">
+      <Field
+        label="Quelle zum Festschreiben"
+        hint="Das Token schreibt nur Entwürfe dieser Quelle (externalSource) fest, keine anderen."
+        error={finalizeSourceError}
+      >
+        {(control) => (
+          <Select
+            {...control}
+            name="finalizeSource"
+            value={finalizeSource || null}
+            onChange={onFinalizeSourceChange}
+            options={quellen.map((quelle) => ({ value: quelle, label: quelle }))}
+            placeholder="Quelle wählen"
+            required
+            disabled={busy}
+          />
+        )}
+      </Field>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            name="finalizeUnpaid"
+            checked={finalizeUnpaid}
+            disabled={busy}
+            aria-describedby={hinweisId}
+            onChange={(e) => onFinalizeUnpaidChange(e.currentTarget.checked)}
+          />
+          Auch unbezahlte Entwürfe festschreiben
+        </label>
+        <span className="field-hint" id={hinweisId}>
+          Sonst nur „Bereits bezahlt“. Mit dem Haken entstehen offene Rechnungen mit Überweisung oder Lastschrift ohne Klick in Haben.
+        </span>
+      </div>
+    </div>
   );
 }
