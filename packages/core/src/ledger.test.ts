@@ -166,7 +166,7 @@ describe.each([
     expect([kachel(nachher, 150_00), kachel(nachher, null)]).toEqual([150_00, 150_00]);
   });
 
-  it("ohne Vortrag zählen Zahlungen für Vorjahre nicht: ihre Schuld steht im Vorjahr", () => {
+  it("ohne Vortrag zählen Vorauszahlungen, aber keine Zahlungen auf den Vorjahreskonten", () => {
     const vorauszahlungen: string[] = [k.vorauszahlung, ACCOUNTS[kr].sondervorauszahlung];
     for (const konto of vorauszahlungen) expect(kachel([zeile(konto, 150_00, 0)], 0), konto).toBe(-150_00);
     const uebrige = ustVerrechnungskonten(kr).filter((konto) => !vorauszahlungen.includes(konto));
