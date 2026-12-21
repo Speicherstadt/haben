@@ -1,5 +1,5 @@
 {
-  "id": "fdd21926-395a-42c9-900e-77aba5224032",
+  "id": "51be3dd1-d885-411c-aba0-db2cf5a90bd0",
   "prevId": "f8a90ee3-21c5-4dcf-9cf5-480488f58a32",
   "version": "7",
   "dialect": "postgresql",
@@ -5310,13 +5310,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "belegtexte": {
-          "name": "belegtexte",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
         },
         "skonto": {
           "name": "skonto",
@@ -19318,6 +19311,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "finalize_unpaid": {
+          "name": "finalize_unpaid",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},

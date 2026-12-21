@@ -8,7 +8,7 @@ import { testDatabaseUrl } from "../test-db.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
-describe.skipIf(!testDatabaseUrl)("Migration 0553: bisherige eigene Belegtexte übernehmen (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migration 0555: bisherige eigene Belegtexte übernehmen (Postgres)", () => {
   let sql: postgres.Sql;
 
   beforeAll(async () => {
@@ -20,7 +20,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0553: bisherige eigene Belegtexte �
     const vorher = mkdtempSync(join(tmpdir(), "haben-belegtexte-migration-"));
     cpSync(MIGRATIONS, vorher, { recursive: true });
     const journal = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-    const idx = journal.entries.findIndex((entry: { tag: string }) => entry.tag === "0553_belegtexte");
+    const idx = journal.entries.findIndex((entry: { tag: string }) => entry.tag === "0555_belegtexte");
     writeFileSync(join(vorher, "meta", "_journal.json"), JSON.stringify({ ...journal, entries: journal.entries.slice(0, idx) }));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");

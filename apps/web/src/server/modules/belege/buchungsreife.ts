@@ -252,6 +252,11 @@ export function bookingIssueList(
   if (rateProblem) issues.push({ text: rateProblem.replace(/\.$/, ""), ...(onlyConfirmation ? { feld: "averageTaxRateApplies" as const } : {}) });
   if (!doc.supplierName) add("Lieferant fehlt");
   if (!doc.documentDate) add("Belegdatum fehlt");
+  // „Bezahlt am“ (#3625): nur bei privat bezahlt, nie vor dem Belegdatum und nicht in der Zukunft; ein Entwurf verstößt nicht dagegen (Schema)
+  if (doc.paidAt != null && doc.payment !== "privat") add("„Bezahlt am“ gibt es nur bei „Privat bezahlt (Privateinlage)“");
+  else if (doc.paidAt != null && doc.documentDate !== null && doc.paidAt < doc.documentDate)
+    issues.push({ text: "„Bezahlt am“ darf nicht vor dem Belegdatum liegen", feld: "paidAt" });
+  else if (doc.paidAt != null && doc.paidAt > todayDate) issues.push({ text: "„Bezahlt am“ darf nicht in der Zukunft liegen", feld: "paidAt" });
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));
   // Die Betragsprobe gegen den Saldo gilt auch auf dem Server (#3212): Die Maske nennt denselben Satz, ein Entwurf mit
   // falschem Vorzeichen im Feld ließe sich aber speichern, und die Richtung steht im Merker (`saldo`), nicht im Betrag.
