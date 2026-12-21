@@ -77,19 +77,15 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
       );
       continue;
     }
-    const basis = zeilen.find((z) => z.satz);
-    const satz = basis?.satz;
+    // Bemessungsgrundlage des § 13b; mit Automatik auf beiden Seiten trägt jede Seite ihren eigenen Satz
+    const rc = zeilen.find((z) => z.satz?.art === "13b" && !z.steuer);
     const key = buKey(b);
-    const fall =
-      satz?.art === "13b"
-        ? (optionen.rc?.buchungen?.[externalId] ?? (key ? optionen.rc?.schluessel?.[key] : optionen.rc?.konten?.[basis!.account]))
-        : undefined;
-    if (satz?.art === "13b" && !fall) {
-      const womit = key ? `Schlüssel ${key}` : `Automatikkonto ${basis!.account}`;
+    const fall = rc ? (optionen.rc?.buchungen?.[externalId] ?? (key ? optionen.rc?.schluessel?.[key] : optionen.rc?.konten?.[rc.account])) : undefined;
+    if (rc && !fall) {
+      const womit = key ? `Schlüssel ${key}` : `Automatikkonto ${rc.account}`;
       probleme.push(`${wo}: § 13b mit ${womit}; ob EU (Kz 46/47) oder Drittland (Kz 84/85), steht nicht im Stapel. Bitte angeben.`);
       continue;
     }
-    const code = satz ? steuerschluessel(satz, fall) : null;
     entries.push({
       kind: "journal",
       externalId,
@@ -102,7 +98,7 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
           debit: Math.max(z.saldo, 0),
           credit: Math.max(-z.saldo, 0),
           // Bemessungsgrundlage und Steuerzeilen: Bei § 13b entscheidet der Schlüssel an der Steuer zwischen Kz 47 und 85
-          taxCode: z.satz || z.steuer ? code : null,
+          taxCode: z.satz ? steuerschluessel(z.satz, fall) : null,
         })),
       evidence: {
         datev: { zeile: b.row, buSchluessel: b.buKey, belegfeld1: b.voucherField1, belegfeld2: b.voucherField2, beleglink: b.documentLink },
