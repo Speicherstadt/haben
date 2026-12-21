@@ -54,7 +54,4 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 29: Kennzeichen Sammelkontakt am Kontakt (isSammelkontakt, #3442). Eine ältere Datei hat keines; ihre Kontakte sind keine.
 // 30: Beginn des Wirtschaftsjahres in den Firmendaten (#2881). Eine ältere Datei hat keinen; die Firma behält ihren, in einer
 // neuen Instanz also Januar (companySchema in stammdaten/company.ts, wirtschaftsjahrBeginnNach in auswertungen/settings-guard.ts).
-// 31: Nummernformat der Auftragsbestätigungen und „Zähler läuft weiter“ für Auftragsbestätigungen und Lieferscheine
-// (#3610). Eine ältere Datei hat sie nicht; die Firma behält ihre, in einer neuen Instanz also die Vorgabe (formateSchema
-// in rechnungen/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 31;
+export const SETTINGS_EXPORT_VERSION = 30;
