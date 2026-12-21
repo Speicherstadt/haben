@@ -163,7 +163,7 @@ function IabAbzuege({
                   <BetriebWahl
                     betriebe={betriebe}
                     row={row}
-                    fest={zugeordnet.has(row.id)}
+                    fest={zugeordnet.has(row.id) || row.korrektur > 0}
                     busy={busy}
                     aendern={(betriebId) => aendern(() => aendereBetrieb({ data: { iabId: row.id, betriebId } }), betriebGeaendert(row))}
                   />

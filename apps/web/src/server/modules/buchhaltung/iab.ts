@@ -259,6 +259,7 @@ export async function iabBetriebAendern(actor: string, iabId: string, betriebId:
     if (betriebVon(betriebe, row.betriebId) === betrieb) return;
     const [zugeordnet] = await tx.select({ assetId: zuordnung.assetId }).from(zuordnung).where(eq(zuordnung.iabId, iabId)).limit(1);
     if (zugeordnet) throw new IabError("Der IAB ist einer Anlage zugeordnet. Nimm die Zuordnung zuerst zurück.");
+    if (row.korrektur > 0) throw new IabError("Der IAB ist bereits zurückgenommen.");
     const neu = row.art === "neu";
     // Ein übernommener Altbestand steht in keiner Anlage EÜR dieses Jahres
     if (neu) {
