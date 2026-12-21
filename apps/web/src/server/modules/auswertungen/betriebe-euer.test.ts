@@ -431,6 +431,43 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect(betrag(je.get(betriebe.BER)!.euer, "sammelposten")).toBe(betrag(gemeinsam, "sammelposten"));
   });
 
+  it("Leasingwagen (ohne Anlage): die Privatnutzung steht vor und nach dem Buchen nur beim Rückfall-Betrieb, als „ohne Zuordnung“", async () => {
+    await reset("SKR04", "ist");
+    await leeren(sql)`truncate leased_vehicle_years, leased_vehicles cascade`;
+    const vehicles = await import("../buchhaltung/leased-vehicles.ts");
+    // Elektro ab 15.07.2025, Listenpreis 80.000 €: 0,25 % = 200 € Entnahme je Monat, 6 Monate = 1.200 €;
+    // Umsatzsteuer auf 1 % − 20 % = 640 € je Monat: 121,60 € × 6 = 729,60 € (wie leased-vehicles.test.ts)
+    await vehicles.createLeasedVehicle(actor, {
+      name: "Leasingwagen",
+      listPrice: 8_000_000,
+      drive: "elektro",
+      rate: 25,
+      vat: true,
+      leaseStart: "2025-07-15",
+      openingDate: null,
+      leaseEnd: null,
+      note: "",
+    });
+    const pruefe = async () => {
+      const { je } = await pruefeInvariante(2025);
+      expect(betrag(je.get(betriebe.BER)!.euer, "privateKfz")).toBe(120_000);
+      expect(betrag(je.get(betriebe.BER)!.euer, "ustEntnahmen")).toBe(72_960);
+      expect(je.get(betriebe.BER)!.ohneZuordnung).toBe(192_960);
+      for (const b of [betriebe.PV, betriebe.LEHRE]) {
+        expect(betrag(je.get(b)!.euer, "privateKfz")).toBe(0);
+        expect(je.get(b)!.euer.gewinn).toBe(0);
+      }
+    };
+    try {
+      await pruefe();
+      await assets.bookDepreciation(actor, 2025, TODAY);
+      await pruefe();
+    } finally {
+      // reset() leert die Fahrzeuge nicht
+      await leeren(sql)`truncate leased_vehicle_years, leased_vehicles cascade`;
+    }
+  });
+
   it("Anlage ohne KOST1: die AfA nach Plan zählt wie gebucht als „ohne Zuordnung“ des Rückfall-Betriebs", async () => {
     await reset("SKR03", "ist");
     await assets.createAsset(actor, {
