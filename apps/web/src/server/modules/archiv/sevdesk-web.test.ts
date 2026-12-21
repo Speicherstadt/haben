@@ -161,6 +161,24 @@ function konto({ path, url, list }: SevdeskFakeRequest): Response | undefined {
       return list(bankUmsatz.objects);
     case "/CheckAccountTransactionLog":
       return list(bankLog.objects);
+    // Teilzahlung ohne Bankumsatz auf eine offene Rechnung: kommt nur aus dem Statusverlauf
+    case "/InvoiceLog":
+      return list([
+        {
+          id: "9901",
+          objectName: "InvoiceLog",
+          invoice: { id: "102", objectName: "Invoice" },
+          fromStatus: "200",
+          toStatus: "750",
+          ammountPayed: "50",
+          bookingDate: "2024-04-02T00:00:00+02:00",
+          create: "2024-04-02T09:00:00+02:00",
+        },
+      ]);
+    case "/VoucherLog":
+    case "/CreditNoteLog":
+    case "/AccountingCorrection":
+      return list([]);
     case "/Tag":
       return list(tag.objects);
     case "/TagRelation":
@@ -296,6 +314,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Sicherung aus der Web-Oberfläche wi
     expect(apiLauf!.progress.failed).toEqual([]);
     expect(webLauf!.progress.failed).toEqual([]);
     expect(await bestand(sql, tabellen)).toEqual(api);
+    expect(api.legacy_voucher_payments?.some((r) => r.includes("invoicelog/9901"))).toBe(true);
     expect(apiAufrufe.size).toBeGreaterThan(20);
     sicherung = teile;
   }, 60_000);
