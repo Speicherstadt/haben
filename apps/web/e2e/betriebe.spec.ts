@@ -33,6 +33,14 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
 
   const neuerBetrieb = betriebe.getByRole("form", { name: "Neuer Betrieb" });
   await expect(neuerBetrieb).toContainText("klärst du mit der Steuerberatung");
+  // Die eigene Steuernummer ist selten: Der Abschnitt steht zu, das Bundesland erscheint erst mit einer Steuernummer
+  await expect(neuerBetrieb.getByLabel("Name des Betriebs")).toHaveAccessibleDescription(/höchstens 25 Zeichen/);
+  await expect(neuerBetrieb.getByLabel(/^Steuernummer/)).toBeHidden();
+  await neuerBetrieb.getByRole("heading", { name: "Eigene Steuernummer und W-IdNr" }).click();
+  await expect(neuerBetrieb.getByRole("combobox", { name: /^Bundesland/ })).toHaveCount(0);
+  await neuerBetrieb.getByLabel(/^Steuernummer/).fill("198/113/10010");
+  await expect(neuerBetrieb.getByRole("combobox", { name: /^Bundesland/ })).toBeVisible();
+  await neuerBetrieb.getByLabel(/^Steuernummer/).clear();
   await neuerBetrieb.getByLabel("Name des Betriebs").fill("Lehrtätigkeit");
   await neuerBetrieb.getByRole("button", { name: "Betrieb anlegen" }).click();
   await expect(neuerBetrieb.getByText("Wähle die Einkunftsart.")).toBeVisible();
@@ -81,6 +89,21 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(betriebe.getByText(/angelegt\./)).toHaveCount(0);
   await expect(neuerBetrieb.getByLabel("Name des Betriebs")).toHaveValue("lehrtätigkeit");
   await expect(neuerBetrieb.getByRole("combobox", { name: "Einkunftsart" })).toContainText("Selbständige Arbeit");
+  await neuerBetrieb.getByLabel("Name des Betriebs").fill("");
+
+  // Ein Fehler an der W-IdNr: Mit Enter aus dem Feld abgeschickt, sagt ihn die Meldung an; mit dem Knopf liest ihn der Fokus vor, nicht beides (#484)
+  await neuerBetrieb.getByLabel("Name des Betriebs").fill("Zzz Prüfung");
+  await pickOption(neuerBetrieb.getByRole("combobox", { name: "Einkunftsart" }), "Gewerbebetrieb");
+  const wIdnr = neuerBetrieb.getByLabel("W-IdNr", { exact: true });
+  await wIdnr.fill("DE123456789-00001");
+  await wIdnr.press("Enter");
+  await expect(neuerBetrieb.getByRole("alert")).toContainText("Prüfziffer");
+  await expect(wIdnr).toBeFocused();
+  await neuerBetrieb.getByRole("button", { name: "Betrieb anlegen" }).click();
+  await expect(wIdnr).toHaveAttribute("aria-invalid", "true");
+  await expect(wIdnr).toBeFocused();
+  await expect(neuerBetrieb.getByRole("alert")).toHaveCount(0);
+  await wIdnr.fill("");
   await neuerBetrieb.getByLabel("Name des Betriebs").fill("");
 
   // Ebenso beim Bearbeiten: Der doppelte Name steht am Feld, das Formular bleibt offen, „Betrieb geändert.“ erscheint nicht
@@ -407,7 +430,9 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(euerHaupt).toBeVisible();
   await euerHaupt.getByRole("button", { name: "Andere Wege der Abgabe" }).click();
   await euerHaupt.getByRole("menuitem", { name: "Abgabe außerhalb von Haben vermerken" }).click();
-  const vermerk = page.getByRole("dialog", { name: `Anlage EÜR ${vorjahr} (Hauptbetrieb) als abgegeben vermerken` });
+  const vermerk = page.getByRole("dialog", { name: `Anlage EÜR „Hauptbetrieb“ ${vorjahr} als abgegeben vermerken` });
+  // Die Lehrtätigkeit ist noch offen: Die Frist ist mit diesem Vermerk nicht erledigt
+  await expect(vermerk).toContainText("Die Frist ist erledigt, sobald alle Betriebe abgegeben sind");
   await vermerk.getByLabel("Tag der Abgabe", { exact: true }).fill(`${vorjahr + 1}-01-01`);
   await vermerk.getByLabel("Transferticket", { exact: true }).fill("et9f3k2m7q1x");
   await vermerk.getByLabel("Begründung", { exact: true }).fill("Anlage EÜR des Hauptbetriebs mit der Steuerberatung abgegeben.");
@@ -417,9 +442,13 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   // Der zweite Betrieb ist offen, Gesamt trägt keine Abgabe
   await pickOption(betriebWahl, "Lehrtätigkeit");
   await expect(page.getByRole("region", { name: "Anlage EÜR Lehrtätigkeit", exact: true })).toContainText("Offen");
+  // Die Wahl steht in der Adresse: Neu laden bleibt beim Betrieb
+  await expect(page).toHaveURL(/betrieb=/);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Anlage EÜR Lehrtätigkeit", exact: true })).toContainText("Offen");
   await pickOption(betriebWahl, "Gesamt");
-  const euerGesamt = page.getByRole("region", { name: "Anlage EÜR", exact: true });
-  await expect(euerGesamt).toContainText("Die Anlage EÜR geht je Betrieb raus");
+  const euerGesamt = page.getByRole("region", { name: "Anlage EÜR Gesamt", exact: true });
+  await expect(euerGesamt).toContainText("Die Anlage EÜR gibst du je Betrieb ab");
   await expect(euerGesamt.getByRole("button", { name: "Andere Wege der Abgabe" })).toHaveCount(0);
   const est = page.getByRole("region", { name: "Für die Einkommensteuer", exact: true });
   await expect(est).toContainText("je Betrieb in Mein ELSTER");
