@@ -92,6 +92,20 @@ describe("Steuer laut Beleg bei Plus und Minus im selben Satz (#3608)", () => {
     expect(verteileSteuerLautBeleg(0, zeilen(10_000, -5_000), 1900)).toEqual([0, 0]);
   });
 
+  it("lässt auch in Euro jede Position ohne Steuer, neben einer Privatentnahme ebenso", () => {
+    // 100,00 USD mit 70 % privat und −50,00 USD zum Kurs 1
+    const position = (category: string, originalNet: number, parentId: number | null = null) => ({ category, taxRate: 1900, net: 0, originalNet, parentId });
+    const euro = positionenInEuro(
+      [position("software", 3_000), position("privatentnahme", 7_000, 1), position("software", -5_000)],
+      [{ taxRate: 1900, net: 5_000, tax: 0, originalTax: 0 }],
+    );
+    expect(euro.map((p) => [p.net, p.tax])).toEqual([
+      [3_000, 0],
+      [7_000, 0],
+      [-5_000, 0],
+    ]);
+  });
+
   it("verteilt bei einem Vorzeichen weiter nach Netto, den Rest an die größte Zeile", () => {
     expect(verteileSteuerLautBeleg(120, zeilen(379, 252), 1900)).toEqual([73, 47]);
     expect(verteileSteuerLautBeleg(-120, zeilen(-379, -252), 1900)).toEqual([-73, -47]);

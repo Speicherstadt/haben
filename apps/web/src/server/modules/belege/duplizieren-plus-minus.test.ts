@@ -30,10 +30,11 @@ describe.skipIf(!testDatabaseUrl)("Beleg mit Plus und Minus duplizieren (Postgre
     await sql?.end();
   });
 
-  async function alterEntwurf(): Promise<string> {
+  /** `steuer` des Satzes: 0 €, wenn der Beleg mit den falsch angezeigten Beträgen noch einmal gespeichert wurde */
+  async function alterEntwurf(steuer = 479): Promise<string> {
     const { id } = await documents.uploadDocument(actor, jpeg());
     const [position, entnahme, abzug] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
-    await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${id}, 1900, 2520, 479)`;
+    await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${id}, 1900, 2520, ${steuer})`;
     await sql`insert into document_splits (id, document_id, position, category, tax_rate, net, tax, parent_id) values
       (${position}, ${id}, 1, 'telefon', 1900, 1513, 0, null),
       (${entnahme}, ${id}, 2, 'privatentnahme', 1900, 3528, 0, ${position}),
@@ -49,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg mit Plus und Minus duplizieren (Postgre
     return positionenAusDetail(positionen, amounts, false, "brutto");
   }
 
-  it("das Duplikat zeigt dieselben Beträge und denselben Privatanteil wie sein Original", async () => {
+  it.each([479, 0])("das Duplikat zeigt dieselben Beträge und denselben Privatanteil wie sein Original (Steuer des Satzes %i Cent)", async (steuer) => {
     const anzeige = async (id: string) => {
       const positionen = await formular(id);
       return positionen
@@ -61,7 +62,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg mit Plus und Minus duplizieren (Postgre
     };
     // 70 % von 59,99 € sind 41,99 €: 35,28 € netto und 6,71 € Steuer
     const eingegeben = [["59,99", "70", { net: 3_528, tax: 671 }], ["-30,00"]];
-    const id = await alterEntwurf();
+    const id = await alterEntwurf(steuer);
     expect(await anzeige(id)).toEqual(eingegeben);
     expect(await anzeige(await kopieVon(id))).toEqual(eingegeben);
   });

@@ -48,13 +48,21 @@ export function verteileSteuerLautBeleg(summe: Cents, zeilen: readonly Steuerzei
   return roh;
 }
 
-/** Eine abgespaltene Entnahme behält ihre eigene Steuer, die übrigen Positionen teilen sich den Rest (#1976). */
+/**
+ * Eine abgespaltene Entnahme behält ihre eigene Steuer, die übrigen Positionen teilen sich den Rest (#1976). Weist der Beleg
+ * bei Plus und Minus im Satz keine Steuer aus, bleibt es an jeder Position bei 0 €, anders als bei Belegen in Euro auch neben
+ * einer Entnahme (allocateSplitTax): In Fremdwährung sucht das Formular nicht nach Entwürfen von vor #3608.
+ */
 export function mitSatzsteuer<P extends Position>(positionen: readonly P[], saetze: readonly Satz[]): (Omit<P, "tax"> & { tax: Cents })[] {
   const verteilt = allocateSplitTax(
     positionen.map((p) => ({ category: p.category as ExpenseCategory, taxRate: p.taxRate, net: p.net, ...(p.tax != null ? { tax: p.tax } : {}) })),
     [...saetze],
   );
-  return positionen.map((p, i) => ({ ...p, tax: verteilt[i]!.tax }));
+  const ohneSteuer = saetze.filter(({ taxRate, tax }) => {
+    const nettos = positionen.flatMap((p) => (p.taxRate === taxRate ? [p.net] : []));
+    return gemischteVorzeichen(nettos) && ohneAusgewieseneSteuer(nettos, taxRate, tax);
+  });
+  return positionen.map((p, i) => ({ ...p, tax: ohneSteuer.some((satz) => satz.taxRate === p.taxRate) ? 0 : verteilt[i]!.tax }));
 }
 
 /** Wie sich der private Anteil einer verknüpften Entnahme bestimmt; null, wenn sie die ganze Position ist oder nichts */
