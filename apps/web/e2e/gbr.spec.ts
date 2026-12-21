@@ -194,7 +194,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(zeile(/^Gewerbeertrag nach Freibetrag/)).toHaveText(/35\.000,00\s€$/);
   await expect(zeile(/^Steuermessbetrag/)).toHaveText(/^Steuermessbetrag 3,5 %1\.225,00\s€$/);
   await expect(zeile(/^Gewerbesteuer \(Hebesatz 400 %\)/)).toHaveText(/^Gewerbesteuer \(Hebesatz 400 %\)4\.900,00\s€$/);
-  await expect(gewst.getByText(/Gewerbeertrag vor Gewerbeverlust und Freibetrag 59\.500,00\s€, mehr als 24\.500 €/)).toBeVisible();
+  await expect(gewst.getByText(/Gewerbeertrag vor Gewerbeverlust und Freibetrag 59\.500,00\s€ laut Vorschlag\. Prüfe den Gewerbeverlust/)).toBeVisible();
   await expect(zeile(/Testperson A/)).toHaveText(/^1Testperson A33,33\s%408,33\s€1\.633,33\s€$/);
   await expect(zeile(/Testperson B/)).toHaveText(/^2Testperson B66,67\s%816,67\s€3\.266,67\s€$/);
   await expect(gewst.getByRole("columnheader", { name: "Gewerbesteuer laut Rechnung von Haben, kein Bescheid eingetragen" })).toBeVisible();
@@ -203,6 +203,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await gewst.getByLabel("Tatsächlich zu zahlende Gewerbesteuer laut Bescheid").fill("5.000,00");
   await gewst.getByRole("button", { name: "Angaben speichern" }).click();
   await expect(gewst.getByText("Angaben gespeichert.")).toBeVisible();
+  await expect(gewst.getByText(/Gewerbeertrag vor Gewerbeverlust und Freibetrag 59\.500,00\s€, mehr als 24\.500 €/)).toBeVisible();
   await expect(gewst.getByRole("columnheader", { name: "Gewerbesteuer laut Bescheid" })).toBeVisible();
   await expect(zeile(/Testperson A/)).toHaveText(/^1Testperson A33,33\s%408,33\s€1\.666,67\s€$/);
   await expect(zeile(/Testperson B/)).toHaveText(/^2Testperson B66,67\s%816,67\s€3\.333,33\s€$/);
@@ -213,6 +214,12 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const gewstCsv = await csvWarten;
   expect(gewstCsv.suggestedFilename()).toBe(`Gewerbesteuer-${year}.csv`);
   expect(await readFile((await gewstCsv.path())!, "utf8")).toContain(`${year};Gewerbesteuer;4900,00;`);
+
+  const feststellungWarten = page.waitForEvent("download");
+  await feststellung.getByRole("button", { name: "CSV herunterladen" }).click();
+  const feststellungCsv = await feststellungWarten;
+  expect(feststellungCsv.suggestedFilename()).toBe(`Feststellung-${year}.csv`);
+  expect(await readFile((await feststellungCsv.path())!, "utf8")).toContain(";1225,00;33,33;408,33;5000,00;1666,67;Bescheid");
 
   // Privat bezahlter Beleg (#2540): „Buchen“ erst mit Gesellschafter, die Einlage steht dann bei ihm
   await gehe(page, "/belege");
