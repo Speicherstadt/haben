@@ -74,6 +74,7 @@ const dateiteil = (name: string) =>
     .replace(/Ü/g, "Ue")
     .replace(/ß/g, "ss")
     .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
     .replace(/[^A-Za-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
