@@ -101,7 +101,7 @@ docker compose exec db createdb -U haben haben_e2e
 Ist Bun nicht installiert, laufen die Prüfungen im selben Container. `run` startet dafür einen eigenen Container neben dem Dev-Server und die Datenbank mit; `-u bun` sorgt dafür, dass neue Dateien dir gehören:
 
 ```sh
-docker compose run --rm -u bun app bun install --frozen-lockfile   # einmal, wenn `docker compose up` noch nie lief
+docker compose run --rm --build app haben-dev bun install --frozen-lockfile   # einmal, wenn `docker compose up` noch nie lief
 docker compose run --rm -u bun app bun run lint
 docker compose run --rm -u bun app bun run typecheck
 docker compose run --rm -u bun app bun run build
