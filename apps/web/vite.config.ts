@@ -55,7 +55,7 @@ const SEVDESK_KOPF = `/*
  * Ausführen: In my.sevdesk.de anmelden, die Entwicklerwerkzeuge öffnen (F12), in der Konsole dieses Skript einfügen und
  * mit Enter starten. Es fragt mit deiner Anmeldung dieselben Adressen ab wie der Abruf mit API-Token und lädt die
  * Antworten als ZIP-Dateien herunter (je höchstens etwa 50 MB), danach je Jahr den DATEV-Export. Lade die ZIP-Teile in
- * Haben unter Archiv › Umzug › sevDesk hoch, die DATEV-Exporte im Schritt „DATEV-Export übernehmen“.
+ * Haben unter Einstellungen › Import › sevDesk hoch, die DATEV-Exporte im Schritt „DATEV-Export übernehmen“.
  *
  * Das Skript liest nur. Jede Anfrage prüft pruefeSevdeskAnfrage (unten, aus pruefung.ts), bevor sie hinausgeht: nur GET
  * unter /api/v1; einziger POST ist der DATEV-Exportauftrag mit enshrineDocuments=false (nichts wird festgeschrieben);
