@@ -79,6 +79,13 @@ export function amazonAusgleichMarktplatz(purpose: string | null | undefined): s
   return purpose ? (AMAZON_AUSGLEICH.exec(purpose)?.[1] ?? null) : null;
 }
 
+/** Prüft an einer Amazon-Gegenbuchung, ob sie im Verwendungszweck auf diesen Marktplatz verweist (#3659) */
+export function amazonAusgleichMatcher(marketplace: string | null | undefined): ProviderMatcher | null {
+  if (!marketplace) return null;
+  const target = marketplace.toLowerCase();
+  return (tx) => amazonAusgleichMarktplatz(tx.purpose)?.toLowerCase() === target;
+}
+
 /** Auszahlung vom Guthaben des Dienstleisters auf ein Bankkonto, wie sie im Export steht */
 const PAYOUT_PURPOSE = /auszahlung|abbuchung|payout|withdrawal|transfer to bank|überweisung auf (dein|ihr) bank/i;
 
@@ -240,6 +247,7 @@ export function findTransferCounterpart<
   const fitting = candidates.filter((c) => c.amount === -tx.amount && c.open === c.amount && daysBetween(c.bookingDate, tx.bookingDate) <= 5);
   const byDate = (a: T, b: T) => daysBetween(a.bookingDate, tx.bookingDate) - daysBetween(b.bookingDate, tx.bookingDate);
   const withIban = fitting.filter((c) => (source !== null && normalizeIban(c.counterpartyIban) === source) || fromProvider?.(c)).sort(byDate);
+  if (fromProvider) return withIban[0] ?? null;
   const withoutIban = fitting.filter((c) => !c.counterpartyIban).sort(byDate);
   return withIban[0] ?? withoutIban[0] ?? null;
 }
