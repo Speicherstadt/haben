@@ -390,6 +390,9 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
         throw new Error("Postfach voll");
       };
       const results = await Promise.all([run(id, true), run(id, true)]);
+      // Mit diesem Grund: Wartete kein zweiter Aufruf an der Sperre, scheiterte der erste an wartetAufSperre
+      const gescheitert = results.find((r) => versand(r) === "fehlgeschlagen");
+      expect(gescheitert).toMatchObject({ versand: { fehler: expect.stringContaining("Postfach voll") } });
       expect(results.map(versand).sort()).toEqual(["fehlgeschlagen", "gesendet"]);
       expect(sent).toHaveLength(1);
       expect(versand(await run(id, true))).toBe("schon_gesendet");
