@@ -29,6 +29,9 @@ function anschriftText(firma: AufstellungFirma): string {
   return [strasse, ort].filter((t) => t !== "").join(", ");
 }
 
+/** Beschriftete Kopfzeile (#3621): leerer Wert lässt die ganze Zeile entfallen, auch die Beschriftung */
+const kopfZeile = (label: string, wert: string): string => (wert === "" ? "" : `${label}: ${wert}`);
+
 /** Eine Fläche in Worten: „Arbeitszimmer 15,00 m² / Wohnung 75,00 m²“ */
 const flaecheWorte = (flaeche: NonNullable<AufstellungKostenzeile["flaeche"]>): string =>
   `Arbeitszimmer ${qm(flaeche.arbeitszimmer)} ${MILLIMETER_ZEICHEN} / Wohnung ${qm(flaeche.wohnung)} ${MILLIMETER_ZEICHEN}`;
@@ -114,6 +117,9 @@ function summenZeile(s: { netto: number; steuer: number; brutto: number; privat:
 export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, firma: AufstellungFirma, stand: string) {
   const betrag = (cents: number) => formatHundredths(cents);
   const anschrift = anschriftText(firma);
+  // #3621: Steuerpflichtiger und Anschrift des Betriebs stehen unter der Überschrift; die Anschrift nicht zusätzlich in der Kopfzeile
+  const steuerpflichtiger = kopfZeile("Steuerpflichtiger", firma.name.trim());
+  const anschriftDesBetriebs = kopfZeile("Anschrift des Betriebs", anschrift);
   const titel = "Häusliches Arbeitszimmer";
   const hatZeilen = a.kopf.zeilen > 0;
   // Abzugsmethode (#3523): eigener Satz, wenn vorhanden; sind beide Wege gebucht, trägt der Trenn-Satz die Einordnung
@@ -124,7 +130,7 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       : a.konten.length > 1
         ? `Konten ${a.konten.join(", ")} / Anlage EÜR E6003101`
         : "Anlage EÜR E6003101";
-  const objektzeile = [anschrift, kopfzeileText(a)].filter((t) => t !== "").join(" / ");
+  const objektzeile = kopfzeileText(a);
   const ustHinweis = ustHinweisText(a);
 
   const halbjahre = hatZeilen
@@ -145,9 +151,10 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
     kopfLinks: `${a.kopf.titel} / EÜR ${a.kopf.jahr}`,
     standText: `Stand ${formatDate(stand)}`,
     title: titel,
+    steuerpflichtiger,
+    anschriftDesBetriebs,
     objektzeile,
     firma: firma.name,
-    objektAnschrift: anschrift,
     // #3573: Der Trenn-Satz steht nur im gesperrten Fehlerfall über den Blöcken; die Jahrespauschale wird erst gezeigt,
     // wenn sie gebucht ist, und dann trägt der Pauschale-Block sie
     leitung: a.hinweise.includes(TRENNSATZ) ? TRENNSATZ : "",
@@ -178,7 +185,8 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       text:
         "Dieses Blatt weist die gebuchten Aufwendungen des häuslichen Arbeitszimmers aus. Maßgeblich ist das Zahlungsdatum nach § 11 Abs. 2 EStG, nicht das Buchungsdatum." +
         (a.ohneZahlung.length > 0 ? " Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“ und zählen in keine Summe." : "") +
-        " Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“.",
+        " Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“." +
+        " Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.",
     },
     pauschale: a.pauschale
       ? {

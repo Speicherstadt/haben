@@ -56,7 +56,9 @@ Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, a
 
 ### Jahresaufstellung für den Steuerberater
 
-In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt Kopf und Anschrift des Betriebs aus den Firmendaten (`company.strasse`, `company.plz`, `company.ort`), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, den USt- und Vorsteuer-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
+In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, den USt- und Vorsteuer-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
+
+Die **Jahresübersicht** sortiert sachlich nach Kostenart: Miete, Betriebskosten und Heizung, Gutschrift Nebenkosten, Nachzahlung Nebenkosten, Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser, Gutschrift Frischwasser, Abwasser, Gutschrift Abwasser), danach die übrigen alphabetisch. Die Summenzeile bleibt unten.
 
 Danach folgen je eine Seite für Januar bis Juni und Juli bis Dezember mit den Zeilen je Monat, Monatssummen und der „Summe Halbjahr“; reicht Seite 1 nicht, läuft das Verzeichnis auf die nächste Seite und die Halbjahre rücken nach.
 
@@ -76,7 +78,7 @@ Die Spalten je Zeile sind **Betr. netto**, **USt betr.**, **Betr. brutto**, **Pr
 
 Die **Vorsteuer** kommt aus den gebuchten Vorsteuerzeilen derselben Buchungen: Bei einem Beleg auf Ziel anteilig im Zahlungsjahr, bei einem Mischbeleg der Betrag, der dort gebucht ist, auch wenn „USt betr.“ nur die Steuer der Arbeitszimmer-Position zeigt. Der USt-Hinweis unter der Jahresübersicht nennt ihn als gebuchte Vorsteuer und verspricht keinen Abzug: Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt … €, und ob sie abziehbar ist, richtet sich nach § 15 UStG; bei Belegen mit weiteren Positionen ist der genannte Betrag die Vorsteuer der ganzen Buchung. Ob Vorsteuer gebucht ist, entscheiden die Zeilen, nicht ein Firmenflag.
 
-Der Umfang der Aufstellung zitiert das Gesetz: Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“. Den Block „Ohne Zahlung“ nennt er nur, wenn es Belege ohne Zahlung gibt.
+Der Umfang der Aufstellung zitiert das Gesetz: Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“. Den Block „Ohne Zahlung“ nennt er nur, wenn es Belege ohne Zahlung gibt. Den Abschluss bildet der Satz „Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.“
 
 Die **Bezeichnung** einer Zeile kommt aus der Beschreibung der Arbeitszimmer-Position der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“.
 

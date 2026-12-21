@@ -100,7 +100,9 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.kopfLinks).toBe("Jahresaufstellung Arbeitszimmer 2026 / EÜR 2026");
     expect(d.standText).toBe("Stand 31.12.2026");
     expect(d.title).toBe("Häusliches Arbeitszimmer");
-    expect(d.objektzeile).toBe("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
+    expect(d.steuerpflichtiger).toBe("Steuerpflichtiger: Testfirma");
+    expect(d.anschriftDesBetriebs).toBe("Anschrift des Betriebs: Beispielweg 12, 12345 Musterstadt");
+    expect(d.objektzeile).toBe("Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
     expect(d.betrieblicherAnteil).toMatchObject({ titel: "BETRIEBLICHER ANTEIL NETTO", betrag: "653,40" });
     expect(d.betrieblicherAnteil?.flaechen).toEqual([
       "Arbeitszimmer 16,00 m² / Wohnung 48,00 m² · Flächenanteil 33,34 % · Februar bis März",
@@ -157,7 +159,12 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     const text = pdfText(pdf);
     const flach = text.replace(/\s+/g, " ");
     expect(text).toContain("Häusliches Arbeitszimmer");
-    expect(flach).toContain("Beispielweg 12, 12345 Musterstadt / Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
+    expect(flach).toContain("Steuerpflichtiger: Testfirma");
+    expect(flach).toContain("Anschrift des Betriebs: Beispielweg 12, 12345 Musterstadt");
+    expect(flach).toContain("Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
+    // #3621: Die Anschrift steht genau einmal auf dem Blatt (in der Zeile „Anschrift des Betriebs“), nicht zusätzlich in der Kopfzeile
+    expect(flach.match(/Beispielweg 12/g)).toHaveLength(1);
+    expect(flach).toContain("Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.");
     expect(flach).toContain("BETRIEBLICHER ANTEIL NETTO");
     expect(flach).toContain("Konto 4288 / Anlage EÜR E6003101");
     expect(flach).toContain("Jahresübersicht nach Kostenart");
@@ -188,16 +195,31 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(flach).toContain("Häusliches Arbeitszimmer / Musterstadt / 2026");
   });
 
-  it("bildet die Anschrift aus den Firmendaten und lässt leere Teile weg", () => {
+  it("nennt Steuerpflichtigen und Anschrift des Betriebs aus den Firmendaten und lässt leere Teile weg (#3621)", () => {
     const a = aufstellung();
-    expect(arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31").objektzeile.startsWith("Beispielweg 12, 12345 Musterstadt /")).toBe(true);
-    expect(arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "Musterstadt" }, "2026-12-31").objektzeile).toMatch(
-      /^Musterstadt \/ /,
-    );
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.steuerpflichtiger).toBe("Steuerpflichtiger: Testfirma");
+    expect(d.anschriftDesBetriebs).toBe("Anschrift des Betriebs: Beispielweg 12, 12345 Musterstadt");
+    expect(d.objektzeile.startsWith("Beispielweg")).toBe(false);
+    // Ohne Straße und PLZ bleibt der Ort
+    const nurOrt = arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "Musterstadt" }, "2026-12-31");
+    expect(nurOrt.anschriftDesBetriebs).toBe("Anschrift des Betriebs: Musterstadt");
+    expect(nurOrt.steuerpflichtiger).toBe("Steuerpflichtiger: Testfirma");
+    // Ohne Anschrift entfällt die Anschrift-des-Betriebs-Zeile ganz, die Kopfzeile der Zahlen bleibt
     const ohne = arbeitszimmerAufstellungPdfData(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31");
+    expect(ohne.anschriftDesBetriebs).toBe("");
     expect(ohne.objektzeile).toBe("Februar bis Dezember 2026 · 4 Quelldokumente · 4 Buchungsvorgänge · 4 Buchungspositionen");
-    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31"));
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, { name: "Testfirma", strasse: "", plz: "", ort: "" }, "2026-12-31")).replace(/\s+/g, " ");
     expect(text).not.toContain("Beispielweg");
+    expect(text).not.toContain("Anschrift des Betriebs:");
+    expect(text).toContain("Steuerpflichtiger: Testfirma");
+    // Leere Firmendaten: beide Zeilen entfallen samt Beschriftung
+    const leer = arbeitszimmerAufstellungPdfData(a, { name: "", strasse: "", plz: "", ort: "" }, "2026-12-31");
+    expect(leer.steuerpflichtiger).toBe("");
+    expect(leer.anschriftDesBetriebs).toBe("");
+    const textLeer = pdfText(buildArbeitszimmerAufstellungPdf(a, { name: "", strasse: "", plz: "", ort: "" }, "2026-12-31")).replace(/\s+/g, " ");
+    expect(textLeer).not.toContain("Steuerpflichtiger");
+    expect(textLeer).not.toContain("Anschrift des Betriebs:");
   });
 
   it("druckt bei mehreren Flächen je Fläche eine Zeile und zählt Buchungen ohne Fläche", () => {
@@ -231,7 +253,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
       vorsteuerAbziehbar: 0,
     });
     const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
-    expect(d.objektzeile).toBe("Beispielweg 12, 12345 Musterstadt / Februar 2026 · 1 Quelldokument · 1 Buchungsvorgang · 1 Buchungsposition");
+    expect(d.objektzeile).toBe("Februar 2026 · 1 Quelldokument · 1 Buchungsvorgang · 1 Buchungsposition");
     expect(d.ustHinweis).toBe(
       "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 0,00 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
     );
@@ -359,6 +381,8 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(datenOhne.umfang.text).not.toContain("Belege ohne Zahlung");
     expect(datenOhne.umfang.text).toContain("Maßgeblich ist das Zahlungsdatum nach § 11 Abs. 2 EStG, nicht das Buchungsdatum.");
     expect(datenOhne.umfang.text).toContain("Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG");
+    // #3623: Schlusssatz des Umfangs
+    expect(datenOhne.umfang.text).toContain("Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.");
     const blattOhne = pdfText(buildArbeitszimmerAufstellungPdf(ohne, firma, "2026-12-31")).replace(/\s+/g, " ");
     expect(blattOhne).not.toContain("E6003201");
     expect(blattOhne).not.toContain("Ein Anteil, der als Miete für Geschäftsräume gebucht ist");
