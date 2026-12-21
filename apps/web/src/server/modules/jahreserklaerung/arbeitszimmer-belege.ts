@@ -234,6 +234,9 @@ function altbestandZeilen(
   amounts: readonly Betrag[],
 ): Splitzeile[] {
   if (amounts.length === 0) return [];
+  // Bei 100 % Privatanteil bucht das Journal nichts aufs Arbeitszimmerkonto: keine Aufwandszeile, keine Entnahme.
+  // Unter 100 % bleibt die Zeile stehen, auch wenn ihr betrieblicher Rest auf 0 Cent rundet — die Entnahme bucht das Journal.
+  if (doc.privateShare === 100) return [];
   const betrieblich = positionenAusBeleg({ category: doc.category, ownAccountId: doc.ownAccountId, privateShare: 0, fremd: false }, amounts);
   const kennung = (platz: number, entnahme = false) => `altbestand:${doc.id}:${entnahme ? "privat" : "betrieblich"}:${platz}`;
   const zeilen: Splitzeile[] = [];
@@ -241,8 +244,6 @@ function altbestandZeilen(
     const platz = i + 1;
     const netto = belegAnteile(p.net, doc.privateShare);
     const steuer = belegAnteile(p.tax, doc.privateShare);
-    // Bei 100 % Privatanteil bucht das Journal nichts aufs Arbeitszimmerkonto: keine Aufwandszeile, keine Entnahme
-    if (netto.business === 0 && steuer.business === 0) continue;
     const gemeinsam = { documentId: doc.id, description: p.description, taxRate: p.taxRate, allocation: p.allocation ?? null };
     zeilen.push({
       ...gemeinsam,
