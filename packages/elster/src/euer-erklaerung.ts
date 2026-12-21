@@ -77,6 +77,9 @@ export function euerTotals(f: EuerFigures, ausschluss: Cents = 0): { einnahmen: 
 /** Ab diesem Jahr kennt die Anlage EÜR (E77) W-IdNr (E6000404) und Leitsteuernummer (E6000026); in 2023 und 2024 lehnt ERiC 45.2.6.0 sie ab */
 export const EUER_BETRIEBSANGABEN_AB = 2025;
 
+/** Höchstzahl Zeichen der Art des Betriebs (E6000017, `String_MinL1_MaxL25`) */
+export const ART_DES_BETRIEBS_MAX = 25;
+
 export interface EuerAllgemein {
   /** Art des Betriebs, z. B. „Softwareentwicklung“ */
   artDesBetriebs: string;
@@ -113,6 +116,9 @@ function allgemein(input: EuerXmlInput): XmlNode {
   const wIdnrFehler = wIdnr === undefined ? null : wIdnrProblem(wIdnr);
   if (wIdnrFehler) throw new ElsterEingabeError(`${wIdnrFehler} (${wIdnr})`);
   if (leitsteuernummer13 !== undefined) checkSteuernummer13(leitsteuernummer13);
+  // E6000017 ist im Schema E77 auf 25 Zeichen begrenzt; ERiC lehnt mehr ab
+  if ([...input.allgemein.artDesBetriebs].length > ART_DES_BETRIEBS_MAX)
+    throw new ElsterEingabeError(`Die Art des Betriebs „${input.allgemein.artDesBetriebs}“ hat mehr als ${ART_DES_BETRIEBS_MAX} Zeichen.`);
   return [
     "Allg",
     [

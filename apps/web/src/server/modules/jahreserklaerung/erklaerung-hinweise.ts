@@ -1,5 +1,5 @@
 import { formatEuro, kalenderjahr } from "@haben/core";
-import { ERSTES_ERKLAERUNGSJAHR } from "@haben/elster";
+import { ART_DES_BETRIEBS_MAX, ERSTES_ERKLAERUNGSJAHR } from "@haben/elster";
 import type { Betrieb } from "../kostenstellen/index.ts";
 import { companyIssuesWithField, type Company, type CompanyField } from "../stammdaten/index.ts";
 import type { Issue } from "./typen.ts";
@@ -12,16 +12,15 @@ export function companyDataIssues(company: Company, weitere: CompanyField[] = []
   return companyIssuesWithField(company, weitere).map(({ text, feld }) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma", feld }));
 }
 
-/** Was an einem Betrieb für die Anlage EÜR fehlt: die Einkunftsart, mit Link in die Betriebe der Einstellungen (#484) */
+/** Was an einem Betrieb für die Anlage EÜR fehlt oder nicht passt: Einkunftsart und die Länge des Namens, mit Link in die Betriebe der Einstellungen (#484) */
 export function betriebIssues(betrieb: Betrieb): Issue[] {
-  if (betrieb.einkunftsart) return [];
+  const fehler = (text: string): Issue => ({ tone: "fehler", text, link: "/einstellungen", bereich: "konten" });
   return [
-    {
-      tone: "fehler",
-      text: `Die Einkunftsart von „${betrieb.name}“ fehlt; die Anlage EÜR braucht sie.`,
-      link: "/einstellungen",
-      bereich: "konten",
-    },
+    ...(betrieb.einkunftsart ? [] : [fehler(`Die Einkunftsart von „${betrieb.name}“ fehlt; die Anlage EÜR braucht sie.`)]),
+    // Der Name ist in der Anlage EÜR die Art des Betriebs (E6000017)
+    ...([...betrieb.name.trim()].length > ART_DES_BETRIEBS_MAX
+      ? [fehler(`Der Name von „${betrieb.name}“ ist in der Anlage EÜR die Art des Betriebs und hat dort höchstens ${ART_DES_BETRIEBS_MAX} Zeichen; kürze ihn.`)]
+      : []),
   ];
 }
 
