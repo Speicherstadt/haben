@@ -1,4 +1,5 @@
-import { and, between, eq, inArray, isNull, lt, or, isNotNull } from "drizzle-orm";
+import { kalenderjahrZeitraum } from "@haben/core";
+import { and, between, eq, inArray, isNull, lte, or, isNotNull } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /**
@@ -11,7 +12,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
  * auf einem Konto ohne Zeile der EÜR steht; dann gäbe es für den Betrieb eine Abgabe ohne Werte.
  */
 export async function betriebeDesJahres(q: Db | Tx, year: number): Promise<Set<string>> {
-  const bis = `${year + 1}-01-01`;
+  const { von, bis } = kalenderjahrZeitraum(year);
   const c = schema.costCenters;
   const kost1 = and(eq(c.dimension, "kost1"), isNotNull(c.betriebId));
   const s = schema.annualSubmissions;
@@ -22,7 +23,7 @@ export async function betriebeDesJahres(q: Db | Tx, year: number): Promise<Set<s
       .from(schema.journalLines)
       .innerJoin(schema.journalEntries, eq(schema.journalEntries.id, schema.journalLines.entryId))
       .innerJoin(c, and(kost1, eq(c.code, schema.journalLines.kost1)))
-      .where(between(schema.journalEntries.date, `${year}-01-01`, `${year}-12-31`)),
+      .where(between(schema.journalEntries.date, von, bis)),
     q
       .selectDistinct({ id: schema.iabAbzuege.betriebId })
       .from(schema.iabAbzuege)
@@ -31,7 +32,7 @@ export async function betriebeDesJahres(q: Db | Tx, year: number): Promise<Set<s
       .selectDistinct({ id: c.betriebId })
       .from(schema.assets)
       .innerJoin(c, and(kost1, eq(c.id, schema.assets.kost1Id)))
-      .where(lt(schema.assets.acquisitionDate, bis)),
+      .where(lte(schema.assets.acquisitionDate, bis)),
     q
       .selectDistinct({ id: s.betriebId })
       .from(s)

@@ -71,14 +71,11 @@ function steuerdaten(eingabe: Steuerdaten, aktuell: Pick<Betrieb, "steuernummer"
       : eingabe.steuernummer === undefined && eingabe.bundesland === undefined
         ? (aktuell?.bundesland ?? null)
         : (eingabe.bundesland ?? null);
+  if (nummer !== null && !land) throw new BetriebError("Wähle das Bundesland der Steuernummer.", { felder: ["bundesland"] });
   // Wie die Firmendaten: Eine Nummer im ELSTER-Format eines anderen Landes speichert das erkannte Land
-  let bundesland = land;
-  if (nummer !== null) {
-    if (!land) throw new BetriebError("Wähle das Bundesland der Steuernummer.", { felder: ["bundesland"] });
-    const erkannt = erkenneSteuernummer(nummer, land);
-    if (erkannt.fehler !== undefined) throw new BetriebError(`Steuernummer: ${erkannt.fehler}`, { felder: ["steuernummer"] });
-    bundesland = erkannt.land;
-  }
+  const erkannt = nummer !== null && land ? erkenneSteuernummer(nummer, land) : null;
+  if (erkannt?.fehler !== undefined) throw new BetriebError(`Steuernummer: ${erkannt.fehler}`, { felder: ["steuernummer"] });
+  const bundesland = erkannt?.land ?? null;
   const wIdnr = eingabe.wIdnr === undefined ? (aktuell?.wIdnr ?? null) : eingabe.wIdnr?.trim().toUpperCase() || null;
   const wIdnrFehler = wIdnr === null ? null : wIdnrProblem(wIdnr);
   if (wIdnrFehler) throw new BetriebError(wIdnrFehler, { felder: ["wIdnr"] });
