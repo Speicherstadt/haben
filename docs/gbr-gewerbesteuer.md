@@ -52,10 +52,12 @@ Speichere die Angaben zum abgelaufenen Kalenderjahr. Ein Jahresabschluss ist daf
 
 ### Direkt aus Haben
 
-Für 2024 und 2025 kannst du den Hauptvordruck **GewSt 1 A** über [ERiC](elster-abgabe.md) übermitteln ([§ 14a GewStG](https://www.gesetze-im-internet.de/gewstg/__14a.html)). Das geht bei einer einzigen, unveränderten Betriebsstätte an der Firmenanschrift, ohne weitere Anlagen oder Beteiligungen an anderen Personengesellschaften. Bei Kürzungen geht es nur 2025 und nur, wenn der gesamte Betrag auf die als Betriebsausgabe erfasste Grundsteuer entfällt. In anderen Fällen, etwa bei einer [Anlage EMU](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_gewst_ufa_20_2025) für die Verlustverrechnung, nutze Mein ELSTER.
+Für 2024 und 2025 kannst du den Hauptvordruck **GewSt 1 A** über [ERiC](elster-abgabe.md) übermitteln ([§ 14a GewStG](https://www.gesetze-im-internet.de/gewstg/__14a.html)). Das geht bei einer einzigen, unveränderten Betriebsstätte an der Firmenanschrift, ohne weitere Anlagen oder Beteiligungen an anderen Personengesellschaften. Eine Kürzung in Zeile 87 ist nur 2025 möglich und nur, wenn der gesamte Betrag auf die als Betriebsausgabe erfasste Grundsteuer entfällt. In anderen Fällen, etwa bei einer [Anlage EMU](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_gewst_ufa_20_2025) für die Verlustverrechnung, nutze Mein ELSTER.
+
+Prüfe vor dem Versand die Hinzurechnungen in den Zeilen 50 bis 57. Die EÜR in Haben trennt begünstigtes Leasing von Elektrofahrzeugen und Fahrrädern nicht vom übrigen Leasing. Auch Renten, dauernde Lasten und Gewinnanteile stiller Gesellschafter fehlen im Werteblatt. Wenn du solche Beträge angeben musst, nutze Mein ELSTER.
 
 1. Wähle **GbR** oder **Eingetragene GbR (eGbR)**. Bei Aufwendungen für Rechte gib den Anteil für beschränkt Steuerpflichtige an, gegebenenfalls 0. Bestätige, dass die Voraussetzungen zutreffen.
-2. Vergleiche den Gewinn einschließlich Sonderbetrieb, die Ausgaben je Gruppe und den Verlustvortrag mit deinen Unterlagen. Haben übermittelt die vollen Aufwendungen nach Abzug der Sondervergütungen. Messbetrag und Steuer setzen Finanzamt und Gemeinde fest.
+2. Vergleiche den Gewinn einschließlich Sonderbetrieb, die Ausgaben je Gruppe und den Verlustvortrag mit deinen Unterlagen. Haben übermittelt die vollen Aufwendungen nach Abzug der Sondervergütungen. Bei Centbeträgen rundet Haben den Gewinn ab, die Grundsteuer und den Verlustvortrag auf.
 3. **Nur prüfen** sendet nichts. Bei einer Testübermittlung oder beim verbindlichen Senden prüft Haben denselben Datensatz noch einmal. Für die Abgabe schaltest du die Testübermittlung aus und bestätigst den Versand.
 
 Nach der Übermittlung findest du das Transferticket im Verlauf und den [Nachweis im Jahresarchiv](exporte.md). Eine Berichtigung gibst du über Mein ELSTER ab.

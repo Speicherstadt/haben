@@ -66,9 +66,11 @@ function Senden({ data, stand, steuer }: { data: Data; stand: string; steuer: No
         titel: `Gewerbesteuererklärung ${data.year} verbindlich senden?`,
         text: "Die Erklärung geht verbindlich an das Finanzamt.",
         fakten: [
+          { label: "Steuerart", value: "Gewerbesteuer" },
           { label: "Rechtsform", value: form === "egbr" ? "eGbR" : "GbR" },
           { label: "Zeitraum", value: String(data.year) },
           { label: "Gewinn einschließlich Sonderbetrieb", value: formatEuro(steuer.gewinn + steuer.sonderergebnis) },
+          { label: "Berechnete Gewerbesteuer", value: formatEuro(steuer.gewst) },
         ],
       }}
       footer="Vor dem Senden prüft ERiC die Erklärung. „Nur prüfen“ sendet nichts. Bei mehreren Betriebsstätten oder weiteren Anlagen wie der Anlage EMU nutze Mein ELSTER."
@@ -151,7 +153,8 @@ function useVersandfelder(steuer: NonNullable<Daten["steuer"]>, busy: boolean) {
         />
         <span>
           Wir haben eine einzige, unveränderte Betriebsstätte an der Firmenanschrift. Wir sind an keiner anderen Personengesellschaft beteiligt und brauchen nur
-          den Hauptvordruck GewSt 1 A.
+          den Hauptvordruck GewSt 1 A. Die Hinzurechnungen sind vollständig. Wir haben kein begünstigtes Leasing, keine Renten, dauernden Lasten oder
+          Gewinnanteile stiller Gesellschafter anzusetzen.
           {steuer.kuerzungen > 0 && ` Die Kürzung von ${formatEuro(steuer.kuerzungen)} besteht ausschließlich aus als Betriebsausgabe erfasster Grundsteuer.`}
         </span>
       </label>

@@ -99,6 +99,14 @@ describe("Erklärungen der GmbH: Prüfungen vor dem XML", () => {
     else expect(mitGrundsteuer()).toContain("<E4008701>101</E4008701>");
   });
 
+  it.each([2024, 2025])("Verlustvortrag in Zeile 148 zugunsten des Steuerpflichtigen in vollen Euro (%i)", (year) => {
+    const input = { ...gewst, year, rechtsform: "gbr" as const };
+    expect(buildGewStXml(input)).not.toContain("E4014801");
+    expect(buildGewStXml({ ...input, verlustvortrag: 1 })).toContain("<E4014801>1</E4014801>");
+    expect(buildGewStXml({ ...input, verlustvortrag: 50_001 })).toContain("<E4014801>501</E4014801>");
+    expect(buildGewStXml({ ...gewst, year, verlustvortrag: 50_000 })).toContain("<E4014801>500</E4014801>");
+  });
+
   it.skipIf(!process.env.ERIC_DOKU).each([2024, 2025])(
     "GewSt der GbR gegen das amtliche Schema %i",
     (year) => {

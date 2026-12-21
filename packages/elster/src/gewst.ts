@@ -40,6 +40,9 @@ export interface GewStXmlInput extends Omit<Envelope, "datenArt"> {
 /** Ganze Euro, leer bei 0 (das Feld entfällt dann) */
 const euro = (cents: Cents): string | undefined => (Math.trunc(cents / 100) === 0 ? undefined : wholeEuros(cents));
 
+// GewSt 1 A, Allgemeines: Grundsteuer und Verlustvortrag mindern den Gewerbeertrag. Bei Centbeträgen aufrunden.
+const abzug = (cents: Cents): string | undefined => (cents ? String(Math.ceil(cents / 100)) : undefined);
+
 export function buildGewStXml(input: GewStXmlInput): string {
   const envelopeInput: Envelope = { ...input, datenArt: "GewSt" };
   checkEnvelope(envelopeInput);
@@ -100,8 +103,8 @@ export function buildGewStXml(input: GewStXmlInput): string {
           ],
         ],
       ],
-      input.grundsteuer ? ["Kuerz", [["Ehw", [["E4008701", String(Math.ceil(input.grundsteuer / 100))]]]]] : null,
-      ["VJ1_EZ", [["E4014801", euro(input.verlustvortrag)]]],
+      input.grundsteuer ? ["Kuerz", [["Ehw", [["E4008701", abzug(input.grundsteuer)]]]]] : null,
+      ["VJ1_EZ", [["E4014801", abzug(input.verlustvortrag)]]],
     ],
   ];
   const e20 = [

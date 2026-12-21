@@ -108,6 +108,7 @@ describe.skipIf(!testDatabaseUrl)("GewSt 1 A der GbR über ELSTER (Postgres)", (
     for await (const chunk of exportYear(2025)) chunks.push(chunk);
     const files = unzipSync(Buffer.concat(chunks));
     const text = (pfad: string) => new TextDecoder().decode(files[`steuer/gewerbesteuer/${pfad}`]);
+    expect(new TextDecoder().decode(files["LIESMICH.txt"])).toContain("steuer/gewerbesteuer/");
     expect(text("erklaerung.xml")).toBe(xml);
     expect(text("antwort.xml")).toContain(row!.transfer_ticket);
     expect(JSON.parse(text("nachweis.json")).transferticket).toBe(row!.transfer_ticket);

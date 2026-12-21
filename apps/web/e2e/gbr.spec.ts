@@ -357,7 +357,7 @@ async function gewstPruefen(page: Page) {
   await expect(form).toBeFocused();
   await form.click();
   await page.getByRole("option", { name: "GbR", exact: true }).click();
-  await formular.getByRole("checkbox", { name: /Wir haben eine einzige/ }).check();
+  await formular.getByRole("checkbox", { name: /Wir haben eine einzige.*begünstigtes Leasing/ }).check();
   await pruefen.click();
   await expect(formular.getByText("ERiC hat die Daten geprüft, keine Fehler.")).toBeVisible();
   await abschnitt.getByLabel("Kürzungen nach § 9 GewStG").fill("100,00");
