@@ -77,6 +77,10 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     expect((await markenprofile.listMarkenprofile()).map((p) => p.name)).toEqual(["Standard", "Studio"]);
   });
 
+  it("meldet ohne gespeicherte Gestaltung ein erstes Profil namens Standard als doppelten Namen", async () => {
+    await expect(markenprofile.markenprofilAnlegen(actor, profil({ name: "standard" }))).rejects.toThrow("Ein Markenprofil „standard“ gibt es schon.");
+  });
+
   it("lehnt doppelte Namen, ungültige E-Mail, unbekannte Konten und mehr als zehn Profile ab", async () => {
     await markenprofile.markenprofilAnlegen(actor, profil());
 
@@ -119,6 +123,25 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     });
     const [geaendert] = (await markenprofile.listMarkenprofile()).filter((p) => p.id === id);
     expect(geaendert).toMatchObject({ brand: "Studio Nord", bankverbindungId: konto!.id, accent: "#AA3355" });
+  });
+
+  it("ordnet ein Layout nur dem gewählten Profil zu", async () => {
+    const layouts = await import("./layouts.ts");
+    const id = await markenprofile.markenprofilAnlegen(actor, profil());
+
+    await layouts.assignLayout(actor, "rechnung", { kind: "eingebaut", id: "atelier" }, id);
+
+    expect((await letterhead.loadDesign(undefined, id)).layouts.rechnung).toEqual({ kind: "eingebaut", id: "atelier" });
+    expect((await letterhead.loadDesign()).layouts.rechnung).toEqual({ kind: "eingebaut", id: "klar" });
+  });
+
+  it("ein Beleg des Profils erscheint im Layout dieses Profils", async () => {
+    const layouts = await import("./layouts.ts");
+    const id = await markenprofile.markenprofilAnlegen(actor, profil());
+    await sql`update letterhead_profiles set settings = jsonb_set(settings, '{layouts,rechnung}', '{"kind":"eingebaut","id":"atelier"}') where id = ${id}`;
+
+    expect((await layouts.mitEingebautemLayout("rechnung", await letterhead.loadLetterhead(undefined, id))).layout?.id).toBe("atelier");
+    expect((await layouts.mitEingebautemLayout("rechnung", await letterhead.loadLetterhead())).layout?.id).toBe("klar");
   });
 
   it("wechselt das Standardprofil", async () => {

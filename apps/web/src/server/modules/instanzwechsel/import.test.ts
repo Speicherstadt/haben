@@ -650,6 +650,34 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBe(MARKE);
   });
 
+  it("überschreibt ein Markenprofil gleichen Namens in der neuen Instanz wie die übrige Gestaltung (#245)", async () => {
+    await testinstanz();
+    await sql`insert into letterhead_profiles(id, name, is_default, settings, brand)
+      values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb, 'Muster Studio')`;
+    await sql`update contacts set letterhead_profile_id = ${MARKE} where id = ${KUNDE}`;
+    const zip = await exportierenUndNeu();
+    const stammdaten = await import("../stammdaten/index.ts");
+    const vorhanden = await stammdaten.markenprofilAnlegen(actor, { name: "studio", brand: "", email: "", phone: "", website: "", bankverbindungId: null });
+
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+    expect(await sql`select id, name, brand from letterhead_profiles where not is_default`).toEqual([
+      { id: vorhanden, name: "Studio", brand: "Muster Studio" },
+    ]);
+    expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBe(vorhanden);
+  });
+
+  it("meldet ein weiteres Markenprofil, das wie das Standardprofil der neuen Instanz heißt (#245)", async () => {
+    await testinstanz();
+    await sql`update letterhead_profiles set name = 'Hauptmarke' where is_default`;
+    await sql`insert into letterhead_profiles(name, is_default, settings) values ('Standard', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
+    const zip = await exportierenUndNeu();
+    const stammdaten = await import("../stammdaten/index.ts");
+    await stammdaten.markenprofilAnlegen(actor, { name: "Nebenmarke", brand: "", email: "", phone: "", website: "", bankverbindungId: null });
+
+    await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow("Markenprofil „Standard“: So heißt hier schon das Standardprofil");
+  });
+
   it("liest eine Datei vor Version 32: Logo und Briefpapier daneben gehören zum Standardprofil (#245)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
