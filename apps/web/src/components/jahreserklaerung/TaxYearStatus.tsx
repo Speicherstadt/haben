@@ -26,7 +26,11 @@ export function TaxYearStatus({ data }: { data: Data }) {
     );
   }
   const gewst = data.gbrGewerbesteuer;
-  if (gewst && (!gewst.gespeichert || gewst.steuer?.erklaerungsgruende.length) && !data.history.some((h) => h.form === "gewst" && h.kind === "vermerk" && h.ok))
+  if (
+    gewst &&
+    (!gewst.gespeichert || gewst.steuer?.erklaerungsgruende.length) &&
+    !data.history.some((h) => h.form === "gewst" && (h.kind === "vermerk" || h.kind === "send") && h.ok)
+  )
     return null;
   if (!taxReturns(data).every((taxReturn) => filingState(taxReturn).done)) return null;
   // Ob Feststellungs- und Einkommensteuererklärung abgegeben sind, erfährt Haben nicht

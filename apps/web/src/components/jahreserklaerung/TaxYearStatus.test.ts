@@ -28,6 +28,9 @@ describe("TaxYearStatus", () => {
     const pflicht = { gespeichert: true, steuer: { erklaerungsgruende: ["gewerbeertrag"] } };
     expect(html({ ...basis, gbrGewerbesteuer: { gespeichert: false } })).toBe("");
     expect(html({ ...basis, gbrGewerbesteuer: pflicht })).toBe("");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "test", ok: true }] })).toBe("");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "send", ok: false }] })).toBe("");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "send", ok: true }] })).toContain("Alle abgegeben");
     expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "vermerk", ok: true }] })).toContain("Alle abgegeben");
     expect(html({ ...basis, gbrGewerbesteuer: { gespeichert: true, steuer: { erklaerungsgruende: [] } } })).toContain("Alle abgegeben");
   });

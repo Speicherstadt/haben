@@ -16,6 +16,8 @@ import {
   meinElsterWerte,
   submitAnnual,
   submitKapg,
+  submitGbrGewst,
+  gbrGewstVersandSchema,
   vermerkBetrag,
   vermerkFelder,
   vermerkPruefung,
@@ -208,6 +210,34 @@ export const submitKapgReturn = createServerFn({ method: "POST" })
           today: today(),
         });
         return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
+
+export const submitGbrGewstReturn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      year: yearSchema,
+      kind: z.enum(["validate", "test", "send"]),
+      pin: z.string().max(64).optional(),
+      angaben: gbrGewstVersandSchema,
+    }),
+  )
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `jahreserklaerung.gewst.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const { ok, code, message, transferTicket } = await submitGbrGewst(context.user.id, data.year, elsterClient(), {
+          kind: data.kind,
+          pin: data.pin,
+          angaben: data.angaben,
+          today: today(),
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+        });
+        return { ok, code, message, transferTicket: transferTicket ?? null };
       },
     }),
   );

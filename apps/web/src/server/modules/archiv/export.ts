@@ -17,6 +17,7 @@ import { masterDataFiles } from "./export-master-data.ts";
 import { orderConfirmationFiles } from "./export-order-confirmations.ts";
 import { deliveryNoteFiles } from "./export-delivery-notes.ts";
 import { HABEN_VERSION, readme } from "./export-readme.ts";
+import { gewstNachweis } from "./gbr-gewst-nachweis.ts";
 import { gewerbesteuerArchiv } from "./gbr-gewst-csv.ts";
 import { gbrReportCsv } from "./gbr-csv.ts";
 import { vatFiles } from "./export-vat.ts";
@@ -74,7 +75,7 @@ export async function exportYears(now = new Date()): Promise<number[]> {
     union select extract(year from booking_date)::int from bank_transactions where bank_account_id not in (select id from bank_accounts where excluded_at is not null)
     union select year::int from vat_returns
     union select year::int from gbr_shares
-    union select year::int from annual_submissions where form = 'gewst' and kind = 'vermerk' and figures ? 'gbrGewerbesteuer'
+    union select year::int from annual_submissions where form = 'gewst' and kind in ('vermerk','send') and ok and figures ? 'gbrGewerbesteuer'
     union select year::int from corporate_tax_inputs where data ? 'gbrGewerbesteuer'
     union select extract(year from date)::int from lexoffice_vouchers
     union select extract(year from date)::int from legacy_order_documents
@@ -106,6 +107,7 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   yield* bookingFiles(year, company?.rechtsform === "gbr", problems, today(now));
   const accounts = yield* bankFiles(year, invoiceNumbers, documentPaths, problems);
   yield* vatFiles(year, problems);
+  yield* gewstNachweis(year);
   // GbR: Gewinnanteile, Einlagen und Entnahmen je Gesellschafter für die Feststellung (#639), nach dem Vermerk der
   // Anlage EÜR so, wie sie abgegeben wurde
   if (company?.rechtsform === "gbr") {

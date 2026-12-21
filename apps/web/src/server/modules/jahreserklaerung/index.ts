@@ -56,3 +56,4 @@ export { abgegebeneGbrGewst, aktuelleGbrGewst, gbrGewstAnsicht, type GbrGewstWer
 export { gbrGewerbesteuerAngabenSchema, gbrGewerbesteuerJahr, gbrGewstPflicht, mitGewerbesteuer, saveGbrGewerbesteuerAngaben } from "./gbr-gewerbesteuer.ts";
 
 export { einzelBilanzgewinn } from "./bilanzgewinn.ts";
+export { submitGbrGewst, gbrGewstVersandSchema } from "./gbr-gewst-versand.ts";
