@@ -124,6 +124,20 @@ describe.skipIf(!testDatabaseUrl)("Ausgelesene Abrechnung mit einem Satz im Minu
     expect(await salden(id)).toEqual({ "1571": 262, "1576": 958, "1600": -10_000, "4210": 8_780 });
   }, 30_000);
 
+  it("hält eine Abrechnung ohne Vorauszahlung nicht an, wenn der Beleg die Steuer einen Cent anders druckt", async () => {
+    // 19 % auf 100,00 € druckt der Beleg je Zeile gerundet mit 19,01 €; gebucht wird, was er nennt
+    const id = await auslesen({
+      ...antwort("226.01"),
+      betraege: [
+        { steuersatz: "19", netto: "100.00", steuer: "19.01", vorzeichen: "plus" },
+        { steuersatz: "7", netto: "100.00", steuer: "7.00", vorzeichen: "plus" },
+      ],
+      abrechnung: { aufwand: "226.01", zahlungen: [], saldo: "226.01" },
+    });
+    await documents.bookDocument(actor, id);
+    expect(await salden(id)).toEqual({ "1571": 700, "1576": 1_901, "1600": -22_601, "4210": 20_000 });
+  }, 30_000);
+
   it("macht einen angehaltenen Entwurf über „Mit KI neu auslesen“ wieder buchbar", async () => {
     const gelesen = antwort("33.20");
     const id = await auslesen({

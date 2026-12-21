@@ -510,7 +510,7 @@ Bei mehreren Steuersätzen teilt Haben die Differenz im Verhältnis ihrer Nettok
 | Nach der Auslesung: „… bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus“ | Der Beleg trägt nur die Differenz als Gesamt. Leg je Steuersatz eine Position mit seinem Teil der Differenz an; bis dahin hält **Buchen** an. |
 
 > [!IMPORTANT]
-> Die Versionen 0.19.0 und 0.19.1 zählten eine Minus-Position beim Teilen wie eine Plus-Position. Bei einer damit gebuchten Abrechnung mit Minus-Position und mehreren Steuersätzen können Aufwand und Vorsteuer falsch sein: [Storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen).
+> Die Versionen 0.19.0 und 0.19.1 teilten manche Abrechnungen mit mehreren Steuersätzen falsch auf: solche mit einer Minus-Position und solche ohne Vorauszahlungen. Aufwand und Vorsteuer können dann falsch sein: [Storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen).
 
 Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Die Betragsprobe gibt es nur, wenn der Beleg einen Saldo nennt; ohne Saldo prüft Haben nur die Kosten gegen die Kostensumme. Der Betrag gehört nie auf die Kostensumme.
 

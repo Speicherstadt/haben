@@ -40,20 +40,28 @@ export function abrechnungKontierung(
 
 /**
  * Passt die gespeicherte Aufteilung der Differenz zu den Kostenpositionen? Bis v0.19.1 zählte eine Minus-Position beim
- * Verteilen wie eine Plus-Position. „Buchen“ speichert nur einen geänderten Beleg, und eine Neuerfassung übernimmt die
- * Beträge des Originals: Ohne diese Probe buchten solche Entwürfe weiter die falsche Vorsteuer, während die Vorschau
- * schon die richtige zeigt. Speichern rechnet neu; dafür steht `amounts` am Hinweis, daran erkennt das Formular den
- * Beleg als geändert (-beleg-felder.ts). Ohne Minus neben Plus bleibt die Aufteilung der Auslesung, wie sie ist.
+ * Verteilen wie eine Plus-Position, und ohne Vorauszahlung verschob ein Rundungscent den ganzen Betrag. „Buchen“ speichert
+ * nur einen geänderten Beleg, und eine Neuerfassung übernimmt die Beträge des Originals: Ohne diese Probe buchten solche
+ * Entwürfe weiter die falsche Vorsteuer, während die Vorschau schon die richtige zeigt. Speichern rechnet neu; dafür steht
+ * `amounts` am Hinweis, daran erkennt das Formular den Beleg als geändert (-beleg-felder.ts).
+ *
+ * Mit Vorauszahlungen und ohne Minus neben Plus bleibt die Aufteilung der Auslesung, wie sie ist. Ohne Vorauszahlung darf
+ * der Beleg die Steuer anders runden als Haben, bis zu einem Cent je Position.
  */
 export function abrechnungAufteilungIssue(
   merker: AbrechnungMerker | null,
   amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
   positionen: readonly Belegposition[],
 ): { text: string; feld?: "amounts" } | null {
-  if (!merker || !gemischteVorzeichen(positionen.map((p) => p.net))) return null;
+  if (!merker) return null;
+  const gemischt = gemischteVorzeichen(positionen.map((p) => p.net));
+  if (!gemischt && merker.zahlungen.length > 0) return null;
   const soll = abrechnungBetraege(positionen, merker);
-  if (soll === null) return { text: abrechnungNichtTeilbar(positionen).replace(/\.$/, "") };
-  const passt = soll.length === amounts.length && soll.every((s) => amounts.some((a) => a.taxRate === s.taxRate && a.net === s.net && a.tax === s.tax));
+  if (soll === null) return gemischt ? { text: abrechnungNichtTeilbar(positionen).replace(/\.$/, "") } : null;
+  const spielraum = gemischt ? 0 : positionen.length;
+  const gleich = (a: Cents, b: Cents) => Math.abs(a - b) <= spielraum;
+  const passt =
+    soll.length === amounts.length && soll.every((s) => amounts.some((a) => a.taxRate === s.taxRate && gleich(a.net, s.net) && gleich(a.tax, s.tax)));
   return passt ? null : { text: "Die Aufteilung der Differenz passt nicht zu den Kostenpositionen; speichere den Beleg neu", feld: "amounts" };
 }
 

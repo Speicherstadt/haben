@@ -211,6 +211,37 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung mit Minus-Position: die Vorsteuer 
     expect(await salden(id)).toEqual([]);
   }, 30_000);
 
+  it("hält auch ohne Minus-Position an, wenn ein Rundungscent die Beträge verschoben hatte", async () => {
+    await firma("SKR03", "ist");
+    // 100,00 € zu 19 % auf drei Positionen und 100,00 € zu 7 %, nichts vorausgezahlt: 226,00 €
+    const kosten: Kosten = [
+      [1900, 3_333],
+      [1900, 3_333],
+      [1900, 3_334],
+      [700, 10_000],
+    ];
+    const ohneZahlung = { ...eingabe(kosten, 22_600), abrechnung: { aufwand: 22_600, zahlungen: [], saldo: 22_600, kostensumme: 22_600, betrag: 22_600 } };
+    const id = await hochladen();
+    await documents.updateDocument(actor, id, ohneZahlung);
+    const richtig = await betragszeilen(id);
+    expect(richtig).toEqual([
+      [1900, 10_000, 1_900],
+      [700, 10_000, 700],
+    ]);
+    // So stand der Entwurf bis v0.19.1 da: 226,00 € neu verteilt, je Satz 113,00 €
+    await sql`update document_amounts set net = 9496, tax = 1804 where document_id = ${id} and tax_rate = 1900`;
+    await sql`update document_amounts set net = 10561, tax = 739 where document_id = ${id} and tax_rate = 700`;
+    await sql`update documents set net = 20057, tax = 2543 where id = ${id}`;
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Aufteilung der Differenz passt nicht zu den Kostenpositionen/);
+    await documents.updateDocument(actor, id, ohneZahlung);
+    expect(await buchen(id)).toEqual([
+      ["1571", 700],
+      ["1576", 1_900],
+      ["1600", -22_600],
+      ["4210", 20_000],
+    ]);
+  }, 30_000);
+
   it("bucht ohne Vorauszahlung die Steuer jedes Satzes, auch wenn viele Positionen einzeln gerundet sind", async () => {
     await firma("SKR03", "ist");
     // 100,00 € zu 7 % und zehnmal −1,03 € zu 19 %: 107,00 € − (10,30 € + 1,96 €) = 94,74 €
