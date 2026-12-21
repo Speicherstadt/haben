@@ -88,6 +88,8 @@ function einBild2026(): Buffer {
   );
 }
 
+test.describe.configure({ mode: "serial" });
+
 test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im Archiv", async ({ browser }) => {
   const { page, pageErrors } = await durchlaufSeite(browser);
   await einrichten(page);
