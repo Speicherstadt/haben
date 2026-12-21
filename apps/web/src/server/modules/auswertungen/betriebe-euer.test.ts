@@ -349,6 +349,19 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
   });
 
+  it.each(["SKR03", "SKR04"] as const)(
+    "Tagespauschale Lehre (%s): die Einlage der Pauschale zählt bei Lehre wie ihr Aufwand (Plan 3.5, übrige Zeilen der Buchung)",
+    async (kr) => {
+      await reset(kr, "ist");
+      // 8 Tage × 6 € = 48 €, gebucht Aufwand (SKR03 4287, SKR04 6347; KOST1 Lehre) an Privateinlage (ohne KOST1)
+      await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-05", tage: 8, kost1Id: kost.LEHRE }, TODAY);
+      const lehre = await annual.euerYear(2025, betriebe.LEHRE);
+      expect(betrag((await jeBetrieb(2025)).get(betriebe.LEHRE)!.euer, "pauschale:homeoffice")).toBe(4_800);
+      expect(lehre.figures.einlagen).toBe(4_800);
+      expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
+    },
+  );
+
   it("Beleg Photovoltaik und ohne KOST1, privat bezahlt: zwei Betriebe (ohne KOST1 ist der Rückfall-Betrieb), die Einlage bleibt dort", async () => {
     await reset("SKR03", "ist");
     await beleg("2025-05-10", [
