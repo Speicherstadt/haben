@@ -190,6 +190,35 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Leistung nach dem Belegmonat (#218
     ]);
   });
 
+  it("privat bezahlt mit „Bezahlt am“ und Teilleistungen: freigabeNachziehen bucht nichts zum Monatsende nach (#3625)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-05T12:00:00Z") });
+    await f.firma();
+    const id = await f.beleg({
+      datum: "2026-12-28",
+      von: "2027-01-01",
+      bis: "2027-02-28",
+      teilleistungen: true,
+      payment: "privat",
+      paidAt: "2027-01-04",
+    });
+    // Die Zahlung am 04.01.2027 lässt die ganze Steuer im Januar entstehen (§ 13b Abs. 4 Satz 2 UStG)
+    expect([await f.monat(2027, 1), await f.monat(2027, 2)]).toEqual([voll, leer13b]);
+    const buchhaltung = await import("../buchhaltung/index.ts");
+    await db.transaction(async (tx) => {
+      expect(await umsatzsteuer.freigabeNachziehen(tx, id, await buchhaltung.openBooks(tx), "2027-02-10")).toBe(true);
+    });
+    // Ohne den Zahlungstag kennt der Weg das „Bezahlt am“ nicht und storniert die Hälfte zum 31.01. und bucht sie am 10.02. nach
+    const freigaben = async () =>
+      Number((await sql`select count(*)::int as n from journal_entries where source_type = 'freigabe' and source_id = ${id}`)[0]!.n);
+    expect(await freigaben()).toBe(1);
+    expect([await f.monat(2027, 1), await f.monat(2027, 2)]).toEqual([voll, leer13b]);
+    expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
+    await ohneAbweichung([
+      [2027, 1],
+      [2027, 2],
+    ]);
+  });
+
   it("Vorkasse vor dem Belegdatum: die Steuer im Monat der Zahlung, auch vor dem Belegmonat", async () => {
     await f.firma();
     const id = await f.beleg({ datum: "2026-11-20" });

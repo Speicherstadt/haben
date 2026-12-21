@@ -139,11 +139,11 @@ async function spaetereFreigaben(tx: Tx, documentId: string, nach: string) {
  * wartet, #2201). Ohne Freigabe (abgeschlossenes Jahr) passiert nichts. Was bis zum Monat des Ereignisses noch auf seinen
  * Tag wartet, holt es vorher zu diesem Tag nach, damit es nicht am Tag des Ereignisses landet.
  */
-export async function freigabe13bNachziehen(tx: Tx, doc: Beleg13b, books: Books, datum: string): Promise<boolean> {
+export async function freigabe13bNachziehen(tx: Tx, doc: Beleg13b & { payment: string; paidAt: string | null }, books: Books, datum: string): Promise<boolean> {
   if (!doc.documentDate) return false;
   if (!(await fuehrtFreigabe(tx, doc.id))) return false;
   const monat = monatsendeVon(datum);
-  await nachholen13b(tx, doc, books, monat, (tag) => jahrGeschlossen(tx, tag));
+  await nachholen13b(tx, doc, books, monat, (tag) => jahrGeschlossen(tx, tag), bezahltAmGetrennt(doc));
   const gesamt = await gesamt13b(tx, doc.id);
   const plan = await plan13b(tx, { ...doc, documentDate: doc.documentDate }, gesamt);
 
