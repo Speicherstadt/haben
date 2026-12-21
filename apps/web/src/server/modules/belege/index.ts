@@ -76,6 +76,7 @@ export { auswertungsKontierung, splitLines } from "./splits.ts";
 export { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
 export { belegZeilen, kostenstellenDerPositionen, wirksameVorsteuer } from "./belegbuchung.ts";
+export { belegOhneSphaere } from "./beleg-sphaeren.ts";
 export { betriebeDerPositionen, type BetriebeJePosition } from "./beleg-betriebe.ts";
 export { supplierDocuments } from "./lieferant-belege.ts";
 export { documentReferenceSchema, type DocumentReference } from "./external-reference.ts";

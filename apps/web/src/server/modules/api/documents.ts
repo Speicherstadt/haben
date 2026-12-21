@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import {
   belegKategorie,
+  belegOhneSphaere,
   betriebeDerPositionen,
   bookingIssues,
   documentCancellation,
@@ -36,6 +37,7 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
     inVorlage: boolean;
     assetId: string | null;
     betriebe: Awaited<ReturnType<typeof betriebeDerPositionen>>;
+    ohneSphaere: string | null;
   };
 
 const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
@@ -81,7 +83,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
 }
 
 function documentOut(
-  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, assetId }: Loaded,
+  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, ohneSphaere, assetId }: Loaded,
   request: ApiRequest,
 ): z.output<typeof documentSchema> {
   // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Zeilen bleiben leer, die Splits nur gespeichert
@@ -113,7 +115,7 @@ function documentOut(
           tax,
           vorsteuerAnteil: vorsteuerAnteil ?? null,
         })),
-    issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe }),
+    issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
     assetId,
@@ -132,6 +134,7 @@ async function load(id: string): Promise<Loaded | null> {
     company,
     inVorlage: await inVorlageLautKi(id),
     betriebe: await betriebeDerPositionen(db, loaded.positionen, company),
+    ohneSphaere: await belegOhneSphaere(db, company, loaded.positionen),
     assetId: await assetIdOfDocument(id),
   };
 }

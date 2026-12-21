@@ -374,7 +374,21 @@ Wähle **Sammelposten** beim Anlegen ausdrücklich aus. Eine vorhandene `9` ohne
 
 Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im selben Feld nicht erneut vergeben. Ist eine Standardkennung belegt, vereinbare mit der Kanzlei eine freie Kennung, etwa `KULTUR`. Eine Standardkennung kannst du ohne Zuordnung oder mit der Zuordnung aus der Tabelle anlegen.
 
-Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragszeile beim Festschreiben von eigenen Rechnungen, Eingangsbelegen und Direktbuchungen im Bankabgleich eine KOST1 mit Sphäre. Im Bankabgleich gilt das auch für Einnahmen ohne Rechnung und Gebühren. Für automatisch zugeordnete Rücklastschriftgebühren hinterlegst du eine KOST1 mit Sphäre am Bankkonto. Bestandskonten brauchen keine Sphäre. KOST2 bleibt frei für Projekte.
+Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOST1 mit Sphäre, auch der Sammelposten zählt. Geprüft wird beim Festschreiben von eigenen Rechnungen, beim Buchen von Eingangsbelegen und bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) samt Gebühren. Bestandskonten brauchen keine Sphäre, auch **Hardware** und Anlagegüter nicht. KOST2 bleibt frei für Projekte.
+
+- **Schlussrechnung:** Die KOST1 steht an den Leistungen, Anzahlungen und ihre Abzüge brauchen keine.
+- **Korrektur:** Hat die ursprüngliche Rechnung Positionen ohne Sphäre, darf auch die Korrektur ohne bleiben. Sonst stünde nur die Minderung in einer Sphäre. Hat jede Position eine, braucht auch die Korrektur eine.
+- **Storno und Rechnungsaustausch:** Beide behalten die Zuordnung der ursprünglichen Rechnung.
+- **Steuerfreie Rechnung mit einer Minusposition:** Plus und Minus passen nur mit derselben KOST1 in einen DATEV-Satz. Stelle für verschiedene Sphären getrennte Rechnungen.
+
+Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
+
+- Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
+- Skonto, Forderungsausfall und andere Ausbuchungen;
+- Abschreibung und Abgang einer Anlage ohne KOST1;
+- Löhne, Bareinnahmen ohne Rechnung, manuelle Buchungen und übernommene Fremdrechnungen.
+
+Abschreibungen folgen der KOST1 der [Anlage](anlagen.md#so-gehst-du-vor). Wähle sie vor der ersten Abschreibung, danach ist sie fest.
 
 Bereits gebuchte Vorgänge bleiben unverändert. Du kannst sie auch ohne Sphäre stornieren.
 

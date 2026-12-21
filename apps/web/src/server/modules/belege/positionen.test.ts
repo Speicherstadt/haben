@@ -102,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
         amounts: [{ taxRate: 0, net: 1000_00, tax: 0 }],
       });
     const alt = await miete();
-    await expect(documents.bookDocument(actor, alt)).rejects.toThrow(/Position 2.*(4210|6310).*Sphäre/);
+    await expect(documents.bookDocument(actor, alt)).rejects.toThrow(/: Position 2 ohne Sphäre/);
     const id = await miete(zweck);
     await documents.bookDocument(actor, id);
     const { sphaerenBericht } = await import("../auswertungen/index.ts");

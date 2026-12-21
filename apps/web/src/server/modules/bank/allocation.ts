@@ -29,7 +29,7 @@ import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { offeneLohnverbindlichkeit, sperreLohnzahlung } from "../lohn/index.ts";
-import { loadCostCenterCodes } from "../kostenstellen/index.ts";
+import { loadCostCenterCodes, ohneSphaere, SPHAERE_ANLEGEN } from "../kostenstellen/index.ts";
 import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { kontierungSteuerzahlung, sperreSteuerrueckstellung, steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
@@ -188,6 +188,20 @@ async function buchungsKostenstellen(tx: Tx, bank: LockedTransaction, { kind, ko
   return kost1 || kost2 ? { kost1, kost2 } : undefined;
 }
 
+/** Direkt gebuchter Aufwand und Ertrag braucht eine Sphäre (#3325), gewählt oder als Vorgabe am Konto */
+async function pruefeSphaere(
+  tx: Tx,
+  company: Awaited<ReturnType<typeof openBooks>>,
+  bank: LockedTransaction,
+  { kind, kost1Id }: Part & z.infer<typeof allocationOptionsSchema>,
+  teil?: number,
+) {
+  if (!direktMitKostenstelle(kind)) return;
+  const ort = `${teil ? `Teil ${teil}: ` : ""}${kind === "gebuehren" ? "Gebühr" : "Direktbuchung"}`;
+  const problem = await ohneSphaere(tx, company, [{ ort, kost1Id: kost1Id === undefined ? bank.standardKost1Id : kost1Id }]);
+  if (problem) throw new BankError(`${problem}. Wähle eine KOST1 mit Sphäre oder hinterlege sie am Bankkonto unter „Name und Zweck“. ${SPHAERE_ANLEGEN}.`);
+}
+
 /**
  * Bucht einen Teil eines Umsatzes auf Rechnung, Beleg oder eine Buchung ohne Beleg. Der Betrag trägt das Vorzeichen,
  * mit dem er das Konto bewegt; geprüft wird hier nur gegen das Ziel (offener Betrag der Rechnung bzw. des Belegs).
@@ -210,6 +224,7 @@ export async function bookPart(
   const source = await reassignmentSource(tx, bank.id, part.amount, part.reassignsId);
   const date = source?.date ?? bank.bookingDate;
   const kostenstellen = await buchungsKostenstellen(tx, bank, part);
+  await pruefeSphaere(tx, company, bank, part, teil);
   let lines: PostingLine[];
   let description: string;
   let target: Zuordnungsziel = {};
@@ -269,7 +284,6 @@ export async function bookPart(
     date,
     description,
     sourceType: "allocation",
-    sphaeren: direktMitKostenstelle(kind) ? { teil } : undefined,
     sourceId: allocation!.id,
     gbrPartnerNumber,
     lines: onLedger(lines, company.kontenrahmen, bank),

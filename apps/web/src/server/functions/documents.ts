@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   belegeMitGleicherNummer,
   belegliste,
+  belegOhneSphaere,
   betriebeDerPositionen,
   bookDocument,
   cancelDocument,
@@ -162,6 +163,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
         : pageBookingIssues({ ...result.document, inVorlage: vorlage.inVorlage }, result.amounts, today(), result.positionen, {
             ...company,
             betriebe: betriebe ?? new Map(),
+            ohneSphaere: await belegOhneSphaere(db, company, result.positionen),
           }),
       // Wartend: Monat, auf dessen USt-Umrechnungskurs der Beleg wartet
       kursMonat,
