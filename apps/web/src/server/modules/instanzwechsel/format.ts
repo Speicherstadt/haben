@@ -55,4 +55,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 30: Beginn des Wirtschaftsjahres in den Firmendaten (#2881). Eine ältere Datei hat keinen; die Firma behält ihren, in einer
 // neuen Instanz also Januar (companySchema in stammdaten/company.ts, wirtschaftsjahrBeginnNach in auswertungen/settings-guard.ts).
 // 31: Referenz eines Dienstes am Kontakt (externalSource und externalId, #3500). Eine ältere Datei hat keine; ihre Kontakte bekommen keine.
-export const SETTINGS_EXPORT_VERSION = 31;
+// 32: Markenprofile (#245): alle Profile mit Kontaktangaben, Zahlungskonto, Logo und Briefpapier, das Profil am Kontakt.
+// Eine ältere Datei hat nur das Standardprofil mit Logo und Briefpapier daneben (logo, background); ihre Kontakte nutzen es.
+export const SETTINGS_EXPORT_VERSION = 32;

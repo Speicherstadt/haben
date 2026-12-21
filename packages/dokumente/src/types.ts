@@ -179,6 +179,11 @@ export interface Letterhead {
    * kommen nur über legal, ihre Platzhalter in der Fußzeile bleiben leer (#1651).
    */
   legalFieldOnly?: boolean;
+  /**
+   * Markenprofil, aus dem der Briefkopf stammt (#245). Für das Setzen ohne Bedeutung; der Server wählt damit das Layout
+   * der Belegart aus demselben Profil (withCustomLayout in apps/web).
+   */
+  profil?: string;
 }
 
 /** Was eine Vorlage zum Setzen bekommt; data ist schon mit dem Briefkopf ergänzt (templateInputs) */

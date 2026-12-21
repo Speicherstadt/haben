@@ -125,6 +125,22 @@ export {
 export { AccentColorError, loadDesign, loadLetterhead, lockFooter, saveAccentColor, saveDesign } from "./letterhead.ts";
 export { loadLogo, logoInfo, MAX_LOGO_BYTES, removeLogo, saveLogo } from "./logo.ts";
 export {
+  kontaktMarkenprofil,
+  listMarkenprofile,
+  markenprofilAendern,
+  markenprofilAlsStandard,
+  markenprofilAnlegen,
+  MarkenprofilError,
+  markenprofilFuerBeleg,
+  markenprofilLoeschen,
+  markenprofilProblem,
+  markenprofilSchema,
+  MAX_MARKENPROFILE,
+  type Markenprofil,
+  type MarkenprofilInput,
+  type ProfilFuerBeleg,
+} from "./markenprofile.ts";
+export {
   type CustomFont,
   fontsForRender,
   layoutsNeedingFonts,
@@ -261,7 +277,7 @@ export {
   textbausteineUebernehmen,
   alteStandardEinleitungen,
 } from "./uebernahme.ts";
-export { gestaltungUebernehmen } from "./uebernahme-gestaltung.ts";
+export { gestaltungUebernehmen, type ProfilIds } from "./uebernahme-gestaltung.ts";
 export {
   gbrPartnerDerBuchung,
   gbrPartnerForPosting,

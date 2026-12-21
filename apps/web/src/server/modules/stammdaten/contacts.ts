@@ -17,6 +17,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { melden } from "../webhooks/index.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
+import { assertMarkenprofilWaehlbar } from "./markenprofile.ts";
 import type { ContactInput } from "./contact-input.ts";
 import type { ContactReference } from "./contact-reference.ts";
 import { contactSearchFilter } from "./contact-search.ts";
@@ -181,6 +182,7 @@ export async function insertContact(
 ): Promise<Contact> {
   const values = clean(input);
   await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
+  await assertMarkenprofilWaehlbar(tx, values.letterheadProfileId);
   // Ohne eigene Nummer vergibt Haben die nächste, wenn in den Einstellungen ein Format steht; nur an Kunden,
   // ein reiner Lieferant hat keine Kundennummer (#224)
   // Eine eigene Nummer geht immer über die Sperre der Firmenzeile, damit keine gleichzeitige Vergabe sie doppelt nimmt
@@ -242,6 +244,7 @@ export async function updateContact(actor: string, id: string, input: ContactInp
     assertIban(input, current.iban);
     assertUstId(input, current.ustId);
     await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
+    await assertMarkenprofilWaehlbar(tx, values.letterheadProfileId);
     if (current.kundennummer !== values.kundennummer && (await customerNumberLocked(tx, id))) {
       throw new ContactError(
         `Die Kundennummer ${current.kundennummer} ist gesperrt, weil festgeschriebene Belege im Nummernkreis dieses Kunden sie in der Nummer tragen.`,

@@ -960,20 +960,6 @@
       "function": "public.haben_check_company_wirtschaftsjahr()"
     },
     {
-      "table": "public.company_logo",
-      "name": "company_logo_audit",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER company_logo_audit AFTER INSERT OR DELETE OR UPDATE ON public.company_logo FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
-      "function": "public.haben_audit()"
-    },
-    {
-      "table": "public.company_logo",
-      "name": "company_logo_no_truncate",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER company_logo_no_truncate BEFORE TRUNCATE ON public.company_logo FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
-      "function": "public.haben_reject_truncate()"
-    },
-    {
       "table": "public.contact_persons",
       "name": "contact_persons_audit",
       "enabled": "O",
@@ -2651,20 +2637,6 @@
       "name": "legacy_voucher_payments_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER legacy_voucher_payments_no_truncate BEFORE TRUNCATE ON public.legacy_voucher_payments FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
-      "function": "public.haben_reject_truncate()"
-    },
-    {
-      "table": "public.letterhead_background",
-      "name": "letterhead_background_audit",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER letterhead_background_audit AFTER INSERT OR DELETE OR UPDATE ON public.letterhead_background FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
-      "function": "public.haben_audit()"
-    },
-    {
-      "table": "public.letterhead_background",
-      "name": "letterhead_background_no_truncate",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER letterhead_background_no_truncate BEFORE TRUNCATE ON public.letterhead_background FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -5144,6 +5116,14 @@
       "definitionHash": "ba7698944aada950de800e5829355dec43786409feb61332a0b8e72f36aa694b"
     },
     {
+      "name": "public.haben_doc_invoices_6(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "c192b97f7898fa99ec422c82a88713f345035ca8203edd6be677b137ae5bc303"
+    },
+    {
       "name": "public.haben_doc_journal_entries_0(rid uuid)",
       "config": [],
       "language": "sql",
@@ -5246,6 +5226,14 @@
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "definitionHash": "71f4f15212199acc386e560f6a784526c6d0f57e11f29e712a6817447f6a6a37"
+    },
+    {
+      "name": "public.haben_doc_quotes_3(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "f5c5c4d33fb211d083b76226f349637e3573d34b1bbf179e68d22a81f8446f41"
     },
     {
       "name": "public.haben_doc_vat_returns_0(rid uuid)",
