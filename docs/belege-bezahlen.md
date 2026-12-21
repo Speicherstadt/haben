@@ -32,7 +32,7 @@ Bei **Privat bezahlt (Privateinlage)** – in GmbH und UG **Vom Gesellschafter a
 
 Ein abweichender Tag bucht den Beleg am Belegdatum gegen Verbindlichkeiten (bei § 13b und Erwerb an dem Tag, an dem die Steuer entsteht) und die Zahlung an Privateinlagen – in GmbH und UG an das Gesellschafter-Verrechnungskonto (SKR03 0730, SKR04 3510) – an diesem Tag. In der EÜR (Einzelunternehmen, GbR) zählt die Ausgabe im Jahr der Zahlung (§ 11 Abs. 2 Satz 1 EStG).
 
-Die Vorsteuer zählt sonst im Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG); liegt die Leistung danach, steht sie unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), greift § 13b, unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger) (Vorsteuer in Kz 67). Das Feld gibt es nur bei dieser Zahlungsart; Pauschalen, Fahrten und Sacheinlagen haben keine Belegzahlung.
+Die Vorsteuer zählt im Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), und mit abweichendem „Bezahlt am“ vor der Ausführung im Monat dieser Zahlung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG). Liegt die Leistung danach, steht sie unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), greift § 13b, unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger) (Vorsteuer in Kz 67). Das Feld gibt es nur bei dieser Zahlungsart; Pauschalen, Fahrten und Sacheinlagen haben keine Belegzahlung.
 
 Unter **Zahlungen** stehen an einem gebuchten, nicht stornierten Beleg, der über das Geschäftskonto oder bar bezahlt wird, seine Zahlungen mit Datum und Betrag, jede einzeln, auch Teilzahlungen und mehrere Umsätze zu einem Beleg:
 
