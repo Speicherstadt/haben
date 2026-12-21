@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { abzugEinspielen } from "./abzug.ts";
 import { YEAR } from "./daten.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, kontrasteInThemes, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { axeVerstoesse, bestaetigen, durchlaufSeite, kontrasteInThemes, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { optionList, pickOption, pickOptionByKeyboard } from "./pick-option.ts";
 import { gehe } from "./warten.ts";
 

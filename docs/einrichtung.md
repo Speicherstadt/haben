@@ -160,7 +160,7 @@ Deine Steuerberatung bekommt auf Wunsch einen eigenen Zugang, der nur lesen kann
 
 Die **Einstellungen** (unten links in der Navigation) sind in Bereiche geteilt: Die häufigen wie **Firma**, **Rechnungen**, **ELSTER**, **E-Mail**, **Bank** und **Sicherheit** stehen oben, Seltenes unter **Erweitert**. Links aus der App, etwa „Zertifikat hochladen“ in der Übersicht, führen direkt in den passenden Bereich. Jede Änderung an Firmendaten und Einstellungen steht im Änderungsprotokoll.
 
-Unter **Darstellung** unten links wählst du den Modus **System**, Hell oder Dunkel. Gibt der Betreiber keine feste Farbe vor, kannst du auch zwischen Wald, Ozean, Pflaume und Graphit wählen. Die Wahl gilt für diesen Browser. Rechnungen und PDFs bleiben in jeder Farbe gleich.
+Unter **Darstellung** unten links wählst du den Modus **System**, Hell oder Dunkel. Gibt der Betreiber keine feste Farbe vor, kannst du auch zwischen Wald, Ozean, Pflaume und Graphit wählen. Die Wahl gilt für diesen Browser. Ein Link mit `?modus=`, etwa aus der Anwendung deines Betreibers, kann den Modus mitbringen und ändert dann diese Wahl. Rechnungen und PDFs bleiben in jeder Farbe gleich.
 
 Darunter steht die **Version** von Haben, die auf dem Server läuft, verlinkt mit den Versionshinweisen auf GitHub. Nach einem Update siehst du dort, ob der neue Stand angekommen ist.
 
