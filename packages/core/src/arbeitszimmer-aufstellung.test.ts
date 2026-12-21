@@ -119,14 +119,91 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(a.halbjahre[1]!.summe).toEqual({ netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0 });
   });
 
-  it("summiert die Jahresübersicht nach Bezeichnung in Reihenfolge des ersten Vorkommens", () => {
+  it("summiert die Jahresübersicht nach Bezeichnung und sortiert sachlich statt nach erstem Vorkommen (#3622)", () => {
     const a = bauen([
       zeile({ bezeichnung: "Strom", datum: "2026-01-15", netto: 1_000, steuer: 190, brutto: 1_190, betrieblich: 1_000, privat: 0 }),
       zeile({ bezeichnung: "Miete", datum: "2026-02-10" }),
       zeile({ bezeichnung: "Strom", datum: "2026-04-15", beleg: "beleg-2", netto: 2_000, steuer: 380, brutto: 2_380, betrieblich: 2_000, privat: 0 }),
     ]);
-    expect(a.jahresuebersicht.map((j) => j.buchung)).toEqual(["Strom", "Miete"]);
-    expect(a.jahresuebersicht[0]!.summe).toEqual({ netto: 3_000, steuer: 570, brutto: 3_570, privat: 0, gesamt: 3_570 });
+    expect(a.jahresuebersicht.map((j) => j.buchung)).toEqual(["Miete", "Strom"]);
+    expect(a.jahresuebersicht.find((j) => j.buchung === "Strom")!.summe).toEqual({ netto: 3_000, steuer: 570, brutto: 3_570, privat: 0, gesamt: 3_570 });
+  });
+
+  it("ordnet die Jahresübersicht nach fester Rangfolge, unabhängig von der Buchungsreihenfolge (#3622)", () => {
+    const arten = [
+      "Schornsteinfeger",
+      "Gutschrift Abwasser",
+      "Gutschrift Frischwasser",
+      "Abwasser",
+      "Frischwasser",
+      "Gutschrift Strom",
+      "Nachzahlung Strom",
+      "Abschlag Strom",
+      "Nachzahlung Nebenkosten",
+      "Gutschrift Nebenkosten",
+      "Vorauszahlungen Betriebskosten und Heizung",
+      "Miete Arbeitszimmer",
+      "Winterdienst",
+      "Grundsteuer",
+    ];
+    const kosten = arten.map((bezeichnung, i) =>
+      zeile({
+        beleg: `beleg-${i + 1}`,
+        bezeichnung,
+        datum: `2026-${String((i % 12) + 1).padStart(2, "0")}-10`,
+        betrieblich: 1_000,
+        netto: 1_000,
+        steuer: 190,
+        brutto: 1_190,
+        privat: 0,
+      }),
+    );
+    const erwartet = [
+      "Miete Arbeitszimmer",
+      "Vorauszahlungen Betriebskosten und Heizung",
+      "Gutschrift Nebenkosten",
+      "Nachzahlung Nebenkosten",
+      "Abschlag Strom",
+      "Nachzahlung Strom",
+      "Gutschrift Strom",
+      "Frischwasser",
+      "Gutschrift Frischwasser",
+      "Abwasser",
+      "Gutschrift Abwasser",
+      "Grundsteuer",
+      "Schornsteinfeger",
+      "Winterdienst",
+    ];
+    expect(bauen(kosten).jahresuebersicht.map((j) => j.buchung)).toEqual(erwartet);
+    // Dieselben Arten in umgekehrter Buchungsreihenfolge ergeben dieselbe Reihenfolge
+    const rueckwaerts = [...kosten].reverse().map((z, i) => ({
+      ...z,
+      beleg: `beleg-${i + 1}`,
+      datum: `2026-${String((i % 12) + 1).padStart(2, "0")}-10`,
+    }));
+    expect(bauen(rueckwaerts).jahresuebersicht.map((j) => j.buchung)).toEqual(erwartet);
+  });
+
+  it("sortiert Strom-Bezeichnungen ohne „Abschlag“ vor Nachzahlung Strom und Gutschrift Strom (#3622)", () => {
+    const kosten = ["Gutschrift Strom", "Nachzahlung Strom", "Vorauszahlung Strom", "Strom", "Abschlag Strom"].map((bezeichnung, i) =>
+      zeile({
+        beleg: `beleg-${i + 1}`,
+        bezeichnung,
+        datum: `2026-0${i + 1}-10`,
+        betrieblich: 1_000,
+        netto: 1_000,
+        steuer: 190,
+        brutto: 1_190,
+        privat: 0,
+      }),
+    );
+    expect(bauen(kosten).jahresuebersicht.map((j) => j.buchung)).toEqual([
+      "Abschlag Strom",
+      "Strom",
+      "Vorauszahlung Strom",
+      "Nachzahlung Strom",
+      "Gutschrift Strom",
+    ]);
   });
 
   it("hält Belege ohne Zahlung getrennt und zählt sie in keine Summe", () => {
