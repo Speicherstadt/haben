@@ -57,3 +57,9 @@ export function mapSevSettingsHistory(entries: readonly SevSettingsHistory[]): S
       };
     });
 }
+
+/** Stand der Einstellung am Ende des Jahres (Mitternacht deutscher Zeit); vor der ersten Änderung gilt die erste, ohne Verlauf null */
+export function settingAtYearEnd(changes: readonly SevSettingsChange[], year: number): SevSettingsChange | null {
+  const end = Date.UTC(year + 1, 0, 1) - 3600_000;
+  return changes.findLast((c) => Date.parse(c.at) < end) ?? changes[0] ?? null;
+}

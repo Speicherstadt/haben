@@ -1,5 +1,6 @@
 import {
   mapSevSettingsHistory,
+  settingAtYearEnd,
   sevProfitAndLoss,
   sevSettingsHistory,
   sevEuerSummen,
@@ -22,12 +23,6 @@ import { fetchAll, latestList, part, saveList } from "./sevdesk-zusatzdaten.ts";
  */
 
 type ProfitAndLossEntry = { year: number; euer: boolean; objects: unknown };
-
-/** Stand der Einstellung am Ende des Jahres; vor der ersten Änderung gilt die erste, ohne Verlauf null */
-export function settingAtYearEnd(changes: readonly SevSettingsChange[], year: number): SevSettingsChange | null {
-  const end = Date.UTC(year + 1, 0, 1) - 3600_000;
-  return changes.findLast((c) => Date.parse(c.at) < end) ?? changes[0] ?? null;
-}
 
 /** Jahre mit Belegen oder Voranmeldungen aus sevDesk */
 export async function sevdeskYears(): Promise<number[]> {
