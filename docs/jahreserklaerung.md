@@ -13,7 +13,7 @@ Die Erklärungen stehen untereinander in der Reihenfolge, in der sie anstehen. L
 
 ## Feststellung für die GbR
 
-Bei einer GbR verteilt Haben den Gewinn auf die Gesellschafter; die Anlage EÜR und die Feststellungserklärung gibst du in Mein ELSTER ab. Gesellschafter, Verteilungsschlüssel und Kapitalkonten: [GbR: Feststellung und Kapitalkonten](gbr-kapitalkonten.md#feststellung-für-die-gbr).
+Bei einer GbR verteilt Haben den Gewinn auf die Gesellschafter. Die Anlage EÜR und die Feststellungserklärung gibst du in Mein ELSTER ab. Die [Gewerbesteuererklärung der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe) kannst du direkt aus Haben senden. Gesellschafter, Verteilungsschlüssel und Kapitalkonten: [GbR: Feststellung und Kapitalkonten](gbr-kapitalkonten.md#feststellung-für-die-gbr).
 
 Haben bildet [Vorabgewinne](gbr-sonderbetrieb.md#vorabgewinn) nicht ab. Das kann auch eine als Entnahme ausgezahlte Tätigkeitsvergütung betreffen.
 

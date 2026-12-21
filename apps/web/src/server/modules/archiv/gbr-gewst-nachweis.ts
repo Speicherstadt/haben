@@ -20,7 +20,7 @@ export async function* gewstNachweis(year: number): AsyncGenerator<ArchiveFile> 
   const datei = (name: string, inhalt: string) => ({ path: `${ordner}/${name}`, content: new TextEncoder().encode(inhalt), compress: true });
   yield datei(
     "nachweis.json",
-    JSON.stringify(
+    `${JSON.stringify(
       {
         formular: "GewSt 1 A",
         jahr: year,
@@ -29,7 +29,7 @@ export async function* gewstNachweis(year: number): AsyncGenerator<ArchiveFile> 
       },
       null,
       2,
-    ) + "\n",
+    )}\n`,
   );
   yield datei("erklaerung.xml", sendung.xml);
   if (sendung.antwort) yield datei("antwort.xml", sendung.antwort);

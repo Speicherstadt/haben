@@ -4,6 +4,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
+import { ericSenden } from "./elster-senden.ts";
 import { einrichten } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { aufgeklappt, gehe, warteAufSeite } from "./warten.ts";
@@ -147,6 +148,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   // Gewerbesteuer (#2542): nur mit Einkunftsart Gewerbebetrieb
   await expect(page.getByRole("heading", { name: `Gewerbesteuer ${year}` })).toHaveCount(0);
   await gehe(page, "/einstellungen");
+  await firma.getByLabel("Art des Betriebs").fill("Softwareentwicklung");
   await firma.getByLabel("Einkunftsart").selectOption("gewerbe");
   await firma.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
@@ -174,19 +176,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
 
   // Erlös 59.500 € brutto, Ist-Versteuerung: die Umsatzsteuer ist Betriebseinnahme, Gewinn 59.500 €; nach Freibetrag
   // 35.000 €, Messbetrag 1.225,00 €, Steuer 4.900,00 €; 1 : 2 mit Restcent nach dem größten Rest
-  await gehe(page, "/buchungen/neu");
-  const erloes = page.getByRole("form", { name: "Manuelle Buchung" });
-  await erloes.getByLabel("Buchungstext").fill("Erlös Testkunde");
-  await erloes.getByLabel("Konto Zeile 1").fill("1800");
-  await erloes.getByLabel("Soll Zeile 1").fill("59.500,00");
-  await erloes.getByLabel("Konto Zeile 2").fill("8400");
-  await erloes.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
-  await erloes.getByLabel("Haben Zeile 2").fill("59.500,00");
-  // Gegenkonto Privat: In der GbR gehört der Gesellschafter dazu (#2540)
-  await erloes.getByRole("button", { name: "Buchen" }).click();
-  await erloes.getByLabel("Gesellschafter").selectOption("2");
-  await erloes.getByRole("button", { name: "Buchen" }).click();
-  await page.waitForURL(/\/buchungen\?/);
+  await erloesBuchen(page);
   await gehe(page, `/jahreserklaerung/${year}`);
   const zeile = (name: RegExp) => gewst.getByRole("row", { name });
   await expect(zeile(/^Gewinn laut Anlage EÜR/)).toHaveText(/^Gewinn laut Anlage EÜR59\.500,00\s€$/);
@@ -332,7 +322,51 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toHaveCount(0);
 
   await test.step("Bankabgleich auf dem Privatkonto fragt bei jeder Buchungsart nach dem Gesellschafter (#2771)", () => privatkontoBuchen(page, feststellung));
+  await test.step("Gewerbesteuer der GbR mit ELSTER prüfen (#2731)", () => gewstPruefen(page));
 });
+
+async function erloesBuchen(page: Page, datum?: string) {
+  await gehe(page, "/buchungen/neu");
+  const erloes = page.getByRole("form", { name: "Manuelle Buchung" });
+  if (datum) await erloes.getByLabel("Datum", { exact: true }).fill(datum);
+  await erloes.getByLabel("Buchungstext").fill("Erlös Testkunde");
+  await erloes.getByLabel("Konto Zeile 1").fill("1800");
+  await erloes.getByLabel("Soll Zeile 1").fill("59.500,00");
+  await erloes.getByLabel("Konto Zeile 2").fill("8400");
+  await erloes.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
+  await erloes.getByLabel("Haben Zeile 2").fill("59.500,00");
+  // Gegenkonto Privat: In der GbR gehört der Gesellschafter dazu (#2540)
+  await erloes.getByRole("button", { name: "Buchen" }).click();
+  await erloes.getByLabel("Gesellschafter").selectOption("2");
+  await erloes.getByRole("button", { name: "Buchen" }).click();
+  await page.waitForURL(/\/buchungen\?/);
+}
+
+async function gewstPruefen(page: Page) {
+  // Festes Formularjahr mit veröffentlichtem GewSt-Schema. Die Probe benutzt nur den simulierten Client.
+  await erloesBuchen(page, "2025-03-03");
+  await gehe(page, "/jahreserklaerung/2025");
+  const abschnitt = page.getByRole("region", { name: "Gewerbesteuer 2025" });
+  await abschnitt.getByLabel("Hebesatz der Gemeinde (%)").fill("400");
+  await abschnitt.getByRole("button", { name: "Angaben speichern" }).click();
+  await expect(abschnitt.getByText("Angaben gespeichert.")).toBeVisible();
+  const formular = await ericSenden(abschnitt, "Gewerbesteuererklärung übermitteln");
+  const pruefen = formular.getByRole("button", { name: "Nur prüfen" });
+  await pruefen.click();
+  const form = formular.getByLabel("Rechtsform für die Gewerbesteuer");
+  await expect(form).toBeFocused();
+  await form.click();
+  await page.getByRole("option", { name: "GbR", exact: true }).click();
+  await formular.getByRole("checkbox", { name: /Wir haben eine einzige/ }).check();
+  await pruefen.click();
+  await expect(formular.getByText("ERiC hat die Daten geprüft, keine Fehler.")).toBeVisible();
+  await abschnitt.getByLabel("Kürzungen nach § 9 GewStG").fill("100,00");
+  await expect(pruefen).toHaveCount(0, { timeout: 3000 });
+  await expect(abschnitt.getByText(/Speichere die Änderungen vor der Abgabe/)).toBeVisible();
+  await abschnitt.getByRole("button", { name: "Angaben speichern" }).click();
+  const erneut = await ericSenden(abschnitt, "Gewerbesteuererklärung übermitteln");
+  await expect(erneut.getByRole("checkbox", { name: /Kürzung von 100,00/ })).not.toBeChecked();
+}
 
 /** Ein Ausgang über 59,50 € auf einem privaten Konto, als Kategorie gebucht: Einlage von Testperson B (vorher 169,00 €) */
 async function privatkontoBuchen(page: Page, feststellung: Locator) {

@@ -107,12 +107,62 @@ describe.skipIf(!testDatabaseUrl)("GewSt 1 A der GbR über ELSTER (Postgres)", (
     const chunks: Uint8Array[] = [];
     for await (const chunk of exportYear(2025)) chunks.push(chunk);
     const files = unzipSync(Buffer.concat(chunks));
-    const text = (pfad: string) => new TextDecoder().decode(files["steuer/gewerbesteuer/" + pfad]);
+    const text = (pfad: string) => new TextDecoder().decode(files[`steuer/gewerbesteuer/${pfad}`]);
     expect(text("erklaerung.xml")).toBe(xml);
     expect(text("antwort.xml")).toContain(row!.transfer_ticket);
     expect(JSON.parse(text("nachweis.json")).transferticket).toBe(row!.transfer_ticket);
     expect(Buffer.from(files["steuer/gewerbesteuer/protokoll.pdf"]!)).toEqual(Buffer.from(row!.protocol_pdf));
     expect(new TextDecoder().decode(files["steuer/gewerbesteuer.csv"])).toContain("Hebesatz;;400,00");
+  });
+
+  it("überträgt Zeile 57 nur nach einer ausdrücklichen Angabe zum Anteil an den Lizenzaufwendungen", async () => {
+    await firma();
+    const { createManualEntry } = await import("../buchhaltung/index.ts");
+    await createManualEntry(
+      actor,
+      {
+        date: "2025-03-01",
+        description: "Lizenz",
+        lines: [
+          { account: "4964", debit: 100_000, credit: 0 },
+          { account: "1890", debit: 0, credit: 100_000 },
+        ],
+      },
+      today,
+    );
+    const c = client();
+    const opts = await optionen();
+    const pruefen = (betrag: number | null) =>
+      steuer.submitGbrGewst(actor, 2025, c, { ...opts, kind: "validate", angaben: { ...opts.angaben, rechtsform: "egbr", rechteBeschraenktStpfl: betrag } });
+    await expect(pruefen(null)).rejects.toThrow("beschränkt Steuerpflichtige");
+    await expect(pruefen(100_001)).rejects.toThrow("höchstens");
+    await pruefen(12_300);
+    expect(c.validate).toHaveBeenCalledOnce();
+    const xml = c.validate.mock.calls[0]![0];
+    for (const feld of ["<E4000501>271", "<E4003703>1000", "<E4004103>123"]) expect(xml).toContain(feld);
+  });
+
+  it("weist Echtversand ohne ERiC und eine geänderte Firma vor der Signatur zurück", async () => {
+    await firma();
+    const opts = await optionen();
+    await expect(steuer.submitGbrGewst(actor, 2025, new EricGeprueftClient(), opts)).rejects.toThrow("Ohne ERiC");
+    const c = client();
+    await sql`update company set taetigkeit='Handel'`;
+    await expect(steuer.submitGbrGewst(actor, 2025, c, opts)).rejects.toThrow("Firmendaten");
+    expect(c.send).not.toHaveBeenCalled();
+    expect(c.validate).not.toHaveBeenCalled();
+  });
+
+  it("archiviert nach einer Ablehnung erst den erfolgreichen zweiten Versuch", async () => {
+    await firma();
+    const opts = await optionen();
+    const c = client();
+    c.send.mockResolvedValueOnce({ ok: false, code: 1, message: "Abgelehnt", responseXml: "", serverResponseXml: "" });
+    const senden = () => steuer.submitGbrGewst(actor, 2025, c, opts);
+    expect((await senden()).ok).toBe(false);
+    expect(await steuer.abgegebeneGbrGewst(2025)).toBeNull();
+    expect((await senden()).ok).toBe(true);
+    expect((await steuer.abgegebeneGbrGewst(2025))?.gewinn).toBe(5_850_000);
   });
 
   it("bricht nach negativer Prüfung ab und protokolliert nur die Prüfung", async () => {

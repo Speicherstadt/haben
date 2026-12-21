@@ -23,6 +23,7 @@ Die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) fül
 
 - [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) und [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung)
 - [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) und [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung)
+- [Gewerbesteuererklärung der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe)
 - [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) und [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) (GmbH und UG)
 - [Kapitalertragsteuer-Anmeldung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) zu einer Ausschüttung
 

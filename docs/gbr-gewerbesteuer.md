@@ -5,7 +5,7 @@ description: "Gewerbesteuer einer GbR mit Einkunftsart Gewerbebetrieb: Hinzurech
 
 # Gewerbesteuer der gewerblichen GbR
 
-Ist unter **Einstellungen › Firma** als Einkunftsart **Gewerbebetrieb** eingetragen, rechnet Haben auf der Seite **Jahreserklärung** unter der Feststellung die **Gewerbesteuer**. Die Erklärung gibst du in Mein ELSTER ab.
+Ist unter **Einstellungen › Firma** als Einkunftsart **Gewerbebetrieb** eingetragen, rechnet Haben auf der Seite **Jahreserklärung** unter der Feststellung die **Gewerbesteuer**. Die Erklärung gibst du [direkt aus Haben oder in Mein ELSTER](#abgabe) ab.
 
 ## Angaben
 
@@ -48,13 +48,23 @@ Die CSV der Feststellung führt Messbetrag und Gewerbesteuer insgesamt und je Ge
 
 ## Abgabe
 
-Die GewSt 1 A übermittelst du mit den Werten aus Haben elektronisch in Mein ELSTER ([§ 14a GewStG](https://www.gesetze-im-internet.de/gewstg/__14a.html)). Den direkten Versand aus Haben für die GbR behandelt [#2731](https://github.com/Speicherstadt/haben/issues/2731).
+Speichere die Angaben zum abgelaufenen Kalenderjahr. Ein Jahresabschluss ist dafür nicht nötig. Bis zum Speichern erinnern die Fristen an die Prüfung. Danach unterscheidet Haben zwischen einer offenen Pflicht und einem freiwilligen Antrag.
 
-Solange deine Angaben fehlen, erinnern die Fristen an die Prüfung. Erst mit deinen gespeicherten Angaben unterscheidet Haben zwischen einer offenen Pflicht und einem freiwilligen Antrag.
+### Direkt aus Haben
 
-Speichere die Angaben zum abgelaufenen Kalenderjahr. Unter **Schon anders abgegeben?** kannst du die Abgabe mit Tag und Transferticket vermerken. Ein Jahresabschluss ist dafür nicht nötig. Ändert sich das Werteblatt danach, weist Haben auf die Abweichung hin. Ein später eingetragener Bescheid ändert allein die Anteile für die Feststellung.
+Für 2024 und 2025 kannst du den Hauptvordruck **GewSt 1 A** über [ERiC](elster-abgabe.md) übermitteln ([§ 14a GewStG](https://www.gesetze-im-internet.de/gewstg/__14a.html)). Das geht bei einer einzigen, unveränderten Betriebsstätte an der Firmenanschrift, ohne weitere Anlagen oder Beteiligungen an anderen Personengesellschaften. Bei Kürzungen geht es nur 2025 und nur, wenn der gesamte Betrag auf die als Betriebsausgabe erfasste Grundsteuer entfällt. In anderen Fällen, etwa bei einer [Anlage EMU](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_gewst_ufa_20_2025) für die Verlustverrechnung, nutze Mein ELSTER.
 
-**Gewerbesteuer als CSV herunterladen** liefert die aktuellen Werte. Das Jahresarchiv enthält unter `steuer/gewerbesteuer.csv` nach dem Vermerk den damaligen Stand, davor die aktuellen Werte.
+1. Wähle **GbR** oder **Eingetragene GbR (eGbR)**. Bei Aufwendungen für Rechte gib den Anteil für beschränkt Steuerpflichtige an, gegebenenfalls 0. Bestätige, dass die Voraussetzungen zutreffen.
+2. Vergleiche den Gewinn einschließlich Sonderbetrieb, die Ausgaben je Gruppe und den Verlustvortrag mit deinen Unterlagen. Haben übermittelt die vollen Aufwendungen nach Abzug der Sondervergütungen. Messbetrag und Steuer setzen Finanzamt und Gemeinde fest.
+3. **Nur prüfen** sendet nichts. Bei einer Testübermittlung oder beim verbindlichen Senden prüft Haben denselben Datensatz noch einmal. Für die Abgabe schaltest du die Testübermittlung aus und bestätigst den Versand.
+
+Nach der Übermittlung findest du das Transferticket im Verlauf und den [Nachweis im Jahresarchiv](exporte.md). Eine Berichtigung gibst du über Mein ELSTER ab.
+
+### Außerhalb abgegeben
+
+Unter **Schon anders abgegeben?** kannst du die Abgabe mit Tag und Transferticket vermerken. Das sperrt den Versand aus Haben für dieses Jahr.
+
+**Gewerbesteuer als CSV herunterladen** liefert die aktuellen Werte. Das Jahresarchiv enthält unter `steuer/gewerbesteuer.csv` nach Übermittlung oder Vermerk den damaligen Stand. Ändert sich das Werteblatt danach, weist Haben auf die Abweichung hin. Ein später eingetragener Bescheid ändert allein die Anteile für die Feststellung.
 
 ## Grenzen
 

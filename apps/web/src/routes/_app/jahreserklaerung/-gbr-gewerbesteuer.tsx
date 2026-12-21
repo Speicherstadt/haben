@@ -8,7 +8,7 @@ import { ScrollTable } from "../../../components/ScrollTable.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
-import { VermerkAbschnitt } from "../../../components/jahreserklaerung/AbgabeVermerken.tsx";
+import { GbrGewstAbgabe } from "./-gbr-gewst-abgabe.tsx";
 import { saveBase64File } from "../../../lib/download.ts";
 import { getGbrGewstCsv, saveGbrGewerbesteuerFn } from "../../../server/functions/gbr.ts";
 
@@ -68,7 +68,7 @@ export function gewstSpalte(laut: "bescheid" | "rechnung"): string {
  */
 export function GbrGewerbesteuer({ data, daten }: { data: Data; daten: Daten }) {
   const { year } = data;
-  const vermerkt = data.history.find((h) => h.form === "gewst" && h.kind === "vermerk" && h.ok) ?? null;
+  const { eingabe, ungespeichert } = useAngaben(year, daten);
   const downloaden = useServerFn(getGbrGewstCsv);
   const { busy, notice, run } = useAction();
   return (
@@ -79,9 +79,9 @@ export function GbrGewerbesteuer({ data, daten }: { data: Data; daten: Daten }) 
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Gewinn laut Anlage EÜR und Sonderergebnis der Gesellschafter, Hinzurechnung nach § 8 Nr. 1 GewStG aus den Ausgaben der EÜR und den Zinsen im
         Sonderbetrieb, Kürzungen und Gewerbeverlust wie eingetragen, Freibetrag 24.500 € für Personengesellschaften. Zinsen und Miete, die die GbR einem
-        Gesellschafter zahlt, zählen nicht dazu, wenn du sie im Sonderbetrieb als Sondervergütung erfasst hast. Die Erklärung gibst du in Mein ELSTER ab.
+        Gesellschafter zahlt, zählen nicht dazu, wenn du sie im Sonderbetrieb als Sondervergütung erfasst hast.
       </p>
-      <Angaben year={year} daten={daten} />
+      {eingabe}
       {daten.steuer && <Werteblatt vorschlag={!daten.gespeichert} year={year} s={daten.steuer} hebesatz={daten.angaben?.hebesatz} />}
       {daten.steuer && (
         <div className="actions">
@@ -101,7 +101,7 @@ export function GbrGewerbesteuer({ data, daten }: { data: Data; daten: Daten }) 
           Das Werteblatt weicht vom Stand bei der Abgabe ab. Prüfe, ob du die Erklärung berichtigen musst. Das Jahresarchiv enthält den damaligen Stand.
         </p>
       )}
-      {(vermerkt || (!data.laufend && daten.gespeichert)) && <VermerkAbschnitt art="gewst" year={year} berechnet={0} vermerkt={vermerkt} />}
+      <GbrGewstAbgabe data={data} daten={daten} ungespeichert={ungespeichert} />
       {daten.steuer && daten.tatsaechlich && daten.anteile.length > 0 && <Messanteile anteile={daten.anteile} laut={daten.tatsaechlich.laut} />}
       {daten.steuer && daten.anteile.length === 0 && (
         <p className="small" style={{ margin: 0 }}>
@@ -112,7 +112,7 @@ export function GbrGewerbesteuer({ data, daten }: { data: Data; daten: Daten }) 
   );
 }
 
-function Angaben({ year, daten }: { year: number; daten: Daten }) {
+function useAngaben(year: number, daten: Daten) {
   const router = useRouter();
   const save = useServerFn(saveGbrGewerbesteuerFn);
   const { busy, notice, run } = useAction();
@@ -137,7 +137,18 @@ function Angaben({ year, daten }: { year: number; daten: Daten }) {
     }, "Angaben gespeichert.");
   }
 
-  return (
+  // Der Versand muss sich auf die Zahlen beziehen, die im Formular stehen. Auch ungültige Eingaben
+  // dürfen nicht unbemerkt auf den zuletzt gespeicherten Wert zurückfallen.
+  const ungespeichert =
+    busy ||
+    Boolean(
+      daten.angaben &&
+        (parseWholePercent(hebesatz) !== daten.angaben.hebesatz ||
+          (verlustvortrag.trim() ? parseEuro(verlustvortrag) : 0) !== daten.angaben.verlustvortrag ||
+          (kuerzungen.trim() ? parseEuro(kuerzungen) : 0) !== daten.angaben.kuerzungen ||
+          (gewstBescheid.trim() ? (parseEuro(gewstBescheid) ?? -1) : null) !== daten.angaben.gewstBescheid),
+    );
+  const eingabe = (
     <form ref={form} className="stack" noValidate onSubmit={submit} aria-label="Angaben zur Gewerbesteuer" style={{ maxWidth: 520, gap: 12 }}>
       {daten.angaben && !daten.gespeichert && (
         <p className="small muted" style={{ margin: 0 }}>
@@ -168,6 +179,7 @@ function Angaben({ year, daten }: { year: number; daten: Daten }) {
       <NoticeBanner notice={notice} />
     </form>
   );
+  return { eingabe, ungespeichert };
 }
 
 export function Werteblatt({ year, s, hebesatz, vorschlag = false }: { year: number; s: Steuer; hebesatz: number | undefined; vorschlag?: boolean }) {
