@@ -31,11 +31,14 @@ const manifestSchema = z
   })
   .refine((m) => m.teil <= m.teile);
 
+/** Gültiger Fetch-Header-Wert (ByteString ohne NUL, CR, LF), sonst wirft Headers.set beim Wiedergabe-Lauf */
+const headerWert = z.string().regex(/^[^\0\r\n\u0100-\uffff]*$/);
+
 const eintragSchema = z.object({
   schluessel: z.string().min(1),
-  status: z.number().int(),
-  contentType: z.string().nullable(),
-  contentDisposition: z.string().nullable(),
+  status: z.number().int().min(200).max(599),
+  contentType: headerWert.nullable(),
+  contentDisposition: headerWert.nullable(),
   datei: z.string().min(1),
 });
 

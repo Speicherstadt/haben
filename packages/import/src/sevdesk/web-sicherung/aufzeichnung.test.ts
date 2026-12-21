@@ -200,4 +200,21 @@ describe("Sicherung in Teilen und Wiedergabe", () => {
     );
     expect(sevWebSchluessel("GET", "https://other.example/api/v1/Invoice", BASE)).toBe("GET https://other.example/api/v1/Invoice");
   });
+
+  it("lehnt ungültige HTTP-Statuscodes und Header-Werte in anfragen.json ab", () => {
+    const ungueltigStatus = teilBauen(kopf, 1, 1, [
+      ["GET /Contact", { status: 999, contentType: "application/json", contentDisposition: null, body: new Uint8Array() }],
+    ]);
+    expect(() => leseSevdeskSicherung([{ name: "status.zip", bytes: ungueltigStatus }])).toThrow(SevdeskWebSicherungError);
+
+    const statusUnter200 = teilBauen(kopf, 1, 1, [
+      ["GET /Contact", { status: 101, contentType: "application/json", contentDisposition: null, body: new Uint8Array() }],
+    ]);
+    expect(() => leseSevdeskSicherung([{ name: "status101.zip", bytes: statusUnter200 }])).toThrow(SevdeskWebSicherungError);
+
+    const ungueltigHeader = teilBauen(kopf, 1, 1, [
+      ["GET /Contact", { status: 200, contentType: "application/json\r\nX-Test: 1", contentDisposition: null, body: new Uint8Array() }],
+    ]);
+    expect(() => leseSevdeskSicherung([{ name: "header.zip", bytes: ungueltigHeader }])).toThrow(SevdeskWebSicherungError);
+  });
 });
