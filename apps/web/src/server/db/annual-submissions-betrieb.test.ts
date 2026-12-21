@@ -22,7 +22,11 @@ describe.skipIf(!testDatabaseUrl)("Abgaben und Steuerdaten je Betrieb (Postgres,
   beforeEach(async () => {
     await leeren(sql)`truncate annual_submissions, cost_centers, betriebe, company cascade`;
     const betrieb = async (name: string, fallback: boolean) =>
-      (await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${name}, 'gewerbe', ${fallback}, 'test') returning id`)[0]!.id;
+      (
+        await sql<
+          { id: string }[]
+        >`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${name}, 'gewerbe', ${fallback}, 'test') returning id`
+      )[0]!.id;
     ber = await betrieb("Beratung", true);
     pv = await betrieb("Photovoltaik", false);
   });

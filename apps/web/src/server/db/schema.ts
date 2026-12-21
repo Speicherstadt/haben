@@ -1611,7 +1611,10 @@ export const betriebe = pgTable(
   (t) => [
     check("betriebe_name", sql`length(btrim(${t.name})) between 1 and 80`),
     check("betriebe_einkunftsart", sql`${t.einkunftsart} is null or ${t.einkunftsart} in ('gewerbe', 'selbstaendig')`),
-    check("betriebe_steuernummer", sql`(${t.steuernummer} is null) = (${t.bundesland} is null) and length(btrim(coalesce(${t.steuernummer}, 'x'))) between 1 and 20`),
+    check(
+      "betriebe_steuernummer",
+      sql`(${t.steuernummer} is null) = (${t.bundesland} is null) and length(btrim(coalesce(${t.steuernummer}, 'x'))) between 1 and 20`,
+    ),
     check("betriebe_w_idnr", sql`${t.wIdnr} is null or (${t.wIdnr} ~ '^DE[0-9]{9}-[0-9]{5}$' and ${t.wIdnr} !~ '-00000$')`),
     uniqueIndex("betriebe_name_key").on(sql`lower(btrim(${t.name}))`),
     uniqueIndex("betriebe_is_fallback_key").on(t.isFallback).where(sql`${t.isFallback}`),

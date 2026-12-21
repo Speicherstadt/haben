@@ -1,4 +1,4 @@
-import { BETRIEBE_HINWEIS, EINKUNFTSARTEN, EINKUNFTSART_KEYS, type Einkunftsart } from "@haben/core";
+import { BETRIEBE_HINWEIS, EINKUNFTSARTEN, EINKUNFTSART_KEYS, type Bundesland, type Einkunftsart } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -7,6 +7,7 @@ import { useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { createBetriebFn, saveBetriebe, updateBetriebFn, type getBetriebe } from "../server/functions/kostenstellen.ts";
+import { BetriebSteuerdaten, steuerWerteAus, steuerWerteSenden, useSteuerFehler, type BetriebSteuerWerte } from "./BetriebSteuerdaten.tsx";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Select } from "./Select.tsx";
@@ -36,7 +37,17 @@ const einkunftsartOptionen = EINKUNFTSART_KEYS.map((key) => ({ value: key, label
  * einer KOST1-Kostenstelle wird beim Anlegen der Kostenstelle gewählt (CostCentersCard). Der Haken speichert sofort wie
  * SphaerenSchalter; das erste Einschalten legt den ersten Betrieb aus den Firmendaten an.
  */
-export function BetriebeKarte({ betriebe, aktiv, firmaOhneVorsteuerabzug }: { betriebe: Betrieb[]; aktiv: boolean; firmaOhneVorsteuerabzug: boolean }) {
+export function BetriebeKarte({
+  betriebe,
+  aktiv,
+  firmaOhneVorsteuerabzug,
+  firmaBundesland,
+}: {
+  betriebe: Betrieb[];
+  aktiv: boolean;
+  firmaOhneVorsteuerabzug: boolean;
+  firmaBundesland: Bundesland | null;
+}) {
   const router = useRouter();
   const save = useServerFn(saveBetriebe);
   const { busy, notice, run, setNotice } = useAction();
@@ -70,22 +81,31 @@ export function BetriebeKarte({ betriebe, aktiv, firmaOhneVorsteuerabzug }: { be
         <span id="betriebe-hint" className="field-hint">
           Ordnet KOST1-Kostenstellen einem Betrieb zu, etwa Photovoltaik und Lehrtätigkeit. Die Auswertung „Betriebe“ zeigt Ertrag und Aufwand je Betrieb.
           Voranmeldung und Umsatzsteuererklärung bleiben gemeinsam, der Vorsteuerabzug richtet sich nach dem Betrieb. Je Betrieb ist eine eigene Anlage EÜR
-          abzugeben; Haben erstellt Anlage EÜR und Anlagenverzeichnis noch gemeinsam.
+          abzugeben; Haben übermittelt sie je Betrieb, mit dem Namen des Betriebs als Art des Betriebs.
         </span>
       </div>
       <NoticeBanner notice={notice} />
-      {aktiv && <BetriebeListe betriebe={betriebe} firmaOhne={firmaOhneVorsteuerabzug} busy={busy} run={run} setNotice={setNotice} />}
+      {aktiv && (
+        <BetriebeListe betriebe={betriebe} firmaOhne={firmaOhneVorsteuerabzug} firmaLand={firmaBundesland} busy={busy} run={run} setNotice={setNotice} />
+      )}
     </section>
   );
 }
 
-function BetriebeListe({ betriebe, firmaOhne, busy, run, setNotice }: { betriebe: Betrieb[]; firmaOhne: boolean } & Action) {
+function BetriebeListe({
+  betriebe,
+  firmaOhne,
+  firmaLand,
+  busy,
+  run,
+  setNotice,
+}: { betriebe: Betrieb[]; firmaOhne: boolean; firmaLand: Bundesland | null } & Action) {
   return (
     <>
-      <NeuerBetrieb firmaOhne={firmaOhne} busy={busy} run={run} setNotice={setNotice} />
+      <NeuerBetrieb firmaOhne={firmaOhne} firmaLand={firmaLand} busy={busy} run={run} setNotice={setNotice} />
       <div role="group" aria-label="Betriebe der Firma">
         {betriebe.map((betrieb) => (
-          <BetriebZeile key={betrieb.id} betrieb={betrieb} firmaOhne={firmaOhne} busy={busy} run={run} setNotice={setNotice} />
+          <BetriebZeile key={betrieb.id} betrieb={betrieb} firmaOhne={firmaOhne} firmaLand={firmaLand} busy={busy} run={run} setNotice={setNotice} />
         ))}
       </div>
     </>
@@ -121,12 +141,15 @@ function useNameFehler(busy: boolean) {
   return { feld, fehler, versuche, zuruecksetzen: () => setFehler(undefined) };
 }
 
-function NeuerBetrieb({ firmaOhne, busy, run, setNotice }: { firmaOhne: boolean } & Action) {
+function NeuerBetrieb({ firmaOhne, firmaLand, busy, run, setNotice }: { firmaOhne: boolean; firmaLand: Bundesland | null } & Action) {
   const create = useServerFn(createBetriebFn);
   const router = useRouter();
   const [name, setName] = useState("");
   const [einkunftsart, setEinkunftsart] = useState<Einkunftsart | null>(null);
   const [abzug, setAbzug] = useState<Abzug>("firma");
+  const leer: BetriebSteuerWerte = { steuernummer: "", bundesland: firmaLand, wIdnr: "" };
+  const [steuer, setSteuer] = useState(leer);
+  const steuerFehler = useSteuerFehler();
   const { form, check, error } = useSubmitCheck({ name: nameError(name), einkunftsart: einkunftsart ? null : "Wähle die Einkunftsart." });
   useFokusNachSperre(busy);
   const doppelt = useNameFehler(busy);
@@ -135,11 +158,13 @@ function NeuerBetrieb({ firmaOhne, busy, run, setNotice }: { firmaOhne: boolean 
     event.preventDefault();
     if (!check() || !einkunftsart) return;
     void run(async () => {
-      if (!(await doppelt.versuche(() => create({ data: { name, einkunftsart, ohneVorsteuerabzug: abzugSpeichern(abzug) } })))) return;
+      const daten = { name, einkunftsart, ohneVorsteuerabzug: abzugSpeichern(abzug), ...steuerWerteSenden(steuer) };
+      if (!(await steuerFehler.versuche(() => doppelt.versuche(() => create({ data: daten }))))) return;
       setNotice({ tone: "ok", text: `Betrieb „${name.trim()}“ angelegt.` });
       setName("");
       setEinkunftsart(null);
       setAbzug("firma");
+      setSteuer(leer);
       await router.invalidate();
     });
   }
@@ -179,6 +204,7 @@ function NeuerBetrieb({ firmaOhne, busy, run, setNotice }: { firmaOhne: boolean 
           <Select {...control} value={abzug} onChange={(value) => setAbzug(abzugLesenAuswahl(value))} options={abzugOptionen(firmaOhne)} disabled={busy} />
         )}
       </Field>
+      <BetriebSteuerdaten werte={steuer} onChange={setSteuer} fehler={steuerFehler.fehler} zuruecksetzen={steuerFehler.zuruecksetzen} busy={busy} />
       <p className="muted small" style={{ margin: 0 }}>
         {BETRIEBE_HINWEIS}
       </p>
@@ -191,7 +217,14 @@ function NeuerBetrieb({ firmaOhne, busy, run, setNotice }: { firmaOhne: boolean 
   );
 }
 
-function BetriebZeile({ betrieb, firmaOhne, busy, run, setNotice }: { betrieb: Betrieb; firmaOhne: boolean } & Action) {
+function BetriebZeile({
+  betrieb,
+  firmaOhne,
+  firmaLand,
+  busy,
+  run,
+  setNotice,
+}: { betrieb: Betrieb; firmaOhne: boolean; firmaLand: Bundesland | null } & Action) {
   const [editing, setEditing] = useState(false);
   // Nach dem Schließen des Formulars kehrt der Fokus zu „Bearbeiten“ zurück; der Knopf entsteht erst dann neu
   const bearbeiten = useRef<HTMLButtonElement | null>(null);
@@ -213,9 +246,11 @@ function BetriebZeile({ betrieb, firmaOhne, busy, run, setNotice }: { betrieb: B
         <div className="small muted">{betrieb.einkunftsart ? EINKUNFTSARTEN[betrieb.einkunftsart] : "Einkunftsart nicht angegeben"}</div>
         {betrieb.isFallback && <div className="small muted">Für Buchungen ohne KOST1</div>}
         {(betrieb.ohneVorsteuerabzug ?? firmaOhne) && <div className="small muted">Ohne Vorsteuerabzug</div>}
+        {betrieb.steuernummer && <div className="small muted">Eigene Steuernummer {betrieb.steuernummer}</div>}
+        {betrieb.wIdnr && <div className="small muted">W-IdNr {betrieb.wIdnr}</div>}
       </div>
       {editing ? (
-        <BetriebBearbeiten betrieb={betrieb} firmaOhne={firmaOhne} busy={busy} run={run} setNotice={setNotice} onClose={schliessen} />
+        <BetriebBearbeiten betrieb={betrieb} firmaOhne={firmaOhne} firmaLand={firmaLand} busy={busy} run={run} setNotice={setNotice} onClose={schliessen} />
       ) : (
         <div className="actions">
           <button ref={bearbeiten} type="button" className="btn btn-sm" aria-label={`Betrieb ${betrieb.name} bearbeiten`} onClick={() => setEditing(true)}>
@@ -231,16 +266,19 @@ function BetriebZeile({ betrieb, firmaOhne, busy, run, setNotice }: { betrieb: B
 export function BetriebBearbeiten({
   betrieb,
   firmaOhne,
+  firmaLand,
   busy,
   run,
   setNotice,
   onClose,
-}: { betrieb: Betrieb; firmaOhne: boolean; onClose: () => void } & Action) {
+}: { betrieb: Betrieb; firmaOhne: boolean; firmaLand: Bundesland | null; onClose: () => void } & Action) {
   const router = useRouter();
   const update = useServerFn(updateBetriebFn);
   const [name, setName] = useState(betrieb.name);
   const [einkunftsart, setEinkunftsart] = useState<Einkunftsart | null>(betrieb.einkunftsart);
   const [abzug, setAbzug] = useState<Abzug>(abzugLesen(betrieb.ohneVorsteuerabzug));
+  const [steuer, setSteuer] = useState(steuerWerteAus(betrieb, firmaLand));
+  const steuerFehler = useSteuerFehler();
   const { form, check, error } = useSubmitCheck({ name: nameError(name), einkunftsart: einkunftsart ? null : "Wähle die Einkunftsart." });
   useFokusNachSperre(busy);
   const doppelt = useNameFehler(busy);
@@ -249,7 +287,8 @@ export function BetriebBearbeiten({
     event.preventDefault();
     if (!check() || !einkunftsart) return;
     void run(async () => {
-      if (!(await doppelt.versuche(() => update({ data: { id: betrieb.id, name, einkunftsart, ohneVorsteuerabzug: abzugSpeichern(abzug) } })))) return;
+      const daten = { id: betrieb.id, name, einkunftsart, ohneVorsteuerabzug: abzugSpeichern(abzug), ...steuerWerteSenden(steuer) };
+      if (!(await steuerFehler.versuche(() => doppelt.versuche(() => update({ data: daten }))))) return;
       setNotice({ tone: "ok", text: "Betrieb geändert." });
       await router.invalidate();
       onClose();
@@ -290,6 +329,14 @@ export function BetriebBearbeiten({
           <Select {...control} value={abzug} onChange={(value) => setAbzug(abzugLesenAuswahl(value))} options={abzugOptionen(firmaOhne)} disabled={busy} />
         )}
       </Field>
+      <BetriebSteuerdaten
+        werte={steuer}
+        onChange={setSteuer}
+        fehler={steuerFehler.fehler}
+        zuruecksetzen={steuerFehler.zuruecksetzen}
+        busy={busy}
+        betrieb={betrieb.name}
+      />
       <div className="actions">
         <button type="button" className="btn btn-sm" onClick={onClose}>
           Abbrechen

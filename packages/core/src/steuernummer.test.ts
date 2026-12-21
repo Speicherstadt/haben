@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type Bundesland, erkenneSteuernummer, finanzamtsnummer, formatiereSteuernummer, SteuernummerError, toElsterSteuernummer } from "./steuernummer.ts";
+import {
+  type Bundesland,
+  erkenneSteuernummer,
+  finanzamtsnummer,
+  formatiereSteuernummer,
+  SteuernummerError,
+  toElsterSteuernummer,
+  W_IDNR_MUSTER,
+} from "./steuernummer.ts";
 
 /** ELSTER, „Prüfung der Steuer- und Steueridentifikationsnummer“, Tabelle 4-1: Bescheid- und ELSTER-Format je Land */
 const AMTLICH: [Bundesland, string, string][] = [
@@ -139,5 +147,22 @@ describe("toElsterSteuernummer", () => {
 
   it("Finanzamtsnummer", () => {
     expect(finanzamtsnummer("9198011310010")).toBe("9198");
+  });
+});
+
+describe("W-IdNr mit Unterscheidungsmerkmal (E6000404, Schema E77)", () => {
+  it("nimmt DE, neun Ziffern, Bindestrich und ein Merkmal ab 00001 an", () => {
+    for (const ok of ["DE123456789-00001", "DE000000000-99999"]) expect(W_IDNR_MUSTER.test(ok)).toBe(true);
+    for (const falsch of [
+      "DE123456789-00000",
+      "de123456789-00001",
+      "DE12345678-00001",
+      "DE123456789-0001",
+      "DE123456789",
+      "DE123456789-000011",
+      " DE123456789-00001",
+    ]) {
+      expect(W_IDNR_MUSTER.test(falsch)).toBe(false);
+    }
   });
 });

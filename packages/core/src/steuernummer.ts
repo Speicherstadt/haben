@@ -202,6 +202,12 @@ export function toElsterSteuernummer(steuernummer: string, land: Bundesland): st
   return umrechnen(steuernummer, land);
 }
 
+/**
+ * Wirtschafts-Identifikationsnummer mit Unterscheidungsmerkmal (`DE123456789-00001`), Feld E6000404 der Anlage EÜR (Schema E77):
+ * `DE`, neun Ziffern, Bindestrich, fünf Ziffern; das Merkmal beginnt bei 00001.
+ */
+export const W_IDNR_MUSTER = /^DE[0-9]{9}-(?!00000$)[0-9]{5}$/;
+
 /** Bundesfinanzamtsnummer: die ersten vier Stellen des ELSTER-Formats. */
 export function finanzamtsnummer(elsterSteuernummer: string): string {
   return elsterSteuernummer.slice(0, 4);

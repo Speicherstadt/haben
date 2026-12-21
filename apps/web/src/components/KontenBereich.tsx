@@ -1,4 +1,4 @@
-import { betriebeAktiv, isEinzelunternehmen, isKapitalgesellschaft, type Rechtsform } from "@haben/core";
+import { betriebeAktiv, isEinzelunternehmen, isKapitalgesellschaft, type Bundesland, type Rechtsform } from "@haben/core";
 import type { ComponentProps } from "react";
 import { BetriebeKarte } from "./BetriebeKarte.tsx";
 import { CostCentersCard } from "./CostCentersCard.tsx";
@@ -14,13 +14,18 @@ export function KontenBereich({
   ownAccounts: ComponentProps<typeof OwnAccountsCard>["overview"];
   costCenters: ComponentProps<typeof CostCentersCard>["costCenters"];
   betriebe: ComponentProps<typeof BetriebeKarte>["betriebe"];
-  company: { rechtsform: Rechtsform; sphaeren: boolean; mehrereBetriebe: boolean; ohneVorsteuerabzug: boolean };
+  company: { rechtsform: Rechtsform; sphaeren: boolean; mehrereBetriebe: boolean; ohneVorsteuerabzug: boolean; bundesland: Bundesland | null };
 }) {
   return (
     <>
       <OwnAccountsCard overview={ownAccounts} />
       {isEinzelunternehmen(company.rechtsform) && (
-        <BetriebeKarte betriebe={betriebe} aktiv={company.mehrereBetriebe} firmaOhneVorsteuerabzug={company.ohneVorsteuerabzug} />
+        <BetriebeKarte
+          betriebe={betriebe}
+          aktiv={company.mehrereBetriebe}
+          firmaOhneVorsteuerabzug={company.ohneVorsteuerabzug}
+          firmaBundesland={company.bundesland}
+        />
       )}
       <CostCentersCard
         costCenters={costCenters}

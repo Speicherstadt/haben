@@ -26,7 +26,16 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
   it("legt beim ersten Einschalten den Fallback-Betrieb aus den Firmendaten an, auch im e.K.", async () => {
     await m.setBetriebe(actor, true);
     expect(await m.listBetriebe()).toEqual([
-      { id: expect.any(String), name: "Photovoltaik", einkunftsart: "gewerbe", isFallback: true, ohneVorsteuerabzug: null, steuernummer: null, bundesland: null, wIdnr: null },
+      {
+        id: expect.any(String),
+        name: "Photovoltaik",
+        einkunftsart: "gewerbe",
+        isFallback: true,
+        ohneVorsteuerabzug: null,
+        steuernummer: null,
+        bundesland: null,
+        wIdnr: null,
+      },
     ]);
     await firma("ek", "IT-Beratung", "selbstaendig");
     await m.setBetriebe(actor, true);
@@ -125,7 +134,9 @@ describe.skipIf(!testDatabaseUrl)("Betriebe (PostgreSQL, #484)", () => {
     }
     expect(await m.listBetriebe()).toHaveLength(1);
     const [erster] = await m.listBetriebe();
-    await expect(m.updateBetrieb(actor, erster!.id, { name: "Photovoltaik", einkunftsart: "gewerbe", wIdnr: "DE1" })).rejects.toMatchObject({ felder: ["wIdnr"] });
+    await expect(m.updateBetrieb(actor, erster!.id, { name: "Photovoltaik", einkunftsart: "gewerbe", wIdnr: "DE1" })).rejects.toMatchObject({
+      felder: ["wIdnr"],
+    });
   });
 
   it("ändert nur die Einkunftsart oder nur die Schreibweise des eigenen Namens, ohne den Betrieb für einen anderen gleichen Namens zu halten", async () => {
