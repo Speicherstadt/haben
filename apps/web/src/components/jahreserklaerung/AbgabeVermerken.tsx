@@ -13,6 +13,7 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { DatumFeld } from "../DatumFeld.tsx";
 import { NewTabLink } from "../NewTabLink.tsx";
+import { fristHinweis } from "./vermerk-frist.ts";
 import { JAHR_LAEUFT_ID } from "./TaxYearStatus.tsx";
 
 /**
@@ -21,11 +22,11 @@ import { JAHR_LAEUFT_ID } from "./TaxYearStatus.tsx";
  */
 const nachJahr = (year: number) => kalenderjahrZeitraum(year + 1).von;
 
-/** Betrieb, für den die Anlage EÜR vermerkt wird, bei eingeschalteten Betrieben (#484) */
-type Betrieb = { id: string; name: string };
+/** Betrieb, für den die Anlage EÜR vermerkt wird, bei eingeschalteten Betrieben (#484); `weitereOffen`: andere Betriebe des Jahres ohne Abgabe */
+type Betrieb = { id: string; name: string; weitereOffen?: number | undefined };
 
 const dialogTitel = (art: VermerkArt, year: number, betrieb: Betrieb | undefined) =>
-  `${LABEL[art]} ${year}${betrieb ? ` (${betrieb.name})` : ""} als abgegeben vermerken`;
+  `${LABEL[art]}${betrieb ? ` „${betrieb.name}“` : ""} ${year} als abgegeben vermerken`;
 
 /** Ein Vermerk, wie ihn annualOverview je Formular liefert */
 export interface JahresvermerkStand {
@@ -136,7 +137,7 @@ export function AbgabeVermerken({
       <form ref={form} onSubmit={absenden} noValidate>
         {dialog && (
           <p className="small muted" style={{ margin: 0 }}>
-            Die Frist ist damit erledigt, und der Vorgang erscheint im Verlauf.
+            {fristHinweis(betrieb?.weitereOffen)}
           </p>
         )}
         <Field label="Tag der Abgabe" error={error("filedOn")}>

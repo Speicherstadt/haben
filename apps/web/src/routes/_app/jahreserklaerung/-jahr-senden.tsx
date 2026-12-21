@@ -6,7 +6,7 @@ import { FormDialog } from "../../../components/FormDialog.tsx";
 import { VermerkAbschnitt } from "../../../components/jahreserklaerung/AbgabeVermerken.tsx";
 import { JAHR_LAEUFT_ID } from "../../../components/jahreserklaerung/TaxYearStatus.tsx";
 import { MeinElsterWerte } from "../../../components/MeinElsterWerte.tsx";
-import { elsterNotice, jahresergebnisFakt } from "../../../lib/elster.ts";
+import { elsterNotice, filingState, jahresergebnisFakt } from "../../../lib/elster.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getMeinElsterWerte, submitAnnualReturn } from "../../../server/functions/annual.ts";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
@@ -59,6 +59,8 @@ export function SubmitPanel({
   const ohneSenden = !data.herstellerIdConfigured;
   const zuMeinElster = uebertragbar && ohneSenden && !sent && !submitted;
   const berichtigung = form === "euer" && sent && data.euer.iabBerichtigung;
+  // Mit Betrieben erledigt der Vermerk die Frist erst, wenn kein anderer Betrieb des Jahres offen ist
+  const weitereOffen = data.euer.betriebe?.filter((b) => b.betrieb.id !== betrieb?.id && !filingState(b).done).length;
   const bezeichnung = betrieb ? `${FORM_LABEL[form]} „${betrieb.name}“` : FORM_LABEL[form];
   const senden = uebertragbar && !submitted && (
     <ElsterSubmit
@@ -131,7 +133,7 @@ export function SubmitPanel({
       <VermerkAbschnitt
         art={form}
         year={data.year}
-        betrieb={betrieb}
+        betrieb={betrieb && { ...betrieb, weitereOffen }}
         berechnet={berechnet}
         vermerkt={submitted}
         dialog={{ open: vermerkOffen, onOpen: setVermerkOffen }}
