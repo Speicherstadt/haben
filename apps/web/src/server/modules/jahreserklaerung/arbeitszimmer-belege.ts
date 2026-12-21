@@ -75,13 +75,12 @@ const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): strin
 };
 
 /**
- * Die eine Art, die eine Abrechnung über eine einzelne Leistung nennt (#3577, #3616): Enthält jede nicht-leere
- * Beschreibung der Kostenpositionen dasselbe Wort `wasser` oder `strom` (auch in Zusammensetzungen wie „Abwasser“ oder
- * „Strom Grundpreis“), liefert die Funktion das Wortpaar und damit den Art-Text („Frischwasser“, „Strom“); sonst sind es
- * verschiedene Kostenarten (Betriebskosten und Heizung). Ein Posten, der nur „Grundpreis“ heißt, trägt das Wort nicht und
- * macht aus der Abrechnung keine Stromabrechnung.
+ * Eine Art liegt vor, wenn alle nicht-leeren Kostenbeschreibungen dasselbe Wort enthalten (#3577, #3616).
+ * „Abwasser“ muss vor „Wasser“ stehen, sonst nennt das Belegverzeichnis selbst bei reinem Abwasser „Frischwasser“
+ * (#3590, #3668). „Strom Grundpreis“ zählt zu Strom, „Grundpreis“ allein nicht.
  */
 const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
+  ["abwasser", "Abwasser"],
   ["wasser", "Frischwasser"],
   ["strom", "Strom"],
 ];
