@@ -133,6 +133,47 @@ describe.skipIf(!testDatabaseUrl)("Saldenvortrag und Eröffnung (Postgres)", () 
       30_000,
     );
 
+    // Ohne Saldenvortrag steht die Schuld des Vorjahres nicht im Jahr; ihre Umbuchung oder Zahlung ist keine Erstattung (#2949)
+    it("EÜR-Jahr: was im übernommenen Journal zum Vorjahr gehört, zählt in der Kachel nicht", async () => {
+      await setup("einzelunternehmen", kontenrahmen);
+      const [ust, vorauszahlung, ustLaufend, ustVorjahr] =
+        kontenrahmen === "SKR03" ? ["1776", "1780", "1789", "1790"] : ["3806", "3820", "3840", "3841"];
+      const kachel = async () => kontenkennzahlen(await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, 2026)), false).umsatzsteuer;
+      await book("2026-01-01", [
+        [ustLaufend, 190_00, 0],
+        [ustVorjahr, 0, 190_00],
+      ]);
+      expect(await kachel()).toBe(0);
+      await book("2026-01-01", [
+        ["9000", 190_00, 0],
+        [ustLaufend, 0, 190_00],
+      ]);
+      expect(await kachel()).toBe(0);
+      await book("2026-03-10", [
+        [ustLaufend, 50_00, 0],
+        [k.bank, 0, 50_00],
+      ]);
+      expect(await kachel()).toBe(0);
+
+      await book("2026-06-01", [
+        [k.bank, 380_00, 0],
+        [ust, 0, 380_00],
+      ]);
+      await book("2026-07-10", [
+        [vorauszahlung, 100_00, 0],
+        [k.bank, 0, 100_00],
+      ]);
+      expect(await kachel()).toBe(280_00);
+      // Abschluss in einer Sammelbuchung, die zugleich einen Rest vom Vorjahr umbucht
+      await book("2026-12-31", [
+        [ust, 380_00, 0],
+        [vorauszahlung, 0, 100_00],
+        [ustVorjahr, 30_00, 0],
+        [ustLaufend, 0, 310_00],
+      ]);
+      expect(await kachel()).toBe(280_00);
+    }, 30_000);
+
     it("Eröffnung: am 1. Januar, als Eröffnung in der Saldenliste, danach nichts mehr davor", async () => {
       await setup("gmbh", kontenrahmen);
       const eroeffnung = (date: string, lines: { account: string; debit: number; credit: number }[]) =>
