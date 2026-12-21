@@ -197,6 +197,18 @@ describe("Abschluss einer Kleinst-GmbH", () => {
     expect(a.aktiva).toBe(a.passiva);
   });
 
+  // Kreditoren reichen bis 99999 (DATEV-Kontenrahmen SKR 03/04 2026, Klasse 9 „Personenkonten“): ein Kreditor ab 90000 ist
+  // kein Saldenvortrag
+  it("Kreditor 90000 aus einem Belegimport steht unter den Verbindlichkeiten, nicht bei den offenen Vorträgen", () => {
+    const a = abschluss("SKR03", [
+      { account: "90000", saldo: -1_299 },
+      { account: ACCOUNTS.SKR03.bank, saldo: 1_299 },
+    ]);
+    expect(a.offeneVortraege).toEqual([]);
+    expect(a.konten["passiva.C"]).toContainEqual({ account: "90000", saldo: -1_299 });
+    expect(a.aktiva).toBe(a.passiva);
+  });
+
   it("meldet offene Vorträge und Konten ohne Posten, statt sie still wegzulassen", () => {
     const a = abschluss("SKR04", [
       { account: "9000", saldo: -1_000 },
