@@ -79,14 +79,14 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         lines: await sql`select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l order by id`,
         // Die Migration der Siegel (0480) trägt das Format 0 nach und legt die Formate im Audit-Log ab
         seals: await sql`select (to_jsonb(s) - 'format')::text as bytes from seals s order by id`,
-        audit:
-          await sql`select to_jsonb(a)::text as bytes from audit_log a where table_name not in ('journal_umstellung', 'letterhead_profiles', 'vat_items_since', 'audit_hash_since', 'seal_formats', 'seal_documents') and not (table_name = 'audit_chain' and new_value ? 'tabellen') order by seq`,
       });
       const old = await snapshot();
+      const oldAudit =
+        await sql`select to_jsonb(a)::text as bytes from audit_log a where table_name not in ('journal_umstellung', 'letterhead_profiles', 'vat_items_since', 'audit_hash_since', 'seal_formats', 'seal_documents') and not (table_name = 'audit_chain' and new_value ? 'tabellen') order by seq`;
       expect(old.entries).toHaveLength(1);
       expect(old.lines).toHaveLength(3);
       expect(old.seals).toHaveLength(2);
-      expect(old.audit.length).toBeGreaterThan(0);
+      expect(oldAudit.length).toBeGreaterThan(0);
       const [auditHead] = await sql`select max(seq) as seq from audit_log`;
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
 
@@ -183,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       `,
       ).toEqual(old.lines);
       expect(await sql`select (to_jsonb(s) - 'format')::text as bytes from seals s where row_id in (${invoiceId},${entryId}) order by id`).toEqual(old.seals);
-      expect(await sql`select to_jsonb(a)::text as bytes from audit_log a where seq<=${auditHead!.seq} order by seq`).toEqual(old.audit);
+      expect(await sql`select to_jsonb(a)::text as bytes from audit_log a where seq<=${auditHead!.seq} order by seq`).toEqual(oldAudit);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     } finally {
       await closeAppDatabase?.();

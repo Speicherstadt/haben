@@ -15,6 +15,8 @@ import {
 import { collectedByDirectDebit, invoiceSkonto, paidInvoicePayment } from "@haben/dokumente";
 import type { Company } from "../stammdaten/index.ts";
 
+export { fillTemplate };
+
 /*
  * Platzhalter in Einleitung und Hinweis von Rechnung und Angebot (#1334), auch aus Textbausteinen: Im Entwurf stehen sie
  * als Text, aufgelöst werden sie in der Vorschau und beim Festschreiben. Danach stehen in Rechnung, PDF und XML die
