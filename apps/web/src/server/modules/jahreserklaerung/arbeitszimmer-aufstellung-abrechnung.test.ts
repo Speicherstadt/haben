@@ -432,6 +432,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
   }, 30_000);
 
+  it("behält den gemeinsamen Kurztext, wenn Wasser und Abwasser in einer Position stehen (#3668)", async () => {
+    await firma("SKR03");
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 0, gesamt: 10_000, privat: 0 }], -2_000, 12_000, "Wasser/Abwasser");
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Gutschrift Frischwasser");
+    expect(a.ohneZahlung[0]!.bezeichnung).toBe("Gutschrift Wasser/Abwasser");
+  });
+
   it("nennt im Belegverzeichnis bei einer reinen Abwasserabrechnung „Gutschrift Abwasser“ (#3590, #3616, #3668)", async () => {
     await firma("SKR03");
     // Einziger Posten Abwasser zu 0 %: Aufwand 100,00 €, Vorauszahlung 120,00 €, Gutschrift 20,00 €.
