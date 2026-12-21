@@ -128,7 +128,9 @@ function vouchersOf(
         warnings.push("Beleg ohne Nummer übersprungen.");
         return null;
       }
-      return mapExpense(row, paymentsForExpense(paymentRows, row.number), pdfs.expenses.get(row.number) ?? []);
+      const mapped = mapExpense(row, paymentsForExpense(paymentRows, row.number), pdfs.expenses.get(row.number) ?? []);
+      if (mapped.categoryWarning) warnings.push(`${row.number}: ${mapped.categoryWarning}`);
+      return mapped;
     }),
   ].filter((v): v is PapierkramExportVoucher => v !== null);
   return { vouchers, draftsSkipped };

@@ -165,24 +165,50 @@ export function mapInvoice(row: InvoiceCsvRow, paymentRows: PapierkramExportPaym
 }
 
 /**
+ * Positives Brutto in Belege.csv: Kategorie entscheidet (#3023). Negativ bleibt Ausgabe.
+ * Erlöse → Einnahme; Privat/Geldtransit → Neutral über `raw.privat` + Kategorie-`name`.
+ */
+type ExpenseKind = "ausgabe" | "ausgabe-gutschrift" | "einnahme" | "neutral";
+
+function expenseKindFromCategory(categories: string, positiveGross: boolean): { kind: ExpenseKind; warning?: string } {
+  if (!positiveGross) return { kind: "ausgabe" };
+  const cat = categories.trim();
+  if (!cat) return { kind: "ausgabe-gutschrift", warning: "Beleg mit positivem Brutto ohne Kategorie als Ausgabe-Gutschrift." };
+  if (/geldtransit/i.test(cat) || /^privat/i.test(cat) || /privateinlage|privatentnahme/i.test(cat)) return { kind: "neutral" };
+  if (/einnahme|erlös|erloes|provision|zins/i.test(cat)) return { kind: "einnahme" };
+  return {
+    kind: "ausgabe-gutschrift",
+    warning: `Beleg mit positivem Brutto und unbekannter Kategorie „${cat}“ als Ausgabe-Gutschrift.`,
+  };
+}
+
+/**
  * Abbildung eines Eingangsbelegs. Negative CSV-Beträge werden positiv (Richtung Ausgabe);
- * Semantik an #2434 (papierkram/ausgabe.ts) und Maintainer-Hinweis in #2480.
+ * positives Brutto nach Kategorie (#3023). Semantik an #2434 und #2480.
  */
 export function mapExpense(row: ExpenseCsvRow, paymentRows: PapierkramExportPaymentRow[], files: PapierkramExportFile[]): PapierkramExportVoucher {
   const signedGross = row.gross;
   const gross = absCents(signedGross);
   const net = absCents(row.net);
   const tax = absCents(row.tax);
-  const credit = signedGross > 0;
-  const privat = row.privateShare && row.privateShare !== "0" ? `Privatanteil ${row.privateShare}%` : "";
-  const signedNet = credit ? negate(net) : net;
-  const signedTax = credit ? negate(tax) : tax;
-  const signedAbsGross = credit ? negate(gross) : gross;
+  const { kind: expenseKind, warning } = expenseKindFromCategory(row.categories, signedGross > 0);
+  const privatanteil = row.privateShare && row.privateShare !== "0" ? `Privatanteil ${row.privateShare}%` : "";
+  const asIncome = expenseKind === "einnahme";
+  const asCreditNote = expenseKind === "ausgabe-gutschrift";
+  const asNeutral = expenseKind === "neutral";
+  // Ausgabe-Gutschrift: negative Beträge; Einnahme/Neutral/Ausgabe: positiv
+  const signedNet = asCreditNote ? negate(net) : net;
+  const signedTax = asCreditNote ? negate(tax) : tax;
+  const signedAbsGross = asCreditNote ? negate(gross) : gross;
   const taxes = taxBuckets(signedNet, signedTax, signedAbsGross);
+  const categoryName = row.categories.trim();
+  const categories = categoryName
+    ? [{ categoryId: categoryName, name: categoryName, net: signedNet, tax: signedTax, rate: taxes[0]?.rate ?? ZERO_RATE }]
+    : [];
   const voucher: LegacyVoucher = {
     lexofficeId: `${ID_PREFIX}expense/${row.number}`,
-    type: credit ? "purchasecreditnote" : "purchaseinvoice",
-    direction: "ausgabe",
+    type: asIncome ? "salesinvoice" : asCreditNote ? "purchasecreditnote" : "purchaseinvoice",
+    direction: asIncome ? "einnahme" : "ausgabe",
     number: row.number,
     date: row.date,
     dueDate: row.dueDate,
@@ -196,11 +222,10 @@ export function mapExpense(row: ExpenseCsvRow, paymentRows: PapierkramExportPaym
     tax: signedTax,
     gross: signedAbsGross,
     taxes,
-    categories: row.categories ? [{ categoryId: row.categories, net: signedNet, tax: signedTax, rate: taxes[0]?.rate ?? ZERO_RATE }] : [],
+    categories,
     fileIds: [],
-    remark: remarkParts(row.subject, row.note, privat, row.categories, row.provenance ? `Herkunft ${row.provenance}` : ""),
+    remark: remarkParts(row.subject, row.note, privatanteil, row.categories, row.provenance ? `Herkunft ${row.provenance}` : ""),
   };
-  // Zahlungseingänge zu Belegen sind selten; sonst Fallback aus Status + Zahlung am (ohne erfundene Einzelzahlung)
   const payment = paymentsFromRows(paymentRows, gross, {
     status: row.status,
     voided: voucher.status === "voided",
@@ -212,12 +237,15 @@ export function mapExpense(row: ExpenseCsvRow, paymentRows: PapierkramExportPaym
     voucher,
     payment,
     files,
+    categoryWarning: warning,
     raw: {
       ...row.raw,
       source: "papierkram-export",
       kind: "expense",
       privatanteil: row.privateShare,
       herkunftsort: row.provenance,
+      // Einzelunternehmen: legacyNeutralKind nutzt nur dieses Kennzeichen (#3023)
+      privat: asNeutral,
     },
   };
 }

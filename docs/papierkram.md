@@ -66,7 +66,7 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | Papierkram | Haben |
 | --- | --- |
 | Rechnung (nicht Entwurf) | Archivbeleg, Richtung Einnahme, ID `papierkram-export/invoice/<Rechnungsnr.>` |
-| Beleg | Archivbeleg, Richtung Ausgabe, Beträge positiv (Vorzeichen aus der CSV nur für Gutschrift-Erkennung), ID `papierkram-export/expense/<Belegnummer>` |
+| Beleg | Archivbeleg, ID `papierkram-export/expense/<Belegnummer>`; negatives Brutto → Ausgabe (`purchaseinvoice`); positives Brutto nach `Kategorien`: Erlöse/Einnahmen → Einnahme (`salesinvoice`), Privat/Geldtransit → Ausgabe mit `raw.privat` (weder Einnahme noch Ausgabe im Abgleich), sonst Ausgabe-Gutschrift + Warnung |
 | `Typ` Abschlag/Anzahlung | `downpaymentinvoice` |
 | Netto und USt. (das CSV nennt keinen Satz) | Steuersatz 19, 7, 16 oder 5 %, wenn die USt. auf einen Cent zu genau einem dieser Sätze passt. Passt keiner (mehrere Sätze in einem Beleg) oder passen bei wenigen Cent mehrere, bleibt USt. ÷ Netto, und der Beleg ist bei der Übernahme zu prüfen. Ohne USt. 0 %, ebenso wenn die USt. ein anderes Vorzeichen hat als das Netto oder es übersteigt. Schon importierte Belege behalten ihren Satz |
 | Status bezahlt / `paid` | Zahlungsstand `balanced` |

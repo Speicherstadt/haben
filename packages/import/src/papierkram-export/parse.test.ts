@@ -527,7 +527,44 @@ describe("Papierkram-Export ZIP", () => {
     expect(gutschrift.voucher.type).toBe("purchasecreditnote");
     expect(gutschrift.voucher.net).toBe(-10_000);
     expect(gutschrift.voucher.tax).toBe(-1900);
-    expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
+    expect(gutschrift.voucher.categories).toEqual([
+      { categoryId: "Software/EDV", name: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 },
+    ]);
+  });
+
+  it("ordnet positives Brutto nach Kategorie: Erlöse Einnahme, Privateinlagen neutral (#3023)", () => {
+    const belege = strToU8(
+      [
+        "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+        "B-E;Erlös;Kunde;10.02.2026;;;paid;100,00;0,00;100,00;0;domestic;Sonstige Einnahme (Erlöse);;;;;",
+        "B-P;Einlage;;10.02.2026;;;paid;50,00;0,00;50,00;0;domestic;Privateinlagen;;;;;",
+        "B-G;Transit;;10.02.2026;;;paid;20,00;0,00;20,00;0;domestic;Geldtransit (Einzahlung);;;;;",
+        "B-U;Unbekannt;X;10.02.2026;;;paid;10,00;0,00;10,00;0;domestic;Sonderposten XYZ;;;;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": fixture("Rechnungen.csv"),
+        "CSVs/Belege.csv": belege,
+        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+      }),
+    );
+    const erloes = preview.vouchers.find((v) => v.voucher.number === "B-E")!;
+    expect(erloes.voucher).toMatchObject({ type: "salesinvoice", direction: "einnahme", gross: 10_000, net: 10_000 });
+    expect(erloes.voucher.categories[0]).toMatchObject({ name: "Sonstige Einnahme (Erlöse)" });
+    expect(erloes.raw.privat).toBe(false);
+
+    const privat = preview.vouchers.find((v) => v.voucher.number === "B-P")!;
+    expect(privat.voucher).toMatchObject({ type: "purchaseinvoice", direction: "ausgabe", gross: 5_000 });
+    expect(privat.raw.privat).toBe(true);
+
+    const transit = preview.vouchers.find((v) => v.voucher.number === "B-G")!;
+    expect(transit.raw.privat).toBe(true);
+
+    expect(preview.warnings.some((w) => /B-U:.*Sonderposten XYZ/.test(w))).toBe(true);
+    const unknown = preview.vouchers.find((v) => v.voucher.number === "B-U")!;
+    expect(unknown.voucher.type).toBe("purchasecreditnote");
   });
 
   it("rastet den Steuersatz aus Netto und USt. auf 19, 7, 16 und 5 % ein, wenn genau einer passt (#3021)", () => {
