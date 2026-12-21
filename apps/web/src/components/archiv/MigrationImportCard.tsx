@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
@@ -36,10 +36,13 @@ export function ImportCard({
   connected,
   initial,
   onRunning,
+  sicherung = false,
 }: {
   source: ConnectedSource | "accountable";
   connected: boolean;
   initial: ImportRow | null;
+  /** Stand einer Übernahme aus der Sicherung der Web-Oberfläche: kein eigener Start, neu startet ein Upload darüber */
+  sicherung?: boolean;
   /** Meldet, ob gerade ein Abruf läuft, etwa damit die offenen Zeiten so lange warten */
   onRunning?: (running: boolean) => void;
 }) {
@@ -114,15 +117,7 @@ export function ImportCard({
   const accountable = source === "accountable";
   return (
     <section className={`card stack${done ? " step-done" : ""}`} aria-labelledby="import-heading">
-      <div className="step-head">
-        <span className="step-num">{done ? <Icon name="check" /> : "2"}</span>
-        <h2 id="import-heading" style={{ margin: 0 }}>
-          {accountable ? "Accountable-Export übernehmen" : "Kontakte, Rechnungen und Belege abrufen"}
-        </h2>
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        {config.importHelp}
-      </p>
+      <ImportKopf sicherung={sicherung} done={done} accountable={accountable} hilfe={config.importHelp} />
       {accountable && !running && (
         <form noValidate className="stack" onSubmit={nachPruefung(onUpload)} style={{ gap: 12 }}>
           <Field label="Exportdatei (ZIP)">{(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}</Field>
@@ -155,7 +150,7 @@ export function ImportCard({
             Abbrechen
           </button>
         </div>
-      ) : source === "papierkram" ? (
+      ) : sicherung ? null : source === "papierkram" ? (
         <PapierkramStartForm run={run} disabled={!connected || action.busy} start={(jahr) => void onStart("papierkram", jahr)} />
       ) : (
         source !== "accountable" && (
@@ -338,4 +333,27 @@ function OmittedVouchers({ progress }: { progress: NonNullable<ImportRow["progre
       {text}
     </p>
   ) : null;
+}
+
+/** Kopf der Karte: als Schritt mit Nummer und Hilfe, aus einer Sicherung nur der Stand */
+function ImportKopf({ sicherung, done, accountable, hilfe }: { sicherung: boolean; done: boolean; accountable: boolean; hilfe: ReactNode }) {
+  if (sicherung)
+    return (
+      <h2 id="import-heading" style={{ margin: 0 }}>
+        Stand der Übernahme
+      </h2>
+    );
+  return (
+    <>
+      <div className="step-head">
+        <span className="step-num">{done ? <Icon name="check" /> : "2"}</span>
+        <h2 id="import-heading" style={{ margin: 0 }}>
+          {accountable ? "Accountable-Export übernehmen" : "Kontakte, Rechnungen und Belege abrufen"}
+        </h2>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        {hilfe}
+      </p>
+    </>
+  );
 }

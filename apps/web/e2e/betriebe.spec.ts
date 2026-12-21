@@ -8,7 +8,7 @@ import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten, kontrasteInThemes, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { pickOption } from "./pick-option.ts";
-import { gehe, warteAufSeite } from "./warten.ts";
+import { aufgeklappt, gehe, warteAufSeite } from "./warten.ts";
 
 /*
  * Mehrere Betriebe eines Einzelunternehmers (#484, Stufe 1) in eigener Firma und Datenbank (Durchlauf „betriebe“): einschalten,
@@ -363,6 +363,30 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await page.getByRole("link", { name: "Je Betrieb aufschlüsseln" }).click();
   await expect(page.getByRole("region", { name: /^Umsatzsteuer je Betrieb · Februar/ }).getByRole("row", { name: /Gesamt.*17,10 €/ })).toBeVisible();
   const adresseUst = page.url();
+
+  // IAB je Betrieb (#484, 3-3): 150.000 € in zwei Betrieben gehen, ein dritter Abzug im selben Betrieb überschreitet dessen Grenze
+  await gehe(page, "/anlagen");
+  const iab = page.getByRole("region", { name: "Investitionsabzugsbeträge" });
+  await iab.getByRole("heading", { name: "IAB erfassen" }).click();
+  await aufgeklappt(iab.locator("details", { has: page.getByRole("heading", { name: "IAB erfassen" }) }));
+  const abzugErfassen = async (betrieb: string, betrag: string, kosten: string) => {
+    await pickOption(iab.getByRole("combobox", { name: "Betrieb", exact: true }), betrieb);
+    await iab.getByLabel("Abzugsbetrag in Euro", { exact: true }).fill(betrag);
+    await iab.getByLabel("Voraussichtliche Kosten in Euro").fill(kosten);
+    await iab.getByLabel("Steuerlicher Gewinn des Betriebs vor IAB in Euro").fill("50.000,00");
+    await iab.getByRole("checkbox", { name: "Offene IAB sind vollständig erfasst" }).check();
+    await iab.getByRole("button", { name: "IAB speichern" }).click();
+  };
+  await abzugErfassen("Hauptbetrieb", "150.000,00", "300.000,00");
+  await expect(iab.getByText("IAB gespeichert.")).toBeVisible();
+  await abzugErfassen("Lehrtätigkeit", "150.000,00", "300.000,00");
+  await expect(iab.getByRole("table", { name: "Abzüge" }).getByRole("row")).toHaveCount(3);
+  await abzugErfassen("Lehrtätigkeit", "100.000,00", "200.000,00");
+  await expect(iab.getByText(/Bestandsgrenze/)).toBeVisible();
+  await expect(iab.getByRole("table", { name: "Abzüge" }).getByRole("row")).toHaveCount(3);
+  await iab.getByRole("heading", { name: "IAB einer Anlage zuordnen" }).click();
+  await expect(iab.getByText(/Rz\. 45/)).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
 
   // Ausschalten blendet nur aus: Zuordnungen bleiben, ein gespeicherter Berichtslink führt zur Übersicht
   await gehe(page, "/einstellungen?bereich=konten");

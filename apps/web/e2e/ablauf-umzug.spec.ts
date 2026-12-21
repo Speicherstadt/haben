@@ -94,7 +94,7 @@ test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen
     .setInputFiles({ name: "lexware-sicherung-teil-01.zip", mimeType: "application/zip", buffer: Buffer.from(webBackupZip()) });
   await card.getByRole("button", { name: "Hochladen und übernehmen" }).click();
   await expect(card.getByRole("status")).toContainText("Der Teil ist übernommen", { timeout: 60_000 });
-  const step2 = page.getByRole("region", { name: "Kontakte, Rechnungen und Belege abrufen" });
+  const step2 = page.getByRole("region", { name: "Stand der Übernahme" });
   await expect(step2).toContainText("Fertig am");
   // Die überfällige Ausgabe steht als offener Posten bereit
   await umzugSchritt(page, "Offene Posten übernehmen");
