@@ -669,7 +669,7 @@ describe("Kostenpositionen mit Minus: erst je Steuersatz zusammenzählen, dann v
     expect(teilen(10_000, mitMinus)).toEqual(erwartet);
   });
 
-  it("liest die KI die Kosten als Beträge mit gegenläufigen Sätzen, sagt der Hinweis, dass der Beleg die vollen Kosten trägt", () => {
+  it("liest die KI die Kosten als Beträge mit gegenläufigen Sätzen, trägt der Beleg nur die Differenz und keine Beträge", () => {
     // 19 %: −20,00 € + −3,80 €, 7 %: 100,00 € + 7,00 €: Kosten 83,20 €, gezahlt 33,20 €, Differenz 50,00 €
     const felder = toFields({
       ...base,
@@ -678,13 +678,38 @@ describe("Kostenpositionen mit Minus: erst je Steuersatz zusammenzählen, dann v
         { steuersatz: "7", netto: "100.00", steuer: "7.00", vorzeichen: "plus" },
       ],
       brutto: "83.20",
+      positionen: [{ beschreibung: "Wasser", steuersatz: "7", netto: "100.00" }],
       abrechnung: { aufwand: "83.20", zahlungen: ["33.20"], saldo: "50.00" },
     });
-    expect(betrag(felder)).toBe("83,20\u00a0€");
-    expect(felder.abrechnung ?? null).toBeNull();
-    expect(felder.warnings).toContain(
-      "Abrechnung: die Differenz von 50,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus. Der Beleg trägt jetzt die vollen Kosten: Ersetze die Positionen durch die Differenz je Steuersatz, sonst zählen die Vorauszahlungen doppelt",
-    );
+    // Mit den Kosten als Betrag zählten die 33,20 € Vorauszahlungen doppelt
+    expect(felder.amounts).toEqual([]);
+    expect(felder.statedGross).toBe(5_000);
+    expect(felder.abrechnung).toBeNull();
+    expect(felder.positionen).toBeUndefined();
+    expect(felder.warnings).toEqual([
+      "Abrechnung: die Differenz von 50,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus. Trag die Differenz je Steuersatz ein",
+    ]);
+  });
+
+  it("ohne Vorauszahlung behält jeder Satz seinen Betrag, auch bei einem Rundungscent aus mehreren Positionen", () => {
+    // 19 %: −20,00 € − 3,80 €, 7 %: 100,00 € + 7,00 €, zusammen 83,20 €; je Position gerundet wären es nur 6,99 €
+    const erwartet = [
+      { taxRate: 1900, net: -2_000, tax: -380 },
+      { taxRate: 700, net: 10_000, tax: 700 },
+    ];
+    expect(teilen(8_320, [kosten(1900, -2_000), kosten(700, 10_000)])).toEqual(erwartet);
+    expect(teilen(8_320, [kosten(1900, -2_000), kosten(700, 3_333), kosten(700, 3_333), kosten(700, 3_334)])).toEqual(erwartet);
+    // Als Gutschrift mit umgekehrten Vorzeichen
+    expect(teilen(-8_320, [kosten(1900, -2_000), kosten(700, 3_333), kosten(700, 3_333), kosten(700, 3_334)])).toEqual([
+      { taxRate: 1900, net: 2_000, tax: 380 },
+      { taxRate: 700, net: -10_000, tax: -700 },
+    ]);
+  });
+
+  it("ein einziger Satz trägt die ganze Differenz, auch wenn sich seine Kosten aufheben", () => {
+    // Kosten 100,00 € und −100,00 €, gezahlt 50,00 €: Guthaben 50,00 € = 42,02 € + 7,98 €
+    const aufgehoben: AbrechnungMerker = { aufwand: 0, zahlungen: [5_000], saldo: -5_000, kostensumme: 0, betrag: -5_000 };
+    expect(abrechnungBetraege([kosten(1900, 10_000), kosten(1900, -10_000)], aufgehoben)).toEqual([{ taxRate: 1900, net: -4_202, tax: -798 }]);
   });
 
   it("ebenso bei einem Guthaben und bei einem Storno, dessen Kosten alle ein Minus tragen", () => {

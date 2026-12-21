@@ -507,7 +507,7 @@ Bei mehreren Steuersätzen teilt Haben die Differenz im Verhältnis ihrer Nettok
 | Meldung | Was du tust |
 | --- | --- |
 | Beim Speichern: „Bei einem Steuersatz sind die Kosten zusammen im Minus, bei einem anderen im Plus“ | Netto und Steuersatz der Positionen prüfen. |
-| Nach der Auslesung: „… lässt sich nicht auf die Steuersätze des Belegs aufteilen“ | Der Beleg trägt die vollen Kosten. Ersetze die Positionen durch die Differenz je Steuersatz, sonst zählen die Vorauszahlungen doppelt. |
+| Nach der Auslesung: „… bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus“ | Der Beleg trägt nur die Differenz als Gesamt. Leg je Steuersatz eine Position mit seinem Teil der Differenz an; bis dahin hält **Buchen** an. |
 
 > [!IMPORTANT]
 > Die Versionen 0.19.0 und 0.19.1 zählten eine Minus-Position beim Teilen wie eine Plus-Position. Bei einer damit gebuchten Abrechnung mit Minus-Position und mehreren Steuersätzen können Aufwand und Vorsteuer falsch sein: [Storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen).

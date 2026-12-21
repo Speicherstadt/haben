@@ -166,6 +166,8 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung mit Minus-Position: die Vorsteuer 
     const aufgehoben: Kosten = [
       [1900, 2_000],
       [1900, -2_000],
+      [700, 1_000],
+      [700, -1_000],
     ];
     await expect(documents.updateDocument(actor, id, eingabe(aufgehoben, 5_000))).rejects.toThrow(
       /^Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen;/,

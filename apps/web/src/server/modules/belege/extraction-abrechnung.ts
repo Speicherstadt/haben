@@ -101,8 +101,12 @@ export interface Abrechnungsbetrag {
   gross: Cents;
   /** Vorzeichen des Betrags; bei einer Abrechnung entscheidet der Rechenweg, nicht der Belegkopf */
   richtung: 1 | -1;
-  /** Die drei Zeilen für documents.abrechnung; `kostensumme` trägt hier den Aufwand (toFields setzt sie aus den Zeilen) */
-  merker: AbrechnungMerker;
+  /**
+   * Die drei Zeilen für documents.abrechnung; `kostensumme` trägt hier den Aufwand (toFields setzt sie aus den Zeilen).
+   * `null`, wenn die Differenz feststeht, sich aber nicht aufteilen lässt: Dann gibt es auch keine Beträge, und der Beleg
+   * ist ein gewöhnlicher, in den der Nutzer sie je Satz einträgt.
+   */
+  merker: AbrechnungMerker | null;
 }
 
 /** Ein gedruckter Betrag ohne Richtung: Negatives egal, gefragt ist die Größe */
@@ -140,12 +144,23 @@ export function saetzeGegenlaeufig(kosten: readonly Betragszeile[]): boolean {
 }
 
 /**
- * Was am Beleg zu tun ist, wenn die Auslesung stehen bleibt. Sind die Betragszeilen die Kosten, trägt er jetzt sie statt der
- * Differenz, und die Vorauszahlungen zählten doppelt.
+ * Der Rundungscent zwischen Kosten und Differenz: Ergeben die Kosten bis auf die Rundung der Steuer je Position schon die
+ * Differenz (keine Vorauszahlung, oder die Zeilen sind der Saldo je Satz), gibt es nichts zu teilen. Jeder Satz behält seinen
+ * Betrag, auch einer im Minus, und den Cent trägt wie bei `distribute` der größte Anteil, hier unter den Sätzen mit Steuer.
+ * `null` heißt: Es bleibt mehr als eine Rundung.
  */
-function nichtTeilbarHinweis(zeilen: readonly Betragszeile[], aufwand: Cents): string {
-  if (!saetzeGegenlaeufig(zeilen) || Math.abs(bruttosumme(zeilen)) !== Math.abs(aufwand)) return "bitte Netto und Steuer prüfen";
-  return "bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus. Der Beleg trägt jetzt die vollen Kosten: Ersetze die Positionen durch die Differenz je Steuersatz, sonst zählen die Vorauszahlungen doppelt";
+function ohneTeilung(jeSatz: readonly Betragszeile[], gross: Cents, positionen: number): Betragszeile[] | null {
+  const summe = bruttosumme(jeSatz);
+  const richtung = Math.sign(summe) === Math.sign(gross) ? 1 : -1;
+  const rest = gross - richtung * summe;
+  // Je Position und je Satz rundet Haben höchstens einen halben Cent
+  if (Math.abs(rest) > Math.ceil((positionen + jeSatz.length) / 2)) return null;
+  const mitSteuer = jeSatz.filter((a) => a.tax !== 0);
+  const groesstes = Math.max(...mitSteuer.map((a) => Math.abs(a.net)));
+  const traeger = mitSteuer.find((a) => Math.abs(a.net) === groesstes);
+  if (rest !== 0 && !traeger) return null;
+  // `0 + x`: ein Satz ohne Betrag darf kein −0 werden
+  return jeSatz.map((a) => ({ taxRate: a.taxRate, net: 0 + richtung * a.net, tax: 0 + richtung * a.tax + (a === traeger ? rest : 0) }));
 }
 
 /**
@@ -193,18 +208,21 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
   // Minus-Position mindert das Entgelt ihres Satzes (§ 14 Abs. 4 Satz 1 Nr. 7 und 8 UStG), ohne Vorzeichen zöge sie
   // Differenz und Vorsteuer auf ihn. Abziehbar ist nur die Steuer auf die Restzahlung (UStAE 15.3 Abs. 5 Satz 1). Wie sie
   // auf die Sätze fällt, schreibt keine Quelle vor; das Verhältnis der Nettokosten ist eine Festlegung von Haben, weil der
-  // Beleg die Abschläge meist nicht je Satz nennt (docs/adr/abrechnung-zeitraum.md). Rundete
-  // Haben je Kostenposition, ergäben zehn Positionen zu 19 % bei 100,00 € Differenz 16,00 € Vorsteuer statt 15,97 €
-  // (#3080). `document_amounts` trägt je Beleg und Satz genau eine Zeile (unique index document_amounts_rate); die
+  // Beleg die Abschläge meist nicht je Satz nennt (docs/adr/abrechnung-zeitraum.md). Rundete Haben je Kostenposition,
+  // ergäben zehn Positionen zu 19 % bei 100,00 € Differenz 16,00 € Vorsteuer statt 15,97 € (#3080). `document_amounts` trägt je Beleg und Satz genau eine Zeile (unique index document_amounts_rate); die
   // Aufstellung bleibt mit allen Positionen am Beleg stehen.
-  if (saetzeGegenlaeufig(amounts)) return null;
   const jeSatz = betraegeJeSatz(amounts);
+  if (saetzeGegenlaeufig(amounts)) {
+    const betraege = ohneTeilung(jeSatz, gross, amounts.length);
+    return betraege && { amounts: betraege, ausKosten: false };
+  }
   // `distribute` verteilt centgenau und legt den Rundungsrest auf den größten Anteil. Hebt sich ein Satz ganz auf, trägt
   // er nichts. Ohne Gewicht in irgendeinem Satz hätte die Differenz keinen Verteilschlüssel und `distribute` lieferte
-  // lauter Nullen — dann bleibt die Auslesung stehen, statt eine Aufteilung von 0 zu behaupten (#3062)
+  // lauter Nullen — dann bleibt die Auslesung stehen, statt eine Aufteilung von 0 zu behaupten (#3062). Ein einziger Satz
+  // braucht keinen Schlüssel, er trägt die ganze Differenz
   const anteile = distribute(
     Math.abs(gross),
-    jeSatz.map((a) => Math.abs(a.net)),
+    jeSatz.map((a) => (jeSatz.length === 1 ? 1 : Math.abs(a.net))),
   );
   if (anteile.every((a) => a === 0)) return null;
   return {
@@ -316,10 +334,15 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
   const gross = storno ? -differenz : differenz;
   const aufteilung = alsBetraege(gelesen.amounts, gross, aufwand);
   if (aufteilung === null) {
-    warnings.push(
-      `Abrechnung: die Differenz von ${betrag(Math.abs(gross))} lässt sich nicht auf die Steuersätze des Belegs aufteilen — ${nichtTeilbarHinweis(gelesen.amounts, aufwand)}`,
-    );
-    return null;
+    // Sind die Betragszeilen die Kosten, dürfen sie nicht als Betrag stehen bleiben: Der Beleg bucht sonst die
+    // Vorauszahlungen ein zweites Mal. Er trägt dann nur die Differenz als Gesamt, und Buchen hält an, bis die Beträge je
+    // Satz eingetragen sind
+    const kosten = saetzeGegenlaeufig(gelesen.amounts) && Math.abs(bruttosumme(gelesen.amounts)) === aufwand;
+    const grund = kosten
+      ? "bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus. Trag die Differenz je Steuersatz ein"
+      : "bitte Netto und Steuer prüfen";
+    warnings.push(`Abrechnung: die Differenz von ${betrag(Math.abs(gross))} lässt sich nicht auf die Steuersätze des Belegs aufteilen — ${grund}`);
+    return kosten ? { amounts: [], gross, richtung: gross < 0 ? -1 : 1, merker: null } : null;
   }
   // Die Betragszeilen waren die Kosten, nicht der Saldo: Der Betrag bleibt der Rechenweg, und der Hinweis sagt, worauf die
   // Aufteilung sich bezieht — sonst stünde die Kostensumme als Betrag da, und die Maske meldete „zu viel verteilt" (#3062)

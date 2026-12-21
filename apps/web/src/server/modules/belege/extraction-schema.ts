@@ -325,7 +325,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push(`Gesamtbetrag mit mehr als zwei Nachkommastellen, auf ${betrag(grossBetrag.cents)} gerundet`);
   }
   const sum = amounts.reduce((total, a) => total + a.net + a.tax, 0);
-  if (gross !== null && Math.abs(sum) !== Math.abs(gross)) {
+  // Steht die Differenz einer Abrechnung fest, aber nicht ihre Beträge je Satz, sagt das schon der Hinweis von oben
+  const merker = abrechnung?.merker ?? null;
+  const betraegeOffen = abrechnung !== null && merker === null;
+  if (!betraegeOffen && gross !== null && Math.abs(sum) !== Math.abs(gross)) {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
   // Die Summe der Beträge muss die Richtung tragen, in die der Beleg bucht (#2485). Bei einer Gutschrift ist das Minus,
@@ -343,11 +346,11 @@ export function toFields(extraction: Extraction): ExtractedFields {
   if (!keinBeleg && hinweis) warnings.push(hinweis);
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und zu dem passt, was der Beleg ausweist — bei einem
   // gewöhnlichen Beleg die Summe je Steuersatz, bei einer Abrechnung der Aufwand des Zeitraums (#3005, extraction-positionen.ts)
-  const zeilen = belegzeilen(extraction.positionen, {
+  const zeilen = belegzeilen(betraegeOffen ? null : extraction.positionen, {
     betrag,
     vorzeichen: (rate) => vorzeichenJeSatz.get(rate) ?? belegSign,
     amounts,
-    abrechnung: abrechnung ? { aufwand: abrechnung.merker.aufwand, kostenSign: mitMinusGedruckt(extraction.abrechnung?.aufwand) ? -1 : 1 } : null,
+    abrechnung: merker ? { aufwand: merker.aufwand, kostenSign: mitMinusGedruckt(extraction.abrechnung?.aufwand) ? -1 : 1 } : null,
     warnings,
   });
   // Was der Beleg sich merkt (#3005): die drei Zeilen und die Summe der Kostenpositionen. Ohne gelesene Zeilen bleibt die
@@ -355,11 +358,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // kommt aus der Summe des Satzes, nicht aus je Zeile gerundeter Steuer (`betraegeAusPositionen`, dieselbe Rechnung wie
   // beim Buchen und in der Maske): Vier Zeilen zu 19 % mit 266,83 € Netto ergeben 317,53 €, nicht 317,54 €, und die
   // angezeigte Kostensumme bleibt die Zahl, die der Beleg nennt.
-  const gemerkt: AbrechnungMerker | null = abrechnung
+  const gemerkt: AbrechnungMerker | null = merker
     ? {
-        ...abrechnung.merker,
-        kostensumme:
-          zeilen === null ? abrechnung.merker.aufwand : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + satz.tax, 0)),
+        ...merker,
+        kostensumme: zeilen === null ? merker.aufwand : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + satz.tax, 0)),
       }
     : null;
   // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der
