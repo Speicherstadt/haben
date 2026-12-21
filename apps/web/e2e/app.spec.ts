@@ -56,27 +56,6 @@ test.afterAll(async () => {
 
 const go = (path: string) => gehe(page, path);
 
-test("Belegtexte: Platzhalter vollständig speichern und je Sprache zurücksetzen (#3630)", async () => {
-  await go("/einstellungen?bereich=belegtexte");
-  const karte = page.getByRole("region", { name: "Belegtexte" });
-  const eintrag = karte.getByRole("region", { name: "Zahlung per Überweisung" });
-  await expect(eintrag).toContainText("rechnung.zahlung.ueberweisung");
-  await expect(eintrag.getByRole("button", { name: "Text bearbeiten" })).toBeVisible();
-  await eintrag.getByRole("button", { name: "Text bearbeiten" }).click();
-  const deutsch = page.getByRole("group", { name: "Deutsch" });
-  const text = deutsch.getByLabel("Eigener Text auf Deutsch");
-  await text.fill("Bitte überweisen.");
-  await mitServerAufrufen(page, () => deutsch.getByRole("button", { name: "Speichern" }).click());
-  await expect(deutsch.getByRole("status")).toContainText("Platzhalter {faellig} fehlt");
-  await text.fill("Bitte zahle bis {faellig}.");
-  await mitServerAufrufen(page, () => deutsch.getByRole("button", { name: "Speichern" }).click());
-  await expect(deutsch.getByRole("status")).toContainText("Text gespeichert.");
-  await expect(eintrag).toContainText("Bitte zahle bis {faellig}.");
-  await deutsch.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
-  await expect(deutsch.getByRole("status")).toContainText("Standardtext wiederhergestellt.");
-  await page.getByRole("button", { name: "Schließen" }).click();
-});
-
 test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await einrichten(page);
   const firma = page.getByRole("form", { name: "Firmendaten" });
@@ -229,6 +208,27 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await zeichenSpeichern();
   await expect(marke).toHaveCSS("background-color", "rgb(63, 162, 132)");
   await expect(logoZeichen).toHaveCount(0);
+});
+
+test("Belegtexte: Platzhalter vollständig speichern und je Sprache zurücksetzen (#3630)", async () => {
+  await go("/einstellungen?bereich=belegtexte");
+  const karte = page.getByRole("region", { name: "Belegtexte" });
+  const eintrag = karte.getByRole("region", { name: "Zahlung per Überweisung" });
+  await expect(eintrag).toContainText("rechnung.zahlung.ueberweisung");
+  await expect(eintrag.getByRole("button", { name: "Text bearbeiten" })).toBeVisible();
+  await eintrag.getByRole("button", { name: "Text bearbeiten" }).click();
+  const deutsch = page.getByRole("group", { name: "Deutsch" });
+  const text = deutsch.getByLabel("Eigener Text auf Deutsch");
+  await text.fill("Bitte überweisen.");
+  await mitServerAufrufen(page, () => deutsch.getByRole("button", { name: "Speichern" }).click());
+  await expect(deutsch.getByRole("status")).toContainText("Platzhalter {faellig} fehlt");
+  await text.fill("Bitte zahle bis {faellig}.");
+  await mitServerAufrufen(page, () => deutsch.getByRole("button", { name: "Speichern" }).click());
+  await expect(deutsch.getByRole("status")).toContainText("Text gespeichert.");
+  await expect(eintrag).toContainText("Bitte zahle bis {faellig}.");
+  await deutsch.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
+  await expect(deutsch.getByRole("status")).toContainText("Standardtext wiederhergestellt.");
+  await page.getByRole("button", { name: "Schließen" }).click();
 });
 
 test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", async () => {
