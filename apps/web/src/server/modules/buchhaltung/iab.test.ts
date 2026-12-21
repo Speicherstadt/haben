@@ -394,6 +394,19 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       });
       await expect(iab.iabBetriebAendern("test-user", abzug.id, pv)).rejects.toThrow("Das Jahr 2025 ist bereits abgeschlossen.");
     });
+
+    it("ändert den Betrieb eines bereits zurückgenommenen IAB nicht", async () => {
+      const { beratung, pv } = await zweiBetriebe();
+      const abzug = await iab.iabErfassen("test-user", abzugFuer(beratung, 1_000_000));
+      await iab.iabRestZuruecknehmen("test-user", abzug.id);
+      await expect(iab.iabBetriebAendern("test-user", abzug.id, pv)).rejects.toThrow("zurückgenommen");
+      expect((await iab.iabBestand()).find(({ id }) => id === abzug.id)).toMatchObject({
+        betriebId: beratung,
+        geprueft: true,
+        korrektur: 1_000_000,
+        offen: 0,
+      });
+    });
   });
 
   it("ändert ohne Betriebe nichts an der Berichtigung der Anlage EÜR", async () => {
