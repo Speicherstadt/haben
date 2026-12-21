@@ -18,7 +18,7 @@ const anzeigen = (gewinnermittlung: "euer" | "bilanz", uebergang = 0, gewinn = 1
     createElement(EstSection, {
       year: 2027,
       laufend: false,
-      est: { einkunftsart: "gewerbe", taetigkeit: "Musterbetrieb", gewinn, gewinnermittlung, uebergang, issues: [] },
+      est: { einkunftsart: "gewerbe", taetigkeit: "Musterbetrieb", gewinn, gewinnermittlung, uebergang, betriebe: null, issues: [] },
     }),
   );
 

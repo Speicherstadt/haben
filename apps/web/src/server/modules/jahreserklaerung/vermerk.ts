@@ -9,12 +9,15 @@ import { today } from "../../today.ts";
 import { UST_ZAHLUNGEN_BETRIEBE, ustZahlungenZumEinfrieren, ZEHN_TAGE_REGEL, zehnTageKennzeichen } from "../auswertungen/index.ts";
 import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { underSendLock } from "../elster/index.ts";
+import type { Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { AnnualError, annualOverview } from "./annual.ts";
+import { AnnualError, euerYear } from "./annual.ts";
+import { abgabeBetrieb, abgabeSperre, imBetrieb } from "./euer-abgabe-betrieb.ts";
 import { mitGewerbesteuer } from "./gbr-gewerbesteuer.ts";
 import { gbrGewstFesthalten } from "./gbr-gewst-abgabe.ts";
 import { feststellungFestschreiben } from "./gbr.ts";
 import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
+import { ustYear } from "./ust-erklaerung.ts";
 
 /*
  * Abgabe vermerken: Eine Jahreserklärung (Umsatzsteuererklärung oder Anlage EÜR, Gewerbesteuer der gewerblichen GbR,
@@ -52,6 +55,8 @@ export interface JahresvermerkInput {
   note: string;
   /** Abweichung zum gerechneten Wert ausdrücklich bestätigt; ohne sie wird ein abweichender Betrag abgelehnt */
   abweichungBestaetigt?: boolean;
+  /** Betrieb der Anlage EÜR (id); mit eingeschalteten Betrieben Pflicht (#484) */
+  betriebId?: string;
   /** Übermittlungsprotokoll (PDF), optional; den Dateinamen der Auslieferung baut loadAnnualProtocol */
   file?: { bytes: Uint8Array };
 }
@@ -73,6 +78,7 @@ export const vermerkFelder = {
 
 export const vermerkSchema = z.object({
   ...vermerkFelder,
+  betriebId: z.uuid().optional(),
   abweichungBestaetigt: z.boolean().optional(),
   file: z.object({ bytes: z.instanceof(Uint8Array) }).optional(),
 });
@@ -125,19 +131,31 @@ const VERMERK_COLUMNS = {
  * Anlage EÜR und Einkommensteuererklärung werden außerhalb von Haben in einer Übermittlung abgegeben, das Protokoll nennt
  * ein Transferticket für beide (#1371). Dasselbe Ticket ist deshalb an einem älteren Vermerk der Einkommensteuer desselben
  * Jahres zulässig (bis #2739 ließ sie sich vermerken); Haben übermittelt die EÜR allein, ihr Ticket teilt keine andere Erklärung.
+ * Mit Betrieben (#484) tragen die Vermerke der Anlagen EÜR eines Jahres in einer Übermittlung dasselbe Ticket.
  */
-function gemeinsamUebermittelt(form: VermerkForm, year: number, zeile: { form: string; year: number; kind: string }): boolean {
+function gemeinsamUebermittelt(
+  form: VermerkForm,
+  year: number,
+  betrieb: boolean,
+  zeile: { form: string; year: number; kind: string; betriebId: string | null },
+): boolean {
+  if (zeile.kind !== "vermerk" || zeile.year !== year) return false;
   const paar = new Set([form, zeile.form]);
-  return zeile.kind === "vermerk" && zeile.year === year && paar.size === 2 && paar.has("euer") && paar.has("est");
+  return (paar.size === 2 && paar.has("euer") && paar.has("est")) || (form === "euer" && zeile.form === "euer" && betrieb && zeile.betriebId !== null);
 }
 
 /** Lehnt ein Transferticket ab, das schon an einer anderen Erklärung steht, außer am Gegenstück aus EÜR und ESt */
-async function pruefeTicketFrei(form: VermerkForm, year: number, transferTicket: string): Promise<void> {
+async function pruefeTicketFrei(form: VermerkForm, year: number, betrieb: boolean, transferTicket: string): Promise<void> {
   const verwendet = await db
-    .select({ form: schema.annualSubmissions.form, year: schema.annualSubmissions.year, kind: schema.annualSubmissions.kind })
+    .select({
+      form: schema.annualSubmissions.form,
+      year: schema.annualSubmissions.year,
+      kind: schema.annualSubmissions.kind,
+      betriebId: schema.annualSubmissions.betriebId,
+    })
     .from(schema.annualSubmissions)
     .where(eq(schema.annualSubmissions.transferTicket, transferTicket));
-  const used = verwendet.find((zeile) => !gemeinsamUebermittelt(form, year, zeile));
+  const used = verwendet.find((zeile) => !gemeinsamUebermittelt(form, year, betrieb, zeile));
   if (used) throw new AnnualError(`Das Transferticket ist schon bei der Erklärung ${used.year} hinterlegt.`);
 }
 
@@ -177,28 +195,23 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
 /**
  * Unter der Sendesperre: Stand des Jahres (abgeschlossen), schon vermerkt oder über Haben übermittelt, Transferticket frei.
  */
-async function bestandPruefen(form: VermerkForm, year: number, transferTicket: string, gbrGewst: boolean): Promise<void> {
+async function bestandPruefen(form: VermerkForm, year: number, transferTicket: string, gbrGewst: boolean, betrieb: Betrieb | null): Promise<void> {
+  const dieseAbgabe = and(eq(schema.annualSubmissions.form, form), eq(schema.annualSubmissions.year, year), imBetrieb(betrieb?.id ?? null));
+  const label = betrieb ? `${FORM_LABEL[form]} von „${betrieb.name}“` : FORM_LABEL[form];
   const [closed] = await db.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
   if (nachAbschluss(form, gbrGewst) && !closed) throw new AnnualError(`Die ${FORM_LABEL[form]} lässt sich erst vermerken, wenn ${year} abgeschlossen ist.`);
   if (closed && form === "euer") throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; eine Abgabe außerhalb von Haben lässt sich nicht mehr vermerken.`);
   const [schonVermerkt] = await db
     .select({ id: schema.annualSubmissions.id })
     .from(schema.annualSubmissions)
-    .where(and(eq(schema.annualSubmissions.form, form), eq(schema.annualSubmissions.year, year), eq(schema.annualSubmissions.kind, "vermerk")));
-  if (schonVermerkt) throw new AnnualError(`Für die ${FORM_LABEL[form]} ${year} ist die Abgabe schon vermerkt.`);
+    .where(and(dieseAbgabe, eq(schema.annualSubmissions.kind, "vermerk")));
+  if (schonVermerkt) throw new AnnualError(`Für die ${label} ${year} ist die Abgabe schon vermerkt.`);
   const [gesendet] = await db
     .select({ id: schema.annualSubmissions.id })
     .from(schema.annualSubmissions)
-    .where(
-      and(
-        eq(schema.annualSubmissions.form, form),
-        eq(schema.annualSubmissions.year, year),
-        eq(schema.annualSubmissions.kind, "send"),
-        eq(schema.annualSubmissions.ok, true),
-      ),
-    );
-  if (gesendet) throw new AnnualError(`Die ${FORM_LABEL[form]} ${year} ist schon über Haben übermittelt; ein Vermerk ist nicht nötig.`);
-  await pruefeTicketFrei(form, year, transferTicket);
+    .where(and(dieseAbgabe, eq(schema.annualSubmissions.kind, "send"), eq(schema.annualSubmissions.ok, true)));
+  if (gesendet) throw new AnnualError(`Die ${label} ${year} ist schon über Haben übermittelt; ein Vermerk ist nicht nötig.`);
+  await pruefeTicketFrei(form, year, betrieb !== null, transferTicket);
 }
 
 /**
@@ -217,15 +230,17 @@ async function bestandPruefen(form: VermerkForm, year: number, transferTicket: s
 export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, year: number, input: JahresvermerkInput, heute = today()): Promise<Jahresvermerk> {
   const { data, gbrGewst } = await eingabePruefen(form, year, input, heute);
   const transferTicket = data.transferTicket.trim();
+  const betrieb = await abgabeBetrieb(form, year, data.betriebId);
+  const betriebId = betrieb?.id ?? null;
 
-  return underSendLock(`haben.jahreserklaerung.${form}.${year}`, "send", async () => {
-    await bestandPruefen(form, year, transferTicket, gbrGewst);
+  return underSendLock(abgabeSperre(form, year, betriebId), "send", async () => {
+    await bestandPruefen(form, year, transferTicket, gbrGewst, betrieb);
     const gewst = gbrGewst ? await gbrGewstFesthalten(year) : {};
 
     // Eine erfolgte Abgabe lässt sich nicht zurücknehmen: Der Betrag laut Protokoll gilt, aber eine Abweichung muss
     // ausdrücklich bestätigt werden, statt sie stillschweigend zu übernehmen.
     // Ohne Betrag (Körperschaft- und Gewerbesteuer) gibt es nichts zu vergleichen
-    const pruefung = data.amount === undefined ? null : await vermerkPruefung(form, year, data.amount);
+    const pruefung = data.amount === undefined ? null : await vermerkPruefung(form, year, data.amount, betriebId);
     const abweichung = pruefung?.abweichung ?? 0;
     if (pruefung && abweichung !== 0 && !data.abweichungBestaetigt) throw new AnnualError(abweichungMeldung(data.amount!, pruefung.berechnet, abweichung));
 
@@ -236,7 +251,7 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
     // Alle gerechneten Zahlen wie bei einer Übermittlung, damit die Prüfung gegen das Journal später jede Zeile vergleicht
     // (erklaert-pruefen.ts; Vorschlag von thomas-baumeister in #1144). Körperschaft- und Gewerbesteuer prüft
     // dieser Abgleich nicht; sie haben hier keine.
-    const gerechnet = mitBetrag(form) ? { gerechnet: await gerechneteZahlen(form, year) } : {};
+    const gerechnet = mitBetrag(form) ? { gerechnet: await gerechneteZahlen(form, year, betriebId) } : {};
 
     return withActor(actor, async (tx) => {
       // GbR: Die Anlage EÜR gehört zur Feststellung; ihr Schlüssel wird festgeschrieben und sie liegt am Vermerk (#639),
@@ -248,6 +263,7 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
         .values({
           form,
           year,
+          betriebId,
           kind: "vermerk",
           ok: true,
           code: 0,
@@ -300,9 +316,8 @@ export async function jahresvermerke(year: number): Promise<Jahresvermerk[]> {
  * nicht maßgeblich (außerhalb von Haben kann eine andere Rechnung gelten), eine Abweichung verlangt aber eine
  * ausdrückliche Bestätigung.
  */
-export async function vermerkPruefung(form: VermerkForm, year: number, amount: Cents | null) {
-  const overview = await annualOverview(year, today());
-  const berechnet = form === "ust" ? overview.ust.abschluss : overview.euer.gewinn;
+export async function vermerkPruefung(form: VermerkForm, year: number, amount: Cents | null, betriebId: string | null = null) {
+  const berechnet = form === "ust" ? (await ustYear(year)).abschluss : (await euerYear(year, betriebId ?? undefined)).gewinn;
   // Ohne Betrag gibt es keinen Vergleich: Die Vermerke der Körperschaft- und Gewerbesteuer tragen keinen (#1073)
   if (amount === null) return { berechnet, abweichung: 0, hinweis: null };
   return { berechnet, abweichung: amount - berechnet, hinweis: abweichungHinweis(amount, berechnet) };

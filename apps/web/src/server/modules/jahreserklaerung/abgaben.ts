@@ -10,6 +10,7 @@ export async function submissions(year: number) {
     db
       .select({
         id: schema.annualSubmissions.id,
+        betriebId: schema.annualSubmissions.betriebId,
         form: schema.annualSubmissions.form,
         kind: schema.annualSubmissions.kind,
         ok: schema.annualSubmissions.ok,
@@ -29,6 +30,28 @@ export async function submissions(year: number) {
       .orderBy(desc(schema.annualSubmissions.createdAt))
       .then((rows) => rows as (Omit<(typeof rows)[number], "form"> & { form: VerlaufForm })[])
   );
+}
+
+export type Verlauf = Awaited<ReturnType<typeof submissions>>;
+
+/**
+ * Die gültige Übermittlung (eine Berichtigung ersetzt ihre Vorgängerin) und der Vermerk einer Erklärung aus dem Verlauf des Jahres;
+ * `betriebId`: die Abgabe dieses Betriebs, null die der Firma (#484). Der Vermerk zeigt, was die Übersicht davon braucht.
+ */
+export function abgabeImVerlauf(history: Verlauf, form: VerlaufForm, betriebId: string | null) {
+  const ersetzt = new Set(history.filter((h) => h.kind === "send" && h.ok).map((h) => h.correctsId));
+  const eigene = history.filter((h) => h.form === form && h.betriebId === betriebId);
+  const sent = eigene.find((h) => h.kind === "send" && h.ok && !ersetzt.has(h.id)) ?? null;
+  const vermerk = eigene.find((h) => h.kind === "vermerk" && h.ok);
+  const submitted = vermerk && {
+    id: vermerk.id,
+    filedOn: vermerk.filedOn,
+    transferTicket: vermerk.transferTicket,
+    note: vermerk.note,
+    amount: vermerk.amount,
+    hasPdf: vermerk.hasPdf,
+  };
+  return { sent, submitted: submitted ?? null };
 }
 
 export function iabBerichtigungNoetig(vorher: Record<string, unknown>, aktuell: EuerFigures): boolean {

@@ -1,18 +1,27 @@
 import { type Cents, type HinzurechnungArt, toElsterSteuernummer } from "@haben/core";
-import { type GewStXmlInput, buildEuerXml, buildUstErklaerungXml } from "@haben/elster";
+import { EUER_BETRIEBSANGABEN_AB, type GewStXmlInput, buildEuerXml, buildUstErklaerungXml } from "@haben/elster";
 import { ZEHN_TAGE_REGEL } from "../auswertungen/index.ts";
 import { PRODUKT_VERSION } from "../elster/index.ts";
+import type { Betrieb } from "../kostenstellen/index.ts";
 import { type loadCompany, versteuerungForYear } from "../stammdaten/index.ts";
 import type { AnnualForm, EuerYear } from "./typen.ts";
 import type { UstYear } from "./ust-erklaerung.ts";
 
-export type Checked = { company: Awaited<ReturnType<typeof loadCompany>>; data: UstYear | EuerYear };
+/** `betrieb`: die Anlage EÜR dieses Betriebs (#484), sonst die der Firma */
+export type Checked = { company: Awaited<ReturnType<typeof loadCompany>>; data: UstYear | EuerYear; betrieb?: Betrieb | null };
 
-export function jahresangaben(year: number, company: Checked["company"], test: boolean, herstellerId: string) {
+/** Eigene Steuernummer und Bundesland eines Betriebs, wo die Anlage EÜR sie kennt (ab EUER_BETRIEBSANGABEN_AB, sonst gilt die der Firma) */
+const eigeneSteuernummer = (year: number, betrieb?: Betrieb | null) =>
+  betrieb?.steuernummer && betrieb.bundesland && year >= EUER_BETRIEBSANGABEN_AB
+    ? { steuernummer: betrieb.steuernummer, bundesland: betrieb.bundesland }
+    : null;
+
+export function jahresangaben(year: number, company: Checked["company"], test: boolean, herstellerId: string, betrieb?: Betrieb | null) {
+  const { steuernummer, bundesland } = eigeneSteuernummer(year, betrieb) ?? { steuernummer: company.steuernummer, bundesland: company.bundesland! };
   return {
     year,
-    steuernummer13: toElsterSteuernummer(company.steuernummer, company.bundesland!),
-    bundesland: company.bundesland!,
+    steuernummer13: toElsterSteuernummer(steuernummer, bundesland),
+    bundesland,
     absender: { name: company.name, strasse: company.strasse, plz: company.plz, ort: company.ort },
     herstellerId,
     produktVersion: PRODUKT_VERSION,
@@ -28,8 +37,8 @@ export function gewstAufwand(gruppen: readonly { art: HinzurechnungArt; brutto: 
 }
 
 /** Das XML der Erklärung und die Werte, die mit einem Versuch gespeichert werden */
-export async function annualXml(form: AnnualForm, year: number, { company, data }: Checked, test: boolean, herstellerId: string) {
-  const common = jahresangaben(year, company, test, herstellerId);
+export async function annualXml(form: AnnualForm, year: number, { company, data, betrieb }: Checked, test: boolean, herstellerId: string) {
+  const common = jahresangaben(year, company, test, herstellerId, betrieb);
   let xml: string;
   let figures: Record<string, unknown>;
   if (form === "ust") {
@@ -41,7 +50,7 @@ export async function annualXml(form: AnnualForm, year: number, { company, data 
     const euer = data as EuerYear;
     xml = buildEuerXml({
       ...common,
-      allgemein: { artDesBetriebs: company.taetigkeit.trim(), einkunftsart: company.einkunftsart! },
+      allgemein: betrieb ? betriebAllgemein(year, company, betrieb) : { artDesBetriebs: company.taetigkeit.trim(), einkunftsart: company.einkunftsart! },
       figures: euer.figures,
       anlagen: euer.anlagen,
       tagespauschaleAusschluss: euer.tagespauschaleAusschluss.betrag,
@@ -50,4 +59,17 @@ export async function annualXml(form: AnnualForm, year: number, { company, data 
   }
 
   return { xml, daten: figures };
+}
+
+/**
+ * Allgemeine Angaben der Anlage EÜR eines Betriebs: sein Name als Art des Betriebs, seine Einkunftsart; mit eigener Steuernummer steht
+ * die der Firma als Leitsteuernummer daneben, die W-IdNr, wo bekannt (die Betriebsangaben gibt es erst ab EUER_BETRIEBSANGABEN_AB).
+ */
+function betriebAllgemein(year: number, company: Checked["company"], betrieb: Betrieb) {
+  return {
+    artDesBetriebs: betrieb.name,
+    einkunftsart: betrieb.einkunftsart!,
+    wIdnr: betrieb.wIdnr ?? undefined,
+    leitsteuernummer13: eigeneSteuernummer(year, betrieb) ? toElsterSteuernummer(company.steuernummer, company.bundesland!) : undefined,
+  };
 }

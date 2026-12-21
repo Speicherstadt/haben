@@ -1,5 +1,6 @@
 import { formatEuro, kalenderjahr } from "@haben/core";
 import { ERSTES_ERKLAERUNGSJAHR } from "@haben/elster";
+import type { Betrieb } from "../kostenstellen/index.ts";
 import { companyIssuesWithField, type Company, type CompanyField } from "../stammdaten/index.ts";
 import type { Issue } from "./typen.ts";
 
@@ -9,6 +10,19 @@ import type { Issue } from "./typen.ts";
  */
 export function companyDataIssues(company: Company, weitere: CompanyField[] = []): Issue[] {
   return companyIssuesWithField(company, weitere).map(({ text, feld }) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma", feld }));
+}
+
+/** Was an einem Betrieb für die Anlage EÜR fehlt: die Einkunftsart, mit Link in die Betriebe der Einstellungen (#484) */
+export function betriebIssues(betrieb: Betrieb): Issue[] {
+  if (betrieb.einkunftsart) return [];
+  return [
+    {
+      tone: "fehler",
+      text: `Die Einkunftsart von „${betrieb.name}“ fehlt; die Anlage EÜR braucht sie.`,
+      link: "/einstellungen",
+      bereich: "konten",
+    },
+  ];
 }
 
 export function yearIssues(year: number, today: string): Issue[] {

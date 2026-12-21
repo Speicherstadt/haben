@@ -332,7 +332,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
 
   it("die Frist der Anlage EÜR ist erst erledigt, wenn alle Betriebe abgegeben sind", async () => {
     await reset();
-    const status = async () => (await fristen.listFristen("2026-10-03")).find((f) => f.id === `euer-${YEAR}`)?.status;
+    const status = async () => (await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status;
     expect(await status()).toBe("offen");
     await abgabe("send", ber);
     expect(await status()).toBe("offen");

@@ -15,7 +15,7 @@ export interface Issue {
   text: string;
   link?: "/einstellungen" | "/anlagen" | "/umsatzsteuer" | "/bank" | "/pauschalen";
   /** Bereich der Einstellungen für den Link; am Handy zeigt /einstellungen ohne Bereich nur die Liste */
-  bereich?: "firma" | "persoenlich";
+  bereich?: "firma" | "persoenlich" | "konten";
   /** Feld der Firmendaten, in das der Link springt */
   feld?: CompanyField;
   /** Die eine Aktion, die den Fehler behebt; die Seite zeigt sie als Knopf statt des Links, wenn sie gerade geht (#2884) */
@@ -72,5 +72,7 @@ export interface AnnualSubmitOptions {
   pin?: string;
   berichtigung?: boolean;
   herstellerId?: string;
+  /** Betrieb der Anlage EÜR (id), bei eingeschalteten Betrieben Pflicht; ohne Betriebe nicht erlaubt (#484) */
+  betriebId?: string;
   today: string;
 }
