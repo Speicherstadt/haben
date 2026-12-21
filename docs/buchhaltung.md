@@ -379,7 +379,7 @@ Die Zuordnung bleibt fest. Auch nach dem Archivieren kannst du eine Kennung im s
 Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOST1 mit Sphäre, auch der Sammelposten zählt. Geprüft wird beim Festschreiben von eigenen Rechnungen, beim Buchen von Eingangsbelegen und bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) samt Gebühren. Die Auswahllisten nennen die Sphäre unter dem Namen der Kostenstelle. Bestandskonten brauchen keine Sphäre, auch **Hardware** und Anlagegüter nicht. KOST2 bleibt frei für Projekte.
 
 - **Schlussrechnung:** Die KOST1 steht an den Leistungen, Anzahlungen und ihre Abzüge brauchen keine.
-- **Korrektur:** Hat die ursprüngliche Rechnung Positionen ohne Sphäre, darf auch die Korrektur ohne bleiben. Sonst stünde nur die Minderung in einer Sphäre. Hat jede Position eine, braucht auch die Korrektur eine.
+- **Korrektur:** Fehlt auf der ursprünglichen Rechnung bei einer Erlösposition die Sphäre, darf auch die Korrektur ohne bleiben. Sonst stünde nur die Minderung in einer Sphäre. Positionen mit Nettobetrag null und Anzahlungsabzüge zählen dabei nicht mit.
 - **Storno und Rechnungsaustausch:** Beide behalten die Zuordnung der ursprünglichen Rechnung.
 - **Steuerfreie Rechnung mit einer Minusposition:** Plus und Minus passen nur mit derselben KOST1 in einen DATEV-Satz. Stelle für verschiedene Sphären getrennte Rechnungen.
 
