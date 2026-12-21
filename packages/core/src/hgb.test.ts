@@ -182,6 +182,21 @@ describe("Abschluss einer Kleinst-GmbH", () => {
     expect(a.konten[posten]).toEqual([{ account, saldo }]);
   });
 
+  it.each([
+    ["SKR03", "70000", -1_299, "passiva.C"],
+    ["SKR03", "70000", 500, "aktiva.B"],
+    ["SKR04", "10000", 800, "aktiva.B"],
+    ["SKR04", "10000", -800, "passiva.C"],
+  ] as const)("%s: Personenkonto %s mit Saldo %i steht wie sein Sammelkonto unter %s (aus einem Belegimport)", (kr, account, saldo, posten) => {
+    const a = abschluss(kr, [
+      { account, saldo },
+      { account: ACCOUNTS[kr].bank, saldo: -saldo },
+    ]);
+    expect(a.nichtZugeordnet).toEqual([]);
+    expect(a.konten[posten]).toContainEqual({ account, saldo });
+    expect(a.aktiva).toBe(a.passiva);
+  });
+
   it("meldet offene Vorträge und Konten ohne Posten, statt sie still wegzulassen", () => {
     const a = abschluss("SKR04", [
       { account: "9000", saldo: -1_000 },

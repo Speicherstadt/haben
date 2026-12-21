@@ -37,6 +37,25 @@ export const istOffenerPostenKonto = (kontenrahmen: Kontenrahmen, account: strin
 export const istForderungskonto = (kontenrahmen: Kontenrahmen, account: string): boolean =>
   account === ACCOUNTS[kontenrahmen].forderungen || personenkontoRolle(account) === "debitor";
 
+/**
+ * Sonstige Vermögensgegenstände und sonstige Verbindlichkeiten für Personenkonten mit Gegensaldo. Quelle: DATEV-Kontenrahmen
+ * SKR 03 und SKR 04, gültig für 2026 (Art.-Nr. 11174 und 11175), Klasse 9 „Personenkonten“: Debitoren mit Sollsaldo
+ * Forderungen aus Lieferungen und Leistungen, mit Habensaldo sonstige Verbindlichkeiten; Kreditoren mit Habensaldo
+ * Verbindlichkeiten aus Lieferungen und Leistungen, mit Sollsaldo sonstige Vermögensgegenstände. Verrechnen ist nicht
+ * erlaubt (§ 246 Abs. 2 Satz 1 HGB).
+ */
+const SONSTIGE: Record<Kontenrahmen, { vermoegen: string; verbindlichkeiten: string }> = {
+  SKR03: { vermoegen: "1500", verbindlichkeiten: "1700" },
+  SKR04: { vermoegen: "1300", verbindlichkeiten: "3500" },
+};
+
+/** Sammelkonto, unter dem ein Personenkonto mit diesem Saldo (Soll − Haben) in der Bilanz steht */
+export function sammelkontoFuerSaldo(kontenrahmen: Kontenrahmen, rolle: PersonenkontoRolle, saldo: number): string {
+  const a = ACCOUNTS[kontenrahmen];
+  if (rolle === "debitor") return saldo > 0 ? a.forderungen : SONSTIGE[kontenrahmen].verbindlichkeiten;
+  return saldo < 0 ? a.verbindlichkeiten : SONSTIGE[kontenrahmen].vermoegen;
+}
+
 export const PERSONENKONTO_LABEL: Record<PersonenkontoRolle, string> = { debitor: "Debitor", kreditor: "Kreditor" };
 
 /** Meldung, wenn die Nummer nicht im Bereich der Rolle liegt; null = in Ordnung */
