@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { EstSection } from "./-jahr-est.tsx";
-import { EuerSection } from "./-jahr-teile.tsx";
+import { EuerSection, History } from "./-jahr-teile.tsx";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -92,5 +92,30 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     expect(html).toContain("Anlage G: Photovoltaik");
     expect(html).toContain("je Betrieb in Mein ELSTER");
     expect(html).not.toContain("Mein ELSTER öffnen");
+  });
+
+  // Selbstprüfung 3-5, Befund 4: Im Verlauf stehen die Übermittlungen der Betriebe als gleiche Zeilen „Anlage EÜR“ untereinander; welcher Betrieb
+  // gemeint ist, sieht man nicht
+  it("Review 3-5: nennt im Verlauf den Betrieb einer Anlage EÜR", () => {
+    const eintrag = (id: string, betriebId: string) => ({
+      id,
+      betriebId,
+      form: "euer",
+      kind: "send",
+      ok: true,
+      code: 0,
+      message: "",
+      correctsId: null,
+      transferTicket: null,
+      hasPdf: false,
+      createdAt: "2026-03-01T10:00:00Z",
+    });
+    const d = {
+      ...data([betrieb("a", "Beratung", null), betrieb("b", "Photovoltaik", null)]),
+      history: [eintrag("1", "a"), eintrag("2", "b")],
+    } as unknown as Data;
+    const html = renderToStaticMarkup(createElement(History, { data: d }));
+    expect(html).toContain("Beratung");
+    expect(html).toContain("Photovoltaik");
   });
 });
