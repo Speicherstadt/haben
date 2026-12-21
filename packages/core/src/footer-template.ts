@@ -5,6 +5,7 @@ import { type FormattedTextRun, literalSpans, parseTextFormatting } from "./text
 /** Eigene Fußzeile der Belege (#113): Spalten als Text mit Platzhaltern und Auszeichnungen, gleich für PDF und Vorschau */
 
 const CONTACT_PLACEHOLDERS = [
+  "marke",
   "firma",
   "adresszusatz",
   "strasse",
@@ -12,6 +13,7 @@ const CONTACT_PLACEHOLDERS = [
   "ort",
   "email",
   "telefon",
+  "website",
   "bank",
   "kontoinhaber",
   "iban",
@@ -31,6 +33,7 @@ export type FooterValues = Record<FooterPlaceholder, string>;
 
 /** Die Platzhalter am Feld jeder Spalte (PlaceholderField), die Registerangaben nur bei GmbH und UG */
 export const FOOTER_PLACEHOLDER_SPECS = {
+  marke: { label: "Marke", group: "Anschrift und Kontakt", description: "aus dem Markenprofil" },
   firma: { label: "Firmenname", group: "Anschrift und Kontakt" },
   adresszusatz: { label: "Adresszusatz", group: "Anschrift und Kontakt" },
   strasse: { label: "Straße und Hausnummer", group: "Anschrift und Kontakt" },
@@ -38,6 +41,7 @@ export const FOOTER_PLACEHOLDER_SPECS = {
   ort: { label: "Ort", group: "Anschrift und Kontakt" },
   email: { label: "E-Mail", group: "Anschrift und Kontakt" },
   telefon: { label: "Telefon", group: "Anschrift und Kontakt" },
+  website: { label: "Website", group: "Anschrift und Kontakt", description: "aus dem Markenprofil" },
   bank: { label: "Name der Bank", group: "Bankverbindung" },
   kontoinhaber: { label: "Kontoinhaber", group: "Bankverbindung", description: "ohne Angabe der Firmenname" },
   iban: { label: "IBAN", group: "Bankverbindung" },
@@ -66,6 +70,8 @@ export const DEFAULT_FOOTER_COLUMNS: readonly string[] = [
 ];
 
 interface FooterSeller {
+  /** Marke des Markenprofils (#245), leer = keine; ohne sie fällt die Zeile weg */
+  marke?: string;
   name: string;
   /** Adresszusatz der Firma (c/o), leer = keiner; ohne ihn fällt die Zeile weg (#923) */
   adresszusatz?: string;
@@ -74,6 +80,8 @@ interface FooterSeller {
   ort: string;
   email: string;
   telefon?: string;
+  /** Website des Markenprofils (#245), leer = keine */
+  website?: string;
   bank?: string;
   kontoinhaber?: string;
   iban?: string;
@@ -100,6 +108,7 @@ export function legalFooterValues(info: LegalInfo | undefined): Record<LegalPlac
 
 export function footerValues(seller: FooterSeller): FooterValues {
   return {
+    marke: seller.marke ?? "",
     firma: seller.name,
     adresszusatz: seller.adresszusatz ?? "",
     strasse: seller.strasse,
@@ -107,6 +116,7 @@ export function footerValues(seller: FooterSeller): FooterValues {
     ort: seller.ort,
     email: seller.email,
     telefon: seller.telefon ?? "",
+    website: seller.website ?? "",
     bank: seller.bank ?? "",
     kontoinhaber: seller.kontoinhaber?.trim() || seller.name,
     iban: seller.iban ?? "",

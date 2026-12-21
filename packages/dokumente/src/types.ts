@@ -34,8 +34,18 @@ export interface Address {
 
 export interface Seller extends Address {
   name: string;
+  /** Marke des Markenprofils (#245), etwa für die Fußzeile ({marke}); fehlt = keine */
+  marke?: string;
+  /** E-Mail-Adresse, die des Markenprofils oder aus den Firmendaten */
   email: string;
   telefon?: string;
+  /** Website des Markenprofils (#245); fehlt = keine */
+  website?: string;
+  /**
+   * Markenprofil, aus dem Gestaltung und Kontaktangaben stammen (#245), als Momentaufnahme beim Festschreiben; Folgebelege
+   * wie Mahnung und Storno nehmen dasselbe Profil. Fehlt auf älteren Belegen und ohne weiteres Profil: dann das Standardprofil.
+   */
+  profil?: { id: string; name: string };
   steuernummer?: string;
   ustId?: string;
   /** WEEE-Reg.-Nr. (§ 6 ElektroG), alle Rechtsformen; fehlt = keine und auf älteren Rechnungen */

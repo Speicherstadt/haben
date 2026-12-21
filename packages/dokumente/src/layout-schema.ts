@@ -58,6 +58,15 @@ const common = {
   title: text("Überschrift auf dem Blatt, z. B. „Rechnung“ oder „Angebot“"),
   reference: text("Bezugszeile unter der Überschrift, etwa auf die stornierte Rechnung").nullable(),
   senderLine: text("Kleine Absenderzeile über dem Anschriftfeld"),
+  sender: z
+    .strictObject({
+      name: text("Firmenname aus den Firmendaten, wie in author"),
+      brand: text("Marke des Markenprofils, z. B. für einen Schriftzug im Briefkopf; null ohne").nullable(),
+      email: text("E-Mail-Adresse, die des Markenprofils oder aus den Firmendaten"),
+      phone: text("Telefonnummer, die des Markenprofils oder aus den Firmendaten; null ohne").nullable(),
+      website: text("Website des Markenprofils; null ohne").nullable(),
+    })
+    .describe("Absender mit den Angaben des Markenprofils, das der Beleg nutzt (Einstellungen › Beleggestaltung › Markenprofile)"),
   recipient: z.array(z.string()).describe("Anschrift des Empfängers, eine Zeile je Eintrag"),
   meta: z
     .array(

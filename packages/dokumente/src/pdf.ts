@@ -37,7 +37,7 @@ import {
   type LegalInfo,
 } from "@haben/core";
 import type { InvoiceDocument, InvoiceDocumentLine, Letterhead, Logo } from "./types.ts";
-import { addressLines, deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
+import { addressLines, deliveryAddressData, recipientLines, senderData, senderLine } from "./anschrift.ts";
 
 const TEMPLATE = join(PACKAGE_DIR, "templates", "rechnung.typ");
 const DUNNING_TEMPLATE = join(PACKAGE_DIR, "templates", "mahnung.typ");
@@ -130,6 +130,7 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
     author: seller.name,
     labels: templateLabels(t, gross),
     senderLine: senderLine(seller),
+    sender: senderData(seller),
     recipient: recipientLines(buyer, seller.land, t),
     deliveryAddress: deliveryAddressData(doc.deliveryAddress, seller.land, t).deliveryAddress,
     ...itemNumberColumn(doc.lines, doc.options),
