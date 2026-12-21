@@ -1,0 +1,389 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { EricGeprueftClient } from "../../test-eric.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+
+/*
+ * Anlage EÜR je Betrieb abgeben (#484, Stufe 3-5): Ein Einzelunternehmer mit den Betrieben Beratung (Rückfall-Betrieb, selbständig) und
+ * Photovoltaik (gewerblich). Mit eingeschalteten Betrieben geht die Anlage EÜR je Betrieb raus, übermittelt (Fake-Client mit ERiC-Prüfung, wo
+ * ERiC da ist) oder vermerkt; die gemeinsame Abgabe ist gesperrt, ein Altjahr mit gemeinsamer Abgabe bleibt gemeinsam.
+ */
+
+const TODAY = "2026-10-02";
+const YEAR = 2025;
+
+describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #484)", () => {
+  let annual: typeof import("./annual.ts");
+  let vermerk: typeof import("./vermerk.ts");
+  let pruefen: typeof import("./erklaert-pruefen.ts");
+  let meinElster: typeof import("./mein-elster.ts");
+  let fristen: typeof import("../finanzamt/fristen.ts");
+  let gewinnermittlung: typeof import("../gewinnermittlung/pruefung.ts");
+  let iab: typeof import("../buchhaltung/iab.ts");
+  let bank: typeof import("../bank/index.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  let documents: typeof import("../belege/documents.ts");
+  let dbModul: typeof import("../../db/index.ts");
+  let crypto: typeof import("../../crypto.ts");
+  let sql: postgres.Sql;
+  const actor = "betriebe-abgabe";
+  let lauf = 0;
+  let ber: string;
+  let pv: string;
+  let kost: { BER: string; PV: string };
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    annual = await import("./annual.ts");
+    vermerk = await import("./vermerk.ts");
+    pruefen = await import("./erklaert-pruefen.ts");
+    meinElster = await import("./mein-elster.ts");
+    fristen = await import("../finanzamt/fristen.ts");
+    gewinnermittlung = await import("../gewinnermittlung/pruefung.ts");
+    iab = await import("../buchhaltung/iab.ts");
+    bank = await import("../bank/index.ts");
+    invoices = await import("../rechnungen/index.ts");
+    stammdaten = await import("../stammdaten/index.ts");
+    documents = await import("../belege/documents.ts");
+    dbModul = await import("../../db/index.ts");
+    crypto = await import("../../crypto.ts");
+  }, 60_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(betriebe = true) {
+    await leeren(
+      sql,
+    )`truncate annual_submissions, year_closings, vat_return_filings, vat_return_submissions, vat_returns, vat_frequencies, vat_extensions, write_offs,
+      allocations, bank_transactions, bank_imports, bank_accounts, external_imports, journal_lines, journal_entries, document_amounts, document_splits, documents,
+      invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, iab_abzuege, cost_centers, betriebe, company, elster_certificates cascade`;
+    await sql`insert into company (id, name, rechtsform, mehrere_betriebe, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, kontenrahmen, versteuerung,
+                                   datev_berater_nr, datev_mandant_nr, einkunftsart, taetigkeit)
+      values (1, 'Testfirma', 'einzelunternehmen', ${betriebe}, 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '0941 1', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', 'SKR03', 'soll', '29098', '55003', 'selbstaendig', 'Beratung und Photovoltaik')`;
+    await sql`insert into elster_certificates (filename, ciphertext) values ('test.pfx', ${crypto.encrypt(new Uint8Array([1, 2, 3]))})`;
+    const betrieb = async (name: string, art: string, isFallback: boolean) =>
+      (
+        await sql<
+          { id: string }[]
+        >`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${name}, ${art}, ${isFallback}, 'test') returning id`
+      )[0]!.id;
+    ber = await betrieb("Beratung", "selbstaendig", true);
+    pv = await betrieb("Photovoltaik", "gewerbe", false);
+    const kostenstelle = async (code: string, betriebId: string) =>
+      (
+        await sql<
+          { id: string }[]
+        >`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', ${code}, ${code}, ${betriebId}, 'test') returning id`
+      )[0]!.id;
+    kost = { BER: await kostenstelle("KBER", ber), PV: await kostenstelle("KPV", pv) };
+    // Beratung 1.000 € netto, Photovoltaik 500 € netto Einnahmen und 200 € Ausgaben, alles bezahlt
+    await rechnung("2025-05-10", 100_000, "BER");
+    await rechnung("2025-06-10", 50_000, "PV");
+    await beleg("2025-06-12", 20_000);
+  }
+
+  /** Ein Umsatz auf dem Konto: Betrag mit Vorzeichen in Cent */
+  async function umsatz(datum: string, betrag: number) {
+    const euro = (Math.abs(betrag) / 100).toFixed(2).replace(".", ",");
+    const [jahr, monat, tag] = datum.split("-");
+    const zweck = `Zahlung ${++lauf}`;
+    const csv =
+      `"Girokonto";"DE89 3704 0044 0532 0130 00"\n\n` +
+      `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+      `"${tag}.${monat}.${jahr!.slice(2)}";"${tag}.${monat}.${jahr!.slice(2)}";"Gebucht";"Kunde";"Testfirma";"${zweck}";"Eingang";"DE02100100100006820101";"${euro}";"";"";""\n`;
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: `abgabe-${lauf}.csv` }, null);
+    return (await sql`select id from bank_transactions where purpose = ${zweck}`)[0]!.id as string;
+  }
+
+  async function rechnung(datum: string, netto: number, betrieb: keyof typeof kost) {
+    const kontakt = await stammdaten.createContact(actor, {
+      kundennummer: "",
+      name: `Nordwerk Software GmbH ${++lauf}`,
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "rechnung@nordwerk.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const draft = await invoices.createDraft(actor, {
+      contactId: kontakt.id,
+      issueDate: datum,
+      serviceFrom: datum,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Leistung", quantity: 1000, unit: "Psch.", unitPrice: netto, taxRate: 1900, kost1Id: kost[betrieb] }],
+    } as never);
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const brutto = Math.round(netto * 1.19);
+    await bank.allocate(actor, { kind: "invoice", transactionId: await umsatz(datum, brutto), invoiceId: rechnung.id, amount: brutto });
+  }
+
+  async function beleg(datum: string, netto: number) {
+    lauf++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, lauf % 256, Math.floor(lauf / 256), 92]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `abgabe-${lauf}.jpg` });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Stadtwerke Beispiel GmbH",
+        supplierUstId: "",
+        invoiceNumber: `A-${lauf}`,
+        documentDate: datum,
+        dueDate: null,
+        payment: "privat",
+        note: "",
+        category: "software",
+        amounts: [{ taxRate: 1900, net: netto, tax: Math.round(netto * 0.19) }],
+        positions: [{ category: "software", taxRate: 1900, net: netto, kost1Id: kost.PV }],
+      } as never),
+    );
+    await documents.bookDocument(actor, id);
+  }
+
+  /** Prüflauf, Testübermittlung oder Übermittlung der Anlage EÜR; Betrieb als id, ohne Angabe die gemeinsame Abgabe */
+  async function abgabe(kind: "validate" | "test" | "send", betriebId?: string, berichtigung = false, year = YEAR) {
+    const client = new EricGeprueftClient();
+    const lokal = { validate: client.validate.bind(client), send: client.send.bind(client), fetchPostfach: client.fetchPostfach.bind(client) };
+    return annual.submitAnnual(actor, "euer", year, lokal, { kind, pin: "1234", herstellerId: "12345", today: TODAY, betriebId, berichtigung });
+  }
+
+  const zeilen = () =>
+    sql<
+      { betrieb_id: string | null; kind: string; request_xml: string; figures: Record<string, unknown> }[]
+    >`select betrieb_id, kind, request_xml, figures from annual_submissions
+      where form = 'euer' and ok and kind = 'send' order by created_at`;
+  const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1];
+
+  async function vermerken(betriebId: string | undefined, ticket: string, extra: { amount?: number; abweichungBestaetigt?: boolean } = {}) {
+    const gewinn = (await annual.euerYear(YEAR, betriebId)).gewinn;
+    return vermerk.vermerkeJahresabgabe(
+      actor,
+      "euer",
+      YEAR,
+      {
+        filedOn: `${YEAR + 1}-02-01`,
+        transferTicket: ticket,
+        amount: extra.amount ?? gewinn,
+        note: "Mit der Steuerberatung abgegeben",
+        abweichungBestaetigt: extra.abweichungBestaetigt,
+        betriebId,
+      },
+      TODAY,
+    );
+  }
+
+  it("übermittelt je Betrieb eine Anlage EÜR unter derselben Steuernummer: Art des Betriebs, Rechtsform und Einkunftsart unterscheiden sie", async () => {
+    await reset();
+    expect((await abgabe("send", ber)).ok).toBe(true);
+    expect((await abgabe("send", pv)).ok).toBe(true);
+    const [a, b] = await zeilen();
+    expect([a!.betrieb_id, b!.betrieb_id]).toEqual([ber, pv]);
+    expect([tag(a!.request_xml, "E6000017"), tag(a!.request_xml, "E6000602"), tag(a!.request_xml, "E6000603")]).toEqual(["Beratung", "140", "3"]);
+    expect([tag(b!.request_xml, "E6000017"), tag(b!.request_xml, "E6000602"), tag(b!.request_xml, "E6000603")]).toEqual(["Photovoltaik", "120", "2"]);
+    expect(tag(a!.request_xml, "StNr")).toBe("9198011310010");
+    expect(tag(b!.request_xml, "StNr")).toBe("9198011310010");
+    // Gewinn je Betrieb, nicht der gemeinsame
+    const [gBer, gPv] = [(await annual.euerYear(YEAR, ber)).gewinn, (await annual.euerYear(YEAR, pv)).gewinn];
+    expect(gBer).toBeGreaterThan(gPv);
+    expect(gPv).toBeGreaterThan(0);
+    expect([a!.figures.gewinn, b!.figures.gewinn]).toEqual([gBer, gPv]);
+    for (const z of [a!, b!]) {
+      expect(z.request_xml).not.toContain("E6000026");
+      expect(z.request_xml).not.toContain("E6000404");
+    }
+  }, 120_000);
+
+  it("ein Betrieb lässt sich nicht zweimal übermitteln; die Sperre gilt je Betrieb", async () => {
+    await reset();
+    await abgabe("send", ber);
+    await expect(abgabe("send", ber)).rejects.toThrow(/schon übermittelt/);
+    await expect(sql`select 1 from annual_submissions where betrieb_id = ${ber} and kind = 'send'`).resolves.toHaveLength(1);
+    expect((await abgabe("send", pv)).ok).toBe(true);
+    // Prüflauf und Test gehen weiter
+    expect((await abgabe("validate", ber)).ok).toBe(true);
+  }, 120_000);
+
+  it("sperrt die gemeinsame Abgabe, solange Betriebe eingeschaltet sind, und verlangt den Betrieb; ein unbekannter Betrieb wird abgelehnt", async () => {
+    await reset();
+    await expect(abgabe("send")).rejects.toThrow(/je Betrieb/);
+    await expect(abgabe("validate")).rejects.toThrow(/je Betrieb/);
+    await expect(vermerken(undefined, "1234567890123")).rejects.toThrow(/je Betrieb/);
+    await expect(abgabe("send", "00000000-0000-4000-8000-000000000001")).rejects.toThrow(/Betrieb nicht gefunden/);
+    await expect(sql`select 1 from annual_submissions`).resolves.toHaveLength(0);
+  }, 120_000);
+
+  it("ohne eingeschaltete Betriebe bleibt es bei der gemeinsamen Abgabe; eine Betriebsangabe wird abgelehnt", async () => {
+    await reset(false);
+    await expect(abgabe("send", pv)).rejects.toThrow(/nicht eingeschaltet/);
+    expect((await abgabe("send")).ok).toBe(true);
+    const [z] = await zeilen();
+    expect(z!.betrieb_id).toBeNull();
+    expect(tag(z!.request_xml, "E6000017")).toBe("Beratung und Photovoltaik");
+  }, 120_000);
+
+  it("ein Altjahr mit gemeinsamer Abgabe bleibt gemeinsam, auch wenn Betriebe eingeschaltet sind; mit Abgaben je Betrieb ist die gemeinsame gesperrt", async () => {
+    await reset(false);
+    await abgabe("send");
+    await sql`update company set mehrere_betriebe = true`;
+    await expect(abgabe("send", pv)).rejects.toThrow(/gemeinsam/);
+    await expect(vermerken(pv, "1234567890123")).rejects.toThrow(/gemeinsam/);
+    const stand = await annual.annualOverview(YEAR, TODAY);
+    expect(stand.euer.betriebe).toBeNull();
+    expect(stand.euer.sent).not.toBeNull();
+    await reset();
+    await abgabe("send", ber);
+    await sql`update company set mehrere_betriebe = false`;
+    await expect(abgabe("send")).rejects.toThrow(/je Betrieb/);
+  }, 120_000);
+
+  it("zeigt je Betrieb Stand, Gewinn und Abgabe, dazu Gesamt ohne Abgabe", async () => {
+    await reset();
+    await abgabe("send", ber);
+    const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
+    expect(stand.sent).toBeNull();
+    expect(stand.submitted).toBeNull();
+    expect(stand.betriebe!.map((b) => [b.betrieb.name, b.sent !== null])).toEqual([
+      ["Beratung", true],
+      ["Photovoltaik", false],
+    ]);
+    expect(stand.betriebe![0]!.gewinn).toBe((await annual.euerYear(YEAR, ber)).gewinn);
+    expect(stand.betriebe!.reduce((s, b) => s + b.gewinn, 0)).toBe(stand.gewinn);
+    expect(stand.betriebe!.map((b) => b.ohneZuordnung)).toEqual([0, 0]);
+  }, 120_000);
+
+  it("fehlt die Einkunftsart eines Betriebs, verweist der Fehler auf den Betrieb und die Abgabe scheitert", async () => {
+    await reset();
+    await sql`alter table betriebe disable trigger user`;
+    await sql`update betriebe set einkunftsart = null where id = ${pv}`;
+    await sql`alter table betriebe enable trigger user`;
+    const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
+    const fehler = stand.betriebe!.find((b) => b.betrieb.id === pv)!.issues.find((i) => i.tone === "fehler" && /Einkunftsart/.test(i.text));
+    expect(fehler).toMatchObject({ link: "/einstellungen", bereich: "konten" });
+    await expect(abgabe("send", pv)).rejects.toThrow(/Einkunftsart/);
+    expect((await abgabe("send", ber)).ok).toBe(true);
+  }, 120_000);
+
+  it("eigene Steuernummer des Betriebs im Vorsatz, die der Firma als Leitsteuernummer, dazu die W-IdNr", async () => {
+    await reset();
+    await sql`alter table betriebe disable trigger user`;
+    await sql`update betriebe set steuernummer = '296/815/08153', bundesland = 'BY', w_idnr = 'DE123456788-00002' where id = ${pv}`;
+    await sql`alter table betriebe enable trigger user`;
+    await abgabe("send", ber);
+    await abgabe("send", pv);
+    const [a, b] = await zeilen();
+    expect(tag(a!.request_xml, "StNr")).toBe("9198011310010");
+    expect(a!.request_xml).not.toContain("E6000026");
+    expect(tag(b!.request_xml, "StNr")).toBe("9296081508153");
+    expect(tag(b!.request_xml, "E6000026")).toBe("9198011310010");
+    expect(tag(b!.request_xml, "E6000404")).toBe("DE123456788-00002");
+  }, 120_000);
+
+  it("vermerkt die Abgabe je Betrieb; ein Betrieb nur einmal, beide dürfen dasselbe Transferticket tragen", async () => {
+    await reset();
+    await vermerken(ber, "1234567890123");
+    await expect(vermerken(ber, "1234567890124")).rejects.toThrow(/schon vermerkt/);
+    await vermerken(pv, "1234567890123");
+    const zeilenVermerk = await sql<{ betrieb_id: string }[]>`select betrieb_id from annual_submissions where kind = 'vermerk' order by created_at`;
+    expect(zeilenVermerk.map((z) => z.betrieb_id)).toEqual([ber, pv]);
+    // Der Vermerk eines Betriebs sperrt dessen Übermittlung, nicht die des anderen
+    await expect(abgabe("send", ber)).rejects.toThrow(/außerhalb von Haben abgegeben/);
+  }, 120_000);
+
+  it("vergleicht den Betrag des Vermerks mit dem Gewinn des Betriebs, nicht dem Gesamtgewinn", async () => {
+    await reset();
+    const gesamt = (await annual.euerYear(YEAR)).gewinn;
+    const betrieb = (await annual.euerYear(YEAR, pv)).gewinn;
+    await expect(vermerken(pv, "1234567890123", { amount: gesamt })).rejects.toThrow(/weicht.*ab/);
+    await vermerken(pv, "1234567890123", { amount: gesamt, abweichungBestaetigt: true });
+    const [z] = await sql<{ figures: { berechnet: number; abweichung: number } }[]>`select figures from annual_submissions where kind = 'vermerk'`;
+    expect([z!.figures.berechnet, z!.figures.abweichung]).toEqual([betrieb, gesamt - betrieb]);
+  }, 120_000);
+
+  it("erklärte Zeilen gehören zum Vermerk des Betriebs", async () => {
+    await reset();
+    await vermerken(ber, "1234567890123");
+    await vermerken(pv, "1234567890124");
+    const { speichereErklaerteZeilen } = await import("./zeilenwerte.ts");
+    await speichereErklaerteZeilen(actor, "euer", YEAR, [{ field: "gewinn", amount: 100_000 }], pv);
+    const je = await sql<{ betrieb_id: string }[]>`select a.betrieb_id from annual_submission_figures f join annual_submissions a on a.id = f.submission_id`;
+    expect(je.map((z) => z.betrieb_id)).toEqual([pv]);
+    await expect(speichereErklaerteZeilen(actor, "euer", YEAR, [{ field: "gewinn", amount: 1 }])).rejects.toThrow(/je Betrieb|keinen Vermerk/);
+  }, 120_000);
+
+  it("der Abgleich mit dem Journal meldet bei einer Übermittlung und einem Vermerk je Betrieb keine Abweichung", async () => {
+    await reset();
+    await abgabe("send", ber);
+    await vermerken(pv, "1234567890123");
+    expect(await pruefen.erklaerteAbweichungen([YEAR])).toEqual([]);
+  }, 120_000);
+
+  it("die Frist der Anlage EÜR ist erst erledigt, wenn alle Betriebe abgegeben sind", async () => {
+    await reset();
+    const status = async () => (await fristen.listFristen("2026-10-03")).find((f) => f.id === `euer-${YEAR}`)?.status;
+    expect(await status()).toBe("offen");
+    await abgabe("send", ber);
+    expect(await status()).toBe("offen");
+    await vermerken(pv, "1234567890123");
+    expect(await status()).toBe("erledigt");
+  }, 120_000);
+
+  it("das letzte EÜR-Jahr vor einem Wechsel zur Bilanz ist erst mit allen Betrieben abgeschlossen", async () => {
+    await reset();
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(false);
+    await abgabe("send", ber);
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(false);
+    await abgabe("send", pv);
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+  }, 120_000);
+
+  it("eine IAB-Berichtigung betrifft nur den Betrieb des IAB; der Betrieb eines IAB ändert sich nicht mehr, wenn einer der beiden abgegeben ist", async () => {
+    await reset();
+    await abgabe("send", ber);
+    await abgabe("send", pv);
+    await iab.iabErfassen(actor, { jahr: YEAR, art: "neu", betrag: 15_000, kosten: 30_000, gewinn: 30_000, bestandVollstaendig: true, betriebId: pv });
+    const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
+    expect(stand.betriebe!.map((b) => [b.betrieb.name, b.iabBerichtigung])).toEqual([
+      ["Beratung", false],
+      ["Photovoltaik", true],
+    ]);
+    await expect(abgabe("send", ber, true)).rejects.toThrow(/keine IAB-Werte/);
+    expect((await abgabe("send", pv, true)).ok).toBe(true);
+    // Der IAB des Jahres gehört zu Photovoltaik, dessen Anlage EÜR abgegeben ist: Beratung als neuer Betrieb ginge erst nach beiden nicht mehr
+    await expect(iab.iabBetriebAendern(actor, (await sql<{ id: string }[]>`select id from iab_abzuege`)[0]!.id, ber)).rejects.toThrow(/bereits abgegeben/);
+  }, 120_000);
+
+  it("die Zahlungen ans Finanzamt bleiben mit der zweiten Abgabe wie mit der ersten eingefroren", async () => {
+    await reset();
+    await abgabe("send", ber);
+    await abgabe("send", pv);
+    const rows = await sql<{ figures: Record<string, unknown> }[]>`select figures from annual_submissions where kind = 'send' order by created_at`;
+    const [erste, zweite] = rows.map((r) => r.figures.ustZahlungenBetriebe ?? null);
+    expect(zweite).toEqual(erste);
+  }, 120_000);
+
+  it("Mein ELSTER bekommt die Werte des Betriebs; die ESt kennt bei Betrieben keinen Gewinn zum Kopieren", async () => {
+    await reset();
+    const pvWerte = await meinElster.meinElsterWerte("euer", YEAR, TODAY, new Date("2026-10-02T10:00:00Z"), pv);
+    expect(JSON.stringify(pvWerte)).toContain("Photovoltaik");
+    await expect(meinElster.meinElsterWerte("euer", YEAR, TODAY, new Date("2026-10-02T10:00:00Z"))).rejects.toThrow(/je Betrieb/);
+    await expect(meinElster.meinElsterWerte("est", YEAR, TODAY)).rejects.toThrow(/je Betrieb in Mein ELSTER/);
+    const est = (await annual.annualOverview(YEAR, TODAY)).est!;
+    expect(est.betriebe!.map((b) => [b.name, b.einkunftsart, b.gewinn])).toEqual([
+      ["Beratung", "selbstaendig", (await annual.euerYear(YEAR, ber)).gewinn],
+      ["Photovoltaik", "gewerbe", (await annual.euerYear(YEAR, pv)).gewinn],
+    ]);
+  }, 120_000);
+});
