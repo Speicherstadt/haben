@@ -12,7 +12,7 @@ import { STEUER_KONTEN } from "./steuerzahlung.ts";
  */
 
 /** „Umsatzsteuer laufendes Jahr“ im Abschluss einer Kanzlei. */
-const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
+export const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
 
 const FORDERUNGEN_VORJAHRE = { SKR03: ["1546"], SKR04: ["1422", "1425"] } as const;
 const DATEV_FORDERUNGEN_VERBINDLICHKEITEN = {

@@ -1,3 +1,4 @@
+import { ebilanzZuordnung, kontenkennzahlen } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -97,6 +98,40 @@ describe.skipIf(!testDatabaseUrl)("Saldenvortrag und Eröffnung (Postgres)", () 
       const rows = await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, 2026));
       expect(rows).toEqual([]);
     });
+
+    // Abschluss einer Kanzlei im übernommenen Journal, danach Zahlung der Umsatzsteuer für das Vorjahr (#2949)
+    it.each([
+      ["gmbh", true, [190_00, 0]],
+      ["einzelunternehmen", false, [0, 0]],
+    ] as const)(
+      "%s: „Umsatzsteuer laufendes Jahr“ steht in Kachel und E-Bilanz, bis die Zahlung im Folgejahr sie tilgt",
+      async (rechtsform, mitVortrag, folgejahr) => {
+        await setup(rechtsform, kontenrahmen);
+        const [ust, ustLaufend, ustVorjahr] = kontenrahmen === "SKR03" ? ["1776", "1789", "1790"] : ["3806", "3840", "3841"];
+        const kachel = async (jahr: number) =>
+          kontenkennzahlen(await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, jahr)), mitVortrag).umsatzsteuer;
+        await book("2025-06-01", [
+          [k.bank, 190_00, 0],
+          [ust, 0, 190_00],
+        ]);
+        expect(await kachel(2025)).toBe(190_00);
+        await book("2025-12-31", [
+          [ust, 190_00, 0],
+          [ustLaufend, 0, 190_00],
+        ]);
+        expect(await kachel(2025)).toBe(190_00);
+        const { zuordnung } = ebilanzZuordnung(kontenrahmen, await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, 2025)));
+        expect(zuordnung).toContainEqual({ account: ustLaufend, saldo: -190_00, position: "bs.eqLiab.liab.other.theroffTax.vat" });
+
+        expect(await kachel(2026)).toBe(folgejahr[0]);
+        await book("2026-03-10", [
+          [ustVorjahr, 190_00, 0],
+          [k.bank, 0, 190_00],
+        ]);
+        expect(await kachel(2026)).toBe(folgejahr[1]);
+      },
+      30_000,
+    );
 
     it("Eröffnung: am 1. Januar, als Eröffnung in der Saldenliste, danach nichts mehr davor", async () => {
       await setup("gmbh", kontenrahmen);

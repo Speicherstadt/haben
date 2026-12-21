@@ -564,10 +564,10 @@ Unter **Konten** stehen oben Kacheln:
 
 - Bankstand laut Buchungen.
 - Forderungen und Verbindlichkeiten.
-- Fällige Umsatzsteuer nach Vorsteuer und Vorauszahlungen.
+- Fällige Umsatzsteuer nach Vorsteuer und Vorauszahlungen, auch nach der [Umbuchung im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) auf 1789 bzw. 3840.
 - Erlöse minus Aufwand im Zeitraum.
 
-In EÜR-Jahren des Einzelunternehmens rechnen Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer ab Jahresbeginn ohne Vortrag aus dem Vorjahr: Forderungen und Verbindlichkeiten heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin. Bei Bilanzierung enthalten Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); Forderungen und Verbindlichkeiten heißen dort „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
+In EÜR-Jahren des Einzelunternehmens rechnen Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer ab Jahresbeginn ohne Vortrag aus dem Vorjahr: Forderungen und Verbindlichkeiten heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Eine Zahlung der Umsatzsteuer für Vorjahre (1790 und 1791 bzw. 3841 und 3845) zählt in der Kachel nicht, weil die Schuld dazu im Vorjahr steht. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin. Bei Bilanzierung enthalten Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), und eine Zahlung für das Vorjahr tilgt die vorgetragene Umsatzsteuer; Forderungen und Verbindlichkeiten heißen dort „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
 
 Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals oder Monats mit Soll, Haben und Saldo. ‹ und › im Kopf blättern um den gewählten Zeitraum, auch über den Jahreswechsel, ebenso im Kontenblatt.
 
