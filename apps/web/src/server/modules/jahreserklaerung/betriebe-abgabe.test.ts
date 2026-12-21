@@ -430,7 +430,17 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     await sql`alter table betriebe enable trigger user`;
     const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
     const fehler = stand.betriebe!.find((b) => b.betrieb.id === pv)!.issues.filter((i) => i.tone === "fehler");
-    expect(fehler.map((i) => i.text).join(" ")).toMatch(/25/);
+    expect(fehler.map((i) => i.text).join(" ")).toMatch(/28 von 25 Zeichen/);
+    // Design-Prüfung 3-5: Der Link führt zum Betrieb; die Einkommensteuer zählt die Länge des Namens nicht
+    expect(fehler[0]).toMatchObject({ link: "/einstellungen", bereich: "konten", betrieb: pv });
+    const est = (await annual.annualOverview(YEAR, TODAY)).est!;
+    expect(est.issues.filter((i) => i.betrieb === pv)).toEqual([]);
+    await sql`alter table betriebe disable trigger user`;
+    await sql`update betriebe set einkunftsart = null where id = ${pv}`;
+    await sql`alter table betriebe enable trigger user`;
+    expect((await annual.annualOverview(YEAR, TODAY)).est!.issues.filter((i) => i.betrieb === pv).map((i) => i.text)).toEqual([
+      expect.stringMatching(/Einkunftsart/),
+    ]);
   }, 120_000);
 
   // Selbstprüfung 3-5, Befund 2: Was für ein Jahr zählt (betriebeDesJahres): der Rückfall-Betrieb, wer bis zum Jahresende angelegt ist, im Jahr bucht,
@@ -457,7 +467,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     await sql`update company set mehrere_betriebe = false`;
     const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
     expect(stand.betriebe).toBeNull();
-    expect(stand.issues.filter((i) => i.tone === "fehler").map((i) => i.text)).toContainEqual(expect.stringMatching(/je Betrieb abgegeben/));
+    const fehler = stand.issues.filter((i) => i.tone === "fehler");
+    // Abgegeben ist nur ein Betrieb: Der Text sagt nicht, die Anlage sei je Betrieb abgegeben, und der Link führt zu den Betrieben
+    expect(fehler).toContainEqual(
+      expect.objectContaining({ text: expect.stringMatching(/mindestens einen .* schon abgegeben/), link: "/einstellungen", bereich: "konten" }),
+    );
+    // Der Verlauf nennt den Betrieb auch jetzt, mit ausgeschalteten Betrieben
+    const verlauf = (await annual.annualOverview(YEAR, TODAY)).history.find((h) => h.form === "euer");
+    expect(verlauf).toMatchObject({ betriebId: ber, betriebName: "Beratung" });
   }, 120_000);
 
   // Selbstprüfung 3-5, Befund 4: Das Protokoll einer Anlage EÜR je Betrieb trägt den Namen des Betriebs im Dateinamen

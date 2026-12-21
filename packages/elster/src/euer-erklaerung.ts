@@ -1,4 +1,4 @@
-import { formatEuro, iabGewinnkorrektur, wIdnrProblem, type Cents } from "@haben/core";
+import { ART_DES_BETRIEBS_MAX, formatEuro, iabGewinnkorrektur, wIdnrProblem, type Cents } from "@haben/core";
 import { aveuer, type AveuerAnlage } from "./aveuer.ts";
 import { amount, checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode } from "./erklaerung.ts";
 import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, type EuerFigureKey, type EuerFigures } from "./euer-felder.ts";
@@ -76,9 +76,6 @@ export function euerTotals(f: EuerFigures, ausschluss: Cents = 0): { einnahmen: 
 
 /** Ab diesem Jahr kennt die Anlage EÜR (E77) W-IdNr (E6000404) und Leitsteuernummer (E6000026); in 2023 und 2024 lehnt ERiC 45.2.6.0 sie ab */
 export const EUER_BETRIEBSANGABEN_AB = 2025;
-
-/** Höchstzahl Zeichen der Art des Betriebs (E6000017, `String_MinL1_MaxL25`) */
-export const ART_DES_BETRIEBS_MAX = 25;
 
 export interface EuerAllgemein {
   /** Art des Betriebs, z. B. „Softwareentwicklung“ */

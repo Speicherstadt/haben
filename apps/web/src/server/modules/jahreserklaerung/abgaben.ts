@@ -11,6 +11,8 @@ export async function submissions(year: number) {
       .select({
         id: schema.annualSubmissions.id,
         betriebId: schema.annualSubmissions.betriebId,
+        // Der Name des Betriebs jetzt: Der Verlauf zeigt ihn auch, wenn die Betriebe danach ausgeschaltet sind (#484)
+        betriebName: schema.betriebe.name,
         form: schema.annualSubmissions.form,
         kind: schema.annualSubmissions.kind,
         ok: schema.annualSubmissions.ok,
@@ -25,6 +27,7 @@ export async function submissions(year: number) {
         createdAt: schema.annualSubmissions.createdAt,
       })
       .from(schema.annualSubmissions)
+      .leftJoin(schema.betriebe, eq(schema.betriebe.id, schema.annualSubmissions.betriebId))
       // Die E-Bilanz steht auf der Abschluss-Seite (ebilanz.ts)
       .where(and(eq(schema.annualSubmissions.year, year), inArray(schema.annualSubmissions.form, ["ust", "euer", "est", "kst", "gewst"])))
       .orderBy(desc(schema.annualSubmissions.createdAt))

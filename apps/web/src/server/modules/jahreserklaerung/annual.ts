@@ -30,7 +30,7 @@ import { euerBetriebeStand } from "./euer-betriebe-stand.ts";
 import { privateMovements } from "./entnahmen-einlagen.ts";
 import { aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
 import { euerYearJeBetrieb } from "./euer-betriebe.ts";
-import { abweichungHinweis, betriebIssues, companyDataIssues, yearIssues } from "./erklaerung-hinweise.ts";
+import { abweichungHinweis, betriebIssues, companyDataIssues, einkunftsartIssues, yearIssues } from "./erklaerung-hinweise.ts";
 import { annualXml, type Checked } from "./erklaerung-xml.ts";
 import { estGewinnIssues, type EstGewinn } from "./est-gewinn.ts";
 import { euerIssues } from "./euer-hinweise.ts";
@@ -102,7 +102,14 @@ export async function annualOverview(year: number, today: string) {
   // Ein Jahr, das je Betrieb abgegeben ist, bleibt je Betrieb; sind die Betriebe danach ausgeschaltet, gibt es keine Abgabe mehr dafür
   const betriebeAus: Issue[] =
     !bilanz && modus.jeBetrieb && !jeBetrieb
-      ? [{ tone: "fehler", text: `Die Anlage EÜR ${year} ist je Betrieb abgegeben; schalte mehrere Betriebe wieder ein, um sie zu sehen.` }]
+      ? [
+          {
+            tone: "fehler",
+            text: `Die Anlage EÜR ${year} gibst du je Betrieb ab, für mindestens einen ist sie schon abgegeben. Schalte mehrere Betriebe wieder ein, um die übrigen abzugeben.`,
+            link: "/einstellungen",
+            bereich: "konten",
+          },
+        ]
       : [];
   const euer = await euerYear(year);
   const steuergewinn = isEinzelunternehmen(company.rechtsform) && gewinnermittlungImJahr(company, year) === "bilanz" ? await einzelBilanzgewinn(year) : euer;
@@ -166,7 +173,7 @@ export async function annualOverview(year: number, today: string) {
           betriebe: betriebe?.map((b) => ({ name: b.betrieb.name, einkunftsart: b.betrieb.einkunftsart, gewinn: b.gewinn })) ?? null,
           issues: [
             ...estGewinnIssues(company, steuergewinn, year, today, betriebe !== null),
-            ...(jeBetrieb?.zuordnung.betriebe.filter((b) => betriebe?.some((s) => s.betrieb.id === b.id)).flatMap(betriebIssues) ?? []),
+            ...(jeBetrieb?.zuordnung.betriebe.filter((b) => betriebe?.some((s) => s.betrieb.id === b.id)).flatMap(einkunftsartIssues) ?? []),
           ],
         } satisfies EstGewinn)
       : null,
