@@ -1,5 +1,5 @@
 {
-  "id": "a38755c6-48a6-4eaf-9699-6ed4a05ad88d",
+  "id": "f8a90ee3-21c5-4dcf-9cf5-480488f58a32",
   "prevId": "c9e017ba-a908-4aae-a493-8170f232cedb",
   "version": "7",
   "dialect": "postgresql",
@@ -3082,6 +3082,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "auto_allocation_enabled": {
+          "name": "auto_allocation_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3145,6 +3152,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "bank_accounts_auto_allocation": {
+          "name": "bank_accounts_auto_allocation",
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
+        },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
           "value": "\"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'zahlungsdienstleister')"
@@ -8847,12 +8858,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'bank'"
-        },
-        "paid_at": {
-          "name": "paid_at",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
         },
         "note": {
           "name": "note",

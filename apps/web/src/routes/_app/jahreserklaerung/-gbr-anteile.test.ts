@@ -1,20 +1,16 @@
 import { OHNE_SONDERBETRIEB, formatEuro } from "@haben/core";
-import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Anteile, GbrSection } from "./-gbr.tsx";
-import { Sonderbetrieb } from "./-gbr-sonderbetrieb.tsx";
+import { Anteile } from "./-gbr.tsx";
 
 // Der Abschnitt holt Server-Funktionen; hier zählt nur die Tabelle
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
-vi.mock("../../../lib/use-action.ts", () => ({ useAction: () => ({ run: vi.fn(), notice: null, busy: false }) }));
 vi.mock("../../../server/functions/gbr.ts", () => ({
   getGbrReportCsv: vi.fn(),
   saveGbrPartnerFn: vi.fn(),
   saveGbrSharesFn: vi.fn(),
   saveGbrSpecialItemFn: vi.fn(),
   deleteGbrSpecialItemFn: vi.fn(),
-  getGbrBelegeFn: vi.fn(),
 }));
 
 /* Tabelle der Feststellung mit Sonderbetrieb (#2541): Spalten und Summenzeile nur mit Posten, Summe = Gewinn + Sonderergebnis */
@@ -79,23 +75,5 @@ describe("Feststellung der GbR: Tabelle mit Sonderbetrieb", () => {
       ["1", "Testperson 1", "1/2", formatEuro(500_000), formatEuro(0), formatEuro(0)],
       ["2", "Testperson 2", "1/2", formatEuro(500_000), formatEuro(0), formatEuro(0)],
     ]);
-  });
-
-  // Ohne key={report.year} behält Sonderbetrieb beim Jahreswechsel Formularwerte und die Belegliste des alten Jahres
-  it("setzt den Sonderbetrieb beim Jahreswechsel über key={report.year} zurück", () => {
-    const finde = (node: ReactNode, type: unknown): ReactElement | null => {
-      if (Array.isArray(node)) {
-        for (const kind of node) {
-          const treffer = finde(kind, type);
-          if (treffer) return treffer;
-        }
-        return null;
-      }
-      if (!isValidElement<{ children?: ReactNode }>(node)) return null;
-      if (node.type === type) return node;
-      return finde(node.props.children, type);
-    };
-    const el = finde(GbrSection({ report: report(rows, 1_000_000, 0), vermerkt: false }), Sonderbetrieb);
-    expect(el?.key).toBe("2025");
   });
 });

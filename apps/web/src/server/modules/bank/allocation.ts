@@ -36,6 +36,7 @@ import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
 import { ueberzahlungBuchung } from "./ueberzahlung.ts";
 import { aufladungBuchung, kategorieAngabeSchema, kategoriebuchung } from "./direkt-kategorie.ts";
 import {
+  type Buchungsoptionen,
   documentBooking,
   invoiceBooking,
   type LockedTransaction,
@@ -212,6 +213,7 @@ export async function bookPart(
   bank: LockedTransaction,
   part: Part & z.infer<typeof allocationOptionsSchema>,
   splitId: string | null,
+  optionen: Buchungsoptionen = {},
   teil?: number,
 ) {
   // Gebühren, Zinserträge, Privat und Geldtransit ergeben auf einem privaten Konto keinen Geschäftsvorfall (#873)
@@ -230,7 +232,7 @@ export async function bookPart(
   let target: Zuordnungsziel = {};
 
   if (part.kind === "invoice") {
-    ({ lines, description, target } = await invoiceBooking(tx, company, bank, part));
+    ({ lines, description, target } = await invoiceBooking(tx, company, bank, part, optionen));
   } else if (part.kind === "ruecklastschrift") {
     ({ lines, description, target } = await returnBooking(tx, company, bank, part));
   } else if (part.kind === "document") {
@@ -300,7 +302,7 @@ export async function allocate(actor: string, input: AllocationInput): Promise<v
 }
 
 /** Wie allocate, in einer laufenden Transaktion; etwa zusammen mit dem Buchen des Belegs (Dauerbelege) */
-export async function allocateIn(tx: Tx, input: AllocationInput): Promise<void> {
+export async function allocateIn(tx: Tx, input: AllocationInput, optionen: Buchungsoptionen = {}): Promise<void> {
   const company = await openBooks(tx);
   const bank = await lockTransaction(tx, input.transactionId);
   if (input.amount === 0 || Math.sign(input.amount) !== Math.sign(bank.amount)) {
@@ -310,7 +312,7 @@ export async function allocateIn(tx: Tx, input: AllocationInput): Promise<void> 
     throw new BankError("Der Betrag ist größer als der noch offene Teil des Umsatzes.");
   }
   const { transactionId: _transactionId, ...part } = input;
-  await bookPart(tx, company, bank, part, null);
+  await bookPart(tx, company, bank, part, null, optionen);
 }
 
 /**
@@ -356,7 +358,7 @@ export async function allocateSplitIn(tx: Tx, input: SplitInput): Promise<void> 
   const ids = input.parts.flatMap(({ kost1Id, kost2Id }) => [kost1Id, kost2Id]).filter((id): id is string => id != null);
   const t = schema.costCenters;
   if (ids.length) await tx.select({ id: t.id }).from(t).where(inArray(t.id, ids)).orderBy(asc(t.id)).for("share");
-  for (const [i, part] of input.parts.entries()) await bookPart(tx, company, bank, part, splitId, i + 1);
+  for (const [i, part] of input.parts.entries()) await bookPart(tx, company, bank, part, splitId, {}, i + 1);
 }
 
 /**

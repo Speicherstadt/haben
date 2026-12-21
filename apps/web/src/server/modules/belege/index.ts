@@ -66,6 +66,7 @@ export {
   einzigePosition,
   istEntnahme,
   loadPositionen,
+  positionenAusBeleg,
   positionenJeBeleg,
   privatteil,
   schreibePositionenAusBeleg,
@@ -132,6 +133,15 @@ export {
   DAUERBELEG_ACTOR,
   runDueDauerbelege,
 } from "./dauerbelege-lauf.ts";
-export { belegSeitenAngaben, belegSeitenbild, belegSeitentext, belegSuche, type Seitentext, schliesseBelegseiten, vorschaubild } from "./belegseiten.ts";
+export {
+  belegSeitenAngaben,
+  belegSeitenbild,
+  belegSeitentext,
+  belegSuche,
+  ersteSeite,
+  type Seitentext,
+  schliesseBelegseiten,
+  vorschaubild,
+} from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";
 export { belegBezahltMelden } from "./webhook-bezahlt.ts";

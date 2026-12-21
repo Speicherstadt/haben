@@ -1,4 +1,5 @@
 import { aufladungFehler, kategorieFehler, type KategorieAngabe } from "./direkt-kategorie.ts";
+import { amazonAusgleichMarktplatz } from "./matching-amazon.ts";
 import { daysBetween, OTHER_TAX_PURPOSE, SVZ_PURPOSE, TAX_OFFICE, VAT_PURPOSE, type MatchTransaction } from "./matching.ts";
 import type { Cents } from "./money.ts";
 
@@ -71,9 +72,6 @@ export interface OwnAccount {
   marketplace?: string | null;
 }
 
-/** „Ausgleich gegen Amazon.de“ im Zweck einer Amazon-Position (`Cross-Account Debt Adjustment`, #2565) */
-const AMAZON_AUSGLEICH = /Ausgleich gegen (Amazon\.[a-z.]+)/i;
-
 /** Auszahlung vom Guthaben des Dienstleisters auf ein Bankkonto, wie sie im Export steht */
 const PAYOUT_PURPOSE = /auszahlung|abbuchung|payout|withdrawal|transfer to bank|überweisung auf (dein|ihr) bank/i;
 
@@ -136,9 +134,10 @@ export function suggestDirectBooking(tx: MatchTransaction, account: OwnAccount, 
       return { kind: "geldtransit", reasons: [`Auszahlung von ${account.name} auf ein eigenes Bankkonto`] };
     }
     // Amazon gleicht den Saldo eines Marktplatzes mit dem eines anderen aus (#2565): Geldtransit zwischen den beiden Amazon-Konten
-    const ausgleich = account.provider === "amazon" ? AMAZON_AUSGLEICH.exec(tx.purpose) : null;
-    const gegen =
-      ausgleich && ownAccounts.filter((a) => a.provider === "amazon" && a.id !== account.id && a.marketplace?.toLowerCase() === ausgleich[1]!.toLowerCase());
+    const ausgleich = account.provider === "amazon" ? amazonAusgleichMarktplatz(tx.purpose) : null;
+    const gegen = ausgleich
+      ? ownAccounts.filter((a) => a.provider === "amazon" && a.id !== account.id && a.marketplace?.toLowerCase() === ausgleich.toLowerCase())
+      : null;
     if (gegen?.length === 1) {
       return { kind: "geldtransit", reasons: [`Ausgleich gegen ${gegen[0]!.name}`], counterAccountId: gegen[0]!.id };
     }
@@ -231,11 +230,14 @@ export function findTransferCounterpart<
   sourceIban: string | null,
   candidates: T[],
   fromProvider: ProviderMatcher | null = null,
+  /** Bei Amazon-Marktplatzausgleichen (#3659) kein Fallback auf beliebige ibanslose Umsätze */
+  strictProvider = false,
 ): T | null {
   const source = normalizeIban(sourceIban);
   const fitting = candidates.filter((c) => c.amount === -tx.amount && c.open === c.amount && daysBetween(c.bookingDate, tx.bookingDate) <= 5);
   const byDate = (a: T, b: T) => daysBetween(a.bookingDate, tx.bookingDate) - daysBetween(b.bookingDate, tx.bookingDate);
   const withIban = fitting.filter((c) => (source !== null && normalizeIban(c.counterpartyIban) === source) || fromProvider?.(c)).sort(byDate);
+  if (strictProvider) return withIban[0] ?? null;
   const withoutIban = fitting.filter((c) => !c.counterpartyIban).sort(byDate);
   return withIban[0] ?? withoutIban[0] ?? null;
 }

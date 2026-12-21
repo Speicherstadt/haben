@@ -781,7 +781,10 @@ export const elsterJobs = pgTable(
   (t) => [uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`), index("elster_jobs_key").on(t.key)],
 );
 
-/** Angaben einer GmbH oder UG zu Körperschaft- und Gewerbesteuer je Jahr (Hebesatz, Verlustvorträge); änderbar, mit Audit */
+/**
+ * Steuerangaben je Jahr: einer GmbH oder UG zu Körperschaft- und Gewerbesteuer (Hebesatz, Verlustvorträge), einer
+ * gewerblichen GbR unter „gbrGewerbesteuer“ (#2542); änderbar, mit Audit
+ */
 export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   year: smallint("year").primaryKey(),
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
@@ -3610,9 +3613,15 @@ export const bankAccounts = pgTable(
     /** Vorbelegung bei direkt gebuchten Einnahmen und Ausgaben (#2521). */
     defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
     defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
+    /**
+     * Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen (auto-zuordnung.ts); aus, solange niemand es
+     * am Konto einschaltet. Nur Bankkonten, nie ein Privatkonto oder Zahlungsdienstleister (Check unten)
+     */
+    autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} in ('geschaeft', 'steuer', 'ruecklage')`),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto; alle anderen: IBAN, kein Anbieter
     check(
@@ -6196,6 +6205,8 @@ export const mcpTokens = pgTable("mcp_tokens", {
   scopes: text("scopes").array().notNull(),
   /** Mit rechnungen:festschreiben: die externe Quelle (invoices.external_source), deren Entwürfe das Token festschreiben darf (#1918) */
   finalizeSource: text("finalize_source"),
+  /** Schalter zu finalize_source: Das Token schreibt auch Entwürfe fest, die nicht „Bereits bezahlt“ sind (Überweisung, Lastschrift) */
+  finalizeUnpaid: boolean("finalize_unpaid").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),

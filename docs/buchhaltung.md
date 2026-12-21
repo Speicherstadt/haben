@@ -398,6 +398,8 @@ Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und
 
 Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Der Kontenrahmen SKR42 ist noch nicht verfügbar.
 
+Wählst du **Gesamtes Jahr**, zeigt der Bericht einen Hinweis, wenn der Saldo des Sammelpostens von null abweicht. Über **Buchungen des Sammelpostens ansehen** prüfst du, welche Kosten du zum Jahresende noch auf die Sphären verteilen musst. Haben bucht nichts automatisch um und sperrt den Abschluss nicht.
+
 ### Mehrere Betriebe
 
 Ein Einzelunternehmen oder ein e.K. mit mehreren Betrieben, etwa einer Photovoltaikanlage und einer Lehrtätigkeit, kann unter **Einstellungen › Eigene Konten › Betriebe** **Mehrere Betriebe erfassen** einschalten. GbR, GmbH und UG gibt es dafür nicht: Mehrere gewerbliche Betriebe kann nach [BFH X R 8/23, Rz. 19](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137) nur eine natürliche Person unterhalten.
@@ -514,7 +516,7 @@ Auf der Seite **Buchungen** steht der Knopf **Buchung erfassen**. Damit buchst d
 | Auslagen des Gesellschafters in ein längerfristiges Darlehen umwandeln | 0730 an 0740 Verbindlichkeiten gegenüber Gesellschaftern, Restlaufzeit 1 bis 5 Jahre | 3510 an 3514 |
 | Falsche Kontierung umbuchen | neues an altes Aufwandskonto | ebenso |
 
-Im Einzelunternehmen und in der GbR braucht der Bank-Anfangsbestand keine Buchung für die EÜR ([§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Wenn der letzte Import oder Abruf einen Endsaldo liefert, zeigt Haben ihn unter [Bank](bank.md) auf der Karte des Kontos; ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
+Im Einzelunternehmen und in der GbR braucht der Bank-Anfangsbestand keine Buchung für die EÜR ([§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Wenn der letzte Import oder Abruf einen Endsaldo liefert, zeigt Haben ihn unter [Bank](bank.md) auf der Kachel des Kontos; ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
 
 Eine Zeile hat ein Konto mit vier Ziffern und einen Betrag im Soll oder im Haben, bis zu 20 Zeilen je Buchung; Soll und Haben müssen gleich sein. Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapital“.
 

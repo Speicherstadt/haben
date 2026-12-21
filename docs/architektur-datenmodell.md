@@ -162,7 +162,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `kapest_submissions` | Prüfungen und Übermittlungen der Kapitalertragsteuer-Anmeldung je Ausschüttung mit XML und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `residual_terms` | Restlaufzeiten der Forderungen und Verbindlichkeiten einer GmbH oder UG je Jahr als JSON | änderbar, Audit |
 | `abschluss_vermerke` | Vermerke zum Jahresabschluss einer GmbH oder UG je Jahr und Art: E-Bilanz außerhalb von Haben übermittelt oder Bilanz hinterlegt, mit Tag und Notiz | änderbar, Audit, TRUNCATE gesperrt |
-| `corporate_tax_inputs` | Angaben einer GmbH oder UG zu Körperschaft- und Gewerbesteuer je Jahr als JSON: Hebesatz, Verlustvorträge, Rücktrag, unter `erklaerung` Anteilseigner, Verträge, Gründung, Einlagekonto | änderbar, Audit |
+| `corporate_tax_inputs` | Steuerangaben je Jahr als JSON: einer GmbH oder UG zu Körperschaft- und Gewerbesteuer (Hebesatz, Verlustvorträge, Rücktrag, unter `erklaerung` Anteilseigner, Verträge, Gründung, Einlagekonto), einer gewerblichen GbR unter `gbrGewerbesteuer` (Hebesatz, Gewerbeverlust, Kürzungen, Gewerbesteuer laut Bescheid) | änderbar, Audit |
 | `gbr_partners` | Gesellschafter einer GbR mit Beteiligtennummer der Feststellung (1–9999) und Name | änderbar, Audit, TRUNCATE gesperrt |
 | `gbr_shares` | Verteilungsschlüssel der GbR je Jahr und Gesellschafter als ganzzahliges Gewicht | änderbar, Audit, TRUNCATE gesperrt |
 | `gbr_assignments` | Nachträgliche Zuordnung einer Einlage oder Entnahme ohne Gesellschafter an der Buchung zu einem Gesellschafter, mit Version, vorher, nachher, wer und wann | nur anhängen, Audit, TRUNCATE gesperrt |
@@ -253,7 +253,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sso_issuers`, `sso_takeovers` | Einrichtung je Issuer und Betreiberzuordnung | nur anhängen, Audit |
 | `sso_roles` | Zuletzt bestätigte externe Rolle je Konto und Issuer | Audit |
 | `token_events`, `local_owner_recoveries` | Token-Verwaltung ohne Geheimnisse und Offline-Vorbereitung eines lokalen Inhabers | nur anhängen, Audit |
-| `mcp_tokens` | API-Tokens für MCP und REST-API: Name, SHA-256 des Tokens, Anfang zum Wiedererkennen, Rechte, mit `rechnungen:festschreiben` die Quelle, Ablauf, letzte Nutzung, Widerruf | ohne Audit (Zugangsdaten wie die Passkeys) |
+| `mcp_tokens` | API-Tokens für MCP und REST-API: Name, SHA-256 des Tokens, Anfang zum Wiedererkennen, Rechte, mit `rechnungen:festschreiben` die Quelle und ob auch unbezahlte Entwürfe, Ablauf, letzte Nutzung, Widerruf | ohne Audit (Zugangsdaten wie die Passkeys) |
 | `webhooks` | Ausgehende Webhooks: Adresse, Ereignisse, Beschreibung, pausiert, Secret verschlüsselt in `ciphertext`, Token, das ihn über die API angelegt hat (wird es gelöscht, auch der Webhook), Adresse von Haben beim Anlegen (eine Kopie unter anderer Adresse stellt nichts zu) | Audit ohne Secret |
 | `webhook_deliveries` | Outbox der Meldungen je Webhook: Ereignis, Objekt, Versuche, nächster Versuch, Ergebnis; nach 30 Tagen gelöscht | ohne Audit (Betriebsdaten) |
 | `webhook_bezahlt` | Rechnungen, die der Abgleich als bezahlt gemeldet hat, damit jede nur einmal meldet | ohne Audit (Betriebsdaten) |

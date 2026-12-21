@@ -111,19 +111,18 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.kontoZeile).toBe("Konto 4288 / Anlage EÜR E6003101");
     expect(d.jahresuebersicht?.zeilen.map((z) => z.kostenart)).toEqual(["Miete Arbeitszimmer", "Abschlag Strom"]);
     expect(d.jahresuebersicht?.summe).toMatchObject({ kostenart: "Summe in Euro", netto: "653,40", brutto: "777,55", privat: "1.306,60", gesamt: "2.084,15" });
-    expect(d.ustHinweis).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 171,00 €");
-    expect(d.ustHinweis).toContain("Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal");
-    // #3581: Wortlaut des Maintainers, nicht „entspricht den im Journal erfassten Vorsteuerbeträgen“
-    expect(d.ustHinweis).toContain(
-      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 171,00 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
-    );
+    // #3624: Die Kontrollsumme samt Klammer zum Mischbeleg ist entfallen; unter der Jahresübersicht steht die Summe
+    // von `betrieblich` als Zeile zu E6003101, und der USt-Hinweis nennt nur noch Spalte und § 15 UStG.
+    expect(d.e6003101Zeile).toBe("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 653,40 €");
+    expect(d.ustHinweis).toBe("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    expect(d.ustHinweis).not.toContain("Die gebuchte Vorsteuer");
+    expect(d.ustHinweis).not.toContain("Kein zusätzlicher Abzug");
+    expect(d.ustHinweis).not.toContain("weiteren Positionen");
     expect(d.ustHinweis).not.toContain("entspricht den im Journal erfassten Vorsteuerbeträgen");
     expect(d.ustHinweis).not.toContain("Die Abzugsberechtigung richtet sich");
     expect(d.ustHinweis).not.toContain("entscheidet die Buchung");
-    // #3574: kein Abzugsversprechen; der Mischbeleg wird im Hinweis genannt
     expect(d.ustHinweis).not.toContain("Als Vorsteuer gebucht und abziehbar");
     expect(d.ustHinweis).not.toContain("ganze Vorsteuer des Belegs");
-    expect(d.ustHinweis).toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(d.belegverzeichnis.zeilen.map((b) => [b.id, b.referenz])).toEqual([
       ["A", "miete.pdf"],
       ["B", "abschlag.pdf"],
@@ -167,6 +166,13 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(flach).toContain("Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.");
     expect(flach).toContain("BETRIEBLICHER ANTEIL NETTO");
     expect(flach).toContain("Konto 4288 / Anlage EÜR E6003101");
+    // #3624: Die E6003101-Zeile steht unter der Jahresübersicht, die Kontrollsumme samt Klammer ist weg
+    expect(flach).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 653,40 €");
+    expect(flach).not.toContain("Die gebuchte Vorsteuer");
+    expect(flach).not.toContain("Kein zusätzlicher Abzug");
+    expect(flach).not.toContain("weiteren Positionen");
+    expect(flach).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil.");
+    expect(flach).toContain("Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
     expect(flach).toContain("Jahresübersicht nach Kostenart");
     expect(flach).toContain("Belegverzeichnis");
     expect(flach).toContain("Umfang der Aufstellung");
@@ -238,8 +244,8 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
       "1 Buchung ohne Fläche",
     ]);
     expect(d.kontoZeile).toBe("Konto 4288 / Anlage EÜR E6003101");
-    // Die Zeilen tragen Umsatzsteuer, gebucht ist aber keine Vorsteuer: der Zusatz ist belegt
-    expect(d.ustHinweis).toContain("beträgt 0,00 € (ohne Vorsteuerabzug gebucht)");
+    // Die drei Zeilen tragen je 333,40 € betrieblich (zusammen 1.000,20 €) und in „USt betr.“ 63,35 € / 19,00 €; die E6003101-Zeile nennt die Summe von betrieblich
+    expect(d.e6003101Zeile).toBe("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 1.000,20 €");
   });
 
   it("N1: behauptet ohne Umsatzsteuer auf den Zeilen keinen Verzicht und nennt die eine Zeile im Kopf", () => {
@@ -254,10 +260,30 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     });
     const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
     expect(d.objektzeile).toBe("Februar 2026 · 1 Quelldokument · 1 Buchungsvorgang · 1 Buchungsposition");
-    expect(d.ustHinweis).toBe(
-      "Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 0,00 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
-    );
+    expect(d.ustHinweis).toBe("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    expect(d.e6003101Zeile).toBe("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 100,00 €");
     expect(d.ustHinweis).not.toContain("ohne Vorsteuerabzug");
+  });
+
+  it("nimmt für die E6003101-Zeile die Summe von betrieblich, nicht die Nettosumme — Kleinunternehmer brutto (#3624)", () => {
+    // Ohne Vorsteuerabzug bucht das Journal brutto unter keineVSt: netto 100,00 + 19,00 USt → betrieblich 119,00,
+    // netto 100,00 + 7,00 USt → betrieblich 107,00. Die Summe netto wäre 200,00, in E6003101 stehen 226,00.
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [
+        zeile({ betrieblich: 11_900, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0 }),
+        zeile({ beleg: "b2", datum: "2026-03-10", betrieblich: 10_700, netto: 10_000, steuer: 700, brutto: 10_700, privat: 0 }),
+      ],
+      ohneZahlung: [],
+      belege,
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.jahresuebersicht?.summe.netto).toBe("200,00");
+    expect(d.e6003101Zeile).toBe("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 226,00 €");
+    const flach = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31")).replace(/\s+/g, " ");
+    expect(flach).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 226,00 €");
   });
 
   it("zeigt bei gemischten Konten beide im Kopf", () => {
@@ -292,6 +318,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(d.abzugsmethode).toContain("Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG");
     // N1 (#3538): Ohne Zeilen gibt es die Spalte „USt betr.“ nicht, also auch keinen Hinweis darauf
     expect(d.ustHinweis).toBe("");
+    expect(d.e6003101Zeile).toBe("");
 
     const text = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31"));
     expect(text).toContain("Jahrespauschale 2026, gebuchte Monate: 1, 2, 3, 4, 5, 6, 10, 11, 12");
@@ -302,9 +329,10 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(text).not.toContain("BETRIEBLICHER ANTEIL NETTO");
     expect(text).not.toContain("Jahresübersicht nach Kostenart");
     expect(text).not.toContain("Buchungspositionen");
-    // N1 (#3538): Ein Jahr nur mit Pauschale hat keine Spalte „USt betr.“ und keinen Vorsteuer-Hinweis
+    // N1 (#3538): Ein Jahr nur mit Pauschale hat keine Spalte „USt betr.“, keinen Vorsteuer-Hinweis und keine E6003101-Zeile zu tatsächlichen Aufwendungen
     expect(text).not.toContain("USt betr.");
     expect(text).not.toContain("Die gebuchte Vorsteuer");
+    expect(text).not.toContain("berücksichtigte tatsächliche Aufwendungen");
   });
 
   it("druckt ein leeres Halbjahr mit Hinweis und Summe 0,00", () => {

@@ -42,8 +42,9 @@ export interface AufstellungBelegQuelle {
 
 /**
  * Eine Zeile auf dem Blatt: Belegkennung und Referenz aus dem Verzeichnis, das wirksame Zahlungsdatum (null im Block „Ohne
- * Zahlung“), die Spalten Betr. netto / USt betr. / Betr. brutto / Privat brutto und daneben `betrieblich` als Betrag in
- * E6003101 (nicht gedruckt).
+ * Zahlung“), die Spalten Betr. netto / USt betr. / Betr. brutto / Privat brutto und daneben `betrieblich` als Betrag der
+ * Zeile; ihre Summe steht ohne EÜR-Figur für E6003101 ein, und die Zeile E6003101 unter der Jahresübersicht trägt die
+ * Figur aus der Anlage EÜR (#3624).
  */
 export interface AufstellungKostenzeile {
   belegId: string;
@@ -56,7 +57,7 @@ export interface AufstellungKostenzeile {
   steuer: Cents;
   /** Betr. brutto: netto + steuer; bei einer Zeile ohne Position aus der Buchung (ohnePosition) 0 */
   brutto: Cents;
-  /** Betrag, mit dem die Zeile in der Anlage EÜR steht (E6003101); negativ bei einem Storno */
+  /** Betrag der Zeile; ihre Summe ist der Rückfall für `e6003101`, wenn keine EÜR-Figur vorliegt; negativ bei einem Storno */
   betrieblich: Cents;
   /** Anteil, der als Entnahme gebucht ist; Privat brutto */
   privat: Cents;
@@ -125,6 +126,14 @@ export interface AufstellungEingabe {
    * Blatt (#3591); der Server liest es aus der Figur `miete` der Anlage EÜR, ohne neues Feld.
    */
   geschaeftsraummiete?: boolean;
+  /**
+   * Betrag, den die Anlage EÜR in E6003101 führt, einschließlich einer gebuchten Jahrespauschale (#3624): ab 2024
+   * `figures.arbeitszimmer`, für 2023 die Fassung aus `euerFigurenFuerXml` mit der verbleibenden Tagespauschale.
+   * Fehlt er, gilt die Summe von `betrieblich` der Zeilen des Jahres.
+   */
+  euerArbeitszimmer?: Cents;
+  /** Betrag der gebuchten Jahrespauschale laut EÜR (`EuerYear.jahrespauschale`), in `euerArbeitszimmer` enthalten */
+  euerJahrespauschale?: Cents;
 }
 
 export interface ArbeitszimmerAufstellung {
@@ -153,6 +162,13 @@ export interface ArbeitszimmerAufstellung {
   ohneZahlung: AufstellungKostenzeile[];
   jahresuebersicht: { buchung: string; summe: AufstellungSummen }[];
   belege: AufstellungBeleg[];
+  /**
+   * Betrag der Zeile E6003101 der Anlage EÜR (#3624): `euerArbeitszimmer` ohne die darin enthaltene Jahrespauschale;
+   * ohne EÜR-Figur die Summe von `betrieblich`. Ab 2024 die tatsächlichen Aufwendungen, für 2023 dazu die verbleibende
+   * Tagespauschale (dort kein eigenes Feld); bei einer Ratenzahlung über die Jahresgrenze den Cent, den die Anlage EÜR
+   * rechnet.
+   */
+  e6003101: Cents;
   pauschale: (AufstellungPauschale & { satz: string }) | null;
   hinweise: string[];
 }

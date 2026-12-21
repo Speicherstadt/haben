@@ -12,6 +12,7 @@ export { runDueFileCheck, runFileCheck, type FileCheck, type FileProblem } from 
 export { vorauszahlungVorjahrHinweis, ZEHN_TAGE_REGEL, zehnTageKennzeichen, type ZehnTageKennzeichen } from "./euer-jahreswechsel.ts";
 export {
   euerForYear,
+  euerMitZinskonten,
   lohnZahlungenUmJahreswechsel,
   openPositions,
   reportYears,

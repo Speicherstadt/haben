@@ -406,9 +406,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(blatt).toContain("Anlage EÜR E6003101");
     expect(blatt).not.toContain("Konto 4288");
     expect(blatt).not.toContain("Januar bis Juni");
-    // N1 (#3538): Kein Vorsteuer-Hinweis und keine Spalte „USt betr.“ in einem Jahr nur mit Pauschale
+    // N1 (#3538): Kein Vorsteuer-Hinweis, keine Spalte „USt betr.“ und keine E6003101-Zeile zu tatsächlichen Aufwendungen in einem Jahr nur mit Pauschale
     expect(blatt).not.toContain("Die gebuchte Vorsteuer");
     expect(blatt).not.toContain("USt betr.");
+    expect(blatt).not.toContain("berücksichtigte tatsächliche Aufwendungen");
   });
 
   it("erzeugt das PDF mit den Summen im Text, und ein Jahr ohne Daten hat keines", async () => {
@@ -502,5 +503,63 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
       "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 0,00\u00a0€, die Zeile E6003101 ohne Jahrespauschale 0,00\u00a0€. " +
         "Die Jahrespauschale dieses Blattes beträgt 700,00\u00a0€, die Anlage EÜR rechnet mit 630,00\u00a0€.",
     ]);
+  });
+
+  it("druckt in der E6003101-Zeile bei gebuchter Jahrespauschale nur die tatsächlichen Aufwendungen mit dem Zusatz „ohne Jahrespauschale“ (#3624)", async () => {
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6] }, TODAY);
+    const euer = await annual.euerYear(2025);
+    // figures.arbeitszimmer trägt Belege und Pauschale: 333,40 + 630,00 = 963,40; die tatsächlichen Aufwendungen bleiben 333,40
+    expect(euer.figures.arbeitszimmer ?? 0).toBe(96_340);
+    expect(euer.jahrespauschale).toBe(63_000);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.e6003101).toBe(33_340);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen (ohne Jahrespauschale): 333,40 €");
+    expect(blatt).not.toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 963,40 €");
+  });
+
+  it("faltet für 2023 die verbleibende Tagespauschale in die E6003101-Zeile wie die Anlage EÜR (#3624)", async () => {
+    // 2023 hatte die Tagespauschale noch kein eigenes Feld; das XML trägt sie mit dem Arbeitszimmer in E6003101. Ein
+    // Arbeitszimmer-Beleg sperrt die Tagespauschale nicht (Nr. 6c Satz 3 gilt nur „soweit“, ein Beleg trägt keinen
+    // Zeitraum), deshalb bleibt der Ausschluss 0 und die zehn Homeoffice-Tage im März stehen ganz.
+    await arbeitszimmerBeleg("2023-02-10", 33_340, "privat");
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2023-03", tage: 10 }, TODAY);
+    const euer = await annual.euerYear(2023);
+    expect(euer.figures.arbeitszimmer).toBe(33_340);
+    expect(euer.figures.tagespauschale).toBe(6_000);
+    expect(euer.tagespauschaleAusschluss).toEqual({ betrag: 0, monate: [] });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2023))!;
+    expect(a.e6003101).toBe(39_340);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 333,40\u00a0€, die Zeile E6003101 ohne Jahrespauschale 393,40\u00a0€. " +
+        "Darin steckt die verbleibende Tagespauschale von 60,00\u00a0€: Für 2023 führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab.",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2023, "2023-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 393,40 €");
+  });
+
+  it("nennt für 2023 die verbleibende Tagespauschale neben der gebuchten Jahrespauschale (#3624)", async () => {
+    // Die Arbeitszimmer-Pauschale nur für März (105,00 €) sperrt die Tagespauschale im selben Monat (Nr. 6c Satz 3); die
+    // zehn Homeoffice-Tage im April bleiben mit 60,00 € in E6003101. Der Beleg vom Februar steht daneben.
+    await arbeitszimmerBeleg("2023-02-10", 33_340, "privat");
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2023-03", tage: 10 }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2023-04", tage: 10 }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2023, monate: [3] }, TODAY);
+    const euer = await annual.euerYear(2023);
+    expect(euer.tagespauschaleAusschluss).toEqual({ betrag: 6_000, monate: [3] });
+    expect(euer.figures.arbeitszimmer).toBe(43_840);
+    expect(euer.jahrespauschale).toBe(10_500);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2023))!;
+    expect(a.e6003101).toBe(39_340);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 333,40\u00a0€, die Zeile E6003101 ohne Jahrespauschale 393,40\u00a0€. " +
+        "Darin steckt die verbleibende Tagespauschale von 60,00\u00a0€: Für 2023 führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab.",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2023, "2023-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen (ohne Jahrespauschale): 393,40 €");
   });
 });

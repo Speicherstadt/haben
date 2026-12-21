@@ -70,7 +70,13 @@ describe.skipIf(!testDatabaseUrl)("Sphäre beim Buchen von Belegen (Postgres, #3
       const api = await import("../api/documents.ts");
       const mcp = await import("../mcp/belege.ts");
       const anfrage = { actor, tokenName: "Test", tokenId: "test", scopes: [], params: { id }, query: {}, body: null };
-      const rest = await api.getDocumentHandler({ ...anfrage, baseUrl: "http://localhost:3000", today: "2026-10-05", finalizeSource: null });
+      const rest = await api.getDocumentHandler({
+        ...anfrage,
+        baseUrl: "http://localhost:3000",
+        today: "2026-10-05",
+        finalizeSource: null,
+        finalizeUnpaid: false,
+      });
       return [(rest.body as { issues: string[] }).issues, (await mcp.beleg({ id }, (pfad) => pfad, "2026-10-05")).offenePunkte];
     };
     const hinweis = expect.stringContaining("Position 1 ohne Sphäre");

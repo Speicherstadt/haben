@@ -6,8 +6,10 @@ import {
   type AufstellungBelegQuelle,
   type AufstellungPauschale,
   type AufstellungZeile,
+  type Cents,
 } from "@haben/core";
 import { buildArbeitszimmerAufstellungPdf } from "@haben/dokumente";
+import { euerFigurenFuerXml } from "@haben/elster";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { pauschaleImJahr } from "./arbeitszimmer-aufstellung-abfragen.ts";
@@ -27,7 +29,8 @@ import type { EuerYear } from "./typen.ts";
  * aus den gebuchten Vorsteuerzeilen derselben Buchungen (Blocker 3). Die Fläche steht an der Entnahme (`allocation`), je Beleg
  * eine; die Bezeichnung je Zeile kommt aus der Positionsbeschreibung der Gruppe, sonst Dauerbeleg, sonst Lieferant, sonst
  * fester Ersatztext (#3519). Nachgerechnet wird nichts: Die Zeilen sind die gebuchten Beträge, die Pauschale ist die
- * gebuchte, und der Abgleich gegen `figures.arbeitszimmer` steht als Hinweis auf dem Blatt, wenn er nicht aufgeht.
+ * gebuchte, und der Abgleich gegen die Zeile E6003101 der Anlage EÜR (`euerFigurenFuerXml`) steht als Hinweis auf dem
+ * Blatt, wenn er nicht aufgeht.
  */
 
 /** Eine Zeile als „Referenz vom Datum über Betrag“, wie die Hinweise sie nennen; ohne Datum steht es dabei */
@@ -90,15 +93,28 @@ function ohnePositionHinweis(
 }
 
 /**
+ * Der Betrag, den die Anlage EÜR in E6003101 führt: ab 2024 `figures.arbeitszimmer`, für 2023 samt der verbleibenden
+ * Tagespauschale, weil es dafür noch kein eigenes Feld gab (`euerFigurenFuerXml`).
+ */
+function e6003101Figur(euer: EuerYear): Cents {
+  return euerFigurenFuerXml(euer.figures, euer.tagespauschaleAusschluss.betrag, euer.year).arbeitszimmer ?? 0;
+}
+
+/**
  * Hinweis, wenn die Zeilen des Blattes und die Anlage EÜR auseinanderliegen. Beide kommen aus demselben EÜR-Lauf; eine
  * Differenz der Zeilen ist ein Rundungsbetrag aus einer Ratenzahlung über die Jahresgrenze: Das Blatt teilt die Raten
- * dieses Jahres kumulativ (`bisher`), die EÜR rechnet über alle Raten des Belegs fort. Weicht nur die Jahrespauschale ab,
- * nennt der Hinweis sie — der Rundungssatz gilt allein der Kostensumme, sonst stünden dort zwei gleiche Zahlen.
+ * dieses Jahres kumulativ (`bisher`), die EÜR rechnet über alle Raten des Belegs fort. Für 2023 faltet die Anlage EÜR die
+ * verbleibende Tagespauschale in E6003101; der Hinweis nennt sie (die Differenz zur rohen Figur), statt sie als Rundung
+ * auszugeben. Weicht nur die Jahrespauschale ab, nennt der Hinweis sie — der Rundungssatz gilt allein der Kostensumme,
+ * sonst stünden dort zwei gleiche Zahlen.
  */
 function abgleichHinweis(euer: EuerYear, kosten: readonly AufstellungZeile[], pauschale: AufstellungPauschale | null): string | null {
   const kostenSumme = kosten.reduce((summe, z) => summe + z.betrieblich, 0);
-  // figures.arbeitszimmer trägt die Belege UND die Jahrespauschale (annual.ts); erst ohne die Pauschale ist es der Vergleich
-  const erwartet = (euer.figures.arbeitszimmer ?? 0) - euer.jahrespauschale;
+  // Die Zeile E6003101 trägt die Belege UND die Jahrespauschale (annual.ts); erst ohne die Pauschale ist sie der Vergleich
+  const e6003101 = e6003101Figur(euer);
+  const erwartet = e6003101 - euer.jahrespauschale;
+  // Für 2023 faltet `euerFigurenFuerXml` die verbleibende Tagespauschale in E6003101; die Differenz zur rohen Figur ist sie
+  const tagesRest = e6003101 - (euer.figures.arbeitszimmer ?? 0);
   const pauschaleBetrag = pauschale?.betrag ?? 0;
   const kostenWeichenAb = kostenSumme !== erwartet;
   if (!kostenWeichenAb && pauschaleBetrag === euer.jahrespauschale) return null;
@@ -106,11 +122,17 @@ function abgleichHinweis(euer: EuerYear, kosten: readonly AufstellungZeile[], pa
   const teile = [
     `Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben ${text(kostenSumme)}, die Zeile E6003101 ohne Jahrespauschale ${text(erwartet)}.`,
   ];
-  if (kostenWeichenAb)
-    teile.push(
-      "Die Differenz ist ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort.",
-      "Beide Werte stammen aus demselben EÜR-Lauf.",
-    );
+  if (kostenWeichenAb) {
+    if (tagesRest > 0)
+      teile.push(
+        `Darin steckt die verbleibende Tagespauschale von ${text(tagesRest)}: Für ${euer.year} führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab.`,
+      );
+    if (kostenSumme !== erwartet - tagesRest)
+      teile.push(
+        `${tagesRest > 0 ? "Der Rest ist" : "Die Differenz ist"} ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort.`,
+        "Beide Werte stammen aus demselben EÜR-Lauf.",
+      );
+  }
   if (pauschaleBetrag !== euer.jahrespauschale)
     teile.push(`Die Jahrespauschale dieses Blattes beträgt ${text(pauschaleBetrag)}, die Anlage EÜR rechnet mit ${text(euer.jahrespauschale)}.`);
   return teile.join(" ");
@@ -157,6 +179,8 @@ export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db
     pauschale,
     vorsteuerAbziehbar,
     geschaeftsraummiete: (euer.figures.miete ?? 0) !== 0,
+    euerArbeitszimmer: e6003101Figur(euer),
+    euerJahrespauschale: euer.jahrespauschale,
   });
   const quellenVon = new Map(quellen.map((quelle) => [quelle.id, quelle]));
   const ersteDaten = ersteDatenJeBeleg(kosten, ohneZahlung);
