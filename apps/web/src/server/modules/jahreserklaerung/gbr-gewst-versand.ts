@@ -46,7 +46,8 @@ async function datenFuerVersand(year: number, today: string, angaben: Versand) {
   const fehler = [
     ...yearIssues(year, today),
     ...companyDataIssues(firma, missingAnnualFields(firma)),
-    ...euerIssues(euer, { vermerkt: Boolean(vermerk) || blatt.sonderergebnis !== 0 }),
+    // § 25 Abs. 1 Nr. 6 GewStDV: Ein festgestellter Gewerbeverlust löst auch ohne laufende Einnahmen die Erklärungspflicht aus.
+    ...euerIssues(euer, { vermerkt: Boolean(vermerk), gewstMitWerten: blatt.sonderergebnis !== 0 || blatt.verlustVorjahr > 0 }),
   ].filter((i) => i.tone === "fehler");
   if (fehler.length) throw new UserError(fehler.map((i) => i.text).join(" "));
   if (angaben.stand !== gewstStand(year, firma, blatt))
@@ -86,6 +87,9 @@ export function submitGbrGewst(actor: string, year: number, client: ElsterClient
         const pruefung = await client.validate(xml);
         await protokolliereErklaerung(actor, "gewst", year, "validate", pruefung, xml, daten);
         if (!pruefung.ok) throw new UserError(`Prüfung fehlgeschlagen. ${pruefung.message}`);
+        // Die Sperre verhindert eine zweite Abgabe, aber keine Buchung während der Prüfung.
+        // Vor der Signatur den Stand erneut abgleichen und nur das bereits geprüfte XML weitergeben.
+        await datenFuerVersand(year, options.today, angaben);
       }
       return { xml, daten };
     },

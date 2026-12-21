@@ -206,4 +206,43 @@ describe.skipIf(!testDatabaseUrl)("GewSt 1 A der GbR über ELSTER (Postgres)", (
     await expect(steuer.submitGbrGewst(actor, 2025, c, neu)).rejects.toThrow("gewerbliche GbR");
     expect(c.send).not.toHaveBeenCalled();
   });
+
+  it("sperrt den Versand bei abweichendem Gewinn im Vermerk der Anlage EÜR", async () => {
+    await firma();
+    // In Haben 58.500 € ohne Sonderbetrieb, im Übermittlungsprotokoll dagegen 58.700 €.
+    await steuer.vermerkeJahresabgabe(actor, "euer", 2025, { ...merker, amount: 5_870_000, abweichungBestaetigt: true }, today);
+    const c = client();
+    await expect(steuer.submitGbrGewst(actor, 2025, c, await optionen())).rejects.toThrow("vermerkte Gewinn");
+    expect(c.validate).not.toHaveBeenCalled();
+    expect(c.send).not.toHaveBeenCalled();
+  });
+
+  it("bricht vor der Signatur ab, wenn sich während der Prüfung das Werteblatt ändert", async () => {
+    await firma();
+    const c = client();
+    c.validate.mockImplementationOnce(async (xml) => {
+      await steuer.saveGbrGewerbesteuerAngaben(actor, 2025, { ...werte, verlustvortrag: 80_000 });
+      return new EricGeprueftClient().validate(xml);
+    });
+    await expect(steuer.submitGbrGewst(actor, 2025, c, await optionen())).rejects.toThrow("geändert");
+    expect(c.send).not.toHaveBeenCalled();
+  });
+
+  it("prüft die verpflichtende Erklärung mit festgestelltem Vorjahresverlust auch in einem Jahr ohne Einnahmen und Ausgaben", async () => {
+    await firma();
+    await steuer.saveGbrGewerbesteuerAngaben(actor, 2024, { ...werte, verlustvortrag: 80_000 });
+    expect(await steuer.gbrGewstPflicht(2024)).toBe(true);
+    const c = client();
+    const opts = await optionen();
+    const stand = (await steuer.gbrGewstAnsicht(2024, 0))!.stand!;
+    await steuer.submitGbrGewst(actor, 2024, c, { ...opts, kind: "validate", angaben: { ...opts.angaben, stand } });
+    expect(c.validate.mock.calls[0]![0]).toContain("<E4001703>0</E4001703>");
+    expect(c.validate.mock.calls[0]![0]).toContain("<E4014801>800</E4014801>");
+    await steuer.saveGbrGewerbesteuerAngaben(actor, 2024, { ...werte, verlustvortrag: 0 });
+    const leer = (await steuer.gbrGewstAnsicht(2024, 0))!.stand!;
+    await expect(steuer.submitGbrGewst(actor, 2024, c, { ...opts, kind: "validate", angaben: { ...opts.angaben, stand: leer } })).rejects.toThrow(
+      "Keine Betriebseinnahmen",
+    );
+    expect(c.validate).toHaveBeenCalledOnce();
+  });
 });

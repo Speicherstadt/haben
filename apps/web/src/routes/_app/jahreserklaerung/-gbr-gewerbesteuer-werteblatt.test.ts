@@ -6,6 +6,7 @@ import { Werteblatt } from "./-gbr-gewerbesteuer.tsx";
 
 vi.mock("../../../server/functions/gbr.ts", () => ({ saveGbrGewerbesteuerFn: vi.fn(), getGbrGewstCsv: vi.fn() }));
 vi.mock("../../../server/functions/annual.ts", () => ({ fileAnnualElsewhere: vi.fn() }));
+vi.mock("../../../server/functions/eric.ts", () => ({ getElsterAuftrag: vi.fn() }));
 
 /* Werteblatt der Gewerbesteuer der GbR (#2542): Das Sonderergebnis der Gesellschafter steht als eigene Zeile, wenn es eines gibt */
 

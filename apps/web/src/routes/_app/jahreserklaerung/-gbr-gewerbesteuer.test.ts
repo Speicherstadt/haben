@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../server/functions/gbr.ts", () => ({ saveGbrGewerbesteuerFn: vi.fn(), getGbrGewstCsv: vi.fn() }));
 vi.mock("../../../server/functions/annual.ts", () => ({ fileAnnualElsewhere: vi.fn() }));
+vi.mock("../../../server/functions/eric.ts", () => ({ getElsterAuftrag: vi.fn() }));
 
 import { erklaerungText, gewstFehler, gewstSpalte, kuerzungenHinweis } from "./-gbr-gewerbesteuer.tsx";
 

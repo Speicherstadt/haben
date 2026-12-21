@@ -28,7 +28,7 @@ Für die [Hinzurechnung nach § 8 Nr. 1 GewStG](https://www.gesetze-im-internet.
 | Miete und Leasing für Geräte, Ausstattung und Fahrzeuge | 20 % |
 | Software und Lizenzen | 25 % |
 
-Zinsen, Miete und Lizenzen, die du als [Sondervergütung](gbr-sonderbetrieb.md) erfasst hast, zählen wieder zum Gewinn ([§ 15 Abs. 1 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__15.html)). Haben zieht sie in der jeweiligen Gruppe höchstens bis auf null ab. Das Werteblatt zeigt den abgezogenen Betrag. Eine mögliche Ermäßigung für das Leasing von Elektrofahrzeugen und Fahrrädern musst du selbst prüfen.
+Zinsen, Miete und Lizenzen, die du als [Sondervergütung](gbr-sonderbetrieb.md) erfasst hast, zählen wieder zum Gewinn ([§ 15 Abs. 1 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__15.html)). Haben zieht sie in der jeweiligen Gruppe höchstens bis auf null ab. Das Werteblatt zeigt den abgezogenen Betrag. Prüfe bei Miete, Pacht oder Leasing von Elektrofahrzeugen, Hybridfahrzeugen und Fahrrädern, ob die halbe Hinzurechnung nach [§ 8 Nr. 1 Buchstabe d Satz 2 GewStG](https://www.gesetze-im-internet.de/gewstg/__8.html) gilt.
 
 Abziehbare [Zinsen auf betriebliche Steuerschulden](https://usth.bundesfinanzministerium.de/gewsth/2024/B-Anhaenge/Anhang-01/I/anhang-1-I.html) zählen ebenfalls zu den Zinsen. Bei einer Zahlung auf Ziel gilt der Anteil, der im Jahr in der EÜR steht.
 
@@ -36,7 +36,7 @@ Kreditprovisionen und Verwaltungskostenbeiträge eines Darlehens (SKR03 2141, SK
 
 Vom Ergebnis nach Kürzungen zieht Haben den Gewerbeverlust ab ([§ 10a GewStG](https://www.gesetze-im-internet.de/gewstg/__10a.html)), bis 1 Mio. € voll, darüber zu 60 %. Dann rundet Haben auf volle 100 € ab und zieht den Freibetrag von 24.500 € für Personengesellschaften ab ([§ 11 Abs. 1 Satz 3 Nr. 1 GewStG](https://www.gesetze-im-internet.de/gewstg/__11.html)). Steuermessbetrag 3,5 %, darauf der Hebesatz.
 
-Die Gewerbesteuererklärung ist abzugeben, wenn der Gewerbeertrag 24.500 € übersteigt ([§ 25 Abs. 1 Nr. 1 GewStDV](https://www.gesetze-im-internet.de/gewstdv_1955/__25.html)) oder wenn zum Schluss des Vorjahres ein Gewerbeverlust festgestellt ist (Nr. 6), sonst nur, wenn das Finanzamt sie verlangt (Nr. 7). Haben misst den Gewerbeertrag dafür nach § 7 GewStG, also vor Gewerbeverlust und Freibetrag, und nennt ihn im Satz unter der Tabelle. Für einen Verlust gibst du die Erklärung ab, damit das Finanzamt ihn feststellt (§ 10a Satz 6 GewStG).
+Die Gewerbesteuererklärung ist abzugeben, wenn der Gewerbeertrag 24.500 € übersteigt ([§ 25 Abs. 1 Nr. 1 GewStDV](https://www.gesetze-im-internet.de/gewstdv_1955/__25.html)) oder wenn zum Schluss des Vorjahres ein Gewerbeverlust festgestellt ist (Nr. 6). Bei einem festgestellten Verlustvortrag gilt das auch in einem Jahr ohne Einnahmen und Ausgaben. Sonst gibst du die Erklärung nur auf Aufforderung des Finanzamts ab (Nr. 7). Haben misst den Gewerbeertrag dafür nach § 7 GewStG, also vor Gewerbeverlust und Freibetrag, und nennt ihn im Satz unter der Tabelle. Für einen Verlust gibst du die Erklärung ab, damit das Finanzamt ihn feststellt (§ 10a Satz 6 GewStG).
 
 ## Anteile der Gesellschafter
 
@@ -54,7 +54,7 @@ Speichere die Angaben zum abgelaufenen Kalenderjahr. Ein Jahresabschluss ist daf
 
 Für 2024 und 2025 kannst du den Hauptvordruck **GewSt 1 A** über [ERiC](elster-abgabe.md) übermitteln ([§ 14a GewStG](https://www.gesetze-im-internet.de/gewstg/__14a.html)). Das geht bei einer einzigen, unveränderten Betriebsstätte an der Firmenanschrift, ohne weitere Anlagen oder Beteiligungen an anderen Personengesellschaften. Eine Kürzung in Zeile 87 ist nur 2025 möglich und nur, wenn der gesamte Betrag auf die als Betriebsausgabe erfasste Grundsteuer entfällt. In anderen Fällen, etwa bei einer [Anlage EMU](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_gewst_ufa_20_2025) für die Verlustverrechnung, nutze Mein ELSTER.
 
-Prüfe vor dem Versand die Hinzurechnungen in den Zeilen 50 bis 57. Die EÜR in Haben trennt begünstigtes Leasing von Elektrofahrzeugen und Fahrrädern nicht vom übrigen Leasing. Auch Renten, dauernde Lasten und Gewinnanteile stiller Gesellschafter fehlen im Werteblatt. Wenn du solche Beträge angeben musst, nutze Mein ELSTER.
+Prüfe vor dem Versand die Hinzurechnungen in den Zeilen 50 bis 57. Begünstigte Miete, Pacht oder Leasingraten für Elektrofahrzeuge, Hybridfahrzeuge und Fahrräder gehören in Zeile 54. Die EÜR in Haben trennt sie nicht von den übrigen Beträgen der Zeile 53. Auch Renten, dauernde Lasten und Gewinnanteile stiller Gesellschafter fehlen im Werteblatt. Wenn du solche Beträge angeben musst, nutze Mein ELSTER.
 
 1. Wähle **GbR** oder **Eingetragene GbR (eGbR)**. Bei Aufwendungen für Rechte gib den Anteil für beschränkt Steuerpflichtige an, gegebenenfalls 0. Bestätige, dass die Voraussetzungen zutreffen.
 2. Vergleiche den Gewinn einschließlich Sonderbetrieb, die Ausgaben je Gruppe und den Verlustvortrag mit deinen Unterlagen. Haben übermittelt die vollen Aufwendungen nach Abzug der Sondervergütungen. Bei Centbeträgen rundet Haben den Gewinn ab, die Grundsteuer und den Verlustvortrag auf.
@@ -64,7 +64,7 @@ Nach der Übermittlung findest du das Transferticket im Verlauf und den [Nachwei
 
 ### Außerhalb abgegeben
 
-Unter **Schon anders abgegeben?** kannst du die Abgabe mit Tag und Transferticket vermerken. Das sperrt den Versand aus Haben für dieses Jahr.
+Unter **Schon anders abgegeben?** kannst du [die Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken). Gib den Tag, das Transferticket und eine Begründung mit mindestens zehn Zeichen an. Das sperrt den Versand aus Haben für dieses Jahr.
 
 **Gewerbesteuer als CSV herunterladen** liefert die aktuellen Werte. Das Jahresarchiv enthält unter `steuer/gewerbesteuer.csv` nach Übermittlung oder Vermerk den damaligen Stand. Ändert sich das Werteblatt danach, weist Haben auf die Abweichung hin. Ein später eingetragener Bescheid ändert allein die Anteile für die Feststellung.
 
@@ -73,7 +73,7 @@ Unter **Schon anders abgegeben?** kannst du die Abgabe mit Tag und Transferticke
 Nicht mitgerechnet:
 
 - Zahlungen der GbR an Gesellschafter, die du nicht als Sondervergütung erfasst hast: Die Konten für Gesellschafter lassen sich in der GbR nicht bebuchen, solche Zahlungen stehen auf denselben Konten wie an Fremde, und Haben rechnet sie hinzu. Erfasse sie als Sondervergütung, wenn sie eine sind.
-- Eine Sondervergütung für ein geleastes Elektrofahrzeug oder Fahrrad nimmt Haben aus der Gruppe „beweglich“, nicht aus der Hälfte nach § 8 Nr. 1 Buchstabe d Satz 2.
+- Eine Sondervergütung für die Überlassung eines Elektrofahrzeugs, Hybridfahrzeugs oder Fahrrads zieht Haben aus der Gruppe „beweglich“ ab. Eine mögliche Ermäßigung berücksichtigt es dabei nicht.
 - Andere Sonderbetriebsausgaben als Zinsen, etwa Miete oder Leasing im Sonderbetrieb, rechnet Haben nicht hinzu.
 - Die Zurechnung des Gewerbeverlusts an die Gesellschafter nach dem Gewinnverteilungsschlüssel (§ 10a Satz 4 und 5 GewStG). Haben trägt den Verlust für die GbR insgesamt vor, auch wenn ein Gesellschafter ausscheidet; übernimm dann den Betrag aus dem Bescheid.
 - Zerlegung auf mehrere Gemeinden, Renten, dauernde Lasten und Anteile stiller Gesellschafter.

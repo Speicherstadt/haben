@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
+import { EricHinweis } from "../../../components/EricHinweis.tsx";
 import { Select } from "../../../components/Select.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { VermerkAbschnitt } from "../../../components/jahreserklaerung/AbgabeVermerken.tsx";
@@ -51,7 +52,7 @@ function Senden({ data, stand, steuer }: { data: Data; stand: string; steuer: No
   const submit = useServerFn(submitGbrGewstReturn);
   const abwarten = useElsterAuftrag();
   const { busy, notice, setNotice, run } = useAction();
-  const { check, zusatzfelder, form, bestaetigt, anteil } = useVersandfelder(steuer, busy);
+  const { check, zusatzfelder, form, bestaetigt, anteil } = useVersandfelder(steuer, busy, () => setNotice(null));
   const titel = "Gewerbesteuererklärung übermitteln";
   return (
     <ElsterSubmit
@@ -61,7 +62,12 @@ function Senden({ data, stand, steuer }: { data: Data; stand: string; steuer: No
       busy={busy}
       notice={notice}
       pruefen={check}
-      zusatzfelder={zusatzfelder}
+      zusatzfelder={
+        <>
+          {data.mode === "simuliert" && <EricHinweis />}
+          {zusatzfelder}
+        </>
+      }
       bestaetigung={{
         titel: `Gewerbesteuererklärung ${data.year} verbindlich senden?`,
         text: "Die Erklärung geht verbindlich an das Finanzamt.",
@@ -73,7 +79,7 @@ function Senden({ data, stand, steuer }: { data: Data; stand: string; steuer: No
           { label: "Berechnete Gewerbesteuer", value: formatEuro(steuer.gewst) },
         ],
       }}
-      footer="Vor dem Senden prüft ERiC die Erklärung. „Nur prüfen“ sendet nichts. Bei mehreren Betriebsstätten oder weiteren Anlagen wie der Anlage EMU nutze Mein ELSTER."
+      footer="Vor dem Senden prüft ERiC die Erklärung. „Nur prüfen“ sendet nichts. Wenn die Voraussetzungen fehlen oder du weitere Anlagen wie die Anlage EMU brauchst, nutze Mein ELSTER."
       onSubmit={(kind, pin) =>
         run(async () => {
           if (!bestaetigt || (form !== "gbr" && form !== "egbr")) return;
@@ -93,7 +99,14 @@ function Senden({ data, stand, steuer }: { data: Data; stand: string; steuer: No
               },
             }),
           );
-          setNotice(elsterNotice(kind, result, "Gewerbesteuererklärung übermittelt."));
+          if (data.mode === "simuliert" && result.ok && kind !== "send") {
+            setNotice({
+              tone: "info",
+              text: kind === "validate" ? "Prüfung simuliert. ERiC ist nicht eingerichtet." : "Testübermittlung simuliert. Es wurde nichts gesendet.",
+            });
+          } else {
+            setNotice(elsterNotice(kind, result, "Gewerbesteuererklärung übermittelt."));
+          }
           await router.invalidate();
         })
       }
@@ -101,7 +114,7 @@ function Senden({ data, stand, steuer }: { data: Data; stand: string; steuer: No
   );
 }
 
-function useVersandfelder(steuer: NonNullable<Daten["steuer"]>, busy: boolean) {
+function useVersandfelder(steuer: NonNullable<Daten["steuer"]>, busy: boolean, meldungLoeschen: () => void) {
   const [form, setForm] = useState("");
   const [bestaetigt, setBestaetigt] = useState(false);
   const [rechte, setRechte] = useState("");
@@ -123,7 +136,10 @@ function useVersandfelder(steuer: NonNullable<Daten["steuer"]>, busy: boolean) {
           <Select
             {...control}
             value={form || null}
-            onChange={setForm}
+            onChange={(v) => {
+              setForm(v);
+              meldungLoeschen();
+            }}
             disabled={busy}
             placeholder="Rechtsform wählen"
             options={[
@@ -139,22 +155,36 @@ function useVersandfelder(steuer: NonNullable<Daten["steuer"]>, busy: boolean) {
           hint={`An beschränkt Steuerpflichtige, enthalten in ${formatEuro(gesamt)}. Falls keine, 0 eintragen.`}
           error={error("rechte")}
         >
-          {(control) => <input {...control} inputMode="decimal" value={rechte} disabled={busy} onChange={(e) => setRechte(e.target.value)} />}
+          {(control) => (
+            <input
+              {...control}
+              inputMode="decimal"
+              value={rechte}
+              disabled={busy}
+              onChange={(e) => {
+                setRechte(e.target.value);
+                meldungLoeschen();
+              }}
+            />
+          )}
         </Field>
       )}
       <label className="checkbox">
         <input
           type="checkbox"
           checked={bestaetigt}
-          onChange={(e) => setBestaetigt(e.target.checked)}
+          onChange={(e) => {
+            setBestaetigt(e.target.checked);
+            meldungLoeschen();
+          }}
           disabled={busy}
           aria-invalid={error("bestaetigung") ? true : undefined}
           aria-describedby={error("bestaetigung") ? "gewst-bestaetigen" : undefined}
         />
         <span>
           Wir haben eine einzige, unveränderte Betriebsstätte an der Firmenanschrift. Wir sind an keiner anderen Personengesellschaft beteiligt und brauchen nur
-          den Hauptvordruck GewSt 1 A. Die Hinzurechnungen sind vollständig. Wir haben kein begünstigtes Leasing, keine Renten, dauernden Lasten oder
-          Gewinnanteile stiller Gesellschafter anzusetzen.
+          den Hauptvordruck GewSt 1 A. Die Hinzurechnungen sind vollständig. Wir haben keine Renten, dauernden Lasten oder Gewinnanteile stiller Gesellschafter
+          anzusetzen. Zeile 54 für begünstigte Miete, Pacht oder Leasing von Elektrofahrzeugen, Hybridfahrzeugen und Fahrrädern bleibt leer.
           {steuer.kuerzungen > 0 && ` Die Kürzung von ${formatEuro(steuer.kuerzungen)} besteht ausschließlich aus als Betriebsausgabe erfasster Grundsteuer.`}
         </span>
       </label>
