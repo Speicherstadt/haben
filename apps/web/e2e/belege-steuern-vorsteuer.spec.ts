@@ -870,9 +870,12 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await waehleKategorie(page.getByLabel("Kategorie"), "software");
   await nettoEintragen(page, "300,00");
   await weitereAngabenOeffnen(page);
-  // Zwei ganze Monatsabschnitte: Die Teilleistungen enden in verschiedenen Monaten
-  await page.getByLabel("Leistung von").fill(day(-80));
-  await page.getByLabel("Leistung bis").fill(zweiMonateAb(day(-80)));
+  // Zwei ganze Monatsabschnitte: Die Teilleistungen enden in verschiedenen Monaten. Ab dem 2. eines Monats endeten beide im
+  // selben, sobald unten ein Tag fehlt (02.10. bis 30.11.), und das Häkchen verschwände zu Recht; dann ab dem 1.
+  const beginn = day(-80).endsWith("-02") ? day(-81) : day(-80);
+  const ende = zweiMonateAb(beginn);
+  await page.getByLabel("Leistung von").fill(beginn);
+  await page.getByLabel("Leistung bis").fill(ende);
   const haekchen = page.getByRole("checkbox", { name: /^Teilleistungen je Monat/ });
   // Ohne § 13b, beim Drittland und mit einem Zeitraum in nur einem Monat ändert es nichts und fehlt
   await expect(haekchen).toHaveCount(0);
@@ -885,12 +888,11 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await umsatzsteuerWaehlen(page, "eu");
   await page.getByLabel("Leistung von").fill(day(-20));
   await expect(haekchen).toHaveCount(0);
-  await page.getByLabel("Leistung von").fill(day(-80));
+  await page.getByLabel("Leistung von").fill(beginn);
   await haekchen.check();
   await expect(page.locator("details:has(> summary > #steuer-und-waehrung) > summary")).toContainText("je Monat");
 
   // Ein Tag zu früh: Der Fehler steht unter der Beschriftung über dem Hinweis und wird zuerst vorgelesen, sobald der Fokus auf dem Kästchen liegt (#3158)
-  const ende = zweiMonateAb(day(-80));
   await page.getByLabel("Leistung bis").fill(new Date(Date.parse(ende) - 86_400_000).toISOString().slice(0, 10));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(haekchen).toBeFocused();
