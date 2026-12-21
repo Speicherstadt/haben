@@ -235,7 +235,8 @@ function altbestandZeilen(
 ): Splitzeile[] {
   if (amounts.length === 0) return [];
   // Bei 100 % Privatanteil bucht das Journal nichts aufs Arbeitszimmerkonto: keine Aufwandszeile, keine Entnahme.
-  // Unter 100 % bleibt die Zeile stehen, auch wenn ihr betrieblicher Rest auf 0 Cent rundet — die Entnahme bucht das Journal.
+  // Unter 100 % bleibt die Zeile hier stehen, auch wenn der betriebliche Rest auf 0 Cent rundet (die Entnahme bucht das
+  // Journal); ins Blatt kommt der Beleg dann nicht, weil seine Journalzeile auf dem Arbeitszimmerkonto fehlt (docs/pauschalen.md).
   if (doc.privateShare === 100) return [];
   const betrieblich = positionenAusBeleg({ category: doc.category, ownAccountId: doc.ownAccountId, privateShare: 0, fremd: false }, amounts);
   const kennung = (platz: number, entnahme = false) => `altbestand:${doc.id}:${entnahme ? "privat" : "betrieblich"}:${platz}`;

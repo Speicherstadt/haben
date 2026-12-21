@@ -108,7 +108,7 @@ Auch der Privatanteil steht in diesen Hinweiszeilen mit 0,00 €; die Summe priv
 
 Ein Beleg aus dem Altbestand (vor [#1975](https://github.com/Speicherstadt/haben/issues/1975) gebucht, ohne gespeicherte Positionen) zählt mit Kategorie, Privatanteil und Beträgen des Belegs; das Blatt nimmt dieselben Werte wie das Journal. Eine eigenständige Position `privatentnahme` ohne Verweis auf eine Arbeitszimmer-Position (etwa eine privat gekaufte Sache auf demselben Beleg) steht nicht unter „Privat brutto“: Sie gehört zu keiner Aufwandszeile des Arbeitszimmers und bucht nur auf SKR03 1800, SKR04 2100.
 
-Ein Altbestandsbeleg mit 100 % Privatanteil erscheint nicht auf dem Blatt: Das Journal bucht ihn ganz auf SKR03 1800, SKR04 2100 und nichts auf dem Arbeitszimmerkonto.
+Ein Altbestandsbeleg mit 100 % Privatanteil erscheint nicht auf dem Blatt: Das Journal bucht ihn ganz auf SKR03 1800, SKR04 2100 und nichts auf das Arbeitszimmerkonto. Ebenso erscheint er nicht, wenn sein betrieblicher Anteil auf 0 Cent rundet (etwa 1 Cent netto zu 0 % bei 50 % Privatanteil): Das Journal bucht dann nur die Entnahme auf 1800/2100, das Blatt führt seine Zeilen aber nach dem Arbeitszimmerkonto und hat für ihn keine.
 
 ## Fahrten mit dem Privatfahrzeug
 

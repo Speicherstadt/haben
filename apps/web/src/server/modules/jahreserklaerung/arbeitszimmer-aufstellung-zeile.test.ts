@@ -821,18 +821,24 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.belege).toHaveLength(1);
   });
 
-  it("behält einen Altbestandsbeleg unter 100 % Privatanteil, auch wenn der betriebliche Rest auf 0 Cent rundet", async () => {
-    // 1 Cent netto zu 0 % bei 50 % Privatanteil: Das Journal bucht 1 Cent Entnahme auf 1800 und keinen Aufwand. Die
-    // Grenze in belege() hängt am vollen Privatanteil; an `betrieblich === 0` gebunden fehlte der Beleg samt Entnahme dort.
+  it("hält einen Altbestandsbeleg unter 100 % Privatanteil in belege(), führt ihn im Blatt aber nicht ohne Aufwandszeile", async () => {
+    // 1 Cent netto zu 0 % bei 50 % Privatanteil: Das Journal bucht 1 Cent Entnahme auf 1800 und keinen Aufwand; belege()
+    // trägt die Gruppe mit privat 1, weil die Grenze an privateShare === 100 hängt. Das Blatt führt den Beleg nicht, weil
+    // ihm die Arbeitszimmer-Journalzeile fehlt — dieselbe Grenze wie bei 100 % (docs/pauschalen.md).
     const id = await beleg("2025-02-10", [betrieblich(0, 1, null, "Miete AZ")], null, {}, async (docId) => {
       await sql`delete from document_splits where document_id = ${docId}`;
       await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 50 where id = ${docId}`;
     });
     expect(await journalZeilen(id)).toEqual({ privat: 1, aufwand: 0, vorsteuer: 0 });
+    const aufwand = await sql`
+      select 1 from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${id} and l.account = '4288'`;
+    expect(aufwand).toHaveLength(0);
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { schema } = await import("../../db/index.ts");
     const eintrag = (await belegeModul.belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belegeModul.belege>[1])).get(id);
     expect(eintrag?.gruppen).toEqual([expect.objectContaining({ satz: 0, netto: 0, steuer: 0, privat: 1 })]);
+    expect(await aufstellung.arbeitszimmerAufstellungJahr(2025)).toBeNull();
   });
 
   it("zählt eine eigenständige Privatentnahme ohne Verweis nicht als Privatanteil des Arbeitszimmers", async () => {
