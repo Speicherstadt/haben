@@ -432,6 +432,20 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
   }, 30_000);
 
+  it("nennt im Belegverzeichnis bei einer reinen Abwasserabrechnung „Gutschrift Abwasser“ (#3590, #3616, #3668)", async () => {
+    await firma("SKR03");
+    // Einziger Posten Abwasser zu 0 %: Aufwand 100,00 €, Vorauszahlung 120,00 €, Gutschrift 20,00 €.
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" }], -2_000, 12_000, "Abwasser");
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Gutschrift Abwasser", netto: -2_000 });
+    expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Gutschrift Abwasser");
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Abwasser");
+    expect(blatt).not.toContain("Frischwasser");
+  }, 30_000);
+
   it("nennt die Nachzahlung einer Wasser-Abrechnung nach ihrer Kostenart: „Nachzahlung Frischwasser“/„Nachzahlung Abwasser“ (#3616)", async () => {
     await firma("SKR03");
     // Frischwasser 7 % (200,00 € brutto) und Abwasser 0 % (100,00 € brutto), Zahlungen 157,00 € → Nachzahlung 157,00 €
