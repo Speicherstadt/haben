@@ -142,7 +142,7 @@ export async function kuenftigeFreigaben(von: string, bis: string, heute: string
       const wartet =
         (await parkart(tx, id)) === "13b"
           ? (await ausstehend13b(tx, doc, null, gesperrt, bezahltAmGetrennt(doc))).some((o) => imZeitraum(o.tag))
-          : await vorsteuerAusstehend(tx, doc, null, gesperrt).then(
+          : await vorsteuerAusstehend(tx, doc, null, gesperrt, bezahltAmGetrennt(doc)).then(
               (offen) => offen !== null && imZeitraum(offen.tag) && offen.anteile.some((a) => a.tax !== 0),
             );
       if (wartet) anzahl += 1;
@@ -175,7 +175,7 @@ export async function wartendeVorsteuer(tx: Tx, ab: string): Promise<string[]> {
     if ((await parkart(tx, id)) === "13b") {
       wartet = (await ausstehend13b(tx, doc, null, gesperrt, bezahltAmGetrennt(doc))).some((o) => o.tag >= ab && o.teil.abziehbar !== 0);
     } else {
-      const offen = await vorsteuerAusstehend(tx, doc, null, gesperrt);
+      const offen = await vorsteuerAusstehend(tx, doc, null, gesperrt, bezahltAmGetrennt(doc));
       wartet = offen !== null && offen.tag >= ab && offen.anteile.some((a) => a.tax !== 0);
     }
     if (wartet) belege.push(`${doc.supplierName || "Beleg"} · ${doc.invoiceNumber || doc.filename}`);

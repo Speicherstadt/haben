@@ -9,9 +9,9 @@ import type { Document } from "./documents.ts";
  * Erwerb), bucht Haben den Beleg zu diesem Tag gegen Verbindlichkeiten wie einen über die Bank bezahlten; die Zahlung
  * folgt zum Belegdatum: Verbindlichkeiten an Kasse bzw. Privateinlage. So bleiben Kassenbuch und Abfluss in der EÜR
  * (§ 11 Abs. 2 EStG) beim Tag der Zahlung. Bei „Privat bezahlt“ kann dieser Tag als „Bezahlt am“ auch nach dem Belegdatum
- * liegen (#3625): Der Beleg steht am Belegdatum gegen Verbindlichkeiten, die Zahlung an ihrem Tag, die Vorsteuer zählt
- * im Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG). Herkunft
- * „belegzahlung“, Quelle ist der Beleg, wie „freigabe“ (#693).
+ * liegen (#3625): Der Beleg steht am Belegdatum gegen Verbindlichkeiten, die Zahlung an ihrem Tag; die Vorsteuer zählt im
+ * Monat des Belegdatums, soweit die Leistung bis dahin ausgeführt ist, sonst im Monat der Zahlung, wenn sie vor der
+ * Ausführung liegt (§ 15 Abs. 1 Satz 1 Nr. 1 UStG). Herkunft „belegzahlung“, Quelle ist der Beleg, wie „freigabe“ (#693).
  */
 
 type Books = Awaited<ReturnType<typeof openBooks>>;
