@@ -11,6 +11,8 @@ import { AUSGANGSRECHNUNG_GRUND, GUTSCHRIFT_GRUND } from "./vorlagegrundlage.ts"
  * Abschluss jeder Übernahme als Ausgangsrechnung, in der Transaktion, die bucht: Wartete die Datei unter „Zu übernehmen“
  * (`postfach`), ist der Eintrag erledigt. Kam dieselbe Datei vorher auch als Beleg herein (Upload, Mail, Abruf), wird der
  * offene Beleg abgelegt, gleich auf welchem Weg die Rechnung kam; sonst ließe er sich noch als Ausgabe buchen (#3543).
+ * Derselbe Geschäftsvorfall darf nicht mehrfach aufgezeichnet werden (GoBD vom 28.11.2019, Rz. 41), und Vorsteuer gibt es
+ * nur aus der Leistung eines anderen Unternehmers (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), nicht aus der eigenen.
  */
 export function rechnungUebernommen(actor: string, { postfach, art = "rechnung" }: { postfach: string | null; art?: ForeignArt }): NachDemBuchen {
   return async (tx, invoiceId) => {

@@ -51,13 +51,15 @@ function VorlageBanner({ vorlagen, hinweis }: { vorlagen: Detail["vorlagen"]; hi
   );
 }
 
-/** Was statt des Belegs gebucht ist, mit Weg zur Rechnung; nach deren Storno darf der Beleg wieder gebucht werden (#3543) */
-function UebernommeneRechnung({ data }: { data: Detail }) {
+/** Was mit einem abgelegten Beleg ist, mit Weg zur Rechnung aus derselben Datei; nach deren Storno darf er wieder gebucht werden (#3543) */
+function AbgelegtText({ data, rueckgaengig }: { data: Detail; rueckgaengig: boolean }) {
   return (
     <>
       {data.rechnungStorniert
-        ? "Die Rechnung ist inzwischen storniert. Ist der Beleg doch eine Ausgabe, mach das Ablegen rückgängig."
-        : "Der Beleg bleibt als Original erhalten; gebucht ist die übernommene Ausgangsrechnung."}
+        ? `Die Rechnung ist inzwischen storniert.${rueckgaengig ? " Ist der Beleg doch eine Ausgabe, mach das Ablegen rückgängig." : ""}`
+        : data.rechnungId
+          ? "Der Beleg bleibt als Original erhalten; gebucht ist die übernommene Ausgangsrechnung."
+          : "Der Beleg bleibt im Archiv und als Anlage erhalten."}
       {data.rechnungId && (
         <>
           {" "}
@@ -83,14 +85,14 @@ export function VorlageHinweise({ data, inhaber, busy, onRueckgaengig }: { data:
       ? `Als ${doc.abgelegtGrund === GUTSCHRIFT_GRUND ? "Gutschrift" : "Ausgangsrechnung"} übernommen`
       : "Abgelegt als kein Buchungsbeleg";
     const angaben = [ablegenGrundText(doc.abgelegtGrund), doc.abgelegtAm ? `am ${formatDate(doc.abgelegtAm)}` : ""].filter(Boolean).join(", ");
-    const rueckgaengig = inhaber && ablegenRuecknehmbar(doc.abgelegtGrund, data.rechnungStorniert);
+    const rueckgaengig = inhaber && ablegenRuecknehmbar(data);
     return (
       <>
-        <div className={`banner${uebernommen && !data.rechnungStorniert ? " banner-ok" : ""}${rueckgaengig ? " banner-aktion" : ""}`} role="status">
+        <div className={`banner${data.rechnungId && !data.rechnungStorniert ? " banner-ok" : ""}${rueckgaengig ? " banner-aktion" : ""}`} role="status">
           <Icon name="info" />
           <span>
             {titel}
-            {angaben ? ` (${angaben})` : ""}. {uebernommen ? <UebernommeneRechnung data={data} /> : "Der Beleg bleibt im Archiv und als Anlage erhalten."}
+            {angaben ? ` (${angaben})` : ""}. <AbgelegtText data={data} rueckgaengig={rueckgaengig} />
           </span>
           {rueckgaengig && (
             <button type="button" className="btn btn-sm" disabled={busy} onClick={onRueckgaengig}>

@@ -1,20 +1,24 @@
 import { and, eq, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { cancelledIds } from "../rechnungen/index.ts";
+
+/** Die Ausgangsrechnung aus derselben Datei wie ein Beleg; `rechnungId` null, solange es keine gibt */
+export interface RechnungZurDatei {
+  rechnungId: string | null;
+  rechnungStorniert: boolean;
+}
 
 /**
  * Die festgeschriebene Rechnung aus derselben Datei (#2584) und ob sie storniert ist (#3543). Gibt es mehrere, etwa nach
  * Storno und neuer Übernahme, geht eine geltende vor.
  */
-export async function rechnungZurDatei(sha256: string, q: Db | Tx = db): Promise<{ id: string; storniert: boolean } | null> {
-  const storno = alias(schema.invoices, "storno");
-  const storniert = sql<boolean>`${storno.id} is not null`;
+export async function rechnungZurDatei(sha256: string, q: Db | Tx = db): Promise<RechnungZurDatei> {
+  const rechnungStorniert = sql<boolean>`${schema.invoices.id} in (${cancelledIds})`;
   const [rechnung] = await q
-    .select({ id: schema.invoices.id, storniert })
+    .select({ rechnungId: schema.invoices.id, rechnungStorniert })
     .from(schema.invoices)
-    .leftJoin(storno, and(eq(storno.correctsId, schema.invoices.id), eq(storno.kind, "storno"), eq(storno.status, "final")))
     .where(and(eq(schema.invoices.pdfSha256, sha256), eq(schema.invoices.status, "final")))
-    .orderBy(storniert)
+    .orderBy(rechnungStorniert)
     .limit(1);
-  return rechnung ?? null;
+  return rechnung ?? { rechnungId: null, rechnungStorniert: false };
 }

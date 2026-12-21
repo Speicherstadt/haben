@@ -32,7 +32,6 @@ export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, typ
 export { belegErkennung } from "./kein-beleg.ts";
 export {
   ABLEGEN_GRUND,
-  AUSGANGSRECHNUNG_GRUND,
   GUTSCHRIFT_GRUND,
   VORLAGE_BUCHEN_TEXT,
   VORLAGE_HINWEIS,

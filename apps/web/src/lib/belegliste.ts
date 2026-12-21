@@ -126,9 +126,12 @@ export function alsRechnungUebernommen(grund: string | null): boolean {
   return grund === GUTSCHRIFT_GRUND || grund === AUSGANGSRECHNUNG_GRUND;
 }
 
-/** „Ablegen rückgängig“: bei einer übernommenen Datei erst, wenn die Rechnung storniert ist, sonst wäre sie doppelt buchbar (#3543) */
-export function ablegenRuecknehmbar(grund: string | null, rechnungStorniert: boolean): boolean {
-  return !alsRechnungUebernommen(grund) || rechnungStorniert;
+/**
+ * „Ablegen rückgängig“: Ist dieselbe Datei als Ausgangsrechnung gebucht, erst nach deren Storno; sonst wäre sie doppelt
+ * buchbar (#3543). Es zählt die Rechnung, nicht der Grund: Auch ein vorher von Hand abgelegter Beleg bleibt dann abgelegt.
+ */
+export function ablegenRuecknehmbar(rechnung: { rechnungId: string | null; rechnungStorniert: boolean }): boolean {
+  return rechnung.rechnungId === null || rechnung.rechnungStorniert;
 }
 
 /** Auskunft unter dem Status „Abgelegt“, kurz genug für die Spalte der Belegliste */

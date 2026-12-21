@@ -10,7 +10,7 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
-import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
+import { alsRechnungUebernommen, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime, mitPunkt } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
@@ -243,7 +243,8 @@ function BelegHinweise({
           </span>
         </div>
       )}
-      {doc.extractionError && !locked && (
+      {/* „Keine Ausgabe“ ist erledigt, sobald die Datei als Ausgangsrechnung übernommen ist (#3543) */}
+      {doc.extractionError && !locked && !alsRechnungUebernommen(doc.abgelegtGrund) && (
         <div className={`banner${doc.extractionStatus === "fehler" ? " banner-danger" : ""}${gutschrift ? " banner-aktion" : ""}`} role="status">
           <Icon name="alert" />
           <span>{doc.extractionError}</span>

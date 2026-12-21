@@ -186,7 +186,7 @@ export function belegMenuItems(
     ...(headState.inhaber && original && !doc.abgelegtAm && !data.inVorlage
       ? [{ key: "ablegen", label: "Ablegen — kein Buchungsbeleg", disabled: gesperrt, onSelect: () => headState.api.current?.ablegen() }]
       : []),
-    ...(headState.inhaber && data.zustand === "abgelegt" && ablegenRuecknehmbar(doc.abgelegtGrund, data.rechnungStorniert)
+    ...(headState.inhaber && data.zustand === "abgelegt" && ablegenRuecknehmbar(data)
       ? [{ key: "zuruecknehmen", label: "Ablegen rückgängig", disabled: gesperrt, onSelect: () => headState.api.current?.ablegenZuruecknehmen() }]
       : []),
     ...(offen && auslesbar

@@ -138,13 +138,14 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
   });
 
   it("bietet „Ablegen rückgängig“ an einer übernommenen Datei erst nach dem Storno der Rechnung an (#3543)", () => {
-    const ruecknehmbar = (abgelegtGrund: string, rechnungStorniert: boolean, head = kopf()) =>
+    const ruecknehmbar = (abgelegtGrund: string, rechnungStorniert: boolean, head = kopf(), rechnungId: string | null = "r-1") =>
       punkte(
-        angaben({ document: { abgelegtAm: "2026-12-16T10:00:00Z", abgelegtGrund }, rest: { zustand: "abgelegt", rechnungId: "r-1", rechnungStorniert } }),
+        angaben({ document: { abgelegtAm: "2026-12-16T10:00:00Z", abgelegtGrund }, rest: { zustand: "abgelegt", rechnungId, rechnungStorniert } }),
         head,
       ).some((i) => i.label === "Ablegen rückgängig");
-    expect(ruecknehmbar("kein_buchungsbeleg", false)).toBe(true);
-    for (const grund of ["gutschrift", "ausgangsrechnung"]) {
+    expect(ruecknehmbar("kein_buchungsbeleg", false, kopf(), null)).toBe(true);
+    // Auch ein vorher von Hand abgelegter Beleg bleibt abgelegt, solange die Rechnung aus derselben Datei gilt
+    for (const grund of ["kein_buchungsbeleg", "gutschrift", "ausgangsrechnung"]) {
       expect(ruecknehmbar(grund, false)).toBe(false);
       expect(ruecknehmbar(grund, true)).toBe(true);
       expect(ruecknehmbar(grund, true, kopf(false))).toBe(false);

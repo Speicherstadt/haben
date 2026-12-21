@@ -215,6 +215,7 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
   it.each([
     ["gutschrift", "Als Gutschrift übernommen"],
     ["ausgangsrechnung", "Als Ausgangsrechnung übernommen"],
+    ["kein_buchungsbeleg", "Abgelegt als kein Buchungsbeleg"],
   ])("verweist beim Grund %s auf die Rechnung und gibt den Beleg erst nach deren Storno frei (#3543)", (abgelegtGrund, titel) => {
     const daten = (rechnungStorniert: boolean) =>
       ({
@@ -235,6 +236,13 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(storniert).toContain(">Zur Rechnung</a>");
     // Der Knopf steht rechts neben dem Text, nicht darunter (DESIGN.md, Hinweis mit Aktion)
     expect(storniert).toMatch(/banner-aktion.*<\/span><button[^>]*>Rückgängig<\/button><\/div>/);
+    // Die Steuerberatung hat keinen Knopf und liest deshalb auch nicht davon
+    const nurLesen = renderToStaticMarkup(createElement(VorlageHinweise, { data: daten(true), inhaber: false, busy: false, onRueckgaengig: () => {} }));
+    expect(nurLesen).toContain("Die Rechnung ist inzwischen storniert.");
+    expect(nurLesen).not.toMatch(/rückgängig/i);
+  });
+
+  it.each(["gutschrift", "ausgangsrechnung"])("nennt beim Grund %s die Übernahme statt der Positionen (#3543)", (abgelegtGrund) => {
     expect(renderToStaticMarkup(createElement(OhnePositionen, { doc: { abgelegtGrund } as never }))).toContain(
       "Der Beleg ist als Ausgangsrechnung übernommen.",
     );

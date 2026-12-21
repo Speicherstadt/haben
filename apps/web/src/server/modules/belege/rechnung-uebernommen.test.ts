@@ -1,7 +1,10 @@
+import { buildEInvoice } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { kuerzeKorrektur } from "../rechnungen/test-korrektur.ts";
 import { mitKontierung } from "./test-kontierung.ts";
 
 /*
@@ -14,6 +17,7 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
   let foreign: typeof import("../rechnungen/fremdrechnung.ts");
   let rechnungen: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let enqueue: typeof import("./extraction-queue.ts").enqueue;
   const actor = "test-user";
   const pdf = new TextEncoder().encode("%PDF-1.7\n% Rechnung SHOP-2041\n");
   let contactId: string;
@@ -24,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
     foreign = await import("../rechnungen/fremdrechnung.ts");
     rechnungen = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    ({ enqueue } = await import("./extraction-queue.ts"));
   }, 30_000);
 
   afterAll(async () => {
@@ -74,8 +79,8 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
     return id;
   }
 
-  const angaben = (art: "rechnung" | "gutschrift" = "rechnung") => ({
-    number: "SHOP-2041",
+  const angaben = (art: "rechnung" | "gutschrift" = "rechnung", number = "SHOP-2041") => ({
+    number,
     issueDate: "2026-09-15",
     dueDate: "2026-09-29",
     art,
@@ -84,8 +89,21 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
   });
 
   /** Wie „Ausgangsrechnung hochladen“ und, mit `postfach`, wie „Übernehmen“ unter „Zu übernehmen“ */
-  const uebernehmen = (art: "rechnung" | "gutschrift" = "rechnung", postfach: string | null = null) =>
-    foreign.adoptForeignInvoice(actor, angaben(art), pdf, kleinunternehmerStand, null, belege.rechnungUebernommen(actor, { postfach, art }));
+  const uebernehmen = (
+    art: "rechnung" | "gutschrift" = "rechnung",
+    postfach: string | null = null,
+    { bytes = pdf, number = "SHOP-2041" }: { bytes?: Uint8Array; number?: string } = {},
+  ) => foreign.adoptForeignInvoice(actor, angaben(art, number), bytes, kleinunternehmerStand, null, belege.rechnungUebernommen(actor, { postfach, art }));
+
+  /** Bis so viele Verbindungen auf eine Sperre warten; sonst liefe der Test durch, ohne dass sich etwas überschneidet */
+  async function warteAufSperren(anzahl: number) {
+    for (const _ of Array.from({ length: 500 })) {
+      const [w] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+      if (w!.n >= anzahl) return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error("Niemand wartet auf eine Sperre");
+  }
 
   const stand = async (id: string) => {
     const [row] = await sql`select status, abgelegt_am is not null as abgelegt, abgelegt_grund as grund from documents where id = ${id}`;
@@ -148,6 +166,91 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
     expect(await stand(id)).toMatchObject({ status: "gebucht" });
   });
 
+  it("hält auch einen vorher von Hand abgelegten Beleg zurück, solange die Rechnung gilt", async () => {
+    await firma();
+    const id = await beleg();
+    await belege.ablegenDocument(actor, id);
+    const { id: invoiceId } = await uebernehmen();
+    await expect(belege.ablegenZuruecknehmen(actor, id)).rejects.toThrow(/solange die Rechnung gilt/);
+    await expect(belege.bookDocument(actor, id)).rejects.toThrow(/wird nicht gebucht/);
+    expect(await sql`select source_type from journal_entries`).toEqual([{ source_type: "invoice" }]);
+
+    await rechnungen.cancelInvoice(actor, invoiceId, "2026-09-20");
+    await belege.ablegenZuruecknehmen(actor, id);
+    expect(await stand(id)).toEqual(OFFEN);
+  });
+
+  it("zeigt nach Storno und Rückgängig wieder, was die Auslesung zu melden hatte", async () => {
+    await firma();
+    const bytes = (await buildEInvoice(sampleDocument({ number: "SHOP-7" }))).pdf;
+    const { id } = await belege.uploadDocument(actor, { bytes, filename: "SHOP-7.pdf" });
+    const hinweis = async () => (await sql`select extraction_error from documents where id = ${id}`)[0]!.extraction_error;
+    expect(await hinweis()).toMatch(/^Das ist eine eigene Ausgangsrechnung, keine Ausgabe\./);
+    const { id: invoiceId } = await uebernehmen("rechnung", null, { bytes, number: "SHOP-7" });
+    await rechnungen.cancelInvoice(actor, invoiceId, "2026-09-20");
+    await belege.ablegenZuruecknehmen(actor, id);
+    expect(await hinweis()).toMatch(/^Das ist eine eigene Ausgangsrechnung, keine Ausgabe\./);
+  }, 30_000);
+
+  it("gibt den Beleg nach einer Korrektur nicht frei: Die Rechnung gilt gemindert weiter", async () => {
+    await firma();
+    const id = await beleg();
+    const { id: invoiceId } = await uebernehmen();
+    const korrektur = await rechnungen.createCorrection(actor, invoiceId, "2026-09-20");
+    await kuerzeKorrektur(rechnungen, actor, korrektur.id);
+    await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+    expect(await belege.belegErkennung(id)).toMatchObject({ rechnungId: invoiceId, rechnungStorniert: false });
+    await expect(belege.ablegenZuruecknehmen(actor, id)).rejects.toThrow(/solange die Rechnung gilt/);
+  }, 60_000);
+
+  it("richtet sich nach Storno und neuer Übernahme derselben Datei nach der geltenden Rechnung", async () => {
+    await firma();
+    const id = await beleg();
+    const { id: vertippt } = await uebernehmen("rechnung", null, { number: "SHOP-2014" });
+    await rechnungen.cancelInvoice(actor, vertippt, "2026-09-20");
+    const { id: richtig } = await uebernehmen();
+    expect(await belege.belegErkennung(id)).toMatchObject({ rechnungId: richtig, rechnungStorniert: false });
+    await expect(belege.ablegenZuruecknehmen(actor, id)).rejects.toThrow(/solange die Rechnung gilt/);
+  });
+
+  it("lehnt „Als Gutschrift übernehmen“ ab, wenn der Beleg inzwischen gebucht oder die Rechnung storniert ist", async () => {
+    await firma();
+    const alsGutschrift = async (bytes: Uint8Array<ArrayBuffer>, nummer: string) => {
+      const id = await beleg(bytes, nummer);
+      await sql`update documents set extraction = '{"gutschrift": {"stufe": "sicher"}}'::jsonb where id = ${id}`;
+      return { id, ...((await belege.einliefernGutschrift(actor, id)) as { postfach: string }) };
+    };
+    const gebucht = await alsGutschrift(pdf, "SHOP-2041");
+    await belege.bookDocument(actor, gebucht.id);
+    await expect(uebernehmen("gutschrift", gebucht.postfach)).rejects.toThrow(/inzwischen gebucht/);
+    expect(await sql`select number from invoices`).toEqual([]);
+
+    const bytes = new TextEncoder().encode("%PDF-1.7\n% Gutschrift PG-815\n");
+    const storniert = await alsGutschrift(bytes, "PG-815");
+    const { id: invoiceId } = await uebernehmen("gutschrift", storniert.postfach, { bytes, number: "PG-815" });
+    await rechnungen.cancelInvoice(actor, invoiceId, "2026-09-20");
+    await belege.ablegenZuruecknehmen(actor, storniert.id);
+    await expect(belege.einliefernGutschrift(actor, storniert.id)).rejects.toThrow(/ist storniert/);
+    expect(await stand(storniert.id)).toEqual(OFFEN);
+  });
+
+  it("verklemmt sich nicht mit „Mit KI auslesen“ für mehrere Belege", async () => {
+    await firma();
+    const erster = await beleg(new TextEncoder().encode("%PDF-1.7\n% Rechnung SHOP-2040\n"), "SHOP-2040");
+    const id = await beleg();
+    const laufend: Promise<PromiseSettledResult<unknown>[]>[] = [];
+    await sql.begin(async (tx) => {
+      // Solange die Audit-Kette vergeben ist, bleibt das Einreihen nach dem ersten Beleg stehen; dann kommt die Übernahme dazu
+      await tx`select haben_lock_audit_chain()`;
+      const einreihen = enqueue(actor, [erster, id]);
+      await warteAufSperren(1);
+      laufend.push(Promise.allSettled([einreihen, uebernehmen()]));
+      await warteAufSperren(2);
+    });
+    const [ergebnis] = await Promise.all(laufend);
+    expect(ergebnis!.map((r) => (r.status === "rejected" ? String(r.reason?.cause ?? r.reason) : "ok"))).toEqual(["ok", "ok"]);
+  }, 30_000);
+
   it("verklemmt sich nicht mit dem Buchen desselben Belegs", async () => {
     await firma();
     const id = await beleg();
@@ -156,11 +259,7 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
     const uebernahme = foreign.adoptForeignInvoice(actor, angaben(), pdf, kleinunternehmerStand, null, async (tx, invoiceId) => {
       // Die Rechnung ist gebucht und hält die Audit-Kette, der Beleg ist noch offen: Jetzt bucht ihn ein zweites Fenster
       zweitesFenster.push(Promise.allSettled([belege.bookDocument("zweites-fenster", id)]));
-      for (const _ of Array.from({ length: 500 })) {
-        const [w] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
-        if (w!.n > 0) break;
-        await new Promise((r) => setTimeout(r, 10));
-      }
+      await warteAufSperren(1);
       await abschluss(tx, invoiceId);
     });
     await expect(uebernahme).resolves.toMatchObject({ id: expect.any(String) });

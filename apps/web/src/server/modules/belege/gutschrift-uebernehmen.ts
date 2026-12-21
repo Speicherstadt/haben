@@ -9,6 +9,7 @@ import type { Document } from "./documents.ts";
 import { aktualisiereAusBeleg, einliefernAusBeleg, wiederOeffnen, type OutgoingRow } from "./inbox-ausgang.ts";
 import { supplierSuggestion, type SupplierSuggestion } from "./lieferantenvorschlag.ts";
 import { contactIdByName } from "./own-invoice.ts";
+import { rechnungZurDatei } from "./rechnung-zur-datei.ts";
 import { GUTSCHRIFT_GRUND, inVorlageLautKi } from "./vorlagegrundlage.ts";
 
 /*
@@ -51,6 +52,9 @@ export async function einliefernGutschrift(actor: string, documentId: string): P
   const sender = aussteller || doc.filename;
   const { row } = await einliefernAusBeleg(actor, { bytes, filename: doc.filename }, { sender, angaben });
   if (row.status === "uebernommen") {
+    // Nach dem Storno legte ein weiterer Klick den Beleg nur wieder ab und führte zur stornierten Rechnung (#3543)
+    if ((await rechnungZurDatei(doc.sha256)).rechnungStorniert)
+      throw new DocumentError("Die Rechnung aus dieser Datei ist storniert. Um sie neu zu buchen, lade die Datei unter „Ausgangsrechnung hochladen“ hoch.");
     await withActor(actor, (tx) => belegeDerDateiAblegen(tx, doc.sha256, GUTSCHRIFT_GRUND));
     return { schonUebernommen: true, invoiceId: row.invoiceId };
   }
