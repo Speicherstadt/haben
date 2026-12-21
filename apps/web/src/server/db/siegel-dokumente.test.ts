@@ -71,13 +71,13 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     // Format 1 seit 0480; invoices Format 3 mit EU-Anzahlungen (0505, #2862), Format 4 mit Kostenstellen (0531, #2521),
     // Format 5 mit Abtretungsangaben (0542, #1966);
     // documents Format 2 mit dem Merker abrechnung (0497, #3080), Format 3 mit abgelegt_am/abgelegt_grund (0519, #3298),
-    // Format 4 mit document_splits.vorsteuer_anteil (0541, #484);
+    // Format 4 mit document_splits.vorsteuer_anteil (0541, #484), Format 5 mit paid_at (0554, #3625);
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880);
     // vat_returns Format 2 mit Kz 64 (0495, #3144), Format 3 mit Kz 87 (0535, #3407);
     // quotes Format 2 mit revision/replaces_quote_id (0543, #1570)
     expect(arten.filter((a) => a.format !== 1)).toEqual([
       { table_name: "asset_depreciations", format: 2 },
-      { table_name: "documents", format: 4 },
+      { table_name: "documents", format: 5 },
       { table_name: "invoices", format: 5 },
       { table_name: "leased_vehicle_years", format: 2 },
       { table_name: "quotes", format: 2 },

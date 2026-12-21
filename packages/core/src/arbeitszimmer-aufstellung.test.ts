@@ -139,7 +139,8 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
       "Gutschrift Strom",
       "Nachzahlung Strom",
       "Abschlag Strom",
-      "Nachzahlung Nebenkosten",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Gutschrift Betriebskosten und Heizung",
       "Gutschrift Nebenkosten",
       "Vorauszahlungen Betriebskosten und Heizung",
       "Miete Arbeitszimmer",
@@ -161,8 +162,9 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const erwartet = [
       "Miete Arbeitszimmer",
       "Vorauszahlungen Betriebskosten und Heizung",
+      "Gutschrift Betriebskosten und Heizung",
       "Gutschrift Nebenkosten",
-      "Nachzahlung Nebenkosten",
+      "Nachzahlung Betriebskosten und Heizung",
       "Abschlag Strom",
       "Nachzahlung Strom",
       "Gutschrift Strom",
@@ -416,7 +418,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const kosten = [
       // Dieselbe Datei dreimal: Vorlage/Vorauszahlung, Abrechnung mit Rechnungsnummer, weitere Abschlagsperiode
       zeile({ beleg: "vorlage-1", datum: "2026-01-10", bezeichnung: "Vorauszahlungen Betriebskosten" }),
-      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Nachzahlung Nebenkosten" }),
+      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Nachzahlung Betriebskosten und Heizung" }),
       zeile({ beleg: "periode-2", datum: "2026-03-10", bezeichnung: "Abschlag Wasser" }),
       // Eine andere Datei bleibt eine eigene Kennung
       zeile({ beleg: "strom-1", datum: "2026-04-10", bezeichnung: "Abschlag Strom" }),
@@ -518,7 +520,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
         quelldokument: "sha256:betrieb",
         rechnungsnummer: "BK-1",
         vorlagenname: null,
-        beschreibung: "Gutschrift Nebenkosten",
+        beschreibung: "Gutschrift Betriebskosten und Heizung",
         belegdatum: "2026-02-10",
       }),
       // Wasser-Datei: zwei Abschlagsperioden und Gutschrift
@@ -543,7 +545,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
         quelldokument: "sha256:wasser",
         rechnungsnummer: "W-1",
         vorlagenname: null,
-        beschreibung: "Gutschrift Wasser",
+        beschreibung: "Gutschrift Frischwasser",
         belegdatum: "2026-03-18",
       }),
       // Nur Abschläge (eine Rolle, eine Periode): Der Kurztext bleibt wie bisher
@@ -575,18 +577,18 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ];
     const kosten = [
       zeile({ beleg: "voraus-1", datum: "2026-01-10", bezeichnung: "Vorauszahlungen Betriebskosten" }),
-      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Gutschrift Nebenkosten" }),
+      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Gutschrift Betriebskosten und Heizung" }),
       zeile({ beleg: "wasser-1", datum: "2026-01-18", bezeichnung: "Abschlag Wasser" }),
       zeile({ beleg: "wasser-2", datum: "2026-02-18", bezeichnung: "Abschlag Wasser" }),
-      zeile({ beleg: "wasser-gutschrift", datum: "2026-03-18", bezeichnung: "Gutschrift Wasser" }),
+      zeile({ beleg: "wasser-gutschrift", datum: "2026-03-18", bezeichnung: "Gutschrift Frischwasser" }),
       zeile({ beleg: "nur-abschlag", datum: "2026-04-16", bezeichnung: "Versorger Muster Abschlag Strom" }),
       zeile({ beleg: "nur-abschlag-2a", datum: "2026-05-05", bezeichnung: "Abschlag Wasser" }),
       zeile({ beleg: "nur-abschlag-2b", datum: "2026-06-05", bezeichnung: "Abschlag Wasser" }),
     ];
     const a = bauen(kosten, { belege });
     expect(a.belege.map((b) => b.kurztext)).toEqual([
-      "Hausverwaltung Muster · Vorauszahlungen Betriebskosten und Heizung einschließlich Gutschrift Nebenkosten",
-      "Hausverwaltung Muster · Stadtwerke Muster Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschrift Wasser",
+      "Hausverwaltung Muster · Vorauszahlungen Betriebskosten und Heizung einschließlich Gutschrift Betriebskosten und Heizung",
+      "Hausverwaltung Muster · Stadtwerke Muster Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschrift Frischwasser",
       "Hausverwaltung Muster · Versorger Muster Abschlag Strom",
       "Hausverwaltung Muster · Abschlag Wasser 2025/26",
     ]);

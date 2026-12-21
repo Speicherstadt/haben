@@ -77,12 +77,12 @@ const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): strin
 /**
  * Die eine Art, die eine Abrechnung über eine einzelne Leistung nennt (#3577, #3616): Enthält jede nicht-leere
  * Beschreibung der Kostenpositionen dasselbe Wort `wasser` oder `strom` (auch in Zusammensetzungen wie „Abwasser“ oder
- * „Strom Grundpreis“), liefert die Funktion das Wortpaar und damit den Art-Text; sonst sind es verschiedene Kostenarten
- * (Nebenkosten). Ein Posten, der nur „Grundpreis“ heißt, trägt das Wort nicht und macht aus der Abrechnung keine
- * Stromabrechnung.
+ * „Strom Grundpreis“), liefert die Funktion das Wortpaar und damit den Art-Text („Frischwasser“, „Strom“); sonst sind es
+ * verschiedene Kostenarten (Betriebskosten und Heizung). Ein Posten, der nur „Grundpreis“ heißt, trägt das Wort nicht und
+ * macht aus der Abrechnung keine Stromabrechnung.
  */
 const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
-  ["wasser", "Wasser"],
+  ["wasser", "Frischwasser"],
   ["strom", "Strom"],
 ];
 
@@ -109,7 +109,7 @@ function richtungAus(abrechnung: { saldo: number | null; betrag: number }): "Gut
 function abrechnungsText(abrechnung: { saldo: number | null; betrag: number }, positionen: readonly Splitzeile[]): string {
   const richtung = richtungAus(abrechnung);
   if (richtung === null) return ersteBeschreibung(positionen.map((p) => p.description));
-  return `${richtung} ${einzelneArt(positionen)?.[1] ?? "Nebenkosten"}`;
+  return `${richtung} ${einzelneArt(positionen)?.[1] ?? "Betriebskosten und Heizung"}`;
 }
 
 /** Fläche einer Entnahme in Quadratmetern und Hundertsteln Prozent, wie sie am Beleg steht */
@@ -182,7 +182,7 @@ function gruppenAusAbrechnung(
   const kost1 = eine?.kost1Id ? (kennungen.get(eine.kost1Id) ?? null) : null;
   const kost2 = eine?.kost2Id ? (kennungen.get(eine.kost2Id) ?? null) : null;
   // Eine Abrechnung über eine einzelne Art nennt je Steuersatz die Beschreibung ihrer Position (#3616); gemischte Arten
-  // (Nebenkosten) und ein Saldo 0 ohne Richtung behalten den Belegtext für jede Gruppe
+  // (Betriebskosten und Heizung) und ein Saldo 0 ohne Richtung behalten den Belegtext für jede Gruppe
   const kosten = alleZeilen.filter((z) => z.category === "arbeitszimmer");
   const art = richtung === null ? undefined : einzelneArt(kosten);
   const gruppen: Gruppe[] = [];
@@ -193,9 +193,9 @@ function gruppenAusAbrechnung(
     const netto = a.net - privatNetto;
     const steuer = a.tax - privatSteuer;
     if (netto === 0 && steuer === 0 && privatNetto === 0 && privatSteuer === 0) continue;
-    // Fehlt die Beschreibung des Satzes, bleibt der Art-Text (etwa „Gutschrift Wasser“)
+    // Fehlt die Beschreibung des Satzes, bleibt der Art-Text; ein Posten, der nur „Wasser“ heißt, trägt den Art-Text „Frischwasser“ (#3668)
     const eigene = art === undefined ? "" : ersteBeschreibung(kosten.filter((z) => z.taxRate === a.taxRate).map((z) => z.description));
-    const text = art !== undefined && eigene !== "" ? `${richtung} ${eigene}` : beschreibung;
+    const text = art !== undefined && eigene !== "" ? `${richtung} ${eigene.toLowerCase() === art[0] ? art[1] : eigene}` : beschreibung;
     gruppen.push({ satz: a.taxRate, kost1, kost2, beschreibung: text, netto, steuer, privat: privatNetto + privatSteuer });
   }
   return gruppen;

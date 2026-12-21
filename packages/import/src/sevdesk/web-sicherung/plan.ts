@@ -97,6 +97,17 @@ export async function sevdeskSicherungsplan(
     await alle(client.checkAccountTransactionLogs());
     await alle(client.checkAccounts());
   });
+  // Korrekturen und Statusverläufe stehen nicht in der OpenAPI: Fehlt einer (404), sichert die Aufzeichnung die Antwort,
+  // und der Umzug arbeitet wie über die API ohne ihn weiter
+  const ohne404 = async (liste: AsyncGenerator<unknown>) => {
+    try {
+      await alle(liste);
+    } catch (error) {
+      if (!isStatus(error, 404)) throw error;
+    }
+  };
+  await schritt("Korrekturen", () => ohne404(client.accountingCorrections()));
+  for (const art of ["Invoice", "Voucher", "CreditNote"] as const) await schritt(`Statusverlauf ${art}`, () => ohne404(client.statusLogs(art)));
   await schritt("Bankumsätze", async () => {
     const konten = await alle(client.checkAccounts());
     await alle(client.checkAccountTransactions());

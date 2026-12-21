@@ -272,7 +272,8 @@ Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), bei Ist- wie bei Soll-Ve
 | Leistung bis zum Belegdatum ausgeführt | Belegdatum | § 15 Abs. 1 Satz 1 Nr. 1 UStG |
 | Leistung erst nach dem Belegdatum (Rechnung im Voraus, Abschlag; **Leistung von/bis** am Beleg) | Monat der Ausführung, auch wenn erst später oder nie bezahlt wird; bis dahin steht sie auf dem Zwischenkonto SKR03 1548 / SKR04 1434 | § 15 Abs. 1 Satz 1 Nr. 1 UStG |
 | Vorher über die Bank gezahlt oder verrechnet | der bezahlte Teil im Monat der Zahlung, frühestens im Monat der Rechnung | § 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 |
-| Bar oder privat bezahlt | Belegdatum | |
+| Bar bezahlt oder privat ohne abweichendes „Bezahlt am“ | Belegdatum | |
+| Privat bezahlt mit abweichendem „Bezahlt am“ vor der Ausführung | Monat der Zahlung („Bezahlt am“), frühestens im Monat der Rechnung | § 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 |
 | Erhaltenes Skonto | mindert im Monat der Ausbuchung | § 17 Abs. 1 UStG |
 | Gutschrift mit **erstattet bereits Bezahltes** | mindert erst, wenn das Geld zurückkommt oder verrechnet wird, anteilig je Vorgang ([Gutschrift für schon Bezahltes](belege.md#gutschrift-für-schon-bezahltes)) | § 17 Abs. 1 Satz 2 und 8 UStG, UStAE 17.1 Abs. 2 Satz 3 |
 | andere Gutschrift | Belegdatum | |
@@ -295,7 +296,7 @@ Bei einem [importierten Kanzleijournal](belegimport.md) erkennt Haben auch die D
 
 **Vorauszahlung an einen EU-Unternehmer** (Leistung in einem Monat nach dem Belegmonat, etwa Jahresabo oder Rechnung vorab):
 
-- Die Steuer entsteht im Monat der Leistung; der vorher über die Bank gezahlte Teil im Monat der Zahlung, auch vor dem Rechnungsdatum (§ 13b Abs. 4 Satz 2 UStG, UStAE 13b.12 Abs. 3). Bar oder privat bezahlt zählt der Belegmonat.
+- Die Steuer entsteht im Monat der Leistung; der vorher über die Bank gezahlte Teil im Monat der Zahlung, auch vor dem Rechnungsdatum (§ 13b Abs. 4 Satz 2 UStG, UStAE 13b.12 Abs. 3). Bar bezahlt oder privat ohne abweichendes „Bezahlt am“ zählt der Belegmonat; mit einem „Bezahlt am“ vor der Entstehung zählt der gezahlte Teil im Monat dieses Tags.
 - Beispiel: Rechnung vom 20.11. für Dezember, am 25.11. halb bezahlt: Voranmeldung November und Dezember je zur Hälfte.
 - Ist das Jahr der Ausführung abgeschlossen, meldet Haben die Steuer erst mit der Zahlung. Bei vollem Vorsteuerabzug ändert das die Zahllast nicht (Kz 47 = Kz 67), sonst klär die Berichtigung mit der Steuerberatung.
 

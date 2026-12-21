@@ -232,8 +232,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
       expect(blatt).toContain("Ohne Zahlung");
       // Die Abrechnungsbelege tragen den Buchungstext nach Saldo und Art (#3577), nicht ihre Kostenbeschreibungen
-      expect(blatt).toContain("Nachzahlung Nebenkosten");
-      expect(blatt).toContain("Gutschrift Nebenkosten");
+      expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+      expect(blatt).toContain("Gutschrift Betriebskosten und Heizung");
       expect(blatt).toContain("150,00");
       expect(blatt).toContain("28,50");
       expect(blatt).toContain("238,00");
@@ -303,7 +303,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(hinweis[0]).toContain("50,00\u00a0€");
   }, 30_000);
 
-  it("nennt die Buchung einer Betriebskosten-Gutschrift „Gutschrift Nebenkosten“ statt der ersten Kostenposition (#3577)", async () => {
+  it("nennt die Buchung einer Betriebskosten-Gutschrift „Gutschrift Betriebskosten und Heizung“ statt der ersten Kostenposition (#3577, #3668)", async () => {
     await firma("SKR03");
     // Dreizehn Kostenposten zu 19 %, je halb privat: 1.547,00 € Aufwand brutto (13 × 119,00 €), Zahlungen 1.785,00 € → Guthaben 238,00 €.
     // Der erste Posten „Hausmeister“ steht nur zufällig vorn; der eine Posten „Wasser“ unter dreizehn macht daraus keine Wasserabrechnung.
@@ -332,18 +332,18 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(1);
-    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Gutschrift Nebenkosten", netto: -10_000, steuer: -1_900, privat: -11_900 });
+    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Gutschrift Betriebskosten und Heizung", netto: -10_000, steuer: -1_900, privat: -11_900 });
 
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain("Gutschrift Nebenkosten");
+    expect(blatt).toContain("Gutschrift Betriebskosten und Heizung");
     expect(blatt).not.toContain("Hausmeister");
-    expect(blatt).not.toContain("Gutschrift Wasser");
+    expect(blatt).not.toContain("Gutschrift Frischwasser");
     // Auch der Kurztext im Belegverzeichnis trägt den Buchungstext, nicht die erste Kostenposition
-    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Nebenkosten");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Betriebskosten und Heizung");
   }, 30_000);
 
-  it("nennt die Buchung einer Betriebskosten-Nachzahlung „Nachzahlung Nebenkosten“ (#3577)", async () => {
+  it("nennt die Buchung einer Betriebskosten-Nachzahlung „Nachzahlung Betriebskosten und Heizung“ (#3577, #3668)", async () => {
     await firma("SKR03");
     // 19 %: Hausmeister 600,00 €, 0 %: Grundsteuer 400,00 €, je halb privat; Zahlungen 914,00 €, Nachzahlung 200,00 €
     await abrechnungBeleg(
@@ -359,14 +359,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(2);
-    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Nebenkosten", "Nachzahlung Nebenkosten"]);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Betriebskosten und Heizung", "Nachzahlung Betriebskosten und Heizung"]);
   }, 30_000);
 
-  it("gibt einer Wasser-Abrechnung je Satz die Beschreibung ihres Postens: „Gutschrift Wasser“ und „Gutschrift Abwasser“ (#3577, #3616)", async () => {
+  it("gibt einer Wasser-Abrechnung je Satz die Beschreibung ihres Postens: „Gutschrift Frischwasser“ und „Gutschrift Abwasser“ (#3577, #3616, #3668)", async () => {
     await firma("SKR03");
     // Wasser 7 % (300,00 €, davon 60,00 € Grundpreis) und Abwasser 0 % (100,00 €), je halb privat; Aufwand 421,00 €,
     // Zahlungen 669,00 € → Guthaben 248,00 €. Jede Kostenposition nennt Wasser (auch Abwasser), also ist es eine
-    // Wasserabrechnung: Je Satz gilt die erste Beschreibung seiner Posten, der Belegtext bleibt „Gutschrift Wasser“.
+    // Wasserabrechnung: Je Satz gilt die erste Beschreibung seiner Posten; ein Posten, der nur „Wasser“ heißt, trägt
+    // den Art-Text „Frischwasser“ (#3668), der Belegtext lautet „Gutschrift Frischwasser“.
     await abrechnungBeleg(
       "2025-08-20",
       [
@@ -381,13 +382,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(2);
-    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Wasser", "Gutschrift Abwasser"]);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Abwasser"]);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain("Gutschrift Wasser");
+    expect(blatt).toContain("Gutschrift Frischwasser");
     expect(blatt).toContain("Gutschrift Abwasser");
     // Das Belegverzeichnis führt weiter den Art-Text des Belegs, nicht die einzelne Positionsbeschreibung
-    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Wasser");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
     expect(blatt).not.toContain("Wasserabrechnung");
     expect(blatt).not.toContain("Wasser Grundpreis");
   }, 30_000);
@@ -428,7 +429,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(blatt).toContain("Gutschrift Frischwasser");
     expect(blatt).toContain("Gutschrift Abwasser");
     // Belegverzeichnis: der Kurztext des Belegs bleibt der Art-Text, nicht eine einzelne Kostenart
-    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Wasser");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
   }, 30_000);
 
   it("nennt die Nachzahlung einer Wasser-Abrechnung nach ihrer Kostenart: „Nachzahlung Frischwasser“/„Nachzahlung Abwasser“ (#3616)", async () => {
@@ -456,11 +457,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
   it("fällt für einen Satz ohne Beschreibung auf den Art-Text der Abrechnung zurück (#3616)", async () => {
     await firma("SKR03");
     // Frischwasser 7 % (200,00 € brutto) und Abwasser 0 % (100,00 € brutto) ohne eigene Beschreibung; die eine Art ist
-    // über den 7 %-Posten belegt, der 0 %-Satz trägt deshalb den Art-Text „Gutschrift Wasser“.
+    // über den 7 %-Posten belegt, der 0 %-Satz trägt deshalb den Art-Text „Gutschrift Frischwasser“ (#3668).
+    // Der 7 %-Posten trägt bewusst eine Mischbeschreibung, damit sich der Rückfall von seiner eigenen Beschreibung unterscheidet.
     await abrechnungBeleg(
       "2025-08-20",
       [
-        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser Zähler" },
         { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "" },
       ],
       -15_700,
@@ -470,14 +472,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(2);
-    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Wasser"]);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser Zähler", "Gutschrift Frischwasser"]);
   }, 30_000);
 
   it("benennt die allein tragende Zeile einer Ein-Satz-Abrechnung einer Art „Gutschrift Frischwasser“ (#3616)", async () => {
     await firma("SKR03");
     // Frischwasser 7 % (200,00 € brutto, 14,00 € USt), keine private Nutzung; Guthaben 100,00 €. Die eine Aufwandszeile
     // trägt den ganzen Beleg (`ganz.beschreibung`); sie heißt wie ihre Gruppe, der Belegtext im Belegverzeichnis bleibt der
-    // Art-Text „Gutschrift Wasser“. Der Fall hält die Änderung an `ganz.beschreibung` fest (Plan-Review-R1-Blocker 2).
+    // Art-Text „Gutschrift Frischwasser“ (#3668). Der Fall hält die Änderung an `ganz.beschreibung` fest (Plan-Review-R1-Blocker 2).
     await abrechnungBeleg("2025-08-20", [{ taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" }], -10_000, 31_400, "Wasserabrechnung");
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
@@ -488,7 +490,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Gutschrift Frischwasser");
     // Belegverzeichnis/Kurztext: weiter der Buchungstext des Belegs, nicht die einzelne Positionsbeschreibung
-    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Wasser");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
     expect(blatt).not.toContain("Wasserabrechnung");
   }, 30_000);
 
@@ -540,7 +542,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     await firma("SKR03");
     // Dieselbe Wasser-Abrechnung wie oben, aber „Wasser Grundpreis“ steht vor „Wasser“: Je Satz gilt die erste nicht-leere
     // Beschreibung seiner Posten in Positionsreihenfolge, auch wenn die knappere dahinter steht — wie bei jeder gewöhnlichen
-    // Gruppe (#3519). Der Test hält die Reihenfolge fest, statt sie zu verschweigen; die Gegenrichtung steht oben.
+    // Gruppe (#3519). Nur ein Posten, der genau „Wasser“ heißt, trägt den Art-Text „Frischwasser“; die Zusammensetzung bleibt
+    // „Wasser Grundpreis“ (#3668). Der Test hält die Reihenfolge fest, statt sie zu verschweigen; die Gegenrichtung steht oben.
     await abrechnungBeleg(
       "2025-08-20",
       [
@@ -577,7 +580,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       21_420,
       "Stromabrechnung",
     );
-    // Gegenprobe zum Wortkriterium: Ein Posten, der nur „Grundpreis“ heißt, enthält `strom` nicht; dann bleibt es Nebenkosten.
+    // Gegenprobe zum Wortkriterium: Ein Posten, der nur „Grundpreis“ heißt, enthält `strom` nicht; dann bleibt es
+    // Betriebskosten und Heizung (#3668).
     await abrechnungBeleg(
       "2025-08-21",
       [
@@ -591,11 +595,11 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(2);
-    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Gutschrift Strom", "Nachzahlung Nebenkosten"]);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Gutschrift Strom", "Nachzahlung Betriebskosten und Heizung"]);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Gutschrift Strom");
-    expect(blatt).toContain("Nachzahlung Nebenkosten");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
     expect(blatt).not.toContain("Stromabrechnung");
   }, 30_000);
 
@@ -628,14 +632,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
   it("führt die Gruppen einer Abrechnung nach Steuersatz absteigend, unabhängig von der Zeilenreihenfolge der Beträge (#3616)", async () => {
     await firma("SKR03");
-    // Drei Sätze derselben Wasser-Abrechnung, keine private Nutzung: 19 % „Wasser“, 7 % „Frischwasser“, 0 % „Abwasser“.
-    // Die Betragszeilen stehen in der Tabelle in aufsteigender Satzreihenfolge (in dieser Reihenfolge eingefügt), die
-    // Gruppen müssen trotzdem absteigend kommen: höchster Satz zuerst, wie die Betragsliste des Belegs. Daran hängt auch
-    // `ganz.beschreibung`, das die erste Gruppe nimmt.
+    // Drei Sätze derselben Wasser-Abrechnung, keine private Nutzung: 19 % „Wasser Grundpreis“, 7 % „Frischwasser“,
+    // 0 % „Abwasser“. Die Betragszeilen stehen in der Tabelle in aufsteigender Satzreihenfolge (in dieser Reihenfolge
+    // eingefügt), die Gruppen müssen trotzdem absteigend kommen: höchster Satz zuerst, wie die Betragsliste des Belegs.
+    // Daran hängt auch `ganz.beschreibung`, das die erste Gruppe nimmt.
     const id = await abrechnungBeleg(
       "2025-08-20",
       [
-        { taxRate: 1900, gesamt: 10_000, privat: 0, beschreibung: "Wasser" },
+        { taxRate: 1900, gesamt: 10_000, privat: 0, beschreibung: "Wasser Grundpreis" },
         { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
         { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
       ],
@@ -656,7 +660,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     const { belege } = await import("./arbeitszimmer-belege.ts");
     const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
     expect(beleg.gruppen.map((g) => g.satz)).toEqual([1900, 700, 0]);
-    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Gutschrift Wasser", "Gutschrift Frischwasser", "Gutschrift Abwasser"]);
-    expect(beleg.ganz.beschreibung).toBe("Gutschrift Wasser");
+    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Gutschrift Wasser Grundpreis", "Gutschrift Frischwasser", "Gutschrift Abwasser"]);
+    expect(beleg.ganz.beschreibung).toBe("Gutschrift Wasser Grundpreis");
   }, 30_000);
 });

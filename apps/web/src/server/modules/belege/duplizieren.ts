@@ -78,6 +78,8 @@ function duplicateFields(
     documentDate: todayDate,
     dueDate: null,
     payment: original.payment,
+    // Das Duplikat hat ein neues Belegdatum und damit ohne Angabe den heutigen Tag als Zahlungstag (#3625)
+    paidAt: null,
     note: "",
     vorsteuerAnteil: anteile.beleg,
     reverseCharge: original.reverseCharge,
