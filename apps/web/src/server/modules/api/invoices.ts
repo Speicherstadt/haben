@@ -149,7 +149,7 @@ export async function respondToReference(id: string, request: ApiRequest): Promi
   if (body.listStatus !== "storniert") return ok(body, 200, location(id));
   return fail(
     "conflict",
-    `Die Rechnung ${body.number} (ID ${id}) zu dieser externen Referenz ist storniert; die Referenz bleibt bei ihr. Eine Ersatzrechnung nennt sie in replacesInvoiceId.`,
+    `Die Rechnung ${body.number} (ID ${id}) zu dieser externen Referenz ist storniert; die Referenz bleibt bei ihr. Eine neue Rechnung legst du ohne die Referenz an; ersetzt sie die stornierte unverändert, nennt sie diese in replacesInvoiceId.`,
     { existingId: id },
   );
 }
