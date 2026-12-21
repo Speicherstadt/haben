@@ -21,6 +21,12 @@ import { JAHR_LAEUFT_ID } from "./TaxYearStatus.tsx";
  */
 const nachJahr = (year: number) => kalenderjahrZeitraum(year + 1).von;
 
+/** Betrieb, für den die Anlage EÜR vermerkt wird, bei eingeschalteten Betrieben (#484) */
+type Betrieb = { id: string; name: string };
+
+const dialogTitel = (art: VermerkArt, year: number, betrieb: Betrieb | undefined) =>
+  `${LABEL[art]} ${year}${betrieb ? ` (${betrieb.name})` : ""} als abgegeben vermerken`;
+
 /** Ein Vermerk, wie ihn annualOverview je Formular liefert */
 export interface JahresvermerkStand {
   id: string;
@@ -53,6 +59,7 @@ type VermerkDialog = { open: boolean; onOpen: (open: boolean) => void };
 export function AbgabeVermerken({
   art,
   year,
+  betrieb,
   berechnet,
   vermerkt,
   abweichung,
@@ -62,6 +69,7 @@ export function AbgabeVermerken({
 }: {
   art: VermerkArt;
   year: number;
+  betrieb?: Betrieb | undefined;
   /** Betrag aus den Buchungen; dient als Vorschlag und zum Vergleich, bei Einkommen-, Körperschaft- und Gewerbesteuer ungenutzt */
   berechnet: number;
   vermerkt: JahresvermerkStand | null;
@@ -109,7 +117,7 @@ export function AbgabeVermerken({
     event.preventDefault();
     if (!check() || (mitBetrag && cents === null)) return;
     await run(async () => {
-      const data = vermerkDaten({ art, year, filedOn, ticket, betrag: mitBetrag ? cents : null, begruendung, bestaetigt, file });
+      const data = vermerkDaten({ art, year, betriebId: betrieb?.id, filedOn, ticket, betrag: mitBetrag ? cents : null, begruendung, bestaetigt, file });
       const result = await vermerken({ data });
       if (!result.ok) throw new Error(result.message);
       setAbweichung(result.hinweis);
@@ -124,7 +132,7 @@ export function AbgabeVermerken({
   if (vermerkt) return <VermerktKarte art={art} year={year} berechnet={berechnet} vermerkt={vermerkt} abweichung={abweichung} />;
 
   const formular = (
-    <FormDialog open={open} title={`${LABEL[art]} ${year} als abgegeben vermerken`} onClose={() => !busy && setOpen(false)}>
+    <FormDialog open={open} title={dialogTitel(art, year, betrieb)} onClose={() => !busy && setOpen(false)}>
       <form ref={form} onSubmit={absenden} noValidate>
         {dialog && (
           <p className="small muted" style={{ margin: 0 }}>
@@ -265,6 +273,7 @@ function VermerkKarte({
 export function VermerkAbschnitt({
   art,
   year,
+  betrieb,
   berechnet,
   vermerkt,
   gesperrt,
@@ -272,6 +281,7 @@ export function VermerkAbschnitt({
 }: {
   art: VermerkArt;
   year: number;
+  betrieb?: Betrieb | undefined;
   berechnet: number;
   vermerkt: JahresvermerkStand | null;
   gesperrt?: string | null;
@@ -285,6 +295,7 @@ export function VermerkAbschnitt({
     <AbgabeVermerken
       art={art}
       year={year}
+      betrieb={betrieb}
       berechnet={berechnet}
       vermerkt={vermerkt}
       abweichung={abweichung}
@@ -364,6 +375,7 @@ function VermerktKarte({
 function vermerkDaten(v: {
   art: VermerkArt;
   year: number;
+  betriebId: string | undefined;
   filedOn: string;
   ticket: string;
   betrag: number | null;
@@ -374,6 +386,7 @@ function vermerkDaten(v: {
   const data = new FormData();
   data.append("form", v.art);
   data.append("year", String(v.year));
+  if (v.betriebId) data.append("betriebId", v.betriebId);
   data.append("filedOn", v.filedOn);
   data.append("transferTicket", v.ticket.trim());
   if (v.betrag !== null) data.append("amount", String(v.betrag));

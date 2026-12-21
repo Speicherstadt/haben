@@ -22,9 +22,12 @@ export function EstSection({ year, est, laufend }: { year: number; est: NonNulla
   const loadWerte = useServerFn(getMeinElsterWerte);
   const bilanz = est.gewinnermittlung === "bilanz";
   const anlage = est.einkunftsart ? ANLAGE[est.einkunftsart] : "Anlage S oder G";
+  const { betriebe } = est;
   const contribution = {
     tone: "hinweis" as const,
-    text: `Haben liefert nur den ${bilanz ? "steuerlichen Bilanzgewinn" : "Gewinn"} für ${anlage}, alles andere trägst du in Mein ELSTER ein.`,
+    text: betriebe
+      ? "Mit mehreren Betrieben trägst du den Gewinn je Betrieb in Mein ELSTER ein, jeden in die Anlage seiner Einkunftsart; Haben kopiert den Gesamtgewinn nicht."
+      : `Haben liefert nur den ${bilanz ? "steuerlichen Bilanzgewinn" : "Gewinn"} für ${anlage}, alles andere trägst du in Mein ELSTER ein.`,
   };
   return (
     <TaxReturnCard
@@ -39,9 +42,17 @@ export function EstSection({ year, est, laufend }: { year: number; est: NonNulla
         <>
           <ScrollTable className="report-table">
             <tbody>
-              <Row label="Anlage" value={anlage} text />
-              <Row label="Einkunftsart" value={est.einkunftsart ? EINKUNFTSART[est.einkunftsart] : "–"} text />
-              <Row label="Tätigkeit" value={est.taetigkeit || "–"} text />
+              {betriebe ? (
+                betriebe.map((b) => (
+                  <Row key={b.name} label={`${b.einkunftsart ? ANLAGE[b.einkunftsart] : "Anlage S oder G"}: ${b.name}`} value={formatEuro(b.gewinn)} />
+                ))
+              ) : (
+                <>
+                  <Row label="Anlage" value={anlage} text />
+                  <Row label="Einkunftsart" value={est.einkunftsart ? EINKUNFTSART[est.einkunftsart] : "–"} text />
+                  <Row label="Tätigkeit" value={est.taetigkeit || "–"} text />
+                </>
+              )}
               <Row
                 label={bilanz ? (est.gewinn < 0 ? "Steuerlicher Verlust" : "Steuerlicher Gewinn") : est.gewinn < 0 ? "Verlust laut EÜR" : "Gewinn laut EÜR"}
                 value={formatEuro(Math.abs(est.gewinn))}
@@ -70,7 +81,7 @@ export function EstSection({ year, est, laufend }: { year: number; est: NonNulla
         </>
       }
       submission={
-        <>
+        !betriebe && (
           <MeinElsterWerte
             load={() => loadWerte({ data: { form: "est", year } })}
             label={`${anlage} ${year}`}
@@ -78,7 +89,7 @@ export function EstSection({ year, est, laufend }: { year: number; est: NonNulla
             gesperrtDurch={laufend ? JAHR_LAEUFT_ID : undefined}
             menu={[]}
           />
-        </>
+        )
       }
     />
   );

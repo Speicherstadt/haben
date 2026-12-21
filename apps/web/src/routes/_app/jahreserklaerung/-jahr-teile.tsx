@@ -1,4 +1,7 @@
 import { formatEuro } from "@haben/core";
+import { useState } from "react";
+import { Field } from "../../../components/Field.tsx";
+import { Select } from "../../../components/Select.tsx";
 import { useAfaBuchen } from "../../../components/AfaBuchen.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -53,6 +56,26 @@ export function ArbeitszimmerAufstellungLink({ year, vorhanden }: { year: number
 }
 
 export function EuerSection({ data }: { data: Data }) {
+  const { betriebe } = data.euer;
+  return betriebe ? <EuerJeBetrieb data={data} betriebe={betriebe} /> : <EuerKarte data={data} />;
+}
+
+/**
+ * Die Anlage EÜR als Karte. Mit eingeschalteten Betrieben zeigt sie einen Betrieb (`betrieb`, `data.euer` und `data.euerRows` tragen dann
+ * dessen Werte, EuerJeBetrieb), ohne `betrieb` mit `gesamt` die Summe aller Betriebe ohne Abgabe (#484).
+ */
+function EuerKarte({
+  data,
+  betrieb,
+  ohneZuordnung = 0,
+  gesamt = false,
+}: {
+  data: Data;
+  betrieb?: { id: string; name: string } | undefined;
+  /** Gewinnwirkung der Buchungen ohne Zuordnung, die der Rückfall-Betrieb trägt */
+  ohneZuordnung?: number;
+  gesamt?: boolean;
+}) {
   const { euer } = data;
   // Fehlt nur die AfA des Jahres, lässt sie sich hier buchen (#2884); die Anlage EÜR gibt es nie in GmbH und UG, Privatnutzung also immer
   const afa = useAfaBuchen(euer.afaBuchen ?? { jahr: data.year, anlagen: 0, summe: 0, fahrzeuge: [], buchbar: false }, { person: true, zuDenAnlagen: true });
@@ -64,17 +87,23 @@ export function EuerSection({ data }: { data: Data }) {
   return (
     <TaxReturnCard
       id="euer"
-      name="Anlage EÜR"
-      title="Anlage EÜR"
-      state={filingState(euer)}
+      name={betrieb ? `Anlage EÜR ${betrieb.name}` : "Anlage EÜR"}
+      title={betrieb ? `Anlage EÜR ${betrieb.name}` : gesamt ? "Anlage EÜR Gesamt" : "Anlage EÜR"}
+      state={gesamt ? null : filingState(euer)}
       issues={cardIssues(euer.issues, { "afa-buchen": afaKnopf })}
       result={jahresergebnisFakt("euer", euer.submitted?.amount ?? euer.gewinn)}
       figures={
         <>
           <NoticeBanner notice={afa.notice} />
           {afa.rueckfrage}
-          <ErklaerteZeilen form="euer" year={data.year} zeilen={euer.erklaert} vermerkt={euer.submitted !== null} />
+          <ErklaerteZeilen form="euer" year={data.year} zeilen={euer.erklaert} vermerkt={euer.submitted !== null} betriebId={betrieb?.id} />
           <EuerTabelle data={data} />
+          {ohneZuordnung !== 0 && (
+            <p className="small muted">
+              Davon ohne Zuordnung: {formatEuro(ohneZuordnung)}. Haben rechnet es diesem Betrieb zu, weil die Buchungen keine Kostenstelle eines Betriebs
+              tragen.
+            </p>
+          )}
           <ArbeitszimmerAufstellungLink year={data.year} vorhanden={data.arbeitszimmerAufstellung} />
           {euer.anlagen.length > 0 && (
             <div className="field-group">
@@ -120,8 +149,56 @@ export function EuerSection({ data }: { data: Data }) {
           )}
         </>
       }
-      submission={<SubmitPanel form="euer" data={data} sperrgrund={sperrgrund(euer.issues)} sent={Boolean(euer.sent)} submitted={euer.submitted} />}
+      submission={
+        gesamt ? (
+          <p className="small muted">
+            Die Anlage EÜR geht je Betrieb raus. Gesamt zeigt die Summe aller Betriebe; übermittelt oder vermerkt wird beim Betrieb.
+          </p>
+        ) : (
+          <SubmitPanel form="euer" data={data} betrieb={betrieb} sperrgrund={sperrgrund(euer.issues)} sent={Boolean(euer.sent)} submitted={euer.submitted} />
+        )
+      }
     />
+  );
+}
+
+/** Mit eingeschalteten Betrieben: der Schalter „Anlage EÜR für“ wählt einen Betrieb oder Gesamt, die Karte zeigt dessen Stand */
+function EuerJeBetrieb({ data, betriebe }: { data: Data; betriebe: NonNullable<Data["euer"]["betriebe"]> }) {
+  const GESAMT = "gesamt";
+  // Zuerst der erste Betrieb ohne Abgabe, sonst Gesamt
+  const [gewaehlt, setGewaehlt] = useState(() => betriebe.find((b) => !b.sent && !b.submitted)?.betrieb.id ?? GESAMT);
+  const eintrag = betriebe.find((b) => b.betrieb.id === gewaehlt);
+  const zeilen = data.euerBetriebe?.find((b) => b.id === gewaehlt)?.euerRows;
+  return (
+    <div className="stack">
+      <Field label="Anlage EÜR für">
+        {(control) => (
+          <Select
+            {...control}
+            value={gewaehlt}
+            onChange={setGewaehlt}
+            options={[
+              ...betriebe.map((b) => ({
+                value: b.betrieb.id,
+                label: b.betrieb.name,
+                description: filingState(b).done ? "Abgegeben" : "Offen",
+              })),
+              { value: GESAMT, label: "Gesamt", description: "Summe aller Betriebe, ohne Abgabe" },
+            ]}
+          />
+        )}
+      </Field>
+      {eintrag && zeilen ? (
+        <EuerKarte
+          key={eintrag.betrieb.id}
+          data={{ ...data, euer: { ...data.euer, ...eintrag }, euerRows: zeilen }}
+          betrieb={eintrag.betrieb}
+          ohneZuordnung={eintrag.ohneZuordnung}
+        />
+      ) : (
+        <EuerKarte key={GESAMT} data={data} gesamt />
+      )}
+    </div>
   );
 }
 
