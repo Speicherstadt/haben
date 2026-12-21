@@ -21,7 +21,7 @@ description: >-
 - **Vorsteuer nur auf den betrieblichen Teil.** Abziehbar ist die Vorsteuer für Leistungen für das Unternehmen ([§ 15 Abs. 1 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)); für die Aufteilung gilt [§ 15 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html) mit sachgerechter Schätzung nach UStAE 15.2c Abs. 2 und 8, sinngemäß wie UStAE 15.16 Abs. 4. Der private Teil der Steuer geht in die Entnahme.
 - **Je Steuersatz.** Die Entnahme steht als eine Zeile auf den Privatentnahmen; die Beträge je Satz mindern Aufwand und Vorsteuer nach demselben Verhältnis. Die Regel der Entnahme bleibt [Rundung des Privatanteils](privatanteil-rundung.md): Der private Anteil wird vom Brutto der Differenz je Steuersatz gerundet, ebenso aus ihrer Steuer, das Netto ist der Rest; die Fläche bleibt [Fläche an der Entnahme](positionen-allocation.md).
 - **Ein Guthaben dreht die Entnahme mit.** Die Entnahme wird negativ und steht dann im Haben der Privatentnahmen; Aufwand und Vorsteuer kehren sich wie beim Beleg.
-- **Verschiedene Anteile halten an.** Tragen die Positionen einer Abrechnung verschiedene Privatanteile, hält Buchen an wie bei mehreren Kategorien; gebucht wird dann gar nicht, denn verschiedene Anteile ließen sich nicht in einer Entnahme je Satz zusammenfassen. Die Meldung in `abrechnungKontierung` (`belege/buchungsreife.ts`) nennt den Grund.
+- **Verschiedene Anteile halten an.** Tragen die Positionen einer Abrechnung verschiedene Privatanteile, hält Buchen an wie bei mehreren Kategorien; gebucht wird dann gar nicht, denn verschiedene Anteile ließen sich nicht in einer Entnahme je Satz zusammenfassen. Die Meldung in `abrechnungKontierung` (`belege/abrechnung-buchungsreife.ts`) nennt den Grund.
 - **Privat bezahlt ändert nichts.** Die Vorauszahlungen stehen als Aufwand in den Büchern, gleich ob von der Bank oder als Einlage. Die Entnahme bleibt dieselbe, nur die Gegenbuchung wechselt: statt Verbindlichkeiten das Privatkonto, bei einem Guthaben mit umgekehrtem Vorzeichen.
 - **In GmbH und UG hält das Buchen weiter an.** Privat Genutztes ist dort Arbeitslohn oder verdeckte Gewinnausschüttung, keine Entnahme. Auch mehrere Kategorien in einer Abrechnung halten weiter an; das regelt [Abrechnung über einen Zeitraum bucht die Differenz](abrechnung-zeitraum.md).
 
@@ -46,7 +46,7 @@ A lässt den privaten Teil als Betriebsausgabe stehen. Weg C nimmt den Anteil vo
 **Folgen:**
 
 - Keine Migration: `documents.abrechnung` (0497) trägt Saldo und Kostensumme, `document_amounts` trägt weiter die Differenz, die Entnahme steht im Journal.
-- Die Sperre in `abrechnungKontierung` (`belege/buchungsreife.ts`) fällt für einen einheitlichen Privatanteil; sie bleibt für verschiedene Anteile, mehrere Kategorien und für GmbH und UG.
+- Die Sperre in `abrechnungKontierung` (`belege/abrechnung-buchungsreife.ts`) fällt für einen einheitlichen Privatanteil; sie bleibt für verschiedene Anteile, mehrere Kategorien und für GmbH und UG.
 - Die Differenz der Abrechnung wird nach Nettokosten auf die Steuersätze verteilt (`abrechnungBetraege` in `belege/extraction-abrechnung.ts`).
 - `positionenDerAbrechnung` gibt den Positionen einer Abrechnung die Steuer ihres eigenen Netto: Ohne sie ließ sich eine Entnahme nach Fläche zu 19 % nicht speichern, und die Buchung könnte den privaten Teil der Vorsteuer nicht abziehen.
 - „So wird gebucht“ zeigt die Entnahme als Zeile. Eine Summenzeile „davon betrieblich/privat“ gibt es nicht.

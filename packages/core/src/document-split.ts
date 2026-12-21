@@ -58,7 +58,7 @@ export interface DocumentRateAmount {
 const sum = (values: Cents[]) => values.reduce((s, v) => s + v, 0);
 
 /** Plus und Minus im selben Satz; eine Gutschrift hat nur negative Zeilen */
-function gemischteVorzeichen(nettos: readonly Cents[]): boolean {
+export function gemischteVorzeichen(nettos: readonly Cents[]): boolean {
   return nettos.some((net) => net > 0) && nettos.some((net) => net < 0);
 }
 
