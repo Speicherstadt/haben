@@ -22,7 +22,7 @@ RUN bun run build \
 
 # Laufzeit auf Wolfi statt Debian: glibc wie bisher (ERiC ist eine glibc-Bibliothek, Alpine mit musl ginge nicht),
 # mit aktuellen Systempaketen. Der Digest hält den Build reproduzierbar, Renovate hebt ihn an.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5
 # Dasselbe Bun wie in der Build-Stufe (glibc-Build); Renovate verfolgt oven/bun weiter an beiden Stellen
 COPY --from=docker.io/oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 # MuPDF bringt Ersatzschriften für die PDF-Standardschriften selbst mit.

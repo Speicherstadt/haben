@@ -110,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       expect(await sql`select wirtschaftsjahr_beginn, sphaeren, mehrere_betriebe from company where id=1`).toEqual([
         { wirtschaftsjahr_beginn: 1, sphaeren: false, mehrere_betriebe: false },
       ]);
-      // Altbestand mit den Nummern der Auftragsbestätigungen und Lieferscheine wie bisher (Migration 0544, #3610)
+      // Altbestand mit den Nummern der Auftragsbestätigungen und Lieferscheine wie bisher (Migration 0548, #3610)
       expect(
         await sql`select order_confirmation_number_format, order_confirmation_counter_running, delivery_note_counter_running from company where id=1`,
       ).toEqual([{ order_confirmation_number_format: "AB-{JJJJ}-{NNN}", order_confirmation_counter_running: false, delivery_note_counter_running: false }]);

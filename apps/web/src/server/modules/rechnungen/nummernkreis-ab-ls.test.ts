@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-const MIGRATION = readFileSync(new URL("../../../../drizzle/0545_nummernkreise_ab_ls_trigger.sql", import.meta.url), "utf8");
+const MIGRATION = readFileSync(new URL("../../../../drizzle/0549_nummernkreise_ab_ls_trigger.sql", import.meta.url), "utf8");
 
 /** Format, durchlaufender Zähler und nächste Nummer für Auftragsbestätigungen und Lieferscheine (#3610) */
 describe.skipIf(!testDatabaseUrl)("Nummernkreise der Auftragsbestätigungen und Lieferscheine (Postgres, #3610)", () => {
@@ -37,7 +37,7 @@ describe.skipIf(!testDatabaseUrl)("Nummernkreise der Auftragsbestätigungen und 
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
     const { createContact } = await import("../stammdaten/index.ts");
-    const { CONTACT_DEFAULTS } = await import("../api/schemas.ts");
+    const { CONTACT_DEFAULTS } = await import("../api/contacts-schemas.ts");
     contactId = (await createContact(actor, { ...CONTACT_DEFAULTS, name: "Nordwerk Software GmbH", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg" }))
       .id;
   });
@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Nummernkreise der Auftragsbestätigungen und 
     expect((await rechnungen.listFinalDeliveryNotes({ year: 2027 })).map((note) => note.number)).toEqual(["LS0370"]);
   });
 
-  it("Migration 0545: die Zähler beginnen hinter der höchsten vergebenen Nummer je Jahr", async () => {
+  it("Migration 0549: die Zähler beginnen hinter der höchsten vergebenen Nummer je Jahr", async () => {
     await bestaetigung("2025-11-03");
     await lieferschein("2025-11-04");
     await bestaetigung("2026-01-05");

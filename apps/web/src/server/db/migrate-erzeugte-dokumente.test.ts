@@ -87,7 +87,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: erzeugte Dokumente im Dokumentensp
     const letzter = vorher.kette.at(-1)!.seq;
     expect(await sql`select seq, row_hash from audit_log where seq <= ${letzter} order by seq`).toEqual(vorher.kette);
     // Danach nur, was spätere Migrationen anhängen: Formate der Siegel und Hinweis auf ihre Umstellung (0480, #2780) und
-    // die Zähler der Auftragsbestätigungen und Lieferscheine hinter ihrer höchsten Nummer (0545, #3610)
+    // die Zähler der Auftragsbestätigungen und Lieferscheine hinter ihrer höchsten Nummer (0549, #3610)
     expect(
       await sql`select table_name, actor from audit_log where seq > ${letzter}
         and not (table_name in ('seal_formats', 'seal_documents', 'order_confirmation_number_counters', 'delivery_note_number_counters')

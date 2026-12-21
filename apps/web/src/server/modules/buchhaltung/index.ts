@@ -89,6 +89,8 @@ export { createPauschale, listPauschalen, pauschaleInputSchema, reversePauschale
 export { jahrespauschaleBetrag, tagespauschaleAusschluss } from "./pauschalen-ausschluss.ts";
 export {
   iabBestand,
+  iabBetriebAendern,
+  iabBetriebe,
   iabErfassen,
   iabErfassungSchema,
   iabEuerWerte,
