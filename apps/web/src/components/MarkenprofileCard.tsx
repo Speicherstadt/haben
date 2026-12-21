@@ -247,7 +247,7 @@ function ProfilFelder({
         <Field label="Name" hint="Für die Auswahl, steht nicht auf dem Beleg" error={error("name")}>
           {(control) => <input {...control} value={eingabe.name} maxLength={60} onChange={(e) => setze("name")(e.target.value)} />}
         </Field>
-        <Field label="Marke" hint="Für die Fußzeile ({brand}) und eigene Layouts; leer = keine">
+        <Field label="Marke" hint="Für die Fußzeile ({marke}) und eigene Layouts; leer = keine">
           {(control) => <input {...control} value={eingabe.brand} maxLength={120} onChange={(e) => setze("brand")(e.target.value)} />}
         </Field>
       </div>

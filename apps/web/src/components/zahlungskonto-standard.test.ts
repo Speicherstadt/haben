@@ -9,6 +9,7 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 // Die Kontaktauswahl im Editor lädt über Server-Funktionen, die ohne Env-Variablen beim Laden scheitern
 vi.mock("../server/functions/contacts.ts", () => ({ saveContact: vi.fn(), findContactsByUstIdFn: vi.fn(), getContactDetail: vi.fn() }));
 vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
+vi.mock("../server/functions/markenprofile.ts", () => ({ getMarkenprofilAuswahl: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: vi.fn() }), Link: () => null }));
 

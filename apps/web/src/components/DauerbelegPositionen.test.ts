@@ -9,6 +9,7 @@ import { DauerbelegPositionen, positionenStep, satzAuswahl } from "./DauerbelegP
 // gebraucht, die Beträge stehen ohne Kontakte da
 vi.mock("../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));
 vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
+vi.mock("../server/functions/markenprofile.ts", () => ({ getMarkenprofilAuswahl: vi.fn() }));
 
 /*
  * Positionen im Dauerbeleg (#2816, #2812, #355): Jede Position trägt ihre eigene Kategorie, die Vorlage selbst hat keine.
