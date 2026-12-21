@@ -32,8 +32,10 @@ import {
  * Das Blatt hat drei Teile (#3538): Seite 1 mit Kopf, betriebenem Anteil, Abzugsmethode, Jahresübersicht nach Kostenart,
  * Belegverzeichnis und Umfang; danach je ein Halbjahr (Januar bis Juni, Juli bis Dezember) mit Monatssummen. Die Spalten je
  * Zeile sind Betr. netto, USt betr., Betr. brutto, Privat brutto und Gesamt; `betrieblich` bleibt der Betrag der Zeile,
- * der in die Anlage EÜR (E6003101) eingeht, und `e6003101` trägt die tatsächlichen Aufwendungen aus E6003101 laut Anlage
- * EÜR für die Zeile unter der Jahresübersicht (#3624). Bezugsbasis der Zeilen ist das wirksame Zahlungsdatum
+ * dessen Summe die tatsächlichen Aufwendungen ergibt und ohne EÜR-Figur den Wert von `e6003101` bildet. `e6003101`
+ * trägt die tatsächlichen Aufwendungen aus E6003101 laut Anlage EÜR (ohne Jahrespauschale) für die Zeile unter der
+ * Jahresübersicht; sie kann bei einer Ratenzahlung über die Jahresgrenze um einen Cent von der Summe `betrieblich`
+ * abweichen (#3624). Bezugsbasis der Zeilen ist das wirksame Zahlungsdatum
  * (§ 11 Abs. 2 EStG); Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“ und zählen in keine Summe.
  */
 
