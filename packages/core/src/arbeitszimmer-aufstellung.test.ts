@@ -184,6 +184,28 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(bauen(rueckwaerts).jahresuebersicht.map((j) => j.buchung)).toEqual(erwartet);
   });
 
+  it("sortiert Strom-Bezeichnungen ohne „Abschlag“ vor Nachzahlung Strom und Gutschrift Strom (#3622)", () => {
+    const kosten = ["Gutschrift Strom", "Nachzahlung Strom", "Vorauszahlung Strom", "Strom", "Abschlag Strom"].map((bezeichnung, i) =>
+      zeile({
+        beleg: `beleg-${i + 1}`,
+        bezeichnung,
+        datum: `2026-0${i + 1}-10`,
+        betrieblich: 1_000,
+        netto: 1_000,
+        steuer: 190,
+        brutto: 1_190,
+        privat: 0,
+      }),
+    );
+    expect(bauen(kosten).jahresuebersicht.map((j) => j.buchung)).toEqual([
+      "Abschlag Strom",
+      "Strom",
+      "Vorauszahlung Strom",
+      "Nachzahlung Strom",
+      "Gutschrift Strom",
+    ]);
+  });
+
   it("hält Belege ohne Zahlung getrennt und zählt sie in keine Summe", () => {
     const a = bauen([zeile({ datum: "2026-02-10" })], {
       ohneZahlung: [zeile({ datum: null, beleg: "beleg-offen", betrieblich: 12_000, netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0 })],
