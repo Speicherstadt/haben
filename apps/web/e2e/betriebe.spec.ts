@@ -94,6 +94,7 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   // Ein Fehler an der W-IdNr: Mit Enter aus dem Feld abgeschickt, sagt ihn die Meldung an; mit dem Knopf liest ihn der Fokus vor, nicht beides (#484)
   await neuerBetrieb.getByLabel("Name des Betriebs").fill("Zzz Prüfung");
   await pickOption(neuerBetrieb.getByRole("combobox", { name: "Einkunftsart" }), "Gewerbebetrieb");
+  await neuerBetrieb.getByRole("heading", { name: "Eigene Steuernummer und W-IdNr" }).click();
   const wIdnr = neuerBetrieb.getByLabel("W-IdNr", { exact: true });
   await wIdnr.fill("DE123456789-00001");
   await wIdnr.press("Enter");
