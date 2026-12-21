@@ -7,6 +7,10 @@ export type ActionMenuItem = {
   label: string;
   icon?: IconName;
   disabled?: boolean;
+  /** Filter statt Aktion: gewählt oder nicht, mit Häkchen am Ende der Zeile */
+  checked?: boolean;
+  /** Mit `checked`: Von diesen Punkten gilt immer genau einer */
+  radio?: boolean;
   /** Linie davor, etwa vor „Alle Verbindungen“ am Ende des Menüs einer Karte; am ersten Punkt keine */
   trenner?: boolean;
   /** Gefahr, etwa Löschen: roter Text */
@@ -24,7 +28,7 @@ export type ActionMenuItem = {
 
 function enabledMenuItems(menu: HTMLElement | null): HTMLElement[] {
   if (!menu) return [];
-  return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+  return [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
 }
 
 /**
@@ -72,10 +76,10 @@ export function useSchwebendeLage(
  * Menüknopf `⋯` für weitere Aktionen in der Aktionsleiste am Handy (#396, Variante E), nach dem Muster „Menu Button“
  * der WAI-ARIA APG: öffnet mit Enter, Leertaste oder Pfeil nach unten/oben, hält die Pfeiltasten im Menü und setzt den
  * Fokus bei Escape zurück auf den Auslöser. Mit `text` ist der Auslöser ein Knopf mit Text und `chevron-down`
- * („Konto verbinden ▾“ auf der Bankseite, #1951); sein Text ist dann auch der Name des Menüs.
+ * („Konto verbinden ▾“ auf der Bankseite, #1951); sein Text ist dann auch der Name des Menüs, mit `label` davor („Filter: Offen · 9“).
  */
 export function MoreActionsMenu({
-  label = "Weitere Aktionen",
+  label,
   text,
   icon = "more",
   items,
@@ -110,6 +114,7 @@ export function MoreActionsMenu({
   const ownTrigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const name = text ? (label ? `${label}: ${text}` : text) : (label ?? "Weitere Aktionen");
 
   const setTriggerRef = (node: HTMLButtonElement | null) => {
     ownTrigger.current = node;
@@ -180,7 +185,7 @@ export function MoreActionsMenu({
         ref={setTriggerRef}
         type="button"
         className={`btn${text ? "" : " btn-icon"}${primary ? " btn-primary" : ""}${ghost ? " btn-ghost" : ""}${griff ? " griff" : ""}`}
-        aria-label={text ? undefined : label}
+        aria-label={name === text ? undefined : name}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -193,7 +198,7 @@ export function MoreActionsMenu({
       >
         {text ? (
           <>
-            {text}
+            <span className="ellipsis">{text}</span>
             <Icon name="chevron-down" size={16} />
           </>
         ) : (
@@ -201,7 +206,7 @@ export function MoreActionsMenu({
         )}
       </button>
       {open && (
-        <div ref={menu} id={menuId} role="menu" aria-label={text ?? label} className="split-menu" style={lage} onKeyDown={onMenuKey}>
+        <div ref={menu} id={menuId} role="menu" aria-label={name} className="split-menu" style={lage} onKeyDown={onMenuKey}>
           <MenuPunkte items={items} schliessen={() => closeMenu(true)} />
         </div>
       )}
@@ -210,7 +215,7 @@ export function MoreActionsMenu({
 }
 
 /** Die Punkte des Menüs; ein Klick schließt es (Fokus zurück auf den Auslöser) und führt den Punkt aus */
-function MenuPunkte({ items, schliessen }: { items: ActionMenuItem[]; schliessen: () => void }) {
+export function MenuPunkte({ items, schliessen }: { items: ActionMenuItem[]; schliessen: () => void }) {
   return items.map((item, index) => [
     item.trenner && index > 0 && <hr key={`${item.key}-trenner`} className="split-menu-trenner" />,
     item.href ? (
@@ -229,7 +234,8 @@ function MenuPunkte({ items, schliessen }: { items: ActionMenuItem[]; schliessen
       <button
         key={item.key}
         type="button"
-        role="menuitem"
+        role={item.checked === undefined ? "menuitem" : item.radio ? "menuitemradio" : "menuitemcheckbox"}
+        aria-checked={item.checked}
         className={item.danger ? "danger" : undefined}
         tabIndex={-1}
         disabled={item.disabled}
@@ -248,6 +254,7 @@ function MenuPunkte({ items, schliessen }: { items: ActionMenuItem[]; schliessen
         ) : (
           <span>{item.label}</span>
         )}
+        {item.checked && <Icon name="check" size={16} />}
       </button>
     ),
   ]);

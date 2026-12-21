@@ -2,6 +2,7 @@ import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
+import { erwarteErklaerung } from "./bank-panel.ts";
 import { readFileSync } from "node:fs";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
@@ -211,7 +212,6 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
 
 test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", async () => {
   await go("/bank");
-  await expect(page.locator(".page-head").getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Datei importieren", exact: true })).toHaveCount(0);
   await go("/einstellungen?bereich=bank");
   await expect(page.getByText("Noch keine Verbindungen.", { exact: false })).toBeVisible();
@@ -930,10 +930,9 @@ test("Überweisung als SEPA-Datei: offenen Beleg wählen, Datei herunterladen, V
   await accountForm.getByRole("textbox", { name: "Name" }).fill("Girokonto");
   await accountForm.getByRole("textbox", { name: "IBAN" }).fill("DE45 1203 0000 1234 5678 90");
   await accountForm.getByRole("button", { name: "Konto anlegen" }).click();
-  // Das neue Konto ist gewählt: seine Karte steht in der Leiste (#1951)
+  // Das neue Konto ist gewählt: seine Kachel steht über der Liste (#1951)
   await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Girokonto/ })).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".page-head").getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Umsätze" }).getByRole("button", { name: "Datei importieren", exact: true })).toBeVisible();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Datei importieren", exact: true })).toBeVisible();
 
   await go("/einstellungen?bereich=bank");
   const giro = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Girokonto", exact: true }) });
@@ -1031,13 +1030,13 @@ test("Kontoauszug importieren und zuordnen", async () => {
     await warteAufSeite(page);
     // Erst zuordnen, wenn rechts der angeklickte Umsatz steht
     await expect(page.getByRole("heading", { name: party })).toBeVisible();
-    await expect(page.getByText("Bester Treffer")).toBeVisible();
+    const panel = page.getByRole("complementary", { name: "Zuordnung" });
     // Die Abbuchung der Überweisung aus Haben erkennt der Abgleich an ihrer Referenz
-    if (party === "Funknetz Mobil GmbH") await expect(page.getByText(`Überweisung aus Haben (${endToEndId})`)).toBeVisible();
-    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Zuordnen" }).click());
+    await erwarteErklaerung(panel, party === "Funknetz Mobil GmbH" ? `Überweisung aus Haben (${endToEndId})` : "Betrag stimmt exakt");
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Zuordnen", exact: true }).click());
     // Erst weiter, wenn die Zuordnung dieses Umsatzes gespeichert ist: danach springt die Auswahl zum nächsten offenen
     // Umsatz. Ein vorzeitiges Weiterklicken bricht die laufende Anfrage ab.
-    await expect(page.getByRole("complementary", { name: "Zuordnung" }).getByRole("heading", { name: party })).toBeHidden();
+    await expect(panel.getByRole("heading", { name: party })).toBeHidden();
   }
 });
 
@@ -1049,10 +1048,9 @@ test("Zuordnen-Panel: der Satz zur Rechnung nennt die Bedingung für „bezahlt�
     .click();
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await expect(panel.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
-  await expect(panel.getByText("Bester Treffer")).toBeVisible();
   // Ein Teilbetrag im Feld: Der Satz verspricht „bezahlt“ nur, wenn die Zahlung den offenen Betrag deckt
   await panel.getByLabel("Betrag").fill("500,00");
-  await expect(panel).toContainText("Deckt die Zahlung den offenen Betrag, gilt die Rechnung als bezahlt (Bank an Forderungen)");
+  await erwarteErklaerung(panel, "Deckt die Zahlung den offenen Betrag, gilt die Rechnung als bezahlt (Bank an Forderungen)");
 });
 
 test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {

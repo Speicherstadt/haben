@@ -8,6 +8,7 @@ import { ericSenden } from "./elster-senden.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { wegWaehlen } from "./bank-panel.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
 import { durchlaufSeite } from "./einrichtung.ts";
 
@@ -233,7 +234,7 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
     .click();
   await warteAufSeite(page);
   await expect(page.getByRole("heading", { name: "Erika Gesellschafter" })).toBeVisible();
-  await page.getByRole("button", { name: "Direkt buchen" }).click();
+  await wegWaehlen(page.getByRole("complementary", { name: "Zuordnung" }), "Direkt buchen");
   await page.getByLabel("Buchen als").selectOption({ label: "Lohn/Gehalt an Mitarbeiter" });
   expect(await axe(), "/bank Lohnzahlung").toEqual([]);
   await page.getByRole("button", { name: "Buchen", exact: true }).click();

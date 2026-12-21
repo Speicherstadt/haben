@@ -3,10 +3,9 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
 import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
-import { Field } from "../../components/Field.tsx";
+import { FactRows, MatchSummary } from "../../components/MatchSummary.tsx";
 import { NewTabLink } from "../../components/NewTabLink.tsx";
 import { UploadButton } from "../../components/UploadButton.tsx";
-import { Icon } from "../../components/Icon.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { type Allocation, type Data, type Detail, itemLabel, zuordnungText } from "./-bank-daten.ts";
@@ -22,39 +21,33 @@ const appRoute = getRouteApi("/_app");
 type Direct = NonNullable<Detail["direct"]>;
 type Counterpart = NonNullable<Direct["counterpart"]>;
 
-export function UmsatzKopf({ tx }: { tx: Detail["transaction"] }) {
+/** Der gewählte Umsatz: in der Kopfleiste Name und Betrag, darunter seine Angaben in Zeilen; was fehlt, entfällt */
+export function UmsatzKopf({ tx, vonHand = null }: { tx: Detail["transaction"]; vonHand?: Detail["vonHand"] | null }) {
+  // Von Hand ist ein Zusatz am Datum; erst ein Storno braucht eine eigene Zeile
+  const storno = vonHand && (vonHand.stornoVon ? "Storno, von Hand" : vonHand.storniert && "Von Hand, storniert");
   return (
-    <section aria-label="Umsatzdetails" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div className="small muted">Ausgewählter Umsatz</div>
-      <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{tx.counterpartyName || "–"}</h2>
-      <div className="amount" style={{ fontSize: 24, fontWeight: 600, color: tx.amount > 0 ? "var(--accent-ink)" : undefined }}>
-        {tx.amount > 0 ? "+" : "−"}
-        {formatEuro(Math.abs(tx.amount))}
+    <section aria-label="Umsatzdetails" className="tx-detail">
+      <div className="tx-detail-kopf">
+        <h2>{tx.counterpartyName || "–"}</h2>
+        <span className={tx.amount > 0 ? "amount zugang" : "amount"}>
+          {tx.amount > 0 ? "+" : "−"}
+          {formatEuro(Math.abs(tx.amount))}
+        </span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-        <Field label="Buchungsdatum">{(control) => <input {...control} disabled value={formatDate(tx.bookingDate)} />}</Field>
-        <Field label="Wertstellung">{(control) => <input {...control} disabled value={tx.valueDate ? formatDate(tx.valueDate) : "–"} />}</Field>
+      <div className="tx-fakten">
+        <FactRows
+          rows={[
+            ["Datum", `${formatDate(tx.bookingDate)}${vonHand && !storno ? " · von Hand" : ""}`],
+            ["Wertstellung", tx.valueDate && tx.valueDate !== tx.bookingDate && formatDate(tx.valueDate)],
+            ["Zweck", tx.purpose],
+            ["IBAN", tx.counterpartyIban?.replace(/(.{4})/g, "$1 ").trim()],
+            ["Referenz", tx.bankReference],
+            ["Herkunft", storno && `${storno} · ${formatDate(vonHand.createdAt)}`],
+            ["Fundstelle", vonHand?.reference],
+            ["Noch offen", tx.open !== 0 && tx.open !== tx.amount && formatEuro(Math.abs(tx.open))],
+          ]}
+        />
       </div>
-      <Field label={tx.amount > 0 ? "Sender" : "Empfänger"}>{(control) => <input {...control} disabled value={tx.counterpartyName || "–"} />}</Field>
-      <Field label="IBAN der Gegenpartei">
-        {(control) => (
-          <input
-            {...control}
-            className="mono"
-            spellCheck={false}
-            autoCapitalize="off"
-            disabled
-            value={tx.counterpartyIban?.replace(/(.{4})/g, "$1 ").trim() || "–"}
-          />
-        )}
-      </Field>
-      <Field label="Verwendungszweck">
-        {(control) => (
-          <textarea {...control} className="autogrow" rows={1} style={{ minHeight: 0, maxHeight: "none", resize: "none" }} disabled value={tx.purpose || "–"} />
-        )}
-      </Field>
-      {tx.bankReference && <Field label="Bankreferenz">{(control) => <input {...control} disabled value={tx.bankReference ?? ""} />}</Field>}
-      {tx.open !== 0 && tx.open !== tx.amount && <div className="small">Noch offen: {formatEuro(Math.abs(tx.open))}</div>}
     </section>
   );
 }
@@ -163,40 +156,27 @@ function ZuordnungName({ a, gesellschaft }: { a: Allocation; gesellschaft: boole
 }
 
 export function BesterTreffer({ best }: { best: Detail["suggestions"][number] }) {
+  const { item } = best;
   return (
-    <div className="stack" style={{ gap: 10 }}>
-      <div className="section-label">Bester Treffer</div>
-      <div className="match-card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontWeight: 600 }}>{best.item.type === "document" ? `Beleg ${best.item.partyName}` : itemLabel(best.item)}</span>
-            <span className="small muted">
-              {best.item.type === "ustva"
-                ? `${best.item.open < 0 ? "fällig" : "Erstattung ab"} ${formatDate(best.item.date)}`
-                : `vom ${formatDate(best.item.date)}`}
-              {best.item.dueDate && best.item.type !== "ustva" ? ` · fällig ${formatDate(best.item.dueDate)}` : ""}
-              {best.item.type === "document" && best.item.number ? ` · ${best.item.number}` : ""}
-            </span>
-          </div>
-          <span className="amount">{formatEuro(Math.abs(best.item.open))}</span>
-        </div>
-        <ul className="reasons">
-          {best.reasons.map((reason) => (
-            <li key={reason}>
-              <Icon name="check" size={16} />
-              {reason}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        {best.item.type === "invoice"
+    <MatchSummary
+      label="Vorschlag"
+      title={item.type === "document" ? `Beleg ${item.number || item.partyName}` : itemLabel(item)}
+      rows={[
+        [
+          item.type === "ustva" && item.open >= 0 ? "Erstattung ab" : "Fällig",
+          item.type === "ustva" ? formatDate(item.date) : item.dueDate && formatDate(item.dueDate),
+        ],
+        ["Offen", formatEuro(Math.abs(item.open))],
+      ]}
+      reasons={[...(item.type === "ustva" ? [] : [`Vom ${formatDate(item.date)}`]), ...best.reasons]}
+      note={
+        item.type === "invoice"
           ? "Deckt die Zahlung den offenen Betrag, gilt die Rechnung als bezahlt (Bank an Forderungen). Bei Ist-Versteuerung wird die Umsatzsteuer anteilig mit der Zahlung fällig."
-          : best.item.type === "ustva"
+          : item.type === "ustva"
             ? `Bucht wie „${DIRECT_BOOKINGS.ustVorauszahlung}“ auf die Umsatzsteuer-Vorauszahlungen, mit Bezug auf die Voranmeldung.`
-            : "Bucht Verbindlichkeiten an Bank."}
-      </p>
-    </div>
+            : "Bucht Verbindlichkeiten an Bank."
+      }
+    />
   );
 }
 
@@ -218,18 +198,11 @@ export function DirektVorschlagKarte({
   const partner = useGbrPartnerFeld(partners);
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <div className="section-label">Vorschlag ohne Rechnung</div>
-      <div className="match-card">
-        <span style={{ fontWeight: 600 }}>{vorschlagTitel(direct, kontenrahmen) ?? directKinds.find((k) => k.value === direct.kind)?.label}</span>
-        <ul className="reasons">
-          {direct.reasons.map((reason) => (
-            <li key={reason}>
-              <Icon name="check" size={16} />
-              {reason}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <MatchSummary
+        label="Vorschlag"
+        title={vorschlagTitel(direct, kontenrahmen) ?? directKinds.find((k) => k.value === direct.kind)?.label}
+        reasons={direct.reasons}
+      />
       {counterpart && (
         <>
           <form

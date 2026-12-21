@@ -66,25 +66,19 @@ describe("Stellschrauben für Betreiber", () => {
   // Klebende Leisten verdecken den Grund beim Rollen; in reiner Farbe stünden sie als Streifen über dem Bild. Mit `fixed`
   // liegt das Bild in ihnen genau wie im body
   it("zeigen das Bild auch in den klebenden Leisten", () => {
-    const bank = ohneKommentare(readFileSync(new URL("../styles/bank.css", import.meta.url), "utf8"));
     const hintergrund = (text: string, selektor: string) =>
       regeln(text)
         .filter((regel) => regel.selektor === selektor)
         .flatMap((regel) => [...regel.deklarationen.matchAll(/(?:^|[;\s])background:\s*([^;]+);/g)].map((m) => m[1]!.trim()));
-    const leisten = [
-      ...hintergrund(css, ".page-head"),
-      ...hintergrund(css, ".action-bar"),
-      ...hintergrund(bank, ".konten-klein"),
-      ...hintergrund(bank, ".konten-gruppe-titel"),
-    ];
-    expect(leisten).toEqual(Array(4).fill("var(--ground-image) var(--ground)"));
+    const leisten = [...hintergrund(css, ".page-head"), ...hintergrund(css, ".action-bar")];
+    expect(leisten).toEqual(Array(2).fill("var(--ground-image) var(--ground)"));
   });
 
   // Glas nur über der Seite: Eine Karte mit backdrop-filter wäre ein eigener Stapelkontext, die nächste Karte verdeckte
   // dann Menüs, die über ihren Rand ragen (Monatsauswahl, Split-Menü, Erklärung)
   it("geben Karten den Schatten, schwebenden Flächen das Glas", () => {
     expect(block(".card")["box-shadow"]).toBe("var(--card-shadow)");
-    // Kontokarten sind Karten (DESIGN.md › Rundungen), und eine angesprungene Karte endet im Schatten der Karten: Die
+    // Eine angesprungene Karte endet im Schatten der Karten: Die
     // Animation läuft mit forwards, ihr letzter Schritt bliebe sonst stehen. Den kleinen Schatten direkt trägt nur .btn
     const klein = stylesheets().flatMap(([datei, text]) =>
       regeln(text)
@@ -155,17 +149,16 @@ describe("Stellschrauben für Betreiber", () => {
   });
 
   // Nur Karten und Kontokarten; Trenner, Tabellenlinien, Dialoge und Gruppen behalten --line
-  it("geben Karten und Kontokarten den Rand aus --card-border", () => {
+  it("geben Karten und Kontokacheln den Rand aus --card-border", () => {
     const bank = ohneKommentare(readFileSync(new URL("../styles/bank.css", import.meta.url), "utf8"));
     expect(block(".card").border).toBe("var(--card-border)");
-    expect(block(".konto-karte", bank).border).toBe("var(--card-border)");
-    expect(block(".konto-klein", bank).border).toBe("var(--card-border)");
+    expect(block(".konto-kachel", bank).border).toBe("var(--card-border)");
     const mitRand = stylesheets().flatMap(([datei, text]) =>
       regeln(text)
         .filter((regel) => regel.deklarationen.includes("var(--card-border)"))
         .map((regel) => `${datei}: ${regel.selektor}`),
     );
-    expect(mitRand).toEqual(["styles.css: .card", "styles/bank.css: .konto-karte", "styles/bank.css: .konto-klein"]);
+    expect(mitRand).toEqual(["styles.css: .card", "styles/bank.css: .konto-kachel"]);
     // Eine angesprungene Karte blendet in ihren eigenen Rand aus; eine feste Farbe im letzten Schritt bliebe mit forwards
     // stehen und wiche vom Rand des Betreibers ab
     const ende = css.match(/@keyframes hervorheben \{[^@]*?100% \{([^}]*)\}/)?.[1];

@@ -1,6 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { direktMitKostenstelle, formatDecimal, wirtschaftsjahrZu } from "@haben/core";
-import { useCallback } from "react";
 import { BankDuplicateNotice } from "../../components/BankDuplicateNotice.tsx";
 import { GebuehrWahl, zuordnenText } from "../../components/BankGebuehr.tsx";
 import { BuchungsVorschlag } from "../../components/BuchungsVorschlag.tsx";
@@ -11,25 +10,25 @@ import { Field } from "../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { KlaerungHinweis } from "../../components/ImportKonflikt.tsx";
 import { DirektKategorieFelder, kategorieAngabe } from "../../components/KategorieFelder.tsx";
-import { Kuerzel } from "../../components/Kuerzel.tsx";
 import { LastschriftVorschlag } from "../../components/LastschriftVorschlag.tsx";
-import { ManuelleBankDublette } from "../../components/ManuelleBankDublette.tsx";
+import type { ActionMenuItem } from "../../components/MoreActionsMenu.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { PrivatKennzeichnen, PrivatUmsatz } from "../../components/BankPrivat.tsx";
 import { SteuerFelder } from "../../components/SteuerFelder.tsx";
 import { StorePayoutBox } from "../../components/StorePayoutBox.tsx";
-import { VerrechnenFormular, VerrechnungAnzeige } from "../../components/Verrechnung.tsx";
+import { VerrechnungAnzeige } from "../../components/Verrechnung.tsx";
 import { ZuordnungAufheben } from "../../components/ZuordnungAufheben.tsx";
-import { DIRECT_HINT, type Detail, korrekturText, zuAufhebendeZuordnung } from "./-bank-daten.ts";
+import { type Detail, korrekturText, zuAufhebendeZuordnung } from "./-bank-daten.ts";
 import { Aufteilen } from "./-bank-aufteilen.tsx";
-import { RestAktionen } from "./-bank-zuordnung-rest.tsx";
 import { BuchungsartWahl, KandidatWahl } from "./-bank-zuordnung-wahl.tsx";
-import { istStorno, VonHandAngaben } from "./-bank-von-hand.tsx";
+import { istStorno, useVonHandAktionen } from "./-bank-von-hand.tsx";
 import { buchungstag, ReassignmentField } from "./-bank-wiederzuordnung.tsx";
 import { FreieGegenbuchungKarte } from "./-bank-zuordnung-gegenbuchung.tsx";
 import { BesterTreffer, DirektVorschlagKarte, UmsatzKopf, ZuordnungenListe } from "./-bank-zuordnung-teile.tsx";
 import { type Gebuehr, type Optionen, useEnterOrdnetZu, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
 import { aktiveKontovorgabe, BankKostenstellenWahl } from "./-bank-kostenstellen.tsx";
+import { DocumentThumbnail, linkedDocument } from "./-bank-zuordnung-miniatur.tsx";
+import { HauptAktion, useWege } from "./-bank-zuordnung-wege.tsx";
 
 const bankRoute = getRouteApi("/_app/bank");
 
@@ -37,8 +36,9 @@ export function AllocationPanel({
   detail,
   nextOpenId,
   gebuehr,
+  naechster,
   ...optionen
-}: Omit<Optionen, "kostenstellen" | "kostenVorgabe"> & { detail: Detail; nextOpenId: string | undefined; gebuehr: Gebuehr }) {
+}: Omit<Optionen, "kostenstellen" | "kostenVorgabe"> & { detail: Detail; nextOpenId: string | undefined; gebuehr: Gebuehr; naechster: (() => void) | null }) {
   const { accounts, kostenstellen } = bankRoute.useLoaderData();
   const konto = accounts.find((a) => a.id === detail.transaction.bankAccountId);
   const z = useZuordnung(detail, { ...optionen, kostenstellen, kostenVorgabe: aktiveKontovorgabe(kostenstellen, konto) }, nextOpenId, gebuehr);
@@ -46,33 +46,68 @@ export function AllocationPanel({
   const duplicateNotice = (
     <BankDuplicateNotice tx={tx} reviews={detail.duplicateReviews} busy={busy} onDecision={(data) => void run(() => aufrufe.decideDuplicateFn({ data }))} />
   );
+  const vonHand = useVonHandAktionen(detail);
+  // Ein Vorschlag mit eigenem Knopf steht allein da; die übrigen Wege stehen an dessen Pfeil
+  const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed));
+  const wege = useWege(z, vorschlag);
   // Auf einem privaten Konto ohne Buchungsart bleibt nur die Kennzeichnung: „Zuordnen", „Direkt buchen" und „Aufteilen"
   // wären beim selben Umsatz eine zweite Aussage zum selben Vorgang — sie gelten erst, wenn die Kennzeichnung aufgehoben
   // ist (#1088)
   if (detail.privat)
     return (
-      <aside ref={z.panel} className="card" aria-label="Umsatz" style={{ gap: 16 }}>
+      <aside ref={z.panel} className="card" aria-label="Umsatz">
         <UmsatzKopf tx={tx} />
-        <PrivatUmsatz busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
-        {duplicateNotice}
+        <div className="tx-handeln">
+          <PrivatUmsatz busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
+          {duplicateNotice}
+        </div>
+        {naechster && <NaechsterKnopf onClick={naechster} />}
       </aside>
     );
 
+  const { mode } = z.wahl;
+  const beleg = linkedDocument(z, wege.nurVorschlag);
+  const punkte = [
+    ...wege.punkte,
+    ...(naechster ? [{ key: "naechster", icon: "chevron-right" as const, label: "Nächsten offenen", trenner: true, onSelect: naechster }] : []),
+    ...vonHand.punkte,
+  ];
   return (
-    <aside ref={z.panel} className="card" aria-label="Zuordnung" style={{ gap: 16 }}>
-      <UmsatzKopf tx={tx} />
-      {duplicateNotice}
-      <Stand z={z} />
-      {tx.open !== 0 && z.wahl.mode === "split" && <Aufteilen z={z} />}
-      {tx.open !== 0 && z.wahl.mode !== "split" && (
-        <>
-          <Vorschlaege z={z} />
-          <Auswahl z={z} />
-          <Knoepfe z={z} />
-          <WeitereWege z={z} />
-        </>
-      )}
+    <aside ref={z.panel} className="card" aria-label="Zuordnung">
+      <UmsatzKopf tx={tx} vonHand={detail.vonHand} />
+      <div className="tx-handeln">
+        {duplicateNotice}
+        <Stand z={z} />
+        {tx.open !== 0 && mode === "split" && <Aufteilen z={z} />}
+        {tx.open !== 0 && mode !== "split" && (
+          <>
+            {(wege.nurVorschlag || mode === "best" || !vorschlag) && <Vorschlaege z={z} punkte={wege.nurVorschlag ? punkte : []} />}
+            {!wege.nurVorschlag && (
+              <>
+                <Auswahl z={z} />
+                <Knoepfe z={z} punkte={punkte} />
+              </>
+            )}
+            {wege.formular}
+          </>
+        )}
+        {tx.open === 0 && (naechster || vonHand.punkte.length > 0) && (
+          <HauptAktion punkte={vonHand.punkte} primary={false}>
+            {naechster && <NaechsterKnopf onClick={naechster} />}
+          </HauptAktion>
+        )}
+        {vonHand.bereich}
+      </div>
+      {(beleg || (tx.open !== 0 && mode === "other")) && <DocumentThumbnail key={beleg?.ziel.id} preview={beleg} />}
     </aside>
+  );
+}
+
+function NaechsterKnopf({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="btn" onClick={onClick}>
+      Nächsten offenen
+    </button>
   );
 }
 
@@ -113,7 +148,6 @@ function Stand({ z }: { z: Zuordnung }) {
         busy={busy}
         onReverse={istStorno(detail) ? undefined : (id) => void run(() => aufrufe.reverseNeutralizationFn({ data: id }))}
       />
-      <VonHandAngaben detail={detail} />
       <KlaerungHinweis klaerung={detail.klaerung} />
       <NoticeBanner notice={z.notice} />
       <ZuordnungAufheben
@@ -126,7 +160,7 @@ function Stand({ z }: { z: Zuordnung }) {
 }
 
 /** Lastschrift, Dauerbelege und der beste Treffer oder der Vorschlag ohne Rechnung */
-function Vorschlaege({ z }: { z: Zuordnung }) {
+function Vorschlaege({ z, punkte }: { z: Zuordnung; punkte: ActionMenuItem[] }) {
   const { tx, busy, aufrufe, runAndAdvance, wahl } = z;
   const { lastschrift, dauerbelege, direct } = z.detail;
   return (
@@ -144,7 +178,9 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
           )
         }
       />
+      {lastschrift && dauerbelege.length === 0 && <HauptAktion punkte={punkte} />}
       <DauerbelegVorschlaege
+        aktion={(knopf) => <HauptAktion punkte={punkte}>{knopf}</HauptAktion>}
         suggestions={dauerbelege}
         busy={busy}
         onBook={(documentId) =>
@@ -250,24 +286,27 @@ function Auswahl({ z }: { z: Zuordnung }) {
 }
 
 /** Betrag und die Knöpfe zum Zuordnen oder Buchen */
-function Knoepfe({ z }: { z: Zuordnung }) {
+function Knoepfe({ z, punkte }: { z: Zuordnung; punkte: ActionMenuItem[] }) {
   const { wahl, busy, skontoRest } = z;
   const { mode } = wahl;
   useEnterOrdnetZu(z.primaryButton);
   return (
     <>
-      <Field label="Betrag" error={z.error("amount")}>
-        {(control) => (
-          <input
-            {...control}
-            className="amount"
-            inputMode="decimal"
-            value={wahl.amount}
-            onChange={(e) => wahl.setAmount(e.target.value)}
-            style={{ textAlign: "right" }}
-          />
-        )}
-      </Field>
+      {/* Ohne gewählte Rechnung gibt es noch nichts aufzuteilen: Der Betrag steht dann nur im Kopf */}
+      {(mode !== "other" || wahl.candidate) && (
+        <Field label="Betrag" error={z.error("amount")} className="tx-betrag">
+          {(control) => (
+            <input
+              {...control}
+              className="amount"
+              inputMode="decimal"
+              value={wahl.amount}
+              onChange={(e) => wahl.setAmount(e.target.value)}
+              style={{ textAlign: "right" }}
+            />
+          )}
+        </Field>
+      )}
       <ReassignmentField
         detail={z.detail}
         amount={wahl.signedAmount}
@@ -277,22 +316,11 @@ function Knoepfe({ z }: { z: Zuordnung }) {
         onChange={z.setReassignment}
       />
       {z.gebuehr && z.gebuehrWahl.moeglich && <GebuehrWahl gebuehr={z.gebuehr} wahl={z.gebuehrWahl} belege={z.detail.splitCandidates} busy={busy} />}
-      <div className="actions">
-        {mode !== "other" && (
-          <button type="button" className="btn" onClick={() => wahl.setMode("other")} disabled={busy}>
-            Andere Rechnung
-          </button>
-        )}
-        {mode === "other" && wahl.best && (
-          <button type="button" className="btn" onClick={() => wahl.setMode("best")} disabled={busy}>
-            Vorschlag
-          </button>
-        )}
+      <HauptAktion punkte={punkte}>
         <button
           ref={z.primaryButton}
           type="button"
           className="btn btn-primary"
-          style={{ flexGrow: 1 }}
           // Ohne Darlehen bzw. offene Überzahlung steht der Grund darüber (DESIGN.md, Gesperrte Knöpfe)
           disabled={
             busy ||
@@ -308,86 +336,7 @@ function Knoepfe({ z }: { z: Zuordnung }) {
             korrekturen: z.korrekturTreffer && korrekturText(z.korrekturTreffer.corrections),
           })}
         </button>
-      </div>
-    </>
-  );
-}
-
-/** Rest ausbuchen, direkt buchen, aufteilen oder verrechnen */
-function WeitereWege({ z }: { z: Zuordnung }) {
-  const { tx, busy, run, aufrufe, wahl, rest } = z;
-  const { sammelrechnung } = z.detail;
-  const { sucheDublettenOriginaleFn } = aufrufe;
-  const sucheOriginal = useCallback(
-    (suche: string) => sucheDublettenOriginaleFn({ data: { transactionId: tx.id, suche } }),
-    [sucheDublettenOriginaleFn, tx.id],
-  );
-  return (
-    <>
-      {rest.quellen.rest.amount !== 0 && z.detail.reassignment.length > 0 && (
-        <div className="stack" ref={rest.quellen.form}>
-          <ReassignmentField detail={z.detail} label="Aufgehobene Zuordnung für den Posten" gesellschaft={z.gesellschaft} {...rest.quellen.payment} />
-          <ReassignmentField
-            detail={z.detail}
-            label={`Aufgehobene Zuordnung für ${rest.angebot.feeRest ? "die Gebühr" : rest.angebot.ueberzahlung ? "die Überzahlung" : "die Kursdifferenz"}`}
-            gesellschaft={z.gesellschaft}
-            {...rest.quellen.rest}
-          />
-        </div>
-      )}
-      <RestAktionen
-        target={rest.target}
-        tx={tx}
-        sammelrechnung={sammelrechnung}
-        mitSammel={wahl.mode === "other" || rest.target?.id === sammelrechnung?.documentId}
-        angebot={rest.angebot}
-        busy={busy}
-        onFeeRest={() => void rest.bookRestAs("gebuehren")}
-        onUeberzahlung={() => void rest.bookRestAs("ueberzahlung")}
-        onSammel={(documentId) => void run(() => aufrufe.feesFn({ data: { transactionId: tx.id, documentId } }))}
-        onRest={(kind) => void rest.bookRest(kind)}
-        onKorrektur={() => {
-          z.setSplitInitial(rest.target);
-          z.setSplitKorrekturen(rest.angebot.korrektur?.corrections ?? []);
-          wahl.setMode("split");
-        }}
-        onKorrekturSkonto={z.korrekturTreffer ? undefined : () => void rest.bookKorrekturSkonto()}
-      />
-      {wahl.mode !== "direct" && (
-        <button type="button" className="btn" onClick={() => wahl.setMode("direct")} disabled={busy} title={DIRECT_HINT}>
-          Direkt buchen
-        </button>
-      )}
-      <button
-        type="button"
-        className="btn"
-        onClick={() => {
-          z.setSplitInitial(rest.target);
-          z.setSplitKorrekturen([]);
-          wahl.setMode("split");
-        }}
-        disabled={busy}
-      >
-        Aufteilen
-      </button>
-      <VerrechnenFormular
-        candidates={z.detail.neutralization.candidates}
-        busy={busy}
-        // Bleibt beim Umsatz: Er zeigt danach die Verrechnung; der nächste offene könnte gerade der Gegenumsatz sein
-        onSubmit={(input) => void run(() => aufrufe.neutralizeFn({ data: { transactionId: tx.id, ...input } }))}
-      />
-      {tx.open === tx.amount && (
-        <ManuelleBankDublette
-          key={tx.id}
-          umsatz={tx}
-          busy={busy}
-          suchen={sucheOriginal}
-          onMarkieren={(input) => void run(() => aufrufe.markiereDubletteFn({ data: { transactionId: tx.id, ...input } }))}
-        />
-      )}
-      <div className="small muted pointer-fine">
-        Tastatur: <Kuerzel tasten={["Enter"]} /> ordnet zu, <Kuerzel tasten={["J"]} /> und <Kuerzel tasten={["K"]} /> wechseln den Umsatz.
-      </div>
+      </HauptAktion>
     </>
   );
 }
