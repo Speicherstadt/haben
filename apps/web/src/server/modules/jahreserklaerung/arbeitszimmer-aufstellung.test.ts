@@ -540,4 +540,26 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 393,40 €");
   });
+
+  it("nennt für 2023 die verbleibende Tagespauschale neben der gebuchten Jahrespauschale (#3624)", async () => {
+    // Die Arbeitszimmer-Pauschale nur für März (105,00 €) sperrt die Tagespauschale im selben Monat (Nr. 6c Satz 3); die
+    // zehn Homeoffice-Tage im April bleiben mit 60,00 € in E6003101. Der Beleg vom Februar steht daneben.
+    await arbeitszimmerBeleg("2023-02-10", 33_340, "privat");
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2023-03", tage: 10 }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2023-04", tage: 10 }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2023, monate: [3] }, TODAY);
+    const euer = await annual.euerYear(2023);
+    expect(euer.tagespauschaleAusschluss).toEqual({ betrag: 6_000, monate: [3] });
+    expect(euer.figures.arbeitszimmer).toBe(43_840);
+    expect(euer.jahrespauschale).toBe(10_500);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2023))!;
+    expect(a.e6003101).toBe(39_340);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 333,40\u00a0€, die Zeile E6003101 ohne Jahrespauschale 393,40\u00a0€. " +
+        "Darin steckt die verbleibende Tagespauschale von 60,00\u00a0€: Für 2023 führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab.",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2023, "2023-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen (ohne Jahrespauschale): 393,40 €");
+  });
 });

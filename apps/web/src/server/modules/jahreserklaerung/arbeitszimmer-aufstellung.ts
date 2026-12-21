@@ -104,15 +104,17 @@ function e6003101Figur(euer: EuerYear): Cents {
  * Hinweis, wenn die Zeilen des Blattes und die Anlage EÜR auseinanderliegen. Beide kommen aus demselben EÜR-Lauf; eine
  * Differenz der Zeilen ist ein Rundungsbetrag aus einer Ratenzahlung über die Jahresgrenze: Das Blatt teilt die Raten
  * dieses Jahres kumulativ (`bisher`), die EÜR rechnet über alle Raten des Belegs fort. Für 2023 faltet die Anlage EÜR die
- * verbleibende Tagespauschale in E6003101; der Hinweis nennt sie, statt sie als Rundung auszugeben. Weicht nur die
- * Jahrespauschale ab, nennt der Hinweis sie — der Rundungssatz gilt allein der Kostensumme, sonst stünden dort zwei
- * gleiche Zahlen.
+ * verbleibende Tagespauschale in E6003101; der Hinweis nennt sie (die Differenz zur rohen Figur), statt sie als Rundung
+ * auszugeben. Weicht nur die Jahrespauschale ab, nennt der Hinweis sie — der Rundungssatz gilt allein der Kostensumme,
+ * sonst stünden dort zwei gleiche Zahlen.
  */
 function abgleichHinweis(euer: EuerYear, kosten: readonly AufstellungZeile[], pauschale: AufstellungPauschale | null): string | null {
   const kostenSumme = kosten.reduce((summe, z) => summe + z.betrieblich, 0);
   // Die Zeile E6003101 trägt die Belege UND die Jahrespauschale (annual.ts); erst ohne die Pauschale ist sie der Vergleich
-  const erwartet = e6003101Figur(euer) - euer.jahrespauschale;
-  const tagesRest = euer.year < 2024 ? Math.max(0, (euer.figures.tagespauschale ?? 0) - euer.tagespauschaleAusschluss.betrag) : 0;
+  const e6003101 = e6003101Figur(euer);
+  const erwartet = e6003101 - euer.jahrespauschale;
+  // Für 2023 faltet `euerFigurenFuerXml` die verbleibende Tagespauschale in E6003101; die Differenz zur rohen Figur ist sie
+  const tagesRest = e6003101 - (euer.figures.arbeitszimmer ?? 0);
   const pauschaleBetrag = pauschale?.betrag ?? 0;
   const kostenWeichenAb = kostenSumme !== erwartet;
   if (!kostenWeichenAb && pauschaleBetrag === euer.jahrespauschale) return null;
