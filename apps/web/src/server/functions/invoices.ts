@@ -1,4 +1,4 @@
-import { listCostCenters } from "../modules/kostenstellen/index.ts";
+import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { inCents, previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
@@ -128,7 +128,7 @@ async function invoiceEditorContext(status: "draft" | "final") {
       .from(schema.quotes)
       .where(eq(schema.quotes.status, "final"))
       .orderBy(asc(schema.quotes.issueDate)),
-    listCostCenters(),
+    kostenstellenZurWahl(),
   ]);
   return {
     ...context,
