@@ -79,7 +79,14 @@ export async function gbrReport(year: number, gewinn: Cents, q: Db | Tx = db, po
   };
 }
 
-export type GbrReport = Awaited<ReturnType<typeof gbrReport>>;
+export type GbrReport = Awaited<ReturnType<typeof gbrReport>> & {
+  gewst?: {
+    laut: "rechnung" | "bescheid";
+    messbetrag: Cents;
+    betrag: Cents;
+    anteile: { number: number; prozent: number; messbetrag: Cents; gewst: Cents }[];
+  };
+};
 
 /*
  * Abgegebenes Jahr (#639): Die GbR schließt in Haben kein Jahr ab. Wie die gerechneten Zahlen der EÜR hält deshalb der

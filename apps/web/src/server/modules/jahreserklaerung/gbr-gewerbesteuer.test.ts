@@ -77,6 +77,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: Gewerbesteuer der gewerblichen GbR (Post
     const angaben = { hebesatz: 400, verlustvortrag: 0, kuerzungen: 0 };
     await saveGbrGewerbesteuerAngaben(actor, 2025, angaben);
     const vor = await gewerbesteuerCsv(2025);
+    expect(new TextDecoder().decode(vor.bytes)).toContain("2025;Hebesatz;;400,00");
     expect(vor.filename).toBe("Gewerbesteuer-2025.csv");
     const text = (inhalt: Uint8Array) => new TextDecoder().decode(inhalt);
     expect(text(vor.bytes)).toContain("2025;Gewerbesteuer;4760,00;");
@@ -91,6 +92,31 @@ describe.skipIf(!testDatabaseUrl)("GbR: Gewerbesteuer der gewerblichen GbR (Post
     const archiv = await gewerbesteuerArchiv(2025);
     expect(archiv?.path).toBe("steuer/gewerbesteuer.csv");
     expect(text(archiv!.content)).toBe(text(vor.bytes));
+  });
+
+  it("die Feststellung enthält die Anteile laut Bescheid und bewahrt sie beim Vermerk", async () => {
+    await gbr("SKR03", "ist");
+    const { feststellungCsv } = await import("../archiv/index.ts");
+    const angaben = { hebesatz: 400, verlustvortrag: 0, kuerzungen: 0, gewstBescheid: 400_000 };
+    expect(await jahreserklaerung.gbrGewstPflicht(2025)).toBeNull();
+    await jahreserklaerung.saveGbrGewerbesteuerAngaben(actor, 2025, angaben);
+    expect(await jahreserklaerung.gbrGewstPflicht(2025)).toBe(true);
+    const csv = new TextDecoder().decode((await feststellungCsv(2025)).bytes);
+    expect(csv).toContain("Anteil am Messbetrag Prozent");
+    expect(csv).toContain(";1190,00;50,00;595,00;4000,00;2000,00;Bescheid");
+    await jahreserklaerung.vermerkeJahresabgabe(actor, "euer", 2025, { ...vermerk, amount: 5_850_000 }, HEUTE);
+    await jahreserklaerung.saveGbrGewerbesteuerAngaben(actor, 2025, { ...angaben, kuerzungen: 4_000_000 });
+    expect(await jahreserklaerung.gbrGewstPflicht(2025)).toBe(false);
+    const abgegeben = await jahreserklaerung.abgegebeneFeststellung(2025);
+    expect(abgegeben?.feststellung.gewst?.anteile[0]).toMatchObject({ number: 1, prozent: 5000, messbetrag: 59_500, gewst: 200_000 });
+  });
+
+  it("ein vermerktes Verlustjahr ohne Buchungen ist als Archivjahr wählbar", async () => {
+    await gbr("SKR04", "ist");
+    await jahreserklaerung.saveGbrGewerbesteuerAngaben(actor, 2023, { hebesatz: 400, verlustvortrag: 300_000, kuerzungen: 0 });
+    await jahreserklaerung.vermerkeJahresabgabe(actor, "gewst", 2023, vermerk, HEUTE);
+    const { exportYears } = await import("../archiv/index.ts");
+    expect(await exportYears(new Date("2026-03-01T12:00:00Z"))).toContain(2023);
   });
 
   it("eine freiberufliche GbR kann weder Gewerbesteuer vermerken noch das Werteblatt herunterladen", async () => {
@@ -233,6 +259,30 @@ describe.skipIf(!testDatabaseUrl)("GbR: Gewerbesteuer der gewerblichen GbR (Post
       expect(steuer?.hinzurechnung).toBe(2_512_500);
     }, 60_000);
   }
+
+  // Zinsen für betriebliche Steuerschulden nur bei Gewinnminderung (GewStH 2024, Anhang 1 I Rn. 24a).
+  it("berücksichtigt abziehbare AO-Zinsen aus der EÜR neben den Schuldzinsen", async () => {
+    await gbr("SKR03", "ist");
+    await buchhaltung.createManualEntry(
+      actor,
+      {
+        date: "2025-05-01",
+        description: "Betriebliche Schuldzinsen",
+        lines: [
+          { account: "2110", debit: 20_000_000, credit: 0 },
+          { account: "2107", debit: 300_000, credit: 0 },
+          { account: "2111", debit: 100_000, credit: 0 },
+          { account: "1890", debit: 0, credit: 20_400_000 },
+        ],
+      },
+      HEUTE,
+    );
+    await jahreserklaerung.saveGbrGewerbesteuerAngaben(actor, 2025, { hebesatz: 400, verlustvortrag: 0, kuerzungen: 0 });
+    const s = (await jahr(2025))?.steuer;
+    expect(s?.hinzurechnungen.find((z) => z.art === "zinsen")?.brutto).toBe(20_400_000);
+    // Einschließlich 500 € Finanzierungsanteil der Miete aus gbr() ergibt sich (204.500 − 200.000) / 4.
+    expect(s?.hinzurechnung).toBe(112_500);
+  });
 
   it("nicht für ein gewerbliches Einzelunternehmen", async () => {
     // Die Rechtsform lässt sich nach der ersten Buchung nicht mehr ändern: eigene Firma ohne Buchungen
@@ -388,11 +438,14 @@ describe.skipIf(!testDatabaseUrl)("GbR: Gewerbesteuer der gewerblichen GbR (Post
 
   it("Sondervergütung nimmt höchstens die Summe ihrer Gruppe heraus; eine Tätigkeitsvergütung keine Gruppe", async () => {
     await mitEntgelten("SKR04", "ist");
-    // Darlehen 150.000 € bei 100.000 € Zinsen: die Gruppe wird 0 und fällt weg, nichts geht in eine andere Gruppe über
+    // Darlehen 150.000 € bei 100.000 € Zinsen: die Gruppe zeigt den Abzug und bleibt bei 0, nichts geht in eine andere Gruppe über
     await verguetung("darlehen", 15_000_000);
     await verguetung("taetigkeit", 100_000_000);
     await verguetung("rechte", 500_000);
-    expect(await gruppen()).toEqual([["unbeweglich", 50_100_000, 25_050_000, 0]]);
+    expect(await gruppen()).toEqual([
+      ["zinsen", 0, 0, 10_000_000],
+      ["unbeweglich", 50_100_000, 25_050_000, 0],
+    ]);
     // Ohne Zinsen 250.500 € über 200.000 €: ein Viertel 12.625 €
     expect((await jahr(2025))?.steuer?.hinzurechnung).toBe(1_262_500);
   });

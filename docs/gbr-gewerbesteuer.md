@@ -30,6 +30,8 @@ Für die [Hinzurechnung nach § 8 Nr. 1 GewStG](https://www.gesetze-im-internet.
 
 Zinsen, Miete und Lizenzen, die du als [Sondervergütung](gbr-sonderbetrieb.md) erfasst hast, zählen wieder zum Gewinn ([§ 15 Abs. 1 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__15.html)). Haben zieht sie in der jeweiligen Gruppe höchstens bis auf null ab. Das Werteblatt zeigt den abgezogenen Betrag. Eine mögliche Ermäßigung für das Leasing von Elektrofahrzeugen und Fahrrädern musst du selbst prüfen.
 
+Abziehbare [Zinsen auf betriebliche Steuerschulden](https://usth.bundesfinanzministerium.de/gewsth/2024/B-Anhaenge/Anhang-01/I/anhang-1-I.html) zählen ebenfalls zu den Zinsen. Bei einer Zahlung auf Ziel gilt der Anteil, der im Jahr in der EÜR steht.
+
 Kreditprovisionen und Verwaltungskostenbeiträge eines Darlehens (SKR03 2141, SKR04 7355) stehen in der EÜR bei den Schuldzinsen, zählen hier aber wie bei der GmbH nicht als Zinsen: Geldbeschaffungs- und laufende Verwaltungskosten sind keine Entgelte für Schulden ([R 8.1 Abs. 1 Satz 9 GewStR](https://gewsth.bundesfinanzministerium.de/gewsth/2024/A-Gewerbesteuergesetz/II-Bemessung-der-Gewerbesteuer/Paragraf-8/paragraf-8.html)). Laufende Provisionen, die die Bank neben den Zinsen verlangt, gehören nach derselben Richtlinie in der Regel dazu; das Konto trennt beides nicht, solche Provisionen rechnest du selbst hinzu.
 
 Vom Ergebnis nach Kürzungen zieht Haben den Gewerbeverlust ab ([§ 10a GewStG](https://www.gesetze-im-internet.de/gewstg/__10a.html)), bis 1 Mio. € voll, darüber zu 60 %. Dann rundet Haben auf volle 100 € ab und zieht den Freibetrag von 24.500 € für Personengesellschaften ab ([§ 11 Abs. 1 Satz 3 Nr. 1 GewStG](https://www.gesetze-im-internet.de/gewstg/__11.html)). Steuermessbetrag 3,5 %, darauf der Hebesatz.
@@ -42,9 +44,13 @@ Darunter steht der Anteil jedes Gesellschafters am Steuermessbetrag nach dem Ver
 
 Daneben zeigt Haben den Anteil in Euro (Restcent wie beim Gewinn) und den Anteil an der tatsächlich zu zahlenden Gewerbesteuer, die nach Satz 1 mit festgestellt wird: laut Bescheid, wenn du ihn eingetragen hast, sonst laut Rechnung von Haben, und die Spalte sagt, welcher Betrag es ist. Ohne Verteilungsschlüssel im Jahr rechnet Haben keine Anteile. Die Ermäßigung der Einkommensteuer rechnet Haben nicht.
 
+Die CSV der Feststellung führt Messbetrag und Gewerbesteuer insgesamt und je Gesellschafter auf. Sie nennt auch den Prozentsatz und die Grundlage der Steuer. Der Vermerk der Anlage EÜR hält den damaligen Stand fest. Bei einem Wechsel von Gesellschaftern im Jahr prüfst du die Anteile selbst, weil Haben nur einen gemeinsamen Jahresschlüssel kennt.
+
 ## Abgabe
 
 Die GewSt 1 A übermittelst du mit den Werten aus Haben elektronisch in Mein ELSTER ([§ 14a GewStG](https://www.gesetze-im-internet.de/gewstg/__14a.html)). Den direkten Versand aus Haben für die GbR behandelt [#2731](https://github.com/Speicherstadt/haben/issues/2731).
+
+Solange deine Angaben fehlen, erinnern die Fristen an die Prüfung. Erst mit deinen gespeicherten Angaben unterscheidet Haben zwischen einer offenen Pflicht und einem freiwilligen Antrag.
 
 Speichere die Angaben zum abgelaufenen Kalenderjahr. Unter **Schon anders abgegeben?** kannst du die Abgabe mit Tag und Transferticket vermerken. Ein Jahresabschluss ist dafür nicht nötig. Ändert sich das Werteblatt danach, weist Haben auf die Abweichung hin. Ein später eingetragener Bescheid ändert allein die Anteile für die Feststellung.
 

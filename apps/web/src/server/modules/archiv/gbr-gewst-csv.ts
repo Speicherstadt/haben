@@ -8,11 +8,15 @@ function werteCsv(year: number, s: GbrGewstWerte) {
   return csv(
     ["Jahr", "Wert", "EUR", "Prozent"],
     [
-      [year, "Hebesatz", null, s.hebesatz],
+      [year, "Hebesatz", null, money(s.hebesatz * 100)],
       zeile("Gewinn laut Anlage EÜR", s.gewinn),
       zeile("Sonderergebnis", s.sonderergebnis),
       zeile("Gewinn aus Gewerbebetrieb", s.gewinn + s.sonderergebnis),
-      ...s.gruppen.flatMap((g) => [zeile(`Ausgaben (${g.art})`, g.brutto), zeile(`Finanzierungsanteil (${g.art})`, g.betrag)]),
+      ...s.gruppen.flatMap((g) => [
+        ...(g.ohneSonderverguetungen ? [zeile(`Herausgerechnete Sondervergütungen (${g.art})`, g.ohneSonderverguetungen)] : []),
+        zeile(`Ausgaben (${g.art})`, g.brutto),
+        zeile(`Finanzierungsanteil (${g.art})`, g.betrag),
+      ]),
       zeile("Hinzurechnung", s.hinzurechnung),
       zeile("Kürzungen", s.kuerzungen),
       zeile("Gewerbeertrag vor Verlustabzug", s.ertragVorVerlust),

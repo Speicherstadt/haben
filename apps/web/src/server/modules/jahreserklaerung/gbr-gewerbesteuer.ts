@@ -1,7 +1,5 @@
 import {
-  kalenderjahrZeitraum,
   type Cents,
-  DARLEHEN_KONTEN,
   GEWST_FREIBETRAG_PERSONENGESELLSCHAFT,
   gewerbesteuer,
   gewinnanteile,
@@ -11,21 +9,18 @@ import {
   hinzurechnungAusEuer,
   inCents,
   inProzent,
-  type Kontenrahmen,
   mindestHebesatz,
   sonderbetriebszinsen,
   sonderergebnisse,
   sonderverguetungenJeGruppe,
 } from "@haben/core";
-import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { euerForYear } from "../auswertungen/index.ts";
+import { euerMitZinskonten } from "../auswertungen/index.ts";
 import { gbrGewerbesteuerGespeichert, gbrGewerbesteuerSpeichern } from "../koerperschaft/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { euerYear } from "./annual.ts";
-import { gbrReport } from "./gbr.ts";
+import { gbrReport, type GbrReport } from "./gbr.ts";
 import { listGbrSpecialItems } from "./gbr-sonderbetrieb.ts";
 
 /*
@@ -70,34 +65,24 @@ export async function saveGbrGewerbesteuerAngaben(actor: string, year: number, i
   await gbrGewerbesteuerSpeichern(actor, year, parsed.data);
 }
 
-/**
- * Kreditprovisionen und Verwaltungskostenbeiträge (2141 bzw. 7355) des Jahres: Sie stehen in der EÜR-Zeile der Schuldzinsen,
- * zählen aber nicht als Zinsen (hinzurechnungAusEuer).
- */
-async function darlehensgebuehren(year: number, kontenrahmen: Kontenrahmen): Promise<Cents> {
-  const e = schema.journalEntries;
-  const l = schema.journalLines;
-  // Erhebungszeitraum ist das Kalenderjahr (§ 14 Satz 2 GewStG), wie die EÜR der GbR
-  const { von, bis } = kalenderjahrZeitraum(year);
-  const [row] = await db
-    .select({ summe: sql<string>`coalesce(sum(${l.debit} - ${l.credit}), 0)` })
-    .from(l)
-    .innerJoin(e, eq(e.id, l.entryId))
-    .where(and(eq(l.account, DARLEHEN_KONTEN[kontenrahmen].gebuehren), eq(e.kontenrahmen, kontenrahmen), gte(e.date, von), lte(e.date, bis)));
-  return Number(row?.summe ?? 0);
-}
-
 async function rechne(year: number, angaben: GbrGewerbesteuerAngaben, gewinn?: Cents) {
   const { kontenrahmen } = await loadCompany();
-  const [euer, gewinnJahr, gebuehren, posten] = await Promise.all([
-    euerForYear(year),
+  const [{ euer, gebuehren, steuerzinsen }, gewinnJahr, posten] = await Promise.all([
+    euerMitZinskonten(year),
     gewinn ?? euerYear(year).then((e) => e.gewinn),
-    darlehensgebuehren(year, kontenrahmen),
     listGbrSpecialItems(year),
   ]);
   // Gewinn aus Gewerbebetrieb der Mitunternehmerschaft: Gesamthand und Sonderbetrieb aller Gesellschafter
   const sonderergebnis = [...sonderergebnisse(posten).values()].reduce((summe, e) => summe + e.ergebnis, 0);
-  const hinzurechnungen = hinzurechnungAusEuer(kontenrahmen, year, euer.ausgaben, gebuehren, sonderbetriebszinsen(posten), sonderverguetungenJeGruppe(posten));
+  const hinzurechnungen = hinzurechnungAusEuer(
+    kontenrahmen,
+    year,
+    euer.ausgaben,
+    gebuehren,
+    sonderbetriebszinsen(posten),
+    sonderverguetungenJeGruppe(posten),
+    steuerzinsen,
+  );
   const g = gewerbesteuer(gewinnJahr + sonderergebnis, hinzurechnungen, angaben, GEWST_FREIBETRAG_PERSONENGESELLSCHAFT);
   return { gewinn: gewinnJahr, sonderergebnis, ...g, erklaerungsgruende: gewstErklaerungsgruende(g, angaben.verlustvortrag) };
 }
@@ -117,12 +102,12 @@ async function angabenFor(year: number): Promise<{ angaben: GbrGewerbesteuerAnga
 }
 
 /** Werteblatt der Gewerbesteuer und Anteile am Messbetrag je Gesellschafter; null, wenn das Unternehmen keine gewerbliche GbR ist */
-export async function gbrGewerbesteuerJahr(year: number, gewinn: Cents) {
+export async function gbrGewerbesteuerJahr(year: number, gewinn: Cents, feststellung?: GbrReport) {
   if (!(await gewerblicheGbr())) return null;
   const { angaben, gespeichert: istGespeichert } = await angabenFor(year);
   if (!angaben) return { angaben: null, gespeichert: false, steuer: null, tatsaechlich: null, anteile: [] };
   const steuer = await rechne(year, angaben, gewinn);
-  const report = await gbrReport(year, gewinn);
+  const report = feststellung ?? (await gbrReport(year, gewinn));
   // § 35 Abs. 2 Satz 1 EStG: festgestellt wird die tatsächlich zu zahlende Gewerbesteuer; ohne Bescheid die eigene Rechnung
   const tatsaechlich =
     angaben.gewstBescheid === null ? { betrag: steuer.gewst, laut: "rechnung" as const } : { betrag: angaben.gewstBescheid, laut: "bescheid" as const };
@@ -147,4 +132,20 @@ function anteile(report: Awaited<ReturnType<typeof gbrReport>>, messbetrag: Cent
     messbetrag: mess[i] ?? 0,
     gewst: steuer[i] ?? 0,
   }));
+}
+
+/** Die Feststellung verwendet ihren eigenen Schlüssel und Gewinn, auch beim Vermerk mit abweichendem EÜR-Betrag. */
+export async function mitGewerbesteuer(report: GbrReport) {
+  if (!report.gewichtSumme) return report;
+  const g = await gbrGewerbesteuerJahr(report.year, report.gewinn, report);
+  if (!g?.tatsaechlich || !g.steuer) return report;
+  return { ...report, gewst: { laut: g.tatsaechlich.laut, messbetrag: g.steuer.messbetrag, betrag: g.tatsaechlich.betrag, anteile: g.anteile } };
+}
+
+/** Für die Fristen nur gespeicherte Angaben berücksichtigen. Ein Vorschlag ersetzt keinen Verlustfeststellungsbescheid. */
+export async function gbrGewstPflicht(year: number) {
+  const angaben = await gespeichert(year);
+  if (!angaben) return null;
+  if (angaben.verlustvortrag > 0) return true;
+  return (await rechne(year, angaben)).erklaerungsgruende.length > 0;
 }

@@ -11,6 +11,7 @@ import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { underSendLock } from "../elster/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { AnnualError, annualOverview } from "./annual.ts";
+import { mitGewerbesteuer } from "./gbr-gewerbesteuer.ts";
 import { gbrGewstFesthalten } from "./gbr-gewst-abgabe.ts";
 import { feststellungFestschreiben } from "./gbr.ts";
 import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
@@ -241,6 +242,7 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
       // GbR: Die Anlage EÜR gehört zur Feststellung; ihr Schlüssel wird festgeschrieben und sie liegt am Vermerk (#639),
       // mit dem Gewinn laut Protokoll: Mit bestätigter Abweichung wurde nicht der in Haben gerechnete festgestellt
       const feststellung = form === "euer" && data.amount !== undefined ? await feststellungFestschreiben(tx, year, data.amount) : {};
+      if (feststellung.feststellung) feststellung.feststellung = await mitGewerbesteuer(feststellung.feststellung);
       const [row] = await tx
         .insert(schema.annualSubmissions)
         .values({

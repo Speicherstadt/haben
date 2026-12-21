@@ -82,7 +82,7 @@ export function GbrGewerbesteuer({ data, daten }: { data: Data; daten: Daten }) 
         Gesellschafter zahlt, zählen nicht dazu, wenn du sie im Sonderbetrieb als Sondervergütung erfasst hast. Die Erklärung gibst du in Mein ELSTER ab.
       </p>
       <Angaben year={year} daten={daten} />
-      {daten.steuer && <Werteblatt year={year} s={daten.steuer} hebesatz={daten.angaben?.hebesatz} />}
+      {daten.steuer && <Werteblatt vorschlag={!daten.gespeichert} year={year} s={daten.steuer} hebesatz={daten.angaben?.hebesatz} />}
       {daten.steuer && (
         <div className="actions">
           <button
@@ -170,7 +170,7 @@ function Angaben({ year, daten }: { year: number; daten: Daten }) {
   );
 }
 
-export function Werteblatt({ year, s, hebesatz }: { year: number; s: Steuer; hebesatz: number | undefined }) {
+export function Werteblatt({ year, s, hebesatz, vorschlag = false }: { year: number; s: Steuer; hebesatz: number | undefined; vorschlag?: boolean }) {
   const row = (label: string, cents: number, strong = false) => (
     <tr key={label}>
       <th scope="row" style={strong ? { fontWeight: 600 } : undefined}>
@@ -204,7 +204,7 @@ export function Werteblatt({ year, s, hebesatz }: { year: number; s: Steuer; heb
         </tbody>
       </ScrollTable>
       <p className="small" style={{ margin: 0 }}>
-        {erklaerungText(year, s)}
+        {erklaerungText(year, s, vorschlag)}
       </p>
     </>
   );
@@ -214,8 +214,11 @@ export function Werteblatt({ year, s, hebesatz }: { year: number; s: Steuer; heb
  * § 25 Abs. 1 GewStDV: Nr. 1 misst den Gewerbeertrag vor Gewerbeverlust und Freibetrag, nicht die Zeile darüber; Nr. 6 der
  * festgestellte Gewerbeverlust zum Ende des Vorjahres. Ohne beides bleibt Nr. 7 (das Finanzamt verlangt die Erklärung).
  */
-export function erklaerungText(year: number, s: Pick<Steuer, "ertragVorVerlust" | "erklaerungsgruende">): string {
-  const vorher = `Gewerbeertrag vor Gewerbeverlust und Freibetrag ${formatEuro(Math.max(0, s.ertragVorVerlust))}`;
+export function erklaerungText(year: number, s: Pick<Steuer, "ertragVorVerlust" | "erklaerungsgruende">, vorschlag = false): string {
+  const vorher = `Gewerbeertrag vor Gewerbeverlust und Freibetrag ${formatEuro(s.ertragVorVerlust)}`;
+  if (vorschlag) {
+    return `${vorher} laut Vorschlag. Prüfe den Gewerbeverlust zum 31.12.${year - 1} im Feststellungsbescheid und speichere die Angaben. Bei einem Gewerbeertrag über 24.500 € oder einem festgestellten Verlustvortrag ist die Erklärung Pflicht (§ 25 Abs. 1 Nr. 1 und 6 GewStDV).`;
+  }
   const teile = [
     s.erklaerungsgruende.includes("gewerbeertrag") ? `${vorher}, mehr als 24.500 € (§ 25 Abs. 1 Nr. 1 GewStDV)` : null,
     s.erklaerungsgruende.includes("fehlbetrag") ? `Gewerbeverlust zum 31.12.${year - 1} festgestellt (§ 25 Abs. 1 Nr. 6 GewStDV)` : null,

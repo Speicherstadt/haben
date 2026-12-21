@@ -20,9 +20,16 @@ describe("Gewerbesteuer der GbR: Erklärungspflicht", () => {
     );
   });
 
+  it("ein Vorschlag aus dem Vorjahr belegt keinen festgestellten Fehlbetrag", () => {
+    const hinweis = erklaerungText(2026, { ertragVorVerlust: 0, erklaerungsgruende: ["fehlbetrag"] }, true);
+    expect(hinweis).toContain("laut Vorschlag");
+    expect(hinweis).toContain("Feststellungsbescheid");
+    expect(hinweis).not.toContain("31.12.2025 festgestellt");
+  });
+
   it("ohne Grund nur auf Verlangen des Finanzamts, bei einem Verlust zur Feststellung", () => {
     expect(erklaerungText(2025, { ertragVorVerlust: -500_000, erklaerungsgruende: [] })).toContain(
-      "Gewerbeertrag vor Gewerbeverlust und Freibetrag 0,00 €, nicht mehr als 24.500 €, und kein Gewerbeverlust zum 31.12.2024",
+      "Gewerbeertrag vor Gewerbeverlust und Freibetrag -5.000,00 €, nicht mehr als 24.500 €, und kein Gewerbeverlust zum 31.12.2024",
     );
   });
 });

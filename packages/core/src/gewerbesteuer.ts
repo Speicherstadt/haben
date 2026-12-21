@@ -238,6 +238,8 @@ export function hinzurechnungAusEuer(
   darlehensgebuehren: Cents = 0,
   sonderzinsen: Cents = 0,
   sonderverguetungen: Partial<Record<HinzurechnungArt, Cents>> = {},
+  // Abgesetzte Zinsen für betriebliche Steuerschulden (GewStH 2024, Anhang 1 I Rn. 24a).
+  steuerzinsen: Cents = 0,
 ): GewstHinzurechnung[] {
   const kontoDerZeile = (key: EuerLineKey) =>
     key.startsWith("ausgabe:") ? EXPENSE_CATEGORIES[key.slice("ausgabe:".length) as ExpenseCategory]?.[kontenrahmen] : undefined;
@@ -254,10 +256,10 @@ export function hinzurechnungAusEuer(
       // Gedeckelt: Mehr als in der Gruppe steht, nimmt die Sondervergütung nicht heraus
       const ohneSonderverguetungen = Math.min(ohneGebuehren, sonderverguetungen[art] ?? 0);
       const brutto = ohneGebuehren - ohneSonderverguetungen;
-      const z = gruppe(art, text, art === "zinsen" ? brutto + sonderzinsen : brutto, quote);
+      const z = gruppe(art, text, art === "zinsen" ? brutto + sonderzinsen + steuerzinsen : brutto, quote);
       return ohneSonderverguetungen > 0 ? { ...z, ohneSonderverguetungen } : z;
     })
-    .filter((z) => z.betrag !== 0);
+    .filter((z) => z.betrag !== 0 || z.ohneSonderverguetungen);
 }
 
 export interface GewerbesteuerAngaben {
