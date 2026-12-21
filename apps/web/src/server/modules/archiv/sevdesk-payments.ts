@@ -25,7 +25,7 @@ import { effectiveAmount, effectiveDirection, effectivePayment, paymentHistoryIs
  */
 
 const LABELS: Record<SevHistoryItem["kind"], string> = {
-  zahlung: "ohne Bankumsatz",
+  payment: "ohne Bankumsatz",
   O: "Korrektur: Sonstiges",
   CB: "Korrektur: Skonto",
   OF: "Korrektur: Mahngebühr",

@@ -150,7 +150,7 @@ describe("Zahlungsverlauf eines Belegs", () => {
 
   it("nimmt eine Zahlung ohne Bankumsatz mit dem Vorzeichen der Zahlungsrichtung auf", () => {
     expect(sevHistoryItems({ income: false, gross: 3808, bank: [], status: [log("voucherlog/6106", "2023-06-12", 3808)], corrections: [] })).toEqual([
-      expect.objectContaining({ sourceId: "voucherlog/6106", kind: "zahlung", date: "2023-06-12", amount: -3808 }),
+      expect.objectContaining({ sourceId: "voucherlog/6106", kind: "payment", date: "2023-06-12", amount: -3808 }),
     ]);
     expect(sevHistoryItems({ income: true, gross: 119000, bank: [], status: [log("invoicelog/1", "2024-01-02", 119000)], corrections: [] })).toEqual([
       expect.objectContaining({ amount: 119000 }),

@@ -162,7 +162,7 @@ Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Ba
 | Kosten des Geldverkehrs | Keine: sevDesk legt dafür einen eigenen Beleg „… Transaktionsgebühr“ an, der als Ausgabe zählt. |
 | Teilzahlung | Keine: Der Rest bleibt offen. |
 | Mahngebühr | Der Teil der Zahlung ist kein Entgelt und ändert die Umsatzsteuer nicht (UStAE 1.3 Abs. 6). |
-| Kursschwankung | Die Umsatzsteuer bleibt beim Betrag des Belegs ([§ 16 Abs. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). |
+| Kursschwankung | Der Teil der Zahlung ist kein Entgelt. Die Umsatzsteuer bleibt beim Betrag des Belegs in Euro, wie sevDesk ihn umgerechnet hat. Bei Ist-Versteuerung rechnet [§ 16 Abs. 6 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html) eine Rechnung in fremder Währung eigentlich zum Kurs im Monat der Zahlung um. |
 | Teil einer Sammelbuchung | Keine. |
 
 Die Belegansicht zeigt jede Zahlung und die Korrekturen mit Wirkung. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung. Ergeben sie ihn nicht (etwa bei Verrechnung oder Zahlung und Rückbuchung), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.

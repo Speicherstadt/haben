@@ -156,7 +156,7 @@ export function mapSevCorrections(corrections: SevAccountingCorrection[]): Map<s
 /** Was zu den Bankzuordnungen eines Belegs dazukommt: Zahlungen ohne Bankumsatz und Korrekturen, Beträge mit Vorzeichen der Zahlungsrichtung */
 export interface SevHistoryItem {
   sourceId: string;
-  kind: "zahlung" | SevSettlingCorrection;
+  kind: "payment" | SevSettlingCorrection;
   date: string;
   amount: Cents;
   raw: Record<string, unknown>;
@@ -193,7 +193,7 @@ export function sevHistoryItems(input: {
       unused.splice(match, 1);
       continue;
     }
-    added.push({ sourceId: p.sourceId, kind: "zahlung", date: p.date, amount: p.amount * flow, raw: p.raw, create: p.create });
+    added.push({ sourceId: p.sourceId, kind: "payment", date: p.date, amount: p.amount * flow, raw: p.raw, create: p.create });
   }
   const money = [...input.bank.map((b) => ({ date: b.date, amount: b.amount, create: b.create ?? null })), ...added];
   const corrections = input.corrections.flatMap((c): SevHistoryItem[] => {
