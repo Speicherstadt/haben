@@ -994,20 +994,25 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row.cols-server { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
 /* Positionen des Dauerbelegs (#2816, #355): wie am Eingangsbeleg je Position eine Linie (.line-header), darunter die Felder
    mit ihrem Namen darüber. Wie sie stehen, entscheidet die Breite der Liste (data-breite, positionenStep): breit Kategorie,
-   Satz und Beträge in einer Reihe, schmal die Kategorie über Satz und Beträgen, je zwei nebeneinander. Die Fläche steht als
-   Unterzeile unter ihrer Position (#2812) */
+   Satz und Beträge in einer Reihe (mit Beschreibung in einer eigenen Spalte), schmal Kategorie und Beschreibung über Satz
+   und Beträgen, je zwei nebeneinander. Die Fläche steht als Unterzeile unter ihrer Position (#2812) */
 .dauerbeleg-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: 1 / -1; }
+.dauerbeleg-felder > .dauerbeleg-kategorie,
+.dauerbeleg-felder > .placeholder-events > .dauerbeleg-beschreibung { grid-column: 1 / -1; }
 /* Breit ein festes Raster je Position (--betraege: 1 oder 3 Beträge), das die Zeile nach Fläche teilt: Ihre Entnahme steht
-   so unter dem ersten Betrag */
+   so unter dem ersten Betrag; die Felder tragen zusätzlich die Spalte der Beschreibung */
 .dauerbeleg-positionen[data-breite="breit"] :is(.dauerbeleg-felder, .dauerbeleg-flaeche) { grid-template-columns: minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
-.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: auto; }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder > .dauerbeleg-kategorie,
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder > .placeholder-events > .dauerbeleg-beschreibung { grid-column: auto; }
 .dauerbeleg-felder .field { min-width: 0; }
 /* Vor der ersten Messung nach dem Fenster wie beim Kopfraster: Die Liste ist mit Seitenleiste 354 px schmaler als das Fenster,
    neben der Seitenspalte (ab 1600 px) noch breiter als 720 px */
 @media (min-width: 1074px) {
   .dauerbeleg-positionen:not([data-breite]) :is(.dauerbeleg-felder, .dauerbeleg-flaeche) { grid-template-columns: minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
-  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: auto; }
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-felder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-felder > .dauerbeleg-kategorie,
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-felder > .placeholder-events > .dauerbeleg-beschreibung { grid-column: auto; }
   .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen { grid-column: 1 / 3; }
   .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-flaeche > .flaeche-entnahme { grid-column: 3; margin-top: calc(var(--flaeche-kopf) - 24px); }
 }

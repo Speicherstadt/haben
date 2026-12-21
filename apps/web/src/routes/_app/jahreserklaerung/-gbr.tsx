@@ -71,7 +71,7 @@ export function GbrSection({ report, vermerkt }: { report: Report; vermerkt: boo
       <Accordion inKarte>
         <PartnerForm partner={report.rows} />
         {report.rows.length >= 2 && <SharesForm key={report.year} report={report} />}
-        <Sonderbetrieb report={report} />
+        <Sonderbetrieb key={report.year} report={report} />
       </Accordion>
     </section>
   );

@@ -34,7 +34,17 @@ describe.each(KR)("Elternkategorien (%s)", (kr) => {
 
   it("lassen Anlagen, Hardware, Einfuhrumsatzsteuer, Wareneinkauf, Fremdleistung, Kontoführung und Kfz-Steuer aus", () => {
     const parents = ownAccountParents(kr) as ExpenseCategory[];
-    for (const k of ["anlage", "hardware", "einfuhrumsatzsteuer", "wareneinkauf", "bezugsnebenkosten", "fremdleistung", "geldverkehr", "kfzSteuer"] as const) {
+    for (const k of [
+      "anlage",
+      "hardware",
+      "einfuhrumsatzsteuer",
+      "wareneinkauf",
+      "bezugsnebenkosten",
+      "zoelle",
+      "fremdleistung",
+      "geldverkehr",
+      "kfzSteuer",
+    ] as const) {
       expect(parents, k).not.toContain(k);
     }
   });

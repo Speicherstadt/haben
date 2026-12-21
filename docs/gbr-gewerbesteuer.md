@@ -30,7 +30,7 @@ Für die [Hinzurechnung nach § 8 Nr. 1 GewStG](https://www.gesetze-im-internet.
 
 Zinsen, Miete und Lizenzen, die du als [Sondervergütung](gbr-sonderbetrieb.md) erfasst hast, zählen wieder zum Gewinn ([§ 15 Abs. 1 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__15.html)). Haben zieht sie in der jeweiligen Gruppe höchstens bis auf null ab. Das Werteblatt zeigt den abgezogenen Betrag. Eine mögliche Ermäßigung für das Leasing von Elektrofahrzeugen und Fahrrädern musst du selbst prüfen.
 
-Abziehbare [Zinsen auf betriebliche Steuerschulden](https://usth.bundesfinanzministerium.de/gewsth/2024/B-Anhaenge/Anhang-01/I/anhang-1-I.html) zählen ebenfalls zu den Zinsen. Bei einer Zahlung auf Ziel gilt der Anteil, der im Jahr in der EÜR steht.
+Abziehbare [Zinsen auf betriebliche Steuerschulden](https://amtliche-handbuecher.bundesfinanzministerium.de/gewsth/2024/B-Anhaenge/Anhang-01/I/anhang-1-I.html#doc482182bodyText20) zählen ebenfalls zu den Zinsen. Bei einer Zahlung auf Ziel gilt der Anteil, der im Jahr in der EÜR steht.
 
 Kreditprovisionen und Verwaltungskostenbeiträge eines Darlehens (SKR03 2141, SKR04 7355) stehen in der EÜR bei den Schuldzinsen, zählen hier aber wie bei der GmbH nicht als Zinsen: Geldbeschaffungs- und laufende Verwaltungskosten sind keine Entgelte für Schulden ([R 8.1 Abs. 1 Satz 9 GewStR](https://gewsth.bundesfinanzministerium.de/gewsth/2024/A-Gewerbesteuergesetz/II-Bemessung-der-Gewerbesteuer/Paragraf-8/paragraf-8.html)). Laufende Provisionen, die die Bank neben den Zinsen verlangt, gehören nach derselben Richtlinie in der Regel dazu; das Konto trennt beides nicht, solche Provisionen rechnest du selbst hinzu.
 

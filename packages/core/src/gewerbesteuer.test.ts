@@ -156,4 +156,11 @@ describe("Hinzurechnung aus der EÜR (#2542)", () => {
     // Gebühren höher als die Zeile der EÜR mindern die Zinsen im Sonderbetrieb nicht
     expect(zinsen([{ key: "schuldzinsen", amount: 30_000 }], 50_000, 40_000)).toEqual([["zinsen", 40_000, 40_000]]);
   });
+
+  it("negative Steuerzinsen (Erstattung) erzeugen keine negative Hinzurechnung", () => {
+    const gruppen = hinzurechnungAusEuer("SKR03", 2025, [], 0, 0, {}, -100_000);
+    expect(gruppen).toEqual([]);
+    const ergebnis = gewerbesteuer(5_000_000, gruppen, { hebesatz: 400, verlustvortrag: 0, kuerzungen: 0 }, 2_450_000);
+    expect(ergebnis.hinzurechnung).toBe(0);
+  });
 });

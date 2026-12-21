@@ -1,5 +1,5 @@
 {
-  "id": "67b66e8b-fe4d-49e3-8074-bbe74ae79bbd",
+  "id": "2f6487c3-ce3f-4bdd-a87c-9ce24bef1abc",
   "prevId": "0e8d79df-3890-464c-81fc-a1a9224bd8a4",
   "version": "7",
   "dialect": "postgresql",
@@ -5389,6 +5389,13 @@
           "notNull": true,
           "default": "'LS-{JJJJ}-{NNN}'"
         },
+        "order_confirmation_number_format": {
+          "name": "order_confirmation_number_format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'AB-{JJJJ}-{NNN}'"
+        },
         "invoice_counter_running": {
           "name": "invoice_counter_running",
           "type": "boolean",
@@ -5398,6 +5405,20 @@
         },
         "quote_counter_running": {
           "name": "quote_counter_running",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "order_confirmation_counter_running": {
+          "name": "order_confirmation_counter_running",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "delivery_note_counter_running": {
+          "name": "delivery_note_counter_running",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -7486,6 +7507,65 @@
       },
       "isRLSEnabled": false
     },
+    "public.delivery_note_number_counters": {
+      "name": "delivery_note_number_counters",
+      "schema": "",
+      "columns": {
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last": {
+          "name": "last",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "delivery_note_number_counters_contact_id_contacts_id_fk": {
+          "name": "delivery_note_number_counters_contact_id_contacts_id_fk",
+          "tableFrom": "delivery_note_number_counters",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "delivery_note_number_counters_year_contact_id_unique": {
+          "name": "delivery_note_number_counters_year_contact_id_unique",
+          "nullsNotDistinct": true,
+          "columns": [
+            "year",
+            "contact_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "delivery_note_number_counters_shared": {
+          "name": "delivery_note_number_counters_shared",
+          "value": "\"delivery_note_number_counters\".\"contact_id\" is null"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.delivery_notes": {
       "name": "delivery_notes",
       "schema": "",
@@ -7784,9 +7864,9 @@
           "name": "delivery_notes_has_pdf",
           "value": "\"delivery_notes\".\"pdf\" is not null or \"delivery_notes\".\"pdf_sha256\" is not null"
         },
-        "delivery_notes_number_year": {
-          "name": "delivery_notes_number_year",
-          "value": "\"delivery_notes\".\"number_year\" = extract(year from \"delivery_notes\".\"issue_date\") and \"delivery_notes\".\"number_counter\" > 0"
+        "delivery_notes_number_circle": {
+          "name": "delivery_notes_number_circle",
+          "value": "(\"delivery_notes\".\"number_year\" = 0 or \"delivery_notes\".\"number_year\" = extract(year from \"delivery_notes\".\"issue_date\")) and \"delivery_notes\".\"number_counter\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -11682,135 +11762,6 @@
         "gbr_shares_weight": {
           "name": "gbr_shares_weight",
           "value": "\"gbr_shares\".\"weight\" between 0 and 1000000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.gbr_special_items": {
-      "name": "gbr_special_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "partner_number": {
-          "name": "partner_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subkind": {
-          "name": "subkind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "gbr_special_items_date": {
-          "name": "gbr_special_items_date",
-          "columns": [
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gbr_special_items_partner_number_gbr_partners_id_fk": {
-          "name": "gbr_special_items_partner_number_gbr_partners_id_fk",
-          "tableFrom": "gbr_special_items",
-          "tableTo": "gbr_partners",
-          "columnsFrom": [
-            "partner_number"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "gbr_special_items_document_id_documents_id_fk": {
-          "name": "gbr_special_items_document_id_documents_id_fk",
-          "tableFrom": "gbr_special_items",
-          "tableTo": "documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "gbr_special_items_kind": {
-          "name": "gbr_special_items_kind",
-          "value": "\"gbr_special_items\".\"kind\" in ('einnahme', 'ausgabe', 'verguetung')"
-        },
-        "gbr_special_items_subkind": {
-          "name": "gbr_special_items_subkind",
-          "value": "(\"gbr_special_items\".\"kind\" = 'verguetung' and \"gbr_special_items\".\"subkind\" is not null and \"gbr_special_items\".\"subkind\" in ('taetigkeit', 'darlehen', 'unbeweglich', 'beweglich', 'rechte')) or (\"gbr_special_items\".\"kind\" = 'ausgabe' and (\"gbr_special_items\".\"subkind\" is null or \"gbr_special_items\".\"subkind\" = 'zinsen')) or (\"gbr_special_items\".\"kind\" = 'einnahme' and \"gbr_special_items\".\"subkind\" is null)"
-        },
-        "gbr_special_items_amount": {
-          "name": "gbr_special_items_amount",
-          "value": "\"gbr_special_items\".\"amount\" between 1 and 100000000000"
-        },
-        "gbr_special_items_text": {
-          "name": "gbr_special_items_text",
-          "value": "char_length(trim(\"gbr_special_items\".\"text\")) between 1 and 200"
         }
       },
       "isRLSEnabled": false
@@ -19395,6 +19346,65 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.order_confirmation_number_counters": {
+      "name": "order_confirmation_number_counters",
+      "schema": "",
+      "columns": {
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last": {
+          "name": "last",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "order_confirmation_number_counters_contact_id_contacts_id_fk": {
+          "name": "order_confirmation_number_counters_contact_id_contacts_id_fk",
+          "tableFrom": "order_confirmation_number_counters",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "order_confirmation_number_counters_year_contact_id_unique": {
+          "name": "order_confirmation_number_counters_year_contact_id_unique",
+          "nullsNotDistinct": true,
+          "columns": [
+            "year",
+            "contact_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "order_confirmation_number_counters_shared": {
+          "name": "order_confirmation_number_counters_shared",
+          "value": "\"order_confirmation_number_counters\".\"contact_id\" is null"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.order_confirmations": {
       "name": "order_confirmations",
       "schema": "",
@@ -19572,9 +19582,9 @@
           "name": "order_confirmations_has_pdf",
           "value": "\"order_confirmations\".\"pdf\" is not null or \"order_confirmations\".\"pdf_sha256\" is not null"
         },
-        "order_confirmations_number_year": {
-          "name": "order_confirmations_number_year",
-          "value": "\"order_confirmations\".\"number_year\" = extract(year from \"order_confirmations\".\"issue_date\") and \"order_confirmations\".\"number_counter\" > 0"
+        "order_confirmations_number_circle": {
+          "name": "order_confirmations_number_circle",
+          "value": "(\"order_confirmations\".\"number_year\" = 0 or \"order_confirmations\".\"number_year\" = extract(year from \"order_confirmations\".\"issue_date\")) and \"order_confirmations\".\"number_counter\" > 0"
         }
       },
       "isRLSEnabled": false
