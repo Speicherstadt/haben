@@ -217,18 +217,22 @@ test("Belegtexte: Platzhalter vollständig speichern und je Sprache zurücksetze
   await expect(eintrag).toContainText("rechnung.zahlung.ueberweisung");
   await expect(eintrag.getByRole("button", { name: "Text bearbeiten" })).toBeVisible();
   await eintrag.getByRole("button", { name: "Text bearbeiten" }).click();
-  const deutsch = page.getByRole("group", { name: "Deutsch" });
-  const text = deutsch.getByLabel("Eigener Text auf Deutsch");
+  const dialog = page.getByRole("dialog", { name: "Zahlung per Überweisung" });
+  const deutsch = dialog.getByRole("region", { name: "Deutsch" });
+  const text = deutsch.getByRole("textbox", { name: "Deutsch" });
   await text.fill("Bitte überweisen.");
-  await mitServerAufrufen(page, () => deutsch.getByRole("button", { name: "Speichern" }).click());
-  await expect(deutsch.getByRole("status")).toContainText("Platzhalter {faellig} fehlt");
+  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern und schließen" }).click());
+  await expect(dialog.getByRole("alert")).toContainText("Platzhalter {faellig} fehlt");
   await text.fill("Bitte zahle bis {faellig}.");
-  await mitServerAufrufen(page, () => deutsch.getByRole("button", { name: "Speichern" }).click());
-  await expect(deutsch.getByRole("status")).toContainText("Text gespeichert.");
+  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern und schließen" }).click());
+  await expect(dialog).toHaveCount(0);
   await expect(eintrag).toContainText("Bitte zahle bis {faellig}.");
-  await deutsch.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
-  await expect(deutsch.getByRole("status")).toContainText("Standardtext wiederhergestellt.");
-  await page.getByRole("button", { name: "Schließen" }).click();
+  await eintrag.getByRole("button", { name: "Text bearbeiten" }).click();
+  const zuruecksetzenDialog = page.getByRole("dialog", { name: "Zahlung per Überweisung" });
+  await zuruecksetzenDialog.getByRole("region", { name: "Deutsch" }).getByRole("textbox", { name: "Deutsch" }).fill("");
+  await mitServerAufrufen(page, () => zuruecksetzenDialog.getByRole("button", { name: "Speichern und schließen" }).click());
+  await expect(zuruecksetzenDialog).toHaveCount(0);
+  await expect(eintrag).toContainText("Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.");
 });
 
 test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", async () => {

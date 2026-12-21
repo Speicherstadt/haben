@@ -447,23 +447,24 @@ test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespe
 
 test("Belegtext Zahlung: eigener Satz in der Vorschau der Rechnung, zurück zum Standard (#1211, #3630)", async ({ page }) => {
   const eigenerText = "Bitte zahle {betrag} bis zum {faellig}.";
+  const standardtext = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
   const karte = page.getByRole("region", { name: "Belegtexte" });
   const ueberweisung = karte.getByRole("region", { name: "Zahlung per Überweisung" });
   const bearbeiten = async () => {
     await gehe(page, "/einstellungen?bereich=belegtexte");
     await ueberweisung.getByRole("button", { name: "Text bearbeiten" }).click();
-    return page.getByRole("group", { name: "Deutsch" });
+    return page.getByRole("region", { name: "Deutsch" });
   };
   const zuruecksetzen = async () => {
     const deutsch = await bearbeiten();
-    await deutsch.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
-    await expect(deutsch.getByRole("status")).toContainText("Standardtext wiederhergestellt.");
-    await page.getByRole("button", { name: "Schließen" }).click();
+    await deutsch.getByRole("textbox", { name: "Deutsch" }).fill("");
+    await deutsch.getByRole("button", { name: "Speichern und schließen" }).click();
+    await expect(ueberweisung).toContainText(standardtext);
   };
 
   const deutsch = await bearbeiten();
   try {
-    await deutsch.getByLabel("Eigener Text auf Deutsch").fill(eigenerText);
+    await deutsch.getByRole("textbox", { name: "Deutsch" }).fill(eigenerText);
     await deutsch.getByRole("button", { name: "Speichern und schließen" }).click();
     await expect(ueberweisung).toContainText(eigenerText);
 
