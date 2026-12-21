@@ -228,12 +228,14 @@ export function findTransferCounterpart<
   sourceIban: string | null,
   candidates: T[],
   fromProvider: ProviderMatcher | null = null,
+  /** Bei Amazon-Marktplatzausgleichen (#3659) kein Fallback auf beliebige ibanslose Umsätze */
+  strictProvider = false,
 ): T | null {
   const source = normalizeIban(sourceIban);
   const fitting = candidates.filter((c) => c.amount === -tx.amount && c.open === c.amount && daysBetween(c.bookingDate, tx.bookingDate) <= 5);
   const byDate = (a: T, b: T) => daysBetween(a.bookingDate, tx.bookingDate) - daysBetween(b.bookingDate, tx.bookingDate);
   const withIban = fitting.filter((c) => (source !== null && normalizeIban(c.counterpartyIban) === source) || fromProvider?.(c)).sort(byDate);
-  if (fromProvider) return withIban[0] ?? null;
+  if (strictProvider) return withIban[0] ?? null;
   const withoutIban = fitting.filter((c) => !c.counterpartyIban).sort(byDate);
   return withIban[0] ?? withoutIban[0] ?? null;
 }

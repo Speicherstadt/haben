@@ -175,9 +175,9 @@ describe("Zahlungsdienstleister", () => {
       purpose: "Ausgleich gegen Amazon.de · Cross-Account Debt Adjustment for DE",
     };
     // Ein normaler Verkauf auf dem Ziel-Amazon-Konto darf nicht als Gegenbuchung gewählt werden
-    expect(findTransferCounterpart({ bookingDate: "2026-09-21", amount: 2136 }, null, [verkauf], matcher)).toBeNull();
+    expect(findTransferCounterpart({ bookingDate: "2026-09-21", amount: 2136 }, null, [verkauf], matcher, true)).toBeNull();
     // Auch wenn der Verkauf zeitlich näher liegt, gewinnt der echte Ausgleich
-    expect(findTransferCounterpart({ bookingDate: "2026-09-21", amount: 2136 }, null, [verkauf, ausgleich], matcher)?.id).toBe("a");
+    expect(findTransferCounterpart({ bookingDate: "2026-09-21", amount: 2136 }, null, [verkauf, ausgleich], matcher, true)?.id).toBe("a");
   });
 
   it("auf der Bank: Gegenpartei PayPal ist Geldtransit nur mit Gegenbuchung", () => {

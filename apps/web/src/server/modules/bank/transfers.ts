@@ -34,6 +34,7 @@ export async function transferCounterpart(
   sourceIban: string | null,
   accountIds: string[],
   fromProvider: ProviderMatcher | null,
+  strictProvider = false,
 ) {
   if (accountIds.length === 0) return null;
   const rows = await db
@@ -57,7 +58,7 @@ export async function transferCounterpart(
         bankDuplicateProposalEligibleSql,
       ),
     );
-  const match = findTransferCounterpart(tx, sourceIban, rows, fromProvider);
+  const match = findTransferCounterpart(tx, sourceIban, rows, fromProvider, strictProvider);
   return match
     ? {
         id: match.id,

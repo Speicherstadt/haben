@@ -79,9 +79,9 @@ export async function transactionDetail(id: string) {
     } else {
       const counterAccountId = direct.counterAccountId;
       const targetAccount = counterAccountId ? accounts.find((a) => a.id === counterAccountId) : undefined;
-      const matcher =
-        account.provider === "amazon" && targetAccount?.provider === "amazon" ? amazonAusgleichMatcher(account.marketplace) : providerMatcher(account);
-      counterpart = await transferCounterpart(tx, account.iban, targets, matcher);
+      const amazonPair = account.provider === "amazon" && targetAccount?.provider === "amazon";
+      const matcher = amazonPair ? amazonAusgleichMatcher(account.marketplace) : providerMatcher(account);
+      counterpart = await transferCounterpart(tx, account.iban, targets, matcher, amazonPair);
       if (!counterpart && direct.counterAccountId && account.purpose !== "zahlungsdienstleister") {
         // Eingang auf der Bank aus mehreren Teilen einer Auszahlung im Konto des Dienstleisters
         const group = findPayoutGroup(tx, await payoutCandidates([direct.counterAccountId], tx.bookingDate));
