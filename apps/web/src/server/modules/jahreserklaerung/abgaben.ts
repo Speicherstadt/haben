@@ -63,10 +63,30 @@ export async function gesendeteEuerWerte(id: string) {
   return abgabe?.figures ?? {};
 }
 
+/** Der Name als Teil eines Dateinamens: Umlaute umgeschrieben, sonst nur Buchstaben und Ziffern mit Bindestrichen */
+const dateiteil = (name: string) =>
+  name
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/Ä/g, "Ae")
+    .replace(/Ö/g, "Oe")
+    .replace(/Ü/g, "Ue")
+    .replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
 export async function loadAnnualProtocol(id: string) {
   const [row] = await db
-    .select({ form: schema.annualSubmissions.form, year: schema.annualSubmissions.year, pdf: schema.annualSubmissions.protocolPdf })
+    .select({
+      form: schema.annualSubmissions.form,
+      year: schema.annualSubmissions.year,
+      pdf: schema.annualSubmissions.protocolPdf,
+      betrieb: schema.betriebe.name,
+    })
     .from(schema.annualSubmissions)
+    .leftJoin(schema.betriebe, eq(schema.betriebe.id, schema.annualSubmissions.betriebId))
     .where(eq(schema.annualSubmissions.id, id));
   if (!row?.pdf) return null;
   const name = {
@@ -77,7 +97,9 @@ export async function loadAnnualProtocol(id: string) {
     gewst: "Gewerbesteuererklaerung",
     ebilanz: "E-Bilanz",
   }[row.form];
-  return { pdf: row.pdf, filename: `${name}-${row.year}-Protokoll.pdf` };
+  // Die Anlage EÜR je Betrieb trägt den Namen des Betriebs im Dateinamen, damit die Protokolle auseinanderzuhalten sind
+  const betrieb = row.betrieb && dateiteil(row.betrieb);
+  return { pdf: row.pdf, filename: `${name}-${row.year}${betrieb ? `-${betrieb}` : ""}-Protokoll.pdf` };
 }
 
 /** Körperschaft- und Gewerbesteuer verwenden denselben Übertragungsnachweis. */

@@ -203,6 +203,8 @@ function EuerJeBetrieb({ data, betriebe }: { data: Data; betriebe: NonNullable<D
 }
 
 export function History({ data }: { data: Data }) {
+  // Je Betrieb steht eine eigene Anlage EÜR im Verlauf: der Name sagt, welche
+  const betriebName = (id: string | null) => data.euer.betriebe?.find((b) => b.betrieb.id === id)?.betrieb.name;
   return (
     <section className="card jump-target" id="verlauf" aria-labelledby="history-heading">
       <h2 id="history-heading">Verlauf {data.year}</h2>
@@ -214,7 +216,7 @@ export function History({ data }: { data: Data }) {
         <HistoryList
           entries={data.history.map((entry) => ({
             id: entry.id,
-            title: FORM_LABEL[entry.form],
+            title: [FORM_LABEL[entry.form], entry.form === "euer" ? betriebName(entry.betriebId) : undefined].filter(Boolean).join(" · "),
             facts: [`${ELSTER_KIND_LABEL[entry.kind]}${entry.correctsId ? " (Berichtigung)" : ""}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
             error: outcomeError(entry),
             protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
