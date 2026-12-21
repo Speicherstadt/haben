@@ -10,11 +10,14 @@ export function KontenBereich({
   costCenters,
   betriebe,
   company,
+  betriebId,
 }: {
   ownAccounts: ComponentProps<typeof OwnAccountsCard>["overview"];
   costCenters: ComponentProps<typeof CostCentersCard>["costCenters"];
   betriebe: ComponentProps<typeof BetriebeKarte>["betriebe"];
   company: { rechtsform: Rechtsform; sphaeren: boolean; mehrereBetriebe: boolean; ohneVorsteuerabzug: boolean; bundesland: Bundesland | null };
+  /** Dieser Betrieb steht zum Bearbeiten offen (Link von der Jahreserklärung) */
+  betriebId?: string | undefined;
 }) {
   return (
     <>
@@ -25,6 +28,7 @@ export function KontenBereich({
           aktiv={company.mehrereBetriebe}
           firmaOhneVorsteuerabzug={company.ohneVorsteuerabzug}
           firmaBundesland={company.bundesland}
+          offenerBetrieb={betriebId}
         />
       )}
       <CostCentersCard

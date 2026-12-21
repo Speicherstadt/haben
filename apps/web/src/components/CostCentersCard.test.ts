@@ -170,7 +170,7 @@ describe("Betriebe an KOST1 (#484)", () => {
     expect(karte).toContain("W-IdNr</label>");
     expect(karte).toContain("Eigene Steuernummer 198/113/10010");
     expect(karte).toContain("W-IdNr DE123456788-00001");
-    expect(karte.match(/Eigene Steuernummer/g)).toHaveLength(1);
+    expect(karte.match(/Eigene Steuernummer 198/g)).toHaveLength(1);
     const formular = renderToStaticMarkup(
       createElement(BetriebBearbeiten, {
         betrieb: mitSteuer,
@@ -184,6 +184,34 @@ describe("Betriebe an KOST1 (#484)", () => {
     );
     expect(formular).toContain('value="198/113/10010"');
     expect(formular).toContain('value="DE123456788-00001"');
+  });
+
+  // Design 3-5, P1-3: Eigene Steuernummer und W-IdNr sind selten (DESIGN.md, Felder): zu, mit Gesetztem hinter dem Titel
+  it("klappt die Steuerdaten des Betriebs ein: ohne Angabe zu, mit Angabe offen und mit Auskunft; das Bundesland erst mit Steuernummer", () => {
+    const bearbeiten = (betrieb: Omit<typeof pv, "steuernummer" | "bundesland"> & { steuernummer: string | null; bundesland: "BY" | null }) =>
+      renderToStaticMarkup(
+        createElement(BetriebBearbeiten, { betrieb, firmaOhne: false, firmaLand: "BY", busy: false, run: vi.fn(), setNotice: vi.fn(), onClose: vi.fn() }),
+      );
+    const leer = bearbeiten(pv);
+    expect(leer).toContain("Eigene Steuernummer und W-IdNr");
+    expect(leer).not.toMatch(/<details[^>]* open/);
+    // Auch mit der Firma als Land steht kein Bundesland da, solange keine Steuernummer eingetragen ist
+    expect(leer).not.toContain("Bundesland der Steuernummer");
+    const mit = bearbeiten({ ...pv, steuernummer: "198/113/10010", bundesland: "BY" });
+    expect(mit).toMatch(/<details[^>]* open/);
+    expect(mit).toContain("St.-Nr. 198/113/10010");
+    expect(mit).toContain("Bundesland der Steuernummer von Photovoltaik");
+  });
+
+  it("nennt am Namen des Betriebs die Grenze der Anlage EÜR und öffnet den Betrieb aus dem Link zum Bearbeiten", () => {
+    const karte = (offen: string | undefined) =>
+      renderToStaticMarkup(
+        createElement(BetriebeKarte, { betriebe: [pv, lehre], aktiv: true, firmaOhneVorsteuerabzug: false, firmaBundesland: null, offenerBetrieb: offen }),
+      );
+    expect(karte(undefined)).toContain("höchstens 25 Zeichen");
+    expect(karte(undefined)).not.toContain("Name von Lehrtätigkeit");
+    expect(karte("b-lehre")).toContain("Name von Lehrtätigkeit");
+    expect(karte("b-lehre")).not.toContain("Name von Photovoltaik");
   });
 
   it("nennt bei einer alten KOST1 ohne Betrieb „Ohne Betrieb“, bei KOST2 nichts", () => {

@@ -1,4 +1,4 @@
-import { BETRIEBE_HINWEIS, EINKUNFTSARTEN, EINKUNFTSART_KEYS, type Bundesland, type Einkunftsart } from "@haben/core";
+import { ART_DES_BETRIEBS_MAX, BETRIEBE_HINWEIS, EINKUNFTSARTEN, EINKUNFTSART_KEYS, type Bundesland, type Einkunftsart } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -30,6 +30,9 @@ const abzugLesenAuswahl = (value: string): Abzug => (value === "mit" || value ==
 const ABZUG_HINWEIS =
   "Ohne Vorsteuerabzug, wenn der Betrieb nur steuerfreie Umsätze ausführt, die den Abzug ausschließen, etwa Heilbehandlung oder Unterricht nach § 4 UStG (§ 15 Abs. 2 und 3). Gilt für Belege, die du danach buchst; gehören Positionen eines Belegs zu Betrieben mit und ohne Abzug, teilt Haben die Vorsteuer je Position.";
 
+/** Der Name geht als Art des Betriebs in die Anlage EÜR; ein längerer sperrt die Abgabe (betriebIssues), darum steht die Grenze am Feld */
+const NAME_HINWEIS = `Geht als Art des Betriebs in die Anlage EÜR, dort höchstens ${ART_DES_BETRIEBS_MAX} Zeichen.`;
+
 const einkunftsartOptionen = EINKUNFTSART_KEYS.map((key) => ({ value: key, label: EINKUNFTSARTEN[key] }));
 
 /**
@@ -42,11 +45,14 @@ export function BetriebeKarte({
   aktiv,
   firmaOhneVorsteuerabzug,
   firmaBundesland,
+  offenerBetrieb,
 }: {
   betriebe: Betrieb[];
   aktiv: boolean;
   firmaOhneVorsteuerabzug: boolean;
   firmaBundesland: Bundesland | null;
+  /** Dieser Betrieb steht zum Bearbeiten offen und hat den Fokus, etwa nach dem Link von einem Hinweis der Jahreserklärung */
+  offenerBetrieb?: string | undefined;
 }) {
   const router = useRouter();
   const save = useServerFn(saveBetriebe);
@@ -86,7 +92,15 @@ export function BetriebeKarte({
       </div>
       <NoticeBanner notice={notice} />
       {aktiv && (
-        <BetriebeListe betriebe={betriebe} firmaOhne={firmaOhneVorsteuerabzug} firmaLand={firmaBundesland} busy={busy} run={run} setNotice={setNotice} />
+        <BetriebeListe
+          betriebe={betriebe}
+          firmaOhne={firmaOhneVorsteuerabzug}
+          firmaLand={firmaBundesland}
+          offen={offenerBetrieb}
+          busy={busy}
+          run={run}
+          setNotice={setNotice}
+        />
       )}
     </section>
   );
@@ -96,16 +110,26 @@ function BetriebeListe({
   betriebe,
   firmaOhne,
   firmaLand,
+  offen,
   busy,
   run,
   setNotice,
-}: { betriebe: Betrieb[]; firmaOhne: boolean; firmaLand: Bundesland | null } & Action) {
+}: { betriebe: Betrieb[]; firmaOhne: boolean; firmaLand: Bundesland | null; offen: string | undefined } & Action) {
   return (
     <>
       <NeuerBetrieb firmaOhne={firmaOhne} firmaLand={firmaLand} busy={busy} run={run} setNotice={setNotice} />
       <div role="group" aria-label="Betriebe der Firma">
         {betriebe.map((betrieb) => (
-          <BetriebZeile key={betrieb.id} betrieb={betrieb} firmaOhne={firmaOhne} firmaLand={firmaLand} busy={busy} run={run} setNotice={setNotice} />
+          <BetriebZeile
+            key={betrieb.id}
+            betrieb={betrieb}
+            firmaOhne={firmaOhne}
+            firmaLand={firmaLand}
+            offen={betrieb.id === offen}
+            busy={busy}
+            run={run}
+            setNotice={setNotice}
+          />
         ))}
       </div>
     </>
@@ -149,7 +173,7 @@ function NeuerBetrieb({ firmaOhne, firmaLand, busy, run, setNotice }: { firmaOhn
   const [abzug, setAbzug] = useState<Abzug>("firma");
   const leer: BetriebSteuerWerte = { steuernummer: "", bundesland: firmaLand, wIdnr: "" };
   const [steuer, setSteuer] = useState(leer);
-  const steuerFehler = useSteuerFehler();
+  const steuerFehler = useSteuerFehler(busy);
   const { form, check, error } = useSubmitCheck({ name: nameError(name), einkunftsart: einkunftsart ? null : "Wähle die Einkunftsart." });
   useFokusNachSperre(busy);
   const doppelt = useNameFehler(busy);
@@ -172,7 +196,7 @@ function NeuerBetrieb({ firmaOhne, firmaLand, busy, run, setNotice }: { firmaOhn
   return (
     <form ref={form} onSubmit={submit} className="stack" aria-label="Neuer Betrieb" noValidate>
       <div className="form-row cols-2">
-        <Field label="Name des Betriebs" error={error("name") ?? doppelt.fehler}>
+        <Field label="Name des Betriebs" hint={NAME_HINWEIS} error={error("name") ?? doppelt.fehler}>
           {(control) => (
             <input
               {...control}
@@ -204,7 +228,7 @@ function NeuerBetrieb({ firmaOhne, firmaLand, busy, run, setNotice }: { firmaOhn
           <Select {...control} value={abzug} onChange={(value) => setAbzug(abzugLesenAuswahl(value))} options={abzugOptionen(firmaOhne)} disabled={busy} />
         )}
       </Field>
-      <BetriebSteuerdaten werte={steuer} onChange={setSteuer} fehler={steuerFehler.fehler} zuruecksetzen={steuerFehler.zuruecksetzen} busy={busy} />
+      <BetriebSteuerdaten werte={steuer} onChange={setSteuer} steuerFehler={steuerFehler} busy={busy} />
       <p className="muted small" style={{ margin: 0 }}>
         {BETRIEBE_HINWEIS}
       </p>
@@ -221,11 +245,12 @@ function BetriebZeile({
   betrieb,
   firmaOhne,
   firmaLand,
+  offen,
   busy,
   run,
   setNotice,
-}: { betrieb: Betrieb; firmaOhne: boolean; firmaLand: Bundesland | null } & Action) {
-  const [editing, setEditing] = useState(false);
+}: { betrieb: Betrieb; firmaOhne: boolean; firmaLand: Bundesland | null; offen: boolean } & Action) {
+  const [editing, setEditing] = useState(offen);
   // Nach dem Schließen des Formulars kehrt der Fokus zu „Bearbeiten“ zurück; der Knopf entsteht erst dann neu
   const bearbeiten = useRef<HTMLButtonElement | null>(null);
   const [zurueck, setZurueck] = useState(false);
@@ -278,7 +303,7 @@ export function BetriebBearbeiten({
   const [einkunftsart, setEinkunftsart] = useState<Einkunftsart | null>(betrieb.einkunftsart);
   const [abzug, setAbzug] = useState<Abzug>(abzugLesen(betrieb.ohneVorsteuerabzug));
   const [steuer, setSteuer] = useState(steuerWerteAus(betrieb, firmaLand));
-  const steuerFehler = useSteuerFehler();
+  const steuerFehler = useSteuerFehler(busy);
   const { form, check, error } = useSubmitCheck({ name: nameError(name), einkunftsart: einkunftsart ? null : "Wähle die Einkunftsart." });
   useFokusNachSperre(busy);
   const doppelt = useNameFehler(busy);
@@ -297,7 +322,7 @@ export function BetriebBearbeiten({
 
   return (
     <form ref={form} onSubmit={saveEdit} className="stack" style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }} noValidate>
-      <Field label={`Name von ${betrieb.name}`} error={error("name") ?? doppelt.fehler}>
+      <Field label={`Name von ${betrieb.name}`} hint={NAME_HINWEIS} error={error("name") ?? doppelt.fehler}>
         {(control) => (
           <input
             {...control}
@@ -329,14 +354,7 @@ export function BetriebBearbeiten({
           <Select {...control} value={abzug} onChange={(value) => setAbzug(abzugLesenAuswahl(value))} options={abzugOptionen(firmaOhne)} disabled={busy} />
         )}
       </Field>
-      <BetriebSteuerdaten
-        werte={steuer}
-        onChange={setSteuer}
-        fehler={steuerFehler.fehler}
-        zuruecksetzen={steuerFehler.zuruecksetzen}
-        busy={busy}
-        betrieb={betrieb.name}
-      />
+      <BetriebSteuerdaten werte={steuer} onChange={setSteuer} steuerFehler={steuerFehler} busy={busy} betrieb={betrieb.name} />
       <div className="actions">
         <button type="button" className="btn btn-sm" onClick={onClose}>
           Abbrechen
