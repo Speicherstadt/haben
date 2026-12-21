@@ -2880,6 +2880,41 @@ export const gbrCapitalOpenings = pgTable(
   ],
 );
 
+/**
+ * GbR: Sondervergütungen (§ 15 Abs. 1 Satz 1 Nr. 2 EStG), Sonderbetriebseinnahmen und -ausgaben (Anleitung zur Anlage EÜR,
+ * Anlage SE) eines Gesellschafters (#2541).
+ * Kein Geschäftsvorfall der Gesellschaft, deshalb nicht im Journal. Haben legt Posten an und löscht sie; berichtigt wird durch
+ * Löschen und neu Erfassen, das Änderungsprotokoll behält beides.
+ */
+export const gbrSpecialItems = pgTable(
+  "gbr_special_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    partnerNumber: integer("partner_number")
+      .notNull()
+      .references(() => gbrPartners.id),
+    date: date("date").notNull(),
+    kind: text("kind", { enum: ["einnahme", "ausgabe", "verguetung"] }).notNull(),
+    /** Unterart (VERGUETUNG_UNTERARTEN in @haben/core): Pflicht bei einer Sondervergütung, Zinsen bei einer Ausgabe */
+    subkind: text("subkind", { enum: ["zinsen", "taetigkeit", "darlehen", "unbeweglich", "beweglich", "rechte"] }),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    text: text("text").notNull(),
+    /** Verweis auf einen Beleg der GbR, etwa die Mietrechnung des Gesellschafters; ein gelöschter Entwurf lässt ihn leer */
+    documentId: uuid("document_id").references(() => documents.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("gbr_special_items_date").on(t.date),
+    check("gbr_special_items_kind", sql`${t.kind} in ('einnahme', 'ausgabe', 'verguetung')`),
+    check(
+      "gbr_special_items_subkind",
+      sql`(${t.kind} = 'verguetung' and ${t.subkind} is not null and ${t.subkind} in ('taetigkeit', 'darlehen', 'unbeweglich', 'beweglich', 'rechte')) or (${t.kind} = 'ausgabe' and (${t.subkind} is null or ${t.subkind} = 'zinsen')) or (${t.kind} = 'einnahme' and ${t.subkind} is null)`,
+    ),
+    check("gbr_special_items_amount", sql`${t.amount} between 1 and 100000000000`),
+    check("gbr_special_items_text", sql`char_length(trim(${t.text})) between 1 and 200`),
+  ],
+);
+
 /** Buchungen. Festgeschrieben ab Entstehung; Korrektur nur per Gegenbuchung. */
 export const journalEntries = pgTable(
   "journal_entries",

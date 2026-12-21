@@ -3816,6 +3816,20 @@
       "when": 1797791017195,
       "tag": "0544_kontakte_externe_referenz",
       "breakpoints": true
+    },
+    {
+      "idx": 545,
+      "version": "7",
+      "when": 1797845261987,
+      "tag": "0545_gbr_sonderbetrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 546,
+      "version": "7",
+      "when": 1797845269195,
+      "tag": "0546_gbr_sonderbetrieb_trigger",
+      "breakpoints": true
     }
   ]
 }
