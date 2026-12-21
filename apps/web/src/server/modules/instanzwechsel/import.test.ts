@@ -667,6 +667,19 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBe(vorhanden);
   });
 
+  it("ein gleichnamiges Markenprofil bekommt auch die Gestaltung aus der Datei (#245)", async () => {
+    await testinstanz();
+    await sql`insert into letterhead_profiles(id, name, is_default, settings)
+      values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
+    const zip = await exportierenUndNeu();
+    const stammdaten = await import("../stammdaten/index.ts");
+    const vorhanden = await stammdaten.markenprofilAnlegen(actor, { name: "studio", brand: "", email: "", phone: "", website: "", bankverbindungId: null });
+
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+    expect(await sql`select id, settings->>'accent' as accent from letterhead_profiles where not is_default`).toEqual([{ id: vorhanden, accent: "#AA3355" }]);
+  });
+
   it("meldet ein weiteres Markenprofil, das wie das Standardprofil der neuen Instanz heißt (#245)", async () => {
     await testinstanz();
     await sql`update letterhead_profiles set name = 'Hauptmarke' where is_default`;
