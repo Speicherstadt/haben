@@ -1067,4 +1067,66 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     const neuer = zipSync({ "einstellungen.json": strToU8(JSON.stringify({ format: "haben-einstellungen", version: SETTINGS_EXPORT_VERSION + 1 })) });
     await expect(instanzwechsel.importSettings(actor, neuer, HEUTE)).rejects.toThrow(/neueren Version von Haben/);
   });
+
+  // Angriffstests sicherheit-pruefen (#245): präparierte Einstellungsdatei mit stimmigen Prüfsummen
+  describe("Angriff über Markenprofile der Datei", () => {
+    const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+    /** Export mit einem zweiten Profil, dann die JSON umgebaut und neu gepackt, Prüfsumme passend */
+    async function praepariert(umbauen: (inhalt: Datei) => Datei, dateien: Record<string, Uint8Array> = {}) {
+      await testinstanz();
+      await sql`insert into letterhead_profiles(id, name, is_default, settings, logo, logo_format, logo_sha256)
+        values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb, ${Buffer.from(PNG)}, 'png', 'm')`;
+      const zip = await exportierenUndNeu();
+      const { sha256: _, ...inhalt } = einstellungen(zip);
+      const neu = withChecksum(umbauen(inhalt as Datei));
+      return neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(neu)), ...dateien });
+    }
+
+    const studio = (inhalt: Datei, aenderung: Zeile): Datei => ({
+      ...inhalt,
+      letterheadProfiles: inhalt.letterheadProfiles.map((profil) => (profil.id === MARKE ? { ...profil, ...aenderung } : profil)),
+    });
+
+    it("ein HTML/SVG als Logo eines Markenprofils kommt nicht in die Datenbank", async () => {
+      const svg = strToU8('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(document.cookie)"><script>alert(1)</script></svg>');
+      const zip = await praepariert((inhalt) => studio(inhalt, { logo: { format: "png", file: "profil-2-logo.png", sha256: sha(svg) } }), {
+        "profil-2-logo.png": svg,
+      });
+      await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow(/PNG und JPEG/);
+      expect(await sql`select 1 from letterhead_profiles`).toEqual([]);
+    });
+
+    it("ein ungeprüftes PDF als Briefpapier eines Markenprofils kommt nicht in die Datenbank", async () => {
+      const zip = await praepariert((inhalt) => studio(inhalt, { background: { format: "pdf", file: "profil-2-briefpapier.pdf", sha256: sha(PDF) } }), {
+        "profil-2-briefpapier.pdf": PDF,
+      });
+      await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow(/Briefpapier/);
+      expect(await sql`select 1 from letterhead_profiles`).toEqual([]);
+    });
+
+    it("eine E-Mail mit Kopfzeilen und mehr als zehn Profile werden abgelehnt", async () => {
+      const kopfzeilen = await praepariert((inhalt) => studio(inhalt, { email: "hallo@studio.example\r\nBcc: opfer@example.com" }));
+      await expect(instanzwechsel.importSettings(actor, kopfzeilen, HEUTE)).rejects.toThrow(/E-Mail/);
+      const viele = await praepariert((inhalt) => ({
+        ...inhalt,
+        letterheadProfiles: [
+          ...inhalt.letterheadProfiles,
+          ...Array.from({ length: 10 }, (_, i) => ({ name: `Marke ${i}`, isDefault: false, settings: {}, logo: null, background: null })),
+        ],
+      }));
+      await expect(instanzwechsel.importSettings(actor, viele, HEUTE)).rejects.toThrow();
+      expect(await sql`select 1 from letterhead_profiles`).toEqual([]);
+    });
+
+    it("ein Kontakt mit einem Profil, das nicht in der Datei steht, bekommt das Standardprofil", async () => {
+      const fremd = crypto.randomUUID();
+      const zip = await praepariert((inhalt) => ({
+        ...inhalt,
+        contacts: inhalt.contacts.map((kontakt) => (kontakt.id === KUNDE ? { ...kontakt, letterheadProfileId: fremd } : kontakt)),
+      }));
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+      expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBeNull();
+    });
+  });
 });

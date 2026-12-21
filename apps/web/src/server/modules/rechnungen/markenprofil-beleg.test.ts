@@ -220,4 +220,38 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile an Rechnung, Angebot, Mahnung u
     const rows = await sql`select letterhead_profile_id from invoices order by letterhead_profile_id = ${studio}`;
     expect(rows.map((r) => r.letterhead_profile_id).sort()).toEqual([studio, zweites].sort());
   });
+
+  // Angriffstests sicherheit-pruefen (#245)
+  it("Angriff: Profil löschen oder einer festgeschriebenen Rechnung unterschieben bricht kein Siegel und ändert sie nicht", async () => {
+    const final = await festschreiben();
+    const quote = await invoices.createQuoteDraft(actor, {
+      contactId,
+      letterheadProfileId: studio,
+      issueDate: "2026-09-05",
+      validUntil: "2026-10-05",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 }],
+    });
+    await quotes.finalizeQuote(actor, quote.id);
+    const vorher = await sql`select seller, locked_at from invoices where id = ${final.id}`;
+    // Die Prüfung meldet auch Reste aus dem Leeren vor dem Test (Audit-Log bleibt); gezählt wird, was das Löschen dazubringt
+    const befunde = () => sql`select art, tabelle, zeile, befund from haben_integrity_problems() order by 1, 2, 3, 4`;
+    const befundeVorher = await befunde();
+
+    await stammdaten.markenprofilLoeschen(actor, studio);
+    const zweites = await stammdaten.markenprofilAnlegen(actor, { name: "Fremd", brand: "", email: "", phone: "", website: "", bankverbindungId: null });
+    // Direkt in der Datenbank: Ein Profil an einer festgeschriebenen Rechnung oder einem Angebot lehnt sie ab
+    await expect(sql`update invoices set letterhead_profile_id = ${zweites} where id = ${final.id}`).rejects.toThrow();
+    await expect(sql`update quotes set letterhead_profile_id = ${zweites} where id = ${quote.id}`).rejects.toThrow();
+
+    expect(await sql`select seller, locked_at from invoices where id = ${final.id}`).toEqual(vorher);
+    expect(await befunde()).toEqual(befundeVorher);
+    expect((await befunde()).filter((b) => b.zeile === final.id || b.zeile === quote.id)).toEqual([]);
+  });
+
+  it("Angriff: ein unbekanntes Profil am Entwurf über Rechnung und Angebot wird abgelehnt, nicht still übernommen", async () => {
+    await expect(invoices.createDraft(actor, draftInput({ letterheadProfileId: crypto.randomUUID() }))).rejects.toThrow(/gibt es nicht mehr/);
+  });
 });
