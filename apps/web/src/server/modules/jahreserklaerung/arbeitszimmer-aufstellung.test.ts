@@ -504,4 +504,19 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
         "Die Jahrespauschale dieses Blattes beträgt 700,00\u00a0€, die Anlage EÜR rechnet mit 630,00\u00a0€.",
     ]);
   });
+
+  it("druckt in der E6003101-Zeile bei gebuchter Jahrespauschale nur die tatsächlichen Aufwendungen mit dem Zusatz „ohne Jahrespauschale“ (#3624)", async () => {
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6] }, TODAY);
+    const euer = await annual.euerYear(2025);
+    // figures.arbeitszimmer trägt Belege und Pauschale: 333,40 + 630,00 = 963,40; die tatsächlichen Aufwendungen bleiben 333,40
+    expect(euer.figures.arbeitszimmer ?? 0).toBe(96_340);
+    expect(euer.jahrespauschale).toBe(63_000);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.e6003101).toBe(33_340);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen (ohne Jahrespauschale): 333,40 €");
+    expect(blatt).not.toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 963,40 €");
+  });
 });

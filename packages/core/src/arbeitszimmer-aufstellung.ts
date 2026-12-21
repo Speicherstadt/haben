@@ -31,8 +31,9 @@ import {
  *
  * Das Blatt hat drei Teile (#3538): Seite 1 mit Kopf, betriebenem Anteil, Abzugsmethode, Jahresübersicht nach Kostenart,
  * Belegverzeichnis und Umfang; danach je ein Halbjahr (Januar bis Juni, Juli bis Dezember) mit Monatssummen. Die Spalten je
- * Zeile sind Betr. netto, USt betr., Betr. brutto, Privat brutto und Gesamt; `betrieblich` bleibt der Betrag, mit dem die
- * Zeile in der Anlage EÜR (E6003101) steht, und wird als Summe unter der Jahresübersicht gedruckt (#3624). Bezugsbasis der Zeilen ist das wirksame Zahlungsdatum
+ * Zeile sind Betr. netto, USt betr., Betr. brutto, Privat brutto und Gesamt; `betrieblich` bleibt der Betrag der Zeile,
+ * der in die Anlage EÜR (E6003101) eingeht, und `e6003101` trägt die tatsächlichen Aufwendungen aus E6003101 laut Anlage
+ * EÜR für die Zeile unter der Jahresübersicht (#3624). Bezugsbasis der Zeilen ist das wirksame Zahlungsdatum
  * (§ 11 Abs. 2 EStG); Belege ohne Zahlung stehen ohne Datum im Block „Ohne Zahlung“ und zählen in keine Summe.
  */
 
@@ -283,6 +284,10 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
   const flaechen = flaechenAus(imJahrSortiert);
   const zeilenOhneFlaeche = imJahrSortiert.filter((z) => z.flaeche === null).length;
   const jahresuebersicht = uebersichtAus(imJahrSortiert);
+  // #3624: Die Zeile unter der Jahresübersicht nennt die tatsächlichen Aufwendungen aus E6003101 laut Anlage EÜR
+  // (ohne Jahrespauschale); ohne EÜR-Figur gilt die Summe von `betrieblich` der Zeilen des Jahres
+  const tatsaechlichSumme = imJahrSortiert.reduce((summe, z) => summe + z.betrieblich, 0);
+  const e6003101 = eingabe.euerArbeitszimmer === undefined ? tatsaechlichSumme : eingabe.euerArbeitszimmer - (eingabe.euerJahrespauschale ?? 0);
   const gebuchtePauschale = pauschale && pauschale.betrag > 0 ? pauschale : null;
   const hatKosten = imJahr.length + ohneZahlung.length > 0;
   const hinweise = hinweiseSammeln(jahr, pauschale, gebuchtePauschale, hatKosten, ohneZahlung, ausserhalb, eingabe.geschaeftsraummiete === true);
@@ -311,6 +316,7 @@ export function arbeitszimmerAufstellung(eingabe: AufstellungEingabe): Arbeitszi
     ohneZahlung,
     jahresuebersicht,
     belege,
+    e6003101,
     pauschale: gebuchtePauschale ? { ...gebuchtePauschale, satz: PAUSCHALE_SATZ } : null,
     hinweise,
   };

@@ -125,6 +125,13 @@ export interface AufstellungEingabe {
    * Blatt (#3591); der Server liest es aus der Figur `miete` der Anlage EÜR, ohne neues Feld.
    */
   geschaeftsraummiete?: boolean;
+  /**
+   * Betrag, den die Anlage EÜR in `figures.arbeitszimmer` führt, einschließlich einer gebuchten Jahrespauschale (#3624).
+   * Fehlt er, gilt die Summe von `betrieblich` der Zeilen des Jahres.
+   */
+  euerArbeitszimmer?: Cents;
+  /** Betrag der gebuchten Jahrespauschale laut EÜR (`EuerYear.jahrespauschale`), in `euerArbeitszimmer` enthalten */
+  euerJahrespauschale?: Cents;
 }
 
 export interface ArbeitszimmerAufstellung {
@@ -153,6 +160,12 @@ export interface ArbeitszimmerAufstellung {
   ohneZahlung: AufstellungKostenzeile[];
   jahresuebersicht: { buchung: string; summe: AufstellungSummen }[];
   belege: AufstellungBeleg[];
+  /**
+   * Betrag der tatsächlichen Aufwendungen in E6003101 laut Anlage EÜR (#3624): `euerArbeitszimmer` ohne die darin
+   * enthaltene Jahrespauschale; ohne EÜR-Figur die Summe von `betrieblich` der Zeilen des Jahres. Bei einer Ratenzahlung
+   * über die Jahresgrenze trägt er den Cent, den die Anlage EÜR rechnet.
+   */
+  e6003101: Cents;
   pauschale: (AufstellungPauschale & { satz: string }) | null;
   hinweise: string[];
 }

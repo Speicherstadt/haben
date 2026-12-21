@@ -76,7 +76,7 @@ Zahlt jemand denselben Beleg in Raten über mehrere Kalenderjahre, beginnt jedes
 
 Die Spalten je Zeile sind **Betr. netto**, **USt betr.**, **Betr. brutto**, **Privat brutto** und **Gesamt**. „USt betr.“ ist die Umsatzsteuer auf den betrieblichen Anteil, nicht der abziehbare Teil; „Betr. brutto“ ist Netto plus USt, „Privat brutto“ die Entnahme brutto, „Gesamt“ beides zusammen.
 
-Unter der Jahresübersicht steht die Summe der betrieblichen Anteile: **In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: … €**. Sie ist die Summe von `betrieblich` der Zeilen des Jahres und damit derselbe Wert, mit dem sie in E6003101 stehen; ohne Vorsteuerabzug ist er brutto (§ 9b Abs. 1 EStG).
+Unter der Jahresübersicht steht die Zeile **In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: … €**. Sie nennt die tatsächlichen Aufwendungen aus der Anlage EÜR desselben Laufs (ohne Vorsteuerabzug brutto, § 9b Abs. 1 EStG). Bei einer Ratenzahlung über die Jahresgrenze rechnet die Anlage EÜR über alle Raten fort; der Abgleich-Hinweis nennt die Cent-Differenz. Ist zusätzlich die Jahrespauschale gebucht (gesperrter Fehlerfall), steht sie als eigener Block daneben und die Zeile ist mit „ohne Jahrespauschale“ gekennzeichnet.
 
 Der **USt-Hinweis** unter der Jahresübersicht sagt, was die Spalte „USt betr.“ zeigt: die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG. Eine Kontrollsumme der gebuchten Vorsteuerzeilen druckt das Blatt nicht mehr ([#3624](https://github.com/Speicherstadt/haben/issues/3624)); bei einem Mischbeleg zeigt „USt betr.“ nur die Umsatzsteuer der Arbeitszimmer-Position, auch wenn die Vorsteuer der Buchung die des ganzen Belegs ist.
 

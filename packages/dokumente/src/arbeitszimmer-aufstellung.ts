@@ -78,15 +78,18 @@ function ustHinweisText(a: ArbeitszimmerAufstellung): string {
 }
 
 /**
- * Die Zeile unter der Jahresübersicht (#3624): der Betrag, mit dem die tatsächlichen Aufwendungen in der Anlage EÜR,
- * Kennzahl E6003101, stehen. Er ist die Summe von `betrieblich` der Zeilen des Jahres — derselbe Betrag, den die
- * Anlage EÜR aus demselben Lauf führt; ohne Vorsteuerabzug trägt die Zeile brutto (§ 9b Abs. 1 EStG). Ein Jahr ohne
- * datierte Zeilen hat keine Jahresübersicht und damit auch diese Zeile nicht.
+ * Die Zeile unter der Jahresübersicht (#3624): die tatsächlichen Aufwendungen, die die Anlage EÜR in Kennzahl E6003101
+ * führt (`ArbeitszimmerAufstellung.e6003101`, die EÜR-Figur ohne die Jahrespauschale). Sie kann bei einer Ratenzahlung
+ * über die Jahresgrenze um einen Cent von der Summe `betrieblich` der Zeilen abweichen; der Abgleich-Hinweis nennt
+ * beide. Ist zusätzlich die Jahrespauschale gebucht (gesperrter Fehlerfall), trägt die Zeile nur die tatsächlichen
+ * Aufwendungen und sagt das mit „ohne Jahrespauschale“; die Pauschale steht in ihrem eigenen Block. Ohne Vorsteuerabzug
+ * ist der Betrag brutto (§ 9b Abs. 1 EStG). Ein Jahr ohne datierte Zeilen hat keine Jahresübersicht und damit auch
+ * diese Zeile nicht.
  */
 function e6003101ZeileText(a: ArbeitszimmerAufstellung): string {
   if (a.kopf.zeilen === 0) return "";
-  const summe = a.halbjahre.flatMap((h) => h.monate.flatMap((m) => m.zeilen)).reduce((s, z) => s + z.betrieblich, 0);
-  return `In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: ${formatHundredths(summe)} €`;
+  const ohnePauschale = a.pauschale ? " (ohne Jahrespauschale)" : "";
+  return `In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen${ohnePauschale}: ${formatHundredths(a.e6003101)} €`;
 }
 
 /** Eine Zeile der Tabellen mit fertig formatierten Beträgen */

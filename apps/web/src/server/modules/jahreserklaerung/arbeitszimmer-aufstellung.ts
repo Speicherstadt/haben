@@ -157,6 +157,8 @@ export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db
     pauschale,
     vorsteuerAbziehbar,
     geschaeftsraummiete: (euer.figures.miete ?? 0) !== 0,
+    euerArbeitszimmer: euer.figures.arbeitszimmer ?? 0,
+    euerJahrespauschale: euer.jahrespauschale,
   });
   const quellenVon = new Map(quellen.map((quelle) => [quelle.id, quelle]));
   const ersteDaten = ersteDatenJeBeleg(kosten, ohneZahlung);

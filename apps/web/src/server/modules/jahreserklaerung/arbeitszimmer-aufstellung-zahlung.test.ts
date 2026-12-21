@@ -1,3 +1,4 @@
+import { arbeitszimmerAufstellungPdfData } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -314,6 +315,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     const b = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
     expect(euer26.figures.arbeitszimmer).toBe(166_666);
     expect(zeilen(b).map((z) => [z.datum, z.betrieblich])).toEqual([["2026-01-15", 166_667]]);
+    const firma = { name: "Testfirma", strasse: "Musterstraße 1", plz: "93047", ort: "Regensburg" };
+    // #3624: Die E6003101-Zeile trägt die EÜR-Figur (ohne Jahrespauschale), nicht die um einen Cent höhere Blattsumme
+    expect(arbeitszimmerAufstellungPdfData(a, firma, "2025-12-31").e6003101Zeile).toBe(
+      "In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 1.666,67 €",
+    );
+    expect(arbeitszimmerAufstellungPdfData(b, firma, "2026-12-31").e6003101Zeile).toBe(
+      "In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 1.666,66 €",
+    );
     const hinweis = b.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"));
     expect(hinweis).toEqual([
       "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 1.666,67\u00a0€, die Zeile E6003101 ohne Jahrespauschale 1.666,66\u00a0€. " +
