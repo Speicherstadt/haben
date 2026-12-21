@@ -1,4 +1,4 @@
-import type { Buyer, InvoiceDocument, QuoteDocument } from "@haben/dokumente";
+import { paymentSentence, texts, type Buyer, type InvoiceDocument, type QuoteDocument } from "@haben/dokumente";
 import { describe, expect, it } from "vitest";
 import { BELEG_PLATZHALTER } from "@haben/core";
 import { angebotMitPlatzhaltern, angebotsWerte, kundenNamen, rechnungMitPlatzhaltern, rechnungsWerte } from "./beleg-platzhalter.ts";
@@ -135,5 +135,42 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
     expect(rechnungMitPlatzhaltern(ohneZeitraum, { ...vorgabe, zahlungssatz: "Leistung {leistungszeitraum} bis {faellig} zahlen." }).paymentText).toBe(
       "Leistung bis 16.11.2026 zahlen.",
     );
+  });
+
+  it("löst eigene Zahlungstexte passend zu Status, Zahlungsart und Sprache auf", () => {
+    const eigene = {
+      ...vorgabe,
+      belegtexte: {
+        "rechnung.zahlung.ueberweisung": { de: "Zahle bis {faellig}." },
+        "rechnung.zahlung.bereits_bezahlt": { de: "Bezahlt am {bezahlt_am}{bezahlt_ueber}.", en: "{bezahlt_ueber} on {bezahlt_am}." },
+        "rechnung.zahlung.lastschrift": { de: "{betrag} am {einzugsdatum} von {iban}, {mandatsreferenz}, {glaeubiger_id}." },
+        "rechnung.storno": { de: "Diese Rechnung ist storniert." },
+        "rechnung.korrektur": { de: "Diese Rechnung ist berichtigt." },
+        "rechnung.zahlung.keine": { de: "Es ist nichts zu zahlen." },
+        "angebot.schlusssatz": { en: "Valid through {gueltig}." },
+      },
+    };
+    const storno = rechnungMitPlatzhaltern(rechnung({ kind: "storno" }), eigene);
+    expect(paymentSentence(storno, texts("de"))).toBe("Diese Rechnung ist storniert.");
+    const korrektur = rechnungMitPlatzhaltern(rechnung({ kind: "korrektur", totals: { net: -10_000, tax: -1_900, gross: -11_900, taxes: [] } }), eigene);
+    expect(paymentSentence(korrektur, texts("de"))).toBe("Diese Rechnung ist berichtigt.");
+    const ohneZahlbetrag = rechnungMitPlatzhaltern(rechnung({ totals: { net: 0, tax: 0, gross: 0, taxes: [] } }), eigene);
+    expect(paymentSentence(ohneZahlbetrag, texts("de"))).toBe("Es ist nichts zu zahlen.");
+    const barBezahlt = rechnungMitPlatzhaltern(rechnung({ paidPayment: { paidOn: "2026-11-02", paidVia: "bar" } }), eigene);
+    expect(paymentSentence(barBezahlt, texts("de"))).toBe("Bezahlt am 02.11.2026 bar bezahlt.");
+    const karteBezahlt = rechnungMitPlatzhaltern(rechnung({ paidPayment: { paidOn: "2026-11-02", paidVia: "Karte" }, language: "en" }), eigene);
+    expect(paymentSentence(karteBezahlt, texts("en"))).toBe("paid via Karte on 2 Nov 2026.");
+    expect(
+      paymentSentence(
+        rechnungMitPlatzhaltern(
+          rechnung({
+            directDebit: { mandateReference: "MANDAT-1", creditorId: "DE98ZZZ09999999999", debtorIban: "DE89370400440532013000", collectionDate: "2026-11-16" },
+          }),
+          eigene,
+        ),
+        texts("de"),
+      ),
+    ).toBe("119,00 € am 16.11.2026 von DE89 3704 0044 0532 0130 00, MANDAT-1, DE98ZZZ09999999999.");
+    expect(angebotMitPlatzhaltern(angebot({ language: "en" }), eigene).closingText).toBe("Valid through 30 Nov 2026.");
   });
 });

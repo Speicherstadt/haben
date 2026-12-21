@@ -219,6 +219,10 @@ export interface InvoiceDocument extends Letterhead {
   note?: string;
   /** Eigener Zahlungssatz aus den Firmendaten (#1211), Platzhalter eingesetzt; statt der Bitte um Überweisung, Skonto folgt dahinter */
   paymentText?: string;
+  /** Eigener Satz für den aktuellen Zahlungszustand; getrennt von älteren transfer-only `paymentText`-Snapshots. */
+  statusPaymentText?: string;
+  /** Eigene Skontosätze je Stufe; fehlt = vorhandener Standard je Stufe. */
+  skontoTexts?: string[];
   /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; fehlt = durchgehend */
   groupedNumbering?: boolean;
   /** Fester Aufbewahrungshinweis für private Grundstücksleistungen (§ 14 Abs. 4 Nr. 9, § 14b Abs. 1 Satz 5 UStG); fehlt = aus */

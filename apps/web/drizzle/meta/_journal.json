@@ -3837,6 +3837,13 @@
       "when": 1797850987196,
       "tag": "0547_iab_betrieb",
       "breakpoints": true
+    },
+    {
+      "idx": 548,
+      "version": "7",
+      "when": 1797880682988,
+      "tag": "0548_belegtexte",
+      "breakpoints": true
     }
   ]
 }

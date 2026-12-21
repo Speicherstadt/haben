@@ -15,8 +15,8 @@ export const BELEGTEXT_VORLAGEN = [
     label: "Bereits bezahlte Rechnung",
     platzhalter: ["bezahlt_am", "bezahlt_ueber"],
     standard: {
-      de: "Der Betrag wurde am {bezahlt_am} über {bezahlt_ueber} bezahlt.",
-      en: "The amount was paid via {bezahlt_ueber} on {bezahlt_am}.",
+      de: "Der Betrag wurde am {bezahlt_am}{bezahlt_ueber}.",
+      en: "The amount was {bezahlt_ueber} on {bezahlt_am}.",
     },
   },
   {
@@ -75,7 +75,7 @@ export const BELEGTEXT_VORLAGEN = [
 export type BelegtextSlug = (typeof BELEGTEXT_VORLAGEN)[number]["slug"];
 export type BelegtextSprache = "de" | "en";
 
-export function belegtextProblem(text: string, slug: BelegtextSlug, sprache: BelegtextSprache): string | null {
+export function belegtextProblem(text: string, slug: BelegtextSlug): string | null {
   const vorlage = BELEGTEXT_VORLAGEN.find((eintrag) => eintrag.slug === slug)!;
   const benutzt = [...text.matchAll(/\{(\w+)\}/g)].map(([, name]) => name!);
   const unbekannt = benutzt.find((name) => !vorlage.platzhalter.some((platzhalter) => platzhalter === name));

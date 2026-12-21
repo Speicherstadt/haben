@@ -7,6 +7,7 @@ import { resetBelegtextSetting, saveBelegtext } from "../server/functions/compan
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { ScrollTable } from "./ScrollTable.tsx";
 
 type Ueberschreibungen = Record<string, Partial<Record<BelegtextSprache, string>>>;
 const SPRACHEN: { id: BelegtextSprache; label: string }[] = [
@@ -21,25 +22,38 @@ export function BelegtexteCard({ texte }: { texte: Ueberschreibungen }) {
     <section className="card" aria-labelledby="belegtexte-heading">
       <h2 id="belegtexte-heading">Belegtexte</h2>
       <p className="small muted">Ein Text wird nur gespeichert, wenn alle für seinen Slug aufgeführten Platzhalter mindestens einmal vorkommen.</p>
-      <div className="stack">
-        {BELEGTEXT_VORLAGEN.map((eintrag) => (
-          <article className="choice-group" key={eintrag.slug}>
-            <h3>{eintrag.label}</h3>
-            <p className="small muted" style={{ overflowWrap: "anywhere" }}>
-              <code>{eintrag.slug}</code>
-            </p>
-            {SPRACHEN.map(({ id, label }) => (
-              <p className="small" key={id}>
-                <strong>{label}:</strong> {texte[eintrag.slug]?.[id] || eintrag.standard[id]}
-                {texte[eintrag.slug]?.[id] && <span className="muted"> (eigener Text)</span>}
-              </p>
-            ))}
-            <button type="button" className="btn btn-sm" onClick={() => setOffen(eintrag.slug)}>
-              Text bearbeiten
-            </button>
-          </article>
-        ))}
-      </div>
+      <ScrollTable className="report-table" aria-label="Anpassbare Belegtexte">
+        <thead>
+          <tr>
+            <th scope="col">Bezeichnung</th>
+            <th scope="col">Slug</th>
+            <th scope="col">Standard (DE)</th>
+            <th scope="col">Verwendet (DE)</th>
+            <th scope="col">Standard (EN)</th>
+            <th scope="col">Verwendet (EN)</th>
+            <th scope="col">Bearbeiten</th>
+          </tr>
+        </thead>
+        <tbody>
+          {BELEGTEXT_VORLAGEN.map((eintrag) => (
+            <tr key={eintrag.slug}>
+              <th scope="row">{eintrag.label}</th>
+              <td>
+                <code>{eintrag.slug}</code>
+              </td>
+              {SPRACHEN.flatMap(({ id }) => [
+                <td key={`${id}:standard`}>{eintrag.standard[id]}</td>,
+                <td key={`${id}:verwendet`}>{texte[eintrag.slug]?.[id] ?? <span className="muted">Standardtext</span>}</td>,
+              ])}
+              <td>
+                <button type="button" className="btn btn-sm" onClick={() => setOffen(eintrag.slug)}>
+                  Text bearbeiten
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </ScrollTable>
       {vorlage && (
         <FormDialog open title={vorlage.label} onClose={() => setOffen(null)}>
           <p className="small muted">
@@ -49,7 +63,14 @@ export function BelegtexteCard({ texte }: { texte: Ueberschreibungen }) {
             {vorlage.platzhalter.length ? vorlage.platzhalter.map((name) => <code key={name}>{`{${name}} `}</code>) : "Dieser Text hat keine Platzhalter."}
           </p>
           {SPRACHEN.map(({ id, label }) => (
-            <BelegtextSpracheFeld key={id} slug={vorlage.slug} sprache={id} label={label} standard={vorlage.standard[id]} wert={texte[vorlage.slug]?.[id]} />
+            <BelegtextSpracheFeld
+              key={`${vorlage.slug}:${id}`}
+              slug={vorlage.slug}
+              sprache={id}
+              label={label}
+              standard={vorlage.standard[id]}
+              wert={texte[vorlage.slug]?.[id]}
+            />
           ))}
           <div className="actions">
             <button type="button" className="btn" onClick={() => setOffen(null)}>

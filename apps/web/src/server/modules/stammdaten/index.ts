@@ -239,6 +239,7 @@ export {
   type Lieferanschrift,
 } from "./lieferanschriften.ts";
 export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
+export { belegtextSchema, belegtexteSchema, loadBelegtexte, resetBelegtext, saveBelegtext, type Belegtexte } from "./belegtexte.ts";
 export {
   createTextBlock,
   deleteTextBlock,
