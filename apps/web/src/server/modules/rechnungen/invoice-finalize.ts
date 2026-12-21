@@ -24,6 +24,7 @@ import { assertDraftVersion } from "./draft-version.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
 import { kostenstellenFuerBuchung } from "./rechnungs-kostenstellen.ts";
+import { sphaerenIssues } from "./rechnung-sphaeren.ts";
 import { erloeseJeKost1 } from "./rechnung-kost1.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { igAdvanceOnDelivery, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
@@ -76,7 +77,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   if (invoice.variant === "schluss" && (await invoiceVatDate(invoice, q)) > invoice.issueDate) {
     issues.push("Die Schlussleistung ist am Rechnungsdatum noch nicht erbracht");
   }
-  if (lines.length === 0) issues.push("Keine Positionen");
+  issues.push(...(lines.length === 0 ? ["Keine Positionen"] : await sphaerenIssues(q, company, invoice, lines)));
   if (invoice.correctsId) {
     const [original] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, invoice.correctsId));
     const problem = original

@@ -265,6 +265,8 @@ Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": 
 
 `PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. `lines` ersetzt alle Positionen. Gibt es eine Kostenstellenvorgabe oder Positionszuordnung, liefert `lines` den Status `422`. Bearbeite diese Positionen in Haben. Ohne `lines` bleiben Positionen samt Kostenstellen erhalten. REST enthält keine Kostenstellenfelder.
 
+Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös eine KOST1 mit Sphäre. Wähle sie nach dem Anlegen in Haben. Bis dahin liefert das [Festschreiben](#festschreiben-und-versenden) den Status `422` und nennt die Positionen in `issues`.
+
 Ohne `skonto` passt sich das Skonto des Entwurfs an: Stufen über ein neues Zahlungsziel hinaus entfallen, bei Fremdwährung und bei Lastschrift entfällt es ganz. Beispiel:
 
 ```sh

@@ -113,6 +113,8 @@ export interface DirectSuggestion {
   reasons: string[];
   /** Nur bei „kategorie“ und „aufladung“: Kategorie und Steuersatz, wie früher gebucht (#324, #1356) */
   kategorie?: KategorieAngabe;
+  /** Alle KOST1, mit denen diese Art früher gebucht wurde; nur mit eingeschalteten Sphären (#3325) */
+  kost1Ids?: readonly string[];
   /**
    * Nur mit Gegenbuchung vorschlagen: Gegenpartei „PayPal“ auf der Bank kann auch ein mit PayPal bezahlter Einkauf sein;
    * Geldtransit ist es erst, wenn im Konto des Dienstleisters die passende Auszahlung steht.
@@ -328,6 +330,7 @@ export function mostFrequent<T>(
 export interface LearnedBooking {
   kind: string;
   kategorie?: KategorieAngabe;
+  kost1Ids?: readonly string[];
 }
 
 /**
@@ -376,7 +379,7 @@ export function learnedDirectBooking(
   if (TAX_OFFICE.test(tx.counterpartyName)) return null;
   const top = mostFrequent(history, total);
   if (!top || !LEARNED_KINDS.has(top.value.kind) || top.count < 2 || top.count * 2 <= top.total) return null;
-  const { kategorie } = top.value;
+  const { kategorie, kost1Ids } = top.value;
   if (top.value.kind === "kategorie" && (!kategorie || kategorieFehler(kategorie, kleinunternehmer))) return null;
   // Eine Aufladung nur mit der Kategorie, in der sie gebucht wurde: immer eine Ausgabe und ohne Steuersatz (#1356)
   if (top.value.kind === "aufladung" && (!kategorie || aufladungFehler(kategorie))) return null;
@@ -384,6 +387,7 @@ export function learnedDirectBooking(
   return {
     kind: top.value.kind as DirectSuggestion["kind"],
     ...(kategorie ? { kategorie } : {}),
+    ...(kost1Ids?.length ? { kost1Ids } : {}),
     reasons: [`${top.count} von ${top.total} Umsätzen ${from} so gebucht, zuletzt am ${tagText(top.last)}`],
   };
 }

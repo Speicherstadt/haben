@@ -1,1 +1,0 @@
-ALTER TABLE "documents" ADD COLUMN "paid_at" date;

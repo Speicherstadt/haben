@@ -178,6 +178,37 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     return doc!.id;
   }
 
+  /**
+   * Ein Terminbeleg aus einem Dauerbeleg mit Frischwasser (7 %) und Abwasser (0 %), je Position die übergebene Beschreibung;
+   * der Lauf legt den Beleg an und er wird gebucht.
+   */
+  async function dauerbelegWasser(beschreibungen: readonly [string, string]) {
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      {
+        name: "Abschlag Wasser",
+        supplierName: "Hausverwaltung Muster",
+        supplierUstId: "",
+        reference: "",
+        payment: "privat",
+        amounts: [
+          { category: "arbeitszimmer", taxRate: 700, net: 30_000, tax: 2_100, description: beschreibungen[0] },
+          { category: "arbeitszimmer", taxRate: 0, net: 10_000, tax: 0, description: beschreibungen[1] },
+        ],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2025-02-10",
+        endDate: null,
+        dueDays: 0,
+      },
+      { bytes: new TextEncoder().encode("%PDF-1.4\n% Vertrag\n%%EOF\n"), filename: "wasser.pdf" },
+    );
+    await lauf.runDueDauerbelege("2025-02-10");
+    const [doc] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
+    await documents.bookDocument(actor, doc!.id);
+  }
+
   it("gibt jeder Journalzeile ihren eigenen Betrag bei gleichem Steuersatz (Kostenstellen)", async () => {
     const raumEins = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "RAUM_EINS", name: "Raum eins" });
     const raumZwei = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "RAUM_ZWEI", name: "Raum zwei" });
@@ -440,6 +471,37 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(zeilen[0]).toMatchObject({ bezeichnung: "Miete Februar", referenz: "miete.pdf" });
     // Der Kurztext nennt bei einem Dauerbeleg die Vorlage, nicht die einzelne Positionsbeschreibung
     expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Miete Arbeitszimmer");
+  });
+
+  it("trennt Frischwasser und Abwasser in der Jahresübersicht nach ihrer Beschreibung und beschriftet die Zeilen damit (#3612)", async () => {
+    await dauerbelegWasser(["Frischwasser", "Abwasser"]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    // Beide Positionen desselben Terminbelegs stehen als eigene Buchungszeilen und in der Jahresübersicht getrennt
+    expect(
+      alleZeilen(a)
+        .map((z) => [z.bezeichnung, z.netto, z.steuer])
+        .sort(),
+    ).toEqual([
+      ["Abwasser", 10_000, 0],
+      ["Frischwasser", 30_000, 2_100],
+    ]);
+    expect(a.jahresuebersicht.map((u) => [u.buchung, u.summe.netto, u.summe.steuer]).sort()).toEqual([
+      ["Abwasser", 10_000, 0],
+      ["Frischwasser", 30_000, 2_100],
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Frischwasser");
+    expect(blatt).toContain("Abwasser");
+  });
+
+  it("führt zwei unbeschriebene Dauerbeleg-Positionen wie bisher unter dem Vorlagennamen zusammen (#3612)", async () => {
+    await dauerbelegWasser(["", ""]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(alleZeilen(a).map((z) => z.bezeichnung)).toEqual(["Abschlag Wasser", "Abschlag Wasser"]);
+    expect(a.jahresuebersicht.map((u) => [u.buchung, u.summe.netto, u.summe.steuer])).toEqual([["Abschlag Wasser", 40_000, 2_100]]);
   });
 
   it("gibt der Referenz den vollständigen Dateinamen vor der Vertragsnummer des Dauerbelegs (#3600)", async () => {

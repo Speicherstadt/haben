@@ -85,7 +85,64 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await page.getByRole("button", { name: "CSV herunterladen" }).click();
   const download = await wait;
   expect(download.suggestedFilename()).toBe(`Feststellung-${year}.csv`);
-  expect(await readFile((await download.path())!, "utf8")).toContain(`${year};2;Testperson B;2;3;0,00;50,00;0,00`);
+  expect(await readFile((await download.path())!, "utf8")).toContain(`${year};2;Testperson B;2;3;0,00;50,00;0,00;0,00;0,00;0,00;0,00`);
+
+  // Sonderbetrieb (#2541): eine Sondervergütung kommt in der Feststellung zum Anteil, nicht in die Anlage EÜR
+  // Anfangs zu wie Gesellschafter und Schlüssel, sobald beide stehen (#355); erst nach dem Aufgleiten klicken (#3010)
+  await feststellung.locator("summary", { hasText: `Sonderbetrieb ${year}` }).click();
+  await aufgeklappt(feststellung.locator("details:has(> summary > #gbr-sonderbetrieb)"));
+  // Sondervergütung ist in der GbR Betriebsausgabe; als Entnahme gebucht wird sie hier nicht erfasst
+  await expect(page.getByText(/Ist die Zahlung als Entnahme oder Gewinnvorab gebucht, erfasse sie hier nicht/)).toBeVisible();
+  const sonder = page.getByRole("form", { name: "Posten im Sonderbetrieb erfassen" });
+  await sonder.getByLabel("Gesellschafter").selectOption("1");
+  // Keine Vorauswahl: Eine Sondervergütung braucht ihre Unterart nach den Zeilen 8 bis 10 der Anlage SE
+  await expect(sonder.getByLabel("Art")).toContainText("Art wählen");
+  await sonder.getByLabel("Datum").fill(`${year}-03-01`);
+  await sonder.getByLabel("Text").fill("Büromiete");
+  await sonder.getByLabel("Betrag").fill("zwölf");
+  await sonder.getByRole("button", { name: "Posten speichern" }).click();
+  await expect(sonder.getByLabel("Art")).toBeFocused();
+  await expect(sonder.getByLabel("Art")).toHaveAccessibleDescription(/Wähle die Art, bei einer Sondervergütung auch, wofür sie gezahlt wird\./);
+  await sonder.getByLabel("Art").click();
+  await page.getByRole("option", { name: /^Sondervergütung: Miete für Räume und Grundstücke/ }).click();
+  await sonder.getByRole("button", { name: "Posten speichern" }).click();
+  await expect(sonder.getByLabel("Betrag")).toBeFocused();
+  await expect(sonder.getByLabel("Betrag")).toHaveAccessibleDescription(/Trag einen Betrag über 0 ein, etwa 1\.200,00\./);
+  await sonder.getByLabel("Betrag").fill("1.200,00");
+  await sonder.getByRole("button", { name: "Posten speichern" }).click();
+  await expect(sonder.getByText("Posten gespeichert.")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Gewinnanteil gesamt" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Testperson A.*1\/3.*1\.200,00.*1\.200,00/ })).toBeVisible();
+  // Summenzeile: Gewinn 0 €, Sonderergebnis 1.200 €, zusammen 1.200 €; Einlage 50 € von Testperson B
+  await expect(page.getByRole("row", { name: /^Summe –/ })).toHaveText(/Summe–0,00\s€1\.200,00\s€1\.200,00\s€50,00\s€0,00\s€/);
+  await expect(page.getByRole("row", { name: /Sondervergütung: Miete für Räume und Grundstücke Büromiete/ })).toContainText("1.200,00");
+  // #2541: Vorabgewinn als Grenze, Zinsen als eigene Wahl der Sonderbetriebsausgabe
+  await expect(page.getByText(/Eine als Entnahme ausgezahlte Tätigkeitsvergütung kann Vorabgewinn sein/)).toBeVisible();
+  await sonder.getByLabel("Gesellschafter").selectOption("2");
+  await sonder.getByLabel("Art").click();
+  await page.getByRole("option", { name: /^Sonderbetriebsausgabe: Zinsen/ }).click();
+  await sonder.getByLabel("Datum").fill(`${year}-04-30`);
+  await sonder.getByLabel("Text").fill("Darlehen zur Einlage");
+  await sonder.getByLabel("Betrag").fill("300,00");
+  await sonder.getByRole("button", { name: "Posten speichern" }).click();
+  await expect(page.getByRole("row", { name: /Darlehen zur Einlage/ })).toContainText("Sonderbetriebsausgabe: Zinsen");
+  // Zinsen zählen wie jede Sonderbetriebsausgabe: Sonderergebnis 1.200 € − 300 €
+  await expect(page.getByRole("row", { name: /^Summe –/ })).toHaveText(/Summe–0,00\s€900,00\s€900,00\s€/);
+  await page
+    .getByRole("row", { name: /Darlehen zur Einlage/ })
+    .getByRole("button", { name: "Löschen" })
+    .click();
+  await page.getByRole("dialog", { name: "Posten löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByRole("row", { name: /Darlehen zur Einlage/ })).toHaveCount(0);
+
+  await page
+    .getByRole("row", { name: /Büromiete/ })
+    .getByRole("button", { name: "Löschen" })
+    .click();
+  const loeschen = page.getByRole("dialog", { name: "Posten löschen?" });
+  await loeschen.getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByRole("row", { name: /Büromiete/ })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Gewinnanteil gesamt" })).toHaveCount(0);
 
   // Privat bezahlter Beleg (#2540): „Buchen“ erst mit Gesellschafter, die Einlage steht dann bei ihm
   await gehe(page, "/belege");
@@ -114,6 +171,34 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(belegDialog).toHaveCount(0);
   await gehe(page, `/jahreserklaerung/${year}`);
   await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("169,00");
+
+  // Verweis auf einen Beleg der GbR am Posten (#2541): nur Belege, die schon in Haben sind; danach wieder gelöscht
+  await feststellung.locator("summary", { hasText: `Sonderbetrieb ${year}` }).click();
+  await aufgeklappt(feststellung.locator("details:has(> summary > #gbr-sonderbetrieb)"));
+  const mitBelegForm = page.getByRole("form", { name: "Posten im Sonderbetrieb erfassen" });
+  await mitBelegForm.getByLabel("Gesellschafter").selectOption("2");
+  await mitBelegForm.getByLabel("Art").click();
+  await page.getByRole("option", { name: /^Sondervergütung: Tätigkeit/ }).click();
+  await mitBelegForm.getByLabel("Datum").fill(currentDay());
+  await mitBelegForm.getByLabel("Betrag").fill("50,00");
+  await mitBelegForm.getByLabel("Text").fill("Einkauf für die GbR");
+  await mitBelegForm.getByLabel("Beleg der GbR (freiwillig)").fill("Bürobedarf");
+  await page.getByRole("option", { name: /Bürobedarf Muster/ }).click();
+  // Eine abgebrochene Suche im Blatt lässt die Auswahl samt Beleg-ID bestehen.
+  await page.setViewportSize({ width: 390, height: 812 });
+  const belegfeld = mitBelegForm.getByLabel("Beleg der GbR (freiwillig)");
+  await belegfeld.click();
+  const suche = page.getByRole("dialog").getByRole("combobox");
+  await suche.fill("Andere Rechnung");
+  await suche.press("Escape");
+  await expect(belegfeld).toHaveValue(/Bürobedarf Muster/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mitBelegForm.getByRole("button", { name: "Posten speichern" }).click();
+  const mitBeleg = page.getByRole("row", { name: /Einkauf für die GbR/ });
+  await expect(mitBeleg.getByRole("link", { name: /Bürobedarf Muster/ })).toBeVisible();
+  await mitBeleg.getByRole("button", { name: "Löschen" }).click();
+  await page.getByRole("dialog", { name: "Posten löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(mitBeleg).toHaveCount(0);
 
   // Manuelle Buchung auf ein Privatkonto fragt nach dem Gesellschafter (#2540); sie zählt bei ihm als Entnahme
   await gehe(page, "/buchungen/neu");

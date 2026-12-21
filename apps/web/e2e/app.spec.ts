@@ -328,6 +328,40 @@ test("Zähler je Kunde: Einstellung mit Pflichtformat, Karte am Kontakt (#1426)"
   await expect(rechnungen.getByLabel("Eigener Zähler je Kunde")).not.toBeChecked();
 });
 
+test("Auftragsbestätigungen und Lieferscheine: Format ohne Jahr, Zähler läuft weiter, nächste Nummer (#3610)", async () => {
+  await go("/einstellungen?bereich=rechnungen");
+  const format = page.getByRole("form", { name: "Nummernformat" });
+  const bestaetigungen = format.getByRole("group", { name: "Auftragsbestätigungen" });
+  const lieferscheine = format.getByRole("group", { name: "Lieferscheine" });
+  // Kein Zähler je Kunde für diese beiden
+  await expect(bestaetigungen.getByLabel("Eigener Zähler je Kunde")).toHaveCount(0);
+  await bestaetigungen.getByLabel("Format").fill("AB{NNNN}");
+  await expect(format.getByText(/braucht das Jahr/)).toBeVisible();
+  await bestaetigungen.getByLabel("Zähler", { exact: true }).selectOption({ label: "läuft weiter" });
+  await expect(bestaetigungen).toContainText("Beispiel: AB0412, AB0413");
+  await lieferscheine.getByLabel("Format").fill("LS{NNNN}");
+  await lieferscheine.getByLabel("Zähler", { exact: true }).selectOption({ label: "läuft weiter" });
+  await format.getByRole("button", { name: "Format speichern" }).click();
+  await expect(format.getByRole("status")).toContainText("Nummernformat gespeichert.");
+
+  for (const [name, next, expected] of [
+    [/^Nummern der Auftragsbestätigungen/, "647", "AB0647"],
+    [/^Lieferscheinnummern/, "369", "LS0369"],
+  ] as const) {
+    const kreis = page.getByRole("form", { name });
+    await expect(kreis.getByRole("heading")).toContainText("(Zähler läuft weiter)");
+    await kreis.getByLabel("Nächste laufende Nummer").fill(next);
+    await kreis.getByRole("button", { name: "Übernehmen" }).click();
+    await expect(kreis.getByRole("status")).toContainText("Nummernkreis gespeichert.");
+    await expect(kreis).toContainText(`Nächste Nummer: ${expected}`);
+  }
+
+  // Die folgenden Tests rechnen mit den Nummern ab Werk; die Jahreskreise hat der durchlaufende Zähler nicht berührt
+  await format.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
+  await expect(bestaetigungen.getByLabel("Format")).toHaveValue("AB-{JJJJ}-{NNN}");
+  await expect(page.getByRole("form", { name: /^Nummern der Auftragsbestätigungen/ })).toContainText(/Nächste Nummer: AB-\d{4}-\d{3}/);
+});
+
 test("Lastschriftmandat am Kunden: Gläubiger-ID, Mandat mit PDF anlegen und widerrufen (#445)", async ({ browser }) => {
   await go("/einstellungen");
   const firma = page.getByRole("form", { name: "Firmendaten" });

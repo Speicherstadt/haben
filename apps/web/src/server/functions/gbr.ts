@@ -2,7 +2,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
 import { feststellungCsv } from "../modules/archiv/index.ts";
-import { assignGbrPartner, gbrAssignmentSchema, gbrCapitalOpeningsSchema, saveGbrCapitalOpenings } from "../modules/jahreserklaerung/index.ts";
+import {
+  assignGbrPartner,
+  deleteGbrSpecialItem,
+  gbrAssignmentSchema,
+  gbrBelegeFuerSonderbetrieb,
+  gbrCapitalOpeningsSchema,
+  gbrSpecialItemSchema,
+  saveGbrCapitalOpenings,
+  saveGbrSpecialItem,
+} from "../modules/jahreserklaerung/index.ts";
 import { gbrPartnerSchema, gbrSharesSchema, saveGbrPartner, saveGbrShares } from "../modules/stammdaten/index.ts";
 import { yearSchema } from "./schemas.ts";
 
@@ -33,3 +42,19 @@ export const getGbrReportCsv = createServerFn({ method: "GET" })
     const { filename, bytes } = await feststellungCsv(year);
     return { filename, base64: Buffer.from(bytes).toString("base64") };
   });
+
+export const saveGbrSpecialItemFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ year: yearSchema, posten: gbrSpecialItemSchema }))
+  .handler(({ context, data }) => saveGbrSpecialItem(context.user.id, data.year, data.posten));
+
+export const deleteGbrSpecialItemFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid() }))
+  .handler(({ context, data }) => deleteGbrSpecialItem(context.user.id, data.id));
+
+/** Belege der GbR im Jahr, zur Wahl des Verweises an einem Posten im Sonderbetrieb (#2541) */
+export const getGbrBelegeFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(yearSchema)
+  .handler(({ data: year }) => gbrBelegeFuerSonderbetrieb(year));
