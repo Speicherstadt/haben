@@ -107,7 +107,7 @@ export function MoreActionsMenu({
   /**
    * Das Menü schwebt fest über der Seite statt im Fluss seines Behälters: für einen Auslöser in einer Fläche, die
    * überlaufenden Inhalt abschneidet (rollbare Kartenleiste, Karte mit Tabelle). Bündig mit der rechten Kante des
-   * Auslösers, so weit der Platz reicht; beim Rollen rückt es mit.
+   * Auslösers, so weit der Platz reicht; beim Rollen rückt es mit. Höher als das Fenster rollt es in sich.
    */
   schwebend?: boolean;
 }) {
@@ -210,7 +210,15 @@ export function MoreActionsMenu({
         )}
       </button>
       {open && (
-        <div ref={menu} id={menuId} role="menu" aria-label={name} className="split-menu" style={lage} onKeyDown={onMenuKey}>
+        <div
+          ref={menu}
+          id={menuId}
+          role="menu"
+          aria-label={name}
+          className={schwebend ? "split-menu split-menu-schwebend" : "split-menu"}
+          style={lage}
+          onKeyDown={onMenuKey}
+        >
           <MenuPunkte items={items} schliessen={() => closeMenu(true)} />
         </div>
       )}

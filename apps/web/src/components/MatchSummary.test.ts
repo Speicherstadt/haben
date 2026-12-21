@@ -23,6 +23,7 @@ describe("Zeilen im Panel eines Umsatzes", () => {
       createElement(MatchSummary, {
         label: "Vorschlag",
         title: "Rechnung 2026-034",
+        rows: [["Fällig", "23.12.2026"]],
         reasons: ["Betrag stimmt exakt", "Name passt"],
         note: "Bucht Bank an Forderungen.",
       }),
@@ -31,5 +32,7 @@ describe("Zeilen im Panel eines Umsatzes", () => {
     expect(html).toContain("Betrag stimmt exakt · Name passt");
     expect(html).toContain("Bucht Bank an Forderungen.");
     expect(html).toContain("<dd>Rechnung 2026-034</dd>");
+    // Eine Liste für Vorschlag und Angaben, damit der Screenreader sie zusammen zählt
+    expect(html.match(/<dl /g)).toHaveLength(1);
   });
 });

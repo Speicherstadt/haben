@@ -211,9 +211,13 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
 
   // Ein Umsatz mit Klick, der andere mit der Leertaste auf der Zeile
   await markierfeld("Reparatur drei").check();
+  // Ein Teil markiert: „alle markieren“ steht dazwischen, mit allen ist es an
+  const alle = page.locator(".tx-kopf").getByRole("checkbox");
+  await expect(alle).toBeChecked({ indeterminate: true });
   await zeile("Reparatur vier").getByRole("link").focus();
   await page.keyboard.press("Space");
   await expect(markierfeld("Reparatur vier")).toBeChecked();
+  await expect(alle).toBeChecked();
   await expect(page.getByRole("button", { name: "2 bestätigen" })).toBeEnabled();
 
   // Gebucht wird erst mit dem Klick auf „bestätigen“

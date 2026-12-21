@@ -80,6 +80,9 @@ export function ListenKopf({ b, children }: { b: Bestaetigen; children: ReactNod
               className="row-check"
               aria-label={markierenText(b.markierbar.length)}
               checked={n === grenze}
+              ref={(el) => {
+                if (el) el.indeterminate = n > 0 && n < grenze;
+              }}
               onChange={(e) => b.setAlle(e.target.checked)}
               disabled={b.busy}
             />

@@ -218,3 +218,43 @@ test("In „Alle“ nennt das Filtermenü weiter die Zahl der offenen (#1974)", 
   await expect(page.getByRole("menuitemradio", { name: /^Offen · \d+$/ })).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("menuitemradio", { name: "Alle", exact: true })).toHaveAttribute("aria-checked", "true");
 });
+
+test("Schmal: Köpfe über ihren Spalten, Suche bleibt mit Zeitraum bedienbar, lange Menüs rollen in sich", async ({ page }) => {
+  const rahmen = (auswahl: string) =>
+    page
+      .locator(auswahl)
+      .first()
+      .evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+  // Um 640px Kartenbreite (673px Fenster) wechselt das Raster, um 720 und 760px das des Handys
+  for (const width of [320, 375, 672, 673, 700, 720, 721, 760, 761, 1101, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await gehe(page, "/bank?filter=alle");
+    for (const spalte of [4, 5]) {
+      const [kopf, zelle] = [await rahmen(`.tx-kopf .head > :nth-child(${spalte})`), await rahmen(`.tx-row > :nth-child(${spalte})`)];
+      expect(zelle.width, `Spalte ${spalte} bei ${width}px sichtbar`).toBeGreaterThan(0);
+      expect(Math.abs(kopf.right - zelle.right), `Kopf ${spalte} über seiner Spalte bei ${width}px`).toBeLessThanOrEqual(1);
+    }
+    const [betrag, status] = [await rahmen(".tx-row > :nth-child(4)"), await rahmen(".tx-row > :nth-child(5)")];
+    const [kopfBetrag, kopfStatus] = [await rahmen(".tx-kopf .head > :nth-child(4)"), await rahmen(".tx-kopf .head > :nth-child(5)")];
+    expect(kopfStatus.top >= kopfBetrag.bottom, `Köpfe stehen wie die Zeilen bei ${width}px`).toBe(status.top >= betrag.bottom);
+  }
+
+  for (const width of [320, 375, 1101]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const zeitraum of ["von=2026-10-01&bis=2026-12-31", "von=2026-10-15&bis=2026-12-17"]) {
+      await gehe(page, `/bank?filter=alle&${zeitraum}`);
+      expect((await rahmen(".tx-suche")).width, `Suche bei ${width}px`).toBeGreaterThanOrEqual(200);
+      expect((await rahmen(".tx-filter-zeile .tx-menue .btn")).width, `Filter bei ${width}px`).toBeGreaterThanOrEqual(100);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 240 });
+  await gehe(page, "/bank?filter=alle");
+  await filterKnopf(page).click();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitemcheckbox", { name: "Duplikatsverdacht" })).toBeInViewport({ ratio: 1 });
+  const menue = await rahmen(".split-menu");
+  expect(menue.top).toBeGreaterThanOrEqual(0);
+  expect(menue.bottom).toBeLessThanOrEqual(240);
+});
