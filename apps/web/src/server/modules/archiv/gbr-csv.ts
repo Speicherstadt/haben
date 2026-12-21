@@ -2,7 +2,7 @@ import type { GbrReport } from "../jahreserklaerung/index.ts";
 import { csv, money, type CsvValue } from "./csv.ts";
 
 /**
- * Feststellung als CSV; ein Vermerk von vor #2541 hält keinen Sonderbetrieb fest, die drei Spalten bleiben dann leer. Die
+ * Feststellung als CSV; ein Vermerk von vor #2541 hält keinen Sonderbetrieb fest, die vier Spalten bleiben dann leer. Die
  * Spalten des Sonderbetriebs stehen hinten, damit eine Weiterverarbeitung der bisherigen Spalten nach Position weiter passt.
  */
 export function gbrReportCsv(report: GbrReport): Uint8Array {
@@ -22,7 +22,7 @@ export function gbrReportCsv(report: GbrReport): Uint8Array {
         money(sonder.verguetungen),
         money(sonder.einnahmen),
         money(sonder.ausgaben),
-        money(row.gewinnGesamt ?? row.gewinnanteil),
+        money(row.gewinnGesamt),
       ],
     ];
   });

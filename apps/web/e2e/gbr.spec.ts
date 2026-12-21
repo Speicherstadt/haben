@@ -96,14 +96,15 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const sonder = page.getByRole("form", { name: "Posten im Sonderbetrieb erfassen" });
   await sonder.getByLabel("Gesellschafter").selectOption("1");
   // Keine Vorauswahl: Eine Sondervergütung braucht ihre Unterart nach den Zeilen 8 bis 10 der Anlage SE
-  await expect(sonder.getByLabel("Art")).toHaveValue("");
+  await expect(sonder.getByLabel("Art")).toContainText("Art wählen");
   await sonder.getByLabel("Datum").fill(`${year}-03-01`);
   await sonder.getByLabel("Text").fill("Büromiete");
   await sonder.getByLabel("Betrag").fill("zwölf");
   await sonder.getByRole("button", { name: "Posten speichern" }).click();
   await expect(sonder.getByLabel("Art")).toBeFocused();
   await expect(sonder.getByLabel("Art")).toHaveAccessibleDescription(/Wähle die Art, bei einer Sondervergütung auch, wofür sie gezahlt wird\./);
-  await sonder.getByLabel("Art").selectOption({ label: "Sondervergütung: Miete für Räume und Grundstücke (Anlage SE Zeile 10)" });
+  await sonder.getByLabel("Art").click();
+  await page.getByRole("option", { name: /^Sondervergütung: Miete für Räume und Grundstücke/ }).click();
   await sonder.getByRole("button", { name: "Posten speichern" }).click();
   await expect(sonder.getByLabel("Betrag")).toBeFocused();
   await expect(sonder.getByLabel("Betrag")).toHaveAccessibleDescription(/Trag einen Betrag über 0 ein, etwa 1\.200,00\./);
@@ -118,7 +119,8 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   // #2541: Vorabgewinn als Grenze, Zinsen als eigene Wahl der Sonderbetriebsausgabe
   await expect(page.getByText(/Eine als Entnahme ausgezahlte Tätigkeitsvergütung kann Vorabgewinn sein/)).toBeVisible();
   await sonder.getByLabel("Gesellschafter").selectOption("2");
-  await sonder.getByLabel("Art").selectOption({ label: "Sonderbetriebsausgabe: Zinsen" });
+  await sonder.getByLabel("Art").click();
+  await page.getByRole("option", { name: /^Sonderbetriebsausgabe: Zinsen/ }).click();
   await sonder.getByLabel("Datum").fill(`${year}-04-30`);
   await sonder.getByLabel("Text").fill("Darlehen zur Einlage");
   await sonder.getByLabel("Betrag").fill("300,00");
@@ -175,12 +177,22 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await aufgeklappt(feststellung.locator("details:has(> summary > #gbr-sonderbetrieb)"));
   const mitBelegForm = page.getByRole("form", { name: "Posten im Sonderbetrieb erfassen" });
   await mitBelegForm.getByLabel("Gesellschafter").selectOption("2");
-  await mitBelegForm.getByLabel("Art").selectOption({ label: "Sondervergütung: Tätigkeit (Anlage SE Zeile 8)" });
+  await mitBelegForm.getByLabel("Art").click();
+  await page.getByRole("option", { name: /^Sondervergütung: Tätigkeit/ }).click();
   await mitBelegForm.getByLabel("Datum").fill(currentDay());
   await mitBelegForm.getByLabel("Betrag").fill("50,00");
   await mitBelegForm.getByLabel("Text").fill("Einkauf für die GbR");
   await mitBelegForm.getByLabel("Beleg der GbR (freiwillig)").fill("Bürobedarf");
   await page.getByRole("option", { name: /Bürobedarf Muster/ }).click();
+  // Eine abgebrochene Suche im Blatt lässt die Auswahl samt Beleg-ID bestehen.
+  await page.setViewportSize({ width: 390, height: 812 });
+  const belegfeld = mitBelegForm.getByLabel("Beleg der GbR (freiwillig)");
+  await belegfeld.click();
+  const suche = page.getByRole("dialog").getByRole("combobox");
+  await suche.fill("Andere Rechnung");
+  await suche.press("Escape");
+  await expect(belegfeld).toHaveValue(/Bürobedarf Muster/);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await mitBelegForm.getByRole("button", { name: "Posten speichern" }).click();
   const mitBeleg = page.getByRole("row", { name: /Einkauf für die GbR/ });
   await expect(mitBeleg.getByRole("link", { name: /Bürobedarf Muster/ })).toBeVisible();

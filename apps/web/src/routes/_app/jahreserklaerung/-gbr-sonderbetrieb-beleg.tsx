@@ -47,7 +47,7 @@ export function BelegVerweis({
   const laden = useServerFn(getGbrBelegeFn);
   const [belege, setBelege] = useState<BelegWahl[] | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [suche, setSuche] = useState("");
+  const [suche, setSuche] = useState<string | null>(null);
   useEffect(() => {
     if (!offen || belege !== null) return;
     // Eine Antwort nach dem Schließen oder einem neuen Jahr setzt nichts mehr
@@ -70,17 +70,33 @@ export function BelegVerweis({
         <Combobox
           {...control}
           name="document"
-          value={value ? belegText(value) : suche}
-          onInput={(text) => {
-            onChange(null);
-            setSuche(text.slice(0, 120));
+          value={suche ?? (value ? belegText(value) : "")}
+          onInput={(text) => setSuche(text.slice(0, 120))}
+          onBlur={() => {
+            if (suche?.trim() === "") onChange(null);
+            setSuche(null);
           }}
-          search={() => searchOptions(belege ?? [], suche, (b) => [b.supplierName, b.invoiceNumber, b.documentDate ? formatDate(b.documentDate) : null])}
+          search={() => searchOptions(belege ?? [], suche ?? "", (b) => [b.supplierName, b.invoiceNumber, b.documentDate ? formatDate(b.documentDate) : null])}
           describe={(b) => ({ key: b.id, label: belegText(b), selected: value?.id === b.id })}
           onPick={(b) => {
             onChange(b);
-            setSuche("");
+            setSuche(null);
           }}
+          actions={
+            value
+              ? [
+                  {
+                    key: "ohne",
+                    label: "Verweis entfernen",
+                    icon: "minus",
+                    run: () => {
+                      onChange(null);
+                      setSuche(null);
+                    },
+                  },
+                ]
+              : []
+          }
           noHits={belege === null ? "Belege werden geladen …" : `Kein Beleg mit Datum in ${year}`}
           placeholder="Lieferant, Nummer oder Datum"
         />

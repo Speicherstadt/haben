@@ -15,6 +15,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { Select } from "../../../components/Select.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
@@ -37,14 +38,14 @@ export function artText(p: Pick<Posten, "kind" | "subkind">): string {
 }
 
 /**
- * Auswahl im Formular als „Art:Unterart“: je Unterart der Sondervergütung eine Wahl mit ihrer Zeile der Anlage SE, dann
+ * Auswahl im Formular als „Art:Unterart“: je Unterart der Sondervergütung eine Wahl mit ihrer Zeile der Anlage SE 2025, dann
  * Einnahme, Ausgabe und Zinsen als Ausgabe mit Unterart. Ohne Vorauswahl, damit niemand eine Sondervergütung ungewollt
  * als Tätigkeit speichert.
  */
-export const ART_WAHL = [
+export const artWahl = (year: number) => [
   ...VERGUETUNG_UNTERARTEN.map((u) => ({
     value: `verguetung:${u}`,
-    label: `${artText({ kind: "verguetung", subkind: u })} (Anlage SE Zeile ${ANLAGE_SE_ZEILE[u]})`,
+    label: artText({ kind: "verguetung", subkind: u }) + (year === 2025 ? ` (Anlage SE Zeile ${ANLAGE_SE_ZEILE[u]})` : ""),
   })),
   { value: "einnahme", label: SONDERBETRIEB_ARTEN.einnahme },
   { value: "ausgabe", label: SONDERBETRIEB_ARTEN.ausgabe },
@@ -161,7 +162,7 @@ export function postenFehler(posten: { partner: number | undefined; wahl: string
     partner: posten.partner === undefined ? "Wähle den Gesellschafter." : null,
     kind: posten.wahl === "" ? "Wähle die Art, bei einer Sondervergütung auch, wofür sie gezahlt wird." : null,
     date: datumFehler(posten.date, von, bis),
-    amount: amount === null || amount <= 0 ? amountError("einen Betrag über 0", 120_000) : null,
+    amount: amount === null || amount <= 0 ? amountError("einen Betrag über 0", 120_000) : amount > 100_000_000_000 ? "Betrag zu groß." : null,
     text: posten.text.trim() === "" ? "Trag einen Text ein, etwa Büromiete." : null,
   };
 }
@@ -199,18 +200,7 @@ function PostenForm({ year, partners, offen }: { year: number; partners: Report[
       <div className="form-grid">
         <GbrPartnerSelect partners={partners} value={partner} onChange={setPartner} error={error("partner")} />
         <Field label="Art" error={error("kind")}>
-          {(control) => (
-            <select {...control} name="kind" required value={wahl} onChange={(e) => setWahl(e.target.value)}>
-              <option value="" disabled>
-                Art wählen
-              </option>
-              {ART_WAHL.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
+          {(control) => <Select {...control} name="kind" required value={wahl || null} onChange={setWahl} options={artWahl(year)} placeholder="Art wählen" />}
         </Field>
         <Field label="Datum" error={error("date")}>
           {(control) => <DatumFeld {...control} name="date" min={jahr.von} max={jahr.bis} required value={date} onChange={setDate} />}

@@ -1,11 +1,19 @@
 import { OHNE_SONDERBETRIEB } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import type { GbrReport } from "../jahreserklaerung/index.ts";
+import { csvKopfzeile, spaltenTyp } from "./beschreibung.ts";
 import { gbrReportCsv } from "./gbr-csv.ts";
 
 const decode = (report: GbrReport) => new TextDecoder().decode(gbrReportCsv(report));
 
 describe("Feststellungs-CSV", () => {
+  it("beschreibt alle Geldspalten in der index.xml als Zahlen mit zwei Nachkommastellen", () => {
+    const bytes = gbrReportCsv({ year: 2025, gewinn: 0, gewichtSumme: 0, rows: [], ohneZuordnung: { einlagen: 0, entnahmen: 0 }, sonderergebnis: 0 });
+    const geld = csvKopfzeile(bytes).filter((name) => name.endsWith(" EUR"));
+    expect(geld).toHaveLength(7);
+    for (const name of geld) expect(spaltenTyp("steuer/feststellung.csv", name)).toEqual({ art: "zahl", nachkommastellen: 2 });
+  });
+
   it("bewahrt genaue Verhältniszahlen und maskiert Formeln in Namen", () => {
     const csv = decode({
       year: 2025,
@@ -80,7 +88,7 @@ describe("Feststellungs-CSV", () => {
     expect(csv).not.toContain("Testperson C");
   });
 
-  it("ein Vermerk von vor #2541 ohne Sonderbetrieb: Spalten leer, gesamt = Gewinnanteil", () => {
+  it("ein Vermerk von vor #2541 ohne Sonderbetrieb: auch der Gesamtanteil bleibt unbekannt", () => {
     const alt = {
       year: 2024,
       gewinn: 100,
@@ -88,6 +96,6 @@ describe("Feststellungs-CSV", () => {
       rows: [{ number: 1, name: "Testperson A", gewicht: 1, gewinnanteil: 100, einlagen: 0, entnahmen: 0 }],
       ohneZuordnung: { einlagen: 0, entnahmen: 0 },
     } as unknown as GbrReport;
-    expect(decode(alt)).toContain("2024;1;Testperson A;1;1;1,00;0,00;0,00;;;;1,00\r\n");
+    expect(decode(alt)).toContain("2024;1;Testperson A;1;1;1,00;0,00;0,00;;;;\r\n");
   });
 });

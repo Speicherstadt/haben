@@ -15,6 +15,8 @@ Die Erklärungen stehen untereinander in der Reihenfolge, in der sie anstehen. L
 
 Bei einer GbR verteilt Haben den Gewinn auf die Gesellschafter; die Anlage EÜR und die Feststellungserklärung gibst du in Mein ELSTER ab. Gesellschafter, Verteilungsschlüssel und Kapitalkonten: [GbR: Feststellung und Kapitalkonten](gbr-kapitalkonten.md#feststellung-für-die-gbr).
 
+Haben bildet [Vorabgewinne](gbr-sonderbetrieb.md#vorabgewinn) nicht ab. Das kann auch eine als Entnahme ausgezahlte Tätigkeitsvergütung betreffen.
+
 ## Ablauf
 
 1. **Jahr abschließen:** Bankumsätze bis 31.12. zuordnen, Belege buchen, unter [Anlagen](anlagen.md) die AfA des Jahres buchen. Solange AfA oder Privatnutzung fehlen, lässt sich die Anlage EÜR nicht senden. Lässt sich das Jahr schon buchen ([ab dem 1. Dezember des Jahres, frühere Jahre gebucht](anlagen.md#afa-buchen)), steht im Fehler dazu der Knopf **AfA … buchen** (je nach Fall **AfA und Privatnutzung …** oder **Privatnutzung …**) mit derselben Rückfrage wie unter Anlagen; danach ist der Fehler weg.
