@@ -80,3 +80,51 @@ it("meldet einen unausgeglichenen Stapelsatz vor der Übernahme", async () => {
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("nicht ausgeglichen");
 });
+
+async function datevVorschau(rc: string[]) {
+  const kopf = Array.from({ length: 30 }, () => "");
+  Object.assign(kopf, {
+    0: "EXTF",
+    1: "700",
+    2: "21",
+    3: "Buchungsstapel",
+    4: "12",
+    12: "20250101",
+    13: "4",
+    14: "20250101",
+    15: "20251231",
+    21: "EUR",
+    26: "03",
+  });
+  const zeilen = [
+    kopf,
+    ["Umsatz (ohne Soll/Haben-Kz)", "Soll/Haben-Kennzeichen", "Konto", "Gegenkonto (ohne BU-Schlüssel)", "BU-Schlüssel", "Belegdatum", "Buchungstext"],
+  ];
+  zeilen.push(["119,00", "H", "1200", "4930", "9", "1503", "Bürobedarf"], ["18,00", "H", "1200", "4964", "511", "1603", "Software"]);
+  const filename = join(directory, "EXTF_Buchungsstapel.csv");
+  await writeFile(filename, zeilen.map((z) => z.map((f) => `"${f}"`).join(";")).join("\r\n"));
+  return spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./import-cli.ts", import.meta.url)), "--datev", filename, "--quelle", "BuchhaltungsButler", "--akteur", "migration:test", ...rc],
+    {
+      encoding: "utf8",
+      timeout: 20_000,
+      env: {
+        ...process.env,
+        DATABASE_URL: "postgres://test:test@127.0.0.1:1/nicht_erreichbar",
+        BETTER_AUTH_SECRET: "x".repeat(32),
+        BETTER_AUTH_URL: "http://localhost:3000",
+        HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+      },
+    },
+  );
+}
+
+it("bucht einen DATEV-Stapel im Prüflauf ohne Originale, § 13b erst mit Fall", async () => {
+  const ohne = await datevVorschau([]);
+  expect(ohne.status).toBe(1);
+  expect(ohne.stderr).toContain("Buchung 2025/zeile-4 (Zeile 4): § 13b mit Schlüssel 511");
+  const mit = await datevVorschau(["--rc", "511=eu"]);
+  expect(mit.status, mit.stderr).toBe(0);
+  expect(JSON.parse(mit.stdout)).toMatchObject({ entries: 2, targetNotChanged: true });
+});

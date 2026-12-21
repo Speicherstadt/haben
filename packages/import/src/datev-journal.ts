@@ -1,0 +1,142 @@
+import { kalenderjahr } from "@haben/core";
+import { datevInfo } from "./buchhaltungsbutler/datev-info.ts";
+import type { Kontenrahmen } from "./datev-konten.ts";
+import type { DatevSteuersatz } from "./datev-automatikkonten.ts";
+import { datevZeilen } from "./datev-steuer.ts";
+import type { DatevBooking, DatevStack } from "./datev.ts";
+
+/*
+ * Ein DATEV-Buchungsstapel als Buchungen fürs Journal (`kind: "journal"` des JSON-Eingangs, docs/belegimport.md): je Zeile
+ * eine Buchung, die Steuer so abgeteilt, wie DATEV sie bucht (datevZeilen). Die Bemessungsgrundlage trägt den
+ * Steuerschlüssel, aus dem die Voranmeldung ihre Kennzahl nimmt (journal-kennzahlen.ts in @haben/core).
+ */
+
+/** § 13b als Leistungsempfänger: Leistung eines Unternehmers aus dem übrigen EU-Gebiet (Kz 46/47) oder ein anderer Fall (Kz 84/85) */
+export type DatevRcFall = "eu" | "drittland";
+
+export interface DatevJournalOptionen {
+  kontenrahmen: Kontenrahmen;
+  /**
+   * Fall je Buchung (externalId), § 13b-Schlüssel (ohne führende Nullen) oder Automatikkonto, in dieser Reihenfolge. Der
+   * Schlüssel allein legt den Fall nicht fest: BuchhaltungsButler bucht mit 94 Leistungen aus Frankreich wie aus China.
+   */
+  rc?: { buchungen?: Record<string, DatevRcFall>; schluessel?: Record<string, DatevRcFall>; konten?: Record<string, DatevRcFall> };
+}
+
+export interface DatevJournalZeile {
+  account: string;
+  debit: number;
+  credit: number;
+  taxCode: DatevSteuercode | null;
+}
+
+/** Steuerschlüssel des Journals (journal-kennzahlen.ts), die ein DATEV-Stapel ergibt */
+export type DatevSteuercode = "USt19" | "USt7" | "VSt19" | "VSt7" | "IGE19" | "IGE7" | "RC13bEU" | "RC13bDrittland";
+
+export interface DatevJournalBuchung {
+  kind: "journal";
+  externalId: string;
+  date: string;
+  description: string;
+  lines: DatevJournalZeile[];
+  evidence: Record<string, unknown>;
+}
+
+export interface DatevJournal {
+  entries: DatevJournalBuchung[];
+  /** Was sich nicht buchen lässt, je Buchung; nicht leer heißt: nichts übernehmen */
+  probleme: string[];
+}
+
+/** Saldenvorträge (SKR03 und SKR04 9000 bis 9009) bucht die Eröffnung in Haben, nicht der Stapel */
+const SALDENVORTRAG = /^900\d$/;
+
+export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen): DatevJournal {
+  const { kontenrahmen } = optionen;
+  const probleme: string[] = [];
+  if (stack.header.kontenrahmen && stack.header.kontenrahmen !== kontenrahmen) {
+    return { entries: [], probleme: [`Der Stapel ist im Kontenrahmen ${stack.header.kontenrahmen}, eingestellt ist ${kontenrahmen}.`] };
+  }
+  const jahr = String(kalenderjahr(stack.header.dateFrom ?? stack.header.fiscalYearStart));
+  const entries: DatevJournalBuchung[] = [];
+  const ids = new Set<string>();
+  for (const b of stack.bookings) {
+    const externalId = externalIdOf(b, jahr);
+    const wo = `Buchung ${externalId} (Zeile ${b.row})`;
+    if (ids.has(externalId)) probleme.push(`${wo}: Kennung doppelt im Stapel.`);
+    ids.add(externalId);
+    const fehler = nichtUebernehmbar(b);
+    if (fehler) {
+      probleme.push(`${wo}: ${fehler}`);
+      continue;
+    }
+    const { zeilen, hinweis } = datevZeilen({ ...b, accountLength: stack.header.accountLength }, kontenrahmen);
+    if (hinweis) {
+      probleme.push(
+        `${wo}: Steuer nicht eindeutig (${hinweis.art === "konto" ? `Automatik von Konto ${hinweis.konto}` : `Steuerschlüssel ${hinweis.schluessel}`}).`,
+      );
+      continue;
+    }
+    const basis = zeilen.find((z) => z.satz);
+    const satz = basis?.satz;
+    const key = buKey(b);
+    const fall =
+      satz?.art === "13b"
+        ? (optionen.rc?.buchungen?.[externalId] ?? (key ? optionen.rc?.schluessel?.[key] : optionen.rc?.konten?.[basis!.account]))
+        : undefined;
+    if (satz?.art === "13b" && !fall) {
+      const womit = key ? `Schlüssel ${key}` : `Automatikkonto ${basis!.account}`;
+      probleme.push(`${wo}: § 13b mit ${womit}; ob EU (Kz 46/47) oder Drittland (Kz 84/85), steht nicht im Stapel. Bitte angeben.`);
+      continue;
+    }
+    const code = satz ? steuerschluessel(satz, fall) : null;
+    entries.push({
+      kind: "journal",
+      externalId,
+      date: b.date,
+      description: (b.text.trim() || `Buchung ${externalId}`).slice(0, 2000),
+      lines: zeilen
+        .filter((z) => z.saldo !== 0)
+        .map((z) => ({
+          account: z.account,
+          debit: Math.max(z.saldo, 0),
+          credit: Math.max(-z.saldo, 0),
+          // Bemessungsgrundlage und Steuerzeilen: Bei § 13b entscheidet der Schlüssel an der Steuer zwischen Kz 47 und 85
+          taxCode: z.satz || z.steuer ? code : null,
+        })),
+      evidence: {
+        datev: { zeile: b.row, buSchluessel: b.buKey, belegfeld1: b.voucherField1, belegfeld2: b.voucherField2, beleglink: b.documentLink },
+        beleginfo: datevInfo(b.raw),
+      },
+    });
+  }
+  return { entries, probleme };
+}
+
+function nichtUebernehmbar(b: DatevBooking): string | null {
+  if (b.amount === 0) return "Betrag 0.";
+  if (b.currency && b.currency !== "EUR") return `Währung ${b.currency}; übernommen wird nur Euro.`;
+  if ((b.raw["Generalumkehr (GU)"] ?? "").trim() === "1") return "Generalumkehr; bitte als Gegenbuchung exportieren.";
+  if (b.costCenter1 || b.costCenter2) return "Kostenstellen übernimmt der Import nicht.";
+  if (SALDENVORTRAG.test(b.account) || SALDENVORTRAG.test(b.contraAccount)) return "Saldenvortrag; den bucht die Eröffnung in Haben.";
+  return null;
+}
+
+const buKey = (b: DatevBooking) => b.buKey.trim().replace(/^0+/, "");
+
+/** Buchungsnummer aus der Beleginfo (BuchhaltungsButler), sonst die Buchungs-GUID, sonst die Zeile im Stapel */
+function externalIdOf(b: DatevBooking, jahr: string): string {
+  const nummer = datevInfo(b.raw).Buchungsnummer?.trim();
+  if (nummer) return `${jahr}/${nummer}`;
+  const guid = b.raw["Buchungs GUID"]?.trim();
+  return guid ? guid : `${jahr}/zeile-${b.row}`;
+}
+
+function steuerschluessel(satz: DatevSteuersatz, fall: DatevRcFall | undefined): DatevSteuercode {
+  // datev-steuerschluessel.ts kennt nur 19 und 7 %
+  const voll = satz.rate === 1900;
+  if (satz.art === "ust") return voll ? "USt19" : "USt7";
+  if (satz.art === "vorsteuer") return voll ? "VSt19" : "VSt7";
+  if (satz.art === "ige") return voll ? "IGE19" : "IGE7";
+  return fall === "eu" ? "RC13bEU" : "RC13bDrittland";
+}

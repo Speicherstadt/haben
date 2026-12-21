@@ -3,31 +3,44 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { closeDatabase } from "../../db/index.ts";
 import { userMessage } from "../../errors.ts";
+import { datevPaket } from "./datev-paket.ts";
 import { externalImportSchema, runExternalImport, validateExternalImport } from "./index.ts";
+
+const AUFRUF = `Aufruf: bun src/server/modules/datenimport/import-cli.ts --akteur migration:quelle [--anwenden]
+  --paket bestand.json [--originale /pfad]
+  --datev EXTF_Buchungsstapel.csv --quelle Name [--kontenrahmen SKR03] [--rc 511=drittland --rc konto:3125=drittland --rc 2026/840=eu]`;
 
 /** Lokaler Betreiberimport; dieselbe Transaktion und dieselben Sperren wie die Geschäftslogik. */
 const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
     paket: { type: "string" },
+    datev: { type: "string" },
+    quelle: { type: "string" },
+    rc: { type: "string", multiple: true },
+    kontenrahmen: { type: "string" },
     originale: { type: "string" },
     akteur: { type: "string" },
     anwenden: { type: "boolean" },
   },
 });
 try {
-  if (!values.paket || !values.originale || !values.akteur?.trim())
-    throw new Error("Aufruf: bun src/server/modules/datenimport/import-cli.ts --paket bestand.json --originale /pfad --akteur migration:quelle [--anwenden]");
-  const input = externalImportSchema.parse(JSON.parse(await readFile(values.paket, "utf8")));
-  const directory = resolve(values.originale);
-  const file = (hash: string) => readFile(resolve(directory, `${hash}.pdf`));
+  if (!values.akteur?.trim() || !values.paket === !values.datev || (values.datev && !values.quelle?.trim())) throw new Error(AUFRUF);
+  const input = values.datev
+    ? datevPaket(await readFile(values.datev), values.quelle!.trim(), values.rc, values.kontenrahmen)
+    : externalImportSchema.parse(JSON.parse(await readFile(values.paket!, "utf8")));
+  const directory = values.originale ? resolve(values.originale) : null;
+  const file = (hash: string) => {
+    if (!directory) throw new Error(`Das Paket enthält Originale: --originale angeben.\n${AUFRUF}`);
+    return readFile(resolve(directory, `${hash}.pdf`));
+  };
   if (!values.anwenden) {
     await validateExternalImport(input, file);
     console.log(
       JSON.stringify({
         structureAndOriginalHashesChecked: true,
         entries: input.entries.length,
-        settlements: input.settlements.length + input.entries.filter((e) => e.kind === "journal" && e.settles).length,
+        settlements: (input.settlements?.length ?? 0) + input.entries.filter((e) => e.kind === "journal" && e.settles).length,
         targetNotChanged: true,
         note: "Zielbestand und Buchungsregeln werden beim Anwenden in einer Transaktion geprüft.",
       }),
@@ -36,7 +49,9 @@ try {
 } catch (error) {
   // Datenbankfehler können SQL-Parameter mit Originalbelegen enthalten. Keine Rohfehler ausgeben.
   console.error(
-    userMessage(error) ?? "Die Übernahme ist fehlgeschlagen. Der Bestand wurde nicht übernommen; Eingabe, Originaldateien und Installation prüfen.",
+    error instanceof Error && error.message === AUFRUF
+      ? AUFRUF
+      : (userMessage(error) ?? "Die Übernahme ist fehlgeschlagen. Der Bestand wurde nicht übernommen; Eingabe, Originaldateien und Installation prüfen."),
   );
   process.exitCode = 1;
 } finally {
