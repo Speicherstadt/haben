@@ -498,4 +498,26 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     const protokoll = await annual.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
     expect(protokoll?.filename).toBe(`EUER-${YEAR}-Cafe-Creme-Protokoll.pdf`);
   }, 120_000);
+
+  // tdd-review 3-5 (Gegenprobe): Den Betrieb eines IAB ändern sperrt die Abgabe des alten oder des neuen Betriebs (euerAbgegeben mit beiden).
+  // Der vorhandene Test gibt beide ab und bleibt grün, wenn nur einer der beiden geprüft wird.
+  it("tdd-review 3-5: den Betrieb eines IAB ändern sperrt schon die Abgabe nur des alten oder nur des neuen Betriebs, sonst geht es", async () => {
+    const iabInPv = async () => {
+      await iab.iabErfassen(actor, { jahr: YEAR, art: "neu", betrag: 15_000, kosten: 30_000, gewinn: 30_000, bestandVollstaendig: true, betriebId: pv });
+      return (await sql<{ id: string }[]>`select id from iab_abzuege`)[0]!.id;
+    };
+    // Nur der neue Betrieb (Beratung) ist abgegeben
+    await reset();
+    await abgabe("send", ber);
+    await expect(iab.iabBetriebAendern(actor, await iabInPv(), ber)).rejects.toThrow(/bereits abgegeben/);
+    // Nur der alte Betrieb (Photovoltaik) ist abgegeben
+    await reset();
+    await abgabe("send", pv);
+    await expect(iab.iabBetriebAendern(actor, await iabInPv(), ber)).rejects.toThrow(/bereits abgegeben/);
+    // Keiner der beiden abgegeben: Der Betrieb wechselt
+    await reset();
+    const id = await iabInPv();
+    await iab.iabBetriebAendern(actor, id, ber);
+    expect((await sql<{ betrieb_id: string }[]>`select betrieb_id from iab_abzuege where id = ${id}`)[0]!.betrieb_id).toBe(ber);
+  }, 180_000);
 });
