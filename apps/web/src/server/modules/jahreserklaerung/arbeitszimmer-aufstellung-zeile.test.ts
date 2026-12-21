@@ -641,18 +641,68 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(a.belege.map((b) => b.referenz)).toEqual([doc!.filename]);
   });
 
+  /** Die Zeilen, die das Journal zu einem Beleg gebucht hat: Konto, Steuerschlüssel und Betrag */
+  async function journalZeilen(id: string) {
+    const zeilen = await sql<
+      { account: string; tax_code: string | null; debit: number; credit: number }[]
+    >`select l.account, l.tax_code, l.debit, l.credit from journal_lines l
+      join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${id}`;
+    const summe = (account: string) => zeilen.filter((z) => z.account === account).reduce((s, z) => s + z.debit - z.credit, 0);
+    return { privat: summe("1800"), aufwand: summe("4288"), vorsteuer: summe("1576") };
+  }
+
   it("rechnet den Privatanteil eines Altbestandsbelegs ohne Positionen wie das Journal", async () => {
-    // Altbestand mit Privatanteil am Beleg (50 %): das Journal bucht den betrieblichen Teil als Aufwand und 59,50 € privat;
-    // die Aufstellung zeigt dieselbe Entnahme statt 0,00 €.
-    await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
+    // Altbestand mit Privatanteil am Beleg (50 %): gebucht wird über den Prozentsatz am Beleg (privatteil), der Aufwand
+    // steht mit seinem betrieblichen Netto, die Entnahme brutto auf 1800. Die Aufstellung zeigt dieselben Werte.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
       await sql`delete from document_splits where document_id = ${docId}`;
       await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 50 where id = ${docId}`;
     });
+    expect(await journalZeilen(id)).toEqual({ privat: 5_950, aufwand: 5_000, vorsteuer: 950 });
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     const zeilen = alleZeilen(a);
     expect(zeilen).toHaveLength(1);
     expect(zeilen[0]).toMatchObject({ netto: 5_000, steuer: 950, brutto: 5_950, privat: 5_950, betrieblich: 5_000 });
     expect(a.zusammenfassung).toEqual({ netto: 5_000, steuer: 950, brutto: 5_950, privat: 5_950, gesamt: 11_900, vorsteuerAbziehbar: 950 });
+  });
+
+  it("trifft bei einem Altbestandsbeleg ohne Positionen die Rundung des Journals (Privatanteil getrennt auf Netto und Steuer)", async () => {
+    // 10,04 € netto und 1,91 € Steuer zu 10 % privat: Das Journal rundet den Prozentsatz getrennt auf Netto und Steuer
+    // (belegAnteile) — 1,00 € + 0,19 € privat, 9,04 € netto und 1,72 € Vorsteuer betrieblich. Vom Brutto gerundet wären
+    // es 1,20 € privat und 9,03 € netto (bruttoAnteile); die Aufstellung muss die gebuchten Werte tragen.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 1_004, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 10 where id = ${docId}`;
+    });
+    expect(await journalZeilen(id)).toEqual({ privat: 119, aufwand: 904, vorsteuer: 172 });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 904, steuer: 172, brutto: 1_076, privat: 119, betrieblich: 904 });
+    expect(a.zusammenfassung).toEqual({ netto: 904, steuer: 172, brutto: 1_076, privat: 119, gesamt: 1_195, vorsteuerAbziehbar: 172 });
+  });
+
+  it("lässt einen Altbestandsbeleg ohne Beträge ohne Position, statt eine Nullposition zu 19 % zu zeigen", async () => {
+    // Ohne document_amounts kennt die Aufstellung keine Beträge zum Beleg; gebucht wurde er trotzdem (Altbestand vor der
+    // Betragstabelle). Die Zeile trägt ihren gebuchten Betrag wie vor #3624, ohne Position — keine 0,00-Zeile aus einer
+    // erfundenen Nullposition zu 19 %. Die Trigger der GoBD halten den gebuchten Beleg fest, deshalb hier kurz aus.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {});
+    await sql.begin(async (tx) => {
+      await tx`alter table documents disable trigger user`;
+      await tx`alter table document_amounts disable trigger user`;
+      await tx`alter table document_splits disable trigger user`;
+      await tx`delete from document_splits where document_id = ${id}`;
+      await tx`delete from document_amounts where document_id = ${id}`;
+      await tx`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 0 where id = ${id}`;
+      await tx`alter table documents enable trigger user`;
+      await tx`alter table document_amounts enable trigger user`;
+      await tx`alter table document_splits enable trigger user`;
+    });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 0, brutto: 10_000, privat: 0, betrieblich: 10_000 });
   });
 
   it("zählt eine eigenständige Privatentnahme ohne Verweis nicht als Privatanteil des Arbeitszimmers", async () => {

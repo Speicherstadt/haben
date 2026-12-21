@@ -1,4 +1,4 @@
-import { type Allocation, type AufstellungKostenzeile, einzigeKontierung, flaechenSatz } from "@haben/core";
+import { type Allocation, type AufstellungKostenzeile, belegAnteile, einzigeKontierung, flaechenSatz, PRIVATENTNAHME } from "@haben/core";
 import { asc, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { abrechnungPrivatteil, positionenAusBeleg } from "../belege/index.ts";
@@ -191,28 +191,53 @@ async function betraegeJeBeleg(ids: readonly string[], q: Db | Tx): Promise<Map<
 /**
  * Die Zeilen eines Altbestandsbelegs ohne `document_splits` (#3624): Kategorie, eigenes Konto und Privatanteil stehen am
  * Beleg (`positionenAusBeleg`), die Beträge in `document_amounts` — dieselben Werte, aus denen das Journal gebucht hat.
+ *
+ * Den Privatanteil teilt das Journal über `belegAnteile` (Prozent getrennt auf Netto und Steuer,
+ * `documentPosting` → `satzAnteile`), nicht über `bruttoAnteile` wie ein offener Beleg; der Prozentsatz am Beleg trägt
+ * die alte Rundung. Beide Teile stehen deshalb als eigene Zeilen hier, die Entnahme mit Verweis auf ihre Ausgangsposition
+ * (verweisIssues/`parentId`). Ein Altbestand ohne Beträge fehlt ganz: Positionen ohne Beträge gehören zu einem Entwurf,
+ * hier wäre eine Nullposition zu 19 % eine Zeile, die das Journal nicht kennt.
+ *
  * Kennung und Verweis (`parentId`) sind hier der Platz in der Liste, weil es keine Zeilen-Kennungen gibt.
  */
 function altbestandZeilen(
   doc: Pick<typeof schema.documents.$inferSelect, "id" | "category" | "ownAccountId" | "privateShare">,
   amounts: readonly Betrag[],
 ): Splitzeile[] {
-  const positionen = positionenAusBeleg({ category: doc.category, ownAccountId: doc.ownAccountId, privateShare: doc.privateShare, fremd: false }, amounts);
-  const kennung = (platz: number) => `altbestand:${doc.id}:${platz}`;
-  return positionen.map((p, i) => ({
-    id: kennung(i + 1),
-    documentId: doc.id,
-    category: p.category,
-    description: p.description,
-    ownAccountId: p.ownAccountId,
-    kost1Id: p.kost1Id ?? null,
-    kost2Id: p.kost2Id ?? null,
-    taxRate: p.taxRate,
-    net: p.net,
-    tax: p.tax,
-    parentId: p.parentId == null ? null : kennung(p.parentId),
-    allocation: p.allocation ?? null,
-  }));
+  if (amounts.length === 0) return [];
+  const betrieblich = positionenAusBeleg({ category: doc.category, ownAccountId: doc.ownAccountId, privateShare: 0, fremd: false }, amounts);
+  const kennung = (platz: number, entnahme = false) => `altbestand:${doc.id}:${entnahme ? "privat" : "betrieblich"}:${platz}`;
+  const zeilen: Splitzeile[] = [];
+  for (const [i, p] of betrieblich.entries()) {
+    const platz = i + 1;
+    const netto = belegAnteile(p.net, doc.privateShare);
+    const steuer = belegAnteile(p.tax, doc.privateShare);
+    const gemeinsam = { documentId: doc.id, description: p.description, taxRate: p.taxRate, allocation: p.allocation ?? null };
+    zeilen.push({
+      ...gemeinsam,
+      id: kennung(platz),
+      category: p.category,
+      ownAccountId: p.ownAccountId,
+      kost1Id: p.kost1Id ?? null,
+      kost2Id: p.kost2Id ?? null,
+      net: netto.business,
+      tax: steuer.business,
+      parentId: null,
+    });
+    if (netto.private === 0 && steuer.private === 0) continue;
+    zeilen.push({
+      ...gemeinsam,
+      id: kennung(platz, true),
+      category: PRIVATENTNAHME,
+      ownAccountId: null,
+      kost1Id: null,
+      kost2Id: null,
+      net: netto.private,
+      tax: steuer.private,
+      parentId: kennung(platz),
+    });
+  }
+  return zeilen;
 }
 
 /** Die Beträge der Belege: der Altbestand ohne Zeilen und die Abrechnungsbelege */
