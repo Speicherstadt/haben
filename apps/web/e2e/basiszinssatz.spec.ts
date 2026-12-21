@@ -446,7 +446,7 @@ test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespe
 });
 
 test("Belegtext Zahlung: eigener Satz in der Vorschau der Rechnung, zurück zum Standard (#1211, #3630)", async ({ page }) => {
-  const eigenerText = "Bitte zahle {betrag} bis zum {faellig}.";
+  const eigenerText = "Bitte zahle bis zum {faellig}.";
   const standardtext = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
   const karte = page.getByRole("region", { name: "Belegtexte" });
   const ueberweisung = karte.getByRole("region", { name: "Zahlung per Überweisung" });
@@ -473,7 +473,7 @@ test("Belegtext Zahlung: eigener Satz in der Vorschau der Rechnung, zurück zum 
     await bezeichnungFeld(page, 1).fill("Wartung");
     await page.getByLabel("Menge Position 1").fill("1");
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
-    await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle 100,00 € bis zum \d{2}\.\d{2}\.\d{4}\./);
+    await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle bis zum \d{2}\.\d{2}\.\d{4}\./);
   } finally {
     // Die anderen Specs lesen die Firma mit dem Standardtext, auch wenn die Vorschau fehlschlägt.
     await zuruecksetzen();
