@@ -1235,7 +1235,7 @@ test("Import: Umzug als eigene Seite, Schritt in der Adresse, API-Fragen führen
         .nth(api ? 0 : 1)
         .check();
       await expect(frage).toBeVisible();
-      const titel = api ? `Verbindung zu ${produkt}` : produkt === "sevDesk" ? "DATEV-Export übernehmen" : "Sicherung aus der Web-Oberfläche";
+      const titel = api ? `Verbindung zu ${produkt}` : "Sicherung aus der Web-Oberfläche";
       await page.getByRole("button", { name: `Weiter: ${titel}`, exact: true }).click();
       await expect(frage).toHaveCount(0);
       await expect(page.getByRole("group", { name: new RegExp(`Schritt .*: ${titel}`) })).toBeFocused();
