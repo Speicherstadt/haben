@@ -13,11 +13,11 @@ Der Umzug aus BuchhaltungsButler läuft über **Einstellungen › Import › Buc
 
 Je Geschäftsjahr brauchst du:
 
-- den **BB Standardexport** als `BB_Buchungsstapel.csv`,
-- den **DATEV-Buchungsstapel** als `EXTF_Buchungsstapel.csv`,
-- die **Belegdateien** als `Belege.zip`.
+- den **DATEV-Buchungsstapel** als `EXTF_Buchungsstapel.csv` (auch `EXTF_Buchungsstapel_2025.csv`),
+- die **Belegdateien** als `Belege.zip`, unverändert samt `document.xml`,
+- wenn vorhanden, den **BB Standardexport** als `BB_Buchungsstapel.csv`; ohne ihn gilt das Rechnungsdatum als Leistungsdatum und der Buchungstext als Bemerkung.
 
-Diese drei Dateien kannst du getrennt auswählen. Alternativ verwendest du `datenexport.zip`, das den BB Standardexport und `Belege.zip` enthält, zusammen mit dem separaten EXTF-Buchungsstapel. Liegt der EXTF-Buchungsstapel ebenfalls in einer .zip, legt Haben ihn beim Import zusätzlich als eigene DATEV-Datei unter **Originaldateien** ab; die hochgeladene .zip bleibt unverändert erhalten.
+Diese Dateien kannst du getrennt auswählen. Alternativ verwendest du `datenexport.zip`, das den BB Standardexport und `Belege.zip` enthält, zusammen mit dem separaten EXTF-Buchungsstapel. Liegt der EXTF-Buchungsstapel ebenfalls in einer .zip, legt Haben ihn beim Import zusätzlich als eigene DATEV-Datei unter **Originaldateien** ab; die hochgeladene .zip bleibt unverändert erhalten.
 
 In BuchhaltungsButler findest du den Export unter **Abschluss › Buchungssätze und Belege exportieren**. Wähle den Zeitraum und aktiviere **Belege anhängen**. Der [BuchhaltungsButler-Hilfeartikel zum Export](https://wissen.buchhaltungsbutler.de/hc/de/articles/11445407988637-Buchungss%C3%A4tze-und-Belegbilder-in-unterschiedlichen-Formaten-exportieren) beschreibt die Formate.
 
@@ -30,6 +30,7 @@ In BuchhaltungsButler findest du den Export unter **Abschluss › Buchungssätze
 
 Der Testlauf bricht ab, wenn beispielsweise:
 
+- der Buchungsstapel mehr als ein Geschäftsjahr umfasst und das Belegdatum ohne Jahr steht, wie bei einem Export über mehrere Jahre aus BuchhaltungsButler: Exportiere je Geschäftsjahr einen eigenen Zeitraum,
 - Buchungsnummern fehlen oder doppelt sind,
 - BB- und DATEV-Export bei Betrag, Datum, Konten oder Steuerschlüssel abweichen,
 - ein PDF fehlt, kein PDF-Signaturheader hat oder zu keiner Buchung mit Beleg-URL gehört,
@@ -45,7 +46,7 @@ Erst ein fehlerfreier Testlauf lässt den Import zu.
 - die zugehörigen Original-PDFs, auch mehrere Dateien einer Buchung,
 - die unveränderten Originalexporte mit ihren SHA-256-Prüfsummen.
 
-Die PDFs ordnet Haben über die Dateinamen im Export den Buchungen zu; fehlt eine genannte Datei, bricht der Testlauf mit ihrem Namen ab. Eine Datei kann an mehreren Buchungen hängen. Buchungen ohne Beleg stehen nur im DATEV-Buchungsstapel.
+Die PDFs ordnet Haben über den Beleglink und `document.xml` den Buchungen zu, ohne `document.xml` über die Dateinamen im Export; fehlt eine genannte Datei, bricht der Testlauf mit ihrem Namen ab. Belege, die `document.xml` einer Buchung außerhalb des Stapels zuordnet, etwa aus dem anderen Jahr, lässt Haben mit einem Hinweis weg. Eine Datei kann an mehreren Buchungen hängen. Buchungen ohne Beleg stehen nur im DATEV-Buchungsstapel.
 
 ## Abgleich je Jahr
 
@@ -61,7 +62,7 @@ Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. 
 
 ## Grenzen
 
-- **Keine aktiven Neubuchungen:** Die Altbelege erzeugen keine neuen Buchungen, Zahlungen, offenen Posten oder ELSTER-Meldungen.
+- **Keine aktiven Neubuchungen:** Die Altbelege erzeugen keine neuen Buchungen, Zahlungen, offenen Posten oder ELSTER-Meldungen. Den Buchungsstapel kann der Betreiber [als Buchungen ins Journal übernehmen](belegimport.md#datev-buchungsstapel-buchen).
 - **Keine Zahlungshistorie:** Der Export liefert keine verlässlichen Einzelzahlungen. Der Status lautet deshalb „archiviert“; bezahlte oder offene Beträge werden nicht geschätzt.
 - **Keine Rechnungspositionen:** Die Exporte enthalten Kopfdaten und Kontierungen, aber keine vollständigen Positionen wie Artikel, Menge und Einzelpreis.
 - **Keine vollständigen Kontakte:** Den Stamm „Debitoren/Kreditoren“ (`EXTF_DebKred_Stamm_….csv`) übernimmst du bei Bedarf über den [CSV-Import der Kontakte](csv-import.md#kontakte-aus-datev).

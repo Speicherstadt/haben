@@ -3,8 +3,9 @@ import type { BuchhaltungsbutlerFile, BuchhaltungsbutlerJoinedRow } from "./type
 import { BuchhaltungsbutlerError } from "./types.ts";
 
 /**
- * Die Belegdateien je Buchungsnummer. Die Namen stehen in „Beleg-Dateinamen“ (BB Standardexport), sonst in „Original-Dateiname“
- * (DATEV) oder am Ende der Beleg-URL. Findet sich keine dieser Dateien, gilt das ältere Muster <Buchungsnummer>.pdf.
+ * Die Belegdateien je Buchungsnummer. Die Namen stehen unter der GUID des Beleglinks in document.xml, sonst in
+ * „Beleg-Dateinamen“ (BB Standardexport), in „Original-Dateiname“ (DATEV) oder am Ende der Beleg-URL. Findet sich keine
+ * dieser Dateien, gilt das ältere Muster <Buchungsnummer>.pdf.
  */
 export function assignReceipts(rows: BuchhaltungsbutlerJoinedRow[], archive: ReceiptArchive): Map<string, BuchhaltungsbutlerFile[]> {
   const named = rows.map((row) => ({ id: row.info.bookingId, ...receiptNames(row, archive) }));
@@ -17,14 +18,14 @@ export function assignReceipts(rows: BuchhaltungsbutlerJoinedRow[], archive: Rec
     named.map(({ id, names, fromUrl }) => {
       // Eine Datei, die nur andere Buchungen nennen, gehört nicht allein wegen ihrer Nummer hierher
       const legacy = (archive.byBooking.get(id) ?? []).filter((file) => claims.get(file.filename)?.has(id) !== false);
-      const found = names.flatMap((name) => archive.byName.get(name) ?? []);
+      const found = names.flatMap((name) => findFile(archive, name) ?? []);
       const complete = names.length > 0 && found.length === names.length;
       // Das ältere Muster ersetzt keine halb gefundene Liste. Endet die Beleg-URL nur auf eine von mehreren Nummerndateien,
       // gehören trotzdem alle zur Buchung.
       const urlWithinLegacy = fromUrl && complete && found.every((file) => legacy.includes(file));
       if (legacy.length > 0 && (found.length === 0 || urlWithinLegacy)) return [id, legacy];
       if (complete) return [id, found];
-      const missing = names.filter((name) => !archive.byName.has(name));
+      const missing = names.filter((name) => !findFile(archive, name));
       const detail = missing.length > 0 ? ` (gesucht: ${missing.join(", ")})` : "";
       throw new BuchhaltungsbutlerError(`Buchung ${id}: Beleg-URL vorhanden, aber PDF fehlt in Belege.zip${detail}.`);
     }),
@@ -32,6 +33,8 @@ export function assignReceipts(rows: BuchhaltungsbutlerJoinedRow[], archive: Rec
 }
 
 function receiptNames(row: BuchhaltungsbutlerJoinedRow, archive: ReceiptArchive): { names: string[]; fromUrl: boolean } {
+  const manifest = row.info.guid ? archive.byGuid.get(row.info.guid) : undefined;
+  if (manifest) return { names: manifest, fromUrl: false };
   const listed = (row.bb["Beleg-Dateinamen"] ?? "").trim() || (row.info.raw["Original-Dateiname"] ?? "").trim();
   if (listed) return { names: splitNames(listed, archive), fromUrl: false };
   const names = row.info.url
@@ -47,12 +50,31 @@ function splitNames(listed: string, archive: ReceiptArchive): string[] {
   const names: string[] = [];
   for (let start = 0; start < parts.length; ) {
     let end = parts.length;
-    while (end > start + 1 && !archive.byName.has(parts.slice(start, end).join(",").trim())) end--;
+    while (end > start + 1 && !findFile(archive, parts.slice(start, end).join(",").trim())) end--;
     const name = parts.slice(start, end).join(",").trim();
     if (name) names.push(name);
     start = end;
   }
   return names;
+}
+
+/**
+ * Datei zum Namen aus dem Export, in NFC verglichen. Der Buchungsstapel ist Windows-1252 und schreibt Zeichen, die es dort
+ * nicht gibt (Halbgeviertstrich, Emoji), als „?“: Ein „?“ steht dann für genau ein Zeichen, wenn nur eine Datei passt.
+ */
+function findFile(archive: ReceiptArchive, name: string): BuchhaltungsbutlerFile | undefined {
+  const nfc = name.normalize("NFC");
+  const exact = archive.byName.get(nfc);
+  if (exact || !nfc.includes("?")) return exact;
+  const pattern = new RegExp(
+    `^${nfc
+      .split("?")
+      .map((part) => part.replace(/[.*+^${}()|[\]\\]/g, "\\$&"))
+      .join(".")}$`,
+    "u",
+  );
+  const matches = [...archive.byName.entries()].filter(([candidate]) => pattern.test(candidate));
+  return matches.length === 1 ? matches[0]![1] : undefined;
 }
 
 function nameOfUrl(url: string): string {

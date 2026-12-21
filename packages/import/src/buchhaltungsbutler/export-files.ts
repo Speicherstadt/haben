@@ -13,7 +13,8 @@ export interface ExportFiles {
   datev: Uint8Array;
   /** Dateiname des Buchungsstapels ohne Ordner, auch wenn er aus einer .zip kommt */
   datevName: string;
-  bb: Uint8Array;
+  /** BB Standardexport; ohne ihn kommen die Belegdaten aus den Beleginfo-Feldern des Buchungsstapels */
+  bb: Uint8Array | null;
   receipts: Uint8Array;
 }
 
@@ -46,9 +47,11 @@ export function readBbRows(bytes: Uint8Array): BuchhaltungsbutlerRow[] {
   });
 }
 
-/** Belege aus Belege.zip: nach Dateiname ohne Ordner, dazu die Dateien im älteren Muster <Buchungsnummer>.pdf */
+/** Belege aus Belege.zip: nach Dateiname ohne Ordner (NFC), dazu die Dateien im älteren Muster <Buchungsnummer>.pdf */
 export interface ReceiptArchive {
   byName: Map<string, BuchhaltungsbutlerFile>;
+  /** Dateinamen je GUID aus document.xml, dem Verzeichnis des DATEV-Belegtransfers; leer, wenn es fehlt */
+  byGuid: Map<string, string[]>;
   /** Nur Dateien, die wie <Buchungsnummer>.pdf/.xml oder <Buchungsnummer>_<lfd>.pdf/.xml heißen */
   byBooking: Map<string, BuchhaltungsbutlerFile[]>;
 }
@@ -62,10 +65,15 @@ export interface ReceiptArchive {
 export function readReceiptFiles(bytes: Uint8Array, budget?: EntpackBudget): ReceiptArchive {
   const byName = new Map<string, BuchhaltungsbutlerFile>();
   const byBooking = new Map<string, BuchhaltungsbutlerFile[]>();
+  const byGuid = new Map<string, string[]>();
   for (const [path, content] of Object.entries(unzip(bytes, "Belege.zip", budget))) {
     if (path.endsWith("/") || path.split("/").includes("__MACOSX") || baseName(path).startsWith("._")) continue;
-    const filename = baseName(path);
-    if (isBediManifest(filename, content)) continue;
+    // macOS und Google Drive schreiben Umlaute zerlegt (NFD), der Buchungsstapel zusammengesetzt (NFC)
+    const filename = baseName(path).normalize("NFC");
+    if (isBediManifest(filename, content)) {
+      for (const [guid, names] of readBediManifest(content)) byGuid.set(guid, names);
+      continue;
+    }
     const extension = /\.(pdf|xml)$/i.exec(filename)?.[1]?.toLowerCase();
     if (!extension) throw new BuchhaltungsbutlerError(`Belege.zip: „${path}“ ist weder eine PDF- noch eine XML-Datei.`);
     const role = extension === "xml" ? "xml" : "pdf";
@@ -85,12 +93,43 @@ export function readReceiptFiles(bytes: Uint8Array, budget?: EntpackBudget): Rec
     }
   }
   for (const list of byBooking.values()) list.sort((a, b) => a.filename.localeCompare(b.filename, "de", { numeric: true }));
-  return { byName, byBooking };
+  return { byName, byGuid, byBooking };
 }
 
 /** Das Verzeichnis des DATEV-Belegtransfers (GUID zu Dateiname) liegt als document.xml neben den Belegen und ist kein Beleg. */
 function isBediManifest(filename: string, content: Uint8Array): boolean {
   return filename.toLowerCase() === "document.xml" && new TextDecoder().decode(content.subarray(0, 600)).includes("xml.datev.de/bedi");
+}
+
+/**
+ * Dateinamen je Beleg-GUID aus document.xml (DATEV-Belegtransfer, Schema document_v040.xsd): `<document guid="…">` mit je
+ * einer `<extension xsi:type="File" name="…"/>` pro Datei. Der Buchungsstapel verweist darauf in „Beleglink“ mit
+ * `BEDI "<guid>"`. Die Namen stehen hier in UTF-8, im Stapel in Windows-1252, das etwa den Halbgeviertstrich nicht kennt.
+ */
+function readBediManifest(content: Uint8Array): Map<string, string[]> {
+  const xml = new TextDecoder().decode(content);
+  const result = new Map<string, string[]>();
+  for (const [, attributes, body] of xml.matchAll(/<document\b([^>]*)>([\s\S]*?)<\/document>/g)) {
+    const guid = attribute(attributes!, "guid")?.toLowerCase();
+    if (!guid) continue;
+    const names = [...body!.matchAll(/<extension\b([^>]*)\/?>/g)].flatMap(([, a]) => attribute(a!, "name") ?? []);
+    result.set(
+      guid,
+      names.map((name) => name.normalize("NFC")),
+    );
+  }
+  return result;
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+function attribute(attributes: string, name: string): string | null {
+  const value = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(attributes);
+  if (!value) return null;
+  return (value[1] ?? value[2]!).replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (entity, code: string) => {
+    if (code[0] !== "#") return ENTITIES[code] ?? entity;
+    return String.fromCodePoint(code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : Number(code.slice(1)));
+  });
 }
 
 export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget): ExportFiles {
@@ -107,16 +146,18 @@ export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget): Ex
       files.push(part);
     }
   }
-  const datev = uniqueFile(files, (name) => name.startsWith("extf_") && name.endsWith("_buchungsstapel.csv"), "EXTF-Buchungsstapel");
-  const bb = uniqueFile(files, (name) => name.startsWith("bb_") && name.endsWith(".csv"), "BB Standardexport");
-  const receipts = uniqueFile(files, (name) => name.endsWith("belege.zip"), "Belege.zip");
-  return { datev: datev.bytes, datevName: baseName(datev.name), bb: bb.bytes, receipts: receipts.bytes };
+  // Auch mit Jahr im Namen (EXTF_Buchungsstapel_2025.csv), wenn ein Stapel je Jahr aufgeteilt wurde
+  const datev = uniqueFile(files, (name) => /^extf_(.*_)?buchungsstapel(_.*)?\.csv$/.test(name), "EXTF-Buchungsstapel")!;
+  const bb = uniqueFile(files, (name) => name.startsWith("bb_") && name.endsWith(".csv"), "BB Standardexport", true);
+  const receipts = uniqueFile(files, (name) => name.endsWith("belege.zip"), "Belege.zip")!;
+  return { datev: datev.bytes, datevName: baseName(datev.name), bb: bb?.bytes ?? null, receipts: receipts.bytes };
 }
 
-function uniqueFile(parts: ExportPart[], matches: (name: string) => boolean, label: string): ExportPart {
+function uniqueFile(parts: ExportPart[], matches: (name: string) => boolean, label: string, optional = false): ExportPart | null {
   // Nach dem Dateinamen ohne Ordner, auch wenn die .zip einen Ordner enthält
   const found = parts.filter((part) => matches(baseName(part.name).toLowerCase()));
-  if (found.length !== 1) throw new BuchhaltungsbutlerError(`${label}: erwartet genau eine Datei, gefunden ${found.length}.`);
+  if (optional && found.length === 0) return null;
+  if (found.length !== 1) throw new BuchhaltungsbutlerError(`${label}: erwartet ${optional ? "höchstens" : "genau"} eine Datei, gefunden ${found.length}.`);
   return found[0]!;
 }
 

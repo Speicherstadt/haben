@@ -15,19 +15,24 @@ export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Konten
   const budget = entpackBudget(parts.reduce((sum, part) => sum + part.bytes.length, 0));
   const files = readExportFiles(parts, budget);
   const stack = parseDatevBuchungsstapel(files.datev);
-  const rows = joinRows(readBbRows(files.bb), stack.bookings);
+  const rows = joinRows(files.bb ? readBbRows(files.bb) : null, stack.bookings);
   const archive = readReceiptFiles(files.receipts, budget);
-  const withReceipt = rows.filter((row) => row.info.url !== "");
+  const withReceipt = rows.filter((row) => row.info.url !== "" || row.info.guid !== "");
   const receiptsByBooking = assignReceipts(withReceipt, archive);
   const used = new Set([...receiptsByBooking.values()].flat());
-  for (const file of archive.byName.values()) {
-    if (!used.has(file)) throw new BuchhaltungsbutlerError(`Belege.zip: Datei „${file.filename}“ gehört zu keiner Buchung mit Beleg-URL im DATEV-Export.`);
-  }
+  // document.xml nennt auch Belege zu Buchungen außerhalb dieses Stapels, etwa des anderen Jahres eines aufgeteilten Exports
+  const guids = new Set(rows.map((row) => row.info.guid));
+  const elsewhere = new Set([...archive.byGuid].flatMap(([guid, names]) => (guids.has(guid) ? [] : names)));
+  const unused = [...archive.byName.values()].filter((file) => !used.has(file));
+  const stray = unused.find((file) => !elsewhere.has(file.filename));
+  if (stray) throw new BuchhaltungsbutlerError(`Belege.zip: Datei „${stray.filename}“ gehört zu keiner Buchung mit Beleg-URL im DATEV-Export.`);
+  const skipped = unused.length;
   // Kein Buchungsjahr: Jahr aus dem Kopf der importierten Datei
   const year = Number((stack.header.dateFrom ?? stack.header.fiscalYearStart).slice(0, 4));
   // Nur Belege mit PDF: Buchungen ohne Beleg stehen vollständig im DATEV-Buchungsstapel, aus dem auch der Jahresabgleich rechnet
   const vouchers = withReceipt.map((row) => mapVoucher(row, directionOf(row, skr), receiptsByBooking.get(row.info.bookingId)!, year, skr));
   const warnings: string[] = [];
+  if (skipped > 0) warnings.push(`${skipped} Dateien in Belege.zip gehören laut document.xml zu Buchungen außerhalb dieses Stapels und bleiben weg.`);
   const withoutNumber = vouchers.filter((item) => !item.voucher.number).length;
   if (withoutNumber > 0) warnings.push(`${withoutNumber} Belege haben keine Rechnungsnummer und sind nur über Kontakt und Datum suchbar.`);
   const withoutContact = vouchers.filter((item) => !item.voucher.contactName).length;
@@ -91,13 +96,16 @@ function mapVoucher(
     taxes: [{ rate, net, tax }],
     categories: [{ categoryId: mapping.categoryAccount, net, tax, rate }],
     fileIds: [],
-    remark: row.bb.Kommentar || row.bb.Buchungstext || "",
+    remark: row.bb.Kommentar || row.bb.Buchungstext || row.datev.text,
   };
   return { voucher, bookingId: row.info.bookingId, files, raw, neutral: mapping.neutral };
 }
 
 function taxRate(row: BuchhaltungsbutlerJoinedRow, account: string, skr: Kontenrahmen): BasisPoints {
-  const text = row.info.taxRateText || row.bb.Umsatzsteuer;
+  // Mehrere Belege an einer Buchung: je Beleg ein Satz, mit Komma und Leerzeichen getrennt („19, 0“). Ein gemeinsamer Satz
+  // gilt; verschiedene beschreiben nicht die Buchung, dann der Satz, mit dem sie gebucht ist.
+  const rates = [...new Set((row.info.taxRateText || row.bb.Umsatzsteuer || "").split(/,\s+/))];
+  const text = rates.length === 1 ? rates[0] : "";
   if (text) {
     const rate = parseGermanRate(text);
     if (rate === null || rate < 0) throw new BuchhaltungsbutlerError(`Buchung ${row.info.bookingId}: ungültiger Steuersatz „${text}“.`);
