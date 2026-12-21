@@ -1,6 +1,6 @@
 {
-  "id": "e141997b-3bd1-4086-9fd6-e31b14f4e756",
-  "prevId": "2edb40b5-4c42-40ef-b7f9-389b686a6058",
+  "id": "ae4d8808-6c02-47d1-a2fb-29cad9332444",
+  "prevId": "30576f8a-bdf8-413a-941c-5ef76689c193",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5676,6 +5676,56 @@
       },
       "isRLSEnabled": false
     },
+    "public.company_logo": {
+      "name": "company_logo",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "logo": {
+          "name": "logo",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "company_logo_single": {
+          "name": "company_logo_single",
+          "value": "\"company_logo\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.contact_persons": {
       "name": "contact_persons",
       "schema": "",
@@ -6157,12 +6207,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "letterhead_profile_id": {
-          "name": "letterhead_profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "hourly_rate_cents": {
           "name": "hourly_rate_cents",
           "type": "bigint",
@@ -6464,19 +6508,6 @@
           "tableTo": "bankverbindungen",
           "columnsFrom": [
             "bankverbindung_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "contacts_letterhead_profile_id_letterhead_profiles_id_fk": {
-          "name": "contacts_letterhead_profile_id_letterhead_profiles_id_fk",
-          "tableFrom": "contacts",
-          "tableTo": "letterhead_profiles",
-          "columnsFrom": [
-            "letterhead_profile_id"
           ],
           "columnsTo": [
             "id"
@@ -14347,12 +14378,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "letterhead_profile_id": {
-          "name": "letterhead_profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "factoring": {
           "name": "factoring",
           "type": "jsonb",
@@ -14797,19 +14822,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "invoices_letterhead_profile_id_letterhead_profiles_id_fk": {
-          "name": "invoices_letterhead_profile_id_letterhead_profiles_id_fk",
-          "tableFrom": "invoices",
-          "tableTo": "letterhead_profiles",
-          "columnsFrom": [
-            "letterhead_profile_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "invoices_corrects_fk": {
           "name": "invoices_corrects_fk",
           "tableFrom": "invoices",
@@ -14889,10 +14901,6 @@
         "invoices_bankverbindung_entwurf": {
           "name": "invoices_bankverbindung_entwurf",
           "value": "\"invoices\".\"status\" = 'draft' or \"invoices\".\"bankverbindung_id\" is null"
-        },
-        "invoices_markenprofil_entwurf": {
-          "name": "invoices_markenprofil_entwurf",
-          "value": "\"invoices\".\"status\" = 'draft' or \"invoices\".\"letterhead_profile_id\" is null"
         },
         "invoices_factoring_ueberweisung": {
           "name": "invoices_factoring_ueberweisung",
@@ -17326,6 +17334,56 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.letterhead_background": {
+      "name": "letterhead_background",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "background": {
+          "name": "background",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "letterhead_background_single": {
+          "name": "letterhead_background_single",
+          "value": "\"letterhead_background\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.letterhead_profiles": {
       "name": "letterhead_profiles",
       "schema": "",
@@ -17356,76 +17414,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "marke": {
-          "name": "marke",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "telefon": {
-          "name": "telefon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "website": {
-          "name": "website",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "bankverbindung_id": {
-          "name": "bankverbindung_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "logo": {
-          "name": "logo",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "logo_format": {
-          "name": "logo_format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "logo_sha256": {
-          "name": "logo_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "background": {
-          "name": "background",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "background_format": {
-          "name": "background_format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "background_sha256": {
-          "name": "background_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -17450,50 +17438,13 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "letterhead_profiles_name": {
-          "name": "letterhead_profiles_name",
-          "columns": [
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
-      "foreignKeys": {
-        "letterhead_profiles_bankverbindung_id_bankverbindungen_id_fk": {
-          "name": "letterhead_profiles_bankverbindung_id_bankverbindungen_id_fk",
-          "tableFrom": "letterhead_profiles",
-          "tableTo": "bankverbindungen",
-          "columnsFrom": [
-            "bankverbindung_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "letterhead_profiles_logo": {
-          "name": "letterhead_profiles_logo",
-          "value": "(\"letterhead_profiles\".\"logo\" is null) = (\"letterhead_profiles\".\"logo_format\" is null) and (\"letterhead_profiles\".\"logo\" is null) = (\"letterhead_profiles\".\"logo_sha256\" is null)"
-        },
-        "letterhead_profiles_background": {
-          "name": "letterhead_profiles_background",
-          "value": "(\"letterhead_profiles\".\"background\" is null) = (\"letterhead_profiles\".\"background_format\" is null) and (\"letterhead_profiles\".\"background\" is null) = (\"letterhead_profiles\".\"background_sha256\" is null)"
-        },
         "letterhead_profiles_accent": {
           "name": "letterhead_profiles_accent",
           "value": "\"letterhead_profiles\".\"settings\" ->> 'accent' ~ '^#[0-9A-Fa-f]{6}$'"
@@ -21647,12 +21598,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "letterhead_profile_id": {
-          "name": "letterhead_profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "issue_date": {
           "name": "issue_date",
           "type": "date",
@@ -22082,19 +22027,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "quotes_letterhead_profile_id_letterhead_profiles_id_fk": {
-          "name": "quotes_letterhead_profile_id_letterhead_profiles_id_fk",
-          "tableFrom": "quotes",
-          "tableTo": "letterhead_profiles",
-          "columnsFrom": [
-            "letterhead_profile_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "quotes_invoice_id_invoices_id_fk": {
           "name": "quotes_invoice_id_invoices_id_fk",
           "tableFrom": "quotes",
@@ -22135,10 +22067,6 @@
         "quotes_bankverbindung_entwurf": {
           "name": "quotes_bankverbindung_entwurf",
           "value": "\"quotes\".\"status\" = 'draft' or \"quotes\".\"bankverbindung_id\" is null"
-        },
-        "quotes_markenprofil_entwurf": {
-          "name": "quotes_markenprofil_entwurf",
-          "value": "\"quotes\".\"status\" = 'draft' or \"quotes\".\"letterhead_profile_id\" is null"
         },
         "quotes_external_ref_pair": {
           "name": "quotes_external_ref_pair",
@@ -22478,12 +22406,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "letterhead_profile_id": {
-          "name": "letterhead_profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "format": {
           "name": "format",
           "type": "invoice_format",
@@ -22668,19 +22590,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "recurring_invoices_letterhead_profile_id_letterhead_profiles_id_fk": {
-          "name": "recurring_invoices_letterhead_profile_id_letterhead_profiles_id_fk",
-          "tableFrom": "recurring_invoices",
-          "tableTo": "letterhead_profiles",
-          "columnsFrom": [
-            "letterhead_profile_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -27165,6 +27074,46 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.webhook_beleg_bezahlt": {
+      "name": "webhook_beleg_bezahlt",
+      "schema": "",
+      "columns": {
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "gemeldet_at": {
+          "name": "gemeldet_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "webhook_beleg_bezahlt_document_id_documents_id_fk": {
+          "name": "webhook_beleg_bezahlt_document_id_documents_id_fk",
+          "tableFrom": "webhook_beleg_bezahlt",
+          "tableTo": "documents",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.webhook_bezahlt": {
       "name": "webhook_bezahlt",
       "schema": "",
@@ -27360,6 +27309,52 @@
           "value": "\"webhook_deliveries\".\"status\" in ('offen', 'zugestellt', 'aufgegeben')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.webhook_rechnung_zahlung": {
+      "name": "webhook_rechnung_zahlung",
+      "schema": "",
+      "columns": {
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "zeilen": {
+          "name": "zeilen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gemeldet_at": {
+          "name": "gemeldet_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "webhook_rechnung_zahlung_invoice_id_invoices_id_fk": {
+          "name": "webhook_rechnung_zahlung_invoice_id_invoices_id_fk",
+          "tableFrom": "webhook_rechnung_zahlung",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.webhooks": {

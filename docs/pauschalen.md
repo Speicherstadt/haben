@@ -28,7 +28,8 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 
 - Ab 2023 zählt ein Tag auch dann, wenn du auswärts oder an der ersten Tätigkeitsstätte gearbeitet hast, sofern dir dauerhaft kein anderer Arbeitsplatz zur Verfügung steht (Nr. 6c Satz 2).
 - Du trägst die Tage je Monat ein. Haben bucht sie zum Monatsletzten.
-- Haben lässt nicht mehr Tage zu, als der Monat hat, und nicht mehr, als im Jahr erlaubt sind.
+- Arbeitest du in einem Monat für mehrere Betriebe, teile die Tage auf: ein Eintrag je Betrieb mit einer KOST1 dieses [Betriebs](buchhaltung.md#mehrere-betriebe). Einen Tag, an dem du für mehrere gearbeitet hast, trägst du nur bei einem ein: Die Pauschale gilt je Kalendertag einmal, auch bei mehreren Tätigkeiten ([BMF-Schreiben vom 15.8.2023, Rn. 29](https://lsth.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-19/I/anhang-19-I.html)). Verzichtest du auf die Aufteilung, ordne alle Tage einem Betrieb zu, für den die Voraussetzungen vorliegen.
+- Haben lässt über alle Einträge nicht mehr Tage zu, als der Monat hat, und nicht mehr, als im Jahr erlaubt sind. Ob du denselben Tag bei zwei Betrieben einträgst, prüft Haben nicht.
 - Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“). Für Buchungsjahre bis 2024 steht sie auf 4288 bzw. 6348, ab Buchungsjahr 2025 auf 4287 bzw. 6347, weil DATEV das Konto der Tagespauschale erst ab 2025 führt. Versionen bis einschließlich 0.15.1 buchten auch 2025 und 2026 dorthin. Seit #2391 gehört 4288 dem Arbeitszimmer; alte Buchungen bleiben, wo sie sind, und zählen weiter als Tagespauschale, weil ihre Herkunft das entscheidet.
 - Anlage EÜR: Zeile „Tagespauschale“ (Kennzahl E6006405) ab 2024; für 2023 steht sie in E6003101, siehe den 2023-Fall beim Arbeitszimmer.
 
@@ -43,6 +44,7 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 - Konto: SKR03 4288, SKR04 6348 („Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)“).
 - Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101). Für 2023 gilt der Altfall: Der Vordruck hatte kein eigenes Feld für die Tagespauschale, deshalb trägt E6003101 dort das Arbeitszimmer und, was von der Tagespauschale nach dem Ausschluss bleibt.
 - Wer die tatsächlichen Kosten ansetzt, nimmt diese Pauschale nicht: Nr. 6b Satz 3 stellt beides gegeneinander.
+- Haben bucht die Jahrespauschale ganz bei einem Betrieb: Wähle bei der Buchung dessen Kostenstelle. Grundsätzlich ist sie nach dem Nutzungsumfang auf die Tätigkeiten aufzuteilen. Das BMF-Schreiben vom 15.8.2023 beanstandet aber nicht, wenn du sie insgesamt einer Tätigkeit zuordnest (Rn. 17 Satz 3), und schließt eine Vervielfachung aus (Rn. 18). Eine Aufteilung nach dem Nutzungsumfang kennt Haben nicht.
 
 Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus, aber nur für dieselben Monate: Nr. 6c Satz 3 EStG sagt „soweit". Das BMF-Schreiben vom 15.8.2023 grenzt den Ausschluss in Rn. 39 auf die Zeiträume ab, für die Nr. 6b abgezogen wird, und rechnet in Rn. 21 vor (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Beides darf gebucht sein; in die Anlage EÜR geht das Arbeitszimmer, und von der Tagespauschale fallen nur die Monate weg, in denen du den Mittelpunkt hattest. Die übrigen Monate bleiben. Die Jahreserklärung nennt dir die betroffenen Monate und den Betrag.
 
@@ -54,7 +56,9 @@ Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, a
 
 ### Jahresaufstellung für den Steuerberater
 
-In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt Kopf und Anschrift des Betriebs aus den Firmendaten (`company.strasse`, `company.plz`, `company.ort`), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, den USt- und Vorsteuer-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
+In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Mit datierten Zeilen im Jahr kommt das Blatt als kompakte 3-Seiten-Form: Seite 1 trägt unter der Überschrift **Steuerpflichtiger** (Firmenname) und **Anschrift des Betriebs** (aus `company.strasse`, `company.plz`, `company.ort`, leere Teile entfallen), die Kopfzeile mit Zeitraum, Quelldokumenten, Buchungsvorgängen und Buchungspositionen, den betrieblichen Anteil netto mit Fläche und Flächenanteil, die gewählte Abzugsmethode, Konto und Kennzahl der Anlage EÜR, die Jahresübersicht nach Kostenart, den USt- und Vorsteuer-Hinweis, das Belegverzeichnis und den Umfang der Aufstellung.
+
+Die **Jahresübersicht** sortiert sachlich nach Kostenart: Miete, Betriebskosten und Heizung, Gutschrift Nebenkosten, Nachzahlung Nebenkosten, Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser, Gutschrift Frischwasser, Abwasser, Gutschrift Abwasser), danach die übrigen alphabetisch. Die Summenzeile bleibt unten.
 
 Danach folgen je eine Seite für Januar bis Juni und Juli bis Dezember mit den Zeilen je Monat, Monatssummen und der „Summe Halbjahr“; reicht Seite 1 nicht, läuft das Verzeichnis auf die nächste Seite und die Halbjahre rücken nach.
 
@@ -74,7 +78,7 @@ Die Spalten je Zeile sind **Betr. netto**, **USt betr.**, **Betr. brutto**, **Pr
 
 Die **Vorsteuer** kommt aus den gebuchten Vorsteuerzeilen derselben Buchungen: Bei einem Beleg auf Ziel anteilig im Zahlungsjahr, bei einem Mischbeleg der Betrag, der dort gebucht ist, auch wenn „USt betr.“ nur die Steuer der Arbeitszimmer-Position zeigt. Der USt-Hinweis unter der Jahresübersicht nennt ihn als gebuchte Vorsteuer und verspricht keinen Abzug: Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt … €, und ob sie abziehbar ist, richtet sich nach § 15 UStG; bei Belegen mit weiteren Positionen ist der genannte Betrag die Vorsteuer der ganzen Buchung. Ob Vorsteuer gebucht ist, entscheiden die Zeilen, nicht ein Firmenflag.
 
-Der Umfang der Aufstellung zitiert das Gesetz: Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“. Den Block „Ohne Zahlung“ nennt er nur, wenn es Belege ohne Zahlung gibt.
+Der Umfang der Aufstellung zitiert das Gesetz: Aufwendungen für das häusliche Arbeitszimmer sind nach § 4 Abs. 7 EStG „einzeln und getrennt von den sonstigen Betriebsausgaben aufzuzeichnen“. Den Block „Ohne Zahlung“ nennt er nur, wenn es Belege ohne Zahlung gibt. Den Abschluss bildet der Satz „Der Nachweis der räumlichen und persönlichen Voraussetzungen für den Betriebsausgabenabzug erfolgt gesondert.“
 
 Die **Bezeichnung** einer Zeile kommt aus der Beschreibung der Arbeitszimmer-Position der Gruppe; fehlt sie, aus dem Namen des Dauerbelegs, sonst aus dem Lieferanten, zuletzt aus „Aufwendungen für das häusliche Arbeitszimmer“.
 
@@ -195,10 +199,12 @@ Jede Pauschale wird beim Eintragen gebucht und festgeschrieben, zum Beispiel Hom
 
 Die Einlage erscheint in der Anlage EÜR bei den Einlagen. Umsatzsteuer und Vorsteuer sind nicht betroffen.
 
+Gibt es KOST1-Kostenstellen, kannst du über dem Formular unter **Kostenstelle** eine wählen. Sie bleibt nach dem Buchen und beim Wechsel der Art stehen, bis du sie änderst. Haben setzt sie an die Aufwandszeile, die Einlage trägt keine; die Liste zeigt sie in der Spalte **KOST1**. Der Storno übernimmt sie.
+
 Eine falsche Eingabe hebst du mit **Stornieren** auf. Die Rückfrage nennt Datum oder Monat mit Jahr, Beschreibung, Angaben und Betrag der Zeile.
 
 - Haben schreibt eine Gegenzeile mit negativem Betrag und eine Gegenbuchung am selben Tag, auf die Konten der ursprünglichen Buchung.
 - Das Original bleibt durchgestrichen stehen.
 - Danach trägst du die Pauschale richtig neu ein.
 
-Ändern oder Löschen geht nicht (GoBD). Ein Datum bzw. bei Homeoffice und Wegen zur Betriebsstätte ein Monat in der Zukunft ist nicht möglich. Im [Jahresarchiv](auswertungen.md) stehen die Pauschalen mit allen Angaben in `pauschalen/pauschalen.csv`.
+Ändern oder Löschen geht nicht (GoBD). Ein Datum bzw. bei Homeoffice und Wegen zur Betriebsstätte ein Monat in der Zukunft ist nicht möglich. Im [Jahresarchiv](auswertungen.md) stehen die Pauschalen mit allen Angaben außer der Kostenstelle in `pauschalen/pauschalen.csv`.
