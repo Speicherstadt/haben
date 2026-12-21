@@ -190,6 +190,39 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung mit Minus-Position: die Vorsteuer 
     ]);
   }, 30_000);
 
+  it("nennt am Hinweis zur alten Aufteilung das Feld `amounts`; daran erkennt das Formular den Beleg als geändert", async () => {
+    await firma("SKR03", "ist");
+    const { document, amounts, positionen } = (await documents.getDocument(await alterEntwurf()))!;
+    expect(documents.bookingIssueList(document, amounts, "2026-12-01", positionen).map((h) => h.feld)).toEqual(["amounts"]);
+  }, 30_000);
+
+  it("hält einen alten Entwurf an, dessen Sätze gegeneinander laufen, und nennt den Grund", async () => {
+    await firma("SKR03", "ist");
+    const id = await beleg(
+      [
+        [1900, 2_000],
+        [700, 10_000],
+      ],
+      3_320,
+    );
+    // Stand v0.19.1: Die Position zu 19 % steht im Minus, die Aufteilung zählt sie trotzdem positiv
+    await sql`update document_splits set net = -2000, tax = -380 where document_id = ${id} and tax_rate = 1900`;
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Bei einem Steuersatz sind die Kosten zusammen im Minus/);
+    expect(await salden(id)).toEqual([]);
+  }, 30_000);
+
+  it("bucht ohne Vorauszahlung die Steuer jedes Satzes, auch wenn viele Positionen einzeln gerundet sind", async () => {
+    await firma("SKR03", "ist");
+    // 100,00 € zu 7 % und zehnmal −1,03 € zu 19 %: 107,00 € − (10,30 € + 1,96 €) = 94,74 €
+    const id = await beleg([[700, 10_000], ...Array.from({ length: 10 }, () => [1900, -103] as const)], 9_474);
+    expect(await buchen(id)).toEqual([
+      ["1571", 700],
+      ["1576", -196],
+      ["1600", -9_474],
+      ["4210", 8_970],
+    ]);
+  }, 30_000);
+
   it("lässt den festgeschriebenen Beleg stehen: Storno mit seinen Beträgen, die Neuerfassung verlangt neues Speichern", async () => {
     await firma("SKR03", "ist");
     // Gebucht wie bis v0.19.1: Die Positionen tragen das Minus erst nach dem Buchen, sonst hielte die Probe an

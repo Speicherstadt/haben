@@ -105,6 +105,42 @@ describe.skipIf(!testDatabaseUrl)("Ausgelesene Abrechnung mit einem Satz im Minu
     30_000,
   );
 
+  it("bucht ohne Minus-Position die gedruckte Steuer je Satz, nicht das Verhältnis der Kosten", async () => {
+    // Kosten 100,00 € zu 19 % und 100,00 € zu 7 %, zusammen 226,00 €, gezahlt 126,00 €. Der Beleg druckt die Nachzahlung je
+    // Satz: 60,00 € und 40,00 €. Im Verhältnis der Nettokosten wären es je 50,00 € mit 7,98 € und 3,27 € Steuer
+    const id = await auslesen({
+      ...antwort("100.00"),
+      betraege: [
+        { steuersatz: "19", netto: "50.42", steuer: "9.58", vorzeichen: "plus" },
+        { steuersatz: "7", netto: "37.38", steuer: "2.62", vorzeichen: "plus" },
+      ],
+      positionen: [
+        { beschreibung: "Heizung", steuersatz: "19", netto: "100.00" },
+        { beschreibung: "Wasser", steuersatz: "7", netto: "100.00" },
+      ],
+      abrechnung: { aufwand: "226.00", zahlungen: ["126.00"], saldo: "100.00" },
+    });
+    await documents.bookDocument(actor, id);
+    expect(await salden(id)).toEqual({ "1571": 262, "1576": 958, "1600": -10_000, "4210": 8_780 });
+  }, 30_000);
+
+  it("macht einen angehaltenen Entwurf über „Mit KI neu auslesen“ wieder buchbar", async () => {
+    const gelesen = antwort("33.20");
+    const id = await auslesen({
+      ...gelesen,
+      betraege: [
+        { steuersatz: "19", netto: "20.00", steuer: "3.80", vorzeichen: "plus" },
+        { steuersatz: "7", netto: "100.00", steuer: "7.00", vorzeichen: "plus" },
+      ],
+      abrechnung: { aufwand: "130.80", zahlungen: ["97.60"], saldo: "33.20" },
+    });
+    expect((await documents.getDocument(id))!.document.abrechnung).not.toBeNull();
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: gelesen, fields: toFields(gelesen) });
+    await (await documents.reextractQueued(actor, id)).work;
+    const { amounts, document } = (await documents.getDocument(id))!;
+    expect([amounts, document.abrechnung, document.statedGross]).toEqual([[], null, 3_320]);
+  }, 30_000);
+
   it("nennt der Beleg den Saldo je Satz, bleibt der Entwurf speicherbar und buchbar, auch mit einem Rundungscent", async () => {
     // Zwei Vorauszahlungen zu 25,00 € mit 7 % (je 23,36 € + 1,64 €): Der Beleg druckt für die Nachzahlung 19 %: −20,00 € − 3,80 €
     // und 7 %: 53,28 € + 3,72 €; aus dem Netto gerechnet wären es 3,73 €

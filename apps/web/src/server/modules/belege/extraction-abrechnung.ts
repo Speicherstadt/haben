@@ -1,4 +1,4 @@
-import { distribute, gemischteVorzeichen, taxIncluded, type BasisPoints, type Cents } from "@haben/core";
+import { distribute, gemischteVorzeichen, taxIncluded, taxOf, type BasisPoints, type Cents } from "@haben/core";
 import { z } from "zod";
 import { betraegeJeSatz } from "./belegbetraege.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
@@ -144,17 +144,17 @@ export function saetzeGegenlaeufig(kosten: readonly Betragszeile[]): boolean {
 }
 
 /**
- * Der Rundungscent zwischen Kosten und Differenz: Ergeben die Kosten bis auf die Rundung der Steuer je Position schon die
- * Differenz (keine Vorauszahlung, oder die Zeilen sind der Saldo je Satz), gibt es nichts zu teilen. Jeder Satz behält seinen
- * Betrag, auch einer im Minus, und den Cent trägt wie bei `distribute` der größte Anteil, hier unter den Sätzen mit Steuer.
- * `null` heißt: Es bleibt mehr als eine Rundung.
+ * Ergeben die Kosten schon die Differenz (keine Vorauszahlung, oder die Zeilen sind der Saldo je Satz), gibt es nichts zu
+ * teilen: Jeder Satz behält sein Netto mit der Steuer darauf, auch einer im Minus. Weil Haben die Steuer je Position und je
+ * Satz rundet, gilt das bis zu einem halben Cent für jede davon; den Rest trägt wie bei `distribute` der größte Anteil,
+ * hier unter den Sätzen mit Steuer. `null` heißt: Es bleibt mehr als eine Rundung.
  */
-function ohneTeilung(jeSatz: readonly Betragszeile[], gross: Cents, positionen: number): Betragszeile[] | null {
+function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betragszeile[] | null {
+  const jeSatz = betraegeJeSatz(kosten).map(({ taxRate, net }) => ({ taxRate, net, tax: taxOf(net, taxRate) }));
   const summe = bruttosumme(jeSatz);
   const richtung = Math.sign(summe) === Math.sign(gross) ? 1 : -1;
   const rest = gross - richtung * summe;
-  // Je Position und je Satz rundet Haben höchstens einen halben Cent
-  if (Math.abs(rest) > Math.ceil((positionen + jeSatz.length) / 2)) return null;
+  if (Math.abs(rest) > Math.ceil((kosten.length + jeSatz.length) / 2)) return null;
   const mitSteuer = jeSatz.filter((a) => a.tax !== 0);
   const groesstes = Math.max(...mitSteuer.map((a) => Math.abs(a.net)));
   const traeger = mitSteuer.find((a) => Math.abs(a.net) === groesstes);
@@ -204,18 +204,18 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     };
   }
   if (Math.abs(summe) !== Math.abs(aufwand)) return null;
+  const ungeteilt = ohneTeilung(amounts, gross);
+  if (ungeteilt) return { amounts: ungeteilt, ausKosten: false };
+  if (saetzeGegenlaeufig(amounts)) return null;
   // Erst je Steuersatz mit Vorzeichen zusammenzählen, dann verteilen und die Steuer einmal je Satz rechnen: Eine
   // Minus-Position mindert das Entgelt ihres Satzes (§ 14 Abs. 4 Satz 1 Nr. 7 und 8 UStG), ohne Vorzeichen zöge sie
   // Differenz und Vorsteuer auf ihn. Abziehbar ist nur die Steuer auf die Restzahlung (UStAE 15.3 Abs. 5 Satz 1). Wie sie
   // auf die Sätze fällt, schreibt keine Quelle vor; das Verhältnis der Nettokosten ist eine Festlegung von Haben, weil der
   // Beleg die Abschläge meist nicht je Satz nennt (docs/adr/abrechnung-zeitraum.md). Rundete Haben je Kostenposition,
-  // ergäben zehn Positionen zu 19 % bei 100,00 € Differenz 16,00 € Vorsteuer statt 15,97 € (#3080). `document_amounts` trägt je Beleg und Satz genau eine Zeile (unique index document_amounts_rate); die
-  // Aufstellung bleibt mit allen Positionen am Beleg stehen.
+  // ergäben zehn Positionen zu 19 % bei 100,00 € Differenz 16,00 € Vorsteuer statt 15,97 € (#3080).
+  // `document_amounts` trägt je Beleg und Satz genau eine Zeile (unique index document_amounts_rate); die Aufstellung
+  // bleibt mit allen Positionen am Beleg stehen.
   const jeSatz = betraegeJeSatz(amounts);
-  if (saetzeGegenlaeufig(amounts)) {
-    const betraege = ohneTeilung(jeSatz, gross, amounts.length);
-    return betraege && { amounts: betraege, ausKosten: false };
-  }
   // `distribute` verteilt centgenau und legt den Rundungsrest auf den größten Anteil. Hebt sich ein Satz ganz auf, trägt
   // er nichts. Ohne Gewicht in irgendeinem Satz hätte die Differenz keinen Verteilschlüssel und `distribute` lieferte
   // lauter Nullen — dann bleibt die Auslesung stehen, statt eine Aufteilung von 0 zu behaupten (#3062). Ein einziger Satz

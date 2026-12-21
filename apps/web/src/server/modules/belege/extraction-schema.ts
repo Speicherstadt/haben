@@ -309,12 +309,13 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // § 13b nur als Vorschlag; die Beträge bleiben wie auf dem Beleg. Ob er gilt und welcher Satz dann statt 0 % steht,
   // entscheidet applyFields in documents.ts (nicht bei einer eigenen Ausgangsrechnung)
   const supplierUstId = extraction.lieferantUstId?.replace(/\s/g, "").toUpperCase().slice(0, 20) ?? "";
-  // Kein Vorschlag, wenn der Beleg Steuer ausweist (§ 14a Abs. 5 UStG: bei § 13b keine). Eine Bauleistung im Inland (§ 13b
-  // Abs. 2 Nr. 4, #1934) kommt aus Deutschland, die übrigen Fälle (EU-Ausland, Drittland, Erwerb) nicht
+  // Kein Vorschlag, wenn der Beleg Steuer ausweist (§ 14a Abs. 5 UStG: bei § 13b keine); gefragt sind die gelesenen Zeilen,
+  // eine Abrechnung ohne Aufteilung trägt keine Beträge. Eine Bauleistung im Inland (§ 13b Abs. 2 Nr. 4, #1934) kommt aus
+  // Deutschland, die übrigen Fälle (EU-Ausland, Drittland, Erwerb) nicht
   const ausDeutschland = supplierUstId.startsWith("DE");
   const vorgeschlagen = extraction.reverseCharge ?? null;
   const passtZumLand = vorgeschlagen === "bau" ? ausDeutschland || supplierUstId === "" : !ausDeutschland;
-  const reverseCharge = amounts.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
+  const reverseCharge = gelesen.amounts.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
   // Angegeben, aber nicht lesbar: etwa genau drei Nachkommastellen oder ein Betrag über der Obergrenze (#1922). Ohne diesen Hinweis fiele die
   // Summenprüfung still weg und niemand erführe, dass der gedruckte Gesamtbetrag nicht übernommen wurde. Bei einer
   // Abrechnung kommt der Betrag aus dem Rechenweg, dann betrifft der gelesene Gesamtbetrag nur noch die Auslesung
