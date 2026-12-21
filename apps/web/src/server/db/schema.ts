@@ -3201,6 +3201,12 @@ export const documents = pgTable(
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
       .default("bank"),
+    /**
+     * „Bezahlt am“ bei „Privat bezahlt (Privateinlage)“ (#3625): der Tag des Abflusses (§ 11 Abs. 2 Satz 1 EStG), nicht
+     * vor dem Belegdatum; null = Belegdatum wie bisher. Nur bei `payment = 'privat'` gesetzt. Ohne Standardwert, damit
+     * ältere Siegel gültig bleiben.
+     */
+    paidAt: date("paid_at", { mode: "string" }),
     note: text("note").notNull().default(""),
     currency: text("currency").notNull().default("EUR"),
     /** Bei Fremdwährung: 1 EUR = Kurs Fremdwährung (wie die Umsatzsteuer-Umrechnungskurse des BMF); net/tax/gross sind in Euro umgerechnet */

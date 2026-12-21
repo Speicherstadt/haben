@@ -188,6 +188,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
   const basis = f.reverseCharge ? "netto" : rowState.basis;
   return {
     currency: CURRENCY_CODE.test(currencyCode) ? null : "Trag den Code der Währung mit drei Buchstaben ein, etwa USD.",
+    paidAt: paidAtError(f),
     exchangeRate: foreign && f.exchangeRate.trim() && rate === null ? "Trag den Kurs als Zahl ein, etwa 1,0812." : null,
     serviceTo: leistungsendeFehler(f.serviceFrom, f.serviceTo),
     // Wie das Schema des Servers; zu sehen ist das Häkchen nur, wo es gilt, offen bleibt die Grenze von 60 Teilleistungen
@@ -251,6 +252,13 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
         : null,
     vorsteuer: f.vorsteuerAnteil.trim() === "" || parseVorsteuerAnteil(f.vorsteuerAnteil) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
   };
+}
+
+/** „Bezahlt am“ (#3625): nur bei privat bezahlt, nicht vor dem Belegdatum; leer heißt Belegdatum */
+function paidAtError(f: Pick<DocumentFields, "payment" | "documentDate" | "paidAt">): string | null {
+  if (f.payment !== "privat" || !f.paidAt) return null;
+  if (!f.documentDate) return "Trag zuerst das Belegdatum ein.";
+  return f.paidAt < f.documentDate ? "„Bezahlt am“ darf nicht vor dem Belegdatum liegen." : null;
 }
 
 /**
@@ -320,6 +328,8 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
     serviceFrom: f.serviceFrom || null,
     serviceTo: f.serviceTo || null,
     payment: f.payment,
+    // „Bezahlt am“ (#3625): nur bei privat bezahlt und nur, wenn es vom Belegdatum abweicht; sonst gilt das Belegdatum
+    paidAt: f.payment === "privat" && f.paidAt && f.paidAt !== f.documentDate ? f.paidAt : null,
     note: f.note,
     vorsteuerAnteil: parseVorsteuerAnteil(f.vorsteuerAnteil),
     // Nur an einer Gutschrift über die Bank sinnvoll; sonst schickt der Editor immer „nein“ (#786)

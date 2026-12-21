@@ -195,6 +195,25 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
     expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
   });
 
+  it("privat bezahlt mit „Bezahlt am“: Beleg am Belegdatum, die Zahlung an diesem Tag (#3625)", async () => {
+    await reset("SKR03");
+    const fall: Partial<Eingabe> = {
+      documentDate: "2026-12-28",
+      payment: "privat",
+      paidAt: "2027-01-04",
+      positions: [position("software", 100_000)],
+      amounts: [{ taxRate: 1900, net: 0, tax: 19_000 }],
+      statedGross: 119_000,
+    };
+    const id = await beleg(fall);
+    const ergebnis = await vorschau.buchungsvorschau(id, mitKontierung(eingabe(fall)));
+    const zeilen = flach(ergebnis);
+    expect(new Set(zeilen.filter((z) => z.art === "beleg").map((z) => z.datum))).toEqual(new Set(["2026-12-28"]));
+    expect(zeilen.filter((z) => z.art === "zahlung").map((z) => z.datum)).toEqual(["2027-01-04", "2027-01-04"]);
+    await documents.bookDocument(actor, id);
+    expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
+  });
+
   it("mit Kostenstellen rechnet sie in der Transaktion ohne Schreibrecht und mit den Codes im Buchungssatz", async () => {
     await reset("SKR03");
     await sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'A', 'Fahrzeug A', 'test')`;

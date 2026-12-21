@@ -344,3 +344,35 @@ describe("Vorsteuervorschau mit Betrieben (#484)", () => {
     expect(vorschau(["k-pv", "k-lehre"], arzt).html).toMatch(/Abziehbare Vorsteuer <strong class="amount">15,20\s€/);
   });
 });
+
+// „Bezahlt am“ (#3625): optional bei „Privat bezahlt“, vorbelegt mit dem Belegdatum, leer = Belegdatum; nie davor
+describe("„Bezahlt am“ bei privat bezahlt (#3625)", () => {
+  const felder = (payment: "bank" | "privat" | "kasse", documentDate: string, paidAt: string) =>
+    ({
+      ...{ supplierName: "Beispiel Cloud Ltd.", supplierUstId: "", supplierContactId: null, invoiceNumber: "A-1", note: "" },
+      ...{ documentDate, dueDate: "", serviceFrom: "", serviceTo: "" },
+      ...{ payment, paidAt, vorsteuerAnteil: "", erstattetBezahltes: false, reverseCharge: null, teilleistungen13b: false },
+      ...{ exchangeRate: "", exchangeRateGeladen: null, exchangeRateDate: "", assetMethod: "linear" },
+    }) as unknown as DocumentFields;
+  const zahlen = { parsed: [], foreign: false, gross: 11_900, currencyCode: "EUR", category: "software", rest: null } as unknown as DocumentFigures;
+  const zeilen = { positionen: [], steuerLautBeleg: {}, zusatzSaetze: [], verworfeneSaetze: [], vorsteuerAnteile: {}, gesamt: "" } as unknown as DocumentRows;
+  const fehler = (payment: "bank" | "privat" | "kasse", documentDate: string, paidAt: string) =>
+    documentFieldErrors(felder(payment, documentDate, paidAt), zeilen, zahlen).paidAt;
+
+  it("schickt einen abweichenden Tag mit; leer oder das Belegdatum bleibt ohne Angabe", () => {
+    expect(documentInput(felder("privat", "2026-12-28", "2027-01-04"), zeilen, zahlen).paidAt).toBe("2027-01-04");
+    expect(documentInput(felder("privat", "2026-12-28", ""), zeilen, zahlen).paidAt).toBeNull();
+    expect(documentInput(felder("privat", "2026-12-28", "2026-12-28"), zeilen, zahlen).paidAt).toBeNull();
+    // Bei anderer Zahlungsart geht kein „Bezahlt am“ mit, auch wenn es noch im Zustand steht
+    expect(documentInput(felder("bank", "2026-12-28", "2027-01-04"), zeilen, zahlen).paidAt).toBeNull();
+  });
+
+  it("hält vor dem Belegdatum an und verlangt ein Belegdatum", () => {
+    expect(fehler("privat", "2026-12-28", "2026-12-27")).toBe("„Bezahlt am“ darf nicht vor dem Belegdatum liegen.");
+    expect(fehler("privat", "", "2027-01-04")).toBe("Trag zuerst das Belegdatum ein.");
+    expect(fehler("privat", "2026-12-28", "")).toBeNull();
+    expect(fehler("privat", "2026-12-28", "2026-12-28")).toBeNull();
+    expect(fehler("privat", "2026-12-28", "2027-01-04")).toBeNull();
+    expect(fehler("bank", "2026-12-28", "2026-12-27")).toBeNull();
+  });
+});

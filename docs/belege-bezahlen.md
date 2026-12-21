@@ -28,6 +28,10 @@ Unter **Bezahlung** am Beleg wählst du, wie er bezahlt wurde:
 
 In der GbR fragt **Buchen** bei einem privat bezahlten Beleg und bei einem mit [Privatanteil](belege.md#privatanteil), welcher Gesellschafter ihn bezahlt hat bzw. den Anteil trägt. Einlage und Entnahme zählen dann bei ihm, in der [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr) und im [Kapitalkonto](gbr-kapitalkonten.md#kapitalkonten-und-privatkonten); ein Storno folgt ihm.
 
+Bei **Privat bezahlt (Privateinlage)** steht darunter das optionale Feld **Bezahlt am**, vorbelegt mit dem Belegdatum und nicht davor. Leer oder das Belegdatum bucht wie bisher. Ein abweichender Tag bucht den Beleg am Belegdatum gegen Verbindlichkeiten und die Zahlung „Verbindlichkeiten an Privateinlage“ an diesem Tag: In der EÜR zählt die Ausgabe im Jahr der Zahlung (§ 11 Abs. 2 Satz 1 EStG).
+
+Die Vorsteuer bleibt beim Belegdatum (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), Kz 66 ändert sich nicht. Das Feld gibt es nur bei dieser Zahlungsart; Pauschalen, Fahrten und Sacheinlagen haben keine Belegzahlung.
+
 Unter **Zahlungen** stehen an einem gebuchten, nicht stornierten Beleg, der über das Geschäftskonto oder bar bezahlt wird, seine Zahlungen mit Datum und Betrag, jede einzeln, auch Teilzahlungen und mehrere Umsätze zu einem Beleg:
 
 - „Bank“ für eine Zuordnung im [Bankabgleich](bank.md); der Link öffnet den Umsatz, auch wenn er ganz zugeordnet ist.
