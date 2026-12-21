@@ -520,4 +520,67 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     await iab.iabBetriebAendern(actor, id, ber);
     expect((await sql<{ betrieb_id: string }[]>`select betrieb_id from iab_abzuege where id = ${id}`)[0]!.betrieb_id).toBe(ber);
   }, 180_000);
+  /*
+   * sicherheit-pruefen 3-5: Die Übermittlung sperrt je Betrieb (abgabeSperre), die gemeinsame Abgabe hat einen eigenen Schlüssel, und der eindeutige
+   * Index trennt null vom Betrieb. Läuft die Übermittlung eines Betriebs noch (ERiC braucht Sekunden), wenn die Betriebe ausgeschaltet werden,
+   * sieht die gemeinsame Abgabe desselben Jahres keine Abgabe je Betrieb und wartet auf keine Sperre: Das Finanzamt bekäme für ein Jahr eine
+   * gemeinsame Anlage EÜR und eine je Betrieb. Vor dem Pull Request serialisierte eine Sperre je Formular und Jahr alle Abgaben.
+   */
+  async function waehrendBetriebSendet(gegenzug: () => Promise<unknown>) {
+    await reset();
+    const { setBetriebe } = await import("../kostenstellen/index.ts");
+    const { FakeElsterClient } = await import("@haben/elster");
+    const fake = new FakeElsterClient();
+    let weiter!: () => void;
+    const tor = new Promise<void>((resolve) => (weiter = resolve));
+    let imSenden!: () => void;
+    const sendet = new Promise<void>((resolve) => (imSenden = resolve));
+    const langsam = {
+      validate: (xml: string) => fake.validate(xml),
+      fetchPostfach: fake.fetchPostfach.bind(fake),
+      send: async (...args: Parameters<typeof fake.send>) => {
+        imSenden();
+        await tor;
+        return fake.send(...args);
+      },
+    };
+    const betrieb = annual.submitAnnual(actor, "euer", YEAR, langsam, { kind: "send", pin: "1234", herstellerId: "12345", today: TODAY, betriebId: ber });
+    await sendet;
+    // Derselbe Inhaber schaltet die Betriebe aus und gibt gemeinsam ab, solange ERiC für den Betrieb noch arbeitet
+    await setBetriebe(actor, false);
+    const zweite = gegenzug();
+    // Wartet die zweite Abgabe auf eine Sperre, geht es nach einer Sekunde weiter
+    await Promise.race([zweite.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 1_000))]);
+    weiter();
+    await Promise.allSettled([betrieb, zweite]);
+    return sql<{ betrieb_id: string | null; kind: string }[]>`select betrieb_id, kind from annual_submissions
+      where form = 'euer' and year = ${YEAR} and ok and kind in ('send', 'vermerk') order by created_at`;
+  }
+
+  it("sicherheit-pruefen 3-5: während ein Betrieb übermittelt, geht keine gemeinsame Anlage EÜR desselben Jahres raus", async () => {
+    const abgaben = await waehrendBetriebSendet(() => abgabe("send"));
+    expect(abgaben.map((a) => [a.betrieb_id === ber ? "Beratung" : a.betrieb_id, a.kind])).toEqual([["Beratung", "send"]]);
+  }, 120_000);
+
+  it("sicherheit-pruefen 3-5: während ein Betrieb übermittelt, lässt sich keine gemeinsame Anlage EÜR desselben Jahres vermerken", async () => {
+    const abgaben = await waehrendBetriebSendet(() => vermerken(undefined, "1234567890123"));
+    expect(abgaben.map((a) => [a.betrieb_id === ber ? "Beratung" : a.betrieb_id, a.kind])).toEqual([["Beratung", "send"]]);
+  }, 120_000);
+
+  // sicherheit-pruefen 3-5 (Gegenprobe, verworfen): Name des Betriebs als Art des Betriebs im ELSTER-XML und im Dateinamen des Protokolls
+  it("sicherheit-pruefen 3-5: Markup im Namen des Betriebs bleibt Text im XML, Pfad und Zeilenumbruch fallen aus dem Dateinamen", async () => {
+    await reset();
+    const { updateBetrieb } = await import("../kostenstellen/index.ts");
+    const boese = `PV</E6000017><x>&"'`;
+    await updateBetrieb(actor, pv, { name: boese, einkunftsart: "gewerbe" });
+    expect((await abgabe("send", pv)).ok).toBe(true);
+    const [z] = await zeilen();
+    expect(z!.request_xml).not.toContain("<x>");
+    expect(z!.request_xml).toContain("<E6000017>PV&lt;/E6000017&gt;&lt;x&gt;&amp;&quot;&apos;</E6000017>");
+    await updateBetrieb(actor, pv, { name: `../..\\a"\r\nSet-Cookie: b`, einkunftsart: "gewerbe" });
+    await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, protocol_pdf)
+      values ('euer', ${YEAR - 1}, ${pv}, 'send', true, 0, '', '{}', '<x/>', '<y/>', '<z/>', 'pdf')`;
+    const id = (await sql<{ id: string }[]>`select id from annual_submissions where year = ${YEAR - 1}`)[0]!.id;
+    expect((await annual.loadAnnualProtocol(id))?.filename).toBe(`EUER-${YEAR - 1}-a-Set-Cookie-b-Protokoll.pdf`);
+  }, 120_000);
 });
