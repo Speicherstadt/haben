@@ -195,6 +195,7 @@ test("sevDesk ohne API: Sicherung aus der Web-Oberfläche in allen Teilen hochla
     await page.getByLabel("E-Mail").fill(USER.email);
     await page.getByLabel("Passwort").fill(USER.password);
     await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+    await expect(page).not.toHaveURL(/\/login/);
   }
   await gehe(page, "/einstellungen/umzug?quelle=sevdesk&schritt=zugang");
   await page.getByRole("radio", { name: "Nein", exact: true }).check();
