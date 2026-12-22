@@ -254,4 +254,26 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
       angekuendigterAbschlag: true,
     });
   });
+
+  it("eine Zeitraum-Abrechnung ohne eigene Rechnungsnummer bleibt kein Beleg (#3767)", () => {
+    // Der Kein-Beleg-Pfad bleibt von der Ausnahme unberührt (docs/belege.md:294 grenzt sie auf die eigene
+    // Rechnungsnummer ein): Mit künftiger Forderung ist ein Schreiben ohne eigene Nummer kein Beleg, auch wenn es
+    // einen Zeitraum abrechnet — und ebenso mit der Vertragsnummer im Feld Rechnungsnummer.
+    const ohneNummer = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: true,
+      rechnungsnummer: "",
+      abrechnung: { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" },
+    });
+    expect(ohneNummer).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
+
+    const alsVertragsnummer = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: true,
+      rechnungsnummer: "731 908 244",
+      vertragsnummer: ["731 908 244"],
+      abrechnung: { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" },
+    });
+    expect(alsVertragsnummer).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
+  });
 });

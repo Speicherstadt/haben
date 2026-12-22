@@ -220,6 +220,18 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       },
       // Legacy-Antwort ohne das Feld `abrechnung`
       { extra: "legacy", extraction: { ...HINWEIS, abrechnung: null }, erwartet: true },
+      // Kein-Beleg-Pfad bleibt unberührt: ohne eigene Rechnungsnummer (oder mit Vertragsnummer als Rechnungsnummer)
+      // ist das Schreiben kein Beleg und bleibt In Vorlage, auch wenn es einen Zeitraum abrechnet
+      {
+        extra: "abrechnung-ohne-rechnungsnummer",
+        extraction: { ...HINWEIS, rechnungsnummer: "", kuenftigeForderung: true, abrechnung },
+        erwartet: true,
+      },
+      {
+        extra: "abrechnung-vertragsnummer",
+        extraction: { ...HINWEIS, rechnungsnummer: "V-7", vertragsnummer: ["V-7"], kuenftigeForderung: true, abrechnung },
+        erwartet: true,
+      },
     ];
     for (const fall of faelle) {
       const sha = `zeitraum-${fall.extra}`;
