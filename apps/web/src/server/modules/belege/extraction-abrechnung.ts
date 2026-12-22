@@ -143,18 +143,29 @@ export function saetzeGegenlaeufig(kosten: readonly Betragszeile[]): boolean {
   return gemischteVorzeichen(betraegeJeSatz(kosten).map((a) => a.net));
 }
 
+/** Was von den Kosten zu buchen ist und was schon gezahlt war */
+type Differenz = Pick<AbrechnungMerker, "betrag" | "zahlungen">;
+
+/**
+ * Bis hierher gilt ein Rest ohne Vorauszahlung als Rundung des Belegs: Rundet er die Steuer je Zeile und hat die Auslesung
+ * keine Zeilen gelesen, kennt Haben ihre Zahl nicht; hundert Zeilen zu einem halben Cent sind 50 Cent. Ein größerer Rest ist
+ * eher eine fehlende Kostenposition, und deren Betrag ist keine Steuer.
+ */
+const RUNDUNG_OHNE_ZAHLUNG: Cents = 50;
+
 /**
  * Ergeben die Kosten schon die Differenz (keine Vorauszahlung, oder die Zeilen sind der Saldo je Satz), gibt es nichts zu
  * teilen: Jeder Satz behält sein Netto mit der Steuer darauf, auch einer im Minus. Weil Haben die Steuer je Position und je
- * Satz rundet, gilt das bis zu einem halben Cent für jede davon; den Rest trägt wie bei `distribute` der größte Anteil,
- * hier unter den Sätzen mit Steuer. `null` heißt: Es bleibt mehr als eine Rundung.
+ * Satz rundet, gilt das bis zu einem halben Cent für jede davon, ohne Vorauszahlung bis `RUNDUNG_OHNE_ZAHLUNG`; den Rest
+ * trägt wie bei `distribute` der größte Anteil, hier unter den Sätzen mit Steuer. `null` heißt: Es bleibt mehr als eine Rundung.
  */
-export function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betragszeile[] | null {
+export function ohneTeilung(kosten: readonly Betragszeile[], { betrag: gross, zahlungen }: Differenz): Betragszeile[] | null {
   const jeSatz = betraegeJeSatz(kosten).map(({ taxRate, net }) => ({ taxRate, net, tax: taxOf(net, taxRate) }));
   const summe = bruttosumme(jeSatz);
   const richtung = Math.sign(summe) === Math.sign(gross) ? 1 : -1;
   const rest = gross - richtung * summe;
-  if (Math.abs(rest) > Math.ceil((kosten.length + jeSatz.length) / 2)) return null;
+  const grenze = Math.ceil((kosten.length + jeSatz.length) / 2);
+  if (Math.abs(rest) > (zahlungen.some((z) => z !== 0) ? grenze : Math.max(grenze, RUNDUNG_OHNE_ZAHLUNG))) return null;
   const mitSteuer = jeSatz.filter((a) => a.tax !== 0);
   const groesstes = Math.max(...mitSteuer.map((a) => Math.abs(a.net)));
   const traeger = mitSteuer.find((a) => Math.abs(a.net) === groesstes);
@@ -176,7 +187,8 @@ export function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betr
  * oder die Kosten eines Satzes im Minus und die eines anderen im Plus sind, bleibt die Auslesung stehen, statt eine
  * Aufteilung zu raten.
  */
-function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Cents): Aufteilung | null {
+function alsBetraege(amounts: readonly Betragszeile[], differenz: Differenz, aufwand: Cents): Aufteilung | null {
+  const gross = differenz.betrag;
   const [zeile, ...rest] = amounts;
   if (!zeile) return null;
   // Nullzeilen tragen kein Gewicht: ohne Anteil hat die Differenz keinen Verteilschlüssel, und `distribute` liefert lauter
@@ -204,7 +216,7 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     };
   }
   if (Math.abs(summe) !== Math.abs(aufwand)) return null;
-  const ungeteilt = ohneTeilung(amounts, gross);
+  const ungeteilt = ohneTeilung(amounts, differenz);
   if (ungeteilt) return { amounts: ungeteilt, ausKosten: false };
   if (saetzeGegenlaeufig(amounts)) return null;
   // Erst je Steuersatz mit Vorzeichen zusammenzählen, dann verteilen und die Steuer einmal je Satz rechnen: Eine
@@ -332,7 +344,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
   // „Gutschrift oder Rechnungskorrektur zu unseren Gunsten“, und genau das ist ein Guthaben — mit dem Haken würde daraus
   // still ein Beleg (#3005).
   const gross = storno ? -differenz : differenz;
-  const aufteilung = alsBetraege(gelesen.amounts, gross, aufwand);
+  const aufteilung = alsBetraege(gelesen.amounts, { betrag: gross, zahlungen }, aufwand);
   if (aufteilung === null) {
     // Sind die Betragszeilen die Kosten, dürfen sie nicht als Betrag stehen bleiben: Der Beleg bucht sonst die
     // Vorauszahlungen ein zweites Mal. Er trägt dann nur die Differenz als Gesamt, und Buchen hält an, bis die Beträge je
@@ -377,6 +389,6 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
 export function abrechnungBetraege(kosten: readonly Betragszeile[], merker: AbrechnungMerker): Betragszeile[] | null {
   const aufwand = Math.abs(bruttosumme(kosten));
   // Ohne Kostenzeile gibt es keinen Verteilschlüssel; `abrechnungAmounts` nimmt dann die Differenz aus den Betragszeilen
-  const aufteilung = alsBetraege(kosten, merker.betrag, aufwand === 0 ? merker.aufwand : aufwand);
+  const aufteilung = alsBetraege(kosten, merker, aufwand === 0 ? merker.aufwand : aufwand);
   return aufteilung?.amounts ?? null;
 }

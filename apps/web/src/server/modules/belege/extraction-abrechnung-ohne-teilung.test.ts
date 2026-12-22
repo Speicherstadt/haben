@@ -67,6 +67,32 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
     ]);
   });
 
+  it("rundet der Beleg je Zeile und sind keine Zeilen gelesen, bleibt der Rest bis 50 Cent in der Steuer", () => {
+    // 100,00 € zu 19 % und 100,00 € zu 7 % ergeben 226,00 €. Hundert Zeilen, je bis zu einem halben Cent gerundet: höchstens 50 Cent
+    const positionen: Kosten = [
+      [1900, 10_000],
+      [700, 10_000],
+    ];
+    const mitRest = (rest: number) => [
+      [1900, 10_000, 1_900 + rest],
+      [700, 10_000, 700],
+    ];
+    expect(teilen(positionen, ohneZahlung(22_603))).toEqual(mitRest(3));
+    expect(teilen(positionen, { ...ohneZahlung(22_603), zahlungen: [0] })).toEqual(mitRest(3));
+    expect(teilen(positionen, ohneZahlung(22_650))).toEqual(mitRest(50));
+    expect(teilen(positionen, ohneZahlung(22_550))).toEqual(mitRest(-50));
+    // Darüber fehlt eine Kostenposition: Ihr Betrag ist keine Steuer, 226,51 € fallen nach 100 : 100 (113,25 € und 113,26 €)
+    expect(teilen(positionen, ohneZahlung(22_651))).toEqual([
+      [1900, 9_517, 1_808],
+      [700, 10_585, 741],
+    ]);
+    // Sind 3 Cent gezahlt, sind sie keine Rundung: 225,97 € nach 100 : 100
+    expect(teilen(positionen, { ...ohneZahlung(22_600), zahlungen: [3], saldo: 22_597, betrag: 22_597 })).toEqual([
+      [1900, 9_494, 1_804],
+      [700, 10_560, 739],
+    ]);
+  });
+
   it("den Rundungscent trägt der größte Satz mit Steuer, nie einer zu 0 %", () => {
     // 19 %: 100,00 € + 19,00 €, 0 %: −500,00 €; der Beleg nennt 381,01 € Guthaben statt 381,00 €
     const positionen: Kosten = [

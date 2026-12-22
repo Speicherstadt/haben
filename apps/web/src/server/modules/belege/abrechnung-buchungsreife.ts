@@ -56,7 +56,7 @@ export function abrechnungAufteilungIssue(
 ): { text: string; feld?: "amounts" } | null {
   if (!merker || reverseCharge) return null;
   const gemischt = gemischteVorzeichen(positionen.map((p) => p.net));
-  const ungeteilt = ohneTeilung(positionen, merker.betrag) !== null;
+  const ungeteilt = ohneTeilung(positionen, merker) !== null;
   if (!gemischt && !ungeteilt) return null;
   const soll = abrechnungBetraege(positionen, merker);
   if (soll === null) return gemischt ? { text: abrechnungNichtTeilbar(positionen).replace(/\.$/, "") } : null;
