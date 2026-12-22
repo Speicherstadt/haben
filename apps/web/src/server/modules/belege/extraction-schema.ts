@@ -263,6 +263,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push(`Gesamtbetrag mit mehr als zwei Nachkommastellen, auf ${betrag(grossBetrag.cents)} gerundet`);
   }
   const sum = amounts.reduce((total, a) => total + a.net + a.tax, 0);
+  // In welche Richtung der Beleg läuft, sagen alle gelesenen Zeilen, auch die ohne Satz (#2805): Neben 119,00 € ohne Satz
+  // kippte eine Gutschrift über 20,00 € sonst das Gesamt ins Minus. Bei einer Abrechnung gilt der Rechenweg
+  const summeAllerZeilen = abrechnung ? sum : (gelesen.gesamt ?? sum);
   // Steht die Differenz einer Abrechnung fest, aber nicht ihre Beträge je Satz, sagt das schon der Hinweis von oben
   const merker = abrechnung?.merker ?? null;
   const betraegeOffen = abrechnung !== null && merker === null;
@@ -273,7 +276,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // auch wenn der Beleg den Gesamtbetrag positiv druckt; wer die Zeilen dann mit Plus liefert, kehrt die Buchung um und
   // bekäme sonst still eine Vorsteuer mit falschem Vorzeichen. Bei einer Abrechnung entscheidet der Rechenweg (#3005):
   // ein Guthaben bucht negativ, obwohl der Beleg selbst keine Gutschrift ist.
-  if (sum !== 0 && Math.sign(sum) !== richtung) {
+  if (summeAllerZeilen !== 0 && Math.sign(summeAllerZeilen) !== richtung) {
     warnings.push("Die Beträge laufen gegen die Richtung des Belegs");
   }
   // Antwortet das Modell ohne Vorzeichen, gilt der Belegkopf für die betroffenen Zeilen (Regeln in `rueckfallHinweis`)
@@ -319,7 +322,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     : null;
   // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der
   // Abrechnung, nicht das Kennzeichen „Gutschrift zu unseren Gunsten“ (#3062). Ohne Abrechnung bleibt es beim Belegkopf.
-  const kopfRichtung = sum === 0 ? (abrechnungsRichtung(extraction.abrechnung) ?? belegSign) : Math.sign(sum);
+  const kopfRichtung = summeAllerZeilen === 0 ? (abrechnungsRichtung(extraction.abrechnung) ?? belegSign) : Math.sign(summeAllerZeilen);
   // Längen wie im Beleg-Formular (documentInputSchema)
   return {
     supplierName: extraction.lieferant?.trim().slice(0, 200) ?? "",
