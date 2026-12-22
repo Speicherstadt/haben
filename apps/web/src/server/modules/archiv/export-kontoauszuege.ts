@@ -9,7 +9,8 @@ import { yearEnd, yearStart } from "./jahr.ts";
 /*
  * Kontoauszüge im Jahresarchiv (#2546): jeder Auszug, dessen Zeitraum das Jahr berührt, auch Entwürfe und stornierte,
  * mit seiner Datei unter `bank/kontoauszuege/<Auszug-ID>/`. `bank/kontoauszug-umsaetze.csv` verbindet ihn über die
- * Umsatz-ID mit `bank/<IBAN>/umsaetze.csv`. Konten außerhalb der Firma (#462) fehlen.
+ * Umsatz-ID mit `bank/<IBAN>/umsaetze.csv`
+ * (im Archiv des Jahres, in dem der Umsatz gebucht ist). Konten außerhalb der Firma (#462) fehlen.
  */
 
 const AUSZUG_HEADER = ["Konto", "Auszugsnummer", "Von", "Bis", "Anfangssaldo", "Endsaldo", "Festgeschrieben", "Storniert", "Datei", "Auszug-ID"];

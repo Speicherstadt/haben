@@ -95,7 +95,8 @@ bank/kontoauszuege.csv   Nur wenn vorhanden: als Datei hochgeladene Kontoauszüg
                          den Pfad unter bank/.
 bank/kontoauszug-umsaetze.csv
                          Die Umsätze jedes Kontoauszugs; die Umsatz-ID steht in
-                         bank/<IBAN>/umsaetze.csv.
+                         bank/<IBAN>/umsaetze.csv im Archiv des Jahres, in dem der
+                         Umsatz gebucht ist.
 bank/quellen.csv         Nur wenn vorhanden: Herkunft der abgerufenen Umsätze: je
                          Ereignis (Bankabruf, Etsy, PayPal, REST-Import) die Quelle
                          mit Stichtag, der Abruf, der Umsatz, den Haben angelegt oder
