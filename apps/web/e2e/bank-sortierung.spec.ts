@@ -183,6 +183,29 @@ test("Bis die Details des gewählten Umsatzes da sind, bucht im Panel nichts den
   await expect(panel.getByRole("button", { name: "Zuordnen", exact: true })).toBeEnabled();
 });
 
+test("Kommt die Liste mit den Details des vorigen Umsatzes an, ist „Zuordnen“ gesperrt, bis die eigenen neu da sind", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const voriger = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  const gewaehlter = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
+  const zuordnen = page.getByRole("complementary", { name: "Zuordnung" }).getByRole("button", { name: "Zuordnen", exact: true });
+  const liste = await serverAnhalten(page, listenabruf);
+  const details = await serverAnhalten(page, detailabruf);
+  await umsatzWaehlen(voriger);
+  // Ein zweiter Klick auf denselben Umsatz lädt die Liste neu; ihre Antwort bringt dessen Details mit
+  liste.anhalten();
+  await voriger.click();
+  await liste.wartet();
+  await umsatzWaehlen(gewaehlter);
+  await expect(zuordnen).toBeEnabled();
+  details.anhalten();
+  await liste.freigeben();
+  await details.wartet();
+  await expect(gewaehlter).toContainClass("selected");
+  await expect(zuordnen).toBeDisabled();
+  await details.freigeben();
+  await expect(zuordnen).toBeEnabled();
+});
+
 for (const bewegung of ["no-preference", "reduce"] as const) {
   test(`Beim Wechsel des Umsatzes verblassen die Knöpfe nicht sofort (prefers-reduced-motion: ${bewegung})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: bewegung });
