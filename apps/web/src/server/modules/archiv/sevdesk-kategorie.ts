@@ -174,7 +174,7 @@ export function sevdeskExpenseCategory(
 }
 
 /**
- * Beleg, dessen Positionen alle auf dem Konto der nicht abziehbaren Bewirtung stehen (SKR03 4654, SKR04 6644). Neben der
+ * Beleg, dessen Positionen mit Betrag alle auf dem Konto der nicht abziehbaren Bewirtung stehen (SKR03 4654, SKR04 6644). Neben der
  * abziehbaren Bewirtung (4650 / 6640) ist das Konto nur die Aufteilung 70 zu 30, die Haben aus der ganzen Bewirtung selbst rechnet.
  * „unklar“, wenn sevDesk zu einem der Konten beide Nummern genannt hat; null = nicht betroffen.
  */
@@ -182,8 +182,9 @@ export type NonDeductible = "ganz" | "unklar" | null;
 
 function nonDeductible(categories: LegacyCategoryRow[], raw: unknown, known: SevdeskAccountCategories): NonDeductible {
   const accounts = accountsOfCategories(categories, sevdeskPositionAccountsOf(raw));
-  if (!accounts?.length) return null;
-  const flags = accounts.map((account) => {
+  const withAmount = accounts?.filter((_, i) => categories[i]!.net !== 0 || categories[i]!.tax !== 0);
+  if (!withAmount?.length) return null;
+  const flags = withAmount.map((account) => {
     const category = account ? resolve(account, known, sevAccountCategory) : null;
     return category?.art === "ausgabe" ? category.nichtAbziehbar : undefined;
   });

@@ -223,6 +223,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-16")?.blocker).toMatch(grund);
   });
 
+  it("eine Position ohne Betrag hebt die Sperre nicht auf", async () => {
+    await setup("1");
+    await voucher({ number: "E-19", account: "bewirtungNicht", net: 10_000, second: { account: "bewirtung", net: 0 }, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-19")?.blocker).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+  });
+
   it("umnummeriertes Konto: zeigt die Bewirtung als unklar, neben klar abziehbarer bleibt der Beleg übernehmbar", async () => {
     await setup("1");
     const frueher = { id: "bewirtungNicht", objectName: "AccountingType", name: "Eigenes Konto", skr03: "4650", skr04: null };
