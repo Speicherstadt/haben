@@ -2,6 +2,7 @@
    hinter dem Innenabstand der Zeile (12px), der Datumsspalte und dem Spaltenabstand (12px) */
 .dublette-merkmal { --datum: 96px; grid-column: -2 / -1; grid-row: 2; justify-self: start; margin: 0 12px 8px calc(var(--datum) + 24px); padding: 4px 0; }
 .dublette-merkmal .status-text { text-decoration: underline; }
+.dublette-merkmal:hover .status-text { text-decoration-thickness: 2px; }
 /* Mit Kästchen davor hat die Zeile 4px weniger Innenabstand */
 .card:has(.doc-check) .dublette-merkmal { margin-left: calc(var(--datum) + 20px); }
 /* Das Vorschaubild reicht über beide Zeilen, sonst hielte seine Höhe das Merkmal auf Abstand */
