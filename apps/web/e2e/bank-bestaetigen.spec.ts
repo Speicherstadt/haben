@@ -391,7 +391,7 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
     await expect(panel.getByText(nummer)).toBeVisible();
     // Die Gebühr steht jetzt als eigene, offene Zeile da
     await gehe(page, `/bank?filter=offen&konto=${kontoId}`);
-    await expect(page.locator(".tx-wrap")).toHaveCount(1);
-    await expect(page.locator(".tx-wrap")).toContainText("15,00");
+    await expect(page.locator(".tx-row")).toHaveCount(1);
+    await expect(page.locator(".tx-row")).toContainText(/Gebühr.*15,00/);
   });
 });
