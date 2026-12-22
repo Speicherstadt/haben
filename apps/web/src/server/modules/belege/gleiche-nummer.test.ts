@@ -230,8 +230,8 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     await beleg({ contactId: kontakt, nummer: "A-1" });
     // USt-IdNr. und Name so, wie eine E-Rechnung sie mitbringen kann: mit Leerzeichen und Zeilenumbruch
     await beleg({ lieferant: "Muster GmbH", ustId: "DE123456789", nummer: "B-1" });
-    const ungeputzt = await beleg({ lieferant: "Ganz anders", nummer: "B-1" });
-    await sql`update documents set supplier_ust_id = 'de 123 456 789', supplier_name = ${"Muster GmbH\n"} where id = ${ungeputzt.id}`;
+    const mitLeerraum = await beleg({ lieferant: "Ganz anders", nummer: "B-1" });
+    await sql`update documents set supplier_ust_id = 'de 123 456 789', supplier_name = ${"Muster GmbH\n"} where id = ${mitLeerraum.id}`;
     // Rechnung mit zwei Gutschriften, drei gleiche mit verschiedenem Datum, ohne Nummer, anderer Lieferant, Neuerfassung nach Storno
     await beleg({ nummer: "F-1", buchen: true });
     await beleg({ nummer: "F-1", netto: -2_000 });
@@ -280,7 +280,7 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     expect(await ids(ohneBetrag)).toEqual([gutschrift.id, rechnung.id]);
   }, 30_000);
 
-  it("Belegliste: USt-IdNr. und Name gelten je für sich auch ungeputzt gespeichert, wie auf der Belegseite (#1599)", async () => {
+  it("Belegliste: USt-IdNr. und Name gelten je für sich auch mit Leerzeichen und Zeilenumbruch gespeichert, wie auf der Belegseite (#1599)", async () => {
     const perUstId = await beleg({ lieferant: "Muster GmbH", ustId: "DE123456789", nummer: "L-1" });
     const ustIdMitLeerzeichen = await beleg({ lieferant: "Ganz anders", nummer: "L-1" });
     await sql`update documents set supplier_ust_id = 'de 123 456 789' where id = ${ustIdMitLeerzeichen.id}`;
@@ -428,7 +428,7 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
   );
 
   it("Belegliste: tausend kleine Belege verschiedener Lieferanten mit derselben Nummer legen sie nicht lahm (#1599)", async () => {
-    // Bis zur Grenze gefüllte Felder: Je Paar statt je Beleg geputzt, wüchse der Aufwand mit dem Quadrat der Belege
+    // Bis zur Grenze gefüllte Felder: Die Vergleichswerte je Paar statt je Beleg gebildet, wüchse der Aufwand mit dem Quadrat der Belege
     await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, supplier_ust_id, invoice_number, document_date, gross)
       select 'viele-' || g, 'rechnung.xml', 'application/xml', 1000, 'A' || repeat(' ', 190) || g, 'DE' || repeat(' ', 190) || g, 'RE-1', '2026-09-15', 11900
         from generate_series(1, 1000) g`;
