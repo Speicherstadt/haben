@@ -622,6 +622,19 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
   }, 180_000);
 
+  // Runde 2 (3-5, Gegenprobe): betriebeDesJahres zählt einen Betrieb mit Abgabe für das Jahr auch ohne Werte (etwa nachdem seine Buchungen
+  // einem anderen Betrieb zugeordnet wurden). Ohne diese Regel verschwände er samt Abgabe aus der Auswahl; kein Test hielt sie fest.
+  it("Runde 2 3-5: ein Betrieb mit Abgabe bleibt in der Übersicht des Jahres, auch ohne Werte", async () => {
+    await reset();
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2024-03-01T10:00:00Z') returning id`;
+    await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, transfer_ticket)
+      values ('euer', ${YEAR}, ${lehre!.id}, 'vermerk', true, 0, '', '{}', '', '', '', 'et1234567890')`;
+    const lehrtaetigkeit = (await annual.annualOverview(YEAR, TODAY)).euer.betriebe!.find((b) => b.betrieb.id === lehre!.id);
+    expect(lehrtaetigkeit, "Lehrtätigkeit in der Auswahl").toBeDefined();
+    expect(lehrtaetigkeit!.submitted).not.toBeNull();
+  }, 120_000);
+
   // Runde 2 (3-5): Seit tdd-review 3-5, Finding 1 zählt das Anlagedatum nicht mehr. Die Meldung von abgabeBetrieb begründet aber weiter mit
   // „erst später angelegt“, auch für einen Betrieb, der lange vor dem Jahr angelegt ist und nur im Jahr keine Werte hat.
   it("Runde 2 3-5: ein vor dem Jahr angelegter Betrieb ohne Werte bekommt keine Begründung „erst später angelegt“", async () => {
