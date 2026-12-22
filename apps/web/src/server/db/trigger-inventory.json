@@ -995,6 +995,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.contact_tags",
+      "name": "contact_tags_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_tags_audit AFTER INSERT OR DELETE OR UPDATE ON public.contact_tags FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.contact_tags",
+      "name": "contact_tags_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_tags_no_truncate BEFORE TRUNCATE ON public.contact_tags FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.contact_versions",
       "name": "contact_versions_append_only",
       "enabled": "O",
@@ -4065,6 +4079,20 @@
       "name": "sv_portal_filings_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER sv_portal_filings_no_truncate BEFORE TRUNCATE ON public.sv_portal_filings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.tags",
+      "name": "tags_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER tags_audit AFTER INSERT OR DELETE OR UPDATE ON public.tags FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.tags",
+      "name": "tags_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER tags_no_truncate BEFORE TRUNCATE ON public.tags FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {

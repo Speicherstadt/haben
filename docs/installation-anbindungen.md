@@ -226,7 +226,7 @@ Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitu
 Konten bei Vivid Business holt Haben über die [API von Vivid](https://api.prime.vivid.money/sme-integration/docs/). Ohne API-Schlüssel bindest du Vivid wie jede andere Bank über Enable Banking an.
 
 1. Lege in Vivid Business unter **API › Add API token** einen Schlüssel mit den Rechten `accounts:read` und `transactions:read` an.
-2. Öffne in Haben **Einstellungen › Bank › Banken › Vivid Business**. Füge den Schlüssel ein, wähle bei Bedarf **Umsätze abrufen ab** und klicke **Verbinden**.
+2. Öffne in Haben **Einstellungen › Bank › Konten hinzufügen › Bank hinzufügen**, wähle **Vivid Business** und klicke **Weiter**. Füge den Schlüssel ein, wähle bei Bedarf **Umsätze abrufen ab** und klicke **Verbinden**.
 
 Haben prüft den Schlüssel, speichert ihn verschlüsselt, ordnet die Konten in Euro über die IBAN zu und ruft danach einmal täglich ab. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder FinTS, holt es ab jetzt Vivid. Der Server braucht HTTPS-Zugriff auf `api.prime.vivid.money`.
 

@@ -1,6 +1,6 @@
 /*
  * Belege: Hochladen, Auslesen (Extraktion), Buchen, Stornieren, Eingang per E-Mail (IMAP) und Dauerbelege; externe Referenz für Belege aus der
- * REST-API.
+ * REST-API, Ändern und Buchen mit Versionsprüfung für die REST-API (beleg-aendern.ts, beleg-freigabe.ts).
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
@@ -146,3 +146,6 @@ export {
 } from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";
 export { belegBezahltMelden } from "./webhook-bezahlt.ts";
+export { belegMitVersionAendern } from "./beleg-aendern.ts";
+export { belegBuchungsvorschau, belegMitVersionBuchen } from "./beleg-freigabe.ts";
+export { belegVersion, type FreigabeAblehnung } from "./beleg-version.ts";

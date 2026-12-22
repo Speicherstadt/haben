@@ -114,10 +114,14 @@ export function testmerkerMismatch(xml: string, test: boolean): string | undefin
   return test ? "Testübermittlung angefordert, aber das XML trägt keinen Testmerker." : "Echte Übermittlung angefordert, aber das XML trägt einen Testmerker.";
 }
 
-/** Maskiert für Text und Attribute; in XML 1.0 unzulässige Steuerzeichen fallen weg (sonst Parserfehler in ERiC) */
+/**
+ * Text und Attribute im Zeichensatz von ELSTER, maskiert; in XML 1.0 unzulässige Steuerzeichen fallen weg (sonst
+ * Parserfehler in ERiC). Jeder Text aller Datenarten läuft hier durch; wer kürzt, ersetzt vorher selbst mit
+ * zeichenErsetzen(text, max).
+ */
 export function escapeXml(value: string): string {
   return (
-    value
+    zeichenErsetzen(value)
       // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
       .replace(/&/g, "&amp;")
@@ -187,8 +191,7 @@ export function elsterXml(kopf: TransferKopf, bloecke: Nutzdatenblock[]): string
     ...(kopf.testmerker ? [element("Testmerker", kopf.testmerker)] : []),
     ...(kopf.ziel !== undefined ? [`<Empfaenger id="L">${element("Ziel", kopf.ziel)}</Empfaenger>`] : []),
     element("HerstellerID", kopf.herstellerId),
-    // Der TransferHeader erlaubt nur den Zeichensatz der Datenarten (th000011_extern.xsd); ein „·“ im Firmennamen machte das XML ungültig
-    element("DatenLieferant", zeichenErsetzen(kopf.datenlieferant)),
+    element("DatenLieferant", kopf.datenlieferant),
     `<Datei>`,
     element("Verschluesselung", "CMSEncryptedData"),
     element("Kompression", "GZIP"),
@@ -299,18 +302,16 @@ export function ustvaKennzahlen(figures: UstvaXmlInput["figures"]): UstvaKennzah
 }
 
 /**
- * Datenlieferant der Anmeldungen (UStVA, LStA), nur Absenderangabe. Längen laut Schema (Name 45, Strasse 30, Ort 30),
- * gekürzt erst nach dem Ersetzen der typografischen Zeichen; der Zeichensatz ist Standard_E_V2 wie im TransferHeader
- * (UStVA-2026.xsd, LStA-2026.xsd).
+ * Datenlieferant der Anmeldungen (UStVA, LStA), nur Absenderangabe. Längen laut Schema (Name 45, Strasse 30, Ort 30;
+ * UStVA-2026.xsd, LStA-2026.xsd).
  */
 export function datenlieferantXml(dl: Datenlieferant): string[] {
-  const text = (value: string, max?: number) => zeichenErsetzen(value).slice(0, max);
   return [
     `<DatenLieferant>`,
-    element("Name", text(dl.name, 45)),
-    element("Strasse", text(dl.strasse, 30)),
-    element("PLZ", text(dl.plz)),
-    element("Ort", text(dl.ort, 30)),
+    element("Name", zeichenErsetzen(dl.name, 45)),
+    element("Strasse", zeichenErsetzen(dl.strasse, 30)),
+    element("PLZ", dl.plz),
+    element("Ort", zeichenErsetzen(dl.ort, 30)),
     `</DatenLieferant>`,
   ];
 }

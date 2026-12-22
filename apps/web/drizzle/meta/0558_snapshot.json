@@ -1,5 +1,5 @@
 {
-  "id": "428f7221-3ad0-4950-b2c8-0cb1fa2f4a85",
+  "id": "1c033a3d-ec4e-48a8-9306-0c6953e4f5f3",
   "prevId": "c4f88d6f-aa42-4b1e-9370-e8c7b18ddee4",
   "version": "7",
   "dialect": "postgresql",
@@ -3161,7 +3161,7 @@
       "checkConstraints": {
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
-          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" <> 'privat'"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -24177,18 +24177,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "start_minute": {
-          "name": "start_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "end_minute": {
-          "name": "end_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "project": {
           "name": "project",
           "type": "text",
@@ -24363,14 +24351,6 @@
         "service_entries_billable_minutes": {
           "name": "service_entries_billable_minutes",
           "value": "\"service_entries\".\"billable_minutes\" is null or \"service_entries\".\"billable_minutes\" between 1 and 1440"
-        },
-        "service_entries_times_pair": {
-          "name": "service_entries_times_pair",
-          "value": "(\"service_entries\".\"start_minute\" is null) = (\"service_entries\".\"end_minute\" is null)"
-        },
-        "service_entries_times_range": {
-          "name": "service_entries_times_range",
-          "value": "\"service_entries\".\"start_minute\" is null or (\"service_entries\".\"start_minute\" >= 0 and \"service_entries\".\"end_minute\" <= 1439 and \"service_entries\".\"end_minute\" - \"service_entries\".\"start_minute\" = \"service_entries\".\"minutes\")"
         },
         "service_entries_rate": {
           "name": "service_entries_rate",

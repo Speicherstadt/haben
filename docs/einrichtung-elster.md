@@ -83,7 +83,7 @@ Haben lädt vorgeschlagen ERiC 45.2.6.0, die neueste für Echtfälle freigegeben
 | E-Bilanz ohne rechtsformfremde Angaben | jede; ERiC prüft das ab 43.5 |
 | Postfach | 43.4 |
 
-Sonderzeichen im Firmennamen wie Gedankenstriche wandelt Haben für ELSTER um ([Finanzamt › Verlauf](finanzamt.md#verlauf)).
+Gedankenstriche, typografische Anführungszeichen und ähnliche Zeichen in Namen, Anschrift und Bezeichnungen wandelt Haben für ELSTER um. Andere Zeichen, die ELSTER nicht kennt, etwa „ł“ oder ein Emoji, lehnt ERiC beim Prüfen ab; bei Nachrichten und Anträgen meldet Haben sie schon vorher ([Finanzamt › Verlauf](finanzamt.md#verlauf)).
 
 Beim nächsten Mindestversionswechsel sperrt ELSTER die Versionen 43 und 44 für den Versand (ERiC-Entwicklerhandbuch, Kap. 2.3); deshalb schlägt Haben 45.2 vor.
 

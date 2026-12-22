@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkXml } from "./fake-client.ts";
 import { buildNachrichtXml, splitStrasse } from "./nachricht.ts";
+import { buildVorauszahlungXml } from "./vorauszahlung.ts";
 import { datenartVersionFromXml, hasTestmerker } from "./xml.ts";
 
 const input = {
@@ -52,6 +53,15 @@ describe("Sonstige Nachricht", () => {
     expect(tag(xml, "Betreff")).toBe("Antrag &quot;Vorauszahlungen&quot;");
     expect(tag(xml, "Text")).toBe("Gewinn 01.01.2026-27.11.2026 ... rund 5.000 €");
     expect(() => buildNachrichtXml({ ...input, text: "Smiley 🙂" })).toThrow(/„🙂“/);
+  });
+
+  // Jahresdokumentationen SonstigeNachrichten 22 und AnpassungVorauszahlung 22, Blatt „Formale Fehler“, nachfolgendesBlank
+  it("lässt nach dem Kürzen des Namens auf 72 Zeichen kein Leerzeichen am Ende stehen", () => {
+    const absender = { ...input.absender, name: "Ingenieurgesellschaft für Softwareentwicklung und Systemberatung Muster GmbH" };
+    const gekuerzt = "Ingenieurgesellschaft für Softwareentwicklung und Systemberatung Muster";
+    expect.soft(tag(buildNachrichtXml({ ...input, absender }), "Name")).toBe(gekuerzt);
+    const antrag = buildVorauszahlungXml({ ...input, absender, quartal: "Q4", jahr: 2026, begruendung: input.text, heute: "2026-11-27" });
+    expect.soft(tag(antrag, "Name")).toBe(gekuerzt);
   });
 
   it("prüft Betreff, Text und Hausnummer", () => {

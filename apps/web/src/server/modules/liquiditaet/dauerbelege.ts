@@ -25,24 +25,24 @@ import type { Kontext } from "./kontext.ts";
 /**
  * Die Vorsteuer, die die Buchung des Belegs abziehen wird. Ein Beleg aus dem Lauf hat keinen eigenen Anteil, es gilt
  * `anteil` aus den Firmendaten (abziehbarerAnteil) am Termin.
- * - Zollbescheid: der ganze Betrag ist Vorsteuer (Kz 62), buchbar nur mit vollem Abzug und ohne Privatanteil
- *   (einfuhrumsatzsteuerPosting); einen Steuerausweis hat ein Bescheid nicht.
+ * - Einfuhrumsatzsteuer (Bescheid des Zolls, auch als Position neben Zoll oder Gebühr, #3648): der ganze Betrag der Position
+ *   ist Vorsteuer (Kz 62), buchbar nur mit vollem Abzug und ohne Privatanteil (einfuhrumsatzsteuerPosting); einen
+ *   Steuerausweis hat sie nicht.
  * - Sonst nur mit ausgewiesener Steuer (§ 15 Abs. 1 Satz 1 Nr. 1 UStG) oder aus einer Kleinbetragsrechnung: die Steuer
- *   der betrieblichen Positionen (ohne Entnahmen), davon der abziehbare Anteil.
+ *   der übrigen betrieblichen Positionen (ohne Entnahmen), davon der abziehbare Anteil.
  */
 function erwarteteVorsteuer(vorlage: { amounts: DauerbelegBetrag[]; taxShown: boolean; kleinbetrag: boolean }, anteil: BasisPoints): Cents {
   // Die betriebliche Steuer steht in den Positionen der Vorlage, der Privatanteil als Entnahme daneben (#1975)
   const positionen = dauerbelegPositionen(vorlage);
   const entnahme = positionen.some((p) => p.category === PRIVATENTNAHME);
-  // Nur ein reiner Bescheid: Gemischt mit anderen Kategorien lässt sich der Beleg nicht buchen (buchungsreife), und die
-  // Miete daneben wäre keine Vorsteuer
-  const betrieblich = positionen.filter((p) => p.category !== PRIVATENTNAHME);
-  if (betrieblich.length > 0 && betrieblich.every((p) => p.category === "einfuhrumsatzsteuer")) {
-    return anteil === VOLLER_ABZUG && !entnahme ? dauerbelegSummen(vorlage.amounts).gross : 0;
-  }
+  const einfuhr = positionen.filter((p) => p.category === "einfuhrumsatzsteuer");
+  const einfuhrSteuer = anteil === VOLLER_ABZUG && !entnahme ? einfuhr.reduce((sum, p) => sum + p.net + p.tax, 0) : 0;
   // Eine Kleinbetragsrechnung gibt die Vorsteuer aus der Aufteilung des Endbetrags (§ 35 Abs. 1 UStDV, #1101)
-  if (!vorlage.taxShown && !vorlage.kleinbetrag) return 0;
-  return positionen.reduce((sum, p) => (p.category === PRIVATENTNAHME ? sum : sum + abziehbareSteuer(p.tax, anteil)), 0);
+  if (!vorlage.taxShown && !vorlage.kleinbetrag) return einfuhrSteuer;
+  return positionen.reduce(
+    (sum, p) => (p.category === PRIVATENTNAHME || p.category === "einfuhrumsatzsteuer" ? sum : sum + abziehbareSteuer(p.tax, anteil)),
+    einfuhrSteuer,
+  );
 }
 
 /** Höchstens so viele Termine je Vorlage; zwölf Monate mit monatlichem Intervall brauchen 13 */

@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hatJahresPlugin } from "./eric-plugins.ts";
-import { ericMeldungen } from "./formatprobe.ts";
+import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { ericHomeIn } from "./install.ts";
 import { buildLStAXml, LSTA_JAHRE, type LStAInput } from "./lsta.ts";
 import { EricProcessClient } from "./process-client.ts";

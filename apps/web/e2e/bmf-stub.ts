@@ -7,3 +7,4 @@ globalThis.fetch = (input, init) => {
   }
   return originalFetch(input, init);
 };
+export {};
