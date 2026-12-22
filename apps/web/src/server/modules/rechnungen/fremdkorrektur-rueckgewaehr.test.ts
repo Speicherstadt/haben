@@ -54,12 +54,12 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
 
   const datei = (bytes: Uint8Array, filename: string) => ({ bytes, filename, mimeType: "application/pdf" });
 
-  async function firma(kontenrahmen: "SKR03" | "SKR04", mitZeitraum = true) {
+  async function firma(kontenrahmen: "SKR03" | "SKR04", mitZeitraum = true, rechtsform: "einzelunternehmen" | "ug" = "einzelunternehmen") {
     await leeren(sql)`truncate seals, audit_log, write_offs, allocations, cash_entries, bank_transactions, bank_imports, bank_accounts,
       journal_lines, journal_entries, invoice_settlements, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
+    await sql`insert into company (id, rechtsform, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
                                    payment_term_days, skonto)
-      values (1, 'Erika Mustermann', 'Lindenstraße 12', '10969', 'Berlin', 'rechnung@mustermann.example', '+49 30 1234567', '13/345/67890',
+      values (1, ${rechtsform}, 'Erika Mustermann', 'Lindenstraße 12', '10969', 'Berlin', 'rechnung@mustermann.example', '+49 30 1234567', '13/345/67890',
               'DE123456789', 'BE', 'DE89370400440532013000', 'soll', ${kontenrahmen}, 14, '[]'::jsonb)`;
     const { id } = await contacts.createContact(actor, {
       kundennummer: "",
@@ -101,14 +101,15 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
   const saldo = async (konto: string) => (await sql`select sum(debit - credit)::bigint as saldo from journal_lines where account = ${konto}`)[0]!.saldo;
 
   it.each([
-    { kontenrahmen: "SKR03", mitZeitraum: true },
-    { kontenrahmen: "SKR04", mitZeitraum: true },
-    { kontenrahmen: "SKR03", mitZeitraum: false },
-    { kontenrahmen: "SKR04", mitZeitraum: false },
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR03", mitZeitraum: true },
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR04", mitZeitraum: true },
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR03", mitZeitraum: false },
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR04", mitZeitraum: false },
+    { rechtsform: "ug", kontenrahmen: "SKR04", mitZeitraum: true },
   ] as const)(
-    "$kontenrahmen, Leistungszeitraum $mitZeitraum: Korrektur mindert die Steuer einmal bei Rückzahlung",
-    async ({ kontenrahmen, mitZeitraum }) => {
-      const { rechnungId, buchen } = await firma(kontenrahmen, mitZeitraum);
+    "$rechtsform, $kontenrahmen, Leistungszeitraum $mitZeitraum: Korrektur mindert die Steuer einmal bei Rückzahlung",
+    async ({ rechtsform, kontenrahmen, mitZeitraum }) => {
+      const { rechnungId, buchen } = await firma(kontenrahmen, mitZeitraum, rechtsform);
       const konten = ACCOUNTS[kontenrahmen];
       await buchen(rechnungId, "2026-10-05", 11_900);
 
@@ -124,6 +125,8 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
       const leer = { kz81: 0, tax81: 0 };
       expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject(mitZeitraum ? umsatz : leer);
       expect(await vat.computeVatFigures({ year: 2026, month: 10 })).toMatchObject(mitZeitraum ? leer : umsatz);
+      expect(await saldo(konten.erloese[1900])).toBe(-5_000);
+      expect(await saldo(konten.forderungen)).toBe(-5_950);
       expect(await saldo(konten.ust[1900])).toBe(-1_900);
       expect(await saldo(konten.ustNichtFaellig[1900])).toBe(950);
       await stimmig(10);
