@@ -131,6 +131,13 @@ describe("Gespeicherte Steuer einer Privatentnahme bleibt", () => {
     expect(vorschau).toEqual([{ net: zeilen[0]![1], tax: zeilen[0]![2] }]);
   });
 
+  it("beim bloßen Speichern neben „davon privat“ im selben Satz", () => {
+    // Nach Netto verteilt wären es 21,40 € × 12,60 / 112,60 = 2,39 €
+    const zeilen: readonly Zeile[] = [["telefon", 6_000, 1_140], ["privatentnahme", 4_000, 760], RUNDUNGSCENT[1]!];
+    const { positionen } = oeffne(zeilen, "netto", [{}, { parentId: 1 }]);
+    expect(ergebnis(positionen, { 1900: "21,40" }, "netto")).toEqual({ gespeichert: zeilen, vorschau: [{ net: 6_000, tax: 1_140 }] });
+  });
+
   it("neben einem zweiten Steuersatz, dessen Steuer nicht mitzählt", () => {
     const { positionen } = oeffne([...RUNDUNGSCENT, ["software", 5_000, 350, 700]], "netto");
     expect(ergebnis(positionen, { 1900: "21,40" }, "netto").gespeichert).toEqual([...RUNDUNGSCENT, ["software", 5_000, 350]]);
