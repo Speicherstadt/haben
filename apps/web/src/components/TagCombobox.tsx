@@ -35,10 +35,7 @@ export function TagCombobox({
   onChange: (names: string[]) => void;
   filter?: boolean;
 }) {
-  const noHits = (query: string) => {
-    if (filter || tags.length > 0 || value.length > 0) return "Kein Tag passt.";
-    return query === "" ? "Noch keine Tags. Tippe einen Namen, um einen anzulegen." : "Kein Tag passt.";
-  };
+  const noHits = filter || tags.length > 0 || value.length > 0 ? "Kein Tag passt." : "Noch keine Tags. Tippe einen Namen, um einen anzulegen.";
   return (
     <MultiCombobox
       {...field}
@@ -48,7 +45,7 @@ export function TagCombobox({
       onChange={(entries) => onChange(entries.map((entry) => entry.label))}
       search={(query) => tagHits({ tags, value, query, filter })}
       createEntry={filter ? undefined : (query) => newTag({ tags, value, query })}
-      noHits={(query) => (filter ? null : createProblem(query)) ?? noHits(query)}
+      noHits={(query) => (filter ? null : createProblem(query)) ?? noHits}
     />
   );
 }

@@ -47,6 +47,7 @@ describe("Treffer und neue Tags", () => {
     ];
     expect([tagEntry(griechisch, "ΟΔΟΣ").key, tagEntry(griechisch, "οδος").key]).toEqual(["a", "b"]);
     expect(tagIds(griechisch, ["οδος"])).toEqual(["b"]);
+    expect(tagHits({ tags: griechisch, value: [], query: "οδος" })[0]?.key).toBe("b");
     // Einen der beiden abzunehmen ist eine Änderung, sonst käme er nach dem Speichern wieder
     expect(sameTagSet(["ΟΔΟΣ", "οδος"], ["ΟΔΟΣ"])).toBe(false);
   });

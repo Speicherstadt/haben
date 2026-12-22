@@ -106,6 +106,18 @@ test("Maus: vorhandene Tags wählen und abwählen, über die Fußzeile anlegen, 
   await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Agentur"]);
 });
 
+test("Esc, dann Enter: Passt ein Tag zum Text, entsteht kein neuer", async ({ page }) => {
+  // Ohne Name bleibt das Formular stehen, das Enter bei geschlossener Liste abschickt
+  await gehe(page, "/kontakte/neu");
+  const feld = tagFeld(page);
+  await feld.pressSequentially("Stamm");
+  await expect(tagListe(page).getByRole("option", { name: "Stammkunde" })).toBeVisible();
+  await feld.press("Escape");
+  await feld.press("Enter");
+  await expect(page.getByLabel("Name oder Firma")).toBeFocused();
+  await expect(pillen(page)).toHaveCount(0);
+});
+
 test("Liste: Pillen in den Zeilen, Filter mit ODER in der Adresse, ohne Treffer ein Satz zum Zurücksetzen", async ({ page }) => {
   await kontaktAnlegen(page, "Ohne Tags KG");
   await anlegenUndWarten(page);
@@ -296,7 +308,14 @@ test.describe("Handy", () => {
 
     // Passen die Tags in die Zeile, sind sie kein Halt für die Tastatur; rollen sie, nehmen sie den Fokus an (WCAG 2.1.1)
     await expect(kopfTags(page)).not.toHaveAttribute("tabindex");
-    await page.setViewportSize({ width: 220, height: HANDY.height });
+    await tagFeld(page).tap();
+    for (const name of ["Zahlt immer pünktlich", "Agentur für Gestaltung"]) {
+      await suche.fill(name);
+      await suche.press("Enter");
+    }
+    await blatt.getByRole("button", { name: "Fertig" }).tap();
+    await page.getByRole("button", { name: "Speichern", exact: true }).first().tap();
+    await expect(kopfTags(page).getByRole("listitem")).toHaveCount(5);
     await expect(kopfTags(page)).toHaveAttribute("tabindex", "0");
   });
 });

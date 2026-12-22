@@ -177,7 +177,8 @@ function useMultiCombobox({ texts, value, onChange, search, createEntry }: Multi
   });
   /** Passt kein Eintrag zum getippten Text, legt ihn an; wie Enter */
   const createTyped = () => {
-    if (!create || list.options.length > 0) return false;
+    // Gegen die Treffer, nicht die Zeilen: Nach Esc ist die Liste zu und hat keine
+    if (!create || hits.length > 0) return false;
     add(create);
     return true;
   };

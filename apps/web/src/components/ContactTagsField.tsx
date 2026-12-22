@@ -18,7 +18,7 @@ export function ContactTagsField({
   initial: readonly string[];
   onGeaendert: (geaendert: boolean) => void;
 }) {
-  /** Die eigene Wahl; null, solange niemand das Feld angefasst hat */
+  /** Die eigene Wahl; null, solange sie dem gespeicherten Stand gleicht, auch nach einer zurückgenommenen Änderung */
   const [chosen, setChosen] = useState<string[] | null>(null);
   const value = chosen ?? initial;
   return (
@@ -31,8 +31,9 @@ export function ContactTagsField({
             tags={options}
             value={value}
             onChange={(names) => {
-              setChosen(names);
-              onGeaendert(!sameTagSet(names, initial));
+              const changed = !sameTagSet(names, initial);
+              setChosen(changed ? names : null);
+              onGeaendert(changed);
             }}
           />
           {!sameTagSet(value, initial) && <input type="hidden" name="tags" value={JSON.stringify(value)} />}

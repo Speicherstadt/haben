@@ -39,7 +39,8 @@ export function tagHits({ tags, value, query, filter = false }: TagSearch): Mult
   const known = tags.filter((tag) => !filter || (tag.uses ?? 0) > 0 || chosen.some((entry) => entry.key === tag.id));
   const unsaved = chosen.filter((entry) => !tags.some((tag) => tag.id === entry.key)).map(({ key, label }) => ({ id: key, name: label }));
   const hits = searchTags([...known, ...unsaved], query);
-  const exact = hits.findIndex((tag) => sameTag(tag.name, query));
+  const same = hits.findIndex((tag) => tag.name === tagName(query));
+  const exact = same >= 0 ? same : hits.findIndex((tag) => sameTag(tag.name, query));
   const ordered = exact > 0 ? [hits[exact]!, ...hits.slice(0, exact), ...hits.slice(exact + 1)] : hits;
   return ordered.map((tag) => ({ key: tag.id, label: tag.name }));
 }

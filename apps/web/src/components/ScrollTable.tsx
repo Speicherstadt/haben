@@ -29,9 +29,16 @@ export function useScrolls(ref: RefObject<HTMLElement | null>): boolean {
     observer.observe(element);
     // Auch den Inhalt: Er wird breiter, ohne dass der Rahmen seine Größe ändert
     for (const child of element.children) observer.observe(child);
+    // Und neue Kinder, etwa einen gerade gespeicherten Tag: Er macht den Inhalt breiter, ohne dass sich ein altes Maß ändert
+    const children = new MutationObserver((changes) => {
+      for (const { addedNodes } of changes) for (const node of addedNodes) if (node instanceof Element) observer.observe(node);
+      check();
+    });
+    children.observe(element, { childList: true });
     element.addEventListener("scroll", scroll, { passive: true });
     return () => {
       observer.disconnect();
+      children.disconnect();
       element.removeEventListener("scroll", scroll);
     };
   }, [ref]);
