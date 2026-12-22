@@ -5223,8 +5223,11 @@ export type LegacyPayment = {
   openAmount: Cents;
   paidDate: string | null;
   items: { type: string; date: string; amount: Cents; account?: string | null }[];
-  /** Nur gelesen, nie gespeichert: items aus legacy_voucher_payments (sevdesk) bzw. Rechnung und ihr Storno ohne Zahlung */
-  history?: "sevdesk" | "import" | "storno";
+  /**
+   * Nur gelesen, nie gespeichert: items aus legacy_voucher_payments (sevdesk; unreadable, wenn eine davon keinen lesbaren
+   * Zeitpunkt der Zuordnung hat) bzw. Rechnung und ihr Storno ohne Zahlung
+   */
+  history?: "sevdesk" | "unreadable" | "import" | "storno";
   /** Nur gelesen: Datum der Stornorechnung bei history "storno" */
   cancelledOn?: string;
 };
