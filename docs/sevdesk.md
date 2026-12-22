@@ -247,7 +247,9 @@ Dazu holt Haben den Verlauf der Buchhaltungseinstellungen: Versteuerung, Kleinun
 
 #### Gewinnermittlung von sevDesk
 
-Je Jahr mit Belegen oder Voranmeldungen holt Haben die Gewinnermittlung von sevDesk: als EÜR nach Zu- und Abfluss, als GuV nach Belegdatum, wenn sevDesk zum Jahresende auf GuV stand. Die EÜR zählt auch in einem Jahr mit Soll-Versteuerung nach Zahlung. Belegt ist das für ein Jahr, das teils Soll war. Die Karte des Jahres zeigt unter **EÜR in sevDesk** Einnahmen, Umsatzsteuer, Ausgaben, Vorsteuer und Gewinn neben denselben Summen aus den übernommenen Belegen mit Differenz. Haben rechnet dafür je Beleg den Teil, der im Jahr gezahlt wurde. Bei der GuV heißt der Abschnitt **GuV in sevDesk**, ohne Umsatzsteuer und Vorsteuer, und beide Seiten zählen nach Belegdatum. Scheitert der Abruf für ein Jahr, bleibt dessen letzter Stand.
+Je Jahr mit Belegen oder Voranmeldungen holt Haben die Gewinnermittlung von sevDesk: als EÜR nach Zu- und Abfluss, als GuV nach Belegdatum, wenn sevDesk zum Jahresende auf GuV stand. Die EÜR zählt auch in einem Jahr mit Soll-Versteuerung nach Zahlung (belegt für ein Jahr, das teils Soll war). Scheitert der Abruf für ein Jahr, bleibt dessen letzter Stand.
+
+Die Karte des Jahres zeigt unter **EÜR in sevDesk** Einnahmen, Umsatzsteuer, Ausgaben und Vorsteuer neben denselben Summen aus den übernommenen Belegen mit Differenz sowie den Gewinn von sevDesk (ohne Haben-Wert und Differenz). Haben rechnet dafür je Beleg den Teil, der im Jahr gezahlt wurde. Bei der GuV heißt der Abschnitt **GuV in sevDesk**, ohne Umsatzsteuer und Vorsteuer, und beide Seiten zählen nach Belegdatum.
 
 Kleine Differenzen sind normal. Größere haben meist einen dieser Gründe:
 

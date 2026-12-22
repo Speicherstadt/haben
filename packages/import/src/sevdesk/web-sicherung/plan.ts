@@ -137,8 +137,18 @@ export async function sevdeskSicherungsplan(
  */
 async function gewinnermittlung(client: SevdeskClient, jahre: number[], schritt: Schritt, melde: (text: string) => void) {
   melde("Einstellungen und Gewinnermittlung je Jahr …");
-  const verlauf = mapSevSettingsHistory((await schritt("Verlauf der Einstellungen", () => alle(sevSettingsHistory(client)))) ?? []);
-  for (const jahr of jahre) await schritt(`Gewinnermittlung ${jahr}`, () => sevProfitAndLoss(client, jahr, sevEuerAtYearEnd(verlauf, jahr)));
+  // Beide Endpunkte stehen nicht in der OpenAPI: 404 sichert die Aufzeichnung, ohne einen Fehler zu melden (wie importSevdeskSettings)
+  const optional404 = async <T>(run: () => Promise<T>, leer: T): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (isStatus(error, 404)) return leer;
+      throw error;
+    }
+  };
+  const verlauf = mapSevSettingsHistory((await schritt("Verlauf der Einstellungen", () => optional404(() => alle(sevSettingsHistory(client)), []))) ?? []);
+  for (const jahr of jahre)
+    await schritt(`Gewinnermittlung ${jahr}`, () => optional404(() => sevProfitAndLoss(client, jahr, sevEuerAtYearEnd(verlauf, jahr)), null));
 }
 
 type Schritt = <T>(name: string, run: () => Promise<T>) => Promise<T | null>;
