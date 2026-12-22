@@ -41,7 +41,12 @@ describe("Meldung, wenn lib-fints die Umsätze nicht lesen kann", () => {
     ["ein Wort wie ein Attribut", bericht("an <Geheimname Geheimort>"), "Invalid CAMT XML structure"],
     ["ein Wort wie ein Element", bericht("an <Geheimname> 4711,08"), "Invalid CAMT XML structure"],
     ["ein Wort hinter dem Ende", bericht("</Geheimname>"), "Invalid CAMT XML structure"],
-    ["eine Zeile vor dem Wort", bericht("an <Ge\nheim Geheimort>"), "Invalid CAMT XML structure"],
+    // Die XML in UTF-8: Den Zeilentrenner U+2028 im Wort gibt es in ISO-8859-1 nicht
+    [
+      "ein Zeilentrenner im Wort",
+      Buffer.from(bericht("an <Geheimname\u2028Geheimort>").replace("ISO-8859-1", "UTF-8")).toString("latin1"),
+      "Invalid CAMT XML structure",
+    ],
     [
       "eine Entity mit dem Wort als Namen",
       bericht("Zweck").replace("<Document", '<!DOCTYPE Document [<!ENTITY Geheim+ort "x">]><Document'),
@@ -67,7 +72,7 @@ describe("Meldung, wenn lib-fints die Umsätze nicht lesen kann", () => {
 
   it("lässt eine Meldung ohne Zitat ganz", async () => {
     bank.zustand.camt = true;
-    bank.zustand.camtXml[IBAN] = [camtBericht(IBAN, { buchungen: [UMSATZ] })];
-    expect((await lesefehler()).message).toBe(erwartet("CAMT", "Failed to parse CAMT report 1: No balance information found in CAMT report 1"));
+    bank.zustand.camtXml[IBAN] = ["<Document><Anderes/></Document>"];
+    expect((await lesefehler()).message).toBe(erwartet("CAMT", "No BkToCstmrAcctRpt element found in CAMT document"));
   });
 });

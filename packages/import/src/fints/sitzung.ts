@@ -137,7 +137,7 @@ const FREIGABE_IN_DER_APP = new Set([3955, 3956]);
 /**
  * Hinter diesen Anfängen zitiert lib-fints aus den Umsätzen (1.7.0, dist/camtParser.js und dist/mt940parser.js): bei CAMT
  * Namen aus der XML, also Wörter aus dem Verwendungszweck, wenn die Bank < darin nicht maskiert; bei MT940 das zuletzt
- * gelesene Stück, etwa den Betrag.
+ * gelesene Stück, etwa den Betrag. Zitiert eine neue Version an weiteren Stellen, gehören sie hierher.
  */
 const VOR_DEM_ZITAT = /^(Invalid CAMT XML structure|Failed to parse CAMT document|Expected \w+ token at position \d+).*$/s;
 
