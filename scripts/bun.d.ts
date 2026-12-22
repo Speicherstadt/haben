@@ -17,7 +17,7 @@ declare namespace Bun {
   interface BuildOutput {
     readonly outputs: BuildArtifact[];
     readonly success: boolean;
-    readonly logs: unknown[];
+    readonly logs: readonly { readonly level: string; readonly message: string }[];
   }
   function build(config: {
     entrypoints: string[];

@@ -22,11 +22,12 @@ describe("Vorab übersetzen (aot.ts)", () => {
   const SERVER = `
 import { readFileSync } from "node:fs";
 import { wert } from "./_ssr/teil.mjs";
+const vorab = globalThis.vorab ?? null;
 const lies = (pfad) => { try { return readFileSync(new URL(pfad, import.meta.url), "utf8").trim(); } catch (fehler) { return fehler.code; } };
 const { name } = await import("aussen-paket").catch(() => ({ name: "fehlt" }));
 console.log(JSON.stringify({
   wert, aussen: name, statisch: lies("../public/datei.txt"), paket: JSON.parse(lies("../package.json")).name,
-  bun: process.execPath, dotenv: process.env.AUS_DOTENV, vorab: globalThis.vorab ?? null,
+  bun: process.execPath, dotenv: process.env.AUS_DOTENV, vorab,
 }));
 `;
   const schreiben = (pfad: string, inhalt: string) => {
@@ -82,8 +83,11 @@ console.log(JSON.stringify({
     });
   });
 
-  it("lädt für die Ende-zu-Ende-Tests eine Datei vor dem Server, dessen Pfade gleich bleiben", async () => {
-    await uebersetzen("vorab.aot", schreiben("vorab.ts", 'await Promise.resolve();\n(globalThis as { vorab?: string }).vorab = "zuerst";\n'));
+  it("lädt für die Ende-zu-Ende-Tests eine Datei ganz vor dem Server, auch wenn sie wartet; seine Pfade bleiben gleich", async () => {
+    await uebersetzen(
+      "vorab.aot",
+      schreiben("vorab.ts", 'await new Promise((fertig) => setTimeout(fertig, 5));\n(globalThis as { vorab?: string }).vorab = "zuerst";\n'),
+    );
     expect(starten("vorab.aot").gesehen).toMatchObject({ vorab: "zuerst", statisch: "statisch", paket: "haben" });
   });
 

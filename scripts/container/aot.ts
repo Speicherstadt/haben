@@ -37,7 +37,8 @@ export async function vorabUebersetzen({ ausgabe, paketJson, ziel, aussen, vorab
     const server = join(ordner, "server");
     cpSync(join(ausgabe, "server"), server, { recursive: true });
     const einstieg = join(server, vorab ? "mit-vorab.mjs" : "index.mjs");
-    if (vorab) writeFileSync(einstieg, `import ${JSON.stringify(resolve(vorab))};\nimport "./index.mjs";\n`);
+    // Nacheinander wie mit --preload: Zwei `import` nebeneinander warteten nicht aufeinander, sobald die erste Datei `await` nutzt
+    if (vorab) writeFileSync(einstieg, `await import(${JSON.stringify(resolve(vorab))});\nawait import("./index.mjs");\n`);
     const ergebnis = await Bun.build({
       entrypoints: [einstieg],
       target: "bun",
@@ -55,8 +56,10 @@ export async function vorabUebersetzen({ ausgabe, paketJson, ziel, aussen, vorab
       },
       throw: false,
     });
-    if (!ergebnis.success) {
-      for (const log of ergebnis.logs) console.error(log);
+    // Hinter `import()` ist ein fehlendes Paket für Bun hier nur eine Warnung; auffallen würde es erst beim Aufruf
+    const fehler = ergebnis.logs.filter((log) => log.level === "error" || log.message.includes("Could not resolve"));
+    if (!ergebnis.success || fehler.length > 0) {
+      for (const log of fehler) console.error(log);
       throw new Error(`${ausgabe}/server ließ sich nicht vorab übersetzen`);
     }
   } finally {
