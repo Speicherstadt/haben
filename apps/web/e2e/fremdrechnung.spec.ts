@@ -80,6 +80,7 @@ test("PDF ohne E-Rechnung: Angaben von Hand eintragen, übernehmen, die Rechnung
   const dialog = await rueckfrage(page);
   await expect(dialog).toHaveAccessibleName("Rechnung FS-1001 übernehmen?");
   for (const text of ["FS-1001", CUSTOMERS[0]!.name, "4.760,00 €"]) await expect(dialog.locator("dl")).toContainText(text);
+  await expect(dialog).toContainText("Danach lässt sich nichts mehr ändern.");
   await axeInAllenAnsichten(page, "Rückfrage beim Übernehmen");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
@@ -364,7 +365,7 @@ test("Storno aus dem Fremdsystem: E-Rechnung mit Bezug (BT-25) auf eine übernom
   expect(await axeVerstoesse(page), "Storno aus dem Fremdsystem").toEqual([]);
   const stornoFrage = await rueckfrage(page, "Storno übernehmen");
   await expect(stornoFrage).toHaveAccessibleName("Storno SHOP-S1 übernehmen?");
-  for (const text of ["SHOP-S1", CUSTOMERS[0]!.name, "-17.409,58"]) await expect(stornoFrage.locator("dl")).toContainText(text);
+  for (const text of ["SHOP-S1", "SHOP-R1", CUSTOMERS[0]!.name, "-17.409,58"]) await expect(stornoFrage.locator("dl")).toContainText(text);
   await stornoFrage.getByRole("button", { name: "Storno übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Stornorechnung\s+SHOP-S1/);
@@ -404,7 +405,7 @@ test("Korrektur aus dem Fremdsystem: Teilgutschrift zu einer übernommenen Rechn
   expect(await axeVerstoesse(page), "Korrektur aus dem Fremdsystem").toEqual([]);
   const korrekturFrage = await rueckfrage(page, "Korrektur übernehmen");
   await expect(korrekturFrage).toHaveAccessibleName("Korrektur SHOP-G3 übernehmen?");
-  for (const text of ["SHOP-G3", CUSTOMERS[0]!.name, "-225,98"]) await expect(korrekturFrage.locator("dl")).toContainText(text);
+  for (const text of ["SHOP-G3", "SHOP-R3", CUSTOMERS[0]!.name, "-225,98"]) await expect(korrekturFrage.locator("dl")).toContainText(text);
   await korrekturFrage.getByRole("button", { name: "Korrektur übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-G3/);
@@ -461,6 +462,7 @@ test("Storno oder Korrektur zu einer Rechnung vor dem Start: unbezahlt ins Archi
   const jahr = day(-1).slice(0, 4);
   const archivFrage = await rueckfrage(page, "Im Archiv ablegen");
   for (const text of ["SHOP-K1", jahr]) await expect(archivFrage.locator("dl")).toContainText(text);
+  await expect(archivFrage).toContainText("lässt sich nicht mehr löschen");
   await archivFrage.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page.getByText("Das Original liegt im Archiv")).toHaveCount(0);
   await uebernehmen(page, "Im Archiv ablegen");
@@ -503,7 +505,7 @@ test("Storno oder Korrektur zu einer Rechnung vor dem Start: unbezahlt ins Archi
   await expect(kundenfeld).not.toHaveAccessibleDescription(/Der Kunde fehlt\./);
   await kundeWaehlen(page, KUNDE);
   const bezahltFrage = await rueckfrage(page, "Storno oder Korrektur übernehmen");
-  for (const text of ["SHOP-K2", CUSTOMERS[0]!.name, "-29,90"]) await expect(bezahltFrage.locator("dl")).toContainText(text);
+  for (const text of ["SHOP-K2", "SHOP-ALT-2", CUSTOMERS[0]!.name, "-29,90"]) await expect(bezahltFrage.locator("dl")).toContainText(text);
   await bezahltFrage.getByRole("button", { name: "Storno oder Korrektur übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-K2/);

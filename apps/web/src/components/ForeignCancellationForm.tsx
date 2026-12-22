@@ -65,6 +65,7 @@ export function ForeignCancellationForm({
         confirmLabel="Storno übernehmen"
         facts={[
           { label: "Nummer", value: proposal.number },
+          { label: "Zur Rechnung", value: cancels.number },
           ...(cancels.contactName ? [{ label: "Kunde", value: cancels.contactName }] : []),
           { label: "Betrag", value: formatEuro(gross), strong: true },
         ]}

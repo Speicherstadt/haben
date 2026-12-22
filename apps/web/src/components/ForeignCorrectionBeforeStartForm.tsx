@@ -114,6 +114,7 @@ export function ForeignCorrectionBeforeStartForm({
         bezahlt={bezahlt === true}
         art={art}
         number={p.number}
+        rechnung={vorStart.number}
         issueDate={p.issueDate}
         kunde={customers.find((c) => c.id === contactId)?.name ?? ""}
         gross={vorStart.gross}
@@ -140,6 +141,7 @@ function RueckfrageVorStart({
   bezahlt,
   art,
   number,
+  rechnung,
   issueDate,
   kunde,
   gross,
@@ -150,6 +152,7 @@ function RueckfrageVorStart({
   bezahlt: boolean;
   art: string;
   number: string;
+  rechnung: string;
   issueDate: string;
   kunde: string;
   gross: number;
@@ -169,7 +172,7 @@ function RueckfrageVorStart({
         onConfirm={onConfirm}
         onClose={onClose}
       >
-        <p>Haben bucht nichts.</p>
+        <p>Haben bucht nichts. Das Original im Archiv lässt sich nicht mehr löschen.</p>
       </ConfirmDialog>
     );
   return (
@@ -179,6 +182,7 @@ function RueckfrageVorStart({
       confirmLabel={`${art} übernehmen`}
       facts={[
         { label: "Nummer", value: number },
+        { label: "Zur Rechnung", value: rechnung },
         { label: "Kunde", value: kunde },
         { label: "Betrag", value: formatEuro(gross), strong: true },
       ]}

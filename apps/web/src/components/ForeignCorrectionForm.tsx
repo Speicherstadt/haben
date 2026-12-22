@@ -97,6 +97,7 @@ export function ForeignCorrectionForm({
         confirmLabel="Korrektur übernehmen"
         facts={[
           { label: "Nummer", value: proposal.number },
+          { label: "Zur Rechnung", value: korrigiert.number },
           ...(korrigiert.contactName ? [{ label: "Kunde", value: korrigiert.contactName }] : []),
           { label: "Betrag", value: formatEuro(gross), strong: true },
         ]}

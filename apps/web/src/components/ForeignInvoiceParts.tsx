@@ -76,7 +76,7 @@ export function UebernahmeRueckfrage({
 }) {
   return (
     <ConfirmDialog open={open} title={title} confirmLabel={confirmLabel} facts={facts} onConfirm={onConfirm} onClose={onClose}>
-      <p>Haben schreibt fest und bucht; Nummer und PDF bleiben die aus dem Fremdsystem.</p>
+      <p>Haben schreibt fest und bucht; Nummer und PDF bleiben die aus dem Fremdsystem. Danach lässt sich nichts mehr ändern.</p>
     </ConfirmDialog>
   );
 }
