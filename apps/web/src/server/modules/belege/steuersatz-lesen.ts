@@ -5,8 +5,12 @@ import { formatTaxRate, isCustomRate, parsePercent, parseTaxRate, type BasisPoin
  * und die E-Rechnung gleich lauten. Ob ein Satz gebucht werden darf, entscheidet customRateProblem, nicht die Auslesung.
  */
 
+/** Ein gedruckter Satz braucht nur wenige Zeichen; längeren Text aus der Antwort der KI liest Haben gar nicht erst */
+const MAX_ZEICHEN = 20;
+
 /** „4,9“, „4.90“ oder „4,9 %“ → 490; null, wenn der Satz fehlt, nicht lesbar ist oder über 25 % liegt. Nie ein Ersatz wie 0 % */
 export function satzAusText(text: string): BasisPoints | null {
+  if (text.length > MAX_ZEICHEN) return null;
   const gelesen = parseTaxRate(text);
   return "rate" in gelesen ? gelesen.rate : null;
 }
@@ -19,7 +23,7 @@ export const SATZ_NICHT_LESBAR = "Steuersatz nicht lesbar";
 
 /** Warum `satzAusText` keinen Satz ergibt */
 export function satzProblem(text: string): string {
-  const rate = parsePercent(text);
+  const rate = text.length > MAX_ZEICHEN ? null : parsePercent(text);
   return rate === null ? SATZ_NICHT_LESBAR : satzNichtUnterstuetzt(rate);
 }
 
