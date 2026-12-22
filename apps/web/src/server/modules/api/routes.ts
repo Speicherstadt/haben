@@ -301,7 +301,10 @@ export const API_ROUTES: ApiRoute[] = [
       201: { schema: "Document", description: "Beleg angelegt; Location zeigt auf ihn" },
       200: { schema: "Document", description: "Diese Referenz oder ohne Referenz diese Datei gibt es schon; der Beleg bleibt unverändert" },
     },
-    errors: { 409: "Dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor; existingId nennt den Beleg" },
+    errors: {
+      409: "Dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor; existingId nennt den Beleg",
+      422: "Die Kostenstelle in kost1 oder kost2 gibt es nicht, oder sie ist archiviert; es wird nichts angelegt",
+    },
     handler: createDocumentHandler,
   },
   {

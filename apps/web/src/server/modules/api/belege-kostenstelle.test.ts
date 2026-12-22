@@ -1,4 +1,4 @@
-import type postgres from "postgres";
+import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { ExtractedFields } from "../belege/extraction.ts";
@@ -50,12 +50,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Kostenstelle beim Hochladen eines B
   let kostenstellen: typeof import("../kostenstellen/index.ts");
   let schemas: typeof import("./belege-schemas.ts");
   let sql: postgres.Sql;
+  let andere: postgres.Sql;
   let kfz: string;
   let nord: string;
   const actor = "test-user";
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    andere = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber') on conflict do nothing`;
     api = await import("./index.ts");
     apiDocuments = await import("./documents.ts");
@@ -68,6 +70,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Kostenstelle beim Hochladen eines B
 
   afterAll(async () => {
     await apiDocuments?.drainDocumentBackgroundForTests();
+    await andere?.end();
     await sql?.end();
   });
 
@@ -348,5 +351,46 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Kostenstelle beim Hochladen eines B
       expect(patch.status).toBe(422);
       expect(patch.json.error!.issues!.map((issue) => issue.path)).toEqual(["lines"]);
     });
+  });
+
+  /*
+   * Reihenfolge der Sperren (#1978): Wer eine Kostenstelle umbenennt, hält ihre Zeile und wartet dann auf die Hash-Kette.
+   * Hochladen und Auslesen sperren sie deshalb, bevor sie selbst ins Audit-Log schreiben, sonst bräche eine Seite ab.
+   */
+  describe("während jemand die Kostenstelle umbenennt", () => {
+    async function warteAufSperre(sperrenderPid: number) {
+      await vi.waitFor(
+        async () => expect(await sql`select pid from pg_stat_activity where ${sperrenderPid} = any(pg_blocking_pids(pid))`).not.toHaveLength(0),
+        { timeout: 5_000, interval: 20 },
+      );
+    }
+
+    /** Wie renameCostCenter: erst die Zeile sperren, dann ändern; dazwischen beginnt `aktion` und wartet auf die Zeile */
+    async function beimUmbenennen<T>(aktion: () => Promise<T>): Promise<T> {
+      let laeuft: Promise<T> | undefined;
+      await andere.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'test:andere', true)`;
+        const [backend] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        await tx`select id from cost_centers where id = ${kfz} for update`;
+        laeuft = aktion();
+        laeuft.catch(() => {});
+        await warteAufSperre(backend!.pid);
+        await tx`update cost_centers set name = 'Transporter B', updated_at = now() where id = ${kfz}`;
+      });
+      return laeuft!;
+    }
+
+    it("kommen Hochladen und erneutes Auslesen durch", async () => {
+      const t = await token(["belege:anlegen"]);
+      const { status, json } = await beimUmbenennen(() => upload(t, jpeg(30), beide));
+      expect(status).toBe(201);
+      ki.available = true;
+      await (await belege.reextractQueued(actor, json.id)).work;
+      await beimUmbenennen(async () => (await belege.reextractQueued(actor, json.id)).work);
+      expect((await send(t, "GET", `/belege/${json.id}`)).json).toMatchObject({
+        extractionStatus: "fertig",
+        lines: [{ costCenters: beide }, { costCenters: beide }],
+      });
+    }, 30_000);
   });
 });
