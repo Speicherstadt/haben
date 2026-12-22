@@ -1,3 +1,4 @@
+import { laufzeitVerhaeltnis } from "@haben/core/laufzeit-vergleich";
 import { describe, expect, it } from "vitest";
 import { mitServerMeldung, serverRueckmeldungen } from "./serverantwort.ts";
 
@@ -78,6 +79,12 @@ describe("serverRueckmeldungen", () => {
   it("versteht Namensraum-Präfixe", () => {
     const xml = `<e:Elster xmlns:e="http://www.elster.de/elsterxml/schema/v11"><e:TransferHeader><e:RC><e:Rueckgabe><e:Code>5</e:Code><e:Text>X</e:Text></e:Rueckgabe></e:RC></e:TransferHeader></e:Elster>`;
     expect(serverRueckmeldungen(xml)).toEqual([{ quelle: "Transferheader", code: 5, text: "X" }]);
+  });
+
+  it("liest eine Antwort mit langen Elementnamen nicht viel langsamer und mit demselben Ergebnis", () => {
+    const mit = (name: string) => antwort(fehler(5, "X")).replace("<Nutzdaten/>", `<${name}>${"<a/>".repeat(20_000)}</${name}>`);
+    expect(serverRueckmeldungen(mit("x".repeat(500_000)))).toEqual([{ quelle: "Transferheader", code: 5, text: "X" }]);
+    expect(laufzeitVerhaeltnis(serverRueckmeldungen, mit("x".repeat(500_000)), mit("x"))).toBeLessThan(10);
   });
 });
 
