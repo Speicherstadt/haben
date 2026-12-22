@@ -9,7 +9,7 @@
     "./wirtschaftsjahr": "./src/wirtschaftsjahr.ts"
   },
   "scripts": {
-    "typecheck": "bun --bun tsc -p ."
+    "typecheck": "bun check --no-script -p ."
   },
   "dependencies": {
     "zod": "^4.6.5"

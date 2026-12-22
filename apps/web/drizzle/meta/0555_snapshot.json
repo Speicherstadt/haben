@@ -1,5 +1,5 @@
 {
-  "id": "7a29dacb-865b-45be-bacb-7ea313cc8787",
+  "id": "500142f1-3e53-4b72-b15e-3ae79d56ff3a",
   "prevId": "a38755c6-48a6-4eaf-9699-6ed4a05ad88d",
   "version": "7",
   "dialect": "postgresql",
@@ -5311,6 +5311,13 @@
           "notNull": true,
           "default": "''"
         },
+        "belegtexte": {
+          "name": "belegtexte",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "skonto": {
           "name": "skonto",
           "type": "jsonb",
@@ -5930,109 +5937,6 @@
           "value": "length(btrim(\"contact_persons\".\"name\")) > 0"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.contact_tags": {
-      "name": "contact_tags",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tag_id": {
-          "name": "tag_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "contact_tags_contact_tag_key": {
-          "name": "contact_tags_contact_tag_key",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tag_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "contact_tags_tag_idx": {
-          "name": "contact_tags_tag_idx",
-          "columns": [
-            {
-              "expression": "tag_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "contact_tags_contact_id_contacts_id_fk": {
-          "name": "contact_tags_contact_id_contacts_id_fk",
-          "tableFrom": "contact_tags",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "contact_tags_tag_id_tags_id_fk": {
-          "name": "contact_tags_tag_id_tags_id_fk",
-          "tableFrom": "contact_tags",
-          "tableTo": "tags",
-          "columnsFrom": [
-            "tag_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.contact_versions": {
@@ -25862,67 +25766,6 @@
         "sv_portal_filings_protokoll": {
           "name": "sv_portal_filings_protokoll",
           "value": "(\"sv_portal_filings\".\"protokoll_sha256\" is null) = (\"sv_portal_filings\".\"protokoll_dateiname\" is null) and (\"sv_portal_filings\".\"protokoll_sha256\" is null) = (\"sv_portal_filings\".\"protokoll_groesse\" is null) and (\"sv_portal_filings\".\"protokoll_sha256\" is null) = (\"sv_portal_filings\".\"protokoll_mime_type\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.tags": {
-      "name": "tags",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "tags_name_key": {
-          "name": "tags_name_key",
-          "columns": [
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "tags_name": {
-          "name": "tags_name",
-          "value": "\"tags\".\"name\" = btrim(\"tags\".\"name\") and char_length(\"tags\".\"name\") between 1 and 40 and strpos(\"tags\".\"name\", ',') = 0"
         }
       },
       "isRLSEnabled": false

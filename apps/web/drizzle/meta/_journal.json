@@ -3890,15 +3890,36 @@
     {
       "idx": 555,
       "version": "7",
-      "when": 1797897840385,
-      "tag": "0555_tags",
+      "when": 1797889177233,
+      "tag": "0555_belegtexte",
       "breakpoints": true
     },
     {
       "idx": 556,
       "version": "7",
-      "when": 1797897843110,
-      "tag": "0556_tags_trigger",
+      "when": 1797931803222,
+      "tag": "0556_auslesung_wiederholen",
+      "breakpoints": true
+    },
+    {
+      "idx": 557,
+      "version": "7",
+      "when": 1797937699666,
+      "tag": "0557_bank_auto_fee_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797943764794,
+      "tag": "0558_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797943767607,
+      "tag": "0559_tags_trigger",
       "breakpoints": true
     }
   ]

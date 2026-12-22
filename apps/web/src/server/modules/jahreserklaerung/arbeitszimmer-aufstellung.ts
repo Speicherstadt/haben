@@ -101,12 +101,12 @@ function e6003101Figur(euer: EuerYear): Cents {
 }
 
 /**
- * Hinweis, wenn die Zeilen des Blattes und die Anlage EÜR auseinanderliegen. Beide kommen aus demselben EÜR-Lauf; eine
- * Differenz der Zeilen ist ein Rundungsbetrag aus einer Ratenzahlung über die Jahresgrenze: Das Blatt teilt die Raten
- * dieses Jahres kumulativ (`bisher`), die EÜR rechnet über alle Raten des Belegs fort. Für 2023 faltet die Anlage EÜR die
- * verbleibende Tagespauschale in E6003101; der Hinweis nennt sie (die Differenz zur rohen Figur), statt sie als Rundung
- * auszugeben. Weicht nur die Jahrespauschale ab, nennt der Hinweis sie — der Rundungssatz gilt allein der Kostensumme,
- * sonst stünden dort zwei gleiche Zahlen.
+ * Hinweis, wenn die Zeilen des Blattes und die Anlage EÜR auseinanderliegen. Der Satz nennt die Differenz neutral: Sie kann
+ * ein Rundungsbetrag aus einer Ratenzahlung über die Jahresgrenze sein — das Blatt teilt die Raten dieses Jahres kumulativ
+ * (`bisher`), die EÜR rechnet über alle Raten des Belegs fort —, die Ursache ist sonst zu prüfen. Für 2023 faltet die
+ * Anlage EÜR die verbleibende Tagespauschale in E6003101; der Hinweis nennt sie (die Differenz zur rohen Figur), statt sie
+ * als Rundung auszugeben. Weicht nur die Jahrespauschale ab, nennt der Hinweis sie — der Differenzsatz gilt allein der
+ * Kostensumme, sonst stünden dort zwei gleiche Zahlen.
  */
 function abgleichHinweis(euer: EuerYear, kosten: readonly AufstellungZeile[], pauschale: AufstellungPauschale | null): string | null {
   const kostenSumme = kosten.reduce((summe, z) => summe + z.betrieblich, 0);
@@ -127,11 +127,13 @@ function abgleichHinweis(euer: EuerYear, kosten: readonly AufstellungZeile[], pa
       teile.push(
         `Darin steckt die verbleibende Tagespauschale von ${text(tagesRest)}: Für ${euer.year} führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab.`,
       );
-    if (kostenSumme !== erwartet - tagesRest)
+    if (kostenSumme !== erwartet - tagesRest) {
+      const rest = kostenSumme - (erwartet - tagesRest);
       teile.push(
-        `${tagesRest > 0 ? "Der Rest ist" : "Die Differenz ist"} ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort.`,
+        `${tagesRest > 0 ? "Der Rest" : "Die Differenz"} beträgt ${text(Math.abs(rest))}: Bei einer Ratenzahlung über die Jahresgrenze kann ${tagesRest > 0 ? "er" : "sie"} ein Rundungsbetrag sein — das Blatt teilt die Raten dieses Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. Sonst ist die Ursache zu prüfen.`,
         "Beide Werte stammen aus demselben EÜR-Lauf.",
       );
+    }
   }
   if (pauschaleBetrag !== euer.jahrespauschale)
     teile.push(`Die Jahrespauschale dieses Blattes beträgt ${text(pauschaleBetrag)}, die Anlage EÜR rechnet mit ${text(euer.jahrespauschale)}.`);

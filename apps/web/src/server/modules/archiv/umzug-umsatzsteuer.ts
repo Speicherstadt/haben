@@ -25,6 +25,7 @@ import {
   type SevdeskPositionAccount,
 } from "./sevdesk-kategorie.ts";
 import { schema } from "../../db/index.ts";
+import { papierkramExportAccountKinds } from "./papierkram-kategorie.ts";
 import type { LegacyCategoryRow, LegacyPayment, LegacySource, LegacyTaxRow } from "../../db/schema.ts";
 import { latestFileStateSql } from "./dateistand.ts";
 import { LexofficeError } from "./umzug-gemeinsam.ts";
@@ -83,7 +84,13 @@ export function neutralKindOf(
 
 /** Art je Beleg, wenn er weder Einnahme noch Ausgabe ist, nach Rechtsform, Kategorie und Kontoart je Position (sevDesk) */
 async function withNeutralKind<
-  T extends { privat: boolean; categories: LegacyCategoryRow[]; tax: number; position_accounts: (SevdeskPositionAccount | null)[] | null },
+  T extends {
+    source: LegacySource;
+    privat: boolean;
+    categories: LegacyCategoryRow[];
+    tax: number;
+    position_accounts: (SevdeskPositionAccount | null)[] | null;
+  },
 >(rows: T[]): Promise<(T & { neutral: LegacyNeutralKind | null })[]> {
   const [{ rechtsform }, known, kinds] = await Promise.all([loadCompany(), loadSevdeskAccountCategories(), loadSevdeskAccountKinds()]);
   return rows.map((r) => ({
@@ -92,7 +99,7 @@ async function withNeutralKind<
       {
         ...r,
         categories: sevdeskCategories(r.categories, r.position_accounts, known),
-        accountKinds: sevdeskAccountKinds(r.categories, r.position_accounts, kinds),
+        accountKinds: sevdeskAccountKinds(r.categories, r.position_accounts, kinds) ?? papierkramExportAccountKinds(r),
       },
       rechtsform,
     ),

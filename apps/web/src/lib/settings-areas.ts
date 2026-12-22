@@ -7,6 +7,7 @@ export const SETTINGS_AREAS = [
   { id: "firma", gruppe: "haeufig", label: "Firma", hint: "Anschrift, Steuern, Bank, Mahnwesen", keywords: "Handelsregister Privatanteile Basiszinssatz" },
   { id: "persoenlich", gruppe: "haeufig", label: "Persönliche Angaben", hint: "Steuer-ID, Name, Geburtsdatum" },
   { id: "rechnungen", gruppe: "haeufig", label: "Rechnungen", hint: "Nummern, Zahlungspläne, Anhänge" },
+  { id: "belegtexte", gruppe: "haeufig", label: "Belegtexte", hint: "Zahlungs- und Angebotstexte auf Deutsch und Englisch" },
   { id: "gestaltung", gruppe: "haeufig", label: "Beleggestaltung", hint: "Logo, Briefpapier, Farbe, Fußzeile" },
   { id: "elster", gruppe: "haeufig", label: "ELSTER", hint: "Zertifikat und Übermittlung", keywords: "ERiC" },
   { id: "email", gruppe: "haeufig", label: "E-Mail", hint: "Versand, Vorlagen, Postfach für Belege" },

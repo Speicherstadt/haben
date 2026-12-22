@@ -1,12 +1,20 @@
-import { accountingTypeUnclear, taxTypeOf } from "../auswertungen/index.ts";
-import { effectivePayment } from "../auswertungen/index.ts";
-import { effectiveAmount, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
+import {
+  accountingTypeUnclear,
+  effectiveAmount,
+  effectiveCategories,
+  effectiveDirection,
+  effectivePayment,
+  effectiveTaxes,
+  effectiveType,
+  taxTypeOf,
+} from "../auswertungen/index.ts";
 import { eq, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
 import { customTaxSetId } from "./sevdesk-steuerarten.ts";
 import { latestFileStateSql } from "./dateistand.ts";
+import { LEXWARE_REVERSE_CHARGE } from "./lexware-13b.ts";
 import { WITHOUT_RECEIPT } from "./umzug-belege.ts";
 import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
 import type { SevVatTaxation } from "./sevdesk-versteuerung.ts";
@@ -29,7 +37,8 @@ export async function reconciliationVoucherRows() {
         tax: effectiveAmount("lexoffice_vouchers", "tax"),
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
         taxes: effectiveTaxes("lexoffice_vouchers"),
-        categories: schema.lexofficeVouchers.categories,
+        categories: effectiveCategories("lexoffice_vouchers"),
+        reverseCharge: LEXWARE_REVERSE_CHARGE,
         payment: effectivePayment("lexoffice_vouchers"),
         payDate: sql<string | null>`lexoffice_vouchers.raw->>'payDate'`,
         taxType: TAX_TYPE,

@@ -67,25 +67,18 @@ import { getZugaenge } from "../../server/functions/zugang.ts";
 import { getExtractionSettings } from "../../server/functions/documents.ts";
 import { getVatPeriod } from "../../server/functions/vat.ts";
 import { CompanyForm } from "../../components/firma/FirmaForm.tsx";
+import { BelegtexteCard } from "../../components/BelegtexteCard.tsx";
 import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
 import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
-import { StammdatenBereich } from "./-stammdaten-bereich.tsx";
-import { getTags } from "../../server/functions/tags.ts";
-import { getUnits } from "../../server/functions/units.ts";
+import { loadStammdaten, StammdatenBereich } from "./-stammdaten-bereich.tsx";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
 import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
 import { ElsterMeldungenCard } from "../../components/ElsterMeldungenCard.tsx";
 import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
 import { loadGestaltung } from "./-einstellungen-gestaltung.ts";
-
-/** Bereich Stammdaten (#2377): Tags und eigene Einheiten */
-async function loadStammdaten() {
-  const [units, tags] = await Promise.all([getUnits(), getTags()]);
-  return { units, tags };
-}
 
 /** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
 async function loadBankConnections(bank: boolean, filter: VerbindungenSuche) {
@@ -308,6 +301,7 @@ function SettingsPage() {
               <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
             </>
           )}
+          {bereich === "belegtexte" && <BelegtexteCard texte={company.belegtexte} />}
           {bereich === "gestaltung" && (
             <>
               <LetterheadOptionsCard design={design} logo={logo?.sha256 ?? null} hints={layoutHints} />

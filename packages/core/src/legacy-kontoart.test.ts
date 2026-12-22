@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isLegacyVatPayment, legacyNeutralKind } from "./legacy-einordnung.ts";
 import { euerZuordnung } from "./journal-euer.ts";
 import { legacyAccountKind, legacyAccountKindOf, type LegacyAccountKind } from "./legacy-kontoart.ts";
+import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * Kontoart je Position aus dem Kontostamm von sevDesk (#472): Ein Einzelunternehmen erkennt Privates, Darlehen und die
@@ -92,6 +93,36 @@ describe("Review: Umsatzsteuer aus Vorjahren", () => {
     const voucher = { privat: false, categories: ["Sonstiges"], tax: 0, accountKinds: [legacyAccountKind("SKR03", "1790")] };
     expect(legacyNeutralKind(voucher, "einzelunternehmen")).toBe("umsatzsteuer");
     expect(isLegacyVatPayment({ number: "B-17", contactName: "Finanzamt Hamburg-Mitte", ...voucher })).toBe(true);
+  });
+});
+
+/*
+ * Forderungen, Verbindlichkeiten aus Vorauszahlungen und „Umsatzsteuer laufendes Jahr“: im DATEV-Kontenrahmen EÜR 2026 (SKR03
+ * Art.-Nr. 11079 S. 5 und 9, SKR04 Art.-Nr. 11080 S. 5 und 11) wie die Vorauszahlungen „Umsatzsteuer-Zahlung“ bzw.
+ * „Umsatzsteuer-Erstattungen“.
+ */
+describe("Verrechnungskonten der Umsatzsteuer mit dem Finanzamt", () => {
+  it.each([
+    ["SKR03", "1545"],
+    ["SKR03", "1546"],
+    ["SKR03", "1539"],
+    ["SKR03", "1789"],
+    ["SKR03", "1797"],
+    ["SKR04", "1420"],
+    ["SKR04", "1422"],
+    ["SKR04", "1425"],
+    ["SKR04", "3840"],
+    ["SKR04", "3860"],
+  ] as const)("%s %s: Erstattung und Zahlung sind weder Einnahme noch Ausgabe, im Einzelunternehmen und in der GmbH", (kr, account) => {
+    const voucher = { privat: false, categories: ["Sonstiges"], tax: 0, accountKinds: [legacyAccountKind(kr, account)] };
+    expect(voucher.accountKinds).toEqual(["umsatzsteuer"]);
+    for (const rechtsform of ["einzelunternehmen", "gmbh"] as const) expect(legacyNeutralKind(voucher, rechtsform)).toBe("umsatzsteuer");
+    expect(isLegacyVatPayment({ number: "B-18", contactName: "Finanzamt Hamburg-Mitte", ...voucher })).toBe(true);
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: kennt jedes Konto, das die EÜR als Umsatzsteuer an das Finanzamt zählt", (kr) => {
+    const ohne = ustVerrechnungskonten(kr).filter((account) => !["umsatzsteuer", "sondervorauszahlung"].includes(legacyAccountKind(kr, account) ?? ""));
+    expect(ohne).toEqual([]);
   });
 });
 

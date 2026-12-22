@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { auslesungAktiv, type QueueOverview } from "./-auslesung-aktiv.ts";
 
-const leer: QueueOverview = { waiting: 0, running: 0, failed: 0, paused: false };
+const leer: QueueOverview = { waiting: 0, running: 0, failed: 0, retrying: 0, nextRetryAt: null, paused: false };
 const zeile = (extractionStatus: string, status = "neu") => ({ status, extractionStatus });
 
 describe("auslesungAktiv: Wann sich die Belegliste auffrischt (#2085)", () => {
