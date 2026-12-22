@@ -1,6 +1,7 @@
 import { finanzamtsnummer, type Cents, type LstbWerte } from "@haben/core";
 import { splitStrasse } from "./nachricht.ts";
 import { checkSteuernummer13, elsterDecimal, ElsterEingabeError, elsterXml, escapeXml } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /*
  * Elektronische Lohnsteuerbescheinigung (§ 41b EStG) über ERiC: Verfahren ElsterLohn, Datenart LStB, Datenart-Version
@@ -96,9 +97,9 @@ const text = (name: string, value: string | undefined) => (value === undefined ?
 const wert = (name: string, cents: Cents) => (cents === 0 ? null : text(name, elsterDecimal(cents).replace(",", ".")));
 const ttmm = (iso: string) => `${iso.slice(8, 10)}${iso.slice(5, 7)}`;
 
-/** Längen laut allg000008.xsd; zu Langes wird abgelehnt statt abgeschnitten */
+/** Im Zeichensatz von ELSTER. Längen laut allg000008.xsd; zu Langes wird abgelehnt statt abgeschnitten */
 function pruefeLaenge(feld: string, value: string, max: number): string {
-  const v = value.trim();
+  const v = zeichenErsetzen(value).trim();
   if (!v || v.length > max) throw new ElsterEingabeError(`${feld} braucht 1 bis ${max} Zeichen: „${value}“.`);
   return v;
 }

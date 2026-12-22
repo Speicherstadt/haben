@@ -442,6 +442,32 @@ test("DATEV-Personenkonten: Schalter mit Bestätigung, fehlender Debitor wird ve
   await expect(page.getByRole("alert")).toContainText("Debitor 10000 steht schon in einem DATEV-Export und bleibt fest.");
 });
 
+test("DATEV-Export: Sammelkreditor für Belege ohne Lieferant nur aus dem Kreditorenbereich, danach an keinem Kontakt (#1439)", async () => {
+  await go("/einstellungen?bereich=export");
+  const card = page.getByRole("form", { name: "DATEV-Export" });
+  const sammelkreditor = card.getByLabel("Sammelkreditor für Belege ohne Lieferant");
+  // Leer wie bisher: Der Export lehnt einen Beleg ohne Lieferanten ab
+  await expect(sammelkreditor).toHaveValue("");
+  await sammelkreditor.fill("12345");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(sammelkreditor).toBeFocused();
+  await expect(sammelkreditor).toHaveAttribute("aria-invalid", "true");
+  await expect(sammelkreditor).toHaveAccessibleDescription(/^Kreditor: 70000 bis 99999/);
+  await sammelkreditor.fill("99990");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(card.getByRole("status")).toHaveText("Gespeichert.");
+  await page.reload();
+  await expect(sammelkreditor).toHaveValue("99990");
+
+  // Haben hält die Nummer frei: Kein Kontakt bekommt sie
+  await go("/kontakte");
+  await go((await page.getByRole("link", { name: "Nordwerk Software GmbH" }).first().getAttribute("href"))!);
+  await weitereAngabenOeffnen(page);
+  await page.getByLabel("DATEV-Kreditor").fill("99990");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert")).toContainText("Kreditor 99990 ist freigehalten: Sie ist oder war der Sammelkreditor des DATEV-Exports.");
+});
+
 test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum ein neuer Debitor den Stapel ablehnt (#452)", async ({ browser }) => {
   const jahr = Number(INVOICES[1]!.date.slice(0, 4));
   await go("/kontakte");

@@ -3,6 +3,7 @@ import { checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode }
 import { ust2aBerichtigung15a } from "./ust-erklaerung-15a.ts";
 import { ust2aStfrei } from "./ust-erklaerung-stfrei.ts";
 import { elsterDecimal, ElsterEingabeError, wholeEuros } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /**
  * Umsatzsteuererklärung (E50, Datenart USt) im Verfahren ElsterErklaerung; das gemeinsame
@@ -335,7 +336,7 @@ export function buildUstErklaerungXml(input: UstErklaerungXmlInput): string {
           [
             "Unternehmen",
             [
-              ["E3000901", a.name.slice(0, 45)],
+              ["E3000901", zeichenErsetzen(a.name, 45)],
               [
                 "Adr",
                 [

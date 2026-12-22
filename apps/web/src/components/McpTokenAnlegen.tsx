@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { Fragment, useId, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { TokenScope } from "../server/modules/mcp/index.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -12,6 +12,7 @@ import {
   erweiterteKurzstatus,
   FESTSCHREIBEN_SCOPE,
   GUELTIGKEIT_OPTIONEN,
+  leseHinweis,
   MCP_BEREICH,
   MCP_SCOPE,
   rechteZaehlerText,
@@ -226,23 +227,36 @@ function RestApiMatrix({
   busy: boolean;
   onChange: (bereich: RestBereich, stufe: "aus" | TokenScope) => void;
 }) {
+  const basisId = useId();
   return (
     <div className="token-rechte-gruppe">
       <h3 className="token-rechte-kopf">REST-API</h3>
       <p className="small muted token-rechte-hinweis">Schreibrechte schließen das Leserecht ihres Bereichs automatisch mit ein.</p>
       <div className="token-matrix">
-        {REST_BEREICHE.map((bereich) => (
-          <div key={bereich.id} className="token-matrix-zeile" data-stufen={bereich.stufen.length}>
-            <span className="token-matrix-bereich">{bereich.label}</span>
-            <Segmented
-              label={bereich.label}
-              options={[...bereich.stufen]}
-              value={bereichStufe(selected, bereich)}
-              onChange={(stufe) => onChange(bereich, stufe)}
-              disabled={busy}
-            />
-          </div>
-        ))}
+        {REST_BEREICHE.map((bereich) => {
+          const hinweis = leseHinweis(selected, bereich);
+          const hinweisId = `${basisId}-${bereich.id}`;
+          return (
+            <div key={bereich.id} className="token-matrix-zeile" data-stufen={bereich.stufen.length}>
+              <div className="token-matrix-text">
+                <span className="token-matrix-bereich">{bereich.label}</span>
+                {hinweis && (
+                  <span className="small muted" id={hinweisId}>
+                    {hinweis}
+                  </span>
+                )}
+              </div>
+              <Segmented
+                label={bereich.label}
+                options={[...bereich.stufen]}
+                value={bereichStufe(selected, bereich)}
+                onChange={(stufe) => onChange(bereich, stufe)}
+                disabled={busy}
+                describedBy={hinweis ? hinweisId : undefined}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -278,41 +292,45 @@ function ErweiterteRechteAbschnitt({
     <Accordion inKarte>
       <EinklappAbschnitt id="mcp-erweiterte-rechte" titel="Weitere Rechte" kurz={erweiterteKurzstatus(selected)} offen={offen} onOffen={onOffen}>
         <div className="token-erweitert-liste">
-          {ERWEITERTE_RECHTE.map((recht) => {
+          {ERWEITERTE_RECHTE.map((recht, index) => {
             const istFestschreiben = recht.scope === FESTSCHREIBEN_SCOPE;
             const gesperrt = busy || (istFestschreiben && quellen.length === 0);
             const aktiv = selected.has(recht.scope);
             const hintId = `${basisId}-${recht.scope}`;
+            const ueberschrift = recht.gruppe !== ERWEITERTE_RECHTE[index - 1]?.gruppe ? recht.gruppe : undefined;
             return (
-              <div key={recht.scope} className="checkbox-hinted" data-gesperrt={gesperrt && !busy ? "" : undefined}>
-                <label className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={aktiv}
-                    disabled={gesperrt}
-                    aria-describedby={hintId}
-                    onChange={(e) => onToggle(recht.scope, e.currentTarget.checked)}
-                  />
-                  <span>
-                    {recht.label} <span className="mono small muted">{recht.scope}</span>
+              <Fragment key={recht.scope}>
+                {ueberschrift && <h4 className="token-rechte-kopf">{ueberschrift}</h4>}
+                <div className="checkbox-hinted" data-gesperrt={gesperrt && !busy ? "" : undefined}>
+                  <label className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={aktiv}
+                      disabled={gesperrt}
+                      aria-describedby={hintId}
+                      onChange={(e) => onToggle(recht.scope, e.currentTarget.checked)}
+                    />
+                    <span>
+                      {recht.label} <span className="mono small muted">{recht.scope}</span>
+                    </span>
+                  </label>
+                  <span className="field-hint" id={hintId}>
+                    {recht.hint}
+                    {istFestschreiben && quellen.length === 0 && " Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat."}
                   </span>
-                </label>
-                <span className="field-hint" id={hintId}>
-                  {recht.hint}
-                  {istFestschreiben && quellen.length === 0 && " Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat."}
-                </span>
-                {istFestschreiben && aktiv && (
-                  <FestschreibenQuelle
-                    quellen={quellen}
-                    finalizeSource={finalizeSource}
-                    finalizeSourceError={finalizeSourceError}
-                    finalizeUnpaid={finalizeUnpaid}
-                    busy={busy}
-                    onFinalizeSourceChange={onFinalizeSourceChange}
-                    onFinalizeUnpaidChange={onFinalizeUnpaidChange}
-                  />
-                )}
-              </div>
+                  {istFestschreiben && aktiv && (
+                    <FestschreibenQuelle
+                      quellen={quellen}
+                      finalizeSource={finalizeSource}
+                      finalizeSourceError={finalizeSourceError}
+                      finalizeUnpaid={finalizeUnpaid}
+                      busy={busy}
+                      onFinalizeSourceChange={onFinalizeSourceChange}
+                      onFinalizeUnpaidChange={onFinalizeUnpaidChange}
+                    />
+                  )}
+                </div>
+              </Fragment>
             );
           })}
         </div>

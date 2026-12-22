@@ -10,6 +10,7 @@ import {
   personenkontenIm,
   personenkontoProblem,
   personenkontoRolle,
+  sammelkreditorBetroffen,
 } from "./personenkonten.ts";
 import { ACCOUNTS } from "./posting.ts";
 
@@ -82,6 +83,29 @@ describe("Schalter „DATEV-Personenkonten“ ab einem Jahr", () => {
   });
 });
 
+describe("Sammelkreditor für Belege ohne Lieferant (#1439)", () => {
+  const gebucht = [2024, 2025, 2026, 2026, 2027];
+  // Jahre mit Buchung oder Storno eines stornierten Belegs ohne Lieferanten (Storno-Paar)
+  const storniert = [2024, 2026, 2027];
+
+  it("trifft beim ersten Eintragen nur Jahre mit Storno-Paaren ohne Lieferanten: Andere Belege ohne Lieferanten lehnte der Export ab", () => {
+    expect(sammelkreditorBetroffen(null, 70000, 2025, gebucht, 2026, [])).toEqual([]);
+    // Ein Storno-Paar stand ohne ihn auf dem Sammelkonto, mit ihm geht es auf ihn; nur Jahre mit Personenkonten bis heute
+    expect(sammelkreditorBetroffen(null, 70000, 2025, gebucht, 2026, storniert)).toEqual([2026]);
+    expect(sammelkreditorBetroffen(null, 70000, null, gebucht, 2026, storniert)).toEqual([]);
+    expect(sammelkreditorBetroffen(70000, 70000, 2025, gebucht, 2026, storniert)).toEqual([]);
+    expect(sammelkreditorBetroffen(null, null, 2025, gebucht, 2026, storniert)).toEqual([]);
+  });
+
+  it("nennt beim Ändern und Leeren die gebuchten Jahre bis heute mit Personenkonten", () => {
+    expect(sammelkreditorBetroffen(70000, 70001, 2025, gebucht, 2026, [])).toEqual([2025, 2026]);
+    expect(sammelkreditorBetroffen(70000, null, 2026, gebucht, 2026, [])).toEqual([2026]);
+    // Ohne Personenkonten steht er in keinem Stapel
+    expect(sammelkreditorBetroffen(70000, 70001, null, gebucht, 2026, storniert)).toEqual([]);
+    expect(sammelkreditorBetroffen(70000, 70001, 2027, gebucht, 2026, storniert)).toEqual([]);
+  });
+});
+
 describe("Nächste freie Personenkontonummer", () => {
   it("fängt am Anfang des Bereichs an und zählt nach der höchsten je vergebenen weiter", () => {
     expect(naechstesPersonenkonto("debitor", [])).toBe(10000);
@@ -89,6 +113,15 @@ describe("Nächste freie Personenkontonummer", () => {
     expect(naechstesPersonenkonto("debitor", [10000, 10001, 10005])).toBe(10006);
     // Nummern der anderen Rolle zählen nicht
     expect(naechstesPersonenkonto("kreditor", [10042, 70087])).toBe(70088);
+  });
+
+  it("überspringt den Sammelkreditor, ohne nach ihm weiterzuzählen (#1439)", () => {
+    // Er ist freigehalten, aber nie an einen Kontakt vergeben: Die Folge der Kontakte läuft an ihm vorbei
+    expect(naechstesPersonenkonto("kreditor", [70000, 70001], [90000])).toBe(70002);
+    expect(naechstesPersonenkonto("kreditor", [70000], [70001])).toBe(70002);
+    expect(naechstesPersonenkonto("kreditor", [], [70000])).toBe(70001);
+    // Am Ende des Bereichs wie sonst die erste nie vergebene, nicht der Sammelkreditor
+    expect(naechstesPersonenkonto("kreditor", [99998], [99999, 70000])).toBe(70001);
   });
 
   it("nimmt am Ende des Bereichs die erste nie vergebene Nummer und meldet einen vollen Bereich", () => {

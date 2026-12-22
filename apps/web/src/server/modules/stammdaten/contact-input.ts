@@ -132,6 +132,8 @@ export const contactSchema = z.object({
   bankverbindungId: z.optional(z.nullable(z.uuid())),
   /** Alle Kontaktwege mit Zweck (#912); fehlt = aus email und telefon, sonst gilt die Liste */
   kommunikation: z.optional(kommunikationSchema),
+  /** Namen der Tags (#2377); fehlende entstehen, Groß- und Kleinschreibung zählt nicht; fehlt = unverändert */
+  tags: z.optional(z.array(z.string().max(200)).max(100, "Höchstens 100 Tags")).describe("Namen der Tags; fehlende werden angelegt, fehlt: unverändert"),
 });
 
 export type ContactInput = z.input<typeof contactSchema>;

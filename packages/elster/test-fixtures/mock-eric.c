@@ -1,7 +1,8 @@
 /*
  * Nachbildung von libericapi.so für Tests der koffi-Anbindung. Kein echtes ERiC.
  * ERIC_MAJOR wählt die Signatur von EricBearbeiteVorgang: bis 43 mit Transferhandle, ab 44 ohne.
- * Die Hersteller-ID 00000 lehnt der Nachbau mit Code 99 und einer Meldung ab (eigener Wert, kein Code aus ERiC).
+ * Die Hersteller-ID 00000 lehnt der Nachbau ab wie ERiC einen Verstoß gegen eine Prüfregel: ERIC_GLOBAL_PRUEF_FEHLER
+ * und der Grund im Rückgabepuffer (EricBearbeiteVorgang.xsd). Der Text der Meldung ist erfunden.
  */
 #ifndef ERIC_MAJOR
 #define ERIC_MAJOR 45
@@ -31,7 +32,11 @@ int EricVersion(Puffer* p){
 /* th: "(nil)" oder "handle" bis ERiC 43, "keins" ab ERiC 44 */
 static int bearbeite(const char* d, const char* v, uint32_t flags, const druck_t* dr, const crypto_t* cr, const char* th, Puffer* r, Puffer* s){
   char b[512];
-  if (strstr(d,"<HerstellerID>00000</HerstellerID>")) { put(r,"<R><Text>Die HerstellerID ist nicht zugelassen.</Text></R>"); return 99; }
+  if (strstr(d,"<HerstellerID>00000</HerstellerID>")) {
+    put(r,"<EricBearbeiteVorgang><FehlerRegelpruefung><Nutzdatenticket>1</Nutzdatenticket><Text>Die HerstellerID ist nicht zugelassen.</Text>"
+      "</FehlerRegelpruefung></EricBearbeiteVorgang>");
+    return 610001002;
+  }
   snprintf(b,512,"<R><V>%s</V><F>%u</F><D>%u:%s</D><C>%u:%u:%s</C><L>%zu</L><TH>%s</TH></R>", v, flags, dr?dr->version:0, dr&&dr->pdfName?dr->pdfName:"-", cr?cr->version:0, cr?cr->zertifikatHandle:0, cr&&cr->pin?cr->pin:"-", strlen(d), th);
   put(r,b);
   if (dr && dr->pdfName){ FILE* f=fopen(dr->pdfName,"wb"); fputs("%PDF-mock",f); fclose(f); }

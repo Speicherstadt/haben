@@ -2,6 +2,7 @@ import { gcdFacts } from "./gcd.ts";
 import type { AnlagenspiegelZeile, Cents, EbilanzZuordnung } from "@haben/core";
 import { splitStrasse } from "../nachricht.ts";
 import { elsterXml } from "../xml.ts";
+import { zeichenErsetzen } from "../zeichensatz.ts";
 import { type EbilanzKontensaldo, kontennachweis, kontennachweisXml } from "./kontennachweis.ts";
 import {
   EbilanzError,
@@ -193,10 +194,7 @@ export function datenlieferant(firma: EbilanzInput["firma"]): string {
     firma.telefon ?? "",
     firma.email ?? "",
   ];
-  return teile
-    .map((t) => t.replaceAll(";", ",").trim())
-    .join("; ")
-    .slice(0, 256);
+  return zeichenErsetzen(teile.map((t) => t.replaceAll(";", ",").trim()).join("; "), 256);
 }
 
 /**

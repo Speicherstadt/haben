@@ -226,7 +226,8 @@ export function dauerbelegProbleme(vorlage: {
     a.category === PRIVATENTNAHME && a.parentKey ? `${a.category}|${a.parentKey}` : `${a.category}|${a.taxRate}`,
   );
   if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie.");
-  // Wie am Beleg (buchungsreife): Der Bescheid des Zolls steht allein, sonst ließe sich kein Beleg aus der Vorlage buchen
+  // Ein Beleg lässt die Einfuhrumsatzsteuer neben anderen Positionen zu (#3648); eine Vorlage nicht: Ein Bescheid oder Sammelbeleg des
+  // Zolls wiederholt sich nicht Monat für Monat, und die Vorlage soll nicht mehr können als nötig
   const betrieblich = vorlage.amounts.filter((a) => a.category !== PRIVATENTNAHME);
   if (betrieblich.some((a) => a.category === "einfuhrumsatzsteuer") && betrieblich.some((a) => a.category !== "einfuhrumsatzsteuer"))
     probleme.push(EINFUHR_NICHT_AUFTEILEN);

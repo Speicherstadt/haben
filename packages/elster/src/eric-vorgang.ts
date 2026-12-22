@@ -1,4 +1,5 @@
 import { testabruf } from "./postfach.ts";
+import { mitPruefgrund } from "./rueckgabepuffer.ts";
 import { mitServerMeldung } from "./serverantwort.ts";
 
 const ERIC_OK = 0;
@@ -53,13 +54,16 @@ export function bearbeiteVorgang(
     const code = mitTransferhandle
       ? eric.EricBearbeiteVorgang43(xml, request.datenartVersion, flags, druck, crypto, datenabholung ? [0] : null, rueckgabe, serverantwort)
       : eric.EricBearbeiteVorgang(xml, request.datenartVersion, flags, druck, crypto, rueckgabe, serverantwort);
+    const responseXml = eric.EricRueckgabepufferInhalt(rueckgabe) ?? "";
     const serverResponseXml = eric.EricRueckgabepufferInhalt(serverantwort) ?? "";
     const message = fehlerText(eric, code);
     return {
       code,
-      // Bei einem Fehler nennt ERiC nur den allgemeinen Text; was der Server bemängelt, steht in seiner Antwort (#525)
-      message: code === ERIC_OK ? message : mitServerMeldung(message, serverResponseXml, testabruf(request.op, request.xml)),
-      responseXml: eric.EricRueckgabepufferInhalt(rueckgabe) ?? "",
+      // Bei einem Fehler nennt ERiC nur den allgemeinen Text; was seine Prüfregeln bemängeln, steht im Rückgabepuffer, was
+      // der Server bemängelt, in seiner Antwort (#525)
+      message:
+        code === ERIC_OK ? message : mitServerMeldung(mitPruefgrund(message, responseXml, request.xml), serverResponseXml, testabruf(request.op, request.xml)),
+      responseXml,
       serverResponseXml,
     };
   } finally {

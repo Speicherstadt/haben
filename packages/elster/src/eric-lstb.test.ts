@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hatJahresPlugin } from "./eric-plugins.ts";
-import { ericMeldungen } from "./formatprobe.ts";
+import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { ericHomeIn } from "./install.ts";
 import { buildLStBStornoXml, buildLStBXml, LSTB_SCHNITTSTELLEN } from "./lstb.ts";
 import { LSTB_BASIS, LSTB_STORNO, LSTB_WERTE } from "./lstb.testdaten.ts";

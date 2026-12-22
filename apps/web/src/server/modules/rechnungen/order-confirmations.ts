@@ -80,7 +80,7 @@ async function directContent(tx: Tx, company: Company, standard: { kopf: string;
   if (!contact) throw new OrderConfirmationError("Kontakt nicht gefunden.");
   const customUnits = await loadUnitCodes(tx);
   const unknown = input.lines.find((line) => !Object.hasOwn(UNITS, line.unit) && !Object.hasOwn(customUnits, line.unit));
-  if (unknown) throw new OrderConfirmationError(`Unbekannte Einheit „${unknown.unit}“. Unter Einstellungen › Rechnungen › Einheiten anlegen.`);
+  if (unknown) throw new OrderConfirmationError(`Unbekannte Einheit „${unknown.unit}“. Unter Einstellungen › Stammdaten › Einheiten anlegen.`);
   const { taxTreatment, taxDetails, exemptionReason } = outgoingTaxColumns({
     ...input,
     taxTreatment: input.taxTreatment ?? (company.kleinunternehmer ? "kleinunternehmer" : "regulaer"),

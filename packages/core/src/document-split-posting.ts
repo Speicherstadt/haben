@@ -102,6 +102,10 @@ export function documentSplitPosting(
   if (vorsteuerNochNichtAbziehbar && reverseCharge && reverseCharge !== "eu")
     throw new RangeError("Noch nicht abziehbare Vorsteuer gibt es nicht bei § 13b aus dem Drittland; er hat seinen eigenen Zeitpunkt");
   const parken = erstattetBezahltes || vorsteuerNochNichtAbziehbar;
+  // Einfuhrumsatzsteuer je Position (#3648): wie der Bescheid allein (documentPosting) nur mit vollem Abzug, ohne § 13b und
+  // ohne Erstattung. Sie entsteht mit der Einfuhr: Parkt die Leistung der anderen Positionen ihre Vorsteuer, bleibt sie dabei.
+  if (lines.some((line) => line.category === "einfuhrumsatzsteuer") && (reverseCharge || erstattetBezahltes || buchungsAnteil(vorsteuerAbzug) !== 10_000))
+    throw new RangeError("Die Einfuhrumsatzsteuer braucht vollen Vorsteuerabzug und gibt es weder bei § 13b noch an einer Gutschrift, die Bezahltes erstattet");
   if (reverseCharge && !(reverseCharge in REVERSE_CHARGE_IN)) throw new RangeError(`${reverseCharge} mit Aufteilung wird nicht unterstützt`);
   const rcCode = reverseCharge ? REVERSE_CHARGE_IN[reverseCharge].code : null;
   if (rcCode && totals.taxes.some((t) => t.rate !== 1900 && t.rate !== 700)) throw new RangeError("§ 13b: Steuersatz muss 19 % oder 7 % sein");
@@ -175,6 +179,12 @@ function aufwandszeilen(o: {
     if (line.category === PRIVATENTNAHME) {
       // Bei § 13b trägt das Netto der Entnahme den Steuerschlüssel
       if (rcCode) add(ACCOUNTS[kontenrahmen].privatentnahmen, zeilenCode, line.net, { satz: line.taxRate });
+      continue;
+    }
+    // Einfuhrumsatzsteuer (#3648): der ganze Betrag der Position auf das Konto „Entstandene Einfuhrumsatzsteuer“ mit dem
+    // Schlüssel EUSt, in der Voranmeldung Kz 62; ohne Steuer im Betrag und ohne Kostenstelle
+    if (line.category === "einfuhrumsatzsteuer") {
+      add(account, "EUSt", line.net + line.tax, { satz: line.taxRate });
       continue;
     }
     const kostenstellen: Kostenstellen = {

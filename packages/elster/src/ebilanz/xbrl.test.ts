@@ -176,5 +176,9 @@ describe("E-Bilanz: Summen nach den Rechenregeln der Taxonomie 6.9", () => {
     expect(datenlieferant({ name: "Nordlicht; GmbH", strasse: "Hafenallee 3a", plz: "28217", ort: "Bremen", email: "a@b.de" })).toBe(
       "Nordlicht, GmbH; Hafenallee; 3; a; ; 28217; Bremen; Deutschland; ; a@b.de",
     );
+    // Ohne Telefon und E-Mail bleiben die leeren Angaben am Ende stehen; nur ein gekürzter Text verliert sein Leerzeichen
+    expect(datenlieferant({ name: "Nordlicht", strasse: "Hafenallee 3", plz: "28217", ort: "Bremen" })).toBe(
+      "Nordlicht; Hafenallee; 3; ; ; 28217; Bremen; Deutschland; ; ",
+    );
   });
 });
