@@ -216,6 +216,35 @@ describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)
     expect(gelesen.warnings).toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   });
 
+  describe("Vorzeichen des gelesenen Gesamts neben einer Zeile ohne Satz", () => {
+    const gegenRichtung = "Die Beträge laufen gegen die Richtung des Belegs";
+
+    it("die Zeile ohne Satz zählt mit, auch wenn daneben nur eine Gutschrift lesbar ist", () => {
+      const gelesen = felder({ betraege: [zeile("", "100.00", "19.00"), zeile("0", "20.00", "0.00", "minus")], brutto: "99.00" });
+      expect(gelesen.statedGross).toBe(9900);
+      expect(gelesen.warnings).not.toContain(gegenRichtung);
+    });
+
+    it("eine Gutschrift bleibt negativ, gleich wie der Beleg sie druckt", () => {
+      const betraege = [zeile("", "100.00", "19.00", "minus"), zeile("0", "20.00", "0.00")];
+      for (const brutto of ["99.00", "-99.00"]) {
+        const gelesen = felder({ istGutschrift: true, betraege, brutto });
+        expect(gelesen.statedGross).toBe(-9900);
+        expect(gelesen.warnings).not.toContain(gegenRichtung);
+      }
+      expect(felder({ istGutschrift: true, betraege, brutto: null }).statedGross).toBe(-9900);
+    });
+
+    it("bei einer Abrechnung gibt weiter der Rechenweg die Richtung vor, nicht die Kosten", () => {
+      const gelesen = felder({
+        betraege: [zeile("19", "100.00", "19.00"), zeile("", "100.00", "7.00")],
+        brutto: "74.00",
+        abrechnung: { aufwand: "226.00", zahlungen: ["300.00"], saldo: "74.00" },
+      });
+      expect(gelesen.statedGross).toBe(-7400);
+    });
+  });
+
   describe("ohne gelesenes Gesamt", () => {
     const gerechnetAus = (betrag: string) => `Kein Gesamtbetrag gelesen: ${betrag} sind aus allen gelesenen Beträgen gerechnet, prüf sie am Beleg`;
 

@@ -154,6 +154,8 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     );
     expect(amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual([[1900, 5000, 950]]);
     expect(document.statedGross).toBe(9160);
+    // Gerechnet, nicht abgelesen: Das Formular markiert es nicht als „so ausgelesen“, die Steuer zu 19 % schon
+    expect(belege.lautBelegGelesen(document.extraction)).toMatchObject({ gesamt: null, steuer: { 1900: 950 } });
     // Dieselbe Prüfung wie im Formular (formularPruefung)
     const { belegBuchungsvorschau, belegMitVersionBuchen } = await import("./beleg-freigabe.ts");
     const vorschau = (await belegBuchungsvorschau(id))!;
