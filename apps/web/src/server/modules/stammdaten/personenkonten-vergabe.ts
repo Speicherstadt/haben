@@ -80,9 +80,9 @@ export async function sammelkreditorVergeben(tx: Tx, nr: number): Promise<string
   const kontakt = await personenkontoKontakt(tx, "kreditor", nr, null);
   if (kontakt) return `Kreditor ${nr} gehört in Haben schon zu „${kontakt}“.`;
   if (reserved) return `Kreditor ${nr} gehört in Haben schon zu ${reservedOwner(reserved)}.`;
-  if ((await journalNummern(tx, "kreditor")).includes(nr)) return `Auf Kreditor ${nr} gehen schon Buchungen im Journal, etwa aus einem Belegimport.`;
-  // Etwa der frühere Stand eines Kontakts, den es nicht mehr gibt
-  return (await vergebeneNummern(tx, "kreditor")).has(nr) ? `Kreditor ${nr} stand schon an einem Kontakt.` : null;
+  // Mehr Quellen hat vergebeneNummern nicht: Frühere Stände und exportierte Nummern hängen per Fremdschlüssel (ohne Cascade)
+  // an einem bestehenden Kontakt, personenkontoKontakt findet sie also oben
+  return (await journalNummern(tx, "kreditor")).includes(nr) ? `Auf Kreditor ${nr} gehen schon Buchungen im Journal, etwa aus einem Belegimport.` : null;
 }
 
 /** Hält die Nummer als Sammelkreditor frei; danach bekommt sie kein Kontakt, auch nach einer Änderung der Einstellung */
