@@ -138,8 +138,8 @@ const bruttosumme = (zeilen: readonly Betragszeile[]): Cents => zeilen.reduce<Ce
 /**
  * Ergeben die Kosten schon die Differenz (keine Vorauszahlung, oder die Zeilen sind der Saldo je Satz), gibt es nichts zu
  * teilen: Jeder Satz behält sein Netto mit der Steuer darauf, auch einer im Minus. Den Rest trägt wie bei `distribute` der
- * größte Anteil, hier unter den Sätzen mit Steuer. Er mindert dessen Steuer ganz, erhöht sie aber nur um das, was Haben selbst
- * gerundet haben kann, das Übrige zählt zum Netto: Es kann auch eine fehlende Kostenposition sein, und abziehbar ist nur die
+ * größte Anteil, hier unter den Sätzen mit Steuer. Er mindert dessen Steuer, erhöht sie aber nur um das, was Haben selbst
+ * gerundet haben kann; das Übrige zählt zum Netto: Es kann auch eine fehlende Kostenposition sein, und abziehbar ist nur die
  * geschuldete Steuer (§ 15 Abs. 1 Satz 1 Nr. 1 UStG). `null` heißt: Es bleibt mehr als eine Rundung.
  */
 export function ohneTeilung(kosten: readonly Betragszeile[], differenz: Differenz): Betragszeile[] | null {
@@ -153,7 +153,10 @@ export function ohneTeilung(kosten: readonly Betragszeile[], differenz: Differen
   const groesstes = Math.max(...mitSteuer.map((a) => Math.abs(a.net)));
   const traeger = mitSteuer.find((a) => Math.abs(a.net) === groesstes);
   if (rest !== 0 && !traeger) return null;
-  const restSteuer = differenz.betrag < 0 ? Math.max(rest, -steuer) : Math.min(rest, steuer);
+  // Höchstens um die Rundung hinauf, höchstens bis 0 hinunter; bei einem Storno für einen Satz im Minus spiegelbildlich
+  const traegerSteuer = richtung * (traeger?.tax ?? 0);
+  const spiegel = differenz.betrag < 0 && traegerSteuer < 0 ? -1 : 1;
+  const restSteuer = spiegel * Math.max(Math.min(spiegel * rest, steuer), -Math.abs(traegerSteuer));
   return jeSatz.map((a) => {
     const [mehrNetto, mehrSteuer] = a === traeger ? [rest - restSteuer, restSteuer] : [0, 0];
     // `0 + x`: ein Satz ohne Betrag darf kein −0 werden

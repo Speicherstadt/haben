@@ -129,6 +129,39 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
     ]);
   });
 
+  it("auch im Storno erhöht der Rest die Vorsteuer eines Satzes im Plus nur um die Rundung", () => {
+    // 110 × 0,97 € = 106,70 €, Steuer je Zeile abgerundet 19,80 € statt 20,27 €, dazu −500,00 € zu 0 %: zusammen −373,50 €
+    const abgerundet: Kosten = [
+      [1900, 10_670],
+      [0, -50_000],
+    ];
+    expect(teilen(abgerundet, ohneZahlung(-37_350))).toEqual([
+      [1900, 10_670, 1_980],
+      [0, -50_000, 0],
+    ]);
+    // 119,00 € − 500,00 € = −381,00 €; der Beleg nennt −380,50 €
+    const fehlt: Kosten = [
+      [1900, 10_000],
+      [0, -50_000],
+    ];
+    expect(teilen(fehlt, ohneZahlung(-38_050))).toEqual([
+      [1900, 10_048, 1_902],
+      [0, -50_000, 0],
+    ]);
+  });
+
+  it.each([1, -1])("der Rest mindert die Steuer eines kleinen Satzes höchstens auf 0,00 €, mal %i", (v) => {
+    // 1,19 € und 500,40 € ergeben 501,59 €, der Beleg nennt 501,19 €: 19 Cent aus der Steuer, 21 Cent aus dem Netto
+    const positionen: Kosten = [
+      [1900, v * 100],
+      [0, v * 50_040],
+    ];
+    expect(teilen(positionen, ohneZahlung(v * 50_119))).toEqual([
+      [1900, v * 79, 0],
+      [0, v * 50_040, 0],
+    ]);
+  });
+
   it("den Rundungscent trägt der größte Satz mit Steuer, nie einer zu 0 %", () => {
     // 19 %: 100,00 € + 19,00 €, 0 %: −500,00 €; der Beleg nennt 381,01 € Guthaben statt 381,00 €
     const positionen: Kosten = [
@@ -156,7 +189,7 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
     ["−0,01 € gegen 0,02 €", [700, -11_122], 2, [10_000, 1_900], [-11_121, -777]],
     ["−0,01 € gegen 0,01 €", [700, -11_122], 1, [10_000, 1_900], [-11_122, -777]],
     ["0,00 € gegen 0,10 €", [0, -11_900], 10, [10_008, 1_902], [-11_900, 0]],
-    ["0,00 € gegen −0,10 €", [0, -11_900], -10, [9_992, 1_898], [-11_900, 0]],
+    ["0,00 € gegen −0,10 €", [0, -11_900], -10, [10_000, 1_890], [-11_900, 0]],
     ["0,00 € gegen 0,50 €", [0, -11_900], 50, [10_048, 1_902], [-11_900, 0]],
   ] as [string, [number, number], number, number[], number[]][])(
     "heben sich zwei Sätze fast auf, dreht ein Rundungscent keine Vorzeichen um: %s",
@@ -177,6 +210,8 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
     ["Positionen ergeben 0,00 €, je Satz −0,01 €", [3_335, 3_335, 3_335], [0, -11_907], 50],
     ["−0,01 € gegen 0,50 €", [10_000], [700, -11_122], 50],
     ["0,50 € gegen −0,50 €", [10_000], [0, -11_850], -50],
+    ["−0,20 € gegen 0,60 €", [10_000], [0, -11_920], 60],
+    ["−0,60 € gegen 0,20 €", [10_000], [0, -11_960], 20],
   ] as [string, number[], [number, number], number][])(
     "bleibt mehr als 50 Cent, teilt Haben nicht und dreht auch nicht: %s",
     (_, neunzehn, anderer, betrag) => {
