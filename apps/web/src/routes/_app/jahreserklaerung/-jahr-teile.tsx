@@ -1,7 +1,7 @@
 import { formatEuro } from "@haben/core";
-import { useState } from "react";
-import { Field } from "../../../components/Field.tsx";
-import { Select } from "../../../components/Select.tsx";
+import { type ReactNode, useState } from "react";
+import type { ConfirmFact } from "../../../components/ConfirmDialog.tsx";
+import { Status } from "../../../components/Status.tsx";
 import { useAfaBuchen } from "../../../components/AfaBuchen.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -55,7 +55,7 @@ export function ArbeitszimmerAufstellungLink({ year, vorhanden }: { year: number
   );
 }
 
-/** `gewaehlt` und `onWahl`: der Betrieb der Auswahl „Anlage EÜR für“, der in der Adresse steht (Suchparameter `betrieb`); nur mit Betrieben */
+/** `gewaehlt` und `onWahl`: der in der Adresse gewählte Eintrag der Liste „Anlage EÜR für“ (Suchparameter `betrieb`); nur mit Betrieben */
 export function EuerSection({ data, gewaehlt, onWahl }: { data: Data; gewaehlt: string | undefined; onWahl: (betrieb: string) => void }) {
   const { betriebe } = data.euer;
   return betriebe ? <EuerJeBetrieb data={data} betriebe={betriebe} gewaehlt={gewaehlt} onWahl={onWahl} /> : <EuerKarte data={data} />;
@@ -165,9 +165,9 @@ function EuerKarte({
 }
 
 /**
- * Mit eingeschalteten Betrieben: der Schalter „Anlage EÜR für“ wählt einen Betrieb oder Gesamt, die Karte zeigt dessen Stand. Die Wahl
- * steht in der Adresse (DESIGN.md, Filter in der Adresse); ohne sie gilt der erste Betrieb ohne Abgabe, den die Seite beim Laden
- * festhält, damit sie nach einer Abgabe nicht von selbst zum nächsten springt.
+ * Mit eingeschalteten Betrieben: eine immer sichtbare Liste aller Betriebe und „Gesamt“ mit Stand und Ergebnis wählt, welche Karte darunter
+ * steht (Kacheln wie die Konten der Bankseite, DESIGN.md › Gewählte Karte). Die Wahl steht in der Adresse (DESIGN.md, Filter in der Adresse);
+ * ohne sie gilt der erste Betrieb ohne Abgabe, den die Seite beim Laden festhält, damit sie nach einer Abgabe nicht von selbst zum nächsten springt.
  */
 function EuerJeBetrieb({
   data,
@@ -187,27 +187,40 @@ function EuerJeBetrieb({
   const gewaehlt = inAdresse ?? anfang;
   const eintrag = betriebe.find((b) => b.betrieb.id === gewaehlt);
   const zeilen = data.euerBetriebe?.find((b) => b.id === gewaehlt)?.euerRows;
+  const kachel = (id: string, name: string, stand: ReactNode, ergebnis: ConfirmFact) => (
+    <button key={id} type="button" className="konto-kachel" aria-current={id === gewaehlt ? "page" : undefined} onClick={() => onWahl(id)}>
+      <span className="konto-kachel-zeile">
+        <span className="ellipsis">{name}</span>
+        {stand}
+      </span>
+      <span className="konto-kachel-zeile">
+        <span>{ergebnis.label}</span>
+        <span className="amount">{ergebnis.value}</span>
+      </span>
+    </button>
+  );
   return (
-    // Der Schalter gehört zur Karte darunter: enger Abstand, halbe Breite wie die Paare im Formular
+    // Die Liste gehört zur Karte darunter: enger Abstand
     <div className="stack" style={{ gap: 8 }}>
-      <div className="form-row cols-2">
-        <Field label="Anlage EÜR für">
-          {(control) => (
-            <Select
-              {...control}
-              value={gewaehlt}
-              onChange={onWahl}
-              options={[
-                ...betriebe.map((b) => ({
-                  value: b.betrieb.id,
-                  label: b.betrieb.name,
-                  description: filingState(b).done ? "Abgegeben" : "Offen",
-                })),
-                { value: GESAMT, label: "Gesamt", description: "Summe aller Betriebe, ohne Abgabe" },
-              ]}
-            />
-          )}
-        </Field>
+      <div className="konten-kacheln betriebe-liste" role="group" aria-label="Anlage EÜR für">
+        {betriebe.map((b) => {
+          const fehler = b.issues.filter((i) => i.tone === "fehler").length;
+          const stand = b.sent ? (
+            <Status tone="ok" inline>
+              Übermittelt
+            </Status>
+          ) : b.submitted ? (
+            <Status tone="ok" inline>
+              Vermerkt
+            </Status>
+          ) : (
+            <Status tone={fehler ? "danger" : "neutral"} inline>
+              {fehler ? `Offen · ${fehler} Fehler` : "Offen"}
+            </Status>
+          );
+          return kachel(b.betrieb.id, b.betrieb.name, stand, jahresergebnisFakt("euer", b.submitted?.amount ?? b.gewinn));
+        })}
+        {kachel(GESAMT, "Gesamt", <span>ohne Abgabe</span>, jahresergebnisFakt("euer", data.euer.gewinn))}
       </div>
       {eintrag && zeilen ? (
         <EuerKarte

@@ -412,7 +412,7 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await expect(iab.getByText(/Rz\. 45/)).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
-  // Anlage EÜR je Betrieb (#484, 3-5): der Schalter wählt den Betrieb, die Abgabe gehört zu ihm, Gesamt hat keine, die Einkommensteuer kopiert nichts
+  // Anlage EÜR je Betrieb (#484, 3-5): die Liste der Betriebe wählt den Betrieb, die Abgabe gehört zu ihm, Gesamt hat keine, die Einkommensteuer kopiert nichts
   const vorjahr = currentYear() - 1;
   // Die Lehrtätigkeit hat im Vorjahr keine Werte und bekäme dort keine Anlage EÜR (betriebeDesJahres); ihr geprüfter IAB gilt dafür als Abzug des Vorjahres
   const sqlBetrieb = testClient(databaseUrlFuer("betriebe"), { max: 1 });
@@ -424,8 +424,10 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
     await sqlBetrieb.end();
   }
   await gehe(page, `/jahreserklaerung/${vorjahr}`);
-  const betriebWahl = page.getByRole("combobox", { name: "Anlage EÜR für" });
+  const betriebWahl = page.getByRole("group", { name: "Anlage EÜR für" });
   await expect(betriebWahl).toBeVisible();
+  // Die Liste zeigt jeden Betrieb mit seinem Stand, auch ohne zu klicken
+  await expect(betriebWahl.getByRole("button", { name: /Lehrtätigkeit.*Offen/ })).toBeVisible();
   // Der Hauptbetrieb steht zuerst und ist noch offen, also beginnt die Seite bei ihm
   const euerHaupt = page.getByRole("region", { name: "Anlage EÜR Hauptbetrieb", exact: true });
   await expect(euerHaupt).toBeVisible();
@@ -440,14 +442,15 @@ test("Betriebe einschalten, KOST1 zuordnen, Bericht je Betrieb lesen und wieder 
   await vermerk.getByRole("button", { name: "Vermerken", exact: true }).click();
   await expect(vermerk).toBeHidden();
   await expect(euerHaupt).toContainText("Abgegeben");
+  await expect(betriebWahl.getByRole("button", { name: /Hauptbetrieb.*Vermerkt/ })).toBeVisible();
   // Der zweite Betrieb ist offen, Gesamt trägt keine Abgabe
-  await pickOption(betriebWahl, "Lehrtätigkeit");
+  await betriebWahl.getByRole("button", { name: /^Lehrtätigkeit/ }).click();
   await expect(page.getByRole("region", { name: "Anlage EÜR Lehrtätigkeit", exact: true })).toContainText("Offen");
   // Die Wahl steht in der Adresse: Neu laden bleibt beim Betrieb
   await expect(page).toHaveURL(/betrieb=/);
   await page.reload();
   await expect(page.getByRole("region", { name: "Anlage EÜR Lehrtätigkeit", exact: true })).toContainText("Offen");
-  await pickOption(betriebWahl, "Gesamt");
+  await betriebWahl.getByRole("button", { name: /^Gesamt/ }).click();
   const euerGesamt = page.getByRole("region", { name: "Anlage EÜR Gesamt", exact: true });
   await expect(euerGesamt).toContainText("Die Anlage EÜR gibst du je Betrieb ab");
   await expect(euerGesamt.getByRole("button", { name: "Andere Wege der Abgabe" })).toHaveCount(0);

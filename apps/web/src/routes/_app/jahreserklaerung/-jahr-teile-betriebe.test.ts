@@ -23,7 +23,7 @@ vi.mock("../../../components/jahreserklaerung/ErklaerteZeilen.tsx", () => ({ Erk
 vi.mock("../../../components/jahreserklaerung/EuerTabelle.tsx", () => ({ EuerTabelle: () => null }));
 
 /*
- * Anlage EÜR je Betrieb (#484, Stufe 3-5): Der Schalter „Anlage EÜR für“ wählt einen Betrieb oder Gesamt; die Karte trägt den Namen des
+ * Anlage EÜR je Betrieb (#484, Stufe 3-5): Die Liste „Anlage EÜR für“ zeigt jeden Betrieb mit Stand und Ergebnis, wählt einen Betrieb oder Gesamt; die Karte trägt den Namen des
  * Betriebs. Die Einkommensteuer zeigt den Gewinn je Betrieb und bietet das Kopieren des Gesamtgewinns nicht an.
  */
 
@@ -56,7 +56,7 @@ const data = (betriebe: object[]) =>
   }) as unknown as Data;
 
 describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
-  it("zeigt den Schalter und beginnt beim ersten Betrieb ohne Abgabe", () => {
+  it("zeigt die Liste der Betriebe mit Stand und Ergebnis und beginnt beim ersten Betrieb ohne Abgabe", () => {
     const html = renderToStaticMarkup(
       createElement(EuerSection, {
         data: data([betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), betrieb("b", "Photovoltaik", null)]),
@@ -64,10 +64,35 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
         onWahl: () => {},
       }),
     );
-    expect(html).toContain("Anlage EÜR für");
+    expect(html).toContain('aria-label="Anlage EÜR für"');
+    expect(html).not.toContain("<select");
+    // Name, Stand und Ergebnis jedes Betriebs; gewählt ist der offene, Gesamt steht dabei
+    expect(html).toMatch(/Beratung.*Übermittelt.*Gewinn.*10,00/);
+    expect(html).toMatch(/Photovoltaik.*Offen.*Gewinn/);
+    expect(html).toContain("Gesamt");
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-current="page"[^>]*>(?:(?!<\/button>).)*Photovoltaik/);
     expect(html).toContain("Anlage EÜR Photovoltaik");
     expect(html).not.toContain("Anlage EÜR Beratung");
     expect(html).toContain("Abgabe Photovoltaik");
+  });
+
+  it("nennt den Stand eines Betriebs: vermerkt, offen und offen mit Fehlern", () => {
+    const fehler = (n: number) => Array.from({ length: n }, () => ({ tone: "fehler", text: "x" }));
+    const html = renderToStaticMarkup(
+      createElement(EuerSection, {
+        data: data([
+          { ...betrieb("a", "Beratung", null), submitted: { filedOn: "2026-03-01" } },
+          betrieb("b", "Photovoltaik", null),
+          { ...betrieb("c", "Lehre", null), issues: fehler(2) },
+        ]),
+        gewaehlt: "gesamt",
+        onWahl: () => {},
+      }),
+    );
+    expect(html).toMatch(/Beratung.*Vermerkt/);
+    expect(html).toMatch(/Offen · 2 Fehler/);
+    expect(html.match(/Offen · /g)).toHaveLength(1);
   });
 
   it("zeigt den Betrieb aus der Adresse, nicht den ersten offenen; ein unbekannter fällt auf den Anfang zurück", () => {

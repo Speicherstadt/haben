@@ -5,6 +5,7 @@ import { GewstSection, KapgAngaben, KstSection } from "../../../components/KapgE
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
 import { getAnnualReturns } from "../../../server/functions/annual.ts";
 import styles from "../../../styles/auswertungen.css?url";
+import bankStyles from "../../../styles/bank.css?url";
 import { TaxYearStatus } from "../../../components/jahreserklaerung/TaxYearStatus.tsx";
 import { EstSection } from "./-jahr-est.tsx";
 import { GbrGewerbesteuer } from "./-gbr-gewerbesteuer.tsx";
@@ -21,8 +22,15 @@ export const Route = createFileRoute("/_app/jahreserklaerung/$jahr")({
     if (!Number.isInteger(year) || year < 2000 || year > 2100) throw notFound();
     return getAnnualReturns({ data: year });
   },
-  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(`Jahreserklärung ${loaderData?.year ?? ""}`) }], links: [{ rel: "stylesheet", href: styles }] }),
-  // betrieb: Die Wahl „Anlage EÜR für“ mit eingeschalteten Betrieben (#484): ein Betrieb oder „gesamt“
+  head: ({ loaderData }) => ({
+    meta: [{ title: tabTitel(`Jahreserklärung ${loaderData?.year ?? ""}`) }],
+    links: [
+      { rel: "stylesheet", href: styles },
+      // Die Betriebe der Anlage EÜR stehen als Kacheln wie die Konten der Bankseite
+      { rel: "stylesheet", href: bankStyles },
+    ],
+  }),
+  // betrieb: Die Wahl in der Liste „Anlage EÜR für“ mit eingeschalteten Betrieben (#484): ein Betrieb oder „gesamt“
   validateSearch: (search: Record<string, unknown>): { betrieb?: string } => ({
     ...(typeof search.betrieb === "string" && /^([0-9a-f-]{36}|gesamt)$/i.test(search.betrieb) ? { betrieb: search.betrieb } : {}),
   }),
