@@ -190,9 +190,12 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await expect(rows.nth(1).getByLabel("Betrag")).toHaveAccessibleDescription("Zusammen fehlen noch -3,00 €.");
   await rows.nth(1).getByLabel("Betrag").fill("-43,00");
   await expect(rows.nth(1).getByLabel("Betrag")).not.toHaveAttribute("aria-invalid");
+  // Jeder Teil ohne Beleg nimmt eine eigene Notiz (#2438)
+  await rows.nth(1).getByLabel("Notiz für Teil 2 (optional)").fill("Säumnis Vorjahr");
   await mitServerAufrufen(page, () => form.getByRole("button", { name: "Aufteilen und buchen" }).click());
   await expect(panel.getByText(`Steuer: Gewerbesteuer ${bezugsjahr} · Zahlung`)).toBeVisible();
   await expect(panel.getByText(`Steuer: Gewerbesteuer ${bezugsjahr} · Verspätungszuschlag (§ 152 AO) oder Zwangsgeld (§ 329 AO)`)).toBeVisible();
+  await expect(panel.getByText("Notiz: Säumnis Vorjahr")).toBeVisible();
 
   // Keine Betriebsausgabe: die EÜR nennt die Gewerbesteuer nur nachrichtlich
   await go("/auswertungen");
@@ -395,8 +398,21 @@ test("Direkt buchen auf eine Kategorie: Zahlung eines Privatkunden mit 19 %, Aus
   await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "telefon");
   await expect(panel.getByRole("combobox", { name: "Steuersatz", exact: true })).toBeHidden();
   await expect(panel.getByText(/ohne Vorsteuer/)).toBeVisible();
+  await panel.getByLabel("Notiz (optional)").fill("Prepaid fürs Diensthandy");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Buchen", exact: true }).click());
   await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
+  // Unter „Zugeordnet“ lässt sich die Notiz ändern und wieder entfernen (#2438)
+  await expect(panel.getByText("Notiz: Prepaid fürs Diensthandy")).toBeVisible();
+  await panel.getByRole("button", { name: "Notiz ändern" }).click();
+  await expect(panel.getByLabel("Notiz", { exact: true })).toBeFocused();
+  await panel.getByLabel("Notiz", { exact: true }).fill("Guthaben Diensthandy");
+  await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());
+  await expect(panel.getByText("Notiz: Guthaben Diensthandy")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Notiz ändern" })).toBeFocused();
+  await panel.getByRole("button", { name: "Notiz ändern" }).click();
+  await panel.getByLabel("Notiz", { exact: true }).fill("");
+  await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());
+  await expect(panel.getByRole("button", { name: "Notiz hinzufügen" })).toBeVisible();
 
   // In der Voranmeldung des Monats als Direktbuchung unter Kz 81, verlinkt auf den Bankumsatz mit seiner Zuordnung
   await go(`/umsatzsteuer/${day(0).slice(0, 7)}`);

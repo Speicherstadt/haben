@@ -45,6 +45,7 @@ import {
   returnBooking,
   type Zuordnungsziel,
 } from "./payment-booking.ts";
+import { addNote, notizSchema } from "./allocation-notes.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 /**
@@ -116,6 +117,8 @@ const allocationOptionsSchema = z.object({
   partnerNumber: gbrPartnerNumberSchema.optional(),
   kost1Id: z.uuid().nullish(),
   kost2Id: z.uuid().nullish(),
+  /** Nur an direkt gebuchten Zuordnungen (#2438) */
+  note: notizSchema.optional(),
 });
 
 const allocationTargetSchema = z.discriminatedUnion("kind", [
@@ -290,6 +293,7 @@ export async function bookPart(
     gbrPartnerNumber,
     lines: onLedger(lines, company.kontenrahmen, bank),
   });
+  if (part.note?.trim()) await addNote(tx, { id: allocation!.id, kind, ...target }, part.note);
   // Zahlung vor der Ausführung (#693): Die vorausdatierte Freigabe zurücknehmen, den Rest wieder festschreiben —
   // nach der Buchung, damit der gezogene Anteil im Journal steht und der Saldo den Rest zeigt
   if (part.kind === "document") await freigabeNachziehen(tx, part.documentId, company, date);

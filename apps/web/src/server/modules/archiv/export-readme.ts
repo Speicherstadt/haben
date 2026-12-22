@@ -75,8 +75,9 @@ kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbesta
 bank/<IBAN>/umsaetze.csv Importierte Kontoumsätze je Konto (Zahlungsdienstleister unter ihrem Namen).
                          Bestätigte Dubletten behalten ihren Betrag und ihre Importdatei,
                          stehen als Dublette in der Liste und haben einen offenen Betrag von 0.
-bank/zuordnungen.csv     Zuordnungen zu Rechnungen, Belegen und Direktbuchungen.
-                         Aufhebungen stehen als Gegenzeile in der Datei.
+bank/zuordnungen.csv     Zuordnungen zu Rechnungen, Belegen und Direktbuchungen,
+                         mit der Notiz einer Direktbuchung. Aufhebungen stehen
+                         als Gegenzeile in der Datei.
 bank/belege/<Zuordnungs-ID>/ Externe PDFs zu steuerfreien Direktbuchungen im Zahlungsjahr.
                          Die Zuordnungs-ID steht in bank/zuordnungen.csv.
 bank/verrechnungen.csv   Nur bei Verrechnungen (etwa Kartenprüfung und Rückbuchung).

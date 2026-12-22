@@ -12,6 +12,7 @@ import {
 import { buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
+import { allocationNotes } from "../bank/index.ts";
 import { ledgerRange } from "../buchhaltung/index.ts";
 import { loadCompany, personenkontoKey, vergibPersonenkonten, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
@@ -146,6 +147,7 @@ export async function datevExport(
   const vorgaenge = await datevVorgaenge(entries);
   const storniert = await stornierte(entries.map((e) => e.id));
   const sonstigeErtraege = await sonstigeErtragsZuordnungen(entries);
+  const notizen = await direktbuchungsNotizen(entries);
   const journal = entries.map((e) => {
     const vorgang = vorgaenge.get(e.sourceId);
     return {
@@ -156,6 +158,7 @@ export async function datevExport(
       eroeffnung: e.sourceType === "eroeffnung" || vorgang?.inEroeffnung === true,
       date: e.date,
       description: e.description,
+      note: e.sourceType === "allocation" ? notizen.get(e.sourceId) : undefined,
       voucher: vorgang?.voucher ?? "",
       locked: e.lockedAt !== null,
       sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
@@ -234,6 +237,16 @@ async function vergibFuerExport(actor: string, fehlend: Parameters<typeof vergib
     if (error instanceof UserError) throw new DatevExportError(error.message);
     throw error;
   }
+}
+
+/** Notiz je Zuordnung (#2438); die Gegenzeile bekommt die der aufgehobenen */
+async function direktbuchungsNotizen(entries: readonly { sourceType: string; sourceId: string }[]): Promise<Map<string, string>> {
+  const ids = entries.filter((e) => e.sourceType === "allocation").map((e) => e.sourceId);
+  if (ids.length === 0) return new Map();
+  const a = schema.allocations;
+  const rows = await db.select({ id: a.id, reversesId: a.reversesId }).from(a).where(inArray(a.id, ids));
+  const notes = await allocationNotes(rows.map((r) => r.reversesId ?? r.id));
+  return new Map(rows.flatMap((r) => (notes.has(r.reversesId ?? r.id) ? [[r.id, notes.get(r.reversesId ?? r.id)!] as const] : [])));
 }
 
 /** Zuordnungen aus „Direkt buchen“ auf sonstige betriebliche Erträge; ihre Buchung und Gegenbuchung exportieren brutto (#2347) */
