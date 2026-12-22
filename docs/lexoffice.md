@@ -155,7 +155,7 @@ Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer.md#umsätze-ohne-steuer-kz-21
 | „Innergemeinschaftlicher Erwerb“ zu einem anderen Satz, etwa 16 % im zweiten Halbjahr 2020 | „Andere Bezüge“ | keine |
 | jede andere mit „13b“ im Namen | „Andere Bezüge“ | keine |
 
-Der Betrag der Position zählt als Netto, die Steuer rechnet Haben je Beleg dazu. In Kz 66 geht sie nicht ein. Kennt Haben die Kennzahlen nicht, nennt der Abgleich die Kategorie, beim Erwerb mit dem Satz, und das Jahr bleibt unvollständig: Vergleiche diese Belege mit deiner Voranmeldung; Erwerbe zu 5 und 16 % meldet Lexware Office in [Kz 95 und 61](https://help.lexware.de/de-form/articles/548036). Dasselbe gilt für Kategorien ohne „13b“ im Namen, die eine Sicherung aus der Web-Oberfläche als Reverse Charge führt.
+Der Betrag der Position zählt als Netto, die Steuer rechnet Haben je Beleg dazu. In Kz 66 geht sie nicht ein. Kennt Haben die Kennzahlen nicht, nennt der Abgleich die Kategorie, beim Erwerb mit dem Satz, und das Jahr bleibt unvollständig: Vergleiche diese Belege mit deiner Voranmeldung. Dasselbe gilt für Kategorien, die nicht in der Tabelle stehen, die eine Sicherung aus der Web-Oberfläche aber als Reverse Charge führt. Erwerbe zu 5 und 16 % meldet Lexware Office in [Kz 95 und 61](https://help.lexware.de/de-form/articles/548036), zu 0 % in [Kz 90](https://help.lexware.de/de-form/articles/548213).
 
 Haben ordnet beim Anzeigen ein; schon hochgeladene oder abgerufene Belege brauchst du nicht neu zu holen. Hast du einen solchen Beleg bis Version 0.19.1 als [offenen Posten](umzug.md#schritt-3-offene-posten-übernehmen) übernommen, bleibt er in Haben falsch in Netto und Vorsteuer aufgeteilt; der Zahlbetrag stimmt.
 

@@ -33,7 +33,7 @@ export function lexware13bVouchers(v: Beleg): LegacyVatVoucher[] {
  * Web-Oberfläche und ist nicht dokumentiert; gesehen ist nur `false` bei Kategorien ohne § 13b
  * (packages/import/test-fixtures/lexoffice-web). Darum warnt es nur und ordnet nichts zu.
  */
-export const LEXWARE_REVERSE_CHARGE = sql<
+export const LEXWARE_REVERSE_CHARGE_FLAG = sql<
   (string | null)[]
 >`jsonb_path_query_array(lexoffice_vouchers.raw, '$.web.details.bookkeepingVoucherItems[*].* ? (@.reverseCharge == true).name')`;
 

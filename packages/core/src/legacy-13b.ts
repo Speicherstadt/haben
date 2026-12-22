@@ -31,7 +31,7 @@ export const REVERSE_CHARGE_FIELDS = { eu: EU, other: OTHER };
 /**
  * Innergemeinschaftlicher Erwerb je Satz mit der Vorsteuer daraus (§ 15 Abs. 1 Satz 1 Nr. 3 UStG), Vordruck USt 1 A und
  * https://help.lexware.de/de-form/articles/548036. Andere Sätze meldet man in Kz 90 (0 %) oder Kz 95 und 98; die rechnet
- * legacyVatByMonth nicht nach.
+ * legacyVatByMonth nicht nach. Kz 61 zählt wie Kz 66 ohne Blick darauf, ob du Kleinunternehmer warst.
  */
 const ACQUISITION: Record<number, typeof EU> = { 1900: { net: "89", tax: ["61"] }, 700: { net: "93", tax: ["61"] } };
 
