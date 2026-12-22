@@ -11,6 +11,8 @@ import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
 const merker = (aufwand: number, betrag: number): AbrechnungMerker => ({
   ...{ aufwand, zahlungen: aufwand === betrag ? [] : [aufwand - betrag], saldo: betrag, kostensumme: aufwand, betrag },
 });
+/** Nichts vorausgezahlt, der Betrag geht zurück */
+const storno = (aufwand: number): AbrechnungMerker => ({ ...merker(aufwand, aufwand), saldo: -aufwand, betrag: -aufwand });
 const teilen = (kosten: readonly (readonly [taxRate: number, net: number, tax: number])[], m: AbrechnungMerker) =>
   abrechnungBetraege(
     kosten.map(([taxRate, net, tax]) => ({ taxRate, net, tax })),
@@ -64,6 +66,52 @@ describe("abrechnungBetraege mit Nettobeträgen", () => {
         [700, -2_000, -140],
       ],
       merker(8_000, 5_000),
+      null,
+    ],
+    [
+      "Storno ohne Minus an den Zeilen",
+      [
+        [1900, 10_000, 1_900],
+        [700, -2_000, -140],
+      ],
+      storno(8_000),
+      [
+        [1900, -10_000, -1_900],
+        [700, 2_000, 140],
+      ],
+    ],
+    // Netto rundet nichts: Auch bei 0,20 € sagt das Vorzeichen, dass es ein Storno ist. 7 % von 99,80 € sind 6,99 €
+    [
+      "Storno ohne Minus an den Zeilen, die Sätze heben sich fast auf",
+      [
+        [1900, 10_000, 1_900],
+        [700, -9_980, -699],
+      ],
+      storno(20),
+      [
+        [1900, -10_000, -1_900],
+        [700, 9_980, 699],
+      ],
+    ],
+    [
+      "die Sätze heben sich ganz auf",
+      [
+        [1900, 10_000, 1_900],
+        [700, -10_000, -700],
+      ],
+      merker(0, 0),
+      [
+        [1900, 10_000, 1_900],
+        [700, -10_000, -700],
+      ],
+    ],
+    [
+      "die Sätze heben sich ganz auf, mit Vorauszahlung: kein Verhältnis",
+      [
+        [1900, 10_000, 1_900],
+        [700, -10_000, -700],
+      ],
+      merker(0, -5_000),
       null,
     ],
   ])("%s", (_, kosten, m, erwartet) => {

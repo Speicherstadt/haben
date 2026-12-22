@@ -150,6 +150,43 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung: Probe der Aufteilung und Speicher
     expect(Math.abs(gebucht["1571"]! - 700)).toBeLessThanOrEqual(3);
   }, 30_000);
 
+  it.each([
+    ["SKR03", "ist", { "1571": -777, "1576": 1_900, "1600": -2, "4210": -1_121 }],
+    ["SKR04", "soll", { "1401": -777, "1406": 1_900, "3300": -2, "6310": -1_121 }],
+  ] as const)(
+    "heben sich 19 % und 7 % bis auf 2 Cent auf, bucht jeder Satz mit seinem Vorzeichen (%s, %s)",
+    async (rahmen, art, erwartet) => {
+      await firma(rahmen, art);
+      // 119,00 € und −111,22 € − 7,76 € (je Zeile gerundet) = 0,02 €; Haben rechnet −7,79 € und kommt auf −0,01 €
+      const id = await auslesen(antwort("0.02", { betraege: betraege(["19", "100.00", "19.00"], ["7", "-111.22", "-7.76"]) }));
+      await speichern(id);
+      expect(await hinweise(id)).toEqual([]);
+      await documents.bookDocument(actor, id);
+      expect(await salden(id)).toEqual(erwartet);
+    },
+    30_000,
+  );
+
+  it("fehlt eine Position über 0,50 €, bucht der Server ihren Betrag als Aufwand, nicht als Vorsteuer", async () => {
+    await firma();
+    // 19 %: 100,00 € und 0,42 €, Steuer 19,08 €; die Position über 0,42 € fehlt nach dem Bearbeiten
+    const id = await auslesen(antwort("226.50", { betraege: betraege(["19", "100.42", "19.08"], ["7", "100.00", "7.00"]) }));
+    const position = (taxRate: number) => ({ category: "miete", ownAccountId: null, taxRate, net: 10_000, tax: null, description: "", parentId: null });
+    await speichern(id, { positions: [position(1900), position(700)] });
+    await documents.bookDocument(actor, id);
+    expect(await salden(id)).toEqual({ "1571": 700, "1576": 1_902, "1600": -22_650, "4210": 20_048 });
+  }, 30_000);
+
+  it("rundet der Beleg je Zeile ab, bleibt nach dem Speichern die gedruckte Steuer", async () => {
+    await firma();
+    // 110 × 0,97 € = 106,70 €, Steuer je Zeile 0,18 € statt 0,1843 €: 19,80 € statt 20,27 €
+    const id = await auslesen(antwort("233.50", { betraege: betraege(["19", "106.70", "19.80"], ["7", "100.00", "7.00"]) }));
+    await speichern(id);
+    expect(await hinweise(id)).toEqual([]);
+    await documents.bookDocument(actor, id);
+    expect(await salden(id)).toEqual({ "1571": 700, "1576": 1_980, "1600": -23_350, "4210": 20_670 });
+  }, 30_000);
+
   const NK = zeilen(["19", "33.33"], ["19", "33.33"], ["19", "33.34"], ["7", "100.00"]);
   /** 226,00 € nach 100 : 100 verteilt, je Satz 113,00 € (Stand v0.19.1); `v` dreht für Storno */
   async function verschieben(id: string, v: 1 | -1 = 1) {
