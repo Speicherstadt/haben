@@ -116,14 +116,18 @@ function positionAmounts(p: SevDocumentPos | SevVoucherPos): { net: Cents; tax: 
 // ------------------------------------------------------------ Zahlungen
 
 const PAID = 1000;
+const PARTLY_PAID = 750;
+const hasAmount = (paidAmount: string | number | null | undefined) => paidAmount != null && paidAmount !== "";
 
 /**
  * Zahlungsstand ohne erfundene Einzelzahlungen: paidAmount/payDate belegen keine zeitliche Aufteilung. Ausgeglichen
  * ist payDate laut sevDesk-OpenAPI der Tag der Zahlung (https://api.sevdesk.de/openapi.yaml) und wird paidDate;
- * fehlt es, bleibt paidDate leer statt des Belegdatums.
+ * fehlt es, bleibt paidDate leer statt des Belegdatums. Nennt sevDesk eine Teilzahlung ohne Betrag (Gutschriften haben kein
+ * paidAmount), ist sie teilweise bezahlt mit dem ganzen Betrag offen: So erkennt paymentHistoryIssue den ungeklärten Rest.
  */
 function payments(statusCode: number, gross: Cents, paidAmount: string | number | null | undefined, payDate: string | null | undefined): ImportedPayments {
   const absGross = Math.abs(gross);
+  if (statusCode === PARTLY_PAID && !hasAmount(paidAmount)) return { status: "partlyPaid", openAmount: gross + 0, paidDate: null, items: [] };
   let paid = Math.min(Math.abs(cents(paidAmount)), absGross);
   if (statusCode === PAID) paid = absGross;
   const open = absGross - paid;
@@ -136,20 +140,30 @@ function payments(statusCode: number, gross: Cents, paidAmount: string | number 
 }
 
 /** Was sevDesk in der Belegliste zum Zahlungsstand nennt */
-type SevPaymentFields = Pick<SevInvoice, "status" | "paidAmount" | "payDate">;
+export type SevPaymentFields = Pick<SevInvoice, "status" | "paidAmount" | "payDate" | "sumGross">;
 
 /**
  * Status und Zahlungsstand eines Belegs aus einem späteren Abruf der Belegliste (#2645), gerechnet gegen den archivierten
- * Betrag: Die Archivkopie bleibt, wie sie ist, auch wenn sevDesk den Beleg inzwischen geändert hat.
+ * Betrag: Die Archivkopie bleibt, wie sie ist. Hat sevDesk den Beleg seitdem über einen anderen Betrag (`archivedSumGross`),
+ * sagt eine Teilzahlung nicht, was vom archivierten Betrag offen ist.
  */
-export function mapSevPaymentState(raw: SevPaymentFields, gross: Cents): { status: string; payment: ImportedPayments } {
+export function mapSevPaymentState(
+  raw: SevPaymentFields,
+  gross: Cents,
+  archivedSumGross: SevInvoice["sumGross"],
+): { status: string; payment: ImportedPayments } {
   const status = sevNumber(raw.status);
-  return { status: statusName(status, String(raw.status ?? "")), payment: payments(status, gross, raw.paidAmount, raw.payDate) };
+  const comparable = cents(raw.sumGross) === cents(archivedSumGross);
+  return { status: statusName(status, String(raw.status ?? "")), payment: payments(status, gross, comparable ? raw.paidAmount : null, raw.payDate) };
 }
 
-/** Führt sevDesk den Beleg in beiden Antworten gleich: bezahlt oder nicht, bezahlter Betrag, Zahldatum? */
+/** Führt sevDesk den Beleg in beiden Antworten gleich: bezahlt oder nicht, bezahlter Betrag (oder teilweise ohne Betrag), Zahldatum? */
 export function sameSevPaymentState(a: SevPaymentFields, b: SevPaymentFields): boolean {
-  const key = (r: SevPaymentFields) => `${sevNumber(r.status) === PAID}|${Math.abs(cents(r.paidAmount))}|${lexDate(r.payDate) ?? ""}`;
+  const key = (r: SevPaymentFields) => {
+    const status = sevNumber(r.status);
+    const amount = status === PARTLY_PAID && !hasAmount(r.paidAmount) ? "teilweise" : Math.abs(cents(r.paidAmount));
+    return `${status === PAID}|${amount}|${lexDate(r.payDate) ?? ""}`;
+  };
   return key(a) === key(b);
 }
 

@@ -42,7 +42,7 @@ export {
   visiblePayment,
 } from "./payment-history.ts";
 export { effectiveCategories } from "./lexware-13b.ts";
-export { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "./sevdesk-richtung.ts";
+export { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType, expenseCreditNote } from "./sevdesk-richtung.ts";
 export {
   accountingTypeExpense,
   accountingTypeKinds,

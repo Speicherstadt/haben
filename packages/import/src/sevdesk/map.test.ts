@@ -272,14 +272,17 @@ describe("mapSevInvoice ohne Positionen", () => {
 });
 
 describe("Zahlungsstand aus einem späteren Abruf (#2645)", () => {
-  const offen = { status: "200", paidAmount: 0, payDate: null };
-  const bezahlt = { status: "1000", paidAmount: 119, payDate: "2025-12-15T00:00:00+01:00" };
+  const offen = { status: "200", paidAmount: 0, payDate: null, sumGross: "119" };
+  const bezahlt = { status: "1000", paidAmount: 119, payDate: "2025-12-15T00:00:00+01:00", sumGross: "119" };
 
   it("rechnet gegen den archivierten Betrag, auch mit dessen Vorzeichen", () => {
-    expect(mapSevPaymentState(offen, 11_900)).toEqual({ status: "open", payment: { status: "open", openAmount: 11_900, paidDate: null, items: [] } });
-    expect(mapSevPaymentState({ ...offen, paidAmount: "50.00" }, 11_900).payment).toMatchObject({ status: "partlyPaid", openAmount: 6_900 });
-    expect(mapSevPaymentState(bezahlt, 11_900)).toMatchObject({ status: "paid", payment: { status: "balanced", openAmount: 0, paidDate: "2025-12-15" } });
-    expect(mapSevPaymentState({ ...offen, paidAmount: 50 }, -11_900).payment.openAmount).toBe(-6_900);
+    expect(mapSevPaymentState(offen, 11_900, "119")).toEqual({ status: "open", payment: { status: "open", openAmount: 11_900, paidDate: null, items: [] } });
+    expect(mapSevPaymentState({ ...offen, paidAmount: "50.00" }, 11_900, "119").payment).toMatchObject({ status: "partlyPaid", openAmount: 6_900 });
+    expect(mapSevPaymentState(bezahlt, 11_900, "119")).toMatchObject({
+      status: "paid",
+      payment: { status: "balanced", openAmount: 0, paidDate: "2025-12-15" },
+    });
+    expect(mapSevPaymentState({ ...offen, paidAmount: 50 }, -11_900, "119").payment.openAmount).toBe(-6_900);
   });
 
   it.each([
@@ -290,6 +293,15 @@ describe("Zahlungsstand aus einem späteren Abruf (#2645)", () => {
     ["nicht mehr bezahlt", { ...bezahlt, status: "750" }, false],
   ])("vergleicht zwei Abrufe: %s", (_, neu, gleich) => {
     expect(sameSevPaymentState(bezahlt, neu)).toBe(gleich);
+  });
+
+  // Gutschriften haben kein paidAmount; ein in sevDesk geänderter Beleg passt nicht mehr zum archivierten Betrag
+  it.each([
+    ["ohne Betrag", { ...offen, status: "750", paidAmount: undefined }],
+    ["zu einem inzwischen höheren Beleg", { ...offen, status: "750", paidAmount: 119, sumGross: "238" }],
+  ])("führt eine Teilzahlung %s als teilweise bezahlt mit dem ganzen Betrag offen", (_, raw) => {
+    expect(mapSevPaymentState(raw, 11_900, "119").payment).toEqual({ status: "partlyPaid", openAmount: 11_900, paidDate: null, items: [] });
+    expect(sameSevPaymentState(offen, raw)).toBe(false);
   });
 
   it("wertet teilbezahlt und offen nicht als Änderung, solange der bezahlte Betrag gleich ist", () => {

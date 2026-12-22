@@ -100,6 +100,8 @@ export async function launchSevdeskImport(
   options: { wait?: boolean; web?: { stichtag: string; erstellt: string } } = {},
 ): Promise<string> {
   await refreshImportRuns();
+  // Höchstens jetzt: Ein Zeitpunkt in der Zukunft (falsch gehende Uhr) ließe jede spätere Sicherung als älter gelten (#2645)
+  const web = options.web && { ...options.web, erstellt: new Date(Math.min(Date.parse(options.web.erstellt), Date.now())).toISOString() };
   const progress: LexofficeImportProgress = {
     phase: "kontakte",
     contacts: 0,
@@ -109,7 +111,7 @@ export async function launchSevdeskImport(
     skipped: 0,
     files: 0,
     failed: [],
-    ...(options.web ? { sevdeskWeb: { erstellt: options.web.erstellt } } : {}),
+    ...(web ? { sevdeskWeb: { erstellt: web.erstellt } } : {}),
   };
   const [row] = await withActor(actor, (tx) =>
     tx.insert(schema.lexofficeImports).values({ source: "sevdesk", progress }).returning({ id: schema.lexofficeImports.id }),
@@ -122,7 +124,7 @@ export async function launchSevdeskImport(
   const controller = new AbortController();
   running.set(id, controller);
   const client = clientFor(controller.signal);
-  const job = runImport(actor, id, client, progress, controller.signal, options.web)
+  const job = runImport(actor, id, client, progress, controller.signal, web)
     .then(() => finish(id, progress, "fertig", null))
     .catch((error: unknown) =>
       finish(id, progress, controller.signal.aborted ? "abgebrochen" : "fehler", controller.signal.aborted ? "Abgebrochen." : progressMessage(error)),

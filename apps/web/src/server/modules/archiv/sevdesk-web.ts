@@ -5,7 +5,8 @@ import { SevdeskError } from "./sevdesk-zugang.ts";
 /*
  * Umzug aus einer Sicherung aus der Web-Oberfläche von sevDesk (#3629, Skript /sevdesk-sicherung.js). Derselbe Lauf wie
  * mit API-Token: Der Client bekommt statt fetch mit Token die Antworten aus den hochgeladenen ZIP-Teilen. Haben meldet sich
- * nie selbst bei sevDesk an. Schon übernommene Belege überspringt der Lauf; eine spätere Sicherung holt Fehlendes nach.
+ * nie selbst bei sevDesk an. Schon übernommene Belege überspringt der Lauf; eine spätere Sicherung holt Fehlendes und den neuen
+ * Zahlungsstand (#2645) nach.
  */
 
 /** Basisadresse, unter der die Schlüssel der Sicherung stehen; sie verlässt Haben nie */

@@ -64,6 +64,19 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus fremden Antworten und Siche
   });
 
   describe("kaputte Werte zu einem Beleg", () => {
+    it("meldet ihn schon beim ersten Abruf genau einmal, sperrt ihn und klärt die anderen", async () => {
+      for (const id of ["1", "2"]) {
+        konto.rechnung(id);
+        konto.zahlen("Invoice", id, { betrag: 119, datum: "2025-12-15" });
+      }
+      konto.zustand.verfremden = (body, p) =>
+        p === "/CheckAccountTransactionLog" ? body.replace('"object":{"id":"2"', '"text":"a\\u0000b","object":{"id":"2"') : body;
+      const { progress } = await abruf();
+      expect(progress.failed).toMatchObject([{ lexofficeId: "invoice/2", number: "RE-2" }]);
+      expect(await detail("invoice/1")).toMatchObject({ paymentHistoryIssue: null });
+      expect(await detail("invoice/2")).toMatchObject({ paymentHistoryIssue: expect.stringMatching(/Zahlungshistorie/) });
+    });
+
     it("trägt die anderen Belege nach und sperrt den mit Nulldatum als Zahltag", async () => {
       konto.rechnung("1");
       konto.rechnung("2");

@@ -85,6 +85,8 @@ function paymentProblem(v: Voucher): string | null {
 function legacyItems(v: Voucher, year: number, cutoff: string | undefined): GesamtumsatzItem[] {
   const { start, end } = turnoverRange(year);
   if (v.payment?.history === "storno") return [];
+  // Zu einem übernommenen Posten zählt das Archiv nur bis zum Stichtag, danach die Zahlung in Haben
+  if (cutoff && cutoff < start) return [];
   const problem = paymentProblem(v);
   if (problem) {
     if (paymentHistoryIssue(v) && !unclearFrom(v, start)) return [];

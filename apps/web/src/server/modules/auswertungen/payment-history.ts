@@ -53,7 +53,7 @@ const unpaid = (alias: string) => `coalesce(${alias}.raw->>'paidAmount', '') ~ '
  * teils einen Eintrag in CheckAccountTransactionLog mit amountPaid 0 an; eine Zuordnung über 0 € ist keine Zahlung.
  */
 const stornoUnpaid = (alias: string) => `(${unpaid(alias)} or ${alias}.raw->>'paidAmount' ~ '^0+([.,]0*)?$')`;
-/** Beide nach dem jüngsten Stand: Eine vor dem Storno aufgehobene Zahlung hindert das Paar nicht (#2645) */
+/** Beide nach dem jüngsten Stand: Eine vor dem Storno aufgehobene Zahlung hindert das Paar nicht, solange kein payDate stehen blieb (#2645) */
 const STORNO_PAIRS = sql.raw(`(select coalesce(jsonb_object_agg(member.id, member.date), '{}'::jsonb) from (
   select member.id, storno.date
   from lexoffice_vouchers storno
@@ -170,6 +170,10 @@ function historyIssue(gross: number, payment: LegacyPayment): string | null {
     : `sevDesk-Zahlungshistorie unvollständig: Belegte Einzelzahlungen ergeben ${formatEuro(sum)} von ${formatEuro(paid)} Zahlungsstand; Monatswerte und Stand am Stichtag müssen geklärt werden`;
 }
 
+/** Teilzahlung, deren Betrag sevDesk nicht nennt oder die sich auf einen inzwischen geänderten Beleg bezieht (`mapSevPaymentState`) */
+const PARTIAL_AMOUNT_ISSUE =
+  "sevDesk-Zahlungshistorie unvollständig: Der Beleg ist teilweise bezahlt, der offene Rest aber nicht bestimmbar; Monatswerte und Stand am Stichtag müssen geklärt werden";
+
 /** Ein storniertes Original ist weder offen noch bezahlt; es bleibt im Archiv, wird aber kein offener Posten. */
 const VOIDED_ISSUE = "Original storniert; keine offene Forderung oder Verbindlichkeit, nicht als offener Posten übernehmen.";
 
@@ -194,6 +198,7 @@ export function paymentHistoryIssue(voucher: PaymentSource): string | null {
   if (voucher.source !== "sevdesk") return null;
   const payment = voucher.payment;
   if (payment?.history === "storno") return null;
+  if (payment?.status === "partlyPaid" && Math.abs(payment.openAmount) === Math.abs(voucher.gross)) return PARTIAL_AMOUNT_ISSUE;
   if (payment?.history === "sevdesk") return historyIssue(voucher.gross, payment);
   const paid = payment && (Math.abs(payment.openAmount) !== Math.abs(voucher.gross) || payment.items.length > 0);
   return paid || voucher.status === "paid" || voucher.status === "partlyPaid"

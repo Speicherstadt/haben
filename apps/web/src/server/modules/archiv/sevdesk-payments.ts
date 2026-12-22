@@ -13,30 +13,22 @@ import {
   type SevInvoice,
   type SevVoucher,
 } from "@haben/import";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
+import { isDataException } from "../../errors.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
-import {
-  effectiveAmount,
-  effectiveDirection,
-  effectivePayment,
-  effectivePaymentFields,
-  effectivePaymentIds,
-  effectiveStatus,
-  paymentHistoryIssue,
-  paymentStateAt,
-} from "../auswertungen/index.ts";
+import { effectiveAmount, effectiveDirection, effectivePaymentFields, effectivePaymentIds, paymentStateAt } from "../auswertungen/index.ts";
 
 /*
  * Einzelzahlungen aus sevDesk (#343): CheckAccountTransactionLog ordnet einen Bankumsatz mit Betrag einem Beleg zu,
  * bei geteilten Umsätzen je Beleg einzeln. Dazu der Statusverlauf (Zahlungen ohne Bankumsatz) und die Korrekturen
  * (Skonto, Sonstiges, Mahngebühr, Kursschwankung) aus #3629. Nur lesend; die Archivkopie bleibt unverändert. Neue
  * Zuordnungen kommen als eigene Zeilen hinzu, so werden auch früher übernommene, verdichtete Belege repariert. Ob die
- * Zahlungen den Zahlungsstand ergeben, prüft paymentHistoryIssue; sonst bleibt die Sperre. Führt sevDesk einen Beleg
- * inzwischen anders als beim letzten Abruf, kommt sein neuer Stand als Nachtrag in legacy_payment_states (#2645).
+ * Zahlungen den Zahlungsstand ergeben, prüft paymentHistoryIssue; sonst bleibt die Sperre. Führt sevDesk einen Beleg oder
+ * seine Zahlungen inzwischen anders als beim letzten Abruf, kommt der neue Stand als Nachtrag in legacy_payment_states (#2645).
  */
 
 const LABELS: Record<SevHistoryItem["kind"], string> = {
@@ -65,14 +57,13 @@ async function archivedVouchers(listing: SevdeskListing) {
       .select({
         id: schema.lexofficeVouchers.id,
         lexofficeId: schema.lexofficeVouchers.lexofficeId,
-        source: schema.lexofficeVouchers.source,
+        number: schema.lexofficeVouchers.number,
         // Richtung des Geldes zur Laufzeit: Frühere Abrufe haben Belege mit creditDebit C als Einnahme gespeichert (#472)
         direction: effectiveDirection("lexoffice_vouchers"),
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
         archivedGross: schema.lexofficeVouchers.gross,
-        status: effectiveStatus("lexoffice_vouchers"),
+        archivedSumGross: sql<SevInvoice["sumGross"]>`${schema.lexofficeVouchers.raw}->'sumGross'`,
         createdAt: schema.lexofficeVouchers.createdAt,
-        payment: effectivePayment("lexoffice_vouchers"),
         paymentFields: effectivePaymentFields("lexoffice_vouchers"),
         stateAt: paymentStateAt("lexoffice_vouchers"),
         backupAt: sql<string | null>`${schema.lexofficeImports.progress}->'sevdeskWeb'->>'erstellt'`,
@@ -82,7 +73,8 @@ async function archivedVouchers(listing: SevdeskListing) {
       .where(eq(schema.lexofficeVouchers.source, "sevdesk")),
   );
   return vouchers.map(({ paymentFields, backupAt, ...v }) => {
-    const knownAt = v.stateAt ?? (backupAt ? new Date(backupAt) : v.createdAt);
+    // Der Zeitpunkt einer Sicherung liegt nie nach ihrem Import; frühere Versionen haben ihn ungeprüft gespeichert
+    const knownAt = v.stateAt ?? (backupAt && Date.parse(backupAt) < v.createdAt.getTime() ? new Date(backupAt) : v.createdAt);
     // Eine ältere Sicherung sagt nichts über den Stand danach
     const listed = listing.backup && listing.asOf < knownAt ? undefined : listing.raw.get(v.lexofficeId);
     return { ...v, listed, changed: listed !== undefined && !sameSevPaymentState(listed, paymentFields) };
@@ -139,51 +131,105 @@ async function fetchPaymentRows(client: SevdeskClient, importId: string) {
 /** Bis `at` in sevDesk eingetragen; ohne `create` gilt die Zeile immer, wie in effectivePayment */
 const enteredBy = (at: Date) => (row: Row) => !(typeof row.raw.create === "string" && Date.parse(row.raw.create) > at.getTime());
 
-const storeRows = (tx: Tx, rows: Row[]) =>
-  rows.length === 0
-    ? null
-    : tx
-        .insert(schema.legacyVoucherPayments)
-        .values(rows)
-        .onConflictDoNothing({ target: [schema.legacyVoucherPayments.source, schema.legacyVoucherPayments.externalId] });
+/** Zahlungen eines Belegs, dazu bei einem geänderten Stand der Nachtrag */
+interface Entry {
+  voucher: Voucher;
+  rows: Row[];
+  state?: typeof schema.legacyPaymentStates.$inferInsert;
+}
 
-/** Zahlungsstand, wie ihn Haben nach dem Speichern der Zahlungen zur Archivkopie führt: Sie können den Beleg schon klären */
-async function currentPayments(ids: string[]) {
+/** Zeilen je Anweisung und Belege je Transaktion: PostgreSQL nimmt höchstens 65.534 Parameter je Anweisung */
+const BLOCK = 500;
+const blocks = <T>(items: T[]) => Array.from({ length: Math.ceil(items.length / BLOCK) }, (_, i) => items.slice(i * BLOCK, (i + 1) * BLOCK));
+
+const storeBlock = (actor: string, entries: Entry[]) =>
+  withActor(actor, async (tx) => {
+    for (const rows of blocks(entries.flatMap((e) => e.rows))) await storeRows(tx, rows);
+    const states = entries.flatMap((e) => e.state ?? []);
+    if (states.length > 0) await tx.insert(schema.legacyPaymentStates).values(states);
+  });
+
+const storeRows = (tx: Tx, rows: Row[]) =>
+  tx
+    .insert(schema.legacyVoucherPayments)
+    .values(rows)
+    .onConflictDoNothing({ target: [schema.legacyVoucherPayments.source, schema.legacyVoucherPayments.externalId] });
+
+/**
+ * Speichert je Beleg Zahlungen und Nachtrag zusammen. Nimmt die Datenbank einen Wert aus sevDesk nicht an, wird der Block
+ * halbiert, bis nur der Beleg übrig ist, an dem es liegt: Er steht dann unter den fehlgeschlagenen, die anderen sind gespeichert.
+ * Gibt die Belege zurück, deren Zahlungen sich nicht speichern ließen.
+ */
+async function store(actor: string, entries: Entry[], progress: LexofficeImportProgress): Promise<Voucher[]> {
+  const halves = async (block: Entry[]): Promise<Voucher[]> => {
+    try {
+      await storeBlock(actor, block);
+      return [];
+    } catch (error) {
+      if (!isDataException(error)) throw error;
+      if (block.length === 1) {
+        const { voucher } = block[0]!;
+        progress.failed.push({ lexofficeId: voucher.lexofficeId, number: voucher.number, message: `Zahlungen nicht gespeichert: ${progressMessage(error)}` });
+        return [voucher];
+      }
+      const middle = Math.ceil(block.length / 2);
+      return [...(await halves(block.slice(0, middle))), ...(await halves(block.slice(middle)))];
+    }
+  };
+  const failed: Voucher[] = [];
+  for (const block of blocks(entries)) failed.push(...(await halves(block)));
+  return failed;
+}
+
+/** Was an Zahlungen zählt, unabhängig von ihrer Zuordnungs-ID: Tag, Betrag und Art der Korrektur; über 0 € floss nichts */
+const paymentsKey = (rows: { date: string; amount: number; correction: unknown }[]) =>
+  rows
+    .filter((r) => r.amount !== 0)
+    .map((r) => `${r.date}/${r.amount}/${String(r.correction ?? "")}`)
+    .sort()
+    .join(" ");
+
+/** Gespeicherte Zahlungszeilen nach ihrer Kennung und je Beleg die Kennungen, mit denen Haben gerade rechnet */
+async function storedPayments() {
+  const p = schema.legacyVoucherPayments;
   const v = schema.lexofficeVouchers;
-  const rows = await ohneJit((tx) =>
-    tx
-      .select({ id: v.id, payment: effectivePayment("lexoffice_vouchers"), paymentIds: effectivePaymentIds("lexoffice_vouchers") })
-      .from(v)
-      .where(inArray(v.id, ids)),
-  );
-  return new Map(rows.map((r) => [r.id, r]));
+  const [rows, vouchers] = await Promise.all([
+    db
+      .select({ externalId: p.externalId, voucherId: p.voucherId, date: p.date, amount: p.amount, correction: sql<string | null>`${p.raw}->>'correctionType'` })
+      .from(p)
+      .where(eq(p.source, "sevdesk")),
+    ohneJit((tx) =>
+      tx
+        .select({ id: v.id, paymentIds: effectivePaymentIds("lexoffice_vouchers") })
+        .from(v)
+        .where(eq(v.source, "sevdesk")),
+    ),
+  ]);
+  return { rows: new Map(rows.map((r) => [r.externalId, r])), idsOf: new Map(vouchers.map((r) => [r.id, r.paymentIds])) };
 }
 
 /**
- * Nachträge zum Zahlungsstand (#2645) samt ihren Zahlungen: für jeden Beleg, den sevDesk jetzt anders führt als Haben, und für
- * jeden weiter unklaren, zu dem sevDesk jetzt andere Zuordnungen nennt, etwa nach einem gescheiterten Abruf. Ob die Zuordnungen
- * den Stand ergeben, prüft wie bei der Archivkopie erst paymentHistoryIssue; ohne sie (`rowsNow` null) bleibt der Beleg gesperrt.
+ * Nachträge zum Zahlungsstand (#2645): für jeden Beleg, den sevDesk jetzt anders führt als Haben oder zu dem es andere Zahlungen
+ * nennt, etwa nach einem gescheiterten Abruf oder einer neu gebuchten Rate. Ob die Zahlungen den Stand ergeben, prüft wie bei der
+ * Archivkopie erst paymentHistoryIssue; ohne sie (`rowsNow` null) bleibt der Beleg gesperrt.
+ * Eine gespeicherte Zahlungszeile ändert sich nie: Nennt sevDesk zu ihrer Kennung jetzt einen anderen Tag, Betrag oder Beleg,
+ * belegt sie den neuen Stand nicht.
  */
-async function addPaymentStates(actor: string, importId: string, asOf: Date, vouchers: Voucher[], rowsNow: ((v: Voucher) => Row[]) | null) {
-  const listed = vouchers.filter((v) => v.listed);
-  if (listed.length === 0) return;
-  const current = await currentPayments(listed.map((v) => v.id));
-  const states = listed.flatMap((v) => {
-    const rows = (rowsNow?.(v) ?? []).filter(enteredBy(asOf));
-    const paymentIds = rows.map((r) => r.externalId);
-    const { payment, paymentIds: counted } = current.get(v.id)!;
-    const otherPayments = paymentIds.length !== counted.length || paymentIds.some((id) => !counted.includes(id));
-    if (!v.changed && !(rowsNow && otherPayments && paymentHistoryIssue({ ...v, payment }))) return [];
-    const state = { voucherId: v.id, importId, asOf, ...mapSevPaymentState(v.listed!, v.archivedGross), paymentIds, raw: v.listed as Record<string, unknown> };
-    return [{ rows, state }];
-  });
-  if (states.length === 0) return;
-  await withActor(actor, async (tx) => {
-    await storeRows(
-      tx,
-      states.flatMap((s) => s.rows),
-    );
-    await tx.insert(schema.legacyPaymentStates).values(states.map((s) => s.state));
+async function paymentStates(importId: string, asOf: Date, vouchers: Voucher[], rowsNow: ((v: Voucher) => Row[]) | null): Promise<Entry[]> {
+  const stored = await storedPayments();
+  const valid = (row: Row) => {
+    const known = stored.rows.get(row.externalId);
+    return !known || (known.voucherId === row.voucherId && known.date === row.date && known.amount === row.amount);
+  };
+  return vouchers.flatMap((voucher): Entry[] => {
+    if (!voucher.listed) return [];
+    const rows = (rowsNow?.(voucher) ?? []).filter((row) => enteredBy(asOf)(row) && valid(row));
+    const counted = stored.idsOf.get(voucher.id)!.flatMap((id) => stored.rows.get(id) ?? []);
+    const now = rows.map((r) => ({ ...r, correction: r.raw.correctionType }));
+    if (!voucher.changed && (!rowsNow || paymentsKey(now) === paymentsKey(counted.filter((r) => r.voucherId === voucher.id)))) return [];
+    const { listed, id, archivedGross, archivedSumGross } = voucher;
+    const state = { voucherId: id, importId, asOf, ...mapSevPaymentState(listed, archivedGross, archivedSumGross), raw: listed as Record<string, unknown> };
+    return [{ voucher, rows, state: { ...state, paymentIds: rows.map((r) => r.externalId) } }];
   });
 }
 
@@ -195,29 +241,40 @@ export async function importSevdeskPayments(
   signal: AbortSignal,
   listing: SevdeskListing,
 ): Promise<void> {
-  // Alle Logs kosten viele Seiten; nur abrufen, wenn noch eine Zahlungshistorie offen ist oder sevDesk einen Beleg jetzt anders
-  // führt. Auch Stornopaare: Sie gelten nur als storniert, solange keine Zahlung zu ihnen bekannt ist.
-  const pending = (await archivedVouchers(listing)).filter(
-    (v) => v.changed || v.payment?.history === "storno" || paymentHistoryIssue(v) || (v.payment && v.payment.status !== "balanced"),
-  );
-  if (pending.length === 0) return;
-  const paymentRows = await storeArchivedPayments(actor, importId, client, pending).catch((error: unknown) => {
+  const vouchers = await archivedVouchers(listing);
+  if (vouchers.length === 0) return;
+  const paymentRows = await fetchPaymentRows(client, importId).catch((error: unknown) => {
     if (signal.aborted || (error instanceof SevdeskApiError && (error.status === 401 || error.status === 403))) throw error;
     // Ohne den Endpunkt bleibt die Sperre wie bisher bestehen; das ist kein Fehler des Abrufs
     if (!(error instanceof SevdeskApiError && error.status === 404))
       progress.failed.push({ lexofficeId: "payments", number: "Einzelzahlungen", message: `Einzelzahlungen nicht abgerufen: ${progressMessage(error)}` });
     return null;
   });
-  await addPaymentStates(actor, importId, listing.asOf, pending, paymentRows?.(() => listing.asOf) ?? null);
+  const failed = paymentRows ? await storeArchivedPayments(actor, vouchers, paymentRows, progress) : [];
+  const states = await paymentStates(
+    importId,
+    listing.asOf,
+    vouchers.filter((v) => !failed.includes(v)),
+    paymentRows?.(() => listing.asOf) ?? null,
+  );
+  await store(actor, states, progress);
 }
 
-/** Holt alle Zahlungen und speichert die zu Belegen, für die noch die Archivkopie gilt */
-async function storeArchivedPayments(actor: string, importId: string, client: SevdeskClient, vouchers: Voucher[]) {
-  const paymentRows = await fetchPaymentRows(client, importId);
+/** Speichert die Zahlungen zu Belegen, für die noch die Archivkopie gilt: Aufhebungen nach deren Abruf zählen für sie nicht */
+async function storeArchivedPayments(
+  actor: string,
+  vouchers: Voucher[],
+  paymentRows: Awaited<ReturnType<typeof fetchPaymentRows>>,
+  progress: LexofficeImportProgress,
+): Promise<Voucher[]> {
   const createdAt = new Map(vouchers.map((v) => [v.lexofficeId, v.createdAt]));
-  const rows = vouchers.filter((v) => !v.changed && !v.stateAt).flatMap(paymentRows((key) => createdAt.get(key)));
-  if (rows.length > 0) await withActor(actor, async (tx) => storeRows(tx, rows));
-  return paymentRows;
+  const rowsThen = paymentRows((key) => createdAt.get(key));
+  const entries = vouchers.filter((v) => !v.changed && !v.stateAt).map((voucher) => ({ voucher, rows: rowsThen(voucher) }));
+  return store(
+    actor,
+    entries.filter((e) => e.rows.length > 0),
+    progress,
+  );
 }
 
 /** Korrekturen und Statusverläufe stehen nicht in der OpenAPI; ohne sie (404) bleibt es bei den Bankzuordnungen */

@@ -46,6 +46,7 @@ export function openStateAt(v: OpenVoucher, cutoff: string): LegacyOpenAt {
 /**
  * Übernommene Posten, die nach einem nachgetragenen Zahlungsstand (#2645) am Stichtag nicht mehr voll offen waren, je Jahr des
  * Belegs mit ihren Nummern. Übernehmen lässt sich nur ein voll offener Posten; die Buchung in Haben bleibt trotzdem, wie sie ist.
+ * Eine in Haben stornierte Rechnung ist erledigt.
  */
 export async function takenOverPaidByYear(): Promise<{ cutoff: string; byYear: Map<number, string[]> }> {
   const v = schema.lexofficeVouchers;
@@ -69,7 +70,9 @@ export async function takenOverPaidByYear(): Promise<{ cutoff: string; byYear: M
         inArray(
           v.id,
           sql`(select voucher_id from legacy_payment_states
-          where voucher_id in (select lexoffice_voucher_id from invoices union all select lexoffice_voucher_id from documents))`,
+          where voucher_id in (select i.lexoffice_voucher_id from invoices i
+            where not exists (select 1 from invoices storno where storno.corrects_id = i.id and storno.kind = 'storno' and storno.status = 'final')
+          union all select lexoffice_voucher_id from documents))`,
         ),
       )
       .orderBy(v.date, v.number),
