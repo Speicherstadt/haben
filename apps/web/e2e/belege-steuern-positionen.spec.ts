@@ -1169,7 +1169,6 @@ test("Kostenstelle vom Hochladen über die REST-API: sichtbar ohne Kategorie, bl
 
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(\?.*)?$/);
-  await sql`delete from cost_centers where id = ${stelle!.id}`;
   await sql.end();
 });
 
