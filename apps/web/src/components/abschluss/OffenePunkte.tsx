@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { sperrendePunkte, type Punkt } from "../../lib/jahresabschluss.ts";
-import { afaBuchenTexte, afaVorSteuern, type AbschlussAfaStand } from "../../lib/offene-afa.ts";
+import { afaBuchenTexte, afaVorSteuern, type AbschlussAfaStand, ohneAfa } from "../../lib/offene-afa.ts";
 import { useAfaBuchen } from "../AfaBuchen.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 
@@ -17,7 +17,7 @@ interface PunkteDaten {
 export function OffenePunkte({ data }: { data: PunkteDaten }) {
   const { year, issues, afaBuchen, kapitalgesellschaft } = data;
   // Die Meldung nach dem Buchen steht außerhalb der Karte: Mit dem letzten Punkt fällt die Karte weg
-  const afa = useAfaBuchen(afaBuchen ?? { jahr: year, anlagen: 0, summe: 0, restbuchwert: 0, fahrzeuge: [], buchbar: false }, {
+  const afa = useAfaBuchen(afaBuchen ?? ohneAfa(year), {
     person: !kapitalgesellschaft,
     zuDenAnlagen: true,
   });

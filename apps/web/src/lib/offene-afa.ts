@@ -22,6 +22,9 @@ export interface AfaBuchenStand {
   buchbar: boolean;
 }
 
+/** Nichts zu buchen, für useAfaBuchen, wenn die Seite keinen Stand hat */
+export const ohneAfa = (jahr: number): AfaBuchenStand => ({ jahr, anlagen: 0, summe: 0, restbuchwert: 0, fahrzeuge: [], buchbar: false });
+
 /**
  * Warum an der fehlenden AfA Steuern hängen: Eine Rückstellung ist schon gebucht, Hebesatz und Verlustvorträge fehlen, auf
  * das Ergebnis fällt Steuer an, oder im Verlustjahr ist ein Verlustrücktrag angegeben (#3545)
