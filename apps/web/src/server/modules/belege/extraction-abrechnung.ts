@@ -1,6 +1,6 @@
 import { distribute, gemischteVorzeichen, taxIncluded, taxOf, type BasisPoints, type Cents } from "@haben/core";
 import { z } from "zod";
-import { betraegeJeSatz } from "./belegbetraege.ts";
+import { betraegeJeSatz, bruttosumme, nettosumme } from "./belegbetraege.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 
 /*
@@ -132,12 +132,6 @@ interface Aufteilung {
   /** Die Auslesung lieferte die Kosten statt des Saldos; die Differenz ist im Verhältnis der Kosten geteilt */
   ausKosten: boolean;
 }
-
-/** Summe der Zeilen ohne Steuer */
-export const nettosumme = (zeilen: readonly Pick<Betragszeile, "net">[]): Cents => zeilen.reduce<Cents>((total, a) => total + a.net, 0);
-
-/** Summe der Zeilen, Netto und Steuer */
-const bruttosumme = (zeilen: readonly Betragszeile[]): Cents => zeilen.reduce<Cents>((total, a) => total + a.net + a.tax, 0);
 
 /**
  * Sind die Kosten eines Steuersatzes zusammen im Minus und die eines anderen im Plus? Dann gibt es kein Verhältnis, nach dem

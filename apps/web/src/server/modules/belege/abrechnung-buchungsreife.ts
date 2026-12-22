@@ -1,9 +1,10 @@
 import { einzigeKontierung, formatEuro, gemischteVorzeichen, privatZulaessig, type BasisPoints, type Cents, type Rechtsform } from "@haben/core";
 import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { abrechnungNichtTeilbar } from "./beleg-eingabe.ts";
+import { nettosumme } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
-import { abrechnungBetraege, nettosumme, ohneTeilung, type AbrechnungMerker, type Betragszeile } from "./extraction-abrechnung.ts";
+import { abrechnungBetraege, ohneTeilung, type AbrechnungMerker, type Betragszeile } from "./extraction-abrechnung.ts";
 import { ganzPrivat, istEntnahme, type Belegposition } from "./positionen.ts";
 
 /*
