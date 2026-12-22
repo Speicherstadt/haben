@@ -255,6 +255,37 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     });
   });
 
+  it("ein einzelner Wert in abrechnung zählt als Zeitraum-Abrechnung (#3767)", () => {
+    // Die Grenze ist „mindestens ein nicht-null-Wert“, nicht ein vollständiges Objekt: auch nur der Saldo genügt.
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0819",
+      abrechnung: { aufwand: null, zahlungen: null, saldo: "0.00" },
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0819",
+      angekuendigterAbschlag: false,
+    });
+  });
+
+  it("ein Nicht-Objekt in abrechnung zählt nicht: der Abschlagsplan behält den Hinweis (#3767)", () => {
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0820",
+      abrechnung: "119.00",
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0820",
+      angekuendigterAbschlag: true,
+    });
+  });
+
   it("eine Zeitraum-Abrechnung ohne eigene Rechnungsnummer bleibt kein Beleg (#3767)", () => {
     // Der Kein-Beleg-Pfad bleibt von der Ausnahme unberührt (docs/belege.md:294 grenzt sie auf die eigene
     // Rechnungsnummer ein): Mit künftiger Forderung ist ein Schreiben ohne eigene Nummer kein Beleg, auch wenn es

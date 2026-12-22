@@ -218,6 +218,14 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
         extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: [], saldo: null } },
         erwartet: true,
       },
+      // Ein einzelner nicht-null-Wert genügt (hier nur der Saldo)
+      {
+        extra: "abrechnung-nur-saldo",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: null, saldo: "0.00" } },
+        erwartet: false,
+      },
+      // Ein Nicht-Objekt zählt nicht als Abrechnung
+      { extra: "abrechnung-kein-objekt", extraction: { ...HINWEIS, abrechnung: "119.00" }, erwartet: true },
       // Legacy-Antwort ohne das Feld `abrechnung`
       { extra: "legacy", extraction: { ...HINWEIS, abrechnung: null }, erwartet: true },
       // Kein-Beleg-Pfad bleibt unberührt: ohne eigene Rechnungsnummer (oder mit Vertragsnummer als Rechnungsnummer)
