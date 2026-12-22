@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildUstvaXml, TEST_HERSTELLER_ID } from "./xml.ts";
 
 /**
@@ -93,6 +93,16 @@ describe("EricProcessClient, Anfrage über den IPC-Kanal scheitert", () => {
     ablauf = { sendFehler: new Error("Channel closed"), exitCode: null, killMs: 300 };
     const result = await client(100).validate(xml());
     expect(result.message).toBe("Anfrage an ERiC-Prozess fehlgeschlagen: Channel closed");
+  });
+
+  it("startet nach einer Zeitüberschreitung keinen Rückfall mehr, der den Prozess eine Sekunde länger offen hält", async () => {
+    const timer = vi.spyOn(globalThis, "setTimeout");
+    onTestFinished(() => timer.mockRestore());
+    const result = await client(50).validate(xml());
+    expect(result.message).toBe("ERiC-Prozess nach 0 s abgebrochen (Zeitüberschreitung).");
+    // exit des getöteten Workers kommt nach 5 ms
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(timer.mock.calls.filter(([, ms]) => ms === 1000)).toHaveLength(0);
   });
 
   it("meldet den Fehler beim Senden, wenn der Worker noch lief und deshalb beendet wurde", async () => {

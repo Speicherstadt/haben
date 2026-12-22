@@ -192,6 +192,8 @@ export class EricProcessClient implements ElsterClient {
       child.on("close", ende);
       child.on("exit", (code, signal) => {
         senden.exit = { code, signal };
+        // Steht das Ergebnis schon fest (Antwort, Zeitüberschreitung), hielte der Timer den Prozess nur eine Sekunde offen
+        if (settled) return;
         senden.rueckfall = setTimeout(() => ende(code, signal), CLOSE_NACH_EXIT_MS);
       });
 
