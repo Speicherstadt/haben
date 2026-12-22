@@ -40,11 +40,13 @@ export function OffenePunkte({ data }: { data: PunkteDaten }) {
             (afaBuchen.buchbar ? (
               <>
                 <p className="small muted" style={{ maxWidth: 760 }}>
-                  {reihenfolge(afaBuchen, Boolean(issues.some((i) => i.laufend)))}
+                  {reihenfolge(afaBuchen, issues.some((i) => i.laufend))}
                 </p>
-                <button type="button" className="btn" onClick={afa.oeffnen} disabled={afa.busy}>
-                  {afa.titel}
-                </button>
+                <div className="actions">
+                  <button type="button" className="btn" onClick={afa.oeffnen} disabled={afa.busy}>
+                    {afa.titel}
+                  </button>
+                </div>
               </>
             ) : (
               <p style={{ marginBottom: 0 }}>

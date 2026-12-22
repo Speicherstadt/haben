@@ -80,6 +80,8 @@ describe("JahrAbschliessen", () => {
     const folgen = text(dialog!.children);
     expect(folgen).toContain("nimmt das Jahr keine Buchung mehr an");
     expect(folgen).toContain("Die Abschreibungen für 2025 werden für 2 Anlagen gebucht und festgeschrieben");
+    // Privatnutzung gibt es in der GmbH nicht
+    expect(folgen).toContain("Abgänge, Sonder-AfA und IAB-Herabsetzung prüfst du vorher");
     expect(folgen).toContain("Bilanz und GuV auf dieser Seite enthalten das noch nicht.");
     expect(folgen).toContain('<a href="/anlagen">unter Anlagen</a>');
     dialog!.onConfirm();

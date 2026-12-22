@@ -56,7 +56,7 @@ export function AfaFolgen({ stand, person, zuDenAnlagen }: { stand: AfaBuchenSta
       )}
       {zuDenAnlagen && (
         <p>
-          Abgänge, Privatnutzung, Sonder-AfA und IAB-Herabsetzung prüfst du vorher{" "}
+          Abgänge, {person && "Privatnutzung, "}Sonder-AfA und IAB-Herabsetzung prüfst du vorher{" "}
           <Link to="/anlagen" search={{ jahr }}>
             unter Anlagen
           </Link>

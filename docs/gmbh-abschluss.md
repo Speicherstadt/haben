@@ -94,7 +94,8 @@ Hat die Bilanz eine Vorjahresspalte, steht der Vorjahresstichtag darunter; was d
 
 **Jahr abschließen:** Wenn die Steuerberatung den Abschluss freigegeben hat, schließt der Knopf **‹Jahr› abschließen** (etwa „2025 abschließen“) im Abschnitt **Jahr abschließen** das Jahr ab, nach einer Rückfrage mit Häkchen. Vorher muss das Jahr vorbei sein. Haben prüft zusätzlich:
 
-- Die AfA aller Anlagen und jeder Beleg mit Datum im Jahr sind gebucht.
+- Die AfA aller Anlagen ist gebucht; oft bucht der Abschluss sie [mit](#fehlende-afa-mit-dem-abschluss-buchen).
+- Jeder Beleg mit Datum im Jahr ist gebucht.
 - Für jeden Monat, den **Monat abrechnen** rechnen kann, liegt ab dem ersten festgeschriebenen Monat eine gültige, festgeschriebene und gebuchte Lohnabrechnung vor. Bearbeitbare Entwürfe sperren immer.
 - Die Vortragskonten sind ausgeglichen, die Saldenvortragskonten 9000 bis 9009 zusammen; jedes Konto mit Saldo ist der Bilanz oder GuV zugeordnet und Aktiva und Passiva stimmen überein.
 
@@ -102,6 +103,10 @@ Unter **Offene Punkte** stehen:
 
 - die sperrenden Fehler;
 - als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht.
+
+<a id="fehlende-afa-mit-dem-abschluss-buchen"></a>**Fehlende AfA:** Unter **Offene Punkte** steht dafür derselbe Knopf **AfA … buchen** wie unter [Anlagen](anlagen.md#afa-buchen). Ist das Jahr vorbei und hängen keine Steuern an seinem Ergebnis, sperrt die fehlende AfA den Abschluss nicht: Die Rückfrage nennt dann Zahl der Anlagen und Summe, und **AfA buchen und ‹Jahr› abschließen** bucht und schließt in einem Schritt. Geht dabei etwas schief, ist auch die AfA nicht gebucht. Bilanz und GuV auf der Seite enthalten sie erst nach dem Buchen; wollt ihr sie vorher sehen, bucht zuerst nur die AfA.
+
+Mitbuchen geht nicht, wenn für das Jahr Körperschaft- oder Gewerbesteuer anfällt, Hebesatz und Verlustvorträge noch nicht gespeichert sind oder schon eine Steuerrückstellung gebucht ist. Die AfA mindert den Gewinn und damit die Steuern; eine vorher gebuchte Rückstellung wäre nach dem Abschluss zu hoch und nicht mehr zu ändern. Bucht dann zuerst die AfA, danach die [Rückstellungen](#körperschaft--und-gewerbesteuer-gmbh-und-ug), und schließt erst dann ab.
 
 Bilanzfehler sperren auch das Senden der E-Bilanz und, solange das Jahr offen ist, der Körperschaft- und Gewerbesteuererklärung; in einem abgeschlossenen Jahr stehen sie bei den Erklärungen als Hinweis.
 
