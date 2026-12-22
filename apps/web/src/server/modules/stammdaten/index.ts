@@ -72,6 +72,7 @@ export {
   regelbesteuerungAngaben,
 } from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
+export { kommunikationSchema } from "./kommunikation.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
 export { activeUnitLabels, articleOptions, editorArticles, editorContext } from "./editor-context.ts";
 export {

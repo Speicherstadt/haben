@@ -26,7 +26,8 @@ const manifestSchema = z
     sicherung: z.string().min(1),
     teil: z.number().int().min(1),
     teile: z.number().int().min(1).max(SEV_WEB_TEILE_HOECHSTENS),
-    erstellt: z.string(),
+    // Entscheidet, ob die Sicherung einen neueren Zahlungsstand hat als Haben (#2645)
+    erstellt: z.iso.datetime(),
     stichtag: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
   .refine((m) => m.teil <= m.teile);

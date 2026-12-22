@@ -78,12 +78,30 @@ export const MAX_NAMENSZEICHEN = 5_000;
 /** Gehört nicht in allprop (RFC 6578, Abschnitt 4); nur wer es nennt, bekommt es */
 const NICHT_IN_ALLPROP = new Set([clark(DAV, "sync-token")]);
 
+/** Über einer der beiden Grenzen; der Handler lehnt die Anfrage dann ab */
+export const zuVieleNamen = (namen: string[]) => namen.length > MAX_EIGENSCHAFTEN || namen.reduce((summe, name) => summe + name.length, 0) > MAX_NAMENSZEICHEN;
+
+/**
+ * Namen in Clark-Schreibweise, jeder einmal. Hört auf, sobald es zu viele sind: Jeder Name trägt seinen ganzen Namensraum,
+ * zusammen wäre das ein Vielfaches der Anfrage.
+ */
+function namenAus(prop: XmlElement): string[] {
+  const namen: string[] = [];
+  for (const { ns, name } of prop.children) {
+    const eigenschaft = clark(ns, name);
+    if (namen.includes(eigenschaft)) continue;
+    namen.push(eigenschaft);
+    if (zuVieleNamen(namen)) break;
+  }
+  return namen;
+}
+
 /** Was ein PROPFIND verlangt; ein leerer Body heißt allprop (RFC 4918, 9.1). Null, wenn der Body kein propfind ist. */
 export function angefragt(anfrage: XmlElement | null): Wahl | null {
   if (!anfrage) return { art: "alle" };
   if (!ist(anfrage, DAV, "propfind")) return null;
   const prop = kind(anfrage, DAV, "prop");
-  if (prop) return { art: "auswahl", namen: [...new Set(prop.children.map((eigenschaft) => clark(eigenschaft.ns, eigenschaft.name)))] };
+  if (prop) return { art: "auswahl", namen: namenAus(prop) };
   if (kind(anfrage, DAV, "propname")) return { art: "namen" };
   return kind(anfrage, DAV, "allprop") ? { art: "alle" } : null;
 }

@@ -107,7 +107,7 @@ Betreff (bis 99 Zeichen) und Text (bis 15.000 Zeichen) für alles andere, etwa e
 
 Teilt dem Finanzamt ein neues Konto für Erstattungen und, falls du eine Lastschrift erteilt hast, für den Einzug mit. Die Änderung gilt für alle Steuerarten zur Steuernummer, Kontoinhaber bist du selbst (Person A).
 
-1. Das Konto aus deinen Bankkonten mit IBAN wählen, angezeigt mit Name und Zweck (siehe [Bank](bank.md#name-und-zweck)). Vorbelegt ist das Konto mit dem Zweck „Steuerkonto“, sonst die IBAN aus den Firmendaten. Ist ein Konto gewählt, geht genau dessen IBAN an das Finanzamt, ein Eingabefeld gibt es dann nicht.
+1. Das Konto aus deinen Bankkonten mit IBAN (ohne Kreditkarten) wählen, angezeigt mit Name und Zweck (siehe [Bank](bank.md#name-und-zweck)). Vorbelegt ist das Konto mit dem Zweck „Steuerkonto“, sonst die IBAN aus den Firmendaten. Ist ein Konto gewählt, geht genau dessen IBAN an das Finanzamt, ein Eingabefeld gibt es dann nicht.
 2. Für ein Konto, das nicht in Haben steht, **Anderes Konto** wählen und die IBAN eintippen. Haben prüft die IBAN-Prüfsumme vor dem Senden.
 
 ELSTER braucht dazu deine persönlichen Angaben, also Steuer-ID, Name und Geburtsdatum, aus [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben).

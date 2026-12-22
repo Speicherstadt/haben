@@ -29,9 +29,20 @@ export { runDuePruefwertMail } from "./pruefwert-mail.ts";
 export { saveCompany, settingsLocks, type SettingsLocks } from "./settings-guard.ts";
 export { firmendatenUebernehmen } from "./uebernahme.ts";
 export { einrichtungSchema, einrichtungSpeichern, einrichtungStand } from "./einrichtung.ts";
-export { effectivePayment, paymentHistoryIssue, settledOn, unclearFrom, visiblePayment } from "./payment-history.ts";
+export {
+  effectivePayDate,
+  effectivePayment,
+  effectivePaymentFields,
+  effectivePaymentIds,
+  effectiveStatus,
+  paymentHistoryIssue,
+  paymentStateAt,
+  settledOn,
+  unclearFrom,
+  visiblePayment,
+} from "./payment-history.ts";
 export { effectiveCategories } from "./lexware-13b.ts";
-export { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "./sevdesk-richtung.ts";
+export { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType, expenseCreditNote } from "./sevdesk-richtung.ts";
 export {
   accountingTypeExpense,
   accountingTypeKinds,

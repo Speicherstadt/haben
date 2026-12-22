@@ -168,7 +168,7 @@ export async function adoptForeignInvoice(
     return await postForeignInvoice(actor, pdf, async (tx) => {
       const company = await openBooks(tx);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
-      if (!contact) throw new InvoiceError("Der Kunde fehlt.");
+      if (!contact) throw new InvoiceError("Der Kunde fehlt.", { felder: ["contactId"] });
       await assertAdoptable(tx, company, contact, input, totals, umsatzStand);
       // Vor dem ersten Schreiben: erst der Nummernkreis, dann die Hash-Kette (#2569)
       const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);

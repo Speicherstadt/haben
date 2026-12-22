@@ -22,6 +22,7 @@ import {
   type DirectBooking,
   type PostingLine,
   inCents,
+  type Geldkontowahl,
 } from "@haben/core";
 import { z } from "zod";
 import { asc, inArray } from "drizzle-orm";
@@ -49,14 +50,10 @@ import { reassignmentSource } from "./allocation-reassignment.ts";
 
 /**
  * Buchungszeilen eines Umsatzes auf das Geldkonto seines Kontos (geldkonto): die Bank (1200/1800), ein eigenes
- * Bank-Sachkonto (1201 … bzw. 1801 …, #1853) oder beim Zahlungsdienstleister dessen Verrechnungskonto (1361 … bzw.
- * 1461 …). Die Buchungsfunktionen in @haben/core buchen immer auf die Bank.
+ * Bank-Sachkonto (1201 … bzw. 1801 …, #1853), beim Zahlungsdienstleister dessen Verrechnungskonto (1361 … bzw.
+ * 1461 …) oder das Konto der Kreditkarte (#2615). Die Buchungsfunktionen in @haben/core buchen immer auf die Bank.
  */
-export function onLedger(
-  lines: PostingLine[],
-  kontenrahmen: Kontenrahmen,
-  konto: { ledgerIndex: number | null; bankLedgerIndex: number | null },
-): PostingLine[] {
+export function onLedger(lines: PostingLine[], kontenrahmen: Kontenrahmen, konto: Geldkontowahl): PostingLine[] {
   const bank = ACCOUNTS[kontenrahmen].bank;
   const ziel = geldkonto(kontenrahmen, konto);
   if (ziel === bank) return lines;
