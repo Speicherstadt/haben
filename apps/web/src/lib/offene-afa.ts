@@ -14,6 +14,8 @@ export interface AfaBuchenStand {
   anlagen: number;
   /** Summe ihrer AfA im Jahr, Sonder-AfA eingeschlossen */
   summe: number;
+  /** Restbuchwert der Abgänge des Jahres, den das Buchen mit ausbucht (#3545) */
+  restbuchwert: number;
   /** Gemietete oder geleaste Fahrzeuge, deren Privatnutzung noch nicht gebucht ist (#3085) */
   fahrzeuge: string[];
   /** Etwas ist offen, ab dem 1. Dezember des Jahres, und kein früheres Jahr ist offen */
@@ -40,6 +42,7 @@ export interface AbschlussAfaStand extends AfaBuchenStand {
 export interface BestaetigteAfa {
   anlagen: number;
   summe: number;
+  restbuchwert: number;
   fahrzeuge: number;
 }
 
@@ -57,6 +60,7 @@ export function afaBuchenTexte(stand: AfaBuchenStand) {
       ? [
           { label: "Anlagen", value: String(stand.anlagen) },
           { label: `AfA ${stand.jahr}`, value: formatEuro(stand.summe), strong: true },
+          ...(stand.restbuchwert > 0 ? [{ label: "Restbuchwert der Abgänge", value: formatEuro(stand.restbuchwert), strong: true }] : []),
         ]
       : [];
   return { was, titel: `${was} ${stand.jahr} buchen`, facts };

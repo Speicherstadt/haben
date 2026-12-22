@@ -62,8 +62,8 @@ export const getJahresabschluss = createServerFn({ method: "GET" })
   });
 
 const anzahl = z.number().int().min(0);
-/** Die in der Rückfrage bestätigte AfA (#3545), Summe in Cent */
-const bestaetigteAfaSchema = z.object({ anlagen: anzahl, summe: inCents(anzahl), fahrzeuge: anzahl });
+/** Die in der Rückfrage bestätigte AfA (#3545), Beträge in Cent */
+const bestaetigteAfaSchema = z.object({ anlagen: anzahl, summe: inCents(anzahl), restbuchwert: inCents(anzahl), fahrzeuge: anzahl });
 
 export const closeYearFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

@@ -113,7 +113,7 @@ Der Abschluss bucht die AfA mit, wenn
 - Hebesatz und Verlustvorträge gespeichert sind und für das Jahr weder Körperschaft- noch Gewerbesteuer anfällt, etwa im Verlustjahr ohne Verlustrücktrag, und
 - keine Steuerrückstellung für das Jahr gebucht ist.
 
-Die Rückfrage nennt dann Zahl der Anlagen und Summe, und **AfA buchen und ‹Jahr› abschließen** bucht und schließt in einem Schritt. Geht dabei etwas schief, ist auch die AfA nicht gebucht. Bilanz und GuV auf der Seite enthalten sie erst nach dem Buchen; wollt ihr sie vorher sehen oder E-Bilanz und Erklärungen vorab prüfen, bucht zuerst nur die AfA.
+Die Rückfrage nennt dann Zahl der Anlagen, Summe und den Restbuchwert von Abgängen, und **AfA buchen und ‹Jahr› abschließen** bucht und schließt in einem Schritt. Geht dabei etwas schief, ist auch die AfA nicht gebucht. Bilanz und GuV auf der Seite enthalten sie erst nach dem Buchen; wollt ihr sie vorher sehen oder E-Bilanz und Erklärungen vorab prüfen, bucht zuerst nur die AfA.
 
 Fallen Steuern an, bucht zuerst die AfA, danach die [Rückstellungen](#körperschaft--und-gewerbesteuer-gmbh-und-ug), und schließt erst dann ab: Die AfA mindert den Gewinn und damit die Steuern, und nach dem Abschluss lässt sich eine zu hohe Rückstellung nicht mehr ändern. Ist die Rückstellung schon gebucht, [storniert](buchhaltung.md#manuelle-und-freie-buchungen) sie und bucht sie nach der AfA neu; eine zu hohe Rückstellung mindert Haben nicht von selbst. Habt ihr einen Verlustrücktrag angegeben, prüft ihn nach der AfA, denn mit dem Verlust ändert sich auch, was sich zurücktragen lässt.
 

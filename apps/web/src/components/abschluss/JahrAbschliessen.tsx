@@ -30,7 +30,7 @@ export function JahrAbschliessen({ data, jahrName }: { data: AbschliessenDaten; 
   const folgenId = useId();
   const afa = data.afaBuchen?.mitAbschluss ? data.afaBuchen : null;
   const texte = afa && afaBuchenTexte(afa);
-  const bestaetigt = afa && { anlagen: afa.anlagen, summe: afa.summe, fahrzeuge: afa.fahrzeuge.length };
+  const bestaetigt = afa && { anlagen: afa.anlagen, summe: afa.summe, restbuchwert: afa.restbuchwert, fahrzeuge: afa.fahrzeuge.length };
   const abgeschlossen = `Das Jahr ${jahrName} ist abgeschlossen.`;
   const abschliessen = () =>
     void run(

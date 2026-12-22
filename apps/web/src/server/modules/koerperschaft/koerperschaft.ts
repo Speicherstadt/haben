@@ -171,13 +171,17 @@ export async function gbrGewerbesteuerSpeichern(actor: string, year: number, ang
   await merge(actor, year, { gbrGewerbesteuer: angaben });
 }
 
+/** „Steuerrückstellungen“ ohne Steuerart (DATEV-Kontenrahmen 2026, Namen in kontennamen.ts); hier stehen auch andere Steuern als die vom Ertrag */
+const STEUERRUECKSTELLUNGEN_ALLGEMEIN: Record<Kontenrahmen, string> = { SKR03: "0955", SKR04: "3020" };
+
 /**
  * Steht im Jahr eine Steuerrückstellung? Gezählt wird jede Buchung mit Datum im Jahr, die ein Rückstellungskonto
  * (steuerKonten) im Haben bebucht, auch eine von Hand. Nicht dazu gehören die Eröffnung (Bestand aus dem Vorjahr), eine
  * Gegenbuchung, eine Buchung, die noch im selben Jahr storniert ist, und eine Rückstellung für Vorjahre, etwa nach einer
  * Betriebsprüfung: Sie trägt im Soll ein Steuerkonto für Vorjahre (STEUER_KONTEN) und hängt nicht an den Angaben des
- * Jahres. Steht in derselben Buchung auch Steueraufwand des Jahres im Soll, zählt sie wieder. Zahlung und Auflösung einer Rückstellung des Vorjahres stehen im Soll. Die Konten gelten je Kontenrahmen der
- * Buchung, nicht der Firma von heute. Den offenen Betrag einer Rückstellung für den Bankabgleich rechnet
+ * Jahres. Steht in derselben Buchung auch Steueraufwand des Jahres im Soll, zählt sie wieder. Auf dem allgemeinen Konto
+ * (STEUERRUECKSTELLUNGEN_ALLGEMEIN) zählt sie nur mit Steueraufwand des Jahres im Soll (#3545). Zahlung und Auflösung einer Rückstellung des
+ * Vorjahres stehen im Soll. Die Konten gelten je Kontenrahmen der Buchung, nicht der Firma von heute. Den offenen Betrag einer Rückstellung für den Bankabgleich rechnet
  * `offeneRueckstellung` in bank/steuerzahlung.ts, das ist eine andere Frage.
  */
 async function rueckstellungGebucht(year: number, q: Db | Tx = db): Promise<boolean> {
@@ -192,6 +196,7 @@ async function rueckstellungGebucht(year: number, q: Db | Tx = db): Promise<bool
     const k = steuerKonten(kontenrahmen);
     return and(eq(e.kontenrahmen, kontenrahmen), inArray(l.account, [k.rueckstellungKst, k.rueckstellungGewst]));
   });
+  const allgemein = alle.map((kontenrahmen) => and(eq(e.kontenrahmen, kontenrahmen), eq(l.account, STEUERRUECKSTELLUNGEN_ALLGEMEIN[kontenrahmen])));
   const vorjahresKonten = alle.map((kontenrahmen) => {
     const k = STEUER_KONTEN[kontenrahmen];
     return and(eq(e.kontenrahmen, kontenrahmen), inArray(vorjahre.account, [k.kstVorjahre, k.soliVorjahre, k.gewstVorjahre]));
@@ -214,9 +219,8 @@ async function rueckstellungGebucht(year: number, q: Db | Tx = db): Promise<bool
         ne(e.sourceType, "eroeffnung"),
         isNull(e.reversesId),
         isNull(storno.id),
-        or(isNull(vorjahre.id), isNotNull(laufend.id)),
         gt(l.credit, 0),
-        or(...konten),
+        or(and(or(...konten), isNull(vorjahre.id)), and(or(...konten, ...allgemein), isNotNull(laufend.id))),
       ),
     )
     .limit(1);

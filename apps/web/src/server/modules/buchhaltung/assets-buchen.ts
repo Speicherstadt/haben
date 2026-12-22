@@ -200,10 +200,14 @@ export async function bookDepreciation(actor: string, year: number, today: strin
 
 /**
  * Wie bookDepreciation, in einer laufenden Transaktion mit Audit-Akteur (#3545: zusammen mit dem Jahresabschluss).
- * `summe` ist die gebuchte AfA samt Sonder-AfA, gezählt wie in afaBuchenStand. Sperrt erst Anlagen und Kostenstellen, dann
+ * `summe` ist die gebuchte AfA samt Sonder-AfA, `restbuchwert` der ausgebuchte der Abgänge, beide gezählt wie in afaBuchenStand. Sperrt erst Anlagen und Kostenstellen, dann
  * mit der ersten Buchung die Audit-Kette; wer die Kette selbst sperrt, tut das deshalb danach.
  */
-export async function bookDepreciationInTx(tx: Tx, year: number, today: string): Promise<{ booked: number; vehicles: number; summe: number }> {
+export async function bookDepreciationInTx(
+  tx: Tx,
+  year: number,
+  today: string,
+): Promise<{ booked: number; vehicles: number; summe: number; restbuchwert: number }> {
   const beginnMonat = (await loadCompany(tx)).wirtschaftsjahrBeginn;
   if (!canBookYear(year, today, beginnMonat)) {
     const ab = afaBuchbarAb(year, beginnMonat);
@@ -252,7 +256,8 @@ export async function bookDepreciationInTx(tx: Tx, year: number, today: string):
   for (const { asset, plan } of todo) await bookAssetYear(tx, books, asset, plan, year);
   for (const { vehicle, use } of vehicles.todo) await bookVehicleYear(tx, books, vehicle, use, year);
   const summe = todo.reduce((s, { plan }) => s + (plan.row?.depreciation ?? 0) + (plan.row?.specialDepreciation ?? 0), 0);
-  return { booked: todo.length, vehicles: vehicles.todo.length, summe };
+  const restbuchwert = todo.reduce((s, { plan }) => s + (plan.row?.disposal ?? 0), 0);
+  return { booked: todo.length, vehicles: vehicles.todo.length, summe, restbuchwert };
 }
 
 /** Festgeschriebene AfA bleibt erhalten. Die Differenz der beiden Pläne wird im jeweiligen Wirtschaftsjahr gebucht. */
