@@ -271,6 +271,25 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     expect(buchungen((await datev.datevExport(2026, HERBST_2026, inhaber)).bytes)).toEqual(buchungen(ohneBytes));
   });
 
+  it("nennt beim ersten Eintragen beide Jahre eines Storno-Paars über die Jahresgrenze, auch der Karte für das Häkchen", async () => {
+    await reset("SKR04", "soll");
+    await sql`delete from vat_returns`;
+    await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
+    const parkschein = await beleg(null, 11_90, "2026-11-20");
+    // November gemeldet: Der Storno bekommt den Tag des Stornos im Januar 2027, das Original bleibt in 2026
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 11, 'sent', 0, 0, 0, 0, now())`;
+    const { cancelDocument } = await import("../belege/cancellation.ts");
+    expect((await cancelDocument(actor, parkschein, { reason: "doppelt erfasst" }, "2027-01-12")).date).toBe("2027-01-12");
+    await sql`delete from vat_returns`;
+
+    const FEBRUAR_2027 = new Date(2027, 1, 1);
+    // Die Karte zeigt das Häkchen nach diesen Jahren (DatevCard, sammelkreditorBetroffen); ohne sie lehnte nur der Server ab
+    expect((await datev.datevNumbers(FEBRUAR_2027)).stornoJahre).toEqual([2026, 2027]);
+    await expect(datev.saveDatevNumbers(actor, einstellung(70000), FEBRUAR_2027)).rejects.toThrow(
+      /^Die Änderung betrifft die Buchungsstapel für 2026 und 2027,/,
+    );
+  });
+
   it("fragt beim ersten Eintragen nicht, wenn Storno-Paare einen Lieferanten haben oder vor den Personenkonten liegen", async () => {
     await reset("SKR04", "soll");
     await sql`delete from vat_returns`;
