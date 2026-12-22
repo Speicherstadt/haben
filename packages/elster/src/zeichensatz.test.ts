@@ -10,6 +10,7 @@ import { buildLStBStornoXml, buildLStBXml } from "./lstb.ts";
 import { LSTB_BASIS, LSTB_STORNO } from "./lstb.testdaten.ts";
 import { splitStrasse } from "./nachricht.ts";
 import { buildUstErklaerungXml } from "./ust-erklaerung.ts";
+import { buildUstvaXml } from "./xml.ts";
 import { ungueltigesZeichen, zeichenErsetzen } from "./zeichensatz.ts";
 import { buildZmXml } from "./zm.ts";
 
@@ -78,7 +79,7 @@ const gewst = () =>
     verlustvortrag: 0,
   });
 
-const kst = (absender = firma, sitz = firma.ort) =>
+const kst = (absender = firma, sitz = firma.ort, art = "Miete – Büro") =>
   buildKstXml({
     ...erklaerung,
     absender,
@@ -93,7 +94,16 @@ const kst = (absender = firma, sitz = firma.ort) =>
     leistungen: [],
     eigenkapital: 0,
     nennkapital: 0,
-    vertraege: [{ art: "Miete – Büro", datum: "2025-01-01", partner: "Erika O’Connor", verguetung: 100_000 }],
+    vertraege: [{ art, datum: "2025-01-01", partner: "Erika O’Connor", verguetung: 100_000 }],
+  });
+
+const ustva = (datenlieferant = firma) =>
+  buildUstvaXml({
+    ...kopf,
+    period: { year: 2026, month: 3 },
+    steuernummer13: "2893081508152",
+    figures: { kz81: 100_000, kz86: 0, kz66: 0, kz83: 19_000 },
+    datenlieferant,
   });
 
 const kapesta = () =>
@@ -223,6 +233,37 @@ describe("Zeichensatz: typografische Zeichen in Namen und Freitexten", () => {
     expect(datenlieferant(lang(256))).toBe(gekuerzt(256));
     // Die Lohnsteuerbescheinigung kürzt nicht: 58 Zeichen und „…“ sind 61 und damit zu lang
     expect(() => buildLStBStornoXml({ ...LSTB_STORNO, arbeitgeber: { ...lstbArbeitgeber, name: `${"x".repeat(58)}…` } })).toThrow(/60/);
+  });
+
+  it("ZMDO: ersetzt auch in einer Straße ohne Hausnummer", () => {
+    expect(tag(zm({ ...firma, strasse: "Am Markt – Haus „Nord“" }), "strasse")).toBe("Am Markt - Haus &quot;Nord&quot;");
+  });
+
+  it("kürzt auch Straße, Ort und Vertragsart erst nach dem Ersetzen", () => {
+    const lang = (max: number) => `${"x".repeat(max - 1)}…`;
+    const gekuerzt = (max: number) => `${"x".repeat(max - 1)}.`;
+    const vorsatz = ust({ ...firma, strasse: lang(30), ort: lang(29) });
+    expect(tag(vorsatz, "AbsStr")).toBe(gekuerzt(30));
+    expect(tag(vorsatz, "AbsOrt")).toBe(gekuerzt(29));
+    const meldung = zm({ ...firma, strasse: lang(30), ort: lang(30) });
+    expect(tag(meldung, "strasse")).toBe(gekuerzt(30));
+    expect(tag(meldung, "ort")).toBe(gekuerzt(30));
+    expect(tag(kst(firma, firma.ort, lang(999)), "E8123003")).toBe(gekuerzt(999));
+    const anmeldung = ustva({ ...firma, name: lang(45), strasse: lang(30), ort: lang(30) });
+    expect(tag(anmeldung, "Name")).toBe(gekuerzt(45));
+    expect(tag(anmeldung, "Strasse")).toBe(gekuerzt(30));
+    expect(tag(anmeldung, "Ort")).toBe(gekuerzt(30));
+  });
+
+  // Jahresdokumentationen, Blatt „Formale Fehler“, nachfolgendesBlank: ein Feldwert darf nicht mit einem Leerzeichen enden
+  it("lässt nach dem Kürzen kein Leerzeichen am Ende stehen", () => {
+    const lang = { ...firma, name: "Ingenieurbüro für Softwareentwicklung Muster GmbH", strasse: "Bürgermeister-Schröder-Straße 12" };
+    expect.soft(tag(ust(lang), "AbsName")).toBe("Ingenieurbüro für Softwareentwicklung Muster");
+    expect.soft(tag(ust(lang), "E3000901")).toBe("Ingenieurbüro für Softwareentwicklung Muster");
+    expect.soft(tag(ust(lang), "AbsStr")).toBe("Bürgermeister-Schröder-Straße");
+    expect.soft(tag(ustva(lang), "Name")).toBe("Ingenieurbüro für Softwareentwicklung Muster");
+    expect.soft(tag(zm({ ...firma, name: `${"x".repeat(99)} GmbH` }), "name")).toBe("x".repeat(99));
+    expect.soft(tag(euer(`${"x".repeat(99)} links`), "E6007351")).toBe("x".repeat(99));
   });
 
   it("trennt einen Bereich von Hausnummern mit Halbgeviertstrich", () => {
