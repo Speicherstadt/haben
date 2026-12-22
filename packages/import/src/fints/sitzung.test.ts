@@ -363,7 +363,7 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
       });
 
       it("liest UTF-8 mit Umlauten und Byte Order Mark", async () => {
-        const text = camtBericht(IBAN, { buchungen: [{ ...ZWEITER, name: "Bäckerei Muster" }] }).replace("ISO-8859-1", "UTF-8");
+        const text = camtBericht(IBAN, { buchungen: [{ ...ZWEITER, name: "Bäckerei Muster" }] }).replace("ISO-8859-1", "utf-8");
         const bytes = Buffer.from(`\ufeff${text}`, "utf8").toString("latin1");
         expect((await auszug([bytes])).transactions).toMatchObject([{ amount: -4999, counterpartyName: "Bäckerei Muster" }]);
       });

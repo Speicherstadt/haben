@@ -14,8 +14,8 @@ import { fintsCents } from "./map.ts";
  * Kontostand bleibt so unbekannt. Ein eigener Leser wie camt.ts gäbe Zweck und Sammelbuchungen anders wieder als lib-fints:
  * Derselbe Umsatz bekäme mit und ohne Saldo verschiedene Hashes und stünde doppelt da, sobald die Bank wechselt.
  *
- * lib-fints ergänzt fehlende Angaben still: Betrag 0, Haben, Buchungstag heute. Ein falscher Betrag fiele mit Saldo im
- * Kontostandsabgleich auf, ohne nicht; ein falscher Tag fiele nie auf und brächte den Umsatz beim nächsten Abruf doppelt.
+ * lib-fints ergänzt fehlende Angaben still: Betrag 0, Haben, Buchungstag heute. Mit Saldo meldet der Kontostandsabgleich ab
+ * dem zweiten Abruf einen falschen Betrag und auch den Umsatz, der mit dem Tag von morgen doppelt käme; ohne fiele es nie auf.
  * In Berichten ohne Saldo müssen die Angaben deshalb dastehen, auch der Buchungstag, den die DK freistellt (Kap. 7.2.6,
  * BookgDt [0..1]); camt.ts verlangt ihn in einer Datei ebenso. Die XML kommt von der Bank: Entities werden nicht aufgelöst,
  * und Fehlertexte nennen nur den Namen des Felds.

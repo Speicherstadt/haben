@@ -51,6 +51,8 @@ describe("camtBerichte", () => {
     const mitEntity = (inhalt: string) => dtd + nachricht(bericht(inhalt).replace("<Id>R1</Id>", "<Id>&a;</Id>"));
     expect(camtBerichte([mitEntity("")])).toEqual([{ saldo: false, umsaetze: [] }]);
     expect(camtBerichte([mitEntity(BUCHUNG)])).toEqual([{ saldo: false, umsaetze: [{ gebucht: true }] }]);
+    const betrag = mitEntity(BUCHUNG.replace("10.00", "&zehn;")).replace("<!ENTITY a", '<!ENTITY zehn "10.00"><!ENTITY a');
+    expect(camtBerichte([betrag])).toEqual([{ saldo: false, umsaetze: [{ gebucht: true, mangel: "Amt" }] }]);
   });
 
   it("prüft bei UTF-8 im XML-Kopf denselben Text, den lib-fints liest", () => {
