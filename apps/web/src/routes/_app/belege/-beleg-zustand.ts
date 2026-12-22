@@ -13,7 +13,7 @@ import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { saveDocument } from "../../../server/functions/documents.ts";
 import { abschnittVon, type DocumentFields, type DocumentRows, useDocumentFields, useDocumentRows } from "./-beleg-felder.ts";
 import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN, saetzeOhnePosition } from "./-beleg-pruefung.ts";
-import { aenderePositionen, type Basis, beruehrteSaetze, ohneNullProzent, type PositionState, wechsleBasis } from "./-beleg-positionen.ts";
+import { aenderePositionen, type Basis, beruehrteSaetze, gefuellt, ohneNullProzent, type PositionState, wechsleBasis } from "./-beleg-positionen.ts";
 import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -124,7 +124,7 @@ function useFieldCheck(fehler: Record<string, string | null>, aufklappen: (felde
 }
 
 /** Änderungen am Formular, die mehrere Felder betreffen oder es als geändert markieren */
-function documentActions(fields: DocumentFields, rowState: DocumentRows, suppliers: Detail["suppliers"]) {
+export function documentActions(fields: DocumentFields, rowState: DocumentRows, suppliers: Detail["suppliers"]) {
   const { supplierUstId, supplierContactId, setSupplierContactId, setSupplierName, setSteuerOffen } = fields;
   const { basis, setBasis, setPositionen, setDirty } = rowState;
 
@@ -144,6 +144,9 @@ function documentActions(fields: DocumentFields, rowState: DocumentRows, supplie
     if (value) {
       setPositionen((prev) => wechsleBasis(ohneNullProzent(prev), "netto"));
       setBasis("netto");
+      // Wo aus 0 % 19 % wird, kommen Beträge zu dem Satz dazu, für den Haben vielleicht eine Steuer festhält
+      const zaehlen = gefuellt(rowState.positionen);
+      steuerFreigeben(ohneNullProzent(zaehlen).flatMap((neu, i) => beruehrteSaetze(zaehlen[i], { taxRate: neu.taxRate })));
     }
   }
 
