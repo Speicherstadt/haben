@@ -56,6 +56,7 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
       "Setze abschlagszahlung auf true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt",
     );
     expect(EXTRACTION_INSTRUCTIONS).toContain("abschlagszahlung trägt nur den Hinweis am Beleg und ändert die Einordnung nicht");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("außer bei einer Zeitraum-Abrechnung (abrechnung): Sie trägt den Hinweis nicht");
   });
 });
 

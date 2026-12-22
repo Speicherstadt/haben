@@ -191,4 +191,52 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     });
     expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
   });
+
+  it("eine Zeitraum-Abrechnung trägt den Hinweis nicht, auch wenn die KI eine Abschlagszahlung meldet (#3767)", () => {
+    // Jahres-/Verbrauchsabrechnung: Die Auslesung setzt `abrechnung` und meldet zusätzlich den künftigen Abschlag.
+    // Der Beleg rechnet den Zeitraum ab; der Hinweis „keine abgerechnete Leistung“ wäre dort falsch.
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0815",
+      vertragsnummer: ["731 908 244"],
+      abrechnung: { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" },
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0815",
+      angekuendigterAbschlag: false,
+    });
+  });
+
+  it("eine Zeitraum-Abrechnung trägt den Hinweis auch bei gemeldeter künftiger Forderung nicht (#3767)", () => {
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: true,
+      rechnungsnummer: "2026-0816",
+      vertragsnummer: ["731 908 244"],
+      abrechnung: { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" },
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0816",
+      angekuendigterAbschlag: false,
+    });
+  });
+
+  it("ein alles-null-Objekt in abrechnung zählt nicht: der Abschlagsplan behält den Hinweis (#3767)", () => {
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0817",
+      abrechnung: { aufwand: null, zahlungen: null, saldo: null },
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0817",
+      angekuendigterAbschlag: true,
+    });
+  });
 });

@@ -194,6 +194,35 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     for (const row of rows) expect(row.wert, `Beleg ${row.id}`).toBe(erwartet.get(row.id));
   });
 
+  it("eine Zeitraum-Abrechnung mit Abschlagszahlung ist an derselben Datei nicht In Vorlage (#3767)", async () => {
+    // Fester Erwartungswert, nicht aus belegEinordnung abgeleitet: Der SQL-Spiegel muss den Guard selbst tragen.
+    const abrechnung = { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" };
+    const faelle: { extra: string; extraction: Record<string, unknown>; erwartet: boolean }[] = [
+      { extra: "abrechnung", extraction: { ...HINWEIS, abrechnung }, erwartet: false },
+      {
+        extra: "kuenftige-forderung",
+        extraction: { ...HINWEIS, kuenftigeForderung: true, abschlagszahlung: false, abrechnung },
+        erwartet: false,
+      },
+      // Gegenprobe ohne Abrechnung: derselbe Abschlagshinweis bleibt und der Beleg ist In Vorlage
+      { extra: "ohne-abrechnung", extraction: { ...HINWEIS }, erwartet: true },
+      // Ein alles-null-Objekt zählt nicht als Abrechnung
+      {
+        extra: "abrechnung-null",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: null, saldo: null } },
+        erwartet: true,
+      },
+      // Legacy-Antwort ohne das Feld `abrechnung`
+      { extra: "legacy", extraction: { ...HINWEIS, abrechnung: null }, erwartet: true },
+    ];
+    for (const fall of faelle) {
+      const sha = `zeitraum-${fall.extra}`;
+      await vorlageAnlegen(sha);
+      const { id } = await beleg({ sha, extraction: fall.extraction });
+      expect(await vorlage.inVorlageLautKi(id), fall.extra).toBe(fall.erwartet);
+    }
+  });
+
   it("Mietvertrag (Kein Beleg?) an einem Dauerbeleg ist in Vorlage, echte Rechnungen mit geteilter Datei bleiben Zu prüfen", async () => {
     const MIETVERTRAG = { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: true };
     const shaVertrag = "mietvertrag-datei";
