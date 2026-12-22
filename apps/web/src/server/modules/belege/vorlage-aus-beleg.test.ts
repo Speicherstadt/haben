@@ -222,6 +222,14 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
       expect(amounts(null, { ...doc, net: 30, tax: 6 })).toEqual([{ taxRate: 1900, net: 30, tax: 6, category: "", description: "" }]);
     });
 
+    it("lässt sie in Fremdwährung leer, wenn ein Satz fehlt oder 19 und 7 % gemischt sind, und ohne Netto auch", () => {
+      const usd = { ...doc, currency: "USD", net: 20_000 };
+      expect(amounts({ betraege: [zeile("", "220.00", "0.00")] }, { ...usd, tax: 0 })).toEqual(LEER);
+      // 100,00 € zu 19 % und 100,00 € zu 7 %: 26,00 € Steuer auf 200,00 € passen zu keinem Satz
+      expect(amounts({ betraege: [zeile("19", "110.00", "20.90"), zeile("7", "110.00", "7.70")] }, { ...usd, tax: 2600 })).toEqual(LEER);
+      expect(amounts(null, { ...doc, net: 0, tax: 1900 })).toEqual(LEER);
+    });
+
     it("liest „19 %“ und „19,0“ weiter als 19 %", () => {
       for (const satz of ["19 %", "19,0", "19.00"])
         expect(amounts({ betraege: [zeile(satz, "10.00", "1.90")] })[0]).toMatchObject({ taxRate: 1900, net: 1000 });

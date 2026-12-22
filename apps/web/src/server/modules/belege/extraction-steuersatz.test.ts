@@ -129,6 +129,23 @@ describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)
     expect(gelesen.statedGross).toBe(11_900);
   });
 
+  it.each(["0", "0 %", "0,0", "0.00"])("„%s“ ist ausgewiesene Null, in Beträgen und Belegzeilen", (satz) => {
+    const gelesen = felder({ betraege: [zeile(satz, "100.00", "0.00")], brutto: "100.00", positionen: [position("Versicherung", satz, "100.00")] });
+    expect(gelesen.amounts).toEqual([{ taxRate: 0, net: 10_000, tax: 0 }]);
+    expect(gelesen.positionen).toEqual([{ description: "Versicherung", taxRate: 0, net: 10_000 }]);
+    expect(gelesen.warnings).toEqual([]);
+  });
+
+  // Auch 0,00 € Steuer machen aus einem fehlenden Satz keine 0 %: Ob der Beleg steuerfrei ist, sieht der Nutzer am Beleg nach
+  it.each(["", "steuerfrei", "—"])("„%s“ mit 0,00 € Steuer: Hinweis statt Null, der Vorschlag § 13b bleibt", (satz) => {
+    const beleg = { betraege: [zeile(satz, "100.00", "0.00")], brutto: "100.00", lieferantUstId: "ATU66123456" };
+    const gelesen = felder(beleg);
+    expect(gelesen.amounts).toEqual([]);
+    expect(gelesen.warnings[0]).toBe("Steuersatz nicht lesbar: netto 100,00\u00a0€, Steuer 0,00\u00a0€. Ergänze die Position von Hand");
+    expect(gelesen.statedGross).toBe(10_000);
+    expect(felder({ ...beleg, reverseCharge: "eu" }).reverseCharge).toBe("eu");
+  });
+
   it("27 %: derselbe Hinweis wie bei einer E-Rechnung, keine Betragszeile", () => {
     const gelesen = felder({ betraege: [zeile("27", "100.00", "27.00")], brutto: "127.00", positionen: [position("Hotel", "27", "100.00")] });
     expect(gelesen.amounts).toEqual([]);
