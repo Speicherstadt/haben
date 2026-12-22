@@ -1032,6 +1032,15 @@ test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält
   await umsatzsteuerWaehlen(page, "");
   await expect(satzFeld(page)).toHaveValue(/^0\s%$/);
   await expect(summenWert(page, /^Gesamt/)).toHaveText(/^118,99\s€$/);
+  // Direkt aus Brutto an und ab: 11,93 € bleiben 11,93 €, obwohl 19 % auf 10,03 € netto 1,91 € statt 1,90 € ergeben
+  await aufBrutto(page);
+  await pickTaxRate(satzFeld(page), "19");
+  await bruttoFeld(page).fill("11,93");
+  await umsatzsteuerWaehlen(page, "eu");
+  await expect(summenWert(page, /von dir geschuldet/)).toHaveText(/^1,91\s€$/);
+  await umsatzsteuerWaehlen(page, "");
+  await expect(nettoFeld(page)).toHaveValue("10,03");
+  await expect(summenWert(page, /^Gesamt/)).toHaveText(/^11,93\s€$/);
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(\?.*)?$/);

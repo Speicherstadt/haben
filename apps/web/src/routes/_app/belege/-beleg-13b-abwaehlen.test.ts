@@ -86,6 +86,15 @@ describe.each<SelfAssessedTax>(["eu", "drittland", "bau", "ig_erwerb"])("„%s�
     expect(f.summen()).toEqual(WIE_AUF_DEM_BELEG);
   });
 
+  it("direkt aus der Ansicht Brutto bleibt die Steuer auf den Cent, wie nach dem Umschalten auf Netto", () => {
+    const f = maske([...zweiZuNeunzehn(), brutto("100,00", 0)]);
+    f.waehlen(art);
+    expect(f.stand.basis).toBe("netto");
+    expect(f.summen()).toMatchObject([{ taxRate: 1900, net: 12_006, berechnet: 2_281 }]);
+    f.waehlen(null);
+    expect(f.summen()).toEqual(WIE_AUF_DEM_BELEG);
+  });
+
   it("ohne Position zu 0 % ändert sich kein Betrag, die festgehaltene Steuer bleibt", () => {
     const f = maske(zweiZuNeunzehn());
     f.umschalten("netto");
