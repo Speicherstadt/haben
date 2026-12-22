@@ -82,6 +82,7 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `LAYOUTS_MAX_MB` | nein | Speicher für eigene Belegvorlagen in MB, Quelltexte und freigegebene Pakete zusammen. Ohne Angabe unbegrenzt; eine einzelne Vorlage hat höchstens 256 KB | `50` |
 | `LAYOUTS_PACKAGES_URL` | nein | Andere Quelle für die Typst-Pakete eigener Belegvorlagen, etwa ein Spiegel ohne Zugang ins Internet; darunter je Paket `<name>-<version>.tar.gz`. Standard `https://packages.typst.org/preview` | `https://spiegel.example/typst/preview` |
 | `HABEN_SCHEDULER` | nein | `off` schaltet die stündlichen [Hintergrundjobs](installation-ueberwachung.md) ab, etwa für eine zweite Instanz auf derselben Datenbank. Es schaltet auch den Takt der [Webhooks](webhooks.md) und die Ereignisse `rechnung.bezahlt`, `rechnung.zahlung` und `beleg.bezahlt` ab. Eine Instanz auf der Datenbank muss sie laufen lassen; Ereignisse dieser Instanz stellt dann meist sie selbst sofort zu, sonst die andere mit ihrem Takt. | `off` |
+| `HABEN_AOT` | nein | Experimentell. `ja` startet den [vorab übersetzten Server](#weniger-arbeitsspeicher): weniger Arbeitsspeicher, schnellerer Start. Ohne Angabe startet Haben wie bisher | `ja` |
 | `FILE_CHECK_TIME` | nein | Frühester Start der täglichen [Vollprüfung des Dokumentenspeichers](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen) in Berliner Zeit. Erlaubt ist `HH:MM` von `00:00` bis `23:59`. Ohne Angabe gilt ein Abstand von 24 Stunden. | `02:00` |
 | `HABEN_LOG_LEVEL` | nein | Ab welcher Stufe der Server ins Log schreibt: `debug`, `info`, `warn` oder `error`. Standard `info`. Bei `debug` meldet jeder Hintergrundjob Start, Dauer und Ergebnis, auch einen Lauf ohne Ergebnis. IBANs, Bearer-Tokens und SQL-Parameter stehen auf keiner Stufe im Log | `debug` |
 | `HABEN_LOG_FORMAT` | nein | `text` (Standard): eine Meldung je Zeile, bei einem „Interner Fehler“ mit Fehler-ID und Stack darunter. `json`: ein Objekt je Zeile mit `time`, `level`, `component` und `msg`, lesbar für Loki, Graylog, journald und andere; `component` nennt etwa den Hintergrundjob wie in den [Metriken](installation-ueberwachung.md) | `json` |
@@ -109,6 +110,12 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 Bei Compose setzt `compose.yml` diese Variablen aus `.env` (`DATABASE_URL` und `MIGRATION_DATABASE_URL` wie eingetragen, ohne `DATABASE_URL` den bisherigen Zugang aus `DB_PASSWORD`; `BETTER_AUTH_URL` aus `DOMAIN`, `BETTER_AUTH_SECRET` aus `AUTH_SECRET`, `HABEN_ENCRYPTION_KEY` aus `ENCRYPTION_KEY`). Bei den Quadlets kommen die geheimen Werte aus Podman Secrets, der Rest aus `haben.env`; für den Datenbank-Container setzt das Quadlet `POSTGRES_USER=haben` und `POSTGRES_DB=haben`, das Passwort kommt aus dem Secret `haben-db-password`.
 
 In den App-Container reicht `compose.yml` nur die Variablen durch, die dort unter `app` › `environment` stehen. Alle anderen, etwa `HABEN_TRUSTED_PROXIES` oder `HABEN_LOG_FORMAT`, wirken in `.env` allein nicht; trag sie in der `compose.override.yml` beim Dienst `app` unter `environment` ein. Bei den Quadlets gelten alle Zeilen aus `haben.env`.
+
+### Weniger Arbeitsspeicher
+
+Mit `HABEN_AOT=ja` lädt der Container den Server fertig in Maschinencode übersetzt, statt ihn bei jedem Start zu übersetzen. Im Leerlauf belegt er dann rund MESSUNG. Bei mehreren Instanzen auf einem Rechner gilt das für jede. Am Verhalten ändert sich nichts, und zurück geht es jederzeit: Zeile entfernen und die App neu starten.
+
+Das Verfahren ist in Bun noch als experimentell gekennzeichnet. Startet Haben damit nicht oder verhält sich anders als sonst, nimm die Einstellung heraus und [melde es](https://github.com/Speicherstadt/haben/issues).
 
 ### Secrets als Dateien
 

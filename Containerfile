@@ -16,8 +16,10 @@ COPY . .
 # Ins Laufzeit-Image kommt nur, was zur Laufzeit läuft (scripts/container/laufzeit.ts): das Server-Bundle, die Skripte,
 # die Bun im Image startet, gebündelt unter ihrem Pfad aus dem Repository, und ein node_modules nur mit den Paketen, die
 # sich nicht bündeln lassen (Typst, koffi, mupdf). Keine Build-Werkzeuge und keine Pakete, die schon im Bundle stecken;
-# der CI-Job container lädt die externen Module aller Bundles
+# der CI-Job container lädt die externen Module aller Bundles. Dazu derselbe Server vorab übersetzt, den der Entrypoint
+# nur mit HABEN_AOT=ja startet (scripts/container/aot.ts); er läuft nur mit genau diesem Bun
 RUN bun run build \
+ && bun scripts/container/aot.ts \
  && bun scripts/container/laufzeit.ts /laufzeit
 
 # Laufzeit auf Wolfi statt Debian: glibc wie bisher (ERiC ist eine glibc-Bibliothek, Alpine mit musl ginge nicht),
