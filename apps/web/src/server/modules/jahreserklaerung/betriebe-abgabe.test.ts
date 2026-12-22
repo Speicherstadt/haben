@@ -918,4 +918,27 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
       values (${iabRow!.id}, ${anlage!.id}, 150000, 150000, true)`;
     expect(await betriebeDesJahres(dbModul.db, 2026)).toContain(lehre!.id);
   }, 120_000);
+
+  /*
+   * Review Runde 3b, Befund 5 (Nebenfund zu Frage 3, außerhalb des Diffs): Die Gewerbesteuer und ihre Nachzahlungszinsen ordnet Haben dem einzigen
+   * Gewerbebetrieb zu (euerTeilZuordnen, gewerbesteuerNichtAbziehbar). Die Erstattungszinsen nach § 233a AO zur selben Gewerbesteuer sind
+   * Betriebseinnahmen (steuerzahlung.test.ts, #312), landen aber ohne KOST1 beim Rückfall-Betrieb (Beratung, selbständig). Hat Photovoltaik im
+   * Jahr sonst nichts, fällt sie aus den Betrieben des Jahres, und die Einnahme steht in der Anlage EÜR der freiberuflichen Beratung.
+   */
+  it("Review Runde 3b: Erstattungszinsen zur Gewerbesteuer gehören wie die Gewerbesteuer dem einzigen Gewerbebetrieb", async () => {
+    await reset();
+    const { betriebeDesJahres, euerJeBetrieb } = await import("../auswertungen/index.ts");
+    const transactionId = await umsatz("2026-06-20", 35_000);
+    await bank.allocateSplit(actor, {
+      transactionId,
+      parts: [
+        { kind: "steuer", amount: 30_000, steuer: { art: "gewst", jahr: 2024, posten: "steuer" } },
+        { kind: "steuer", amount: 5_000, steuer: { art: "gewst", jahr: 2024, posten: "zinsen233a" } },
+      ],
+    } as never);
+    const je = (await euerJeBetrieb(2026))!.je;
+    expect(je.get(pv)!.euer.gewerbesteuerNichtAbziehbar).toBe(-30_000);
+    expect([je.get(pv)!.euer.totalEinnahmen, je.get(ber)!.euer.totalEinnahmen]).toEqual([5_000, 0]);
+    expect(await betriebeDesJahres(dbModul.db, 2026)).toContain(pv);
+  }, 120_000);
 });
