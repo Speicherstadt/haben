@@ -71,8 +71,7 @@ import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
 import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
-import { UnitsCard } from "../../components/UnitsCard.tsx";
-import { TagsCard } from "../../components/TagsCard.tsx";
+import { StammdatenBereich } from "./-stammdaten-bereich.tsx";
 import { getTags } from "../../server/functions/tags.ts";
 import { getUnits } from "../../server/functions/units.ts";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
@@ -355,12 +354,7 @@ function SettingsPage() {
             </>
           )}
           {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
-          {bereich === "stammdaten" && (
-            <>
-              <TagsCard tags={tags} />
-              <UnitsCard units={units} />
-            </>
-          )}
+          {bereich === "stammdaten" && <StammdatenBereich tags={tags} units={units} />}
           {bereich === "seiten" && <EigeneSeitenCard pages={eigeneSeiten} />}
           {bereich === "waehrung" && (
             <>

@@ -34,7 +34,7 @@ describe("tagRows", () => {
   });
 
   it("zeigt im Filter nur Tags mit Einträgen und den gewählten, ohne anzulegen", () => {
-    const { rows, create } = tagRows({ tags: [...tags, { id: "4", name: "Leer", uses: 0 }], value: ["Leer"], query: "", filter: true });
+    const { rows } = tagRows({ tags: [...tags, { id: "4", name: "Leer", uses: 0 }], value: ["Leer"], query: "", filter: true });
     expect(rows.map((r) => r.name)).toEqual(["Leer", "Messe", "Stammkunde"]);
     expect(tagRows({ tags, value: [], query: "neu", filter: true }).create).toBeNull();
   });

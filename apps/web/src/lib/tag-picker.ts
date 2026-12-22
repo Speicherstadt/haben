@@ -24,17 +24,10 @@ export interface TagRow {
  * der Liste, damit man sie dort wieder abwählen kann. Im Filter fehlen Tags ohne Zuordnung, außer sie sind gewählt, und
  * angelegt wird nichts. Ein Treffer, der genau so heißt, steht vorn: Enter nimmt ihn, statt einen zweiten anzulegen.
  */
-export function tagRows({
-  tags,
-  value,
-  query,
-  filter = false,
-}: {
-  tags: readonly TagChoice[];
-  value: readonly string[];
-  query: string;
-  filter?: boolean;
-}): { rows: TagRow[]; create: string | null } {
+export function tagRows({ tags, value, query, filter = false }: { tags: readonly TagChoice[]; value: readonly string[]; query: string; filter?: boolean }): {
+  rows: TagRow[];
+  create: string | null;
+} {
   const checked = (name: string) => value.some((chosen) => sameTag(chosen, name));
   const known = tags.filter((tag) => !filter || (tag.uses ?? 0) > 0 || checked(tag.name));
   const unsaved = value.filter((name) => !findTag(tags, name)).map((name) => ({ id: `neu:${name.toLowerCase()}`, name }));

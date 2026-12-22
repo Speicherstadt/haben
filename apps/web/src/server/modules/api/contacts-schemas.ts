@@ -122,16 +122,6 @@ export const contactSchema = z
   })
   .register(responseSchemas, { id: "Contact" });
 
-export const tagSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    uses: z.number().int().describe("So vielen Kontakten zugeordnet"),
-  })
-  .register(responseSchemas, { id: "Tag" });
-
-z.object({ data: z.array(tagSchema) }).register(responseSchemas, { id: "TagList" });
-
 export const contactListSchema = page(contactSchema).register(responseSchemas, { id: "ContactList" });
 
 export const contactQuerySchema = z

@@ -125,8 +125,8 @@ export function TagPicker({
   );
 
   return (
-    // Ein Druck auf die Fläche neben den Pillen fokussiert die Eingabe und öffnet die Liste wie ein Klick ins Feld
-    // biome-ignore lint/a11y/noStaticElementInteractions: nur für die Maus; die Tastatur erreicht die Eingabe selbst
+    // Ein Druck auf die Fläche neben den Pillen fokussiert die Eingabe und öffnet die Liste wie ein Klick ins Feld; nur
+    // für die Maus, die Tastatur erreicht die Eingabe selbst
     <div
       className={["tag-picker combobox", disabled && "disabled"].filter(Boolean).join(" ")}
       onMouseDown={(event: MouseEvent<HTMLDivElement>) => {

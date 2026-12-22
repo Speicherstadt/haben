@@ -28,9 +28,7 @@ export async function listTags(q: Db | Tx = db): Promise<Tag[]> {
     ASSIGNMENTS.map(({ table }) => sql`select tag_id from ${sql.identifier(table)}`),
     sql` union all `,
   );
-  const rows = await q
-    .select({ id: t.id, name: t.name, uses: sql<number>`(select count(*)::int from (${counts}) z where z.tag_id = ${t.id})` })
-    .from(t);
+  const rows = await q.select({ id: t.id, name: t.name, uses: sql<number>`(select count(*)::int from (${counts}) z where z.tag_id = ${t.id})` }).from(t);
   return sortTags(rows);
 }
 
@@ -56,7 +54,11 @@ export async function ensureTags(tx: Tx, names: readonly string[]): Promise<TagR
   }
   if (wanted.size === 0) return [];
   const keys = [...wanted.keys()];
-  const find = () => tx.select({ id: t.id, name: t.name }).from(t).where(inArray(sql<string>`lower(${t.name})`, keys));
+  const find = () =>
+    tx
+      .select({ id: t.id, name: t.name })
+      .from(t)
+      .where(inArray(sql<string>`lower(${t.name})`, keys));
   const found = await find();
   const known = new Set(found.map((tag) => tagKey(tag.name)));
   const missing = [...wanted].filter(([key]) => !known.has(key)).map(([, name]) => ({ name }));
@@ -98,7 +100,11 @@ export async function renameTag(actor: string, id: string, name: string): Promis
 export async function mergeTags(actor: string, from: string, into: string): Promise<void> {
   if (from === into) throw new TagError("Wähle einen anderen Tag zum Zusammenführen.");
   await withActor(actor, async (tx) => {
-    const found = await tx.select({ id: t.id }).from(t).where(inArray(t.id, [from, into])).for("update");
+    const found = await tx
+      .select({ id: t.id })
+      .from(t)
+      .where(inArray(t.id, [from, into]))
+      .for("update");
     if (found.length < 2) throw new TagError("Tag nicht gefunden.");
     for (const { table, owner } of ASSIGNMENTS) {
       const [tbl, col] = [sql.identifier(table), sql.identifier(owner)];
@@ -118,11 +124,9 @@ export async function deleteTag(actor: string, id: string): Promise<number> {
 }
 
 async function removeTag(tx: Tx, id: string): Promise<number> {
-  let removed = 0;
-  for (const { table } of ASSIGNMENTS) {
-    const rows = await tx.execute(sql`delete from ${sql.identifier(table)} where tag_id = ${id} returning id`);
-    removed += rows.length;
-  }
+  // Nacheinander in derselben Transaktion, eine Tabelle der Zuordnungen nach der anderen
+  const removed: number[] = [];
+  for (const { table } of ASSIGNMENTS) removed.push((await tx.execute(sql`delete from ${sql.identifier(table)} where tag_id = ${id} returning id`)).length);
   await tx.delete(t).where(eq(t.id, id));
-  return removed;
+  return removed.reduce((sum, n) => sum + n, 0);
 }

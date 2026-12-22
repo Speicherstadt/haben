@@ -1,19 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { land as installationsland } from "../lib/land.ts";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  amountError,
-  emailText,
-  evatrPruefbar,
-  formatiereUstId,
-  gespeicherteKontaktVorgabe,
-  type KommunikationEintrag,
-  kontaktwege,
-  parseEuro,
-  parsePersonenkonto,
-  telefonText,
-  vatTerritoriesFor,
-} from "@haben/core";
+import { evatrPruefbar, gespeicherteKontaktVorgabe, type KommunikationEintrag, kontaktwege } from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { UstIdHinweis } from "./UstIdHinweis.tsx";
 import { ibanAnzeige } from "./IbanInput.tsx";
@@ -21,8 +9,8 @@ import { saveContact } from "../server/functions/contacts.ts";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ContactBasics, ContactInvoices, ContactTax, type IbanSuggestion } from "./ContactFormTeile.tsx";
-import { ContactWeitereAngaben, feldFehler, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
-import { parseSkontoRows, type SkontoRow, toSkontoRows } from "./SkontoFields.tsx";
+import { ContactWeitereAngaben, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
+import { type SkontoRow, toSkontoRows } from "./SkontoFields.tsx";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { ContactAddressFields, useContactAddress } from "./ContactAddressFields.tsx";

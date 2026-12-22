@@ -163,7 +163,10 @@ function KontaktFilter() {
               onChange={(names) => {
                 const ids = tagIds(tags, names);
                 setUnterwegs({ adresse: tagsInAdresse, namen: names });
-                void navigate({ search: (prev) => ({ ...prev, suche: query || undefined, tags: ids.length > 0 ? ids.join(",") : undefined }), resetScroll: false });
+                void navigate({
+                  search: (prev) => ({ ...prev, suche: query || undefined, tags: ids.length > 0 ? ids.join(",") : undefined }),
+                  resetScroll: false,
+                });
               }}
             />
           )}
@@ -181,8 +184,8 @@ function KontakteLeer({ gesamt }: { gesamt: number }) {
       : tags
         ? "Kein Kontakt hat einen dieser Tags."
         : rolle
-        ? `Keine ${rolle === "kunde" ? "Kunden" : "Lieferanten"}.`
-        : "Keine Kontakte, auch keine archivierten.";
+          ? `Keine ${rolle === "kunde" ? "Kunden" : "Lieferanten"}.`
+          : "Keine Kontakte, auch keine archivierten.";
     return (
       <p className="muted" style={{ margin: 0 }}>
         {text}{" "}

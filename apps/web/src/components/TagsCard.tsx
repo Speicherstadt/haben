@@ -64,11 +64,14 @@ function TagRowItem({ tag, others, busy, run }: { tag: TagRow; others: TagRow[] 
   function saveName(event: FormEvent) {
     event.preventDefault();
     if (editing === null || !check()) return;
-    void run(async () => {
-      await rename({ data: { id: tag.id, name: editing } });
-      setEditing(null);
-      await router.invalidate();
-    }, `Tag „${tagName(editing)}“ gespeichert.`);
+    void run(
+      async () => {
+        await rename({ data: { id: tag.id, name: editing } });
+        setEditing(null);
+        await router.invalidate();
+      },
+      `Tag „${tagName(editing)}“ gespeichert.`,
+    );
   }
 
   function deleteTag() {
@@ -139,7 +142,14 @@ function TagRowItem({ tag, others, busy, run }: { tag: TagRow; others: TagRow[] 
 }
 
 /** Zusammenführen: `tag` geht in einem anderen auf; wer beide trug, behält einen */
-function MergeDialog({ open, tag, others, onClose, run, busy }: { open: boolean; tag: TagRow; others: TagRow[]; onClose: () => void } & Pick<Action, "run" | "busy">) {
+function MergeDialog({
+  open,
+  tag,
+  others,
+  onClose,
+  run,
+  busy,
+}: { open: boolean; tag: TagRow; others: TagRow[]; onClose: () => void } & Pick<Action, "run" | "busy">) {
   const router = useRouter();
   const merge = useServerFn(mergeTagsFn);
   const [into, setInto] = useState<string | null>(null);

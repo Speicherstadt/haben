@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { TokenScope } from "../mcp/index.ts";
 import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticlesHandler, updateArticleHandler } from "./articles.ts";
 import { BANK_IMPORT_DESCRIPTION, createBankImportHandler, listBankSourcesHandler } from "./bankimporte.ts";
-import { createContactHandler, getContactHandler, listContactsHandler, listTagsHandler, updateContactHandler } from "./contacts.ts";
+import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
 import { UPLOAD_LIMIT, type Handler } from "./http.ts";
 import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from "./documents.ts";
@@ -10,6 +10,7 @@ import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvo
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
 import { MANDATE_ROUTES } from "./mandate.ts";
+import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
 import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
@@ -126,16 +127,7 @@ export const API_ROUTES: ApiRoute[] = [
     errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn" },
     handler: updateContactHandler,
   },
-  {
-    method: "GET",
-    path: "/tags",
-    scope: "kontakte:lesen",
-    tag: "Tags",
-    summary: "Tags auflisten",
-    description: "Alle Tags, alphabetisch, mit der Zahl ihrer Kontakte. Neue Tags entstehen mit tags beim Anlegen oder Ändern eines Kontakts.",
-    responses: { 200: { schema: "TagList", description: "Alle Tags" } },
-    handler: listTagsHandler,
-  },
+  ...TAG_ROUTES,
   ...MANDATE_ROUTES,
   {
     method: "GET",

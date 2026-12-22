@@ -17,7 +17,10 @@ export interface TagRef {
  * Schnellsuche nimmt „#Tag“ als Suche nach einem Tag). Ob er gültig ist, sagt `tagNameProblem`.
  */
 export function tagName(text: string): string {
-  return text.replace(/\s+/g, " ").trim().replace(/^#+\s*/, "");
+  return text
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^#+\s*/, "");
 }
 
 /** Warum ein angeglichener Name nicht geht, als Satz für die Oberfläche; null: er geht */

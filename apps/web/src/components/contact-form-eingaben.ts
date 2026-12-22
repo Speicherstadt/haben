@@ -1,13 +1,4 @@
-import {
-  amountError,
-  emailText,
-  formatiereUstId,
-  type KommunikationEintrag,
-  parseEuro,
-  parsePersonenkonto,
-  telefonText,
-  vatTerritoriesFor,
-} from "@haben/core";
+import { amountError, emailText, formatiereUstId, type KommunikationEintrag, parseEuro, parsePersonenkonto, telefonText, vatTerritoriesFor } from "@haben/core";
 import { land as installationsland } from "../lib/land.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { feldFehler } from "./ContactWeitereAngaben.tsx";

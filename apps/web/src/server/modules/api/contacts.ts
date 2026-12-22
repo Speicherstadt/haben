@@ -11,7 +11,7 @@ import {
   type Contact,
   type ContactReference,
 } from "../stammdaten/index.ts";
-import { listTags, tagsOfContacts } from "../tags/index.ts";
+import { tagsOfContacts } from "../tags/index.ts";
 import { fail, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { CONTACT_DEFAULTS, contactCreateSchema, contactPatchSchema, contactQuerySchema, type contactSchema } from "./contacts-schemas.ts";
 
@@ -154,10 +154,4 @@ export async function updateContactHandler(request: ApiRequest): Promise<ApiResu
   const owner = reference ? await findContactByReference(reference) : null;
   if (owner && owner.id !== found.contact.id) return fail("conflict", `Diese Referenz trägt schon der Kontakt „${owner.name}“.`, { existingId: owner.id });
   return ok(await contactWithTags(await updateContact(request.actor, found.contact.id, input.data, reference), request.baseUrl));
-}
-
-/** Alle Tags mit ihrer Zahl an Kontakten; angelegt werden sie mit tags an einem Kontakt */
-export async function listTagsHandler(): Promise<ApiResult> {
-  const tags = await listTags();
-  return ok({ data: tags.map(({ id, name, uses }) => ({ id, name, uses })) });
 }
