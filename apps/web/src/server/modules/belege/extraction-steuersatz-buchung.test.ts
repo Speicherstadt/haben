@@ -168,6 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     await firma("SKR04", "soll");
     const { id, document } = await ausgelesen([["19", "100.00", "19.00"]], "119.00");
     expect(document.extractionError).toBeNull();
+    expect(belege.lautBelegGelesen(document.extraction)).toMatchObject({ gesamt: 11_900 });
     await belege.bookDocument(actor, id);
     expect(await sql`select account, debit::int, credit::int from journal_lines order by account`).toEqual([
       { account: "1406", debit: 1900, credit: 0 },
