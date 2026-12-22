@@ -215,6 +215,37 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBe(70003);
   });
 
+  it("gibt dieselbe Nummer nicht zugleich an einen Kontakt und als Sammelkreditor, wenn beides gleichzeitig gespeichert wird", async () => {
+    await reset("SKR03", "soll");
+    await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
+    const ergebnis = (p: Promise<unknown>) =>
+      p.then(
+        () => "gespeichert",
+        (e: Error) => e.message,
+      );
+    // Außerhalb der haltenden Transaktion fragen: In ihr bliebe pg_stat_activity auf dem Stand der ersten Abfrage
+    const wartende = async (anzahl: number) => {
+      while ((await sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`).length < anzahl)
+        await new Promise((r) => setTimeout(r, 20));
+    };
+    let kontakt: Promise<string> | undefined;
+    let einstellungSpeichern: Promise<string> | undefined;
+    // Die Firmenzeile halten, bis beide Wege warten: erst das Kontaktformular, dann die Einstellung. Ohne die Sperre in
+    // sammelkreditorSetzen (lockLedgerAccounts) verhaken sich beide in der Kette des Audit-Logs, und das Speichern scheitert
+    await sql.begin(async (t) => {
+      await t`select id from company where id = 1 for update`;
+      kontakt = ergebnis(contacts.createContact(actor, lieferant("Papierwerk Süd AG", { kreditorNr: 70000 })));
+      await wartende(1);
+      einstellungSpeichern = ergebnis(datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026));
+      await wartende(2);
+    });
+    expect({ kontakt: await kontakt, einstellung: await einstellungSpeichern }).toEqual({
+      kontakt: "gespeichert",
+      einstellung: "Kreditor 70000 gehört in Haben schon zu „Papierwerk Süd AG“.",
+    });
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBeNull();
+  });
+
   it("hält die Nummer frei: kein Kontakt bekommt sie, weder von Hand noch bei der Vergabe im Export", async () => {
     await reset("SKR03", "soll");
     await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
