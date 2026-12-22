@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { warteAufSeite } from "./warten.ts";
 
 /* Bedienung der Bankseite: Filtermenü über der Liste und die Wege am Hauptknopf im Panel „Zuordnung“ */
 
@@ -20,6 +21,17 @@ export async function erwarteOffen(page: Page, anzahl: number) {
     await page.keyboard.press("Escape");
     expect(text).toBe(`Offen · ${anzahl}`);
   }).toPass();
+}
+
+/**
+ * Einen Umsatz in der Liste anklicken und warten, bis er im Panel steht: Seine Details holt die Seite am Router vorbei
+ * (`useUmsatzDetails` in routes/_app/bank.tsx). Bis sie da sind, zeigt das Panel den vorigen Umsatz, und nach
+ * `warteAufSeite` allein kann der nächste Klick noch diesen treffen. Markiert ist immer die Zeile des Umsatzes im Panel.
+ */
+export async function umsatzWaehlen(zeile: Locator) {
+  await zeile.click();
+  await warteAufSeite(zeile.page());
+  await expect(zeile).toContainClass("selected");
 }
 
 /** Einen Weg am Pfeil des Hauptknopfs wählen, etwa „Aufteilen“ */
