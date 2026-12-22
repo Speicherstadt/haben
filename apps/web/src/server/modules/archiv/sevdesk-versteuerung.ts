@@ -151,18 +151,19 @@ export type HabenEinstellungen = {
 type Abschnitt = { ab: string | null; value: boolean };
 
 /**
- * Stände eines Feldes im Jahr: der vom Jahresbeginn, dann jede Änderung im Jahr. Mehrere Änderungen an einem Tag zählen als
- * die letzte; vor der ersten Änderung überhaupt gilt ihr Stand (Anlegen des Kontos).
+ * Stände eines Feldes im Jahr: der vom Jahresbeginn samt einer Änderung am 1. Januar, dann jede weitere Änderung im Jahr.
+ * Mehrere Änderungen an einem Tag zählen als die letzte; vor der ersten Änderung überhaupt gilt ihr Stand (Anlegen des Kontos).
  */
 function abschnitte(changes: readonly SevSettingsChange[], year: number, pick: (c: SevSettingsChange) => boolean | null): Abschnitt[] {
   const known = changes.flatMap((c) => {
     const value = pick(c);
     return value == null ? [] : [{ day: c.at.slice(0, 10), value }];
   });
-  const start = known.findLast((c) => kalenderjahr(c.day) < year);
-  const inYear = known.filter((c) => kalenderjahr(c.day) === year);
-  const days = [...new Map(inYear.map((c) => [c.day, c.value])).entries()].map(([day, value]) => ({ ab: day, value }));
-  const list: Abschnitt[] = start ? [{ ab: null, value: start.value }, ...days] : days.map((d, i) => (i === 0 ? { ...d, ab: null } : d));
+  const days = [...new Map(known.map((c) => [c.day, c.value])).entries()].map(([ab, value]) => ({ ab, value }));
+  const ersterTag = tageImJahr(year)[0]!;
+  const start = days.findLast((d) => d.ab <= ersterTag) ?? days[0];
+  if (!start) return [];
+  const list: Abschnitt[] = [{ ab: null, value: start.value }, ...days.filter((d) => kalenderjahr(d.ab) === year && d.ab > start.ab)];
   return list.filter((a, i) => i === 0 || a.value !== list[i - 1]!.value);
 }
 

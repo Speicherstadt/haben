@@ -1,4 +1,4 @@
-import { kalenderjahr, type Cents } from "@haben/core";
+import { kalenderjahr, rundeBruch, type Cents } from "@haben/core";
 import type { SevEuerSummen } from "@haben/import";
 import type { LegacyPayment, LegacySource } from "../../db/schema.ts";
 import { unclearFrom } from "../auswertungen/index.ts";
@@ -34,7 +34,7 @@ export type EuerVergleich = {
 /**
  * Anteil eines Belegs im Jahr: nach Zahlungen im Jahr bzw. ganz, wenn sein Datum im Jahr liegt. Die Steuer rundet über alle
  * Zahlungen bis zum Jahresende, damit Teilzahlungen über mehrere Jahre zusammen auf den Cent die Steuer des Belegs ergeben;
- * Netto ist der Rest der Zahlung.
+ * Netto ist der Rest der Zahlung. Gerundet wird symmetrisch, damit sich Rechnung und Gutschrift auch bei halben Cent aufheben.
  */
 function anteil(v: Beleg, year: number, zufluss: boolean): { net: number; tax: number } {
   if (!zufluss) return v.date.startsWith(`${year}-`) ? { net: v.net, tax: v.tax } : { net: 0, tax: 0 };
@@ -42,7 +42,9 @@ function anteil(v: Beleg, year: number, zufluss: boolean): { net: number; tax: n
   const payments = legacyPayments(v);
   const paidBefore = (y: number) => payments.filter((p) => kalenderjahr(p.date) < y).reduce((s, p) => s + p.amount, 0);
   const [before, through] = [paidBefore(year), paidBefore(year + 1)];
-  const tax = Math.round((v.tax * through) / v.gross) - Math.round((v.tax * before) / v.gross);
+  // Der Nenner muss positiv sein; bei einer Gutschrift wechselt deshalb das Vorzeichen des Zählers mit
+  const taxOn = (paid: Cents) => Number(rundeBruch(BigInt(v.tax) * BigInt(paid) * BigInt(Math.sign(v.gross)), BigInt(Math.abs(v.gross))));
+  const tax = taxOn(through) - taxOn(before);
   return { net: through - before - tax, tax };
 }
 

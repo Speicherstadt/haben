@@ -53,10 +53,11 @@ export function mapSevSettingsHistory(entries: readonly SevSettingsHistory[]): S
 
 /**
  * Gewinnermittlung von sevDesk zum Jahresende (Mitternacht deutscher Zeit), wie die Web-App sie abfragt: true EÜR, false
- * GuV. Vor der ersten Änderung gilt die erste; ohne Verlauf oder ohne Angabe die EÜR. Abruf (sevdesk-einstellungen.ts in
- * apps/web) und Sicherung aus der Web-Oberfläche (web-sicherung/plan.ts) fragen damit gleich ab.
+ * GuV. Einträge ohne Angabe zählen nicht. Vor der ersten Änderung gilt deren Stand; nennt ihn kein Eintrag, die EÜR. Abruf
+ * (sevdesk-einstellungen.ts in apps/web) und Sicherung aus der Web-Oberfläche (web-sicherung/plan.ts) fragen damit gleich ab.
  */
 export function sevEuerAtYearEnd(changes: readonly SevSettingsChange[], year: number): boolean {
   const end = Date.UTC(year + 1, 0, 1) - 3600_000;
-  return (changes.findLast((c) => Date.parse(c.at) < end) ?? changes[0])?.euer ?? true;
+  const known = changes.filter((c) => c.euer != null);
+  return (known.findLast((c) => Date.parse(c.at) < end) ?? known[0])?.euer ?? true;
 }

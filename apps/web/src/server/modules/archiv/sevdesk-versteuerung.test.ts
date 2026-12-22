@@ -113,6 +113,34 @@ describe("Einstellungen aus sevDesk gegen Haben (#3629)", () => {
     expect(einstellungenJahrHinweis(changes, 2023, haben("soll"))).toBeNull();
   });
 
+  it("nimmt bei einem Wechsel zum 01.01. den neuen Stand für das ganze Jahr", () => {
+    const versteuerung = [change("2022-03-01T10:00:00+01:00", false), change("2024-01-01T00:00:00+01:00", true)];
+    expect(einstellungenJahrHinweis(versteuerung, 2024, haben("ist"))).toBeNull();
+    expect(einstellungenJahrHinweis(versteuerung, 2024, haben("soll"))).toContain("Versteuerung Ist (Haben: Soll)");
+    expect(einstellungenJahrHinweis(versteuerung, 2023, haben("soll"))).toBeNull();
+    const gewinnermittlung = [change("2022-03-01T10:00:00+01:00", true, false, true), change("2024-01-01T09:30:00+01:00", true, false, false)];
+    expect(
+      einstellungenJahrHinweis(
+        gewinnermittlung,
+        2024,
+        haben("ist", () => false, 2024),
+      ),
+    ).toBeNull();
+  });
+
+  it("behält den Vorjahresstand bei einem Wechsel am 02.01.", () => {
+    const changes = [change("2022-03-01T10:00:00+01:00", false), change("2024-01-02T10:00:00+01:00", true)];
+    expect(einstellungenJahrHinweis(changes, 2024, haben("ist"))).toContain("Versteuerung Soll, ab 02.01.2024 Ist (Haben: Ist)");
+  });
+
+  it("nimmt für ein Jahr vor der ersten Änderung deren Stand, bei mehreren am ersten Tag den letzten", () => {
+    const changes = [change("2023-06-10T14:13:04+02:00", false), change("2023-11-26T00:49:57+01:00", true)];
+    expect(einstellungenJahrHinweis(changes, 2022, haben("ist"))).toContain("Versteuerung Soll (Haben: Ist)");
+    expect(einstellungenJahrHinweis(changes, 2022, haben("soll"))).toBeNull();
+    const amSelbenTag = [change("2023-06-10T14:13:04+02:00", false), change("2023-06-10T14:20:00+02:00", true)];
+    expect(einstellungenJahrHinweis(amSelbenTag, 2022, haben("ist"))).toBeNull();
+  });
+
   it("nennt Kleinunternehmer nach dem Stand in Haben am Tag", () => {
     const changes = [change("2022-01-01T00:00:00+01:00", false, true), change("2024-07-01T10:00:00+02:00", false, false)];
     expect(

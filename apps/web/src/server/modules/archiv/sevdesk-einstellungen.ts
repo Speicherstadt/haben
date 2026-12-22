@@ -52,7 +52,7 @@ export async function importSevdeskSettings(
   for (const year of await sevdeskYears()) {
     // Wie die Web-App: EÜR nach Zu- und Abfluss, außer sevDesk stand zum Jahresende auf GuV
     const euer = sevEuerAtYearEnd(changes, year);
-    const ok = await part(
+    await part(
       "ProfitAndLossCalculation",
       progress,
       signal,
@@ -62,8 +62,8 @@ export async function importSevdeskSettings(
       },
       String(year),
     );
-    // Ein gescheitertes Jahr behält seinen letzten Stand
-    if (!ok) entries.push(...previous.filter((e) => e.year === year));
+    // Ein Jahr ohne neue Antwort (Fehler, 404, leere Liste) behält seinen letzten Stand
+    if (!entries.some((e) => e.year === year)) entries.push(...previous.filter((e) => e.year === year));
   }
   await part("ProfitAndLossCalculation", progress, signal, async () => {
     if (entries.length > 0) await saveList(actor, importId, "ProfitAndLossCalculation", entries, progress);

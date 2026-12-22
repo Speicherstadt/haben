@@ -18,17 +18,19 @@ const summen = (euer: boolean) => ({
   gewinn: 0,
 });
 
+const paidOf = (payments: [string, number][]) => Math.abs(payments.reduce((sum, [, amount]) => sum + amount, 0));
+
 const beleg = (date: string, net: number, tax: number, payments: [string, number][]) => ({
   source: "sevdesk" as const,
   direction: "einnahme" as const,
   date,
-  status: payments.length > 0 ? "paid" : "open",
+  status: payments.length === 0 ? "open" : paidOf(payments) === Math.abs(net + tax) ? "paid" : "partlyPaid",
   net,
   tax,
   gross: net + tax,
   payment: {
     status: "balanced",
-    openAmount: 0,
+    openAmount: Math.abs(net + tax) - paidOf(payments),
     paidDate: payments.at(-1)?.[0] ?? null,
     items: payments.map(([date, amount]) => ({ type: "payment", date, amount })),
     history: "sevdesk" as const,
@@ -52,6 +54,27 @@ describe("euerVergleich", () => {
     expect(jahre.reduce((s, j) => s + j.Umsatzsteuer!, 0)).toBe(19);
     expect(jahre.reduce((s, j) => s + j["Einnahmen netto"]!, 0)).toBe(100);
     expect(jahre[0]).toMatchObject({ "Einnahmen netto": 34, Umsatzsteuer: 6 });
+  });
+
+  it("hebt Rechnung und Gutschrift auch bei halben Cent im Zahlungsjahr auf", () => {
+    // 101,01 € netto, 19,19 € Steuer, zur Hälfte gezahlt: 959,5 ct Steuer, bei beiden Vorzeichen vom Nullpunkt weg gerundet
+    const rechnung = beleg("2024-02-01", 10_101, 1_919, [["2024-02-10", 6_010]]);
+    const gutschrift = beleg("2024-03-01", -10_101, -1_919, [["2024-03-10", -6_010]]);
+    expect(habenIn(2024, [rechnung])).toMatchObject({ "Einnahmen netto": 5_050, Umsatzsteuer: 960 });
+    expect(habenIn(2024, [gutschrift])).toMatchObject({ "Einnahmen netto": -5_050, Umsatzsteuer: -960 });
+    expect(habenIn(2024, [rechnung, gutschrift])).toMatchObject({ "Einnahmen netto": 0, Umsatzsteuer: 0 });
+  });
+
+  it("rundet symmetrisch auch, wenn eine Mahngebühr die Zahlung berichtigt", () => {
+    // Je 5,00 € Mahngebühr in der Zahlung: aufs Entgelt entfallen wieder 60,10 €
+    const mitGebuehr = (vorzeichen: 1 | -1) => {
+      const v = beleg("2024-02-01", vorzeichen * 10_101, vorzeichen * 1_919, [["2024-02-10", vorzeichen * 6_510]]);
+      v.payment.items.push({ type: "dunningFee", date: "2024-02-10", amount: vorzeichen * -500 });
+      v.payment.openAmount = 6_010;
+      return v;
+    };
+    expect(habenIn(2024, [mitGebuehr(1)])).toMatchObject({ "Einnahmen netto": 5_050, Umsatzsteuer: 960 });
+    expect(habenIn(2024, [mitGebuehr(-1)])).toMatchObject({ "Einnahmen netto": -5_050, Umsatzsteuer: -960 });
   });
 
   it("zählt bei GuV nach Belegdatum, unabhängig von der Zahlung", () => {

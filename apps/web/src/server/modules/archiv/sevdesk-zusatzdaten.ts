@@ -58,7 +58,7 @@ function isFatal(error: unknown, signal: AbortSignal): boolean {
 /**
  * Ein Teil des Schritts: Abruf und Speichern. Ein Fehler, auch beim Speichern, steht im Fortschritt, und die übrigen Teile
  * laufen weiter; 404 endet still; 401, 403 und Abbruch beenden den Umzug wie in den anderen Schritten. `detail` grenzt den
- * Teil ein (etwa das Jahr); false, wenn er gescheitert ist.
+ * Teil ein (etwa das Jahr).
  */
 export async function part(
   endpoint: SevdeskListEndpoint | "Feed",
@@ -66,20 +66,18 @@ export async function part(
   signal: AbortSignal,
   run: () => Promise<void>,
   detail?: string,
-): Promise<boolean> {
+): Promise<void> {
   try {
     await run();
-    return true;
   } catch (error) {
     if (isFatal(error, signal)) throw error;
-    if (error instanceof SevdeskApiError && error.status === 404) return true;
+    if (error instanceof SevdeskApiError && error.status === 404) return;
     const label = detail ? `${LABELS[endpoint]} ${detail}` : LABELS[endpoint];
     progress.failed.push({
       lexofficeId: detail ? `${endpoint.toLowerCase()}-${detail}` : endpoint.toLowerCase(),
       number: label,
       message: `${label} nicht abgerufen: ${progressMessage(error)}`,
     });
-    return false;
   }
 }
 

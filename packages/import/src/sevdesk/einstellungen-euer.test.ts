@@ -3,7 +3,7 @@ import verlauf from "../../test-fixtures/sevdesk/buchhaltung-1.0/bookkeeping-set
 import gewinn from "../../test-fixtures/sevdesk/buchhaltung-1.0/profit-and-loss.json" with { type: "json" };
 import { SevdeskClient } from "./client.ts";
 import { sevProfitAndLoss } from "./client-einstellungen.ts";
-import { mapSevSettingsHistory, sevSettingsHistorySchema } from "./einstellungen.ts";
+import { mapSevSettingsHistory, sevEuerAtYearEnd, sevSettingsHistorySchema } from "./einstellungen.ts";
 import { sevEuerSummen, sevYearRange, stripSevProfitAndLoss } from "./euer.ts";
 
 /* Verlauf der Buchhaltungseinstellungen und Gewinnermittlung von sevDesk (#3629), anonymisierte Antworten eines echten Kontos */
@@ -41,6 +41,24 @@ describe("Verlauf der Buchhaltungseinstellungen", () => {
       },
     ]);
     expect(c).toEqual({ at: "2024-01-01T00:00:00+01:00", ist: null, kleinunternehmer: null, euer: null });
+  });
+});
+
+describe("Gewinnermittlung zum Jahresende", () => {
+  const change = (at: string, euer: boolean | null) => ({ at, ist: true, kleinunternehmer: false, euer });
+
+  it("nimmt den letzten Stand vor Mitternacht deutscher Zeit, vor der ersten Änderung deren Stand", () => {
+    const changes = [change("2023-06-10T14:13:04+02:00", false), change("2024-01-01T00:00:00+01:00", true)];
+    expect([2022, 2023, 2024].map((year) => sevEuerAtYearEnd(changes, year))).toEqual([false, false, true]);
+    expect(sevEuerAtYearEnd([], 2024)).toBe(true);
+  });
+
+  it("überspringt Einträge ohne Angabe zur Gewinnermittlung", () => {
+    const danach = [change("2023-01-01T10:00:00+01:00", false), change("2023-06-01T10:00:00+02:00", null)];
+    expect(sevEuerAtYearEnd(danach, 2023)).toBe(false);
+    const davor = [change("2023-01-01T10:00:00+01:00", null), change("2024-06-01T10:00:00+02:00", false)];
+    expect(sevEuerAtYearEnd(davor, 2023)).toBe(false);
+    expect(sevEuerAtYearEnd([change("2023-01-01T10:00:00+01:00", null)], 2023)).toBe(true);
   });
 });
 

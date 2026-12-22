@@ -21,8 +21,10 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen und Gewinnermittlung aus sevDes
   let sql: postgres.Sql;
   let calls: URL[] = [];
   let status: Record<string, number> = {};
-  /** startDate eines Jahres, dessen Gewinnermittlung mit 500 scheitert */
+  /** startDate eines Jahres, dessen Gewinnermittlung `failResponse` liefert */
   let failStart: string | null = null;
+  const kaputt = () => json({ error: { message: "kaputt" } }, 500);
+  let failResponse = kaputt;
   /** Andere Antwort für 2024, um einen neuen Stand zu erzwingen */
   let gewinnAntwort2024: object | null = null;
 
@@ -32,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen und Gewinnermittlung aus sevDes
     if (path === "/SevClientBookkeepingSettingsHistory") return list(verlauf.objects);
     if (path === "/Aggregator/getProfitAndLossCalculation") {
       calls.push(url);
-      if (url.searchParams.get("startDate") === failStart) return json({ error: { message: "kaputt" } }, 500);
+      if (url.searchParams.get("startDate") === failStart) return failResponse();
       if (gewinnAntwort2024 && url.searchParams.get("startDate") === "1704063600") return json(gewinnAntwort2024);
       return json(url.searchParams.get("actualTaxation") === "true" ? gewinn["2024-true"] : gewinn["2023-false"]);
     }
@@ -79,6 +81,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen und Gewinnermittlung aus sevDes
     calls = [];
     status = {};
     failStart = null;
+    failResponse = kaputt;
+    gewinnAntwort2024 = null;
     sevdesk.setSevdeskClientFactory((o) => new importPkg.SevdeskClient({ ...o, fetch: fetchFn, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }));
     await sevdesk.saveSevdeskKey("test-user", TOKEN);
   }
@@ -194,20 +198,27 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen und Gewinnermittlung aus sevDes
     expect(years.find((y) => y.year === 2025)!.versteuerungHinweis).toBeNull();
   });
 
-  it("speichert die übrigen Jahre, wenn eines scheitert, und behält dessen letzten Stand", async () => {
+  it.each([
+    ["scheitert", kaputt, ["Gewinnermittlung 2023"]],
+    ["404 liefert", () => json({ error: { message: "Not found" } }, 404), []],
+    ["eine leere Liste liefert", () => json({ objects: [] }), []],
+  ])("speichert die übrigen Jahre, wenn eines %s, und behält dessen letzten Stand", async (_, response, failed) => {
     await reset("ist");
     await abruf();
     // 2023 scheitert beim zweiten Abruf, 2024 antwortet jetzt anders
     failStart = "1672527600";
+    failResponse = response;
     gewinnAntwort2024 = { objects: { ...gewinn["2024-true"].objects, profit: { value: 1 } } };
     const run = await abruf();
-    gewinnAntwort2024 = null;
-    expect(run.progress.failed.map((f) => f.number)).toEqual(["Gewinnermittlung 2023"]);
+    expect(run.progress.failed.map((f) => f.number)).toEqual(failed);
     const [latest] = await sql<{ raw: { year: number; objects: { profit: { value: number } } }[] }[]>`
       select raw from sevdesk_list_snapshots where endpoint = 'ProfitAndLossCalculation' order by created_at desc, id desc limit 1`;
     expect(latest!.raw.map((e) => [e.year, e.objects.profit.value === 1])).toEqual([
       [2023, false],
       [2024, true],
     ]);
+    // Der Vergleich für 2023 bleibt stehen
+    const { years } = await abgleich.reconciliation();
+    expect(years.find((y) => y.year === 2023)!.sevdeskEuer!.zeilen[0]!.sevdesk).toBe(1_200_000);
   });
 });
