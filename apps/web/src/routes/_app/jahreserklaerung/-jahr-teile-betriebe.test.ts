@@ -112,7 +112,10 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     const fehler = (n: number) => Array.from({ length: n }, () => ({ tone: "fehler", text: "x" }));
     const html = renderToStaticMarkup(
       createElement(EuerSection, {
-        data: data([{ ...betrieb("a", "Beratung", null), submitted: { filedOn: "2026-03-01" } }, { ...betrieb("c", "Lehre", null), issues: fehler(2) }]),
+        data: data([
+          { ...betrieb("a", "Beratung", null), submitted: { filedOn: "2026-03-01" } },
+          { ...betrieb("c", "Lehre", null), issues: fehler(2) },
+        ]),
         gewaehlt: "gesamt",
         onWahl: () => {},
       }),

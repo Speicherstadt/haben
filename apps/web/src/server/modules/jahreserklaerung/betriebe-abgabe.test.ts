@@ -830,7 +830,6 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect(stand.sent ?? stand.submitted, "Stand der Karte: abgegeben").not.toBeNull();
   }, 120_000);
 
-
   /** Vermerk der Anlage EÜR eines Betriebs für ein Jahr, ohne Prüfung (wie die Tests oben) */
   const vermerkDirekt = (jahr: number, betriebId: string) =>
     sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, transfer_ticket)
