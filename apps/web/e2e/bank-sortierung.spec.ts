@@ -1,4 +1,4 @@
-import { filterKnopf, filtern, umsatzWaehlen } from "./bank-panel.ts";
+import { direktBuchen, filterKnopf, filtern, umsatzWaehlen } from "./bank-panel.ts";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { abgearbeitet, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
@@ -24,18 +24,19 @@ test("Nach dem Direktlink auf einen zugeordneten Umsatz öffnet die Hauptnavigat
   await expect(details.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
 });
 
+const serverfunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
+/** Der Abruf der Umsatzliste; nur er nennt die Sortierung, der Abruf der Details eines Umsatzes nicht */
+const listenabruf = (url: URL) => serverfunktion(url) && Boolean(url.searchParams.get("payload")?.includes('"sort"'));
+
 test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
   const offen = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
   const zugeordnet = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
   const listenAbrufe: string[] = [];
-  await page.route(
-    (url) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"')),
-    (route) => {
-      listenAbrufe.push(route.request().url());
-      return route.abort();
-    },
-  );
+  await page.route(listenabruf, (route) => {
+    listenAbrufe.push(route.request().url());
+    return route.abort();
+  });
   const details = page.getByRole("region", { name: "Umsatzdetails" });
   // Per Tastatur, damit kein Überfahren anderer Zeilen etwas vorlädt
   await offen.focus();
@@ -61,14 +62,11 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
   expect(listenAbrufe).toEqual([]);
 });
 
-/** Hält alle Serverfunktionen an, bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
-async function serverAnhalten(page: Page) {
+/** Hält die Serverfunktionen an (`welche`, sonst alle), bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
+async function serverAnhalten(page: Page, welche = serverfunktion) {
   const wartend: Route[] = [];
   let halten = false;
-  await page.route(
-    (url) => url.pathname.startsWith("/_serverFn/"),
-    (route) => (halten ? void wartend.push(route) : route.continue()),
-  );
+  await page.route(welche, (route) => (halten ? void wartend.push(route) : route.continue()));
   return {
     anhalten: () => {
       halten = true;
@@ -156,6 +154,27 @@ test("umsatzWaehlen wartet auf die Details: Der Router ruht schon, während das 
   await server.freigeben();
   await wahl;
   expect(await gewaehlt()).toBe(1);
+});
+
+test("Kommt die Liste erst nach dem Wechsel des Umsatzes an, bleiben der gewählte Umsatz und seine Eingaben stehen", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const voriger = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  const gewaehlter = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
+  const liste = await serverAnhalten(page, listenabruf);
+  await umsatzWaehlen(voriger);
+  // Ein zweiter Klick auf denselben Umsatz lädt die Liste neu; ihre Antwort bringt dessen Details mit
+  liste.anhalten();
+  await voriger.click();
+  await liste.wartet();
+  await umsatzWaehlen(gewaehlter);
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await direktBuchen(panel);
+  const betrag = panel.getByLabel("Betrag", { exact: true });
+  await betrag.fill("12,34");
+  // Zur neuen Liste holt die Seite die Details des gewählten Umsatzes noch einmal; bis dahin ist die späte Antwort verarbeitet
+  await mitServerAufrufen(page, () => liste.freigeben());
+  await expect(gewaehlter).toContainClass("selected");
+  await expect(betrag).toHaveValue("12,34");
 });
 
 test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {

@@ -76,13 +76,14 @@ export const Route = createFileRoute("/_app/bank")({
   // Der gewählte Umsatz steht nicht in loaderDeps: Sein Wechsel lädt nur seine Details (useUmsatzDetails), nicht die Liste.
   // Gelesen wird er hier für das erste Laden und für router.invalidate nach einer Buchung.
   loader: async ({ deps, location }) => {
+    const { umsatz } = location.search as { umsatz?: string };
     const [overview, amazonAbruf] = await Promise.all([
       getBankOverview({
         data: {
           konto: deps.konto,
           filter: deps.filter ?? "offen",
           suche: (deps.suche ?? "").slice(0, UMSATZ_SUCHE_MAX),
-          umsatz: (location.search as { umsatz?: string }).umsatz,
+          umsatz,
           sort: deps.sort ?? "datum",
           dir: deps.dir ?? "ab",
           von: deps.von,
@@ -96,7 +97,7 @@ export const Route = createFileRoute("/_app/bank")({
       // „Amazon Datenabruf“ nur mit eingerichtetem Zugang (#1947)
       amazonSpEingerichtetFn(),
     ]);
-    return { ...overview, amazonAbruf };
+    return { ...overview, amazonAbruf, detailsFuer: umsatz };
   },
   head: () => ({ meta: [{ title: tabTitel("Bank") }], links: [{ rel: "stylesheet", href: bankStyles }] }),
   component: BankPage,
@@ -114,31 +115,47 @@ function useUmsatzTasten(transactions: Data["transactions"], index: number) {
   useTastenkuerzel(BANK_WECHSEL_GRUPPE, { naechster: () => jump(1), voriger: () => jump(-1) });
 }
 
+type Details = Awaited<ReturnType<typeof getBankTransaction>>;
+
+/** Aus den Daten der Seite nur, was `getBankTransaction` beim Wechsel des Umsatzes liefert */
+const nurDetails = ({ detail, directKinds, ueberzahlungAngeboten, kategorien, ownAccounts }: Details): Details => ({
+  detail,
+  directKinds,
+  ueberzahlungAngeboten,
+  kategorien,
+  ownAccounts,
+});
+
 /**
  * Bis zum nächsten Detail bleibt der angezeigte Umsatz stehen, auch für J/K. Beim Zurückwechseln braucht auch der erste
  * Umsatz frische Details: Sonst belegt das Formular nach einer Buchung seine Felder mit dem alten Vorschlag vor.
- * Lädt der Loader die Liste neu, gelten seine Details.
+ * Lädt der Loader die Liste neu, gelten seine Details, außer die Wahl hat inzwischen gewechselt (`detailsFuer`): Dann
+ * bleibt der angezeigte Umsatz samt Eingaben stehen. Ist er schon der gewählte, lädt er noch einmal, denn seine Details
+ * können älter sein als die Liste.
  */
-function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T {
+function useUmsatzDetails<T extends Data & { detailsFuer: string | undefined }>(geladen: T, umsatz: string | undefined): T {
   const router = useRouter();
-  const [gewechselt, setGewechselt] = useState<{ fuer: T; details: Awaited<ReturnType<typeof getBankTransaction>> } | null>(null);
-  const aktuell = gewechselt?.fuer === geladen ? { ...geladen, ...gewechselt.details } : geladen;
+  const [gezeigt, setGezeigt] = useState({ liste: geladen, details: nurDetails(geladen), veraltet: false });
+  if (gezeigt.liste !== geladen) {
+    const veraltet = geladen.detailsFuer !== umsatz;
+    setGezeigt({ liste: geladen, details: veraltet ? gezeigt.details : nurDetails(geladen), veraltet });
+  }
   // Ein Direktlink kann auf einen Umsatz außerhalb der Liste zeigen. Ohne ihn gilt wieder die Vorauswahl der Liste.
   const ziel = umsatz ?? geladen.vorauswahlId;
-  const zuLaden = ziel !== aktuell.detail?.transaction.id ? ziel : undefined;
+  const zuLaden = gezeigt.veraltet || ziel !== gezeigt.details.detail?.transaction.id ? ziel : undefined;
+  const konto = geladen.allAccounts ? "alle" : (geladen.accountId ?? undefined);
   useEffect(() => {
     if (!zuLaden) return;
     // Nur die Antwort zur letzten Wahl gilt, auch wenn eine frühere später ankommt
     const vorbei = new AbortController();
-    const konto = geladen.allAccounts ? "alle" : (geladen.accountId ?? undefined);
     getBankTransaction({ data: { konto, umsatz: zuLaden } }).then(
-      (details) => vorbei.signal.aborted || setGewechselt({ fuer: geladen, details }),
+      (details) => vorbei.signal.aborted || setGezeigt((bisher) => ({ ...bisher, details, veraltet: false })),
       // Der Loader lädt die ganze Seite und zeigt einen Fehler wie sonst auch
       () => vorbei.signal.aborted || void router.invalidate(),
     );
     return () => vorbei.abort();
-  }, [geladen, zuLaden, router]);
-  return ziel ? aktuell : { ...geladen, detail: null };
+  }, [konto, zuLaden, router]);
+  return { ...geladen, ...(ziel ? gezeigt.details : { detail: null }) };
 }
 
 function BankPage() {
