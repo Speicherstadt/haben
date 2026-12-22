@@ -262,6 +262,49 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     expect([...zeilen.values()].filter(Boolean).length).toBeGreaterThan(10);
   }, 60_000);
 
+  it("Belegliste: ohne Lieferant kein Merkmal, ohne Betrag schon (#1599)", async () => {
+    // Frisch importiert und noch nicht ausgelesen: Lieferant und USt-IdNr. leer, das ist kein gemeinsames Merkmal
+    const ohneLieferant = [await beleg({ lieferant: "", nummer: "J-1" }), await beleg({ lieferant: "", nummer: "J-1" })];
+    // Ein Betrag von 0 hat kein Vorzeichen und passt zu Rechnung und Gutschrift
+    const rechnung = await beleg({ nummer: "K-1" });
+    const ohneBetrag = await beleg({ nummer: "K-1", netto: 0 });
+    const gutschrift = await beleg({ nummer: "K-1", netto: -2_000 });
+    const zeilen = await inDerListe();
+    expect(ohneLieferant.map((b) => zeilen.get(b.id))).toEqual([null, null]);
+    expect(zeilen.get(rechnung.id)).toMatchObject({ id: ohneBetrag.id, anzahl: 1 });
+    expect(zeilen.get(ohneBetrag.id)).toMatchObject({ id: gutschrift.id, anzahl: 2 });
+    expect(zeilen.get(gutschrift.id)).toMatchObject({ id: ohneBetrag.id, anzahl: 1 });
+    // Dieselbe Regel auf der Belegseite
+    expect(await ids(ohneLieferant[0]!)).toEqual([]);
+    expect(await ids(ohneBetrag)).toEqual([gutschrift.id, rechnung.id]);
+  }, 30_000);
+
+  it("Belegliste: USt-IdNr. und Name gelten je für sich auch ungeputzt gespeichert, wie auf der Belegseite (#1599)", async () => {
+    const perUstId = await beleg({ lieferant: "Muster GmbH", ustId: "DE123456789", nummer: "L-1" });
+    const ustIdMitLeerzeichen = await beleg({ lieferant: "Ganz anders", nummer: "L-1" });
+    await sql`update documents set supplier_ust_id = 'de 123 456 789' where id = ${ustIdMitLeerzeichen.id}`;
+    const perName = await beleg({ lieferant: "Muster GmbH", nummer: "L-2" });
+    const nameMitRand = await beleg({ lieferant: "Ganz anders", nummer: "L-2" });
+    await sql`update documents set supplier_name = ${"\u00a0Muster GmbH\n"} where id = ${nameMitRand.id}`;
+    const zeilen = await inDerListe();
+    expect(zeilen.get(ustIdMitLeerzeichen.id)).toMatchObject({ id: perUstId.id, anzahl: 1 });
+    expect(zeilen.get(nameMitRand.id)).toMatchObject({ id: perName.id, anzahl: 1 });
+  }, 30_000);
+
+  it("Belegliste: bei gleichem Belegdatum der zuletzt hochgeladene; sie zählt alle, die Belegseite nennt fünf (#1599)", async () => {
+    const sieben: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const { id } = await beleg({ nummer: "M-1" });
+      // Hochgeladen in umgekehrter Reihenfolge, damit weder das Anlegen noch die ID zufällig passt
+      await sql`update documents set uploaded_at = ${`2026-10-${20 - i}T08:00:00Z`} where id = ${id}`;
+      sieben.push(id);
+    }
+    const zeilen = await inDerListe();
+    expect(zeilen.get(sieben[0]!)).toMatchObject({ id: sieben[1], anzahl: 6 });
+    for (const id of sieben.slice(1)) expect(zeilen.get(id)).toMatchObject({ id: sieben[0], anzahl: 6 });
+    expect(await ids(await pruefling(sieben[0]!))).toEqual(sieben.slice(1, 6));
+  }, 30_000);
+
   it("Belegliste: eine Abfrage für die ganze Seite, gleich viele bei mehr Belegen mit Treffer (#1599)", async () => {
     const { db } = await import("../../db/index.ts");
     const client = db.$client as unknown as { unsafe: (...args: unknown[]) => unknown };
