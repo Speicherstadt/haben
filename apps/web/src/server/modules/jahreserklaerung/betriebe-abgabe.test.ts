@@ -781,4 +781,25 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect((await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status).toBe("offen");
     expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(false);
   }, 120_000);
+  /*
+   * Review Runde 3b, Befund 1 (Frage 1): 2025 ist je Betrieb vollständig abgegeben: Beratung und Photovoltaik haben Werte und sind übermittelt, die
+   * Lehrtätigkeit (erst 2026 begonnen) hat 2025 keine Werte und braucht keine Abgabe (abgabeBetrieb lehnt sie ab). Jahre später gibt der Nutzer
+   * Photovoltaik und Lehrtätigkeit auf und schaltet „Mehrere Betriebe“ aus. Ohne eingeschaltete Betriebe rechnet euerJeBetrieb nichts, und seit
+   * 15b4ba875 zählen dann alle Betriebe ohne Abgabe: 2025 ist wieder offen, die Frist überfällig, der Wechsel zur Bilanz verlangt eine Abgabe, die es
+   * für die Lehrtätigkeit 2025 nie geben kann.
+   */
+  it("Review Runde 3b: ein je Betrieb vollständig abgegebenes Jahr bleibt erledigt, wenn die Betriebe später ausgeschaltet werden", async () => {
+    await reset();
+    const status = async () => (await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status;
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2026-01-15T10:00:00Z')`;
+    expect((await abgabe("send", ber)).ok).toBe(true);
+    expect((await abgabe("send", pv)).ok).toBe(true);
+    expect(await status()).toBe("erledigt");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+    await sql`update company set mehrere_betriebe = false`;
+    expect(await status()).toBe("erledigt");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+  }, 120_000);
+
 });
