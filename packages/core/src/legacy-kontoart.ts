@@ -2,7 +2,8 @@ import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { KAPG_STEUER_KONTEN } from "./koerperschaft.ts";
 import { ACCOUNT_NAMES } from "./kontennamen.ts";
 import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
-import { nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
+import { nichtAbziehbareNebenleistungen } from "./steuerzahlung.ts";
+import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * Kontoart eines Buchungskontos aus einem Altprogramm, das je Position die Kontonummer nennt (sevDesk, #472): ob die
@@ -20,8 +21,9 @@ import { nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.t
  *   abziehbaren Nebenleistungen zu Steuern (Zinsen nach §§ 233a bis 237 AO, Verspätungszuschläge; SKR03 2102, 2104, 2105,
  *   2108, 4397; SKR04 7302, 7304, 7306, 7308, 6437): keine Betriebsausgabe (§ 4 Abs. 5b, § 12 Nr. 3 EStG, § 10 Nr. 2
  *   KStG). Die abziehbaren (zur Umsatzsteuer) bleiben Ausgabe.
- * - umsatzsteuer: Umsatzsteuer-Vorauszahlungen (SKR03 1780, SKR04 3820) und Umsatzsteuer aus Vorjahren (SKR03 1790, 1791;
- *   SKR04 3841, 3845), wie die EÜR von Haben sie einordnet (journal-euer.ts); Zahllast wie Erstattung.
+ * - umsatzsteuer: alle Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird (ustVerrechnungskonten), wie die
+ *   EÜR von Haben sie einordnet (journal-euer.ts): Vorauszahlungen (SKR03 1780, SKR04 3820), Vorjahre, laufendes Jahr,
+ *   Forderungen und Verbindlichkeiten; Zahllast wie Erstattung.
  * - sondervorauszahlung: bei Dauerfristverlängerung (SKR03 1781, SKR04 3830); getrennt, weil der Bankabgleich sie auf ihr
  *   eigenes Konto bucht. In der EÜR eigene Zeilen („An das Finanzamt gezahlte“ bzw. „Vom Finanzamt erstattete Umsatzsteuer“),
  *   kein Umsatz und keine Ausgabe mit Steuersatz.
@@ -53,7 +55,8 @@ function accountKinds(kr: Kontenrahmen): Map<string, LegacyAccountKind> {
   for (const account of [...steuer.kst, ...steuer.kstVorjahre, ...steuer.soli, ...steuer.soliWeitere, ...steuer.gewst, ...steuer.gewstVorjahre])
     out.set(account, "ertragsteuern");
   for (const account of nichtAbziehbareNebenleistungen(kr)) out.set(account, "ertragsteuern");
-  for (const account of [a.ustVorauszahlung, STEUER_KONTEN[kr].ustVorjahr, STEUER_KONTEN[kr].ustFruehereJahre]) out.set(account, "umsatzsteuer");
+  for (const account of ustVerrechnungskonten(kr)) out.set(account, "umsatzsteuer");
+  // Steht auch in ustVerrechnungskonten, hat hier aber ihre eigene Art
   out.set(a.sondervorauszahlung, "sondervorauszahlung");
   return out;
 }

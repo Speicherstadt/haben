@@ -3,6 +3,9 @@ export interface QueueOverview {
   waiting: number;
   running: number;
   failed: number;
+  /** Fehlgeschlagen, aber mit ausstehendem Versuch (#3627), und der früheste davon */
+  retrying: number;
+  nextRetryAt: string | Date | null;
   paused: boolean;
 }
 

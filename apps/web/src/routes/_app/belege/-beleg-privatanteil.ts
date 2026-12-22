@@ -14,6 +14,7 @@ import {
   roundHalfAwayFromZero,
   taxOf,
   type BasisPoints,
+  type Cents,
   type ExpenseCategory,
   type NettoSteuer,
   type Prozent,
@@ -33,8 +34,9 @@ import type { GespeichertePosition } from "./-beleg-laden.ts";
  * Seit #2623 trägt der Satz bis zu zwei Nachkommastellen (0,01 bis 99,99 %): Gelesen wird er mit privatSatz in core, und
  * wo ein Feld ihn anzeigt, steht er mit Komma (prozentText), nicht als „81.63“.
  *
- * Eine gespeicherte Entnahme behält ihre Beträge (`fest`), bis sich ihr Prozentsatz oder Betrag und Satz der Position
- * ändern: Bloßes Speichern verschiebt so keinen Cent, auch wenn die Steuer der Position laut Beleg anders verteilt ist.
+ * Eine gespeicherte Entnahme behält ihre Beträge (`fest`), bis sich ihr Prozentsatz oder Betrag, Satz und Steuer der Position
+ * ändern: Bloßes Speichern verschiebt so keinen Cent. Die Steuer der Position ist ihr Teil der Steuer laut Beleg, wo eine
+ * steht (mitGeltenderSteuer in -beleg-entnahme-steuer.ts).
  *
  * Statt des Prozentsatzes lässt sich die Entnahme als Betrag eingeben (`privatBetrag`, Entwurf R3): Er wird gespeichert, wie
  * er eingegeben ist, seine Steuer ist der gerundete Anteil an der Steuer der Position, und das Prozentfeld zeigt den
@@ -49,9 +51,13 @@ export const privatanteilMoeglich = (category: ExpenseCategory | "") => !OHNE_PR
 /** Was ins Prozentfeld gehört (#2623): der private Anteil mit höchstens zwei Nachkommastellen */
 export const PROZENT_FELD_HINWEIS = "Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.";
 
-/** Netto und Steuer einer Position, wie das Formular sie hat: brutto die Steuer als Brutto minus Netto, netto aus dem Satz */
+/**
+ * Netto und Steuer einer Position: laut Beleg, wo mitGeltenderSteuer sie so verteilt hat, sonst wie das Formular sie hat,
+ * brutto als Brutto minus Netto, netto aus dem Satz
+ */
 export function nettoSteuer(p: PositionState, basis: Basis): NettoSteuer | null {
   if (p.net === null) return null;
+  if (p.lautBeleg !== undefined) return { net: p.net, tax: p.lautBeleg };
   if (basis === "netto") return { net: p.net, tax: taxOf(p.net, p.taxRate) };
   const brutto = parseEuro(p.betrag.trim() || "0");
   return brutto === null ? null : { net: p.net, tax: brutto - p.net };
@@ -93,12 +99,22 @@ export function privatBetragFehler(position: PositionState | undefined, anteil: 
   return null;
 }
 
-/** Beträge eines eingegebenen Privatanteils für `fest`; null, solange er nicht gilt (privatBetragFehler) */
-export function festAusBetrag(position: PositionState, text: string, basis: Basis): NettoSteuer | null {
+/** Ein eingegebener Privatanteil als `fest`, das null ist, solange er nicht gilt (privatBetragFehler) */
+export function festAusBetrag(position: PositionState, text: string, basis: Basis): Pick<PositionState, "fest" | "festVon" | "imSatz"> {
   const gesamt = nettoSteuer(position, basis);
   const betrag = parseEuro(text.trim());
-  if (gesamt === null || betrag === null || privatBetragFehler(position, { ...neuerAnteil(position.key, 0, ""), privatBetrag: text }, basis)) return null;
-  return entnahmeAusBetrag(gesamt, betrag, basis);
+  const gilt = gesamt !== null && betrag !== null && !privatBetragFehler(position, { ...neuerAnteil(position.key, 0, ""), privatBetrag: text }, basis);
+  return { fest: gilt ? entnahmeAusBetrag(gesamt, betrag, basis) : null, festVon: gesamt?.tax, imSatz: undefined };
+}
+
+/**
+ * Die Position für die Anzeige, mit der Steuer, die sie und ihr Privatanteil gespeichert zusammen tragen. Nach Netto kann der
+ * Server ihr eine andere geben als die, nach der „davon privat“ gerechnet ist: Neben einer Entnahme, die ihre alte Steuer
+ * behält, verteilt er nur den Rest.
+ */
+export function wieGespeichert(position: PositionState, privat: NettoSteuer | null, steuern: ReadonlyMap<number, Cents> | undefined): PositionState {
+  const betrieblich = steuern?.get(position.key);
+  return !privat || betrieblich === undefined ? position : { ...position, lautBeleg: betrieblich + privat.tax };
 }
 
 /**
@@ -229,6 +245,8 @@ export function entnahmenJeSatz(
   basis: Basis,
   zaehlt: (p: PositionState) => boolean,
   entnahmen = entnahmenVon(positionen, basis, zaehlt),
+  /** Steuer je Zeile, wie sie gespeichert wird (steuerJeZeile) */
+  verteilt: ReadonlyMap<number, Cents> = new Map(),
 ): Map<BasisPoints, NettoSteuer> | null {
   const summe = new Map<BasisPoints, NettoSteuer>();
   for (const anteil of positionen) {
@@ -237,7 +255,7 @@ export function entnahmenJeSatz(
       if (anteil.category !== PRIVATENTNAHME || !zaehlt(anteil)) continue;
       const eigen = nettoSteuer(anteil, basis);
       if (!eigen) return null;
-      const teil = { net: eigen.net, tax: anteil.tax ?? eigen.tax };
+      const teil = { net: eigen.net, tax: verteilt.get(anteil.key) ?? anteil.tax ?? eigen.tax };
       const bisher = summe.get(anteil.taxRate) ?? { net: 0, tax: 0 };
       summe.set(anteil.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + teil.tax });
       continue;
@@ -248,7 +266,7 @@ export function entnahmenJeSatz(
     const teil = entnahmen.get(anteil.key);
     if (!teil) return null;
     const bisher = summe.get(position.taxRate) ?? { net: 0, tax: 0 };
-    summe.set(position.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + teil.tax });
+    summe.set(position.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + (verteilt.get(anteil.key) ?? teil.tax) });
   }
   return summe;
 }

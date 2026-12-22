@@ -14,6 +14,7 @@ export {
   queueExtraction,
   reextractQueued,
   resumeExtractionQueue,
+  startExtractionRetries,
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
@@ -59,7 +60,7 @@ export {
 } from "./cancellation.ts";
 export { extractionAvailable, extractionSettings } from "./extraction.ts";
 export { anthropicKeySchema, deleteExtractionKey, saveExtractionKey, storedExtractionSchema } from "./extraction-key.ts";
-export { loadExtractionLimits, queueOverview, type QueueOverview } from "./extraction-queue.ts";
+export { loadExtractionLimits, nextExtractionAttempt, queueOverview, type QueueOverview } from "./extraction-queue.ts";
 export { supplierSuggestion, type SupplierSuggestion } from "./lieferantenvorschlag.ts";
 export {
   belegKategorie,

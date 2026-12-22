@@ -587,8 +587,8 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     await vorlageAnlegen(sha);
     const vertrag = await beleg({ sha, extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true } });
     expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
-    // Scheitert die Neuauslesung am offenen Original, setzt setExtractionState nur den Status: Auslesung und Hinweis
-    // stehen weiter am Beleg (documents.ts:188), also bleibt er Vorlagegrundlage und damit gesperrt
+    // Scheitert die Neuauslesung am offenen Original, setzt failExtraction nur den Status: Auslesung und Hinweis
+    // stehen weiter am Beleg, also bleibt er Vorlagegrundlage und damit gesperrt
     await sql`update documents set extraction_status = 'fehler'::extraction_status where id = ${vertrag.id}`;
     expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
     expect(await vorlage.vorlagegrundlageLautKi(vertrag.id)).toBe(true);

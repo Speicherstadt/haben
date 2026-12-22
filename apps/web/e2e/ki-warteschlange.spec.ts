@@ -225,3 +225,36 @@ test("Das offene Fenster zeigt nach der Auslesung auch den Steuersatz des neuen 
   await expect(steuersatz).toHaveText("19 %");
   await page.keyboard.press("Escape");
 });
+
+test("Erneut auslesen nach einer Wartezeit (#3627): Einstellung in der Karte, nächster Versuch in der Leiste und am Beleg", async () => {
+  await gehe(page, "/einstellungen?bereich=ki");
+  const karte = page.getByRole("region", { name: "Grenzen der Belegauslesung" });
+  await expect(karte.getByLabel("Erneut auslesen nach")).toHaveValue("");
+  await expect(karte.getByLabel("Versuche höchstens")).toHaveValue("");
+  await karte.getByLabel("Erneut auslesen nach").fill("10");
+  await karte.getByRole("button", { name: "Grenzen speichern" }).click();
+  await expect(karte.getByLabel("Versuche höchstens")).toBeFocused();
+  await expect(karte.getByText("Beide Felder ausfüllen oder beide leer lassen.")).toBeVisible();
+  await karte.getByLabel("Versuche höchstens").fill("3");
+  await karte.getByRole("button", { name: "Grenzen speichern" }).click();
+  await expect(karte.getByText("Grenzen gespeichert.")).toBeVisible();
+  await gehe(page, "/einstellungen?bereich=ki");
+  await expect(karte.getByLabel("Erneut auslesen nach")).toHaveValue("10");
+  await expect(karte.getByLabel("Versuche höchstens")).toHaveValue("3");
+  expect(await axeVerstoesse(page), "Grenzen mit Wiederholung").toEqual([]);
+
+  ausgelastet.add(5);
+  await gehe(page, "/belege");
+  await page.locator("input[type=file][multiple]").setInputFiles([foto(5)]);
+  await expect(zeile("beleg-5.jpg")).toContainText("Prüfen");
+  await expect(leiste()).toContainText(/nächster Versuch um \d\d:\d\d Uhr für 1 Beleg/);
+  await expect(leiste()).not.toContainText("fehlgeschlagen");
+  expect(await axeVerstoesse(page), "Belegliste mit ausstehendem Versuch").toEqual([]);
+
+  await zeile("beleg-5.jpg").click();
+  await expect(page.getByRole("status").filter({ hasText: "ausgelastet" })).toContainText(
+    /Haben liest den Beleg um \d\d:\d\d Uhr erneut aus \(Versuch 2 von 3\)\./,
+  );
+  expect(await axeVerstoesse(page), "Beleg mit ausstehendem Versuch").toEqual([]);
+  ausgelastet.clear();
+});

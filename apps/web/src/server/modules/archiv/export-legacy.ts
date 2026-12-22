@@ -4,7 +4,15 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { db, schema } from "../../db/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { loadFile } from "../../storage.ts";
-import { effectiveAmount, effectiveContactName, effectiveDirection, effectivePayment, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
+import {
+  effectiveAmount,
+  effectiveCategories,
+  effectiveContactName,
+  effectiveDirection,
+  effectivePayment,
+  effectiveTaxes,
+  effectiveType,
+} from "../auswertungen/index.ts";
 import { csv, type CsvValue, json, money } from "./csv.ts";
 import { FILE_STATE_LABELS, FILE_STATUS_LABELS, fileStatesForYear, latestFileStates, legacyFileStatus } from "./dateistand.ts";
 import { legacyBankFile } from "./export-legacy-bank.ts";
@@ -127,6 +135,7 @@ async function vouchersOfYear(year: number) {
         direction: effectiveDirection("lexoffice_vouchers"),
         contactName: effectiveContactName("lexoffice_vouchers"),
         taxes: effectiveTaxes("lexoffice_vouchers"),
+        categories: effectiveCategories("lexoffice_vouchers"),
         net: effectiveAmount("lexoffice_vouchers", "net"),
         tax: effectiveAmount("lexoffice_vouchers", "tax"),
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
