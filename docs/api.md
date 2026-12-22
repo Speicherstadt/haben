@@ -195,7 +195,7 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 `tags` nennt die [Tags](kontakte.md#tags) eines Kontakts als Namen, alphabetisch, etwa `["Messe 2026", "Stammkunde"]`.
 
-- **Setzen:** `POST /kontakte` und `PATCH /kontakte/{id}` mit `tags`; die Liste ersetzt die bisherige, `[]` nimmt alle ab, ohne das Feld bleiben sie. Einen Namen, den es noch nicht gibt, legt Haben als Tag an; einen vorhandenen findet es ohne Groß- und Kleinschreibung. Ein Name mit Komma oder über 40 Zeichen bekommt `422`.
+- **Setzen:** `POST /kontakte` und `PATCH /kontakte/{id}` mit `tags`. Die Liste ersetzt die bisherige, `[]` nimmt alle ab, ohne das Feld bleiben sie. Einen Namen, den es noch nicht gibt, legt Haben als Tag an. Einen vorhandenen findet es ohne Groß- und Kleinschreibung. Ein Name mit Komma oder über 40 Zeichen bekommt `422`.
 - **Lesen:** `GET /tags` liefert alle Tags mit `id`, `name` und `uses`, der Zahl ihrer Kontakte. Umbenannt, zusammengeführt und gelöscht wird in Haben.
 
 ## Beispiele
