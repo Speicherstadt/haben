@@ -2,7 +2,7 @@
 
 /**
  * Haken der Zuordnung ohne Klick (auto-zuordnung.ts) mit dem Hinweis, wann sie bucht. Am Zahlungsdienstleister gelten eigene
- * Regeln: Es zählen nur Zahlungen von Kunden, die Bestellnummer reicht, und die Gebühr bleibt offen (#3714).
+ * Regeln: Es zählen nur Zahlungen von Kunden, die Bestellnummer reicht, und die Gebühr bucht er nicht mit (#3714).
  */
 export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleister: boolean; checked: boolean; onChange: (ein: boolean) => void }) {
   return (
@@ -16,9 +16,9 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
           <>
             Haben bucht die Zahlung eines Kunden in Euro ohne Klick brutto auf ihre Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, die Zahlung
             die vollständige Rechnungsnummer, den Verwendungszweck oder die Bestellnummer der Rechnung nennt, keine andere Rechnung in Frage kommt und ihr
-            Zeitraum noch nicht gemeldet ist. Eine Bestellnummer zählt nur, wenn sie an keiner anderen Rechnung steht. Die Gebühr bleibt offen. Erstattungen,
-            Rückbuchungen und Auszahlungen bucht Haben so nicht, ebenso von Hand eingetragene Umsätze, Umsätze aus einer externen Quelle der REST-API und alles
-            nach dem Stilllegen des Kontos.
+            Zeitraum noch nicht gemeldet ist. Eine Bestellnummer zählt nur, wenn sie an keiner anderen Rechnung steht. Die Gebühr bucht Haben dabei nicht.
+            Erstattungen, Rückbuchungen und Auszahlungen bucht Haben so nicht, ebenso von Hand eingetragene Umsätze, Umsätze aus einer externen Quelle der
+            REST-API und alles nach dem Stilllegen des Kontos.
           </>
         ) : (
           <>
@@ -29,6 +29,23 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
           </>
         )}{" "}
         Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
+      </span>
+    </div>
+  );
+}
+
+/** Haken der Gebührenautomatik am PayPal-Konto (auto-gebuehren.ts) */
+export function GebuehrenFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
+  return (
+    <div className="checkbox-hinted">
+      <label className="checkbox">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="auto-gebuehren-hinweis" />
+        <span>PayPal-Gebühren automatisch buchen</span>
+      </label>
+      <span id="auto-gebuehren-hinweis" className="field-hint">
+        Haben bucht die Gebühr einer Transaktion aus dem Abruf ohne Klick auf die Nebenkosten des Geldverkehrs, ohne Umsatzsteuer, eine erstattete Gebühr als
+        Minderung. Eigenständige Gebührenzeilen, Umsätze nur aus einer Datei und schon gemeldete Zeiträume bleiben offen. Lass den Haken aus, wenn du die
+        Gebühren einer Monatsrechnung zuordnest.
       </span>
     </div>
   );
