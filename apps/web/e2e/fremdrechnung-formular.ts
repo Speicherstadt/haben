@@ -37,7 +37,13 @@ export async function uebernehmen(page: Page, knopf = "Übernehmen"): Promise<vo
   await (await rueckfrage(page, knopf)).getByRole("button", { name: knopf, exact: true }).click();
 }
 
-/** axe im gerade sichtbaren Zustand, hell und dunkel, am Desktop und am Handy (#3293) */
+/** Die Karte „Ausgangsrechnung hochladen“ und eine offene Rückfrage */
+const HOCHLADEN = "section[aria-labelledby=fremdrechnung-heading], dialog[open]";
+
+/**
+ * axe im gerade sichtbaren Zustand, hell und dunkel, am Desktop und am Handy (#3293). Geprüft werden Karte und Rückfrage,
+ * nicht die Liste darunter: 24 Läufe über die ganze Seite hoben fremdrechnung in der CI über die Grenze (e2e/dauern.ts).
+ */
 export async function axeInAllenAnsichten(page: Page, zustand: string): Promise<void> {
   const vorher = page.viewportSize()!;
   for (const colorScheme of ["light", "dark"] as const) {
@@ -45,7 +51,7 @@ export async function axeInAllenAnsichten(page: Page, zustand: string): Promise<
       // Ohne Übergänge: Sonst misst axe mitten im Farbwechsel
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       await page.setViewportSize(size);
-      expect.soft(await axeVerstoesse(page), `${zustand}, ${colorScheme}, ${size.width}px`).toEqual([]);
+      expect.soft(await axeVerstoesse(page, undefined, HOCHLADEN), `${zustand}, ${colorScheme}, ${size.width}px`).toEqual([]);
     }
   }
   await page.emulateMedia({ colorScheme: null, reducedMotion: null });
