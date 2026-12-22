@@ -108,7 +108,7 @@ export function UebersichtKennzahlen({
       )}
       {[
         ...data.invoices.bank.filter((a) => a.balance !== null && a.purpose === "geschaeft"),
-        ...data.invoices.bank.filter((a) => a.balance !== null && a.purpose !== "geschaeft" && a.purpose !== "steuer"),
+        ...data.invoices.bank.filter((a) => a.balance !== null && a.purpose !== "geschaeft" && a.purpose !== "steuer" && a.purpose !== "kreditkarte"),
       ]
         .slice(0, 1)
         .map((a) => (

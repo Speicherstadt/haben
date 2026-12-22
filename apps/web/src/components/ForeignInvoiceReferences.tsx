@@ -11,7 +11,7 @@ export function ForeignInvoiceReferences({ value, onChange }: { value: ForeignRe
   const set = (patch: Partial<ForeignReferences>) => onChange({ ...value, ...patch });
   return (
     <section className="form-section" aria-labelledby="fremdrechnung-abgleich">
-      <h2 id="fremdrechnung-abgleich">Bankabgleich</h2>
+      <h3 id="fremdrechnung-abgleich">Bankabgleich</h3>
       <div className="form-grid">
         <Field label="Bestellnummer" hint="Des Kunden oder der Plattform, wie sie ein Zahlungsdienstleister nennt">
           {(control) => <input {...control} value={value.buyerOrderReference} maxLength={100} onChange={(e) => set({ buyerOrderReference: e.target.value })} />}

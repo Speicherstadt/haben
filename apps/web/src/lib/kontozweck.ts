@@ -4,5 +4,6 @@ export const PURPOSE_SHORT = {
   steuer: "Steuerkonto",
   ruecklage: "Rücklagen",
   privat: "Privatkonto",
+  kreditkarte: "Kreditkarte",
   zahlungsdienstleister: "Zahlungsdienstleister",
 } as const;

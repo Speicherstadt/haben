@@ -72,6 +72,6 @@ export async function kontoAbdeckung(q: Db | Tx = db): Promise<KontoAbdeckung[]>
           where c.bank_account_id = ${a}.id and c.last_error is null))::text`,
     })
     .from(a)
-    .where(and(isNull(a.excludedAt), isNull(a.closedOn), inArray(a.purpose, ["geschaeft", "steuer", "ruecklage", "zahlungsdienstleister"])))
+    .where(and(isNull(a.excludedAt), isNull(a.closedOn), inArray(a.purpose, ["geschaeft", "steuer", "ruecklage", "kreditkarte", "zahlungsdienstleister"])))
     .orderBy(a.name);
 }

@@ -1,7 +1,7 @@
 import { expect, type Locator, test, type Page } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, USER } from "./daten.ts";
-import { wegWaehlen } from "./bank-panel.ts";
+import { umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import {
   bestaetigen,
@@ -147,11 +147,7 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
   await expect(page.getByText(/2 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
 
   await go("/bank");
-  await page
-    .getByRole("link", { name: /Hanse Logistik GmbH/ })
-    .first()
-    .click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(page.getByRole("link", { name: /Hanse Logistik GmbH/ }).first());
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   // Nach dem Zuordnen springt der Abgleich zum nächsten offenen Umsatz, also zurück zu diesem
   const ersterUmsatz = page.url();
@@ -176,11 +172,7 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
   await expect(panel.getByText("aufgehoben", { exact: true })).toBeVisible();
 
   await go("/bank");
-  await page
-    .getByRole("link", { name: /Stadtkasse Bremen/ })
-    .first()
-    .click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(page.getByRole("link", { name: /Stadtkasse Bremen/ }).first());
   await wegWaehlen(panel, "Aufteilen");
   const form = panel.getByRole("form", { name: "Umsatz aufteilen" });
   const rows = form.locator(".split-row");
@@ -228,8 +220,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   await expect(page.getByText(/2 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
 
   await go("/bank");
-  await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }));
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await wegWaehlen(panel, "Mit Gegenumsatz verrechnen");
   const form = panel.getByRole("form", { name: "Mit Gegenumsatz verrechnen" });
@@ -249,8 +240,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   await expect(page.getByRole("link", { name: /Kartenpruefung/ }).filter({ hasText: "Verrechnet" })).toHaveCount(2);
   expect(await sql`select count(*)::int as n from journal_entries e where e.description like '%PAYPAL%'`).toEqual([{ n: 0 }]);
 
-  await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }));
   const aufheben = panel.getByRole("button", { name: "Aufheben", exact: true });
   await aufheben.click();
   await faktenZeigen(page, "Gegenumsatz", "Notiz");

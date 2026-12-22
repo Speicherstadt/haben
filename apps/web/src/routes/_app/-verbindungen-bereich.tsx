@@ -28,7 +28,8 @@ import { getAbrufprotokoll } from "../../server/functions/abrufprotokoll.ts";
 import bankStyles from "../../styles/bank.css?url";
 import { AbrufprotokollAbschnitt, ERSTE_SEITE } from "./-abrufprotokoll.tsx";
 import { useKontoAbruf, verbindungsZiel } from "./-bank-abruf.tsx";
-import { KontoVerbindenKopf, NameUndZweckDialog, useDateiImport } from "./-bank-konto.tsx";
+import { KontoVerbindenKopf, useDateiImport } from "./-bank-konto.tsx";
+import { NameUndZweckDialog } from "./-bank-name-zweck.tsx";
 import type { VerbindenDialog } from "./-bank-verbinden.tsx";
 import { VerbindungsGruppe, type Zeile, zeilenDerGruppe, zeilenMenue } from "./-verbindungen-zeilen.tsx";
 

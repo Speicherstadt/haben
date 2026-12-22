@@ -516,4 +516,13 @@ describe("Texte der Bank", () => {
     );
     expect(fintsChallengeText(undefined)).toBe("");
   });
+
+  it.each([
+    ["Betrag < 100 EUR <b>freigeben</b>", "Betrag < 100 EUR freigeben"],
+    ["Wenn 1 < 2 und 3 > 2", "Wenn 1 < 2 und 3 > 2"],
+    ["Wenn a <b und <i>c</i>", "Wenn a <b und c"],
+    ['<P class="x">Auftrag\n<B\n>4711</B></P >', "Auftrag\n4711"],
+  ])("nimmt aus der Challenge nur Tags heraus: %j", (challenge, text) => {
+    expect(fintsChallengeText(challenge)).toBe(text);
+  });
 });
