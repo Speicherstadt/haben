@@ -1,4 +1,4 @@
-import { inCents } from "@haben/core";
+import { formatDuration, inCents, parseClockTime } from "@haben/core";
 import { z } from "zod";
 import { isRealDate, serviceEntrySchema, timeProblem } from "../leistungen/index.ts";
 import { isoDate, page, pageQuery, requestSchemas, responseSchemas } from "./schemas.ts";
@@ -9,13 +9,11 @@ const fields = serviceEntrySchema.shape;
 
 const clockTime = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Uhrzeit hat die Form HH:MM");
 
-/** "09:30" → 570; fehlt bleibt fehlt, null bleibt null */
-export const clockToMinute = (time: string | null | undefined) =>
-  typeof time === "string" ? Number(time.split(":")[0]) * 60 + Number(time.split(":")[1]) : time;
+/** "09:30" → 570; fehlt bleibt fehlt, null bleibt null (die Form hat clockTime schon geprüft) */
+export const clockToMinute = (time: string | null | undefined) => (typeof time === "string" ? parseClockTime(time) : time);
 
 /** 570 → "09:30" */
-export const minuteToClock = (minute: number | null) =>
-  minute === null ? null : `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+export const minuteToClock = (minute: number | null) => (minute === null ? null : formatDuration(minute).padStart(5, "0"));
 
 export const serviceEntryCreateSchema = z
   .object({

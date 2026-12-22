@@ -57,14 +57,14 @@ export const serviceEntrySchema = z.object({
 
 export type ServiceEntryInput = z.input<typeof serviceEntrySchema>;
 
-interface Zeitangaben {
+interface TimeInput {
   minutes?: number | undefined;
   startMinute?: number | null | undefined;
   endMinute?: number | null | undefined;
 }
 
 /** Was an Dauer und Uhrzeiten nicht zusammenpasst, mit dem Feld dazu; null, wenn alles passt. Auch für die REST-API */
-export function timeProblem({ minutes, startMinute, endMinute }: Zeitangaben): { field: "minutes" | "start" | "end"; message: string } | null {
+export function timeProblem({ minutes, startMinute, endMinute }: TimeInput): { field: "minutes" | "start" | "end"; message: string } | null {
   if (typeof startMinute !== typeof endMinute || (startMinute === null) !== (endMinute === null)) {
     return { field: startMinute == null ? "start" : "end", message: "Von und Bis gehören zusammen" };
   }
@@ -86,7 +86,7 @@ function withDuration<T extends z.output<typeof serviceEntrySchema>>(data: T): T
  * Uhrzeiten beim Ändern eines vorhandenen Eintrags: Ein Aufruf ohne sie (ein Zeiterfassungsprogramm oder Umzug, der nur
  * die Dauer kennt) behält sie bei gleicher Dauer; bei anderer passten sie nicht mehr und fallen weg.
  */
-function timeValues({ minutes, startMinute, endMinute }: Zeitangaben & { minutes: number }) {
+function timeValues({ minutes, startMinute, endMinute }: TimeInput & { minutes: number }) {
   const e = schema.serviceEntries;
   if (startMinute !== undefined) return { startMinute, endMinute: endMinute ?? null };
   return {

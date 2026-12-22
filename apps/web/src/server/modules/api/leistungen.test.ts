@@ -210,8 +210,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/leistungen (Postgres, #417)"
   ])("lehnt %j mit Meldung ab (#2572)", async (extra, meldung) => {
     const t = await token(["leistungen:schreiben"]);
     const antwort = await call(t, "POST", "/leistungen", eintrag(extra));
-    expect(antwort.status).toBeGreaterThanOrEqual(400);
-    expect(antwort.status).toBeLessThan(500);
+    expect(antwort.status).toBe(400);
     expect(JSON.stringify(antwort.json)).toMatch(meldung);
     expect((await call(t, "GET", "/leistungen")).json!.data).toEqual([]);
   });

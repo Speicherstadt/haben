@@ -248,6 +248,7 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
       await invoices.finalizeInvoice(actor, invoiceId, kleinunternehmerStand);
       const [zeile] = await sql`select xml from invoices where id = ${invoiceId}`;
       const positionen = await sql`select description from invoice_lines where invoice_id = ${invoiceId}`;
+      expect(zeile!.xml).toContain("CrossIndustryInvoice");
       expect(`${zeile!.xml} ${positionen.map((p) => p.description).join(" ")}`).not.toMatch(/9:00|10:30/);
     });
   });

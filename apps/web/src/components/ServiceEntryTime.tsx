@@ -41,7 +41,7 @@ export function ServiceEntryTime({ entry }: { entry: ServiceEntryRow | null }) {
           <Field label="Von">
             {(control) => <input {...control} name="start" value={start} onChange={(e) => setStart(e.target.value)} placeholder="9:00" required />}
           </Field>
-          <Field label="Bis" hint={dauerHinweis(start, end)} announceHint>
+          <Field label="Bis" hint={dauerHinweis(start, end)}>
             {(control) => <input {...control} name="end" value={end} onChange={(e) => setEnd(e.target.value)} placeholder="10:30" required />}
           </Field>
         </div>

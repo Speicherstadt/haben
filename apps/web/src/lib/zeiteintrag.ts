@@ -1,10 +1,10 @@
 import { amountError, parseClockTime, parseDuration, parseEuro, TIME_ORDER_MESSAGE } from "@haben/core";
 import { LEGACY_SOURCE } from "./altbestand.ts";
 
-type Zeit = { minutes: number; startMinute: number | null; endMinute: number | null };
+type Time = { minutes: number; startMinute: number | null; endMinute: number | null };
 
 /** Dauer oder Von und Bis (#2572); das Formular hat nur die Felder der gewählten Art */
-function readTime(form: FormData, text: (name: string) => string): Zeit | { error: string } {
+function readTime(form: FormData, text: (name: string) => string): Time | { error: string } {
   if (!form.has("start")) {
     const minutes = parseDuration(text("duration"));
     if (minutes === null) return { error: "Die Dauer ist nicht lesbar. Schreibe sie als 1:30, 1,5 oder 90 min (höchstens 24 Stunden)." };
