@@ -3904,15 +3904,22 @@
     {
       "idx": 557,
       "version": "7",
-      "when": 1797939406713,
-      "tag": "0557_leistungen_uhrzeit",
+      "when": 1797937699666,
+      "tag": "0557_bank_auto_fee_booking",
       "breakpoints": true
     },
     {
       "idx": 558,
       "version": "7",
-      "when": 1797939419205,
-      "tag": "0558_leistungen_uhrzeit_sperre",
+      "when": 1797942388653,
+      "tag": "0558_leistungen_uhrzeit",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797942399795,
+      "tag": "0559_leistungen_uhrzeit_sperre",
       "breakpoints": true
     }
   ]
