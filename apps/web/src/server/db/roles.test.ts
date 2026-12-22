@@ -82,6 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Migration und echte App-Anmeldung (Postgres, 
     // und liest Secrets aus Dateien (<NAME>_FILE)
     copyFileSync(join(source, "../secret-dateien.ts"), join(fixture, "src/server/secret-dateien.ts"));
     copyFileSync(join(source, "../log-kontext.ts"), join(fixture, "src/server/log-kontext.ts"));
+    copyFileSync(join(source, "../fehlertext.ts"), join(fixture, "src/server/fehlertext.ts"));
     copyFileSync(join(source, "../../lib/log-werte.ts"), join(fixture, "src/lib/log-werte.ts"));
     symlinkSync(fileURLToPath(new URL("../../../node_modules", import.meta.url)), join(fixture, "node_modules"), "junction");
     // Nur eine synthetische Folgemigration; der ausgelieferte Migrationsbestand bleibt unverändert.

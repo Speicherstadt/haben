@@ -235,3 +235,24 @@ describe("Stundennachweis (#417)", () => {
     });
   });
 });
+
+describe("Uhrzeiten im Stundennachweis (#2572)", () => {
+  const mitZeit: TimesheetEntry[] = [{ ...entries[0]!, startMinute: 540, endMinute: 630 }, entries[1]!];
+
+  it("zeigt sie neben dem Datum; Einträge ohne Uhrzeit und die Summen bleiben", () => {
+    const data = timesheetPdfData(doc({ entries: mitZeit }));
+    expect(data.rows.map((r) => r[0])).toEqual(["01.10.2026 9:00–10:30", "02.10.2026"]);
+    expect(data.totals).toEqual(timesheetPdfData(doc({ entries: entries.slice(0, 2) })).totals);
+  });
+
+  it("auf Englisch", () => {
+    expect(timesheetPdfData(doc({ language: "en", entries: mitZeit })).rows[0]![0]).toBe("1 Oct 2026 9:00–10:30");
+  });
+
+  it.skipIf(!hasPoppler)("stehen im PDF, ohne sich mit der langen Tätigkeit zu überlappen", () => {
+    const lang = { ...mitZeit[0]!, project: "Warenwirtschaftsschnittstellenprojekt", description: "Abstimmung ".repeat(30) };
+    const pdf = timesheetPdf(doc({ entries: [lang] }))!.pdf;
+    expect(pdfText(pdf)).toContain("9:00–10:30");
+    expect(ueberlappendeWoerter(pdfWords(pdf))).toEqual([]);
+  });
+});

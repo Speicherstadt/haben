@@ -2038,6 +2038,13 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .facts dt { color: var(--muted); font-size: 13px; }
 .facts dd { margin: 0; text-align: right; }
+/* Zwei IBANs zum Vergleichen, linksbündig untereinander. Eine deutsche passt bis 360px neben ihren Begriff, darunter steht sie unter ihm */
+.facts-iban { column-gap: 8px; }
+.facts-iban dd { text-align: left; }
+@media (max-width: 359px) {
+  .facts-iban { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .facts-iban dd + dt { margin-top: 8px; }
+}
 /* „Letzte Rechnungen“: Die Zeilen teilen die Spalten der Liste (subgrid). Die Nummer ist so breit wie die längste, höchstens
    40 %; eine längere bricht um (.table-row > .mono, #2465). Kunde, Betrag und Status stehen bündig untereinander */
 .invoice-table-compact { display: grid; grid-template-columns: fit-content(40%) minmax(5rem, 1fr) auto auto; column-gap: 12px; container-type: inline-size; }

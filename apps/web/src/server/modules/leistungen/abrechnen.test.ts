@@ -106,6 +106,13 @@ describe.skipIf(!testDatabaseUrl)("Leistungen abrechnen (Postgres, #417)", () =>
     expect((await abrechnen.serviceEntriesOfInvoice(invoiceId)).map((e) => e.workedOn)).toEqual(["2026-03-02", "2026-03-20"]);
   });
 
+  it("nennt die Projekte eines Tages in der Reihenfolge ihres Beginns (#2572)", async () => {
+    await eintrag({ minutes: undefined, startMinute: 840, endMinute: 900, project: "Nachmittag" });
+    await eintrag({ minutes: undefined, startMinute: 540, endMinute: 600, project: "Vormittag" });
+    const preview = await abrechnen.previewBilling({ contactId: kunde, entryIds: await offene(kunde) });
+    expect(preview.lines[0]!.projects).toEqual(["Vormittag", "Nachmittag"]);
+  });
+
   it("eine Position je Stundensatz; die Menge wird einmal gerundet, nicht je Eintrag", async () => {
     await eintrag({ minutes: 50 });
     await eintrag({ minutes: 50, workedOn: "2026-03-03" });

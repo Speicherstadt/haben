@@ -179,4 +179,39 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/leistungen (Postgres, #417)"
     const [row] = await sql`select hourly_rate_cents from contacts where id = ${contactId}`;
     expect(row!.hourly_rate_cents).toBe(11000);
   });
+
+  it("nimmt und liefert startTime und endTime; minutes darf dann fehlen (#2572)", async () => {
+    const t = await token(["leistungen:schreiben"]);
+    const body = eintrag({ minutes: undefined, startTime: "09:00", endTime: "10:30", source: "kimai", externalId: "1" });
+    const angelegt = await call(t, "POST", "/leistungen", body);
+    expect(angelegt.status).toBe(201);
+    expect(angelegt.json).toMatchObject({ startTime: "09:00", endTime: "10:30", minutes: 90 });
+    expect(angelegt.json).not.toHaveProperty("startMinute");
+
+    const geaendert = await call(t, "POST", "/leistungen", { ...body, startTime: "13:00", endTime: "14:00" });
+    expect(geaendert.status).toBe(200);
+    expect(geaendert.json).toMatchObject({ startTime: "13:00", endTime: "14:00", minutes: 60 });
+    expect((await call(t, "GET", "/leistungen")).json!.data).toEqual([expect.objectContaining({ startTime: "13:00", endTime: "14:00" })]);
+    expect((await call(t, "GET", `/leistungen/${angelegt.json!.id}`)).json).toMatchObject({ startTime: "13:00" });
+  });
+
+  it("ohne Uhrzeiten liefert die API null (#2572)", async () => {
+    const t = await token(["leistungen:schreiben"]);
+    expect((await call(t, "POST", "/leistungen", eintrag())).json).toMatchObject({ startTime: null, endTime: null });
+  });
+
+  it.each([
+    [{ startTime: "22:00", endTime: "01:00", minutes: undefined }, /zwei Einträge/],
+    [{ startTime: "09:00", endTime: "09:00", minutes: undefined }, /zwei Einträge/],
+    [{ startTime: "09:00" }, /gehören zusammen/],
+    [{ startTime: "09:00", endTime: "10:00" }, /passt nicht/],
+    [{ startTime: "24:00", endTime: "24:30" }, /HH:MM/],
+    [{ minutes: undefined }, /Dauer fehlt/],
+  ])("lehnt %j mit Meldung ab (#2572)", async (extra, meldung) => {
+    const t = await token(["leistungen:schreiben"]);
+    const antwort = await call(t, "POST", "/leistungen", eintrag(extra));
+    expect(antwort.status).toBe(400);
+    expect(JSON.stringify(antwort.json)).toMatch(meldung);
+    expect((await call(t, "GET", "/leistungen")).json!.data).toEqual([]);
+  });
 });
