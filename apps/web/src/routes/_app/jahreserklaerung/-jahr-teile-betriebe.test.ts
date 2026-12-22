@@ -105,6 +105,22 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     expect(html).not.toMatch(/Offen · \d+ Fehler/);
   });
 
+  // Review Runde 3b, Befund 4: Die Karte nennt offene Punkte als „2 Warnungen“ (Ton warn, DESIGN.md › Offene Punkte: die Zahl ist das Wort des Status,
+  // nicht „Offen“ mit der Zahl). Die Kachel darüber sagt zum selben Punkt „Offen · 2 Fehler“ in Rot; am Bild 03-vermietung-gewaehlt steht „Offen · 1 Fehler“
+  // über „1 Warnung“.
+  it("Review Runde 3b: die Kachel nennt die Fehler des Betriebs mit demselben Wort wie die Karte", () => {
+    const fehler = (n: number) => Array.from({ length: n }, () => ({ tone: "fehler", text: "x" }));
+    const html = renderToStaticMarkup(
+      createElement(EuerSection, {
+        data: data([{ ...betrieb("a", "Beratung", null), submitted: { filedOn: "2026-03-01" } }, { ...betrieb("c", "Lehre", null), issues: fehler(2) }]),
+        gewaehlt: "gesamt",
+        onWahl: () => {},
+      }),
+    );
+    expect(html).toMatch(/Lehre.*2 Warnungen/);
+    expect(html).not.toMatch(/\d+ Fehler/);
+  });
+
   it("zeigt den Betrieb aus der Adresse, nicht den ersten offenen; ein unbekannter fällt auf den Anfang zurück", () => {
     const betriebe = [betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), betrieb("b", "Photovoltaik", null)];
     const mit = (gewaehlt: string) => renderToStaticMarkup(createElement(EuerSection, { data: data(betriebe), gewaehlt, onWahl: () => {} }));
