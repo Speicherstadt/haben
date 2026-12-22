@@ -119,6 +119,32 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Personenkonten im Kontaktformular (Post
       expect(doppelt).toBe(0);
     });
 
+    it("kommt gleichzeitig mit CSV-Import, Sammelkreditor und Eingabe von Hand nie an dieselbe Nummer", async () => {
+      const csv = await import("../datenimport/csv-import.ts");
+      const { saveDatevNumbers } = await import("../auswertungen/index.ts");
+      const datei = new TextEncoder().encode("Name;Lieferant;DATEV-Kreditor\nImport GmbH;ja;70001\n");
+      const ergebnisse = await Promise.allSettled([
+        ...Array.from({ length: 4 }, (_, i) => contacts.createContact(actor, lieferant(`Neu ${i} GmbH`), undefined, ["kreditor"])),
+        csv.runCsvImport(actor, datei, csv.csvImportOptionsSchema.parse({ kind: "kontakte" })),
+        saveDatevNumbers(actor, { beraterNr: "1001", mandantNr: "1", personenkontenAb: 2026, sammelkreditor: 70002 }),
+        contacts.createContact(actor, lieferant("Hand GmbH", { kreditorNr: 70003 })),
+      ]);
+      // Wer zuerst kommt, ist offen: „Nummer vergeben“ weicht aus, die drei mit fester Nummer gelingen oder nennen den Grund
+      const automatisch = ergebnisse.slice(0, 4) as PromiseSettledResult<{ kreditorNr: number | null }>[];
+      expect(automatisch.map((e) => (e.status === "fulfilled" ? typeof e.value.kreditorNr : String(e.reason)))).toEqual(Array(4).fill("number"));
+      for (const e of ergebnisse.slice(4)) if (e.status === "rejected") expect(String(e.reason)).toMatch(/Neu \d GmbH|Nichts zu übernehmen/);
+      const belegt = await sql<{ nr: number }[]>`select kreditor_nr as nr from contacts where kreditor_nr is not null union all
+        select number from reserved_ledger_accounts where role = 'kreditor'`;
+      expect(new Set(belegt.map((r) => r.nr)).size).toBe(belegt.length);
+    });
+
+    it("verbraucht keine Nummer, wenn das Speichern danach scheitert", async () => {
+      await contacts.createContact(actor, input("Da GmbH", { debitorNr: 10000 }));
+      const doppelt = input("Neu GmbH", { isSupplier: true, debitorNr: 10000 });
+      await expect(contacts.createContact(actor, doppelt, undefined, ["kreditor"])).rejects.toMatchObject({ felder: ["debitorNr"] });
+      expect((await contacts.createContact(actor, lieferant("Danach GmbH"), undefined, ["kreditor"])).kreditorNr).toBe(70000);
+    });
+
     it("vergibt keine Nummer für eine Rolle, die der Kontakt nicht hat", async () => {
       await expect(contacts.createContact(actor, input("Nur Kunde GmbH"), undefined, ["kreditor"])).rejects.toMatchObject({
         message: "Einen Kreditor bekommt nur ein Lieferant. Setze beim Kontakt den Haken „Lieferant“.",
