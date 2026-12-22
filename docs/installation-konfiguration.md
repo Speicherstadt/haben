@@ -82,7 +82,7 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `LAYOUTS_MAX_MB` | nein | Speicher für eigene Belegvorlagen in MB, Quelltexte und freigegebene Pakete zusammen. Ohne Angabe unbegrenzt; eine einzelne Vorlage hat höchstens 256 KB | `50` |
 | `LAYOUTS_PACKAGES_URL` | nein | Andere Quelle für die Typst-Pakete eigener Belegvorlagen, etwa ein Spiegel ohne Zugang ins Internet; darunter je Paket `<name>-<version>.tar.gz`. Standard `https://packages.typst.org/preview` | `https://spiegel.example/typst/preview` |
 | `HABEN_SCHEDULER` | nein | `off` schaltet die stündlichen [Hintergrundjobs](installation-ueberwachung.md) ab, etwa für eine zweite Instanz auf derselben Datenbank. Es schaltet auch den Takt der [Webhooks](webhooks.md) und die Ereignisse `rechnung.bezahlt`, `rechnung.zahlung` und `beleg.bezahlt` ab. Eine Instanz auf der Datenbank muss sie laufen lassen; Ereignisse dieser Instanz stellt dann meist sie selbst sofort zu, sonst die andere mit ihrem Takt. | `off` |
-| `HABEN_AOT` | nein | Experimentell. `ja` startet den [vorab übersetzten Server](#weniger-arbeitsspeicher): weniger Arbeitsspeicher, schnellerer Start. Ohne Angabe startet Haben wie bisher | `ja` |
+| `HABEN_AOT` | nein | Experimentell. `ja` startet den [vorab übersetzten Server](#weniger-arbeitsspeicher): weniger Arbeitsspeicher, schnellerer Start | `ja` |
 | `FILE_CHECK_TIME` | nein | Frühester Start der täglichen [Vollprüfung des Dokumentenspeichers](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen) in Berliner Zeit. Erlaubt ist `HH:MM` von `00:00` bis `23:59`. Ohne Angabe gilt ein Abstand von 24 Stunden. | `02:00` |
 | `HABEN_LOG_LEVEL` | nein | Ab welcher Stufe der Server ins Log schreibt: `debug`, `info`, `warn` oder `error`. Standard `info`. Bei `debug` meldet jeder Hintergrundjob Start, Dauer und Ergebnis, auch einen Lauf ohne Ergebnis. IBANs, Bearer-Tokens und SQL-Parameter stehen auf keiner Stufe im Log | `debug` |
 | `HABEN_LOG_FORMAT` | nein | `text` (Standard): eine Meldung je Zeile, bei einem „Interner Fehler“ mit Fehler-ID und Stack darunter. `json`: ein Objekt je Zeile mit `time`, `level`, `component` und `msg`, lesbar für Loki, Graylog, journald und andere; `component` nennt etwa den Hintergrundjob wie in den [Metriken](installation-ueberwachung.md) | `json` |
@@ -113,9 +113,14 @@ In den App-Container reicht `compose.yml` nur die Variablen durch, die dort unte
 
 ### Weniger Arbeitsspeicher
 
-Mit `HABEN_AOT=ja` lädt der Container den Server fertig in Maschinencode übersetzt, statt ihn bei jedem Start zu übersetzen. Im Leerlauf belegt er dann rund 150 statt 250 MB und ist beim Start schneller bereit. Bei mehreren Instanzen auf einem Rechner gilt das für jede. Am Verhalten ändert sich nichts, und zurück geht es jederzeit: Zeile entfernen und die App neu starten.
+Mit `HABEN_AOT=ja` startet der Container den Server fertig in Maschinencode übersetzt; sonst übersetzt Bun ihn nach und nach im laufenden Betrieb. Im Leerlauf belegt er dann rund 150 statt 250 MB und ist beim Start schneller bereit. Bei mehreren Instanzen auf einem Rechner gilt das für jede.
 
-Das Verfahren ist in Bun noch als experimentell gekennzeichnet. Startet Haben damit nicht oder verhält sich anders als sonst, nimm die Einstellung heraus und [melde es](https://github.com/Speicherstadt/haben/issues).
+- **Compose:** in die `.env` eintragen, dann `docker compose up -d` (`restart` liest die `.env` nicht neu). Fehlt in einer älteren `compose.yml` unter `app` › `environment` die Zeile `HABEN_AOT: ${HABEN_AOT:-}`, ergänze sie.
+- **Quadlets:** in `haben.env` eintragen, dann `systemctl --user restart haben-app`.
+
+Zurück geht es genauso, ohne die Zeile in `.env` bzw. `haben.env`.
+
+Bun nennt das Verfahren selbst [experimentell](https://bun.com/docs/compiler/aot) und beschreibt [Unterschiede im Verhalten](https://bun.com/docs/compiler/compatibility). Startet Haben damit nicht oder verhält sich anders als sonst, nimm die Einstellung heraus und [melde es](https://github.com/Speicherstadt/haben/issues).
 
 ### Secrets als Dateien
 

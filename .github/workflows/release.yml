@@ -41,8 +41,8 @@ jobs:
       contents: read
       packages: read # der Image-Test der CI liest den Build-Cache, schreibt ihn aber nicht
 
-  # Vollprüfung (alle Seiten in barrierefreiheit.spec.ts, handy-webkit, Schnellsuche-Messung) vor jedem Release,
-  # auch wenn tested-on-main die reguläre CI auf main schon gesehen hat
+  # Vollprüfung (alle Seiten in barrierefreiheit.spec.ts, handy-webkit, e2e-aot, Schnellsuche-Messung) vor jedem
+  # Release, auch wenn tested-on-main die reguläre CI auf main schon gesehen hat
   checks-voll:
     uses: ./.github/workflows/ci-voll.yml
     permissions:
