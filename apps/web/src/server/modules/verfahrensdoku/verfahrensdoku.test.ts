@@ -181,6 +181,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*Verwendungszweck der Rechnung/);
     // Die Nummer zählt ohne Klick nur ganz und für sich stehend, nicht nur ihr Ziffernteil (matching-eindeutig.ts)
     expect(text).toMatch(/ohne Klick.*ganze Nummer.*ohne Buchstaben oder Ziffern direkt davor oder danach/);
+    // und nicht, wenn sie zu einer anderen Nummer gehört (nenntRechnungsnummer, matching-text.ts)
+    expect(text).toMatch(/ohne Klick.*zählt nicht, wenn sie dort zu etwas anderem gehört.*„AN-2026-001“/);
   });
 
   it("zählt zum gemeldeten Zeitraum der Zuordnung ohne Klick auch eine vermerkte Jahreserklärung", async () => {

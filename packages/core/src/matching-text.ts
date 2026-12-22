@@ -16,6 +16,11 @@ const NUMMERNGRENZEN = {
 /** Muster für die Nummer im kleingeschriebenen Text, gleich mit welchen Trennzeichen */
 const nummernmuster = (needle: string) => [...needle].join("[^a-z0-9]*");
 
+/** Muster für die Nummer (`needle` aus `compact`), wo sie nicht Teil einer anderen ist */
+function eigeneNummer(needle: string, { davor, danach }: { davor: string; danach: string }): string {
+  return `(?<!${davor})${nummernmuster(needle)}(?!${danach})`;
+}
+
 /**
  * Rechnungsnummer im Verwendungszweck, unabhängig von Leerzeichen und Trennzeichen.
  * Direkt davor und danach darf keine Ziffer stehen, sonst steckte 2026-100 in 2026-1000.
@@ -26,15 +31,43 @@ const nummernmuster = (needle: string) => [...needle].join("[^a-z0-9]*");
 export function purposeContainsNumber(purpose: string, number: string, boundary: keyof typeof NUMMERNGRENZEN = "digits"): boolean {
   const needle = compact(number);
   if (needle.length < 3) return false;
-  const { davor, danach } = NUMMERNGRENZEN[boundary];
-  const pattern = new RegExp(`(?<!${davor})${nummernmuster(needle)}(?!${danach})`);
-  return pattern.test(purpose.toLowerCase());
+  return new RegExp(eigeneNummer(needle, NUMMERNGRENZEN[boundary])).test(purpose.toLowerCase());
 }
 
 /** „Nr.“, „Nummer:“, „No.“ zwischen dem Wort und seiner Nummer */
 const NR = "[^a-z0-9·]{0,3}(?:(?:nr|nummer|number|no|id)[^a-z0-9·]{1,3})?";
 /** „Rechnung“, „Schlussrechnung Nr.“, „Rechnungsnummer #“, „Invoice No.“, „RE-“ direkt vor einer Nummer, aber nicht „Abrechnung“ */
 const ALS_RECHNUNG = `(?:(?<!ab|be)rechnung(?:snummer|snr|s-nr|en)?|\\b(?:invoice|inv|re|rg|rnr))${NR}`;
+
+/**
+ * Wörter und Kürzel direkt vor einer Nummer, die etwas anderes als eine Rechnung nennen: „Angebot“, „Auftrags-Nr.“,
+ * „Kd.-Nr.“, „AN-“. Unbekannte Wörter zählen nicht dazu; „Dauerauftrag“ nennt die Art der Zahlung, keinen Auftrag.
+ */
+const ALS_ANDERES = new RegExp(
+  `(?:angebot|bestell(?:ung)?|lieferschein|vertrag|(?<![a-zäöüß])(?:kostenvoranschlag|auftrag|auftragsbest(?:ä|ae)tigung|projekt|kunden?|kd|best|an|ab|ls|po|quote|offer|order|contract|customer))s?${NR}$`,
+);
+/** Buchstaben, die mit Binde- oder Unterstrich an der Nummer hängen: „WC-“. Ein Schrägstrich trennt eher zwei Angaben */
+const ANGEHAENGT = /[a-zäöüß][-–—_]$/;
+const RECHNUNG_ANGEHAENGT = new RegExp(`(?:${ALS_RECHNUNG}|(?<![a-zäöüß])(?:rechn?|nr|no)[-–—_])$`);
+/** So viele Zeichen vor der Nummer sieht sich `nenntRechnungsnummer` an, mehr als das längste Wort samt „Nummer“ */
+const BLICK_ZURUECK = 40;
+
+/**
+ * Ob der Text die Rechnungsnummer nennt, ohne dass sie dort zu etwas anderem gehört: AN-2026-001 ist das Angebot, nicht
+ * die Rechnung 2026-001, RE-2026-001 meint die Rechnung. Ein angehängtes Kürzel zählt immer, ein Wort davor nur bei einer
+ * Nummer ohne Buchstaben: „Auftrag RE-1001“ nennt trotzdem die Rechnung. Eine passende Stelle im Text reicht.
+ */
+export function nenntRechnungsnummer(purpose: string, number: string): boolean {
+  const text = purpose.toLowerCase();
+  const stellen = text.matchAll(new RegExp(eigeneNummer(compact(number), NUMMERNGRENZEN.alphanumeric), "g"));
+  const nurZiffern = !/[a-z]/i.test(number);
+  return [...stellen].some(({ index }) => {
+    const davor = text.slice(Math.max(0, index - BLICK_ZURUECK), index);
+    if (nurZiffern && ALS_ANDERES.test(davor)) return false;
+    return !ANGEHAENGT.test(davor) || RECHNUNG_ANGEHAENGT.test(davor);
+  });
+}
+
 const woertlich = (nummer: string) => nummer.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
