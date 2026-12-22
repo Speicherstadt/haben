@@ -389,9 +389,9 @@ Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-ode
 
 | Format | Anhang |
 | --- | --- |
-| ZUGFeRD | `<Belegart>-<Nummer>.pdf` mit eingebettetem XML |
-| XRechnung | `<Belegart>-<Nummer>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii.xml` bzw. `-ubl.xml` als E-Rechnung |
-| Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>.pdf` |
+| ZUGFeRD | `<Belegart>-<Nummer>-<Betrieb>.pdf` mit eingebettetem XML |
+| XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung |
+| Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
 
 Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
 

@@ -578,8 +578,8 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
         - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
     - Bestehende Namen werden nicht nur wegen der Sprache oder Schreibweise umbenannt.
 - **Dateinamen:** `<Art>-<Nummer oder Zeitraum>[-<Zusatz>][-<Betrieb>].<Endung>`, deutsch oder in der Sprache des Belegs, Wörter mit `-` verbunden: `Rechnung-RE-2026-1-Muster-GmbH.pdf`, `BWA-2026-03-Muster-GmbH.pdf` (#2535).
-    - Den Betrieb nennt, was das Haus verlässt: der Name aus den Firmendaten wie auf dem Beleg, mit Rechtsform und Umlauten, bei einem festgeschriebenen Beleg der dort gespeicherte. Verkaufsbelege benennt `companyFilename` (`packages/dokumente/src/dateiname.ts`); `fileSafe` ersetzt Leerraum und Zeichen, die in Dateinamen nicht gehen.
-    - Ohne Betrieb bleiben die Anhänge der E-Mails, die Dateien ans [Dokumentenarchiv](dokumentenarchiv.md), Anhänge an der Rechnung (ihr Name ist mit ihr versiegelt), Entwürfe, Lohn und EÜR sowie interne Dateien wie das Jahresarchiv.
+    - Den Betrieb nennt, was das Haus verlässt: der Name aus den Firmendaten wie auf dem Beleg, mit Rechtsform und Umlauten, bei einem festgeschriebenen Beleg der dort gespeicherte. Verkaufsbelege benennt `companyFilename` (`packages/dokumente/src/dateiname.ts`); `fileSafe` ersetzt Leerraum und Zeichen, die in Dateinamen nicht gehen. Über 200 Byte kürzt `companyFilename` den Betrieb.
+    - Ohne Betrieb bleiben Lieferschein und Stundennachweis als Anhang einer Rechnung (ihr Name ist mit ihr versiegelt), Entwürfe, Lohn und EÜR sowie interne Dateien wie das Jahresarchiv.
     - Gibt ein Format den Namen vor, gilt dieser: `EXTF_…` (DATEV), `UStVA_…` (Mein ELSTER).
 
 ### Oberfläche und Belegvorlagen

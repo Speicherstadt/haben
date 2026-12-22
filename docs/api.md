@@ -357,7 +357,7 @@ Rechnet ein eigener Dienst im Voraus ab, etwa eine Abo-Plattform, soll die Rechn
 curl -sf -o rechnung.pdf "$HABEN/rechnungen/5f3e…/pdf" -H "Authorization: Bearer $TOKEN"
 ```
 
-- **Antwort:** `200` mit `Content-Type: application/pdf`, als Download unter dem Namen wie in Haben: in der Sprache der Rechnung und mit dem Betrieb, der auf dem Beleg steht, etwa `Rechnung-<Nummer>-<Betrieb>.pdf` oder `Invoice-<Nummer>-<Betrieb>.pdf`, bei Angeboten `Angebot-<Nummer>-<Betrieb>.pdf`.
+- **Antwort:** `200` mit `Content-Type: application/pdf`, als Download unter dem Namen wie im Anhang der E-Mail: in der Sprache der Rechnung und mit dem Betrieb, der auf dem Beleg steht, etwa `Rechnung-<Nummer>-<Betrieb>.pdf` oder `Invoice-<Nummer>-<Betrieb>.pdf`, bei Angeboten `Angebot-<Nummer>-<Betrieb>.pdf`.
 - **Entwurf:** `409`; das PDF entsteht erst beim Festschreiben. Die Vorschau eines Entwurfs gibt es nur in Haben.
 
 ## Anhänge an Rechnungsentwürfen
