@@ -195,6 +195,39 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
     expect(ohneEuro.amounts).toEqual([{ taxRate: 0, net: 0, tax: 0, category: "sonstiges", description: "" }]);
   });
 
+  describe("Steuersatz, den ein Dauerbeleg nicht kennt (#2805)", () => {
+    const doc = { supplierName: "Nordlicht", supplierUstId: "", supplierContactId: null, payment: "bank" as const, currency: "EUR", net: 12000, tax: 2400 };
+    const LEER = [{ taxRate: 0, net: 0, tax: 0, category: "", description: "" }];
+    const amounts = (extraction: Record<string, unknown> | null, beleg = doc) => vorlageAusBeleg.vorlageWerteAusBeleg(beleg, extraction, "2026-12-16").amounts;
+    const zeile = (steuersatz: string, netto: string, steuer: string) => ({ steuersatz, netto, steuer, vorzeichen: "plus" });
+
+    it.each([
+      ["20", "24.00"],
+      ["7.8", "9.36"],
+      ["", "24.00"],
+      ["27", "32.40"],
+    ])("lässt die Beträge bei „%s“ leer, statt 19 oder 0 % zu setzen", (satz, steuer) => {
+      expect(amounts({ betraege: [zeile(satz, "120.00", steuer)] })).toEqual(LEER);
+    });
+
+    it("lässt sie auch leer, wenn daneben 19 % stehen: Sonst fehlte ein Teil des Betrags", () => {
+      expect(amounts({ betraege: [zeile("19", "100.00", "19.00"), zeile("20", "20.00", "4.00")] }, { ...doc, tax: 2300 })).toEqual(LEER);
+    });
+
+    it("ohne Beträge in der Auslesung und in Fremdwährung zählt der Satz nur, wenn er zu Netto und Steuer passt", () => {
+      expect(amounts(null)).toEqual(LEER);
+      expect(amounts({ betraege: [zeile("8.1", "120.00", "9.72")] }, { ...doc, currency: "CHF", net: 12800, tax: 1037 })).toEqual(LEER);
+      expect(amounts(null, { ...doc, tax: 840 })).toEqual([{ taxRate: 700, net: 12000, tax: 840, category: "", description: "" }]);
+      // Bei kleinen Beträgen liegt das Verhältnis durch die Rundung daneben: 0,30 € zu 19 % sind 0,06 € Steuer
+      expect(amounts(null, { ...doc, net: 30, tax: 6 })).toEqual([{ taxRate: 1900, net: 30, tax: 6, category: "", description: "" }]);
+    });
+
+    it("liest „19 %“ und „19,0“ weiter als 19 %", () => {
+      for (const satz of ["19 %", "19,0", "19.00"])
+        expect(amounts({ betraege: [zeile(satz, "10.00", "1.90")] })[0]).toMatchObject({ taxRate: 1900, net: 1000 });
+    });
+  });
+
   it("gibt bei ungültiger oder unbekannter id null zurück", async () => {
     expect(await vorlageAusBeleg.vorlageAusBeleg("keine-uuid", "2026-12-16")).toBeNull();
     expect(await vorlageAusBeleg.vorlageAusBeleg("123456", "2026-12-16")).toBeNull();
