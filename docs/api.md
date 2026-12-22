@@ -568,7 +568,7 @@ Ein Dokumentenarchiv, ein Scanner mit eigenem Skript oder ein Werkzeug, das Rech
 - **Auslesen:** Eine E-Rechnung liest Haben sofort, die Antwort enthält dann schon Lieferant, Nummer, Datum und Beträge. Andere PDFs und Fotos liest die [KI-Auslesung](belege.md#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist, der Reihe nach ([Warteschlange](belege.md#warteschlange-und-grenzen)); bis dahin steht `extractionStatus` auf `wartet` und dann auf `laeuft`.
 - **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), eine [Vorlagegrundlage](belege.md#anhänge-die-kein-beleg-sind) (abgelegt oder in Vorlage) ist nicht buchbar. Kategorie, Zahlungsweg und Buchen folgen in Haben oder mit eigenen Rechten [über die API](api-buchen.md).
 - **Anzeigename:** Kennt die Quelle einen besseren Namen als den der hochgeladenen Datei, gibt sie ihn im Feld `dateiname` mit.
-- **Vorbelegen** lassen sich beim Hochladen eine Notiz (`note`) und die [Kostenstelle](#kostenstelle-beim-hochladen). Lieferant, Nummer, Datum und Beträge nimmt `POST /belege` bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe. Danach ändert sie [`PATCH /belege/{id}`](api-buchen.md).
+- **Vorbelegen** lassen sich beim Hochladen eine Notiz (`note`) und die [Kostenstelle](#kostenstelle-beim-hochladen). Lieferant, Nummer, Datum und Beträge nimmt `POST /belege` bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe. Danach ändert sie [`PATCH /belege/{id}`](api-buchen.md), nach einem Upload mit Kostenstelle [nicht alle](#kostenstelle-beim-hochladen).
 
 Hochladen, mit einer Referenz auf das Dokument im Archiv:
 
@@ -640,11 +640,11 @@ Die Einzelansicht nennt dazu die Beträge je Steuersatz (`amounts`) und die Kont
 curl -s -X POST "$HABEN/belege" -H "Authorization: Bearer $TOKEN" -F datei=@tankquittung.pdf -F kost1=KFZ_A
 ```
 
-- **Gilt für den ganzen Beleg:** Sobald E-Rechnung oder KI-Auslesung die Positionen liefern, trägt jede betriebliche die Kostenstelle, ein Privatanteil und ein Bescheid über Einfuhrumsatzsteuer nicht. Bis dahin steht sie an einer leeren Position, die du ohne KI-Auslesung in Haben ausfüllst. Der Beleg bleibt „Zu prüfen“, und in Haben kannst du sie je Position ändern.
+- **Gilt für den ganzen Beleg:** Sobald E-Rechnung oder KI-Auslesung die Positionen liefern, trägt jede betriebliche die Kostenstelle, ein Privatanteil und ein Bescheid über Einfuhrumsatzsteuer nicht. Bis dahin steht sie an einer leeren Position. Ohne KI-Auslesung füllst du diese in Haben aus; eine neue Position dort übernimmt die Kostenstelle. Der Beleg bleibt „Zu prüfen“, und in Haben kannst du sie je Position ändern.
 - **Unbekannt oder archiviert:** `422` mit dem Feld in `issues`, es wird nichts angelegt.
 - **Beleg schon vorhanden:** Er bleibt unverändert, auch seine Kostenstelle; geprüft wird die mitgeschickte dann nicht.
 - **Lesen:** `GET /belege/{id}` nennt die Kennungen je Position in `lines[].costCenters` (`kost1`, `kost2`, sonst `null`).
-- **Ändern:** `PATCH /belege/{id}` ersetzt `lines` nicht, solange eine Position eine Kostenstelle hat ([Belege ändern](api-buchen.md)). Die übrigen Felder ändert es wie sonst.
+- **Ändern:** Solange eine Position eine Kostenstelle hat, ersetzt `PATCH /belege/{id}` `lines` nicht; Kategorie und Netto änderst du dann in Haben ([Belege ändern](api-buchen.md)).
 
 ### Paperless-ngx
 
