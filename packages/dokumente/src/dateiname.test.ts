@@ -45,8 +45,14 @@ describe("Dateiname mit dem Betrieb (#2535)", () => {
   it.each([
     ["Muster GmbH", "Angebot-AN-1-Muster-GmbH.pdf"],
     ["  Muster GmbH \n", "Angebot-AN-1-Muster-GmbH.pdf"],
-    ["Käthe Groß e.K.", "Angebot-AN-1-Käthe-Groß-e.K..pdf"],
-    ['A/B: "Bau" <Nord>', "Angebot-AN-1-A-B-Bau-Nord-.pdf"],
+    ["Käthe Groß e.K.", "Angebot-AN-1-Käthe-Groß-e.K.pdf"],
+    ['A/B: "Bau" <Nord>', "Angebot-AN-1-A-B-Bau-Nord.pdf"],
+    // Freistehende Trenner werden ein „-“; „&“ und ein Punkt am Anfang gehören zum Namen
+    ["Mustermann IT · Max Mustermann", "Angebot-AN-1-Mustermann-IT-Max-Mustermann.pdf"],
+    ["Müller - Söhne – Bau", "Angebot-AN-1-Müller-Söhne-Bau.pdf"],
+    ["Bau & Co. KG", "Angebot-AN-1-Bau-&-Co.-KG.pdf"],
+    [".punkt GmbH", "Angebot-AN-1-.punkt-GmbH.pdf"],
+    ["/// ...", "Angebot-AN-1.pdf"],
     // Ohne Namen bleibt der Dateiname ohne Betrieb, ohne „-“ am Ende
     ["", "Angebot-AN-1.pdf"],
     ["   ", "Angebot-AN-1.pdf"],

@@ -33,7 +33,9 @@ test.afterAll(async () => {
 const go = (path: string) => gehe(page, path);
 
 /** Die Firma „Mustermann IT · Max Mustermann“ am Ende der Dateinamen (#2535) */
-const BETRIEB = "Mustermann-IT-·-Max-Mustermann";
+const BETRIEB = "Mustermann-IT-Max-Mustermann";
+/** Anhänge des neuesten Versands im Mail-Protokoll, wenn es mehrere sind: je Name ein Eintrag */
+const anhaengeImProtokoll = () => page.getByRole("region", { name: "Per E-Mail" }).getByRole("list", { name: "Anhänge:" }).first().getByRole("listitem");
 
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
@@ -228,7 +230,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Rechnung-${number}-${BETRIEB}.pdf, stundenzettel.pdf`);
+  await expect(anhaengeImProtokoll()).toHaveText([`Rechnung-${number}-${BETRIEB}.pdf`, "stundenzettel.pdf"]);
 
   // Abgewählt geht nur die Rechnung mit
   // Kein Versand ging durch, der Knopf heißt also weiter „Rechnung senden“
@@ -240,7 +242,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(zweites.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(new RegExp(`Anhang: Rechnung-${number}-${BETRIEB}\\.pdf(?!, )`));
+  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Rechnung-${number}-${BETRIEB}.pdf`);
 
   // Nachreichen direkt in der Karte „Anhänge“: dauerhaft gespeichert, kein Entfernen-Knopf
   await anhaenge.locator('input[type="file"]').setInputFiles([{ name: "nachtrag.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Nachtrag") }]);
@@ -267,9 +269,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(drittes.getByRole("button", { name: /vor dem Senden entfernen/ })).toHaveCount(0);
   await expect(anhaenge.getByRole("link", { name: "abnahme-neu.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(
-    `Anhang: Rechnung-${number}-${BETRIEB}.pdf, stundenzettel.pdf, nachtrag.pdf, abnahme-neu.pdf`,
-  );
+  await expect(anhaengeImProtokoll()).toHaveText([`Rechnung-${number}-${BETRIEB}.pdf`, "stundenzettel.pdf", "nachtrag.pdf", "abnahme-neu.pdf"]);
 });
 
 test("Anhänge in die E-Rechnung: im Entwurf einschalten, beim Festschreiben stehen sie im XML (#1279)", async () => {
@@ -353,7 +353,7 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Angebot-${number}-${BETRIEB}.pdf, AGB.pdf`);
+  await expect(anhaengeImProtokoll()).toHaveText([`Angebot-${number}-${BETRIEB}.pdf`, "AGB.pdf"]);
 
   // Kopieren legt einen Entwurf mit denselben Anhängen an, die sich dort wieder ändern lassen
   const original = page.url();
