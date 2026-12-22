@@ -52,8 +52,11 @@ const camtLesen =
   (message, response) => {
     camtTageKuerzen(message);
     const berichte = camtBerichte(camtNachrichten(message));
-    // Kann schon Haben eine Nachricht nicht lesen, nennt lib-fints den Grund
-    if (!berichte) return lesen(message, response);
+    if (!berichte) {
+      // Den Grund nennt lib-fints; liest es die Antwort trotzdem, wären Saldo und Status ungeprüft
+      lesen(message, response);
+      throw new Error("CAMT ist kein lesbarer Kontobericht");
+    }
     const mangel = camtMangel(berichte);
     if (mangel) throw new Error(mangel);
     platzhalterSetzen(message, berichte);

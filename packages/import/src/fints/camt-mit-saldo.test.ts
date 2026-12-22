@@ -49,11 +49,38 @@ describe("CAMT mit Saldo", () => {
     expect(gelesen.transactions).toMatchObject([{ amount: 10000, bookingDate: "2026-10-05" }]);
   });
 
+  describe("mehrere Berichte an einem Tag", () => {
+    const endsaldo = async (salden: string[], aendern: (xml: string) => string = (xml) => xml) =>
+      (await auszug(aendern(mitSalden(...salden)), mitSalden(bal("CLBD", "200.00")))).closingBalance;
+
+    it("nimmt den Endsaldo aus dem letzten Teil, wenn der erste nur den Anfangssaldo nennt", async () => {
+      expect(await endsaldo([bal("OPBD", "0.00")])).toBe(20000);
+    });
+
+    it("nimmt keinen Endsaldo, wenn ein Bericht mit Umsätzen dieses Tages nur einen verfügbaren Saldo nennt", async () => {
+      expect(await endsaldo([bal("CLAV", "1.00")])).toBeUndefined();
+      // Auch wenn der Tag nur aus der Wertstellung folgt
+      expect(await endsaldo([bal("CLAV", "1.00")], (xml) => ohneTag(xml, UMSATZ.tag, "BookgDt"))).toBeUndefined();
+    });
+  });
+
   it.each(["PDNG", "INFO", "FUTR"])("übernimmt einen Umsatz mit dem Status %s nicht", async (sts) => {
     const gelesen = await auszug(MIT_SALDO.replace("<Cd>BOOK</Cd>", `<Cd>${sts}</Cd>`));
     expect(gelesen.transactions).toMatchObject([{ amount: -4999 }]);
     // Der gebuchte Saldo gilt weiter, der Anfangssaldo folgt aus den gebuchten Umsätzen
     expect(gelesen).toMatchObject({ openingBalance: 10000, closingBalance: 5001 });
+  });
+
+  it("überspringt einen Umsatz mit unbekanntem Status mit Hinweis", async () => {
+    const gelesen = await auszug(MIT_SALDO.replace("<Cd>BOOK</Cd>", "<Prtry>PDNG</Prtry>"));
+    expect(gelesen.transactions).toMatchObject([{ amount: -4999 }]);
+    expect(gelesen.warnings).toEqual(["Umsatz R1 mit unbekanntem Status übersprungen."]);
+  });
+
+  it("berichtigt eine Nachricht auch neben einer mit leerem Bericht", async () => {
+    const leer = camtBericht(IBAN).replace(/<Rpt>.*<\/Rpt>/, "<Rpt/>");
+    const vorgemerkt = mitSalden(bal("CLBD", "100.00"), bal("CLAV", "5100.00")).replace("<Cd>BOOK</Cd>", "<Cd>PDNG</Cd>");
+    expect(await auszug(leer, vorgemerkt)).toMatchObject({ closingBalance: 10000, transactions: [] });
   });
 
   it("nimmt ohne Buchungstag die Wertstellung", async () => {

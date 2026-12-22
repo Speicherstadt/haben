@@ -199,7 +199,8 @@ describe("fintsStatement", () => {
       fintsStatement({
         iban: "DE02120300000000202051",
         statements: [
-          { ...statement([tx({ amount: 100 })]), format },
+          // Ohne Endsaldo; den Anfangssaldo (:60F:) nennt nur MT940
+          { ...statement([tx({ amount: 100 })]), format, ...(format === "CAMT" ? { openingBalance: undefined } : {}) },
           { ...statement([tx({ amount: 50 })], { date: new Date(2026, 9, 5), value: 600 }), format },
         ],
         dateFrom: "2026-10-01",

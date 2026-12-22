@@ -90,6 +90,13 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS mit CAMT und Saldo (Po
     expect(await kontostand()).toBe(1501);
   });
 
+  it("macht einen Abruf nicht unvollständig, wenn nur der Kontostand nicht passt", async () => {
+    const alterSaldo = (xml: string) => xml.replace(/<Dt>2026-10-26<\/Dt>(?=<\/Dt><\/Bal>)/g, "<Dt>2026-10-01</Dt>");
+    expect(await abrufen("2026-10-26", [TELEFON, PORTO, STROM], alterSaldo)).toMatchObject({ ok: true, neu: 0, hinweise: [] });
+    const [letzter] = await sql`select warnings from bank_imports order by created_at desc limit 1`;
+    expect(letzter!.warnings).toEqual([expect.stringContaining("Der Kontostand vom 2026-10-01 passt nicht")]);
+  });
+
   it("legt einen vorgemerkten Umsatz erst an, wenn er gebucht ist, mit Tag und Text der Buchung", async () => {
     const bisher = [TELEFON, PORTO, STROM];
     const vorgemerkt = { ...STROM, tag: "2026-10-27", betrag: "-1,00", zweck: "Vormerkung", ref: "A5" };

@@ -109,9 +109,17 @@ export function mapFintsTransaction(t: Umsatz, currency: string, index: number, 
   };
 }
 
-/** Tage mit Umsätzen aus CAMT ohne Saldo: Ob ein Saldo dieses Tages aus einem anderen Bericht sie enthält, sagt die Bank nicht */
+/**
+ * Tage mit Umsätzen aus CAMT ohne Saldo: Ob ein Saldo dieses Tages aus einem anderen Bericht sie enthält, sagt die Bank nicht. Nennt
+ * ein Bericht nur den Anfangssaldo, folgt der Endsaldo in einem weiteren: Bei einem geteilten Auszug steht CLBD im letzten Teil
+ * (DK, Anlage 3 V26.11, Kap. 7.1.5, für camt.053).
+ */
 const tageOhneSaldo = (statements: FintsAuszug[]) =>
-  new Set(statements.filter((s) => s.format === "CAMT" && !s.closingBalance).flatMap((s) => s.transactions.map((t) => fintsDay(t.entryDate ?? t.valueDate))));
+  new Set(
+    statements
+      .filter((s) => s.format === "CAMT" && !s.openingBalance && !s.closingBalance)
+      .flatMap((s) => s.transactions.map((t) => fintsBookingDay(t.entryDate, t.valueDate, { format: s.format }))),
+  );
 
 /**
  * Gebuchter Kontostand aus den Auszügen: der Endsaldo mit dem spätesten Stichtag, der zum Abruf passt (fits); passt
@@ -151,9 +159,10 @@ export function fintsStatement(input: {
   input.statements
     .flatMap((s) => (s.transactions ?? []).map((t) => ({ t, quelle: { format: s.format, zeitraum: auszugZeitraum(s) } })))
     .forEach(({ t, quelle }, i) => {
-      const tx = mapFintsTransaction(t, currency, i, quelle);
+      const tx = t.statusUnbekannt ? null : mapFintsTransaction(t, currency, i, quelle);
+      const grund = t.statusUnbekannt ? "mit unbekanntem Status" : "ohne gültiges Datum oder Betrag";
       if (tx) mapped.push(tx);
-      else warnings.push(`Umsatz ${reference(t.bankReference) ?? i + 1} ohne gültiges Datum oder Betrag übersprungen.`);
+      else warnings.push(`Umsatz ${reference(t.bankReference) ?? i + 1} ${grund} übersprungen.`);
     });
   const transactions = mapped
     .map((t, order) => ({ t, order }))
