@@ -6,7 +6,7 @@ import { StatementParseError } from "./errors.ts";
 import { normalizeIban, normalizeText, parseDate, parseDotAmount, requireDate } from "./text.ts";
 import type { ParsedStatement } from "./types.ts";
 
-// Knoten nach dem Einlesen ohne Namensraum-Präfixe; Attribute mit "@_"
+// Knoten nach dem Einlesen ohne Namensraum-Präfixe; von den Attributen nur Ccy, als "@_Ccy"
 type Node = Record<string, unknown>;
 
 function list(value: unknown): unknown[] {
@@ -32,9 +32,10 @@ function child(node: unknown, ...path: string[]): unknown {
   return current;
 }
 
+/** Text am Ende des Pfads; ein leeres Element gilt wie ein fehlendes */
 function text(node: unknown, ...path: string[]): string | undefined {
   const value = child(node, ...path);
-  if (typeof value === "string") return value.trim();
+  if (typeof value === "string") return value.trim() || undefined;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value !== null && typeof value === "object" && "#text" in value) {
     return String((value as Node)["#text"]).trim();
@@ -118,7 +119,9 @@ function parseXml(xml: string): Node {
     throw new StatementParseError(`Die XML-Datei ist fehlerhaft (Zeile ${valid.err.line}): ${valid.err.msg}`);
   }
   const parser = new XMLParser({
-    ignoreAttributes: false,
+    // Nur die Währung am Betrag liest attr(); den Pfad der Knoten als Text (jPath) braucht hier niemand
+    ignoreAttributes: (name) => name !== "Ccy",
+    jPath: false,
     attributeNamePrefix: "@_",
     removeNSPrefix: true,
     parseTagValue: false,
@@ -136,7 +139,7 @@ export function isCamt053(xml: string): boolean {
 
 /** Gebuchter Eintrag (Ntry), dessen Angaben jede Transaktion daraus übernimmt */
 interface Eintrag {
-  entry: unknown;
+  type: string | undefined;
   bookingDate: string;
   valueDate: string | undefined;
   entryCurrency: string;
@@ -146,7 +149,7 @@ interface Eintrag {
 
 /** Transaktion aus einem Eintrag bzw. einem Posten (TxDtls) darin */
 function transaktion(d: unknown, amount: Cents, purposeFallback: string, inBatch: boolean, eintrag: Eintrag): Tx {
-  const { entry, bookingDate, valueDate, entryCurrency, additional, entryRef } = eintrag;
+  const { type, bookingDate, valueDate, entryCurrency, additional, entryRef } = eintrag;
   const endToEnd = optionalReference(text(d, "Refs", "EndToEndId"));
   const credit = amount >= 0;
   const party = child(d, "RltdPties", credit ? "Dbtr" : "Cdtr");
@@ -164,7 +167,7 @@ function transaktion(d: unknown, amount: Cents, purposeFallback: string, inBatch
     counterpartyName: ausFreitext?.name ?? normalizeText(partyName(party) ?? partyName(ultimate)),
     counterpartyIban: ausFreitext ? ausFreitext.iban : normalizeIban(text(account, "Id", "IBAN")),
     purpose: purpose !== "" ? purpose : purposeFallback,
-    type: transactionType(d) ?? transactionType(entry) ?? optional(additional) ?? familyCode(entry),
+    type: transactionType(d) ?? type,
     // In Sammelbuchungen teilen sich alle Posten die Referenz des Eintrags
     bankReference: optionalReference(text(d, "Refs", "AcctSvcrRef")) ?? (inBatch ? (endToEnd ?? entryRef) : (entryRef ?? endToEnd)),
     endToEndId: endToEnd,
@@ -182,7 +185,7 @@ function umsaetzeAus(entry: unknown, where: string, currency: string): { txs: Tx
   const entryAmount = signedAmount(child(entry, "Amt"), indicator, where);
   const additional = normalizeText(text(entry, "AddtlNtryInf"));
   const eintrag: Eintrag = {
-    entry,
+    type: transactionType(entry) ?? optional(additional) ?? familyCode(entry),
     bookingDate: requireDate(dateOf(child(entry, "BookgDt")), where),
     valueDate: parseDate(dateOf(child(entry, "ValDt")) ?? "") ?? undefined,
     entryCurrency: attr(entry, "Ccy", "Amt") ?? currency,
@@ -193,8 +196,10 @@ function umsaetzeAus(entry: unknown, where: string, currency: string): { txs: Tx
   const details = all(entry, "NtryDtls").flatMap((n) => all(n, "TxDtls"));
 
   const ownAmount = (d: unknown): unknown => child(d, "Amt") ?? child(d, "AmtDtls", "TxAmt", "Amt");
+  // Nur eine fehlende Richtung kommt vom Umsatz; eine leere ist ungültig wie jede unbekannte
+  const ownIndicator = (d: unknown) => (child(d, "CdtDbtInd") === undefined ? indicator : text(d, "CdtDbtInd"));
   if (details.length > 1 && details.every((d) => ownAmount(d) !== undefined)) {
-    const txs = details.map((d) => transaktion(d, signedAmount(ownAmount(d), text(d, "CdtDbtInd") ?? indicator, where), additional, true, eintrag));
+    const txs = details.map((d) => transaktion(d, signedAmount(ownAmount(d), ownIndicator(d), where), additional, true, eintrag));
     const stimmt = txs.reduce((sum, tx) => sum + tx.amount, 0) === entryAmount;
     return { txs, warnings: stimmt ? [] : [`Sammelbuchung: Einzelbeträge ergeben nicht den Gesamtbetrag (${where}).`] };
   }

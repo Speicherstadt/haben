@@ -106,11 +106,15 @@ export function fintsBankMeldung(answers: BankAnswer[]): string {
   return meldung || "Die Bank hat den Auftrag abgelehnt.";
 }
 
-/** Challenge ohne HTML: FinTS erlaubt in der Challenge einige Tags (br, p, b, ul, li) */
+/**
+ * Challenge ohne HTML: FinTS erlaubt in der Challenge einige Tags (br, p, b, ul, li). Ein Tag beginnt mit einem Buchstaben und
+ * endet vor dem nächsten <: Ein einzelnes < bleibt stehen, und die Laufzeit wächst nur mit der Länge. Das Ergebnis ist
+ * schlichter Text, kein sicheres HTML.
+ */
 export function fintsChallengeText(challenge: string | undefined): string {
   return (challenge ?? "")
     .replace(/<br\s*\/?>|<\/p>|<\/li>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
+    .replace(/<\/?[a-z][^<>]*>/gi, "")
     .split("\n")
     .map((zeile) => zeile.replace(/\s+/g, " ").trim())
     .filter(Boolean)
