@@ -388,3 +388,18 @@ test("Schmal: Köpfe über ihren Spalten, Suche bleibt mit Zeitraum bedienbar, l
   expect(menue.top).toBeGreaterThanOrEqual(0);
   expect(menue.bottom).toBeLessThanOrEqual(240);
 });
+
+test("Ohne Direktlink und ohne Treffer verschwinden die Details des zugeordneten Umsatzes", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const gebucht = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  const id = (await gebucht.getAttribute("id"))!.slice("tx-".length);
+  await gehe(page, `/bank?filter=offen&suche=Nordwerk&umsatz=${id}`);
+  const details = page.getByRole("region", { name: "Umsatzdetails" });
+  await expect(details.getByRole("heading", { name: "Nordwerk Software GmbH" })).toBeVisible();
+  await expect(page.locator(".tx-row")).toHaveCount(0);
+  // Dieselbe Auswahl entfernt nur den Direktlink. Die Liste enthält weiterhin keinen offenen Umsatz.
+  await filtern(page, /^Offen · /);
+  await expect(page).not.toHaveURL(/umsatz=/);
+  await expect(page.getByText("Umsatz auswählen.", { exact: true })).toBeVisible();
+  await expect(details).toHaveCount(0);
+});
