@@ -118,6 +118,14 @@ describe.each(KONTENRAHMEN)("Kennzahlen mit der Umbuchung im Abschluss (%s)", (k
     });
   }
 
+  it.each(["soll", "ist"] as const)("%s: Vorsteuer auf Forderungen der Vorjahre umgebucht: keine Kennzahl, keine Meldung der Verprobung", (versteuerung) => {
+    for (const konto of FORDERUNGEN_VORJAHRE[kr]) {
+      const buchung = satz(konto, a.vorsteuer[1900], 500);
+      expect(ohneNull(kennzahlenAusJournal(kr, versteuerung, [buchung])), konto).toEqual({});
+      expect(verprobeBuchung(kr, versteuerung, buchung), konto).toEqual([]);
+    }
+  });
+
   it("Buchung mit Bemessungsgrundlage auf der Umsatzsteuer zählt wie bisher", () => {
     const buchung = [zeile(a.bank, 11_900, 0), { ...zeile(a.ust[1900], 0, 1_900), basis: 10_000 }, { ...zeile(a.erloese[1900], 0, 10_000), basis: 10_000 }];
     expect(ohneNull(kennzahlenAusJournal(kr, "soll", [buchung]))).toEqual({ kz81: 10_000, tax81: 1_900 });
@@ -226,7 +234,7 @@ describe.each(KONTENRAHMEN)("Umbuchung weiterer Steuerkonten auf das laufende Ja
  * (Review #2786, Befund des Maintainers): Umsatzsteuer ohne Satz, aus EU-Lieferungen, aus Erwerb ohne Vorsteuerabzug,
  * Nachsteuer (Kz 65), unrichtig ausgewiesene Steuer (Kz 69), Neufahrzeuge, Dreiecksgeschäft, OSS, im anderen EU-Land
  * steuerpflichtig, Umsatzsteuerlager, nicht fällig; Vorsteuer aus Dreiecksgeschäft, Neufahrzeugen, Umsatzsteuerlager,
- * § 15a und aufzuteilende Vorsteuer. SKR03 Art.-Nr. 11174 S. 9–12, SKR04 Art.-Nr. 11175 S. 5 und 13–14.
+ * § 15a und aufzuteilende Vorsteuer. SKR03 Art.-Nr. 11174 S. 8–11, SKR04 Art.-Nr. 11175 S. 4–5 und 13–14.
  */
 const DATEV_STEUER = {
   SKR03: {

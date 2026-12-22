@@ -342,7 +342,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
     }, 30_000);
   /**
    * Steuerkonten im DATEV-Kontenrahmen 2026, die Haben selbst nicht bebucht (Review #2786): SKR03 1770 „Umsatzsteuer“ und
-   * 1782 „Nachsteuer, UStVA Kz. 65“, SKR04 3800 und 3832 (Art.-Nr. 11174 S. 12, Art.-Nr. 11175 S. 13–14)
+   * 1782 „Nachsteuer, UStVA Kz. 65“, SKR04 3800 und 3832 (Art.-Nr. 11174 S. 11, Art.-Nr. 11175 S. 13–14)
    */
   const DATEV_STEUER = { SKR03: { ust: "1770", nachsteuer: "1782" }, SKR04: { ust: "3800", nachsteuer: "3832" } } as const;
 
