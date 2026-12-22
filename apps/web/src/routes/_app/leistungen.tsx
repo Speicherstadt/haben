@@ -10,7 +10,8 @@ import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Abrechnen } from "../../components/ServiceBillingOverview.tsx";
 import { AlleWaehlen, LeistungsFilter, LeistungsKopf, LeistungsSumme, LeistungsZeile, useAbrechnenAuswahl } from "../../components/ServiceEntryList.tsx";
 import { ServiceEntryForm, type ServiceEntryRow } from "../../components/ServiceEntryForm.tsx";
-import { errorMessage, formatDate } from "../../lib/format.ts";
+import { serviceEntryDay } from "../../lib/zeiteintrag.ts";
+import { errorMessage } from "../../lib/format.ts";
 import { useHeute } from "../../lib/heute.ts";
 import type { Notice } from "../../lib/use-action.ts";
 import { useBereichAktiv } from "../../lib/use-bereich.ts";
@@ -267,7 +268,7 @@ function EintragLoeschen({
       facts={
         entry
           ? [
-              { label: "Tag", value: formatDate(entry.workedOn) },
+              { label: "Tag", value: serviceEntryDay(entry) },
               { label: "Kunde", value: names.get(entry.contactId) ?? "Kunde" },
               { label: "Dauer", value: `${formatDuration(entry.minutes)} Std.`, strong: true },
             ]

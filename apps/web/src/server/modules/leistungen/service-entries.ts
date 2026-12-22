@@ -1,4 +1,4 @@
-import { inCents } from "@haben/core";
+import { inCents, TIME_ORDER_MESSAGE } from "@haben/core";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -21,6 +21,8 @@ export const isRealDate = (v: string) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && d.getUTCFullYear() >= 1900;
 };
 
+const clockMinute = z.number().int("Uhrzeit in ganzen Minuten").min(0, "Uhrzeit ungültig").max(1439, "Uhrzeit spätestens 23:59").nullable().optional();
+
 export const serviceEntrySchema = z.object({
   contactId: z.string().uuid("Kunde fehlt"),
   workedOn: z
@@ -31,7 +33,11 @@ export const serviceEntrySchema = z.object({
     .number()
     .int("Dauer in ganzen Minuten")
     .min(1, "Dauer fehlt")
-    .max(24 * 60, "Dauer höchstens 24 Stunden"),
+    .max(24 * 60, "Dauer höchstens 24 Stunden")
+    .optional(),
+  /** Von und Bis in Minuten seit Mitternacht; dann ergibt sich die Dauer. null = ohne Uhrzeit, fehlt = siehe timeValues */
+  startMinute: clockMinute,
+  endMinute: clockMinute,
   description: z.string().trim().max(2000).default(""),
   /** Stundensatz in Cent; fehlt = der Satz des Kunden (beim Anlegen) bzw. unverändert (beim Ändern) */
   hourlyRateCents: inCents(z.number().int("Stundensatz in ganzen Cent").min(0, "Stundensatz nicht negativ").max(100_000_00, "Stundensatz zu hoch")).optional(),
@@ -51,6 +57,44 @@ export const serviceEntrySchema = z.object({
 
 export type ServiceEntryInput = z.input<typeof serviceEntrySchema>;
 
+interface TimeInput {
+  minutes?: number | undefined;
+  startMinute?: number | null | undefined;
+  endMinute?: number | null | undefined;
+}
+
+/** Was an Dauer und Uhrzeiten nicht zusammenpasst, mit dem Feld dazu; null, wenn alles passt. Auch für die REST-API */
+export function timeProblem({ minutes, startMinute, endMinute }: TimeInput): { field: "minutes" | "start" | "end"; message: string } | null {
+  if (typeof startMinute !== typeof endMinute || (startMinute === null) !== (endMinute === null)) {
+    return { field: startMinute == null ? "start" : "end", message: "Von und Bis gehören zusammen" };
+  }
+  if (startMinute == null || endMinute == null) return minutes === undefined ? { field: "minutes", message: "Dauer fehlt" } : null;
+  if (endMinute <= startMinute) return { field: "end", message: TIME_ORDER_MESSAGE };
+  if (minutes !== undefined && minutes !== endMinute - startMinute) return { field: "minutes", message: "Die Dauer passt nicht zu Von und Bis" };
+  return null;
+}
+
+/** Eingabe des Moduls: wie das Schema, Dauer und Uhrzeiten geprüft, die Dauer ausgerechnet */
+function withDuration<T extends z.output<typeof serviceEntrySchema>>(data: T): T & { minutes: number } {
+  const problem = timeProblem(data);
+  if (problem) throw new ServiceEntryError(problem.message);
+  const { startMinute, endMinute } = data;
+  return { ...data, minutes: startMinute != null && endMinute != null ? endMinute - startMinute : data.minutes! };
+}
+
+/**
+ * Uhrzeiten beim Ändern eines vorhandenen Eintrags: Ein Aufruf ohne sie (ein Zeiterfassungsprogramm oder Umzug, der nur
+ * die Dauer kennt) behält sie bei gleicher Dauer; bei anderer passten sie nicht mehr und fallen weg.
+ */
+function timeValues({ minutes, startMinute, endMinute }: TimeInput & { minutes: number }) {
+  const e = schema.serviceEntries;
+  if (startMinute !== undefined) return { startMinute, endMinute: endMinute ?? null };
+  return {
+    startMinute: sql<number | null>`case when ${e.minutes} = ${minutes} then ${e.startMinute} end`,
+    endMinute: sql<number | null>`case when ${e.minutes} = ${minutes} then ${e.endMinute} end`,
+  };
+}
+
 const externalSchema = serviceEntrySchema.extend({
   source: z.string().trim().min(1, "Quelle fehlt").max(40),
   externalId: z.string().trim().min(1, "Kennung fehlt").max(200),
@@ -63,6 +107,8 @@ export interface ServiceEntry {
   contactId: string;
   workedOn: string;
   minutes: number;
+  startMinute: number | null;
+  endMinute: number | null;
   description: string;
   hourlyRateCents: number | null;
   nonBillable: boolean;
@@ -87,6 +133,8 @@ const columns = {
   contactId: schema.serviceEntries.contactId,
   workedOn: schema.serviceEntries.workedOn,
   minutes: schema.serviceEntries.minutes,
+  startMinute: schema.serviceEntries.startMinute,
+  endMinute: schema.serviceEntries.endMinute,
   description: schema.serviceEntries.description,
   hourlyRateCents: schema.serviceEntries.hourlyRateCents,
   nonBillable: schema.serviceEntries.nonBillable,
@@ -134,7 +182,7 @@ export async function listServiceEntries(filter: ServiceEntryFilter = {}): Promi
         filter.description ? ilike(schema.serviceEntries.description, containing(filter.description)) : undefined,
       ),
     )
-    .orderBy(desc(schema.serviceEntries.workedOn), desc(schema.serviceEntries.createdAt));
+    .orderBy(desc(schema.serviceEntries.workedOn), sql`${schema.serviceEntries.startMinute} desc nulls last`, desc(schema.serviceEntries.createdAt));
 }
 
 /** Für die Kontaktseite (#1557): Zahl aller Einträge des Kunden und die offene, abrechenbare Zeit (wie billableMinutes in @haben/core) */
@@ -224,7 +272,7 @@ const vorgaben = (data: { nonBillable?: boolean; billableMinutes?: number | null
 });
 
 export async function createServiceEntry(actor: string, input: ServiceEntryInput): Promise<string> {
-  const data = serviceEntrySchema.parse(input);
+  const data = withDuration(serviceEntrySchema.parse(input));
   return withActor(actor, async (tx) => {
     const contactDefault = await contactRate(tx, data.contactId);
     const rate = data.hourlyRateCents ?? contactDefault;
@@ -237,14 +285,14 @@ export async function createServiceEntry(actor: string, input: ServiceEntryInput
 }
 
 export async function updateServiceEntry(actor: string, id: string, input: ServiceEntryInput): Promise<void> {
-  const data = serviceEntrySchema.parse(input);
+  const data = withDuration(serviceEntrySchema.parse(input));
   await withActor(actor, async (tx) => {
     const entry = await lockOpenEntry(tx, id);
     // Ein Eintrag bleibt änderbar, auch wenn der Kunde inzwischen archiviert ist; ein anderer Kunde muss passen
     if (entry.contactId !== data.contactId) await contactRate(tx, data.contactId);
     await tx
       .update(schema.serviceEntries)
-      .set({ ...data, hourlyRateCents: data.hourlyRateCents, updatedAt: sql`now()` })
+      .set({ ...data, ...timeValues(data), hourlyRateCents: data.hourlyRateCents, updatedAt: sql`now()` })
       .where(eq(schema.serviceEntries.id, id));
   });
 }
@@ -261,7 +309,7 @@ export async function deleteServiceEntry(actor: string, id: string): Promise<voi
  * programm schickt dieselbe Zeile bei jedem Abruf). Ein vorhandener Satz bleibt, wenn der Aufruf keinen mitbringt.
  */
 export async function upsertExternalServiceEntry(actor: string, input: ExternalServiceEntryInput): Promise<{ id: string; created: boolean }> {
-  const { source, externalId, ...rest } = externalSchema.parse(input);
+  const { source, externalId, ...rest } = withDuration(externalSchema.parse(input));
   return withActor(actor, async (tx) => {
     // Ein schon abgerechneter Eintrag bleibt, wie er ist: ein erneuter Abruf aus dem Zeiterfassungsprogramm ändert ihn nicht, meldet aber keinen Fehler
     const [existing] = await tx
@@ -281,6 +329,7 @@ export async function upsertExternalServiceEntry(actor: string, input: ExternalS
           contactId: rest.contactId,
           workedOn: rest.workedOn,
           minutes: rest.minutes,
+          ...timeValues(rest),
           description: rest.description,
           ...(rest.hourlyRateCents === undefined ? {} : { hourlyRateCents: rest.hourlyRateCents }),
           ...(rest.nonBillable === undefined ? {} : { nonBillable: rest.nonBillable }),

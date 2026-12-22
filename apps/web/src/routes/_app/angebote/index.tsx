@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { formatCurrency, inCentRange, parseEuroSearchRange } from "@haben/core";
+import { formatCurrency, inCentRange } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -14,6 +14,7 @@ import { ORDER_STATUSES } from "../../../lib/auftraege.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
+import { parseSuchbetrag, suchbetragPasst } from "../../../lib/suchbetrag.ts";
 import { copyQuoteFn, getQuoteTextHits, getQuotes, removeQuoteDraft } from "../../../server/functions/quotes.ts";
 import aktionenStyles from "../../../styles/zeilen-aktionen.css?url";
 import { Icon } from "../../../components/Icon.tsx";
@@ -52,14 +53,14 @@ function QuotesPage() {
     });
   const loeschen = useEntwurfLoeschen((id) => deleteQuote({ data: id }), run);
   const needle = query.trim().toLowerCase();
-  const range = parseEuroSearchRange(query);
+  const range = parseSuchbetrag(query);
   // Positionen, Einleitung und Hinweis durchsucht der Server (#2075)
   const nachText = useTextTreffer(query, ladeTextTreffer, quotes);
   const shown = needle
     ? quotes.filter(
         (quote) =>
           nachText.has(quote.id) ||
-          (range !== null && quote.gross !== null && (!quote.imported || quote.currency === "EUR") && inCentRange(range, quote.gross)) ||
+          (range !== null && (quote.imported ? quote.currency === "EUR" && inCentRange(range, quote.gross) : suchbetragPasst(range, quote))) ||
           [quote.number, quote.customer, quote.imported ? null : quote.contactName].some((v) => v?.toLowerCase().includes(needle)),
       )
     : quotes;

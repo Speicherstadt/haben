@@ -3939,15 +3939,36 @@
     {
       "idx": 562,
       "version": "7",
-      "when": 1797964716927,
-      "tag": "0562_allocation_notes",
+      "when": 1797964056198,
+      "tag": "0562_regelbesteuerung_ohne_kleinunternehmer",
       "breakpoints": true
     },
     {
       "idx": 563,
       "version": "7",
-      "when": 1797964728370,
-      "tag": "0563_allocation_notes_trigger",
+      "when": 1797964857205,
+      "tag": "0563_leistungen_uhrzeit",
+      "breakpoints": true
+    },
+    {
+      "idx": 564,
+      "version": "7",
+      "when": 1797964877839,
+      "tag": "0564_leistungen_uhrzeit_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 565,
+      "version": "7",
+      "when": 1797966016714,
+      "tag": "0565_allocation_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 566,
+      "version": "7",
+      "when": 1797966027878,
+      "tag": "0566_allocation_notes_trigger",
       "breakpoints": true
     }
   ]

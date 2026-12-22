@@ -38,8 +38,8 @@ export async function kleinunternehmerForYear(year: number): Promise<boolean> {
 }
 
 /**
- * Für das Feld „Regelbesteuerung ab“ in den Firmendaten (#2772): ob es je den Kleinunternehmer gab (dann lässt sich der
- * Tag des Wechsels angeben oder berichtigen), der Vorschlag 1. Januar und heute als spätester Tag.
+ * Für das Feld „Regelbesteuerung ab“ in den Firmendaten (#2772): ob es je den Kleinunternehmer gab (sonst sagt der Hinweis,
+ * dass das Feld nur dann gehört, #3540), der Vorschlag 1. Januar und heute als spätester Tag.
  */
 export async function regelbesteuerungAngaben(heute: string): Promise<{ warKleinunternehmer: boolean; vorschlag: string; heute: string }> {
   const verlauf = kleinunternehmerVerlauf(await kleinunternehmerStand());

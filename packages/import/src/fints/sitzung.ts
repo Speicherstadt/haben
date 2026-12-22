@@ -1,5 +1,5 @@
 import { type BankAccount, type BankAnswer, type BankingInformation, type ClientResponse, FinTSClient, FinTSConfig } from "lib-fints";
-import type { Auszug } from "./camt-ohne-saldo.ts";
+import type { Auszug } from "./camt-berichte.ts";
 import { formatMerken, lesefehlerFormat, type UmsatzFormat, umsatzFormat } from "./lesefehler.ts";
 import { ohneAbgelehntenMedienabruf } from "./medienabruf.ts";
 import { gespeichertesSparkassenMediumErgaenzen, synchronisierenMitSparkassenMedium } from "./sparkasse-medium.ts";

@@ -1,5 +1,6 @@
 import type { ClientResponse, FinTSClient, Message, Segment } from "lib-fints";
-import { type Auszug, camtBerichte, camtMangel, camtMitPlatzhalter, camtOhnePlatzhalter } from "./camt-ohne-saldo.ts";
+import { type Auszug, type CamtBericht, camtAuszuege, camtBerichte } from "./camt-berichte.ts";
+import { camtMangel, camtMitPlatzhalter } from "./camt-ohne-saldo.ts";
 import { camtTageOhneZone } from "./camt-tage.ts";
 
 /*
@@ -9,7 +10,7 @@ import { camtTageOhneZone } from "./camt-tage.ts";
  * error.cause und beendet den Dialog bei der Bank (dist/interactions/customerInteraction.js, handleClientResponse;
  * dist/dialog.js, sendAndProcess).
  *
- * Scheitert lib-fints an CAMT ohne Saldo, liest Haben die Antwort noch einmal (camt-ohne-saldo.ts).
+ * Was lib-fints an CAMT falsch liest, berichtigt Haben hier vor und nach dem Lesen (camt-tage.ts, camt-ohne-saldo.ts, camt-berichte.ts).
  */
 
 /** MT940 (HKKAZ) oder CAMT (HKCAZ) */
@@ -51,28 +52,30 @@ function camtTageKuerzen(message: Message): void {
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtTageOhneZone);
 }
 
-/** Liest CAMT mit Berichten ohne Saldo noch einmal; lag es nicht am Saldo, bleibt der Fehler */
-function ohneSaldoLesen(lesen: Auftrag["handleResponse"], message: Message, response: ClientResponse, fehler: unknown): void {
-  const berichte = camtBerichte(camtNachrichten(message));
-  if (!berichte || berichte.every((bericht) => bericht.saldo)) throw fehler;
-  const mangel = camtMangel(berichte);
-  if (mangel) throw new Error(mangel, { cause: fehler });
+/** Gibt Berichten ohne Saldo den Platzhalter, ohne den lib-fints sie ablehnt */
+function platzhalterSetzen(message: Message, berichte: CamtBericht[]): void {
+  if (berichte.every((bericht) => bericht.saldo)) return;
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtMitPlatzhalter);
-  lesen(message, response);
-  const antwort = response as ClientResponse & { statements: Auszug[] };
-  antwort.statements = camtOhnePlatzhalter(antwort.statements, berichte);
 }
 
 /** Was Haben beim Lesen von CAMT um lib-fints herum tut */
 const camtLesen =
   (lesen: Auftrag["handleResponse"]): Auftrag["handleResponse"] =>
   (message, response) => {
+    deklarationPruefen(message);
     camtTageKuerzen(message);
-    try {
+    const berichte = camtBerichte(camtNachrichten(message));
+    if (!berichte) {
+      // Den Grund nennt lib-fints; liest es die Antwort trotzdem, wären Saldo und Status ungeprüft
       lesen(message, response);
-    } catch (error) {
-      ohneSaldoLesen(lesen, message, response, error);
+      throw new Error("CAMT ist kein lesbarer Kontobericht");
     }
+    const mangel = camtMangel(berichte);
+    if (mangel) throw new Error(mangel);
+    platzhalterSetzen(message, berichte);
+    lesen(message, response);
+    const antwort = response as ClientResponse & { statements: Auszug[] };
+    antwort.statements = camtAuszuege(antwort.statements, berichte);
   };
 
 /**
@@ -91,10 +94,6 @@ export function formatMerken(client: FinTSClient): void {
     auftrag.handleResponse = (message, response) => {
       formate.set(response, format);
       try {
-        if (format === "CAMT") {
-          deklarationPruefen(message);
-          camtTageKuerzen(message);
-        }
         lesen(message, response);
       } catch (error) {
         if (istObjekt(error)) lesefehlerFormate.set(error, format);

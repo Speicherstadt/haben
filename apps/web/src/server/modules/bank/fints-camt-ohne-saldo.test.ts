@@ -102,14 +102,14 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS mit CAMT ohne Saldo (P
     expect(await abgleich.bankZeilen()).toEqual([]);
   });
 
-  it("speichert nichts und behält den Abrufstand, wenn einem Umsatz ohne Saldo der Buchungstag fehlt", async () => {
+  it("speichert nichts und behält den Abrufstand, wenn einem Umsatz ohne Saldo der Betrag fehlt", async () => {
     const vorher = await umsaetze();
     const { accounts } = await verbindung();
     const neu = { ...PORTO, tag: "2026-10-24", ref: "A5" };
-    const kaputt = camtBericht(IBAN, { buchungen: [ZINSEN, neu] }).replace("<BookgDt><Dt>2026-10-24</Dt></BookgDt>", "");
+    const kaputt = camtBericht(IBAN, { buchungen: [ZINSEN, neu] }).replace('<Amt Ccy="EUR">5.00</Amt>', "");
     const fertig = await abrufen("2026-10-24", kaputt);
     expect(fertig).toMatchObject({ ok: false, neu: 0 });
-    expect(fertig.meldung).toContain("Umsatz 2 in Bericht 1: BookgDt fehlt oder ist nicht lesbar");
+    expect(fertig.meldung).toContain("Umsatz 2 in Bericht 1: Amt fehlt oder ist nicht lesbar");
     expect(await umsaetze()).toEqual(vorher);
     expect(await verbindung()).toMatchObject({ status: "aktiv", last_error: fertig.meldung, accounts });
 

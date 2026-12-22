@@ -1,5 +1,6 @@
 import { type Cents, kalenderjahr } from "@haben/core";
-import type { Balance, Transaction } from "lib-fints";
+import type { Balance } from "lib-fints";
+import type { Umsatz } from "./camt-berichte.ts";
 import type { FintsAuszug } from "./sitzung.ts";
 import { applyStatedBalance } from "../common.ts";
 import { normalizeIban, normalizeText, parseDotAmount } from "../text.ts";
@@ -49,7 +50,8 @@ export interface AuszugZeitraum {
  * Haben nimmt deshalb das Jahr aus dem Auszug, wenn es kann (zeitraum, nur MT940): Anfangs- und Endsaldo (:60F:, :62F:,
  * Feld 60a und 62a, JJMMTT) nennen das Jahr, und ein gebuchter Umsatz liegt zwischen ihnen. Passt genau ein Jahr hinein,
  * gilt es; ein 01.03. kann dabei auch ein 29.02. sein. Sonst bleibt der Tag von lib-fints. Bei CAMT nennt die Bank das
- * Jahr selbst (BookgDt), es bleibt.
+ * Jahr selbst (BookgDt), es bleibt. Lässt sie den Buchungstag weg (Anlage 3 der DK, Kap. 7.2.6: nicht verpflichtend), gilt die
+ * Wertstellung, wie bei Enable Banking.
  */
 export function fintsBookingDay(
   entryDate: Date | undefined,
@@ -83,12 +85,7 @@ const reference = (value: string | undefined) => {
 };
 
 /** Ein gebuchter Umsatz aus MT940 oder CAMT; null ohne gültigen Buchungstag oder Betrag */
-export function mapFintsTransaction(
-  t: Transaction,
-  currency: string,
-  index: number,
-  quelle: Parameters<typeof fintsBookingDay>[2] = {},
-): ParsedTransaction | null {
+export function mapFintsTransaction(t: Umsatz, currency: string, index: number, quelle: Parameters<typeof fintsBookingDay>[2] = {}): ParsedTransaction | null {
   const bookingDate = fintsBookingDay(t.entryDate, t.valueDate, quelle);
   const amount = fintsCents(t.amount);
   if (!bookingDate || amount === null) return null;
@@ -112,14 +109,22 @@ export function mapFintsTransaction(
   };
 }
 
-/** Tage mit Umsätzen aus CAMT ohne Saldo: Ob ein Saldo dieses Tages aus einem anderen Bericht sie enthält, sagt die Bank nicht */
+/**
+ * Tage mit Umsätzen aus CAMT ohne Saldo: Ob ein Saldo dieses Tages aus einem anderen Bericht sie enthält, sagt die Bank nicht. Nennt
+ * ein Bericht nur den Anfangssaldo, folgt der Endsaldo in einem weiteren: Bei einem geteilten Auszug steht CLBD im letzten Teil
+ * (DK, Anlage 3 V26.11, Kap. 7.1.5, für camt.053).
+ */
 const tageOhneSaldo = (statements: FintsAuszug[]) =>
-  new Set(statements.filter((s) => s.format === "CAMT" && !s.closingBalance).flatMap((s) => s.transactions.map((t) => fintsDay(t.entryDate))));
+  new Set(
+    statements
+      .filter((s) => s.format === "CAMT" && !s.openingBalance && !s.closingBalance)
+      .flatMap((s) => s.transactions.map((t) => fintsBookingDay(t.entryDate, t.valueDate, { format: s.format }))),
+  );
 
 /**
  * Gebuchter Kontostand aus den Auszügen: der Endsaldo mit dem spätesten Stichtag, der zum Abruf passt (fits); passt
- * keiner, der späteste, damit applyStatedBalance den unpassenden Stichtag meldet. Den verfügbaren Saldo (:64:) mit
- * Kreditlinie übernimmt Haben nie.
+ * keiner, der späteste, damit applyStatedBalance den unpassenden Stichtag meldet. Den verfügbaren Saldo (MT940 :64:, CAMT
+ * CLAV) mit Kreditlinie übernimmt Haben nie; bei CAMT nimmt camtAuszuege ihn vorher heraus (camt-berichte.ts).
  */
 export function fintsClosingBalance(statements: FintsAuszug[], fits: (date: string) => boolean): { amount: Cents; date: string } | null {
   const unsicher = tageOhneSaldo(statements);
@@ -136,9 +141,9 @@ export function fintsClosingBalance(statements: FintsAuszug[], fits: (date: stri
 
 /**
  * Baut aus einem FinTS-Abruf (HKKAZ mit MT940 oder HKCAZ mit CAMT.052) einen Kontoauszug wie aus einer Datei.
- * lib-fints liefert nur gebuchte Umsätze; vorgemerkte fragt Haben nicht ab, weil Umsätze ab Import unveränderlich
- * sind. Sortiert nach Buchungstag, bei gleichem Tag in der Reihenfolge der Bank: So bekommen gleiche Umsätze an einem
- * Tag bei jedem Abruf dieselbe laufende Nummer und damit denselben Hash.
+ * Er enthält nur gebuchte Umsätze: Vorgemerkte fragt Haben nicht ab und lässt sie aus CAMT weg (camt-berichte.ts), weil
+ * Umsätze ab Import unveränderlich sind. Sortiert nach Buchungstag, bei gleichem Tag in der Reihenfolge der Bank: So
+ * bekommen gleiche Umsätze an einem Tag bei jedem Abruf dieselbe laufende Nummer und damit denselben Hash.
  */
 export function fintsStatement(input: {
   iban: string;
@@ -154,9 +159,10 @@ export function fintsStatement(input: {
   input.statements
     .flatMap((s) => (s.transactions ?? []).map((t) => ({ t, quelle: { format: s.format, zeitraum: auszugZeitraum(s) } })))
     .forEach(({ t, quelle }, i) => {
-      const tx = mapFintsTransaction(t, currency, i, quelle);
+      const tx = t.statusUnbekannt ? null : mapFintsTransaction(t, currency, i, quelle);
+      const grund = t.statusUnbekannt ? "mit unbekanntem Status" : "ohne gültiges Datum oder Betrag";
       if (tx) mapped.push(tx);
-      else warnings.push(`Umsatz ${reference(t.bankReference) ?? i + 1} ohne gültiges Datum oder Betrag übersprungen.`);
+      else warnings.push(`Umsatz ${reference(t.bankReference) ?? i + 1} ${grund} übersprungen.`);
     });
   const transactions = mapped
     .map((t, order) => ({ t, order }))
