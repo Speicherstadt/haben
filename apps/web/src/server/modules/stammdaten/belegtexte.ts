@@ -19,7 +19,7 @@ function alterZahlungssatzProblem(text: string): string | null {
 export const belegtextSchema = z.object({
   slug: slugSchema,
   sprache: z.enum(["de", "en"]),
-  text: z.string().trim().max(300),
+  text: z.string().trim().min(1, "Text darf nicht leer sein.").max(300),
 });
 
 export type Belegtexte = Record<string, Partial<Record<BelegtextSprache, string>>>;
