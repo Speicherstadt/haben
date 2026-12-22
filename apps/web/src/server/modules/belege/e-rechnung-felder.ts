@@ -1,7 +1,8 @@
-import { CUSTOM_RATE_MAX, formatTaxRate, isCustomRate } from "@haben/core";
+import { CUSTOM_RATE_MAX } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
 import { positionenAusRechnungszeilen } from "./e-rechnung-zeilen.ts";
 import type { ExtractedFields } from "./extraction.ts";
+import { eigenerSatzHinweis, satzNichtUnterstuetzt } from "./steuersatz-lesen.ts";
 
 /*
  * Die Felder einer E-Rechnung (ZUGFeRD/XRechnung) als ExtractedFields, aus documents.ts hierher gezogen: derselbe Weg
@@ -18,18 +19,16 @@ export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
   const warnings: string[] = [];
   const amounts = invoice.taxes.flatMap((t) => {
     if (!Number.isInteger(t.rate) || t.rate < 0 || t.rate > CUSTOM_RATE_MAX) {
-      warnings.push(`Steuersatz ${formatTaxRate(t.rate)} wird nicht unterstützt`);
+      warnings.push(satzNichtUnterstuetzt(t.rate));
       return [];
     }
     return [{ taxRate: t.rate, net: t.base, tax: t.tax }];
   });
-  // Eigen ist, was am Tag der Leistung keine Vorgabe war (§ 27 Abs. 1 UStG)
-  const date = invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate;
-  const customRates = [...new Set(amounts.map((a) => a.taxRate).filter((rate) => isCustomRate(rate, date)))];
-  if (customRates.length > 0)
-    warnings.push(
-      `${customRates.map(formatTaxRate).join(" und ")}: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG). Prüf und bestätige ihn. Ausländische Umsatzsteuer, etwa 20 % aus Österreich, ist keine Vorsteuer. Wähle dort 0 %`,
-    );
+  const eigenerSatz = eigenerSatzHinweis(
+    amounts.map((a) => a.taxRate),
+    invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate,
+  );
+  if (eigenerSatz) warnings.push(eigenerSatz);
   if (invoice.currency !== "EUR") warnings.push(`Währung ${invoice.currency}: bitte den Umrechnungskurs eintragen`);
   // Rechnungszeilen (BG-25) als Positionen (#1975), wenn sie zu den Beträgen je Satz passen; sonst eine je Steuersatz
   const positionen = positionenAusRechnungszeilen(invoice.lines, amounts, warnings);
