@@ -133,6 +133,8 @@ export class EricProcessClient implements ElsterClient {
       let response: WorkerResponse | undefined;
       let settled = false;
       let stderr = "";
+      /** Fehler aus child.send, gemeldet erst bei close */
+      const senden: { fehler?: Error } = {};
 
       const finish = (result: ElsterResult, raw?: EricRawResult) => {
         if (settled) return;
@@ -169,17 +171,23 @@ export class EricProcessClient implements ElsterClient {
       });
       child.on("close", (code, signal) => {
         if (finishWithResponse()) return;
+        // Nur wenn wir den Worker wegen des Sendefehlers beendet haben; ein Worker, der schon vorher endete (etwa ein
+        // fehlender Worker-Befehl), schließt damit auch den Kanal, und sein Exit-Code sagt mehr
+        if (senden.fehler && signal === "SIGKILL") {
+          finish(failure(`Anfrage an ERiC-Prozess fehlgeschlagen: ${senden.fehler.message}`));
+          return;
+        }
         const grund = signal ? `Signal ${signal}` : `Exit-Code ${code}`;
         const detail = stderr.trim() ? `: ${stderr.trim().split("\n").slice(-3).join(" ")}` : "";
         finish(failure(`ERiC-Prozess abgestürzt (${grund})${detail}`));
       });
 
       const message: WorkerRequest = { type: "request", config, request };
+      // Den Fehler meldet erst close: Der Kanal schließt auch, wenn der Worker gerade endet, und das kann vor close ankommen
       child.send(message, (error) => {
-        if (error) {
-          child.kill("SIGKILL");
-          finish(failure(`Anfrage an ERiC-Prozess fehlgeschlagen: ${error.message}`));
-        }
+        if (!error) return;
+        senden.fehler = error;
+        child.kill("SIGKILL");
       });
     });
   }
