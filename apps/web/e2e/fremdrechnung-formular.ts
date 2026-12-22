@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { axeVerstoesse } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 
 /** Ein erfundenes Original aus einem anderen Programm, gerendert als PDF ohne eingebettete E-Rechnung */
@@ -21,4 +22,32 @@ export async function formularOeffnen(page: Page): Promise<void> {
 export async function datei(page: Page, name: string, buffer: Buffer): Promise<void> {
   await page.locator("input[type=file]").setInputFiles({ name, mimeType: "application/pdf", buffer });
   await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+}
+
+/** Den Knopf im Formular drücken, ohne die Rückfrage zu beantworten; gibt den Dialog zurück */
+export async function rueckfrage(page: Page, knopf = "Übernehmen") {
+  await page.getByRole("button", { name: knopf, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Übernehmen samt der Rückfrage davor (#3293) */
+export async function uebernehmen(page: Page, knopf = "Übernehmen"): Promise<void> {
+  await (await rueckfrage(page, knopf)).getByRole("button", { name: knopf, exact: true }).click();
+}
+
+/** axe im gerade sichtbaren Zustand, hell und dunkel, am Desktop und am Handy (#3293) */
+export async function axeInAllenAnsichten(page: Page, zustand: string): Promise<void> {
+  const vorher = page.viewportSize()!;
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const size of [vorher, { width: 375, height: 812 }]) {
+      // Ohne Übergänge: Sonst misst axe mitten im Farbwechsel
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.setViewportSize(size);
+      expect.soft(await axeVerstoesse(page), `${zustand}, ${colorScheme}, ${size.width}px`).toEqual([]);
+    }
+  }
+  await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+  await page.setViewportSize(vorher);
 }
