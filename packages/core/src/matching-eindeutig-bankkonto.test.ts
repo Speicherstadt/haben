@@ -208,6 +208,21 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     expect(bucht("Zahlung · K-0001-001", rechnung("K-0001-001"), beimDienstleister)).toBe(true);
   });
 
+  it.each([
+    ["2026-001", "WC-Nr-2026-001", false],
+    ["2026-001", "Shop-Nr-2026-001", false],
+    ["2026-001", "Beleg-Nr-2026-001", false],
+    ["2026-001", "AN-R-2026-001", false],
+    ["K-0001-001", "Angebots-Nr-K-0001-001", false],
+    ["K-0001-001", "Bestell-Nr-K-0001-001", false],
+    ["K-0001-001", "Auftrags-Nr-K-0001-001", false],
+    ["2026-001", "Nr-2026-001", true],
+    ["2026-001", "Rg.-Nr-2026-001", true],
+    ["2026-001", "Rechnungs-Nr-2026-001", true],
+  ])("fremdes Kürzel vor „-Nr-“/„-R-“ bleibt Vorschlag (%s, „%s“ -> %s)", (number, purpose, erwartet) => {
+    expect(bucht(purpose, rechnung(number))).toBe(erwartet);
+  });
+
   // Der Text kommt vom Zahler
   it.each([
     ["Kürzel", "an-1111-111 ".repeat(16_000)],

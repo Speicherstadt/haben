@@ -59,7 +59,9 @@ const ALS_ANDERES = `(?:${[
 ].join("|")})s?${NR}${BLOECKE}`;
 /** Buchstaben, die mit Binde- oder Unterstrich an der Nummer hängen: „WC-“. Ein Schrägstrich trennt eher zwei Angaben */
 const ANGEHAENGT = `[\\p{L}\\p{M}]${STRICH}${BLOECKE}`;
-const RECHNUNG_ANGEHAENGT = `(?:${RECHNUNG}|${WORTANFANG}(?:${RECHNUNG_KUERZEL}|rechn?|r|faktura|nr|no))${NR}${BLOECKE}`;
+/** Vor „Nr-“/„No-“/„R-“ darf kein fremdes Wort mit Bindestrich hängen („WC-Nr-2026-001“, „Bestell-Nr-K-0001-001“) */
+const NICHT_ANGEHAENGT = `(?<![\\p{L}\\p{M}]${STRICH})`;
+const RECHNUNG_ANGEHAENGT = `(?:${RECHNUNG}|${NICHT_ANGEHAENGT}${WORTANFANG}(?:${RECHNUNG_KUERZEL}|rechn?|r|faktura|nr|no))${NR}${BLOECKE}`;
 
 /**
  * Ob der Text die Rechnungsnummer nennt, ohne dass sie dort zu etwas anderem gehört: AN-2026-001 ist das Angebot, nicht
