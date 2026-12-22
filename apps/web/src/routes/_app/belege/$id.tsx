@@ -11,6 +11,7 @@ import { PreviewLayout, useDocumentPreview } from "../../../components/DocumentP
 import { FundFormular, FundstellenAnbieter } from "../../../components/Fundstellen.tsx";
 import { IbanCheck } from "../../../components/IbanCheck.tsx";
 import { Icon } from "../../../components/Icon.tsx";
+import { KiIbanHinweis } from "../../../components/KiIbanHinweis.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { rolltWaagrecht } from "../../../lib/rollbereich.ts";
 import { FILE_PREVIEW } from "../../../lib/vorschau.ts";
@@ -173,6 +174,7 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
         booked={doc.lockedAt !== null}
         hasContact={doc.supplierContactId !== null}
       />
+      <KiIbanHinweis abweichung={data.kiIbanAbweichung} />
       {geprueft && doc.status === "gebucht" && (
         <div className="banner banner-ok" role="status">
           <Icon name="check" />
