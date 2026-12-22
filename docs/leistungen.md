@@ -7,7 +7,7 @@ description: >-
 
 # Zeiteinträge
 
-Unter **Zeiteinträge** erfasst du abrechenbare Zeit je Kunde: Arbeitstag, Dauer, Tätigkeit und Stundensatz. Wer nach Stunden abrechnet, hat die Zeiten dort, wo auch die Rechnung entsteht, und muss sie nicht aus einem anderen Programm abtippen. Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)), aus Papierkram die Zeiteinträge im Jahres-ZIP ([Papierkram](papierkram.md#zeiteintraege)).
+Unter **Zeiteinträge** erfasst du abrechenbare Zeit je Kunde: Arbeitstag, Dauer oder Uhrzeit von–bis, Tätigkeit und Stundensatz. Wer nach Stunden abrechnet, hat die Zeiten dort, wo auch die Rechnung entsteht, und muss sie nicht aus einem anderen Programm abtippen. Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)), aus Papierkram die Zeiteinträge im Jahres-ZIP ([Papierkram](papierkram.md#zeiteintraege)).
 
 Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die Rechnung wird ([Abrechnen](#abrechnen)). Gebucht wird wie immer erst, wenn du die Rechnung festschreibst.
 
@@ -19,14 +19,16 @@ Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die
 | --- | --- |
 | Kunde | Nur Kunden stehen zur Wahl, kein reiner Lieferant und kein archivierter Kontakt; der Eintrag gehört diesem Kunden. |
 | Arbeitstag | Der Tag, an dem du gearbeitet hast. |
+| Zeit erfassen als | **Nur Dauer** oder **Von/Bis**. |
 | Dauer | Als `1:30`, als Dezimalzahl `1,5` oder in Minuten `90 min`. Mindestens eine Minute, höchstens 24 Stunden; für mehr Zeit legst du mehrere Einträge an. |
+| Von und Bis | Uhrzeiten am Arbeitstag, etwa `9:00` und `10:30`; die Dauer ergibt sich daraus. Ein Eintrag kennt keine Pause und endet am selben Tag, spätestens um 23:59: Bei einer Pause oder über Mitternacht legst du zwei Einträge an. |
 | Abrechenbare Dauer | Optional. Leer gilt die erfasste Dauer. Eine andere Dauer, wenn du nur einen Teil berechnest, etwa 1:00 bei 1:30 erfasst. |
 | Nicht abrechenbar | Erfasst, kommt aber nie in einen Rechnungsentwurf, etwa interne Zeit. Der Eintrag zählt in der Liste mit seiner Dauer, aber ohne Betrag. |
 | Projekt | Optional, freier Text zum Gruppieren und Filtern. Haben hat keine Projektverwaltung: keine Budgets und keine eigenen Sätze je Projekt, siehe [Roadmap](roadmap.md#bewusst-nicht). |
 | Stundensatz | Optional. Ohne Angabe nimmt Haben den Satz des Kunden, siehe unten. |
 | Tätigkeit | Optional. Steht später im [Stundennachweis](#stundennachweis) zur Rechnung. |
 
-Die Liste zeigt die neuesten Arbeitstage zuerst.
+Die Liste zeigt die neuesten Arbeitstage zuerst, innerhalb eines Tages die späteste Uhrzeit, bei Einträgen mit Von und Bis unter dem Tag die Uhrzeit.
 
 - **Filter:** Kunde, Zeitraum, Projekt, Tätigkeit und **Stand** (offen, abgerechnet, nicht abrechenbar). Die Kundenauswahl zeigt Kunden mit Einträgen. Die Adresse behält die gewählten Filter.
 - **Summen:** Unter der Liste stehen Anzahl, Stunden und Summe der Einträge im Filter; ein Eintrag ohne Stundensatz zählt in der Summe nicht mit.
@@ -73,7 +75,9 @@ Alle Kunden sind angehakt. **Entwürfe anlegen** macht je angehaktem Kunden eine
 
 ### Stundennachweis
 
-Beim Festschreiben hängt Haben den Stundennachweis als PDF an die Rechnung (`Stundennachweis-<Rechnungsnummer>.pdf`, auf Englisch `Timesheet-…`): je Eintrag Datum, Projekt, Tätigkeit und abrechenbare Dauer, darunter die Summe in Stunden und Minuten und als Menge wie in der Position; bei verschiedenen Stundensätzen auch Satz und Summe je Satz. Kopf mit Rechnungsnummer, Kunde und Leistungszeitraum, in der Sprache der Rechnung. Logo, Schrift, Farbe und Fußzeile kommen aus der [Beleggestaltung](beleggestaltung.md), Briefpapier und Layout der Rechnung nicht. Er steht danach unter **Anhänge**, gesperrt wie die Rechnung, und beim Versand wählst du wie bei jedem [Anhang](rechnungen.md#zusätzliche-anhänge), ob er mitgeht.
+Beim Festschreiben hängt Haben den Stundennachweis als PDF an die Rechnung (`Stundennachweis-<Rechnungsnummer>.pdf`, auf Englisch `Timesheet-…`): je Eintrag Datum, bei Von/Bis die Uhrzeit daneben (`9:00–10:30`), Projekt, Tätigkeit und abrechenbare Dauer (berechnest du weniger als erfasst, ist sie kürzer als die Uhrzeit daneben), darunter die Summe in Stunden und Minuten und als Menge wie in der Position; bei verschiedenen Stundensätzen auch Satz und Summe je Satz.
+
+Kopf mit Rechnungsnummer, Kunde und Leistungszeitraum, in der Sprache der Rechnung. Logo, Schrift, Farbe und Fußzeile kommen aus der [Beleggestaltung](beleggestaltung.md), Briefpapier und Layout der Rechnung nicht. Er steht danach unter **Anhänge**, gesperrt wie die Rechnung, und beim Versand wählst du wie bei jedem [Anhang](rechnungen.md#zusätzliche-anhänge), ob er mitgeht.
 
 Vorher öffnet **Stundennachweis ansehen** unter **Enthaltene Leistungen** im Entwurf denselben Nachweis aus den Einträgen und dem gespeicherten Stand des Entwurfs in einem eigenen Tab. Statt der Nummer steht im Kopf „Entwurf vom …“ mit dem Rechnungsdatum, über jeder Seite **ENTWURF** wie beim [Entwurf als PDF](rechnungen.md#entwurf-als-pdf); gespeichert wird dabei nichts.
 
@@ -84,6 +88,6 @@ Festschreiben geht nicht, solange Stunden oder Satz einer Position nicht mehr zu
 - Ein Eintrag auf einer Rechnung ist mit ihr verknüpft; in der Liste steht die Rechnungsnummer als Link. Er lässt sich nicht noch einmal abrechnen.
 - Solange die Rechnung ein **Entwurf** ist, lässt sich der Eintrag nicht ändern oder löschen. **Lösche den Entwurf**, dann ist er wieder offen.
 - Der Entwurf bleibt beim Kunden der Einträge: Einen anderen Kunden lehnt Haben beim Speichern ab, und festschreiben lässt er sich nur, wenn alle Einträge dem Kunden der Rechnung gehören. Für einen anderen Kunden den Entwurf löschen, an den Einträgen den Kunden ändern und neu abrechnen.
-- Mit der **festgeschriebenen** Rechnung ist er gesperrt: Dauer, Satz, Kunde, Tag, Text und die Verknüpfung ändern sich nicht mehr, auch nicht über die API.
+- Mit der **festgeschriebenen** Rechnung ist er gesperrt: Dauer, Uhrzeit, Satz, Kunde, Tag, Text und die Verknüpfung ändern sich nicht mehr, auch nicht über die API.
 - Ein **Storno** der Rechnung macht die Einträge wieder offen und änderbar; sie lassen sich auf eine neue Rechnung abrechnen. Eine **Korrektur** gibt sie nicht frei.
 - Schickt eine Zeiterfassung einen schon abgerechneten Eintrag erneut, ändert sich nichts.

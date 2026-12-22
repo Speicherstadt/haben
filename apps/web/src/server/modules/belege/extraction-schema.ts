@@ -27,7 +27,8 @@ import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
 export const extractionSchema = z.object({
   lieferant: z.string().nullable().describe("Name des Rechnungsstellers"),
   lieferantUstId: z.string().nullable().describe("USt-IdNr. des Rechnungsstellers, z. B. DE123456789"),
-  // Nur als Vorschlag für den neuen Kontakt (#329, #330), nie am Beleg, die IBAN nie in einer Überweisung; ältere Antworten ohne die Felder gelten
+  // Nur als Vorschlag für den neuen Kontakt (#329, #330), die IBAN auch für den Hinweis auf eine Abweichung (#487), nie in
+  // einer Überweisung; ältere Antworten ohne die Felder gelten
   lieferantIban: z.string().nullable().default(null).describe("IBAN des Rechnungsstellers für die Zahlung, genau wie auf dem Beleg, sonst null"),
   lieferantIbanFundstelle: z
     .string()

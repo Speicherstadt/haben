@@ -8,6 +8,7 @@ import { formatDate } from "../../../lib/format.ts";
 import type { getDocuments } from "../../../server/functions/documents.ts";
 import { BelegFenster } from "./-beleg-fenster.tsx";
 import { type Auslesung, BelegMarkierung } from "./-belege-auslesung.tsx";
+import { DubletteMerkmal } from "./-dublette-merkmal.tsx";
 
 type Beleg = Awaited<ReturnType<typeof getDocuments>>["documents"][number];
 type Richtung = "auf" | "ab";
@@ -36,7 +37,7 @@ function SortierKopf({ feld, text, sort, dir, klasse = "sort-head" }: { feld: Be
   );
 }
 
-/** Eine Zeile der Belegliste; mit KI davor das Kästchen zum Neu-Auslesen */
+/** Eine Zeile der Belegliste; mit KI davor das Kästchen zum Neu-Auslesen, darunter ein Merkmal bei möglicher Dublette */
 function BelegZeile({
   doc,
   kontenrahmen,
@@ -88,6 +89,7 @@ function BelegZeile({
           />
         </div>
       </Link>
+      {doc.dublette && <DubletteMerkmal dublette={doc.dublette} />}
     </div>
   );
 }

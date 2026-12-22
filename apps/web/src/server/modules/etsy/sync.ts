@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 import { BankError, closedProviderAccount, keinAbrufStillgelegt, zuordnenNachImport } from "../bank/index.ts";
@@ -145,7 +146,7 @@ async function syncEtsyEinmal(actor: string, now: Date): Promise<EtsySyncResult>
     if (imported.accountName !== null) neuerStart = naechsterAbrufStart(entries.map(dayOf), connection.row.fetchFrom, gebuehrenBis);
     await update(actor, { lastSyncAt: now, lastError: null, fetchFrom: neuerStart });
   } catch (error) {
-    const meldung = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Ein Konflikt hält nur das Konto an; der Abruf selbst lief (#2874)
     result.konflikt = error instanceof BankError;
     await update(actor, { lastError: meldung, fetchFrom: neuerStart });
@@ -178,7 +179,7 @@ export async function runDueEtsySyncs(now = new Date()): Promise<{ synced: numbe
       await update(ETSY_SYNC_ACTOR, { lastSyncAt: now });
     }
   } catch (error) {
-    summary.errors.push(`Etsy Payments: ${error instanceof Error ? error.message : String(error)}`);
+    summary.errors.push(`Etsy Payments: ${fehlertext(error)}`);
   }
   return summary;
 }

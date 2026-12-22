@@ -442,6 +442,32 @@ test("DATEV-Personenkonten: Schalter mit Bestätigung, fehlender Debitor wird ve
   await expect(page.getByRole("alert")).toContainText("Debitor 10000 steht schon in einem DATEV-Export und bleibt fest.");
 });
 
+test("DATEV-Export: Sammelkreditor für Belege ohne Lieferant nur aus dem Kreditorenbereich, danach an keinem Kontakt (#1439)", async () => {
+  await go("/einstellungen?bereich=export");
+  const card = page.getByRole("form", { name: "DATEV-Export" });
+  const sammelkreditor = card.getByLabel("Sammelkreditor für Belege ohne Lieferant");
+  // Leer wie bisher: Der Export lehnt einen Beleg ohne Lieferanten ab
+  await expect(sammelkreditor).toHaveValue("");
+  await sammelkreditor.fill("12345");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(sammelkreditor).toBeFocused();
+  await expect(sammelkreditor).toHaveAttribute("aria-invalid", "true");
+  await expect(sammelkreditor).toHaveAccessibleDescription(/^Kreditor: 70000 bis 99999/);
+  await sammelkreditor.fill("99990");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(card.getByRole("status")).toHaveText("Gespeichert.");
+  await page.reload();
+  await expect(sammelkreditor).toHaveValue("99990");
+
+  // Haben hält die Nummer frei: Kein Kontakt bekommt sie
+  await go("/kontakte");
+  await go((await page.getByRole("link", { name: "Nordwerk Software GmbH" }).first().getAttribute("href"))!);
+  await weitereAngabenOeffnen(page);
+  await page.getByLabel("DATEV-Kreditor").fill("99990");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert")).toContainText("Kreditor 99990 ist freigehalten: Sie ist oder war der Sammelkreditor des DATEV-Exports.");
+});
+
 test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum ein neuer Debitor den Stapel ablehnt (#452)", async ({ browser }) => {
   const jahr = Number(INVOICES[1]!.date.slice(0, 4));
   await go("/kontakte");
@@ -1932,4 +1958,29 @@ test("Festgeschriebene Rechnung zeigt den gespeicherten abweichenden Zahlungsemp
   await expect(angaben.getByText("DE06 0000 0000 0000 9873 21", { exact: true })).toBeVisible();
   await expect(angaben.getByText("Muster Zahlstelle", { exact: true })).toBeVisible();
   await expect(angaben.getByText("Diese Forderung wurde abgetreten.", { exact: true })).toHaveCount(0);
+});
+
+test("Rechnungsliste findet eine Rechnung in Fremdwährung über beide Beträge (#2950)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Beratung in Franken");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("4800");
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await page.getByLabel("Währung", { exact: true }).fill("CHF");
+  await page.getByLabel(/^Kurs: 1 EUR =/).fill("1,25");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+
+  // 4.800,00 CHF zuzüglich 19 % sind 5.712,00 CHF, beim Kurs 1,25 also 4.569,60 €
+  await go("/rechnungen");
+  const suche = page.getByRole("searchbox").first();
+  const zeilen = page.getByRole("region", { name: "Rechnungsliste" }).locator("a.table-row");
+  for (const betrag of ["5.712,00", "4.569,60"]) {
+    await suche.fill(betrag);
+    await expect(zeilen, betrag).toHaveCount(1);
+    await expect(zeilen, betrag).toContainText("4.569,60");
+  }
+  await suche.fill("5.712,01");
+  await expect(zeilen).toHaveCount(0);
 });
