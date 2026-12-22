@@ -860,4 +860,62 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     console.info(`listFristen, drei abgegebene Jahre und ein neuer Betrieb: ${Math.round(performance.now() - start)} ms, ${zaehler.euerJeBetrieb} Durchläufe`);
     expect(zaehler.euerJeBetrieb).toBe(0);
   }, 180_000);
+
+  /*
+   * Review Runde 3b, Gegenprobe (Frage 7, Antwort an den Maintainer): Mit Dauerfristverlängerung ist die Vorauszahlung für Dezember 2025 erst am
+   * 10.02.2026 fällig und zählt im Jahr der Zahlung (BFH VIII R 25/20, docs/auswertungen.md). Photovoltaik hat 2026 keine eigene Buchung; der Anteil
+   * an der Zahlung hält den Betrieb trotzdem im Jahr 2026.
+   */
+  it("Review Runde 3b, Gegenprobe: die Vorauszahlung Dezember 2025 mit Dauerfristverlängerung, gezahlt im Februar 2026, hält Photovoltaik im Jahr 2026", async () => {
+    await reset();
+    await rechnung("2025-12-10", 50_000, "PV");
+    await sql`insert into vat_extensions (year, active, sondervorauszahlung) values (2025, true, null)`;
+    const dezember = await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      const [r] = await tx<{ id: string }[]>`insert into vat_returns (year, month, status, source, kz83, kz39, sent_at, berichtigt, corrects_id)
+        values (2025, 12, 'sent', 'berechnet', 9500, 0, now(), false, null) returning id`;
+      return r!.id;
+    });
+    await bank.allocate(actor, { kind: "ustva", transactionId: await umsatz("2026-02-10", -9_500), vatReturnId: dezember, amount: -9_500 } as never);
+    const { betriebeDesJahres, euerJeBetrieb } = await import("../auswertungen/index.ts");
+    expect((await euerJeBetrieb(2026))!.je.get(pv)!.euer.totalAusgaben).toBe(9_500);
+    expect(await betriebeDesJahres(dbModul.db, 2026)).toContain(pv);
+  }, 120_000);
+
+  /*
+   * Review Runde 3b, Gegenprobe (Frage 3): Eine Erstattung der Gewerbesteuer ist wie die Zahlung keine Betriebseinnahme (§ 4 Abs. 5b EStG); sie gibt
+   * dem einzigen Gewerbebetrieb keine Werte und hält ihn nicht im Jahr.
+   */
+  it("Review Runde 3b, Gegenprobe: eine Erstattung der Gewerbesteuer allein hält den Gewerbebetrieb nicht im Jahr", async () => {
+    await reset();
+    const { betriebeDesJahres, euerJeBetrieb } = await import("../auswertungen/index.ts");
+    await bank.allocate(actor, {
+      kind: "steuer",
+      transactionId: await umsatz("2026-06-20", 30_000),
+      amount: 30_000,
+      steuer: { art: "gewst", jahr: 2024, posten: "steuer" },
+    } as never);
+    const euer = (await euerJeBetrieb(2026))!.je.get(pv)!.euer;
+    expect([euer.totalEinnahmen, euer.totalAusgaben, euer.gewerbesteuerNichtAbziehbar]).toEqual([0, 0, -30_000]);
+    expect(await betriebeDesJahres(dbModul.db, 2026)).not.toContain(pv);
+  }, 120_000);
+
+  /*
+   * Review Runde 3b, Gegenprobe (Frage 2): IAB 2025 für die Lehrtätigkeit, investiert 2026, die Anlage ohne KOST1 erfasst (AfA beim Rückfall-Betrieb).
+   * Die Hinzurechnung nach § 7g Abs. 2 EStG im Investitionsjahr gehört dem Betrieb des IAB und hält ihn im Jahr 2026.
+   */
+  it("Review Runde 3b, Gegenprobe: die Hinzurechnung eines IAB im Investitionsjahr hält den Betrieb des IAB im Jahr, auch wenn die Anlage keine KOST1 trägt", async () => {
+    await reset();
+    const { betriebeDesJahres } = await import("../auswertungen/index.ts");
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2025-09-01T10:00:00Z') returning id`;
+    const [iabRow] = await sql<{ id: string }[]>`insert into iab_abzuege (jahr, betrag, art, kosten, bestand_vollstaendig, geprueft, betrieb_id)
+      values (2025, 150000, 'neu', 300000, true, true, ${lehre!.id}) returning id`;
+    expect(await betriebeDesJahres(dbModul.db, 2026)).not.toContain(lehre!.id);
+    const [anlage] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
+      values ('Beamer Lehre', 'edv', 'linear', '0650', '2026-03-01', 300000, 36) returning id`;
+    await sql`insert into iab_zuordnungen (iab_id, asset_id, hinzurechnung, herabsetzung, nutzung_bestaetigt)
+      values (${iabRow!.id}, ${anlage!.id}, 150000, 150000, true)`;
+    expect(await betriebeDesJahres(dbModul.db, 2026)).toContain(lehre!.id);
+  }, 120_000);
 });
