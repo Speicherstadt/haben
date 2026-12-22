@@ -139,7 +139,7 @@ export const DURCHLAEUFE = {
   "kontakte-tags": 98,
   // Hinweis auf eine abweichende IBAN aus der KI-Auslesung (#487): In belege-steuern-bank läge der Abschnitt über 240 s (e2e/dauern.ts)
   "belege-steuern-ki-iban": 99,
-  // Kostenstellen und „davon privat“ aus belege-steuern-vorsteuer getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  // Kostenstellen und die Lage von „davon privat“ aus belege-steuern-vorsteuer getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-kostenstellen": 100,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;

@@ -27,8 +27,8 @@ import { gehe, warteAufHydrierung } from "./warten.ts";
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, abgespalten aus belege-steuern-vorsteuer,
  * damit beide auch auf langsamen Runnern unter 240 s bleiben (e2e/dauern.ts): Kostenstellen an Positionen, in den
- * Einstellungen und am Dauerbeleg, dazu die Unterzeile „davon privat“. Beginnt mit dem Abzug nach Einrichtung und
- * Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
+ * Einstellungen und am Dauerbeleg, dazu Lage und Meldungen der Unterzeile „davon privat“. Beginnt mit dem Abzug nach
+ * Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
 
 const DURCHLAUF = "belege-steuern-kostenstellen" satisfies Durchlauf;
@@ -359,7 +359,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.reload();
   await warteAufHydrierung(page);
   await kostenstelleSpalteGeprueft(browser, page.url());
-  // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
+  // Der Beleg gehört nur diesem Test
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?(\?.*)?$/);
 });

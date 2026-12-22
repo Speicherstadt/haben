@@ -11,8 +11,8 @@ import { gehe, serverAufrufe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * „Ohne Vorsteuerabzug“, eigene Konten, Vorsteueranteile, Leistungszeitraum und Teilleistungen. Beginnt mit dem Abzug
- * nach Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
+ * „Ohne Vorsteuerabzug“, eigene Konten, Vorsteueranteile, Privatanteil, Leistungszeitraum und Teilleistungen. Beginnt mit
+ * dem Abzug nach Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
 
 const DURCHLAUF = "belege-steuern-vorsteuer" satisfies Durchlauf;
