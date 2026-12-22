@@ -51,6 +51,8 @@ export interface ZeileOhneSatz {
   steuersatz: string;
   net: Cents | null;
   tax: Cents | null;
+  /** Mit dem Vorzeichen der Zeile */
+  brutto: Cents | null;
 }
 
 /**

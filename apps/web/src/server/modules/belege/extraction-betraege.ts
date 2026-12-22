@@ -17,13 +17,14 @@ export const mitVorzeichen = (cents: Cents, sign: number): Cents => (cents === 0
  * Liest die Betragszeilen der Antwort: Beträge, Rundung und das Vorzeichen jeder Zeile (#2485). Fehlt `vorzeichen`
  * (ältere Antworten), gilt das Vorzeichen des Belegkopfs; `ohneVorzeichen` zählt die gelesenen Zeilen ohne Feld, damit
  * `toFields` den Rückfall melden kann. Eine Zeile ohne lesbaren oder unterstützten Steuersatz wird ein Hinweis statt eines
- * Betrags (#2805); sie steht in `ohneSatz`, denn was der Hinweis rät, hängt an der Steuerbehandlung (`satzFehltHinweis`).
+ * Betrags (#2805); sie steht in `ohneSatz`, denn was der Hinweis rät, hängt an der Steuerbehandlung (`satzFehltHinweis`). `gesamt` ist
+ * dann die Summe aller Zeilen mit ihr, falls der Beleg kein Gesamt nennt; sonst null.
  */
 export function betraegeLesen(
   extraction: Extraction,
   betrag: (cents: Cents) => string,
   warnings: string[],
-): { amounts: ExtractedFields["amounts"]; ohneVorzeichen: number; ohneSatz: ZeileOhneSatz[] } {
+): { amounts: ExtractedFields["amounts"]; ohneVorzeichen: number; ohneSatz: ZeileOhneSatz[]; gesamt: Cents | null } {
   // Vorzeichen für den Belegkopf (Zahlungsrichtung, Gesamtbetrag); die Beträge tragen ihr eigenes (#2485)
   const belegSign = extraction.istGutschrift ? -1 : 1;
   // let: gezählt neben den Zeilen, die flatMap zurückgibt
@@ -32,9 +33,12 @@ export function betraegeLesen(
   const amounts = extraction.betraege.flatMap((row) => {
     const net = decimalToCentsGerundet(row.netto);
     const tax = decimalToCentsGerundet(row.steuer);
+    // Fehlt das Vorzeichen (ältere Antworten oder null), gilt der Belegkopf für alle Zeilen wie bisher
+    const zeilenSign = row.vorzeichen == null ? belegSign : row.vorzeichen === "minus" ? -1 : 1;
     const taxRate = satzAusText(row.steuersatz);
     if (taxRate === null) {
-      ohneSatz.push({ steuersatz: row.steuersatz, net: net?.cents ?? null, tax: tax?.cents ?? null });
+      const brutto = net && tax ? mitVorzeichen(net.cents, zeilenSign) + mitVorzeichen(tax.cents, zeilenSign) : null;
+      ohneSatz.push({ steuersatz: row.steuersatz, net: net?.cents ?? null, tax: tax?.cents ?? null, brutto });
       return [];
     }
     const satz = satzText(taxRate);
@@ -45,9 +49,7 @@ export function betraegeLesen(
     if (net.gerundet || tax.gerundet) {
       warnings.push(`Betrag zu ${satz} mit mehr als zwei Nachkommastellen: netto ${betrag(net.cents)}, Steuer ${betrag(tax.cents)}, gerundet`);
     }
-    // Fehlt das Vorzeichen (ältere Antworten oder null), gilt der Belegkopf für alle Zeilen wie bisher
     if (row.vorzeichen == null) ohneVorzeichen += 1;
-    const zeilenSign = row.vorzeichen == null ? belegSign : row.vorzeichen === "minus" ? -1 : 1;
     // Ein gedrucktes Minus geht in `mitVorzeichen` verloren (Math.abs); die Richtungsprüfung könnte es dann nicht mehr
     // sehen, weil das Vorzeichen vorher normalisiert wurde. Aus einer als Gutschrift gelesenen Zeile würde still eine
     // Leistung. Deshalb hier melden, solange das gedruckte Vorzeichen noch da ist (#2485).
@@ -68,7 +70,13 @@ export function betraegeLesen(
       },
     ];
   });
-  return { amounts, ohneVorzeichen, ohneSatz };
+  // Ohne Zeile mit fehlendem Satz oder mit einem unleserlichen Betrag gibt es nichts zu rechnen
+  const alleLesbar = ohneSatz.every((zeile) => zeile.brutto !== null) && amounts.length + ohneSatz.length === extraction.betraege.length;
+  const gesamt =
+    ohneSatz.length > 0 && alleLesbar
+      ? amounts.reduce<Cents>((summe, a) => summe + a.net + a.tax, 0) + ohneSatz.reduce<Cents>((summe, zeile) => summe + (zeile.brutto ?? 0), 0)
+      : null;
+  return { amounts, ohneVorzeichen, ohneSatz, gesamt };
 }
 
 /**

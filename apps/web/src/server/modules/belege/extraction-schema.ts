@@ -137,7 +137,7 @@ export interface ExtractedFields {
    * Speichern nicht mehr zu erkennen.
    */
   abrechnung?: AbrechnungMerker | null;
-  /** Gesamt laut Beleg in Belegwährung (#1975, documents.stated_gross); null, wenn der Beleg keins nennt oder es nicht lesbar ist */
+  /** Gesamt laut Beleg in Belegwährung (#1975, documents.stated_gross); null, wenn der Beleg keins nennt oder es nicht lesbar ist, außer neben einer Zeile ohne Satz */
   statedGross?: Cents | null;
   /** Laut KI gar kein Beleg (#2353): kein Vorschlag für Kategorie und Bezahlung, in der Liste „Kein Beleg?“ */
   keinBeleg?: boolean;
@@ -248,6 +248,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const amounts = abrechnung?.amounts ?? gelesen.amounts;
   const gross = abrechnung?.gross ?? grossBetrag?.cents ?? null;
   const richtung = abrechnung?.richtung ?? belegSign;
+  // Ohne gelesenes Gesamt sähe der Rest neben einer Zeile ohne Satz vollständig aus und ließe sich buchen (#2805)
+  const gerechnet = gross === null ? gelesen.gesamt : null;
+  if (gerechnet !== null) warnings.push(`Kein Gesamtbetrag gelesen: ${betrag(gerechnet)} sind aus allen gelesenen Beträgen gerechnet, prüf sie am Beleg`);
   const ohneVorzeichen = abrechnung ? 0 : gelesen.ohneVorzeichen;
   const vorzeichen = vorzeichenJeSatz(amounts, warnings);
   // Angegeben, aber nicht lesbar: etwa genau drei Nachkommastellen oder ein Betrag über der Obergrenze (#1922). Ohne diesen Hinweis fiele die
@@ -332,7 +335,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     abrechnung: gemerkt,
     // Mit dem Vorzeichen aus `kopfRichtung` (#2485; bei Nullsumme der Rechenweg, #3062); `mitVorzeichen`, damit ein
     // Gesamtbetrag von 0 nicht als −0 herauskommt.
-    statedGross: gross === null ? null : mitVorzeichen(gross, kopfRichtung),
+    statedGross: gross === null ? gerechnet : mitVorzeichen(gross, kopfRichtung),
     keinBeleg,
     // Kein Beleg (#2353): nur der Grund. Hinweise zu Beträgen, Währung und Zeilen beträfen Werte, die bei einer Beilage
     // nicht gespeichert werden (ohneBelegdaten); die Felder bleiben trotzdem, wie die KI sie las, denn die Erkennung eigener
