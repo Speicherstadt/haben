@@ -1,0 +1,70 @@
+import { Link } from "@tanstack/react-router";
+import { sperrendePunkte } from "../../lib/jahresabschluss.ts";
+import { afaBuchenTexte, type AbschlussAfaStand } from "../../lib/offene-afa.ts";
+import { useAfaBuchen } from "../AfaBuchen.tsx";
+import { NoticeBanner } from "../NoticeBanner.tsx";
+
+/** Was die Karte vom Jahresabschluss liest (getJahresabschluss) */
+interface PunkteDaten {
+  year: number;
+  kapitalgesellschaft: boolean;
+  issues: readonly { tone: string; text: string; laufend?: true | undefined; afa?: true | undefined }[];
+  afaBuchen: AbschlussAfaStand | null;
+}
+
+/** Was am Jahr noch zu klären ist; fehlende AfA lässt sich hier buchen (#3545) */
+export function OffenePunkte({ data }: { data: PunkteDaten }) {
+  const { year, issues, afaBuchen, kapitalgesellschaft } = data;
+  // Die Meldung nach dem Buchen steht außerhalb der Karte: Mit dem letzten Punkt fällt die Karte weg
+  const afa = useAfaBuchen(afaBuchen ?? { jahr: year, anlagen: 0, summe: 0, fahrzeuge: [], buchbar: false }, {
+    person: !kapitalgesellschaft,
+    zuDenAnlagen: true,
+  });
+  const sperrend = new Set(sperrendePunkte(data));
+  return (
+    <>
+      {issues.length > 0 && (
+        <section className="card" aria-labelledby="issues-heading">
+          <h2 id="issues-heading" style={{ marginTop: 0 }}>
+            Offene Punkte
+          </h2>
+          <ul className="stack" style={{ margin: 0, gap: 4 }}>
+            {issues.map((i) => (
+              <li key={i.text}>
+                {sperrend.has(i) ? "Vor dem Abschluss: " : ""}
+                {i.text}
+              </li>
+            ))}
+          </ul>
+          {afaBuchen &&
+            (afaBuchen.buchbar ? (
+              <>
+                <p className="small muted" style={{ maxWidth: 760 }}>
+                  {reihenfolge(afaBuchen, Boolean(issues.some((i) => i.laufend)))}
+                </p>
+                <button type="button" className="btn" onClick={afa.oeffnen} disabled={afa.busy}>
+                  {afa.titel}
+                </button>
+              </>
+            ) : (
+              <p style={{ marginBottom: 0 }}>
+                <Link to="/anlagen" search={{ jahr: year }}>
+                  Zu den Anlagen
+                </Link>
+              </p>
+            ))}
+        </section>
+      )}
+      {afa.rueckfrage}
+      <NoticeBanner notice={afa.notice} />
+    </>
+  );
+}
+
+/** Wann die AfA zu buchen ist: Hängen Steuern am Ergebnis, vor den Rückstellungen, sonst auch erst mit dem Abschluss */
+function reihenfolge(stand: AbschlussAfaStand, laufend: boolean): string | null {
+  const { was } = afaBuchenTexte(stand);
+  if (stand.mitAbschluss) return `Buche die ${was} hier oder zusammen mit dem Abschluss.`;
+  if (laufend) return null;
+  return `Buche die ${was} zuerst und prüfe danach die Steuerrückstellungen: Mit dem Ergebnis ändern sich auch die Steuern.`;
+}
