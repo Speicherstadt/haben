@@ -1,5 +1,5 @@
-import { direktBuchen, filterKnopf, filtern, umsatzWaehlen } from "./bank-panel.ts";
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { detailabruf, direktBuchen, filterKnopf, filtern, listenabruf, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
+import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { abgearbeitet, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
@@ -23,10 +23,6 @@ test("Nach dem Direktlink auf einen zugeordneten Umsatz öffnet die Hauptnavigat
   await expect(page.locator(".tx-row.selected")).toContainText("Rheinpixel GmbH");
   await expect(details.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
 });
-
-const serverfunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
-/** Der Abruf der Umsatzliste; nur er nennt die Sortierung, der Abruf der Details eines Umsatzes nicht */
-const listenabruf = (url: URL) => serverfunktion(url) && Boolean(url.searchParams.get("payload")?.includes('"sort"'));
 
 test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
@@ -61,26 +57,6 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
   expect(abfragen.length).toBeGreaterThan(0);
   expect(listenAbrufe).toEqual([]);
 });
-
-/** Hält die Serverfunktionen an (`welche`, sonst alle), bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
-async function serverAnhalten(page: Page, welche = serverfunktion) {
-  const wartend: Route[] = [];
-  let halten = false;
-  await page.route(welche, (route) => (halten ? void wartend.push(route) : route.continue()));
-  return {
-    anhalten: () => {
-      halten = true;
-    },
-    wartet: async () => {
-      await expect.poll(() => wartend.length).toBeGreaterThan(0);
-      await abgearbeitet(page);
-    },
-    freigeben: async () => {
-      halten = false;
-      for (const route of wartend.splice(0)) await route.continue().catch(() => undefined);
-    },
-  };
-}
 
 /** Die ersten vier Umsätze unter „Alle“, der erste aus dem Loader; `gewaehlt` nennt die Stelle des markierten (-1: keiner) */
 async function vierUmsaetze(page: Page) {
@@ -175,6 +151,21 @@ test("Kommt die Liste erst nach dem Wechsel des Umsatzes an, bleiben der gewähl
   await mitServerAufrufen(page, () => liste.freigeben());
   await expect(gewaehlter).toContainClass("selected");
   await expect(betrag).toHaveValue("12,34");
+});
+
+test("Lädt die Liste für den gewählten Umsatz neu, gelten ihre Details ohne weiteren Abruf", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const zeile = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  await umsatzWaehlen(zeile);
+  const abrufe: string[] = [];
+  page.on("request", (anfrage) => {
+    const url = new URL(anfrage.url());
+    if (listenabruf(url)) abrufe.push("Liste");
+    if (detailabruf(url)) abrufe.push("Details");
+  });
+  await mitServerAufrufen(page, () => zeile.click());
+  await mitServerAufrufen(page, () => abgearbeitet(page), { keinerNoetig: true });
+  expect(abrufe).toEqual(["Liste"]);
 });
 
 test("Zurück in einer schon geladenen Liste gilt sofort deren Umsatz, nicht der aus der anderen Liste", async ({ page }) => {

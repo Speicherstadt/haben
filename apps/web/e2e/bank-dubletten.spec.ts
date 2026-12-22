@@ -1,10 +1,10 @@
 import { type EbTransaction, enableBankingStatement } from "@haben/import";
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { erwarteOffen, wegWaehlen } from "./bank-panel.ts";
+import { erwarteOffen, serverAnhalten, wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten, searchCombobox } from "./einrichtung.ts";
-import { abgearbeitet, gehe, warteAufSeite } from "./warten.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 const DURCHLAUF = "bank-dubletten";
 const URSPRUENGLICH = "TEST K UNDENREFERENZ X0";
@@ -89,15 +89,12 @@ async function kontoZurueck(page: Page, paypalId: string) {
   await kachel("Musterkonto").click();
   await expect(details).toContainText("42,80");
   await warteAufSeite(page);
-  const wartend: Route[] = [];
-  const serverfunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
-  await page.route(serverfunktion, (route) => void wartend.push(route));
+  const server = await serverAnhalten(page);
+  server.anhalten();
   await kachel("PayPal").click();
-  await expect.poll(() => wartend.length).toBeGreaterThan(0);
-  await abgearbeitet(page);
+  await server.wartet();
   await expect(details).toContainText("42,00", { timeout: 2_000 });
-  for (const route of wartend) await route.continue();
-  await page.unroute(serverfunktion);
+  await server.freigeben();
 }
 
 test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ page }) => {
