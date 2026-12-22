@@ -39,7 +39,7 @@ const fremd = (eingabe: { currency: string }) => eingabe.currency !== "EUR";
  * Beträge je Satz der Eingabe: mit `positions` aus ihnen summiert, die Steuer je Satz aus `amounts`, wenn sie dort für den
  * Satz steht, sonst kaufmännisch aus dem Netto; Vorsteueranteil je Satz aus `amounts`. Bei Fremdwährung gilt das für die
  * Beträge laut Beleg, Euro rechnet euroAmounts mit dem Kurs. Ohne `positions` die Beträge wie eingegeben. Die leere
- * Position mit der Kostenstelle vom Hochladen (#3501) ergibt keinen Satz zu 0,00 €.
+ * Position mit der Kostenstelle vom Hochladen (#3501) ergibt keinen Satz zu 0,00 €, außer die Steuer laut Beleg steht schon da.
  */
 export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
   if (eingabe.positions.length === 0) return eingabe.amounts;
@@ -48,7 +48,7 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
     const tax = fremd(eingabe) ? a.originalTax : a.tax;
     return tax === null ? [] : [{ taxRate: a.taxRate, tax }];
   });
-  const mitBetrag = eingabe.positions.filter((p) => !istVorgabePosition(p));
+  const mitBetrag = eingabe.positions.filter((p) => !istVorgabePosition(p) || steuer.some((s) => s.taxRate === p.taxRate && s.tax !== 0));
   return betraegeAusPositionen(mitBetrag, steuer).map(({ taxRate, net, tax }) => {
     const vorsteuerAnteil = korrektur(taxRate)?.vorsteuerAnteil ?? null;
     return fremd(eingabe)

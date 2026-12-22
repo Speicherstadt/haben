@@ -1,4 +1,5 @@
 import { formatDecimal, formatEuro, PRIVATENTNAHME } from "@haben/core";
+import { useState } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { kostenstellenEintraege } from "../../../components/KostenstelleWahl.tsx";
 import { Select } from "../../../components/Select.tsx";
@@ -37,10 +38,13 @@ export const betragKopf = (f: DocumentFormState) => `${betragName(f)}${f.foreign
 
 /**
  * Die vorhandenen DATEV-Felder teilen sich eine Spalte, auch wenn beide belegt sind. Die erste Auswahl steht auf der Höhe
- * der übrigen Felder (#2818), unter dem Namen „Kostenstelle“; „KOST2“ steht zwischen beiden Auswahlen.
+ * der übrigen Felder (#2818), unter dem Namen „Kostenstelle“; „KOST2“ steht zwischen beiden Auswahlen. Ohne Kategorie
+ * steht sie nur, wenn die Position schon eine Kostenstelle mitbringt, etwa vom Hochladen über die REST-API (#3501), und
+ * bleibt dann auch nach dem Abwählen stehen, damit der Fokus nicht verloren geht.
  */
 export function KostenstelleZelle({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
-  if (p.category === "" || ohneKostenstelle(p.category)) return <div className="position-kost leer" />;
+  const [mitgebracht] = useState(Boolean(p.kost1Id || p.kost2Id));
+  if ((p.category === "" && !mitgebracht) || ohneKostenstelle(p.category)) return <div className="position-kost leer" />;
   const kost1 = kostenstellenEintraege(data.kostenstellen, p.kost1Id, "kost1");
   const kost2 = kostenstellenEintraege(data.kostenstellen, p.kost2Id, "kost2");
   const mitKost1 = kost1.length > 1;

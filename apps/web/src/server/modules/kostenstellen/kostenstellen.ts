@@ -9,6 +9,16 @@ export const COST_CENTER_DIMENSIONS = ["kost1", "kost2"] as const;
 export type CostCenterDimension = (typeof COST_CENTER_DIMENSIONS)[number];
 export class CostCenterError extends UserError {}
 
+/** Abgelehnte Kennungen (costCentersByCode), je Feld mit eigener Meldung */
+export class CostCenterCodeError extends CostCenterError {
+  readonly issues: readonly { path: CostCenterDimension; message: string }[];
+
+  constructor(issues: readonly { path: CostCenterDimension; message: string }[]) {
+    super(issues.map((issue) => issue.message).join(" "), { felder: issues.map((issue) => issue.path) });
+    this.issues = issues;
+  }
+}
+
 export interface CostCenter {
   id: string;
   dimension: CostCenterDimension;
@@ -124,7 +134,7 @@ export async function setCostCenterArchived(actor: string, id: string, archived:
 
 /**
  * Kostenstellen zu ihren Kennungen, etwa aus der REST-API (#3501), gesperrt in der Reihenfolge von prepareCostCenterCodes.
- * Eine unbekannte oder archivierte lehnt sie ab; `felder` nennt, in welchem Feld.
+ * Eine unbekannte oder archivierte lehnt sie ab und nennt je Feld den Grund.
  */
 export async function costCentersByCode(tx: Tx, codes: Partial<CostCenterCodes>): Promise<CostCenterAssignment> {
   const gesucht = COST_CENTER_DIMENSIONS.flatMap((dimension) => (codes[dimension] ? [{ dimension, code: codes[dimension] }] : []));
@@ -142,10 +152,13 @@ export async function costCentersByCode(tx: Tx, codes: Partial<CostCenterCodes>)
   const gefunden = gesucht.map((stelle) => ({ ...stelle, center: centers.find((c) => c.dimension === stelle.dimension && c.code === stelle.code) }));
   const abgelehnt = gefunden.filter(({ center }) => !center || center.archivedAt !== null);
   if (abgelehnt.length > 0) {
-    const meldungen = abgelehnt.map(
-      ({ dimension, code, center }) => `Die Kostenstelle ${dimension.toUpperCase()} „${code}“ ${center ? "ist archiviert" : "gibt es nicht"}.`,
+    const grund = (center: CostCenter | undefined) => (center ? "ist archiviert" : "gibt es nicht");
+    throw new CostCenterCodeError(
+      abgelehnt.map(({ dimension, code, center }) => ({
+        path: dimension,
+        message: `Die Kostenstelle ${dimension.toUpperCase()} „${code}“ ${grund(center)}.`,
+      })),
     );
-    throw new CostCenterError(meldungen.join(" "), { felder: abgelehnt.map(({ dimension }) => dimension) });
   }
   const idVon = (dimension: CostCenterDimension) => gefunden.find((stelle) => stelle.dimension === dimension)?.center?.id ?? null;
   return { kost1Id: idVon("kost1"), kost2Id: idVon("kost2") };

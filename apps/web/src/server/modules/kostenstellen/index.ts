@@ -9,6 +9,7 @@ export {
   prepareCostCenterCodes,
   renameCostCenter,
   setCostCenterArchived,
+  CostCenterCodeError,
   CostCenterError,
   type CostCenter,
   type CostCenterAssignment,

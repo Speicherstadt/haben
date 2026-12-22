@@ -17,7 +17,7 @@ import {
 } from "../belege/index.ts";
 import { type DocumentKind, sniff } from "../../storage.ts";
 import { assetIdOfDocument } from "../buchhaltung/index.ts";
-import { CostCenterError } from "../kostenstellen/index.ts";
+import { CostCenterCodeError } from "../kostenstellen/index.ts";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { fail, fileProblemFailure, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { db } from "../../db/index.ts";
@@ -243,7 +243,7 @@ export async function createDocumentHandler(request: ApiRequest): Promise<ApiRes
     if (duplicate) return await existing(id, reference, request);
     return await respondWith(id, request, 201, { Location: location(id) });
   } catch (error) {
-    if (!(error instanceof CostCenterError)) throw error;
-    return fail("unprocessable", error.message, { issues: error.felder.map((path) => ({ path, message: error.message })) });
+    if (!(error instanceof CostCenterCodeError)) throw error;
+    return fail("unprocessable", error.message, { issues: [...error.issues] });
   }
 }
