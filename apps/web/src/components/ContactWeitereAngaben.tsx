@@ -7,6 +7,7 @@ import { type BankverbindungOption, BankverbindungField } from "./Bankverbindung
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
 import { Field } from "./Field.tsx";
 import { parseSkontoRows, SkontoFields, type SkontoRow } from "./SkontoFields.tsx";
+import { ContactPersonenkonten, type PersonenkontenStand, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
 import { WeitereAngaben } from "./WeitereAngaben.tsx";
 
 export interface KontaktWeitereWerte {
@@ -92,6 +93,7 @@ export function ContactWeitereAngaben({
   bankverbindungen = { liste: [], standardIban: "" },
   kleinunternehmer,
   onGeaendert: melden,
+  personenkonten = { rollen: { debitor: initial.isCustomer ?? true, kreditor: initial.isSupplier ?? false }, naechste: null, fehler: null },
 }: {
   initial: ContactInput;
   ownSkonto: boolean;
@@ -106,9 +108,10 @@ export function ContactWeitereAngaben({
   kleinunternehmer?: boolean | undefined;
   /** Eine Änderung ohne `input`-Ereignis, etwa an der Auswahl „Umsatzsteuer“: zählt für „Ohne Speichern verlassen?“ (#2550) */
   onGeaendert?: (() => void) | undefined;
+  /** Rollen, nächste freie Nummern und Fehler der DATEV-Personenkonten (#1439, usePersonenkonten) */
+  personenkonten?: PersonenkontenStand;
 }) {
-  const [debitorNr, setDebitorNr] = useState(String(initial.debitorNr ?? ""));
-  const [kreditorNr, setKreditorNr] = useState(String(initial.kreditorNr ?? ""));
+  const [nummern, setNummern] = useState(() => personenkontoEingaben(initial));
   const [hourlyRate, setHourlyRate] = useState(initial.hourlyRateCents == null ? "" : formatDecimal(initial.hourlyRateCents));
   const [leitwegId, setLeitwegId] = useState(initial.leitwegId);
   const [unsereLieferantennummer, setUnsereLieferantennummer] = useState(initial.unsereLieferantennummer ?? "");
@@ -117,8 +120,8 @@ export function ContactWeitereAngaben({
   const bankverbindung = bankverbindungen.liste.find((b) => b.id === bankverbindungId)?.bezeichnung ?? "";
   const [steuer, setSteuer] = useState<SteuerVorgabe>({ taxTreatment: initial.taxTreatment ?? "", taxExemption: initial.taxExemption ?? null });
   const kurz = kontaktWeitereKurz({
-    debitorNr,
-    kreditorNr,
+    debitorNr: personenkonten.rollen.debitor ? nummern.debitor.text : "",
+    kreditorNr: personenkonten.rollen.kreditor ? nummern.kreditor.text : "",
     hourlyRate,
     leitwegId,
     unsereLieferantennummer,
@@ -131,35 +134,7 @@ export function ContactWeitereAngaben({
   return (
     <div className="form-section">
       <WeitereAngaben kurz={kurz} offen={offen} onOffen={onOffen}>
-        <Field label="DATEV-Debitor" describedBy="personenkonten-hint">
-          {(control) => (
-            <input
-              {...control}
-              name="debitorNr"
-              value={debitorNr}
-              onChange={(e) => setDebitorNr(e.target.value)}
-              inputMode="numeric"
-              placeholder="optional, 10000 bis 69999"
-              className="mono"
-            />
-          )}
-        </Field>
-        <Field label="DATEV-Kreditor" describedBy="personenkonten-hint">
-          {(control) => (
-            <input
-              {...control}
-              name="kreditorNr"
-              value={kreditorNr}
-              onChange={(e) => setKreditorNr(e.target.value)}
-              inputMode="numeric"
-              placeholder="optional, 70000 bis 99999"
-              className="mono"
-            />
-          )}
-        </Field>
-        <p id="personenkonten-hint" className="field-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
-          Personenkonten für den DATEV-Export an die Steuerberatung, getrennt von Kunden- und Lieferantennummer.
-        </p>
+        <ContactPersonenkonten gespeichert={initial} werte={nummern} onWerte={setNummern} onVergeben={melden} {...personenkonten} />
         <Field label="Stundensatz (€, optional)" hint="Vorgabe für neue Leistungseinträge dieses Kunden; jeder Eintrag behält den Satz vom Anlegen.">
           {(control) => (
             <input
