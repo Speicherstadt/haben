@@ -107,10 +107,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     "leased_vehicle_years",
     "bank_statements",
     "bank_statement_cancellations",
-  ])(
-    "baut %s aus dem Dokument wieder auf",
-    async (art) => aufbauen(art),
-  );
+  ])("baut %s aus dem Dokument wieder auf", async (art) => aufbauen(art));
 
   /**
    * Die Zeile aus dem Dokument (mit den PDFs aus seal_contents) gleicht der in der Tabelle, Spalte für Spalte, ebenso jede

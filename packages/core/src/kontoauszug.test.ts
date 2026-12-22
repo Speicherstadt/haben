@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { auszugKandidatenZeitraum, auszugSaldenPruefung, imAuszugZeitraum } from "./kontoauszug.ts";
 import type { Cents } from "./money.ts";
 
-const c = (cent: number) => cent as Cents;
+const c = (cent: number): Cents => cent;
 
 describe("Saldenprüfung eines Kontoauszugs (#2546)", () => {
   it("rechnet Anfangssaldo plus Umsätze gegen den Endsaldo", () => {

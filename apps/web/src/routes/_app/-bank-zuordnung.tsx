@@ -59,7 +59,7 @@ export function AllocationPanel({
   if (detail.privat)
     return (
       <aside ref={z.panel} className="card" aria-label="Umsatz">
-        <UmsatzKopf tx={tx} konto={kontoName} />
+        <UmsatzKopf tx={tx} konto={kontoName} auszug={detail.auszug} />
         <div className="tx-handeln">
           <PrivatUmsatz busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
           {duplicateNotice}
@@ -79,7 +79,7 @@ export function AllocationPanel({
   ];
   return (
     <aside ref={z.panel} className="card" aria-label="Zuordnung">
-      <UmsatzKopf tx={tx} konto={kontoName} vonHand={detail.vonHand} />
+      <UmsatzKopf tx={tx} konto={kontoName} vonHand={detail.vonHand} auszug={detail.auszug} />
       <div className="tx-handeln">
         {duplicateNotice}
         <Stand z={z} />

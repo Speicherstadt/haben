@@ -35,7 +35,7 @@ export async function auszugListe(accountId: string) {
     .where(eq(s.bankAccountId, accountId))
     .groupBy(s.id, c.createdAt)
     .orderBy(desc(s.periodTo), desc(s.periodFrom), desc(s.createdAt));
-  return rows as (Omit<(typeof rows)[number], "sum"> & { sum: Cents })[];
+  return rows;
 }
 
 /**

@@ -135,6 +135,8 @@ export const DURCHLAEUFE = {
   "steuerbefreiung-auswahl": 96,
   // Abgang/Privatnutzung/Leasing/BWA aus belege-steuern-anlagen getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-anlagen-nutzung": 97,
+  // Kontoauszug als Datei (#2546): hochladen, Umsätze wählen, festschreiben, stornieren
+  "bank-kontoauszug": 98,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 

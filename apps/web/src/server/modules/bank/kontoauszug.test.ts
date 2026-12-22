@@ -11,12 +11,11 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  */
 
 const actor = "test-user";
-const cent = (wert: number) => wert as Cents;
+const cent = (wert: number): Cents => wert;
 const pdf = (text: string) => ({ bytes: new TextEncoder().encode(`%PDF-1.7\n${text}\n%%EOF`), filename: `${text}.pdf` });
 
 describe.skipIf(!testDatabaseUrl)("Kontoauszug (Postgres, #2546)", () => {
   let bank: typeof import("./index.ts");
-  let db: typeof import("../../db/index.ts");
   let sql: postgres.Sql;
   let kontoId: string;
   let umsaetze: string[];
@@ -24,7 +23,6 @@ describe.skipIf(!testDatabaseUrl)("Kontoauszug (Postgres, #2546)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     bank = await import("./index.ts");
-    db = await import("../../db/index.ts");
   }, 30_000);
 
   afterAll(async () => {

@@ -198,6 +198,7 @@ export function kartenAktionen(
     dateiFuer,
     nameUndZweck,
     vonHand,
+    zuAuszuegen,
     zuVerbindungen,
     zuStore,
     hatVerbindungen,
@@ -207,6 +208,8 @@ export function kartenAktionen(
     dateiFuer: (id: string) => void;
     nameUndZweck: (id: string) => void;
     vonHand: VonHandAktion;
+    /** Zu den Kontoauszügen als Datei (#2546), ohne Konto zum ersten */
+    zuAuszuegen: (id?: string) => void;
     zuVerbindungen: () => void;
     /** Zur Verbindung von App Store, Google Play, Etsy oder Amazon (#2900, #3138) */
     zuStore: (verbindungId: string) => void;
@@ -219,6 +222,7 @@ export function kartenAktionen(
   if (karte === "alle")
     return [
       ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.beschaeftigt, onSelect: () => void abruf.alleAbrufen() }] : []),
+      { key: "auszuege", label: "Kontoauszüge", onSelect: () => zuAuszuegen() },
       { ...alle, trenner: hatVerbindungen },
     ];
   // Ein Store, Etsy und Amazon rufen selbst ab: am Konto nur Dateien, die Verbindung steht in den Einstellungen
@@ -231,6 +235,7 @@ export function kartenAktionen(
       ? { key: "abrufen", label: "Jetzt abrufen", disabled: !abruf.abrufbar(z).geht, onSelect: () => void abruf.abrufen(z) }
       : { key: "datei", label: "Datei importieren", onSelect: () => dateiFuer(karte.id) },
     ...(vonHand.konten.has(karte.id) ? [{ key: "von-hand", label: "Umsatz eintragen …", onSelect: () => vonHand.eintragen(karte.id) }] : []),
+    { key: "auszuege", label: "Kontoauszüge", onSelect: () => zuAuszuegen(karte.id) },
     { key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(karte.id) },
     ...(z ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => (z.art === "enablebanking" ? zuVerbindungen() : abruf.zugangAendern(z)) }] : []),
     ...(store ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => zuStore(store.verbindungId) }] : []),

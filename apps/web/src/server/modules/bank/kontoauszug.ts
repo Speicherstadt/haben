@@ -154,10 +154,7 @@ export async function auszugFestschreiben(actor: string, id: string): Promise<vo
   await withActor(actor, async (tx) => {
     const statement = await entwurfSperren(tx, id);
     await kontoSperren(tx, statement.bankAccountId);
-    await tx
-      .update(schema.bankStatements)
-      .set({ lockedAt: sql`now()` })
-      .where(eq(schema.bankStatements.id, id));
+    await tx.update(schema.bankStatements).set({ lockedAt: sql`now()` }).where(eq(schema.bankStatements.id, id));
   });
 }
 

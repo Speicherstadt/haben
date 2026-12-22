@@ -78,6 +78,7 @@ describe("Aktionen des gewählten Kontos im Seitenkopf", () => {
       dateiFuer: () => {},
       nameUndZweck: () => {},
       vonHand: { konten: new Set(["giro"]), eintragen: () => {} },
+      zuAuszuegen: () => {},
       zuVerbindungen: () => {},
       zuStore: () => {},
       hatVerbindungen,

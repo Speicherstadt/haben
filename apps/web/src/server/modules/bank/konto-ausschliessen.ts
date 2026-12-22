@@ -26,7 +26,8 @@ async function hindernis(tx: Pick<typeof db, "execute">, accountId: string): Pro
   if (row?.zugeordnet) return "Ein Umsatz dieses Kontos ist schon zugeordnet. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
   if (row?.verrechnet) return "Ein Umsatz dieses Kontos ist schon verrechnet. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
   if (row?.ausgebucht) return "Zu einem Umsatz dieses Kontos gibt es eine Ausbuchung. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
-  if (row?.auszug) return "Zu diesem Konto gibt es einen festgeschriebenen Kontoauszug. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
+  if (row?.auszug)
+    return "Zu diesem Konto gibt es einen festgeschriebenen Kontoauszug. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
   return null;
 }
 

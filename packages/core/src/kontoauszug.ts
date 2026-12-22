@@ -23,14 +23,12 @@ export function auszugKandidatenZeitraum({ von, bis }: AuszugZeitraum): AuszugZe
  * `differenzEnde`: Anfangssaldo plus Umsätze minus Endsaldo; `differenzAnfang`: Anfangssaldo minus Endsaldo des Auszugs
  * davor. null, wenn es aufgeht oder eine Angabe fehlt.
  */
-export function auszugSaldenPruefung(salden: {
-  anfang: Cents | null;
-  ende: Cents | null;
-  betraege: readonly Cents[];
-  vorgaengerEnde: Cents | null;
-}): { differenzEnde: Cents | null; differenzAnfang: Cents | null } {
+export function auszugSaldenPruefung(salden: { anfang: Cents | null; ende: Cents | null; betraege: readonly Cents[]; vorgaengerEnde: Cents | null }): {
+  differenzEnde: Cents | null;
+  differenzAnfang: Cents | null;
+} {
   const { anfang, ende, betraege, vorgaengerEnde } = salden;
-  const abweichung = (a: number | null, b: number | null) => (a === null || b === null || a === b ? null : ((a - b) as Cents));
+  const abweichung = (a: number | null, b: number | null): Cents | null => (a === null || b === null || a === b ? null : a - b);
   const gerechnet = anfang === null ? null : betraege.reduce<number>((summe, betrag) => summe + betrag, anfang);
   return { differenzEnde: abweichung(gerechnet, ende), differenzAnfang: abweichung(anfang, vorgaengerEnde) };
 }

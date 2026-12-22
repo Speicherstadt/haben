@@ -62,7 +62,7 @@ import { deleteEnableBankingSettings, enableBankingSettingsSchema, enableBanking
 import { chooseConnectionAccounts, kontenwahlLaden, listBanks, removeConnection, startConnection, syncConnection } from "../modules/bank/index.ts";
 import { fintsConfigured } from "../modules/bank/index.ts";
 import { klaerungView, resolveConflict, resolveConflictSchema } from "../modules/bank/index.ts";
-import { vonHand, vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
+import { auszugZumUmsatz, vonHand, vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
 import { abrufUndKarten, kontenAngaben } from "./bank-karten.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
@@ -84,13 +84,15 @@ export const getBankOverview = createServerFn({ method: "GET" })
       bewegung: z.enum(["zugang", "abgang"]).optional(),
       /** Nur Umsätze mit offenem Duplikatsverdacht (#2589) */
       dublette: z.literal(true).optional(),
+      /** Nur Umsätze, die auf keinem Kontoauszug stehen (#2546) */
+      ohneauszug: z.literal(true).optional(),
       /** „Zahlung von Hand eintragen“ von einer Rechnung oder einem Beleg aus (#1867) */
       rechnung: z.uuid().optional(),
       beleg: z.uuid().optional(),
     }),
   )
   .handler(async ({ data }) => {
-    const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette };
+    const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette, ohneAuszug: data.ohneauszug };
     const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
     // „Alle Konten“ erst ab zwei Konten; mit einem zeigt die Seite dieses
     const allAccounts = data.konto === "alle" && accounts.length > 1;
@@ -138,6 +140,8 @@ export const getBankOverview = createServerFn({ method: "GET" })
             klaerung: await klaerungView(detail.transaction.id),
             /** Von Hand eingetragen (#1867): Fundstelle und Storno */
             vonHand: await vonHand(detail.transaction.id),
+            /** Kontoauszug als Datei, auf dem der Umsatz steht (#2546) */
+            auszug: await auszugZumUmsatz(detail.transaction.id),
           }
         : null,
       // Auf einem privaten Konto entfallen vier Angebote (#873)
