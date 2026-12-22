@@ -170,6 +170,18 @@ describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)
     expect(felder({ ...beleg, reverseCharge: "eu" }).reverseCharge).toBe("eu");
   });
 
+  // Ist § 13b oder Erwerb vorgeschlagen, lehnt das Buchen 0 % ab: „Bei § 13b steht jede Zeile auf 19 % oder 7 %“
+  it.each([
+    ["eu", ""],
+    ["ig_erwerb", ""],
+    ["eu", "27"],
+  ] as const)("%s mit Satz „%s“ neben 0,00 € Steuer: Der Hinweis rät nicht zu 0 Prozent", (reverseCharge, satz) => {
+    const gelesen = felder({ reverseCharge, lieferantUstId: "ATU66123456", betraege: [zeile(satz, "100.00", "0.00")], brutto: "100.00" });
+    expect(gelesen.reverseCharge).toBe(reverseCharge);
+    expect(gelesen.warnings[0]).toMatch(/^Steuersatz .*netto 100,00/);
+    expect(gelesen.warnings[0]).not.toMatch(/(mit|zu) 0\s%/);
+  });
+
   it("nennt auch ohne lesbaren Betrag, was zu tun ist", () => {
     expect(felder({ betraege: [zeile("", "x", "19.00")] }).warnings[0]).toBe("Steuersatz nicht lesbar. Lies ihn am Beleg ab und ergänze die Position");
     expect(felder({ betraege: [zeile("27", "x", "27.00")] }).warnings[0]).toBe(
