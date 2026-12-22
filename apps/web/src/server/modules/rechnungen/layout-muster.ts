@@ -25,11 +25,10 @@ import {
   loadDesign,
   loadLetterhead,
   logoInfo,
-  markenprofilFuerBeleg,
   rendererFor,
   typstMeldung,
 } from "../stammdaten/index.ts";
-import { mitProfil, sellerFrom } from "./invoice-document.ts";
+import { draftSeller } from "./invoice-document.ts";
 
 /*
  * Musteransicht der Layouts (#2057): Von jedem Layout ein Blatt mit einer Beispielrechnung, bevor man es wählt. Der
@@ -57,23 +56,22 @@ function merken(schluessel: string, muster: LayoutMuster) {
 
 /** Wann ein Muster neu zu setzen ist: Layout und Optionen, dazu alles, was auf dem Blatt steht */
 async function schluessel(ref: LayoutRef, optionen: Record<string, string> | undefined, profil: string | null): Promise<string> {
-  const [design, logo, background, firma, schriften, eigenStand, kontakt] = await Promise.all([
+  const [design, logo, background, verkaeufer, schriften, eigenStand] = await Promise.all([
     loadDesign(db, profil),
     logoInfo(profil),
     backgroundInfo(profil),
-    loadCompany(),
+    // Mit den Angaben des Zahlungskontos: Sie ändern sich, ohne dass sich Firma oder Profil ändern
+    musterVerkaeufer(profil),
     fontsForRender(),
     ref.kind === "eigen" ? db.select({ sha256: schema.belegLayouts.sha256 }).from(schema.belegLayouts).where(eq(schema.belegLayouts.id, ref.id)) : [],
-    markenprofilFuerBeleg(db, profil),
   ]);
   return JSON.stringify([
     ref,
-    kontakt,
     optionen ?? null,
     design,
     logo?.sha256 ?? null,
     background?.sha256 ?? null,
-    firma,
+    verkaeufer,
     schriften.map((schrift) => schrift.sha256),
     eigenStand[0]?.sha256 ?? null,
   ]);
@@ -107,9 +105,9 @@ async function setzen(
   return eingebaut({ kind: "eingebaut", id: ref.id }, optionen, renderer, profil);
 }
 
-/** Verkäufer der Muster wie auf den Belegen des Profils: Firmendaten mit dessen Kontaktangaben */
+/** Verkäufer der Muster wie auf den Belegen des Profils: Firmendaten mit dessen Kontaktangaben und Zahlungskonto */
 async function musterVerkaeufer(profil: string | null) {
-  return mitProfil(sellerFrom(await loadCompany()), await markenprofilFuerBeleg(db, profil));
+  return draftSeller(db, await loadCompany(), { bankverbindungId: null, letterheadProfileId: profil });
 }
 
 /** Eingebautes Layout mit den Optionen der Auswahl; sonst wie die Vorschau der Editoren */

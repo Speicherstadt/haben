@@ -70,9 +70,10 @@ export function sellerFrom(company: Company, bank: SellerBank | null = null): Se
 }
 
 /**
- * Verkäufer eines Entwurfs mit dessen Zahlungskonto (#1887) und Markenprofil (#245). Das Konto: das am Beleg gewählte,
- * sonst das des Profils, sonst der Standard aus den Firmendaten. Eine Lastschrift zieht Haben immer auf das Konto aus den
- * Firmendaten ein (Gläubigerkonto der SEPA-Datei); dann steht auch auf dem Beleg der Standard.
+ * Verkäufer eines Entwurfs mit dessen Zahlungskonto (#1887) und Markenprofil (#245), auch für Vorschauen und freie Belege
+ * ohne eigene Wahl (`bankverbindungId: null`). Das Konto: das am Beleg gewählte, sonst das des Profils, sonst der Standard
+ * aus den Firmendaten. Eine Lastschrift zieht Haben immer auf das Konto aus den Firmendaten ein (Gläubigerkonto der
+ * SEPA-Datei); dann steht auch auf dem Beleg der Standard.
  */
 export async function draftSeller(
   q: Db | Tx,
@@ -90,7 +91,7 @@ export async function draftSeller(
  * und BT-43), dazu Marke und Website für Layout und Fußzeile. Name, Anschrift und Steuerdaten bleiben die der Firma: Auf
  * der Rechnung steht der vollständige Name des leistenden Unternehmers (§ 14 Abs. 4 Nr. 1 UStG), die Marke kommt nur dazu.
  */
-export function mitProfil(seller: Seller, profil: ProfilFuerBeleg | null): Seller {
+function mitProfil(seller: Seller, profil: ProfilFuerBeleg | null): Seller {
   if (!profil) return seller;
   return {
     ...seller,
