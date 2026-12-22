@@ -802,4 +802,19 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
   }, 120_000);
 
+  /*
+   * Review Runde 3b, Befund 2 (Frage 1, Karte): Beratung und Photovoltaik haben 2025 je eine Anlage EÜR übermittelt; danach ist Photovoltaik verkauft
+   * und „Mehrere Betriebe“ aus. Es gibt nichts mehr abzugeben, die Karte meldet trotzdem den Fehler „Schalte mehrere Betriebe wieder ein, um die übrigen
+   * abzugeben“ und sperrt (sperrgrund); der Stand der Karte ist „Offen“, weil ohne Betriebe nur eine gemeinsame Abgabe als abgegeben zählt.
+   */
+  it("Review Runde 3b: ein je Betrieb vollständig abgegebenes Jahr zeigt bei ausgeschalteten Betrieben keinen Fehler und gilt als abgegeben", async () => {
+    await reset();
+    expect((await abgabe("send", ber)).ok).toBe(true);
+    expect((await abgabe("send", pv)).ok).toBe(true);
+    await sql`update company set mehrere_betriebe = false`;
+    const stand = (await annual.annualOverview(YEAR, TODAY)).euer;
+    expect(stand.issues.filter((i) => i.tone === "fehler").map((i) => i.text)).toEqual([]);
+    expect(stand.sent ?? stand.submitted, "Stand der Karte: abgegeben").not.toBeNull();
+  }, 120_000);
+
 });
