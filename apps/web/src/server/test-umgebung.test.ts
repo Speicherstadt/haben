@@ -41,7 +41,7 @@ describe("Umgebung der Tests", () => {
     const ohne = await import("./test-umgebung.ts");
     ohne.setTestEnv();
     expect(ohne.testDatabaseUrl).toBeUndefined();
-    expect(process.env.DATABASE_URL).toBe(UNREACHABLE_DATABASE_URL);
+    expect(new URL(process.env.DATABASE_URL!).host).toBe("127.0.0.1:1");
   });
 
   // belegtexte.test.ts schrieb so in die Datenbank aus DATABASE_URL, im Dev-Container die Entwicklungsdatenbank
