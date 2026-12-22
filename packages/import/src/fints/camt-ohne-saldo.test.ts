@@ -19,12 +19,12 @@ const mangel = (buchung: string) => camtMangel(camtBerichte([nachricht(bericht(b
 describe("camtMangel", () => {
   it("nennt Bericht, Umsatz und Feld", () => {
     const berichte = camtBerichte([nachricht(bericht(BUCHUNG)), nachricht(bericht(BUCHUNG + BUCHUNG.replace("CRDT", "")))]);
-    expect(camtMangel(berichte ?? [])).toBe("CAMT ohne Saldo, Umsatz 2 in Bericht 2: CdtDbtInd fehlt oder ist nicht lesbar");
+    expect(camtMangel(berichte ?? [])).toBe("CAMT ohne gebuchten Saldo, Umsatz 2 in Bericht 2: CdtDbtInd fehlt oder ist nicht lesbar");
   });
 
   it.each([
     ["Ntry", "<Ntry></Ntry>"],
-    ["Sts", status("<Sts><Cd>FUTR</Cd></Sts>")],
+    ["Sts", status("<Sts><Cd>XXXX</Cd></Sts>")],
     ["Sts", status("<Sts/>")],
     ["Amt", BUCHUNG.replace("10.00", "")],
     ["Amt", BUCHUNG.replace("10.00", "10,00")],
@@ -34,13 +34,20 @@ describe("camtMangel", () => {
     ["CdtDbtInd", BUCHUNG.replace("CRDT", "HABEN")],
     ["BookgDt", BUCHUNG.replace("2026-10-05", "2026-02-30")],
     ["BookgDt", BUCHUNG.replace("2026-10-05", "05.10.2026")],
-    ["BookgDt", BUCHUNG.replace("<Dt>2026-10-05</Dt>", "")],
   ])("beanstandet %s in %s", (feld, buchung) => {
-    expect(mangel(buchung)).toBe(`CAMT ohne Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar`);
+    expect(mangel(buchung)).toBe(`CAMT ohne gebuchten Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar`);
   });
 
-  it("beanstandet weder vollständige noch nicht gebuchte Umsätze noch Berichte mit Saldo", () => {
+  it("prüft auch Berichte, die nur einen Anfangs- oder verfügbaren Saldo nennen", () => {
+    const ohneBetrag = BUCHUNG.replace("10.00", "");
+    for (const art of ["OPBD", "CLAV"]) expect(mangel(SALDO.replace("CLBD", art) + ohneBetrag)).toContain("Amt fehlt");
+    expect(mangel(SALDO + ohneBetrag)).toBeUndefined();
+  });
+
+  it("beanstandet weder vollständige noch nicht gebuchte Umsätze noch Berichte mit gebuchtem Saldo", () => {
     expect(mangel(BUCHUNG)).toBeUndefined();
+    // Statt des Buchungstags gilt die Wertstellung
+    expect(mangel(BUCHUNG.replace(/<BookgDt>.*<\/BookgDt>/, ""))).toBeUndefined();
     expect(mangel(BUCHUNG.replace("10.00", "10.00000"))).toBeUndefined();
     expect(mangel(status("<Sts><Cd>PDNG</Cd></Sts>").replace(/<BookgDt>.*<\/BookgDt>/, ""))).toBeUndefined();
     expect(mangel(`${SALDO}<Ntry></Ntry>`)).toBeUndefined();

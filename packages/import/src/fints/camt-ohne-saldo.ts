@@ -10,17 +10,16 @@ import { type CamtBericht, camtBerichte } from "./camt-berichte.ts";
  * Haben gibt solchen Berichten einen Platzhalter, damit lib-fints sie liest. Heraus nimmt ihn camtAuszuege (camt-berichte.ts):
  * Der Kontostand bleibt so unbekannt.
  *
- * lib-fints ergänzt fehlende Angaben still: Betrag 0, Haben, Buchungstag heute. Mit Saldo meldet der Kontostandsabgleich ab
- * dem zweiten Abruf einen falschen Betrag; ohne fiele er nie auf. In Berichten ohne Saldo müssen die Angaben deshalb dastehen,
- * auch der Buchungstag, den die DK freistellt (Kap. 7.2.6, BookgDt [0..1]); camt.ts verlangt ihn in einer Datei ebenso.
- * Fehlertexte nennen nur den Namen des Felds.
+ * lib-fints ergänzt fehlende Angaben still: Betrag 0, Haben. Nennt die Bank einen gebuchten Saldo, meldet der
+ * Kontostandsabgleich ab dem zweiten Abruf einen falschen Betrag; sonst, auch neben einem Anfangs- oder verfügbaren Saldo, fiele
+ * er nie auf. Dort müssen die Angaben deshalb dastehen. Fehlertexte nennen nur den Namen des Felds.
  */
 
-/** Erste Angabe, die einem Umsatz in einem Bericht ohne Saldo fehlt, als Text für die Meldung */
+/** Erste Angabe, die einem Umsatz in einem Bericht ohne gebuchten Saldo fehlt, als Text für die Meldung */
 export function camtMangel(alle: CamtBericht[]): string | undefined {
   return alle.flatMap((bericht, b) =>
     bericht.umsaetze.flatMap(({ mangel }, u) =>
-      mangel && !bericht.saldo ? [`CAMT ohne Saldo, Umsatz ${u + 1} in Bericht ${b + 1}: ${mangel} fehlt oder ist nicht lesbar`] : [],
+      mangel && !bericht.endsaldo ? [`CAMT ohne gebuchten Saldo, Umsatz ${u + 1} in Bericht ${b + 1}: ${mangel} fehlt oder ist nicht lesbar`] : [],
     ),
   )[0];
 }

@@ -7,7 +7,7 @@ const saldo = (art: string, betrag: string, tag = "2026-10-31", richtung = "CRDT
   `<Bal><Tp><CdOrPrtry><Cd>${art}</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">${betrag}</Amt><CdtDbtInd>${richtung}</CdtDbtInd><Dt><Dt>${tag}</Dt></Dt></Bal>`;
 const BUCHUNG = `<Ntry><Amt Ccy="EUR">10.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-05</Dt></BookgDt><ValDt><Dt>2026-10-05</Dt></ValDt></Ntry>`;
 /** So liest Haben BUCHUNG */
-const GEBUCHT = { gebucht: true, buchungstag: true, wertstellung: true };
+const GEBUCHT = { gebucht: true, nenntBuchungstag: true, nenntWertstellung: true };
 
 function nachricht(...berichte: string[]): string {
   return `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08"><BkToCstmrAcctRpt><GrpHdr><MsgId>M1</MsgId></GrpHdr>${berichte.join("")}</BkToCstmrAcctRpt></Document>`;
@@ -39,7 +39,6 @@ describe("camtBerichte", () => {
     ["ein camt.053", `<Document><BkToCstmrStmt><Stmt><Id>S1</Id>${BUCHUNG}</Stmt></BkToCstmrStmt></Document>`],
     ["ein leeres Dokument", "<Document/>"],
     ["ein Dokument ohne Inhalt", "<Document><BkToCstmrAcctRpt/></Document>"],
-    ["einen Bericht ohne Inhalt", nachricht("<Rpt/>")],
     // fast-xml-parser lehnt __proto__ als Elementnamen ab und begrenzt die Tiefe
     ["__proto__ als Elementname", nachricht(bericht("<__proto__>x</__proto__>"))],
     ["zu tiefe Verschachtelung", nachricht(bericht(`${"<a>".repeat(20_000)}${"</a>".repeat(20_000)}`))],
@@ -65,19 +64,28 @@ describe("camtBerichte", () => {
     expect(camtBerichte([kopf("UTF-8")])).toEqual([{ saldo: false, umsaetze: [{ ...GEBUCHT, mangel: "CdtDbtInd" }] }]);
   });
 
-  it("hält PDNG und INFO für nicht gebucht, BOOK und keinen Status für gebucht", () => {
+  it("hält PDNG, INFO und FUTR für nicht gebucht, BOOK und keinen Status für gebucht", () => {
     expect(["<Sts><Cd>BOOK</Cd></Sts>", "<Sts>BOOK</Sts>", ""].map(status)).toEqual([[GEBUCHT], [GEBUCHT], [GEBUCHT]]);
     const offen = { ...GEBUCHT, gebucht: false };
-    expect(["<Sts><Cd>PDNG</Cd></Sts>", "<Sts>PDNG</Sts>", "<Sts><Cd>INFO</Cd></Sts>"].map(status)).toEqual([[offen], [offen], [offen]]);
+    expect(["<Sts><Cd>PDNG</Cd></Sts>", "<Sts>PDNG</Sts>", "<Sts><Cd>INFO</Cd></Sts>", "<Sts><Cd>FUTR</Cd></Sts>"].map(status)).toEqual([
+      [offen],
+      [offen],
+      [offen],
+      [offen],
+    ]);
   });
 
   it.each([
-    ["BookgDt", "buchungstag"],
-    ["ValDt", "wertstellung"],
+    ["BookgDt", "nenntBuchungstag"],
+    ["ValDt", "nenntWertstellung"],
   ])("merkt, wenn lib-fints in %s keinen Tag findet und ihn ergänzt", (feld, tag) => {
     const mit = (inhalt: string) => umsaetze(saldo("CLBD", "10.00") + BUCHUNG.replace(new RegExp(`<${feld}>.*</${feld}>`), inhalt));
     for (const leer of ["", `<${feld}/>`, `<${feld}><Dt/></${feld}>`]) expect(mit(leer)).toMatchObject([{ [tag]: false }]);
     for (const da of [`<${feld}><DtTm>2026-10-05T08:00:00</DtTm></${feld}>`, `<${feld}>2026-10-05</${feld}>`]) expect(mit(da)).toMatchObject([{ [tag]: true }]);
+  });
+
+  it("lässt einen Bericht ohne Inhalt weg, wie lib-fints, und liest die übrigen Nachrichten", () => {
+    expect(camtBerichte([nachricht("<Rpt/>"), nachricht(bericht(BUCHUNG))])).toEqual([{ saldo: false, umsaetze: [GEBUCHT] }]);
   });
 
   it("zählt ein einzelnes leeres Ntry neben einem Saldo nicht, wie lib-fints", () => {
@@ -109,8 +117,8 @@ describe("camtBerichte", () => {
     });
 
     it("ergänzt weder Betrag noch Tag", () => {
-      expect(endsaldo(saldo("CLBD", ""))?.value).toBeNaN();
-      expect(endsaldo(saldo("CLBD", "2.00", ""))?.date.getTime()).toBeNaN();
+      expect(endsaldo(saldo("CLBD", ""))).toBeUndefined();
+      expect(endsaldo(saldo("CLBD", "2.00", ""))).toBeUndefined();
     });
   });
 });
@@ -154,8 +162,8 @@ describe("camtAuszuege", () => {
   });
 
   it("nimmt den Tag von heute heraus, den lib-fints ergänzt hat", () => {
-    const tage = (buchungstag: boolean, wertstellung: boolean) => {
-      const [t] = gelesen([auszug("A")], { umsaetze: [{ ...GEBUCHT, buchungstag, wertstellung }] })[0]!.transactions;
+    const tage = (nenntBuchungstag: boolean, nenntWertstellung: boolean) => {
+      const [t] = gelesen([auszug("A")], { umsaetze: [{ ...GEBUCHT, nenntBuchungstag, nenntWertstellung }] })[0]!.transactions;
       return [t!.entryDate, t!.valueDate];
     };
     expect(tage(false, true)).toEqual([undefined, tag(6)]);

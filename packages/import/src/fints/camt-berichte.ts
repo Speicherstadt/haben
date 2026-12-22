@@ -46,9 +46,9 @@ export type Auszug = Omit<Statement, "openingBalance" | "closingBalance" | "tran
 interface CamtUmsatz {
   gebucht: boolean;
   /** Ob die Bank den Tag nennt; sonst hat lib-fints ihn ergänzt */
-  buchungstag: boolean;
-  wertstellung: boolean;
-  /** Erste Angabe, die fehlt oder nicht lesbar ist; nur in Berichten ohne Saldo ein Fehler (camt-ohne-saldo.ts) */
+  nenntBuchungstag: boolean;
+  nenntWertstellung: boolean;
+  /** Erste Angabe, die fehlt oder nicht lesbar ist; nur ohne gebuchten Saldo ein Fehler (camt-ohne-saldo.ts) */
   mangel?: string;
 }
 
@@ -76,42 +76,45 @@ const istTag = (wert: unknown) => typeof wert === "string" && parseDate(wert) ==
 const nenntTag = (ntry: Knoten, feld: "BookgDt" | "ValDt") => Boolean(inhalt(ntry, feld, "DtTm") || inhalt(ntry, feld, "Dt") || inhalt(ntry, feld));
 
 /**
- * PDNG und INFO sind in camt.052 neben BOOK erlaubt und nicht gebucht (Kap. 7.2.6). Haben lässt sie aus: Auf PDNG folgt der
+ * Nicht gebucht: PDNG und INFO erlaubt die DK in camt.052 neben BOOK, FUTR nutzt sie nicht (Kap. 7.2.6). Auf PDNG folgt der
  * gebuchte Umsatz mit BOOK, INFO ist nur eine Information und nie eine Buchung.
  */
+const NICHT_GEBUCHT = ["PDNG", "INFO", "FUTR"];
+
 function umsatz(ntry: unknown): CamtUmsatz {
-  if (!istKnoten(ntry)) return { gebucht: false, buchungstag: false, wertstellung: false, mangel: "Ntry" };
-  const tage = { buchungstag: nenntTag(ntry, "BookgDt"), wertstellung: nenntTag(ntry, "ValDt") };
+  if (!istKnoten(ntry)) return { gebucht: false, nenntBuchungstag: false, nenntWertstellung: false, mangel: "Ntry" };
+  const tage = { nenntBuchungstag: nenntTag(ntry, "BookgDt"), nenntWertstellung: nenntTag(ntry, "ValDt") };
   const sts = status(ntry);
-  if (sts === "PDNG" || sts === "INFO") return { gebucht: false, ...tage };
+  if (NICHT_GEBUCHT.some((s) => s === sts)) return { gebucht: false, ...tage };
   const richtung = inhalt(ntry, "CdtDbtInd");
   const angaben: [feld: string, lesbar: boolean][] = [
     ["Sts", sts === "BOOK"],
     ["Amt", istBetrag(inhalt(ntry, "Amt"))],
     ["CdtDbtInd", richtung === "CRDT" || richtung === "DBIT"],
-    ["BookgDt", istTag(inhalt(ntry, "BookgDt", "DtTm") ?? inhalt(ntry, "BookgDt", "Dt"))],
+    // Fehlt er, gilt die Wertstellung (map.ts)
+    ["BookgDt", !tage.nenntBuchungstag || istTag(inhalt(ntry, "BookgDt", "DtTm") ?? inhalt(ntry, "BookgDt", "Dt"))],
   ];
   return { gebucht: true, ...tage, mangel: angaben.find(([, lesbar]) => !lesbar)?.[0] };
 }
 
 /**
- * Gebuchte Salden, der bessere zuerst, wie bei Enable Banking (enablebanking/map.ts): Schlusssaldo (CLBD, Kap. 7.1.5), sonst der
- * gebuchte Zwischenstand (ITBD, nur in ISO 20022). Verfügbare Salden (CLAV, ITAV, FWAV) enthalten Kreditlinie oder
- * Vormerkungen, Anfangssalden (OPBD, PRCD) gelten vor den Umsätzen.
+ * Gebuchte Salden, der bessere zuerst, in der Reihenfolge von Enable Banking (enablebanking/map.ts): Schlusssaldo (CLBD), sonst
+ * der gebuchte Zwischenstand (ITBD, nur in ISO 20022). CLAV, FWAV und ITAV nennen den verfügbaren Betrag, je nach Bank mit
+ * Kreditlinie (DK: „Valutensaldo“, Kap. 7.1.5), OPBD und PRCD gelten vor den Umsätzen.
  */
 const GEBUCHTE_SALDEN = ["CLBD", "ITBD"];
 
-/** Gebuchter Saldo eines Berichts in der Form von lib-fints; ohne lesbaren Betrag oder Tag lässt map.ts ihn aus (fintsClosingBalance) */
+/** Gebuchter Saldo eines Berichts in der Form von lib-fints; undefined, wenn die Bank keinen nennt oder er nicht lesbar ist */
 function endsaldo(rpt: Knoten): Balance | undefined {
-  const salden = [rpt.Bal].flat().filter(istKnoten);
+  const salden = [rpt.Bal].flat();
   const saldo = GEBUCHTE_SALDEN.map((art) => salden.filter((bal) => inhalt(bal, "Tp", "CdOrPrtry", "Cd") === art).at(-1)).find((bal) => bal !== undefined);
-  if (!saldo) return undefined;
-  const text = inhalt(saldo, "Amt");
-  const betrag = istBetrag(text) ? Number(text) : Number.NaN;
+  const betrag = inhalt(saldo, "Amt");
+  const tag = inhalt(saldo, "Dt", "Dt");
+  if (!istBetrag(betrag) || !istTag(tag)) return undefined;
   return {
-    date: new Date(`${inhalt(saldo, "Dt", "Dt")}T12:00:00`),
+    date: new Date(`${tag}T12:00:00`),
     currency: String(inhalt(saldo, "Amt", `${ATTRIBUT}Ccy`) ?? "EUR"),
-    value: inhalt(saldo, "CdtDbtInd") === "DBIT" ? -betrag : betrag,
+    value: inhalt(saldo, "CdtDbtInd") === "DBIT" ? -Number(betrag) : Number(betrag),
   };
 }
 
@@ -137,7 +140,7 @@ function berichte(nachricht: string): CamtBericht[] | undefined {
     const wurzel = Object.entries(parser.parse(xml) as Knoten).find(([name]) => !name.startsWith("?"))?.[1];
     const konto = istKnoten(wurzel) ? wurzel.BkToCstmrAcctRpt : undefined;
     if (!istKnoten(konto)) return undefined;
-    const alle = [konto.Rpt ?? []].flat();
+    const alle = [konto.Rpt || []].flat();
     return alle.every(istKnoten) ? alle.map(bericht) : undefined;
   } catch {
     // Der Parser lehnt Namen wie __proto__ und zu tiefe Verschachtelung ab
@@ -162,9 +165,12 @@ export function camtAuszuege(auszuege: Auszug[], alle: CamtBericht[]): Auszug[] 
     const { endsaldo: closingBalance, umsaetze } = alle[i]!;
     const { openingBalance: _anfang, closingBalance: _ende, ...rest } = auszug;
     const transactions = auszug.transactions.flatMap((t, u): Umsatz[] => {
-      const { gebucht, buchungstag, wertstellung } = umsaetze[u]!;
+      const { gebucht, nenntBuchungstag, nenntWertstellung } = umsaetze[u]!;
       // Fehlt nur die Wertstellung, nimmt lib-fints den Buchungstag; das bleibt
-      const tage = { entryDate: buchungstag ? t.entryDate : undefined, valueDate: buchungstag || wertstellung ? t.valueDate : undefined };
+      const tage = {
+        entryDate: nenntBuchungstag ? t.entryDate : undefined,
+        valueDate: nenntBuchungstag || nenntWertstellung ? t.valueDate : undefined,
+      };
       return gebucht ? [{ ...t, ...tage }] : [];
     });
     if (!closingBalance && transactions.length === 0) return [];

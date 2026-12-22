@@ -282,7 +282,7 @@ Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Manche 
 
 ??? info "Buchungstag bei CAMT"
 
-    Nennt die Bank zu einem Umsatz keinen Buchungstag, nimmt Haben die Wertstellung. Fehlt auch sie, überspringt es den Umsatz und sagt das beim Abruf. Nennt der Bericht auch keinen Saldo, bricht der Abruf ab, sobald ein Buchungstag fehlt.
+    Nennt die Bank zu einem Umsatz keinen Buchungstag, nimmt Haben die Wertstellung. Reicht sie später einen anderen Tag nach, kommt der Umsatz noch einmal: [als Dublette markieren](bank.md#dubletten). Fehlen beide Tage, überspringt Haben den Umsatz und vermerkt das im [Abrufprotokoll](bank.md#verbindungen).
 
 Was an die Bank geht: Produktnummer und Version von Haben, Anmeldename und PIN und danach Abrufe von Umsätzen der Konten, über TLS direkt zur Bank. Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, damit der tägliche Abruf ohne dich läuft; im Audit-Log steht sie nicht. Eine TAN speichert Haben nie. Zahlungen auslösen kann Haben über FinTS nicht.
 

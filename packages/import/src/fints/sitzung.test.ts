@@ -348,12 +348,11 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
       it.each([
         ["Amt", /<Amt .*?<\/Amt>/],
         ["CdtDbtInd", /<CdtDbtInd>.*?<\/CdtDbtInd>/],
-        ["BookgDt", /<BookgDt>.*?<\/BookgDt>/],
       ])("wirft weiter, wenn einem Umsatz %s fehlt, und nennt nur das Feld", async (feld, muster) => {
         const { client, konto } = await camtKonto([camtBericht(IBAN, { buchungen: [UMSATZ] }).replace(muster, "")]);
         const fehler = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31").catch((error: Error) => error.message);
         expect(fehler).toMatch(nichtLesbar);
-        expect(fehler).toContain(`(lib-fints: CAMT ohne Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar)`);
+        expect(fehler).toContain(`(lib-fints: CAMT ohne gebuchten Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar)`);
         expect(fehler).not.toMatch(/Muster GmbH|RE-2026-0042|100[.,]00/);
       });
 

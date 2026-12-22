@@ -49,7 +49,7 @@ describe("CAMT mit Saldo", () => {
     expect(gelesen.transactions).toMatchObject([{ amount: 10000, bookingDate: "2026-10-05" }]);
   });
 
-  it.each(["PDNG", "INFO"])("übernimmt einen Umsatz mit dem Status %s nicht", async (sts) => {
+  it.each(["PDNG", "INFO", "FUTR"])("übernimmt einen Umsatz mit dem Status %s nicht", async (sts) => {
     const gelesen = await auszug(MIT_SALDO.replace("<Cd>BOOK</Cd>", `<Cd>${sts}</Cd>`));
     expect(gelesen.transactions).toMatchObject([{ amount: -4999 }]);
     // Der gebuchte Saldo gilt weiter, der Anfangssaldo folgt aus den gebuchten Umsätzen
@@ -63,6 +63,17 @@ describe("CAMT mit Saldo", () => {
       { bookingDate: "2026-10-06", amount: -4999 },
     ]);
     expect(gelesen).toMatchObject({ closingBalance: 5001, warnings: [] });
+  });
+
+  it("nimmt auch ohne Saldo die Wertstellung", async () => {
+    const gelesen = await auszug(ohneTag(camtBericht(IBAN, { buchungen: [UMSATZ, TELEFON] }), UMSATZ.tag, "BookgDt"));
+    expect(gelesen.transactions.map((t) => t.bookingDate)).toEqual(["2026-10-05", "2026-10-06"]);
+    expect(gelesen.warnings).toEqual([]);
+  });
+
+  it("lehnt eine Antwort ab, wenn neben einem verfügbaren Saldo ein Betrag fehlt, statt 0 € zu buchen", async () => {
+    const ohneBetrag = mitSalden(bal("CLAV", "50.00")).replace(/(<Ntry>)<Amt .*?<\/Amt>/, "$1");
+    await expect(auszug(ohneBetrag)).rejects.toThrow("CAMT ohne gebuchten Saldo, Umsatz 1 in Bericht 1: Amt fehlt");
   });
 
   it("überspringt einen Umsatz ohne beide Tage mit Hinweis und liest die übrigen", async () => {

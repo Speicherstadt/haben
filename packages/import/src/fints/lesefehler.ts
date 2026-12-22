@@ -40,11 +40,9 @@ function camtTageKuerzen(message: Message): void {
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtTageOhneZone);
 }
 
-/** Gibt Berichten ohne Saldo den Platzhalter, ohne den lib-fints sie ablehnt; wirft, wenn einem Umsatz darin eine Angabe fehlt */
+/** Gibt Berichten ohne Saldo den Platzhalter, ohne den lib-fints sie ablehnt */
 function platzhalterSetzen(message: Message, berichte: CamtBericht[]): void {
   if (berichte.every((bericht) => bericht.saldo)) return;
-  const mangel = camtMangel(berichte);
-  if (mangel) throw new Error(mangel);
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtMitPlatzhalter);
 }
 
@@ -56,6 +54,8 @@ const camtLesen =
     const berichte = camtBerichte(camtNachrichten(message));
     // Kann schon Haben eine Nachricht nicht lesen, nennt lib-fints den Grund
     if (!berichte) return lesen(message, response);
+    const mangel = camtMangel(berichte);
+    if (mangel) throw new Error(mangel);
     platzhalterSetzen(message, berichte);
     lesen(message, response);
     const antwort = response as ClientResponse & { statements: Auszug[] };

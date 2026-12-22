@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS mit CAMT und Saldo (Po
     const ohneTag = (xml: string) => ohneBuchungstag(xml, TELEFON.tag);
     expect(await abrufen("2026-10-20", [TELEFON], ohneTag)).toMatchObject({ ok: true, neu: 1 });
     expect(await abrufen("2026-10-21", [TELEFON], ohneTag)).toMatchObject({ ok: true, neu: 0 });
-    // Auch wenn die Bank den Buchungstag nachreicht
+    // Auch wenn die Bank den Buchungstag nachreicht, solange er der Wertstellung entspricht
     expect(await abrufen("2026-10-23", [TELEFON])).toMatchObject({ ok: true, neu: 0 });
     expect(await umsaetze()).toEqual([
       ["2026-10-05", 10000],
