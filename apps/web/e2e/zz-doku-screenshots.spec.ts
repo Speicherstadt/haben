@@ -4,18 +4,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
-import { ericSenden, vermerkKarte } from "./elster-senden.ts";
+import { alleFristenZeigen, bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
+import { ericSenden, vermerkDialog } from "./elster-senden.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
- * Die Bilder in README und Doku (docs/screenshot-*.png), aufgenommen mit den Daten, die app.spec.ts
- * davor angelegt hat: Kunden, festgeschriebene Rechnungen, ein gebuchter Beleg, der Kontoauszug mit
- * dem noch offenen Zahlungseingang von Rheinpixel. Läuft nur mit DOKU_SCREENSHOTS=1
- * (bun run docs:screenshots, Workflow „Update screenshots“), im Projekt „mit-daten“ nach app.spec.ts
- * (playwright.config.ts). docs:screenshots startet nur diese Datei und damit app.spec.ts, nicht die ganze Suite:
- * Alle Durchläufe gleichzeitig in einem Job brauchen mehr Verbindungen, als Postgres zulässt (100). Weil app.spec.ts nur anlegt, was die Tests brauchen, ergänzt der erste Test
+ * Die Bilder in README und Doku (docs/screenshot-*.png), aufgenommen mit dem Grundbestand (e2e/grundbestand):
+ * Kunden, festgeschriebene Rechnungen, ein gebuchter Beleg, der Kontoauszug mit dem noch offenen Zahlungseingang von
+ * Rheinpixel. Läuft nur mit DOKU_SCREENSHOTS=1 (bun run docs:screenshots, Workflow „Update screenshots“), im Projekt
+ * „mit-daten“ nach „grundbestand“ (playwright.config.ts). docs:screenshots startet nur diese Datei und damit den
+ * Grundbestand, nicht die ganze Suite: Alle Durchläufe gleichzeitig in einem Job brauchen mehr Verbindungen, als
+ * Postgres zulässt (100). Weil der Grundbestand nur anlegt, was die Tests brauchen, ergänzt der erste Test
  * Rechnungen über mehrere Monate mit Zahlungseingängen und Pauschalen, damit Übersicht, Umsatzsteuer und Auswertungen nach
  * Betrieb aussehen; die CI braucht diese Daten nicht und überspringt die Datei.
  */
@@ -151,8 +151,7 @@ async function erklaerungVermerken(href: string, titel: string) {
   if (!art) return;
   await go(href);
   const jahr = Number(href.split("/").at(-1));
-  await (await vermerkKarte(page, art, jahr)).getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: `${titel} als abgegeben vermerken` });
+  const dialog = await vermerkDialog(page, art, jahr);
   await dialog.getByLabel("Transferticket", { exact: true }).fill(`et${art}${jahr}k9m2q8w4x`);
   await dialog.getByLabel("Begründung", { exact: true }).fill("In Mein ELSTER abgegeben.");
   await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
@@ -161,13 +160,14 @@ async function erklaerungVermerken(href: string, titel: string) {
 
 /**
  * Erledigt, was auf der Seite Fristen überfällig ist, damit die Übersicht im Bild keine verpasste Frist zeigt: Die
- * Daten aus app.spec.ts reichen bis ins Vorjahr zurück, und abgegeben hat dort niemand etwas. Erst nach dem Bild der
+ * Daten aus dem Grundbestand reichen bis ins Vorjahr zurück, und abgegeben hat dort niemand etwas. Erst nach dem Bild der
  * Voranmeldung, das den Bereich zum Übermitteln zeigt.
  */
 async function ueberfaelligeFristenErledigen() {
   await go("/fristen");
+  await alleFristenZeigen(page);
   const links = await page
-    .getByRole("region", { name: /^Überfällig/ })
+    .getByRole("rowgroup", { name: /^Überfällig/ })
     .getByRole("link")
     .evaluateAll((all) => all.map((a) => ({ href: a.getAttribute("href") ?? "", titel: a.textContent ?? "" })));
   for (const { href, titel } of links) {
@@ -202,12 +202,12 @@ const FRUEHERE_RECHNUNGEN = (
     rechnung: { customer: `${name} · ${city}`, date: day(offset), lines: [[description, quantity, price]], gross } satisfies Rechnung,
   }));
 
-/** Kontostand aus app.spec.ts (Kontoauszug importieren) */
+/** Kontostand aus dem Grundbestand (Kontoauszug importieren) */
 const KONTOSTAND_CENTS = 1_625_710;
 const cents = (euro: string) => Number(euro.replace(/\./g, "").replace(",", ""));
 const euro = (value: number) => (value / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 });
 
-/** Zahlungseingänge auf dem Girokonto aus app.spec.ts, im Format der DKB, mit dem Kontostand danach */
+/** Zahlungseingänge auf dem Girokonto aus dem Grundbestand, im Format der DKB, mit dem Kontostand danach */
 function kontoauszug(zahlungen: { name: string; date: string; gross: string }[]): string {
   const stand = zahlungen.reduce((sum, z) => sum + cents(z.gross), KONTOSTAND_CENTS);
   const zeile = (z: (typeof zahlungen)[number]) =>
@@ -223,7 +223,7 @@ function kontoauszug(zahlungen: { name: string; date: string; gross: string }[])
 test("Daten für die Bilder ergänzen", async () => {
   for (const { rechnung } of FRUEHERE_RECHNUNGEN) await rechnungFestschreiben(page, rechnung);
 
-  // Die älteren Rechnungen sind bezahlt; der offene Eingang von Rheinpixel aus app.spec.ts bleibt für das Bild des Abgleichs
+  // Die älteren Rechnungen sind bezahlt; der offene Eingang von Rheinpixel aus dem Grundbestand bleibt für das Bild des Abgleichs
   const zahlungen = FRUEHERE_RECHNUNGEN.flatMap(({ name, paidOn, rechnung }) => (paidOn ? [{ name, date: paidOn, gross: rechnung.gross }] : []));
   await go("/bank");
   await page
@@ -241,7 +241,7 @@ test("Daten für die Bilder ergänzen", async () => {
     const panel = page.getByRole("complementary", { name: "Zuordnung" });
     await expect(panel.getByRole("heading", { name })).toBeVisible();
     await expect(panel).toContainText(`+${gross}`);
-    await expect(panel.getByText("Bester Treffer")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Erklärung zu Vorschlag" })).toBeVisible();
     // Weiter erst, wenn die Zuordnung gespeichert ist; ein vorzeitiger Seitenwechsel bricht die Anfrage ab
     const gespeichert = page.waitForResponse((response) => response.request().method() === "POST" && response.ok());
     await panel.getByRole("button", { name: "Zuordnen", exact: true }).click();
@@ -312,7 +312,10 @@ test("Bankabgleich mit Vorschlag", async () => {
     .click();
   await warteAufSeite(page);
   await expect(page.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
-  await expect(page.getByText("Bester Treffer")).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await expect(panel.getByRole("button", { name: "Erklärung zu Vorschlag" })).toBeVisible();
+  // Das Bild der Rechnung gehört auf den Screenshot
+  await expect(panel.locator(".tx-miniatur img")).toHaveJSProperty("complete", true);
   await shotBeide("bank");
 });
 

@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import {
   belegKategorie,
+  belegOhneSphaere,
+  betriebeDerPositionen,
   bookingIssues,
   documentCancellation,
   documentFileProblem,
@@ -12,8 +14,10 @@ import {
   type DocumentReference,
 } from "../belege/index.ts";
 import { type DocumentKind, sniff } from "../../storage.ts";
+import { assetIdOfDocument } from "../buchhaltung/index.ts";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { fail, fileProblemFailure, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
+import { db } from "../../db/index.ts";
 import { documentQuerySchema, documentUploadSchema, type documentSchema, type documentSummarySchema } from "./belege-schemas.ts";
 
 /*
@@ -22,14 +26,18 @@ import { documentQuerySchema, documentUploadSchema, type documentSchema, type do
  * Haben, auf die Seite zeigt `url` in jeder Antwort.
  */
 
-// „Kein Beleg“ (#2353) gibt die API nicht aus; ein einzelner Beleg kommt ohne die Spalten der Liste. Seit #3298 stehen
-// `abgelegtAm`, `abgelegtGrund` und `inVorlage` auch an der Einzelansicht; `status` bleibt roh (`neu`).
-type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg" | "kursMonat">;
+// „Kein Beleg“ (#2353) und der Hinweis „angekündigter Abschlag“ (#3398) geben die API nicht aus; ein einzelner Beleg
+// kommt ohne die Spalten der Liste. Seit #3298 stehen `abgelegtAm`, `abgelegtGrund` und `inVorlage` auch an der
+// Einzelansicht; `status` bleibt roh (`neu`).
+type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg" | "angekuendigterAbschlag" | "kursMonat">;
 /** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975) */
 type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
   Awaited<ReturnType<typeof documentCancellation>> & {
     company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">;
     inVorlage: boolean;
+    assetId: string | null;
+    betriebe: Awaited<ReturnType<typeof betriebeDerPositionen>>;
+    ohneSphaere: string | null;
   };
 
 const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
@@ -75,7 +83,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
 }
 
 function documentOut(
-  { document, amounts, positionen, cancellation, reentryId, company, inVorlage }: Loaded,
+  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, ohneSphaere, assetId }: Loaded,
   request: ApiRequest,
 ): z.output<typeof documentSchema> {
   // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Zeilen bleiben leer, die Splits nur gespeichert
@@ -97,10 +105,20 @@ function documentOut(
     vorsteuerAnteil: document.vorsteuerAnteil,
     vorsteuerAbzug: document.vorsteuerAbzug,
     amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
-    lines: vorlagegrundlage ? [] : positionen.map(({ category, description, taxRate, net, tax }) => ({ category, description, taxRate, net, tax })),
-    issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, company),
+    lines: vorlagegrundlage
+      ? []
+      : positionen.map(({ category, description, taxRate, net, tax, vorsteuerAnteil }) => ({
+          category,
+          description,
+          taxRate,
+          net,
+          tax,
+          vorsteuerAnteil: vorsteuerAnteil ?? null,
+        })),
+    issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
+    assetId,
     updatedAt: document.updatedAt.toISOString(),
   };
 }
@@ -108,7 +126,17 @@ function documentOut(
 /** Beleg mit Beträgen und Storno */
 async function load(id: string): Promise<Loaded | null> {
   const loaded = await getDocument(id);
-  return loaded && { ...loaded, ...(await documentCancellation(id)), company: await loadCompany(), inVorlage: await inVorlageLautKi(id) };
+  if (!loaded) return null;
+  const company = await loadCompany();
+  return {
+    ...loaded,
+    ...(await documentCancellation(id)),
+    company,
+    inVorlage: await inVorlageLautKi(id),
+    betriebe: await betriebeDerPositionen(db, loaded.positionen, company),
+    ohneSphaere: await belegOhneSphaere(db, company, loaded.positionen),
+    assetId: await assetIdOfDocument(id),
+  };
 }
 
 async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {

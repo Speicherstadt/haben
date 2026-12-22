@@ -1,5 +1,9 @@
 import {
   abziehbarerAnteil,
+  firmaDesBetriebs,
+  gemischterAbzug,
+  hatMehrereBetriebe,
+  mitSteuerJePosition,
   distribute,
   PRIVATENTNAHME,
   saetzeOhneVorsteuerabzug,
@@ -13,8 +17,9 @@ import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { ownAccountAssignmentProblem } from "../eigene-konten/index.ts";
 import { listCostCenters, type CostCenterAssignment } from "../kostenstellen/index.ts";
-import { getContact, loadCompany } from "../stammdaten/index.ts";
+import { getContact, loadCompany, type Company } from "../stammdaten/index.ts";
 import type { UploadResult } from "./beleg-anlegen.ts";
+import { anteileGegenBetriebe, betriebeDerPositionen, type BetriebeJePosition } from "./beleg-betriebe.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
 import { DocumentError } from "./document-error.ts";
 import { uploadDocument, type Document, type DocumentAmount } from "./documents.ts";
@@ -38,15 +43,30 @@ type Satz = DocumentInput["amounts"][number]["taxRate"];
  * „Teilleistungen je Monat“, #2182), Notiz und „erstattet bereits Bezahltes“; der Kurs einer Fremdwährung gilt neu für
  * den Monat des Belegdatums (resolveExchangeRate). `vorgabe`: Vorsteueranteil nach den Firmendaten ohne Angabe am Beleg.
  */
-function duplicateFields(original: Document, amounts: DocumentAmount[], positionen: Belegposition[], vorgabe: BasisPoints, todayDate: string): DocumentInput {
+function duplicateFields(
+  original: Document,
+  amounts: DocumentAmount[],
+  positionen: Belegposition[],
+  vorgabe: BasisPoints,
+  firma: Company,
+  betriebe: BetriebeJePosition,
+  todayDate: string,
+): DocumentInput {
   // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer); geerbt hielte er
   // auch, wenn das Duplikat eine andere Kategorie bekommt
   const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
-  const anteile = uebernommeneAnteile(
+  const uebernommen = uebernommeneAnteile(
     { gebucht: original.lockedAt !== null, ...original },
     amounts.map((a) => (ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil)),
     vorgabe,
   );
+  // Mehrere Betriebe oder gemischter Satz (#484): Der Abzug kommt von den Betrieben; nur ein Anteil je Satz eines gebuchten Altbelegs
+  // bleibt, wo er davon abweicht, und sperrt dann das Buchen
+  const anteile = hatMehrereBetriebe(betriebe)
+    ? { beleg: null, saetze: anteileGegenBetriebe(firma, betriebe, positionen, original, amounts) }
+    : amounts.some((a) => gemischterAbzug(positionen, a.taxRate) !== null)
+      ? { beleg: null, saetze: amounts.map(() => null) }
+      : uebernommen;
   const fremd = original.currency !== "EUR";
   // Die Positionen einer Abrechnung über einen Zeitraum (#3005) sind ihre Kosten, die Beträge je Satz die Differenz: Beide
   // gehen unverändert mit dem Merker mit, ein Rest je Satz ergäbe hier keinen Sinn
@@ -59,6 +79,8 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     documentDate: todayDate,
     dueDate: null,
     payment: original.payment,
+    // Das Duplikat hat ein neues Belegdatum und damit ohne Angabe den heutigen Tag als Zahlungstag (#3625)
+    paidAt: null,
     note: "",
     vorsteuerAnteil: anteile.beleg,
     reverseCharge: original.reverseCharge,
@@ -157,6 +179,19 @@ export async function duplicateDocument(actor: string, id: string, file: { bytes
   const zeilen = await Promise.all(
     positionen.map(async (p) => ({ ...p, ...uebernehmeKostenstellen(p), ownAccountId: await konto(p.ownAccountId, p.category) })),
   );
-  const fields = duplicateFields({ ...original, supplierContactId: kontakt }, amounts, zeilen, abziehbarerAnteil(await loadCompany(), null), today());
+  const company = await loadCompany();
+  const betriebe = await betriebeDerPositionen(db, zeilen, company);
+  // Ein Entwurf in Euro von vor #3608 bekommt seine Steuer je Position wie beim Öffnen; die Positionen einer Abrechnung über
+  // einen Zeitraum tragen ihre eigene, und ihre Sätze sind die Differenz
+  const mitSteuer = original.currency === "EUR" && !original.abrechnung ? mitSteuerJePosition(zeilen, amounts) : { positionen: zeilen, saetze: amounts };
+  const fields = duplicateFields(
+    { ...original, supplierContactId: kontakt },
+    mitSteuer.saetze,
+    mitSteuer.positionen,
+    abziehbarerAnteil(firmaDesBetriebs(company, betriebe), null),
+    company,
+    betriebe,
+    today(),
+  );
   return uploadDocument(actor, file, { fields });
 }

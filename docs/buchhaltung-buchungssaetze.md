@@ -85,9 +85,11 @@ Ohne Vorsteuerabzug (Kleinunternehmer, steuerfreie Umsätze nach § 4 UStG, am B
 
 Liegt der Tag, an dem die Steuer entsteht, vor dem Belegdatum (§ 13b, Erwerb) und ist der Beleg privat oder bar bezahlt, bucht Haben ihn wie einen über die Bank bezahlten gegen Verbindlichkeiten und die Zahlung als eigene Buchung zum Belegdatum, Herkunft „Zahlung zum Beleg“.
 
+Ein privat bezahlter Beleg mit einem **Bezahlt am** nach dem Belegdatum bucht den Beleg gegen Verbindlichkeiten – am Belegdatum, bei § 13b und Erwerb an dem Tag, an dem die Steuer entsteht – und die Zahlung an die Privateinlage (GmbH, UG: Gesellschafter-Verrechnungskonto) an diesem Tag, Herkunft „Zahlung zum Beleg“ ([Belege bezahlen](belege-bezahlen.md#bezahlung)). In der EÜR (Einzelunternehmen, GbR) zählt die Ausgabe im Jahr der Zahlung (§ 11 Abs. 2 Satz 1 EStG).
+
 - **Bar bezahlt** hängt die Zeile im [Kassenbuch](kasse.md) an dieser Buchung.
 - **Storno:** Ein Storno nimmt beide zurück, die Zahlung nie vor ihrem eigenen Datum.
-- **Ausnahme:** Mit [DATEV-Personenkonten](exporte.md#personenkonten) und ohne Lieferanten aus den Kontakten bleibt es bei einer Buchung zum Belegdatum, weil der Export Buchungen auf Verbindlichkeiten ohne Kreditor ablehnt.
+- **Ausnahme:** Mit [DATEV-Personenkonten](exporte.md#personenkonten) und ohne Lieferanten aus den Kontakten bleibt es im Fall des früheren Steuertags bei einer Buchung zum Belegdatum, weil der Export Buchungen auf Verbindlichkeiten ohne Kreditor ablehnt. Ein abweichendes **Bezahlt am** bucht weiter getrennt wie über die Bank; der Export verlangt dann den Lieferanten aus den Kontakten.
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
@@ -204,7 +206,7 @@ Offener Eingangsbeleg (die Vorsteuer ist schon angemeldet oder nicht abziehbar):
 | 9000 Saldenvorträge | 9000 Saldenvorträge | brutto | |
 | 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | brutto |
 
-Eine offene Gutschrift vom Lieferanten bucht Haben genauso mit negativem Betrag, also Verbindlichkeiten an Saldenvortrag; mit Vorsteuerabzug ist die Minderung der Vorsteuer schon angemeldet. Eine Gutschrift im Gutschriftverfahren (Honorar, Provision aus sevDesk) ist ein Eingangsbeleg. Eine offene Gutschrift an einen Kunden ist eine Rechnungskorrektur und bucht wie die offene Rechnung mit negativen Beträgen: Forderungen im Haben, bei Ist die Steuer im Soll von „USt nicht fällig“.
+Eine offene Gutschrift vom Lieferanten bucht Haben genauso mit negativem Betrag, also Verbindlichkeiten an Saldenvortrag; mit Vorsteuerabzug ist die Minderung der Vorsteuer schon angemeldet. Eine aus sevDesk übernommene Gutschrift (Honorar, Provision) ist ein Eingangsbeleg; eine vom Kunden ausgestellte Gutschrift über deine Leistung ist deine Ausgangsrechnung ([Erhaltene Gutschrift](rechnungen.md#erhaltene-gutschrift)). Eine offene Gutschrift an einen Kunden ist eine Rechnungskorrektur und bucht wie die offene Rechnung mit negativen Beträgen: Forderungen im Haben, bei Ist die Steuer im Soll von „USt nicht fällig“.
 
 Die spätere Zahlung wird wie jede andere gebucht. Für die Voranmeldung zählt bei Soll-Versteuerung eine übernommene Rechnung nicht noch einmal, ebenso wenig die Vorsteuer eines übernommenen Belegs. Steht schon eine [Eröffnung aus dem DATEV-Stapel](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug) nach dem Belegdatum, entfällt die Buchung: Der Posten steckt im Saldo der Forderungen bzw. Verbindlichkeiten der Eröffnung. Umgekehrt rechnet der Vorschlag der Eröffnung vorher übernommene Posten heraus.
 

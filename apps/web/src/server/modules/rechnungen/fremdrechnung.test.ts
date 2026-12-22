@@ -185,6 +185,25 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     }
   }
 
+  // #3491: Eine Nummer wie „RE-2026/0042“ ist üblich und steht schon auf der verschickten Rechnung
+  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    for (const versteuerung of ["ist", "soll"] as const) {
+      it(`${kontenrahmen}, ${versteuerung}: Nummer mit Schrägstrich und Rückstrich bleibt, wie sie ist`, async () => {
+        await company(kontenrahmen, versteuerung);
+        const contactId = await customer();
+        const a = ACCOUNTS[kontenrahmen];
+        for (const number of ["RE-2026/0042", String.raw`RE-2026\0043`]) {
+          const { id } = await foreign.adoptForeignInvoice(actor, input(contactId, { number }), pdf, kleinunternehmerStand);
+          expect(await sql`select number, external_id from invoices where id = ${id}`).toEqual([{ number, external_id: number }]);
+          const [entry] = await sql`select description from journal_entries where source_id = ${id}`;
+          expect(entry!.description).toContain(number);
+          await expect(foreign.adoptForeignInvoice(actor, input(contactId, { number }), pdf, kleinunternehmerStand)).rejects.toThrow(/gibt es in Haben schon/);
+        }
+        expect(await balances()).toMatchObject({ [a.forderungen]: 952_000, [a.erloese[1900]]: -800_000 });
+      }, 30_000);
+    }
+  }
+
   // #2873: Verkauf einer Anlage, Rechnung aus einem anderen System; Konten wie in euer-anlagenverkauf.test.ts (#2022)
   for (const [kontenrahmen, versteuerung, verkaufskonto] of [
     ["SKR03", "ist", "8820"],
@@ -209,6 +228,69 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
       });
     }, 30_000);
   }
+
+  // #2584: Erhaltene Gutschrift (Gutschriftverfahren, § 14 Abs. 2 Satz 5 UStG): Der Kunde hat sie ausgestellt, für uns ist
+  // sie die Ausgangsrechnung; ohne Fälligkeit gilt ihr Datum, gebucht wird wie eine eigene Rechnung
+  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    for (const versteuerung of ["ist", "soll"] as const) {
+      const a = ACCOUNTS[kontenrahmen];
+
+      it(`${kontenrahmen}, ${versteuerung}: Gutschrift ohne Fälligkeit bucht als Erlös mit Kz 81`, async () => {
+        await company(kontenrahmen, versteuerung);
+        const contactId = await customer();
+        const { id } = await foreign.adoptForeignInvoice(
+          actor,
+          input(contactId, {
+            number: "PG-2026-0815",
+            issueDate: "2026-09-15",
+            dueDate: undefined,
+            art: "gutschrift",
+            taxes: [{ rate: 1900, net: 902, tax: 171 }],
+          }),
+          pdf,
+          kleinunternehmerStand,
+        );
+        const [row] = await sql`select number, due_date::text, payment_term_days, gross, note, status from invoices where id = ${id}`;
+        expect(row).toMatchObject({ number: "PG-2026-0815", due_date: "2026-09-15", payment_term_days: 0, gross: 1073, status: "final" });
+        expect(row!.note).toContain("Gutschrift");
+        expect(await balances()).toEqual({
+          [a.forderungen]: 1073,
+          [a.erloese[1900]]: -902,
+          [versteuerung === "ist" ? a.ustNichtFaellig[1900] : a.ust[1900]]: -171,
+        });
+        const september = await vat.computeVatFigures({ year: 2026, month: 9 });
+        expect(september).toMatchObject(versteuerung === "ist" ? { kz81: 0, tax81: 0 } : { kz81: 902, tax81: 171 });
+      }, 30_000);
+    }
+  }
+
+  it("verlangt die Fälligkeit weiter bei einer Rechnung, nicht bei einer Gutschrift", async () => {
+    await company("SKR03", "soll");
+    const contactId = await customer();
+    await expect(foreign.adoptForeignInvoice(actor, input(contactId, { dueDate: undefined }), pdf, kleinunternehmerStand)).rejects.toThrow(
+      /Fälligkeitsdatum fehlt/,
+    );
+  });
+
+  it("erkennt den Typcode 389 der E-Rechnung als Gutschrift", async () => {
+    await company("SKR03", "soll");
+    const contactId = await customer();
+    const draft = await invoices.createDraft(actor, {
+      ...(await invoices.newDraftDefaults("2026-09-15")),
+      contactId,
+      lines: [{ description: "Provision Designverkauf", quantity: 1000, unit: "Psch.", unitPrice: 902, taxRate: 1900 }],
+    });
+    const own = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const file = {
+      bytes: pdfWithXml(own.xml!.replace(own.number!, "GUT-389-1").replace(">380<", ">389<")),
+      filename: "gutschrift.pdf",
+      mimeType: "application/pdf",
+    };
+    const proposal = await foreign.foreignInvoiceProposal(file);
+    expect(proposal.art).toBe("gutschrift");
+    const { id } = await foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, file, kleinunternehmerStand);
+    expect(await sql`select note from invoices where id = ${id}`).toEqual([{ note: expect.stringContaining("Gutschrift") }]);
+  }, 30_000);
 
   it("lehnt ab, was nicht stimmt: Steuer nicht centgenau, kein PDF, Fälligkeit vor Rechnungsdatum, unbekannter Steuersatz, fehlende USt-IdNr.", async () => {
     await company("SKR03", "soll");
@@ -436,13 +518,12 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     ).rejects.toThrow(/PDF/);
     expect(await sql`select 1 from invoices`).toHaveLength(1);
   }, 30_000);
-  it("lehnt ab, was beim Festschreiben einer eigenen Rechnung auch scheitert: negativer Betrag, Steuerzeichen in der Nummer, Zahlungsziel, Rundung je Satz", async () => {
+  it("lehnt ab, was beim Festschreiben einer eigenen Rechnung auch scheitert: negativer Betrag, Steuerzeichen in der Nummer (Schrägstrich geht, #3491), Zahlungsziel, Rundung je Satz", async () => {
     await company("SKR03", "soll");
     const contactId = await customer();
     await expect(
       foreign.adoptForeignInvoice(actor, input(contactId, { taxes: [{ rate: 1900, net: -10_000, tax: -1_900 }] }), pdf, kleinunternehmerStand),
     ).rejects.toThrow();
-    await expect(foreign.adoptForeignInvoice(actor, input(contactId, { number: "A/../B" }), pdf, kleinunternehmerStand)).rejects.toThrow(/Rechnungsnummer/);
     await expect(foreign.adoptForeignInvoice(actor, input(contactId, { number: `A${String.fromCharCode(10)}B` }), pdf, kleinunternehmerStand)).rejects.toThrow(
       /Rechnungsnummer/,
     );

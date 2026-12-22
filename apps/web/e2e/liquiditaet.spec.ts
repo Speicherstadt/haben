@@ -5,9 +5,10 @@ import { HANDY } from "./kopfzeile.ts";
 import { gehe } from "./warten.ts";
 
 /*
- * Liquiditätsvorschau (#1381) mit den Daten aus app.spec.ts (offene Rechnungen, Dauerbeleg Miete): über den Link der Auswertungen
+ * Liquiditätsvorschau (#1381) mit den Daten aus dem Grundbestand (offene Rechnungen, Dauerbeleg Miete): über den Link der Auswertungen
  * öffnen, Horizont umschalten, einen Zeitraum aufklappen und von einem Posten zu seiner Quelle springen, Überfälliges mit Status
- * und eigentlichem Termin, überfällige Forderungen ausblenden; Mindestbestand einstellen mit Hinweis, Linie und Aufgabe in der Übersicht;
+ * und eigentlichem Termin, überfällige Forderungen ausblenden, Verbindlichkeiten zum Skonto-Termin (#2538) ein- und ausschalten;
+ * Mindestbestand einstellen mit Hinweis, Linie und Aufgabe in der Übersicht;
  * Lohn in der Vorschau einschalten, vom Posten in den Monat der Abrechnung und von den Beiträgen ins SV-Meldeportal springen.
  */
 
@@ -26,7 +27,7 @@ test("Liquidität: Horizont umschalten, Zeitraum aufklappen, Posten bis zur Quel
   await expect(tabelle.getByRole("columnheader", { name: "Monat" })).toBeVisible();
   await expect(tabelle.getByRole("rowheader", { name: "Gesamt" })).toBeVisible();
 
-  // Der Dauerbeleg Miete aus app.spec.ts kommt jeden Monat: Der erste Zeitraum mit Posten klappt auf
+  // Der Dauerbeleg Miete aus dem Grundbestand kommt jeden Monat: Der erste Zeitraum mit Posten klappt auf
   const umschalter = tabelle.locator("a[aria-expanded]").first();
   await umschalter.click();
   await expect(umschalter).toHaveAttribute("aria-expanded", "true");
@@ -42,7 +43,7 @@ test("Liquidität: Überfälliges steht heute mit Status „Überfällig“ und 
   // Überfälliges steht heute, also im ersten Zeitraum
   await page.getByRole("table", { name: "Liquiditätsvorschau 12 Monate" }).locator("a[aria-expanded]").first().click();
   const posten = page.locator(".liq-posten tbody tr");
-  // Der Beleg aus app.spec.ts war am 25.10.2025 fällig und ist nicht bezahlt
+  // Der Beleg aus dem Grundbestand war am 25.10.2025 fällig und ist nicht bezahlt
   const beleg = posten.filter({ hasText: "2025-4711" });
   const status = beleg.locator(".status.status-warn.status-urgent");
   await expect(status.locator(".status-label")).toHaveText("Überfällig");
@@ -63,10 +64,25 @@ test("Liquidität: überfällige Forderungen ausblenden und 4 Wochen je Woche", 
   await expect(tabelle.locator("tbody tr").first()).toBeVisible();
 });
 
+test("Liquidität: Verbindlichkeiten zum Skonto-Termin, ab Werk aus, steht eingeschaltet in der Adresse", async ({ page }) => {
+  await gehe(page, "/auswertungen/liquiditaet?horizont=4w");
+  const schalter = page.getByLabel("Verbindlichkeiten zum Skonto-Termin");
+  await expect(schalter).not.toBeChecked();
+  await schalter.check();
+  await expect(page).toHaveURL(/horizont=4w&skonto=true/);
+  await expect(page.getByRole("table", { name: "Liquiditätsvorschau 4 Wochen" }).locator("tbody tr").first()).toBeVisible();
+  // Neu geladen aus der Adresse: Der Schalter bleibt an
+  await gehe(page, "/auswertungen/liquiditaet?horizont=4w&skonto=true");
+  await expect(page.getByLabel("Verbindlichkeiten zum Skonto-Termin")).toBeChecked();
+  await page.getByLabel("Verbindlichkeiten zum Skonto-Termin").uncheck();
+  await expect(page).not.toHaveURL(/skonto=/);
+});
+
 test("Liquidität am Handy: Horizont und Schalter stehen ganz im Bild", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await gehe(page, "/auswertungen/liquiditaet");
-  for (const element of [page.getByLabel("Horizont"), page.locator(".liq-wahl label.checkbox")]) {
+  await expect(page.locator(".liq-wahl label.checkbox")).toHaveCount(2);
+  for (const element of [page.getByLabel("Horizont"), ...(await page.locator(".liq-wahl label.checkbox").all())]) {
     const box = await element.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -164,7 +180,7 @@ test.describe("Mindestbestand", () => {
 });
 
 /*
- * Lohn (#1381): app.spec.ts rechnet für Jonas den laufenden Monat nur als Entwurf ab, mit Zahltag am Monatsende. Automatisch
+ * Lohn (#1381): Der Grundbestand rechnet für Jonas den laufenden Monat nur als Entwurf ab, mit Zahltag am Monatsende. Automatisch
  * zählt Lohn erst mit einer festgeschriebenen Abrechnung; der Schalter auf „An“ nimmt den Entwurf auf.
  */
 test.describe("Lohn in der Vorschau", () => {

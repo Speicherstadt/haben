@@ -1,5 +1,6 @@
 import { ActionBar } from "./ActionBar.tsx";
-import { ActionBarPreviewButton, type DocumentPreview } from "./DocumentPreview.tsx";
+import type { DocumentPreview } from "./DocumentPreview.tsx";
+import { ActionBarPreviewButton } from "./PreviewButton.tsx";
 import { FINALIZE_HINT, FINALIZE_HINT_ID } from "./InvoiceEditorHinweise.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";

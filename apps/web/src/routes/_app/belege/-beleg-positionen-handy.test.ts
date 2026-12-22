@@ -19,6 +19,7 @@ describe("Knopf einer Position am Handy (#1975)", () => {
       foreign: true,
       currencyCode: "USD",
       positionen: [kauf, anteil],
+      geltendePositionen: [kauf, anteil],
     } as unknown as DocumentFormState;
     expect(knopfInhalt(f, daten, kauf, anteil).privatBetrag).toBe("15,00 USD");
   });
@@ -33,6 +34,7 @@ describe("Knopf einer Position am Handy (#1975)", () => {
       foreign: false,
       currencyCode: "EUR",
       positionen: [miete, anteil],
+      geltendePositionen: [miete, anteil],
     } as unknown as DocumentFormState;
     const inhalt = knopfInhalt(f, daten, miete, anteil);
     expect(inhalt.privat).toBe("davon privat nach Fläche 81,63\u00a0%");
@@ -53,6 +55,7 @@ describe("Knopf einer Position am Handy (#1975)", () => {
       foreign: false,
       currencyCode: "EUR",
       positionen: [erste, zweite, anteilErste, anteilZweite],
+      geltendePositionen: [erste, zweite, anteilErste, anteilZweite],
     } as unknown as DocumentFormState;
     expect(knopfInhalt(f, daten, erste, anteilErste).privatBetrag).toMatch(/^9,82\s€$/);
     expect(knopfInhalt(f, daten, zweite, anteilZweite).privatBetrag).toMatch(/^9,81\s€$/);

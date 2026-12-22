@@ -20,7 +20,7 @@ const nurZeichenText = (ausdruck: string) => `regexp_replace(${ausdruck}, '[[:sp
 /**
  * KI-Auslesung ohne erkannte eigene Ausgangsrechnung, wie `keinBelegSql`: fertig oder — mit `auchLaufend` — wartend,
  * laufend bzw. fehlgeschlagen. Während einer Neuauslesung bleibt die bisherige Auslesung gespeichert, auch wenn die
- * Neuauslesung scheitert (`setExtractionState(..., "fehler")` lässt `extraction` stehen, documents.ts:188); der Beleg ist
+ * Neuauslesung scheitert (`failExtraction` lässt `extraction` stehen, extraction-queue.ts); der Beleg ist
  * dann schon Vorlagegrundlage oder offenes Original mit Hinweis und darf nicht unbemerkt überschrieben werden (#3386).
  */
 const kiAuslesung = (t: string, auchLaufend: boolean) =>

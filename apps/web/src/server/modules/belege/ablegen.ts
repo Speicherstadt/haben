@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { DocumentError } from "./document-error.ts";
 import type { Document } from "./documents.ts";
 import { lockOpen } from "./beleg-speichern.ts";
-import { ABLEGEN_GRUND, inVorlageLautKi, vorlagenZumSha } from "./vorlagegrundlage.ts";
+import { rechnungZurDatei } from "./rechnung-zur-datei.ts";
+import { ABLEGEN_GRUND, ablegenRuecknehmbar, type AUSGANGSRECHNUNG_GRUND, type GUTSCHRIFT_GRUND, inVorlageLautKi, vorlagenZumSha } from "./vorlagegrundlage.ts";
 
 /*
  * Vorlagegrundlagen am Beleg (#3298): Löschsperre für Originale mit hängender Vorlage und „Ablegen — kein Buchungsbeleg“
@@ -41,8 +42,34 @@ export async function ablegenDocument(actor: string, id: string, grund?: string 
 export async function ablegenZuruecknehmen(actor: string, id: string): Promise<void> {
   await withAblegen(actor, id, async (tx, doc) => {
     if (!doc.abgelegtAm) throw new DocumentError("Der Beleg ist nicht abgelegt.");
+    // Solange die Ausgangsrechnung gilt, machte ein Zurücknehmen die Datei doppelt buchbar. Nach deren Storno muss es gehen:
+    // Wer eine Ausgabe irrtümlich als Ausgangsrechnung hochgeladen hat, könnte sie sonst nie mehr buchen (#3543)
+    if (!ablegenRuecknehmbar(await rechnungZurDatei(doc.sha256, tx)))
+      throw new DocumentError(
+        "Dieselbe Datei ist als Ausgangsrechnung gebucht. Der Beleg bleibt abgelegt, solange die Rechnung gilt; storniere zuerst die Rechnung.",
+      );
     await tx.update(schema.documents).set({ abgelegtAm: null, abgelegtGrund: null, updatedAt: new Date() }).where(eq(schema.documents.id, id));
   });
+}
+
+/**
+ * Die Datei ist als Ausgangsrechnung übernommen, als erhaltene Gutschrift (#2584) oder eigene Rechnung (#3543): Offene Belege
+ * mit derselben Datei bleiben als Original erhalten, sind aber keine Buchungsbelege mehr. Ein gebuchter bleibt, wie er ist,
+ * ebenso ein Termin-Beleg: Er trägt die Datei seines Dauerbelegs und bleibt Buchungskandidat (`withAblegen`). Die Hinweise
+ * der Auslesung bleiben für den Fall stehen, dass die Rechnung storniert und das Ablegen zurückgenommen wird.
+ */
+export async function belegeDerDateiAblegen(tx: Tx, sha256: string, grund: typeof GUTSCHRIFT_GRUND | typeof AUSGANGSRECHNUNG_GRUND): Promise<void> {
+  await tx
+    .update(schema.documents)
+    .set({ abgelegtAm: new Date(), abgelegtGrund: grund, updatedAt: new Date() })
+    .where(
+      and(
+        eq(schema.documents.sha256, sha256),
+        eq(schema.documents.status, "neu"),
+        isNull(schema.documents.abgelegtAm),
+        isNull(schema.documents.recurringDocumentId),
+      ),
+    );
 }
 
 /** Gemeinsame Sperren: nur ungebuchte Originale, die noch `neu` sind (Termin-Belege sind Buchungskandidaten) */

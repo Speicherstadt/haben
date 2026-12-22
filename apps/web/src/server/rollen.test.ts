@@ -44,6 +44,9 @@ const STEUERBERATUNG_LIEST = [
   "reports.ts:getKostenstellenBericht",
   "reports.ts:getSphaerenBericht",
   "reports.ts:getBetriebeBericht",
+  "reports.ts:getBetriebeUmsatzsteuer",
+  "reports.ts:getBetriebeUstZahlungen",
+  "reports.ts:getBetriebeUstStandardzeitraum",
   "reports.ts:getKundenBericht",
   "search.ts:searchCommandPalette",
   "search.ts:getRecentPaletteItems",
@@ -77,10 +80,11 @@ const STEUERBERATUNG_LAEDT = [
 const MANIFEST = "../manifest[.]webmanifest.ts";
 const MARKENDATEIEN = ["betreiber.$datei.ts", MANIFEST];
 
-/** Ohne Sitzung: eigene Anmeldung, API-/OAuth-Token, geheimer Link, Healthcheck, signierter eBay-Empfang oder öffentliche Marke. */
+/** Ohne Sitzung: eigene Anmeldung, API-/OAuth-Token (auch als Passwort im Adressbuch), geheimer Link, Healthcheck, signierter eBay-Empfang oder öffentliche Marke. */
 const OHNE_SITZUNG = [
   ...MARKENDATEIEN,
   "auth/$.ts",
+  "carddav/$.ts",
   "eingang/ebay-kontoloeschung.ts",
   "fristen/kalender.ts",
   "health.ts",

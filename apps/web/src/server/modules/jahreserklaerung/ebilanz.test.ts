@@ -40,7 +40,7 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
 
   async function setup(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
     await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, iab_abzuege, annual_submissions,
-      elster_certificates, residual_terms, abschluss_vermerke, company cascade`;
+      elster_certificates, residual_terms, abschluss_vermerke, corporate_tax_inputs, company cascade`;
     await sql.begin(async (tx) => {
       for (const table of ["year_closings", "annual_submissions"]) {
         await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
@@ -118,6 +118,65 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
       expect((await ebilanz.submitEbilanz(actor, 2026, new EricGeprueftClient(), berichtigung)).ok).toBe(true);
       const [berichtigt] = await sql`select request_xml from annual_submissions where corrects_id is not null`;
       expect(berichtigt?.request_xml).toContain("revisionStatus.revisionStatus.B");
+    },
+    30_000,
+  );
+
+  it("beginnt im Jahr der Gründung am Gründungstag der Körperschaftsteuer, im Jahr danach das Vorjahr (#2881)", async () => {
+    await setup("SKR04", "soll");
+    // Gegründet am 15.03.2026, Beginn Oktober: Rumpfwirtschaftsjahr 2026 vom 15.03. bis 30.09.2026
+    await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
+    const company = await stammdaten.loadCompany();
+    expect((await ebilanz.ebilanzDaten(2026, company)).daten.gruendung).toBe("2026-03-15");
+    // 2027 vom 01.10.2026 bis 30.09.2027, sein Vorjahr ist das Rumpfwirtschaftsjahr; die Taxonomie bleibt beim Beginn
+    const folgejahr = (await ebilanz.ebilanzDaten(2027, company)).daten;
+    expect(folgejahr.gruendung).toBe("2026-03-15");
+    expect(folgejahr.taxonomie).toBe("6.9");
+    expect((await ebilanz.ebilanzDaten(2028, company)).daten.gruendung).toBeNull();
+  });
+
+  it("nimmt im Jahr nach der Gründung das Gründungsdatum der gespeicherten Erklärung des Vorjahres (#2881)", async () => {
+    await setup("SKR03", "ist");
+    await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
+    const kst = await import("../koerperschaft/koerperschaft.ts");
+    // Die Erklärung 2026 nennt einen anderen Tag als die Firmendaten, die von 2027 keinen
+    await kst.saveKapgErklaerungAngaben(actor, 2026, { gruendung: "2026-04-01" });
+    await kst.saveKapgErklaerungAngaben(actor, 2027, {});
+    await sql`update company set founded_on = null`;
+    const company = await stammdaten.loadCompany();
+    expect((await ebilanz.ebilanzDaten(2027, company)).daten.gruendung).toBe("2026-04-01");
+  });
+
+  it("wählt in Übersicht und Datei dieselbe Taxonomie nach dem Gründungstag: Rumpfwirtschaftsjahr ab 01.02.2027 mit 6.10 (#2881)", async () => {
+    await setup("SKR04", "soll");
+    // Beginn Oktober: das reguläre Jahr 2027 begänne am 01.10.2026 (6.9), das Rumpfwirtschaftsjahr erst am 01.02.2027
+    await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2027-02-01'`;
+    const company = await stammdaten.loadCompany();
+    expect((await ebilanz.ebilanzDaten(2027, company)).daten.taxonomie).toBe("6.10");
+    expect((await ebilanz.ebilanzOverview(2027, today))?.taxonomie).toBe("6.10");
+  });
+
+  it.each([
+    ["SKR03", "ist", { bank: "1200", kapital: "0800", erloes: "8400" }],
+    ["SKR04", "soll", { bank: "1800", kapital: "2900", erloes: "4400" }],
+  ] as const)(
+    "%s, %s: E-Bilanz des Rumpfwirtschaftsjahres 15.03. bis 30.09.2026 besteht die Prüfung (#2881)",
+    async (kontenrahmen, versteuerung, k) => {
+      await setup(kontenrahmen, versteuerung);
+      await sql`update company set wirtschaftsjahr_beginn = 10, founded_on = '2026-03-15'`;
+      // Neu gegründet: keine Eröffnungsbilanz, die Einlage des Stammkapitals ist eine normale Buchung
+      await book("2026-03-16", [
+        [k.bank, 2_500_000, 0],
+        [k.kapital, 0, 2_500_000],
+      ]);
+      await book("2026-05-04", [
+        [k.bank, 1_000_000, 0],
+        [k.erloes, 0, 1_000_000],
+      ]);
+      const result = await ebilanz.submitEbilanz(actor, 2026, new EricGeprueftClient(), { kind: "validate", today });
+      expect(result.ok).toBe(true);
+      const [pruefung] = await sql`select request_xml from annual_submissions where form = 'ebilanz' and year = 2026`;
+      expect(pruefung?.request_xml).toContain("<xbrli:startDate>2026-03-15</xbrli:startDate><xbrli:endDate>2026-09-30</xbrli:endDate>");
     },
     30_000,
   );

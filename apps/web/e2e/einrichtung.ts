@@ -224,6 +224,19 @@ export async function fristenOeffnen(page: Page): Promise<void> {
   await aufgeklappt(bereich);
 }
 
+/** Klappt auf der Seite Fristen alle Serien und gekürzten Abschnitte der offenen Fristen auf, damit jede Frist eine eigene Zeile hat */
+export async function alleFristenZeigen(page: Page): Promise<void> {
+  await warteAufHydrierung(page);
+  // Erst „n weitere“, dahinter können Serien stehen; jeder Klick nimmt den Knopf aus der Auswahl
+  for (const art of [".trimmed-more", ".fristen-serie"]) {
+    const zu = page.locator(`.fristen-card ${art}[aria-expanded="false"]`);
+    for (let n = await zu.count(); n > 0; n--) {
+      await zu.first().click();
+      await expect(zu).toHaveCount(n - 1);
+    }
+  }
+}
+
 /** Über die Schnellsuche (Strg+K) zum Treffer, ohne Neuladen: der Wechsel zwischen zwei Einträgen derselben Art, ohne dass der Browser die Seite neu lädt */
 export async function ueberSchnellsuche(page: Page, suche: string, treffer: RegExp): Promise<void> {
   await page.keyboard.press("Control+k");
@@ -334,7 +347,7 @@ export async function axeVerstoesse(page: Page, rules?: string[]): Promise<strin
 
 /**
  * Prüft Seiten mit den Daten eines Durchlaufs wie barrierefreiheit.spec.ts und seiten.spec.ts: WCAG 2.2 AA am Desktop
- * und am Handy, auf dem Handy kein waagrechtes Scrollen. Die beiden sehen nur die Daten von app.spec.ts, also leere
+ * und am Handy, auf dem Handy kein waagrechtes Scrollen. Die beiden sehen nur den Grundbestand, also leere
  * Listen für alles, was die übrigen Durchläufe anlegen. `unten` prüft jede Ansicht ganz unten gerollt: Auf langen Seiten
  * stellt der Router nach dem Neuladen sonst die alte Lage wieder her, und was dann halb unter dem Seitenkopf oder der
  * Aktionsleiste am Handy liegt, meldet axe als zu kleines Ziel (target-size), je nach Lage ein anderes.

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { SETTINGS_AREAS } from "../src/lib/settings-areas.ts";
 import { SESSION } from "./daten.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Befehlspalette (#617): Strg+K und Knopf in der Navigation öffnen sie auf jeder Seite,
@@ -86,6 +86,8 @@ test("findet eine Rechnung über ihre Nummer und öffnet „Alle in Rechnungen a
   await expect(rechnungTreffer).toBeVisible();
   await rechnungTreffer.click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]+$/);
+  // Den Verlauf schreibt die Seite erst, wenn die Navigation aufgelöst ist; davor fände die Palette ihn leer
+  await warteAufSeite(page);
   await page.keyboard.press("Control+k");
   await expect(dialog.getByRole("group", { name: "Zuletzt angesehen" }).getByRole("option", { name: new RegExp(nummer) })).toBeVisible();
 });
@@ -191,7 +193,7 @@ test("Aktionen öffnen nur ein Formular: Route „neu“, Formular der Liste, Fo
 
   await (await suche("umsätze importieren")).getByRole("option", { name: /Umsätze importieren/ }).click();
   await page.waitForURL((url) => url.pathname === "/bank" && !url.searchParams.has("neu"));
-  await expect(page.getByRole("region", { name: "Umsätze" }).getByRole("button", { name: "Datei importieren" })).toBeFocused();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Datei importieren" })).toBeFocused();
 
   // Schon auf der Seite: Die Aktion öffnet das Formular trotzdem und nimmt `neu` danach aus der Adresse
   await gehe(page, "/artikel");

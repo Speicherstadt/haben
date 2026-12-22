@@ -13,6 +13,7 @@ Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**. Es gibt 
 | --- | --- |
 | Name oder Firma | Pflicht |
 | Rolle | **Kunde**, **Lieferant** oder beides; mindestens eine. Kunden stehen bei Rechnungen, Angeboten, Serienrechnungen und Textbausteinen zur Auswahl, Lieferanten bei den [Belegen](belege.md) und Dauerbelegen. |
+| Sammelkontakt | Nur für Kunden: ein Kontakt für viele Privatkunden, etwa „Webshop-Kunden“. Rechnungen eines Webshops an Käufer ohne USt-IdNr. lassen sich ihm zuordnen, ohne für jede Person einen Kontakt anzulegen ([Sammelkontakt für Privatkunden](rechnungen.md#sammelkontakt-für-privatkunden)). Wer die Rolle Kunde abwählt, verliert das Kennzeichen. |
 | Lieferantennummer | Frei, z. B. deine Kundennummer beim Lieferanten. Die Nummer, unter der ein Kunde dich führt, gehört in **Unsere Lieferantennummer bei diesem Kunden**. |
 | Kundennummer | Erscheint auf der Rechnung und in der E-Rechnung. Mit einem Format unter **Einstellungen › Rechnungen › Kundennummern** vergibt Haben sie beim Anlegen selbst, wenn du das Feld leer lässt (siehe unten). |
 | DATEV-Debitor, DATEV-Kreditor | Personenkonten für die Steuerberatung, getrennt von Kunden- und Lieferantennummer; ein Kontakt mit beiden Rollen kann beide tragen. Fünfstellig wie bei DATEV: Debitoren 10000 bis 69999, Kreditoren 70000 bis 99999 ([DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) und [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf)). Jede Nummer gehört genau einem Kontakt. Mit [Personenkonten im DATEV-Export](exporte.md#personenkonten) ist sie ab dem ersten Export fest; leer vergibt sie der Export. |
@@ -29,6 +30,7 @@ Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**. Es gibt 
 | Standardformat für Rechnungen | ZUGFeRD, XRechnung (CII), XRechnung (UBL) oder „wie in den Einstellungen“. |
 | Sprache von Rechnungen und Angeboten | Deutsch oder Englisch, siehe [Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch). |
 | Skonto | „wie in den Einstellungen“ oder „eigenes für diesen Kunden“ mit bis zu drei Stufen; ohne Stufe bekommt der Kunde kein Skonto (siehe [Skonto](rechnungen-zahlung.md#skonto)). |
+| Umsatzsteuer | „wie in den Einstellungen“ oder eine Behandlung wie im [Editor](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), etwa „Bauleistung, Kunde schuldet die Steuer“ für einen Bauträger; bei „Steuerfreie Leistung“ dazu die Befreiungsvorschrift. „Schadensersatz oder Mahnkosten“ betrifft einen einzelnen Vorgang und steht hier gesperrt, den Grund bei „Steuerfrei mit Vorsteuerabzug“ wählst du im Beleg. Neue Rechnungen, Angebote und wiederkehrende Rechnungen an diesen Kunden beginnen damit (siehe [Umsatzsteuer vom Kunden](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden)). |
 | Bevorzugtes Zahlungskonto | Nur mit weiteren Zahlungskonten: dein Konto, das neue Rechnungen und Angebote an diesen Kunden vorschlagen, im Beleg änderbar (siehe [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto)). |
 
 Je Art sind höchstens fünf Einträge möglich, bei E-Mails also insgesamt fünf Adressen.
@@ -37,7 +39,7 @@ Je Art sind höchstens fünf Einträge möglich, bei E-Mails also insgesamt fün
 
 Sie beruht auf dem Postal-Codes-Export von [GeoNames](https://www.geonames.org/) ([DE.zip](https://download.geonames.org/export/zip/)) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Haben hat ihn bearbeitet: Firmen und Behörden mit eigener PLZ sind herausgefiltert, die Schreibweise ist vereinheitlicht. Sie kommt mit jedem Release neu aus GeoNames ([Veröffentlichen](entwicklung.md#veröffentlichen)); Datenstand und SHA-256 der Quelle stehen in `scripts/plz-orte/quelle.json`.
 
-**Weitere Angaben.** Das Seltene steht im Formular eingeklappt unter **Weitere Angaben**: DATEV-Debitor und -Kreditor, Stundensatz, Leitweg-ID, Unsere Lieferantennummer bei diesem Kunden, Standardformat, Skonto und, mit weiteren Zahlungskonten, das bevorzugte Zahlungskonto. Die Überschrift nennt, was dort gesetzt ist. Verlässt du das Formular mit ungespeicherten Änderungen, [fragt Haben nach](rechnungen.md#ungespeicherte-änderungen).
+**Weitere Angaben.** Das Seltene steht im Formular eingeklappt unter **Weitere Angaben**: DATEV-Debitor und -Kreditor, Stundensatz, Leitweg-ID, Unsere Lieferantennummer bei diesem Kunden, Umsatzsteuer, Standardformat, Skonto und, mit weiteren Zahlungskonten, das bevorzugte Zahlungskonto. Die Überschrift nennt, was dort gesetzt ist. Die Umsatzsteuer steht nur auf der Seite des Kontakts, nicht in den Dialogen „Neuen Kunden anlegen“ und „Kontakt bearbeiten“ eines Belegs; dort bleibt sie, wie sie ist. Verlässt du das Formular mit ungespeicherten Änderungen, [fragt Haben nach](rechnungen.md#ungespeicherte-änderungen).
 
 **Kundennummern automatisch.** Unter **Einstellungen › Rechnungen › Kundennummern** trägst du ein Format wie `K-{NNNN}` und die nächste laufende Nummer ein. Legst du dann einen Kontakt ohne Kundennummer an, vergibt Haben die nächste (`K-0001`, `K-0002` …); das Formular zeigt sie vorab an. Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
 
@@ -68,9 +70,35 @@ Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du
 
 **Versionen.** Jede Änderung erhöht die Versionsnummer, der vorige Stand bleibt als Version erhalten. Die Detailseite listet alle Versionen mit Zeitpunkt.
 
+**Externe Referenz.** Legt ein Dienst Kontakte über die [REST-API](api.md#externe-referenz-am-kontakt) an, kann er an jedem eine eigene Kennung hinterlegen und den Kontakt darüber wiederfinden. In Haben selbst ist sie nicht zu sehen.
+
 **Aus einer Liste übernehmen.** **Einstellungen › Import** übernimmt mit **CSV importieren** Kunden und Lieferanten aus einer CSV-Datei, etwa dem Kontakt-Export von Lexware Office, mit Vorschau und ohne Dubletten ([CSV-Import](csv-import.md#kontakte)), auch Debitoren und Kreditoren aus einem DATEV-Export ([Kontakte aus DATEV](csv-import.md#kontakte-aus-datev)).
 
 **Archivieren.** Kontakte lassen sich nicht löschen, nur mit **Archivieren** ausblenden und mit **Wiederherstellen** zurückholen. Archivierte Kontakte stehen nicht in der Kundenauswahl des Editors; in der Liste zeigst du sie mit **Archivierte zeigen**.
+
+## Adressbuch am Handy
+
+Haben gibt Kontakte und Ansprechpartner als Adressbuch heraus (CardDAV, nur zum Lesen). Im Handy steht es neben den eigenen Kontakten: Ruft ein Kunde oder Lieferant an, zeigt das Telefon seinen Namen, und ein neuer Kontakt in Haben kommt beim nächsten Abgleich an.
+
+1. Unter **Einstellungen › KI-Assistenten und API** den Zugang einschalten und ein Token anlegen: **KI-Assistent (MCP)** auf **Aus** stellen, unter **Weitere Rechte** nur **Adressbuch (CardDAV)** anhaken, Gültigkeit **1 Jahr**.
+2. Das Konto im Handy anlegen, überall mit beliebigem Benutzernamen und dem Token als Passwort:
+    - iPhone: **Einstellungen › Apps › Kontakte › Kontakteaccounts › Account hinzufügen › Anderen Account hinzufügen › CardDAV-Account hinzufügen** (unter iOS 18 heißt der vorletzte Punkt **Andere**). Server ist die Adresse von Haben ohne `https://`, etwa `haben.example.de`.
+    - Android: eine App für CardDAV wie DAVx⁵, Anmeldung mit URL und Benutzername, URL `https://haben.example.de`.
+    - Thunderbird: neues CardDAV-Adressbuch mit der Adresse `https://haben.example.de/api/carddav/`.
+
+Jeder aktive Kontakt wird eine Karte mit seinem Namen als Firma, Telefonnummern, E-Mail-Adressen, Webseite, Anschrift und Kundennummer; jeder aktive Ansprechpartner eine eigene Karte mit Firma, Funktion, Telefon und E-Mail, sein Name für die Sortierung geteilt in Nach- und Vorname („Muster, Erika“ am Komma, sonst am letzten Leerzeichen). Sammelkontakte stehen nie darin. Ein archivierter Kontakt verschwindet beim nächsten Abgleich samt seinen Ansprechpartnern, ein deaktivierter Ansprechpartner ebenso.
+
+- Bankverbindung, USt-IdNr. und alles andere aus Haben stehen nicht darin.
+- Geändert wird nur in Haben; Änderungen am Handy übernimmt Haben nicht. Das iPhone lässt eine Karte trotzdem bearbeiten, die Änderung bleibt aber nur dort, bis sich in Haben etwas ändert, das auf der Karte steht.
+- Im Handy sehen alle Apps mit Zugriff auf die Kontakte auch diese Karten, etwa Messenger.
+- Das Handy gleicht nur ab, wenn es Haben erreicht, unterwegs also nur, wenn Haben aus dem Internet oder per VPN erreichbar ist.
+- Ein API-Token gilt höchstens ein Jahr; danach legst du ein neues an und trägst es am Handy als Passwort ein.
+
+| Am Handy | Was du tust |
+| --- | --- |
+| iPhone, beim Anlegen: keine Verbindung per SSL möglich | Prüfen, ob Safari die Adresse öffnet, ob sie ohne `https://` und bei einem anderen Port mit `:Port` eingetragen ist und ob das Token das Recht **Adressbuch (CardDAV)** hat. Ohne SSL weiterzumachen ablehnen, sonst geht das Token unverschlüsselt. Danach das Formular abbrechen und neu beginnen. |
+| iPhone, beim Sichern: der Account könne Kontakte möglicherweise nicht synchronisieren | Das Formular hat vorher einen Fehler gemeldet: abbrechen und neu beginnen. |
+| Fragt nach dem Passwort | Das Token ist abgelaufen oder widerrufen, oder der Zugang ist ausgeschaltet: den Zugang einschalten oder ein neues Token anlegen und eintragen. |
 
 ## USt-IdNr. beim BZSt bestätigen
 
@@ -110,7 +138,7 @@ Deutsche Nummern bestätigt das BZSt nicht. Mit `HABEN_EVATR=off` ([Umgebungsvar
 
 ## Rechnungen und Belege am Kontakt
 
-**Vom Kontakt aus abrechnen.** Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen. Oben auf der Detailseite eines Kunden öffnet **Rechnung schreiben** einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Skonto, der einzige aktive [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer. **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
+**Vom Kontakt aus abrechnen.** Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen. Oben auf der Detailseite eines Kunden öffnet **Rechnung schreiben** einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der einzige aktive [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer. **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
 
 Unter dem Formular zeigt die Detailseite, was mit dem Kontakt gelaufen ist:
 
@@ -137,4 +165,4 @@ Ziehst du Rechnungen per Lastschrift ein, hinterlegst du das Mandat des Kunden, 
 
 **Verfall nach 36 Monaten.** Ein Mandat, auf das 36 Monate lang keine Lastschrift eingereicht wurde, darf nicht mehr genutzt werden, gezählt ab dem letzten Einzug, auch wenn er zurückgegeben wurde ([SDD Core Rulebook](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC016-06%202025%20SDD%20Core%20Rulebook%20version%201.2.pdf), [SDD B2B Rulebook](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC222-07%202025%20SDD%20B2B%20Rulebook%20version%201.2.pdf)). Als Einzug zählt der letzte Einzug vor Haben und jede nicht stornierte Rechnung per [Lastschrift](rechnungen-zahlung.md#lastschrift) mit ihrem Fälligkeitstag; ohne Einzug zählt Haben ab der Unterschrift. Der Status neben jedem Mandat zeigt, bis wann es gilt oder seit wann es abgelaufen ist; für einen neuen Einzug braucht es dann ein neues Mandat.
 
-**Nichts wird überschrieben.** Mandate, ihre PDFs und Widerrufe lassen sich nur anlegen, nicht ändern oder löschen; jede Änderung steht im Änderungsprotokoll. Ändert sich etwas am Mandat, etwa die Bankverbindung, legst du ein neues an. **PDF hinterlegen** speichert das unterschriebene Mandat; ein späteres PDF ersetzt es in der Anzeige, das frühere bleibt gespeichert. **Widerrufen** beendet ein Mandat ab heute, nach einer Rückfrage.
+**Nichts wird überschrieben.** Mandate, ihre PDFs und Widerrufe lassen sich nur anlegen, nicht ändern oder löschen; jede Änderung steht im Änderungsprotokoll. Ändert sich etwas am Mandat, etwa die Bankverbindung, legst du ein neues an. **PDF hinterlegen** speichert das unterschriebene Mandat; ein späteres PDF ersetzt es in der Anzeige, das frühere bleibt gespeichert. **Widerrufen** beendet ein Mandat ab heute, nach einer Rückfrage. Ein eigenes System, etwa eine Abo-Plattform, legt Mandate über die [REST-API](api.md#lastschriftmandate) an, liest sie mit Status und widerruft sie.

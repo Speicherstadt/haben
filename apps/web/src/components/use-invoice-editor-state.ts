@@ -34,7 +34,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const quote = kind === "angebot";
 
   const kopf = useKopfFelder(initial, kontext.contacts);
-  const steuer = useSteuerFelder(initial);
+  const steuer = useSteuerFelder(initial, initialId !== null);
   const zahlung = useZahlungFelder(initial);
   const { setLines } = zahlung;
   const [dirty, setDirtyState] = useState(id === null);
@@ -159,6 +159,7 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
   const [contactPersonId, setContactPersonId] = useState(initial.contactPersonId ?? "");
   /** Zahlungskonto (#1887); leer = Standard aus den Firmendaten */
   const [bankverbindungId, setBankverbindungId] = useState(initial.bankverbindungId ?? "");
+  const [factoring, setFactoring] = useState(initial.factoring ?? null);
   /** Offener Dialog „Neuer Kunde“ mit dem vorgetragenen Namen; null = geschlossen */
   const [newContactName, setNewContactName] = useState<string | null>(null);
   /** Offener Dialog „Neuer Artikel“ und die Position, die ihn danach übernimmt */
@@ -184,6 +185,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
     setContactPersonId,
     bankverbindungId,
     setBankverbindungId,
+    factoring,
+    setFactoring,
     newContactName,
     setNewContactName,
     newArticle,
@@ -218,8 +221,14 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
 }
 
 /** Steuer, Preise, Sprache, Währung, Abschläge und Angebot */
-function useSteuerFelder(initial: InvoiceEditorProps["initial"]) {
+/** gespeichert: ein schon gespeicherter Entwurf, dessen Umsatzsteuer beim Kundenwechsel bleibt (#2512) */
+function useSteuerFelder(initial: InvoiceEditorProps["initial"], gespeichert: boolean) {
   const [taxTreatment, setTaxTreatment] = useState<TaxTreatment>(initial.taxTreatment ?? "regulaer");
+  /**
+   * Umsatzsteuer selbst gewählt oder vom Entwurf vorgegeben (#2512): Dann bleibt sie beim Kundenwechsel; sonst folgt sie der
+   * Vorgabe des Kunden. Eine Schlussrechnung übernimmt sie von ihrer Abschlagsrechnung.
+   */
+  const [steuerFest, setSteuerFest] = useState(gespeichert || initial.variant === "schluss");
   const [priceMode, setPriceMode] = useState<PriceMode>(initial.priceMode ?? "netto");
   const [exemptionReason, setExemptionReason] = useState(initial.exemptionReason ?? "");
   const [taxDetails, setTaxDetails] = useState<OutgoingTaxDetails | null>(initial.taxDetails ?? null);
@@ -234,6 +243,8 @@ function useSteuerFelder(initial: InvoiceEditorProps["initial"]) {
   return {
     taxTreatment,
     setTaxTreatment,
+    steuerFest,
+    setSteuerFest,
     priceMode,
     setPriceMode,
     exemptionReason,

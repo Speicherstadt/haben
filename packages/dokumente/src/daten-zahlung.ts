@@ -1,5 +1,15 @@
 import { formatEuro, formatPercent, skontoPaymentTerms } from "@haben/core";
-import { accountHolder, collectedByDirectDebit, compactIban, formatDate, invoiceSkonto, paidInvoicePayment, paymentSentence, servicePeriod } from "./format.ts";
+import {
+  activeFactoring,
+  collectedByDirectDebit,
+  compactIban,
+  formatDate,
+  invoicePaymentAccount,
+  invoiceSkonto,
+  paidInvoicePayment,
+  paymentSentence,
+  servicePeriod,
+} from "./format.ts";
 import type { Invoice } from "@speicherstadt/einvoice/model";
 import type { InvoiceDocument } from "./types.ts";
 
@@ -11,13 +21,18 @@ import type { InvoiceDocument } from "./types.ts";
  */
 function paymentTerms(doc: InvoiceDocument): string {
   // Lastschrift: die Vorabankündigung wie im PDF, ohne Skonto (eingezogen wird der volle Betrag)
-  if (collectedByDirectDebit(doc)) return paymentSentence(doc);
+  if (collectedByDirectDebit(doc)) return paymentSentence(xmlPaymentSentenceFields(doc));
   const skonto = invoiceSkonto(doc);
   const text = [
     `Zahlbar ohne Abzug bis zum ${formatDate(doc.dueDate)} (${doc.paymentTermDays} Tage).`,
     ...skonto.map((s) => `Bei Zahlung bis zum ${formatDate(s.until)} (${s.days} Tage) ${formatPercent(s.percent)} Skonto, ${formatEuro(s.amount)}.`),
   ].join(" ");
   return `${skontoPaymentTerms(skonto)}${text}`;
+}
+
+/** BT-20 bleibt deutsch und unabhängig von den eigenen PDF-Texten (#3630). */
+function xmlPaymentSentenceFields(doc: InvoiceDocument): InvoiceDocument {
+  return { ...doc, paymentText: undefined, statusPaymentText: undefined, skontoTexts: undefined };
 }
 
 /** Lieferdatum bzw. Leistungszeitraum (BG-13, BG-14) und die Lieferanschrift (BG-15) */
@@ -55,7 +70,7 @@ export function setDelivery(invoice: Invoice, doc: InvoiceDocument): void {
 
 /** Zahlungsweg (BG-16) und Zahlungsbedingungen (BT-20); bezahlt, Lastschrift, Überweisung oder Erstattung */
 export function setPayment(invoice: Invoice, doc: InvoiceDocument, credit: boolean): void {
-  const { seller } = doc;
+  const account = invoicePaymentAccount(doc);
   const paid = paidInvoicePayment(doc);
   if (paid) {
     // BT-81 nach UNTDID 4461: 10 = bar, 68 = Online-Zahlungsdienst. Bei BT-115 = 0 entfällt die Frist (BR-CO-25).
@@ -76,16 +91,18 @@ export function setPayment(invoice: Invoice, doc: InvoiceDocument, credit: boole
           },
         },
       ];
-    } else if (seller.iban) {
+    } else if (account.iban) {
+      const factoring = activeFactoring(doc);
+      if (factoring) invoice["cac:PayeeParty"] = { "cac:PartyName": { "cbc:Name": factoring.name } };
       invoice["cac:PaymentMeans"] = [
         {
           "cbc:PaymentMeansCode": "58",
           "cbc:PaymentID": doc.number,
           "cac:PayeeFinancialAccount": {
-            "cbc:ID": compactIban(seller.iban),
+            "cbc:ID": compactIban(account.iban),
             // BT-85 Name des Zahlungskontos: der Kontoinhaber, sonst der Firmenname
-            "cbc:Name": accountHolder(seller),
-            ...(seller.bic ? { "cac:FinancialInstitutionBranch": { "cbc:ID": seller.bic } } : {}),
+            "cbc:Name": account.name,
+            ...(account.bic ? { "cac:FinancialInstitutionBranch": { "cbc:ID": account.bic } } : {}),
           },
         },
       ];
@@ -97,6 +114,6 @@ export function setPayment(invoice: Invoice, doc: InvoiceDocument, credit: boole
   } else {
     // Erstattung an den Kunden: Zahlungsweg nicht festgelegt
     invoice["cac:PaymentMeans"] = [{ "cbc:PaymentMeansCode": "1", "cbc:PaymentID": doc.number }];
-    invoice["cac:PaymentTerms"] = { "cbc:Note": paymentSentence(doc) };
+    invoice["cac:PaymentTerms"] = { "cbc:Note": paymentSentence(xmlPaymentSentenceFields(doc)) };
   }
 }

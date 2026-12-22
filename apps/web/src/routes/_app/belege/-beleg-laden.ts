@@ -1,5 +1,6 @@
 import {
   bruttoDerEntnahme,
+  mitSteuerJePosition,
   verteileSteuerLautBeleg,
   type Allocation,
   formatDecimal,
@@ -27,6 +28,8 @@ export interface GespeichertePosition {
   tax: Cents;
   originalNet: Cents | null;
   parentId?: number | null;
+  /** Beim Buchen festgehaltener abziehbarer Anteil der betrieblichen Position (#484) */
+  vorsteuerAnteil?: BasisPoints | null;
   /** Nur an einer Entnahme (#2721): wie ihr Betrag entstand, heute die Fläche */
   allocation?: Allocation | null;
 }
@@ -46,7 +49,7 @@ export interface GespeicherterSatz {
  * festgeschriebener Altbeleg in Fremdwährung hat keine Zeilen; seine Position je Satz bekommt das Netto des Satzes.
  */
 function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: readonly GespeicherterSatz[], fremd: boolean) {
-  if (!fremd) return positionen.map((p) => ({ net: p.net, tax: p.tax }));
+  if (!fremd) return mitSteuerJePosition(positionen, saetze).positionen.map(({ net, tax }) => ({ net, tax }));
   const satz = new Map(saetze.map((a) => [a.taxRate, a]));
   const einzig = (rate: BasisPoints) => positionen.filter((p) => p.taxRate === rate).length === 1;
   const netto = positionen.map((p) => p.originalNet ?? (einzig(p.taxRate) ? (satz.get(p.taxRate)?.originalNet ?? 0) : 0));
@@ -59,6 +62,7 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
         : verteileSteuerLautBeleg(
             a.originalTax,
             idx.map((i) => ({ net: netto[i]!, platz: i + 1, parentId: positionen[i]!.parentId })),
+            rate,
           );
     if (!verteilt) continue;
     for (const [j, i] of idx.entries()) steuer[i] = verteilt[j]!;
@@ -70,16 +74,21 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
  * Gespeicherte Positionen fürs Formular; `fremd`: Netto laut Beleg statt Euro. Brutto steht, wie es gespeichert ist:
  * Netto und Anteil an der Steuer des Satzes, so bleiben 119,00 € zu 7 % auch nach dem Neuöffnen 119,00 €. Eine Entnahme
  * mit Verweis wird die Unterzeile „davon privat“ direkt unter ihrer Position, die dann ihr ganzes Netto trägt
- * (zeilenAusGespeichert).
+ * (zeilenAusGespeichert). Bei § 13b und Erwerb (`selbstGerechnet`) weist der Beleg keine Steuer aus, Haben rechnet sie.
  */
 export function positionenAusDetail(
   positionen: readonly GespeichertePosition[],
   saetze: readonly GespeicherterSatz[],
   fremd: boolean,
   basis: Basis,
+  selbstGerechnet = false,
 ): PositionState[] {
   const werte = nettoUndSteuer(positionen, saetze, fremd);
   const inBelegwaehrung = positionen.map((p, i) => ({ ...p, net: werte[i]!.net, tax: werte[i]!.tax }));
+  const summeImSatz = (rate: BasisPoints) => {
+    const imSatz = inBelegwaehrung.filter((p) => p.taxRate === rate);
+    return { net: imSatz.reduce((s, p) => s + p.net, 0), tax: imSatz.reduce((s, p) => s + p.tax, 0) };
+  };
   return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil }) => {
     const position: PositionState = {
       key: nextPositionKey(),
@@ -92,9 +101,10 @@ export function positionenAusDetail(
       betrag: formatDecimal(basis === "brutto" ? p.net + p.tax : p.net),
       net: p.net,
       parentKey: null,
-      // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er sich nicht ändert
+      // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er und sein Satz sich nicht ändern
       // (docs/adr/privatanteil-rundung.md), wenn mehrere Positionen eines Satzes eine Entnahme teilen
       tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
+      imSatz: summeImSatz(p.taxRate),
       prozent: "",
       fest: null,
       privatBetrag: null,
@@ -106,7 +116,9 @@ export function positionenAusDetail(
     // In Belegwährung ist je Unterzeile nur das Netto gespeichert. Daraus ergibt sich der eingegebene Bruttobetrag.
     const brutto = fremd ? bruttoDerEntnahme({ net: p.net, tax: p.tax }, anteil.fest.net) : anteil.fest.net + anteil.fest.tax;
     const privatBetrag = anteil.prozent ? null : formatDecimal(basis === "brutto" ? brutto : anteil.fest.net);
-    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag, flaeche: anteil.flaeche }];
+    const festVon = selbstGerechnet ? taxOf(p.net, p.taxRate) : p.tax;
+    const gespeichert = { fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, festVon, imSatz: position.imSatz };
+    return [position, { ...unterzeile, ...gespeichert, privatBetrag, flaeche: anteil.flaeche }];
   });
 }
 

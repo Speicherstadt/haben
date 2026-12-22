@@ -10,8 +10,8 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
-import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
-import { formatDate, formatDateTime, mitPunkt } from "../../../lib/format.ts";
+import { ablegenRuecknehmbar, alsRechnungUebernommen, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
+import { formatDate, formatDateTime, mitPunkt, umUhrzeit } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
 import { steuerSaetze } from "./-beleg-wort.ts";
@@ -59,7 +59,14 @@ export function DocumentForm({
     <form ref={form} id="beleg-form" className="stack" onSubmit={onSave} noValidate>
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
-      <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      <BelegHinweise
+        data={data}
+        locked={f.locked}
+        running={f.running}
+        inhaber={inhaber}
+        gesperrt={f.busy || f.running}
+        onGutschrift={aktionen.gutschrift.oeffnen}
+      />
       {/* Vorlagegrundlage (#3298): Kette zur Vorlage oder Ablage samt Rückgängig */}
       <VorlageHinweise data={data} inhaber={inhaber} busy={f.busy} onRueckgaengig={() => aktionen.zuruecknehmenNow()} />
       {/* Zustand des Belegs vor der inhaltlichen Prüfung: Der Hinweis unten sagt „worauf er wartet" und meint diesen */}
@@ -162,8 +169,10 @@ export function DocumentForm({
         onClose={() => aktionen.setAblegenOffen(false)}
       >
         <p>
-          Der Beleg wird als „kein Buchungsbeleg“ abgelegt. Er bleibt im Archiv und als Anlage erhalten, wird aber weder gebucht noch als Ausgabe gezählt.
-          Rückgängig geht jederzeit.
+          Der Beleg wird als „kein Buchungsbeleg“ abgelegt. Er bleibt im Archiv und als Anlage erhalten, wird aber weder gebucht noch als Ausgabe gezählt.{" "}
+          {ablegenRuecknehmbar(data)
+            ? "Rückgängig geht jederzeit."
+            : "Dieselbe Datei ist als Ausgangsrechnung gebucht; rückgängig geht es erst nach deren Storno."}
         </p>
         <Field label="Grund (optional)">
           {(control) => (
@@ -182,13 +191,48 @@ export function DocumentForm({
           )}
         </Field>
       </ConfirmDialog>
+      <GutschriftRueckfrage gutschrift={aktionen.gutschrift} />
     </form>
   );
 }
 
+/** Rückfrage vor „Als Gutschrift übernehmen“ (#2584) */
+function GutschriftRueckfrage({ gutschrift }: { gutschrift: ReturnType<typeof useBelegAktionen>["gutschrift"] }) {
+  return (
+    <ConfirmDialog
+      open={gutschrift.offen}
+      title="Als Gutschrift übernehmen?"
+      confirmLabel="Übernehmen"
+      onConfirm={gutschrift.now}
+      onClose={gutschrift.schliessen}
+    >
+      <p>
+        Der Beleg bleibt als Original erhalten. Die Datei geht als wartende Ausgangsrechnung nach Rechnungen; dort prüfst du die Angaben und übernimmst sie.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
 /** Hinweise über dem Formular: KI liest aus, Fehler beim Auslesen, Herkunft, Dauerbeleg, gebucht */
-function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolean; running: boolean }) {
+function BelegHinweise({
+  data,
+  locked,
+  running,
+  inhaber,
+  gesperrt,
+  onGutschrift,
+}: {
+  data: Detail;
+  locked: boolean;
+  running: boolean;
+  inhaber: boolean;
+  /** Gesperrt wie der Menüpunkt: während Speichern, Buchen oder Auslesen */
+  gesperrt: boolean;
+  onGutschrift: () => void;
+}) {
   const doc = data.document;
+  // Erhaltene Gutschrift (#2584): Der Hinweis bietet die Übernahme als Ausgangsrechnung direkt an; nur der Inhaber handelt
+  const gutschrift = data.gutschrift && doc.status === "neu" && !doc.abgelegtAm && !data.inVorlage && doc.mimeType === "application/pdf";
   return (
     <>
       {running && (
@@ -201,10 +245,21 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
           </span>
         </div>
       )}
-      {doc.extractionError && !locked && (
-        <div className={`banner ${doc.extractionStatus === "fehler" ? "banner-danger" : ""}`} role="status">
+      {/* „Keine Ausgabe“ ist erledigt, sobald die Datei als Ausgangsrechnung übernommen ist (#3543) */}
+      {doc.extractionError && !locked && !alsRechnungUebernommen(doc.abgelegtGrund) && (
+        <div className={`banner${doc.extractionStatus === "fehler" ? " banner-danger" : ""}${gutschrift ? " banner-aktion" : ""}`} role="status">
           <Icon name="alert" />
-          <span>{doc.extractionError}</span>
+          <span>
+            {doc.extractionError}
+            {/* Nach einem vorübergehenden Fehler (#3627) */}
+            {data.naechsterVersuch &&
+              ` Haben liest den Beleg ${umUhrzeit(data.naechsterVersuch.at)} erneut aus (Versuch ${data.naechsterVersuch.attempt} von ${data.naechsterVersuch.of}).`}
+          </span>
+          {gutschrift && inhaber && (
+            <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={onGutschrift}>
+              Als Gutschrift übernehmen
+            </button>
+          )}
         </div>
       )}
       {data.dauerbeleg && (

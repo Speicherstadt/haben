@@ -44,8 +44,15 @@ function InvoicePage() {
           rateInfo={
             invoice.exchangeRate ? describeExchangeRate(invoice.currency, invoice.exchangeRate, invoice.exchangeRateSource, invoice.exchangeRateDate) : null
           }
-          attachments={(aufklappen, stand) => (
-            <InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable aufklappen={aufklappen} stand={stand} />
+          attachments={(aufklappen, stand, lieferschein) => (
+            <InvoiceAttachments
+              ownerId={invoice.id}
+              attachments={data.attachments}
+              editable
+              aufklappen={aufklappen}
+              stand={stand}
+              lieferschein={lieferschein}
+            />
           )}
           // Bei älteren Korrekturentwürfen bleiben übernommene Abzüge außerhalb der Grundlage des Gesamtrabatts
           keptDeductions={keptDeductions(data, invoice)}
@@ -70,6 +77,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
     defaultKost2Id: invoice.defaultKost2Id,
     contactPersonId: invoice.contactPersonId,
     bankverbindungId: invoice.bankverbindungId,
+    factoring: invoice.factoring,
     issueDate: invoice.issueDate,
     serviceFrom: invoice.serviceFrom,
     serviceTo: invoice.serviceTo,

@@ -59,8 +59,17 @@ const documentSummaryShape = {
     .describe(
       "neu = ungebucht („Zu prüfen“, oder eine Vorlagegrundlage laut abgelegtAm/inVorlage); gebucht = geprüft, gebucht und unveränderlich; wartend = zum Buchen freigegeben, der USt-Umrechnungskurs des Monats fehlt: Haben versucht die Buchung bei Kursübernahme; wird sie abgelehnt, ist der Beleg erneut zu prüfen",
     ),
-  abgelegtAm: timestamp.nullable().describe("Als „kein Buchungsbeleg“ abgelegt am (#3298); status bleibt neu; null, solange nicht abgelegt"),
-  abgelegtGrund: z.string().nullable().describe("Grund der Ablage, fester Wert kein_buchungsbeleg mit optionalem Freitext; null ohne Ablage"),
+  abgelegtAm: timestamp
+    .nullable()
+    .describe(
+      "Abgelegt am (#3298), als kein Buchungsbeleg oder weil die Datei als Ausgangsrechnung übernommen ist; status bleibt neu; null, solange nicht abgelegt",
+    ),
+  abgelegtGrund: z
+    .string()
+    .nullable()
+    .describe(
+      "Grund der Ablage: kein_buchungsbeleg mit optionalem Freitext; gutschrift oder ausgangsrechnung, wenn dieselbe Datei als Gutschrift oder eigene Rechnung übernommen ist; null ohne Ablage",
+    ),
   inVorlage: z
     .boolean()
     .describe(
@@ -117,6 +126,11 @@ export const documentSchema = z
           taxRate: inBasisPoints(z.number().int()).describe("Steuersatz in Basispunkten, 1900 = 19 %"),
           net: inCents(z.number().int()).describe(`Netto in Euro; ${CENTS}`),
           tax: inCents(z.number().int()).describe(`Anteil an der Steuer des Satzes in Euro; ${CENTS}`),
+          vorsteuerAnteil: inBasisPoints(z.number().int().min(0).max(10_000))
+            .nullable()
+            .describe(
+              "Abziehbarer Anteil der Position in Basispunkten, beim Buchen festgehalten (bei Positionen in mehreren Betrieben 0 oder 10000); null im Entwurf und bei Altbelegen: dann gilt der Anteil am Satz oder Beleg; null auch an Entnahmen, sie tragen keine Vorsteuer",
+            ),
         }),
       )
       .describe(
@@ -125,6 +139,7 @@ export const documentSchema = z
     issues: z.array(z.string()).describe("Was vor dem Buchen noch fehlt; leer, wenn bereit oder gebucht"),
     replacedById: z.uuid().nullable().describe("Bei einem stornierten Beleg: der neu erfasste Beleg mit derselben Datei"),
     replacesId: z.uuid().nullable().describe("Bei einer Neuerfassung: der stornierte Beleg, den dieser ersetzt"),
+    assetId: z.uuid().nullable().describe("Anlage, die beim Buchen aus dem Beleg entstand (GET /anlagen/{id}); sonst null"),
     updatedAt: timestamp,
   })
   .register(responseSchemas, { id: "Document" });

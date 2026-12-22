@@ -8,7 +8,7 @@ import { Vermerk } from "../../components/sv-meldeportal/Vermerk.tsx";
 import { getSvMeldeportal } from "../../server/functions/sv-meldungen.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { JahrAuswahl, MonatAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
-import { naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { IM_KALENDERJAHR, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import { Status } from "../../components/Status.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { NewTabLink } from "../../components/NewTabLink.tsx";
@@ -35,8 +35,8 @@ type Meldung = Data["meldungen"][number];
 function MonatWahl({ data }: { data: Data }) {
   const navigate = useNavigate();
   const zeitraum = { jahr: data.jahr, code: data.monat };
-  const zurueck = zeitraumSchritt(zeitraum, -1);
-  const vor = zeitraumSchritt(zeitraum, 1);
+  const zurueck = zeitraumSchritt(zeitraum, -1, IM_KALENDERJAHR);
+  const vor = zeitraumSchritt(zeitraum, 1, IM_KALENDERJAHR);
   const gehe = (jahr: number, monat: number) => navigate({ to: "/sv-meldeportal", search: { jahr, monat } });
   return (
     <div className="actions">

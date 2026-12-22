@@ -1,10 +1,10 @@
 {
   "name": "haben",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -13,7 +13,8 @@
     "dev": "bun run --cwd apps/web dev",
     "dev:daten": "bun run --cwd apps/web dev:daten",
     "build": "bun run --cwd apps/web build",
-    "typecheck": "bun run --workspaces typecheck && bun --bun tsc -p deploy && bun --bun tsc -p scripts",
+    "typecheck": "bun run --workspaces typecheck && bun check --no-script -p deploy && bun check --no-script -p scripts",
+    "typecheck:tsc": "for projekt in apps/* apps/web/e2e packages/* deploy scripts; do bun --bun tsc -p $projekt || exit 1; done",
     "release:patch": "bun pm version patch",
     "release:minor": "bun pm version minor",
     "release:major": "bun pm version major",
@@ -29,11 +30,12 @@
     "e2e": "bun run --cwd apps/web e2e",
     "docs:screenshots": "DOKU_SCREENSHOTS=1 LANG=de_DE.UTF-8 LANGUAGE=de bun run e2e --project=mit-daten zz-doku-screenshots.spec.ts && bun run docs:social-preview && bun run docs:hero",
     "docs:social-preview": "bun scripts/social-preview/render.mjs",
-    "docs:hero": "bun scripts/hero/render.mjs"
+    "docs:hero": "bun scripts/hero/render.mjs",
+    "elster-helfer:store-bilder": "bun scripts/elster-helfer/store-bilder.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@firsttris/checks": "github:firsttris/workflows#v1",
+    "@firsttris/checks": "github:firsttris/workflows#41ed4eab8a0a625f35f1e126e4dbf39dc799ca77",
     "@tanstack/redact": "0.3.1",
     "@types/node": "^26.0.0",
     "oxc-parser": "^0.160.0",

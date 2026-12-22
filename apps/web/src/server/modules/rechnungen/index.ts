@@ -5,6 +5,8 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
+export { cancelledIds } from "./cancelled-invoices.ts";
+export { factoringSchema } from "./factoring.ts";
 export {
   addInvoiceAttachment,
   addPostInvoiceAttachment,
@@ -17,6 +19,7 @@ export {
   type InvoiceAttachment,
 } from "./attachments.ts";
 export { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
+export { attachDeliveryNoteToInvoice, deliveryNotesForInvoice, type InvoiceDeliveryNote } from "./invoice-delivery-notes.ts";
 export { addQuoteAttachment, listQuoteAttachments, loadQuoteAttachment, removeQuoteAttachment, type QuoteAttachment } from "./quote-attachments.ts";
 export {
   addQuoteDefaultAttachment,
@@ -98,6 +101,7 @@ export {
 export { gemeldeterZeitraum, leistungsmonatHinweis, zeitraumLabel } from "./leistungsmonat.ts";
 export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
 export { lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
+export { advancePayments } from "./advance-payments.ts";
 export { advanceVatPlans } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
@@ -117,10 +121,11 @@ export { InvoiceError } from "./invoice-error.ts";
 export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
 export { abschlagLinks, anzahlungsAbzuege, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
-export { correctionSelectionSchema, draftSchema, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
+export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
 export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
 export { bezahltMelden } from "./webhook-bezahlt.ts";
+export { rechnungZahlungen, zahlungMelden, type Zahlungszeile } from "./webhook-zahlung.ts";
 export { buyerFrom, sellerFrom } from "./invoice-document.ts";
 export { assertCustomer, createDraft, deleteDraft, insertDraft, newDraftDefaults, updateDraft } from "./invoice-drafts.ts";
 export { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
@@ -157,12 +162,12 @@ export { DocumentPreviewError, documentPreview, documentPreviewSchema, type Docu
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";
 export { quoteDraftInputOf } from "./quote-draft-input.ts";
-export { abschlagFromPlan, PlanError, quotePlanOverview, type PlanRowOverview } from "./quote-plan.ts";
+export { abschlagFromPlan, acceptedQuotePlans, PlanError, quotePlanOverview, type PlanDraft, type PlanRowOverview } from "./quote-plan.ts";
 export { setQuoteDecision } from "./quote-decision.ts";
 export { quoteDraftSchema } from "./quote-draft-schema.ts";
 export { createQuoteDraft, createQuoteDraftInTransaction, deleteQuoteDraft, newQuoteDefaults, updateQuoteDraft } from "./quote-drafts.ts";
 export { QuoteError } from "./quote-error.ts";
-export { findQuoteIdByReference, getQuote, listQuotes, quoteStatus, type QuoteListStatus } from "./quotes-read.ts";
+export { findQuoteIdByReference, getQuote, invoiceEditorQuotes, listQuotes, quoteStatus, type QuoteListStatus } from "./quotes-read.ts";
 export { copyQuote, finalizeQuote, loadQuotePdf, quoteIssues, quoteToInvoice } from "./quotes.ts";
 export { LineDetailError } from "./quote-line-details.ts";
 export { ConfirmationInvoiceError, confirmationToInvoice, invoicedByPosition, quoteBilledProblem } from "./confirmation-invoice.ts";
@@ -203,6 +208,7 @@ export { documentPaymentList, invoicePaymentList, type InvoicePayment } from "./
 export {
   adoptForeignInvoice,
   adoptForeignInvoiceFile,
+  type ForeignArt,
   foreignInvoiceProposal,
   foreignInvoiceSchema,
   type ForeignInvoiceInput,
@@ -218,7 +224,7 @@ export {
   versteuerungDerRechnung,
 } from "./fremdkorrektur-vor-start.ts";
 export { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
-export { looksLikePdf } from "./fremdsystem.ts";
+export { looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 export { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
 export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";

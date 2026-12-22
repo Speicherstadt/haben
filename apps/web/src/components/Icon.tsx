@@ -113,6 +113,17 @@ const PATHS = {
   /** Seite außerhalb von Haben: Fenster mit Pfeil nach außen */
   external: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   logout: <path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M10 16l-4-4 4-4M6 12h10" />,
+  // Vorschlag: Glühbirne
+  suggestion: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />,
+  // Aufteilen: ein Weg wird zu zweien
+  split: <path d="M12 21v-7L5 7M12 14l7-7M5 12V7h5M14 7h5v5" />,
+  // Dublette: zwei gleiche Blätter
+  duplicate: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="1" />
+      <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+    </>
+  ),
   check: <path d="M5 12l5 5L20 7" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   /** Entfernen einer Zeile: Mülleimer */
@@ -162,6 +173,16 @@ const PATHS = {
   bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
   /** Belege hochladen: Pfeil aus der Ablage nach oben */
   upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  /** Datei herunterladen: Pfeil in die Ablage nach unten */
+  download: <path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  /** Drucken: Drucker */
+  printer: (
+    <>
+      <path d="M6 9V3h12v6" />
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+      <rect x="6" y="14" width="12" height="7" />
+    </>
+  ),
   alert: (
     <>
       <path d="M12 3l9.5 17h-19z" />

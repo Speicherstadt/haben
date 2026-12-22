@@ -13,7 +13,7 @@ Haben rechnet Voranmeldung, Umsatzsteuererklärung und Anlage EÜR aus deinen Bu
 | --- | :---: | :---: | :---: | --- |
 | [Direkt aus Haben (ERiC)](#direkt-aus-haben) | ✓ | ✓ | ✓ mit AVEÜR | ERiC, eigene Hersteller-ID, Zertifikatsdatei und PIN |
 | [XML-Import in Mein ELSTER](#xml-import-in-mein-elster) | ✓ | – | – | Anmeldung bei Mein ELSTER |
-| [Erweiterung „Haben für Mein ELSTER“](#erweiterung-haben-für-mein-elster) | ✓ | ✓ | ✓ | Chrome, Edge oder Brave, die Erweiterung |
+| [Erweiterung „Haben für Mein ELSTER“](#erweiterung-haben-für-mein-elster) | ✓ | ✓ | ✓ | Chrome, Edge, Brave oder Firefox, die Erweiterung |
 | [KI-Assistent](#ki-assistent) | ✓ | ohne Ausfüllliste | ohne Ausfüllliste | Haben-MCP, ein Assistent, der deinen Browser steuert |
 | [Von Hand](#von-hand) | ✓ | ✓ | ✓ | nichts weiter |
 
@@ -23,6 +23,7 @@ Die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) fül
 
 - [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) und [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung)
 - [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) und [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung)
+- [Gewerbesteuererklärung der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe)
 - [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) und [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) (GmbH und UG)
 - [Kapitalertragsteuer-Anmeldung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) zu einer Ausschüttung
 
@@ -70,11 +71,11 @@ Der Bereich zeigt nur, was mit deiner Einrichtung geht:
 - **Ohne ERiC** steht er zugeklappt als **Über ERiC senden** mit „nicht eingerichtet“ und dem Link **ERiC einrichten**. Aufgeklappt läuft alles [simuliert](#simulierter-modus).
 - **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz mit Link auf [Hersteller-ID beantragen](einrichtung-elster.md#hersteller-id-beantragen), ohne Knopf: ERiC lehnt dann schon das Prüfen ab. Dasselbe gilt für das Postfach.
 - **Ohne Zertifikat** geht nur **Nur prüfen**; PIN, Haken und Sendeknopf kommen mit dem Zertifikat.
-- **Ohne eigene Hersteller-ID** stehen **In Mein ELSTER eintragen** und **Schon anders abgegeben?** über dem Senden, denn dann ist Mein ELSTER der Hauptweg.
+- **Ohne eigene Hersteller-ID** stehen **In Mein ELSTER eintragen** und **Schon anders abgegeben?** über dem Senden, denn dann ist Mein ELSTER der Hauptweg. Bei Umsatzsteuererklärung und Anlage EÜR ist **Für ELSTER kopieren** der Knopf; **Abgabe außerhalb von Haben vermerken** und **Über ERiC senden** stehen hinter dem Pfeil daneben, mit eingerichtetem ERiC statt des Sendens **Hersteller-ID für ERiC beantragen**.
 
 ### Simulierter Modus
 
-Ohne eingerichtetes ERiC zeigen alle Seiten, die an ELSTER senden, den Hinweis „Senden ist noch nicht eingerichtet: Prüfen und Senden laufen nur simuliert, nichts geht an das Finanzamt.“ (bei der Zusammenfassenden Meldung: an das Bundeszentralamt für Steuern) mit dem Link **ERiC einrichten**. So probierst du die Seiten aus, bevor ERiC, Hersteller-ID und Zertifikat da sind:
+Ohne eingerichtetes ERiC zeigen alle Seiten, die an ELSTER senden, den Hinweis „Senden ist noch nicht eingerichtet: Prüfen und Senden laufen nur simuliert, nichts geht an das Finanzamt.“ (bei der Zusammenfassenden Meldung: an das Bundeszentralamt für Steuern) mit dem Link **ERiC einrichten**, bei Umsatzsteuererklärung und Anlage EÜR im Dialog **Über ERiC senden**. So probierst du die Seiten aus, bevor ERiC, Hersteller-ID und Zertifikat da sind:
 
 - **Nur prüfen** prüft nur, ob das XML wohlgeformt ist, bei der Voranmeldung auch, ob Kz 83 gesetzt ist.
 - Eine Testübermittlung bekommt ein erfundenes Ticket (`fake-…`) und ein Protokoll-PDF mit dem Text „Testprotokoll – keine echte Übermittlung“.
@@ -114,7 +115,7 @@ Mein ELSTER bietet den Import für das laufende und die drei vorherigen Jahre an
 
 ### Erweiterung „Haben für Mein ELSTER“
 
-Für **alle vier Formulare**: **Werte für Mein ELSTER kopieren** in Haben, die Werte in die Erweiterung einfügen, dann in Mein ELSTER Seite für Seite durchgehen. Die Erweiterung trägt jedes Feld über seine amtliche Kennung ein und klickt nie; Prüfen und Absenden machst du. Einrichten und Ablauf: [Mein ELSTER mit Erweiterung](elster-mit-erweiterung.md).
+Für **alle vier Formulare**: **Werte für Mein ELSTER kopieren** (Jahreserklärung: **Für ELSTER kopieren**) in Haben, die Werte in die Erweiterung einfügen, dann in Mein ELSTER Seite für Seite durchgehen. Die Erweiterung trägt jedes Feld über seine amtliche Kennung ein und klickt nie; Prüfen und Absenden machst du. Einrichten und Ablauf: [Mein ELSTER mit Erweiterung](elster-mit-erweiterung.md).
 
 ### KI-Assistent
 
@@ -122,11 +123,11 @@ Ein Assistent wie Claude Code holt die Werte über das [Haben-MCP](ki-assistente
 
 ### Von Hand
 
-Geht immer: Haben zeigt auf der Seite der Voranmeldung jede Kennzahl und bei Umsatzsteuererklärung und Anlage EÜR jede Zeile mit Kennzahl bzw. Feldkennung (hinter **Zeilen mit Kennzahl** bzw. **Zeilen mit Feldkennung**). Die Steuer zu Kz 81 und 86 und die Zahllast Kz 83 rechnet Mein ELSTER selbst; vergleiche sie mit Haben.
+Geht immer: Haben zeigt auf der Seite der Voranmeldung jede Kennzahl und bei Umsatzsteuererklärung und Anlage EÜR jede Zeile mit Kennzahl bzw. Feldkennung (aufgeklappt unter **Umsatzsteuer**, **Betriebseinnahmen** und **Betriebsausgaben**). Die Steuer zu Kz 81 und 86 und die Zahllast Kz 83 rechnet Mein ELSTER selbst; vergleiche sie mit Haben.
 
 ## Abgabe außerhalb von Haben vermerken
 
-Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Programm oder über die Steuerberatung, hältst du das auf der Seite der Voranmeldung bzw. bei jeder Jahreserklärung fest: unter **Schon anders abgegeben?** im Bereich **Außerhalb von Haben abgegeben**, dann **Abgabe vermerken**. Bei der Voranmeldung steht der Bereich ohne eigene Hersteller-ID offen.
+Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Programm oder über die Steuerberatung, hältst du das fest: bei der Voranmeldung und bei Körperschaft- und Gewerbesteuererklärung unter **Schon anders abgegeben?** im Bereich **Außerhalb von Haben abgegeben**, dann **Abgabe vermerken**; bei Umsatzsteuererklärung und Anlage EÜR mit **Abgabe außerhalb von Haben vermerken** hinter dem Pfeil neben **Für ELSTER kopieren**. Bei der Voranmeldung steht der Bereich ohne eigene Hersteller-ID offen.
 
 | Feld | Aus dem Übermittlungsprotokoll |
 | --- | --- |
@@ -146,7 +147,7 @@ Die Zusammenfassende Meldung hat ihren eigenen Vermerk mit Transferticket oder V
 
 Mit dem Vermerk gilt die Abgabe wie nach einem Senden aus Haben:
 
-- Die Voranmeldung bzw. Erklärung ist festgeschrieben, Status „Abgegeben … (vermerkt)“ bzw. „Außerhalb abgegeben“, und die [Frist](fristen.md) ist erledigt.
+- Die Voranmeldung bzw. Erklärung ist festgeschrieben, Status „Abgegeben … (vermerkt)“ bzw. „Abgegeben am …“, und die [Frist](fristen.md) ist erledigt.
 - Die Zahllast einer Voranmeldung wird ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt), außer sie ist [in der alten Buchhaltung bezahlt](umsatzsteuer.md#in-der-alten-buchhaltung-bezahlt); eine Berichtigung geht über **Berichtigte Anmeldung anlegen**.
 - Ein Jahr mit vermerkter Jahreserklärung nimmt keine rückdatierten Buchungen mehr an, und eine Übermittlung aus Haben ist nicht mehr vorgesehen.
 
@@ -155,7 +156,7 @@ Der Vermerk lässt sich nur ergänzen, nicht ändern oder löschen. Er steht im 
 Grenzen:
 
 - Je Voranmeldung bzw. Erklärung und Jahr gibt es einen Vermerk; zu einer schon über ERiC gesendeten lässt er sich nicht anlegen.
-- Jahreserklärungen vermerkst du nach Ablauf des Jahres. Die Anlage EÜR vermerkst du vor dem Jahresabschluss, die Umsatzsteuererklärung auch danach. Die Körperschaft- und Gewerbesteuererklärung vermerkst du erst, wenn das Jahr [abgeschlossen](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) ist. Die E-Bilanz vermerkst du auf der Seite [Jahresabschluss](gmbh-abschluss.md#e-bilanz-außerhalb-von-haben-übermittelt).
+- Jahreserklärungen vermerkst du nach Ablauf des Jahres. Die Anlage EÜR vermerkst du vor dem Jahresabschluss, die Umsatzsteuererklärung auch danach. Die [Gewerbesteuer der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe) kannst du ohne Abschluss vermerken. Bei der GmbH und UG vermerkst du die Körperschaft- und Gewerbesteuererklärung erst, wenn das Jahr [abgeschlossen](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) ist. Die E-Bilanz vermerkst du auf der Seite [Jahresabschluss](gmbh-abschluss.md#e-bilanz-außerhalb-von-haben-übermittelt).
 
 ## Offen
 

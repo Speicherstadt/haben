@@ -19,6 +19,7 @@ import { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
+import { dunningFilename } from "./dunning.ts";
 import { attachmentsForMail, listInvoiceAttachments } from "./attachments.ts";
 import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachments.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
@@ -26,6 +27,7 @@ import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
 import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts";
 import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
+import { replacedByNumber } from "./quote-revision.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 
@@ -235,10 +237,6 @@ function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: ty
   };
 }
 
-/** Wie beim Download: Zahlungserinnerung-2026-001.pdf */
-const dunningFilename = (dunning: typeof schema.dunnings.$inferSelect, number: string) =>
-  `${DUNNING_LEVELS[dunning.level as DunningLevel].title.replace(/ /g, "-")}-${number}.pdf`;
-
 export async function dunningMailDraft(dunningId: string, senderName = "") {
   const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
   const values = dunningValues(dunning, invoice, company.name);
@@ -252,7 +250,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
     templates,
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company),
-    attachments: [dunningFilename(dunning, invoice.number!)],
+    attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!)],
     configured: Boolean(settings),
   };
 }
@@ -268,7 +266,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
-    attachments: [await generatedPdfAttachment(dunningFilename(dunning, invoice.number!), dunning)],
+    attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!), dunning)],
     invoiceId: invoice.id,
     dunningId,
   });
@@ -308,6 +306,9 @@ async function loadQuote(id: string) {
   const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   if (!quote) throw new MailError("Angebot nicht gefunden.");
   if (quote.status !== "final" || !quote.number || !(quote.pdf || quote.pdfSha256)) throw new MailError("Nur festgeschriebene Angebote lassen sich versenden.");
+  // Nur die jüngste Fassung geht hinaus, sonst bekäme der Kunde einen veralteten Preis (#1570)
+  const nachfolger = await replacedByNumber(id);
+  if (nachfolger) throw new MailError(`Das Angebot ist ersetzt durch ${nachfolger}; sende die jüngste Revision.`);
   return quote;
 }
 

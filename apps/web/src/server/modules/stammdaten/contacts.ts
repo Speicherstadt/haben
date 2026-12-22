@@ -7,6 +7,7 @@ import {
   type PersonenkontoRolle,
   personenkontoProblem,
   sortSkonto,
+  type TaxTreatment,
   telefonText,
   vatTerritoriesFor,
 } from "@haben/core";
@@ -17,6 +18,7 @@ import { isUniqueViolation } from "../../errors.ts";
 import { melden } from "../webhooks/index.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
 import type { ContactInput } from "./contact-input.ts";
+import type { ContactReference } from "./contact-reference.ts";
 import { contactSearchFilter } from "./contact-search.ts";
 import { assertIban, assertPlz, assertUstId, ContactError } from "./contact-feldpruefung.ts";
 import { takeCustomerNumber } from "./customer-numbers.ts";
@@ -119,6 +121,9 @@ export async function getContact(id: string) {
   return { contact, versions };
 }
 
+/** Eine Vorschrift nach § 4 hat am Kontakt nur „steuerfrei“, wie die Auswahl am Entwurf (kontaktSteuerVorgabe) */
+const mitVorschrift = (treatment: TaxTreatment | null) => treatment === "steuerfrei";
+
 function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
@@ -131,11 +136,14 @@ function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
     const problem = nr == null ? null : personenkontoProblem(rolle, nr);
     if (problem) throw new ContactError(problem, { felder: [`${rolle}Nr`] });
   }
+  if (input.isSammelkontakt && !isCustomer) throw new ContactError("Ein Sammelkontakt gibt es nur für Kunden.", { felder: ["isSammelkontakt"] });
   const kommunikation = input.kommunikation ?? kommunikationAusText({ email: input.email, telefon: input.telefon }, bisher);
   return {
     ...input,
     isCustomer,
     isSupplier,
+    // Wer kein Kunde mehr ist, ist auch kein Sammelkontakt mehr
+    ...(isCustomer ? {} : { isSammelkontakt: false }),
     lieferantennummer: input.lieferantennummer?.trim() || null,
     kundennummer: input.kundennummer || null,
     kommunikation,
@@ -144,15 +152,18 @@ function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
     ustId: input.ustId.replace(/\s/g, "").toUpperCase(),
     iban: input.iban.replace(/\s/g, "").toUpperCase(),
     ...(input.skonto === undefined ? {} : { skonto: input.skonto && sortSkonto(input.skonto) }),
+    // Die Vorschrift gehört nur zu „steuerfrei“ (#2512): nur zusammen mit der Behandlung; fehlt sie, bleiben beide, wie sie sind
+    taxExemption: input.taxTreatment === undefined ? undefined : mitVorschrift(input.taxTreatment) ? (input.taxExemption ?? null) : null,
   };
 }
 
-export async function createContact(actor: string, input: ContactInput): Promise<Contact> {
+/** Mit `reference` die Referenz eines Dienstes (#3500); dieselbe Referenz liefert createContactForReference, nicht diese Funktion */
+export async function createContact(actor: string, input: ContactInput, reference?: ContactReference): Promise<Contact> {
   assertPlz(input);
   assertIban(input);
   assertUstId(input);
   return withActor(actor, async (tx) => {
-    const contact = await insertContact(tx, input);
+    const contact = await insertContact(tx, input, { reference });
     await melden(tx, "kontakt.angelegt", contact.id);
     return contact;
   });
@@ -163,7 +174,11 @@ export async function createContact(actor: string, input: ContactInput): Promise
  * `id` und `vergeben: false` nur für die Übernahme aus einer anderen Instanz (#488): Ansprechpartner und Textbausteine
  * behalten ihren Kontakt, und ein Kunde ohne Nummer bleibt ohne, wie er dort war.
  */
-export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben = true }: { id?: string; vergeben?: boolean } = {}): Promise<Contact> {
+export async function insertContact(
+  tx: Tx,
+  input: ContactInput,
+  { id, vergeben = true, reference }: { id?: string; vergeben?: boolean; reference?: ContactReference } = {},
+): Promise<Contact> {
   const values = clean(input);
   await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
   // Ohne eigene Nummer vergibt Haben die nächste, wenn in den Einstellungen ein Format steht; nur an Kunden,
@@ -174,7 +189,7 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   const [created] = await samePersonenkonto(tx, () =>
     tx
       .insert(schema.contacts)
-      .values({ ...values, kundennummer, ...(id ? { id } : {}) })
+      .values({ ...values, kundennummer, ...reference, ...(id ? { id } : {}) })
       .returning(),
   );
   return created!;
@@ -201,8 +216,11 @@ async function samePersonenkonto<T>(tx: Tx, write: () => Promise<T>): Promise<T>
   }
 }
 
-/** Änderungen erhöhen per Trigger die Version; alte Stände bleiben in contact_versions. */
-export async function updateContact(actor: string, id: string, input: ContactInput): Promise<Contact> {
+/**
+ * Änderungen erhöhen per Trigger die Version; alte Stände bleiben in contact_versions. `reference` setzt oder ersetzt die
+ * Referenz eines Dienstes (#3500), null entfernt sie, ohne Angabe bleibt sie.
+ */
+export async function updateContact(actor: string, id: string, input: ContactInput, reference?: ContactReference | null): Promise<Contact> {
   return withActor(actor, async (tx) => {
     const { contacts } = schema;
     const [current] = await tx
@@ -243,10 +261,14 @@ export async function updateContact(actor: string, id: string, input: ContactInp
     const [updated] = await samePersonenkonto(tx, () =>
       tx
         .update(contacts)
-        .set({ ...values, vatTerritory })
+        .set({ ...values, vatTerritory, ...(reference === undefined ? {} : (reference ?? { externalSource: null, externalId: null })) })
         .where(eq(contacts.id, id))
         .returning(),
-    );
+    ).catch((error: unknown) => {
+      // Die API prüft vorher und nennt den Kontakt; hier nur, wenn ein anderer die Referenz gleichzeitig bekommen hat
+      if (isUniqueViolation(error, "contacts_external_ref")) throw new ContactError("Diese Referenz trägt schon ein anderer Kontakt.");
+      throw error;
+    });
     if (!updated) throw new ContactError("Kontakt nicht gefunden.");
     await melden(tx, "kontakt.geaendert", id);
     return updated;

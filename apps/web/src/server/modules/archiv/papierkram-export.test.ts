@@ -516,4 +516,143 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
       ["R-0002-1", "voided"],
     ]);
   }, 30_000);
+
+  it("legt ein Jahres-ZIP unter dem Geschäftsjahr aus seinen Belegen ab, nicht nach dem Dateinamen (#3026)", async () => {
+    const belegeKopf =
+      "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
+    const rechnungenKopf =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen";
+    const bytes = zipSync({
+      "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+      "CSV/Rechnungen.csv": strToU8(
+        `${rechnungenKopf}\nR-0001;;Muster Consulting;Deutschland;;10001;15.11.2025;29.11.2025;Unbezahlt;Rechnung;840,34;159,66;1.000,00;0,00;0,00;;;;\n`,
+      ),
+      "CSV/Belege.csv": strToU8(belegeKopf),
+      "CSV/Zahlungseingänge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+    });
+    await pk.startPapierkramExportImport("test-user", bytes, "papierkram-export-2026-12-18.zip");
+    const [datei] = await sql`select year from archive_files order by uploaded_at desc limit 1`;
+    expect(datei?.year).toBe(2025);
+  }, 30_000);
+
+  it("legt gleiche Kontoumsätze beim erneuten Import und aus dem nächsten Jahres-ZIP nicht doppelt an (#3026)", async () => {
+    const kopf = "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck";
+    const zip = (zeilen: string[]) =>
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": fixture("Rechnungen.csv"),
+        "CSV/Belege.csv": fixture("Belege.csv"),
+        "CSV/Zahlungseingaenge.csv": fixture("Zahlungseingaenge.csv"),
+        "CSV/Kontoumsaetze.csv": strToU8([kopf, ...zeilen].join("\n")),
+      });
+    const zaehlen = async () => (await sql`select count(*)::int as n from legacy_bank_transactions where source = 'papierkram-export'`)[0]?.n;
+    // Bestand vor dem PR: nur eine der beiden gleichen Zeilen archiviert
+    await pk.startPapierkramExportImport("test-user", zip(["cleared;10,00;EUR;2;01.03.2026;;Büro"]), "alt.zip");
+    expect(await zaehlen()).toBe(1);
+    const doppelt = ["cleared;10,00;EUR;2;01.03.2026;;Büro", "cleared;10,00;EUR;2;01.03.2026;;Büro", "cleared;5,00;EUR;2;02.03.2026;X;Büro"];
+    await pk.startPapierkramExportImport("test-user", zip(doppelt), "papierkram-2026.zip");
+    expect(await zaehlen()).toBe(3);
+    await pk.startPapierkramExportImport("test-user", zip(doppelt), "papierkram-2026-nochmal.zip");
+    expect(await zaehlen()).toBe(3);
+    // Späterer Export mit denselben Zeilen in anderer Reihenfolge und einer neuen
+    await pk.startPapierkramExportImport(
+      "test-user",
+      zip(["cleared;5,00;EUR;2;02.03.2026;X;Büro", ...doppelt.slice(0, 2), "cleared;7,00;EUR;2;03.01.2027;;Neu"]),
+      "papierkram-2027.zip",
+    );
+    expect(await zaehlen()).toBe(4);
+  }, 60_000);
+
+  it("ordnet Konten ohne ID-Spalte nach der Reihenfolge kein PayPal zu, das Umsätze aus dem Jahresarchiv nimmt (#3026)", async () => {
+    await leeren(sql)`truncate bank_transactions, bank_imports, bank_accounts cascade`;
+    const [paypal] = await sql`insert into bank_accounts (name, purpose, provider) values ('PayPal', 'zahlungsdienstleister', 'paypal') returning id`;
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
+      values (${paypal!.id}, 'paypal-maerz', ${"9".repeat(64)}, 'paypal-csv', 0, 0, '2026-03-01', '2026-03-31')`;
+    // In Wahrheit ist Kennung 1 PayPal und 2 das Geschäftskonto: Die angenommene Reihenfolge stimmt nicht
+    const zip = zipSync({
+      "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+      "CSV/Rechnungen.csv": fixture("Rechnungen.csv"),
+      "CSV/Belege.csv": fixture("Belege.csv"),
+      "CSV/Zahlungseingaenge.csv": fixture("Zahlungseingaenge.csv"),
+      "CSV/Bankverbindungen.csv": strToU8(["Name;IBAN", "Geschäft;DE89370400440532013000", "PayPal;"].join("\n")),
+      "CSV/Kontoumsaetze.csv": strToU8(
+        [
+          "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck",
+          "cleared;-12,34;EUR;1;05.03.2026;PP1;PayPal-Zahlung",
+          "cleared;250,00;EUR;2;06.03.2026;GK1;Eingang",
+        ].join("\n"),
+      ),
+    });
+    await pk.startPapierkramExportImport("test-user", zip, "ohne-id.zip");
+    const file = await (await import("./export-legacy-bank.ts")).legacyBankFile(2026);
+    const text = new TextDecoder().decode(file?.content as Uint8Array);
+    expect(text).toContain("GK1");
+    expect(text).toContain("PP1");
+  }, 60_000);
+
+  it("zählt Erlös-Belege als Einnahme und Steuer, Privates und Geldtransit weder als Einnahme noch als Ausgabe (#3023)", async () => {
+    const beleg = (nr: string, netto: string, ust: string, brutto: string, kategorien: string) =>
+      `${nr};Buchung;Beispiel GmbH;10.02.2026;;2026-02-10;paid;${netto};${ust};${brutto};0;domestic;${kategorien};;;;;`;
+    const zip = zipSync({
+      "CSVs/Kontakte.csv": strToU8("Name;Kontaktart;Kunden-/Lieferantennr."),
+      "CSVs/Rechnungen.csv": strToU8(
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+      ),
+      "CSVs/Belege.csv": strToU8(
+        [
+          "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+          beleg("B-1", "100,00", "19,00", "119,00", "Provisionserlöse"),
+          beleg("B-2", "5,00", "0,00", "5,00", "Zinsen und ähnliche Erträge"),
+          beleg("B-3", "300,00", "0,00", "300,00", "Umsatzsteuervorauszahlung Guthaben"),
+          beleg("B-4", "-500,00", "0,00", "-500,00", "Umsatzsteuervorauszahlungen"),
+          beleg("B-5", "-9.000,00", "0,00", "-9.000,00", "Privatentnahmen allgemein"),
+          beleg("B-6", "-1,25", "0,00", "-1,25", "Zinsabschlagsteuer"),
+          beleg("B-7", "-100,00", "-19,00", "-119,00", "Wareneingang"),
+          beleg("B-8", "21,00", "3,99", "24,99", "Wareneingang"),
+        ].join("\n"),
+      ),
+      "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+    });
+    await pk.startPapierkramExportImport("test-user", zip, "papierkram-2026.zip");
+    const { reconciliation } = await import("./umzug-abgleich.ts");
+    const jahr = (await reconciliation()).years.find((y) => y.year === 2026)!;
+    expect(jahr.einnahmen).toMatchObject({ count: 2, net: 10_500, tax: 1900, gross: 12_400 });
+    expect(jahr.ausgaben).toMatchObject({ count: 2, net: 7900, tax: 1501, gross: 9401 });
+    expect(jahr.neutral.map((n) => [n.kind, n.count, n.zufluss, n.abfluss])).toEqual([
+      ["privat", 2, 0, 900_125],
+      ["umsatzsteuer", 2, 30_000, 50_000],
+    ]);
+  }, 30_000);
+
+  it("sperrt offene Belege, die weder Einnahme noch Ausgabe sind, mit dem Weg über den Bankabgleich (#3023)", async () => {
+    const beleg = (nr: string, brutto: string, kategorien: string) =>
+      `${nr};Buchung;Beispiel GmbH;10.02.2026;;;unpaid;${brutto};0,00;${brutto};0;domestic;${kategorien};;;;;`;
+    const zip = zipSync({
+      "CSVs/Kontakte.csv": strToU8("Name;Kontaktart;Kunden-/Lieferantennr."),
+      "CSVs/Rechnungen.csv": strToU8(
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+      ),
+      "CSVs/Belege.csv": strToU8(
+        [
+          "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+          beleg("B-1", "-500,00", "Umsatzsteuervorauszahlungen"),
+          beleg("B-2", "-9.000,00", "Privatentnahmen allgemein"),
+          beleg("B-3", "-182,00", "Gewerbesteuer"),
+          beleg("B-4", "-50,00", "Telefon"),
+          "B-5;Buchung;Beispiel GmbH;10.02.2026;;;unpaid;-100,00;-19,00;-119,00;0;domestic;Privatentnahmen allgemein;;;;;",
+        ].join("\n"),
+      ),
+      "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag"),
+    });
+    await pk.startPapierkramExportImport("test-user", zip, "papierkram-2026.zip");
+    const items = await legacy.openLegacyItems("2026-06-30");
+    const grund = (nr: string) => items.find((item) => item.source === "papierkram-export" && item.number === nr)?.blocker;
+    expect(grund("B-1")).toMatch(/^Umsatzsteuer an das Finanzamt/);
+    expect(grund("B-2")).toMatch(/^Privatentnahme – kein offener Posten/);
+    expect(grund("B-3")).toMatch(/^Gewerbesteuer oder nicht abziehbare Nebenleistung zu Steuern – keine Betriebsausgabe/);
+    // Gewöhnliche Ausgabe: gesperrt nur, weil dem Beleg die Datei fehlt
+    expect(grund("B-4")).toBe("keine Datei aus Papierkram-Export");
+    // Mit Umsatzsteuer bleibt der Beleg Ausgabe wie im Abgleich, trotz privater Kategorie
+    expect(grund("B-5")).toBe("keine Datei aus Papierkram-Export");
+  }, 30_000);
 });

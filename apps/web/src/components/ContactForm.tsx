@@ -6,6 +6,7 @@ import {
   emailText,
   evatrPruefbar,
   formatiereUstId,
+  gespeicherteKontaktVorgabe,
   type KommunikationEintrag,
   kontaktwege,
   parseEuro,
@@ -73,6 +74,7 @@ export function ContactForm({
   saved = false,
   onUpdated,
   bankverbindungen,
+  kleinunternehmer,
   anlegenText = "Kontakt anlegen",
 }: {
   contact: Contact | null;
@@ -91,6 +93,8 @@ export function ContactForm({
   onUpdated?: () => void;
   /** Weitere Zahlungskonten (#1887) zur Auswahl des bevorzugten am Kontakt */
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
+  /** Kleinunternehmerregelung der Firma (#2512): Nur damit steht die Auswahl „Umsatzsteuer“ da; Dialoge lassen die Vorgabe, wie sie ist */
+  kleinunternehmer?: boolean;
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
   anlegenText?: string;
 }) {
@@ -185,9 +189,11 @@ export function ContactForm({
           onOwnSkonto={setOwnSkonto}
           skontoRows={skontoRows}
           onSkontoRows={setSkontoRows}
+          onGeaendert={() => setAndereGeaendert(true)}
           offen={weitereOffen}
           onOffen={setWeitereOffen}
           {...(bankverbindungen ? { bankverbindungen } : {})}
+          kleinunternehmer={kleinunternehmer}
         />
       </fieldset>
 
@@ -228,8 +234,8 @@ export function kommunikationStand(liste: readonly KommunikationEintrag[]): stri
   return JSON.stringify(liste.filter((e) => e.wert.trim() !== "").map(({ art, zweck, wert }) => [art, zweck, wert.trim()]));
 }
 
-/** Die Felder zu Beginn: der gespeicherte Kontakt oder, beim Anlegen, die Vorgaben aus prefill */
-function initialValues(contact: Contact | null, prefill: Partial<ContactInput> | undefined): ContactInput {
+/** Die Felder zu Beginn: der gespeicherte Kontakt (eine gesperrte Umsatzsteuer-Vorgabe als keine, #2512) oder, beim Anlegen, prefill */
+export function initialValues(contact: Contact | null, prefill: Partial<ContactInput> | undefined): ContactInput {
   if (!contact) return { ...EMPTY, ...prefill };
   return {
     ...EMPTY,
@@ -237,6 +243,7 @@ function initialValues(contact: Contact | null, prefill: Partial<ContactInput> |
     kundennummer: contact.kundennummer ?? "",
     lieferantennummer: contact.lieferantennummer ?? "",
     defaultFormat: contact.defaultFormat,
+    taxTreatment: gespeicherteKontaktVorgabe(contact.taxTreatment),
   };
 }
 
@@ -279,7 +286,8 @@ function useKontaktSpeichern({
   const [fehlerFeld, setFehlerFeld] = useState<string | null>(null);
   useEffect(() => {
     if (busy || !fehlerFeld) return;
-    (form.current?.elements.namedItem(fehlerFeld) as HTMLElement | null)?.focus();
+    // Nicht namedItem: Bei einer Auswahl tragen Knopf und verstecktes Feld denselben Namen, dann käme eine Liste ohne focus()
+    form.current?.querySelector<HTMLElement>(`[name="${CSS.escape(fehlerFeld)}"]:not([type="hidden"])`)?.focus();
     setFehlerFeld(null);
   }, [busy, fehlerFeld]);
 
@@ -354,12 +362,23 @@ function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoR
     skonto: ownSkonto ? skonto.stufen : null,
     isCustomer,
     isSupplier,
+    isSammelkontakt: isCustomer && form.get("isSammelkontakt") === "on",
     debitorNr: debitor.value,
     kreditorNr: kreditor.value,
     hourlyRateCents: rate,
     // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
     ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
+    // Ebenso die Umsatzsteuer-Vorgabe (#2512), die nur auf der Kontaktseite steht
+    ...(form.has("taxTreatment") ? steuerVorgabe(text("taxTreatment"), text("taxExemption")) : {}),
   } satisfies ContactInput;
+}
+
+/** Behandlung und Vorschrift aus den versteckten Feldern von ContactSteuerVorgabe; der Server prüft beide (contactSchema) */
+function steuerVorgabe(treatment: string, exemption: string): Pick<ContactInput, "taxTreatment" | "taxExemption"> {
+  return {
+    taxTreatment: (treatment || null) as ContactInput["taxTreatment"],
+    taxExemption: treatment === "steuerfrei" && exemption ? (JSON.parse(exemption) as ContactInput["taxExemption"]) : null,
+  };
 }
 
 /** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. und IBAN ohne Leerzeichen, Land als Code aus der Auswahl */

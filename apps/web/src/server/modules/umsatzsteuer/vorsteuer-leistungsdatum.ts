@@ -6,6 +6,7 @@ import {
   type Anteilszeile,
   type BelegPrivat,
   gespeicherterAnteil,
+  keinGemischterAbzug,
   leistungsdatum,
   vorsteuerWartetAufAusfuehrung,
   paidTaxShares,
@@ -17,6 +18,7 @@ import {
 } from "@haben/core";
 import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { abzugZeilen } from "./abzug-zeilen.ts";
 import { nebenbuecherLaden, type Nebenbuecher } from "./vorsteuer-nebenbuecher.ts";
 import { ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
@@ -148,6 +150,7 @@ async function kandidatenLaden(q: Db | Tx) {
       von: d.serviceFrom,
       bis: d.serviceTo,
       payment: d.payment,
+      paidAt: d.paidAt,
       privateShare: d.privateShare,
       vorsteuerAbzug: d.vorsteuerAbzug,
       reverseCharge: d.reverseCharge,
@@ -191,9 +194,9 @@ function zaehltNachLeistungsdatum(k: Kandidat): boolean {
 
 /** Zahlungen auf den Beleg, wie die Zahlungsart sie kennt; `datum` ist das Belegdatum */
 function zahlungenDesBelegs(k: Kandidat, datum: string, gross: Cents, nb: Nebenbuecher): Zahlung[] {
-  // Privat bezahlt ist der Beleg mit der Buchung ausgeglichen, wie im Journal (belegbuchung.ts parkt nichts): Zahltag ist
-  // das Belegdatum, an dem die Einlage gebucht wird
-  if (k.payment === "privat") return [{ date: datum, amount: gross }];
+  // Privat bezahlt ist der Beleg mit der Buchung ausgeglichen, wie im Journal: Zahltag ist „Bezahlt am“ (#3625),
+  // sonst das Belegdatum, an dem die Einlage gebucht wird
+  if (k.payment === "privat") return [{ date: k.paidAt ?? datum, amount: gross }];
   if (k.payment === "kasse") {
     const bar = nb.barAm.get(k.id);
     return bar ? [{ date: bar, amount: gross }] : [];
@@ -310,6 +313,8 @@ export async function vorsteuerNachLeistungsdatum(period: VatPeriod, q: Db | Tx 
   const skontoOhneMinderung = new Set<string>();
   if (vorzeitig.length === 0) return { belege, zeilen: [], skontoOhneMinderung };
 
+  // Gemischte Abzüge je Betrieb gibt es bei geparkter Vorsteuer nicht (#484, D3); ein Altbestand wirft statt „voll“.
+  for (const zeilen of (await abzugZeilen([...belege], q)).values()) keinGemischterAbzug(zeilen);
   const nb = await nebenbuecherLaden(q, [...belege]);
   const zeilen: VorsteuerZeile[] = [];
   for (const k of vorzeitig) {

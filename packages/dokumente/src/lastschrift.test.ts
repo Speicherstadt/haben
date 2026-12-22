@@ -57,6 +57,12 @@ describe("Lastschrift auf der Rechnung", () => {
     }
   });
 
+  it("BT-20 ignoriert den eigenen PDF-Text bei der Lastschrift", async () => {
+    const { xml } = await buildEInvoice(doc({ format: "xrechnung-ubl", language: "en", statusPaymentText: "Custom English PDF note" }));
+    expect(xml).not.toContain("Custom English PDF note");
+    expect(xml).toContain("Den Betrag von");
+  });
+
   it("UBL: PaymentMeansCode 59 mit PaymentMandate und Gläubiger-ID als Kennung des Verkäufers (schemeID SEPA)", async () => {
     const { xml } = await buildEInvoice(doc({ format: "xrechnung-ubl" }));
     expect(xml).toContain("<cbc:PaymentMeansCode>59</cbc:PaymentMeansCode>");

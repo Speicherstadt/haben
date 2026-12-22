@@ -9,23 +9,27 @@ description: >-
 
 Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen in EÜR-Jahren und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
 
-Oben stehen die Erklärungen in der Reihenfolge, in der sie anstehen, jede mit ihrem Stand („Übermittelt“, „Außerhalb abgegeben“ oder „Noch nicht übermittelt“), darunter der **Nächste Schritt**. Je Erklärung zeigt die Seite Hinweise, die Summen und einen eigenen Bereich zum Übermitteln; die einzelnen Zeilen stehen eingeklappt hinter **Zeilen mit Kennzahl** bzw. **Zeilen mit Feldkennung**.
+Die Erklärungen stehen untereinander in der Reihenfolge, in der sie anstehen. Links steht der Stand: „2 Warnungen“, solange etwas die Abgabe sperrt, „1 Hinweis“, wenn nur etwas zu prüfen ist (ein Klick darauf zeigt es), sonst „Offen“, „Abgegeben“ mit dem Tag oder, bei der Umsatzsteuer eines Kleinunternehmers ab 2024, „Keine Erklärung nötig“. Darunter stehen das Ergebnis und die Abgabe, solange eine Warnung sie sperrt, ausgegraut. Rechts steht die Rechnung mit dem Ergebnis zuletzt; **Umsatzsteuer**, **Betriebseinnahmen** und **Betriebsausgaben** klappen ihre Zeilen mit Kennzahl bzw. Feldkennung auf.
 
 ## Feststellung für die GbR
 
-Bei einer GbR verteilt Haben den Gewinn auf die Gesellschafter; die Anlage EÜR und die Feststellungserklärung gibst du in Mein ELSTER ab. Gesellschafter, Verteilungsschlüssel und Kapitalkonten: [GbR: Feststellung und Kapitalkonten](gbr-kapitalkonten.md#feststellung-für-die-gbr).
+Bei einer GbR verteilt Haben den Gewinn auf die Gesellschafter. Die Anlage EÜR und die Feststellungserklärung gibst du in Mein ELSTER ab. Die [Gewerbesteuererklärung der gewerblichen GbR](gbr-gewerbesteuer.md#abgabe) kannst du direkt aus Haben senden. Gesellschafter, Verteilungsschlüssel und Kapitalkonten: [GbR: Feststellung und Kapitalkonten](gbr-kapitalkonten.md#feststellung-für-die-gbr).
+
+Haben bildet [Vorabgewinne](gbr-sonderbetrieb.md#vorabgewinn) nicht ab. Das kann auch eine als Entnahme ausgezahlte Tätigkeitsvergütung betreffen.
+
+Haben bildet [Vorabgewinne](gbr-sonderbetrieb.md#vorabgewinn) nicht ab. Das kann auch eine als Entnahme ausgezahlte Tätigkeitsvergütung betreffen.
 
 ## Ablauf
 
 1. **Jahr abschließen:** Bankumsätze bis 31.12. zuordnen, Belege buchen, unter [Anlagen](anlagen.md) die AfA des Jahres buchen. Solange AfA oder Privatnutzung fehlen, lässt sich die Anlage EÜR nicht senden. Lässt sich das Jahr schon buchen ([ab dem 1. Dezember des Jahres, frühere Jahre gebucht](anlagen.md#afa-buchen)), steht im Fehler dazu der Knopf **AfA … buchen** (je nach Fall **AfA und Privatnutzung …** oder **Privatnutzung …**) mit derselben Rückfrage wie unter Anlagen; danach ist der Fehler weg.
-2. **Einstellungen:** Für die Anlage EÜR braucht Haben die **Einkunftsart** (selbständige Arbeit oder Gewerbebetrieb) und die **Art des Betriebs** (z. B. „Softwareentwicklung“). Bei [mehreren Betrieben](buchhaltung.md#mehrere-betriebe) ist je Betrieb eine eigene Anlage EÜR abzugeben; Haben erstellt sie noch gemeinsam aus den Firmendaten.
-3. **Abgeben:** mit eigener Hersteller-ID **Nur prüfen**, testweise und echt senden; sonst **In Mein ELSTER eintragen** mit der [Erweiterung](elster-mit-erweiterung.md) und danach die Abgabe vermerken. Beides steht unter [Abgabe an ELSTER](elster-abgabe.md). Vor der echten Übermittlung immer erst prüfen oder testweise senden: Die Vordrucke ändern sich jedes Jahr ein wenig.
+2. **Einstellungen:** Für die Anlage EÜR braucht Haben die **Einkunftsart** (selbständige Arbeit oder Gewerbebetrieb) und die **Art des Betriebs** (z. B. „Softwareentwicklung“). Bei [mehreren Betrieben](buchhaltung.md#mehrere-betriebe) ist je Betrieb eine eigene Anlage EÜR abzugeben; Haben erstellt sie hier noch gemeinsam aus den Firmendaten, die Zeilen je Betrieb liefern das KI-Werkzeug `euer` und die EÜR als CSV.
+3. **Abgeben:** mit eigener Hersteller-ID **Nur prüfen**, testweise und echt senden; sonst **Für ELSTER kopieren** mit der [Erweiterung](elster-mit-erweiterung.md) und danach die Abgabe vermerken. Beides steht unter [Abgabe an ELSTER](elster-abgabe.md). Vor der echten Übermittlung immer erst prüfen oder testweise senden: Die Vordrucke ändern sich jedes Jahr ein wenig.
 
-Je Erklärung und Jahr gibt es eine Erstübermittlung. Eine aus Haben übermittelte Anlage EÜR kannst du bei geänderten Werten zum Investitionsabzugsbetrag (IAB) berichtigen, Körperschaft- und Gewerbesteuererklärungen mit gespeichertem Vergleichsstand bei Änderungen durch IAB oder Sonder-AfA. Andere Berichtigungen reichst du über Mein ELSTER oder deine Steuerberatung ein. Fristen: [Fristen und Erinnerungen](fristen.md#welche-fristen).
+Je Erklärung und Jahr gibt es eine Erstübermittlung. Eine aus Haben übermittelte Anlage EÜR kannst du bei geänderten Werten zum Investitionsabzugsbetrag (IAB) berichtigen, Körperschaft- und Gewerbesteuererklärungen von GmbH und UG mit gespeichertem Vergleichsstand bei Änderungen durch IAB oder Sonder-AfA. Andere Berichtigungen reichst du über Mein ELSTER oder deine Steuerberatung ein. Fristen: [Fristen und Erinnerungen](fristen.md#welche-fristen).
 
 ## Abgabe außerhalb von Haben vermerken
 
-Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Die Umsatzsteuererklärung kannst du auch nach dem Jahresabschluss vermerken und ihre Zeilen aus dem Übermittlungsprotokoll nachtragen. Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
+Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung: bei Umsatzsteuer und Anlage EÜR über den Pfeil neben **Für ELSTER kopieren** mit **Abgabe außerhalb von Haben vermerken**, mit eigener Hersteller-ID und bei der Anlage EÜR einer GbR über **Abgabe vermerken**, bei Körperschaft- und Gewerbesteuer unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Die Umsatzsteuererklärung kannst du auch nach dem Jahresabschluss vermerken und ihre Zeilen aus dem Übermittlungsprotokoll nachtragen. Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
 
 Mit dem Vermerk treten Meldungen zurück, die Haben aus seinen eigenen Daten ableitet und die dem Vermerk widersprächen: die Nullerklärung, „Keine Betriebseinnahmen und -ausgaben im Jahr“ und der Hinweis auf fehlende Voranmeldungen.
 
@@ -100,7 +104,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Geschenke an Geschäftspartner (bis 50 €) | Geschenke (beschränkt abziehbar, Spalte „abziehbar“) |
 | Geschenke an Geschäftspartner (über 50 €, nicht abziehbar) | Geschenke, Spalte „nicht abziehbar“ (Kz 164), brutto mit der Umsatzsteuer; mindert den Gewinn nicht |
 | Bewirtung von Geschäftspartnern | Bewirtungsaufwendungen: 70 % „abziehbar“, 30 % „nicht abziehbar“. Die Vorsteuer bleibt voll abziehbar. |
-| Wareneinkauf (Handelsware), Bezugsnebenkosten | Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten |
+| Wareneinkauf (Handelsware), Bezugsnebenkosten, Zölle und Einfuhrabgaben | Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten |
 | Fremdleistungen | Bezogene Fremdleistungen |
 | Lohn, Lohnsteuer und SV-Beiträge aus dem Bankabgleich ([Lohn](lohn.md#buchung)) | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge). Lohnzahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis (§ 11 Abs. 2 Satz 2 EStG) |
 | Kontoführung und Gebühren, Sonstiger Aufwand, Sonstiger Betriebsbedarf, Entsorgung | Übrige Betriebsausgaben |
@@ -167,7 +171,7 @@ Die Einkommensteuererklärung gibst du in Mein ELSTER ab; Haben rechnet und send
 
 Beim Bilanzwechsel zeigt Haben den enthaltenen Übergangsgewinn oder Übergangsverlust gesondert. Der Gewinn zählt vollständig im Wechseljahr; eine Verteilung auf zwei oder drei Jahre beantragst du in Mein ELSTER. Haben verteilt nichts automatisch.
 
-**In Mein ELSTER eintragen** gibt diese Werte der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist. Gesperrt ist das Eintragen bis zum Ende des Jahres und solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag offen sind.
+**Für ELSTER kopieren** gibt diese Werte der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist. Gesperrt ist das Eintragen bis zum Ende des Jahres und solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag offen sind.
 
 Bei Gewerbebetrieb fragt Anlage G für die Steuerermäßigung nach [§ 35 EStG](https://www.gesetze-im-internet.de/estg/__35.html) nach dem Gewerbesteuer-Messbetrag und der tatsächlich zu zahlenden Gewerbesteuer. Beide stehen in den Bescheiden; die trägst du in Mein ELSTER selbst ein.
 
@@ -180,7 +184,7 @@ Die Werte kommen aus der [Steuerberechnung beim Jahresabschluss](gmbh-abschluss.
 - **Anteilseigner** mit Anschrift, Identifikationsnummer (oder Steuernummer im ELSTER-Format), Beteiligung in Euro (Nennbetrag der Geschäftsanteile) und Anteil in Prozent mit höchstens zwei Nachkommastellen; die Anteile ergeben zusammen 100 %. [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) verteilt Haben nach der Beteiligung in Euro.
 - Für Ausschüttungen je Anteilseigner das **Kirchensteuerabzugsmerkmal**: Kirchensteuersatz (8 oder 9 %) und Religionsschlüssel aus der Antwort des Bundeszentralamts für Steuern, dazu der Name der Religionsgemeinschaft (etwa „römisch-katholisch“) für die [Steuerbescheinigung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug). Ohne Kirchensteuerpflicht bleibt das Feld auf „keine“.
 - **Verträge mit Anteilseignern** und nahestehenden Personen (Geschäftsführer-, Miet-, Darlehensvertrag) mit Datum und Vergütung im Jahr (Anlage WA).
-- Im Gründungsjahr das **Gründungsdatum**: Damit beginnen Steuerpflicht und erstes Wirtschaftsjahr.
+- Im Gründungsjahr das **Gründungsdatum**: Damit beginnen Steuerpflicht und erstes Wirtschaftsjahr. Liegt das Gründungsdatum der Firmendaten im Jahr, schlägt Haben es vor. Die Körperschaftsteuererklärung und die E-Bilanz nennen dann das Wirtschaftsjahr ab diesem Tag. Ändere das Datum nur zusammen mit dem der Firmendaten ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)). Die Gewerbesteuererklärung hat kein Feld dafür, sie nimmt den Gewinn dieses Wirtschaftsjahres (§ 10 Abs. 2 GewStG).
 - Der **Bestand des steuerlichen Einlagekontos** zum Schluss des Vorjahres (meist 0) und, falls Lizenzen an im Ausland Ansässige gezahlt wurden, der Anteil nach § 50a EStG für die Gewerbesteuer.
 
 Ohne Angaben für das Jahr übernimmt die Seite Anteilseigner und Verträge aus dem Vorjahr; bitte prüfen und speichern.

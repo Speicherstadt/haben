@@ -8,7 +8,7 @@ import { useKeyboardInset } from "../../../lib/use-keyboard-inset.ts";
 import { useSwipeToClose } from "../../../lib/use-swipe-to-close.ts";
 import { istAnteil, type PositionState } from "./-beleg-positionen.ts";
 import { mitWaehrung } from "./-beleg-positionen-zellen.tsx";
-import { entnahmeVon, nettoSteuer, prozentAnzeige } from "./-beleg-privatanteil.ts";
+import { entnahmeVon, nettoSteuer, prozentAnzeige, wieGespeichert } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -53,10 +53,11 @@ export function knopfInhalt(f: DocumentFormState, data: Detail, p: PositionState
   const kategorien = kategorienMitKonten(data.entnahme ? [...data.categories, data.entnahme] : data.categories, data.ownAccounts, p.ownAccountId);
   const kategorie = kategorien.find((c) => c.value === wahlWert(p.category, p.ownAccountId))?.label ?? null;
   const summe = p.betrag.trim() === "" ? null : nettoSteuer(p, basis);
-  const privat = anteil ? entnahmeVon(f.positionen, anteil, basis) : null;
+  const geltend = (x: PositionState) => f.geltendePositionen.find((g) => g.key === x.key) ?? x;
+  const privat = anteil ? entnahmeVon(f.geltendePositionen, anteil, basis) : null;
   // Ein eingegebener Betrag steht wie in seinem Feld; neu gerechnet wiche er in Fremdwährung ohne eigene Steuer ab
   const eingegeben = anteil?.privatBetrag ? parseEuro(anteil.privatBetrag.trim()) : null;
-  const prozent = anteil ? prozentAnzeige(p, anteil, basis, f.foreign).text : "";
+  const prozent = anteil ? prozentAnzeige(wieGespeichert(geltend(p), privat, f.gespeicherteSteuer), geltend(anteil), basis, f.foreign).text : "";
   const kost = p.kost1Id ? (data.kostenstellen.find((k) => k.id === p.kost1Id)?.name ?? null) : null;
   return {
     kategorie,

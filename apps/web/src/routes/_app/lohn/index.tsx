@@ -12,7 +12,7 @@ import { abrechnenFn, getLohn } from "../../../server/functions/lohn.ts";
 import styles from "../../../styles/auswertungen.css?url";
 import { Field } from "../../../components/Field.tsx";
 import { JahrAuswahl, MonatAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { naheJahre, zeitraumSchritt } from "../../../lib/jahre.ts";
+import { IM_KALENDERJAHR, naheJahre, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
@@ -38,8 +38,8 @@ type Zeile = Data["monat"]["zeilen"][number];
 function MonatWahl({ data }: { data: Data }) {
   const navigate = useNavigate();
   const zeitraum = { jahr: data.monat.year, code: data.monat.month };
-  const zurueck = zeitraumSchritt(zeitraum, -1);
-  const vor = zeitraumSchritt(zeitraum, 1);
+  const zurueck = zeitraumSchritt(zeitraum, -1, IM_KALENDERJAHR);
+  const vor = zeitraumSchritt(zeitraum, 1, IM_KALENDERJAHR);
   const gehe = (jahr: number, monat: number) => navigate({ to: "/lohn", search: { jahr, monat } });
   return (
     <div className="actions">

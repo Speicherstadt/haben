@@ -216,7 +216,7 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
   await expect(enabled).toBeChecked();
   const card = page.getByRole("region", { name: "API-Tokens", exact: true });
   await card.getByLabel("Name", { exact: true }).fill("Automation");
-  await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
+  await card.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
   await card.getByRole("button", { name: "Token anlegen", exact: true }).click();
   const secret = await card.getByLabel("Token für „Automation“ (wird nur jetzt angezeigt)").inputValue();
   await page.reload();
@@ -224,7 +224,7 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
   await capture(page, "tokens-aktiv-nachher");
   await gehe(page, `${BASE}/fristen`);
   await page.getByRole("button", { name: "Kalender-Abo einrichten", exact: true }).click();
-  const calendarUrl = await page.getByLabel("Abo-Link (wird nur jetzt angezeigt)").inputValue();
+  const calendarUrl = await page.getByLabel("Abo-Link").inputValue();
   await page.reload();
   await warteAufHydrierung(page);
 
@@ -285,7 +285,8 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
     await capture(owner, "kalender-deaktiviert-nachher");
     await owner.getByRole("button", { name: "Übernehmen und reaktivieren", exact: true }).click();
     await owner.getByRole("dialog").getByRole("button", { name: "Übernehmen und reaktivieren", exact: true }).click();
-    await expect(owner.getByText("Das Abo ist eingerichtet.", { exact: false })).toBeVisible();
+    await expect(owner.getByText("Kalender-Abo übernommen und reaktiviert.")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Kalender-Abo", exact: true })).toBeVisible();
     await capture(owner, "kalender-uebernommen-nachher");
     expect(await access()).toEqual([200, 200, 200]);
   } finally {

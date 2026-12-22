@@ -9,7 +9,7 @@ import { gehe } from "./warten.ts";
 /**
  * Fester Seitenkopf (#356): Titel, Status und Hauptaktionen bleiben beim Scrollen stehen, in den Einstellungen am
  * Desktop auch die Bereiche. Was unter dem Kopf steht (Tabellenköpfe, Felder mit Fokus), verschwindet nicht dahinter.
- * Mit den Daten und der Sitzung aus app.spec.ts (Projekt „mit-daten“); geschrieben wird nichts.
+ * Mit den Daten und der Sitzung aus dem Grundbestand (Projekt „mit-daten“); geschrieben wird nichts.
  */
 
 test.use({ storageState: SESSION });
@@ -116,7 +116,7 @@ test("Einstellungen am Handy: der Link aus dem Mahnwesen öffnet die Firma", asy
   await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
 });
 
-// Das Angebot prüft rechnungen-angebote.spec.ts: seit #381 legt app.spec.ts keine Angebote mehr an
+// Das Angebot prüft rechnungen-angebote.spec.ts: der Grundbestand hat keine Angebote
 test("Rechnung am Handy: Status bleibt neben dem Titel sichtbar", async ({ page }) => {
   const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
   expect(rechnung).not.toBeNull();
@@ -466,12 +466,14 @@ test("Aktionen unter dem Titel stehen rechtsbündig, wenn der Kopf umbricht", as
   expect(Math.abs(ende - rechts)).toBeLessThanOrEqual(1);
 });
 
-test("Bank: keine Konto- oder Importaktion im Kopf", async ({ page }) => {
+test("Bank: im Kopf nur Aktionen des gewählten Kontos, keine Kontoanlage", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await gehe(page, "/bank");
   const head = page.locator(".main > .page-head");
   await expect(head.getByRole("heading", { name: "Bank", exact: true })).toBeVisible();
-  await expect(head.getByRole("button")).toHaveCount(0);
+  await expect(head.getByRole("button")).toHaveCount(2);
+  await expect(head.getByRole("button", { name: "Datei importieren", exact: true })).toBeVisible();
+  await expect(head.getByRole("button", { name: /^Aktionen für / })).toBeVisible();
 });
 
 // Am Handy stehen die Aktionen des Rechnungsentwurfs in der Leiste (#396, #355 Variante E); die Leiste des

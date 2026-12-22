@@ -1,5 +1,4 @@
 import {
-  DIRECT_BOOKINGS,
   isKapitalgesellschaft,
   legacyAccountNeutralKind,
   legacyNeutralKind,
@@ -12,7 +11,7 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import type { LegacyFileState } from "../../db/schema.ts";
 import type { schema } from "../../db/index.ts";
 import { takeoverFileIssue } from "./dateistand.ts";
-import { vatPaymentBlocker } from "./legacy-open-ust.ts";
+import { VAT_REASON, vatPaymentBlocker } from "./legacy-open-ust.ts";
 
 type LegacyVoucher = typeof schema.lexofficeVouchers.$inferSelect;
 type AccountKinds = (LegacyAccountKind | null)[] | null;
@@ -42,17 +41,19 @@ const NEUTRAL_REASONS: Record<LegacyNeutralKind, (direction: LegacyVoucher["dire
   // Lexoffice kennt nur den Namen der Kategorie; „Darlehen“ und „Stammkapital“ ergeben dort dieselbe Art (legacy-einordnung.ts)
   kapital: () => "Stammkapital oder Darlehen – kein offener Posten; ein Darlehen im Bankabgleich als „Darlehen“ zuordnen, Stammkapital in Haben direkt buchen",
   ertragsteuern: () => "Steuern vom Einkommen – kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen",
-  umsatzsteuer: () => `Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „${DIRECT_BOOKINGS.ustVorauszahlung}“ zuordnen`,
+  umsatzsteuer: () => VAT_REASON,
   geldtransit: () => "Geldtransit – kein offener Posten; die Zahlung im Bankabgleich als „Geldtransit“ zuordnen",
 };
 const LOAN_REASON = "Darlehen – kein offener Posten; die Zahlung im Bankabgleich als „Darlehen“ zuordnen";
 
 /*
  * Steuern des Einzelunternehmers: Im Abgleich zählt die Gewerbesteuer als Ausgabe der alten Bücher, als Beleg übernommen
- * zöge Haben sie aber als Betriebsausgabe ab. Sie ist keine (§ 4 Abs. 5b EStG); Haben führt sie über „Steuerzahlung“ nur
+ * zöge Haben sie aber als Betriebsausgabe ab. Sie ist keine (§ 4 Abs. 5b EStG), ebenso wenig die nicht abziehbaren Zinsen und
+ * Zuschläge zu Steuern aus sevDesk (legacy-kontoart.ts); Haben führt sie über „Steuerzahlung“ nur
  * nachrichtlich. Einkommen- und Kirchensteuer sind privat (§ 12 Nr. 3 EStG); Lexoffice setzt dafür nicht immer „privat“.
  */
-const TRADE_TAX_REASON = "Gewerbesteuer – keine Betriebsausgabe, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
+const TRADE_TAX_REASON =
+  "Gewerbesteuer oder nicht abziehbare Nebenleistung zu Steuern – keine Betriebsausgabe, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
 const INCOME_TAX_REASON = "Einkommensteuer – privat, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
 
 function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
@@ -70,7 +71,7 @@ function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rec
 }
 
 const mixedReason = (voucher: LegacyVoucher) =>
-  `teils Privates, Darlehen oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
+  `teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
 
 function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
   // sevDesk: Kontoart je Position, auch mit Umsatzsteuer. Liegt nur ein Teil auf einem solchen Konto, lässt sich der Beleg
