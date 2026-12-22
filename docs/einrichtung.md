@@ -404,12 +404,17 @@ Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es da
 
 Haben rechnet das nicht. Lass es von der Steuerberatung rechnen und trag die Beträge in der [Umsatzsteuererklärung](jahreserklaerung.md#berichtigung-nach--15a) ein, bei größeren Beträgen auch in der [Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) (Kz 64); nicht als **Abziehbare Vorsteuer in %** am Beleg.
 
-Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
+Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn er in der Zukunft liegt. Warst du in Haben schon Kleinunternehmer, lehnt es ihn auch ab, wenn
 
-- er in der Zukunft liegt,
 - er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
-- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
-- du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
+- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung).
+
+Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG, für ein ganzes Vorjahr also ohne Umsatzsteuererklärung. Ab dem Tag ändert sich dadurch nichts. Haben lehnt ihn ab, wenn
+
+- vor dem Tag etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer oder eine Buchung mit Umsatzsteuer, Vorsteuer oder auf einem Erlöskonto,
+- du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist.
+
+Ein Beleg ohne Vorsteuer sperrt nicht. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
 
 Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn möglich, den frühesten Tag.
 
