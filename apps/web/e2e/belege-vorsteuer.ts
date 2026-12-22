@@ -6,8 +6,8 @@ import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, belegLoeschen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
-import { aufNetto, bruttoFeld, nettoEintragen, nettoFeld, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
-import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import { aufNetto, bruttoFeld, nettoEintragen, nettoFeld, positionHinzufuegen, positionsKarte, steuerLautBeleg } from "./beleg-positionen.ts";
+import { gehe, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 const summen = (page: Page) => positionsKarte(page).locator(".summen-tabelle");
 
@@ -97,6 +97,7 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
   steuerspaltePruefen(getPage);
   einfuhrumsatzsteuerPruefen(getPage, durchlauf);
   privatanteilVorschauPruefen(getPage);
+  entnahmeNachSteuerLautBelegPruefen(getPage);
 }
 
 function privatanteilVorschauPruefen(getPage: () => Page) {
@@ -171,6 +172,40 @@ function privatanteilVorschauPruefen(getPage: () => Page) {
       // Mehr als 100 % ist kein Privatanteil: Die Vorschau rechnet nicht still mit 0 %, sondern wartet auf eine gültige Eingabe
       await privat.fill("150");
       await expect(preview).toHaveText("Vorschau nach gültiger Eingabe der Beträge und Anteile.");
+    } finally {
+      await belegLoeschen(page);
+      await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
+    }
+  });
+}
+
+function entnahmeNachSteuerLautBelegPruefen(getPage: () => Page) {
+  test("Privatentnahme als eigene Position folgt einer berichtigten Steuer laut Beleg", async ({ browser }) => {
+    const page = getPage();
+    const route = await belegAnlegen(page, browser);
+    const preview = page.getByRole("status", { name: "Vorsteuervorschau" });
+    const speichernUndNeuLaden = async () => {
+      const speichern = serverAufrufe(page);
+      await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
+      await speichern.fertig();
+      await page.reload();
+      await warteAufSeite(page);
+      await weitereAngabenOeffnen(page);
+    };
+    try {
+      await positionHinzufuegen(page);
+      await waehleKategorie(positionsKarte(page).getByLabel("Kategorie Position 2", { exact: true }), "privatentnahme");
+      await nettoEintragen(page, "40,00", 2);
+      // 20,00 € laut Beleg auf 100,00 € betrieblich und 40,00 € privat: 14,29 € und 5,71 €
+      await steuerLautBeleg(page, "19").fill("20,00");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 14,29");
+      await speichernUndNeuLaden();
+      await expect(preview).toContainText("Abziehbare Vorsteuer 14,29");
+      // Verlesen, richtig sind 26,60 €: 19,00 € und 7,60 €. Mit den gespeicherten 5,71 € wären es 20,89 € Vorsteuer
+      await steuerLautBeleg(page, "19").fill("26,60");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 19,00");
+      await speichernUndNeuLaden();
+      await expect(preview).toContainText("Abziehbare Vorsteuer 19,00");
     } finally {
       await belegLoeschen(page);
       await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
