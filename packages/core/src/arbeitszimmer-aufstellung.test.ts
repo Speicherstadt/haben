@@ -695,6 +695,16 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ]);
   });
 
+  it.each([
+    ["Gutschriften für Frischwasser", "Gutschriften für Abwasser", "Gutschriften für Frischwasser und Abwasser"],
+    ["Nachzahlung für Strom", "Nachzahlungen Wasser", "Nachzahlungen für Strom und Wasser"],
+    ["Nachzahlung Heizkosten", "Nachzahlungszinsen 2025", "Nachzahlung Heizkosten einschließlich Nachzahlungszinsen 2025"],
+  ])("bildet den Plural bei freien Positionstexten nur einmal: %s und %s (#3745)", (erste, zweite, erwartet) => {
+    const beleg = quelle({ beschreibung: erste, bezeichnungen: [erste, zweite] });
+    const a = bauen([zeile()], { belege: [beleg] });
+    expect(a.belege[0]!.kurztext).toBe(`Hausverwaltung Muster · ${erwartet}`);
+  });
+
   it("nennt bei Abschlag und Wasserabrechnung in einer Datei die Gruppe im Plural und die Abschläge wie bisher (#3745)", () => {
     // Ziel-Beispiel F: eine Quelldatei mit Abschlag-Vorlage über zwei Perioden und einer Abrechnung mit zwei Gutschrift-Gruppen
     const belege = [
