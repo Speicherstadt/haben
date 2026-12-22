@@ -8,6 +8,8 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 /** Was die Karte vom Jahresabschluss liest (getJahresabschluss) */
 interface PunkteDaten {
   year: number;
+  /** Letzter Tag des Wirtschaftsjahres (JJJJ-MM-TT) */
+  stichtag: string;
   kapitalgesellschaft: boolean;
   issues: readonly (Punkt & { text: string; laufend?: true | undefined })[];
   afaBuchen: AbschlussAfaStand | null;
@@ -15,7 +17,7 @@ interface PunkteDaten {
 
 /** Was am Jahr noch zu klären ist; fehlende AfA lässt sich hier buchen (#3545) */
 export function OffenePunkte({ data }: { data: PunkteDaten }) {
-  const { year, issues, afaBuchen, kapitalgesellschaft } = data;
+  const { year, stichtag, issues, afaBuchen, kapitalgesellschaft } = data;
   // Die Meldung nach dem Buchen steht außerhalb der Karte: Mit dem letzten Punkt fällt die Karte weg
   const afa = useAfaBuchen(afaBuchen ?? ohneAfa(year), {
     person: !kapitalgesellschaft,
@@ -47,6 +49,14 @@ export function OffenePunkte({ data }: { data: PunkteDaten }) {
           {wann && (
             <p id={wannId} className="small muted" style={{ maxWidth: 760 }}>
               {wann}
+              {afaBuchen?.buchbar && afaBuchen.steuern === "rueckstellung" && (
+                <>
+                  {" "}
+                  <Link to="/buchungen" search={{ jahr: Number(stichtag.slice(0, 4)), monat: Number(stichtag.slice(5, 7)) }}>
+                    Zu den Buchungen
+                  </Link>
+                </>
+              )}
             </p>
           )}
           {afaBuchen &&
@@ -76,8 +86,8 @@ function wannBuchen(stand: AbschlussAfaStand, laufend: boolean): string | null {
   const { was } = afaBuchenTexte(stand);
   if (!stand.buchbar) {
     return laufend
-      ? "Buchen lässt sie sich ab dem letzten Monat des Wirtschaftsjahres, nach der AfA früherer Jahre."
-      : "Zuerst ist die AfA früherer Jahre zu buchen.";
+      ? "Buchen lässt sich das Jahr ab dem letzten Monat des Wirtschaftsjahres und erst nach früheren Jahren."
+      : "Zuerst sind frühere Jahre zu buchen.";
   }
   if (laufend) return null;
   return stand.steuern ? afaVorSteuern(was, stand.steuern) : `Buche die ${was} hier oder zusammen mit dem Abschluss.`;

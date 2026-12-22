@@ -110,7 +110,8 @@ Unter **Offene Punkte** stehen:
 Der Abschluss bucht die AfA mit, wenn
 
 - das Jahr vorbei und die AfA früherer Jahre gebucht ist,
-- Hebesatz und Verlustvorträge gespeichert sind und für das Jahr weder Körperschaft- noch Gewerbesteuer anfällt, etwa im Verlustjahr ohne Verlustrücktrag, und
+- Hebesatz und Verlustvorträge gespeichert sind und für das Jahr weder Körperschaft- noch Gewerbesteuer anfällt, etwa im Verlustjahr,
+- kein Verlustrücktrag angegeben ist und
 - keine Steuerrückstellung für das Jahr gebucht ist.
 
 Die Rückfrage nennt dann Zahl der Anlagen, Summe und den Restbuchwert von Abgängen, und **AfA buchen und ‹Jahr› abschließen** bucht und schließt in einem Schritt. Geht dabei etwas schief, ist auch die AfA nicht gebucht. Bilanz und GuV auf der Seite enthalten sie erst nach dem Buchen; wollt ihr sie vorher sehen oder E-Bilanz und Erklärungen vorab prüfen, bucht zuerst nur die AfA.

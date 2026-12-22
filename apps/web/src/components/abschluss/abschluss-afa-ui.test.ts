@@ -128,7 +128,7 @@ describe("JahrAbschliessen", () => {
 
 describe("OffenePunkte", () => {
   const karte = (issues: (typeof AFA | typeof LAUFEND)[], afaBuchen: AbschlussAfaStand | null) =>
-    renderToStaticMarkup(createElement(OffenePunkte, { data: { year: 2025, issues, afaBuchen, kapitalgesellschaft: true } }));
+    renderToStaticMarkup(createElement(OffenePunkte, { data: { year: 2025, stichtag: "2025-12-31", issues, afaBuchen, kapitalgesellschaft: true } }));
 
   it("bietet den Knopf an und sagt, dass auch der Abschluss die AfA bucht", () => {
     const html = karte([AFA], stand());
