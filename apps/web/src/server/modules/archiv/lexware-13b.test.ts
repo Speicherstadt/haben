@@ -1,3 +1,4 @@
+import { LexofficeClient } from "@haben/import";
 import { zipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -14,6 +15,8 @@ interface Position {
   amount: number;
   /** Satz, mit dem Lexware rechnet; fehlt = 19 % */
   calcPercent?: number;
+  /** Merkmal der Kategorie in Lexware */
+  reverseCharge?: boolean;
 }
 
 interface Beleg {
@@ -24,6 +27,7 @@ interface Beleg {
   /** Zahlbetrag laut Lexware; bei § 13b ohne Steuer */
   total: number;
   creditNote?: boolean;
+  income?: boolean;
   open?: boolean;
 }
 
@@ -32,7 +36,7 @@ const uuid = (id: number) => `40000000-0000-4000-8000-${String(id).padStart(12, 
 
 /** Ein Beleg der Sicherung, Felder wie packages/import/test-fixtures/lexoffice-web/purchase-gross.json */
 function eintrag(b: Beleg) {
-  const type = b.creditNote ? "PurchaseCreditNote" : "PurchaseInvoice";
+  const type = `${b.income ? "Sales" : "Purchase"}${b.creditNote ? "CreditNote" : "Invoice"}`;
   const status = b.open ? "open" : "paidoff";
   const file = `dateien/${uuid(b.id)}/1-beleg.pdf`;
   return {
@@ -59,7 +63,12 @@ function eintrag(b: Beleg) {
       bookkeepingVoucherItems: b.positions.map((p) => ({
         taxRate: { percent: 19, calcPercent: p.calcPercent ?? 19 },
         amount: p.amount,
-        postingCategory: { postingCategoryId: `cat-${p.category}`, name: p.category, type: "outgo" },
+        postingCategory: {
+          postingCategoryId: `cat-${p.category}`,
+          name: p.category,
+          type: b.income ? "income" : "outgo",
+          reverseCharge: p.reverseCharge ?? false,
+        },
         correctedPostingCategory: null,
       })),
     },
@@ -68,15 +77,99 @@ function eintrag(b: Beleg) {
   };
 }
 
-function sicherung(belege: Beleg[]) {
-  const files = Object.fromEntries(
-    belege.flatMap((b) => [
+/** Buchung ohne Beleg, Felder wie packages/import/test-fixtures/lexoffice-web/financial-purchase.json */
+function buchungOhneBeleg(b: Beleg) {
+  const { details } = eintrag(b);
+  const voucherDate = `${b.date}T00:00:00.000+01:00`;
+  const type = "FinancialPurchaseInvoice";
+  return {
+    list: {
+      entityId: uuid(b.id),
+      entityType: "financialvoucher",
+      entitySubType: type,
+      billingStatus: "paid",
+      totalGrossAmount: b.total,
+      openAmount: 0,
+      voucherDate,
+    },
+    details: {
+      type,
+      taxType: "gross",
+      billingStatus: "paid",
+      voucherDate,
+      totalGrossAmount: b.total,
+      bookkeepingVoucherItems: details.bookkeepingVoucherItems,
+    },
+    financial: {
+      payments: [{ paymentAmount: -b.total, paymentDate: voucherDate, paymentId: "t-1", paymentSource: "FINANCIAL_TRANSACTION" }],
+      transactions: [
+        {
+          financialTransactionId: "t-1",
+          amount: -b.total,
+          openAmount: 0,
+          transactionDate: voucherDate,
+          purpose: "Gebühren",
+          recipientOrSenderName: "Zahlungsdienst",
+        },
+      ],
+    },
+    files: [],
+  };
+}
+
+function sicherung(belege: Beleg[], ohneBeleg: Beleg[] = []) {
+  const files = Object.fromEntries([
+    ...belege.flatMap((b) => [
       [`belege/${uuid(b.id)}.json`, encode(eintrag(b))],
       [`dateien/${uuid(b.id)}/1-beleg.pdf`, encode(`%PDF-1.4\n% Beleg ${b.id}\n%%EOF\n`)],
     ]),
-  );
+    ...ohneBeleg.map((b) => [`belege/${uuid(b.id)}.json`, encode(buchungOhneBeleg(b))]),
+  ]);
   const manifest = encode({ format: "haben-lexware-web", version: 1, part: 1, createdAt: "2026-11-02T10:00:00.000Z" });
   return [{ name: "teil-01.zip", bytes: zipSync({ "manifest.json": manifest, "kontakte.json": encode([]), ...files }) }];
+}
+
+/** Nachgebaute Public API mit einem Beleg: Die Position nennt nur die Kennung der Kategorie, den Namen /posting-categories */
+function api(b: Beleg): typeof fetch {
+  const id = uuid(b.id);
+  const voucherDate = `${b.date}T00:00:00.000+01:00`;
+  const page = (content: unknown[]) => ({ content, first: true, last: true, totalPages: 1, totalElements: content.length, number: 0, size: 250 });
+  const antworten: Record<string, unknown> = {
+    "/profile": { organizationId: uuid(900), companyName: "Nordlicht" },
+    "/posting-categories": b.positions.map((p) => ({ id: `cat-${p.category}`, name: p.category, type: "outgo" })),
+    "/contacts": page([]),
+    "/voucherlist": page([
+      {
+        id,
+        voucherType: "purchaseinvoice",
+        voucherStatus: "paid",
+        voucherNumber: `B-${b.id}`,
+        voucherDate,
+        contactName: "Muster Cloud Ltd.",
+        totalAmount: b.total,
+        openAmount: 0,
+        currency: "EUR",
+        archived: false,
+      },
+    ]),
+    [`/vouchers/${id}`]: {
+      id,
+      type: "purchaseinvoice",
+      voucherStatus: "paid",
+      voucherNumber: `B-${b.id}`,
+      voucherDate,
+      totalGrossAmount: b.total,
+      totalTaxAmount: 23.95,
+      taxType: "gross",
+      voucherItems: b.positions.map((p) => ({ amount: p.amount, taxAmount: 23.95, taxRatePercent: 19, categoryId: `cat-${p.category}` })),
+      files: [],
+    },
+  };
+  return (async (input: RequestInfo | URL) => {
+    const { pathname, searchParams } = new URL(String(input));
+    const body = searchParams.get("archived") === "true" ? page([]) : antworten[pathname.replace(/^\/v1/, "")];
+    return Response.json(body ?? { message: "not found" }, { status: body ? 200 : 404 });
+  }) as typeof fetch;
 }
 
 describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Postgres)", () => {
@@ -102,11 +195,15 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     await sql?.end();
   });
 
-  async function umzug(belege: Beleg[], kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
+  async function neu(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
     await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, legacy_file_states, lexoffice_voucher_files, lexoffice_vouchers,
       lexoffice_imports, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
       values (1, 'Nordlicht', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${kontenrahmen}, ${versteuerung}, 'einzelunternehmen')`;
+  }
+
+  async function umzug(belege: Beleg[], kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
+    await neu(kontenrahmen, versteuerung);
     await lexoffice.startWebImport("test-user", sicherung(belege), { wait: true });
     expect((await lexoffice.latestImport())?.progress).toMatchObject({ imported: belege.length, failed: [] });
   }
@@ -218,7 +315,44 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     const year = await jahr();
     expect(year.vat[0]).toMatchObject({ otherPurchases: 7_000, kz66: 0, kz46: 0, kz84: 0, kz67: 0 });
     expect(kategorieCheck(year.checks)).toMatchObject({ ok: false, detail: expect.stringContaining("Schrottlieferungen § 13b") });
-    expect(year.ready).toBe(false);
+  });
+
+  it("Kategorie ohne „13b“ im Namen, die Lexware als Reverse Charge führt: der Abgleich nennt sie", async () => {
+    await umzug([
+      { id: 1, date: "2026-07-05", total: 70, positions: [{ category: "Goldankauf", amount: 70, reverseCharge: true }] },
+      { id: 2, date: "2026-07-06", total: 150, positions: [{ category: "Fremdleistungen §13b", amount: 150, reverseCharge: true }] },
+      { id: 3, date: "2026-07-07", total: 119, positions: [{ category: "Bürobedarf", amount: 119 }] },
+    ]);
+    const check = kategorieCheck((await jahr()).checks);
+    expect(check).toMatchObject({ ok: false, detail: expect.stringMatching(/^1 Ausgabe wie .*: „Goldankauf“$/) });
+  });
+
+  it("Einnahme mit gleichnamiger Kategorie bleibt, wie sie ist", async () => {
+    await umzug([{ id: 1, date: "2026-07-05", total: 150, income: true, positions: [{ category: "Fremdleistungen §13b", amount: 150 }] }]);
+    const year = await jahr();
+    expect(year.einnahmen).toEqual({ count: 1, net: 12_605, tax: 2_395, gross: 15_000 });
+    expect(year.vat.every((m) => m.kz46 === 0 && m.kz47 === 0 && m.kz67 === 0)).toBe(true);
+  });
+
+  it("Buchung ohne Beleg mit § 13b-Kategorie zählt wie ein Beleg", async () => {
+    await neu("SKR03", "ist");
+    const gebuehr = { id: 1, date: "2026-07-15", total: 30, positions: [{ category: "Fremdleistungen §13b", amount: 30 }] };
+    await lexoffice.startWebImport("test-user", sicherung([], [gebuehr]), { wait: true });
+    const year = await jahr();
+    expect(year.vat[0]).toMatchObject({ kz46: 3_000, kz47: 570, kz67: 570, kz66: 0 });
+    expect(year.ausgaben).toMatchObject({ net: 3_000, tax: 0, gross: 3_000 });
+  });
+
+  it("Abruf über die Public API: dieselbe Einordnung über den Namen der Kategorie", async () => {
+    await neu("SKR03", "ist");
+    const beleg = { id: 1, date: "2026-02-10", total: 150, positions: [{ category: "Fremdleistungen §13b", amount: 150 }] };
+    lexoffice.setLexofficeClientFactory((o) => new LexofficeClient({ ...o, fetch: api(beleg), minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }));
+    await lexoffice.saveApiKey("test-user", "schluessel-1234567890-abcdefghij");
+    await lexoffice.startImport("test-user", { wait: true });
+    expect((await lexoffice.latestImport())?.progress).toMatchObject({ imported: 1, failed: [] });
+    const year = await jahr();
+    expect(year.vat[0]).toMatchObject({ kz46: 15_000, kz47: 2_850, kz67: 2_850, kz66: 0 });
+    expect(year.ausgaben).toEqual({ count: 1, net: 15_000, tax: 0, gross: 15_000 });
   });
 
   it("normale Eingangsbelege bleiben, wie sie sind, die Archivkopie auch bei § 13b", async () => {

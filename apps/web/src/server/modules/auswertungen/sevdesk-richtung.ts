@@ -7,7 +7,8 @@ import { lexware13b, lexware13bTax, lexware13bTaxes } from "./lexware-13b.ts";
 /*
  * Richtung und Belegart von sevDesk-Belegen, zur Laufzeit aus der gespeicherten API-Antwort. Frühere Abrufe haben C als
  * Einnahme gespeichert; das Archiv ist nur anhängbar. Die OpenAPI nennt nur „credit (C) or debit (D)“; belegt ist die
- * Bedeutung mit echten Antworten (#472): C trägt Aufwandskonten, D Erlöse und Erstattungen.
+ * Bedeutung mit echten Antworten (#472): C trägt Aufwandskonten, D Erlöse und Erstattungen. Beträge und Steuern gelten für
+ * alle Quellen; bei Lexware Office kommt § 13b dazu (lexware-13b.ts).
  */
 
 function sevdeskVoucher(alias: string) {
@@ -34,9 +35,7 @@ export function effectiveAmount(alias: string, column: "net" | "tax" | "gross"):
   const tax = lexware13bTax(alias);
   const lexware = column === "gross" ? "" : `when ${lexware13b(alias)} then ${column === "tax" ? tax : `${alias}.gross - ${tax}`}`;
   // bigint kommt als Text aus dem Treiber; die App rechnet mit Zahlen (bis 2^53, #2587)
-  return sql
-    .raw(`case when ${expenseCreditNote(alias)} then -${alias}.${column} ${lexware} else ${alias}.${column} end`)
-    .mapWith(Number) as SQL<number>;
+  return sql.raw(`case when ${expenseCreditNote(alias)} then -${alias}.${column} ${lexware} else ${alias}.${column} end`).mapWith(Number) as SQL<number>;
 }
 
 export function effectiveDirection(alias: string): SQL<"einnahme" | "ausgabe"> {

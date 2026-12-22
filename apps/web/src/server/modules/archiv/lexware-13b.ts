@@ -1,4 +1,5 @@
-import { lexwareReverseCharge, unknownLexwareReverseCharge, type LegacyVatVoucher } from "@haben/core";
+import { isLexware13b, lexwareReverseCharge, unknownLexwareReverseCharge, type LegacyVatVoucher } from "@haben/core";
+import { sql } from "drizzle-orm";
 import type { LegacyCategoryRow, LegacySource } from "../../db/schema.ts";
 import type { ReconciliationCheck } from "./umzug-abgleich.ts";
 
@@ -26,14 +27,35 @@ export function lexware13bVouchers(v: Beleg): LegacyVatVoucher[] {
   }));
 }
 
-/** Punkt im Abgleich: Eine § 13b-Kategorie, die Haben nicht kennt, gehört in eine Kennzahl, die nur Lexware Office nennt */
-export function lexware13bChecks(rows: Beleg[]): ReconciliationCheck[] {
-  const unknown = rows.filter(isPurchase).flatMap((v) => {
-    const names = unknownLexwareReverseCharge(v.categories);
-    return names.length > 0 ? [names] : [];
-  });
-  if (unknown.length === 0) return [];
-  const names = [...new Set(unknown.flat())].map((name) => `„${name}“`).join(", ");
-  const count = `${unknown.length} ${unknown.length === 1 ? "Ausgabe" : "Ausgaben"}`;
-  return [{ ok: false, label: "Kennzahlen jeder § 13b-Kategorie erkannt", detail: `${count} unter „Andere Bezüge“: ${names}` }];
+/**
+ * Kategorien, die Lexware Office selbst mit `reverseCharge: true` führt. Das Merkmal steht nur in der Sicherung aus der
+ * Web-Oberfläche und ist nicht dokumentiert; gesehen ist nur `false` bei Kategorien ohne § 13b
+ * (packages/import/test-fixtures/lexoffice-web). Darum warnt es nur und ordnet nichts zu.
+ */
+export const LEXWARE_REVERSE_CHARGE = sql<
+  (string | null)[]
+>`jsonb_path_query_array(lexoffice_vouchers.raw, '$.web.details.bookkeepingVoucherItems[*].* ? (@.reverseCharge == true).name')`;
+
+/** „2 Ausgaben <wo>: „A“, „B““, je Beleg die Namen der Kategorien; ohne Namen nichts */
+function named(vouchers: string[][], where: string): string[] {
+  const hits = vouchers.filter((names) => names.length > 0);
+  if (hits.length === 0) return [];
+  const names = [...new Set(hits.flat())].map((name) => `„${name}“`).join(", ");
+  return [`${hits.length} ${hits.length === 1 ? "Ausgabe" : "Ausgaben"} ${where}: ${names}`];
+}
+
+/** Punkt im Abgleich: Kategorien nach § 13b, deren Kennzahlen Haben nicht kennt; die richtige nennt nur Lexware Office */
+export function lexware13bChecks(rows: (Beleg & { reverseCharge: (string | null)[] })[]): ReconciliationCheck[] {
+  const purchases = rows.filter(isPurchase);
+  const details = [
+    ...named(
+      purchases.map((v) => unknownLexwareReverseCharge(v.categories)),
+      "unter „Andere Bezüge“",
+    ),
+    ...named(
+      purchases.map((v) => v.categories.map((c) => c.name).filter((name) => v.reverseCharge.includes(name) && !isLexware13b(name))),
+      "wie normale Eingangsbelege gerechnet, in Lexware Office aber als Reverse Charge geführt",
+    ),
+  ];
+  return details.length > 0 ? [{ ok: false, label: "Kennzahlen jeder § 13b-Kategorie erkannt", detail: details.join("; ") }] : [];
 }
