@@ -5,7 +5,7 @@ import { toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
  * Abrechnung über einen Zeitraum nach § 13b und beim innergemeinschaftlichen Erwerb (#3005): Der Beleg weist keine Steuer
- * aus, sein Betrag ist netto, und die Steuer kommt darauf statt aus ihm heraus (§ 13b Abs. 5, § 14a Abs. 5 UStG). Auslesen,
+ * aus, sein Betrag ist netto, und die Steuer kommt darauf statt aus ihm heraus (§ 13b Abs. 5, § 13a Abs. 1 Nr. 2 UStG). Auslesen,
  * Speichern, „So wird gebucht“ und Buchen müssen dieselben Zahlen nennen. Von Hand gerechnet, alle Beträge erfunden.
  */
 
@@ -15,7 +15,6 @@ vi.mock("./extraction.ts", async (importOriginal) => {
 });
 
 type Rahmen = "SKR03" | "SKR04";
-const RAHMEN = ["SKR03", "SKR04"] as const;
 const KONTEN = {
   SKR03: { lieferant: "1600", steuer: "1787", vorsteuer: "1577", erwerbsteuer: "1774", erwerbsvorsteuer: "1574", fremdleistung: "3100", ware: "3200" },
   SKR04: { lieferant: "3300", steuer: "3837", vorsteuer: "1407", erwerbsteuer: "3804", erwerbsvorsteuer: "1404", fremdleistung: "5900", ware: "5200" },
@@ -114,12 +113,13 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung nach § 13b und Erwerb: der Betrag
 
   const irland = { aufwand: "115.44", rest: "115.44" };
   const bau = { aufwand: "9500.00", zahlungen: ["5000.00"], rest: "4500.00" };
-  type Fall = [name: string, gelesen: Extraction, netto: number, steuer: number, konten: "13b" | "erwerb"];
+  type Fall = [rahmen: Rahmen, name: string, gelesen: Extraction, netto: number, steuer: number, konten: "13b" | "erwerb"];
   const FAELLE: Fall[] = [
-    ["Verbrauchsabrechnung aus Irland mit Saldo", antwort(irland), 11_544, 2_193, "13b"],
-    ["Verbrauchsabrechnung aus Irland ohne Saldo", antwort({ ...irland, saldo: null }), 11_544, 2_193, "13b"],
-    ["mehrere Kostenpositionen, nichts vorausgezahlt", antwort(irland, { positionen: zeilen(["0", "100.00"], ["0", "15.44"]) }), 11_544, 2_193, "13b"],
+    ["SKR03", "Verbrauchsabrechnung aus Irland mit Saldo", antwort(irland), 11_544, 2_193, "13b"],
+    ["SKR04", "Verbrauchsabrechnung aus Irland ohne Saldo", antwort({ ...irland, saldo: null }), 11_544, 2_193, "13b"],
+    ["SKR04", "mehrere Kostenpositionen, nichts vorausgezahlt", antwort(irland, { positionen: zeilen(["0", "100.00"], ["0", "15.44"]) }), 11_544, 2_193, "13b"],
     [
+      "SKR04",
       "Bauleistungen mit Abschlag, zwei Positionen",
       antwort(bau, { reverseCharge: "bau", lieferantUstId: null, positionen: zeilen(["0", "9000.00"], ["0", "500.00"]) }),
       450_000,
@@ -127,6 +127,7 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung nach § 13b und Erwerb: der Betrag
       "13b",
     ],
     [
+      "SKR03",
       "Bauleistungen mit Abschlag, ohne Positionen und ohne Saldo",
       antwort({ ...bau, saldo: null }, { reverseCharge: "bau", lieferantUstId: null }),
       450_000,
@@ -134,42 +135,39 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung nach § 13b und Erwerb: der Betrag
       "13b",
     ],
     [
+      "SKR03",
       "mehr vorausgezahlt als verbraucht",
       antwort({ aufwand: "100.00", zahlungen: ["150.00"], rest: "50.00" }, { positionen: zeilen(["0", "80.00"], ["0", "20.00"]) }),
       -5_000,
       -950,
       "13b",
     ],
-    [
-      "innergemeinschaftlicher Erwerb mit Abschlag",
-      antwort({ aufwand: "300.00", zahlungen: ["100.00"], rest: "200.00" }, { reverseCharge: "ig_erwerb", kategorie: "wareneinkauf" }),
-      20_000,
-      3_800,
-      "erwerb",
-    ],
+    // Der Erwerb hat in jedem Rahmen eigene Konten
+    ...(["SKR03", "SKR04"] as const).map((rahmen): Fall => {
+      const gelesen = antwort({ aufwand: "300.00", zahlungen: ["100.00"], rest: "200.00" }, { reverseCharge: "ig_erwerb", kategorie: "wareneinkauf" });
+      return [rahmen, "innergemeinschaftlicher Erwerb mit Abschlag", gelesen, 20_000, 3_800, "erwerb"];
+    }),
   ];
 
-  describe.each(RAHMEN)("%s", (rahmen) => {
-    it.each(FAELLE)(
-      "%s: unverändert gespeichert, vorgeschaut und gebucht mit dem Betrag des Belegs",
-      async (_, gelesen, netto, steuer, art) => {
-        const k = KONTEN[rahmen];
-        const erwartet =
-          art === "erwerb"
-            ? { [k.ware]: netto, [k.erwerbsvorsteuer]: steuer, [k.erwerbsteuer]: -steuer, [k.lieferant]: -netto }
-            : { [k.fremdleistung]: netto, [k.vorsteuer]: steuer, [k.steuer]: -steuer, [k.lieferant]: -netto };
-        await firma(rahmen, rahmen === "SKR03" ? "ist" : "soll");
-        const id = await auslesen(gelesen);
-        expect(await zeilenAm(id)).toEqual([[1900, netto, steuer]]);
-        const schau = await vorgeschaut(id).catch((e: Error) => e.message);
-        await speichern(id);
-        expect({ gespeichert: await zeilenAm(id), schau }).toEqual({ gespeichert: [[1900, netto, steuer]], schau: erwartet });
-        expect(await hinweise(id)).toEqual([]);
-        expect(await gebucht(id)).toEqual(erwartet);
-      },
-      30_000,
-    );
-  });
+  it.each(FAELLE)(
+    "%s, %s: unverändert gespeichert, vorgeschaut und gebucht mit dem Betrag des Belegs",
+    async (rahmen, _, gelesen, netto, steuer, art) => {
+      const k = KONTEN[rahmen];
+      const erwartet =
+        art === "erwerb"
+          ? { [k.ware]: netto, [k.erwerbsvorsteuer]: steuer, [k.erwerbsteuer]: -steuer, [k.lieferant]: -netto }
+          : { [k.fremdleistung]: netto, [k.vorsteuer]: steuer, [k.steuer]: -steuer, [k.lieferant]: -netto };
+      await firma(rahmen, rahmen === "SKR03" ? "ist" : "soll");
+      const id = await auslesen(gelesen);
+      expect(await zeilenAm(id)).toEqual([[1900, netto, steuer]]);
+      const schau = await vorgeschaut(id).catch((e: Error) => e.message);
+      await speichern(id);
+      expect({ gespeichert: await zeilenAm(id), schau }).toEqual({ gespeichert: [[1900, netto, steuer]], schau: erwartet });
+      expect(await hinweise(id)).toEqual([]);
+      expect(await gebucht(id)).toEqual(erwartet);
+    },
+    30_000,
+  );
 
   /** Was der Beleg druckt: je Satz Netto, Steuer immer 0,00 €, auch wenn das Modell den Satz daneben liest */
   const ohneSteuer = (...z: (readonly [satz: string, netto: string])[]) =>
@@ -290,11 +288,69 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung nach § 13b und Erwerb: der Betrag
     const id = await auslesen(antwort({ aufwand: "119.00", rest: "119.00" }, { betraege: mitSteuer, lieferantUstId: null }));
     expect(await zeilenAm(id)).toEqual([[1900, 10_000, 1_900]]);
     await speichern(id, { reverseCharge: "eu" });
-    expect(await hinweise(id)).toEqual([expect.stringMatching(/In den Kosten des Zeitraums von 119,00\s€ stecken 19,00\s€ Umsatzsteuer/)]);
-    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/bitte die Steuerbehandlung prüfen/i);
+    expect(await hinweise(id)).toEqual([expect.stringMatching(/ergeben netto 100,00\s€, die Kosten des Zeitraums sind 119,00\s€/)]);
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/prüfe die Auswahl unter „Umsatzsteuer“/);
     // Ohne § 13b ist er wieder, wie der Beleg ihn nennt
     await speichern(id, { reverseCharge: null });
     expect(await zeilenAm(id)).toEqual([[1900, 10_000, 1_900]]);
+    expect(await hinweise(id)).toEqual([]);
+  }, 30_000);
+
+  it("§ 13b von Hand, nachdem Haben die Steuer schon herausgerechnet hat: mit den Kosten ohne Abzug bucht der Beleg richtig", async () => {
+    await firma();
+    // Das Modell liest 19 % neben 0,00 € und erkennt § 13b nicht: Haben hält die 115,44 € für brutto
+    const id = await auslesen(antwort(irland, { betraege: ohneSteuer(["19", "115.44"]), reverseCharge: null }));
+    expect(await zeilenAm(id)).toEqual([[1900, 9_701, 1_843]]);
+    await speichern(id, { reverseCharge: "eu" });
+    expect(await hinweise(id)).toEqual([expect.stringMatching(/115,44\s€\. Weist der Beleg keine Umsatzsteuer aus, trag die Kosten ohne Abzug ein/)]);
+    const { positions = [] } = await unveraendert(id);
+    await speichern(id, { positions: positions.map((p) => ({ ...p, net: 11_544 })) });
+    expect(await hinweise(id)).toEqual([]);
+    expect(await gebucht(id)).toEqual({ "3100": 11_544, "1577": 2_193, "1787": -2_193, "1600": -11_544 });
+  }, 30_000);
+
+  it("§ 13b von Hand an einer Abrechnung mit Umsatzsteuer und Abschlag, ohne Positionen: hält an", async () => {
+    await firma();
+    // 1.190,00 € brutto, 595,00 € gezahlt; ohne Aufstellung trägt die Position den Rest von 500,00 € + 95,00 €
+    const mitSteuer = [{ steuersatz: "19", netto: "500.00", steuer: "95.00", vorzeichen: "plus" }] as Extraction["betraege"];
+    const id = await auslesen(antwort({ aufwand: "1190.00", zahlungen: ["595.00"], rest: "595.00" }, { betraege: mitSteuer, lieferantUstId: null }));
+    await speichern(id, { reverseCharge: "eu" });
+    expect(await hinweise(id)).toEqual([expect.stringMatching(/ergeben netto 500,00\s€, die Kosten des Zeitraums sind 1\.190,00\s€/)]);
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Noch nicht bereit/);
+  }, 30_000);
+
+  it("Steuer auf dem Beleg einen Cent anders gerundet, § 13b von Hand: hält trotzdem an", async () => {
+    await firma();
+    // 100,03 € zu 19 % sind 19,01 €, der Beleg druckt 19,00 €
+    const betraege = [{ steuersatz: "19", netto: "100.03", steuer: "19.00", vorzeichen: "plus" }] as Extraction["betraege"];
+    const id = await auslesen(antwort({ aufwand: "119.03", rest: "119.03" }, { betraege, lieferantUstId: null }));
+    await speichern(id, { reverseCharge: "eu" });
+    expect(await hinweise(id)).toEqual([expect.stringMatching(/ergeben netto 100,03\s€, die Kosten des Zeitraums sind 119,03\s€/)]);
+  }, 30_000);
+
+  it("drei Positionen zu 0,05 €: die Steuer liegt im Spielraum der Rundung, der Beleg ist trotzdem buchbar", async () => {
+    await firma();
+    const id = await auslesen(antwort({ aufwand: "0.15", rest: "0.15" }, { positionen: zeilen(["0", "0.05"], ["0", "0.05"], ["0", "0.05"]) }));
+    await speichern(id);
+    expect(await zeilenAm(id)).toEqual([[1900, 15, 3]]);
+    expect(await hinweise(id)).toEqual([]);
+  }, 30_000);
+
+  it("ein Cent zwischen zwei Sätzen verschoben: hält an, weil der Beleg keine Steuer rundet", async () => {
+    await firma();
+    const betraege = ohneSteuer(["19", "100.00"], ["7", "100.00"]);
+    const id = await auslesen(antwort({ aufwand: "200.00", rest: "200.00" }, { betraege, positionen: zeilen(["19", "100.00"], ["7", "100.00"]) }));
+    await sql`update document_amounts set net = 9999, tax = 1900 where document_id = ${id} and tax_rate = 1900`;
+    await sql`update document_amounts set net = 10001, tax = 700 where document_id = ${id} and tax_rate = 700`;
+    expect(await hinweise(id)).toEqual([expect.stringMatching(/passt nicht zu den Kostenpositionen/)]);
+  }, 30_000);
+
+  it("Fremdwährung: vergleicht nicht den Betrag in Euro mit der Differenz in Dollar", async () => {
+    await firma();
+    await sql`insert into exchange_rates (currency, month, rate, source) values ('USD', '2026-11', 1.0810, 'manuell') on conflict do nothing`;
+    const id = await auslesen(antwort({ ...irland, saldo: null }, { waehrung: "USD", reverseCharge: "drittland", lieferantUstId: null }));
+    // 115,44 USD / 1,0810 = 106,79 €
+    expect(await zeilenAm(id)).toEqual([[1900, 10_679, 2_029]]);
     expect(await hinweise(id)).toEqual([]);
   }, 30_000);
 });

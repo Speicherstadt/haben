@@ -49,13 +49,14 @@ export function abrechnungKontierung(
 
 /** Was vor dem Buchen an den Beträgen einer Abrechnung nicht stimmt: gegen den Saldo, die Kosten und ihre Aufteilung */
 export function abrechnungBetragIssues(
-  doc: Pick<Document, "abrechnung" | "reverseCharge">,
+  doc: Pick<Document, "abrechnung" | "reverseCharge" | "currency">,
   amounts: DocumentAmount[],
   positionen: readonly Belegposition[],
 ): AbrechnungIssue[] {
-  const { abrechnung: merker, reverseCharge } = doc;
+  const { abrechnung: merker, reverseCharge, currency } = doc;
   if (!merker) return [];
-  const veraltet = reverseCharge ? nettoIssue(merker, amounts, positionen) : null;
+  // In Fremdwährung steht der Merker in der Währung des Belegs, die Beträge stehen in Euro
+  const veraltet = reverseCharge && currency === "EUR" ? nettoIssue(merker, amounts, positionen) : null;
   if (veraltet) return [veraltet];
   const saldo = saldoIssue(merker, totalsOf(amounts, reverseCharge).gross);
   const aufteilung = aufteilungIssue(merker, amounts, positionen, Boolean(reverseCharge));
@@ -69,18 +70,20 @@ const NEU_SPEICHERN = "speichere den Beleg neu";
 /**
  * Bei § 13b und Erwerb ist der Betrag der Abrechnung netto. Bis v0.19.1 rechnete das Speichern die Steuer heraus: Aus
  * 115,44 € wurden 97,01 € und 18,43 €, und ohne Saldo auf dem Beleg fiel das beim Buchen nicht auf. Speichern rechnet neu.
- * Ergeben erst Netto und Steuer der Positionen die Kosten des Zeitraums, weist die Abrechnung Umsatzsteuer aus: Dann stünde
- * Steuer auf einem Betrag, der sie schon enthält.
+ * Ergeben erst Netto und Steuer der Positionen die Kosten des Zeitraums (ohne Aufstellung die Differenz), weist entweder die
+ * Abrechnung Umsatzsteuer aus, dann stünde Steuer auf einem Betrag, der sie schon enthält. Oder Haben hat sie bei der
+ * Auslesung herausgerechnet, bevor jemand § 13b oder Erwerb wählte. Welches von beiden, steht nur auf dem Beleg.
  */
 function nettoIssue(merker: AbrechnungMerker, amounts: readonly Betragszeile[], positionen: readonly Belegposition[]): AbrechnungIssue | null {
   const jeSatz = betraegeAusPositionen(positionen);
   const steuer = jeSatz.reduce<Cents>((total, satz) => total + satz.tax, 0);
   const kosten = nettosumme(jeSatz);
+  const lautBeleg = [merker.kostensumme, Math.abs(merker.betrag)];
   // Je Position darf die Steuer um einen Cent anders gerundet sein als auf dem Beleg
-  const brutto = Math.abs(Math.abs(kosten + steuer) - merker.kostensumme) <= positionen.length;
-  if (steuer !== 0 && Math.abs(kosten) !== merker.kostensumme && brutto)
+  const brutto = lautBeleg.some((betrag) => Math.abs(Math.abs(kosten + steuer) - betrag) <= positionen.length);
+  if (steuer !== 0 && !lautBeleg.some((betrag) => betrag === Math.abs(kosten)) && brutto)
     return {
-      text: `In den Kosten des Zeitraums von ${formatEuro(merker.kostensumme)} stecken ${formatEuro(Math.abs(steuer))} Umsatzsteuer; bei § 13b und Erwerb weist der Beleg keine aus. Bitte die Steuerbehandlung prüfen`,
+      text: `Die Positionen ergeben netto ${formatEuro(Math.abs(kosten))}, die Kosten des Zeitraums sind ${formatEuro(merker.kostensumme)}. Weist der Beleg keine Umsatzsteuer aus, trag die Kosten ohne Abzug ein; weist er sie aus, prüfe die Auswahl unter „Umsatzsteuer“`,
     };
   if (amounts.length === 0 || nettosumme(amounts) === merker.betrag) return null;
   return {

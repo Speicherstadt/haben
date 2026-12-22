@@ -54,7 +54,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
       : parsed.amounts;
   // Positionen (#1975): Beträge je Satz folgen aus ihnen
   const amounts = abrechnung
-    ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, parsed.reverseCharge)
+    ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, Boolean(parsed.reverseCharge))
     : euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
   const positionen = kosten ?? positionenDerEingabe(parsed, amounts);
   await pruefeBelegKostenstellen(tx, positionen, bisherigePositionen);

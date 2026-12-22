@@ -84,15 +84,10 @@ export type AbrechnungsSatz = {
  * Aufstellung der Kosten und tragen keine Beträge des Belegs. Ohne Kostenpositionen (der Beleg nennt nur eine Kostensumme,
  * Auslesung oder gespeicherte Betragszeilen) kommt die Differenz aus diesen Betragszeilen; gibt es auch keine, bleibt sie
  * leer, damit sich der Entwurf speichern lässt und Buchen an der fehlenden Kontierung anhält. Lässt sich die Differenz
- * dagegen nicht aufteilen, bleibt der Beleg stehen, statt eine Aufteilung zu raten. Mit `reverseCharge` (§ 13b, Erwerb) ist
- * die Differenz netto, wie der Beleg sie nennt.
+ * dagegen nicht aufteilen, bleibt der Beleg stehen, statt eine Aufteilung zu raten. Mit `netto` (§ 13b, Erwerb) ist die
+ * Differenz netto, wie der Beleg sie nennt.
  */
-export function abrechnungAmounts(
-  kosten: readonly NeuePosition[],
-  merker: AbrechnungMerker,
-  gegeben: readonly AbrechnungsSatz[],
-  reverseCharge: string | null,
-) {
+export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: AbrechnungMerker, gegeben: readonly AbrechnungsSatz[], netto: boolean) {
   const grundlage: readonly Betragszeile[] = kosten.length > 0 ? kosten : gegeben;
   const geteilt =
     grundlage.length === 0
@@ -100,7 +95,7 @@ export function abrechnungAmounts(
       : abrechnungBetraege(
           grundlage.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
           merker,
-          Boolean(reverseCharge),
+          netto,
         );
   if (geteilt === null)
     throw new UserError(

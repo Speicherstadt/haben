@@ -5,7 +5,7 @@ import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
 
 /*
  * Abrechnung über einen Zeitraum nach § 13b und beim Erwerb: Kosten, Zahlungen und Saldo sind netto, die Steuer kommt darauf
- * (UStAE 13b.13 Abs. 1). Erwartete Werte von Hand gerechnet, alle Beträge erfunden.
+ * (§ 13b: UStAE 13b.13 Abs. 1, Erwerb: § 10 Abs. 1 UStG). Erwartete Werte von Hand gerechnet, alle Beträge erfunden.
  */
 
 const merker = (aufwand: number, betrag: number): AbrechnungMerker => ({

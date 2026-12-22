@@ -90,7 +90,7 @@ export interface AbrechnungMerker {
    * Speichern und Neuladen nicht kippen (#3212).
    */
   saldo: Cents | null;
-  /** Summe der Kostenpositionen (Netto und Steuer); ohne gelesene Zeilen der Aufwand, denn dann gibt es keine Aufstellung */
+  /** Summe der Kostenpositionen (Netto und Steuer, bei § 13b und Erwerb nur Netto); ohne gelesene Zeilen der Aufwand, denn dann gibt es keine Aufstellung */
   kostensumme: Cents;
   /** Was der Beleg trägt: Aufwand minus Zahlungen, negativ als Guthaben oder Storno */
   betrag: Cents;
@@ -181,7 +181,7 @@ export function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betr
  * oder die Kosten eines Satzes im Minus und die eines anderen im Plus sind, bleibt die Auslesung stehen, statt eine
  * Aufteilung zu raten.
  *
- * `netto` gilt bei § 13b und Erwerb: Der Beleg weist keine Steuer aus (§ 14a Abs. 5 UStG), Kosten, Zahlungen und Saldo sind
+ * `netto` gilt bei § 13b und Erwerb: Der Beleg weist keine Steuer aus (§ 14a Abs. 5, § 14 Abs. 7 UStG), Kosten, Zahlungen und Saldo sind
  * netto. Aus der Differenz ist dann keine Steuer herauszurechnen; die Zeilen kommen ohne sie zurück.
  */
 function alsBetraege(zeilen: readonly Betragszeile[], gross: Cents, aufwand: Cents, netto: boolean): Aufteilung | null {
@@ -384,7 +384,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
  * Die Beträge je Steuersatz, die ein Abrechnungsbeleg bucht (#3005): die Differenz, im Verhältnis der Nettokostenpositionen
  * auf deren Sätze geteilt. Die Positionen selbst tragen die Aufstellung der Kosten und werden nicht gebucht; `null` heißt,
  * die Differenz lässt sich auf diese Sätze nicht aufteilen. Mit `netto` (§ 13b, Erwerb) ist die Differenz das Netto, und die
- * Steuer, die der Empfänger schuldet, kommt darauf (§ 13b Abs. 5, § 13a Abs. 1 Nr. 2 UStG, UStAE 13b.13 Abs. 1).
+ * Steuer, die der Empfänger schuldet, kommt darauf (§ 13b Abs. 5, § 13a Abs. 1 Nr. 2, § 10 Abs. 1 UStG, UStAE 13b.13 Abs. 1).
  */
 export function abrechnungBetraege(kosten: readonly Betragszeile[], merker: AbrechnungMerker, netto: boolean): Betragszeile[] | null {
   const aufwand = Math.abs(netto ? nettosumme(kosten) : bruttosumme(kosten));
