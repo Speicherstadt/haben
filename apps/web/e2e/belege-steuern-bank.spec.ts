@@ -2,6 +2,7 @@ import { kategorieName, waehleKategorie } from "./kategorie.ts";
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
+import { belegPdf } from "../src/server/testdaten/beleg-pdf.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day, YEAR } from "./daten.ts";
 import { direktBuchen, erwarteErklaerung, erwarteOffen, wegWaehlen } from "./bank-panel.ts";
@@ -27,8 +28,8 @@ import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./wa
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
  * Bankabgleich mit Aufteilung und Steuerzahlung, Darlehen, Direktbuchungen, gelernte Vorschläge, IBAN aus der
- * E-Rechnung, Sammelrechnung eines Zahlungsdienstleisters und unbekannte Bank-CSV. Beginnt mit dem Abzug nach
- * Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
+ * E-Rechnung und aus der KI-Auslesung, Sammelrechnung eines Zahlungsdienstleisters und unbekannte Bank-CSV. Beginnt mit
+ * dem Abzug nach Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
 
 const DURCHLAUF = "belege-steuern-bank" satisfies Durchlauf;
@@ -623,6 +624,70 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
     .first()
     .click();
   await expect(page.getByLabel("IBAN")).toHaveValue(/DE75\s?5121/);
+});
+
+/** Beleg mit abweichender, von der KI gelesener IBAN aus dem Test unten, für die Prüfung mit axe */
+let kiIbanBeleg = "";
+
+test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Buchen, Überweisung an den Kontakt (#487)", async () => {
+  await go("/kontakte/neu");
+  await page.getByLabel("Name oder Firma").fill("Elbdruck GmbH");
+  await page.getByLabel("Kunde", { exact: true }).uncheck();
+  await page.getByLabel("Lieferant", { exact: true }).check();
+  await page.getByLabel("IBAN").fill("DE75 5121 0800 1245 1261 99");
+  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
+
+  await go("/belege");
+  const pdf = belegPdf(["Elbdruck GmbH", "Rechnung ED-118", "Gesamt 1.480,00 €", "Bankverbindung: IBAN DE02 1203 0000 0000 2020 51"]);
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: "elbdruck-ed-118.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) }]);
+  await expect(page.getByText("elbdruck-ed-118.pdf: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /elbdruck-ed-118\.pdf/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  kiIbanBeleg = new URL(page.url()).pathname;
+  // Der Durchlauf hat keinen KI-Dienst: die Auslesung, wie sie documents.extraction speichert
+  const auslesung = { lieferantIban: "DE02 1203 0000 0000 2020 51", lieferantIbanFundstelle: "Bankverbindung: IBAN DE02 1203 0000 0000 2020 51" };
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql`update documents set extracted_by = 'ki', extraction = ${sql.json(auslesung)} where id = ${kiIbanBeleg.split("/").at(-1)!}`;
+  } finally {
+    await sql.end();
+  }
+  await page.reload();
+  await warteAufHydrierung(page);
+  const pruefen = page.getByRole("region", { name: "Bankverbindung prüfen" });
+  await expect(page.getByLabel("Rechnungsnummer")).toBeVisible();
+  // Ohne Kontakt gibt es nichts zu vergleichen
+  await expect(pruefen).toHaveCount(0);
+
+  const hinweisSteht = async () => {
+    await expect(pruefen).toContainText("DE75 5121 0800 1245 1261 99");
+    await expect(pruefen).toContainText("„Bankverbindung: IBAN DE02 1203 0000 0000 2020 51“");
+    await expect(pruefen).toContainText("Lesefehler");
+    // Nur ein Hinweis: nichts zu entscheiden
+    await expect(pruefen.getByRole("button")).toHaveCount(0);
+  };
+  await lieferantWaehlen(page, "Elbdruck GmbH");
+  await page.getByLabel("Rechnungsnummer").fill("ED-118");
+  await page.getByLabel("Belegdatum").fill(day(-3));
+  await waehleKategorie(page.getByLabel("Kategorie Position 1"), "werbung");
+  await nettoEintragen(page, "1.243,70");
+  await mitServerAufrufen(page, () => page.locator(".page-head").getByRole("button", { name: "Speichern" }).click());
+  await hinweisSteht();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  await bestaetigen(page, "Buchen");
+  await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
+  await hinweisSteht();
+
+  // Unter Überweisungen auswählbar, an die IBAN des Kontakts
+  await go("/ueberweisungen");
+  const zeile = page.locator(".table-row").filter({ hasText: "Elbdruck GmbH" });
+  await expect(zeile.getByRole("checkbox")).toBeEnabled();
+  await expect(zeile).toContainText("DE75 5121 0800 1245 1261 99");
+  await expect(zeile).not.toContainText("DE02 1203 0000 0000 2020 51");
 });
 
 test("Vorschlag aus früheren Direktbuchungen: Kategorie vorbelegt, mit Begründung, gebucht erst auf Klick (#295)", async () => {
@@ -1311,7 +1376,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
 // Auswertungen. Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht werden also nur diese beiden.
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/darlehen", "/bank", "/ueberweisungen", ibanBeleg]);
+  await ohneAxeVerstoesse(page, ["/darlehen", "/bank", "/ueberweisungen", ibanBeleg, kiIbanBeleg]);
 });
 
 test("Keine Fehler im Browser", async () => {
