@@ -80,4 +80,19 @@
 .umzug-schritt[aria-current="step"] { color: var(--ink); border-bottom-color: var(--focus); }
 .umzug-schritt:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--small-radius); }
 .umzug-schritt-inhalt:focus { outline: none; }
-.umzug-schritt-knoepfe { align-items: center; }
+/* Zurück an der linken, Weiter an der rechten Kante der Karte, der Grund am gesperrten Weiter links davor (DESIGN.md, Reihenfolge der Knöpfe) */
+.umzug-schritt-knoepfe { align-items: center; justify-content: flex-end; }
+.umzug-schritt-knoepfe > .umzug-zurueck { margin-right: auto; }
+/* Aktion der Karte ganz rechts, Text dazu („3 ausgewählt“) links; kleine Knöpfe in Zeilen und Bannern und Dialoge bleiben, wie sie sind */
+.umzug-schritt-inhalt .actions:has(> .btn:not(.btn-sm)):not(dialog *) { align-items: center; justify-content: flex-end; }
+.umzug-schritt-inhalt .actions:not(dialog *) > .small:first-child { margin-right: auto; }
+/* Feld mit Abruf-Knopf: Der Knopf steht direkt neben der Eingabe, weil er zu ihr gehört. Hinweis und Fehler stehen darunter und verschieben ihn nicht */
+.umzug-abruf { display: grid; grid-template-columns: minmax(0, 256px) auto; justify-content: start; gap: 8px 12px; }
+.umzug-abruf > .field { display: contents; }
+.umzug-abruf > .field > * { grid-column: 1 / -1; }
+.umzug-abruf > .field > .datumfeld { grid-area: 2 / 1; }
+.umzug-abruf > .btn { grid-area: 2 / 2; }
+@media (max-width: 720px) {
+  .umzug-abruf { grid-template-columns: minmax(0, 1fr); }
+  .umzug-abruf > .btn { grid-area: auto; }
+}

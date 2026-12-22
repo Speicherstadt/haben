@@ -111,7 +111,7 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
         rechnet sie linear und monatsgenau aus Anschaffung, Kaufpreis und Nutzungsdauer nach. Vergleiche die Restbuchwerte mit dem Anlagenverzeichnis in
         sevDesk. Gebucht wird erst mit der AfA des Jahres.
       </p>
-      <form noValidate onSubmit={nachPruefung(fetchPreview)} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+      <form noValidate onSubmit={nachPruefung(fetchPreview)} className="umzug-abruf">
         <Field label="Erster Tag in Haben" hint="Ein 1. Januar; der Restbuchwert gilt zum Vortag">
           {(control) => <AnlageDatumFeld {...control} value={stichtag} onChange={(wert) => changeStichtag(wert)} required disabled={busy !== null} />}
         </Field>

@@ -166,6 +166,7 @@ test("Knopfzeilen auf den Seiten mit Formularen und Rückfragen", async ({ page 
     "/einstellungen?bereich=seiten",
     "/einstellungen?bereich=export",
     "/einstellungen?bereich=betrieb",
+    "/einstellungen/umzug?quelle=sevdesk",
   ]) {
     await gehe(page, url);
     befunde.push(...(await abweichungen(page)).map((b) => `${url}: ${b}`));

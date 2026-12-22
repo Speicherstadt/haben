@@ -123,7 +123,7 @@ test("sevDesk: Anlagen als Vorschlag abrufen, Art wählen und übernehmen", asyn
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Anlagen ${currentYear()}`);
   // Das Verzeichnis öffnet im laufenden Jahr; abgeschriebene Anlagen fallen dort nach und nach heraus, 2026 stehen alle vier darin
   await gehe(page, "/anlagen?jahr=2026");
-  for (const name of ["Motorrad", "Regalsystem Lager", "Anhänger", "Laserdrucker"]) await expect(page.getByText(name)).toBeVisible();
+  for (const name of ["Lieferwagen", "Regalsystem Lager", "Lastenrad", "Laserdrucker"]) await expect(page.getByText(name)).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 

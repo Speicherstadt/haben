@@ -178,25 +178,25 @@ function UmzugSchrittfolge({
       </div>
       <div className="actions umzug-schritt-knoepfe">
         {zurueck && (
-          <button type="button" className="btn" onClick={() => gehe(zurueck.key)}>
+          <button type="button" className="btn umzug-zurueck" onClick={() => gehe(zurueck.key)}>
             Zurück
-          </button>
-        )}
-        {weiter && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => gehe(weiter.key)}
-            disabled={gesperrt}
-            aria-describedby={gesperrt ? "umzug-weiter-grund" : undefined}
-          >
-            Weiter: {weiter.titel}
           </button>
         )}
         {gesperrt && (
           <span id="umzug-weiter-grund" className="small muted">
             Beantworte zuerst die Frage nach dem Zugang.
           </span>
+        )}
+        {weiter && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => gehe(weiter.key)}
+            disabled={gesperrt}
+            aria-describedby={gesperrt ? "umzug-weiter-grund" : undefined}
+          >
+            Weiter: {weiter.titel}
+          </button>
         )}
       </div>
     </>
