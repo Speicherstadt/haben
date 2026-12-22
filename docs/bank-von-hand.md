@@ -30,7 +30,7 @@ Ohne Kontoauszug mit Salden kennt Haben keinen Kontostand, und die Kachel des Ko
 
 - Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kontos, in der Übersicht (Geschäfts- und Steuerkonto) und in der [Liquiditätsvorschau](liquiditaet.md).
 - Haben bucht dabei nichts. Bei GmbH und UG buchst du den Bestand selbst in der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug).
-- Das Feld gibt es auch für ein Konto, dessen Dateien keine Salden nennen ([Formattabelle](bank.md#unterstützte-formate)), nicht für ein Privatkonto. Sobald ein Kontoauszug mit Salden importiert ist, entfällt das Feld; die Kachel zeigt den Endsaldo des letzten Imports, wenn er einen nennt.
+- Das Feld gibt es auch für ein Konto, dessen Dateien ([Formattabelle](bank.md#unterstützte-formate)) oder Abrufe keine Salden nennen, nicht für ein Privatkonto. Sobald eine Datei oder ein Abruf mit Salden importiert ist, entfällt das Feld; die Kachel zeigt den Endsaldo des letzten Imports, wenn er einen nennt.
 
 > [!WARNING]
 > Trag den Kontostand nicht als Umsatz ein: Er ist kein Geldeingang. Als Einnahme gebucht erhöht er den Gewinn. Deckt später ein Kontoauszug mit Salden denselben Tag ab, steckt der Betrag schon in dessen Anfangssaldo, und der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) meldet ihn als Abweichung.

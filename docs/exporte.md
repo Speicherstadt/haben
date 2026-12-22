@@ -47,16 +47,20 @@ Haben bucht offene Posten auf die Sammelkonten „Forderungen aus Lieferungen un
 - **Ab einem Jahr:** Der Schalter gilt ab dem Beginn des gewählten Jahres. Hat ein betroffenes Jahr schon Buchungen, speichert Haben die Änderung nur mit einem Häkchen: Ein Stapel, den die Kanzlei schon hat, sähe danach anders aus.
 - **Fehlende Nummern vergibt Haben:** die nächste nach der höchsten bisher vergebenen oder gebuchten, eingetragen am Kontakt, mit Eintrag im Änderungsprotokoll. Eine Nummer, die schon einmal an einem Kontakt stand, vergibt Haben nicht noch einmal, ebenso keine, auf die Buchungen aus dem [Belegimport](belegimport.md#zahlungen-journal-und-eür) gehen: Unter ihr führt die Kanzlei schon einen Partner. Eingetragen, am Kontakt oder per Import, nimmt Haben eine solche Nummer an, etwa für den Lieferanten dieser Buchungen; seine Belege gehen dann auf dasselbe Konto. Kontakte ohne offenen Posten im Jahr bekommen keine.
 - **Fest ab dem ersten Export:** Danach lässt sich die Nummer am Kontakt nicht mehr ändern oder entfernen, damit spätere Stapel dasselbe Konto tragen.
+- **Sammelkreditor für Belege ohne Lieferant:** Ein Beleg ohne Lieferanten aus den Kontakten, etwa ein Parkschein, hat keinen Kreditor. Das Feld steht unter **DATEV-Personenkonten**, sobald du sie wählst.
+    - Leer lehnt der Export solche Belege ab. Mit einer Nummer von 70000 bis 99999 bucht er sie mit Zahlungen und Storno auf diesen Kreditor, wie beim Kreditor eines Lieferanten. Der Storno gleicht die Buchung dort aus, auch in einem späteren Stapel, solange der Beleg in einem Jahr mit Personenkonten liegt.
+    - Haben nimmt eine Nummer nur, wenn sie nie an einem Kontakt stand, nicht für einen gelöschten Kontakt freigehalten ist und keine Buchung auf sie geht; eine frühere Nummer des Sammelkreditors geht wieder. Danach bekommt sie kein Kontakt, auch nicht nach einer Änderung.
+    - Ändern und Leeren gehen für Jahre mit Buchungen, in denen Personenkonten gelten, nur mit Häkchen. Das erste Eintragen fragt nur, wenn ein solches Jahr schon einen stornierten Beleg ohne Lieferanten hat: Buchung und Storno standen bis dahin auf dem Sammelkonto.
 - **Eröffnung:** Eröffnungsbuchungen mit Restsalden aus der Vorgänger-Buchhaltung, etwa die [Eröffnung aus einem DATEV-Stapel](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug), und [übernommene offene Posten](umzug.md#schritt-3-offene-posten-übernehmen) ohne eigene Buchung bleiben mit ihren Zahlungen auf den Sammelkonten.
 - **Steuerberatung:** Der [Zugang der Steuerberatung](steuerberatung.md) lädt den Stapel, solange alle Nummern darin schon festgeschrieben sind. Braucht er eine neue, lehnt der Export ab und nennt die Kontakte; lade ihn dann einmal selbst herunter.
 
-Namen und Anschriften der Debitoren und Kreditoren schreibt der Buchungsstapel nicht; gib der Kanzlei dafür `stammdaten/kontakte.csv` aus dem [Jahresarchiv](#jahresexport).
+Namen und Anschriften der Debitoren und Kreditoren schreibt der Buchungsstapel nicht; gib der Kanzlei dafür `stammdaten/kontakte.csv` aus dem [Jahresarchiv](#jahresexport). Den Sammelkreditor führt diese Datei nicht, ihn nennst du der Kanzlei selbst.
 
 #### Wenn etwas schiefgeht
 
 | Meldung | Was du tust |
 | --- | --- |
-| Ein Beleg hat keinen Lieferanten aus den Kontakten | Der Export lehnt ab und nennt die Belege, statt sie still auf das Sammelkonto zu buchen. Ein gebuchter Beleg ist fest: Zahlung im [Bankabgleich](bank.md) aufheben, den Beleg mit **Beleg stornieren** aufheben ([Stornieren und neu erfassen](belege.md#stornieren-und-neu-erfassen)), **Neu erfassen** mit dem **Lieferant** aus den Kontakten, buchen und die Zahlung neu zuordnen. Buchung und Storno heben sich auf dem Sammelkonto auf. |
+| Ein Beleg hat keinen Lieferanten aus den Kontakten | Der Export lehnt ab und nennt die Belege, statt sie still auf das Sammelkonto zu buchen. Bei Kleinbelegen ohne Kontakt (Parkschein, Tankquittung) trägst du den **Sammelkreditor für Belege ohne Lieferant** ein. Sonst ist ein gebuchter Beleg fest: Zahlung im [Bankabgleich](bank.md) aufheben, den Beleg mit **Beleg stornieren** aufheben ([Stornieren und neu erfassen](belege.md#stornieren-und-neu-erfassen)), **Neu erfassen** mit dem **Lieferant** aus den Kontakten, buchen und die Zahlung neu zuordnen. Buchung und Storno heben sich auf dem Sammelkonto auf. |
 | „Der erste Export mit neuen Personenkonten muss vom Inhaber kommen …“ | Den Stapel einmal als Inhaber herunterladen; danach kann ihn die Steuerberatung laden. |
 
 ## Jahresexport

@@ -97,9 +97,15 @@ Das **Belegverzeichnis** vergibt Kennungen `A` bis `Z`, dann `AA`, `AB` … je *
 
 Die Referenz ist der vollständige Dateiname (`documents.filename`), sonst die Rechnungsnummer, sonst „Beleg vom {Belegdatum}“ (aus dem Belegdatum, sonst dem wirksamen Datum der ersten Zeile); fehlen alle drei, steht „Beleg ohne Datum“. Der Kurztext ist „Lieferant · Rolle“ (bei einer Vorlage der Vorlagenname, bei einem gewöhnlichen Beleg die Positionsbeschreibung, bei einem Abrechnungsbeleg der Buchungstext); fehlt einer der beiden Teile, steht nur der vorhandene, fehlen beide, „–“. Die Fläche je Beleg kommt aus der Entnahme; hat ein Beleg zwei Räume, bleibt sie leer und wird im Kopf als „ohne Fläche“ gezählt.
 
-Ein zusammengelegter Eintrag über mehrere Belege derselben Quelldatei zeigt die aussagekräftigste verfügbare Dokumentreferenz: den ersten Dateinamen der Datei in der Reihenfolge ihres Auftretens auf dem Blatt, sonst die erste Rechnungsnummer, sonst die Referenz der ersten Zeile („Beleg vom …“) ([#3600](https://github.com/Speicherstadt/haben/issues/3600)). Sein Kurztext nennt alle Rollen dieser Belege: Hat die Datei nur eine Rolle (etwa nur Abschläge oder nur die Miete), bleibt er wie bei einem einzelnen Beleg.
+Ein zusammengelegter Eintrag über mehrere Belege derselben Quelldatei zeigt die aussagekräftigste verfügbare Dokumentreferenz: den ersten Dateinamen der Datei in der Reihenfolge ihres Auftretens auf dem Blatt, sonst die erste Rechnungsnummer, sonst die Referenz der ersten Zeile („Beleg vom …“) ([#3600](https://github.com/Speicherstadt/haben/issues/3600)).
 
-Hat die Datei mehrere Rollen — Vorlagen oder Abschläge und dazu eine Abrechnung mit Gutschrift oder Nachzahlung —, steht die erste Rolle vorn, die zweite dahinter mit „einschließlich“ und jede weitere mit „sowie“, samt den Perioden der Belege („Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschrift Frischwasser sowie Nachzahlung Frischwasser“). Die Rolle liest Haben aus dem Vorlagennamen (Vorauszahlung, Abschlag, Miete) und dem Buchungstext des Abrechnungsbelegs (Gutschrift, Nachzahlung).
+Der **Kurztext** nennt die Gruppen und Rollen der Belege einer Datei ([#3745](https://github.com/Speicherstadt/haben/issues/3745)).
+
+- **Ohne Vorlage** führt Haben mehrere unterschiedliche Gruppenbezeichnungen jeweils einmal auf. Bei nur einer bleibt es beim Buchungstext des Belegs. Bei mehreren Gutschriften oder Nachzahlungen steht dort etwa „Gutschriften für Frischwasser und Abwasser“ oder „Nachzahlungen für Frischwasser und Abwasser“.
+- **Mit Vorlage** geht der Vorlagenname den Gruppen dieses Belegs vor. Enthält die Datei nur Abschläge aus Vorlagen, bleibt es beim ersten Namen.
+- **Bei mehreren Rollen** verbindet Haben die erste und zweite mit „einschließlich“, jede weitere mit „sowie“. Dabei fasst es die Zeiträume zusammen, etwa „Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschriften für Frischwasser und Abwasser“.
+
+Haben erkennt Vorauszahlung, Abschlag und Miete am Vorlagennamen, Gutschrift und Nachzahlung am Anfang des Buchungstexts.
 
 Die Abzugsmethode nennt das Blatt ausdrücklich: bei tatsächlichen Aufwendungen „Tatsächliche Aufwendungen gemäß § 4 Abs. 5 Satz 1 Nr. 6b EStG. Die Jahrespauschale wird nicht in Anspruch genommen.“, bei der Jahrespauschale „Jahrespauschale nach § 4 Abs. 5 Satz 1 Nr. 6b EStG; tatsächliche Aufwendungen werden nicht angesetzt.“ Vor 2023 trägt der Hinweis, dass es die Pauschale erst ab 2023 gibt.
 

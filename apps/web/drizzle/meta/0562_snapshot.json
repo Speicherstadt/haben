@@ -1,6 +1,6 @@
 {
-  "id": "69711941-36ce-47b8-983e-144309b51a96",
-  "prevId": "67da8ba1-4ce9-43f8-8685-e25fe4a908aa",
+  "id": "459076ed-0ea1-4120-b5f9-727ccba4bc92",
+  "prevId": "7e0877e5-cd0f-4f9f-8296-2840f0eacf9b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4281,305 +4281,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.bank_statement_cancellations": {
-      "name": "bank_statement_cancellations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "statement_id": {
-          "name": "statement_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "bank_statement_cancellations_statement_id_bank_statements_id_fk": {
-          "name": "bank_statement_cancellations_statement_id_bank_statements_id_fk",
-          "tableFrom": "bank_statement_cancellations",
-          "columnsFrom": [
-            "statement_id"
-          ],
-          "tableTo": "bank_statements",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "bank_statement_cancellations_statement_id_unique": {
-          "name": "bank_statement_cancellations_statement_id_unique",
-          "columns": [
-            "statement_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.bank_statement_transactions": {
-      "name": "bank_statement_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "statement_id": {
-          "name": "statement_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "transaction_id": {
-          "name": "transaction_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "bank_statement_transactions_transaction": {
-          "name": "bank_statement_transactions_transaction",
-          "columns": [
-            {
-              "expression": "transaction_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "bank_statement_transactions_statement_id_bank_statements_id_fk": {
-          "name": "bank_statement_transactions_statement_id_bank_statements_id_fk",
-          "tableFrom": "bank_statement_transactions",
-          "columnsFrom": [
-            "statement_id"
-          ],
-          "tableTo": "bank_statements",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "bank_statement_transactions_transaction_id_bank_transactions_id_fk": {
-          "name": "bank_statement_transactions_transaction_id_bank_transactions_id_fk",
-          "tableFrom": "bank_statement_transactions",
-          "columnsFrom": [
-            "transaction_id"
-          ],
-          "tableTo": "bank_transactions",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "bank_statement_transactions_once": {
-          "name": "bank_statement_transactions_once",
-          "columns": [
-            "statement_id",
-            "transaction_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.bank_statements": {
-      "name": "bank_statements",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "bank_account_id": {
-          "name": "bank_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mime_type": {
-          "name": "mime_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period_from": {
-          "name": "period_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period_to": {
-          "name": "period_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "opening_balance": {
-          "name": "opening_balance",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closing_balance": {
-          "name": "closing_balance",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "locked_at": {
-          "name": "locked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "bank_statements_account_period": {
-          "name": "bank_statements_account_period",
-          "columns": [
-            {
-              "expression": "bank_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "period_from",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "bank_statements_sha256": {
-          "name": "bank_statements_sha256",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "bank_statements_bank_account_id_bank_accounts_id_fk": {
-          "name": "bank_statements_bank_account_id_bank_accounts_id_fk",
-          "tableFrom": "bank_statements",
-          "columnsFrom": [
-            "bank_account_id"
-          ],
-          "tableTo": "bank_accounts",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bank_statements_period": {
-          "name": "bank_statements_period",
-          "value": "\"bank_statements\".\"period_from\" <= \"bank_statements\".\"period_to\""
-        },
-        "bank_statements_number": {
-          "name": "bank_statements_number",
-          "value": "length(\"bank_statements\".\"number\") <= 100"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.bank_transactions": {
       "name": "bank_transactions",
       "schema": "",
@@ -5800,6 +5501,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "datev_sammelkreditor": {
+          "name": "datev_sammelkreditor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "journal_ab": {
           "name": "journal_ab",
           "type": "integer",
@@ -6029,6 +5736,10 @@
         "company_mindestbestand": {
           "name": "company_mindestbestand",
           "value": "\"company\".\"mindestbestand\" >= 0"
+        },
+        "company_datev_sammelkreditor": {
+          "name": "company_datev_sammelkreditor",
+          "value": "\"company\".\"datev_sammelkreditor\" between 70000 and 99999"
         },
         "company_regelbesteuerung_ab": {
           "name": "company_regelbesteuerung_ab",

@@ -5,6 +5,7 @@ import { closedProviderAccount, keinAbrufStillgelegt } from "../bank/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { storeFile } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { importStoreReports, type StoreImportResult } from "./import.ts";
@@ -138,7 +139,7 @@ export async function syncStore(actor: string, store: Store, now = new Date()): 
     }
     await update(actor, store, { lastSyncAt: now, lastError: null, fetchFrom });
   } catch (error) {
-    const message = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    const message = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     await update(actor, store, { lastError: message, fetchFrom });
     result.error = message;
   }
@@ -168,7 +169,7 @@ export async function runDueStoreSyncs(now = new Date()): Promise<{ synced: numb
         await update(STORE_SYNC_ACTOR, connection.store, { lastSyncAt: now });
       }
     } catch (error) {
-      summary.errors.push(`${STORE_LABELS[connection.store]}: ${error instanceof Error ? error.message : String(error)}`);
+      summary.errors.push(`${STORE_LABELS[connection.store]}: ${fehlertext(error)}`);
     }
   }
   return summary;
