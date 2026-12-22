@@ -357,6 +357,17 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     expect((await vorlage.detailVorlage(id, geladen.document, geladen.document.extraction)).abschlag).toEqual(zeilen);
   });
 
+  it("Abschlag laut Schreiben: die leere Position mit der Kostenstelle vom Hochladen verdeckt die gelesenen Zeilen nicht (#3501)", async () => {
+    const sha = "abschlagsplan-kostenstelle";
+    await vorlageAnlegen(sha, "Abschlag");
+    const auslesung = { ...HINWEIS, positionen: [{ beschreibung: "Abschlag monatlich", steuersatz: "19", netto: "100.00" }] };
+    const { id } = await beleg({ sha, extraction: auslesung });
+    const [kost] = await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'KFZ_A', 'Transporter', ${actor})
+      on conflict (dimension, code) do update set name = excluded.name returning id`;
+    await sql`insert into document_splits (document_id, position, tax_rate, net, tax, kost1_id) values (${id}, 1, 1900, 0, 0, ${kost!.id})`;
+    expect(await vorlage.abschlagZeilen(id, auslesung)).toEqual([{ beschreibung: "Abschlag monatlich", satz: 1900, netto: 10_000 }]);
+  });
+
   it("Abschlag laut Schreiben: nach Fläche geteilte Raten zählen mit Wurzel und Privatanteil als eine Rate (#3479)", async () => {
     const sha = "abschlagsplan-flaeche";
     await vorlageAnlegen(sha, "Abschlag");
