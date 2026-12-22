@@ -89,7 +89,7 @@ Ein privat bezahlter Beleg mit einem **Bezahlt am** nach dem Belegdatum bucht de
 
 - **Bar bezahlt** hängt die Zeile im [Kassenbuch](kasse.md) an dieser Buchung.
 - **Storno:** Ein Storno nimmt beide zurück, die Zahlung nie vor ihrem eigenen Datum.
-- **Ausnahme:** Mit [DATEV-Personenkonten](exporte.md#personenkonten) und ohne Lieferanten aus den Kontakten bleibt es im Fall des früheren Steuertags bei einer Buchung zum Belegdatum, weil der Export Buchungen auf Verbindlichkeiten ohne Kreditor ablehnt. Ein abweichendes **Bezahlt am** bucht weiter getrennt wie über die Bank; der Export verlangt dann den Lieferanten aus den Kontakten.
+- **Ausnahme:** Mit [DATEV-Personenkonten](exporte.md#personenkonten) und ohne Lieferanten aus den Kontakten bleibt es im Fall des früheren Steuertags bei einer Buchung zum Belegdatum, auch mit Sammelkreditor. Ohne ihn würde der Export eine getrennte Buchung auf Verbindlichkeiten ablehnen; der Sammelkreditor ist eine Einstellung des Exports und ändert das Journal nicht. Ein abweichendes **Bezahlt am** bucht weiter getrennt wie über die Bank; der Export verlangt dann den Lieferanten aus den Kontakten oder den Sammelkreditor.
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
