@@ -10,6 +10,20 @@ import { abgearbeitet, gehe, mitServerAufrufen } from "./warten.ts";
 
 test.use({ storageState: SESSION });
 
+test("Nach dem Direktlink auf einen zugeordneten Umsatz öffnet die Hauptnavigation wieder den offenen Umsatz", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const gebucht = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  const id = (await gebucht.getAttribute("id"))!.slice("tx-".length);
+  // Einen zugeordneten Umsatz aus der Voranmeldung öffnen. Er steht nicht in der Liste „Offen“.
+  await gehe(page, `/bank?umsatz=${id}`);
+  const details = page.getByRole("region", { name: "Umsatzdetails" });
+  await expect(details.getByRole("heading", { name: "Nordwerk Software GmbH" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Bank", exact: true }).click();
+  await expect(page).toHaveURL(/\/bank$/);
+  await expect(page.locator(".tx-row.selected")).toContainText("Rheinpixel GmbH");
+  await expect(details.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
+});
+
 test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
   const offen = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
