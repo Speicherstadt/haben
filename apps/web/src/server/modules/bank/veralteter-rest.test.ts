@@ -45,6 +45,14 @@ describe.skipIf(!testDatabaseUrl)("Zuordnen mit dem angezeigten Rest (Postgres)"
     expect(await u.sql`select amount from write_offs`).toMatchObject([{ amount: 2_900 }]);
   }, 60_000);
 
+  it("Ausgang: Die Meldung nennt den Rest wie das Panel und die Liste, ohne Vorzeichen", async () => {
+    await u.bank.importStatement(actor, { ...dkbCsv([["16.10.26", "Sparkasse", "Kontoführung", "-4,50"]]), filename: "gebuehr.csv" }, null);
+    const [ausgang] = await u.sql<{ id: string }[]>`select id from bank_transactions where amount = -450`;
+    const ausgangTeil = () => u.bank.allocate(actor, u.bank.allocationSchema.parse({ kind: "privat", transactionId: ausgang!.id, amount: -50, offen: -450 }));
+    await ausgangTeil();
+    await expect(ausgangTeil()).rejects.toThrow(/Offen sind jetzt 4,00\s€, nicht 4,50\s€/);
+  }, 60_000);
+
   it("ohne Angabe zählt wie bisher nur, ob der Betrag in den Rest passt", async () => {
     const ohne = (amount: number) => u.bank.allocate(actor, { kind: "privat", transactionId, amount });
     await ohne(1_000);
