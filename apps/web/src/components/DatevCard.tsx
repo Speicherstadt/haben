@@ -114,7 +114,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
       {ab !== null && (
         <Field
           label="Sammelkreditor für Belege ohne Lieferant"
-          hint="Leer lehnt der Export einen Beleg ohne Lieferanten aus den Kontakten ab, etwa einen Parkschein. Mit Nummer (70000 bis 99999) bucht er ihn auf diesen Kreditor; ihn bekommt danach kein Kontakt mehr."
+          hint="Leer lehnt der Export einen Beleg ohne Lieferanten aus den Kontakten ab, etwa einen Parkschein. Mit Nummer (70000 bis 99999) bucht er ihn auf diesen Kreditor. Die Nummer bekommt danach kein Kontakt mehr."
           error={pruefung.error("sammelkreditor") ?? vergeben.fehler?.text}
           announceError={vergeben.fehler?.ansagen ?? false}
         >
