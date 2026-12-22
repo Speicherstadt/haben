@@ -84,6 +84,20 @@ LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
                + interval '1 month' - interval '1 day')::date AS ende
         FROM vat_returns WHERE status = 'sent'
     ) v WHERE (von IS NULL OR ende >= von) AND (bis IS NULL OR anfang <= bis)
+    UNION ALL
+    -- Den Vorsteuerabzug entscheidet der Stand beim Bezug der Leistung (Abschn. 15.1 Abs. 5 UStAE), nicht der Buchungstag:
+    -- Ein Beleg mit Vorsteuer über eine Leistung in dieser Zeit sähe als Kleinunternehmer auch dann anders aus, wenn er
+    -- erst danach gebucht ist. Ein stornierter Beleg zählt nicht.
+    SELECT max(coalesce(d.service_to, d.service_from, d.document_date)), 'ein gebuchter Beleg mit Vorsteuer'
+      FROM documents d
+      WHERE nur_steuerlich AND d.status = 'gebucht' AND d.vorsteuer_abzug
+        AND (von IS NULL OR coalesce(d.service_to, d.service_from, d.document_date) >= von)
+        AND (bis IS NULL OR coalesce(d.service_to, d.service_from, d.document_date) <= bis)
+        AND EXISTS (
+          SELECT FROM journal_entries b JOIN journal_lines l ON l.entry_id = b.id
+            WHERE b.source_type = 'document' AND b.source_id = d.id
+              AND haben_buchungszeile_steuerlich(b.kontenrahmen, l.account, l.tax_code))
+        AND NOT EXISTS (SELECT FROM document_cancellations c WHERE c.document_id = d.id)
   ) x WHERE tag IS NOT NULL ORDER BY tag DESC LIMIT 1
 $$;
 --> statement-breakpoint

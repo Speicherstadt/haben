@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
   let invoices: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let documents: typeof import("../belege/documents.ts");
+  let storno: typeof import("../belege/cancellation.ts");
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
   const year = Number(today.slice(0, 4));
   const vj = year - 1;
@@ -48,6 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
     invoices = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
     documents = await import("../belege/documents.ts");
+    storno = await import("../belege/cancellation.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -266,6 +268,9 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
     expect((await vat.computeVatFigures({ year, month: 1 })).kz66).toBe(1_900);
     await expect(speichern(januar)).rejects.toThrow("festgehalten");
     await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("darunter ist schon");
+    // Storniert zieht er keine Vorsteuer mehr
+    await storno.cancelDocument(actor, id, { reason: "Falsch erfasst", allocationIds: [] }, today);
+    await speichern(januar);
   });
 
   it.each(VARIANTEN)("nach vorn und zurück verschieben prüft nur die Tage, deren Stand sich ändert (%s, %s)", async (kr, versteuerung) => {

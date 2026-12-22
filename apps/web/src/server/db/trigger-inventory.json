@@ -5484,8 +5484,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "69990574c5c7759aaf691d8f3766083c6872c590d3f41798a443757d8dde4635",
-      "definitionHash": "c4a15987f5dfa502295cc660f6e94cf0f4d134354d594dd834493b338e7a4786"
+      "sourceHash": "f3920f3f4200b78a9e5268e22bf308336cf3af148bfaf79d7b3778330114428d",
+      "definitionHash": "d0b6d33cb71eeb57c476629ef9192d578a574d1fa5ed67f068ae1c9b7cb5d8a8"
     },
     {
       "name": "public.haben_reject_billed_service_entry()",
