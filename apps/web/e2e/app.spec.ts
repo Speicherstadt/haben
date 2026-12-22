@@ -228,7 +228,7 @@ test("Belegtexte: Platzhalter vollständig speichern und je Sprache zurücksetze
   await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern und schließen" }).click());
   await expect(dialog).toHaveCount(0);
   await expect(eintrag).toContainText("Bitte zahle bis {faellig}.");
-  await eintrag.getByRole("button", { name: "Text bearbeiten" }).click();
+  await eintrag.getByRole("button", { name: "Text bearbeiten: Zahlung per Überweisung" }).click();
   const zuruecksetzenDialog = page.getByRole("dialog", { name: "Zahlung per Überweisung" });
   await zuruecksetzenDialog.getByRole("region", { name: "Deutsch" }).getByRole("button", { name: "Deutsch auf Standard zurücksetzen" }).click();
   await mitServerAufrufen(page, () => zuruecksetzenDialog.getByRole("button", { name: "Speichern und schließen" }).click());
