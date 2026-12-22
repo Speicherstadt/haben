@@ -379,18 +379,22 @@ describe.skipIf(!testDatabaseUrl)("Umzug aus FastBill (Postgres)", () => {
     expect(count!.n).toBe(7);
   });
 
-  it("zeigt an der Stundengrenze, bis wann der Abruf wartet, und nimmt das danach zurück", async () => {
+  it("speichert an der Stundengrenze, bis wann der Abruf wartet, samt allen bisherigen Anfragen", async () => {
+    const before = (await fastbill.fastbillPreviousCalls()).length;
     // Bei einem Aufruf je Stunde wartet jeder Aufruf; sleep liest, was die Oberfläche währenddessen sieht
-    const angezeigt: (string | null | undefined)[] = [];
+    const seen: { waiting: boolean; missingCalls: number }[] = [];
     const sleep = async () => {
-      angezeigt.push((await fastbill.latestFastbillImport())!.progress.waitingUntil);
+      const { waitingUntil, fastbillCalls } = (await fastbill.latestFastbillImport())!.progress;
+      seen.push({
+        waiting: Boolean(waitingUntil && Date.parse(waitingUntil) > Date.now()),
+        missingCalls: before + server.calls.length - fastbillCalls!.length,
+      });
     };
     fastbill.setFastbillClientFactory(
       (o) => new importPkg.FastbillClient({ ...o, callsPerHour: 1, fetch: fakeFastbill(server), minIntervalMs: 0, maxRetries: 0, sleep }),
     );
     await fastbill.startFastbillImport(actor, { wait: true });
-    expect(angezeigt).toHaveLength(server.calls.length);
-    expect(angezeigt.filter((bis) => !bis || Date.parse(bis) <= Date.now())).toEqual([]);
+    expect(seen).toEqual(server.calls.map(() => ({ waiting: true, missingCalls: 0 })));
     expect(await fastbill.latestFastbillImport()).toMatchObject({ status: "fertig", progress: { waitingUntil: null } });
   });
 

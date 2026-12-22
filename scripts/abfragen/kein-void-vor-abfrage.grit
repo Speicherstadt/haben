@@ -1,9 +1,10 @@
 language js(typescript, jsx);
 
 // Kein `void` vor einer Abfrage von Drizzle (docs/entwicklung.md, Konventionen, Server, Module und Abfragen): Drizzle schickt
-// sie erst bei `await`, `.then(…)` oder `.catch(…)` an die Datenbank. `void db.update(…)` sieht nach „ohne zu warten“ aus,
-// speichert aber nie etwas, und weder tsc noch ein Test des Aufrufs merkt es. Gemeint sind Abfragen über `db` und `tx`;
-// `db.transaction(…)` und `.execute()` am Ende starten sofort. Einen anderen Namen für die Verbindung sieht das Muster nicht.
+// sie erst bei `await`, `.then(…)`, `.catch(…)` oder `.finally(…)` an die Datenbank. `void db.update(…)` sieht nach „ohne zu
+// warten“ aus, speichert aber nie etwas, und weder tsc noch ein Test, der das Gespeicherte nicht liest, merkt es. Gemeint sind
+// Abfragen über `db` und `tx`; `db.transaction(…)` und `.execute()` am Ende starten sofort. Einen anderen Namen für die
+// Verbindung sieht das Muster nicht.
 `void $abfrage` as $ausdruck where {
     $abfrage <: r"(?s)^(?:db|tx)\s*\..*",
     $abfrage <: not or { `$_.then($...)`, `$_.catch($...)`, `$_.finally($...)`, `$_.execute()`, `$_.transaction($...)` },

@@ -234,26 +234,26 @@ describe("FastbillClient", () => {
   it.each([
     ["an der Stundengrenze", { callsPerHour: 1 }, 200],
     ["nach einer Antwort 429", {}, 429],
-  ])("schläft %s erst, wenn onRateLimitWait fertig ist", async (_name, options, ersteAntwort) => {
-    const ablauf: string[] = [];
-    const antworten = [ersteAntwort, 200];
+  ])("schläft %s erst, wenn onRateLimitWait fertig ist", async (_name, options, firstStatus) => {
+    const steps: string[] = [];
+    const statuses = [firstStatus, 200];
     const client = new FastbillClient({
       email: "a@b.de",
       apiKey: "k",
-      fetch: (async () => (antworten.shift() === 429 ? json({}, 429) : envelope({ CUSTOMERS: [] }))) as typeof fetch,
+      fetch: (async () => (statuses.shift() === 429 ? json({}, 429) : envelope({ CUSTOMERS: [] }))) as typeof fetch,
       minIntervalMs: 0,
       onRateLimitWait: async () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
-        ablauf.push("gespeichert");
+        steps.push("gespeichert");
       },
       sleep: async () => {
-        ablauf.push("geschlafen");
+        steps.push("geschlafen");
       },
       ...options,
     });
     await client.verify();
     await client.verify();
-    expect(ablauf).toEqual(["gespeichert", "geschlafen"]);
+    expect(steps).toEqual(["gespeichert", "geschlafen"]);
   });
 
   it("gibt die Aufrufe der letzten Stunde zum Speichern heraus", async () => {
