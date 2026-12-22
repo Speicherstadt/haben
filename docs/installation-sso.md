@@ -42,7 +42,7 @@ OIDC_GROUP_STEUERBERATUNG=haben-steuerberatung
 
 - **Pflicht:** Mit `OIDC_ONLY=true` sind Issuer, Client-ID, Clientsecret und beide Gruppen Pflicht; fehlt etwas, startet Haben nicht.
 - **Gruppen:** Sie müssen verschieden sein und werden exakt verglichen (Groß-/Kleinschreibung zählt, keine Leerzeichen am Rand).
-- `OIDC_GROUPS_CLAIM` nennt einen einzelnen Claim auf oberster Ebene, etwa `groups`, `roles` oder `https://haben.example.de/groups`. Pfade und Ausdrücke sind ungültig.
+- `OIDC_GROUPS_CLAIM` nennt einen einzelnen Claim auf oberster Ebene, etwa `groups`, `roles` oder `https://haben.example.de/groups`. Haben liest den Namen wörtlich und wertet keine Pfade oder Ausdrücke aus.
 - **Adresse:** `BETTER_AUTH_URL` muss der öffentlichen Adresse im Browser entsprechen, einschließlich eines Ports.
 
 Wo die Werte stehen:
