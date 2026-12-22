@@ -8,12 +8,17 @@ import { euerJeBetrieb, type JeBetrieb } from "./betriebe-euer.ts";
 export const euerHatWerte = (data: { einnahmen: number; ausgaben: number; figures: Partial<Record<(typeof EUER_IAB_KORREKTUREN)[number], number>> }) =>
   data.einnahmen !== 0 || data.ausgaben !== 0 || EUER_IAB_KORREKTUREN.some((feld) => data.figures[feld]);
 
+/** Ob ein Betrieb für das Jahr eine Anlage EÜR braucht: Werte, oder offene IAB-Prüfungen bzw. -Reste, die `euerIssues` als Fehler meldet */
+export const euerBraucht = (data: Parameters<typeof euerHatWerte>[0] & { offeneIabPruefungen: number; offeneIabReste: number }) =>
+  euerHatWerte(data) || data.offeneIabPruefungen > 0 || data.offeneIabReste > 0;
+
 /**
  * Die Betriebe, die für ein Jahr eine Anlage EÜR haben (#484, Stufe 3-5), nach der Frist und der Übersicht gleich: die, die eine abgeben
  * können oder schon abgegeben haben. Ein Betrieb zählt, wenn er der Rückfall-Betrieb ist, für das Jahr schon eine Abgabe oder ein Vermerk
- * vorliegt oder seine Anlage EÜR Werte hat: nach derselben Rechnung wie `euerIssues` (euerHatWerte), also Einnahmen oder Ausgaben der EÜR je
- * Betrieb (`euerJeBetrieb`, mit Zahlungen ans Finanzamt, verschobenen Vorauszahlungen und Anteilen an Zinsen und Zuschlägen) oder eine IAB-Korrektur.
- * Eine Anlage, bei der `euerIssues` „Keine Betriebseinnahmen und -ausgaben im Jahr“ meldet, ließe sich nicht abgeben und sperrte nur das Jahr.
+ * vorliegt oder seine Anlage EÜR Werte hat: nach derselben Rechnung wie `euerIssues` (euerBraucht), also Einnahmen oder Ausgaben der EÜR je
+ * Betrieb (`euerJeBetrieb`, mit Zahlungen ans Finanzamt, verschobenen Vorauszahlungen und Anteilen an Zinsen und Zuschlägen), eine IAB-Korrektur
+ * oder ein offener IAB (ungeprüft oder mit abgelaufener Frist), dessen Fehler `euerIssues` meldet. Eine Anlage, bei der `euerIssues` nur
+ * „Keine Betriebseinnahmen und -ausgaben im Jahr“ meldet, ließe sich nicht abgeben und sperrte nur das Jahr.
  * Ohne `euerJeBetrieb` (Betriebe ausgeschaltet) lässt sich für Betriebe ohne Abgabe nichts entscheiden: sie zählen alle, das Jahr bleibt offen,
  * bis die Betriebe wieder eingeschaltet und abgegeben sind (die Karte meldet das als Fehler).
  * Den Durchlauf rechnet die Funktion nur, wenn ein Betrieb ohne Abgabe zu prüfen ist; `vorab` ist ein schon gerechneter Durchlauf des Jahres.
@@ -39,8 +44,8 @@ export async function betriebeDesJahres(q: Db | Tx, year: number, vorab?: JeBetr
   await Promise.all(
     offen.map(async ({ id }) => {
       const euer = alle.je.get(id)?.euer;
-      if (euer && euerHatWerte({ einnahmen: euer.totalEinnahmen, ausgaben: euer.totalAusgaben, figures: (await iabEuerWerte(year, q, id)).figures }))
-        dabei.add(id);
+      const iab = await iabEuerWerte(year, q, id);
+      if (euerBraucht({ einnahmen: euer?.totalEinnahmen ?? 0, ausgaben: euer?.totalAusgaben ?? 0, ...iab })) dabei.add(id);
     }),
   );
   return dabei;
