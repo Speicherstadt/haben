@@ -177,6 +177,24 @@ test("Kommt die Liste erst nach dem Wechsel des Umsatzes an, bleiben der gewähl
   await expect(betrag).toHaveValue("12,34");
 });
 
+test("Zurück in einer schon geladenen Liste gilt sofort deren Umsatz, nicht der aus der anderen Liste", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const markiert = page.locator(".tx-row.selected");
+  const vorauswahl = (await markiert.getAttribute("id"))!;
+  // Mit dem Umsatz in der Adresse geladen, wie nach einer Buchung; der Filter nimmt ihn wieder heraus
+  await gehe(page, `/bank?filter=alle&umsatz=${vorauswahl.slice("tx-".length)}`);
+  await filtern(page, "Abgänge");
+  await expect(markiert).toBeVisible();
+  await expect(markiert).not.toHaveId(vorauswahl);
+  await warteAufSeite(page);
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await filtern(page, "Abgänge");
+  await server.wartet();
+  await expect(markiert).toHaveId(vorauswahl, { timeout: 2_000 });
+  await server.freigeben();
+});
+
 test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {
   for (const [breite, hoehe] of [
     [426, 900],

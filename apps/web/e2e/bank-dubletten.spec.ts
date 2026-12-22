@@ -1,10 +1,10 @@
 import { type EbTransaction, enableBankingStatement } from "@haben/import";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { erwarteOffen, wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten, searchCombobox } from "./einrichtung.ts";
-import { gehe, warteAufSeite } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufSeite } from "./warten.ts";
 
 const DURCHLAUF = "bank-dubletten";
 const URSPRUENGLICH = "TEST K UNDENREFERENZ X0";
@@ -77,9 +77,33 @@ async function seedPayPalDatei() {
   return konto.id;
 }
 
+/** Beim Zurückwechseln steht die Liste sofort wieder da; daneben darf bis zur Antwort kein Umsatz des anderen Kontos stehen */
+async function kontoZurueck(page: Page, paypalId: string) {
+  await gehe(page, `/bank?konto=${paypalId}&filter=alle`);
+  // Nicht die Vorauswahl: Deren Details fehlen beim Zurückwechseln noch
+  const andere = (await page.locator(".tx-row:not(.selected)").first().getAttribute("id"))!;
+  await gehe(page, `/bank?konto=${paypalId}&filter=alle&umsatz=${andere.slice("tx-".length)}`);
+  const details = page.getByRole("region", { name: "Umsatzdetails" });
+  const kachel = (name: string) => page.locator(".konto-kachel").filter({ hasText: name });
+  await expect(details).toContainText("42,00");
+  await kachel("Musterkonto").click();
+  await expect(details).toContainText("42,80");
+  await warteAufSeite(page);
+  const wartend: Route[] = [];
+  const serverfunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
+  await page.route(serverfunktion, (route) => void wartend.push(route));
+  await kachel("PayPal").click();
+  await expect.poll(() => wartend.length).toBeGreaterThan(0);
+  await abgearbeitet(page);
+  await expect(details).toContainText("42,00", { timeout: 2_000 });
+  for (const route of wartend) await route.continue();
+  await page.unroute(serverfunktion);
+}
+
 test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ page }) => {
   await einrichten(page);
   const { accountId, paypalId } = await seedBankTransactions();
+  await test.step("Zurück auf ein schon geladenes Konto zeigt das Panel nicht den Umsatz des anderen", () => kontoZurueck(page, paypalId));
   await gehe(page, `/bank?konto=${accountId}&filter=alle`);
 
   const umsaetze = page.getByRole("region", { name: "Umsätze", exact: true });
