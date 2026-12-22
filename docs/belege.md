@@ -229,7 +229,7 @@ Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkei
 
 Den Steuersatz übernimmt Haben so, wie der Beleg ihn ausweist, bis 25 %, etwa 16 % aus dem zweiten Halbjahr 2020, 7,8 % eines Landwirts oder 20 % aus Österreich. War der Satz am Tag der Leistung keine Vorgabe, ist er ein [eigener Satz](#eigener-steuersatz), und ein Hinweis sagt, was dann gilt.
 
-Fehlt der Satz eines Betrags oder ist er unleserlich, ergänzt du die Position von Hand. Liest die KI dann kein Gesamt, rechnet Haben es aus allen gelesenen Beträgen, damit **Buchen** am fehlenden anhält; ein Hinweis sagt es. Liegt er über 25 %, fehlt der Betrag ebenfalls; ausländische Umsatzsteuer trägst du mit dem Bruttobetrag zu 0 % ein. Von selbst setzt Haben dafür nie 0 %.
+Fehlt der Satz eines Betrags oder ist er unleserlich, ergänzt du die Position von Hand. Auch einen Betrag mit einem Satz über 25 % übernimmt Haben nicht; ist es ausländische Umsatzsteuer, ergänzt du ihn mit dem Bruttobetrag zu 0 %. Von selbst setzt Haben in keinem der Fälle 0 %. Hat die KI kein Gesamt gelesen, rechnet Haben es aus allen gelesenen Beträgen, damit **Buchen** am fehlenden Betrag anhält; ein Hinweis sagt es.
 
 Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
