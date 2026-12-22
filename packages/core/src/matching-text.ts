@@ -41,16 +41,12 @@ const ALS_RECHNUNG = `(?:(?<!ab|be)rechnung(?:snummer|snr|s-nr|en)?|\\b(?:invoic
 
 /**
  * Wörter und Kürzel direkt vor einer Nummer, die etwas anderes als eine Rechnung nennen: „Angebot“, „Auftrags-Nr.“,
- * „Kd.-Nr.“, „AN-“. Unbekannte Wörter zählen nicht dazu; „Dauerauftrag“ nennt die Art der Zahlung, keinen Auftrag.
+ * „Kd.-Nr.“, „AN-“. Andere Wörter zählen nicht dazu; „Dauerauftrag“ nennt die Art der Zahlung, keinen Auftrag.
  */
-const ALS_ANDERES = new RegExp(
-  `(?:angebot|bestell(?:ung)?|lieferschein|vertrag|(?<![a-zäöüß])(?:kostenvoranschlag|auftrag|auftragsbest(?:ä|ae)tigung|projekt|kunden?|kd|best|an|ab|ls|po|quote|offer|order|contract|customer))s?${NR}$`,
-);
+const ALS_ANDERES = `(?:angebot|bestell(?:ung)?|lieferschein|vertrag|projekt|kostenvoranschlag|(?<!dauer|zahlungs|berweisungs)auftrag|auftragsbest(?:ä|ae?)tigung|(?<!\\p{L})(?:kunden?|kd|best|an|ab|ls|po|quote|offer|order(?: confirmation)?|delivery note|contract|customer))s?${NR}`;
 /** Buchstaben, die mit Binde- oder Unterstrich an der Nummer hängen: „WC-“. Ein Schrägstrich trennt eher zwei Angaben */
-const ANGEHAENGT = /[a-zäöüß][-–—_]$/;
-const RECHNUNG_ANGEHAENGT = new RegExp(`(?:${ALS_RECHNUNG}|(?<![a-zäöüß])(?:rechn?|nr|no)[-–—_])$`);
-/** So viele Zeichen vor der Nummer sieht sich `nenntRechnungsnummer` an, mehr als das längste Wort samt „Nummer“ */
-const BLICK_ZURUECK = 40;
+const ANGEHAENGT = "[\\p{L}\\p{M}][\\p{Pd}−_]";
+const RECHNUNG_ANGEHAENGT = `(?:${ALS_RECHNUNG}|(?<!\\p{L})(?:rechn?|r|faktura|nr|no)${NR})`;
 
 /**
  * Ob der Text die Rechnungsnummer nennt, ohne dass sie dort zu etwas anderem gehört: AN-2026-001 ist das Angebot, nicht
@@ -58,14 +54,11 @@ const BLICK_ZURUECK = 40;
  * Nummer ohne Buchstaben: „Auftrag RE-1001“ nennt trotzdem die Rechnung. Eine passende Stelle im Text reicht.
  */
 export function nenntRechnungsnummer(purpose: string, number: string): boolean {
-  const text = purpose.toLowerCase();
-  const stellen = text.matchAll(new RegExp(eigeneNummer(compact(number), NUMMERNGRENZEN.alphanumeric), "g"));
-  const nurZiffern = !/[a-z]/i.test(number);
-  return [...stellen].some(({ index }) => {
-    const davor = text.slice(Math.max(0, index - BLICK_ZURUECK), index);
-    if (nurZiffern && ALS_ANDERES.test(davor)) return false;
-    return !ANGEHAENGT.test(davor) || RECHNUNG_ANGEHAENGT.test(davor);
-  });
+  const needle = compact(number);
+  if (needle.length < 3) return false;
+  const nichtAnderes = /[a-z]/.test(needle) ? "" : `(?<!${ALS_ANDERES})`;
+  const fuerRechnung = `(?:(?<!${ANGEHAENGT})|(?<=${RECHNUNG_ANGEHAENGT}))`;
+  return new RegExp(nichtAnderes + fuerRechnung + eigeneNummer(needle, NUMMERNGRENZEN.alphanumeric), "u").test(purpose.toLowerCase());
 }
 
 const woertlich = (nummer: string) => nummer.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

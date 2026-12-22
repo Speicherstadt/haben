@@ -26,6 +26,15 @@ const nenntBestellung = ({ purpose }: Pick<MatchTransaction, "purpose">, { order
   ) ?? false;
 
 /**
+ * Ob der Umsatz den ganzen Verwendungszweck der Rechnung (BT-83) nennt und der ihre Nummer enthält („WC-2026-001“ für
+ * 2026-001). Der Vorschlag nennt dann nur die Rechnungsnummer als Grund (`nummerHinweis`).
+ */
+const nenntZweckMitNummer = ({ purpose }: Pick<MatchTransaction, "purpose">, { number, paymentReference = "" }: OpenItem): boolean =>
+  compact(paymentReference) !== compact(number) &&
+  compact(paymentReference).includes(compact(number)) &&
+  purposeContainsNumber(purpose, paymentReference, "alphanumeric");
+
+/**
  * Ob der Vorschlag die Rechnung so sicher nennt, dass die Bankliste ohne Klick buchen darf. Der Verwendungszweck der
  * Rechnung zählt schon im Vorschlag nur ohne angrenzende Buchstaben und Ziffern, die Referenz aus Haben nur ganz. Die
  * Rechnungsnummer zählt im Vorschlag schon, wenn nur ihr Ziffernteil für sich steht („Ware 1001“ für RE-1001); ohne
@@ -36,7 +45,8 @@ const nenntBestellung = ({ purpose }: Pick<MatchTransaction, "purpose">, { order
 function nenntSicher(tx: Pick<MatchTransaction, "purpose">, { item, reasons }: Suggestion, bestellnummerReicht: boolean): boolean {
   if (reasons.some((grund) => grund === GRUND_VERWENDUNGSZWECK || istGrundReferenz(grund))) return true;
   if (bestellnummerReicht && nenntBestellung(tx, item)) return true;
-  if (!reasons.includes(GRUND_RECHNUNGSNUMMER) || !nenntRechnungsnummer(tx.purpose, item.number)) return false;
+  if (!reasons.includes(GRUND_RECHNUNGSNUMMER)) return false;
+  if (!nenntRechnungsnummer(tx.purpose, item.number) && !nenntZweckMitNummer(tx, item)) return false;
   return !bestellnummerReicht || /[a-z]/i.test(item.number) || nenntAlsRechnung(tx.purpose, item.number);
 }
 

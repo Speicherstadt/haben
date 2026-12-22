@@ -7,7 +7,7 @@ import { eindeutigeRechnungszahlung, type OpenItem, suggestMatches } from "./mat
  * Rechnung (number-format.ts). AN-2026-001 ist also eine andere Nummer als 2026-001.
  */
 
-const rechnung = (number: string): OpenItem => ({
+const rechnung = (number: string, paymentReference?: string): OpenItem => ({
   type: "invoice",
   id: "r1",
   number,
@@ -16,13 +16,14 @@ const rechnung = (number: string): OpenItem => ({
   open: 59_500,
   partyName: "Nordwerk Software GmbH",
   partyIbans: [],
+  paymentReference,
 });
 
-const vorschlaege = (purpose: string, number: string) =>
-  suggestMatches({ bookingDate: "2026-10-06", amount: 59_500, counterpartyName: "Nordwerk Software GmbH", purpose }, [rechnung(number)]);
+const vorschlaege = (purpose: string, item: OpenItem) =>
+  suggestMatches({ bookingDate: "2026-10-06", amount: 59_500, counterpartyName: "Nordwerk Software GmbH", purpose }, [item]);
 
-const bucht = (purpose: string, number = "2026-001", optionen?: { bestellnummerReicht: boolean }) =>
-  eindeutigeRechnungszahlung({ amount: 59_500, purpose, currency: "EUR" }, vorschlaege(purpose, number), optionen) !== null;
+const bucht = (purpose: string, item = rechnung("2026-001"), optionen?: { bestellnummerReicht: boolean }) =>
+  eindeutigeRechnungszahlung({ amount: 59_500, purpose, currency: "EUR" }, vorschlaege(purpose, item), optionen) !== null;
 
 describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
   it.each([
@@ -38,10 +39,12 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "WC-2026-001",
     "Shop-2026-001",
     "KD-2026-001",
+    "Café-2026-001",
+    "WC\u20112026-001",
     "Rechnung zu AN-2026-001",
   ])("„%s“ trägt das Kürzel einer anderen Nummer: nur ein Vorschlag", (purpose) => {
     expect(bucht(purpose)).toBe(false);
-    expect(vorschlaege(purpose, "2026-001")[0]?.item.id).toBe("r1");
+    expect(vorschlaege(purpose, rechnung("2026-001"))[0]?.item.id).toBe("r1");
   });
 
   it.each([
@@ -53,15 +56,18 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "Auftrags-Nr. 2026-001",
     "Auftragsbestätigung 2026-001",
     "Auftragsbestaetigung 2026-001",
+    "Rahmenauftrag 2026-001",
     "Bestellung #2026-001",
     "Onlinebestellung 2026-001",
     "Bestell-Nr.: 2026-001",
     "Best.-Nr. 2026-001",
     "Order No. 2026-001",
+    "Order confirmation 2026-001",
+    "Delivery note number 2026-001",
     "PO 2026-001",
     "Lieferschein 2026-001",
     "Vertragsnummer 2026-001",
-    "Projekt 2026-001",
+    "Webprojekt 2026-001",
     "Kunde 2026-001",
     "Kundennummer 2026-001",
     "Kunden-Nr. 2026-001",
@@ -70,7 +76,7 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "Rechnung zum Angebot 2026-001",
   ])("„%s“ nennt ausdrücklich etwas anderes als eine Rechnung: nur ein Vorschlag", (purpose) => {
     expect(bucht(purpose)).toBe(false);
-    expect(vorschlaege(purpose, "2026-001")[0]?.item.id).toBe("r1");
+    expect(vorschlaege(purpose, rechnung("2026-001"))[0]?.item.id).toBe("r1");
   });
 
   it.each([
@@ -80,6 +86,9 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "Rg.-Nr. 2026-001",
     "ReNr-2026-001",
     "Rech-2026-001",
+    "RechNr-2026-001",
+    "R-2026-001",
+    "Faktura-2026-001",
     "Rechn.-Nr. 2026-001",
     "Rechnung 2026-001",
     "Rechnung-2026-001",
@@ -102,6 +111,7 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "SVWZ+2026-001",
     "Mahnung 2026-001",
     "Dauerauftrag 2026-001",
+    "Zahlungsauftrag 2026-001",
     "Sanierung WC 2026-001",
     "Kd.-Nr. 10023, 2026-001",
     "Kundennummer 10023 / 2026-001",
@@ -128,13 +138,24 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     ["K-0001-001", "Rechnung K-0001-001", true],
     ["K-0001-001", "Angebot AN-K-0001-001", false],
   ])("Rechnung %s, „%s“: %s", (number, purpose, erwartet) => {
-    expect(bucht(purpose, number)).toBe(erwartet);
+    expect(bucht(purpose, rechnung(number))).toBe(erwartet);
+  });
+
+  // Eine Rechnung aus einem Fremdsystem gibt ihren Verwendungszweck selbst vor (BT-83); mit ihm ist sie gemeint
+  it.each<[string, string, boolean]>([
+    ["WC-2026-001", "WC-2026-001", true],
+    ["Auftrag 2026-001", "Zahlung Auftrag 2026-001", true],
+    ["Auftrag 2026-001", "Angebot AN-2026-001", false],
+    ["2026-001", "Angebot AN-2026-001", false],
+    ["Vorkasse Onlineshop", "Vorkasse Onlineshop AN-2026-001", false],
+  ])("Verwendungszweck der Rechnung „%s“, „%s“: %s", (paymentReference, purpose, erwartet) => {
+    expect(bucht(purpose, rechnung("2026-001", paymentReference))).toBe(erwartet);
   });
 
   it("ein angehängtes Kürzel zählt auch beim Zahlungsdienstleister zur Nummer, wenn die Rechnungsnummer Buchstaben hat", () => {
     const beimDienstleister = { bestellnummerReicht: true };
-    expect(bucht("Zahlung · Angebot AN-K-0001-001", "K-0001-001", beimDienstleister)).toBe(false);
-    expect(bucht("Zahlung · K-0001-001", "K-0001-001", beimDienstleister)).toBe(true);
+    expect(bucht("Zahlung · Angebot AN-K-0001-001", rechnung("K-0001-001"), beimDienstleister)).toBe(false);
+    expect(bucht("Zahlung · K-0001-001", rechnung("K-0001-001"), beimDienstleister)).toBe(true);
   });
 
   // Der Text kommt vom Zahler
@@ -145,7 +166,7 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     ["Leerzeichen", `an${" ".repeat(200_000)}`],
   ])("ein langer Text bleibt schnell: %s", (_fall, text) => {
     const start = performance.now();
-    bucht(`${text}an-1111-111`, "1111-111");
+    bucht(`${text}an-1111-111`, rechnung("1111-111"));
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 });
