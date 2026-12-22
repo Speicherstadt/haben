@@ -95,6 +95,28 @@ describe.skipIf(!testDatabaseUrl)("Kachel Umsatzsteuer: Umbuchung auf „Umsatzs
       expect(await kachel(2026)).toBe(0);
     }, 30_000);
 
+    it("EÜR-Jahr: Eine Erstattung aus Vorsteuer bleibt nach der Umbuchung stehen", async () => {
+      await einzelunternehmen(kr);
+      await buche(kr, "2026-02-01", [
+        [a.bank, 380_00, 0],
+        [ust, 0, 380_00],
+      ]);
+      await buche(kr, "2026-02-02", [
+        [a.vorsteuer[1900], 500_00, 0],
+        [a.bank, 0, 500_00],
+      ]);
+      expect(await kachel(2026)).toBe(-120_00);
+      await buche(kr, "2026-12-31", [
+        [ust, 380_00, 0],
+        [laufend, 0, 380_00],
+      ]);
+      await buche(kr, "2026-12-31", [
+        [laufend, 500_00, 0],
+        [a.vorsteuer[1900], 0, 500_00],
+      ]);
+      expect(await kachel(2026)).toBe(-120_00);
+    }, 30_000);
+
     it("EÜR-Jahr: Eine Umbuchung vor dem gewählten Zeitraum zählt ab Jahresbeginn", async () => {
       await einzelunternehmen(kr);
       await buche(kr, "2026-02-01", [
