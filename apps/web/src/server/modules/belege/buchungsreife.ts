@@ -45,7 +45,7 @@ import type { Document, DocumentAmount } from "./documents.ts";
 type DocumentMitZustand = Document & { inVorlage?: boolean };
 import { abrechnungAufteilungIssue, abrechnungBetragProblem, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
 import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
-import { type Belegposition, belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil } from "./positionen.ts";
+import { type Belegposition, belegKategorie, ganzPrivat, istEntnahme } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
