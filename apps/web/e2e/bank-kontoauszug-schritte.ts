@@ -1,49 +1,29 @@
-import { expect, test } from "@playwright/test";
-import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { einrichten } from "./einrichtung.ts";
+import { expect, type Page } from "@playwright/test";
 import { gehe } from "./warten.ts";
 
 /**
  * Kontoauszug als Datei (#2546): hochladen, die Umsätze des Zeitraums sind vorgewählt, der Saldenhinweis nennt die
  * Abweichung; speichern, festschreiben und stornieren. Am Umsatz steht der Auszug, der Filter „Ohne Auszug“ blendet ihn aus.
+ * Läuft als Schritt in bank-dubletten.spec.ts mit eigenem Konto: Die Ports für eigene Durchläufe (E2E_PORT + 1 bis 99) sind vergeben.
  */
 
-const DURCHLAUF = "bank-kontoauszug";
-
-/** Konto mit drei importierten Umsätzen: zwei im Oktober, einer Anfang November */
-async function kontoAnlegen(): Promise<string> {
-  const url = databaseUrlFuer(DURCHLAUF);
-  if (!new URL(url).pathname.endsWith("bank_kontoauszug_e2e")) throw new Error("Eigene E2E-Datenbank fehlt.");
-  Object.assign(process.env, {
-    DATABASE_URL: url,
-    BETTER_AUTH_URL: `http://localhost:${portFuer(DURCHLAUF)}`,
-    BETTER_AUTH_SECRET: "e2e-geheimnis-mindestens-zweiunddreissig-zeichen",
-    HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
-    DOCUMENTS_DIR: `${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}-${DURCHLAUF}`,
-  });
-  const { closeDatabase } = await import("../src/server/db/index.ts");
-  try {
-    const bank = await import("../src/server/modules/bank/index.ts");
-    const kopf = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
-    const zeilen = [
-      ["02.10.26", "Erika Beispiel", "Mustermann IT", "Rechnung 2026-041", "238,00"],
-      ["15.10.26", "Mustermann IT", "Hafen Immobilien GmbH", "Miete Oktober", "-119,00"],
-      ["03.11.26", "Mustermann IT", "Funknetz Mobil GmbH", "Mobilfunk", "-20,00"],
-    ].map(([tag, zahler, empfaenger, zweck, betrag]) =>
-      [tag, tag, "Gebucht", zahler, empfaenger, zweck, betrag!.startsWith("-") ? "Ausgang" : "Eingang", "", betrag, "", "", ""].map((c) => `"${c}"`).join(";"),
-    );
-    const bytes = new TextEncoder().encode(`﻿${kopf}${zeilen.join("\n")}\n`);
-    const { accountId } = await bank.importStatement("system:bank-kontoauszug-e2e", { bytes, filename: "umsaetze.csv" }, null);
-    return accountId;
-  } finally {
-    await closeDatabase();
-  }
+/** Konto mit drei importierten Umsätzen: zwei im Oktober, einer Anfang November. Aus dem Seed der Spec, solange die Datenbank offen ist */
+export async function kontoauszugKontoAnlegen(): Promise<string> {
+  const bank = await import("../src/server/modules/bank/index.ts");
+  const kopf = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  const zeilen = [
+    ["02.10.26", "Erika Beispiel", "Mustermann IT", "Rechnung 2026-041", "238,00"],
+    ["15.10.26", "Mustermann IT", "Hafen Immobilien GmbH", "Miete Oktober", "-119,00"],
+    ["03.11.26", "Mustermann IT", "Funknetz Mobil GmbH", "Mobilfunk", "-20,00"],
+  ].map(([tag, zahler, empfaenger, zweck, betrag]) =>
+    [tag, tag, "Gebucht", zahler, empfaenger, zweck, betrag!.startsWith("-") ? "Ausgang" : "Eingang", "", betrag, "", "", ""].map((c) => `"${c}"`).join(";"),
+  );
+  const bytes = new TextEncoder().encode(`﻿${kopf}${zeilen.join("\n")}\n`);
+  const { accountId } = await bank.importStatement("system:bank-kontoauszug-e2e", { bytes, filename: "umsaetze.csv" }, null);
+  return accountId;
 }
 
-test("Kontoauszug hochladen, Umsätze wählen, festschreiben und stornieren", async ({ page }) => {
-  await einrichten(page);
-  const kontoId = await kontoAnlegen();
-
+export async function kontoauszugPruefen(page: Page, kontoId: string): Promise<void> {
   await gehe(page, `/bank?konto=${kontoId}`);
   await page.getByRole("button", { name: /Aktionen für/ }).click();
   await page.getByRole("menuitem", { name: "Kontoauszüge" }).click();
@@ -114,4 +94,4 @@ test("Kontoauszug hochladen, Umsätze wählen, festschreiben und stornieren", as
   await expect(zeile).toContainText("Storniert");
   await gehe(page, `/bank?konto=${kontoId}&filter=alle&ohneauszug=true`);
   await expect(page.getByRole("region", { name: "Umsätze", exact: true })).toContainText("Erika Beispiel");
-});
+}

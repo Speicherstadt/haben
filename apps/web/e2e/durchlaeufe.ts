@@ -49,8 +49,6 @@ export const DURCHLAEUFE = {
   "etsy-abruf": 32,
   // Zahlung und Gebühr eines Zahlungsdienstleisters in einer Zeile und in einem Schritt zugeordnet (#1417)
   "zahlung-gebuehr": 36,
-  // Kontoauszug als Datei (#2546): hochladen, Umsätze wählen, festschreiben, stornieren
-  "bank-kontoauszug": 99,
   "bank-dubletten": 35,
   // Vorschläge der Bankliste markieren und gemeinsam bestätigen (#1440)
   "bank-bestaetigen": 37,
