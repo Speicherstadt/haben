@@ -24,7 +24,7 @@ describe("Anzeige der Kontoauszüge (#2546)", () => {
 
   it("nennt Auszug und Abweichungen", () => {
     expect(auszugName({ periodFrom: "2026-03-01", periodTo: "2026-03-31", number: "3/2026" })).toBe("Auszug 3/2026 (01.03.2026 – 31.03.2026)");
-    expect(saldenHinweise({ differenzEnde: 4590, differenzAnfang: null })).toEqual(["Anfangssaldo und Umsätze weichen um +45,90 € vom Endsaldo ab."]);
+    expect(saldenHinweise({ differenzEnde: 4590, differenzAnfang: null })).toEqual(["Anfangssaldo und Umsätze weichen um +45,90\u00a0€ vom Endsaldo ab."]);
     expect(saldenHinweise({ differenzEnde: null, differenzAnfang: null })).toEqual([]);
   });
 });

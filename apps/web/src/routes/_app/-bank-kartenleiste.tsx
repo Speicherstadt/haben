@@ -208,8 +208,8 @@ export function kartenAktionen(
     dateiFuer: (id: string) => void;
     nameUndZweck: (id: string) => void;
     vonHand: VonHandAktion;
-    /** Zu den Kontoauszügen als Datei (#2546), ohne Konto zum ersten */
-    zuAuszuegen: (id?: string) => void;
+    /** Zu den Kontoauszügen als Datei (#2546) */
+    zuAuszuegen: (id: string) => void;
     zuVerbindungen: () => void;
     /** Zur Verbindung von App Store, Google Play, Etsy oder Amazon (#2900, #3138) */
     zuStore: (verbindungId: string) => void;
@@ -222,7 +222,6 @@ export function kartenAktionen(
   if (karte === "alle")
     return [
       ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.beschaeftigt, onSelect: () => void abruf.alleAbrufen() }] : []),
-      { key: "auszuege", label: "Kontoauszüge", onSelect: () => zuAuszuegen() },
       { ...alle, trenner: hatVerbindungen },
     ];
   // Ein Store, Etsy und Amazon rufen selbst ab: am Konto nur Dateien, die Verbindung steht in den Einstellungen

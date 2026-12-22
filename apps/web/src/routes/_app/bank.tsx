@@ -154,7 +154,7 @@ function BankPage() {
       dateiFuer: datei.oeffnenFuer,
       nameUndZweck: setNameFuer,
       vonHand,
-      zuAuszuegen: (id) => void navigate({ to: "/bank/auszuege", search: id ? { konto: id } : {} }),
+      zuAuszuegen: (id) => void navigate({ to: "/bank/auszuege", search: { konto: id } }),
       zuVerbindungen,
       zuStore: (verbindungId) => void navigate(verbindungsZiel(verbindungId)),
       hatVerbindungen,
