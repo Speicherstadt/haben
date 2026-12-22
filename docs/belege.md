@@ -227,7 +227,9 @@ Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der B
 
 Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
 
-Den Steuersatz übernimmt Haben so, wie der Beleg ihn ausweist, bis 25 %, etwa 16 % aus dem zweiten Halbjahr 2020, 7,8 % eines Landwirts oder 20 % aus Österreich. War der Satz am Tag der Leistung keine Vorgabe, ist er ein [eigener Satz](#eigener-steuersatz), und ein Hinweis sagt, was dann gilt. Fehlt der Satz eines Betrags oder ist er unleserlich, ergänzt du die Position von Hand. Liegt er über 25 %, fehlt der Betrag ebenfalls; ausländische Umsatzsteuer trägst du mit dem Bruttobetrag zu 0 % ein. Von selbst setzt Haben dafür nie 0 %.
+Den Steuersatz übernimmt Haben so, wie der Beleg ihn ausweist, bis 25 %, etwa 16 % aus dem zweiten Halbjahr 2020, 7,8 % eines Landwirts oder 20 % aus Österreich. War der Satz am Tag der Leistung keine Vorgabe, ist er ein [eigener Satz](#eigener-steuersatz), und ein Hinweis sagt, was dann gilt.
+
+Fehlt der Satz eines Betrags oder ist er unleserlich, ergänzt du die Position von Hand. Liest die KI dann kein Gesamt, rechnet Haben es aus allen gelesenen Beträgen, damit **Buchen** am fehlenden anhält; ein Hinweis sagt es. Liegt er über 25 %, fehlt der Betrag ebenfalls; ausländische Umsatzsteuer trägst du mit dem Bruttobetrag zu 0 % ein. Von selbst setzt Haben dafür nie 0 %.
 
 Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
