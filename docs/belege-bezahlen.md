@@ -101,7 +101,17 @@ Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit der
 - **Neu entscheiden:** Die Entscheidung gilt nur für genau dieses Paar aus Kontakt- und Rechnungs-IBAN. Ändert sich die IBAN im Kontakt (oder steht ein anderer Kontakt am Beleg), ist neu zu entscheiden.
 - **Kontakt ohne IBAN** (oder kein Kontakt am Beleg): Oben auf der Belegseite steht **IBAN aus der E-Rechnung, noch nicht bestätigt**. Sie gilt erst, wenn du sie nach dem Buchen mit **Übernehmen** für diesen Beleg bestätigst; bis dahin ist der Beleg gesperrt wie bei einer Abweichung. Mit **Auch im Kontakt des Lieferanten eintragen** kommt eine gültige IBAN zusätzlich in den Kontakt; eine vorhandene überschreibt Haben nie.
 
-Jede Entscheidung steht im Änderungsprotokoll. Entscheiden kann nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht den Hinweis. IBANs aus der KI-Auslesung oder dem PDF-Text gleicht Haben nicht ab, nur die der E-Rechnung.
+Jede Entscheidung steht im Änderungsprotokoll. Entscheiden kann nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht den Hinweis.
+
+## Abweichende IBAN auf PDF oder Foto
+
+Liest die [KI-Auslesung](belege.md#ki-auslesung) auf einem Beleg eine andere IBAN, als im Kontakt des Lieferanten steht, zeigt die Belegseite ebenfalls **Bankverbindung prüfen**, vor und nach dem Buchen: beide IBANs und die Fundstelle, also die Textstelle auf dem Beleg.
+
+- **Nur ein Hinweis:** Die KI kann sich verlesen. Vergleiche die IBAN zuerst mit dem Beleg; steht sie wirklich so da, prüfe sie vor dem Bezahlen über einen bekannten Weg beim Lieferanten.
+- **Keine Wirkung auf die Zahlung:** Zu entscheiden gibt es nichts, der Beleg bleibt unter **Überweisungen** auswählbar. SEPA-Datei und GiroCode gehen an die IBAN des Kontakts, und im Bankabgleich zählt die gelesene IBAN nicht.
+- **Kein Hinweis** erscheint ohne Kontakt am gespeicherten Beleg, bei einem Kontakt ohne IBAN und wenn die Prüfziffer der gelesenen IBAN nicht stimmt; dann hat sich die KI verlesen, oder die IBAN ist auf dem Beleg maskiert.
+
+Ohne eingerichtete KI-Auslesung gleicht Haben nur die IBAN der E-Rechnung ab.
 
 ## Skonto
 
