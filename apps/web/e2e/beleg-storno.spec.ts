@@ -310,6 +310,47 @@ test("gleiche Rechnungsnummer desselben Lieferanten: Hinweis mit Link und im Buc
   await (await import("../src/server/modules/belege/index.ts")).deleteDocument("e2e-storno", zweiter);
 });
 
+test("Belegliste: „Mögliche Dublette“ führt vom einen Beleg zum anderen und zurück, am Handy ohne Überlauf (#1599)", async ({ browser }) => {
+  const erster = await receipt(browser, "Doppelwerk Dahl", "DW-1", day(-3), false);
+  const zweiter = await receipt(browser, "Doppelwerk Dahl", "dw - 1", day(-2), false);
+  const einzeln = await receipt(browser, "Doppelwerk Dahl", "DW-2", day(-1), false);
+  const liste = page.getByRole("region", { name: "Belegliste" });
+  /** Zeile eines Belegs samt Merkmal daneben */
+  const zeile = (id: string) => liste.locator(".doc-wrap").filter({ has: page.locator(`a.table-row[href="/belege/${id}"]`) });
+  const merkmal = (id: string) => zeile(id).getByRole("link", { name: /mögliche Dublette/i });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gehe(page, "/belege?status=pruefen");
+  await expect(zeile(einzeln)).toHaveCount(1);
+  await expect(merkmal(einzeln)).toHaveCount(0);
+  // Das Merkmal ist ein eigener Link: ein Link in der Zeile, die selbst einer ist, wäre ungültig
+  await expect(liste.locator("a a")).toHaveCount(0);
+  // Als ein Text am Link: Aus einzelnen Textknoten der ersten Antwort des Servers ließe Chromium das Leerzeichen vor der Nummer weg
+  const deutsch = (tag: string) => tag.split("-").reverse().join(".");
+  await expect(merkmal(erster)).toHaveAttribute("aria-label", `Mögliche Dublette von Doppelwerk Dahl dw - 1 vom ${deutsch(day(-2))}`);
+  await merkmal(erster).click();
+  await expect(page).toHaveURL(new RegExp(`/belege/${zweiter}$`));
+
+  // Zurück vom anderen Beleg, am Handy und mit der Tastatur
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gehe(page, "/belege?status=pruefen");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await merkmal(zweiter).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/belege/${erster}$`));
+
+  // Mit einem dritten nennt das Merkmal die Zahl und führt zum jüngsten (andere Schreibweise, sonst wäre es dieselbe Datei)
+  const dritter = await receipt(browser, "Doppelwerk Dahl", "DW -1", currentDay(), false);
+  await gehe(page, "/belege?status=pruefen");
+  await expect(merkmal(erster)).toContainText("2 mögliche Dubletten");
+  await expect(merkmal(erster)).toHaveAttribute("aria-label", `2 mögliche Dubletten, darunter Doppelwerk Dahl DW -1 vom ${deutsch(currentDay())}`);
+  await expect(merkmal(erster)).toHaveAttribute("href", `/belege/${dritter}`);
+
+  // Aufräumen: Die Listen-Tests darunter zählen die Belege
+  const documents = await import("../src/server/modules/belege/index.ts");
+  for (const id of [erster, zweiter, einzeln, dritter]) await documents.deleteDocument("e2e-storno", id);
+});
+
 test("Belegliste: Status sortiert nach dem angezeigten Status, Storniert und Gebucht stehen je für sich", async ({ browser }) => {
   // Vor dem Abschluss des Jahres weiter unten. Ein stornierter Beleg bleibt im Code „gebucht“; listDocuments liefert bei
   // gleichem Datum den zuletzt hochgeladenen zuerst, hier also Gebucht, Storniert, Gebucht

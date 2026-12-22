@@ -404,14 +404,21 @@ Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es da
 
 Haben rechnet das nicht. Lass es von der Steuerberatung rechnen und trag die Beträge in der [Umsatzsteuererklärung](jahreserklaerung.md#berichtigung-nach--15a) ein, bei größeren Beträgen auch in der [Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) (Kz 64); nicht als **Abziehbare Vorsteuer in %** am Beleg.
 
-Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
+Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn er in der Zukunft liegt. Warst du in Haben schon Kleinunternehmer, lehnt es ihn auch ab, wenn
 
-- er in der Zukunft liegt,
 - er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
-- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
-- du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
+- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung).
 
-Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn möglich, den frühesten Tag.
+Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG. Für jedes Jahr ab 2024, das ganz davor liegt, entfällt damit die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), außer das Finanzamt fordert dazu auf. Schuldest du für dieses Jahr Steuer nach § 13b, aus innergemeinschaftlichem Erwerb oder nach § 25b UStG, musst du sie trotzdem erklären ([§ 19 Abs. 1 Satz 2](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [§ 18 Abs. 4a UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)). Haben übermittelt sie dann nicht; gib sie [über Mein ELSTER](elster-abgabe.md#über-mein-elster) ab.
+
+Ab dem Tag ändert sich durch den Nachtrag nichts. Haben lehnt den Tag ab, wenn
+
+- vor dem Tag (nach einem schon gespeicherten Tag: ab diesem) etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer, eine Buchung mit Steuerschlüssel (außer „keineVSt“), auf einem Umsatz-, Vorsteuer- oder Erlöskonto oder ein gebuchter Beleg mit Vorsteuer über eine Leistung aus dieser Zeit, auch wenn er später gebucht ist,
+- du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist.
+
+Beim ersten Punkt sperren andere Buchungen nicht, etwa ein Beleg ohne Vorsteuer. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren dort nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
+
+Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Trägst du ohne früheren Kleinunternehmer den Tag zum ersten Mal ein, gibt es keinen früheren Wechseltag: Dann sperren auch stornierte Rechnungen und Buchungen. Die Meldung nennt den Grund und, wenn du in Haben schon Kleinunternehmer warst und es einen gibt, den frühesten Tag.
 
 **Seit Januar regelbesteuert, aber noch als Kleinunternehmer gebucht?** Eine gesendete Voranmeldung, die in den Zeitraum hineinreicht, sperrt den Tag auch nach einem Storno. Kläre dann die Berichtigung mit deiner Steuerberatung. Sind die betroffenen Vorgänge noch nicht gemeldet, geh so vor.
 

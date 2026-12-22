@@ -1,6 +1,7 @@
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { AbrufBezug, AbrufErgebnis } from "../../../lib/abrufprotokoll.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { type AbrufBewertung, type AbrufLaufStamm, bereinigeMeldung } from "./bewerten.ts";
 
 export interface AbrufLaufEintrag extends AbrufLaufStamm {
@@ -15,7 +16,6 @@ export interface AbrufLaufEintrag extends AbrufLaufStamm {
 }
 
 const zahl = (n: number | undefined) => Math.max(0, Math.trunc(n ?? 0));
-const text = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Eine Zeile ins Abrufprotokoll (#2874). Ein Fehler beim Schreiben darf den Abruf nicht scheitern lassen: Der Lauf ist
@@ -67,7 +67,7 @@ export async function mitAbrufprotokoll<T>(
       gestartetAm,
       beendetAm: new Date(),
       ergebnis: "fehler",
-      meldung: text(error),
+      meldung: fehlertext(error),
     });
     throw error;
   }
