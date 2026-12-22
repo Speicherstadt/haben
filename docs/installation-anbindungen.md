@@ -274,7 +274,7 @@ Unter **Einstellungen › Bank** stehen an jedem Konto:
 - unter **⋯** **Zugang ändern**: neue PIN, andere Konten; ein abgewähltes behält seine Umsätze;
 - unter **⋯** **Trennen**: löscht PIN und Bankdaten, die Umsätze bleiben.
 
-Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Meldet die Bank ein Konto ohne Saldo und ohne Umsätze im Zeitraum, etwa ein Unterkonto mit 0 €, gilt das als Abruf ohne neue Umsätze.
+Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Manche Banken schicken CAMT immer oder bei einzelnen Abrufen ohne Saldo, etwa Vivid Business. Die Umsätze übernimmt Haben trotzdem; einen Kontostand zeigt das Konto dann erst wieder, wenn die Bank einen nennt. Nennt sie nie einen, trag den [Anfangsbestand](bank-von-hand.md#anfangsbestand) ein.
 
 ??? info "Jahr bei MT940"
 

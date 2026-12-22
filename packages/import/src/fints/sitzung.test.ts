@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { withDedupHashes } from "../dedup.ts";
 import { fintsStatement } from "./map.ts";
 import {
   fintsBankMeldung,
@@ -54,6 +55,7 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
       mt940Unlesbar: false,
       camt: false,
       camtXml: {},
+      camtGeteilt: false,
     });
   });
 
@@ -248,14 +250,128 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
       expect(await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31", { referenz: anfrage.anfrage.referenz })).toEqual({ art: "ok", wert: [] });
     });
 
-    it("wirft weiter, wenn ein Bericht ohne Saldo Umsätze hat", async () => {
-      const { client, konto } = await camtKonto([camtBericht(IBAN, { buchungen: [UMSATZ] })]);
-      await expect(fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31")).rejects.toThrow(nichtLesbar);
-    });
+    describe("Umsätze ohne Saldo (Speicherstadt/haben#2487)", () => {
+      const ZWEITER = { tag: "2026-10-06", betrag: "-49,99", name: "Telekom", iban: "DE89370400440532013000", zweck: "Telefon 10/2026", ref: "R2" };
 
-    it("wirft weiter, wenn nur einer von zwei Berichten leer ist", async () => {
-      const { client, konto } = await camtKonto([camtBericht(IBAN, { tag: "2026-10-30" }), camtBericht(IBAN, { tag: "2026-10-31", buchungen: [UMSATZ] })]);
-      await expect(fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31")).rejects.toThrow(nichtLesbar);
+      /** Abruf der Nachrichten als Kontoauszug, wie ihn der Import bekommt */
+      async function auszug(nachrichten: string[]) {
+        const { client, konto } = await camtKonto(nachrichten);
+        const antwort = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31");
+        if (antwort.art !== "ok") throw new Error("Umsätze erwartet");
+        return fintsStatement({ iban: IBAN, statements: antwort.wert, dateFrom: "2026-10-01", dateTo: "2026-10-31" });
+      }
+
+      it("liest die Umsätze und nennt keinen Saldo", async () => {
+        const { client, konto } = await camtKonto([camtBericht(IBAN, { buchungen: [UMSATZ, ZWEITER] })]);
+        const antwort = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31");
+        if (antwort.art !== "ok") throw new Error("Umsätze erwartet");
+        expect(antwort.wert).toMatchObject([{ format: "CAMT", transactions: [{ amount: 100 }, { amount: -49.99, remoteName: "Telekom" }] }]);
+        expect(antwort.wert[0]).not.toHaveProperty("openingBalance");
+        expect(antwort.wert[0]).not.toHaveProperty("closingBalance");
+        expect(antwort.wert[0]?.availableBalance).toBeUndefined();
+      });
+
+      it("gibt dem Kontoauszug weder Anfangs- noch Endsaldo", async () => {
+        const statement = await auszug([camtBericht(IBAN, { buchungen: [UMSATZ, ZWEITER] })]);
+        expect(statement.transactions.map((t) => [t.bookingDate, t.amount])).toEqual([
+          ["2026-10-05", 10000],
+          ["2026-10-06", -4999],
+        ]);
+        expect(statement).not.toHaveProperty("openingBalance");
+        expect(statement).not.toHaveProperty("closingBalance");
+        expect(statement).not.toHaveProperty("statedBalance");
+        expect(statement.warnings).toEqual([]);
+      });
+
+      it("liest auch nach einer Freigabe und neben einem leeren Bericht", async () => {
+        const { client, konto } = await camtKonto([camtBericht(IBAN, { tag: "2026-10-30" }), camtBericht(IBAN, { tag: "2026-10-31", buchungen: [UMSATZ] })]);
+        bank.zustand.scaBeiUmsaetzen = true;
+        const anfrage = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31");
+        if (anfrage.art !== "tan") throw new Error("TAN erwartet");
+        bank.zustand.freigegeben = true;
+        const antwort = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31", { referenz: anfrage.anfrage.referenz });
+        expect(antwort).toMatchObject({ art: "ok", wert: [{ transactions: [{ amount: 100 }] }] });
+      });
+
+      it("behält Umsätze und Endsaldo eines Berichts neben einem leeren Bericht ohne Saldo", async () => {
+        const statement = await auszug([camtBericht(IBAN, { tag: "2026-10-05" }), camtBericht(IBAN, { saldo: true, tag: "2026-10-05", buchungen: [UMSATZ] })]);
+        expect(statement).toMatchObject({ transactions: [{ amount: 10000 }], openingBalance: 0, closingBalance: 10000 });
+      });
+
+      it("liest auch eine Antwort in mehreren HICAZ und ordnet Salden und vorgemerkte Umsätze dem richtigen Bericht zu", async () => {
+        const umsatz = (tag: string, betrag: string, ref: string) => ({ ...UMSATZ, tag, betrag, ref });
+        bank.zustand.camtGeteilt = true;
+        const statement = await auszug([
+          camtBericht(IBAN, { tag: "2026-10-05", buchungen: [umsatz("2026-10-05", "100,00", "R1")] }),
+          camtBericht(IBAN, { saldo: "500,00", tag: "2026-10-06", buchungen: [umsatz("2026-10-06", "-49,99", "R2")] }),
+          camtBericht(IBAN, { tag: "2026-10-06" }),
+          camtBericht(IBAN, { tag: "2026-10-07", buchungen: [umsatz("2026-10-07", "-7,00", "R3"), umsatz("2026-10-07", "-5,00", "R4")] }).replace(
+            "BOOK",
+            "PDNG",
+          ),
+          camtBericht(IBAN, { saldo: "445,01", tag: "2026-10-08", buchungen: [umsatz("2026-10-08", "1,00", "R5")] }),
+        ]);
+        expect(statement.transactions.map((t) => [t.bookingDate, t.amount, t.bankReference])).toEqual([
+          ["2026-10-05", 10000, "R1"],
+          ["2026-10-06", -4999, "R2"],
+          ["2026-10-07", -500, "R4"],
+          ["2026-10-08", 100, "R5"],
+        ]);
+        // Ende 445,01 + 1,00; Anfang 446,01 − (100,00 − 49,99 − 5,00 + 1,00)
+        expect(statement).toMatchObject({ closingBalance: 44601, openingBalance: 40000 });
+      });
+
+      it("lässt einen vorgemerkten Umsatz aus und behält den gebuchten daneben", async () => {
+        const vorgemerkt = camtBericht(IBAN, { buchungen: [UMSATZ, ZWEITER] }).replace("<Cd>BOOK</Cd>", "<Cd>PDNG</Cd>");
+        expect((await auszug([vorgemerkt])).transactions.map((t) => t.counterpartyName)).toEqual(["Telekom"]);
+      });
+
+      it("erkennt denselben Umsatz mit und ohne Saldo wieder", async () => {
+        const buchungen = [UMSATZ, UMSATZ, ZWEITER];
+        const hashes = async (saldo: boolean) =>
+          withDedupHashes((await auszug([camtBericht(IBAN, { saldo, buchungen })])).transactions).map((t) => t.dedupHash);
+        expect(await hashes(false)).toEqual(await hashes(true));
+      });
+
+      it("nimmt den Saldo eines anderen Berichts, außer ein Bericht ohne Saldo hat Umsätze am selben Tag", async () => {
+        const ohne = camtBericht(IBAN, { tag: "2026-10-05", buchungen: [UMSATZ] });
+        // Der Saldo vom 06.10. enthält auch den Umsatz vom 05.10.
+        const spaeter = await auszug([ohne, camtBericht(IBAN, { saldo: true, tag: "2026-10-06", buchungen: [ZWEITER] })]);
+        expect(spaeter).toMatchObject({ closingBalance: -4999, openingBalance: -10000 });
+        // Ob der Saldo vom 05.10. den Umsatz aus dem Bericht ohne Saldo enthält, sagt die Bank nicht
+        const gleicherTag = await auszug([ohne, camtBericht(IBAN, { saldo: true, tag: "2026-10-05", buchungen: [{ ...ZWEITER, tag: "2026-10-05" }] })]);
+        expect(gleicherTag.transactions).toHaveLength(2);
+        expect(gleicherTag).not.toHaveProperty("closingBalance");
+        expect(gleicherTag).not.toHaveProperty("openingBalance");
+      });
+
+      it.each([
+        ["Amt", /<Amt .*?<\/Amt>/],
+        ["CdtDbtInd", /<CdtDbtInd>.*?<\/CdtDbtInd>/],
+        ["BookgDt", /<BookgDt>.*?<\/BookgDt>/],
+      ])("wirft weiter, wenn einem Umsatz %s fehlt, und nennt nur das Feld", async (feld, muster) => {
+        const { client, konto } = await camtKonto([camtBericht(IBAN, { buchungen: [UMSATZ] }).replace(muster, "")]);
+        const fehler = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31").catch((error: Error) => error.message);
+        expect(fehler).toMatch(nichtLesbar);
+        expect(fehler).toContain(`(lib-fints: CAMT ohne Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar)`);
+        expect(fehler).not.toMatch(/Muster GmbH|RE-2026-0042|100[.,]00/);
+      });
+
+      it("bucht bei UTF-8 keine Ausgabe als Eingang, wenn hinter der Richtung ein ungültiges Byte steht", async () => {
+        const utf8 = camtBericht(IBAN, { buchungen: [ZWEITER] }).replace("ISO-8859-1", "UTF-8");
+        await expect(auszug([utf8.replace("DBIT", "DBIT\u00A0")])).rejects.toThrow("CdtDbtInd fehlt oder ist nicht lesbar");
+      });
+
+      it("liest UTF-8 mit Umlauten und Byte Order Mark", async () => {
+        const text = camtBericht(IBAN, { buchungen: [{ ...ZWEITER, name: "Bäckerei Muster" }] }).replace("ISO-8859-1", "utf-8");
+        const bytes = Buffer.from(`\ufeff${text}`, "utf8").toString("latin1");
+        expect((await auszug([bytes])).transactions).toMatchObject([{ amount: -4999, counterpartyName: "Bäckerei Muster" }]);
+      });
+
+      it("wirft weiter, wenn eine zweite Nachricht keine XML ist", async () => {
+        const { client, konto } = await camtKonto([camtBericht(IBAN, { buchungen: [UMSATZ] }), "<Document><BkToCstmrAcctRpt><Rpt>"]);
+        await expect(fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31")).rejects.toThrow(nichtLesbar);
+      });
     });
 
     describe("überlange XML-Deklaration", () => {

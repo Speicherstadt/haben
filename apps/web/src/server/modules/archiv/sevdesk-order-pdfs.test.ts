@@ -140,6 +140,21 @@ describe.skipIf(!testDatabaseUrl)("sevdesk-Auftrags-PDFs nur für geprüfte Buch
     expect(progress.failed).toMatchObject([{ lexofficeId: `order/${ids[0]}`, message: expect.stringMatching(/^Dokument importiert, PDF fehlt: /) }]);
   });
 
+  it("nennt ohne die Parameter der Abfrage, dass sich der Nachweis nicht speichern ließ", async () => {
+    // Der Nachweis trägt das ganze Dokument aus sevDesk, auch Anschrift und Kopftext des Kunden
+    header = "Geheimer Kopftext";
+    await sql.unsafe(`create function nachweis_ablehnen() returns trigger language plpgsql as $$ begin raise lock_not_available; end $$;
+      create trigger nachweis_ablehnen before insert on legacy_order_pdf_attempts for each row execute function nachweis_ablehnen()`);
+    try {
+      await sevdesk.startSevdeskImport("test-user", { wait: true });
+    } finally {
+      await sql.unsafe("drop function nachweis_ablehnen() cascade");
+    }
+    const [lauf] = await sql`select progress->>'failed' as failed from lexoffice_imports order by started_at desc limit 1`;
+    expect(lauf!.failed).toContain('Failed query: insert into \\"legacy_order_pdf_attempts\\"');
+    expect(lauf!.failed).not.toMatch(/Geheimer|params:/);
+  });
+
   it("ordnet einen seit Archivierung veränderten Quellstand keinem alten Dokument zu", async () => {
     version = "3.0";
     await sevdesk.startSevdeskImport("test-user", { wait: true });

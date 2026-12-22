@@ -1,5 +1,5 @@
 {
-  "id": "de25c1d8-ba39-4985-91e7-7399d07551dc",
+  "id": "7e0877e5-cd0f-4f9f-8296-2840f0eacf9b",
   "prevId": "59afea0d-12f0-4524-b38e-c85d895260d4",
   "version": "7",
   "dialect": "postgresql",
@@ -596,109 +596,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.allocation_notes": {
-      "name": "allocation_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "allocation_notes_seq_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "allocation_id": {
-          "name": "allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "allocation_notes_allocation": {
-          "name": "allocation_notes_allocation",
-          "columns": [
-            {
-              "expression": "allocation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "allocation_notes_allocation_id_allocations_id_fk": {
-          "name": "allocation_notes_allocation_id_allocations_id_fk",
-          "tableFrom": "allocation_notes",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "allocation_notes_laenge": {
-          "name": "allocation_notes_laenge",
-          "value": "char_length(\"allocation_notes\".\"note\") <= 200"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.allocations": {
@@ -5604,6 +5501,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "datev_sammelkreditor": {
+          "name": "datev_sammelkreditor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "journal_ab": {
           "name": "journal_ab",
           "type": "integer",
@@ -5833,6 +5736,10 @@
         "company_mindestbestand": {
           "name": "company_mindestbestand",
           "value": "\"company\".\"mindestbestand\" >= 0"
+        },
+        "company_datev_sammelkreditor": {
+          "name": "company_datev_sammelkreditor",
+          "value": "\"company\".\"datev_sammelkreditor\" between 70000 and 99999"
         },
         "company_regelbesteuerung_ab": {
           "name": "company_regelbesteuerung_ab",

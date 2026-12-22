@@ -69,15 +69,39 @@ export function personenkontenBetroffen(alt: number | null, neu: number | null, 
 }
 
 /**
+ * Jahre mit Buchungen bis heute, deren Stapel eine Änderung des Sammelkreditors für Belege ohne Lieferant (#1439) von `alt`
+ * auf `neu` anders aussehen ließe, bei Personenkonten ab `ab`. Das erste Eintragen trifft nur die Jahre in `stornoJahre`:
+ * Ohne Sammelkreditor lehnte der Export einen Stapel mit einem Beleg ohne Lieferanten ab, außer Buchung und Storno
+ * (Storno-Paar, #452); sie standen auf dem Sammelkonto und gehen danach auf den Sammelkreditor. Ändern und Leeren
+ * treffen jedes gebuchte Jahr mit Personenkonten. Der Aufrufer fragt wie beim Schalter nach einer Bestätigung; soll die
+ * Nummer ab dem ersten Export fest sein, lehnt er stattdessen ab, sobald diese Liste nicht leer ist.
+ */
+export function sammelkreditorBetroffen(
+  alt: number | null,
+  neu: number | null,
+  ab: number | null,
+  gebuchteJahre: readonly number[],
+  heute: number,
+  /** Wirtschaftsjahre mit Buchung oder Storno eines stornierten Belegs ohne Lieferanten */
+  stornoJahre: readonly number[],
+): number[] {
+  if (alt === neu) return [];
+  return [...new Set(alt === null ? stornoJahre : gebuchteJahre)].filter((year) => year <= heute && personenkontenIm(ab, year)).sort((a, b) => a - b);
+}
+
+/**
  * Nummer für einen Kontakt ohne Personenkonto: nach der höchsten je vergebenen Nummer der Rolle, am Ende des Bereichs
  * die erste nie vergebene; null = Bereich voll. `vergeben` enthält alle Nummern, die je an einem Kontakt standen, exportiert
  * wurden, für einen gelöschten Kontakt aus einem Umzug freigehalten sind oder im Journal stehen, damit keine wiederverwendet
- * wird.
+ * wird. `uebersprungen` sind freigehaltene Nummern, die nie an einem Kontakt standen, etwa der Sammelkreditor des
+ * DATEV-Exports (#1439): Sie bekommt kein Kontakt, die Folge der Kontakte zählt aber nicht nach ihnen weiter.
  */
-export function naechstesPersonenkonto(rolle: PersonenkontoRolle, vergeben: Iterable<number>): number | null {
+export function naechstesPersonenkonto(rolle: PersonenkontoRolle, vergeben: Iterable<number>, uebersprungen: Iterable<number> = []): number | null {
   const { von, bis } = PERSONENKONTO_BEREICH[rolle];
   const belegt = new Set([...vergeben].filter((nr) => nr >= von && nr <= bis));
+  const aus = new Set(uebersprungen);
   const hoechste = Math.max(von - 1, ...belegt);
-  if (hoechste < bis) return hoechste + 1;
-  return Array.from({ length: bis - von + 1 }, (_, i) => von + i).find((nr) => !belegt.has(nr)) ?? null;
+  const danach = Array.from({ length: bis - hoechste }, (_, i) => hoechste + 1 + i).find((nr) => !aus.has(nr));
+  if (danach !== undefined) return danach;
+  return Array.from({ length: bis - von + 1 }, (_, i) => von + i).find((nr) => !belegt.has(nr) && !aus.has(nr)) ?? null;
 }

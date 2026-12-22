@@ -1,10 +1,9 @@
-import type { Cents } from "@haben/core";
-import type { Balance, Statement, Transaction } from "lib-fints";
+import { type Cents, kalenderjahr } from "@haben/core";
+import type { Balance, Transaction } from "lib-fints";
 import type { FintsAuszug } from "./sitzung.ts";
 import { applyStatedBalance } from "../common.ts";
 import { normalizeIban, normalizeText, parseDotAmount } from "../text.ts";
 import type { ParsedStatement, ParsedTransaction } from "../types.ts";
-import { kalenderjahr } from "@haben/core";
 
 /**
  * Betrag aus lib-fints in Cent. Die Bibliothek liest den Dezimaltext aus MT940 (`1234,56`) und CAMT (`1234.56`) mit
@@ -113,18 +112,23 @@ export function mapFintsTransaction(
   };
 }
 
+/** Tage mit Umsätzen aus CAMT ohne Saldo: Ob ein Saldo dieses Tages aus einem anderen Bericht sie enthält, sagt die Bank nicht */
+const tageOhneSaldo = (statements: FintsAuszug[]) =>
+  new Set(statements.filter((s) => s.format === "CAMT" && !s.closingBalance).flatMap((s) => s.transactions.map((t) => fintsDay(t.entryDate))));
+
 /**
  * Gebuchter Kontostand aus den Auszügen: der Endsaldo mit dem spätesten Stichtag, der zum Abruf passt (fits); passt
  * keiner, der späteste, damit applyStatedBalance den unpassenden Stichtag meldet. Den verfügbaren Saldo (:64:) mit
  * Kreditlinie übernimmt Haben nie.
  */
-export function fintsClosingBalance(statements: Statement[], fits: (date: string) => boolean): { amount: Cents; date: string } | null {
+export function fintsClosingBalance(statements: FintsAuszug[], fits: (date: string) => boolean): { amount: Cents; date: string } | null {
+  const unsicher = tageOhneSaldo(statements);
   const ranked = statements
     .flatMap((s) => (s.closingBalance ? [s.closingBalance] : []))
     .flatMap((b: Balance) => {
       const date = fintsDay(b.date);
       const amount = fintsCents(b.value);
-      return date && amount !== null && (!b.currency || b.currency === "EUR") ? [{ amount, date }] : [];
+      return date && amount !== null && (!b.currency || b.currency === "EUR") && !unsicher.has(date) ? [{ amount, date }] : [];
     })
     .sort((a, b) => b.date.localeCompare(a.date));
   return ranked.find((b) => fits(b.date)) ?? ranked[0] ?? null;
