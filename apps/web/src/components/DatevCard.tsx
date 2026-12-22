@@ -43,7 +43,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
   const betroffen = [
     ...new Set([
       ...personenkontenBetroffen(savedAb, ab, numbers.gebuchteJahre, thisYear),
-      ...sammelkreditorBetroffen(savedSammelkreditor, neuerSammelkreditor, savedAb, numbers.gebuchteJahre, thisYear),
+      ...sammelkreditorBetroffen(savedSammelkreditor, neuerSammelkreditor, savedAb, numbers.gebuchteJahre, thisYear, numbers.stornoJahre),
     ]),
   ].sort((a, b) => a - b);
   const pruefung = useSubmitCheck(

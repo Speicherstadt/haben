@@ -18,8 +18,12 @@ import type { DatevExportEntry } from "./datev-export.ts";
  * Sammelkreditor (#1439): Ist in den Einstellungen einer eingetragen, gehen ein Beleg ohne Lieferanten aus den Kontakten
  * und seine Zahlungen auf ihn statt in die Ablehnung, etwa Parkschein oder Tankquittung. Nur Belege: Eine Rechnung ohne
  * Kunden, ein Lieferant ohne Kreditor und eine Buchung auf dem Sammelkonto ohne Vorgang lehnt der Export weiter ab.
- * Storno-Paare und Eröffnung bleiben auch dann auf dem Sammelkonto: Ein Original, das vor der Einstellung in einem Stapel
- * auf dem Sammelkonto stand, gleicht sein Storno dort aus. Kein Kontakt trägt den Sammelkreditor, er steht deshalb nicht
+ * Auch Buchung und Storno eines solchen Belegs gehen auf ihn, wie beim Kreditor eines Lieferanten: Die Ausnahme oben gilt
+ * nur ohne Personenkonto. Sonst stünde das Original unstorniert im Stapel seines Zeitraums auf dem Sammelkreditor, sein
+ * späterer Storno auf dem Sammelkonto, und ein erneuter Export desselben Zeitraums brächte nach dem Storno andere Konten.
+ * Ein Storno-Paar aus der Zeit davor stand auf dem Sammelkonto; deshalb fragt das erste Eintragen für Jahre mit solchen
+ * Paaren nach einer Bestätigung (sammelkreditorBetroffen in @haben/core). Die Eröffnung bleibt auf dem Sammelkonto.
+ * Kein Kontakt trägt den Sammelkreditor, er steht deshalb nicht
  * in `verwendet` und wird nicht festgeschrieben. Bereich der Kreditoren: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für
  * 2026, jeweils S. 36 (PERSONENKONTO_BEREICH).
  */
@@ -48,8 +52,22 @@ const QUELLE: Record<PersonenkontoRolle, string> = { debitor: "Rechnung", kredit
 type Personenkonto = { rolle: PersonenkontoRolle; nummer: number; sammelkreditor?: true };
 
 /**
+ * Ginge die Buchung mit eingetragenem Sammelkreditor auf ihn (#1439): Sie gehört zu einem Beleg ohne Lieferanten aus den
+ * Kontakten und berührt nur das Sammelkonto der Verbindlichkeiten. Dieselbe Bedingung wie in `personenkonto`; der Export
+ * fragt damit beim ersten Eintragen nach Jahren, in denen ein Storno-Paar so auf dem Sammelkonto stand.
+ */
+export function aufSammelkreditor(lines: DatevExportEntry["lines"], bezug: PersonenkontoBezug | null, sammelkonten: Sammelkonten): boolean {
+  return (
+    bezug?.rolle === "kreditor" &&
+    bezug.kontakt === null &&
+    lines.some((l) => l.account === sammelkonten.verbindlichkeiten) &&
+    !lines.some((l) => l.account === sammelkonten.forderungen)
+  );
+}
+
+/**
  * Personenkonto einer Buchung oder die Meldung, warum es fehlt; null = die Buchung berührt kein Sammelkonto. Ohne
- * `sammelkreditor` (null, auch für jede Buchung eines Storno-Paars) bleibt es bei der Meldung für Belege ohne Lieferanten.
+ * `sammelkreditor` (null) bleibt es bei der Meldung für Belege ohne Lieferanten.
  */
 function personenkonto(
   entry: DatevExportEntry,
@@ -69,7 +87,7 @@ function personenkonto(
     return `${bezug?.vorgang ?? `Buchung vom ${datumDeutsch(entry.date)} „${entry.description}“`}: Konto ${konto} ohne ${QUELLE[rolle]}`;
   }
   const rolle = bezug!.rolle;
-  if (!bezug!.kontakt && rolle === "kreditor" && sammelkreditor !== null) return { rolle, nummer: sammelkreditor, sammelkreditor: true };
+  if (sammelkreditor !== null && aufSammelkreditor(entry.lines, bezug, sammelkonten)) return { rolle, nummer: sammelkreditor, sammelkreditor: true };
   if (!bezug!.kontakt) return `${bezug!.vorgang}: ${OHNE_KONTAKT[rolle]}`;
   if (bezug!.kontakt.nummer === null) return `${bezug!.vorgang}: „${bezug!.kontakt.name}“ hat keinen ${PERSONENKONTO_LABEL[rolle]}`;
   return { rolle, nummer: bezug!.kontakt.nummer };
@@ -107,7 +125,7 @@ export function personenkontenEinsetzen<T extends DatevExportEntry & Gegenbuchun
   const result = entries.map((entry) => {
     if (entry.eroeffnung) return entry;
     const paar = entry.id !== undefined && paare.has(entry.id);
-    const konto = personenkonto(entry, entry.bezug, sammelkonten, paar ? null : sammelkreditor);
+    const konto = personenkonto(entry, entry.bezug, sammelkonten, sammelkreditor);
     if (konto === null) return entry;
     if (typeof konto === "string") {
       if (!paar && !probleme.includes(konto)) probleme.push(konto);

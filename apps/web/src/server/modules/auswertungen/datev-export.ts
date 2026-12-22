@@ -11,8 +11,8 @@ import {
   wirtschaftsjahrZu,
   type Kontenrahmen,
 } from "@haben/core";
-import { buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
-import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { aufSammelkreditor, buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
+import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ledgerRange } from "../buchhaltung/index.ts";
 import {
@@ -63,6 +63,8 @@ export async function datevNumbers(now = new Date()) {
     personenkontenAb: company.datevPersonenkontenAb,
     sammelkreditor: company.datevSammelkreditor,
     gebuchteJahre: await gebuchteJahre(),
+    /** Jahre mit Storno-Paaren ohne Lieferanten; für die Bestätigung beim ersten Eintragen des Sammelkreditors */
+    stornoJahre: await stornoOhneLieferantJahre(),
   };
 }
 
@@ -70,6 +72,41 @@ export async function datevNumbers(now = new Date()) {
 export async function gebuchteJahre(): Promise<number[]> {
   const rows = await db.selectDistinct({ year: sql<number>`haben_wirtschaftsjahr(${schema.journalEntries.date})` }).from(schema.journalEntries);
   return rows.map((r) => r.year).sort((a, b) => a - b);
+}
+
+/**
+ * Wirtschaftsjahre mit Buchung oder Storno eines stornierten Belegs ohne Lieferanten aus den Kontakten, auch mit einer
+ * aufgehobenen Zahlung dazu (Storno-Paar). Ohne Sammelkreditor stehen sie auf dem Sammelkonto (#452), mit ihm auf ihm
+ * (#1439); das erste Eintragen ändert also deren Stapel. Dieselbe Bedingung wie im Export (aufSammelkreditor).
+ */
+export async function stornoOhneLieferantJahre(): Promise<number[]> {
+  const j = schema.journalEntries;
+  const entries = await db
+    .select({ id: j.id, sourceType: j.sourceType, sourceId: j.sourceId, kontenrahmen: j.kontenrahmen, year: sql<number>`haben_wirtschaftsjahr(${j.date})` })
+    .from(j)
+    .where(and(ne(j.sourceType, "eroeffnung"), sql`(${j.reversesId} is not null or exists (select 1 from journal_entries r where r.reverses_id = ${j.id}))`));
+  if (entries.length === 0) return [];
+  const lines = await db
+    .select()
+    .from(schema.journalLines)
+    .where(
+      inArray(
+        schema.journalLines.entryId,
+        entries.map((e) => e.id),
+      ),
+    );
+  const vorgaenge = await datevVorgaenge(entries);
+  const jahre = new Set<number>();
+  for (const e of entries) {
+    const vorgang = vorgaenge.get(e.sourceId);
+    if (!vorgang || vorgang.inEroeffnung) continue;
+    const zeilen = exportZeilen(
+      e.kontenrahmen,
+      lines.filter((l) => l.entryId === e.id),
+    );
+    if (aufSammelkreditor(zeilen, vorgang.bezug, ACCOUNTS[e.kontenrahmen])) jahre.add(Number(e.year));
+  }
+  return [...jahre].sort((a, b) => a - b);
 }
 
 const jahreText = (years: number[]) =>
@@ -102,7 +139,8 @@ export async function saveDatevNumbers(actor: string, input: z.input<typeof date
 
 /**
  * Gebuchte Jahre bis heute, deren Stapel die Änderung anders aussehen ließe: beim Schalter „DATEV-Personenkonten“ und beim
- * Sammelkreditor (#1439), dort nach dem bisherigen Schalter, mit dem ein abgegebener Stapel entstand
+ * Sammelkreditor (#1439), dort nach dem bisherigen Schalter, mit dem ein abgegebener Stapel entstand; beim ersten Eintragen
+ * nur Jahre mit Storno-Paaren ohne Lieferanten
  */
 async function betroffeneJahre(
   company: { datevPersonenkontenAb: number | null; datevSammelkreditor: number | null } & Parameters<typeof wirtschaftsjahrEinstellung>[0],
@@ -116,7 +154,16 @@ async function betroffeneJahre(
   return [
     ...new Set([
       ...(neu.personenkontenAb === undefined ? [] : personenkontenBetroffen(ab, neu.personenkontenAb, gebucht, heute)),
-      ...(neu.sammelkreditor === undefined ? [] : sammelkreditorBetroffen(company.datevSammelkreditor, neu.sammelkreditor, ab, gebucht, heute)),
+      ...(neu.sammelkreditor === undefined
+        ? []
+        : sammelkreditorBetroffen(
+            company.datevSammelkreditor,
+            neu.sammelkreditor,
+            ab,
+            gebucht,
+            heute,
+            company.datevSammelkreditor === null && neu.sammelkreditor !== null ? await stornoOhneLieferantJahre() : [],
+          )),
     ]),
   ].sort((a, b) => a - b);
 }
