@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -303,6 +304,21 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     expect(zeilen.get(sieben[0]!)).toMatchObject({ id: sieben[1], anzahl: 6 });
     for (const id of sieben.slice(1)) expect(zeilen.get(id)).toMatchObject({ id: sieben[0], anzahl: 6 });
     expect(await ids(await pruefling(sieben[0]!))).toEqual(sieben.slice(1, 6));
+  }, 30_000);
+
+  /** E-Rechnung RE-2026/0815 über den echten Weg des Imports, mit eigenem Lieferanten und eigener USt-IdNr. */
+  async function eRechnung(lieferant: string, ustId: string) {
+    const vorlage = readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
+    const xml = vorlage.replace("DE987654328", ustId).replace("Netzwerk Hosting GmbH", lieferant);
+    const { id } = await documents.uploadDocument(actor, { bytes: new TextEncoder().encode(xml), filename: `rechnung-${++fileSeq}.xml` });
+    return pruefling(id);
+  }
+
+  it("Belegliste: E-Rechnung mit USt-IdNr. in Gruppen und derselbe Beleg ohne Leerzeichen nennen einander (#1599)", async () => {
+    const ausPortal = await eRechnung("Netzwerk Hosting GmbH", "DE 987 654 328");
+    const perMail = await beleg({ lieferant: "Netzwerk Hosting", ustId: "DE987654328", nummer: "RE-2026/0815" });
+    const zeilen = await inDerListe();
+    expect({ ausPortal: zeilen.get(ausPortal.id)?.id, perMail: zeilen.get(perMail.id)?.id }).toEqual({ ausPortal: perMail.id, perMail: ausPortal.id });
   }, 30_000);
 
   it("Belegliste: eine Abfrage für die ganze Seite, gleich viele bei mehr Belegen mit Treffer (#1599)", async () => {
