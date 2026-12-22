@@ -51,7 +51,7 @@ async function openEntries(q: typeof db | Tx, input: z.infer<typeof billingSchem
         sql`not ${onActiveInvoice}`,
       ),
     )
-    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.createdAt));
+    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.startMinute), asc(schema.serviceEntries.createdAt));
   // Gesperrt, damit zwei gleichzeitige Abrechnungen dieselben Einträge nicht beide nehmen: die zweite sieht sie danach als abgerechnet
   const entries = await (lock ? query.for("update") : query);
   // Nichts abrechnen, wenn ein gewählter Eintrag fehlt: anderer Kunde, schon abgerechnet, nicht abrechenbar oder gelöscht

@@ -545,7 +545,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   const aendern = page.getByRole("form", { name: "Eintrag ändern" });
   await aendern.getByLabel("Dauer", { exact: true }).fill("abc");
   await aendern.getByRole("button", { name: "Speichern" }).click();
-  await expect(aendern.getByRole("alert")).toContainText("Die Dauer ist nicht lesbar");
+  await expect(aendern.getByLabel("Dauer", { exact: true })).toHaveAccessibleDescription(/Die Dauer ist nicht lesbar/);
   await aendern.getByLabel("Dauer", { exact: true }).fill("2");
   await aendern.getByLabel(/Abrechenbare Dauer/).fill("");
   await aendern.getByRole("button", { name: "Speichern" }).click();
@@ -622,7 +622,9 @@ test("Leistungen mit Von und Bis: anlegen, Meldung über Mitternacht, ändern, z
   await neu.getByLabel("Von", { exact: true }).fill("22:00");
   await neu.getByLabel("Bis", { exact: true }).fill("1:00");
   await neu.getByRole("button", { name: "Anlegen" }).click();
-  await expect(neu.getByRole("alert")).toContainText("zwei Einträge");
+  const bisFeld = neu.getByLabel("Bis", { exact: true });
+  await expect(bisFeld).toHaveAccessibleDescription(/zwei Einträge/);
+  await expect(bisFeld).toBeFocused();
   await neu.getByLabel("Von", { exact: true }).fill("9:00");
   await neu.getByLabel("Bis", { exact: true }).fill("10:30");
   await expect(neu).toContainText("Dauer: 1:30 Std.");
@@ -641,9 +643,12 @@ test("Leistungen mit Von und Bis: anlegen, Meldung über Mitternacht, ändern, z
   await aendern.getByLabel("Bis", { exact: true }).fill("11:00");
   await aendern.getByRole("button", { name: "Speichern" }).click();
   await expect(liste).toContainText("9:00–11:00");
+  await expect(liste.getByRole("button", { name: /9:00–11:00 bearbeiten/ })).toBeVisible();
 
   await liste.getByRole("button", { name: /bearbeiten/ }).click();
   await aendern.getByRole("radio", { name: "Nur Dauer" }).check();
+  // Die Dauer folgt Von und Bis, nicht dem zuletzt gespeicherten Stand
+  await expect(aendern.getByLabel("Dauer", { exact: true })).toHaveValue("2:00");
   await aendern.getByRole("button", { name: "Speichern" }).click();
   await expect(liste).toContainText("2:00 Std.");
   await expect(liste).not.toContainText("9:00–11:00");

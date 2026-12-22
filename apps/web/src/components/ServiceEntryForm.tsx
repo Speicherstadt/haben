@@ -8,8 +8,8 @@ import { readServiceEntry, serviceEntrySource } from "../lib/zeiteintrag.ts";
 import { saveServiceEntry, type getServiceEntries } from "../server/functions/leistungen.ts";
 import { Field } from "./Field.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
-import { ServiceEntryTime } from "./ServiceEntryTime.tsx";
-import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { ServiceEntryTime, useServiceEntryTime } from "./ServiceEntryTime.tsx";
+import { useSubmitCheck } from "../lib/use-submit-check.ts";
 
 type Data = Awaited<ReturnType<typeof getServiceEntries>>;
 export type ServiceEntryRow = Data["entries"][number];
@@ -22,6 +22,28 @@ function rateHint(customer: Data["customers"][number] | undefined) {
     : `Ohne Angabe gilt der Stundensatz des Kunden: ${formatDecimal(customer.hourlyRateCents)} €.`;
 }
 
+/** Speichern samt Meldung; busy sperrt den Knopf, solange der Server rechnet */
+function useSpeichern(entry: ServiceEntryRow | null, onDone: (notice: Notice) => void) {
+  const router = useRouter();
+  const save = useServerFn(saveServiceEntry);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function speichern(data: Parameters<typeof save>[0]["data"]["entry"]) {
+    setBusy(true);
+    setError(null);
+    try {
+      await save({ data: { id: entry?.id, entry: data } });
+      await router.invalidate();
+      onDone({ tone: "ok", text: entry ? "Eintrag gespeichert." : "Eintrag angelegt." });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, setError, speichern };
+}
+
 /** Die Felder des Eintrags; Kunde ist gesteuert, weil der Hinweis zum Stundensatz von ihm abhängt */
 function ServiceEntryFields({
   entry,
@@ -29,12 +51,16 @@ function ServiceEntryFields({
   offered,
   contactId,
   onContactChange,
+  time,
+  timeError,
 }: {
   entry: ServiceEntryRow | null;
   today: string;
   offered: Data["customers"];
   contactId: string;
   onContactChange: (contactId: string) => void;
+  time: ReturnType<typeof useServiceEntryTime>;
+  timeError: (field: "start" | "end" | "duration") => string | undefined;
 }) {
   return (
     <div className="form-row cols-2">
@@ -53,7 +79,7 @@ function ServiceEntryFields({
         )}
       </Field>
       <Field label="Arbeitstag">{(control) => <DatumFeld {...control} name="workedOn" defaultValue={entry?.workedOn ?? today} required />}</Field>
-      <ServiceEntryTime entry={entry} />
+      <ServiceEntryTime time={time} error={timeError} />
       <Field label="Stundensatz (€, optional)" hint={entry ? "Leer: bleibt, wie er ist." : rateHint(offered.find((c) => c.id === contactId))} announceHint>
         {(control) => (
           <input
@@ -94,40 +120,41 @@ export function ServiceEntryForm({
   defaultContactId?: string;
   onDone: (notice: Notice) => void;
 }) {
-  const router = useRouter();
-  const save = useServerFn(saveServiceEntry);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   // Archivierte und reine Lieferanten nur am eigenen Eintrag; eine Vorgabe aus ?kunde= nur, wenn sie angeboten wird
   const offered = customers.filter((c) => !c.inactive || c.id === entry?.contactId);
   const [contactId, setContactId] = useState(entry?.contactId ?? offered.find((c) => c.id === defaultContactId)?.id ?? "");
 
+  const time = useServiceEntryTime(entry);
+  // feldregeln: Pflichtfelder wie in den übrigen Formularen, dazu die Meldungen an den Zeitfeldern
+  const check = useSubmitCheck(time.errors, { feldregeln: true });
+
+  const { busy, error, setError, speichern } = useSpeichern(entry, onDone);
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!check.check()) return;
     const read = readServiceEntry(new FormData(event.currentTarget));
     if ("error" in read) return setError(read.error);
-    setBusy(true);
-    setError(null);
-    try {
-      await save({ data: { id: entry?.id, entry: { contactId, ...read.entry } } });
-      await router.invalidate();
-      onDone({ tone: "ok", text: entry ? "Eintrag gespeichert." : "Eintrag angelegt." });
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    await speichern({ contactId, ...read.entry });
   }
 
   return (
-    <form noValidate className="card stack" aria-label={entry ? "Eintrag ändern" : "Neuer Eintrag"} onSubmit={nachPruefung(onSubmit)}>
+    <form ref={check.form} noValidate className="card stack" aria-label={entry ? "Eintrag ändern" : "Neuer Eintrag"} onSubmit={onSubmit}>
       <h2 style={{ margin: 0 }}>{entry ? "Eintrag ändern" : "Neuer Eintrag"}</h2>
       {entry?.source && (
         <p className="muted small" style={{ margin: 0 }}>
           Übernommen aus {serviceEntrySource(entry.source)}.
         </p>
       )}
-      <ServiceEntryFields entry={entry} today={today} offered={offered} contactId={contactId} onContactChange={setContactId} />
+      <ServiceEntryFields
+        entry={entry}
+        today={today}
+        offered={offered}
+        contactId={contactId}
+        onContactChange={setContactId}
+        time={time}
+        timeError={check.error}
+      />
       <label className="checkbox">
         <input type="checkbox" name="nonBillable" defaultChecked={entry?.nonBillable ?? false} />
         Nicht abrechenbar (erfasst, kommt aber nie in einen Rechnungsentwurf)

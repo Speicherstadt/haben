@@ -28,7 +28,7 @@ Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die
 | Stundensatz | Optional. Ohne Angabe nimmt Haben den Satz des Kunden, siehe unten. |
 | Tätigkeit | Optional. Steht später im [Stundennachweis](#stundennachweis) zur Rechnung. |
 
-Die Liste zeigt die neuesten Arbeitstage zuerst, bei Einträgen mit Von und Bis unter dem Tag die Uhrzeit.
+Die Liste zeigt die neuesten Arbeitstage zuerst, innerhalb eines Tages die späteste Uhrzeit, bei Einträgen mit Von und Bis unter dem Tag die Uhrzeit.
 
 - **Filter:** Kunde, Zeitraum, Projekt, Tätigkeit und **Stand** (offen, abgerechnet, nicht abrechenbar). Die Kundenauswahl zeigt Kunden mit Einträgen. Die Adresse behält die gewählten Filter.
 - **Summen:** Unter der Liste stehen Anzahl, Stunden und Summe der Einträge im Filter; ein Eintrag ohne Stundensatz zählt in der Summe nicht mit.
@@ -75,7 +75,7 @@ Alle Kunden sind angehakt. **Entwürfe anlegen** macht je angehaktem Kunden eine
 
 ### Stundennachweis
 
-Beim Festschreiben hängt Haben den Stundennachweis als PDF an die Rechnung (`Stundennachweis-<Rechnungsnummer>.pdf`, auf Englisch `Timesheet-…`): je Eintrag Datum, bei Von/Bis die Uhrzeit daneben (`9:00–10:30`), Projekt, Tätigkeit und abrechenbare Dauer, darunter die Summe in Stunden und Minuten und als Menge wie in der Position; bei verschiedenen Stundensätzen auch Satz und Summe je Satz. Kopf mit Rechnungsnummer, Kunde und Leistungszeitraum, in der Sprache der Rechnung. Logo, Schrift, Farbe und Fußzeile kommen aus der [Beleggestaltung](beleggestaltung.md), Briefpapier und Layout der Rechnung nicht. Er steht danach unter **Anhänge**, gesperrt wie die Rechnung, und beim Versand wählst du wie bei jedem [Anhang](rechnungen.md#zusätzliche-anhänge), ob er mitgeht.
+Beim Festschreiben hängt Haben den Stundennachweis als PDF an die Rechnung (`Stundennachweis-<Rechnungsnummer>.pdf`, auf Englisch `Timesheet-…`): je Eintrag Datum, bei Von/Bis die Uhrzeit daneben (`9:00–10:30`), Projekt, Tätigkeit und abrechenbare Dauer (berechnest du weniger als erfasst, ist sie kürzer als die Uhrzeit daneben), darunter die Summe in Stunden und Minuten und als Menge wie in der Position; bei verschiedenen Stundensätzen auch Satz und Summe je Satz. Kopf mit Rechnungsnummer, Kunde und Leistungszeitraum, in der Sprache der Rechnung. Logo, Schrift, Farbe und Fußzeile kommen aus der [Beleggestaltung](beleggestaltung.md), Briefpapier und Layout der Rechnung nicht. Er steht danach unter **Anhänge**, gesperrt wie die Rechnung, und beim Versand wählst du wie bei jedem [Anhang](rechnungen.md#zusätzliche-anhänge), ob er mitgeht.
 
 Vorher öffnet **Stundennachweis ansehen** unter **Enthaltene Leistungen** im Entwurf denselben Nachweis aus den Einträgen und dem gespeicherten Stand des Entwurfs in einem eigenen Tab. Statt der Nummer steht im Kopf „Entwurf vom …“ mit dem Rechnungsdatum, über jeder Seite **ENTWURF** wie beim [Entwurf als PDF](rechnungen.md#entwurf-als-pdf); gespeichert wird dabei nichts.
 

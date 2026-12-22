@@ -539,7 +539,7 @@ Haben ruft Kimai nicht selbst ab; die Brücke ist ein eigenes Skript, das regelm
 | Kunde der Zeitbuchung | `contactId`: der Kontakt in Haben, den das Skript über `GET /kontakte?q=<Name oder Kundennummer>` findet |
 | Datum von `begin` | `workedOn` |
 | Uhrzeit von `begin` und `end` | `startTime` und `endTime`, wenn beide am selben Tag liegen und `end` mindestens eine Minute später |
-| `duration` (Sekunden), auf ganze Minuten gerundet, mindestens 1 | ohne `startTime`: `minutes`. Mit `startTime` nur, wenn er von `end` − `begin` abweicht (Pause, Rundung), dann als `billableMinutes`; das ersetzt eine in Haben geänderte abrechenbare Dauer |
+| `duration` (Sekunden), auf ganze Minuten gerundet, mindestens 1 | ohne `startTime`: `minutes`. Mit `startTime` nur, wenn er von `end` − `begin` abweicht (Pause, Rundung), dann als `billableMinutes`; das ersetzt eine in Haben geänderte abrechenbare Dauer. Fällt die Abweichung später weg, schickt das Skript einmal `billableMinutes: null`, sonst bleibt die alte Dauer am Eintrag |
 | `description` | `description` |
 | Projekt (mit `full=1` der Name) | `project` |
 | `billable` ist `false` | `nonBillable`: `true` |

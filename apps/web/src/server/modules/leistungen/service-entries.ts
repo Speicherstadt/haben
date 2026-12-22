@@ -182,7 +182,7 @@ export async function listServiceEntries(filter: ServiceEntryFilter = {}): Promi
         filter.description ? ilike(schema.serviceEntries.description, containing(filter.description)) : undefined,
       ),
     )
-    .orderBy(desc(schema.serviceEntries.workedOn), desc(schema.serviceEntries.createdAt));
+    .orderBy(desc(schema.serviceEntries.workedOn), sql`${schema.serviceEntries.startMinute} desc nulls last`, desc(schema.serviceEntries.createdAt));
 }
 
 /** Für die Kontaktseite (#1557): Zahl aller Einträge des Kunden und die offene, abrechenbare Zeit (wie billableMinutes in @haben/core) */

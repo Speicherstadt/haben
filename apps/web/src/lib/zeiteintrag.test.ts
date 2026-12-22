@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readServiceEntry, serviceEntryNote, serviceEntrySource } from "./zeiteintrag.ts";
+import { readServiceEntry, serviceEntryDay, timeErrors, serviceEntryNote, serviceEntrySource } from "./zeiteintrag.ts";
 
 describe("Hinweiszeile eines Zeiteintrags in der Liste", () => {
   it("fasst Projekt und „nicht abrechenbar“ in einer Zeile zusammen, ohne Quelle", () => {
@@ -65,5 +65,32 @@ describe("Eingaben des Formulars (#417, #2572)", () => {
     [{ start: "9:00", end: "9:00" }, /zwei Einträge/],
   ])("meldet %j", (values, meldung) => {
     expect(readServiceEntry(form(values))).toEqual({ error: expect.stringMatching(meldung) });
+  });
+});
+
+describe("Tag eines Eintrags in Knopfnamen und Rückfrage (#2572)", () => {
+  it("mit Uhrzeit, wenn es eine gibt: Zwei Einträge eines Tages bleiben unterscheidbar", () => {
+    expect(serviceEntryDay({ workedOn: "2026-03-02", startMinute: 540, endMinute: 630 })).toBe("02.03.2026, 9:00–10:30");
+    expect(serviceEntryDay({ workedOn: "2026-03-02", startMinute: null, endMinute: null })).toBe("02.03.2026");
+  });
+});
+
+describe("Meldungen an Von, Bis und Dauer (#2572)", () => {
+  const felder = { art: "von-bis" as const, start: "9:00", end: "10:30", duration: "" };
+
+  it("nichts, solange die Angaben stimmen oder fehlen (das meldet das Pflichtfeld)", () => {
+    expect(timeErrors(felder)).toEqual({ start: null, end: null, duration: null });
+    expect(timeErrors({ ...felder, start: "", end: "" })).toEqual({ start: null, end: null, duration: null });
+  });
+
+  it("am jeweiligen Feld", () => {
+    expect(timeErrors({ ...felder, start: "neun" }).start).toMatch(/Uhrzeit/);
+    expect(timeErrors({ ...felder, end: "25:00" }).end).toMatch(/Uhrzeit/);
+    expect(timeErrors({ ...felder, start: "22:00", end: "1:00" }).end).toMatch(/zwei Einträge/);
+    expect(timeErrors({ art: "dauer", start: "x", end: "", duration: "abc" })).toEqual({
+      start: null,
+      end: null,
+      duration: expect.stringMatching(/nicht lesbar/),
+    });
   });
 });

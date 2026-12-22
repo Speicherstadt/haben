@@ -281,5 +281,21 @@ describe.skipIf(!testDatabaseUrl)("Leistungseinträge (Postgres, #417)", () => {
       await kimai({ startMinute: null, endMinute: null });
       expect(await erste()).toMatchObject({ startMinute: null, endMinute: null, minutes: 90 });
     });
+
+    it("ein Ändern ohne Angabe der Uhrzeiten behält sie bei gleicher Dauer und entfernt sie bei anderer", async () => {
+      const id = await entries.createServiceEntry(actor, eintrag(zeiten));
+      await entries.updateServiceEntry(actor, id, eintrag({ description: "Neuer Text" }));
+      expect(await erste()).toMatchObject({ startMinute: 540, endMinute: 630, minutes: 90, description: "Neuer Text" });
+      await entries.updateServiceEntry(actor, id, eintrag({ minutes: 45 }));
+      expect(await erste()).toMatchObject({ startMinute: null, endMinute: null, minutes: 45 });
+    });
+
+    it("die Liste ordnet die Einträge eines Tages nach Beginn, die späten zuerst, ohne Uhrzeit zuletzt", async () => {
+      await entries.createServiceEntry(actor, eintrag(zeiten));
+      await entries.createServiceEntry(actor, eintrag({ minutes: undefined, startMinute: 840, endMinute: 900 }));
+      await entries.createServiceEntry(actor, eintrag({ minutes: 30 }));
+      await entries.createServiceEntry(actor, eintrag({ minutes: undefined, startMinute: 420, endMinute: 480 }));
+      expect((await entries.listServiceEntries({})).map((e) => e.startMinute)).toEqual([840, 540, 420, null]);
+    });
   });
 });

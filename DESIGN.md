@@ -625,7 +625,7 @@ Jedes Datum (JJJJ-MM-TT) in einem Formular steht in `DatumFeld` (`components/Dat
 
 ### Uhrzeitfelder
 
-Eine Uhrzeit steht in einem Textfeld mit Platzhalter wie `9:00`, nie in `<input type="time">`: Das zeigt jeder Browser anders, je nach Sprache des Systems mit AM und PM. Gelesen wird sie mit `parseClockTime`, gezeigt mit `formatDuration`, ein Zeitraum mit `formatTimeRange` (alle `@haben/core`).
+Eine frei eingegebene Uhrzeit steht in einem Textfeld mit Platzhalter wie `9:00`, nie in `<input type="time">`: Das zeigt jeder Browser anders, je nach Sprache des Systems mit AM und PM. Gelesen wird sie mit `parseClockTime`, gezeigt mit `formatDuration`, ein Zeitraum mit `formatTimeRange` (alle `@haben/core`). Stehen nur volle Stunden zur Wahl, genügt eine Auswahlliste.
 
 ### Felder mit Auszeichnungen
 

@@ -2,8 +2,7 @@ import { billableAmount, billableMinutes, formatDuration, formatEuro } from "@ha
 import { WorkDay } from "./WorkDay.tsx";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { formatDate } from "../lib/format.ts";
-import { serviceEntryNote } from "../lib/zeiteintrag.ts";
+import { serviceEntryDay, serviceEntryNote } from "../lib/zeiteintrag.ts";
 import type { getServiceEntries } from "../server/functions/leistungen.ts";
 import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "./ListenFilter.tsx";
 import { ZeitraumPicker } from "./ZeitraumPicker.tsx";
@@ -181,7 +180,7 @@ export function LeistungsZeile({
             className="row-check"
             checked={wahl.gewaehlt}
             onChange={wahl.onChange}
-            aria-label={`Eintrag vom ${formatDate(e.workedOn)} abrechnen`}
+            aria-label={`Eintrag vom ${serviceEntryDay(e)} abrechnen`}
           />
         </div>
       )}
@@ -219,10 +218,10 @@ export function LeistungsZeile({
       <div className="actions" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
         {e.invoiceId === null && (
           <>
-            <button type="button" className="btn btn-sm" aria-label={`Eintrag vom ${formatDate(e.workedOn)} bearbeiten`} onClick={bearbeiten}>
+            <button type="button" className="btn btn-sm" aria-label={`Eintrag vom ${serviceEntryDay(e)} bearbeiten`} onClick={bearbeiten}>
               Bearbeiten
             </button>
-            <button type="button" className="btn btn-sm btn-danger" aria-label={`Eintrag vom ${formatDate(e.workedOn)} löschen`} onClick={loeschen}>
+            <button type="button" className="btn btn-sm btn-danger" aria-label={`Eintrag vom ${serviceEntryDay(e)} löschen`} onClick={loeschen}>
               Löschen
             </button>
           </>
