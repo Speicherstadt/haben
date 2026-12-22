@@ -226,10 +226,14 @@ describe("Zahlungsziel am Kontakt (#2585)", () => {
 
   it("weist auch zugeklappt auf eine Stufe hin, die länger ist als das Ziel aus den Einstellungen", () => {
     expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("20")] })).toBe(
-      "Die Skontofrist von 20 Tagen ist länger als das Zahlungsziel aus den Einstellungen (14 Tage) und entfällt auf neuen Rechnungen. Trage bei diesem Kunden ein eigenes Zahlungsziel ein, damit sie gilt.",
+      "Die Skontofrist von 20 Tagen ist länger als das Zahlungsziel aus den Einstellungen (14 Tage) und entfällt auf neuen Rechnungen. Trage bei diesem Kunden ein Zahlungsziel von mindestens 20 Tagen ein, damit sie gilt.",
     );
     expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("10", "3"), stufe("20"), stufe("30", "1")] })).toBe(
-      "Die Skontofristen von 20 und 30 Tagen sind länger als das Zahlungsziel aus den Einstellungen (14 Tage) und entfallen auf neuen Rechnungen. Trage bei diesem Kunden ein eigenes Zahlungsziel ein, damit sie gelten.",
+      "Die Skontofristen von 20 und 30 Tagen sind länger als das Zahlungsziel aus den Einstellungen (14 Tage) und entfallen auf neuen Rechnungen. Trage bei diesem Kunden ein Zahlungsziel von mindestens 30 Tagen ein, damit sie gelten.",
+    );
+    // In den Einstellungen „sofort fällig“
+    expect(hinweis({ firmenZahlungsziel: 0, skonto: [stufe("1")] })).toBe(
+      "Die Skontofrist von 1 Tag ist länger als das Zahlungsziel aus den Einstellungen (0 Tage) und entfällt auf neuen Rechnungen. Trage bei diesem Kunden ein Zahlungsziel von mindestens 1 Tag ein, damit sie gilt.",
     );
   });
 
@@ -237,7 +241,7 @@ describe("Zahlungsziel am Kontakt (#2585)", () => {
     expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("14")] })).toBeUndefined();
     expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("20")], initial: { ...initial, paymentTermDays: 30 } })).toBeUndefined();
     expect(hinweis({ firmenZahlungsziel: 14 })).toBeUndefined();
-    // Im Dialog ist das Ziel der Firma nicht bekannt
+    // Dialoge an Belegen und Lieferscheinen kennen das Ziel der Firma nicht
     expect(hinweis({ skonto: [stufe("20")] })).toBeUndefined();
   });
 

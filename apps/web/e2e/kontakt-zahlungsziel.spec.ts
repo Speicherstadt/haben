@@ -7,8 +7,8 @@ import { gehe } from "./warten.ts";
 /*
  * Zahlungsziel als Vorgabe am Kontakt (#2585, docs/rechnungen-zahlung.md#zahlungsziel-vom-kunden): eigenes Skonto ohne eigenes
  * Ziel gibt einen Hinweis, ein zu kurzes Ziel lässt sich nicht speichern, mit passendem Ziel übernimmt der neue Entwurf beides,
- * und selbst eingetragen bleibt es beim Kundenwechsel. In den Firmendaten stehen 14 Tage. Ein eigener Kunde, am Ende archiviert,
- * weil die übrigen Tests von „mit-daten“ parallel mit den Kunden aus „ablauf“ rechnen. Angebot, Leistungen, Vorlagen und REST
+ * selbst eingetragen bleibt es beim Kundenwechsel, und eine neue Vorlage beginnt ebenso damit. In den Firmendaten stehen 14 Tage. Ein eigener Kunde, am Ende archiviert,
+ * weil die übrigen Tests von „mit-daten“ parallel mit den Kunden aus „ablauf“ rechnen. Angebot, Leistungen und REST
  * prüfen die Unit-Tests.
  */
 
@@ -63,6 +63,13 @@ test("Zahlungsziel am Kontakt vorgeben, der neue Entwurf übernimmt es mit dem S
   await rechnungsziel.fill("21");
   await kundeWaehlen(page, `${KUNDE.name} · ${KUNDE.city}`);
   await expect(rechnungsziel).toHaveValue("21");
+
+  // Eine neue Vorlage beginnt ebenso mit dem Ziel des Kunden
+  await gehe(page, "/rechnungen/wiederkehrend/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  await expect(rechnungsziel).toHaveValue("14");
+  await kundeWaehlen(page, `${KUNDE.name} · ${KUNDE.city}`);
+  await expect(rechnungsziel).toHaveValue("30");
 
   await archivieren(page);
 });

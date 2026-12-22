@@ -261,6 +261,22 @@ describe("Rechnungseditor: Zahlungsziel beim Kundenwechsel (#2585)", () => {
     expect(waehle("lang")).toEqual({ ziel: "30", fristen: [14] });
   });
 
+  it("ein geleertes Kundenfeld bringt Ziel und Skonto der Firmendaten zurück, keine Stufe bleibt länger als das Ziel", () => {
+    const { schritt, waehle } = entwurf();
+    waehle("lang");
+    expect(waehle("")).toEqual({ ziel: "14", fristen: [10] });
+    // Selbst eingetragen bleibt das Ziel, und mit ihm das Skonto, das schon daran gemessen ist
+    schritt((e) => e.choosePaymentTerm("30"));
+    waehle("lang");
+    expect(waehle("")).toEqual({ ziel: "30", fristen: [14] });
+  });
+
+  it("ein ungültig eingetragenes Ziel lässt die Skontostufen des Kunden stehen", () => {
+    const { schritt, waehle } = entwurf();
+    schritt((e) => e.choosePaymentTerm("abc"));
+    expect(waehle("lang")).toEqual({ ziel: "abc", fristen: [14, 45] });
+  });
+
   it("ein gespeicherter Entwurf behält sein Ziel", () => {
     expect(entwurf({ id: "e1", initial: { contactId: "london", paymentTermDays: 21 } }).waehle("lang")).toEqual({ ziel: "21", fristen: [14] });
   });

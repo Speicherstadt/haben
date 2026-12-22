@@ -2,10 +2,11 @@ import type { PaymentPlanRow, SkontoStufe } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /*
  * Zahlungsziel des Kunden (#2585) auf Rechnungen, die Haben selbst anlegt: aus einem Angebot, als Abschlag, aus einer
- * Auftragsbestätigung und aus Zeiteinträgen. In den Firmendaten stehen 14 Tage und 1 % in 14 Tagen. Alle Daten sind erfunden.
+ * Auftragsbestätigung, aus Zeiteinträgen und aus einer Vorlage. In den Firmendaten stehen 14 Tage und 1 % in 14 Tagen. Alle Daten sind erfunden.
  */
 
 const HEUTE = "2026-10-05";
@@ -29,7 +30,9 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit dem Zahlungsziel des Kunden (Pos
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate service_entries, order_confirmations, quote_choices, quote_lines, quotes, quote_number_counters, invoice_lines, invoices,
+    await leeren(
+      sql,
+    )`truncate recurring_invoices, service_entries, order_confirmations, quote_choices, quote_lines, quotes, quote_number_counters, invoice_lines, invoices,
       invoice_number_counters, journal_lines, journal_entries, contact_versions, contacts, company, order_confirmation_number_counters cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days, skonto)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
@@ -114,6 +117,42 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit dem Zahlungsziel des Kunden (Pos
     it("ohne eigenes Ziel gelten die Firmendaten, eine längere Stufe des Kunden entfällt wie bisher", async () => {
       const id = await WEGE[weg]!(await kunde({ skonto: [{ days: 20, percent: 200 }] }));
       expect(await konditionen(id)).toEqual({ payment_term_days: 14, due_date: "2026-10-19", skonto: [] });
+    });
+  });
+
+  it("verschiebt die Fälligkeit nach dem Ziel des Kunden vom Sonntag auf den Montag", async () => {
+    // 62 Tage nach dem 05.10.2026 ist Sonntag, der 06.12.2026
+    const id = await WEGE["Leistungen abrechnen"]!(await kunde({ paymentTermDays: 62 }));
+    expect(await konditionen(id)).toMatchObject({ payment_term_days: 62, due_date: "2026-12-07" });
+  });
+
+  it("eine gespeicherte Vorlage behält ihr Ziel, das Skonto des Kunden wird daran gemessen", async () => {
+    const recurring = await import("./recurring.ts");
+    const contactId = await kunde({ paymentTermDays: 60, skonto: [14, 30, 45].map((days, i) => ({ days, percent: 300 - i * 100 })) });
+    const vorlage = await recurring.createRecurring(actor, {
+      name: "Wartung",
+      active: true,
+      contactId,
+      format: "zugferd",
+      paymentTermDays: 30,
+      note: "",
+      taxTreatment: "regulaer",
+      exemptionReason: "",
+      lines: [{ description: "Wartung", quantity: 1_000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+      recurrence: "P1M",
+      nextDate: HEUTE,
+      endDate: HEUTE,
+      servicePeriod: "laufend",
+      mode: "entwurf",
+    });
+    expect(await recurring.runDueRecurring(HEUTE, kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    const [rechnung] = await sql`select payment_term_days, skonto from invoices where recurring_id = ${vorlage.id}`;
+    expect(rechnung).toEqual({
+      payment_term_days: 30,
+      skonto: [
+        { days: 14, percent: 300 },
+        { days: 30, percent: 200 },
+      ],
     });
   });
 });
