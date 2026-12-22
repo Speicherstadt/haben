@@ -1,5 +1,6 @@
 import { splitStrasse } from "../nachricht.ts";
 import { escapeXml } from "../xml.ts";
+import { zeichenErsetzen } from "../zeichensatz.ts";
 import { ebilanzZeitraum } from "./taxonomie.ts";
 import type { EbilanzInput } from "./xbrl.ts";
 
@@ -10,7 +11,7 @@ function gcdBausteine() {
       ? `<de-gcd:genInfo.${name} ${d}/>`
       : value === null
         ? `<de-gcd:genInfo.${name} ${d} xsi:nil="true"/>`
-        : `<de-gcd:genInfo.${name} ${d}>${escapeXml(value)}</de-gcd:genInfo.${name}>`;
+        : `<de-gcd:genInfo.${name} ${d}>${escapeXml(zeichenErsetzen(value))}</de-gcd:genInfo.${name}>`;
   const group = (name: string, inner: string[]) => [`<de-gcd:genInfo.${name}>`, ...inner, `</de-gcd:genInfo.${name}>`];
   return { fact, group };
 }

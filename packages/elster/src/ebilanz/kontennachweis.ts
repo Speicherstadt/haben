@@ -1,5 +1,6 @@
 import type { Cents } from "@haben/core";
 import { escapeXml } from "../xml.ts";
+import { zeichenErsetzen } from "../zeichensatz.ts";
 import { type EbilanzTaxonomie, ebilanzAllePositionen, istRechnerischVerknuepft } from "./taxonomie.ts";
 
 /*
@@ -77,7 +78,7 @@ export function kontennachweisXml(eintraege: readonly KontennachweisEintrag[], v
   const el = (name: string, value: string | null, attrs = d) =>
     value === null
       ? `<de-gaap-ci:detailedInformation.accountbalances.${name} xsi:nil="true" ${attrs}/>`
-      : `<de-gaap-ci:detailedInformation.accountbalances.${name} ${attrs}>${escapeXml(value)}</de-gaap-ci:detailedInformation.accountbalances.${name}>`;
+      : `<de-gaap-ci:detailedInformation.accountbalances.${name} ${attrs}>${escapeXml(zeichenErsetzen(value))}</de-gaap-ci:detailedInformation.accountbalances.${name}>`;
   return eintraege.map((e) =>
     [
       "<de-gaap-ci:detailedInformation.accountBalances>",

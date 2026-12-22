@@ -1,6 +1,7 @@
 import { finanzamtsnummer } from "@haben/core";
 import { isValidIdnr } from "./idnr.ts";
 import { checkSteuernummer13, ElsterEingabeError, elsterXml, escapeXml, TESTMERKER } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 // Die Prüfung der Steuer-ID steht für den Browser in einer eigenen Datei ohne Abhängigkeiten (`@haben/elster/idnr`)
 export { isValidIdnr };
@@ -85,8 +86,8 @@ export function buildBankverbindungXml(input: BankverbindungXmlInput): string {
           `<Person_A>`,
           `<Identifikationsnummer>${p.idnr}</Identifikationsnummer>`,
           `<Anrede>${e(p.anrede)}</Anrede>`,
-          `<Vorname>${e(p.vorname.trim())}</Vorname>`,
-          `<Name>${e(p.name.trim())}</Name>`,
+          `<Vorname>${e(zeichenErsetzen(p.vorname.trim()))}</Vorname>`,
+          `<Name>${e(zeichenErsetzen(p.name.trim()))}</Name>`,
           `<Geburtsdatum>${germanDate(p.geburtsdatum)}</Geburtsdatum>`,
           `</Person_A>`,
           `</Persoenliche_Daten>`,

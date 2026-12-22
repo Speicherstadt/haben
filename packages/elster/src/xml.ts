@@ -299,18 +299,16 @@ export function ustvaKennzahlen(figures: UstvaXmlInput["figures"]): UstvaKennzah
 }
 
 /**
- * Datenlieferant der Anmeldungen (UStVA, LStA), nur Absenderangabe. Längen laut Schema (Name 45, Strasse 30, Ort 30),
- * gekürzt erst nach dem Ersetzen der typografischen Zeichen; der Zeichensatz ist Standard_E_V2 wie im TransferHeader
- * (UStVA-2026.xsd, LStA-2026.xsd).
+ * Datenlieferant der Anmeldungen (UStVA, LStA), nur Absenderangabe. Längen laut Schema (Name 45, Strasse 30, Ort 30;
+ * UStVA-2026.xsd, LStA-2026.xsd).
  */
 export function datenlieferantXml(dl: Datenlieferant): string[] {
-  const text = (value: string, max?: number) => zeichenErsetzen(value).slice(0, max);
   return [
     `<DatenLieferant>`,
-    element("Name", text(dl.name, 45)),
-    element("Strasse", text(dl.strasse, 30)),
-    element("PLZ", text(dl.plz)),
-    element("Ort", text(dl.ort, 30)),
+    element("Name", zeichenErsetzen(dl.name, 45)),
+    element("Strasse", zeichenErsetzen(dl.strasse, 30)),
+    element("PLZ", zeichenErsetzen(dl.plz)),
+    element("Ort", zeichenErsetzen(dl.ort, 30)),
     `</DatenLieferant>`,
   ];
 }
