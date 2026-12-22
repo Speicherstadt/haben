@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       sql,
     )`truncate company, einrichtung, bankverbindungen, contacts, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
       company_logo, letterhead_background, custom_fonts, quote_default_attachments, custom_pages, procedure_details, invoice_number_counters, quote_number_counters,
-      mail_settings, audit_log, audit_chain cascade`;
+      mail_settings, tags, contact_tags, audit_log, audit_chain cascade`;
 
   beforeEach(async () => {
     await neuBeginnen();
@@ -133,6 +133,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
         'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711')`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
     await sql`insert into contact_persons(contact_id, name, funktion, anrede, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', 'test-user')`;
+    // Tags (#2377): einer am Kunden, einer an keinem Kontakt, der fällt beim Übernehmen weg
+    await sql`insert into tags(name) values ('Stammkunde'), ('Messe 2026'), ('Unbenutzt')`;
+    await sql`insert into contact_tags(contact_id, tag_id) select ${KUNDE}, id from tags where name in ('Stammkunde', 'Messe 2026')`;
     await sql`insert into text_blocks(name, kind, text, contact_id) values ('Rahmenvertrag', 'kopf', 'Gemäß Rahmenvertrag RV-17 berechnen wir:', ${KUNDE})`;
     await sql`insert into units(label, code) values ('Lizenz', 'C62')`;
     await sql`insert into articles(number, description, description_en, detail_en, unit, unit_price, tax_rate) values ('L-1', 'Jahreslizenz', 'Annual licence', 'One seat', 'Lizenz', 49000, 1900)`;
@@ -215,6 +218,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect((await sql`select ausgeblendete_bereiche from einrichtung`)[0]!.ausgeblendete_bereiche).toEqual(["/lohn", "/sv-meldeportal"]);
 
     const kontakte = await sql`select id, kundennummer, name, debitor_nr, lexoffice_id, archived_at from contacts order by name`;
+    const zugeordnet = await sql`select c.contact_id, t.name from contact_tags c join tags t on t.id = c.tag_id order by t.name`;
+    expect(zugeordnet.map((z) => [z.contact_id, z.name])).toEqual([
+      [KUNDE, "Messe 2026"],
+      [KUNDE, "Stammkunde"],
+    ]);
+    expect((await sql`select name from tags order by name`).map((t) => t.name)).toEqual(["Messe 2026", "Stammkunde"]);
     expect(kontakte.map((k) => [k.id, k.kundennummer, k.name, k.debitor_nr, k.lexoffice_id, k.archived_at !== null])).toEqual([
       [LIEFERANT, null, "Altlieferant KG", null, null, true],
       [KUNDE, "K-0041", "Nordwerk GmbH", 10041, "lx-41", false],

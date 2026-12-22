@@ -1,5 +1,5 @@
 import { formatDate } from "../lib/format.ts";
-import { Status, Tag } from "./Status.tsx";
+import { Status, Trait } from "./Status.tsx";
 
 const FEHLER = (
   <Status tone="danger" emphasis="urgent" inline>
@@ -11,7 +11,7 @@ const FEHLER = (
 export function RecurringInvoiceStatus({ active, lastError }: { active: boolean; lastError: string | null }) {
   return (
     <span className="status-gruppe">
-      {!active && <Tag>inaktiv</Tag>}
+      {!active && <Trait>inaktiv</Trait>}
       {lastError && FEHLER}
     </span>
   );
@@ -24,7 +24,7 @@ export function RecurringDocumentStatus({ status, lastError }: { status: keyof t
   const merkmal = DAUERBELEG_MERKMAL[status];
   return (
     <span className="status-gruppe">
-      {merkmal && <Tag>{merkmal}</Tag>}
+      {merkmal && <Trait>{merkmal}</Trait>}
       {lastError && FEHLER}
     </span>
   );

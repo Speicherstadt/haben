@@ -129,6 +129,7 @@ function buildDocument() {
     servers: [{ url: "/api/v1" }],
     tags: [
       { name: "Kontakte", description: "Kunden; versioniert, nicht löschbar" },
+      { name: "Tags", description: "Tags zum Ordnen und Filtern lesen; umbenannt, zusammengeführt und gelöscht wird in Haben" },
       {
         name: "Lastschriftmandate",
         description: "SEPA-Lastschriftmandate der Kunden mit Status am Stichtag lesen, anlegen und widerrufen; ändern und löschen lassen sie sich nicht",
