@@ -9,6 +9,7 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
   let cancellation: typeof import("./cancellation.ts");
   let gleich: typeof import("./gleiche-nummer.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let liste: typeof import("./belegliste.ts");
   let sql: postgres.Sql;
   let fileSeq = 0;
   const actor = "test-user";
@@ -19,6 +20,7 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     cancellation = await import("./cancellation.ts");
     gleich = await import("./gleiche-nummer.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    liste = await import("./belegliste.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -85,6 +87,49 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     };
   }
 
+  async function lieferantenkontakt() {
+    const { id } = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Bürobedarf Muster GmbH",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    return id;
+  }
+
+  /** Die Belege eines Dauerbelegs über mehrere Monate, alle mit der Vertragsnummer MV-2026-17 */
+  async function mietbelege() {
+    const dauer = await import("./dauerbelege.ts");
+    const lauf = await import("./dauerbelege-lauf.ts");
+    await dauer.createDauerbeleg(
+      actor,
+      {
+        name: "Büromiete Hafenstraße",
+        supplierName: "Hafen Immobilien GmbH",
+        supplierUstId: "",
+        reference: "MV-2026-17",
+        payment: "bank",
+        amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000, category: "sonstiges" }],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2026-08-31",
+        endDate: null,
+        dueDays: 3,
+      },
+      { bytes: new TextEncoder().encode("%PDF-1.4\n% Mietvertrag\n%%EOF\n"), filename: "mietvertrag.pdf" },
+    );
+    await lauf.runDueDauerbelege("2026-11-05");
+    return (await sql`select id from documents where invoice_number = 'MV-2026-17' order by document_date`).map((d) => d.id as string);
+  }
+
   const ids = async (b: Awaited<ReturnType<typeof beleg>>) => (await gleich.belegeMitGleicherNummer(b)).map((t) => t.id);
 
   it("findet den gebuchten Beleg desselben Lieferanten mit Datum, Betrag und Stand; auch ohne Groß-/Kleinschreibung und Leerzeichen", async () => {
@@ -99,19 +144,7 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
   }, 30_000);
 
   it("erkennt denselben Lieferanten über den Kontakt oder die USt-IdNr., auch bei anderem Namen", async () => {
-    const { id: kontakt } = await contacts.createContact(actor, {
-      kundennummer: "",
-      name: "Bürobedarf Muster GmbH",
-      strasse: "Hafenstraße 5",
-      plz: "20457",
-      ort: "Hamburg",
-      land: "DE",
-      email: "",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-    });
+    const kontakt = await lieferantenkontakt();
     const perKontakt = await beleg({ contactId: kontakt, nummer: "A-1" });
     expect(await ids(await beleg({ lieferant: "Muster Bürobedarf", contactId: kontakt, nummer: "A-1" }))).toEqual([perKontakt.id]);
     const perUstId = await beleg({ lieferant: "Muster GmbH", ustId: "DE123456789", nummer: "B-1" });
@@ -153,30 +186,9 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
   }, 30_000);
 
   it("nennt keine Belege derselben Vorlage: Ein Dauerbeleg trägt jeden Monat die Vertragsnummer", async () => {
-    const dauer = await import("./dauerbelege.ts");
-    const lauf = await import("./dauerbelege-lauf.ts");
-    await dauer.createDauerbeleg(
-      actor,
-      {
-        name: "Büromiete Hafenstraße",
-        supplierName: "Hafen Immobilien GmbH",
-        supplierUstId: "",
-        reference: "MV-2026-17",
-        payment: "bank",
-        amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000, category: "sonstiges" }],
-        taxShown: true,
-        note: "",
-        recurrence: "P1M",
-        nextDate: "2026-08-31",
-        endDate: null,
-        dueDays: 3,
-      },
-      { bytes: new TextEncoder().encode("%PDF-1.4\n% Mietvertrag\n%%EOF\n"), filename: "mietvertrag.pdf" },
-    );
-    await lauf.runDueDauerbelege("2026-11-05");
-    const monate = await sql`select id from documents where invoice_number = 'MV-2026-17' order by document_date`;
+    const monate = await mietbelege();
     expect(monate.length).toBeGreaterThan(1);
-    expect(await ids(await pruefling(monate[0]!.id as string))).toEqual([]);
+    expect(await ids(await pruefling(monate[0]!))).toEqual([]);
     // Ein von Hand erfasster Beleg mit der Vertragsnummer ist dagegen eine mögliche Dublette
     const vonHand = await beleg({ lieferant: "Hafen Immobilien GmbH", nummer: "MV-2026-17" });
     expect((await ids(vonHand)).length).toBe(monate.length);
@@ -187,5 +199,90 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     const zweiter = await beleg({ nummer: "E-1" });
     await documents.bookDocument(actor, zweiter.id);
     expect((await sql`select status from documents where id = ${zweiter.id}`)[0]?.status).toBe("gebucht");
+  }, 30_000);
+
+  /** Was die Belegliste je Beleg als mögliche Dublette nennt */
+  const inDerListe = async (auswahl: Parameters<typeof liste.belegliste>[0] = {}) =>
+    new Map((await liste.belegliste(auswahl, "SKR03")).documents.map((d) => [d.id, d.dublette]));
+
+  it("Belegliste: beide Belege nennen einander, auch wenn der Filter nur einen zeigt; ein stornierter zählt nicht (#1599)", async () => {
+    const gebucht = await beleg({ nummer: "RE-4711", buchen: true });
+    const neu = await beleg({ nummer: "re - 4711" });
+    const allein = await beleg({ nummer: "RE-4712" });
+    const angaben = { supplierName: "Bürobedarf Muster GmbH", documentDate: "2026-09-15", anzahl: 1 };
+    expect(await inDerListe()).toEqual(
+      new Map([
+        [allein.id, null],
+        [neu.id, { id: gebucht.id, invoiceNumber: "RE-4711", ...angaben }],
+        [gebucht.id, { id: neu.id, invoiceNumber: "re - 4711", ...angaben }],
+      ]),
+    );
+    expect((await inDerListe({ status: "pruefen" })).get(neu.id)).toMatchObject({ id: gebucht.id });
+
+    await cancellation.cancelDocument(actor, gebucht.id, { reason: "Doppelt erfasst" }, "2026-09-20");
+    expect([...(await inDerListe()).values()]).toEqual([null, null, null]);
+  }, 30_000);
+
+  it("Belegliste: dieselben Treffer wie auf der Belegseite, bei mehreren deren Zahl und der jüngste (#1599)", async () => {
+    const kontakt = await lieferantenkontakt();
+    await beleg({ lieferant: "Muster Bürobedarf", contactId: kontakt, nummer: "A-1" });
+    await beleg({ contactId: kontakt, nummer: "A-1" });
+    // USt-IdNr. und Name so, wie eine E-Rechnung sie mitbringen kann: mit Leerzeichen und Zeilenumbruch
+    await beleg({ lieferant: "Muster GmbH", ustId: "DE123456789", nummer: "B-1" });
+    const ungeputzt = await beleg({ lieferant: "Ganz anders", nummer: "B-1" });
+    await sql`update documents set supplier_ust_id = 'de 123 456 789', supplier_name = ${"Muster GmbH\n"} where id = ${ungeputzt.id}`;
+    // Rechnung mit zwei Gutschriften, drei gleiche mit verschiedenem Datum, ohne Nummer, anderer Lieferant, Neuerfassung nach Storno
+    await beleg({ nummer: "F-1", buchen: true });
+    await beleg({ nummer: "F-1", netto: -2_000 });
+    await beleg({ nummer: "F-1", netto: -2_000 });
+    const drei = [await beleg({ nummer: "G-1" }), await beleg({ nummer: "G-1" }), await beleg({ nummer: "G-1" })];
+    await sql`update documents set document_date = '2026-09-17' where id = ${drei[1]!.id}`;
+    await beleg({ nummer: "" });
+    await beleg({ nummer: " " });
+    await beleg({ lieferant: "", nummer: "H-1" });
+    await beleg({ lieferant: "", nummer: "H-1" });
+    await beleg({ lieferant: "Anderer Lieferant AG", nummer: "G-1" });
+    const storniert = await beleg({ nummer: "S-1", buchen: true });
+    await cancellation.cancelDocument(actor, storniert.id, { reason: "Falscher Betrag" }, "2026-09-20");
+    await beleg({ nummer: "S-1" });
+    // Belege eines Dauerbelegs untereinander nicht, ein von Hand erfasster mit der Vertragsnummer schon
+    await mietbelege();
+    await beleg({ lieferant: "Hafen Immobilien GmbH", nummer: "MV-2026-17" });
+
+    const zeilen = await inDerListe();
+    expect(zeilen.size).toBeGreaterThan(18);
+    for (const [id, dublette] of zeilen) {
+      const { invoiceNumber, ...rest } = await pruefling(id);
+      const seite = await gleich.belegeMitGleicherNummer({ invoiceNumber, ...rest });
+      expect(dublette && { id: dublette.id, anzahl: dublette.anzahl }, `${rest.supplierName} ${invoiceNumber}`).toEqual(
+        seite[0] ? { id: seite[0].id, anzahl: seite.length } : null,
+      );
+    }
+    expect(zeilen.get(drei[0]!.id)).toMatchObject({ id: drei[1]!.id, anzahl: 2 });
+    expect([...zeilen.values()].filter(Boolean).length).toBeGreaterThan(10);
+  }, 60_000);
+
+  it("Belegliste: eine Abfrage für die ganze Seite, gleich viele bei mehr Belegen mit Treffer (#1599)", async () => {
+    const { db } = await import("../../db/index.ts");
+    const client = db.$client as unknown as { unsafe: (...args: unknown[]) => unknown };
+    /** Zählt die Abfragen der Liste an der Verbindung, über die alle Module lesen, wie in search.test.ts */
+    const laden = async () => {
+      const original = client.unsafe;
+      let abfragen = 0;
+      client.unsafe = (...args: unknown[]) => {
+        abfragen += 1;
+        return original.apply(client, args);
+      };
+      try {
+        return { mitTreffer: [...(await inDerListe()).values()].filter(Boolean).length, abfragen };
+      } finally {
+        client.unsafe = original;
+      }
+    };
+    await beleg({ nummer: "Q-0" });
+    const ohne = await laden();
+    for (const nummer of ["Q-1", "Q-2", "Q-3"]) for (let i = 0; i < 2; i++) await beleg({ nummer });
+    expect(ohne.mitTreffer).toBe(0);
+    expect(await laden()).toEqual({ mitTreffer: 6, abfragen: ohne.abfragen });
   }, 30_000);
 });
