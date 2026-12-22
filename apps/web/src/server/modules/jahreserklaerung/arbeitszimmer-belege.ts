@@ -76,8 +76,9 @@ const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): strin
  * `wasser` (auch „Abwasser“, „Wasser Grundpreis“). Strom: Jede trägt ein Strom-Wort aus `STROM_WORTE` und keine ein anderes Gut aus `KEIN_STROM`
  * — so gilt auch ein Einzelposten „Grundpreis“ als Strom (Grenze: ein Wasserbeleg ohne das Wort „Wasser“ wäre Strom). Sonst verschiedene Arten. */
 const WASSER_WORTE = ["wasser"];
-const STROM_WORTE = ["strom", "arbeitspreis", "grundpreis", "messstellenbetrieb", "zählerwechsel", "netzengelt", "leistungspreis", "kwh"];
-const KEIN_STROM = ["gas", "wasser", "abwasser", "heizöl", "heizung", "fernwärme", "dampf"];
+const STROM_WORTE = ["strom", "arbeitspreis", "grundpreis", "messstellenbetrieb", "zählerwechsel", "netzentgelt", "leistungspreis", "kwh"];
+// Brennstoffe zählen wie Gas und Heizung als anderes Gut: „Arbeitspreis Pellets“ und „Grundpreis Holz“ sind keine Strom-Abrechnung
+const KEIN_STROM = ["gas", "wasser", "abwasser", "heizöl", "heizung", "fernwärme", "dampf", "pellets", "holz", "kohle", "briketts"];
 
 function einzelneArt(positionen: readonly Splitzeile[]): readonly [string, string] | undefined {
   const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");

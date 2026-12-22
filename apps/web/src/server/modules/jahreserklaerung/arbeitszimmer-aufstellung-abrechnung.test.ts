@@ -754,6 +754,68 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
   }, 30_000);
 
+  it("erkennt eine Strom-Abrechnung an „Netzentgelt“ ohne „Strom“, „Grundpreis“ oder „Arbeitspreis“ (#3725)", async () => {
+    await firma("SKR03");
+    // Strom 19 %: 100,00 € Netzentgelt und 40,00 € Netzentgelt Verbrauchsstelle, keine private Nutzung. Kein Posten nennt
+    // „Strom“, „Grundpreis“ oder „Arbeitspreis“; allein das Strom-Wort „Netzentgelt“ trägt die Art (#3725).
+    // Aufwand 166,60 €, Zahlungen 100,00 € → Nachzahlung 66,60 €.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 10_000, privat: 0, beschreibung: "Netzentgelt" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Netzentgelt Verbrauchsstelle" },
+      ],
+      6_660,
+      10_000,
+      "Stromabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Strom"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Strom");
+    expect(blatt).not.toContain("Betriebskosten und Heizung");
+    // Die Zeile trägt die Art, nicht die erste Position („Netzentgelt …“ ist ein Tarifteil, keine Kostenart).
+    expect(blatt).not.toContain("Netzentgelt");
+    expect(blatt).not.toContain("Stromabrechnung");
+  }, 30_000);
+
+  it("lässt Brennstoffe (Pellets, Holz, Kohle, Briketts) trotz „Arbeitspreis“/„Grundpreis“ bei Betriebskosten und Heizung (#3725)", async () => {
+    await firma("SKR03");
+    // Je Beleg 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis, keine private Nutzung. „Arbeitspreis“ und „Grundpreis“
+    // sind Strom-Wörter, der Brennstoff meint aber ein anderes Gut; der Beleg bleibt deshalb gemischt (Rückfall).
+    for (const [datum, brennstoff] of [
+      ["2025-08-20", "Pellets"],
+      ["2025-08-21", "Holz"],
+      ["2025-08-22", "Kohle"],
+      ["2025-08-23", "Briketts"],
+    ] as const) {
+      await abrechnungBeleg(
+        datum,
+        [
+          { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: `Arbeitspreis ${brennstoff}` },
+          { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: `Grundpreis ${brennstoff}` },
+        ],
+        14_280,
+        28_560,
+        `${brennstoff}abrechnung`,
+      );
+    }
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual([
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+    expect(blatt).not.toContain("Nachzahlung Strom");
+  }, 30_000);
+
   it("lässt bei Saldo 0 die erste Positionsbeschreibung stehen und nimmt keine Ein-Art-Benennung (#3616)", async () => {
     await firma("SKR03");
     // Der Beleg nennt Saldo 0 (Aufwand und Zahlungen gleich), der eingetragene Betrag weicht davon ab (etwa nach einer
