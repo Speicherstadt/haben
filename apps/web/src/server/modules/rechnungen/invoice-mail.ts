@@ -160,14 +160,14 @@ function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
   return skonto.map((s) => ` oder bis zum ${datumDeutsch(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
 }
 
-/** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
+/** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben. Anhänge ohne Betrieb im Namen: mail_log hält sie fest (#2535) */
 async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
-  if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });
+  if (pdf) attachments.push({ filename: invoiceFilename({ ...invoice, seller: null }, "pdf"), content: pdf, contentType: "application/pdf" });
   // ZUGFeRD trägt das XML im PDF; XRechnung braucht es als eigene Datei
   if (invoice.xml && invoice.format !== "zugferd") {
-    attachments.push({ filename: invoiceFilename(invoice, "xml"), content: invoice.xml, contentType: "application/xml" });
+    attachments.push({ filename: invoiceFilename({ ...invoice, seller: null }, "xml"), content: invoice.xml, contentType: "application/xml" });
   }
   return attachments;
 }
@@ -250,7 +250,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
     templates,
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company),
-    attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!)],
+    attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!, "")],
     configured: Boolean(settings),
   };
 }
@@ -266,7 +266,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
-    attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!), dunning)],
+    attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!, ""), dunning)],
     invoiceId: invoice.id,
     dunningId,
   });

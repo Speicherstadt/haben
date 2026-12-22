@@ -13,7 +13,15 @@ import {
   mahnText,
   inCents,
 } from "@haben/core";
-import { buildDunningDraftPdf, fileSafe, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
+import {
+  buildDunningDraftPdf,
+  buildDunningPdf,
+  companyFilename,
+  type DraftPdf,
+  type DunningDocument,
+  dunningDraftPdfData,
+  dunningSheetText,
+} from "@haben/dokumente";
 import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany, mahnstufeStandard, standardTexte } from "../stammdaten/index.ts";
@@ -325,8 +333,9 @@ export async function createDunning(actor: string, input: DunningInput, today: s
   });
 }
 
-/** Dateiname der Mahnung in Download und E-Mail, die Nummer bereinigt (#3491): Zahlungserinnerung-RE-2026-0042.pdf */
-export const dunningFilename = (level: DunningLevel, number: string) => `${DUNNING_LEVELS[level].title.replace(/ /g, "-")}-${fileSafe(number)}.pdf`;
+/** Dateiname der Mahnung, die Nummer bereinigt (#3491), der Betrieb hinten (#2535): Zahlungserinnerung-RE-2026-0042-Muster-GmbH.pdf */
+export const dunningFilename = (level: DunningLevel, number: string, company: string) =>
+  companyFilename(`${DUNNING_LEVELS[level].title}-${number}`, company, "pdf");
 
 export async function loadDunningPdf(id: string) {
   const [row] = await db
@@ -335,9 +344,11 @@ export async function loadDunningPdf(id: string) {
     .innerJoin(schema.invoices, eq(schema.invoices.id, schema.dunnings.invoiceId))
     .where(eq(schema.dunnings.id, id));
   if (!row) return null;
+  // Die Mahnung nennt den Betrieb vom Tag ihrer Erstellung und speichert ihn nicht einzeln; der heutige Name kommt ihm am nächsten
+  const company = await loadCompany();
   return {
     pdf: (await generatedPdf(row.pdf, row.sha256))!,
-    filename: dunningFilename(row.level as DunningLevel, row.number!),
+    filename: dunningFilename(row.level as DunningLevel, row.number!, company.name),
   };
 }
 

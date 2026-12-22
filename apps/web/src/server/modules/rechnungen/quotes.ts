@@ -12,7 +12,7 @@ import {
   outgoingTaxIssues,
   treatmentIssues,
 } from "@haben/core";
-import { buildQuotePdf, texts } from "@haben/dokumente";
+import { buildQuotePdf, companyFilename, texts } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
 import { land } from "../../../lib/land.ts";
 import {
@@ -386,5 +386,5 @@ export async function loadQuotePdf(id: string) {
   const [row] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   const pdf = row && (await generatedPdf(row.pdf, row.pdfSha256));
   if (!pdf || !row.number) return null;
-  return { pdf, filename: `Angebot-${row.number}.pdf` };
+  return { pdf, filename: companyFilename(`Angebot-${row.number}`, row.seller?.name, "pdf") };
 }

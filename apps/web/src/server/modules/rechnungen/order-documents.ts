@@ -2,6 +2,7 @@ import { UserError } from "../../errors.ts";
 import {
   buildConfirmationPdf,
   type Buyer,
+  companyFilename,
   type DeliveryAddress,
   type DeliveryNoteDocument,
   type Letterhead,
@@ -72,7 +73,10 @@ export async function confirmationPdf(quoteId: string) {
   const pdf = await withCustomLayout("auftragsbestaetigung", await loadLetterhead(), (letterhead) =>
     buildConfirmationPdf({ ...doc, ...letterhead }, today(quote.decidedAt)),
   );
-  return { pdf, filename: `${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}.pdf` };
+  return {
+    pdf,
+    filename: companyFilename(`${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}`, doc.seller.name, "pdf"),
+  };
 }
 
 export interface DeliverySource {
