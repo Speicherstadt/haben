@@ -28,6 +28,12 @@ function cutToBytes(text: string, max: number): string {
   return kept.replace(/[-.]+$/, "");
 }
 
+/** Der Betrieb für den Dateinamen: freistehende Trenner („IT · Max“, „Müller - Söhne“) werden ein „-“, am Ende keiner und kein „.“ */
+const companyPart = (company: string) =>
+  fileSafe(company.trim())
+    .replace(/-[-·•–—]*-/g, "-")
+    .replace(/^-+|[-.]+$/g, "");
+
 /**
  * Dateiname eines Belegs, der das Haus verlässt, mit dem Betrieb hinten (#2535): „Angebot-AN-2026-1-Muster-GmbH.pdf“.
  * `company` ist der Name, wie er auf dem Beleg steht, mit Rechtsform und Umlauten; ohne ihn endet der Name mit `stem`.
@@ -36,7 +42,7 @@ function cutToBytes(text: string, max: number): string {
 export function companyFilename(stem: string, company: string | null | undefined, extension: "pdf" | "xml"): string {
   const max = MAX_BYTES - byteLength(`.${extension}`);
   const start = cutToBytes(fileSafe(stem), max);
-  const suffix = cutToBytes(fileSafe(company?.trim() ?? ""), max - byteLength(`${start}-`));
+  const suffix = cutToBytes(companyPart(company ?? ""), max - byteLength(`${start}-`));
   return `${start}${suffix ? `-${suffix}` : ""}.${extension}`;
 }
 

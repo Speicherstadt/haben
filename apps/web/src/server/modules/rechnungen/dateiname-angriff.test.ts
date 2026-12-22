@@ -192,14 +192,7 @@ describe.skipIf(!testDatabaseUrl)("Angriff auf den Dateinamen (Download, E-Mail,
         note: "",
         lines,
       });
-      let invoice: Awaited<ReturnType<typeof invoices.finalizeInvoice>>;
-      try {
-        invoice = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
-      } catch (error) {
-        // Manche Zeichen lässt schon das Festschreiben nicht zu; dann entsteht kein Beleg und kein Dateiname
-        console.warn(`Festschreiben abgelehnt für ${JSON.stringify(boese.slice(0, 40))}: ${(error as Error).message.slice(0, 160)}`);
-        return;
-      }
+      const invoice = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
       const erwartet = [
         invoiceFilename(invoice as Parameters<typeof invoiceFilename>[0], "pdf"),
         invoiceFilename(invoice as Parameters<typeof invoiceFilename>[0], "xml"),
