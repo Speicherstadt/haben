@@ -124,6 +124,21 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     expect(html).not.toMatch(/\d+ Fehler/);
   });
 
+  // Review Runde 3b, Befund 4 (Teil 2): Ein übermittelter Betrieb, dessen IAB nach drei Jahren nicht investiert ist, trägt den Fehler „Offene
+  // Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren“. Die Karte zeigt „Abgegeben“ und darunter „1 Warnung“
+  // (DESIGN.md › Offene Punkte: der Punkt bleibt als zweiter Status stehen); die Kachel zeigt nur „Übermittelt“ in Grün.
+  it("Review Runde 3b: die Kachel eines abgegebenen Betriebs zeigt dessen Fehler wie die Karte", () => {
+    const iab = { tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" };
+    const html = renderToStaticMarkup(
+      createElement(EuerSection, {
+        data: data([{ ...betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), issues: [iab] }, betrieb("b", "Photovoltaik", null)]),
+        gewaehlt: "gesamt",
+        onWahl: () => {},
+      }),
+    );
+    expect(html).toMatch(/Beratung.*Übermittelt.*1 Warnung.*Photovoltaik/);
+  });
+
   it("zeigt den Betrieb aus der Adresse, nicht den ersten offenen; ein unbekannter fällt auf den Anfang zurück", () => {
     const betriebe = [betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), betrieb("b", "Photovoltaik", null)];
     const mit = (gewaehlt: string) => renderToStaticMarkup(createElement(EuerSection, { data: data(betriebe), gewaehlt, onWahl: () => {} }));
