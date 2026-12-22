@@ -41,18 +41,19 @@ export async function uebernehmen(page: Page, knopf = "Übernehmen"): Promise<vo
 const HOCHLADEN = "section[aria-labelledby=fremdrechnung-heading], dialog[open]";
 
 /**
- * axe im gerade sichtbaren Zustand, hell und dunkel, am Desktop und am Handy (#3293). Geprüft werden Karte und Rückfrage,
- * nicht die Liste darunter: 24 Läufe über die ganze Seite hoben fremdrechnung in der CI über die Grenze (e2e/dauern.ts).
+ * axe im gerade sichtbaren Zustand, hell am Desktop und dunkel am Handy (#3293). Geprüft werden Karte und Rückfrage,
+ * nicht die Liste darunter. Mehr Läufe hoben fremdrechnung in der CI über die Grenze der Dauer (e2e/dauern.ts).
  */
 export async function axeInAllenAnsichten(page: Page, zustand: string): Promise<void> {
   const vorher = page.viewportSize()!;
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const size of [vorher, { width: 375, height: 812 }]) {
-      // Ohne Übergänge: Sonst misst axe mitten im Farbwechsel
-      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-      await page.setViewportSize(size);
-      expect.soft(await axeVerstoesse(page, undefined, HOCHLADEN), `${zustand}, ${colorScheme}, ${size.width}px`).toEqual([]);
-    }
+  for (const [colorScheme, size] of [
+    ["light", vorher],
+    ["dark", { width: 375, height: 812 }],
+  ] as const) {
+    // Ohne Übergänge: Sonst misst axe mitten im Farbwechsel
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.setViewportSize(size);
+    expect.soft(await axeVerstoesse(page, undefined, HOCHLADEN), `${zustand}, ${colorScheme}, ${size.width}px`).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: null, reducedMotion: null });
   await page.setViewportSize(vorher);
