@@ -5,7 +5,6 @@ import {
   vorgabenJePosition,
   wirksameAnteile,
   ELEKTRO_NUR_EINZELUNTERNEHMEN,
-  einfuhrumsatzsteuerIssues,
   einzigeKontierung,
   customRateProblem,
   elektroAvailable,
@@ -44,8 +43,9 @@ import type { Document, DocumentAmount } from "./documents.ts";
 
 /** Beleg mit dem abgeleiteten Zustand `inVorlage` (#3298), für die Buchungsprüfung */
 type DocumentMitZustand = Document & { inVorlage?: boolean };
-import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
 import { abrechnungBetragIssues, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
+import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
+import { type Belegposition, belegKategorie, ganzPrivat, istEntnahme } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
@@ -325,18 +325,11 @@ export async function pruefeBuchungsreife(
   ];
   const vorab = kursAbwarten ? alle.filter((issue) => issue.feld !== "exchangeRate") : alle;
   const issues = vorab.map((issue) => issue.text);
-  const eine = einzigePosition(positionen);
   const category = belegKategorie(positionen);
   const vollerAbzug = wirksameBetraege.every((a) => a.vorsteuerAnteil === VOLLER_ABZUG);
   if (category === "anlage" && doc.asset?.method === "elektro" && !elektroAvailable(company.rechtsform)) issues.push(ELEKTRO_NUR_EINZELUNTERNEHMEN);
   issues.push(...igErwerbFirmaIssues(doc, category, company, vollerAbzug));
-  // Einfuhrumsatzsteuer (Kz 62): nur der Bescheid des Zolls allein, als Vorsteuer
-  if (eine?.category === "einfuhrumsatzsteuer") {
-    const rows = amounts.map((a) => ({ rate: a.taxRate, base: a.net, tax: a.tax }));
-    issues.push(...einfuhrumsatzsteuerIssues({ taxes: rows }, vollerAbzug, privatteil(doc, positionen), doc.reverseCharge));
-  }
-  if (!eine && positionen.some((p) => p.category === "einfuhrumsatzsteuer"))
-    issues.push("Die Einfuhrumsatzsteuer lässt sich nicht mit anderen Kategorien aufteilen");
+  issues.push(...einfuhrumsatzsteuerProbleme(doc, amounts, positionen, vollerAbzug));
   // Gutschrift, die bereits Bezahltes erstattet (#786): nur an einer Gutschrift und nur im noch nicht gemeldeten Zeitraum
   if (doc.erstattetBezahltes) {
     const problem = erstattetBezahltesProblem(totalsOf(amounts, doc.reverseCharge), doc.reverseCharge, doc.payment, category);

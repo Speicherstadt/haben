@@ -3904,8 +3904,15 @@
     {
       "idx": 557,
       "version": "7",
-      "when": 1797938562124,
-      "tag": "0557_datev_sammelkreditor",
+      "when": 1797937699666,
+      "tag": "0557_bank_auto_fee_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797947092244,
+      "tag": "0558_datev_sammelkreditor",
       "breakpoints": true
     }
   ]
