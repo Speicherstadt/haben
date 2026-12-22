@@ -95,15 +95,14 @@ export async function stornoOhneLieferantJahre(): Promise<number[]> {
         entries.map((e) => e.id),
       ),
     );
+  const byEntry = new Map<string, typeof lines>();
+  for (const line of lines) byEntry.set(line.entryId, [...(byEntry.get(line.entryId) ?? []), line]);
   const vorgaenge = await datevVorgaenge(entries);
   const jahre = new Set<number>();
   for (const e of entries) {
     const vorgang = vorgaenge.get(e.sourceId);
     if (!vorgang || vorgang.inEroeffnung) continue;
-    const zeilen = exportZeilen(
-      e.kontenrahmen,
-      lines.filter((l) => l.entryId === e.id),
-    );
+    const zeilen = exportZeilen(e.kontenrahmen, byEntry.get(e.id) ?? []);
     if (aufSammelkreditor(zeilen, vorgang.bezug, ACCOUNTS[e.kontenrahmen])) jahre.add(Number(e.year));
   }
   return [...jahre].sort((a, b) => a - b);
