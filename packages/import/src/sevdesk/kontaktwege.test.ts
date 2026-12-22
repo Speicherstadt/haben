@@ -88,6 +88,7 @@ describe("Skonto und IBAN aus sevDesk", () => {
     expect(skonto("2.555", "10").problems.skonto).toBe("Skonto 2,555 % in 10 Tagen: kein Satz mit höchstens zwei Nachkommastellen, nur im Archiv");
     for (const satz of ["abc", "2e1", "-2"])
       expect(skonto(satz, "10")).toMatchObject({ skonto: null, problems: { skonto: expect.stringContaining("kein Satz") } });
+    for (const frist of ["10.00", "10,0"]) expect(skonto("2", frist).skonto).toEqual({ days: 10, percent: 200 });
     expect(skonto("2", "10.5").problems.skonto).toContain("keine Frist in ganzen Tagen");
     expect(skonto("100", "10").problems.skonto).toContain("Skonto unter 100 %");
     for (const leer of [skonto(null, null), skonto("0", "0"), skonto(null, "10")]) expect(leer).toMatchObject({ skonto: null, problems: {} });

@@ -107,7 +107,7 @@ Für Behörde, Zahlungsziel, Rabatt und BIC hat der Kontakt in Haben kein Feld, 
 
 ### E-Mail-Adressen, Telefonnummern und Webseiten
 
-Haben übernimmt alle gültigen, je Art höchstens fünf, die Hauptadresse zuerst; was fehlt, nennt der Abruf beim ersten Mal. Die Art in sevDesk bestimmt den Zweck in Haben und damit, [wohin Rechnungen, Mahnungen und Angebote gehen](kontakte.md):
+Haben übernimmt alle gültigen, je Art höchstens fünf, die Hauptadresse zuerst; was fehlt, nennt der Abruf, wenn er den Kontakt ergänzt oder dem Kontakt die Art ganz fehlt. Die Art in sevDesk bestimmt den Zweck in Haben und damit, [wohin Rechnungen, Mahnungen und Angebote gehen](kontakte.md):
 
 | Art in sevDesk | E-Mail in Haben | Telefon in Haben |
 | --- | --- | --- |

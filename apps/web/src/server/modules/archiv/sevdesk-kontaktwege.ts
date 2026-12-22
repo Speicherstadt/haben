@@ -76,7 +76,8 @@ function currentWays(contact: { kommunikation: KommunikationEintrag[]; email: st
  * Empfänger. Zwecke, die schon in Haben stehen, bleiben.
  */
 function withOfferRecipient(contact: { kommunikation: KommunikationEintrag[] }, ways: KommunikationEintrag[]): KommunikationEintrag[] {
-  const mails = ways.filter((e) => e.art === "email");
+  // Ein ungültiges altes E-Mail-Feld ist kein Empfänger
+  const mails = ways.filter((e) => e.art === "email" && kommunikationSchema.safeParse([e]).success);
   if (contact.kommunikation.some((e) => e.art === "email") || mails.some((e) => e.zweck !== "buchhaltung")) return ways;
   return ways.map((e) => (e.art === "email" ? { ...e, zweck: "allgemein" } : e));
 }
@@ -84,8 +85,8 @@ function withOfferRecipient(contact: { kommunikation: KommunikationEintrag[] }, 
 /**
  * Ergänzt die Kontaktwege eines Kontakts. Gibt zurück, was fehlt und warum, und `hint`, wenn Belege danach an andere
  * Adressen gehen als vorher: Eine zweite allgemeine Adresse bekommt sie mit, auch beim automatischen Versand. Was Haben nicht
- * annimmt, steht nur beim ersten Mal da und solange dem Kontakt diese Art ganz fehlt: Sonst bliebe der Abruf für immer offen,
- * auch wenn der richtige Wert längst in Haben steht.
+ * annimmt, steht nur da, wenn dieser Lauf den Kontakt ergänzt oder dem Kontakt diese Art ganz fehlt: Sonst bliebe der Abruf für
+ * immer offen, auch wenn der richtige Wert längst in Haben steht.
  */
 export async function addSevdeskContactWays(
   tx: Tx,
@@ -112,9 +113,10 @@ export async function addSevdeskContactWays(
     else reject(way, `höchstens ${MAX_KOMMUNIKATION_JE_ART} je Kontakt`);
   }
   const after = withOfferRecipient(contact!, added);
-  const problems = rejected.filter((r) => contact!.kommunikation.length === 0 || !after.some((e) => e.art === r.art)).map((r) => r.problem);
   const text = (list: KommunikationEintrag[]) => list.map((e) => `${keyOf(e)} ${e.zweck}`).join("\n");
-  if (text(after) === text(before)) return { problems, hint: null };
+  const changed = text(after) !== text(before);
+  const problems = rejected.filter((r) => changed || contact!.kommunikation.length === 0 || !after.some((e) => e.art === r.art)).map((r) => r.problem);
+  if (!changed) return { problems, hint: null };
   await tx
     .update(c)
     .set({ kommunikation: after, email: emailText(after), telefon: telefonText(after) })

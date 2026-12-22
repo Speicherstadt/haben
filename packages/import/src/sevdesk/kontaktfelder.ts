@@ -86,8 +86,8 @@ function readSkonto(c: SevContactWithDetails): { stufe: SkontoStufe | null; prob
   });
   if (basisPoints === null) return nurArchiv("kein Satz mit höchstens zwei Nachkommastellen");
   if (!time || time === "0") return nurArchiv("sevDesk nennt keine Frist");
-  if (!/^\d+$/.test(time)) return nurArchiv("keine Frist in ganzen Tagen");
-  const stufe = skontoStufeSchema.safeParse({ days: Number(time), percent: basisPoints });
+  if (!/^\d+(?:[.,]0+)?$/.test(time)) return nurArchiv("keine Frist in ganzen Tagen");
+  const stufe = skontoStufeSchema.safeParse({ days: Number.parseInt(time, 10), percent: basisPoints });
   return stufe.success ? { stufe: stufe.data } : nurArchiv(stufe.error.issues[0]!.message);
 }
 

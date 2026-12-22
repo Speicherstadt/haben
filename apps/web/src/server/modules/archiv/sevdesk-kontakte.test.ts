@@ -170,6 +170,20 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kon
     expect(await run()).toEqual([]);
   });
 
+  it("nennt abgelehnte Adressen auch beim Ergänzen eines Kontakts, der schon welche hat, und nimmt ein ungültiges altes Feld nicht als Empfänger", async () => {
+    await sql`insert into contacts (name, sevdesk_id, email, kommunikation) values
+      ('Bestand GmbH', '82', 'info@bestand.example', '[{"art":"email","zweck":"allgemein","wert":"info@bestand.example"}]'::jsonb),
+      ('Altfeld KG', '83', 'kein-at.example', '[]'::jsonb)`;
+    contacts = [
+      { id: "82", name: "Bestand GmbH", category: { id: "3" } },
+      { id: "83", name: "Altfeld KG", category: { id: "3" } },
+    ];
+    ways = [way("82", "EMAIL", "ohne-at.example", "2"), way("82", "PHONE", "030 82", "2"), way("83", "EMAIL", "rechnung@altfeld.example", "8")];
+    expect((await run())[0]).toContain("ohne-at.example");
+    expect(short(await contact("Altfeld KG"))).toContain("email allgemein rechnung@altfeld.example");
+    expect(await run()).toEqual([]);
+  });
+
   it("sagt auch, wenn nur Mahnungen oder Angebote an andere Adressen gehen", async () => {
     await sql`insert into contacts (name, sevdesk_id, email, kommunikation) values
       ('Mahnweg GmbH', '80', 'x@mahnweg.example, y@mahnweg.example',
