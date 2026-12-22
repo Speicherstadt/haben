@@ -1,3 +1,4 @@
+import { kalenderjahr } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { sperrendePunkte, type Punkt } from "../../lib/jahresabschluss.ts";
@@ -52,7 +53,7 @@ export function OffenePunkte({ data }: { data: PunkteDaten }) {
               {afaBuchen?.buchbar && afaBuchen.steuern === "rueckstellung" && (
                 <>
                   {" "}
-                  <Link to="/buchungen" search={{ jahr: Number(stichtag.slice(0, 4)), monat: Number(stichtag.slice(5, 7)) }}>
+                  <Link to="/buchungen" search={{ jahr: kalenderjahr(stichtag), monat: Number(stichtag.slice(5, 7)) }}>
                     Zu den Buchungen
                   </Link>
                 </>
