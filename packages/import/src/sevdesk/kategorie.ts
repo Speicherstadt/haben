@@ -11,6 +11,7 @@ import {
   nichtAbziehbareNebenleistungen,
   STEUER_KONTEN,
   STEUER_KONTO_NAMEN,
+  ustVerrechnungskonten,
   type ExpenseCategory,
 } from "@haben/core";
 import { RANGES, type Kontenrahmen } from "../datev.ts";
@@ -83,7 +84,7 @@ export function sevDatevNumbers(account: { number?: string | number | null; numb
   return { skr03: text(account.number03), skr04: text(account.number) };
 }
 
-/** Neutrale Konten: Name des DATEV-Kontos und Kontoart */
+/** Neutrale Konten: Name des DATEV-Kontos, bei verwandten Konten ein gemeinsamer, und Kontoart */
 const NEUTRAL_NAMES = {
   gesellschafter: ["Verbindlichkeiten gegenüber Gesellschaftern", "gesellschafter"],
   kapital: ["Gezeichnetes Kapital", "kapital"],
@@ -102,6 +103,8 @@ const NEUTRAL_NAMES = {
   ustVorauszahlung: ["Umsatzsteuer-Vorauszahlungen", "umsatzsteuer"],
   ustVorjahr: ["Umsatzsteuerverbindlichkeiten Vorjahr", "umsatzsteuer"],
   ustFruehereJahre: ["Umsatzsteuerverbindlichkeiten frühere Jahre", "umsatzsteuer"],
+  // Forderungen, Verbindlichkeiten aus Vorauszahlungen und „Umsatzsteuer laufendes Jahr“; Haben bebucht sie selbst nicht
+  ustVerrechnung: ["Umsatzsteuerforderungen und -verbindlichkeiten", "umsatzsteuer"],
   // Eigene Art: der Bankabgleich bucht die Sondervorauszahlung auf ihr eigenes Konto, nicht auf die Vorauszahlungen
   sondervorauszahlung: ["Umsatzsteuer-Vorauszahlungen 1/11", "sondervorauszahlung"],
 } as const satisfies Record<string, readonly [string, SevAccountKind]>;
@@ -146,6 +149,8 @@ function neutralAccounts(kr: Kontenrahmen): Map<string, NeutralKey> {
   out.set(own.sonderausgabenUnbeschraenkt, "sonderausgabenUnbeschraenkt");
   out.set(own.belastungen, "belastungen");
   out.set(a.geldtransit, "geldtransit");
+  // Zuerst alle Verrechnungskonten der Umsatzsteuer, danach die mit eigenem Namen
+  for (const account of ustVerrechnungskonten(kr)) out.set(account, "ustVerrechnung");
   out.set(a.ustVorauszahlung, "ustVorauszahlung");
   out.set(a.sondervorauszahlung, "sondervorauszahlung");
   out.set(STEUER_KONTEN[kr].ustVorjahr, "ustVorjahr");

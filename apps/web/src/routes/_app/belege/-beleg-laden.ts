@@ -1,5 +1,6 @@
 import {
   bruttoDerEntnahme,
+  mitSteuerJePosition,
   verteileSteuerLautBeleg,
   type Allocation,
   formatDecimal,
@@ -48,7 +49,7 @@ export interface GespeicherterSatz {
  * festgeschriebener Altbeleg in Fremdwährung hat keine Zeilen; seine Position je Satz bekommt das Netto des Satzes.
  */
 function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: readonly GespeicherterSatz[], fremd: boolean) {
-  if (!fremd) return positionen.map((p) => ({ net: p.net, tax: p.tax }));
+  if (!fremd) return mitSteuerJePosition(positionen, saetze).positionen.map(({ net, tax }) => ({ net, tax }));
   const satz = new Map(saetze.map((a) => [a.taxRate, a]));
   const einzig = (rate: BasisPoints) => positionen.filter((p) => p.taxRate === rate).length === 1;
   const netto = positionen.map((p) => p.originalNet ?? (einzig(p.taxRate) ? (satz.get(p.taxRate)?.originalNet ?? 0) : 0));
@@ -61,6 +62,7 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
         : verteileSteuerLautBeleg(
             a.originalTax,
             idx.map((i) => ({ net: netto[i]!, platz: i + 1, parentId: positionen[i]!.parentId })),
+            rate,
           );
     if (!verteilt) continue;
     for (const [j, i] of idx.entries()) steuer[i] = verteilt[j]!;
@@ -82,6 +84,10 @@ export function positionenAusDetail(
 ): PositionState[] {
   const werte = nettoUndSteuer(positionen, saetze, fremd);
   const inBelegwaehrung = positionen.map((p, i) => ({ ...p, net: werte[i]!.net, tax: werte[i]!.tax }));
+  const summeImSatz = (rate: BasisPoints) => {
+    const imSatz = inBelegwaehrung.filter((p) => p.taxRate === rate);
+    return { net: imSatz.reduce((s, p) => s + p.net, 0), tax: imSatz.reduce((s, p) => s + p.tax, 0) };
+  };
   return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil }) => {
     const position: PositionState = {
       key: nextPositionKey(),
@@ -94,9 +100,10 @@ export function positionenAusDetail(
       betrag: formatDecimal(basis === "brutto" ? p.net + p.tax : p.net),
       net: p.net,
       parentKey: null,
-      // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er sich nicht ändert
+      // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er und sein Satz sich nicht ändern
       // (docs/adr/privatanteil-rundung.md), wenn mehrere Positionen eines Satzes eine Entnahme teilen
       tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
+      imSatz: summeImSatz(p.taxRate),
       prozent: "",
       fest: null,
       privatBetrag: null,

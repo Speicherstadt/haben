@@ -32,10 +32,11 @@ Nachweis, dass du selbst nachhaltig Bauleistungen erbringst, ist die Bescheinigu
 Ohne Wahl bleibt es bei **Vom Lieferanten ausgewiesen**, mit oder ohne deutsche Umsatzsteuer auf der Rechnung, auch bei der Rechnung eines Kleinunternehmers oder bei 0 %. Die Kennzahlen der Voranmeldung stehen eingeklappt unter **Details zur Voranmeldung**.
 
 - **Netto eintragen,** wie auf der Rechnung, und den deutschen Steuersatz wählen (19 % oder 7 %). Die Summen unter den Positionen zeigen die berechnete Steuer („USt 19 %, von dir geschuldet“).
+- **Positionen zu 0 %** stellt Haben auf 19 %, auch beim [Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg). Wählst du vor dem Speichern wieder **Vom Lieferanten ausgewiesen**, stehen sie wieder auf 0 %, außer du hast den Satz inzwischen selbst geändert.
 - **Leistungszeitraum** unter **Leistung** eintragen; danach richtet sich der Monat der Meldung (siehe [Wann gemeldet wird](#wann-gemeldet-wird)).
 - **Bezahlt wird netto;** der Bankabgleich erwartet den Nettobetrag.
 - **Hinweis:** Hat der Lieferant eine USt-IdNr. aus einem anderen EU-Land und steht keine Steuer auf dem Beleg, weist Haben darauf hin.
-- **Vorschlag der KI:** Erkennt die [KI-Auslesung](belege.md#ki-auslesung) einen Reverse-Charge-Hinweis, schlägt sie § 13b oder den Erwerb vor und setzt 19 % statt der ausgewiesenen 0 %. Gebucht wird erst, wenn du bestätigst.
+- **Vorschlag der KI:** Erkennt die [KI-Auslesung](belege.md#ki-auslesung) einen Reverse-Charge-Hinweis, schlägt sie § 13b oder den Erwerb vor und setzt 19 % statt der ausgewiesenen 0 %. Passt der Vorschlag nicht, wählst du **Vom Lieferanten ausgewiesen** und stellst den Satz selbst wieder auf 0 %. Gebucht wird erst, wenn du bestätigst.
 
 ??? info "Vereinigtes Königreich und Nordirland"
 

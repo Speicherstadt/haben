@@ -169,7 +169,7 @@ Statt des Knopfs steht der Grund da. Eine Gutschrift an einen Kunden wird Korrek
 | Stand am Stichtag unklar | Im alten Programm prüfen, wann und was gezahlt wurde, und von Hand erfassen |
 | Stand am Stichtag unklar (Original storniert) | Nichts: Ein storniertes Original ist weder Forderung noch Verbindlichkeit |
 | Fremdwährung, Steuersatz außer 19, 7 und 0 %, Betrag nicht positiv | Von Hand in Haben erfassen |
-| Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, eine Sondervorauszahlung als „Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)“ |
+| Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, eine Sondervorauszahlung als „Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)“, Umsatzsteuer aus Jahreserklärung oder Bescheid als „[Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen)“ |
 | Gutschrift zu Rechnung …, die noch offen ist | Erst die Rechnung übernehmen; **Alle … übernehmen** macht das in dieser Reihenfolge |
 | Einnahmebeleg | Keine Rechnung: den Zahlungseingang direkt buchen. Ist die Umsatzsteuer schon angemeldet (Soll-Versteuerung), darf sie in Haben nicht noch einmal anfallen |
 | Privatentnahme bzw. -einlage, Stammkapital oder Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe: die Zahlung im Bankabgleich der genannten Art zuordnen, Stammkapital direkt buchen |
@@ -224,7 +224,7 @@ Für jedes Geschäftsjahr, aus dem Belege, Buchungen oder Dateien vorliegen, zei
 
 Daneben stehen Einnahmen netto, Umsatzsteuer, Ausgaben netto und Vorsteuer nach Belegdatum und die letzte Rechnungsnummer des Jahres. Vergleiche die Summen mit den Auswertungen im alten Programm.
 
-Was weder Einnahme noch Ausgabe ist (Privates, Geldtransit, Darlehen, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen), fehlt in diesen Summen und steht in einer eigenen Tabelle **Weder Einnahme noch Ausgabe**. Weicht eine Summe ab, steckt der Unterschied oft hier.
+Was weder Einnahme noch Ausgabe ist (Privates, Geldtransit, Darlehen, aus sevDesk und Papierkram die Umsatzsteuer an das Finanzamt, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen), fehlt in diesen Summen und steht in einer eigenen Tabelle **Weder Einnahme noch Ausgabe**. Weicht eine Summe ab, steckt der Unterschied oft hier.
 
 Gibt es für ein Jahr keine Belege, rechnet Haben die Summen näherungsweise aus dem DATEV-Stapel: Erlöse und Aufwand nach Kontenklassen (SKR03 8 sowie 3 und 4, SKR04 4 sowie 5 und 6), die Steuer wie im [Abschluss aus dem Stapel](#abschluss-aus-dem-datev-stapel-gmbh-und-ug) oder aus den Steuerkonten. Bei § 13b und beim innergemeinschaftlichen Erwerb zählt nur der Nettobetrag; Umbuchungen zwischen Steuerkonten zählen nicht.
 

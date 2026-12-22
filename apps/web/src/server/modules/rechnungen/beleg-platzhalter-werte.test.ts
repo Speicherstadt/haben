@@ -1,4 +1,4 @@
-import type { Buyer, InvoiceDocument, QuoteDocument } from "@haben/dokumente";
+import { paymentSentence, texts, type Buyer, type InvoiceDocument, type QuoteDocument } from "@haben/dokumente";
 import { describe, expect, it } from "vitest";
 import { BELEG_PLATZHALTER } from "@haben/core";
 import { angebotMitPlatzhaltern, angebotsWerte, kundenNamen, rechnungMitPlatzhaltern, rechnungsWerte } from "./beleg-platzhalter.ts";
@@ -84,7 +84,13 @@ describe("Platzhalter in Einleitung und Hinweis (#1334)", () => {
 
     it("gilt im Angebot und im eigenen Satz unter der Summe", () => {
       const doc = { ...rechnung(mit({ name: "Mara Muster", anrede: "Sehr geehrte Frau Muster" })), validUntil: "2026-11-30" } as unknown as QuoteDocument;
-      const saetze = { zahlungssatz: "{anrede}, bitte zahlen.", schlusssatzAngebot: "{anrede}, wir freuen uns auf Ihren Auftrag." };
+      const saetze = {
+        ...vorgabe,
+        belegtexte: {
+          "rechnung.zahlung.ueberweisung": { de: "{anrede}, bitte zahlen." },
+          "angebot.schlusssatz": { de: "{anrede}, wir freuen uns auf Ihren Auftrag." },
+        },
+      };
       expect(angebotsWerte(doc).anrede).toBe("Sehr geehrte Frau Muster");
       expect(angebotMitPlatzhaltern(doc, saetze).closingText).toBe("Sehr geehrte Frau Muster, wir freuen uns auf Ihren Auftrag.");
       expect(rechnungMitPlatzhaltern(doc as unknown as InvoiceDocument, saetze).paymentText).toBe("Sehr geehrte Frau Muster, bitte zahlen.");
@@ -109,7 +115,13 @@ describe("Platzhalter in Einleitung und Hinweis (#1334)", () => {
 
 // Eigener Satz unter der Summe aus den Firmendaten (#1211): dieselben Platzhalter, nur auf Belegen in Deutsch
 describe("Eigener Satz unter der Summe (#1211)", () => {
-  const saetze = { zahlungssatz: "Bitte {betrag} bis {faellig} an {iban}, {gibtsnicht}.", schlusssatzAngebot: "Gilt bis {gueltig}{faellig}." };
+  const saetze = {
+    ...vorgabe,
+    belegtexte: {
+      "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} bis {faellig} an {iban}, {gibtsnicht}." },
+      "angebot.schlusssatz": { de: "Gilt bis {gueltig}{faellig}." },
+    },
+  };
   const angebot = (extra: Partial<InvoiceDocument> = {}) => ({ ...rechnung(extra), validUntil: "2026-11-30" }) as unknown as QuoteDocument;
 
   it("setzt die Werte in den Zahlungssatz und den Schlusssatz ein", () => {
@@ -124,16 +136,70 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
     expect(angebotMitPlatzhaltern(angebot({ language: "en" }), saetze)).not.toHaveProperty("closingText");
   });
 
+  it("ignoriert migrierte Legacy-Texte nach dem Zurücksetzen", () => {
+    expect(rechnungMitPlatzhaltern(rechnung(), { zahlungssatz: "Bitte bis {faellig} zahlen.", schlusssatzAngebot: "Gilt bis {gueltig}." })).not.toHaveProperty(
+      "paymentText",
+    );
+    expect(angebotMitPlatzhaltern(angebot(), { zahlungssatz: "", schlusssatzAngebot: "Gilt bis {gueltig}." })).not.toHaveProperty("closingText");
+  });
+
   it("nimmt die Vorgabe, wenn vom Satz nach dem Einsetzen nichts bleibt, etwa {gueltig} auf einer Rechnung", () => {
-    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungssatz: "{gueltig}" })).not.toHaveProperty("paymentText");
-    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungssatz: "{gueltig} {gueltig}" })).not.toHaveProperty("paymentText");
-    expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, schlusssatzAngebot: "{faellig}" })).not.toHaveProperty("closingText");
+    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, belegtexte: { "rechnung.zahlung.ueberweisung": { de: "{gueltig}" } } })).not.toHaveProperty(
+      "paymentText",
+    );
+    expect(
+      rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, belegtexte: { "rechnung.zahlung.ueberweisung": { de: "{gueltig} {gueltig}" } } }),
+    ).not.toHaveProperty("paymentText");
+    expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, belegtexte: { "angebot.schlusssatz": { de: "{faellig}" } } })).not.toHaveProperty("closingText");
   });
 
   it("hinterlässt bei leeren Werten keine doppelten Leerzeichen", () => {
     const ohneZeitraum = rechnung({ serviceFrom: undefined, serviceTo: undefined });
-    expect(rechnungMitPlatzhaltern(ohneZeitraum, { ...vorgabe, zahlungssatz: "Leistung {leistungszeitraum} bis {faellig} zahlen." }).paymentText).toBe(
-      "Leistung bis 16.11.2026 zahlen.",
+    expect(
+      rechnungMitPlatzhaltern(ohneZeitraum, {
+        ...vorgabe,
+        belegtexte: { "rechnung.zahlung.ueberweisung": { de: "Leistung {leistungszeitraum} bis {faellig} zahlen." } },
+      }).paymentText,
+    ).toBe("Leistung bis 16.11.2026 zahlen.");
+  });
+
+  it("löst eigene Zahlungstexte passend zu Status, Zahlungsart und Sprache auf", () => {
+    const eigene = {
+      ...vorgabe,
+      belegtexte: {
+        "rechnung.zahlung.ueberweisung": { de: "Zahle bis {faellig}.", en: "Please transfer the amount by {faellig}, quoting the invoice number." },
+        "rechnung.zahlung.bereits_bezahlt": { de: "Bezahlt am {bezahlt_am}{bezahlt_ueber}.", en: "{bezahlt_ueber} on {bezahlt_am}." },
+        "rechnung.zahlung.lastschrift": { de: "{betrag} am {einzugsdatum} von {iban}, {mandatsreferenz}, {glaeubiger_id}." },
+        "rechnung.storno": { de: "Diese Rechnung ist storniert." },
+        "rechnung.korrektur": { de: "Diese Rechnung ist berichtigt." },
+        "rechnung.zahlung.keine": { de: "Es ist nichts zu zahlen." },
+        "angebot.schlusssatz": { en: "Valid through {gueltig}." },
+      },
+    };
+    const storno = rechnungMitPlatzhaltern(rechnung({ kind: "storno" }), eigene);
+    expect(paymentSentence(storno, texts("de"))).toBe("Diese Rechnung ist storniert.");
+    const korrektur = rechnungMitPlatzhaltern(rechnung({ kind: "korrektur", totals: { net: -10_000, tax: -1_900, gross: -11_900, taxes: [] } }), eigene);
+    expect(paymentSentence(korrektur, texts("de"))).toBe("Diese Rechnung ist berichtigt.");
+    const ohneZahlbetrag = rechnungMitPlatzhaltern(rechnung({ totals: { net: 0, tax: 0, gross: 0, taxes: [] } }), eigene);
+    expect(paymentSentence(ohneZahlbetrag, texts("de"))).toBe("Es ist nichts zu zahlen.");
+    expect(paymentSentence(rechnungMitPlatzhaltern(rechnung({ dueDate: "2027-01-04", language: "en" }), eigene), texts("en"))).toBe(
+      "Please transfer the amount by 4 Jan 2027, quoting the invoice number.",
     );
+    const barBezahlt = rechnungMitPlatzhaltern(rechnung({ paidPayment: { paidOn: "2026-11-02", paidVia: "bar" } }), eigene);
+    expect(paymentSentence(barBezahlt, texts("de"))).toBe("Bezahlt am 02.11.2026 bar bezahlt.");
+    const karteBezahlt = rechnungMitPlatzhaltern(rechnung({ paidPayment: { paidOn: "2026-11-02", paidVia: "Karte" }, language: "en" }), eigene);
+    expect(paymentSentence(karteBezahlt, texts("en"))).toBe("paid via Karte on 2 Nov 2026.");
+    expect(
+      paymentSentence(
+        rechnungMitPlatzhaltern(
+          rechnung({
+            directDebit: { mandateReference: "MANDAT-1", creditorId: "DE98ZZZ09999999999", debtorIban: "DE89370400440532013000", collectionDate: "2026-11-16" },
+          }),
+          eigene,
+        ),
+        texts("de"),
+      ),
+    ).toBe("119,00 € am 16.11.2026 von DE89 3704 0044 0532 0130 00, MANDAT-1, DE98ZZZ09999999999.");
+    expect(angebotMitPlatzhaltern(angebot({ language: "en" }), eigene).closingText).toBe("Valid through 30 Nov 2026.");
   });
 });

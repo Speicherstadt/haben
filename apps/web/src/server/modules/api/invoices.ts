@@ -130,6 +130,30 @@ async function respondWith(id: string, request: ApiRequest, status = 200, header
   return body ? ok(body, status, headers) : notFound(INVOICE_NOT_FOUND);
 }
 
+const location = (id: string) => ({ Location: `/api/v1/rechnungen/${id}` });
+
+/** Die angelegte Rechnung, Location führt zu ihr */
+export function respondCreated(id: string, request: ApiRequest): Promise<ApiResult> {
+  return respondWith(id, request, 201, location(id));
+}
+
+/**
+ * Antwort, wenn die externe Referenz schon eine Rechnung trägt, für jeden Weg, der mit Referenz anlegt (Entwurf, aus dem
+ * Angebot, zur Auftragsbestätigung), auch wenn eine gleichzeitige Anfrage gewonnen hat: die Rechnung unverändert mit 200.
+ * Ist sie storniert, 409 (#1315), sonst hielte ein Shop die stornierte Rechnung für die zur Bestellung. Storniert heißt wie
+ * in der Rechnungsliste: Es gibt ein festgeschriebenes Storno; eine Korrektur hebt die Rechnung nicht auf.
+ */
+export async function respondToReference(id: string, request: ApiRequest): Promise<ApiResult> {
+  const body = await invoiceBody(id, request);
+  if (!body) return notFound(INVOICE_NOT_FOUND);
+  if (body.listStatus !== "storniert") return ok(body, 200, location(id));
+  return fail(
+    "conflict",
+    `Die Rechnung ${body.number} (ID ${id}) zu dieser externen Referenz ist storniert; die Referenz bleibt bei ihr. Eine neue Rechnung legst du ohne die Referenz an; ersetzt sie die stornierte unverändert, nennt sie diese in replacesInvoiceId.`,
+    { existingId: id },
+  );
+}
+
 /** Unbekannter Kontakt als 422; ob er Kunde ist, prüft das Modul beim Schreiben */
 export async function contactProblem(contactId: string | null | undefined): Promise<ApiResult | null> {
   if (!contactId || (await getContact(contactId))) return null;
@@ -202,7 +226,8 @@ export async function getInvoiceHandler(request: ApiRequest): Promise<ApiResult>
 
 /**
  * Neuer Entwurf mit den Vorgaben der Oberfläche (Zahlungsziel, Skonto, Format, Steuer des Kunden oder aus den Firmendaten). Mit externer
- * Referenz idempotent: gibt es sie schon, kommt diese Rechnung unverändert mit 200 zurück statt eines Duplikats.
+ * Referenz idempotent: gibt es sie schon, kommt diese Rechnung unverändert mit 200 zurück statt eines Duplikats, eine
+ * stornierte als 409 (respondToReference).
  */
 export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
   const shape = validate(draftCreateSchema, request.body);
@@ -222,16 +247,14 @@ export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResu
   if (steuer) input.data.lines = mitFestemSatz(input.data.lines, input.data.taxTreatment);
   const reference =
     shape.data.externalSource && shape.data.externalId ? { externalSource: shape.data.externalSource, externalId: shape.data.externalId } : null;
-  if (reference) {
-    const existing = await findInvoiceByReference(reference);
-    if (existing) return respondWith(existing.id, request, 200, { Location: `/api/v1/rechnungen/${existing.id}` });
-  }
+  const existing = reference && (await findInvoiceByReference(reference));
+  if (existing) return respondToReference(existing.id, request);
   const directDebit = await lastschriftProblem(input.data);
   if (directDebit) return directDebit;
   const { invoice, created } = reference
     ? await createDraftForReference(request.actor, input.data, reference)
     : { invoice: await createDraft(request.actor, input.data), created: true };
-  return respondWith(invoice.id, request, created ? 201 : 200, { Location: `/api/v1/rechnungen/${invoice.id}` });
+  return created ? respondCreated(invoice.id, request) : respondToReference(invoice.id, request);
 }
 
 /** Ändert nur die genannten Felder eines Entwurfs; lines ersetzt alle Positionen */

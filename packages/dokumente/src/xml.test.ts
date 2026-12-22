@@ -95,6 +95,22 @@ describe("buildEInvoice", () => {
     expect(xml).not.toMatch(/>-\d/);
   });
 
+  it.each(["storno", "korrektur"] as const)("BT-20 des %s ignoriert eigene PDF-Status-, Zahlungs- und Skontotexte", async (kind) => {
+    const { xml } = await buildEInvoice({
+      ...sampleDocument({ kind, format: "xrechnung-ubl" }),
+      language: "en",
+      statusPaymentText: "Custom English status PDF text",
+      paymentText: "Custom English payment PDF text",
+      skontoTexts: ["Custom English discount PDF text"],
+    });
+    expect(xml).not.toContain("Custom English status PDF text");
+    expect(xml).not.toContain("Custom English payment PDF text");
+    expect(xml).not.toContain("Custom English discount PDF text");
+    expect(xml).toContain(
+      kind === "storno" ? "Die ursprüngliche Rechnung wird storniert." : "Die ursprüngliche Rechnung wird um den ausgewiesenen Betrag korrigiert.",
+    );
+  });
+
   it("nutzt die Leitweg-ID als Käuferreferenz und Adresse", async () => {
     const { xml } = await buildEInvoice(sampleDocument({ format: "xrechnung-ubl", buyer: publicBuyer }));
     expect(xml).toContain("urn:xeinkauf.de:kosit:xrechnung_3.0");

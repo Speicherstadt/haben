@@ -3886,6 +3886,13 @@
       "when": 1797880531511,
       "tag": "0554_beleg_bezahlt_am",
       "breakpoints": true
+    },
+    {
+      "idx": 555,
+      "version": "7",
+      "when": 1797889177233,
+      "tag": "0555_belegtexte",
+      "breakpoints": true
     }
   ]
 }

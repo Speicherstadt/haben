@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       // PostgreSQL-Text umfasst auch Zeitstempel, Binärdaten, Hash-Kette und die gespeicherten Siegelspalten.
       const snapshot = async () => ({
         company:
-          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'liquiditaet_lohn'-'liquiditaet_zahlungsverhalten'-'weee_nummer'-'delivery_note_number_format'-'order_confirmation_number_format'-'order_confirmation_counter_running'-'delivery_note_counter_running'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe')::text as bytes from company c order by id`,
+          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'belegtexte'-'liquiditaet_lohn'-'liquiditaet_zahlungsverhalten'-'weee_nummer'-'delivery_note_number_format'-'order_confirmation_number_format'-'order_confirmation_counter_running'-'delivery_note_counter_running'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe')::text as bytes from company c order by id`,
         invoice:
           await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring')::text as bytes from invoices i order by id`,
         invoiceLines:
@@ -79,14 +79,14 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         lines: await sql`select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l order by id`,
         // Die Migration der Siegel (0480) trägt das Format 0 nach und legt die Formate im Audit-Log ab
         seals: await sql`select (to_jsonb(s) - 'format')::text as bytes from seals s order by id`,
-        audit:
-          await sql`select to_jsonb(a)::text as bytes from audit_log a where table_name not in ('journal_umstellung', 'letterhead_profiles', 'vat_items_since', 'audit_hash_since', 'seal_formats', 'seal_documents') and not (table_name = 'audit_chain' and new_value ? 'tabellen') order by seq`,
       });
       const old = await snapshot();
+      const oldAudit =
+        await sql`select to_jsonb(a)::text as bytes from audit_log a where table_name not in ('journal_umstellung', 'letterhead_profiles', 'vat_items_since', 'audit_hash_since', 'seal_formats', 'seal_documents') and not (table_name = 'audit_chain' and new_value ? 'tabellen') order by seq`;
       expect(old.entries).toHaveLength(1);
       expect(old.lines).toHaveLength(3);
       expect(old.seals).toHaveLength(2);
-      expect(old.audit.length).toBeGreaterThan(0);
+      expect(oldAudit.length).toBeGreaterThan(0);
       const [auditHead] = await sql`select max(seq) as seq from audit_log`;
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
 
@@ -183,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       `,
       ).toEqual(old.lines);
       expect(await sql`select (to_jsonb(s) - 'format')::text as bytes from seals s where row_id in (${invoiceId},${entryId}) order by id`).toEqual(old.seals);
-      expect(await sql`select to_jsonb(a)::text as bytes from audit_log a where seq<=${auditHead!.seq} order by seq`).toEqual(old.audit);
+      expect(await sql`select to_jsonb(a)::text as bytes from audit_log a where seq<=${auditHead!.seq} order by seq`).toEqual(oldAudit);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     } finally {
       await closeAppDatabase?.();

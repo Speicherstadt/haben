@@ -1,6 +1,7 @@
 import { kalenderjahr } from "@haben/core/wirtschaftsjahr";
 import { isSevOrderImportable, SEV_AUFTRAG_PDF_VERSIONEN } from "../auftrag.ts";
 import type { SevdeskClient } from "../client.ts";
+import { mapSevStoredDocument } from "../dateiablage.ts";
 import { sevFileExpectation } from "../dateistand.ts";
 import { isStatus } from "../error.ts";
 import { isSevDunning } from "../mahnung.ts";
@@ -89,8 +90,9 @@ export async function sevdeskSicherungsplan(
 
   melde("Rechnungen, Gutschriften, Belege und Aufträge …");
   const gelistet = await liste(client, schritt);
-  await belege(client, gelistet, version, schritt, melde);
+  const mitPdf = await belege(client, gelistet, version, schritt, melde);
   await nurArchiv(client, schritt, melde);
+  await dateiablage(client, mitPdf, schritt, melde);
   await vorlagen(client, gelistet, schritt, melde);
   melde("Zahlungen und Bankumsätze …");
   await schritt("Zahlungen", async () => {
@@ -139,22 +141,26 @@ async function liste(client: SevdeskClient, schritt: Schritt): Promise<Gelistet[
   return out;
 }
 
-/** Je Beleg Positionen und Dateien wie importListed und fetchSevdeskFiles, dazu die Buchungskonten (sevdesk-kontoart-abruf) */
-async function belege(client: SevdeskClient, gelistet: Gelistet[], version: string, schritt: Schritt, melde: (text: string) => void) {
+/**
+ * Je Beleg Positionen und Dateien wie importListed und fetchSevdeskFiles, dazu die Buchungskonten (sevdesk-kontoart-abruf).
+ * Gibt die Rechnungen und Gutschriften (`invoice/<id>`) zurück, deren PDF getPdf geliefert hat.
+ */
+async function belege(client: SevdeskClient, gelistet: Gelistet[], version: string, schritt: Schritt, melde: (text: string) => void): Promise<Set<string>> {
   const positionen = sevPositionenQuelle(client, gelistet as { kind: SevPositionenArt }[], gelistet as { kind: SevPositionenArt }[]);
   const konten = new Set<string>();
   const auftragsPdf = { gestoppt: false };
+  const mitPdf = new Set<string>();
   for (const [n, g] of gelistet.entries()) {
     if (n % 50 === 0) melde(`Beleg ${n + 1} von ${gelistet.length} …`);
     await schritt(`${g.kind}/${g.id}`, async () => {
       const pos = await positionen[g.kind](g.id, g.raw.sumNet);
       if (g.kind === "invoice") {
-        await client.invoicePdf(g.id);
+        if (await client.invoicePdf(g.id)) mitPdf.add(`${g.kind}/${g.id}`);
         await client.invoiceXml(g.id).catch((error: unknown) => {
           if (isStatus(error, 401)) throw error;
         });
       } else if (g.kind === "creditnote") {
-        await client.creditNotePdf(g.id);
+        if (await client.creditNotePdf(g.id)) mitPdf.add(`${g.kind}/${g.id}`);
         const raw = g.raw as { bookingCategory?: unknown; accountingType?: unknown };
         const konto = refId(raw.accountingType);
         if (String(raw.bookingCategory ?? "").toUpperCase() === "ACCOUNTING_TYPE" && konto) konten.add(konto);
@@ -187,6 +193,7 @@ async function belege(client: SevdeskClient, gelistet: Gelistet[], version: stri
     });
   }
   for (const id of [...konten].sort()) await schritt(`Buchungskonto ${id}`, () => client.accountingType(id));
+  return mitPdf;
 }
 
 /** Wie importSevdeskArchiveOnly: Mahnungen mit PDF, Voranmeldungen mit Protokoll, Steuerarten, Tags, Kontaktfelder, Verlauf */
@@ -207,6 +214,22 @@ async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: 
   await schritt("Kontaktfelder", () => alle(client.contactCustomFields()));
   await schritt("Eigene Kontaktfelder", () => alle(client.contactCustomFieldSettings()));
   await schritt("Verlauf", () => alle(client.feed()));
+  await schritt("Ordner der Dateiablage", () => alle(client.archiveList("DocumentFolder")));
+  await schritt("Zeiten", () => alle(client.archiveList("ContactTimeTracking")));
+  await schritt("Textvorlagen", () => alle(client.archiveList("TextTemplate")));
+}
+
+/**
+ * Wie importSevdeskFileStore: die Liste der Dateiablage und jede Datei darin. Ausgenommen sind Kopien von Rechnungen und
+ * Gutschriften, deren PDF getPdf schon geliefert hat (`mitPdf`); ob Haben sie noch braucht, entscheidet erst der Lauf.
+ */
+async function dateiablage(client: SevdeskClient, mitPdf: Set<string>, schritt: Schritt, melde: (text: string) => void) {
+  melde("Dateiablage …");
+  for (const raw of (await schritt("Dateiablage", () => alle(client.archiveList("Document")))) ?? []) {
+    const datei = mapSevStoredDocument(raw, new Map());
+    if (datei.baseObject && mitPdf.has(datei.baseObject)) continue;
+    await schritt(`Datei ${datei.documentId}`, () => client.document(datei.documentId));
+  }
 }
 
 /** Vorlagen wiederkehrender Belege und Rechnungen samt Dateien (sevdesk-dauerbelege, sevdesk-vorlagen-dateien, sevdesk-vorlagen) */
