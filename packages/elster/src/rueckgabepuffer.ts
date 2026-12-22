@@ -16,9 +16,10 @@ interface Meldung {
   zeile: string;
 }
 
-function meldungen(responseXml: string): Meldung[] {
+function meldungen(responseXml: string, mitHinweisen: boolean): Meldung[] {
   const puffer = xmlLesen(responseXml);
-  return [...findDeep(puffer, "FehlerRegelpruefung"), ...findDeep(puffer, "Hinweis")]
+  const eintraege = mitHinweisen ? [...findDeep(puffer, "FehlerRegelpruefung"), ...findDeep(puffer, "Hinweis")] : findDeep(puffer, "FehlerRegelpruefung");
+  return eintraege
     .map((m) => ({
       text: text(m.Text).replace(/\s+/g, " "),
       feld: text(m.Feldidentifikator),
@@ -29,7 +30,7 @@ function meldungen(responseXml: string): Meldung[] {
 }
 
 /** Texte aller Meldungen aus dem Rückgabepuffer, wie ERiC sie schreibt, ohne Doppelte */
-export const ericMeldungen = (responseXml: string): string[] => [...new Set(meldungen(responseXml).map((m) => m.text))];
+export const ericMeldungen = (responseXml: string): string[] => [...new Set(meldungen(responseXml, true).map((m) => m.text))];
 
 const istPfad = (feld: string): boolean => feld.startsWith("/");
 
@@ -84,7 +85,7 @@ function inWorten(meldung: Meldung, gesendet: Node): string {
  * bleibt `message`. `gesendetesXml` sagt, welche Abschnitte sich wiederholen.
  */
 export function mitPruefgrund(message: string, responseXml: string, gesendetesXml: string): string {
-  const gefunden = meldungen(responseXml);
+  const gefunden = meldungen(responseXml, false);
   if (gefunden.length === 0) return message;
   const gesendet = xmlLesen(gesendetesXml);
   return [...new Set(gefunden.map((m) => inWorten(m, gesendet)))].join("\n");

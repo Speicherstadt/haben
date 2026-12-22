@@ -97,4 +97,10 @@ describe("mitPruefgrund", () => {
     expect(mitPruefgrund(ALLGEMEIN, puffer(""), "")).toBe(ALLGEMEIN);
     expect(mitPruefgrund(ALLGEMEIN, "<EricBearbeiteVorgang><Erfolg/></EricBearbeiteVorgang>", "")).toBe(ALLGEMEIN);
   });
+
+  it("überschreibt einen Fehlertext nicht durch einen bloßen Hinweis ohne FehlerRegelpruefung", () => {
+    const nurHinweis = "<EricBearbeiteVorgang><Hinweis><Text>Der gewählte Anmeldezeitraum ist noch nicht abgelaufen.</Text></Hinweis></EricBearbeiteVorgang>";
+    expect(mitPruefgrund("Die übergebene PIN ist ungültig.", nurHinweis, "")).toBe("Die übergebene PIN ist ungültig.");
+    expect(ericMeldungen(nurHinweis)).toEqual(["Der gewählte Anmeldezeitraum ist noch nicht abgelaufen."]);
+  });
 });
