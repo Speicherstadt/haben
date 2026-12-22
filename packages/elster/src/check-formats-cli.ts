@@ -24,6 +24,5 @@ const results = await checkFormats(new EricProcessClient({ ericHome, workerComma
 });
 for (const r of results) {
   console.log(`${r.ok ? "✓" : "✗"} ${r.name} (${r.datenartVersion})${r.ok ? "" : `: ${r.code} ${r.message}`}`);
-  for (const m of r.meldungen) console.log(`    ${m}`);
 }
 process.exit(results.every((r) => r.ok) ? 0 : 1);

@@ -135,8 +135,10 @@ export const DURCHLAEUFE = {
   "steuerbefreiung-auswahl": 96,
   // Abgang/Privatnutzung/Leasing/BWA aus belege-steuern-anlagen getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-anlagen-nutzung": 97,
+  // Tags an Kontakten (#2377): Feld, Filter der Liste und Verwaltung in den Einstellungen, eigene Daten von Anfang an
+  "kontakte-tags": 98,
   // Hinweis auf eine abweichende IBAN aus der KI-Auslesung (#487): In belege-steuern-bank läge der Abschnitt über 240 s (e2e/dauern.ts)
-  "belege-steuern-ki-iban": 98,
+  "belege-steuern-ki-iban": 99,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 

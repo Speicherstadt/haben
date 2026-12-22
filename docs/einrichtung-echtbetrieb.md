@@ -13,7 +13,7 @@ Rechnungen, Buchungen und Bankumsätze aus dem Testen lassen sich nicht löschen
 - Beleggestaltung mit Logo, Briefpapier, eigenen Layouts und [eigenen Schriften](belegvorlagen.md#eigene-schriften)
 - Nummernformate, Vorlagen für den Zahlungsplan, Standardanhänge für Angebote, Format und nächste Kundennummer
 - Absender, Antwortadresse und Vorlagen der E-Mails, [Erinnerungen an Fristen](fristen.md#erinnerungen-per-e-mail), Textbausteine, eigene Konten, eigene Seiten und die Angaben zur Verfahrensdokumentation
-- [Weitere Zahlungskonten](rechnungen-zahlung.md#zahlungskonto), Einheiten, Artikel und Kontakte mit Ansprechpartnern und bevorzugtem Zahlungskonto
+- [Weitere Zahlungskonten](rechnungen-zahlung.md#zahlungskonto), Einheiten, Artikel und Kontakte mit Ansprechpartnern, [Tags](kontakte.md#tags) und bevorzugtem Zahlungskonto
 
 Nicht darin sind Kostenstellen mit ihren Sphären und Betrieben (die Schalter dafür bleiben aus), Zugangsdaten und Schlüssel (ELSTER-Zertifikat, E-Mail, Kontoabruf, Zahlungsdienstleister, KI, API-Tokens), Zugänge und Passkeys, die Zählerstände der Nummern, Bankkonten, Personal, Darlehen, Mandate, wiederkehrende Vorgänge und alles Gebuchte. Das ZIP enthält Steuernummer, Steuer-ID und Bankverbindung. Bewahre es so sicher auf wie ein Backup; herunterladen kann es nur der Inhaber.
 

@@ -33,7 +33,8 @@ const SPECIAL_COLUMNS = [
   {
     key: "otherPurchases",
     label: "Andere Bezüge",
-    title: "Ausgaben mit eigener Steuerart (sevDesk) oder § 13b-Kategorie (Lexware Office), deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat",
+    title:
+      "Ausgaben mit eigener Steuerart (sevDesk), § 13b oder innergemeinschaftlichem Erwerb (Lexware Office), deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat",
   },
 ] as const;
 

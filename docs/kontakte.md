@@ -7,13 +7,14 @@ description: >-
 
 # Kontakte
 
-Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**. Es gibt ein gemeinsames Verzeichnis für Kunden und Lieferanten: Eine Firma, bei der du einkaufst und der du auch Rechnungen schreibst, steht nur einmal drin. **Alle**, **Kunden** und **Lieferanten** über der Liste filtern nach Rolle. Das Suchfeld filtert nach Name, Kunden- und Lieferantennummer, E-Mail, Telefon, PLZ und Ort; **Archivierte zeigen** blendet archivierte Kontakte ein. Die Adresse behält Suche, Rolle und Archivwahl. Kontakte findest du auch von jeder Seite aus mit der [Schnellsuche](suche.md).
+Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**. Es gibt ein gemeinsames Verzeichnis für Kunden und Lieferanten: Eine Firma, bei der du einkaufst und der du auch Rechnungen schreibst, steht nur einmal drin. **Alle**, **Kunden** und **Lieferanten** über der Liste filtern nach Rolle. Das Suchfeld filtert nach Name, Kunden- und Lieferantennummer, E-Mail, Telefon, PLZ und Ort. **Archivierte zeigen** blendet archivierte Kontakte ein, **Alle Tags** filtert nach [Tags](#tags). Die Adresse behält Suche, Rolle, Tags und Archivwahl. Kontakte findest du auch von jeder Seite aus mit der [Schnellsuche](suche.md).
 
 | Feld | Hinweis |
 | --- | --- |
 | Name oder Firma | Pflicht |
 | Rolle | **Kunde**, **Lieferant** oder beides; mindestens eine. Kunden stehen bei Rechnungen, Angeboten, Serienrechnungen und Textbausteinen zur Auswahl, Lieferanten bei den [Belegen](belege.md) und Dauerbelegen. |
 | Sammelkontakt | Nur für Kunden: ein Kontakt für viele Privatkunden, etwa „Webshop-Kunden“. Rechnungen eines Webshops an Käufer ohne USt-IdNr. lassen sich ihm zuordnen, ohne für jede Person einen Kontakt anzulegen ([Sammelkontakt für Privatkunden](rechnungen.md#sammelkontakt-für-privatkunden)). Wer die Rolle Kunde abwählt, verliert das Kennzeichen. |
+| Tags | Zum Ordnen und Filtern, siehe [Tags](#tags). |
 | Lieferantennummer | Frei, z. B. deine Kundennummer beim Lieferanten. Die Nummer, unter der ein Kunde dich führt, gehört in **Unsere Lieferantennummer bei diesem Kunden**. |
 | Kundennummer | Erscheint auf der Rechnung und in der E-Rechnung. Mit einem Format unter **Einstellungen › Rechnungen › Kundennummern** vergibt Haben sie beim Anlegen selbst, wenn du das Feld leer lässt (siehe unten). |
 | DATEV-Debitor, DATEV-Kreditor | Personenkonten für die Steuerberatung, getrennt von Kunden- und Lieferantennummer; ein Kontakt mit beiden Rollen kann beide tragen. Fünfstellig wie bei DATEV: Debitoren 10000 bis 69999, Kreditoren 70000 bis 99999 ([DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) und [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf)). Jede Nummer gehört genau einem Kontakt. Mit [Personenkonten im DATEV-Export](exporte.md#personenkonten) ist sie ab dem ersten Export fest; leer vergibt sie der Export. |
@@ -44,6 +45,16 @@ Sie beruht auf dem Postal-Codes-Export von [GeoNames](https://www.geonames.org/)
 **Kundennummern automatisch.** Unter **Einstellungen › Rechnungen › Kundennummern** trägst du ein Format wie `K-{NNNN}` und die nächste laufende Nummer ein. Legst du dann einen Kontakt ohne Kundennummer an, vergibt Haben die nächste (`K-0001`, `K-0002` …); das Formular zeigt sie vorab an. Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
 
 Ist der Bereich **Artikel** eingeblendet, zeigt die Karte **Artikel mit Rabatt** die [Rabatte dieses Kunden](rechnungen-texte.md#rabatte-je-kunde). Ein Klick auf den Artikel öffnet ihn zum Bearbeiten.
+
+## Tags
+
+Tags ordnen deine Kontakte nach dem, was dir wichtig ist, etwa „Stammkunde“, „Agentur“ oder „Messe 2026“. Sie wirken nur in Haben: Auf Rechnungen, in der E-Rechnung und in der Buchhaltung kommen sie nicht vor.
+
+- **Vergeben:** Im Feld **Tags** des Kontakts einen Namen tippen und einen vorhandenen Tag wählen oder mit Enter einen neuen anlegen. Ein Tag hat höchstens 40 Zeichen und kein Komma. „hamburg“ und „Hamburg“ sind derselbe Tag. Das × an einem Tag oder die Rücktaste im leeren Feld nimmt ihn wieder ab.
+- **Filtern:** **Alle Tags** über der Liste bietet die Tags, die Kontakte tragen. Mit mehreren gewählten zeigt die Liste jeden Kontakt, der einen davon trägt.
+- **Verwalten:** Unter **Einstellungen › Stammdaten › Tags** benennst du Tags um, führst zwei zusammen, die dasselbe meinen, oder löschst einen. Die Rückfrage nennt, wie vielen Kontakten er zugeordnet ist.
+
+Tags gehören nicht zu den Versionen des Kontakts (siehe Versionen unter [Lieferanschriften](#lieferanschriften)): Eine alte Version zeigt nicht, welche Tags damals galten. Speicherst du nur geänderte Tags, entsteht trotzdem eine neue Version, die sich nicht von der vorigen unterscheidet. Jede Änderung an Tags steht im Änderungsprotokoll. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit, ein Tag ohne Kontakt nicht. Im [Jahresarchiv](exporte.md#jahresexport) stehen sie in `stammdaten/kontakte.csv`, über die [REST-API](api.md#tags-am-kontakt) liest und setzt ein Programm sie mit.
 
 ## Die Liste sortieren
 

@@ -59,4 +59,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (#3610). Eine ältere Datei hat sie nicht; die Firma behält ihre, in einer neuen Instanz also die Vorgabe (formateSchema
 // in rechnungen/uebernahme.ts).
 // 33: Eigene Belegtexte je Slug und Sprache (#3630). Ältere Dateien überführen Zahlungssatz und Angebotsschlusssatz.
-export const SETTINGS_EXPORT_VERSION = 33;
+// 34: Tags am Kontakt (tags, Namen, #2377). Eine ältere Datei hat keine; ihre Kontakte kommen ohne Tags an (contactSchema in
+// stammdaten/contact-input.ts, das Feld ist optional).
+export const SETTINGS_EXPORT_VERSION = 34;

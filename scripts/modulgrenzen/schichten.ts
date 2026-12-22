@@ -9,6 +9,7 @@ export const SCHICHTEN = [
   "zugang",
   "eigene-seiten",
   "abrufprotokoll",
+  "tags",
   "stammdaten",
   "eigene-konten",
   "kostenstellen",
