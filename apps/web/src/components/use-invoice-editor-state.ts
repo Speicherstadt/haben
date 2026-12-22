@@ -52,8 +52,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   // Die Felder sind gesperrt, solange `busy` gilt (InvoiceEditor); nach einem Fehler steht der Fokus wieder im Feld
   useFokusNachSperre(busy);
   const [confirming, setConfirming] = useState(false);
-  const [umsatzwarnung, setUmsatzwarnung] = useState<({ id: string; version: string } & UmsatzgrenzeBestaetigung) | null>(null);
-  const [nullsatzfrage, setNullsatzfrage] = useState<{ id: string; version: string; netto: Cents } | null>(null);
+  const rueckfragen = useFestschreibRueckfragen();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   function touch<T>(setter: (value: T) => void) {
@@ -111,10 +110,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setNotice,
     confirming,
     setConfirming,
-    umsatzwarnung,
-    setUmsatzwarnung,
-    nullsatzfrage,
-    setNullsatzfrage,
+    ...rueckfragen,
     confirmingDelete,
     setConfirmingDelete,
     setNeuerEntwurf,
@@ -154,6 +150,13 @@ function editorProps({ kind, initial, kontext, entwurf, rateInfo = null, attachm
     attachments,
     keptDeductions,
   };
+}
+
+/** Offene Rückfragen vor dem Festschreiben, jeweils mit dem Stand, den die Bestätigung festschreibt; null = keine */
+function useFestschreibRueckfragen() {
+  const [umsatzwarnung, setUmsatzwarnung] = useState<({ id: string; version: string } & UmsatzgrenzeBestaetigung) | null>(null);
+  const [nullsatzfrage, setNullsatzfrage] = useState<{ id: string; version: string; netto: Cents } | null>(null);
+  return { umsatzwarnung, setUmsatzwarnung, nullsatzfrage, setNullsatzfrage };
 }
 
 /** Kunde, Daten, Format, Texte und Bezüge; dazu die Dialoge „Neuer Kunde“ und „Neuer Artikel“ */
