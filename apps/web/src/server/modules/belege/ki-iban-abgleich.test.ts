@@ -13,6 +13,7 @@ import { mitKontierung } from "./test-kontierung.ts";
 const ACCOUNT_IBAN = "DE89370400440532013000";
 const KONTAKT_IBAN = "DE75512108001245126199";
 const GELESENE_IBAN = "DE02120300000000202051";
+const ANDERE_IBAN = "DE44500105175407324931";
 const FUNDSTELLE = "Bankverbindung: Elbdruck GmbH, IBAN DE02 1203 0000 0000 2020 51";
 
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3];
@@ -203,6 +204,22 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     await sql`update documents set extraction = ${JSON.stringify(antwort(KONTAKT_IBAN, null))}::jsonb where id = ${neu}`;
     expect(await abgleich.kiIbanAbweichung(neu)).toBeNull();
     expect(await abgleich.kiIbanAbweichung(alt)).not.toBeNull();
+  });
+
+  it("bekommt die Neuerfassung einen anderen Kontakt, vergleicht Haben mit dessen IBAN, nicht mit der am stornierten Beleg", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    const alt = await kiBeleg(GELESENE_IBAN, contactId);
+    await documents.bookDocument(actor, alt);
+    await cancellation.cancelDocument(actor, alt, { reason: "Falscher Lieferant" }, "2026-10-05");
+    const neu = await cancellation.reenterDocument(actor, alt);
+    const { id: anderer } = await kontakt(ANDERE_IBAN);
+    await sql`update documents set supplier_contact_id = ${anderer} where id = ${neu}`;
+    expect(await abgleich.kiIbanAbweichung(neu)).toMatchObject({ kontaktIban: ANDERE_IBAN, geleseneIban: GELESENE_IBAN });
+    await sql`update contacts set iban = ${GELESENE_IBAN} where id = ${anderer}`;
+    expect(await abgleich.kiIbanAbweichung(neu)).toBeNull();
+    await sql`update documents set supplier_contact_id = null where id = ${neu}`;
+    expect(await abgleich.kiIbanAbweichung(neu)).toBeNull();
+    expect(await abgleich.kiIbanAbweichung(alt)).toMatchObject({ kontaktIban: KONTAKT_IBAN });
   });
 
   it("ersetzen sich Belege im Kreis, endet die Suche ohne Hinweis", async () => {
