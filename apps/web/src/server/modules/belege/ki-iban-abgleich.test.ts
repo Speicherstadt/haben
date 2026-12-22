@@ -144,6 +144,16 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
   });
 
+  it("vergleicht unabhängig von der Schreibweise auf beiden Seiten: Leerzeichen und Kleinbuchstaben auf dem Beleg und im Kontakt", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    const id = await kiBeleg("de02 1203 0000 0000 2020 51", contactId);
+    // Das Kontaktformular speichert die IBAN schon ohne Leerzeichen; ein Altbestand muss das nicht sein
+    await sql`update contacts set iban = 'de75 5121 0800 1245 1261 99' where id = ${contactId}`;
+    expect(await abgleich.kiIbanAbweichung(id)).toEqual({ kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE });
+    await sql`update contacts set iban = 'de02 1203 0000 0000 2020 51' where id = ${contactId}`;
+    expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
+  });
+
   it("kein Hinweis ohne Kontakt am Beleg", async () => {
     await kontakt(KONTAKT_IBAN);
     expect(await abgleich.kiIbanAbweichung(await kiBeleg(GELESENE_IBAN, null))).toBeNull();

@@ -21,6 +21,14 @@ describe("Hinweis auf eine abweichende, von der KI gelesene IBAN (#487)", () => 
     expect(hinweis).toContain(`<h2 id="${ueberschrift}"`);
   });
 
+  it("ordnet jede IBAN ihrer Herkunft zu: die des Kontakts und die auf dem Beleg nicht vertauscht", () => {
+    const paare = [...html(abweichung).matchAll(/<dt>([^<]+)<\/dt><dd[^>]*>([^<]+)<\/dd>/g)].map(([, begriff, iban]) => [begriff, iban]);
+    expect(paare).toEqual([
+      ["Im Kontakt", "DE75 5121 0800 1245 1261 99"],
+      ["Auf dem Beleg", "DE02 1203 0000 0000 2020 51"],
+    ]);
+  });
+
   it("sagt, dass es ein Lesefehler sein kann, und verlangt keine Entscheidung", () => {
     const hinweis = html(abweichung);
     expect(hinweis).toContain("Lesefehler");
