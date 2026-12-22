@@ -58,6 +58,20 @@ describe("bearbeiteVorgang", () => {
     );
   });
 
+  it("nennt bei einer abgelehnten Prüfung den Grund aus dem Rückgabepuffer statt des allgemeinen Texts", () => {
+    const rueckgabe =
+      "<EricBearbeiteVorgang><FehlerRegelpruefung><Nutzdatenticket>1</Nutzdatenticket>" +
+      "<Text>Feld '$/Elster[1]/DatenTeil[1]/Steuernummer[1]$': Sie haben eine ungültige Steuernummer angegeben.</Text>" +
+      "</FehlerRegelpruefung></EricBearbeiteVorgang>";
+    const { eric } = fakeEric({ code: 610001002, rueckgabe });
+    expect(bearbeite(eric)).toMatchObject({
+      code: 610001002,
+      message: "Feld „Steuernummer“: Sie haben eine ungültige Steuernummer angegeben.",
+      // Gespeichert wird der Puffer, wie ERiC ihn liefert
+      responseXml: rueckgabe,
+    });
+  });
+
   it("gibt beim Postfach mit Testmerker den Rat zum Haken „Nur Testübermittlung“ (#1791)", () => {
     const { eric } = fakeEric({ code: 610301200, serverantwort: serverFehler(601015001, "Verfahrensprüfung fehlgeschlagen.") });
     const postfach = { op: "postfach", xml: "<Elster><Testmerker>700000001</Testmerker></Elster>", datenartVersion: "PostfachAnfrage_32" };

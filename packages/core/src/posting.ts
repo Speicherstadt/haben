@@ -176,7 +176,14 @@ export function inputTaxAccount(kontenrahmen: Kontenrahmen, rate: BasisPoints): 
 /** Wie ein Beleg bezahlt wird: offen über die Bank (Abgleich in Phase 4) oder privat ausgelegt. */
 export type DocumentPayment = "bank" | "privat" | "kasse";
 
-export { belegZahlungPosting, documentPosting, einfuhrumsatzsteuerIssues, hatPrivatteil, type Privatteil } from "./document-posting.ts";
+export {
+  belegZahlungPosting,
+  documentPosting,
+  einfuhrumsatzsteuerIssues,
+  einfuhrumsatzsteuerPositionenIssues,
+  hatPrivatteil,
+  type Privatteil,
+} from "./document-posting.ts";
 export { invoiceCashPaymentPosting, invoicePaymentPosting } from "./ist-zahlung.ts";
 
 /**

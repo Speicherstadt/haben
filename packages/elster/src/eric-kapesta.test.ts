@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ericMeldungen } from "./formatprobe.ts";
+import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { ericHomeIn } from "./install.ts";
 import { buildKapEStAXml, KAPESTA_JAHRE, type KapEStAInput } from "./kapesta.ts";
 import { hatJahresPlugin } from "./eric-plugins.ts";

@@ -1,4 +1,4 @@
-import { inBasisPoints, inCents } from "@haben/core";
+import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, inBasisPoints, inCents, SELF_ASSESSED_TAX_KEYS } from "@haben/core";
 import { z } from "zod";
 import { documentReferenceSchema } from "../belege/index.ts";
 import { MAX_DOCUMENT_MB } from "./http.ts";
@@ -96,7 +96,7 @@ const documentSummaryShape = {
     .describe(
       "Storniert: Datum der Gegenbuchung, die die Buchung aufhebt (im noch nicht gemeldeten Zeitraum der Belegbuchung deren Datum, sonst der Tag des Stornos); der Beleg bleibt gebucht und unveränderlich",
     ),
-  url: z.url().describe("Seite des Belegs in Haben, dort wird geprüft und gebucht"),
+  url: z.url().describe("Seite des Belegs in Haben"),
 };
 
 export const documentSummarySchema = z.object(documentSummaryShape).register(responseSchemas, { id: "DocumentSummary" });
@@ -109,9 +109,22 @@ export const documentSchema = z
     extractedBy: z.enum(["zugferd", "xrechnung", "ki", "manuell"]).nullable().describe("Woher die Felder stammen"),
     extractionError: z.string().nullable().describe("Hinweis oder Fehler der Auslesung"),
     supplierUstId: z.string(),
+    supplierContactId: z.uuid().nullable().describe("Lieferant aus den Kontakten (GET /kontakte/{id}); null = frei eingetragen"),
     dueDate: isoDate.nullable(),
+    serviceFrom: isoDate.nullable().describe("Beginn des Leistungszeitraums laut Beleg"),
+    serviceTo: isoDate.nullable().describe("Ende des Leistungszeitraums laut Beleg; „ausgeführt am“ ist der letzte Tag"),
     payment: z.enum(["bank", "privat", "kasse"]),
+    paidAt: isoDate.nullable().describe("„Bezahlt am“ bei payment privat; null = Belegdatum"),
+    reverseCharge: z
+      .enum(SELF_ASSESSED_TAX_KEYS)
+      .nullable()
+      .describe("Steuer schuldest du selbst: eu, drittland oder bau nach § 13b UStG, ig_erwerb beim innergemeinschaftlichen Erwerb; null ohne"),
+    erstattetBezahltes: z.boolean().describe("Gutschrift über die Bank, die bereits Bezahltes erstattet (§ 17 UStG)"),
+    teilleistungen13b: z.boolean().describe("Bei § 13b für eine EU-Leistung: Teilleistungen je Monat des Leistungszeitraums"),
     note: z.string(),
+    statedGross: inCents(z.number().int())
+      .nullable()
+      .describe(`Gesamt laut Beleg in Belegwährung, nur zum Abgleich mit den Positionen; null ohne Abgleich; ${CENTS}`),
     net: inCents(z.number().int()).describe(`Netto in Euro; ${CENTS}`),
     tax: inCents(z.number().int()).describe(`Steuer in Euro; ${CENTS}`),
     ...documentTaxShape,
@@ -123,6 +136,7 @@ export const documentSchema = z
             .nullable()
             .describe("Kategorie der Position, z. B. software; privatentnahme für einen Privatanteil; null, solange nicht zugeordnet"),
           description: z.string().describe("Freie Beschreibung der Position; leer ohne"),
+          ownAccountId: z.uuid().nullable().describe("Eigenes Sachkonto der Kategorie; null = das Konto der Kategorie"),
           taxRate: inBasisPoints(z.number().int()).describe("Steuersatz in Basispunkten, 1900 = 19 %"),
           net: inCents(z.number().int()).describe(`Netto in Euro; ${CENTS}`),
           tax: inCents(z.number().int()).describe(`Anteil an der Steuer des Satzes in Euro; ${CENTS}`),
@@ -139,8 +153,18 @@ export const documentSchema = z
     issues: z.array(z.string()).describe("Was vor dem Buchen noch fehlt; leer, wenn bereit oder gebucht"),
     replacedById: z.uuid().nullable().describe("Bei einem stornierten Beleg: der neu erfasste Beleg mit derselben Datei"),
     replacesId: z.uuid().nullable().describe("Bei einer Neuerfassung: der stornierte Beleg, den dieser ersetzt"),
+    asset: z
+      .object({
+        name: z.string(),
+        kind: z.enum(ASSET_KIND_KEYS),
+        method: z.enum(ASSET_METHOD_KEYS),
+        usefulLifeMonths: z.number().int().nullable(),
+      })
+      .nullable()
+      .describe("Angaben zur Anlage bei der Kategorie anlage; sonst null"),
     assetId: z.uuid().nullable().describe("Anlage, die beim Buchen aus dem Beleg entstand (GET /anlagen/{id}); sonst null"),
     updatedAt: timestamp,
+    version: z.string().describe("Stand des Belegs; Ändern und Buchen verlangen ihn und lehnen mit 409 ab, wenn sich der Beleg seither geändert hat"),
   })
   .register(responseSchemas, { id: "Document" });
 
