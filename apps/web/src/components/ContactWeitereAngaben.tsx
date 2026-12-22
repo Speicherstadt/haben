@@ -7,7 +7,7 @@ import { type BankverbindungOption, BankverbindungField } from "./Bankverbindung
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
 import { Field } from "./Field.tsx";
 import { parseSkontoRows, SkontoFields, type SkontoRow } from "./SkontoFields.tsx";
-import { ContactPersonenkonten, type PersonenkontenStand, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
+import { ContactPersonenkonten, type PersonenkontenStand, personenkontenKurz, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
 import { WeitereAngaben } from "./WeitereAngaben.tsx";
 
 export interface KontaktWeitereWerte {
@@ -120,8 +120,7 @@ export function ContactWeitereAngaben({
   const bankverbindung = bankverbindungen.liste.find((b) => b.id === bankverbindungId)?.bezeichnung ?? "";
   const [steuer, setSteuer] = useState<SteuerVorgabe>({ taxTreatment: initial.taxTreatment ?? "", taxExemption: initial.taxExemption ?? null });
   const kurz = kontaktWeitereKurz({
-    debitorNr: personenkonten.rollen.debitor ? nummern.debitor.text : "",
-    kreditorNr: personenkonten.rollen.kreditor ? nummern.kreditor.text : "",
+    ...personenkontenKurz(initial, nummern, personenkonten.rollen),
     hourlyRate,
     leitwegId,
     unsereLieferantennummer,

@@ -1,3 +1,4 @@
+import { PERSONENKONTO_BEREICH } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -86,7 +87,7 @@ export const getNaechstePersonenkonten = createServerFn({ method: "GET" })
 /** Kontakt, der eine doppelte Nummer schon hat, für den Link an der Meldung (#1439); null = keiner, etwa bei einer freigehaltenen */
 export const getPersonenkontoInhaber = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.object({ rolle: personenkontoRolle, nummer: z.number().int() }))
+  .validator(z.object({ rolle: personenkontoRolle, nummer: z.number().int().min(PERSONENKONTO_BEREICH.debitor.von).max(PERSONENKONTO_BEREICH.kreditor.bis) }))
   .handler(({ data }) => personenkontoInhaber(data.rolle, data.nummer));
 
 export const archiveContact = createServerFn({ method: "POST" })

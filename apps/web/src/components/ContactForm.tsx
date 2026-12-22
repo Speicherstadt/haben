@@ -155,7 +155,7 @@ export function ContactForm({
     },
     { feldregeln: true },
   );
-  const { busy, notice, form, onSubmit } = useKontaktSpeichern({
+  const { busy, notice, versucht, form, onSubmit } = useKontaktSpeichern({
     contact,
     onSaved,
     onUpdated,
@@ -228,7 +228,7 @@ export function ContactForm({
         wanted={{ isCustomer: prefill?.isCustomer ?? false, isSupplier: prefill?.isSupplier ?? false }}
         {...(onPickExisting ? { onPickExisting } : {})}
       />
-      <NoticeBanner notice={notice ?? (saved && !personenkonten.stand.fehler ? SAVED_NOTICE : null)} />
+      <NoticeBanner notice={notice ?? (saved && !versucht ? SAVED_NOTICE : null)} />
       <FormularKnoepfe onCancel={onCancel} busy={busy} speichernText={contact ? "Speichern" : anlegenText} />
     </form>
   );
@@ -313,6 +313,8 @@ function useKontaktSpeichern({
   const navigate = useNavigate();
   const save = useServerFn(saveContact);
   const { busy, notice, setNotice, run } = useAction();
+  // „Gespeichert“ vom vorigen Speichern gilt ab dem nächsten Versuch nicht mehr; gelingt er, entsteht das Formular neu
+  const [versucht, setVersucht] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -334,6 +336,7 @@ function useKontaktSpeichern({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setVersucht(true);
     if (!check()) return;
     const daten = new FormData(event.currentTarget);
     const eingaben = kontaktEingaben(daten, ownSkonto, skontoRows, kommunikation);
@@ -368,5 +371,5 @@ function useKontaktSpeichern({
     });
   }
 
-  return { busy, notice, form, onSubmit };
+  return { busy, notice, versucht, form, onSubmit };
 }

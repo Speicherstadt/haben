@@ -1,5 +1,6 @@
 import { PERSONENKONTO_BEREICH, PERSONENKONTO_LABEL, type PersonenkontoRolle } from "@haben/core";
 import { useRef } from "react";
+import { flushSync } from "react-dom";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
@@ -16,6 +17,12 @@ export type PersonenkontoEingaben = Record<PersonenkontoRolle, { text: string; v
 export const personenkontoEingaben = (gespeichert: Gespeichert): PersonenkontoEingaben => ({
   debitor: { text: String(gespeichert.debitorNr ?? ""), vergeben: false },
   kreditor: { text: String(gespeichert.kreditorNr ?? ""), vergeben: false },
+});
+
+/** Die Nummern für die Überschrift von „Weitere Angaben“: die Eingabe, bei einer abgewählten Rolle die gespeicherte, denn sie bleibt */
+export const personenkontenKurz = (gespeichert: Gespeichert, werte: PersonenkontoEingaben, rollen: Record<PersonenkontoRolle, boolean>) => ({
+  debitorNr: rollen.debitor ? werte.debitor.text : String(gespeichert.debitorNr ?? ""),
+  kreditorNr: rollen.kreditor ? werte.kreditor.text : String(gespeichert.kreditorNr ?? ""),
 });
 
 /** Fehler zu einer Nummer am Feld; kontaktId: der Kontakt, der sie schon hat */
@@ -52,6 +59,8 @@ export interface PersonenkontenProps extends PersonenkontenStand {
  * nicht mit (kontaktEingaben), und eine gespeicherte Nummer bleibt am Kontakt.
  */
 export function ContactPersonenkonten({ gespeichert, werte, onWerte, onVergeben, rollen, naechste, fehler, onBearbeitet }: PersonenkontenProps) {
+  const gewaehlt = ROLLEN.filter((rolle) => rollen[rolle]);
+  const bereiche = gewaehlt.map((rolle) => `${PERSONENKONTO_LABEL[rolle]} ${PERSONENKONTO_BEREICH[rolle].von} bis ${PERSONENKONTO_BEREICH[rolle].bis}`);
   const behalten = ROLLEN.filter((rolle) => !rollen[rolle] && gespeichert[`${rolle}Nr`] != null);
   return (
     <>
@@ -72,11 +81,11 @@ export function ContactPersonenkonten({ gespeichert, werte, onWerte, onVergeben,
         </div>
       ))}
       <div className="field-hint" style={{ gridColumn: "1 / -1" }}>
-        <p id="personenkonten-hint" style={{ margin: 0 }}>
-          Personenkonten für den DATEV-Export an die Steuerberatung, getrennt von Kunden- und Lieferantennummer.
+        <p id="personenkonten-hint" hidden={gewaehlt.length === 0} style={{ margin: 0 }}>
+          Personenkonten für den DATEV-Export an die Steuerberatung, getrennt von Kunden- und Lieferantennummer. {`Optional, ${bereiche.join(", ")}.`}
         </p>
         {/* Folge der Rolle weiter oben: steht leer bereit, damit der Screenreader sie ansagt */}
-        <div aria-live="polite">
+        <div aria-live="polite" style={{ marginTop: behalten.length > 0 ? 8 : 0 }}>
           {behalten.map((rolle) => (
             <p key={rolle} style={{ margin: 0 }}>
               {`DATEV-${PERSONENKONTO_LABEL[rolle]} ${gespeichert[`${rolle}Nr`]} bleibt gespeichert; das Feld dazu erscheint mit der Rolle ${KONTAKTROLLE[rolle]}.`}
@@ -112,15 +121,19 @@ function PersonenkontoFeld({
       describedBy="personenkonten-hint"
       labelEnd={
         vorschlag !== null &&
-        !wert.vergeben && (
+        !wert.vergeben &&
+        // Eine getippte Nummer ersetzt der Klick nicht, außer sie wurde abgelehnt
+        (wert.text.trim() === "" || fehler !== null) && (
           <button
             type="button"
             className="btn btn-ghost field-label-action"
             aria-label={`Nummer vergeben: ${label}`}
             onClick={() => {
-              onWert({ text: String(vorschlag), vergeben: true });
-              onVergeben?.();
-              // Der Knopf verschwindet; im Feld steht jetzt die Nummer
+              // Erst zeichnen, dann den Fokus setzen: Der Screenreader liest beim Fokus Nummer und Hinweis; der Knopf verschwindet
+              flushSync(() => {
+                onWert({ text: String(vorschlag), vergeben: true });
+                onVergeben?.();
+              });
               feld.current?.focus();
             }}
           >
