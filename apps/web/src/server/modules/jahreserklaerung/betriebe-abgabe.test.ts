@@ -731,4 +731,54 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     });
     expect(await betriebeDesJahres(YEAR)).toEqual(["Beratung", "Photovoltaik"]);
   }, 120_000);
+
+  // Review Runde 3 (Frage 1): Der Befund firsttris 1 gilt auch für Frist und Wechsel zur Bilanz. Hat nur Beratung 2026 abgegeben, ist 2026 nicht
+  // erledigt, solange Photovoltaik mit der USt-Abschlusszahlung 2025 Werte hat.
+  it("Review Runde 3: die Abschlusszahlung der Umsatzsteuer 2025 im Jahr 2026 hält auch Frist und Wechsel zur Bilanz für Photovoltaik offen", async () => {
+    await reset();
+    const { euerAbgegebeneJahre } = await import("../auswertungen/index.ts");
+    await bank.allocate(actor, {
+      kind: "steuer",
+      transactionId: await umsatz("2026-02-20", -24_700),
+      amount: -24_700,
+      steuer: { art: "ust", jahr: 2025, posten: "steuer" },
+    } as never);
+    await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, transfer_ticket)
+      values ('euer', 2026, ${ber}, 'vermerk', true, 0, '', '{}', '', '', '', 'et1234567890')`;
+    expect(await euerAbgegebeneJahre()).not.toContain(2026);
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, 2027)).toBe(false);
+  }, 120_000);
+
+  /*
+   * Review Runde 3, Befund 1: Ein IAB wird oft vor der Tätigkeit gebildet (Laptop und Beamer für eine Lehrtätigkeit ab dem Folgejahr). Ohne Gewinn
+   * erfasst bleibt er ein Entwurf (geprueft = false) und gibt der Anlage EÜR noch keinen Wert. Vor e1c4d04e3 zählte der Betrieb über den IAB für das
+   * Jahr; seine Karte meldete „Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung“ und die Frist wartete. Jetzt fällt er aus der Liste, die
+   * Frist ist mit den übrigen Betrieben erledigt, und der Abzug geht in keine Abgabe ein.
+   */
+  it("Review Runde 3: ein Betrieb, dessen einziger Wert ein ungeprüfter IAB des Jahres ist, bleibt im Jahr mit dem Fehler zur Prüfung", async () => {
+    await reset();
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2025-09-01T10:00:00Z') returning id`;
+    await sql`insert into iab_abzuege (jahr, betrag, art, kosten, bestand_vollstaendig, geprueft, betrieb_id)
+      values (${YEAR}, 150000, 'neu', 300000, false, false, ${lehre!.id})`;
+    const lehrtaetigkeit = (await annual.annualOverview(YEAR, TODAY)).euer.betriebe!.find((b) => b.betrieb.id === lehre!.id);
+    expect(lehrtaetigkeit, "Lehrtätigkeit in der Liste").toBeDefined();
+    expect(lehrtaetigkeit!.issues.map((i) => i.text)).toContain("Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung.");
+    expect((await abgabe("send", ber)).ok).toBe(true);
+    expect((await abgabe("send", pv)).ok).toBe(true);
+    expect((await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status).toBe("offen");
+  }, 120_000);
+
+  /*
+   * Review Runde 3, Befund 2: Nach einer Abgabe je Betrieb ausgeschaltete Betriebe meldet die Karte als Fehler („Schalte mehrere Betriebe wieder
+   * ein, um die übrigen abzugeben“). Ohne eingeschaltete Betriebe rechnet euerJeBetrieb nichts, betriebeDesJahres kennt dann nur Abgaben und
+   * Rückfall-Betrieb: Frist und Wechsel zur Bilanz gelten als erledigt, obwohl Photovoltaik mit Werten fehlt. Vor e1c4d04e3 blieben sie offen.
+   */
+  it("Review Runde 3: nach Abgabe nur eines Betriebs und ausgeschalteten Betrieben bleiben Frist und Wechsel zur Bilanz offen", async () => {
+    await reset();
+    expect((await abgabe("send", ber)).ok).toBe(true);
+    await sql`update company set mehrere_betriebe = false`;
+    expect((await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status).toBe("offen");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(false);
+  }, 120_000);
 });
