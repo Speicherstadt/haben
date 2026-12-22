@@ -327,6 +327,29 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     expect(await ids(perMail)).toEqual([ausPortal.id]);
   }, 30_000);
 
+  it("Belegliste: Leerraum ist, was JavaScript dafür hält, auch schmale geschützte Leerzeichen; anderes Unsichtbares nicht (#1599)", async () => {
+    // Alle Zeichen von \s, unabhängig von der Liste im Code
+    const leerraum = Array.from({ length: 0xffff }, (_, i) => String.fromCharCode(i + 1)).filter((zeichen) => /\s/.test(zeichen));
+    expect(leerraum).toContain("\u202f");
+    const rand = leerraum.join("");
+    const sauber = { lieferant: "Muster GmbH", ustId: "", nummer: "P-1" };
+    const paar = async (nummer: string, roh: { supplier_name?: string; supplier_ust_id?: string; invoice_number?: string }, ustId = "") => {
+      const a = await beleg({ ...sauber, nummer, ustId });
+      const b = await beleg({ ...sauber, nummer, ustId, ...(ustId ? { lieferant: "Ganz anders" } : {}) });
+      await sql`update documents set ${sql(roh)} where id = ${b.id}`;
+      return [a.id, b.id] as const;
+    };
+    const paare = [
+      await paar("P-1", { invoice_number: `P${rand}-1` }),
+      await paar("P-2", { supplier_name: `${rand}Muster GmbH${rand}` }),
+      await paar("P-3", { supplier_ust_id: `de${rand}123456789` }, "DE123456789"),
+    ];
+    const ohneBreite = await paar("P-4", { invoice_number: "P\u200b-4" });
+    const zeilen = await inDerListe();
+    for (const [a, b] of paare) expect([zeilen.get(a)?.id, zeilen.get(b)?.id]).toEqual([b, a]);
+    expect(ohneBreite.map((id) => zeilen.get(id))).toEqual([null, null]);
+  }, 30_000);
+
   it("Belegliste: ein Beleg ohne Belegdatum gilt nicht als jüngster (#1599)", async () => {
     const mitDatum = await beleg({ nummer: "N-1" });
     const ohneDatum = await beleg({ nummer: "N-1" });
