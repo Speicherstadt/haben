@@ -162,6 +162,7 @@ export function OptionList({
   chunk,
   className,
   onOutOfView,
+  multiselectable = false,
 }: {
   /** id der Liste; die Zeilen heißen `optionId(id, row)` */
   id: string;
@@ -193,6 +194,11 @@ export function OptionList({
    * ausgeblendet ließe sie sich weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht
    */
   onOutOfView: () => void;
+  /**
+   * Mehrere Einträge gewählt (`MultiCombobox`): `aria-multiselectable`, und `aria-selected` sagt nach APG, ob ein Eintrag
+   * gewählt ist, nicht, auf welchem man steht; das zeigt `aria-activedescendant`
+   */
+  multiselectable?: boolean;
 }) {
   const count = allItems(groups).length;
   const [until, setUntil] = useState(chunk ?? Number.POSITIVE_INFINITY);
@@ -214,6 +220,7 @@ export function OptionList({
         place={chunk ? { posinset: place + 1, setsize: group.length } : undefined}
         active={index === active}
         checkmark={checkmark}
+        multiselectable={multiselectable}
         renderLabel={renderLabel}
         onSelect={() => onSelect(index)}
         onHover={onHover && index !== active ? () => onHover(index) : undefined}
@@ -243,6 +250,7 @@ export function OptionList({
           role="listbox"
           aria-label={labelledBy ? undefined : label}
           aria-labelledby={labelledBy}
+          aria-multiselectable={multiselectable || undefined}
           tabIndex={control ? 0 : undefined}
           aria-activedescendant={control && active >= 0 ? optionId(id, active) : undefined}
           onKeyDown={control?.onKeyDown}
@@ -294,6 +302,7 @@ export function OptionRow({
   place,
   active,
   checkmark,
+  multiselectable = false,
   renderLabel,
   onSelect,
   onHover,
@@ -304,6 +313,7 @@ export function OptionRow({
   place?: { posinset: number; setsize: number } | undefined;
   active: boolean;
   checkmark: boolean;
+  multiselectable?: boolean;
   renderLabel: ((item: OptionItem, state: OptionRenderState) => ReactNode | undefined) | undefined;
   onSelect: () => void;
   onHover: (() => void) | undefined;
@@ -324,8 +334,9 @@ export function OptionRow({
     id: rowId,
     role: "option",
     tabIndex: -1,
-    // APG: aria-selected trägt der Eintrag, auf dem man steht; den übernommenen Wert zeigen Haken und Fettdruck (selected)
-    "aria-selected": active,
+    // APG: In der Einfachauswahl trägt aria-selected der Eintrag, auf dem man steht; den übernommenen Wert zeigen Haken und
+    // Fettdruck (selected). In der Mehrfachauswahl sagt es, ob er gewählt ist
+    "aria-selected": multiselectable ? Boolean(item.selected) : active,
     "aria-disabled": item.disabledReason != null ? true : undefined,
     "aria-posinset": place?.posinset,
     "aria-setsize": place?.setsize,

@@ -3907,6 +3907,34 @@
       "when": 1797937699666,
       "tag": "0557_bank_auto_fee_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797941979386,
+      "tag": "0558_auto_allocation_zahlungsdienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797956574849,
+      "tag": "0559_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 560,
+      "version": "7",
+      "when": 1797956627060,
+      "tag": "0560_tags_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 561,
+      "version": "7",
+      "when": 1797959645571,
+      "tag": "0561_datev_sammelkreditor",
+      "breakpoints": true
     }
   ]
 }

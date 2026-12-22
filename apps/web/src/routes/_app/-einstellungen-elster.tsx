@@ -342,11 +342,6 @@ export function FormatCheck({ simuliert }: { simuliert: boolean }) {
                 {!r.ok && (
                   <div style={{ overflowWrap: "anywhere" }}>
                     {r.code}: {r.message}
-                    {r.meldungen.map((m) => (
-                      <div key={m} className="muted">
-                        {m}
-                      </div>
-                    ))}
                   </div>
                 )}
               </li>

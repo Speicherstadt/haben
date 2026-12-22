@@ -146,6 +146,7 @@ nav:
       - KI-Assistenten (MCP): ki-assistenten.md
       - REST-API: api.md
       - REST-API, Übersicht: api-uebersicht.md
+      - REST-API, Belege buchen: api-buchen.md
       - Webhooks: webhooks.md
       - Dokumentenarchiv: dokumentenarchiv.md
       - Eigene Seiten: eigene-seiten.md

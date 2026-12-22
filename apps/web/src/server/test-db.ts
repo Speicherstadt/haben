@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +5,9 @@ import { fileURLToPath } from "node:url";
 import type postgres from "postgres";
 import { testClient } from "./test-db-client.ts";
 import { captureVorlage, parseFastLeeren, readVorlageStand, tryFastReset } from "./test-db-vorlage.ts";
+import { databaseName, setTestEnv, testDatabaseUrl, withDatabase, workerDocumentsPath } from "./test-umgebung.ts";
+
+export { testDatabaseUrl };
 
 /*
  * Integrationstests laufen nur mit TEST_DATABASE_URL. Die Datenbank dort dient nur als Einstieg: Daneben legen die
@@ -27,24 +29,10 @@ export interface SetupTestDbOptions {
   echtePdf?: boolean;
 }
 
-/** Dieselbe Verbindung mit einer anderen Datenbank */
-function withDatabase(url: string, database: string): string {
-  const u = new URL(url);
-  u.pathname = `/${database}`;
-  return u.toString();
-}
-
-function databaseName(url: string): string {
-  return decodeURIComponent(new URL(url).pathname.slice(1));
-}
-
 /** Name der migrierten Vorlage, aus der jede Testdatei ihre Datenbank klont */
 function templateName(url: string): string {
   return `${databaseName(url)}_vorlage`;
 }
-
-/** Die Datenbank dieses Workers (VITEST_POOL_ID: 1 bis maxWorkers); ohne TEST_DATABASE_URL undefined */
-export const testDatabaseUrl = baseUrl && withDatabase(baseUrl, `${databaseName(baseUrl)}_${process.env.VITEST_POOL_ID ?? "1"}`);
 
 /*
  * Temp-Ordner der Tests: `setup` legt je Lauf $TMPDIR/haben-test-<PID>-… an und setzt TMPDIR, TMP und TEMP darauf. Worker und ihre
@@ -94,7 +82,7 @@ export function redirectTempDirs(dir: string): () => void {
  * bis zum Ende des Laufs an.
  */
 export function workerDocumentsDir(): string {
-  const dir = join(tmpdir(), `haben-belege-${process.env.VITEST_POOL_ID ?? "1"}`);
+  const dir = workerDocumentsPath();
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   return dir;
@@ -127,14 +115,9 @@ async function recreateDatabase(url: string, database: string, template?: string
 
 /** Setzt die Umgebung und bringt die Datenbank des Workers auf den Stand der Vorlage. */
 export async function setupTestDb(options: SetupTestDbOptions = {}): Promise<postgres.Sql> {
-  Object.assign(process.env, {
-    DATABASE_URL: testDatabaseUrl,
-    BETTER_AUTH_SECRET: "x".repeat(32),
-    BETTER_AUTH_URL: "http://localhost:3000",
-    HABEN_ENCRYPTION_KEY: process.env.HABEN_ENCRYPTION_KEY ?? randomBytes(32).toString("base64"),
-    DOCUMENTS_DIR: workerDocumentsDir(),
-    HABEN_TEST_STUB_PDF: options.echtePdf ? "" : "1",
-  });
+  setTestEnv();
+  workerDocumentsDir();
+  process.env.HABEN_TEST_STUB_PDF = options.echtePdf ? "" : "1";
   const vorlage = options.freshDb ? null : readVorlageStand();
   let sql = vorlage ? await tryFastReset(testDatabaseUrl!, vorlage) : null;
   if (!sql) {

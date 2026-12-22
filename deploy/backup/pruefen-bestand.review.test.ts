@@ -16,7 +16,8 @@ const sha256 = (inhalt: Buffer) => createHash("sha256").update(inhalt).digest("h
  * liegt (dritter Teil der refs, `AND pdf IS NULL`). Eine Rechnung von vor #2835 trägt den SHA-256, ihr PDF steht aber in der
  * Spalte und nie als Datei im Belegverzeichnis. pruefen.test.ts vergleicht nur die Liste mit FILE_REFERENCES.
  */
-describe.skipIf(!testDatabaseUrl)("Test-Restore mit Rechnungen aus der Zeit vor der Ablage im Speicher (Postgres)", () => {
+// Wie pruefen-verschluesselt.test.ts: Das Prüfskript legt eine Datenbank an und spielt den Dump ein, unter Last über 5 s
+describe.skipIf(!testDatabaseUrl)("Test-Restore mit Rechnungen aus der Zeit vor der Ablage im Speicher (Postgres)", { timeout: 30_000 }, () => {
   it("prüft nur die Datei der neuen Rechnung und nicht den SHA-256 einer Rechnung mit PDF in der Spalte", () => {
     const bestand = Buffer.from("%PDF-1.7 Bestand in der Spalte");
     const neu = Buffer.from("%PDF-1.7 neu im Dokumentenspeicher");

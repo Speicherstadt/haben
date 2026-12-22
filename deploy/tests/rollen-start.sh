@@ -34,11 +34,21 @@ check_health
 sh deploy/tests/rollen-pruefen.sh "$app"
 docker exec -i "$app" sh -c 'cat > /tmp/externe-module.ts && bun /tmp/externe-module.ts' < scripts/container/externe-module.ts
 docker exec -i "$app" sh < scripts/container/pdf-werkzeuge.sh
-tar -cf - scripts/container/pdf-upload.ts apps/web/src/server/modules/belege/test-text-pdf.ts \
-  | docker exec -i "$app" sh -c 'cd /tmp && tar -xf - && bun scripts/container/pdf-upload.ts'
-check_health
-# Angriff: Im laufenden Image legt Bun unter /tmp keinen übersetzten Code ab, den der Server beim nächsten Start lüde
-docker exec "$app" sh -c 'test ! -e /tmp/.cache/bun'
+app_pruefen() {
+  tar -cf - scripts/container/app-pruefen.ts apps/web/src/server/modules/belege/test-text-pdf.ts \
+    | docker exec -i "$app" sh -c 'cd /tmp && tar -xf - && bun scripts/container/app-pruefen.ts'
+  check_health
+  # Angriff: Im laufenden Image legt Bun unter /tmp keinen übersetzten Code ab, den der Server beim nächsten Start lüde
+  docker exec "$app" sh -c 'test ! -e /tmp/.cache/bun'
+}
+app_pruefen
+# Dieselbe Installation mit dem vorab übersetzten Server (#3695)
+docker exec "$app" sh -c '! tr "\0" " " < /proc/1/cmdline | grep -q aot-program-file'
+HABEN_AOT=ja "${compose[@]}" up -d --wait --wait-timeout 180 app
+app=$("${compose[@]}" ps -q app)
+docker exec "$app" sh -c 'tr "\0" " " < /proc/1/cmdline | grep -q aot-program-file'
+sh deploy/tests/rollen-pruefen.sh "$app"
+app_pruefen
 # Bestehende .env ohne zweite Adresse: unveränderter Start über den bisherigen Eigentümerzugang.
 unset DATABASE_URL MIGRATION_DATABASE_URL
 "${compose[@]}" up -d --wait --wait-timeout 180 --force-recreate app
@@ -92,4 +102,4 @@ test "$("${compose[@]}" exec -T backup psql -X -h db -d haben -Atc 'select curre
 "${compose[@]}" stop db
 health=$(curl --max-time 5 -sS -w '\n%{http_code}' "http://localhost:${HABEN_TEST_PORT:-3386}/api/health")
 test "$health" = $'{"status":"fail","reason":"database"}\n503'
-echo 'Neue Installation, Legacy-Start und Secrets als Dateien geprüft'
+echo 'Neue Installation, vorab übersetzter Server, Legacy-Start und Secrets als Dateien geprüft'
