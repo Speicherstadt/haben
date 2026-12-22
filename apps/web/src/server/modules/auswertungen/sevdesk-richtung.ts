@@ -73,7 +73,7 @@ function tipOutsideCategories(alias: string): string {
   const positions = `${alias}.raw->'positions'`;
   const count = `case when jsonb_typeof(${positions}) = 'array' then jsonb_array_length(${positions}) else 0 end`;
   const tip = `btrim(${alias}.raw->>'tip')`;
-  return `(case when ${isVoucher} and not ${income} and ${tip} ~ '^-?[0-9]+([.,][0-9]+)?$' and jsonb_array_length(${alias}.categories) > 0
+  return `(case when ${isVoucher} and not ${income} and ${tip} ~ '^-?[0-9]{1,14}([.,][0-9]+)?$' and jsonb_array_length(${alias}.categories) > 0
       and jsonb_array_length(${alias}.categories) = ${count}
     then round(abs(replace(${tip}, ',', '.')::numeric) * 100)::bigint * case when ${alias}.gross < 0 then -1 else 1 end else 0 end)`;
 }

@@ -275,6 +275,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Trinkgeld in Belegen aus einem früh
     ["ohne Trinkgeld", [{ net: "100", tax: "19", gross: "119", tip: "0" }, [["19", "100", "19"]]]],
     ["leer", [{ net: "100", tax: "19", gross: "119", tip: null }, [["19", "100", "19"]]]],
     ["kein Betrag", [{ net: "100", tax: "19", gross: "119", tip: "<anon>" }, [["19", "100", "19"]]]],
+    ["überlanger Betrag (bigint-Grenze)", [{ net: "100", tax: "19", gross: "119", tip: "9".repeat(310) }, [["19", "100", "19"]]]],
     // Trinkgeld an den Unternehmer ist Entgelt (Abschn. 10.1 Abs. 5 UStAE)
     ["Einnahme", [{ net: "100", tax: "19", gross: "124", tip: "5", creditDebit: "D" }, [["19", "100", "19"]]]],
     ["ohne Positionen", [{ net: "100", tax: "19", gross: "124", tip: "5" }, []]],
