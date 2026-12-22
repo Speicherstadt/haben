@@ -309,12 +309,13 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // § 13b nur als Vorschlag; die Beträge bleiben wie auf dem Beleg. Ob er gilt und welcher Satz dann statt 0 % steht,
   // entscheidet applyFields in documents.ts (nicht bei einer eigenen Ausgangsrechnung)
   const supplierUstId = extraction.lieferantUstId?.replace(/\s/g, "").toUpperCase().slice(0, 20) ?? "";
-  // Kein Vorschlag, wenn der Beleg Steuer ausweist (§ 14a Abs. 5 UStG: bei § 13b keine). Eine Bauleistung im Inland (§ 13b
-  // Abs. 2 Nr. 4, #1934) kommt aus Deutschland, die übrigen Fälle (EU-Ausland, Drittland, Erwerb) nicht
+  // Kein Vorschlag, wenn der Beleg Steuer ausweist (§ 14a Abs. 5 UStG: bei § 13b keine); gefragt sind die gelesenen Zeilen,
+  // eine Abrechnung ohne Aufteilung trägt keine Beträge. Eine Bauleistung im Inland (§ 13b Abs. 2 Nr. 4, #1934) kommt aus
+  // Deutschland, die übrigen Fälle (EU-Ausland, Drittland, Erwerb) nicht
   const ausDeutschland = supplierUstId.startsWith("DE");
   const vorgeschlagen = extraction.reverseCharge ?? null;
   const passtZumLand = vorgeschlagen === "bau" ? ausDeutschland || supplierUstId === "" : !ausDeutschland;
-  const reverseCharge = amounts.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
+  const reverseCharge = gelesen.amounts.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
   // Angegeben, aber nicht lesbar: etwa genau drei Nachkommastellen oder ein Betrag über der Obergrenze (#1922). Ohne diesen Hinweis fiele die
   // Summenprüfung still weg und niemand erführe, dass der gedruckte Gesamtbetrag nicht übernommen wurde. Bei einer
   // Abrechnung kommt der Betrag aus dem Rechenweg, dann betrifft der gelesene Gesamtbetrag nur noch die Auslesung
@@ -325,7 +326,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push(`Gesamtbetrag mit mehr als zwei Nachkommastellen, auf ${betrag(grossBetrag.cents)} gerundet`);
   }
   const sum = amounts.reduce((total, a) => total + a.net + a.tax, 0);
-  if (gross !== null && Math.abs(sum) !== Math.abs(gross)) {
+  // Steht die Differenz einer Abrechnung fest, aber nicht ihre Beträge je Satz, sagt das schon der Hinweis von oben
+  const merker = abrechnung?.merker ?? null;
+  const betraegeOffen = abrechnung !== null && merker === null;
+  if (!betraegeOffen && gross !== null && Math.abs(sum) !== Math.abs(gross)) {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
   // Die Summe der Beträge muss die Richtung tragen, in die der Beleg bucht (#2485). Bei einer Gutschrift ist das Minus,
@@ -343,11 +347,11 @@ export function toFields(extraction: Extraction): ExtractedFields {
   if (!keinBeleg && hinweis) warnings.push(hinweis);
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und zu dem passt, was der Beleg ausweist — bei einem
   // gewöhnlichen Beleg die Summe je Steuersatz, bei einer Abrechnung der Aufwand des Zeitraums (#3005, extraction-positionen.ts)
-  const zeilen = belegzeilen(extraction.positionen, {
+  const zeilen = belegzeilen(betraegeOffen ? null : extraction.positionen, {
     betrag,
     vorzeichen: (rate) => vorzeichenJeSatz.get(rate) ?? belegSign,
     amounts,
-    abrechnung: abrechnung ? { aufwand: abrechnung.merker.aufwand, kostenSign: mitMinusGedruckt(extraction.abrechnung?.aufwand) ? -1 : 1 } : null,
+    abrechnung: merker ? { aufwand: merker.aufwand, kostenSign: mitMinusGedruckt(extraction.abrechnung?.aufwand) ? -1 : 1 } : null,
     warnings,
   });
   // Was der Beleg sich merkt (#3005): die drei Zeilen und die Summe der Kostenpositionen. Ohne gelesene Zeilen bleibt die
@@ -355,11 +359,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // kommt aus der Summe des Satzes, nicht aus je Zeile gerundeter Steuer (`betraegeAusPositionen`, dieselbe Rechnung wie
   // beim Buchen und in der Maske): Vier Zeilen zu 19 % mit 266,83 € Netto ergeben 317,53 €, nicht 317,54 €, und die
   // angezeigte Kostensumme bleibt die Zahl, die der Beleg nennt.
-  const gemerkt: AbrechnungMerker | null = abrechnung
+  const gemerkt: AbrechnungMerker | null = merker
     ? {
-        ...abrechnung.merker,
-        kostensumme:
-          zeilen === null ? abrechnung.merker.aufwand : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + satz.tax, 0)),
+        ...merker,
+        kostensumme: zeilen === null ? merker.aufwand : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + satz.tax, 0)),
       }
     : null;
   // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der

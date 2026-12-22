@@ -13,7 +13,13 @@ Unter **Belege** legst du Eingangsrechnungen und Quittungen ab. E-Rechnungen lie
 
 <img src="screenshot-belege.png" alt="Belegdetail mit der Vorschau des Belegs links und rechts den ausgelesenen Belegdaten und Positionen mit Kategorie, Betrag und Satz" width="900">
 
-Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. In der Leiste über den Seiten wählst du die Seite, zoomst und drehst die Ansicht, im vergrößerten Beleg am Desktop zeigst du dort auch die ganze Seite; im vergrößerten Beleg und am Handy suchst du dort auch im Text des PDF (**Im Beleg suchen**, Enter geht zum nächsten Treffer) und druckst. Ist die Leiste zu schmal, etwa am Handy, stehen die letzten Knöpfe hinter **Mehr** am Ende der Leiste. **Öffnen** rechts in der Leiste zeigt das Original im eigenen Tab, herunterladen kannst du es im Menü **⋯**. Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Zeigt Haben eine Datei gar nicht an, etwa ein PDF mit Passwort, nennt es den Grund und bietet **Datei herunterladen** an. Text in einem PDF lässt sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
+Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten.
+
+- **Breite:** Am Griff zwischen Beleg und Formular ziehst du den Beleg breiter oder schmaler, ein Doppelklick darauf stellt die Breite ab Werk wieder her. Haben merkt sich die Breite in diesem Browser.
+- **Leiste über den Seiten:** Dort wählst du die Seite, zoomst und drehst die Ansicht, im vergrößerten Beleg am Desktop zeigst du auch die ganze Seite. Im vergrößerten Beleg und am Handy suchst du dort auch im Text des PDF (**Im Beleg suchen**, Enter geht zum nächsten Treffer) und druckst. Ist die Leiste zu schmal, etwa am Handy, stehen die letzten Knöpfe hinter **Mehr** am Ende.
+- **Original:** **Öffnen** rechts in der Leiste zeigt es im eigenen Tab, herunterladen kannst du es im Menü **⋯**.
+- **Seite oder Datei fehlt:** Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Zeigt Haben eine Datei gar nicht an, etwa ein PDF mit Passwort, nennt es den Grund und bietet **Datei herunterladen** an.
+- **Text:** In einem PDF lässt er sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
 
 Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Leiste über den Seiten wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
 
@@ -383,7 +389,7 @@ Unter **Positionen** steht je Position, was auf dem Beleg steht: **Kategorie**, 
 - **Am Handy** ist jede Position ein Knopf mit Kategorie, Betrag und Satz. Tippen öffnet ihre Felder von unten, **Fertig** schließt sie wieder. Verschieben geht dort über das Menü des Griffs.
 - **Ganz privat:** Im Einzelunternehmen und in der GbR wählst du die Kategorie **Privatentnahme**. Sind alle Positionen privat, bucht Haben den ganzen Beleg brutto als Entnahme ohne Vorsteuer; bei § 13b schuldest du die Umsatzsteuer trotzdem ([§ 13b Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Zum Privatkauf aus dem EU-Ausland siehe [Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg).
 - **Gutschriften** gibst du mit Minus ein. Plus- und Minus-Positionen zum selben Steuersatz lassen sich speichern, aber außer bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) nicht buchen: Kürze statt einer Minus-Position die Position, zu der der Abzug gehört; einen Rabatt auf die ganze Rechnung verteilst du anteilig auf die Positionen.
-- **Abrechnung über einen Zeitraum:** Eine Nebenkosten- oder Abschlagsabrechnung trägt als Betrag nur die Differenz aus Aufwand und geleisteten Vorauszahlungen: ein Guthaben mit Minus, eine Nachzahlung mit Plus. Die Betragszeilen sind die Kosten des Zeitraums; Haben teilt die Differenz im Verhältnis ihrer Nettokosten auf die Steuersätze und weist darauf hin. Die Vorauszahlungen buchst du bei der Zahlung.
+- **Abrechnung über einen Zeitraum:** Eine Nebenkosten- oder Abschlagsabrechnung trägt als Betrag nur die Differenz aus Aufwand und geleisteten Vorauszahlungen: ein Guthaben mit Minus, eine Nachzahlung mit Plus. Die Positionen sind die Kosten des Zeitraums; wie Haben die Differenz auf die Steuersätze teilt, steht unter [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum). Die Vorauszahlungen buchst du bei der Zahlung.
 
 Darunter stehen die Summen wie auf einer Rechnung: je Satz Netto und Umsatzsteuer, darunter **Gesamt**. In der Spalte **laut Beleg** trägst du ein, was auf dem Beleg steht:
 
@@ -501,6 +507,16 @@ Miete, und den Hinweis gibt es nur für ein Arbeitszimmer.
 Nebenkosten-, Betriebskosten- und Abschlagsabrechnungen stellen die Kosten eines Zeitraums den geleisteten Vorauszahlungen gegenüber. Haben bucht davon nur die **Differenz**: ein Guthaben als Gutschrift über den negativen Betrag, eine Nachzahlung als Beleg über den positiven. Die Abrechnung ist damit eine Rechnung aus mehreren Dokumenten ([§ 31 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__31.html), UStAE 14.1 Abs. 1 Satz 1 i. V. m. § 31 Abs. 1 UStDV); die Vorauszahlungen sind mit ihren eigenen Belegen schon Aufwand, und ein zweites Mal gebucht zählten sie doppelt.
 
 Die Kostenzeilen bleiben trotzdem stehen. Sie sind die Aufstellung der Kosten des Zeitraums und tragen Kostenart, Steuersatz und Privatanteil; gebucht wird die Differenz, und nur sie steht in der Buchhaltung und in der EÜR. Trägt die Aufstellung einen Privatanteil, ist die Entnahme der gemeinsame Anteil an der Differenz, je Steuersatz einmal gerundet, und mindert den Aufwand; bei einem Guthaben wird sie negativ.
+
+Bei mehreren Steuersätzen teilt Haben die Differenz im Verhältnis ihrer Nettokosten. Eine Minus-Position, etwa eine Gutschrift neben den Kosten, mindert dabei die Kosten ihres Satzes. Gehen Vorauszahlungen ab und sind die Kosten eines Satzes zusammen im Minus, die eines anderen im Plus, gibt es kein solches Verhältnis:
+
+| Meldung | Was du tust |
+| --- | --- |
+| Beim Speichern: „Bei einem Steuersatz sind die Kosten zusammen im Minus, bei einem anderen im Plus“ | Netto und Steuersatz der Positionen prüfen. Steht es so auf dem Beleg, **Mit KI neu auslesen** im Menü **⋯** wählen und wie in der nächsten Zeile weitermachen. |
+| Nach der Auslesung: „… bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus“ | Der Beleg trägt nur die Differenz als Gesamt. Leg je Steuersatz eine Position mit seinem Teil der Differenz an; bis dahin hält **Buchen** an. |
+
+> [!IMPORTANT]
+> Die Versionen 0.19.0 und 0.19.1 teilten manche Abrechnungen mit mehreren Steuersätzen falsch auf: solche mit einer Minus-Position und solche ohne Vorauszahlungen. Aufwand und Vorsteuer können dann falsch sein: [Storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen). Meldet **Buchen** danach, dass wenige Cent nicht verteilt sind, stell die **Beträge** der Positionen auf **Netto**.
 
 Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Die Betragsprobe gibt es nur, wenn der Beleg einen Saldo nennt; ohne Saldo prüft Haben nur die Kosten gegen die Kostensumme. Der Betrag gehört nie auf die Kostensumme.
 

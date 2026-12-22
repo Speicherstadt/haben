@@ -994,6 +994,69 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
+test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als geändert und rechnet beim Speichern neu (#3005)", async ({ browser }) => {
+  await go("/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .first()
+    .setInputFiles([{ name: "nebenkosten.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Beispiel Hausverwaltung") }]);
+  await expect(page.getByText("nebenkosten.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /nebenkosten\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await page.locator("#beleg-form").waitFor();
+  await nettoEintragen(page, "100");
+  await positionHinzufuegen(page);
+  await nettoEintragen(page, "-20", 2);
+  await positionHinzufuegen(page);
+  await nettoEintragen(page, "80", 3);
+  await pickTaxRate(satzFeld(page, 3), "7");
+  const speichern = page.getByRole("button", { name: "Speichern", exact: true });
+  const speichernUndWarten = async () => {
+    const antwort = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+    await speichern.click();
+    expect((await antwort).ok()).toBe(true);
+    await expect(speichern).toBeDisabled();
+  };
+  await speichernUndWarten();
+  // Den Merker der Abrechnung setzt nur die Auslesung. Die Beträge sind die Aufteilung bis v0.19.1: Die Gutschrift über
+  // 20,00 € zählte wie weitere Kosten. Erst schreiben, wenn die Seite nichts mehr schickt (wie bei § 13b oben)
+  await warteAufSeite(page);
+  const id = page.url().split("/").pop()!;
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const betraege = async () =>
+    (await sql`select tax_rate, net::int, tax::int from document_amounts where document_id = ${id} order by tax_rate desc`).map((r) => [
+      r.tax_rate,
+      r.net,
+      r.tax,
+    ]);
+  try {
+    const merker = { aufwand: 18_080, zahlungen: [8_080], saldo: 10_000, kostensumme: 18_080, betrag: 10_000 };
+    await sql`update documents set abrechnung = ${sql.json(merker)} where id = ${id}`;
+    await sql`update document_amounts set net = 5042, tax = 958 where document_id = ${id} and tax_rate = 1900`;
+    await sql`update document_amounts set net = 3738, tax = 262 where document_id = ${id} and tax_rate = 700`;
+    await page.reload();
+    await warteAufHydrierung(page);
+    // Ungespeichert, damit auch „Buchen“ die neue Aufteilung zuerst speichert
+    await expect(speichern).toBeEnabled();
+    await speichernUndWarten();
+    await expect.poll(betraege).toEqual([
+      [1900, 4_202, 798],
+      [700, 4_673, 327],
+    ]);
+    await page.reload();
+    await warteAufHydrierung(page);
+    await expect(speichern).toBeDisabled();
+  } finally {
+    await sql.end();
+  }
+  // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
+  await belegLoeschen(page);
+  await page.waitForURL(/\/belege(\?.*)?$/);
+});
+
 test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält das Brutto (#917)", async ({ browser }) => {
   await go("/belege");
   await page
@@ -1428,7 +1491,8 @@ test("Beleg verlassen: Navigation, Zurück und Schnellsuche fragen mit Änderung
   // Gespeichert: keine Rückfrage, eine weitere Änderung fragt wieder
   await belegAendern(adresse!, "VER-3");
   const kopf = page.locator(".page-head");
-  await kopf.getByRole("button", { name: "Speichern" }).click();
+  // Der Knopf ist schon während des Speicherns gesperrt: Ohne die Antwort abzuwarten, fragt der Klick danach unter Last nach
+  await mitServerAufrufen(page, () => kopf.getByRole("button", { name: "Speichern" }).click());
   await expect(kopf.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await warteAufSeite(page);
   await navigationsLink("Kontakte").click();

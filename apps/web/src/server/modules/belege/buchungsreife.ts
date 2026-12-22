@@ -8,7 +8,6 @@ import {
   einzigeKontierung,
   customRateProblem,
   elektroAvailable,
-  formatEuro,
   isCustomRate,
   VOLLER_ABZUG,
   assetIssues,
@@ -44,9 +43,9 @@ import type { Document, DocumentAmount } from "./documents.ts";
 
 /** Beleg mit dem abgeleiteten Zustand `inVorlage` (#3298), für die Buchungsprüfung */
 type DocumentMitZustand = Document & { inVorlage?: boolean };
+import { abrechnungAufteilungIssue, abrechnungBetragProblem, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
 import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
-import { belegKategorie, ganzPrivat, istEntnahme, type Belegposition } from "./positionen.ts";
-import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
+import { type Belegposition, belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
@@ -117,46 +116,6 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
   // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
   if (rechtsform && !privatZulaessig(rechtsform) && positionen.some(istEntnahme)) issues.push("Einen Privatanteil gibt es nur im Einzelunternehmen");
   return [...issues, ...satzIssues(splitLines(positionen), amounts)];
-}
-
-/**
- * Bei einer Abrechnung über einen Zeitraum bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto und
- * Kostenstellen); die Positionen sind die Aufstellung der Kosten und werden nicht gebucht (#3005). Ein Privatanteil an
- * einer Kostenposition ist entschieden: Er gilt für die Differenz dieser Position, gebucht wird weiter die Differenz,
- * und die Vorsteuer trägt nur der betriebliche Teil (belegbuchung.ts). Mehrere Kontierungen und verschiedene
- * Privatanteile in einem Beleg sind es nicht: Der Beleg hält dann an, statt still etwas anderes zu buchen, als die
- * Aufstellung zeigt.
- */
-function abrechnungKontierung(
-  amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
-  positionen: readonly Belegposition[],
-  rechtsform?: Rechtsform,
-): string[] {
-  // Ein Privatanteil ist im Einzelunternehmen eine Entnahme; in GmbH und UG wäre er Arbeitslohn oder verdeckte
-  // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
-  if (rechtsform && !privatZulaessig(rechtsform) && positionen.some(istEntnahme)) return ["Einen Privatanteil gibt es nur im Einzelunternehmen"];
-  const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
-  // Eine rein private Abrechnung hat keine betriebliche Kontierung; sie bucht wie ganzPrivat einen Beleg und nicht wie eine Aufteilung
-  if (!eine && !ganzPrivat(positionen))
-    return [
-      "Bei einer Abrechnung bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto, Kostenstelle); die Positionen tragen mehrere. Lege für jede Kontierung einen Beleg an",
-    ];
-  if (abrechnungPrivatteil(amounts, positionen).verschieden) return [ABRECHNUNG_VERSCHIEDENE_ANTEILE];
-  // Die Positionen tragen die Kosten, die Beträge die Differenz: satzIssues vergliche beides und meldete jeden Beleg als Fehler
-  return [];
-}
-
-/**
- * Die Betragsprobe #3212 auf dem Server: Der Betrag des Belegs ist der Saldo laut Abrechnung, mit demselben Vorzeichen.
- * Der Saldo im Merker trägt das Vorzeichen des Rechenwegs (Guthaben negativ) und übersteht das Speichern; die Maske
- * nennt denselben Fehler, und hier hält die Probe das Buchen an, auch wenn ein Entwurf das falsche Vorzeichen trägt.
- */
-function abrechnungBetragProblem(doc: Document, amounts: DocumentAmount[]): string | null {
-  const { abrechnung } = doc;
-  if (!abrechnung || abrechnung.saldo === null) return null;
-  const gross = totalsOf(amounts, doc.reverseCharge).gross;
-  if (gross === abrechnung.saldo) return null;
-  return `Der Betrag ist ${formatEuro(gross)}, der Saldo laut Abrechnung ${formatEuro(abrechnung.saldo)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
 }
 
 /**
@@ -262,6 +221,8 @@ export function bookingIssueList(
   // falschem Vorzeichen im Feld ließe sich aber speichern, und die Richtung steht im Merker (`saldo`), nicht im Betrag.
   const betragProblem = abrechnungBetragProblem(doc, amounts);
   if (betragProblem) issues.push({ text: betragProblem, feld: "abrechnung" });
+  const aufteilung = abrechnungAufteilungIssue(doc, amounts, positionen);
+  if (aufteilung) issues.push(aufteilung);
   // Nicht abziehbare Geschenke (#2474): ohne Vorsteuer zu ihrem Satz, nicht mit § 13b oder Erwerb
   const ohneAbzug = vorsteuerabzugProblem(positionen, doc.reverseCharge, anteil);
   if (ohneAbzug) add(ohneAbzug);

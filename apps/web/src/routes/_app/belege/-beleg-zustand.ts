@@ -33,9 +33,8 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
     data.amounts.map((a) => a.taxRate),
     vorsteuerAnteilWeichtAb(data.ohneVorsteuerabzug, [doc.vorsteuerAnteil, ...data.amounts.map((a) => a.vorsteuerAnteil)]),
   );
-  // Alte Entwürfe können noch manuell eingegebene Steuer § 13b enthalten; festgeschriebene Beträge bleiben unverändert
-  const calculateInitialTax = !readOnly && !running && Boolean(doc.reverseCharge);
-  const rowState = useDocumentRows(data, calculateInitialTax);
+  // Alte Entwürfe können überholte Beträge tragen (betraegeVeraltet); festgeschriebene bleiben unverändert
+  const rowState = useDocumentRows(data, !readOnly && !running);
   const { dirty, setDirty } = rowState;
   const { busy, notice, run } = useAction();
   // Gesperrt auch, solange gespeichert, gebucht oder neu ausgelesen wird: Danach baut die Seite das Formular mit dem neuen

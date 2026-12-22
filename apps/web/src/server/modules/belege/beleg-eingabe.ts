@@ -1,5 +1,6 @@
 import { betraegeAusPositionen, steuerDerBelegpositionen, positionenInEuro, taxOf, type BasisPoints, type Cents, PRIVATENTNAHME } from "@haben/core";
 import { UserError } from "../../errors.ts";
+import { saetzeGegenlaeufig } from "./abrechnung-rundung.ts";
 import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput } from "./splits.ts";
@@ -61,6 +62,15 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
 export const ABRECHNUNG_NUR_EURO =
   "Eine Abrechnung über einen Zeitraum gibt es nur in Euro: Die Differenz wird im Verhältnis der Kosten auf die Steuersätze verteilt.";
 
+/**
+ * Warum sich die Differenz nicht auf die Kostenpositionen aufteilen lässt. Speichern lehnt damit ab, und ein gespeicherter
+ * Entwurf nennt denselben Grund vor dem Buchen (abrechnung-buchungsreife.ts)
+ */
+export const abrechnungNichtTeilbar = (kosten: Parameters<typeof saetzeGegenlaeufig>[0]): string =>
+  saetzeGegenlaeufig(kosten)
+    ? "Bei einem Steuersatz sind die Kosten zusammen im Minus, bei einem anderen im Plus. Daraus lässt sich die Differenz nicht auf die Steuersätze aufteilen. Bitte Netto und Steuersatz der Positionen prüfen."
+    : "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen.";
+
 /** Eine Betragszeile, aus der eine Abrechnung ohne Kostenpositionen die Differenz nehmen kann */
 export type AbrechnungsSatz = {
   taxRate: BasisPoints;
@@ -93,7 +103,7 @@ export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: Abrec
   if (geteilt === null)
     throw new UserError(
       kosten.length > 0
-        ? "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen."
+        ? abrechnungNichtTeilbar(kosten)
         : "Die Differenz der Abrechnung lässt sich nicht aufteilen: Es gibt weder Kostenpositionen noch Beträge, aus denen sie sich auf die Steuersätze verteilen lässt; bitte Netto und Steuersatz der Beträge prüfen.",
     );
   return geteilt.map((a) => ({

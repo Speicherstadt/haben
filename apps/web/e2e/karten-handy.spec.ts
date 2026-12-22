@@ -162,7 +162,8 @@ for (const breite of [375, 1280]) {
 
 test("Am Handy: Referenz der Überweisung in Monospace auf einer Zeile, Punkte in „Zu erledigen“ und Ablage an der Innenkante", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await oeffnen(page, "/belege");
+  // Alle: Liegt ein Beleg zu prüfen da, etwa aus einem gleichzeitigen Test, zeigt die Liste sonst nur diesen
+  await oeffnen(page, "/belege?status=alle");
   const ablage = await page.locator(".dropzone").evaluate((zone) => {
     const wort = [...zone.querySelectorAll(".nowrap")].find((el) => el.textContent === "E-Rechnungen")!;
     return {

@@ -1,0 +1,84 @@
+import { einzigeKontierung, formatEuro, gemischteVorzeichen, privatZulaessig, type BasisPoints, type Cents, type Rechtsform } from "@haben/core";
+import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
+import { abrechnungNichtTeilbar } from "./beleg-eingabe.ts";
+import { totalsOf } from "./belegbuchung.ts";
+import type { Document, DocumentAmount } from "./documents.ts";
+import { abrechnungBetraege, ohneTeilung, type Betragszeile } from "./extraction-abrechnung.ts";
+import { ganzPrivat, istEntnahme, type Belegposition } from "./positionen.ts";
+
+/*
+ * Was vor dem Buchen einer Abrechnung über einen Zeitraum fehlt (#3005, aus buchungsreife.ts): Kontierung, Privatanteil,
+ * Aufteilung der Differenz und die Probe des Betrags gegen den Saldo.
+ */
+
+/**
+ * Bei einer Abrechnung über einen Zeitraum bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto und
+ * Kostenstellen); die Positionen sind die Aufstellung der Kosten und werden nicht gebucht (#3005). Ein Privatanteil an
+ * einer Kostenposition ist entschieden: Er gilt für die Differenz dieser Position, gebucht wird weiter die Differenz,
+ * und die Vorsteuer trägt nur der betriebliche Teil (belegbuchung.ts). Mehrere Kontierungen und verschiedene
+ * Privatanteile in einem Beleg sind es nicht: Der Beleg hält dann an, statt still etwas anderes zu buchen, als die
+ * Aufstellung zeigt.
+ */
+export function abrechnungKontierung(
+  amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
+  positionen: readonly Belegposition[],
+  rechtsform?: Rechtsform,
+): string[] {
+  // Ein Privatanteil ist im Einzelunternehmen eine Entnahme; in GmbH und UG wäre er Arbeitslohn oder verdeckte
+  // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
+  if (rechtsform && !privatZulaessig(rechtsform) && positionen.some(istEntnahme)) return ["Einen Privatanteil gibt es nur im Einzelunternehmen"];
+  const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
+  // Eine rein private Abrechnung hat keine betriebliche Kontierung; sie bucht wie ganzPrivat einen Beleg und nicht wie eine Aufteilung
+  if (!eine && !ganzPrivat(positionen))
+    return [
+      "Bei einer Abrechnung bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto, Kostenstelle); die Positionen tragen mehrere. Lege für jede Kontierung einen Beleg an",
+    ];
+  if (abrechnungPrivatteil(amounts, positionen).verschieden) return [ABRECHNUNG_VERSCHIEDENE_ANTEILE];
+  // Die Positionen tragen die Kosten, die Beträge die Differenz: satzIssues vergliche beides und meldete jeden Beleg als Fehler
+  return [];
+}
+
+/**
+ * Passt die gespeicherte Aufteilung der Differenz zu den Kostenpositionen? Bis v0.19.1 zählte eine Minus-Position beim
+ * Verteilen wie eine Plus-Position, und wo es nichts zu teilen gab, verschob ein Rundungscent den ganzen Betrag. „Buchen“
+ * speichert nur einen geänderten Beleg, und eine Neuerfassung übernimmt die Beträge des Originals: Ohne diese Probe buchten
+ * solche Entwürfe weiter die falsche Vorsteuer, während die Vorschau schon die richtige zeigt. Speichern rechnet neu; dafür
+ * steht `amounts` am Hinweis, daran erkennt das Formular den Beleg als geändert (-beleg-felder.ts).
+ *
+ * Geteilte Beträge ohne Minus neben Plus bleiben, wie die Auslesung sie las. Ergeben die Positionen schon die Differenz,
+ * darf der Beleg die Steuer anders runden als Haben, bis zu einem Cent je Position. Bei § 13b und Erwerb ist der Betrag
+ * netto, die Aufteilung rechnet brutto: Dort gibt es keine Probe.
+ */
+export function abrechnungAufteilungIssue(
+  { abrechnung: merker, reverseCharge }: Pick<Document, "abrechnung" | "reverseCharge">,
+  amounts: readonly Betragszeile[],
+  positionen: readonly Belegposition[],
+): { text: string; feld?: "amounts" } | null {
+  if (!merker || reverseCharge) return null;
+  const gemischt = gemischteVorzeichen(positionen.map((p) => p.net));
+  const ungeteilt = ohneTeilung(positionen, merker) !== null;
+  if (!gemischt && !ungeteilt) return null;
+  const soll = abrechnungBetraege(positionen, merker);
+  if (soll === null) return gemischt ? { text: abrechnungNichtTeilbar(positionen).replace(/\.$/, "") } : null;
+  const spielraum = ungeteilt ? positionen.length : 0;
+  const gleich = (a: Cents, b: Cents) => Math.abs(a - b) <= spielraum;
+  // Eine kostenlose Zeile oder ein aufgehobener Satz bucht nichts und fehlt deshalb oft auf einer der beiden Seiten
+  const mitBetrag = (zeilen: readonly Betragszeile[]) => zeilen.filter((a) => a.net !== 0 || a.tax !== 0);
+  const [ist, erwartet] = [mitBetrag(amounts), mitBetrag(soll)];
+  const passt =
+    erwartet.length === ist.length && erwartet.every((s) => ist.some((a) => a.taxRate === s.taxRate && gleich(a.net, s.net) && gleich(a.tax, s.tax)));
+  return passt ? null : { text: "Die Aufteilung der Differenz passt nicht zu den Kostenpositionen; speichere den Beleg neu", feld: "amounts" };
+}
+
+/**
+ * Die Betragsprobe #3212 auf dem Server: Der Betrag des Belegs ist der Saldo laut Abrechnung, mit demselben Vorzeichen.
+ * Der Saldo im Merker trägt das Vorzeichen des Rechenwegs (Guthaben negativ) und übersteht das Speichern; die Maske
+ * nennt denselben Fehler, und hier hält die Probe das Buchen an, auch wenn ein Entwurf das falsche Vorzeichen trägt.
+ */
+export function abrechnungBetragProblem(doc: Document, amounts: DocumentAmount[]): string | null {
+  const { abrechnung } = doc;
+  if (!abrechnung || abrechnung.saldo === null) return null;
+  const gross = totalsOf(amounts, doc.reverseCharge).gross;
+  if (gross === abrechnung.saldo) return null;
+  return `Der Betrag ist ${formatEuro(gross)}, der Saldo laut Abrechnung ${formatEuro(abrechnung.saldo)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
+}

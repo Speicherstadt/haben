@@ -5,7 +5,8 @@ import { entwurfMenue } from "./InvoiceEditorActions.tsx";
 import { InvoiceReplacementNotice } from "./InvoiceReplacementNotice.tsx";
 import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { PreviewButton, type DocumentPreview } from "./DocumentPreview.tsx";
+import type { DocumentPreview } from "./DocumentPreview.tsx";
+import { PreviewButton } from "./PreviewButton.tsx";
 import { Status } from "./Status.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
