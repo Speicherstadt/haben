@@ -185,6 +185,19 @@ it("Vorschau mit „davon privat“ zeigt 3,80 €, wenn die gespeicherte Entnah
   });
 });
 
+it.each<Basis>(["brutto", "netto"])("neben „davon privat“ bekommt der Betrieb von 15,00 € statt 28,00 € seinen Teil nach Netto: 6,43 € (%s)", (basis) => {
+  // Von 100,00 € Telefon sind 40,00 € privat, dazu 40,00 € ganz privat: 15,00 € × 60 / 140 = 6,43 €, × 40 / 140 = 4,29 €
+  const zeilen: readonly Zeile[] = [
+    ["telefon", 6_000, 1_200],
+    ["privatentnahme", 4_000, 800],
+    ["privatentnahme", 4_000, 800],
+  ];
+  const { positionen } = oeffne(zeilen, basis, [{}, { parentId: 1 }, {}]);
+  const { gespeichert, vorschau } = ergebnis(positionen, { 1900: "15,00" }, basis);
+  expect(gespeichert[0]).toEqual(["telefon", 6_000, 643]);
+  expect(vorschau).toEqual([{ net: 6_000, tax: 643 }]);
+});
+
 it("Vorschau mit zwei Betrieben teilt die Steuer der Positionen wie das Speichern", () => {
   const daten = {
     ...detail(),

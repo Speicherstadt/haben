@@ -1,6 +1,6 @@
 import { PRIVATENTNAHME, steuerDerBelegpositionen, type BasisPoints, type Cents, type DocumentRateAmount, type NettoSteuer } from "@haben/core";
 import { type Basis, type PositionState, saetzeDerPositionen, speicherzeilen } from "./-beleg-positionen.ts";
-import { type entnahmenVon, nettoSteuer } from "./-beleg-privatanteil.ts";
+import { entnahmenVon, nettoSteuer } from "./-beleg-privatanteil.ts";
 
 type Satzbetrag = NettoSteuer & { taxRate: BasisPoints };
 
@@ -18,12 +18,24 @@ type Satzbetrag = NettoSteuer & { taxRate: BasisPoints };
 export function mitGeltenderSteuer(positionen: readonly PositionState[], saetze: readonly Satzbetrag[], basis: Basis): readonly PositionState[] {
   if (positionen.every((p) => p.tax === null)) return positionen;
   const gerechnet = saetzeDerPositionen(positionen, {}, basis);
+  const neuVerteilt = neuVerteilteSaetze(positionen, saetze, basis);
   const gilt = (p: PositionState) => {
+    if (neuVerteilt.has(p.taxRate)) return true;
     const satz = saetze.find((s) => s.taxRate === p.taxRate);
     if (satz?.net === p.imSatz?.net && satz?.tax === p.imSatz?.tax) return true;
     return satz?.tax === gerechnet?.find((s) => s.taxRate === p.taxRate)?.tax && nettoSteuer(p, basis)?.tax === p.tax;
   };
   return positionen.map((p) => (gilt(p) ? p : { ...p, tax: null }));
+}
+
+/**
+ * Sätze mit „davon privat“, deren gespeicherte Steuern zusammen nicht mehr in die Steuer laut Beleg passen: Der Server
+ * verteilt dort alle neu. Fiele nur die der eigenen Privatentnahme weg, passte die alte der Unterzeile wieder und bliebe.
+ */
+function neuVerteilteSaetze(positionen: readonly PositionState[], saetze: readonly Satzbetrag[], basis: Basis): Set<BasisPoints> {
+  const zeilen = speicherzeilen(positionen, basis, entnahmenVon(positionen, basis));
+  const steuern = steuerDerBelegpositionen(zeilen, saetze);
+  return new Set(zeilen.flatMap((z, i) => (z.parentId !== null && z.tax !== null && z.tax !== steuern[i] ? [z.taxRate] : [])));
 }
 
 /** Steuer je Privatentnahme, wie der Server sie beim Speichern in Euro verteilt; Schlüssel ist die Position oder Unterzeile */
