@@ -307,9 +307,9 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
   }, 30_000);
 
   /** E-Rechnung RE-2026/0815 über den echten Weg des Imports, mit eigenem Lieferanten und eigener USt-IdNr. */
-  async function eRechnung(lieferant: string, ustId: string) {
+  async function eRechnung(lieferant: string, ustId: string, nummer = "RE-2026/0815") {
     const vorlage = readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
-    const xml = vorlage.replace("DE987654328", ustId).replace("Netzwerk Hosting GmbH", lieferant);
+    const xml = vorlage.replace("DE987654328", ustId).replace("Netzwerk Hosting GmbH", lieferant).replaceAll("RE-2026/0815", nummer);
     const { id } = await documents.uploadDocument(actor, { bytes: new TextEncoder().encode(xml), filename: `rechnung-${++fileSeq}.xml` });
     return pruefling(id);
   }
@@ -320,6 +320,20 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     const zeilen = await inDerListe();
     expect({ ausPortal: zeilen.get(ausPortal.id)?.id, perMail: zeilen.get(perMail.id)?.id }).toEqual({ ausPortal: perMail.id, perMail: ausPortal.id });
   }, 30_000);
+
+  it.each(["USt-IdNr.", "Rechnungsnummer"])(
+    "Belegliste: E-Rechnungen mit übergroßer %s legen sie nicht lahm (#1599)",
+    async (feld) => {
+      // Von außen, etwa über das Belegpostfach: 20 Dateien zu je 0,1 MB, das Feld fast nur Leerzeichen, die Nummer überall gleich
+      const lang = " ".repeat(100_000);
+      for (let i = 0; i < 20; i++)
+        await eRechnung(`Angreifer ${i}`, feld === "USt-IdNr." ? `DE${lang}${i}` : `DE${i}`, feld === "USt-IdNr." ? "RE-1" : `RE${lang}1`);
+      const von = performance.now();
+      expect((await inDerListe()).size).toBe(20);
+      expect(performance.now() - von).toBeLessThan(3_000);
+    },
+    60_000,
+  );
 
   it("Belegliste: eine Abfrage für die ganze Seite, gleich viele bei mehr Belegen mit Treffer (#1599)", async () => {
     const { db } = await import("../../db/index.ts");
