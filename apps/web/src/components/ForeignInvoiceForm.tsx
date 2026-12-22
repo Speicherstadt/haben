@@ -18,7 +18,7 @@ import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
-import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage } from "./ForeignInvoiceParts.tsx";
+import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { ForeignInvoiceReferences, type ForeignReferences } from "./ForeignInvoiceReferences.tsx";
 import { FOREIGN, nurNetto, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
@@ -164,6 +164,12 @@ export function ForeignInvoiceForm({
   const belegart = basics.art === "gutschrift" ? "Gutschrift" : "Rechnung";
   const kunde = customers.find((c) => c.id === contactId)?.name ?? "";
 
+  /** Aus der Liste oder dem Dialog „Neuer Kunde“: Die Meldung des Servers gilt dem alten */
+  function waehleKunde(id: string) {
+    setContactId(id);
+    setKundeFehler(null);
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!pruefung.check()) return;
@@ -203,24 +209,14 @@ export function ForeignInvoiceForm({
           contactId={contactId}
           error={pruefung.error("kunde")}
           vomServer={kundeFehler}
-          onContactId={(id) => {
-            setContactId(id);
-            setKundeFehler(null);
-          }}
+          onContactId={waehleKunde}
           onNewContact={setNewContactName}
           // Die Kunden lädt das Formular einmal; eine Änderung über den Stift kommt so ins Feld, ohne die Eingaben zu verlieren
           onContactSaved={(saved) => setCustomers((list) => replaceContactChoice(list, saved, "kunde"))}
         />
         <TaxSection {...steuer} kleinunternehmer={read.kleinunternehmer} kleinunternehmerAmLeistungstag={kuAmLeistungstag(read, basics)} />
         <ForeignInvoiceReferences value={referenzen} onChange={setReferenzen} />
-        <div className="actions form-footer">
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Übernehme …" : "Übernehmen"}
-          </button>
-        </div>
+        <FormFooter aktion={busy ? "Übernehme …" : "Übernehmen"} busy={busy} onClose={onClose} />
       </form>
       {/* Neben dem Formular, nicht darin: Das Formular im Dialog schickte sonst auch dieses ab */}
       <NewContactDialog
@@ -229,9 +225,9 @@ export function ForeignInvoiceForm({
         prefill={p.buyerContact ?? {}}
         onSaved={(saved) => {
           setCustomers((list) => [...list.filter((c) => c.id !== saved.id), savedAsChoice(saved)]);
-          setContactId(saved.id);
+          waehleKunde(saved.id);
         }}
-        onPickExisting={setContactId}
+        onPickExisting={waehleKunde}
         onClose={() => setNewContactName(null)}
       />
       <UebernahmeRueckfrage

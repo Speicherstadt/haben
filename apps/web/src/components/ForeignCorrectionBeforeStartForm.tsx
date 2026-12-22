@@ -7,7 +7,7 @@ import { adoptKorrekturVorStartFn, type readForeignInvoice } from "../server/fun
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
 import { Abgelegt, BezahltFrage, Lage } from "./ForeignCorrectionBeforeStartParts.tsx";
-import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage } from "./ForeignInvoiceParts.tsx";
+import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 
 type Read = Awaited<ReturnType<typeof readForeignInvoice>>;
@@ -58,6 +58,12 @@ export function ForeignCorrectionBeforeStartForm({
   const art = korrekturArt(vorStart.typeCode);
   const absenden = () => void adopt({ ...(bezahlt ? { contactId } : {}), number: p.number, issueDate: p.issueDate, bezahlt });
 
+  /** Aus der Liste oder dem Dialog „Neuer Kunde“: Die Meldung des Servers gilt dem alten */
+  function waehleKunde(id: string) {
+    setContactId(id);
+    setKundeFehler(null);
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (pruefung.check()) setFrage(true);
@@ -96,64 +102,89 @@ export function ForeignCorrectionBeforeStartForm({
             contactId={contactId}
             error={pruefung.error("kunde")}
             vomServer={kundeFehler}
-            onContactId={(id) => {
-              setContactId(id);
-              setKundeFehler(null);
-            }}
+            onContactId={waehleKunde}
             onNewContact={setNewContactName}
             onContactSaved={(saved) => setCustomers((list) => replaceContactChoice(list, saved, "kunde"))}
           />
         )}
-        <div className="actions form-footer">
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
-          {!vorStart.problem && (
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {knopf(bezahlt, art, busy)}
-            </button>
-          )}
-        </div>
+        <FormFooter aktion={vorStart.problem ? null : knopf(bezahlt, art, busy)} busy={busy} onClose={onClose} />
       </form>
-      {bezahlt ? (
-        <UebernahmeRueckfrage
-          open={frage}
-          title={`${art} ${p.number} übernehmen?`}
-          confirmLabel={`${art} übernehmen`}
-          facts={[
-            { label: "Nummer", value: p.number },
-            { label: "Kunde", value: customers.find((c) => c.id === contactId)?.name ?? "" },
-            { label: "Betrag", value: formatEuro(vorStart.gross), strong: true },
-          ]}
-          onConfirm={absenden}
-          onClose={() => setFrage(false)}
-        />
-      ) : (
-        <ConfirmDialog
-          open={frage}
-          title={`Original ${p.number} im Archiv ablegen?`}
-          confirmLabel="Im Archiv ablegen"
-          facts={[
-            { label: "Nummer", value: p.number },
-            { label: "Jahr", value: String(kalenderjahr(p.issueDate)) },
-          ]}
-          onConfirm={absenden}
-          onClose={() => setFrage(false)}
-        >
-          <p>Haben bucht nichts.</p>
-        </ConfirmDialog>
-      )}
+      <RueckfrageVorStart
+        open={frage}
+        bezahlt={bezahlt === true}
+        art={art}
+        number={p.number}
+        issueDate={p.issueDate}
+        kunde={customers.find((c) => c.id === contactId)?.name ?? ""}
+        gross={vorStart.gross}
+        onConfirm={absenden}
+        onClose={() => setFrage(false)}
+      />
       <NewContactDialog
         rolle="kunde"
         name={newContactName}
         onSaved={(saved) => {
           setCustomers((list) => [...list.filter((c) => c.id !== saved.id), savedAsChoice(saved)]);
-          setContactId(saved.id);
+          waehleKunde(saved.id);
         }}
-        onPickExisting={setContactId}
+        onPickExisting={waehleKunde}
         onClose={() => setNewContactName(null)}
       />
     </>
+  );
+}
+
+/** Bezahlt wird gebucht, offen nur abgelegt; beides erst nach der Rückfrage */
+function RueckfrageVorStart({
+  open,
+  bezahlt,
+  art,
+  number,
+  issueDate,
+  kunde,
+  gross,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  bezahlt: boolean;
+  art: string;
+  number: string;
+  issueDate: string;
+  kunde: string;
+  gross: number;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  if (!bezahlt)
+    return (
+      <ConfirmDialog
+        open={open}
+        title={`Original ${number} im Archiv ablegen?`}
+        confirmLabel="Im Archiv ablegen"
+        facts={[
+          { label: "Nummer", value: number },
+          { label: "Jahr", value: String(kalenderjahr(issueDate)) },
+        ]}
+        onConfirm={onConfirm}
+        onClose={onClose}
+      >
+        <p>Haben bucht nichts.</p>
+      </ConfirmDialog>
+    );
+  return (
+    <UebernahmeRueckfrage
+      open={open}
+      title={`${art} ${number} übernehmen?`}
+      confirmLabel={`${art} übernehmen`}
+      facts={[
+        { label: "Nummer", value: number },
+        { label: "Kunde", value: kunde },
+        { label: "Betrag", value: formatEuro(gross), strong: true },
+      ]}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   );
 }
 

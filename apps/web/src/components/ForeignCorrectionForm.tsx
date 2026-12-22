@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { adoptForeignCorrectionFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
-import { DateiAngaben, FehlerBanner, UebernahmeRueckfrage, Warnungen } from "./ForeignInvoiceParts.tsx";
+import { DateiAngaben, FehlerBanner, UebernahmeRueckfrage, Warnungen, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { Icon } from "./Icon.tsx";
 
 type Proposal = Awaited<ReturnType<typeof readForeignInvoice>>["proposal"];
@@ -90,14 +90,7 @@ export function ForeignCorrectionForm({
           ]}
         />
       </div>
-      <div className="actions form-footer">
-        <button type="button" className="btn" onClick={onClose}>
-          Abbrechen
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Übernehme …" : "Korrektur übernehmen"}
-        </button>
-      </div>
+      <FormFooter aktion={busy ? "Übernehme …" : "Korrektur übernehmen"} busy={busy} onClose={onClose} />
       <UebernahmeRueckfrage
         open={frage}
         title={`Korrektur ${proposal.number} übernehmen?`}

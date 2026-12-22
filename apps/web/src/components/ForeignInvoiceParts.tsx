@@ -44,7 +44,7 @@ export function FormMessages({ warnings, error }: { warnings: readonly string[];
   );
 }
 
-/** Angaben aus der E-Rechnung, die sich nicht ändern lassen (DESIGN.md, Gesperrte Knöpfe: `dl.facts`) */
+/** Angaben aus der E-Rechnung, die sich nicht ändern lassen (`dl.facts`) */
 export function DateiAngaben({ angaben }: { angaben: readonly { name: string; wert: string; betrag?: boolean }[] }) {
   return (
     <dl className="facts" style={{ maxWidth: 520 }}>
@@ -78,6 +78,22 @@ export function UebernahmeRueckfrage({
     <ConfirmDialog open={open} title={title} confirmLabel={confirmLabel} facts={facts} onConfirm={onConfirm} onClose={onClose}>
       <p>Haben schreibt fest und bucht; Nummer und PDF bleiben die aus dem Fremdsystem.</p>
     </ConfirmDialog>
+  );
+}
+
+/** „Abbrechen“ und die Hauptaktion, ohne `aktion` nur „Abbrechen“; solange der Server arbeitet, sagt es ihr Text */
+export function FormFooter({ aktion, busy, onClose }: { aktion: string | null; busy: boolean; onClose: () => void }) {
+  return (
+    <div className="actions form-footer">
+      <button type="button" className="btn" onClick={onClose}>
+        Abbrechen
+      </button>
+      {aktion && (
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {aktion}
+        </button>
+      )}
+    </div>
   );
 }
 

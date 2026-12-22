@@ -5,7 +5,7 @@ import { formatDate } from "../lib/format.ts";
 import { Icon } from "./Icon.tsx";
 import { adoptForeignCancellationFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
-import { DateiAngaben, FehlerBanner, UebernahmeRueckfrage, Warnungen } from "./ForeignInvoiceParts.tsx";
+import { DateiAngaben, FehlerBanner, UebernahmeRueckfrage, Warnungen, FormFooter } from "./ForeignInvoiceParts.tsx";
 
 type Proposal = Awaited<ReturnType<typeof readForeignInvoice>>["proposal"];
 
@@ -30,34 +30,9 @@ export function ForeignCancellationForm({
   onAdopted?: () => void;
   onClose: () => void;
 }) {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
+  const { error, busy, adopt } = useStornoUebernahme({ file, proposal, cancels, postfach, onAdopted });
   const [frage, setFrage] = useState(false);
   const gross = proposal.taxes.reduce((sum, t) => sum + t.net + t.tax, 0);
-
-  async function adopt() {
-    const form = new FormData();
-    form.set("file", file);
-    form.set("storno", JSON.stringify({ invoiceId: cancels.invoiceId, number: proposal.number, issueDate: proposal.issueDate }));
-    if (postfach) form.set("postfach", postfach);
-    setBusy(true);
-    setError(null);
-    try {
-      const { id } = await adoptForeignCancellationFn({ data: form });
-      if (onAdopted) {
-        setBusy(false);
-        onAdopted();
-        return;
-      }
-      await router.navigate({ to: "/rechnungen/$id", params: { id } });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Das Storno konnte nicht übernommen werden.");
-      setBusy(false);
-    }
-  }
-
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setFrage(true);
@@ -83,14 +58,7 @@ export function ForeignCancellationForm({
           ]}
         />
       </div>
-      <div className="actions form-footer">
-        <button type="button" className="btn" onClick={onClose}>
-          Abbrechen
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Übernehme …" : "Storno übernehmen"}
-        </button>
-      </div>
+      <FormFooter aktion={busy ? "Übernehme …" : "Storno übernehmen"} busy={busy} onClose={onClose} />
       <UebernahmeRueckfrage
         open={frage}
         title={`Storno ${proposal.number} übernehmen?`}
@@ -105,4 +73,46 @@ export function ForeignCancellationForm({
       />
     </form>
   );
+}
+
+/** Absenden an den Server: danach zum Storno oder zur nächsten wartenden Datei */
+function useStornoUebernahme({
+  file,
+  proposal,
+  cancels,
+  postfach,
+  onAdopted,
+}: {
+  file: File;
+  proposal: Proposal;
+  cancels: NonNullable<Proposal["cancels"]>;
+  postfach?: string | undefined;
+  onAdopted?: (() => void) | undefined;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function adopt() {
+    const form = new FormData();
+    form.set("file", file);
+    form.set("storno", JSON.stringify({ invoiceId: cancels.invoiceId, number: proposal.number, issueDate: proposal.issueDate }));
+    if (postfach) form.set("postfach", postfach);
+    setBusy(true);
+    setError(null);
+    try {
+      const { id } = await adoptForeignCancellationFn({ data: form });
+      if (onAdopted) {
+        setBusy(false);
+        onAdopted();
+        return;
+      }
+      await router.navigate({ to: "/rechnungen/$id", params: { id } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Das Storno konnte nicht übernommen werden.");
+      setBusy(false);
+    }
+  }
+
+  return { error, busy, adopt };
 }
