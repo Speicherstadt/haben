@@ -6,7 +6,9 @@ import { schema, type Tx } from "../../db/index.ts";
 import type { Company, Contact } from "../stammdaten/index.ts";
 import { textebeneNachUpload } from "../textebene/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { exemptRule, igDeliveryReportDate } from "./invoice-tax.ts";
+import { advanceProcedure } from "./advance-procedure.ts";
+import { procedureColumns } from "./invoice-finalize-columns.ts";
+import { igDeliveryReportDate } from "./invoice-tax.ts";
 import { storeInvoiceTaxes } from "./invoice-taxes.ts";
 import { buyerFrom, sellerFrom } from "./invoice-document.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
@@ -109,10 +111,16 @@ export async function createTakenOverInvoice(
       tax: p.totals.tax,
       gross: p.totals.gross,
     })
-    .returning({ id: schema.invoices.id });
-  const id = draft!.id;
+    .returning();
+  const original = p.storno ?? p.korrektur?.original;
+  const pending = { ...draft!, ...p.origin };
+  const id = pending.id;
   await tx.insert(schema.invoiceLines).values(p.lines.map((l) => ({ ...l, invoiceId: id })));
   await storeInvoiceTaxes(tx, id, p.totals.taxes);
+  // Laufende Fremdrechnungen und ihre Minderungen folgen der eigenen Festschreibung (#3728).
+  // Beim Umzug und bei einer Korrektur ohne Original liegt der Erlös in den alten Büchern.
+  const procedure =
+    "externalSource" in p.origin && (pending.kind === "rechnung" || pending.correctsId) ? await advanceProcedure(pending, [], p.company, tx) : {};
   const now = new Date();
   // Wie beim eigenen Festschreiben (invoice-finalize.ts): Mindern Storno oder Korrektur eine schon bezahlte Rechnung, hält
   // die Umbuchung „Umsatzsteuer bis zur Rückzahlung“ die Minderung bei Soll bis zur Rückzahlung (#853)
@@ -125,21 +133,13 @@ export async function createTakenOverInvoice(
         ...p.origin,
         contactVersion: p.contact.version,
         seller: sellerFrom(p.company),
-        buyer: (p.storno ?? p.korrektur?.original)?.buyer ?? buyerFrom(p.contact),
+        buyer: original?.buyer ?? buyerFrom(p.contact),
         ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
-        igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: kindOf(p) }, p.storno ?? p.korrektur?.original) : null,
+        igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: pending.kind }, original) : null,
         pdfSha256,
         xml: p.xml,
         xmlSha256: p.xml ? sha256(p.xml) : null,
-        // Fremdrechnungen zählen wie eigene nach der Leistung; aus Lexoffice übernommene meldet die Voranmeldung nicht (#1312)
-        exemptRule: exemptRule({
-          kind: kindOf(p),
-          taxTreatment: p.taxTreatment,
-          lexofficeVoucherId: "lexofficeVoucherId" in p.origin ? p.origin.lexofficeVoucherId : null,
-        }),
-        // Storno und Korrektur mindern schon Vereinnahmtes erst mit der Rückzahlung, wie beim Festschreiben (procedureColumns, #853);
-        // eine Korrektur zu einer Rechnung vor dem Start (ohne correctsId, #2911) rechnet der Plan nicht (advance-vat-plan.ts, ausAltenBuechern)
-        ...(p.storno || p.korrektur ? { reductionRule: "rueckgewaehr" as const } : {}),
+        ...procedureColumns({ ...pending, ...procedure }),
         lockedAt: now,
         updatedAt: now,
       })

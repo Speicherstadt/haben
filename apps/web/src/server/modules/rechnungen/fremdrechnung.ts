@@ -1,13 +1,4 @@
-import {
-  addDays,
-  invoicePosting,
-  leistungsdatum,
-  outgoingTaxIssues,
-  SELF_BILLED_INVOICE,
-  TAX_TREATMENT_KEYS,
-  treatmentIssues,
-  type TaxTreatment,
-} from "@haben/core";
+import { addDays, leistungsdatum, outgoingTaxIssues, SELF_BILLED_INVOICE, TAX_TREATMENT_KEYS, treatmentIssues, type TaxTreatment } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { readEInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
@@ -15,9 +6,9 @@ import { z } from "zod";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { loadCompany, sellerIssues, type Company, type Contact } from "../stammdaten/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
-import { openBooks, post } from "../buchhaltung/index.ts";
+import { openBooks } from "../buchhaltung/index.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
-import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
+import { postInvoice } from "./invoice-replacement-posting.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { behandlungNachAngaben, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
@@ -36,9 +27,8 @@ import { xmlMismatch } from "./fremdrechnung-xml.ts";
 
 /*
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): Die Rechnung ist dort geschrieben und verschickt worden und
- * behält Nummer, Datum und PDF. In Haben wird sie wie eine festgeschriebene eigene Rechnung gebucht (Forderung an Erlöse und
- * Umsatzsteuer, bei Ist-Versteuerung auf „nicht fällig“) und läuft danach durch Bankabgleich, Mahnung und Storno wie jede
- * andere. Der eigene Nummernkreis bleibt unberührt; das PDF ist das Original und wird nicht neu erzeugt.
+ * behält Nummer, Datum und PDF. In Haben wird sie wie eine festgeschriebene eigene Rechnung gebucht, auch bei Vorauszahlung
+ * vor der Leistung. Bankabgleich, Mahnung und Storno laufen wie bei eigenen Rechnungen. Das Original bleibt erhalten.
  * Anders als die Übernahme beim Umzug (archiv/legacy-open.ts) gibt es keinen Stichtag und keine Eröffnungsbuchung.
  *
  * Quellen: Entstehung der Steuer nach § 13 Abs. 1 Nr. 1 Buchst. a (Soll, mit Ablauf des Voranmeldungszeitraums der Leistung)
@@ -203,23 +193,10 @@ export async function adoptForeignInvoice(
         },
       });
       await assertForeignNumberingCurrent(tx, numbering);
-      const id = invoice.id;
-
-      await post(tx, company, {
-        date: await invoiceVatDate(invoice, tx),
-        description: `${input.art === "gutschrift" ? "Gutschrift" : "Rechnung"} ${input.number} aus dem Fremdsystem · ${contact.name}`,
-        sourceType: "invoice",
-        sourceId: id,
-        lines: invoicePosting(
-          totals,
-          company.kontenrahmen,
-          await invoicePostingMode(invoice, tx),
-          input.taxTreatment,
-          input.taxDetails?.assetDisposal ?? false,
-        ),
-      });
-      await danach?.(tx, id);
-      return { id };
+      const description = `${input.art === "gutschrift" ? "Gutschrift" : "Rechnung"} ${input.number} aus dem Fremdsystem · ${contact.name}`;
+      await postInvoice(tx, invoice, totals, company, undefined, description);
+      await danach?.(tx, invoice.id);
+      return { id: invoice.id };
     });
   } catch (error) {
     if (isUniqueViolation(error, "invoices_external_ref") || isUniqueViolation(error, "invoices_number_unique"))

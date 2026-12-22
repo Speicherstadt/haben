@@ -213,7 +213,7 @@ describe.skipIf(!testDatabaseUrl)("Vorauszahlung auf normale EUR-Inlandsrechnung
   ] as const)("$form, $mode: Bankzahlung vor Leistungsende einer übernommenen Rechnung (#3728)", async ({ form, frame, mode, month }) => {
     await sql`update company set rechtsform = ${form}, kontenrahmen = ${frame}, versteuerung = ${mode}`;
     const doc = sampleDocument({ lines: [{ description: "Betrieb Aug.–Okt.", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }] });
-    const { pdf } = await buildEInvoice({ ...doc, issueDate: "2026-10-14", dueDate: "2026-10-28", serviceFrom: null, serviceTo: null });
+    const { pdf } = await buildEInvoice({ ...doc, issueDate: "2026-10-14", dueDate: "2026-10-28", serviceFrom: undefined, serviceTo: undefined });
     const file = { bytes: pdf, filename: "betrieb.pdf", mimeType: "application/pdf" };
     const proposal = await invoices.foreignInvoiceProposal(file);
     expect(proposal.from).toBe("zugferd");

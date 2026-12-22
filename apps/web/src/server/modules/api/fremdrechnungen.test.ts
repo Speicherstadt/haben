@@ -241,10 +241,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     const proposal = await rechnungen.foreignInvoiceProposal(datei);
     const { id: invoiceId } = await rechnungen.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, datei, kleinunternehmerStand);
 
+    // Die Rechnung mit Leistungszeitraum hat bei Soll eine eigene Steuerumbuchung.
+    // Das Einliefern der Korrektur allein darf noch nichts buchen.
+    const vorher = await buchungen();
+    expect(vorher).toBe(2);
     const eingeliefert = await einliefern(t, korrekturPdf, {}, "2026-036.pdf");
     expect(eingeliefert.status).toBe(201);
     expect(eingeliefert.json).toMatchObject({ art: "korrektur", storniert: null, korrigiert: { id: invoiceId, number: "2026-034" }, hinweise: [] });
-    expect(await buchungen()).toBe(1);
+    expect(await buchungen()).toBe(vorher);
 
     const eintrag = eingeliefert.json!.id as string;
     const { id: korrekturId } = await rechnungen.adoptForeignCorrectionFile(
