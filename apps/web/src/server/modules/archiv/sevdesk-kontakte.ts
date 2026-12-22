@@ -12,28 +12,29 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
+import { addSevdeskContactWays, contactHistory, loadSevdeskContactWays } from "./sevdesk-kontaktwege.ts";
 import type { Save } from "./umzug-lauf.ts";
 
 /*
- * Kontakte aus sevDesk beim Abruf (sevdesk.ts): neu anlegen, über den Namen verknüpfen oder Rollen ergänzen. Die Leitweg-ID
- * füllt nur ein leeres Feld, wie beim Umzug aus FastBill (#3629). Was Haben nicht übernimmt, nennt der Abruf in der Liste der
- * fehlgeschlagenen Belege, solange das Feld in Haben leer ist; angelegt ist der Kontakt trotzdem.
+ * Kontakte aus sevDesk beim Abruf (sevdesk.ts): neu anlegen, über den Namen verknüpfen oder Rollen ergänzen. Leitweg-ID,
+ * Skonto und IBAN füllen nur ein leeres Feld (#3629, #3773), Kontaktwege kommen dazu (#916, sevdesk-kontaktwege.ts). Was
+ * Haben nicht übernimmt, nennt der Abruf in der Liste der fehlgeschlagenen Belege, solange das Feld in Haben leer ist;
+ * angelegt ist der Kontakt trotzdem.
  */
 
-/** 1. Kontakte mit erster Adresse und Haupt-E-Mail; eindeutige Rollen auch im Bestand ergänzen */
+/** 1. Kontakte mit erster Adresse und allen Kontaktwegen; eindeutige Rollen auch im Bestand ergänzen */
 export async function importSevdeskContacts(actor: string, client: SevdeskClient, progress: LexofficeImportProgress, save: Save) {
   const addresses: SevContactAddress[] = [];
   for await (const a of client.contactAddresses()) addresses.push(a);
-  const mails: SevCommunicationWay[] = [];
-  for await (const m of client.emailAddresses()) mails.push(m);
+  const waysBy = await loadSevdeskContactWays(client, progress);
   const addressBy = firstByContact(addresses);
-  const mailBy = firstByContact(mails);
   for await (const raw of client.contacts()) {
     if (!isSevMainContact(raw)) continue;
-    const contact = mapSevContact(raw, addressBy.get(String(raw.id)), mailBy.get(String(raw.id)));
+    const contact = mapSevContact(raw, addressBy.get(String(raw.id)));
+    const ways = waysBy.get(String(raw.id)) ?? [];
     const details = mapSevContactDetails(raw);
     const confirmedRole = contact.role === "supplier" ? { isSupplier: true } : contact.role === "customer" ? { isCustomer: true } : {};
-    const problems = await withActor(actor, async (tx) => {
+    const { problems, hint } = await withActor(actor, async (tx) => {
       const [known] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.sevdeskId, contact.sevdeskId));
       if (known) {
         // Ohne Herkunft je Rollenfeld lässt sich eine zweite Rolle nicht sicher als Importfehler erkennen.
@@ -44,7 +45,7 @@ export async function importSevdeskContacts(actor: string, client: SevdeskClient
             .set(confirmedRole)
             .where(and(eq(schema.contacts.id, known.id), eq(roleColumn, false)));
         }
-        return fillEmpty(tx, known.id, details);
+        return supplement(tx, known.id, details, ways);
       }
       const [sameName] = await tx
         .select({ id: schema.contacts.id })
@@ -57,7 +58,7 @@ export async function importSevdeskContacts(actor: string, client: SevdeskClient
           .set({ sevdeskId: contact.sevdeskId, ...confirmedRole })
           .where(eq(schema.contacts.id, sameName.id));
         progress.contactsLinked += 1;
-        return fillEmpty(tx, sameName.id, details);
+        return supplement(tx, sameName.id, details, ways);
       }
       const [created] = await tx
         .insert(schema.contacts)
@@ -72,12 +73,11 @@ export async function importSevdeskContacts(actor: string, client: SevdeskClient
           plz: contact.plz,
           ort: contact.ort,
           land: contact.land,
-          email: contact.email,
           ustId: contact.ustId,
         })
         .returning({ id: schema.contacts.id });
       progress.contacts += 1;
-      return fillEmpty(tx, created!.id, details);
+      return supplement(tx, created!.id, details, ways);
     });
     if (problems.length > 0)
       progress.failed.push({
@@ -85,22 +85,44 @@ export async function importSevdeskContacts(actor: string, client: SevdeskClient
         number: contact.kundennummer ?? contact.name,
         message: `Kontakt übernommen, ohne: ${problems.join("; ")}`,
       });
+    if (hint) progress.failed.push({ lexofficeId: `sevdesk/contact/${contact.sevdeskId}/mail`, number: contact.kundennummer ?? contact.name, message: hint });
     await save();
   }
 }
 
+async function supplement(tx: Tx, contactId: string, details: SevContactDetails, ways: readonly SevCommunicationWay[]) {
+  // Gesperrt bis zum Ende der Transaktion: Eine Änderung in Haben, die gleichzeitig läuft, überschreibt der Abruf nicht
+  await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId)).for("update");
+  const history = await contactHistory(tx, contactId);
+  const { problems, hint } = await addSevdeskContactWays(tx, contactId, ways, history);
+  return { problems: [...(await fillEmpty(tx, contactId, details, history)), ...problems], hint };
+}
+
 /**
- * Leitweg-ID nur in ein leeres Feld. Gibt zurück, was danach noch fehlt und warum: eine zu lange Leitweg-ID, solange das
- * Feld leer ist, und „umsatzsteuerbefreit“, solange der Kontakt keine eigene Umsatzsteuer-Vorgabe hat.
+ * Leitweg-ID, Skonto und IBAN nur in ein leeres Feld, das nie gefüllt war: Was jemand in Haben geleert hat, bleibt leer.
+ * Beim Skonto ist null leer („wie in den Einstellungen“), eine leere Liste heißt „kein Skonto“ und bleibt. Gibt zurück, was
+ * danach noch fehlt und warum, solange das Feld leer ist, und „umsatzsteuerbefreit“, solange der Kontakt keine eigene
+ * Umsatzsteuer-Vorgabe hat.
  */
-async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails): Promise<string[]> {
+async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails, history: readonly Record<string, unknown>[]): Promise<string[]> {
   const c = schema.contacts;
-  if (details.leitwegId)
-    await tx
-      .update(c)
-      .set({ leitwegId: details.leitwegId })
-      .where(and(eq(c.id, contactId), eq(c.leitwegId, "")));
-  const [after] = await tx.select({ leitwegId: c.leitwegId, taxTreatment: c.taxTreatment }).from(c).where(eq(c.id, contactId));
-  const open = { leitwegId: !after?.leitwegId, steuerfrei: after?.taxTreatment == null };
-  return (Object.keys(details.problems) as (keyof typeof details.problems)[]).filter((field) => open[field]).map((field) => details.problems[field]!);
+  const problems = { ...details.problems };
+  const [contact] = await tx
+    .select({ leitwegId: c.leitwegId, skonto: c.skonto, iban: c.iban, taxTreatment: c.taxTreatment, isCustomer: c.isCustomer })
+    .from(c)
+    .where(eq(c.id, contactId));
+  // Skonto am Kontakt gilt in Haben für Rechnungen an ihn, nicht für seine Rechnungen an dich: beim Lieferanten nur im Archiv,
+  // ohne Punkt beim Abruf, wie die übrigen Angaben ohne Feld in Haben
+  const skonto = contact!.isCustomer ? details.skonto : null;
+  if (!contact!.isCustomer) delete problems.skonto;
+  const neverFilled = (column: string) => history.every((version) => version[column] == null || version[column] === "");
+  const values = {
+    ...(details.leitwegId && neverFilled("leitweg_id") ? { leitwegId: details.leitwegId } : {}),
+    ...(details.iban && neverFilled("iban") ? { iban: details.iban } : {}),
+    ...(skonto && neverFilled("skonto") ? { skonto: [skonto] } : {}),
+  };
+  if (Object.keys(values).length > 0) await tx.update(c).set(values).where(eq(c.id, contactId));
+  const after = { ...contact!, ...values };
+  const open = { leitwegId: !after.leitwegId, skonto: after.skonto == null, iban: !after.iban, steuerfrei: after.taxTreatment == null };
+  return (Object.keys(problems) as (keyof typeof problems)[]).filter((field) => open[field]).map((field) => problems[field]!);
 }

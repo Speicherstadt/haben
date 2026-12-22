@@ -185,17 +185,25 @@ export function YearCheck({ year, versteuerung, product }: { year: MigrationData
       {product === SOURCES.papierkram.product && year.papierkramBank.length > 0 && <PapierkramBankSums year={year.year} rows={year.papierkramBank} />}
       {year.neutral.length > 0 && <NeutralSums year={year.year} rows={year.neutral} />}
       {year.versteuerungHinweis && (
-        <p className="banner" role="status">
+        <div className="banner banner-aktion" role="status">
           <Icon name="alert" />
           <span>{year.versteuerungHinweis}</span>
-        </p>
+          <Link to="/einrichtung" className="btn btn-sm">
+            Zur Einrichtung
+          </Link>
+        </div>
       )}
       {year.vatIssue && (
         <p className="banner banner-info" role="status">
           {year.vatIssue}
         </p>
       )}
-      {year.vat.length > 0 && <UmsatzsteuerJeMonat year={year} versteuerung={versteuerung} product={product} />}
+      {(year.vat.length > 0 || year.sevdeskEuer) && (
+        <Accordion inKarte>
+          {year.sevdeskEuer && <GewinnermittlungSevdesk year={year.year} vergleich={year.sevdeskEuer} />}
+          {year.vat.length > 0 && <UmsatzsteuerJeMonat year={year} versteuerung={versteuerung} product={product} />}
+        </Accordion>
+      )}
       {year.year === currentYear() && year.lastInvoiceNumber && (
         <p className="small" style={{ margin: 0 }}>
           Deine Rechnungsnummern sollen lückenlos weiterlaufen: Stelle die nächste Nummer in den{" "}
@@ -216,57 +224,113 @@ export function YearCheck({ year, versteuerung, product }: { year: MigrationData
 function UmsatzsteuerJeMonat({ year, versteuerung, product }: { year: MigrationData["years"][number]; versteuerung: "ist" | "soll"; product: string }) {
   const [offen, setOffen] = useState(false);
   return (
-    <Accordion inKarte>
-      <EinklappAbschnitt
-        id={`ust-monate-${year.year}`}
-        titel="Umsatzsteuer je Monat"
-        kurz={`${year.vat.length} ${year.vat.length === 1 ? "Monat" : "Monate"}`}
-        offen={offen}
-        onOffen={setOffen}
-        ebene={4}
-      >
-        <ScrollBox label={`Umsatzsteuer je Monat ${year.year}`}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Monat</th>
-                <th className="num">Kz 81</th>
-                <th className="num">Kz 86</th>
-                <th className="num">Kz 66</th>
-                {specialColumns(year.vat).map((c) => (
-                  <th key={c.key} className="num" title={c.title}>
-                    {c.label}
-                  </th>
-                ))}
-                <th className="num">Andere Sätze</th>
-              </tr>
-            </thead>
-            <tbody>
-              {year.vat.map((m) => (
-                <tr key={m.month}>
-                  <td>{MONTHS[Number(m.month.slice(5)) - 1]}</td>
-                  <td className="num">{formatEuro(m.kz81)}</td>
-                  <td className="num">{formatEuro(m.kz86)}</td>
-                  <td className="num">{formatEuro(m.kz66)}</td>
-                  {specialColumns(year.vat).map((c) => (
-                    <td key={c.key} className="num">
-                      {formatEuro(m[c.key])}
-                    </td>
-                  ))}
-                  <td className="num">{formatEuro(m.otherBase)}</td>
-                </tr>
+    <EinklappAbschnitt
+      id={`ust-monate-${year.year}`}
+      titel="Umsatzsteuer je Monat"
+      kurz={`${year.vat.length} ${year.vat.length === 1 ? "Monat" : "Monate"}`}
+      offen={offen}
+      onOffen={setOffen}
+      ebene={4}
+    >
+      <ScrollBox label={`Umsatzsteuer je Monat ${year.year}`}>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Monat</th>
+              <th className="num">Kz 81</th>
+              <th className="num">Kz 86</th>
+              <th className="num">Kz 66</th>
+              {specialColumns(year.vat).map((c) => (
+                <th key={c.key} className="num" title={c.title}>
+                  {c.label}
+                </th>
               ))}
-            </tbody>
-          </table>
-        </ScrollBox>
-        <p className="small muted">
-          Aus den übernommenen Belegen berechnet:{" "}
-          {versteuerung === "ist" ? "Einnahmen nach Zahlungsdatum (Ist-Versteuerung)" : "Einnahmen nach Rechnungsdatum (Soll-Versteuerung)"}, Ausgaben
-          (Vorsteuer, § 13b, innergemeinschaftlicher Erwerb) nach Belegdatum. Kz 21, 41 und 60 zählen immer nach Belegdatum. „Steuerfrei“ gehört in Kz 48, wenn
-          die Umsätze nach § 4 Nr. 8–29 UStG steuerfrei sind, als Kleinunternehmer ab 2025, und fehlt bei Kleinunternehmern vor 2025 ganz; „OSS“ meldest du
-          nicht in der Voranmeldung. Kleine Abweichungen entstehen, wenn in {product} nachträglich korrigiert wurde.
-        </p>
-      </EinklappAbschnitt>
-    </Accordion>
+              <th className="num">Andere Sätze</th>
+            </tr>
+          </thead>
+          <tbody>
+            {year.vat.map((m) => (
+              <tr key={m.month}>
+                <td>{MONTHS[Number(m.month.slice(5)) - 1]}</td>
+                <td className="num">{formatEuro(m.kz81)}</td>
+                <td className="num">{formatEuro(m.kz86)}</td>
+                <td className="num">{formatEuro(m.kz66)}</td>
+                {specialColumns(year.vat).map((c) => (
+                  <td key={c.key} className="num">
+                    {formatEuro(m[c.key])}
+                  </td>
+                ))}
+                <td className="num">{formatEuro(m.otherBase)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollBox>
+      <p className="small muted">
+        Aus den übernommenen Belegen berechnet:{" "}
+        {versteuerung === "ist" ? "Einnahmen nach Zahlungsdatum (Ist-Versteuerung)" : "Einnahmen nach Rechnungsdatum (Soll-Versteuerung)"}, Ausgaben (Vorsteuer,
+        § 13b, innergemeinschaftlicher Erwerb) nach Belegdatum. Kz 21, 41 und 60 zählen immer nach Belegdatum. „Steuerfrei“ gehört in Kz 48, wenn die Umsätze
+        nach § 4 Nr. 8–29 UStG steuerfrei sind, als Kleinunternehmer ab 2025, und fehlt bei Kleinunternehmern vor 2025 ganz; „OSS“ meldest du nicht in der
+        Voranmeldung. Kleine Abweichungen entstehen, wenn in {product} nachträglich korrigiert wurde.
+      </p>
+    </EinklappAbschnitt>
+  );
+}
+
+type EuerVergleich = NonNullable<MigrationData["years"][number]["sevdeskEuer"]>;
+
+/** Basis, dann was abweicht oder fehlt; „stimmt mit Haben“ nur, wenn auch kein Beleg unklar ist */
+function euerKurz(vergleich: EuerVergleich, abweichend: number): string {
+  const basis = vergleich.basis === "zufluss" ? "nach Zahlung" : "nach Belegdatum";
+  const teile = [
+    abweichend > 0 ? `${abweichend} ${abweichend === 1 ? "Summe weicht" : "Summen weichen"} ab` : null,
+    vergleich.unklar > 0 ? `${vergleich.unklar} ${vergleich.unklar === 1 ? "Beleg" : "Belege"} ohne klare Zahlung` : null,
+  ].filter(Boolean);
+  return `${basis} · ${teile.length > 0 ? teile.join(", ") : "stimmt mit Haben"}`;
+}
+
+/**
+ * Gewinnermittlung von sevDesk neben denselben Zahlen aus den übernommenen Belegen (#3629): zu, weil selten gebraucht. Die
+ * Auskunft nennt die Basis und ob alles stimmt; eine Differenz von 0 steht als „–“, damit die abweichende auffällt
+ */
+function GewinnermittlungSevdesk({ year, vergleich }: { year: number; vergleich: EuerVergleich }) {
+  const [offen, setOffen] = useState(false);
+  const abweichend = vergleich.zeilen.filter((z) => z.haben != null && z.sevdesk != null && z.haben !== z.sevdesk).length;
+  const titel = vergleich.basis === "zufluss" ? "EÜR in sevDesk" : "GuV in sevDesk";
+  return (
+    <EinklappAbschnitt id={`sevdesk-euer-${year}`} titel={titel} kurz={euerKurz(vergleich, abweichend)} offen={offen} onOffen={setOffen} ebene={4}>
+      <ScrollBox label={`${titel} ${year}`}>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Summe</th>
+              <th className="num">laut Haben</th>
+              <th className="num">laut sevDesk</th>
+              <th className="num">Differenz</th>
+            </tr>
+          </thead>
+          <tbody>
+            {vergleich.zeilen.map((z) => (
+              <tr key={z.label}>
+                <td>{z.label}</td>
+                <td className="num">{z.haben == null ? "–" : formatEuro(z.haben)}</td>
+                <td className="num">{z.sevdesk == null ? "–" : formatEuro(z.sevdesk)}</td>
+                <td className="num">{z.haben == null || z.sevdesk == null || z.haben === z.sevdesk ? "–" : formatEuro(z.haben - z.sevdesk)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollBox>
+      <p className="small muted">
+        {vergleich.basis === "zufluss"
+          ? "Nach Zu- und Abfluss: Haben zählt je Beleg aus sevDesk den Teil, der im Jahr gezahlt wurde."
+          : "sevDesk stand zum Jahresende auf GuV: beide nach Belegdatum."}{" "}
+        sevDesk zählt bei den Ausgaben die Abschreibung statt der Anschaffung und rechnet Konten wie Darlehen mit, die Haben weder als Einnahme noch als Ausgabe
+        zählt. Zahlungen der Umsatzsteuer an das Finanzamt und Erstattungen von dort stehen nur im Gewinn von sevDesk. Den Gewinn rechnet Haben für übernommene
+        Jahre nicht.
+        {vergleich.unklar > 0 &&
+          ` ${vergleich.unklar} ${vergleich.unklar === 1 ? "Beleg hat" : "Belege haben"} keine klaren Einzelzahlungen und ${vergleich.unklar === 1 ? "fehlt" : "fehlen"} in den Zahlen aus Haben.`}
+      </p>
+    </EinklappAbschnitt>
   );
 }

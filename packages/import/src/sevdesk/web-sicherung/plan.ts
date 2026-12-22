@@ -1,9 +1,12 @@
 import { kalenderjahr } from "@haben/core/wirtschaftsjahr";
 import { isSevOrderImportable, SEV_AUFTRAG_PDF_VERSIONEN } from "../auftrag.ts";
 import type { SevdeskClient } from "../client.ts";
+import { sevProfitAndLoss, sevSettingsHistory } from "../client-einstellungen.ts";
 import { mapSevStoredDocument } from "../dateiablage.ts";
 import { sevFileExpectation } from "../dateistand.ts";
+import { mapSevSettingsHistory, sevEuerAtYearEnd } from "../einstellungen.ts";
 import { isStatus } from "../error.ts";
+import { SEV_WAY_TYPES } from "../kontaktwege.ts";
 import { isSevDunning } from "../mahnung.ts";
 import { isSevCreditNoteImportable, isSevInvoiceImportable, isSevVoucherImportable } from "../map.ts";
 import { type SevPositionenArt, sevPositionenQuelle } from "../positionen-quelle.ts";
@@ -79,9 +82,9 @@ export async function sevdeskSicherungsplan(
   melde(`Buchhaltungsversion ${version}. Kontakte und Artikel …`);
   await schritt("Kontakte", async () => {
     await alle(client.contactAddresses());
-    await alle(client.emailAddresses());
     await alle(client.contacts());
   });
+  for (const type of SEV_WAY_TYPES) await schritt(`Kontaktwege ${type}`, () => alle(client.communicationWays(type)));
   await schritt("Personenkonten", () => alle(client.accountingContacts()));
   await schritt("Artikel", async () => {
     await alle(client.parts());
@@ -91,7 +94,7 @@ export async function sevdeskSicherungsplan(
   melde("Rechnungen, Gutschriften, Belege und Aufträge …");
   const gelistet = await liste(client, schritt);
   const mitPdf = await belege(client, gelistet, version, schritt, melde);
-  await nurArchiv(client, schritt, melde);
+  const voranmeldungsjahre = await nurArchiv(client, schritt, melde);
   await dateiablage(client, mitPdf, schritt, melde);
   await vorlagen(client, gelistet, schritt, melde);
   melde("Zahlungen und Bankumsätze …");
@@ -117,12 +120,36 @@ export async function sevdeskSicherungsplan(
   });
 
   const jahre = new Set<number>();
+  const alleJahre = new Set(voranmeldungsjahre);
   for (const g of gelistet) {
-    const raw = g.raw as { invoiceDate?: unknown; creditNoteDate?: unknown; voucherDate?: unknown };
-    const year = kalenderjahr(String(raw.invoiceDate ?? raw.creditNoteDate ?? raw.voucherDate ?? ""));
-    if (g.kind !== "order" && Number.isInteger(year) && year >= 2000) jahre.add(year);
+    const raw = g.raw as { invoiceDate?: unknown; creditNoteDate?: unknown; voucherDate?: unknown; orderDate?: unknown };
+    const year = kalenderjahr(String(raw.invoiceDate ?? raw.creditNoteDate ?? raw.voucherDate ?? raw.orderDate ?? ""));
+    if (!Number.isInteger(year) || year < 2000) continue;
+    alleJahre.add(year);
+    if (g.kind !== "order") jahre.add(year);
   }
+  await gewinnermittlung(client, [...alleJahre].sort(), schritt, melde);
   return { jahre: [...jahre].sort(), fehler };
+}
+
+/**
+ * Wie importSevdeskSettings: Verlauf der Einstellungen, dann je Jahr die Gewinnermittlung nach dem Stand zum Jahresende.
+ * Haben fragt Jahre mit übernommenen Belegen oder Voranmeldungen ab; der Plan nimmt jedes Jahr, das dafür in Frage kommt.
+ */
+async function gewinnermittlung(client: SevdeskClient, jahre: number[], schritt: Schritt, melde: (text: string) => void) {
+  melde("Einstellungen und Gewinnermittlung je Jahr …");
+  // Beide Endpunkte stehen nicht in der OpenAPI: 404 sichert die Aufzeichnung, ohne einen Fehler zu melden (wie importSevdeskSettings)
+  const optional404 = async <T>(run: () => Promise<T>, leer: T): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (isStatus(error, 404)) return leer;
+      throw error;
+    }
+  };
+  const verlauf = mapSevSettingsHistory((await schritt("Verlauf der Einstellungen", () => optional404(() => alle(sevSettingsHistory(client)), []))) ?? []);
+  for (const jahr of jahre)
+    await schritt(`Gewinnermittlung ${jahr}`, () => optional404(() => sevProfitAndLoss(client, jahr, sevEuerAtYearEnd(verlauf, jahr)), null));
 }
 
 type Schritt = <T>(name: string, run: () => Promise<T>) => Promise<T | null>;
@@ -197,14 +224,16 @@ async function belege(client: SevdeskClient, gelistet: Gelistet[], version: stri
 }
 
 /** Wie importSevdeskArchiveOnly: Mahnungen mit PDF, Voranmeldungen mit Protokoll, Steuerarten, Tags, Kontaktfelder, Verlauf */
-async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: string) => void) {
+async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: string) => void): Promise<number[]> {
   melde("Mahnungen, Voranmeldungen, Tags und Verlauf …");
+  const jahre: number[] = [];
   for (const raw of (await schritt("Mahnungen", () => alle(client.dunnings()))) ?? [])
     if (isSevDunning(raw)) await schritt(`Mahnung ${raw.id}`, () => client.invoicePdf(String(raw.id)));
   for (const raw of (await schritt("Voranmeldungen", () => alle(client.vatReports()))) ?? []) {
     if (!isSevVatReportArchivable(raw)) continue;
     await schritt(`Voranmeldung ${raw.id}`, async () => {
-      const documentId = mapSevVatReport(raw).documentId;
+      const { documentId, year } = mapSevVatReport(raw);
+      jahre.push(year);
       if (documentId) await client.document(documentId);
     });
   }
@@ -217,6 +246,7 @@ async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: 
   await schritt("Ordner der Dateiablage", () => alle(client.archiveList("DocumentFolder")));
   await schritt("Zeiten", () => alle(client.archiveList("ContactTimeTracking")));
   await schritt("Textvorlagen", () => alle(client.archiveList("TextTemplate")));
+  return jahre;
 }
 
 /**

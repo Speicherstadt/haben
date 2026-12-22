@@ -125,6 +125,13 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     ]);
   });
 
+  // #3293: Die Meldung gehört ans Feld „Kunde“, dafür nennt der Fehler es
+  it("nennt ohne Kunden das Feld contactId", async () => {
+    await company("SKR03", "ist");
+    const fehlt = foreign.adoptForeignInvoice(actor, input("00000000-0000-4000-8000-000000000000"), pdf, kleinunternehmerStand);
+    await expect(fehlt).rejects.toMatchObject({ message: "Der Kunde fehlt.", felder: ["contactId"] });
+  });
+
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     for (const versteuerung of ["ist", "soll"] as const) {
       const a = ACCOUNTS[kontenrahmen];

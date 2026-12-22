@@ -48,7 +48,7 @@ Unter **Überweisungen** (Menü **Ausgaben**) stellst du offene Belege zu einer 
 > [!NOTE]
 > Haben bucht dabei nichts: Bezahlt ist ein Beleg erst, wenn der [Bankabgleich](bank.md#überweisungen-aus-haben) die Abbuchung zuordnet.
 
-1. **Konto, von dem das Geld abgeht** (Auftraggeberkonto) wählen, eines der Bankkonten unter [Bank](bank.md#konten-und-verbindungen). Zahlungsdienstleister stehen nicht zur Wahl.
+1. **Konto, von dem das Geld abgeht** (Auftraggeberkonto) wählen, eines der Bankkonten unter [Bank](bank.md#konten-und-verbindungen). Zahlungsdienstleister und Kreditkarten stehen nicht zur Wahl.
 2. **Ausführungsdatum** setzen, frühestens heute.
 3. Die Belege ankreuzen, einzeln oder mit **Alle auswählen**. Darunter stehen Anzahl und Summe.
 4. **SEPA-Datei erzeugen**. Der Browser lädt die Datei `HABEN-….xml` herunter; unter **Erzeugte Dateien** bleibt sie zum erneuten Herunterladen.

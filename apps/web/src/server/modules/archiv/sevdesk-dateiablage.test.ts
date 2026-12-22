@@ -196,6 +196,8 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateiablage, Kontaktfelder, Zeiten u
     ]);
     const contactProblems = (await latest()).progress.failed.filter((f) => f.lexofficeId.startsWith("sevdesk/contact/"));
     expect(contactProblems.map((f) => [f.lexofficeId, f.message])).toEqual([
+      // Die Fixture trägt statt einer IBAN nur „<anon>“
+      ["sevdesk/contact/7101", expect.stringContaining("IBAN „<anon>“ stimmt nicht")],
       ["sevdesk/contact/7102", expect.stringContaining("in sevDesk umsatzsteuerbefreit")],
       ["sevdesk/contact/7103", "Kontakt übernommen, ohne: Leitweg-ID: höchstens 46 Zeichen"],
     ]);

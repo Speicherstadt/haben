@@ -38,7 +38,7 @@ export function korrekturVorStartProblem(xml: IncomingInvoice, start: string | n
   if (!isCancellation(xml)) return "Die E-Rechnung ist weder Gutschrift noch Korrektur mit negativem Betrag.";
   if (xml.currency !== "EUR") return `Die E-Rechnung lautet auf ${xml.currency}; Haben übernimmt hier nur Euro.`;
   if (input && xml.number !== input.number) return `Die E-Rechnung trägt die Nummer ${xml.number} statt ${input.number}.`;
-  if (input && xml.issueDate !== input.issueDate) return `Die E-Rechnung trägt das Datum ${xml.issueDate} statt ${input.issueDate}.`;
+  if (input && xml.issueDate !== input.issueDate) return `Die E-Rechnung trägt das Datum ${formatDate(xml.issueDate)} statt ${formatDate(input.issueDate)}.`;
   const refs = xml.precedingInvoices ?? [];
   if (refs.length === 0) return "Die E-Rechnung nennt keine Rechnung (BT-25).";
   if (refs.length > 1) return "Die E-Rechnung nennt mehrere Rechnungen (BT-25); Haben übernimmt hier nur eine Korrektur zu genau einer Rechnung.";

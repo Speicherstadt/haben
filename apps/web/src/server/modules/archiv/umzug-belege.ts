@@ -10,10 +10,13 @@ import {
   effectiveCategories,
   effectiveContactName,
   effectiveDirection,
+  effectivePayDate,
   effectivePayment,
+  effectiveStatus,
   effectiveTaxes,
   effectiveType,
   paymentHistoryIssue,
+  paymentStateAt,
   visiblePayment,
 } from "../auswertungen/index.ts";
 import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState } from "./dateistand.ts";
@@ -53,7 +56,7 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
     ohne_beleg: boolean;
     accounting_type_unclear: boolean;
   }>(sql`
-    select count(*) over()::int as treffer, v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
+    select count(*) over()::int as treffer, v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, ${effectiveStatus("v")} as status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
       (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as files, ${latestFileStateSql("v")} as file_state,
       coalesce((v.raw->>'ohneBeleg')::boolean, false) as ohne_beleg, ${accountingTypeUnclear("v")} as accounting_type_unclear
     from lexoffice_vouchers v
@@ -105,7 +108,7 @@ export async function legacyVoucherDetail(id: string) {
       dueDate: schema.lexofficeVouchers.dueDate,
       serviceFrom: schema.lexofficeVouchers.serviceFrom,
       serviceTo: schema.lexofficeVouchers.serviceTo,
-      status: schema.lexofficeVouchers.status,
+      status: effectiveStatus("lexoffice_vouchers"),
       contactId: schema.lexofficeVouchers.contactId,
       contactName: effectiveContactName("lexoffice_vouchers"),
       currency: schema.lexofficeVouchers.currency,
@@ -115,7 +118,8 @@ export async function legacyVoucherDetail(id: string) {
       taxes: effectiveTaxes("lexoffice_vouchers"),
       categories: effectiveCategories("lexoffice_vouchers"),
       payment: effectivePayment("lexoffice_vouchers"),
-      payDate: sql<string | null>`${schema.lexofficeVouchers.raw}->>'payDate'`,
+      payDate: effectivePayDate("lexoffice_vouchers"),
+      paymentStateAt: paymentStateAt("lexoffice_vouchers"),
       remark: schema.lexofficeVouchers.remark,
       createdAt: schema.lexofficeVouchers.createdAt,
       accountingType: accountingTypeKinds("lexoffice_vouchers"),

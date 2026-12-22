@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { refreshOwnAccountNames } from "../modules/eigene-konten/index.ts";
-import { createManualEntry, knownAccounts, loadJournal, manualEntrySchema, reverseManualEntry } from "../modules/buchhaltung/index.ts";
+import { createManualEntry, karteAufAbrechnung, knownAccounts, loadJournal, manualEntrySchema, reverseManualEntry } from "../modules/buchhaltung/index.ts";
 import { bookDatevEroeffnung, datevEroeffnung, datevEroeffnungSchema, eroeffnungAusSevdesk } from "../modules/archiv/index.ts";
 import { checkCashReversal } from "../modules/bank/index.ts";
 import { listGbrPartners, loadCompany } from "../modules/stammdaten/index.ts";
@@ -33,6 +33,7 @@ export const getManualEntryForm = createServerFn({ method: "GET" })
       bilanzEinstieg: company.bilanzEinstieg,
       wirtschaftsjahrBeginn: company.wirtschaftsjahrBeginn,
       kleinunternehmer: company.kleinunternehmer,
+      karteAufAbrechnung: await karteAufAbrechnung(),
       // GbR: Gesellschafter einer Buchung auf ein Privatkonto (#2540)
       gbrPartners: company.rechtsform === "gbr" ? await listGbrPartners() : null,
       accounts: knownAccounts(company.kontenrahmen),

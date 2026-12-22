@@ -10,7 +10,7 @@ import {
 import { eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { effectiveAmount, effectiveDirection, effectiveTaxes } from "./sevdesk-richtung.ts";
-import { effectivePayment, paymentHistoryIssue, unclearFrom } from "./payment-history.ts";
+import { effectivePayDate, effectivePayment, effectiveStatus, paymentHistoryIssue, unclearFrom } from "./payment-history.ts";
 import { legacyTakeoverCutoff } from "./altbestand-stichtag.ts";
 import { taxTypeOf } from "./altbestand-steuerart.ts";
 import { turnoverRange, unknownTurnover, type GesamtumsatzItem } from "./gesamtumsatz-quellen.ts";
@@ -43,7 +43,7 @@ async function archiveRows(q: Db | Tx) {
     .select({
       id: v.id,
       source: v.source,
-      status: v.status,
+      status: effectiveStatus("lexoffice_vouchers"),
       number: v.number,
       date: v.date,
       currency: v.currency,
@@ -53,7 +53,7 @@ async function archiveRows(q: Db | Tx) {
       taxes: effectiveTaxes("lexoffice_vouchers"),
       payment: effectivePayment("lexoffice_vouchers"),
       taxType: sql<string | null>`${taxTypeOf("lexoffice_vouchers")}`,
-      payDate: sql<string | null>`${v.raw}->>'payDate'`,
+      payDate: effectivePayDate("lexoffice_vouchers"),
     })
     .from(v)
     .where(eq(effectiveDirection("lexoffice_vouchers"), "einnahme"));
@@ -85,6 +85,8 @@ function paymentProblem(v: Voucher): string | null {
 function legacyItems(v: Voucher, year: number, cutoff: string | undefined): GesamtumsatzItem[] {
   const { start, end } = turnoverRange(year);
   if (v.payment?.history === "storno") return [];
+  // Zu einem übernommenen Posten zählt das Archiv nur bis zum Stichtag, danach die Zahlung in Haben
+  if (cutoff && cutoff < start) return [];
   const problem = paymentProblem(v);
   if (problem) {
     if (paymentHistoryIssue(v) && !unclearFrom(v, start)) return [];
