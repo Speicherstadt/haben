@@ -7,6 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import type { LegacySource } from "../../db/schema.ts";
 import { fastbillPartlyCanceledByYear } from "./fastbill-abgleich.ts";
 import { fastbillWaitingByYear } from "./fastbill-belege.ts";
+import { takenOverPaidByYear } from "./legacy-open-stand.ts";
 import { mocoOverpaidByYear } from "./moco-abgleich.ts";
 import { papierkramBankSums } from "./papierkram-bank.ts";
 import { papierkramExportAccountKinds } from "./papierkram-kategorie.ts";
@@ -74,6 +75,7 @@ async function reconciliationData() {
   const fastbillWaiting = await fastbillWaitingByYear();
   const fastbillPartlyCanceled = await fastbillPartlyCanceledByYear();
   const mocoOverpaid = await mocoOverpaidByYear();
+  const takenOverPaid = await takenOverPaidByYear();
   const papierkramBank = await papierkramBankSums();
   const years = new Set<number>(fastbillWaiting.keys());
   // Kalenderjahr: Jahre im fremden System
@@ -105,6 +107,7 @@ async function reconciliationData() {
     fastbillWaiting,
     fastbillPartlyCanceled,
     mocoOverpaid,
+    takenOverPaid,
     papierkramBank,
     versteuerungAbweichend,
     years,

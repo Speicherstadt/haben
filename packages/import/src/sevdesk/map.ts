@@ -1,16 +1,6 @@
 import type { Cents } from "@haben/core";
 import { lexDate, lexToBasisPoints, lexToCents, type ImportedPayments, type LegacyVoucher, type LegacyVoucherType } from "../lexoffice/map.ts";
-import type {
-  SevCheckAccountTransactionLog,
-  SevCommunicationWay,
-  SevContact,
-  SevContactAddress,
-  SevCreditNote,
-  SevDocumentPos,
-  SevInvoice,
-  SevVoucher,
-  SevVoucherPos,
-} from "./types.ts";
+import type { SevCommunicationWay, SevContact, SevContactAddress, SevCreditNote, SevDocumentPos, SevInvoice, SevVoucher, SevVoucherPos } from "./types.ts";
 import { taxesFromPositions } from "./steuersaetze.ts";
 
 /*
@@ -145,47 +135,22 @@ function payments(statusCode: number, gross: Cents, paidAmount: string | number 
   };
 }
 
-/** Einzelzahlung aus sevDesk: zugeordneter Betrag mit Vorzeichen der Zahlungsrichtung */
-export interface SevPaymentItem {
-  sourceId: string;
-  transactionId: string | null;
-  accountId: string | null;
-  date: string;
-  amount: Cents;
-  /** Eintrag der Zuordnung in sevDesk */
-  create?: string | null;
-}
-
-const LOG_OBJECTS: Record<string, string> = { Invoice: "invoice", CreditNote: "creditnote", Voucher: "voucher" };
+/** Was sevDesk in der Belegliste zum Zahlungsstand nennt */
+type SevPaymentFields = Pick<SevInvoice, "status" | "paidAmount" | "payDate">;
 
 /**
- * Einzelzahlungen je Beleg ("invoice/123") aus CheckAccountTransactionLog. Betrag ist amountPaid, also der dem Beleg
- * zugeordnete Teil; bei einem geteilten Umsatz nicht der Umsatzbetrag. Gelöschte Umsätze und Zahlungen ohne Datum
- * entfallen: Ob die übrigen den Zahlungsstand ergeben, prüft erst die Auswertung.
+ * Status und Zahlungsstand eines Belegs aus einem späteren Abruf der Belegliste (#2645), gerechnet gegen den archivierten
+ * Betrag: Die Archivkopie bleibt, wie sie ist, auch wenn sevDesk den Beleg inzwischen geändert hat.
  */
-export function mapSevPaymentLogs(logs: SevCheckAccountTransactionLog[]): Map<string, SevPaymentItem[]> {
-  const out = new Map<string, SevPaymentItem[]>();
-  for (const log of logs) {
-    const kind = LOG_OBJECTS[log.object?.objectName ?? ""];
-    const objectId = refId(log.object);
-    if (!kind || !objectId) continue;
-    const tx = log.checkAccountTransaction;
-    if (tx?.deletedAt) continue;
-    const date = lexDate(log.bookingDate) ?? lexDate(tx?.valueDate);
-    if (!date) continue;
-    const item: SevPaymentItem = {
-      sourceId: String(log.id),
-      transactionId: refId(log.checkAccountTransaction),
-      accountId: refId(tx?.checkAccount),
-      date,
-      amount: cents(log.amountPaid),
-      create: log.create ?? null,
-    };
-    const key = `${kind}/${objectId}`;
-    out.set(key, [...(out.get(key) ?? []), item]);
-  }
-  for (const items of out.values()) items.sort((a, b) => a.date.localeCompare(b.date) || a.sourceId.localeCompare(b.sourceId));
-  return out;
+export function mapSevPaymentState(raw: SevPaymentFields, gross: Cents): { status: string; payment: ImportedPayments } {
+  const status = sevNumber(raw.status);
+  return { status: statusName(status, String(raw.status ?? "")), payment: payments(status, gross, raw.paidAmount, raw.payDate) };
+}
+
+/** Führt sevDesk den Beleg in beiden Antworten gleich: bezahlt oder nicht, bezahlter Betrag, Zahldatum? */
+export function sameSevPaymentState(a: SevPaymentFields, b: SevPaymentFields): boolean {
+  const key = (r: SevPaymentFields) => `${sevNumber(r.status) === PAID}|${Math.abs(cents(r.paidAmount))}|${lexDate(r.payDate) ?? ""}`;
+  return key(a) === key(b);
 }
 
 function statusName(code: number, fallback: string): string {

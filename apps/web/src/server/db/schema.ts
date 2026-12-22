@@ -5502,6 +5502,34 @@ export const legacyVoucherPayments = pgTable(
 );
 
 /**
+ * Zahlungsstand eines archivierten sevDesk-Belegs aus einem späteren Abruf (#2645). Nur anhängen; es gilt der jüngste je Beleg,
+ * ohne Nachtrag die Archivkopie in lexoffice_vouchers. Die Kopie bleibt unverändert.
+ */
+export const legacyPaymentStates = pgTable(
+  "legacy_payment_states",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    voucherId: uuid("voucher_id")
+      .notNull()
+      .references(() => lexofficeVouchers.id),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    /** Zeitpunkt des Stands in der Quelle: Abruf der Belegliste, bei einer Sicherung aus der Web-Oberfläche ihr Beginn */
+    asOf: timestamp("as_of", { withTimezone: true }).notNull(),
+    status: text("status").notNull(),
+    /** Wie lexoffice_vouchers.payment ohne Einzelzahlungen, gerechnet gegen den archivierten Betrag */
+    payment: jsonb("payment").$type<LegacyPayment>().notNull(),
+    /** external_id der Zeilen in legacy_voucher_payments, die laut Quelle zu diesem Stand gehören; aufgehobene fehlen */
+    paymentIds: text("payment_ids").array().notNull(),
+    /** Antwort der API, zum Nachweis */
+    raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("legacy_payment_states_voucher_import").on(t.voucherId, t.importId), index("legacy_payment_states_voucher").on(t.voucherId, t.createdAt)],
+);
+
+/**
  * Bankumsätze der bisherigen Buchhaltung (sevDesk und Papierkram), alle Konten, auch ohne Zuordnung zu einem
  * Beleg. Nur Archiv: keine Buchung und kein Umsatz im Bankabgleich (#472). Nur anhängen; jeder Umsatz kommt einmal an, ein
  * späterer Abruf ergänzt nur neue.

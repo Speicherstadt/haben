@@ -3907,6 +3907,20 @@
       "when": 1797937699666,
       "tag": "0557_bank_auto_fee_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797948894555,
+      "tag": "0558_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797948898025,
+      "tag": "0559_zahlungsstand_umzug_trigger",
+      "breakpoints": true
     }
   ]
 }

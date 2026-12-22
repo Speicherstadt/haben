@@ -111,7 +111,13 @@ describe.skipIf(!testDatabaseUrl)("Archiv ohne JIT (Postgres)", () => {
       async *checkAccounts() {},
     } as unknown as Parameters<typeof sevdeskPayments.importSevdeskPayments>[2];
     const progress = { failed: [] } as unknown as Parameters<typeof sevdeskPayments.importSevdeskPayments>[3];
-    const heavy = await heavyPlans(() => sevdeskPayments.importSevdeskPayments("test", "import", client, progress, new AbortController().signal));
+    const heavy = await heavyPlans(() =>
+      sevdeskPayments.importSevdeskPayments("test", "import", client, progress, new AbortController().signal, {
+        asOf: new Date(),
+        backup: false,
+        raw: new Map(),
+      }),
+    );
     expect(heavy.length).toBeGreaterThan(0);
     expect(heavy.filter((p) => p.JIT).map((p) => p.JIT)).toEqual([]);
   }, 30_000);

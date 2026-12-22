@@ -30,12 +30,12 @@ export {
   mapSevContact,
   mapSevCreditNote,
   mapSevInvoice,
-  mapSevPaymentLogs,
+  mapSevPaymentState,
   mapSevVoucher,
+  sameSevPaymentState,
   sevNumber,
   type SevImportedContact,
   type SevMappedVoucher,
-  type SevPaymentItem,
 } from "./map.ts";
 export { mapSevRecurringVoucher, type SevDauerbeleg, type SevDauerbelegErgebnis } from "./dauerbeleg.ts";
 export { sevFileExpectation, sevFileFinding, type SevFileExpectation, type SevFileFinding } from "./dateistand.ts";
@@ -103,11 +103,13 @@ export {
 export { mapSevBankumsaetze, sevBankKontoArt, SEV_UMSATZ_STATUS, type SevBankKontoArt, type SevBankumsatz } from "./bankumsaetze.ts";
 export {
   mapSevCorrections,
+  mapSevPaymentLogs,
   mapSevStatusPayments,
   sevHistoryItems,
   type SevAccountingCorrection,
   type SevCorrection,
   type SevHistoryItem,
+  type SevPaymentItem,
   type SevSettlingCorrection,
   type SevStatusLog,
   type SevStatusPayment,

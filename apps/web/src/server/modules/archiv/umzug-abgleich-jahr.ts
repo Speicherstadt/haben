@@ -4,6 +4,7 @@ import { unclearFrom } from "../auswertungen/index.ts";
 import { fileCheck, fileCounts, legacyFileStatus, OPEN_FILE_STATUSES } from "./dateistand.ts";
 import { bookingsCheckDetail, type DatevBookingCounts } from "./datev-abgleich.ts";
 import { fastbillPartlyCanceledChecks, fastbillWaitingChecks } from "./fastbill-abgleich.ts";
+import { takenOverPaidChecks } from "./legacy-open-stand.ts";
 import { mocoOverpaidChecks } from "./moco-abgleich.ts";
 import type { ReconciliationCheck, ReconciliationData } from "./umzug-abgleich.ts";
 import { lexware13bChecks, lexware13bVouchers } from "./lexware-13b.ts";
@@ -233,6 +234,7 @@ function jahresPruefungen(
     ...fastbillWaitingChecks(d.fastbillWaiting.get(year)),
     ...fastbillPartlyCanceledChecks(d.fastbillPartlyCanceled.get(year)),
     ...mocoOverpaidChecks(d.mocoOverpaid.get(year)),
+    ...takenOverPaidChecks(year, d.takenOverPaid),
     ...voucherSourceChecks({ sevdeskExport, apiVouchers: vouchers.length, yearRows, withoutReceipt }),
     fileCheck(fileStatuses),
     stackCheck(bookings),
