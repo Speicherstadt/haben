@@ -222,8 +222,21 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       .abschnitte.find((a) => a.titel.startsWith("2."))!
       .absaetze.join("\n");
     expect(text).toMatch(/Auf den Konten .*„PayPal“.* ordnet Haben eindeutige Zahlungseingänge ohne Klick/);
-    expect(text).toMatch(/nur Zahlungen von Kunden.*vollen Betrag.*Gebühr bleibt.*offen.*ganzen Bestellnummer.*externe Referenz.*keiner anderen/);
+    expect(text).toMatch(/nur Zahlungen von Kunden.*vollen Betrag.*Gebühr bleibt.*eigener Umsatz.*ganzen Bestellnummer.*externe Referenz.*keiner anderen/);
     expect(text).toMatch(/Erstattungen, Rückbuchungen, Auszahlungen, von Hand eingetragene Umsätze und .*GBP, PLN oder SEK.*bucht dieses Verfahren nicht/);
+  });
+
+  it("beschreibt das Buchen der PayPal-Gebühren getrennt von der Zuordnung der Zahlungseingänge", async () => {
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, auto_fee_booking_enabled)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1, true)`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toMatch(/Auf dem Konto „PayPal“ bucht Haben die Gebühren ohne Klick.*Nebenkosten des Geldverkehrs.*system:bank-zuordnung/);
+    expect(text).not.toContain("ordnet Haben eindeutige Zahlungseingänge");
   });
 
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {

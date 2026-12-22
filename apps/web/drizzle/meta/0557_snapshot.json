@@ -1,5 +1,5 @@
 {
-  "id": "807ff5b7-cddc-428f-8d5f-29ed3c78a725",
+  "id": "c4f88d6f-aa42-4b1e-9370-e8c7b18ddee4",
   "prevId": "2fa003fd-e3e8-4550-8390-891412cb2937",
   "version": "7",
   "dialect": "postgresql",
@@ -3089,6 +3089,13 @@
           "notNull": true,
           "default": false
         },
+        "auto_fee_booking_enabled": {
+          "name": "auto_fee_booking_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3154,7 +3161,11 @@
       "checkConstraints": {
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
-          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" <> 'privat'"
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
+        },
+        "bank_accounts_auto_fee_booking": {
+          "name": "bank_accounts_auto_fee_booking",
+          "value": "not \"bank_accounts\".\"auto_fee_booking_enabled\" or (\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not distinct from 'paypal')"
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",

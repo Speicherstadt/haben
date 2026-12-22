@@ -59,6 +59,7 @@ Zahlungen ordnest du wie auf der Bank den Rechnungen zu, mit dem vollen Bruttobe
 
 - Ordnest du die Zahlung einer Rechnung oder einem Beleg zu, bleibt die Gebühr offen und erscheint danach als eigene Zeile. Das Kästchen **Gebühr mitbuchen** ist aus, weil die Gebühren von Stripe und Shopify meist unter § 13b fallen und einen Beleg brauchen; ohne ihn fehlte die Steuer in der Voranmeldung.
 - Setzt du das Häkchen, ordnet **Zuordnen und Gebühr buchen** beides zu: die Zahlung brutto, die Gebühr als Nebenkosten des Geldverkehrs ohne Steuer. Das passt bei steuerfreien Gebühren wie denen von PayPal. Für Vorsteuer oder § 13b wählst du unter **Steuer der Gebühr** den gebuchten Beleg der Gebühr.
+- Bei PayPal bucht Haben die Gebühren auf Wunsch [von selbst](#paypal-gebühren-automatisch-buchen).
 - Gebühren, die du nicht mit der Zahlung buchst, buchst du **ohne Rechnung** als Kontoführung und Bankgebühren, oder du ordnest sie der monatlichen [Sammelrechnung](#sammelrechnung-der-gebühren) des Dienstleisters zu.
 
 Gebucht wird statt auf die Bank auf das Verrechnungskonto des Dienstleisters oder, wenn gewählt, auf sein Bank-Sachkonto. Ist alles zugeordnet, steht es auf null, sobald das Guthaben ausgezahlt ist.
@@ -71,8 +72,23 @@ Unter **⋯ › Name und Zweck …** schaltest du je Konto **Eindeutige Zahlungs
 
 - Statt der Rechnungsnummer reicht die ganze [**Bestellnummer**](bank.md#vorschläge) der Rechnung (mindestens fünf Buchstaben oder Ziffern, darunter eine Ziffer; `#1042` reicht nicht, und `4500012345` zählt nicht in „4500012345-20“), wenn sie an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht und nicht deren Nummer ist, auch nicht bei einer bezahlten.
 - Eine **Rechnungsnummer nur aus Ziffern** zählt, wenn sie als Rechnung dasteht („Rechnung 1001“, „Invoice #1001“) oder allein in einem Feld des Umsatzes. „Bestellung 1001“, `WC-1001` und `#1001` meinen eine Bestellung. Mit Trennzeichen wie `2026-001` reicht sie genau so geschrieben auch am Anfang eines Feldes („2026-001 Webdesign“).
-- Die **Gebühr** bleibt offen, du buchst sie wie oben beschrieben.
+- Die **Gebühr** bucht dieser Haken nicht. Du buchst sie wie oben beschrieben, bei PayPal auf Wunsch [von selbst](#paypal-gebühren-automatisch-buchen).
 - Erstattungen, Rückbuchungen, Auszahlungen, [von Hand eingetragene](bank-von-hand.md) Umsätze, die Monatsumsätze von Google Play und App Store und die aus einer Fremdwährung umgerechneten Verkäufe von Amazon.co.uk, .pl und .se ordnest du selbst zu.
+
+### PayPal-Gebühren automatisch buchen
+
+Unter [**Name und Zweck …**](bank.md#name-und-zweck) schaltest du am PayPal-Konto **PayPal-Gebühren automatisch buchen** ein; ohne den Haken bleibt jede Gebühr offen. Nach jedem Abruf mit neuen Umsätzen und einmal je Stunde bucht Haben dann jede offene Gebühr wie **Kontoführung und Bankgebühren** im Abgleich: auf die Nebenkosten des Geldverkehrs (SKR03 4970, SKR04 6855), ohne Umsatzsteuer, eine erstattete Gebühr als Minderung. Das gilt auch für Gebühren, die beim Einschalten schon offen waren.
+
+Gebucht wird nur die Gebühr, die PayPal beim [Abruf über die API](#paypal-umsätze-über-die-api) zu einer Transaktion nennt. Offen bleiben:
+
+- eigenständige Gebühren wie eine Monats- oder Konfliktgebühr;
+- Gebühren, die nur aus einem Aktivitätenexport stammen;
+- Gebühren mit offenem [Dublettenverdacht](bank.md#dubletten) oder ungeklärtem Konflikt des Abrufs;
+- Gebühren in einem schon gemeldeten Zeitraum (Voranmeldung, Jahreserklärung, abgeschlossenes Jahr); die [Überwachung](installation-ueberwachung.md) meldet sie einmal;
+- Gebühren, deren Zuordnung du aufgehoben hast;
+- Gebühren auf einem [stillgelegten Konto](bank.md#konto-stilllegen).
+
+Buchst du die Gebühren auf eine [Sammelrechnung](#sammelrechnung-der-gebühren) von PayPal, lass den Haken aus. Die Buchung steht in der Liste als **automatisch zugeordnet**, im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) unter `system:bank-zuordnung`, und lässt sich [aufheben](bank.md#zuordnung-aufheben).
 
 ## Auszahlungen
 

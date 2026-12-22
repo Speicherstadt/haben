@@ -14,8 +14,8 @@ import { ImportMeldungen, importMessages, type ImportMessage } from "../../compo
 import type { FintsZustand } from "../../components/FintsAbruf.tsx";
 import { DateiAnleitung } from "../../components/DateiAnleitung.tsx";
 import { type DateiWeg, dateiWeg } from "../../lib/psp-wege.ts";
+import { AutomatikFeld, GebuehrenFeld } from "./-bank-konto-automatik.tsx";
 import { AnfangsbestandFelder, useAnfangsbestand } from "./-bank-anfangsbestand.tsx";
-import { AutomatikFeld } from "./-bank-konto-automatik.tsx";
 import { NeuesKontoForm } from "./-bank-konto-neu.tsx";
 import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 import { useDateiMeldungen } from "./-bank-datei-import.ts";
@@ -55,6 +55,8 @@ export function NameUndZweckDialog({
   const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
   // Ein Privatkonto bucht keine Rechnungen
   const mitAutomatik = purpose !== "privat";
+  const [autoFeeBookingEnabled, setAutoFeeBookingEnabled] = useState(account.autoFeeBookingEnabled);
+  const mitGebuehrenautomatik = dienstleister && account.provider === "paypal";
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
     name: name.trim() === "" ? "Trag einen Namen ein." : null,
@@ -78,6 +80,7 @@ export function NameUndZweckDialog({
           defaultKost2Id: kostenwahl.kost2Id,
           // Der Server schaltet sie am Privatkonto aus
           autoAllocationEnabled: mitAutomatik ? autoAllocationEnabled : undefined,
+          autoFeeBookingEnabled: mitGebuehrenautomatik ? autoFeeBookingEnabled : undefined,
         },
       });
       await router.invalidate();
@@ -154,6 +157,7 @@ export function NameUndZweckDialog({
         />
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} error={error} />}
         {mitAutomatik && <AutomatikFeld dienstleister={dienstleister} checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
+        {mitGebuehrenautomatik && <GebuehrenFeld checked={autoFeeBookingEnabled} onChange={setAutoFeeBookingEnabled} />}
         {!dienstleister && (
           <span className="small muted">
             Der Name ist nur Anzeige; Umsätze und Import über die IBAN bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen

@@ -3904,8 +3904,15 @@
     {
       "idx": 557,
       "version": "7",
-      "when": 1797938069278,
-      "tag": "0557_auto_allocation_zahlungsdienstleister",
+      "when": 1797937699666,
+      "tag": "0557_bank_auto_fee_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797941979386,
+      "tag": "0558_auto_allocation_zahlungsdienstleister",
       "breakpoints": true
     }
   ]
