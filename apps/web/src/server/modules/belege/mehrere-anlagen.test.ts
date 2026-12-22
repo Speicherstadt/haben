@@ -42,6 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
   let bank: typeof import("../bank/index.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
+  let vorgang: typeof import("../auswertungen/abgleich-vorgang.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
   let kostenstellen: typeof import("../kostenstellen/index.ts");
   const actor = "mehrere-anlagen";
@@ -55,6 +56,7 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
     bank = await import("../bank/index.ts");
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
+    vorgang = await import("../auswertungen/abgleich-vorgang.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
     kostenstellen = await import("../kostenstellen/index.ts");
   }, 30_000);
@@ -246,6 +248,23 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
       ]);
     });
 
+    it("vor #1469 immer auf 0490 gebucht: der Abgleich nimmt es als Bestand, ein anderes Konto nicht", async () => {
+      await reset();
+      const id = await entwurf([position(100_000, null)], { ...abrechnung, asset: NOTEBOOK, furtherAssets: [] });
+      await documents.bookDocument(actor, id);
+      const konten = async (konto: string) => {
+        await sql.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update journal_lines l set account = ${konto} from journal_entries e
+            where e.id = l.entry_id and e.source_id = ${id} and l.account in ('0420', '0490', '0400')`;
+        });
+        return (await vorgang.vorgangZeilen(2026)).map((z) => z.posten.replace(/^.*: /, ""));
+      };
+      expect(await konten("0420")).toEqual([]);
+      expect(await konten("0490")).toEqual([]);
+      expect(await konten("0400")).toEqual(["Konto 0400", "Konto 0420"]);
+    });
+
     it("die GWG-Grenze gilt für die gebuchte Differenz", async () => {
       await reset();
       const id = await entwurf([position(100_000, null)], { ...abrechnung, asset: LESER, furtherAssets: [] });
@@ -285,6 +304,14 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
     await documents.bookDocument(actor, id);
     const je = await Promise.all((await assets.assetsOfDocument(id)).map(async (a) => (await assets.getAsset(a.id))!.documentInputVat));
     expect(je).toEqual([false, true]);
+  });
+
+  it("„Beim Kauf Vorsteuer gezogen“ auch für die Position ohne Nummer: Sie gehört zur ersten Anlage", async () => {
+    await reset();
+    const id = await entwurf([position(100_000, null), position(200_000, 2)]);
+    await documents.bookDocument(actor, id);
+    const je = await Promise.all((await assets.assetsOfDocument(id)).map(async (a) => (await assets.getAsset(a.id))!.documentInputVat));
+    expect(je).toEqual([true, true]);
   });
 
   it("„Beim Kauf Vorsteuer gezogen“ bei zwei Betrieben: nur die Anlage des Betriebs mit Vorsteuerabzug", async () => {
