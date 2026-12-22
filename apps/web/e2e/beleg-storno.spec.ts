@@ -341,6 +341,7 @@ test("Belegliste: „Mögliche Dublette“ führt vom einen Beleg zum anderen un
   const dritter = await receipt(browser, "Doppelwerk Dahl", "DW -1", currentDay(), false);
   await gehe(page, "/belege?status=pruefen");
   await expect(merkmal(erster)).toContainText("2 mögliche Dubletten");
+  await expect(merkmal(erster)).toHaveAccessibleName(/^2 mögliche Dubletten ?, darunter Doppelwerk Dahl DW -1 vom /);
   await expect(merkmal(erster)).toHaveAttribute("href", `/belege/${dritter}`);
 
   // Aufräumen: Die Listen-Tests darunter zählen die Belege
