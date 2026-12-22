@@ -58,8 +58,8 @@ export function mitSteuerLautBeleg(positionen: readonly PositionState[], saetze:
   return positionen.map((p) => (steuern.has(p.key) ? { ...p, lautBeleg: steuern.get(p.key)! } : p));
 }
 
-/** Steuer je Privatentnahme, wie der Server sie beim Speichern in Euro verteilt; Schlüssel ist die Position oder Unterzeile */
-export function steuerDerEntnahmen(
+/** Steuer je Position und Unterzeile, wie der Server sie beim Speichern in Euro verteilt; Schlüssel ist `key` */
+export function steuerJeZeile(
   positionen: readonly PositionState[],
   basis: Basis,
   teile: ReturnType<typeof entnahmenVon>,
@@ -67,5 +67,5 @@ export function steuerDerEntnahmen(
 ): Map<number, Cents> {
   const zeilen = speicherzeilen(positionen, basis, teile);
   const steuern = steuerDerBelegpositionen(zeilen, saetze);
-  return new Map(zeilen.flatMap((z, i) => (z.category === PRIVATENTNAHME ? [[z.key, steuern[i]!] as const] : [])));
+  return new Map(zeilen.map((z, i) => [z.key, steuern[i]!]));
 }

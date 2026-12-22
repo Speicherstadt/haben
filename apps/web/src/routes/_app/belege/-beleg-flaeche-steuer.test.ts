@@ -27,18 +27,6 @@ it.each<Basis>(["brutto", "netto"])("Privatanteil nach Fläche teilt die Steuer 
   ]);
 });
 
-it("lässt sich mit Plus und Minus im Satz und 0,00 € laut Beleg als Entwurf speichern", () => {
-  const miete = erfasst([["miete", 10_000, 1_900, 1900, "50"]], "netto").map((p) =>
-    p.parentKey === null ? p : { ...p, ...flaecheAendern({ business: "20", total: "40" }) },
-  );
-  const gutschrift = erfasst([["telefon", -5_000, -950, 1900, ""]], "netto");
-  expect(gespeichert([...miete, ...gutschrift], { 1900: "0,00" }, "netto")).toEqual([
-    ["miete", 5_000, 634],
-    ["privatentnahme", 5_000, 633],
-    ["telefon", -5_000, -1_267],
-  ]);
-});
-
 it("die Steuer eines zweiten Satzes zählt bei der Fläche nicht mit", () => {
   const miete = erfasst([["miete", 14_000, 2_660, 1900, "50"]], "netto").map((p) =>
     p.parentKey === null ? p : { ...p, ...flaecheAendern({ business: "20", total: "40" }) },

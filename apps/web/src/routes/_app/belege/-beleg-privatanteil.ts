@@ -108,6 +108,16 @@ export function festAusBetrag(position: PositionState, text: string, basis: Basi
 }
 
 /**
+ * Die Position für die Anzeige, mit der Steuer, die sie und ihr Privatanteil gespeichert zusammen tragen. Nach Netto kann der
+ * Server ihr eine andere geben als die, nach der „davon privat“ gerechnet ist: Neben einer Entnahme, die ihre alte Steuer
+ * behält, verteilt er nur den Rest.
+ */
+export function wieGespeichert(position: PositionState, privat: NettoSteuer | null, steuern: ReadonlyMap<number, Cents> | undefined): PositionState {
+  const betrieblich = steuern?.get(position.key);
+  return !privat || betrieblich === undefined ? position : { ...position, lautBeleg: betrieblich + privat.tax };
+}
+
+/**
  * Was das Prozentfeld zeigt: den eingegebenen Satz; gilt ein Betrag (eingegeben oder gespeichert), den Satz, der sich aus
  * ihm ergibt, mit zwei Nachkommastellen, wenn er nicht glatt aufgeht (#2623)
  */
@@ -235,7 +245,7 @@ export function entnahmenJeSatz(
   basis: Basis,
   zaehlt: (p: PositionState) => boolean,
   entnahmen = entnahmenVon(positionen, basis, zaehlt),
-  /** Steuer je Entnahme, wie sie gespeichert wird (steuerDerEntnahmen) */
+  /** Steuer je Zeile, wie sie gespeichert wird (steuerJeZeile) */
   verteilt: ReadonlyMap<number, Cents> = new Map(),
 ): Map<BasisPoints, NettoSteuer> | null {
   const summe = new Map<BasisPoints, NettoSteuer>();
