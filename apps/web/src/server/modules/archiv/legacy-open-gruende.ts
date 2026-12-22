@@ -2,6 +2,7 @@ import {
   isKapitalgesellschaft,
   legacyAccountNeutralKind,
   legacyNeutralKind,
+  type Gewinnermittlungsart,
   type LegacyAccountKind,
   type LegacyNeutralKind,
   type LegacyOpenAt,
@@ -91,7 +92,8 @@ function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rech
 /*
  * Ein übernommener Beleg ist sofort gebucht, und Haben zieht von der Kategorie Bewirtung immer 70 % ab. Steht der ganze
  * Beleg auf dem Konto der nicht abziehbaren Bewirtung (etwa unangemessen hoch oder ohne Nachweis, § 4 Abs. 5 Satz 1 Nr. 2
- * EStG), wäre das zu viel; eine Kategorie ganz ohne Abzug hat Haben nicht.
+ * EStG), wäre das zu viel; eine Kategorie ganz ohne Abzug hat Haben nicht. Nur bei EÜR: Mit Bilanz bucht die Übernahme
+ * Saldenvortrag an Verbindlichkeiten, der Aufwand steht in den alten Büchern (openingDocumentPosting).
  */
 const NON_DEDUCTIBLE_REASON =
   "Ganz nicht abzugsfähige Bewirtung – Haben zöge 70 % als Betriebsausgabe ab; das Konto in sevDesk prüfen und die Buchung mit der Steuerberatung klären";
@@ -122,16 +124,18 @@ export interface BlockerInput {
   accountingTypeUnclear: boolean;
   /** sevDesk-Beleg ganz auf dem Konto der nicht abziehbaren Bewirtung (onlyNonDeductibleLookup) */
   onlyNonDeductible: boolean;
+  /** Am Tag nach dem Stichtag, wenn Haben die Zahlung bucht */
+  gewinnermittlung: Gewinnermittlungsart;
 }
 
 /** Warum sich ein Posten nicht übernehmen lässt; null = übernehmbar */
 export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string | null {
-  const { state, cutoff, hasPdf, fileState, accountKinds, rechtsform, effectiveGross, accountingTypeUnclear, onlyNonDeductible } = input;
+  const { state, cutoff, hasPdf, fileState, accountKinds, rechtsform, effectiveGross, accountingTypeUnclear, onlyNonDeductible, gewinnermittlung } = input;
   const vat = vatPaymentBlocker(voucher, accountKinds);
   if (vat) return vat;
   const neutral = neutralBlocker(voucher, accountKinds, rechtsform) ?? ownerTaxBlocker(voucher, accountKinds, rechtsform);
   if (neutral) return neutral;
-  if (onlyNonDeductible) return NON_DEDUCTIBLE_REASON;
+  if (onlyNonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASON;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
   const type = typeBlocker(voucher.type, accountingTypeUnclear);

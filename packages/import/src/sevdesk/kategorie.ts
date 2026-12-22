@@ -237,12 +237,16 @@ function fromKey(key: string): SevAccountCategory | null {
 
 /**
  * Kategorie aus allen gespeicherten Antworten zu einem Konto; null = unklar, die Position bleibt „Sonstiges“. Eine Antwort
- * ohne Nummer zählt nicht, etwa ein Abruf vor `accountingSystemNumber` neben einem späteren mit.
+ * ohne Nummer zählt nicht, etwa ein Abruf vor `accountingSystemNumber` neben einem späteren mit. Nennen die Antworten das
+ * Konto einer Kategorie und das ihres nicht abziehbaren Teils (umnummeriert), bleibt es die Kategorie, im Zweifel nicht abziehbar.
  */
 export function sevAccountCategory(answers: readonly SevAccountNumbers[]): SevAccountCategory | null {
   const keys = new Set<string>();
   for (const answer of answers) {
     for (const k of [numberKey("SKR03", answer.skr03), numberKey("SKR04", answer.skr04)]) if (k !== null) keys.add(k);
+  }
+  for (const [key, entry] of Object.entries(STANDARD_AUFWAND)) {
+    if ("kategorie" in entry && entry.nichtAbziehbar && keys.has(`aufwand:${key}`)) keys.delete(`ausgabe:${entry.kategorie}`);
   }
   if (keys.size !== 1) return null;
   return fromKey([...keys][0]!);

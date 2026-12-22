@@ -78,6 +78,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     tip?: number;
     /** Zweite Position ohne Umsatzsteuer auf einem anderen Konto */
     second?: { account: string; net: number };
+    /** Buchhaltungsversion 2.0: Nummern nach SKR03 und SKR04 in der Position statt im Kontostamm */
+    datev?: [string, string];
   }) {
     const tax = values.tax ?? 0;
     const rate = tax === 0 ? 0 : 1900;
@@ -107,7 +109,9 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
       tip: values.tip ? String(values.tip / 100) : "0",
       positions: [values.account, ...(values.second ? [values.second.account] : [])].map((id, i) => ({
         id: `${values.number}-${i + 1}`,
-        accountingType: { id, objectName: "AccountingType" },
+        ...(values.datev
+          ? { accountDatev: { id, objectName: "AccountDatev", number03: values.datev[0], number: values.datev[1] } }
+          : { accountingType: { id, objectName: "AccountingType" } }),
       })),
     };
     const [row] =
@@ -188,6 +192,22 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
       expect(blocker("E-12")).toBe("keine Datei aus sevDesk");
     },
   );
+
+  it("Buchhaltungsversion 2.0: sperrt ebenso nach den Nummern in der Position", async () => {
+    await setup("1");
+    await voucher({ number: "E-13", account: "d1", net: 10_000, datev: ["4654", "6644"], open: true });
+    await voucher({ number: "E-14", account: "d2", net: 10_000, datev: ["4650", "6640"], open: true });
+    const items = await legacy.openLegacyItems("2025-12-31");
+    expect(items.find((i) => i.number === "E-13")?.blocker).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+    expect(items.find((i) => i.number === "E-14")?.blocker).toBe("keine Datei aus sevDesk");
+  });
+
+  it("GmbH: sperrt nicht abzugsfähige Bewirtung nicht, die Übernahme bucht dort nur Saldenvortrag an Verbindlichkeiten", async () => {
+    await setup("1");
+    await sql`update company set rechtsform = 'gmbh'`;
+    await voucher({ number: "E-15", account: "bewirtungNicht", net: 10_000, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-15")?.blocker).toBe("keine Datei aus sevDesk");
+  });
 
   it("Trinkgeld: bekommt Namen und Kontoart der Hauptposition, im Abgleich mit dem ganzen Betrag", async () => {
     await setup("2");

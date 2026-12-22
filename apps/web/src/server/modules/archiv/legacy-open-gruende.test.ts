@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../db/index.ts", () => ({ db: {}, schema: {} }));
 const { blockerFor } = await import("./legacy-open-gruende.ts");
 
-describe("Neutraler Grund Umsatzsteuer", () => {
+describe("Gründe gegen die Übernahme", () => {
   const voucher = (tax: number) =>
     ({
       number: "B-1",
@@ -30,6 +30,7 @@ describe("Neutraler Grund Umsatzsteuer", () => {
       effectiveGross: 100,
       accountingTypeUnclear: false,
       onlyNonDeductible: false,
+      gewinnermittlung: "euer",
     }) as never;
 
   it("nennt die Option mit ihrem Namen aus „Buchen als“ (#3029)", () => {
@@ -42,5 +43,12 @@ describe("Neutraler Grund Umsatzsteuer", () => {
     expect(blockerFor(voucher(0), input(["umsatzsteuer", null]))).toBe(
       "teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in sevDesk prüfen und von Hand erfassen",
     );
+  });
+
+  it("sperrt ganz nicht abzugsfähige Bewirtung bei EÜR, nicht bei Bilanz", () => {
+    const beleg = { ...(voucher(0) as object), type: "purchaseinvoice" } as never;
+    const stand = (gewinnermittlung: string) => ({ ...(input([null]) as object), onlyNonDeductible: true, gewinnermittlung }) as never;
+    expect(blockerFor(beleg, stand("euer"))).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+    expect(blockerFor(beleg, stand("bilanz"))).toBeNull();
   });
 });
