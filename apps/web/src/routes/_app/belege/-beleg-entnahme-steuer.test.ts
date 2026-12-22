@@ -29,10 +29,10 @@ const detail = (abrechnung: object | null = null) =>
 
 type Zeile = readonly [category: string, net: number, tax: number, taxRate?: number];
 
-/** Ein gespeicherter Beleg, geöffnet wie im Formular: Positionen und die Steuer, die als „laut Beleg“ kommt */
-function oeffne(zeilen: readonly Zeile[], basis: Basis) {
-  const positionen = zeilen.map(([category, net, tax, taxRate = 1900]) => ({
-    ...{ category, ownAccountId: null, description: "", taxRate, net, tax, originalNet: null, parentId: null },
+/** Ein gespeicherter Beleg, geöffnet wie im Formular: Positionen und die Steuer, die als „laut Beleg“ kommt; `dazu` je Zeile */
+function oeffne(zeilen: readonly Zeile[], basis: Basis, dazu: readonly { parentId?: number; kost1Id?: string }[] = []) {
+  const positionen = zeilen.map(([category, net, tax, taxRate = 1900], i) => ({
+    ...{ category, ownAccountId: null, description: "", taxRate, net, tax, originalNet: null, parentId: null, ...dazu[i] },
   }));
   const saetze = [...new Set(positionen.map((p) => p.taxRate))].map((taxRate) => {
     const summe = (feld: "net" | "tax") => positionen.reduce((s, p) => (p.taxRate === taxRate ? s + p[feld] : s), 0);
@@ -165,6 +165,43 @@ it("Vorschau einer neuen Privatentnahme zeigt mit Steuer laut Beleg, was gespeic
     "brutto",
   ).positionen.map((p) => ({ ...p, tax: null }));
   expect(ergebnis(neu, { 1900: "20,00" }, "brutto")).toEqual({ gespeichert: ZWANZIG, vorschau: [{ net: 10_000, tax: 1_429 }] });
+});
+
+it("Vorschau mit „davon privat“ zeigt 3,80 €, wenn die gespeicherte Entnahme mehr trägt als die berichtigte Steuer", () => {
+  const { positionen } = oeffne(
+    [
+      ["telefon", 2_000, 571],
+      ["privatentnahme", 8_000, 2_286],
+    ],
+    "brutto",
+    [{}, { parentId: 1 }],
+  );
+  expect(ergebnis(positionen, { 1900: "19,00" }, "brutto")).toEqual({
+    gespeichert: [
+      ["telefon", 2_000, 380],
+      ["privatentnahme", 8_000, 1_520],
+    ],
+    vorschau: [{ net: 2_000, tax: 380 }],
+  });
+});
+
+it("Vorschau mit zwei Betrieben teilt die Steuer der Positionen wie das Speichern", () => {
+  const daten = {
+    ...detail(),
+    kostenstellen: ["pv", "lehre"].map((id) => ({ id, betriebId: id })),
+    betriebe: ["pv", "lehre"].map((id) => ({ id, isFallback: id === "pv", ohneVorsteuerabzug: id === "lehre" })),
+  } as unknown as Detail;
+  const { positionen } = oeffne(
+    [
+      ["telefon", 6_000, 857],
+      ["telefon", 4_000, 572],
+      ["privatentnahme", 4_000, 571],
+    ],
+    "brutto",
+    [{ kost1Id: "pv" }, { kost1Id: "lehre" }],
+  );
+  const { vorsteuerBeleg } = documentFigures(felder, stand(positionen, { 1900: "26,60" }, "brutto"), daten, false);
+  expect(vorsteuerBeleg.positionen?.map((p) => p.tax)).toEqual([1_140, 760]);
 });
 
 it("Abrechnung über einen Zeitraum: Die Entnahme behält ihre Steuer, die Steuer laut Beleg gehört zur Differenz", () => {

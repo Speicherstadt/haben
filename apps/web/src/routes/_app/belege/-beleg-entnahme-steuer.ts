@@ -20,21 +20,20 @@ export function mitGeltenderSteuer(positionen: readonly PositionState[], saetze:
   const gerechnet = saetzeDerPositionen(positionen, {}, basis);
   const gilt = (p: PositionState) => {
     const satz = saetze.find((s) => s.taxRate === p.taxRate);
-    if (!satz || (satz.net === p.imSatz?.net && satz.tax === p.imSatz.tax)) return true;
-    return satz.tax === gerechnet?.find((s) => s.taxRate === p.taxRate)?.tax && nettoSteuer(p, basis)?.tax === p.tax;
+    if (satz?.net === p.imSatz?.net && satz?.tax === p.imSatz?.tax) return true;
+    return satz?.tax === gerechnet?.find((s) => s.taxRate === p.taxRate)?.tax && nettoSteuer(p, basis)?.tax === p.tax;
   };
   return positionen.map((p) => (gilt(p) ? p : { ...p, tax: null }));
 }
 
-/** Steuer je Privatentnahme ohne Verweis, wie der Server sie beim Speichern in Euro verteilt; Schlüssel ist die Position */
-export function steuerFreierEntnahmen(
+/** Steuer je Privatentnahme, wie der Server sie beim Speichern in Euro verteilt; Schlüssel ist die Position oder Unterzeile */
+export function steuerDerEntnahmen(
   positionen: readonly PositionState[],
   basis: Basis,
   teile: ReturnType<typeof entnahmenVon>,
   saetze: readonly DocumentRateAmount[],
 ): Map<number, Cents> {
-  if (!positionen.some((p) => p.parentKey === null && p.category === PRIVATENTNAHME)) return new Map();
   const zeilen = speicherzeilen(positionen, basis, teile);
   const steuern = steuerDerBelegpositionen(zeilen, saetze);
-  return new Map(zeilen.flatMap((z, i) => (z.category === PRIVATENTNAHME && z.parentId === null ? [[z.key, steuern[i]!] as const] : [])));
+  return new Map(zeilen.flatMap((z, i) => (z.category === PRIVATENTNAHME ? [[z.key, steuern[i]!] as const] : [])));
 }

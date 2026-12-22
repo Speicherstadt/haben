@@ -230,7 +230,7 @@ export function entnahmenJeSatz(
   basis: Basis,
   zaehlt: (p: PositionState) => boolean,
   entnahmen = entnahmenVon(positionen, basis, zaehlt),
-  /** Steuer je Entnahme ohne Verweis, wie sie gespeichert wird (steuerFreierEntnahmen) */
+  /** Steuer je Entnahme, wie sie gespeichert wird (steuerDerEntnahmen) */
   verteilt: ReadonlyMap<number, Cents> = new Map(),
 ): Map<BasisPoints, NettoSteuer> | null {
   const summe = new Map<BasisPoints, NettoSteuer>();
@@ -251,7 +251,7 @@ export function entnahmenJeSatz(
     const teil = entnahmen.get(anteil.key);
     if (!teil) return null;
     const bisher = summe.get(position.taxRate) ?? { net: 0, tax: 0 };
-    summe.set(position.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + teil.tax });
+    summe.set(position.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + (verteilt.get(anteil.key) ?? teil.tax) });
   }
   return summe;
 }

@@ -14,7 +14,7 @@ import {
   type DocumentRateAmount,
   type NettoSteuer,
 } from "@haben/core";
-import { mitGeltenderSteuer, steuerFreierEntnahmen } from "./-beleg-entnahme-steuer.ts";
+import { mitGeltenderSteuer, steuerDerEntnahmen } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { type Basis, speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
 import { entnahmenJeSatz, entnahmenVon } from "./-beleg-privatanteil.ts";
@@ -46,7 +46,7 @@ export function vorsteuerVorschau(
   const euro = euroRows?.map((row, i) => ({ ...row, originalTax: f.reverseCharge ? 0 : parsed[i]!.tax }));
   const saetze = [...new Set(unterGrenze.values())];
   const betriebe = betriebeDerVorschau(positionen, basis, data, foreign, belegt, parsed, euroRows, teile, saetze);
-  const verteilt = verteilen ? steuerFreierEntnahmen(positionen, basis, teile, parsed) : undefined;
+  const verteilt = verteilen ? steuerDerEntnahmen(positionen, basis, teile, parsed) : undefined;
   return {
     entnahmen: entnahmenJeSatz(positionen, basis, zaehlt, teile, verteilt),
     entnahmenInEuro: euro && zeilen.length ? verknuepfteEntnahmen(zeilen, locked ? data.positionen : positionenInEuro(zeilen, euro)) : null,
