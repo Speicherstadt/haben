@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { fileSafe, invoiceFilename } from "./dateiname.ts";
+import { companyFilename, fileSafe, invoiceFilename } from "./dateiname.ts";
 
 /** Dateinamen der festgeschriebenen Rechnung in E-Mail und Download (#2400) */
 
-const rechnung = { kind: "rechnung", variant: null, number: "RE-2026-001", language: "de", format: "zugferd" } as const;
+const rechnung = { kind: "rechnung", variant: null, number: "RE-2026-001", language: "de", format: "zugferd", seller: null } as const;
 
 describe("Dateiname einer festgeschriebenen Rechnung", () => {
   it("nennt die Belegart in der Sprache der Rechnung, wie der Entwurf", () => {
@@ -29,8 +29,34 @@ describe("Dateiname einer festgeschriebenen Rechnung", () => {
     expect(invoiceFilename(rechnung, "xml")).toBe("Rechnung-RE-2026-001-cii.xml");
   });
 
+  it("nennt hinten den Verkäufer, wie er auf der Rechnung steht, beim XML nach dem Format (#2535)", () => {
+    const seller = { name: "Müller & Söhne GmbH" };
+    expect(invoiceFilename({ ...rechnung, seller }, "pdf")).toBe("Rechnung-RE-2026-001-Müller-&-Söhne-GmbH.pdf");
+    expect(invoiceFilename({ ...rechnung, language: "en", format: "xrechnung-ubl", seller }, "xml")).toBe("Invoice-RE-2026-001-ubl-Müller-&-Söhne-GmbH.xml");
+  });
+
   it("fasst mehrere unerlaubte Zeichen und Leerraum zu einem Bindestrich zusammen", () => {
     expect(fileSafe("Partial invoice")).toBe("Partial-invoice");
     expect(fileSafe("RE // 2026")).toBe("RE-2026");
+  });
+});
+
+describe("Dateiname mit dem Betrieb (#2535)", () => {
+  it.each([
+    ["Muster GmbH", "Angebot-AN-1-Muster-GmbH.pdf"],
+    ["  Muster GmbH \n", "Angebot-AN-1-Muster-GmbH.pdf"],
+    ["Käthe Groß e.K.", "Angebot-AN-1-Käthe-Groß-e.K..pdf"],
+    ['A/B: "Bau" <Nord>', "Angebot-AN-1-A-B-Bau-Nord-.pdf"],
+    // Ohne Namen bleibt der Dateiname ohne Betrieb, ohne „-“ am Ende
+    ["", "Angebot-AN-1.pdf"],
+    ["   ", "Angebot-AN-1.pdf"],
+    [null, "Angebot-AN-1.pdf"],
+    [undefined, "Angebot-AN-1.pdf"],
+  ])("hängt %j hinten an", (company, name) => {
+    expect(companyFilename("Angebot-AN-1", company, "pdf")).toBe(name);
+  });
+
+  it("bereinigt auch den Anfang, etwa eine Nummer mit Schrägstrich", () => {
+    expect(companyFilename("Lieferschein-LS/2026/1", "Muster GmbH", "pdf")).toBe("Lieferschein-LS-2026-1-Muster-GmbH.pdf");
   });
 });

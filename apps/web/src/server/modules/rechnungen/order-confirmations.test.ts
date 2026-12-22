@@ -255,7 +255,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigungen festschreiben (Postgre
   it("nennt das PDF einer englischen Bestätigung auf Englisch", async () => {
     const english = await festschreiben(direct("2036-01-01", { language: "en" }));
     const german = await festschreiben(direct("2036-01-01"));
-    expect((await rechnungen.loadOrderConfirmationPdf(english.confirmation.id))?.filename).toBe("Order-confirmation-AB-2036-001.pdf");
-    expect((await rechnungen.loadOrderConfirmationPdf(german.confirmation.id))?.filename).toBe("Auftragsbestaetigung-AB-2036-002.pdf");
+    expect((await rechnungen.loadOrderConfirmationPdf(english.confirmation.id))?.filename).toBe("Order-confirmation-AB-2036-001-Belegtest-Alpha.pdf");
+    expect((await rechnungen.loadOrderConfirmationPdf(german.confirmation.id))?.filename).toBe("Auftragsbestaetigung-AB-2036-002-Belegtest-Alpha.pdf");
   });
 });
