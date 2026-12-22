@@ -359,19 +359,59 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     expect(await ids(dritter)).toEqual([mitDatum.id, ohneDatum.id]);
   }, 30_000);
 
-  it("Belegliste: Nummer, USt-IdNr. und Name über 200 Zeichen sind kein Merkmal, gleiche Anfänge also keine Dublette (#1599)", async () => {
+  it("Belegliste: Nummer, USt-IdNr. und Name über 200 Zeichen zählen nur, wenn sie genau gleich sind, nicht mit gleichem Anfang (#1599)", async () => {
     const lang = "9".repeat(199);
-    // Bis zur Grenze zählt jedes Zeichen
-    const gleich200 = [await eRechnung("Grenze GmbH", "DE1", `${lang}1`), await eRechnung("Grenze GmbH", "DE1", `${lang}1`)];
-    await eRechnung("Grenze GmbH", "DE1", `${lang}2`);
-    // Darüber nicht mehr: weder verschiedene Werte mit gleichem Anfang noch gleiche
-    for (const ende of ["11", "11", "12"]) await eRechnung("Grenze GmbH", "DE1", `${lang}${ende}`);
-    for (const [i, ende] of ["11", "11", "12"].entries()) await eRechnung(`Lang ${i}`, `DE${lang}${ende}`, "RE-1");
-    for (const ende of ["11", "11", "12"]) await eRechnung(`${lang}${ende}`, "", "RE-2");
+    const erwartet: string[] = [];
+    /** Drei Belege, nur der dritte weicht im letzten Zeichen ab */
+    const drei = async (anlegen: (ende: string, i: number) => ReturnType<typeof eRechnung>) => {
+      const [a, b] = [await anlegen("1", 0), await anlegen("1", 1)];
+      await anlegen("2", 2);
+      erwartet.push(a.id, b.id);
+      // Auf der Belegseite und vor dem Buchen über die REST-API ebenso
+      expect(await ids(a)).toEqual([b.id]);
+    };
+    for (const mitte of ["", "9", "9".repeat(5_000)]) {
+      const nummer = `RE-${mitte.length}`;
+      await drei((ende) => eRechnung("Grenze GmbH", "DE1", `${lang}${mitte}${ende}`));
+      await drei((ende, i) => eRechnung(`Lang ${nummer} ${i}`, `DE${lang}${mitte}${ende}`, `U${nummer}`));
+      await drei((ende) => eRechnung(`${lang}${mitte}${ende}`, "", `N${nummer}`));
+    }
+    const treffer = [...(await inDerListe())].filter(([, dublette]) => dublette?.anzahl === 1).map(([id]) => id);
+    expect(treffer.sort()).toEqual(erwartet.sort());
+  }, 60_000);
+
+  it("Belegliste: zählt bis 99 genau, darüber „über 99“; ausgenommene Belege verdecken keinen Treffer (#1599)", async () => {
+    const [monat] = await mietbelege();
+    const { id: vonHand } = await beleg({ lieferant: "Hafen Immobilien GmbH", nummer: "MV-2026-17" });
+    // Je 150 jüngere, die für die anderen nicht zählen: Monate desselben Dauerbelegs und Gutschriften zur Rechnung
+    await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, invoice_number, document_date, gross, recurring_document_id, recurring_period)
+      select 'm-' || g, 'm.pdf', 'application/pdf', 1, supplier_name, invoice_number, date '2027-01-01' + g, gross, recurring_document_id, date '2027-01-01' + g
+        from documents, generate_series(1, 150) g where id = ${monat!}`;
+    const rechnungen = [await beleg({ nummer: "R-1" }), await beleg({ nummer: "R-1" })];
+    await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, invoice_number, document_date, gross)
+      select 'g-' || g, 'g.pdf', 'application/pdf', 1, supplier_name, invoice_number, date '2027-01-01' + g, -100
+        from documents, generate_series(1, 150) g where id = ${rechnungen[0]!.id}`;
+    // Genau 100 Belege haben je 99 Treffer
+    await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, invoice_number, document_date, gross)
+      select 'h-' || g, 'h.pdf', 'application/pdf', 1, 'Hundert GmbH', 'H-1', date '2026-01-01' + g, 100 from generate_series(1, 100) g`;
     const zeilen = await inDerListe();
-    const treffer = [...zeilen].filter(([, dublette]) => dublette).map(([id]) => id);
-    expect(treffer.sort()).toEqual(gleich200.map((b) => b.id).sort());
-  }, 30_000);
+    expect(zeilen.get(monat!)).toMatchObject({ id: vonHand, anzahl: 1 });
+    expect(zeilen.get(vonHand)).toMatchObject({ documentDate: "2027-05-31", anzahl: 100 });
+    expect(rechnungen.map((r) => zeilen.get(r.id))).toMatchObject([
+      { id: rechnungen[1]!.id, anzahl: 1 },
+      { id: rechnungen[0]!.id, anzahl: 1 },
+    ]);
+    const hundert = [...zeilen.values()].filter((d) => d?.invoiceNumber === "H-1");
+    expect(hundert).toHaveLength(100);
+    expect(new Set(hundert.map((d) => d!.anzahl))).toEqual(new Set([99]));
+    // Der jüngste nennt den zweitjüngsten, alle anderen den jüngsten
+    expect(
+      hundert
+        .map((d) => d!.documentDate)
+        .sort()
+        .slice(0, 2),
+    ).toEqual(["2026-04-10", "2026-04-11"]);
+  }, 60_000);
 
   it.each(["USt-IdNr.", "Rechnungsnummer"])(
     "Belegliste: E-Rechnungen mit übergroßer %s legen sie nicht lahm (#1599)",

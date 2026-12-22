@@ -325,7 +325,9 @@ test("Belegliste: „Mögliche Dublette“ führt vom einen Beleg zum anderen un
   await expect(merkmal(einzeln)).toHaveCount(0);
   // Das Merkmal ist ein eigener Link: ein Link in der Zeile, die selbst einer ist, wäre ungültig
   await expect(liste.locator("a a")).toHaveCount(0);
-  await expect(merkmal(erster)).toHaveAccessibleName(/^Mögliche Dublette von Doppelwerk Dahl dw - 1 vom /);
+  // Als ein Text am Link: Aus einzelnen Textknoten der ersten Antwort des Servers ließe Chromium das Leerzeichen vor der Nummer weg
+  const deutsch = (tag: string) => tag.split("-").reverse().join(".");
+  await expect(merkmal(erster)).toHaveAttribute("aria-label", `Mögliche Dublette von Doppelwerk Dahl dw - 1 vom ${deutsch(day(-2))}`);
   await merkmal(erster).click();
   await expect(page).toHaveURL(new RegExp(`/belege/${zweiter}$`));
 
@@ -341,7 +343,7 @@ test("Belegliste: „Mögliche Dublette“ führt vom einen Beleg zum anderen un
   const dritter = await receipt(browser, "Doppelwerk Dahl", "DW -1", currentDay(), false);
   await gehe(page, "/belege?status=pruefen");
   await expect(merkmal(erster)).toContainText("2 mögliche Dubletten");
-  await expect(merkmal(erster)).toHaveAccessibleName(/^2 mögliche Dubletten ?, darunter Doppelwerk Dahl DW -1 vom /);
+  await expect(merkmal(erster)).toHaveAttribute("aria-label", `2 mögliche Dubletten, darunter Doppelwerk Dahl DW -1 vom ${deutsch(currentDay())}`);
   await expect(merkmal(erster)).toHaveAttribute("href", `/belege/${dritter}`);
 
   // Aufräumen: Die Listen-Tests darunter zählen die Belege
