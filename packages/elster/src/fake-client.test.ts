@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkXml, FakeElsterClient, fakeProtokollPdf } from "./fake-client.ts";
 import { createElsterClient, parseWorkerCommand } from "./factory.ts";
 import { EricProcessClient } from "./process-client.ts";
+import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { parseTransferTicket } from "./ticket.ts";
 import { buildUstvaXml, TEST_HERSTELLER_ID } from "./xml.ts";
 import { buildDauerfristXml } from "./dauerfrist.ts";
@@ -30,7 +31,14 @@ describe("FakeElsterClient", () => {
     expect((await client.validate("kein xml")).ok).toBe(false);
     const ohneKz83 = await client.validate(xml().replace(/<Kz83>[^<]*<\/Kz83>/, ""));
     expect(ohneKz83.ok).toBe(false);
-    expect(ohneKz83.message).toContain("83");
+    expect(ohneKz83.message).toBe("Bitte machen Sie Angaben im Feld „Kz 83“.");
+  });
+
+  it("lehnt mit einem Rückgabepuffer ab, der wohlgeformt ist und denselben Grund nennt wie die Meldung", async () => {
+    const { message, responseXml } = await client.validate("<Elster><a></b></Elster>");
+    expect(message).toBe("Fehlerhafte Verschachtelung bei </b>.");
+    expect(checkXml(responseXml.replaceAll("EricBearbeiteVorgang", "Elster"))).toBeUndefined();
+    expect(ericMeldungen(responseXml)).toEqual([message]);
   });
 
   it("simuliert das Senden mit Ticket und PDF", async () => {

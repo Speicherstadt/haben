@@ -22,6 +22,7 @@ import {
   storeStatement,
   uebernommeneAmazonSettlements,
   type AmazonVersuch,
+  zuordnenNachImport,
 } from "../bank/index.ts";
 import { waehleReports } from "./auswahl.ts";
 import { amazonFehlertext, amazonKontoBedingung, amazonSpClientFor, AmazonSpError, loadAmazonSpConnection } from "./connections.ts";
@@ -266,6 +267,8 @@ export async function amazonDatenabruf(actor: string, optionen: AbrufOptionen = 
   ergebnis.ohneKonto.push(...auswahl.ohneKonto);
   ergebnis.mehrdeutig.push(...auswahl.mehrdeutig);
   await ladeReports(actor, client, z, offen, konten, ergebnis);
+  // Einmal nach allen Reports, wie beim Bankabruf; ein Fehler der Automatik lässt den Abruf nicht scheitern
+  if (ergebnis.uebernommen.some((report) => report.added > 0)) await zuordnenNachImport();
   return ergebnis;
 }
 

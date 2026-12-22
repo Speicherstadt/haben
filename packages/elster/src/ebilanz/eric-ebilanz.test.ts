@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ericMeldungen } from "../formatprobe.ts";
+import { ericMeldungen } from "../rueckgabepuffer.ts";
 import { ericHomeIn } from "../install.ts";
 import { EricProcessClient } from "../process-client.ts";
 import {

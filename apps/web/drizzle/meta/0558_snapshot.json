@@ -1,5 +1,5 @@
 {
-  "id": "2fcf9f4b-bdd9-4759-9fa6-e282730b8507",
+  "id": "1c033a3d-ec4e-48a8-9306-0c6953e4f5f3",
   "prevId": "c4f88d6f-aa42-4b1e-9370-e8c7b18ddee4",
   "version": "7",
   "dialect": "postgresql",
@@ -3161,7 +3161,7 @@
       "checkConstraints": {
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
-          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" <> 'privat'"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -17188,145 +17188,6 @@
           "tableTo": "legacy_order_documents",
           "columnsFrom": [
             "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.legacy_payment_states": {
-      "name": "legacy_payment_states",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "voucher_id": {
-          "name": "voucher_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "import_id": {
-          "name": "import_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "as_of": {
-          "name": "as_of",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment": {
-          "name": "payment",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment_ids": {
-          "name": "payment_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "raw": {
-          "name": "raw",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "legacy_payment_states_voucher_import": {
-          "name": "legacy_payment_states_voucher_import",
-          "columns": [
-            {
-              "expression": "voucher_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "import_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "legacy_payment_states_voucher": {
-          "name": "legacy_payment_states_voucher",
-          "columns": [
-            {
-              "expression": "voucher_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "legacy_payment_states_voucher_id_lexoffice_vouchers_id_fk": {
-          "name": "legacy_payment_states_voucher_id_lexoffice_vouchers_id_fk",
-          "tableFrom": "legacy_payment_states",
-          "tableTo": "lexoffice_vouchers",
-          "columnsFrom": [
-            "voucher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "legacy_payment_states_import_id_lexoffice_imports_id_fk": {
-          "name": "legacy_payment_states_import_id_lexoffice_imports_id_fk",
-          "tableFrom": "legacy_payment_states",
-          "tableTo": "lexoffice_imports",
-          "columnsFrom": [
-            "import_id"
           ],
           "columnsTo": [
             "id"

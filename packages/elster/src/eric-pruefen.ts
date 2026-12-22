@@ -71,10 +71,10 @@ function voraussetzungen(input: EricPruefungInput): string[] {
   return fehler;
 }
 
-/** Angenommen, wenn die UStVA durchläuft; abgelehnt, wenn ERiC die Hersteller-ID in Meldung oder Fehlertext nennt */
+/** Angenommen, wenn die UStVA durchläuft; abgelehnt, wenn ERiC die Hersteller-ID in der Meldung nennt */
 function herstellerIdAngenommen(ustva: FormatProbeResult): boolean | null {
   if (ustva.ok) return true;
-  return [ustva.message, ...ustva.meldungen].some((text) => /hersteller-?id/i.test(text)) ? false : null;
+  return /hersteller-?id/i.test(ustva.message) ? false : null;
 }
 
 export async function pruefeEric(input: EricPruefungInput): Promise<EricPruefung> {
@@ -107,7 +107,6 @@ export function ericPruefungAlsText(pruefung: EricPruefung): string {
   ];
   for (const p of pruefung.proben) {
     zeilen.push(`${p.ok ? "✓" : "✗"} ${p.name} (${p.datenartVersion}): ${p.code}${p.ok ? "" : ` ${p.message}`}`);
-    for (const m of p.meldungen) zeilen.push(`    ${m}`);
   }
   zeilen.push(pruefung.ok ? "ERiC prüft ohne Fehler." : "ERiC-Prüfung fehlgeschlagen.");
   return zeilen.join("\n");

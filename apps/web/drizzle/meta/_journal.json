@@ -3911,15 +3911,22 @@
     {
       "idx": 558,
       "version": "7",
-      "when": 1797948894555,
-      "tag": "0558_zahlungsstand_umzug",
+      "when": 1797941979386,
+      "tag": "0558_auto_allocation_zahlungsdienstleister",
       "breakpoints": true
     },
     {
       "idx": 559,
       "version": "7",
-      "when": 1797948898025,
-      "tag": "0559_zahlungsstand_umzug_trigger",
+      "when": 1797956041167,
+      "tag": "0559_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 560,
+      "version": "7",
+      "when": 1797956044542,
+      "tag": "0560_zahlungsstand_umzug_trigger",
       "breakpoints": true
     }
   ]

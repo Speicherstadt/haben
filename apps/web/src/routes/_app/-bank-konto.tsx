@@ -53,8 +53,8 @@ export function NameUndZweckDialog({
   const anfangsbestand = useAnfangsbestand(account);
   // Ein Privatkonto zeigt keinen Stand; der Server lehnt ihn dort ab
   const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
-  // Ein Privatkonto bucht keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln für Zahlung und Gebühr
-  const mitAutomatik = !dienstleister && purpose !== "privat";
+  // Ein Privatkonto bucht keine Rechnungen
+  const mitAutomatik = purpose !== "privat";
   const [autoFeeBookingEnabled, setAutoFeeBookingEnabled] = useState(account.autoFeeBookingEnabled);
   const mitGebuehrenautomatik = dienstleister && account.provider === "paypal";
   const { busy, notice, run } = useAction();
@@ -78,7 +78,7 @@ export function NameUndZweckDialog({
           anfangsbestand: mitAnfangsbestand ? anfangsbestand.wert : undefined,
           defaultKost1Id: kostenwahl.kost1Id,
           defaultKost2Id: kostenwahl.kost2Id,
-          // Nur am Bankkonto; der Server schaltet sie am Privatkonto aus
+          // Der Server schaltet sie am Privatkonto aus
           autoAllocationEnabled: mitAutomatik ? autoAllocationEnabled : undefined,
           autoFeeBookingEnabled: mitGebuehrenautomatik ? autoFeeBookingEnabled : undefined,
         },
@@ -156,7 +156,7 @@ export function NameUndZweckDialog({
           onChange={setKostenwahl}
         />
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} error={error} />}
-        {mitAutomatik && <AutomatikFeld checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
+        {mitAutomatik && <AutomatikFeld dienstleister={dienstleister} checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
         {mitGebuehrenautomatik && <GebuehrenFeld checked={autoFeeBookingEnabled} onChange={setAutoFeeBookingEnabled} />}
         {!dienstleister && (
           <span className="small muted">
