@@ -251,6 +251,8 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await filter.getByRole("link", { name: "Archiviert" }).click();
   await expect(page).toHaveURL(/archiv=true/);
   await page.reload();
+  // Erst nach dem Hydrieren öffnet der Knopf die Rückfrage; vorher verpufft der Klick
+  await warteAufSeite(page);
   await expect(filter.getByRole("searchbox")).toHaveValue("B-01");
   await expect(filter.getByRole("status")).toContainText("0 von");
   const ruecksetzen = page.getByRole("link", { name: "Filter zurücksetzen" });
@@ -558,6 +560,8 @@ test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Lösch
   await page.getByRole("search", { name: "Textbausteine filtern" }).getByRole("link", { name: "Archiviert" }).click();
   await expect(page).toHaveURL(/archiv=true/);
   await page.reload();
+  // Erst nach dem Hydrieren öffnet der Knopf die Rückfrage; vorher verpufft der Klick
+  await warteAufSeite(page);
 
   await liste.getByRole("button", { name: "Probetext zum Löschen löschen" }).click();
   await expect(dialog).toContainText("lässt sich danach nicht wiederherstellen");
