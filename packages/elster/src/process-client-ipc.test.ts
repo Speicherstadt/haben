@@ -7,7 +7,8 @@ import { buildUstvaXml, TEST_HERSTELLER_ID } from "./xml.ts";
  * Reihenfolge der Ereignisse am Kindprozess, die ein echter Prozess nicht verlässlich herstellt: Endet der Worker, bevor er die
  * Anfrage liest, meldet `send` den geschlossenen Kanal mal vor, mal nach `close` (unter Bun 1.5 auf Linux meist vorher).
  */
-type Ablauf = { sendFehler?: Error; exitCode: number | null; ohneClose?: boolean };
+/** killMs: so lange braucht der Worker nach SIGKILL bis exit */
+type Ablauf = { sendFehler?: Error; exitCode: number | null; ohneClose?: boolean; killMs?: number };
 
 let ablauf: Ablauf;
 
@@ -29,7 +30,7 @@ vi.mock("node:child_process", () => ({
       kill(signal: NodeJS.Signals) {
         // Ein schon beendeter Prozess bekommt kein Signal mehr; close kam oder kommt mit seinem Exit-Code
         if (child.exited) return false;
-        setTimeout(() => child.beenden(null, signal), 5);
+        setTimeout(() => child.beenden(null, signal), ablauf.killMs ?? 5);
         return true;
       },
       send(_message: unknown, callback: (error: Error | null) => void) {
@@ -75,12 +76,21 @@ describe("EricProcessClient, Anfrage über den IPC-Kanal scheitert", () => {
 
   it("meldet den Exit-Code nach einem Sendefehler auch, wenn close ausbleibt, statt bis zur Zeitüberschreitung zu warten", async () => {
     ablauf = { sendFehler: new Error("Channel closed"), exitCode: 127, ohneClose: true };
+    const start = performance.now();
     const result = await client().validate(xml());
     expect(result.message).toBe("ERiC-Prozess abgestürzt (Exit-Code 127)");
+    // Rückfall nach rund 1 s, nicht erst die Frist von 2 s
+    expect(performance.now() - start).toBeLessThan(1800);
   });
 
   it("meldet den Sendefehler statt einer Zeitüberschreitung, wenn die Frist abläuft, nachdem der Worker schon beendet ist", async () => {
     ablauf = { sendFehler: new Error("Channel closed"), exitCode: null, ohneClose: true };
+    const result = await client(100).validate(xml());
+    expect(result.message).toBe("Anfrage an ERiC-Prozess fehlgeschlagen: Channel closed");
+  });
+
+  it("meldet den Sendefehler statt einer Zeitüberschreitung, wenn die Frist vor dem Ende des beendeten Workers abläuft", async () => {
+    ablauf = { sendFehler: new Error("Channel closed"), exitCode: null, killMs: 300 };
     const result = await client(100).validate(xml());
     expect(result.message).toBe("Anfrage an ERiC-Prozess fehlgeschlagen: Channel closed");
   });

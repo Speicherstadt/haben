@@ -168,9 +168,10 @@ export class EricProcessClient implements ElsterClient {
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
         // Hängt der Prozess erst nach der Antwort (z. B. beim Beenden von ERiC), gilt die Antwort; ist er schon beendet
-        // und wartet nur close auf stderr, gilt sein Ende
+        // und wartet nur close auf stderr, gilt sein Ende; ist nur der Sendefehler bekannt, gilt der
         if (finishWithResponse()) return;
         if (senden.exit) finish(endeMeldung(senden.exit.code, senden.exit.signal, senden.fehler, stderr));
+        else if (senden.fehler) finish(failure(`Anfrage an ERiC-Prozess fehlgeschlagen: ${senden.fehler.message}`));
         else finish(failure(`ERiC-Prozess nach ${Math.round(timeoutMs / 1000)} s abgebrochen (Zeitüberschreitung).`));
       }, timeoutMs);
 
