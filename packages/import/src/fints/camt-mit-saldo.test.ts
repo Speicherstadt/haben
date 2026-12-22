@@ -1,4 +1,6 @@
+import type { FinTSClient } from "lib-fints";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { formatMerken } from "./lesefehler.ts";
 import { fintsStatement } from "./map.ts";
 import { fintsClient, fintsKonten, fintsSynchronisieren, fintsUmsaetze } from "./sitzung.ts";
 import { camtBericht, type FintsTestbank, startFintsTestbank } from "./testbank.ts";
@@ -13,6 +15,8 @@ const bal = (art: string, betrag: string) =>
 const mitSalden = (...salden: string[]) => camtBericht(IBAN, { buchungen: [UMSATZ] }).replace("</Acct>", `</Acct>${salden.join("")}`);
 /** Anfangssaldo 0,00, Endsaldo 50,01 zum 31.10. */
 const MIT_SALDO = camtBericht(IBAN, { saldo: true, buchungen: [UMSATZ, TELEFON] });
+const RUNDUNGSREST =
+  '<Ntry><Amt Ccy="EUR">7.950000000004</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-05</Dt></BookgDt><AcctSvcrRef>R3</AcctSvcrRef></Ntry></Rpt>';
 const ohneTag = (xml: string, tag: string, ...felder: string[]) => felder.reduce((x, feld) => x.replace(`<${feld}><Dt>${tag}</Dt></${feld}>`, ""), xml);
 
 /** Was lib-fints aus CAMT mit Saldo falsch liest, auf dem ganzen Weg von der Antwort der Bank bis zum Kontoauszug */
@@ -53,8 +57,8 @@ describe("CAMT mit Saldo", () => {
     const endsaldo = async (salden: string[], aendern: (xml: string) => string = (xml) => xml) =>
       (await auszug(aendern(mitSalden(...salden)), mitSalden(bal("CLBD", "200.00")))).closingBalance;
 
-    it("nimmt den Endsaldo aus dem letzten Teil, wenn der erste nur den Anfangssaldo nennt", async () => {
-      expect(await endsaldo([bal("OPBD", "0.00")])).toBe(20000);
+    it.each(["OPBD", "PRCD"])("nimmt den Endsaldo aus dem letzten Teil, wenn der erste nur den Anfangssaldo (%s) nennt", async (art) => {
+      expect(await endsaldo([bal(art, "0.00")])).toBe(20000);
     });
 
     it("nimmt keinen Endsaldo, wenn ein Bericht mit Umsätzen dieses Tages nur einen verfügbaren Saldo nennt", async () => {
@@ -72,7 +76,7 @@ describe("CAMT mit Saldo", () => {
   });
 
   it("überspringt einen Umsatz mit unbekanntem Status mit Hinweis", async () => {
-    const gelesen = await auszug(MIT_SALDO.replace("<Cd>BOOK</Cd>", "<Prtry>PDNG</Prtry>"));
+    const gelesen = await auszug(MIT_SALDO.replace("<Cd>BOOK</Cd>", "<Prtry>offen</Prtry>"));
     expect(gelesen.transactions).toMatchObject([{ amount: -4999 }]);
     expect(gelesen.warnings).toEqual(["Umsatz R1 mit unbekanntem Status übersprungen."]);
   });
@@ -101,6 +105,25 @@ describe("CAMT mit Saldo", () => {
   it("lehnt eine Antwort ab, wenn neben einem verfügbaren Saldo ein Betrag fehlt, statt 0 € zu buchen", async () => {
     const ohneBetrag = mitSalden(bal("CLAV", "50.00")).replace(/(<Ntry>)<Amt .*?<\/Amt>/, "$1");
     await expect(auszug(ohneBetrag)).rejects.toThrow("CAMT ohne gebuchten Saldo, Umsatz 1 in Bericht 1: Amt fehlt");
+  });
+
+  it("überspringt einen Betrag mit Rundungsrest, auch wenn der Saldo einen hat, und liest die übrigen", async () => {
+    // Salden wie 101.960000000017 zeigt das Beispiel der comdirect in lib-fints 1.7.0 (dist/tests/camtParser.test.js)
+    const gelesen = await auszug(mitSalden(bal("CLBD", "100.000000000004")).replace("</Rpt>", RUNDUNGSREST));
+    expect(gelesen.transactions).toMatchObject([{ amount: 10000 }]);
+    expect(gelesen.warnings).toEqual(["Umsatz R3 ohne gültiges Datum oder Betrag übersprungen."]);
+  });
+
+  it("übernimmt nichts, wenn nur lib-fints die Antwort lesen kann", async () => {
+    // Nachgestellt mit einem Auftrag, der jede Antwort liest
+    const auftrag = { segId: "HKCAZ", handleResponse: () => {} };
+    const client = { startCustomerOrderInteraction: async (a: typeof auftrag) => a };
+    formatMerken(client as unknown as FinTSClient);
+    await client.startCustomerOrderInteraction(auftrag);
+    const lesen = auftrag.handleResponse as (message: object, response: object) => void;
+    const antwort = (xml: string) => ({ findAllSegments: () => [{ bookedTransactions: [xml] }] });
+    expect(() => lesen(antwort("kein XML"), { statements: [] })).toThrow("CAMT ist kein lesbarer Kontobericht");
+    expect(() => lesen(antwort(camtBericht(IBAN, { saldo: true })), { statements: [{ transactions: [] }] })).not.toThrow();
   });
 
   it("überspringt einen Umsatz ohne beide Tage mit Hinweis und liest die übrigen", async () => {

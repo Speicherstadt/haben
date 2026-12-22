@@ -29,11 +29,11 @@ describe("camtMangel", () => {
     ["Amt", BUCHUNG.replace("10.00", "")],
     ["Amt", BUCHUNG.replace("10.00", "10,00")],
     ["Amt", BUCHUNG.replace("10.00", "-10.00")],
-    ["Amt", BUCHUNG.replace("10.00", "10.005")],
     ["Amt", BUCHUNG.replace("10.00", "&zehn;")],
     ["CdtDbtInd", BUCHUNG.replace("CRDT", "HABEN")],
     ["BookgDt", BUCHUNG.replace("2026-10-05", "2026-02-30")],
     ["BookgDt", BUCHUNG.replace("2026-10-05", "05.10.2026")],
+    ["ValDt", BUCHUNG.replaceAll("BookgDt", "ValDt").replace("2026-10-05", "2026-02-30")],
   ])("beanstandet %s in %s", (feld, buchung) => {
     expect(mangel(buchung)).toBe(`CAMT ohne gebuchten Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar`);
   });

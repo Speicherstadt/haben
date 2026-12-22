@@ -65,17 +65,13 @@ describe("camtBerichte", () => {
   });
 
   it("hält PDNG, INFO und FUTR für nicht gebucht, BOOK und keinen Status für gebucht", () => {
-    expect(["<Sts><Cd>BOOK</Cd></Sts>", "<Sts>BOOK</Sts>", ""].map(status)).toEqual([[GEBUCHT], [GEBUCHT], [GEBUCHT]]);
-    const offen = { ...GEBUCHT, gebucht: false };
-    expect(["<Sts><Cd>PDNG</Cd></Sts>", "<Sts>PDNG</Sts>", "<Sts><Cd>INFO</Cd></Sts>", "<Sts><Cd>FUTR</Cd></Sts>"].map(status)).toEqual([
-      [offen],
-      [offen],
-      [offen],
-      [offen],
-    ]);
+    for (const sts of ["<Sts><Cd>BOOK</Cd></Sts>", "<Sts>BOOK</Sts>", "<Sts>BOOKED</Sts>", "<Sts><Prtry>Book</Prtry></Sts>", ""])
+      expect(status(sts)).toEqual([GEBUCHT]);
+    for (const sts of ["<Sts><Cd>PDNG</Cd></Sts>", "<Sts>PDNG</Sts>", "<Sts><Prtry>pdng</Prtry></Sts>", "<Sts><Cd>INFO</Cd></Sts>", "<Sts><Cd>FUTR</Cd></Sts>"])
+      expect(status(sts)).toEqual([{ ...GEBUCHT, gebucht: false }]);
   });
 
-  it.each(["<Sts><Cd>XXXX</Cd></Sts>", "<Sts><Cd>pdng</Cd></Sts>", "<Sts><Prtry>PDNG</Prtry></Sts>", "<Sts/>", "<Sts>BOOK</Sts><Sts>PDNG</Sts>"])(
+  it.each(["<Sts><Cd>XXXX</Cd></Sts>", "<Sts><Prtry>offen</Prtry></Sts>", "<Sts/>", "<Sts>BOOK</Sts><Sts>PDNG</Sts>"])(
     "hält %s weder für gebucht noch für nicht gebucht",
     (sts) => {
       expect(status(sts)).toEqual([{ ...GEBUCHT, gebucht: undefined, mangel: "Sts" }]);
@@ -130,6 +126,7 @@ describe("camtBerichte", () => {
     it.each([
       ["ohne Betrag", saldo("CLBD", "")],
       ["mit Komma im Betrag", saldo("CLBD", "2,00")],
+      ["mit Rundungsrest", saldo("CLBD", "2.000000000017")],
       ["ohne Tag", saldo("CLBD", "2.00", "")],
       ["ohne Richtung", saldo("CLBD", "2.00", "2026-10-31", "")],
       ["mit einer Entity als Richtung", saldo("CLBD", "2.00", "2026-10-31", "&d;")],

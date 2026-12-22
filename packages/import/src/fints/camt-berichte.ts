@@ -67,19 +67,20 @@ export interface CamtBericht {
   umsaetze: CamtUmsatz[];
 }
 
-/** Sts als Text (camt.052.001.02) oder mit Cd (.001.08); fehlt er, gilt der Umsatz als gebucht, wie in einer Datei (camt.ts) */
-function status(ntry: Knoten): unknown {
+/** Sts als Text (camt.052.001.02) oder mit Cd oder Prtry (.001.08), gelesen wie aus einer Datei (camt.ts); fehlt er, gilt BOOK */
+function status(ntry: Knoten): string | undefined {
   if (!("Sts" in ntry)) return "BOOK";
-  return inhalt(ntry, "Sts", "Cd") ?? inhalt(ntry, "Sts");
+  const sts = inhalt(ntry, "Sts", "Cd") ?? inhalt(ntry, "Sts", "Prtry") ?? inhalt(ntry, "Sts");
+  return typeof sts === "string" ? sts.toUpperCase() : undefined;
 }
 
-/** Ob die Zahl zum Text den Betrag genau trifft, denn aus ihr rechnet map.ts die Cent (fintsCents) */
-const istBetrag = (wert: unknown): wert is string => typeof wert === "string" && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(wert) && fintsCents(Number(wert)) !== null;
+/** Ob lib-fints aus dem Text dieselbe Zahl macht; aus „10,00“ würde 10, aus einem leeren Betrag 0 */
+const istZahl = (wert: unknown): wert is string => typeof wert === "string" && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(wert);
 
 const istRichtung = (wert: unknown) => wert === "CRDT" || wert === "DBIT";
 
 /** Tag, wie camt-tage.ts ihn hinterlässt */
-const istTag = (wert: unknown) => typeof wert === "string" && parseDate(wert) === wert;
+const istTag = (wert: unknown): wert is string => typeof wert === "string" && parseDate(wert) === wert;
 
 /** Ob lib-fints in BookgDt oder ValDt etwas findet; nur wenn nicht, ergänzt es den Tag (parseTransaction) */
 const nenntTag = (ntry: Knoten, feld: "BookgDt" | "ValDt") => Boolean(inhalt(ntry, feld, "DtTm") || inhalt(ntry, feld, "Dt") || inhalt(ntry, feld));
@@ -89,26 +90,29 @@ const nenntTag = (ntry: Knoten, feld: "BookgDt" | "ValDt") => Boolean(inhalt(ntr
  * gebuchte Umsatz mit BOOK, INFO ist nur eine Information und nie eine Buchung.
  */
 const NICHT_GEBUCHT = ["PDNG", "INFO", "FUTR"];
+const GEBUCHT = ["BOOK", "BOOKED"];
 
 function umsatz(ntry: unknown): CamtUmsatz {
   if (!istKnoten(ntry)) return { gebucht: false, nenntBuchungstag: false, nenntWertstellung: false, mangel: "Ntry" };
   const tage = { nenntBuchungstag: nenntTag(ntry, "BookgDt"), nenntWertstellung: nenntTag(ntry, "ValDt") };
   const sts = status(ntry);
-  if (NICHT_GEBUCHT.some((s) => s === sts)) return { gebucht: false, ...tage };
-  const gebucht = sts === "BOOK" || undefined;
+  if (sts !== undefined && NICHT_GEBUCHT.includes(sts)) return { gebucht: false, ...tage };
+  const gebucht = (sts !== undefined && GEBUCHT.includes(sts)) || undefined;
+  // Der Tag, der als Buchungstag gilt (fintsBookingDay in map.ts)
+  const tag = tage.nenntBuchungstag ? "BookgDt" : "ValDt";
   const angaben: [feld: string, lesbar: boolean][] = [
     ["Sts", gebucht === true],
-    ["Amt", istBetrag(inhalt(ntry, "Amt"))],
+    // Einen Betrag mit Rundungsrest überspringt map.ts mit einem Hinweis
+    ["Amt", istZahl(inhalt(ntry, "Amt"))],
     ["CdtDbtInd", istRichtung(inhalt(ntry, "CdtDbtInd"))],
-    // Fehlt er, gilt die Wertstellung (map.ts)
-    ["BookgDt", !tage.nenntBuchungstag || istTag(inhalt(ntry, "BookgDt", "DtTm") ?? inhalt(ntry, "BookgDt", "Dt"))],
+    [tag, !nenntTag(ntry, tag) || istTag(inhalt(ntry, tag, "DtTm") ?? inhalt(ntry, tag, "Dt"))],
   ];
   return { gebucht, ...tage, mangel: angaben.find(([, lesbar]) => !lesbar)?.[0] };
 }
 
 /**
  * Gebuchte Salden, der bessere zuerst, in der Reihenfolge von Enable Banking (enablebanking/map.ts): Schlusssaldo (CLBD), sonst
- * der gebuchte Zwischenstand (ITBD, nur in ISO 20022). CLAV, FWAV und ITAV nennen den verfügbaren Betrag, je nach Bank mit
+ * der gebuchte Zwischenstand (ITBD, nur in ISO 20022, nicht in der DK; deshalb ohne die Wahl nach dem Stichtag dort). CLAV, FWAV und ITAV nennen den verfügbaren Betrag, je nach Bank mit
  * Kreditlinie (DK: „Valutensaldo“, Kap. 7.1.5), OPBD und PRCD gelten vor den Umsätzen.
  */
 const GEBUCHTE_SALDEN = ["CLBD", "ITBD"];
@@ -122,7 +126,7 @@ function endsaldo(salden: unknown[]): Balance | undefined {
   const tag = inhalt(saldo, "Dt", "Dt");
   const richtung = inhalt(saldo, "CdtDbtInd");
   const currency = inhalt(saldo, "Amt", `${ATTRIBUT}Ccy`) ?? "EUR";
-  if (!istBetrag(betrag) || !istTag(tag) || !istRichtung(richtung) || currency !== "EUR") return undefined;
+  if (!istZahl(betrag) || fintsCents(Number(betrag)) === null || !istTag(tag) || !istRichtung(richtung) || currency !== "EUR") return undefined;
   return {
     date: new Date(`${tag}T12:00:00`),
     currency,
