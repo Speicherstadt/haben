@@ -90,8 +90,7 @@ const STORNO_PAIRS = sql.raw(`(select coalesce(jsonb_object_agg(member.id, membe
 const CREATE_READABLE = sql.raw(`(p.raw->>'create' ~ '^\\d{4}-\\d{2}-\\d{2}' and pg_input_is_valid(p.raw->>'create', 'timestamptz'))`);
 
 /** Zahlungszeile `p`, die sevDesk bis zum Abruf der Archivkopie `alias` angelegt hatte; ohne `create` jede */
-const beforeArchiving = (alias: string) =>
-  sql`case when ${CREATE_READABLE} then (p.raw->>'create')::timestamptz <= ${sql.raw(alias)}.created_at else true end`;
+const beforeArchiving = (alias: string) => sql`case when ${CREATE_READABLE} then (p.raw->>'create')::timestamptz <= ${sql.raw(alias)}.created_at else true end`;
 
 /** Kennungen der Zahlungszeilen, mit denen `effectivePayment` rechnet: laut Nachtrag, sonst die bis zum Abruf der Archivkopie */
 export const effectivePaymentIds = (alias: string) => sql<string[]>`coalesce(${sql.raw(latestState(`${alias}.id`, "payment_ids"))},
