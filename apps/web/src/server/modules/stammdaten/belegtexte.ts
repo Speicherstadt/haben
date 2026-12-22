@@ -24,7 +24,9 @@ export const belegtextSchema = z.object({
 
 export type Belegtexte = Record<string, Partial<Record<BelegtextSprache, string>>>;
 
-export const belegtexteSchema = z.partialRecord(slugSchema, z.partialRecord(z.enum(["de", "en"]), z.string().max(300))).superRefine((texte, ctx) => {
+export const belegtexteSchema = z
+  .partialRecord(slugSchema, z.partialRecord(z.enum(["de", "en"]), z.string().trim().min(1, "Text darf nicht leer sein.").max(300)))
+  .superRefine((texte, ctx) => {
   for (const [slug, sprachen] of Object.entries(texte)) {
     for (const [sprache, text] of Object.entries(sprachen)) {
       // Vor #3630 durften die #1211-Sätze alle alten Platzhalter und auch keinen {faellig} enthalten.
@@ -33,7 +35,7 @@ export const belegtexteSchema = z.partialRecord(slugSchema, z.partialRecord(z.en
       if (problem) ctx.addIssue({ code: "custom", message: problem, path: [slug, sprache] });
     }
   }
-});
+  });
 
 export async function loadBelegtexte(): Promise<Belegtexte> {
   const [firma] = await db.select({ belegtexte: schema.company.belegtexte }).from(schema.company).where(eq(schema.company.id, 1));
