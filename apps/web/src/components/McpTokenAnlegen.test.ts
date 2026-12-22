@@ -4,12 +4,14 @@ import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../server/db/index.ts", async () => ({ db: {}, schema: await import("../server/db/schema.ts") }));
 
-import { TOKEN_SCOPES, type TokenScope } from "../server/modules/mcp/index.ts";
+import { hasScope, TOKEN_SCOPES, type TokenScope } from "../server/modules/mcp/index.ts";
 import {
   alleAbgebildetenScopes,
   bereichStufe,
+  ERWEITERTE_RECHTE,
   erweiterteKurzstatus,
   kurzLabelFuerScope,
+  leseHinweis,
   MCP_BEREICH,
   rechteZaehlerText,
   REST_BEREICHE,
@@ -17,6 +19,9 @@ import {
   setzeScope,
 } from "./mcp-token-rechte.ts";
 import { TokenAnlegen } from "./McpTokenAnlegen.tsx";
+
+/** Kurzstatus des zugeklappten Abschnitts „Weitere Rechte“ ohne aktives Recht */
+const UEBERSICHT = "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
 
 describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
   test("jeder Scope aus TOKEN_SCOPES ist genau einmal in der Oberfläche abgebildet", () => {
@@ -60,13 +65,41 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(bereichStufe(ohneKontakte, belege)).toBe("belege:anlegen");
   });
 
+  test("die Matrix zeigt das Lesen, das ein Recht unter „Weitere Rechte“ einschließt, und nennt es", () => {
+    const belege = REST_BEREICHE.find((bereich) => bereich.id === "belege")!;
+    for (const scope of ["belege:bearbeiten", "belege:buchen"] as const) {
+      const nur = new Set<TokenScope>([scope]);
+      expect(bereichStufe(nur, belege)).toBe("belege:lesen");
+      expect(leseHinweis(nur, belege)).toContain(ERWEITERTE_RECHTE.find((recht) => recht.scope === scope)!.label);
+      // „Aus“ entzieht es nicht, solange das Recht gewählt ist; ohne den Haken schon
+      expect(bereichStufe(setzeBereichStufe(nur, belege, "aus"), belege)).toBe("belege:lesen");
+      expect(bereichStufe(setzeScope(nur, scope, false), belege)).toBe("aus");
+    }
+    // „Hochladen“ bleibt unabhängig wählbar und fällt beim Wechsel auf „Aus“ auf das eingeschlossene Lesen zurück
+    const hochladen = setzeBereichStufe(new Set<TokenScope>(["belege:buchen"]), belege, "belege:anlegen");
+    expect([...hochladen].sort()).toEqual(["belege:anlegen", "belege:buchen"]);
+    expect(bereichStufe(hochladen, belege)).toBe("belege:anlegen");
+    const danach = setzeBereichStufe(hochladen, belege, "aus");
+    expect([...danach]).toEqual(["belege:buchen"]);
+    expect(bereichStufe(danach, belege)).toBe("belege:lesen");
+    expect(leseHinweis(new Set<TokenScope>(["belege:lesen"]), belege)).toBeNull();
+  });
+
+  test("das eingeschlossene Lesen in der Oberfläche ist dasselbe wie auf dem Server (hasScope)", () => {
+    for (const recht of ERWEITERTE_RECHTE) {
+      for (const bereich of REST_BEREICHE) {
+        const lesen = bereich.stufen[1]!.value as TokenScope;
+        expect(bereichStufe(new Set([recht.scope]), bereich), `${recht.scope} und ${lesen}`).toBe(hasScope([recht.scope], lesen) ? lesen : "aus");
+      }
+    }
+  });
+
   test("Kurzstatus im Abschnitt „Weitere Rechte“ nennt Inhalte bzw. aktive Rechte", () => {
-    expect(erweiterteKurzstatus(new Set())).toBe("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch");
-    expect(erweiterteKurzstatus(new Set(["haben:lesen", "kontakte:lesen"]))).toBe(
-      "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch",
-    );
+    expect(erweiterteKurzstatus(new Set())).toBe(UEBERSICHT);
+    expect(erweiterteKurzstatus(new Set(["haben:lesen", "kontakte:lesen"]))).toBe(UEBERSICHT);
     expect(erweiterteKurzstatus(new Set(["rechnungen:festschreiben"]))).toBe("1 aktiv: Festschreiben");
     expect(erweiterteKurzstatus(new Set(["rechnungen:festschreiben", "webhooks:verwalten"]))).toBe("2 aktiv: Festschreiben, Webhooks");
+    expect(erweiterteKurzstatus(new Set(["belege:bearbeiten", "belege:buchen"]))).toBe("2 aktiv: Belege ändern, Belege buchen");
   });
 
   test("setzeScope, Zählertext und kompakte Anzeige für TokenZeile", () => {
@@ -85,6 +118,7 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
       expect(label).not.toBe(scope);
     }
     expect(kurzLabelFuerScope("unbekannt:scope")).toBe("unbekannt:scope");
+    expect(kurzLabelFuerScope("belege:buchen")).toBe("Belege: Buchen");
   });
 
   test("rendert ohne natives <select> und ohne Vorlage, mit MCP-Segmented, REST-API und Weitere Rechte", () => {
@@ -94,7 +128,7 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(html).toContain("KI-Assistent (MCP)");
     expect(html).toContain("REST-API");
     expect(html).toContain("Weitere Rechte");
-    expect(html).toContain("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch");
+    expect(html).toContain(UEBERSICHT);
     expect(html).toContain("1 Recht gewählt");
     expect(html).toContain("Token anlegen");
   });

@@ -1,5 +1,5 @@
 {
-  "id": "0456279c-bfb5-4963-87d5-9cbdc4ffda7e",
+  "id": "1c033a3d-ec4e-48a8-9306-0c6953e4f5f3",
   "prevId": "c4f88d6f-aa42-4b1e-9370-e8c7b18ddee4",
   "version": "7",
   "dialect": "postgresql",
@@ -3161,7 +3161,7 @@
       "checkConstraints": {
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
-          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" <> 'privat'"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -5501,12 +5501,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "datev_sammelkreditor": {
-          "name": "datev_sammelkreditor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "journal_ab": {
           "name": "journal_ab",
           "type": "integer",
@@ -5736,10 +5730,6 @@
         "company_mindestbestand": {
           "name": "company_mindestbestand",
           "value": "\"company\".\"mindestbestand\" >= 0"
-        },
-        "company_datev_sammelkreditor": {
-          "name": "company_datev_sammelkreditor",
-          "value": "\"company\".\"datev_sammelkreditor\" between 70000 and 99999"
         },
         "company_regelbesteuerung_ab": {
           "name": "company_regelbesteuerung_ab",

@@ -3911,8 +3911,15 @@
     {
       "idx": 558,
       "version": "7",
-      "when": 1797947092244,
-      "tag": "0558_datev_sammelkreditor",
+      "when": 1797941979386,
+      "tag": "0558_auto_allocation_zahlungsdienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797956545855,
+      "tag": "0559_datev_sammelkreditor",
       "breakpoints": true
     }
   ]

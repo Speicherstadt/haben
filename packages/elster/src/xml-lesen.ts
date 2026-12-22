@@ -1,6 +1,21 @@
-/** Helfer zum Lesen der Serverantworten, die fast-xml-parser geliefert hat (Attribute mit Präfix @) */
+import { XMLParser } from "fast-xml-parser";
+
+/** Helfer zum Lesen der Antworten von ERiC und Server mit fast-xml-parser; Attribute liefert nur der Parser in postfach.ts, mit Präfix @ */
 
 export type Node = Record<string, unknown>;
+
+// htmlEntities löst auch Zeichenverweise wie &#220; auf
+const parser = new XMLParser({ ignoreAttributes: true, removeNSPrefix: true, parseTagValue: false, htmlEntities: true });
+
+/** Elemente ohne Attribute und Namensraum-Präfix, mehrere gleichen Namens als Array; {} ohne Text oder bei fehlerhaftem XML */
+export function xmlLesen(xml: string): Node {
+  if (!xml.trim()) return {};
+  try {
+    return parser.parse(xml) as Node;
+  } catch {
+    return {};
+  }
+}
 
 export const asNodes = (value: unknown): Node[] =>
   (Array.isArray(value) ? value : value === undefined ? [] : [value]).filter((v): v is Node => typeof v === "object" && v !== null);
