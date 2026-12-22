@@ -1,0 +1,2 @@
+ALTER TABLE "company" ADD COLUMN "datev_sammelkreditor" integer;--> statement-breakpoint
+ALTER TABLE "company" ADD CONSTRAINT "company_datev_sammelkreditor" CHECK ("company"."datev_sammelkreditor" between 70000 and 99999);

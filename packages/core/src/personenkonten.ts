@@ -69,6 +69,18 @@ export function personenkontenBetroffen(alt: number | null, neu: number | null, 
 }
 
 /**
+ * Jahre mit Buchungen bis heute, deren Stapel eine Änderung des Sammelkreditors für Belege ohne Lieferant (#1439) von `alt`
+ * auf `neu` anders aussehen ließe, bei Personenkonten ab `ab`. Das erste Eintragen trifft keines: Ohne Sammelkreditor
+ * lehnte der Export jeden Stapel mit einem Beleg ohne Lieferanten ab, ein abgegebener enthält keinen. Ändern und Leeren
+ * fragen wie der Schalter nach einer Bestätigung; soll die Nummer ab dem ersten Export fest sein, lehnt der Aufrufer
+ * stattdessen ab, sobald diese Liste nicht leer ist.
+ */
+export function sammelkreditorBetroffen(alt: number | null, neu: number | null, ab: number | null, gebuchteJahre: readonly number[], heute: number): number[] {
+  if (alt === null || alt === neu) return [];
+  return [...new Set(gebuchteJahre)].filter((year) => year <= heute && personenkontenIm(ab, year)).sort((a, b) => a - b);
+}
+
+/**
  * Nummer für einen Kontakt ohne Personenkonto: nach der höchsten je vergebenen Nummer der Rolle, am Ende des Bereichs
  * die erste nie vergebene; null = Bereich voll. `vergeben` enthält alle Nummern, die je an einem Kontakt standen, exportiert
  * wurden, für einen gelöschten Kontakt aus einem Umzug freigehalten sind oder im Journal stehen, damit keine wiederverwendet

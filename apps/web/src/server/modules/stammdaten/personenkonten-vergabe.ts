@@ -3,7 +3,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { ContactError } from "./contacts.ts";
-import { lockLedgerAccounts, reservedLedgerAccount, reservedOwner } from "./reserved-ledger-accounts.ts";
+import { lockLedgerAccounts, reservedLedgerAccount, reservedOwner, reserveLedgerAccounts, SAMMELKREDITOR_SOURCE } from "./reserved-ledger-accounts.ts";
 
 /*
  * Fehlende DATEV-Personenkonten vergeben (#327): automatisch, wenn ein Kontakt für den Export einen Debitor bzw. Kreditor
@@ -55,6 +55,28 @@ export async function personenkontoBelegtVon(tx: Tx, rolle: PersonenkontoRolle, 
   if (kontakt) return kontakt;
   const reserved = await reservedLedgerAccount(tx, rolle, nr);
   return reserved && reservedOwner(reserved);
+}
+
+/**
+ * Warum eine Nummer nicht Sammelkreditor des DATEV-Exports (#1439) werden kann, als Satz; null = sie geht. Dieselben Quellen
+ * wie die Vergabe (vergebeneNummern), denn ein Kontakt bekommt sie danach nie: Kontakte und ihre früheren Stände,
+ * exportierte, freigehaltene und gebuchte Nummern. Ein früherer Sammelkreditor geht wieder, er stand an keinem Kontakt.
+ * Der Aufrufer hält die Sperre der Firmenzeile (lockLedgerAccounts) bis zum Freihalten.
+ */
+export async function sammelkreditorVergeben(tx: Tx, nr: number): Promise<string | null> {
+  const reserved = await reservedLedgerAccount(tx, "kreditor", nr);
+  if (reserved?.source === SAMMELKREDITOR_SOURCE) return null;
+  const kontakt = await personenkontoKontakt(tx, "kreditor", nr, null);
+  if (kontakt) return `Kreditor ${nr} gehört in Haben schon zu „${kontakt}“.`;
+  if (reserved) return `Kreditor ${nr} gehört in Haben schon zu ${reservedOwner(reserved)}.`;
+  if ((await journalNummern(tx, "kreditor")).includes(nr)) return `Auf Kreditor ${nr} gehen schon Buchungen im Journal, etwa aus einem Belegimport.`;
+  // Etwa der frühere Stand eines Kontakts, den es nicht mehr gibt
+  return (await vergebeneNummern(tx, "kreditor")).has(nr) ? `Kreditor ${nr} stand schon an einem Kontakt.` : null;
+}
+
+/** Hält die Nummer als Sammelkreditor frei; danach bekommt sie kein Kontakt, auch nach einer Änderung der Einstellung */
+export async function sammelkreditorFreihalten(tx: Tx, nr: number): Promise<void> {
+  await reserveLedgerAccounts(tx, [{ role: "kreditor", number: nr, source: SAMMELKREDITOR_SOURCE, partnerName: null }]);
 }
 
 /** Nummer je Kontakt und Rolle (Schlüssel personenkontoKey): die vorhandene, sonst eine neu vergebene */

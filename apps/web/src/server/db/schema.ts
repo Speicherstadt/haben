@@ -230,6 +230,11 @@ export const company = pgTable(
      */
     datevPersonenkontenAb: integer("datev_personenkonten_ab"),
     /**
+     * Sammelkreditor für Belege ohne Lieferant aus den Kontakten (#1439): Mit Personenkonten bucht der DATEV-Export sie auf
+     * diesen Kreditor; null = der Export lehnt sie ab. Freigehalten in reserved_ledger_accounts, so bekommt ihn kein Kontakt.
+     */
+    datevSammelkreditor: integer("datev_sammelkreditor"),
+    /**
      * Früheres Stichjahr (#542). Haben liest es nicht mehr (#1116): Migration 0275 hat es nach journal_umstellung übernommen.
      * Die Spalte bleibt, damit eine Instanz, die die Prüfung beim Update nicht besteht, auf derselben Datenbank mit der
      * bisherigen Version weiterlaufen kann; sie entfällt mit modules/umstellung.
@@ -314,6 +319,8 @@ export const company = pgTable(
     check("company_extraction_max_parallel", sql`${t.extractionMaxParallel} between 1 and 20`),
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
+    // Kreditoren 70000 bis 99999: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, jeweils S. 36 (PERSONENKONTO_BEREICH)
+    check("company_datev_sammelkreditor", sql`${t.datevSammelkreditor} between 70000 and 99999`),
     // Als Kleinunternehmer gilt keine Regelbesteuerung; ein alter Tag ritte sonst im Protokoll mit (#2772)
     check("company_regelbesteuerung_ab", sql`not ${t.kleinunternehmer} or ${t.regelbesteuerungAb} is null`),
     check(
@@ -4754,7 +4761,8 @@ export const datevPersonenkonten = pgTable(
 
 /**
  * Personenkonten, die kein Kontakt in Haben trägt und die Haben trotzdem nie vergibt (Refs #2315): Nummern gelöschter
- * Kontakte aus einem Umzug, unter denen die Steuerberatung noch Buchungen des alten Partners führt. Nur anhängen.
+ * Kontakte aus einem Umzug, unter denen die Steuerberatung noch Buchungen des alten Partners führt, und jeder Sammelkreditor
+ * des DATEV-Exports, auch ein früherer (source `sammelkreditor`, #1439). Nur anhängen.
  */
 export const reservedLedgerAccounts = pgTable(
   "reserved_ledger_accounts",

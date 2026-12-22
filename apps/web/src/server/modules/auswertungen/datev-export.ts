@@ -6,6 +6,8 @@ import {
   PERSONENKONTO_LABEL,
   personenkontenBetroffen,
   personenkontenIm,
+  personenkontoProblem,
+  sammelkreditorBetroffen,
   wirtschaftsjahrZu,
   type Kontenrahmen,
 } from "@haben/core";
@@ -13,9 +15,17 @@ import { buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetze
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ledgerRange } from "../buchhaltung/index.ts";
-import { loadCompany, personenkontoKey, vergibPersonenkonten, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
+import {
+  loadCompany,
+  lockLedgerAccounts,
+  personenkontoKey,
+  sammelkreditorFreihalten,
+  sammelkreditorVergeben,
+  vergibPersonenkonten,
+  wirtschaftsjahrEinstellung,
+} from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { darf, type Rolle } from "../../../lib/rollen.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
 import { datevZeilen } from "../buchhaltung/index.ts";
@@ -35,6 +45,8 @@ export const datevNumbersSchema = z.object({
     .regex(/^\d{1,5}$/, "Die Mandantennummer hat 1 bis 5 Ziffern."),
   /** DATEV-Personenkonten ab diesem Jahr (#327); null = Sammelkonten, fehlt = unverändert */
   personenkontenAb: z.optional(z.nullable(z.number().int().min(2000, "Jahr zwischen 2000 und 2100").max(2100, "Jahr zwischen 2000 und 2100"))),
+  /** Sammelkreditor für Belege ohne Lieferant (#1439); null = solche Belege lehnt der Export ab, fehlt = unverändert */
+  sammelkreditor: z.optional(z.nullable(z.number().int())),
   /** Bestätigt, dass die Änderung schon gebuchte Jahre bis heute betrifft */
   bestaetigt: z.boolean().optional(),
 });
@@ -49,6 +61,7 @@ export async function datevNumbers(now = new Date()) {
     mandantNr: company.datevMandantNr,
     kontenrahmen: company.kontenrahmen,
     personenkontenAb: company.datevPersonenkontenAb,
+    sammelkreditor: company.datevSammelkreditor,
     gebuchteJahre: await gebuchteJahre(),
   };
 }
@@ -63,23 +76,61 @@ const jahreText = (years: number[]) =>
   years.length === 1 ? `den Buchungsstapel für ${years[0]}` : `die Buchungsstapel für ${years.slice(0, -1).join(", ")} und ${years.at(-1)}`;
 
 export async function saveDatevNumbers(actor: string, input: z.input<typeof datevNumbersSchema>, now = new Date()): Promise<void> {
-  const { beraterNr, mandantNr, personenkontenAb, bestaetigt } = datevNumbersSchema.parse(input);
-  if (personenkontenAb !== undefined) {
-    const company = await loadCompany();
-    const heute = wirtschaftsjahrZu(germanDay(now), wirtschaftsjahrEinstellung(company)).jahr;
-    const years = personenkontenBetroffen(company.datevPersonenkontenAb, personenkontenAb, await gebuchteJahre(), heute);
-    if (years.length > 0 && !bestaetigt) {
-      throw new DatevExportError(
-        `Die Änderung betrifft ${jahreText(years)}, der schon Buchungen ${years.length === 1 ? "hat" : "haben"}. Ein schon an die Steuerberatung gegebener Stapel sieht danach anders aus; bestätige das ausdrücklich.`,
-      );
-    }
+  const { beraterNr, mandantNr, personenkontenAb, sammelkreditor, bestaetigt } = datevNumbersSchema.parse(input);
+  const bereich = sammelkreditor == null ? null : personenkontoProblem("kreditor", sammelkreditor);
+  if (bereich) throw new DatevExportError(bereich, { felder: ["sammelkreditor"] });
+  const company = await loadCompany();
+  const years = await betroffeneJahre(company, { personenkontenAb, sammelkreditor }, now);
+  if (years.length > 0 && !bestaetigt) {
+    throw new DatevExportError(
+      `Die Änderung betrifft ${jahreText(years)}, der schon Buchungen ${years.length === 1 ? "hat" : "haben"}. Ein schon an die Steuerberatung gegebener Stapel sieht danach anders aus; bestätige das ausdrücklich.`,
+    );
   }
-  await withActor(actor, (tx) =>
-    tx
+  await withActor(actor, async (tx) => {
+    if (sammelkreditor != null && sammelkreditor !== company.datevSammelkreditor) await sammelkreditorSetzen(tx, sammelkreditor);
+    await tx
       .update(schema.company)
-      .set({ datevBeraterNr: beraterNr, datevMandantNr: mandantNr, ...(personenkontenAb === undefined ? {} : { datevPersonenkontenAb: personenkontenAb }) })
-      .where(eq(schema.company.id, 1)),
-  );
+      .set({
+        datevBeraterNr: beraterNr,
+        datevMandantNr: mandantNr,
+        ...(personenkontenAb === undefined ? {} : { datevPersonenkontenAb: personenkontenAb }),
+        ...(sammelkreditor === undefined ? {} : { datevSammelkreditor: sammelkreditor }),
+      })
+      .where(eq(schema.company.id, 1));
+  });
+}
+
+/**
+ * Gebuchte Jahre bis heute, deren Stapel die Änderung anders aussehen ließe: beim Schalter „DATEV-Personenkonten“ und beim
+ * Sammelkreditor (#1439), dort nach dem bisherigen Schalter, mit dem ein abgegebener Stapel entstand
+ */
+async function betroffeneJahre(
+  company: { datevPersonenkontenAb: number | null; datevSammelkreditor: number | null } & Parameters<typeof wirtschaftsjahrEinstellung>[0],
+  neu: { personenkontenAb?: number | null; sammelkreditor?: number | null },
+  now: Date,
+): Promise<number[]> {
+  if (neu.personenkontenAb === undefined && neu.sammelkreditor === undefined) return [];
+  const heute = wirtschaftsjahrZu(germanDay(now), wirtschaftsjahrEinstellung(company)).jahr;
+  const gebucht = await gebuchteJahre();
+  const ab = company.datevPersonenkontenAb;
+  return [
+    ...new Set([
+      ...(neu.personenkontenAb === undefined ? [] : personenkontenBetroffen(ab, neu.personenkontenAb, gebucht, heute)),
+      ...(neu.sammelkreditor === undefined ? [] : sammelkreditorBetroffen(company.datevSammelkreditor, neu.sammelkreditor, ab, gebucht, heute)),
+    ]),
+  ].sort((a, b) => a - b);
+}
+
+/**
+ * Neuer Sammelkreditor (#1439): nur eine Nummer, die nie an einem Kontakt stand, nicht freigehalten ist und auf die keine
+ * Buchung geht; danach freigehalten, auch wenn die Einstellung später wechselt. Unter der Sperre der Firmenzeile wie die
+ * Vergabe, damit sie nicht gleichzeitig an einen Kontakt geht.
+ */
+async function sammelkreditorSetzen(tx: Tx, nr: number): Promise<void> {
+  await lockLedgerAccounts(tx);
+  const vergeben = await sammelkreditorVergeben(tx, nr);
+  if (vergeben) throw new DatevExportError(vergeben, { felder: ["sammelkreditor"] });
+  await sammelkreditorFreihalten(tx, nr);
 }
 
 /** Höchstens so viele Vorgänge nennt die Ablehnung, damit die Meldung lesbar bleibt */
@@ -183,7 +234,7 @@ export async function datevExport(
       const nummer = e.contactId && e.bezug?.kontakt ? vergeben.get(personenkontoKey(e.contactId, e.bezug.rolle)) : undefined;
       if (nummer !== undefined && e.bezug?.kontakt) e.bezug = { ...e.bezug, kontakt: { ...e.bezug.kontakt, nummer } };
     }
-    const result = personenkontenEinsetzen(journal, { forderungen, verbindlichkeiten });
+    const result = personenkontenEinsetzen(journal, { forderungen, verbindlichkeiten }, company.datevSammelkreditor);
     if ("probleme" in result) throw personenkontenProblem(result.probleme);
     exportEntries = result.entries;
     verwendet = result.verwendet;
