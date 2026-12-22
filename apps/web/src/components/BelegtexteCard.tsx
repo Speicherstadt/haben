@@ -1,4 +1,11 @@
-import { BELEGTEXT_PLATZHALTER, BELEGTEXT_VORLAGEN, belegtextBeispiel, type BelegtextSlug, type BelegtextSprache } from "@haben/dokumente/belegtexte";
+import {
+  BELEGTEXT_PLATZHALTER,
+  BELEGTEXT_VORLAGEN,
+  belegtextBeispiel,
+  belegtextProblem,
+  type BelegtextSlug,
+  type BelegtextSprache,
+} from "@haben/dokumente/belegtexte";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -39,7 +46,12 @@ export function BelegtexteCard({ texte }: { texte: Ueberschreibungen }) {
               </div>
             ))}
           </div>
-          <button type="button" className="btn btn-sm belegtext-bearbeiten" onClick={() => setOffen(eintrag.slug)}>
+          <button
+            type="button"
+            className="btn btn-sm belegtext-bearbeiten"
+            aria-label={`Text bearbeiten: ${eintrag.label}`}
+            onClick={() => setOffen(eintrag.slug)}
+          >
             Text bearbeiten
           </button>
         </section>
@@ -67,9 +79,19 @@ function BelegtextDialog({
   const zuruecksetzen = useServerFn(resetBelegtextSetting);
   const { busy, notice, run } = useAction();
   const [werte, setWerte] = useState<Record<BelegtextSprache, string>>({ de: texte?.de ?? "", en: texte?.en ?? "" });
+  const [feldFehler, setFeldFehler] = useState<Partial<Record<BelegtextSprache, string>>>({});
   const platzhalter = belegtextPlatzhalter(vorlage.platzhalter);
   const speichernUndSchliessen = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const fehler = Object.fromEntries(
+      SPRACHEN.flatMap(({ id }) => {
+        const text = werte[id].trim();
+        const problem = text ? belegtextProblem(text, vorlage.slug) : null;
+        return problem ? [[id, problem]] : [];
+      }),
+    ) as Partial<Record<BelegtextSprache, string>>;
+    setFeldFehler(fehler);
+    if (Object.keys(fehler).length) return;
     void run(async () => {
       for (const { id } of SPRACHEN) {
         const text = werte[id];
@@ -102,17 +124,28 @@ function BelegtextDialog({
           </p>
         )}
       </div>
-      {SPRACHEN.map(({ id, label }) => (
-        <BelegtextSpracheFeld
-          key={`${vorlage.slug}:${id}`}
-          label={label}
-          standard={vorlage.standard[id]}
-          text={werte[id]}
-          onChange={(text) => setWerte((aktuell) => ({ ...aktuell, [id]: text }))}
-          platzhalter={platzhalter}
-          beispiel={belegtextBeispiel(werte[id] || vorlage.standard[id], id)}
-        />
-      ))}
+      <fieldset className="fieldset-plain stack" disabled={busy}>
+        <p className="small muted">Leere ein Sprachfeld und speichere, um dafür den Standardtext wiederherzustellen.</p>
+        {SPRACHEN.map(({ id, label }) => (
+          <BelegtextSpracheFeld
+            key={`${vorlage.slug}:${id}`}
+            label={label}
+            standard={vorlage.standard[id]}
+            text={werte[id]}
+            error={feldFehler[id]}
+            onChange={(text) => {
+              setWerte((aktuell) => ({ ...aktuell, [id]: text }));
+              setFeldFehler((aktuell) => ({ ...aktuell, [id]: text.trim() ? (belegtextProblem(text.trim(), vorlage.slug) ?? undefined) : undefined }));
+            }}
+            onReset={() => {
+              setWerte((aktuell) => ({ ...aktuell, [id]: "" }));
+              setFeldFehler((aktuell) => ({ ...aktuell, [id]: undefined }));
+            }}
+            platzhalter={platzhalter}
+            beispiel={belegtextBeispiel(werte[id] || vorlage.standard[id], id)}
+          />
+        ))}
+      </fieldset>
       <NoticeBanner notice={notice} />
       <div className="actions">
         <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -130,14 +163,18 @@ function BelegtextSpracheFeld({
   label,
   standard,
   text,
+  error,
   onChange,
+  onReset,
   platzhalter,
   beispiel,
 }: {
   label: string;
   standard: string;
   text: string;
+  error?: string;
   onChange: (text: string) => void;
+  onReset: () => void;
   platzhalter: PlaceholderGroup[];
   beispiel: string;
 }) {
@@ -147,6 +184,7 @@ function BelegtextSpracheFeld({
         label={label}
         placeholders={platzhalter}
         value={text}
+        error={error}
         hint={
           <>
             Beispiel: <span className="mono">{beispiel}</span>
@@ -155,6 +193,9 @@ function BelegtextSpracheFeld({
       >
         {(control) => <textarea {...control} rows={3} value={text} maxLength={300} placeholder={standard} onChange={(event) => onChange(event.target.value)} />}
       </PlaceholderField>
+      <button type="button" className="btn btn-sm" onClick={onReset} disabled={!text.trim()}>
+        {label} auf Standard zurücksetzen
+      </button>
     </section>
   );
 }
