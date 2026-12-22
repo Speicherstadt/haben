@@ -66,7 +66,7 @@ In Lexware Office kannst du einen Bankumsatz direkt einer Kategorie zuordnen, oh
 
 - Als Einnahme- bzw. Ausgabebeleg ohne Nummer und ohne Datei, mit dem Namen aus dem Bankumsatz als Kontakt und dem Verwendungszweck in der Notiz „Buchung ohne Beleg“. Bezahlt ist er am Buchungstag des Bankumsatzes.
 - Eine Ausgabe bestätigst du in der Belegansicht mit **Buchung ohne Beleg bestätigen** ([Dateistand](umzug.md#dateistand)). Die Bestätigung ersetzt keinen Eigenbeleg; für den Vorsteuerabzug braucht es die Rechnung.
-- Die Steuer rechnet Haben aus Betrag und Satz wie Lexware Office aus dem Bruttobetrag heraus (250,00 € zu 19 % → 39,92 €).
+- Die Steuer rechnet Haben aus Betrag und Satz wie Lexware Office aus dem Bruttobetrag heraus (250,00 € zu 19 % → 39,92 €), außer bei [§ 13b-Kategorien](#eingangsbelege-nach-13b).
 - **Privat und Geldtransit:** Buchungen, deren Kategorien alle „privat“, „Geldtransit“, „Einkommensteuer“, „Kirchensteuer“ oder „Solidaritätszuschlag“ im Namen tragen, sind archiviert, zählen aber weder in Einnahmen und Ausgaben noch in der Umsatzsteuer; der Abgleich weist sie getrennt aus. Bei GmbH und UG gilt die [Einordnung bei GmbH und UG](#einordnung-bei-gmbh-und-ug).
 
 Hast du per API umgezogen, fehlen diese Buchungen. Entferne dann den API-Schlüssel mit **Schlüssel entfernen**, damit Haben den Kasten für die Sicherung zeigt, lass das Skript laufen und lade die Sicherung hoch: Haben überspringt die Belege, die schon da sind, und übernimmt nur die Buchungen ohne Beleg.
@@ -141,7 +141,20 @@ Neutral ist ein Beleg nur, wenn jede seiner Kategorien es ist. Haben ordnet beim
 | Steuerfrei | Steuerfrei |
 | mit Unterart Fernverkauf oder elektronische Dienstleistung | OSS |
 
-Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48); hat Lexware Office sie mit der Zahlung gemeldet, weicht Kz 45 zwischen dem Monat der Rechnung und dem der Zahlung ab. Die Eingangsseite von § 13b (Kz 46, 47, 84, 85, 67), Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](#buchungen-ohne-beleg), weicht Kz 66 ab. Mit einem [KI-Assistenten](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48); hat Lexware Office sie mit der Zahlung gemeldet, weicht Kz 45 zwischen dem Monat der Rechnung und dem der Zahlung ab. Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Innergemeinschaftliche Erwerbe (Kz 89, 93, 61) erkennt Haben nicht: Ihr Nettobetrag zählt wie ein Bruttobetrag, Kz 66 ist dann zu hoch und die Ausgaben netto sind zu niedrig. Fehlen [Buchungen ohne Beleg](#buchungen-ohne-beleg), weicht Kz 66 ab. Mit einem [KI-Assistenten](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+
+<a id="eingangsbelege-nach-13b"></a>**Eingangsbelege nach [§ 13b UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)** erkennt Haben am Namen der Kategorie:
+
+| Kategorie in Lexware Office | Bemessungsgrundlage | Steuer und Vorsteuer |
+| --- | --- | --- |
+| [Leistung aus der EU](https://help.lexware.de/de-form/articles/548215): „Fremdleistungen §13b“, „Beratung §13b“, „Fortbildung §13b“, „Lizenzen und Konzessionen §13b“, „Werbung §13b“ | Kz 46 | Kz 47 und 67 |
+| [Leistung aus dem Drittland](https://help.lexware.de/de-form/articles/548216): dieselben Namen mit „Drittland“ | Kz 84 | Kz 85 und 67 |
+| [„Bauleistungen §13b“](https://help.lexware.de/de-form/articles/548214) | Kz 84 | Kz 85 und 67 |
+| jede andere mit „13b“ im Namen | „Andere Bezüge“ | keine |
+
+Der Betrag der Position zählt als Netto, die Steuer rechnet Haben je Beleg dazu. In Kz 66 geht sie nicht ein. Kennt Haben eine § 13b-Kategorie nicht, nennt der Abgleich sie, und das Jahr bleibt unvollständig: Vergleiche diese Belege mit deiner Voranmeldung. Dasselbe gilt für Kategorien ohne „13b“ im Namen, die eine Sicherung aus der Web-Oberfläche als Reverse Charge führt.
+
+Haben ordnet beim Anzeigen ein; schon hochgeladene oder abgerufene Belege brauchst du nicht neu zu holen. Hast du einen solchen Beleg bis Version 0.19.1 als [offenen Posten](umzug.md#schritt-3-offene-posten-übernehmen) übernommen, bleibt er in Haben falsch in Netto und Vorsteuer aufgeteilt; der Zahlbetrag stimmt.
 
 ## Vor der Kündigung
 

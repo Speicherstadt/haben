@@ -48,7 +48,7 @@ Verlässt du den Editor oder ein Formular wie den [Kontakt](kontakte.md) mit Än
 
 **Vorschau** im Kopf des Editors zeigt die Rechnung so, wie sie gerade im Formular steht, aus derselben Vorlage wie das PDF, mit dem Layout der Belegart ([eigene Layouts](belegvorlagen.md#hochladen-und-zuordnen)). Statt des GiroCodes steht ein Platzhalter, damit niemand eine Vorschau bezahlt. **Schließen** oder Esc bringt dich an dieselbe Stelle im Formular zurück.
 
-- Ist das Fenster breit genug, heftet **Neben Formular anheften** im Menü neben **Vorschau** sie rechts an; **Ausblenden** gibt dem Formular die volle Breite zurück. Haben merkt sich die Wahl in diesem Browser.
+- Ist das Fenster breit genug, heftet **Neben Formular anheften** im Menü neben **Vorschau** sie rechts an; **Ausblenden** gibt dem Formular die volle Breite zurück. Am Griff dazwischen ziehst du sie breiter oder schmaler, ein Doppelklick darauf stellt die Breite ab Werk wieder her. Haben merkt sich Wahl und Breite in diesem Browser.
 - Setzt dein Server das Blatt langsam, erscheint **Aktualisieren**, und das Blatt wird nur auf Klick neu gesetzt.
 - **Gestaltung** (Zahnrad) zeigt Layout, Farbe, Schrift, Logo und weitere Optionen neben dem Blatt. Gespeichert wird erst mit **Gestaltung speichern**; schließt du die Vorschau vorher, gehen die Änderungen verloren. Die Gestaltung gilt dann für alles, was ab jetzt erzeugt wird, festgeschriebene PDFs bleiben. Dasselbe stellst du unter [Einstellungen › Beleggestaltung](beleggestaltung.md#logo-und-blatt) ein.
 

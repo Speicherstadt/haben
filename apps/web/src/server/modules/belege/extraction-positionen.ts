@@ -34,8 +34,9 @@ export interface ZeilenPruefung {
   /**
    * Bei einer Abrechnung: die Kosten des Zeitraums als Bezugsgröße und das Vorzeichen der Kostenzeile. Ein Guthaben oder
    * eine Nachzahlung dreht die Kosten nicht ins Minus, ein Storno schon — deshalb kommt es aus der Kostenzeile selbst.
+   * `netto`: § 13b oder Erwerb, der Beleg druckt die Kosten ohne Steuer.
    */
-  abrechnung: { aufwand: Cents; kostenSign: 1 | -1 } | null;
+  abrechnung: { aufwand: Cents; kostenSign: 1 | -1; netto: boolean } | null;
   warnings: string[];
 }
 
@@ -64,7 +65,7 @@ export function belegzeilen(gelesen: readonly GeleseneZeile[] | null | undefined
     zeilen.push({ description: beschreibung, taxRate, net: mitVorzeichen(net.cents, abrechnung ? abrechnung.kostenSign : vorzeichen(taxRate)) });
   }
   // Eine Abrechnung ohne gelesene Kostenzeile hat keine Aufstellung; sie bleibt bei den Beträgen je Satz
-  if (abrechnung) return kostenzeilen(zeilen, abrechnung.aufwand, betrag, warnings) ? zeilen : null;
+  if (abrechnung) return kostenzeilen(zeilen, abrechnung, betrag, warnings) ? zeilen : null;
   return satzweisen(zeilen, amounts, betrag, warnings) ? zeilen : null;
 }
 
@@ -76,11 +77,16 @@ export function belegzeilen(gelesen: readonly GeleseneZeile[] | null | undefined
  * Die Steuer rechnet Haben je Zeile aus dem Netto und rundet dabei auf Cent (#3005): je Zeile bis zu einen halben Cent,
  * in der Summe bis zu `ceil((n+1)/2)` Cent. Ohne diese Toleranz fiel eine vollständige Aufstellung wegen eines Cents weg —
  * je Zeile gerundet lag die Summe einen Cent über den gedruckten Kosten. Ein fehlender Posten liegt um
- * Größenordnungen darüber und bleibt draußen.
+ * Größenordnungen darüber und bleibt draußen. Mit `netto` (§ 13b, Erwerb) steht die Summe der Nettobeträge gegen den Aufwand.
  */
-function kostenzeilen(zeilen: readonly Belegzeile[], aufwand: Cents, betrag: (cents: Cents) => string, warnings: string[]): boolean {
+function kostenzeilen(
+  zeilen: readonly Belegzeile[],
+  { aufwand, netto }: NonNullable<ZeilenPruefung["abrechnung"]>,
+  betrag: (cents: Cents) => string,
+  warnings: string[],
+): boolean {
   if (zeilen.length === 0) return false;
-  const summe = Math.abs(zeilen.reduce<Cents>((total, zeile) => total + brutto(zeile), 0));
+  const summe = Math.abs(zeilen.reduce<Cents>((total, zeile) => total + (netto ? zeile.net : brutto(zeile)), 0));
   const abweichung = Math.abs(summe - aufwand);
   if (abweichung <= Math.max(1, Math.ceil((zeilen.length + 1) / 2))) return true;
   warnings.push(`Die Positionen ergeben ${betrag(summe)}, der Beleg nennt ${betrag(aufwand)} Kosten des Zeitraums`);

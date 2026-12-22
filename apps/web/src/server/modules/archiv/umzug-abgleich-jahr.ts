@@ -6,6 +6,7 @@ import { bookingsCheckDetail, type DatevBookingCounts } from "./datev-abgleich.t
 import { fastbillPartlyCanceledChecks, fastbillWaitingChecks } from "./fastbill-abgleich.ts";
 import { mocoOverpaidChecks } from "./moco-abgleich.ts";
 import type { ReconciliationCheck, ReconciliationData } from "./umzug-abgleich.ts";
+import { lexware13bChecks, lexware13bVouchers } from "./lexware-13b.ts";
 import { legacyPayments, legacyReductions } from "./umzug-umsatzsteuer.ts";
 import { SEVDESK_EXPORT_IST_CHECK, sevdeskExportIstIssue, sevdeskExportYear, voucherSourceChecks, withoutExportImage } from "./sevdesk-export-abgleich.ts";
 import { accountingTypeChecks, ACCOUNTING_TYPE_VAT_ISSUE, unclearAccountingTypes } from "./sevdesk-kontoart.ts";
@@ -131,19 +132,22 @@ function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets 
     businessRows
       // Soll: auch Belege früherer Jahre, deren Skonto ins Jahr fällt (§ 17 Abs. 1 UStG, #3629)
       .filter((v) => versteuerung === "ist" || v.date.startsWith(`${year}-`) || legacyReductions(v).some((r) => r.date.startsWith(`${year}-`)))
-      .map((v) => ({
-        direction: v.direction,
-        date: v.date,
-        net: v.net,
-        tax: v.tax,
-        gross: v.gross,
-        taxes: v.taxes,
-        payments: legacyPayments(v),
-        reductions: legacyReductions(v),
-        taxType: v.taxType,
-        taxSubType: v.taxSubType,
-        vatFields: vatFieldsOf(v.taxSetId, taxSets, v.taxType),
-      })),
+      .flatMap((v) => [
+        {
+          direction: v.direction,
+          date: v.date,
+          net: v.net,
+          tax: v.tax,
+          gross: v.gross,
+          taxes: v.taxes,
+          payments: legacyPayments(v),
+          reductions: legacyReductions(v),
+          taxType: v.taxType,
+          taxSubType: v.taxSubType,
+          vatFields: vatFieldsOf(v.taxSetId, taxSets, v.taxType),
+        },
+        ...lexware13bVouchers(v),
+      ]),
     versteuerung,
   ).filter((m) => m.month.startsWith(`${year}-`));
 }
@@ -225,6 +229,7 @@ function jahresPruefungen(
     ...(papierkramVatIssue ? [{ ok: false, label: "Papierkram-Steuerdaten abgeglichen", detail: papierkramVatIssue }] : []),
     ...(exportIstIssueOf(year, d) ? [SEVDESK_EXPORT_IST_CHECK] : []),
     ...accountingTypeChecks(unclearAccountsIn(year, d)),
+    ...lexware13bChecks(vouchers),
     ...fastbillWaitingChecks(d.fastbillWaiting.get(year)),
     ...fastbillPartlyCanceledChecks(d.fastbillPartlyCanceled.get(year)),
     ...mocoOverpaidChecks(d.mocoOverpaid.get(year)),

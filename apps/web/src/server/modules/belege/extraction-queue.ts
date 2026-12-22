@@ -1,14 +1,17 @@
-import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { limitGate, NO_LIMITS, type ExtractionLimits, type RequestGate, type SentRequest } from "./extraction-limits.ts";
+import { describeExtractionError } from "./extraction.ts";
+import { isPaused, limitGate, NO_LIMITS, type ExtractionLimits, type RequestGate, type SentRequest } from "./extraction-limits.ts";
+import { afterFailure, isTransient, nextAttempt, type RetrySettings } from "./extraction-retry.ts";
 import { vorlagegrundlageSql } from "./vorlagegrundlage.ts";
 
 /*
  * Warteschlange der KI-Auslesung (#1735): Belege warten mit `extraction_status = 'wartet'` und einem Platz in
  * `extraction_queue_position` und werden in diesem Prozess von höchstens so vielen Arbeitern gleichzeitig ausgelesen,
  * wie die Firmendaten erlauben (Vorgabe 4), so schnell es die Grenzen des Dienstes zulassen. Die Reihenfolge steht in der Datenbank und übersteht einen Neustart; angehalten wird über die
- * Firmendaten. Einen automatischen zweiten Versuch gibt es nicht: Weitere Anfragen verlängerten eine Überlastung nur.
+ * Firmendaten. Sofort fragt Haben nie erneut, denn weitere Anfragen verlängerten eine Überlastung nur; nach einem
+ * vorübergehenden Fehler reiht es den Beleg erst nach der eingestellten Wartezeit wieder ein (#3627, extraction-retry.ts).
  */
 
 /** Dateien, die die KI lesen kann; E-Rechnungs-XML liest Haben selbst, HEIC nimmt kein Dienst an */
@@ -47,6 +50,8 @@ interface QueueSettings {
   paused: boolean;
   maxParallel: number;
   limits: ExtractionLimits;
+  /** Erneut auslesen nach einem vorübergehenden Fehler (#3627); null = nie */
+  retry: RetrySettings | null;
 }
 
 /** Angehalten, Arbeiter und Grenzen aus den Firmendaten; nur lesend, ohne die Zeile anzulegen wie loadCompany */
@@ -58,28 +63,33 @@ async function queueSettings(): Promise<QueueSettings> {
       maxTokensPerRequest: schema.company.extractionMaxTokensPerRequest,
       requestsPerMinute: schema.company.extractionRequestsPerMinute,
       tokensPerMinute: schema.company.extractionTokensPerMinute,
+      retryMinutes: schema.company.extractionRetryMinutes,
+      retryAttempts: schema.company.extractionRetryAttempts,
     })
     .from(schema.company)
     .where(eq(schema.company.id, 1));
-  if (!row) return { paused: false, maxParallel: DEFAULT_MAX_PARALLEL, limits: NO_LIMITS };
-  const { paused, maxParallel, ...limits } = row;
-  return { paused, maxParallel, limits };
+  if (!row) return { paused: false, maxParallel: DEFAULT_MAX_PARALLEL, limits: NO_LIMITS, retry: null };
+  const { paused, maxParallel, retryMinutes, retryAttempts, ...limits } = row;
+  // Die Datenbank lässt nur beide oder keins zu (company_extraction_retry)
+  const retry = retryMinutes !== null && retryAttempts !== null ? { minutes: retryMinutes, attempts: retryAttempts } : null;
+  return { paused, maxParallel, limits, retry };
 }
 
 const isPausedNow = async () => (await queueSettings()).paused;
 
 /** Für Einstellungen › KI-Assistenten und API */
-export async function loadExtractionLimits(): Promise<ExtractionLimits & { maxParallel: number }> {
-  const { limits, maxParallel } = await queueSettings();
-  return { ...limits, maxParallel };
+export async function loadExtractionLimits(): Promise<ExtractionLimits & { maxParallel: number; retryMinutes: number | null; retryAttempts: number | null }> {
+  const { limits, maxParallel, retry } = await queueSettings();
+  return { ...limits, maxParallel, retryMinutes: retry?.minutes ?? null, retryAttempts: retry?.attempts ?? null };
 }
 
 /**
  * Reiht Belege in dieser Reihenfolge ein, hinter allen Wartenden; mit `first` vor allen Wartenden (ein einzelner Beleg,
  * auf den jemand schaut). Gebuchte, laufende und Dateien, die die KI nicht lesen kann, bleiben draußen; ein schon
- * wartender Beleg behält seinen Platz, außer mit `first`. Gibt die Zahl der eingereihten Belege zurück.
+ * wartender Beleg behält seinen Platz, außer mit `first`. Gibt die Zahl der eingereihten Belege zurück. Von Hand oder
+ * beim Hochladen eingereiht, zählen die Versuche von vorn; mit `retry` (#3627) nur fällige Wiederholungen, die weiterzählen.
  */
-export async function enqueue(actor: string, ids: readonly string[], options: { first?: boolean } = {}): Promise<number> {
+export async function enqueue(actor: string, ids: readonly string[], options: { first?: boolean; retry?: boolean } = {}): Promise<number> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return 0;
   const skip: ("laeuft" | "wartet")[] = options.first ? ["laeuft"] : ["laeuft", "wartet"];
@@ -93,10 +103,18 @@ export async function enqueue(actor: string, ids: readonly string[], options: { 
       const position = options.first ? sql`-nextval('documents_extraction_queue_seq')` : sql`nextval('documents_extraction_queue_seq')`;
       const updated = await tx
         .update(schema.documents)
-        .set({ extractionStatus: "wartet", extractionError: null, extractionQueuePosition: position, updatedAt: new Date() })
+        .set({
+          extractionStatus: "wartet",
+          extractionError: null,
+          extractionQueuePosition: position,
+          extractionRetryAt: null,
+          ...(options.retry ? {} : { extractionAttempt: null }),
+          updatedAt: new Date(),
+        })
         .where(
           and(
             eq(schema.documents.id, id),
+            ...(options.retry ? [eq(schema.documents.extractionStatus, "fehler"), sql`${schema.documents.extractionRetryAt} <= now()`] : []),
             isNull(schema.documents.lockedAt),
             // Eine Vorlagegrundlage (abgelegt oder in Vorlage übernommen) wird nicht neu ausgelesen (#3386)
             sql`not ${vorlagegrundlageSql(schema.documents)}`,
@@ -142,6 +160,45 @@ async function claim(id: string): Promise<boolean> {
 
 /** Wer im Audit-Log die Auslesung im Hintergrund schreibt */
 export const SYSTEM_ACTOR = "system:auslesung";
+
+/** Fehlgeschlagen, ohne Platz in der Warteschlange: eine E-Rechnung, die sich beim Hochladen nicht lesen ließ */
+export async function setExtractionFailed(actor: string, id: string, error: string) {
+  await withActor(actor, (tx) =>
+    tx
+      .update(schema.documents)
+      .set({ extractionStatus: "fehler", extractionError: error, extractionQueuePosition: null, updatedAt: new Date() })
+      .where(and(eq(schema.documents.id, id), isNull(schema.documents.lockedAt))),
+  );
+}
+
+/**
+ * Eine Auslesung aus der Warteschlange ist gescheitert. Angehalten, während die Anfrage auf ihren Platz in den Grenzen
+ * wartete: Der Beleg wartet an seinem Platz weiter. Sonst steht der Fehler am Beleg, nach einem vorübergehenden mit dem
+ * nächsten Versuch (#3627). Ein inzwischen von Hand gespeicherter Beleg (nicht mehr auf „läuft“) bleibt, wie er ist.
+ */
+export async function failExtraction(id: string, previousAttempt: number | null, error: unknown): Promise<void> {
+  const running = and(eq(schema.documents.id, id), eq(schema.documents.extractionStatus, "laeuft"), isNull(schema.documents.lockedAt));
+  if (isPaused(error)) {
+    await withActor(SYSTEM_ACTOR, (tx) =>
+      tx.update(schema.documents).set({ extractionStatus: "wartet", extractionError: null, updatedAt: new Date() }).where(running),
+    );
+    return;
+  }
+  const { attempt, retryAt } = afterFailure(previousAttempt, (await queueSettings()).retry, isTransient(error), new Date());
+  await withActor(SYSTEM_ACTOR, (tx) =>
+    tx
+      .update(schema.documents)
+      .set({
+        extractionStatus: "fehler",
+        extractionError: describeExtractionError(error),
+        extractionQueuePosition: null,
+        extractionAttempt: attempt,
+        extractionRetryAt: retryAt,
+        updatedAt: new Date(),
+      })
+      .where(running),
+  );
+}
 
 /**
  * Ein Arbeiter: liest Belege aus, bis keiner mehr wartet, die Warteschlange angehalten ist oder mehr Arbeiter laufen,
@@ -203,25 +260,117 @@ export async function kick(extract: ExtractQueued): Promise<void> {
   while (s.workers.size > 0) await Promise.all([...s.workers]);
 }
 
-/** Übersicht für die Belegliste: wartende, laufende und fehlgeschlagene ungebuchte Belege, die die KI lesen kann */
+/**
+ * Übersicht für die Belegliste: wartende, laufende und fehlgeschlagene ungebuchte Belege, die die KI lesen kann.
+ * Fehlgeschlagene mit ausstehendem Versuch (#3627) zählen nicht als fehlgeschlagen, sondern mit dem frühesten Zeitpunkt.
+ */
 export interface QueueOverview {
   waiting: number;
   running: number;
   failed: number;
+  retrying: number;
+  nextRetryAt: Date | null;
   paused: boolean;
 }
 
+/**
+ * Ein Versuch steht aus (#3627): fehlgeschlagen mit Zeitpunkt, nicht festgeschrieben, keine Vorlagegrundlage (die liest
+ * `enqueue` nie neu aus) und unter der Höchstzahl, auch wenn sie seitdem gesenkt wurde. Ohne Einstellung steht keiner aus,
+ * auch wenn ein Zeitpunkt von früher am Beleg steht. Dieselbe Bedingung für Takt, Leiste und Beleg.
+ */
+function retryPending(retry: RetrySettings | null) {
+  const d = schema.documents;
+  if (!retry) return sql`false`;
+  return and(
+    eq(d.extractionStatus, "fehler"),
+    isNotNull(d.extractionRetryAt),
+    isNull(d.lockedAt),
+    sql`not ${vorlagegrundlageSql(d)}`,
+    sql`coalesce(${d.extractionAttempt}, 0) < ${retry.attempts}`,
+  )!;
+}
+
 export async function queueOverview(): Promise<QueueOverview> {
+  const { paused, retry } = await queueSettings();
+  const d = schema.documents;
+  const pending = retryPending(retry);
   const [counts] = await db
     .select({
-      waiting: sql<number>`count(*) filter (where ${schema.documents.extractionStatus} = 'wartet')::int`,
-      running: sql<number>`count(*) filter (where ${schema.documents.extractionStatus} = 'laeuft')::int`,
-      failed: sql<number>`count(*) filter (where ${schema.documents.extractionStatus} = 'fehler')::int`,
+      waiting: sql<number>`count(*) filter (where ${d.extractionStatus} = 'wartet')::int`,
+      running: sql<number>`count(*) filter (where ${d.extractionStatus} = 'laeuft')::int`,
+      failed: sql<number>`count(*) filter (where ${d.extractionStatus} = 'fehler' and not (${pending}))::int`,
+      retrying: sql<number>`count(*) filter (where ${pending})::int`,
+      nextRetryAt: sql<string | null>`min(${d.extractionRetryAt}) filter (where ${pending})`,
+    })
+    .from(d)
+    // Eine E-Rechnung, deren XML nicht lesbar war, steht auch auf „fehler“, lässt sich aber nicht mit der KI neu auslesen
+    .where(and(isNull(d.lockedAt), inArray(d.mimeType, EXTRACTABLE_MIME_TYPES)));
+  return {
+    waiting: counts?.waiting ?? 0,
+    running: counts?.running ?? 0,
+    failed: counts?.failed ?? 0,
+    retrying: counts?.retrying ?? 0,
+    nextRetryAt: counts?.nextRetryAt ? new Date(counts.nextRetryAt) : null,
+    paused,
+  };
+}
+
+/** Der nächste Versuch an einem Beleg (#3627), für die Anzeige; null, wenn keiner aussteht */
+export async function nextExtractionAttempt(id: string): Promise<{ attempt: number; of: number; at: Date } | null> {
+  const { retry } = await queueSettings();
+  const [doc] = await db
+    .select({
+      extractionStatus: schema.documents.extractionStatus,
+      extractionAttempt: schema.documents.extractionAttempt,
+      extractionRetryAt: schema.documents.extractionRetryAt,
     })
     .from(schema.documents)
-    // Eine E-Rechnung, deren XML nicht lesbar war, steht auch auf „fehler“, lässt sich aber nicht mit der KI neu auslesen
-    .where(and(isNull(schema.documents.lockedAt), inArray(schema.documents.mimeType, EXTRACTABLE_MIME_TYPES)));
-  return { waiting: counts?.waiting ?? 0, running: counts?.running ?? 0, failed: counts?.failed ?? 0, paused: await isPausedNow() };
+    .where(and(eq(schema.documents.id, id), retryPending(retry)));
+  return doc ? nextAttempt(doc, retry) : null;
+}
+
+/**
+ * Reiht fällige Wiederholungen (#3627) hinten in die Warteschlange und liest sie aus. Angehalten oder ohne Einstellung
+ * passiert nichts; der Zeitpunkt bleibt am Beleg und gilt nach dem Fortsetzen.
+ */
+export async function runDueRetries(extract: ExtractQueued): Promise<void> {
+  const { paused, retry } = await queueSettings();
+  if (paused || !retry) return;
+  const due = await db
+    .select({ id: schema.documents.id })
+    .from(schema.documents)
+    .where(and(retryPending(retry), lte(schema.documents.extractionRetryAt, sql`now()`)))
+    .orderBy(asc(schema.documents.extractionRetryAt), asc(schema.documents.uploadedAt));
+  if (due.length === 0) return;
+  if (
+    (await enqueue(
+      SYSTEM_ACTOR,
+      due.map((r) => r.id),
+      { retry: true },
+    )) > 0
+  )
+    await kick(extract);
+}
+
+/**
+ * Schaut jede Minute nach fälligen Wiederholungen; einmal je Prozess, nicht mit HABEN_SCHEDULER=off (Tests). Ein Takt
+ * wartet, bis die Warteschlange leer ist; solange läuft kein zweiter.
+ */
+export function startRetries(extract: ExtractQueued): void {
+  const g = globalThis as { __habenAuslesungWiederholen?: boolean };
+  if (g.__habenAuslesungWiederholen || process.env.HABEN_SCHEDULER === "off") return;
+  g.__habenAuslesungWiederholen = true;
+  const stand = { laeuft: false };
+  const takt = () => {
+    if (stand.laeuft) return;
+    stand.laeuft = true;
+    runDueRetries(extract)
+      .catch((error: unknown) => console.error("Wiederholung der Belegauslesung", error))
+      .finally(() => {
+        stand.laeuft = false;
+      });
+  };
+  setInterval(takt, 60_000).unref();
 }
 
 /**

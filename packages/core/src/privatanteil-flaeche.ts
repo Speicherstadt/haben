@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bruttoAnteileGruppe, type NettoSteuer } from "./beleg-anteile.ts";
+import { steuerDerBelegpositionen } from "./beleg-positionssteuer.ts";
 import { inMillis } from "./einheit-schema.ts";
 import { EXPENSE_CATEGORIES, PRIVATENTNAHME } from "./kontenplan.ts";
 import { prozentText, taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
@@ -95,18 +96,35 @@ type Zeile = {
   allocation?: Allocation | null;
 };
 
+/** Steuer je Position (Schlüssel ist ihr Platz ab 0), wenn keine einen Privatanteil hätte */
+function steuerOhnePrivatanteil(positionen: readonly Zeile[]): Map<number, Cents> {
+  const ganze = positionen.flatMap((p, i) => {
+    if (p.parentId != null) return [];
+    const teile = positionen.filter((q) => q.parentId === i + 1);
+    return [{ platz: i, category: p.category, taxRate: p.taxRate, net: teile.reduce((s, q) => s + q.net, p.net), tax: p.tax }];
+  });
+  const saetze = [...new Set(positionen.map((p) => p.taxRate))].map((taxRate) => {
+    const imSatz = positionen.filter((p) => p.taxRate === taxRate);
+    return { taxRate, net: imSatz.reduce((s, p) => s + p.net, 0), tax: imSatz.reduce((s, p) => s + (p.tax ?? 0), 0) };
+  });
+  const steuern = steuerDerBelegpositionen(ganze, saetze);
+  return new Map(ganze.map((p, i) => [p.platz, steuern[i]!]));
+}
+
 /**
  * Was gegen die Flächen der Positionen spricht: eine Fläche nur an einer Entnahme mit Verweis unter einer Kategorie für
  * Räume, und Netto und Steuer müssen zum Satz passen. B2 rundet Brutto und Steuer getrennt; in einer Gruppe verteilt der
  * größte Rest beide je für sich, sodass jede Position in jedem der beiden um weniger als einen Cent vom genauen Anteil
  * abweicht. Das Netto der Entnahme, Brutto minus Steuer, kann deshalb bis zu zwei Cent neben dem genauen
- * Zeilen-Nettoanteil liegen (#3046). Die Steuer der Entnahme steht gegen die aus dem Netto gerechnete Steuer der
- * Position, nicht gegen die verteilte: Eine Steuer laut Rechnung, die davon abweicht, trägt der Betrieb. In Fremdwährung
- * zählt das Netto laut Beleg (`originalNet`); ihre Steuer steht erst mit dem Kurs fest und verteilt der Server.
+ * Zeilen-Nettoanteil liegen (#3046). Die Steuer der Entnahme steht gegen die, die ihre Position ohne Privatanteil bekäme;
+ * laut Beleg kann das eine andere sein als die aus dem Netto gerechnete. Auch deren Anteil gilt, denn so haben ältere
+ * Entwürfe und Vorlagen geteilt (docs/adr/privatanteil-rundung.md). In Fremdwährung zählt das Netto laut Beleg (`originalNet`); ihre Steuer steht erst
+ * mit dem Kurs fest und verteilt der Server.
  * `parentId` ist der Platz (ab 1) der Ausgangsposition.
  */
 export function flaecheIssues(positionen: readonly Zeile[]): string[] {
   const issues: string[] = [];
+  const ganzeSteuer = steuerOhnePrivatanteil(positionen);
   positionen.forEach((p, i) => {
     if (!p.allocation) return;
     const name = `Position ${i + 1}`;
@@ -125,7 +143,8 @@ export function flaecheIssues(positionen: readonly Zeile[]): string[] {
     // Brutto eingegeben ist die Steuer der Position Brutto minus Netto, bis zu einem Cent neben der aus dem Netto: ein Cent mehr Spiel
     const steuer = p.originalNet == null && p.tax != null ? p.tax : null;
     const ganz = netto(ausgang) + netto(p);
-    if (daneben(netto(p), ganz, 2) || (steuer !== null && daneben(steuer, taxOf(ganz, p.taxRate), 2)))
+    const steuern = [ganzeSteuer.get(p.parentId! - 1) ?? 0, taxOf(ganz, p.taxRate)];
+    if (daneben(netto(p), ganz, 2) || (steuer !== null && steuern.every((gesamt) => daneben(steuer, gesamt, 2))))
       issues.push(`${name}: Der Privatanteil passt nicht zur Fläche, laut Fläche sind ${prozentText(privat)} % privat`);
   });
   return issues;

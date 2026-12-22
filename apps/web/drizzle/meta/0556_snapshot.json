@@ -1,5 +1,5 @@
 {
-  "id": "38ae91b0-d003-4ed8-b9e7-ab5452a79128",
+  "id": "2fa003fd-e3e8-4550-8390-891412cb2937",
   "prevId": "500142f1-3e53-4b72-b15e-3ae79d56ff3a",
   "version": "7",
   "dialect": "postgresql",
@@ -3154,7 +3154,7 @@
       "checkConstraints": {
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
-          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" <> 'privat'"
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
@@ -5658,6 +5658,18 @@
           "notNull": true,
           "default": 4
         },
+        "extraction_retry_minutes": {
+          "name": "extraction_retry_minutes",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_retry_attempts": {
+          "name": "extraction_retry_attempts",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -5695,6 +5707,10 @@
         "company_extraction_max_parallel": {
           "name": "company_extraction_max_parallel",
           "value": "\"company\".\"extraction_max_parallel\" between 1 and 20"
+        },
+        "company_extraction_retry": {
+          "name": "company_extraction_retry",
+          "value": "(\"company\".\"extraction_retry_minutes\" is null and \"company\".\"extraction_retry_attempts\" is null) or (\"company\".\"extraction_retry_minutes\" is not null and \"company\".\"extraction_retry_attempts\" is not null and \"company\".\"extraction_retry_minutes\" between 1 and 1440 and \"company\".\"extraction_retry_attempts\" between 2 and 10)"
         },
         "company_wirtschaftsjahr_beginn": {
           "name": "company_wirtschaftsjahr_beginn",
@@ -8787,6 +8803,18 @@
         "extraction_queue_position": {
           "name": "extraction_queue_position",
           "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_attempt": {
+          "name": "extraction_attempt",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_retry_at": {
+          "name": "extraction_retry_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
