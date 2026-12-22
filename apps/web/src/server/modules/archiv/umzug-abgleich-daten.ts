@@ -1,6 +1,13 @@
-import { accountingTypeUnclear, taxTypeOf } from "../auswertungen/index.ts";
-import { effectivePayment } from "../auswertungen/index.ts";
-import { effectiveAmount, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
+import {
+  accountingTypeUnclear,
+  effectiveAmount,
+  effectiveCategories,
+  effectiveDirection,
+  effectivePayment,
+  effectiveTaxes,
+  effectiveType,
+  taxTypeOf,
+} from "../auswertungen/index.ts";
 import { eq, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
@@ -29,7 +36,7 @@ export async function reconciliationVoucherRows() {
         tax: effectiveAmount("lexoffice_vouchers", "tax"),
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
         taxes: effectiveTaxes("lexoffice_vouchers"),
-        categories: schema.lexofficeVouchers.categories,
+        categories: effectiveCategories("lexoffice_vouchers"),
         payment: effectivePayment("lexoffice_vouchers"),
         payDate: sql<string | null>`lexoffice_vouchers.raw->>'payDate'`,
         taxType: TAX_TYPE,

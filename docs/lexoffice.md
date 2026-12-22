@@ -141,7 +141,18 @@ Neutral ist ein Beleg nur, wenn jede seiner Kategorien es ist. Haben ordnet beim
 | Steuerfrei | Steuerfrei |
 | mit Unterart Fernverkauf oder elektronische Dienstleistung | OSS |
 
-Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48); hat Lexware Office sie mit der Zahlung gemeldet, weicht Kz 45 zwischen dem Monat der Rechnung und dem der Zahlung ab. Die Eingangsseite von § 13b (Kz 46, 47, 84, 85, 67), Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](#buchungen-ohne-beleg), weicht Kz 66 ab. Mit einem [KI-Assistenten](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48); hat Lexware Office sie mit der Zahlung gemeldet, weicht Kz 45 zwischen dem Monat der Rechnung und dem der Zahlung ab. Innergemeinschaftliche Erwerbe (Kz 89, 93, 61), Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](#buchungen-ohne-beleg), weicht Kz 66 ab. Mit einem [KI-Assistenten](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+
+<a id="eingangsbelege-nach-13b"></a>**Eingangsbelege nach [§ 13b UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)** erkennt Haben am Namen der Kategorie:
+
+| Kategorie in Lexware Office | Bemessungsgrundlage | Steuer und Vorsteuer |
+| --- | --- | --- |
+| [Leistung aus der EU](https://help.lexware.de/de-form/articles/548215): „Fremdleistungen §13b“, „Beratung §13b“, „Fortbildung §13b“, „Lizenzen und Konzessionen §13b“, „Werbung §13b“ | Kz 46 | Kz 47 und 67 |
+| [Leistung aus dem Drittland](https://help.lexware.de/de-form/articles/548216): dieselben Namen mit „Drittland“ | Kz 84 | Kz 85 und 67 |
+| [„Bauleistungen §13b“](https://help.lexware.de/de-form/articles/548214) | Kz 84 | Kz 85 und 67 |
+| jede andere mit „13b“ im Namen | „Andere Bezüge“ | keine |
+
+Der Betrag der Position zählt als Netto, die Steuer rechnet Haben je Beleg dazu. In Kz 66 geht sie nicht ein. Kennt Haben eine § 13b-Kategorie nicht, nennt der Abgleich sie, und das Jahr bleibt unvollständig: Vergleiche diese Belege mit deiner Voranmeldung. Haben ordnet beim Anzeigen ein; schon übernommene Belege brauchst du nicht neu hochzuladen oder abzurufen.
 
 ## Vor der Kündigung
 

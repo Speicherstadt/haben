@@ -30,6 +30,7 @@ export { saveCompany, settingsLocks, type SettingsLocks } from "./settings-guard
 export { firmendatenUebernehmen } from "./uebernahme.ts";
 export { einrichtungSchema, einrichtungSpeichern, einrichtungStand } from "./einrichtung.ts";
 export { effectivePayment, paymentHistoryIssue, settledOn, unclearFrom, visiblePayment } from "./payment-history.ts";
+export { effectiveCategories } from "./lexware-13b.ts";
 export { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "./sevdesk-richtung.ts";
 export {
   accountingTypeExpense,
