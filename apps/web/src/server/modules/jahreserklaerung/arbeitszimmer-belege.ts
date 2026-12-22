@@ -72,20 +72,18 @@ const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): strin
   return (text ?? "").trim();
 };
 
-/** Die eine Art einer Abrechnung über eine einzelne Leistung (#3577, #3616, #3725), Wasser zuerst: Jede nicht-leere Beschreibung trägt
- * `wasser` (auch „Abwasser“, „Wasser Grundpreis“). Strom: Jede trägt ein Strom-Wort aus `STROM_WORTE` und keine ein anderes Gut aus `KEIN_STROM`
- * — so gilt auch ein Einzelposten „Grundpreis“ als Strom (Grenze: ein Wasserbeleg ohne das Wort „Wasser“ wäre Strom). Sonst verschiedene Arten. */
-const WASSER_WORTE = ["wasser"];
+/** Die eine Art einer Abrechnung (#3577, #3616, #3725), Wasser zuerst: Jede nicht-leere Beschreibung trägt `wasser` (auch „Abwasser“, „Wasser Grundpreis“).
+ * Strom: Jede trägt ein Strom-Wort aus `STROM_WORTE` und kein Gut aus `KEIN_STROM` (auch nicht in Dateiname/Lieferant); so gilt „Grundpreis“ als Strom. */
 const STROM_WORTE = ["strom", "arbeitspreis", "grundpreis", "messstellenbetrieb", "zählerwechsel", "netzentgelt", "leistungspreis", "kwh"];
 // Brennstoffe zählen wie Gas und Heizung als anderes Gut: „Arbeitspreis Pellets“ und „Grundpreis Holz“ sind keine Strom-Abrechnung
-const KEIN_STROM = ["gas", "wasser", "abwasser", "heizöl", "heizung", "fernwärme", "dampf", "pellets", "holz", "kohle", "briketts"];
+const KEIN_STROM = ["gas", "wasser", "heizöl", "heizung", "fernwärme", "nahwärme", "heizkosten", "dampf", "pellets", "holz", "kohle", "briketts"];
 
-function einzelneArt(positionen: readonly Splitzeile[]): readonly [string, string] | undefined {
+function einzelneArt(positionen: readonly Splitzeile[], herkunft: string): readonly [string, string] | undefined {
   const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");
   if (texte.length === 0) return undefined;
   const jedes = (woerter: readonly string[], text: string) => woerter.some((wort) => text.includes(wort));
-  if (texte.every((text) => jedes(WASSER_WORTE, text))) return ["wasser", "Frischwasser"];
-  if (texte.every((text) => jedes(STROM_WORTE, text) && !jedes(KEIN_STROM, text))) return ["strom", "Strom"];
+  if (texte.every((text) => jedes(["wasser"], text))) return ["wasser", "Frischwasser"];
+  if (texte.every((text) => jedes(STROM_WORTE, text) && !jedes(KEIN_STROM, text)) && !jedes(KEIN_STROM, herkunft)) return ["strom", "Strom"];
   return undefined;
 }
 
@@ -97,17 +95,16 @@ function richtungAus(abrechnung: { saldo: number | null; betrag: number }): "Gut
 }
 
 /**
- * Der Buchungstext eines Abrechnungsbelegs (#3577): Gebucht wird der Saldo aus Aufwand und Zahlungen, nicht eine
- * Kostenaufstellung. Der Text nennt deshalb die Richtung und die Art des Belegs, nicht die erste Kostenposition — deren
- * Reihenfolge stammt aus der Auslesung („Hausmeister“ bei einer Gutschrift über dreizehn Posten). Negativ ist eine
- * Gutschrift („Ihr Guthaben“), positiv eine Nachzahlung; die Art kommt aus den Beschreibungen der Kostenpositionen.
- * Ohne Saldo entscheidet das Vorzeichen des Betrags; bei Null bleibt die erste Positionsbeschreibung, denn dann trägt
- * der Beleg keine Buchung, die den Text braucht.
+ * Der Buchungstext eines Abrechnungsbelegs (#3577): Gebucht wird der Saldo aus Aufwand und Zahlungen, nicht eine Kostenaufstellung. Der Text
+ * nennt deshalb die Richtung und die Art des Belegs, nicht die erste Kostenposition — deren Reihenfolge stammt aus der Auslesung („Hausmeister“
+ * bei einer Gutschrift über dreizehn Posten). Negativ ist eine Gutschrift („Ihr Guthaben“), positiv eine Nachzahlung; die Art kommt aus den
+ * Beschreibungen der Kostenpositionen. Ohne Saldo entscheidet das Vorzeichen des Betrags; bei Null bleibt die erste Positionsbeschreibung,
+ * denn dann trägt der Beleg keine Buchung, die den Text braucht.
  */
-function abrechnungsText(abrechnung: { saldo: number | null; betrag: number }, positionen: readonly Splitzeile[]): string {
+function abrechnungsText(abrechnung: { saldo: number | null; betrag: number }, positionen: readonly Splitzeile[], herkunft: string): string {
   const richtung = richtungAus(abrechnung);
   if (richtung === null) return ersteBeschreibung(positionen.map((p) => p.description));
-  return `${richtung} ${einzelneArt(positionen)?.[1] ?? "Betriebskosten und Heizung"}`;
+  return `${richtung} ${einzelneArt(positionen, herkunft)?.[1] ?? "Betriebskosten und Heizung"}`;
 }
 
 /** Fläche einer Entnahme in Quadratmetern und Hundertsteln Prozent, wie sie am Beleg steht */
@@ -163,6 +160,7 @@ function gruppenAusAbrechnung(
   kennungen: ReadonlyMap<string, string>,
   beschreibung: string,
   richtung: "Gutschrift" | "Nachzahlung" | null,
+  herkunft: string,
 ): Gruppe[] {
   // Der Verweis der Entnahme zählt den Platz ihrer Ausgangsposition in der Liste, wie in belege/positionen.ts
   const platzDer = new Map(alleZeilen.map((z, i) => [z.id, i + 1]));
@@ -182,7 +180,7 @@ function gruppenAusAbrechnung(
   // Eine Abrechnung über eine einzelne Art nennt je Steuersatz die Beschreibung ihrer Position (#3616); gemischte Arten
   // (Betriebskosten und Heizung) und ein Saldo 0 ohne Richtung behalten den Belegtext für jede Gruppe
   const kosten = alleZeilen.filter((z) => z.category === "arbeitszimmer");
-  const art = richtung === null ? undefined : einzelneArt(kosten);
+  const art = richtung === null ? undefined : einzelneArt(kosten, herkunft);
   const gruppen: Gruppe[] = [];
   for (const a of amounts) {
     const anteil = privat.privatteil.find((s) => s.rate === a.taxRate);
@@ -368,12 +366,14 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
     // Fläche bestimmt keine Fläche, ihr Betrag zählt aber in privat und Summe privat mit
     const mitFlaeche = entnahmen.filter((z) => z.allocation !== null);
     const flaechen = [...new Set(mitFlaeche.map((z) => JSON.stringify(z.allocation)))];
+    const herkunft = `${doc.filename} ${doc.supplierName}`.toLowerCase();
     // Der Buchungstext: bei einem gewöhnlichen Beleg die erste Positionsbeschreibung, beim Abrechnungsbeleg Saldo und Art
-    const beschreibung = doc.abrechnung === null ? ersteBeschreibung(positionen.map((z) => z.description)) : abrechnungsText(doc.abrechnung, positionen);
+    const beschreibung =
+      doc.abrechnung === null ? ersteBeschreibung(positionen.map((z) => z.description)) : abrechnungsText(doc.abrechnung, positionen, herkunft);
     const gruppen =
       doc.abrechnung === null
         ? gruppenAusPositionen(positionen, entnahmen, kennungen)
-        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung, richtungAus(doc.abrechnung));
+        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung, richtungAus(doc.abrechnung), herkunft);
     // Die eine Zeile, die den ganzen Beleg trägt, heißt wie ihre Gruppe (#3616): bei einer Ein-Satz-Abrechnung einer Art mit
     // eigener Beschreibung „Gutschrift Frischwasser“. Der Belegtext bleibt `Beleg.beschreibung` für Kurztext und Belegverzeichnis.
     const ganz = { netto: 0, steuer: 0, privat: 0, beschreibung: ersteBeschreibung(gruppen.map((g) => g.beschreibung)) };

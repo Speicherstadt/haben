@@ -130,13 +130,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     zahlungen: number,
     beschreibung: string,
     vorDemBuchen?: (id: string) => Promise<void>,
-    optionen: { betrag?: number; buchen?: boolean } = {},
+    optionen: { betrag?: number; buchen?: boolean; dateiname?: string; lieferant?: string } = {},
   ) {
-    const id = await hochladen("abrechnung");
+    const id = await hochladen(optionen.dateiname ?? "abrechnung");
     const zeilen = positionen(kosten, beschreibung);
     const aufwand = zeilen.reduce((summe, p) => summe + p.net + Math.round((p.net * p.taxRate) / 10_000), 0);
     await documents.updateDocument(actor, id, {
-      supplierName: "Hausverwaltung Muster",
+      supplierName: optionen.lieferant ?? "Hausverwaltung Muster",
       supplierUstId: "",
       invoiceNumber: `AZ-${fileSeq}`,
       documentDate: datum,
@@ -779,6 +779,95 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     // Die Zeile trägt die Art, nicht die erste Position („Netzentgelt …“ ist ein Tarifteil, keine Kostenart).
     expect(blatt).not.toContain("Netzentgelt");
     expect(blatt).not.toContain("Stromabrechnung");
+  }, 30_000);
+
+  it("lässt Nahwärme und Heizkosten trotz „Arbeitspreis“/„Grundpreis“ bei Betriebskosten und Heizung (#3725)", async () => {
+    await firma("SKR03");
+    // Nahwärme 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis, keine private Nutzung. Beide Beschreibungen tragen
+    // ein Strom-Wort („Arbeitspreis“, „Grundpreis“) und mit „Nahwärme“ ein anderes Gut aus `KEIN_STROM` (#3725).
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis Nahwärme" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis Nahwärme" },
+      ],
+      7_140,
+      21_420,
+      "Nahwärmeabrechnung",
+    );
+    // Heizkosten 19 %: genauso; „Heizkosten“ steht in `KEIN_STROM`.
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis Heizkosten" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis Heizkosten" },
+      ],
+      7_140,
+      21_420,
+      "Heizkostenabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Betriebskosten und Heizung", "Nachzahlung Betriebskosten und Heizung"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+    expect(blatt).not.toContain("Nachzahlung Strom");
+  }, 30_000);
+
+  it("erkennt Gas am Dateinamen und Lieferanten und hält eine Strom-Abrechnung mit „Strom“ im Dateinamen als Strom (#3725)", async () => {
+    await firma("SKR03");
+    // Gas 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis, keine private Nutzung; die Beschreibungen tragen nur
+    // Strom-Wörter („Arbeitspreis“, „Grundpreis“), „Gas“ steht allein im Dateinamen.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis 1.000 kWh" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+      ],
+      7_140,
+      21_420,
+      "Abschlags- und Verbrauchsabrechnung",
+      undefined,
+      { dateiname: "Gasabrechnung" },
+    );
+    // Dasselbe mit „Gas“ nur im Lieferanten; der Dateiname nennt die Art nicht.
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis 1.000 kWh" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+      ],
+      7_140,
+      21_420,
+      "Abschlags- und Verbrauchsabrechnung",
+      undefined,
+      { lieferant: "Gasversorgung Muster" },
+    );
+    // Gegenprobe: „Strom“ im Dateinamen schließt nicht aus; die Posten tragen die Strom-Wörter.
+    await abrechnungBeleg(
+      "2025-08-22",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis 1.000 kWh" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+      ],
+      7_140,
+      21_420,
+      "Abschlags- und Verbrauchsabrechnung",
+      undefined,
+      { dateiname: "Stromabrechnung" },
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual([
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Strom",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gasversorgung Muster · Nachzahlung Betriebskosten und Heizung");
+    expect(blatt).toContain("Hausverwaltung Muster · Nachzahlung Strom");
   }, 30_000);
 
   it("lässt Brennstoffe (Pellets, Holz, Kohle, Briketts) trotz „Arbeitspreis“/„Grundpreis“ bei Betriebskosten und Heizung (#3725)", async () => {
