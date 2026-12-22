@@ -1,9 +1,18 @@
-import { einzigeKontierung, formatEuro, gemischteVorzeichen, privatZulaessig, type BasisPoints, type Cents, type Rechtsform } from "@haben/core";
+import {
+  betraegeAusPositionen,
+  einzigeKontierung,
+  formatEuro,
+  gemischteVorzeichen,
+  privatZulaessig,
+  type BasisPoints,
+  type Cents,
+  type Rechtsform,
+} from "@haben/core";
 import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { abrechnungNichtTeilbar } from "./beleg-eingabe.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
-import { abrechnungBetraege, ohneTeilung, type Betragszeile } from "./extraction-abrechnung.ts";
+import { abrechnungBetraege, nettosumme, ohneTeilung, type AbrechnungMerker, type Betragszeile } from "./extraction-abrechnung.ts";
 import { ganzPrivat, istEntnahme, type Belegposition } from "./positionen.ts";
 
 /*
@@ -38,6 +47,48 @@ export function abrechnungKontierung(
   return [];
 }
 
+/** Was vor dem Buchen an den Beträgen einer Abrechnung nicht stimmt: gegen den Saldo, die Kosten und ihre Aufteilung */
+export function abrechnungBetragIssues(
+  doc: Pick<Document, "abrechnung" | "reverseCharge">,
+  amounts: DocumentAmount[],
+  positionen: readonly Belegposition[],
+): AbrechnungIssue[] {
+  const { abrechnung: merker, reverseCharge } = doc;
+  if (!merker) return [];
+  const veraltet = reverseCharge ? nettoIssue(merker, amounts, positionen) : null;
+  if (veraltet) return [veraltet];
+  const saldo = saldoIssue(merker, totalsOf(amounts, reverseCharge).gross);
+  const aufteilung = aufteilungIssue(merker, amounts, positionen, Boolean(reverseCharge));
+  return [saldo, aufteilung].filter((issue) => issue !== null);
+}
+
+type AbrechnungIssue = { text: string; feld?: "abrechnung" | "amounts" };
+
+const NEU_SPEICHERN = "speichere den Beleg neu";
+
+/**
+ * Bei § 13b und Erwerb ist der Betrag der Abrechnung netto. Bis v0.19.1 rechnete das Speichern die Steuer heraus: Aus
+ * 115,44 € wurden 97,01 € und 18,43 €, und ohne Saldo auf dem Beleg fiel das beim Buchen nicht auf. Speichern rechnet neu.
+ * Ergeben erst Netto und Steuer der Positionen die Kosten des Zeitraums, weist die Abrechnung Umsatzsteuer aus: Dann stünde
+ * Steuer auf einem Betrag, der sie schon enthält.
+ */
+function nettoIssue(merker: AbrechnungMerker, amounts: readonly Betragszeile[], positionen: readonly Belegposition[]): AbrechnungIssue | null {
+  const jeSatz = betraegeAusPositionen(positionen);
+  const steuer = jeSatz.reduce<Cents>((total, satz) => total + satz.tax, 0);
+  const kosten = nettosumme(jeSatz);
+  // Je Position darf die Steuer um einen Cent anders gerundet sein als auf dem Beleg
+  const brutto = Math.abs(Math.abs(kosten + steuer) - merker.kostensumme) <= positionen.length;
+  if (steuer !== 0 && Math.abs(kosten) !== merker.kostensumme && brutto)
+    return {
+      text: `In den Kosten des Zeitraums von ${formatEuro(merker.kostensumme)} stecken ${formatEuro(Math.abs(steuer))} Umsatzsteuer; bei § 13b und Erwerb weist der Beleg keine aus. Bitte die Steuerbehandlung prüfen`,
+    };
+  if (amounts.length === 0 || nettosumme(amounts) === merker.betrag) return null;
+  return {
+    text: `Der Betrag ist netto ${formatEuro(nettosumme(amounts))}, die Differenz der Abrechnung ${formatEuro(merker.betrag)}; ${NEU_SPEICHERN}`,
+    feld: "amounts",
+  };
+}
+
 /**
  * Passt die gespeicherte Aufteilung der Differenz zu den Kostenpositionen? Bis v0.19.1 zählte eine Minus-Position beim
  * Verteilen wie eine Plus-Position, und wo es nichts zu teilen gab, verschob ein Rundungscent den ganzen Betrag. „Buchen“
@@ -46,28 +97,28 @@ export function abrechnungKontierung(
  * steht `amounts` am Hinweis, daran erkennt das Formular den Beleg als geändert (-beleg-felder.ts).
  *
  * Geteilte Beträge ohne Minus neben Plus bleiben, wie die Auslesung sie las. Ergeben die Positionen schon die Differenz,
- * darf der Beleg die Steuer anders runden als Haben, bis zu einem Cent je Position. Bei § 13b und Erwerb ist der Betrag
- * netto, die Aufteilung rechnet brutto: Dort gibt es keine Probe.
+ * darf der Beleg die Steuer anders runden als Haben, bis zu einem Cent je Position. Bei § 13b und Erwerb (`netto`) steht
+ * keine Steuer auf dem Beleg, da gibt es nichts anders zu runden.
  */
-export function abrechnungAufteilungIssue(
-  { abrechnung: merker, reverseCharge }: Pick<Document, "abrechnung" | "reverseCharge">,
+function aufteilungIssue(
+  merker: AbrechnungMerker,
   amounts: readonly Betragszeile[],
   positionen: readonly Belegposition[],
-): { text: string; feld?: "amounts" } | null {
-  if (!merker || reverseCharge) return null;
+  netto: boolean,
+): AbrechnungIssue | null {
   const gemischt = gemischteVorzeichen(positionen.map((p) => p.net));
-  const ungeteilt = ohneTeilung(positionen, merker.betrag) !== null;
+  const ungeteilt = netto ? Math.abs(nettosumme(positionen)) === Math.abs(merker.betrag) : ohneTeilung(positionen, merker.betrag) !== null;
   if (!gemischt && !ungeteilt) return null;
-  const soll = abrechnungBetraege(positionen, merker);
+  const soll = abrechnungBetraege(positionen, merker, netto);
   if (soll === null) return gemischt ? { text: abrechnungNichtTeilbar(positionen).replace(/\.$/, "") } : null;
-  const spielraum = ungeteilt ? positionen.length : 0;
+  const spielraum = ungeteilt && !netto ? positionen.length : 0;
   const gleich = (a: Cents, b: Cents) => Math.abs(a - b) <= spielraum;
   // Eine kostenlose Zeile oder ein aufgehobener Satz bucht nichts und fehlt deshalb oft auf einer der beiden Seiten
   const mitBetrag = (zeilen: readonly Betragszeile[]) => zeilen.filter((a) => a.net !== 0 || a.tax !== 0);
   const [ist, erwartet] = [mitBetrag(amounts), mitBetrag(soll)];
   const passt =
     erwartet.length === ist.length && erwartet.every((s) => ist.some((a) => a.taxRate === s.taxRate && gleich(a.net, s.net) && gleich(a.tax, s.tax)));
-  return passt ? null : { text: "Die Aufteilung der Differenz passt nicht zu den Kostenpositionen; speichere den Beleg neu", feld: "amounts" };
+  return passt ? null : { text: `Die Aufteilung der Differenz passt nicht zu den Kostenpositionen; ${NEU_SPEICHERN}`, feld: "amounts" };
 }
 
 /**
@@ -75,10 +126,10 @@ export function abrechnungAufteilungIssue(
  * Der Saldo im Merker trägt das Vorzeichen des Rechenwegs (Guthaben negativ) und übersteht das Speichern; die Maske
  * nennt denselben Fehler, und hier hält die Probe das Buchen an, auch wenn ein Entwurf das falsche Vorzeichen trägt.
  */
-export function abrechnungBetragProblem(doc: Document, amounts: DocumentAmount[]): string | null {
-  const { abrechnung } = doc;
-  if (!abrechnung || abrechnung.saldo === null) return null;
-  const gross = totalsOf(amounts, doc.reverseCharge).gross;
-  if (gross === abrechnung.saldo) return null;
-  return `Der Betrag ist ${formatEuro(gross)}, der Saldo laut Abrechnung ${formatEuro(abrechnung.saldo)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`;
+function saldoIssue({ saldo }: AbrechnungMerker, gross: Cents): AbrechnungIssue | null {
+  if (saldo === null || gross === saldo) return null;
+  return {
+    text: `Der Betrag ist ${formatEuro(gross)}, der Saldo laut Abrechnung ${formatEuro(saldo)}. Trag den Betrag ein, den der Beleg als Saldo nennt.`,
+    feld: "abrechnung",
+  };
 }

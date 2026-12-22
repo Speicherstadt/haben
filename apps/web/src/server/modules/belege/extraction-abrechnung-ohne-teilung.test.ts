@@ -15,6 +15,7 @@ const teilen = (positionen: Kosten, merker: AbrechnungMerker) =>
   abrechnungBetraege(
     positionen.map(([taxRate, net]) => ({ taxRate, net, tax: taxOf(net, taxRate) })),
     merker,
+    false,
   )?.map(({ taxRate, net, tax }) => [taxRate, net, tax]) ?? null;
 
 const ohneZahlung = (betrag: number): AbrechnungMerker => ({ aufwand: betrag, zahlungen: [], saldo: betrag, kostensumme: betrag, betrag });

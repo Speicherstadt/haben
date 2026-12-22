@@ -15,6 +15,7 @@ import { ABSCHLAG_HINWEIS, belegEinordnung, belegEinordnungSchema } from "./bele
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { abrechnungLesen, abrechnungsRichtung, abrechnungSchema, mitMinusGedruckt, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { belegzeilen } from "./extraction-positionen.ts";
+import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -285,9 +286,13 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const betrag = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
   const gelesen = betraegeLesen(extraction, betrag, warnings);
   const grossBetrag = extraction.brutto ? decimalToCentsGerundet(extraction.brutto) : null;
+  const supplierUstId = extraction.lieferantUstId?.replace(/\s/g, "").toUpperCase().slice(0, 20) ?? "";
+  const reverseCharge = steuerbehandlungVorschlag(extraction.reverseCharge, gelesen.amounts, supplierUstId);
+  // Bei § 13b und Erwerb weist der Beleg keine Steuer aus: Seine Beträge sind netto, auch wenn das Modell 19 % daneben liest
+  const netto = reverseCharge !== null;
   // Abrechnung über einen Zeitraum (#3005): Der Beleg trägt nur die Differenz aus Aufwand und Zahlungen; das Vorzeichen
   // folgt dem Rechenweg, ein Guthaben bucht negativ. `null` heißt: es bleibt bei der gelesenen Zeile
-  const abrechnung = abrechnungLesen(extraction.abrechnung, { amounts: gelesen.amounts }, betrag, warnings);
+  const abrechnung = abrechnungLesen(extraction.abrechnung, { amounts: gelesen.amounts, netto }, betrag, warnings);
   const amounts = abrechnung?.amounts ?? gelesen.amounts;
   const gross = abrechnung?.gross ?? grossBetrag?.cents ?? null;
   const richtung = abrechnung?.richtung ?? belegSign;
@@ -306,16 +311,6 @@ export function toFields(extraction: Extraction): ExtractedFields {
     }
     vorzeichenJeSatz.set(a.taxRate, a.net < 0 || a.tax < 0 ? -1 : 1);
   }
-  // § 13b nur als Vorschlag; die Beträge bleiben wie auf dem Beleg. Ob er gilt und welcher Satz dann statt 0 % steht,
-  // entscheidet applyFields in documents.ts (nicht bei einer eigenen Ausgangsrechnung)
-  const supplierUstId = extraction.lieferantUstId?.replace(/\s/g, "").toUpperCase().slice(0, 20) ?? "";
-  // Kein Vorschlag, wenn der Beleg Steuer ausweist (§ 14a Abs. 5 UStG: bei § 13b keine); gefragt sind die gelesenen Zeilen,
-  // eine Abrechnung ohne Aufteilung trägt keine Beträge. Eine Bauleistung im Inland (§ 13b Abs. 2 Nr. 4, #1934) kommt aus
-  // Deutschland, die übrigen Fälle (EU-Ausland, Drittland, Erwerb) nicht
-  const ausDeutschland = supplierUstId.startsWith("DE");
-  const vorgeschlagen = extraction.reverseCharge ?? null;
-  const passtZumLand = vorgeschlagen === "bau" ? ausDeutschland || supplierUstId === "" : !ausDeutschland;
-  const reverseCharge = gelesen.amounts.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
   // Angegeben, aber nicht lesbar: etwa genau drei Nachkommastellen oder ein Betrag über der Obergrenze (#1922). Ohne diesen Hinweis fiele die
   // Summenprüfung still weg und niemand erführe, dass der gedruckte Gesamtbetrag nicht übernommen wurde. Bei einer
   // Abrechnung kommt der Betrag aus dem Rechenweg, dann betrifft der gelesene Gesamtbetrag nur noch die Auslesung
@@ -351,7 +346,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     betrag,
     vorzeichen: (rate) => vorzeichenJeSatz.get(rate) ?? belegSign,
     amounts,
-    abrechnung: merker ? { aufwand: merker.aufwand, kostenSign: mitMinusGedruckt(extraction.abrechnung?.aufwand) ? -1 : 1 } : null,
+    abrechnung: merker ? { aufwand: merker.aufwand, kostenSign: mitMinusGedruckt(extraction.abrechnung?.aufwand) ? -1 : 1, netto } : null,
     warnings,
   });
   // Was der Beleg sich merkt (#3005): die drei Zeilen und die Summe der Kostenpositionen. Ohne gelesene Zeilen bleibt die
@@ -362,7 +357,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const gemerkt: AbrechnungMerker | null = merker
     ? {
         ...merker,
-        kostensumme: zeilen === null ? merker.aufwand : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + satz.tax, 0)),
+        kostensumme:
+          zeilen === null
+            ? merker.aufwand
+            : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + (netto ? 0 : satz.tax), 0)),
       }
     : null;
   // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der

@@ -509,8 +509,13 @@ Bei mehreren Steuersätzen teilt Haben die Differenz im Verhältnis ihrer Nettok
 | Beim Speichern: „Bei einem Steuersatz sind die Kosten zusammen im Minus, bei einem anderen im Plus“ | Netto und Steuersatz der Positionen prüfen. Steht es so auf dem Beleg, **Mit KI neu auslesen** im Menü **⋯** wählen und wie in der nächsten Zeile weitermachen. |
 | Nach der Auslesung: „… bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus“ | Der Beleg trägt nur die Differenz als Gesamt. Leg je Steuersatz eine Position mit seinem Teil der Differenz an; bis dahin hält **Buchen** an. |
 
+Bei § 13b und innergemeinschaftlichem Erwerb weist die Abrechnung keine Umsatzsteuer aus: Kosten, Zahlungen und Saldo sind netto. Haben bucht die Differenz als Verbindlichkeit und rechnet die Steuer, die du schuldest, darauf ([§ 13b Abs. 5](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [§ 13a Abs. 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13a.html), UStAE 13b.13 Abs. 1). Beispiel: 9.500,00 € Bauleistung abzüglich 5.000,00 € Abschlag ergeben 4.500,00 € Verbindlichkeit und 855,00 € Steuer zu 19 %.
+
 > [!IMPORTANT]
-> Die Versionen 0.19.0 und 0.19.1 teilten manche Abrechnungen mit mehreren Steuersätzen falsch auf: solche mit einer Minus-Position und solche ohne Vorauszahlungen. Aufwand und Vorsteuer können dann falsch sein: [Storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen).
+> Die Versionen 0.19.0 und 0.19.1 rechneten manche Abrechnungen falsch. Prüfe gebuchte Abrechnungen; stimmen die Beträge nicht, [storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen):
+>
+> - **Mehrere Steuersätze**, mit einer Minus-Position oder ohne Vorauszahlungen: Aufwand und Vorsteuer können falsch aufgeteilt sein.
+> - **§ 13b und innergemeinschaftlicher Erwerb**, wenn der Beleg keinen Saldo nennt: Verbindlichkeit, Aufwand und Steuer können zu niedrig sein, etwa 97,01 € statt 115,44 €.
 
 Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Die Betragsprobe gibt es nur, wenn der Beleg einen Saldo nennt; ohne Saldo prüft Haben nur die Kosten gegen die Kostensumme. Der Betrag gehört nie auf die Kostensumme.
 

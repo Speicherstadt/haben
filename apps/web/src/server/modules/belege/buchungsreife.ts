@@ -45,7 +45,7 @@ import type { Document, DocumentAmount } from "./documents.ts";
 /** Beleg mit dem abgeleiteten Zustand `inVorlage` (#3298), für die Buchungsprüfung */
 type DocumentMitZustand = Document & { inVorlage?: boolean };
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
-import { abrechnungAufteilungIssue, abrechnungBetragProblem, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
+import { abrechnungBetragIssues, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
@@ -219,10 +219,7 @@ export function bookingIssueList(
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));
   // Die Betragsprobe gegen den Saldo gilt auch auf dem Server (#3212): Die Maske nennt denselben Satz, ein Entwurf mit
   // falschem Vorzeichen im Feld ließe sich aber speichern, und die Richtung steht im Merker (`saldo`), nicht im Betrag.
-  const betragProblem = abrechnungBetragProblem(doc, amounts);
-  if (betragProblem) issues.push({ text: betragProblem, feld: "abrechnung" });
-  const aufteilung = abrechnungAufteilungIssue(doc, amounts, positionen);
-  if (aufteilung) issues.push(aufteilung);
+  issues.push(...abrechnungBetragIssues(doc, amounts, positionen));
   // Nicht abziehbare Geschenke (#2474): ohne Vorsteuer zu ihrem Satz, nicht mit § 13b oder Erwerb
   const ohneAbzug = vorsteuerabzugProblem(positionen, doc.reverseCharge, anteil);
   if (ohneAbzug) add(ohneAbzug);
