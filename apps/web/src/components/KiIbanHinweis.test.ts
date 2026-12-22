@@ -36,11 +36,24 @@ describe("Hinweis auf eine abweichende, von der KI gelesene IBAN (#487)", () => 
     expect(hinweis).not.toMatch(/nicht auswählen|gesperrt|entscheide/i);
   });
 
-  it("lässt die Zeile weg, wenn die KI keine Fundstelle nennt", () => {
-    expect(html({ ...abweichung, fundstelle: null })).not.toContain("Fundstelle");
+  it("nennt zuerst Anlass und Handlung, dann die IBANs, darunter das Vorgehen; ohne „Rechnung“, weil es auch eine Gutschrift sein kann", () => {
+    const hinweis = html(abweichung);
+    const stellen = ["bekanntes Muster für Betrug", "DE75 5121", "Fundstelle laut KI", "Lesefehler", "IBAN im Kontakt"].map((t) => hinweis.indexOf(t));
+    expect(stellen).not.toContain(-1);
+    expect(stellen).toEqual(stellen.toSorted((a, b) => a - b));
+    expect(hinweis).not.toMatch(/Rechnung|vor dem Bezahlen/);
   });
 
-  it("ohne Abweichung steht nichts da", () => {
-    expect(html(null)).toBe("");
+  it("lässt die IBANs von einer Übersetzung im Browser unberührt", () => {
+    expect(html(abweichung).match(/<dd[^>]*translate="no"/g)).toHaveLength(2);
+  });
+
+  it("hält einen leeren Live-Bereich bereit und nennt die Abweichung darin kurz (WCAG 4.1.3)", () => {
+    expect(html(null)).toBe('<span class="visually-hidden" role="status"></span>');
+    expect(html(abweichung)).toContain('<span class="visually-hidden" role="status">Bankverbindung prüfen: andere IBAN auf dem Beleg</span>');
+  });
+
+  it("lässt die Zeile weg, wenn die KI keine Fundstelle nennt", () => {
+    expect(html({ ...abweichung, fundstelle: null })).not.toContain("Fundstelle");
   });
 });

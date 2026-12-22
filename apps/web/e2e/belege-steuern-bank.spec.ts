@@ -12,6 +12,7 @@ import {
   kontoVerbinden,
   dkb,
   durchlaufSeite,
+  kontrasteInThemes,
   lieferantWaehlen,
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
@@ -675,8 +676,24 @@ test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Bu
   await page.getByLabel("Belegdatum").fill(day(-3));
   await waehleKategorie(page.getByLabel("Kategorie Position 1"), "werbung");
   await nettoEintragen(page, "1.243,70");
-  await mitServerAufrufen(page, () => page.locator(".page-head").getByRole("button", { name: "Speichern" }).click());
+  // Am Handy weit unten gespeichert: Der neue Hinweis holt sich ins Bild und wird kurz angesagt
+  const desktop = page.viewportSize()!;
+  const angesagt = page.getByRole("status").filter({ hasText: "andere IBAN auf dem Beleg" });
+  await expect(angesagt).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await mitServerAufrufen(page, () => page.locator(".action-bar").getByRole("button", { name: "Speichern" }).click());
   await hinweisSteht();
+  await expect(pruefen.getByRole("heading")).toBeInViewport({ ratio: 1 });
+  await expect(angesagt).toHaveCount(1);
+  // Beim Laden bleibt die Seite oben, auch wenn der Hinweis nicht ganz ins Fenster passt
+  await page.setViewportSize({ width: 320, height: 480 });
+  await go(kiIbanBeleg);
+  await warteAufHydrierung(page);
+  await hinweisSteht();
+  await expect(pruefen).not.toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.setViewportSize(desktop);
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -1377,6 +1394,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
   await ohneAxeVerstoesse(page, ["/darlehen", "/bank", "/ueberweisungen", ibanBeleg, kiIbanBeleg]);
+  await kontrasteInThemes(page, [kiIbanBeleg]);
 });
 
 test("Keine Fehler im Browser", async () => {

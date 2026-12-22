@@ -178,6 +178,17 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
   });
 
+  it("Gutschrift: der Hinweis steht wie der Abgleich der E-Rechnung aus #410 auch dort", async () => {
+    const { id: contactId } = await kontakt(ANDERE_IBAN);
+    service.reply(() => ({ body: completion(JSON.stringify({ ...antwort(GELESENE_IBAN, FUNDSTELLE), istGutschrift: true })) }));
+    const ki = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++counter]), filename: "gutschrift.jpg" });
+    const xml = readFileSync(new URL("../../../test-fixtures/erechnung/ubl-creditnote-cbc-default.xml", import.meta.url));
+    const eRechnung = await documents.uploadDocument(actor, { bytes: new Uint8Array(xml), filename: "GS-2026-12.xml" });
+    await sql`update documents set supplier_contact_id = ${contactId}`;
+    expect(await bank.documentIbanCheck(eRechnung.id)).toMatchObject({ art: "abweichend", kontaktIban: ANDERE_IBAN });
+    expect(await abgleich.kiIbanAbweichung(ki.id)).toMatchObject({ kontaktIban: ANDERE_IBAN, geleseneIban: GELESENE_IBAN });
+  });
+
   it("nach Storno und „Neu erfassen“ steht der Hinweis auch am neuen Beleg, auch beim zweiten Mal, vor und nach dem Buchen", async () => {
     const { id: contactId } = await kontakt(KONTAKT_IBAN);
     let id = await kiBeleg(GELESENE_IBAN, contactId);
