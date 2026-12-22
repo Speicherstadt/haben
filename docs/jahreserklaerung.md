@@ -159,9 +159,9 @@ Als Leitsteuernummer gehört in die Anlage EÜR die Steuernummer der Einkommenst
 
 Ein Jahr geht ganz je Betrieb oder ganz gemeinsam: Mit eingeschalteten Betrieben ist die gemeinsame Abgabe gesperrt, ein Jahr, das du vorher gemeinsam abgegeben hast, bleibt gemeinsam. Sind die Betriebe nach einer Abgabe je Betrieb wieder ausgeschaltet, bietet die Seite für das Jahr keine Abgabe an; schalte sie dafür wieder ein. Übermittlung und Vermerk eines Jahres laufen nacheinander, auch bei verschiedenen Betrieben; so entsteht nie eine gemeinsame Abgabe neben einer je Betrieb.
 
-Für ein Jahr zählen der Betrieb für Buchungen ohne KOST1 und jeder Betrieb, für den das Jahr schon abgegeben ist oder der im Jahr Werte hat: Buchungen mit seiner KOST1, einen Investitionsabzugsbetrag des Jahres oder der drei Jahre davor oder eine Anlage mit seiner KOST1, die im Jahr noch nicht abgegangen ist. Ein Betrieb ohne Werte im Jahr bekommt keine Abgabe angeboten, auch wenn es ihn schon gab.
+Für ein Jahr zählen der Betrieb für Buchungen ohne KOST1 und jeder Betrieb, für den das Jahr schon abgegeben ist oder dessen Anlage EÜR Werte hat: Einnahmen oder Ausgaben in seiner EÜR oder eine Korrektur zum Investitionsabzugsbetrag (nur geprüfte IAB). Seine Anteile an den Zahlungen ans Finanzamt zählen mit, etwa die Abschlusszahlung des Vorjahres. Es ist dieselbe Rechnung wie bei der Meldung „Keine Betriebseinnahmen und -ausgaben im Jahr“: Ein Betrieb ohne Werte bekommt keine Abgabe angeboten, auch wenn es ihn schon gab.
 
-Eine abgeschriebene Anlage, die noch im Bestand ist, zählt auch; vermerke dann die Abgabe oder trage den Abgang ein. Die Frist der Anlage EÜR und der Wechsel zur Bilanz warten, bis alle Betriebe, die für das Jahr zählen, abgegeben sind; das sagt auch der Dialog beim Vermerk.
+Die Frist der Anlage EÜR und der Wechsel zur Bilanz warten, bis alle Betriebe, die für das Jahr zählen, abgegeben sind; das sagt auch der Dialog beim Vermerk. Eine Anlage im Bestand zählt nur mit, wenn sie im Jahr Abschreibung oder Privatnutzung bucht. Die Gewerbesteuer allein gibt keine Werte, weil sie keine Betriebsausgabe ist.
 
 Wann es einen Betrieb gab, weiß Haben nicht; die Regel ist eine Vorgabe von Haben. Stimme mit der Steuerberatung ab, für welche Betriebe du eine Anlage EÜR abgibst.
 
