@@ -4,7 +4,7 @@ import { z } from "zod/mini";
 import { FORMAT_LABEL, type InvoiceFormat } from "../../../lib/invoice.ts";
 import { getContacts } from "../../../server/functions/contacts.ts";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
-import { Tag } from "../../../components/Status.tsx";
+import { Trait } from "../../../components/Status.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 
@@ -77,8 +77,8 @@ function KontaktTabelle() {
       {sorted.map((contact) => (
         <Link key={contact.id} to="/kontakte/$id" params={{ id: contact.id }} className="table-row contact-cols">
           <div style={{ minWidth: 0 }}>
-            <span className="row-title">{contact.name}</span> {contact.isSupplier && <Tag>{contact.isCustomer ? "Kunde und Lieferant" : "Lieferant"}</Tag>}{" "}
-            {contact.archivedAt && <Tag>archiviert</Tag>}
+            <span className="row-title">{contact.name}</span> {contact.isSupplier && <Trait>{contact.isCustomer ? "Kunde und Lieferant" : "Lieferant"}</Trait>}{" "}
+            {contact.archivedAt && <Trait>archiviert</Trait>}
             {contact.kundennummer && (
               <span className="small muted mono" style={{ display: "block" }}>
                 {contact.kundennummer}
