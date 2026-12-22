@@ -192,9 +192,12 @@ function vorlageBetraege(doc: Belegbetraege, extraction: Record<string, unknown>
   return betraegeJeSatz(doc.currency === "EUR" ? betraege : [], doc);
 }
 
-/** Weist der Beleg Umsatzsteuer aus? Auch die Steuer einer Zeile ohne lesbaren Satz zählt, der Beleg selbst trägt sie nicht */
+/**
+ * Weist der Beleg Umsatzsteuer aus? Auch die Steuer einer Zeile ohne lesbaren Satz zählt, der Beleg selbst trägt sie nicht.
+ * Ist sie unleserlich, gilt sie als ausgewiesen, wie beim Vorschlag § 13b (`steuerbehandlungVorschlag`), außer zu 0 %.
+ */
 const steuerAusgewiesen = (doc: Belegbetraege, extraction: Record<string, unknown> | null) =>
-  doc.tax !== 0 || (auslesungAus(extraction).betraege ?? []).some((b) => (centsAus(b.steuer) ?? 0) !== 0);
+  doc.tax !== 0 || (auslesungAus(extraction).betraege ?? []).some((b) => (centsAus(b.steuer) ?? (satzAus(b.steuersatz) === 0 ? 0 : null)) !== 0);
 
 /**
  * Anfangswerte des Dauerbeleg-Formulars aus einem Beleg (#3298): Lieferant, Bezahlung und Beträge aus der Auslesung, je
