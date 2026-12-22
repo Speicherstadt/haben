@@ -1,5 +1,5 @@
 import { SevdeskApiError, sevTaxSetFields, type SevdeskClient, type SevTaxSet } from "@haben/import";
-import type { LegacyVatFields } from "@haben/core";
+import { REVERSE_CHARGE_FIELDS, type LegacyVatFields } from "@haben/core";
 import { desc, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -54,8 +54,8 @@ export function customTaxSetId(t: string) {
  * USt 1 A 2026). Offen: 8 (innergemeinschaftlicher Erwerb, Satz je Position) und 13 (ohne Vorsteuerabzug, Absatz unklar).
  */
 const RULE_FIELDS: Record<string, LegacyVatFields> = {
-  "sevdesk:taxRule12": { rate: 1900, net: "84", tax: ["85", "67"] },
-  "sevdesk:taxRule14": { rate: 1900, net: "46", tax: ["47", "67"] },
+  "sevdesk:taxRule12": { rate: 1900, ...REVERSE_CHARGE_FIELDS.other },
+  "sevdesk:taxRule14": { rate: 1900, ...REVERSE_CHARGE_FIELDS.eu },
 };
 
 /** Kennzahlen der eigenen Steuerart: undefined ohne eigene Steuerart, null, wenn sie nicht abgerufen ist */

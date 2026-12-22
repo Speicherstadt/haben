@@ -295,6 +295,11 @@ export async function kostenzeilen(year: number, q: Db | Tx): Promise<Kostenzeil
       if (b.invoiceId !== null || b.sourceType === "verrechnung" || az === 0) return;
       if (b.sourceType !== "document" && b.sourceType !== "manuell" && b.sourceType !== "import" && b.sourceType !== "kasse") return;
     }
+    // Ziel-Beleg-Belegbuchung ist kein Zahlungsereignis: Liegt die Belegzahlung eines privat bezahlten Belegs an einem
+    // anderen Tag als die Buchung, setzt der EÜR-Lauf `zielVon` auf den Beleg (euer-journal.ts:123), und die Buchung
+    // trägt dieselbe documentId wie die Zahlung. In `zielBelege` zählte sie sonst als Gegenzeile. Normale Bank-Belege
+    // fallen schon über `az === 0` heraus (euer-journal-wirkung.ts:277–281); echte Zahlungen mit `az === 0` bleiben.
+    if (b.documentId !== null && b.sourceType === "document") return;
     ereignisse.push({
       id: b.id,
       date: b.date,

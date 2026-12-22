@@ -11,7 +11,7 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
 import { ablegenRuecknehmbar, alsRechnungUebernommen, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
-import { formatDate, formatDateTime, mitPunkt } from "../../../lib/format.ts";
+import { formatDate, formatDateTime, mitPunkt, umUhrzeit } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
 import { steuerSaetze } from "./-beleg-wort.ts";
@@ -249,7 +249,12 @@ function BelegHinweise({
       {doc.extractionError && !locked && !alsRechnungUebernommen(doc.abgelegtGrund) && (
         <div className={`banner${doc.extractionStatus === "fehler" ? " banner-danger" : ""}${gutschrift ? " banner-aktion" : ""}`} role="status">
           <Icon name="alert" />
-          <span>{doc.extractionError}</span>
+          <span>
+            {doc.extractionError}
+            {/* Nach einem vorübergehenden Fehler (#3627) */}
+            {data.naechsterVersuch &&
+              ` Haben liest den Beleg ${umUhrzeit(data.naechsterVersuch.at)} erneut aus (Versuch ${data.naechsterVersuch.attempt} von ${data.naechsterVersuch.of}).`}
+          </span>
           {gutschrift && inhaber && (
             <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={onGutschrift}>
               Als Gutschrift übernehmen

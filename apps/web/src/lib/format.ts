@@ -11,6 +11,9 @@ export const formatLongDate = (value: string | Date) => longDateFormat.format(ne
 export const formatDateTime = (value: string | Date) => dateTimeFormat.format(new Date(value));
 const timeFormat = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone });
 export const formatTime = (value: string | Date) => timeFormat.format(new Date(value));
+/** „um 14:35 Uhr“, an einem anderen Tag als `now` „am 22.12.2026 um 14:35 Uhr“ */
+export const umUhrzeit = (value: string | Date, now: Date = new Date()) =>
+  `${formatDate(value) === formatDate(now) ? "" : `am ${formatDate(value)} `}um ${formatTime(value)} Uhr`;
 
 /**
  * Zeitraum vom Jahresanfang bis zum Stichtag, einheitlich geschrieben: „01.01.2026–14.11.2026".

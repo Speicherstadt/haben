@@ -5,7 +5,8 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { ActionBar } from "../../../components/ActionBar.tsx";
 import { BelegText } from "../../../components/BelegText.tsx";
 import { FINALIZE_HINT } from "../../../components/InvoiceEditorHinweise.tsx";
-import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
+import { PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
+import { ActionBarPreviewButton, PreviewButton } from "../../../components/PreviewButton.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";

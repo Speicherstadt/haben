@@ -46,6 +46,8 @@ export interface PositionState {
   parentKey: number | null;
   /** Nur an einem Privatanteil ohne Verweis (Altbestand): seine gespeicherte Steuer; sonst verteilt der Server nach Netto */
   tax: Cents | null;
+  /** Zu `tax`: die gespeicherten Beträge des ganzen Satzes; bleiben sie, gilt `tax` weiter (-beleg-entnahme-steuer.ts) */
+  imSatz?: NettoSteuer;
   /** Nur an einem Privatanteil mit Verweis: der Prozentsatz im Feld „davon privat“ */
   prozent: string;
   /**
