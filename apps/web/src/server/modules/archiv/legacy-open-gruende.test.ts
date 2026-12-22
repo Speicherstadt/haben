@@ -30,7 +30,7 @@ describe("Neutraler Grund Umsatzsteuer", () => {
       accountingTypeUnclear: false,
     } as never;
     expect(blockerFor(voucher, input)).toBe(
-      "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen",
+      "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, aus Jahreserklärung oder Bescheid als „Steuerzahlung“",
     );
   });
 });

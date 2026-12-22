@@ -17,7 +17,7 @@ describe("vatPaymentBlocker", () => {
     const accountKinds = sevdeskAccountKinds([], [], new Map());
     expect(accountKinds).toEqual([]);
     expect(vatPaymentBlocker(base, accountKinds)).toBe(
-      "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen",
+      "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, aus Jahreserklärung oder Bescheid als „Steuerzahlung“",
     );
   });
 
