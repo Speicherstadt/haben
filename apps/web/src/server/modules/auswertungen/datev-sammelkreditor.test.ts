@@ -419,6 +419,15 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     ]);
   });
 
+  it("verschiebt die fortlaufende Vergabe an Kontakte nicht: Nach Sammelkreditor 90000 bekommt der nächste Lieferant 70000", async () => {
+    await reset("SKR03", "soll");
+    await datev.saveDatevNumbers(actor, einstellung(90000), ANFANG_2026);
+    const papierwerk = await contacts.createContact(actor, lieferant("Papierwerk Süd AG"));
+    await beleg(papierwerk.id, 119_00);
+    await datev.datevExport(2026, HERBST_2026, inhaber);
+    expect((await sql`select kreditor_nr from contacts`)[0]!.kreditor_nr).toBe(70000);
+  });
+
   it("ändert oder leert ihn für Jahre mit Buchungen bis heute nur mit Bestätigung; die alte Nummer bleibt freigehalten", async () => {
     await reset("SKR04", "ist");
     await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);

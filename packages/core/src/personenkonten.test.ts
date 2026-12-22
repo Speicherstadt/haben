@@ -115,6 +115,15 @@ describe("Nächste freie Personenkontonummer", () => {
     expect(naechstesPersonenkonto("kreditor", [10042, 70087])).toBe(70088);
   });
 
+  it("überspringt den Sammelkreditor, ohne nach ihm weiterzuzählen (#1439)", () => {
+    // Er ist freigehalten, aber nie an einen Kontakt vergeben: Die Folge der Kontakte läuft an ihm vorbei
+    expect(naechstesPersonenkonto("kreditor", [70000, 70001], [90000])).toBe(70002);
+    expect(naechstesPersonenkonto("kreditor", [70000], [70001])).toBe(70002);
+    expect(naechstesPersonenkonto("kreditor", [], [70000])).toBe(70001);
+    // Am Ende des Bereichs wie sonst die erste nie vergebene, nicht der Sammelkreditor
+    expect(naechstesPersonenkonto("kreditor", [99998], [99999, 70000])).toBe(70001);
+  });
+
   it("nimmt am Ende des Bereichs die erste nie vergebene Nummer und meldet einen vollen Bereich", () => {
     expect(naechstesPersonenkonto("debitor", [10000, 69999])).toBe(10001);
     expect(
