@@ -21,12 +21,17 @@ describe.skipIf(!testDatabaseUrl)("Tags an Kontakten (PostgreSQL, #2377)", () =>
     defaultFormat: null,
     ...extra,
   });
+  /** Anlegen ohne Kontakt; in der App entsteht ein Tag nur beim Speichern eines Kontakts (`ensureTags`) */
+  let createTag: (actor: string, name: string) => Promise<{ id: string; name: string }>;
   const namesOf = async (contactId: string) => ((await tags.tagsOfContacts([contactId])).get(contactId) ?? []).map((t) => t.name);
 
   beforeAll(async () => {
     sql = await setupTestDb();
     tags = await import("./index.ts");
     stammdaten = await import("../stammdaten/index.ts");
+    const { withActor } = await import("../../db/actor.ts");
+    const { ensureTags } = await import("./tags.ts");
+    createTag = async (who, name) => (await withActor(who, (tx) => ensureTags(tx, [name])))[0]!;
   }, 30_000);
 
   afterAll(async () => {
@@ -62,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Tags an Kontakten (PostgreSQL, #2377)", () =>
 
   it("schreibt Zuordnen und Entfernen ins Änderungsprotokoll, eine bleibende Zuordnung nicht", async () => {
     const contact = await stammdaten.createContact(actor, input("Nordwerk", { tags: ["A", "B"] }));
-    await tags.setContactTags(actor, contact.id, ["B", "C"]);
+    await stammdaten.updateContact(actor, contact.id, input("Nordwerk", { tags: ["B", "C"] }));
     const log = await sql<{ action: string; name: string | null }[]>`
       select a.action, t.name from audit_log a
       left join tags t on t.id = coalesce(a.new_value ->> 'tag_id', a.old_value ->> 'tag_id')::uuid
@@ -78,19 +83,19 @@ describe.skipIf(!testDatabaseUrl)("Tags an Kontakten (PostgreSQL, #2377)", () =>
   });
 
   it("prüft Namen in Datenbank und Modul gleich: Länge, Komma, eindeutig ohne Groß- und Kleinschreibung", async () => {
-    await expect(tags.createTag(actor, "x".repeat(41))).rejects.toThrow("höchstens 40 Zeichen");
-    await expect(tags.createTag(actor, "A, B")).rejects.toThrow("kein Komma");
-    await expect(tags.createTag(actor, "  ")).rejects.toThrow("braucht einen Namen");
-    const messe = await tags.createTag(actor, "Messe");
-    expect(await tags.createTag(actor, "MESSE")).toEqual(messe);
+    await expect(createTag(actor, "x".repeat(41))).rejects.toThrow("höchstens 40 Zeichen");
+    await expect(createTag(actor, "A, B")).rejects.toThrow("kein Komma");
+    await expect(createTag(actor, "  ")).rejects.toThrow("braucht einen Namen");
+    const messe = await createTag(actor, "Messe");
+    expect(await createTag(actor, "MESSE")).toEqual(messe);
     await expect(sql`insert into tags (name) values ('messe')`).rejects.toThrow(/tags_name_key/);
     await expect(sql`insert into tags (name) values (' Leer')`).rejects.toThrow(/tags_name/);
     await expect(sql`insert into tags (name) values ('A,B')`).rejects.toThrow(/tags_name/);
   });
 
   it("benennt um, auch nur die Schreibweise, aber nicht auf den Namen eines anderen Tags", async () => {
-    const messe = await tags.createTag(actor, "messe");
-    const nord = await tags.createTag(actor, "Nord");
+    const messe = await createTag(actor, "messe");
+    const nord = await createTag(actor, "Nord");
     await tags.renameTag(actor, messe.id, "Messe");
     await expect(tags.renameTag(actor, nord.id, "MESSE")).rejects.toThrow("Einen Tag „MESSE“ gibt es schon");
     expect((await tags.listTags()).map((t) => t.name)).toEqual(["Messe", "Nord"]);

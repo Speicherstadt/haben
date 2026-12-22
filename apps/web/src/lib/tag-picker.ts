@@ -50,9 +50,6 @@ export function toggleTag(value: readonly string[], name: string): string[] {
   return value.some((chosen) => sameTag(chosen, name)) ? value.filter((chosen) => !sameTag(chosen, name)) : [...value, tagName(name)];
 }
 
-/** Ohne den Tag; Groß- und Kleinschreibung zählt nicht */
-export const removeTag = (value: readonly string[], name: string) => value.filter((chosen) => !sameTag(chosen, name));
-
 /** Was der Screenreader nach dem Wählen, Abwählen oder Anlegen hört */
 export function toggleMessage(value: readonly string[], name: string, created = false): string {
   if (created) return `Tag „${tagName(name)}“ neu, ausgewählt`;

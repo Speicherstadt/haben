@@ -10,7 +10,7 @@ const tagSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
-    uses: z.number().int().describe("So vielen Kontakten zugeordnet"),
+    uses: z.number().int().describe("So oft zugeordnet, über alle Arten von Einträgen; bisher tragen nur Kontakte Tags"),
   })
   .register(responseSchemas, { id: "Tag" });
 

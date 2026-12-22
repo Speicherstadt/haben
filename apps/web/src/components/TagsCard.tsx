@@ -1,7 +1,7 @@
 import { TAG_NAME_MAX, tagName, tagNameProblem } from "@haben/core";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { deleteTagFn, mergeTagsFn, renameTagFn } from "../server/functions/tags.ts";
@@ -12,7 +12,8 @@ import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Select } from "./Select.tsx";
 
-interface TagRow {
+/** Ein Tag mit der Zahl seiner Zuordnungen, wie `getTags` ihn liefert */
+interface ManagedTag {
   id: string;
   name: string;
   uses: number;
@@ -27,7 +28,7 @@ type Action = ReturnType<typeof useAction>;
  * Tags verwalten (#2377, Einstellungen › Stammdaten): umbenennen, zusammenführen, löschen. Angelegt werden Tags dort, wo
  * man sie vergibt (`TagPicker`); hier stehen sie mit der Zahl ihrer Kontakte. Löschen und Zusammenführen fragen nach.
  */
-export function TagsCard({ tags }: { tags: TagRow[] }) {
+export function TagsCard({ tags }: { tags: ManagedTag[] }) {
   const action = useAction();
   return (
     <section className="card stack" aria-labelledby="tags-heading">
@@ -52,12 +53,24 @@ export function TagsCard({ tags }: { tags: TagRow[] }) {
   );
 }
 
-function TagRowItem({ tag, others, busy, run }: { tag: TagRow; others: TagRow[] } & Action) {
+function TagRowItem({ tag, others, busy, run }: { tag: ManagedTag; others: ManagedTag[] } & Action) {
   const router = useRouter();
   const rename = useServerFn(renameTagFn);
   const remove = useServerFn(deleteTagFn);
   const [editing, setEditing] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
+  // Nach dem Umbenennen oder Abbrechen zurück auf ⋯ der Zeile, sonst stünde der Fokus auf der Seite
+  const trigger = useRef<HTMLButtonElement>(null);
+  const focusTrigger = useRef(false);
+  useEffect(() => {
+    if (editing !== null || !focusTrigger.current) return;
+    focusTrigger.current = false;
+    trigger.current?.focus();
+  }, [editing]);
+  const endEditing = () => {
+    focusTrigger.current = true;
+    setEditing(null);
+  };
   const [deleting, setDeleting] = useState(false);
   const { form, check, error } = useSubmitCheck({ name: editing === null ? null : tagNameProblem(tagName(editing)) });
 
@@ -67,7 +80,7 @@ function TagRowItem({ tag, others, busy, run }: { tag: TagRow; others: TagRow[] 
     void run(
       async () => {
         await rename({ data: { id: tag.id, name: editing } });
-        setEditing(null);
+        endEditing();
         await router.invalidate();
       },
       `Tag „${tagName(editing)}“ gespeichert.`,
@@ -87,10 +100,23 @@ function TagRowItem({ tag, others, busy, run }: { tag: TagRow; others: TagRow[] 
       <li className="history-row">
         <form ref={form} onSubmit={saveName} className="stack" style={{ flex: 1, minWidth: 0 }} noValidate>
           <Field label={`Neuer Name für „${tag.name}“`} error={error("name")}>
-            {(control) => <input {...control} value={editing} maxLength={TAG_NAME_MAX + 10} onChange={(e) => setEditing(e.target.value)} autoFocus />}
+            {(control) => (
+              <input
+                {...control}
+                value={editing}
+                maxLength={TAG_NAME_MAX + 10}
+                onChange={(e) => setEditing(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  e.preventDefault();
+                  endEditing();
+                }}
+                autoFocus
+              />
+            )}
           </Field>
           <div className="actions">
-            <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>
+            <button type="button" className="btn btn-sm" onClick={endEditing}>
               Abbrechen
             </button>
             <button type="submit" className="btn btn-sm" disabled={busy}>
@@ -108,15 +134,22 @@ function TagRowItem({ tag, others, busy, run }: { tag: TagRow; others: TagRow[] 
         <span className="tag-pill">
           <span className="tag-pill-text">{tag.name}</span>
         </span>
-        <div className="small muted">{tag.uses === 0 ? "Keinem Kontakt zugeordnet" : usesText(tag.uses)}</div>
+        <div className="small muted">
+          {tag.uses === 0 ? (
+            "Keinem Kontakt zugeordnet"
+          ) : (
+            <Link to="/kontakte" search={{ tags: tag.id }} aria-label={`${usesText(tag.uses)} mit Tag ${tag.name} zeigen`}>
+              {usesText(tag.uses)}
+            </Link>
+          )}
+        </div>
       </div>
       <div className="actions">
-        <button type="button" className="btn btn-sm" aria-label={`Tag ${tag.name} umbenennen`} disabled={busy} onClick={() => setEditing(tag.name)}>
-          Umbenennen
-        </button>
         <MoreActionsMenu
-          label={`Weitere Aktionen für Tag ${tag.name}`}
+          label={`Aktionen für Tag ${tag.name}`}
+          triggerRef={trigger}
           items={[
+            { key: "umbenennen", label: "Umbenennen", disabled: busy, onSelect: () => setEditing(tag.name) },
             { key: "zusammen", label: "Zusammenführen …", disabled: others.length === 0, onSelect: () => setMerging(true) },
             { key: "loeschen", label: "Löschen", danger: true, onSelect: () => setDeleting(true) },
           ]}
@@ -149,7 +182,7 @@ function MergeDialog({
   onClose,
   run,
   busy,
-}: { open: boolean; tag: TagRow; others: TagRow[]; onClose: () => void } & Pick<Action, "run" | "busy">) {
+}: { open: boolean; tag: ManagedTag; others: ManagedTag[]; onClose: () => void } & Pick<Action, "run" | "busy">) {
   const router = useRouter();
   const merge = useServerFn(mergeTagsFn);
   const [into, setInto] = useState<string | null>(null);

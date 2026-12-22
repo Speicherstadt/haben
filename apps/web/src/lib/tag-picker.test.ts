@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createProblem, removeTag, sameTagSet, tagIds, tagNames, tagRows, tagsInRow, toggleMessage, toggleTag } from "./tag-picker.ts";
+import { createProblem, sameTagSet, tagIds, tagNames, tagRows, tagsInRow, toggleMessage, toggleTag } from "./tag-picker.ts";
 
 const tags = [
   { id: "1", name: "Messe", uses: 2 },
@@ -50,7 +50,6 @@ describe("Wahl ändern", () => {
   it("schaltet an und aus, ohne Rücksicht auf Groß- und Kleinschreibung", () => {
     expect(toggleTag(["Messe"], " stammkunde ")).toEqual(["Messe", "stammkunde"]);
     expect(toggleTag(["Messe", "Stammkunde"], "MESSE")).toEqual(["Stammkunde"]);
-    expect(removeTag(["Messe", "Stammkunde"], "stammkunde")).toEqual(["Messe"]);
   });
 
   it("sagt an, was geschah", () => {

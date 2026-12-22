@@ -54,7 +54,7 @@ Tags ordnen deine Kontakte nach dem, was dir wichtig ist, etwa „Stammkunde“,
 - **Filtern:** **Alle Tags** über der Liste bietet die Tags, die Kontakte tragen. Mit mehreren gewählten zeigt die Liste jeden Kontakt, der einen davon trägt.
 - **Verwalten:** Unter **Einstellungen › Stammdaten › Tags** benennst du Tags um, führst zwei zusammen, die dasselbe meinen, oder löschst einen. Die Rückfrage nennt, wie vielen Kontakten er zugeordnet ist.
 
-Tags gehören nicht zu den Versionen des Kontakts (siehe Versionen unter [Lieferanschriften](#lieferanschriften)): Eine alte Version zeigt nicht, welche Tags damals galten. Speicherst du nur geänderte Tags, entsteht trotzdem eine neue Version, die sich nicht von der vorigen unterscheidet. Jede Änderung an Tags steht im Änderungsprotokoll. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie nicht mit. Im [Jahresarchiv](exporte.md#jahresexport) stehen sie in `stammdaten/kontakte.csv`, über die [REST-API](api.md#tags-am-kontakt) liest und setzt ein Programm sie mit.
+Tags gehören nicht zu den Versionen des Kontakts (siehe Versionen unter [Lieferanschriften](#lieferanschriften)): Eine alte Version zeigt nicht, welche Tags damals galten. Speicherst du nur geänderte Tags, entsteht trotzdem eine neue Version, die sich nicht von der vorigen unterscheidet. Jede Änderung an Tags steht im Änderungsprotokoll. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit, ein Tag ohne Kontakt nicht. Im [Jahresarchiv](exporte.md#jahresexport) stehen sie in `stammdaten/kontakte.csv`, über die [REST-API](api.md#tags-am-kontakt) liest und setzt ein Programm sie mit.
 
 ## Die Liste sortieren
 

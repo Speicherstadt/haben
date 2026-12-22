@@ -4,6 +4,7 @@ import { readAppVersion } from "../../db/app-version.ts";
 import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
 import { today } from "../../today.ts";
+import { tagsOfContacts } from "../tags/index.ts";
 import { auswahl, FELDER } from "./felder.ts";
 import { SETTINGS_EXPORT_FORMAT, SETTINGS_EXPORT_VERSION } from "./format.ts";
 import { fileRef, withChecksum } from "./integritaet.ts";
@@ -59,6 +60,11 @@ export async function exportSettings(now = new Date()) {
         .from(schema.bankverbindungen)
         .orderBy(asc(schema.bankverbindungen.bezeichnung), asc(schema.bankverbindungen.id));
       const contacts = await tx.select(auswahl(f.contacts)).from(schema.contacts).orderBy(asc(schema.contacts.name), asc(schema.contacts.id));
+      // Tags je Kontakt als Namen (#2377); der Import legt sie über das Kontaktformular wieder an
+      const tagsJeKontakt = await tagsOfContacts(
+        contacts.map((contact) => contact.id),
+        tx,
+      );
       const contactPersons = await tx
         .select(auswahl(f.contactPersons))
         .from(schema.contactPersons)
@@ -92,7 +98,7 @@ export async function exportSettings(now = new Date()) {
         units,
         articles,
         bankverbindungen,
-        contacts,
+        contacts: contacts.map((contact) => ({ ...contact, tags: (tagsJeKontakt.get(contact.id) ?? []).map((tag) => tag.name) })),
         contactPersons,
         textBlocks,
         ownAccounts,

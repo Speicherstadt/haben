@@ -82,6 +82,12 @@ import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type Verbind
 import { loadGestaltung } from "./-einstellungen-gestaltung.ts";
 
 /** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
+/** Bereich Stammdaten (#2377): Tags und eigene Einheiten */
+async function loadStammdaten() {
+  const [units, tags] = await Promise.all([getUnits(), getTags()]);
+  return { units, tags };
+}
+
 async function loadBankConnections(bank: boolean, filter: VerbindungenSuche) {
   const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen(filter) : null]);
   return { enableBanking, verbindungen };
@@ -126,11 +132,10 @@ export const Route = createFileRoute("/_app/einstellungen")({
       ownAccounts,
       costCenters,
       betriebe,
-      units,
+      stammdaten,
       bankverbindungen,
       migration,
       webhooks,
-      tags,
     ] = await Promise.all([
       getCompany(),
       getVatPeriod({ data: currentFilingPeriod(new Date()) }),
@@ -153,11 +158,10 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getOwnAccounts(),
       getCostCenters(),
       getBetriebe(),
-      getUnits(),
+      loadStammdaten(),
       getBankverbindungen(),
       deps.umzug ? getMigration({ data: {} }) : null,
       getWebhookSettings(),
-      getTags(),
     ]);
     return {
       ...company,
@@ -182,11 +186,10 @@ export const Route = createFileRoute("/_app/einstellungen")({
       ownAccounts,
       costCenters,
       betriebe,
-      units,
+      ...stammdaten,
       bankverbindungen,
       migration,
       webhooks,
-      tags,
     };
   },
   head: () => ({

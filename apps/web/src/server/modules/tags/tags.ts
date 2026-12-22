@@ -33,7 +33,7 @@ export async function listTags(q: Db | Tx = db): Promise<Tag[]> {
 }
 
 /** Angeglichener, gültiger Name; sonst ein Fehler am Feld */
-export function checkedTagName(text: string): string {
+function checkedTagName(text: string): string {
   const name = tagName(text);
   const problem = tagNameProblem(name);
   if (problem) throw new TagError(problem, { felder: ["name"] });
@@ -71,12 +71,6 @@ export async function ensureTags(tx: Tx, names: readonly string[]): Promise<TagR
   if (missing.length > 0) await tx.insert(t).values(missing).onConflictDoNothing();
   const byKey = new Map((missing.length > 0 ? await find() : found).map(({ key, ...tag }) => [key, tag]));
   return keys.flatMap((key) => byKey.get(key) ?? []);
-}
-
-/** Einen Tag anlegen; gibt es ihn in anderer Schreibweise schon, kommt der vorhandene zurück */
-export async function createTag(actor: string, name: string): Promise<TagRef> {
-  const checked = checkedTagName(name);
-  return withActor(actor, async (tx) => (await ensureTags(tx, [checked]))[0]!);
 }
 
 /** Umbenennen; nur die Schreibweise zu ändern („messe“ → „Messe“) geht, ein Name eines anderen Tags nicht */

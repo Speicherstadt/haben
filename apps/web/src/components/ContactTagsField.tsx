@@ -20,7 +20,7 @@ export function ContactTagsField({
 }) {
   const [value, setValue] = useState<string[]>([...initial]);
   return (
-    <Field label="Tags" hint="Nur zum Ordnen und Filtern der Kontakte. Enter legt einen neuen Tag an.">
+    <Field label="Tags" hint="Nur zum Ordnen und Filtern der Kontakte. Enter wählt einen Treffer oder legt einen neuen Tag an.">
       {(control) => (
         <>
           <TagPicker

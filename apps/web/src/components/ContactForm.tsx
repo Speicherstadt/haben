@@ -48,26 +48,35 @@ export type SavedContact = ContactInput & { id: string };
 const SAVED_NOTICE = { tone: "ok", text: "Gespeichert. Die vorige Fassung bleibt als Version erhalten." } as const;
 
 /**
- * nextNumber: Kundennummer, die Haben beim Anlegen ohne eigene Nummer vergibt; null = keine automatische Vergabe.
- * Im Dialog eines anderen Formulars (Beleg, Rechnungsentwurf, #330): prefill füllt vor, onSaved bekommt den neuen
- * Kontakt statt der Weiterleitung, onCancel ersetzt den Link zurück. Bei gleicher USt-IdNr. weist der Server auf den
- * vorhandenen Kontakt hin (UstIdHinweis); onPickExisting bietet ihn zum Wählen an, ohne ihn still zusammenzuführen.
+ * Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede
+ * Eingabe, auch Auswahl und Häkchen), verglichen mit dem Stand beim Öffnen, damit eine Eingabe, die man wieder auf den
+ * Ausgangswert zurücksetzt, nichts ändert; Kontaktwege, Ort, Land, Skonto-Zeilen und Tags über ihre Setter
  */
-export function ContactForm({
-  contact,
-  nextNumber = null,
-  prefill,
-  onSaved,
-  onCancel,
-  onPickExisting,
-  ibanSuggestion = null,
-  saved = false,
-  onUpdated,
-  bankverbindungen,
-  kleinunternehmer,
-  anlegenText = "Kontakt anlegen",
-  tags,
-}: {
+function useGeaendert() {
+  const [felderGeaendert, setFelderGeaendert] = useState(false);
+  const [kommunikationGeaendert, setKommunikationGeaendert] = useState(false);
+  const [andereGeaendert, setAndereGeaendert] = useState(false);
+  const [ortGeaendert, setOrtGeaendert] = useState(false);
+  const [tagsGeaendert, setTagsGeaendert] = useState(false);
+  const setGeaendert = (wert: boolean) => {
+    setFelderGeaendert(wert);
+    setTagsGeaendert(wert);
+    setKommunikationGeaendert(wert);
+    setAndereGeaendert(wert);
+    setOrtGeaendert(wert);
+  };
+  return {
+    geaendert: felderGeaendert || kommunikationGeaendert || andereGeaendert || ortGeaendert || tagsGeaendert,
+    setGeaendert,
+    setFelderGeaendert,
+    setKommunikationGeaendert,
+    setAndereGeaendert,
+    setOrtGeaendert,
+    setTagsGeaendert,
+  };
+}
+
+interface ContactFormProps {
   contact: Contact | null;
   nextNumber?: string | null;
   prefill?: Partial<ContactInput>;
@@ -90,26 +99,34 @@ export function ContactForm({
   anlegenText?: string;
   /** Vorhandene Tags und die des Kontakts (#2377); ohne steht kein Feld „Tags“ da */
   tags?: { options: readonly TagChoice[]; initial: readonly string[] };
-}) {
+}
+
+/**
+ * nextNumber: Kundennummer, die Haben beim Anlegen ohne eigene Nummer vergibt; null = keine automatische Vergabe.
+ * Im Dialog eines anderen Formulars (Beleg, Rechnungsentwurf, #330): prefill füllt vor, onSaved bekommt den neuen
+ * Kontakt statt der Weiterleitung, onCancel ersetzt den Link zurück. Bei gleicher USt-IdNr. weist der Server auf den
+ * vorhandenen Kontakt hin (UstIdHinweis); onPickExisting bietet ihn zum Wählen an, ohne ihn still zusammenzuführen.
+ */
+export function ContactForm({
+  contact,
+  nextNumber = null,
+  prefill,
+  onSaved,
+  onCancel,
+  onPickExisting,
+  ibanSuggestion = null,
+  saved = false,
+  onUpdated,
+  bankverbindungen,
+  kleinunternehmer,
+  anlegenText = "Kontakt anlegen",
+  tags,
+}: ContactFormProps) {
   const [ustId, setUstId] = useState(contact?.ustId ?? prefill?.ustId ?? "");
   // Skonto: null = Vorgabe aus den Einstellungen; eigene Stufen, leer = ohne Skonto
   const [ownSkonto, setOwnSkonto] = useState(contact?.skonto != null);
   const [skontoRows, setSkontoRowsState] = useState(() => toSkontoRows(contact?.skonto ?? []));
-  // Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede Eingabe, auch Auswahl und Häkchen),
-  // verglichen mit dem Stand beim Öffnen, damit eine Eingabe, die man wieder auf den Ausgangswert zurücksetzt, nichts ändert; Kontaktwege, Ort, Land und Skonto-Zeilen über ihre Setter
-  const [felderGeaendert, setFelderGeaendert] = useState(false);
-  const [kommunikationGeaendert, setKommunikationGeaendert] = useState(false);
-  const [andereGeaendert, setAndereGeaendert] = useState(false);
-  const [ortGeaendert, setOrtGeaendert] = useState(false);
-  const [tagsGeaendert, setTagsGeaendert] = useState(false);
-  const geaendert = felderGeaendert || kommunikationGeaendert || andereGeaendert || ortGeaendert || tagsGeaendert;
-  const setGeaendert = (wert: boolean) => {
-    setFelderGeaendert(wert);
-    setTagsGeaendert(wert);
-    setKommunikationGeaendert(wert);
-    setAndereGeaendert(wert);
-    setOrtGeaendert(wert);
-  };
+  const { geaendert, setGeaendert, setFelderGeaendert, setKommunikationGeaendert, setAndereGeaendert, setOrtGeaendert, setTagsGeaendert } = useGeaendert();
   const ausgangsstand = useRef<string | null>(null);
   const setSkontoRows = (rows: SkontoRow[]) => {
     setSkontoRowsState(rows);

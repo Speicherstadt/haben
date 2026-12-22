@@ -1,8 +1,7 @@
 import { sortTags, type TagRef } from "@haben/core";
 import { and, eq, inArray, notInArray, type SQL, sql } from "drizzle-orm";
-import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { ensureTags, TagError } from "./tags.ts";
+import { ensureTags } from "./tags.ts";
 
 const ct = schema.contactTags;
 
@@ -22,15 +21,6 @@ export async function writeContactTags(tx: Tx, contactId: string, names: readonl
       .onConflictDoNothing();
   }
   return sortTags(tags);
-}
-
-/** Wie `writeContactTags`, als eigene Änderung */
-export async function setContactTags(actor: string, contactId: string, names: readonly string[]): Promise<TagRef[]> {
-  return withActor(actor, async (tx) => {
-    const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
-    if (!contact) throw new TagError("Kontakt nicht gefunden.");
-    return writeContactTags(tx, contactId, names);
-  });
 }
 
 /** Je Abfrage höchstens so viele Kontakte; Postgres erlaubt 65535 Parameter je Anweisung (Jahresarchiv mit allen) */

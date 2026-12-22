@@ -58,4 +58,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 32: Nummernformat der Auftragsbestätigungen und „Zähler läuft weiter“ für Auftragsbestätigungen und Lieferscheine
 // (#3610). Eine ältere Datei hat sie nicht; die Firma behält ihre, in einer neuen Instanz also die Vorgabe (formateSchema
 // in rechnungen/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 32;
+// 33: Tags am Kontakt (tags, Namen, #2377). Eine ältere Datei hat keine; ihre Kontakte kommen ohne Tags an (contactSchema in
+// stammdaten/contact-input.ts, das Feld ist optional).
+export const SETTINGS_EXPORT_VERSION = 33;

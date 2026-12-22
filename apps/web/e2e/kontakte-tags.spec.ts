@@ -114,7 +114,7 @@ test("Liste: Pillen in den Zeilen, Filter mit ODER in der Adresse, ohne Treffer 
   const liste = page.getByRole("region", { name: "Kontaktliste" });
   const zeile = (name: string) => liste.getByRole("link", { name: new RegExp(`^${name}`) });
   // Die Zeile ist ein Link; sein Name nennt die Tags
-  await expect(zeile("Nordwerk GmbH")).toHaveAccessibleName(/^Nordwerk GmbH Tags: Messe 2026 Stammkunde/);
+  await expect(zeile("Nordwerk GmbH")).toHaveAccessibleName(/^Nordwerk GmbH Tags: Messe 2026, Stammkunde/);
   await expect(zeile("Nordwerk GmbH").locator(".tag-pill-text")).toHaveText(["Messe 2026", "Stammkunde"]);
   await expect(zeile("Ohne Tags KG").locator(".tag-list")).toHaveCount(0);
 
@@ -174,14 +174,27 @@ test("Einstellungen › Stammdaten: umbenennen, zusammenführen und löschen mit
   await expect(zeile("Stammkunde")).toContainText("1 Kontakt");
   await expect(page.getByRole("heading", { name: "Einheiten" })).toBeVisible();
 
-  await karte.getByRole("button", { name: "Tag Messe 2026 umbenennen" }).click();
+  // Die Zahl führt zur gefilterten Liste
+  await expect(zeile("Stammkunde").getByRole("link", { name: "1 Kontakt mit Tag Stammkunde zeigen" })).toHaveAttribute("href", /\/kontakte\?tags=/);
+
+  // Umbenennen im ⋯ der Zeile; Esc bricht ab, danach steht der Fokus wieder auf ⋯
+  const menue = (tag: string) => karte.getByRole("button", { name: `Aktionen für Tag ${tag}` });
+  await menue("Messe 2026").click();
+  await page.getByRole("menuitem", { name: "Umbenennen" }).click();
   const name = karte.getByRole("textbox", { name: "Neuer Name für „Messe 2026“" });
+  await name.fill("Messe Hamb");
+  await name.press("Escape");
+  await expect(name).toHaveCount(0);
+  await expect(menue("Messe 2026")).toBeFocused();
+  await menue("Messe 2026").click();
+  await page.getByRole("menuitem", { name: "Umbenennen" }).click();
   await name.fill("Messe Hamburg");
   await name.press("Enter");
   await expect(zeile("Messe Hamburg")).toBeVisible();
+  await expect(menue("Messe Hamburg")).toBeFocused();
 
   // Zusammenführen: Nordwerk trägt dann „Stammkunde“ einmal
-  await karte.getByRole("button", { name: "Weitere Aktionen für Tag Messe Hamburg" }).click();
+  await menue("Messe Hamburg").click();
   await page.getByRole("menuitem", { name: "Zusammenführen …" }).click();
   const dialog = page.getByRole("dialog", { name: "Tag „Messe Hamburg“ zusammenführen" });
   await dialog.getByRole("combobox", { name: "Aufgehen in" }).click();
@@ -190,7 +203,7 @@ test("Einstellungen › Stammdaten: umbenennen, zusammenführen und löschen mit
   await expect(zeile("Messe Hamburg")).toHaveCount(0);
   await expect(zeile("Stammkunde")).toContainText("1 Kontakt");
 
-  await karte.getByRole("button", { name: "Weitere Aktionen für Tag Agentur" }).click();
+  await menue("Agentur").click();
   await page.getByRole("menuitem", { name: "Löschen" }).click();
   const rueckfrage = page.getByRole("dialog", { name: "Tag „Agentur“ löschen?" });
   await expect(rueckfrage).toContainText("1 Kontakt verliert den Tag.");
@@ -206,7 +219,7 @@ test("Einstellungen › Stammdaten: umbenennen, zusammenführen und löschen mit
 test.describe("Handy", () => {
   test.use({ viewport: HANDY, hasTouch: true, isMobile: true });
 
-  test("Handy: Blatt mit Suche, Haken und Fertig, Anlegen mit Enter", async ({ page }) => {
+  test("Handy: Blatt mit Suche, Haken und Fertig, Anlegen mit Enter und Fertig", async ({ page }) => {
     await kontaktAnlegen(page, "Handywerk GmbH");
     await tagFeld(page).tap();
     const blatt = page.getByRole("dialog", { name: /^Tags/ });
@@ -217,10 +230,12 @@ test.describe("Handy", () => {
     await suche.fill("Baustelle");
     await suche.press("Enter");
     await expect(suche).toHaveValue("");
+    // „Fertig“ mit getipptem Namen legt ihn an wie Enter, statt ihn zu verwerfen
+    await suche.fill("Herbst");
     await blatt.getByRole("button", { name: "Fertig" }).tap();
     await expect(blatt).toHaveCount(0);
-    await expect(pillen(page)).toHaveText(["Stammkunde", "Baustelle"]);
+    await expect(pillen(page)).toHaveText(["Stammkunde", "Baustelle", "Herbst"]);
     await anlegenUndWarten(page);
-    await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Baustelle", "Stammkunde"]);
+    await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Baustelle", "Herbst", "Stammkunde"]);
   });
 });

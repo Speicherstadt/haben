@@ -347,17 +347,17 @@ Die Grenze von 7 Tagen ist dieselbe wie auf der Seite Fristen. Was nur wartet, o
 
 ### Tags
 
-Tags vergibt die Person selbst, zum Ordnen und Filtern (#2377). Ein Tag ist ein Wert des Objekts, kein Filter-Chip: Klick auf ihn filtert nicht, er trägt keine Farbe und keinen Zustand. Er steht als Pille mit Haarlinie (`--line`) und Text in `--ink`, so hebt er sich vom Merkmal in `--muted` ab. Gelesen zeigt ihn `TagList`, in einer Listenzeile höchstens drei, danach „+2“ (die übrigen Namen für Screenreader im Text). Vier stehen ganz da statt „+1“.
+Tags vergibt die Person selbst, zum Ordnen und Filtern (#2377). Ein Tag ist ein Wert des Objekts, kein Filter-Chip: Klick auf ihn filtert nicht, er trägt keine Farbe und keinen Zustand. Er steht als Pille mit Haarlinie (`--line`) und Text in `--ink`, so hebt er sich vom Merkmal in `--muted` ab. Gelesen zeigt ihn `TagList`, in einer Listenzeile höchstens drei, danach „+2“ (die übrigen Namen für Screenreader im Text). Vier stehen ganz da statt „+1“. Im Seitenkopf am Handy bleiben die Tags eine Zeile, die waagerecht rollt, weil der Kopf beim Scrollen stehen bleibt.
 
 Vergeben wird im Feld `TagPicker`, einer Combobox auf `OptionList` und `useComboboxList`, ohne eigenes Popover:
 
 - **Feld:** Rahmen wie die `Combobox`, die gewählten Tags als Pillen vor der Einfügemarke, das Feld wächst mit ihnen in die Höhe. Jede Pille hat ein × (24px, am Touchscreen 44px Fläche) mit dem Namen „Tag X entfernen“. Es liegt nicht in der Tab-Reihenfolge. Rücktaste im leeren Feld entfernt den letzten Tag und meldet es.
 - **Liste:** `aria-multiselectable`, Haken an den gewählten. Klick oder Enter schaltet einen Tag um. Die Liste bleibt offen, die Suche leert sich.
 - **Anlegen:** In der Fußzeile steht „Tag „…“ anlegen“ mit `plus`. Abweichend von der Regel der Fußzeile (siehe Felder, Auswahllisten) legt Enter den Tag an, wenn kein Tag passt: Tags tippt man meist neu, und ein Treffer geht weiter vor.
-- **Handy:** `OptionSheet` mit Suchfeld oben, Haken und „Fertig“ in der Fußzeile.
-- **Filter:** In der Filterleiste (`filter`) legt das Feld nichts an und bietet nur Tags mit Einträgen. Der Platzhalter ist „Alle Tags“. Mehrere Tags filtern mit ODER: Es zeigt alles, was einen der Tags trägt. In der Adresse steht `?tags=<id>,…`, der Server filtert.
+- **Handy:** `OptionSheet` mit Suchfeld oben, Haken und „Fertig“ in der Fußzeile. Steht ein Name im Suchfeld, zu dem kein Tag passt, legt „Fertig“ ihn an wie Enter.
+- **Filter:** In der Filterleiste (`filter`) legt das Feld nichts an und bietet nur Tags mit Einträgen. Der Platzhalter ist „Alle Tags“. Ohne Fokus nimmt die Eingabe neben Pillen keinen Platz, damit zwei Tags in einer Zeile bleiben. Mehrere Tags filtern mit ODER: Es zeigt alles, was einen der Tags trägt. In der Adresse steht `?tags=<id>,…`, der Server filtert.
 
-Verwaltet werden Tags unter Einstellungen › Stammdaten: umbenennen, zusammenführen, löschen mit der Zahl der Einträge in der Rückfrage.
+Verwaltet werden Tags unter Einstellungen › Stammdaten: je Zeile die Pille, die Zahl der Kontakte als Link auf die gefilterte Liste und ⋯ mit Umbenennen, Zusammenführen und Löschen (mit der Zahl der Einträge in der Rückfrage). Umbenannt wird in der Zeile, `Esc` bricht ab, danach steht der Fokus wieder auf ⋯.
 
 ### Verlauf
 
