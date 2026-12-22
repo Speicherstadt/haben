@@ -36,7 +36,8 @@ import { RANGES, type Kontenrahmen } from "../datev.ts";
  * - Erlöskonto nach den Kontenbereichen des DATEV-Imports (RANGES): „Erlöse“.
  *
  * Stehen beide Nummern da, müssen sie dasselbe ergeben; eine nicht erkannte Nummer zählt als eigenes Ergebnis. Mehrere
- * Antworten zum selben Konto (spätere Abrufe) müssen ebenso übereinstimmen. Sonst, ohne Antwort und ohne Nummer: null, die
+ * Antworten zum selben Konto (spätere Abrufe) müssen ebenso übereinstimmen; einzige Ausnahme sind das Konto einer Kategorie
+ * und das ihres nicht abziehbaren Teils (sevAccountCategory). Sonst, ohne Antwort und ohne Nummer: null, die
  * Position bleibt „Sonstiges“ wie vor #472.
  */
 
@@ -44,8 +45,11 @@ import { RANGES, type Kontenrahmen } from "../datev.ts";
 export type SevAccountKind = "privat" | "geldtransit" | "darlehen" | "kapital" | "gesellschafter" | "ertragsteuern" | "umsatzsteuer" | "sondervorauszahlung";
 
 export type SevAccountCategory =
-  /** nichtAbziehbar: ein Konto nur für den nicht abziehbaren Teil, den Haben sonst selbst aus der Kategorie rechnet */
-  | { art: "ausgabe"; kategorie: ExpenseCategory; name: string; nichtAbziehbar?: true }
+  /**
+   * nichtAbziehbar: ein Konto nur für den nicht abziehbaren Teil, den Haben sonst selbst aus der Kategorie rechnet;
+   * „unklar“, wenn die Antworten auch das abziehbare Konto nennen
+   */
+  | { art: "ausgabe"; kategorie: ExpenseCategory; name: string; nichtAbziehbar?: true | "unklar" }
   | { art: "neutral"; name: string; kontoart: SevAccountKind }
   | { art: "anlage"; name: string }
   | { art: "erloes"; name: string };
@@ -238,16 +242,18 @@ function fromKey(key: string): SevAccountCategory | null {
 /**
  * Kategorie aus allen gespeicherten Antworten zu einem Konto; null = unklar, die Position bleibt „Sonstiges“. Eine Antwort
  * ohne Nummer zählt nicht, etwa ein Abruf vor `accountingSystemNumber` neben einem späteren mit. Nennen die Antworten das
- * Konto einer Kategorie und das ihres nicht abziehbaren Teils (umnummeriert), bleibt es die Kategorie, im Zweifel nicht abziehbar.
+ * Konto einer Kategorie und das ihres nicht abziehbaren Teils (umnummeriert), bleibt es die Kategorie, der Abzug ist „unklar“.
  */
 export function sevAccountCategory(answers: readonly SevAccountNumbers[]): SevAccountCategory | null {
   const keys = new Set<string>();
   for (const answer of answers) {
     for (const k of [numberKey("SKR03", answer.skr03), numberKey("SKR04", answer.skr04)]) if (k !== null) keys.add(k);
   }
-  for (const [key, entry] of Object.entries(STANDARD_AUFWAND)) {
-    if ("kategorie" in entry && entry.nichtAbziehbar && keys.has(`aufwand:${key}`)) keys.delete(`ausgabe:${entry.kategorie}`);
-  }
+  const split = Object.entries(STANDARD_AUFWAND).flatMap(([key, entry]) =>
+    "kategorie" in entry && entry.nichtAbziehbar && keys.has(`aufwand:${key}`) && keys.has(`ausgabe:${entry.kategorie}`) ? [`ausgabe:${entry.kategorie}`] : [],
+  );
+  for (const key of split) keys.delete(key);
   if (keys.size !== 1) return null;
-  return fromKey([...keys][0]!);
+  const category = fromKey([...keys][0]!);
+  return split.length && category?.art === "ausgabe" ? { ...category, nichtAbziehbar: "unklar" } : category;
 }

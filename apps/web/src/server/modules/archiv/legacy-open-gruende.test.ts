@@ -29,7 +29,7 @@ describe("Gründe gegen die Übernahme", () => {
       rechtsform: "einzelunternehmen",
       effectiveGross: 100,
       accountingTypeUnclear: false,
-      onlyNonDeductible: false,
+      nonDeductible: null,
       gewinnermittlung: "euer",
     }) as never;
 
@@ -47,9 +47,11 @@ describe("Gründe gegen die Übernahme", () => {
 
   it("sperrt ganz nicht abzugsfähige Bewirtung bei EÜR, nicht bei Bilanz", () => {
     const beleg = { ...(voucher(0) as object), type: "purchaseinvoice" } as never;
-    const stand = (gewinnermittlung: string) => ({ ...(input([null]) as object), onlyNonDeductible: true, gewinnermittlung }) as never;
+    const stand = (gewinnermittlung: string, nonDeductible = "ganz") => ({ ...(input([null]) as object), nonDeductible, gewinnermittlung }) as never;
     expect(blockerFor(beleg, stand("euer"))).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+    expect(blockerFor(beleg, stand("euer", "unklar"))).toMatch(/^Bewirtung unklar/);
     expect(blockerFor(beleg, stand("bilanz"))).toBeNull();
+    expect(blockerFor(beleg, stand("bilanz", "unklar"))).toBeNull();
     // Nach dem Stichtag gehört der Beleg ohnehin in die Bücher von Haben; dieser Weg geht vor
     expect(blockerFor({ ...(beleg as object), date: "2026-01-05" } as never, stand("euer"))).toMatch(/^nach dem Stichtag ausgestellt/);
   });

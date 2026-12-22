@@ -209,6 +209,31 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-15")?.blocker).toBe("keine Datei aus sevDesk");
   });
 
+  it.each([
+    [2026, /^keine Datei aus sevDesk$/],
+    [2027, /^Ganz nicht abzugsfähige Bewirtung/],
+  ])("Einzelunternehmen mit Bilanz ab %s: für die Sperre zählt der Tag nach dem Stichtag", async (jahr, grund) => {
+    await setup("1");
+    // Der Bilanzbeginn entsteht sonst nur mit festgeschriebener Eröffnung
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update company set bilanz_ab_jahr = ${jahr}, bilanz_einstieg = 'wechsel'`;
+    });
+    await voucher({ number: "E-16", account: "bewirtungNicht", net: 10_000, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-16")?.blocker).toMatch(grund);
+  });
+
+  it("umnummeriertes Konto: zeigt die Bewirtung als unklar, neben klar abziehbarer bleibt der Beleg übernehmbar", async () => {
+    await setup("1");
+    const frueher = { id: "bewirtungNicht", objectName: "AccountingType", name: "Eigenes Konto", skr03: "4650", skr04: null };
+    await sql`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw) values (${importId}, ${frueher.id}, ${JSON.stringify(frueher)}::jsonb)`;
+    await voucher({ number: "E-17", account: "bewirtungNicht", net: 10_000, open: true });
+    await voucher({ number: "E-18", account: "bewirtung", net: 7_000, second: { account: "bewirtungNicht", net: 3_000 }, open: true });
+    const items = await legacy.openLegacyItems("2025-12-31");
+    expect(items.find((i) => i.number === "E-17")?.blocker).toMatch(/^Bewirtung unklar/);
+    expect(items.find((i) => i.number === "E-18")?.blocker).toBe("keine Datei aus sevDesk");
+  });
+
   it("Trinkgeld: bekommt Namen und Kontoart der Hauptposition, im Abgleich mit dem ganzen Betrag", async () => {
     await setup("2");
     const id = await voucher({ number: "E-8", account: "tanken", net: 5_000, tax: 950, tip: 300 });
