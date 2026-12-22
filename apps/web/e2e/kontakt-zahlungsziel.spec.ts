@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
-import { type Kontakt, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
+import { type Kontakt, kontaktAnlegen, kundeWaehlen, searchCombobox, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { footerAction } from "./pick-option.ts";
 import { gehe } from "./warten.ts";
 
 /*
@@ -16,6 +17,7 @@ test.use({ storageState: SESSION });
 test.describe.configure({ mode: "serial" });
 
 const KUNDE: Kontakt = { name: "ZZZ Zahlungsziel Handel GmbH", street: "Bahnhofstraße 5", zip: "89073", city: "Ulm" };
+const ZU_LANG = /Die Skontofrist von 20 Tagen ist länger als das Zahlungsziel aus den Einstellungen \(14 Tage\)/;
 
 async function archivieren(page: Page) {
   await gehe(page, "/kontakte");
@@ -35,7 +37,7 @@ test("Zahlungsziel am Kontakt vorgeben, der neue Entwurf übernimmt es mit dem S
   await formular.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
   await formular.getByLabel("Stufe 1: Skonto in %").fill("2");
   await formular.getByLabel("Stufe 1: Frist in Tagen").fill("20");
-  const hinweis = formular.getByText(/Die Skontofrist von 20 Tagen ist länger als das Zahlungsziel aus den Einstellungen \(14 Tage\)/);
+  const hinweis = formular.getByText(ZU_LANG);
   await expect(hinweis).toBeVisible();
 
   // Kürzer als die Stufe: nicht speicherbar, die Meldung nennt sie
@@ -56,6 +58,26 @@ test("Zahlungsziel am Kontakt vorgeben, der neue Entwurf übernimmt es mit dem S
   await kundeWaehlen(page, `${KUNDE.name} · ${KUNDE.city}`);
   await expect(rechnungsziel).toHaveValue("30");
   await expect(page.getByLabel("Stufe 1: Frist in Tagen")).toHaveValue("20");
+  // Auch die Dialoge kennen das Ziel aus den Einstellungen und zeigen den Hinweis; abgebrochen ändert sich nichts
+  await page.getByRole("button", { name: `${KUNDE.name} bearbeiten` }).click();
+  const bearbeiten = page.getByRole("dialog", { name: "Kontakt bearbeiten" });
+  await bearbeiten.locator("details.weitere-angaben > summary").click();
+  await bearbeiten.getByLabel("Zahlungsziel in Tagen").fill("");
+  await expect(bearbeiten.getByText(ZU_LANG)).toBeVisible();
+  await bearbeiten.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(bearbeiten).toHaveCount(0);
+  await searchCombobox(page.getByRole("combobox", { name: "Kunde", exact: true }), "ZZZ Skontokunde");
+  await footerAction(page, "„ZZZ Skontokunde“ als neuen Kunden anlegen").click();
+  const anlegen = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+  await anlegen.locator("details.weitere-angaben > summary").click();
+  await anlegen.getByRole("combobox", { name: "Skonto", exact: true }).selectOption("eigen");
+  await anlegen.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
+  await anlegen.getByLabel("Stufe 1: Skonto in %").fill("2");
+  await anlegen.getByLabel("Stufe 1: Frist in Tagen").fill("20");
+  await expect(anlegen.getByText(ZU_LANG)).toBeVisible();
+  await anlegen.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(anlegen).toHaveCount(0);
+
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await expect(rechnungsziel).toHaveValue("14");
 

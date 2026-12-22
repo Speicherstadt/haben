@@ -241,7 +241,7 @@ describe("Zahlungsziel am Kontakt (#2585)", () => {
     expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("14")] })).toBeUndefined();
     expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("20")], initial: { ...initial, paymentTermDays: 30 } })).toBeUndefined();
     expect(hinweis({ firmenZahlungsziel: 14 })).toBeUndefined();
-    // Dialoge an Belegen und Lieferscheinen kennen das Ziel der Firma nicht
+    // Solange das Ziel der Firma nicht geladen ist
     expect(hinweis({ skonto: [stufe("20")] })).toBeUndefined();
   });
 

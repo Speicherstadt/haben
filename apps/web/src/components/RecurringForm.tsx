@@ -209,7 +209,6 @@ export function RecurringForm({
       <NewContactDialog
         rolle="kunde"
         name={newContactName}
-        {...(initial.contactId === "" ? { firmenZahlungsziel: initial.paymentTermDays } : {})}
         onSaved={(saved) => chooseContact(saved.id, saved)}
         onPickExisting={(contactId) => chooseContact(contactId)}
         onClose={() => setNewContactName(null)}

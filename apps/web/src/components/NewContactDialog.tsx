@@ -1,4 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { getKontaktVorgaben } from "../server/functions/company.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { ContactForm, type SavedContact } from "./ContactForm.tsx";
 import type { IbanSuggestion } from "./ContactFormTeile.tsx";
@@ -20,7 +23,6 @@ export function NewContactDialog({
   name,
   prefill = {},
   ibanSuggestion = null,
-  firmenZahlungsziel,
   onSaved,
   onPickExisting,
   onClose,
@@ -32,13 +34,24 @@ export function NewContactDialog({
   prefill?: Partial<ContactInput>;
   /** IBAN vom Beleg zum ausdrücklichen Übernehmen (#329) */
   ibanSuggestion?: IbanSuggestion | null;
-  /** Zahlungsziel aus den Einstellungen, wo gleich eine Rechnung an den neuen Kunden entsteht (#2585) */
-  firmenZahlungsziel?: number;
   onSaved: (saved: SavedContact) => void;
   onPickExisting: (id: string) => void;
   onClose: () => void;
 }) {
   const router = useRouter();
+  const loadVorgaben = useServerFn(getKontaktVorgaben);
+  const [firmenZahlungsziel, setFirmenZahlungsziel] = useState<number>();
+  const kundeOffen = rolle === "kunde" && name !== null;
+
+  // Für den Hinweis auf zu lange Skontostufen (#2585). Der Dialog wartet nicht darauf: Ohne den Wert fehlt nur der Hinweis
+  useEffect(() => {
+    if (!kundeOffen) return;
+    loadVorgaben().then(
+      (vorgaben) => setFirmenZahlungsziel(vorgaben.firmenZahlungsziel),
+      () => {},
+    );
+  }, [kundeOffen, loadVorgaben]);
+
   return (
     <FormDialog open={name !== null} title={TITLE[rolle]} onClose={onClose}>
       <ContactForm
