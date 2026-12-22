@@ -39,14 +39,22 @@ const NR = "[^a-z0-9·]{0,3}(?:(?:nr|nummer|number|no|id)[^a-z0-9·]{1,3})?";
 /** „Rechnung“, „Schlussrechnung Nr.“, „Rechnungsnummer #“, „Invoice No.“, „RE-“ direkt vor einer Nummer, aber nicht „Abrechnung“ */
 const ALS_RECHNUNG = `(?:(?<!ab|be)rechnung(?:snummer|snr|s-nr|en)?|\\b(?:invoice|inv|re|rg|rnr))${NR}`;
 
+const STRICH = "[\\p{Pd}−_]";
+/** Ziffern, die mit Strich vor der Nummer hängen: Für die Rechnung 1001 gehört 2026 in AN-2026-1001 zum Angebot */
+const BLOECKE = `(?:[0-9]{1,10}${STRICH}){0,3}`;
 /**
  * Wörter und Kürzel direkt vor einer Nummer, die etwas anderes als eine Rechnung nennen: „Angebot“, „Auftrags-Nr.“,
  * „Kd.-Nr.“, „AN-“. Andere Wörter zählen nicht dazu; „Dauerauftrag“ nennt die Art der Zahlung, keinen Auftrag.
  */
-const ALS_ANDERES = `(?:angebot|bestell(?:ung)?|lieferschein|vertrag|projekt|kostenvoranschlag|(?<!dauer|zahlungs|berweisungs)auftrag|auftragsbest(?:ä|ae?)tigung|(?<!\\p{L})(?:kunden?|kd|best|an|ab|ls|po|quote|offer|order(?: confirmation)?|delivery note|contract|customer))s?${NR}`;
+const ALS_ANDERES = `(?:${[
+  "angebot|bestell(?:ung)?|lieferschein|vertrag|projekt|kostenvoranschlag",
+  "(?<!dauer|zahlungs|berweisungs)auftrag|auftragsbest(?:(?:ä|ae?)tigung)?",
+  "(?<!\\p{L})(?:an|ang|kva|auftr|ab|ls|best|po|kunden?|kd)",
+  "(?<!\\p{L})(?:quote|quotation|offer|order(?: confirmation)?|delivery note|contract|customer)",
+].join("|")})s?${NR}${BLOECKE}`;
 /** Buchstaben, die mit Binde- oder Unterstrich an der Nummer hängen: „WC-“. Ein Schrägstrich trennt eher zwei Angaben */
-const ANGEHAENGT = "[\\p{L}\\p{M}][\\p{Pd}−_]";
-const RECHNUNG_ANGEHAENGT = `(?:${ALS_RECHNUNG}|(?<!\\p{L})(?:rechn?|r|faktura|nr|no)${NR})`;
+const ANGEHAENGT = `[\\p{L}\\p{M}]${STRICH}${BLOECKE}`;
+const RECHNUNG_ANGEHAENGT = `(?:${ALS_RECHNUNG}|(?<!\\p{L})(?:rechn?|r|faktura|nr|no)${NR})${BLOECKE}`;
 
 /**
  * Ob der Text die Rechnungsnummer nennt, ohne dass sie dort zu etwas anderem gehört: AN-2026-001 ist das Angebot, nicht

@@ -41,7 +41,11 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "KD-2026-001",
     "Café-2026-001",
     "WC\u20112026-001",
+    "WC_2026-001",
+    "WC–2026-001",
     "Rechnung zu AN-2026-001",
+    "Angebot AN-10023-2026-001",
+    "Angebot AN-K-0023-2026-001",
   ])("„%s“ trägt das Kürzel einer anderen Nummer: nur ein Vorschlag", (purpose) => {
     expect(bucht(purpose)).toBe(false);
     expect(vorschlaege(purpose, rechnung("2026-001"))[0]?.item.id).toBe("r1");
@@ -51,28 +55,39 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "Angebot 2026-001",
     "Angebot Nr. 2026-001",
     "Angebotsnummer: 2026-001",
+    "Ang.-Nr. 2026-001",
     "Kostenvoranschlag 2026-001",
+    "KVA 2026-001",
     "Auftrag 2026-001",
     "Auftrags-Nr. 2026-001",
+    "Auftr.-Nr. 2026-001",
     "Auftragsbestätigung 2026-001",
     "Auftragsbestaetigung 2026-001",
+    "Auftragsbest. 2026-001",
+    "AB 2026-001",
     "Rahmenauftrag 2026-001",
     "Bestellung #2026-001",
     "Onlinebestellung 2026-001",
     "Bestell-Nr.: 2026-001",
     "Best.-Nr. 2026-001",
+    "Quote 2026-001",
+    "Quotation No. 2026-001",
+    "Offer 2026-001",
     "Order No. 2026-001",
     "Order confirmation 2026-001",
     "Delivery note number 2026-001",
     "PO 2026-001",
     "Lieferschein 2026-001",
+    "LS 2026-001",
     "Vertragsnummer 2026-001",
+    "Contract No. 2026-001",
     "Webprojekt 2026-001",
     "Kunde 2026-001",
     "Kundennummer 2026-001",
     "Kunden-Nr. 2026-001",
     "Kd.-Nr. 2026-001",
     "KdNr 2026-001",
+    "Customer 2026-001",
     "Rechnung zum Angebot 2026-001",
   ])("„%s“ nennt ausdrücklich etwas anderes als eine Rechnung: nur ein Vorschlag", (purpose) => {
     expect(bucht(purpose)).toBe(false);
@@ -97,6 +112,7 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "Invoice 2026-001",
     "INV-2026-001",
     "Nr-2026-001",
+    "RE-10023-2026-001",
   ])("„%s“ meint eine Rechnung: bucht", (purpose) => {
     expect(bucht(purpose)).toBe(true);
   });
@@ -130,6 +146,10 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     ["1001", "Zahlung 1001", true],
     ["1001", "WC-1001", false],
     ["1001", "Kundennummer 1001", false],
+    // Fortlaufend ohne Jahr: Die Nummer des Angebots endet genauso
+    ["1001", "Angebot AN-2026-1001", false],
+    ["1001", "Angebot 2026-1001", false],
+    ["001", "AN-2026-001", false],
     // Mit eigenem Kürzel ist sie als Rechnungsnummer zu erkennen, gleich wie der Zahler die Zahlung nennt
     ["RE-1001", "Auftrag RE-1001", true],
     ["RE-1001", "Rechnung-RE-1001", true],
