@@ -108,7 +108,7 @@ export async function startFastbillImport(actor: string, options: { wait?: boole
     signal: controller.signal,
     onRateLimitWait: (ms) => {
       progress.waitingUntil = new Date(Date.now() + ms).toISOString();
-      void db.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, id));
+      return progressSaver(db, id, progress)(true);
     },
   });
   const job = runImport(actor, id, client, progress, controller.signal)
