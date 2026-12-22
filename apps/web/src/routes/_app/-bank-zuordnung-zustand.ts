@@ -64,8 +64,9 @@ function useAusfuehren(nextOpenId: string | undefined) {
     action.run(async () => {
       await work();
       if (completes && nextOpenId) await navigate({ search: (prev) => ({ ...prev, umsatz: nextOpenId }), replace: true });
-      // Der Wechsel allein lädt die Liste nicht neu (bank.tsx, loaderDeps); nach der Buchung braucht sie den neuen Stand
-      await router.invalidate();
+      // Der Wechsel allein lädt die Liste nicht neu (bank.tsx, loaderDeps); nach der Buchung braucht sie den neuen Stand.
+      // Mit sync bleibt bis dahin alles gesperrt: Noch steht der alte Rest da, ein zweiter Klick buchte ihn noch einmal
+      await router.invalidate({ sync: true });
     });
   const run = (work: () => Promise<unknown>) => runAndAdvance(work, false);
   return { busy: action.busy, notice: action.notice, run, runAndAdvance };
@@ -302,7 +303,8 @@ function korrekturBuchung(
 /** Gebühr derselben Bewegung, wenn der Umsatz eine Zahlung mit abgezogener Gebühr ist */
 export type Gebuehr = Data["transactions"][number] | null;
 
-export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: string | undefined, gebuehr: Gebuehr) {
+/** `wechselt`: Gewählt ist schon ein anderer Umsatz, bis zu seinen Details ist alles gesperrt */
+export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: string | undefined, gebuehr: Gebuehr, wechselt: boolean) {
   const tx = detail.transaction;
   const aufrufe = useZuordnungsAufrufe();
   const ausfuehren = useAusfuehren(nextOpenId);
@@ -369,6 +371,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     optionen,
     aufrufe,
     ...ausfuehren,
+    busy: ausfuehren.busy || wechselt,
     gesellschaft,
     gemeldeteMonate,
     gbrPartners,

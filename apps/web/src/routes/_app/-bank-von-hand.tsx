@@ -278,20 +278,25 @@ function FundstelleFormular({
  * Herkunft „von Hand“ am gewählten Umsatz: Fundstelle mit Ändern (eine neue Zeile, die frühere bleibt im Verlauf) und, solange nicht
  * storniert, Stornieren
  */
-export function useVonHandAktionen(detail: Detail, fokusNach: (ziel: "pfeil") => void): { punkte: ActionMenuItem[]; bereich: ReactNode; offen: boolean } {
+export function useVonHandAktionen(
+  detail: Detail,
+  fokusNach: (ziel: "pfeil") => void,
+  wechselt: boolean,
+): { punkte: ActionMenuItem[]; bereich: ReactNode; offen: boolean } {
   const router = useRouter();
   const stornieren = useServerFn(umsatzStornierenFn);
   const fundstelleSetzen = useServerFn(fundstelleSetzenFn);
   const [fragen, setFragen] = useState(false);
   const [aendern, setAendern] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [laeuft, setLaeuft] = useState(false);
+  const busy = laeuft || wechselt;
   const angaben = detail.vonHand;
   if (!angaben) return { punkte: [], bereich: null, offen: false };
   const tx = detail.transaction;
 
   async function ausfuehren(aktion: () => Promise<unknown>) {
-    setBusy(true);
+    setLaeuft(true);
     setFehler(null);
     try {
       await aktion();
@@ -301,7 +306,7 @@ export function useVonHandAktionen(detail: Detail, fokusNach: (ziel: "pfeil") =>
     } catch (error) {
       setFehler(errorMessage(error));
     } finally {
-      setBusy(false);
+      setLaeuft(false);
     }
   }
 
