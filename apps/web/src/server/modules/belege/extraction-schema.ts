@@ -10,7 +10,7 @@ import { abrechnungLesen, abrechnungsRichtung, abrechnungSchema, mitMinusGedruck
 import { betraegeLesen, mitVorzeichen, vorzeichenJeSatz } from "./extraction-betraege.ts";
 import { belegzeilen } from "./extraction-positionen.ts";
 import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
-import { belegbetrag, eigenerSatzHinweis } from "./steuersatz-lesen.ts";
+import { belegbetrag, eigenerSatzHinweis, satzFehltHinweis } from "./steuersatz-lesen.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -241,6 +241,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const reverseCharge = steuerbehandlungVorschlag(extraction.reverseCharge, [...gelesen.amounts, ...gelesen.ohneSatz], supplierUstId);
   // Bei § 13b und Erwerb weist der Beleg keine Steuer aus: Seine Beträge sind netto, auch wenn das Modell 19 % daneben liest
   const netto = reverseCharge !== null;
+  warnings.push(...gelesen.ohneSatz.map((zeile) => satzFehltHinweis(zeile, betrag, netto)));
   // Abrechnung über einen Zeitraum (#3005): Der Beleg trägt nur die Differenz aus Aufwand und Zahlungen; das Vorzeichen
   // folgt dem Rechenweg, ein Guthaben bucht negativ. `null` heißt: es bleibt bei der gelesenen Zeile
   const abrechnung = abrechnungLesen(extraction.abrechnung, { amounts: gelesen.amounts, netto, satzFehlt: gelesen.ohneSatz.length > 0 }, betrag, warnings);

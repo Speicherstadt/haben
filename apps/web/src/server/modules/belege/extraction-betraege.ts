@@ -1,7 +1,7 @@
 import type { BasisPoints, Cents } from "@haben/core";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import type { ExtractedFields, Extraction } from "./extraction-schema.ts";
-import { satzAusText, satzFehltHinweis, satzText } from "./steuersatz-lesen.ts";
+import { satzAusText, satzText, type ZeileOhneSatz } from "./steuersatz-lesen.ts";
 
 /*
  * Die Betragszeilen der KI-Antwort je Steuersatz: Satz, Beträge, Rundung und Vorzeichen (aus extraction-schema.ts).
@@ -17,25 +17,24 @@ export const mitVorzeichen = (cents: Cents, sign: number): Cents => (cents === 0
  * Liest die Betragszeilen der Antwort: Beträge, Rundung und das Vorzeichen jeder Zeile (#2485). Fehlt `vorzeichen`
  * (ältere Antworten), gilt das Vorzeichen des Belegkopfs; `ohneVorzeichen` zählt die gelesenen Zeilen ohne Feld, damit
  * `toFields` den Rückfall melden kann. Eine Zeile ohne lesbaren oder unterstützten Steuersatz wird ein Hinweis statt eines
- * Betrags (#2805); ihre Steuer steht in `ohneSatz`, null, wenn auch die nicht lesbar ist.
+ * Betrags (#2805); sie steht in `ohneSatz`, denn was der Hinweis rät, hängt an der Steuerbehandlung (`satzFehltHinweis`).
  */
 export function betraegeLesen(
   extraction: Extraction,
   betrag: (cents: Cents) => string,
   warnings: string[],
-): { amounts: ExtractedFields["amounts"]; ohneVorzeichen: number; ohneSatz: { tax: Cents | null }[] } {
+): { amounts: ExtractedFields["amounts"]; ohneVorzeichen: number; ohneSatz: ZeileOhneSatz[] } {
   // Vorzeichen für den Belegkopf (Zahlungsrichtung, Gesamtbetrag); die Beträge tragen ihr eigenes (#2485)
   const belegSign = extraction.istGutschrift ? -1 : 1;
   // let: gezählt neben den Zeilen, die flatMap zurückgibt
   let ohneVorzeichen = 0;
-  const ohneSatz: { tax: Cents | null }[] = [];
+  const ohneSatz: ZeileOhneSatz[] = [];
   const amounts = extraction.betraege.flatMap((row) => {
     const net = decimalToCentsGerundet(row.netto);
     const tax = decimalToCentsGerundet(row.steuer);
     const taxRate = satzAusText(row.steuersatz);
     if (taxRate === null) {
-      ohneSatz.push({ tax: tax?.cents ?? null });
-      warnings.push(satzFehltHinweis(row.steuersatz, net && tax ? { net: net.cents, tax: tax.cents } : null, betrag));
+      ohneSatz.push({ steuersatz: row.steuersatz, net: net?.cents ?? null, tax: tax?.cents ?? null });
       return [];
     }
     const satz = satzText(taxRate);
