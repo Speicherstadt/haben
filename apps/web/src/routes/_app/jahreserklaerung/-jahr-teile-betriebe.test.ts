@@ -95,6 +95,16 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     expect(html.match(/Offen · /g)).toHaveLength(1);
   });
 
+  // Review Runde 3, Befund 3: Im laufenden Jahr trägt jeder Betrieb den Fehler „erst nach Ablauf des Jahres“ (laufend). Die Karte zählt ihn nicht
+  // (cardIssues, sperrgrund), die Kachel schon: jede Kachel stünde rot auf „Offen · 1 Fehler“, die Karte darunter ohne Warnung.
+  it("Review Runde 3: zählt in der Kachel nur die Fehler, die auch die Karte zählt, nicht den des laufenden Jahres", () => {
+    const laufend = { tone: "fehler", text: "Die Erklärung lässt sich erst nach Ablauf des Jahres übermitteln.", laufend: true };
+    const html = renderToStaticMarkup(
+      createElement(EuerSection, { data: data([{ ...betrieb("a", "Beratung", null), issues: [laufend] }]), gewaehlt: undefined, onWahl: () => {} }),
+    );
+    expect(html).not.toMatch(/Offen · \d+ Fehler/);
+  });
+
   it("zeigt den Betrieb aus der Adresse, nicht den ersten offenen; ein unbekannter fällt auf den Anfang zurück", () => {
     const betriebe = [betrieb("a", "Beratung", { createdAt: "2026-03-01T10:00:00Z" }), betrieb("b", "Photovoltaik", null)];
     const mit = (gewaehlt: string) => renderToStaticMarkup(createElement(EuerSection, { data: data(betriebe), gewaehlt, onWahl: () => {} }));
