@@ -84,6 +84,10 @@ export function positionenAusDetail(
 ): PositionState[] {
   const werte = nettoUndSteuer(positionen, saetze, fremd);
   const inBelegwaehrung = positionen.map((p, i) => ({ ...p, net: werte[i]!.net, tax: werte[i]!.tax }));
+  const summeImSatz = (rate: BasisPoints) => {
+    const imSatz = inBelegwaehrung.filter((p) => p.taxRate === rate);
+    return { net: imSatz.reduce((s, p) => s + p.net, 0), tax: imSatz.reduce((s, p) => s + p.tax, 0) };
+  };
   return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil }) => {
     const position: PositionState = {
       key: nextPositionKey(),
@@ -96,9 +100,10 @@ export function positionenAusDetail(
       betrag: formatDecimal(basis === "brutto" ? p.net + p.tax : p.net),
       net: p.net,
       parentKey: null,
-      // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er sich nicht ändert
+      // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er und sein Satz sich nicht ändern
       // (docs/adr/privatanteil-rundung.md), wenn mehrere Positionen eines Satzes eine Entnahme teilen
       tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
+      imSatz: summeImSatz(p.taxRate),
       prozent: "",
       fest: null,
       privatBetrag: null,

@@ -34,6 +34,7 @@ import { anteilFehler, positionVon, privatBetragFehler } from "./-beleg-privatan
 import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
 import { RUNDUNG_MINDESTNUTZUNG, vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
+import { mitGeltenderSteuer } from "./-beleg-entnahme-steuer.ts";
 
 // Aus dem Eingabestand des Belegformulars gerechnet: gelesene Beträge, Summen, Fehler je Feld und was gespeichert wird
 
@@ -324,7 +325,10 @@ export function kursFuerSpeichern(f: Pick<DocumentFields, "exchangeRate" | "exch
 export function documentInput(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures) {
   const { exchangeRate, assetMethod } = f;
   const { parsed, foreign, gross, belegBetrag, abrechnung, category } = figures;
-  const positions = positionenFuerSpeichern(rowState.positionen, f.reverseCharge ? "netto" : rowState.basis);
+  const basis = f.reverseCharge ? "netto" : rowState.basis;
+  // Bei einer Abrechnung gehört die Steuer je Satz zur Differenz (#3005): Jede Position trägt die ihre (positionenDerAbrechnung)
+  const positionen = abrechnung ? rowState.positionen : mitGeltenderSteuer(rowState.positionen, parsed, basis);
+  const positions = positionenFuerSpeichern(positionen, basis);
   const gesamt = gesamtLautBeleg(rowState.gesamt);
   return {
     supplierName: f.supplierName,
