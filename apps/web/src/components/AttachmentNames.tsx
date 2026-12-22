@@ -14,7 +14,7 @@ export function AttachmentNames({ names }: { names: string[] }) {
       ) : (
         <>
           <span id={id}>Anhänge:</span>
-          <ul className="stack" style={{ gap: 4, listStyle: "none", margin: "4px 0 0", padding: 0 }} aria-labelledby={id}>
+          <ul className="stack" style={{ gap: 8, listStyle: "none", margin: "4px 0 0", padding: 0 }} aria-labelledby={id}>
             {names.map((name, i) => (
               // Zwei Anhänge können gleich heißen
               <li key={`${i}:${name}`}>{name}</li>
