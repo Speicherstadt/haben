@@ -15,19 +15,35 @@ const invoice = (id: string, lines: unknown = { data: [line("il_1")], has_more: 
   lines,
 });
 
-/** Client mit nachgebautem Stripe und einer Uhr, die nur beim Warten weiterläuft; hält Adresse, Header und Zeit jedes Abrufs fest */
+/** Client mit nachgebautem Stripe und einer Uhr, die nur beim Warten weiterläuft; hält Adresse, Optionen und Zeit jedes Abrufs fest */
 function fakeStripe(answer: (url: URL, call: number) => Response) {
   const clock = { now: 1_000_000 };
-  const calls: { url: URL; headers: Headers; at: number }[] = [];
+  const calls: { url: URL; headers: Headers; redirect?: string; at: number }[] = [];
   const fetchMock = (async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
-    calls.push({ url, headers: new Headers(init?.headers), at: clock.now });
+    calls.push({ url, headers: new Headers(init?.headers), redirect: init?.redirect, at: clock.now });
     return answer(url, calls.length);
   }) as typeof fetch;
   const sleep = async (ms: number) => {
     clock.now += ms;
   };
-  return { calls, client: stripeDocumentsClient({ apiKey: "rk_live_beispiel", fetch: fetchMock, now: () => clock.now, sleep }) };
+  return { calls, clock, client: stripeDocumentsClient({ apiKey: "rk_live_beispiel", fetch: fetchMock, now: () => clock.now, sleep }) };
+}
+
+/** Inhalt ohne Ende in Stücken zu 1 MB; hält fest, wie viel davon abgeholt wurde und ob das Lesen abbrach */
+function endlessBody() {
+  const megabyte = new Uint8Array(1024 * 1024);
+  const state = { sent: 0, cancelled: false };
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      state.sent++;
+      controller.enqueue(megabyte);
+    },
+    cancel() {
+      state.cancelled = true;
+    },
+  });
+  return { state, body };
 }
 
 describe("stripeDocumentsClient", () => {
@@ -64,6 +80,20 @@ describe("stripeDocumentsClient", () => {
     expect(calls.map((c) => c.url.pathname)).toEqual(["/v1/invoices", "/v1/invoices/in_a/lines"]);
   });
 
+  it("holt die Gutschriften des Zeitraums", async () => {
+    const { client, calls } = fakeStripe(() => list([]));
+    expect(await client.creditNotes({ gte: 100, lt: 200 })).toEqual([]);
+    expect(calls.map(({ url }) => `${url.pathname}${url.search}`)).toEqual(["/v1/credit_notes?created%5Bgte%5D=100&created%5Blt%5D=200&limit=100"]);
+  });
+
+  it("versucht es nach einem Netzwerkfehler noch dreimal, nach 1, 2 und 4 Sekunden", async () => {
+    const { client, calls } = fakeStripe(() => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(client.creditNotes({ gte: 1, lt: 2 })).rejects.toMatchObject({ status: 0 });
+    expect(calls.map(({ at }) => at - calls[0]!.at)).toEqual([0, 1000, 3000, 7000]);
+  });
+
   it("liefert die Steuersätze nach ihrer ID, auch deaktivierte", async () => {
     const { client, calls } = fakeStripe(() => list([{ id: "txr_19", percentage: 19, active: false }]));
     expect((await client.taxRates()).get("txr_19")).toMatchObject({ percentage: 19 });
@@ -71,11 +101,18 @@ describe("stripeDocumentsClient", () => {
   });
 
   it("beginnt höchstens 20 Abrufe je Sekunde, auch wenn viele zugleich warten, und wiederholt nach 429 zur genannten Zeit", async () => {
-    const { client, calls } = fakeStripe((_, call) => (call === 1 ? json({ error: { message: "Too many requests" } }, 429, { "retry-after": "2" }) : list([])));
+    const { client, calls, clock } = fakeStripe((_, call) =>
+      call === 1 ? json({ error: { message: "Too many requests" } }, 429, { "retry-after": "2" }) : list([]),
+    );
     await Promise.all([client.taxRates(), client.taxRates(), client.taxRates()]);
     expect(calls).toHaveLength(4);
     expect(calls.slice(1).every((call, i) => call.at - calls[i]!.at >= 50)).toBe(true);
     expect(calls.at(-1)!.at - calls[0]!.at).toBeGreaterThanOrEqual(2000);
+    // Stellt der Server seine Uhr eine Stunde zurück, wartet Haben nicht so lange
+    clock.now -= 3_600_000;
+    const before = clock.now;
+    await client.taxRates();
+    expect(calls.at(-1)!.at - before).toBeLessThanOrEqual(50);
   });
 
   it("nennt bei fehlenden Rechten den Schlüssel nicht, auch nicht aus maskierten Zeichen im JSON", async () => {
@@ -95,7 +132,13 @@ describe("stripeDocumentsClient", () => {
     const { client, calls } = fakeStripe(() => new Response(pdf));
     expect(await client.pdf("https://pay.stripe.com/invoice/acct_x/live_y/pdf?s=ap")).toEqual(pdf);
     expect(calls[0]!.headers.get("authorization")).toBeNull();
-    for (const url of ["https://beispiel.example/pdf", "http://pay.stripe.com/pdf", "https://stripe.com.beispiel.example/pdf", "keine Adresse"]) {
+    for (const url of [
+      "https://beispiel.example/pdf",
+      "http://pay.stripe.com/pdf",
+      "https://stripe.com.beispiel.example/pdf",
+      "https://beispielstripe.com/pdf",
+      "keine Adresse",
+    ]) {
       await expect(client.pdf(url)).rejects.toThrow("gehört nicht zu Stripe");
     }
     expect(calls).toHaveLength(1);
@@ -122,23 +165,35 @@ describe("stripeDocumentsClient", () => {
     }
   });
 
+  it("folgt beim PDF Weiterleitungen nur zu Stripe und seinem Dateispeicher", async () => {
+    const pdf = new TextEncoder().encode("%PDF-1.7 erfunden");
+    const { client, calls } = fakeStripe((url) =>
+      url.hostname === "pay.stripe.com" ? new Response(null, { status: 302, headers: { location: url.searchParams.get("to") ?? "" } }) : new Response(pdf),
+    );
+    const redirected = (to: string) => client.pdf(`https://pay.stripe.com/pdf?to=${encodeURIComponent(to)}`);
+    // Rechnungen liegen bei S3, Gutschriften unter files.stripe.com
+    for (const to of ["https://stripe-upload-api.s3.us-west-1.amazonaws.com/x?X-Amz-Signature=y", "https://files.stripe.com/links/x"]) {
+      expect(await redirected(to)).toEqual(pdf);
+      expect(calls.at(-1)!.url.href).toBe(to);
+    }
+    // fetch darf nicht selbst folgen, und der Schlüssel geht an keine der Adressen
+    expect(calls.map((call) => [call.redirect, call.headers.get("authorization")])).toEqual(Array.from({ length: 4 }, () => ["manual", null]));
+    const foreign = [
+      "http://127.0.0.1/admin",
+      "http://files.stripe.com/x",
+      "https://169.254.169.254/latest/meta-data",
+      "https://beispiel.s3.us-west-1.amazonaws.com/x",
+      "https://stripe-upload-api.s3.us-west-1.amazonaws.com.beispiel.example/x",
+    ];
+    for (const to of foreign) await expect(redirected(to)).rejects.toThrow("gehört nicht zu Stripe");
+    // Ohne Ziel im Kreis
+    await expect(redirected("")).rejects.toThrow("zu viele Weiterleitungen");
+    expect(calls.slice(4).every((call) => call.url.hostname === "pay.stripe.com")).toBe(true);
+  });
+
   it("nimmt nur ein PDF an, höchstens 20 MB groß; ein größeres bricht es ab, angekündigt oder beim Lesen", async () => {
-    const megabyte = new Uint8Array(1024 * 1024);
-    const endless = () => {
-      const state = { sent: 0, cancelled: false };
-      const body = new ReadableStream<Uint8Array>({
-        pull(controller) {
-          state.sent++;
-          controller.enqueue(megabyte);
-        },
-        cancel() {
-          state.cancelled = true;
-        },
-      });
-      return { state, body };
-    };
-    const announced = endless();
-    const unannounced = endless();
+    const announced = endlessBody();
+    const unannounced = endlessBody();
     const { client } = fakeStripe((_, call) => {
       if (call === 1) return new Response("<html>Login</html>");
       return call === 2 ? new Response(announced.body, { headers: { "content-length": String(21 * 1024 * 1024) } }) : new Response(unannounced.body);
@@ -149,5 +204,16 @@ describe("stripeDocumentsClient", () => {
     expect([announced.state.cancelled, unannounced.state.cancelled]).toEqual([true, true]);
     expect(announced.state.sent).toBeLessThan(3);
     expect(unannounced.state.sent).toBeLessThan(25);
+  });
+
+  it("liest von einer Fehlerantwort nur den Anfang", async () => {
+    const answers = [endlessBody(), endlessBody()];
+    const { client } = fakeStripe((_, call) => new Response(answers[call - 1]!.body, { status: 400 }));
+    await expect(client.pdf("https://pay.stripe.com/a/pdf")).rejects.toThrow("HTTP 400");
+    await expect(client.creditNotes({ gte: 1, lt: 2 })).rejects.toThrow("HTTP 400");
+    for (const { state } of answers) {
+      expect(state.cancelled).toBe(true);
+      expect(state.sent).toBeLessThan(3);
+    }
   });
 });

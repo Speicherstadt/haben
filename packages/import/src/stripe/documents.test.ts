@@ -12,6 +12,7 @@ const taxRates = new Map(
     { id: "txr_16", percentage: 16 },
     { id: "txr_19001", percentage: 19.001 },
     { id: "txr_de_text", percentage: 19, jurisdiction: "Deutschland" },
+    { id: "txr_de_berlin", percentage: 19, country: "DE", jurisdiction: "Berlin", tax_type: "vat" },
     { id: "txr_cy", percentage: 19, country: "CY", tax_type: "vat" },
     { id: "txr_cy_text", percentage: 19, jurisdiction: "CY" },
     { id: "txr_ohne_land", percentage: 19, tax_type: "vat" },
@@ -21,7 +22,7 @@ const taxRates = new Map(
 );
 
 const tax = (id: string, net: number, amount: number) => ({ amount, taxable_amount: net, type: "tax_rate_details", tax_rate_details: { tax_rate: id } });
-const line = (start: string, end: string, amount = 500, parent: Record<string, unknown> = { type: "subscription_item_details" }) =>
+const line = (start: string, end: string, amount = 500, parent: Record<string, unknown> = { subscription_item_details: {} }) =>
   stripeInvoiceLineSchema.parse({ id: `il_${start}`, amount, period: { start: unix(start), end: unix(end) }, parent });
 
 /** 5,00 € zu 19 %, ausgestellt am 30.09.2026 an einen Kunden in Berlin */
@@ -38,7 +39,7 @@ const invoice = (overrides: Record<string, unknown> = {}) =>
     customer: "cus_beispiel1",
     customer_name: "Muster GmbH",
     customer_email: "rechnung@muster.example",
-    customer_address: { line1: "Musterweg 1", line2: "", postal_code: "10115", city: "Berlin", country: "DE" },
+    customer_address: { line1: "Musterweg 1", line2: "Hinterhaus", postal_code: "10115", city: "Berlin", country: "DE" },
     customer_tax_ids: [],
     lines: { data: [line("2026-09-30T12:00:00Z", "2026-10-30T12:00:00Z")], has_more: false },
     invoice_pdf: "https://pay.stripe.com/invoice/acct_x/live_y/pdf?s=ap",
@@ -69,8 +70,14 @@ describe("stripeTaxLines", () => {
       { rate: 700, net: 700, tax: 49 },
     ]);
     expect(stripeTaxLines(totals(2000, 2000), taxRates)).toEqual([{ rate: 0, net: 2000, tax: 0 }]);
-    // Ein eigener Satz zu 0 % für Reverse Charge weist keine Steuer aus
-    expect(stripeTaxLines(totals(2000, 2000, tax("txr_0_at", 2000, 0)), taxRates)).toEqual([{ rate: 0, net: 2000, tax: 0 }]);
+    // Kein Ausweis: ein eigener Satz zu 0 % für Reverse Charge, ein Kunde mit `tax_exempt` trotz Satz an der Rechnung
+    for (const id of ["txr_0_at", "txr_19"]) {
+      expect(stripeTaxLines(totals(2000, 2000, tax(id, 2000, 0)), taxRates)).toEqual([{ rate: 0, net: 2000, tax: 0 }]);
+    }
+    // `total_excluding_tax` kann fehlen, dann ist das Netto der Betrag ohne die Steuer; das Land zählt vor der Bezeichnung
+    expect(stripeTaxLines({ total: 595, total_excluding_tax: null, total_taxes: [tax("txr_de_berlin", 500, 95)] }, taxRates)).toEqual([
+      { rate: 1900, net: 500, tax: 95 },
+    ]);
   });
 
   it("rechnet Netto nicht unter 0 %, wenn Stripe zur Steuer keinen steuerpflichtigen Betrag nennt", () => {
@@ -81,6 +88,8 @@ describe("stripeTaxLines", () => {
   it("lehnt einen Ausweis ab, der nicht zum Betrag passt", () => {
     expect(stripeTaxLines(totals(600, 500, tax("txr_19", 500, 95)), taxRates)).toMatch(/passt nicht zum Betrag/);
     expect(stripeTaxLines(totals(595, 500, tax("txr_19", 600, 95)), taxRates)).toMatch(/passt nicht zum Betrag/);
+    // 100,00 € zu 19 % gegen eine Minderung von 50,00 € zu 7 %
+    expect(stripeTaxLines(totals(6550, 5000, tax("txr_19", 10_000, 1900), tax("txr_7", -5000, -350)), taxRates)).toMatch(/negativem Betrag bei 7 %/);
   });
 
   it.each([
@@ -105,17 +114,28 @@ describe("servicePeriod", () => {
     expect(servicePeriod([line("2026-09-10T08:00:00Z", "2026-09-10T15:00:00Z")])).toEqual({ from: "2026-09-10", to: "2026-09-10" });
   });
 
-  it("Einzelposten: Das Ende zählt mit, außer bei anteiliger Abrechnung eines Abos", () => {
-    const item = (proration: boolean) => ({ type: "invoice_item_details", invoice_item_details: { proration } });
-    const period = ["2026-09-01T06:00:00Z", "2026-10-01T16:00:00Z", 500] as const;
-    expect(servicePeriod([line(...period, item(false))])).toEqual({ from: "2026-09-01", to: "2026-10-01" });
-    expect(servicePeriod([line(...period, item(true))])).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+  it("Einzelposten: Das Ende zählt mit, außer es ist auch dort der Beginn des nächsten Zeitraums", () => {
+    const item = (details: Record<string, unknown> = {}) => ({ invoice_item_details: { proration: false, subscription: null, ...details } });
+    const period = ["2026-09-15T10:00:00Z", "2026-10-01T16:00:00Z", 500] as const;
+    expect(servicePeriod([line(...period, item())])).toEqual({ from: "2026-09-15", to: "2026-10-01" });
+    // Anteilige Abrechnung und Einrichtung eines Abos (`add_invoice_items` übernehmen seinen Zeitraum), dazu ein Posten über ganze Tage
+    expect(servicePeriod([line(...period, item({ proration: true }))])).toEqual({ from: "2026-09-15", to: "2026-09-30" });
+    expect(servicePeriod([line(...period, item({ subscription: "sub_beispiel1" }))])).toEqual({ from: "2026-09-15", to: "2026-09-30" });
+    expect(servicePeriod([line("2026-09-01T10:00:00Z", "2026-10-01T10:00:00Z", 500, item())])).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+    // Oktober von Mitternacht bis Mitternacht in deutscher Zeit, mit dem Ende der Sommerzeit darin
+    expect(servicePeriod([line("2026-09-30T22:00:00Z", "2026-10-31T23:00:00Z", 500, item())])).toEqual({ from: "2026-10-01", to: "2026-10-31" });
   });
 
-  it("reicht über alle Positionen mit Betrag", () => {
-    const lines = [line("2026-08-01T10:00:00Z", "2026-09-01T10:00:00Z"), line("2026-09-01T10:00:00Z", "2026-09-20T10:00:00Z")];
+  it("reicht über alle Positionen, die etwas kosten; Stripe nennt die jüngste zuerst", () => {
+    const lines = [line("2026-09-01T10:00:00Z", "2026-09-20T10:00:00Z"), line("2026-08-01T10:00:00Z", "2026-09-01T10:00:00Z")];
     expect(servicePeriod(lines)).toEqual({ from: "2026-08-01", to: "2026-09-19" });
-    expect(servicePeriod([...lines, line("2026-09-30T10:00:00Z", "2026-10-30T10:00:00Z", 0)])).toEqual({ from: "2026-08-01", to: "2026-09-19" });
+    // Kostenlos, gutgeschriebene Restzeit des alten Tarifs, Nachlass ohne Zeitraum
+    const others = [
+      line("2026-09-30T10:00:00Z", "2026-10-30T10:00:00Z", 0),
+      line("2026-09-15T10:00:00Z", "2027-01-15T10:00:00Z", -2000),
+      line("2026-07-20T12:00:00Z", "2026-07-20T12:00:00Z", -500),
+    ];
+    expect(servicePeriod([...others, ...lines])).toEqual({ from: "2026-08-01", to: "2026-09-19" });
   });
 
   it("null, wenn eine Position keinen Zeitraum nennt, sondern nur, wann sie angelegt wurde", () => {
@@ -145,7 +165,7 @@ describe("classifyStripeInvoice", () => {
           customerId: "cus_beispiel1",
           name: "Muster GmbH",
           email: "rechnung@muster.example",
-          strasse: "Musterweg 1",
+          strasse: "Musterweg 1, Hinterhaus",
           plz: "10115",
           ort: "Berlin",
           land: "DE",
@@ -191,12 +211,26 @@ describe("classifyStripeInvoice", () => {
     );
   });
 
-  it("liest Deutschland auch als Freitext; anderer Freitext gilt nicht als Ausland", () => {
+  it("liest das Land auch als Text; unbekannter Text gilt nicht als Ausland", () => {
     expect(classify(invoice({ customer_address: { line1: "Musterweg 1", postal_code: "10115", city: "Berlin", country: "Germany" } }))).toMatchObject({
-      document: { taxTreatment: "regulaer", buyer: { land: "DE" } },
+      document: { taxTreatment: "regulaer", buyer: { land: "DE", strasse: "Musterweg 1" } },
     });
     expect(classify(untaxed("Germany"))).toMatchObject(unclear(/Kunde in Deutschland/));
-    expect(classify(untaxed("Austria"))).toMatchObject(unclear(/kein Ländercode/));
+    expect(classify(untaxed("Austria", [{ type: "eu_vat", value: "ATU12345678" }]))).toMatchObject({
+      document: { taxTreatment: "reverse_charge", buyer: { land: "AT" } },
+    });
+    expect(classify(untaxed("Utopia"))).toMatchObject(unclear(/kein Ländercode/));
+  });
+
+  it("nimmt ohne Namen die E-Mail-Adresse", () => {
+    expect(classify(invoice({ customer_name: " " }))).toMatchObject({ document: { buyer: { name: "rechnung@muster.example" } } });
+  });
+
+  it("rät bei Versand nicht, ob ohne Steuer geliefert wurde; mit deutscher Steuer ist es gleich", () => {
+    const shipping = { shipping_cost: { amount_total: 590 } };
+    expect(classify({ ...untaxed("AT", [{ type: "eu_vat", value: "ATU12345678" }]), ...shipping })).toMatchObject(unclear(/Versand/));
+    expect(classify({ ...untaxed("CH"), shipping_details: { address: { country: "CH" } } })).toMatchObject(unclear(/Versand/));
+    expect(classify(invoice(shipping))).toMatchObject({ document: { taxTreatment: "regulaer" } });
   });
 
   it("lässt Entwürfe weg; über 0 € gibt es nichts zu übernehmen, außer es steht Steuer darauf", () => {
@@ -230,6 +264,9 @@ describe("classifyStripeInvoice", () => {
     ["Connect, on_behalf_of", invoice({ on_behalf_of: "acct_beispiel2" }), /Connect/],
     ["negativer Betrag", invoice({ total: -595 }), /negativem Betrag/],
     ["ohne PDF", invoice({ invoice_pdf: null }), /kein PDF/],
+    // Stripe nennt 595 JPY als 595, Haben läse 5,95 JPY; Dinar aus Kuwait haben drei Nachkommastellen
+    ["Währung ohne Nachkommastellen", invoice({ currency: "jpy" }), /Betrag in JPY/],
+    ["Währung mit drei Nachkommastellen", invoice({ currency: "kwd" }), /Betrag in KWD/],
   ])("rät nicht: %s", (_, value, reason) => {
     expect(classify(value)).toMatchObject(unclear(reason));
   });
@@ -274,9 +311,14 @@ describe("classifyStripeCreditNote", () => {
     });
   });
 
+  it("trägt ohne `effective_at` den Tag, an dem sie angelegt wurde, in deutscher Zeit", () => {
+    expect(classifyStripeCreditNote(note({ created: unix("2026-09-30T22:30:00Z") }), taxRates)).toMatchObject({ document: { issueDate: "2026-10-01" } });
+  });
+
   it("rät nicht bei fremder Steuer oder ohne PDF; über 0 € gibt es nichts zu übernehmen", () => {
     expect(classifyStripeCreditNote(note({ total_taxes: [tax("txr_cy", 500, 95)] }), taxRates)).toMatchObject(unclear(/für „CY“/));
     expect(classifyStripeCreditNote(note({ pdf: null }), taxRates)).toMatchObject(unclear(/kein PDF/));
+    expect(classifyStripeCreditNote(note({ currency: "jpy" }), taxRates)).toMatchObject(unclear(/Betrag in JPY/));
     expect(classifyStripeCreditNote(note({ total: 0, total_excluding_tax: 0, total_taxes: [] }), taxRates)).toMatchObject({ kind: "zero" });
   });
 });

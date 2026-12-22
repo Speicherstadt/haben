@@ -31,7 +31,7 @@ export interface StripeDocumentsClient {
   invoices(created: StripeCreated): Promise<StripeInvoice[]>;
   /** Alle Gutschriften, die im Zeitraum angelegt wurden */
   creditNotes(created: StripeCreated): Promise<StripeCreditNote[]>;
-  /** Alle Steuersätze des Kontos nach ihrer ID, auch deaktivierte */
+  /** Steuersätze des Kontos nach ihrer ID, auch deaktivierte */
   taxRates(): Promise<ReadonlyMap<string, StripeTaxRate>>;
   /** Das PDF unter der Adresse am Beleg (`invoice_pdf`, `pdf`). Stripe erzeugt es bei jedem Abruf neu, die Bytes unterscheiden sich */
   pdf(url: string): Promise<Uint8Array>;

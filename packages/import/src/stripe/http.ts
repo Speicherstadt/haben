@@ -47,6 +47,12 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 10_000;
 /** Wiederholungen bei 429/502/503/504 und Netzwerkfehlern */
 const MAX_RETRIES = 3;
+/** Mehr liest Haben von einer Fehlerantwort nicht; Stripe nennt den Grund in wenigen hundert Zeichen */
+const MAX_ERROR_BYTES = 64 * 1024;
+/** Weiterleitungen bis zur Datei; von pay.stripe.com aus ist es eine */
+const MAX_REDIRECTS = 3;
+/** Dateispeicher von Stripe bei AWS S3, etwa stripe-upload-api.s3.us-west-1.amazonaws.com */
+const STRIPE_S3_HOST = /^stripe-[a-z0-9-]+\.s3\.[a-z0-9-]+\.amazonaws\.com$/;
 
 /** Meldung aus der Fehlerantwort {error: {message, type, code}}; null, wenn sie keine nennt */
 function stripeMessage(body: string): string | null {
@@ -65,11 +71,15 @@ function errorText(status: number, body: string, apiKey: string): string {
   return detail ? `${prefix}: ${detail}` : prefix;
 }
 
-/** Nur https bei Stripe selbst; Rechnungen und Gutschriften liegen unter pay.stripe.com */
+/** Nur https, bei Stripe selbst oder in seinem Dateispeicher: pay.stripe.com leitet zum PDF dorthin oder zu files.stripe.com weiter */
 function isStripeUrl(url: string): boolean {
   const parsed = URL.parse(url);
-  return parsed?.protocol === "https:" && (parsed.hostname === "stripe.com" || parsed.hostname.endsWith(".stripe.com"));
+  if (parsed?.protocol !== "https:") return false;
+  return parsed.hostname === "stripe.com" || parsed.hostname.endsWith(".stripe.com") || STRIPE_S3_HOST.test(parsed.hostname);
 }
+
+/** Nur der Grund, nie die Antwort oder die Ursache: Beide können die Adresse der Datei enthalten, und die trägt ihr eigenes Geheimnis */
+const fileError = (reason: string, status = 0) => new StripeApiError(`Stripe liefert die Datei nicht (${reason}).`, status, "Datei");
 
 /** Inhalt der Antwort; null, wenn er größer ist als `maxBytes`, nach der Ankündigung oder sobald es sich beim Lesen zeigt */
 async function readUpTo(response: Response, maxBytes: number): Promise<Uint8Array | null> {
@@ -105,7 +115,8 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
   /** Reiht die Abrufe hintereinander, mit mindestens `minIntervalMs` zwischen zwei Starts */
   function throttle(): Promise<void> {
     const turn = gate.turn.then(async () => {
-      const wait = gate.lastStart + minIntervalMs - now();
+      // Höchstens den Abstand, auch wenn die Uhr des Servers zurückspringt
+      const wait = Math.min(gate.lastStart + minIntervalMs - now(), minIntervalMs);
       if (wait > 0) await sleep(wait);
       gate.lastStart = now();
     });
@@ -114,9 +125,9 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
   }
 
   /** Ein Versuch: die Antwort, oder der Fehler mit der Wartezeit bis zum nächsten Versuch (null = keiner) */
-  async function attemptRequest(url: string, headers: Record<string, string>, path: string, attempt: number) {
+  async function attemptRequest(url: string, init: RequestInit, path: string, attempt: number) {
     await throttle();
-    const result = await doFetch(url, { method: "GET", headers }).then(
+    const result = await doFetch(url, { method: "GET", ...init }).then(
       (response) => ({ response }),
       (cause: unknown) => ({ cause }),
     );
@@ -125,17 +136,18 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
       return { error, retryAfterMs: backoff(attempt) };
     }
     const { response } = result;
-    if (response.ok) return { response };
+    if (response.ok || (init.redirect === "manual" && response.status < 400)) return { response };
     // Stripe maskiert den Schlüssel in seinen Meldungen; ein Rumpf, der kein JSON ist, tut es nicht
-    const text = await response.text().catch(() => "");
+    const body = await readUpTo(response, MAX_ERROR_BYTES).catch(() => null);
+    const text = body ? new TextDecoder().decode(body) : "";
     const retryAfterMs = RETRY_STATUSES.has(response.status) ? (parseRetryAfter(response.headers.get("retry-after"), now()) ?? backoff(attempt)) : null;
     return { error: new StripeApiError(errorText(response.status, text, apiKey), response.status, path), retryAfterMs };
   }
 
-  async function request(url: string, headers: Record<string, string>, path: string): Promise<Response> {
+  async function request(url: string, init: RequestInit, path: string): Promise<Response> {
     // let: zählt die Versuche; jeder beginnt erst nach dem vorigen
     for (let attempt = 0; ; attempt++) {
-      const result = await attemptRequest(url, headers, path, attempt);
+      const result = await attemptRequest(url, init, path, attempt);
       if (result.response) return result.response;
       if (result.retryAfterMs === null || attempt >= MAX_RETRIES) throw result.error;
       await sleep(result.retryAfterMs);
@@ -144,7 +156,7 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
 
   async function json<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const headers = { authorization: `Bearer ${apiKey}`, accept: "application/json", ...(apiVersion ? { "stripe-version": apiVersion } : {}) };
-    const response = await request(`${baseUrl}${path}`, headers, path);
+    const response = await request(`${baseUrl}${path}`, { headers }, path);
     const body: unknown = await response.json().catch((cause: unknown) => {
       throw new StripeApiError("Antwort ist kein JSON", response.status, path, { cause });
     });
@@ -170,18 +182,25 @@ export function stripeHttp(options: StripeClientOptions, { apiVersion, minInterv
   }
 
   /**
-   * Ohne den API-Schlüssel: Die Adresse trägt ihr eigenes Geheimnis. Fehler nennen deshalb nur den Status, denn Antwort und
-   * Netzwerkfehler können die Adresse enthalten. Stripe leitet von dort auf seinen Dateispeicher weiter, der nicht unter
-   * stripe.com liegt.
+   * Ohne den API-Schlüssel, die Adresse der Datei genügt. Weiterleitungen folgt Haben selbst und prüft jedes Ziel: Sonst
+   * schickte eine fremde Antwort den Server an eine beliebige Adresse, auch in seinem eigenen Netz.
    */
-  async function file(url: string, maxBytes: number): Promise<Uint8Array> {
+  async function requestFile(url: string, redirects = 0): Promise<Response> {
+    if (redirects > MAX_REDIRECTS) throw fileError("zu viele Weiterleitungen");
     if (!isStripeUrl(url)) throw new StripeApiError("Die Adresse der Datei gehört nicht zu Stripe.", 0, "Datei");
-    const failed = (status: number) => new StripeApiError(`Stripe liefert die Datei nicht (${status ? `HTTP ${status}` : "Netzwerkfehler"}).`, status, "Datei");
-    const response = await request(url, {}, "Datei").catch((error: unknown) => {
-      throw failed(error instanceof StripeApiError ? error.status : 0);
+    const response = await request(url, { redirect: "manual" }, "Datei").catch((error: unknown) => {
+      const status = error instanceof StripeApiError ? error.status : 0;
+      throw fileError(status ? `HTTP ${status}` : "Netzwerkfehler", status);
     });
+    if (response.ok) return response;
+    await response.body?.cancel();
+    return requestFile(URL.parse(response.headers.get("location") ?? "", url)?.href ?? "", redirects + 1);
+  }
+
+  async function file(url: string, maxBytes: number): Promise<Uint8Array> {
+    const response = await requestFile(url);
     const content = await readUpTo(response, maxBytes).catch(() => {
-      throw failed(0);
+      throw fileError("Netzwerkfehler");
     });
     if (!content) throw new StripeApiError(`Die Datei ist größer als ${Math.floor(maxBytes / 1024 / 1024)} MB.`, response.status, "Datei");
     return content;

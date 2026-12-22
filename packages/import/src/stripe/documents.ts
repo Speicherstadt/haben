@@ -10,6 +10,7 @@ import {
   type Cents,
   type TaxTreatment,
 } from "@haben/core";
+import { parseImportCountry } from "../csv-import/values.ts";
 import type { StripeCreditNote, StripeInvoice, StripeInvoiceLine, StripeTaxRate } from "./documents-schema.ts";
 
 /*
@@ -19,9 +20,11 @@ import type { StripeCreditNote, StripeInvoice, StripeInvoiceLine, StripeTaxRate 
  * einordnen lässt, trägt den Grund, statt dass Haben rät.
  *
  * Die Steuer je Satz kommt aus `total_taxes`, dem Ausweis der ganzen Rechnung nach Rabatt; die Summe der gerundeten
- * Positionen kann davon abweichen. Steuerbehandlung nach § 3a Abs. 2 UStG (Leistungsort beim Unternehmer als Empfänger),
- * § 13b Abs. 1 und 5 UStG bzw. Art. 196 MwStSystRL (Steuerschuld des Empfängers im übrigen Gemeinschaftsgebiet). Das gilt für
- * sonstige Leistungen wie Abos; ob eine Ware geliefert wird, nennt Stripe nicht.
+ * Positionen kann davon abweichen.
+ *
+ * Eine Rechnung ohne Steuer behandelt Haben als sonstige Leistung mit Leistungsort beim Kunden, wie bei Abos für Software:
+ * für Unternehmen § 3a Abs. 2 UStG, für Privatkunden im Drittland § 3a Abs. 4 und 5 UStG. Im EU-Ausland schuldet das
+ * Unternehmen die Steuer (Art. 196 MwStSystRL, § 14a Abs. 1 UStG).
  */
 
 /** Netto und Steuer eines Satzes in der kleinsten Einheit der Belegwährung; Gutschriften positiv, wie Stripe sie führt */
@@ -86,14 +89,19 @@ type StripeNotClassified = StripeDocumentHead & ({ kind: "zero" } | { kind: "unc
 
 export type StripeClassified<T extends StripeDocumentHead> = { kind: "document"; document: T } | StripeNotClassified;
 
-/** Schreibweisen Deutschlands in Freitextfeldern älterer Kunden und Steuersätze */
-const GERMANY = new Set(["DE", "DEU", "DEUTSCHLAND", "GERMANY"]);
 const COUNTRIES = new Set<string>(LAENDER);
+const DAY_SECONDS = 86_400;
 
 const dayOf = (unixSeconds: number) => germanDay(new Date(unixSeconds * 1000));
 /** Datumsangaben JJJJ-MM-TT ordnen sich als Text */
 const latestDay = (days: string[]) => days.toSorted().at(-1)!;
 const upper = (value: string | null | undefined) => value?.trim().toUpperCase() ?? "";
+/** Ländercode, auch aus dem Text älterer Kunden und Steuersätze („Germany“); unbekannter Text bleibt stehen */
+function countryCode(value: string | null | undefined): string {
+  const text = upper(value);
+  const parsed = parseImportCountry(text);
+  return text && parsed.ok ? parsed.value : text;
+}
 const isTaxRate = (rate: number): rate is StripeTaxLine["rate"] => (TAX_RATES as readonly number[]).includes(rate);
 
 /**
@@ -101,20 +109,29 @@ const isTaxRate = (rate: number): rate is StripeTaxLine["rate"] => (TAX_RATES as
  * als deutsch. Nennt er nur die Art („vat“), fehlt das Land.
  */
 function foreignTaxReason(rate: StripeTaxRate): string | null {
-  const country = upper(rate.country) || upper(rate.jurisdiction);
+  const country = countryCode(rate.country) || countryCode(rate.jurisdiction);
   if (upper(rate.state) || (rate.tax_type && rate.tax_type !== "vat")) return "Steuersatz einer anderen Steuerart oder Region: keine deutsche Umsatzsteuer";
-  if (country) return GERMANY.has(country) ? null : `Steuersatz für „${country}“: keine deutsche Umsatzsteuer`;
+  if (country) return country === "DE" ? null : `Steuersatz für „${country}“: keine deutsche Umsatzsteuer`;
   return rate.tax_type ? "Steuersatz ohne Land bei Stripe" : null;
+}
+
+/**
+ * Haben rechnet in Hundertsteln. Währungen ohne oder mit drei Nachkommastellen nennt Stripe in einer anderen Einheit, 500 JPY
+ * etwa als 500 (https://docs.stripe.com/currencies#zero-decimal).
+ */
+function currencyProblem(currency: string): string | null {
+  const digits = new Intl.NumberFormat("de-DE", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+  return digits === 2 ? null : `Betrag in ${currency}: Haben kennt nur Währungen mit zwei Nachkommastellen`;
 }
 
 type Totals = Pick<StripeInvoice, "total" | "total_excluding_tax" | "total_taxes">;
 
 /** Steuersatz einer Zeile des Steuerausweises oder der Grund, warum Haben ihn nicht übernimmt */
 function rateOf(tax: NonNullable<Totals["total_taxes"]>[number], taxRates: ReadonlyMap<string, StripeTaxRate>): StripeTaxLine["rate"] | string {
+  // Kein Steuerausweis, auch wenn ein Satz dabeisteht: „Reverse Charge“ zu 0 % oder ein Kunde mit `tax_exempt`
+  if (tax.amount === 0) return 0;
   const taxRate = taxRates.get(tax.tax_rate_details?.tax_rate ?? "");
   if (!taxRate) return "Steuersatz bei Stripe nicht gefunden";
-  // Ein Satz zu 0 % weist keine Steuer aus, auch mit dem Land des Kunden (etwa „Reverse Charge“, AT)
-  if (taxRate.percentage === 0) return 0;
   const foreign = foreignTaxReason(taxRate);
   if (foreign) return foreign;
   const rate = taxRate.percentage * 100;
@@ -129,7 +146,7 @@ export function stripeTaxLines(totals: Totals, taxRates: ReadonlyMap<string, Str
   const taxes = (totals.total_taxes ?? []).map((tax) => ({ rate: rateOf(tax, taxRates), net: tax.taxable_amount ?? 0, tax: tax.amount }));
   const problem = taxes.map((tax) => tax.rate).find((rate) => typeof rate === "string");
   if (problem !== undefined) return problem;
-  // Bei Gutschriften darf sie fehlen; als 0 stünde das Netto unter 0 % statt bei seinem Satz
+  // Bei Gutschriften darf `taxable_amount` fehlen; als 0 gelesen stünde das Netto unter 0 % statt bei seinem Satz
   if ((totals.total_taxes ?? []).some((tax) => tax.amount !== 0 && tax.taxable_amount == null))
     return "Stripe nennt zur Steuer keinen steuerpflichtigen Betrag";
   const taxTotal = taxes.reduce((sum, tax) => sum + tax.tax, 0);
@@ -137,10 +154,12 @@ export function stripeTaxLines(totals: Totals, taxRates: ReadonlyMap<string, Str
   const untaxed = net - taxes.reduce((sum, tax) => sum + tax.net, 0);
   if (untaxed < 0 || net + taxTotal !== totals.total) return "Der Steuerausweis passt nicht zum Betrag des Belegs";
   const parts = [...taxes, { rate: 0, net: untaxed, tax: 0 }];
-  return TAX_RATES.map((rate) => {
+  const lines = TAX_RATES.map((rate) => {
     const same = parts.filter((part) => part.rate === rate);
     return { rate, net: same.reduce((sum, part) => sum + part.net, 0), tax: same.reduce((sum, part) => sum + part.tax, 0) };
   }).filter((line) => line.net !== 0 || line.tax !== 0);
+  const negative = lines.find((line) => line.net < 0 || line.tax < 0);
+  return negative ? `Beleg mit negativem Betrag bei ${negative.rate / 100} %` : lines;
 }
 
 /** Verschiedene USt-IdNrn. aus der EU, die Stripe am Käufer nennt; ein Kunde kann mehrere hinterlegt haben */
@@ -150,7 +169,6 @@ const euVatIds = (invoice: StripeInvoice) => [
 
 function buyerOf(invoice: StripeInvoice): StripeBuyer {
   const address = invoice.customer_address;
-  const country = upper(address?.country);
   return {
     customerId: invoice.customer ?? "",
     name: invoice.customer_name?.trim() || invoice.customer_email?.trim() || "",
@@ -158,7 +176,7 @@ function buyerOf(invoice: StripeInvoice): StripeBuyer {
     strasse: [address?.line1, address?.line2].flatMap((line) => line?.trim() || []).join(", "),
     plz: address?.postal_code?.trim() ?? "",
     ort: address?.city?.trim() ?? "",
-    land: GERMANY.has(country) ? "DE" : country,
+    land: countryCode(address?.country),
     ustId: euVatIds(invoice)[0] ?? "",
   };
 }
@@ -193,21 +211,24 @@ function treatmentOf(taxes: StripeTaxLine[], buyer: StripeBuyer): { treatment: S
 }
 
 /**
- * Letzter Tag einer Position. Das Ende zählt mit (`period.end`, „inclusive“), beim Abo und bei anteiliger Abrechnung ist es
- * aber zugleich der Beginn des nächsten Zeitraums: Der letzte Tag ist dann der davor, sonst zählte ein Kalendermonat zum
- * Folgemonat. Ein Zeitraum innerhalb eines Tages endet an diesem Tag.
+ * Letzter Tag einer Position. Beim Abo ist `period.end` zugleich der Beginn des nächsten Zeitraums, der letzte Tag also der
+ * davor, sonst zählte ein Kalendermonat zum Folgemonat. Das gilt auch für anteilige Beträge und Einmalposten eines Abos
+ * (`add_invoice_items` übernehmen seinen Zeitraum) und für einen anderen Einzelposten über ganze Tage; sonst zählt dessen Ende
+ * mit („inclusive“), außer um Mitternacht. Ein Zeitraum innerhalb eines Tages endet an diesem Tag.
  */
 function lastDay({ period, parent }: StripeInvoiceLine): string {
-  const single = parent?.type === "invoice_item_details" && !parent.invoice_item_details?.proration;
-  return latestDay([dayOf(period.start), single ? dayOf(period.end) : addDays(dayOf(period.end), -1)]);
+  const item = parent?.invoice_item_details;
+  const inclusive = item && !item.proration && !item.subscription && (period.end - period.start) % DAY_SECONDS !== 0;
+  return latestDay([dayOf(period.start), inclusive ? dayOf(period.end - 1) : addDays(dayOf(period.end), -1)]);
 }
 
 /**
- * Leistungszeitraum vom ersten bis zum letzten Tag aller Positionen mit Betrag. Null, wenn eine keinen nennt: Anfang gleich
- * Ende ist nur der Zeitpunkt, an dem sie angelegt wurde.
+ * Leistungszeitraum vom ersten bis zum letzten Tag aller Positionen, die etwas kosten: Eine Minderung ist keine Leistung, etwa
+ * die gutgeschriebene Restzeit des alten Tarifs. Null, wenn eine keinen Zeitraum nennt: Anfang gleich Ende ist nur der Zeitpunkt,
+ * an dem sie angelegt wurde.
  */
 export function servicePeriod(lines: StripeInvoiceLine[]): { from: string; to: string } | null {
-  const billed = lines.filter((line) => line.amount !== 0);
+  const billed = lines.filter((line) => line.amount > 0);
   if (billed.length === 0 || billed.some(({ period }) => period.start >= period.end)) return null;
   return { from: billed.map(({ period }) => dayOf(period.start)).toSorted()[0]!, to: latestDay(billed.map(lastDay)) };
 }
@@ -232,7 +253,7 @@ export function classifyStripeInvoice(invoice: StripeInvoice, taxRates: Readonly
   if (invoice.on_behalf_of || (invoice.issuer && invoice.issuer.type !== "self")) return unclear("Rechnung im Namen eines anderen Stripe-Kontos (Connect)");
   if (invoice.automatic_tax?.enabled) return unclear("Steuer aus der automatischen Berechnung (Stripe Tax)");
   if (!invoice.invoice_pdf) return unclear("Stripe nennt kein PDF der Rechnung");
-  const taxes = stripeTaxLines(invoice, taxRates);
+  const taxes = currencyProblem(head.currency) ?? stripeTaxLines(invoice, taxRates);
   if (typeof taxes === "string") return unclear(taxes);
   if (euVatIds(invoice).length > 1) return unclear("Kunde mit mehreren USt-IdNrn. bei Stripe");
   const buyer = buyerOf(invoice);
@@ -240,6 +261,8 @@ export function classifyStripeInvoice(invoice: StripeInvoice, taxRates: Readonly
   if (problem) return unclear(problem);
   const treatment = treatmentOf(taxes, buyer);
   if ("reason" in treatment) return unclear(treatment.reason);
+  if (treatment.treatment !== "regulaer" && (invoice.shipping_cost || invoice.shipping_details))
+    return unclear("Rechnung mit Versand, aber ohne Umsatzsteuer: Lieferung oder sonstige Leistung?");
   const service = servicePeriod(invoice.lines.data);
   return {
     kind: "document",
@@ -262,7 +285,7 @@ export function classifyStripeCreditNote(note: StripeCreditNote, taxRates: Reado
   const head = { stripeId: note.id, number: note.number, issueDate, currency: upper(note.currency), voidedOn: voidedDay(note.voided_at) };
   if (note.total === 0) return classifyZero(head, note);
   if (!note.pdf) return { ...head, kind: "unclear", reason: "Stripe nennt kein PDF der Gutschrift" };
-  const taxes = stripeTaxLines(note, taxRates);
+  const taxes = currencyProblem(head.currency) ?? stripeTaxLines(note, taxRates);
   if (typeof taxes === "string") return { ...head, kind: "unclear", reason: taxes };
   return { kind: "document", document: { ...head, invoiceId: note.invoice, taxes, pdfUrl: note.pdf } };
 }

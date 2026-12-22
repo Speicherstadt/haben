@@ -21,7 +21,6 @@ const amount = z.number().int();
 const totalTaxSchema = z.looseObject({
   amount,
   taxable_amount: amount.nullish(),
-  type: z.string().nullish(),
   tax_rate_details: z.looseObject({ tax_rate: reference }).nullish(),
 });
 
@@ -29,8 +28,8 @@ export const stripeInvoiceLineSchema = z.looseObject({
   id: z.string(),
   amount,
   period: z.looseObject({ start: unixSeconds, end: unixSeconds }),
-  /** Woher die Position stammt: aus einem Abo (`subscription_item_details`) oder als Einzelposten (`invoice_item_details`) */
-  parent: z.looseObject({ type: z.string(), invoice_item_details: z.looseObject({ proration: z.boolean().nullish() }).nullish() }).nullish(),
+  /** `invoice_item_details` haben nur Einzelposten; `subscription` nennt das Abo, zu dem einer gehört */
+  parent: z.looseObject({ invoice_item_details: z.looseObject({ proration: z.boolean().nullish(), subscription: reference.nullish() }).nullish() }).nullish(),
 });
 export type StripeInvoiceLine = z.infer<typeof stripeInvoiceLineSchema>;
 
@@ -49,6 +48,9 @@ export const stripeInvoiceSchema = z.looseObject({
   /** Stripe Connect: `self` oder das Konto, in dessen Namen die Rechnung ausgestellt ist */
   issuer: z.looseObject({ type: z.string() }).nullish(),
   on_behalf_of: reference.nullish(),
+  /** Versandkosten und Lieferanschrift stehen nur an Rechnungen mit Versand */
+  shipping_cost: z.looseObject({}).nullish(),
+  shipping_details: z.looseObject({}).nullish(),
   customer: reference.nullish(),
   customer_name: z.string().nullish(),
   customer_email: z.string().nullish(),
