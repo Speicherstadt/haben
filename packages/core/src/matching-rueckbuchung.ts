@@ -1,7 +1,6 @@
 // Zahlungseingänge erkennen, die ihr Konto wieder zurückgebucht hat, für die Zuordnung ohne Klick (matching-eindeutig.ts)
 
-import { istRueckgabe } from "./lastschrift-abgleich.ts";
-import { compact, purposeContainsNumber } from "./matching-text.ts";
+import { compact, nenntAndereRechnung, purposeContainsNumber } from "./matching-text.ts";
 import { type MatchTransaction, type OpenItem, transactionHasReference } from "./matching.ts";
 
 /** Abgang eines Kontos mit dem, was über den Umsatz hinaus für die Frage zählt, ob er eine Zahlung zurückholt */
@@ -10,10 +9,25 @@ export interface Abgang extends MatchTransaction {
   offen: boolean;
   /** Zahlungsdienstleister des Kontos („etsy“). Bei manchen steht er selbst bei jedem Umsatz als Gegenpartei */
   anbieter: string | null;
+  /** Buchungstext; manche Banken nennen die Rücklastschrift nur dort (Volksbank, CAMT) */
+  type?: string | null;
 }
 
-const nenntRechnung = (abgang: Abgang, item: OpenItem): boolean =>
-  [item.number, item.paymentReference ?? "", ...(item.orderReferences ?? [])].some((nummer) => purposeContainsNumber(abgang.purpose, nummer, "alphanumeric")) ||
+const RUECKGABE = /r(ü|ue)ck(lastschrift|belastung|gabe|buchung)|\bretoure|\b(return|reject|reversal|chargeback)\b/i;
+
+/**
+ * Ob die Bank oder der Dienstleister die Zahlung zurückgibt, statt dass der Inhaber sie erstattet. „Refund“ nennt so bei
+ * einer Bank die Rückgabe einer Lastschrift, beim Zahlungsdienstleister aber jede Erstattung.
+ */
+function istRueckgabe({ type, purpose, bankReference, anbieter }: Abgang): boolean {
+  const text = [type, purpose, bankReference].filter(Boolean).join(" ");
+  return RUECKGABE.test(text) || (!anbieter && /\brefund\b/i.test(text));
+}
+
+const nenntRechnung = (abgang: Abgang, item: OpenItem, andere: boolean): boolean =>
+  [item.number, item.paymentReference ?? "", ...(andere ? [] : (item.orderReferences ?? []))].some((nummer) =>
+    purposeContainsNumber(abgang.purpose, nummer, "alphanumeric"),
+  ) ||
   (item.references?.some((referenz) => transactionHasReference(abgang, referenz)) ?? false);
 
 /** Name ohne Groß- und Kleinschreibung, Leer- und Satzzeichen; Umlaute bleiben, Müller ist nicht Möller */
@@ -26,22 +40,18 @@ function gleicheGegenpartei(abgang: Abgang, eingang: MatchTransaction): boolean 
   return name !== "" && name === nurBuchstaben(eingang.counterpartyName) && !(abgang.anbieter && name.startsWith(abgang.anbieter));
 }
 
-/** Ob der Text eine dieser Nummern nennt; kurze stehen zu leicht zufällig da, etwa 1001 in „10.01.“ */
-const nenntEine = (purpose: string, nummern: readonly string[]): boolean =>
-  nummern.some((nummer) => compact(nummer).length >= 5 && purposeContainsNumber(purpose, nummer, "alphanumeric"));
-
 /**
  * Ob der Abgang die Zahlung `eingang` zur Rechnung `item` zurückholen kann (Rücklastschrift, Rückbuchung, volle
  * Erstattung). Beide stehen auf demselben Konto, der Abgang am selben Tag oder später und über denselben Betrag; bei
- * einer Rückgabe darf er höher sein, weil die Bank ihr Entgelt oft in derselben Summe abbucht. Dazu nennt er die
- * Rechnung, oder er geht an den Zahler und niemand hat ihn bisher zugeordnet; nennt er dabei eine der
- * `anderenRechnungen`, gehört er zu der.
+ * einer Rückgabe der Bank darf er höher sein, weil sie ihr Entgelt oft in derselben Summe abbucht. Dazu nennt er die
+ * Rechnung, oder er geht an den Zahler und niemand hat ihn bisher zugeordnet. Nennt er ausdrücklich eine andere
+ * Rechnung, gehört er zu der, auch bei gleicher Bestellnummer.
  */
-export function kannZurueckholen(abgang: Abgang, eingang: MatchTransaction, item: OpenItem, andereRechnungen: readonly string[] = []): boolean {
+export function kannZurueckholen(abgang: Abgang, eingang: MatchTransaction, item: OpenItem): boolean {
   if (abgang.bookingDate < eingang.bookingDate || abgang.amount > -eingang.amount) return false;
-  if (abgang.amount < -eingang.amount && !istRueckgabe(abgang)) return false;
-  if (nenntRechnung(abgang, item)) return true;
-  return abgang.offen && gleicheGegenpartei(abgang, eingang) && !nenntEine(abgang.purpose, andereRechnungen);
+  if (abgang.amount < -eingang.amount && (abgang.anbieter || !istRueckgabe(abgang))) return false;
+  const andere = nenntAndereRechnung(abgang.purpose, item.number);
+  return nenntRechnung(abgang, item, andere) || (abgang.offen && !andere && gleicheGegenpartei(abgang, eingang));
 }
 
 const nachTag = (a: MatchTransaction, b: MatchTransaction) => a.bookingDate.localeCompare(b.bookingDate);

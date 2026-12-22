@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { skontoZahlfristen } from "./skonto.ts";
-import { eindeutigeRechnungszahlung, mehrfacheNummern, suggestMatches, type MatchTransaction, type OpenItem } from "./matching.ts";
+import { eindeutigeRechnungszahlung, mehrfacheNummern, nenntRechnungImVorschlag, suggestMatches, type MatchTransaction, type OpenItem } from "./matching.ts";
 
 const rechnung = (over: Partial<OpenItem> = {}): OpenItem => ({
   type: "invoice",
@@ -208,6 +208,19 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
     expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "1001" })])?.item.id).toBe("r31");
   });
 
+  it.each<[string, boolean]>([
+    ["2026-001 Webdesign Oktober", true],
+    ["Webdesign Oktober 2026-001", true],
+    ["Rechnung 2026001", true],
+    ["Bestellung 2026001", false],
+    ["Bestellung Nr. 2026-001", false],
+    ["Payment for Order 2026-001", false],
+    ["Zahlung #2026-001", false],
+    ["Webdesign 2026-0012", false],
+  ])("„%s“ und die Rechnung 2026-001: mit Trennzeichen reicht sie genau so geschrieben (%s)", (purpose, genannt) => {
+    expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "2026-001" })]) !== null).toBe(genannt);
+  });
+
   it.each(["Zahlung · #RE-2026-0031", "Bestellung RE-2026-0031"])(
     "„%s“ nennt die Rechnung RE-2026-0031: Mit Buchstaben ist sie keine Bestellnummer",
     (purpose) => {
@@ -221,9 +234,13 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
     ["Wörter für Rechnung", "rechnung#re ".repeat(16_000)],
     ["Felder", "· ".repeat(100_000)],
     ["Ziffern mit Trennzeichen", "1-".repeat(100_000)],
+    ["Bestellungen", "bestellung 1111-111 ".repeat(10_000)],
+    ["Beträge", "re 1.".repeat(40_000)],
   ])("ein langer Text mit vielen Anfängen bleibt schnell: %s", (_fall, purpose) => {
     const start = performance.now();
-    beimDienstleister(umsatz({ purpose: `${purpose} 1111111` }), [rechnung({ number: "1111111", orderReferences: ["11111111111111111111"] })]);
+    const posten = rechnung({ number: "1111-111", orderReferences: ["11111111111111111111"] });
+    beimDienstleister(umsatz({ purpose: `${purpose} 1111111` }), [posten]);
+    nenntRechnungImVorschlag(umsatz({ purpose }), posten);
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 
@@ -244,6 +261,15 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
     const rahmen = rechnung({ orderReferences: ["4000123456"], sharedOrderReferences: ["4000123456"] });
     expect(beimDienstleister(zahlung, [rahmen])).toBeNull();
     expect(beimDienstleister(umsatz({ purpose: "Bestellung 4000123456, Rechnung 2026-031" }), [rahmen])?.item.id).toBe("r31");
+  });
+});
+
+describe("nenntRechnungImVorschlag", () => {
+  const rahmen = rechnung({ orderReferences: ["4500012345"] });
+
+  it("die Bestellnummer reicht, außer der Umsatz nennt eine andere Rechnung", () => {
+    const nennt = (purpose: string) => nenntRechnungImVorschlag(umsatz({ purpose }), rahmen);
+    expect([nennt("Bestellung 4500012345"), nennt("Rechnung A-117 Bestellung 4500012345"), nennt("Danke")]).toEqual([true, false, false]);
   });
 });
 

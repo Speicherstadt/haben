@@ -1,5 +1,5 @@
 import { GRUND_BETRAG_EXAKT, GRUND_RECHNUNGSNUMMER, GRUND_VERWENDUNGSZWECK, istGrundReferenz, nenntPosten } from "./matching-gruende.ts";
-import { compact, istLangeBestellnummer, nenntAlsRechnung, purposeContainsNumber } from "./matching-text.ts";
+import { compact, istLangeBestellnummer, nenntAlsRechnung, nenntAndereRechnung, purposeContainsNumber } from "./matching-text.ts";
 import { type MatchTransaction, type OpenItem, type Suggestion, suggestMatches } from "./matching.ts";
 
 /**
@@ -69,6 +69,11 @@ export function eindeutigeRechnungszahlung(
   return einziger.reasons.includes(GRUND_BETRAG_EXAKT) && nenntSicher(tx, einziger, bestellnummerReicht) ? einziger : null;
 }
 
-/** Ob der Umsatz die Rechnung nennt, so wie es für einen Vorschlag reicht: auch ungenau oder nur über ihre Bestellnummer */
-export const nenntRechnungImVorschlag = (tx: MatchTransaction, item: OpenItem): boolean =>
-  suggestMatches(tx, [item], 1).some((vorschlag) => vorschlag.reasons.some(nenntPosten));
+/**
+ * Ob der Umsatz die Rechnung nennt, so wie es für einen Vorschlag reicht: auch ungenau oder nur über ihre Bestellnummer.
+ * Die zählt nicht, wenn er ausdrücklich eine andere Rechnung nennt: Bei einer Rahmenbestellung steht sie an jeder.
+ */
+export function nenntRechnungImVorschlag(tx: MatchTransaction, item: OpenItem): boolean {
+  const posten = nenntAndereRechnung(tx.purpose, item.number) ? { ...item, orderReferences: [] } : item;
+  return suggestMatches(tx, [posten], 1).some((vorschlag) => vorschlag.reasons.some(nenntPosten));
+}

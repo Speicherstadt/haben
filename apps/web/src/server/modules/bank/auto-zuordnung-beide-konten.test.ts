@@ -182,6 +182,27 @@ describe.skipIf(!testDatabaseUrl)("Zuordnung ohne Klick, an beiden Kontoarten gl
       expect(await gebucht()).toEqual([]);
     });
 
+    it("die Rücklastschrift steht nur im Buchungstext der Bank: die Rechnung ist nicht bezahlt", async () => {
+      const r = await testrechnung(await firma());
+      const zeile = (tag: string, art: string, betrag: string) =>
+        `Geschäftskonto;DE12120300001234567890;GENODEF1MUS;VOLKSBANK MUSTERTAL EG;${tag};${tag};${NORDWERK};;;${art};Rechnung ${r.number};${betrag};EUR;;;;;`;
+      const kopf =
+        "Bezeichnung Auftragskonto;IBAN Auftragskonto;BIC Auftragskonto;Bankname Auftragskonto;Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;BIC (SWIFT-Code) Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Waehrung;Saldo nach Buchung;Bemerkung;Gekennzeichneter Umsatz;Glaeubiger ID;Mandatsreferenz";
+      const csv = [kopf, zeile("08.10.2026", "RUECKLASTSCHRIFT", "-598,00"), zeile("06.10.2026", "GUTSCHRIFT", "595,00")].join("\n");
+      const datei = { bytes: new TextEncoder().encode(csv), filename: "volksbank.csv" };
+      expect((await bank.importStatement(actor, datei, await konto("Bankkonto"))).added).toBe(2);
+      expect(await gebucht()).toEqual([]);
+    });
+
+    it("eine alte offene Zahlung nennt eine andere Rechnung derselben Rahmenbestellung: die neue wird bezahlt", async () => {
+      const r = await testrechnung(await firma(), { bestellnummer: "4500012345" });
+      await auszug([
+        { tag: "2026-09-01", text: "Rechnung A-117 Bestellung 4500012345" },
+        { tag: "2026-10-06", text: `Rechnung ${r.number} Bestellung 4500012345` },
+      ]);
+      expect(await gebucht()).toEqual([["2026-10-06", r.id]]);
+    });
+
     it("doppelt gezahlt und eine Zahlung zurücküberwiesen: die erste bezahlt die Rechnung", async () => {
       const r = await testrechnung(await firma());
       await auszug([

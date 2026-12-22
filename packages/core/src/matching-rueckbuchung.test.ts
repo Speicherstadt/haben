@@ -72,11 +72,24 @@ describe("kannZurueckholen", () => {
     },
   );
 
-  it("nennt er beim selben Zahler eine andere Rechnung, gehört er zu der; eine kurze Nummer kann auch ein Datum sein", () => {
-    const anZahler = (purpose: string) => abgang({ counterpartyIban: IBAN, purpose });
-    expect(kannZurueckholen(anZahler("Erstattung RE-2026-0012"), eingang(), rechnung(), ["RE-2026-0012"])).toBe(false);
-    expect(kannZurueckholen(anZahler("Erstattung RE-2026-0012 und RE-2026-0031"), eingang(), rechnung(), ["RE-2026-0012"])).toBe(true);
-    expect(kannZurueckholen(anZahler("Erstattung vom 10.01."), eingang(), rechnung(), ["1001"])).toBe(true);
+  describe("derselbe Zahler, dieselbe Bestellnummer", () => {
+    const anZahler = (purpose: string) =>
+      kannZurueckholen(abgang({ counterpartyIban: IBAN, purpose }), eingang(), rechnung({ orderReferences: ["4500012345"] }));
+
+    it.each(["Erstattung RE-2026-0012", "Erstattung Rechnung A-117 Bestellung 4500012345", "Rechnungsnummer: 4711", "Schlussrechnung Nr. 12"])(
+      "„%s“ nennt eine andere Rechnung und gehört zu der",
+      (purpose) => expect(anZahler(purpose)).toBe(false),
+    );
+
+    it.each([
+      "Erstattung RE-2026-0012 und RE-2026-0031",
+      "Rückzahlung zur Rechnung vom 05.10.2026",
+      "Rechnung 05.10.2026",
+      "Rechnung 595,00 EUR",
+      "Rechnungsbetrag 595,00",
+      "Referenz 4711",
+      "Abrechnung 4711",
+    ])("„%s“ nennt keine andere", (purpose) => expect(anZahler(purpose)).toBe(true));
   });
 
   it("höher als die Zahlung nur bei einer Rückgabe, mit dem Entgelt der Bank; niedriger nie", () => {
@@ -84,6 +97,15 @@ describe("kannZurueckholen", () => {
     expect(mitBetrag(-59_800, "RUECKLASTSCHRIFT AM04 RE-2026-0031 ENTGELT 3,00")).toBe(true);
     expect(mitBetrag(-59_800, "Überweisung RE-2026-0031")).toBe(false);
     expect(mitBetrag(-10_000, "RUECKLASTSCHRIFT RE-2026-0031")).toBe(false);
+  });
+
+  it.each<[string, Partial<Abgang>, boolean]>([
+    ["im Buchungstext der Bank", { type: "RUECKLASTSCHRIFT" }, true],
+    ["als „Rückbuchung“", { purpose: "Rückbuchung mangels Deckung RE-2026-0031" }, true],
+    ["als „Refund“ der Bank", { purpose: "SEPA Refund RE-2026-0031" }, true],
+    ["beim Zahlungsdienstleister, der die Gebühr getrennt bucht", { type: "Payment reversal", anbieter: "paypal" }, false],
+  ])("die Rückgabe steht %s", (_fall, ueber, erwartet) => {
+    expect(kannZurueckholen(abgang({ amount: -59_800, purpose: "RE-2026-0031", ...ueber }), eingang(), rechnung())).toBe(erwartet);
   });
 
   it("ein Abgang vor der Zahlung holt sie nicht zurück, einer am selben Tag schon", () => {
@@ -109,5 +131,11 @@ describe("zurueckgeholteZahlungen", () => {
   it("nach einer Rückgabe der Bank zählt keine der Zahlungen davor", () => {
     expect(weg(abgang({ bookingDate: "2026-10-08", purpose: "Rücklastschrift RE-2026-0031" }))).toEqual([erste, zweite]);
     expect(weg(abgang({ bookingDate: "2026-10-02", purpose: "Rücklastschrift RE-2026-0031" }))).toEqual([erste]);
+  });
+
+  it("„Payment refund“ beim Zahlungsdienstleister ist eine Erstattung, „Chargeback“ eine Rückgabe", () => {
+    const beiPayPal = (type: string) => abgang({ bookingDate: "2026-10-08", purpose: "RE-2026-0031", type, anbieter: "paypal" });
+    expect(weg(beiPayPal("Payment refund"))).toEqual([zweite]);
+    expect(weg(beiPayPal("Chargeback"))).toEqual([erste, zweite]);
   });
 });

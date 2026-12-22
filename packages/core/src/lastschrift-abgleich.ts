@@ -122,17 +122,6 @@ export function returnReason(text: string): { code: string; text: string | null 
 /** Hinweis der Bank auf eine Rückgabe im Text des Umsatzes */
 const RETURN_WORDS = /r(ü|ue)ck(lastschrift|belastung|gabe)|\bRETURN\b|\bREJECT\b|\bREFUND\b/i;
 
-/** Verwendungszweck und Referenz der Bank */
-interface Umsatztext {
-  purpose: string;
-  bankReference?: string | null;
-}
-
-const umsatztext = (tx: Umsatztext) => [tx.purpose, tx.bankReference ?? ""].join(" ");
-
-/** Ob der Text des Umsatzes von einer Rückgabe spricht */
-export const istRueckgabe = (tx: Umsatztext): boolean => RETURN_WORDS.test(umsatztext(tx));
-
 const compact = (value: string) => value.replace(/\s+/g, "").toUpperCase();
 
 /**
@@ -145,7 +134,8 @@ export function findDirectDebitReturn(
   items: CollectedDirectDebit[],
 ): { item: CollectedDirectDebit; fee: Cents; reason: ReturnType<typeof returnReason> } | null {
   if (tx.amount >= 0) return null;
-  const looksLikeReturn = istRueckgabe(tx);
+  const text = [tx.purpose, tx.bankReference ?? ""].join(" ");
+  const looksLikeReturn = RETURN_WORDS.test(text);
   const haystack = compact([tx.endToEndId ?? "", tx.bankReference ?? "", tx.purpose].join(" "));
   const open = items.filter((i) => i.state === "gutgeschrieben" && -tx.amount >= i.amount);
   const byEndToEndId = open.filter((i) => tx.endToEndId === i.endToEndId || haystack.includes(compact(i.endToEndId)));
@@ -153,5 +143,5 @@ export function findDirectDebitReturn(
   // Der stärkste Bezug zuerst; die Mandatsreferenz tragen alle Folgelastschriften eines Mandats und ist nur eindeutig sicher
   const matches = [byEndToEndId, byText((i) => `Rechnung ${i.invoiceNumber}`), byText((i) => i.mandateReference)].find((list) => list.length > 0) ?? [];
   const item = matches.length === 1 ? matches[0]! : null;
-  return item ? { item, fee: -tx.amount - item.amount, reason: returnReason(umsatztext(tx)) } : null;
+  return item ? { item, fee: -tx.amount - item.amount, reason: returnReason(text) } : null;
 }

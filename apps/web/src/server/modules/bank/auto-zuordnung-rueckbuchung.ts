@@ -73,6 +73,7 @@ async function abgaengeZu(zahlungen: readonly ZahlungZurRechnung[]): Promise<(Ab
       ...UMSATZ,
       offen: sql<boolean>`${bankOpenAmountSql} = ${t.amount}`,
       anbieter: a.provider,
+      type: t.type,
       bezug: sql<string | null>`${m.refs} ->> 'relatedEventId'`,
     })
     .from(t)
@@ -82,10 +83,13 @@ async function abgaengeZu(zahlungen: readonly ZahlungZurRechnung[]): Promise<(Ab
       and(
         sql`${t.bankAccountId} = any(${sql.param([...new Set(eingaenge.map((eingang) => eingang.bankAccountId))])}::uuid[])`,
         gte(t.bookingDate, tage[0]!),
-        // Höher als die Zahlung nur bei einer Rückgabe; der Text entscheidet genau in istRueckgabe (lastschrift-abgleich.ts)
+        // Höher als die Zahlung nur bei einer Rückgabe; genau entscheidet istRueckgabe (matching-rueckbuchung.ts)
         or(
           sql`${t.amount} = any(${sql.param([...new Set(eingaenge.map((eingang) => -eingang.amount))])}::bigint[])`,
-          and(lt(t.amount, -kleinster), sql`concat_ws(' ', ${t.purpose}, ${t.bankReference}) ~* 'r(ü|ue)ck|return|reject|refund'`),
+          and(
+            lt(t.amount, -kleinster),
+            sql`concat_ws(' ', ${t.type}, ${t.purpose}, ${t.bankReference}) ~* 'r(ü|ue)ck|retoure|return|reject|refund|reversal|chargeback'`,
+          ),
         ),
         // Mit einem anderen Umsatz verrechnet oder doppelt geliefert: Dieses Geld ging nicht für die Zahlung ab
         sql`not ${bankNeutralizedSql}`,
@@ -93,13 +97,6 @@ async function abgaengeZu(zahlungen: readonly ZahlungZurRechnung[]): Promise<(Ab
       ),
     );
 }
-
-/** Nummern der festgeschriebenen Rechnungen, je Rechnung mit der, die sie korrigiert oder storniert */
-const rechnungsnummern = () =>
-  db
-    .select({ id: schema.invoices.id, correctsId: schema.invoices.correctsId, number: schema.invoices.number })
-    .from(schema.invoices)
-    .where(eq(schema.invoices.status, "final"));
 
 /**
  * Die Zahlungen ohne die, die ihr Konto schon wieder zurückgebucht hat, etwa als Rücklastschrift im selben Auszug oder
@@ -109,13 +106,12 @@ const rechnungsnummern = () =>
 export async function ohneZurueckgeholte(zahlungen: readonly ZahlungZurRechnung[]): Promise<ZahlungZurRechnung[]> {
   if (zahlungen.length === 0) return [];
   const m = schema.importMovements;
-  const [abgaenge, lieferungen, rechnungen] = await Promise.all([
+  const [abgaenge, lieferungen] = await Promise.all([
     abgaengeZu(zahlungen),
     db
       .select({ id: m.transactionId, ereignis: m.sourceEventId })
       .from(m)
       .where(sql`${m.transactionId} = any(${sql.param(zahlungen.map(({ eingang }) => eingang.id))}::uuid[])`),
-    rechnungsnummern(),
   ]);
   const ereignis = new Map(lieferungen.map((zeile) => [zeile.id, zeile.ereignis]));
   const gruppen = new Map<string, ZahlungZurRechnung[]>();
@@ -125,7 +121,6 @@ export async function ohneZurueckgeholte(zahlungen: readonly ZahlungZurRechnung[
   }
   const zurueck = [...gruppen.values()].flatMap((gruppe) => {
     const { eingang, item } = gruppe[0]!;
-    const andere = rechnungen.flatMap(({ id, correctsId, number }) => (number && id !== item.id && correctsId !== item.id ? [number] : []));
     const weg = zurueckgeholteZahlungen(
       gruppe.map((zahlung) => zahlung.eingang),
       abgaenge.filter((abgang) => abgang.bankAccountId === eingang.bankAccountId),
@@ -134,7 +129,7 @@ export async function ohneZurueckgeholte(zahlungen: readonly ZahlungZurRechnung[
         if (genannt) return genannt.id === zahlung.id && abgang.amount <= -zahlung.amount;
         // Nennt der Abgang eine Zahlung, die nicht zu dieser Rechnung gehört, sagt der gleiche Zahler nichts mehr
         const zuAnderer = abgang.bezug !== null && ereignis.has(zahlung.id);
-        return kannZurueckholen({ ...abgang, offen: abgang.offen && !zuAnderer }, zahlung, item, andere);
+        return kannZurueckholen({ ...abgang, offen: abgang.offen && !zuAnderer }, zahlung, item);
       },
     );
     return [...weg].map((zahlung) => zahlung.id);

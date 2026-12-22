@@ -31,14 +31,30 @@ export function purposeContainsNumber(purpose: string, number: string, boundary:
   return pattern.test(purpose.toLowerCase());
 }
 
-/** „Rechnung“, „Rechnungsnummer #“, „Invoice No.“, „RE-“ direkt vor einer Nummer */
-const ALS_RECHNUNG = "\\b(?:rechnung[a-zäöüß]*|invoice|inv|re|rg|rnr)[^a-z0-9·]{0,3}(?:(?:nr|nummer|number|no|id)[^a-z0-9·]{1,3})?";
+/** „Nr.“, „Nummer:“, „No.“ zwischen dem Wort und seiner Nummer */
+const NR = "[^a-z0-9·]{0,3}(?:(?:nr|nummer|number|no|id)[^a-z0-9·]{1,3})?";
+/** „Rechnung“, „Schlussrechnung Nr.“, „Rechnungsnummer #“, „Invoice No.“, „RE-“ direkt vor einer Nummer, aber nicht „Abrechnung“ */
+const ALS_RECHNUNG = `(?:(?<!ab|be)rechnung(?:snummer|snr|s-nr|en)?|\\b(?:invoice|inv|re|rg|rnr))${NR}`;
+/** „Bestellung“, „Order No.“, „Auftrag“ oder „#“ direkt vor einer Nummer */
+const ALS_BESTELLUNG = `(?:(?:bestellung|bestellnummer|order|auftrag)${NR}|#)`;
+
+const woertlich = (nummer: string) => nummer.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * Ob der Text die Nummer als Rechnung nennt: mit einem Wort dafür direkt davor oder allein in einem Feld („Zahlung ·
- * 1001 · Danke“). „Bestellung 1001“, „WC-1001“ und „#1001“ meinen eine Bestellung.
+ * Ob der Text eine Nummer nur aus Ziffern als Rechnung nennt: mit einem Wort dafür direkt davor oder allein in einem Feld
+ * („Zahlung · 1001 · Danke“). „Bestellung 1001“, „WC-1001“ und „#1001“ meinen eine Bestellung. Hat die Nummer
+ * Trennzeichen („2026-001“), reicht sie genau so geschrieben, wenn der Text sie nicht als Bestellung einführt.
  */
 export function nenntAlsRechnung(purpose: string, number: string): boolean {
+  const text = purpose.toLowerCase();
   const nummer = nummernmuster(compact(number));
-  return new RegExp(`${ALS_RECHNUNG}${nummer}(?![a-z0-9])|(?:^|·)\\s*${nummer}\\s*(?:·|$)`).test(purpose.toLowerCase());
+  if (new RegExp(`${ALS_RECHNUNG}${nummer}(?![a-z0-9])|(?:^|·)\\s*${nummer}\\s*(?:·|$)`).test(text)) return true;
+  return /\d\D+\d/.test(number) && new RegExp(`(?<![a-z0-9]|${ALS_BESTELLUNG})${woertlich(number.trim())}(?![a-z0-9])`).test(text);
 }
+
+/** Beginn einer Rechnungsnummer („A-117“, „2026-0012“), aber kein Datum und kein Betrag („01.10.“, „595,00“) */
+const NUMMERNBEGINN = "(?!\\d{1,2}\\.\\d{1,2}\\.|[\\d.]{1,12},\\d\\d)(?:(?<![a-z])[a-z]{1,6}[-/._]?)?\\d";
+
+/** Ob der Text ausdrücklich eine andere Rechnung nennt („Rechnung A-117“) und diese nicht; Haben muss die andere nicht kennen */
+export const nenntAndereRechnung = (purpose: string, number: string): boolean =>
+  !purposeContainsNumber(purpose, number, "alphanumeric") && new RegExp(`${ALS_RECHNUNG}${NUMMERNBEGINN}`).test(purpose.toLowerCase());
