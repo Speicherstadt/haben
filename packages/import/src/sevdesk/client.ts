@@ -9,7 +9,6 @@ import { byParent } from "./nach-beleg.ts";
 import {
   listSchema,
   sevAccountingTypeSchema,
-  sevAssetSchema,
   sevBookkeepingVersionSchema,
   sevCheckAccountSchema,
   sevCheckAccountTransactionLogSchema,
@@ -30,7 +29,6 @@ import {
   sevTaxSetSchema,
   sevVoucherSchema,
   type SevAccountingType,
-  type SevAsset,
   type SevCheckAccount,
   type SevCheckAccountTransaction,
   type SevCheckAccountTransactionLog,
@@ -50,6 +48,7 @@ import {
   type SevVoucher,
   type SevVoucherPos,
 } from "./types.ts";
+import { type SevAsset, sevAssetSchema } from "./types-anlagen.ts";
 import {
   sevContactCustomFieldSchema,
   sevContactCustomFieldSettingSchema,
@@ -189,10 +188,15 @@ export class SevdeskClient {
     return pages(this.#connection, "/CheckAccountTransactionLog", { embed: "checkAccountTransaction" }, sevCheckAccountTransactionLogSchema);
   }
 
-  /** Kontostamm eines Buchungskontos; sevDesk liefert ihn als Liste mit einem Eintrag oder als einzelnes Objekt. */
+  /** Kontostamm eines Buchungskontos mit der Nummer eigener Konten (#3629); als Liste mit einem Eintrag oder als Objekt. */
   async accountingType(accountingTypeId: string): Promise<SevAccountingType> {
     const path = `/AccountingType/${enc(accountingTypeId)}`;
-    const data = await json(this.#connection, path, {}, z.looseObject({ objects: z.union([z.array(sevAccountingTypeSchema), sevAccountingTypeSchema]) }));
+    const data = await json(
+      this.#connection,
+      path,
+      { embed: "accountingSystemNumber" },
+      z.looseObject({ objects: z.union([z.array(sevAccountingTypeSchema), sevAccountingTypeSchema]) }),
+    );
     const objects = Array.isArray(data.objects) ? data.objects : [data.objects];
     if (objects.length !== 1 || String(objects[0]!.id) !== accountingTypeId) throw new SevdeskApiError("Buchungskonto nicht eindeutig gefunden.", 200, path);
     return objects[0]!;
