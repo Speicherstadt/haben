@@ -54,6 +54,7 @@ function maske(positionen: PositionState[], eingetragen: SteuerLautBeleg = {}) {
     umschalten: (basis: Basis) => aktionen().chooseBasis(basis),
     betrag: (platz: number, betrag: string) => aktionen().updatePosition(stand.positionen[platz]!.key, { betrag }),
     satz: (platz: number, taxRate: number) => aktionen().updatePosition(stand.positionen[platz]!.key, { taxRate }),
+    kategorie: (platz: number, category: PositionState["category"]) => aktionen().updatePosition(stand.positionen[platz]!.key, { category }),
     entfernen: (platz: number) => {
       const { key } = stand.positionen[platz]!;
       aktionen().removePositionen((p) => p.key === key);
@@ -139,6 +140,20 @@ describe("Zurück auf 0 % beim Abwählen von § 13b", () => {
     if (satz !== 700) f.satz(2, satz);
     f.waehlen(null);
     expect(f.stand.positionen[2]!.taxRate).toBe(satz);
+  });
+
+  it("unter § 13b auf 7 % gestellt: die festgehaltene Steuer zu 19 % bleibt", () => {
+    const f = mit13b();
+    f.satz(2, 700);
+    f.waehlen(null);
+    expect(f.summen()).toEqual([WIE_AUF_DEM_BELEG[0], { taxRate: 700, net: 10_000, tax: 700, berechnet: 700 }]);
+  });
+
+  it("unter § 13b ganz privat gestellt: die festgehaltene Steuer zu 19 % bleibt", () => {
+    const f = mit13b();
+    f.kategorie(2, "privatentnahme");
+    f.waehlen(null);
+    expect(f.summen()).toEqual(WIE_AUF_DEM_BELEG);
   });
 
   it("ein unter § 13b geänderter Betrag bleibt; die festgehaltene Steuer zu 19 % gehört nicht zu ihm", () => {

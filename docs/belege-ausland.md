@@ -36,7 +36,7 @@ Ohne Wahl bleibt es bei **Vom Lieferanten ausgewiesen**, mit oder ohne deutsche 
 - **Leistungszeitraum** unter **Leistung** eintragen; danach richtet sich der Monat der Meldung (siehe [Wann gemeldet wird](#wann-gemeldet-wird)).
 - **Bezahlt wird netto;** der Bankabgleich erwartet den Nettobetrag.
 - **Hinweis:** Hat der Lieferant eine USt-IdNr. aus einem anderen EU-Land und steht keine Steuer auf dem Beleg, weist Haben darauf hin.
-- **Vorschlag der KI:** Erkennt die [KI-Auslesung](belege.md#ki-auslesung) einen Reverse-Charge-Hinweis, schlägt sie § 13b oder den Erwerb vor und setzt 19 % statt der ausgewiesenen 0 %. Gebucht wird erst, wenn du bestätigst.
+- **Vorschlag der KI:** Erkennt die [KI-Auslesung](belege.md#ki-auslesung) einen Reverse-Charge-Hinweis, schlägt sie § 13b oder den Erwerb vor und setzt 19 % statt der ausgewiesenen 0 %. Passt der Vorschlag nicht, wählst du **Vom Lieferanten ausgewiesen** und stellst den Satz selbst wieder auf 0 %. Gebucht wird erst, wenn du bestätigst.
 
 ??? info "Vereinigtes Königreich und Nordirland"
 
