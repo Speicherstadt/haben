@@ -40,8 +40,8 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
 
   type Zeile = [satz: string, netto: string, steuer: string];
 
-  /** Hochgeladen und von der KI mit diesen Beträgen ausgelesen; je Betrag eine Belegzeile */
-  async function ausgelesen(zeilen: Zeile[], brutto: string) {
+  /** Die nächste Auslesung liefert diese Beträge; je Betrag eine Belegzeile */
+  function kiAntwortet(zeilen: Zeile[], brutto: string) {
     const ki: Extraction = {
       lieferant: "Musterhandel",
       lieferantUstId: null,
@@ -59,6 +59,11 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
       hinweis: null,
     };
     vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: ki, fields: extraction.toFields(ki) });
+  }
+
+  /** Hochgeladen und von der KI mit diesen Beträgen ausgelesen */
+  async function ausgelesen(zeilen: Zeile[], brutto: string) {
+    kiAntwortet(zeilen, brutto);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 28, 5, seq]);
     const { id } = await belege.uploadDocument(actor, { bytes, filename: `beleg-${seq}.jpg` });
     return { id, ...(await belege.getDocument(id))! };
@@ -124,6 +129,18 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     expect(document.extractionError).not.toContain("Haken");
     await belege.bookDocument(actor, id);
     expect((await belege.getDocument(id))!.document.status).toBe("gebucht");
+  }, 60_000);
+
+  it("ohne Vorsteuerabzug laut Angabe am Beleg fehlt der Rat zum Haken nach neuem Auslesen", async () => {
+    await firma("SKR03", "ist");
+    const { id, document } = await ausgelesen([["7.8", "100.00", "7.80"]], "107.80");
+    expect(document.extractionError).toContain("setz den Haken");
+    await sql`update documents set vorsteuer_anteil = 0 where id = ${id}`;
+    kiAntwortet([["7.8", "100.00", "7.80"]], "107.80");
+    await (await belege.reextractQueued(actor, id)).work;
+    const neu = (await belege.getDocument(id))!.document;
+    expect(neu.extractionError).toMatch(/^7,8\u00a0%: Vorsteuer gibt es nur/);
+    expect(neu.extractionError).not.toContain("Haken");
   }, 60_000);
 
   it("19 % bucht wie bisher ohne Bestätigung", async () => {
