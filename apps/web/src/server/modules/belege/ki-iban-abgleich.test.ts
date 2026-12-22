@@ -194,6 +194,25 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     }
   });
 
+  it("liest die KI die Neuerfassung noch einmal aus, gilt deren Auslesung, nicht die des stornierten Belegs", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    const alt = await kiBeleg(GELESENE_IBAN, contactId);
+    await documents.bookDocument(actor, alt);
+    await cancellation.cancelDocument(actor, alt, { reason: "Falsche Kategorie" }, "2026-10-05");
+    const neu = await cancellation.reenterDocument(actor, alt);
+    await sql`update documents set extraction = ${JSON.stringify(antwort(KONTAKT_IBAN, null))}::jsonb where id = ${neu}`;
+    expect(await abgleich.kiIbanAbweichung(neu)).toBeNull();
+    expect(await abgleich.kiIbanAbweichung(alt)).not.toBeNull();
+  });
+
+  it("ersetzen sich Belege im Kreis, endet die Suche ohne Hinweis", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    const a = await kiBeleg(GELESENE_IBAN, contactId);
+    const b = await kiBeleg(GELESENE_IBAN, contactId);
+    await sql`update documents set extraction = null, replaces_document_id = case id when ${a}::uuid then ${b}::uuid else ${a}::uuid end`;
+    expect(await abgleich.kiIbanAbweichung(a)).toBeNull();
+  });
+
   describe("wirkt nicht auf Zahlung und Bankabgleich", () => {
     async function gebucht(iban = KONTAKT_IBAN) {
       const { id: contactId } = await kontakt(iban);
