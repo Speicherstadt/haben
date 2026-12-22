@@ -189,6 +189,74 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Trinkgeld in Belegen aus einem früh
       ],
     ],
     [
+      "Rest beim Netto ändert, welcher Satz den Rest der Steuer bekommt",
+      [
+        { net: "19.99", tax: "2.59", gross: "23.58", tip: "1" },
+        [
+          ["19", "10", "1.90"],
+          ["7", "10", "0.70"],
+        ],
+      ],
+      [
+        [1900, 999, 190],
+        [700, 1_000, 69],
+        [0, 100, 0],
+      ],
+    ],
+    [
+      "zwei gleich große Sätze, Rest bei Netto und Steuer",
+      [
+        { net: "19.99", tax: "2.61", gross: "23.60", tip: "1" },
+        [
+          ["7", "10", "0.70"],
+          ["19", "10", "1.90"],
+        ],
+      ],
+      [
+        [700, 999, 70],
+        [1900, 1_000, 191],
+        [0, 100, 0],
+      ],
+    ],
+    [
+      "zwei gleich große Sätze, Rest beim ersten",
+      [
+        { net: "100.01", tax: "13", gross: "118.01", tip: "5" },
+        [
+          ["7", "50", "3.50"],
+          ["19", "50", "9.50"],
+        ],
+      ],
+      [
+        [700, 5_001, 350],
+        [1900, 5_000, 950],
+        [0, 500, 0],
+      ],
+    ],
+    [
+      "Gutschrift mit zwei Sätzen, Rest beim Netto",
+      [
+        { net: "-120.01", tax: "-20.40", gross: "-145.41", tip: "5" },
+        [
+          ["19", "-100", "-19"],
+          ["7", "-20", "-1.40"],
+        ],
+      ],
+      [
+        [1900, -10_001, -1_900],
+        [700, -2_000, -140],
+        [0, -500, 0],
+      ],
+    ],
+    [
+      "Gutschrift mit negativem Trinkgeld",
+      [{ net: "-100", tax: "-19", gross: "-124", tip: "-5" }, [["19", "-100", "-19"]]],
+      [
+        [1900, -10_000, -1_900],
+        [0, -500, 0],
+      ],
+    ],
+    [
       "Komma im Betrag",
       [{ net: "100", tax: "19", gross: "123.50", tip: "4,5" }, [["19", "100", "19"]]],
       [

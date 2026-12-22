@@ -66,6 +66,7 @@ export function effectiveContactName(alias: string): SQL<string> {
 /**
  * Trinkgeld eines Ausgabebelegs in Cent mit dem Vorzeichen des Belegs, sonst 0. Nur solange die gespeicherten Kategorien
  * genau den Positionen entsprechen: Seit #3637 steht das Trinkgeld als weitere Kategorie dahinter und ist schon aufgeteilt.
+ * Trinkgeld an das Personal ist kein Entgelt, an den Unternehmer selbst schon; Einnahmen bleiben deshalb (Abschn. 10.1 Abs. 5 UStAE).
  */
 function tipOutsideCategories(alias: string): string {
   const { isVoucher, income } = sevdeskVoucher(alias);
@@ -79,18 +80,18 @@ function tipOutsideCategories(alias: string): string {
 
 /**
  * Netto und Steuer je Satz mit dem Trinkgeld als Teil mit 0 %, wie mapSevVoucher mit taxesFromPositions in @haben/import:
- * Der Rest zum Kopf geht beim Netto an den größten Satz, bei der Steuer an den größten mit Steuer.
+ * Der Rest zum Kopf geht beim Netto an den größten Satz, danach bei der Steuer an den dann größten mit Steuer.
  */
 function taxesWithTip(alias: string, tip: string): string {
-  const size = "abs(sum((c.category->>'net')::bigint)) desc, min(c.position)";
-  return `(select jsonb_agg(jsonb_build_object('rate', r.rate,
-        'net', r.net + case when r.largest = 1 then ${alias}.net - r.total_net else 0 end,
-        'tax', r.tax + case when r.largest_taxed = 1 then ${alias}.tax - r.total_tax else 0 end) order by r.first)
-    from (select (c.category->>'rate')::int as rate, sum((c.category->>'net')::bigint) as net, sum((c.category->>'tax')::bigint) as tax, min(c.position) as first,
-        sum(sum((c.category->>'net')::bigint)) over () as total_net, sum(sum((c.category->>'tax')::bigint)) over () as total_tax,
-        row_number() over (order by ${size}) as largest, row_number() over (order by (c.category->>'rate')::int = 0, ${size}) as largest_taxed
-      from jsonb_array_elements(${alias}.categories || jsonb_build_object('rate', 0, 'net', ${tip}, 'tax', 0)) with ordinality as c(category, position)
-      group by 1) r)`;
+  const net = "sum((c.category->>'net')::bigint)";
+  const tax = "sum((c.category->>'tax')::bigint)";
+  const byRate = `select (c.category->>'rate')::int as rate, min(c.position) as first, ${net} as net, ${tax} as tax, sum(${net}) over () as total_net, sum(${tax}) over () as total_tax,
+      row_number() over (order by abs(${net}) desc, min(c.position)) as place
+    from jsonb_array_elements(${alias}.categories || jsonb_build_object('rate', 0, 'net', ${tip}, 'tax', 0)) with ordinality as c(category, position) group by 1`;
+  const withNetRest = `select rate, first, tax, total_tax, net + case when place = 1 then ${alias}.net - total_net else 0 end as net from (${byRate}) by_rate`;
+  const ranked = `select *, row_number() over (order by rate = 0, abs(net) desc, first) as place from (${withNetRest}) with_net_rest`;
+  return `(select jsonb_agg(jsonb_build_object('rate', rate, 'net', net, 'tax', tax + case when place = 1 then ${alias}.tax - total_tax else 0 end) order by first)
+    from (${ranked}) ranked)`;
 }
 
 /**

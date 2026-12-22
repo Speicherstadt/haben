@@ -131,7 +131,7 @@ Für Behörde, Zahlungsziel und Rabatt hat der Kontakt in Haben kein Feld. Skont
 
 **Eigene Kategorien** aus sevDesk haben keine Nummer nach SKR03 und SKR04, nur die Nummer im Kontenrahmen deines sevDesk-Kontos. Haben liest sie mit dem Kontenrahmen ab, den sevDesk dazu nennt. Eine eigene Kategorie „Darlehen“ auf 1705 zählt dann wie das Darlehenskonto. Eine Nummer, die der DATEV-Kontenrahmen nicht kennt (etwa 4531), bleibt „Sonstiges“, ebenso jede eigene Kategorie aus einem anderen Kontenrahmen als SKR03 und SKR04. Ein früherer Abruf hat die Nummer nicht mitgeholt: Ruf einmal erneut ab.
 
-Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag. **Trinkgeld** führt sevDesk neben den Positionen. Haben nimmt es ohne Umsatzsteuer zur Kategorie der Position mit dem größten Nettobetrag, bei einer Bewirtung also zur Bewirtung. Bei Belegen aus einem früheren Abruf steckt es in der Archivkopie noch im Netto des größten Steuersatzes. Haben rechnet es dort beim Lesen heraus, du musst nicht erneut abrufen.
+Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag. **Trinkgeld** führt sevDesk neben den Positionen. Haben nimmt es ohne Umsatzsteuer zur Kategorie der Position mit dem größten Nettobetrag, bei einer Bewirtung also zur Bewirtung. Das gilt auch für Belege aus einem früheren Abruf, du musst nicht erneut abrufen. Belege, die du vorher schon in Haben übernommen hast, behalten ihre Aufteilung: Dort steckt das Trinkgeld im Netto des größten Steuersatzes.
 
 ### Weder Einnahme noch Ausgabe
 
