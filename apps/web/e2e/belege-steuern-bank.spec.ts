@@ -24,7 +24,7 @@ import { receiptJpeg } from "./belegbild.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
 import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
-import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import { bilder, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -700,6 +700,14 @@ test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Bu
   await hinweisSteht();
   await expect(pruefen).not.toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // Weit unten neu geladen bleibt die gescrollte Stelle: Ein Hinweis, der schon da war, holt sich nicht ins Bild
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await bilder(page);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await hinweisSteht();
+  await bilder(page);
+  expect(await titelFrei()).toBe(false);
   await page.setViewportSize(desktop);
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
