@@ -106,7 +106,7 @@ Rechnungen, die deine Kunden noch nicht bezahlt haben, und Eingangsrechnungen, d
 Fehlt der Ausgangsrechnung ein verknüpfter Kontakt, nutzt Haben einen einzelnen aktiven Kontakt gleichen Namens (ohne Rand-Leerzeichen, unabhängig von Groß- und Kleinschreibung) und ergänzt bei Bedarf die Kundenrolle. Bei keinem oder mehreren Treffern oder wenn sich die beiderseits angegebene PLZ oder der Ort unterscheiden, legt Haben den Kontakt aus der Rechnungsadresse neu an.
 
 > [!CAUTION]
-> **Übernehmen** lässt sich nicht rückgängig machen: Die Rechnung ist danach festgeschrieben, der Beleg gebucht, und der [Stichtag](#stichtag) steht für alle weiteren Posten fest. Eine übernommene Rechnung korrigierst du nur noch mit einer [Stornorechnung](rechnungen-korrigieren.md#storno-und-rechnungskorrektur); einen übernommenen Beleg kannst du gar nicht stornieren, weil er schon im alten Programm gebucht ist, mit Vorsteuerabzug auch angemeldet ([Stornieren](belege.md#stornieren-und-neu-erfassen)). Prüfe vorher Stichtag, Kontakt und Beträge.
+> **Übernehmen** lässt sich nicht rückgängig machen: Die Rechnung ist danach festgeschrieben, der Beleg gebucht, und der [Stichtag](#stichtag) steht für alle weiteren Posten fest. Eine übernommene Rechnung korrigierst du nur noch mit einer [Stornorechnung](rechnungen-korrigieren.md#storno-und-rechnungskorrektur); einen übernommenen Beleg kannst du gar nicht stornieren, weil er schon im alten Programm gebucht ist, mit Vorsteuerabzug auch angemeldet ([Stornieren](belege.md#stornieren-und-neu-erfassen)). Prüfe vorher Stichtag, Kontakt und Beträge. Bei sevDesk vorher **Erneut abrufen**: Haben trägt dann Zahlungen nach, die dort seit dem letzten Abruf dazugekommen sind ([Zahlungen](sevdesk.md#zahlungen)).
 
 Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage zwischen Stichtag und Abrufbeginn als Datei hoch.
 
@@ -218,6 +218,7 @@ Für jedes Geschäftsjahr, aus dem Belege, Buchungen oder Dateien vorliegen, zei
 | Jeder Beleg hat eine Datei | kein Beleg des Jahres ohne Datei ist; bestätigte und Buchungen ohne Beleg zählen getrennt ([Dateistand](#dateistand)). **Belege mit fehlender Datei ansehen** zeigt die Liste |
 | DATEV-Buchungsstapel übernommen | Buchungen mit Datum in diesem Jahr eingelesen sind |
 | Jede Buchung mit Belegnummer findet ihren Beleg | jede Buchung mit Belegfeld 1 einen Beleg mit derselben Nummer (Leerzeichen, führende Nullen und Groß-/Kleinschreibung egal) oder über den Beleglink findet; Buchungen ohne Belegnummer, etwa Umbuchungen, zählt Haben nur |
+| Kein übernommener Posten schon vor dem Stichtag bezahlt | nur bei sevDesk und nur sichtbar, wenn nicht erfüllt: Nach einem späteren Abruf war ein übernommener Posten schon bis zum Stichtag ganz oder teilweise ausgeglichen. In Haben ändert sich nichts; prüfe ihn |
 | IDEA-Export archiviert | eine Datei der Art IDEA mit diesem Jahr vorliegt |
 | ELSTER-Protokolle archiviert | mindestens ein ELSTER-Protokoll mit diesem Jahr vorliegt |
 | Kontoauszüge archiviert | mindestens ein Kontoauszug mit diesem Jahr vorliegt |

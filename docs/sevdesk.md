@@ -176,7 +176,11 @@ Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Ba
 
 Die Belegansicht zeigt jede Zahlung und die Korrekturen mit Wirkung. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung. Ergeben sie ihn nicht (etwa bei Verrechnung oder Zahlung und Rückbuchung), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
 
-Zahlungen, die sevDesk erst nach dem Abruf eines Belegs eingetragen hat, holt jeder neue Abruf mit. Sie zählen noch nicht, weil die Archivkopie den Stand ihres Abrufs zeigt ([#2645](https://github.com/Speicherstadt/haben/issues/2645)).
+**Nach dem Abruf bezahlt:** Führt sevDesk einen Beleg inzwischen anders, etwa als bezahlt oder nach einer aufgehobenen Zahlung wieder als offen, trägt **Erneut abrufen** den neuen Stand nach. Er ersetzt den alten bei den offenen Posten, im Gesamtumsatz und in der Umsatzsteuer je Monat: Bei Ist-Versteuerung zählt die Steuer im Monat der nachgetragenen Zahlung, bei Soll-Versteuerung bleibt sie beim Belegdatum. Ergeben die Zahlungen den neuen Stand nicht, ist er unklar wie oben.
+
+- Die Archivkopie bleibt unverändert. Der Nachtrag steht im Änderungsprotokoll und im Jahresexport (`lexoffice/zahlungsstand.csv`), die Belegansicht nennt sein Datum.
+- Ein schon übernommener offener Posten bleibt in Haben, wie er ist. War er nach dem neuen Stand schon bis zum Stichtag bezahlt, meldet es der [Abgleich](umzug.md#schritt-5-abgleich-je-jahr).
+- Eine Sicherung aus der Web-Oberfläche trägt nur nach, wenn sie neuer ist als der Stand in Haben.
 
 ### Stornierte Rechnungen
 
