@@ -93,12 +93,16 @@ describe("Festgehaltene Steuer bei § 13b: nur der Satz, dessen Beträge sich ä
     ]);
   });
 
-  it("eine leere Zeile zu 0 % ändert keinen Betrag und gibt nichts frei", () => {
-    const f = maske([...zweiZuNeunzehn(), neuePosition([], 0)]);
+  it.each([
+    { zeile: "leere Zeile", position: () => neuePosition([], 0) },
+    { zeile: "Zeile nur mit Beschreibung", position: () => ({ ...neuePosition([], 0), description: "Versand" }) },
+    { zeile: "Zeile über 0,00 €", position: () => ({ ...brutto("0,00", 0), description: "Versand" }) },
+  ])("eine $zeile zu 0 % ändert keinen Betrag und gibt nichts frei", ({ position }) => {
+    const f = maske([...zweiZuNeunzehn(), position()]);
     f.umschalten("netto");
     f.waehlen("eu");
     f.waehlen(null);
-    expect(f.stand.steuerLautBeleg).toEqual({ 1900: "3,80" });
+    expect(f.summen()).toEqual([{ taxRate: 1900, net: 2_006, tax: 380, berechnet: 381 }]);
   });
 
   it("von § 13b auf Erwerb gewechselt bleibt es bei der gerechneten Steuer", () => {
