@@ -154,10 +154,10 @@ function McpIntro() {
       </p>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Über die REST-API legen eigene Werkzeuge und Automationen Kontakte und Rechnungsentwürfe an, etwa aus Bestellungen bei Etsy oder eBay, und liefern
-        Belege, etwa aus einem Dokumentenarchiv; sie landen unter Belege als „Zu prüfen“. Die API bucht nichts und schreibt nichts fest, mit einer Ausnahme: Ein
-        Token mit dem Recht <span className="mono">rechnungen:festschreiben</span> schreibt bereits bezahlte Entwürfe der Quelle, die du beim Anlegen wählst,
-        fest (samt Buchung) und versendet sie auf Wunsch per E-Mail, unbezahlte nur mit dem Haken dafür.{" "}
-        <NewTabLink href={API_DOCS}>Anleitung zur API</NewTabLink>
+        Belege, etwa aus einem Dokumentenarchiv; sie landen unter Belege als „Zu prüfen“. Gebucht und festgeschrieben wird nur mit eigenen Rechten: Ein Token
+        mit dem Recht <span className="mono">rechnungen:festschreiben</span> schreibt bereits bezahlte Entwürfe der Quelle, die du beim Anlegen wählst, fest
+        (samt Buchung) und versendet sie auf Wunsch per E-Mail, unbezahlte nur mit dem Haken dafür; eines mit <span className="mono">belege:buchen</span> bucht
+        geprüfte Belege. <NewTabLink href={API_DOCS}>Anleitung zur API</NewTabLink>
       </p>
       <div className="banner banner-info" style={{ maxWidth: 760 }}>
         Was der Assistent liest, geht an den Anbieter des Modells, bei Claude also an die Server von Anthropic, auch wenn Haben nur im Heimnetz läuft. Ganz

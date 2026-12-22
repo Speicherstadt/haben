@@ -4,7 +4,7 @@ import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
 import { type HistoryEntry, HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
-import { Tag } from "../../../components/Status.tsx";
+import { Trait } from "../../../components/Status.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
 import { ELSTER_KIND_LABEL, elsterNotice, type ElsterKind } from "../../../lib/elster.ts";
@@ -249,7 +249,7 @@ function zmHistory(data: Data): HistoryEntry[] {
     id: data.vermerk.id,
     title: (
       <>
-        Abgabe vermerkt <Tag>außerhalb von Haben</Tag>
+        Abgabe vermerkt <Trait>außerhalb von Haben</Trait>
       </>
     ),
     facts: [zeilenZahl(data.vermerk.zeilen.length), `Kennung ${data.vermerk.kennung}`],

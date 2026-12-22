@@ -2047,7 +2047,7 @@
     "packages/import/src/fastbill/vorlagen.test.ts": 8,
     "packages/import/src/fastbill/zeiten-pruefung.test.ts": 1,
     "packages/import/src/fastbill/zeiten.test.ts": 4,
-    "packages/import/src/fints/camt-leer.test.ts": 70,
+    "packages/import/src/fints/camt-ohne-saldo.test.ts": 70,
     "packages/import/src/fints/camt-tage.test.ts": 411,
     "packages/import/src/fints/map.test.ts": 9,
     "packages/import/src/fints/medienabruf.test.ts": 45,

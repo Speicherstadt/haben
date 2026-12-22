@@ -109,6 +109,11 @@ describe.skipIf(!testDatabaseUrl)("Kreditkarte (Postgres, #2615)", () => {
     expect(await zeilen(u)).toContainEqual({ date: "2026-10-01", account: "1730", debit: 50_000, credit: 0 });
   });
 
+  it("die Datenbank lehnt die automatische Zuordnung an der Kreditkarte ab, am Zahlungsdienstleister nicht (#3714)", async () => {
+    const k = await karte(u);
+    await expect(u.sql`update bank_accounts set auto_allocation_enabled = true where id = ${k.id}`).rejects.toThrow(/bank_accounts_auto_allocation/);
+  });
+
   it("Zweck und Sachkonto ändern sich nur vor der ersten Buchung", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
     const k = await karte(u);
@@ -136,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Kreditkarte (Postgres, #2615)", () => {
       (await u.sql`select purpose, ledger_index, bank_ledger_index, card_clearing_account from bank_accounts where id = ${u.kontoId}`)[0];
     expect(await stand()).toEqual({ purpose: "kreditkarte", ledger_index: 1, bank_ledger_index: null, card_clearing_account: false });
     await expect(u.bank.updateAccount(actor, { id: u.kontoId, name: "Karte", autoAllocationEnabled: true })).rejects.toThrow(
-      /nicht an Privatkonto, Kreditkarte/,
+      /nicht an Privatkonto oder Kreditkarte/,
     );
     await u.bank.updateAccount(actor, { id: u.kontoId, name: "Girokonto", purpose: "geschaeft" });
     expect(await stand()).toEqual({ purpose: "geschaeft", ledger_index: null, bank_ledger_index: null, card_clearing_account: false });

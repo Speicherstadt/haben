@@ -6,7 +6,18 @@ import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, belegLoeschen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
-import { aufBrutto, aufNetto, bruttoFeld, nettoEintragen, nettoFeld, positionHinzufuegen, positionsKarte, steuerLautBeleg } from "./beleg-positionen.ts";
+import {
+  aufBrutto,
+  aufNetto,
+  bruttoFeld,
+  kategorieFeld,
+  nettoEintragen,
+  nettoFeld,
+  positionHinzufuegen,
+  positionsKarte,
+  satzFeld,
+  steuerLautBeleg,
+} from "./beleg-positionen.ts";
 import { gehe, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 const summen = (page: Page) => positionsKarte(page).locator(".summen-tabelle");
@@ -96,6 +107,7 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
   });
   steuerspaltePruefen(getPage);
   einfuhrumsatzsteuerPruefen(getPage, durchlauf);
+  einfuhrumsatzsteuerSammelbelegPruefen(getPage);
   privatanteilVorschauPruefen(getPage);
   entnahmeNachSteuerLautBelegPruefen(getPage);
   davonPrivatNachSteuerLautBelegPruefen(getPage);
@@ -279,6 +291,34 @@ function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       } finally {
         await sql.end();
       }
+    }
+  });
+}
+
+function einfuhrumsatzsteuerSammelbelegPruefen(getPage: () => Page) {
+  test("Einfuhrumsatzsteuer, Zoll und Gebühr stehen auf einem Beleg und werden je Position gebucht (#3648)", async ({ browser }) => {
+    const page = getPage();
+    const route = await belegAnlegen(page, browser);
+    try {
+      // Position 1: die Gebühr des Frachtführers mit Umsatzsteuer; dazu der Bescheid und der Zoll zu 0 %
+      await positionHinzufuegen(page);
+      await waehleKategorie(kategorieFeld(page, 2), "einfuhrumsatzsteuer");
+      await pickTaxRate(satzFeld(page, 2), "0");
+      await nettoEintragen(page, "380,00", 2);
+      await positionHinzufuegen(page);
+      await waehleKategorie(kategorieFeld(page, 3), "zoelle");
+      await pickTaxRate(satzFeld(page, 3), "0");
+      await nettoEintragen(page, "45,00", 3);
+      await expect(page.getByText(/nicht mit anderen Kategorien aufteilen/)).toHaveCount(0);
+      // „So wird gebucht“ rechnet aus dem Stand des Formulars: die Einfuhrumsatzsteuer eigens, die Vorsteuer nur auf die Gebühr
+      const buchung = page.getByRole("region", { name: "So wird gebucht" });
+      await buchung.locator("summary").click();
+      await expect(buchung.getByRole("row", { name: /Einfuhrumsatzsteuer/ })).toContainText("380,00");
+      await expect(buchung.getByRole("row", { name: /Vorsteuer 19\s%/ })).toContainText("19,00");
+      await expect(buchung.getByRole("row", { name: /Verbindlichkeiten/ })).toContainText("544,00");
+    } finally {
+      await belegLoeschen(page);
+      await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
     }
   });
 }

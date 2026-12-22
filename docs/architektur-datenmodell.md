@@ -37,6 +37,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `elster_certificates` | ELSTER-Zertifikatsdatei, verschlüsselt | Audit ohne Chiffrat und PIN |
 | `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice und externer Referenz eines Dienstes (`external_source`, `external_id`, zusammen eindeutig) | nicht löschbar, versioniert, Audit |
 | `contact_versions` | Stand eines Kontakts je Version | nur anhängen, Audit |
+| `tags` | Tags (#2377): Name bis 40 Zeichen ohne Komma, eindeutig ohne Rücksicht auf Groß- und Kleinschreibung | löschbar, Audit, kein `TRUNCATE` |
+| `contact_tags` | Zuordnung eines Tags zu einem Kontakt, nicht Teil der Kontaktversion | löschbar, Audit, kein `TRUNCATE` |
 | `bankverbindungen` | Weitere Zahlungskonten für Rechnungen und Angebote: Bezeichnung, IBAN (eindeutig), BIC, Bank, Kontoinhaber | löschbar, Audit |
 | `contact_persons` | Ansprechpartner eines Kontakts | nicht löschbar, deaktivieren statt löschen, Audit, kein `TRUNCATE` |
 | `sepa_mandates` | SEPA-Lastschriftmandate eines Kunden: Mandatsreferenz (eindeutig ohne Rücksicht auf Groß- und Kleinschreibung), Datum der Unterschrift, CORE oder B2B, Sequenz des ersten Einzugs aus Haben, letzter Einzug vor Haben, Kontoinhaber, IBAN, BIC | nur anhängen, Audit |
@@ -44,7 +46,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sepa_mandate_revocations` | Widerruf eines Mandats mit Tag und Grund | nur anhängen, Audit |
 | `ustid_bestaetigungen` | Bestätigungen ausländischer USt-IdNrn. beim BZSt | nur anhängen, Audit, kein `TRUNCATE` |
 | `datev_personenkonten` | Debitoren und Kreditoren, die ein DATEV-Export geschrieben hat, je Kontakt und Rolle die erste Ausgabe | nur anhängen, Audit; ab dem ersten Export ist die Nummer am Kontakt fest |
-| `reserved_ledger_accounts` | Freigehaltene Debitoren und Kreditoren gelöschter Kontakte aus einem Umzug (Rolle, Nummer, Herkunft, Name) | nur anhängen, Audit |
+| `reserved_ledger_accounts` | Freigehaltene Debitoren und Kreditoren gelöschter Kontakte aus einem Umzug und jeder Sammelkreditor des DATEV-Exports, auch ein früherer (Rolle, Nummer, Herkunft, Name) | nur anhängen, Audit |
 | `bank_accounts` | Bankkonten, über die IBAN zugeordnet; Kreditkarten auch ohne IBAN | Ausschließen nur ohne zugeordneten Umsatz, nach `closed_on` (stillgelegt) kein Umsatz mehr und nie zugleich ausgeschlossen, Verrechnungs- und Sachkonto fest ab dem ersten zugeordneten Umsatz oder Anfangsbestand, Audit |
 | `company_logo` | Aktuelles Firmenlogo (PNG oder JPEG) für Rechnungen, Angebote und Mahnungen | Audit ohne Bilddaten (mit SHA-256) |
 | `letterhead_background` | Aktuelles Briefpapier (PNG oder JPEG oder geprüftes PDF) hinter den Belegen | Audit ohne Bilddaten (mit SHA-256) |

@@ -171,11 +171,11 @@ export const accountSettingsSchema = z.object({
   autoFeeBookingEnabled: z.boolean().optional(),
 });
 
-/** Die Automatik gibt es nur am Bankkonto: Privatkonto und Kreditkarte buchen keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln */
+/** Die Automatik gibt es am Bankkonto und am Zahlungsdienstleister (#3714): Privatkonto und Kreditkarte buchen keine Rechnungen */
 function automatik(account: typeof schema.bankAccounts.$inferSelect, purpose: string, gewuenscht: boolean | undefined): boolean {
-  const moeglich = purpose !== "privat" && purpose !== "zahlungsdienstleister" && purpose !== "kreditkarte";
+  const moeglich = purpose !== "privat" && purpose !== "kreditkarte";
   if (gewuenscht && !moeglich)
-    throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto, nicht an Privatkonto, Kreditkarte oder Zahlungsdienstleister.");
+    throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto oder Zahlungsdienstleister, nicht an Privatkonto oder Kreditkarte.");
   return moeglich && (gewuenscht ?? account.autoAllocationEnabled);
 }
 

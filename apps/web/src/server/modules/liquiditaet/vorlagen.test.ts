@@ -140,8 +140,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
       category: "einfuhrumsatzsteuer",
       amounts: [{ taxRate: 0, net: 38_000, tax: 0 }],
     });
-    // Ein Bescheid zusammen mit einer Miete (aus der Zeit der Kopfkategorie, #355): keine Zollgutschrift über das ganze
-    // Brutto, ohne Steuerausweis auch sonst keine Vorsteuer
+    // Ein Bescheid zusammen mit einer Miete (#3648): Kz 62 nur aus der Position der Einfuhrumsatzsteuer, nicht über das ganze
+    // Brutto; die Miete ohne Steuerausweis trägt keine Vorsteuer
     const gemischt = await dauerbeleg("Zoll und Miete", {
       next: "2026-12-01",
       end: "2026-12-31",
@@ -157,7 +157,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
         [halb, -7],
         [zwei, -14],
         [zoll, -38_000],
-        [gemischt, 0],
+        [gemischt, -1_000],
       ]),
     );
 
@@ -171,6 +171,22 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
         [gemischt, 0],
       ]),
     );
+  });
+
+  it("erwartet für einen Dauerbeleg mit Einfuhrumsatzsteuer neben Zoll Kz 62 als Vorsteuer (#3648)", async () => {
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const sammel = await dauerbeleg("Sammel", {
+      next: "2026-12-01",
+      end: "2026-12-31",
+      amounts: [
+        { taxRate: 0, net: 38_000, tax: 0, category: "einfuhrumsatzsteuer" },
+        { taxRate: 0, net: 4_500, tax: 0, category: "zoelle" },
+      ],
+    });
+    const posten = await dauerbelege.dauerbelegPosten(await kontext.ladeKontext("2026-11-20", "13w"));
+    expect(posten.filter((p) => p.quelle.id === sammel)).toEqual([
+      expect.objectContaining({ betrag: 42_500, steuer: { betrag: -38_000, datum: "2026-12-01" } }),
+    ]);
   });
 
   it.each([

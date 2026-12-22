@@ -616,6 +616,11 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   await expect(zeile.getByRole("checkbox")).toBeEnabled();
   await expect(zeile).toContainText("DE02 1203 0000 0000 2020 51");
   await expect(zeile).toContainText("Am Beleg entschieden: IBAN der E-Rechnung nur für diesen Beleg");
+  // 12px zum nächsten Hinweis (DESIGN.md, Karten), auch mit der leeren Ansage zur gelesenen IBAN (#487) auf der Seite
+  await go(`${ibanBeleg}?geprueft=true`);
+  const oben = (await pruefen.boundingBox())!;
+  const unten = (await page.locator(".banner-ok").filter({ hasText: "Alle Belege geprüft" }).boundingBox())!;
+  expect(Math.round(unten.y - oben.y - oben.height)).toBe(12);
   // Der Kontakt bleibt, wie er war
   await go("/kontakte");
   await page

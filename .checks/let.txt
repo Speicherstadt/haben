@@ -678,7 +678,6 @@
 1 packages/import/src/camt.ts let currency
 1 packages/import/src/camt.ts let current
 1 packages/import/src/camt.ts let pending
-1 packages/import/src/camt.ts let sum
 1 packages/import/src/commerzbank.ts let i
 1 packages/import/src/consorsbank.ts let pending
 1 packages/import/src/csv-import/assets.ts let asset

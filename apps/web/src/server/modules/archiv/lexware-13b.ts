@@ -1,18 +1,19 @@
-import { isLexware13b, lexwareReverseCharge, unknownLexwareReverseCharge, type LegacyVatVoucher } from "@haben/core";
+import { isLexwareReverseCharge, lexwareReverseCharge, unknownLexwareReverseCharge, type LegacyVatVoucher } from "@haben/core";
 import { sql } from "drizzle-orm";
 import type { LegacyCategoryRow, LegacySource } from "../../db/schema.ts";
 import type { ReconciliationCheck } from "./umzug-abgleich.ts";
 
 /*
- * § 13b-Positionen der Eingangsbelege aus Lexware Office im Abgleich (#2706). Die Beträge kommen schon ohne Steuer an
- * (auswertungen/lexware-13b.ts); die Kennzahlen folgen aus der Kategorie je Position (packages/core/src/legacy-13b.ts).
+ * Positionen nach § 13b und innergemeinschaftliche Erwerbe der Eingangsbelege aus Lexware Office im Abgleich (#2706). Die
+ * Beträge kommen schon ohne Steuer an (auswertungen/lexware-13b.ts); die Kennzahlen folgen aus Kategorie und Satz je Position
+ * (packages/core/src/legacy-13b.ts).
  */
 
 type Beleg = { source: LegacySource; direction: "einnahme" | "ausgabe"; date: string; categories: LegacyCategoryRow[] };
 
 const isPurchase = (v: Beleg) => v.source === "lexoffice" && v.direction === "ausgabe";
 
-/** Je § 13b-Kennzahl eines Belegs eine eigene Ausgabe für `legacyVatByMonth`, neben der Vorsteuer der übrigen Positionen */
+/** Je Kennzahl nach § 13b oder Erwerb eines Belegs eine eigene Ausgabe für `legacyVatByMonth`, neben der Vorsteuer der übrigen Positionen */
 export function lexware13bVouchers(v: Beleg): LegacyVatVoucher[] {
   if (!isPurchase(v)) return [];
   return lexwareReverseCharge(v.categories, v.date).map(({ net, vatFields }) => ({
@@ -32,7 +33,7 @@ export function lexware13bVouchers(v: Beleg): LegacyVatVoucher[] {
  * Web-Oberfläche und ist nicht dokumentiert; gesehen ist nur `false` bei Kategorien ohne § 13b
  * (packages/import/test-fixtures/lexoffice-web). Darum warnt es nur und ordnet nichts zu.
  */
-export const LEXWARE_REVERSE_CHARGE = sql<
+export const LEXWARE_REVERSE_CHARGE_FLAG = sql<
   (string | null)[]
 >`jsonb_path_query_array(lexoffice_vouchers.raw, '$.web.details.bookkeepingVoucherItems[*].* ? (@.reverseCharge == true).name')`;
 
@@ -44,18 +45,18 @@ function named(vouchers: string[][], where: string): string[] {
   return [`${hits.length} ${hits.length === 1 ? "Ausgabe" : "Ausgaben"} ${where}: ${names}`];
 }
 
-/** Punkt im Abgleich: Kategorien nach § 13b, deren Kennzahlen Haben nicht kennt; die richtige nennt nur Lexware Office */
+/** Punkt im Abgleich: § 13b und Erwerbe, deren Kennzahlen Haben nicht kennt; die richtige nennt nur Lexware Office */
 export function lexware13bChecks(rows: (Beleg & { reverseCharge: (string | null)[] })[]): ReconciliationCheck[] {
   const purchases = rows.filter(isPurchase);
   const details = [
     ...named(
-      purchases.map((v) => unknownLexwareReverseCharge(v.categories)),
+      purchases.map((v) => unknownLexwareReverseCharge(v.categories, v.date)),
       "unter „Andere Bezüge“",
     ),
     ...named(
-      purchases.map((v) => v.categories.map((c) => c.name).filter((name) => v.reverseCharge.includes(name) && !isLexware13b(name))),
+      purchases.map((v) => v.categories.map((c) => c.name).filter((name) => v.reverseCharge.includes(name) && !isLexwareReverseCharge(name))),
       "wie normale Eingangsbelege gerechnet, in Lexware Office aber als Reverse Charge geführt",
     ),
   ];
-  return details.length > 0 ? [{ ok: false, label: "Kennzahlen jeder § 13b-Kategorie erkannt", detail: details.join("; ") }] : [];
+  return details.length > 0 ? [{ ok: false, label: "Kennzahlen für § 13b und innergemeinschaftlichen Erwerb erkannt", detail: details.join("; ") }] : [];
 }

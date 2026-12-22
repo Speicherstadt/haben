@@ -34,6 +34,25 @@ export function formatDuration(minutes: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
+/*
+ * Von und Bis eines Eintrags (#2572): Uhrzeiten am Arbeitstag in Minuten seit Mitternacht, ohne Zeitzone und ohne Pause.
+ * Beide liegen am selben Tag, spätestens 23:59, Bis nach Von; die Dauer ist dann die Differenz.
+ */
+
+export const TIME_ORDER_MESSAGE = "Bis muss nach Von liegen. Über Mitternacht oder mit Pause legst du zwei Einträge an.";
+
+/** Liest eine Uhrzeit: "9:00", "9.30", "0930" oder "9"; null, wenn es keine zwischen 0:00 und 23:59 ist */
+export function parseClockTime(input: string): number | null {
+  const match = /^(\d{1,2})(?:[:.]?([0-5]\d))?$/.exec(input.trim());
+  if (!match || Number(match[1]) > 23) return null;
+  return Number(match[1]) * 60 + Number(match[2] ?? 0);
+}
+
+/** "9:00–10:30"; leer ohne Uhrzeiten */
+export function formatTimeRange(start: number | null | undefined, end: number | null | undefined): string {
+  return start == null || end == null ? "" : `${formatDuration(start)}–${formatDuration(end)}`;
+}
+
 /** Einheit der Positionen aus „Abrechnen“; der Abgleich mit dem Stundennachweis zählt nur Positionen in ihr */
 export const SERVICE_UNIT: UnitLabel = "Std.";
 

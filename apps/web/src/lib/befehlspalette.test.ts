@@ -171,6 +171,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     expect(SETTINGS_AREAS.filter((area) => area.gruppe === "erweitert").map((area) => area.id)).toEqual([
       "bereiche",
       "konten",
+      "stammdaten",
       "waehrung",
       "ki",
       "seiten",

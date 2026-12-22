@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ericMeldungen } from "./formatprobe.ts";
+import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { buildGewStXml, type GewStXmlInput } from "./gewst.ts";
 import { ericHomeIn } from "./install.ts";
 import { buildKstXml, type KstXmlInput } from "./kst.ts";

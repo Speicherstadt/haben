@@ -232,7 +232,7 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Gebühren automatisch buchen (Postgres
     expect(await zuordnungen()).toHaveLength(1);
   });
 
-  it("ordnet am PayPal-Konto keine Zahlungseingänge zu, auch wenn sie eindeutig wären", async () => {
+  it("bucht die Zahlung zur Gebühr nur mit dem Haken für Zahlungseingänge, dann brutto auf ihre Rechnung (#3714)", async () => {
     await firma();
     await leeren(sql)`truncate invoice_lines, invoices, invoice_number_counters, contact_versions, contacts cascade`;
     const contacts = await import("../stammdaten/contacts.ts");
@@ -259,13 +259,17 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Gebühren automatisch buchen (Postgres
       lines: [{ description: "Abo", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
     });
     const r = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
-    await verbinden();
+    const konto = await verbinden();
     rows = [{ id: "ZAHLUNG0000000002", code: "T0006", betrag: "595.00", gebuehr: "-3.00" }];
     zweck = `Rechnung ${r.number}`;
     await abrufen(rows);
     await auto.automatischZuordnen();
     zweck = undefined;
-    expect(await zuordnungen()).toEqual([{ ref: "ZAHLUNG0000000002-gebuehr", kind: "gebuehren", amount: -300 }]);
+    const gebuehr = { ref: "ZAHLUNG0000000002-gebuehr", kind: "gebuehren", amount: -300 };
+    expect(await zuordnungen()).toEqual([gebuehr]);
+    await bank.updateAccount(actor, { id: konto, name: "PayPal", autoAllocationEnabled: true });
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 1, fehler: [] });
+    expect(await zuordnungen()).toEqual([{ ref: "ZAHLUNG0000000002", kind: "invoice", amount: 59_500 }, gebuehr]);
   });
 
   it("übergeht eine als Dublette bestätigte Gebühr ohne Meldung", async () => {
@@ -295,16 +299,16 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Gebühren automatisch buchen (Postgres
     ).rejects.toThrow("bank_accounts_");
   });
 
-  it("trennt die Einstellung von der Zuordnung der Zahlungseingänge, die es am PayPal-Konto nicht gibt", async () => {
+  it("trennt die Einstellung von der Zuordnung der Zahlungseingänge (#3714)", async () => {
     await firma();
     const konto = await verbinden();
-    await expect(bank.updateAccount(actor, { id: konto, name: "PayPal", autoAllocationEnabled: true })).rejects.toThrow("Bankkonto");
-    expect((await sql`select auto_allocation_enabled as zuordnung, auto_fee_booking_enabled as gebuehren from bank_accounts where id = ${konto}`)[0]).toEqual({
-      zuordnung: false,
-      gebuehren: true,
-    });
+    const einstellungen = async () =>
+      (await sql`select auto_allocation_enabled as zuordnung, auto_fee_booking_enabled as gebuehren from bank_accounts where id = ${konto}`)[0];
+    expect(await einstellungen()).toEqual({ zuordnung: false, gebuehren: true });
     // Ein Speichern ohne die Einstellung lässt sie stehen
-    await bank.updateAccount(actor, { id: konto, name: "PayPal neu" });
-    expect((await sql`select auto_fee_booking_enabled as an from bank_accounts where id = ${konto}`)[0]!.an).toBe(true);
+    await bank.updateAccount(actor, { id: konto, name: "PayPal neu", autoAllocationEnabled: true });
+    expect(await einstellungen()).toEqual({ zuordnung: true, gebuehren: true });
+    await bank.updateAccount(actor, { id: konto, name: "PayPal neu", autoFeeBookingEnabled: false });
+    expect(await einstellungen()).toEqual({ zuordnung: true, gebuehren: false });
   });
 });

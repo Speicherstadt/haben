@@ -108,15 +108,17 @@ export function gbrPartnerDerBuchung(buchung: SQL = sql`${schema.journalEntries}
     where z.journal_entry_id = coalesce(${buchung}.reverses_id, ${buchung}.id) order by z.version desc limit 1))`;
 }
 
+const FELD = { felder: ["gbrPartnerNumber"] };
+
 /** Geldbewegungen in der GbR benötigen eine explizite Person, bei anderen Rechtsformen ist das Feld unzulässig. */
 export async function gbrPartnerForPosting(tx: Tx, isGbrMovement: boolean, number: number | undefined): Promise<number | null> {
   if (!isGbrMovement) {
-    if (number !== undefined) throw new UserError("Die Gesellschafterauswahl gilt für Einlagen und Entnahmen einer GbR.");
+    if (number !== undefined) throw new UserError("Die Gesellschafterauswahl gilt für Einlagen und Entnahmen einer GbR.", FELD);
     return null;
   }
-  if (!gbrPartnerNumberSchema.safeParse(number).success) throw new UserError("Wähle einen Gesellschafter für die Einlage oder Entnahme.");
+  if (!gbrPartnerNumberSchema.safeParse(number).success) throw new UserError("Wähle einen Gesellschafter für die Einlage oder Entnahme.", FELD);
   const [partner] = await tx.select({ number: schema.gbrPartners.id }).from(schema.gbrPartners).where(eq(schema.gbrPartners.id, number!));
-  if (!partner) throw new UserError("Gesellschafter nicht gefunden.");
+  if (!partner) throw new UserError("Gesellschafter nicht gefunden.", FELD);
   return partner.number;
 }
 

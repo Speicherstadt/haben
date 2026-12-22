@@ -7,8 +7,11 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /*
  * Eingangsbelege nach § 13b UStG aus Lexware Office (#2706). Dort trägt man den Nettobetrag ein und wählt eine
  * § 13b-Kategorie; die Steuer rechnet Lexware dazu (https://help.lexware.de/de-form/articles/548215). In der Sicherung sieht
- * die Position aus wie jede andere mit 19 %. Der ganze Weg: ZIP der Web-Oberfläche → Archiv → Abgleich. Beträge erfunden.
+ * die Position aus wie jede andere mit 19 %. Der innergemeinschaftliche Erwerb (§ 1a UStG) wird genauso erfasst
+ * (https://help.lexware.de/de-form/articles/548213). Der ganze Weg: ZIP der Web-Oberfläche → Archiv → Abgleich. Beträge erfunden.
  */
+
+const ERWERB = "Innergemeinschaftlicher Erwerb";
 
 interface Position {
   category: string;
@@ -176,7 +179,7 @@ function api(b: Beleg): typeof fetch {
   }) as typeof fetch;
 }
 
-describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Eingangsbelege nach § 13b und Erwerbe aus Lexware Office (Postgres)", () => {
   let lexoffice: typeof import("./lexoffice.ts") &
     typeof import("./umzug-abgleich.ts") &
     typeof import("./umzug-umsatzsteuer.ts") &
@@ -212,7 +215,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     expect((await lexoffice.latestImport())?.progress).toMatchObject({ imported: belege.length, failed: [] });
   }
 
-  const jahr = async () => (await lexoffice.reconciliation()).years.find((y) => y.year === 2026)!;
+  const jahr = async (year = 2026) => (await lexoffice.reconciliation()).years.find((y) => y.year === year)!;
   const kategorieCheck = (checks: { label: string }[]) => checks.find((c) => c.label.includes("§ 13b"));
 
   describe.each(["SKR03", "SKR04"] as const)("%s", (kontenrahmen) => {
@@ -237,6 +240,24 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
       const year = await jahr();
       expect(year.vat[0]).toMatchObject({ kz84: 108_000, kz85: 20_520, kz67: 20_520, kz46: 0, kz47: 0, kz66: 0, otherPurchases: 0 });
       expect(year.ausgaben).toEqual({ count: 2, net: 108_000, tax: 0, gross: 108_000 });
+    });
+
+    it.each(["ist", "soll"] as const)("Erwerb: Betrag in Kz 89 (19 %) und 93 (7 %), Vorsteuer in Kz 61, nichts in Kz 66 (%s)", async (versteuerung) => {
+      await umzug(
+        [
+          { id: 1, date: "2026-02-10", total: 150, positions: [{ category: ERWERB, amount: 150, reverseCharge: true }] },
+          { id: 2, date: "2026-03-20", total: 80, positions: [{ category: ERWERB, amount: 80, calcPercent: 7 }] },
+        ],
+        kontenrahmen,
+        versteuerung,
+      );
+      const year = await jahr();
+      const rest = { kz46: 0, kz47: 0, kz67: 0, kz66: 0, otherPurchases: 0 };
+      expect(year.vat).toHaveLength(2);
+      expect(year.vat[0]).toMatchObject({ month: "2026-02", kz89: 15_000, kz93: 0, kz61: 2_850, ...rest });
+      expect(year.vat[1]).toMatchObject({ month: "2026-03", kz89: 0, kz93: 8_000, kz61: 560, ...rest });
+      expect(year.ausgaben).toEqual({ count: 2, net: 23_000, tax: 0, gross: 23_000 });
+      expect(kategorieCheck(year.checks)).toBeUndefined();
     });
   });
 
@@ -291,6 +312,38 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     ]);
   });
 
+  it("Beleg mit normaler, § 13b- und Erwerbsposition: jede zählt in ihrer Kennzahl", async () => {
+    await umzug([
+      {
+        id: 1,
+        date: "2026-03-05",
+        total: 569,
+        positions: [
+          { category: "Bürobedarf", amount: 119 },
+          { category: ERWERB, amount: 200 },
+          { category: ERWERB, amount: 100, calcPercent: 7 },
+          { category: "Beratung §13b", amount: 150 },
+        ],
+      },
+    ]);
+    const year = await jahr();
+    expect(year.vat[0]).toMatchObject({ kz66: 1_900, kz89: 20_000, kz93: 10_000, kz61: 4_500, kz46: 15_000, kz47: 2_850, kz67: 2_850 });
+    expect(year.ausgaben).toEqual({ count: 1, net: 55_000, tax: 1_900, gross: 56_900 });
+
+    const [row] = await lexoffice.listLegacyVouchers({ year: 2026, direction: "alle", search: "", ohneDatei: false });
+    const detail = (await lexoffice.legacyVoucherDetail(row!.id))!.voucher;
+    expect(detail.taxes).toEqual([
+      { rate: 1900, net: 10_000, tax: 1_900 },
+      { rate: 0, net: 45_000, tax: 0 },
+    ]);
+    expect(detail.categories.map((c) => [c.name, c.rate, c.net, c.tax])).toEqual([
+      ["Bürobedarf", 1900, 10_000, 1_900],
+      [ERWERB, 1900, 20_000, 0],
+      [ERWERB, 700, 10_000, 0],
+      ["Beratung §13b", 1900, 15_000, 0],
+    ]);
+  });
+
   it("Gutschrift des Lieferanten mindert dieselben Kennzahlen", async () => {
     await umzug([
       { id: 1, date: "2026-04-02", total: 150, positions: [{ category: "Werbung §13b", amount: 150 }] },
@@ -299,6 +352,30 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     const year = await jahr();
     expect(year.vat[0]).toMatchObject({ kz46: 10_000, kz47: 1_900, kz67: 1_900, kz66: 0 });
     expect(year.ausgaben).toEqual({ count: 2, net: 10_000, tax: 0, gross: 10_000 });
+  });
+
+  it("Gutschrift zu einem Erwerb mindert Kz 89 und 61", async () => {
+    await umzug([
+      { id: 1, date: "2026-04-02", total: 150, positions: [{ category: ERWERB, amount: 150 }] },
+      { id: 2, date: "2026-04-20", total: 50, creditNote: true, positions: [{ category: ERWERB, amount: 50 }] },
+    ]);
+    const year = await jahr();
+    expect(year.vat[0]).toMatchObject({ kz89: 10_000, kz61: 1_900, kz66: 0 });
+    expect(year.ausgaben).toEqual({ count: 2, net: 10_000, tax: 0, gross: 10_000 });
+  });
+
+  it("Erwerb zu einem anderen Satz: nicht in Kz 66, sondern unter „Andere Bezüge“, und der Abgleich nennt Kategorie und Satz", async () => {
+    await umzug([
+      { id: 1, date: "2020-08-05", total: 100, positions: [{ category: ERWERB, amount: 100, calcPercent: 16 }] },
+      { id: 2, date: "2020-08-06", total: 60, positions: [{ category: ERWERB, amount: 60, calcPercent: 5 }] },
+      { id: 3, date: "2020-08-07", total: 40, positions: [{ category: ERWERB, amount: 40, calcPercent: 0 }] },
+    ]);
+    const year = await jahr(2020);
+    expect(year.vat[0]).toMatchObject({ otherPurchases: 20_000, kz66: 0, kz89: 0, kz93: 0, kz61: 0 });
+    expect(year.ausgaben).toEqual({ count: 3, net: 20_000, tax: 0, gross: 20_000 });
+    const check = kategorieCheck(year.checks);
+    expect(check).toMatchObject({ ok: false, detail: expect.stringMatching(/^3 Ausgaben unter „Andere Bezüge“: /) });
+    for (const rate of ["16", "5", "0"]) expect(check).toMatchObject({ detail: expect.stringContaining(`„${ERWERB}, ${rate}\u00a0%“`) });
   });
 
   it("netto erfasster Beleg: der Betrag ist auch dort die Bemessungsgrundlage", async () => {
@@ -325,6 +402,10 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     const year = await jahr();
     expect(year.vat[0]).toMatchObject({ kz46: 6_000, kz66: 0, otherPurchases: 0 });
     expect(year.ausgaben).toMatchObject({ net: 6_000, tax: 0 });
+
+    const erwerb = [ERWERB, "INNERGEMEINSCHAFTLICHER ERWERB", "Innergemeinschaftlicher\u00a0Erwerb", "innergemeinschaftlicher\u202fErwerb"];
+    await umzug(erwerb.map((category, i) => ({ id: i + 1, date: "2026-05-20", total: 10, positions: [{ category, amount: 10 }] })));
+    expect((await jahr()).vat[0]).toMatchObject({ kz89: 4_000, kz66: 0, otherPurchases: 0 });
   });
 
   it("Position mit Satz 0: die Steuer nach dem Regelsatz des Belegdatums", async () => {
@@ -392,34 +473,41 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     expect(year.ausgaben).toMatchObject({ net: 3_000, tax: 0, gross: 3_000 });
   });
 
-  it("Abruf über die Public API: dieselbe Einordnung über den Namen der Kategorie", async () => {
+  it.each([
+    ["Fremdleistungen §13b", { kz46: 15_000, kz47: 2_850, kz67: 2_850, kz66: 0 }],
+    [ERWERB, { kz89: 15_000, kz61: 2_850, kz66: 0 }],
+  ])("Abruf über die Public API: dieselbe Einordnung über den Namen der Kategorie (%s)", async (category, kennzahlen) => {
     await neu("SKR03", "ist");
-    const beleg = { id: 1, date: "2026-02-10", total: 150, positions: [{ category: "Fremdleistungen §13b", amount: 150 }] };
+    const beleg = { id: 1, date: "2026-02-10", total: 150, positions: [{ category, amount: 150 }] };
     lexoffice.setLexofficeClientFactory((o) => new LexofficeClient({ ...o, fetch: api(beleg), minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }));
     await lexoffice.saveApiKey("test-user", "schluessel-1234567890-abcdefghij");
     await lexoffice.startImport("test-user", { wait: true });
     expect((await lexoffice.latestImport())?.progress).toMatchObject({ imported: 1, failed: [] });
     const year = await jahr();
-    expect(year.vat[0]).toMatchObject({ kz46: 15_000, kz47: 2_850, kz67: 2_850, kz66: 0 });
+    expect(year.vat[0]).toMatchObject(kennzahlen);
     expect(year.ausgaben).toEqual({ count: 1, net: 15_000, tax: 0, gross: 15_000 });
   });
 
-  it("normale Eingangsbelege bleiben, wie sie sind, die Archivkopie auch bei § 13b", async () => {
+  it("normale Eingangsbelege bleiben, wie sie sind, die Archivkopie auch bei § 13b und Erwerb", async () => {
     await umzug([
       { id: 1, date: "2026-08-05", total: 238, positions: [{ category: "Fremdleistungen", amount: 238 }] },
       { id: 2, date: "2026-08-06", total: 150, positions: [{ category: "Fremdleistungen §13b", amount: 150 }] },
+      { id: 3, date: "2026-08-07", total: 150, positions: [{ category: ERWERB, amount: 150 }] },
+      { id: 4, date: "2026-08-08", total: 107, positions: [{ category: "Wareneinkauf", amount: 107, calcPercent: 7 }] },
     ]);
-    expect((await jahr()).vat[0]).toMatchObject({ kz66: 3_800, kz46: 15_000 });
+    expect((await jahr()).vat[0]).toMatchObject({ kz66: 4_500, kz46: 15_000, kz89: 15_000, kz93: 0 });
     // Gespeichert ist weiter, was die Sicherung nennt; eingeordnet wird beim Lesen, auch bei schon importierten Belegen
     const stored = await sql`select net, tax, gross from lexoffice_vouchers order by number`;
     expect(stored.map((v) => [v.net, v.tax, v.gross])).toEqual([
       [20_000, 3_800, 23_800],
       [12_605, 2_395, 15_000],
+      [12_605, 2_395, 15_000],
+      [10_000, 700, 10_700],
     ]);
   });
 
-  it("offener Posten: der übernommene Beleg trägt den vollen Betrag und keine Vorsteuer", async () => {
-    await umzug([{ id: 1, date: "2026-02-10", total: 150, open: true, positions: [{ category: "Fremdleistungen §13b", amount: 150 }] }]);
+  it.each(["Fremdleistungen §13b", ERWERB])("offener Posten: der übernommene Beleg trägt den vollen Betrag und keine Vorsteuer (%s)", async (category) => {
+    await umzug([{ id: 1, date: "2026-02-10", total: 150, open: true, positions: [{ category, amount: 150 }] }]);
     const [item] = await legacyOpen.openLegacyItems("2026-06-30");
     expect(item).toMatchObject({ number: "B-1", open: 15_000, blocker: null });
     const { id } = await legacyOpen.takeOverLegacyItem("test-user", item!.id, "2026-06-30");

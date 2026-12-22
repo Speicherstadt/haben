@@ -1,4 +1,5 @@
-import { type BankAccount, type BankAnswer, type BankingInformation, type ClientResponse, FinTSClient, FinTSConfig, type Statement } from "lib-fints";
+import { type BankAccount, type BankAnswer, type BankingInformation, type ClientResponse, FinTSClient, FinTSConfig } from "lib-fints";
+import type { Auszug } from "./camt-berichte.ts";
 import { formatMerken, lesefehlerFormat, type UmsatzFormat, umsatzFormat } from "./lesefehler.ts";
 import { ohneAbgelehntenMedienabruf } from "./medienabruf.ts";
 import { gespeichertesSparkassenMediumErgaenzen, synchronisierenMitSparkassenMedium } from "./sparkasse-medium.ts";
@@ -135,10 +136,18 @@ function bild(photo: ClientResponse["tanPhoto"]): string | undefined {
 const FREIGABE_IN_DER_APP = new Set([3955, 3956]);
 
 /**
+ * Hinter diesen Anfängen zitiert lib-fints aus den Umsätzen (1.7.0, dist/camtParser.js und dist/mt940parser.js): bei CAMT
+ * Namen aus der XML, also Wörter aus dem Verwendungszweck, wenn die Bank < darin nicht maskiert; bei MT940 das zuletzt
+ * gelesene Stück, etwa den Betrag. Zitiert eine neue Version an weiteren Stellen, gehören sie hierher.
+ */
+const VOR_DEM_ZITAT = /^(Invalid CAMT XML structure|Failed to parse CAMT document|Expected \w+ token at position \d+).*$/s;
+
+/**
  * Ab 1.6.0 wirft lib-fints nicht mehr, wenn der Austausch mit der Bank scheitert (Netz, HTTP-Status, unlesbare Antwort)
  * oder es ihre Antwort nicht verarbeiten kann (Umsätze, die nicht zu lesen sind), sondern meldet success: false mit error
  * (README, „Errors“). Das ist keine Ablehnung der Bank: Haben wirft dann wie bisher. Bei unlesbaren Umsätzen nennt die
- * Meldung Konto, Format und den Weg über eine Datei.
+ * Meldung Konto, Format und den Weg über eine Datei. Sie steht im Server-Log, im Abrufprotokoll und im Audit-Log, deshalb
+ * ohne Zitat aus den Umsätzen und ohne cause: Das Log schriebe die Ursache mit.
  */
 function fehlerWerfen(response: ClientResponse, konto?: BankAccount): void {
   if (!response.error) return;
@@ -146,8 +155,7 @@ function fehlerWerfen(response: ClientResponse, konto?: BankAccount): void {
   const format = lesefehlerFormat(cause);
   if (!format || !konto) throw new Error(message, { cause });
   throw new Error(
-    `Die Bank hat die Umsätze von Konto …${(konto.iban ?? "").slice(-4)} als ${format} geschickt, Haben kann sie nicht lesen (lib-fints: ${message}). Bleibt der Fehler, die fehlenden Umsätze als Datei aus dem Online-Banking importieren.`,
-    { cause },
+    `Die Bank hat die Umsätze von Konto …${(konto.iban ?? "").slice(-4)} als ${format} geschickt, Haben kann sie nicht lesen (lib-fints: ${message.replace(VOR_DEM_ZITAT, "$1")}). Bleibt der Fehler, die fehlenden Umsätze als Datei aus dem Online-Banking importieren.`,
   );
 }
 
@@ -181,7 +189,7 @@ export async function fintsSynchronisieren(client: FinTSClient, weiter?: FintsWe
 }
 
 /** Auszug aus lib-fints mit dem Format, in dem die Bank ihn geschickt hat */
-export type FintsAuszug = Statement & { format?: UmsatzFormat };
+export type FintsAuszug = Auszug & { format?: UmsatzFormat };
 
 /**
  * Tag als Mitternacht UTC: lib-fints schreibt ihn in HKKAZ und HKCAZ mit toISOString (dataElements/Dat.js). Als lokale
@@ -210,7 +218,7 @@ export async function fintsUmsaetze(
   if (umsatzabrufMitTanSchritt(client, response)) response = await abrufen();
   fehlerWerfen(response, konto);
   const format = umsatzFormat(response);
-  return antwort(client, response, () => ("statements" in response ? (response.statements as Statement[]) : []).map((s) => ({ ...s, format })));
+  return antwort(client, response, () => ("statements" in response ? (response.statements as Auszug[]) : []).map((s) => ({ ...s, format })));
 }
 
 /** Die TAN-Verfahren, die die Bank diesem Zugang erlaubt (Rückmeldung 3920); das Einschrittverfahren 999 nie */

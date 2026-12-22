@@ -14,16 +14,26 @@ import {
   setLieferanschriften,
   updateContact,
 } from "../modules/stammdaten/index.ts";
+import { listTags, tagsOfContacts } from "../modules/tags/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { detailId, yearSchema } from "./schemas.ts";
 
 export const getContacts = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.object({ archived: z.boolean().default(false), query: z.string().trim().max(100).optional(), role: z.enum(["kunde", "lieferant"]).optional() }))
+  .validator(
+    z.object({
+      archived: z.boolean().default(false),
+      query: z.string().trim().max(100).optional(),
+      role: z.enum(["kunde", "lieferant"]).optional(),
+      /** Nur Kontakte mit mindestens einem dieser Tags (#2377) */
+      tags: z.array(z.uuid()).max(50).default([]),
+    }),
+  )
   .handler(async ({ data }) => {
-    const [contacts, gesamt] = await Promise.all([listContacts(data.archived, data.role, data.query), contactCount()]);
-    return { contacts, gesamt };
+    const [contacts, gesamt, tags] = await Promise.all([listContacts(data.archived, data.role, data.query, data.tags), contactCount(), listTags()]);
+    const byContact = await tagsOfContacts(contacts.map((contact) => contact.id));
+    return { contacts: contacts.map((contact) => ({ ...contact, tags: byContact.get(contact.id) ?? [] })), gesamt, tags };
   });
 
 /** Hinweis beim Eintippen einer USt-IdNr.: gibt es sie schon bei einem Kontakt, gleich welcher Rolle? */
@@ -38,7 +48,8 @@ export const getContactDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getContact(data);
     if (!result) throw notFound();
-    return result;
+    const [tags, allTags] = await Promise.all([tagsOfContacts([data]), listTags()]);
+    return { ...result, tags: tags.get(data) ?? [], allTags };
   });
 
 /** Rechnungen und Belege des Kontakts mit Summen je Jahr, aus Haben und dem Altbestand (#587); nur lesend */

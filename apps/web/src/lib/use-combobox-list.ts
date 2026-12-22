@@ -5,7 +5,9 @@ import { sheetFieldKey, type ComboboxOption, defaultRow, listKey, type SearchRes
 
 /**
  * Zustand der Trefferliste: offen, getippt, aktive Zeile, Übernahme und Tasten (`listKey`). Im Blatt am Handy (`sheet`)
- * öffnet es sofort, damit das Suchfeld den Fokus noch im Tipp bekommt, und Tab schließt es.
+ * öffnet es sofort, damit das Suchfeld den Fokus noch im Tipp bekommt, und Tab schließt es. Mit `keepOpen` bleibt die
+ * Liste nach einer Wahl offen, für eine Wahl mehrerer Einträge (`MultiCombobox`): Ohne Suchtext bleibt die Zeile aktiv, nach
+ * einer Suche ist keine aktiv, weil der Aufrufer den Text leert und die Liste dann eine andere ist.
  */
 export function useComboboxList<T>({
   sheet,
@@ -19,6 +21,7 @@ export function useComboboxList<T>({
   commitOnTab,
   afterKey,
   onBlur,
+  keepOpen = false,
 }: {
   sheet: boolean;
   value: string;
@@ -31,6 +34,7 @@ export function useComboboxList<T>({
   commitOnTab: boolean;
   afterKey: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
   onBlur: (() => void) | undefined;
+  keepOpen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   /** Pfeile oder Tippen haben den aktiven Treffer bestimmt: Fokusring; ein Druck ins Feld nimmt ihn bis zur nächsten Taste weg */
@@ -63,6 +67,13 @@ export function useComboboxList<T>({
   };
 
   function commit(row: number) {
+    if (keepOpen) {
+      setMoved(value.trim() === "" && row < options.length ? row : null);
+      setTyped(false);
+      if (row >= options.length) visibleActions[row - options.length]?.run();
+      else onPick(hits[row]!);
+      return;
+    }
     close();
     if (row >= options.length) visibleActions[row - options.length]?.run();
     else onPick(hits[row]!);

@@ -15,6 +15,7 @@ import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
+import { contactHasAnyTag, writeContactTags } from "../tags/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
 import type { ContactInput } from "./contact-input.ts";
@@ -36,13 +37,23 @@ export { ContactError } from "./contact-feldpruefung.ts";
 /** Gesamtzahl für die Kontaktliste, einschließlich archivierter Kontakte. */
 export const contactCount = () => db.$count(schema.contacts);
 
-/** Kontakte nach Name; mit role nur Kunden bzw. nur Lieferanten (wer beides ist, steht in beiden) */
-export async function listContacts(includeArchived = false, role?: ContactRole, query = ""): Promise<Contact[]> {
+/**
+ * Kontakte nach Name; mit role nur Kunden bzw. nur Lieferanten (wer beides ist, steht in beiden), mit tagIds nur Kontakte
+ * mit mindestens einem dieser Tags
+ */
+export async function listContacts(includeArchived = false, role?: ContactRole, query = "", tagIds: readonly string[] = []): Promise<Contact[]> {
   const roleFilter = role === "kunde" ? eq(schema.contacts.isCustomer, true) : role === "lieferant" ? eq(schema.contacts.isSupplier, true) : undefined;
   return db
     .select()
     .from(schema.contacts)
-    .where(and(includeArchived ? undefined : isNull(schema.contacts.archivedAt), roleFilter, query ? contactSearchFilter(query, true) : undefined))
+    .where(
+      and(
+        includeArchived ? undefined : isNull(schema.contacts.archivedAt),
+        roleFilter,
+        query ? contactSearchFilter(query, true) : undefined,
+        tagIds.length > 0 ? contactHasAnyTag(schema.contacts.id, tagIds) : undefined,
+      ),
+    )
     .orderBy(asc(schema.contacts.name));
 }
 
@@ -124,7 +135,7 @@ export async function getContact(id: string) {
 /** Eine Vorschrift nach § 4 hat am Kontakt nur „steuerfrei“, wie die Auswahl am Entwurf (kontaktSteuerVorgabe) */
 const mitVorschrift = (treatment: TaxTreatment | null) => treatment === "steuerfrei";
 
-function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
+function clean({ tags: _tags, ...input }: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
   if (!isCustomer && !isSupplier) throw new ContactError("Ein Kontakt ist Kunde oder Lieferant oder beides.");
@@ -192,6 +203,7 @@ export async function insertContact(
       .values({ ...values, kundennummer, ...reference, ...(id ? { id } : {}) })
       .returning(),
   );
+  if (input.tags?.length) await writeContactTags(tx, created!.id, input.tags);
   return created!;
 }
 
@@ -270,6 +282,7 @@ export async function updateContact(actor: string, id: string, input: ContactInp
       throw error;
     });
     if (!updated) throw new ContactError("Kontakt nicht gefunden.");
+    if (input.tags !== undefined) await writeContactTags(tx, id, input.tags);
     await melden(tx, "kontakt.geaendert", id);
     return updated;
   });

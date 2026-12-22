@@ -154,7 +154,7 @@ Unten auf der Seite trägst du ein, wie viel mindestens auf den Konten bleiben s
 - Die Kurve zeigt ihn als gestrichelte Linie.
 - Fällt der erwartete Stand im gewählten Horizont darunter, nennt ein Hinweis über den Kennzahlen den ersten solchen Tag mit Stand und Fehlbetrag.
 - Liegt der Stand in den nächsten 13 Wochen an einem Tag darunter, steht unter **Zu erledigen** in der [Übersicht](einrichtung.md#die-übersicht) „Kontostand unterschreitet Mindestbestand am …“, und jede [Fristen-Mail](fristen.md#erinnerungen-per-e-mail) nennt es.
-- Kennt Haben außer für Kreditkarten für kein Konto einen Kontostand, warnt er nirgends, weil die Vorschau dann bei 0 € beginnt.
+- Kennt Haben außer für Kreditkarten für kein Konto einen Kontostand, warnt er nirgends.
 
 Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquiditaet` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
 

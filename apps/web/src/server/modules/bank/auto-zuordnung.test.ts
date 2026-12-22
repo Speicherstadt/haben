@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { BankError } from "./bank-error.ts";
+import { dkbCsv, type DkbZeile } from "./test-auszuege.ts";
 
 /*
  * Eindeutige Zahlungseingänge ohne Klick zuordnen: Einstellung je Bankkonto, aus, solange niemand sie einschaltet.
@@ -19,35 +20,6 @@ const KONTEN = {
   SKR03: { bank: "1200", ust: "1776", erloese: "8400" },
   SKR04: { bank: "1800", ust: "3806", erloese: "4400" },
 } as const;
-
-type Zeile = [date: string, name: string, purpose: string, amount: string];
-
-function dkbCsv(rows: Zeile[]) {
-  const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
-  const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
-  const body = rows
-    .map(([date, name, purpose, amount]) => {
-      const ausgang = amount.startsWith("-");
-      return [
-        date,
-        date,
-        "Gebucht",
-        ausgang ? "Testfirma" : name,
-        ausgang ? name : "Testfirma",
-        purpose,
-        ausgang ? "Ausgang" : "Eingang",
-        CUSTOMER_IBAN,
-        amount,
-        "",
-        "",
-        "",
-      ]
-        .map((c) => `"${c}"`)
-        .join(";");
-    })
-    .join("\n");
-  return { bytes: new TextEncoder().encode(`﻿${header}${columns}${body}\n`), filename: "auszug.csv" };
-}
 
 describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuordnen (Postgres)", () => {
   let bank: typeof import("./index.ts");
@@ -114,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
     return row!.id;
   }
 
-  const eingang = (rows: Zeile[]) => bank.importStatement(actor, dkbCsv(rows), null);
+  const eingang = (rows: DkbZeile[]) => bank.importStatement(actor, dkbCsv(rows), null);
   const zuordnungen = () =>
     sql<{ purpose: string; kind: string; amount: number; invoice_id: string | null }[]>`
       select t.purpose, a.kind, a.amount, a.invoice_id from allocations a join bank_transactions t on t.id = a.transaction_id order by t.purpose`;
