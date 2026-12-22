@@ -9,7 +9,7 @@ import { ELSTER_KIND_LABEL, filingState, jahresergebnisFakt } from "../../../lib
 import { formatDate } from "../../../lib/format.ts";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
 import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
-import { TaxReturnCard } from "../../../components/jahreserklaerung/TaxReturnCard.tsx";
+import { issuesCount, TaxReturnCard } from "../../../components/jahreserklaerung/TaxReturnCard.tsx";
 import { cardIssues, sperrgrund } from "../../../components/jahreserklaerung/TaxReturnIssues.tsx";
 import { ErklaerteZeilen } from "../../../components/jahreserklaerung/ErklaerteZeilen.tsx";
 import { EuerTabelle } from "../../../components/jahreserklaerung/EuerTabelle.tsx";
@@ -204,19 +204,22 @@ function EuerJeBetrieb({
     <div className="stack" style={{ gap: 8 }}>
       <div className="konten-kacheln betriebe-liste" role="group" aria-label="Anlage EÜR für">
         {betriebe.map((b) => {
-          const fehler = cardIssues(b.issues).warnings;
-          const stand = b.sent ? (
-            <Status tone="ok" inline>
-              Übermittelt
-            </Status>
-          ) : b.submitted ? (
-            <Status tone="ok" inline>
-              Vermerkt
-            </Status>
+          // Wie TaxReturnCard: offen zeigt die Zahl der offenen Punkte als Wort des Status, abgegeben den Stand und die Punkte dahinter
+          const punkte = issuesCount(cardIssues(b.issues));
+          const abgegeben = b.sent ? "Übermittelt" : b.submitted ? "Vermerkt" : null;
+          const stand = abgegeben ? (
+            <span>
+              <Status tone="ok" inline>
+                {abgegeben}
+              </Status>
+              {punkte && <> · {punkte}</>}
+            </span>
           ) : (
-            <Status tone={fehler ? "danger" : "neutral"} inline>
-              {fehler ? `Offen · ${fehler} Fehler` : "Offen"}
-            </Status>
+            (punkte ?? (
+              <Status tone="neutral" inline>
+                Offen
+              </Status>
+            ))
           );
           return kachel(b.betrieb.id, b.betrieb.name, stand, jahresergebnisFakt("euer", b.submitted?.amount ?? b.gewinn));
         })}

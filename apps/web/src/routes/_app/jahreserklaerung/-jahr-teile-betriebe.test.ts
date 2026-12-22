@@ -77,7 +77,7 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
     expect(html).toContain("Abgabe Photovoltaik");
   });
 
-  it("nennt den Stand eines Betriebs: vermerkt, offen und offen mit Fehlern", () => {
+  it("nennt den Stand eines Betriebs: vermerkt, offen und offen mit Warnungen", () => {
     const fehler = (n: number) => Array.from({ length: n }, () => ({ tone: "fehler", text: "x" }));
     const html = renderToStaticMarkup(
       createElement(EuerSection, {
@@ -91,8 +91,8 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
       }),
     );
     expect(html).toMatch(/Beratung.*Vermerkt/);
-    expect(html).toMatch(/Offen · 2 Fehler/);
-    expect(html.match(/Offen · /g)).toHaveLength(1);
+    expect(html).toMatch(/Lehre.*2 Warnungen/);
+    expect(html).not.toMatch(/Offen · /);
   });
 
   // Review Runde 3, Befund 3: Im laufenden Jahr trägt jeder Betrieb den Fehler „erst nach Ablauf des Jahres“ (laufend). Die Karte zählt ihn nicht
