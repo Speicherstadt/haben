@@ -109,7 +109,7 @@ export function bookingIssues(
  */
 function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
   if (positionen.length === 0 || positionen.some((p) => p.category === null)) return ["Kategorie fehlt"];
-  if (doc.abrechnung) return abrechnungKontierung(amounts, positionen, rechtsform);
+  if (doc.abrechnung) return abrechnungKontierung(amounts, positionen, rechtsform, doc.furtherAssets);
   const eine = einzigeKontierung(positionen, (p) =>
     JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null, anlageDerKontierung(doc, p)]),
   );
@@ -258,16 +258,17 @@ export function bookingIssueList(
     else if (net <= 0) add("Gutschriften zu Anlagen werden nicht unterstützt");
     else amFeld("positions", ...anlagenZuordnungIssues(doc, positionen));
     // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
-    if (net > 0 && doc.documentDate) add(...anlagenIssues(doc, positionen, buchungstag ?? belegBuchungstag(doc)));
+    if (net > 0 && doc.documentDate) add(...anlagenIssues(doc, positionen, net, buchungstag ?? belegBuchungstag(doc)));
   }
   return issues;
 }
 
 /** Je Anlage, was gegen ihre Abschreibung spricht (GWG-Grenze, Nutzungsdauer); mit mehreren steht der Name davor (#1469) */
-function anlagenIssues(doc: Document, positionen: readonly Belegposition[], tag: string): string[] {
+function anlagenIssues(doc: Document, positionen: readonly Belegposition[], belegNetto: Cents, tag: string): string[] {
   const anlagen = anlagenDesBelegs(doc, positionen).filter((a) => a.positionen.length > 0);
   return anlagen.flatMap(({ asset, positionen: eigene }) => {
-    const net = eigene.reduce((s, p) => s + p.net, 0);
+    // Eine Abrechnung über einen Zeitraum bucht die Differenz, nicht ihre Positionen (#3005)
+    const net = doc.abrechnung ? belegNetto : eigene.reduce((s, p) => s + p.net, 0);
     const issues = assetIssues(documentScheduleAsset(asset, tag, net));
     return doc.furtherAssets?.length ? issues.map((issue) => `„${asset.name}“: ${issue}`) : issues;
   });

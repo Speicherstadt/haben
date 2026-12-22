@@ -5914,6 +5914,8 @@ export const assets = pgTable(
     memoValue: boolean("memo_value").notNull().default(false),
     /** Beleg, aus dem die Anlage beim Buchen entstand; mehrere Anlagen können aus einem Beleg kommen (#1469) */
     documentId: uuid("document_id").references(() => documents.id),
+    /** Welches Anlagegut des Belegs, wie `document_splits.asset_number`; null = das einzige eines Belegs von vor #1469 */
+    documentAssetNumber: smallint("document_asset_number"),
     /** Übernahme: Buchwert zum Stichtag; gebucht als Eröffnung gegen den Saldenvortrag */
     openingDate: date("opening_date", { mode: "string" }),
     openingBookValue: bigint("opening_book_value", { mode: "number" }).$type<Cents>(),
@@ -5944,7 +5946,8 @@ export const assets = pgTable(
     check("assets_linear_from_year", sql`${t.linearFromYear} is null or ${t.method} = 'degressiv'`),
     check("assets_elektro_kfz", sql`${t.method} <> 'elektro' or ${t.kind} = 'kfz'`),
     foreignKey({ name: "assets_opening_entry_fk", columns: [t.openingEntryId], foreignColumns: [journalEntries.id] }),
-    index("assets_document_id_idx").on(t.documentId),
+    check("assets_document_asset_number", sql`${t.documentAssetNumber} is null or (${t.documentId} is not null and ${t.documentAssetNumber} >= 1)`),
+    uniqueIndex("assets_document_asset_number_key").on(t.documentId, sql`coalesce(${t.documentAssetNumber}, 1)`),
     index("assets_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("assets_account_trgm_idx").using("gin", sql`haben_unaccent(${t.account}) gin_trgm_ops`),
     index("assets_note_trgm_idx").using("gin", sql`haben_unaccent(${t.note}) gin_trgm_ops`),

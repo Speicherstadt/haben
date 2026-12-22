@@ -141,6 +141,8 @@ export function belegZeilen(
       return JSON.stringify([p.category, p.ownAccountId, kost1, kost2]);
     });
     const eigenesAbrechnungskonto = eineAbrechnung?.ownAccountId ? eigene.get(eineAbrechnung.ownAccountId) : undefined;
+    // Anlage: auf das Konto ihrer Art, wie im Verzeichnis
+    const abrechnungsAnlagekonto = eineAbrechnung && anlagekonten(doc, positionen, books.kontenrahmen).get(eineAbrechnung);
     return documentPosting(
       totals,
       (eineAbrechnung?.category ?? "sonstiges") as ExpenseCategory,
@@ -148,7 +150,7 @@ export function belegZeilen(
       books.rechtsform,
       doc.payment,
       vorsteuerAbzug,
-      eigenesAbrechnungskonto,
+      abrechnungsAnlagekonto ?? eigenesAbrechnungskonto,
       privat.privatteil,
       doc.reverseCharge,
       doc.erstattetBezahltes,

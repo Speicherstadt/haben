@@ -201,15 +201,15 @@ export async function getAsset(id: string) {
     }),
     bookedYears: booked.sort((a, b) => a - b),
     privateUseDate: asset.documentId && asset.kind === "kfz" ? await privateUseAcquisitionDate(db, asset) : null,
-    documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
+    documentInputVat: asset.documentId ? await documentInputVat(asset.documentId, asset.documentAssetNumber) : null,
     kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
 }
 
-/** Die Anlagen, die beim Buchen aus dem Beleg entstanden sind (#1469), nach Namen; leer ohne */
+/** Die Anlagen, die beim Buchen aus dem Beleg entstanden sind (#1469), in der Reihenfolge ihrer Nummern am Beleg; leer ohne */
 export async function assetsOfDocument(documentId: string): Promise<{ id: string; name: string }[]> {
   const a = schema.assets;
-  return db.select({ id: a.id, name: a.name }).from(a).where(eq(a.documentId, documentId)).orderBy(asc(a.name), asc(a.id));
+  return db.select({ id: a.id, name: a.name }).from(a).where(eq(a.documentId, documentId)).orderBy(asc(a.documentAssetNumber));
 }
 
 /** Übernimmt eine Anlage mit Restbuchwert zum Vortag des ersten Tages in Haben. */

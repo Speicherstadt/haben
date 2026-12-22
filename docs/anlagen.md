@@ -151,7 +151,7 @@ Beim Buchen eines Belegs mit der Kategorie **Anlagegut** bucht Haben den Nettobe
 - **Kaufpreis:** ist keine Ausgabe; er wirkt nur über die AfA.
 - **Innergemeinschaftlicher Erwerb:** Es gelten die [Grenzen der Belege aus dem Ausland](belege-ausland.md#grenzen).
 
-Die Anlage übernimmt Datum und Betrag vom Beleg. Art und Anlagekonto stehen damit fest.
+Die Anlage übernimmt Datum und Betrag vom Beleg, bei [mehreren Anlagegütern](#mehrere-anlagegüter-auf-einer-rechnung) den Betrag ihrer Positionen. Art und Anlagekonto stehen damit fest.
 
 - **Bis zur ersten gebuchten AfA** kannst du auf der Seite der Anlage noch Abschreibung (außer GWG und Sammelposten), Nutzungsdauer, degressiven Satz und Erinnerungswert ändern; bei degressiver AfA nimmt Haben zuerst den Höchstsatz.
 - **Verknüpft:** Von der Anlage führt ein Link zum Beleg und umgekehrt.
@@ -160,16 +160,23 @@ Gutschriften zu Anlagen, etwa ein nachträglicher Rabatt, werden nicht unterstü
 
 ### Mehrere Anlagegüter auf einer Rechnung
 
-Jedes selbständig nutzbare Gerät ist ein eigenes Wirtschaftsgut mit eigener AfA und eigenem Abgang. Stehen zwei Notebooks auf einer Rechnung, erfasst du je Gerät eine Position und wählst im Abschnitt **Anlage** **Auf mehrere Anlagegüter aufteilen**. Jede Position wird damit ein Anlagegut mit eigenen Angaben.
+Jedes Gerät, das für sich bewertet wird, ist ein eigenes Wirtschaftsgut mit eigener AfA und eigenem Abgang. Stehen zwei Notebooks auf einer Rechnung, erfasst du je Gerät eine Position mit der Kategorie **Anlagegut** und klickst unter den Positionen auf **Auf mehrere Anlagegüter aufteilen**. Jede Position wird damit ein Anlagegut mit eigenen Angaben.
 
 - **Zubehör zuordnen:** Unter der Position legst du bei **Gehört zu** fest, zu welchem Anlagegut sie zählt, etwa der Arbeitsspeicher zum ersten Notebook. **Weiteres Anlagegut** legt eines für diese Position an.
-- **Bezeichnung:** Lässt du sie leer, nimmt Haben den Text der ersten Position. Eine Seriennummer schreibst du dazu, etwa „Notebook 14 Zoll, SN 4711“.
-- **Anschaffungskosten:** Die Summe der zugeordneten Positionen, dazu ihr Teil der nicht abziehbaren Vorsteuer. Ob ein Gerät ein GWG ist, entscheidet sich je Anlagegut.
+- **Bezeichnung:** Lässt du sie leer, nimmt Haben den Text der ersten zugeordneten Position, ohne Text den Lieferanten. Schreib bei gleichen Geräten die Seriennummer dazu, etwa „Notebook 14 Zoll, SN 4711“, sonst heißen beide Anlagen gleich.
+- **Anschaffungskosten:** Die Summe der zugeordneten Positionen, dazu ihr Teil der nicht abziehbaren Vorsteuer ([§ 9b Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Die GWG-Grenze prüft Haben je Anlagegut; ob es [allein nutzbar](#art-und-abschreibung) ist, entscheidest du ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)).
+- **Gemeinsamer Versand:** Gehört er zu mehreren Geräten, teilst du ihn von Hand auf Positionen auf und ordnest jede ihrem Gerät zu.
 - **Entfernen:** Die Positionen eines entfernten Anlageguts gehören danach zum ersten.
 
 Beispiel: Notebook A für 1.200,00 € mit Arbeitsspeicher für 100,00 € und Notebook B für 1.200,00 € ergeben zwei Anlagen über 1.300,00 € und 1.200,00 €, zusammen 2.500,00 € netto und 475,00 € Vorsteuer. Der Beleg bleibt einer, mit einem offenen Posten und einer Zahlung.
 
-Nicht möglich sind mehrere Anlagegüter bei innergemeinschaftlichem Erwerb und in Fremdwährung, und die Positionen eines Anlageguts brauchen dieselbe Kostenstelle. Andere Kategorien auf derselben Rechnung, etwa Verbrauchsmaterial, erfasst du als eigenen Beleg.
+Grenzen:
+
+- **Nur ein Anlagegut je Beleg** geht bei innergemeinschaftlichem Erwerb, in Fremdwährung und bei einer [Abrechnung über einen Zeitraum](belege.md#abrechnung-über-einen-zeitraum); dort bucht Haben alle Positionen zusammen.
+- **Anschaffungsdatum:** Alle Anlagegüter eines Belegs haben dasselbe. Kommen die Geräte an verschiedenen Tagen ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)), erfasst du je Liefertag einen Beleg.
+- **Kostenstelle:** Die Positionen eines Anlageguts brauchen dieselbe.
+- **Rabatt auf die ganze Rechnung:** Du verteilst ihn anteilig auf die Positionen; eine Position mit Minus lässt sich nicht buchen.
+- **Andere Kategorien** auf derselben Rechnung, etwa Verbrauchsmaterial, erfasst du als eigenen Beleg.
 
 <a id="übernahme-aus-lexoffice"></a>
 ## Übernahme aus einer anderen Buchhaltung

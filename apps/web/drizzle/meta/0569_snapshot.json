@@ -1,5 +1,5 @@
 {
-  "id": "d47e0ecd-ca7f-44a3-8614-3cc4fafa45a9",
+  "id": "8cd425ba-f2bd-4c3e-ab1d-f47e988fcae7",
   "prevId": "dbb19f64-f183-4fbe-9316-9d8edbd970e9",
   "version": "7",
   "dialect": "postgresql",
@@ -2499,6 +2499,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "document_asset_number": {
+          "name": "document_asset_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "opening_date": {
           "name": "opening_date",
           "type": "date",
@@ -2565,17 +2571,23 @@
         }
       },
       "indexes": {
-        "assets_document_id_idx": {
-          "name": "assets_document_id_idx",
+        "assets_document_asset_number_key": {
+          "name": "assets_document_asset_number_key",
           "columns": [
             {
               "expression": "document_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"document_asset_number\", 1)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2711,6 +2723,10 @@
         "assets_elektro_kfz": {
           "name": "assets_elektro_kfz",
           "value": "\"assets\".\"method\" <> 'elektro' or \"assets\".\"kind\" = 'kfz'"
+        },
+        "assets_document_asset_number": {
+          "name": "assets_document_asset_number",
+          "value": "\"assets\".\"document_asset_number\" is null or (\"assets\".\"document_id\" is not null and \"assets\".\"document_asset_number\" >= 1)"
         }
       },
       "isRLSEnabled": false

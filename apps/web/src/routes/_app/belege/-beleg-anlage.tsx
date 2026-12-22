@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { RemoveButton } from "../../../components/LineHeader.tsx";
+import { Select } from "../../../components/Select.tsx";
 import {
   type AnlageAngabe,
   anlageAendern,
@@ -28,12 +29,19 @@ const uebernehmen = (f: DocumentFormState, stand: AnlagenStand) => {
   f.setDirty(true);
 };
 
+/** Wo der Beleg nur ein Anlagegut bucht (kontierungIssues), als Satzanfang; null, wenn mehrere gehen */
+const nurEinAnlagegut = (f: DocumentFormState, data: Detail): string | null => {
+  if (data.document.abrechnung) return "Bei einer Abrechnung über einen Zeitraum";
+  const grund = nurEineKategorie(f);
+  return grund && `Mit ${grund}`;
+};
+
 /** Angaben zu den Anlagen bei Kategorie „anlage“ (#1469): eine für alle Positionen oder mehrere, je mit ihren Positionen */
 export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }) {
   const { anlagen, positionen } = f;
   const mehrere = anlagen.length > 1;
   const aufteilbar = !f.readOnly && !mehrere && positionenDerAnlage(anlagen[0]!, anlagen, positionen).length > 1;
-  const nurEine = nurEineKategorie(f);
+  const nurEine = nurEinAnlagegut(f, data);
   const aufteilen = () => {
     uebernehmen(f, jePositionEineAnlage(anlagen, positionen));
     // Der Knopf verschwindet; weiter geht es beim ersten Anlagegut
@@ -56,10 +64,11 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
         </div>
       )}
       <p className="small muted" style={{ margin: 0 }}>
+        {mehrere && nurEine && `${nurEine} bucht Haben nur ein Anlagegut. Entferne die übrigen. `}
         {mehrere
           ? "Beim Buchen entsteht je Anlagegut ein Eintrag im "
           : aufteilbar && nurEine
-            ? `Mit ${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
+            ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
             : "Beim Buchen entsteht die Anlage im "}
         <Link to="/anlagen">Anlagenverzeichnis</Link>, abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst du
         bis zur ersten AfA an der Anlage.
@@ -159,31 +168,26 @@ function Angaben({
   );
 }
 
-const NEU = "neu";
-
 /** Zu welchem Anlagegut eine Position gehört, unter ihren Feldern; erst ab zwei Anlagegütern */
 export function AnlagegutWahl({ f, p, nummer }: { f: DocumentFormState; p: PositionState; nummer: number }) {
   const { anlagen, positionen } = f;
   if (f.category !== "anlage" || p.category !== "anlage" || anlagen.length < 2) return null;
-  const waehlen = (wert: string) => {
-    if (wert === NEU) uebernehmen(f, neueAnlageFuer(anlagen, positionen, p.key));
-    else f.updatePosition(p.key, { anlage: Number(wert) });
-  };
+  const eintraege = anlagen.map((a, i) => {
+    const name = anlagenName(a, positionenDerAnlage(a, anlagen, positionen));
+    return { value: String(a.key), label: `Anlagegut ${i + 1}${name && `: ${name}`}` };
+  });
   return (
     <Field className="feld-zelle position-anlagegut" label="Gehört zu">
       {(control) => (
-        <select {...control} aria-label={`Anlagegut Position ${nummer}`} value={anlageDerPosition(p, anlagen)?.key} onChange={(e) => waehlen(e.target.value)}>
-          {anlagen.map((a, i) => {
-            const name = anlagenName(a, positionenDerAnlage(a, anlagen, positionen));
-            return (
-              <option key={a.key} value={a.key}>
-                Anlagegut {i + 1}
-                {name && `: ${name}`}
-              </option>
-            );
-          })}
-          {!f.readOnly && <option value={NEU}>Weiteres Anlagegut</option>}
-        </select>
+        <Select
+          id={control.id}
+          label={`Gehört zu, Position ${nummer}`}
+          value={String(anlageDerPosition(p, anlagen)?.key)}
+          options={eintraege}
+          actions={[{ key: "neu", label: "Weiteres Anlagegut", icon: "plus", run: () => uebernehmen(f, neueAnlageFuer(anlagen, positionen, p.key)) }]}
+          disabled={f.readOnly}
+          onChange={(key) => f.updatePosition(p.key, { anlage: Number(key) })}
+        />
       )}
     </Field>
   );

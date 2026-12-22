@@ -457,7 +457,7 @@ test("Beleg mit zwei Notebooks und Zubehör: auf mehrere Anlagegüter aufteilen,
   await expect(gueter.nth(0).getByLabel("Bezeichnung")).toBeFocused();
 
   // Der Arbeitsspeicher gehört zum ersten Notebook, sein eigenes Anlagegut bleibt leer und wird entfernt
-  await page.getByRole("combobox", { name: "Anlagegut Position 2" }).selectOption({ label: "Anlagegut 1: Notebook A" });
+  await pickOption(page.getByRole("combobox", { name: "Gehört zu, Position 2" }), "Anlagegut 1: Notebook A");
   await expect(gueter.nth(0)).toContainText(/Positionen 1, 2 · 1\.300,00\s€ netto/);
   await expect(gueter.nth(1)).toContainText("Noch keine Position.");
   await page.getByRole("button", { name: "Anlagegut 2 entfernen" }).click();

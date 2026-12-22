@@ -109,7 +109,9 @@ export const documentPatchSchema = z
       .array(anlage)
       .max(MAX_BELEG_POSITIONEN - 1)
       .optional()
-      .describe("Weitere Anlagen desselben Belegs, Nummer 2 aufwärts; assetNumber in lines ordnet ihnen Positionen zu, jede braucht mindestens eine"),
+      .describe(
+        "Weitere Anlagen desselben Belegs, Nummer 2 aufwärts; assetNumber in lines ordnet ihnen Positionen zu, zum Buchen braucht jede mindestens eine",
+      ),
     lines: z
       .array(zeile)
       .min(1)
