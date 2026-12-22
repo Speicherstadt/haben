@@ -16,7 +16,7 @@ export function vorgaengerEnde<T extends Zeitraum & { id: string; closingBalance
   { id, periodFrom }: { id: string | null; periodFrom: string },
 ): T["closingBalance"] {
   const davor = auszuege
-    .filter((a) => a.id !== id && !a.cancelledAt && a.periodFrom < periodFrom && a.periodTo >= addDays(periodFrom, -1))
+    .filter((a) => a.id !== id && !a.cancelledAt && a.periodFrom < periodFrom && a.periodTo <= periodFrom && a.periodTo >= addDays(periodFrom, -1))
     .sort((a, b) => b.periodTo.localeCompare(a.periodTo))[0];
   return davor?.closingBalance ?? null;
 }
