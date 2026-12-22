@@ -39,7 +39,7 @@ export const foreignInvoiceAngabenSchema = z.strictObject({
     .date()
     .nullable()
     .optional()
-    .describe("Leistungstag oder Beginn des Leistungszeitraums bei Vorauszahlung, bei Soll auch bei abweichendem Leistungsmonat"),
+    .describe("Leistungstag oder Beginn des Leistungszeitraums bei Vorauszahlung, bei Soll-Versteuerung auch bei abweichendem Leistungsmonat"),
   serviceTo: z.iso.date().nullable().optional().describe("Leistung bis"),
   contactId: z
     .uuid()
