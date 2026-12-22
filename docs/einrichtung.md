@@ -411,10 +411,10 @@ Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtige
 
 Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG. Für jedes Jahr ab 2024, das ganz davor liegt, entfällt damit die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), außer das Finanzamt fordert dazu auf. Schuldest du für dieses Jahr Steuer nach § 13b, aus innergemeinschaftlichem Erwerb oder nach § 25b UStG, musst du sie trotzdem erklären ([§ 19 Abs. 1 Satz 2](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [§ 18 Abs. 4a UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)). Haben übermittelt sie dann nicht; gib sie [über Mein ELSTER](elster-abgabe.md#über-mein-elster) ab. Ab dem Tag ändert sich dadurch nichts. Haben lehnt ihn ab, wenn
 
-- vor dem Tag etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer oder eine Buchung mit Umsatzsteuer, Vorsteuer oder auf einem Erlöskonto,
+- vor dem Tag (nach einem schon gespeicherten Tag: ab diesem) etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer oder eine Buchung mit Steuerschlüssel (außer „keineVSt“), auf einem Umsatz- oder Vorsteuerkonto oder auf einem Erlöskonto,
 - du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist.
 
-Ein Beleg ohne Vorsteuer sperrt nicht. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
+Beim ersten Punkt sperren andere Buchungen nicht, etwa ein Beleg ohne Vorsteuer. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren dort nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
 
 Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn du in Haben schon Kleinunternehmer warst und es einen gibt, den frühesten Tag.
 
