@@ -1307,6 +1307,34 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
+test("Firmenkreditkarte anlegen: ohne IBAN, auf der Kreditkartenabrechnung, danach unter Name und Zweck (#2615)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const { kontenrahmen } = (await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`.finally(() => sql.end()))[0]!;
+  const abrechnung = kontenrahmen === "SKR03" ? "1730" : "3610";
+  await go("/bank");
+  await kontoVerbinden(page, "Konto ohne Abruf anlegen");
+  const neuesKonto = page.locator("form", { has: page.getByRole("button", { name: "Konto anlegen" }) });
+  await neuesKonto.getByLabel("Name", { exact: true }).fill("Firmenkarte");
+  await neuesKonto.getByLabel("Zweck").selectOption("kreditkarte");
+  await expect(neuesKonto.getByLabel("Sachkonto")).toHaveValue("");
+  await neuesKonto.getByLabel("Sachkonto").selectOption({ label: `${abrechnung} Kreditkartenabrechnung` });
+  await neuesKonto.getByLabel("Letzte vier Ziffern (freiwillig)").fill("12");
+  await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(neuesKonto.getByText("Trag nur die letzten vier Ziffern der Karte ein.")).toBeVisible();
+  await neuesKonto.getByLabel("Letzte vier Ziffern (freiwillig)").fill("4711");
+  await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByRole("navigation", { name: "Konten" }).locator('[aria-current="page"]')).toContainText("Firmenkarte");
+
+  await page.getByRole("button", { name: "Aktionen für Firmenkarte" }).click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+  await expect(dialog.getByText(`Kreditkarte · Sachkonto ${abrechnung} · Karte •••• 4711`)).toBeVisible();
+  await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${abrechnung} Kreditkartenabrechnung`);
+  // Ohne IBAN bleibt es eine Karte
+  await expect(dialog.getByLabel("Zweck", { exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+});
+
 // Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs und des Lastenrads; deshalb nach allen Tests mit Anlagen und
 // Auswertungen. Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht werden also nur diese beiden.
 

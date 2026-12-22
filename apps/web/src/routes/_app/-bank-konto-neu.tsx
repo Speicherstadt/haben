@@ -1,4 +1,4 @@
-import { compactIban, ibanProblem } from "@haben/core";
+import { ACCOUNT_PURPOSES, compactIban, ibanProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -10,7 +10,7 @@ import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { errorMessage } from "../../lib/format.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { addBankAccount } from "../../server/functions/bank.ts";
-import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
+import { KartenFelder, kartenziffernProblem, SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 
 /**
  * Dialog „Konto hinzufügen“: ein Bankkonto ohne Abruf; über „Bank hinzufügen › Kontoauszüge als Datei“ (datei) mit dem
@@ -38,14 +38,25 @@ export function NeuesKontoForm({
   const [busy, setBusy] = useState(false);
   const [bankLedgerIndex, setBankLedgerIndex] = useState<number | null>(null);
   const [iban, setIban] = useState("");
+  const [purpose, setPurpose] = useState<keyof typeof ACCOUNT_PURPOSES>("geschaeft");
+  const [abrechnung, setAbrechnung] = useState(false);
+  const [ziffern, setZiffern] = useState("");
+  const karte = purpose === "kreditkarte";
   // Wie im Kontakt- und Firmenformular geprüft, nicht erst vom Server zurückgewiesen: Der Dialog bleibt offen, und
   // eine Meldung hinter ihm sähe niemand (DESIGN.md, Gesperrte Knöpfe: Ein Druck prüft die Angaben)
-  const pruefung = useSubmitCheck({ iban: ibanProblem(iban) }, { feldregeln: true });
+  const pruefung = useSubmitCheck(
+    // Nur eine Kreditkarte darf ohne IBAN sein (#2615)
+    { iban: karte && iban.trim() === "" ? null : ibanProblem(iban), ziffern: karte ? kartenziffernProblem(ziffern) : null },
+    { feldregeln: true },
+  );
 
   async function anlegen(name: string, iban: string) {
     setBusy(true);
     try {
-      const { id } = await addAccount({ data: { name, iban, bankLedgerIndex } });
+      const data = karte
+        ? { name, purpose, iban, cardClearingAccount: abrechnung, cardLast4: ziffern.trim() }
+        : { name, purpose, iban, bankLedgerIndex: purpose === "privat" ? null : bankLedgerIndex };
+      const { id } = await addAccount({ data });
       onClose();
       onCreated(id);
       await router.invalidate();
@@ -75,12 +86,34 @@ export function NeuesKontoForm({
           </p>
         )}
         <Field label="Name">{(control) => <input {...control} name="name" required placeholder="N26 Business" />}</Field>
-        <Field label="IBAN" error={pruefung.error("iban")}>
+        <Field label="Zweck">
           {(control) => (
-            <IbanInput {...control} name="iban" required value={iban} onChange={setIban} className="mono" spellCheck={false} autoCapitalize="off" />
+            <select {...control} value={purpose} onChange={(e) => setPurpose(e.target.value as keyof typeof ACCOUNT_PURPOSES)}>
+              {Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           )}
         </Field>
-        <SachkontoFeld daten={sachkonten} wert={bankLedgerIndex} onChange={setBankLedgerIndex} />
+        <Field label={karte ? "IBAN (freiwillig)" : "IBAN"} error={pruefung.error("iban")}>
+          {(control) => (
+            <IbanInput {...control} name="iban" required={!karte} value={iban} onChange={setIban} className="mono" spellCheck={false} autoCapitalize="off" />
+          )}
+        </Field>
+        {karte ? (
+          <KartenFelder
+            daten={sachkonten}
+            abrechnung={abrechnung}
+            onAbrechnung={setAbrechnung}
+            ziffern={ziffern}
+            onZiffern={setZiffern}
+            ziffernFehler={pruefung.error("ziffern")}
+          />
+        ) : (
+          purpose !== "privat" && <SachkontoFeld daten={sachkonten} wert={bankLedgerIndex} onChange={setBankLedgerIndex} />
+        )}
         <p className="small muted" style={{ margin: 0 }}>
           PayPal, Stripe, Amazon und andere Zahlungsdienstleister:{" "}
           <button type="button" className="link-button" onClick={onZahlungsdienstleister}>

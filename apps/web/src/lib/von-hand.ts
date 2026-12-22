@@ -31,9 +31,10 @@ export function vonHandTexte(purpose: string): VonHandTexte {
 /**
  * Vorgewähltes Konto für „Zahlung von Hand eintragen“ an Rechnung oder Beleg: das gewählte, wenn es ein Bankkonto ist, sonst
  * das erste Bankkonto. Ohne Konto in der Adresse ist das gewählte nur das erste nach dem Namen, und eine Rechnung zahlt man
- * meist über die Bank; den Zahlungsdienstleister nur, wenn es kein Bankkonto für Umsätze von Hand gibt.
+ * meist über die Bank, nicht über die Kreditkarte; den Zahlungsdienstleister nur, wenn es kein Bankkonto für Umsätze von Hand gibt.
  */
 export function vorgewaehltesKonto(konten: readonly { id: string; purpose: string }[], gewaehlt: string | null): string | undefined {
   const bank = konten.filter((k) => k.purpose !== "zahlungsdienstleister");
-  return (bank.find((k) => k.id === gewaehlt) ?? bank[0] ?? konten.find((k) => k.id === gewaehlt) ?? konten[0])?.id;
+  return (bank.find((k) => k.id === gewaehlt) ?? bank.find((k) => k.purpose !== "kreditkarte") ?? bank[0] ?? konten.find((k) => k.id === gewaehlt) ?? konten[0])
+    ?.id;
 }

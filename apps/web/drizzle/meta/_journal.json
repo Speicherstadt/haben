@@ -3893,6 +3893,20 @@
       "when": 1797889177233,
       "tag": "0555_belegtexte",
       "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1797935920209,
+      "tag": "0556_bank_kreditkarte",
+      "breakpoints": true
+    },
+    {
+      "idx": 557,
+      "version": "7",
+      "when": 1797935928890,
+      "tag": "0557_bank_kreditkarte_trigger",
+      "breakpoints": true
     }
   ]
 }
