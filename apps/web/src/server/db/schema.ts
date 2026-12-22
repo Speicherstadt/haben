@@ -180,6 +180,8 @@ export const company = pgTable(
      */
     zahlungssatz: text("zahlungssatz").notNull().default(""),
     schlusssatzAngebot: text("schlusssatz_angebot").notNull().default(""),
+    /** Eigene Belegtexte je stabilem Slug und Sprache; leere Überschreibung gilt als Standardtext. */
+    belegtexte: jsonb("belegtexte").$type<Record<string, Partial<Record<"de" | "en", string>>>>().notNull().default({}),
     /** Vorgabe für das Skonto neuer Rechnungen, je Stufe Frist in Tagen und Satz in Basispunkten; leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>().notNull().default([]),
     defaultFormat: invoiceFormatEnum("default_format").notNull().default("zugferd"),
@@ -296,6 +298,10 @@ export const company = pgTable(
     extractionTokensPerMinute: integer("extraction_tokens_per_minute"),
     /** Höchstens so viele Belege liest Haben gleichzeitig aus */
     extractionMaxParallel: smallint("extraction_max_parallel").notNull().default(4),
+    /** Nach einem vorübergehenden Fehler erneut auslesen (#3627): nach so vielen Minuten, höchstens so oft; beide null = nie */
+    extractionRetryMinutes: smallint("extraction_retry_minutes"),
+    /** Versuche einschließlich des ersten */
+    extractionRetryAttempts: smallint("extraction_retry_attempts"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -312,6 +318,10 @@ export const company = pgTable(
       sql`(${t.postanschriftStrasse} = '') = (${t.postanschriftPlz} = '') and (${t.postanschriftPlz} = '') = (${t.postanschriftOrt} = '')`,
     ),
     check("company_extraction_max_parallel", sql`${t.extractionMaxParallel} between 1 and 20`),
+    check(
+      "company_extraction_retry",
+      sql`(${t.extractionRetryMinutes} is null and ${t.extractionRetryAttempts} is null) or (${t.extractionRetryMinutes} is not null and ${t.extractionRetryAttempts} is not null and ${t.extractionRetryMinutes} between 1 and 1440 and ${t.extractionRetryAttempts} between 2 and 10)`,
+    ),
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
     // Als Kleinunternehmer gilt keine Regelbesteuerung; ein alter Tag ritte sonst im Protokoll mit (#2772)
@@ -3249,6 +3259,10 @@ export const documents = pgTable(
     extractionError: text("extraction_error"),
     /** Platz in der Warteschlange der KI-Auslesung (#1735), kleiner kommt zuerst; null, solange der Beleg nicht wartet oder ausgelesen wird */
     extractionQueuePosition: bigint("extraction_queue_position", { mode: "number" }),
+    /** Versuche der Auslesung seit dem letzten Anstoß von Hand oder beim Hochladen (#3627); null = noch keiner gescheitert */
+    extractionAttempt: smallint("extraction_attempt"),
+    /** Wann Haben nach einem vorübergehenden Fehler erneut ausliest (#3627); null = kein Versuch ausstehend */
+    extractionRetryAt: timestamp("extraction_retry_at", { withTimezone: true }),
     /** Rohdaten der Auslesung zum Nachvollziehen */
     extraction: jsonb("extraction").$type<Record<string, unknown>>(),
     supplierName: text("supplier_name").notNull().default(""),
@@ -3267,6 +3281,12 @@ export const documents = pgTable(
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
       .default("bank"),
+    /**
+     * „Bezahlt am“ bei „Privat bezahlt (Privateinlage)“ (#3625): der Tag des Abflusses (§ 11 Abs. 2 Satz 1 EStG), nicht
+     * vor dem Belegdatum; null = Belegdatum wie bisher. Nur bei `payment = 'privat'` gesetzt. Ohne Standardwert, damit
+     * ältere Siegel gültig bleiben.
+     */
+    paidAt: date("paid_at", { mode: "string" }),
     note: text("note").notNull().default(""),
     currency: text("currency").notNull().default("EUR"),
     /** Bei Fremdwährung: 1 EUR = Kurs Fremdwährung (wie die Umsatzsteuer-Umrechnungskurse des BMF); net/tax/gross sind in Euro umgerechnet */
@@ -3612,10 +3632,16 @@ export const bankAccounts = pgTable(
      * am Konto einschaltet. Nur Bankkonten, nie ein Privatkonto oder Zahlungsdienstleister (Check unten)
      */
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
+    /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
+    autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} in ('geschaeft', 'steuer', 'ruecklage')`),
+    check(
+      "bank_accounts_auto_fee_booking",
+      sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
+    ),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto; alle anderen: IBAN, kein Anbieter
     check(
@@ -5148,6 +5174,11 @@ export type LexofficeImportProgress = {
   sevdeskLists?: Partial<Record<SevdeskListEndpoint, number>>;
   /** sevDesk: Verlauf (GET /Feed) in legacy_feed_entries, neue Fassungen und schon archivierte (#2378) */
   sevdeskFeed?: { imported: number; known: number; notes: number };
+  /**
+   * sevDesk: Dateiablage (GET /Document) als „Sonstiges“ ins Archiv (#3629): neu abgelegt, schon im Archiv, schon mit Beleg
+   * oder Auftrag übernommen
+   */
+  sevdeskFileStore?: { imported: number; known: number; withVoucher: number };
   /** sevDesk: Debitor- und Kreditornummern an Kontakten: übernommen, schon gleich, nicht übernommen, zu gelöschten und zu nicht übernommenen Kontakten (#472) */
   sevdeskPersonenkonten?: { uebernommen: number; vorhanden: number; abweichend: number; ohneKontakt: number; nichtInHaben: number };
   /** Papierkram-Jahres-ZIP: Analyse und Gegenprobe; nur beim Export-Lauf gesetzt */
@@ -5559,8 +5590,9 @@ export const bankOpeningBalances = pgTable(
 );
 
 /**
- * Listen aus sevDesk, die Haben nur archiviert (#2377, #2378), dazu der Verlauf der Buchhaltungseinstellungen und die
- * Gewinnermittlung je Jahr (#3629; `ProfitAndLossCalculation`: je Jahr `{ year, euer, objects }` ohne die gezählten Belege)
+ * Listen aus sevDesk, die Haben nur archiviert (#2377, #2378); dazu die Kontakte mit den Feldern, die Haben nur archiviert,
+ * die Ordner der Dateiablage, Zeiten und Textvorlagen, der Verlauf der Buchhaltungseinstellungen und die Gewinnermittlung
+ * je Jahr (#3629; `ProfitAndLossCalculation`: je Jahr `{ year, euer, objects }` ohne die gezählten Belege)
  */
 export const SEVDESK_LIST_ENDPOINTS = [
   "Tag",
@@ -5569,13 +5601,17 @@ export const SEVDESK_LIST_ENDPOINTS = [
   "ContactCustomFieldSetting",
   "SevClientBookkeepingSettingsHistory",
   "ProfitAndLossCalculation",
+  "Contact",
+  "DocumentFolder",
+  "ContactTimeTracking",
+  "TextTemplate",
 ] as const;
 export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
 
 /**
- * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte und
- * die eigenen Kontaktfelder. Haben hat dafür noch keine Funktion; ein späteres Feature zieht sie über die Kennung in sevDesk
- * nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`). Gelesen wird der jüngste Abruf. Nur anhängen.
+ * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte, die
+ * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Haben hat dafür noch keine Funktion; ein späteres Feature zieht sie über die Kennung in sevDesk
+ * nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`). Gelesen wird der jüngste Abruf, die Zeiten aus allen Abrufen. Nur anhängen.
  */
 export const sevdeskListSnapshots = pgTable(
   "sevdesk_list_snapshots",
@@ -6209,6 +6245,8 @@ export const mcpTokens = pgTable("mcp_tokens", {
   scopes: text("scopes").array().notNull(),
   /** Mit rechnungen:festschreiben: die externe Quelle (invoices.external_source), deren Entwürfe das Token festschreiben darf (#1918) */
   finalizeSource: text("finalize_source"),
+  /** Schalter zu finalize_source: Das Token schreibt auch Entwürfe fest, die nicht „Bereits bezahlt“ sind (Überweisung, Lastschrift) */
+  finalizeUnpaid: boolean("finalize_unpaid").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),

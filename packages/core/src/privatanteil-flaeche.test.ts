@@ -171,6 +171,43 @@ describe("flaecheIssues (#2721)", () => {
     ).toEqual(["Position 2: Der Privatanteil passt nicht zur Fläche, laut Fläche sind 81,63 % privat"]);
   });
 
+  it("nimmt den Anteil an der Steuer laut Beleg und den an der gerechneten", () => {
+    // 140,00 € netto zu 19 % (gerechnet 26,60 €) mit 20,00 € laut Beleg, 20 von 40 qm
+    const zeilen = (betrieblich: number, privat: number) => [
+      { category: "miete", taxRate: 1900, net: 7_000, tax: betrieblich },
+      { category: "privatentnahme", taxRate: 1900, net: 7_000, tax: privat, parentId: 1, allocation: flaeche(20, 40) },
+    ];
+    expect(flaecheIssues(zeilen(1_000, 1_000))).toEqual([]);
+    // So haben ältere Entwürfe geteilt; sie lassen sich weiter speichern
+    expect(flaecheIssues(zeilen(670, 1_330))).toEqual([]);
+    expect(flaecheIssues(zeilen(850, 1_150))).toEqual(["Position 2: Der Privatanteil passt nicht zur Fläche, laut Fläche sind 50 % privat"]);
+  });
+
+  it("misst an der Steuer der Position ohne Privatanteile, je Satz und nach Abzug der eigenen Privatentnahmen", () => {
+    // Zu 19 % sind 40,00 € laut Beleg, davon 10,00 € fest an der eigenen Entnahme: Miete und Telefon tragen je 15,00 €.
+    // Die 9,50 € am Telefon sind älter und verschieben den betrieblichen Teil der Miete auf 6,50 €
+    const zeilen = [
+      { category: "miete", taxRate: 1900, net: 5_000, tax: 650 },
+      { category: "privatentnahme", taxRate: 1900, net: 5_000, tax: 750, parentId: 1, allocation: flaeche(20, 40) },
+      { category: "telefon", taxRate: 1900, net: 5_000, tax: 650 },
+      { category: "privatentnahme", taxRate: 1900, net: 5_000, tax: 950, parentId: 3 },
+      { category: "privatentnahme", taxRate: 1900, net: 4_000, tax: 1_000 },
+      { category: "buero", taxRate: 700, net: 10_000, tax: 700 },
+    ];
+    expect(flaecheIssues(zeilen)).toEqual([]);
+  });
+
+  it("lässt auch bei 99 % privat nur zwei Cent durch", () => {
+    // Die Miete trägt 190,00 €, privat sind 188,10 €
+    const mitSteuer = (tax: number) => [
+      { category: "miete", taxRate: 1900, net: 1_000, tax: 190 },
+      { category: "privatentnahme", taxRate: 1900, net: 99_000, tax, parentId: 1, allocation: flaeche(0.4, 40) },
+      { category: "telefon", taxRate: 1900, net: 1_000_000, tax: 189_800 },
+    ];
+    expect(flaecheIssues(mitSteuer(18_810))).toEqual([]);
+    expect(flaecheIssues(mitSteuer(19_010))).toHaveLength(1);
+  });
+
   it("prüft in Euro auch die Steuer der Entnahme", () => {
     // 1.000,00 € netto zu 19 %, 40 von 80 qm: 50 % privat, 95,00 € Steuer an der Entnahme
     const halb = flaeche(40, 80);

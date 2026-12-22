@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { json, pages } from "./anfragen.ts";
-import { type SevdeskClient, connectionOf } from "./client.ts";
+import { connectionOf, json, pages } from "./anfragen.ts";
+import type { SevdeskClient } from "./client.ts";
 import { type SevSettingsHistory, sevSettingsHistorySchema } from "./einstellungen.ts";
 import { sevProfitAndLossSchema, sevYearRange } from "./euer.ts";
 

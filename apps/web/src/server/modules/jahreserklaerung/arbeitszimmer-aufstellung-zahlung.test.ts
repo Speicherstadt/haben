@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { arbeitszimmerAufstellungPdfData } from "@haben/dokumente";
+import { sql as query } from "drizzle-orm";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
@@ -18,6 +20,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
   let annual: typeof import("./annual.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
   let pauschalen: typeof import("../buchhaltung/pauschalen.ts");
+  let database: typeof import("../../db/index.ts");
+  let mitAkteur: typeof import("../../db/actor.ts").withActor;
   let sql: postgres.Sql;
   const actor = "test-user";
   let seq = 0;
@@ -29,11 +33,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     annual = await import("./annual.ts");
     aufstellung = await import("./arbeitszimmer-aufstellung.ts");
     pauschalen = await import("../buchhaltung/pauschalen.ts");
+    database = await import("../../db/index.ts");
+    mitAkteur = (await import("../../db/actor.ts")).withActor;
   }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
   });
+
+  afterEach(() => vi.useRealTimers());
 
   beforeEach(async () => {
     seq = 0;
@@ -61,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
   }
 
   /** Einen Arbeitszimmer-Beleg anlegen und buchen; die Beträge je Satz sind die Summe seiner Positionen */
-  async function azBeleg(datum: string, positionen: Position[], payment: "bank" | "privat" = "bank") {
+  async function azBeleg(datum: string, positionen: Position[], payment: "bank" | "privat" = "bank", paidAt?: string) {
     seq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, seq % 256, Math.floor(seq / 256), 61]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `az-zahlung-${seq}.jpg` });
@@ -78,6 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
       dueDate: null,
       category: null,
       payment,
+      paidAt: paidAt ?? null,
       note: "",
       privateShare: 0,
       reverseCharge: null,
@@ -328,7 +337,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     const hinweis = b.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"));
     expect(hinweis).toEqual([
       "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 1.666,67\u00a0€, die Zeile E6003101 ohne Jahrespauschale 1.666,66\u00a0€. " +
-        "Die Differenz ist ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. " +
+        "Die Differenz beträgt 0,01\u00a0€: Bei einer Ratenzahlung über die Jahresgrenze kann sie ein Rundungsbetrag sein — das Blatt teilt die Raten dieses Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. Sonst ist die Ursache zu prüfen. " +
         "Beide Werte stammen aus demselben EÜR-Lauf.",
     ]);
   }, 30_000);
@@ -400,7 +409,108 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Zahlungsdatu
     expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
       "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 1.666,67\u00a0€, die Zeile E6003101 ohne Jahrespauschale 1.726,66\u00a0€. " +
         "Darin steckt die verbleibende Tagespauschale von 60,00\u00a0€: Für 2023 führt die Anlage EÜR sie in derselben Zeile E6003101, weil es dafür noch kein eigenes Feld gab. " +
-        "Der Rest ist ein Rundungsbetrag: Bei einem Beleg, der in Raten über die Jahresgrenze bezahlt wird, teilt dieses Blatt die Raten des Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. " +
+        "Der Rest beträgt 0,01\u00a0€: Bei einer Ratenzahlung über die Jahresgrenze kann er ein Rundungsbetrag sein — das Blatt teilt die Raten dieses Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. Sonst ist die Ursache zu prüfen. " +
+        "Beide Werte stammen aus demselben EÜR-Lauf.",
+    ]);
+  }, 30_000);
+
+  it("11. „Bezahlt am“ im selben Monat: privat bezahlter Arbeitszimmer-Beleg steht nur am Zahltag (#3709)", async () => {
+    // Belegbuchung (01.06., 4288/1800 an 1600) und Belegzahlung (15.06., 1600 an 1890) tragen beide die Beleg-ID
+    // (zielVon, euer-journal.ts:123). Das Blatt darf die Belegbuchung nicht als Zahlungsereignis lesen — sonst stünden
+    // dort −Betrag am Belegdatum und +Betrag am Zahltag und die Summe wäre 0.
+    const id = await azBeleg(
+      "2026-06-01",
+      [{ category: "arbeitszimmer", ownAccountId: null, taxRate: 1900, net: 10_000, description: "Miete Juni", parentId: null }],
+      "privat",
+      "2026-06-15",
+    );
+    const buchungen = await sql<{ source_type: string; date: string }[]>`
+      select source_type, date::text as date from journal_entries order by date, source_type`;
+    expect(buchungen).toEqual([
+      { source_type: "document", date: "2026-06-01" },
+      { source_type: "belegzahlung", date: "2026-06-15" },
+    ]);
+    const euer = await annual.euerYear(2026);
+    expect(euer.figures.arbeitszimmer).toBe(10_000);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
+    expect(a.kopf.zeilen).toBe(1);
+    expect(a.halbjahre[0]!.monate.map((m) => [m.name, m.zeilen.length])).toEqual([["Juni", 1]]);
+    expect(a.ohneZahlung).toEqual([]);
+    const rows = zeilen(a);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      referenz: "az-zahlung-1.jpg",
+      datum: "2026-06-15",
+      betrieblich: 10_000,
+      netto: 10_000,
+      steuer: 1_900,
+      brutto: 11_900,
+      privat: 0,
+    });
+    // Blatt-Summe und Zeile E6003101 stimmen überein, der Abgleich schweigt
+    expect(rows.reduce((summe, z) => summe + z.betrieblich, 0)).toBe(euer.figures.arbeitszimmer);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
+    expect(id).toBeTruthy();
+  }, 30_000);
+
+  it("12. „Bezahlt am“ im Folgejahr: 2026 steht der Beleg unter „Ohne Zahlung“, 2027 am Zahltag (#3709)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-05T12:00:00Z") });
+    const id = await azBeleg(
+      "2026-12-28",
+      [{ category: "arbeitszimmer", ownAccountId: null, taxRate: 1900, net: 10_000, description: "Miete Dezember", parentId: null }],
+      "privat",
+      "2027-01-04",
+    );
+    expect((await annual.euerYear(2026)).figures.arbeitszimmer ?? 0).toBe(0);
+    expect((await annual.euerYear(2027)).figures.arbeitszimmer).toBe(10_000);
+
+    const vorjahr = (await aufstellung.arbeitszimmerAufstellungJahr(2026))!;
+    expect(vorjahr.kopf.zeilen).toBe(0);
+    expect(vorjahr.kopf.zeitraum).toBeNull();
+    expect(vorjahr.halbjahre.every((h) => h.monate.length === 0)).toBe(true);
+    expect(vorjahr.ohneZahlung).toHaveLength(1);
+    expect(vorjahr.ohneZahlung[0]).toMatchObject({ referenz: "az-zahlung-1.jpg", datum: null, betrieblich: 10_000 });
+    expect(vorjahr.zusammenfassung.gesamt).toBe(0);
+
+    const folgejahr = (await aufstellung.arbeitszimmerAufstellungJahr(2027))!;
+    expect(folgejahr.kopf.zeilen).toBe(1);
+    expect(folgejahr.halbjahre[0]!.monate.map((m) => [m.name, m.zeilen.length])).toEqual([["Januar", 1]]);
+    expect(folgejahr.ohneZahlung).toEqual([]);
+    expect(zeilen(folgejahr)).toHaveLength(1);
+    expect(zeilen(folgejahr)[0]).toMatchObject({ referenz: "az-zahlung-1.jpg", datum: "2027-01-04", betrieblich: 10_000 });
+    expect(zeilen(folgejahr).reduce((summe, z) => summe + z.betrieblich, 0)).toBe(10_000);
+    expect(id).toBeTruthy();
+  }, 30_000);
+
+  it("13. Abgleich: eine Kostendifferenz wird neutral genannt, ohne sie als Rundungsbetrag zu behaupten (#3709)", async () => {
+    // Künstlicher Zustand wie `arbeitszimmer-aufstellung.test.ts:477–505`: eine direkt gebuchte Arbeitszimmer-Zeile nur
+    // in der offenen Transaktion. Das Blatt liest über `q` (hier die Transaktion) und sieht sie, die Anlage EÜR liest den
+    // festgeschriebenen Stand der Datenbank und nicht. So entsteht eine Kostendifferenz ohne Ratenzahlung — genau der
+    // Fall, in dem der alte Satz „ein Rundungsbetrag“ die Ursache falsch behauptete.
+    const a = await mitAkteur(actor, async (tx) => {
+      const [entry] = await tx
+        .insert(database.schema.journalEntries)
+        .values({
+          date: "2026-06-15",
+          description: "Erfundene Buchung",
+          sourceType: "manuell",
+          sourceId: randomUUID(),
+          kontenrahmen: "SKR03",
+        })
+        .returning({ id: database.schema.journalEntries.id });
+      await tx.insert(database.schema.journalLines).values([
+        { entryId: entry!.id, account: "4288", debit: 10_000, credit: 0 },
+        { entryId: entry!.id, account: "1200", debit: 0, credit: 10_000 },
+      ]);
+      // Festschreiben erst nach den Zeilen (0058_sperren_audit.sql) und vor dem Commit (0065_hauptbuch_sperren.sql)
+      await tx.execute(query`update journal_entries set locked_at = now() where id = ${entry!.id}`);
+      return (await aufstellung.arbeitszimmerAufstellungJahr(2026, tx))!;
+    });
+    expect(zeilen(a).map((z) => [z.datum, z.betrieblich])).toEqual([["2026-06-15", 10_000]]);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([
+      "Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben 100,00\u00a0€, die Zeile E6003101 ohne Jahrespauschale 0,00\u00a0€. " +
+        "Die Differenz beträgt 100,00\u00a0€: Bei einer Ratenzahlung über die Jahresgrenze kann sie ein Rundungsbetrag sein — das Blatt teilt die Raten dieses Jahres, die Anlage EÜR rechnet über alle Raten des Belegs fort. Sonst ist die Ursache zu prüfen. " +
         "Beide Werte stammen aus demselben EÜR-Lauf.",
     ]);
   }, 30_000);

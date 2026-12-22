@@ -1276,13 +1276,101 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
-  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop/)).toBeVisible();
+  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
+
+  // Unbezahlte Entwürfe nur mit dem Haken, den es erst mit dem Recht zum Festschreiben gibt und der aus ist (#3558)
+  await go("/einstellungen?bereich=ki");
+  await form.getByLabel("Name").fill("Shop-Abo");
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+  await rechte.getByText("Weitere Rechte").click();
+  const unbezahlt = form.getByRole("checkbox", { name: /Auch unbezahlte Entwürfe festschreiben/ });
+  await expect(unbezahlt).toHaveCount(0);
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
+  await expect(unbezahlt).not.toBeChecked();
+  await unbezahlt.check();
+  // Ohne das Recht verschwindet der Haken und ist beim nächsten Mal wieder aus
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).uncheck();
+  await expect(unbezahlt).toHaveCount(0);
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
+  await expect(unbezahlt).not.toBeChecked();
+  await unbezahlt.check();
+  await form.getByLabel("Quelle zum Festschreiben").click();
+  await page.getByRole("option", { name: "e2eshop", exact: true }).click();
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  await expect(page.getByLabel(/Token für „Shop-Abo“/)).toBeVisible();
+  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, auch unbezahlte Entwürfe/)).toBeVisible();
+  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
 
   // Ohne „Bereits bezahlt“ bleibt der Entwurf stehen; so ändert der Test keine Nummern und keine Buchungen
   const abgelehnt = await page.request.post(`/api/v1/rechnungen/${invoice.id}/festschreiben`, { headers: festschreiben, data: {} });
   expect(abgelehnt.status()).toBe(422);
   expect(((await abgelehnt.json()) as { error: { message: string } }).error.message).toMatch(/Bereits bezahlt/);
   expect((await page.request.delete(`/api/v1/rechnungen/${invoice.id}`, { headers: auth })).status()).toBe(204);
+});
+
+test("Adressbuch per CardDAV (#3554): Token als Passwort, Karten lesen, nichts schreiben", async () => {
+  await go("/einstellungen?bereich=ki");
+  const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
+  if (!(await zugang.isChecked())) await zugang.click();
+  await expect(zugang).toBeChecked();
+  const form = page.getByRole("form", { name: "Neues Token" });
+  const rechte = form.getByRole("group", { name: "Rechte" });
+  await form.getByLabel("Name").fill("Adressbuch Handy");
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByRole("checkbox", { name: /adressbuch:lesen/ }).check();
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const token = await page.getByLabel(/Token für „Adressbuch Handy“/).inputValue();
+  await expect(page.getByText(/Fürs Adressbuch im Handy \(CardDAV-Account\): Server/)).toBeVisible();
+  await expect(page.getByText(/Für die REST-API: Adresse/)).toHaveCount(0);
+
+  // Wie ein iPhone: ohne Anmeldung kommt die Aufforderung, .well-known führt zum Adressbuch; PROPFIND und REPORT müssen
+  // durch den Server bis zum Handler kommen, die Route kennt sie nur über ANY
+  const ohne = await page.request.fetch("/api/carddav/", { method: "PROPFIND", headers: { Depth: "0" } });
+  expect(ohne.status()).toBe(401);
+  expect(ohne.headers()["www-authenticate"]).toBe('Basic realm="Haben", charset="UTF-8"');
+  const wellKnown = await page.request.fetch("/.well-known/carddav", { method: "PROPFIND", maxRedirects: 0 });
+  expect(wellKnown.status()).toBe(301);
+  expect(wellKnown.headers().location).toBe("/api/carddav/");
+
+  const anmeldung = { Authorization: `Basic ${Buffer.from(`beliebig:${token}`).toString("base64")}`, "Content-Type": "application/xml; charset=utf-8" };
+  const liste = await page.request.fetch("/api/carddav/kontakte/", {
+    method: "PROPFIND",
+    headers: { ...anmeldung, Depth: "1" },
+    data: '<propfind xmlns="DAV:"><prop><getetag/></prop></propfind>',
+  });
+  expect(liste.status()).toBe(207);
+  const karten = [...(await liste.text()).matchAll(/<D:href>([^<]*\.vcf)<\/D:href>/g)].map((m) => m[1]!);
+  expect(karten.length).toBeGreaterThan(0);
+
+  const sync = await page.request.fetch("/api/carddav/kontakte/", {
+    method: "REPORT",
+    headers: { ...anmeldung, Depth: "1" },
+    data: '<D:sync-collection xmlns:D="DAV:"><D:sync-token/><D:sync-level>1</D:sync-level><D:prop><D:getetag/></D:prop></D:sync-collection>',
+  });
+  expect(sync.status()).toBe(207);
+  expect(await sync.text()).toContain("<D:sync-token>https://haben.app/ns/sync/");
+
+  const multiget = await page.request.fetch("/api/carddav/kontakte/", {
+    method: "REPORT",
+    headers: { ...anmeldung, Depth: "1" },
+    data: `<C:addressbook-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><D:prop><D:getetag/><C:address-data/></D:prop>${karten
+      .map((href) => `<D:href>${href}</D:href>`)
+      .join("")}</C:addressbook-multiget>`,
+  });
+  expect(multiget.status()).toBe(207);
+  expect(await multiget.text()).toContain("FN:Nordwerk Software GmbH");
+
+  // Nur lesen: Schreiben lehnt der Server ab, ohne etwas zu ändern
+  const put = await page.request.fetch(karten[0]!, {
+    method: "PUT",
+    headers: { ...anmeldung, "Content-Type": "text/vcard" },
+    data: "BEGIN:VCARD\r\nEND:VCARD\r\n",
+  });
+  expect(put.status()).toBe(403);
+
+  await go("/einstellungen?bereich=ki");
+  await expect(page.getByRole("region", { name: "Letzte Aufrufe" }).getByText("CardDAV PUT").first()).toBeVisible();
 });
 
 test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und in den Einstellungen widerrufen", async () => {

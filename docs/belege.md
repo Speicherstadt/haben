@@ -13,7 +13,13 @@ Unter **Belege** legst du Eingangsrechnungen und Quittungen ab. E-Rechnungen lie
 
 <img src="screenshot-belege.png" alt="Belegdetail mit der Vorschau des Belegs links und rechts den ausgelesenen Belegdaten und Positionen mit Kategorie, Betrag und Satz" width="900">
 
-Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. In der Leiste über den Seiten wählst du die Seite, zoomst und drehst die Ansicht, im vergrößerten Beleg am Desktop zeigst du dort auch die ganze Seite; im vergrößerten Beleg und am Handy suchst du dort auch im Text des PDF (**Im Beleg suchen**, Enter geht zum nächsten Treffer) und druckst. Ist die Leiste zu schmal, etwa am Handy, stehen die letzten Knöpfe hinter **Mehr** am Ende der Leiste. **Öffnen** rechts in der Leiste zeigt das Original im eigenen Tab, herunterladen kannst du es im Menü **⋯**. Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Zeigt Haben eine Datei gar nicht an, etwa ein PDF mit Passwort, nennt es den Grund und bietet **Datei herunterladen** an. Text in einem PDF lässt sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
+Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten.
+
+- **Breite:** Am Griff zwischen Beleg und Formular ziehst du den Beleg breiter oder schmaler, ein Doppelklick darauf stellt die Breite ab Werk wieder her. Haben merkt sich die Breite in diesem Browser.
+- **Leiste über den Seiten:** Dort wählst du die Seite, zoomst und drehst die Ansicht, im vergrößerten Beleg am Desktop zeigst du auch die ganze Seite. Im vergrößerten Beleg und am Handy suchst du dort auch im Text des PDF (**Im Beleg suchen**, Enter geht zum nächsten Treffer) und druckst. Ist die Leiste zu schmal, etwa am Handy, stehen die letzten Knöpfe hinter **Mehr** am Ende.
+- **Original:** **Öffnen** rechts in der Leiste zeigt es im eigenen Tab, herunterladen kannst du es im Menü **⋯**.
+- **Seite oder Datei fehlt:** Lädt eine PDF-Seite nicht, kannst du sie auf dem Blatt mit **Erneut versuchen** neu laden. Zeigt Haben eine Datei gar nicht an, etwa ein PDF mit Passwort, nennt es den Grund und bietet **Datei herunterladen** an.
+- **Text:** In einem PDF lässt er sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
 
 Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Leiste über den Seiten wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
 
@@ -203,7 +209,7 @@ Haben liest diese Formate:
 
 - Lieferant und seine USt-IdNr., Rechnungsnummer, Rechnungsdatum, Leistungszeitraum, Fälligkeit und Währung,
 - die Beträge je Steuersatz und der Gesamtbetrag als Gesamt laut Beleg; Gutschriften mit Minus,
-- die Rechnungszeilen als Positionen mit Beschreibung, solange sie je Steuersatz zum Netto passen; sonst bleibt es bei einer Position je Steuersatz, und ein Hinweis am Beleg nennt den Grund (etwa einen Gesamtrabatt auf keiner Zeile),
+- die Rechnungszeilen als Positionen mit Beschreibung, solange sie je Steuersatz zum Netto passen und nicht Plus und Minus mischen; sonst bleibt es bei einer Position je Steuersatz, und ein Hinweis am Beleg nennt den Grund (etwa einen Gesamtrabatt auf keiner Zeile),
 - ein [eigener Satz](#eigener-steuersatz) bis 25 % mit seinem Betrag; ein Hinweis bittet, ihn zu prüfen und zu bestätigen,
 - Fremdwährung als Originalbeträge, umgerechnet mit dem Umsatzsteuer-Umrechnungskurs des Monats ([Fremdwährung](belege-ausland.md#fremdwährung)).
 
@@ -227,14 +233,20 @@ Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du 
 
 Haben liest höchstens so viele Belege gleichzeitig aus, wie unter **Parallele Anfragen** eingestellt ist (Vorgabe 4). Neu Hochgeladene, auch per E-Mail und REST-API, und **Mit KI neu auslesen** kommen vor allen Wartenden dran.
 
-Über der Liste steht, wie viele Belege warten, ausgelesen werden und fehlgeschlagen sind:
+Über der Liste steht, wie viele Belege warten, ausgelesen werden und fehlgeschlagen sind, und wann der nächste Versuch kommt:
 
 - **Anhalten** und **Fortsetzen:** Laufende Belege werden noch fertig, die übrigen warten, auch über einen Neustart hinweg.
 - **Neu auslesen** für die markierten ungebuchten Belege und **Fehlgeschlagene neu auslesen** für die angezeigten. Ein zweiter Lauf hilft auch ohne Fehler, denn ein Modell liefert nicht immer dasselbe.
 
 Unter **Einstellungen › KI-Assistenten und API › Grenzen der Belegauslesung** stellst du die parallelen Anfragen und das Kontingent deines Anbieters ein: Tokens je Anfrage, Anfragen pro Minute und Tokens pro Minute, je optional.
 
-Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält; eine, die allein schon darüber liegt, schickt es nicht und nennt den Grund am Beleg. Meldet der Dienst trotzdem „ausgelastet“, steht der Fehler am Beleg, und Haben fragt nicht von selbst erneut.
+Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält; eine, die allein schon darüber liegt, schickt es nicht und nennt den Grund am Beleg. Meldet der Dienst trotzdem „ausgelastet“, steht der Fehler am Beleg. Sofort fragt Haben nie erneut, denn das verlängerte die Überlastung nur.
+
+**Erneut auslesen nach** und **Versuche höchstens** in derselben Karte lassen Haben nach einem vorübergehenden Fehler selbst erneut auslesen: nach der Wartezeit in Minuten, höchstens so oft wie eingestellt, den ersten Versuch mitgezählt. Beide Felder leer heißt nie.
+
+- **Vorübergehend** sind „ausgelastet“, eine Zeitüberschreitung, ein nicht erreichbarer Dienst, ein ausgelasteter PDF-Leser und ein Fehler des Dienstes selbst (HTTP 5xx). Ein abgelehnter Schlüssel, ein unbekanntes Modell, ein unlesbares PDF oder eine überschrittene Grenze je Anfrage wiederholt Haben nicht.
+- Der Beleg nennt den nächsten Versuch, etwa „Haben liest den Beleg um 14:35 Uhr erneut aus (Versuch 2 von 3)“. Dann reiht Haben ihn hinten in die Warteschlange. Nach dem letzten Versuch bleibt der Fehler stehen.
+- **Anhalten** hält auch die Wiederholung an, über einen Neustart hinweg. Neu auslesen von Hand (**Mit KI neu auslesen**, **Neu auslesen**, **Fehlgeschlagene neu auslesen**, auch für Belege mit ausstehendem Versuch) liest sofort aus und zählt die Versuche von vorn. Speicherst du den Beleg von Hand, entfällt der nächste Versuch.
 
 ## Vorschläge aus früheren Belegen
 
@@ -382,8 +394,8 @@ Unter **Positionen** steht je Position, was auf dem Beleg steht: **Kategorie**, 
 - **Positionen:** **Position hinzufügen** legt eine Position mit Kategorie, Satz und Privatanteil der vorigen an. In der Linie über jeder Position entfernt der Mülleimer sie, **⋯** daneben fügt eine darunter ein oder spaltet ihren [Privatanteil](#privatanteil) ab, bei Miete und beim Arbeitszimmer auch [nach Fläche](#nach-fläche). Am Griff vorn in der Linie verschiebst du eine Position.
 - **Am Handy** ist jede Position ein Knopf mit Kategorie, Betrag und Satz. Tippen öffnet ihre Felder von unten, **Fertig** schließt sie wieder. Verschieben geht dort über das Menü des Griffs.
 - **Ganz privat:** Im Einzelunternehmen und in der GbR wählst du die Kategorie **Privatentnahme**. Sind alle Positionen privat, bucht Haben den ganzen Beleg brutto als Entnahme ohne Vorsteuer; bei § 13b schuldest du die Umsatzsteuer trotzdem ([§ 13b Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Zum Privatkauf aus dem EU-Ausland siehe [Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg).
-- **Gutschriften** gibst du mit Minus ein.
-- **Abrechnung über einen Zeitraum:** Eine Nebenkosten- oder Abschlagsabrechnung trägt als Betrag nur die Differenz aus Aufwand und geleisteten Vorauszahlungen: ein Guthaben mit Minus, eine Nachzahlung mit Plus. Die Betragszeilen sind die Kosten des Zeitraums; Haben teilt die Differenz im Verhältnis ihrer Nettokosten auf die Steuersätze und weist darauf hin. Die Vorauszahlungen buchst du bei der Zahlung.
+- **Gutschriften** gibst du mit Minus ein. Plus- und Minus-Positionen zum selben Steuersatz lassen sich speichern, aber außer bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) nicht buchen: Kürze statt einer Minus-Position die Position, zu der der Abzug gehört; einen Rabatt auf die ganze Rechnung verteilst du anteilig auf die Positionen.
+- **Abrechnung über einen Zeitraum:** Eine Nebenkosten- oder Abschlagsabrechnung trägt als Betrag nur die Differenz aus Aufwand und geleisteten Vorauszahlungen: ein Guthaben mit Minus, eine Nachzahlung mit Plus. Die Positionen sind die Kosten des Zeitraums; wie Haben die Differenz auf die Steuersätze teilt, steht unter [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum). Die Vorauszahlungen buchst du bei der Zahlung.
 
 Darunter stehen die Summen wie auf einer Rechnung: je Satz Netto und Umsatzsteuer, darunter **Gesamt**. In der Spalte **laut Beleg** trägst du ein, was auf dem Beleg steht:
 
@@ -391,7 +403,7 @@ Darunter stehen die Summen wie auf einer Rechnung: je Satz Netto und Umsatzsteue
 - **Gesamt:** Bei einem gewöhnlichen Beleg gleicht Haben die Positionen dagegen ab. Darunter steht „Stimmt mit dem Beleg“ oder was fehlt („10,91 € nicht verteilt“, mit **Rest als Position**) oder zu viel ist. **Buchen** springt zum Gesamt, bis es stimmt; leer prüft Haben nichts. Gebucht wird die Summe der Positionen. Bei einer Abrechnung über einen Zeitraum sind die Positionen die Kosten des Zeitraums und der Betrag die Differenz ([Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum)). Ausgelesene Werte sind getönt und gestrichelt umrandet, zum Vergleich mit dem Beleg.
 - **Satz ohne Position:** Hat die Auslesung einen Satz gelesen, zu dem keine Position gehört (etwa 7 %, wo die Positionen 19 % haben), steht er als eigene Zeile mit seiner Steuer da. In ihrer Auswahl änderst du den Satz, die Steuer zieht mit. Der Mülleimer entfernt die Zeile. Der gelesene Satz kommt nach dem Speichern nicht wieder, auch nicht, wenn du seine Steuer leerst. Änderst du den Satz einer Position, steht ein gelesener Satz ohne Position gleich als eigene Zeile da. **Steuersatz vom Beleg** legt eine solche Zeile von Hand an. Solange sie einen Betrag trägt, hält **Buchen** an ihr an.
 
-Passt eine Umsatzsteuer in **laut Beleg**, ausgelesen oder von Hand, nicht zu Netto × Satz, erscheint über dem Formular ein Hinweis, solange der Beleg nicht gebucht ist. Er nennt die ausgewiesene Steuer und zum Vergleich den gerechneten Wert, der nicht vom Beleg stammt. Die Toleranz ist etwa ein halber Cent je Position. Rechnet Haben die Steuer selbst, gibt es keinen Hinweis. Die Prüfung nennt nur den Satz, nicht die Position, die falsch sitzt.
+Passt eine Umsatzsteuer in **laut Beleg**, ausgelesen oder von Hand, nicht zu Netto × Satz, erscheint über dem Formular ein Hinweis, solange der Beleg nicht gebucht ist. Er nennt die ausgewiesene Steuer und zum Vergleich den gerechneten Wert, der nicht vom Beleg stammt. Ergeben die Positionen eine andere Steuer, steht sie dann auch in den Summen, klein als „gerechnet …“. Die Toleranz ist etwa ein halber Cent je Position. Rechnet Haben die Steuer selbst, gibt es keinen Hinweis. Die Prüfung nennt nur den Satz, nicht die Position, die falsch sitzt.
 
 Auf einer Kleinbetragsrechnung bis 250 € stehen oft nur Endbetrag und Steuersatz (§ 33 UStDV). Den Endbetrag trägst du als Brutto der Position ein: Haben teilt ihn in Netto und Steuer auf (§ 35 Abs. 1 UStDV), kaufmännisch gerundet (11,90 € zu 19 % ergeben 10,00 € und 1,90 €).
 
@@ -442,6 +454,8 @@ Den Privatanteil gibt es im Einzelunternehmen und in der GbR; bei einer GmbH ode
 
 1. Im Menü **⋯** der Position **Privatanteil abspalten** wählen (nicht bei Anlagen und Einfuhrumsatzsteuer). Darunter steht dann die Zeile **davon privat**.
 2. Den Prozentsatz (0,01 bis 99,99) oder den Betrag eingeben. Es gilt das Feld, das du zuletzt geändert hast.
+
+Weicht die Umsatzsteuer unter **laut Beleg** von der gerechneten ab, teilt Haben die laut Beleg, außer bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum). Änderst du sie später, rechnet Haben den privaten Teil aus dem Prozentsatz neu. Steht unter dem Prozentfeld „Gilt als Betrag“, bleibt stattdessen der Betrag; soll der Prozentsatz gelten, trag ihn neu ein.
 
 Der Satz hat bis zu zwei Nachkommastellen, etwa 81,63. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Mehr Stellen rundet Haben nicht selbst: Das Feld meldet beim Verlassen das Ergebnis, etwa „Betrieblich 18,37 %, privat 81,63 %“, und lässt die Eingabe stehen. Gespeichert wird der Beleg erst, wenn der Satz höchstens zwei Nachkommastellen hat.
 
@@ -502,7 +516,27 @@ Nebenkosten-, Betriebskosten- und Abschlagsabrechnungen stellen die Kosten eines
 
 Die Kostenzeilen bleiben trotzdem stehen. Sie sind die Aufstellung der Kosten des Zeitraums und tragen Kostenart, Steuersatz und Privatanteil; gebucht wird die Differenz, und nur sie steht in der Buchhaltung und in der EÜR. Trägt die Aufstellung einen Privatanteil, ist die Entnahme der gemeinsame Anteil an der Differenz, je Steuersatz einmal gerundet, und mindert den Aufwand; bei einem Guthaben wird sie negativ.
 
-Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Die Betragsprobe gibt es nur, wenn der Beleg einen Saldo nennt; ohne Saldo prüft Haben nur die Kosten gegen die Kostensumme. Der Betrag gehört nie auf die Kostensumme.
+Bei mehreren Steuersätzen teilt Haben die Differenz im Verhältnis ihrer Nettokosten. Eine Minus-Position, etwa eine Gutschrift neben den Kosten, mindert dabei die Kosten ihres Satzes. Gehen Vorauszahlungen ab und sind die Kosten eines Satzes zusammen im Minus, die eines anderen im Plus, gibt es kein solches Verhältnis:
+
+| Meldung | Was du tust |
+| --- | --- |
+| Beim Speichern: „Bei einem Steuersatz sind die Kosten zusammen im Minus, bei einem anderen im Plus“ | Netto und Steuersatz der Positionen prüfen. Steht es so auf dem Beleg, **Mit KI neu auslesen** im Menü **⋯** wählen und wie in der nächsten Zeile weitermachen. |
+| Nach der Auslesung: „… bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus“ | Der Beleg trägt nur die Differenz als Gesamt. Leg je Steuersatz eine Position mit seinem Teil der Differenz an; bis dahin hält **Buchen** an. |
+
+Bei § 13b und innergemeinschaftlichem Erwerb weist die Abrechnung keine Umsatzsteuer aus: Kosten, Zahlungen und Saldo sind netto. Haben bucht die Differenz als Verbindlichkeit und rechnet die Steuer, die du schuldest, darauf ([§ 13b Abs. 5](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [§ 13a Abs. 1 Nr. 2](https://www.gesetze-im-internet.de/ustg_1980/__13a.html) und [§ 10 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html), UStAE 13b.13 Abs. 1). Beispiel: 9.500,00 € Bauleistung abzüglich 5.000,00 € Abschlag ergeben 4.500,00 € Verbindlichkeit und 855,00 € Steuer zu 19 %. Die 950,00 € auf den Abschlag stehen an dessen eigenem Beleg: Erfasse jede Vorauszahlung mit derselben Steuerbehandlung, sonst fehlt ihre Steuer.
+
+Ergeben die Positionen bei § 13b oder Erwerb erst mit der Steuer die Kosten des Zeitraums, hält **Buchen** an. Weist der Beleg keine Umsatzsteuer aus, trag seine Kosten ohne Abzug ein. Weist er sie aus und gilt weder § 13b noch Erwerb, ändere die Auswahl unter **Umsatzsteuer**; sonst verlange vom Lieferanten eine berichtigte Rechnung ohne Umsatzsteuer (bei § 13b: [§ 14c Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14c.html), UStAE 13b.14 Abs. 1).
+
+Erkennt die KI-Auslesung § 13b oder Erwerb nicht, kann sie Steuer aus einem Betrag herausrechnen, der keine enthält, und **Buchen** hält nicht an. Zeigt die Abrechnung Vorsteuer, die der Beleg nicht ausweist, wähle die Behandlung selbst und trag die Kosten ohne Abzug ein.
+
+> [!IMPORTANT]
+> Die Versionen 0.19.0 und 0.19.1 rechneten manche Abrechnungen falsch. Prüfe gebuchte Abrechnungen; sind sie falsch, [storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen):
+>
+> - **Mehrere Steuersätze**, mit einer Minus-Position oder ohne Vorauszahlungen: Aufwand und Vorsteuer können falsch aufgeteilt sein. Meldet **Buchen** nach der Neuerfassung, dass wenige Cent nicht verteilt sind, stell die **Beträge** der Positionen auf **Netto**.
+> - **§ 13b und innergemeinschaftlicher Erwerb**, wenn der Beleg keinen Saldo nennt: Die Verbindlichkeit muss Kosten minus Zahlungen sein. Ist sie kleiner, etwa 97,01 € statt 115,44 €, sind auch Aufwand und Steuer falsch; ein Guthaben ist dann zu klein gebucht.
+> - **Abrechnung ohne ausgewiesene Umsatzsteuer**, etwa von einem ausländischen Lieferanten, aber mit Vorsteuer gebucht: Haben hat die Steuer aus dem Betrag herausgerechnet und weder § 13b noch Erwerb vorgeschlagen. Die Neuerfassung übernimmt das: Wähle dort die Behandlung unter **Umsatzsteuer** und trag die Kosten ohne Abzug ein.
+
+Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Nennt der Beleg keinen Saldo, entfällt die Probe des Betrags; bei § 13b und Erwerb hält **Buchen** auch dann an, wenn der gespeicherte Betrag nicht die Differenz ist. Der Betrag gehört nie auf die Kostensumme.
 
 Gebucht wird die Differenz auf die Kontierung (Kategorie, eigenes Konto, Kostenstelle) der Positionen. Ein Privatanteil an einer Kostenposition, nach Fläche oder als Entnahme, gilt für die Differenz; der Betrag des Belegs bleibt der Saldo, und die Vorsteuer trägt nur der betriebliche Teil ([Entscheidung](adr/abrechnung-privatanteil.md)). Bei mehreren Kontierungen oder verschiedenen Privatanteilen in einer Abrechnung hält Haben an: Die Differenz bucht auf eine Kontierung und einen Anteil, für jede weitere gehört ein eigener Beleg. Eine Abrechnung in Fremdwährung gibt es nicht.
 
@@ -528,9 +562,11 @@ Beispiel: Softwarelizenz über 100,00 € netto zu 19 %, über das Geschäftskon
 
 Bei privater Zahlung steht statt Verbindlichkeiten das Konto Privateinlagen (SKR03 1890, SKR04 2180) im Haben. Vorsteuer zu 7 % geht auf 1571 bzw. 1401. Bei Gutschriften tauschen Soll und Haben die Seiten. Die Zahlung selbst buchst du im [Bankabgleich](bank.md): Verbindlichkeiten an Bank.
 
+Wie ein abweichendes **Bezahlt am** bei „Privat bezahlt (Privateinlage)“ gebucht wird, steht unter [Belege bezahlen](belege-bezahlen.md#bezahlung).
+
 Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin; abgelegte und in eine Vorlage übernommene Belege (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
 
-**So wird gebucht:** Unter den Positionen klappst du **So wird gebucht** auf und siehst die Zeilen, mit denen Haben den Beleg buchen würde: Konto, Bezeichnung, Soll und Haben. Sie folgen dem Stand des Formulars, ohne zu speichern, und ändern sich mit jeder Eingabe. Der Abschnitt bleibt offen, auch nach dem Speichern, solange du auf dem Beleg bleibst. Bucht Haben die Zahlung getrennt (bar oder privat bezahlt mit § 13b), steht sie als zweite Buchung mit ihrem Tag darunter. Lässt sich so nicht buchen, steht dort der Grund, etwa ein abgeschlossenes Jahr oder eine leere Kasse.
+**So wird gebucht:** Unter den Positionen klappst du **So wird gebucht** auf und siehst die Zeilen, mit denen Haben den Beleg buchen würde: Konto, Bezeichnung, Soll und Haben. Sie folgen dem Stand des Formulars, ohne zu speichern, und ändern sich mit jeder Eingabe. Der Abschnitt bleibt offen, auch nach dem Speichern, solange du auf dem Beleg bleibst. Bucht Haben die Zahlung getrennt (bar oder privat bezahlt, mit § 13b oder einem abweichenden „Bezahlt am“), steht sie als zweite Buchung mit ihrem Tag darunter. Lässt sich so nicht buchen, steht dort der Grund, etwa ein abgeschlossenes Jahr oder eine leere Kasse.
 
 <a id="als-kleinunternehmer"></a>
 ### Ohne Vorsteuerabzug

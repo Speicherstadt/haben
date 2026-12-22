@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isLegacyVatPayment, legacyNeutralKind } from "./legacy-einordnung.ts";
 import { euerZuordnung } from "./journal-euer.ts";
 import { legacyAccountKind, legacyAccountKindOf, type LegacyAccountKind } from "./legacy-kontoart.ts";
+import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * Kontoart je Position aus dem Kontostamm von sevDesk (#472): Ein Einzelunternehmen erkennt Privates, Darlehen und die
@@ -63,6 +64,15 @@ describe("legacyAccountKind", () => {
     expect(legacyAccountKind(kr, account)).toBeNull();
   });
 
+  // #3629: nicht abziehbare Nebenleistungen zu Steuern wie die Gewerbesteuer; die abziehbaren bleiben Ausgabe
+  it.each([
+    ["SKR03", ["2102", "2104", "2105", "2108", "4397"], ["2103", "2107", "2111", "4396"]],
+    ["SKR04", ["7302", "7304", "7306", "7308", "6437"], ["7303", "7305", "7311", "6436"]],
+  ] as const)("%s: nicht abziehbare Zinsen und Zuschläge zu Steuern sind Ertragsteuern, abziehbare Ausgabe", (kr, nicht, abziehbar) => {
+    for (const account of nicht) expect(legacyAccountKind(kr, account), account).toBe("ertragsteuern");
+    for (const account of abziehbar) expect(legacyAccountKind(kr, account), account).toBeNull();
+  });
+
   it("füllt kurze Nummern auf vier Stellen auf", () => {
     expect(legacyAccountKind("SKR03", "730")).toBe("gesellschafter");
   });
@@ -86,6 +96,36 @@ describe("Review: Umsatzsteuer aus Vorjahren", () => {
   });
 });
 
+/*
+ * Forderungen, Verbindlichkeiten aus Vorauszahlungen und „Umsatzsteuer laufendes Jahr“: im DATEV-Kontenrahmen EÜR 2026 (SKR03
+ * Art.-Nr. 11079 S. 5 und 9, SKR04 Art.-Nr. 11080 S. 5 und 11) wie die Vorauszahlungen „Umsatzsteuer-Zahlung“ bzw.
+ * „Umsatzsteuer-Erstattungen“.
+ */
+describe("Verrechnungskonten der Umsatzsteuer mit dem Finanzamt", () => {
+  it.each([
+    ["SKR03", "1545"],
+    ["SKR03", "1546"],
+    ["SKR03", "1539"],
+    ["SKR03", "1789"],
+    ["SKR03", "1797"],
+    ["SKR04", "1420"],
+    ["SKR04", "1422"],
+    ["SKR04", "1425"],
+    ["SKR04", "3840"],
+    ["SKR04", "3860"],
+  ] as const)("%s %s: Erstattung und Zahlung sind weder Einnahme noch Ausgabe, im Einzelunternehmen und in der GmbH", (kr, account) => {
+    const voucher = { privat: false, categories: ["Sonstiges"], tax: 0, accountKinds: [legacyAccountKind(kr, account)] };
+    expect(voucher.accountKinds).toEqual(["umsatzsteuer"]);
+    for (const rechtsform of ["einzelunternehmen", "gmbh"] as const) expect(legacyNeutralKind(voucher, rechtsform)).toBe("umsatzsteuer");
+    expect(isLegacyVatPayment({ number: "B-18", contactName: "Finanzamt Hamburg-Mitte", ...voucher })).toBe(true);
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: kennt jedes Konto, das die EÜR als Umsatzsteuer an das Finanzamt zählt", (kr) => {
+    const ohne = ustVerrechnungskonten(kr).filter((account) => !["umsatzsteuer", "sondervorauszahlung"].includes(legacyAccountKind(kr, account) ?? ""));
+    expect(ohne).toEqual([]);
+  });
+});
+
 describe("legacyAccountKindOf", () => {
   it("braucht übereinstimmende Nummern nach SKR03 und SKR04 und über alle Antworten", () => {
     expect(legacyAccountKindOf([{ skr03: "1800", skr04: "2100" }])).toBe("privat");
@@ -95,13 +135,13 @@ describe("legacyAccountKindOf", () => {
     expect(legacyAccountKindOf([{ skr03: "", skr04: "3820" }])).toBe("umsatzsteuer");
     expect(legacyAccountKindOf([{ skr03: "1800", skr04: "6815" }])).toBeNull();
     expect(legacyAccountKindOf([{ skr03: "1800" }, { skr03: "1780" }])).toBeNull();
-    // Eine spätere Antwort ohne Nummer macht die Kontoart unsicher
+    // Eine Antwort ohne Nummer zählt nicht: Eigene Konten aus sevDesk hatten vor embed=accountingSystemNumber keine (#3629)
     expect(
       legacyAccountKindOf([
         { skr03: "1800", skr04: "2100" },
         { skr03: "", skr04: null },
       ]),
-    ).toBeNull();
+    ).toBe("privat");
     expect(legacyAccountKindOf([{ skr03: null, skr04: null }])).toBeNull();
     expect(legacyAccountKindOf([])).toBeNull();
   });

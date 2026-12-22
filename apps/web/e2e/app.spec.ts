@@ -210,6 +210,32 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await expect(logoZeichen).toHaveCount(0);
 });
 
+test("Belegtexte: Platzhalter vollständig speichern und je Sprache zurücksetzen (#3630)", async () => {
+  await go("/einstellungen?bereich=belegtexte");
+  const karte = page.getByRole("region", { name: "Belegtexte" });
+  const eintrag = karte.getByRole("region", { name: "Zahlung per Überweisung" });
+  await expect(eintrag).toContainText("rechnung.zahlung.ueberweisung");
+  await expect(eintrag.getByRole("button", { name: "Text bearbeiten: Zahlung per Überweisung" })).toBeVisible();
+  await eintrag.getByRole("button", { name: "Text bearbeiten: Zahlung per Überweisung" }).click();
+  const dialog = page.getByRole("dialog", { name: "Zahlung per Überweisung" });
+  const deutsch = dialog.getByRole("region", { name: "Deutsch" });
+  const text = deutsch.getByRole("textbox", { name: "Deutsch" });
+  await text.fill("Bitte überweisen.");
+  await dialog.getByRole("button", { name: "Speichern und schließen" }).click();
+  await expect(text).toHaveAttribute("aria-invalid", "true");
+  await expect(deutsch.getByText("Platzhalter {faellig} fehlt im Text.")).toBeVisible();
+  await text.fill("Bitte zahle bis {faellig}.");
+  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern und schließen" }).click());
+  await expect(dialog).toHaveCount(0);
+  await expect(eintrag).toContainText("Bitte zahle bis {faellig}.");
+  await eintrag.getByRole("button", { name: "Text bearbeiten: Zahlung per Überweisung" }).click();
+  const zuruecksetzenDialog = page.getByRole("dialog", { name: "Zahlung per Überweisung" });
+  await zuruecksetzenDialog.getByRole("region", { name: "Deutsch" }).getByRole("button", { name: "Deutsch auf Standard zurücksetzen" }).click();
+  await mitServerAufrufen(page, () => zuruecksetzenDialog.getByRole("button", { name: "Speichern und schließen" }).click());
+  await expect(zuruecksetzenDialog).toHaveCount(0);
+  await expect(eintrag).toContainText("Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.");
+});
+
 test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", async () => {
   await go("/bank");
   await expect(page.getByRole("button", { name: "Datei importieren", exact: true })).toHaveCount(0);

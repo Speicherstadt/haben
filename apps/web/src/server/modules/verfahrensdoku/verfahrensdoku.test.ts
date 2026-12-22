@@ -69,6 +69,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       values ('Claude am Laptop', ${GEHEIMNISSE.tokenHash}, ${GEHEIMNISSE.tokenPrefix}, ${["haben:lesen"]}, '2027-06-01T00:00:00Z')`;
     await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, expires_at)
       values ('Shop', ${`${GEHEIMNISSE.tokenHash}-2`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:festschreiben"]}, 'ebay', '2027-06-01T00:00:00Z')`;
+    await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, finalize_unpaid, expires_at)
+      values ('Abo', ${`${GEHEIMNISSE.tokenHash}-3`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:festschreiben"]}, 'abo', true, '2027-06-01T00:00:00Z')`;
     await sql`delete from elster_certificates`;
     await sql`insert into elster_certificates (filename, ciphertext, valid_until, pin_ciphertext)
       values ('zertifikat.pfx', ${Buffer.from(GEHEIMNISSE.zertifikat)}, '2028-03-31', ${Buffer.from(GEHEIMNISSE.zertifikat)})`;
@@ -93,7 +95,23 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     );
     expect(zugaenge.liste).toContainEqual(expect.stringMatching(/^API-Token „Claude am Laptop“: haben:lesen, gültig bis/));
     // Festschreiben über die API gilt nur für eine Quelle (#1918); die gehört zum Recht
-    expect(zugaenge.liste).toContainEqual(expect.stringMatching(/^API-Token „Shop“: rechnungen:festschreiben \(nur Entwürfe der Quelle „ebay“\), gültig bis/));
+    expect(zugaenge.liste).toContainEqual(
+      expect.stringMatching(/^API-Token „Shop“: rechnungen:festschreiben \(nur Entwürfe der Quelle „ebay“, nur „Bereits bezahlt“\), gültig bis/),
+    );
+    // Der Schalter für unbezahlte Entwürfe steht beim Recht, damit die Dokumentation nennt, was ohne Klick gebucht wird
+    expect(zugaenge.liste).toContainEqual(
+      expect.stringMatching(
+        /^API-Token „Abo“: rechnungen:festschreiben \(nur Entwürfe der Quelle „abo“, auch unbezahlte, Freigabe im Änderungsprotokoll als „unbezahlt-freigegeben“\), gültig bis/,
+      ),
+    );
+    // Wer festschreiben darf, wer unbezahlte Entwürfe freigibt und wie das protokolliert ist, steht im Absatz zu den Tokens (#3558)
+    const festschreiben =
+      /Festschreiben über die API: .*ohne Klick.*wie von Hand.*nur, wenn der Inhaber.*beim Anlegen.*nicht ändern.*„unbezahlt-freigegeben“.*Widerruf/;
+    expect(zugaenge.absaetze.join("\n")).toMatch(festschreiben);
+    const stand = await doku.readInstanzStand(now);
+    const ohneFestschreiben = { ...stand, tokens: stand.tokens.filter((t) => !t.scopes.includes("rechnungen:festschreiben")) };
+    const ohne = doku.buildProcedureDocument(ohneFestschreiben, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
+    expect(ohne.absaetze.join("\n")).not.toMatch(/Festschreiben über die API/);
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
     const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");
     expect(system).toContain(`„${rolle!.login}“`);
@@ -191,6 +209,19 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*schon gemeldet.*bleibt .*Vorschlag/);
     expect(text).toMatch(/ohne Klick.*IBAN des Zahlers.*nicht am Kontakt/);
     expect(text).toMatch(/ohne Klick.*stillgelegt/);
+  });
+
+  it("beschreibt das Buchen der PayPal-Gebühren getrennt von der Zuordnung der Zahlungseingänge", async () => {
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, auto_fee_booking_enabled)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1, true)`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toMatch(/Auf dem Konto „PayPal“ bucht Haben die Gebühren ohne Klick.*Nebenkosten des Geldverkehrs.*system:bank-zuordnung/);
+    expect(text).not.toContain("ordnet Haben eindeutige Zahlungseingänge");
   });
 
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {

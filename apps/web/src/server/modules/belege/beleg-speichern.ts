@@ -54,7 +54,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
       : parsed.amounts;
   // Positionen (#1975): Beträge je Satz folgen aus ihnen
   const amounts = abrechnung
-    ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege)
+    ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, Boolean(parsed.reverseCharge))
     : euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
   const positionen = kosten ?? positionenDerEingabe(parsed, amounts);
   await pruefeBelegKostenstellen(tx, positionen, bisherigePositionen);
@@ -99,6 +99,12 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
         ? { extraction: sql`${schema.documents.extraction} - 'keinBeleg'`, extractionError: ohneKeinBelegHinweis(previous.extractionError) }
         : {}),
       ...extractionNachSpeichern(previous, amounts.length > 0, lautBelegVerworfen),
+      // Von Hand gespeichert: Ein ausstehender, wartender oder laufender Versuch der KI (#3627) überschriebe die Felder, er
+      // entfällt. Die Auslesung schreibt nur an einen Beleg, der noch auf „läuft“ steht (applyFields, failExtraction)
+      extractionRetryAt: null,
+      ...(previous.extractionStatus === "wartet" || previous.extractionStatus === "laeuft"
+        ? { extractionStatus: previous.extraction ? ("fertig" as const) : ("keine" as const), extractionQueuePosition: null }
+        : {}),
       updatedAt: new Date(),
     })
     .where(eq(schema.documents.id, id));

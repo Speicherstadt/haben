@@ -30,6 +30,7 @@ export { saveCompany, settingsLocks, type SettingsLocks } from "./settings-guard
 export { firmendatenUebernehmen } from "./uebernahme.ts";
 export { einrichtungSchema, einrichtungSpeichern, einrichtungStand } from "./einrichtung.ts";
 export { effectivePayment, paymentHistoryIssue, settledOn, unclearFrom, visiblePayment } from "./payment-history.ts";
+export { effectiveCategories } from "./lexware-13b.ts";
 export { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "./sevdesk-richtung.ts";
 export {
   accountingTypeExpense,
@@ -46,6 +47,7 @@ export { bwaForm01Anlagen, bwaForm01Konten, type BwaForm01Anlage, type BwaForm01
 export { bwaDatei, bwaExport, type BwaAuswahl, type BwaDatei } from "./bwa-export.ts";
 export { kostenstellenBericht } from "./kostenstellen-bericht.ts";
 export { betriebeBericht } from "./betriebe-bericht.ts";
+export { betriebeZuordnung, euerEinesBetriebs, euerJeBetrieb, type BetriebEuer, type BetriebeZuordnung } from "./betriebe-euer.ts";
 export { betriebeUmsatzsteuer, betriebeUstStandardzeitraum } from "./betriebe-umsatzsteuer.ts";
 export { UST_ZAHLUNGEN_BETRIEBE } from "./betriebe-ust-einfrieren.ts";
 export { betriebeUstZahlungen, ustZahlungenZumEinfrieren, type BetriebeUstZahlungen } from "./betriebe-ust-zahlungen.ts";

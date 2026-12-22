@@ -17,7 +17,7 @@ import {
   type VatPeriod,
 } from "@haben/core";
 import { db, type Db, type Tx } from "../../db/index.ts";
-import { listBetriebe, listCostCenters } from "../kostenstellen/index.ts";
+import { betriebJeKennung, listBetriebe, listCostCenters } from "../kostenstellen/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { computeVatFigures, kennzahlenJeKost1, kz39For, loadFrequencies, returnsForPeriod } from "../umsatzsteuer/index.ts";
@@ -81,13 +81,13 @@ function summenJeGruppe(
   kostenstellen: Awaited<ReturnType<typeof listCostCenters>>,
   betriebe: Awaited<ReturnType<typeof listBetriebe>>,
 ) {
-  const betriebJeKennung = new Map(kostenstellen.flatMap((k) => (k.dimension === "kost1" && k.betriebId ? [[k.code, k.betriebId] as const] : [])));
+  const kennungen = betriebJeKennung(kostenstellen);
   const summen = new Map<BetriebeGruppe, JournalKennzahlen>(
     [...betriebe.map((b) => b.id), GRUPPE_OHNE_BETRIEB, GRUPPE_OHNE_KOST1].map((g) => [g, leereJournalKennzahlen()]),
   );
   const summeAllerGruppen = leereJournalKennzahlen();
   for (const [kost1, k] of jeKost1) {
-    const summe = summen.get(betriebeGruppe(kost1, betriebJeKennung))!;
+    const summe = summen.get(betriebeGruppe(kost1, kennungen))!;
     for (const feld of JOURNAL_KENNZAHLEN) {
       summe[feld] += k[feld];
       summeAllerGruppen[feld] += k[feld];

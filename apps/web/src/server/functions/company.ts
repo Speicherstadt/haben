@@ -6,6 +6,9 @@ import { applyPublishedRates, wartendeKurse } from "../modules/belege/index.ts";
 import { applyPublishedRatesToDrafts, saveNumberFormats } from "../modules/rechnungen/index.ts";
 import {
   companySchema,
+  belegtextSchema,
+  resetBelegtext,
+  saveBelegtext as saveBelegtextValue,
   missingAnnualFields,
   missingCompanyFields,
   deleteExchangeRate,
@@ -53,6 +56,22 @@ export const saveCompany = createServerFn({ method: "POST" })
   .validator(companySchema)
   .handler(async ({ data, context }) => {
     await saveCompanySettings(context.user.id, data, today());
+    return { ok: true };
+  });
+
+export const saveBelegtext = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(belegtextSchema)
+  .handler(async ({ data, context }) => {
+    await saveBelegtextValue(context.user.id, data);
+    return { ok: true };
+  });
+
+export const resetBelegtextSetting = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ slug: belegtextSchema.shape.slug, sprache: belegtextSchema.shape.sprache }))
+  .handler(async ({ data, context }) => {
+    await resetBelegtext(context.user.id, data.slug, data.sprache);
     return { ok: true };
   });
 

@@ -100,3 +100,48 @@ describe("Sicherungsplan: Auftrags-PDFs", () => {
     expect(wiedergabe.fehlend).toEqual([]);
   });
 });
+
+/** sevDesk mit Rechnung 101, deren getPdf `pdfStatus` liefert, und ihrer Kopie DA2 in der Dateiablage */
+function mitAblage(pdfStatus: number) {
+  const dateien: string[] = [];
+  const fetch = (async (u: string | URL) => {
+    const url = new URL(String(u));
+    const pfad = url.pathname.replace("/api/v1", "");
+    const ersteSeite = (url.searchParams.get("offset") ?? "0") === "0";
+    const liste = (a: unknown[]) => json({ objects: ersteSeite ? a : [], total: a.length });
+    if (pfad === "/Tools/bookkeepingSystemVersion") return json({ objects: { version: "2.0" } });
+    if (pfad === "/Invoice" && !url.searchParams.get("invoiceType"))
+      return liste([{ id: "101", objectName: "Invoice", status: "1000", invoiceType: "RE", currency: "EUR", sumNet: "0" }]);
+    if (pfad === "/Invoice/101/getPdf")
+      return pdfStatus === 200 ? new Response(PDF, { headers: { "content-type": "application/pdf" } }) : json({ error: { message: "nicht da" } }, pdfStatus);
+    if (pfad === "/Document")
+      return liste([{ id: "DA2", objectName: "Document", baseObject: { id: "101", objectName: "Invoice" }, filename: "RE-1001", extension: "pdf" }]);
+    const datei = /^\/Document\/(\w+)\/download$/.exec(pfad);
+    if (datei) {
+      dateien.push(datei[1]!);
+      return new Response(PDF, { headers: { "content-type": "application/pdf" } });
+    }
+    return liste([]);
+  }) as typeof globalThis.fetch;
+  return { fetch, dateien };
+}
+
+describe("Sicherungsplan: Dateiablage", () => {
+  async function dateienBei(pdfStatus: number) {
+    const konto = mitAblage(pdfStatus);
+    const speicher = speicherImArbeitsspeicher();
+    const { fetch } = aufzeichnenderFetch({ fetch: konto.fetch, speicher, origin: ORIGIN, baseUrl: BASE });
+    const client = new SevdeskClient({ apiKey: "web-sitzung", baseUrl: BASE, fetch, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} });
+    await sevdeskSicherungsplan(client, { stichtag: "2026-12-22" });
+    return konto.dateien;
+  }
+
+  it("lässt die Kopie einer Rechnung aus, deren PDF getPdf schon geliefert hat", async () => {
+    expect(await dateienBei(200)).toEqual([]);
+  });
+
+  it.each([404, 400])("holt die Kopie, wenn getPdf mit %i kein PDF liefert", async (status) => {
+    // Sonst fehlte sie im Lauf aus der Sicherung, und importSevdeskFileStore scheiterte mit 410
+    expect(await dateienBei(status)).toEqual(["DA2"]);
+  });
+});

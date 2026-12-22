@@ -164,7 +164,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     label: "Entwürfe festschreiben & versenden",
     kurz: "Festschreiben",
     zeilenLabel: "Rechnungen: Festschreiben",
-    hint: "Schreibt bereits bezahlte Entwürfe einer gewählten Quelle samt Buchung fest und versendet sie auf Wunsch per E-Mail; Storno und Korrektur bleiben in Haben.",
+    hint: "Schreibt bereits bezahlte Entwürfe einer gewählten Quelle samt Buchung fest, unbezahlte nur mit dem Haken dafür, und versendet sie auf Wunsch per E-Mail; Storno und Korrektur bleiben in Haben.",
   },
   {
     scope: "rechnungen:extern",
@@ -201,9 +201,16 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     zeilenLabel: "Webhooks: Verwalten",
     hint: "Legt eigene Webhooks an, liest, testet und löscht sie – nur für Ereignisse zu Daten, die das Token lesen darf.",
   },
+  {
+    scope: "adressbuch:lesen",
+    label: "Adressbuch (CardDAV)",
+    kurz: "Adressbuch",
+    zeilenLabel: "Adressbuch (CardDAV)",
+    hint: "Liest Kontakte und Ansprechpartner mit Telefon, E-Mail, Anschrift, Webseite, Kundennummer und Funktion fürs Handy.",
+  },
 ];
 
-const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks";
+const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch";
 
 /** Alle in der Oberfläche abgebildeten Scopes (mit etwaigen Doppelten, damit der Vollständigkeitstest sie findet) */
 export function alleAbgebildetenScopes(): TokenScope[] {

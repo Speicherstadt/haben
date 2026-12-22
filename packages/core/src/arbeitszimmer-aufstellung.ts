@@ -123,9 +123,9 @@ function flaechenAus(zeilen: readonly AufstellungKostenzeile[]): { flaeche: Aufs
 
 /**
  * Sachliche Rangfolge der Kostenarten in der Jahresübersicht (#3622): Miete, Betriebskosten/Heizung, Gutschrift
- * Nebenkosten (dann Nachzahlung Nebenkosten), Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser,
- * Gutschrift Frischwasser, Abwasser, Gutschrift Abwasser), danach die übrigen alphabetisch. Innerhalb eines Rangs
- * sortiert die Bezeichnung.
+ * Betriebskosten und Heizung (dann Nachzahlung Betriebskosten und Heizung; alte Bezeichnungen mit „Nebenkosten“ fallen
+ * in denselben Rang), Strom (Abschlag, Nachzahlung, Gutschrift), Wasser (Frischwasser, Gutschrift Frischwasser, Abwasser,
+ * Gutschrift Abwasser), danach die übrigen alphabetisch. Innerhalb eines Rangs sortiert die Bezeichnung.
  */
 function rangDerKostenart(buchung: string): number {
   const text = buchung.toLowerCase();

@@ -12,7 +12,10 @@ export interface RecordedRequest {
   body: Record<string, unknown>;
 }
 
-export type Reply = (request: RecordedRequest, index: number) => { status?: number; body: unknown } | "nie";
+type Answer = { status?: number; body: unknown } | "nie";
+
+/** Mit einem Versprechen antwortet der Dienst erst, wenn es erfüllt ist: So geschieht im Test etwas, während die Anfrage läuft */
+export type Reply = (request: RecordedRequest, index: number) => Answer | Promise<Answer>;
 
 export interface TestService {
   baseUrl: string;
@@ -33,10 +36,10 @@ export async function startTestService(initial: Reply): Promise<TestService> {
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
-    req.on("end", () => {
+    req.on("end", async () => {
       const recorded = { path: req.url ?? "", headers: req.headers, body: JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") };
       requests.push(recorded);
-      const answer = reply(recorded, requests.length - 1);
+      const answer = await reply(recorded, requests.length - 1);
       if (answer === "nie") {
         hanging.add(res);
         return;
