@@ -20,6 +20,22 @@ export interface AfaBuchenStand {
   buchbar: boolean;
 }
 
+/** Fehlende AfA im Jahresabschluss (#3545) */
+export interface AbschlussAfaStand extends AfaBuchenStand {
+  /**
+   * Der Abschluss kann sie mitbuchen: Das Jahr ist vorbei, und an ihr hängen keine Steuern. Sonst wäre die
+   * Steuerrückstellung nach dem Abschluss zu hoch und nicht mehr zu ändern
+   */
+  mitAbschluss: boolean;
+}
+
+/** Was in der Rückfrage zum Abschluss bestätigt wurde; closeYear bucht nur genau das */
+export interface BestaetigteAfa {
+  anlagen: number;
+  summe: number;
+  fahrzeuge: number;
+}
+
 /** Name von Knopf und Rückfrage nach dem, was gebucht wird (DESIGN.md › Rückfragen), und die Zahlen dazu */
 export function afaBuchenTexte(stand: AfaBuchenStand) {
   const was = stand.anlagen > 0 ? (stand.fahrzeuge.length > 0 ? "AfA und Privatnutzung" : "AfA") : "Privatnutzung";

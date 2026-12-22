@@ -42,7 +42,7 @@ export {
   vehicleWithdrawalsForEuer,
 } from "./leased-vehicles.ts";
 export { anlagenFuerBwa, fahrzeugeFuerBwa } from "./assets-bwa.ts";
-export { bookDepreciation } from "./assets-buchen.ts";
+export { bookDepreciation, bookDepreciationInTx } from "./assets-buchen.ts";
 export { assetWithdrawalsForMonth } from "./asset-entnahme.ts";
 export { assetImportStichtagProblem, insertImportedAssets, planAssetCandidates, planAssetImport } from "./asset-import.ts";
 export { accountName, buchungenZu, buchungenZumArchivbeleg, knownAccounts, loadJournal, transitBalance, type BuchungVerweis } from "./journal.ts";

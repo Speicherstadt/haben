@@ -113,8 +113,8 @@ async function storedRow(year: number, q: Db | Tx = db): Promise<Record<string, 
 }
 
 /** Unter Jahresabschluss gespeicherte Angaben des Jahres (Hebesatz, Verlustvorträge), ohne Fortschreibung aus dem Vorjahr */
-export async function storedAngaben(year: number): Promise<KapgSteuerAngaben | null> {
-  const row = await storedRow(year);
+export async function storedAngaben(year: number, q: Db | Tx = db): Promise<KapgSteuerAngaben | null> {
+  const row = await storedRow(year, q);
   const parsed = row ? kapgAngabenSchema.safeParse(row) : null;
   return parsed?.success ? parsed.data : null;
 }
@@ -179,8 +179,8 @@ export async function gbrGewerbesteuerSpeichern(actor: string, year: number, ang
  * Buchung, nicht der Firma von heute. Den offenen Betrag einer Rückstellung für den Bankabgleich rechnet
  * `offeneRueckstellung` in bank/steuerzahlung.ts, das ist eine andere Frage.
  */
-async function rueckstellungGebucht(year: number): Promise<boolean> {
-  const { von, bis } = wirtschaftsjahrDerFirma(await loadCompany(), year);
+async function rueckstellungGebucht(year: number, q: Db | Tx = db): Promise<boolean> {
+  const { von, bis } = wirtschaftsjahrDerFirma(await loadCompany(q), year);
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const storno = alias(schema.journalEntries, "storno");
@@ -199,7 +199,7 @@ async function rueckstellungGebucht(year: number): Promise<boolean> {
     const k = STEUER_KONTEN[kontenrahmen];
     return and(eq(e.kontenrahmen, kontenrahmen), inArray(laufend.account, [k.kst, k.soli, k.gewst]));
   });
-  const [row] = await db
+  const [row] = await q
     .select({ id: e.id })
     .from(e)
     .innerJoin(l, eq(l.entryId, e.id))
@@ -259,14 +259,14 @@ export async function saveKapgErklaerungAngaben(actor: string, year: number, inp
 }
 
 /** Salden und Jahresergebnis des Jahres; null, wenn das Unternehmen keine Kapitalgesellschaft ist */
-async function berechne(year: number, angaben: KapgSteuerAngaben): Promise<KapgSteuern | null> {
-  const company = await loadCompany();
+async function berechne(year: number, angaben: KapgSteuerAngaben, q: Db | Tx = db): Promise<KapgSteuern | null> {
+  const company = await loadCompany(q);
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
   // Eigene Sachkonten auf das Konto der Elternkategorie aufgelöst, mit der gebuchten Nummer für die Hinzurechnung (kapgSteuern)
-  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year))).filter((r) => r.kontenrahmen === company.kontenrahmen);
-  const eigene = await loadOwnAccountParents(company.kontenrahmen);
+  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year), {}, q)).filter((r) => r.kontenrahmen === company.kontenrahmen);
+  const eigene = await loadOwnAccountParents(company.kontenrahmen, q);
   const salden = rows.map((r) => ({ account: resolveOwnAccount(company.kontenrahmen, r.account, eigene), konto: r.account, saldo: r.saldo }));
-  const [iab, anlagenkorrektur] = await Promise.all([iabEuerWerte(year), iabAnlagenGewinn(year)]);
+  const [iab, anlagenkorrektur] = await Promise.all([iabEuerWerte(year, q), iabAnlagenGewinn(year, q)]);
   return kapgSteuern(company.kontenrahmen, year, salden, abschluss(company.kontenrahmen, salden).jahresergebnis, angaben, iab.figures, anlagenkorrektur);
 }
 
@@ -315,6 +315,19 @@ export async function kapgSteuernJahr(year: number): Promise<{
     konten: steuerKonten(company.kontenrahmen),
     sperre: await sperrgrund(year, gespeichert),
   };
+}
+
+/**
+ * Hängen Steuern am Ergebnis des Jahres, sodass eine weitere Aufwandsbuchung sie noch ändert (#3545)? Ja, wenn eine
+ * Rückstellung gebucht ist (jede Rechtsform) oder bei GmbH und UG auf das Ergebnis Steuer anfällt. Ohne gespeicherte
+ * Angaben des Jahres ist das unbekannt und zählt als ja. Fällt vor dem Aufwand keine Steuer an, dann danach erst recht nicht.
+ */
+export async function steuernHaengenAmErgebnis(year: number, q: Db | Tx = db): Promise<boolean> {
+  if (await rueckstellungGebucht(year, q)) return true;
+  if (!isKapitalgesellschaft((await loadCompany(q)).rechtsform)) return false;
+  const angaben = await storedAngaben(year, q);
+  const s = angaben && (await berechne(year, angaben, q));
+  return !s || s.kst + s.soli + s.gewst > 0;
 }
 
 /**
