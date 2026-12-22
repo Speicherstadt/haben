@@ -32,7 +32,7 @@ export async function writeLegacyContactTags(tx: Tx, source: TagSource, tagsById
   const column = SOURCE_ID[source];
   const contacts = await tx.select({ id: schema.contacts.id, sourceId: column }).from(schema.contacts).where(isNotNull(column));
   const idBySource = new Map(contacts.map((contact) => [contact.sourceId, contact.id]));
-  // In der Reihenfolge der Quelle: Bei „Messe“ und „messe“ gilt die Schreibweise, die dort zuerst steht
+  // Reihenfolge von `tagsById` behalten: Bei „Messe“ und „messe“ gilt die Schreibweise am ersten Kontakt
   const wanted = new Map([...tagsById].flatMap(([sourceId, names]) => (idBySource.has(sourceId) ? [[idBySource.get(sourceId)!, names] as const] : [])));
   return importContactTags(tx, wanted);
 }
