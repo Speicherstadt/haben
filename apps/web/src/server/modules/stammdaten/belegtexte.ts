@@ -1,3 +1,4 @@
+import { ANGEBOT_PLATZHALTER, RECHNUNG_PLATZHALTER } from "@haben/core";
 import { BELEGTEXT_VORLAGEN, belegtextProblem, type BelegtextSlug, type BelegtextSprache } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -6,11 +7,14 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 
 const slugSchema = z.enum(BELEGTEXT_VORLAGEN.map(({ slug }) => slug));
-const alteZahlungssatzPlatzhalter = new Set(["betrag", "iban", "bic", "nummer", "datum", "faellig", "gueltig"]);
+const alteZahlungssatzPlatzhalter = {
+  "rechnung.zahlung.ueberweisung": new Set(Object.keys(RECHNUNG_PLATZHALTER)),
+  "angebot.schlusssatz": new Set(Object.keys(ANGEBOT_PLATZHALTER)),
+};
 
-function alterZahlungssatzProblem(text: string): string | null {
+function alterZahlungssatzProblem(text: string, slug: keyof typeof alteZahlungssatzPlatzhalter): string | null {
   const benutzt = [...text.matchAll(/\{(\w+)\}/g)].map(([, name]) => name!);
-  const unbekannt = benutzt.find((name) => !alteZahlungssatzPlatzhalter.has(name));
+  const unbekannt = benutzt.find((name) => !alteZahlungssatzPlatzhalter[slug].has(name));
   if (unbekannt) return `Unbekannter Platzhalter: {${unbekannt}}`;
   if (/[{}]/.test(text.replace(/\{\w+\}/g, ""))) return "Ungültiger Platzhalter.";
   return null;
@@ -31,7 +35,7 @@ export const belegtexteSchema = z
       for (const [sprache, text] of Object.entries(sprachen)) {
         // Vor #3630 durften die #1211-Sätze alle alten Platzhalter und auch keinen {faellig} enthalten.
         const alterZahlungssatz = slug === "rechnung.zahlung.ueberweisung" || slug === "angebot.schlusssatz";
-        const problem = alterZahlungssatz ? alterZahlungssatzProblem(text) : belegtextProblem(text, slug as BelegtextSlug);
+        const problem = alterZahlungssatz ? alterZahlungssatzProblem(text, slug) : belegtextProblem(text, slug as BelegtextSlug);
         if (problem) ctx.addIssue({ code: "custom", message: problem, path: [slug, sprache] });
       }
     }

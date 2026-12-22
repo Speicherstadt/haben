@@ -14,7 +14,12 @@ describe("Import alter Belegtexte aus #1211", () => {
         "angebot.schlusssatz": { de: "Angebot bis {gueltig}." },
       }).success,
     ).toBe(true);
+    expect(
+      belegtexteSchema.safeParse({ "rechnung.zahlung.ueberweisung": { de: "Bitte {kunde}, {firma}, {anrede}, {ansprechpartner}, {art} zahlen." } }).success,
+    ).toBe(true);
     expect(belegtexteSchema.safeParse({ "rechnung.zahlung.ueberweisung": { de: "Bitte {not_a_token} zahlen." } }).success).toBe(false);
+    expect(belegtexteSchema.safeParse({ "rechnung.zahlung.ueberweisung": { de: "Bis {gueltig}." } }).success).toBe(false);
+    expect(belegtexteSchema.safeParse({ "angebot.schlusssatz": { de: "Bis {faellig}." } }).success).toBe(false);
   });
 });
 
