@@ -189,6 +189,7 @@ test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ pa
         await expect(bestaetigung).toHaveCount(0);
 
         await page.reload();
+        await warteAufSeite(page);
         await wege.click();
         await expect(einstieg).toBeVisible();
         await page.keyboard.press("Escape");
