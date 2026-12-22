@@ -698,6 +698,8 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
   it.each([
     ["Gutschriften für Frischwasser", "Gutschriften für Abwasser", "Gutschriften für Frischwasser und Abwasser"],
     ["Nachzahlung für Strom", "Nachzahlungen Wasser", "Nachzahlungen für Strom und Wasser"],
+    ["Nachzahlung für Strom", "Nachzahlungen Strom", "Nachzahlungen für Strom"],
+    ["Gutschrift", "Gutschrift für Abwasser", "Gutschrift und Gutschrift für Abwasser"],
     ["Nachzahlung Heizkosten", "Nachzahlungszinsen 2025", "Nachzahlung Heizkosten einschließlich Nachzahlungszinsen 2025"],
   ])("bildet den Plural bei freien Positionstexten nur einmal: %s und %s (#3745)", (erste, zweite, erwartet) => {
     const beleg = quelle({ beschreibung: erste, bezeichnungen: [erste, zweite] });
