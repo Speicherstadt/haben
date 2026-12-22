@@ -54,3 +54,9 @@ it("nimmt den Claim nur beim Einrichten des Firmenportals und behält ihn beim A
   expect((await t.lauf("portal")).status).toBe(0);
   expect(envWert(readFileSync(join(t.basis, "firmenportal", ".env"), "utf8"), "OIDC_GROUPS_CLAIM")).toBe("roles");
 });
+
+it("nennt beide erlaubten Aufrufe, wenn die Option bei update steht", async () => {
+  const r = await t.lauf("update", "--oidc-groups-claim", "roles");
+  expect(r.stderr).toContain("--oidc-groups-claim gilt nur für neu --sso und das erste portal");
+  expect(t.docker.aufrufe).toEqual([]);
+});
