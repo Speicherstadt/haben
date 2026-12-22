@@ -93,6 +93,7 @@ const COUNTRIES = new Set<string>(LAENDER);
 const DAY_SECONDS = 86_400;
 
 const dayOf = (unixSeconds: number) => germanDay(new Date(unixSeconds * 1000));
+const utcDayOf = (unixSeconds: number) => new Date(unixSeconds * 1000).toISOString().slice(0, 10);
 /** Datumsangaben JJJJ-MM-TT ordnen sich als Text */
 const latestDay = (days: string[]) => days.toSorted().at(-1)!;
 const upper = (value: string | null | undefined) => value?.trim().toUpperCase() ?? "";
@@ -115,14 +116,10 @@ function foreignTaxReason(rate: StripeTaxRate): string | null {
   return rate.tax_type ? "Steuersatz ohne Land bei Stripe" : null;
 }
 
-/**
- * Haben rechnet in Hundertsteln. Währungen ohne oder mit drei Nachkommastellen nennt Stripe in einer anderen Einheit, 500 JPY
- * etwa als 500 (https://docs.stripe.com/currencies#zero-decimal).
- */
-function currencyProblem(currency: string): string | null {
-  const digits = new Intl.NumberFormat("de-DE", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
-  return digits === 2 ? null : `Betrag in ${currency}: Haben kennt nur Währungen mit zwei Nachkommastellen`;
-}
+/** Haben rechnet in Hundertsteln, diese Währungen nennt Stripe in ganzen Einheiten: 500 JPY als 500 (https://docs.stripe.com/currencies#zero-decimal) */
+const ZERO_DECIMAL = new Set(["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"]);
+const currencyProblem = (currency: string) =>
+  ZERO_DECIMAL.has(currency) ? `Betrag in ${currency}: Haben kennt nur Währungen mit zwei Nachkommastellen` : null;
 
 type Totals = Pick<StripeInvoice, "total" | "total_excluding_tax" | "total_taxes">;
 
@@ -213,13 +210,14 @@ function treatmentOf(taxes: StripeTaxLine[], buyer: StripeBuyer): { treatment: S
 /**
  * Letzter Tag einer Position. Beim Abo ist `period.end` zugleich der Beginn des nächsten Zeitraums, der letzte Tag also der
  * davor, sonst zählte ein Kalendermonat zum Folgemonat. Das gilt auch für anteilige Beträge und Einmalposten eines Abos
- * (`add_invoice_items` übernehmen seinen Zeitraum) und für einen anderen Einzelposten über ganze Tage; sonst zählt dessen Ende
- * mit („inclusive“), außer um Mitternacht. Ein Zeitraum innerhalb eines Tages endet an diesem Tag.
+ * (`add_invoice_items` übernehmen seinen Zeitraum) und für einen anderen Einzelposten über ganze Tage. Sonst zählt dessen Ende
+ * mit („inclusive“), und zwar der Tag in UTC: Das Monatsende um 23:59:59 Uhr UTC ist in Deutschland schon der Erste. Ein
+ * Zeitraum innerhalb eines Tages endet an diesem Tag.
  */
 function lastDay({ period, parent }: StripeInvoiceLine): string {
   const item = parent?.invoice_item_details;
   const inclusive = item && !item.proration && !item.subscription && (period.end - period.start) % DAY_SECONDS !== 0;
-  return latestDay([dayOf(period.start), inclusive ? dayOf(period.end - 1) : addDays(dayOf(period.end), -1)]);
+  return latestDay([dayOf(period.start), inclusive ? utcDayOf(period.end - 1) : addDays(dayOf(period.end), -1)]);
 }
 
 /**

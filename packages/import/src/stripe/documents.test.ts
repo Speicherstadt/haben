@@ -122,8 +122,10 @@ describe("servicePeriod", () => {
     expect(servicePeriod([line(...period, item({ proration: true }))])).toEqual({ from: "2026-09-15", to: "2026-09-30" });
     expect(servicePeriod([line(...period, item({ subscription: "sub_beispiel1" }))])).toEqual({ from: "2026-09-15", to: "2026-09-30" });
     expect(servicePeriod([line("2026-09-01T10:00:00Z", "2026-10-01T10:00:00Z", 500, item())])).toEqual({ from: "2026-09-01", to: "2026-09-30" });
-    // Oktober von Mitternacht bis Mitternacht in deutscher Zeit, mit dem Ende der Sommerzeit darin
+    // Kalendermonat in deutscher Zeit (mit dem Ende der Sommerzeit) und in UTC: 23:59:59 Uhr UTC ist in Deutschland schon der Erste
     expect(servicePeriod([line("2026-09-30T22:00:00Z", "2026-10-31T23:00:00Z", 500, item())])).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+    expect(servicePeriod([line("2026-12-01T00:00:00Z", "2026-12-31T23:59:59Z", 500, item())])).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(servicePeriod([line("2026-09-15T10:00:00Z", "2026-10-01T00:00:00Z", 500, item())])).toEqual({ from: "2026-09-15", to: "2026-09-30" });
   });
 
   it("reicht über alle Positionen, die etwas kosten; Stripe nennt die jüngste zuerst", () => {
@@ -264,9 +266,9 @@ describe("classifyStripeInvoice", () => {
     ["Connect, on_behalf_of", invoice({ on_behalf_of: "acct_beispiel2" }), /Connect/],
     ["negativer Betrag", invoice({ total: -595 }), /negativem Betrag/],
     ["ohne PDF", invoice({ invoice_pdf: null }), /kein PDF/],
-    // Stripe nennt 595 JPY als 595, Haben läse 5,95 JPY; Dinar aus Kuwait haben drei Nachkommastellen
+    // Stripe nennt 595 JPY als 595, Haben läse 5,95 JPY
     ["Währung ohne Nachkommastellen", invoice({ currency: "jpy" }), /Betrag in JPY/],
-    ["Währung mit drei Nachkommastellen", invoice({ currency: "kwd" }), /Betrag in KWD/],
+    ["Währung ohne Nachkommastellen bei Stripe", invoice({ currency: "mga" }), /Betrag in MGA/],
   ])("rät nicht: %s", (_, value, reason) => {
     expect(classify(value)).toMatchObject(unclear(reason));
   });
