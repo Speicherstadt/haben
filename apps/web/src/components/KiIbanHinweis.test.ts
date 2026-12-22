@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { KiIbanHinweis } from "./KiIbanHinweis.tsx";
+import { KiIbanAnsage, KiIbanHinweis } from "./KiIbanHinweis.tsx";
 
 const abweichung = {
   kontaktIban: "DE75512108001245126199",
@@ -49,8 +49,11 @@ describe("Hinweis auf eine abweichende, von der KI gelesene IBAN (#487)", () => 
   });
 
   it("hält einen leeren Live-Bereich bereit und nennt die Abweichung darin kurz (WCAG 4.1.3)", () => {
-    expect(html(null)).toBe('<span class="visually-hidden" role="status"></span>');
-    expect(html(abweichung)).toContain('<span class="visually-hidden" role="status">Bankverbindung prüfen: andere IBAN auf dem Beleg</span>');
+    const ansage = (wert: typeof abweichung | null) => renderToStaticMarkup(createElement(KiIbanAnsage, { abweichung: wert }));
+    expect(ansage(null)).toBe('<span class="visually-hidden" role="status"></span>');
+    expect(ansage(abweichung)).toBe('<span class="visually-hidden" role="status">Bankverbindung prüfen: andere IBAN auf dem Beleg</span>');
+    // Der Hinweis selbst lässt ohne Abweichung nichts zurück, was die Abstände der übrigen Hinweise stört
+    expect(html(null)).toBe("");
   });
 
   it("lässt die Zeile weg, wenn die KI keine Fundstelle nennt", () => {

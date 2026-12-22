@@ -680,11 +680,17 @@ test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Bu
   const desktop = page.viewportSize()!;
   const angesagt = page.getByRole("status").filter({ hasText: "andere IBAN auf dem Beleg" });
   await expect(angesagt).toHaveCount(0);
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await mitServerAufrufen(page, () => page.locator(".action-bar").getByRole("button", { name: "Speichern" }).click());
   await hinweisSteht();
-  await expect(pruefen.getByRole("heading")).toBeInViewport({ ratio: 1 });
+  // Der Hinweis ist hier höher als der freie Platz: Der Titel steht unter dem stehenden Kopf, nicht dahinter
+  const titelFrei = () =>
+    pruefen.getByRole("heading").evaluate((h) => {
+      const { left, top, height } = h.getBoundingClientRect();
+      return h.contains(document.elementFromPoint(left + 40, top + height / 2));
+    });
+  await expect.poll(titelFrei).toBe(true);
   await expect(angesagt).toHaveCount(1);
   // Beim Laden bleibt die Seite oben, auch wenn der Hinweis nicht ganz ins Fenster passt
   await page.setViewportSize({ width: 320, height: 480 });
@@ -699,6 +705,13 @@ test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Bu
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await hinweisSteht();
+  // 12px zum nächsten Hinweis (DESIGN.md, Karten), auch am Beleg mit dem Hinweis der E-Rechnung
+  for (const beleg of [kiIbanBeleg, ibanBeleg]) {
+    await go(`${beleg}?geprueft=true`);
+    const oben = (await pruefen.boundingBox())!;
+    const unten = (await page.locator(".banner-ok").filter({ hasText: "Alle Belege geprüft" }).boundingBox())!;
+    expect(Math.round(unten.y - oben.y - oben.height), beleg).toBe(12);
+  }
 
   // Unter Überweisungen auswählbar, an die IBAN des Kontakts
   await go("/ueberweisungen");
