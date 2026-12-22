@@ -45,6 +45,7 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     "WC\u22122026-001",
     "Webserver-2026-001",
     "Jörg-2026-001",
+    "Do\u0308r-2026-001",
     "WC_2026-001",
     "WC–2026-001",
     "Rechnung zu AN-2026-001",
@@ -178,6 +179,9 @@ describe("Rechnungsnummer am Bankkonto ohne Klick", () => {
     ["2026-001", "WC-2026-001", "AN-WC-2026-001", false],
     ["2026-001", "Auftrag 2026-001", "Angebot AN-2026-001", false],
     ["2026-001", "2026-001", "Angebot AN-2026-001", false],
+    // Er nennt die Rechnung auch neben der Nummer eines Angebots, wie allein
+    ["2026-001", "Vorkasse Onlineshop", "Vorkasse Onlineshop AN-2026-001", true],
+    ["2026-001", "Vorkasse Onlineshop", "Onlineshop AN-2026-001", false],
     // Beginnt er mit der Rechnungsnummer, steht das fremde Kürzel oder Wort nicht in ihm
     ["2026-001", "2026-001 Webdesign", "Angebot AN-2026-001 Webdesign", false],
     ["2026-001", "2026-001 Webdesign", "Angebot 2026-001 Webdesign", false],

@@ -26,11 +26,11 @@ const nenntBestellung = ({ purpose }: Pick<MatchTransaction, "purpose">, { order
   ) ?? false;
 
 /**
- * Ob der Umsatz die Rechnungsnummer im eigenen Verwendungszweck der Rechnung (BT-83) nennt: „WC-2026-001“ für 2026-001.
- * Der Vorschlag nennt dann nur die Nummer als Grund (`nummerHinweis`). Sie muss auch hier für sich stehen, und vor dem
- * Verwendungszweck darf kein fremdes Kürzel hängen. Beginnt er mit der Nummer, erklärt er nicht, was vor ihr steht.
+ * Ob der Umsatz die Rechnung über ihren eigenen Verwendungszweck (BT-83) nennt, etwa „WC-2026-001“ für 2026-001, obwohl
+ * der Vorschlag nur die Rechnungsnummer als Grund nennt (`nummerHinweis`). Die Nummer muss auch hier für sich stehen, und
+ * vor dem Verwendungszweck darf kein fremdes Kürzel hängen. Beginnt er mit der Nummer, erklärt er nicht, was vor ihr steht.
  */
-const nenntNummerImZweck = ({ purpose }: Pick<MatchTransaction, "purpose">, { item, nenntVerwendungszweck }: Suggestion): boolean =>
+const nenntEigenenZweck = ({ purpose }: Pick<MatchTransaction, "purpose">, { item, nenntVerwendungszweck }: Suggestion): boolean =>
   nenntVerwendungszweck === true &&
   !compact(item.paymentReference ?? "").startsWith(compact(item.number)) &&
   purposeContainsNumber(purpose, item.number, "alphanumeric") &&
@@ -49,7 +49,7 @@ function nenntSicher(tx: Pick<MatchTransaction, "purpose">, vorschlag: Suggestio
   if (reasons.some((grund) => grund === GRUND_VERWENDUNGSZWECK || istGrundReferenz(grund))) return true;
   if (bestellnummerReicht && nenntBestellung(tx, item)) return true;
   if (!reasons.includes(GRUND_RECHNUNGSNUMMER)) return false;
-  if (!nenntRechnungsnummer(tx.purpose, item.number) && !nenntNummerImZweck(tx, vorschlag)) return false;
+  if (!nenntRechnungsnummer(tx.purpose, item.number) && !nenntEigenenZweck(tx, vorschlag)) return false;
   return !bestellnummerReicht || /[a-z]/i.test(item.number) || nenntAlsRechnung(tx.purpose, item.number);
 }
 
