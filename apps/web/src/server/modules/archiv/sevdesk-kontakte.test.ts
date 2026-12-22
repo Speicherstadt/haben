@@ -1,3 +1,4 @@
+import { empfaengerFuer, joinEmails, type KommunikationEintrag } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -170,18 +171,44 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kon
     expect(await run()).toEqual([]);
   });
 
-  it("nennt abgelehnte Adressen auch beim Ergänzen eines Kontakts, der schon welche hat, und nimmt ein ungültiges altes Feld nicht als Empfänger", async () => {
+  it("nennt abgelehnte Adressen auch beim Ergänzen eines Kontakts, der schon welche hat", async () => {
     await sql`insert into contacts (name, sevdesk_id, email, kommunikation) values
-      ('Bestand GmbH', '82', 'info@bestand.example', '[{"art":"email","zweck":"allgemein","wert":"info@bestand.example"}]'::jsonb),
-      ('Altfeld KG', '83', 'kein-at.example', '[]'::jsonb)`;
-    contacts = [
-      { id: "82", name: "Bestand GmbH", category: { id: "3" } },
-      { id: "83", name: "Altfeld KG", category: { id: "3" } },
-    ];
-    ways = [way("82", "EMAIL", "ohne-at.example", "2"), way("82", "PHONE", "030 82", "2"), way("83", "EMAIL", "rechnung@altfeld.example", "8")];
+      ('Bestand GmbH', '82', 'info@bestand.example', '[{"art":"email","zweck":"allgemein","wert":"info@bestand.example"}]'::jsonb)`;
+    contacts = [{ id: "82", name: "Bestand GmbH", category: { id: "3" } }];
+    ways = [way("82", "EMAIL", "ohne-at.example", "2"), way("82", "PHONE", "030 82", "2")];
     expect((await run())[0]).toContain("ohne-at.example");
-    expect(short(await contact("Altfeld KG"))).toContain("email allgemein rechnung@altfeld.example");
     expect(await run()).toEqual([]);
+  });
+
+  // Eine einzige ungültige Adresse in der Empfängerliste lässt den ganzen Versand scheitern
+  it.each([
+    ["8", "83", "Altfeld KG", "rechnung@altfeld.example"],
+    ["2", "84", "Altpost AG", "info@altpost.example"],
+  ])("ersetzt ein ungültiges altes E-Mail-Feld durch die Adresse aus sevDesk (Art %s) und nennt es", async (key, id, name, mail) => {
+    const { outgoingMailSchema } = await import("../rechnungen/invoice-mail.ts");
+    await sql`insert into contacts (name, sevdesk_id, email) values (${name}, ${id}, 'kein-at.example')`;
+    contacts = [{ id, name, category: { id: "3" } }];
+    // sevDesk nennt die ungültige Adresse oft selbst noch, aus einem früheren Umzug stammt sie ja
+    ways = [way(id, "EMAIL", "kein-at.example", "2"), way(id, "EMAIL", mail, key)];
+    const messages = (await run()).join("\n");
+    expect(messages.match(/„kein-at\.example“/g)).toHaveLength(1);
+    expect(messages).toContain("ungültig und durch die Adressen aus sevDesk ersetzt");
+    const saved = await contact(name);
+    expect(short(saved)).toEqual([`email allgemein ${mail}`]);
+    expect(saved.email).toBe(mail);
+    for (const dispatch of ["rechnung", "mahnung", "angebot"] as const) {
+      const to = joinEmails(empfaengerFuer(saved.kommunikation as KommunikationEintrag[], dispatch));
+      expect(outgoingMailSchema.safeParse({ to, subject: "Betreff", body: "Text" }).success, `${dispatch} an ${to}`).toBe(true);
+    }
+    expect(await run()).toEqual([]);
+  });
+
+  it("lässt ein ungültiges altes E-Mail-Feld stehen, wenn sevDesk keine gültige Adresse nennt", async () => {
+    await sql`insert into contacts (name, sevdesk_id, email) values ('Altrest GmbH', '85', 'kein-at.example')`;
+    contacts = [{ id: "85", name: "Altrest GmbH", category: { id: "3" } }];
+    ways = [way("85", "PHONE", "030 85", "2")];
+    await run();
+    expect(short(await contact("Altrest GmbH"))).toEqual(["email allgemein kein-at.example", "telefon arbeit 030 85"]);
   });
 
   it("sagt auch, wenn nur Mahnungen oder Angebote an andere Adressen gehen", async () => {
