@@ -757,6 +757,13 @@ test("Kontakt: Personenkonten folgen der Rolle, „Nummer vergeben“ nimmt die 
   await page.getByLabel("Lieferant", { exact: true }).check();
   await weitereAngabenOeffnen(page);
   await expect(kreditor).toHaveValue(String(Number(vorschlag) + 1));
+  // Scheitert das nächste Speichern an der Nummer, steht nur die Meldung am Feld da, nicht mehr „Gespeichert“
+  const gespeichert = page.getByText("Gespeichert. Die vorige Fassung bleibt als Version erhalten.");
+  await expect(gespeichert).toBeVisible();
+  await kreditor.fill(vorschlag);
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(kreditor).toHaveAccessibleDescription(new RegExp(`^Kreditor ${vorschlag} hat schon „Schneller Lieferant GmbH“`));
+  await expect(gespeichert).toHaveCount(0);
   await page.getByLabel("Lieferant", { exact: true }).uncheck();
   await page.getByRole("button", { name: "Archivieren" }).click();
   await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
