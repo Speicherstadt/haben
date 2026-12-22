@@ -21,13 +21,18 @@ import type { InvoiceDocument } from "./types.ts";
  */
 function paymentTerms(doc: InvoiceDocument): string {
   // Lastschrift: die Vorabankündigung wie im PDF, ohne Skonto (eingezogen wird der volle Betrag)
-  if (collectedByDirectDebit(doc)) return paymentSentence(doc);
+  if (collectedByDirectDebit(doc)) return paymentSentence(xmlPaymentSentenceFields(doc));
   const skonto = invoiceSkonto(doc);
   const text = [
     `Zahlbar ohne Abzug bis zum ${formatDate(doc.dueDate)} (${doc.paymentTermDays} Tage).`,
     ...skonto.map((s) => `Bei Zahlung bis zum ${formatDate(s.until)} (${s.days} Tage) ${formatPercent(s.percent)} Skonto, ${formatEuro(s.amount)}.`),
   ].join(" ");
   return `${skontoPaymentTerms(skonto)}${text}`;
+}
+
+/** BT-20 bleibt deutsch und unabhängig von den eigenen PDF-Texten (#3630). */
+function xmlPaymentSentenceFields(doc: InvoiceDocument): InvoiceDocument {
+  return { ...doc, paymentText: undefined, statusPaymentText: undefined, skontoTexts: undefined };
 }
 
 /** Lieferdatum bzw. Leistungszeitraum (BG-13, BG-14) und die Lieferanschrift (BG-15) */
@@ -109,6 +114,6 @@ export function setPayment(invoice: Invoice, doc: InvoiceDocument, credit: boole
   } else {
     // Erstattung an den Kunden: Zahlungsweg nicht festgelegt
     invoice["cac:PaymentMeans"] = [{ "cbc:PaymentMeansCode": "1", "cbc:PaymentID": doc.number }];
-    invoice["cac:PaymentTerms"] = { "cbc:Note": paymentSentence(doc) };
+    invoice["cac:PaymentTerms"] = { "cbc:Note": paymentSentence(xmlPaymentSentenceFields(doc)) };
   }
 }

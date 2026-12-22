@@ -89,6 +89,7 @@ export * from "./kontenrahmen-wechsel.ts";
 export * from "./gegenbuchung.ts";
 export * from "./freie-buchung.ts";
 export * from "./legacy-vat.ts";
+export * from "./legacy-13b.ts";
 export * from "./legacy-input-tax-lines.ts";
 export * from "./legacy-takeover.ts";
 export * from "./legacy-einordnung.ts";
@@ -207,3 +208,4 @@ export * from "./gewinnermittlungswechsel.ts";
 
 export * from "./ertragsteuer-konten.ts";
 export { einzelKapitalZuordnung } from "./ebilanz-privatkapital.ts";
+export * from "./textzeilen.ts";

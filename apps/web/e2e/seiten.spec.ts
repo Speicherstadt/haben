@@ -81,6 +81,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["gewinnermittlung", "/einstellungen/gewinnermittlung"],
     ["umzug", "/einstellungen/umzug"],
     ["einstellungen-bereiche", "/einstellungen?bereich=bereiche"],
+    ["einstellungen-belegtexte", "/einstellungen?bereich=belegtexte"],
     ["einrichtung", "/einrichtung"],
     ["einstellungen-gestaltung", "/einstellungen?bereich=gestaltung"],
     ["einstellungen-elster", "/einstellungen?bereich=elster"],

@@ -26,7 +26,7 @@ const versandSchema = z
     status: z
       .enum(["gesendet", "schon_gesendet", "nicht_verlangt", "fehlgeschlagen"])
       .describe(
-        "gesendet: jetzt per E-Mail; schon_gesendet: früher schon erfolgreich, keine zweite Mail; fehlgeschlagen: festgeschrieben, Mail nicht gesendet",
+        "gesendet: jetzt per E-Mail; schon_gesendet: schon erfolgreich gegangen, keine zweite Mail; fehlgeschlagen: festgeschrieben, Mail nicht gesendet",
       ),
     fehler: z.string().optional().describe("Bei fehlgeschlagen: warum; in Haben auf der Rechnung unter „Per E-Mail“ nachholbar"),
   })

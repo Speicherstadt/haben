@@ -188,3 +188,9 @@ Das bisherige Formular, das Aufteilungsformular und mit ihnen `privatanteilDerPo
 ### Nachtrag: Plus und Minus im selben Satz (#3608, 21.12.2026)
 
 Im Entwurf trägt in einem Satz mit Plus- und Minus-Positionen jede Position die Steuer ihres eigenen Nettos; bisher bekam dort keine eine Steuer, sobald eine Entnahme dabei war, und das Formular zeigte das Netto als Brutto. Eine abgespaltene Entnahme behält ihre Steuer, solange sie zu ihrem eigenen Netto passt; die Steuer des Satzes ist dafür kein Maßstab. Weicht die Summe von der Steuer des Satzes ab, verteilt Haben nur die Abweichung auf die übrigen Positionen, nach ihren Beträgen ohne Vorzeichen (`steuerBeiPlusUndMinus`). Weist der Beleg für den Satz 0 € Steuer aus, obwohl die Positionen mehr als einen Cent je Position ergäben, bekommt auch keine Position eine; in Euro gilt das nur ohne Entnahme. Buchen lässt sich so ein Satz weiter nicht, außer bei einer [Abrechnung über einen Zeitraum](abrechnung-zeitraum.md): Sie bucht die Differenz.
+
+### Nachtrag: Steuer einer Privatentnahme als eigene Position (22.12.2026)
+
+Das Belegformular schickt die gespeicherte Steuer einer Entnahme ohne Verweis nur mit, solange die Entnahme selbst und Netto und Steuer ihres Satzes bleiben. Ändert sich nur eine andere Position und rechnet Haben die Steuer des Satzes aus den Positionen, gilt sie weiter, wenn sie zum Betrag im Feld passt. Sonst verteilt Haben die Steuer des Satzes neu nach Netto. Bliebe die alte stehen, ginge der ganze Unterschied an den Betrieb: Bei 100,00 € betrieblich und 40,00 € privat, von 20,00 € auf 26,60 € Steuer laut Beleg berichtigt, wären es 20,89 € Vorsteuer statt 19,00 €.
+
+Bei einer [Abrechnung über einen Zeitraum](abrechnung-zeitraum.md) geht sie mit, solange die Entnahme selbst bleibt: Die Steuer je Satz gehört dort zur Differenz.

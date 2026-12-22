@@ -1,7 +1,21 @@
 import type { BELEG_PLATZHALTER } from "@haben/core";
 import { anredeVon, gruppierteIban } from "@haben/core";
-import { type Buyer, type InvoiceDocument, invoiceKindTitle, type NumberedConfirmationDocument, type QuoteDocument, texts } from "@haben/dokumente";
+import {
+  type BelegtextSlug,
+  type BelegtextSprache,
+  type Buyer,
+  type InvoiceDocument,
+  fillBelegtextTemplate as fillTemplate,
+  invoiceKindTitle,
+  parseBelegtextPlatzhalter,
+  type NumberedConfirmationDocument,
+  type QuoteDocument,
+  texts,
+} from "@haben/dokumente";
+import { collectedByDirectDebit, invoiceSkonto, paidInvoicePayment } from "@haben/dokumente";
 import type { Company } from "../stammdaten/index.ts";
+
+export { fillTemplate };
 
 /*
  * Platzhalter in Einleitung und Hinweis von Rechnung und Angebot (#1334), auch aus Textbausteinen: Im Entwurf stehen sie
@@ -10,11 +24,6 @@ import type { Company } from "../stammdaten/index.ts";
  * (#1211); der steht nur im PDF. Die Namen sind die der E-Mail-Vorlagen; neu sind {leistungszeitraum}, {iban} und
  * {bic}. Unbekannte Platzhalter bleiben stehen (fillTemplate), damit ein Tippfehler auffällt.
  */
-
-/** Ersetzt {name} durch den Wert; unbekannte Platzhalter bleiben stehen. Auch für die E-Mail-Vorlagen (invoice-mail.ts) */
-export function fillTemplate(template: string, values: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
-}
 
 type Werte = Record<keyof typeof BELEG_PLATZHALTER, string>;
 
@@ -46,8 +55,8 @@ export function rechnungsWerte(doc: InvoiceDocument): Werte {
     ...gemeinsameWerte(doc, t),
     ...(doc.factoring ? { iban: gruppierteIban(doc.factoring.iban), bic: "" } : {}),
     art: invoiceKindTitle(t, doc),
-    betrag: t.money(doc.totals.gross),
-    faellig: doc.dueDate ? t.date(doc.dueDate) : "",
+    betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
+    faellig: doc.dueDate ? parseBelegtextPlatzhalter("faellig", doc.dueDate, doc.language ?? "de", doc.currency) : "",
     gueltig: "",
   };
 }
@@ -55,7 +64,13 @@ export function rechnungsWerte(doc: InvoiceDocument): Werte {
 export function angebotsWerte(doc: QuoteDocument): Werte {
   // Betrag in der Währung des Angebots wie im PDF (#2063)
   const t = texts(doc.language, doc.currency);
-  return { ...gemeinsameWerte(doc, t), art: t.titles.angebot, betrag: t.money(doc.totals.gross), faellig: "", gueltig: t.date(doc.validUntil) };
+  return {
+    ...gemeinsameWerte(doc, t),
+    art: t.titles.angebot,
+    betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
+    faellig: "",
+    gueltig: parseBelegtextPlatzhalter("gueltig", doc.validUntil, doc.language ?? "de", doc.currency),
+  };
 }
 
 /** Einleitung und Hinweis mit aufgelösten Platzhaltern; alles andere bleibt, wie es ist */
@@ -70,19 +85,21 @@ export function mitPlatzhaltern<D extends InvoiceDocument | NumberedConfirmation
 /** Festgeschriebene Auftragsbestätigung (#1572): Werte der bestätigten Auswahl und ihrer eigenen Nummer */
 export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument): NumberedConfirmationDocument {
   const t = texts(doc.language, doc.currency);
-  return mitPlatzhaltern(doc, { ...gemeinsameWerte(doc, t), art: t.confirmation, betrag: t.money(doc.totals.gross), faellig: "", gueltig: "" });
+  return mitPlatzhaltern(doc, {
+    ...gemeinsameWerte(doc, t),
+    art: t.confirmation,
+    betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
+    faellig: "",
+    gueltig: "",
+  });
 }
 
 /** Eigene Sätze unter der Summe aus den Firmendaten (#1211); leer = Vorgabe */
-type Saetze = Pick<Company, "zahlungssatz" | "schlusssatzAngebot">;
+type Saetze = Pick<Company, "zahlungssatz" | "schlusssatzAngebot"> & Partial<Pick<Company, "belegtexte">>;
 
-/**
- * Eigener Satz mit eingesetzten Platzhaltern; nur auf Belegen in Deutsch, englische behalten den Satz aus i18n.ts. Leere
- * Werte hinterlassen keine doppelten Leerzeichen; bleibt nichts übrig, gilt die Vorgabe
- */
-function satzUnterSumme(vorlage: string, doc: InvoiceDocument | QuoteDocument, werte: Werte): string | undefined {
-  if (!vorlage || (doc.language ?? "de") !== "de") return undefined;
-  // Das geschützte Leerzeichen vor „€“ (t.money) bleibt
+function eigenerBelegtext(saetze: Saetze, slug: BelegtextSlug, sprache: BelegtextSprache, werte: Record<string, string>): string | undefined {
+  const vorlage = saetze.belegtexte?.[slug]?.[sprache];
+  if (!vorlage) return undefined;
   return (
     fillTemplate(vorlage, werte)
       .replace(/[^\S\u00a0]+/g, " ")
@@ -93,15 +110,69 @@ function satzUnterSumme(vorlage: string, doc: InvoiceDocument | QuoteDocument, w
 /** Rechnung mit aufgelösten Platzhaltern in Einleitung, Hinweis und dem eigenen Zahlungssatz */
 export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): InvoiceDocument {
   const werte = rechnungsWerte(doc);
+  const sprache = doc.language ?? "de";
+  const t = texts(sprache, doc.currency);
   // Ein eigener Zahlungssatz könnte das Firmenkonto als Ziel nennen; bei Abtretung gilt der Satz des Belegs.
-  const paymentText = doc.factoring ? undefined : satzUnterSumme(saetze.zahlungssatz, doc, werte);
-  return { ...mitPlatzhaltern(doc, werte), ...(paymentText ? { paymentText } : {}) };
+  const paid = paidInvoicePayment(doc);
+  const { slug, zusaetzlich } = ((): { slug: BelegtextSlug | undefined; zusaetzlich: Record<string, string> } => {
+    if (doc.kind === "storno") return { slug: "rechnung.storno" as const, zusaetzlich: {} };
+    if (doc.kind === "korrektur" && doc.totals.gross < 0) return { slug: "rechnung.korrektur" as const, zusaetzlich: {} };
+    if (doc.totals.gross <= 0) return { slug: "rechnung.zahlung.keine" as const, zusaetzlich: {} };
+    if (paid)
+      return {
+        slug: "rechnung.zahlung.bereits_bezahlt" as const,
+        zusaetzlich: {
+          bezahlt_am: parseBelegtextPlatzhalter("bezahlt_am", paid.paidOn, sprache, doc.currency),
+          bezahlt_ueber: parseBelegtextPlatzhalter("bezahlt_ueber", paid.paidVia, sprache, doc.currency),
+        },
+      };
+    if (collectedByDirectDebit(doc))
+      return {
+        slug: "rechnung.zahlung.lastschrift" as const,
+        zusaetzlich: {
+          betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, sprache, doc.currency),
+          einzugsdatum: parseBelegtextPlatzhalter("einzugsdatum", doc.directDebit.collectionDate, sprache, doc.currency),
+          iban: parseBelegtextPlatzhalter("iban", doc.directDebit.debtorIban, sprache, doc.currency),
+          mandatsreferenz: parseBelegtextPlatzhalter("mandatsreferenz", doc.directDebit.mandateReference, sprache, doc.currency),
+          glaeubiger_id: parseBelegtextPlatzhalter("glaeubiger_id", doc.directDebit.creditorId, sprache, doc.currency),
+        },
+      };
+    return { slug: undefined, zusaetzlich: {} };
+  })();
+  const { paymentText, statusPaymentText, skontoTexts } = (() => {
+    if (slug) return { statusPaymentText: eigenerBelegtext(saetze, slug, sprache, { ...werte, ...zusaetzlich }) };
+    if (doc.factoring) return {};
+    const paymentText = eigenerBelegtext(saetze, "rechnung.zahlung.ueberweisung", sprache, werte);
+    const skonto = invoiceSkonto(doc);
+    const eigeneSkontoSaetze = skonto.map((stufe) =>
+      eigenerBelegtext(saetze, "rechnung.zahlung.skonto", sprache, {
+        ...werte,
+        skonto_prozent: parseBelegtextPlatzhalter("skonto_prozent", stufe.percent, sprache, doc.currency),
+        skonto_faellig: parseBelegtextPlatzhalter("skonto_faellig", stufe.until, sprache, doc.currency),
+        skonto_betrag: parseBelegtextPlatzhalter("skonto_betrag", stufe.amount, sprache, doc.currency),
+        zu_zahlen: parseBelegtextPlatzhalter("zu_zahlen", stufe.payable, sprache, doc.currency),
+      }),
+    );
+    const skontoTexts = eigeneSkontoSaetze.some(Boolean)
+      ? eigeneSkontoSaetze.map((satz, index) => {
+          const stufe = skonto[index]!;
+          return satz ?? t.skonto(t.percent(stufe.percent), t.date(stufe.until), t.money(stufe.amount), t.money(stufe.payable));
+        })
+      : undefined;
+    return { paymentText, skontoTexts };
+  })();
+  return {
+    ...mitPlatzhaltern(doc, werte),
+    ...(paymentText ? { paymentText } : {}),
+    ...(statusPaymentText ? { statusPaymentText } : {}),
+    ...(skontoTexts ? { skontoTexts } : {}),
+  };
 }
 
 /** Angebot mit aufgelösten Platzhaltern in Einleitung, Hinweis und dem eigenen Schlusssatz */
 export function angebotMitPlatzhaltern(doc: QuoteDocument, saetze: Saetze): QuoteDocument {
   const werte = angebotsWerte(doc);
-  const closingText = satzUnterSumme(saetze.schlusssatzAngebot, doc, werte);
+  const closingText = eigenerBelegtext(saetze, "angebot.schlusssatz", doc.language ?? "de", werte);
   return { ...mitPlatzhaltern(doc, werte), ...(closingText ? { closingText } : {}) };
 }
 

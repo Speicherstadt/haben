@@ -14,6 +14,7 @@ import {
   roundHalfAwayFromZero,
   taxOf,
   type BasisPoints,
+  type Cents,
   type ExpenseCategory,
   type NettoSteuer,
   type Prozent,
@@ -229,6 +230,8 @@ export function entnahmenJeSatz(
   basis: Basis,
   zaehlt: (p: PositionState) => boolean,
   entnahmen = entnahmenVon(positionen, basis, zaehlt),
+  /** Steuer je Entnahme, wie sie gespeichert wird (steuerDerEntnahmen) */
+  verteilt: ReadonlyMap<number, Cents> = new Map(),
 ): Map<BasisPoints, NettoSteuer> | null {
   const summe = new Map<BasisPoints, NettoSteuer>();
   for (const anteil of positionen) {
@@ -237,7 +240,7 @@ export function entnahmenJeSatz(
       if (anteil.category !== PRIVATENTNAHME || !zaehlt(anteil)) continue;
       const eigen = nettoSteuer(anteil, basis);
       if (!eigen) return null;
-      const teil = { net: eigen.net, tax: anteil.tax ?? eigen.tax };
+      const teil = { net: eigen.net, tax: verteilt.get(anteil.key) ?? anteil.tax ?? eigen.tax };
       const bisher = summe.get(anteil.taxRate) ?? { net: 0, tax: 0 };
       summe.set(anteil.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + teil.tax });
       continue;
@@ -248,7 +251,7 @@ export function entnahmenJeSatz(
     const teil = entnahmen.get(anteil.key);
     if (!teil) return null;
     const bisher = summe.get(position.taxRate) ?? { net: 0, tax: 0 };
-    summe.set(position.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + teil.tax });
+    summe.set(position.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + (verteilt.get(anteil.key) ?? teil.tax) });
   }
   return summe;
 }

@@ -2,11 +2,13 @@ import { SEV_HEAD_RATES, SEV_TEMPORARY_HEAD_RATES } from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
 import type { LegacyTaxRow } from "../../db/schema.ts";
 import { accountingTypeExpense } from "./altbestand-kontoart.ts";
+import { lexware13b, lexware13bTax, lexware13bTaxes } from "./lexware-13b.ts";
 
 /*
  * Richtung und Belegart von sevDesk-Belegen, zur Laufzeit aus der gespeicherten API-Antwort. Frühere Abrufe haben C als
  * Einnahme gespeichert; das Archiv ist nur anhängbar. Die OpenAPI nennt nur „credit (C) or debit (D)“; belegt ist die
- * Bedeutung mit echten Antworten (#472): C trägt Aufwandskonten, D Erlöse und Erstattungen.
+ * Bedeutung mit echten Antworten (#472): C trägt Aufwandskonten, D Erlöse und Erstattungen. Beträge und Steuern gelten für
+ * alle Quellen; bei Lexware Office kommt § 13b dazu (lexware-13b.ts).
  */
 
 function sevdeskVoucher(alias: string) {
@@ -28,10 +30,12 @@ export function expenseCreditNote(alias: string): string {
   return `((${alias}.source = 'sevdesk' and ${alias}.lexoffice_id like 'creditnote/%' and upper(coalesce(${alias}.raw->>'bookingCategory', '')) in (${categories})) or ${accountingTypeExpense(alias)})`;
 }
 
-/** Netto, Steuer oder Brutto mit dem Vorzeichen, das zur effektiven Richtung gehört. */
+/** Netto, Steuer oder Brutto mit dem Vorzeichen, das zur effektiven Richtung gehört; § 13b aus Lexware Office ohne Steuer (lexware-13b.ts) */
 export function effectiveAmount(alias: string, column: "net" | "tax" | "gross"): SQL<number> {
+  const tax = lexware13bTax(alias);
+  const lexware = column === "gross" ? "" : `when ${lexware13b(alias)} then ${column === "tax" ? tax : `${alias}.gross - ${tax}`}`;
   // bigint kommt als Text aus dem Treiber; die App rechnet mit Zahlen (bis 2^53, #2587)
-  return sql.raw(`case when ${expenseCreditNote(alias)} then -${alias}.${column} else ${alias}.${column} end`).mapWith(Number) as SQL<number>;
+  return sql.raw(`case when ${expenseCreditNote(alias)} then -${alias}.${column} ${lexware} else ${alias}.${column} end`).mapWith(Number) as SQL<number>;
 }
 
 export function effectiveDirection(alias: string): SQL<"einnahme" | "ausgabe"> {
@@ -72,5 +76,7 @@ export function effectiveTaxes(alias: string): SQL<LegacyTaxRow[]> {
     and jsonb_array_length(${alias}.taxes) = 1 and (${alias}.taxes->0->>'rate')::int = 0`;
   const taxes = `case when ${withoutPositions} then coalesce(${fromHead}, ${alias}.taxes) else ${alias}.taxes end`;
   const mirrored = `(select coalesce(jsonb_agg(jsonb_build_object('rate', (row->>'rate')::int, 'net', -(row->>'net')::bigint, 'tax', -(row->>'tax')::bigint)), '[]'::jsonb) from jsonb_array_elements(${taxes}) as row)`;
-  return sql.raw(`case when ${expenseCreditNote(alias)} then ${mirrored} else ${taxes} end`) as SQL<LegacyTaxRow[]>;
+  return sql.raw(`case when ${expenseCreditNote(alias)} then ${mirrored} when ${lexware13b(alias)} then ${lexware13bTaxes(alias)} else ${taxes} end`) as SQL<
+    LegacyTaxRow[]
+  >;
 }

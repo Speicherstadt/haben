@@ -169,7 +169,7 @@ Statt des Knopfs steht der Grund da. Eine Gutschrift an einen Kunden wird Korrek
 | Stand am Stichtag unklar | Im alten Programm prüfen, wann und was gezahlt wurde, und von Hand erfassen |
 | Stand am Stichtag unklar (Original storniert) | Nichts: Ein storniertes Original ist weder Forderung noch Verbindlichkeit |
 | Fremdwährung, Steuersatz außer 19, 7 und 0 %, Betrag nicht positiv | Von Hand in Haben erfassen |
-| Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, eine Sondervorauszahlung als „Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)“ |
+| Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ zuordnen, eine Sondervorauszahlung als „Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)“, Umsatzsteuer aus Jahreserklärung oder Bescheid als „[Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen)“ |
 | Gutschrift zu Rechnung …, die noch offen ist | Erst die Rechnung übernehmen; **Alle … übernehmen** macht das in dieser Reihenfolge |
 | Einnahmebeleg | Keine Rechnung: den Zahlungseingang direkt buchen. Ist die Umsatzsteuer schon angemeldet (Soll-Versteuerung), darf sie in Haben nicht noch einmal anfallen |
 | Privatentnahme bzw. -einlage, Stammkapital oder Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe: die Zahlung im Bankabgleich der genannten Art zuordnen, Stammkapital direkt buchen |
@@ -224,7 +224,7 @@ Für jedes Geschäftsjahr, aus dem Belege, Buchungen oder Dateien vorliegen, zei
 
 Daneben stehen Einnahmen netto, Umsatzsteuer, Ausgaben netto und Vorsteuer nach Belegdatum und die letzte Rechnungsnummer des Jahres. Vergleiche die Summen mit den Auswertungen im alten Programm.
 
-Was weder Einnahme noch Ausgabe ist (Privates, Geldtransit, Darlehen, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen), fehlt in diesen Summen und steht in einer eigenen Tabelle **Weder Einnahme noch Ausgabe**. Weicht eine Summe ab, steckt der Unterschied oft hier.
+Was weder Einnahme noch Ausgabe ist (Privates, Geldtransit, Darlehen, aus sevDesk und Papierkram die Umsatzsteuer an das Finanzamt, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen), fehlt in diesen Summen und steht in einer eigenen Tabelle **Weder Einnahme noch Ausgabe**. Weicht eine Summe ab, steckt der Unterschied oft hier.
 
 Gibt es für ein Jahr keine Belege, rechnet Haben die Summen näherungsweise aus dem DATEV-Stapel: Erlöse und Aufwand nach Kontenklassen (SKR03 8 sowie 3 und 4, SKR04 4 sowie 5 und 6), die Steuer wie im [Abschluss aus dem Stapel](#abschluss-aus-dem-datev-stapel-gmbh-und-ug) oder aus den Steuerkonten. Bei § 13b und beim innergemeinschaftlichen Erwerb zählt nur der Nettobetrag; Umbuchungen zwischen Steuerkonten zählen nicht.
 
@@ -237,9 +237,11 @@ Hat ein Jahr Belege, klappt in seiner Karte **Umsatzsteuer je Monat** die Kennza
 | Kz 81, Kz 86 | Bemessungsgrundlage der Umsätze zu 19 bzw. 7 % |
 | Kz 66 | Vorsteuer aus Ausgabebelegen nach Belegdatum |
 | Kz 21, 41, 43, 45, 60 … | Sonderfälle nach der Steuerart der Rechnung; erscheinen nur, wenn im Jahr etwas drinsteht |
+| Kz 46, 47, 84, 85, 67 … | Bezüge, für die du die Steuer selbst schuldest, nach Belegdatum; erscheinen nur, wenn im Jahr etwas drinsteht |
 | Steuerfrei | Kz 48 nach § 4 Nr. 8–29 UStG, als Kleinunternehmer ab 2025 ebenfalls Kz 48 ([Umsätze ohne Steuer](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48)) |
 | OSS | Fernverkäufe und elektronische Dienstleistungen über das OSS-Verfahren; gehören nicht in die Voranmeldung |
 | Andere Sätze | 0 %, Altsätze und unbekannte Steuerarten, nur zur Information |
+| Andere Bezüge | Ausgaben mit eigener Steuerart (sevDesk) oder § 13b-Kategorie (Lexware Office), deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat; netto, nur zur Information |
 
 Bei Soll-Versteuerung zählen Einnahmen nach Belegdatum. Bei Ist-Versteuerung zählen sie im Monat der einzelnen Zahlungen; eine Teilzahlung lässt den Rest offen, Skonto, Mahnkosten und Forderungsausfälle zählen nicht, eine Zahlung an einer stornierten Rechnung ebenfalls nicht. Kz 21, 41, 45 und 60 zählen auch bei Ist-Versteuerung im Monat der Rechnung. Gutschriften mindern die Umsätze.
 

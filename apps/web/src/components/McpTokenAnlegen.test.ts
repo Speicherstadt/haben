@@ -61,8 +61,10 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
   });
 
   test("Kurzstatus im Abschnitt „Weitere Rechte“ nennt Inhalte bzw. aktive Rechte", () => {
-    expect(erweiterteKurzstatus(new Set())).toBe("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks");
-    expect(erweiterteKurzstatus(new Set(["haben:lesen", "kontakte:lesen"]))).toBe("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks");
+    expect(erweiterteKurzstatus(new Set())).toBe("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch");
+    expect(erweiterteKurzstatus(new Set(["haben:lesen", "kontakte:lesen"]))).toBe(
+      "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch",
+    );
     expect(erweiterteKurzstatus(new Set(["rechnungen:festschreiben"]))).toBe("1 aktiv: Festschreiben");
     expect(erweiterteKurzstatus(new Set(["rechnungen:festschreiben", "webhooks:verwalten"]))).toBe("2 aktiv: Festschreiben, Webhooks");
   });
@@ -92,7 +94,7 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(html).toContain("KI-Assistent (MCP)");
     expect(html).toContain("REST-API");
     expect(html).toContain("Weitere Rechte");
-    expect(html).toContain("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks");
+    expect(html).toContain("Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch");
     expect(html).toContain("1 Recht gewählt");
     expect(html).toContain("Token anlegen");
   });

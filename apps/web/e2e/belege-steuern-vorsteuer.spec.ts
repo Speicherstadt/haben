@@ -7,12 +7,14 @@ import { day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, durchlaufSeite, weitereAngabenOeffnen, ohneAxeVerstoesse, belegLoeschen } from "./einrichtung.ts";
 import { optionList, pickOption } from "./pick-option.ts";
+import { pickTaxRate } from "./pick-tax-rate.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { vorsteuerPruefen } from "./belege-vorsteuer.ts";
 import { gehe, serverAufrufe, warteAufHydrierung } from "./warten.ts";
 import {
   aufBrutto,
+  aufNetto,
   blattFertig,
   bruttoFeld,
   kategorieFeld,
@@ -20,6 +22,7 @@ import {
   positionBlatt,
   positionHinzufuegen,
   positionOeffnen,
+  satzFeld,
   umsatzsteuerWaehlen,
 } from "./beleg-positionen.ts";
 
@@ -371,6 +374,13 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("privatentnahme"));
   await expect(page.getByRole("button", { name: "Position 2 entfernen" })).toBeVisible();
   await expect(page.getByText("Privat: keine Betriebsausgabe, keine Vorsteuer.")).toBeVisible();
+  // Beide auf 7 %: 4,90 € Steuer, davon privat 1,05 € (30 % von 50,00 €) und 1,40 € (20,00 €). Die zu 19 % gespeicherten
+  // 3,80 € der Privatentnahme gelten nicht weiter
+  await aufNetto(page);
+  await pickTaxRate(satzFeld(page, 1), "7");
+  await pickTaxRate(satzFeld(page, 2), "7");
+  await weitereAngabenOeffnen(page);
+  await expect(page.getByRole("status", { name: "Vorsteuervorschau" })).toContainText(/Abziehbare Vorsteuer 2,45\s€/);
   // „davon privat“ ist keine eigene Position: zwei Positionen, zwei Griffe, die Unterzeile ohne; verschoben wandert sie mit
   const griffe = page.getByRole("button", { name: /^Position \d verschieben$/ });
   await expect(griffe).toHaveCount(2);

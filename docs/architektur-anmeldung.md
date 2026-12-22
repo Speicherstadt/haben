@@ -98,7 +98,7 @@ Geschützt wird an vier Stellen:
 
     `lesend` lässt Handler und Body für die Steuerberatung in `runReadOnly` laufen wie die Middleware; ein Schreibversuch im Handler ergibt 403, einer im gestreamten Body (Jahresarchiv) bricht den Download ab. Damit der Rahmen auch beim Streamen gilt, erzeugt eine Hülle jeden Teil des Bodys darin; der Body der Steuerberatung kommt deshalb immer gestreamt, ohne Content-Length.
 
-    Der Inhaber läuft ohne Rahmen: Der DATEV-Export schreibt neue Personenkonten nur für ihn fest und lehnt für die Steuerberatung ab, bevor er schreibt. Fehlen die Firmendaten, legt `loadCompany` sie beim Lesen an; für die Steuerberatung lehnt der Rahmen das ab (403), bei Server Functions wie bei Routen. Ausnahmen mit eigenem Token statt Sitzung sind das Kalender-Abo, `/api/mcp` und die REST-API unter `/api/v1`; deren Tokens legt nur der Inhaber an.
+    Der Inhaber läuft ohne Rahmen: Der DATEV-Export schreibt neue Personenkonten nur für ihn fest und lehnt für die Steuerberatung ab, bevor er schreibt. Fehlen die Firmendaten, legt `loadCompany` sie beim Lesen an; für die Steuerberatung lehnt der Rahmen das ab (403), bei Server Functions wie bei Routen. Ausnahmen mit eigenem Token statt Sitzung sind das Kalender-Abo, `/api/mcp`, die REST-API unter `/api/v1` und das Adressbuch unter `/api/carddav`; deren Tokens legt nur der Inhaber an.
 
 `rollen.test.ts` liest alle Server Functions und API-Routen aus dem Quelltext und bricht ab, wenn
 
@@ -115,6 +115,7 @@ Dazu kommt ein Schutz vor Anfragen fremder Seiten (CSRF):
 - Das Sitzungscookie ist `SameSite=Lax`, und `createCsrfMiddleware` in `start.ts` lehnt jede schreibende Anfrage (alles außer GET, HEAD, OPTIONS) ab, deren `Sec-Fetch-Site` nicht `same-origin` ist oder deren `Origin` bzw. `Referer` nicht zu `BETTER_AUTH_URL` passt (`server/csrf.ts`). Das hält auch Seiten auf Nachbar-Subdomains derselben Domain ab.
 - `/api/mcp` und das Teilen-Ziel `/api/belege/teilen` prüfen selbst.
 - `/api/v1/…` ist ausgenommen, weil die REST-API das Sitzungscookie gar nicht liest, nur das Token im Header; eine fremde Seite erbt dort also keine Rechte.
+- `/api/carddav/…` bleibt in der Prüfung: Adressbuch-Apps schicken keinen der drei Header und kommen durch, eine fremde Seite im Browser nicht.
 
 ### MCP-Endpunkt
 
@@ -143,6 +144,16 @@ Die externe Referenz eines Entwurfs (`invoices.external_source`, `external_id`) 
 Belege aus der API (`POST /api/v1/belege`, multipart/form-data mit eigener Grenze je Endpunkt statt der 1 MB für JSON) gehen durch `uploadDocument` wie ein Upload in Haben: dieselbe Prüfung der Datei (`documentFileProblem`), Ablage unter dem SHA-256, E-Rechnung lesen oder KI-Auslesung im Hintergrund, Status `neu`.
 
 Die Referenz (`documents.external_source`, `external_id`) wird nur beim Anlegen gesetzt. `uploadDocument` sucht zuerst nach ihr, dann nach dem Hash; fängt der eindeutige Index `documents_external_ref` eine gleichzeitige Anfrage ab, gilt der Beleg der anderen. Ob ein vorhandener Beleg zur Anfrage passt (gleiche oder keine Referenz: `200`, sonst `409`), entscheidet der Handler. Wie bei Rechnungen sind die Spalten gewöhnliche Spalten der versiegelten Tabelle: Ein ab jetzt gebuchter Beleg schließt sie in sein Siegel ein, der Trigger `documents_locked` sperrt sie mit dem Beleg; Siegel älterer Belege bleiben gültig.
+
+### Adressbuch per CardDAV
+
+Adressbuch-Apps kennen nur Benutzer und Passwort. Unter `/api/carddav` (`routes/api/carddav/$.ts`, `server/modules/carddav/`) prüft `authenticateBasicToken` darum HTTP Basic: Das Passwort ist ein API-Token (`hb_`, kein OAuth-Access-Token), der Benutzername zählt nicht; danach gilt dieselbe Prüfung wie bei `authenticateMcp`, dazu das Recht `adressbuch:lesen`, ein eigenes Rate-Limit (300 Anfragen je Minute, weil der erste Abgleich viele kleine Abrufe macht) und `mcp_calls` für fehlgeschlagene Aufrufe (erfolgreiche Abgleiche aktualisieren nur `last_used_at`, damit sie die 20 Einträge von MCP und REST nicht verdrängen). Ein API-Token per Basic nimmt nur dieser Endpunkt an; `/api/oauth/token` liest Basic nur für Client-ID und Secret.
+
+- `/.well-known/carddav` leitet mit 301 auf `/api/carddav/` (RFC 6764).
+- Antworten nach RFC 4918 (PROPFIND, Multistatus), RFC 6578 (`sync-collection`) und einer Teilmenge von RFC 6352 mit Karten in vCard 3.0 (RFC 2426): Die Reports `addressbook-multiget` und `sync-collection` genügen den Adressbüchern zum Abgleich, `addressbook-query` und ACL fehlen. Das Adressbuch entsteht aus den Kontakten und gilt zehn Sekunden, damit die vielen kleinen Abrufe eines Abgleichs es nicht jedes Mal neu bauen; ETag ist ein Hash der Karte, CTag und Sync-Token ein Hash über alle Karten, ohne eigene Tabelle.
+- Ohne Verlauf beantwortet `sync-collection` ein älteres Token mit allen Karten und jedem Kontakt und Ansprechpartner ohne Karte als 404. Das stimmt, weil Haben Kontakte und Ansprechpartner nie löscht; dass auch unveränderte Karten kommen, geht über RFC 6578 hinaus, die App bestätigt sie nur.
+- Grenzen: Der Handler liest höchstens 1 MB (`readBodyLimited`), Pfade und hrefs über 512 Zeichen gibt es nicht, je Anfrage gelten höchstens 100 Eigenschaften mit zusammen 5.000 Zeichen. Der XML-Leser (`dav-xml.ts`) nutzt `fast-xml-parser` mit abgeschalteter Entitäten-Auflösung, lehnt DTDs ab und begrenzt Zahl und Verschachtelungstiefe der Tags.
+- Schreibende Methoden (PUT, DELETE, PROPPATCH, MKCOL …) bekommen 403.
 
 ## SSO-Modus
 
