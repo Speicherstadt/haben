@@ -220,8 +220,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       .abschnitte.find((a) => a.titel.startsWith("2."))!
       .absaetze.join("\n");
     expect(text).toMatch(/Auf den Konten .*„PayPal“.* ordnet Haben eindeutige Zahlungseingänge ohne Klick/);
-    expect(text).toMatch(/nur Zahlungen von Kunden.*Bruttobetrag.*Gebühr bleibt.*offen.*ganzen Bestellnummer.*keiner anderen/);
-    expect(text).toMatch(/Erstattungen, Rückbuchungen, Auszahlungen und aus einer Fremdwährung umgerechnete Beträge bucht dieses Verfahren nicht/);
+    expect(text).toMatch(/nur Zahlungen von Kunden.*vollen Betrag.*Gebühr bleibt.*offen.*ganzen Bestellnummer.*externe Referenz.*keiner anderen/);
+    expect(text).toMatch(/Erstattungen, Rückbuchungen, Auszahlungen, von Hand eingetragene Umsätze und .*GBP, PLN oder SEK.*bucht dieses Verfahren nicht/);
   });
 
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {

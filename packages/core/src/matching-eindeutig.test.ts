@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { skontoZahlfristen } from "./skonto.ts";
-import { eindeutigeRechnungszahlung, mehrfacheBestellnummern, suggestMatches, type MatchTransaction, type OpenItem } from "./matching.ts";
+import { eindeutigeRechnungszahlung, mehrfacheNummern, suggestMatches, type MatchTransaction, type OpenItem } from "./matching.ts";
 
 const rechnung = (over: Partial<OpenItem> = {}): OpenItem => ({
   type: "invoice",
@@ -129,7 +129,7 @@ describe("eindeutigeRechnungszahlung", () => {
 describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnummer reicht (#3714)", () => {
   /** Beim Zahlungsdienstleister nennt der Umsatz die Bestellung, nicht die Rechnung */
   const beimDienstleister = (tx: MatchTransaction, items: OpenItem[]) =>
-    eindeutigeRechnungszahlung({ ...tx, currency: "EUR" }, suggestMatches(tx, items, items.length), { bestellnummer: true });
+    eindeutigeRechnungszahlung({ ...tx, currency: "EUR" }, suggestMatches(tx, items, items.length), { bestellnummerReicht: true });
   const zahlung = umsatz({ counterpartyName: "", purpose: "Zahlung · Bestellung 4000123456" });
   const bestellt = rechnung({ orderReferences: ["4000123456"] });
 
@@ -154,6 +154,32 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
     expect(beimDienstleister(umsatz({ purpose: "Bestellung 4711" }), [rechnung({ orderReferences: ["4711"] })])).toBeNull();
   });
 
+  it("Text ohne Ziffer im Feld Bestellnummer ist keine Nummer: kein Treffer", () => {
+    expect(beimDienstleister(umsatz({ purpose: "Zahlung · telefonisch bestellt" }), [rechnung({ orderReferences: ["telefonisch"] })])).toBeNull();
+  });
+
+  it("mit Trennzeichen angehängte Ziffern gehören zur Nummer: der Abruf 4000123456-20 ist nicht die Bestellung 4000123456", () => {
+    expect(beimDienstleister(umsatz({ purpose: "Bestellung 4000123456-20" }), [bestellt])).toBeNull();
+    expect(beimDienstleister(umsatz({ purpose: "Bestellung 2026-4000123456" }), [bestellt])).toBeNull();
+    expect(beimDienstleister(umsatz({ purpose: "Bestellung WC-4000123456 · Shop" }), [bestellt])?.item.id).toBe("r31");
+  });
+
+  it.each(["Bestellung #1001", "Payment for Order 1001", "Auftrag Nr. 1001", "Zahlung · #1001"])(
+    "„%s“ meint die Bestellung 1001, nicht die Rechnung mit der Nummer 1001",
+    (purpose) => {
+      expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "1001" })])).toBeNull();
+    },
+  );
+
+  it.each(["Rechnung 1001", "Rechnung #1001", "Zahlung · 1001 · Danke", "Bestellung #1000 · Rechnung 1001"])("„%s“ nennt die Rechnung 1001", (purpose) => {
+    expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "1001" })])?.item.id).toBe("r31");
+  });
+
+  it("eine geteilte und eine eigene Bestellnummer im Umsatz: die eigene reicht", () => {
+    const abruf = rechnung({ orderReferences: ["4000123456", "AU-2026-0042"], sharedOrderReferences: ["4000123456"] });
+    expect(beimDienstleister(umsatz({ purpose: "AU-2026-0042 · Rahmenbestellung 4000123456" }), [abruf])?.item.id).toBe("r31");
+  });
+
   it("abweichender Betrag: kein Treffer", () => {
     expect(beimDienstleister({ ...zahlung, amount: 59_400 }, [bestellt])).toBeNull();
   });
@@ -169,12 +195,12 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
   });
 });
 
-describe("mehrfacheBestellnummern", () => {
+describe("mehrfacheNummern", () => {
   it("nennt Nummern, die an mehr als einer Rechnung stehen, in jeder Schreibweise", () => {
-    expect(mehrfacheBestellnummern([["PO-4711-A", "88001"], ["po 4711 a"], ["88002"]])).toEqual(new Set(["PO-4711-A", "po 4711 a"]));
+    expect(mehrfacheNummern([["PO-4711-A", "88001"], ["po 4711 a"], ["88002"]])).toEqual(new Set(["PO-4711-A", "po 4711 a"]));
   });
 
   it("dieselbe Nummer in zwei Feldern einer Rechnung zählt einmal", () => {
-    expect(mehrfacheBestellnummern([["PO-4711", "PO 4711"], ["88002"]])).toEqual(new Set());
+    expect(mehrfacheNummern([["PO-4711", "PO 4711"], ["88002"]])).toEqual(new Set());
   });
 });

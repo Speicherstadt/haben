@@ -17,7 +17,8 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
             Haben bucht die Zahlung eines Kunden in Euro ohne Klick brutto auf ihre Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, die Zahlung
             die vollständige Rechnungsnummer, den Verwendungszweck oder die Bestellnummer der Rechnung nennt, keine andere Rechnung in Frage kommt und ihr
             Zeitraum noch nicht gemeldet ist. Eine Bestellnummer zählt nur, wenn sie an keiner anderen Rechnung steht. Die Gebühr bleibt offen. Erstattungen,
-            Rückbuchungen und Auszahlungen bucht Haben so nicht, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des Kontos.
+            Rückbuchungen und Auszahlungen bucht Haben so nicht, ebenso von Hand eingetragene Umsätze, Umsätze aus einer externen Quelle der REST-API und alles
+            nach dem Stilllegen des Kontos.
           </>
         ) : (
           <>

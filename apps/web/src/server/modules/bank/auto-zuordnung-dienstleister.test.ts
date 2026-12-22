@@ -2,7 +2,9 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { amazonReport } from "./test-amazon-report.ts";
+import { paypalCsv, type PayPalZeile } from "./test-auszuege.ts";
 import { testfirma, testkunde, testrechnung } from "../auswertungen/test-automatik.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /*
  * Eindeutige Zahlungseingänge ohne Klick am Konto eines Zahlungsdienstleisters (#3714): dieselbe Einstellung wie am
@@ -10,39 +12,6 @@ import { testfirma, testkunde, testrechnung } from "../auswertungen/test-automat
  */
 
 const BESTELLUNG = "4000123456";
-
-/** Konten je Kontenrahmen: Verrechnungskonto des ersten Dienstleisters, Umsatzsteuer 19 % */
-const VERRECHNUNG = { SKR03: "1361", SKR04: "1461" } as const;
-
-/** Zeile des englischen Aktivitätenexports von PayPal */
-interface Zeile {
-  tag?: string;
-  name?: string;
-  art?: string;
-  brutto?: string;
-  gebuehr?: string;
-  kennung?: string;
-  betreff?: string;
-}
-
-const paypalCsv = (zeilen: Zeile[]) => {
-  const rows = zeilen.map(
-    ({
-      tag = "2026-10-06",
-      name = "Erika Beispiel",
-      art = "Express Checkout payment",
-      brutto = "595.00",
-      gebuehr = "0.00",
-      kennung = "9XY12345AB678901C",
-      betreff = "",
-    }) =>
-      [tag, "10:00:00", "CEST", name, art, "Completed", "EUR", brutto, gebuehr, (Number(brutto) + Number(gebuehr)).toFixed(2), kennung, betreff]
-        .map((feld) => `"${feld}"`)
-        .join(","),
-  );
-  const kopf = '"Date","Time","TimeZone","Name","Type","Status","Currency","Gross","Fee","Net","Transaction ID","Subject"';
-  return { bytes: new TextEncoder().encode([kopf, ...rows].join("\n")), filename: "paypal.csv" };
-};
 
 describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge am Zahlungsdienstleister automatisch zuordnen (Postgres)", () => {
   let bank: typeof import("./index.ts");
@@ -74,7 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge am Zahlungsdiens
     return id;
   }
 
-  const importieren = (kontoId: string, zeilen: Zeile[]) => bank.importStatement(actor, paypalCsv(zeilen), kontoId);
+  const importieren = (kontoId: string, zeilen: PayPalZeile[]) => bank.importStatement(actor, paypalCsv(zeilen), kontoId);
   const gebucht = () => sql<{ amount: number; invoice_id: string | null }[]>`select amount, invoice_id from allocations order by created_at`;
   const salden = async () =>
     Object.fromEntries(
@@ -91,30 +60,22 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge am Zahlungsdiens
     return rows.filter((zeile) => zeile.amount > 0).map((zeile) => zeile.bestaetigung?.text ?? null);
   }
 
-  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
-    for (const versteuerung of ["ist", "soll"] as const) {
-      it(`${kontenrahmen}, ${versteuerung}: bucht die Kundenzahlung nach dem Import brutto wie das Bestätigen von Hand, die Gebühr bleibt offen`, async () => {
-        const zeile = { gebuehr: "-15.00", betreff: `Bestellung ${BESTELLUNG}` };
-        // Vergleich: dieselbe Zahlung von Hand bestätigt
-        await testrechnung(await firma(kontenrahmen, versteuerung), { bestellnummer: BESTELLUNG });
-        await importieren(await konto(false), [zeile]);
-        expect(await gebucht()).toEqual([]);
-        const [offen] = await sql<{ id: string }[]>`select id from bank_transactions where amount > 0`;
-        const { bestaetigeVorschlaege } = await import("./bestaetigen.ts");
-        await bestaetigeVorschlaege(actor, [offen!.id]);
-        const erwartet = await salden();
-        expect(erwartet[VERRECHNUNG[kontenrahmen]]).toBe(595_00);
-
-        const r = await testrechnung(await firma(kontenrahmen, versteuerung), { bestellnummer: BESTELLUNG });
-        const kontoId = await konto();
-        await importieren(kontoId, [zeile]);
-        expect(await gebucht()).toEqual([{ amount: 595_00, invoice_id: r.id }]);
-        expect(await salden()).toEqual(erwartet);
-        const offene = await bank.listTransactions(kontoId, "offen", "");
-        expect(offene.map((u) => [u.type, u.open])).toEqual([["Gebühr", -15_00]]);
-      });
-    }
-  }
+  // 595,00 € brutto sind 500,00 € Erlös und 95,00 € Umsatzsteuer. Bei Ist parkt die Steuer seit der Rechnung und wird mit
+  // der Zahlung fällig (§ 13 Abs. 1 Nr. 1 b UStG), bei Soll ist sie es schon mit der Leistung (Buchstabe a)
+  it.each([
+    { kontenrahmen: "SKR03", versteuerung: "ist", erwartet: { "1361": 595_00, "1776": -95_00, "8400": -500_00 }, geparkt: "1766", faelligMitZahlung: 95_00 },
+    { kontenrahmen: "SKR04", versteuerung: "soll", erwartet: { "1461": 595_00, "3806": -95_00, "4400": -500_00 }, geparkt: "3816", faelligMitZahlung: 0 },
+  ] as const)("$kontenrahmen, $versteuerung: bucht die Kundenzahlung nach dem Import brutto, die Gebühr bleibt offen", async (fall) => {
+    const r = await testrechnung(await firma(fall.kontenrahmen, fall.versteuerung), { bestellnummer: BESTELLUNG });
+    const kontoId = await konto();
+    await importieren(kontoId, [{ gebuehr: "-15.00", betreff: `Bestellung ${BESTELLUNG}` }]);
+    expect(await gebucht()).toEqual([{ amount: 595_00, invoice_id: r.id }]);
+    expect(await salden()).toEqual(fall.erwartet);
+    const [umbuchung] = await sql`select coalesce(sum(debit), 0)::int as summe from journal_lines where account = ${fall.geparkt}`;
+    expect(umbuchung).toEqual({ summe: fall.faelligMitZahlung });
+    const offene = await bank.listTransactions(kontoId, "offen", "");
+    expect(offene.map((u) => [u.type, u.open])).toEqual([["Gebühr", -15_00]]);
+  });
 
   it("ohne die Einstellung bleibt die Zahlung ein Vorschlag, auch im Lauf", async () => {
     const r = await testrechnung(await firma(), { bestellnummer: BESTELLUNG });
@@ -130,7 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge am Zahlungsdiens
     expect(await gebucht()).toEqual([{ amount: 595_00, invoice_id: r.id }]);
   });
 
-  it.each<[string, Zeile[]]>([
+  it.each<[string, PayPalZeile[]]>([
     ["abweichender Betrag", [{ brutto: "594.00", betreff: `Bestellung ${BESTELLUNG}` }]],
     ["nur Name und E-Mail", [{ name: "Nordwerk Software GmbH", betreff: "buchhaltung@nordwerk.example" }]],
     ["Bestellnummer nur als Teil einer längeren", [{ betreff: `Bestellung ${BESTELLUNG}7` }]],
@@ -166,6 +127,27 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge am Zahlungsdiens
     const februar = await testrechnung(kunde, { bestellnummer: BESTELLUNG });
     expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
     expect(await vorschlaege(kontoId)).toEqual([`Rechnung ${februar.number}`]);
+  });
+
+  it("die Bestellnummer ist die Nummer einer anderen, bezahlten Rechnung: deren doppelte Zahlung bucht nicht auf die Bestellung", async () => {
+    const kunde = await firma();
+    const bezahlt = await testrechnung(kunde);
+    const kontoId = await konto();
+    await importieren(kontoId, [{ betreff: `Rechnung ${bezahlt.number}` }]);
+    await testrechnung(kunde, { bestellnummer: bezahlt.number! });
+    await importieren(kontoId, [{ tag: "2026-10-08", kennung: "9XY12345AB678902D", betreff: `Rechnung ${bezahlt.number}` }]);
+    expect(await gebucht()).toEqual([{ amount: 595_00, invoice_id: bezahlt.id }]);
+  });
+
+  it("eine verrechnete Korrektur erbt die Bestellnummer, macht sie aber nicht mehrdeutig", async () => {
+    const r = await testrechnung(await firma(), { bestellnummer: BESTELLUNG });
+    const entwurf = await invoices.createCorrection(actor, r.id, "2026-09-26");
+    await sql`update invoice_lines set unit_price = unit_price / 5 where invoice_id = ${entwurf.id}`;
+    const korrektur = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+    expect(Math.abs(korrektur.gross)).toBe(119_00);
+    await invoices.settleInvoices(actor, { invoiceId: r.id, counterInvoiceId: korrektur.id, amount: 119_00, date: "2026-09-26", note: "Korrektur" });
+    await importieren(await konto(), [{ brutto: "476.00", betreff: `Bestellung ${BESTELLUNG}` }]);
+    expect((await gebucht()).filter((z) => z.amount === 476_00)).toEqual([{ amount: 476_00, invoice_id: r.id }]);
   });
 
   it("eine stornierte Rechnung mit derselben Bestellnummer stört die neu ausgestellte nicht", async () => {

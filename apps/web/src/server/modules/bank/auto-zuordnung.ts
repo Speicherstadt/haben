@@ -1,6 +1,6 @@
 // Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen, je Bankkonto und Zahlungsdienstleister einschaltbar
 
-import { AMAZON_FREMDWAEHRUNGEN, eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
+import { AMAZON_FREMDWAEHRUNGEN, eindeutigeRechnungszahlung, type OpenItem, suggestMatches } from "@haben/core";
 import { INTERNAL_PROVIDERS } from "@haben/import";
 import { and, eq, isNull, notInArray, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -9,7 +9,7 @@ import { db, schema } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { ownAccounts } from "./accounts.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
-
+import { zurueckgeholt } from "./auto-zuordnung-rueckbuchung.ts";
 import { bestaetigeVorschlaege, type NurWenn } from "./bestaetigen.ts";
 import { openItems } from "./offene-posten.ts";
 import { listenGrenze, listTransactions, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
@@ -27,25 +27,25 @@ const unter = (spalte: AnyPgColumn, ids: readonly string[]): SQL => sql`${spalte
 interface Merkmale {
   currency: string;
   /** Am Zahlungsdienstleister reicht die Bestellnummer: Seine Umsätze nennen die Bestellung statt der Rechnung (#3714) */
-  bestellnummer: boolean;
+  bestellnummerReicht: boolean;
 }
 
 /**
- * Die Prüfung der Automatik am frisch berechneten Vorschlag: Bestätigbar wie von Hand (`bestaetigungFuer`, beim
- * Zahlungsdienstleister nur Zahlungen von Kunden) ist die Voraussetzung; dazu muss der Eingang ganz offen sein und genau
- * eine Rechnung treffen (`eindeutigeRechnungszahlung`).
+ * Die Prüfung der Automatik an einer Zeile der Liste, mit der Rechnung als Ergebnis: Bestätigbar wie von Hand
+ * (`bestaetigungFuer`, beim Zahlungsdienstleister nur Zahlungen von Kunden) ist die Voraussetzung; dazu muss der Eingang
+ * ganz offen sein und genau eine Rechnung treffen (`eindeutigeRechnungszahlung`).
  */
-const eindeutigIn =
-  (merkmale: ReadonlyMap<string, Merkmale>): NurWenn =>
-  (zeile, items) => {
+const eindeutigeRechnung =
+  (merkmale: ReadonlyMap<string, Merkmale>) =>
+  (zeile: Parameters<NurWenn>[0], items: OpenItem[]): OpenItem | null => {
     const vorschlag = zeile?.bestaetigung;
-    if (!zeile || !vorschlag || !("input" in vorschlag) || vorschlag.input.kind !== "invoice") return false;
-    if (zeile.amount <= 0 || zeile.open !== zeile.amount) return false;
+    if (!zeile || !vorschlag || !("input" in vorschlag) || vorschlag.input.kind !== "invoice") return null;
+    if (zeile.amount <= 0 || zeile.open !== zeile.amount) return null;
     const merkmal = merkmale.get(zeile.id);
-    if (!merkmal) return false;
-    const { currency, bestellnummer } = merkmal;
-    const treffer = eindeutigeRechnungszahlung({ ...zeile, currency }, suggestMatches(zeile, items, items.length), { bestellnummer });
-    return treffer?.item.id === vorschlag.input.invoiceId;
+    if (!merkmal) return null;
+    const { currency, bestellnummerReicht } = merkmal;
+    const treffer = eindeutigeRechnungszahlung({ ...zeile, currency }, suggestMatches(zeile, items, items.length), { bestellnummerReicht });
+    return treffer?.item.id === vorschlag.input.invoiceId ? treffer.item : null;
   };
 
 /**
@@ -63,7 +63,7 @@ async function merkmaleVon(ids: readonly string[]): Promise<Map<string, Merkmale
   return new Map(
     rows.map(({ id, currency, purpose, marketplace }) => [
       id,
-      { currency: AMAZON_FREMDWAEHRUNGEN[marketplace ?? ""] ?? currency, bestellnummer: purpose === "zahlungsdienstleister" },
+      { currency: AMAZON_FREMDWAEHRUNGEN[marketplace ?? ""] ?? currency, bestellnummerReicht: purpose === "zahlungsdienstleister" },
     ]),
   );
 }
@@ -162,34 +162,53 @@ interface Meldung {
 const gemeldet = new Map<string, string>();
 
 /**
- * Bucht auf den Konten mit eingeschalteter Automatik jeden eindeutigen Zahlungseingang auf seine Rechnung, über
- * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste;
- * beim Zahlungsdienstleister brutto, seine Gebühr bleibt ein eigener offener Umsatz.
- * Jeder Umsatz in seiner eigenen Transaktion: Scheitert einer, bleiben die anderen gebucht, und zwei Eingänge zur selben
- * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Ohne eingeschaltetes Konto kostet
- * der Lauf eine Abfrage.
+ * Die eindeutigen Zahlungseingänge mit ihrer Rechnung, der älteste zuerst: Von zwei Zahlungen derselben Rechnung ist die
+ * zweite die doppelte, und bei Ist-Versteuerung bestimmt die erste den Monat der Umsatzsteuer (§ 13 Abs. 1 Nr. 1 b UStG).
+ * Ohne die, die ihr Konto schon wieder zurückgebucht hat (auto-zuordnung-rueckbuchung.ts).
  */
-async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
-  const kontoIds = await kontenMitAutomatik();
-  if (kontoIds.length === 0) return { gebucht: 0, meldungen: [] };
-  const eingaenge = await offeneEingaenge(kontoIds);
-  if (eingaenge.length === 0) return { gebucht: 0, meldungen: [] };
+async function kandidatenVon(eingaenge: Awaited<ReturnType<typeof offeneEingaenge>>) {
   const [items, own] = await Promise.all([openItems(), ownAccounts()]);
   // Nur ein genau offener Betrag kommt in Frage; ein Shop hat sonst Tausende Eingänge ohne Rechnung in Haben, und jeder
   // liefe gegen alle offenen Posten
   const betraege = new Set(items.map((item) => item.open));
   const umsaetze = eingaenge.filter((umsatz) => betraege.has(umsatz.open));
-  if (umsaetze.length === 0) return { gebucht: 0, meldungen: [] };
+  if (umsaetze.length === 0) return null;
   // Vorauswahl mit einem Stand für alle; gebucht wird je Umsatz am neu berechneten Vorschlag
-  const eindeutig = eindeutigIn(await merkmaleVon(umsaetze.map((umsatz) => umsatz.id)));
-  const kandidaten = (await mitHinweisen(umsaetze, items, own, own)).filter((zeile) => eindeutig(zeile, items));
+  const rechnungZu = eindeutigeRechnung(await merkmaleVon(umsaetze.map((umsatz) => umsatz.id)));
+  const paare = (await mitHinweisen(umsaetze, items, own, own)).flatMap((eingang) => {
+    const item = rechnungZu(eingang, items);
+    return item ? [{ eingang, item }] : [];
+  });
+  const zurueck = await zurueckgeholt(paare);
+  const kandidaten = paare.filter(({ eingang }) => !zurueck.has(eingang.id)).toSorted((a, b) => a.eingang.bookingDate.localeCompare(b.eingang.bookingDate));
+  const nur: NurWenn = (zeile, posten) => rechnungZu(zeile, posten) !== null;
+  return { kandidaten, nur };
+}
+
+/**
+ * Bucht auf den Konten mit eingeschalteter Automatik jeden eindeutigen Zahlungseingang auf seine Rechnung, über
+ * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste;
+ * beim Zahlungsdienstleister brutto, seine Gebühr bleibt ein eigener offener Umsatz.
+ * Jeder Umsatz in seiner eigenen Transaktion: Scheitert einer, bleiben die anderen gebucht, und zwei Eingänge zur selben
+ * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Bleibt der erste liegen, bleibt es
+ * auch der zweite. Ohne eingeschaltetes Konto kostet der Lauf eine Abfrage.
+ */
+async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
+  const kontoIds = await kontenMitAutomatik();
+  const eingaenge = kontoIds.length > 0 ? await offeneEingaenge(kontoIds) : [];
+  const auswahl = eingaenge.length > 0 ? await kandidatenVon(eingaenge) : null;
+  if (!auswahl) return { gebucht: 0, meldungen: [] };
   const gebucht: number[] = [];
   const meldungen: Meldung[] = [];
-  for (const { id, bookingDate, counterpartyName } of kandidaten) {
+  const liegengeblieben = new Set<string>();
+  for (const { eingang, item } of auswahl.kandidaten) {
+    const { id, bookingDate, counterpartyName } = eingang;
+    if (liegengeblieben.has(item.id)) continue;
     // Von Hand bucht Haben auch in einen gemeldeten Monat, und der Abgleich im Journal verlangt danach eine berichtigte
     // Meldung; ohne Klick sähe das niemand. Ein abgeschlossenes Jahr ließe die Buchung ohnehin scheitern
     if (await periodReported(db, bookingDate)) {
       const umsatz = `${counterpartyName || "ohne Gegenpartei"} vom ${formatDate(bookingDate)}`;
+      liegengeblieben.add(item.id);
       meldungen.push({
         umsatzId: id,
         text: `Automatische Zuordnung: Der Umsatz ${umsatz} bleibt ein Vorschlag, sein Zeitraum ist schon gemeldet (Voranmeldung, Jahreserklärung oder abgeschlossenes Jahr). Ordne ihn von Hand zu, wenn er dorthin gehört.`,
@@ -197,10 +216,11 @@ async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
       continue;
     }
     try {
-      gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: eindeutig, buchung: { ibanAmKontakt: false } }));
+      gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: auswahl.nur, buchung: { ibanAmKontakt: false } }));
     } catch (error) {
       // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
       if (await zugeordnet(id)) continue;
+      liegengeblieben.add(item.id);
       meldungen.push({ umsatzId: id, text: `Automatische Zuordnung: ${error instanceof Error ? error.message : "Unbekannter Fehler"}` });
     }
   }

@@ -25,13 +25,27 @@ const ZAHLUNG = {
   payer_info: { payer_name: { full_name: "Erika Beispiel" } },
 };
 
+/** Zahlung ohne Betreff und Namen in der Rückbuchung: Nur die Kennung der Zahlung verbindet beide */
+const RUECKBUCHUNG = {
+  transaction_info: {
+    transaction_id: "9XY12345AB678902D",
+    paypal_reference_id: ZAHLUNG.transaction_info.transaction_id,
+    paypal_reference_id_type: "TXN",
+    transaction_event_code: "T1106",
+    transaction_initiation_date: "2026-10-06T11:14:00+0000",
+    transaction_amount: { currency_code: "EUR", value: "-595.00" },
+    transaction_status: "S",
+  },
+};
+let ereignisse: object[] = [ZAHLUNG];
+
 const fetchAttrappe = (async (input: string | URL | Request) => {
   const { pathname, searchParams } = new URL(String(input));
   if (pathname === "/v1/oauth2/token") return Response.json({ access_token: "token", expires_in: 3600 });
   if (pathname === "/v1/reporting/balances") return Response.json({ account_id: "BEISPIELHAENDLER1" });
   const zeit = Date.parse("2026-10-06T09:14:00Z");
   const imFenster = Date.parse(searchParams.get("start_date")!) <= zeit && zeit <= Date.parse(searchParams.get("end_date")!);
-  return Response.json({ transaction_details: imFenster ? [ZAHLUNG] : [], page: 1, total_pages: 1 });
+  return Response.json({ transaction_details: imFenster ? ereignisse : [], page: 1, total_pages: 1 });
 }) as typeof fetch;
 
 describe.skipIf(!testDatabaseUrl)("Automatische Zuordnung nach dem Abruf eines Zahlungsdienstleisters (Postgres)", () => {
@@ -52,6 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Automatische Zuordnung nach dem Abruf eines Z
   });
 
   beforeEach(async () => {
+    ereignisse = [ZAHLUNG];
     await leeren(sql)`truncate psp_connections, import_movements, import_batches, import_sources, bank_transactions, bank_imports, bank_accounts cascade`;
     await testfirma(sql);
     await paypal.savePayPalConnection(actor, { clientId: "AaBbCcDdEeFf1234clientid", clientSecret: "EsEcRetSecretWertGeheim5678", fetchFrom: "2026-10-01" });
@@ -68,6 +83,14 @@ describe.skipIf(!testDatabaseUrl)("Automatische Zuordnung nach dem Abruf eines Z
     await einschalten();
     expect(await paypal.syncPayPal(actor, JETZT)).toMatchObject({ added: 2, error: null });
     expect(await gebucht()).toEqual([{ amount: 595_00, invoice_id: rechnung.id }]);
+  });
+
+  it("eine Zahlung, die PayPal schon zurückgebucht hat, bezahlt die Rechnung nicht", async () => {
+    await testrechnung(await testkunde(), { bestellnummer: BESTELLUNG });
+    await einschalten();
+    ereignisse = [{ ...ZAHLUNG, transaction_info: { ...ZAHLUNG.transaction_info, transaction_status: "V" } }, RUECKBUCHUNG];
+    expect(await paypal.syncPayPal(actor, JETZT)).toMatchObject({ added: 3, error: null });
+    expect(await gebucht()).toEqual([]);
   });
 
   it("ohne die Einstellung bucht der Abruf nichts", async () => {

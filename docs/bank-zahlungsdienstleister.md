@@ -67,11 +67,12 @@ In der **Übersicht** erscheinen Umsätze eines Dienstleisters, die seit über z
 
 ### Zahlungen automatisch zuordnen
 
-Unter **⋯ › Name und Zweck …** schaltest du je Konto **Eindeutige Zahlungseingänge automatisch zuordnen** ein. Haben bucht dann nach jedem Abruf oder Import und einmal je Stunde Zahlungen von Kunden, bei denen nichts zu entscheiden ist, brutto wie beim Bestätigen von Hand. Es gelten die [Bedingungen der Bankkonten](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen), dazu:
+Unter **⋯ › Name und Zweck …** schaltest du je Konto **Eindeutige Zahlungseingänge automatisch zuordnen** ein. Haben bucht dann nach jedem Abruf oder Import und einmal je Stunde Zahlungen von Kunden, bei denen nichts zu entscheiden ist, brutto wie beim Bestätigen von Hand. Es gelten die [Bedingungen der Bankkonten](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen) mit diesen Abweichungen:
 
-- Statt der Rechnungsnummer reicht die ganze **Bestellnummer** der Rechnung (mindestens fünf Zeichen), wenn sie an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht. Teilen sich mehrere Rechnungen eine Rahmenbestellung, bleibt die Zahlung ein Vorschlag, auch wenn die anderen schon bezahlt sind.
+- Statt der Rechnungsnummer reicht die ganze [**Bestellnummer**](bank.md#vorschläge) der Rechnung (mindestens fünf Buchstaben oder Ziffern, darunter eine Ziffer; `#1042` reicht nicht, und `4500012345` zählt nicht in „4500012345-20“), wenn sie an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht und nicht deren Nummer ist, auch nicht bei einer bezahlten.
+- „Bestellung 1001“ oder „#1001“ meint die Bestellung, nicht die Rechnung mit der Nummer 1001.
 - Die **Gebühr** bleibt offen, du buchst sie wie oben beschrieben.
-- Erstattungen, Rückbuchungen, Auszahlungen und die aus einer Fremdwährung umgerechneten Verkäufe von Amazon.co.uk, .pl und .se ordnest du selbst zu.
+- Erstattungen, Rückbuchungen, Auszahlungen, [von Hand eingetragene](bank-von-hand.md) Umsätze, die Monatsumsätze von Google Play und App Store und die aus einer Fremdwährung umgerechneten Verkäufe von Amazon.co.uk, .pl und .se ordnest du selbst zu.
 
 ## Auszahlungen
 

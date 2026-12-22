@@ -1,13 +1,4 @@
-import {
-  compactIban,
-  documentOpen,
-  invoiceOpen,
-  mehrfacheBestellnummern,
-  paidTaxShares,
-  skontoZahlfristen,
-  type InvoiceTotals,
-  type OpenItem,
-} from "@haben/core";
+import { compactIban, documentOpen, invoiceOpen, mehrfacheNummern, paidTaxShares, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
@@ -34,9 +25,10 @@ function orderReferencesOf(inv: { externalId: string | null; buyerOrderReference
 }
 
 /**
- * Kennzeichnet Bestellnummern, die noch an einer anderen Rechnung stehen (sharedOrderReferences). Bezahlte Rechnungen
- * zählen mit, sonst bekäme die nächste Rechnung einer Rahmenbestellung ohne Klick eine doppelte Zahlung der vorigen;
- * stornierte nicht, damit die neu ausgestellte Rechnung zur selben Bestellung eindeutig bleibt.
+ * Kennzeichnet Bestellnummern, die noch an einer anderen Rechnung stehen oder deren Nummer sind
+ * (sharedOrderReferences). Bezahlte Rechnungen zählen mit, sonst bekäme die nächste Rechnung einer Rahmenbestellung ohne
+ * Klick eine doppelte Zahlung der vorigen; stornierte nicht, damit die neu ausgestellte Rechnung zur selben Bestellung
+ * eindeutig bleibt.
  */
 function attachSharedOrderReferences(
   items: OpenItem[],
@@ -44,7 +36,7 @@ function attachSharedOrderReferences(
   cancelled: ReadonlySet<string | null>,
 ) {
   const gueltig = invoices.filter((inv) => inv.kind === "rechnung" && !cancelled.has(inv.id));
-  const mehrfach = mehrfacheBestellnummern(gueltig.map((inv) => orderReferencesOf(inv).orderReferences ?? []));
+  const mehrfach = mehrfacheNummern(gueltig.map((inv) => [...(orderReferencesOf(inv).orderReferences ?? []), inv.number ?? ""]));
   for (const item of items) {
     const shared = item.orderReferences?.filter((nummer) => mehrfach.has(nummer)) ?? [];
     if (shared.length > 0) item.sharedOrderReferences = shared;
