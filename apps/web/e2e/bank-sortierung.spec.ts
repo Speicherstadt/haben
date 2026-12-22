@@ -40,8 +40,8 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
     await zeile.focus();
     await mitServerAufrufen(page, () => zeile.press("Enter"), { keinerNoetig: true });
     await expect(details.getByRole("heading", { name, exact: true })).toBeVisible();
-    // Höchstens die Details; der Umsatz aus dem Loader braucht keine Abfrage
-    expect(abfragen.length - vorher).toBeLessThanOrEqual(1);
+    // Jeder Wechsel holt nur die Details, auch der Rückweg zum ersten Umsatz.
+    expect(abfragen.length - vorher).toBe(1);
   }
   expect(abfragen.length).toBeGreaterThan(0);
   expect(listenAbrufe).toEqual([]);

@@ -114,14 +114,16 @@ function useUmsatzTasten(transactions: Data["transactions"], index: number) {
 }
 
 /**
- * Details des gewählten Umsatzes: aus dem Loader, nach einem Wechsel aus getBankTransaction, ohne Liste und Kontoabrufe neu
- * zu laden. Bis sie da sind, bleibt der zuletzt gezeigte Umsatz stehen wie beim Laden einer Seite, auch für J/K; nicht der aus
- * dem Loader, der schon mehrere Wechsel zurückliegen kann. Lädt der Loader neu, gelten seine.
+ * Bis zum nächsten Detail bleibt der angezeigte Umsatz stehen, auch für J/K. Beim Zurückwechseln braucht auch der erste
+ * Umsatz frische Details: Sonst belegt das Formular nach einer Buchung seine Felder mit dem alten Vorschlag vor.
+ * Lädt der Loader die Liste neu, gelten seine Details.
  */
 function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T {
   const router = useRouter();
   const [gewechselt, setGewechselt] = useState<{ fuer: T; details: Awaited<ReturnType<typeof getBankTransaction>> } | null>(null);
-  const zuLaden = umsatz && umsatz !== geladen.detail?.transaction.id ? umsatz : undefined;
+  const aktuell = gewechselt?.fuer === geladen ? { ...geladen, ...gewechselt.details } : geladen;
+  const ziel = umsatz ?? geladen.detail?.transaction.id;
+  const zuLaden = ziel !== aktuell.detail?.transaction.id ? ziel : undefined;
   useEffect(() => {
     if (!zuLaden) return;
     // Nur die Antwort zur letzten Wahl gilt, auch wenn eine frühere später ankommt
@@ -134,7 +136,7 @@ function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined
     );
     return () => vorbei.abort();
   }, [geladen, zuLaden, router]);
-  return zuLaden && gewechselt?.fuer === geladen ? { ...geladen, ...gewechselt.details } : geladen;
+  return aktuell;
 }
 
 function BankPage() {
