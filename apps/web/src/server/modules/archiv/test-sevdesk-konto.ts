@@ -32,7 +32,7 @@ function neuerBestand() {
     verlauf: { Invoice: [], Voucher: [], CreditNote: [] } as Record<Art, Record<string, unknown>[]>,
     zuordnungen: [] as (Record<string, unknown> & { object: { id: string; objectName: Art } })[],
     korrekturen: [] as Record<string, unknown>[],
-    zustand: { zuordnungenStatus: 200, nummer: 8000 },
+    zustand: { zuordnungenStatus: 200, nummer: 8000, verfremden: (body: string, _pfad: string) => body },
   };
 }
 type Bestand = ReturnType<typeof neuerBestand>;
@@ -149,8 +149,20 @@ const antworten = ({ vorgaenge, verlauf, zuordnungen, korrekturen, zustand }: Be
 export function sevdeskKonto() {
   const bestand = neuerBestand();
   const { vorgaenge, zuordnungen } = bestand;
+  const antwort = antworten(bestand);
   return {
+    /** Status der Zuordnungen; `verfremden` ändert den Text einer Antwort, für kaputte Daten */
     zustand: bestand.zustand,
+    /** Neues, leeres Konto für den nächsten Test */
+    leeren() {
+      for (const art of ["Invoice", "Voucher", "CreditNote"] as const) {
+        vorgaenge[art].clear();
+        bestand.verlauf[art].length = 0;
+      }
+      zuordnungen.length = 0;
+      bestand.korrekturen.length = 0;
+      Object.assign(bestand.zustand, neuerBestand().zustand);
+    },
     rechnung: (id: string, felder: Record<string, unknown> = {}) =>
       anlegen(bestand, "Invoice", id, { invoiceNumber: `RE-${id}`, invoiceDate: tag("2025-11-10"), invoiceType: "RE", ...felder }),
     gutschrift: (id: string, felder: Record<string, unknown> = {}) =>
@@ -166,7 +178,10 @@ export function sevdeskKonto() {
         ...felder,
       }),
     zahlen: (art: Art, id: string, z: Zahlung) => zahlen(bestand, art, id, z),
-    /** Wie resetToOpen: Status offen, Zuordnungen gelöscht, das Zahldatum bleibt stehen (invoice-teilzahlung-aufgehoben.json) */
+    /**
+     * Wie resetToOpen: Status offen, Zuordnungen gelöscht. Dass das Zahldatum stehen bleibt, ist angenommen nach einer teilweise
+     * aufgehobenen Zahlung (invoice-teilzahlung-aufgehoben.json); die OpenAPI zeigt es im Beispiel leer.
+     */
     aufheben(art: Art, id: string) {
       const v = vorgaenge[art].get(id)!;
       eintragen(bestand, art, id, v.status, OFFEN[art]);
@@ -188,6 +203,10 @@ export function sevdeskKonto() {
         sumGross: v.sumGross,
       });
     },
-    fetch: antworten(bestand),
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await antwort(input, init);
+      const pfad = new URL(String(input)).pathname.replace("/api/v1", "");
+      return new Response(bestand.zustand.verfremden(await res.text(), pfad), { status: res.status, headers: res.headers });
+    }) as typeof fetch,
   };
 }

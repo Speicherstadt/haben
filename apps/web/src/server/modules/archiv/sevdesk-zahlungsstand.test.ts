@@ -1,71 +1,18 @@
-import { unzipSync } from "fflate";
-import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { sevdeskKonto } from "./test-sevdesk-konto.ts";
+import { beforeEach, describe, expect, it } from "vitest";
+import { testDatabaseUrl } from "../../test-db.ts";
+import { actor, exportDateien, STICHTAG, zahlungsstandTest } from "./test-sevdesk-zahlungsstand.ts";
 
 /*
  * #2645: Ein Beleg war beim ersten Abruf aus sevDesk offen und wird dort danach bezahlt. Der erneute Abruf trägt den neuen
- * Zahlungsstand mit seinen Zuordnungen nach; die Archivkopie bleibt, wie sie ist. Alle Vorgänge über 119 € vom 10.11.2025.
+ * Zahlungsstand mit seinen Zuordnungen nach; die Archivkopie bleibt, wie sie ist.
  */
-const actor = "test-user";
-const STICHTAG = "2025-12-31";
 
 // Je Test mehrere ganze Abrufe
 describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus einem späteren sevDesk-Abruf (Postgres)", { timeout: 30_000 }, () => {
-  let sql: postgres.Sql;
-  let archive: typeof import("./umzug-abgleich.ts") & typeof import("./umzug-belege.ts");
-  let legacy: typeof import("./legacy-open.ts");
-  let sevdesk: typeof import("./sevdesk.ts");
-  let importPkg: typeof import("@haben/import");
-  let konto: ReturnType<typeof sevdeskKonto>;
-
+  const { konto, haben, sql, client, abruf, idOf, offen, detail, nachtraege, uebernommenBezahlt } = zahlungsstandTest();
   const firma = (versteuerung: string, kontenrahmen: string) =>
     sql`update company set versteuerung = ${versteuerung}, kontenrahmen = ${kontenrahmen} where id = 1`;
-  const client = (signal?: AbortSignal) =>
-    new importPkg.SevdeskClient({ apiKey: "x".repeat(32), signal, fetch: konto.fetch, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} });
-
-  beforeAll(async () => {
-    sql = await setupTestDb();
-    archive = { ...(await import("./umzug-abgleich.ts")), ...(await import("./umzug-belege.ts")) };
-    legacy = await import("./legacy-open.ts");
-    sevdesk = await import("./sevdesk.ts");
-    importPkg = await import("@haben/import");
-  }, 60_000);
-
-  beforeEach(async () => {
-    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, invoice_lines, invoices, legacy_voucher_payments,
-      lexoffice_voucher_files, lexoffice_vouchers, lexoffice_imports, sevdesk_connection, contact_versions, contacts, company cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen)
-      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
-      'DE123456789', 'BY', 'DE89370400440532013000', 'ist', 'SKR03')`;
-    konto = sevdeskKonto();
-    sevdesk.setSevdeskClientFactory(({ signal }) => client(signal));
-    await sevdesk.saveSevdeskKey(actor, "0123456789abcdef0123456789abcdef");
-  });
-
-  afterAll(async () => {
-    await sql?.end();
-  });
-
-  const abruf = async () => {
-    await sevdesk.startSevdeskImport(actor, { wait: true });
-    const lauf = (await sevdesk.latestSevdeskImport())!;
-    expect(lauf).toMatchObject({ status: "fertig", error: null });
-    return lauf;
-  };
-  const idOf = async (lexofficeId: string) => (await sql`select id from lexoffice_vouchers where lexoffice_id = ${lexofficeId}`)[0]!.id as string;
   const kopie = async (lexofficeId: string) => (await sql`select * from lexoffice_vouchers where lexoffice_id = ${lexofficeId}`)[0]!;
-  const offen = async (lexofficeId: string, stichtag = STICHTAG) => {
-    const id = await idOf(lexofficeId);
-    return (await legacy.openLegacyItems(stichtag)).find((i) => i.id === id);
-  };
-  const detail = async (lexofficeId: string) => (await archive.legacyVoucherDetail(await idOf(lexofficeId)))!.voucher;
-  const nachtraege = async (lexofficeId: string) =>
-    (
-      await sql`select s.status, s.payment->>'status' as zahlung, (s.payment->>'openAmount')::int as offen from legacy_payment_states s
-      join lexoffice_vouchers v on v.id = s.voucher_id where v.lexoffice_id = ${lexofficeId} order by s.created_at`
-    ).map((r) => ({ ...r }));
 
   it("trägt eine Zahlung vor dem Stichtag nach: kein offener Posten mehr, Zahlung mit Datum und Betrag, Archivkopie unverändert", async () => {
     konto.rechnung("1");
@@ -236,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus einem späteren sevDesk-Abr
   });
 
   it("nimmt aus einer älteren Sicherung der Web-Oberfläche keinen Zahlungsstand, aus einer neueren schon", async () => {
-    const sicherung = (erstellt: string) => sevdesk.launchSevdeskImport(actor, client, { wait: true, web: { stichtag: erstellt.slice(0, 10), erstellt } });
+    const sicherung = (erstellt: string) => haben.launchSevdeskImport(actor, client, { wait: true, web: { stichtag: erstellt.slice(0, 10), erstellt } });
     const vorDemAbruf = new Date(Date.now() - 86_400_000).toISOString();
     konto.rechnung("1");
     await abruf();
@@ -253,7 +200,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus einem späteren sevDesk-Abr
 
   describe.each(["SKR03", "SKR04"])("Umsatzsteuer bei %s", (kontenrahmen) => {
     const monat = async (m: string) => {
-      const jahr = (await archive.reconciliation()).years.find((y) => y.year === Number(m.slice(0, 4)));
+      const jahr = (await haben.reconciliation()).years.find((y) => y.year === Number(m.slice(0, 4)));
       expect(jahr?.vatIssue ?? null).toBeNull();
       return jahr?.vat.find((v) => v.month === m);
     };
@@ -303,18 +250,17 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus einem späteren sevDesk-Abr
     konto.beleg("2");
     konto.rechnung("3");
     await abruf();
-    const uebernommen = await legacy.takeOverLegacyItem(actor, await idOf("invoice/1"), STICHTAG);
-    await legacy.takeOverLegacyItem(actor, await idOf("invoice/3"), STICHTAG);
+    const uebernommen = await haben.takeOverLegacyItem(actor, await idOf("invoice/1"), STICHTAG);
+    await haben.takeOverLegacyItem(actor, await idOf("invoice/3"), STICHTAG);
     const stand = async () => [await sql`select * from invoices order by id`, await sql`select * from journal_lines order by id`];
     const vorher = await stand();
-    const hinweis = async () => (await archive.reconciliation()).years.find((y) => y.year === 2025)!.checks.find((c) => /übernommener Posten/.test(c.label));
-    expect(await hinweis()).toBeUndefined();
+    expect(await uebernommenBezahlt()).toBeUndefined();
     konto.zahlen("Invoice", "1", { betrag: 119, datum: "2025-12-15" });
     // Nach dem Stichtag bezahlt: Diese Zahlung ordnet die Person in Haben zu, kein Widerspruch
     konto.zahlen("Invoice", "3", { betrag: 119, datum: "2026-01-15" });
     await abruf();
     expect(await stand()).toEqual(vorher);
-    expect(await hinweis()).toMatchObject({ ok: false, detail: expect.stringMatching(/RE-1(?!.*RE-3).*31\.12\.2025|31\.12\.2025.*RE-1(?!.*RE-3)/) });
+    expect(await uebernommenBezahlt()).toMatchObject({ ok: false, detail: expect.stringMatching(/RE-1(?!.*RE-3).*31\.12\.2025|31\.12\.2025.*RE-1(?!.*RE-3)/) });
     expect(uebernommen.kind).toBe("invoice");
   });
 
@@ -327,11 +273,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus einem späteren sevDesk-Abr
       join legacy_payment_states s on s.id::text = a.row_id where a.table_name = 'legacy_payment_states'`;
     expect(protokoll).toEqual([{ action: "INSERT", actor, status: "paid" }]);
 
-    const { exportYear } = await import("./export.ts");
-    const teile: Uint8Array[] = [];
-    for await (const teil of exportYear(2025)) teile.push(teil);
-    const zip = unzipSync(Buffer.concat(teile));
-    const zeilen = new TextDecoder().decode(zip["lexoffice/zahlungsstand.csv"]!).trim().split(/\r?\n/);
+    const zeilen = (await exportDateien())("lexoffice/zahlungsstand.csv");
     const [zuordnung] = await sql`select external_id from legacy_voucher_payments`;
     expect(zeilen).toHaveLength(2);
     expect(zeilen[1]).toMatch(new RegExp(`RE-1.*invoice/1.*paid.*0,00.*2025-12-15.*${zuordnung!.external_id}`));
