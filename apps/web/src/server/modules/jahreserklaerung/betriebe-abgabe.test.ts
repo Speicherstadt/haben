@@ -599,4 +599,56 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     const id = (await sql<{ id: string }[]>`select id from annual_submissions where year = ${YEAR - 1}`)[0]!.id;
     expect((await annual.loadAnnualProtocol(id))?.filename).toBe(`EUER-${YEAR - 1}-a-Set-Cookie-b-Protokoll.pdf`);
   }, 120_000);
+
+  // Runde 2 (3-5): betriebeDesJahres zählt einen Betrieb mit einer Anlage seiner KOST1, die bis zum Jahresende angeschafft ist, auch wenn sie
+  // vor dem Jahr abgegangen ist. Eine beendete Tätigkeit (Laptop 2023 gekauft, 2024 verkauft) zählt so in jedem Folgejahr, ohne Werte; ihre
+  // Anlage EÜR sperrt euerIssues („Keine Betriebseinnahmen“), die Frist bleibt offen wie in tdd-review 3-5, Finding 1.
+  it("Runde 2 3-5: eine vor dem Jahr abgegangene Anlage hält einen beendeten Betrieb nicht im Jahr; die Frist wird erledigt", async () => {
+    await reset();
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2023-01-10T10:00:00Z') returning id`;
+    const [k] = await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, betrieb_id, created_by)
+      values ('kost1', 'KLE', 'KLE', ${lehre!.id}, 'test') returning id`;
+    await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, disposal_date, kost1_id)
+      values ('Laptop Lehre', 'edv', 'linear', '0650', '2023-02-01', 150000, 36, '2024-06-30', ${k!.id})`;
+    for (const b of (await annual.annualOverview(YEAR, TODAY)).euer.betriebe!) {
+      expect(
+        b.issues.filter((i) => i.tone === "fehler").map((i) => i.text),
+        b.betrieb.name,
+      ).toEqual([]);
+      expect((await abgabe("send", b.betrieb.id)).ok, b.betrieb.name).toBe(true);
+    }
+    expect((await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status).toBe("erledigt");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+  }, 180_000);
+
+  // Runde 2 (3-5): Seit tdd-review 3-5, Finding 1 zählt das Anlagedatum nicht mehr. Die Meldung von abgabeBetrieb begründet aber weiter mit
+  // „erst später angelegt“, auch für einen Betrieb, der lange vor dem Jahr angelegt ist und nur im Jahr keine Werte hat.
+  it("Runde 2 3-5: ein vor dem Jahr angelegter Betrieb ohne Werte bekommt keine Begründung „erst später angelegt“", async () => {
+    await reset();
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2024-03-01T10:00:00Z') returning id`;
+    const { abgabeBetrieb } = await import("./euer-abgabe-betrieb.ts");
+    const meldung = await abgabeBetrieb("euer", YEAR, lehre!.id).then(
+      () => null,
+      (error: Error) => error.message,
+    );
+    expect(meldung).toMatch(/keine Anlage EÜR/);
+    expect(meldung).not.toMatch(/später angelegt/);
+  }, 120_000);
+
+  // Runde 2 (3-5): buildEuerXml lehnt seit dem Fix zu Befund 3 jede Art des Betriebs über 25 Zeichen ab, auch die Tätigkeit der Firma ohne
+  // Betriebe (company.taetigkeit darf 100 Zeichen haben). Die Übersicht meldet das nur am Betrieb; ohne Betriebe zeigt die Karte keinen
+  // Fehler, „Für ELSTER kopieren“ scheitert erst beim Klick (vorher kopierte es die Werte).
+  it("Runde 2 3-5: ohne Betriebe steht eine zu lange Tätigkeit als Fehler an der Karte, bevor „Für ELSTER kopieren“ sie ablehnt", async () => {
+    await reset(false);
+    await sql`update company set taetigkeit = 'Softwareentwicklung und Beratung'`;
+    const kopieren = await meinElster.meinElsterWerte("euer", YEAR, TODAY, new Date("2026-10-02T10:00:00Z")).then(
+      () => null,
+      (error: Error) => error.message,
+    );
+    const fehler = (await annual.annualOverview(YEAR, TODAY)).euer.issues.filter((i) => i.tone === "fehler").map((i) => i.text);
+    // Was das Kopieren ablehnt, steht vorher als Fehler an der Karte und sperrt den Knopf (sperrgrund), wie am Betrieb
+    if (kopieren !== null) expect(fehler.join(" ")).toMatch(/25 Zeichen/);
+  }, 120_000);
 });
