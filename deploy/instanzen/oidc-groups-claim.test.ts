@@ -25,10 +25,23 @@ describe.each([
     expect(env().split("\n")).toContain(`OIDC_GROUPS_CLAIM=${claim}`);
   });
 
+  it("übernimmt mit eigenem Claim auch den gewählten Anzeigenamen", async () => {
+    const r = await t.lauf(...aufruf, ...SSO, "--oidc-name", "Microsoft Entra ID", "--oidc-groups-claim", "roles");
+    expect(r.status, r.stderr).toBe(0);
+    expect(envWert(env(), "OIDC_DISPLAY_NAME")).toBe("Microsoft Entra ID");
+  });
+
   it("lässt ohne die Option die Vorgabe groups der App gelten", async () => {
     const r = await t.lauf(...aufruf, ...SSO);
     expect(r.status, r.stderr).toBe(0);
     expect(envWert(env(), "OIDC_GROUPS_CLAIM")).toBeUndefined();
+  });
+
+  it("verlangt auch bei eigenem Claim den Issuer", async () => {
+    const r = await t.lauf(...aufruf, "--oidc-client-id", "haben", "--oidc-client-secret-stdin", "--oidc-groups-claim", "roles");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("--oidc-issuer");
+    expect(existsSync(t.basis)).toBe(false);
   });
 
   it.each(["realm_access.roles", "", "a".repeat(101), "zwei Namen"])("lehnt %j vor dem Anlegen ab", async (claim) => {
