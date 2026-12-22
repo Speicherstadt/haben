@@ -31,8 +31,10 @@ import { xmlMismatch } from "./fremdrechnung-xml.ts";
  * vor der Leistung. Bankabgleich, Mahnung und Storno laufen wie bei eigenen Rechnungen. Das Original bleibt erhalten.
  * Anders als die Übernahme beim Umzug (archiv/legacy-open.ts) gibt es keinen Stichtag und keine Eröffnungsbuchung.
  *
- * Quellen: Entstehung der Steuer nach § 13 Abs. 1 Nr. 1 Buchst. a (Soll, mit Ablauf des Voranmeldungszeitraums der Leistung)
- * und Buchst. b (Ist, mit der Vereinnahmung) UStG, Pflichtangaben und Steuerbefreiung nach § 14 Abs. 4 UStG,
+ * Bei Vorauszahlung entsteht die Steuer auch bei Soll mit Ablauf des Voranmeldungszeitraums der Vereinnahmung
+ * (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 und b UStG). Bis zur Leistung bleibt der Nettobetrag in der Bilanz eine erhaltene
+ * Anzahlung (§ 252 Abs. 1 Nr. 4 und 5, § 266 Abs. 3 C.3 HGB).
+ * Pflichtangaben und Steuerbefreiung nach § 14 Abs. 4 UStG,
  * Aufbewahrung der Rechnung in der Form, in der sie ausgestellt wurde, nach § 14b UStG und § 147 AO (GoBD Rn. 130 ff.).
  * Steuerkategorien der E-Rechnung: EN 16931, Codeliste UNCL 5305 (S, Z, E, AE, K, G, O), Befreiungsgrund BT-120.
  * https://www.gesetze-im-internet.de/ustg_1980/__13.html, https://www.gesetze-im-internet.de/ustg_1980/__14b.html

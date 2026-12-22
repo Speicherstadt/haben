@@ -1,8 +1,8 @@
 import { ACCOUNTS } from "@haben/core";
 import { buildEInvoice } from "@haben/dokumente";
+import { sampleDocument } from "@haben/dokumente/samples";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
@@ -98,7 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   }
 
-  const saldo = async (konto: string) => (await sql`select sum(debit - credit)::int as saldo from journal_lines where account = ${konto}`)[0]!.saldo;
+  const saldo = async (konto: string) => (await sql`select sum(debit - credit)::bigint as saldo from journal_lines where account = ${konto}`)[0]!.saldo;
 
   it.each([
     { kontenrahmen: "SKR03", mitZeitraum: true },
