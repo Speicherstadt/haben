@@ -2,7 +2,6 @@ export { SevdeskClient, SevdeskApiError } from "./client.ts";
 export { SEVDESK_DEFAULT_BASE_URL, type SevdeskClientOptions } from "./anfragen.ts";
 export type {
   SevAccountingType,
-  SevAsset,
   SevCheckAccount,
   SevCheckAccountTransaction,
   SevCheckAccountTransactionLog,
@@ -21,6 +20,7 @@ export type {
   SevVoucher,
   SevVoucherPos,
 } from "./types.ts";
+export type { SevAsset } from "./types-anlagen.ts";
 export {
   firstByContact,
   isSevCreditNoteImportable,
@@ -77,7 +77,14 @@ export {
   type SevAnlage,
   type SevAnlageStand,
 } from "./anlagen.ts";
-export { sevAccountCategory, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "./kategorie.ts";
+export {
+  sevAccountCategory,
+  SEV_ACCOUNTING_SYSTEMS,
+  sevAccountNumbersOf,
+  sevDatevNumbers,
+  type SevAccountCategory,
+  type SevAccountNumbers,
+} from "./kategorie.ts";
 export { mapSevBankumsaetze, sevBankKontoArt, SEV_UMSATZ_STATUS, type SevBankKontoArt, type SevBankumsatz } from "./bankumsaetze.ts";
 export {
   mapSevCorrections,
