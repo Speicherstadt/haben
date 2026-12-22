@@ -80,10 +80,9 @@ function fakeResponse(fehler?: string): string {
   }</EricBearbeiteVorgang>`;
 }
 
-/** Feld und Text wie von ERiC bei einem fehlenden Pflichtfeld (Jahresdokumentation, Formale Fehler: mandatoryField) */
+/** Regel UStVA_Kz83_Gesamtsaldo_Pflichtfeld, Fehler 110085064 (Jahresdokumentation UStVA 2026), mit dem Feld als Pfad */
 const KZ83_FEHLT =
-  "'$/Elster[1]/DatenTeil[1]/Nutzdatenblock[1]/Nutzdaten[1]/Anmeldungssteuern[1]/Steuerfall[1]/Umsatzsteuervoranmeldung[1]/Kz83[1]$': " +
-  "Das Feld muss angegeben werden.";
+  "Bitte machen Sie Angaben im Feld '$/Elster[1]/DatenTeil[1]/Nutzdatenblock[1]/Nutzdaten[1]/Anmeldungssteuern[1]/Steuerfall[1]/Umsatzsteuervoranmeldung[1]/Kz83[1]$'.";
 
 /** Minimalprüfung: Tags korrekt verschachtelt, Wurzel Elster, bei der Voranmeldung Kz83 vorhanden. */
 export function checkXml(xml: string): string | undefined {

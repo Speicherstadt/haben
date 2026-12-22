@@ -25,9 +25,9 @@ describe("mitPruefgrund", () => {
     expect(mitPruefgrund(ALLGEMEIN, xml, "")).toBe("Feld „Steuernummer“: Sie haben eine ungültige Steuernummer angegeben.");
   });
 
-  it("nennt alle Gründe, jeden einmal", () => {
+  it("nennt alle Gründe, jeden einmal und auf einer eigenen Zeile", () => {
     const xml = puffer("Bitte machen Sie Angaben im Feld '$PLZ$'.", "Das Erstellungsdatum ist ein Pflichtfeld.", "Bitte machen Sie Angaben im Feld '$PLZ$'.");
-    expect(mitPruefgrund(ALLGEMEIN, xml, "")).toBe("Bitte machen Sie Angaben im Feld „PLZ“. Das Erstellungsdatum ist ein Pflichtfeld.");
+    expect(mitPruefgrund(ALLGEMEIN, xml, "")).toBe("Bitte machen Sie Angaben im Feld „PLZ“.\nDas Erstellungsdatum ist ein Pflichtfeld.");
   });
 
   it("schreibt Kennzahlen wie in Haben, auch ohne Anführungszeichen im Text von ERiC", () => {
@@ -47,16 +47,40 @@ describe("mitPruefgrund", () => {
     expect(mitPruefgrund(ALLGEMEIN, xml(0), gesendet(2))).toBe("Feld „E8122110“: Ungültige Identifikationsnummer.");
   });
 
+  it("zählt auch tiefere Abschnitte, neben leeren und mit Namensraum-Präfix", () => {
+    const gesendet = `<Elster><AE><Einzel/><Einzel><Besitzdauer/><Besitzdauer/></Einzel></AE><x:group><x:genInfo.company/><x:genInfo.company/></x:group></Elster>`;
+    const xml = (pfad: string) => puffer(`Feld '$/Elster[1]/${pfad}$' fehlt.`);
+    expect(mitPruefgrund(ALLGEMEIN, xml("AE[1]/Einzel[2]/Besitzdauer[1]/E8122104[1]"), gesendet)).toBe("Feld „E8122104 (Einzel 2, Besitzdauer 1)“ fehlt.");
+    expect(mitPruefgrund(ALLGEMEIN, xml("y:group[1]/y:genInfo.company[1]/y:name[1]"), gesendet)).toBe("Feld „y:name (y:genInfo.company 1)“ fehlt.");
+  });
+
+  it("nimmt den Abschnitt aus dem Feldidentifikator, wenn der Text kein Feld nennt", () => {
+    // Wie die Regeln der Anlage AVEÜR (Jahresdokumentation E77 2025, etwa Euer_608165)
+    const meldung = (nummer: number) =>
+      `<FehlerRegelpruefung><Nutzdatenticket>1</Nutzdatenticket><Feldidentifikator>/Elster[1]/Andere[1]/Einz[${nummer}]/E6007364[1]</Feldidentifikator><Mehrfachzeilenindex>${nummer}</Mehrfachzeilenindex><Text>Der eingetragene Buchwert ist falsch.</Text></FehlerRegelpruefung>`;
+    const xml = `<EricBearbeiteVorgang>${meldung(1)}${meldung(3)}</EricBearbeiteVorgang>`;
+    expect(mitPruefgrund(ALLGEMEIN, xml, `<Elster><Andere><Einz/><Einz/><Einz/></Andere></Elster>`)).toBe(
+      "Der eingetragene Buchwert ist falsch. (Einz 1)\nDer eingetragene Buchwert ist falsch. (Einz 3)",
+    );
+  });
+
   it("nennt Eintrag und Zeile im Vordruck, wenn ERiC sie neben dem Text angibt", () => {
     // So bei Datenarten ohne Kontexte wie der Zusammenfassenden Meldung: nur der Feldname, der Eintrag im Mehrfachzeilenindex
     const meldung = (eintrag: number, zeile = "") =>
       `<FehlerRegelpruefung><Nutzdatenticket>1</Nutzdatenticket><Feldidentifikator>betrag</Feldidentifikator><Mehrfachzeilenindex>${eintrag}</Mehrfachzeilenindex>${zeile}<Text>Bitte machen Sie Angaben im Feld '$betrag$'.</Text></FehlerRegelpruefung>`;
     const xml = (...meldungen: string[]) => `<EricBearbeiteVorgang>${meldungen.join("")}</EricBearbeiteVorgang>`;
     expect(mitPruefgrund(ALLGEMEIN, xml(meldung(3), meldung(7)), "")).toBe(
-      "Bitte machen Sie Angaben im Feld „betrag“. (Eintrag 3) Bitte machen Sie Angaben im Feld „betrag“. (Eintrag 7)",
+      "Bitte machen Sie Angaben im Feld „betrag“. (Eintrag 3)\nBitte machen Sie Angaben im Feld „betrag“. (Eintrag 7)",
     );
     expect(mitPruefgrund(ALLGEMEIN, xml(meldung(1, "<VordruckZeilennummer>12a</VordruckZeilennummer>")), "")).toBe(
       "Bitte machen Sie Angaben im Feld „betrag“. (Zeile 12a im Vordruck)",
+    );
+  });
+
+  it("kürzt den Feldschlüssel formaler Fehler auf den Namen", () => {
+    // Name des Feldes/lfdNr.Zeile@USB (Jahresdokumentation ZMDO, Parameter für Fehlertexte)
+    expect(mitPruefgrund(ALLGEMEIN, puffer("Das Feld '$name_Unternehmen/1.1$' enthält ein oder mehrere ungültige Zeichen."), "")).toBe(
+      "Das Feld „name_Unternehmen“ enthält ein oder mehrere ungültige Zeichen.",
     );
   });
 

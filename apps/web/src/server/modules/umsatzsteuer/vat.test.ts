@@ -183,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung (Postgres)", () => {
     // Der simulierte Client lehnt eine Voranmeldung ohne Kz 83 ab; Haben setzt sie immer, deshalb fällt sie hier unterwegs weg
     const client = new FakeElsterClient();
     const ohneKz83: ElsterClient = { ...liveClient(), validate: (xml) => client.validate(xml.replace(/<Kz83>[^<]*<\/Kz83>/, "")) };
-    const grund = { ok: false, code: 610001002, message: "„Kz 83“: Das Feld muss angegeben werden." };
+    const grund = { ok: false, code: 610001002, message: "Bitte machen Sie Angaben im Feld „Kz 83“." };
     expect(await vat.submitReturn(actor, draft.id, ohneKz83, { kind: "validate", herstellerId: "12345" })).toMatchObject(grund);
     expect(await vat.submissionsFor([draft.id])).toMatchObject([{ kind: "validate", ...grund }]);
   });

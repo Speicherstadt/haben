@@ -31,7 +31,7 @@ describe("FakeElsterClient", () => {
     expect((await client.validate("kein xml")).ok).toBe(false);
     const ohneKz83 = await client.validate(xml().replace(/<Kz83>[^<]*<\/Kz83>/, ""));
     expect(ohneKz83.ok).toBe(false);
-    expect(ohneKz83.message).toBe("„Kz 83“: Das Feld muss angegeben werden.");
+    expect(ohneKz83.message).toBe("Bitte machen Sie Angaben im Feld „Kz 83“.");
   });
 
   it("lehnt mit einem Rückgabepuffer ab, der wohlgeformt ist und denselben Grund nennt wie die Meldung", async () => {

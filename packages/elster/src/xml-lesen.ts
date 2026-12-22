@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 
-/** Helfer zum Lesen der Antworten von ERiC und Server, die fast-xml-parser geliefert hat (Attribute mit Präfix @) */
+/** Helfer zum Lesen der Antworten von ERiC und Server mit fast-xml-parser; Attribute liefert nur der Parser in postfach.ts, mit Präfix @ */
 
 export type Node = Record<string, unknown>;
 
