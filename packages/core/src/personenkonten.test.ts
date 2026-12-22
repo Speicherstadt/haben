@@ -85,18 +85,24 @@ describe("Schalter „DATEV-Personenkonten“ ab einem Jahr", () => {
 
 describe("Sammelkreditor für Belege ohne Lieferant (#1439)", () => {
   const gebucht = [2024, 2025, 2026, 2026, 2027];
+  // Jahre mit Buchung oder Storno eines stornierten Belegs ohne Lieferanten (Storno-Paar)
+  const storniert = [2024, 2026, 2027];
 
-  it("trifft beim ersten Eintragen kein Jahr: Ohne ihn lehnte der Export jeden Beleg ohne Lieferanten ab", () => {
-    expect(sammelkreditorBetroffen(null, 70000, 2025, gebucht, 2026)).toEqual([]);
-    expect(sammelkreditorBetroffen(70000, 70000, 2025, gebucht, 2026)).toEqual([]);
+  it("trifft beim ersten Eintragen nur Jahre mit Storno-Paaren ohne Lieferanten: Andere Belege ohne Lieferanten lehnte der Export ab", () => {
+    expect(sammelkreditorBetroffen(null, 70000, 2025, gebucht, 2026, [])).toEqual([]);
+    // Ein Storno-Paar stand ohne ihn auf dem Sammelkonto, mit ihm geht es auf ihn; nur Jahre mit Personenkonten bis heute
+    expect(sammelkreditorBetroffen(null, 70000, 2025, gebucht, 2026, storniert)).toEqual([2026]);
+    expect(sammelkreditorBetroffen(null, 70000, null, gebucht, 2026, storniert)).toEqual([]);
+    expect(sammelkreditorBetroffen(70000, 70000, 2025, gebucht, 2026, storniert)).toEqual([]);
+    expect(sammelkreditorBetroffen(null, null, 2025, gebucht, 2026, storniert)).toEqual([]);
   });
 
   it("nennt beim Ändern und Leeren die gebuchten Jahre bis heute mit Personenkonten", () => {
-    expect(sammelkreditorBetroffen(70000, 70001, 2025, gebucht, 2026)).toEqual([2025, 2026]);
-    expect(sammelkreditorBetroffen(70000, null, 2026, gebucht, 2026)).toEqual([2026]);
+    expect(sammelkreditorBetroffen(70000, 70001, 2025, gebucht, 2026, [])).toEqual([2025, 2026]);
+    expect(sammelkreditorBetroffen(70000, null, 2026, gebucht, 2026, [])).toEqual([2026]);
     // Ohne Personenkonten steht er in keinem Stapel
-    expect(sammelkreditorBetroffen(70000, 70001, null, gebucht, 2026)).toEqual([]);
-    expect(sammelkreditorBetroffen(70000, 70001, 2027, gebucht, 2026)).toEqual([]);
+    expect(sammelkreditorBetroffen(70000, 70001, null, gebucht, 2026, storniert)).toEqual([]);
+    expect(sammelkreditorBetroffen(70000, 70001, 2027, gebucht, 2026, storniert)).toEqual([]);
   });
 });
 

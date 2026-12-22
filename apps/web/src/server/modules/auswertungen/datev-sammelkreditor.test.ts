@@ -123,6 +123,9 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     return saldo;
   };
 
+  /** Konto, Gegenkonto und Betrag je Zeile: Ein erneuter Export desselben Zeitraums soll dieselben Konten liefern */
+  const buchungen = (bytes: Uint8Array) => parseDatevBuchungsstapel(bytes).bookings.map((b) => [b.account, b.contraAccount, b.amount]);
+
   it.each([
     ["SKR03", "ist"],
     ["SKR04", "soll"],
@@ -182,6 +185,103 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     },
     20_000,
   );
+
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)(
+    "%s, %s: bezahlter Beleg ohne Lieferanten, im Folgejahr samt Zahlung storniert: der Stapel des Belegs bleibt gleich, der Sammelkreditor gleicht sich aus",
+    async (kr, versteuerung) => {
+      await reset(kr, versteuerung);
+      await sql`delete from vat_returns`;
+      await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
+      const parkschein = await beleg(null, 11_90, "2026-11-20");
+      await bezahlen(parkschein, 11_90, "2026-11-23");
+      await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 11, 'sent', 0, 0, 0, 0, now())`;
+      const ABGABE_2026 = new Date(2027, 0, 5);
+      const erster = (await datev.datevExport(2026, ABGABE_2026, inhaber)).bytes;
+      // Beleg und Zahlung auf dem Sammelkreditor, ausgeglichen
+      expect(salden(erster).get("70000")).toBe(0);
+      // Im Januar storniert, die Zahlung wird mit aufgehoben; beides am Tag des Stornos
+      const [zuordnung] = await sql`select id from allocations where document_id = ${parkschein}`;
+      const { cancelDocument } = await import("../belege/cancellation.ts");
+      const storno = await cancelDocument(actor, parkschein, { reason: "doppelt erfasst", allocationIds: [zuordnung!.id] }, "2027-01-12");
+      expect(storno.date).toBe("2027-01-12");
+      const stapel2027 = salden((await datev.datevExport(2027, new Date(2027, 1, 1), inhaber)).bytes);
+      const erneut = (await datev.datevExport(2026, ABGABE_2026, inhaber)).bytes;
+      await sql`delete from vat_returns`;
+
+      expect(buchungen(erneut)).toEqual(buchungen(erster));
+      expect(stapel2027.get("70000")).toBe(0);
+      for (const stapel of [salden(erster), stapel2027]) expect(stapel.has(SAMMELKONTO[kr])).toBe(false);
+    },
+    20_000,
+  );
+
+  it.each([
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+  ] as const)(
+    "%s, %s: Storno in einem späteren Monat: der Monatsstapel des Belegs bleibt beim erneuten Export gleich, der Sammelkreditor gleicht sich aus",
+    async (kr, versteuerung) => {
+      await reset(kr, versteuerung);
+      await sql`delete from vat_returns`;
+      await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
+      const parkschein = await beleg(null, 11_90, "2026-05-10");
+      await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 5, 'sent', 0, 0, 0, 0, now())`;
+      const mai = (await datev.datevExport(2026, HERBST_2026, inhaber, "m5")).bytes;
+      expect(salden(mai).get("70000")).toBe(-11_90);
+      const { cancelDocument } = await import("../belege/cancellation.ts");
+      expect((await cancelDocument(actor, parkschein, { reason: "doppelt erfasst" }, "2026-06-15")).date).toBe("2026-06-15");
+      const juni = salden((await datev.datevExport(2026, HERBST_2026, inhaber, "m6")).bytes);
+      const maiErneut = (await datev.datevExport(2026, HERBST_2026, inhaber, "m5")).bytes;
+      await sql`delete from vat_returns`;
+
+      expect(buchungen(maiErneut)).toEqual(buchungen(mai));
+      expect({ sammelkreditor: -11_90 + (juni.get("70000") ?? 0), sammelkonto: juni.get(SAMMELKONTO[kr]) ?? 0 }).toEqual({ sammelkreditor: 0, sammelkonto: 0 });
+      expect(juni.has(SAMMELKONTO[kr])).toBe(false);
+    },
+    20_000,
+  );
+
+  it("fragt beim ersten Eintragen nach einer Bestätigung, wenn ein Jahr mit Personenkonten ein Storno-Paar ohne Lieferanten hat", async () => {
+    await reset("SKR03", "ist");
+    await sql`delete from vat_returns`;
+    await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
+    const { cancelDocument } = await import("../belege/cancellation.ts");
+    const parkschein = await beleg(null, 11_90, "2026-03-02");
+    await cancelDocument(actor, parkschein, { reason: "doppelt erfasst" }, "2026-03-04");
+    // Ohne Sammelkreditor steht das Paar auf dem Sammelkonto (#452), so kann es schon bei der Steuerberatung liegen
+    const ohneBytes = (await datev.datevExport(2026, HERBST_2026, inhaber)).bytes;
+    const ohne = salden(ohneBytes);
+    expect([ohne.get("1600"), ohne.has("70000")]).toEqual([0, false]);
+
+    const JUNI = new Date(2026, 5, 1);
+    await expect(datev.saveDatevNumbers(actor, einstellung(70000), JUNI)).rejects.toThrow(
+      "Die Änderung betrifft den Buchungsstapel für 2026, der schon Buchungen hat. Ein schon an die Steuerberatung gegebener Stapel sieht danach anders aus; bestätige das ausdrücklich.",
+    );
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBeNull();
+    await datev.saveDatevNumbers(actor, einstellung(70000, { bestaetigt: true }), JUNI);
+    const mit = salden((await datev.datevExport(2026, HERBST_2026, inhaber)).bytes);
+    expect([mit.get("70000"), mit.has("1600")]).toEqual([0, false]);
+    // Geändert geht das Paar auf die neue Nummer, geleert zurück aufs Sammelkonto wie ohne Sammelkreditor
+    await datev.saveDatevNumbers(actor, einstellung(70005, { bestaetigt: true }), JUNI);
+    expect(salden((await datev.datevExport(2026, HERBST_2026, inhaber)).bytes).get("70005")).toBe(0);
+    await datev.saveDatevNumbers(actor, einstellung(null, { bestaetigt: true }), JUNI);
+    expect(buchungen((await datev.datevExport(2026, HERBST_2026, inhaber)).bytes)).toEqual(buchungen(ohneBytes));
+  });
+
+  it("fragt beim ersten Eintragen nicht, wenn Storno-Paare einen Lieferanten haben oder vor den Personenkonten liegen", async () => {
+    await reset("SKR04", "soll");
+    await sql`delete from vat_returns`;
+    await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
+    const { cancelDocument } = await import("../belege/cancellation.ts");
+    const papierwerk = await contacts.createContact(actor, lieferant("Papierwerk Süd AG", { kreditorNr: 70001 }));
+    await cancelDocument(actor, await beleg(papierwerk.id, 119_00, "2026-03-02"), { reason: "doppelt erfasst" }, "2026-03-04");
+    await cancelDocument(actor, await beleg(null, 11_90, "2025-12-01"), { reason: "doppelt erfasst" }, "2025-12-03");
+    await datev.saveDatevNumbers(actor, einstellung(70000), new Date(2026, 5, 1));
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBe(70000);
+  });
 
   it("ohne Eintrag lehnt der Export einen Beleg ohne Lieferanten ab wie bisher", async () => {
     await reset("SKR03", "soll");

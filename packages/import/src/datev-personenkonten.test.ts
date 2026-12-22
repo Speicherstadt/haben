@@ -381,8 +381,9 @@ describe.each(["SKR03", "SKR04"] as const)("Personenkonten im Buchungsstapel, %s
       });
     });
 
-    it("lässt Buchung und Storno ohne Lieferanten auf dem Sammelkonto, auch über die Jahresgrenze (#452)", () => {
-      // Das Original kann in einem Stapel von vor der Einstellung auf dem Sammelkonto stehen; sein Storno gehört dorthin
+    it("setzt ihn auch bei Buchung und Storno ein, im selben Stapel und über die Jahresgrenze, wie den Kreditor eines Lieferanten", () => {
+      // Das Original stand vor dem Storno unstorniert auf dem Sammelkreditor im Stapel seines Zeitraums. Sein Storno gleicht
+      // ihn dort aus, auch in einem späteren Stapel, und ein erneuter Export des ersten Zeitraums bleibt bei ihm
       const original = { ...parkschein, id: "a", storniert: true };
       const storno = {
         ...entry(
@@ -396,9 +397,22 @@ describe.each(["SKR03", "SKR04"] as const)("Personenkonten im Buchungsstapel, %s
       for (const stapel of [[original], [storno], [original, storno]]) {
         const result = personenkontenEinsetzen(stapel, s, SAMMELKREDITOR);
         if (!("entries" in result)) throw new Error(result.probleme.join("\n"));
-        expect(result.entries.flatMap((e) => e.lines.map((l) => l.account))).toContain(s.verbindlichkeiten);
-        expect(result.entries.flatMap((e) => e.lines.map((l) => l.account))).not.toContain("70000");
+        const konten = result.entries.flatMap((e) => e.lines.map((l) => l.account));
+        expect(konten).toContain("70000");
+        expect(konten).not.toContain(s.verbindlichkeiten);
+        expect(result.verwendet).toEqual([]);
       }
+      // Ohne Sammelkreditor bleiben beide auf dem Sammelkonto wie bisher (#452)
+      const ohne = personenkontenEinsetzen([original, storno], s, null);
+      if (!("entries" in ohne)) throw new Error(ohne.probleme.join("\n"));
+      expect(ohne.entries.flatMap((e) => e.lines.map((l) => l.account))).toEqual([
+        k.aufwand,
+        k.vorsteuer,
+        s.verbindlichkeiten,
+        k.aufwand,
+        k.vorsteuer,
+        s.verbindlichkeiten,
+      ]);
     });
 
     it("lässt Eröffnungsbuchungen auf dem Sammelkonto", () => {
