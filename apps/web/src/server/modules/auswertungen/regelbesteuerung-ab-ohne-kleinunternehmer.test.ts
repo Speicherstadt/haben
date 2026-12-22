@@ -114,6 +114,37 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
     });
   }
 
+  /** Festgeschriebene Rechnung von Januar über eine Leistung im Vorjahr, Positionen als [Netto in Cent, Satz] */
+  async function rechnungUeberVorjahr(positionen: readonly (readonly [number, 0 | 700 | 1900])[]) {
+    await sql`update company set strasse = 'Musterweg 1', plz = '93047', ort = 'Regensburg', email = 'info@example.test',
+      steuernummer = '198/113/10010', iban = 'DE89370400440532013000' where id = 1`;
+    const contact = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Nordwerk Test GmbH",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "rechnung@example.test",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const draft = await invoices.createDraft(actor, {
+      contactId: contact.id,
+      issueDate: januar,
+      serviceFrom: `${vj}-12-20`,
+      serviceTo: `${vj}-12-20`,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      taxTreatment: "regulaer",
+      lines: positionen.map(([unitPrice, taxRate]) => ({ description: "Leistung", quantity: 1000, unit: "Psch." as const, unitPrice, taxRate })),
+    });
+    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+  }
+
   it.each(VARIANTEN)("Beispiel aus dem Issue: speicherbar, keine Umsatzsteuer für das Vorjahr, das laufende Jahr bleibt (%s, %s)", async (kr, versteuerung) => {
     await regelbesteuert(kr, versteuerung);
     await ohneSteuer(`${vj}-12-20`, kr);
@@ -184,33 +215,20 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
 
   it.each(VARIANTEN)("eine Rechnung mit Umsatzsteuer über eine Leistung vor dem Tag sperrt, auch später gestellt (%s, %s)", async (kr, versteuerung) => {
     await regelbesteuert(kr, versteuerung);
-    await sql`update company set strasse = 'Musterweg 1', plz = '93047', ort = 'Regensburg', email = 'info@example.test',
-      steuernummer = '198/113/10010', iban = 'DE89370400440532013000' where id = 1`;
-    const contact = await contacts.createContact(actor, {
-      kundennummer: "",
-      name: "Nordwerk Test GmbH",
-      strasse: "Hafenstraße 5",
-      plz: "20457",
-      ort: "Hamburg",
-      land: "DE",
-      email: "rechnung@example.test",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-    });
-    const draft = await invoices.createDraft(actor, {
-      contactId: contact.id,
-      issueDate: januar,
-      serviceFrom: `${vj}-12-20`,
-      serviceTo: `${vj}-12-20`,
-      paymentTermDays: 14,
-      format: "zugferd",
-      note: "",
-      taxTreatment: "regulaer",
-      lines: [{ description: "Leistung", quantity: 1000, unit: "Psch." as const, unitPrice: 10_000, taxRate: 1900 }],
-    });
-    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await rechnungUeberVorjahr([[10_000, 1900]]);
+    await expect(speichern(januar)).rejects.toThrow("eine festgeschriebene Rechnung mit Umsatzsteuer");
+    await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("darunter ist schon");
+  });
+
+  // Unter Ist bucht die offene Rechnung nichts, nur die Rechnung selbst kann sperren. 133 € zu 19 % und −133 € zu 7 %
+  // ergeben in der Summe 0 € Steuer, ausgewiesen ist sie trotzdem je Satz (§ 14 Abs. 4 Nr. 8 UStG)
+  it.each(["SKR03", "SKR04"] as const)("sperrt auch, wenn sich die Steuer je Satz zu 0 aufhebt (%s, ist)", async (kr) => {
+    await regelbesteuert(kr, "ist");
+    await rechnungUeberVorjahr([
+      [70_000, 1900],
+      [-190_000, 700],
+      [200_000, 0],
+    ]);
     await expect(speichern(januar)).rejects.toThrow("eine festgeschriebene Rechnung mit Umsatzsteuer");
     await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("darunter ist schon");
   });

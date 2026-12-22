@@ -73,7 +73,9 @@ LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
         CASE WHEN nur_steuerlich THEN 'eine festgeschriebene Rechnung mit Umsatzsteuer' ELSE 'eine festgeschriebene Rechnung' END
       FROM rechnungen r
       WHERE (von IS NULL OR r.ende >= von) AND (bis IS NULL OR r.anfang <= bis)
-        AND (NOT nur_steuerlich OR r.tax <> 0)
+        -- Auch je Satz ausgewiesene Steuer, die sich in der Summe zu 0 aufhebt
+        AND (NOT nur_steuerlich OR r.tax <> 0
+          OR EXISTS (SELECT FROM invoice_lines l WHERE l.invoice_id = r.id AND l.tax_rate <> 0 AND l.net <> 0))
         AND NOT EXISTS (SELECT FROM stornierte_rechnungen s WHERE s.id = r.id)
     UNION ALL
     SELECT max(ende), 'eine gesendete Voranmeldung' FROM (
