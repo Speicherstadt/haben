@@ -7,6 +7,7 @@ import {
   kontaktwege,
   MAX_KOMMUNIKATION_JE_ART,
   telefonText,
+  type Versandart,
 } from "@haben/core";
 import {
   mapSevContactWays,
@@ -71,8 +72,20 @@ function currentWays(contact: { kommunikation: KommunikationEintrag[]; email: st
 }
 
 /**
- * Ergänzt die Kontaktwege eines Kontakts. Gibt zurück, was fehlt und warum, und `hint`, wenn Rechnungen danach an andere
- * Adressen gehen als vorher: Eine zweite allgemeine Adresse bekommt sie mit, auch beim automatischen Versand.
+ * Hat ein Kontakt nur Rechnungsadressen, bleiben sie Allgemein: Rechnungen gehen auch so dorthin, und Angebote haben einen
+ * Empfänger. Zwecke, die schon in Haben stehen, bleiben.
+ */
+function withOfferRecipient(contact: { kommunikation: KommunikationEintrag[] }, ways: KommunikationEintrag[]): KommunikationEintrag[] {
+  const mails = ways.filter((e) => e.art === "email");
+  if (contact.kommunikation.some((e) => e.art === "email") || mails.some((e) => e.zweck !== "buchhaltung")) return ways;
+  return ways.map((e) => (e.art === "email" ? { ...e, zweck: "allgemein" } : e));
+}
+
+/**
+ * Ergänzt die Kontaktwege eines Kontakts. Gibt zurück, was fehlt und warum, und `hint`, wenn Belege danach an andere
+ * Adressen gehen als vorher: Eine zweite allgemeine Adresse bekommt sie mit, auch beim automatischen Versand. Was Haben nicht
+ * annimmt, steht nur beim ersten Mal da und solange dem Kontakt diese Art ganz fehlt: Sonst bliebe der Abruf für immer offen,
+ * auch wenn der richtige Wert längst in Haben steht.
  */
 export async function addSevdeskContactWays(
   tx: Tx,
@@ -82,33 +95,46 @@ export async function addSevdeskContactWays(
 ): Promise<{ problems: string[]; hint: string | null }> {
   const c = schema.contacts;
   const [contact] = await tx.select({ kommunikation: c.kommunikation, email: c.email, telefon: c.telefon }).from(c).where(eq(c.id, contactId));
-  const problems: string[] = [];
+  const rejected: { art: KommunikationArt; problem: string }[] = [];
+  const reject = (way: KommunikationEintrag, reason: string) => rejected.push({ art: way.art, problem: `${TYPE_LABELS[way.art]} „${way.wert}“: ${reason}` });
   const incoming: KommunikationEintrag[] = [];
   for (const way of mapSevContactWays(ways)) {
     const checked = kommunikationSchema.safeParse([way]);
     if (checked.success) incoming.push(...checked.data);
-    else problems.push(`${TYPE_LABELS[way.art]} „${way.wert}“: ${checked.error.issues[0]!.message}`);
+    else reject(way, checked.error.issues[0]!.message);
   }
   const before = kontaktwege(contact!);
-  const after = currentWays(contact!, incoming);
+  const added = currentWays(contact!, incoming);
   const known = new Set(history.flatMap((version) => kontaktwege(version as Parameters<typeof kontaktwege>[0]).map(keyOf)));
   for (const way of incoming) {
     if (known.has(keyOf(way))) continue;
-    if (after.filter((e) => e.art === way.art).length < MAX_KOMMUNIKATION_JE_ART) after.push(way);
-    else problems.push(`${TYPE_LABELS[way.art]} „${way.wert}“: höchstens ${MAX_KOMMUNIKATION_JE_ART} je Kontakt`);
+    if (added.filter((e) => e.art === way.art).length < MAX_KOMMUNIKATION_JE_ART) added.push(way);
+    else reject(way, `höchstens ${MAX_KOMMUNIKATION_JE_ART} je Kontakt`);
   }
+  const after = withOfferRecipient(contact!, added);
+  const problems = rejected.filter((r) => contact!.kommunikation.length === 0 || !after.some((e) => e.art === r.art)).map((r) => r.problem);
   const text = (list: KommunikationEintrag[]) => list.map((e) => `${keyOf(e)} ${e.zweck}`).join("\n");
   if (text(after) === text(before)) return { problems, hint: null };
   await tx
     .update(c)
     .set({ kommunikation: after, email: emailText(after), telefon: telefonText(after) })
     .where(eq(c.id, contactId));
-  return { problems, hint: recipientHint(empfaengerFuer(before, "rechnung"), empfaengerFuer(after, "rechnung")) };
+  return { problems, hint: recipientHint(before, after) };
 }
 
-function recipientHint(before: string[], after: string[]): string | null {
-  const same = joinEmails(before).toLowerCase() === joinEmails(after).toLowerCase();
-  if (same || (before.length === 0 && after.length < 2)) return null;
-  const instead = before.length > 0 ? ` statt an ${joinEmails(before)}` : "";
-  return `Rechnungen gehen an ${joinEmails(after)}${instead}. Passt das nicht, ändere am Kontakt den Zweck der Adressen.`;
+const DISPATCH_LABELS: Record<Versandart, string> = { rechnung: "Rechnungen", mahnung: "Mahnungen", angebot: "Angebote" };
+const listFormat = new Intl.ListFormat("de", { type: "conjunction" });
+
+/** Belege, die jetzt an andere Adressen gehen; Arten mit demselben Wechsel in einem Satz */
+function recipientHint(before: KommunikationEintrag[], after: KommunikationEintrag[]): string | null {
+  const changes = new Map<string, string[]>();
+  for (const versand of Object.keys(DISPATCH_LABELS) as Versandart[]) {
+    const [old, now] = [empfaengerFuer(before, versand), empfaengerFuer(after, versand)];
+    if (joinEmails(old).toLowerCase() === joinEmails(now).toLowerCase() || (old.length === 0 && now.length < 2)) continue;
+    const change = `gehen an ${joinEmails(now)}${old.length > 0 ? ` statt an ${joinEmails(old)}` : ""}.`;
+    changes.set(change, [...(changes.get(change) ?? []), DISPATCH_LABELS[versand]]);
+  }
+  if (changes.size === 0) return null;
+  const sentences = [...changes].map(([change, labels]) => `${listFormat.format(labels)} ${change}`);
+  return `${sentences.join(" ")} Passt das nicht, ändere am Kontakt den Zweck der Adressen.`;
 }

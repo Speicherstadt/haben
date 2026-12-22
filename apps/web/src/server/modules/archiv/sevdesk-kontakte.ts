@@ -111,9 +111,10 @@ async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails, 
     .select({ leitwegId: c.leitwegId, skonto: c.skonto, iban: c.iban, taxTreatment: c.taxTreatment, isCustomer: c.isCustomer })
     .from(c)
     .where(eq(c.id, contactId));
-  // Skonto am Kontakt gilt in Haben für Rechnungen an ihn, nicht für seine Rechnungen an dich
+  // Skonto am Kontakt gilt in Haben für Rechnungen an ihn, nicht für seine Rechnungen an dich: beim Lieferanten nur im Archiv,
+  // ohne Punkt beim Abruf, wie die übrigen Angaben ohne Feld in Haben
   const skonto = contact!.isCustomer ? details.skonto : null;
-  if (details.skonto && !skonto) problems.skonto = "Skonto: gilt in Haben nur für Kunden, beim Lieferanten nur im Archiv";
+  if (!contact!.isCustomer) delete problems.skonto;
   const neverFilled = (column: string) => history.every((version) => version[column] == null || version[column] === "");
   const values = {
     ...(details.leitwegId && neverFilled("leitweg_id") ? { leitwegId: details.leitwegId } : {}),

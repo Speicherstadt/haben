@@ -80,9 +80,9 @@ export async function sevdeskSicherungsplan(
   melde(`Buchhaltungsversion ${version}. Kontakte und Artikel …`);
   await schritt("Kontakte", async () => {
     await alle(client.contactAddresses());
-    for (const type of SEV_WAY_TYPES) await alle(client.communicationWays(type));
     await alle(client.contacts());
   });
+  for (const type of SEV_WAY_TYPES) await schritt(`Kontaktwege ${type}`, () => alle(client.communicationWays(type)));
   await schritt("Personenkonten", () => alle(client.accountingContacts()));
   await schritt("Artikel", async () => {
     await alle(client.parts());

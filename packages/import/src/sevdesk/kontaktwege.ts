@@ -1,4 +1,4 @@
-import type { KommunikationEintrag } from "@haben/core";
+import { type KommunikationEintrag, normalizeTelefon, splitEmails } from "@haben/core";
 import type { SevCommunicationWay } from "./types.ts";
 
 /*
@@ -22,31 +22,33 @@ function telefonZweck(type: string, key: string): string {
   return key === KEY.privat ? "privat" : "arbeit";
 }
 
+/** Ein Eintrag von sevDesk als Kontaktwege; ein E-Mail-Feld kann wie in Haben mehrere Adressen nennen */
+function entriesOf(way: SevCommunicationWay): KommunikationEintrag[] {
+  const type = way.type?.toUpperCase() ?? "";
+  const key = String(way.key?.id ?? "");
+  if (type === "EMAIL")
+    return splitEmails(way.value).map((wert) => ({ art: "email", zweck: key === KEY.rechnungsadresse ? "buchhaltung" : "allgemein", wert }));
+  const wert = normalizeTelefon(way.value ?? "");
+  if (!wert) return [];
+  if (type === "PHONE" || type === "MOBILE") return [{ art: "telefon", zweck: telefonZweck(type, key), wert }];
+  return type === "WEB" ? [{ art: "webseite", zweck: "allgemein", wert }] : [];
+}
+
 /**
- * Kontaktwege eines Kontakts: der Hauptweg zuerst, sonst in der Reihenfolge von sevDesk, jeder Wert je Art einmal. Eine
- * Faxnummer steht hinter den Telefonnummern, weil die erste Nummer als `telefon` am Kontakt gilt. Ist die Rechnungsadresse
- * die einzige E-Mail-Adresse, bleibt sie Allgemein: Rechnungen gehen auch so dorthin, und Angebote haben einen Empfänger.
+ * Kontaktwege eines Kontakts: der Hauptweg zuerst, sonst in der Reihenfolge von sevDesk. Eine Faxnummer steht immer hinter
+ * den Telefonnummern, auch als Hauptweg, weil die erste Nummer als `telefon` am Kontakt gilt. Jeder Wert kommt je Art einmal;
+ * steht eine E-Mail-Adresse auch als Rechnungsadresse in sevDesk, gilt dieser Zweck.
  */
 export function mapSevContactWays(ways: readonly SevCommunicationWay[]): KommunikationEintrag[] {
-  const rank = (way: SevCommunicationWay) => (isMain(way) ? 0 : String(way.key?.id ?? "") === KEY.fax ? 2 : 1);
-  const out: KommunikationEintrag[] = [];
-  for (const way of [...ways].sort((a, b) => rank(a) - rank(b))) {
-    const wert = way.value?.trim() ?? "";
-    const type = way.type?.toUpperCase() ?? "";
-    const key = String(way.key?.id ?? "");
-    const entry: KommunikationEintrag | null =
-      type === "EMAIL"
-        ? { art: "email", zweck: key === KEY.rechnungsadresse ? "buchhaltung" : "allgemein", wert }
-        : type === "PHONE" || type === "MOBILE"
-          ? { art: "telefon", zweck: telefonZweck(type, key), wert }
-          : type === "WEB"
-            ? { art: "webseite", zweck: "allgemein", wert }
-            : null;
-    if (!entry || !wert || out.some((e) => e.art === entry.art && e.wert.toLowerCase() === wert.toLowerCase())) continue;
-    out.push(entry);
+  const rank = (way: SevCommunicationWay) => (String(way.key?.id ?? "") === KEY.fax && way.type?.toUpperCase() === "PHONE" ? 2 : isMain(way) ? 0 : 1);
+  const out = new Map<string, KommunikationEintrag>();
+  for (const entry of [...ways].sort((a, b) => rank(a) - rank(b)).flatMap(entriesOf)) {
+    const id = `${entry.art} ${entry.wert.toLowerCase()}`;
+    const known = out.get(id);
+    if (!known) out.set(id, entry);
+    else if (entry.zweck === "buchhaltung") out.set(id, { ...known, zweck: entry.zweck });
   }
-  const mails = out.filter((e) => e.art === "email");
-  return out.map((e) => (mails.length === 1 && e.art === "email" ? { ...e, zweck: "allgemein" } : e));
+  return [...out.values()];
 }
 
 /** Kontaktwege je Kontakt, in der Reihenfolge der Antwort */

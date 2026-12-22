@@ -139,12 +139,51 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kon
     ];
     const zweck = "Passt das nicht, ändere am Kontakt den Zweck der Adressen.";
     expect(await run()).toEqual([
-      `Altbau KG: Rechnungen gehen an buchhaltung@altbau.example statt an post@altbau.example. ${zweck}`,
-      `Zweipost OHG: Rechnungen gehen an eins@zweipost.example, zwei@zweipost.example statt an eins@zweipost.example. ${zweck}`,
+      `Altbau KG: Rechnungen und Mahnungen gehen an buchhaltung@altbau.example statt an post@altbau.example. ${zweck}`,
+      `Zweipost OHG: Rechnungen, Mahnungen und Angebote gehen an eins@zweipost.example, zwei@zweipost.example statt an eins@zweipost.example. ${zweck}`,
     ]);
     // „Kein Skonto“ (leere Liste) bleibt
     expect((await contact("Altbau KG")).skonto).toEqual([]);
     expect(await run()).toEqual([]);
+  });
+
+  it("nimmt Rechnungsadressen nur als Allgemein, wenn der Kontakt keine andere gültige Adresse hat", async () => {
+    await sql`insert into contacts (name, sevdesk_id, email, kommunikation) values
+      ('Eigenpost AG', '78', 'info@eigenpost.example', '[{"art":"email","zweck":"allgemein","wert":"info@eigenpost.example"}]'::jsonb)`;
+    contacts = [
+      { id: "77", name: "Einpost GmbH", category: { id: "3" } },
+      { id: "78", name: "Eigenpost AG", category: { id: "3" } },
+      { id: "79", name: "Sammelpost KG", category: { id: "3" } },
+    ];
+    ways = [
+      way("77", "EMAIL", "kein-at.example", "2"),
+      way("77", "EMAIL", "rechnung@einpost.example", "8"),
+      way("78", "EMAIL", "rechnung@eigenpost.example", "8"),
+      way("79", "EMAIL", "a@sammelpost.example; b@sammelpost.example", "2"),
+    ];
+    const first = await run();
+    expect(first).toHaveLength(3);
+    expect(short(await contact("Einpost GmbH"))).toEqual(["email allgemein rechnung@einpost.example"]);
+    expect(short(await contact("Eigenpost AG"))).toEqual(["email allgemein info@eigenpost.example", "email buchhaltung rechnung@eigenpost.example"]);
+    expect(short(await contact("Sammelpost KG"))).toEqual(["email allgemein a@sammelpost.example", "email allgemein b@sammelpost.example"]);
+    // Die abgelehnte Adresse steht nur beim ersten Mal da, sonst würde der Schritt nie fertig
+    expect(await run()).toEqual([]);
+  });
+
+  it("sagt auch, wenn nur Mahnungen oder Angebote an andere Adressen gehen", async () => {
+    await sql`insert into contacts (name, sevdesk_id, email, kommunikation) values
+      ('Mahnweg GmbH', '80', 'x@mahnweg.example, y@mahnweg.example',
+        '[{"art":"email","zweck":"e-rechnung","wert":"x@mahnweg.example"},{"art":"email","zweck":"allgemein","wert":"y@mahnweg.example"}]'::jsonb),
+      ('Angebotsweg GmbH', '81', 'r@angebotsweg.example', '[]'::jsonb)`;
+    contacts = [
+      { id: "80", name: "Mahnweg GmbH", category: { id: "3" } },
+      { id: "81", name: "Angebotsweg GmbH", category: { id: "3" } },
+    ];
+    ways = [way("80", "EMAIL", "z@mahnweg.example", "8"), way("81", "EMAIL", "r@angebotsweg.example", "8"), way("81", "EMAIL", "n@angebotsweg.example", "7")];
+    expect(await run()).toEqual([
+      expect.stringContaining("Mahnweg GmbH: Mahnungen gehen an z@mahnweg.example statt an y@mahnweg.example."),
+      expect.stringContaining("Angebotsweg GmbH: Angebote gehen an n@angebotsweg.example statt an r@angebotsweg.example."),
+    ]);
   });
 
   it("nennt, was nicht passt, bis das Feld in Haben gefüllt ist; Skonto gilt nur für Kunden", async () => {
@@ -162,7 +201,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kon
     const [message, ...rest] = await run();
     expect(rest).toEqual([]);
     expect(message).toContain("IBAN „DE03 1203 0000 0000 2020 51“ stimmt nicht");
-    expect(message).toContain("Skonto: gilt in Haben nur für Kunden");
+    expect(message).not.toContain("Skonto");
     expect(message).toContain("E-Mail-Adresse „kein-at.example“: Keine gültige E-Mail-Adresse");
     expect(await contact("Papier Nord")).toMatchObject({ iban: "", skonto: null, email: "", telefon: "030 11" });
     await sql`update contacts set iban = ${IBAN} where name = 'Papier Nord'`;

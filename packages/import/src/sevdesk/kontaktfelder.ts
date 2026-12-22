@@ -1,4 +1,4 @@
-import { compactIban, isValidIban, type SkontoStufe, skontoStufeSchema } from "@haben/core";
+import { compactIban, isValidIban, parsePercent, type SkontoStufe, skontoStufeSchema } from "@haben/core";
 import { sevNumber } from "./map.ts";
 import type { SevContact } from "./types.ts";
 import { sevContactDetailsSchema, type SevContactWithDetails } from "./types-zusatzdaten.ts";
@@ -78,16 +78,16 @@ export function mapSevContactDetails(raw: SevContact): SevContactDetails {
 function readSkonto(c: SevContactWithDetails): { stufe: SkontoStufe | null; problem?: string } {
   const percent = text(c.defaultCashbackPercent);
   const time = text(c.defaultCashbackTime);
-  if (!percent || sevNumber(percent) === 0) return { stufe: null };
+  const basisPoints = parsePercent(percent);
+  if (!percent || basisPoints === 0) return { stufe: null };
   const nurArchiv = (grund: string) => ({
     stufe: null,
-    problem: `Skonto ${german(percent)} %${time ? ` in ${german(time)} Tagen` : ""}: ${grund}, nur im Archiv`,
+    problem: `Skonto ${percent.replace(".", ",")} %${time ? ` in ${time} Tagen` : ""}: ${grund}, nur im Archiv`,
   });
-  if (!time || sevNumber(time) === 0) return nurArchiv("sevDesk nennt keine Frist");
-  const basisPoints = sevNumber(percent) * 100;
-  // 2,55 * 100 ist als Gleitkommazahl 254,99…; gerundet wird nur dieser Rest, keine dritte Nachkommastelle
-  if (Math.abs(basisPoints - Math.round(basisPoints)) > 1e-6) return nurArchiv("höchstens zwei Nachkommastellen");
-  const stufe = skontoStufeSchema.safeParse({ days: sevNumber(time), percent: Math.round(basisPoints) });
+  if (basisPoints === null) return nurArchiv("kein Satz mit höchstens zwei Nachkommastellen");
+  if (!time || time === "0") return nurArchiv("sevDesk nennt keine Frist");
+  if (!/^\d+$/.test(time)) return nurArchiv("keine Frist in ganzen Tagen");
+  const stufe = skontoStufeSchema.safeParse({ days: Number(time), percent: basisPoints });
   return stufe.success ? { stufe: stufe.data } : nurArchiv(stufe.error.issues[0]!.message);
 }
 
