@@ -199,7 +199,7 @@ Kennzeichnen lässt sich nur ein ganz offener Umsatz. Zuordnen, Direkt buchen, A
 
 Gibt ein Bankzugang auch das Konto einer zweiten Firma frei, lässt du es beim Verbinden weg. Ist es schon angelegt, schließt du es aus, denn importierte Umsätze lassen sich nicht löschen: unter **Verbindungen** an seiner Zeile **⋯ › Gehört nicht zu dieser Firma …**.
 
-Das geht nur, **solange kein Umsatz des Kontos zugeordnet, verrechnet oder ausgebucht ist und es keinen festgeschriebenen, nicht stornierten [Kontoauszug](bank-kontoauszuege.md) hat**, denn dann gehört das Konto zu dieser Firma. Ein Zahlungsdienstleister lässt sich nicht ausschließen.
+Das geht nur, **solange kein Umsatz des Kontos zugeordnet, verrechnet oder ausgebucht ist und es keinen [Kontoauszug](bank-kontoauszuege.md) im Entwurf oder festgeschrieben und nicht storniert hat**, denn dann gehört das Konto zu dieser Firma. Ein Zahlungsdienstleister lässt sich nicht ausschließen.
 
 Ein ausgeschlossenes Konto:
 

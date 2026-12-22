@@ -159,9 +159,16 @@ describe.skipIf(!testDatabaseUrl)("Kontoauszug (Postgres, #2546)", () => {
 
   it("behält ein Konto mit festgeschriebenem Auszug in der Firma", async () => {
     const { id } = await bank.auszugAnlegen(actor, angaben({ transactionIds: [] }), pdf("leer"));
-    expect(await bank.excludeBlocker(kontoId)).toBeNull();
+    expect(await bank.excludeBlocker(kontoId)).toContain("Kontoauszug im Entwurf");
     await bank.auszugFestschreiben(actor, id);
-    expect(await bank.excludeBlocker(kontoId)).toContain("Kontoauszug");
+    expect(await bank.excludeBlocker(kontoId)).toContain("festgeschriebenen Kontoauszug");
     await expect(bank.excludeAccount(actor, kontoId)).rejects.toThrow("Kontoauszug");
+  });
+
+  it("schließt ein Konto mit Entwurf nicht aus, sonst wäre der Entwurf nicht mehr erreichbar", async () => {
+    const { id } = await bank.auszugAnlegen(actor, angaben(), pdf("entwurf"));
+    await expect(bank.excludeAccount(actor, kontoId)).rejects.toThrow("Kontoauszug im Entwurf");
+    await bank.auszugLoeschen(actor, id);
+    await bank.excludeAccount(actor, kontoId);
   });
 });

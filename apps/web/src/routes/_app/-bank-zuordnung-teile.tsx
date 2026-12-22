@@ -1,7 +1,6 @@
 import { auszugName } from "../../lib/kontoauszug.ts";
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi } from "@tanstack/react-router";
 import { DIRECT_BOOKINGS, formatEuro } from "@haben/core";
-import { getRouteApi } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
 import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";

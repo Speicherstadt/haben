@@ -24,7 +24,7 @@ Gehen die Salden nicht auf, sagt Haben das: Anfangssaldo plus gewählte Umsätze
 
 Ein Entwurf lässt sich ändern und löschen. **Festschreiben** sperrt Datei, Angaben und Umsätze und versiegelt den Auszug ([Unveränderbarkeit](buchhaltung.md#gobd-unveränderbarkeit-in-der-datenbank)). Ein Fehler wird nicht geändert: **Stornieren** kennzeichnet den Auszug als storniert, er bleibt samt Datei stehen, und seine Umsätze und die Datei sind für einen neuen Auszug frei.
 
-Ein Konto mit festgeschriebenem, nicht storniertem Auszug lässt sich nicht [ausschließen](bank.md#fremdes-konto-ausschließen).
+Ein Konto mit einem Entwurf oder einem festgeschriebenen, nicht stornierten Auszug lässt sich nicht [ausschließen](bank.md#fremdes-konto-ausschließen).
 
 ## Wo du den Auszug wiederfindest
 
