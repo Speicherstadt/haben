@@ -40,9 +40,11 @@ export async function catchUpSevdeskContactTags(): Promise<void> {
   if (!run || importControllersFor("sevdesk").has(run.id) || run.progress.contactTags !== undefined) return;
   const tags = await legacyContactTags();
   if (tags.size === 0) return;
-  const progress = structuredClone(run.progress);
   await withActor(ACTOR, async (tx) => {
-    recordTags(progress, "sevdesk", await writeLegacyContactTags(tx, "sevdesk", tags));
-    await tx.update(imports).set({ progress }).where(eq(imports.id, run.id));
+    // Gesperrt neu lesen: Was ein Abruf inzwischen in den Lauf geschrieben hat, bleibt stehen
+    const [current] = await tx.select({ progress: imports.progress }).from(imports).where(eq(imports.id, run.id)).for("update");
+    if (!current || current.progress.contactTags !== undefined) return;
+    recordTags(current.progress, "sevdesk", await writeLegacyContactTags(tx, "sevdesk", tags));
+    await tx.update(imports).set({ progress: current.progress }).where(eq(imports.id, run.id));
   });
 }

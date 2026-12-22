@@ -146,6 +146,23 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () =>
     expect(await assigned()).toHaveLength(2);
   });
 
+  it("überschreibt beim Nachholen keinen Stand, der inzwischen in den Lauf geschrieben wurde", async () => {
+    await finishedBeforeTags();
+    let pending: Promise<void> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`update lexoffice_imports set progress = jsonb_set(progress, '{done}', '500')`;
+      pending = catchUp();
+      // Erst abschließen, wenn das Nachholen auf die Sperre am Lauf wartet
+      await expect
+        .poll(async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length, {
+          timeout: 10_000,
+        })
+        .toBeGreaterThan(0);
+    });
+    await pending;
+    expect((await sevdesk.latestSevdeskImport())!.progress).toMatchObject({ done: 500, contactTags: 2 });
+  });
+
   it("beendet den Umzug trotz eines Fehlers im Schritt; das Nachholen räumt den offenen Punkt weg", async () => {
     await failing(fetchAll);
     const run = (await sevdesk.latestSevdeskImport())!;
