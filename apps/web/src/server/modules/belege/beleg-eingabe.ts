@@ -1,6 +1,7 @@
 import { betraegeAusPositionen, steuerDerBelegpositionen, positionenInEuro, taxOf, type BasisPoints, type Cents, PRIVATENTNAHME } from "@haben/core";
 import { UserError } from "../../errors.ts";
-import { abrechnungBetraege, saetzeGegenlaeufig, type AbrechnungMerker } from "./extraction-abrechnung.ts";
+import { saetzeGegenlaeufig } from "./abrechnung-rundung.ts";
+import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput } from "./splits.ts";
 

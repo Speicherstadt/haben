@@ -1,5 +1,6 @@
-import { distribute, gemischteVorzeichen, taxIncluded, taxOf, type BasisPoints, type Cents } from "@haben/core";
+import { distribute, taxIncluded, taxOf, type BasisPoints, type Cents } from "@haben/core";
 import { z } from "zod";
+import { gedreht, rundung, saetzeGegenlaeufig, type Differenz } from "./abrechnung-rundung.ts";
 import { betraegeJeSatz } from "./belegbetraege.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 
@@ -135,43 +136,29 @@ interface Aufteilung {
 const bruttosumme = (zeilen: readonly Betragszeile[]): Cents => zeilen.reduce<Cents>((total, a) => total + a.net + a.tax, 0);
 
 /**
- * Sind die Kosten eines Steuersatzes zusammen im Minus und die eines anderen im Plus? Dann gibt es kein Verhältnis, nach dem
- * die Differenz fällt: Bei 100,00 € und −90,00 € trüge der eine Satz das Zehnfache. Geraten wird nicht, die Auslesung
- * bleibt stehen, und das Speichern lehnt ab.
- */
-export function saetzeGegenlaeufig(kosten: readonly Betragszeile[]): boolean {
-  return gemischteVorzeichen(betraegeJeSatz(kosten).map((a) => a.net));
-}
-
-/** Was von den Kosten zu buchen ist und was schon gezahlt war */
-type Differenz = Pick<AbrechnungMerker, "betrag" | "zahlungen">;
-
-/**
- * Bis hierher gilt ein Rest ohne Vorauszahlung als Rundung des Belegs: Rundet er die Steuer je Zeile und hat die Auslesung
- * keine Zeilen gelesen, kennt Haben ihre Zahl nicht; hundert Zeilen zu einem halben Cent sind 50 Cent. Ein größerer Rest ist
- * eher eine fehlende Kostenposition, und deren Betrag ist keine Steuer.
- */
-const RUNDUNG_OHNE_ZAHLUNG: Cents = 50;
-
-/**
  * Ergeben die Kosten schon die Differenz (keine Vorauszahlung, oder die Zeilen sind der Saldo je Satz), gibt es nichts zu
- * teilen: Jeder Satz behält sein Netto mit der Steuer darauf, auch einer im Minus. Weil Haben die Steuer je Position und je
- * Satz rundet, gilt das bis zu einem halben Cent für jede davon, ohne Vorauszahlung bis `RUNDUNG_OHNE_ZAHLUNG`; den Rest
- * trägt wie bei `distribute` der größte Anteil, hier unter den Sätzen mit Steuer. `null` heißt: Es bleibt mehr als eine Rundung.
+ * teilen: Jeder Satz behält sein Netto mit der Steuer darauf, auch einer im Minus. Den Rest trägt wie bei `distribute` der
+ * größte Anteil, hier unter den Sätzen mit Steuer. Zur Steuer zählt davon nur, was Haben selbst gerundet haben kann, das
+ * Übrige zum Netto: Es kann auch eine fehlende Kostenposition sein, und abziehbar ist nur die geschuldete Steuer (§ 15 Abs. 1
+ * Satz 1 Nr. 1 UStG). `null` heißt: Es bleibt mehr als eine Rundung.
  */
-export function ohneTeilung(kosten: readonly Betragszeile[], { betrag: gross, zahlungen }: Differenz): Betragszeile[] | null {
+export function ohneTeilung(kosten: readonly Betragszeile[], differenz: Differenz): Betragszeile[] | null {
   const jeSatz = betraegeJeSatz(kosten).map(({ taxRate, net }) => ({ taxRate, net, tax: taxOf(net, taxRate) }));
   const summe = bruttosumme(jeSatz);
-  const richtung = Math.sign(summe) === Math.sign(gross) ? 1 : -1;
-  const rest = gross - richtung * summe;
-  const grenze = Math.ceil((kosten.length + jeSatz.length) / 2);
-  if (Math.abs(rest) > (zahlungen.some((z) => z !== 0) ? grenze : Math.max(grenze, RUNDUNG_OHNE_ZAHLUNG))) return null;
+  const richtung = gedreht(kosten, summe, differenz) ? -1 : 1;
+  const rest = differenz.betrag - richtung * summe;
+  const { steuer, erlaubt } = rundung(kosten, differenz.zahlungen);
+  if (Math.abs(rest) > erlaubt) return null;
   const mitSteuer = jeSatz.filter((a) => a.tax !== 0);
   const groesstes = Math.max(...mitSteuer.map((a) => Math.abs(a.net)));
   const traeger = mitSteuer.find((a) => Math.abs(a.net) === groesstes);
   if (rest !== 0 && !traeger) return null;
-  // `0 + x`: ein Satz ohne Betrag darf kein −0 werden
-  return jeSatz.map((a) => ({ taxRate: a.taxRate, net: 0 + richtung * a.net, tax: 0 + richtung * a.tax + (a === traeger ? rest : 0) }));
+  const restSteuer = Math.min(Math.max(rest, -steuer), steuer);
+  return jeSatz.map((a) => {
+    const [mehrNetto, mehrSteuer] = a === traeger ? [rest - restSteuer, restSteuer] : [0, 0];
+    // `0 + x`: ein Satz ohne Betrag darf kein −0 werden
+    return { taxRate: a.taxRate, net: 0 + richtung * a.net + mehrNetto, tax: 0 + richtung * a.tax + mehrSteuer };
+  });
 }
 
 /**
@@ -201,9 +188,9 @@ function alsBetraege(amounts: readonly Betragszeile[], differenz: Differenz, auf
     return { amounts: [{ taxRate: zeile.taxRate, net: gross - tax, tax: tax === 0 ? 0 : tax }], ausKosten: false };
   }
   const summe = bruttosumme(amounts);
-  if (Math.abs(summe) === Math.abs(gross)) {
+  const dreht = gedreht(amounts, summe, differenz);
+  if (summe === gross || (dreht && summe === -gross)) {
     // `0 - x` statt `-x`: eine Nullzeile (0 % Miete) darf kein −0 werden
-    const dreht = Math.sign(summe) !== Math.sign(gross);
     return {
       amounts: betraegeJeSatz(
         amounts.map((a) => ({
@@ -215,10 +202,12 @@ function alsBetraege(amounts: readonly Betragszeile[], differenz: Differenz, auf
       ausKosten: false,
     };
   }
-  if (Math.abs(summe) !== Math.abs(aufwand)) return null;
+  const ergibt = (betrag: Cents) => Math.abs(summe) === Math.abs(betrag);
+  // Heben sich die Sätze auf, ist die Summe 0 oder der Betrag mit dem anderen Vorzeichen; ohne Teilung geht auch das auf
+  if (![aufwand, gross, 0].some(ergibt)) return null;
   const ungeteilt = ohneTeilung(amounts, differenz);
   if (ungeteilt) return { amounts: ungeteilt, ausKosten: false };
-  if (saetzeGegenlaeufig(amounts)) return null;
+  if (!ergibt(aufwand) || saetzeGegenlaeufig(amounts)) return null;
   // Erst je Steuersatz mit Vorzeichen zusammenzählen, dann verteilen und die Steuer einmal je Satz rechnen: Eine
   // Minus-Position mindert das Entgelt ihres Satzes (§ 14 Abs. 4 Satz 1 Nr. 7 und 8 UStG), ohne Vorzeichen zöge sie
   // Differenz und Vorsteuer auf ihn. Abziehbar ist nur die Steuer auf die Restzahlung (UStAE 15.3 Abs. 5 Satz 1). Wie sie

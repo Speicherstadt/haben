@@ -1,6 +1,6 @@
 import { taxOf } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
+import { abrechnungBetraege, abrechnungLesen, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
@@ -67,21 +67,26 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
     ]);
   });
 
-  it("rundet der Beleg je Zeile und sind keine Zeilen gelesen, bleibt der Rest bis 50 Cent in der Steuer", () => {
-    // 100,00 € zu 19 % und 100,00 € zu 7 % ergeben 226,00 €. Hundert Zeilen, je bis zu einem halben Cent gerundet: höchstens 50 Cent
+  it("rundet der Beleg je Zeile und sind keine Zeilen gelesen, verschiebt ein Rest bis 50 Cent nichts auf den anderen Satz", () => {
+    // 100,00 € zu 19 % und 100,00 € zu 7 % ergeben 226,00 €. Zwei Positionen und zwei Sätze runden zusammen höchstens 2 Cent:
+    // So viel zählt zur Steuer, der Rest zum Netto. Fehlte eine Position über 0,50 €, stünden sonst 19,50 € Vorsteuer auf 100,00 €
+    // (abziehbar ist nur die geschuldete Steuer, § 15 Abs. 1 Satz 1 Nr. 1 UStG)
     const positionen: Kosten = [
       [1900, 10_000],
       [700, 10_000],
     ];
-    const mitRest = (rest: number) => [
-      [1900, 10_000, 1_900 + rest],
+    const mitRest = (netto: number, steuer: number) => [
+      [1900, 10_000 + netto, 1_900 + steuer],
       [700, 10_000, 700],
     ];
-    expect(teilen(positionen, ohneZahlung(22_603))).toEqual(mitRest(3));
-    expect(teilen(positionen, { ...ohneZahlung(22_603), zahlungen: [0] })).toEqual(mitRest(3));
-    expect(teilen(positionen, ohneZahlung(22_650))).toEqual(mitRest(50));
-    expect(teilen(positionen, ohneZahlung(22_550))).toEqual(mitRest(-50));
-    // Darüber fehlt eine Kostenposition: Ihr Betrag ist keine Steuer, 226,51 € fallen nach 100 : 100 (113,25 € und 113,26 €)
+    expect(teilen(positionen, ohneZahlung(22_602))).toEqual(mitRest(0, 2));
+    expect(teilen(positionen, ohneZahlung(22_603))).toEqual(mitRest(1, 2));
+    expect(teilen(positionen, { ...ohneZahlung(22_603), zahlungen: [0] })).toEqual(mitRest(1, 2));
+    expect(teilen(positionen, ohneZahlung(22_650))).toEqual(mitRest(48, 2));
+    expect(teilen(positionen, ohneZahlung(22_550))).toEqual(mitRest(-48, -2));
+    // Als Storno dasselbe mit Minus
+    expect(teilen(positionen, ohneZahlung(-22_650))).toEqual(mitRest(48, 2).map(([satz = 0, netto = 0, steuer = 0]) => [satz, -netto, -steuer]));
+    // Darüber gilt der Rest nicht mehr als Rundung: 226,51 € fallen nach 100 : 100 (113,25 € und 113,26 €)
     expect(teilen(positionen, ohneZahlung(22_651))).toEqual([
       [1900, 9_517, 1_808],
       [700, 10_585, 741],
@@ -90,6 +95,18 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
     expect(teilen(positionen, { ...ohneZahlung(22_600), zahlungen: [3], saldo: 22_597, betrag: 22_597 })).toEqual([
       [1900, 9_494, 1_804],
       [700, 10_560, 739],
+    ]);
+  });
+
+  it("auch an einer Gutschrift als größtem Satz zählt nur die Rundung zur Steuer", () => {
+    // 19 %: −119,00 €, 7 %: 53,50 €, zusammen −65,50 €; der Beleg nennt 65,00 € Guthaben
+    const positionen: Kosten = [
+      [1900, -10_000],
+      [700, 5_000],
+    ];
+    expect(teilen(positionen, { ...ohneZahlung(-6_500), aufwand: 6_500, kostensumme: 6_500 })).toEqual([
+      [1900, -9_952, -1_898],
+      [700, 5_000, 350],
     ]);
   });
 
@@ -112,6 +129,53 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
       [0, 0, 0],
       [1900, 2_000, 380],
       [700, -10_000, -700],
+    ]);
+  });
+
+  it.each([
+    // 119,00 € − 111,22 € − 7,79 € = −0,01 €; den Rest trägt 7 % als größter Satz mit Steuer
+    ["−0,01 € gegen 0,02 €", [700, -11_122], 2, [10_000, 1_900], [-11_121, -777]],
+    ["−0,01 € gegen 0,01 €", [700, -11_122], 1, [10_000, 1_900], [-11_122, -777]],
+    ["0,00 € gegen 0,10 €", [0, -11_900], 10, [10_008, 1_902], [-11_900, 0]],
+    ["0,00 € gegen −0,10 €", [0, -11_900], -10, [9_992, 1_898], [-11_900, 0]],
+  ] as [string, [number, number], number, number[], number[]][])(
+    "heben sich zwei Sätze fast auf, dreht ein Rundungscent keine Vorzeichen um: %s",
+    (_, [satz, netto], betrag, neunzehn, anderer) => {
+      const positionen: Kosten = [
+        [1900, 10_000],
+        [satz, netto],
+      ];
+      expect(teilen(positionen, ohneZahlung(betrag))).toEqual([
+        [1900, ...neunzehn],
+        [satz, ...anderer],
+      ]);
+    },
+  );
+
+  it("auch die Auslesung dreht gedruckte Beträge nicht um, wenn sich die Sätze bis auf einen Cent aufheben", () => {
+    const amounts = [
+      { taxRate: 1900, net: 10_000, tax: 1_900 },
+      { taxRate: 700, net: -11_122, tax: -779 },
+    ];
+    const gelesen = abrechnungLesen({ aufwand: "0.01", zahlungen: [], saldo: "0.01" }, { amounts }, String, []);
+    expect(gelesen?.amounts).toEqual([
+      { taxRate: 1900, net: 10_000, tax: 1_900 },
+      { taxRate: 700, net: -11_122, tax: -777 },
+    ]);
+  });
+
+  it.each([
+    ["auf den Cent", -21, -1],
+    ["mit einem Rundungscent", -20, 0],
+  ])("ein Storno über wenige Cent dreht weiter, wenn alle Sätze im Plus stehen: %s", (_, betrag, steuer) => {
+    // 0,10 € + 0,02 € und 0,08 € + 0,01 €, zusammen 0,21 €
+    const positionen: Kosten = [
+      [1900, 10],
+      [700, 8],
+    ];
+    expect(teilen(positionen, ohneZahlung(betrag))).toEqual([
+      [1900, -10, -1 + steuer],
+      [700, -8, -1],
     ]);
   });
 
