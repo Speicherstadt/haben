@@ -93,9 +93,7 @@ function AnlageGruppe({ f, data, anlage, nummer }: { f: DocumentFormState; data:
           />
         )}
       </div>
-      <div className="anlage-felder">
-        <Angaben f={f} data={data} anlage={anlage} platzhalter={anlagenName(anlage, eigene)} />
-      </div>
+      <Angaben f={f} data={data} anlage={anlage} platzhalter={anlagenName(anlage, eigene)} />
     </div>
   );
 }
