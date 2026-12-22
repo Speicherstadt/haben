@@ -107,12 +107,12 @@ Jede Entscheidung steht im Änderungsprotokoll. Entscheiden kann nur der Inhaber
 
 Liest die [KI-Auslesung](belege.md#ki-auslesung) auf einem Beleg eine andere IBAN, als im Kontakt des Lieferanten steht, zeigt die Belegseite ebenfalls **Bankverbindung prüfen**, vor und nach dem Buchen: beide IBANs und, wenn die KI sie nennt, die Fundstelle, also die Textstelle auf dem Beleg. Nach [**Neu erfassen**](belege.md#stornieren-und-neu-erfassen) steht der Hinweis auch am neuen Beleg.
 
-- **Nur ein Hinweis:** Die KI kann sich verlesen. Vergleiche die IBAN zuerst mit dem Beleg; steht sie wirklich so da, prüfe sie vor dem Bezahlen über einen bekannten Weg beim Lieferanten, nicht über Telefonnummer oder E-Mail aus dieser Rechnung.
+- **Nur ein Hinweis:** Die KI kann sich verlesen. Vergleiche die IBAN zuerst mit dem Beleg; steht sie wirklich so da, frag vor einer Überweisung beim Lieferanten über einen bekannten Weg nach, nicht über Telefonnummer oder E-Mail aus diesem Beleg. Verglichen wird mit der heutigen IBAN im Kontakt, auch an schon bezahlten Belegen und an Gutschriften.
 - **Erst speichern:** Hast du den Kontakt gerade erst gewählt, drück vor dem Buchen **Speichern**. **Buchen und weiter** springt sonst zum nächsten offenen Beleg, ohne den Hinweis zu zeigen.
 - **Keine Wirkung auf die Zahlung:** Zu entscheiden gibt es nichts, der Beleg bleibt unter **Überweisungen** auswählbar. SEPA-Datei und GiroCode gehen an die IBAN des Kontakts, und im Bankabgleich zählt die gelesene IBAN nicht.
 - **Kein Hinweis** erscheint ohne Kontakt am gespeicherten Beleg, bei einem Kontakt ohne IBAN, ohne gelesene IBAN und wenn deren Prüfziffer nicht stimmt, etwa nach einem Lesefehler. Dann hat Haben die IBAN auf dem Beleg nicht verglichen.
 
-PDFs und Fotos, die nicht mit KI ausgelesen wurden, gleicht Haben nicht ab.
+Ein PDF oder Foto, das weder E-Rechnung ist noch mit KI ausgelesen wurde, gleicht Haben nicht ab.
 
 ## Skonto
 
