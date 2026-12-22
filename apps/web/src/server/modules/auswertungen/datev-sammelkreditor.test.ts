@@ -1,0 +1,264 @@
+import { parseDatevBuchungsstapel } from "@haben/import";
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
+
+function dkbCsv(rows: string[][]) {
+  const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
+  const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  return new TextEncoder().encode(`${header + columns + rows.map((r) => r.map((c) => `"${c}"`).join(";")).join("\n")}\n`);
+}
+
+const SAMMELKONTO = { SKR03: "1600", SKR04: "3300" } as const;
+
+/*
+ * Sammelkreditor für Belege ohne Lieferant (#1439): Einstellung, Prüfung gegen vergebene Nummern, Freihalten und Export.
+ * Bereich der Kreditoren 70000 bis 99999 nach DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, jeweils S. 36.
+ */
+describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne Lieferant (Postgres, #1439)", () => {
+  let datev: typeof import("./datev-export.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
+  let documents: typeof import("../belege/documents.ts");
+  let bank: typeof import("../bank/index.ts");
+  let ledger: typeof import("../buchhaltung/ledger.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const inhaber = { id: actor, role: "inhaber" as const };
+  const steuerberatung = { id: "steuerberatung-user", role: "steuerberatung" as const };
+  const ANFANG_2026 = new Date(2026, 0, 1);
+  const HERBST_2026 = new Date(2026, 9, 4);
+  let fileSeq = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    datev = await import("./datev-export.ts");
+    contacts = await import("../stammdaten/contacts.ts");
+    documents = await import("../belege/documents.ts");
+    bank = await import("../bank/index.ts");
+    ledger = await import("../buchhaltung/ledger.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
+    await leeren(sql)`truncate datev_personenkonten, reserved_ledger_accounts, document_cancellations, allocations, bank_transactions, bank_imports,
+      bank_accounts, cash_entries, journal_lines, journal_entries, document_amounts, documents, contact_versions, contacts, year_closings, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
+              datev_berater_nr, datev_mandant_nr)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE136695976', 'BY',
+              'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, '29098', '55003')`;
+  }
+
+  const einstellung = (sammelkreditor: number | null, extra: { personenkontenAb?: number | null; bestaetigt?: boolean } = {}) => ({
+    beraterNr: "29098",
+    mandantNr: "55003",
+    personenkontenAb: 2026,
+    sammelkreditor,
+    ...extra,
+  });
+
+  const lieferant = (name: string, extra: Record<string, unknown> = {}) => ({
+    kundennummer: "",
+    name,
+    strasse: "Hafenstraße 5",
+    plz: "20457",
+    ort: "Hamburg",
+    land: "DE",
+    email: "",
+    ustId: "",
+    iban: "",
+    leitwegId: "",
+    defaultFormat: null,
+    isCustomer: false,
+    isSupplier: true,
+    ...extra,
+  });
+
+  /** Gebuchter Beleg ohne Lieferanten aus den Kontakten, etwa ein Parkschein; nur der Name des Lieferanten ist Pflicht */
+  async function beleg(supplierContactId: string | null, gross: number, date = "2026-05-10") {
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, 7, 31]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `parkschein-${fileSeq}.jpg` });
+    const net = Math.round(gross / 1.19);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Parkhaus am Hafen",
+        supplierUstId: "",
+        supplierContactId,
+        invoiceNumber: `P-${fileSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category: "buero",
+        payment: "bank",
+        note: "",
+        reverseCharge: null,
+        asset: null,
+        amounts: [{ taxRate: 1900, net, tax: gross - net }],
+      } as never),
+    );
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  async function bezahlen(documentId: string, amount: number, date: string) {
+    const label = `Zahlung ${documentId.slice(0, 8)}`;
+    const euros = (Math.abs(amount) / 100).toFixed(2).replace(".", ",");
+    const row = [date, date, "Gebucht", "Testfirma", "Parkhaus am Hafen", label, "Ausgang", "DE02100100100006820101", `-${euros}`, "", "", ""];
+    await bank.importStatement(actor, { bytes: dkbCsv([row]), filename: `${label}.csv` }, null);
+    const [tx] = await sql`select id from bank_transactions where purpose = ${label}`;
+    await bank.allocate(actor, { kind: "document", transactionId: tx!.id, documentId, amount: -amount });
+  }
+
+  const salden = (bytes: Uint8Array) => {
+    const saldo = new Map<string, number>();
+    for (const b of parseDatevBuchungsstapel(bytes).bookings) {
+      saldo.set(b.account, (saldo.get(b.account) ?? 0) + b.amount);
+      saldo.set(b.contraAccount, (saldo.get(b.contraAccount) ?? 0) - b.amount);
+    }
+    return saldo;
+  };
+
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)(
+    "%s, %s: Belege ohne Lieferanten gehen auf den Sammelkreditor, sein Saldo ist der des Sammelkontos, festgeschrieben wird nichts",
+    async (kr, versteuerung) => {
+      await reset(kr, versteuerung);
+      await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
+      // Parkschein 11,90 € bezahlt, Tankquittung 23,80 € offen
+      const parkschein = await beleg(null, 11_90);
+      await bezahlen(parkschein, 11_90, "2026-05-12");
+      await beleg(null, 23_80, "2026-06-01");
+
+      const vomInhaber = await datev.datevExport(2026, HERBST_2026, inhaber);
+      const saldo = salden(vomInhaber.bytes);
+      expect(saldo.has(SAMMELKONTO[kr])).toBe(false);
+      expect(saldo.get("70000")).toBe(-23_80);
+      const liste = await ledger.saldenliste(ledger.ledgerRange({ beginnMonat: 1 }, 2026));
+      for (const zeile of liste) expect(saldo.get(zeile.account === SAMMELKONTO[kr] ? "70000" : zeile.account) ?? 0, zeile.account).toBe(zeile.saldo);
+      expect(liste.find((z) => z.account === SAMMELKONTO[kr])?.saldo).toBe(-23_80);
+
+      // Kein Kontakt trägt ihn: nichts festgeschrieben, die Steuerberatung lädt denselben Stapel ohne Export des Inhabers
+      expect(await sql`select count(*)::int as n from datev_personenkonten`).toEqual([{ n: 0 }]);
+      const vonDerSteuerberatung = await datev.datevExport(2026, HERBST_2026, steuerberatung);
+      expect(Buffer.from(vonDerSteuerberatung.bytes).equals(Buffer.from(vomInhaber.bytes))).toBe(true);
+    },
+    20_000,
+  );
+
+  it("ohne Eintrag lehnt der Export einen Beleg ohne Lieferanten ab wie bisher", async () => {
+    await reset("SKR03", "soll");
+    await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
+    expect((await datev.datevNumbers(HERBST_2026)).sammelkreditor).toBeNull();
+    await beleg(null, 11_90);
+    await expect(datev.datevExport(2026, HERBST_2026, inhaber)).rejects.toThrow(`- Beleg P-${fileSeq}: ohne Lieferanten aus den Kontakten`);
+  });
+
+  it("nimmt nur Kreditoren von 70000 bis 99999 an, nennt das Feld und speichert sonst nichts", async () => {
+    await reset("SKR04", "ist");
+    for (const nr of [69999, 100000, 10042]) {
+      await expect(datev.saveDatevNumbers(actor, einstellung(nr), ANFANG_2026)).rejects.toMatchObject({
+        message: "Kreditor: 70000 bis 99999 (fünfstellig, nach DATEV-Kontenrahmen)",
+        felder: ["sammelkreditor"],
+      });
+    }
+    await datev.saveDatevNumbers(actor, einstellung(99999), ANFANG_2026);
+    expect((await datev.datevNumbers(HERBST_2026)).sammelkreditor).toBe(99999);
+    expect(await sql`select count(*)::int as n from reserved_ledger_accounts`).toEqual([{ n: 1 }]);
+  });
+
+  it("lehnt eine Nummer ab, die an einem Kontakt steht oder stand, freigehalten ist oder im Journal steht", async () => {
+    await reset("SKR03", "ist");
+    await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
+    await contacts.createContact(actor, lieferant("Papierwerk Süd AG", { kreditorNr: 70001 }));
+    // Früherer Stand: 70002 stand an der Druckerei, bevor sie 70004 bekam
+    const druckerei = await contacts.createContact(actor, lieferant("Druckerei Nord KG", { kreditorNr: 70002 }));
+    await contacts.updateContact(actor, druckerei.id, lieferant("Druckerei Nord KG", { kreditorNr: 70004 }));
+    // Freigehalten für einen gelöschten Kontakt aus einem Umzug
+    await sql`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('kreditor', 70006, 'sevdesk', 'Alte Firma KG')`;
+    // Buchung aus einem Belegimport direkt auf einen Kreditor (#2777)
+    const { withActor } = await import("../../db/actor.ts");
+    await withActor(actor, async (tx) =>
+      ledger.post(tx, await ledger.openBooks(tx), {
+        date: "2026-02-01",
+        description: "Eingangsrechnung aus dem Belegimport",
+        sourceType: "eroeffnung",
+        sourceId: crypto.randomUUID(),
+        lines: [
+          { account: "4930", debit: 50_00, credit: 0, taxCode: null },
+          { account: "70009", debit: 0, credit: 50_00, taxCode: null },
+        ],
+      }),
+    );
+
+    const fehler = (nr: number) =>
+      datev.saveDatevNumbers(actor, einstellung(nr), ANFANG_2026).then(
+        () => null,
+        (e: Error & { felder?: string[] }) => [e.message, e.felder],
+      );
+    expect(await fehler(70001)).toEqual(["Kreditor 70001 gehört in Haben schon zu „Papierwerk Süd AG“.", ["sammelkreditor"]]);
+    expect(await fehler(70002)).toEqual(["Kreditor 70002 gehört in Haben schon zu „Druckerei Nord KG“.", ["sammelkreditor"]]);
+    expect(await fehler(70006)).toEqual([
+      "Kreditor 70006 gehört in Haben schon zu dem gelöschten Kontakt „Alte Firma KG“ aus sevDesk (freigehalten).",
+      ["sammelkreditor"],
+    ]);
+    expect(await fehler(70009)).toEqual(["Auf Kreditor 70009 gehen schon Buchungen im Journal, etwa aus einem Belegimport.", ["sammelkreditor"]]);
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBeNull();
+    // Eine nie vergebene geht
+    await datev.saveDatevNumbers(actor, einstellung(70003), ANFANG_2026);
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBe(70003);
+  });
+
+  it("hält die Nummer frei: kein Kontakt bekommt sie, weder von Hand noch bei der Vergabe im Export", async () => {
+    await reset("SKR03", "soll");
+    await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
+    expect((await sql`select role, number, source, partner_name from reserved_ledger_accounts`).map((r) => ({ ...r }))).toEqual([
+      { role: "kreditor", number: 70000, source: "sammelkreditor", partner_name: null },
+    ]);
+    await expect(contacts.createContact(actor, lieferant("Papierwerk Süd AG", { kreditorNr: 70000 }))).rejects.toMatchObject({
+      message: "Kreditor 70000 ist freigehalten: Sie ist oder war der Sammelkreditor des DATEV-Exports.",
+    });
+    // Ein Lieferant ohne Nummer bekommt beim Export die nächste freie, nicht den Sammelkreditor
+    const papierwerk = await contacts.createContact(actor, lieferant("Papierwerk Süd AG"));
+    await beleg(papierwerk.id, 119_00);
+    await beleg(null, 11_90);
+    const saldo = salden((await datev.datevExport(2026, HERBST_2026, inhaber)).bytes);
+    expect([saldo.get("70001"), saldo.get("70000")]).toEqual([-119_00, -11_90]);
+    expect((await sql`select kreditor_nr from contacts`)[0]!.kreditor_nr).toBe(70001);
+    // Speichern ohne Änderung der Nummer, etwa einer neuen Mandantennummer, prüft sie nicht noch einmal
+    await datev.saveDatevNumbers(actor, { ...einstellung(70000), mandantNr: "55004" }, HERBST_2026);
+    expect((await sql`select datev_mandant_nr, datev_sammelkreditor from company`).map((r) => ({ ...r }))).toEqual([
+      { datev_mandant_nr: "55004", datev_sammelkreditor: 70000 },
+    ]);
+  });
+
+  it("ändert oder leert ihn für Jahre mit Buchungen bis heute nur mit Bestätigung; die alte Nummer bleibt freigehalten", async () => {
+    await reset("SKR04", "ist");
+    await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
+    // Das erste Eintragen ändert keinen abgegebenen Stapel: ohne Eintrag lehnte der Export solche Belege ab
+    await beleg(null, 11_90, "2026-03-02");
+    await datev.saveDatevNumbers(actor, einstellung(70000), new Date(2026, 5, 1));
+    await expect(datev.saveDatevNumbers(actor, einstellung(70005), new Date(2026, 5, 1))).rejects.toThrow(
+      "Die Änderung betrifft den Buchungsstapel für 2026, der schon Buchungen hat. Ein schon an die Steuerberatung gegebener Stapel sieht danach anders aus; bestätige das ausdrücklich.",
+    );
+    await expect(datev.saveDatevNumbers(actor, einstellung(null), new Date(2026, 5, 1))).rejects.toThrow(/betrifft den Buchungsstapel für 2026/);
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBe(70000);
+
+    await datev.saveDatevNumbers(actor, einstellung(70005, { bestaetigt: true }), new Date(2026, 5, 1));
+    expect(salden((await datev.datevExport(2026, HERBST_2026, inhaber)).bytes).get("70005")).toBe(-11_90);
+    expect((await sql`select number from reserved_ledger_accounts order by number`).map((r) => r.number)).toEqual([70000, 70005]);
+    await expect(contacts.createContact(actor, lieferant("Papierwerk Süd AG", { kreditorNr: 70000 }))).rejects.toThrow(/freigehalten/);
+    // Zurück auf die frühere Nummer geht: Sie war nie an einem Kontakt
+    await datev.saveDatevNumbers(actor, einstellung(70000, { bestaetigt: true }), new Date(2026, 5, 1));
+    // Geleert lehnt der Export wieder ab
+    await datev.saveDatevNumbers(actor, einstellung(null, { bestaetigt: true }), new Date(2026, 5, 1));
+    await expect(datev.datevExport(2026, HERBST_2026, inhaber)).rejects.toThrow(/ohne Lieferanten aus den Kontakten/);
+    expect((await sql`select number from reserved_ledger_accounts order by number`).map((r) => r.number)).toEqual([70000, 70005]);
+  });
+});
