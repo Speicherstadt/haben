@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ActionBar } from "../../../components/ActionBar.tsx";
 import { DAUERBELEG_FORM_ID, DauerbelegForm } from "../../../components/DauerbelegForm.tsx";
+import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { dauerbelegFormData } from "../../../lib/dauerbeleg.ts";
 import { type DauerbelegValues, leererDauerbeleg } from "../../../lib/dauerbeleg-werte.ts";
@@ -59,6 +60,12 @@ function NewDauerbelegPage() {
           </Link>
           . Nach dem Speichern trägt er den Zustand „In Vorlage übernommen“.
         </p>
+      )}
+      {vorlage?.hinweis && (
+        <div className="banner" role="status">
+          <Icon name="alert" />
+          <span>{vorlage.hinweis}</span>
+        </div>
       )}
       <DauerbelegForm
         key={vorlage?.belegId ?? "neu"}
