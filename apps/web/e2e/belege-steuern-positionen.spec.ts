@@ -15,7 +15,7 @@ import {
   trefferliste,
   belegLoeschen,
 } from "./einrichtung.ts";
-import { footerAction, optionList } from "./pick-option.ts";
+import { footerAction, optionList, pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { gehe, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
@@ -1146,6 +1146,18 @@ test("Kostenstelle vom Hochladen über die REST-API: sichtbar ohne Kategorie, bl
   // Nur die Rechnungsnummer gespeichert: Die Kostenstelle bleibt
   await page.getByLabel("Rechnungsnummer", { exact: true }).fill("T-3501");
   await speichernUndNeuLaden();
+  await expect(kostenstelle(1)).toHaveText("KFZ_A Transporter A");
+
+  // Am Handy abgewählt: Das Feld steht auch im wieder geöffneten Blatt noch da
+  const breite = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  await positionOeffnen(page);
+  await pickOption(kostenstelle(1), "Ohne Kostenstelle");
+  await blattFertig(page);
+  await positionOeffnen(page);
+  await pickOption(kostenstelle(1), "KFZ_A Transporter A");
+  await blattFertig(page);
+  await page.setViewportSize(breite);
   await expect(kostenstelle(1)).toHaveText("KFZ_A Transporter A");
 
   // Der Rest übernimmt sie, die leere Position fällt beim Speichern weg

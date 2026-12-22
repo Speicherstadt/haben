@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { PositionState } from "./-beleg-positionen.ts";
+import { aenderePosition, type PositionState } from "./-beleg-positionen.ts";
 import { KostenstelleZelle } from "./-beleg-positionen-zellen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
@@ -36,6 +36,16 @@ describe("Zelle Kostenstelle am Beleg (#355)", () => {
     expect(zelle(stellen, { ...p, category: "", kost1Id: "10" })).toContain("Stelle 10");
     expect(zelle(stellen, { ...p, category: "", kost2Id: "20" })).toContain("Stelle 20");
     expect(zelle(stellen, { ...p, category: "privatentnahme", kost1Id: "10" })).toContain("position-kost leer");
+  });
+
+  it("bleibt ohne Kategorie nach dem Abwählen, auch neu aufgebaut wie im wieder geöffneten Blatt am Handy (#3501)", () => {
+    const stellen = [kost("10", "kost1"), kost("20", "kost2")];
+    const mit = { ...p, category: "", kost1Id: "10" } as PositionState;
+    const abgewaehlt = aenderePosition(mit, { kost1Id: "" }, "brutto");
+    expect(zelle(stellen, abgewaehlt)).toContain("<label");
+    expect(zelle(stellen, aenderePosition(abgewaehlt, { description: "Diesel" }, "brutto"))).toContain("<label");
+    // Kategorie entfernt: Die Kostenstelle wird weiter gespeichert, also bleibt sie zu sehen
+    expect(zelle(stellen, aenderePosition({ ...mit, category: "telefon" }, { category: "" }, "brutto"))).toContain("Stelle 10");
   });
 
   it("zeigt ohne Auswahl keinen Namen ohne Feld", () => {
