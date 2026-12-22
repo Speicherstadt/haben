@@ -99,6 +99,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         await sql`select to_jsonb(company) - 'firmendaten_gespeichert_at' - 'nav_color' - 'nav_logo' - 'ohne_vorsteuerabzug'
           - 'archive_search' - 'founded_on' - 'invoice_counter_per_customer' - 'quote_counter_per_customer'
           - 'extraction_paused' - 'extraction_max_tokens_per_request' - 'extraction_requests_per_minute' - 'extraction_tokens_per_minute' - 'extraction_max_parallel'
+          - 'extraction_retry_minutes' - 'extraction_retry_attempts'
           - 'mindestbestand' - 'postanschrift_adresszusatz' - 'postanschrift_strasse' - 'postanschrift_plz' - 'postanschrift_ort'
           - 'zahlungssatz' - 'schlusssatz_angebot' - 'belegtexte' - 'liquiditaet_lohn' - 'liquiditaet_zahlungsverhalten' - 'weee_nummer' - 'delivery_note_number_format'
           - 'order_confirmation_number_format' - 'order_confirmation_counter_running' - 'delivery_note_counter_running' - 'regelbesteuerung_ab' - 'bilanz_ab_jahr' - 'bilanz_einstieg' - 'wirtschaftsjahr_beginn' - 'sphaeren' - 'mehrere_betriebe' as value from company`,

@@ -325,3 +325,12 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
     expect(nachher).toMatchObject({ net: 5_000, tax: 950 });
   });
 });
+
+it("Abrechnung über einen Zeitraum: Ein netto zu hoher Privatanteil gilt nach dem Umschalten, sobald er brutto passt", () => {
+  // 150,00 € von 140,00 € netto geht nicht, von 166,60 € brutto schon: 26,60 € × 150,00 / 166,60 = 23,95 €
+  const position = aenderePosition({ ...neuePosition([], 1900), category: "telefon" }, { betrag: "140,00" }, "netto");
+  const anteil = neuerAnteil(position.key, position.key + 100_000, "50", 1900);
+  const neu = aenderePositionen([position, anteil], anteil.key, { privatBetrag: "150,00" }, "netto");
+  expect(neu[1]!.fest).toBeNull();
+  expect(basisWechseln(neu, {}, "netto", "brutto", true).positionen[1]!.fest).toEqual({ net: 12_605, tax: 2_395 });
+});

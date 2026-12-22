@@ -57,15 +57,28 @@ function bank(s: InstanzStand): string[] {
     "Kontoumsätze kommen aus importierten Kontoauszugsdateien (deren SHA-256 Haben festhält) oder aus dem Kontoabruf über Enable Banking, FinTS oder die Vivid Business API und sind ab dem Import unveränderlich. Jeder Umsatz wird einer Rechnung, einem Beleg oder einer Buchung ohne Beleg zugeordnet; aufgehobene Zuordnungen bleiben als Gegenzeile erhalten.",
     s.bankabruf.length || s.fintsabruf.length || s.vividabruf.length ? "" : "Ein Kontoabruf über Enable Banking, FinTS oder Vivid ist nicht eingerichtet.",
     automatischeZuordnung(s),
+    automatischeGebuehren(s),
   ];
+}
+
+/** „Auf dem Konto …“ der Konten, an denen diese Automatik eingeschaltet ist; ein stillgelegtes bucht nichts mehr ohne Klick */
+function kontenMitAutomatik(s: InstanzStand, einstellung: "autoAllocationEnabled" | "autoFeeBookingEnabled"): string | null {
+  const konten = s.bankkonten.filter((k) => k[einstellung] && !k.closedOn).map((k) => `„${k.name}“`);
+  if (konten.length === 0) return null;
+  return konten.length === 1 ? `Auf dem Konto ${konten[0]}` : `Auf den Konten ${konten.join(", ")}`;
+}
+
+/** Buchen der PayPal-Gebühren ohne Klick (auto-gebuehren.ts) */
+function automatischeGebuehren(s: InstanzStand): string {
+  const wo = kontenMitAutomatik(s, "autoFeeBookingEnabled");
+  if (!wo) return "";
+  return `${wo} bucht Haben die Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs, ohne Umsatzsteuer: nur das Gebührenfeld einer Transaktion aus dem Abruf über die PayPal-API, auch eine erstattete Gebühr als Minderung, nicht aber eigenständige Gebührenzeilen und nicht Umsätze, die nur aus einer Datei stammen. Ein offener Dublettenverdacht, ein ungeklärter Konflikt des Abrufs und ein schon gemeldeter Zeitraum (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung, abgeschlossenes Jahr) verhindern die Buchung; eine Gebühr in einem gemeldeten Zeitraum meldet die Überwachung. Im Änderungsprotokoll steht sie unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben; danach bucht Haben denselben Umsatz nicht erneut.`;
 }
 
 /** Die Zuordnung ohne Klick ist ein automatisiertes Verfahren und gehört deshalb mit Regel und Kontrolle in die Dokumentation */
 function automatischeZuordnung(s: InstanzStand): string {
-  // Ein stillgelegtes Konto bucht nichts mehr ohne Klick (auto-zuordnung.ts)
-  const konten = s.bankkonten.filter((k) => k.autoAllocationEnabled && !k.closedOn).map((k) => `„${k.name}“`);
-  if (konten.length === 0) return "";
-  const wo = konten.length === 1 ? `Auf dem Konto ${konten[0]}` : `Auf den Konten ${konten.join(", ")}`;
+  const wo = kontenMitAutomatik(s, "autoAllocationEnabled");
+  if (!wo) return "";
   return `${wo} ordnet Haben eindeutige Zahlungseingänge ohne Klick ihrer Ausgangsrechnung zu: nur wenn ein Zahlungseingang in Euro genau den offenen Betrag einer festgeschriebenen Rechnung in Euro trifft, der Umsatz die Rechnung nennt (ihre ganze Nummer oder den Verwendungszweck der Rechnung im Verwendungszweck des Umsatzes, ohne Buchstaben oder Ziffern direkt davor oder danach, oder die Referenz einer Lastschrift aus Haben) und kein anderer offener Posten in Frage kommt, ohne Skonto und ohne Teilzahlung. Liegt sein Buchungstag in einem schon gemeldeten Zeitraum (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung, abgeschlossenes Jahr), bleibt der Umsatz ein Vorschlag, und die Überwachung meldet ihn. Gebucht wird wie beim Bestätigen von Hand, nur hinterlegt Haben dabei die IBAN des Zahlers nicht am Kontakt; im Änderungsprotokoll steht die Zuordnung unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben. Auf einem stillgelegten Konto ordnet Haben nichts mehr ohne Klick zu. Umsätze, die eine externe Quelle über die REST-API geliefert hat, bucht Haben nie ohne Klick, denn das Recht „bank:importieren“ liefert nur. Alle anderen Umsätze bleiben Vorschläge, die eine Person bestätigt.`;
 }
 

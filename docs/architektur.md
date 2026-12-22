@@ -315,7 +315,7 @@ Eingehende E-Rechnungen liest `@speicherstadt/einvoice` (`read-pdf.ts`, über `@
 
 ## Hintergrundarbeit
 
-Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) startet einen Timer: 30 Sekunden nach dem Start und danach stündlich ruft `runScheduledJobs` (`server/scheduler.ts`) die fälligen Läufe der Module auf. `HABEN_SCHEDULER=off` schaltet ihn ab. Jeder Lauf meldet Erfolg oder Scheitern an die [Metriken für Prometheus](installation-ueberwachung.md) und schreibt mit einem eigenen Akteur ins Audit-Log. Verpasste Termine holen die Läufe nach; eindeutige Indizes und Zeilensperren verhindern Doppelte. Einzelheiten stehen im Kopf der jeweiligen Datei.
+Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) startet einen Timer: 30 Sekunden nach dem Start und danach stündlich ruft `runScheduledJobs` (`server/scheduler.ts`) die fälligen Läufe der Module auf. `HABEN_SCHEDULER=off` schaltet ihn ab. Jeder Lauf dieses Timers meldet Erfolg oder Scheitern an die [Metriken für Prometheus](installation-ueberwachung.md), die Läufe im eigenen Timer nicht, und schreibt mit einem eigenen Akteur ins Audit-Log. Verpasste Termine holen die Läufe nach; eindeutige Indizes und Zeilensperren verhindern Doppelte. Einzelheiten stehen im Kopf der jeweiligen Datei.
 
 | Lauf | Takt | Akteur |
 | --- | --- | --- |
@@ -323,6 +323,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Dauerbelege als Beleg „Zu prüfen“ (`belege/dauerbelege-lauf.ts`), gebucht wird nichts | stündlich | `system:dauerbelege` |
 | Kontoabruf über Enable Banking und FinTS (`bank/bank-sync.ts`, `fints-abruf.ts`); verlangt FinTS eine TAN, wartet die Verbindung | je Verbindung höchstens alle 20 Stunden, auch nach einem Fehler (PSD2 erlaubt nur wenige Zugriffe ohne den Nutzer) | `system:bankabruf` |
 | Eindeutige Zahlungseingänge auf ihre Ausgangsrechnung buchen (`bank/auto-zuordnung.ts`), nur für Konten mit eingeschalteter [Automatik](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen), über denselben Weg wie „Bestätigen“ | stündlich und nach jedem Abruf oder Import, nicht nach einer Lieferung über die REST-API | `system:bank-zuordnung` |
+| PayPal-Gebühren auf die Nebenkosten des Geldverkehrs buchen (`bank/auto-gebuehren.ts`), nur für PayPal-Konten mit eingeschalteter [Automatik](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen) | stündlich und nach jedem Abruf oder Import | `system:bank-zuordnung` |
 | Umrechnungskurse des BMF, Umrechnung offener Belege und Entwürfe, danach Buchen der wartenden Belege | stündlich | `system:kurse` |
 | Bestätigung der USt-IdNrn. beim BZSt (`runDueUstIdPruefung`) | höchstens einmal am Tag | `system:ustid` |
 | Umbuchungen geparkter Steuer auf ihren Tag (`umsatzsteuer/freigabe-faellig.ts`) | stündlich | `system:freigaben` |
@@ -331,10 +332,11 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Textebene der PDFs für die Suche (`runDueTextebene`), als letzter Job | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
 | Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich ab [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) oder alle 24 Stunden, Mail wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
 | Webhooks (`webhooks/zustellen.ts`): fällige Zustellungen und Abgleich für `rechnung.bezahlt`, `rechnung.zahlung` und `beleg.bezahlt`, im eigenen Timer; Zustellungen zusätzlich 300 ms nach jeder Meldung. Das Löschen der Zustellungen nach 30 Tagen läuft stündlich mit | alle 15 Sekunden | `system:webhooks` |
+| Wiederholung der KI-Auslesung (`startRetries` in `belege/extraction-queue.ts`): fällige Versuche nach einem vorübergehenden Fehler hinten in die Warteschlange, im eigenen Timer | jede Minute, kein zweiter Takt, solange einer läuft | `system:auslesung` |
 
 Außerhalb des Timers laufen als Promise im Serverprozess:
 
-- **KI-Auslesung von Belegen:** eine Warteschlange (`belege/extraction-queue.ts`) mit genau einem Anbieter, den `extraction-config.ts` aus der Umgebung oder den Einstellungen wählt; kein Ausweichen auf einen zweiten. Beide Anbieter liefern dasselbe Zod-Schema mit Beträgen als Dezimaltext. Ins Log kommen nur Fehlercode, Anbieter und Modell, nie Beleginhalt, Antwort oder Schlüssel. Nach einem Neustart reiht `resumeExtractionQueue` laufende Belege wieder ein ([Belege](belege.md#ki-auslesung)).
+- **KI-Auslesung von Belegen:** eine Warteschlange (`belege/extraction-queue.ts`) mit genau einem Anbieter, den `extraction-config.ts` aus der Umgebung oder den Einstellungen wählt; kein Ausweichen auf einen zweiten. Beide Anbieter liefern dasselbe Zod-Schema mit Beträgen als Dezimaltext. Ins Log kommen nur Fehlercode, Anbieter und Modell, nie Beleginhalt, Antwort oder Schlüssel. Nach einem Neustart reiht `resumeExtractionQueue` laufende Belege wieder ein. Nach einem vorübergehenden Fehler steht der nächste Versuch am Beleg (`extraction_retry_at`, [Belege](belege.md#warteschlange-und-grenzen)).
 - **Lexoffice-Abruf:** mit `AbortController`, Fortschritt in `lexoffice_imports`; ein Lauf ohne Fortschritt seit drei Minuten gilt als hängengeblieben, ein neuer setzt fort.
 
 ## Unveränderbarkeit und Manipulationserkennung

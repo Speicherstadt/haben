@@ -9,6 +9,7 @@ import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { updateBankAccount } from "../../server/functions/bank.ts";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { Field } from "../../components/Field.tsx";
+import { AutomatikFeld, GebuehrenFeld } from "./-bank-konto-automatik.tsx";
 import { AnfangsbestandFelder, useAnfangsbestand } from "./-bank-anfangsbestand.tsx";
 import { KartenFelder, kartenziffernProblem, SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 import type { Data } from "./-bank-daten.ts";
@@ -50,6 +51,8 @@ export function NameUndZweckDialog({
   const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
   // Privatkonto und Kreditkarte buchen keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln für Zahlung und Gebühr
   const mitAutomatik = !dienstleister && purpose !== "privat" && !karte;
+  const [autoFeeBookingEnabled, setAutoFeeBookingEnabled] = useState(account.autoFeeBookingEnabled);
+  const mitGebuehrenautomatik = dienstleister && account.provider === "paypal";
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
     name: name.trim() === "" ? "Trag einen Namen ein." : null,
@@ -76,6 +79,7 @@ export function NameUndZweckDialog({
           defaultKost2Id: kostenwahl.kost2Id,
           // Nur am Bankkonto; der Server schaltet sie am Privatkonto aus
           autoAllocationEnabled: mitAutomatik ? autoAllocationEnabled : undefined,
+          autoFeeBookingEnabled: mitGebuehrenautomatik ? autoFeeBookingEnabled : undefined,
         },
       });
       await router.invalidate();
@@ -141,9 +145,10 @@ export function NameUndZweckDialog({
         />
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} karte={karte} error={error} />}
         {mitAutomatik && <AutomatikFeld checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
+        {mitGebuehrenautomatik && <GebuehrenFeld checked={autoFeeBookingEnabled} onChange={setAutoFeeBookingEnabled} />}
         {!dienstleister && (
           <span className="small muted">
-            Der Name ist nur Anzeige; Umsätze und Import über die IBAN bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen
+            Der Name ist nur Anzeige; Umsätze und Import bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen
             eigenen Konten, Umsatzsteuer auf dem Steuerkonto, Privat beim Privatkonto), die IBAN für „Bankverbindung ändern“ beim Finanzamt und die Deckung der
             Zahllast in der Übersicht.
           </span>
@@ -183,23 +188,5 @@ function MarktplatzFeld({ wert, onChange, fest }: { wert: string; onChange: (wer
           : "Jede Amazon-Abrechnung gehört zu ihrem Marktplatz; ein Report für einen anderen Marktplatz wird abgelehnt."}
       </span>
     </>
-  );
-}
-
-/** Haken der Zuordnung ohne Klick (auto-zuordnung.ts) mit dem Hinweis, wann sie bucht */
-function AutomatikFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
-  return (
-    <div className="checkbox-hinted">
-      <label className="checkbox">
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="auto-zuordnung-hinweis" />
-        <span>Eindeutige Zahlungseingänge automatisch zuordnen</span>
-      </label>
-      <span id="auto-zuordnung-hinweis" className="field-hint">
-        Haben bucht einen Eingang in Euro ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, der Verwendungszweck die
-        vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt, keine andere Rechnung in Frage kommt und sein Zeitraum noch nicht gemeldet
-        ist. Alles andere bleibt ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des Kontos. Die IBAN des
-        Zahlers hinterlegt Haben dabei nicht am Kontakt. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
-      </span>
-    </div>
   );
 }

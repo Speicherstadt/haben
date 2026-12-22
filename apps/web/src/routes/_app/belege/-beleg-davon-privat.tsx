@@ -16,6 +16,7 @@ import {
   PROZENT_FELD_HINWEIS,
   prozentAnzeige,
   vorschlagText,
+  wieGespeichert,
 } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
@@ -147,8 +148,9 @@ export function PrivatVorschlag({ f, data, p }: { f: DocumentFormState; data: De
  * betrieblicher Rest, „wie oben“ beim Satz und das Kreuz zum Entfernen. Eine Entnahme ohne Verweis ist eine gewöhnliche
  * Position mit der Kategorie Privatentnahme.
  */
-export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
-  const { readOnly, error, updatePosition, positionen } = f;
+export function AnteilZeile({ f, p: zeile, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
+  const { readOnly, error, updatePosition, geltendePositionen: positionen } = f;
+  const p = positionen.find((x) => x.key === zeile.key) ?? zeile;
   // Erst nach dem Verlassen meldet das Prozentfeld einen Fehler selbst, nicht schon beim ersten Tastendruck (#2623)
   const [verlassen, setVerlassen] = useState(false);
   // Mit dem Fokus im Feld sagt der Screenreader beim Korrigieren nichts mitten ins Tippen, erst das nächste Verlassen
@@ -168,7 +170,8 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const fehler = prozentFehler ?? betragFehler;
   // Wie gespeichert: die Entnahmen eines Satzes mit gleichem Anteil sind eine Rundungsgruppe (#3035)
   const privat = entnahmeVon(positionen, p, basis);
-  const anzeige = prozentAnzeige(position, p, basis, f.foreign);
+  const ganze = wieGespeichert(position, privat, f.gespeicherteSteuer);
+  const anzeige = prozentAnzeige(ganze, p, basis, f.foreign);
   // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet; gebucht ändert nichts mehr
   const hinweis = !readOnly && !fehler && !anzeige.ganz;
   // Leer sagt das Feld darunter, was hineingehört (#2623); leer ist es nur, solange man es ausfüllen kann
@@ -178,7 +181,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const hinweisId = hinweis ? `${id}-hinweis` : feldHinweis ? `${id}-feld-hinweis` : undefined;
   // Der Hinweis steht nur im offenen Beleg: Gebucht ändert ihn niemand mehr (#2391)
   const arbeitszimmer = !readOnly ? arbeitszimmerStattMiete(positionen, p) : null;
-  const gesamt = nettoSteuer(position, basis);
+  const gesamt = nettoSteuer(ganze, basis);
   const brutto = basis === "brutto";
   const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
   const restBetrag = privat && gesamt && (brutto ? gesamt.net + gesamt.tax - privat.net - privat.tax : gesamt.net - privat.net);

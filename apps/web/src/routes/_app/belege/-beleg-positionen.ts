@@ -46,15 +46,19 @@ export interface PositionState {
   parentKey: number | null;
   /** Nur an einem Privatanteil ohne Verweis (Altbestand): seine gespeicherte Steuer; sonst verteilt der Server nach Netto */
   tax: Cents | null;
-  /** Zu `tax`: die gespeicherten Beträge des ganzen Satzes; bleiben sie, gilt `tax` weiter (-beleg-entnahme-steuer.ts) */
-  imSatz?: NettoSteuer;
+  /** Zu `tax` und `fest`: die gespeicherten Beträge des ganzen Satzes; bleiben sie, gilt beides weiter (-beleg-entnahme-steuer.ts) */
+  imSatz?: NettoSteuer | undefined;
+  /** Steuer der Position laut Beleg, wo sie von der gerechneten abweicht; nur aus mitSteuerLautBeleg, nie im Formular gehalten */
+  lautBeleg?: Cents;
   /** Nur an einem Privatanteil mit Verweis: der Prozentsatz im Feld „davon privat“ */
   prozent: string;
   /**
    * Nur an einem gespeicherten Privatanteil mit Verweis: seine Beträge (Netto, Steuer in Euro), solange weder der Prozentsatz
-   * noch Betrag und Satz der Position sich ändern; dann rechnet ihn das Formular neu (-beleg-privatanteil.ts)
+   * noch Betrag, Satz und Steuer der Position sich ändern; dann rechnet ihn das Formular neu (-beleg-privatanteil.ts)
    */
   fest: { net: Cents; tax: Cents | null } | null;
+  /** Zu `fest`: die Steuer der Position, von der seine Steuer der Anteil ist */
+  festVon?: Cents | undefined;
   /**
    * Nur an einem Privatanteil: der Betrag im Feld der Entnahme, wenn er zuletzt eingegeben wurde (sonst null, dann gilt der
    * Prozentsatz). Brutto oder netto wie die Positionen; seine Beträge stehen in `fest`, der Prozentsatz wird daraus gelesen
@@ -148,14 +152,14 @@ export function aenderePositionen(
   return positionen.map((p) => {
     if (p.key === key) {
       // Ein Betrag verwirft den Prozentsatz: Sonst stünde verdeckt ein anderer im Feld, als es zeigt (Position hinzufügen)
-      if (patch.privatBetrag != null && position) return { ...nachher, prozent: "", fest: festAusBetrag(position, patch.privatBetrag, basis) };
+      if (patch.privatBetrag != null && position) return { ...nachher, prozent: "", ...festAusBetrag(position, patch.privatBetrag, basis) };
       // Jede Eingabe ins Prozentfeld gilt, auch eine, die dem gespeicherten Text gleicht, solange ein Betrag galt
       const prozentNeu = patch.prozent !== undefined && (patch.prozent !== vorher.prozent || vorher.privatBetrag !== null);
       return prozentNeu ? { ...nachher, fest: null, privatBetrag: null } : nachher;
     }
     if (p.parentKey !== key || !neuGerechnet) return p;
     const neu = { ...p, taxRate: nachher.taxRate, tax: null };
-    return { ...neu, fest: p.privatBetrag === null ? null : festAusBetrag(nachher, p.privatBetrag, basis) };
+    return p.privatBetrag === null ? { ...neu, fest: null } : { ...neu, ...festAusBetrag(nachher, p.privatBetrag, basis) };
   });
 }
 
@@ -177,7 +181,7 @@ export function beruehrteSaetze(p: PositionState | undefined, patch: Partial<Omi
  * brutto teilt sich die Steuer des Satzes, wie sie netto aus der Summe gerechnet war, auf die Positionen (steuerJePosition):
  * Je Position gerundet wich sie um Cents davon ab, und „laut Beleg“ stünde neben einem anderen „gerechnet“.
  */
-export function wechsleBasis(positionen: PositionState[], basis: Basis): PositionState[] {
+export function wechsleBasis(positionen: readonly PositionState[], basis: Basis): PositionState[] {
   const umrechnen = (p: PositionState) => p.privatBetrag === null && p.net !== null && p.betrag.trim() !== "";
   const mitAnteil = new Set(positionen.filter(istAnteil).map((p) => p.parentKey));
   // Wer den Rundungscent zuerst nimmt: betrieblich, dann mit Privatanteil, zuletzt ganz privat (keine Vorsteuer)
@@ -349,7 +353,8 @@ export function speicherzeilen(positionen: readonly PositionState[], basis: Basi
   const zeilen = gefuellt(positionen).flatMap((p) => {
     const anteil = anteilVon(positionen, p.key);
     const privat = anteil ? (entnahmen.get(anteil.key) ?? null) : null;
-    const gesamt = basis === "brutto" ? nettoSteuer(p, basis) : null;
+    // Der Rundungscent steht im eingegebenen Brutto; laut Beleg verteilt der Server die Steuer nach Netto
+    const gesamt = basis === "brutto" && p.lautBeleg === undefined ? nettoSteuer(p, basis) : null;
     const rundungscent = gesamt ? gesamt.tax - taxOf(gesamt.net, p.taxRate) : undefined;
     const position = {
       ...(rundungscent !== undefined && Math.abs(rundungscent) <= 1 ? { rundungscent } : {}),

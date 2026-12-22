@@ -167,6 +167,8 @@ export const accountSettingsSchema = z.object({
   defaultKost2Id: z.uuid().nullish(),
   /** Eindeutige Zahlungseingänge ohne Klick zuordnen (auto-zuordnung.ts); undefined lässt die Einstellung */
   autoAllocationEnabled: z.boolean().optional(),
+  /** PayPal-Gebühren ohne Klick buchen (auto-gebuehren.ts); undefined lässt die Einstellung */
+  autoFeeBookingEnabled: z.boolean().optional(),
 });
 
 /** Die Automatik gibt es nur am Bankkonto: Privatkonto und Kreditkarte buchen keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln */
@@ -175,6 +177,13 @@ function automatik(account: typeof schema.bankAccounts.$inferSelect, purpose: st
   if (gewuenscht && !moeglich)
     throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto, nicht an Privatkonto, Kreditkarte oder Zahlungsdienstleister.");
   return moeglich && (gewuenscht ?? account.autoAllocationEnabled);
+}
+
+/** Gebühren ohne Klick bucht Haben nur am PayPal-Konto: Die übrigen Dienstleister liefern keine, die ohne Beleg buchbar wären */
+function gebuehrenautomatik(account: typeof schema.bankAccounts.$inferSelect, purpose: string, gewuenscht: boolean | undefined) {
+  const moeglich = purpose === "zahlungsdienstleister" && account.provider === "paypal";
+  if (gewuenscht && !moeglich) throw new BankError("Gebühren automatisch buchen geht nur am PayPal-Konto.");
+  return moeglich && (gewuenscht ?? account.autoFeeBookingEnabled);
 }
 
 async function kontokostenstellen(
@@ -227,6 +236,7 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
         marketplace,
         autoAllocationEnabled: automatik(account, purpose, input.autoAllocationEnabled),
         cardLast4: purpose === "kreditkarte" ? (input.cardLast4 === undefined ? account.cardLast4 : input.cardLast4 || null) : null,
+        autoFeeBookingEnabled: gebuehrenautomatik(account, purpose, input.autoFeeBookingEnabled),
         ...geldkonto,
         ...kostenstellen,
       })

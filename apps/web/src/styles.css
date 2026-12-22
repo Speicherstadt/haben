@@ -1606,6 +1606,21 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 @starting-style { .preview-layout-file > .preview-pane[data-motion="in"] { transform: translateX(-100%); } }
 /* Am Handy passen ⋯, „Beleg“, Speichern und Buchen in eine Zeile der Leiste */
 .main:has(> .preview-layout-file) > .action-bar .btn { padding-inline: 12px; }
+/* Griff im Abstand zwischen Formular und Vorschau (#3618), PreviewSplitter. Absolut gesetzt richtet er sich nach der Spalte der
+   Vorschau, ohne selbst eine zu belegen; der Strich steht in der Mitte des Fensters. Er ist ein Rahmen statt einer Fläche:
+   Den zeigt der Browser auch mit erzwungenen Farben */
+.preview-layout[data-pinned] { position: relative; }
+.preview-splitter { position: absolute; grid-area: 1 / 2 / 2 / 3; inset-block: 0; left: -16px; width: 16px; cursor: col-resize; touch-action: pan-y; user-select: none; }
+.preview-layout-file > .preview-splitter { grid-area: 1 / 1 / 2 / 2; left: auto; right: -16px; }
+.preview-splitter-grip { position: sticky; top: calc(50vh - 20px); display: block; width: 4px; height: 40px; margin-inline: auto; border: 2px solid var(--muted); border-radius: 2px; }
+.preview-splitter:is(:hover, :active) > .preview-splitter-grip { border-color: var(--accent); }
+.preview-splitter:focus-visible { outline: none; }
+/* Mit dem Finger 24 px wie jede Trefferfläche (WCAG 2.5.8); mit der Maus läge das Mehr über der Scrollleiste des Belegs */
+@media (pointer: coarse) {
+  .preview-splitter { left: -20px; width: 24px; z-index: 1; }
+  .preview-layout-file > .preview-splitter { left: auto; right: -20px; }
+}
+.preview-splitter:focus-visible > .preview-splitter-grip { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Vergrößert füllt das PDF die Überblendung */
 .preview-dialog-body:has(> .pdf-vorschau) { display: flex; flex-direction: column; }
 .preview-dialog-body > .pdf-vorschau { flex: 1 1 auto; min-height: 480px; }

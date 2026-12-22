@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampShare,
   FILE_PREVIEW,
+  INVOICE_PREVIEW,
   PIN_DEFAULT_WIDTH,
   PIN_MIN_WIDTH,
   PREVIEW_MODE_KEY,
   parsePreviewMode,
+  previewColumns,
   previewLayout,
   readPreviewMode,
+  readPreviewShare,
   returnsFocusOnClose,
+  shareBounds,
+  shareForKey,
   writePreviewMode,
+  writePreviewShare,
 } from "./vorschau.ts";
 
 describe("previewLayout", () => {
@@ -105,5 +112,71 @@ describe("returnsFocusOnClose", () => {
 
   it("lässt einen Fokus stehen, den man während der Fahrt hinaus schon gesetzt hat", () => {
     expect(returnsFocusOnClose(formField, body, overlayContains)).toBe(false);
+  });
+});
+
+describe("Breite der angehefteten Vorschau (#3618)", () => {
+  // 1016 px Arbeitsfläche: ohne den Abstand von 16 px teilen sich Vorschau und Formular 1000 px
+  it("begrenzt den Anteil durch die Mindestbreiten von Vorschau und Formular", () => {
+    expect(shareBounds(1016, FILE_PREVIEW)).toEqual({ min: 0.3, max: 0.46 });
+    expect(clampShare(0.4, 1016, FILE_PREVIEW)).toBe(0.4);
+    expect(clampShare(0.1, 1016, FILE_PREVIEW)).toBe(0.3);
+    expect(clampShare(0.9, 1016, FILE_PREVIEW)).toBe(0.46);
+  });
+
+  it("hat an der Grenze zum Anheften keinen Spielraum", () => {
+    const { min, max } = shareBounds(PIN_MIN_WIDTH, INVOICE_PREVIEW);
+    expect(max).toBeCloseTo(min, 10);
+    expect(clampShare(0.9, PIN_MIN_WIDTH, INVOICE_PREVIEW)).toBeCloseTo(min, 10);
+  });
+
+  it("begrenzt die Spalten im CSS noch einmal, damit sie in einem schmaleren Fenster halten", () => {
+    // Der Beleg steht links, die Rechnung rechts
+    expect(previewColumns(0.4, FILE_PREVIEW, "links")).toBe("clamp(300px, calc((100% - 16px) * 0.4), calc(100% - 556px)) minmax(0, 1fr)");
+    expect(previewColumns(0.5, INVOICE_PREVIEW, "rechts")).toBe("minmax(0, 1fr) clamp(420px, calc((100% - 16px) * 0.5), calc(100% - 656px))");
+  });
+
+  it("ohne eigene Breite bleiben die Spalten aus dem Stylesheet", () => {
+    expect(previewColumns(null, FILE_PREVIEW, "links")).toBeUndefined();
+  });
+
+  it("verschiebt die Grenze mit den Pfeiltasten in Pfeilrichtung", () => {
+    // Links größer heißt nach rechts, rechts größer heißt nach links
+    expect(shareForKey("ArrowRight", 0.4, 1016, FILE_PREVIEW, "links")).toBeCloseTo(0.42, 10);
+    expect(shareForKey("ArrowLeft", 0.4, 1016, FILE_PREVIEW, "links")).toBeCloseTo(0.38, 10);
+    expect(shareForKey("ArrowLeft", 0.4, 1616, INVOICE_PREVIEW, "rechts")).toBeCloseTo(0.42, 10);
+    expect(shareForKey("ArrowRight", 0.4, 1616, INVOICE_PREVIEW, "rechts")).toBeCloseTo(0.38, 10);
+  });
+
+  it("geht mit Pos1 und Ende an die Grenzen und mit Enter zurück auf die Breite ab Werk", () => {
+    expect(shareForKey("Home", 0.4, 1016, FILE_PREVIEW, "links")).toBe(0.3);
+    expect(shareForKey("End", 0.4, 1016, FILE_PREVIEW, "links")).toBe(0.46);
+    expect(shareForKey("ArrowRight", 0.455, 1016, FILE_PREVIEW, "links")).toBe(0.46);
+    expect(shareForKey("Enter", 0.4, 1016, FILE_PREVIEW, "links")).toBeNull();
+    expect(shareForKey("Tab", 0.4, 1016, FILE_PREVIEW, "links")).toBeUndefined();
+  });
+
+  it("merkt sich den Anteil getrennt für Beleg und Rechnung und vergisst ihn beim Zurücksetzen", () => {
+    const daten = new Map<string, string>();
+    const speicher = {
+      getItem: (k: string) => daten.get(k) ?? null,
+      setItem: (k: string, v: string) => void daten.set(k, v),
+      removeItem: (k: string) => void daten.delete(k),
+    };
+    writePreviewShare(speicher, 0.4321987, FILE_PREVIEW);
+    expect(Object.fromEntries(daten)).toEqual({ "haben-belegvorschau-breite": "0.4322" });
+    expect(readPreviewShare(speicher, FILE_PREVIEW)).toBe(0.4322);
+    expect(readPreviewShare(speicher, INVOICE_PREVIEW)).toBeNull();
+    writePreviewShare(speicher, null, FILE_PREVIEW);
+    expect(daten.size).toBe(0);
+  });
+
+  it("verwirft Unsinn im Speicher und einen gesperrten Speicher", () => {
+    for (const wert of ["", "abc", "0", "1", "-0.4", "40", "NaN"]) expect(readPreviewShare({ getItem: () => wert }, FILE_PREVIEW)).toBeNull();
+    const gesperrt = () => {
+      throw new Error("gesperrt");
+    };
+    expect(readPreviewShare({ getItem: gesperrt }, FILE_PREVIEW)).toBeNull();
+    expect(() => writePreviewShare({ setItem: gesperrt, removeItem: gesperrt }, 0.4, FILE_PREVIEW)).not.toThrow();
   });
 });

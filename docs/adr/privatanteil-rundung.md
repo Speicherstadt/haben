@@ -114,8 +114,9 @@ Steuersatz aus der Summe rundet).
   (938,75 € Entnahme, 18.370 und 81.630 Cent in der Dauerbeleg-Vorlage) sind unverändert.
 - Neu gesplittete Belege mit mehreren Positionen eines Satzes liegen in der Summe um bis zu n/2 Cent anders als bisher, je
   Position höchstens einen Cent.
-- Gespeicherte Entnahmen (`fest`) und ein eingetippter Betrag (`privatBetrag`) behalten ihre Beträge und stehen außerhalb
-  der Gruppe; gebuchte und versiegelte Belege werden nicht neu gerechnet, es gibt keine Migration.
+- Gespeicherte Entnahmen (`fest`) und ein eingetippter Betrag (`privatBetrag`) behalten ihre Beträge (seit dem Nachtrag zur
+  Steuer laut Beleg nur, solange die Steuer der Position bleibt) und stehen außerhalb der Gruppe; gebuchte und versiegelte
+  Belege werden nicht neu gerechnet, es gibt keine Migration.
 - Die Unterzeile nennt den ihr aus der Gruppe zugeteilten Betrag, daneben aber den Prozentsatz ihrer eigenen Zeile. Betrag und gespeicherter
   Wert stimmen überein; der Satz ist der Schlüssel der Zeile, nicht die Rechnung aus dem Gruppen-Cent.
 - [#2887](https://github.com/Speicherstadt/haben/issues/2887) („Rundungscent je Position beim Speichern erhalten“) hat
@@ -159,7 +160,8 @@ gemessen, nicht von Hand gerechnet.
   Nachtrag vom 12.12.2026; der bestehende Fall (ein Anteil, mehrere Sätze) bleibt unverändert.
 - Gemischte Anteile in einem Satz liegen je Gruppe um bis zu n/2 Cent anders als bisher, je Position höchstens einen Cent.
   Die Summe je Anteil trifft weiter den Anteil des Gesamtbetrags ihrer Gruppe.
-- Gebuchte und gespeicherte Entnahmen bleiben, wie sie sind; eine Migration gibt es nicht. Eine gespeicherte Entnahme (`fest`)
+- Gebuchte und gespeicherte Entnahmen bleiben, wie sie sind (gespeicherte seit dem Nachtrag zur Steuer laut Beleg nur, solange
+  die Steuer der Position bleibt); eine Migration gibt es nicht. Eine gespeicherte Entnahme (`fest`)
   und ein eingetippter Betrag (`privatBetrag`) stehen weiter außerhalb der Gruppe.
 - Die Anzeige der Unterzeile nennt den ihrem Anteil zugeteilten Betrag und daneben den Prozentsatz ihrer eigenen Zeile; beides
   gehört jetzt derselben Gruppe und liegt höchstens einen Cent auseinander.
@@ -194,3 +196,11 @@ Im Entwurf trägt in einem Satz mit Plus- und Minus-Positionen jede Position die
 Das Belegformular schickt die gespeicherte Steuer einer Entnahme ohne Verweis nur mit, solange die Entnahme selbst und Netto und Steuer ihres Satzes bleiben. Ändert sich nur eine andere Position und rechnet Haben die Steuer des Satzes aus den Positionen, gilt sie weiter, wenn sie zum Betrag im Feld passt. Sonst verteilt Haben die Steuer des Satzes neu nach Netto. Bliebe die alte stehen, ginge der ganze Unterschied an den Betrieb: Bei 100,00 € betrieblich und 40,00 € privat, von 20,00 € auf 26,60 € Steuer laut Beleg berichtigt, wären es 20,89 € Vorsteuer statt 19,00 €.
 
 Bei einer [Abrechnung über einen Zeitraum](abrechnung-zeitraum.md) geht sie mit, solange die Entnahme selbst bleibt: Die Steuer je Satz gehört dort zur Differenz.
+
+### Nachtrag: „davon privat“ teilt die Steuer laut Beleg (22.12.2026)
+
+B2 teilt die Steuer laut Rechnung. Das Belegformular nahm für „davon privat“ aber die gerechnete Steuer der Position, auch wenn der Beleg eine andere ausweist. Solange deren privater Teil in die Steuer laut Beleg passte, ging der ganze Unterschied an den Betrieb: Bei 140,00 € netto zu 19 %, zur Hälfte privat, mit 20,00 € laut Beleg waren es 6,70 € Vorsteuer und 13,30 € in der Entnahme statt je 10,00 €.
+
+Weicht die Steuer eines Satzes laut Beleg von der gerechneten ab, trägt jede Position jetzt den Teil, den sie beim Speichern ohne Privatanteil bekäme (`steuerDerBelegpositionen`, nach Netto). Darauf rechnet B2, beim Prozentsatz wie beim eingegebenen Betrag.
+
+Eine gespeicherte Entnahme (`fest`) behält ihre Beträge, solange die Steuer ihrer Position oder Netto und Steuer ihres Satzes bleiben. Sonst rechnet Haben sie aus dem Prozentsatz neu. Gilt ein Betrag (eingegeben oder ein gespeicherter Satz mit Nachkommastellen), bleibt er so, wie er im Feld steht: brutto das Brutto, netto das Netto. Gebuchte Belege bleiben, wie sie sind. Bei einer [Abrechnung über einen Zeitraum](abrechnung-zeitraum.md) gehört die Steuer je Satz zur Differenz, dort teilt „davon privat“ weiter die gerechnete.

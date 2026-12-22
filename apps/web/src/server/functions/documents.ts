@@ -26,6 +26,7 @@ import {
   extractionSettings,
   getDocument,
   loadExtractionLimits,
+  nextExtractionAttempt,
   pageBookingIssues,
   plannedCancellationDate,
   queueExtraction,
@@ -121,6 +122,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       privatanteilAmBeleg: result.document.privateShare !== 0,
       // Nur der Zeitpunkt der Auslesung, für den Hinweis neben den Belegdaten
       extractedAt: extractedAt(extraction),
+      // Nach einem vorübergehenden Fehler: wann Haben erneut ausliest (#3627)
+      naechsterVersuch: await nextExtractionAttempt(data),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)
       lautBeleg: lautBelegGelesen(extraction),
       cancellation,

@@ -33,9 +33,8 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
     data.amounts.map((a) => a.taxRate),
     vorsteuerAnteilWeichtAb(data.ohneVorsteuerabzug, [doc.vorsteuerAnteil, ...data.amounts.map((a) => a.vorsteuerAnteil)]),
   );
-  // Alte Entwürfe können noch manuell eingegebene Steuer § 13b enthalten; festgeschriebene Beträge bleiben unverändert
-  const calculateInitialTax = !readOnly && !running && Boolean(doc.reverseCharge);
-  const rowState = useDocumentRows(data, calculateInitialTax);
+  // Alte Entwürfe können überholte Beträge tragen (betraegeVeraltet); festgeschriebene bleiben unverändert
+  const rowState = useDocumentRows(data, !readOnly && !running);
   const { dirty, setDirty } = rowState;
   const { busy, notice, run } = useAction();
   // Gesperrt auch, solange gespeichert, gebucht oder neu ausgelesen wird: Danach baut die Seite das Formular mit dem neuen
@@ -49,7 +48,7 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
   const figures = documentFigures(fields, rowState, data, locked);
   const nurBeimBuchen = NUR_BEIM_BUCHEN(rowState.positionen, gelesenUnveraendert(data, rowState, Boolean(fields.reverseCharge)));
   const { form, error, pruefen, mitFeldfehlern } = useFieldCheck(documentFieldErrors(fields, rowState, figures, data.today), fields.aufklappen);
-  const actions = documentActions(fields, rowState, data.suppliers);
+  const actions = documentActions(fields, rowState, data.suppliers, Boolean(doc.abrechnung));
 
   async function persist() {
     await save({ data: { id: doc.id, document: documentInput(fields, rowState, figures) } });
@@ -124,7 +123,7 @@ function useFieldCheck(fehler: Record<string, string | null>, aufklappen: (felde
 }
 
 /** Änderungen am Formular, die mehrere Felder betreffen oder es als geändert markieren */
-export function documentActions(fields: DocumentFields, rowState: DocumentRows, suppliers: Detail["suppliers"]) {
+export function documentActions(fields: DocumentFields, rowState: DocumentRows, suppliers: Detail["suppliers"], abrechnung: boolean) {
   const { supplierUstId, supplierContactId, setSupplierContactId, setSupplierName, setSteuerOffen } = fields;
   const { basis, setBasis, setPositionen, setDirty } = rowState;
 
@@ -153,7 +152,7 @@ export function documentActions(fields: DocumentFields, rowState: DocumentRows, 
   /** Brutto ↔ netto: Das Netto bleibt; wo sich die Steuer eines Satzes um Cents änderte, hält Haben sie fest */
   function chooseBasis(next: Basis) {
     if (next === basis) return;
-    const { positionen, halten } = basisWechseln(rowState.positionen, rowState.steuerLautBeleg, basis, next);
+    const { positionen, halten } = basisWechseln(rowState.positionen, rowState.steuerLautBeleg, basis, next, abrechnung);
     const saetze = Object.keys(halten).map(Number);
     if (saetze.length > 0) rowState.setSteuerLautBeleg((prev) => ({ ...prev, ...halten }));
     for (const satz of saetze) rowState.steuerGehalten.current.add(satz);

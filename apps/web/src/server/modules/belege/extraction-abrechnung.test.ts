@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { formatEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { abrechnungBetraege } from "./extraction-abrechnung.ts";
+import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { EXTRACTION_INSTRUCTIONS, extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
@@ -432,7 +432,7 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       abrechnung: { aufwand: "1190.00", zahlungen: ["1090.00"], saldo: "100.00" },
     });
     const kosten = Array.from({ length: 10 }, () => ({ taxRate: 1900, net: 10_000, tax: 1_900 }));
-    expect(abrechnungBetraege(kosten, felder.abrechnung!)).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
+    expect(abrechnungBetraege(kosten, felder.abrechnung!, false)).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
   });
 
   it("sind die Zeilen weder Betrag noch Aufwand, bleibt die Auslesung stehen", () => {
@@ -642,6 +642,132 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     expect(felder.amounts).toEqual([
       { taxRate: 0, net: 0, tax: 0 },
       { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+  });
+});
+
+describe("Kostenpositionen mit Minus: erst je Steuersatz zusammenzählen, dann verteilen", () => {
+  /** Eine Kostenposition mit der Steuer ihres Nettos, wie `positionenDerAbrechnung` sie rechnet */
+  const kosten = (taxRate: number, net: number) => ({ taxRate, net, tax: Math.round((net * taxRate) / 10_000) });
+  /** Merker mit dieser Differenz; Aufwand und Kostensumme folgen aus den Positionen */
+  const merker = (betrag: number, positionen: readonly ReturnType<typeof kosten>[]): AbrechnungMerker => {
+    const aufwand = Math.abs(positionen.reduce((summe, p) => summe + p.net + p.tax, 0));
+    return { aufwand, zahlungen: [Math.abs(aufwand - betrag)], saldo: betrag, kostensumme: aufwand, betrag };
+  };
+  const teilen = (betrag: number, positionen: readonly ReturnType<typeof kosten>[]) => abrechnungBetraege(positionen, merker(betrag, positionen), false);
+
+  const mitMinus = [kosten(1900, 10_000), kosten(1900, -2_000), kosten(700, 8_000)];
+  const verrechnet = [kosten(1900, 8_000), kosten(700, 8_000)];
+
+  it("eine Minus-Position zählt gegen die Kosten ihres Satzes: 100,00 € Nachzahlung", () => {
+    // 19 %: 100,00 € und −20,00 €, 7 %: 80,00 €; je Satz 80,00 € netto, also je 50,00 € der Differenz
+    const erwartet = [
+      { taxRate: 1900, net: 4_202, tax: 798 },
+      { taxRate: 700, net: 4_673, tax: 327 },
+    ];
+    expect(teilen(10_000, verrechnet)).toEqual(erwartet);
+    expect(teilen(10_000, mitMinus)).toEqual(erwartet);
+  });
+
+  it("liest die KI die Kosten als Beträge mit gegenläufigen Sätzen, trägt der Beleg nur die Differenz und keine Beträge", () => {
+    // 19 %: −20,00 € + −3,80 €, 7 %: 100,00 € + 7,00 €: Kosten 83,20 €, gezahlt 33,20 €, Differenz 50,00 €
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "19", netto: "20.00", steuer: "3.80", vorzeichen: "minus" },
+        { steuersatz: "7", netto: "100.00", steuer: "7.00", vorzeichen: "plus" },
+      ],
+      brutto: "83.20",
+      positionen: [{ beschreibung: "Wasser", steuersatz: "7", netto: "100.00" }],
+      abrechnung: { aufwand: "83.20", zahlungen: ["33.20"], saldo: "50.00" },
+    });
+    // Mit den Kosten als Betrag zählten die 33,20 € Vorauszahlungen doppelt
+    expect(felder.amounts).toEqual([]);
+    expect(felder.statedGross).toBe(5_000);
+    expect(felder.abrechnung).toBeNull();
+    expect(felder.positionen).toBeUndefined();
+    expect(felder.warnings).toEqual([
+      "Abrechnung: die Differenz von 50,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus. Trag die Differenz je Steuersatz ein",
+    ]);
+  });
+
+  it("ohne Vorauszahlung behält jeder Satz seinen Betrag, auch bei einem Rundungscent aus mehreren Positionen", () => {
+    // 19 %: −20,00 € − 3,80 €, 7 %: 100,00 € + 7,00 €, zusammen 83,20 €; je Position gerundet wären es nur 6,99 €
+    const erwartet = [
+      { taxRate: 1900, net: -2_000, tax: -380 },
+      { taxRate: 700, net: 10_000, tax: 700 },
+    ];
+    expect(teilen(8_320, [kosten(1900, -2_000), kosten(700, 10_000)])).toEqual(erwartet);
+    expect(teilen(8_320, [kosten(1900, -2_000), kosten(700, 3_333), kosten(700, 3_333), kosten(700, 3_334)])).toEqual(erwartet);
+    // Als Gutschrift mit umgekehrten Vorzeichen
+    expect(teilen(-8_320, [kosten(1900, -2_000), kosten(700, 3_333), kosten(700, 3_333), kosten(700, 3_334)])).toEqual([
+      { taxRate: 1900, net: 2_000, tax: 380 },
+      { taxRate: 700, net: -10_000, tax: -700 },
+    ]);
+  });
+
+  it("ein einziger Satz trägt die ganze Differenz, auch wenn sich seine Kosten aufheben", () => {
+    // Kosten 100,00 € und −100,00 €, gezahlt 50,00 €: Guthaben 50,00 € = 42,02 € + 7,98 €
+    const aufgehoben: AbrechnungMerker = { aufwand: 0, zahlungen: [5_000], saldo: -5_000, kostensumme: 0, betrag: -5_000 };
+    expect(abrechnungBetraege([kosten(1900, 10_000), kosten(1900, -10_000)], aufgehoben, false)).toEqual([{ taxRate: 1900, net: -4_202, tax: -798 }]);
+  });
+
+  it("ebenso bei einem Guthaben und bei einem Storno, dessen Kosten alle ein Minus tragen", () => {
+    const erwartet = [
+      { taxRate: 1900, net: -4_202, tax: -798 },
+      { taxRate: 700, net: -4_673, tax: -327 },
+    ];
+    expect(teilen(-10_000, mitMinus)).toEqual(erwartet);
+    const storno = mitMinus.map((p) => kosten(p.taxRate, -p.net));
+    expect(teilen(-10_000, storno)).toEqual(erwartet);
+  });
+
+  it("die Reihenfolge und die Zahl der Positionen je Satz ändern nichts", () => {
+    // Zweimal 10,00 € zu 19 % neben 50,00 € zu 7 %: je Position gerundet fielen 28,58 € auf 19 %, je Satz sind es 28,57 €
+    expect(teilen(10_000, [kosten(1900, 1_000), kosten(1900, 1_000), kosten(700, 5_000)])).toEqual([
+      { taxRate: 1900, net: 2_401, tax: 456 },
+      { taxRate: 700, net: 6_676, tax: 467 },
+    ]);
+    expect(teilen(10_000, [...mitMinus].reverse())).toEqual([...teilen(10_000, mitMinus)!].reverse());
+  });
+
+  it("hebt sich ein Satz ganz auf, trägt er nichts und die übrigen Sätze die ganze Differenz", () => {
+    expect(teilen(10_000, [kosten(1900, 10_000), kosten(1900, -10_000), kosten(700, 8_000)])).toEqual([
+      { taxRate: 1900, net: 0, tax: 0 },
+      { taxRate: 700, net: 9_346, tax: 654 },
+    ]);
+    // Auch bei einem Guthaben ohne −0
+    expect(teilen(-10_000, [kosten(1900, 10_000), kosten(1900, -10_000), kosten(700, 8_000)])).toEqual([
+      { taxRate: 1900, net: 0, tax: 0 },
+      { taxRate: 700, net: -9_346, tax: -654 },
+    ]);
+  });
+
+  it("heben sich alle Kosten auf, gibt es keinen Verteilschlüssel", () => {
+    expect(teilen(-10_000, [kosten(1900, 10_000), kosten(1900, -10_000), kosten(700, 8_000), kosten(700, -8_000)])).toBeNull();
+  });
+
+  it("ist ein Satz insgesamt negativ und ein anderer positiv, teilt Haben nicht", () => {
+    // 19 %: 100,00 €, 7 %: −90,00 €; im Verhältnis 10 zu −9 stünden 500,00 € gegen −450,00 €, bei 50,00 € Differenz
+    expect(teilen(5_000, [kosten(1900, 10_000), kosten(700, -9_000)])).toBeNull();
+    expect(teilen(5_000, [kosten(1900, 1_000), kosten(1900, -3_000), kosten(700, 10_000)])).toBeNull();
+  });
+
+  it("gilt auch für Betragszeilen der Auslesung, die die Kosten sind", () => {
+    // Aufwand 180,80 € (95,20 € und 85,60 €), Zahlungen 80,80 €, Nachzahlung 100,00 €
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "19", netto: "100.00", steuer: "19.00", vorzeichen: "plus" },
+        { steuersatz: "19", netto: "-20.00", steuer: "-3.80", vorzeichen: "minus" },
+        { steuersatz: "7", netto: "80.00", steuer: "5.60", vorzeichen: "plus" },
+      ],
+      brutto: "100.00",
+      abrechnung: { aufwand: "180.80", zahlungen: ["80.80"], saldo: "100.00" },
+    });
+    expect(felder.amounts).toEqual([
+      { taxRate: 1900, net: 4_202, tax: 798 },
+      { taxRate: 700, net: 4_673, tax: 327 },
     ]);
   });
 });

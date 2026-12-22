@@ -13,8 +13,9 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
-import { isPaused, type RequestGate } from "./extraction-limits.ts";
-import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
+import type { RequestGate } from "./extraction-limits.ts";
+import { enqueue, failExtraction, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
+import { runDueRetries, setExtractionFailed, startRetries } from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
 import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
@@ -72,6 +73,8 @@ async function applyFields(
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
+    // Während der Auslesung von Hand gespeichert (#3627): Was dort steht, gilt
+    if (extractedBy === "ki" && doc.extractionStatus !== "laeuft") return;
     // Eine Vorlagegrundlage wird nicht neu ausgelesen (#3386): Der Hinweis „angekündigter Abschlag“/„Kein Beleg?“ und die
     // Sperre bleiben, wie sie sind; die Auslesung gilt trotzdem als beendet, sonst bliebe der Beleg auf „läuft“ gesperrt
     if (await vorlagegrundlageInTx(tx, id)) {
@@ -176,16 +179,6 @@ function textLinesOf(bytes: Uint8Array, kind: string) {
   return kind === "pdf" ? pdfTextLines(bytes) : Promise.resolve(null);
 }
 
-async function setExtractionState(actor: string, id: string, status: "fehler" | "wartet", error: string | null) {
-  await withActor(actor, (tx) =>
-    tx
-      .update(schema.documents)
-      // Nur ein wartender Beleg behält seinen Platz in der Warteschlange
-      .set({ extractionStatus: status, extractionError: error, ...(status === "wartet" ? {} : { extractionQueuePosition: null }), updatedAt: new Date() })
-      .where(and(eq(schema.documents.id, id), sql`${schema.documents.lockedAt} is null`)),
-  );
-}
-
 /**
  * Reiht Belege zur KI-Auslesung ein (extraction-queue.ts) und stößt die Warteschlange an; mit `first` vor allen
  * Wartenden. Gibt die Zahl der eingereihten Belege und den Durchgang zurück, der sie ausliest.
@@ -209,6 +202,10 @@ export async function resumeExtractionQueue(): Promise<void> {
   await requeueInterrupted();
   await kick(extractQueued);
 }
+
+/** Fällige Wiederholungen nach einem vorübergehenden Fehler (#3627) jetzt einreihen, und jede Minute ab dem Start */
+export const runDueExtractionRetries = () => runDueRetries(extractQueued);
+export const startExtractionRetries = () => startRetries(extractQueued);
 
 /** Ein Beleg aus der Warteschlange, schon auf „läuft“; Fehler stehen danach am Beleg */
 async function extractQueued(id: string, gate: RequestGate): Promise<void> {
@@ -247,9 +244,7 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
     });
     await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice, creditNote);
   } catch (error) {
-    // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter
-    if (isPaused(error)) await setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
-    else await setExtractionState(SYSTEM_ACTOR, id, "fehler", describeExtractionError(error));
+    await failExtraction(id, doc.extractionAttempt, error);
   }
 }
 
@@ -313,7 +308,7 @@ export async function uploadDocument(
     } catch (error) {
       if (type.kind === "xml") {
         // Meldungen für den Nutzer übernehmen; Interna wie Datenbankfehler gehören ins Server-Log
-        await setExtractionState(actor, id, "fehler", userMessage(error) ?? describeExtractionError(error));
+        await setExtractionFailed(actor, id, userMessage(error) ?? describeExtractionError(error));
         return { id, duplicate: false };
       }
     }
