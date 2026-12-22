@@ -183,6 +183,28 @@ test("Bis die Details des gewählten Umsatzes da sind, bucht im Panel nichts den
   await expect(panel.getByRole("button", { name: "Zuordnen", exact: true })).toBeEnabled();
 });
 
+for (const bewegung of ["no-preference", "reduce"] as const) {
+  test(`Beim Wechsel des Umsatzes verblassen die Knöpfe nicht sofort (prefers-reduced-motion: ${bewegung})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: bewegung });
+    await gehe(page, "/bank?filter=alle");
+    await umsatzWaehlen(page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" }));
+    const details = await serverAnhalten(page, detailabruf);
+    details.anhalten();
+    // Deckkraft im ersten Bild, in dem der Knopf gesperrt ist
+    const zuordnen = page.getByRole("complementary", { name: "Zuordnung" }).getByRole("button", { name: "Zuordnen", exact: true });
+    await zuordnen.evaluate((knopf) => {
+      const fenster = window as unknown as { deckkraft: Promise<string> };
+      fenster.deckkraft = new Promise((fertig) =>
+        new MutationObserver(() => requestAnimationFrame(() => fertig(getComputedStyle(knopf).opacity))).observe(knopf, { attributeFilter: ["disabled"] }),
+      );
+    });
+    await page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" }).click();
+    expect(await page.evaluate(() => (window as unknown as { deckkraft: Promise<string> }).deckkraft)).toBe("1");
+    await expect(zuordnen).toHaveCSS("opacity", "0.5");
+    await details.freigeben();
+  });
+}
+
 test("Lädt die Liste für den gewählten Umsatz neu, gelten ihre Details ohne weiteren Abruf", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
   const zeile = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
