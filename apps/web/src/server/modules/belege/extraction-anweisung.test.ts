@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { abrechnungSchema } from "./extraction-abrechnung.ts";
 import { EXTRACTION_INSTRUCTIONS } from "./extraction-schema.ts";
 
 /*
@@ -57,6 +58,12 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
     );
     expect(EXTRACTION_INSTRUCTIONS).toContain("abschlagszahlung trägt nur den Hinweis am Beleg und ändert die Einordnung nicht");
     expect(EXTRACTION_INSTRUCTIONS).toContain("außer bei einer Zeitraum-Abrechnung (abrechnung): Sie trägt den Hinweis nicht");
+  });
+
+  it("die Beschreibung von abrechnung verlangt sie bei jeder Zeitraum-Abrechnung, auch ohne Vorauszahlungen (#3767)", () => {
+    // Die Feldbeschreibung sagte früher „mit Vorauszahlungen oder Abschlägen“; dann durfte die Auslesung bei einer
+    // Jahresabrechnung ohne bisherige Vorauszahlungen `abrechnung` auf null lassen und die Ausnahme vom Hinweis griffe nicht.
+    expect(abrechnungSchema.description).toContain("auch ohne Vorauszahlungen");
   });
 });
 
