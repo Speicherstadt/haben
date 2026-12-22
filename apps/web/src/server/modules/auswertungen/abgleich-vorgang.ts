@@ -146,9 +146,10 @@ async function belege(year: number, q: Db | Tx, rechtsform: Rechtsform): Promise
           kostenstellen,
         );
       erwartet = zeilenFuer(r.doc);
-      // Vor #930 gebucht, mit Leistungszeitraum aus 0.9 (#879): Die Vorsteuer steht im Belegmonat statt auf dem Zwischenkonto
-      // und zählt weiter nach dem Belegdatum (#930, „Bestand“); so gebucht ist der Beleg richtig
-      bestand = zeilenFuer({ ...r.doc, serviceFrom: null, serviceTo: null });
+      // Vor #930 gebucht, mit Leistungszeitraum aus 0.9 (#879): Vorsteuer im Belegmonat statt auf dem Zwischenkonto, zählt weiter
+      // nach dem Belegdatum. Vor #1469: Anlagegut einer Abrechnung (#3005) immer auf dem Konto der sonstigen, ohne Storno
+      const { abrechnung, asset } = r.doc;
+      bestand = zeilenFuer({ ...r.doc, ...(abrechnung && asset ? { asset: { ...asset, kind: "sonstiges" } } : { serviceFrom: null, serviceTo: null }) });
     } catch {
       // Die heutige Buchungslogik nimmt den Beleg nicht mehr an (eine später verschärfte Regel): nichts zu vergleichen
       continue;

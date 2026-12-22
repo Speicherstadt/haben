@@ -377,7 +377,7 @@ function PositionsZeile({
           extra={eigeneSaetze}
         />
       </div>
-      <AnlagegutWahl f={f} p={p} nummer={nummer} />
+      <AnlagegutWahl f={f} data={data} p={p} nummer={nummer} />
       {p.category === PRIVATENTNAHME && (
         <p className="small muted position-hinweis">Privat: keine Betriebsausgabe, keine Vorsteuer. Gebucht wird brutto als Entnahme.</p>
       )}

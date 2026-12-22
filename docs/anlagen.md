@@ -173,7 +173,7 @@ Beispiel: Notebook A für 1.200,00 € mit Arbeitsspeicher für 100,00 € und N
 Grenzen:
 
 - **Nur ein Anlagegut je Beleg** geht bei innergemeinschaftlichem Erwerb, in Fremdwährung und bei einer [Abrechnung über einen Zeitraum](belege.md#abrechnung-über-einen-zeitraum); dort bucht Haben alle Positionen zusammen.
-- **Anschaffungsdatum:** Alle Anlagegüter eines Belegs haben dasselbe. Kommen die Geräte an verschiedenen Tagen ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)), erfasst du je Liefertag einen Beleg.
+- **Anschaffungsdatum:** Alle Anlagegüter eines Belegs haben dasselbe, in der Regel das Belegdatum. Einen eigenen Liefertag je Gerät ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)) kannst du nicht erfassen.
 - **Kostenstelle:** Die Positionen eines Anlageguts brauchen dieselbe.
 - **Rabatt auf die ganze Rechnung:** Du verteilst ihn anteilig auf die Positionen; eine Position mit Minus lässt sich nicht buchen.
 - **Andere Kategorien** auf derselben Rechnung, etwa Verbrauchsmaterial, erfasst du als eigenen Beleg.
@@ -257,7 +257,7 @@ Im Einzelunternehmen und in der GbR; in GmbH und UG wäre es eine verdeckte Gewi
 | Feld | Bedeutung |
 |---|---|
 | Entnahmewert netto | Was der Gegenstand zum Zeitpunkt der Entnahme im Einkauf kosten würde ([§ 10 Abs. 4 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html), UStAE 10.6 Abs. 1). Für die EÜR gilt der Teilwert ([§ 6 Abs. 1 Nr. 4 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__6.html)), bei gebrauchten beweglichen Gegenständen in der Regel derselbe Betrag. |
-| Beim Kauf Vorsteuer gezogen | Auch bei teilweisem Abzug. Vorbelegt aus dem Anschaffungsbeleg, bei übernommenen Anlagen aus. |
+| Beim Kauf Vorsteuer gezogen | Auch bei teilweisem Abzug. Vorbelegt aus dem Anschaffungsbeleg, bei [mehreren Anlagegütern](#mehrere-anlagegüter-auf-einer-rechnung) aus den Positionen der Anlage, bei übernommenen Anlagen aus. |
 
 Die **Umsatzsteuer** fällt im Monat der Entnahme an, bei Ist- und Soll-Versteuerung gleich ([§ 13 Abs. 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html): Sie entsteht mit Ablauf des Voranmeldungszeitraums, in dem entnommen wird):
 

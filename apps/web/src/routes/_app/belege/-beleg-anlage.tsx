@@ -64,12 +64,13 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
         </div>
       )}
       <p className="small muted" style={{ margin: 0 }}>
-        {mehrere && nurEine && `${nurEine} bucht Haben nur ein Anlagegut. Entferne die übrigen. `}
-        {mehrere
-          ? "Beim Buchen entsteht je Anlagegut ein Eintrag im "
-          : aufteilbar && nurEine
-            ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
-            : "Beim Buchen entsteht die Anlage im "}
+        {mehrere && nurEine
+          ? `${nurEine} bucht Haben nur ein Anlagegut. Entferne die übrigen. Beim Buchen entsteht es im `
+          : mehrere
+            ? "Beim Buchen entsteht je Anlagegut ein Eintrag im "
+            : aufteilbar && nurEine
+              ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
+              : "Beim Buchen entsteht die Anlage im "}
         <Link to="/anlagen">Anlagenverzeichnis</Link>, abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst du
         bis zur ersten AfA an der Anlage.
         {!mehrere && !aufteilbar && !f.readOnly && !nurEine && " Stehen mehrere Anlagegüter auf der Rechnung, erfasse je Gerät eine Position."}
@@ -169,13 +170,14 @@ function Angaben({
 }
 
 /** Zu welchem Anlagegut eine Position gehört, unter ihren Feldern; erst ab zwei Anlagegütern */
-export function AnlagegutWahl({ f, p, nummer }: { f: DocumentFormState; p: PositionState; nummer: number }) {
+export function AnlagegutWahl({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
   const { anlagen, positionen } = f;
   if (f.category !== "anlage" || p.category !== "anlage" || anlagen.length < 2) return null;
   const eintraege = anlagen.map((a, i) => {
     const name = anlagenName(a, positionenDerAnlage(a, anlagen, positionen));
     return { value: String(a.key), label: `Anlagegut ${i + 1}${name && `: ${name}`}` };
   });
+  const neu = { key: "neu", label: "Weiteres Anlagegut", icon: "plus" as const, run: () => uebernehmen(f, neueAnlageFuer(anlagen, positionen, p.key)) };
   return (
     <Field className="feld-zelle position-anlagegut" label="Gehört zu">
       {(control) => (
@@ -184,7 +186,7 @@ export function AnlagegutWahl({ f, p, nummer }: { f: DocumentFormState; p: Posit
           label={`Gehört zu, Position ${nummer}`}
           value={String(anlageDerPosition(p, anlagen)?.key)}
           options={eintraege}
-          actions={[{ key: "neu", label: "Weiteres Anlagegut", icon: "plus", run: () => uebernehmen(f, neueAnlageFuer(anlagen, positionen, p.key)) }]}
+          actions={nurEinAnlagegut(f, data) ? [] : [neu]}
           disabled={f.readOnly}
           onChange={(key) => f.updatePosition(p.key, { anlage: Number(key) })}
         />

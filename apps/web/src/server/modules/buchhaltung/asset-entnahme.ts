@@ -1,5 +1,5 @@
 import { entnahmeUmsatz, isKapitalgesellschaft, kalenderjahr, type AssetWithdrawal, type Rechtsform } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { kleinunternehmerHistory, lastDayOfMonth } from "../stammdaten/index.ts";
 
@@ -49,7 +49,7 @@ export async function assetWithdrawalsForMonth(year: number, month: number, q: D
 
 /**
  * Vorbelegung „Beim Kauf Vorsteuer gezogen“ (§ 3 Abs. 1b Satz 2 UStG): Der Anschaffungsbeleg hat ganz oder teilweise Vorsteuer
- * abgezogen; bei mehreren Anlagen aus einem Beleg (#1469) zählen nur die Positionen dieser Anlage
+ * abgezogen; bei mehreren Anlagen aus einem Beleg (#1469) zählen nur die Positionen dieser Anlage. Eine Position ohne Nummer gehört zur ersten
  */
 export async function documentInputVat(documentId: string, assetNumber: number | null, q: Db | Tx = db): Promise<boolean> {
   const d = schema.documents;
@@ -63,6 +63,6 @@ export async function documentInputVat(documentId: string, assetNumber: number |
   const positionen = await q
     .select({ tax: s.tax, anteil: s.vorsteuerAnteil })
     .from(s)
-    .where(and(eq(s.documentId, documentId), eq(s.assetNumber, assetNumber ?? 1)));
+    .where(and(eq(s.documentId, documentId), sql`coalesce(${s.assetNumber}, 1) = ${assetNumber ?? 1}`));
   return positionen.some((p) => p.tax > 0 && (p.anteil ?? doc.anteil) !== 0);
 }
