@@ -66,7 +66,9 @@ test("Kontoauszug hochladen, Umsätze wählen, festschreiben und stornieren", as
   await expect(umsaetze.getByRole("checkbox", { name: /Hafen Immobilien/ })).toBeChecked();
   // Außerhalb des Zeitraums: angeboten, gekennzeichnet, nicht vorgewählt
   await expect(umsaetze.getByRole("checkbox", { name: /Funknetz Mobil GmbH.*außerhalb des Zeitraums/ })).not.toBeChecked();
-  await expect(dialog.getByRole("status")).toHaveText(/2 Umsätze gewählt, Summe 119,00\s€\.\s*Anfangssaldo und Umsätze weichen um \+20,00\s€ vom Endsaldo ab\./);
+  await expect(dialog.getByRole("status")).toHaveText(
+    /2 Umsätze gewählt, Summe 119,00\s€\.\s*Anfangssaldo und Umsätze weichen um \+20,00\s€ vom Endsaldo ab\./,
+  );
   await umsaetze.getByRole("checkbox", { name: /Funknetz Mobil/ }).check();
   await expect(dialog.getByRole("status")).not.toContainText("weichen");
 
