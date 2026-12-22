@@ -1,7 +1,7 @@
 import { betragFeld, kopfAktion, nachweisWaehlen, satzFeld as dauerSatz, satzFest, satzWaehlen, summen } from "./dauerbeleg.ts";
 import { kategorieName, waehleKategorie } from "./kategorie.ts";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, chromium, expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -63,18 +63,28 @@ test.afterAll(async () => {
 
 const go = (path: string) => gehe(page, path);
 
-test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, Gutschrift und Vorsteueranteil (#1975)", async ({ browser }) => {
+/** Bild unter Belege ablegen und den neuen Beleg öffnen */
+async function neuerBeleg(browser: Browser, dateiname: string, lieferant: string): Promise<void> {
   await go("/belege");
-  await page
-    .locator("input[type=file][multiple]")
-    .setInputFiles([{ name: "review-2463.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
-  await expect(page.getByText("review-2463.jpg: abgelegt.")).toBeVisible();
-  await page
-    .getByRole("link", { name: /review-2463\.jpg/ })
-    .first()
-    .click();
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: dateiname, mimeType: "image/jpeg", buffer: await receiptJpeg(browser, lieferant) }]);
+  await expect(page.getByText(`${dateiname}: abgelegt.`)).toBeVisible();
+  await page.getByRole("link", { name: dateiname }).first().click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.locator("#beleg-form").waitFor();
+}
+
+async function speichernUndNeuLaden(): Promise<void> {
+  const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+  await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
+  const antwort = await gespeichert;
+  expect(antwort.ok()).toBe(true);
+  expect(await antwort.finished()).toBeNull();
+  await page.reload();
+  await warteAufHydrierung(page);
+}
+
+test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, Gutschrift und Vorsteueranteil (#1975)", async ({ browser }) => {
+  await neuerBeleg(browser, "review-2463.jpg", "Bürohaus Nord GmbH");
   const karte = positionsKarte(page);
   const rest = karte.locator("#beleg-rest");
   // Zwei Positionen zu 7 %, brutto 119,00 € und 107,00 €, dahinter eine leere: 14,79 € Steuer (226,00 − 211,21)
@@ -132,26 +142,7 @@ test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, G
 });
 
 test("Beleg gespeichert und neu geöffnet: Steuer folgt Netto und Satz, ein Brutto bleibt (#1099)", async ({ browser }) => {
-  await go("/belege");
-  await page
-    .locator("input[type=file][multiple]")
-    .setInputFiles([{ name: "buerobedarf.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürobedarf Süd") }]);
-  await expect(page.getByText("buerobedarf.jpg: abgelegt.")).toBeVisible();
-  await page
-    .getByRole("link", { name: /buerobedarf\.jpg/ })
-    .first()
-    .click();
-  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.locator("#beleg-form").waitFor();
-  const speichernUndNeuLaden = async () => {
-    const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
-    await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
-    const antwort = await gespeichert;
-    expect(antwort.ok()).toBe(true);
-    expect(await antwort.finished()).toBeNull();
-    await page.reload();
-    await warteAufHydrierung(page);
-  };
+  await neuerBeleg(browser, "buerobedarf.jpg", "Bürobedarf Süd");
   const steuer = (satz: string) => summenWert(page, new RegExp(`^USt ${satz}\\s%`));
   // Aus dem Netto gespeichert: nach dem Öffnen folgt die Steuer einem neuen Netto und einem anderen Satz
   await nettoEintragen(page, "100,00");
@@ -178,6 +169,41 @@ test("Beleg gespeichert und neu geöffnet: Steuer folgt Netto und Satz, ein Brut
   await speichernUndNeuLaden();
   await nettoEintragen(page, "200,00");
   await expect(steuerLautBeleg(page, "19")).toHaveValue("18,99");
+  // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
+  await belegLoeschen(page);
+  await page.waitForURL(/\/belege(\?.*)?$/);
+});
+
+test("Minus-Position neben einem Privatanteil: Beträge und Anteil bleiben beim Speichern und Umschalten (#3608)", async ({ browser }) => {
+  await neuerBeleg(browser, "abzug-3608.jpg", "Funknetz Mobil GmbH");
+  const karte = positionsKarte(page);
+  const prozent = karte.getByLabel("Prozent privat Position 1", { exact: true });
+  await bruttoFeld(page).fill("59,99");
+  await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
+  await prozent.fill("70");
+  // Die neue Position übernimmt den Privatanteil; der Abzug soll keinen haben
+  await positionHinzufuegen(page);
+  await karte.getByRole("button", { name: "Privatanteil Position 2 entfernen", exact: true }).click();
+  await bruttoFeld(page, 2).fill("-30,00");
+  await speichernUndNeuLaden();
+  await expect(bruttoFeld(page)).toHaveValue("59,99");
+  await expect(prozent).toHaveValue("70");
+  await expect(bruttoFeld(page, 2)).toHaveValue("-30,00");
+  await expect(summenWert(page, /^USt 19/)).toHaveText(/^4,79\s€$/);
+
+  await aufNetto(page);
+  await expect(nettoFeld(page)).toHaveValue("50,41");
+  await expect(prozent).toHaveValue("70");
+  await aufBrutto(page);
+  await expect(bruttoFeld(page)).toHaveValue("59,99");
+  await expect(prozent).toHaveValue("70");
+
+  await karte.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
+  await speichernUndNeuLaden();
+  await expect(bruttoFeld(page)).toHaveValue("59,99");
+  await expect(prozent).toHaveValue("70");
+  await expect(summenWert(page, /^USt 19/)).toHaveText(/^9,58\s€$/);
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(\?.*)?$/);

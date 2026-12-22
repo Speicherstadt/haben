@@ -145,12 +145,13 @@ export const API_ROUTES: ApiRoute[] = [
     summary: "Rechnungsentwurf anlegen",
     description:
       "Legt einen Entwurf an; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
-      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück.",
+      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück, eine stornierte als 409.",
     requestBody: "InvoiceDraftCreate",
     responses: {
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
-      200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine Rechnung, sie bleibt unverändert" },
+      200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
     },
+    errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie" },
     handler: createInvoiceHandler,
   },
   ...RECURRING_INVOICE_ROUTES,

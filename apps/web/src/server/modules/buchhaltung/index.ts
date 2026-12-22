@@ -39,6 +39,7 @@ export {
   pendingLeasedVehicles,
   updateLeasedVehicle,
   vehiclePrivateUseForMonth,
+  vehicleWithdrawalsForEuer,
 } from "./leased-vehicles.ts";
 export { anlagenFuerBwa, fahrzeugeFuerBwa } from "./assets-bwa.ts";
 export { bookDepreciation } from "./assets-buchen.ts";
