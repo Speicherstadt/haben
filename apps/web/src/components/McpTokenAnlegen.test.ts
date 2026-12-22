@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../server/db/index.ts", async () => ({ db: {}, schema: await import("../server/db/schema.ts") }));
 
-import { hasScope, TOKEN_SCOPES, type TokenScope } from "../server/modules/mcp/index.ts";
+import { hasScope, QUELLEN_RECHTE, TOKEN_SCOPES, type TokenScope } from "../server/modules/mcp/index.ts";
 import {
   alleAbgebildetenScopes,
   bereichStufe,
@@ -13,6 +13,7 @@ import {
   kurzLabelFuerScope,
   leseHinweis,
   MCP_BEREICH,
+  QUELLEN_SCOPES,
   rechteZaehlerText,
   REST_BEREICHE,
   setzeBereichStufe,
@@ -21,7 +22,7 @@ import {
 import { TokenAnlegen } from "./McpTokenAnlegen.tsx";
 
 /** Kurzstatus des zugeklappten Abschnitts „Weitere Rechte“ ohne aktives Recht */
-const UEBERSICHT = "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const UEBERSICHT = "Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
 
 describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
   test("jeder Scope aus TOKEN_SCOPES ist genau einmal in der Oberfläche abgebildet", () => {
@@ -36,6 +37,10 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(doppelt).toEqual([]);
     expect(unbekannt).toEqual([]);
     expect(abgebildet).toHaveLength(TOKEN_SCOPES.length);
+  });
+
+  test("die Rechte der Quelle in der Oberfläche sind dieselben wie auf dem Server (#3562)", () => {
+    expect([...QUELLEN_SCOPES].sort()).toEqual([...QUELLEN_RECHTE].sort());
   });
 
   test("Matrix-Mapping schaltet MCP und REST-Stufen je Bereich ohne doppelte Lese-/Schreibrechte", () => {
@@ -144,5 +149,12 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(mitQuellen).toMatch(/<div class="checkbox-hinted"><label class="checkbox"><input type="checkbox"[^>]*\/><span>Entwürfe festschreiben/);
     expect(mitQuellen).not.toMatch(/<input type="checkbox" disabled=""[^>]*\/><span>Entwürfe festschreiben/);
     expect(mitQuellen).not.toContain("Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat.");
+  });
+
+  test("sperrt rechnungen:mahnen wie das Festschreiben ohne externe Quellen (#3562)", () => {
+    const ohneQuellen = renderToStaticMarkup(createElement(TokenAnlegen, { quellen: [], busy: false, onCreate: async () => true }));
+    expect(ohneQuellen).toMatch(/<input type="checkbox" disabled=""[^>]*\/><span>Rechnungen mahnen/);
+    const mitQuellen = renderToStaticMarkup(createElement(TokenAnlegen, { quellen: ["testshop"], busy: false, onCreate: async () => true }));
+    expect(mitQuellen).not.toMatch(/<input type="checkbox" disabled=""[^>]*\/><span>Rechnungen mahnen/);
   });
 });
