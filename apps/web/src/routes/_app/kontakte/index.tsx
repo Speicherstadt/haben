@@ -1,5 +1,6 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { z } from "zod/mini";
 import { FORMAT_LABEL, type InvoiceFormat } from "../../../lib/invoice.ts";
 import { getContacts } from "../../../server/functions/contacts.ts";
@@ -7,6 +8,13 @@ import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText
 import { Trait } from "../../../components/Status.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
+import { Field } from "../../../components/Field.tsx";
+import { TagList } from "../../../components/TagList.tsx";
+import { TagPicker } from "../../../components/TagPicker.tsx";
+import { tagIds, tagNames } from "../../../lib/tag-picker.ts";
+
+/** Tags in der Adresse: `?tags=<id>,<id>`; was keine id ist, fällt weg */
+const idsInAdresse = (tags: string | undefined) => (tags ?? "").split(",").filter((id) => /^[0-9a-f-]{36}$/i.test(id));
 
 export const Route = createFileRoute("/_app/kontakte/")({
   validateSearch: z.object({
@@ -16,8 +24,15 @@ export const Route = createFileRoute("/_app/kontakte/")({
     /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
     sort: z.optional(z.enum(["name", "email", "ort", "format"])),
     dir: z.optional(z.enum(["auf", "ab"])),
+    /** Nur Kontakte mit einem dieser Tags (ODER, #2377); der Server filtert, darum lädt ein Wechsel neu */
+    tags: z.optional(z.string()),
   }),
-  loaderDeps: ({ search }) => ({ archived: search.archiv ?? false, role: search.rolle, query: search.suche?.trim().slice(0, 100) }),
+  loaderDeps: ({ search }) => ({
+    archived: search.archiv ?? false,
+    role: search.rolle,
+    query: search.suche?.trim().slice(0, 100),
+    tags: idsInAdresse(search.tags).slice(0, 50),
+  }),
   loader: ({ deps }) => getContacts({ data: deps }),
   head: () => ({ meta: [{ title: tabTitel("Kontakte") }] }),
   component: ContactsPage,
@@ -79,6 +94,7 @@ function KontaktTabelle() {
           <div style={{ minWidth: 0 }}>
             <span className="row-title">{contact.name}</span> {contact.isSupplier && <Trait>{contact.isCustomer ? "Kunde und Lieferant" : "Lieferant"}</Trait>}{" "}
             {contact.archivedAt && <Trait>archiviert</Trait>}
+            <TagList tags={contact.tags} row />
             {contact.kundennummer && (
               <span className="small muted mono" style={{ display: "block" }}>
                 {contact.kundennummer}
@@ -98,8 +114,11 @@ function KontaktTabelle() {
 }
 
 function KontaktFilter() {
-  const { contacts, gesamt } = Route.useLoaderData();
-  const { archiv, rolle, suche, sort, dir } = Route.useSearch();
+  const { contacts, gesamt, tags } = Route.useLoaderData();
+  const { archiv, rolle, suche, sort, dir, tags: tagsInAdresse } = Route.useSearch();
+  // Bis die Liste neu geladen ist, steht noch die alte Adresse da: Die Wahl gilt sofort, sonst ersetzte eine zweite die erste
+  const [unterwegs, setUnterwegs] = useState<{ adresse: string | undefined; namen: string[] } | null>(null);
+  const gewaehlt = unterwegs && unterwegs.adresse === tagsInAdresse ? unterwegs.namen : tagNames(tags, idsInAdresse(tagsInAdresse));
   const navigate = Route.useNavigate();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: (prev) => ({ ...prev, suche }), replace: true, resetScroll: false }));
   const anzahl = zaehlerText(contacts.length, gesamt, ["Kontakt", "Kontakte", "Kontakten"]);
@@ -131,16 +150,37 @@ function KontaktFilter() {
           Archivierte zeigen
         </Link>
       </nav>
+      {/* Wie eine Auswahl: nur Tags mit Kontakten, ein gewählter bleibt stehen (DESIGN.md › Filter über Listen) */}
+      {(tags.some((tag) => tag.uses > 0) || gewaehlt.length > 0) && (
+        <Field label="Tags" hideLabel className="filter-tags">
+          {(control) => (
+            <TagPicker
+              id={control.id}
+              aria-describedby={control["aria-describedby"]}
+              filter
+              tags={tags}
+              value={gewaehlt}
+              onChange={(names) => {
+                const ids = tagIds(tags, names);
+                setUnterwegs({ adresse: tagsInAdresse, namen: names });
+                void navigate({ search: (prev) => ({ ...prev, suche: query || undefined, tags: ids.length > 0 ? ids.join(",") : undefined }), resetScroll: false });
+              }}
+            />
+          )}
+        </Field>
+      )}
     </FilterLeiste>
   );
 }
 
 function KontakteLeer({ gesamt }: { gesamt: number }) {
-  const { rolle, archiv, suche, sort, dir } = Route.useSearch();
-  if (rolle || archiv || suche) {
+  const { rolle, archiv, suche, sort, dir, tags } = Route.useSearch();
+  if (rolle || archiv || suche || tags) {
     const text = suche
       ? `Kein Kontakt passt zu „${suche}“.`
-      : rolle
+      : tags
+        ? "Kein Kontakt hat einen dieser Tags."
+        : rolle
         ? `Keine ${rolle === "kunde" ? "Kunden" : "Lieferanten"}.`
         : "Keine Kontakte, auch keine archivierten.";
     return (

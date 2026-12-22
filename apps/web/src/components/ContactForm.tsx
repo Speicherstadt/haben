@@ -30,6 +30,8 @@ import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 import { ibanFehler, plzFehler, ustIdFehler } from "./contact-form-pruefung.ts";
+import { kontaktEingaben } from "./contact-form-eingaben.ts";
+import type { TagChoice } from "./TagPicker.tsx";
 
 const EMPTY: ContactInput = {
   kundennummer: "",
@@ -76,6 +78,7 @@ export function ContactForm({
   bankverbindungen,
   kleinunternehmer,
   anlegenText = "Kontakt anlegen",
+  tags,
 }: {
   contact: Contact | null;
   nextNumber?: string | null;
@@ -97,6 +100,8 @@ export function ContactForm({
   kleinunternehmer?: boolean;
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
   anlegenText?: string;
+  /** Vorhandene Tags und die des Kontakts (#2377); ohne steht kein Feld „Tags“ da */
+  tags?: { options: readonly TagChoice[]; initial: readonly string[] };
 }) {
   const [ustId, setUstId] = useState(contact?.ustId ?? prefill?.ustId ?? "");
   // Skonto: null = Vorgabe aus den Einstellungen; eigene Stufen, leer = ohne Skonto
@@ -108,9 +113,11 @@ export function ContactForm({
   const [kommunikationGeaendert, setKommunikationGeaendert] = useState(false);
   const [andereGeaendert, setAndereGeaendert] = useState(false);
   const [ortGeaendert, setOrtGeaendert] = useState(false);
-  const geaendert = felderGeaendert || kommunikationGeaendert || andereGeaendert || ortGeaendert;
+  const [tagsGeaendert, setTagsGeaendert] = useState(false);
+  const geaendert = felderGeaendert || kommunikationGeaendert || andereGeaendert || ortGeaendert || tagsGeaendert;
   const setGeaendert = (wert: boolean) => {
     setFelderGeaendert(wert);
+    setTagsGeaendert(wert);
     setKommunikationGeaendert(wert);
     setAndereGeaendert(wert);
     setOrtGeaendert(wert);
@@ -173,7 +180,14 @@ export function ContactForm({
       {/* Gesperrt, solange gespeichert wird: Danach baut die Seite das Formular mit der neuen Version im `key` neu auf, und
           was man bis dahin tippt, ginge verloren (#1824) */}
       <fieldset className="fieldset-plain" disabled={busy}>
-        <ContactBasics initial={initial} isNew={!contact} nextNumber={nextNumber} kommunikation={kommunikation} onKommunikation={setKommunikation} />
+        <ContactBasics
+          initial={initial}
+          isNew={!contact}
+          nextNumber={nextNumber}
+          kommunikation={kommunikation}
+          onKommunikation={setKommunikation}
+          tags={tags && { ...tags, onGeaendert: setTagsGeaendert }}
+        />
         <ContactAddressFields
           initial={initial}
           address={address}
@@ -224,8 +238,9 @@ export function ContactForm({
 
 /** Alle Feldwerte des Formulars als ein Text, zum Vergleichen mit dem Stand beim Öffnen */
 function formularStand(form: HTMLFormElement): string {
-  // Ohne den Ort: Sein verstecktes Feld (OrtCombobox) steht bei onInput noch auf dem vorigen Wert; er zählt über onOrt
-  const felder = Array.from(new FormData(form)).filter(([name]) => name !== "ort");
+  // Ohne den Ort: Sein verstecktes Feld (OrtCombobox) steht bei onInput noch auf dem vorigen Wert; er zählt über onOrt.
+  // Ebenso die Tags, sie zählen über ContactTagsField
+  const felder = Array.from(new FormData(form)).filter(([name]) => name !== "ort" && name !== "tags");
   return JSON.stringify(felder.map(([name, wert]) => [name, typeof wert === "string" ? wert : wert.name]));
 }
 
@@ -333,68 +348,4 @@ function useKontaktSpeichern({
   }
 
   return { busy, notice, form, onSubmit };
-}
-
-/** Die Eingaben des Formulars, wie sie gespeichert werden, oder der erste Fehler, den schon der Browser erkennt */
-function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoRow[], kommunikation: KommunikationEintrag[]): ContactInput | Error {
-  const text = (name: keyof ContactInput) => String(form.get(name) ?? "").trim();
-  const format = text("defaultFormat");
-  const isCustomer = form.get("isCustomer") === "on";
-  const isSupplier = form.get("isSupplier") === "on";
-  const skonto = parseSkontoRows(skontoRows);
-  const debitor = parsePersonenkonto("debitor", text("debitorNr"));
-  const kreditor = parsePersonenkonto("kreditor", text("kreditorNr"));
-  const rate = text("hourlyRateCents") === "" ? null : parseEuro(text("hourlyRateCents"));
-  const fields = textFields(text);
-  if (!isCustomer && !isSupplier) return new Error("Ein Kontakt ist Kunde oder Lieferant oder beides.");
-  if (!debitor.ok) return feldFehler("debitorNr", debitor.error);
-  if (!kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
-  if (text("hourlyRateCents") !== "" && (rate === null || rate < 0)) return feldFehler("hourlyRateCents", amountError("den Stundensatz", 9_500));
-  if (ownSkonto && !skonto.valid) return feldFehler("skonto", "Skonto: je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.");
-  return {
-    ...fields,
-    kommunikation,
-    email: emailText(kommunikation),
-    telefon: telefonText(kommunikation),
-    vatTerritory: form.get("vatTerritoryConfirmed") === "ja" ? (vatTerritoriesFor(fields.land).find((id) => id === text("vatTerritory")) ?? null) : null,
-    defaultFormat: format ? (format as ContactInput["defaultFormat"]) : null,
-    language: text("language") === "en" ? "en" : "de",
-    skonto: ownSkonto ? skonto.stufen : null,
-    isCustomer,
-    isSupplier,
-    isSammelkontakt: isCustomer && form.get("isSammelkontakt") === "on",
-    debitorNr: debitor.value,
-    kreditorNr: kreditor.value,
-    hourlyRateCents: rate,
-    // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
-    ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
-    // Ebenso die Umsatzsteuer-Vorgabe (#2512), die nur auf der Kontaktseite steht
-    ...(form.has("taxTreatment") ? steuerVorgabe(text("taxTreatment"), text("taxExemption")) : {}),
-  } satisfies ContactInput;
-}
-
-/** Behandlung und Vorschrift aus den versteckten Feldern von ContactSteuerVorgabe; der Server prüft beide (contactSchema) */
-function steuerVorgabe(treatment: string, exemption: string): Pick<ContactInput, "taxTreatment" | "taxExemption"> {
-  return {
-    taxTreatment: (treatment || null) as ContactInput["taxTreatment"],
-    taxExemption: treatment === "steuerfrei" && exemption ? (JSON.parse(exemption) as ContactInput["taxExemption"]) : null,
-  };
-}
-
-/** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. und IBAN ohne Leerzeichen, Land als Code aus der Auswahl */
-function textFields(text: (name: keyof ContactInput) => string) {
-  return {
-    kundennummer: text("kundennummer"),
-    name: text("name"),
-    adresszusatz: text("adresszusatz"),
-    strasse: text("strasse"),
-    plz: text("plz"),
-    ort: text("ort"),
-    land: text("land").toUpperCase() || installationsland.inland,
-    ustId: formatiereUstId(text("ustId")),
-    iban: text("iban").replace(/\s/g, "").toUpperCase(),
-    leitwegId: text("leitwegId"),
-    unsereLieferantennummer: text("unsereLieferantennummer"),
-    lieferantennummer: text("lieferantennummer"),
-  };
 }
