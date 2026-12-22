@@ -1,4 +1,5 @@
 import { billableAmount, billableMinutes, formatDuration, formatEuro } from "@haben/core";
+import { WorkDay } from "./WorkDay.tsx";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
@@ -184,7 +185,7 @@ export function LeistungsZeile({
           />
         </div>
       )}
-      <div>{formatDate(e.workedOn)}</div>
+      <WorkDay entry={e} />
       <div style={{ minWidth: 0 }}>
         <div style={{ overflowWrap: "anywhere" }}>
           <span style={{ fontWeight: 500 }}>{kunde}</span>

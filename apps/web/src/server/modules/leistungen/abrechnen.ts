@@ -193,13 +193,15 @@ export async function billManyCustomers(actor: string, input: z.input<typeof bil
   return results;
 }
 
-/** Die Einträge, die eine Rechnung enthält (Nachweis für den Kunden und für dich), nach Arbeitstag */
+/** Die Einträge, die eine Rechnung enthält (Nachweis für den Kunden und für dich), nach Arbeitstag und Beginn */
 export async function serviceEntriesOfInvoice(invoiceId: string) {
   return db
     .select({
       id: schema.serviceEntries.id,
       workedOn: schema.serviceEntries.workedOn,
       minutes: schema.serviceEntries.minutes,
+      startMinute: schema.serviceEntries.startMinute,
+      endMinute: schema.serviceEntries.endMinute,
       billableMinutes: schema.serviceEntries.billableMinutes,
       nonBillable: schema.serviceEntries.nonBillable,
       description: schema.serviceEntries.description,
@@ -208,5 +210,5 @@ export async function serviceEntriesOfInvoice(invoiceId: string) {
     })
     .from(schema.serviceEntries)
     .where(eq(schema.serviceEntries.invoiceId, invoiceId))
-    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.createdAt));
+    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.startMinute), asc(schema.serviceEntries.createdAt));
 }

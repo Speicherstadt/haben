@@ -1,4 +1,44 @@
+import { amountError, parseClockTime, parseDuration, parseEuro, TIME_ORDER_MESSAGE } from "@haben/core";
 import { LEGACY_SOURCE } from "./altbestand.ts";
+
+type Zeit = { minutes: number; startMinute: number | null; endMinute: number | null };
+
+/** Dauer oder Von und Bis (#2572); das Formular hat nur die Felder der gewählten Art */
+function readTime(form: FormData, text: (name: string) => string): Zeit | { error: string } {
+  if (!form.has("start")) {
+    const minutes = parseDuration(text("duration"));
+    if (minutes === null) return { error: "Die Dauer ist nicht lesbar. Schreibe sie als 1:30, 1,5 oder 90 min (höchstens 24 Stunden)." };
+    return { minutes, startMinute: null, endMinute: null };
+  }
+  const startMinute = parseClockTime(text("start"));
+  const endMinute = parseClockTime(text("end"));
+  if (startMinute === null || endMinute === null) return { error: "Von und Bis als Uhrzeit angeben, etwa 9:00 und 10:30." };
+  if (endMinute <= startMinute) return { error: TIME_ORDER_MESSAGE };
+  return { minutes: endMinute - startMinute, startMinute, endMinute };
+}
+
+/** Die Eingaben von „Neuer Eintrag“ bzw. „Eintrag ändern“ ohne den Kunden, oder die erste Meldung dazu */
+export function readServiceEntry(form: FormData) {
+  const text = (name: string) => String(form.get(name) ?? "").trim();
+  const time = readTime(form, text);
+  if ("error" in time) return time;
+  const billableText = text("billable");
+  const billableMinutes = billableText === "" ? null : parseDuration(billableText);
+  if (billableText !== "" && billableMinutes === null) return { error: "Die abrechenbare Dauer ist nicht lesbar. Schreibe sie als 1:30, 1,5 oder 90 min." };
+  const hourlyRateCents = text("rate") === "" ? undefined : parseEuro(text("rate"));
+  if (hourlyRateCents === null || (hourlyRateCents !== undefined && hourlyRateCents < 0)) return { error: amountError("den Stundensatz", 9_500) };
+  return {
+    entry: {
+      workedOn: text("workedOn"),
+      ...time,
+      billableMinutes,
+      hourlyRateCents,
+      nonBillable: form.get("nonBillable") === "on",
+      description: text("description"),
+      project: text("project"),
+    },
+  };
+}
 
 /** Hinweiszeile unter Kunde und Tätigkeit in der Liste der Zeiteinträge: Projekt · nicht abrechenbar */
 export function serviceEntryNote(entry: { project: string; nonBillable: boolean }): string {

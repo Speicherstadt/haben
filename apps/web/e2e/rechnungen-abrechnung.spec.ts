@@ -612,6 +612,48 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(page.getByText("Hier stehen deine Zeiteinträge je Kunde.")).toBeVisible();
 });
 
+test("Leistungen mit Von und Bis: anlegen, Meldung über Mitternacht, ändern, zurück auf Dauer (#2572)", async () => {
+  await go("/leistungen");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();
+  const neu = page.getByRole("form", { name: "Neuer Eintrag" });
+  await neu.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
+  await neu.getByRole("radio", { name: "Von/Bis" }).check();
+  await expect(neu.getByLabel("Dauer", { exact: true })).toHaveCount(0);
+  await neu.getByLabel("Von", { exact: true }).fill("22:00");
+  await neu.getByLabel("Bis", { exact: true }).fill("1:00");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(neu.getByRole("alert")).toContainText("zwei Einträge");
+  await neu.getByLabel("Von", { exact: true }).fill("9:00");
+  await neu.getByLabel("Bis", { exact: true }).fill("10:30");
+  await expect(neu).toContainText("Dauer: 1:30 Std.");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByText("Eintrag angelegt.")).toBeVisible();
+
+  const liste = page.getByRole("region", { name: "Leistungsliste" });
+  await expect(liste).toContainText("9:00–10:30");
+  await expect(liste).toContainText("1:30 Std.");
+  await ohneAxeVerstoesse(page, ["/leistungen"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await liste.getByRole("button", { name: /bearbeiten/ }).click();
+  const aendern = page.getByRole("form", { name: "Eintrag ändern" });
+  await expect(aendern.getByLabel("Von", { exact: true })).toHaveValue("9:00");
+  await aendern.getByLabel("Bis", { exact: true }).fill("11:00");
+  await aendern.getByRole("button", { name: "Speichern" }).click();
+  await expect(liste).toContainText("9:00–11:00");
+
+  await liste.getByRole("button", { name: /bearbeiten/ }).click();
+  await aendern.getByRole("radio", { name: "Nur Dauer" }).check();
+  await aendern.getByRole("button", { name: "Speichern" }).click();
+  await expect(liste).toContainText("2:00 Std.");
+  await expect(liste).not.toContainText("9:00–11:00");
+
+  // Aufräumen: Die folgenden Tests beginnen ohne Einträge
+  await liste.getByRole("button", { name: /löschen/ }).click();
+  await page.getByRole("dialog", { name: "Eintrag löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText("Eintrag gelöscht.")).toBeVisible();
+});
+
 test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis im Entwurf ansehen und als Anhang (#417, #1933, #2397)", async () => {
   await go("/leistungen");
   const eintraege: [string, string, string, boolean][] = [
