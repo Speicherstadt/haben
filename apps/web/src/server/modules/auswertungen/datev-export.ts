@@ -116,8 +116,7 @@ export async function saveDatevNumbers(actor: string, input: z.input<typeof date
   const bereich = sammelkreditor == null ? null : personenkontoProblem("kreditor", sammelkreditor);
   if (bereich) throw new DatevExportError(bereich, { felder: ["sammelkreditor"] });
   const company = await loadCompany();
-  // Ohne Personenkonten steht der Sammelkreditor in keinem Stapel, und das Feld ist ausgeblendet: keine neue Nummer
-  // freihalten, die niemand sieht. Ein gespeicherter bleibt, leeren geht.
+  // Ohne Personenkonten ist das Feld ausgeblendet: keine neue Nummer freihalten; ein gespeicherter bleibt, leeren geht
   const ab = personenkontenAb === undefined ? company.datevPersonenkontenAb : personenkontenAb;
   if (ab === null && sammelkreditor != null && sammelkreditor !== company.datevSammelkreditor) {
     throw new DatevExportError("Den Sammelkreditor gibt es nur mit DATEV-Personenkonten; wähle dafür zuerst ein Jahr.");
