@@ -409,14 +409,14 @@ Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtige
 - er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
 - ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung).
 
-Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG, für ein ganzes Vorjahr also ohne Umsatzsteuererklärung. Ab dem Tag ändert sich dadurch nichts. Haben lehnt ihn ab, wenn
+Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG, für ein ganzes Vorjahr also ohne Umsatzsteuererklärung. Schuldest du für dieses Jahr Steuer nach § 13b, aus innergemeinschaftlichem Erwerb oder nach § 25b UStG, musst du sie trotzdem erklären ([§ 19 Abs. 1 Satz 2](https://www.gesetze-im-internet.de/ustg_1980/__19.html), § 18 Abs. 4a UStG). Ab dem Tag ändert sich dadurch nichts. Haben lehnt ihn ab, wenn
 
 - vor dem Tag etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer oder eine Buchung mit Umsatzsteuer, Vorsteuer oder auf einem Erlöskonto,
 - du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist.
 
 Ein Beleg ohne Vorsteuer sperrt nicht. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
 
-Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn möglich, den frühesten Tag.
+Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn du in Haben schon Kleinunternehmer warst und es einen gibt, den frühesten Tag.
 
 **Seit Januar regelbesteuert, aber noch als Kleinunternehmer gebucht?** Eine gesendete Voranmeldung, die in den Zeitraum hineinreicht, sperrt den Tag auch nach einem Storno. Kläre dann die Berichtigung mit deiner Steuerberatung. Sind die betroffenen Vorgänge noch nicht gemeldet, geh so vor.
 

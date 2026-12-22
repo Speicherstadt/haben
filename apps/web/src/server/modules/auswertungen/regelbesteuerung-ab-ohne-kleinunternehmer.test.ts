@@ -141,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
   it.each(VARIANTEN)("„keineVSt“ vor dem Tag sperrt nicht, in App und Datenbank (%s, %s)", async (kr, versteuerung) => {
     await regelbesteuert(kr, versteuerung);
     await ohneSteuer(`${vj}-12-20`, kr, "keineVSt");
-    await ohneApp(`regelbesteuerung_ab = '${januar}'`);
+    await speichern(januar);
     expect(await verlauf.kleinunternehmerForMonth(vj, 12)).toBe(true);
   });
 

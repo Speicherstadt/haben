@@ -162,7 +162,7 @@ export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number
     });
   }
   // Mit Vermerk hat das Finanzamt die Erklärung längst; Habens leere Daten sagen dazu nichts mehr
-  // Als Kleinunternehmer ist nichts abzugeben, auch keine Nullerklärung (#3540)
+  // Als Kleinunternehmer keine Nullerklärung (#3540, § 19 Abs. 1 Satz 2 UStG); für Jahre vor 2024 steht oben ein eigener Fehler
   if (!vermerkt && !kleinunternehmer && ustErklaerungLeer(data.figures) && data.kz48Gesperrt.length === 0) {
     issues.push({ tone: "fehler", text: "Keine Umsätze und keine Vorsteuer: eine Nullerklärung geht über das ELSTER-Portal." });
   }

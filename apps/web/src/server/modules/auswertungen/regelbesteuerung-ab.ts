@@ -1,4 +1,4 @@
-import { abweichendeZeitraeume, type KleinunternehmerStand, kleinunternehmerVerlauf, letztesEinschalten } from "@haben/core";
+import { abweichendeZeitraeume, type KleinunternehmerStand, kleinunternehmerVerlauf, letztesEinschalten, vortag } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import type { Tx } from "../../db/index.ts";
@@ -8,7 +8,7 @@ import { type Company, kleinunternehmerStand } from "../stammdaten/index.ts";
  * Der Wechseltag (#2772) deutet den bisherigen Stand rückwirkend um. Was ihn sperrt, prüfen App und Trigger
  * gemeinsam in haben_regelbesteuerung_festgehalten, einschließlich der Ausnahme für vollständige Stornopaare
  * ab dem früheren Wechseltag (#2842). Die App ermittelt aus dem Verlauf auch die betroffenen Zeiträume davor
- * und nennt, wenn möglich, den frühesten freien Tag. Ohne früheren Kleinunternehmer gilt ohneKleinunternehmerProblem.
+ * und nennt dann, wenn möglich, den frühesten freien Tag. Ohne früheren Kleinunternehmer gilt ohneKleinunternehmerProblem.
  */
 
 type Bisher = Pick<Company, "kleinunternehmer" | "regelbesteuerungAb">;
@@ -22,11 +22,6 @@ function festgehalten(tx: Tx, von: string | null, bis: string | null = null, nur
   return tx.execute<{ datum: string; art: string }>(sql`select datum::text, art from haben_regelbesteuerung_festgehalten(${von}, ${bis}, ${nurSteuerlich})`);
 }
 
-function tagDavor(date: string): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
-}
-
 /**
  * Nie Kleinunternehmer (#3540): Vor dem Wechsel gilt durch den Tag der Kleinunternehmer (§ 19 UStG), ab ihm wie bisher die
  * Regelbesteuerung. Geprüft werden deshalb nur die Tage, deren Stand sich ändert. Was zum Kleinunternehmer wird, sperrt
@@ -35,12 +30,12 @@ function tagDavor(date: string): string {
 async function ohneKleinunternehmerProblem(tx: Tx, alt: KleinunternehmerStand, bisher: Bisher, ab: string): Promise<string | null> {
   const wechsel = bisher.regelbesteuerungAb ?? alt.aenderungen.findLast((a) => a.ab)?.date ?? null;
   if (wechsel !== null && ab < wechsel) {
-    const [davor] = await festgehalten(tx, ab, tagDavor(wechsel));
+    const [davor] = await festgehalten(tx, ab, vortag(wechsel));
     return davor
       ? `Regelbesteuerung ab: Am ${formatDate(davor.datum)} ist unter dem bisherigen Stand schon ${davor.art} festgehalten. Der ${formatDate(wechsel)} lässt sich deshalb nicht mehr nach vorn verschieben.`
       : null;
   }
-  const [davor] = await festgehalten(tx, wechsel, tagDavor(ab), true);
+  const [davor] = await festgehalten(tx, wechsel, vortag(ab), true);
   return davor
     ? `Regelbesteuerung ab: Vor dem ${formatDate(ab)} galt bisher die Regelbesteuerung, und am ${formatDate(davor.datum)} ist darunter schon ${davor.art} festgehalten. Als Kleinunternehmer lässt sich diese Zeit nicht mehr eintragen.`
     : null;
