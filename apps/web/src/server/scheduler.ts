@@ -134,7 +134,7 @@ const JOBS: ScheduledJob[] = [
     run: async () => {
       // Ein Eingang, der sich nicht buchen lässt, warnt einmal, nicht jede Stunde
       const result = await automatischZuordnen({ einmalMelden: true });
-      if (result.gebucht > 0) console.log(`Automatische Zuordnung: ${result.gebucht} Zahlungseingänge zugeordnet`);
+      if (result.gebucht > 0) console.log(`Automatische Zuordnung: ${result.gebucht} Umsätze zugeordnet`);
       return warnAll(result.fehler);
     },
   },

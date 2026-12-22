@@ -3632,10 +3632,16 @@ export const bankAccounts = pgTable(
      * am Konto einschaltet. Nur Bankkonten, nie ein Privatkonto oder Zahlungsdienstleister (Check unten)
      */
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
+    /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
+    autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} in ('geschaeft', 'steuer', 'ruecklage')`),
+    check(
+      "bank_accounts_auto_fee_booking",
+      sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
+    ),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto; alle anderen: IBAN, kein Anbieter
     check(
