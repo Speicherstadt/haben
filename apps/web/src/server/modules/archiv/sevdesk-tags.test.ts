@@ -1,0 +1,142 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { json, sevdeskFakeFetch } from "./test-sevdesk-api.ts";
+
+// #2377: Tags aus sevDesk an die Kontakte, beim Abruf und für fertige Umzüge aus dem Archiv. Alle Daten erfunden.
+describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () => {
+  const actor = "test-user";
+  let sql: postgres.Sql;
+  let sevdesk: typeof import("./sevdesk.ts");
+  let catchUp: typeof import("./sevdesk-tags.ts").catchUpSevdeskContactTags;
+  let tags: typeof import("../tags/index.ts");
+  let tagStatus = 200;
+  let tagList: { id: string; name: string }[] = [];
+  let relations: { tag: string; object: string; id: string }[] = [];
+
+  const contact = (id: string, name: string) => ({ id, objectName: "Contact", name, category: { id: "3", objectName: "Category" } });
+  const relationRows = () =>
+    relations.map((r, i) => ({ id: String(900 + i), tag: { id: r.tag, objectName: "Tag" }, object: { id: r.id, objectName: r.object } }));
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    sevdesk = await import("./sevdesk.ts");
+    catchUp = (await import("./sevdesk-tags.ts")).catchUpSevdeskContactTags;
+    tags = await import("../tags/index.ts");
+    const importPkg = await import("@haben/import");
+    sevdesk.setSevdeskClientFactory(
+      (o) =>
+        new importPkg.SevdeskClient({
+          ...o,
+          minIntervalMs: 0,
+          maxRetries: 0,
+          sleep: async () => {},
+          fetch: sevdeskFakeFetch(({ path, list }) => {
+            if (path === "/Contact") return list([contact("8001", "Nordwerk GmbH"), contact("8002", "Rheinpixel")]);
+            if (path === "/TagRelation") return list(relationRows());
+            if (path === "/Tag") return tagStatus === 200 ? list(tagList) : json({ error: { message: "kaputt" } }, tagStatus);
+            return undefined;
+          }),
+        }),
+    );
+    await sevdesk.saveSevdeskKey(actor, "0123456789abcdef0123456789abcdef");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate contact_tags, tags, contact_versions, contacts, lexoffice_imports, sevdesk_list_snapshots, audit_log cascade`;
+    tagStatus = 200;
+    tagList = [
+      { id: "201", name: "Messe" },
+      { id: "202", name: "Nord, Küste" },
+    ];
+    relations = [
+      { tag: "201", object: "Contact", id: "8001" },
+      { tag: "202", object: "Contact", id: "8001" },
+      { tag: "201", object: "Voucher", id: "8002" },
+      { tag: "201", object: "Contact", id: "8999" },
+    ];
+  });
+
+  const fetchAll = async () => {
+    await sevdesk.startSevdeskImport(actor, { wait: true });
+    return (await sevdesk.latestSevdeskImport())!;
+  };
+  const assigned = async () =>
+    (
+      await sql<{ contact: string; tag: string }[]>`
+        select c.name as contact, t.name as tag from contact_tags ct
+        join contacts c on c.id = ct.contact_id join tags t on t.id = ct.tag_id order by c.name, t.name`
+    ).map((r) => `${r.contact}: ${r.tag}`);
+  /** Ein Umzug, der fertig war, bevor Haben Tags hatte: Archiv und Kontakte sind da, Tags und Merker nicht */
+  const finishedBeforeTags = async () => {
+    await fetchAll();
+    await leeren(sql)`truncate contact_tags, tags, audit_log cascade`;
+    await sql`update lexoffice_imports set progress = jsonb_set(progress - 'contactTags', '{failed}', '[]')`;
+  };
+
+  it("ordnet beim Abruf die Tags der Kontakte zu, nicht die von Belegen, und nennt einen angeglichenen Namen", async () => {
+    const run = await fetchAll();
+    expect(run.status).toBe("fertig");
+    expect(await assigned()).toEqual(["Nordwerk GmbH: Messe", "Nordwerk GmbH: Nord Küste"]);
+    expect(run.progress.contactTags).toBe(2);
+    expect(run.progress.failed).toEqual([
+      {
+        lexofficeId: "sevdesk/tag/Nord, Küste",
+        number: "Tag „Nord, Küste“",
+        message: "heißt in Haben „Nord Küste“. Ein Tag hat dort kein Komma und höchstens 40 Zeichen.",
+      },
+    ]);
+    expect((await sql`select distinct actor from audit_log where table_name in ('tags', 'contact_tags')`).map((r) => r.actor)).toEqual([actor]);
+  });
+
+  it("holt beim nächsten Abruf nichts Entferntes zurück, bringt aber neue Zuordnungen", async () => {
+    await fetchAll();
+    const { withActor } = await import("../../db/actor.ts");
+    const [nordwerk] = await sql<{ id: string }[]>`select id from contacts where sevdesk_id = '8001'`;
+    await withActor(actor, (tx) => tags.writeContactTags(tx, nordwerk!.id, ["Nord Küste"]));
+    relations.push({ tag: "201", object: "Contact", id: "8002" });
+    const run = await fetchAll();
+    expect(await assigned()).toEqual(["Nordwerk GmbH: Nord Küste", "Rheinpixel: Messe"]);
+    expect(run.progress.failed).toEqual([]);
+  });
+
+  it("nimmt die archivierten Tags, wenn sevDesk sie in diesem Abruf nicht liefert", async () => {
+    await finishedBeforeTags();
+    tagStatus = 500;
+    expect((await fetchAll()).progress.failed.map((f) => f.number)).toEqual(["Tags", "Tag „Nord, Küste“"]);
+    expect(await assigned()).toHaveLength(2);
+  });
+
+  it("holt einen Umzug von vor den Tags beim Start einmal nach, ohne sevDesk, mit eigenem Akteur", async () => {
+    await finishedBeforeTags();
+    await catchUp();
+    expect(await assigned()).toEqual(["Nordwerk GmbH: Messe", "Nordwerk GmbH: Nord Küste"]);
+    const run = (await sevdesk.latestSevdeskImport())!;
+    expect(run.status).toBe("fertig");
+    expect(run.progress.contactTags).toBe(2);
+    expect(run.progress.failed.map((f) => f.number)).toEqual(["Tag „Nord, Küste“"]);
+    expect((await sql`select distinct actor from audit_log where table_name in ('tags', 'contact_tags')`).map((r) => r.actor)).toEqual(["system:sevdesk-tags"]);
+
+    const before = await sql`select count(*)::int as n from audit_log`;
+    await catchUp();
+    expect(await sql`select count(*)::int as n from audit_log`).toEqual(before);
+    expect((await sevdesk.latestSevdeskImport())!.progress).toEqual(run.progress);
+  });
+
+  it("lässt beim Start einen laufenden Umzug und einen ohne Tags im Archiv in Ruhe", async () => {
+    await catchUp();
+    await finishedBeforeTags();
+    await sql`update lexoffice_imports set status = 'laeuft'`;
+    await catchUp();
+    expect(await assigned()).toEqual([]);
+    await sql`update lexoffice_imports set status = 'fertig'`;
+    await leeren(sql)`truncate sevdesk_list_snapshots`;
+    await catchUp();
+    expect(await assigned()).toEqual([]);
+    expect((await sevdesk.latestSevdeskImport())!.progress.contactTags).toBeUndefined();
+  });
+});

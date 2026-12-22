@@ -79,6 +79,7 @@ Bei Kontakten zählt auch der Name, wie beim [Abruf im Umzug](umzug.md#schritt-2
 | IBAN | IBAN | Prüfziffer nach ISO 13616; Leerzeichen fallen weg |
 | Leitweg-ID | Leitweg-ID | |
 | Rolle | Rolle, Typ, Kontaktart | „Kunde“, „Lieferant“ oder beides. Ohne Spalte: Lieferant, wenn nur eine Lieferantennummer oder ein Kreditor dasteht, beides bei Nummern für beide Rollen, sonst Kunde. Hat die Datei eine Spalte Lieferantennummer, aber keine Kundennummer (Lieferanten-Vorlage von Lexware Office), ist auch eine Zeile ohne Nummer ein Lieferant |
+| Tags | Tags, Tag, Schlagwörter | Mehrere mit Komma getrennt, wie in `stammdaten/kontakte.csv` im [Jahresexport](exporte.md#jahresexport). Fehlende [Tags](kontakte.md#tags) legt Haben an. Einen Namen über 40 Zeichen kürzt Haben, die Vorschau nennt ihn |
 
 Rechnungsformat, Sprache und Skonto übernimmt Haben nicht; sie stehen wie bei einem neuen Kontakt auf „wie in den Einstellungen“, Deutsch und der Vorgabe aus den Firmendaten.
 

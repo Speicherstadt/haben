@@ -1,4 +1,5 @@
 import {
+  fitTagName,
   isValidGermanUstId,
   isValidIban,
   joinEmails,
@@ -6,7 +7,10 @@ import {
   normalizeUstId,
   parsePersonenkonto,
   plzProblem,
+  sameTag,
   splitEmails,
+  TAG_NAME_MAX,
+  tagName,
   telefonProblem,
 } from "@haben/core";
 import { type ColumnMapping, type ImportField, rowReader } from "./mapping.ts";
@@ -99,6 +103,12 @@ export const CONTACT_FIELDS = [
     hint: "Kunde, Lieferant oder beides; leer = nach den Nummern, sonst Kunde",
     aliases: ["Rolle", "Typ", "Kontaktart", "Kontakttyp", "Kontaktrolle"],
   },
+  {
+    key: "tags",
+    label: "Tags",
+    hint: "Mehrere mit Komma getrennt",
+    aliases: ["Tags", "Tag", "Schlagwörter", "Schlagworte"],
+  },
 ] as const satisfies readonly ImportField[];
 
 export interface ContactRow {
@@ -119,6 +129,20 @@ export interface ContactRow {
   isSupplier: boolean;
   debitorNr: number | null;
   kreditorNr: number | null;
+  tags: string[];
+}
+
+/** Tags einer Zelle, mit Komma getrennt wie im Export; ein zu langer Name wird gekürzt und steht im Hinweis */
+function parseTags(cell: string): { tags: string[]; hint: string | null } {
+  const tags: string[] = [];
+  const shortened: string[] = [];
+  for (const text of cell.split(",")) {
+    const tag = fitTagName(text);
+    if (tag === null || tags.some((other) => sameTag(other, tag))) continue;
+    tags.push(tag);
+    if (tag !== tagName(text)) shortened.push(`„${tag}“`);
+  }
+  return { tags, hint: shortened.length > 0 ? `Auf ${TAG_NAME_MAX} Zeichen gekürzt: Tag ${shortened.join(", ")}` : null };
 }
 
 /**
@@ -196,6 +220,7 @@ export function contactCandidates(table: CsvTable, mapping: ColumnMapping): RowC
       ort: read.text("ort"),
       leitwegId: read.text("leitwegId"),
     };
+    const { tags, hint } = parseTags(read.text("tags"));
     const value: ContactRow | null =
       errors.length > 0 || typeof role === "string" || !land.ok || !debitor.ok || !kreditor.ok
         ? null
@@ -212,12 +237,14 @@ export function contactCandidates(table: CsvTable, mapping: ColumnMapping): RowC
             ...role,
             debitorNr: debitor.value,
             kreditorNr: kreditor.value,
+            tags,
           };
     return {
       line: row.line,
       title: name || "(ohne Name)",
       value,
       errors,
+      hint,
       keys: contactKeys({
         kundennummer,
         lieferantennummer,

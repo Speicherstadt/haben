@@ -5211,6 +5211,8 @@ export type LexofficeImportProgress = {
   sevdeskBank?: { imported: number; known: number; accounts: number };
   /** sevDesk: Einträge je Liste (Tags, Zuordnungen, eigene Kontaktfelder) in sevdesk_list_snapshots (#2377, #2378) */
   sevdeskLists?: Partial<Record<SevdeskListEndpoint, number>>;
+  /** sevDesk, FastBill: neu zugeordnete Tags an Kontakten (#2377); gesetzt, sobald der Schritt lief (sevdesk-tags.ts) */
+  contactTags?: number;
   /** sevDesk: Verlauf (GET /Feed) in legacy_feed_entries, neue Fassungen und schon archivierte (#2378) */
   sevdeskFeed?: { imported: number; known: number; notes: number };
   /**
@@ -5646,8 +5648,9 @@ export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
 
 /**
  * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte, die
- * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Haben hat dafür noch keine Funktion; ein späteres Feature zieht sie über die Kennung in sevDesk
- * nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`). Gelesen wird der jüngste Abruf, die Zeiten aus allen Abrufen. Nur anhängen.
+ * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Ein Feature zieht sie über die
+ * Kennung in sevDesk nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`), wie die Tags an Kontakten.
+ * Gelesen wird der jüngste Abruf, die Zeiten aus allen Abrufen. Nur anhängen.
  */
 export const sevdeskListSnapshots = pgTable(
   "sevdesk_list_snapshots",

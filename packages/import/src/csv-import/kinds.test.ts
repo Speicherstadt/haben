@@ -43,6 +43,7 @@ describe("Kontakte", () => {
       isSupplier: false,
       debitorNr: null,
       kreditorNr: null,
+      tags: [],
     });
     expect(rows[1]!.value).toMatchObject({ name: "Erika Mustermann", land: "DE", isCustomer: true });
     expect(rows[2]!.value).toMatchObject({ name: "Papierwerk Süd AG", land: "DE", isCustomer: false, isSupplier: true, lieferantennummer: "70001" });
@@ -81,7 +82,20 @@ describe("Kontakte", () => {
       iban: "IBAN",
       leitwegId: null,
       rolle: null,
+      tags: null,
     });
+  });
+
+  it("liest Tags mit Komma getrennt wie im Export, ohne Doppelte, und nennt einen gekürzten", () => {
+    const lang = "x".repeat(41);
+    const { t, mapping } = mapped(`Firmenname;Tags\nA GmbH;"Stammkunde, #Messe 2026,, stammkunde"\nB GmbH;\nC GmbH;${lang}\nD GmbH;=1+1\n`, CONTACT_FIELDS);
+    const plan = planRows(contactCandidates(t, mapping), []);
+    expect(plan.map((r) => [r.status, r.value?.tags, r.message])).toEqual([
+      ["neu", ["Stammkunde", "Messe 2026"], null],
+      ["neu", [], null],
+      ["neu", ["x".repeat(40)], `Auf 40 Zeichen gekürzt: Tag „${"x".repeat(40)}“`],
+      ["fehler", undefined, expect.stringMatching(/^Tags: beginnt mit „=“/)],
+    ]);
   });
 
   it("legt Zeilen der Lieferanten-Vorlage ohne Nummer als Lieferanten an", () => {
