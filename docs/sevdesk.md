@@ -87,7 +87,7 @@ Bricht der Abruf mit „Liste … unvollständig“ ab, hat sevDesk beim Blätte
 Haben legt jeden Artikel einmal an; ein weiterer Abruf überspringt ihn, auch wenn du ihn geändert hast. Einen Artikel mit derselben Nummer (ohne Nummer: derselben Bezeichnung) verknüpft Haben und lässt ihn, wie er ist. Inaktive kommen archiviert an.
 
 - **Preis:** der Nettopreis; ist nur ein Bruttopreis gesetzt, ein Artikel mit Endpreis.
-- **Einheit** wie beim [CSV-Import](csv-import.md#artikel). Fehlt sie in Haben, etwa „%“ oder „kg“, bleibt der Artikel draußen: unter **Einstellungen › Rechnungen › Einheiten** anlegen und erneut abrufen.
+- **Einheit** wie beim [CSV-Import](csv-import.md#artikel). Fehlt sie in Haben, etwa „%“ oder „kg“, bleibt der Artikel draußen: unter **Einstellungen › Stammdaten › Einheiten** anlegen und erneut abrufen.
 - **Steuersatz:** 19, 7 oder 0 %; andere übernimmt Haben nicht.
 - **Nicht übernommen:** Einkaufspreis, Lagerbestand, Bild und Kategorie. Die offenen Punkte des Abrufs nennen jeden Artikel, der draußen blieb, mit Grund.
 

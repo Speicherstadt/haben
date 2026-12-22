@@ -72,6 +72,8 @@ import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
 import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
 import { UnitsCard } from "../../components/UnitsCard.tsx";
+import { TagsCard } from "../../components/TagsCard.tsx";
+import { getTags } from "../../server/functions/tags.ts";
 import { getUnits } from "../../server/functions/units.ts";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
@@ -129,6 +131,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       bankverbindungen,
       migration,
       webhooks,
+      tags,
     ] = await Promise.all([
       getCompany(),
       getVatPeriod({ data: currentFilingPeriod(new Date()) }),
@@ -155,6 +158,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getBankverbindungen(),
       deps.umzug ? getMigration({ data: {} }) : null,
       getWebhookSettings(),
+      getTags(),
     ]);
     return {
       ...company,
@@ -183,6 +187,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       bankverbindungen,
       migration,
       webhooks,
+      tags,
     };
   },
   head: () => ({
@@ -259,6 +264,7 @@ function SettingsPage() {
     ablage,
     neueInstanz,
     migration,
+    tags,
   } = Route.useLoaderData();
   const search = Route.useSearch();
   const bereich = search.bereich ?? "firma";
@@ -295,7 +301,6 @@ function SettingsPage() {
                 <NumberingCard key={kreis.kind} numbering={kreis} />
               ))}
               <NumberFormatCard company={company} date={numbering.invoice.date} />
-              <UnitsCard units={units} />
               <PlanTemplatesCard templates={company.paymentPlanTemplates} />
               <InvoiceAttachments kind="standard" attachments={quoteDefaultAttachments} editable />
               <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
@@ -350,6 +355,12 @@ function SettingsPage() {
             </>
           )}
           {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
+          {bereich === "stammdaten" && (
+            <>
+              <TagsCard tags={tags} />
+              <UnitsCard units={units} />
+            </>
+          )}
           {bereich === "seiten" && <EigeneSeitenCard pages={eigeneSeiten} />}
           {bereich === "waehrung" && (
             <>

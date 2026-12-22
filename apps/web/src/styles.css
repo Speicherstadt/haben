@@ -1224,6 +1224,8 @@ section.elster-zu { gap: 4px; }
 .tag-picker:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -1px; border-color: var(--focus); }
 .tag-picker.disabled { border-color: var(--line); background-color: var(--ground); cursor: not-allowed; }
 .tag-picker-pills { display: contents; }
+/* Einstellungen › Stammdaten: je Tag eine Zeile wie in den anderen Karten der Einstellungen */
+.tags-card-list { margin: 0; padding: 0; list-style: none; }
 .tag-picker .tag-pill { height: 24px; padding-right: 1px; }
 .tag-picker-input { display: flex; flex: 1 1 64px; min-width: 64px; }
 .tag-picker .tag-picker-input input { width: 100%; min-height: calc(var(--control-h) - 10px); padding: 0 4px; border: 0; background: transparent none; }
