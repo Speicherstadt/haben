@@ -1,4 +1,4 @@
-import { ART_DES_BETRIEBS_MAX, formatEuro, iabGewinnkorrektur, wIdnrProblem, type Cents } from "@haben/core";
+import { formatEuro, iabGewinnkorrektur, wIdnrProblem, type Cents } from "@haben/core";
 import { aveuer, type AveuerAnlage } from "./aveuer.ts";
 import { amount, checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode } from "./erklaerung.ts";
 import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, type EuerFigureKey, type EuerFigures } from "./euer-felder.ts";
@@ -113,9 +113,6 @@ function allgemein(input: EuerXmlInput): XmlNode {
   const wIdnrFehler = wIdnr === undefined ? null : wIdnrProblem(wIdnr);
   if (wIdnrFehler) throw new ElsterEingabeError(`${wIdnrFehler} (${wIdnr})`);
   if (leitsteuernummer13 !== undefined) checkSteuernummer13(leitsteuernummer13);
-  // E6000017 ist im Schema E77 auf 25 Zeichen begrenzt; ERiC lehnt mehr ab
-  if ([...input.allgemein.artDesBetriebs].length > ART_DES_BETRIEBS_MAX)
-    throw new ElsterEingabeError(`Die Art des Betriebs „${input.allgemein.artDesBetriebs}“ hat mehr als ${ART_DES_BETRIEBS_MAX} Zeichen.`);
   return [
     "Allg",
     [
