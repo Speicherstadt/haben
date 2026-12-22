@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createProblem, removeTag, tagIds, tagNames, tagRows, tagsInRow, toggleMessage, toggleTag } from "./tag-picker.ts";
+import { createProblem, removeTag, sameTagSet, tagIds, tagNames, tagRows, tagsInRow, toggleMessage, toggleTag } from "./tag-picker.ts";
 
 const tags = [
   { id: "1", name: "Messe", uses: 2 },
@@ -78,5 +78,11 @@ describe("ids und Namen für die Adresse", () => {
   it("übersetzt in beide Richtungen und lässt Unbekanntes weg", () => {
     expect(tagIds(tags, ["messe", "Neu"])).toEqual(["1"]);
     expect(tagNames(tags, ["3", "weg"])).toEqual(["Stammkunde"]);
+  });
+
+  it("vergleicht Tags als Menge, ohne Reihenfolge und Schreibweise", () => {
+    expect(sameTagSet(["Messe", "Stammkunde"], ["stammkunde", "Messe"])).toBe(true);
+    expect(sameTagSet(["Messe"], ["Messe", "Agentur"])).toBe(false);
+    expect(sameTagSet([], [])).toBe(true);
   });
 });

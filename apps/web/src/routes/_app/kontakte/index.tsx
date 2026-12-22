@@ -1,6 +1,6 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod/mini";
 import { FORMAT_LABEL, type InvoiceFormat } from "../../../lib/invoice.ts";
 import { getContacts } from "../../../server/functions/contacts.ts";
@@ -116,9 +116,13 @@ function KontaktTabelle() {
 function KontaktFilter() {
   const { contacts, gesamt, tags } = Route.useLoaderData();
   const { archiv, rolle, suche, sort, dir, tags: tagsInAdresse } = Route.useSearch();
-  // Bis die Liste neu geladen ist, steht noch die alte Adresse da: Die Wahl gilt sofort, sonst ersetzte eine zweite die erste
-  const [unterwegs, setUnterwegs] = useState<{ adresse: string | undefined; namen: string[] } | null>(null);
-  const gewaehlt = unterwegs && unterwegs.adresse === tagsInAdresse ? unterwegs.namen : tagNames(tags, idsInAdresse(tagsInAdresse));
+  // Bis die Liste neu geladen ist, steht noch die alte Adresse da: Die Wahl gilt sofort, sonst ersetzte eine zweite die
+  // erste. Ist die Adresse angekommen, gilt wieder sie, auch nach Zurück im Browser
+  const [unterwegs, setUnterwegs] = useState<{ ziel: string | undefined; namen: string[] } | null>(null);
+  useEffect(() => {
+    if (unterwegs && unterwegs.ziel === tagsInAdresse) setUnterwegs(null);
+  }, [unterwegs, tagsInAdresse]);
+  const gewaehlt = unterwegs ? unterwegs.namen : tagNames(tags, idsInAdresse(tagsInAdresse));
   const navigate = Route.useNavigate();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: (prev) => ({ ...prev, suche }), replace: true, resetScroll: false }));
   const anzahl = zaehlerText(contacts.length, gesamt, ["Kontakt", "Kontakte", "Kontakten"]);
@@ -162,9 +166,10 @@ function KontaktFilter() {
               value={gewaehlt}
               onChange={(names) => {
                 const ids = tagIds(tags, names);
-                setUnterwegs({ adresse: tagsInAdresse, namen: names });
+                const ziel = ids.length > 0 ? ids.join(",") : undefined;
+                setUnterwegs({ ziel, namen: names });
                 void navigate({
-                  search: (prev) => ({ ...prev, suche: query || undefined, tags: ids.length > 0 ? ids.join(",") : undefined }),
+                  search: (prev) => ({ ...prev, suche: query || undefined, tags: ziel }),
                   resetScroll: false,
                 });
               }}

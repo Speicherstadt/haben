@@ -1,4 +1,4 @@
-import { findTag, sameTag, searchTags, sortTags, tagName, tagNameProblem } from "@haben/core";
+import { findTag, sameTag, searchTags, sortTags, tagKey, tagName, tagNameProblem } from "@haben/core";
 
 /*
  * Logik des Tag-Felds (`TagPicker`) ohne React: was die Liste zeigt, was Klick, Enter und Backspace mit der Wahl machen und
@@ -60,6 +60,12 @@ export function toggleMessage(value: readonly string[], name: string, created = 
 }
 
 /** Wie viele Pillen eine Zeile einer Liste zeigt; der Rest steht als „+n“ dahinter */
+/** Dieselben Tags, egal in welcher Reihenfolge und Schreibweise: Das Formular schickt dann nichts mit */
+export function sameTagSet(a: readonly string[], b: readonly string[]): boolean {
+  const keys = (names: readonly string[]) => [...new Set(names.map(tagKey))].sort();
+  return JSON.stringify(keys(a)) === JSON.stringify(keys(b));
+}
+
 export const TAGS_IN_ROW = 3;
 
 /** Die ersten Tags einer Zeile von A bis Z und wie viele dahinter noch kommen */

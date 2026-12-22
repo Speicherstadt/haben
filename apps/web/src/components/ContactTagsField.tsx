@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Field } from "./Field.tsx";
+import { sameTagSet } from "../lib/tag-picker.ts";
 import { type TagChoice, TagPicker } from "./TagPicker.tsx";
 
 /**
  * Feld „Tags“ im Kontaktformular (#2377), unter der Rolle. Die Wahl geht als JSON in einem versteckten Feld mit dem
- * Formular (`kontaktEingaben`); neue Tags entstehen erst beim Speichern. `onGeaendert` meldet, ob die Wahl vom Stand beim
- * Öffnen abweicht, für die Rückfrage beim Verlassen.
+ * Formular (`kontaktEingaben`); neue Tags entstehen erst beim Speichern. Das Feld steht nur da, wenn die Wahl vom Stand
+ * beim Öffnen abweicht: Sonst stellte ein lange offenes Formular beim Speichern einer Adresse Tags wieder her, die
+ * inzwischen zusammengeführt oder gelöscht wurden. `onGeaendert` meldet dasselbe für die Rückfrage beim Verlassen.
  */
 export function ContactTagsField({
   options,
@@ -28,10 +30,10 @@ export function ContactTagsField({
             value={value}
             onChange={(names) => {
               setValue(names);
-              onGeaendert(JSON.stringify(names) !== JSON.stringify(initial));
+              onGeaendert(!sameTagSet(names, initial));
             }}
           />
-          <input type="hidden" name="tags" value={JSON.stringify(value)} />
+          {!sameTagSet(value, initial) && <input type="hidden" name="tags" value={JSON.stringify(value)} />}
         </>
       )}
     </Field>

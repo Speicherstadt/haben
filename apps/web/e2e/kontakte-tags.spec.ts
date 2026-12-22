@@ -141,6 +141,18 @@ test("Liste: Pillen in den Zeilen, Filter mit ODER in der Adresse, ohne Treffer 
   await expect(zeile("Ohne Tags KG")).toHaveCount(0);
   await expect(pillen(page)).toHaveText(["Stammkunde", "Agentur"]);
 
+  // Zurück im Browser: wieder nur „Stammkunde“, Pillen und Zeilen passen zur Adresse; vor wieder beide
+  await page.goBack();
+  await expect(pillen(page)).toHaveText(["Stammkunde"]);
+  await expect(zeile("Rheinpixel Agentur")).toHaveCount(0);
+  await page.goBack();
+  await expect(pillen(page)).toHaveCount(0);
+  await expect(zeile("Ohne Tags KG")).toBeVisible();
+  await page.goForward();
+  await page.goForward();
+  await expect(pillen(page)).toHaveText(["Stammkunde", "Agentur"]);
+  await expect(zeile("Ohne Tags KG")).toHaveCount(0);
+
   // Neu laden zeigt dieselbe Liste, die Tags in der Reihenfolge der Adresse
   await page.reload();
   await warteAufSeite(page);
