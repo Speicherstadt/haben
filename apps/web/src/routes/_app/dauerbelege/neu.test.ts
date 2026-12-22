@@ -150,7 +150,7 @@ describe("Dauerbeleg-Formular aus einem Beleg vorbelegen (#3298)", () => {
         .map(([, text]) => text);
     state.data = angaben({ ...rest, initial: leer, hinweis: "Dauerbelege kennen nur 19, 7 und 0 %, der Beleg weist 20 % aus." });
     rendern();
-    expect(satzfehler()).toEqual(["Der Beleg weist Umsatzsteuer aus. Wähle ihren Satz oder oben „Nicht ausgewiesen“."]);
+    expect(satzfehler()).toEqual(["Wähle den Satz oder oben „Nicht ausgewiesen“."]);
     state.data = angaben({ ...rest, initial: leer, hinweis: null });
     rendern();
     expect(satzfehler()).toEqual([]);

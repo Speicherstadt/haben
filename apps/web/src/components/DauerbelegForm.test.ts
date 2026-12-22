@@ -260,7 +260,7 @@ describe("Steuersatz noch zu wählen, wenn der Beleg Umsatzsteuer ausweist (#280
   it("hält am Satz der ersten Position an, solange keine Steuer eingetragen ist", () => {
     expect(mitSatzWahl(fehler, amounts, "ausweis", 0)).toEqual({
       ...fehler,
-      "satz-1": "Der Beleg weist Umsatzsteuer aus. Wähle ihren Satz oder oben „Nicht ausgewiesen“.",
+      "satz-1": "Wähle den Satz oder oben „Nicht ausgewiesen“.",
     });
   });
   it("nicht mehr mit Steuer oder mit „Nicht ausgewiesen“", () => {

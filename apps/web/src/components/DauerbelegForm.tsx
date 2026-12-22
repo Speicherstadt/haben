@@ -321,7 +321,7 @@ export function dauerbelegErrors(
 export function mitSatzWahl<F extends Record<string, string | null>>(fehler: F, amounts: readonly Betragszeile[], nachweis: SteuerNachweis, tax: number) {
   const [erste] = amounts;
   if (!erste || nachweis === "keine" || tax !== 0) return fehler;
-  return { ...fehler, [`satz-${erste.key}`]: "Der Beleg weist Umsatzsteuer aus. Wähle ihren Satz oder oben „Nicht ausgewiesen“." };
+  return { ...fehler, [`satz-${erste.key}`]: "Wähle den Satz oder oben „Nicht ausgewiesen“." };
 }
 
 /** Ankertag: ganze Zahl von 1 bis 31 (#3390) */

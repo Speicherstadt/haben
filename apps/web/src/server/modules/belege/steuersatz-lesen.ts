@@ -84,7 +84,7 @@ export function eigenerSatzHinweis(rates: readonly BasisPoints[], date: string, 
   const bestaetigen =
     eigene.length > 1
       ? "Haben bucht höchstens einen eigenen Satz je Beleg"
-      : `Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§ 24 UStG)${HAKEN}`;
+      : `Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§\u00a024 UStG)${HAKEN}`;
   return `${saetze.join(" und ")}: ${bestaetigen}. ${KEINE_VORSTEUER}: ${bruttoNull(saetze)}`;
 }
 

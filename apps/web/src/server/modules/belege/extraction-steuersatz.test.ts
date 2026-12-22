@@ -36,7 +36,7 @@ const felder = (extraction: Partial<Extraction>) => toFields(extractionSchema.pa
 const bruttoNull = (zeilen: string) => `Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen ${zeilen}`;
 /** Die Hinweise zu eigenen Sätzen, wie sie auch eine E-Rechnung bekommt (e-rechnung-felder.test.ts) */
 const eigenerSatz = (satz: string) =>
-  `${satz}: Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§ 24 UStG); dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${bruttoNull(`die Zeile zu ${satz}`)}`;
+  `${satz}: Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§\u00a024 UStG); dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${bruttoNull(`die Zeile zu ${satz}`)}`;
 const mehrereEigene = (saetze: string) =>
   `${saetze}: Haben bucht höchstens einen eigenen Satz je Beleg. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${bruttoNull(`die Zeilen zu ${saetze}`)}`;
 
@@ -136,7 +136,7 @@ describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
   ] as const)("%s mit Satz %s neben 0,00 € Steuer (%s): kein Hinweis zu § 24 UStG", (reverseCharge, satz, belegdatum) => {
     const gelesen = felder({ reverseCharge, lieferantUstId: "ATU66123456", belegdatum, betraege: [zeile(satz, "100.00", "0.00")], brutto: "100.00" });
     expect(gelesen.reverseCharge).toBe(reverseCharge);
-    expect(gelesen.warnings.filter((w) => w.includes("§ 24 UStG"))).toEqual([]);
+    expect(gelesen.warnings.filter((w) => /§\s24 UStG/.test(w))).toEqual([]);
   });
 });
 

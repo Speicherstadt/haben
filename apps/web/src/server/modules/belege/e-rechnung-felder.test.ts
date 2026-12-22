@@ -40,7 +40,7 @@ describe("E-Rechnung mit eigenem Satz (#696)", () => {
       { taxRate: 780, net: 25_000, tax: 1_950 },
     ]);
     expect(fields.warnings).toEqual([
-      "7,8 %: Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§ 24 UStG); dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen die Zeile zu 7,8 %",
+      "7,8 %: Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§\u00a024 UStG); dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen die Zeile zu 7,8 %",
     ]);
   });
 

@@ -120,7 +120,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   it("Kleinunternehmer: kein Rat zu einem Haken, den das Formular nicht zeigt; gebucht wird ohne ihn", async () => {
     await firma("SKR03", "ist", true);
     const { id, document } = await ausgelesen([["7.8", "100.00", "7.80"]], "107.80");
-    expect(document.extractionError).toMatch(/^7,8\u00a0%: Vorsteuer gibt es nur, wenn .* \(§ 24 UStG\)\. Ausländische Umsatzsteuer/);
+    expect(document.extractionError).toMatch(/^7,8\u00a0%: Vorsteuer gibt es nur, wenn .* \(§\u00a024 UStG\)\. Ausländische Umsatzsteuer/);
     expect(document.extractionError).not.toContain("Haken");
     await belege.bookDocument(actor, id);
     expect((await belege.getDocument(id))!.document.status).toBe("gebucht");
