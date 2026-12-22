@@ -163,7 +163,9 @@ export function camtAuszuege(auszuege: Auszug[], alle: CamtBericht[]): Auszug[] 
     const { openingBalance: _anfang, closingBalance: _ende, ...rest } = auszug;
     const transactions = auszug.transactions.flatMap((t, u): Umsatz[] => {
       const { gebucht, buchungstag, wertstellung } = umsaetze[u]!;
-      return gebucht ? [{ ...t, entryDate: buchungstag ? t.entryDate : undefined, valueDate: wertstellung ? t.valueDate : undefined }] : [];
+      // Fehlt nur die Wertstellung, nimmt lib-fints den Buchungstag; das bleibt
+      const tage = { entryDate: buchungstag ? t.entryDate : undefined, valueDate: buchungstag || wertstellung ? t.valueDate : undefined };
+      return gebucht ? [{ ...t, ...tage }] : [];
     });
     if (!closingBalance && transactions.length === 0) return [];
     return [{ ...rest, ...(closingBalance ? { closingBalance } : {}), transactions }];

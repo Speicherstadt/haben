@@ -153,15 +153,15 @@ describe("camtAuszuege", () => {
     ]);
   });
 
-  it("nimmt die Tage heraus, die lib-fints ergänzt hat", () => {
-    const [ohneBuchungstag, ohneBeide] = gelesen([auszug("A", "B")], {
-      umsaetze: [
-        { ...GEBUCHT, buchungstag: false },
-        { ...GEBUCHT, buchungstag: false, wertstellung: false },
-      ],
-    })[0]!.transactions;
-    expect(ohneBuchungstag).toEqual({ ...umsatz("A"), entryDate: undefined });
-    expect(ohneBeide).toEqual({ ...umsatz("B"), entryDate: undefined, valueDate: undefined });
+  it("nimmt den Tag von heute heraus, den lib-fints ergänzt hat", () => {
+    const tage = (buchungstag: boolean, wertstellung: boolean) => {
+      const [t] = gelesen([auszug("A")], { umsaetze: [{ ...GEBUCHT, buchungstag, wertstellung }] })[0]!.transactions;
+      return [t!.entryDate, t!.valueDate];
+    };
+    expect(tage(false, true)).toEqual([undefined, tag(6)]);
+    expect(tage(false, false)).toEqual([undefined, undefined]);
+    // Ohne Wertstellung nimmt lib-fints den Buchungstag, nicht heute
+    expect(tage(true, false)).toEqual([tag(5), tag(6)]);
   });
 
   it("wirft, wenn lib-fints andere Berichte oder Umsätze gelesen hat als Haben", () => {
