@@ -1,4 +1,5 @@
 import { formatDecimal, type BasisPoints, type Cents } from "@haben/core";
+import { mitGeltenderSteuer } from "./-beleg-entnahme-steuer.ts";
 import {
   type Basis,
   gefuellt,
@@ -14,6 +15,7 @@ import {
   type SteuerLautBeleg,
   wechsleBasis,
 } from "./-beleg-positionen.ts";
+import { festAusBetrag, nettoSteuer, positionVon } from "./-beleg-privatanteil.ts";
 
 /*
  * Steuer laut Beleg, die Haben selbst festhält (#1975): Beim Umschalten brutto ↔ netto bliebe die Steuer je Satz nicht immer
@@ -28,12 +30,36 @@ export function basisWechseln(
   steuerLautBeleg: SteuerLautBeleg,
   von: Basis,
   nach: Basis,
+  /** Bei einer Abrechnung über einen Zeitraum gehört die Steuer laut Beleg zur Differenz, nicht zu den Positionen (#3005) */
+  abrechnung = false,
 ): { positionen: PositionState[]; halten: SteuerLautBeleg } {
-  const umgeschaltet = wechsleBasis(positionen, nach);
+  const geltende = (liste: readonly PositionState[], steuer: SteuerLautBeleg, basis: Basis) =>
+    abrechnung ? liste : mitGeltenderSteuer(liste, saetzeDerPositionen(liste, steuer, basis) ?? [], basis);
   const vorher = saetzeDerPositionen(positionen, steuerLautBeleg, von);
+  const geltend = geltende(positionen, steuerLautBeleg, von);
+  const umgeschaltet = wechsleBasis(geltend, nach).map(({ betrag, privatBetrag, fest, festVon, imSatz }, i): PositionState => {
+    // Ein eingegebener Privatanteil steht umgerechnet im Feld, also mit den Beträgen, die eben noch galten
+    const eingegeben = privatBetrag === null ? {} : { privatBetrag, fest, festVon, imSatz };
+    return { ...positionen[i]!, betrag, ...eingegeben };
+  });
   const nachher = saetzeDerPositionen(umgeschaltet, steuerLautBeleg, nach);
-  const halten = (vorher ?? []).filter((s) => !steuerLautBeleg[s.taxRate]?.trim() && nachher?.find((n) => n.taxRate === s.taxRate)?.tax !== s.tax);
-  return { positionen: umgeschaltet, halten: Object.fromEntries(halten.map((s) => [s.taxRate, formatDecimal(s.tax)])) };
+  const halten = Object.fromEntries(
+    (vorher ?? [])
+      .filter((s) => !steuerLautBeleg[s.taxRate]?.trim() && nachher?.find((n) => n.taxRate === s.taxRate)?.tax !== s.tax)
+      .map((s) => [s.taxRate, formatDecimal(s.tax)]),
+  );
+  // Die Steuer einer Position kann jetzt um einen Cent anders runden; die Entnahme gilt trotzdem weiter
+  const danach = geltende(umgeschaltet, { ...steuerLautBeleg, ...halten }, nach);
+  const steuerVon = (anteil: PositionState) => {
+    const position = positionVon(danach, anteil);
+    return position && nettoSteuer(position, nach)?.tax;
+  };
+  // Ein abgelehnter Betrag bleibt stehen, wie er eingegeben ist, und kann in der anderen Ansicht passen
+  const abgelehnt = (p: PositionState) => {
+    const position = p.privatBetrag !== null ? positionVon(danach, p) : undefined;
+    return position && p.privatBetrag !== null ? { ...p, ...festAusBetrag(position, p.privatBetrag, nach) } : p;
+  };
+  return { positionen: umgeschaltet.map((p, i) => (geltend[i]!.fest ? { ...p, festVon: steuerVon(p) } : abgelehnt(p))), halten };
 }
 
 /** Die Steuer laut Beleg ohne die Sätze, deren festgehaltene Steuer wieder den Beträgen folgt */

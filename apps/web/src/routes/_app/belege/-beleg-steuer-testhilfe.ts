@@ -1,7 +1,8 @@
-import { formatDecimal } from "@haben/core";
+import { type Allocation, formatDecimal } from "@haben/core";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { abweichendeSteuer, positionenAusDetail } from "./-beleg-laden.ts";
 import type { Basis, PositionState, SteuerLautBeleg } from "./-beleg-positionen.ts";
+import { neuerAnteil } from "./-beleg-privatanteil.ts";
 import { documentFigures, documentInput } from "./-beleg-pruefung.ts";
 import { betrieblichJeSatz } from "./-beleg-summen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -27,7 +28,7 @@ export const detail = (abrechnung: object | null = null) =>
 export type Zeile = readonly [category: string, net: number, tax: number, taxRate?: number];
 
 /** Ein gespeicherter Beleg, geöffnet wie im Formular: Positionen und die Steuer, die als „laut Beleg“ kommt; `dazu` je Zeile */
-export function oeffne(zeilen: readonly Zeile[], basis: Basis, dazu: readonly { parentId?: number; kost1Id?: string }[] = []) {
+export function oeffne(zeilen: readonly Zeile[], basis: Basis, dazu: readonly { parentId?: number; kost1Id?: string; allocation?: Allocation }[] = []) {
   const positionen = zeilen.map(([category, net, tax, taxRate = 1900], i) => ({
     ...{ category, ownAccountId: null, description: "", taxRate, net, tax, originalNet: null, parentId: null, ...dazu[i] },
   }));
@@ -49,3 +50,15 @@ export function abgeschickt(positionen: PositionState[], steuerLautBeleg: Steuer
   const zahlen = documentFigures(f, z, detail(), false);
   return { eingabe: documentInput(f, z, zahlen), vorschau: betrieblichJeSatz(zahlen) };
 }
+
+/** Neu erfasste Positionen mit „davon privat“ als Prozentsatz; ohne Prozentsatz ganz betrieblich */
+export function erfasst(zeilen: readonly (readonly [...Zeile, prozent: string])[], basis: Basis): PositionState[] {
+  return zeilen.flatMap(([category, net, tax, taxRate, prozent]) => {
+    const position = oeffne([[category, net, tax, taxRate]], basis).positionen[0]!;
+    const neu = { ...position, imSatz: undefined };
+    return prozent ? [neu, neuerAnteil(neu.key, neu.key + 100_000, prozent, taxRate)] : [neu];
+  });
+}
+
+// 140,00 € Telefon netto zu 19 % (gerechnet 26,60 €), zur Hälfte privat
+export const HAELFTE = [["telefon", 14_000, 2_660, 1900, "50"]] as const;

@@ -147,8 +147,9 @@ export function PrivatVorschlag({ f, data, p }: { f: DocumentFormState; data: De
  * betrieblicher Rest, „wie oben“ beim Satz und das Kreuz zum Entfernen. Eine Entnahme ohne Verweis ist eine gewöhnliche
  * Position mit der Kategorie Privatentnahme.
  */
-export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
-  const { readOnly, error, updatePosition, positionen } = f;
+export function AnteilZeile({ f, p: zeile, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
+  const { readOnly, error, updatePosition, geltendePositionen: positionen } = f;
+  const p = positionen.find((x) => x.key === zeile.key) ?? zeile;
   // Erst nach dem Verlassen meldet das Prozentfeld einen Fehler selbst, nicht schon beim ersten Tastendruck (#2623)
   const [verlassen, setVerlassen] = useState(false);
   // Mit dem Fokus im Feld sagt der Screenreader beim Korrigieren nichts mitten ins Tippen, erst das nächste Verlassen

@@ -14,7 +14,7 @@ import {
   type DocumentRateAmount,
   type NettoSteuer,
 } from "@haben/core";
-import { mitGeltenderSteuer, steuerDerEntnahmen } from "./-beleg-entnahme-steuer.ts";
+import { mitGeltenderSteuer, mitSteuerLautBeleg, steuerDerEntnahmen } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { type Basis, speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
 import { entnahmenJeSatz, entnahmenVon } from "./-beleg-privatanteil.ts";
@@ -48,6 +48,8 @@ export function vorsteuerVorschau(
   const betriebe = betriebeDerVorschau(positionen, basis, data, foreign, belegt, parsed, euroRows, teile, saetze);
   const verteilt = verteilen ? steuerDerEntnahmen(positionen, basis, teile, parsed) : undefined;
   return {
+    /** Womit die Unterzeilen „davon privat“ rechnen: Positionen mit ihrer Steuer laut Beleg */
+    geltendePositionen: locked && !data.document.abrechnung ? mitSteuerLautBeleg(positionen, parsed, basis) : positionen,
     entnahmen: entnahmenJeSatz(positionen, basis, zaehlt, teile, verteilt),
     entnahmenInEuro: euro && zeilen.length ? verknuepfteEntnahmen(zeilen, locked ? data.positionen : positionenInEuro(zeilen, euro)) : null,
     unterGrenze,
