@@ -59,7 +59,7 @@ const xml = () =>
     test: true,
   });
 
-const client = () => new EricProcessClient({ ericHome: "/opt/eric", workerPath: "/x/worker.ts", timeoutMs: 2000 });
+const client = (timeoutMs = 2000) => new EricProcessClient({ ericHome: "/opt/eric", workerPath: "/x/worker.ts", timeoutMs });
 
 describe("EricProcessClient, Anfrage über den IPC-Kanal scheitert", () => {
   beforeEach(() => {
@@ -77,6 +77,12 @@ describe("EricProcessClient, Anfrage über den IPC-Kanal scheitert", () => {
     ablauf = { sendFehler: new Error("Channel closed"), exitCode: 127, ohneClose: true };
     const result = await client().validate(xml());
     expect(result.message).toBe("ERiC-Prozess abgestürzt (Exit-Code 127)");
+  });
+
+  it("meldet den Sendefehler statt einer Zeitüberschreitung, wenn die Frist abläuft, nachdem der Worker schon beendet ist", async () => {
+    ablauf = { sendFehler: new Error("Channel closed"), exitCode: null, ohneClose: true };
+    const result = await client(100).validate(xml());
+    expect(result.message).toBe("Anfrage an ERiC-Prozess fehlgeschlagen: Channel closed");
   });
 
   it("meldet den Fehler beim Senden, wenn der Worker noch lief und deshalb beendet wurde", async () => {

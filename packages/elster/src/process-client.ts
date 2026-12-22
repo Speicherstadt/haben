@@ -138,8 +138,15 @@ export class EricProcessClient implements ElsterClient {
       let response: WorkerResponse | undefined;
       let settled = false;
       let stderr = "";
-      /** Fehler aus child.send, gemeldet erst mit dem Ende des Workers; rueckfall: Meldung, falls close ausbleibt */
-      const senden: { fehler?: Error; rueckfall?: ReturnType<typeof setTimeout> } = {};
+      /**
+       * Fehler aus child.send, gemeldet erst mit dem Ende des Workers; exit: schon beobachtetes Ende; rueckfall: Meldung,
+       * falls close danach ausbleibt
+       */
+      const senden: {
+        fehler?: Error;
+        exit?: { code: number | null; signal: NodeJS.Signals | null };
+        rueckfall?: ReturnType<typeof setTimeout>;
+      } = {};
 
       const finish = (result: ElsterResult, raw?: EricRawResult) => {
         if (settled) return;
@@ -160,8 +167,11 @@ export class EricProcessClient implements ElsterClient {
 
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
-        // Hängt der Prozess erst nach der Antwort (z. B. beim Beenden von ERiC), gilt die Antwort
-        if (!finishWithResponse()) finish(failure(`ERiC-Prozess nach ${Math.round(timeoutMs / 1000)} s abgebrochen (Zeitüberschreitung).`));
+        // Hängt der Prozess erst nach der Antwort (z. B. beim Beenden von ERiC), gilt die Antwort; ist er schon beendet
+        // und wartet nur close auf stderr, gilt sein Ende
+        if (finishWithResponse()) return;
+        if (senden.exit) finish(endeMeldung(senden.exit.code, senden.exit.signal, senden.fehler, stderr));
+        else finish(failure(`ERiC-Prozess nach ${Math.round(timeoutMs / 1000)} s abgebrochen (Zeitüberschreitung).`));
       }, timeoutMs);
 
       child.stderr?.setEncoding("utf8");
@@ -180,6 +190,7 @@ export class EricProcessClient implements ElsterClient {
       };
       child.on("close", ende);
       child.on("exit", (code, signal) => {
+        senden.exit = { code, signal };
         senden.rueckfall = setTimeout(() => ende(code, signal), CLOSE_NACH_EXIT_MS);
       });
 
