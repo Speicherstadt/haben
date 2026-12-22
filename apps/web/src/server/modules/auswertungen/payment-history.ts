@@ -52,11 +52,18 @@ const STORNO_PAIRS = sql.raw(`(select coalesce(jsonb_object_agg(member.id, membe
     and jsonb_array_length(coalesce(storno.payment->'items', '[]')) = 0 and jsonb_array_length(coalesce(original.payment->'items', '[]')) = 0) as member(id, date))`);
 
 /**
+ * `create` einer Zahlungszeile (`p`) ist ein Zeitpunkt. Nur dann umwandeln: Ein unmögliches Datum bräche sonst jede Auswertung
+ * ab, und die Zeile lässt sich nicht mehr ändern. Das Muster schließt Wörter aus, die PostgreSQL liest (`epoch`, `-infinity`).
+ */
+const CREATE_READABLE = sql.raw(`(p.raw->>'create' ~ '^\\d{4}-\\d{2}-\\d{2}' and pg_input_is_valid(p.raw->>'create', 'timestamptz'))`);
+
+/**
  * Zahlungsstand mit den belegten Einzelzahlungen aus legacy_voucher_payments statt der gespeicherten Verdichtung.
  * Die Archivkopie bleibt unverändert; ohne Einzelzahlungen gilt sie wie gespeichert. `alias` ist der Tabellenname
  * oder Alias von lexoffice_vouchers in der Abfrage.
  * Nur Zuordnungen, die sevDesk bis zum Abruf der Kopie angelegt hatte (`create` im CheckAccountTransactionLog): Die Kopie
  * zeigt den Stand von damals; eine spätere Zuordnung kann ihn nicht erklären, auch bei zufällig gleichem Betrag (Review #361).
+ * Ist `create` nicht lesbar, bleibt offen, ob die Kopie die Zahlung schon kannte: `history` „unreadable“ sperrt den Beleg.
  * Stornierte Rechnungen und ihr Storno sind ausgeglichen, ohne dass Geld floss.
  * Papierkram-Jahres-ZIPs (#3019): Zahlungszeilen aus späteren Jahren hängen nur in legacy_voucher_payments; Status und
  * offener Betrag werden daraus neu berechnet (Vorzeichen der Summe wie in paymentsFromRows).
@@ -100,10 +107,11 @@ export function effectivePayment(alias: string): SQL<LegacyPayment | null> {
         )
       else
         jsonb_set(${v}.payment, '{items}', ${paymentItems})
-          || jsonb_build_object('history', case when ${v}.source = 'import' then 'import' else 'sevdesk' end)
+          || jsonb_build_object('history', case when ${v}.source = 'import' then 'import'
+            when bool_or(coalesce(p.raw->>'create', '') <> '' and not ${CREATE_READABLE}) then 'unreadable' else 'sevdesk' end)
     end
     from legacy_voucher_payments p where p.voucher_id = ${v}.id and ${v}.payment is not null
-      and case when p.raw->>'create' ~ '^\\d{4}-\\d{2}-\\d{2}T' then (p.raw->>'create')::timestamptz <= ${v}.created_at else true end
+      and case when ${CREATE_READABLE} then (p.raw->>'create')::timestamptz <= ${v}.created_at else true end
     having count(*) > 0), ${v}.payment)`;
   // Ausgabe-Gutschriften (Honorar, Provision) stehen zur Laufzeit mit positivem Brutto; der gespeicherte offene Betrag
   // trägt noch das Vorzeichen der negativen Einnahme
@@ -150,6 +158,8 @@ export function paymentHistoryIssue(voucher: PaymentSource): string | null {
   if (voucher.source !== "sevdesk") return null;
   const payment = voucher.payment;
   if (payment?.history === "storno") return null;
+  if (payment?.history === "unreadable")
+    return "sevDesk-Zahlungshistorie unvollständig: Zu mindestens einer Einzelzahlung fehlt ein lesbarer Zeitpunkt der Zuordnung; Monatswerte und Stand am Stichtag müssen geklärt werden";
   if (payment?.history === "sevdesk") return historyIssue(voucher.gross, payment);
   const paid = payment && (Math.abs(payment.openAmount) !== Math.abs(voucher.gross) || payment.items.length > 0);
   return paid || voucher.status === "paid" || voucher.status === "partlyPaid"

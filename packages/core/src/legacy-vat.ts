@@ -21,7 +21,7 @@ export interface LegacyVatVoucher {
   /** taxConditions.taxSubType: "distanceSales" oder "electronicServices" bei Umsätzen über das OSS-Verfahren */
   taxSubType?: string | null;
   /**
-   * Eigene Steuerart (sevDesk: taxType custom, Kennzahlen aus GET /TaxSet; Lexware Office: § 13b-Kategorie, legacy-13b.ts).
+   * Eigene Steuerart (sevDesk: taxType custom, Kennzahlen aus GET /TaxSet; Lexware Office: Kategorie, legacy-13b.ts).
    * Gilt statt taxType, wenn Haben die Kennzahlen kennt; undefined, wenn der Beleg keine eigene Steuerart hat; null, wenn sie
    * fehlt (Steuerarten nicht abgerufen, Kategorie unbekannt).
    */
@@ -72,7 +72,7 @@ export interface LegacyVatMonth {
   kz89: Cents;
   kz93: Cents;
   kz61: Cents;
-  /** Ausgaben mit eigener Steuerart oder § 13b-Kategorie, deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat: netto, nur zur Information */
+  /** Ausgaben mit eigener Steuerart, § 13b oder innergemeinschaftlichem Erwerb, deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat: netto, nur zur Information */
   otherPurchases: Cents;
 }
 

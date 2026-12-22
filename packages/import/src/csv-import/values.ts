@@ -78,7 +78,7 @@ export function parseImportUnit(raw: string, own: readonly string[] = []): Parse
   const unit = Object.hasOwn(UNIT_ALIASES, key) ? UNIT_ALIASES[key] : undefined;
   return unit
     ? ok(unit)
-    : fail(`Einheit: „${raw}“; möglich sind ${[...Object.keys(UNITS), ...own].join(", ")} oder eine neue unter Einstellungen › Rechnungen › Einheiten`);
+    : fail(`Einheit: „${raw}“; möglich sind ${[...Object.keys(UNITS), ...own].join(", ")} oder eine neue unter Einstellungen › Stammdaten › Einheiten`);
 }
 
 const COUNTRIES: Record<string, string> = {

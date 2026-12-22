@@ -869,6 +869,29 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(await aufstellung.arbeitszimmerAufstellungJahr(2025)).toBeNull();
   });
 
+  it("erhält den Plural freier Positionstexte im Belegverzeichnis des PDF (#3745)", async () => {
+    await beleg("2025-02-10", [betrieblich(700, -10_000, null, "Gutschriften für Frischwasser"), betrieblich(0, -5_000, null, "Gutschriften für Abwasser")]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser");
+  });
+
+  it("gibt die Gruppenbeschreibungen eines Belegs als `bezeichnungen` an die Quelle und nennt beide im Kurztext (#3745)", async () => {
+    // Zwei Positionen zu 7 % und 0 % in einem gewöhnlichen Beleg: `Beleg.beschreibung` trägt nur die erste,
+    // die Quelle bekommt alle Gruppenbeschreibungen und der Kurztext nennt beide.
+    const id = await beleg("2025-02-10", [betrieblich(700, 10_000, null, "Frischwasser"), betrieblich(0, 5_000, null, "Abwasser")]);
+
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { quelleFuerDokument } = await import("./arbeitszimmer-aufstellung-zeilen.ts");
+    const eintrag = (await belegeModul.belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belegeModul.belege>[1])).get(id)!;
+    expect(eintrag.gruppen.map((g) => g.beschreibung)).toEqual(["Frischwasser", "Abwasser"]);
+    expect(eintrag.beschreibung).toBe("Frischwasser");
+    expect(quelleFuerDokument(id, eintrag)).toMatchObject({ beschreibung: "Frischwasser", bezeichnungen: ["Frischwasser", "Abwasser"] });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.belege.map((b) => b.kurztext)).toEqual(["Hausverwaltung Muster · Frischwasser und Abwasser"]);
+  });
+
   it("zählt eine eigenständige Privatentnahme ohne Verweis nicht als Privatanteil des Arbeitszimmers", async () => {
     // Eine losgelöste Zeile `privatentnahme` gehört zu keiner Arbeitszimmer-Position; das Journal bucht sie auf 1800, der
     // Arbeitszimmer-Aufwand bleibt voll betrieblich. Als bekannte Grenze in docs/pauschalen.md beschrieben.

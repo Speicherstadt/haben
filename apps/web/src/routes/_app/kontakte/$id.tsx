@@ -11,6 +11,7 @@ import { LieferanschriftenCard } from "../../../components/LieferanschriftenCard
 import { MandateCard } from "../../../components/MandateCard.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { NumberingCard } from "../../../components/NumberingCard.tsx";
+import { TagList } from "../../../components/TagList.tsx";
 import { TrimmedList } from "../../../components/TrimmedList.tsx";
 import { UstIdBestaetigungCard } from "../../../components/UstIdBestaetigungCard.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
@@ -64,7 +65,7 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
 });
 
 function ContactPage() {
-  const { contact, history, service, bankverbindungen, kleinunternehmer } = Route.useLoaderData();
+  const { contact, tags, allTags, history, service, bankverbindungen, kleinunternehmer } = Route.useLoaderData();
   const { bestaetigen } = Route.useSearch();
   const router = useRouter();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -93,6 +94,7 @@ function ContactPage() {
             <Link to="/kontakte">Kontakte</Link>
           </div>
           <h1>{contact.name}</h1>
+          <TagList tags={tags} />
         </div>
         <div className="actions">
           {/* Zeiteinträge bei Kunden und bei jedem Kontakt mit Einträgen (#1557); offene führen gleich zum Stand „offen“ */}
@@ -129,6 +131,7 @@ function ContactPage() {
           saved={saved}
           bankverbindungen={bankverbindungen}
           kleinunternehmer={kleinunternehmer}
+          tags={{ options: allTags, initial: tags.map((tag) => tag.name) }}
           onUpdated={() => {
             setSaved(true);
             setPruefen(true);

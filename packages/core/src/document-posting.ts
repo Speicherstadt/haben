@@ -10,6 +10,7 @@ import {
   EXPENSE_CATEGORIES,
   inputTaxCode,
   ownerAccount,
+  PRIVATENTNAHME,
   REVERSE_CHARGE_IN,
   IG_ERWERB,
   side,
@@ -231,6 +232,31 @@ export function einfuhrumsatzsteuerIssues(
   if (totals.taxes.some((t) => t.rate !== 0 || t.tax !== 0)) issues.push("Die Einfuhrumsatzsteuer steht als ein Betrag zu 0 % im Beleg, ohne Steuer darauf");
   if (!vorsteuerAbzug) issues.push("Ohne Vorsteuerabzug gehört die Einfuhrumsatzsteuer zu den Kosten der Ware; buche sie mit deren Kategorie");
   if (hatPrivatteil(privateShare)) issues.push("Einen Privatanteil gibt es bei der Einfuhrumsatzsteuer nicht");
+  if (reverseCharge) issues.push("Einfuhrumsatzsteuer ist weder § 13b noch innergemeinschaftlicher Erwerb");
+  return issues;
+}
+
+/**
+ * Was einer Position „Einfuhrumsatzsteuer“ in einem Beleg mit anderen Positionen fehlt (#3648): wie beim Bescheid allein
+ * (einfuhrumsatzsteuerIssues) nur 0 % ohne Steuer, voller Vorsteuerabzug, kein Privatanteil auf sie und kein § 13b. Die
+ * anderen Positionen des Belegs, etwa die Gebühr des Frachtführers mit Umsatzsteuer, prüft das nicht. Leer = buchbar.
+ * `parentId` einer Entnahme ist der Platz (ab 1) ihrer Ausgangsposition.
+ */
+export function einfuhrumsatzsteuerPositionenIssues(
+  positionen: readonly { category: string | null; taxRate: number; tax: number; parentId?: number | null }[],
+  vorsteuerAbzug: boolean,
+  privateShare: Privatteil,
+  reverseCharge: SelfAssessedTax | null,
+): string[] {
+  const einfuhr = positionen.filter((p) => p.category === "einfuhrumsatzsteuer");
+  if (einfuhr.length === 0) return [];
+  const issues: string[] = [];
+  if (einfuhr.some((p) => p.taxRate !== 0 || p.tax !== 0)) issues.push("Die Einfuhrumsatzsteuer steht als Position zu 0 %, ohne Steuer darauf");
+  if (!vorsteuerAbzug) issues.push("Ohne Vorsteuerabzug gehört die Einfuhrumsatzsteuer zu den Kosten der Ware; buche sie mit deren Kategorie");
+  const abgespalten = positionen.some(
+    (p) => p.category === PRIVATENTNAHME && p.parentId != null && positionen[p.parentId - 1]?.category === "einfuhrumsatzsteuer",
+  );
+  if (hatPrivatteil(privateShare) || abgespalten) issues.push("Einen Privatanteil gibt es bei der Einfuhrumsatzsteuer nicht");
   if (reverseCharge) issues.push("Einfuhrumsatzsteuer ist weder § 13b noch innergemeinschaftlicher Erwerb");
   return issues;
 }

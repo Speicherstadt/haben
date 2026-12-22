@@ -14,11 +14,11 @@ Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-sei
 
 Für n8n gibt es einen [Community-Node](webhooks.md#n8n).
 
-Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Einzige Ausnahme sind Entwürfe einer freigegebenen Quelle: bereits bezahlte und, nur mit dem Haken dafür am Token, auch unbezahlte ([Festschreiben und versenden](#festschreiben-und-versenden)). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
+Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausgenommen sind Entwürfe einer freigegebenen Quelle: bereits bezahlte und, nur mit dem Haken dafür am Token, auch unbezahlte ([Festschreiben und versenden](#festschreiben-und-versenden)). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast oder ein Token mit `belege:buchen` ihn [bucht](api-buchen.md), mit denselben Prüfungen wie in Haben.
 
 | Bereich | Was die API kann |
 | --- | --- |
-| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert) |
+| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert), mit [Tags](#tags-am-kontakt) |
 | Lastschriftmandate | [je Kunde lesen, mit Status am Stichtag, anlegen und widerrufen](#lastschriftmandate); nicht ändern oder löschen |
 | Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); Entwürfe einer freigegebenen Quelle [festschreiben und versenden](#festschreiben-und-versenden), bereits bezahlte und mit dem Haken am Token auch unbezahlte |
 | Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur als E-Rechnung; übernommen und gebucht wird in Haben |
@@ -26,7 +26,7 @@ Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der
 | Angebote | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote), der Antwort des Kunden und der Rechnung daraus; [Entwürfe](#angebotsentwürfe) anlegen, ändern und löschen, solange sie Entwurf sind; aus einem festgeschriebenen Angebot einen [Rechnungsentwurf](#rechnung-aus-einem-angebot) anlegen |
 | Auftragsbestätigungen | [festschreiben, suchen, lesen und PDF herunterladen](#auftragsbestätigungen); [Rechnungsentwürfe](#rechnung-zur-auftragsbestätigung) dazu anlegen |
 | Lieferscheine | [Entwürfe zu einer Auftragsbestätigung oder ohne sie anlegen, ändern und löschen, alle lesen und PDF herunterladen](#lieferscheine); festgeschrieben wird in Haben |
-| Belege | hochladen (landen als „Zu prüfen“), auflisten und lesen, ob sie schon geprüft und gebucht sind; nicht ändern oder löschen |
+| Belege | hochladen (landen als „Zu prüfen“), auflisten und lesen, ob sie schon geprüft und gebucht sind; mit eigenen Rechten [ändern und buchen](api-buchen.md); nicht löschen oder stornieren |
 | Artikel | Katalogartikel auflisten, suchen, lesen, anlegen und ändern |
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
 | Bank | Umsätze in eine am Konto freigegebene Quelle liefern und die Quellen mit ihrem Stand lesen; keine Umsätze lesen, nichts zuordnen |
@@ -45,7 +45,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 
 | Recht | Erlaubt |
 | --- | --- |
-| `kontakte:lesen` | `GET /kontakte`, `GET /kontakte/{id}` |
+| `kontakte:lesen` | `GET /kontakte`, `GET /kontakte/{id}`, `GET /tags` |
 | `kontakte:schreiben` | dazu `POST /kontakte`, `PATCH /kontakte/{id}` |
 | `mandate:lesen` | `GET /kontakte/{id}/mandate`, `GET /mandate/{id}` |
 | `mandate:schreiben` | dazu `POST /kontakte/{id}/mandate`, `POST /mandate/{id}/widerruf` |
@@ -63,6 +63,8 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `lieferscheine:entwuerfe` | dazu `POST /lieferscheine`, `PATCH` und `DELETE /lieferscheine/{id}` |
 | `belege:lesen` | `GET /belege`, `GET /belege/{id}` |
 | `belege:anlegen` | dazu `POST /belege` |
+| `belege:bearbeiten` | Lesen wie `belege:lesen`, dazu `PATCH /belege/{id}` |
+| `belege:buchen` | Lesen wie `belege:lesen`, dazu `GET /belege/{id}/buchungsvorschau`, `POST /belege/{id}/buchen` |
 | `anlagen:lesen` | `GET /anlagen`, `GET /anlagen/{id}` |
 | `artikel:lesen` | `GET /artikel`, `GET /artikel/{id}` |
 | `artikel:schreiben` | dazu `POST /artikel`, `PATCH /artikel/{id}` |
@@ -77,6 +79,8 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
 
 `rechnungen:festschreiben` liegt unter **Weitere Rechte**. Dort wählst du unter **Quelle zum Festschreiben** die `externalSource`, etwa `ebay`. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib dem Festschreiben ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen. Der Haken **Auch unbezahlte Entwürfe festschreiben** darunter ist ohne Zutun aus ([Unbezahlte Entwürfe](#unbezahlte-entwürfe)).
+
+Ebenfalls unter **Weitere Rechte** liegen `belege:bearbeiten` und `belege:buchen`. Keines davon schließt das andere oder `belege:anlegen` ein. Beide schließen `belege:lesen` ein; die Zeile **Belege** zeigt dann mindestens **Lesen**, bis du den Haken wieder entfernst.
 
 ## Grundlagen
 
@@ -109,7 +113,7 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung und bei ungültigen 
 | 403 | `forbidden` | Dem Token fehlt das Recht; die Meldung nennt es |
 | 404 | `not_found` | Unbekannter Pfad oder Datensatz |
 | 405 | `method_not_allowed` | Methode gibt es hier nicht; `Allow` nennt die erlaubten |
-| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot oder einer Auftragsbestätigung); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg; bei Mandaten: die Referenz ist vergeben; bei einer externen Referenz: ihre Rechnung ist [storniert](#externe-referenz-eine-rechnung-je-bestellung), `existingId` nennt sie |
+| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot oder einer Auftragsbestätigung); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg; beim [Ändern und Buchen](api-buchen.md) eines Belegs: die `version` ist nicht mehr aktuell, der Beleg wird gerade ausgelesen, ist schon gebucht (beim Buchen: mit einem anderen Stand) oder eine mögliche Dublette ist nicht bestätigt; bei Mandaten: die Referenz ist vergeben; bei einer externen Referenz: ihre Rechnung ist [storniert](#externe-referenz-eine-rechnung-je-bestellung), `existingId` nennt sie |
 | 413, 415 | `payload_too_large`, `unsupported_media_type` | Body größer als 1 MB (Beleg, Anhang: Datei größer als 20 MB) oder nicht als JSON (Beleg, Anhang: nicht als `multipart/form-data`, oder die Datei ist beim Beleg kein PDF, Bild oder E-Rechnungs-XML, beim Anhang kein PDF) |
 | 422 | `unprocessable` | Fachlich abgelehnt, etwa ein unbekannter Kontakt |
 | 429 | `rate_limited` | Zu viele Anfragen |
@@ -192,6 +196,13 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 - **Kontakt finden:** `GET /kontakte?externalSource=abo&externalId=K-4711`; einen archivierten nur mit `archived=true`.
 - **Ändern:** Anders als bei Rechnungen lässt sich die Referenz ändern: `PATCH /kontakte/{id}` mit beiden Feldern setzt oder ersetzt sie, beide `null` entfernen sie, ohne die Felder bleibt sie. Trägt ein anderer Kontakt sie schon, kommt `409` mit dessen `existingId`.
 - Die Referenz gehört zum Kontakt, nicht zu einer Version; jede [Version](kontakte.md) hält fest, welche Referenz damals galt. Die Webhooks `kontakt.angelegt` und `kontakt.geaendert` nennen wie alle Ereignisse nur den Kontakt; die Referenz liest der Empfänger mit `GET /kontakte/{id}`. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) geht sie mit.
+
+## Tags am Kontakt
+
+`tags` nennt die [Tags](kontakte.md#tags) eines Kontakts als Namen, alphabetisch, etwa `["Messe 2026", "Stammkunde"]`.
+
+- **Setzen:** `POST /kontakte` und `PATCH /kontakte/{id}` mit `tags`. Die Liste ersetzt die bisherige, `[]` nimmt alle ab, ohne das Feld bleiben sie. Einen Namen, den es noch nicht gibt, legt Haben als Tag an. Einen vorhandenen findet es ohne Groß- und Kleinschreibung. Ein Name mit Komma oder über 40 Zeichen bekommt `422`.
+- **Lesen:** `GET /tags` liefert alle Tags mit `id`, `name` und `uses`, der Zahl ihrer Kontakte. Umbenannt, zusammengeführt und gelöscht wird in Haben.
 
 ## Beispiele
 
@@ -517,7 +528,9 @@ Für `POST /artikel` brauchst du eine einzeilige Bezeichnung (`description`), Ei
 
 Ein Zeiterfassungsprogramm wie Kimai oder Toggl schickt seine Zeiteinträge mit `POST /leistungen` an Haben; sie stehen dort unter [Zeiteinträge](leistungen.md). Der Eintrag gehört einem Kunden (`contactId`), hat einen Arbeitstag (`workedOn`), eine Dauer in ganzen Minuten (`minutes`, 1 bis 1440) und optional `description`, `hourlyRateCents`, `project` (freier Text), `billableMinutes` (abrechenbare Dauer, wenn sie von der erfassten abweicht) und `nonBillable` (`true`: erfasst, kommt aber nie in einen Rechnungsentwurf). Der Kontakt muss ein Kunde und darf nicht archiviert sein, sonst `422`. Ohne Stundensatz nimmt Haben den des Kunden; er bleibt als Kopie am Eintrag. Den Satz am Kunden setzt `PATCH /kontakte/{id}` mit `hourlyRateCents`.
 
-Mit `source` und `externalId` ist der Aufruf wiederholbar: Die Kennung der Zeile in der Quelle steht in `externalId`, der Name der Quelle in `source`. Gibt es die Kennung schon, antwortet Haben mit `200` und dem aktualisierten Eintrag, sonst mit `201`. Fehlen Stundensatz, `project`, `billableMinutes` oder `nonBillable` im Aufruf, behält ein vorhandener Eintrag seine Werte; `billableMinutes: null` nimmt eine abrechenbare Dauer zurück. Den Stundensatz des Kunden liefert `GET /kontakte/{id}` als `hourlyRateCents`.
+Statt `minutes` geht auch `startTime` und `endTime` (`HH:MM`, Uhrzeit am Arbeitstag, ohne Zeitzone); Haben rechnet die Dauer daraus, eine mitgeschickte `minutes` muss dazu passen. `endTime` liegt nach `startTime` am selben Tag, sonst `400`.
+
+Mit `source` und `externalId` ist der Aufruf wiederholbar: Die Kennung der Zeile in der Quelle steht in `externalId`, der Name der Quelle in `source`. Gibt es die Kennung schon, antwortet Haben mit `200` und dem aktualisierten Eintrag, sonst mit `201`. Fehlen Stundensatz, `project`, `billableMinutes` oder `nonBillable` im Aufruf, behält ein vorhandener Eintrag seine Werte; `billableMinutes: null` nimmt eine abrechenbare Dauer zurück. Fehlen `startTime` und `endTime`, bleiben die Uhrzeiten bei gleicher Dauer; bei anderer Dauer fallen sie weg, ebenso mit `null` für beide. Den Stundensatz des Kunden liefert `GET /kontakte/{id}` als `hourlyRateCents`.
 
 ```sh
 curl -X POST "$HABEN/leistungen" \
@@ -536,7 +549,8 @@ Haben ruft Kimai nicht selbst ab; die Brücke ist ein eigenes Skript, das regelm
 | `id` der Zeitbuchung | `externalId`, dazu `source`: `kimai` |
 | Kunde der Zeitbuchung | `contactId`: der Kontakt in Haben, den das Skript über `GET /kontakte?q=<Name oder Kundennummer>` findet |
 | Datum von `begin` | `workedOn` |
-| `duration` (Sekunden) | `minutes`: auf ganze Minuten gerundet, mindestens 1 |
+| Uhrzeit von `begin` und `end` | `startTime` und `endTime`, wenn beide am selben Tag liegen und `end` mindestens eine Minute später |
+| `duration` (Sekunden), auf ganze Minuten gerundet, mindestens 1 | ohne `startTime`: `minutes`. Mit `startTime` nur, wenn er von `end` − `begin` abweicht (Pause, Rundung), dann als `billableMinutes`; das ersetzt eine in Haben geänderte abrechenbare Dauer. Fällt die Abweichung später weg, schickt das Skript einmal `billableMinutes: null`, sonst bleibt die alte Dauer am Eintrag |
 | `description` | `description` |
 | Projekt (mit `full=1` der Name) | `project` |
 | `billable` ist `false` | `nonBillable`: `true` |
@@ -552,9 +566,9 @@ Ein Dokumentenarchiv, ein Scanner mit eigenem Skript oder ein Werkzeug, das Rech
 
 - **Formate und Größe** wie beim Upload: PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML (XRechnung, ZUGFeRD), höchstens 20 MB. Haben erkennt das Format am Inhalt, nicht am Dateinamen. Genau eine Datei je Anfrage, im Feld `datei` oder `file` (für Werkzeuge mit festem Feldnamen wie [Paperless-ngx](#paperless-ngx)); beide zugleich lehnt die API mit `400` ab.
 - **Auslesen:** Eine E-Rechnung liest Haben sofort, die Antwort enthält dann schon Lieferant, Nummer, Datum und Beträge. Andere PDFs und Fotos liest die [KI-Auslesung](belege.md#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist, der Reihe nach ([Warteschlange](belege.md#warteschlange-und-grenzen)); bis dahin steht `extractionStatus` auf `wartet` und dann auf `laeuft`.
-- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), eine [Vorlagegrundlage](belege.md#anhänge-die-kein-beleg-sind) (abgelegt oder in Vorlage) ist nicht buchbar. Kategorie, Zahlungsweg und Buchen bleiben in Haben.
+- **Nichts wird gebucht.** Der Beleg steht unter Belege als „Zu prüfen“ (`status: "neu"`), eine [Vorlagegrundlage](belege.md#anhänge-die-kein-beleg-sind) (abgelegt oder in Vorlage) ist nicht buchbar. Kategorie, Zahlungsweg und Buchen folgen in Haben oder mit eigenen Rechten [über die API](api-buchen.md).
 - **Anzeigename:** Kennt die Quelle einen besseren Namen als den der hochgeladenen Datei, gibt sie ihn im Feld `dateiname` mit.
-- **Vorbelegen** lässt sich nur eine Notiz (`note`). Lieferant, Nummer, Datum und Beträge nimmt die API bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe, und geprüft werden sie ohnehin in Haben.
+- **Vorbelegen** lässt sich beim Hochladen nur eine Notiz (`note`). Lieferant, Nummer, Datum und Beträge nimmt `POST /belege` bewusst nicht an: Sie kommen aus der E-Rechnung oder der Auslesung, die sie sonst überschriebe. Danach ändert sie [`PATCH /belege/{id}`](api-buchen.md).
 
 Hochladen, mit einer Referenz auf das Dokument im Archiv:
 
@@ -614,7 +628,7 @@ Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchung
 
 Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
 
-Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Die Datei gibt die API nicht heraus; ändern oder löschen lässt sich ein Beleg nur in Haben.
+Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Die Datei gibt die API nicht heraus; löschen lässt sich ein Beleg nur in Haben.
 
 Die Einzelansicht nennt dazu die Beträge je Steuersatz (`amounts`) und die Kontierung je Position (`lines`). Gehören die Positionen eines gebuchten Belegs zu Betrieben mit und ohne Vorsteuerabzug, ist `vorsteuerAnteil` am Beleg `null`, ebenso `amounts[].vorsteuerAnteil` eines Satzes, dessen Positionen in Betrieben mit und ohne Abzug liegen. Der abziehbare Anteil steht dann je Position in `lines[].vorsteuerAnteil` (`0` oder `10000`); `vorsteuerAbzug` heißt nur, dass wenigstens eine Position abzieht.
 
@@ -710,9 +724,9 @@ Die Antwort (`201`):
 ## Sicherheit
 
 - Der Zugang ist standardmäßig aus. Tokens laufen nach 30, 90 oder 365 Tagen ab und lassen sich einzeln widerrufen. Gespeichert ist nur ihr SHA-256-Hash.
-- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur beim [Festschreiben](#festschreiben-und-versenden) mit `rechnungen:festschreiben`; von Hand angelegte Entwürfe fasst es nicht an.
+- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur beim [Festschreiben](#festschreiben-und-versenden) mit `rechnungen:festschreiben`, das von Hand angelegte Entwürfe nicht anfasst, und beim [Buchen von Belegen](api-buchen.md) mit `belege:buchen`, nur mit der gelesenen `version`.
     - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand, nicht `GET /rechnungen`.
-    - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen.
+    - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen; `belege:bearbeiten` ändert ungebuchte Belege und bucht nichts.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
     - `uebersicht:lesen` liest nur, was die [Übersicht](api-uebersicht.md) nennt, keine PDFs und keine einzelnen Bankumsätze.
     - Die Mandate eines Kunden mit Kontoinhaber und IBAN liest nur `mandate:lesen` oder `mandate:schreiben`; das PDF einer Rechnung per Lastschrift (`rechnungen:lesen`) nennt die IBAN ihres Mandats. Kein Token ändert oder löscht ein Mandat.

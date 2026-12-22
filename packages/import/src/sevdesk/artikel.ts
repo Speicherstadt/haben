@@ -84,7 +84,7 @@ export function mapSevPart(raw: SevPart, unity: SevUnity | undefined, own: reado
     return {
       ok: false,
       reason: name
-        ? `Einheit „${name}“ gibt es in Haben nicht; unter Einstellungen › Rechnungen › Einheiten anlegen und erneut abrufen`
+        ? `Einheit „${name}“ gibt es in Haben nicht; unter Einstellungen › Stammdaten › Einheiten anlegen und erneut abrufen`
         : "Einheit in sevDesk nicht gefunden",
     };
   }

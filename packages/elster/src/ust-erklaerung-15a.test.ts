@@ -32,6 +32,13 @@ const xmlMit = (figures: UstErklaerungFigures, year = 2026) => buildUstErklaerun
 describe("Berichtigung des Vorsteuerabzugs nach § 15a UStG", () => {
   const umsatz = { base19: 1_000_000, tax19: 190_000, base7: 0, tax7: 0, vorsteuer: 40_000, vorauszahlungen: 120_000 };
 
+  // Jahresdokumentation E50, Blatt „Formale Fehler“, nachfolgendesBlank
+  it("lässt nach dem Kürzen der Begründung auf 999 Zeichen kein Leerzeichen am Ende stehen", () => {
+    // 999 Zeichen, so viele erlaubt die Eingabe; „…“ wird zu „...“, danach fällt der Schnitt auf das letzte Leerzeichen
+    const ber15a: Berichtigung15a = { ...keine, andereZurueck: 5_000, gruende: ["andere"], begruendung: `Seit Juli … ${"x".repeat(984)} ab` };
+    expect(tag(xmlMit({ ...umsatz, ber15a }), "E3008402")).toBe(`Seit Juli ... ${"x".repeat(984)}`);
+  });
+
   it("schreibt Art, Gründe, Beträge und Summen und überträgt die Summen in die Berechnung", () => {
     const ber15a: Berichtigung15a = {
       ...keine,

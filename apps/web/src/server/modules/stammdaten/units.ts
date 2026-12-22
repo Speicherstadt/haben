@@ -51,5 +51,5 @@ export async function setUnitArchived(actor: string, id: string, archived: boole
 export async function assertKnownUnit(label: string, q: Db | Tx = db): Promise<void> {
   if (Object.hasOwn(UNITS, label)) return;
   if ((await listUnits(q)).some((unit) => unit.label === label)) return;
-  throw new UnitError(`Einheit „${label}“ gibt es nicht; unter Einstellungen › Rechnungen › Einheiten anlegen.`);
+  throw new UnitError(`Einheit „${label}“ gibt es nicht; unter Einstellungen › Stammdaten › Einheiten anlegen.`);
 }

@@ -1,5 +1,6 @@
 import { formatWithOptions } from "node:util";
 import { LOG_FORMATS, LOG_LEVELS, type LogFormat, type LogLevel } from "../lib/log-werte.ts";
+import { ohneSqlParameter } from "./fehlertext.ts";
 import { logComponent } from "./log-kontext.ts";
 
 /*
@@ -73,21 +74,16 @@ export const captureLogText = (level: LogLevel = "debug") => capture(level, "tex
 const IBAN = /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![A-Za-z0-9])/g;
 const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi;
 const SQL_PARAMS = /^params: .*$/gm;
-const SQL_PARAMS_START = /^params: /m;
 
 export function scrub(text: string): string {
   return text.replace(SQL_PARAMS, "params: [entfernt]").replace(BEARER, "$1 [entfernt]").replace(IBAN, "[IBAN]");
 }
 
-/*
- * DrizzleQueryError setzt die Parameter mit Array#toString ans Ende der Meldung (drizzle-orm/errors.js): Ein Parameter
- * mit Zeilenumbruch (Anschrift, Rechnungstext) reicht über die Zeile „params: …“ hinaus. Darum fällt hier alles ab
- * „params: “ bis zum Ende der Meldung weg, im Stack ebenso, der mit der Meldung beginnt.
- */
+/** Ohne die Werte einer gescheiterten Abfrage (fehlertext.ts), im Stack ebenso, der mit der Meldung beginnt */
 function messageAndStack(error: Error): { message: string; stack?: string } {
-  const start = error.message.search(SQL_PARAMS_START);
-  if (start < 0) return { message: error.message, stack: error.stack };
-  const message = `${error.message.slice(0, start)}params: [entfernt]`;
+  const ohneWerte = ohneSqlParameter(error.message);
+  if (ohneWerte === error.message) return { message: error.message, stack: error.stack };
+  const message = `${ohneWerte}\nparams: [entfernt]`;
   if (!error.stack) return { message };
   if (error.stack.includes(error.message)) return { message, stack: error.stack.replace(error.message, () => message) };
   const frames = error.stack.search(/^\s+at /m);

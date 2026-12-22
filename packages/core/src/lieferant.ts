@@ -1,8 +1,8 @@
 /*
  * Derselbe Lieferant (#1514): derselbe Kontakt, dieselbe USt-IdNr. oder derselbe Name (ohne Groß- und Kleinschreibung, ohne
  * Leerzeichen am Rand). „Warum?“ der BWA fasst damit viele Belege und Rechnungen zu Gruppen (lieferantGruppen). Die
- * Vorschläge (#295) filtern dieselben Merkmale in SQL (lieferantGleich in apps/web/src/server/modules/belege/vorschlaege.ts)
- * und teilen von hier die Schreibweise der USt-IdNr.
+ * Vorschläge (#295) und möglichen Dubletten (#1314) der Belege vergleichen dieselben Merkmale in SQL (lieferantGleich in
+ * apps/web/src/server/modules/belege/vergleichswerte.ts), mit derselben Schreibweise der USt-IdNr.
  */
 
 /** Was einen Lieferanten (oder Kunden) erkennt; Name und USt-IdNr. können mehrere sein, etwa am Beleg und am Kontakt */

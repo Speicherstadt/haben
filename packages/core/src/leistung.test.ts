@@ -4,11 +4,13 @@ import {
   billableMinutes,
   billingPreview,
   formatDuration,
+  formatTimeRange,
   minutesToMillis,
-  type OffeneLeistung,
+  parseClockTime,
   parseDuration,
   serviceAmount,
   timesheetMismatches,
+  type OffeneLeistung,
 } from "./leistung.ts";
 
 describe("Dauer von Leistungseinträgen (#417)", () => {
@@ -158,5 +160,35 @@ describe("Stundennachweis gegen Rechnung (#417)", () => {
 
   it("Einträge ohne Satz zählen nicht", () => {
     expect(timesheetMismatches([{ minutes: 60, hourlyRateCents: null }], [])).toEqual([]);
+  });
+});
+
+describe("Uhrzeiten eines Eintrags (#2572)", () => {
+  it.each([
+    ["9:00", 540],
+    ["09:00", 540],
+    ["9.30", 570],
+    ["930", 570],
+    ["0930", 570],
+    ["9", 540],
+    [" 17:45 ", 1065],
+    ["0:00", 0],
+    ["23:59", 1439],
+  ])("liest %s", (text, minutes) => {
+    expect(parseClockTime(text)).toBe(minutes);
+  });
+
+  it.each(["", "24:00", "9:60", "9:5", "-1:00", "neun", "9,5", "12345"])("lehnt %s ab", (text) => {
+    expect(parseClockTime(text)).toBeNull();
+  });
+
+  it("zeigt Von und Bis mit Halbgeviertstrich", () => {
+    expect(formatTimeRange(540, 630)).toBe("9:00–10:30");
+    expect(formatTimeRange(0, 1439)).toBe("0:00–23:59");
+  });
+
+  it("ohne Uhrzeit nichts", () => {
+    expect(formatTimeRange(null, null)).toBe("");
+    expect(formatTimeRange(undefined, undefined)).toBe("");
   });
 });

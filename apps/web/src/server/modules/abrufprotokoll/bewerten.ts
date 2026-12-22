@@ -1,11 +1,13 @@
 import type { AbrufAnbieter, AbrufAusloeser, AbrufBezug, AbrufErgebnis } from "../../../lib/abrufprotokoll.ts";
+import { ohneSqlParameter } from "../../fehlertext.ts";
 
 /** Längster Fehlertext im Protokoll; Anbieter hängen gern ganze Antworten an */
 export const MELDUNG_MAX = 4000;
 
 /**
  * Zugangsdaten aus einem Fehlertext entfernen (#2874): Anbieter geben in Meldungen manchmal den Schlüssel wieder, mit
- * dem Haben sie aufgerufen hat. Ersetzt wird, was wie ein Geheimnis aussieht; der übrige Wortlaut bleibt stehen.
+ * dem Haben sie aufgerufen hat. Ersetzt wird, was wie ein Geheimnis aussieht; der übrige Wortlaut bleibt stehen. Die
+ * Werte einer gescheiterten Abfrage fallen vorher ganz weg (fehlertext.ts).
  */
 const ERSETZUNGEN: readonly (readonly [RegExp, string])[] = [
   // Authorization-Header mit Schema, auch „Authorization: token …“ und in JSON: "authorization":"Bearer …"
@@ -33,7 +35,7 @@ const ERSETZUNGEN: readonly (readonly [RegExp, string])[] = [
 
 export function bereinigeMeldung(text: string | null | undefined): string | null {
   if (!text) return null;
-  const sauber = ERSETZUNGEN.reduce((wert, [muster, ersatz]) => wert.replace(muster, ersatz), text);
+  const sauber = ERSETZUNGEN.reduce((wert, [muster, ersatz]) => wert.replace(muster, ersatz), ohneSqlParameter(text));
   return sauber.length > MELDUNG_MAX ? `${sauber.slice(0, MELDUNG_MAX - 1)}…` : sauber;
 }
 

@@ -232,6 +232,11 @@ export const company = pgTable(
      */
     datevPersonenkontenAb: integer("datev_personenkonten_ab"),
     /**
+     * Sammelkreditor für Belege ohne Lieferant aus den Kontakten (#1439): Mit Personenkonten bucht der DATEV-Export sie auf
+     * diesen Kreditor; null = der Export lehnt sie ab. Freigehalten in reserved_ledger_accounts, so bekommt ihn kein Kontakt.
+     */
+    datevSammelkreditor: integer("datev_sammelkreditor"),
+    /**
      * Früheres Stichjahr (#542). Haben liest es nicht mehr (#1116): Migration 0275 hat es nach journal_umstellung übernommen.
      * Die Spalte bleibt, damit eine Instanz, die die Prüfung beim Update nicht besteht, auf derselben Datenbank mit der
      * bisherigen Version weiterlaufen kann; sie entfällt mit modules/umstellung.
@@ -324,6 +329,8 @@ export const company = pgTable(
     ),
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
+    // Kreditoren 70000 bis 99999: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, jeweils S. 36 (PERSONENKONTO_BEREICH)
+    check("company_datev_sammelkreditor", sql`${t.datevSammelkreditor} between 70000 and 99999`),
     // Als Kleinunternehmer gilt keine Regelbesteuerung; ein alter Tag ritte sonst im Protokoll mit (#2772)
     check("company_regelbesteuerung_ab", sql`not ${t.kleinunternehmer} or ${t.regelbesteuerungAb} is null`),
     check(
@@ -1658,6 +1665,9 @@ export const serviceEntries = pgTable(
     nonBillable: boolean("non_billable").notNull().default(false),
     /** Abrechenbare Dauer in Minuten, wenn sie von der erfassten abweicht; null = die erfasste */
     billableMinutes: integer("billable_minutes"),
+    /** Von und Bis am Arbeitstag in Minuten seit Mitternacht (#2572): beide oder keine, dann ist minutes die Differenz */
+    startMinute: integer("start_minute"),
+    endMinute: integer("end_minute"),
     /** Projekt als freier Text, nur zum Gruppieren und Filtern; keine Projektverwaltung */
     project: text("project").notNull().default(""),
     externalSource: text("external_source"),
@@ -1674,6 +1684,11 @@ export const serviceEntries = pgTable(
   (t) => [
     check("service_entries_minutes", sql`${t.minutes} between 1 and 1440`),
     check("service_entries_billable_minutes", sql`${t.billableMinutes} is null or ${t.billableMinutes} between 1 and 1440`),
+    check("service_entries_times_pair", sql`(${t.startMinute} is null) = (${t.endMinute} is null)`),
+    check(
+      "service_entries_times_range",
+      sql`${t.startMinute} is null or (${t.startMinute} >= 0 and ${t.endMinute} <= 1439 and ${t.endMinute} - ${t.startMinute} = ${t.minutes})`,
+    ),
     check("service_entries_rate", sql`${t.hourlyRateCents} is null or ${t.hourlyRateCents} >= 0`),
     check("service_entries_extern", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     uniqueIndex("service_entries_extern_key").on(t.externalSource, t.externalId),
@@ -1732,6 +1747,45 @@ export const contactPersons = pgTable(
     index("contact_persons_contact").on(t.contactId),
     check("contact_persons_name", sql`length(btrim(${t.name})) > 0`),
   ],
+);
+
+/**
+ * Tags (#2377): flache Ordnungshilfe ohne Auswertung, je Objektart eine Zuordnungstabelle (`contact_tags`; Belege,
+ * Rechnungen und Angebote folgen). Nie als Spalte am Objekt: Festgeschriebene Belege und Rechnungen sind versiegelt, und
+ * jedes UPDATE an `contacts` legt eine Version an. Der Name ist getrimmt, ohne Komma (Trenner im CSV-Export) und ohne
+ * Rücksicht auf Groß- und Kleinschreibung eindeutig; angeglichen wird er in `@haben/core` (`tagName`).
+ */
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tags_name", sql`${t.name} = btrim(${t.name}) and char_length(${t.name}) between 1 and 40 and strpos(${t.name}, ',') = 0`),
+    uniqueIndex("tags_name_key").on(sql`lower(${t.name})`),
+  ],
+);
+
+/**
+ * Tags eines Kontakts. Eigene `id`, weil das Audit-Log die Zeile darüber findet (`haben_audit`). Außerhalb jedes Siegels:
+ * Zuordnen und Entfernen ändert den Kontakt nicht und legt keine Version an.
+ */
+export const contactTags = pgTable(
+  "contact_tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id, { onDelete: "cascade" }),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => tags.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("contact_tags_contact_tag_key").on(t.contactId, t.tagId), index("contact_tags_tag_idx").on(t.tagId)],
 );
 
 /**
@@ -3629,7 +3683,7 @@ export const bankAccounts = pgTable(
     defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
     /**
      * Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen (auto-zuordnung.ts); aus, solange niemand es
-     * am Konto einschaltet. Nur Bankkonten, nie ein Privatkonto oder Zahlungsdienstleister (Check unten)
+     * am Konto einschaltet. Bankkonten und Zahlungsdienstleister (#3714), nie ein Privatkonto (Check unten)
      */
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
@@ -3637,7 +3691,7 @@ export const bankAccounts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} in ('geschaeft', 'steuer', 'ruecklage')`),
+    check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} <> 'privat'`),
     check(
       "bank_accounts_auto_fee_booking",
       sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
@@ -3774,7 +3828,7 @@ export const abrufLaeufe = pgTable(
     /** Nur Wechselkurse: vom BMF neu übernommene und geänderte Kurse */
     neueKurse: integer("neue_kurse").notNull().default(0),
     geaenderteKurse: integer("geaenderte_kurse").notNull().default(0),
-    /** Fehlertext im Wortlaut, vor dem Schreiben von Zugangsdaten befreit und gekürzt */
+    /** Fehlertext im Wortlaut, vor dem Schreiben von Zugangsdaten und Werten einer Abfrage befreit und gekürzt */
     meldung: text("meldung"),
     /** Betroffene Konten bzw. Amazon-Reports, damit die Anzeige ohne Nachladen auskommt */
     bezug: jsonb("bezug").$type<AbrufBezug[]>().notNull().default([]),
@@ -4774,7 +4828,8 @@ export const datevPersonenkonten = pgTable(
 
 /**
  * Personenkonten, die kein Kontakt in Haben trägt und die Haben trotzdem nie vergibt (Refs #2315): Nummern gelöschter
- * Kontakte aus einem Umzug, unter denen die Steuerberatung noch Buchungen des alten Partners führt. Nur anhängen.
+ * Kontakte aus einem Umzug, unter denen die Steuerberatung noch Buchungen des alten Partners führt, und jeder Sammelkreditor
+ * des DATEV-Exports, auch ein früherer (source `sammelkreditor`, #1439). Nur anhängen.
  */
 export const reservedLedgerAccounts = pgTable(
   "reserved_ledger_accounts",
@@ -5223,8 +5278,11 @@ export type LegacyPayment = {
   openAmount: Cents;
   paidDate: string | null;
   items: { type: string; date: string; amount: Cents; account?: string | null }[];
-  /** Nur gelesen, nie gespeichert: items aus legacy_voucher_payments (sevdesk) bzw. Rechnung und ihr Storno ohne Zahlung */
-  history?: "sevdesk" | "import" | "storno";
+  /**
+   * Nur gelesen, nie gespeichert: items aus legacy_voucher_payments (sevdesk; unreadable, wenn eine davon keinen lesbaren
+   * Zeitpunkt der Zuordnung hat) bzw. Rechnung und ihr Storno ohne Zahlung
+   */
+  history?: "sevdesk" | "unreadable" | "import" | "storno";
   /** Nur gelesen: Datum der Stornorechnung bei history "storno" */
   cancelledOn?: string;
 };

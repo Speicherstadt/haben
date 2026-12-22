@@ -30,7 +30,7 @@ export interface KleinunternehmerAbschnitt {
   value: boolean;
 }
 
-function vortag(date: string): string {
+export function vortag(date: string): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }

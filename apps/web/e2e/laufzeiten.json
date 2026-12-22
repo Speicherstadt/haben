@@ -24,6 +24,7 @@
     "belege-steuern-erklaerungen": { "arbeit": 259.2, "spanne": 260.7 },
     "belege-steuern-fremdwaehrung": { "arbeit": 55.7, "spanne": 56.1 },
     "belege-steuern-handy": { "arbeit": 125.6, "spanne": 126.5 },
+    "belege-steuern-ki-iban": { "arbeit": 52.0, "spanne": 53.0 },
     "belege-steuern-positionen": { "arbeit": 177.9, "spanne": 179.1 },
     "belege-steuern-steuersatz": { "arbeit": 80.5, "spanne": 81.4 },
     "belege-steuern-vorsteuer": { "arbeit": 231.2, "spanne": 232.4 },

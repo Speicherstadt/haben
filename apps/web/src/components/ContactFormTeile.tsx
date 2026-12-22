@@ -1,9 +1,10 @@
 import { formatiereUstId, gruppierteIban } from "@haben/core";
-import { useId, useRef, useState } from "react";
+import { type ComponentProps, useId, useRef, useState } from "react";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
 import { IbanInput } from "./IbanInput.tsx";
 import { ContactKommunikation } from "./ContactKommunikation.tsx";
+import { ContactTagsField } from "./ContactTagsField.tsx";
 import type { KommunikationEintrag } from "@haben/core";
 
 // Abschnitte des Kontaktformulars (ContactForm): Allgemein, Anschrift, Steuer und Zahlung, Rechnungen
@@ -24,12 +25,15 @@ export function ContactBasics({
   nextNumber,
   kommunikation,
   onKommunikation,
+  tags,
 }: {
   initial: ContactInput;
   isNew: boolean;
   nextNumber: string | null;
   kommunikation: KommunikationEintrag[];
   onKommunikation: (liste: KommunikationEintrag[]) => void;
+  /** Feld „Tags“ (#2377); ohne, etwa im Dialog aus einem Beleg, fehlt es und die Tags bleiben, wie sie sind */
+  tags?: ComponentProps<typeof ContactTagsField> | undefined;
 }) {
   const [kunde, setKunde] = useState(initial.isCustomer ?? true);
   const sammelHinweisId = useId();
@@ -70,6 +74,7 @@ export function ContactBasics({
           </span>
         </div>
       </fieldset>
+      {tags && <ContactTagsField {...tags} />}
       <ContactKommunikation value={kommunikation} onChange={onKommunikation} />
       <div className="form-row cols-2">
         <Field label="Kundennummer" hint={isNew && nextNumber ? `Leer lassen: Haben vergibt die nächste Nummer, voraussichtlich ${nextNumber}.` : undefined}>

@@ -1,3 +1,4 @@
+import { fehlertext } from "../../fehlertext.ts";
 import { today } from "../../today.ts";
 import { berlinHour } from "../mail/index.ts";
 import { schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
@@ -57,7 +58,7 @@ export async function runDueAmazonAbruf(now = new Date(), optionen: Omit<AbrufOp
     lauf = await amazonLaufAusfuehren(AMAZON_SYNC_ACTOR, optionen, { meldungen: "wichtige" }, "zeitplan");
   } catch (error) {
     // Nur ein Fehler vor dem Lauf; den Stand schreibt sonst lauf.ts für jeden Lauf, auch den von Hand gestarteten
-    const meldung = `Amazon-Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    const meldung = `Amazon-Abruf fehlgeschlagen: ${fehlertext(error)}`;
     await updateAmazonZeitplan(AMAZON_SYNC_ACTOR, { lastCheckAt: now, lastError: kurz(meldung), unvollstaendig: false });
     await schreibeAbrufLauf(AMAZON_SYNC_ACTOR, {
       anbieter: "amazon",

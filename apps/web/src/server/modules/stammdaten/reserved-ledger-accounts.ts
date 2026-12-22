@@ -6,12 +6,16 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
 /*
  * Freigehaltene Personenkonten (Refs #2315): Debitoren und Kreditoren gelöschter Kontakte aus einem Umzug. Kein Kontakt in
  * Haben trägt sie, bei der Steuerberatung stehen darunter aber noch Buchungen des alten Partners. Haben vergibt sie deshalb
- * nie, weder automatisch noch von Hand noch aus einem Import; die Tabelle wächst nur.
+ * nie, weder automatisch noch von Hand noch aus einem Import; die Tabelle wächst nur. Ebenso jeder Sammelkreditor des
+ * DATEV-Exports (#1439), auch ein früherer: Unter ihm führt die Kanzlei Belege ohne Lieferanten.
  */
 
 type Numbers = { debitorNr?: number | null; kreditorNr?: number | null };
 
 export type ReservedLedgerAccount = { role: PersonenkontoRolle; number: number; source: string; partnerName: string | null };
+
+/** Herkunft eines freigehaltenen Sammelkreditors (#1439); alle anderen sind gelöschte Kontakte aus einem Umzug */
+export const SAMMELKREDITOR_SOURCE = "sammelkreditor";
 
 const SOURCE_LABEL: Record<string, string> = { sevdesk: "sevDesk" };
 
@@ -20,10 +24,13 @@ const source = (r: ReservedLedgerAccount) => SOURCE_LABEL[r.source] ?? r.source;
 
 /** Für eine Fehlermeldung, etwa „Kreditor 70003 ist freigehalten: In sevDesk gehörte sie dem gelöschten Kontakt „…“.“ */
 export const reservedProblem = (r: ReservedLedgerAccount) =>
-  `${PERSONENKONTO_LABEL[r.role]} ${r.number} ist freigehalten: In ${source(r)} gehörte sie ${partner(r)}.`;
+  `${PERSONENKONTO_LABEL[r.role]} ${r.number} ist freigehalten: ${
+    r.source === SAMMELKREDITOR_SOURCE ? "Sie ist oder war der Sammelkreditor des DATEV-Exports" : `In ${source(r)} gehörte sie ${partner(r)}`
+  }.`;
 
 /** Für „Die Nummer gehört in Haben zu …“ */
-export const reservedOwner = (r: ReservedLedgerAccount) => `${partner(r)} aus ${source(r)} (freigehalten)`;
+export const reservedOwner = (r: ReservedLedgerAccount) =>
+  r.source === SAMMELKREDITOR_SOURCE ? "dem Sammelkreditor des DATEV-Exports (freigehalten)" : `${partner(r)} aus ${source(r)} (freigehalten)`;
 
 /**
  * Sperre der Firmenzeile wie bei der Vergabe (personenkonten-vergabe.ts) und im Umzug: Wer eine Nummer prüft und setzt,
