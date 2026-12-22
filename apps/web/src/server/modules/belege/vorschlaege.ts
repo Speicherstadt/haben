@@ -1,5 +1,5 @@
 import { type ExpenseCategory, gelernteBezahlung, mostFrequent, PRIVATENTNAHME, ustIdVergleichbar, type Zahlweg } from "@haben/core";
-import { and, eq, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, type SQL, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import type { ExtractedFields } from "./extraction.ts";
@@ -17,20 +17,29 @@ export interface Lieferant {
   supplierContactId: string | null;
 }
 
+/** Dieselben Merkmale in SQL, als Parameter oder als Spalten eines zweiten Belegs: Name ohne Rand, USt-IdNr. wie ustIdVergleichbar */
+export interface LieferantSql {
+  name: SQL;
+  ustId: SQL;
+  contactId: SQL;
+}
+
 /**
  * Belege desselben Lieferanten: derselbe Kontakt, dieselbe USt-IdNr. oder derselbe Name, dieselben Merkmale wie
- * lieferantGruppen in packages/core/src/lieferant.ts, hier als Filter in SQL; null ohne jedes Merkmal
+ * lieferantGruppen in packages/core/src/lieferant.ts, hier als Filter in SQL; ein leeres Merkmal passt zu keinem Beleg
  */
-export function lieferantGleich({ supplierName, supplierUstId, supplierContactId }: Lieferant): SQL | null {
+export const lieferantGleichSql = ({ name, ustId, contactId }: LieferantSql): SQL =>
+  sql`(${schema.documents.supplierContactId} = ${contactId}
+    or (${ustId} <> '' and ${schema.documents.supplierUstId} = ${ustId})
+    or (${name} <> '' and lower(btrim(${schema.documents.supplierName})) = lower(${name})))`;
+
+/** lieferantGleichSql zu Werten; null ohne jedes Merkmal */
+function lieferantGleich({ supplierName, supplierUstId, supplierContactId }: Lieferant): SQL | null {
   const name = supplierName.trim();
   // Wie updateDocument sie speichert, damit auch die Eingabe vor dem Speichern passt
   const ustId = ustIdVergleichbar(supplierUstId);
-  const merkmale = [
-    supplierContactId ? eq(schema.documents.supplierContactId, supplierContactId) : null,
-    ustId ? eq(schema.documents.supplierUstId, ustId) : null,
-    name ? sql`lower(btrim(${schema.documents.supplierName})) = lower(${name})` : null,
-  ].filter((m): m is SQL => m !== null);
-  return merkmale.length === 0 ? null : (or(...merkmale) ?? null);
+  if (!supplierContactId && !ustId && !name) return null;
+  return lieferantGleichSql({ name: sql`${name}::text`, ustId: sql`${ustId}::text`, contactId: sql`${supplierContactId}::uuid` });
 }
 
 /** Gebuchte, nicht stornierte Belege desselben Lieferanten; null ohne jedes Merkmal */
