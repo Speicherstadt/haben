@@ -224,6 +224,22 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
+/**
+ * Tab im Feld, und ob schon im Moment, in dem das nächste Feld den Fokus bekommt, eine Fehlermeldung in der Karte steht. Sie
+ * kommt erst nach dem Fokuswechsel (DESIGN.md, Felder), damit der Screenreader sie nicht am verlassenen Feld vorliest.
+ */
+async function meldungBeimFokuswechsel(page: Page, feld: Locator) {
+  await page.evaluate(() => {
+    Object.assign(window, {
+      meldungBeimFokus: new Promise<boolean>((fertig) => {
+        document.addEventListener("focusin", () => fertig(document.querySelector(".positionen-karte .field-error") !== null), { once: true });
+      }),
+    });
+  });
+  await feld.press("Tab");
+  return page.evaluate(() => (window as unknown as { meldungBeimFokus: Promise<boolean> }).meldungBeimFokus);
+}
+
 test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vor, „Position hinzufügen“ übernimmt sie (#2274)", async ({ browser }) => {
   const vorgabe = async (anteil: string) => {
     await go("/einstellungen");
@@ -304,24 +320,34 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(privat).toHaveAttribute("inputmode", "decimal");
     await expect(privat).toHaveAccessibleDescription("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
     await privat.fill("81,6339");
-    await privat.press("Tab");
+    expect(await meldungBeimFokuswechsel(page, privat)).toBe(false);
     await expect(privat).toHaveAttribute("aria-invalid", "true");
     await expect(privat).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
     await expect(privat).toHaveValue("81,6339");
     await expect(feldHinweis).toHaveCount(0);
-    // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
-    await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    await expect(karte.getByRole("alert")).toHaveCount(0);
     // Auch mit der Meldung am Feld barrierefrei (#2623); die axe-Läufe weiter unten sehen nur den gültigen Stand
     const mitMeldung = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
     expect(mitMeldung.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-    // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
     await privat.fill("81,6339x");
     await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
     await expect(karte.getByRole("alert")).toHaveCount(0);
     await privat.press("Tab");
-    await expect(karte.getByRole("alert")).toHaveText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.");
+    await expect(privat).toHaveAccessibleDescription("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.");
+    await expect(karte.getByRole("alert")).toHaveCount(0);
     await privat.fill("20");
     await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    // Tippt jemand sofort nach dem Verlassen weiter, kommt die Meldung nicht nachträglich, sondern erst beim nächsten Verlassen
+    await privat.evaluate((feld: HTMLInputElement) => {
+      feld.blur();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(feld, "81,6339");
+      feld.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.evaluate(() => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(fertig)))));
+    await expect(privat).toHaveValue("81,6339");
+    await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    await expect(karte.locator(".field-error")).toHaveCount(0);
+    await privat.fill("20");
     // Nach einem gültigen Verlassen meldet das Feld eine neue Eingabe wieder erst beim nächsten Verlassen
     await privat.press("Tab");
     await privat.fill("81,6339");
@@ -385,7 +411,8 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
           await feld.fill("81,6339");
           await feld.press("Tab");
           await expect(feld).toHaveAttribute("aria-invalid", "true");
-          await expect(bereich.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+          await expect(feld).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+          await expect(bereich.getByRole("alert")).toHaveCount(0);
           const mitMeldungAxe = await new AxeBuilder({ page })
             .include(handy ? ".position-blatt" : ".positionen-karte")
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -462,12 +489,33 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespei
   await page.keyboard.press("Escape");
   // Was nicht geht, meldet die Zeile beim Verlassen
   await ganze.fill("14,77");
-  await expect(karte.getByRole("alert")).toHaveCount(0);
-  await ganze.press("Tab");
-  await expect(karte.getByRole("alert")).toHaveText("Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.");
+  await expect(ganze).not.toHaveAttribute("aria-invalid", "true");
+  await ganze.press("Shift+Tab");
+  await expect(betrieblich).toBeFocused();
+  await expect(betrieblich).not.toHaveAttribute("aria-invalid", "true");
+  await betrieblich.press("Tab");
+  expect(await meldungBeimFokuswechsel(page, ganze)).toBe(false);
+  const flaechenfehler = "Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.";
+  await expect(karte.getByText(flaechenfehler, { exact: true })).toBeVisible();
+  await expect(ganze).toHaveAccessibleDescription(flaechenfehler);
+  await expect(betrieblich).toHaveAccessibleDescription(flaechenfehler);
+  await expect(entnahmeFeld).toBeFocused();
+  await expect(entnahmeFeld).toHaveAccessibleDescription("");
   await expect(ganze).toHaveAttribute("aria-invalid", "true");
-  await ganze.fill("80,42");
   await expect(karte.getByRole("alert")).toHaveCount(0);
+  await ganze.fill("80,42");
+  await expect(ganze).not.toHaveAttribute("aria-invalid", "true");
+  // Tippt jemand sofort nach dem Verlassen weiter, kommt die Meldung nicht nachträglich, sondern erst beim nächsten Verlassen
+  await ganze.evaluate((feld: HTMLInputElement) => {
+    feld.blur();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(feld, "14,77");
+    feld.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.evaluate(() => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(fertig)))));
+  await expect(ganze).toHaveValue("14,77");
+  await expect(ganze).not.toHaveAttribute("aria-invalid", "true");
+  await expect(karte.locator(".field-error")).toHaveCount(0);
+  await ganze.fill("80,42");
   const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await gespeichert).ok()).toBe(true);

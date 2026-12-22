@@ -342,6 +342,21 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(after?.last_error).toBe(result.errors[0]!.replace(/^Kaputt: /, ""));
   });
 
+  it("pausiert jemand die Vorlage während des Laufs, bleibt sie pausiert", async () => {
+    const created = await recurring.createRecurring(actor, template({ nextDate: "2026-09-30" }));
+    // Pausieren in der Oberfläche, während der Lauf den Entwurf anlegt: zwischen dem Lesen der Vorlage und dem Zurückschreiben
+    await sql.unsafe(`create function pause_waehrend_lauf() returns trigger language plpgsql as $$
+      begin update recurring_invoices set active = false where id = new.recurring_id; return new; end $$`);
+    await sql.unsafe("create trigger pause_waehrend_lauf after insert on invoices for each row execute function pause_waehrend_lauf()");
+    try {
+      expect((await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).created).toBe(1);
+    } finally {
+      await sql.unsafe("drop trigger pause_waehrend_lauf on invoices; drop function pause_waehrend_lauf()");
+    }
+    const [row] = await sql`select active, next_date::text as "nextDate" from recurring_invoices where id = ${created.id}`;
+    expect({ ...row }).toEqual({ active: false, nextDate: "2026-10-30" });
+  });
+
   it("zwei gleichzeitige Läufe legen jeden Termin nur einmal an", async () => {
     await recurring.createRecurring(actor, template());
     const [a, b] = await Promise.all([

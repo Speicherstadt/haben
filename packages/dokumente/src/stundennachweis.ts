@@ -1,4 +1,4 @@
-import { formatDuration, minutesToMillis, type Cents, type Millis } from "@haben/core";
+import { formatDuration, formatTimeRange, minutesToMillis, type Cents, type Millis } from "@haben/core";
 import { fileSafe } from "./dateiname.ts";
 import { texts, type Language } from "./i18n.ts";
 import { asDraft, draftFilename, footerData, renderStundennachweisPdf, templateLabels, type DraftPdf } from "./pdf.ts";
@@ -6,7 +6,7 @@ import type { Buyer, Letterhead, Seller } from "./types.ts";
 
 /*
  * Stundennachweis zu einer Rechnung (#417): die Zeiteinträge, aus denen „Abrechnen“ die Positionen gemacht hat, je
- * Arbeitstag mit Projekt, Tätigkeit und abrechenbarer Dauer, als PDF. Haben hängt ihn beim Festschreiben als Anhang an
+ * Arbeitstag (bei Einträgen mit Von und Bis samt Uhrzeit, #2572) mit Projekt, Tätigkeit und abrechenbarer Dauer, als PDF. Haben hängt ihn beim Festschreiben als Anhang an
  * die Rechnung; die E-Rechnung bleibt unverändert (Anhänge als BG-24 in #1279). Zum Entwurf gibt es ihn vorher zum
  * Ansehen, ohne Nummer und mit Entwurfsvermerk (#2397). Ohne Beträge je Zeile: Die Positionen runden die Menge einmal je
  * Stundensatz (billingPreview in @haben/core), Beträge je Eintrag ergäben in der Summe nicht immer den Rechnungsbetrag.
@@ -16,6 +16,9 @@ import type { Buyer, Letterhead, Seller } from "./types.ts";
 export interface TimesheetEntry {
   /** ISO-Datum des Arbeitstags */
   workedOn: string;
+  /** Von und Bis in Minuten seit Mitternacht; fehlt oder null = ohne Uhrzeit */
+  startMinute?: number | null;
+  endMinute?: number | null;
   /** Abrechenbare Minuten */
   minutes: number;
   description: string;
@@ -115,7 +118,7 @@ export function timesheetPdfData(doc: TimesheetData) {
     { label: l.duration, fr: null, right: true },
   ];
   const rows = doc.entries.map((e) => [
-    t.date(e.workedOn),
+    [t.date(e.workedOn), formatTimeRange(e.startMinute, e.endMinute)].filter(Boolean).join(" "),
     ...(withProject ? [e.project.trim()] : []),
     e.description.trim(),
     ...(withRate ? [e.hourlyRateCents === null ? "–" : t.money(e.hourlyRateCents)] : []),
