@@ -2,7 +2,7 @@ import { CUSTOM_RATE_MAX } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
 import { positionenAusRechnungszeilen } from "./e-rechnung-zeilen.ts";
 import type { ExtractedFields } from "./extraction.ts";
-import { eigenerSatzHinweis, satzNichtUnterstuetzt } from "./steuersatz-lesen.ts";
+import { belegbetrag, eigenerSatzHinweis, satzZuHochHinweis } from "./steuersatz-lesen.ts";
 
 /*
  * Die Felder einer E-Rechnung (ZUGFeRD/XRechnung) als ExtractedFields, aus documents.ts hierher gezogen: derselbe Weg
@@ -12,14 +12,14 @@ import { eigenerSatzHinweis, satzNichtUnterstuetzt } from "./steuersatz-lesen.ts
 
 /**
  * Felder aus einer E-Rechnung. Ein eigener Satz bis 25 % (#696), etwa 7,8 % eines Land- oder Forstwirts, wird
- * übernommen; die Bestätigung nach § 24 UStG gibt erst der Nutzer, ein Hinweis bittet darum. Ein Satz über 25 % wird zum
+ * übernommen; die Bestätigung nach § 24 UStG gibt erst der Nutzer, ein Hinweis nennt sie. Ein Satz über 25 % wird zum
  * Hinweis statt zu einem Betrag.
  */
 export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
   const warnings: string[] = [];
   const amounts = invoice.taxes.flatMap((t) => {
     if (!Number.isInteger(t.rate) || t.rate < 0 || t.rate > CUSTOM_RATE_MAX) {
-      warnings.push(satzNichtUnterstuetzt(t.rate));
+      warnings.push(satzZuHochHinweis(t.rate, { net: t.base, tax: t.tax }, belegbetrag(invoice.currency)));
       return [];
     }
     return [{ taxRate: t.rate, net: t.base, tax: t.tax }];
@@ -27,6 +27,7 @@ export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
   const eigenerSatz = eigenerSatzHinweis(
     amounts.map((a) => a.taxRate),
     invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate,
+    invoice.currency,
   );
   if (eigenerSatz) warnings.push(eigenerSatz);
   if (invoice.currency !== "EUR") warnings.push(`Währung ${invoice.currency}: bitte den Umrechnungskurs eintragen`);

@@ -1,13 +1,4 @@
-import {
-  BELEGKATEGORIEN,
-  EXPENSE_CATEGORIES,
-  SELF_ASSESSED_TAX_KEYS,
-  betraegeAusPositionen,
-  formatDecimal,
-  formatEuro,
-  type BasisPoints,
-  type Cents,
-} from "@haben/core";
+import { BELEGKATEGORIEN, EXPENSE_CATEGORIES, SELF_ASSESSED_TAX_KEYS, betraegeAusPositionen, type BasisPoints, type Cents } from "@haben/core";
 import { z } from "zod";
 import { UserError } from "../../errors.ts";
 import type { DocumentKind } from "../../storage.ts";
@@ -19,7 +10,7 @@ import { abrechnungLesen, abrechnungsRichtung, abrechnungSchema, mitMinusGedruck
 import { betraegeLesen, mitVorzeichen, vorzeichenJeSatz } from "./extraction-betraege.ts";
 import { belegzeilen } from "./extraction-positionen.ts";
 import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
-import { eigenerSatzHinweis } from "./steuersatz-lesen.ts";
+import { belegbetrag, eigenerSatzHinweis } from "./steuersatz-lesen.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -34,7 +25,7 @@ import { eigenerSatzHinweis } from "./steuersatz-lesen.ts";
 const steuersatzSchema = z
   .string()
   .describe(
-    "Ausgewiesener Umsatzsteuersatz in Prozent als Dezimaltext ohne Prozentzeichen, z. B. 19, 7.8 oder 20; 0, wenn der Beleg keine Umsatzsteuer ausweist; leerer Text, wenn der Satz fehlt oder nicht lesbar ist",
+    "Ausgewiesener Umsatzsteuersatz in Prozent als Dezimaltext ohne Prozentzeichen, z. B. 19, 7.8 oder 20; immer 0, wenn der Beleg keine Umsatzsteuer ausweist; leerer Text nur, wenn er Umsatzsteuer ausweist, ihr Satz aber fehlt oder nicht lesbar ist",
   );
 
 /** Festes Schema für die KI-Auslesung; Beträge als Dezimaltext, gerundet wird erst in toFields. */
@@ -243,7 +234,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // „€“ oder „Euro“ statt des Codes ist trotzdem Euro
   const code = extraction.waehrung.trim().toUpperCase();
   const currency = code === "€" || code === "EURO" ? "EUR" : code.slice(0, 10);
-  const betrag = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
+  const betrag = belegbetrag(currency);
   const gelesen = betraegeLesen(extraction, betrag, warnings);
   const grossBetrag = extraction.brutto ? decimalToCentsGerundet(extraction.brutto) : null;
   const supplierUstId = extraction.lieferantUstId?.replace(/\s/g, "").toUpperCase().slice(0, 20) ?? "";
@@ -292,6 +283,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const eigenerSatz = eigenerSatzHinweis(
     amounts.map((a) => a.taxRate),
     taxRateDate(daten, today()),
+    currency,
   );
   // Bei § 13b und Erwerb gibt es keine Bestätigung nach § 24 UStG und am Beleg keine 0 %
   if (eigenerSatz && !netto) warnings.push(eigenerSatz);

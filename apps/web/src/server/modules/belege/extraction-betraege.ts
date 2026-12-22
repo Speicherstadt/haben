@@ -1,7 +1,7 @@
 import type { BasisPoints, Cents } from "@haben/core";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import type { ExtractedFields, Extraction } from "./extraction-schema.ts";
-import { SATZ_NICHT_LESBAR, satzAusText, satzProblem, satzText } from "./steuersatz-lesen.ts";
+import { satzAusText, satzFehltHinweis, satzText } from "./steuersatz-lesen.ts";
 
 /*
  * Die Betragszeilen der KI-Antwort je Steuersatz: Satz, Beträge, Rundung und Vorzeichen (aus extraction-schema.ts).
@@ -35,10 +35,7 @@ export function betraegeLesen(
     const taxRate = satzAusText(row.steuersatz);
     if (taxRate === null) {
       ohneSatz.push({ tax: tax?.cents ?? null });
-      const problem = satzProblem(row.steuersatz);
-      // Einen Satz über 25 % nimmt auch das Formular nicht an, deshalb dort keine Bitte, die Position zu ergänzen
-      const ergaenzen = problem === SATZ_NICHT_LESBAR && net && tax;
-      warnings.push(ergaenzen ? `${problem}: netto ${betrag(net.cents)}, Steuer ${betrag(tax.cents)}. Ergänze die Position von Hand` : problem);
+      warnings.push(satzFehltHinweis(row.steuersatz, net && tax ? { net: net.cents, tax: tax.cents } : null, betrag));
       return [];
     }
     const satz = satzText(taxRate);
