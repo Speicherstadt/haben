@@ -100,7 +100,7 @@ export function aenderePosition(p: PositionState, patch: Partial<Omit<PositionSt
   const next = { ...p, ...patch, ...(patch.category !== undefined && patch.category !== PRIVATENTNAHME ? { tax: null } : {}) };
   const betragGeaendert = patch.betrag !== undefined && patch.betrag !== p.betrag;
   // Brutto bleibt beim Wechsel des Satzes stehen, das Netto folgt; netto bleibt das Netto
-  const satzGeaendert = patch.taxRate !== undefined && patch.taxRate !== p.taxRate && basis === "brutto";
+  const satzGeaendert = patch.taxRate !== undefined && patch.taxRate !== p.taxRate;
   if (!betragGeaendert && !satzGeaendert) return next;
   const gelesen = lies(next.betrag);
   return { ...next, net: gelesen === null ? null : nettoAus(gelesen, next.taxRate, basis), tax: null };
