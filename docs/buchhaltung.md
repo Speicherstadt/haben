@@ -300,7 +300,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Beiträge zur Berufsgenossenschaft (Personalaufwand) | 4138 | 6120 |
 | Versorgungskassen (Altersversorgung der Arbeitnehmer, Personalaufwand) | 4160 | 6150 |
 | Anlagegut (wird abgeschrieben), kein Aufwand: Anlagekonto der [Anlage](anlagen.md#art-und-abschreibung) | 0490 (je nach Art) | 0690 (je nach Art) |
-| Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand: Vorsteuer Kz 62 | 1588 Entstandene Einfuhrumsatzsteuer | 1433 |
+| Einfuhrumsatzsteuer (Bescheid des Zolls, auch als Position eines Sammelbelegs), kein Aufwand: Vorsteuer Kz 62 | 1588 Entstandene Einfuhrumsatzsteuer | 1433 |
 
 Die Konten der Kategorien Miete, Miete und Leasing für Geräte, Betriebsbedarf, Entsorgung, Reparatur, sonstige Kfz-Kosten, Berufsgenossenschaft und Versorgungskassen sind dem DATEV-Kontenrahmen 2026 entnommen (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175).
 
@@ -482,7 +482,7 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 | `VSt13b` | 19 % / 7 % | 67 | Vorsteuer aus § 13b |
 | `IGE19` / `IGE7` | 19 % / 7 % | 89 / 93 | Innergemeinschaftlicher Erwerb |
 | `VStIGE` | 19 % / 7 % | 61 | Vorsteuer aus innergemeinschaftlichem Erwerb |
-| `EUSt` | – | 62 | Entstandene Einfuhrumsatzsteuer (Bescheid des Zolls) |
+| `EUSt` | – | 62 | Entstandene Einfuhrumsatzsteuer (Bescheid des Zolls, auch als Position eines Sammelbelegs) |
 
 Diese Zuordnung ergibt die Kennzahlen der Voranmeldung. Was die einzelnen Vorgänge beitragen und wie Kz 83 entsteht, steht unter [Wie die Kennzahlen entstehen](umsatzsteuer.md#wie-die-kennzahlen-entstehen) und [Rundung und Kz 83](umsatzsteuer.md#rundung-und-kz-83).
 
