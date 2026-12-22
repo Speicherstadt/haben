@@ -419,6 +419,21 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     ]);
   });
 
+  it("nimmt ohne DATEV-Personenkonten keinen neuen Sammelkreditor an und hält dann nichts frei", async () => {
+    await reset("SKR03", "soll");
+    await expect(datev.saveDatevNumbers(actor, einstellung(99990, { personenkontenAb: null }), ANFANG_2026)).rejects.toThrow(
+      "Den Sammelkreditor gibt es nur mit DATEV-Personenkonten; wähle dafür zuerst ein Jahr.",
+    );
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBeNull();
+    expect(await sql`select count(*)::int as n from reserved_ledger_accounts`).toEqual([{ n: 0 }]);
+    // Ein gespeicherter bleibt, wenn die Personenkonten ohne Angabe zum Sammelkreditor aus gehen; leeren geht auch dann
+    await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: null }, ANFANG_2026);
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBe(70000);
+    await datev.saveDatevNumbers(actor, einstellung(null, { personenkontenAb: null }), ANFANG_2026);
+    expect((await sql`select datev_sammelkreditor from company`)[0]!.datev_sammelkreditor).toBeNull();
+  });
+
   it("verschiebt die fortlaufende Vergabe an Kontakte nicht: Nach Sammelkreditor 90000 bekommt der nächste Lieferant 70000", async () => {
     await reset("SKR03", "soll");
     await datev.saveDatevNumbers(actor, einstellung(90000), ANFANG_2026);
