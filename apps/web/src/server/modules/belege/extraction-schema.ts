@@ -139,6 +139,8 @@ export interface ExtractedFields {
   abrechnung?: AbrechnungMerker | null;
   /** Gesamt laut Beleg in Belegwährung (#1975, documents.stated_gross); null, wenn der Beleg keins nennt oder es nicht lesbar ist, außer neben einer Zeile ohne Satz */
   statedGross?: Cents | null;
+  /** `statedGross` ist aus den Beträgen gerechnet, nicht abgelesen (#2805) */
+  gesamtGerechnet?: boolean;
   /** Laut KI gar kein Beleg (#2353): kein Vorschlag für Kategorie und Bezahlung, in der Liste „Kein Beleg?“ */
   keinBeleg?: boolean;
   warnings: string[];
@@ -339,6 +341,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     // Mit dem Vorzeichen aus `kopfRichtung` (#2485; bei Nullsumme der Rechenweg, #3062); `mitVorzeichen`, damit ein
     // Gesamtbetrag von 0 nicht als −0 herauskommt.
     statedGross: gross === null ? gerechnet : mitVorzeichen(gross, kopfRichtung),
+    ...(gerechnet === null ? {} : { gesamtGerechnet: true }),
     keinBeleg,
     // Kein Beleg (#2353): nur der Grund. Hinweise zu Beträgen, Währung und Zeilen beträfen Werte, die bei einer Beilage
     // nicht gespeichert werden (ohneBelegdaten); die Felder bleiben trotzdem, wie die KI sie las, denn die Erkennung eigener
