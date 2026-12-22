@@ -143,8 +143,7 @@ export function flaecheIssues(positionen: readonly Zeile[]): string[] {
     // Brutto eingegeben ist die Steuer der Position Brutto minus Netto, bis zu einem Cent neben der aus dem Netto: ein Cent mehr Spiel
     const steuer = p.originalNet == null && p.tax != null ? p.tax : null;
     const ganz = netto(ausgang) + netto(p);
-    // Laut Beleg, laut Zeile (Dauerbeleg, dort steht die Steuer je Zeile) oder gerechnet
-    const steuern = [ganzeSteuer.get(p.parentId! - 1) ?? 0, (ausgang.tax ?? 0) + (steuer ?? 0), taxOf(ganz, p.taxRate)];
+    const steuern = [ganzeSteuer.get(p.parentId! - 1) ?? 0, taxOf(ganz, p.taxRate)];
     if (daneben(netto(p), ganz, 2) || (steuer !== null && steuern.every((gesamt) => daneben(steuer, gesamt, 2))))
       issues.push(`${name}: Der Privatanteil passt nicht zur Fläche, laut Fläche sind ${prozentText(privat)} % privat`);
   });

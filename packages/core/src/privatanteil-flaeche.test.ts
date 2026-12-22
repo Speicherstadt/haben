@@ -197,14 +197,15 @@ describe("flaecheIssues (#2721)", () => {
     expect(flaecheIssues(zeilen)).toEqual([]);
   });
 
-  it("nimmt im Dauerbeleg die eigene Steuer jeder Zeile", () => {
-    // Miete 1.000,00 € mit 150,00 € laut Vertrag, halb privat, neben Telefon 1.000,00 € mit 190,00 €
-    const zeilen = [
-      { category: "miete", taxRate: 1900, net: 50_000, tax: 7_500 },
-      { category: "privatentnahme", taxRate: 1900, net: 50_000, tax: 7_500, parentId: 1, allocation: flaeche(20, 40) },
-      { category: "telefon", taxRate: 1900, net: 100_000, tax: 19_000 },
+  it("lässt auch bei 99 % privat nur zwei Cent durch", () => {
+    // Die Miete trägt 190,00 €, privat sind 188,10 €
+    const mitSteuer = (tax: number) => [
+      { category: "miete", taxRate: 1900, net: 1_000, tax: 190 },
+      { category: "privatentnahme", taxRate: 1900, net: 99_000, tax, parentId: 1, allocation: flaeche(0.4, 40) },
+      { category: "telefon", taxRate: 1900, net: 1_000_000, tax: 189_800 },
     ];
-    expect(flaecheIssues(zeilen)).toEqual([]);
+    expect(flaecheIssues(mitSteuer(18_810))).toEqual([]);
+    expect(flaecheIssues(mitSteuer(19_010))).toHaveLength(1);
   });
 
   it("prüft in Euro auch die Steuer der Entnahme", () => {
