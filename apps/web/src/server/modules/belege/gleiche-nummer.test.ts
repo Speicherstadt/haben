@@ -310,7 +310,10 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
   async function eRechnung(lieferant: string, ustId: string, nummer = "RE-2026/0815") {
     const vorlage = readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
     const xml = vorlage.replace("DE987654328", ustId).replace("Netzwerk Hosting GmbH", lieferant).replaceAll("RE-2026/0815", nummer);
-    const { id } = await documents.uploadDocument(actor, { bytes: new TextEncoder().encode(xml), filename: `rechnung-${++fileSeq}.xml` });
+    fileSeq++;
+    // Laufende Nummer im Kommentar: Dieselbe Datei legt Haben kein zweites Mal an
+    const bytes = new TextEncoder().encode(`${xml}<!-- ${fileSeq} -->`);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `rechnung-${fileSeq}.xml` });
     return pruefling(id);
   }
 
@@ -319,6 +322,32 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     const perMail = await beleg({ lieferant: "Netzwerk Hosting", ustId: "DE987654328", nummer: "RE-2026/0815" });
     const zeilen = await inDerListe();
     expect({ ausPortal: zeilen.get(ausPortal.id)?.id, perMail: zeilen.get(perMail.id)?.id }).toEqual({ ausPortal: perMail.id, perMail: ausPortal.id });
+    // Dieselbe Regel auf der Belegseite und vor dem Buchen über die REST-API, in beide Richtungen
+    expect(await ids(ausPortal)).toEqual([perMail.id]);
+    expect(await ids(perMail)).toEqual([ausPortal.id]);
+  }, 30_000);
+
+  it("Belegliste: ein Beleg ohne Belegdatum gilt nicht als jüngster (#1599)", async () => {
+    const mitDatum = await beleg({ nummer: "N-1" });
+    const ohneDatum = await beleg({ nummer: "N-1" });
+    await sql`update documents set document_date = null where id = ${ohneDatum.id}`;
+    const dritter = await beleg({ nummer: "N-1" });
+    expect((await inDerListe()).get(dritter.id)).toMatchObject({ id: mitDatum.id, documentDate: "2026-09-15", anzahl: 2 });
+    expect(await ids(dritter)).toEqual([mitDatum.id, ohneDatum.id]);
+  }, 30_000);
+
+  it("Belegliste: Nummer, USt-IdNr. und Name über 200 Zeichen sind kein Merkmal, gleiche Anfänge also keine Dublette (#1599)", async () => {
+    const lang = "9".repeat(199);
+    // Bis zur Grenze zählt jedes Zeichen
+    const gleich200 = [await eRechnung("Grenze GmbH", "DE1", `${lang}1`), await eRechnung("Grenze GmbH", "DE1", `${lang}1`)];
+    await eRechnung("Grenze GmbH", "DE1", `${lang}2`);
+    // Darüber nicht mehr: weder verschiedene Werte mit gleichem Anfang noch gleiche
+    for (const ende of ["11", "11", "12"]) await eRechnung("Grenze GmbH", "DE1", `${lang}${ende}`);
+    for (const [i, ende] of ["11", "11", "12"].entries()) await eRechnung(`Lang ${i}`, `DE${lang}${ende}`, "RE-1");
+    for (const ende of ["11", "11", "12"]) await eRechnung(`${lang}${ende}`, "", "RE-2");
+    const zeilen = await inDerListe();
+    const treffer = [...zeilen].filter(([, dublette]) => dublette).map(([id]) => id);
+    expect(treffer.sort()).toEqual(gleich200.map((b) => b.id).sort());
   }, 30_000);
 
   it.each(["USt-IdNr.", "Rechnungsnummer"])(
