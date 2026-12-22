@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { TokenScope } from "../mcp/index.ts";
 import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticlesHandler, updateArticleHandler } from "./articles.ts";
 import { BANK_IMPORT_DESCRIPTION, createBankImportHandler, listBankSourcesHandler } from "./bankimporte.ts";
-import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
+import { createContactHandler, getContactHandler, listContactsHandler, listTagsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
 import { UPLOAD_LIMIT, type Handler } from "./http.ts";
 import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from "./documents.ts";
@@ -50,6 +50,7 @@ export interface ApiRoute {
   description?: string;
   tag:
     | "Kontakte"
+    | "Tags"
     | "Lastschriftmandate"
     | "Rechnungen"
     | "Angebote"
@@ -124,6 +125,16 @@ export const API_ROUTES: ApiRoute[] = [
     responses: { 200: { schema: "Contact", description: "Der geänderte Kontakt" } },
     errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn" },
     handler: updateContactHandler,
+  },
+  {
+    method: "GET",
+    path: "/tags",
+    scope: "kontakte:lesen",
+    tag: "Tags",
+    summary: "Tags auflisten",
+    description: "Alle Tags, alphabetisch, mit der Zahl ihrer Kontakte. Neue Tags entstehen mit tags beim Anlegen oder Ändern eines Kontakts.",
+    responses: { 200: { schema: "TagList", description: "Alle Tags" } },
+    handler: listTagsHandler,
   },
   ...MANDATE_ROUTES,
   {

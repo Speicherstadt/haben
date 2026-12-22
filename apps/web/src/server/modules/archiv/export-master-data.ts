@@ -3,6 +3,7 @@ import { db, schema } from "../../db/index.ts";
 import { csv, iso } from "./csv.ts";
 import { kontaktFiles } from "./export-kontakte.ts";
 import type { ArchiveFile } from "./export-zip.ts";
+import { tagsOfContacts } from "../tags/index.ts";
 
 // Stammdaten des Jahresarchivs: Kontakte, Bankkonten und Firma
 
@@ -15,6 +16,8 @@ export async function* masterDataFiles(
   accounts: (typeof schema.bankAccounts.$inferSelect)[],
 ): AsyncGenerator<ArchiveFile> {
   const contacts = await db.select().from(schema.contacts).orderBy(asc(schema.contacts.name), asc(schema.contacts.id));
+  // Tags (#2377) mit Komma getrennt, von A bis Z; ein Name enthält kein Komma (Prüfung tags_name)
+  const tags = await tagsOfContacts(contacts.map((c) => c.id));
   yield {
     path: "stammdaten/kontakte.csv",
     content: csv(
@@ -32,6 +35,7 @@ export async function* masterDataFiles(
         "IBAN",
         "Leitweg-ID",
         "Rechnungsformat",
+        "Tags",
         "Version",
         "Archiviert",
         "Angelegt",
@@ -52,6 +56,7 @@ export async function* masterDataFiles(
         c.iban,
         c.leitwegId,
         c.defaultFormat,
+        (tags.get(c.id) ?? []).map((tag) => tag.name).join(", "),
         c.version,
         iso(c.archivedAt),
         iso(c.createdAt),
