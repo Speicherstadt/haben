@@ -551,10 +551,12 @@ test("Regelbesteuerung ab: in den Firmendaten beim Ausschalten vorgeschlagen, in
     await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
   };
 
-  // Nie Kleinunternehmer gewesen: kein Feld. Noch ist nichts gebucht, Einschalten geht
+  // Nie Kleinunternehmer gewesen: Das Feld steht leer zum Nachtragen da (#3540). Noch ist nichts gebucht, Einschalten geht
   await gehe(page, "/einstellungen?bereich=firma");
   await expect(kleinunternehmer).not.toBeChecked();
-  await expect(ab).toHaveCount(0);
+  await expect(ab).toHaveValue("");
+  await expect(ab).not.toHaveAttribute("required", "");
+  await expect(ab).toHaveAccessibleDescription(/Nur ausfüllen, wenn du vorher Kleinunternehmer warst/);
   await kleinunternehmer.check();
   await speichern();
 
