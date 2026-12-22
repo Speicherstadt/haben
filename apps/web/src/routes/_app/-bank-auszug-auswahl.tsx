@@ -15,7 +15,7 @@ export function UmsatzAuswahl({
   onWahl: (id: string, an: boolean) => void;
 }) {
   if (!kandidaten) return <p className="small muted">Die Umsätze erscheinen, sobald der Zeitraum steht.</p>;
-  if (kandidaten.length === 0) return <p className="small muted">Keine Umsätze in diesem Zeitraum.</p>;
+  if (kandidaten.length === 0) return <p className="small muted">Keine Umsätze in diesem Zeitraum, die auf keinem anderen Auszug liegen.</p>;
   return (
     <fieldset className="korrektur-auswahl">
       <legend>Umsätze auf diesem Auszug</legend>

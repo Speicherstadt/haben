@@ -7,6 +7,7 @@ import { Select } from "../../components/Select.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
 import { getKontoauszuege } from "../../server/functions/bank-auszuege.ts";
+import styles from "../../styles/auswertungen.css?url";
 import { AuszugDialog } from "./-bank-auszug-dialog.tsx";
 import { AuszugListe, type AuszugZeile } from "./-bank-auszug-liste.tsx";
 
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/_app/bank_/auszuege")({
   validateSearch: z.object({ konto: z.optional(z.uuid()) }),
   loaderDeps: ({ search }) => ({ konto: search.konto }),
   loader: ({ deps }) => getKontoauszuege({ data: { konto: deps.konto } }),
-  head: () => ({ meta: [{ title: tabTitel("Kontoauszüge") }] }),
+  head: () => ({ meta: [{ title: tabTitel("Kontoauszüge") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: KontoauszuegePage,
 });
 
