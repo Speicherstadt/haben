@@ -62,7 +62,7 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
   beforeEach(async () => {
     rendering.hook = null;
     await leeren(sql)`truncate quote_lines, quotes, quote_number_counters, journal_lines, journal_entries, invoice_lines, invoices,
-      invoice_number_counters, contact_versions, contacts, company, beleg_layouts, letterhead_profiles cascade`;
+      invoice_number_counters, contact_versions, contacts, company, beleg_layouts, custom_fonts, letterhead_profiles cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
@@ -267,15 +267,21 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
   }, 60_000);
 
   // Holte es sich eine zweite aus dem Pool (10), warteten zehn gleichzeitige Aufrufe für immer aufeinander (#3589)
-  it.each(["eingebaut", "eigen"] as const)(
+  it.each(["eingebaut", "eigen", "eigen mit neuer Schrift"] as const)(
     "kommt mit der Verbindung seiner Transaktion aus, Layout %s",
     async (kind) => {
-      if (kind === "eigen") {
+      if (kind !== "eingebaut") {
         const { startvorlage } = await import("@haben/dokumente");
         const layouts = await import("../stammdaten/layouts.ts");
         const created = await layouts.createLayout(actor, { name: "Eigenes", art: "beleg", source: startvorlage("beleg") });
         if (!("id" in created)) throw new Error("Rückfrage statt Anlegen");
         await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id: created.id });
+      }
+      if (kind === "eigen mit neuer Schrift") {
+        // Der Prozess hat die Datei noch nicht gelesen, wie nach einem Neustart
+        const { testschrift } = await import("@haben/dokumente/testschrift");
+        const { saveFont } = await import("../stammdaten/schriften.ts");
+        await saveFont(actor, { filename: "Testschrift-Regular.ttf", data: testschrift(), licenseConfirmed: true });
       }
       const { db } = await import("../../db/index.ts");
       const entwurf = await invoices.createDraft(actor, draft());

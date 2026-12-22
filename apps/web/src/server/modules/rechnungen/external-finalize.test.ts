@@ -396,7 +396,26 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
       expect(results.map(versand).sort()).toEqual(["fehlgeschlagen", "gesendet"]);
       expect(sent).toHaveLength(1);
       expect(versand(await run(id, true))).toBe("schon_gesendet");
-    });
+    }, 30_000);
+
+    it("wird die Rechnung in Haben storniert, während ein zweiter Aufruf wartet, geht keine Mail mehr", async () => {
+      await mailSettings();
+      const id = await rechnung("festgeschrieben", "4711");
+      let mails = 0;
+      vorJederMail = async () => {
+        mails++;
+        if (mails > 1) return;
+        await wartetAufSperre();
+        await rechnungen.cancelInvoice(actor, id, "2026-09-02");
+        throw new Error("Postfach voll");
+      };
+      const results = await Promise.all([run(id, true), run(id, true)]);
+      expect(sent).toHaveLength(0);
+      expect(results.map((r) => r.ok && r.versand.status === "fehlgeschlagen" && r.versand.fehler).sort()).toEqual([
+        expect.stringContaining("storniert"),
+        expect.stringContaining("Postfach voll"),
+      ]);
+    }, 30_000);
 
     it.each(["Entwurf", "festgeschrieben"] as const)(
       "zwölf Rechnungen zugleich, vorher %s, mehr als Verbindungen im Pool (10): alle Antworten kommen, je Rechnung eine Mail",
@@ -404,12 +423,20 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
         await mailSettings();
         const ids: string[] = [];
         for (let i = 0; i < 12; i++) ids.push(await rechnung(stand, `B${i}`));
-        // So lange, dass ohne Grenze alle Sperren zugleich gehalten würden
-        vorJederMail = () => new Promise((r) => setTimeout(r, 200));
+        let laufend = 0;
+        let hoechstens = 0;
+        vorJederMail = async () => {
+          hoechstens = Math.max(hoechstens, ++laufend);
+          // So lange, dass ohne Grenze alle Sperren zugleich gehalten würden
+          await new Promise((r) => setTimeout(r, 200));
+          laufend--;
+        };
         const alle = Promise.all(ids.map((id) => run(id, true))).then((results) => results.map(versand));
         const frist = new Promise<"haengt">((r) => setTimeout(() => r("haengt"), 15_000));
         expect(await Promise.race([alle, frist])).toEqual(Array(12).fill("gesendet"));
         expect(sent).toHaveLength(12);
+        // Die Sperre gilt je Rechnung: Verschiedene Rechnungen gehen nebeneinander hinaus
+        expect(hoechstens).toBeGreaterThan(1);
       },
       45_000,
     );
