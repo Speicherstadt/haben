@@ -71,7 +71,7 @@ function NewDauerbelegPage() {
         key={vorlage?.belegId ?? "neu"}
         initial={initial}
         stammdaten={{ suppliers, categories, kostenstellen, kleinunternehmer, rechtsform }}
-        vorlage={{ isNew: true, ...(vorlage ? { datei: vorlage.datei } : {}) }}
+        vorlage={{ isNew: true, ...(vorlage ? { datei: vorlage.datei, satzOffen: vorlage.hinweis !== null } : {}) }}
         busy={busy}
         run={run}
         // Sichtcheck vor dem Sperren (#3386): aus dem Beleg oder aus der gewählten Datei, gespeichert wird dabei nichts

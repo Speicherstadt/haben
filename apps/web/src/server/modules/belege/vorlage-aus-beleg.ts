@@ -22,7 +22,7 @@ export interface VorlageAusBeleg {
   belegId: string;
   /** Die Datei des Belegs, am Formular verlinkt; geladen wird sie beim Speichern über ihren SHA-256 */
   datei: { href: string; name: string; groesse: string };
-  /** Warum die Beträge leer bleiben, obwohl der Beleg welche hat (#2805); sonst null */
+  /** Warum die Beträge leer bleiben, obwohl der Beleg welche hat (#2805); sonst null. Der Satz ist dann erst zu wählen */
   hinweis: string | null;
   /** Anfangswerte des Dauerbeleg-Formulars */
   initial: DauerbelegValues;
@@ -177,7 +177,10 @@ export function vorlageHinweis(doc: Belegbetraege, extraction: Record<string, un
       : vorlageBetraege(doc, extraction).length === 0 && doc.net >= 0 && doc.tax > 0
         ? "Netto und Steuer des Belegs passen weder zu 19 noch zu 7 %"
         : null;
-  return grund && `${grund}. Deshalb sind die Beträge leer, trag sie selbst ein. Bei ausländischer Umsatzsteuer: „Nicht ausgewiesen“ und der Bruttobetrag.`;
+  return (
+    grund &&
+    `${grund}. Deshalb sind die Beträge leer, trag Satz und Beträge selbst ein. Bei ausländischer Umsatzsteuer: „Nicht ausgewiesen“ und der Bruttobetrag.`
+  );
 }
 
 /** Die Beträge je Steuersatz, die ein Dauerbeleg übernimmt; leer, wenn der Beleg keine hat oder ein Satz nicht passt (`vorlageHinweis`) */
