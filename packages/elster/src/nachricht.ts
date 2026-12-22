@@ -97,7 +97,7 @@ export function steuerpflichtigerXml(absender: NachrichtAbsender, person: Nachri
   if (!adresse) throw new ElsterEingabeError("In der Anschrift fehlt die Hausnummer.");
   const e = (text: string) => escapeXml(elsterZeichen(text, "Anschrift und Name"));
   // Höchstens 72 Zeichen erst nach dem Ersetzen: aus „…“ werden drei
-  const name = (text: string) => escapeXml(elsterZeichen(text, "Name").slice(0, 72));
+  const name = (text: string) => escapeXml(zeichenErsetzen(elsterZeichen(text, "Name"), 72));
   // „+49 (0)941 …“: die 0 in Klammern gehört nicht zur internationalen Nummer
   const nummer = telefon?.replace(/\(0\)/g, "").replace(/[\s()]/g, "") ?? "";
   return [
