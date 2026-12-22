@@ -364,6 +364,16 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     60_000,
   );
 
+  it("Belegliste: tausend kleine Belege verschiedener Lieferanten mit derselben Nummer legen sie nicht lahm (#1599)", async () => {
+    // Bis zur Grenze gefüllte Felder: Je Paar statt je Beleg geputzt, wüchse der Aufwand mit dem Quadrat der Belege
+    await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, supplier_ust_id, invoice_number, document_date, gross)
+      select 'viele-' || g, 'rechnung.xml', 'application/xml', 1000, 'A' || repeat(' ', 190) || g, 'DE' || repeat(' ', 190) || g, 'RE-1', '2026-09-15', 11900
+        from generate_series(1, 1000) g`;
+    const von = performance.now();
+    expect([...(await inDerListe()).values()].filter(Boolean)).toEqual([]);
+    expect(performance.now() - von).toBeLessThan(3_000);
+  }, 180_000);
+
   it("Belegliste: eine Abfrage für die ganze Seite, gleich viele bei mehr Belegen mit Treffer (#1599)", async () => {
     const { db } = await import("../../db/index.ts");
     const client = db.$client as unknown as { unsafe: (...args: unknown[]) => unknown };
