@@ -26,13 +26,15 @@ const nenntBestellung = ({ purpose }: Pick<MatchTransaction, "purpose">, { order
   ) ?? false;
 
 /**
- * Ob der Umsatz den ganzen Verwendungszweck der Rechnung (BT-83) nennt und der ihre Nummer enthält („WC-2026-001“ für
- * 2026-001). Der Vorschlag nennt dann nur die Rechnungsnummer als Grund (`nummerHinweis`).
+ * Ob der Umsatz die Rechnungsnummer im eigenen Verwendungszweck der Rechnung (BT-83) nennt: „WC-2026-001“ für 2026-001.
+ * Der Vorschlag nennt dann nur die Nummer als Grund (`nummerHinweis`). Sie muss auch hier für sich stehen, und vor dem
+ * Verwendungszweck darf kein fremdes Kürzel hängen. Beginnt er mit der Nummer, erklärt er nicht, was vor ihr steht.
  */
-const nenntZweckMitNummer = ({ purpose }: Pick<MatchTransaction, "purpose">, { number, paymentReference = "" }: OpenItem): boolean =>
-  compact(paymentReference) !== compact(number) &&
-  compact(paymentReference).includes(compact(number)) &&
-  purposeContainsNumber(purpose, paymentReference, "alphanumeric");
+const nenntNummerImZweck = ({ purpose }: Pick<MatchTransaction, "purpose">, { item, nenntVerwendungszweck }: Suggestion): boolean =>
+  nenntVerwendungszweck === true &&
+  !compact(item.paymentReference ?? "").startsWith(compact(item.number)) &&
+  purposeContainsNumber(purpose, item.number, "alphanumeric") &&
+  nenntRechnungsnummer(purpose, item.paymentReference ?? "");
 
 /**
  * Ob der Vorschlag die Rechnung so sicher nennt, dass die Bankliste ohne Klick buchen darf. Der Verwendungszweck der
@@ -42,11 +44,12 @@ const nenntZweckMitNummer = ({ purpose }: Pick<MatchTransaction, "purpose">, { n
  * nichts anderem gehören („Angebot AN-2026-001“). Mit `bestellnummerReicht` nennt der Umsatz Bestellungen: Eine Nummer
  * nur aus Ziffern muss dann als Rechnung dastehen, die Bestellung 1001 ist nicht die Rechnung 1001.
  */
-function nenntSicher(tx: Pick<MatchTransaction, "purpose">, { item, reasons }: Suggestion, bestellnummerReicht: boolean): boolean {
+function nenntSicher(tx: Pick<MatchTransaction, "purpose">, vorschlag: Suggestion, bestellnummerReicht: boolean): boolean {
+  const { item, reasons } = vorschlag;
   if (reasons.some((grund) => grund === GRUND_VERWENDUNGSZWECK || istGrundReferenz(grund))) return true;
   if (bestellnummerReicht && nenntBestellung(tx, item)) return true;
   if (!reasons.includes(GRUND_RECHNUNGSNUMMER)) return false;
-  if (!nenntRechnungsnummer(tx.purpose, item.number) && !nenntZweckMitNummer(tx, item)) return false;
+  if (!nenntRechnungsnummer(tx.purpose, item.number) && !nenntNummerImZweck(tx, vorschlag)) return false;
   return !bestellnummerReicht || /[a-z]/i.test(item.number) || nenntAlsRechnung(tx.purpose, item.number);
 }
 

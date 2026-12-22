@@ -138,6 +138,8 @@ export interface Suggestion {
   reasons: string[];
   /** Betrag, der zugeordnet würde */
   amount: Cents;
+  /** Der Umsatz nennt den eindeutigen Verwendungszweck der Rechnung (BT-83), auch wenn `reasons` nur ihre Nummer nennt */
+  nenntVerwendungszweck?: true;
   /**
    * Nur bei Fremdwährung: Zahlung minus offener Betrag, wenn die Zahlung um höchstens 5 % abweicht. Dann lässt sich
    * die Abweichung als Kursdifferenz buchen.
@@ -207,6 +209,10 @@ function umsatzNenntVerwendungszweck(tx: Pick<MatchTransaction, "purpose" | "ban
   return [tx.purpose, tx.bankReference, tx.endToEndId].some((value) => value && purposeContainsNumber(value, zweck, "alphanumeric"));
 }
 
+/** Ob der Umsatz den Verwendungszweck der Rechnung nennt und der an keinem anderen offenen Posten steht */
+const nenntEindeutigenZweck = (tx: MatchTransaction, { paymentReference: zweck }: OpenItem, eindeutige: Set<string>): boolean =>
+  !!zweck && eindeutige.has(compact(zweck)) && umsatzNenntVerwendungszweck(tx, zweck);
+
 /** Ein Grund für einen Vorschlag mit seinen Punkten */
 interface Hinweis {
   score: number;
@@ -255,8 +261,7 @@ function nummerHinweis(tx: MatchTransaction, item: OpenItem, korrektur: ZahlungM
   // „abzgl. Korrektur 2026-004“: Die Nummer der Korrektur zeigt so sicher auf die Rechnung wie ihre eigene
   if (korrektur?.corrections.some((k) => purposeContainsNumber(tx.purpose, k.number))) return [{ score: 40, reason: GRUND_KORREKTURNUMMER }];
   // Zählt wie die Rechnungsnummer, auch bei Teilbeträgen, aber nicht zusätzlich zu ihr
-  const zweck = item.paymentReference;
-  return wenn(zweck && verwendungszwecke.has(compact(zweck)) && umsatzNenntVerwendungszweck(tx, zweck), 40, GRUND_VERWENDUNGSZWECK);
+  return wenn(nenntEindeutigenZweck(tx, item, verwendungszwecke), 40, GRUND_VERWENDUNGSZWECK);
 }
 
 /**
@@ -326,6 +331,7 @@ export function suggestMatches(tx: MatchTransaction, items: OpenItem[], limit = 
       score: punkte(alle),
       reasons: alle.map((h) => h.reason),
       amount,
+      ...(nenntEindeutigenZweck(tx, item, verwendungszwecke) ? { nenntVerwendungszweck: true } : {}),
       ...(nearRate ? { exchangeDifference: tx.amount - item.open } : {}),
       ...(skonto ? { skonto: item.open - tx.amount } : {}),
       ...(korrektur ? { corrections: korrektur.corrections, ...(korrektur.skonto ? { skonto: korrektur.skonto } : {}) } : {}),

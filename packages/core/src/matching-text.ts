@@ -36,9 +36,14 @@ export function purposeContainsNumber(purpose: string, number: string, boundary:
 
 /** „Nr.“, „Nummer:“, „No.“ zwischen dem Wort und seiner Nummer */
 const NR = "[^a-z0-9·]{0,3}(?:(?:nr|nummer|number|no|id)[^a-z0-9·]{1,3})?";
-/** „Rechnung“, „Schlussrechnung Nr.“, „Rechnungsnummer #“, „Invoice No.“, „RE-“ direkt vor einer Nummer, aber nicht „Abrechnung“ */
-const ALS_RECHNUNG = `(?:(?<!ab|be)rechnung(?:snummer|snr|s-nr|en)?|\\b(?:invoice|inv|re|rg|rnr))${NR}`;
+/** „Rechnung“, „Schlussrechnung“, „Rechnungsnummer“, aber nicht „Abrechnung“ */
+const RECHNUNG = "(?<!ab|be)rechnung(?:snummer|snr|s-nr|en)?";
+const RECHNUNG_KUERZEL = "invoice|inv|re|rg|rnr";
+/** „Rechnung“, „Schlussrechnung Nr.“, „Rechnungsnummer #“, „Invoice No.“, „RE-“ direkt vor einer Nummer */
+const ALS_RECHNUNG = `(?:${RECHNUNG}|\\b(?:${RECHNUNG_KUERZEL}))${NR}`;
 
+/** Anfang eines Worts, auch hinter Umlauten: „Jörg“ enthält kein „RG“ */
+const WORTANFANG = "(?<![\\p{L}\\p{M}])";
 const STRICH = "[\\p{Pd}−_]";
 /** Ziffern, die mit Strich vor der Nummer hängen: Für die Rechnung 1001 gehört 2026 in AN-2026-1001 zum Angebot */
 const BLOECKE = `(?:[0-9]{1,10}${STRICH}){0,3}`;
@@ -47,14 +52,14 @@ const BLOECKE = `(?:[0-9]{1,10}${STRICH}){0,3}`;
  * „Kd.-Nr.“, „AN-“. Andere Wörter zählen nicht dazu; „Dauerauftrag“ nennt die Art der Zahlung, keinen Auftrag.
  */
 const ALS_ANDERES = `(?:${[
-  "angebot|bestell(?:ung)?|lieferschein|vertrag|projekt|kostenvoranschlag",
+  "angebot|bestell(?:ung)?|lieferschein|vertrag|proje[ck]t|kostenvoranschlag",
   "(?<!dauer|zahlungs|berweisungs)auftrag|auftragsbest(?:(?:ä|ae?)tigung)?",
-  "(?<!\\p{L})(?:an|ang|kva|auftr|ab|ls|best|po|kunden?|kd)",
-  "(?<!\\p{L})(?:quote|quotation|offer|order(?: confirmation)?|delivery note|contract|customer)",
+  `${WORTANFANG}(?:an|ang|kva|auftr|ab|ls|best|po|kunden?|kd)`,
+  `${WORTANFANG}(?:quote|quotation|offer|order(?: confirmation)?|delivery note|contract|customer)`,
 ].join("|")})s?${NR}${BLOECKE}`;
 /** Buchstaben, die mit Binde- oder Unterstrich an der Nummer hängen: „WC-“. Ein Schrägstrich trennt eher zwei Angaben */
 const ANGEHAENGT = `[\\p{L}\\p{M}]${STRICH}${BLOECKE}`;
-const RECHNUNG_ANGEHAENGT = `(?:${ALS_RECHNUNG}|(?<!\\p{L})(?:rechn?|r|faktura|nr|no)${NR})${BLOECKE}`;
+const RECHNUNG_ANGEHAENGT = `(?:${RECHNUNG}|${WORTANFANG}(?:${RECHNUNG_KUERZEL}|rechn?|r|faktura|nr|no))${NR}${BLOECKE}`;
 
 /**
  * Ob der Text die Rechnungsnummer nennt, ohne dass sie dort zu etwas anderem gehört: AN-2026-001 ist das Angebot, nicht
@@ -66,7 +71,9 @@ export function nenntRechnungsnummer(purpose: string, number: string): boolean {
   if (needle.length < 3) return false;
   const nichtAnderes = /[a-z]/.test(needle) ? "" : `(?<!${ALS_ANDERES})`;
   const fuerRechnung = `(?:(?<!${ANGEHAENGT})|(?<=${RECHNUNG_ANGEHAENGT}))`;
-  return new RegExp(nichtAnderes + fuerRechnung + eigeneNummer(needle, NUMMERNGRENZEN.alphanumeric), "u").test(purpose.toLowerCase());
+  // Auszüge füllen manchmal mit Leerzeichen auf: „Bestell-Nr.:  2026-001“
+  const text = purpose.toLowerCase().replace(/\s+/g, " ");
+  return new RegExp(nichtAnderes + fuerRechnung + eigeneNummer(needle, NUMMERNGRENZEN.alphanumeric), "u").test(text);
 }
 
 const woertlich = (nummer: string) => nummer.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
