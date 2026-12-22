@@ -153,6 +153,36 @@ test("Kommt die Liste erst nach dem Wechsel des Umsatzes an, bleiben der gewähl
   await expect(betrag).toHaveValue("12,34");
 });
 
+test("Bis die Details des gewählten Umsatzes da sind, bucht im Panel nichts den vorigen", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const voriger = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
+  const gewaehlter = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  await umsatzWaehlen(voriger);
+  const buchungen: string[] = [];
+  await page.route("**/_serverFn/**", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    buchungen.push(route.request().url());
+    return route.abort();
+  });
+  const details = await serverAnhalten(page, detailabruf);
+  details.anhalten();
+  await gewaehlter.click();
+  await details.wartet();
+  // Das Panel zeigt noch den vorigen Umsatz mit seinem Vorschlag
+  await expect(voriger).toContainClass("selected");
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await expect(panel.getByRole("button", { name: "Zuordnen", exact: true })).toBeDisabled();
+  // Enter ordnet sonst von überall auf der Seite zu
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Enter");
+  await abgearbeitet(page);
+  expect(buchungen).toEqual([]);
+  await details.freigeben();
+  await expect(gewaehlter).toContainClass("selected");
+  await umsatzWaehlen(voriger);
+  await expect(panel.getByRole("button", { name: "Zuordnen", exact: true })).toBeEnabled();
+});
+
 test("Lädt die Liste für den gewählten Umsatz neu, gelten ihre Details ohne weiteren Abruf", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
   const zeile = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
