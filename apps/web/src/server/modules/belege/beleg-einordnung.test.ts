@@ -239,4 +239,19 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
       angekuendigterAbschlag: true,
     });
   });
+
+  it("eine leere Zahlungsliste in abrechnung zählt nicht: der Abschlagsplan behält den Hinweis (#3767)", () => {
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0818",
+      abrechnung: { aufwand: null, zahlungen: [], saldo: null },
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0818",
+      angekuendigterAbschlag: true,
+    });
+  });
 });

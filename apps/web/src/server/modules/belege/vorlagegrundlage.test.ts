@@ -212,6 +212,12 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
         extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: null, saldo: null } },
         erwartet: true,
       },
+      // Eine leere Zahlungsliste zählt nicht als Abrechnung
+      {
+        extra: "abrechnung-leere-zahlungen",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: [], saldo: null } },
+        erwartet: true,
+      },
       // Legacy-Antwort ohne das Feld `abrechnung`
       { extra: "legacy", extraction: { ...HINWEIS, abrechnung: null }, erwartet: true },
     ];
