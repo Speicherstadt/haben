@@ -2,7 +2,7 @@
 
 import { eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
 import { INTERNAL_PROVIDERS } from "@haben/import";
-import { and, eq, isNull, ne, notInArray, type SQL, sql } from "drizzle-orm";
+import { and, eq, isNull, notInArray, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
@@ -50,8 +50,8 @@ async function waehrungenVon(ids: readonly string[]): Promise<Map<string, string
 }
 
 /**
- * Bankkonten mit eingeschalteter Automatik; bei PayPal bucht sie nur Gebühren (auto-gebuehren.ts). Ausgeschlossene
- * Konten haben keinen Abgleich. Ein stillgelegtes Konto nimmt noch den letzten Auszug an, seine Eingänge ordnet aber nur noch eine Person zu: Der letzte Tag liegt nie in der Zukunft
+ * Konten mit eingeschalteter Automatik; ausgeschlossene Konten haben keinen Abgleich. Ein stillgelegtes Konto nimmt noch
+ * den letzten Auszug an, seine Eingänge ordnet aber nur noch eine Person zu: Der letzte Tag liegt nie in der Zukunft
  * (konto-stilllegen.ts), die Automatik endet also mit dem Stilllegen.
  */
 async function kontenMitAutomatik(): Promise<string[]> {
@@ -59,7 +59,7 @@ async function kontenMitAutomatik(): Promise<string[]> {
   const rows = await db
     .select({ id: t.id })
     .from(t)
-    .where(and(eq(t.autoAllocationEnabled, true), ne(t.purpose, "zahlungsdienstleister"), isNull(t.excludedAt), isNull(t.closedOn)));
+    .where(and(eq(t.autoAllocationEnabled, true), isNull(t.excludedAt), isNull(t.closedOn)));
   return rows.map((row) => row.id);
 }
 

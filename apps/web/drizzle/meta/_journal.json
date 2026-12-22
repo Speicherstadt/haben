@@ -3890,8 +3890,8 @@
     {
       "idx": 555,
       "version": "7",
-      "when": 1797925444730,
-      "tag": "0555_bank_auto_allocation_paypal",
+      "when": 1797930099130,
+      "tag": "0555_bank_auto_fee_booking",
       "breakpoints": true
     }
   ]

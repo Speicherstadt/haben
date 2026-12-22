@@ -14,6 +14,7 @@ import { ImportMeldungen, importMessages, type ImportMessage } from "../../compo
 import type { FintsZustand } from "../../components/FintsAbruf.tsx";
 import { DateiAnleitung } from "../../components/DateiAnleitung.tsx";
 import { type DateiWeg, dateiWeg } from "../../lib/psp-wege.ts";
+import { AutomatikFeld, GebuehrenFeld } from "./-bank-konto-automatik.tsx";
 import { AnfangsbestandFelder, useAnfangsbestand } from "./-bank-anfangsbestand.tsx";
 import { NeuesKontoForm } from "./-bank-konto-neu.tsx";
 import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
@@ -52,8 +53,10 @@ export function NameUndZweckDialog({
   const anfangsbestand = useAnfangsbestand(account);
   // Ein Privatkonto zeigt keinen Stand; der Server lehnt ihn dort ab
   const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
-  // Am Bankkonto Rechnungen, am PayPal-Konto Gebühren; ein Privatkonto bucht keine Rechnungen
-  const mitAutomatik = dienstleister ? account.provider === "paypal" : purpose !== "privat";
+  // Ein Privatkonto bucht keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln für Zahlung und Gebühr
+  const mitAutomatik = !dienstleister && purpose !== "privat";
+  const [autoFeeBookingEnabled, setAutoFeeBookingEnabled] = useState(account.autoFeeBookingEnabled);
+  const mitGebuehrenautomatik = dienstleister && account.provider === "paypal";
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
     name: name.trim() === "" ? "Trag einen Namen ein." : null,
@@ -77,6 +80,7 @@ export function NameUndZweckDialog({
           defaultKost2Id: kostenwahl.kost2Id,
           // Nur am Bankkonto; der Server schaltet sie am Privatkonto aus
           autoAllocationEnabled: mitAutomatik ? autoAllocationEnabled : undefined,
+          autoFeeBookingEnabled: mitGebuehrenautomatik ? autoFeeBookingEnabled : undefined,
         },
       });
       await router.invalidate();
@@ -152,7 +156,8 @@ export function NameUndZweckDialog({
           onChange={setKostenwahl}
         />
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} error={error} />}
-        {mitAutomatik && <AutomatikFeld paypal={dienstleister} checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
+        {mitAutomatik && <AutomatikFeld checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
+        {mitGebuehrenautomatik && <GebuehrenFeld checked={autoFeeBookingEnabled} onChange={setAutoFeeBookingEnabled} />}
         {!dienstleister && (
           <span className="small muted">
             Der Name ist nur Anzeige; Umsätze und Import über die IBAN bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen
@@ -171,32 +176,6 @@ export function NameUndZweckDialog({
         </div>
       </form>
     </FormDialog>
-  );
-}
-
-/** Haken der Zuordnung ohne Klick (auto-zuordnung.ts) mit dem Hinweis, wann sie bucht */
-function AutomatikFeld({ paypal, checked, onChange }: { paypal: boolean; checked: boolean; onChange: (ein: boolean) => void }) {
-  return (
-    <div className="checkbox-hinted">
-      <label className="checkbox">
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="auto-zuordnung-hinweis" />
-        <span>{paypal ? "PayPal-Gebühren automatisch buchen" : "Eindeutige Zahlungseingänge automatisch zuordnen"}</span>
-      </label>
-      {paypal ? (
-        <span id="auto-zuordnung-hinweis" className="field-hint">
-          Haben bucht die Gebühr einer Transaktion aus dem Abruf ohne Klick auf die Nebenkosten des Geldverkehrs, ohne Umsatzsteuer, eine erstattete Gebühr als
-          Minderung. Eigenständige Gebührenzeilen, Umsätze nur aus einer Datei und schon gemeldete Zeiträume bleiben offen. Lass den Haken aus, wenn du die
-          Gebühren einer Monatsrechnung zuordnest.
-        </span>
-      ) : (
-        <span id="auto-zuordnung-hinweis" className="field-hint">
-          Haben bucht einen Eingang in Euro ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, der Verwendungszweck die
-          vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt, keine andere Rechnung in Frage kommt und sein Zeitraum noch nicht gemeldet
-          ist. Alles andere bleibt ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des Kontos. Die IBAN des
-          Zahlers hinterlegt Haben dabei nicht am Kontakt. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
-        </span>
-      )}
-    </div>
   );
 }
 

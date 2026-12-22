@@ -214,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
   it("beschreibt das Buchen der PayPal-Gebühren getrennt von der Zuordnung der Zahlungseingänge", async () => {
     await seed();
     await sql`delete from bank_accounts`;
-    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, auto_allocation_enabled)
+    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, auto_fee_booking_enabled)
       values ('PayPal', 'zahlungsdienstleister', 'paypal', 1, true)`;
     const text = doku
       .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)

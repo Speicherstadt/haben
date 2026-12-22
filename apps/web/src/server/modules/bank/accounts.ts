@@ -135,19 +135,25 @@ export const accountSettingsSchema = z.object({
   anfangsbestand: anfangsbestandSchema.optional(),
   defaultKost1Id: z.uuid().nullish(),
   defaultKost2Id: z.uuid().nullish(),
-  /** Ohne Klick zuordnen (auto-zuordnung.ts), bei PayPal die Gebühren buchen; undefined lässt die Einstellung */
+  /** Eindeutige Zahlungseingänge ohne Klick zuordnen (auto-zuordnung.ts); undefined lässt die Einstellung */
   autoAllocationEnabled: z.boolean().optional(),
+  /** PayPal-Gebühren ohne Klick buchen (auto-gebuehren.ts); undefined lässt die Einstellung */
+  autoFeeBookingEnabled: z.boolean().optional(),
 });
 
-/**
- * Die Automatik gibt es am Bankkonto (Rechnungen) und am PayPal-Konto (Gebühren): Ein Privatkonto bucht keine Rechnungen,
- * die übrigen Zahlungsdienstleister liefern keine Gebühren, die sich ohne Beleg buchen ließen
- */
+/** Die Automatik gibt es nur am Bankkonto: Ein Privatkonto bucht keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln */
 function automatik(account: typeof schema.bankAccounts.$inferSelect, purpose: string, gewuenscht: boolean | undefined): boolean {
-  const moeglich = purpose === "zahlungsdienstleister" ? account.provider === "paypal" : purpose !== "privat";
+  const moeglich = purpose !== "privat" && purpose !== "zahlungsdienstleister";
   if (gewuenscht && !moeglich)
-    throw new BankError("Automatisch buchen geht nur an einem Bankkonto oder PayPal-Konto, nicht am Privatkonto oder einem anderen Zahlungsdienstleister.");
+    throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto, nicht am Privatkonto oder Zahlungsdienstleister.");
   return moeglich && (gewuenscht ?? account.autoAllocationEnabled);
+}
+
+/** Gebühren ohne Klick bucht Haben nur am PayPal-Konto: Die übrigen Dienstleister liefern keine, die ohne Beleg buchbar wären */
+function gebuehrenautomatik(account: typeof schema.bankAccounts.$inferSelect, purpose: string, gewuenscht: boolean | undefined) {
+  const moeglich = purpose === "zahlungsdienstleister" && account.provider === "paypal";
+  if (gewuenscht && !moeglich) throw new BankError("Gebühren automatisch buchen geht nur am PayPal-Konto.");
+  return moeglich && (gewuenscht ?? account.autoFeeBookingEnabled);
 }
 
 async function kontokostenstellen(
@@ -199,6 +205,7 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
         purpose,
         marketplace,
         autoAllocationEnabled: automatik(account, purpose, input.autoAllocationEnabled),
+        autoFeeBookingEnabled: gebuehrenautomatik(account, purpose, input.autoFeeBookingEnabled),
         ...geldkonto,
         ...kostenstellen,
       })

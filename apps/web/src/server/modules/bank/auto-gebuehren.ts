@@ -36,7 +36,7 @@ async function offeneGebuehren() {
     .innerJoin(q, and(eq(q.id, m.sourceId), eq(q.provider, "paypal")))
     .where(
       and(
-        eq(a.autoAllocationEnabled, true),
+        eq(a.autoFeeBookingEnabled, true),
         eq(a.provider, "paypal"),
         isNull(a.closedOn),
         sql`not ${bankNeutralizedSql} and not ${bankDuplicateConfirmedSql} and not (${bankDuplicatePendingSql})`,
