@@ -1,7 +1,7 @@
 import { betraegeAusPositionen, steuerDerBelegpositionen, positionenInEuro, taxOf, type BasisPoints, type Cents, PRIVATENTNAHME } from "@haben/core";
 import { UserError } from "../../errors.ts";
 import { saetzeGegenlaeufig } from "./abrechnung-rundung.ts";
-import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
+import { abrechnungBetraege, type AbrechnungMerker, type Betragszeile } from "./extraction-abrechnung.ts";
 import { ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput } from "./splits.ts";
 
@@ -85,21 +85,19 @@ export type AbrechnungsSatz = {
  * Aufstellung der Kosten und tragen keine Beträge des Belegs. Ohne Kostenpositionen (der Beleg nennt nur eine Kostensumme,
  * Auslesung oder gespeicherte Betragszeilen) kommt die Differenz aus diesen Betragszeilen; gibt es auch keine, bleibt sie
  * leer, damit sich der Entwurf speichern lässt und Buchen an der fehlenden Kontierung anhält. Lässt sich die Differenz
- * dagegen nicht aufteilen, bleibt der Beleg stehen, statt eine Aufteilung zu raten.
+ * dagegen nicht aufteilen, bleibt der Beleg stehen, statt eine Aufteilung zu raten. Mit `netto` (§ 13b, Erwerb) ist die
+ * Differenz netto, wie der Beleg sie nennt.
  */
-export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: AbrechnungMerker, gegeben: readonly AbrechnungsSatz[]) {
+export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: AbrechnungMerker, gegeben: readonly AbrechnungsSatz[], netto: boolean) {
+  const grundlage: readonly Betragszeile[] = kosten.length > 0 ? kosten : gegeben;
   const geteilt =
-    kosten.length > 0
-      ? abrechnungBetraege(
-          kosten.map((p) => ({ taxRate: p.taxRate, net: p.net, tax: p.tax })),
+    grundlage.length === 0
+      ? []
+      : abrechnungBetraege(
+          grundlage.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
           merker,
-        )
-      : gegeben.length === 0
-        ? []
-        : abrechnungBetraege(
-            gegeben.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
-            merker,
-          );
+          netto,
+        );
   if (geteilt === null)
     throw new UserError(
       kosten.length > 0

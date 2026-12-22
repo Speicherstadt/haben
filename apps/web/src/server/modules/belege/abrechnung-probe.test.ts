@@ -4,7 +4,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
- * Probe der Aufteilung vor dem Buchen einer Abrechnung über einen Zeitraum (#3005, `abrechnungAufteilungIssue`): Richtige
+ * Probe der Aufteilung vor dem Buchen einer Abrechnung über einen Zeitraum (#3005, `abrechnungBetragIssues`): Richtige
  * Belege hält sie nicht an, alte Entwürfe mit verschobener Steuer schon, auch nach Storno und Neuerfassung. Von Hand
  * gerechnet, alle Beträge erfunden.
  */

@@ -233,14 +233,20 @@ Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du 
 
 Haben liest höchstens so viele Belege gleichzeitig aus, wie unter **Parallele Anfragen** eingestellt ist (Vorgabe 4). Neu Hochgeladene, auch per E-Mail und REST-API, und **Mit KI neu auslesen** kommen vor allen Wartenden dran.
 
-Über der Liste steht, wie viele Belege warten, ausgelesen werden und fehlgeschlagen sind:
+Über der Liste steht, wie viele Belege warten, ausgelesen werden und fehlgeschlagen sind, und wann der nächste Versuch kommt:
 
 - **Anhalten** und **Fortsetzen:** Laufende Belege werden noch fertig, die übrigen warten, auch über einen Neustart hinweg.
 - **Neu auslesen** für die markierten ungebuchten Belege und **Fehlgeschlagene neu auslesen** für die angezeigten. Ein zweiter Lauf hilft auch ohne Fehler, denn ein Modell liefert nicht immer dasselbe.
 
 Unter **Einstellungen › KI-Assistenten und API › Grenzen der Belegauslesung** stellst du die parallelen Anfragen und das Kontingent deines Anbieters ein: Tokens je Anfrage, Anfragen pro Minute und Tokens pro Minute, je optional.
 
-Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält; eine, die allein schon darüber liegt, schickt es nicht und nennt den Grund am Beleg. Meldet der Dienst trotzdem „ausgelastet“, steht der Fehler am Beleg, und Haben fragt nicht von selbst erneut.
+Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält; eine, die allein schon darüber liegt, schickt es nicht und nennt den Grund am Beleg. Meldet der Dienst trotzdem „ausgelastet“, steht der Fehler am Beleg. Sofort fragt Haben nie erneut, denn das verlängerte die Überlastung nur.
+
+**Erneut auslesen nach** und **Versuche höchstens** in derselben Karte lassen Haben nach einem vorübergehenden Fehler selbst erneut auslesen: nach der Wartezeit in Minuten, höchstens so oft wie eingestellt, den ersten Versuch mitgezählt. Beide Felder leer heißt nie.
+
+- **Vorübergehend** sind „ausgelastet“, eine Zeitüberschreitung, ein nicht erreichbarer Dienst, ein ausgelasteter PDF-Leser und ein Fehler des Dienstes selbst (HTTP 5xx). Ein abgelehnter Schlüssel, ein unbekanntes Modell, ein unlesbares PDF oder eine überschrittene Grenze je Anfrage wiederholt Haben nicht.
+- Der Beleg nennt den nächsten Versuch, etwa „Haben liest den Beleg um 14:35 Uhr erneut aus (Versuch 2 von 3)“. Dann reiht Haben ihn hinten in die Warteschlange. Nach dem letzten Versuch bleibt der Fehler stehen.
+- **Anhalten** hält auch die Wiederholung an, über einen Neustart hinweg. Neu auslesen von Hand (**Mit KI neu auslesen**, **Neu auslesen**, **Fehlgeschlagene neu auslesen**, auch für Belege mit ausstehendem Versuch) liest sofort aus und zählt die Versuche von vorn. Speicherst du den Beleg von Hand, entfällt der nächste Versuch.
 
 ## Vorschläge aus früheren Belegen
 
@@ -515,10 +521,20 @@ Bei mehreren Steuersätzen teilt Haben die Differenz im Verhältnis ihrer Nettok
 | Beim Speichern: „Bei einem Steuersatz sind die Kosten zusammen im Minus, bei einem anderen im Plus“ | Netto und Steuersatz der Positionen prüfen. Steht es so auf dem Beleg, **Mit KI neu auslesen** im Menü **⋯** wählen und wie in der nächsten Zeile weitermachen. |
 | Nach der Auslesung: „… bei einem Satz sind die Kosten im Minus, bei einem anderen im Plus“ | Der Beleg trägt nur die Differenz als Gesamt. Leg je Steuersatz eine Position mit seinem Teil der Differenz an; bis dahin hält **Buchen** an. |
 
-> [!IMPORTANT]
-> Die Versionen 0.19.0 und 0.19.1 teilten manche Abrechnungen mit mehreren Steuersätzen falsch auf: solche mit einer Minus-Position und solche ohne Vorauszahlungen. Aufwand und Vorsteuer können dann falsch sein: [Storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen). Meldet **Buchen** danach, dass wenige Cent nicht verteilt sind, stell die **Beträge** der Positionen auf **Netto**.
+Bei § 13b und innergemeinschaftlichem Erwerb weist die Abrechnung keine Umsatzsteuer aus: Kosten, Zahlungen und Saldo sind netto. Haben bucht die Differenz als Verbindlichkeit und rechnet die Steuer, die du schuldest, darauf ([§ 13b Abs. 5](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [§ 13a Abs. 1 Nr. 2](https://www.gesetze-im-internet.de/ustg_1980/__13a.html) und [§ 10 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html), UStAE 13b.13 Abs. 1). Beispiel: 9.500,00 € Bauleistung abzüglich 5.000,00 € Abschlag ergeben 4.500,00 € Verbindlichkeit und 855,00 € Steuer zu 19 %. Die 950,00 € auf den Abschlag stehen an dessen eigenem Beleg: Erfasse jede Vorauszahlung mit derselben Steuerbehandlung, sonst fehlt ihre Steuer.
 
-Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Die Betragsprobe gibt es nur, wenn der Beleg einen Saldo nennt; ohne Saldo prüft Haben nur die Kosten gegen die Kostensumme. Der Betrag gehört nie auf die Kostensumme.
+Ergeben die Positionen bei § 13b oder Erwerb erst mit der Steuer die Kosten des Zeitraums, hält **Buchen** an. Weist der Beleg keine Umsatzsteuer aus, trag seine Kosten ohne Abzug ein. Weist er sie aus und gilt weder § 13b noch Erwerb, ändere die Auswahl unter **Umsatzsteuer**; sonst verlange vom Lieferanten eine berichtigte Rechnung ohne Umsatzsteuer (bei § 13b: [§ 14c Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14c.html), UStAE 13b.14 Abs. 1).
+
+Erkennt die KI-Auslesung § 13b oder Erwerb nicht, kann sie Steuer aus einem Betrag herausrechnen, der keine enthält, und **Buchen** hält nicht an. Zeigt die Abrechnung Vorsteuer, die der Beleg nicht ausweist, wähle die Behandlung selbst und trag die Kosten ohne Abzug ein.
+
+> [!IMPORTANT]
+> Die Versionen 0.19.0 und 0.19.1 rechneten manche Abrechnungen falsch. Prüfe gebuchte Abrechnungen; sind sie falsch, [storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen):
+>
+> - **Mehrere Steuersätze**, mit einer Minus-Position oder ohne Vorauszahlungen: Aufwand und Vorsteuer können falsch aufgeteilt sein. Meldet **Buchen** nach der Neuerfassung, dass wenige Cent nicht verteilt sind, stell die **Beträge** der Positionen auf **Netto**.
+> - **§ 13b und innergemeinschaftlicher Erwerb**, wenn der Beleg keinen Saldo nennt: Die Verbindlichkeit muss Kosten minus Zahlungen sein. Ist sie kleiner, etwa 97,01 € statt 115,44 €, sind auch Aufwand und Steuer falsch; ein Guthaben ist dann zu klein gebucht.
+> - **Abrechnung ohne ausgewiesene Umsatzsteuer**, etwa von einem ausländischen Lieferanten, aber mit Vorsteuer gebucht: Haben hat die Steuer aus dem Betrag herausgerechnet und weder § 13b noch Erwerb vorgeschlagen. Die Neuerfassung übernimmt das: Wähle dort die Behandlung unter **Umsatzsteuer** und trag die Kosten ohne Abzug ein.
+
+Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Nennt der Beleg keinen Saldo, entfällt die Probe des Betrags; bei § 13b und Erwerb hält **Buchen** auch dann an, wenn der gespeicherte Betrag nicht die Differenz ist. Der Betrag gehört nie auf die Kostensumme.
 
 Gebucht wird die Differenz auf die Kontierung (Kategorie, eigenes Konto, Kostenstelle) der Positionen. Ein Privatanteil an einer Kostenposition, nach Fläche oder als Entnahme, gilt für die Differenz; der Betrag des Belegs bleibt der Saldo, und die Vorsteuer trägt nur der betriebliche Teil ([Entscheidung](adr/abrechnung-privatanteil.md)). Bei mehreren Kontierungen oder verschiedenen Privatanteilen in einer Abrechnung hält Haben an: Die Differenz bucht auf eine Kontierung und einen Anteil, für jede weitere gehört ein eigener Beleg. Eine Abrechnung in Fremdwährung gibt es nicht.
 

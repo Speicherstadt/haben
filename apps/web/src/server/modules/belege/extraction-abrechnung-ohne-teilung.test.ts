@@ -15,6 +15,7 @@ const teilen = (positionen: Kosten, merker: AbrechnungMerker) =>
   abrechnungBetraege(
     positionen.map(([taxRate, net]) => ({ taxRate, net, tax: taxOf(net, taxRate) })),
     merker,
+    false,
   )?.map(({ taxRate, net, tax }) => [taxRate, net, tax]) ?? null;
 
 const ohneZahlung = (betrag: number): AbrechnungMerker => ({ aufwand: betrag, zahlungen: [], saldo: betrag, kostensumme: betrag, betrag });
@@ -273,9 +274,12 @@ describe("Abrechnung ohne Vorauszahlung: jeder Satz trägt die Steuer seines Net
 describe("Betragszeilen der Auslesung gegen den Rechenweg", () => {
   type Zeile = readonly [taxRate: number, net: number, tax: number];
   const lesen = (aufwand: string, zahlungen: string[], ...zeilen: Zeile[]) =>
-    abrechnungLesen({ aufwand, zahlungen, saldo: null }, { amounts: zeilen.map(([taxRate, net, tax]) => ({ taxRate, net, tax })) }, String, [])?.amounts.map(
-      ({ taxRate, net, tax }) => [taxRate, net, tax],
-    ) ?? null;
+    abrechnungLesen(
+      { aufwand, zahlungen, saldo: null },
+      { amounts: zeilen.map(([taxRate, net, tax]) => ({ taxRate, net, tax })), netto: false },
+      String,
+      [],
+    )?.amounts.map(({ taxRate, net, tax }) => [taxRate, net, tax]) ?? null;
 
   it.each([
     ["ohne Vorauszahlung", "0.01", []],

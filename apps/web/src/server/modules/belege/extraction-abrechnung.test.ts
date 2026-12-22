@@ -432,7 +432,7 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       abrechnung: { aufwand: "1190.00", zahlungen: ["1090.00"], saldo: "100.00" },
     });
     const kosten = Array.from({ length: 10 }, () => ({ taxRate: 1900, net: 10_000, tax: 1_900 }));
-    expect(abrechnungBetraege(kosten, felder.abrechnung!)).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
+    expect(abrechnungBetraege(kosten, felder.abrechnung!, false)).toEqual([{ taxRate: 1900, net: 8_403, tax: 1_597 }]);
   });
 
   it("sind die Zeilen weder Betrag noch Aufwand, bleibt die Auslesung stehen", () => {
@@ -654,7 +654,7 @@ describe("Kostenpositionen mit Minus: erst je Steuersatz zusammenzählen, dann v
     const aufwand = Math.abs(positionen.reduce((summe, p) => summe + p.net + p.tax, 0));
     return { aufwand, zahlungen: [Math.abs(aufwand - betrag)], saldo: betrag, kostensumme: aufwand, betrag };
   };
-  const teilen = (betrag: number, positionen: readonly ReturnType<typeof kosten>[]) => abrechnungBetraege(positionen, merker(betrag, positionen));
+  const teilen = (betrag: number, positionen: readonly ReturnType<typeof kosten>[]) => abrechnungBetraege(positionen, merker(betrag, positionen), false);
 
   const mitMinus = [kosten(1900, 10_000), kosten(1900, -2_000), kosten(700, 8_000)];
   const verrechnet = [kosten(1900, 8_000), kosten(700, 8_000)];
@@ -709,7 +709,7 @@ describe("Kostenpositionen mit Minus: erst je Steuersatz zusammenzählen, dann v
   it("ein einziger Satz trägt die ganze Differenz, auch wenn sich seine Kosten aufheben", () => {
     // Kosten 100,00 € und −100,00 €, gezahlt 50,00 €: Guthaben 50,00 € = 42,02 € + 7,98 €
     const aufgehoben: AbrechnungMerker = { aufwand: 0, zahlungen: [5_000], saldo: -5_000, kostensumme: 0, betrag: -5_000 };
-    expect(abrechnungBetraege([kosten(1900, 10_000), kosten(1900, -10_000)], aufgehoben)).toEqual([{ taxRate: 1900, net: -4_202, tax: -798 }]);
+    expect(abrechnungBetraege([kosten(1900, 10_000), kosten(1900, -10_000)], aufgehoben, false)).toEqual([{ taxRate: 1900, net: -4_202, tax: -798 }]);
   });
 
   it("ebenso bei einem Guthaben und bei einem Storno, dessen Kosten alle ein Minus tragen", () => {

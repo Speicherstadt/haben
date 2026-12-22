@@ -159,7 +159,8 @@ export type DocumentFields = ReturnType<typeof useDocumentFields>;
 /**
  * Tragen die gespeicherten Beträge eine frühere Rechnung? Bei § 13b ließ die frühere Maske die selbst geschuldete Steuer
  * von Hand ändern. Bei einer Abrechnung über einen Zeitraum zählte eine Minus-Position beim Aufteilen der Differenz wie
- * eine Plus-Position; das meldet der Server am Feld `amounts` (abrechnungAufteilungIssue).
+ * eine Plus-Position, und bei § 13b und Erwerb rechnete Haben die Steuer aus dem Nettobetrag heraus; beides meldet der Server
+ * am Feld `amounts` (abrechnungBetragIssues).
  */
 export function betraegeVeraltet({
   document: doc,

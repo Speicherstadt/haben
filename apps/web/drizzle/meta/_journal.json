@@ -3893,6 +3893,13 @@
       "when": 1797889177233,
       "tag": "0555_belegtexte",
       "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1797931803222,
+      "tag": "0556_auslesung_wiederholen",
+      "breakpoints": true
     }
   ]
 }

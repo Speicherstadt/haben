@@ -12,7 +12,8 @@ let client: Anthropic | undefined;
 
 function getClient(apiKey: string): Anthropic {
   // Der Schlüssel kommt aus der Umgebung und ändert sich zur Laufzeit nicht. Ohne Wiederholungen des SDK: Jede Anfrage
-  // geht durch das Tor der Grenzen (#1735), und bei „ausgelastet“ fragt Haben nicht von selbst erneut
+  // geht durch das Tor der Grenzen (#1735), und bei „ausgelastet“ fragt Haben nicht sofort erneut, sondern höchstens nach
+  // der eingestellten Wartezeit über die Warteschlange (#3627)
   client ??= new Anthropic({ apiKey, maxRetries: 0 });
   return client;
 }
@@ -66,6 +67,11 @@ async function requestTokens(bytes: Uint8Array, pdf: boolean, schemaChars: numbe
   const pages = Math.max(1, texts?.pages.length ?? 1);
   const textChars = texts?.pages.reduce((sum, page) => sum + page.length, 0) ?? 0;
   return estimateTokens({ textChars: fixedChars + textChars, images: pages });
+}
+
+/** Ausgelastet, keine Verbindung (auch Zeitüberschreitung) oder Fehler des Dienstes (5xx, auch 529 „overloaded“): vorübergehend (#3627) */
+export function isTransientAnthropicError(error: unknown): boolean {
+  return error instanceof Anthropic.RateLimitError || error instanceof Anthropic.APIConnectionError || error instanceof Anthropic.InternalServerError;
 }
 
 /** Meldung für Fehler des Anthropic-SDK; null, wenn es keiner ist */

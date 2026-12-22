@@ -994,7 +994,11 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
-test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als geändert und rechnet beim Speichern neu (#3005)", async ({ browser }) => {
+/** Beträge je Satz in Cent */
+type Satz = [taxRate: number, net: number, tax: number];
+
+/** Abrechnung über einen Zeitraum, deren Beträge Haben bis v0.19.1 falsch gespeichert hat: gilt als geändert, Speichern rechnet neu */
+async function alteAbrechnung(browser: Browser, eingeben: () => Promise<void>, merker: Record<string, number | number[] | null>, alt: Satz[], neu: Satz[]) {
   await go("/belege");
   await page
     .locator("input[type=file][multiple]")
@@ -1007,12 +1011,7 @@ test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als g
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.locator("#beleg-form").waitFor();
-  await nettoEintragen(page, "100");
-  await positionHinzufuegen(page);
-  await nettoEintragen(page, "-20", 2);
-  await positionHinzufuegen(page);
-  await nettoEintragen(page, "80", 3);
-  await pickTaxRate(satzFeld(page, 3), "7");
+  await eingeben();
   const speichern = page.getByRole("button", { name: "Speichern", exact: true });
   const speichernUndWarten = async () => {
     const antwort = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
@@ -1021,8 +1020,7 @@ test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als g
     await expect(speichern).toBeDisabled();
   };
   await speichernUndWarten();
-  // Den Merker der Abrechnung setzt nur die Auslesung. Die Beträge sind die Aufteilung bis v0.19.1: Die Gutschrift über
-  // 20,00 € zählte wie weitere Kosten. Erst schreiben, wenn die Seite nichts mehr schickt (wie bei § 13b oben)
+  // Den Merker der Abrechnung setzt nur die Auslesung. Erst schreiben, wenn die Seite nichts mehr schickt (wie bei § 13b oben)
   await warteAufSeite(page);
   const id = page.url().split("/").pop()!;
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
@@ -1033,19 +1031,14 @@ test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als g
       r.tax,
     ]);
   try {
-    const merker = { aufwand: 18_080, zahlungen: [8_080], saldo: 10_000, kostensumme: 18_080, betrag: 10_000 };
     await sql`update documents set abrechnung = ${sql.json(merker)} where id = ${id}`;
-    await sql`update document_amounts set net = 5042, tax = 958 where document_id = ${id} and tax_rate = 1900`;
-    await sql`update document_amounts set net = 3738, tax = 262 where document_id = ${id} and tax_rate = 700`;
+    for (const [satz, net, tax] of alt) await sql`update document_amounts set net = ${net}, tax = ${tax} where document_id = ${id} and tax_rate = ${satz}`;
     await page.reload();
     await warteAufHydrierung(page);
-    // Ungespeichert, damit auch „Buchen“ die neue Aufteilung zuerst speichert
+    // Ungespeichert, damit auch „Buchen“ die neuen Beträge zuerst speichert
     await expect(speichern).toBeEnabled();
     await speichernUndWarten();
-    await expect.poll(betraege).toEqual([
-      [1900, 4_202, 798],
-      [700, 4_673, 327],
-    ]);
+    await expect.poll(betraege).toEqual(neu);
     await page.reload();
     await warteAufHydrierung(page);
     await expect(speichern).toBeDisabled();
@@ -1055,6 +1048,42 @@ test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als g
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(\?.*)?$/);
+}
+
+test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als geändert und rechnet beim Speichern neu (#3005)", async ({ browser }) => {
+  const eingeben = async () => {
+    await nettoEintragen(page, "100");
+    await positionHinzufuegen(page);
+    await nettoEintragen(page, "-20", 2);
+    await positionHinzufuegen(page);
+    await nettoEintragen(page, "80", 3);
+    await pickTaxRate(satzFeld(page, 3), "7");
+  };
+  // Die Gutschrift über 20,00 € zählte wie weitere Kosten
+  await alteAbrechnung(
+    browser,
+    eingeben,
+    { aufwand: 18_080, zahlungen: [8_080], saldo: 10_000, kostensumme: 18_080, betrag: 10_000 },
+    [
+      [1900, 5_042, 958],
+      [700, 3_738, 262],
+    ],
+    [
+      [1900, 4_202, 798],
+      [700, 4_673, 327],
+    ],
+  );
+});
+
+test("Abrechnung nach § 13b ohne Saldo: ein Entwurf mit herausgerechneter Steuer gilt als geändert und rechnet beim Speichern neu (#3005)", async ({
+  browser,
+}) => {
+  const eingeben = async () => {
+    await umsatzsteuerWaehlen(page, "eu");
+    await nettoEintragen(page, "115,44");
+  };
+  const merker = { aufwand: 11_544, zahlungen: [], saldo: null, kostensumme: 11_544, betrag: 11_544 };
+  await alteAbrechnung(browser, eingeben, merker, [[1900, 9_701, 1_843]], [[1900, 11_544, 2_193]]);
 });
 
 test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält das Brutto (#917)", async ({ browser }) => {
