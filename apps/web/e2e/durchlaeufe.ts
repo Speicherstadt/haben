@@ -49,6 +49,8 @@ export const DURCHLAEUFE = {
   "etsy-abruf": 32,
   // Zahlung und Gebühr eines Zahlungsdienstleisters in einer Zeile und in einem Schritt zugeordnet (#1417)
   "zahlung-gebuehr": 36,
+  // Kontoauszug als Datei (#2546): hochladen, Umsätze wählen, festschreiben, stornieren
+  "bank-kontoauszug": 99,
   "bank-dubletten": 35,
   // Vorschläge der Bankliste markieren und gemeinsam bestätigen (#1440)
   "bank-bestaetigen": 37,
@@ -135,8 +137,6 @@ export const DURCHLAEUFE = {
   "steuerbefreiung-auswahl": 96,
   // Abgang/Privatnutzung/Leasing/BWA aus belege-steuern-anlagen getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-anlagen-nutzung": 97,
-  // Kontoauszug als Datei (#2546): hochladen, Umsätze wählen, festschreiben, stornieren
-  "bank-kontoauszug": 98,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
