@@ -183,7 +183,7 @@ export function useDocumentRows(data: Detail, aenderbar: boolean) {
   // auf dem Beleg, so zeigen die Positionen sie wie gelesen
   const [basis, setBasis] = useState<Basis>(doc.reverseCharge || data.lautBeleg?.zeilen ? "netto" : "brutto");
   const [positionen, setPositionen] = useState<PositionState[]>(() => {
-    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis);
+    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis, Boolean(doc.reverseCharge));
     return geladen.length > 0 ? geladen : [neuePosition([], 1900)];
   });
   // Steuer laut Beleg je Satz: ausgelesen (KI, E-Rechnung) steht sie da, wie sie auf dem Beleg steht; von Hand erfasst nur,

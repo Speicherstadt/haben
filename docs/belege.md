@@ -455,6 +455,8 @@ Den Privatanteil gibt es im Einzelunternehmen und in der GbR; bei einer GmbH ode
 1. Im Menü **⋯** der Position **Privatanteil abspalten** wählen (nicht bei Anlagen und Einfuhrumsatzsteuer). Darunter steht dann die Zeile **davon privat**.
 2. Den Prozentsatz (0,01 bis 99,99) oder den Betrag eingeben. Es gilt das Feld, das du zuletzt geändert hast.
 
+Weicht die Umsatzsteuer unter **laut Beleg** von der gerechneten ab, teilt Haben die laut Beleg, außer bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum). Änderst du sie später, rechnet Haben den privaten Teil aus dem Prozentsatz neu. Steht unter dem Prozentfeld „Gilt als Betrag“, bleibt stattdessen der Betrag; soll der Prozentsatz gelten, trag ihn neu ein.
+
 Der Satz hat bis zu zwei Nachkommastellen, etwa 81,63. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Mehr Stellen rundet Haben nicht selbst: Das Feld meldet beim Verlassen das Ergebnis, etwa „Betrieblich 18,37 %, privat 81,63 %“, und lässt die Eingabe stehen. Gespeichert wird der Beleg erst, wenn der Satz höchstens zwei Nachkommastellen hat.
 
 Gespeichert wird der Betrag, nicht der Satz. Ein eingetippter Satz mit Nachkommastellen öffnet deshalb danach als Betrag:

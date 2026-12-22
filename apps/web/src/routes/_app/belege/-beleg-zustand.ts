@@ -48,7 +48,7 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
   const figures = documentFigures(fields, rowState, data, locked);
   const nurBeimBuchen = NUR_BEIM_BUCHEN(rowState.positionen, gelesenUnveraendert(data, rowState, Boolean(fields.reverseCharge)));
   const { form, error, pruefen, mitFeldfehlern } = useFieldCheck(documentFieldErrors(fields, rowState, figures, data.today), fields.aufklappen);
-  const actions = documentActions(fields, rowState, data.suppliers);
+  const actions = documentActions(fields, rowState, data.suppliers, Boolean(doc.abrechnung));
 
   async function persist() {
     await save({ data: { id: doc.id, document: documentInput(fields, rowState, figures) } });
@@ -123,7 +123,7 @@ function useFieldCheck(fehler: Record<string, string | null>, aufklappen: (felde
 }
 
 /** Änderungen am Formular, die mehrere Felder betreffen oder es als geändert markieren */
-export function documentActions(fields: DocumentFields, rowState: DocumentRows, suppliers: Detail["suppliers"]) {
+export function documentActions(fields: DocumentFields, rowState: DocumentRows, suppliers: Detail["suppliers"], abrechnung: boolean) {
   const { supplierUstId, supplierContactId, setSupplierContactId, setSupplierName, setSteuerOffen } = fields;
   const { basis, setBasis, setPositionen, setDirty } = rowState;
 
@@ -152,7 +152,7 @@ export function documentActions(fields: DocumentFields, rowState: DocumentRows, 
   /** Brutto ↔ netto: Das Netto bleibt; wo sich die Steuer eines Satzes um Cents änderte, hält Haben sie fest */
   function chooseBasis(next: Basis) {
     if (next === basis) return;
-    const { positionen, halten } = basisWechseln(rowState.positionen, rowState.steuerLautBeleg, basis, next);
+    const { positionen, halten } = basisWechseln(rowState.positionen, rowState.steuerLautBeleg, basis, next, abrechnung);
     const saetze = Object.keys(halten).map(Number);
     if (saetze.length > 0) rowState.setSteuerLautBeleg((prev) => ({ ...prev, ...halten }));
     for (const satz of saetze) rowState.steuerGehalten.current.add(satz);
