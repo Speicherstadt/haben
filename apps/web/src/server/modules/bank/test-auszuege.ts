@@ -1,6 +1,6 @@
 /* Auszüge für die Tests der Automatik (auto-zuordnung.ts), am Bankkonto und beim Zahlungsdienstleister. Alles erfunden. */
 
-/** PayPalZeile des englischen Aktivitätenexports von PayPal */
+/** Zeile des englischen Aktivitätenexports von PayPal */
 export interface PayPalZeile {
   tag?: string;
   name?: string;

@@ -70,7 +70,7 @@ In der **Übersicht** erscheinen Umsätze eines Dienstleisters, die seit über z
 Unter **⋯ › Name und Zweck …** schaltest du je Konto **Eindeutige Zahlungseingänge automatisch zuordnen** ein. Haben bucht dann nach jedem Abruf oder Import und einmal je Stunde Zahlungen von Kunden, bei denen nichts zu entscheiden ist, brutto wie beim Bestätigen von Hand. Es gelten die [Bedingungen der Bankkonten](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen) mit diesen Abweichungen:
 
 - Statt der Rechnungsnummer reicht die ganze [**Bestellnummer**](bank.md#vorschläge) der Rechnung (mindestens fünf Buchstaben oder Ziffern, darunter eine Ziffer; `#1042` reicht nicht, und `4500012345` zählt nicht in „4500012345-20“), wenn sie an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht und nicht deren Nummer ist, auch nicht bei einer bezahlten.
-- „Bestellung 1001“ oder „#1001“ meint die Bestellung, nicht die Rechnung mit der Nummer 1001.
+- Eine **Rechnungsnummer nur aus Ziffern** zählt, wenn sie als Rechnung dasteht („Rechnung 1001“, „Invoice #1001“) oder allein in einem Feld des Umsatzes. „Bestellung 1001“, `WC-1001` und `#1001` meinen eine Bestellung.
 - Die **Gebühr** bleibt offen, du buchst sie wie oben beschrieben.
 - Erstattungen, Rückbuchungen, Auszahlungen, [von Hand eingetragene](bank-von-hand.md) Umsätze, die Monatsumsätze von Google Play und App Store und die aus einer Fremdwährung umgerechneten Verkäufe von Amazon.co.uk, .pl und .se ordnest du selbst zu.
 

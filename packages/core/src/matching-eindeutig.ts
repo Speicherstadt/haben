@@ -1,6 +1,6 @@
 import { GRUND_BETRAG_EXAKT, GRUND_RECHNUNGSNUMMER, GRUND_VERWENDUNGSZWECK, istGrundReferenz, nenntPosten } from "./matching-gruende.ts";
-import { compact, istLangeBestellnummer, purposeContainsNumber } from "./matching-text.ts";
-import { type MatchTransaction, type OpenItem, type Suggestion, transactionHasReference } from "./matching.ts";
+import { compact, istLangeBestellnummer, nenntAlsRechnung, purposeContainsNumber } from "./matching-text.ts";
+import { type MatchTransaction, type OpenItem, type Suggestion, suggestMatches } from "./matching.ts";
 
 /**
  * Nummern, die an mehr als einer der Rechnungen stehen, in der Schreibweise jeder Rechnung; verglichen wie im Vorschlag
@@ -26,24 +26,18 @@ const nenntBestellung = ({ purpose }: Pick<MatchTransaction, "purpose">, { order
   ) ?? false;
 
 /**
- * Eine Nummer, die der Text als Bestellung einführt: „Bestellung 1001“, „Order #1001“, „Auftrag Nr. 1001“ oder nur
- * „#1001“, aber nicht „Rechnung #1001“
- */
-const BESTELLANGABE =
-  /\b(?:bestell[a-zäöüß]*|order|auftrag[a-zäöüß]*)[^a-z0-9·]{0,3}(?:(?:nr|nummer|number|no|id)[^a-z0-9·]{1,3})?[a-z0-9][^\s·,;]*|(?<!(?:rechnung|invoice)[^a-z0-9·]{0,3})#[^\s·,;]+/g;
-
-/**
  * Ob der Vorschlag die Rechnung so sicher nennt, dass die Bankliste ohne Klick buchen darf. Der Verwendungszweck der
  * Rechnung zählt schon im Vorschlag nur ohne angrenzende Buchstaben und Ziffern, die Referenz aus Haben nur ganz. Die
  * Rechnungsnummer zählt im Vorschlag schon, wenn nur ihr Ziffernteil für sich steht („Ware 1001“ für RE-1001); ohne
  * Klick muss sie ganz und für sich stehen, Groß- und Kleinschreibung und Trennzeichen wie im Vorschlag. Mit
- * `bestellnummerReicht` nennt der Umsatz Bestellungen: Die Bestellung 1001 ist dann nicht die Rechnung 1001.
+ * `bestellnummerReicht` nennt der Umsatz Bestellungen: Eine Nummer nur aus Ziffern muss dann als Rechnung dastehen, die
+ * Bestellung 1001 ist nicht die Rechnung 1001.
  */
 function nenntSicher(tx: Pick<MatchTransaction, "purpose">, { item, reasons }: Suggestion, bestellnummerReicht: boolean): boolean {
   if (reasons.some((grund) => grund === GRUND_VERWENDUNGSZWECK || istGrundReferenz(grund))) return true;
   if (bestellnummerReicht && nenntBestellung(tx, item)) return true;
-  const purpose = bestellnummerReicht ? tx.purpose.toLowerCase().replace(BESTELLANGABE, " · ") : tx.purpose;
-  return reasons.includes(GRUND_RECHNUNGSNUMMER) && purposeContainsNumber(purpose, item.number, "alphanumeric");
+  if (!reasons.includes(GRUND_RECHNUNGSNUMMER) || !purposeContainsNumber(tx.purpose, item.number, "alphanumeric")) return false;
+  return !bestellnummerReicht || /[a-z]/i.test(item.number) || nenntAlsRechnung(tx.purpose, item.number);
 }
 
 /**
@@ -75,24 +69,6 @@ export function eindeutigeRechnungszahlung(
   return einziger.reasons.includes(GRUND_BETRAG_EXAKT) && nenntSicher(tx, einziger, bestellnummerReicht) ? einziger : null;
 }
 
-/** Zahlt derselbe: gleiche IBAN oder gleicher Name, ohne Groß- und Kleinschreibung */
-const gleicheGegenpartei = (a: MatchTransaction, b: MatchTransaction): boolean =>
-  [
-    [a.counterpartyIban, b.counterpartyIban],
-    [a.counterpartyName, b.counterpartyName],
-  ].some(([x, y]) => !!x && !!y && compact(x) !== "" && compact(x) === compact(y));
-
-/**
- * Ob der Abgang den Zahlungseingang zur Rechnung `item` wieder zurückholt (Rücklastschrift, Rückbuchung, volle
- * Erstattung): derselbe Betrag am selben Tag oder später, und er nennt die Rechnung oder geht an den Zahler. Beide
- * stehen auf demselben Konto. Die Rechnung ist dann trotz des Eingangs nicht bezahlt, das entscheidet eine Person.
- */
-export function holtZahlungZurueck(abgang: MatchTransaction, eingang: MatchTransaction, item: OpenItem): boolean {
-  if (abgang.amount !== -eingang.amount || abgang.bookingDate < eingang.bookingDate) return false;
-  const nummern = [item.number, item.paymentReference ?? "", ...(item.orderReferences ?? [])];
-  return (
-    nummern.some((nummer) => purposeContainsNumber(abgang.purpose, nummer, "alphanumeric")) ||
-    (item.references?.some((referenz) => transactionHasReference(abgang, referenz)) ?? false) ||
-    gleicheGegenpartei(abgang, eingang)
-  );
-}
+/** Ob der Umsatz die Rechnung nennt, so wie es für einen Vorschlag reicht: auch ungenau oder nur über ihre Bestellnummer */
+export const nenntRechnungImVorschlag = (tx: MatchTransaction, item: OpenItem): boolean =>
+  suggestMatches(tx, [item], 1).some((vorschlag) => vorschlag.reasons.some(nenntPosten));

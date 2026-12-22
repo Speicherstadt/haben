@@ -557,7 +557,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Zahlungseingänge automatisch zuor
   it("ein Umsatz der REST-API, den eine Person nach einem Konflikt als weiteren übernimmt, bleibt ohne Klick ein Vorschlag", async () => {
     // Angriff: Die Quelle liefert erst einen harmlosen Eingang, dann dasselbe Ereignis mit Nummer und Betrag einer offenen
     // Rechnung. Wer den Konflikt mit „als weiteren Umsatz übernehmen“ klärt, legt den Umsatz an (import_resolutions, keine
-    // DkbZeile in import_movements), bestätigt aber keine Zuordnung
+    // Zeile in import_movements), bestätigt aber keine Zuordnung
     await firma();
     const { id: contactId } = await kunde();
     const r = await rechnung(contactId);

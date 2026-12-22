@@ -93,6 +93,25 @@ describe.skipIf(!testDatabaseUrl)("Automatische Zuordnung nach dem Abruf eines Z
     expect(await gebucht()).toEqual([]);
   });
 
+  it.each([
+    ["eine andere Zahlung desselben Käufers: die Rechnung ist bezahlt", "9XY12345AB678909Z", "", "2026-10-06"],
+    ["die zweite von zwei Zahlungen: die erste bezahlt die Rechnung", "9XY12345AB678903E", `Bestellung ${BESTELLUNG}`, "2026-10-05"],
+  ])("die Erstattung nennt mit ihrer Kennung %s", async (_fall, bezug, betreff, tag) => {
+    const rechnung = await testrechnung(await testkunde(), { bestellnummer: BESTELLUNG });
+    await einschalten();
+    const erste = { ...ZAHLUNG, transaction_info: { ...ZAHLUNG.transaction_info, transaction_initiation_date: `${tag}T09:14:00+0000` } };
+    const zweite = { ...ZAHLUNG, transaction_info: { ...ZAHLUNG.transaction_info, transaction_id: "9XY12345AB678903E" } };
+    const erstattung = {
+      ...ZAHLUNG,
+      transaction_info: { ...RUECKBUCHUNG.transaction_info, transaction_event_code: "T1107", paypal_reference_id: bezug, transaction_subject: betreff },
+    };
+    ereignisse = betreff ? [erste, zweite, erstattung] : [erste, erstattung];
+    expect(await paypal.syncPayPal(actor, JETZT)).toMatchObject({ error: null });
+    const [zuordnung, ...weitere] = await sql<{ tag: string; invoice_id: string }[]>`
+      select t.booking_date::text as tag, a.invoice_id from allocations a join bank_transactions t on t.id = a.transaction_id`;
+    expect([zuordnung, weitere]).toEqual([{ tag, invoice_id: rechnung.id }, []]);
+  });
+
   it("ohne die Einstellung bucht der Abruf nichts", async () => {
     await testrechnung(await testkunde(), { bestellnummer: BESTELLUNG });
     expect(await paypal.syncPayPal(actor, JETZT)).toMatchObject({ added: 2, error: null });

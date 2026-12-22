@@ -9,7 +9,7 @@ import { db, schema } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { ownAccounts } from "./accounts.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
-import { zurueckgeholt } from "./auto-zuordnung-rueckbuchung.ts";
+import { ohneZurueckgeholte, type ZahlungZurRechnung, zahlungenZu } from "./auto-zuordnung-rueckbuchung.ts";
 import { bestaetigeVorschlaege, type NurWenn } from "./bestaetigen.ts";
 import { openItems } from "./offene-posten.ts";
 import { listenGrenze, listTransactions, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
@@ -162,9 +162,10 @@ interface Meldung {
 const gemeldet = new Map<string, string>();
 
 /**
- * Die eindeutigen Zahlungseingänge mit ihrer Rechnung, der älteste zuerst: Von zwei Zahlungen derselben Rechnung ist die
- * zweite die doppelte, und bei Ist-Versteuerung bestimmt die erste den Monat der Umsatzsteuer (§ 13 Abs. 1 Nr. 1 b UStG).
- * Ohne die, die ihr Konto schon wieder zurückgebucht hat (auto-zuordnung-rueckbuchung.ts).
+ * Die Zahlungen zu den Rechnungen, die ein eindeutiger Eingang trifft, die älteste zuerst: Von zwei Zahlungen derselben
+ * Rechnung ist die zweite die doppelte, und bei Ist-Versteuerung bestimmt die erste den Monat der Umsatzsteuer (§ 13
+ * Abs. 1 Nr. 1 b UStG). Ohne die, die ihr Konto schon wieder zurückgebucht hat (auto-zuordnung-rueckbuchung.ts), aber
+ * mit denen, die nur eine Person zuordnen darf: `eindeutig` nennt die übrigen.
  */
 async function kandidatenVon(eingaenge: Awaited<ReturnType<typeof offeneEingaenge>>) {
   const [items, own] = await Promise.all([openItems(), ownAccounts()]);
@@ -179,10 +180,11 @@ async function kandidatenVon(eingaenge: Awaited<ReturnType<typeof offeneEingaeng
     const item = rechnungZu(eingang, items);
     return item ? [{ eingang, item }] : [];
   });
-  const zurueck = await zurueckgeholt(paare);
-  const kandidaten = paare.filter(({ eingang }) => !zurueck.has(eingang.id)).toSorted((a, b) => a.eingang.bookingDate.localeCompare(b.eingang.bookingDate));
+  const eindeutig = new Set(paare.map(({ eingang }) => eingang.id));
+  const rang = ({ eingang }: ZahlungZurRechnung) => `${eingang.bookingDate} ${eindeutig.has(eingang.id) ? 0 : 1}`;
+  const zahlungen = (await ohneZurueckgeholte(await zahlungenZu(paare))).toSorted((a, b) => rang(a).localeCompare(rang(b)));
   const nur: NurWenn = (zeile, posten) => rechnungZu(zeile, posten) !== null;
-  return { kandidaten, nur };
+  return { zahlungen, eindeutig, nur };
 }
 
 /**
@@ -190,8 +192,8 @@ async function kandidatenVon(eingaenge: Awaited<ReturnType<typeof offeneEingaeng
  * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste;
  * beim Zahlungsdienstleister brutto, seine Gebühr bleibt ein eigener offener Umsatz.
  * Jeder Umsatz in seiner eigenen Transaktion: Scheitert einer, bleiben die anderen gebucht, und zwei Eingänge zur selben
- * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Bleibt der erste liegen, bleibt es
- * auch der zweite. Ohne eingeschaltetes Konto kostet der Lauf eine Abfrage.
+ * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Bleibt der erste liegen, auch
+ * weil ihn nur eine Person zuordnen darf, bleibt es auch der zweite. Ohne eingeschaltetes Konto kostet der Lauf eine Abfrage.
  */
 async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
   const kontoIds = await kontenMitAutomatik();
@@ -201,9 +203,13 @@ async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
   const gebucht: number[] = [];
   const meldungen: Meldung[] = [];
   const liegengeblieben = new Set<string>();
-  for (const { eingang, item } of auswahl.kandidaten) {
+  for (const { eingang, item } of auswahl.zahlungen) {
     const { id, bookingDate, counterpartyName } = eingang;
     if (liegengeblieben.has(item.id)) continue;
+    if (!auswahl.eindeutig.has(id)) {
+      liegengeblieben.add(item.id);
+      continue;
+    }
     // Von Hand bucht Haben auch in einen gemeldeten Monat, und der Abgleich im Journal verlangt danach eine berichtigte
     // Meldung; ohne Klick sähe das niemand. Ein abgeschlossenes Jahr ließe die Buchung ohnehin scheitern
     if (await periodReported(db, bookingDate)) {

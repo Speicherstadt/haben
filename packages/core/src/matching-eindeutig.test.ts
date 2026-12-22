@@ -164,15 +164,67 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
     expect(beimDienstleister(umsatz({ purpose: "Bestellung WC-4000123456 · Shop" }), [bestellt])?.item.id).toBe("r31");
   });
 
-  it.each(["Bestellung #1001", "Payment for Order 1001", "Auftrag Nr. 1001", "Zahlung · #1001"])(
-    "„%s“ meint die Bestellung 1001, nicht die Rechnung mit der Nummer 1001",
+  it.each(["4000123456 / 20", "4000123456–20", "4000123456:20", "20–4000123456"])("auch „%s“ ist nicht die Bestellung 4000123456", (nummer) => {
+    expect(beimDienstleister(umsatz({ purpose: `Bestellung ${nummer}` }), [bestellt])).toBeNull();
+  });
+
+  it.each(["Bestellung 4000123456 06.10.2026", "Order 4000123456 - Etsy", "4000123456: Danke", "06.10.2026 - 4000123456"])(
+    "„%s“ nennt die Bestellung 4000123456",
     (purpose) => {
-      expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "1001" })])).toBeNull();
+      expect(beimDienstleister(umsatz({ purpose }), [bestellt])?.item.id).toBe("r31");
     },
   );
 
-  it.each(["Rechnung 1001", "Rechnung #1001", "Zahlung · 1001 · Danke", "Bestellung #1000 · Rechnung 1001"])("„%s“ nennt die Rechnung 1001", (purpose) => {
+  it.each([
+    "Bestellung #1001",
+    "Payment for Order 1001",
+    "Auftrag Nr. 1001",
+    "Zahlung · #1001",
+    "Express Checkout payment · WC-1001 · 9XY12345AB678901C",
+    "Zahlung · Best.-Nr. 1001",
+    "Zahlung · Onlinebestellung 1001",
+    "Zahlung · PO 1001",
+    "Zahlung · Order reference 1001",
+    "Zahlung · Bestellung vom 06.10.2026: 1001",
+    "Zahlung · Rechnung zur Bestellung 1001",
+    "Zahlung · Store 1001",
+    "Zahlung · Rechnung 1001A",
+  ])("„%s“ nennt die Rechnung mit der Nummer 1001 nicht", (purpose) => {
+    expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "1001" })])).toBeNull();
+  });
+
+  it.each([
+    "Rechnung 1001",
+    "Rechnung #1001",
+    "Zahlung · 1001 · Danke",
+    "1001",
+    "Bestellung #1000 · Rechnung 1001",
+    "Zahlung · Rechnungsnummer #1001",
+    "Zahlung · Rechnung Nr. #1001",
+    "Zahlung · Invoice No. #1001",
+    "Zahlung · RE-1001",
+    "Zahlung · Bestellung/Rechnung 1001",
+  ])("„%s“ nennt die Rechnung 1001", (purpose) => {
     expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "1001" })])?.item.id).toBe("r31");
+  });
+
+  it.each(["Zahlung · #RE-2026-0031", "Bestellung RE-2026-0031"])(
+    "„%s“ nennt die Rechnung RE-2026-0031: Mit Buchstaben ist sie keine Bestellnummer",
+    (purpose) => {
+      expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "RE-2026-0031" })])?.item.id).toBe("r31");
+    },
+  );
+
+  // Der Text kommt vom Käufer
+  it.each([
+    ["Leerzeichen", `1${" ".repeat(200_000)}`],
+    ["Wörter für Rechnung", "rechnung#re ".repeat(16_000)],
+    ["Felder", "· ".repeat(100_000)],
+    ["Ziffern mit Trennzeichen", "1-".repeat(100_000)],
+  ])("ein langer Text mit vielen Anfängen bleibt schnell: %s", (_fall, purpose) => {
+    const start = performance.now();
+    beimDienstleister(umsatz({ purpose: `${purpose} 1111111` }), [rechnung({ number: "1111111", orderReferences: ["11111111111111111111"] })]);
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 
   it("eine geteilte und eine eigene Bestellnummer im Umsatz: die eigene reicht", () => {
