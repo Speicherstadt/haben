@@ -1339,6 +1339,13 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await rechte.getByText("Weitere Rechte").click();
   await rechte.getByRole("checkbox", { name: /rechnungen:mahnen/ }).check();
   await expect(unbezahlt).toHaveCount(0);
+  // Mit beiden Rechten eine Quelle für beide, unter dem Festschreiben samt Haken; ohne Festschreiben wandert sie zum Mahnen
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
+  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(1);
+  await expect(unbezahlt).toHaveCount(1);
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).uncheck();
+  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(1);
+  await expect(unbezahlt).toHaveCount(0);
   await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();

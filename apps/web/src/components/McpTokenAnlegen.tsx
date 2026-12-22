@@ -58,7 +58,7 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
   } = useSubmitCheck({
     name: name.trim() === "" ? "Name fehlt." : null,
     scopes: selected.size === 0 ? "Bitte mindestens ein Recht wählen." : null,
-    finalizeSource: mitQuelle && !finalizeSource ? "Bitte die Quelle wählen, für deren Rechnungen die Rechte gelten." : null,
+    finalizeSource: mitQuelle && !finalizeSource ? "Quelle des Dienstes fehlt." : null,
   });
 
   useFokusNachSperre(busy);
@@ -290,8 +290,8 @@ function ErweiterteRechteAbschnitt({
   onFinalizeUnpaidChange: (aktiv: boolean) => void;
 }) {
   const basisId = useId();
-  // Die Wahl der Quelle steht unter dem letzten Recht der Quelle; sie gilt für alle
-  const letztesQuellenRecht = ERWEITERTE_RECHTE.filter((recht) => istQuellenScope(recht.scope)).at(-1)?.scope;
+  // Die Wahl der Quelle steht unter dem ersten gewählten Recht der Quelle und gilt für alle; mit dem Festschreiben dort wie bisher
+  const ersteGewaehlteQuelle = ERWEITERTE_RECHTE.find((recht) => istQuellenScope(recht.scope) && selected.has(recht.scope))?.scope;
   return (
     <Accordion inKarte>
       <EinklappAbschnitt id="mcp-erweiterte-rechte" titel="Weitere Rechte" kurz={erweiterteKurzstatus(selected)} offen={offen} onOffen={onOffen}>
@@ -322,7 +322,7 @@ function ErweiterteRechteAbschnitt({
                     {recht.hint}
                     {istQuelle && quellen.length === 0 && " Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat."}
                   </span>
-                  {recht.scope === letztesQuellenRecht && [...selected].some(istQuellenScope) && (
+                  {recht.scope === ersteGewaehlteQuelle && (
                     <DienstQuelle
                       festschreiben={selected.has(FESTSCHREIBEN_SCOPE)}
                       quellen={quellen}

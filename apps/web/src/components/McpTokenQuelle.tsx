@@ -24,10 +24,10 @@ export function DienstQuelle({
 }) {
   const hinweisId = useId();
   return (
-    <div className="token-festschreiben-quelle">
+    <div className="token-dienst-quelle">
       <Field
         label="Quelle des Dienstes"
-        hint="Die gewählten Rechte gelten nur für Rechnungen dieser Quelle (externalSource), für keine anderen."
+        hint="Alle gewählten Rechte der Quelle gelten nur für Rechnungen dieser Quelle (externalSource), für keine anderen."
         error={finalizeSourceError}
       >
         {(control) => (
