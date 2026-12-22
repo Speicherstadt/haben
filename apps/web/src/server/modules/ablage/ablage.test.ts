@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { empfaengerStarten, type Empfaenger } from "./test-empfaenger.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
-import { removeFile } from "../../storage.ts";
+import { loadFile, removeFile, storeFile } from "../../storage.ts";
 
 /**
  * Ablage festgeschriebener Rechnungen im Archiv gegen zwei nachgebaute Empfänger mit verschiedenen Feldnamen und
@@ -257,6 +257,23 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     expect(mitId.received.map((r) => [r.files.datei!.name, r.fields.titel])).toEqual([[alterName, alterName]]);
     expect(await zeile(gescheitert.id)).toMatchObject({ status: "uebertragen", filename: alterName });
     expect(await zeile(fertig.id)).toMatchObject({ filename: `Rechnung-${fertig.number}.pdf`, attempts: 1 });
+  });
+
+  it("behält den bisherigen Namen auch, wenn das PDF zwischen zwei Versuchen nicht lesbar war (#2535)", async () => {
+    await ablage.saveArchiveTarget(actor, zielMitId());
+    const invoice = await festschreiben();
+    const alterName = `Rechnung-${invoice.number}.pdf`;
+    // Fehlversuch aus der Zeit vor #2535, das Archiv kann die Datei schon haben
+    await sql`insert into archive_deliveries (invoice_id, url, filename, sha256, status, attempts, error) values
+      (${invoice.id}, ${mitId.url}, ${alterName}, ${invoice.pdfSha256}, 'fehler', 1, 'Keine Antwort')`;
+    const pdf = await loadFile(invoice.pdfSha256!);
+    await removeFile(invoice.pdfSha256!);
+    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 0, fehler: 1 });
+    expect(await zeile(invoice.id)).toMatchObject({ status: "fehler", filename: alterName, attempts: 2 });
+
+    await storeFile(pdf);
+    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 0 });
+    expect(mitId.received.map((r) => r.files.datei!.name)).toEqual([alterName]);
   });
 
   it("nimmt nach einem Wechsel der Datei den Namen der neuen, nicht den des Fehlversuchs (#2535)", async () => {
