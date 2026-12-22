@@ -48,6 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
   let abgleich: typeof import("./ki-iban-abgleich.ts");
   let bank: typeof import("../bank/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let cancellation: typeof import("./cancellation.ts");
   let documents: typeof import("./documents.ts");
   let service: TestService;
   let sql: postgres.Sql;
@@ -61,6 +62,7 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     abgleich = await import("./ki-iban-abgleich.ts");
     bank = await import("../bank/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    cancellation = await import("./cancellation.ts");
     documents = await import("./documents.ts");
   }, 30_000);
 
@@ -173,6 +175,23 @@ describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontak
     await sql`update documents set supplier_contact_id = ${contactId} where id = ${id}`;
     expect(await bank.documentIbanCheck(id)).toMatchObject({ art: "abweichend", kontaktIban: KONTAKT_IBAN, rechnungsIban: GELESENE_IBAN });
     expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
+  });
+
+  it("nach Storno und „Neu erfassen“ steht der Hinweis auch am neuen Beleg, auch beim zweiten Mal, vor und nach dem Buchen", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    let id = await kiBeleg(GELESENE_IBAN, contactId);
+    await documents.bookDocument(actor, id);
+    for (const tag of ["2026-10-05", "2026-10-06"]) {
+      await cancellation.cancelDocument(actor, id, { reason: "Falsche Kategorie" }, tag);
+      id = await cancellation.reenterDocument(actor, id);
+      // Dieselbe Datei und derselbe Kontakt, laut Beleg weiter von der KI ausgelesen
+      const [neu] = await sql`select extracted_by, supplier_contact_id from documents where id = ${id}`;
+      expect(neu).toEqual({ extracted_by: "ki", supplier_contact_id: contactId });
+      const erwartet = { kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE };
+      expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
+      await documents.bookDocument(actor, id);
+      expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
+    }
   });
 
   describe("wirkt nicht auf Zahlung und Bankabgleich", () => {
