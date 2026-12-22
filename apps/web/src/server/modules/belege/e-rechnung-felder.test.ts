@@ -40,13 +40,15 @@ describe("E-Rechnung mit eigenem Satz (#696)", () => {
       { taxRate: 780, net: 25_000, tax: 1_950 },
     ]);
     expect(fields.warnings).toEqual([
-      "7,8 %: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG), dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: Stell „Beträge“ auf „Brutto“ und wähle den Satz 0 %",
+      "7,8 %: Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§ 24 UStG); dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen die Zeile zu 7,8 %",
     ]);
   });
 
   it("in Fremdwährung bittet der Hinweis nicht um eine Bestätigung, die das Buchen ablehnt (#2805)", () => {
     const fields = fieldsFromEInvoice({ ...rechnung([{ rate: 810, base: 10_000, tax: 810 }]), currency: "CHF" });
-    expect(fields.warnings[0]).toBe("8,1\u00a0%: Ausländische Umsatzsteuer ist keine Vorsteuer. Stell „Beträge“ auf „Brutto“ und wähle den Satz 0 %");
+    expect(fields.warnings[0]).toBe(
+      "8,1\u00a0%: Ausländische Umsatzsteuer ist keine Vorsteuer. Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen die Zeile zu 8,1\u00a0%",
+    );
     const zuHoch = fieldsFromEInvoice({ ...rechnung([{ rate: 2700, base: 10_000, tax: 2_700 }]), currency: "HUF" });
     expect(zuHoch.warnings[0]).toContain("netto 100,00 HUF, Steuer 27,00 HUF");
   });

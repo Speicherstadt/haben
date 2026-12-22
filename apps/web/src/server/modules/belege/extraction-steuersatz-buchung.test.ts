@@ -31,11 +31,11 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     await sql?.end();
   });
 
-  async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
+  async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", kleinunternehmer = false) {
     await leeren(sql)`truncate document_cancellations, vat_returns, journal_lines, journal_entries, document_splits, document_amounts, documents,
       year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer)
-      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, false)`;
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, ${kleinunternehmer})`;
   }
 
   type Zeile = [satz: string, netto: string, steuer: string];
@@ -76,7 +76,9 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
       expect(amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual([[2000, 10_000, 2000]]);
       expect(positionen.map((p) => [p.description, p.taxRate, p.net, p.tax])).toEqual([["Ware 1", 2000, 10_000, 2000]]);
       expect(document).toMatchObject({ status: "neu", extractionStatus: "fertig", averageTaxRateApplies: false, statedGross: 12_000 });
-      expect(document.extractionError).toMatch(/^20\u00a0%: Vorsteuer nur als Durchschnittssatz .* wähle den Satz 0 %$/);
+      expect(document.extractionError).toMatch(
+        /^20\u00a0%: Vorsteuer gibt es nur, wenn .* dann setz den Haken unter den Positionen\. .* entferne in den Summen die Zeile zu 20\u00a0%$/,
+      );
       await expect(belege.bookDocument(actor, id)).rejects.toThrow(/20\u00a0%: Bestätige den Durchschnittssatz nach § 24 UStG/);
       expect(await buchungen()).toBe(0);
       expect((await belege.getDocument(id))!.document.status).toBe("neu");
@@ -113,6 +115,15 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     );
     await expect(belege.bookDocument(actor, id)).rejects.toThrow("Beträge fehlen");
     expect(await buchungen()).toBe(0);
+  }, 60_000);
+
+  it("Kleinunternehmer: kein Rat zu einem Haken, den das Formular nicht zeigt; gebucht wird ohne ihn", async () => {
+    await firma("SKR03", "ist", true);
+    const { id, document } = await ausgelesen([["7.8", "100.00", "7.80"]], "107.80");
+    expect(document.extractionError).toMatch(/^7,8\u00a0%: Vorsteuer gibt es nur, wenn .* \(§ 24 UStG\)\. Ausländische Umsatzsteuer/);
+    expect(document.extractionError).not.toContain("Haken");
+    await belege.bookDocument(actor, id);
+    expect((await belege.getDocument(id))!.document.status).toBe("gebucht");
   }, 60_000);
 
   it("19 % bucht wie bisher ohne Bestätigung", async () => {

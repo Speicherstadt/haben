@@ -232,7 +232,8 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
 
     const werte = (extraction: Record<string, unknown> | null, beleg = doc) => vorlageAusBeleg.vorlageWerteAusBeleg(beleg, extraction, "2026-12-16");
     const hinweis = (extraction: Record<string, unknown> | null, beleg = doc) => vorlageAusBeleg.vorlageHinweis(beleg, extraction);
-    const LEER_WEIL = "Deshalb sind die Beträge leer, trag sie selbst ein. Bei ausländischer Umsatzsteuer: „Nicht ausgewiesen“ und der Bruttobetrag.";
+    const LEER_WEIL =
+      "Deshalb sind die Beträge leer, trag Satz und Beträge selbst ein. Bei ausländischer Umsatzsteuer: „Nicht ausgewiesen“ und der Bruttobetrag.";
 
     it("weist der Beleg Steuer aus, steht nicht „Nicht ausgewiesen“ da, und der Hinweis nennt den Grund", () => {
       const zwanzig = { betraege: [zeile("20", "120.00", "24.00")] };

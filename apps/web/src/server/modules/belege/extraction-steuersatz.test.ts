@@ -32,13 +32,13 @@ const position = (beschreibung: string, steuersatz: string, netto: string) =>
 /** Durch das gemeinsame Schema wie bei jedem Anbieter, dann in Belegfelder */
 const felder = (extraction: Partial<Extraction>) => toFields(extractionSchema.parse({ ...basis, ...extraction }));
 
-/** Was bei ausländischer Umsatzsteuer hilft: Netto eingegeben ließe der Wechsel auf 0 % die Steuer übrig */
-const BRUTTO_NULL = "Stell „Beträge“ auf „Brutto“ und wähle den Satz 0 %";
+/** Was bei ausländischer Umsatzsteuer hilft; an einer gelesenen Steuer ohne Position hielte das Buchen an */
+const bruttoNull = (zeilen: string) => `Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen ${zeilen}`;
 /** Die Hinweise zu eigenen Sätzen, wie sie auch eine E-Rechnung bekommt (e-rechnung-felder.test.ts) */
 const eigenerSatz = (satz: string) =>
-  `${satz}: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG), dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${BRUTTO_NULL}`;
+  `${satz}: Vorsteuer gibt es nur, wenn das der Durchschnittssatz eines Land- oder Forstwirts ist (§ 24 UStG); dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${bruttoNull(`die Zeile zu ${satz}`)}`;
 const mehrereEigene = (saetze: string) =>
-  `${saetze}: Haben bucht höchstens einen eigenen Satz je Beleg. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${BRUTTO_NULL}`;
+  `${saetze}: Haben bucht höchstens einen eigenen Satz je Beleg. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${bruttoNull(`die Zeilen zu ${saetze}`)}`;
 
 describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
   it.each([
@@ -117,7 +117,7 @@ describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
   it("in Fremdwährung gibt es keinen eigenen Satz: Der Hinweis bittet nicht um eine Bestätigung", () => {
     const gelesen = felder({ waehrung: "CHF", betraege: [zeile("8.1", "100.00", "8.10")], brutto: "108.10" });
     expect(gelesen.amounts).toEqual([{ taxRate: 810, net: 10_000, tax: 810 }]);
-    expect(gelesen.warnings[0]).toBe(`8,1\u00a0%: Ausländische Umsatzsteuer ist keine Vorsteuer. ${BRUTTO_NULL}`);
+    expect(gelesen.warnings[0]).toBe(`8,1\u00a0%: Ausländische Umsatzsteuer ist keine Vorsteuer. ${bruttoNull("die Zeile zu 8,1\u00a0%")}`);
   });
 
   it("16 und 5 % sind im 2. Halbjahr 2020 Vorgaben; es zählt der Tag der Leistung", () => {
@@ -180,6 +180,9 @@ describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)
     expect(gelesen.reverseCharge).toBe(reverseCharge);
     expect(gelesen.warnings[0]).toMatch(/^Steuersatz .*netto 100,00/);
     expect(gelesen.warnings[0]).not.toMatch(/(mit|zu) 0\s%/);
+    expect(gelesen.warnings[0]).toMatch(
+      /\. Bei § 13b und innergemeinschaftlichem Erwerb gilt der deutsche Satz: Ergänze die Position mit dem Nettobetrag zu 19 oder 7 %$/,
+    );
   });
 
   it("nennt auch ohne lesbaren Betrag, was zu tun ist", () => {
