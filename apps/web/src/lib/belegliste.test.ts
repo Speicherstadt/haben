@@ -374,8 +374,8 @@ describe("betragText der Betragsspalte (#3398)", () => {
 });
 
 describe("Zahl der möglichen Dubletten (#1599)", () => {
-  it("am Merkmal der Liste: bis 99 genau, darüber „über 99“, weil die Abfrage nicht weiter zählt", () => {
-    expect([1, 2, 99, 100].map(dublettenText)).toEqual(["Mögliche Dublette", "2 mögliche Dubletten", "99 mögliche Dubletten", "über 99 mögliche Dubletten"]);
+  it("am Merkmal der Liste: bis 99 genau, darüber „Über 99“, weil die Abfrage nicht weiter zählt", () => {
+    expect([1, 2, 99, 100].map(dublettenText)).toEqual(["Mögliche Dublette", "2 mögliche Dubletten", "99 mögliche Dubletten", "Über 99 mögliche Dubletten"]);
   });
 
   it("am Beleg: Mehr als fünf nennt die Belegseite nicht, dann „mindestens“", () => {

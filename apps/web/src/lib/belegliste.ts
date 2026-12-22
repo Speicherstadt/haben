@@ -283,7 +283,7 @@ export const DUBLETTEN_GEZAEHLT = 99;
 /** Merkmal unter einer Zeile der Belegliste */
 export function dublettenText(anzahl: number): string {
   if (anzahl === 1) return "Mögliche Dublette";
-  return `${anzahl > DUBLETTEN_GEZAEHLT ? `über ${DUBLETTEN_GEZAEHLT}` : anzahl} mögliche Dubletten`;
+  return `${anzahl > DUBLETTEN_GEZAEHLT ? `Über ${DUBLETTEN_GEZAEHLT}` : anzahl} mögliche Dubletten`;
 }
 
 /* Texte der Spalten Lieferant und Kategorie; die Sortierung nimmt dieselben, damit die Liste so sortiert ist, wie sie aussieht */
