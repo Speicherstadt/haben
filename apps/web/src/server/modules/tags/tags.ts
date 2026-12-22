@@ -1,4 +1,4 @@
-import { sortTags, tagKey, tagName, tagNameProblem, type TagRef } from "@haben/core";
+import { sortTags, tagName, tagNameProblem, type TagRef } from "@haben/core";
 import { eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -47,24 +47,29 @@ const exists = (name: string) => new TagError(`Einen Tag „${name}“ gibt es s
  * Schreibweise schon gibt („messe“ zu „Messe“), nimmt den vorhandenen Tag.
  */
 export async function ensureTags(tx: Tx, names: readonly string[]): Promise<TagRef[]> {
+  const checked = names.map(checkedTagName);
+  if (checked.length === 0) return [];
+  // Klein geschrieben wie im Index, von Postgres: Bei „İ“ oder Schluss-Sigma weicht JavaScripts toLowerCase ab
+  const lowered = await tx.execute<{ name: string; key: string }>(
+    sql`select n as name, lower(n) as key from unnest(array[${sql.join(
+      checked.map((name) => sql`${name}`),
+      sql`, `,
+    )}]::text[]) with ordinality as u(n, i) order by i`,
+  );
   const wanted = new Map<string, string>();
-  for (const text of names) {
-    const name = checkedTagName(text);
-    if (!wanted.has(tagKey(name))) wanted.set(tagKey(name), name);
-  }
-  if (wanted.size === 0) return [];
+  for (const { name, key } of lowered) if (!wanted.has(key)) wanted.set(key, name);
   const keys = [...wanted.keys()];
   const find = () =>
     tx
-      .select({ id: t.id, name: t.name })
+      .select({ id: t.id, name: t.name, key: sql<string>`lower(${t.name})` })
       .from(t)
       .where(inArray(sql<string>`lower(${t.name})`, keys));
   const found = await find();
-  const known = new Set(found.map((tag) => tagKey(tag.name)));
+  const known = new Set(found.map((tag) => tag.key));
   const missing = [...wanted].filter(([key]) => !known.has(key)).map(([, name]) => ({ name }));
   // Legt ein anderer denselben Namen gleichzeitig an, gilt seiner
   if (missing.length > 0) await tx.insert(t).values(missing).onConflictDoNothing();
-  const byKey = new Map((missing.length > 0 ? await find() : found).map((tag) => [tagKey(tag.name), tag]));
+  const byKey = new Map((missing.length > 0 ? await find() : found).map(({ key, ...tag }) => [key, tag]));
   return keys.flatMap((key) => byKey.get(key) ?? []);
 }
 
@@ -81,10 +86,7 @@ export async function renameTag(actor: string, id: string, name: string): Promis
     const [current] = await tx.select({ name: t.name }).from(t).where(eq(t.id, id)).for("update");
     if (!current) throw new TagError("Tag nicht gefunden.");
     if (current.name === checked) return;
-    const [other] = await tx
-      .select({ id: t.id })
-      .from(t)
-      .where(sql`lower(${t.name}) = ${tagKey(checked)} and ${t.id} <> ${id}`);
+    const [other] = await tx.select({ id: t.id }).from(t).where(sql`lower(${t.name}) = lower(${checked}) and ${t.id} <> ${id}`);
     if (other) throw exists(checked);
     await tx.update(t).set({ name: checked, updatedAt: sql`now()` }).where(eq(t.id, id));
   }).catch((error: unknown) => {

@@ -17,10 +17,11 @@ export interface TagRef {
  * Schnellsuche nimmt „#Tag“ als Suche nach einem Tag). Ob er gültig ist, sagt `tagNameProblem`.
  */
 export function tagName(text: string): string {
+  // Rauten und Leerraum davor in einem Zug, sonst ergäbe „# #VIP“ erst „#VIP“ und angeglichen noch einmal „VIP“
   return text
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^#+\s*/, "");
+    .replace(/^[#\s]+/, "");
 }
 
 /** Warum ein angeglichener Name nicht geht, als Satz für die Oberfläche; null: er geht */
@@ -31,7 +32,11 @@ export function tagNameProblem(name: string): string | null {
   return null;
 }
 
-/** Schlüssel für die Eindeutigkeit, wie `lower(name)` im Index `tags_name_key`: „Messe“ und „messe“ sind derselbe Tag */
+/**
+ * Schlüssel für die Eindeutigkeit, wie `lower(name)` im Index `tags_name_key`: „Messe“ und „messe“ sind derselbe Tag. Bei
+ * wenigen Zeichen („İ“, Schluss-Sigma) schreibt Postgres anders klein als JavaScript; maßgeblich ist dort die Datenbank
+ * (`ensureTags`), hier nur die Auswahl im Feld.
+ */
 export const tagKey = (name: string) => tagName(name).toLowerCase();
 
 /** Derselbe Tag, ohne Rücksicht auf Groß- und Kleinschreibung und Leerraum */

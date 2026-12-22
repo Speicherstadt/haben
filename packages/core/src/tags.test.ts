@@ -11,6 +11,9 @@ describe("tagName", () => {
   it("nimmt das „#“ davor weg, auch mehrere und ein Leerzeichen danach", () => {
     expect(tagName("#Stammkunde")).toBe("Stammkunde");
     expect(tagName("## Stammkunde")).toBe("Stammkunde");
+    // Angeglichen bleibt angeglichen: ein zweiter Durchlauf ändert nichts mehr
+    expect(tagName("# #VIP")).toBe("VIP");
+    expect(tagName(tagName("# #VIP"))).toBe("VIP");
     expect(tagName("C#")).toBe("C#");
   });
 });
