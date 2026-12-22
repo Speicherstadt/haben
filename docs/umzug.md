@@ -81,7 +81,7 @@ Haben liest nur und ändert im alten Programm nichts; die einzige Ausnahme ist d
 
 - **Kontakte:** Gibt es in Haben schon einen Kontakt mit demselben Namen (Groß- und Kleinschreibung egal), der nicht aus derselben Quelle stammt, verknüpft Haben ihn, statt einen zweiten anzulegen; er behält seine Angaben. Der Fortschritt zählt das unter „verknüpft“.
 - **Belege:** Beträge rechnet Haben in Cent um; maßgeblich sind Brutto und Steuer des Belegs, Netto ergibt sich daraus. Entwürfe bleiben draußen.
-- **Fortsetzen:** Ein neuer Abruf überspringt alles, was schon im Archiv liegt, und holt fehlende Belege und Dateien nach.
+- **Fortsetzen:** Ein neuer Abruf überspringt alles, was schon im Archiv liegt, und holt fehlende Belege und Dateien nach. Bei sevDesk trägt er auch den [Zahlungsstand](sevdesk.md#zahlungen) nach.
 
 Der Schritt ist erledigt, wenn ein Lauf fertig und die Liste der fehlgeschlagenen Belege leer ist.
 
@@ -218,7 +218,7 @@ Für jedes Geschäftsjahr, aus dem Belege, Buchungen oder Dateien vorliegen, zei
 | Jeder Beleg hat eine Datei | kein Beleg des Jahres ohne Datei ist; bestätigte und Buchungen ohne Beleg zählen getrennt ([Dateistand](#dateistand)). **Belege mit fehlender Datei ansehen** zeigt die Liste |
 | DATEV-Buchungsstapel übernommen | Buchungen mit Datum in diesem Jahr eingelesen sind |
 | Jede Buchung mit Belegnummer findet ihren Beleg | jede Buchung mit Belegfeld 1 einen Beleg mit derselben Nummer (Leerzeichen, führende Nullen und Groß-/Kleinschreibung egal) oder über den Beleglink findet; Buchungen ohne Belegnummer, etwa Umbuchungen, zählt Haben nur |
-| Kein übernommener Posten schon vor dem Stichtag bezahlt | nur bei sevDesk und nur sichtbar, wenn nicht erfüllt: Nach einem späteren Abruf war ein übernommener Posten schon bis zum Stichtag ganz oder teilweise ausgeglichen. In Haben ändert sich nichts; prüfe ihn |
+| Kein übernommener Posten schon vor dem Stichtag bezahlt | nur bei sevDesk und nur sichtbar, wenn nicht erfüllt: Nach einem späteren Abruf war ein übernommener Posten schon bis zum Stichtag ganz oder teilweise ausgeglichen. In Haben ändert sich nichts; prüfe ihn. Bei einer Rechnung verschwindet der Punkt mit ihrer Stornorechnung, bei einem Beleg bleibt er stehen |
 | IDEA-Export archiviert | eine Datei der Art IDEA mit diesem Jahr vorliegt |
 | ELSTER-Protokolle archiviert | mindestens ein ELSTER-Protokoll mit diesem Jahr vorliegt |
 | Kontoauszüge archiviert | mindestens ein Kontoauszug mit diesem Jahr vorliegt |
