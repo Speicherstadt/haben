@@ -98,7 +98,16 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     async (art) => aufbauen(art),
   );
 
-  it.each(["document_cancellations", "payslips", "payslip_cancellations", "quotes", "assets", "leased_vehicle_years"])(
+  it.each([
+    "document_cancellations",
+    "payslips",
+    "payslip_cancellations",
+    "quotes",
+    "assets",
+    "leased_vehicle_years",
+    "bank_statements",
+    "bank_statement_cancellations",
+  ])(
     "baut %s aus dem Dokument wieder auf",
     async (art) => aufbauen(art),
   );
@@ -491,6 +500,7 @@ function fremdschluessel(kind: string, id: string): Record<string, string> {
     vat_return_filings: "vat_return_id",
     quote_lines: "quote_id",
     quote_attachments: "quote_id",
+    bank_statement_transactions: "statement_id",
   };
   return { [spalte[kind]!]: id };
 }

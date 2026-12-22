@@ -3907,6 +3907,20 @@
       "when": 1797937699666,
       "tag": "0557_bank_auto_fee_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797949998047,
+      "tag": "0558_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797950014632,
+      "tag": "0559_bank_kontoauszuege_trigger",
+      "breakpoints": true
     }
   ]
 }

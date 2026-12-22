@@ -174,6 +174,7 @@ export * from "./darlehen.ts";
 export * from "./ueberzahlung.ts";
 export * from "./direkt-kategorie.ts";
 export * from "./konto-angebot.ts";
+export * from "./kontoauszug.ts";
 export * from "./bareinnahme.ts";
 export * from "./cash-book.ts";
 export * from "./kleinunternehmer-stand.ts";

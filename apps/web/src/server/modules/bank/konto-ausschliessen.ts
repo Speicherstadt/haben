@@ -9,20 +9,24 @@ import { BankError } from "./bank-error.ts";
  * Gegenstück: Das Konto ist ausgeblendet, nimmt keinen Import und keinen Abruf mehr an und fehlt in Abgleich,
  * Vorschlägen und Export. Gelöscht wird nichts, die Umsätze bleiben in der Datenbank; der Schritt steht im
  * Änderungsprotokoll von bank_accounts. Erlaubt nur, solange kein Umsatz des Kontos zugeordnet, verrechnet oder
- * ausgebucht ist; dieselbe Regel prüft ein Trigger (0196), der auch eine gleichzeitige Zuordnung abfängt.
+ * ausgebucht ist; dieselbe Regel prüft ein Trigger (0196), der auch eine gleichzeitige Zuordnung abfängt. Ebenso wenig mit
+ * festgeschriebenem Kontoauszug (#2546); Festschreiben und Ausschließen sperren dafür beide das Konto.
  */
 
 /** Was dagegen spricht, das Konto auszuschließen; leer, wenn es geht */
 async function hindernis(tx: Pick<typeof db, "execute">, accountId: string): Promise<string | null> {
-  const [row] = await tx.execute<{ zugeordnet: boolean; verrechnet: boolean; ausgebucht: boolean }>(sql`
+  const [row] = await tx.execute<{ zugeordnet: boolean; verrechnet: boolean; ausgebucht: boolean; auszug: boolean }>(sql`
     select
       exists (select 1 from allocations a join bank_transactions t on t.id = a.transaction_id where t.bank_account_id = ${accountId}) as zugeordnet,
       exists (select 1 from bank_neutralizations n join bank_transactions t on t.id in (n.transaction_id, n.counter_transaction_id) where t.bank_account_id = ${accountId}) as verrechnet,
-      exists (select 1 from write_offs w join bank_transactions t on t.id = w.transaction_id where t.bank_account_id = ${accountId}) as ausgebucht
+      exists (select 1 from write_offs w join bank_transactions t on t.id = w.transaction_id where t.bank_account_id = ${accountId}) as ausgebucht,
+      exists (select 1 from bank_statements s where s.bank_account_id = ${accountId} and s.locked_at is not null
+        and not exists (select 1 from bank_statement_cancellations c where c.statement_id = s.id)) as auszug
   `);
   if (row?.zugeordnet) return "Ein Umsatz dieses Kontos ist schon zugeordnet. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
   if (row?.verrechnet) return "Ein Umsatz dieses Kontos ist schon verrechnet. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
   if (row?.ausgebucht) return "Zu einem Umsatz dieses Kontos gibt es eine Ausbuchung. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
+  if (row?.auszug) return "Zu diesem Konto gibt es einen festgeschriebenen Kontoauszug. Dann gehört das Konto zu dieser Firma und lässt sich nicht ausschließen.";
   return null;
 }
 
