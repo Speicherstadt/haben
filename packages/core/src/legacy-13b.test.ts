@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lexwareReverseCharge, REVERSE_CHARGE_FIELDS, unknownLexwareReverseCharge } from "./legacy-13b.ts";
 
-/* § 13b-Kategorien von Lexware Office und ihre Kennzahlen (#2706), Namen aus der Lexware-Hilfe (Artikel 548214 bis 548216) */
+/* § 13b- und Erwerbskategorien von Lexware Office und ihre Kennzahlen (#2706), Namen aus der Lexware-Hilfe (Artikel 548213 bis 548216) */
 
 const position = (name: string, net: number, rate = 1900) => ({ name, net, rate });
 const DATE = "2026-03-10";
@@ -53,17 +53,49 @@ describe("lexwareReverseCharge", () => {
       { net: 1_000, vatFields: null },
       { net: 500, vatFields: { rate: 1900, net: "46", tax: ["47", "67"] } },
     ]);
-    expect(unknownLexwareReverseCharge(positions)).toEqual(["Schrottlieferungen §13b"]);
+    expect(unknownLexwareReverseCharge(positions, DATE)).toEqual(["Schrottlieferungen §13b"]);
   });
 
-  it("Kategorien ohne § 13b, auch mit ähnlichen Namen, sind keine", () => {
-    const names = ["Fremdleistungen", "Beratung", "Werbung", "Bauleistungen", "Raum 13", "Innergemeinschaftlicher Erwerb", ""];
+  it.each(["Innergemeinschaftlicher Erwerb", "innergemeinschaftlicher\u00a0Erwerb"])("„%s“: Kz 89 zu 19 %, Kz 93 zu 7 %, Vorsteuer in Kz 61", (name) => {
+    expect(lexwareReverseCharge([position(name, 5_000), position(name, 3_000, 700), position(name, -1_000)], DATE)).toEqual([
+      { net: 4_000, vatFields: { rate: 1900, net: "89", tax: ["61"] } },
+      { net: 3_000, vatFields: { rate: 700, net: "93", tax: ["61"] } },
+    ]);
+  });
+
+  it.each([
+    [1600, "16"],
+    [500, "5"],
+    [0, "0"],
+  ])("Erwerb zu %i Basispunkten: null statt geraten, auch ohne Satz", (rate, percent) => {
+    const positions = [position("Innergemeinschaftlicher Erwerb", 2_000, rate), position("Innergemeinschaftlicher Erwerb", 500)];
+    expect(lexwareReverseCharge(positions, "2020-08-05")).toEqual([
+      { net: 2_000, vatFields: null },
+      { net: 500, vatFields: { rate: 1900, net: "89", tax: ["61"] } },
+    ]);
+    expect(unknownLexwareReverseCharge(positions, "2020-08-05")).toEqual([`Innergemeinschaftlicher Erwerb, ${percent}\u00a0%`]);
+  });
+
+  it("Erwerb zu 0 % im Jahr 2026: null, nicht der Regelsatz", () => {
+    // Solarmodule, § 12 Abs. 3 Nr. 2 UStG: Kz 90 (Vordruck USt 1 A 2026, Zeile 27), nicht Kz 89 und 61
+    const positions = [position("Innergemeinschaftlicher Erwerb", 4_000, 0)];
+    expect(lexwareReverseCharge(positions, DATE)).toEqual([{ net: 4_000, vatFields: null }]);
+    expect(unknownLexwareReverseCharge(positions, DATE)).toEqual(["Innergemeinschaftlicher Erwerb, 0\u00a0%"]);
+  });
+
+  it("andere Kategorien, auch mit ähnlichen Namen, sind keine", () => {
+    const names = ["Fremdleistungen", "Beratung", "Werbung", "Bauleistungen", "Raum 13", "Innergemeinschaftliche Lieferung", "Erwerb", ""];
     expect(
       lexwareReverseCharge(
         names.map((n) => position(n, 1_000)),
         DATE,
       ),
     ).toEqual([]);
-    expect(unknownLexwareReverseCharge(names.map((name) => ({ name })))).toEqual([]);
+    expect(
+      unknownLexwareReverseCharge(
+        names.map((n) => position(n, 1_000)),
+        DATE,
+      ),
+    ).toEqual([]);
   });
 });

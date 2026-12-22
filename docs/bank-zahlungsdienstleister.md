@@ -230,8 +230,9 @@ Statt der Monatsabrechnung kann Haben den Zahlungsverlauf von Etsy Payments selb
 
 **In Haben:**
 
-1. Unter **Einstellungen › Bank** in der Karte **Etsy Payments** App-Schlüssel und Geheimnis eintragen, **Abruf ab Monat** und unter **Automatischer Abruf** stündlich, täglich (Vorgabe), wöchentlich oder monatlich wählen, dann **Speichern**.
-2. **Verbinden** wählen und bei Etsy freigeben.
+1. Unter **Einstellungen › Bank › Konten hinzufügen › Zahlungsdienstleister hinzufügen** Etsy wählen und mit **Weiter** den Abruf über die API öffnen.
+2. In der Karte **Etsy Payments** App-Schlüssel und Geheimnis eintragen, **Abruf ab Monat** und unter **Automatischer Abruf** stündlich, täglich (Vorgabe), wöchentlich oder monatlich wählen, dann **Speichern**.
+3. **Verbinden** wählen und bei Etsy freigeben.
 
 Danach steht in der Karte „Verbunden mit“ und der Name des Shops. Gibt es noch kein Etsy-Konto, legt Haben eines mit dem Namen „Etsy“ an.
 

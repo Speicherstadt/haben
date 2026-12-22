@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Platzhalter von Compose, kein Template-String
-const WERT = "$" + "{HABEN_SETUP_CODE:-}";
+/** Platzhalter von Compose */
+const wert = (name: string) => `\${${name}:-}`;
 const root = new URL("../../../../", import.meta.url);
 
 /** Zeilen des Blocks `environment:` im Dienst `app` (eingerückt wie in den mitgelieferten Compose-Dateien) */
@@ -17,12 +17,12 @@ function umgebungVonApp(path: string): string[] {
 }
 
 // Compose nennt jede Variable einzeln; ohne die Zeile erreicht die .env die App nicht (#3207)
-describe("Compose reicht HABEN_SETUP_CODE durch", () => {
+describe.each(["HABEN_SETUP_CODE", "HABEN_AOT"])("Compose reicht %s durch", (name) => {
   it("deploy/compose.yml", () => {
-    expect(umgebungVonApp("deploy/compose.yml")).toContain(`HABEN_SETUP_CODE: ${WERT}`);
+    expect(umgebungVonApp("deploy/compose.yml")).toContain(`${name}: ${wert(name)}`);
   });
 
   it("deploy/coolify/compose.yml", () => {
-    expect(umgebungVonApp("deploy/coolify/compose.yml")).toContain(`- HABEN_SETUP_CODE=${WERT}`);
+    expect(umgebungVonApp("deploy/coolify/compose.yml")).toContain(`- ${name}=${wert(name)}`);
   });
 });

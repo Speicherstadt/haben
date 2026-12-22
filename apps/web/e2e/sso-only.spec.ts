@@ -296,7 +296,7 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
 
 test("Produktionsserver beendet sich bei fehlgeschlagener Datenbank-Startprüfung", async () => {
   test.skip(!process.env.E2E_SERVER_COMMAND, "Nur gegen den Produktionsbuild");
-  const child = spawn("bun", [".output/server/index.mjs"], {
+  const child = spawn("sh", ["-c", `exec ${process.env.E2E_SERVER_COMMAND}`], {
     env: serverEnvironment({
       ...process.env,
       DATABASE_URL: "postgres://test@127.0.0.1:1/startup_failure",
