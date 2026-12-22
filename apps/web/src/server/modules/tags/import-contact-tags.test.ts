@@ -127,6 +127,15 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
     expect(await tags.listTags()).toEqual([]);
   });
 
+  it("lässt einen umbenannten, gelöschten Tag auch weg, wenn jemand den letzten Namen neu anlegt, und nennt ihn", async () => {
+    await run({ [nordwerk]: ["Messe"] });
+    await rename("Messe", "Nord");
+    await tags.deleteTag("test-hand", await tagId("Nord"));
+    await byHand(rheinpixel, ["Nord"]);
+    expect(await run({ [nordwerk]: ["Nord"] })).toMatchObject({ assigned: 0, gone: [], skipped: ["Nord"] });
+    expect(await namesOf(nordwerk)).toEqual([]);
+  });
+
   it("nimmt von zwei Tags, die früher so hießen, den zuletzt so benannten", async () => {
     await byHand(nordwerk, ["Messe"]);
     await rename("Messe", "Alt");

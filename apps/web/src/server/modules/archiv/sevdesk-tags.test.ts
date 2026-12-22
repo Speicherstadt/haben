@@ -169,6 +169,15 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () =>
     ]);
   });
 
+  it("nennt eine Zuordnung, die ausbleibt, weil der Kontakt einen früheren Tag dieses Namens hatte", async () => {
+    await fetchAll();
+    await tags.renameTag(actor, (await tags.listTags()).find((t) => t.name === "Messe")!.id, "Archiv");
+    const { withActor } = await import("../../db/actor.ts");
+    const [rheinpixel] = await sql<{ id: string }[]>`select id from contacts where sevdesk_id = '8002'`;
+    await withActor(actor, (tx) => tags.writeContactTags(tx, rheinpixel!.id, ["Messe"]));
+    expect((await fetchAll()).progress.failed.map((f) => [f.number, f.message])).toEqual([["Tag „Messe“", expect.stringContaining("früher so hieß")]]);
+  });
+
   it("lässt beim Start einen laufenden Umzug und einen ohne Tags im Archiv in Ruhe", async () => {
     await catchUp();
     await finishedBeforeTags();

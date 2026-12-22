@@ -106,7 +106,11 @@ async function prepareTags(tx: Tx, nameByKey: ReadonlyMap<string, string>) {
   return matchTags(tx, [...nameByKey.keys()]);
 }
 
-/** Ob der Kontakt den Tag schon einmal hatte: das Ziel unter jedem Namen, einen früheren Tag nur unter diesem */
+/**
+ * Ob der Kontakt den Tag schon einmal hatte: das Ziel und einen Tag, der zuletzt so hieß, unter jedem Namen, einen früheren
+ * nur unter diesem. Damit fehlt ein umbenannter und dann gelöschter Tag auch an einem Kontakt, der ihn vor dem
+ * Umbenennen verlor; lieber das, als Gelöschtes zurückzuholen.
+ */
 function hadBefore(contactId: string, key: string, { tags, target }: Match, history: PairHistory): boolean {
   if (target !== null && history.any.has(joinKey(contactId, target))) return true;
   return tags.some((tag) => (tag.last ? history.any.has(joinKey(contactId, tag.id)) : history.named.has(joinKey(contactId, tag.id, key))));
