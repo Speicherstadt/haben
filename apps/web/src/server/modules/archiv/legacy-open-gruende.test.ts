@@ -29,6 +29,7 @@ describe("Neutraler Grund Umsatzsteuer", () => {
       rechtsform: "einzelunternehmen",
       effectiveGross: 100,
       accountingTypeUnclear: false,
+      onlyNonDeductible: false,
     }) as never;
 
   it("nennt die Option mit ihrem Namen aus „Buchen als“ (#3029)", () => {

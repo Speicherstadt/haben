@@ -19,6 +19,8 @@ const EIGENE: Record<string, [string, string]> = {
   zinsen233a: ["2105", "7308"],
   verspaetung: ["4396", "6436"],
   tanken: ["4530", "6530"],
+  bewirtung: ["4650", "6640"],
+  bewirtungNicht: ["4654", "6644"],
 };
 
 describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSystemNumber (Postgres)", () => {
@@ -74,16 +76,20 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     direction?: "einnahme" | "ausgabe";
     open?: boolean;
     tip?: number;
+    /** Zweite Position ohne Umsatzsteuer auf einem anderen Konto */
+    second?: { account: string; net: number };
   }) {
     const tax = values.tax ?? 0;
     const rate = tax === 0 ? 0 : 1900;
     const categories = [{ categoryId: values.account, name: "", rate, net: values.net, tax }];
     if (values.tip) categories.push({ categoryId: values.account, name: "", rate: 0, net: values.tip, tax: 0 });
-    const net = values.net + (values.tip ?? 0);
-    const taxes = values.tip
+    if (values.second) categories.push({ categoryId: values.second.account, name: "", rate: 0, net: values.second.net, tax: 0 });
+    const untaxed = (values.tip ?? 0) + (values.second?.net ?? 0);
+    const net = values.net + untaxed;
+    const taxes = untaxed
       ? [
           { rate, net: values.net, tax },
-          { rate: 0, net: values.tip, tax: 0 },
+          { rate: 0, net: untaxed, tax: 0 },
         ]
       : [{ rate, net, tax }];
     const payment = values.open
@@ -99,7 +105,10 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
       id: values.number,
       creditDebit: values.direction === "einnahme" ? "D" : "C",
       tip: values.tip ? String(values.tip / 100) : "0",
-      positions: [{ id: `${values.number}-1`, accountingType: { id: values.account, objectName: "AccountingType" } }],
+      positions: [values.account, ...(values.second ? [values.second.account] : [])].map((id, i) => ({
+        id: `${values.number}-${i + 1}`,
+        accountingType: { id, objectName: "AccountingType" },
+      })),
     };
     const [row] =
       await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, due_date, status, contact_name, net, tax, gross,
@@ -163,6 +172,22 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     expect(items.find((i) => i.number === "E-6")?.blocker).toBe("Darlehen – kein offener Posten; die Zahlung im Bankabgleich als „Darlehen“ zuordnen");
     expect(items.find((i) => i.number === "E-7")?.blocker).toMatch(/^Gewerbesteuer oder nicht abziehbare Nebenleistung zu Steuern – keine Betriebsausgabe/);
   });
+
+  it.each(["1", "2"] as const)(
+    "sevDesk-Konto mit accountingSystem %s: sperrt einen offenen Beleg ganz auf nicht abzugsfähiger Bewirtung, nicht die Aufteilung 70 zu 30",
+    async (system) => {
+      await setup(system);
+      await voucher({ number: "E-10", account: "bewirtungNicht", net: 10_000, open: true });
+      await voucher({ number: "E-11", account: "bewirtungNicht", net: 10_000, tax: 1_900, tip: 500, open: true });
+      await voucher({ number: "E-12", account: "bewirtung", net: 7_000, tax: 1_900, second: { account: "bewirtungNicht", net: 3_000 }, open: true });
+      const items = await legacy.openLegacyItems("2025-12-31");
+      const blocker = (number: string) => items.find((i) => i.number === number)?.blocker;
+      expect(blocker("E-10")).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+      expect(blocker("E-11")).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+      // Übernehmbar bis auf die Datei, die dieser Test nicht anlegt: Haben teilt die ganze Bewirtung selbst in 70 und 30 %
+      expect(blocker("E-12")).toBe("keine Datei aus sevDesk");
+    },
+  );
 
   it("Trinkgeld: bekommt Namen und Kontoart der Hauptposition, im Abgleich mit dem ganzen Betrag", async () => {
     await setup("2");

@@ -4,6 +4,7 @@ import { and, getTableColumns, inArray, isNotNull, ne, or, sql } from "drizzle-o
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { accountKindsLookup } from "./legacy-open-ust.ts";
 import { openStateAt } from "./legacy-open-stand.ts";
+import { onlyNonDeductibleLookup } from "./sevdesk-kategorie.ts";
 import { blockerFor, LISTED_TYPES, SALES } from "./legacy-open-gruende.ts";
 import { takeOver } from "./legacy-open-uebernahme.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -152,6 +153,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
   const withDatevImage = new Set(files.filter((f) => f.role === "datev-export" && f.mimeType.startsWith("image/")).map((f) => f.voucherId));
   const fileStates = await latestFileStates(candidates.map((c) => c.voucher.id));
   const accountKindsOf = await accountKindsLookup(candidates.map((c) => c.voucher));
+  const onlyNonDeductible = await onlyNonDeductibleLookup(candidates.map((c) => c.voucher));
   const { rechtsform } = await loadCompany();
   const journalCovered = new Set(
     (
@@ -186,6 +188,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
         rechtsform,
         effectiveGross: v.effectiveGross,
         accountingTypeUnclear: v.accountingTypeUnclear,
+        onlyNonDeductible: onlyNonDeductible(v),
       }) ??
       (!takenOver && journalCovered.has(v.id)
         ? "Quelljournal bereits übernommen: Forderungen und Verbindlichkeiten vor einer weiteren Eröffnungsbuchung abgleichen."

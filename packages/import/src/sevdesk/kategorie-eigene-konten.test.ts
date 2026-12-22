@@ -90,7 +90,8 @@ describe("sevAccountCategory: Nebenleistungen zu Steuern und Bewirtung (#3629)",
     expect(sevAccountCategory([{ skr03, skr04 }])).toMatchObject({ art: "neutral", kontoart: "ertragsteuern" });
   });
 
-  it("der nicht abzugsfähige Teil einer Bewirtung gehört zur Bewirtung", () => {
-    expect(sevAccountCategory([{ skr03: "4654", skr04: "6644" }])).toMatchObject({ art: "ausgabe", kategorie: "bewirtung" });
+  it("der nicht abzugsfähige Teil einer Bewirtung gehört zur Bewirtung und ist als solcher erkennbar", () => {
+    expect(sevAccountCategory([{ skr03: "4654", skr04: "6644" }])).toMatchObject({ art: "ausgabe", kategorie: "bewirtung", nichtAbziehbar: true });
+    expect(sevAccountCategory([{ skr03: "4650", skr04: "6640" }])).not.toHaveProperty("nichtAbziehbar");
   });
 });

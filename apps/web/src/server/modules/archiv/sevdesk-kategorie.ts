@@ -1,7 +1,7 @@
 import { legacyAccountKindOf, type ExpenseCategory, type LegacyAccountKind } from "@haben/core";
 import { sevAccountCategory, sevAccountNumbersOf, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
-import { db } from "../../db/index.ts";
+import { db, type schema } from "../../db/index.ts";
 import type { LegacyCategoryRow } from "../../db/schema.ts";
 
 /*
@@ -171,4 +171,26 @@ export function sevdeskExpenseCategory(
   const account = aligned[largest];
   const category = account ? resolve(account, known, sevAccountCategory) : null;
   return category?.art === "ausgabe" ? category.kategorie : null;
+}
+
+/**
+ * Beleg, dessen Positionen alle auf dem Konto der nicht abziehbaren Bewirtung stehen (SKR03 4654, SKR04 6644). Neben der
+ * abziehbaren Bewirtung (4650 / 6640) ist das Konto nur die Aufteilung 70 zu 30, die Haben aus der ganzen Bewirtung selbst rechnet.
+ */
+function onlyNonDeductible(categories: LegacyCategoryRow[], raw: unknown, known: SevdeskAccountCategories): boolean {
+  const accounts = accountsOfCategories(categories, sevdeskPositionAccountsOf(raw));
+  if (!accounts?.length) return false;
+  return accounts.every((account) => {
+    const category = account ? resolve(account, known, sevAccountCategory) : null;
+    return category?.art === "ausgabe" && category.nichtAbziehbar === true;
+  });
+}
+
+type VoucherRow = Pick<typeof schema.lexofficeVouchers.$inferSelect, "source" | "direction" | "categories" | "raw">;
+
+/** onlyNonDeductible je Ausgabebeleg aus sevDesk; der Kontostamm wird nur gelesen, wenn sevDesk dabei ist */
+export async function onlyNonDeductibleLookup(vouchers: readonly VoucherRow[]): Promise<(v: VoucherRow) => boolean> {
+  if (!vouchers.some((v) => v.source === "sevdesk")) return () => false;
+  const known = await loadSevdeskAccountCategories();
+  return (v) => v.source === "sevdesk" && v.direction === "ausgabe" && onlyNonDeductible(v.categories, v.raw, known);
 }
