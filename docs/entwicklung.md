@@ -322,7 +322,18 @@ Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was ein
   - Ein Durchlauf kann einen zweiten Stand sichern, `abzugSichern("<durchlauf>", page.context(), "<stand>")`, den Abschnitte mit `abzugEinspielen("<durchlauf>", "<abschnitt>", "<stand>")` übernehmen, etwa `gmbh` für `gmbh-geschaeftsbrief` und `gmbh-abschluss`. Die Tests vor dem zweiten Stand verlängern den Durchlauf. Das lohnt sich, solange er nicht länger braucht als der längste Durchlauf ohne Abschnitte in seinem Teil der CI: Alle Abschnitte beginnen erst, wenn diese fertig sind (`e2e/zuschnitt.ts`).
 - **`ohne-daten`** für Tests, die keine Daten brauchen.
 
-Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn er dessen Daten braucht, neue Daten dafür in `e2e/grundbestand/`. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist (`aufgeklappt`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
+Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn er dessen Daten braucht, neue Daten dafür in `e2e/grundbestand/`. Er wartet auf Ereignisse (`e2e/warten.ts`), nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage):
+
+- auf die Hydrierung: `gehe`, `warteAufHydrierung`
+- nach einer Navigation im Browser auf die geladene Seite: `warteAufSeite`
+- nach dem Klick auf einen Bankumsatz, bis er im Panel steht: `umsatzWaehlen` in `e2e/bank-panel.ts`
+- nach Speichern oder Buchen auf die Server-Functions: `mitServerAufrufen`
+- nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist: `aufgeklappt`
+- auf eine Antwort des Servers: `page.waitForResponse`
+- auf das, was die Seite danach zeigt: Assertionen wie `toBeVisible`, `expect.poll`
+- auf Zeit, die in der App vergehen muss: `page.clock`
+
+Soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen.
 
 Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEigenenServer` und `warteAufServer` aus `e2e/eigener-server.ts`: Endet der Server vorzeitig, scheitert das Warten sofort mit Exit-Code und Ausgabe.
 

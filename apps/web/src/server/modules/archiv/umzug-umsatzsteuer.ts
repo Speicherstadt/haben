@@ -1,5 +1,5 @@
 import { accountingTypeKinds, type AccountingTypeKinds, taxTypeOf } from "../auswertungen/index.ts";
-import { effectivePayment, paymentHistoryIssue, unclearFrom } from "../auswertungen/index.ts";
+import { effectivePayDate, effectivePayment, effectiveStatus, paymentHistoryIssue, unclearFrom } from "../auswertungen/index.ts";
 import { accountingTypeIssue } from "./sevdesk-kontoart.ts";
 import { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 import {
@@ -148,9 +148,9 @@ export async function legacyVouchersForPeriod(filter: {
           source: schema.lexofficeVouchers.source,
           direction: effectiveDirection("lexoffice_vouchers"),
           gross: effectiveAmount("lexoffice_vouchers", "gross"),
-          status: schema.lexofficeVouchers.status,
+          status: effectiveStatus("lexoffice_vouchers"),
           payment: effectivePayment("lexoffice_vouchers"),
-          payDate: sql<string | null>`${schema.lexofficeVouchers.raw}->>'payDate'`,
+          payDate: effectivePayDate("lexoffice_vouchers"),
         })
         .from(schema.lexofficeVouchers)
         .where(eq(schema.lexofficeVouchers.source, "sevdesk")),
@@ -189,7 +189,7 @@ export async function legacyVouchersForPeriod(filter: {
       accounting_type: AccountingTypeKinds | null;
       position_accounts: (SevdeskPositionAccount | null)[] | null;
     }>(sql`
-    select v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, v.currency, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
+    select v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, ${effectiveStatus("v")} as status, ${effectiveContactName("v")} as contact_name, v.currency, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
       ${effectiveTaxes("v")} as taxes, ${effectivePayment("v")} as payment, v.categories, coalesce((v.raw->>'privat')::boolean, false) as privat,
       ${taxTypeOf("v")} as tax_type,
       v.raw->'taxConditions'->>'taxSubType' as tax_sub_type,

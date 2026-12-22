@@ -124,7 +124,8 @@ lexoffice/               Nur bei übernommenem Altbestand: Rechnungen und Belege
                          Quelle; in Lexoffice-ID steht bei sevDesk Art und ID, z. B. invoice/123,
                          bei FastBill und MOCO mit Präfix, z. B. fastbill/invoice/123) mit
                          Originaldateien und Dateistand (belege.csv), Einzelzahlungen aus
-                         sevDesk (zahlungen.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
+                         sevDesk (zahlungen.csv), später nachgetragene Zahlungsstände aus
+                         sevDesk (zahlungsstand.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
                          ohne Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in
                          Haben für dasselbe Konto abdeckt), was an Dateien fehlte oder nachkam
                          (dateistand.csv), die Zeilen des

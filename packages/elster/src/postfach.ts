@@ -110,9 +110,11 @@ export function buildPostfachBestaetigungXml(ids: readonly string[], input: Post
   );
 }
 
+// Nur die gelesenen Attribute und kein Pfad je Knoten: Sonst wächst die Zeit mit Attributen mal Textstücken und mit der Länge der Namen
 const parser = new XMLParser({
-  ignoreAttributes: false,
+  ignoreAttributes: (name) => !["name", "id", "groesse"].includes(name),
   attributeNamePrefix: "@",
+  jPath: false,
   removeNSPrefix: true,
   parseTagValue: false,
   parseAttributeValue: false,

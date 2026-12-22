@@ -1,15 +1,15 @@
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
-import { legacyOpenAt, legacyReferencedInvoiceId, type TakeoverCutoff } from "@haben/core";
+import { legacyReferencedInvoiceId, type TakeoverCutoff } from "@haben/core";
 import { and, getTableColumns, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { accountKindsLookup } from "./legacy-open-ust.ts";
-import { mocoWriteOffUnclear } from "./moco-abgleich.ts";
+import { openStateAt } from "./legacy-open-stand.ts";
 import { blockerFor, LISTED_TYPES, SALES } from "./legacy-open-gruende.ts";
 import { takeOver } from "./legacy-open-uebernahme.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { latestFileStates } from "./dateistand.ts";
-import { effectivePayment, paymentHistoryIssue, settledOn } from "../auswertungen/index.ts";
+import { effectivePayDate, effectivePayment, effectiveStatus } from "../auswertungen/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { accountingTypeUnclear, effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 
@@ -49,9 +49,6 @@ async function shownCutoff(requested?: string | null): Promise<TakeoverCutoff> {
   return cutoff;
 }
 
-/** Stichtag für den Stand heute: keine Zahlung liegt danach */
-const TODAY_STATE = "9999-12-31";
-
 /**
  * Rechnungen, Eingangsbelege und Gutschriften aus Lexoffice oder sevDesk, die am Stichtag offen waren und in Haben bezahlt
  * werden, dazu heute offene nach dem Stichtag, Einnahmebelege (je mit Grund, nicht übernehmbar) und schon übernommene.
@@ -76,10 +73,6 @@ export async function openItemsOverview(
   return { cutoff, cutoffError, items: await itemsAt(cutoff.date) };
 }
 
-function sevPayDate(raw: Record<string, unknown>): string | null {
-  return typeof raw.payDate === "string" ? raw.payDate : null;
-}
-
 /** Archivbelege, die offene Posten sein können */
 async function openItemVouchers() {
   // Alle Archivbelege mit korrelierten Unterabfragen: mit JIT dauerte schon das Kompilieren Sekunden (ohne-jit.ts)
@@ -91,7 +84,9 @@ async function openItemVouchers() {
         direction: effectiveDirection("lexoffice_vouchers"),
         contactName: effectiveContactName("lexoffice_vouchers"),
         taxes: effectiveTaxes("lexoffice_vouchers"),
+        status: effectiveStatus("lexoffice_vouchers"),
         payment: effectivePayment("lexoffice_vouchers"),
+        payDate: effectivePayDate("lexoffice_vouchers"),
         effectiveGross: effectiveAmount("lexoffice_vouchers", "gross"),
         accountingTypeUnclear: accountingTypeUnclear("lexoffice_vouchers"),
       })
@@ -132,24 +127,7 @@ async function takenOverLookup() {
 async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
   const [vouchers, takenOverOf] = await Promise.all([openItemVouchers(), takenOverLookup()]);
   const candidates = vouchers
-    .map((v) => {
-      const issue = paymentHistoryIssue(v);
-      const settled = issue ? settledOn({ ...v, payDate: sevPayDate(v.raw) }) : null;
-      // Am Stichtag war die Rechnung noch eine Forderung; ihr Storno gehört dann in die Bücher von Haben
-      const cancelledLater = v.payment?.history === "storno" && v.date <= cutoff && v.payment.cancelledOn! > cutoff;
-      // Vor dem Stichtag ausgeglichen (oder heute ausgeglichen bei Belegen danach): sicher bezahlt, nichts offen
-      const writeOff = mocoWriteOffUnclear(v, cutoff);
-      const state = writeOff
-        ? writeOff
-        : cancelledLater
-          ? { open: Math.abs(v.gross), paidAfter: 0, issue: "Storno nach dem Stichtag" }
-          : settled && (settled <= cutoff || v.date > cutoff)
-            ? { open: 0, paidAfter: 0, issue: null }
-            : issue
-              ? { open: Math.abs(v.payment?.openAmount ?? v.gross), paidAfter: 0, issue }
-              : legacyOpenAt(v, v.date <= cutoff ? cutoff : TODAY_STATE);
-      return { voucher: v, state, takenOver: takenOverOf(v.id) };
-    })
+    .map((v) => ({ voucher: v, state: openStateAt(v, cutoff), takenOver: takenOverOf(v.id) }))
     // Ein Posten ohne offenen Betrag und ohne Problem ist kein offener Posten — auch dann nicht, wenn er
     // schon übernommen wurde. Sonst füllt eine vollständig bezahlte Altdatenbank die Tabelle mit 0,00-Zeilen.
     .filter((c) => (c.state.open > 0 || c.state.issue) && (c.takenOver || LISTED_TYPES.has(c.voucher.type)));

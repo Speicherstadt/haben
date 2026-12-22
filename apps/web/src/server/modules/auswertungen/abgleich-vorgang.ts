@@ -186,6 +186,7 @@ async function zuordnungen(year: number, q: Db | Tx): Promise<VorgangZeile[]> {
       amount: a.amount,
       ledgerIndex: ba.ledgerIndex,
       bankLedgerIndex: ba.bankLedgerIndex,
+      cardClearingAccount: ba.cardClearingAccount,
       name: t.counterpartyName,
     })
     .from(e)

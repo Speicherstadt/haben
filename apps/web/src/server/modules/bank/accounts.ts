@@ -10,26 +10,44 @@ import { bankOpenAmountSql as openAmountSql, echterImport } from "../../db/bank-
 import { today } from "../../today.ts";
 import { anfangsbestandEintragen, anfangsbestandMoeglich, anfangsbestandSchema, saldoAngaben } from "./dienstleister-saldo.ts";
 import { nichtPrivat, zaehlePrivat } from "./privat-kennzeichnung.ts";
-import { bankLedgerIndexSchema, freierLedgerIndex, geldkontoAendern, geldkontoFest, neuesSachkontoPruefen } from "./sachkonto.ts";
+import { bankLedgerIndexSchema, freierLedgerIndex, geldkontoAendern, geldkontoFest, neuesGeldkonto, neuesSachkontoPruefen } from "./sachkonto.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
 
 export const normalizeIban = (iban: string) => iban.replace(/\s/g, "").toUpperCase();
 
-const purposeSchema = z.enum(["geschaeft", "steuer", "ruecklage", "privat"]);
+const purposeSchema = z.enum(["geschaeft", "steuer", "ruecklage", "privat", "kreditkarte"]);
 
-export const accountSchema = z.object({
-  name: z.string().trim().min(1, "Name fehlt").max(100),
-  purpose: purposeSchema.default("geschaeft"),
-  iban: z
-    .string()
-    .transform(normalizeIban)
-    // Wie das Zahlungskonto (bankverbindungSchema): Form und Prüfziffer nach ISO 13616. Nur der Dialog läuft über dieses
-    // Schema; Import und Abruf legen Konten über accountForIban an, dort bleibt die Prüfung beim Import der Datei.
-    .refine(isValidIban, "IBAN ist ungültig (Prüfziffer oder Länge)"),
-  /** Eigenes Bank-Sachkonto (#1853); ohne Angabe die Bank 1200 bzw. 1800 */
-  bankLedgerIndex: bankLedgerIndexSchema.default(null),
-});
+/** Die letzten vier Ziffern der Karte zur Anzeige (#2615); Haben speichert nie die ganze Nummer */
+const cardLast4Schema = z
+  .string()
+  .trim()
+  .regex(/^(\d{4})?$/, "Trag nur die letzten vier Ziffern der Karte ein.");
+
+export const accountSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name fehlt").max(100),
+    purpose: purposeSchema.default("geschaeft"),
+    /** Nur eine Kreditkarte darf ohne IBAN sein (superRefine) */
+    iban: z
+      .string()
+      .transform(normalizeIban)
+      // Wie das Zahlungskonto (bankverbindungSchema): Form und Prüfziffer nach ISO 13616. Nur der Dialog läuft über dieses
+      // Schema; Import und Abruf legen Konten über accountForIban an, dort bleibt die Prüfung beim Import der Datei.
+      .refine((iban) => iban === "" || isValidIban(iban), "IBAN ist ungültig (Prüfziffer oder Länge)")
+      .default(""),
+    /** Eigenes Bank-Sachkonto (#1853); ohne Angabe die Bank 1200 bzw. 1800 */
+    bankLedgerIndex: bankLedgerIndexSchema.default(null),
+    /** Nur Kreditkarte (#2615): Kreditkartenabrechnung statt eigenem Verrechnungskonto */
+    cardClearingAccount: z.boolean().default(false),
+    cardLast4: cardLast4Schema.default(""),
+  })
+  .superRefine((value, ctx) => {
+    if (value.purpose !== "kreditkarte" && value.iban === "")
+      ctx.addIssue({ code: "custom", path: ["iban"], message: "IBAN ist ungültig (Prüfziffer oder Länge)" });
+    if (value.purpose !== "kreditkarte" && value.cardLast4)
+      ctx.addIssue({ code: "custom", path: ["cardLast4"], message: "Kartenziffern gehören nur zu einer Kreditkarte." });
+  });
 
 export async function listAccounts() {
   const accounts = await db.select().from(schema.bankAccounts).where(isNull(schema.bankAccounts.excludedAt)).orderBy(asc(schema.bankAccounts.name));
@@ -111,16 +129,24 @@ async function ueberfaelligeUmsaetze(bankAccountId: string): Promise<number> {
 }
 
 export async function createAccount(actor: string, input: z.input<typeof accountSchema>) {
-  const data = accountSchema.parse(input);
+  const { iban, bankLedgerIndex, cardClearingAccount, cardLast4, ...data } = accountSchema.parse(input);
   return withActor(actor, async (tx) => {
-    const [existing] = await tx.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, data.iban));
-    if (existing?.excludedAt)
-      throw new BankError(`Das Konto ${existing.name} mit dieser IBAN ist ausgeschlossen. Bitte erst unter „Ausgeschlossene Konten“ wieder aufnehmen.`);
-    if (existing) throw new BankError("Ein Konto mit dieser IBAN gibt es schon.");
-    await neuesSachkontoPruefen(tx, data.purpose, data.bankLedgerIndex, (await loadCompany(tx)).kontenrahmen);
-    const [created] = await tx.insert(schema.bankAccounts).values(data).returning();
+    if (iban) await ibanFrei(tx, iban);
+    const wahl = { purpose: data.purpose, bankLedgerIndex, cardClearingAccount };
+    const geldkonto = await neuesGeldkonto(tx, wahl, (await loadCompany(tx)).kontenrahmen);
+    const [created] = await tx
+      .insert(schema.bankAccounts)
+      .values({ ...data, iban: iban || null, cardLast4: cardLast4 || null, ...geldkonto })
+      .returning();
     return created!;
   });
+}
+
+async function ibanFrei(tx: Tx, iban: string) {
+  const [existing] = await tx.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, iban));
+  if (existing?.excludedAt)
+    throw new BankError(`Das Konto ${existing.name} mit dieser IBAN ist ausgeschlossen. Bitte erst unter „Ausgeschlossene Konten“ wieder aufnehmen.`);
+  if (existing) throw new BankError("Ein Konto mit dieser IBAN gibt es schon.");
 }
 
 /** Zweck nur bei Bankkonten; ein Zahlungsdienstleister bleibt einer. Der Marktplatz lässt sich nur ändern, solange das Konto leer ist (§ Marktplatzprüfung). */
@@ -131,6 +157,10 @@ export const accountSettingsSchema = z.object({
   marketplace: z.string().trim().min(1).max(40).optional(),
   /** Geldkonto (#1853): undefined lässt es; null die Bank bzw. beim Zahlungsdienstleister das Verrechnungskonto */
   bankLedgerIndex: bankLedgerIndexSchema.optional(),
+  /** Nur Kreditkarte (#2615): Kreditkartenabrechnung statt Verrechnungskonto; undefined lässt es */
+  cardClearingAccount: z.boolean().optional(),
+  /** Nur Kreditkarte; leer löscht die Ziffern, undefined lässt sie */
+  cardLast4: cardLast4Schema.optional(),
   /** Stand am Ende des Stichtags, Grundlage des Saldos, wo kein Auszug ihn nennt (#2503, #2735) */
   anfangsbestand: anfangsbestandSchema.optional(),
   defaultKost1Id: z.uuid().nullish(),
@@ -141,11 +171,11 @@ export const accountSettingsSchema = z.object({
   autoFeeBookingEnabled: z.boolean().optional(),
 });
 
-/** Die Automatik gibt es am Bankkonto und am Zahlungsdienstleister (#3714): Ein Privatkonto bucht keine Rechnungen */
+/** Die Automatik gibt es am Bankkonto und am Zahlungsdienstleister (#3714): Privatkonto und Kreditkarte buchen keine Rechnungen */
 function automatik(account: typeof schema.bankAccounts.$inferSelect, purpose: string, gewuenscht: boolean | undefined): boolean {
-  const moeglich = purpose !== "privat";
+  const moeglich = purpose !== "privat" && purpose !== "kreditkarte";
   if (gewuenscht && !moeglich)
-    throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto oder Zahlungsdienstleister, nicht am Privatkonto.");
+    throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto oder Zahlungsdienstleister, nicht an Privatkonto oder Kreditkarte.");
   return moeglich && (gewuenscht ?? account.autoAllocationEnabled);
 }
 
@@ -196,7 +226,7 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
     if (input.anfangsbestand && !(await anfangsbestandMoeglich(tx, { id: account.id, purpose }))) {
       throw new BankError("Einen Anfangsbestand gibt es nur ohne Kontoauszug mit Salden und nicht beim Privatkonto.");
     }
-    const geldkonto = await geldkontoAendern(tx, account, purpose, input.bankLedgerIndex, (await loadCompany(tx)).kontenrahmen);
+    const geldkonto = await geldkontoAendern(tx, account, purpose, input, (await loadCompany(tx)).kontenrahmen);
     const kostenstellen = await kontokostenstellen(tx, account, input);
     await tx
       .update(schema.bankAccounts)
@@ -205,6 +235,7 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
         purpose,
         marketplace,
         autoAllocationEnabled: automatik(account, purpose, input.autoAllocationEnabled),
+        cardLast4: purpose === "kreditkarte" ? (input.cardLast4 === undefined ? account.cardLast4 : input.cardLast4 || null) : null,
         autoFeeBookingEnabled: gebuehrenautomatik(account, purpose, input.autoFeeBookingEnabled),
         ...geldkonto,
         ...kostenstellen,

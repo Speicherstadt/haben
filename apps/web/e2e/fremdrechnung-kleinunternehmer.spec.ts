@@ -2,7 +2,7 @@ import { direktBuchen } from "./bank-panel.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { day } from "./daten.ts";
 import { CUSTOMERS, dkb, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
-import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
+import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { gehe } from "./warten.ts";
 
@@ -61,14 +61,14 @@ test("Kleinunternehmer: § 19 oder Auslandsleistung mit Pflicht-Leistungsort; ü
 
   // 120.000 € netto liegen über der Jahresgrenze: Rückfrage; bei „Abbrechen“ bleibt alles, wie es ist
   const frage = page.getByRole("dialog", { name: /möglicher Überschreitung der Umsatzgrenze/ });
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await uebernehmen(page);
   await expect(frage).toBeVisible();
   await expect(frage).toContainText("120.000,00");
   await frage.getByRole("button", { name: "Abbrechen", exact: true }).click();
   await expect(frage).toHaveCount(0);
   await expect(page).toHaveURL(/\/rechnungen$/);
 
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await uebernehmen(page);
   await expect(frage).toBeVisible();
   await frage.getByRole("button", { name: "Trotzdem übernehmen", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);

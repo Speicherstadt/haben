@@ -13,6 +13,7 @@ import {
   SYNC_PREFIX,
   syncToken,
   wurzelEigenschaften,
+  zuVieleNamen,
   type Wahl,
 } from "./eigenschaften.ts";
 
@@ -111,8 +112,7 @@ async function propfind(request: Request, ziel: Ziel): Promise<Response> {
   return xml(207, multistatus([antwort(ziel.href, eigene, wahl), ...darunter.map(([href, eigenschaften]) => antwort(href, eigenschaften, wahl))]));
 }
 
-const zeichen = (namen: string[]) => namen.reduce((summe, name) => summe + name.length, 0);
-const zuViele = (wahl: Wahl) => wahl.art === "auswahl" && (wahl.namen.length > MAX_EIGENSCHAFTEN || zeichen(wahl.namen) > MAX_NAMENSZEICHEN);
+const zuViele = (wahl: Wahl) => wahl.art === "auswahl" && zuVieleNamen(wahl.namen);
 const zuVieleText = `Höchstens ${MAX_EIGENSCHAFTEN} Eigenschaften mit zusammen ${MAX_NAMENSZEICHEN} Zeichen je Anfrage.`;
 
 function wahlAusReport(report: XmlElement): Wahl {
