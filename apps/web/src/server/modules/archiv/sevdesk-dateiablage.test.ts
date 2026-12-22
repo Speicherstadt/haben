@@ -159,6 +159,31 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateiablage, Kontaktfelder, Zeiten u
     documents = ablageFixture.Document.objects.map(withHash);
   });
 
+  it("überspringt die Kopie eines Auftrags, den Haben schon mit Datei hat, und eine Datei mit dem Inhalt einer Auftragsdatei", async () => {
+    // Auftrag 4201 mit PDF, Auftrag 4202 ohne Datei: dessen Kopie aus der Ablage kommt ins Archiv
+    for (const id of ["4201", "4202"])
+      await sql`insert into legacy_order_documents (external_id, source, import_id, kind, number, date, status, contact_name, currency, raw)
+        values (${id}, 'sevdesk', (select id from lexoffice_imports limit 1), 'AN', ${`AN-${id}`}, '2026-12-16', '200', 'Kunde', 'EUR', '{}'::jsonb)`;
+    await sql`insert into legacy_order_files (order_id, filename, mime_type, sha256, size, origin)
+      values ((select id from legacy_order_documents where external_id = '4201'), 'AN-4201.pdf', 'application/pdf', ${sha(bytesOf("order-4201"))}, 10, 'sevdesk')`;
+    const copy = ablageFixture.Document.objects[0]!;
+    const loose = ablageFixture.Document.objects[3]!;
+    documents = [
+      ...ablageFixture.Document.objects.map(withHash),
+      { ...copy, id: "3041", contentHash: null, baseObject: { id: "4201", objectName: "Order" } },
+      { ...copy, id: "3042", contentHash: null, baseObject: { id: "4202", objectName: "Order" } },
+      { ...loose, id: "3043", contentHash: sha(bytesOf("order-4201")) },
+    ];
+    downloads.length = 0;
+    await sevdesk.startSevdeskImport("test-user", { wait: true });
+    expect(downloads).toEqual(["3042"]);
+    const ids = (await archived()).map((r) => r.document_id);
+    expect(ids).toContain("3042");
+    expect(ids).not.toContain("3041");
+    expect(ids).not.toContain("3043");
+    documents = ablageFixture.Document.objects.map(withHash);
+  });
+
   it("füllt die Leitweg-ID nur in leere Felder und nennt, was Haben nicht übernimmt", async () => {
     const leitweg = await sql<
       { sevdesk_id: string; leitweg_id: string }[]

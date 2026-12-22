@@ -201,7 +201,7 @@ Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) k
 
 ### Dateiablage, Zeiten und Textvorlagen
 
-**Dateiablage:** Dateien an Kontakten und ohne Bezug legt Haben als „Sonstiges“ ins Archiv, im Jahr des Hochladens, mit Ordner und Kontakt in der Notiz. Das PDF einer Rechnung, Gutschrift oder eines Auftrags, das sevDesk im Ordner des Kontakts ablegt, kommt nicht noch einmal, wenn Haben den Beleg oder Auftrag schon übernommen hat. Ein erneuter Abruf holt nur neue Dateien.
+**Dateiablage:** Dateien an Kontakten und ohne Bezug legt Haben als „Sonstiges“ ins Archiv, im Jahr des Hochladens, mit Ordner und Kontakt in der Notiz. Das PDF einer Rechnung, Gutschrift oder eines Auftrags, das sevDesk im Ordner des Kontakts ablegt, kommt nicht noch einmal, wenn Haben den Beleg oder Auftrag schon mit Datei übernommen hat. Ein erneuter Abruf holt nur neue Dateien.
 
 **Zeiten** und **Textvorlagen** stehen im Archiv und im Jahresexport (`sevdesk/zeiten.csv` je Jahr, `sevdesk/textvorlagen.csv` in jedem Jahr). Offene Zeiten werden keine Leistungen in Haben.
 
