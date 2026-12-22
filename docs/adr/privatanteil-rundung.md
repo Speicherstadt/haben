@@ -191,4 +191,6 @@ Im Entwurf trägt in einem Satz mit Plus- und Minus-Positionen jede Position die
 
 ### Nachtrag: Steuer einer Privatentnahme als eigene Position (22.12.2026)
 
-Das Belegformular schickt die gespeicherte Steuer einer Entnahme ohne Verweis nur mit, solange Netto und Steuer ihres Satzes bleiben. Ändert sich nur eine andere Position und rechnet Haben die Steuer des Satzes aus den Positionen, gilt sie weiter, wenn sie zum Betrag im Feld passt. Sonst verteilt Haben die Steuer des Satzes neu nach Netto. Bliebe die alte stehen, ginge der ganze Unterschied an den Betrieb: Bei 100,00 € betrieblich und 40,00 € privat, von 20,00 € auf 26,60 € Steuer laut Beleg berichtigt, wären es 20,89 € Vorsteuer statt 19,00 €.
+Das Belegformular schickt die gespeicherte Steuer einer Entnahme ohne Verweis nur mit, solange die Entnahme selbst und Netto und Steuer ihres Satzes bleiben. Ändert sich nur eine andere Position und rechnet Haben die Steuer des Satzes aus den Positionen, gilt sie weiter, wenn sie zum Betrag im Feld passt. Sonst verteilt Haben die Steuer des Satzes neu nach Netto. Bliebe die alte stehen, ginge der ganze Unterschied an den Betrieb: Bei 100,00 € betrieblich und 40,00 € privat, von 20,00 € auf 26,60 € Steuer laut Beleg berichtigt, wären es 20,89 € Vorsteuer statt 19,00 €.
+
+Bei einer [Abrechnung über einen Zeitraum](abrechnung-zeitraum.md) geht sie mit, solange die Entnahme selbst bleibt: Die Steuer je Satz gehört dort zur Differenz.

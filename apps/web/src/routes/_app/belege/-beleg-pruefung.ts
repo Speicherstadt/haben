@@ -18,6 +18,7 @@ import { parseVorsteuerAnteil, satzGesperrt } from "../../../components/Vorsteue
 import { isEuVatId, leistungsendeFehler, teilleistungenWaehlbar } from "../../../components/WeitereAngaben.tsx";
 import { averageRateConfirmed, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
 import { parseUsefulLifeMonths } from "../../../lib/format.ts";
+import { mitGeltenderSteuer } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import {
   gefuellt,
@@ -34,7 +35,6 @@ import { anteilFehler, positionVon, privatBetragFehler } from "./-beleg-privatan
 import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
 import { RUNDUNG_MINDESTNUTZUNG, vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
-import { mitGeltenderSteuer } from "./-beleg-entnahme-steuer.ts";
 
 // Aus dem Eingabestand des Belegformulars gerechnet: gelesene Beträge, Summen, Fehler je Feld und was gespeichert wird
 

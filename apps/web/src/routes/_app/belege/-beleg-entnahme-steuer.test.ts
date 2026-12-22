@@ -114,7 +114,7 @@ describe("Gespeicherte Steuer einer Privatentnahme, wenn sich die Steuer ihres S
 });
 
 describe("Gespeicherte Steuer einer Privatentnahme bleibt", () => {
-  // 15,00 € brutto privat sind 12,60 € und 2,40 €; nach Netto verteilt wären es 2,39 €
+  // Gespeichert trägt die Entnahme 12,60 € und 2,40 €; nach Netto verteilt wären es 2,39 €
   const RUNDUNGSCENT: readonly Zeile[] = [
     ["telefon", 10_000, 1_900],
     ["privatentnahme", 1_260, 240],

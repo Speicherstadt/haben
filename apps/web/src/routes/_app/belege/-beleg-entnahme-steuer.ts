@@ -12,7 +12,8 @@ type Satzbetrag = NettoSteuer & { taxRate: BasisPoints };
 
 /**
  * Die Positionen ohne die Steuer, die nicht mehr zu ihrem Satz passt. Ändert sich nur eine andere Position und rechnet Haben
- * die Steuer des Satzes aus den Positionen, gilt sie weiter, wenn sie zum Betrag im Feld passt: 15,00 € bleiben 15,00 €.
+ * die Steuer des Satzes aus den Positionen, gilt sie weiter, wenn sie zum Betrag im Feld passt. So bleibt das gespeicherte
+ * Brutto der Entnahme.
  */
 export function mitGeltenderSteuer(positionen: readonly PositionState[], saetze: readonly Satzbetrag[], basis: Basis): readonly PositionState[] {
   if (positionen.every((p) => p.tax === null)) return positionen;
