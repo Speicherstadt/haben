@@ -221,7 +221,7 @@ test("Belegtexte: Platzhalter vollständig speichern und je Sprache zurücksetze
   const deutsch = dialog.getByRole("region", { name: "Deutsch" });
   const text = deutsch.getByRole("textbox", { name: "Deutsch" });
   await text.fill("Bitte überweisen.");
-  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern und schließen" }).click());
+  await dialog.getByRole("button", { name: "Speichern und schließen" }).click();
   await expect(text).toHaveAttribute("aria-invalid", "true");
   await expect(deutsch.getByText("Platzhalter {faellig} fehlt im Text.")).toBeVisible();
   await text.fill("Bitte zahle bis {faellig}.");
