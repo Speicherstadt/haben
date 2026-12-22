@@ -443,6 +443,17 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     expect((await sql`select kreditor_nr from contacts`)[0]!.kreditor_nr).toBe(70000);
   });
 
+  it("überspringt bei der Vergabe auch einen früheren Sammelkreditor, der noch freigehalten ist", async () => {
+    await reset("SKR03", "soll");
+    // Erst 70000, dann 70001: Beide sind freigehalten, nur 70001 steht in den Einstellungen
+    await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
+    await datev.saveDatevNumbers(actor, einstellung(70001), ANFANG_2026);
+    const papierwerk = await contacts.createContact(actor, lieferant("Papierwerk Süd AG"));
+    await beleg(papierwerk.id, 119_00);
+    await datev.datevExport(2026, HERBST_2026, inhaber);
+    expect((await sql`select kreditor_nr from contacts`)[0]!.kreditor_nr).toBe(70002);
+  });
+
   it("ändert oder leert ihn für Jahre mit Buchungen bis heute nur mit Bestätigung; die alte Nummer bleibt freigehalten", async () => {
     await reset("SKR04", "ist");
     await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
