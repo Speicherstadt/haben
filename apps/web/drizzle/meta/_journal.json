@@ -3960,15 +3960,29 @@
     {
       "idx": 565,
       "version": "7",
-      "when": 1797966029535,
-      "tag": "0565_zahlungsstand_umzug",
+      "when": 1797968885963,
+      "tag": "0565_bank_kreditkarte",
       "breakpoints": true
     },
     {
       "idx": 566,
       "version": "7",
-      "when": 1797966033311,
-      "tag": "0566_zahlungsstand_umzug_trigger",
+      "when": 1797968899938,
+      "tag": "0566_bank_kreditkarte_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 567,
+      "version": "7",
+      "when": 1797972664504,
+      "tag": "0567_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 568,
+      "version": "7",
+      "when": 1797972684878,
+      "tag": "0568_zahlungsstand_umzug_trigger",
       "breakpoints": true
     }
   ]

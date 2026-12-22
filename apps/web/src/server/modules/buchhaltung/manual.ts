@@ -16,10 +16,10 @@ import {
   MONTHS,
   wirtschaftsjahrZu,
 } from "@haben/core";
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { gbrPartnerNumberSchema, gbrPartnerWahl, gbrPrivatZeilen, kleinunternehmerHistory, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
@@ -66,6 +66,16 @@ export const manualEntrySchema = z.object({
 
 export type ManualEntryInput = z.input<typeof manualEntrySchema>;
 
+/** Ob eine Kreditkarte auf die Kreditkartenabrechnung bucht (#2615); dann führt „Bank“ das Konto */
+export async function karteAufAbrechnung(q: Db | Tx = db): Promise<boolean> {
+  const [karte] = await q
+    .select({ id: schema.bankAccounts.id })
+    .from(schema.bankAccounts)
+    .where(and(eq(schema.bankAccounts.cardClearingAccount, true), isNull(schema.bankAccounts.excludedAt)))
+    .limit(1);
+  return karte !== undefined;
+}
+
 /**
  * Bucht eine manuelle Buchung. Eine freie Buchung (Einzelunternehmen oder mit Steuerschlüssel) liegt nicht in einem
  * gemeldeten Zeitraum.
@@ -80,7 +90,7 @@ export async function createManualEntry(actor: string, input: ManualEntryInput, 
     if (!bilanz && parsed.kind === "eroeffnung") {
       throw new ManualEntryError("Eröffnungsbuchungen setzen Bilanzierung im Buchungsjahr voraus; bei der EÜR werden keine Bestände vorgetragen.");
     }
-    const issues = manualPostingIssues(parsed.lines, books.kontenrahmen, books.rechtsform, parsed.kind, gewinnermittlung);
+    const issues = manualPostingIssues(parsed.lines, books.kontenrahmen, books.rechtsform, parsed.kind, gewinnermittlung, await karteAufAbrechnung(tx));
     if (parsed.kind === "eroeffnung") issues.push(...(await openingIssues(tx, parsed.date, books.wirtschaftsjahrBeginn)));
     const mitSchluessel = parsed.lines.some((l) => l.taxCode);
     if (!bilanz || mitSchluessel) {

@@ -169,6 +169,7 @@ function openingAccounts(kontenrahmen: Kontenrahmen): Set<string> {
   return new Set([
     ...bankSachkonten(kontenrahmen),
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => paymentProviderAccount(kontenrahmen, i)),
+    a.kreditkartenabrechnung,
     a.saldenvortrag,
     lohn.verbLohn,
     lohn.verbLohnsteuer,
@@ -226,11 +227,14 @@ export function manualPostingFindings(
   rechtsform: Rechtsform,
   kind: ManualKind = "umbuchung",
   gewinnermittlung: Gewinnermittlungsart = bilanziert(rechtsform) ? "bilanz" : "euer",
+  /** Ob eine Kreditkarte auf die Kreditkartenabrechnung bucht (#2615): Dann führt „Bank“ das Konto, sonst bleibt es frei */
+  karteAufAbrechnung = false,
 ): ManualFinding[] {
   const findings: ManualFinding[] = [];
   if (lines.length < 2) findings.push({ text: "Mindestens zwei Zeilen, eine im Soll und eine im Haben" });
   if (lines.length > MANUAL_MAX_LINES) findings.push({ text: `Höchstens ${MANUAL_MAX_LINES} Zeilen` });
   const managed = ledgerManagedAccounts(kontenrahmen);
+  if (karteAufAbrechnung) managed.set(ACCOUNTS[kontenrahmen].kreditkartenabrechnung, "Bank (Kreditkarte)");
   const opening = kind === "eroeffnung" ? openingAccounts(kontenrahmen) : new Set<string>();
   for (const [row, line] of lines.entries()) {
     const konto = accountFinding(line, kontenrahmen, rechtsform, kind, managed, opening);
@@ -264,8 +268,9 @@ export function manualPostingIssues(
   rechtsform: Rechtsform,
   kind: ManualKind = "umbuchung",
   gewinnermittlung: Gewinnermittlungsart = bilanziert(rechtsform) ? "bilanz" : "euer",
+  karteAufAbrechnung = false,
 ): string[] {
-  return manualFindingTexts(manualPostingFindings(lines, kontenrahmen, rechtsform, kind, gewinnermittlung));
+  return manualFindingTexts(manualPostingFindings(lines, kontenrahmen, rechtsform, kind, gewinnermittlung, karteAufAbrechnung));
 }
 
 /** Buchungszeilen einer geprüften manuellen Buchung ohne Steuerschlüssel; mit Steuerschlüssel siehe freieBuchungPosting */

@@ -116,6 +116,7 @@ export async function lockTransaction(tx: Tx, id: string) {
       counterpartyIban: schema.bankTransactions.counterpartyIban,
       ledgerIndex: schema.bankAccounts.ledgerIndex,
       bankLedgerIndex: schema.bankAccounts.bankLedgerIndex,
+      cardClearingAccount: schema.bankAccounts.cardClearingAccount,
       purpose: schema.bankAccounts.purpose,
       standardKost1Id: vorgabe1.id,
       standardKost1: vorgabe1.code,

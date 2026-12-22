@@ -11,6 +11,7 @@ export const ACCOUNT_PURPOSES = {
   steuer: "Steuerkonto (Lastschrift und Erstattungen des Finanzamts)",
   ruecklage: "Rücklagen- oder Sparkonto",
   privat: "Privatkonto (Geschäftsvorfälle gegen Entnahme, Einlage oder Gesellschafter)",
+  kreditkarte: "Kreditkarte (Firmenkreditkarte, Sammelabbuchung vom Girokonto)",
 } as const;
 
 /** Zahlungsdienstleister mit eigenem Guthaben (Verrechnungskonto); pattern erkennt sie als Gegenpartei auf der Bank */

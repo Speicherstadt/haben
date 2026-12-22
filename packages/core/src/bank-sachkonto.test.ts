@@ -55,10 +55,10 @@ describe("Bank-Sachkonto", () => {
   });
 
   it.each([
-    ["SKR03", { ledgerIndex: null, bankLedgerIndex: null }, "1200"],
-    ["SKR03", { ledgerIndex: null, bankLedgerIndex: 2 }, "1202"],
-    ["SKR04", { ledgerIndex: 1, bankLedgerIndex: null }, "1461"],
-    ["SKR04", { ledgerIndex: null, bankLedgerIndex: 1 }, "1801"],
+    ["SKR03", { ledgerIndex: null, bankLedgerIndex: null, cardClearingAccount: false }, "1200"],
+    ["SKR03", { ledgerIndex: null, bankLedgerIndex: 2, cardClearingAccount: false }, "1202"],
+    ["SKR04", { ledgerIndex: 1, bankLedgerIndex: null, cardClearingAccount: false }, "1461"],
+    ["SKR04", { ledgerIndex: null, bankLedgerIndex: 1, cardClearingAccount: false }, "1801"],
   ] as const)("%s: Geldkonto von %o ist %s", (kr, konto, erwartet) => {
     expect(geldkonto(kr, konto)).toBe(erwartet);
   });

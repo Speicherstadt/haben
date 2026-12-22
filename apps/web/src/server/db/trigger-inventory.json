@@ -480,7 +480,7 @@
       "table": "public.bank_accounts",
       "name": "bank_accounts_geldkonto_fest",
       "enabled": "O",
-      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
+      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index, card_clearing_account ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
       "function": "public.haben_check_bank_account_ledger()"
     },
     {
@@ -4797,8 +4797,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9310856da68c0a49c66650767e60dea2ec74d66602d810aa1464b4ac420b0ffb",
-      "definitionHash": "fd3ce5713eaef683293b6a84bd16f03d3bbddc5321b2536d4d39a2d45b6a96ba"
+      "sourceHash": "dc45819b9b5bd35136385628e83693cc4d421371d8f0d4b36fb2ea4fbc80b7b8",
+      "definitionHash": "cbcda35f462dc5ced0246ec9f98b801c25ce63702b32c8b82599ac521f194fa2"
     },
     {
       "name": "public.haben_check_bank_duplicate_decision()",

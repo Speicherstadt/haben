@@ -1,8 +1,9 @@
+import { keineKontaktVorgabe, kontaktSteuerVorgabe, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
-import { steuerVorgabeGruppen, steuerVorgabeKurz } from "./ContactSteuerVorgabe.tsx";
+import { steuerVorgabeGruppen, steuerVorgabeHinweis, steuerVorgabeKurz } from "./ContactSteuerVorgabe.tsx";
 import { initialValues } from "./ContactForm.tsx";
 import { ContactWeitereAngaben, feldFehler, type KontaktWeitereWerte, kontaktWeitereKurz, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
 
@@ -115,6 +116,37 @@ describe("Weitere Angaben am Kontakt", () => {
       "Umsatzsteuer Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge)",
     );
     expect(kontaktWeitereKurz({ ...leer, steuer: steuerVorgabeKurz("") })).toContain("optional:");
+  });
+
+  it("kennzeichnet eine Vorgabe, die nach dem Wechsel zur Kleinunternehmerregelung nicht mehr passt, und behält sie (#3502)", () => {
+    const bau = { ...initial, taxTreatment: "bauleistung_13b" } as ContactInput;
+    const vorher = render(true, { initial: bau, kleinunternehmer: false });
+    expect(vorher).not.toContain("gilt nicht");
+    const nachher = render(true, { initial: bau, kleinunternehmer: true });
+    // In der Überschrift des Bereichs und im geschlossenen Feld
+    expect(nachher.split("(gilt nicht) Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge)")).toHaveLength(3);
+    expect(nachher).toContain("gilt nicht, weil du die Kleinunternehmerregelung nutzt. Neue Belege beginnen ohne Umsatzsteuer.");
+    expect(nachher).toContain('<input type="hidden" name="taxTreatment" value="bauleistung_13b"/>');
+  });
+
+  it("kennzeichnet auch § 19 nach dem Wechsel zur Regelbesteuerung; was passt, bleibt ohne Kennzeichnung (#3502)", () => {
+    const klein = { ...initial, taxTreatment: "kleinunternehmer" } as ContactInput;
+    expect(render(true, { initial: klein, kleinunternehmer: false })).toContain(
+      "gilt nicht, weil du die Kleinunternehmerregelung nicht nutzt. Neue Belege beginnen mit Umsatzsteuer.",
+    );
+    expect(render(true, { initial: klein, kleinunternehmer: true })).not.toContain("gilt nicht");
+    const frei = { ...initial, taxTreatment: "steuerfrei", taxExemption: { number: "21" } } as ContactInput;
+    expect(render(true, { initial: frei, kleinunternehmer: true })).not.toContain("gilt nicht");
+  });
+
+  it("nennt den Grund genau dann, wenn die Vorgabe wegen der Kleinunternehmerregelung nicht übernommen wird (#3502)", () => {
+    for (const kleinunternehmer of [true, false])
+      for (const treatment of Object.keys(TAX_TREATMENTS) as TaxTreatment[]) {
+        if (keineKontaktVorgabe(treatment)) continue;
+        const uebernommen = kontaktSteuerVorgabe({ taxTreatment: treatment, taxExemption: null }, kleinunternehmer) !== null;
+        expect(steuerVorgabeHinweis(treatment, kleinunternehmer) === undefined, `${treatment}, ${kleinunternehmer}`).toBe(uebernommen);
+      }
+    for (const leer of ["", null, undefined] as const) expect(steuerVorgabeHinweis(leer, true)).toBeUndefined();
   });
 
   it("sperrt für Kleinunternehmer, was § 19 ausschließt; „wie in den Einstellungen“ steht vorn", () => {

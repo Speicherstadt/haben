@@ -29,4 +29,11 @@ describe("vorgewaehltesKonto (#2914)", () => {
     expect(vorgewaehltesKonto([broker], null)).toBe("broker");
     expect(vorgewaehltesKonto([], null)).toBeUndefined();
   });
+
+  it("wählt die Kreditkarte nicht vor, auch wenn sie nach dem Namen vorn steht (#2615)", () => {
+    const amex = { id: "amex", purpose: "kreditkarte" };
+    expect(vorgewaehltesKonto([amex, giro], "amex")).toBe("giro");
+    expect(vorgewaehltesKonto([amex, giro], null)).toBe("giro");
+    expect(vorgewaehltesKonto([amex, broker], null)).toBe("amex");
+  });
 });
