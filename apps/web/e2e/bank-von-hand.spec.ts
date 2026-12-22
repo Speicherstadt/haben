@@ -216,32 +216,52 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   await test.step("Kostenstellen des Kontos im Bankabgleich je Teil ändern (#2521)", () => kostenstellenBuchen(page, kontoId));
   await test.step("Teil gebucht und gleich weitergeklickt: Das Panel zeigt den neuen Rest, nicht das alte Formular", () =>
     teilBuchenUndWechseln(page, dienstleisterId));
-  await test.step("Zweimal auf „Buchen“ geklickt, bevor die neue Liste da ist: gebucht wird einmal", () => zweimalBuchen(page, dienstleisterId));
+  await test.step("Zweimal auf „Buchen“ geklickt, bevor die neue Liste da ist: gebucht wird einmal", () =>
+    zweimalBuchen(page, dienstleisterId, { vorher: "15,00", nachher: "12,50" }));
+  await test.step("Dazwischen denselben Umsatz noch einmal angeklickt: gebucht wird einmal", () =>
+    zweimalBuchen(page, dienstleisterId, { vorher: "12,50", nachher: "10,00", dazwischen: (umsatz) => umsatz.click() }));
+  await test.step("Dazwischen zu einem anderen Umsatz und zurück: gebucht wird einmal", () =>
+    zweimalBuchen(page, dienstleisterId, {
+      vorher: "10,00",
+      nachher: "7,50",
+      dazwischen: async (umsatz) => {
+        await page.locator(".tx-row", { hasText: "Kontogebühr Oktober" }).click();
+        await umsatz.click();
+      },
+    }));
 });
 
-/** Solange der alte Rest dasteht, bleibt „Buchen“ gesperrt; sonst buchte der zweite Klick den Teil noch einmal */
-async function zweimalBuchen(page: Page, kontoId: string) {
+/**
+ * Solange der alte Rest dasteht, bleibt „Buchen“ gesperrt, auch wenn man inzwischen in die Liste klickt; sonst buchte der
+ * zweite Klick den Teil (2,50) noch einmal
+ */
+async function zweimalBuchen(
+  page: Page,
+  kontoId: string,
+  { vorher, nachher, dazwischen }: { vorher: string; nachher: string; dazwischen?: (umsatz: Locator) => Promise<void> },
+) {
   await gehe(page, `/bank?konto=${kontoId}&filter=alle`);
   const zeile = page.locator(".tx-row", { hasText: "Provision Oktober" });
-  await expect(zeile).toContainText("15,00");
+  await expect(zeile).toContainText(`noch ${vorher}`);
   await umsatzWaehlen(zeile);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await direktBuchen(panel);
   await panel.getByLabel("Buchen als").selectOption("privat");
-  await panel.getByLabel("Betrag", { exact: true }).fill("5,00");
+  await panel.getByLabel("Betrag", { exact: true }).fill("2,50");
   const buchen = panel.getByRole("button", { name: "Buchen", exact: true });
-  const liste = await serverAnhalten(page, listenabruf);
-  liste.anhalten();
+  const abrufe = await serverAnhalten(page, (url) => listenabruf(url) || detailabruf(url));
+  abrufe.anhalten();
   await buchen.click();
-  await liste.wartet();
+  await abrufe.wartet();
+  await dazwischen?.(zeile);
+  await abgearbeitet(page);
   // Mit force: Playwright wartete sonst, bis der Knopf wieder frei ist
   await buchen.click({ force: true });
   await abgearbeitet(page);
-  await liste.freigeben();
-  // 15,00 − 5,00, nicht noch einmal 5,00 weniger
-  await expect(panel).toContainText("10,00");
+  await abrufe.freigeben();
+  await expect(angabe(panel, "Noch offen")).toContainText(nachher);
   await gehe(page, `/bank?konto=${kontoId}&filter=alle`);
-  await expect(zeile).toContainText("noch 10,00");
+  await expect(zeile).toContainText(`noch ${nachher}`);
 }
 
 /** Kommt die Liste nach der Buchung vor den Details des nächsten Umsatzes an, stünde sonst noch der alte Betrag zum Buchen da */
