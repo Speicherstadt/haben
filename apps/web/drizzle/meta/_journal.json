@@ -3900,6 +3900,13 @@
       "when": 1797931803222,
       "tag": "0556_auslesung_wiederholen",
       "breakpoints": true
+    },
+    {
+      "idx": 557,
+      "version": "7",
+      "when": 1797937699666,
+      "tag": "0557_bank_auto_fee_booking",
+      "breakpoints": true
     }
   ]
 }

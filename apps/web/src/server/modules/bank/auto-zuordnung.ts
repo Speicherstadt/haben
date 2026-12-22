@@ -1,4 +1,4 @@
-// Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen, je Bankkonto einschaltbar
+// Ohne Klick zuordnen, je Konto einschaltbar: eindeutige Zahlungseingänge zu Ausgangsrechnungen, PayPal-Gebühren (auto-gebuehren.ts)
 
 import { eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
 import { INTERNAL_PROVIDERS } from "@haben/import";
@@ -8,6 +8,8 @@ import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { ownAccounts } from "./accounts.ts";
+import { gebuehrenBuchen } from "./auto-gebuehren.ts";
+import type { AutoLauf, Meldung } from "./auto-meldungen.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
 
 import { bestaetigeVorschlaege, type NurWenn } from "./bestaetigen.ts";
@@ -126,12 +128,6 @@ async function zugeordnet(transactionId: string): Promise<boolean> {
   return zeile !== undefined;
 }
 
-/** Was die Automatik zu einem Umsatz meldet, statt zu buchen */
-interface Meldung {
-  umsatzId: string;
-  text: string;
-}
-
 /**
  * Die zuletzt gemeldete Meldung je Umsatz im stündlichen Lauf. Ein Eingang, der sich nie buchen lässt, soll die
  * Überwachung nicht jede Stunde neu warnen lassen (docs/installation-ueberwachung.md: ein Fehler zählt einmal, dann
@@ -147,7 +143,7 @@ const gemeldet = new Map<string, string>();
  * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Ohne eingeschaltetes Konto kostet
  * der Lauf eine Abfrage.
  */
-async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
+async function rechnungenZuordnen(): Promise<AutoLauf> {
   const kontoIds = await kontenMitAutomatik();
   if (kontoIds.length === 0) return { gebucht: 0, meldungen: [] };
   const umsaetze = await offeneEingaenge(kontoIds);
@@ -188,7 +184,10 @@ export async function automatischZuordnen({ einmalMelden = false }: { einmalMeld
   gebucht: number;
   fehler: string[];
 }> {
-  const { gebucht, meldungen } = await zuordnen();
+  const rechnungen = await rechnungenZuordnen();
+  const gebuehren = await gebuehrenBuchen();
+  const gebucht = rechnungen.gebucht + gebuehren.gebucht;
+  const meldungen = [...rechnungen.meldungen, ...gebuehren.meldungen];
   if (!einmalMelden) return { gebucht, fehler: meldungen.map((m) => m.text) };
   const neu = meldungen.filter((m) => gemeldet.get(m.umsatzId) !== m.text);
   gemeldet.clear();
@@ -203,7 +202,7 @@ export async function automatischZuordnen({ einmalMelden = false }: { einmalMeld
 export async function zuordnenNachImport(lauf: typeof automatischZuordnen = automatischZuordnen): Promise<void> {
   try {
     const { gebucht, fehler } = await lauf();
-    if (gebucht > 0) console.log(`Automatische Zuordnung: ${gebucht} Zahlungseingänge zugeordnet`);
+    if (gebucht > 0) console.log(`Automatische Zuordnung: ${gebucht} Umsätze zugeordnet`);
     for (const meldung of fehler) console.warn(meldung);
   } catch (error) {
     console.error("Automatische Zuordnung", error);

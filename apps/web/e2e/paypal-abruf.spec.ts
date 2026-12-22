@@ -11,7 +11,8 @@ import { gehe } from "./warten.ts";
  * über die geführte Einrichtung (#1951) Zugang prüfen, speichern und zum ersten Mal abrufen, den Anfangsbestand eintragen
  * (#2503), erneut abrufen ohne Dubletten, entfernen. Nur der Server dieses Durchlaufs fragt
  * die nachgebaute API unten (PAYPAL_API_URL in playwright.config.ts). Sie kennt nur die Client-ID unten und liefert eine
- * Zahlung mit Gebühr und eine Abbuchung per Hand (T0403).
+ * Zahlung mit Gebühr und eine Abbuchung per Hand (T0403), später eine zweite Zahlung: Am Konto eingeschaltet, bucht Haben
+ * dann die Gebühren ohne Klick (#3607).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -25,13 +26,27 @@ let pageErrors: string[] = [];
 let paypal: Server;
 /** Was Haben an die nachgebaute API geschickt hat: Methode und Pfad */
 const anfragen: string[] = [];
+/** Die API liefert zusätzlich eine zweite Zahlung mit Gebühr */
+let zweiteZahlung = false;
 
 /** Zeitstempel wie in der API, zwei Tage vor jetzt, damit der Tag sicher im Fenster liegt */
 const vorZweiTagen = () => `${new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 19)}+0000`;
 
 function transaktionen() {
   const zeit = vorZweiTagen();
+  const zweite = {
+    transaction_info: {
+      transaction_id: "2ND12345AB678901C",
+      transaction_event_code: "T0006",
+      transaction_initiation_date: zeit,
+      transaction_amount: { currency_code: "EUR", value: "40.00" },
+      fee_amount: { currency_code: "EUR", value: "-1.50" },
+      transaction_status: "S",
+    },
+    payer_info: { payer_name: { given_name: "Max", surname: "Muster" } },
+  };
   return [
+    ...(zweiteZahlung ? [zweite] : []),
     {
       transaction_info: {
         transaction_id: "9XY12345AB678901C",
@@ -236,6 +251,31 @@ test("Jetzt abrufen an der Verbindung legt nichts doppelt an; Bearbeiten zeigt C
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
+test("PayPal-Gebühren am Konto einschalten: Der nächste Abruf bucht die offenen Gebühren ohne Klick (#3607)", async () => {
+  await gehe(page, "/bank?filter=alle");
+  await page.getByRole("button", { name: "Aktionen für PayPal" }).click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+  const automatik = dialog.getByRole("checkbox", { name: "PayPal-Gebühren automatisch buchen" });
+  await expect(automatik).not.toBeChecked();
+  await automatik.check();
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(dialog).toBeHidden();
+
+  zweiteZahlung = true;
+  await gehe(page, "/einstellungen?bereich=bank");
+  await verbindung().getByRole("button", { name: "PayPal jetzt abrufen" }).click();
+  await expect(abrufBereich().getByText("PayPal: Abruf durchgelaufen.")).toBeVisible();
+  expect(await mitDatenbank((sql) => sql`select kind, amount::int as amount from allocations order by amount`)).toEqual([
+    { kind: "gebuehren", amount: -300 },
+    { kind: "gebuehren", amount: -150 },
+  ]);
+  await gehe(page, "/bank?filter=alle");
+  await expect(page.getByText("automatisch zugeordnet")).toHaveCount(2);
+  // Zurück zu den Verbindungen, dort setzt der nächste Schritt an
+  await gehe(page, "/einstellungen?bereich=bank");
+});
+
 test("Verbindung entfernen löscht Client-ID und Secret, die Umsätze bleiben", async () => {
   await verbindung().getByRole("button", { name: "Weitere Aktionen für PayPal" }).click();
   await page.getByRole("menuitem", { name: "Verbindung entfernen" }).click();
@@ -244,5 +284,5 @@ test("Verbindung entfernen löscht Client-ID und Secret, die Umsätze bleiben", 
   await expect(abrufBereich().getByText("Verbindung entfernt. Übernommene Umsätze bleiben im Konto stehen.")).toBeVisible();
   await expect(verbindung().getByRole("button", { name: "PayPal jetzt abrufen" })).toHaveCount(0);
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from psp_connections`)).toEqual([{ n: 0 }]);
-  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 3 }]);
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 5 }]);
 });
