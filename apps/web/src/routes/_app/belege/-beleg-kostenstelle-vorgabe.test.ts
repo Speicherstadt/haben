@@ -73,6 +73,24 @@ describe("Belegformular nach einem Upload mit Kostenstelle (#3501)", () => {
     }
   });
 
+  it("ein Betrag ohne Kategorie, etwa aus einer E-Rechnung, bleibt im Feld, ebenso eine Steuer ohne Netto; nur KOST2 öffnet leer", () => {
+    const zeile = { category: null, ownAccountId: null, kost1Id: null, kost2Id: NORD, description: "", taxRate: 1900, net: 0, tax: 0, originalNet: null };
+    const betrag = (abweichend: Partial<Omit<typeof zeile, "ownAccountId">> & { ownAccountId?: string }) =>
+      positionenAusDetail([{ ...zeile, ...abweichend }], [], false, "brutto")[0]!.betrag;
+    expect(betrag({})).toBe("");
+    expect(betrag({ net: 10_000, tax: 1_900 })).toBe("119,00");
+    expect(betrag({ net: 10_000 })).toBe("100,00");
+    expect(betrag({ tax: 1_900 })).toBe("19,00");
+    expect(betrag({ ownAccountId: "33333333-3333-4333-8333-333333333333" })).toBe("0,00");
+  });
+
+  it("ohne Betrag gespeichert: auch nur KOST2 und der gewählte Satz bleiben, eine abgewählte Kostenstelle nicht", () => {
+    const [leer] = geoeffnet();
+    const nurKost2 = aenderePositionen([leer!], leer!.key, { kost1Id: "", taxRate: 700 }, "brutto");
+    expect(gespeichert(nurKost2)).toMatchObject({ amounts: [], positionen: [{ category: null, taxRate: 700, net: 0, kost1Id: null, kost2Id: NORD }] });
+    expect(gespeichert(aenderePositionen([leer!], leer!.key, { kost1Id: "", kost2Id: "" }, "brutto"))).toEqual({ amounts: [], positionen: [] });
+  });
+
   it("„Position hinzufügen“: die neue übernimmt die Kostenstelle, die leere davor wird nicht gespeichert", () => {
     const [leer] = geoeffnet();
     const [neu] = neuePositionenWieVorige([leer!], 1900);
