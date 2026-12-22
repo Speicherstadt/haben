@@ -32,6 +32,8 @@ const abgelehnt = (code: Ablehnung["code"], message: string): Ablehnung => ({ ok
 /** Was der Bankabgleich zur Rechnung wissen muss, um einen passenden Eingang zu finden */
 export interface ZuMahnendeRechnung {
   number: string;
+  /** Verwendungszweck (BT-83), leer bei eigenen Rechnungen */
+  paymentReference: string;
   open: number;
 }
 
@@ -143,7 +145,7 @@ export async function dunExternalInvoice(
   if (problem) return abgelehnt("unprocessable", `${problem} ${keine}`);
   const open = (await finalInvoice(id, input.today))?.open ?? 0;
   if (before && open <= 0) return abgelehnt("unprocessable", `Für diese Rechnung ist nichts offen. ${keine}`);
-  if (open > 0 && (await input.eingangOffen({ number: invoice.number ?? "", open }))) {
+  if (open > 0 && (await input.eingangOffen({ number: invoice.number ?? "", paymentReference: invoice.paymentReference, open }))) {
     return abgelehnt("unprocessable", `${EINGANG_OFFEN} ${keine}`);
   }
   if (before) return { ok: true, dunning: before, created: false, versand: await versenden(before) };

@@ -436,6 +436,15 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     expect(await sql`select id from dunnings`).toHaveLength(0);
   }, 60_000);
 
+  it("passend ist auch ein Eingang mit dem Verwendungszweck der Rechnung, den nur übernommene Rechnungen haben", async () => {
+    const bank = await import("../bank/index.ts");
+    await eingang("2026-10-12", 500, "Teilzahlung ABO KD 4711 SEP");
+    const rechnungMit = (paymentReference: string) => bank.eingangZurRechnungOffen({ number: "RE-2026-0999", paymentReference, open: 2_380 });
+    expect(await rechnungMit("ABO-KD-4711-SEP")).toBe(true);
+    expect(await rechnungMit("ABO-KD-4712-SEP")).toBe(false);
+    expect(await rechnungMit("")).toBe(false);
+  }, 60_000);
+
   it("eine vorhandene Stufe geht nicht mehr per Mail hinaus, wenn es schon eine höhere gibt oder ihre Frist abgelaufen ist", async () => {
     const hoeher = await rechnung({ externalSource: "abo", externalId: "9001" });
     const abgelaufen = await rechnung({ externalSource: "abo", externalId: "9002" });
