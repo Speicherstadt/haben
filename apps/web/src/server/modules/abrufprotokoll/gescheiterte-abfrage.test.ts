@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import type { EtsyClient, GooglePlayClient, StripeClient, VividClient } from "@haben/import";
 import { camtBericht, type FintsTestbank, startFintsTestbank } from "@haben/import/fints-testbank";
+import { DrizzleQueryError } from "drizzle-orm";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -18,6 +19,8 @@ const IBAN_EB = "DE75512108001245126199";
 const HEUTE = today();
 /** Ein Tag, den jeder Abruf noch holt */
 const TAG = new Date(Date.parse(`${HEUTE}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
+/** Der nächste Lauf des Zeitplans, auch nach einem Fehlschlag wieder fällig */
+const SPAETER = new Date(Date.now() + 2 * 86_400_000);
 const SEKUNDEN = Date.parse(`${TAG}T10:00:00Z`) / 1000;
 const GEHEIM = /geheim|4711|DE8937|params:/i;
 
@@ -136,6 +139,8 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
     testbank.zustand.camt = true;
     testbank.zustand.camtXml[IBAN] = [camtBericht(IBAN, { saldo: true })];
     await sql.unsafe("create function abfrage_ablehnen() returns trigger language plpgsql as $$ begin raise lock_not_available; end $$");
+    // Schon hier laden: Unter Last dauert das länger als die Zeitgrenze des ersten Tests
+    await Promise.all([import("../bank/fints.ts"), import("../bank/fints-abruf.ts")]);
   }, 60_000);
 
   afterAll(async () => {
@@ -144,11 +149,16 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
     await sql?.end();
   });
 
+  /** Während `lauf` lehnt die Datenbank in `tabelle` jede neue bzw. geänderte Zeile ab */
+  async function abgelehnt<T>(ereignis: "insert" | "update", tabelle: string, lauf: () => Promise<T>): Promise<T> {
+    await sql.unsafe(`create trigger abfrage_ablehnen before ${ereignis} on ${tabelle} for each row execute function abfrage_ablehnen()`);
+    return lauf().finally(() => sql.unsafe(`drop trigger abfrage_ablehnen on ${tabelle}`));
+  }
+
   /** Was der Abruf zurückgibt (der Scheduler schreibt es ins Log) und speichert, während `tabelle` jede neue Zeile ablehnt */
   async function spuren(verbindungen: string, abrufen: () => Promise<unknown>, tabelle = "bank_transactions") {
     const [vorher] = await sql`select (select coalesce(max(id), 0) from audit_log) as audit, (select coalesce(max(id), 0) from abruf_laeufe) as lauf`;
-    await sql.unsafe(`create trigger abfrage_ablehnen before insert on ${tabelle} for each row execute function abfrage_ablehnen()`);
-    const ergebnis = await abrufen().finally(() => sql.unsafe(`drop trigger abfrage_ablehnen on ${tabelle}`));
+    const ergebnis = await abgelehnt("insert", tabelle, abrufen);
     const audit = await sql`select new_value::text as wert from audit_log where id > ${vorher!.audit} and table_name in ('abruf_laeufe', ${verbindungen})`;
     return {
       ergebnis: JSON.stringify(ergebnis),
@@ -166,6 +176,13 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
     }
   }
 
+  /** Lässt sich die Verbindung selbst nicht schreiben, meldet das der Zeitplan, ebenfalls ohne Parameter */
+  async function zeitplanOhneParameter(verbindungen: string, lauf: (now: Date) => Promise<{ errors: string[] }>) {
+    const { errors } = await abgelehnt("update", verbindungen, () => lauf(SPAETER));
+    expect(errors).toEqual([expect.stringContaining(`Failed query: update "${verbindungen}"`)]);
+    expect(errors[0]).not.toMatch(GEHEIM);
+  }
+
   it("FinTS: Protokoll und Audit-Log nennen die Abfrage ohne ihre Parameter", async () => {
     const { fintsVerbinden } = await import("../bank/fints.ts");
     const { vorgangFortsetzen } = await import("../bank/fints-vorgang.ts");
@@ -176,7 +193,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
     const umsatz = { tag: TAG, betrag: "-4711,08", name: "Geheimname", iban: "DE89370400440532013000", zweck: "Geheimzweck", ref: "R1" };
     testbank.zustand.camtXml[IBAN] = [camtBericht(IBAN, { saldo: true, buchungen: [umsatz] })];
 
-    const s = await spuren("fints_connections", () => runDueFintsSyncs(new Date(Date.now() + 2 * 86_400_000)));
+    const s = await spuren("fints_connections", () => runDueFintsSyncs(SPAETER));
     // Bei FinTS bricht der ganze Lauf ab, die Verbindung bleibt ohne Fehler
     const { lastError, ...rest } = s;
     expect(lastError).toBe("");
@@ -191,6 +208,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
 
     const s = await spuren("psp_connections", () => stripe.syncStripe(ACTOR, new Date()));
     ohneParameter(s);
+    await zeitplanOhneParameter("psp_connections", stripe.runDueStripeSyncs);
   });
 
   it("Etsy", async () => {
@@ -203,27 +221,30 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
 
     const s = await spuren("etsy_connections", () => etsy.syncEtsy(ACTOR, new Date()));
     ohneParameter(s);
+    await zeitplanOhneParameter("etsy_connections", etsy.runDueEtsySyncs);
   });
 
   it("Vivid", async () => {
     const { vividVerbinden } = await import("../bank/vivid.ts");
-    const { setVividClientFactory } = await import("../bank/vivid-abruf.ts");
+    const { runDueVividSyncs, setVividClientFactory } = await import("../bank/vivid-abruf.ts");
     setVividClientFactory(() => vividClient);
 
     const s = await spuren("vivid_connections", () => vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_testschluessel" }));
     ohneParameter(s);
+    await zeitplanOhneParameter("vivid_connections", runDueVividSyncs);
   });
 
   it("Enable Banking", async () => {
     const { EnableBankingClient } = await import("@haben/import");
     const { setEnableBankingClientFactory } = await import("../bank/eb-zugang.ts");
-    const { completeConnection, startConnection } = await import("../bank/bank-sync.ts");
+    const { completeConnection, runDueBankSyncs, startConnection } = await import("../bank/bank-sync.ts");
     setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: enableBanking, sleep: async () => {} }));
     await startConnection(ACTOR, { aspspName: "Testbank", country: "DE", psuType: "business", fetchFrom: TAG });
     const [offen] = await sql`select state from bank_connections where status = 'wartet'`;
 
     const s = await spuren("bank_connections", () => completeConnection(ACTOR, { state: offen!.state, code: "c" }));
     ohneParameter(s);
+    await zeitplanOhneParameter("bank_connections", runDueBankSyncs);
   });
 
   it("App-Stores (ohne Zeile im Abrufprotokoll)", async () => {
@@ -235,5 +256,17 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
     const { laeufe, ...s } = await spuren("store_connections", () => stores.syncStore(ACTOR, "googleplay"), "store_reports");
     expect(laeufe).toBe("");
     ohneParameter(s);
+    await zeitplanOhneParameter("store_connections", stores.runDueStoreSyncs);
+  });
+
+  it("zeigt auch ältere Zeilen des Protokolls ohne die Parameter, bereinigte unverändert", async () => {
+    const { listAbrufLaeufe } = await import("./index.ts");
+    const { message } = new DrizzleQueryError('insert into "bank_transactions" ("purpose") values ($1)', ["Geheimzweck\nGeheimname"], new Error("abgelehnt"));
+    const bereinigt = "Anmeldung abgelehnt (token: [entfernt]), bitte neu verbinden";
+    for (const meldung of [message, bereinigt])
+      await sql`insert into abruf_laeufe (anbieter, verbindung_name, ausloeser, gestartet_am, beendet_am, ergebnis, meldung)
+        values ('bank', 'Testbank', 'zeitplan', now(), now(), 'fehler', ${meldung})`;
+    const { eintraege } = await listAbrufLaeufe({ limit: 2 });
+    expect(eintraege.map((e) => e.meldung)).toEqual([bereinigt, 'Failed query: insert into "bank_transactions" ("purpose") values ($1)']);
   });
 });

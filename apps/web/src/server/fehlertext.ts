@@ -2,8 +2,8 @@
  * Drizzle hängt an die Meldung einer gescheiterten Abfrage deren Werte: „Failed query: … \nparams: …“
  * (DrizzleQueryError, drizzle-orm/errors.js), also Beträge, Namen, IBANs und Verwendungszwecke. Sie stehen mit
  * Array#toString am Ende der Meldung: Ein Wert mit Zeilenumbruch (Anschrift, Rechnungstext) reicht über die Zeile
- * „params: …“ hinaus. Darum fällt alles ab „params: “ bis zum Ende weg. Die Regel gilt für das Log (log.ts) und für jede
- * Meldung, die Haben speichert oder anzeigt; das Audit-Log behält sie sonst für immer.
+ * „params: …“ hinaus. Darum fällt alles ab „params: “ bis zum Ende weg. Die Regel gilt für das Log (log.ts) und für
+ * Meldungen, die Haben speichert; das Audit-Log behält sie sonst für immer.
  */
 const SQL_PARAMETER = /\n?^params: [\s\S]*/m;
 
