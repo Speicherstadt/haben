@@ -59,4 +59,31 @@ describe("Dateiname mit dem Betrieb (#2535)", () => {
   it("bereinigt auch den Anfang, etwa eine Nummer mit Schrägstrich", () => {
     expect(companyFilename("Lieferschein-LS/2026/1", "Muster GmbH", "pdf")).toBe("Lieferschein-LS-2026-1-Muster-GmbH.pdf");
   });
+
+  const bytes = (text: string) => new TextEncoder().encode(text).length;
+
+  it("kürzt den Betrieb, bis der ganze Name in 200 Byte passt", () => {
+    const stem = "Angebot-AN-1";
+    // 200 − „Angebot-AN-1“ − „-“ − „.pdf“ = 183 Byte für den Betrieb
+    expect(companyFilename(stem, "a".repeat(183), "pdf")).toBe(`${stem}-${"a".repeat(183)}.pdf`);
+    expect(companyFilename(stem, "a".repeat(184), "pdf")).toBe(`${stem}-${"a".repeat(183)}.pdf`);
+    // Ein Umlaut zählt zwei Byte und wird nicht zerschnitten: 91 passen, der 92. nicht
+    expect(companyFilename(stem, "ü".repeat(200), "pdf")).toBe(`${stem}-${"ü".repeat(91)}.pdf`);
+    // Der Schnitt hinterlässt kein „-“ oder „.“ vor der Endung
+    expect(companyFilename(stem, `${"a".repeat(180)} & Co. KG`, "pdf")).toBe(`${stem}-${"a".repeat(180)}-&.pdf`);
+    expect(companyFilename(stem, `${"a".repeat(182)} GmbH`, "pdf")).toBe(`${stem}-${"a".repeat(182)}.pdf`);
+  });
+
+  it.each([
+    ["zerlegter Umlaut", "u\u0308", 61],
+    ["Emoji aus mehreren Teilen", "👩‍💻", 16],
+  ])("trennt beim Kürzen kein zusammengesetztes Zeichen: %s", (_, sign, count) => {
+    expect(companyFilename("Angebot-AN-1", sign.repeat(100), "pdf")).toBe(`Angebot-AN-1-${sign.repeat(count)}.pdf`);
+  });
+
+  it("bleibt auch mit sehr langer Nummer aus einem Fremdsystem unter der Grenze, die Endung steht immer", () => {
+    const name = companyFilename(`Rechnung-${"ö".repeat(300)}`, "Muster GmbH", "xml");
+    expect(bytes(name)).toBeLessThanOrEqual(200);
+    expect(name).toMatch(/^Rechnung-ö+\.xml$/);
+  });
 });
