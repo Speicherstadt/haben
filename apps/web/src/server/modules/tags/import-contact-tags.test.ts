@@ -13,6 +13,7 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
   let rheinpixel: string;
   const namesOf = async (contactId: string) => ((await tags.tagsOfContacts([contactId])).get(contactId) ?? []).map((t) => t.name);
   const tagId = async (name: string) => (await tags.listTags()).find((t) => t.name === name)!.id;
+  const rename = async (from: string, to: string) => tags.renameTag("test-hand", await tagId(from), to);
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -76,7 +77,7 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
 
   it("folgt einem umbenannten Tag: kein zweiter unter dem alten Namen, neue Zuordnungen am umbenannten", async () => {
     await run({ [nordwerk]: ["Messe"] });
-    await tags.renameTag("test-hand", await tagId("Messe"), "Messe 2026");
+    await rename("Messe", "Messe 2026");
     expect((await run({ [nordwerk]: ["Messe"], [rheinpixel]: ["Messe"] })).assigned).toBe(1);
     expect(await namesOf(nordwerk)).toEqual(["Messe 2026"]);
     expect(await namesOf(rheinpixel)).toEqual(["Messe 2026"]);
@@ -85,15 +86,67 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
 
   it("nimmt den Tag, der heute so heißt, vor einem, der früher so hieß", async () => {
     await run({ [nordwerk]: ["Messe"] });
-    await tags.renameTag("test-hand", await tagId("Messe"), "Archiv");
+    await rename("Messe", "Archiv");
     await byHand(nordwerk, ["Archiv", "Messe"]);
     await run({ [rheinpixel]: ["Messe"] });
     expect(await namesOf(rheinpixel)).toEqual(["Messe"]);
   });
 
+  it("hält einen neuen Tag der Quelle für einen eigenen, wenn ein anderer nur zwischendurch so hieß", async () => {
+    await run({ [nordwerk]: ["Messe"] });
+    await rename("Messe", "Nord");
+    await rename("Nord", "Messe");
+    await run({ [nordwerk]: ["Messe", "Nord"], [rheinpixel]: ["Nord"] });
+    expect(await namesOf(rheinpixel)).toEqual(["Nord"]);
+    expect(await namesOf(nordwerk)).toEqual(["Messe", "Nord"]);
+  });
+
+  it("ordnet den heutigen Tag zu, auch wenn der Kontakt den umbenannten früheren unter dessen neuem Namen bekam", async () => {
+    await run({ [nordwerk]: ["Messe"] });
+    await rename("Messe", "Archiv");
+    await byHand(nordwerk, ["Archiv", "Messe"]);
+    await byHand(rheinpixel, ["Archiv"]);
+    expect(await run({ [rheinpixel]: ["Messe"] })).toMatchObject({ assigned: 1, gone: [], skipped: [] });
+    expect(await namesOf(rheinpixel)).toEqual(["Archiv", "Messe"]);
+  });
+
+  it("holt einen am umbenannten Tag entfernten Kontakt nicht zurück", async () => {
+    await run({ [nordwerk]: ["Messe"] });
+    await rename("Messe", "Messe 2026");
+    await byHand(rheinpixel, ["Messe 2026"]);
+    await byHand(rheinpixel, []);
+    expect((await run({ [rheinpixel]: ["Messe"] })).assigned).toBe(0);
+    expect(await namesOf(rheinpixel)).toEqual([]);
+  });
+
+  it("holt einen umbenannten und dann gelöschten Tag auch unter dem letzten Namen nicht zurück", async () => {
+    await run({ [nordwerk]: ["Messe"] });
+    await rename("Messe", "Nord");
+    await tags.deleteTag("test-hand", await tagId("Nord"));
+    expect(await run({ [nordwerk]: ["Messe", "Nord"], [rheinpixel]: ["Nord"] })).toMatchObject({ assigned: 0, gone: ["Nord"], skipped: [] });
+    expect(await tags.listTags()).toEqual([]);
+  });
+
+  it("nimmt von zwei Tags, die früher so hießen, den zuletzt so benannten", async () => {
+    await byHand(nordwerk, ["Messe"]);
+    await rename("Messe", "Alt");
+    await byHand(nordwerk, ["Messe"]);
+    await rename("Messe", "Neu");
+    await run({ [rheinpixel]: ["Messe"] });
+    expect(await namesOf(rheinpixel)).toEqual(["Neu"]);
+  });
+
+  it("schreibt mehr Zuordnungen, als in eine Anweisung passen", async () => {
+    const rows = await sql<{ id: string }[]>`insert into contacts (name) select 'K' || g from generate_series(1, 6000) g returning id`;
+    const wanted = Object.fromEntries(rows.map((r, i) => [r.id, ["A", `T${i % 500}`]]));
+    expect((await run(wanted)).assigned).toBe(12_000);
+    expect((await run(wanted)).assigned).toBe(0);
+    expect((await sql`select count(*)::int as n from contact_tags`)[0]!.n).toBe(12_000);
+  }, 60_000);
+
   it("nennt einen Tag, den es heute neu gibt, wenn der Kontakt schon einen früheren dieses Namens hatte", async () => {
     await run({ [nordwerk]: ["Kunde", "Messe"] });
-    await tags.renameTag("test-hand", await tagId("Kunde"), "Stammkunde");
+    await rename("Kunde", "Stammkunde");
     await tags.deleteTag("test-hand", await tagId("Messe"));
     await byHand(rheinpixel, ["Kunde", "Messe"]);
     expect(await run({ [nordwerk]: ["Kunde", "Messe"], [rheinpixel]: ["Kunde"] })).toEqual({

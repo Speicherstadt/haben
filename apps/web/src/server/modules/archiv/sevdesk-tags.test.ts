@@ -78,6 +78,18 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () =>
     await sql`update lexoffice_imports set progress = jsonb_set(progress - 'contactTags', '{failed}', '[]')`;
   };
 
+  /** Lässt jede neue Zuordnung in der Datenbank scheitern, solange `work` läuft */
+  const failing = async (work: () => Promise<unknown>) => {
+    await sql`create function zz_kaputt() returns trigger language plpgsql as $$ begin raise exception 'kaputt'; end $$`;
+    await sql`create trigger zz_kaputt before insert on contact_tags for each row execute function zz_kaputt()`;
+    try {
+      await work();
+    } finally {
+      await sql`drop trigger zz_kaputt on contact_tags`;
+      await sql`drop function zz_kaputt()`;
+    }
+  };
+
   it("ordnet beim Abruf die Tags der Kontakte zu, nicht die von Belegen, und nennt einen angeglichenen Namen", async () => {
     const run = await fetchAll();
     expect(run.status).toBe("fertig");
@@ -132,6 +144,29 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () =>
     await sql`update lexoffice_imports set status = 'laeuft'`;
     await catchUp();
     expect(await assigned()).toHaveLength(2);
+  });
+
+  it("beendet den Umzug trotz eines Fehlers im Schritt; das Nachholen räumt den offenen Punkt weg", async () => {
+    await failing(fetchAll);
+    const run = (await sevdesk.latestSevdeskImport())!;
+    expect(run.status).toBe("fertig");
+    expect(run.progress.contactTags).toBeUndefined();
+    expect(run.progress.failed.map((f) => f.number)).toEqual(["Tags der Kontakte"]);
+    expect(await assigned()).toEqual([]);
+    await catchUp();
+    expect(await assigned()).toHaveLength(2);
+    expect((await sevdesk.latestSevdeskImport())!.progress.failed.map((f) => f.number)).toEqual(["Tag „Nord, Küste“"]);
+  });
+
+  it("nennt unbrauchbare und in Haben gelöschte Tags mit dem Grund", async () => {
+    await fetchAll();
+    await tags.deleteTag(actor, (await tags.listTags()).find((t) => t.name === "Messe")!.id);
+    tagList.push({ id: "203", name: "#" });
+    relations.push({ tag: "201", object: "Contact", id: "8002" }, { tag: "203", object: "Contact", id: "8002" });
+    expect((await fetchAll()).progress.failed.map((f) => [f.number, f.message])).toEqual([
+      ["Tag „#“", "nicht übernommen, es bleibt kein Name übrig."],
+      ["Tag „Messe“", expect.stringContaining("gelöscht oder mit einem anderen zusammengeführt")],
+    ]);
   });
 
   it("lässt beim Start einen laufenden Umzug und einen ohne Tags im Archiv in Ruhe", async () => {

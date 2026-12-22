@@ -108,6 +108,11 @@ describe("Kontakte", () => {
     expect(planRows(contactCandidates(t, mapping), []).map((r) => r.value?.tags)).toEqual([["+Partner", "'n Tag"], ["'n Tag"], ["-Alt"]]);
   });
 
+  it("nennt einen Tag, von dem kein Name übrig bleibt, leere Stellen zwischen Kommas nicht", () => {
+    const { t, mapping } = mapped("Firmenname;Tags\nA GmbH;#, Messe,,\n", CONTACT_FIELDS);
+    expect(planRows(contactCandidates(t, mapping), []).map((r) => [r.value?.tags, r.message])).toEqual([[["Messe"], "Ohne Namen ausgelassen: Tag „#“"]]);
+  });
+
   it("nennt eine Kürzung auch, wenn der gekürzte Tag schon da ist", () => {
     const kurz = "x".repeat(40);
     const { t, mapping } = mapped(`Firmenname;Tags\nA GmbH;"${kurz}, ${kurz}yz"\n`, CONTACT_FIELDS);

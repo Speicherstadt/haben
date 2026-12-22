@@ -4,7 +4,7 @@ import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { legacyTagsByObject } from "./sevdesk-zusatzdaten.ts";
 import { importControllersFor } from "./umzug-lauf.ts";
-import { importLegacyContactTags, writeLegacyContactTags } from "./umzug-tags.ts";
+import { importLegacyContactTags, recordTags, writeLegacyContactTags } from "./umzug-tags.ts";
 
 /*
  * Tags aus sevDesk an die Kontakte (#2377), gelesen aus dem Archiv (sevdesk_list_snapshots), nicht über die API. So bekommen
@@ -42,7 +42,7 @@ export async function catchUpSevdeskContactTags(): Promise<void> {
   if (tags.size === 0) return;
   const progress = structuredClone(run.progress);
   await withActor(ACTOR, async (tx) => {
-    await writeLegacyContactTags(tx, "sevdesk", tags, progress);
+    recordTags(progress, "sevdesk", await writeLegacyContactTags(tx, "sevdesk", tags));
     await tx.update(imports).set({ progress }).where(eq(imports.id, run.id));
   });
 }

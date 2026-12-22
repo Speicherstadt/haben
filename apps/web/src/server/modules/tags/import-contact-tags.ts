@@ -1,5 +1,5 @@
 import { fitTagName, tagName } from "@haben/core";
-import { and, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { ensureTags, firstByKey, withKeys } from "./tags.ts";
 
@@ -29,45 +29,87 @@ const a = schema.auditLog;
 const t = schema.tags;
 const ct = schema.contactTags;
 
-const pairKey = (contactId: string, tagId: string) => `${contactId}/${tagId}`;
+/** Ein Tag, der für einen Namen der Quelle steht */
+type NamedTag = {
+  id: string;
+  /** Heißt heute so, oder hieß beim Löschen so */
+  last: boolean;
+  exists: boolean;
+};
 
-/** Je Schlüssel die Tags, die so heißen oder je so hießen, der jüngste zuerst; `target` nimmt neue Zuordnungen auf */
-async function tagsEverNamed(tx: Tx, keys: readonly string[]): Promise<Map<string, { ids: string[]; target: string | null }>> {
-  const key = sql<string>`lower(${a.newValue} ->> 'name')`;
-  const rows = await tx
-    .select({ key, id: sql<string>`${a.rowId}`, current: sql<string | null>`max(lower(${t.name}))` })
-    .from(a)
-    .leftJoin(t, sql`${t.id}::text = ${a.rowId}`)
-    .where(and(eq(a.tableName, "tags"), inArray(a.action, ["INSERT", "UPDATE"]), inArray(key, [...keys])))
-    .groupBy(key, a.rowId)
-    .orderBy(desc(max(a.seq)));
-  const byKey = new Map<string, { ids: string[]; target: string | null }>();
-  for (const name of keys) {
-    const named = rows.filter((row) => row.key === name);
-    if (named.length === 0) continue;
-    const target = named.find((row) => row.current === name) ?? named.find((row) => row.current !== null);
-    byKey.set(name, { ids: named.map((row) => row.id), target: target?.id ?? null });
+/** Paare aus Kontakt und Tag, die es je gab, auch gelöste und die gelöschter Tags */
+interface PairHistory {
+  any: ReadonlySet<string>;
+  /** Mit dem Namen, den der Tag bei der Zuordnung trug */
+  named: ReadonlySet<string>;
+}
+
+/** Was in Haben für einen Namen der Quelle steht, das zuletzt so benannte zuerst; `target` nimmt neue Zuordnungen auf */
+interface Match {
+  tags: NamedTag[];
+  target: string | null;
+}
+
+const joinKey = (...parts: string[]) => parts.join("/");
+
+/** Je Tag die Zeiträume seiner Namen nach dem Änderungsprotokoll, `until` ist leer beim letzten */
+const periods = sql`select ${a.rowId} as id, lower(${a.newValue} ->> 'name') as key, ${a.seq} as seq,
+    lead(${a.seq}) over (partition by ${a.rowId} order by ${a.seq}) as until
+  from ${a} where ${a.tableName} = 'tags' and ${a.action} in ('INSERT', 'UPDATE')`;
+
+const list = (values: readonly string[]) =>
+  sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
+
+async function pairHistory(tx: Tx, tagIds: readonly string[]): Promise<PairHistory> {
+  if (tagIds.length === 0) return { any: new Set(), named: new Set() };
+  const rows = await tx.execute<{ contactId: string; tagId: string; key: string }>(sql`with p as (${periods})
+    select distinct ${a.newValue} ->> 'contact_id' as "contactId", p.id as "tagId", p.key
+    from ${a} join p on p.id = ${a.newValue} ->> 'tag_id' and ${a.seq} > p.seq and (p.until is null or ${a.seq} < p.until)
+    where ${a.tableName} = 'contact_tags' and ${a.action} = 'INSERT' and p.id in (${list(tagIds)})`);
+  return {
+    any: new Set(rows.map((row) => joinKey(row.contactId, row.tagId))),
+    named: new Set(rows.map((row) => joinKey(row.contactId, row.tagId, row.key))),
+  };
+}
+
+/**
+ * Je Schlüssel die Tags, die dafür stehen. Ein früherer Name zählt nur, wenn der Tag unter ihm einem Kontakt zugeordnet
+ * wurde: Hieß „Messe“ nur zwischendurch „Nord“, ist ein „Nord“ der Quelle ein eigener Tag.
+ */
+async function matchTags(tx: Tx, keys: readonly string[]): Promise<{ matches: Map<string, Match>; history: PairHistory }> {
+  const rows = await tx.execute<NamedTag & { key: string }>(sql`with p as (${periods})
+    select p.id, p.key, bool_or(p.until is null) as last, bool_or(${t.id} is not null) as "exists"
+    from p left join ${t} on ${t.id}::text = p.id
+    where p.key in (${list(keys)}) group by p.id, p.key order by max(p.seq) desc`);
+  const history = await pairHistory(tx, [...new Set(rows.map((row) => row.id))]);
+  const assignedAs = new Set([...history.named].map((pair) => pair.slice(pair.indexOf("/") + 1)));
+  const matches = new Map<string, Match>();
+  for (const { key, ...tag } of rows) {
+    if (!tag.last && !assignedAs.has(joinKey(tag.id, key))) continue;
+    const match = matches.get(key);
+    if (match) match.tags.push(tag);
+    else matches.set(key, { tags: [tag], target: null });
   }
-  return byKey;
+  for (const match of matches.values()) match.target = (match.tags.find((tag) => tag.last && tag.exists) ?? match.tags.find((tag) => tag.exists))?.id ?? null;
+  return { matches, history };
 }
 
-/** Alle Paare aus Kontakt und Tag, die es je gab, auch gelöste und die gelöschter Tags */
-async function pairsEver(tx: Tx, tagIds: readonly string[]): Promise<Set<string>> {
-  const tagId = sql<string>`${a.newValue} ->> 'tag_id'`;
-  const rows = await tx
-    .selectDistinct({ contactId: sql<string>`${a.newValue} ->> 'contact_id'`, tagId })
-    .from(a)
-    .where(and(eq(a.tableName, "contact_tags"), eq(a.action, "INSERT"), inArray(tagId, [...tagIds])));
-  return new Set(rows.map((row) => pairKey(row.contactId, row.tagId)));
-}
-
-/** Fehlende Tags anlegen, aber nur zu Namen, die Haben nie kannte; danach je Schlüssel die Tags */
+/** Fehlende Tags anlegen, aber nur zu Namen, für die in Haben noch nichts steht */
 async function prepareTags(tx: Tx, nameByKey: ReadonlyMap<string, string>) {
-  const known = await tagsEverNamed(tx, [...nameByKey.keys()]);
-  const unknown = [...nameByKey].filter(([key]) => !known.has(key)).map(([, name]) => name);
+  const known = await matchTags(tx, [...nameByKey.keys()]);
+  const unknown = [...nameByKey].filter(([key]) => !known.matches.has(key)).map(([, name]) => name);
   if (unknown.length === 0) return known;
   await ensureTags(tx, unknown);
-  return tagsEverNamed(tx, [...nameByKey.keys()]);
+  return matchTags(tx, [...nameByKey.keys()]);
+}
+
+/** Ob der Kontakt den Tag schon einmal hatte: das Ziel unter jedem Namen, einen früheren Tag nur unter diesem */
+function hadBefore(contactId: string, key: string, { tags, target }: Match, history: PairHistory): boolean {
+  if (target !== null && history.any.has(joinKey(contactId, target))) return true;
+  return tags.some((tag) => (tag.last ? history.any.has(joinKey(contactId, tag.id)) : history.named.has(joinKey(contactId, tag.id, key))));
 }
 
 /**
@@ -84,11 +126,7 @@ export async function importContactTags(tx: Tx, wanted: ReadonlyMap<string, read
 
   const keys = await withKeys(tx, names);
   const keyByName = new Map(keys.map(({ name, key }) => [name, key]));
-  const tagsByKey = await prepareTags(tx, firstByKey(keys));
-  const had = await pairsEver(
-    tx,
-    [...tagsByKey.values()].flatMap((tag) => tag.ids),
-  );
+  const { matches, history } = await prepareTags(tx, firstByKey(keys));
 
   const pairs = new Map<string, { contactId: string; tagId: string }>();
   const assignedNames = new Set<string>();
@@ -96,18 +134,20 @@ export async function importContactTags(tx: Tx, wanted: ReadonlyMap<string, read
   const skipped = new Set<string>();
   for (const [contactId, texts] of wanted) {
     for (const text of texts) {
-      const tag = tagsByKey.get(keyByName.get(fitted.get(text) ?? "") ?? "");
-      if (!tag) continue;
-      if (tag.ids.some((id) => had.has(pairKey(contactId, id)))) {
-        // Hieß ein anderer Tag früher so, ist offen, ob dieser hier gewollt ist: nicht zuordnen, aber nennen
-        if (tag.target !== null && !had.has(pairKey(contactId, tag.target))) skipped.add(text);
+      const key = keyByName.get(fitted.get(text) ?? "") ?? "";
+      const match = matches.get(key);
+      if (!match) continue;
+      const { target } = match;
+      if (hadBefore(contactId, key, match, history)) {
+        // Hatte der Kontakt einen anderen Tag dieses Namens, ist offen, ob der heutige gewollt ist: nicht zuordnen, aber nennen
+        if (target !== null && !history.any.has(joinKey(contactId, target))) skipped.add(text);
         continue;
       }
-      if (tag.target === null) {
+      if (target === null) {
         gone.add(text);
         continue;
       }
-      pairs.set(pairKey(contactId, tag.target), { contactId, tagId: tag.target });
+      pairs.set(joinKey(contactId, target), { contactId, tagId: target });
       assignedNames.add(text);
     }
   }

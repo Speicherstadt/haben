@@ -141,15 +141,15 @@ function parseTags(cell: string): { tags: string[]; hint: string | null } {
   const names = cell
     .replace(/^'(?=[=+@-])/, "")
     .split(",")
-    .flatMap((text) => {
-      const tag = fitTagName(text);
-      return tag === null ? [] : [{ tag, shortened: tag !== tagName(text) }];
-    });
-  const shortened = new Set(names.flatMap((name) => (name.shortened ? [`„${name.tag}“`] : [])));
-  return {
-    tags: [...new Set(names.map((name) => name.tag))],
-    hint: shortened.size > 0 ? `Auf ${TAG_NAME_MAX} Zeichen gekürzt: Tag ${[...shortened].join(", ")}` : null,
-  };
+    .flatMap((text) => (text.trim() ? [{ text: text.trim(), tag: fitTagName(text) }] : []));
+  const tags = [...new Set(names.flatMap(({ tag }) => tag ?? []))];
+  const shortened = new Set(names.flatMap(({ text, tag }) => (tag !== null && tag !== tagName(text) ? [`„${tag}“`] : [])));
+  const nameless = new Set(names.flatMap(({ text, tag }) => (tag === null ? [`„${text}“`] : [])));
+  const hints = [
+    ...(shortened.size > 0 ? [`Auf ${TAG_NAME_MAX} Zeichen gekürzt: Tag ${[...shortened].join(", ")}`] : []),
+    ...(nameless.size > 0 ? [`Ohne Namen ausgelassen: Tag ${[...nameless].join(", ")}`] : []),
+  ];
+  return { tags, hint: hints.join("; ") || null };
 }
 
 /**
