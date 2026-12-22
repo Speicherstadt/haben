@@ -18,7 +18,10 @@ export type Belegtexte = Record<string, Partial<Record<BelegtextSprache, string>
 export const belegtexteSchema = z.partialRecord(slugSchema, z.partialRecord(z.enum(["de", "en"]), z.string().max(300))).superRefine((texte, ctx) => {
   for (const [slug, sprachen] of Object.entries(texte)) {
     for (const [sprache, text] of Object.entries(sprachen)) {
-      const problem = belegtextProblem(text, slug as BelegtextSlug);
+      // Einstellungen aus Versionen vor #3630 enthalten die bisherigen #1211-Texte mit deren Platzhaltern.
+      // Beim Instanzwechsel übernehmen, ohne den Text zu verlieren; die aktuellen Eingabemasken prüfen ihre Vorlagen selbst.
+      const ausAltemZahlungssatz = slug === "rechnung.zahlung.ueberweisung" || slug === "angebot.schlusssatz";
+      const problem = ausAltemZahlungssatz ? null : belegtextProblem(text, slug as BelegtextSlug);
       if (problem) ctx.addIssue({ code: "custom", message: problem, path: [slug, sprache] });
     }
   }

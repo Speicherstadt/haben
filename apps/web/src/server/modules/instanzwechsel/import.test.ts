@@ -120,7 +120,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
         order_confirmation_number_format, order_confirmation_counter_running)
       values (1, 'Muster Design', 'Lindenstraße 4', '04109', 'Leipzig', 'c/o Musterbüro#12', 'Brühl 1', '04109', 'Leipzig', 'rechnung@muster.example', '231/815/08150', 'DE123456789', 'DE89370400440532013000',
         'COBADEFFXXX', 'SKR04', 'soll', 21, 'RE-{NNNN}', 'AN-{JJJJ}-{NNN}', 'LI-{JJ}-{NNNN}', true, 'K-{NNNN}', 42, '12345', '678',
-        ${JSON.stringify({ a: ERIKA })}::jsonb, ${JSON.stringify({ "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
+        ${JSON.stringify({ a: ERIKA })}::jsonb, ${JSON.stringify({ "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." }, "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
         '#1D4ED8', false, true, now(), 500000, 'Bitte zahle bis {faellig}.', 'Gilt bis {gueltig}.', false,
         'AB{NNNN}', true)`;
     await sql`insert into einrichtung(id, ausgeblendete_bereiche, fragen_at) values (1, ${JSON.stringify(["personal"])}::jsonb, now())`;
@@ -176,6 +176,10 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(result).toEqual({ contacts: 2, articles: 1, textBlocks: 1, layouts: 1, mail: true });
     const [firma] = await sql`select * from company`;
     expect(firma).toMatchObject({
+      belegtexte: {
+        "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." },
+        "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." },
+      },
       name: "Muster Design",
       plz: "04109",
       kontenrahmen: "SKR04",

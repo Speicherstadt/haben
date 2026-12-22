@@ -1,6 +1,18 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { belegtexteSchema } from "./belegtexte.ts";
+
+describe("Import alter Belegtexte aus #1211", () => {
+  it("übernimmt bisherige Zahlungssätze mit alten Platzhaltern", () => {
+    expect(
+      belegtexteSchema.safeParse({
+        "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} an {iban} unter {nummer} zahlen." },
+        "angebot.schlusssatz": { de: "Angebot bis {gueltig}." },
+      }).success,
+    ).toBe(true);
+  });
+});
 
 describe.skipIf(!testDatabaseUrl)("Eigene Belegtexte speichern (Postgres, #3630)", () => {
   let sql: postgres.Sql;
