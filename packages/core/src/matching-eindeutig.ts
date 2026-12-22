@@ -1,5 +1,5 @@
 import { GRUND_BETRAG_EXAKT, GRUND_RECHNUNGSNUMMER, GRUND_VERWENDUNGSZWECK, istGrundReferenz, nenntPosten } from "./matching-gruende.ts";
-import { compact, istLangeBestellnummer, nenntAlsRechnung, nenntAndereRechnung, purposeContainsNumber } from "./matching-text.ts";
+import { compact, istLangeBestellnummer, nenntAlsRechnung, nenntAndereRechnung, nenntRechnungsnummer, purposeContainsNumber } from "./matching-text.ts";
 import { type MatchTransaction, type OpenItem, type Suggestion, suggestMatches } from "./matching.ts";
 
 /**
@@ -26,17 +26,30 @@ const nenntBestellung = ({ purpose }: Pick<MatchTransaction, "purpose">, { order
   ) ?? false;
 
 /**
+ * Ob der Umsatz die Rechnung über ihren eigenen Verwendungszweck (BT-83) nennt, etwa „WC-2026-001“ für 2026-001, obwohl
+ * der Vorschlag nur die Rechnungsnummer als Grund nennt (`nummerHinweis`). Die Nummer muss auch hier für sich stehen, und
+ * vor dem Verwendungszweck darf kein fremdes Kürzel hängen. Beginnt er mit der Nummer, erklärt er nicht, was vor ihr steht.
+ */
+const nenntEigenenZweck = ({ purpose }: Pick<MatchTransaction, "purpose">, { item, nenntVerwendungszweck }: Suggestion): boolean =>
+  nenntVerwendungszweck === true &&
+  !compact(item.paymentReference ?? "").startsWith(compact(item.number)) &&
+  purposeContainsNumber(purpose, item.number, "alphanumeric") &&
+  nenntRechnungsnummer(purpose, item.paymentReference ?? "");
+
+/**
  * Ob der Vorschlag die Rechnung so sicher nennt, dass die Bankliste ohne Klick buchen darf. Der Verwendungszweck der
  * Rechnung zählt schon im Vorschlag nur ohne angrenzende Buchstaben und Ziffern, die Referenz aus Haben nur ganz. Die
  * Rechnungsnummer zählt im Vorschlag schon, wenn nur ihr Ziffernteil für sich steht („Ware 1001“ für RE-1001); ohne
- * Klick muss sie ganz und für sich stehen, Groß- und Kleinschreibung und Trennzeichen wie im Vorschlag. Mit
- * `bestellnummerReicht` nennt der Umsatz Bestellungen: Eine Nummer nur aus Ziffern muss dann als Rechnung dastehen, die
- * Bestellung 1001 ist nicht die Rechnung 1001.
+ * Klick muss sie ganz und für sich stehen, Groß- und Kleinschreibung und Trennzeichen wie im Vorschlag, und darf zu
+ * nichts anderem gehören („Angebot AN-2026-001“). Mit `bestellnummerReicht` nennt der Umsatz Bestellungen: Eine Nummer
+ * nur aus Ziffern muss dann als Rechnung dastehen, die Bestellung 1001 ist nicht die Rechnung 1001.
  */
-function nenntSicher(tx: Pick<MatchTransaction, "purpose">, { item, reasons }: Suggestion, bestellnummerReicht: boolean): boolean {
+function nenntSicher(tx: Pick<MatchTransaction, "purpose">, vorschlag: Suggestion, bestellnummerReicht: boolean): boolean {
+  const { item, reasons } = vorschlag;
   if (reasons.some((grund) => grund === GRUND_VERWENDUNGSZWECK || istGrundReferenz(grund))) return true;
   if (bestellnummerReicht && nenntBestellung(tx, item)) return true;
-  if (!reasons.includes(GRUND_RECHNUNGSNUMMER) || !purposeContainsNumber(tx.purpose, item.number, "alphanumeric")) return false;
+  if (!reasons.includes(GRUND_RECHNUNGSNUMMER)) return false;
+  if (!nenntRechnungsnummer(tx.purpose, item.number) && !nenntEigenenZweck(tx, vorschlag)) return false;
   return !bestellnummerReicht || /[a-z]/i.test(item.number) || nenntAlsRechnung(tx.purpose, item.number);
 }
 

@@ -17,7 +17,7 @@ import { formatDate } from "../lib/format.ts";
 import { siehtSeite } from "../lib/rollen.ts";
 import { Icon } from "./Icon.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
-import { Status, Tag } from "./Status.tsx";
+import { Status, Trait } from "./Status.tsx";
 
 /*
  * Tabelle der Liquiditätsvorschau (#1381): je Woche bzw. Monat Anfang, Eingänge, Ausgänge, Ende und tiefster Stand; der
@@ -113,11 +113,11 @@ function PostenListe({ zeitraum, raster, rolle }: { zeitraum: ZeitraumStand; ras
               <span className="small muted">{LIQUIDITAET_QUELLEN[p.quelle.art]}</span> <QuelleLink posten={p} rolle={rolle} />
             </td>
             <td>
-              <Tag>{SICHERHEITEN[p.sicherheit]}</Tag>
+              <Trait>{SICHERHEITEN[p.sicherheit]}</Trait>
               {p.privat && (
                 <>
                   {" "}
-                  <Tag>privat</Tag>
+                  <Trait>privat</Trait>
                 </>
               )}
               {p.zahlungsverhalten && (
@@ -186,7 +186,7 @@ function ZeitraumZeile({ z, raster, offen, tiefpunkt }: { z: ZeitraumStand; rast
         <Betrag cent={z.ende} />
       </td>
       <td className="num">
-        {tiefpunkt && <Tag>Tiefpunkt</Tag>} <Betrag cent={z.tiefpunkt.stand} />
+        {tiefpunkt && <Trait>Tiefpunkt</Trait>} <Betrag cent={z.tiefpunkt.stand} />
         <div className="small muted">am {kurz(z.tiefpunkt.datum)}</div>
       </td>
     </tr>
