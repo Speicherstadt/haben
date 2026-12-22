@@ -208,7 +208,7 @@ async function allocationsFile(
   const allocatedInvoiceIds = [...new Set(allocations.map((a) => a.invoiceId).filter((id): id is string => id !== null))];
   if (allocatedInvoiceIds.some((id) => !invoiceNumbers.has(id))) await addInvoiceNumbers(invoiceNumbers, allocatedInvoiceIds);
   // Die Gegenzeile zeigt die Notiz der Zuordnung, die sie aufhebt
-  const notes = await allocationNotes(allocations.flatMap((a) => [a.id, a.reversesId ?? a.id]));
+  const notes = await allocationNotes([...new Set(allocations.flatMap((a) => [a.id, a.reversesId ?? a.id]))]);
   return {
     path: "bank/zuordnungen.csv",
     content: csv(

@@ -217,7 +217,9 @@ function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenu
           partners={direct.counterpart && (z.detail.privatKonto || direct.counterpart.privat) ? z.gbrPartners : null}
           onTransit={(counterpart, partnerNumber) =>
             void z.run(() =>
-              aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber } }),
+              aufrufe.transferFn({
+                data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber, note: wahl.note },
+              }),
             )
           }
         />

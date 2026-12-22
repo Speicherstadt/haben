@@ -29,7 +29,7 @@ vi.mock("../modules/bank/index.ts", () => ({
   allocateDirectDebitReturn: vi.fn(),
   allocateSplit: vi.fn(),
   allocationSchema: {},
-  notizSchema: {},
+  noteSchema: {},
   saveAllocationNote: vi.fn(),
   gemeldeteVoranmeldungen: vi.fn(),
   gemeldeteUstJahre: vi.fn(),

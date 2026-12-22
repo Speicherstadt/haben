@@ -47,7 +47,7 @@ import {
 import { deleteEnableBankingSettings, enableBankingSettingsSchema, enableBankingSettingsSummary, saveEnableBankingSettings } from "../modules/bank/index.ts";
 import { chooseConnectionAccounts, kontenwahlLaden, listBanks, removeConnection, startConnection, syncConnection } from "../modules/bank/index.ts";
 import { fintsConfigured } from "../modules/bank/index.ts";
-import { notizSchema, resolveConflict, resolveConflictSchema, saveAllocationNote } from "../modules/bank/index.ts";
+import { noteSchema, resolveConflict, resolveConflictSchema, saveAllocationNote } from "../modules/bank/index.ts";
 import { vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
 import { abrufUndKarten, kontenAngaben } from "./bank-karten.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -206,7 +206,7 @@ export const allocateTransaction = createServerFn({ method: "POST" })
 /** Notiz zu einer Direktbuchung ergänzen oder ändern (#2438) */
 export const saveAllocationNoteFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), note: notizSchema }))
+  .validator(z.object({ id: z.uuid(), note: noteSchema }))
   .handler(async ({ data, context }) => {
     await saveAllocationNote(context.user.id, data.id, data.note);
     return { ok: true };

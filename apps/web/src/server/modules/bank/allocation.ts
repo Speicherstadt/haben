@@ -45,7 +45,7 @@ import {
   returnBooking,
   type Zuordnungsziel,
 } from "./payment-booking.ts";
-import { addNote, notizSchema } from "./allocation-notes.ts";
+import { addNote, noteSchema } from "./allocation-notes.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 /**
@@ -118,7 +118,7 @@ const allocationOptionsSchema = z.object({
   kost1Id: z.uuid().nullish(),
   kost2Id: z.uuid().nullish(),
   /** Nur an direkt gebuchten Zuordnungen (#2438) */
-  note: notizSchema.optional(),
+  note: noteSchema.optional(),
 });
 
 const allocationTargetSchema = z.discriminatedUnion("kind", [

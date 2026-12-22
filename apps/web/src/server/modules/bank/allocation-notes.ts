@@ -1,5 +1,5 @@
 import { istDirektbuchung, NOTIZ_MAX_ZEICHEN } from "@haben/core";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -7,17 +7,21 @@ import { BankError } from "./bank-error.ts";
 
 /** Notiz zur Direktbuchung (#2438): steht neben der versiegelten Zuordnung, jede Änderung als neue Zeile */
 
-export const notizSchema = z.string().trim().max(NOTIZ_MAX_ZEICHEN, `Die Notiz hat höchstens ${NOTIZ_MAX_ZEICHEN} Zeichen.`);
+export const noteSchema = z.string().trim().max(NOTIZ_MAX_ZEICHEN, `Die Notiz hat höchstens ${NOTIZ_MAX_ZEICHEN} Zeichen.`);
 
-/** Hängt die Notiz an eine eben gebuchte oder gesperrte Zuordnung an */
+/** Hängt die Notiz an eine eben gebuchte oder gesperrte Zuordnung an; nur innerhalb von `withActor` */
 export async function addNote(tx: Tx, allocation: Parameters<typeof istDirektbuchung>[0] & { id: string }, note: string): Promise<void> {
   if (!istDirektbuchung(allocation)) throw new BankError("Eine Notiz gibt es nur an direkt gebuchten Zuordnungen.");
-  await tx.insert(schema.allocationNotes).values({ allocationId: allocation.id, note: note.trim() });
+  await tx.insert(schema.allocationNotes).values({
+    allocationId: allocation.id,
+    note: note.trim(),
+    createdBy: sql<string>`current_setting('haben.actor')`,
+  });
 }
 
 /** Ergänzt oder ändert die Notiz; leer entfernt sie */
 export async function saveAllocationNote(actor: string, allocationId: string, input: string): Promise<void> {
-  const parsed = notizSchema.safeParse(input);
+  const parsed = noteSchema.safeParse(input);
   if (!parsed.success) throw new BankError(parsed.error.issues[0]!.message);
   await withActor(actor, async (tx) => {
     // Dieselbe Sperre wie reverseAllocationIn: Nach der Aufhebung lässt sich die Notiz nicht mehr ändern

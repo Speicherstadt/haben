@@ -3,6 +3,7 @@ CREATE TABLE "allocation_notes" (
 	"seq" bigint GENERATED ALWAYS AS IDENTITY (sequence name "allocation_notes_seq_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"allocation_id" uuid NOT NULL,
 	"note" text NOT NULL,
+	"created_by" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "allocation_notes_laenge" CHECK (char_length("allocation_notes"."note") <= 200)
 );

@@ -4546,6 +4546,8 @@ export const allocationNotes = pgTable(
       .notNull()
       .references(() => allocations.id),
     note: text("note").notNull(),
+    /** Wer die Fassung geschrieben hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("allocation_notes_allocation").on(t.allocationId, t.seq), check("allocation_notes_laenge", sql`char_length(${t.note}) <= 200`)],

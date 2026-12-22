@@ -69,7 +69,7 @@ export function TeilNotiz({ row, index, update }: { row: SplitRow; index: number
         {(control) => (
           <input
             {...control}
-            aria-label={`Notiz für Teil ${index + 1} (optional)`}
+            aria-label={`Notiz (optional) für Teil ${index + 1}`}
             maxLength={NOTIZ_MAX_ZEICHEN}
             value={row.note ?? ""}
             onChange={(e) => update({ note: e.target.value })}

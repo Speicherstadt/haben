@@ -9,11 +9,16 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  * versiegelte Zuordnung zu ändern. Sie steht in der Umsatzansicht, in bank/zuordnungen.csv und im DATEV-Buchungstext.
  */
 
-function dkbCsv(rows: [date: string, name: string, amount: string][]) {
-  const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
+const KONTO = "DE12 1203 0000 1234 5678 90";
+const ZWEITKONTO = "DE89 3704 0044 0532 0130 00";
+
+function dkbCsv(rows: [date: string, name: string, amount: string][], konto = KONTO, gegenkonto = "") {
+  const header = `"Girokonto";"${konto}"\n""\n`;
   const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
   const body = rows
-    .map(([date, name, amount]) => [date, date, "Gebucht", "Nordlicht", name, "Zahlung", "Ausgang", "", amount, "", "", ""].map((c) => `"${c}"`).join(";"))
+    .map(([date, name, amount]) =>
+      [date, date, "Gebucht", "Nordlicht", name, "Zahlung", "Ausgang", gegenkonto, amount, "", "", ""].map((c) => `"${c}"`).join(";"),
+    )
     .join("\n");
   return { bytes: new TextEncoder().encode(`﻿${header}${columns}${body}\n`), filename: "auszug.csv" };
 }
@@ -148,6 +153,19 @@ describe.skipIf(!testDatabaseUrl)("Notiz zur Direktbuchung (Postgres)", () => {
     await expect(bank.saveAllocationNote(actor, gegenzeile, "neu")).rejects.toThrow(/direkt gebuchte/);
     expect(await datevText()).toEqual([expect.stringContaining("· Irrtum"), expect.stringContaining("· Irrtum")]);
     expect((await zuordnungenCsv()).match(/;Irrtum/g)).toHaveLength(2);
+  });
+
+  it("hält beim Geldtransit die Notiz am gewählten Umsatz fest, mit dem Benutzer", async () => {
+    const [eigen, zweit] = [KONTO, ZWEITKONTO].map((iban) => iban.replaceAll(" ", ""));
+    await bank.importStatement(actor, dkbCsv([["07.10.26", "Eigenes Konto", "-90,00"]], KONTO, zweit), null);
+    await bank.importStatement(actor, dkbCsv([["07.10.26", "Eigenes Konto", "90,00"]], ZWEITKONTO, eigen), null);
+    const [aus, ein] = await sql<{ id: string }[]>`select id from bank_transactions order by amount`;
+
+    await bank.allocateTransfer(actor, { transactionId: aus!.id, counterpartId: ein!.id, note: "Rücklage" });
+
+    expect((await zuordnungen(aus!.id))[0]!.note).toBe("Rücklage");
+    expect((await zuordnungen(ein!.id))[0]!.note).toBeNull();
+    expect(await sql`select created_by from allocation_notes`).toEqual([{ created_by: actor }]);
   });
 
   it("lehnt eine zu lange Notiz und eine Notiz an einer Kursdifferenz ab", async () => {
