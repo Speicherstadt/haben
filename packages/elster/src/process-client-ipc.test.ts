@@ -7,7 +7,7 @@ import { buildUstvaXml, TEST_HERSTELLER_ID } from "./xml.ts";
  * Reihenfolge der Ereignisse am Kindprozess, die ein echter Prozess nicht verlässlich herstellt: Endet der Worker, bevor er die
  * Anfrage liest, meldet `send` den geschlossenen Kanal mal vor, mal nach `close` (unter Bun 1.5 auf Linux meist vorher).
  */
-type Ablauf = { sendFehler?: Error; exitCode: number | null };
+type Ablauf = { sendFehler?: Error; exitCode: number | null; ohneClose?: boolean };
 
 let ablauf: Ablauf;
 
@@ -16,18 +16,28 @@ vi.mock("node:child_process", () => ({
     const child = Object.assign(new EventEmitter(), {
       stderr: new PassThrough(),
       exited: false,
+      exitCode: null as number | null,
+      signalCode: null as NodeJS.Signals | null,
+      beenden(code: number | null, signal: NodeJS.Signals | null) {
+        child.exited = true;
+        child.exitCode = code;
+        child.signalCode = signal;
+        child.emit("exit", code, signal);
+        // close erst, wenn auch stderr zu ist; hält ein Nachkomme es offen, kommt close nie
+        if (!ablauf.ohneClose) setTimeout(() => child.emit("close", code, signal), 5);
+      },
       kill(signal: NodeJS.Signals) {
         // Ein schon beendeter Prozess bekommt kein Signal mehr; close kam oder kommt mit seinem Exit-Code
         if (child.exited) return false;
-        child.exited = true;
-        setTimeout(() => child.emit("close", null, signal), 5);
+        setTimeout(() => child.beenden(null, signal), 5);
         return true;
       },
       send(_message: unknown, callback: (error: Error | null) => void) {
         setTimeout(() => callback(ablauf.sendFehler ?? null), 0);
-        if (ablauf.exitCode !== null) {
+        const { exitCode } = ablauf;
+        if (exitCode !== null) {
           child.exited = true;
-          setTimeout(() => child.emit("close", ablauf.exitCode, null), 20);
+          setTimeout(() => child.beenden(exitCode, null), 20);
         }
         return true;
       },
@@ -60,6 +70,12 @@ describe("EricProcessClient, Anfrage über den IPC-Kanal scheitert", () => {
     ablauf = { sendFehler: new Error("Channel closed"), exitCode: 127 };
     const result = await client().validate(xml());
     expect(result.ok).toBe(false);
+    expect(result.message).toBe("ERiC-Prozess abgestürzt (Exit-Code 127)");
+  });
+
+  it("meldet den Exit-Code nach einem Sendefehler auch, wenn close ausbleibt, statt bis zur Zeitüberschreitung zu warten", async () => {
+    ablauf = { sendFehler: new Error("Channel closed"), exitCode: 127, ohneClose: true };
+    const result = await client().validate(xml());
     expect(result.message).toBe("ERiC-Prozess abgestürzt (Exit-Code 127)");
   });
 
