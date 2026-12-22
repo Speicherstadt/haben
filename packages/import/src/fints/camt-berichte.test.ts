@@ -1,0 +1,171 @@
+import type { Transaction } from "lib-fints";
+import { describe, expect, it } from "vitest";
+import { type Auszug, type CamtBericht, camtAuszuege, camtBerichte } from "./camt-berichte.ts";
+
+/* Aufbau nach ISO 20022 camt.052.001.08: Document/BkToCstmrAcctRpt/Rpt mit Id, Acct, optional Bal (Saldo) und Ntry (Buchung) */
+const saldo = (art: string, betrag: string, tag = "2026-10-31", richtung = "CRDT") =>
+  `<Bal><Tp><CdOrPrtry><Cd>${art}</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">${betrag}</Amt><CdtDbtInd>${richtung}</CdtDbtInd><Dt><Dt>${tag}</Dt></Dt></Bal>`;
+const BUCHUNG = `<Ntry><Amt Ccy="EUR">10.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-05</Dt></BookgDt><ValDt><Dt>2026-10-05</Dt></ValDt></Ntry>`;
+/** So liest Haben BUCHUNG */
+const GEBUCHT = { gebucht: true, buchungstag: true, wertstellung: true };
+
+function nachricht(...berichte: string[]): string {
+  return `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08"><BkToCstmrAcctRpt><GrpHdr><MsgId>M1</MsgId></GrpHdr>${berichte.join("")}</BkToCstmrAcctRpt></Document>`;
+}
+
+const bericht = (inhalt = "") => `<Rpt><Id>R1</Id><Acct><Id><IBAN>DE02120300000000202051</IBAN></Id></Acct>${inhalt}</Rpt>`;
+
+const umsaetze = (buchung: string) => camtBerichte([nachricht(bericht(buchung))])?.[0]?.umsaetze;
+const status = (sts: string) => umsaetze(BUCHUNG.replace("<Sts><Cd>BOOK</Cd></Sts>", sts));
+
+describe("camtBerichte", () => {
+  it("nennt je Bericht, ob ein Saldo da ist, und jeden Umsatz", () => {
+    expect(camtBerichte([nachricht(bericht(saldo("OPBD", "0.00") + BUCHUNG), bericht(BUCHUNG + BUCHUNG)), nachricht(bericht())])).toEqual([
+      { saldo: true, umsaetze: [GEBUCHT] },
+      { saldo: false, umsaetze: [GEBUCHT, GEBUCHT] },
+      { saldo: false, umsaetze: [] },
+    ]);
+  });
+
+  it("liest auch mit Namensraum-Präfix und XML-Kopf", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><n:Document xmlns:n="urn:x"><n:BkToCstmrAcctRpt><n:Rpt><n:Id>R1</n:Id></n:Rpt></n:BkToCstmrAcctRpt></n:Document>`;
+    expect(camtBerichte([xml])).toEqual([{ saldo: false, umsaetze: [] }]);
+  });
+
+  it.each([
+    ["ungültiges XML", "<Document><BkToCstmrAcctRpt><Rpt>"],
+    ["kein XML", "kein XML"],
+    // camt.053 (Tagesauszug) heißt BkToCstmrStmt/Stmt
+    ["ein camt.053", `<Document><BkToCstmrStmt><Stmt><Id>S1</Id>${BUCHUNG}</Stmt></BkToCstmrStmt></Document>`],
+    ["ein leeres Dokument", "<Document/>"],
+    ["ein Dokument ohne Inhalt", "<Document><BkToCstmrAcctRpt/></Document>"],
+    ["einen Bericht ohne Inhalt", nachricht("<Rpt/>")],
+    // fast-xml-parser lehnt __proto__ als Elementnamen ab und begrenzt die Tiefe
+    ["__proto__ als Elementname", nachricht(bericht("<__proto__>x</__proto__>"))],
+    ["zu tiefe Verschachtelung", nachricht(bericht(`${"<a>".repeat(20_000)}${"</a>".repeat(20_000)}`))],
+  ])("liest die Antwort nicht, wenn eine Nachricht %s ist", (_, xml) => {
+    expect(camtBerichte([xml])).toBeUndefined();
+    expect(camtBerichte([nachricht(bericht(BUCHUNG)), xml])).toBeUndefined();
+  });
+
+  it("löst keine Entities auf und findet den Umsatz daneben", () => {
+    const dtd = `<!DOCTYPE Document [<!ENTITY a "&b;&b;&b;&b;&b;&b;&b;&b;"><!ENTITY b "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">]>`;
+    const mitEntity = (inhalt: string) => dtd + nachricht(bericht(inhalt).replace("<Id>R1</Id>", "<Id>&a;</Id>"));
+    expect(camtBerichte([mitEntity("")])).toEqual([{ saldo: false, umsaetze: [] }]);
+    expect(camtBerichte([mitEntity(BUCHUNG)])).toEqual([{ saldo: false, umsaetze: [GEBUCHT] }]);
+    const betrag = mitEntity(BUCHUNG.replace("10.00", "&zehn;")).replace("<!ENTITY a", '<!ENTITY zehn "10.00"><!ENTITY a');
+    expect(camtBerichte([betrag])).toEqual([{ saldo: false, umsaetze: [{ ...GEBUCHT, mangel: "Amt" }] }]);
+  });
+
+  it("prüft bei UTF-8 im XML-Kopf denselben Text, den lib-fints liest", () => {
+    // Die Bytes kommen als Latin-1 an; A0 wäre dort ein Leerzeichen hinter DBIT, in UTF-8 ist es ungültig
+    const xml = nachricht(bericht(BUCHUNG.replace("CRDT", "DBIT\u00A0")));
+    const kopf = (zeichensatz: string) => `<?xml version="1.0" encoding="${zeichensatz}"?>${xml}`;
+    expect(camtBerichte([kopf("ISO-8859-1")])).toEqual([{ saldo: false, umsaetze: [GEBUCHT] }]);
+    expect(camtBerichte([kopf("UTF-8")])).toEqual([{ saldo: false, umsaetze: [{ ...GEBUCHT, mangel: "CdtDbtInd" }] }]);
+  });
+
+  it("hält PDNG und INFO für nicht gebucht, BOOK und keinen Status für gebucht", () => {
+    expect(["<Sts><Cd>BOOK</Cd></Sts>", "<Sts>BOOK</Sts>", ""].map(status)).toEqual([[GEBUCHT], [GEBUCHT], [GEBUCHT]]);
+    const offen = { ...GEBUCHT, gebucht: false };
+    expect(["<Sts><Cd>PDNG</Cd></Sts>", "<Sts>PDNG</Sts>", "<Sts><Cd>INFO</Cd></Sts>"].map(status)).toEqual([[offen], [offen], [offen]]);
+  });
+
+  it.each([
+    ["BookgDt", "buchungstag"],
+    ["ValDt", "wertstellung"],
+  ])("merkt, wenn lib-fints in %s keinen Tag findet und ihn ergänzt", (feld, tag) => {
+    const mit = (inhalt: string) => umsaetze(saldo("CLBD", "10.00") + BUCHUNG.replace(new RegExp(`<${feld}>.*</${feld}>`), inhalt));
+    for (const leer of ["", `<${feld}/>`, `<${feld}><Dt/></${feld}>`]) expect(mit(leer)).toMatchObject([{ [tag]: false }]);
+    for (const da of [`<${feld}><DtTm>2026-10-05T08:00:00</DtTm></${feld}>`, `<${feld}>2026-10-05</${feld}>`]) expect(mit(da)).toMatchObject([{ [tag]: true }]);
+  });
+
+  it("zählt ein einzelnes leeres Ntry neben einem Saldo nicht, wie lib-fints", () => {
+    expect(umsaetze(`${saldo("CLBD", "10.00")}<Ntry/>`)).toEqual([]);
+    expect(umsaetze(`${saldo("CLBD", "10.00")}<Ntry/>${BUCHUNG}`)).toMatchObject([{ gebucht: false }, GEBUCHT]);
+  });
+
+  describe("Endsaldo", () => {
+    const endsaldo = (...salden: string[]) => camtBerichte([nachricht(bericht(salden.join("")))])?.[0]?.endsaldo;
+    const TAG = new Date("2026-10-31T12:00:00");
+
+    it.each([
+      ["CLBD vor CLAV", [saldo("OPBD", "1.00"), saldo("CLBD", "2.00"), saldo("CLAV", "3.00")]],
+      ["CLBD nach CLAV", [saldo("CLAV", "3.00"), saldo("CLBD", "2.00")]],
+      ["CLBD vor ITBD", [saldo("CLBD", "2.00"), saldo("ITBD", "3.00")]],
+      ["CLBD nach ITBD", [saldo("ITBD", "3.00"), saldo("CLBD", "2.00")]],
+      ["ITBD ohne CLBD", [saldo("ITAV", "3.00"), saldo("ITBD", "2.00")]],
+      ["das letzte von zwei CLBD", [saldo("CLBD", "3.00"), saldo("CLBD", "2.00")]],
+    ])("nimmt den gebuchten Saldo: %s", (_, salden) => {
+      expect(endsaldo(...salden)).toEqual({ date: TAG, currency: "EUR", value: 2 });
+    });
+
+    it.each(["OPBD", "OPAV", "PRCD", "CLAV", "ITAV", "FWAV", "XPCD"])("nimmt %s nie", (art) => {
+      expect(endsaldo(saldo(art, "2.00"))).toBeUndefined();
+    });
+
+    it("liest Soll und Währung", () => {
+      expect(endsaldo(saldo("CLBD", "2.00", "2026-10-31", "DBIT").replace("EUR", "USD"))).toEqual({ date: TAG, currency: "USD", value: -2 });
+    });
+
+    it("ergänzt weder Betrag noch Tag", () => {
+      expect(endsaldo(saldo("CLBD", ""))?.value).toBeNaN();
+      expect(endsaldo(saldo("CLBD", "2.00", ""))?.date.getTime()).toBeNaN();
+    });
+  });
+});
+
+describe("camtAuszuege", () => {
+  const tag = (n: number) => new Date(2026, 9, n);
+  const balance = (value: number) => ({ date: tag(5), currency: "EUR", value });
+  const umsatz = (ref: string) => ({ bankReference: ref, amount: 1, entryDate: tag(5), valueDate: tag(6) }) as Transaction;
+  /** Auszug, wie lib-fints ihn liest: immer mit beiden Salden und beiden Tagen */
+  const auszug = (...refs: string[]): Auszug => ({ number: "R1", openingBalance: balance(1), closingBalance: balance(2), transactions: refs.map(umsatz) });
+  const gelesen = (auszuege: Auszug[], ...berichte: Partial<CamtBericht>[]) =>
+    camtAuszuege(
+      auszuege,
+      berichte.map((b) => ({ saldo: true, umsaetze: [], ...b })),
+    );
+
+  it("nimmt nur den gebuchten Saldo, den die Bank nennt", () => {
+    expect(gelesen([auszug("A"), auszug("B")], { endsaldo: balance(3), umsaetze: [GEBUCHT] }, { umsaetze: [GEBUCHT] })).toEqual([
+      { number: "R1", closingBalance: balance(3), transactions: [umsatz("A")] },
+      { number: "R1", transactions: [umsatz("B")] },
+    ]);
+  });
+
+  it("nimmt nicht gebuchte Umsätze heraus und lässt Berichte ohne Umsatz und ohne gebuchten Saldo weg", () => {
+    const offen = { ...GEBUCHT, gebucht: false };
+    expect(
+      gelesen(
+        [auszug("A", "B"), auszug("C"), auszug(), auszug("D")],
+        { umsaetze: [offen, GEBUCHT] },
+        { umsaetze: [offen] },
+        { saldo: false },
+        {
+          endsaldo: balance(3),
+          umsaetze: [offen],
+        },
+      ),
+    ).toEqual([
+      { number: "R1", transactions: [umsatz("B")] },
+      { number: "R1", closingBalance: balance(3), transactions: [] },
+    ]);
+  });
+
+  it("nimmt die Tage heraus, die lib-fints ergänzt hat", () => {
+    const [ohneBuchungstag, ohneBeide] = gelesen([auszug("A", "B")], {
+      umsaetze: [
+        { ...GEBUCHT, buchungstag: false },
+        { ...GEBUCHT, buchungstag: false, wertstellung: false },
+      ],
+    })[0]!.transactions;
+    expect(ohneBuchungstag).toEqual({ ...umsatz("A"), entryDate: undefined });
+    expect(ohneBeide).toEqual({ ...umsatz("B"), entryDate: undefined, valueDate: undefined });
+  });
+
+  it("wirft, wenn lib-fints andere Berichte oder Umsätze gelesen hat als Haben", () => {
+    expect(() => gelesen([auszug("A"), auszug("B")], { umsaetze: [GEBUCHT] })).toThrow("nicht jeden Umsatz");
+    expect(() => gelesen([auszug()], { umsaetze: [GEBUCHT] })).toThrow("nicht jeden Umsatz");
+  });
+});

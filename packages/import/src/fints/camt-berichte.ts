@@ -1,0 +1,171 @@
+import { XMLParser, XMLValidator } from "fast-xml-parser";
+import type { Balance, Statement, Transaction } from "lib-fints";
+import { parseDate } from "../text.ts";
+import { fintsCents } from "./map.ts";
+
+/*
+ * Die Umsätze aus CAMT.052 liest lib-fints. Was es dabei nicht weitergibt oder still ergänzt, liest Haben hier selbst aus
+ * derselben Nachricht und berichtigt damit die Auszüge (lib-fints 1.7.0, src/camtParser.ts):
+ *
+ * - Saldo: lib-fints nimmt als Endsaldo auch den verfügbaren (CLAV) und, wenn sonst keiner da ist, den Anfangssaldo (OPBD).
+ * - Status: Es unterscheidet nicht, ob ein Umsatz gebucht oder nur vorgemerkt ist.
+ * - Buchungstag: Fehlt er, setzt es den heutigen Tag. Der Umsatz bekäme bei jedem Abruf einen neuen Tag und einen neuen Hash.
+ *
+ * Ein eigener Leser wie camt.ts gäbe Zweck und Sammelbuchungen anders wieder als lib-fints: Schon gespeicherte Umsätze bekämen
+ * andere Hashes und stünden doppelt da. Quelle für das Format: DFÜ-Abkommen der DK, Anlage 3 V26.11, Kap. 7.
+ */
+
+const ATTRIBUT = "@";
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: ATTRIBUT,
+  removeNSPrefix: true,
+  parseTagValue: false,
+  // Die XML kommt von der Bank: Entities bleiben unaufgelöst
+  processEntities: false,
+  htmlEntities: false,
+});
+
+type Knoten = Record<string, unknown>;
+
+const istKnoten = (wert: unknown): wert is Knoten => typeof wert === "object" && wert !== null && !Array.isArray(wert);
+
+/** Inhalt am Ende des Pfads, auch neben Attributen (Amt mit Ccy); ein doppeltes Element bleibt eine Liste und ist damit kein Text */
+function inhalt(knoten: unknown, ...pfad: string[]): unknown {
+  const wert = pfad.reduce<unknown>((k, name) => (istKnoten(k) ? k[name] : undefined), knoten);
+  return istKnoten(wert) ? wert["#text"] : wert;
+}
+
+/** Umsatz aus lib-fints; ohne die Tage, die die Bank nicht nennt */
+export type Umsatz = Omit<Transaction, "entryDate" | "valueDate"> & Partial<Pick<Transaction, "entryDate" | "valueDate">>;
+
+/** Auszug aus lib-fints; ohne Salden, wenn die Bank keinen gebuchten nennt */
+export type Auszug = Omit<Statement, "openingBalance" | "closingBalance" | "transactions"> &
+  Partial<Pick<Statement, "openingBalance" | "closingBalance">> & { transactions: Umsatz[] };
+
+interface CamtUmsatz {
+  gebucht: boolean;
+  /** Ob die Bank den Tag nennt; sonst hat lib-fints ihn ergänzt */
+  buchungstag: boolean;
+  wertstellung: boolean;
+  /** Erste Angabe, die fehlt oder nicht lesbar ist; nur in Berichten ohne Saldo ein Fehler (camt-ohne-saldo.ts) */
+  mangel?: string;
+}
+
+export interface CamtBericht {
+  /** Ob die Bank einen Saldo nennt, gleich welchen; ohne liest lib-fints den Bericht nicht (camt-ohne-saldo.ts) */
+  saldo: boolean;
+  /** Gebuchter Saldo, der Kontostand */
+  endsaldo?: Balance;
+  umsaetze: CamtUmsatz[];
+}
+
+/** Sts als Text (camt.052.001.02) oder mit Cd (.001.08); fehlt er, gilt der Umsatz als gebucht, wie in einer Datei (camt.ts) */
+function status(ntry: Knoten): unknown {
+  if (!("Sts" in ntry)) return "BOOK";
+  return inhalt(ntry, "Sts", "Cd") ?? inhalt(ntry, "Sts");
+}
+
+/** Ob die Zahl zum Text den Betrag genau trifft, denn aus ihr rechnet map.ts die Cent (fintsCents) */
+const istBetrag = (wert: unknown): wert is string => typeof wert === "string" && /^\d+(?:\.\d+)?$/.test(wert) && fintsCents(Number(wert)) !== null;
+
+/** Tag, wie camt-tage.ts ihn hinterlässt */
+const istTag = (wert: unknown) => typeof wert === "string" && parseDate(wert) === wert;
+
+/** Ob lib-fints in BookgDt oder ValDt etwas findet; nur wenn nicht, ergänzt es den Tag (parseTransaction) */
+const nenntTag = (ntry: Knoten, feld: "BookgDt" | "ValDt") => Boolean(inhalt(ntry, feld, "DtTm") || inhalt(ntry, feld, "Dt") || inhalt(ntry, feld));
+
+/**
+ * PDNG und INFO sind in camt.052 neben BOOK erlaubt und nicht gebucht (Kap. 7.2.6). Haben lässt sie aus: Auf PDNG folgt der
+ * gebuchte Umsatz mit BOOK, INFO ist nur eine Information und nie eine Buchung.
+ */
+function umsatz(ntry: unknown): CamtUmsatz {
+  if (!istKnoten(ntry)) return { gebucht: false, buchungstag: false, wertstellung: false, mangel: "Ntry" };
+  const tage = { buchungstag: nenntTag(ntry, "BookgDt"), wertstellung: nenntTag(ntry, "ValDt") };
+  const sts = status(ntry);
+  if (sts === "PDNG" || sts === "INFO") return { gebucht: false, ...tage };
+  const richtung = inhalt(ntry, "CdtDbtInd");
+  const angaben: [feld: string, lesbar: boolean][] = [
+    ["Sts", sts === "BOOK"],
+    ["Amt", istBetrag(inhalt(ntry, "Amt"))],
+    ["CdtDbtInd", richtung === "CRDT" || richtung === "DBIT"],
+    ["BookgDt", istTag(inhalt(ntry, "BookgDt", "DtTm") ?? inhalt(ntry, "BookgDt", "Dt"))],
+  ];
+  return { gebucht: true, ...tage, mangel: angaben.find(([, lesbar]) => !lesbar)?.[0] };
+}
+
+/**
+ * Gebuchte Salden, der bessere zuerst, wie bei Enable Banking (enablebanking/map.ts): Schlusssaldo (CLBD, Kap. 7.1.5), sonst der
+ * gebuchte Zwischenstand (ITBD, nur in ISO 20022). Verfügbare Salden (CLAV, ITAV, FWAV) enthalten Kreditlinie oder
+ * Vormerkungen, Anfangssalden (OPBD, PRCD) gelten vor den Umsätzen.
+ */
+const GEBUCHTE_SALDEN = ["CLBD", "ITBD"];
+
+/** Gebuchter Saldo eines Berichts in der Form von lib-fints; ohne lesbaren Betrag oder Tag lässt map.ts ihn aus (fintsClosingBalance) */
+function endsaldo(rpt: Knoten): Balance | undefined {
+  const salden = [rpt.Bal].flat().filter(istKnoten);
+  const saldo = GEBUCHTE_SALDEN.map((art) => salden.filter((bal) => inhalt(bal, "Tp", "CdOrPrtry", "Cd") === art).at(-1)).find((bal) => bal !== undefined);
+  if (!saldo) return undefined;
+  const text = inhalt(saldo, "Amt");
+  const betrag = istBetrag(text) ? Number(text) : Number.NaN;
+  return {
+    date: new Date(`${inhalt(saldo, "Dt", "Dt")}T12:00:00`),
+    currency: String(inhalt(saldo, "Amt", `${ATTRIBUT}Ccy`) ?? "EUR"),
+    value: inhalt(saldo, "CdtDbtInd") === "DBIT" ? -betrag : betrag,
+  };
+}
+
+function bericht(rpt: Knoten): CamtBericht {
+  const saldo = "Bal" in rpt;
+  // Ein einzelnes leeres Ntry lässt lib-fints weg
+  const eintraege = saldo && rpt.Ntry === "" ? [] : [rpt.Ntry ?? []].flat();
+  return { saldo, endsaldo: endsaldo(rpt), umsaetze: eintraege.map(umsatz) };
+}
+
+/**
+ * Der Text, den lib-fints liest: Die Bytes der Bank kommen als Latin-1 an, nennt der XML-Kopf UTF-8, dekodiert lib-fints sie neu
+ * (1.7.0, src/interactions/statementInteractionCAMT.ts). Sonst prüfte Haben etwas anderes: Das Byte A0 hinter DBIT ist in Latin-1
+ * ein Leerzeichen, in UTF-8 ungültig, und lib-fints machte aus der Ausgabe einen Eingang.
+ */
+const wieLibFints = (xml: string) => (/<\?xml[^>]*encoding="UTF-8"[^>]*\?>/i.test(xml) ? Buffer.from(xml, "latin1").toString("utf8") : xml);
+
+/** Wie lib-fints (camtParser.ts, getReports): Document/BkToCstmrAcctRpt/Rpt, mit einem oder mehreren Rpt */
+function berichte(nachricht: string): CamtBericht[] | undefined {
+  try {
+    const xml = wieLibFints(nachricht);
+    if (XMLValidator.validate(xml) !== true) return undefined;
+    const wurzel = Object.entries(parser.parse(xml) as Knoten).find(([name]) => !name.startsWith("?"))?.[1];
+    const konto = istKnoten(wurzel) ? wurzel.BkToCstmrAcctRpt : undefined;
+    if (!istKnoten(konto)) return undefined;
+    const alle = [konto.Rpt ?? []].flat();
+    return alle.every(istKnoten) ? alle.map(bericht) : undefined;
+  } catch {
+    // Der Parser lehnt Namen wie __proto__ und zu tiefe Verschachtelung ab
+    return undefined;
+  }
+}
+
+/** Die Berichte aller CAMT-Nachrichten einer Antwort; undefined, wenn eine davon kein lesbarer Kontobericht (camt.052) ist */
+export function camtBerichte(nachrichten: string[]): CamtBericht[] | undefined {
+  const alle = nachrichten.map(berichte);
+  return alle.every((b) => b !== undefined) ? alle.flat() : undefined;
+}
+
+/**
+ * Die Auszüge von lib-fints mit dem, was die Bank wirklich nennt: nur gebuchte Umsätze, nur der gebuchte Saldo, keine ergänzten
+ * Tage. Ein Bericht ohne gebuchten Saldo und ohne Umsatz fällt weg (#2629).
+ */
+export function camtAuszuege(auszuege: Auszug[], alle: CamtBericht[]): Auszug[] {
+  const passt = auszuege.length === alle.length && alle.every((b, i) => b.umsaetze.length === auszuege[i]!.transactions.length);
+  if (!passt) throw new Error("lib-fints hat nicht jeden Umsatz aus CAMT gelesen");
+  return auszuege.flatMap((auszug, i): Auszug[] => {
+    const { endsaldo: closingBalance, umsaetze } = alle[i]!;
+    const { openingBalance: _anfang, closingBalance: _ende, ...rest } = auszug;
+    const transactions = auszug.transactions.flatMap((t, u): Umsatz[] => {
+      const { gebucht, buchungstag, wertstellung } = umsaetze[u]!;
+      return gebucht ? [{ ...t, entryDate: buchungstag ? t.entryDate : undefined, valueDate: wertstellung ? t.valueDate : undefined }] : [];
+    });
+    if (!closingBalance && transactions.length === 0) return [];
+    return [{ ...rest, ...(closingBalance ? { closingBalance } : {}), transactions }];
+  });
+}
