@@ -1,4 +1,4 @@
-import { invoiceRecurrenceDueDate, invoiceRecurrenceSchedule, mitFestemSatz } from "@haben/core";
+import { invoiceRecurrenceDueDate, invoiceRecurrenceSchedule, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import { z } from "zod";
 import {
   createRecurring,
@@ -22,7 +22,9 @@ const recurringCreateSchema = recurringInputSchema
   .extend({
     lines: recurringPatchSchema.shape.lines.unwrap(),
     format: recurringInputSchema.shape.format.optional(),
-    paymentTermDays: recurringInputSchema.shape.paymentTermDays.optional(),
+    paymentTermDays: recurringInputSchema.shape.paymentTermDays
+      .optional()
+      .describe("Zahlungsziel in Tagen; ohne Angabe das des Kunden (paymentTermDays am Kontakt), sonst aus den Firmendaten"),
     note: recurringInputSchema.shape.note.default(""),
     taxTreatment: recurringInputSchema.shape.taxTreatment
       .optional()
@@ -177,7 +179,7 @@ async function createRecurringInvoiceHandler(request: ApiRequest): Promise<ApiRe
     }),
     format: data.format ?? company.defaultFormat,
     taxTreatment: data.taxTreatment ?? steuer?.taxTreatment ?? (company.kleinunternehmer ? "kleinunternehmer" : "regulaer"),
-    paymentTermDays: data.paymentTermDays ?? company.paymentTermDays,
+    paymentTermDays: zahlungsVorgabe(company, contact, data.paymentTermDays).paymentTermDays,
     active: false,
     mode: "entwurf",
     sendByMail: false,

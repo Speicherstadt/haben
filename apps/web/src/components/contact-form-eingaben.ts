@@ -1,4 +1,5 @@
 import { amountError, emailText, formatiereUstId, type KommunikationEintrag, parseEuro, parsePersonenkonto, telefonText, vatTerritoriesFor } from "@haben/core";
+import { gueltigesZahlungsziel, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { land as installationsland } from "../lib/land.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { feldFehler } from "./ContactWeitereAngaben.tsx";
@@ -21,6 +22,8 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
   if (!debitor.ok) return feldFehler("debitorNr", debitor.error);
   if (!kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
   if (text("hourlyRateCents") !== "" && (rate === null || rate < 0)) return feldFehler("hourlyRateCents", amountError("den Stundensatz", 9_500));
+  const ziel = text("paymentTermDays");
+  if (ziel !== "" && !gueltigesZahlungsziel(ziel)) return feldFehler("paymentTermDays", ZAHLUNGSZIEL_FEHLER);
   if (ownSkonto && !skonto.valid) return feldFehler("skonto", "Skonto: je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.");
   return {
     ...fields,
@@ -30,6 +33,7 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
     vatTerritory: form.get("vatTerritoryConfirmed") === "ja" ? (vatTerritoriesFor(fields.land).find((id) => id === text("vatTerritory")) ?? null) : null,
     defaultFormat: format ? (format as ContactInput["defaultFormat"]) : null,
     language: text("language") === "en" ? "en" : "de",
+    paymentTermDays: ziel === "" ? null : Number(ziel),
     skonto: ownSkonto ? skonto.stufen : null,
     isCustomer,
     isSupplier,

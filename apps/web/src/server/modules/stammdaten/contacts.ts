@@ -6,6 +6,7 @@ import {
   PERSONENKONTO_LABEL,
   type PersonenkontoRolle,
   personenkontoProblem,
+  skontoProblem,
   sortSkonto,
   type TaxTreatment,
   telefonText,
@@ -168,6 +169,17 @@ function clean({ tags: _tags, ...input }: ContactInput, bisher: KommunikationEin
   };
 }
 
+/**
+ * Hat der Kunde ein eigenes Zahlungsziel, darf keine seiner Skontostufen länger sein (#2585); die Meldung nennt die Stufe.
+ * Was die Eingabe auslässt, zählt mit dem gespeicherten Wert. Ohne eigenes Ziel lässt erst die Rechnung zu lange Stufen weg.
+ */
+function assertSkontoImZiel(input: Pick<ContactInput, "paymentTermDays" | "skonto">, current?: Pick<Contact, "paymentTermDays" | "skonto">) {
+  const ziel = input.paymentTermDays === undefined ? current?.paymentTermDays : input.paymentTermDays;
+  const skonto = input.skonto === undefined ? current?.skonto : input.skonto;
+  const problem = ziel == null || !skonto ? null : skontoProblem(skonto, ziel);
+  if (problem) throw new ContactError(problem, { felder: ["skonto"] });
+}
+
 /** Mit `reference` die Referenz eines Dienstes (#3500); dieselbe Referenz liefert createContactForReference, nicht diese Funktion */
 export async function createContact(actor: string, input: ContactInput, reference?: ContactReference): Promise<Contact> {
   assertPlz(input);
@@ -191,6 +203,7 @@ export async function insertContact(
   { id, vergeben = true, reference }: { id?: string; vergeben?: boolean; reference?: ContactReference } = {},
 ): Promise<Contact> {
   const values = clean(input);
+  assertSkontoImZiel(input);
   await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
   // Ohne eigene Nummer vergibt Haben die nächste, wenn in den Einstellungen ein Format steht; nur an Kunden,
   // ein reiner Lieferant hat keine Kundennummer (#224)
@@ -245,6 +258,8 @@ export async function updateContact(actor: string, id: string, input: ContactInp
         debitorNr: contacts.debitorNr,
         kreditorNr: contacts.kreditorNr,
         kommunikation: contacts.kommunikation,
+        paymentTermDays: contacts.paymentTermDays,
+        skonto: contacts.skonto,
       })
       .from(contacts)
       .where(eq(contacts.id, id));
@@ -253,6 +268,7 @@ export async function updateContact(actor: string, id: string, input: ContactInp
     assertPlz(input, current);
     assertIban(input, current.iban);
     assertUstId(input, current.ustId);
+    assertSkontoImZiel(input, current);
     await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
     if (current.kundennummer !== values.kundennummer && (await customerNumberLocked(tx, id))) {
       throw new ContactError(

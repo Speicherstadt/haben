@@ -1,4 +1,4 @@
-import { fixedRate, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
+import { fixedRate, type OutgoingTaxDetails, type TaxTreatment, zahlungsVorgabe } from "@haben/core";
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
@@ -9,6 +9,7 @@ import type { SavedContact } from "./ContactForm.tsx";
 import { steuerVorgabeHinweis } from "./ContactSteuerVorgabe.tsx";
 import { deliveryNachKundenwechsel } from "./DeliveryAddressFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
+import type { ContactOption } from "./invoice-editor-types.ts";
 import { abschnitteFuerFelder } from "./invoice-editor-abschnitte.ts";
 import { editorFieldErrors, editorLines, editorNumber, editorPayment } from "./invoice-editor-figures.ts";
 import type { InvoiceEditorState } from "./use-invoice-editor-state.ts";
@@ -66,8 +67,23 @@ export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInv
 
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
 function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, { term, termValid }: { term: number; termValid: boolean }) {
-  const { abschlaege, bankverbindungen, companySkonto, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
-  const { kleinunternehmer, lines, steuerFest, taxTreatment } = state;
+  const {
+    abschlaege,
+    bankverbindungen,
+    companyPaymentTermDays,
+    companySkonto,
+    contactId,
+    contactPersons,
+    contacts,
+    deducts,
+    delivery,
+    kind,
+    mandates,
+    quoteId,
+    quotes,
+    touch,
+  } = state;
+  const { kleinunternehmer, lines, steuerFest, taxTreatment, zielFest } = state;
   const {
     setBankverbindungId,
     setContactId,
@@ -78,6 +94,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setLanguage,
     setLines,
     setMandateId,
+    setPaymentTermDays,
     setQuoteId,
     setExemptionReason,
     setSkontoRows,
@@ -85,6 +102,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setTaxDetails,
     setTaxTreatment,
     setVariant,
+    setZielFest,
   } = state;
   /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
   const suggestedDeducts = (forQuote: string, forContact = contactId) =>
@@ -120,6 +138,22 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setLines((prev) => steuerBeiKundenwechsel(chosen, kleinunternehmer, taxTreatment, prev).lines);
   }
 
+  /** Eigene Eingabe: Das Zahlungsziel folgt danach nicht mehr dem Kunden (#2585) */
+  function choosePaymentTerm(value: string) {
+    setZielFest(true);
+    touch(setPaymentTermDays)(value);
+  }
+
+  /** Zahlungsziel des neuen Kunden (#2585), solange es niemand selbst eingetragen hat, und sein Skonto, gemessen am geltenden Ziel */
+  function zahlungNachKunde(chosen: ContactOption | SavedContact | undefined) {
+    // Ein ungültig eingetragenes Ziel filtert nicht; „Zahlungsziel“ zeigt dann den Fehler
+    const festes = zielFest ? (termValid ? term : Number.POSITIVE_INFINITY) : undefined;
+    const firma = { paymentTermDays: companyPaymentTermDays, skonto: companySkonto };
+    const vorgabe = zahlungsVorgabe(firma, chosen && { paymentTermDays: chosen.paymentTermDays, skonto: chosen.skonto ?? null }, festes);
+    if (!zielFest) setPaymentTermDays(String(vorgabe.paymentTermDays));
+    if (chosen) setSkontoRows(toSkontoRows(vorgabe.skonto));
+  }
+
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */
   function chooseContact(value: string, saved?: SavedContact) {
     touch(setContactId)(value);
@@ -137,10 +171,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     else if (chosen?.leitwegId) setFormat("xrechnung-cii");
     if (chosen) setLanguage(chosen.language ?? "de");
     if (value !== contactId) steuerNachKunde(chosen);
-    // Skonto des Kunden, sonst aus den Firmendaten; Fristen über das Zahlungsziel hinaus entfallen (wie defaultSkonto)
-    if (chosen && kind === "rechnung") {
-      setSkontoRows(toSkontoRows((chosen.skonto ?? companySkonto).filter((s) => !termValid || s.days <= term)));
-    }
+    if (kind === "rechnung") zahlungNachKunde(chosen);
     // Ein Mandat gehört zu genau einem Kunden: das jüngste gültige des neuen
     if (lastschrift) setMandateId(mandates.find((m) => m.contactId === value)?.id ?? "");
     // Ein Angebot gehört zu genau einem Kunden
@@ -164,5 +195,5 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     touch(setDeducts)(on ? [...deducts, abschlagId] : deducts.filter((d) => d !== abschlagId));
   }
 
-  return { chooseContact, chooseExemptionReason, chooseQuote, chooseTaxDetails, chooseTreatment, chooseVariant, toggleDeduct };
+  return { chooseContact, chooseExemptionReason, choosePaymentTerm, chooseQuote, chooseTaxDetails, chooseTreatment, chooseVariant, toggleDeduct };
 }

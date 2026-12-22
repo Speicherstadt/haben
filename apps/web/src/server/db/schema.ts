@@ -1478,6 +1478,8 @@ export const contacts = pgTable(
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
     defaultFormat: invoiceFormatEnum("default_format"),
+    /** Zahlungsziel neuer Rechnungen an diesen Kunden in Tagen (#2585); null = Vorgabe aus den Firmendaten, 0 = fällig am Rechnungsdatum */
+    paymentTermDays: smallint("payment_term_days"),
     /** Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>(),
     /**

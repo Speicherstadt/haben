@@ -73,6 +73,8 @@ describe.skipIf(!testDatabaseUrl)("Rechnung mit dem Zahlungsziel des Kunden (Pos
     } as never);
     const quote = await rechnungen.finalizeQuote(actor, draft.id);
     await rechnungen.setQuoteDecision(actor, quote.id, "angenommen");
+    // Angenommen vor HEUTE; decided_at bleibt am versiegelten Angebot änderbar
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
     return quote.id;
   }
 
