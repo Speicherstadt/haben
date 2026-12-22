@@ -66,6 +66,13 @@ describe("leere Position mit der Kostenstelle vom Hochladen (#3501)", () => {
     expect(saetze({ ...leer, net: 10_000 })).toEqual([[1900, 10_000, 1_900]]);
   });
 
+  it("eine Steuer laut Beleg zu ihrem Satz geht nicht verloren, auch wenn der Betrag noch fehlt", () => {
+    const steuer = { taxRate: 1900, net: 0, tax: 1_900, vorsteuerAnteil: null, originalNet: null, originalTax: null };
+    const betraege = (position: PositionInput) => betraegeDerEingabe({ currency: "EUR", amounts: [steuer], positions: [position] });
+    expect(betraege({ ...leer, ...ohne })).toEqual([steuer]);
+    expect(betraege(leer)).toEqual([steuer]);
+  });
+
   it("in Fremdwährung ohne Kurs zählt das Netto laut Beleg: 100,00 USD sind keine leere Position", () => {
     expect(istVorgabePosition({ ...leer, originalNet: 10_000 })).toBe(false);
     expect(istVorgabePosition({ ...leer, originalNet: 0 })).toBe(true);
