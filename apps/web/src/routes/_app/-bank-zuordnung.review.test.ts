@@ -97,7 +97,7 @@ const panel = (d: object, props: object = {}) =>
       nextOpenId: undefined,
       gebuehr: null,
       naechster: null,
-      wechselt: false,
+      laedt: false,
       ...optionen,
       ...props,
     } as unknown as Parameters<typeof AllocationPanel>[0]),
@@ -184,12 +184,12 @@ describe("Gewählt ist schon ein anderer Umsatz, seine Details laden noch", () =
     ["von Hand eingetragen", { vonHand }, undefined, "Umsatz stornieren"],
   ])("%s: keine Aktion lässt sich drücken, danach wieder", (_, d, mode, aktion) => {
     lage.mode = mode;
-    expect(frei(panel(d, { wechselt: true })).filter((name) => !HARMLOS.includes(name))).toEqual([]);
+    expect(frei(panel(d, { laedt: true })).filter((name) => !HARMLOS.includes(name))).toEqual([]);
     freiePunkte.length = 0;
     expect(frei(panel(d))).toContain(aktion);
   });
 
   it("Weiterblättern bleibt frei", () => {
-    expect(frei(panel({}, { wechselt: true, naechster: () => {} }))).toEqual(["Nächsten offenen"]);
+    expect(frei(panel({}, { laedt: true, naechster: () => {} }))).toEqual(["Nächsten offenen"]);
   });
 });

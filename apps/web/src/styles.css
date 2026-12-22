@@ -802,8 +802,6 @@ html:has(:is(.option-sheet, .position-blatt)[open]) body { padding-right: var(--
 /* Gesperrt: Die Hover-Regeln oben gelten nur für :not(:disabled); Zeiger-Ereignisse bleiben, damit ein title den Grund nennen kann.
    aria-disabled statt disabled, wo der Knopf den Fokus behalten muss (Zoom der Seitenansicht) */
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
-/* Wartet das Panel auf den nächsten Umsatz (DESIGN.md, Gesperrte Knöpfe), verblassen sie erst nach einem Moment, sonst flackern sie bei jedem Wechsel */
-.tx-panel [aria-busy="true"] .btn:disabled { transition: opacity var(--fade) 0.3s; }
 
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
 /* FieldGroup: Die legend steht außerhalb des flex-Inhalts, den gap zum Inhalt gibt deshalb ihr Abstand */
