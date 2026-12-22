@@ -88,6 +88,34 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsstand aus fremden Antworten und Siche
       expect(await offen("invoice/2")).toMatchObject({ openKnown: false });
     });
 
+    // Ob die Zahlung zur Belegliste gehört, sagt ein unlesbarer Zeitpunkt nicht. Den 30. Februar liest JavaScript als 2. März
+    it.each(["0000-00-00T00:00:00+00:00", "gestern", "2099-02-30T10:00:00+01:00"])(
+      "sperrt den nachgetragenen Stand, zu dem eine Zuordnung ohne lesbaren Zeitpunkt gehört: %s",
+      async (create) => {
+        const UNLESBAR = { paymentHistoryIssue: expect.stringMatching(/Zahlungshistorie unvollständig: .*lesbar/) };
+        for (const id of ["1", "2", "3"]) konto.rechnung(id);
+        await abruf();
+        konto.zahlen("Invoice", "1", { betrag: 119, datum: "2025-12-15" });
+        for (const id of ["2", "3"]) konto.zahlen("Invoice", id, { betrag: 119, datum: "2026-01-10" });
+        // Rechnung 3 führt sevDesk weiter als offen, nennt dazu aber eine Zahlung
+        konto.rechnung("3");
+        konto.zustand.verfremden = (body, p) => {
+          if (p !== "/CheckAccountTransactionLog") return body;
+          const { objects } = JSON.parse(body) as { objects: { object: { id: string } }[] };
+          return JSON.stringify({ objects: objects.map((o) => (o.object.id === "1" ? o : { ...o, create })) });
+        };
+        for (const _ of ["erster Abruf", "nächster Abruf"]) {
+          expect((await abruf()).progress.failed).toEqual([]);
+          expect(await offen("invoice/1")).toBeUndefined();
+          for (const id of ["invoice/2", "invoice/3"]) {
+            expect(await detail(id)).toMatchObject(UNLESBAR);
+            expect(await offen(id)).toMatchObject({ openKnown: false });
+            expect(await nachtraege(id)).toHaveLength(1);
+          }
+        }
+      },
+    );
+
     it.each([
       ["im geänderten Beleg", "/Invoice", '"invoiceNumber":"RE-2"', '"invoiceNumber":"RE-2","headText":"a\\u0000b"'],
       ["in einer Zuordnung", "/CheckAccountTransactionLog", '"object":{"id":"2"', '"text":"a\\u0000b","object":{"id":"2"'],

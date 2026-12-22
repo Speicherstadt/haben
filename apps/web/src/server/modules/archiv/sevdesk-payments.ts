@@ -1,4 +1,5 @@
 import {
+  lexDate,
   mapSevCorrections,
   mapSevPaymentLogs,
   mapSevPaymentState,
@@ -164,8 +165,14 @@ async function fetchPaymentRows(client: SevdeskClient, importId: string) {
 
 type Fetched = Awaited<ReturnType<typeof fetchPaymentRows>>;
 
-/** Bis `at` in sevDesk eingetragen; ohne `create` gilt die Zeile immer, wie in effectivePayment */
-const enteredBy = (at: Date) => (row: Row) => !(typeof row.raw.create === "string" && Date.parse(row.raw.create) > at.getTime());
+/**
+ * Bis `at` in sevDesk eingetragen, wie in effectivePayment: Ohne `create` gilt die Zeile immer. Ebenso, wenn es keinen
+ * Zeitpunkt nennt; dann sperrt sie den Beleg. Einen Tag wie den 30. Februar läse Date.parse als 2. März.
+ */
+const enteredBy = (at: Date) => (row: Row) => {
+  const { create } = row.raw;
+  return !(typeof create === "string" && lexDate(create) && Date.parse(create) > at.getTime());
+};
 
 /** Zahlungen eines Belegs, dazu bei einem geänderten Stand der Nachtrag */
 interface Entry {

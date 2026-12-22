@@ -89,6 +89,9 @@ const STORNO_PAIRS = sql.raw(`(select coalesce(jsonb_object_agg(member.id, membe
  */
 const CREATE_READABLE = sql.raw(`(p.raw->>'create' ~ '^\\d{4}-\\d{2}-\\d{2}' and pg_input_is_valid(p.raw->>'create', 'timestamptz'))`);
 
+/** Herkunft der gezählten Zeilen `p` für `history`: Ist zu einer der Zeitpunkt nicht lesbar, sperrt „unreadable“ den Beleg */
+const SEVDESK_HISTORY = sql`case when bool_or(coalesce(p.raw->>'create', '') <> '' and not ${CREATE_READABLE}) then 'unreadable' else 'sevdesk' end`;
+
 /** Zahlungszeile `p`, die sevDesk bis zum Abruf der Archivkopie `alias` angelegt hatte; ohne `create` jede */
 const beforeArchiving = (alias: string) => sql`case when ${CREATE_READABLE} then (p.raw->>'create')::timestamptz <= ${sql.raw(alias)}.created_at else true end`;
 
@@ -104,7 +107,7 @@ export const effectivePaymentIds = (alias: string) => sql<string[]>`coalesce(${s
  * zeigt den Stand von damals; eine spätere Zuordnung kann ihn nicht erklären, auch bei zufällig gleichem Betrag (Review #361).
  * Hat ein späterer Abruf einen neueren Stand nachgetragen (#2645), gilt dieser mit genau seinen Zuordnungen: Aufgehobene
  * Zuordnungen bleiben als Zeilen liegen, zählen aber nicht mehr.
- * Ist `create` nicht lesbar, bleibt ohne Nachtrag offen, ob die Kopie die Zahlung schon kannte: `history` „unreadable“ sperrt den Beleg.
+ * Ist `create` nicht lesbar, bleibt offen, ob der Stand die Zahlung schon kannte: `history` „unreadable“ sperrt den Beleg.
  * Stornierte Rechnungen und ihr Storno sind ausgeglichen, ohne dass Geld floss.
  * Papierkram-Jahres-ZIPs (#3019): Zahlungszeilen aus späteren Jahren hängen nur in legacy_voucher_payments; Status und
  * offener Betrag werden daraus neu berechnet (Vorzeichen der Summe wie in paymentsFromRows).
@@ -124,8 +127,8 @@ export function effectivePayment(alias: string): SQL<LegacyPayment | null> {
   const payment = sql`coalesce((
     select ${v}.payment || jsonb_build_object('status', 'cancelled', 'openAmount', 0, 'paidDate', null, 'items', '[]'::jsonb, 'history', 'storno', 'cancelledOn', pair.cancelled_on)
     from (select ${STORNO_PAIRS}->>(${v}.id::text) as cancelled_on) pair where pair.cancelled_on is not null and ${v}.payment is not null), (
-    select state.payment || jsonb_build_object('history', 'sevdesk', 'items', coalesce((
-      select ${paymentItems} from legacy_voucher_payments p where p.voucher_id = ${v}.id and p.external_id = any(state.payment_ids)), '[]'::jsonb))
+    select state.payment || (select jsonb_build_object('history', ${SEVDESK_HISTORY}, 'items', coalesce(${paymentItems}, '[]'::jsonb))
+      from legacy_voucher_payments p where p.voucher_id = ${v}.id and p.external_id = any(state.payment_ids))
     ${sql.raw(fromLatestState(`${alias}.id`))}), (
     select case
       when ${v}.source = 'papierkram-export' then
@@ -151,8 +154,7 @@ export function effectivePayment(alias: string): SQL<LegacyPayment | null> {
         )
       else
         jsonb_set(${v}.payment, '{items}', ${paymentItems})
-          || jsonb_build_object('history', case when ${v}.source = 'import' then 'import'
-            when bool_or(coalesce(p.raw->>'create', '') <> '' and not ${CREATE_READABLE}) then 'unreadable' else 'sevdesk' end)
+          || jsonb_build_object('history', case when ${v}.source = 'import' then 'import' else ${SEVDESK_HISTORY} end)
     end
     from legacy_voucher_payments p where p.voucher_id = ${v}.id and ${v}.payment is not null
       and ${beforeArchiving(alias)}
