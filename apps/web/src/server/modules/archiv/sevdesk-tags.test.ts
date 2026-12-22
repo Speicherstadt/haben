@@ -90,6 +90,14 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () =>
     }
   };
 
+  /** Wartet, bis eine andere Verbindung an einer Sperre hängt */
+  const untilWaiting = () =>
+    expect
+      .poll(async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length, {
+        timeout: 10_000,
+      })
+      .toBeGreaterThan(0);
+
   it("ordnet beim Abruf die Tags der Kontakte zu, nicht die von Belegen, und nennt einen angeglichenen Namen", async () => {
     const run = await fetchAll();
     expect(run.status).toBe("fertig");
@@ -152,15 +160,23 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () =>
     await sql.begin(async (tx) => {
       await tx`update lexoffice_imports set progress = jsonb_set(progress, '{done}', '500')`;
       pending = catchUp();
-      // Erst abschließen, wenn das Nachholen auf die Sperre am Lauf wartet
-      await expect
-        .poll(async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length, {
-          timeout: 10_000,
-        })
-        .toBeGreaterThan(0);
+      await untilWaiting();
     });
     await pending;
     expect((await sevdesk.latestSevdeskImport())!.progress).toMatchObject({ done: 500, contactTags: 2 });
+  });
+
+  it("verklemmt sich nicht mit einem Abruf, der ins Änderungsprotokoll und danach eine Zeile zum Lauf schreibt", async () => {
+    await finishedBeforeTags();
+    let pending: Promise<void> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`insert into contacts (name) values ('Hafenkante')`;
+      pending = catchUp();
+      await untilWaiting();
+      await tx`insert into sevdesk_list_snapshots (endpoint, import_id, raw) select 'Neue Liste', id, '[]' from lexoffice_imports`;
+    });
+    await pending;
+    expect(await assigned()).toHaveLength(2);
   });
 
   it("beendet den Umzug trotz eines Fehlers im Schritt; das Nachholen räumt den offenen Punkt weg", async () => {

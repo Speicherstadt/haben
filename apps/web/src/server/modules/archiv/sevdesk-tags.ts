@@ -41,8 +41,9 @@ export async function catchUpSevdeskContactTags(): Promise<void> {
   const tags = await legacyContactTags();
   if (tags.size === 0) return;
   await withActor(ACTOR, async (tx) => {
-    // Gesperrt neu lesen: Was ein Abruf inzwischen in den Lauf geschrieben hat, bleibt stehen
-    const [current] = await tx.select({ progress: imports.progress }).from(imports).where(eq(imports.id, run.id)).for("update");
+    // Gesperrt neu lesen: Was ein Abruf inzwischen in den Lauf geschrieben hat, bleibt stehen. Ohne `key`, damit er weiter
+    // Zeilen zum Lauf einfügen kann (Fremdschlüssel) und sich nicht mit dem Nachholen verklemmt
+    const [current] = await tx.select({ progress: imports.progress }).from(imports).where(eq(imports.id, run.id)).for("no key update");
     if (!current || current.progress.contactTags !== undefined) return;
     recordTags(current.progress, "sevdesk", await writeLegacyContactTags(tx, "sevdesk", tags));
     await tx.update(imports).set({ progress: current.progress }).where(eq(imports.id, run.id));
