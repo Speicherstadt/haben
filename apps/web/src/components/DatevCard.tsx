@@ -11,6 +11,7 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { saveDatevNumbersFn } from "../server/functions/datev-export.ts";
 import type { datevNumbers } from "../server/modules/auswertungen/index.ts";
 import { Field } from "./Field.tsx";
+import { sammelkreditorZumSpeichern } from "./DatevSammelkreditor.ts";
 
 const QUARTALE = [
   ["Q1", "1. Quartal"],
@@ -38,16 +39,17 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
   const firstYear = Math.min(numbers.gebuchteJahre[0] ?? thisYear, savedAb ?? thisYear, thisYear);
   const abYears = Array.from({ length: thisYear + 2 - firstYear }, (_, i) => firstYear + i);
   const kreditor = parsePersonenkonto("kreditor", sammelkreditor);
-  const neuerSammelkreditor = kreditor.ok ? kreditor.value : savedSammelkreditor;
+  const neuerSammelkreditor = sammelkreditorZumSpeichern(ab, sammelkreditor, savedSammelkreditor);
+  const sammelkreditorDanach = neuerSammelkreditor === undefined ? savedSammelkreditor : neuerSammelkreditor;
   // Wie auf dem Server: Der Sammelkreditor zählt nach dem gespeicherten Schalter, mit dem ein abgegebener Stapel entstand
   const betroffen = [
     ...new Set([
       ...personenkontenBetroffen(savedAb, ab, numbers.gebuchteJahre, thisYear),
-      ...sammelkreditorBetroffen(savedSammelkreditor, neuerSammelkreditor, savedAb, numbers.gebuchteJahre, thisYear, numbers.stornoJahre),
+      ...sammelkreditorBetroffen(savedSammelkreditor, sammelkreditorDanach, savedAb, numbers.gebuchteJahre, thisYear, numbers.stornoJahre),
     ]),
   ].sort((a, b) => a - b);
   const pruefung = useSubmitCheck(
-    // Ohne Personenkonten steht das Feld nicht da; gespeichert bleibt dann der bisherige Sammelkreditor
+    // Ohne Personenkonten steht das Feld nicht da und geht nicht mit (sammelkreditorZumSpeichern); es bleibt der bisherige
     { sammelkreditor: ab === null || kreditor.ok ? null : kreditor.error, bestaetigt: betroffen.length > 0 && !bestaetigt ? "Bestätigung fehlt." : null },
     { feldregeln: true },
   );
@@ -60,7 +62,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
       if (!(await vergeben.versuche(() => save({ data })))) return;
       setSaved(true);
       setSavedAb(ab);
-      setSavedSammelkreditor(neuerSammelkreditor);
+      setSavedSammelkreditor(sammelkreditorDanach);
       setBestaetigt(false);
       setNotice({ tone: "ok", text: "Gespeichert." });
     });
@@ -114,7 +116,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
       {ab !== null && (
         <Field
           label="Sammelkreditor für Belege ohne Lieferant"
-          hint="Leer lehnt der Export einen Beleg ohne Lieferanten aus den Kontakten ab, etwa einen Parkschein. Mit Nummer (70000 bis 99999) bucht er ihn auf diesen Kreditor. Die Nummer bekommt danach kein Kontakt mehr."
+          hint="Ohne Nummer lehnt der Export einen Beleg ab, zu dem kein Lieferant aus den Kontakten gewählt ist, etwa einen Parkschein. Mit einer Nummer von 70000 bis 99999 bucht er alle solche Belege auf diesen einen Kreditor. Kein Kontakt bekommt die Nummer danach mehr."
           error={pruefung.error("sammelkreditor") ?? vergeben.fehler?.text}
           announceError={vergeben.fehler?.ansagen ?? false}
         >
@@ -124,7 +126,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
               ref={vergeben.feld}
               value={sammelkreditor}
               onChange={(e) => {
-                setSammelkreditor(e.target.value);
+                setSammelkreditor(e.target.value.replace(/\D/g, ""));
                 setBestaetigt(false);
                 setSaved(false);
                 vergeben.zuruecksetzen();
