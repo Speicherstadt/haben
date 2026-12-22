@@ -40,6 +40,7 @@ const stand = (teil: Partial<AbschlussAfaStand> = {}): AbschlussAfaStand => ({
   summe: 720_000,
   fahrzeuge: [],
   buchbar: true,
+  steuern: null,
   mitAbschluss: true,
   ...teil,
 });
@@ -65,7 +66,7 @@ describe("JahrAbschliessen", () => {
 
   it("nennt in der Rückfrage Zahl und Summe der AfA und schickt genau das Bestätigte", async () => {
     const html = seite([AFA], stand());
-    expect(html).toContain('<button type="button" class="btn btn-primary">2025 abschließen</button>');
+    expect(html).toMatch(/<button type="button" class="btn btn-primary" aria-describedby="[^"]+">2025 abschließen<\/button>/);
     expect(html).toContain("Haben bucht dabei auch die fehlende AfA 2025");
     const [dialog] = dialoge;
     expect(dialog).toMatchObject({
@@ -82,7 +83,7 @@ describe("JahrAbschliessen", () => {
     expect(folgen).toContain("Die Abschreibungen für 2025 werden für 2 Anlagen gebucht und festgeschrieben");
     // Privatnutzung gibt es in der GmbH nicht
     expect(folgen).toContain("Abgänge, Sonder-AfA und IAB-Herabsetzung prüfst du vorher");
-    expect(folgen).toContain("Bilanz und GuV auf dieser Seite enthalten das noch nicht.");
+    expect(folgen).toContain("Bilanz und GuV auf dieser Seite enthalten die AfA noch nicht.");
     expect(folgen).toContain('<a href="/anlagen">unter Anlagen</a>');
     dialog!.onConfirm();
     await vi.waitFor(() => expect(close).toHaveBeenCalledWith({ data: { year: 2025, afa: { anlagen: 2, summe: 720_000, fahrzeuge: 0 } } }));
@@ -103,10 +104,10 @@ describe("JahrAbschliessen", () => {
   });
 
   it("sperrt den Knopf bei anderen Fehlern und wenn Steuern am Ergebnis hängen", () => {
-    const gesperrt = '<button type="button" class="btn btn-primary" disabled="">2025 abschließen</button>';
-    expect(seite([AFA, BELEG], stand())).toContain(gesperrt);
-    const mitSteuern = seite([AFA], stand({ mitAbschluss: false }));
-    expect(mitSteuern).toContain(gesperrt);
+    const gesperrt = /<button type="button" class="btn btn-primary" disabled="" aria-describedby="[^"]+">2025 abschließen<\/button>/;
+    expect(seite([AFA, BELEG], stand())).toMatch(gesperrt);
+    const mitSteuern = seite([AFA], stand({ steuern: "steuern", mitAbschluss: false }));
+    expect(mitSteuern).toMatch(gesperrt);
     expect(mitSteuern).not.toContain("Haben bucht dabei");
   });
 });
@@ -123,23 +124,35 @@ describe("OffenePunkte", () => {
     expect(dialoge[0]).toMatchObject({ title: "AfA 2025 buchen?", confirmLabel: "AfA buchen" });
   });
 
-  it("nennt die Reihenfolge, wenn Steuern am Ergebnis hängen", () => {
-    const html = karte([AFA], stand({ mitAbschluss: false }));
+  it.each([
+    ["steuern", "Buche die AfA zuerst und danach die Steuerrückstellungen"],
+    ["rueckstellung", "Für das Jahr ist schon eine Steuerrückstellung gebucht. Storniere sie, buche die AfA und danach die Rückstellung neu"],
+    ["angaben", "Speichere zuerst Hebesatz und Verlustvorträge"],
+    ["ruecktrag", "Buche die AfA zuerst und prüfe danach den Verlustrücktrag"],
+  ] as const)("nennt die Reihenfolge, wenn Steuern am Ergebnis hängen: %s", (steuern, satz) => {
+    const html = karte([AFA], stand({ steuern, mitAbschluss: false }));
     expect(html).toContain("Vor dem Abschluss: AfA 2025 fehlt für 2 Anlagen.");
     expect(html).toContain("AfA 2025 buchen</button>");
-    expect(html).toContain("Buche die AfA zuerst und prüfe danach die Steuerrückstellungen");
+    expect(html).toContain(satz);
+    // Der Satz beschreibt den Knopf (DESIGN.md, Knöpfe)
+    const id = html.match(/aria-describedby="([^"]+)"[^>]*>AfA 2025 buchen/)?.[1];
+    expect(html).toContain(`<p id="${id}"`);
   });
 
-  it("erklärt im laufenden Jahr keine Reihenfolge", () => {
-    const html = karte([LAUFEND, AFA], stand({ mitAbschluss: false }));
+  it("erklärt im laufenden Jahr keine Reihenfolge und lässt keinen leeren Absatz stehen", () => {
+    const html = karte([LAUFEND, AFA], stand({ steuern: "steuern", mitAbschluss: false }));
     expect(html).toContain("AfA 2025 buchen</button>");
-    expect(html).not.toContain("Steuerrückstellungen");
+    expect(html).not.toContain("<p");
+    expect(html).not.toContain("aria-describedby");
   });
 
-  it("verweist auf die Anlagen, wenn sich das Jahr nicht buchen lässt", () => {
-    const html = karte([AFA], stand({ buchbar: false, mitAbschluss: false }));
-    expect(html).not.toContain("<button");
-    expect(html).toContain('<a href="/anlagen">Zu den Anlagen</a>');
+  it("nennt den Grund und verweist auf die Anlagen, wenn sich das Jahr nicht buchen lässt", () => {
+    const zu = stand({ buchbar: false, mitAbschluss: false });
+    const frueher = karte([AFA], zu);
+    expect(frueher).not.toContain("<button");
+    expect(frueher).toContain("Zuerst ist die AfA früherer Jahre zu buchen.");
+    expect(frueher).toContain('<a href="/anlagen">Zu den Anlagen</a>');
+    expect(karte([LAUFEND, AFA], zu)).toContain("Buchen lässt sie sich ab dem letzten Monat des Wirtschaftsjahres, nach der AfA früherer Jahre.");
   });
 
   it("zeigt ohne offene Punkte keine Karte", () => {

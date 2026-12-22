@@ -37,10 +37,10 @@ test("Der Abschluss bucht fehlende AfA mit; externe Lohnmonate und der Vermerk �
       erikaId = erika!.id;
       // Eine Anlage ohne AfA 2025 (#3545)
       await tx`insert into assets (name, kind, account, method, acquisition_date, cost, useful_life_months)
-        values ('Regalanlage', 'ausstattung', '0480', 'linear', '2025-01-02', 1000000, 60)`;
+        values ('Regalanlage', 'sonstiges', '0490', 'linear', '2025-01-02', 1000000, 60)`;
       const [einlage] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
         values ('2025-01-02', 'Regalanlage als Einlage', 'eroeffnung', gen_random_uuid(), 'SKR03') returning id`;
-      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${einlage!.id}, '0480', 1000000, 0), (${einlage!.id}, '0800', 0, 1000000)`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${einlage!.id}, '0490', 1000000, 0), (${einlage!.id}, '0800', 0, 1000000)`;
       await tx`update journal_entries set locked_at = now() where id = ${einlage!.id}`;
     });
   } finally {
@@ -51,6 +51,7 @@ test("Der Abschluss bucht fehlende AfA mit; externe Lohnmonate und der Vermerk �
   await expect(offen).toContainText("Max Beispiel: Lohn 2025 für Monat 12 gilt als extern; die externe Abrechnung ist hier nicht geprüft.");
   // Ohne Hebesatz ist offen, ob Steuern am Ergebnis hängen: Die fehlende AfA sperrt. Danach bucht der Abschluss sie mit (#3545)
   await expect(offen).toContainText("Vor dem Abschluss: AfA 2025 fehlt für eine Anlage.");
+  await expect(offen).toContainText("Speichere zuerst Hebesatz und Verlustvorträge");
   await expect(offen.getByRole("button", { name: "AfA 2025 buchen" })).toBeVisible();
   const abschliessen = page.getByRole("button", { name: "2025 abschließen", exact: true });
   await expect(abschliessen).toBeDisabled();

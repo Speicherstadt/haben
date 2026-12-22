@@ -12,8 +12,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
   const today = "2027-02-10";
 
   const KONTEN = {
-    SKR03: { bank: "1200", gesellschafter: "0730", erloes: "8400", aufwand: "4900", anlage: "0480", afa: "4830", kst: "2200", kstRueckstellung: "0963" },
-    SKR04: { bank: "1800", gesellschafter: "3510", erloes: "4400", aufwand: "6300", anlage: "0670", afa: "6220", kst: "7600", kstRueckstellung: "3040" },
+    SKR03: { bank: "1200", gesellschafter: "0730", erloes: "8400", aufwand: "4900", anlage: "0490", afa: "4830" },
+    SKR04: { bank: "1800", gesellschafter: "3510", erloes: "4400", aufwand: "6300", anlage: "0690", afa: "6220" },
   } as const;
   type Kontenrahmen = keyof typeof KONTEN;
   type Zeile = [string, number, number];
@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
   /** Eine Anlage über 5 Jahre linear, im Januar angeschafft und vom Gesellschafter bzw. der Bank bezahlt */
   async function anlage(name: string, cost: number, kr: Kontenrahmen, gegenkonto: string, jahr = 2026) {
     await sql`insert into assets (name, kind, account, method, acquisition_date, cost, useful_life_months)
-      values (${name}, 'ausstattung', ${KONTEN[kr].anlage}, 'linear', ${`${jahr}-01-10`}, ${cost}, 60)`;
+      values (${name}, 'sonstiges', ${KONTEN[kr].anlage}, 'linear', ${`${jahr}-01-10`}, ${cost}, 60)`;
     await book(`${jahr}-01-10`, [
       [KONTEN[kr].anlage, cost, 0],
       [gegenkonto, 0, cost],
@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
     it("nennt Zahl und Summe und bucht die bestätigte AfA mit dem Abschluss", async () => {
       await gmbh(kr);
       const vorher = await stand();
-      expect(vorher.afaBuchen).toMatchObject({ anlagen: 2, summe: 240_000, fahrzeuge: [], buchbar: true, mitAbschluss: true });
+      expect(vorher.afaBuchen).toMatchObject({ anlagen: 2, summe: 240_000, fahrzeuge: [], buchbar: true, steuern: null, mitAbschluss: true });
       expect(vorher.issues).toEqual([{ tone: "fehler", text: "AfA 2026 fehlt für 2 Anlagen.", afa: true }]);
 
       // Ohne Bestätigung sperrt sie weiter
@@ -122,8 +122,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
 
     it("verlangt bei Steuern auf das Ergebnis erst die AfA, dann die Rückstellungen", async () => {
       await gmbh(kr, { erloese: 5_000_000 });
-      expect((await stand()).afaBuchen).toMatchObject({ buchbar: true, mitAbschluss: false });
-      await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt)).rejects.toThrow("prüfe danach die Steuerrückstellungen");
+      expect((await stand()).afaBuchen).toMatchObject({ buchbar: true, steuern: "steuern", mitAbschluss: false });
+      await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt)).rejects.toThrow("Buche die AfA zuerst und danach die Steuerrückstellungen");
       expect(await gebucht()).toEqual({ afa: 0, closings: 0, vehicles: 0 });
 
       await buchhaltung.bookDepreciation(actor, 2026, today);
@@ -131,13 +131,31 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
       expect(await abschluss.closeYear(actor, 2026, today)).toMatchObject({ intact: true });
     });
 
-    it("bietet das Mitbuchen auch nicht an, wenn schon eine Rückstellung gebucht ist", async () => {
+    it("verlangt bei schon gebuchter Rückstellung deren Storno: Von selbst mindert Haben sie nach der AfA nicht", async () => {
+      await gmbh(kr, { erloese: 5_000_000 });
+      const zuHoch = await koerperschaft.bookSteuerrueckstellungen(actor, 2026, today);
+      expect((await stand()).afaBuchen).toMatchObject({ buchbar: true, steuern: "rueckstellung", mitAbschluss: false });
+      await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt)).rejects.toThrow(
+        "Storniere sie, buche die AfA und danach die Rückstellung neu",
+      );
+      expect(await gebucht()).toEqual({ afa: 0, closings: 0, vehicles: 0 });
+
+      await buchhaltung.bookDepreciation(actor, 2026, today);
+      expect((await koerperschaft.kapgSteuernJahr(2026))!.steuern!.rueckstellung.kst).toBeLessThan(0);
+      await expect(koerperschaft.bookSteuerrueckstellungen(actor, 2026, today)).rejects.toThrow("Es ist keine Steuerrückstellung zu buchen");
+
+      await buchhaltung.reverseManualEntry(actor, zuHoch, undefined, today);
+      await koerperschaft.bookSteuerrueckstellungen(actor, 2026, today);
+      expect((await koerperschaft.kapgSteuernJahr(2026))!.steuern!.rueckstellung).toMatchObject({ kst: 0, gewst: 0 });
+      expect(await abschluss.closeYear(actor, 2026, today)).toMatchObject({ intact: true });
+    });
+
+    it("bucht im Verlustjahr mit Verlustrücktrag nicht mit, weil sich die Erstattung mit dem Verlust ändert", async () => {
       await gmbh(kr);
-      await book("2026-12-31", [
-        [KONTEN[kr].kst, 10_000, 0],
-        [KONTEN[kr].kstRueckstellung, 0, 10_000],
-      ]);
-      expect((await stand()).afaBuchen).toMatchObject({ mitAbschluss: false });
+      await koerperschaft.saveKapgAngaben(actor, 2026, { hebesatz: 460, verlustvortragKst: 0, verlustvortragGewst: 0, verlustruecktrag: 100_000 });
+      expect((await stand()).afaBuchen).toMatchObject({ buchbar: true, steuern: "ruecktrag", mitAbschluss: false });
+      await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt)).rejects.toThrow("prüfe danach den Verlustrücktrag");
+      expect(await gebucht()).toEqual({ afa: 0, closings: 0, vehicles: 0 });
     });
 
     it("schließt die Privatnutzung eines geleasten Fahrzeugs im bilanzierenden Einzelunternehmen ein", async () => {
@@ -178,7 +196,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
   it("bietet das Mitbuchen ohne Hebesatz, im laufenden Jahr und bei offenen früheren Jahren nicht an", async () => {
     await gmbh("SKR04");
     await sql`delete from corporate_tax_inputs`;
-    expect((await stand()).afaBuchen).toMatchObject({ buchbar: true, mitAbschluss: false });
+    expect((await stand()).afaBuchen).toMatchObject({ buchbar: true, steuern: "angaben", mitAbschluss: false });
 
     await gmbh("SKR04");
     expect((await stand("2026-12-15")).afaBuchen).toMatchObject({ buchbar: true, mitAbschluss: false });
