@@ -97,6 +97,21 @@ test("Review: Während ein zweiter Wechsel lädt, bleibt der zuletzt gewählte U
   await expect.poll(gewaehlt).toBe(2);
 });
 
+test("Nach der Rückkehr zum ersten Umsatz bleibt dieser beim nächsten Wechsel bis zur Antwort ausgewählt", async ({ page }) => {
+  const { gewaehlt, zeile } = await vierUmsaetze(page);
+  const server = await serverAnhalten(page);
+  await zeile(1).click();
+  await expect.poll(gewaehlt).toBe(1);
+  await zeile(0).click();
+  await expect.poll(gewaehlt).toBe(0);
+  server.anhalten();
+  await zeile(2).click();
+  await server.wartet();
+  expect(await gewaehlt()).toBe(0);
+  await server.freigeben();
+  await expect.poll(gewaehlt).toBe(2);
+});
+
 test("Review: Schnelles J springt nicht hinter den zuletzt gewählten Umsatz zurück", async ({ page }) => {
   const { gewaehlt } = await vierUmsaetze(page);
   const server = await serverAnhalten(page);
