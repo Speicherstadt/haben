@@ -59,6 +59,9 @@ async function sentByMail(id: string): Promise<boolean> {
 
 async function sendUnlessSent(actor: string, id: string): Promise<Versand> {
   if (await sentByMail(id)) return { status: "schon_gesendet" };
+  // Während des Wartens kann jemand die Rechnung in Haben storniert haben
+  const now = await getInvoice(id);
+  if (now && storniert(now.correctedBy)) return { status: "fehlgeschlagen", fehler: "Die Rechnung wurde inzwischen storniert. Keine Mail gesendet." };
   const sent = await sendInvoiceMailWithTemplate(actor, id);
   return sent.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: sent.error ?? "unbekannter Fehler" };
 }
