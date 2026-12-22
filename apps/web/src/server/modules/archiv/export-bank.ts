@@ -5,6 +5,7 @@ import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
 import { csv, iso, money } from "./csv.ts";
 import { bankImportFiles, importsOfYear } from "./export-bankimporte.ts";
+import { kontoauszugFiles } from "./export-kontoauszuege.ts";
 import { safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { groupBy } from "./group-by.ts";
@@ -95,6 +96,7 @@ export async function* bankFiles(
   const writeOffs = await writeOffsFile(year, invoiceNumbers, documentPaths);
   if (writeOffs) yield writeOffs;
   yield* bankImportFiles(year, imports, accountById);
+  yield* kontoauszugFiles(year, problems);
   return accounts;
 }
 
