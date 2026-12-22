@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { YEAR } from "./daten.ts";
 import { bestaetigen, CUSTOMERS, durchlaufSeite, einrichten, enterFreeText, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
-import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
+import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
@@ -115,7 +115,7 @@ test("Fremdrechnung: § 19 nur für eine Leistung vor dem Wechsel, dann übernom
   await page.getByLabel("Befreiungsvorschrift").fill(TAX_TREATMENTS.kleinunternehmer.note!);
   await page.getByLabel("Netto (€)").fill("800,00");
   await kundeWaehlen(page, KUNDE);
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Rechnung FS-3001" })).toBeVisible();
 });

@@ -1,7 +1,7 @@
-import { filterKnopf, filtern } from "./bank-panel.ts";
-import { expect, test } from "@playwright/test";
+import { filterKnopf, filtern, umsatzWaehlen } from "./bank-panel.ts";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
-import { abgearbeitet, gehe, mitServerAufrufen } from "./warten.ts";
+import { abgearbeitet, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
 /**
  * Umsatzliste im Bankabgleich: Spalten sortieren (#681) und Vorschläge filtern (#932).
@@ -62,8 +62,8 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
 });
 
 /** Hält alle Serverfunktionen an, bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
-async function serverAnhalten(page: import("@playwright/test").Page) {
-  const wartend: import("@playwright/test").Route[] = [];
+async function serverAnhalten(page: Page) {
+  const wartend: Route[] = [];
   let halten = false;
   await page.route(
     (url) => url.pathname.startsWith("/_serverFn/"),
@@ -85,7 +85,7 @@ async function serverAnhalten(page: import("@playwright/test").Page) {
 }
 
 /** Die ersten vier Umsätze unter „Alle“, der erste aus dem Loader; `gewaehlt` nennt die Stelle des markierten (-1: keiner) */
-async function vierUmsaetze(page: import("@playwright/test").Page) {
+async function vierUmsaetze(page: Page) {
   await gehe(page, "/bank?filter=alle");
   const zeilen = page.locator(".tx-row");
   expect(await zeilen.count()).toBeGreaterThanOrEqual(4);
@@ -138,6 +138,24 @@ test("Review: Schnelles J springt nicht hinter den zuletzt gewählten Umsatz zur
   await page.keyboard.press("j");
   await server.freigeben();
   await expect.poll(gewaehlt).toBeGreaterThanOrEqual(2);
+});
+
+test("umsatzWaehlen wartet auf die Details: Der Router ruht schon, während das Panel noch den vorigen Umsatz zeigt", async ({ page }) => {
+  const { gewaehlt, zeile } = await vierUmsaetze(page);
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  let fertig = false;
+  const wahl = umsatzWaehlen(zeile(1)).then(() => {
+    fertig = true;
+  });
+  await server.wartet();
+  await warteAufSeite(page);
+  await abgearbeitet(page);
+  expect(await gewaehlt()).toBe(0);
+  expect(fertig).toBe(false);
+  await server.freigeben();
+  await wahl;
+  expect(await gewaehlt()).toBe(1);
 });
 
 test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {

@@ -1,16 +1,6 @@
 import type { Cents } from "@haben/core";
 import { lexDate, lexToBasisPoints, lexToCents, type ImportedPayments, type LegacyVoucher, type LegacyVoucherType } from "../lexoffice/map.ts";
-import type {
-  SevCheckAccountTransactionLog,
-  SevCommunicationWay,
-  SevContact,
-  SevContactAddress,
-  SevCreditNote,
-  SevDocumentPos,
-  SevInvoice,
-  SevVoucher,
-  SevVoucherPos,
-} from "./types.ts";
+import type { SevCommunicationWay, SevContact, SevContactAddress, SevCreditNote, SevDocumentPos, SevInvoice, SevVoucher, SevVoucherPos } from "./types.ts";
 import { taxesFromPositions } from "./steuersaetze.ts";
 
 /*
@@ -126,14 +116,18 @@ function positionAmounts(p: SevDocumentPos | SevVoucherPos): { net: Cents; tax: 
 // ------------------------------------------------------------ Zahlungen
 
 const PAID = 1000;
+const PARTLY_PAID = 750;
+const hasAmount = (paidAmount: string | number | null | undefined) => paidAmount != null && paidAmount !== "";
 
 /**
  * Zahlungsstand ohne erfundene Einzelzahlungen: paidAmount/payDate belegen keine zeitliche Aufteilung. Ausgeglichen
  * ist payDate laut sevDesk-OpenAPI der Tag der Zahlung (https://api.sevdesk.de/openapi.yaml) und wird paidDate;
- * fehlt es, bleibt paidDate leer statt des Belegdatums.
+ * fehlt es, bleibt paidDate leer statt des Belegdatums. Nennt sevDesk eine Teilzahlung ohne Betrag (Gutschriften haben kein
+ * paidAmount), ist sie teilweise bezahlt mit dem ganzen Betrag offen: So erkennt paymentHistoryIssue den ungeklärten Rest.
  */
 function payments(statusCode: number, gross: Cents, paidAmount: string | number | null | undefined, payDate: string | null | undefined): ImportedPayments {
   const absGross = Math.abs(gross);
+  if (statusCode === PARTLY_PAID && !hasAmount(paidAmount)) return { status: "partlyPaid", openAmount: gross + 0, paidDate: null, items: [] };
   let paid = Math.min(Math.abs(cents(paidAmount)), absGross);
   if (statusCode === PAID) paid = absGross;
   const open = absGross - paid;
@@ -145,47 +139,36 @@ function payments(statusCode: number, gross: Cents, paidAmount: string | number 
   };
 }
 
-/** Einzelzahlung aus sevDesk: zugeordneter Betrag mit Vorzeichen der Zahlungsrichtung */
-export interface SevPaymentItem {
-  sourceId: string;
-  transactionId: string | null;
-  accountId: string | null;
-  date: string;
-  amount: Cents;
-  /** Eintrag der Zuordnung in sevDesk */
-  create?: string | null;
-}
-
-const LOG_OBJECTS: Record<string, string> = { Invoice: "invoice", CreditNote: "creditnote", Voucher: "voucher" };
+/** Was sevDesk in der Belegliste zum Zahlungsstand nennt */
+export type SevPaymentFields = Pick<SevInvoice, "status" | "paidAmount" | "payDate" | "sumGross">;
 
 /**
- * Einzelzahlungen je Beleg ("invoice/123") aus CheckAccountTransactionLog. Betrag ist amountPaid, also der dem Beleg
- * zugeordnete Teil; bei einem geteilten Umsatz nicht der Umsatzbetrag. Gelöschte Umsätze und Zahlungen ohne Datum
- * entfallen: Ob die übrigen den Zahlungsstand ergeben, prüft erst die Auswertung.
+ * Status und Zahlungsstand eines Belegs aus einem späteren Abruf der Belegliste (#2645), gerechnet gegen den archivierten
+ * Betrag: Die Archivkopie bleibt, wie sie ist. Hat sevDesk den Beleg seitdem über einen anderen Betrag (`archivedSumGross`),
+ * sagt eine Teilzahlung nicht, was vom archivierten Betrag offen ist.
  */
-export function mapSevPaymentLogs(logs: SevCheckAccountTransactionLog[]): Map<string, SevPaymentItem[]> {
-  const out = new Map<string, SevPaymentItem[]>();
-  for (const log of logs) {
-    const kind = LOG_OBJECTS[log.object?.objectName ?? ""];
-    const objectId = refId(log.object);
-    if (!kind || !objectId) continue;
-    const tx = log.checkAccountTransaction;
-    if (tx?.deletedAt) continue;
-    const date = lexDate(log.bookingDate) ?? lexDate(tx?.valueDate);
-    if (!date) continue;
-    const item: SevPaymentItem = {
-      sourceId: String(log.id),
-      transactionId: refId(log.checkAccountTransaction),
-      accountId: refId(tx?.checkAccount),
-      date,
-      amount: cents(log.amountPaid),
-      create: log.create ?? null,
-    };
-    const key = `${kind}/${objectId}`;
-    out.set(key, [...(out.get(key) ?? []), item]);
-  }
-  for (const items of out.values()) items.sort((a, b) => a.date.localeCompare(b.date) || a.sourceId.localeCompare(b.sourceId));
-  return out;
+export function mapSevPaymentState(
+  raw: SevPaymentFields,
+  gross: Cents,
+  archivedSumGross: SevInvoice["sumGross"],
+): { status: string; payment: ImportedPayments } {
+  const status = sevNumber(raw.status);
+  const comparable = cents(raw.sumGross) === cents(archivedSumGross);
+  return { status: statusName(status, String(raw.status ?? "")), payment: payments(status, gross, comparable ? raw.paidAmount : null, raw.payDate) };
+}
+
+/**
+ * Führt sevDesk den Beleg in beiden Antworten gleich: bezahlt oder nicht, bezahlter Betrag (oder teilweise ohne Betrag), Zahldatum?
+ * Bei einer Teilzahlung zählt auch der Belegbetrag: Von ihm hängt ab, was offen ist.
+ */
+export function sameSevPaymentState(a: SevPaymentFields, b: SevPaymentFields): boolean {
+  const key = (r: SevPaymentFields) => {
+    const status = sevNumber(r.status);
+    const amount = status === PARTLY_PAID && !hasAmount(r.paidAmount) ? "teilweise" : Math.abs(cents(r.paidAmount));
+    const partly = status !== PAID && amount !== 0;
+    return `${status === PAID}|${amount}|${lexDate(r.payDate) ?? ""}|${partly ? cents(r.sumGross) : ""}`;
+  };
+  return key(a) === key(b);
 }
 
 function statusName(code: number, fallback: string): string {

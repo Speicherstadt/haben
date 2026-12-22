@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import logs from "../../test-fixtures/sevdesk/buchhaltung-1.0/check-account-transaction-log.json" with { type: "json" };
 import { SevdeskClient } from "./client.ts";
-import { mapSevPaymentLogs } from "./map.ts";
+import { mapSevPaymentLogs } from "./zahlungsverlauf.ts";
 import { sevCheckAccountTransactionLogSchema } from "./types.ts";
 
 // Echte V1-Antworten (anonymisiert, #343): Rechnung 1.190 € mit drei Teilzahlungen über zwei Konten.

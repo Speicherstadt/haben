@@ -39,7 +39,7 @@ Die Web-Oberfläche von sevDesk fragt selbst dieselben Adressen ab wie die REST-
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
-Das Skript liest nur. Jede Anfrage prüft es, bevor sie hinausgeht: nur lesende Abfragen unter `/api/v1`. Einzige Ausnahme ist der Auftrag für den DATEV-Export je Jahr, den sevDesk nur als POST annimmt; er steht fest auf „nicht festschreiben“ (`enshrineDocuments=false`), wie beim [DATEV-Export über die API](#schritt-3-5-und-6). Bis zum Herunterladen liegen die Antworten im Speicher des Browsers für `my.sevdesk.de`; nach mehr als einem Tag oder in einem anderen sevDesk-Konto beginnt das Skript von vorn. Wer später noch einmal sichert und hochlädt, bekommt fehlende Belege und Dateien nach, Vorhandenes überspringt Haben.
+Das Skript liest nur. Jede Anfrage prüft es, bevor sie hinausgeht: nur lesende Abfragen unter `/api/v1`. Einzige Ausnahme ist der Auftrag für den DATEV-Export je Jahr, den sevDesk nur als POST annimmt; er steht fest auf „nicht festschreiben“ (`enshrineDocuments=false`), wie beim [DATEV-Export über die API](#schritt-3-5-und-6). Bis zum Herunterladen liegen die Antworten im Speicher des Browsers für `my.sevdesk.de`; nach mehr als einem Tag oder in einem anderen sevDesk-Konto beginnt das Skript von vorn. Wer später noch einmal sichert und hochlädt, bekommt fehlende Belege und Dateien und den neuen [Zahlungsstand](#zahlungen) nach, sonst überspringt Haben Vorhandenes.
 
 Ein Skript aus einer älteren Version von Haben kann Antworten auslassen, die eine neuere braucht. Haben nennt solche Belege unter den offenen Punkten des Abrufs („Nicht in der Sicherung“); kopiere das Skript dann neu und sichere noch einmal.
 
@@ -176,7 +176,13 @@ Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Ba
 
 Die Belegansicht zeigt jede Zahlung und die Korrekturen mit Wirkung. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung. Ergeben sie ihn nicht (etwa bei Verrechnung oder Zahlung und Rückbuchung), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
 
-Zahlungen, die sevDesk erst nach dem Abruf eines Belegs eingetragen hat, holt jeder neue Abruf mit. Sie zählen noch nicht, weil die Archivkopie den Stand ihres Abrufs zeigt ([#2645](https://github.com/Speicherstadt/haben/issues/2645)).
+**Nach dem Abruf bezahlt:** Führt sevDesk einen Beleg inzwischen anders, etwa als bezahlt oder nach einer aufgehobenen Zahlung wieder als offen, oder nennt es andere Zahlungen dazu, trägt **Erneut abrufen** den neuen Stand nach. Er ersetzt den alten bei den offenen Posten, im Gesamtumsatz und in der Umsatzsteuer je Monat; bei Ist-Versteuerung zählt die Umsatzsteuer einer Rechnung dann im Monat der nachgetragenen Zahlung. Ergeben die Zahlungen den neuen Stand nicht, ist er unklar wie oben.
+
+- Unklar bleibt auch eine teilweise erstattete Gutschrift (sevDesk nennt den Betrag nicht) und eine Teilzahlung auf einen Beleg, dessen Betrag du in sevDesk nach dem Abruf geändert hast.
+- Die Archivkopie bleibt unverändert. Der Nachtrag steht im Änderungsprotokoll und im Jahresexport (`lexoffice/zahlungsstand.csv`), die Belegansicht nennt sein Datum.
+- Einen Beleg, den du in sevDesk löschst oder auf Entwurf zurücksetzt, nennt sevDesk nicht mehr: Sein letzter Stand bleibt.
+- Ein schon übernommener offener Posten bleibt in Haben, wie er ist. War er nach dem neuen Stand schon bis zum Stichtag ganz oder teilweise bezahlt, meldet es der [Abgleich](umzug.md#schritt-5-abgleich-je-jahr).
+- Eine Sicherung aus der Web-Oberfläche trägt nur nach, wenn sie neuer ist als der Stand in Haben.
 
 ### Stornierte Rechnungen
 

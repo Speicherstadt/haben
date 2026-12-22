@@ -49,7 +49,7 @@ export function buchungsMeldungen(rows: readonly Row[], lines: readonly ManualLi
   const frei = kind === "umbuchung" && (gewinnermittlung === "euer" || lines.some((l) => l.taxCode));
   return [
     ...kontoSuchfehler(rows),
-    ...manualPostingFindings(lines, data.kontenrahmen, data.rechtsform, kind, gewinnermittlung),
+    ...manualPostingFindings(lines, data.kontenrahmen, data.rechtsform, kind, gewinnermittlung, data.karteAufAbrechnung),
     ...(frei
       ? freieBuchungFindings(lines, { kontenrahmen: data.kontenrahmen, rechtsform: data.rechtsform, gewinnermittlung, kleinunternehmer: data.kleinunternehmer })
       : []),

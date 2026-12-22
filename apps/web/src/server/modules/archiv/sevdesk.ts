@@ -100,6 +100,8 @@ export async function launchSevdeskImport(
   options: { wait?: boolean; web?: { stichtag: string; erstellt: string } } = {},
 ): Promise<string> {
   await refreshImportRuns();
+  // Höchstens jetzt: Ein Zeitpunkt in der Zukunft (falsch gehende Uhr) ließe jede spätere Sicherung als älter gelten (#2645)
+  const web = options.web && { ...options.web, erstellt: new Date(Math.min(Date.parse(options.web.erstellt), Date.now())).toISOString() };
   const progress: LexofficeImportProgress = {
     phase: "kontakte",
     contacts: 0,
@@ -109,7 +111,7 @@ export async function launchSevdeskImport(
     skipped: 0,
     files: 0,
     failed: [],
-    ...(options.web ? { sevdeskWeb: { erstellt: options.web.erstellt } } : {}),
+    ...(web ? { sevdeskWeb: { erstellt: web.erstellt } } : {}),
   };
   const [row] = await withActor(actor, (tx) =>
     tx.insert(schema.lexofficeImports).values({ source: "sevdesk", progress }).returning({ id: schema.lexofficeImports.id }),
@@ -122,7 +124,7 @@ export async function launchSevdeskImport(
   const controller = new AbortController();
   running.set(id, controller);
   const client = clientFor(controller.signal);
-  const job = runImport(actor, id, client, progress, controller.signal, options.web)
+  const job = runImport(actor, id, client, progress, controller.signal, web)
     .then(() => finish(id, progress, "fertig", null))
     .catch((error: unknown) =>
       finish(id, progress, controller.signal.aborted ? "abgebrochen" : "fehler", controller.signal.aborted ? "Abgebrochen." : progressMessage(error)),
@@ -232,14 +234,17 @@ async function importListed(
   }
 }
 
-/** `web`: Lauf aus einer Sicherung der Web-Oberfläche; `stichtag` ist der Tag, für den ihre Kontostände gelten (ohne: heute) */
+/**
+ * `web`: Lauf aus einer Sicherung der Web-Oberfläche; `stichtag` ist der Tag, für den ihre Kontostände gelten (ohne: heute),
+ * `erstellt` der Zeitpunkt, für den ihr Zahlungsstand je Beleg gilt (ohne: jetzt)
+ */
 async function runImport(
   actor: string,
   importId: string,
   client: SevdeskClient,
   progress: LexofficeImportProgress,
   signal: AbortSignal,
-  web?: { stichtag: string },
+  web?: { stichtag: string; erstellt: string },
 ) {
   const save = progressSaver(db, importId, progress);
 
@@ -252,6 +257,7 @@ async function runImport(
 
   // 2. Rechnungen, Gutschriften und Belege; Entwürfe und Vorlagen bleiben draußen, Mahnungen und Voranmeldungen folgen nach 3, nur ins Archiv (#472)
   const { listed, invoices } = await listSevdeskDocuments(client, progress, save, signal);
+  const listedAt = web ? new Date(web.erstellt) : new Date();
   const done = new Set(
     (await db.select({ id: schema.lexofficeVouchers.lexofficeId }).from(schema.lexofficeVouchers).where(eq(schema.lexofficeVouchers.source, "sevdesk"))).map(
       (r) => r.id,
@@ -290,8 +296,12 @@ async function runImport(
   );
   await checkSevdeskFiles(actor, importId, client, progress, signal, listedDocuments);
   await save(true);
-  // 6. Einzelzahlungen, auch für schon früher übernommene Belege (#343)
-  await importSevdeskPayments(actor, importId, client, progress, signal);
+  // 6. Einzelzahlungen, auch für schon früher übernommene Belege (#343); hat sich dort der Zahlungsstand geändert, ein Nachtrag (#2645)
+  await importSevdeskPayments(actor, importId, client, progress, signal, {
+    asOf: listedAt,
+    backup: web !== undefined,
+    raw: new Map(listed.flatMap((i) => (i.kind === "order" ? [] : [[`${i.kind}/${i.id}`, i.raw] as const]))),
+  });
   // 6b. Alle Bankumsätze ins Archiv, auch ohne Zuordnung zu einem Beleg (#472)
   await importSevdeskBankTransactions(actor, importId, client, progress, signal, web?.stichtag);
   // 7. Kontostamm der Buchungskonten von Gutschriften, ebenso für früher übernommene (#472)

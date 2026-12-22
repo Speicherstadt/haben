@@ -1,3 +1,4 @@
+import { laufzeitVerhaeltnis, UNGEWOEHNLICHES_XML } from "@haben/core/laufzeit-vergleich";
 import type { Transaction } from "lib-fints";
 import { describe, expect, it } from "vitest";
 import { type Auszug, type CamtBericht, camtAuszuege, camtBerichte } from "./camt-berichte.ts";
@@ -53,6 +54,12 @@ describe("camtBerichte", () => {
     expect(mit).toContain('<Cd Nr="1" n:Art="x">BOOK</Cd>');
     expect(camtBerichte([mit])).toEqual(camtBerichte([ohne]));
     expect(camtBerichte([mit])).toMatchObject([{ endsaldo: { currency: "EUR", value: 10 }, umsaetze: [GEBUCHT] }]);
+  });
+
+  it.each(UNGEWOEHNLICHES_XML)("liest einen Bericht mit %s nicht viel langsamer und mit demselben Ergebnis", (_, ungewoehnlich, gewoehnlich) => {
+    const lesen = (zusatz: string) => camtBerichte([nachricht(bericht(zusatz + BUCHUNG))]);
+    expect(lesen(ungewoehnlich)).toEqual([{ saldo: false, nenntAnfangssaldo: false, umsaetze: [GEBUCHT] }]);
+    expect(laufzeitVerhaeltnis(lesen, ungewoehnlich, gewoehnlich)).toBeLessThan(10);
   });
 
   it("löst keine Entities auf und findet den Umsatz daneben", () => {
