@@ -649,7 +649,7 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     const grund = (nr: string) => items.find((item) => item.source === "papierkram-export" && item.number === nr)?.blocker;
     expect(grund("B-1")).toMatch(/^Umsatzsteuer an das Finanzamt/);
     expect(grund("B-2")).toMatch(/^Privatentnahme – kein offener Posten/);
-    expect(grund("B-3")).toMatch(/^Gewerbesteuer – keine Betriebsausgabe/);
+    expect(grund("B-3")).toMatch(/^Gewerbesteuer oder nicht abziehbare Nebenleistung zu Steuern – keine Betriebsausgabe/);
     // Gewöhnliche Ausgabe: gesperrt nur, weil dem Beleg die Datei fehlt
     expect(grund("B-4")).toBe("keine Datei aus Papierkram-Export");
     // Mit Umsatzsteuer bleibt der Beleg Ausgabe wie im Abgleich, trotz privater Kategorie
