@@ -726,6 +726,9 @@ test("Kontakt: Personenkonten folgen der Rolle, „Nummer vergeben“ nimmt die 
   await expect(kreditor).toBeFocused();
   await expect(kreditor).toHaveAccessibleDescription(/Haben vergibt die Nummer beim Speichern\./);
   await expect(vergeben).toHaveCount(0);
+  // Neben einer getippten Nummer fehlt er: Der Klick ersetzte sie
+  await kreditor.fill("71234");
+  await expect(vergeben).toHaveCount(0);
   await kreditor.fill("");
   await vergeben.click();
 

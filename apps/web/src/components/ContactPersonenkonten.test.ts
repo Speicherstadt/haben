@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { kontaktEingaben, personenkontenZuVergeben } from "./contact-form-eingaben.ts";
-import { ContactPersonenkonten, type PersonenkontenProps, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
+import { ContactPersonenkonten, type PersonenkontenProps, personenkontenKurz, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
 
 const KUNDE = { debitor: true, kreditor: false };
 const LIEFERANT = { debitor: false, kreditor: true };
@@ -44,6 +44,30 @@ describe("DATEV-Personenkonten im Kontaktformular (#1439)", () => {
     // Zwei gleiche Knöpfe: Der Name nennt die Rolle und beginnt mit dem sichtbaren Text (WCAG 2.5.3)
     expect(html).toContain('aria-label="Nummer vergeben: Debitor"');
     expect(html).toContain('aria-label="Nummer vergeben: Kreditor"');
+  });
+
+  it("nennt optional und den Bereich der sichtbaren Rollen im Hinweis, auch wenn der Platzhalter den Vorschlag zeigt", () => {
+    expect(render({ rollen: KUNDE })).toContain("Optional, Debitor 10000 bis 69999.");
+    expect(render({ rollen: LIEFERANT })).toContain("Optional, Kreditor 70000 bis 99999.");
+    expect(render({ rollen: BEIDE })).toContain("Optional, Debitor 10000 bis 69999, Kreditor 70000 bis 99999.");
+  });
+
+  it("zeigt ohne gewählte Rolle auch den Hinweis zu den Feldern nicht", () => {
+    expect(render({ rollen: { debitor: false, kreditor: false } })).toContain('<p id="personenkonten-hint" hidden=""');
+    expect(render({ rollen: KUNDE })).not.toContain('<p id="personenkonten-hint" hidden=""');
+  });
+
+  it("bietet „Nummer vergeben“ neben einer getippten Nummer nicht an, damit der Klick sie nicht ersetzt; nach einem Fehler schon", () => {
+    const werte = { debitor: { text: "", vergeben: false }, kreditor: { text: "71234", vergeben: false } };
+    expect(render({ rollen: LIEFERANT, werte })).not.toContain("Nummer vergeben: Kreditor");
+    const fehler = { rolle: "kreditor", text: "Kreditor 71234 hat schon „Alt GmbH“.", kontaktId: null, ansagen: false } as const;
+    expect(render({ rollen: LIEFERANT, werte, fehler })).toContain("Nummer vergeben: Kreditor");
+  });
+
+  it("nennt in der Überschrift die Eingabe der gewählten Rolle, bei einer abgewählten die gespeicherte Nummer statt des Getippten", () => {
+    const werte = { debitor: { text: "10099", vergeben: false }, kreditor: { text: "70099", vergeben: false } };
+    expect(personenkontenKurz({ debitorNr: 10001 }, werte, LIEFERANT)).toEqual({ debitorNr: "10001", kreditorNr: "70099" });
+    expect(personenkontenKurz({ debitorNr: 10001 }, werte, KUNDE)).toEqual({ debitorNr: "10099", kreditorNr: "" });
   });
 
   it("nennt den Bereich, solange der Vorschlag lädt oder keine Nummer mehr frei ist, ohne Knopf", () => {

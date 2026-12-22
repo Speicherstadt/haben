@@ -69,4 +69,12 @@ describe.skipIf(!testDatabaseUrl)("Kontaktformular speichern mit „Nummer verge
     expect([await inhaber("debitor", 10042), await inhaber("kreditor", 70042), await inhaber("debitor", 10043)]).toEqual([id, id, anderer]);
     expect(await inhaber("debitor", 70042)).toBeNull();
   });
+
+  it("fragt den Kontakt nur zu Nummern aus den Bereichen der Personenkonten ab, statt mit einem Fehler der Datenbank zu enden", async () => {
+    // Ganze Zahlen ab 2³¹ passen nicht in die Spalte
+    for (const nummer of [3_000_000_000, 100_000, 9_999, -70_000]) {
+      await expect(inhaber("kreditor", nummer), String(nummer)).rejects.toMatchObject({ issues: [{ path: ["nummer"] }] });
+    }
+    expect([await inhaber("debitor", 10_000), await inhaber("kreditor", 99_999)]).toEqual([null, null]);
+  });
 });
