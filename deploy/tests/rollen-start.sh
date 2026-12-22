@@ -38,10 +38,10 @@ app_pruefen() {
   tar -cf - scripts/container/app-pruefen.ts apps/web/src/server/modules/belege/test-text-pdf.ts \
     | docker exec -i "$app" sh -c 'cd /tmp && tar -xf - && bun scripts/container/app-pruefen.ts'
   check_health
+  # Angriff: Im laufenden Image legt Bun unter /tmp keinen übersetzten Code ab, den der Server beim nächsten Start lüde
+  docker exec "$app" sh -c 'test ! -e /tmp/.cache/bun'
 }
 app_pruefen
-# Angriff: Im laufenden Image legt Bun unter /tmp keinen übersetzten Code ab, den der Server beim nächsten Start lüde
-docker exec "$app" sh -c 'test ! -e /tmp/.cache/bun'
 # Dieselbe Installation mit dem vorab übersetzten Server (#3695)
 docker exec "$app" sh -c '! tr "\0" " " < /proc/1/cmdline | grep -q aot-program-file'
 HABEN_AOT=ja "${compose[@]}" up -d --wait --wait-timeout 180 app

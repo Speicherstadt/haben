@@ -43,18 +43,19 @@ async function anmelden() {
   return cookie;
 }
 
-async function anlegen(pfad: string, body: BodyInit, art?: string) {
+/** `status` ist 201, wenn dabei etwas Neues entsteht */
+async function senden(pfad: string, status: number, body: BodyInit, art?: string) {
   const headers = { authorization: `Bearer ${token}`, ...(art ? { "content-type": art } : {}) };
   const response = await api(`v1/${pfad}`, { method: "POST", headers, body });
-  assert.ok(response.ok, `${pfad}: ${response.status} ${response.ok ? "" : await response.text()}`);
+  assert.equal(response.status, status, `${pfad}: ${response.ok ? "" : await response.text()}`);
   return ((await response.json()) as { id: string }).id;
 }
-const anlegenJson = (pfad: string, daten: unknown) => anlegen(pfad, JSON.stringify(daten), "application/json");
+const sendenJson = (pfad: string, status: number, daten: unknown) => senden(pfad, status, JSON.stringify(daten), "application/json");
 
 function hochladen(bytes: Uint8Array) {
   const body = new FormData();
   body.append("datei", new File([new Uint8Array(bytes)], "probe.pdf", { type: "application/pdf" }));
-  return anlegen("belege", body);
+  return senden("belege", 201, body);
 }
 
 async function bild(id: string, nr: number, cookie: string) {
@@ -95,8 +96,8 @@ async function belege(cookie: string) {
 
 async function rechnung() {
   const heute = new Date().toISOString().slice(0, 10);
-  const contactId = await anlegenJson("kontakte", { name: "Erika Käuferin", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg" });
-  const id = await anlegenJson("rechnungen", {
+  const contactId = await sendenJson("kontakte", 201, { name: "Erika Käuferin", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg" });
+  const id = await sendenJson("rechnungen", 201, {
     contactId,
     issueDate: heute,
     serviceFrom: heute,
@@ -109,7 +110,7 @@ async function rechnung() {
     externalSource: "container",
     externalId: lauf,
   });
-  await anlegenJson(`rechnungen/${id}/festschreiben`, {});
+  await sendenJson(`rechnungen/${id}/festschreiben`, 200, {});
   const response = await api(`v1/rechnungen/${id}/pdf`, { headers: { authorization: `Bearer ${token}` } });
   assert.equal(response.status, 200, "Rechnungs-PDF");
   const pdf = Buffer.from(await response.arrayBuffer());
