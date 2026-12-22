@@ -135,15 +135,18 @@ export const accountSettingsSchema = z.object({
   anfangsbestand: anfangsbestandSchema.optional(),
   defaultKost1Id: z.uuid().nullish(),
   defaultKost2Id: z.uuid().nullish(),
-  /** Eindeutige Zahlungseingänge ohne Klick zuordnen (auto-zuordnung.ts); undefined lässt die Einstellung */
+  /** Ohne Klick zuordnen (auto-zuordnung.ts), bei PayPal die Gebühren buchen; undefined lässt die Einstellung */
   autoAllocationEnabled: z.boolean().optional(),
 });
 
-/** Die Automatik gibt es nur am Bankkonto: Ein Privatkonto bucht keine Rechnungen, ein Zahlungsdienstleister hat eigene Regeln */
+/**
+ * Die Automatik gibt es am Bankkonto (Rechnungen) und am PayPal-Konto (Gebühren): Ein Privatkonto bucht keine Rechnungen,
+ * die übrigen Zahlungsdienstleister liefern keine Gebühren, die sich ohne Beleg buchen ließen
+ */
 function automatik(account: typeof schema.bankAccounts.$inferSelect, purpose: string, gewuenscht: boolean | undefined): boolean {
-  const moeglich = purpose !== "privat" && purpose !== "zahlungsdienstleister";
+  const moeglich = purpose === "zahlungsdienstleister" ? account.provider === "paypal" : purpose !== "privat";
   if (gewuenscht && !moeglich)
-    throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto, nicht am Privatkonto oder Zahlungsdienstleister.");
+    throw new BankError("Automatisch buchen geht nur an einem Bankkonto oder PayPal-Konto, nicht am Privatkonto oder einem anderen Zahlungsdienstleister.");
   return moeglich && (gewuenscht ?? account.autoAllocationEnabled);
 }
 
