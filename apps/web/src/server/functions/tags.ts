@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { authMiddleware, readMiddleware } from "../middleware.ts";
+import { authMiddleware } from "../middleware.ts";
 import { deleteTag, listTags, mergeTags, renameTag } from "../modules/tags/index.ts";
 
-/** Alle Tags mit der Zahl ihrer Zuordnungen (Einstellungen › Stammdaten, Auswahl im Formular) */
+/** Alle Tags mit der Zahl ihrer Zuordnungen (Einstellungen › Stammdaten, Auswahl im Formular); wie die Kontakte nur für die Inhaberin */
 export const getTags = createServerFn({ method: "GET" })
-  .middleware([readMiddleware])
+  .middleware([authMiddleware])
   .handler(() => listTags());
 
 export const renameTagFn = createServerFn({ method: "POST" })
