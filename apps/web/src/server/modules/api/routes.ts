@@ -11,6 +11,7 @@ import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvo
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
 import { MANDATE_ROUTES } from "./mandate.ts";
+import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
 import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
@@ -51,6 +52,7 @@ export interface ApiRoute {
   description?: string;
   tag:
     | "Kontakte"
+    | "Tags"
     | "Lastschriftmandate"
     | "Rechnungen"
     | "Angebote"
@@ -126,6 +128,7 @@ export const API_ROUTES: ApiRoute[] = [
     errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn" },
     handler: updateContactHandler,
   },
+  ...TAG_ROUTES,
   ...MANDATE_ROUTES,
   {
     method: "GET",

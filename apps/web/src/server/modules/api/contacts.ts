@@ -11,6 +11,7 @@ import {
   type Contact,
   type ContactReference,
 } from "../stammdaten/index.ts";
+import { tagsOfContacts } from "../tags/index.ts";
 import { fail, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { CONTACT_DEFAULTS, contactCreateSchema, contactPatchSchema, contactQuerySchema, type contactSchema } from "./contacts-schemas.ts";
 
@@ -21,7 +22,7 @@ import { CONTACT_DEFAULTS, contactCreateSchema, contactPatchSchema, contactQuery
 
 type ContactOut = z.output<typeof contactSchema>;
 
-export function contactOut(contact: Contact, baseUrl: string): ContactOut {
+export function contactOut(contact: Contact, baseUrl: string, tags: readonly { name: string }[]): ContactOut {
   return {
     id: contact.id,
     kundennummer: contact.kundennummer,
@@ -47,6 +48,7 @@ export function contactOut(contact: Contact, baseUrl: string): ContactOut {
     taxTreatment: gespeicherteKontaktVorgabe(contact.taxTreatment),
     taxExemption: contact.taxExemption,
     lieferanschriften: contact.lieferanschriften.map((address) => ({ adresszusatz: "", ...address })),
+    tags: tags.map((tag) => tag.name),
     externalSource: contact.externalSource,
     externalId: contact.externalId,
     version: contact.version,
@@ -88,6 +90,12 @@ function inputOf(contact: Contact) {
   };
 }
 
+/** Ein Kontakt samt seiner Tags für die Antwort */
+async function contactWithTags(contact: Contact, baseUrl: string): Promise<ContactOut> {
+  const tags = await tagsOfContacts([contact.id]);
+  return contactOut(contact, baseUrl, tags.get(contact.id) ?? []);
+}
+
 const matches = (contact: Contact, needle: string) =>
   [contact.name, contact.email, contact.kundennummer ?? ""].some((field) => field.toLocaleLowerCase("de").includes(needle));
 
@@ -102,12 +110,14 @@ export async function listContactsHandler(request: ApiRequest): Promise<ApiResul
       (!externalSource || contact.externalSource === externalSource) &&
       (!externalId || contact.externalId === externalId),
   );
-  return ok({ data: all.slice(offset, offset + limit).map((c) => contactOut(c, request.baseUrl)), total: all.length, limit, offset });
+  const shown = all.slice(offset, offset + limit);
+  const tags = await tagsOfContacts(shown.map((c) => c.id));
+  return ok({ data: shown.map((c) => contactOut(c, request.baseUrl, tags.get(c.id) ?? [])), total: all.length, limit, offset });
 }
 
 export async function getContactHandler(request: ApiRequest): Promise<ApiResult> {
   const found = await getContact(request.params.id!);
-  return found ? ok(contactOut(found.contact, request.baseUrl)) : notFound("Kontakt nicht gefunden.");
+  return found ? ok(await contactWithTags(found.contact, request.baseUrl)) : notFound("Kontakt nicht gefunden.");
 }
 
 /** Referenz aus der geprüften Eingabe: undefined ohne Angabe, null zum Entfernen (nur PATCH) */
@@ -130,7 +140,7 @@ export async function createContactHandler(request: ApiRequest): Promise<ApiResu
   const { contact, created } = reference
     ? await createContactForReference(request.actor, input.data, reference)
     : { contact: await createContact(request.actor, input.data), created: true };
-  return ok(contactOut(contact, request.baseUrl), created ? 201 : 200, { Location: `/api/v1/kontakte/${contact.id}` });
+  return ok(await contactWithTags(contact, request.baseUrl), created ? 201 : 200, { Location: `/api/v1/kontakte/${contact.id}` });
 }
 
 export async function updateContactHandler(request: ApiRequest): Promise<ApiResult> {
@@ -143,5 +153,5 @@ export async function updateContactHandler(request: ApiRequest): Promise<ApiResu
   const reference = referenceOf(shape.data);
   const owner = reference ? await findContactByReference(reference) : null;
   if (owner && owner.id !== found.contact.id) return fail("conflict", `Diese Referenz trägt schon der Kontakt „${owner.name}“.`, { existingId: owner.id });
-  return ok(contactOut(await updateContact(request.actor, found.contact.id, input.data, reference), request.baseUrl));
+  return ok(await contactWithTags(await updateContact(request.actor, found.contact.id, input.data, reference), request.baseUrl));
 }

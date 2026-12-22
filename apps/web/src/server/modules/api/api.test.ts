@@ -966,12 +966,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen/{id}/anhaenge/{anhangId}",
         "/rechnungen/{id}/festschreiben",
         "/rechnungen/{id}/pdf",
+        "/tags",
         "/uebersicht",
         "/webhooks",
         "/webhooks/{id}",
         "/webhooks/{id}/test",
       ]);
       expect(doc.paths["/webhooks"]!.post!.security).toEqual([{ token: ["webhooks:verwalten"] }]);
+      expect(doc.paths["/tags"]!.get!.security).toEqual([{ token: ["kontakte:lesen"] }]);
       expect(doc.paths["/rechnungen"]!.post!.security).toEqual([{ token: ["rechnungen:entwuerfe"] }]);
       expect(doc.paths["/rechnungen/wiederkehrend"]!.post!.security).toEqual([{ token: ["rechnungen:vorlagen-anlegen"] }]);
       expect(doc.paths["/leistungen"]!.post!.security).toEqual([{ token: ["leistungen:schreiben"] }]);

@@ -31,6 +31,12 @@ describe("Suchfeld (#1253)", () => {
     expect(laeuft(undefined, "miete")).toBe("miete");
   });
 
+  it("nennt auch die Tags, zu denen die Navigation geht, und nach Zurück wieder die vorigen (#2377)", () => {
+    const mitTags = (tags?: string) => ({ pathname: "/kontakte", search: { tags } });
+    expect(suchziel({ location: mitTags("a,b"), resolvedLocation: mitTags("a") }, "a", "tags")).toBe("a,b");
+    expect(suchziel({ location: mitTags(), resolvedLocation: mitTags() }, "", "tags")).toBe("");
+  });
+
   it("behält die Suche beim Wechsel auf eine andere Seite und vor dem ersten Laden", () => {
     expect(suchziel({ location: ort(undefined, "/belege"), resolvedLocation: ort("miete") }, "miete")).toBe("miete");
     expect(suchziel({ location: ort("miete"), resolvedLocation: undefined }, "miete")).toBe("miete");

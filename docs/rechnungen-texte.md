@@ -34,7 +34,7 @@ Wechselst du im Entwurf den Kunden, behalten eingefügte Positionen ihren Rabatt
 
 ## Eigene Einheiten
 
-Unter **Einstellungen › Rechnungen › Einheiten** legst du weitere Einheiten an, etwa `UE` für eine Unterrichtseinheit oder `m²`, `lfm` und `kg`. Sie stehen dann in Artikeln, Rechnungen, Angeboten und Serienrechnungen zur Wahl.
+Unter **Einstellungen › Stammdaten › Einheiten** legst du weitere Einheiten an, etwa `UE` für eine Unterrichtseinheit oder `m²`, `lfm` und `kg`. Sie stehen dann in Artikeln, Rechnungen, Angeboten und Serienrechnungen zur Wahl.
 
 - **Bezeichnung:** wie auf dem Beleg, höchstens 10 Zeichen. Groß- und Kleinschreibung zählen nicht, und keine eigene Einheit heißt wie eine feste.
 - **Code:** Die E-Rechnung verlangt für jede Einheit einen Code nach [UN/ECE Recommendation 20](https://unece.org/trade/uncefact/cl-recommendations), etwa `MTR` für Meter, `MTK` für Quadratmeter oder `KGM` für Kilogramm. Passt keiner, nimm `C62` (Stück).

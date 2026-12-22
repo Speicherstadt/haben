@@ -1735,6 +1735,45 @@ export const contactPersons = pgTable(
 );
 
 /**
+ * Tags (#2377): flache Ordnungshilfe ohne Auswertung, je Objektart eine Zuordnungstabelle (`contact_tags`; Belege,
+ * Rechnungen und Angebote folgen). Nie als Spalte am Objekt: Festgeschriebene Belege und Rechnungen sind versiegelt, und
+ * jedes UPDATE an `contacts` legt eine Version an. Der Name ist getrimmt, ohne Komma (Trenner im CSV-Export) und ohne
+ * Rücksicht auf Groß- und Kleinschreibung eindeutig; angeglichen wird er in `@haben/core` (`tagName`).
+ */
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("tags_name", sql`${t.name} = btrim(${t.name}) and char_length(${t.name}) between 1 and 40 and strpos(${t.name}, ',') = 0`),
+    uniqueIndex("tags_name_key").on(sql`lower(${t.name})`),
+  ],
+);
+
+/**
+ * Tags eines Kontakts. Eigene `id`, weil das Audit-Log die Zeile darüber findet (`haben_audit`). Außerhalb jedes Siegels:
+ * Zuordnen und Entfernen ändert den Kontakt nicht und legt keine Version an.
+ */
+export const contactTags = pgTable(
+  "contact_tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id, { onDelete: "cascade" }),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => tags.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("contact_tags_contact_tag_key").on(t.contactId, t.tagId), index("contact_tags_tag_idx").on(t.tagId)],
+);
+
+/**
  * SEPA-Lastschriftmandate eines Kunden (#445): nur anhängen. Was sich am Mandat ändert, ist ein neues Mandat; ein
  * Widerruf steht in sepa_mandate_revocations, das unterschriebene Mandat als PDF in sepa_mandate_files.
  */
