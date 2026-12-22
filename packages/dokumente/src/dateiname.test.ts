@@ -50,6 +50,10 @@ describe("Dateiname mit dem Betrieb (#2535)", () => {
     // Freistehende Trenner werden ein „-“; „&“ und ein Punkt am Anfang gehören zum Namen
     ["Mustermann IT · Max Mustermann", "Angebot-AN-1-Mustermann-IT-Max-Mustermann.pdf"],
     ["Müller - Söhne – Bau", "Angebot-AN-1-Müller-Söhne-Bau.pdf"],
+    ["Praxis — Labor • Beratung", "Angebot-AN-1-Praxis-Labor-Beratung.pdf"],
+    // Ohne Leerraum gehört der Strich zum Namen; ein Anführungszeichen am Anfang hinterlässt keinen doppelten
+    ["Müller-Lüdenscheidt & Berg–Tal GmbH", "Angebot-AN-1-Müller-Lüdenscheidt-&-Berg–Tal-GmbH.pdf"],
+    ['"Bau" GmbH', "Angebot-AN-1-Bau-GmbH.pdf"],
     ["Bau & Co. KG", "Angebot-AN-1-Bau-&-Co.-KG.pdf"],
     [".punkt GmbH", "Angebot-AN-1-.punkt-GmbH.pdf"],
     ["/// ...", "Angebot-AN-1.pdf"],
