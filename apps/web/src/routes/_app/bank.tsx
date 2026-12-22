@@ -128,9 +128,10 @@ const nurDetails = ({ detail, directKinds, ueberzahlungAngeboten, kategorien, ow
 /**
  * Bis zum nächsten Detail bleibt der angezeigte Umsatz stehen, auch für J/K. Beim Zurückwechseln braucht auch der erste
  * Umsatz frische Details: Sonst belegt das Formular nach einer Buchung seine Felder mit dem alten Vorschlag vor.
- * Lädt der Loader die Liste neu, gelten seine Details, außer die Wahl hat inzwischen gewechselt: Dann bleibt der
- * angezeigte Umsatz samt Eingaben stehen. Ist er schon der gewählte, lädt er noch einmal, denn seine Details können
- * älter sein als die Liste. Ein anderes Konto zeigt nie den Umsatz des vorigen.
+ * Lädt der Loader die Liste neu, gelten seine Details, wenn sie zum gewählten oder zum angezeigten Umsatz gehören; nach
+ * einer Teilbuchung stünde sonst noch das alte Formular da. Gehören sie zu keinem, weil die Wahl inzwischen gewechselt
+ * hat, bleibt der angezeigte Umsatz samt Eingaben stehen. Ist er schon der gewählte, lädt er noch einmal, denn seine
+ * Details können älter sein als die Liste. Ein anderes Konto zeigt nie den Umsatz des vorigen.
  */
 function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T {
   const router = useRouter();
@@ -138,8 +139,9 @@ function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined
   const ziel = umsatz ?? geladen.vorauswahlId;
   const [gezeigt, setGezeigt] = useState({ liste: geladen, details: nurDetails(geladen), veraltet: false });
   if (gezeigt.liste !== geladen) {
-    const veraltet = ziel !== geladen.detail?.transaction.id && geladen.accountId === gezeigt.liste.accountId;
-    setGezeigt({ liste: geladen, details: veraltet ? gezeigt.details : nurDetails(geladen), veraltet });
+    const id = geladen.detail?.transaction.id;
+    const passt = id === ziel || id === gezeigt.details.detail?.transaction.id || geladen.accountId !== gezeigt.liste.accountId;
+    setGezeigt({ liste: geladen, details: passt ? nurDetails(geladen) : gezeigt.details, veraltet: !passt });
   }
   const zuLaden = gezeigt.veraltet || ziel !== gezeigt.details.detail?.transaction.id ? ziel : undefined;
   const konto = geladen.allAccounts ? "alle" : (geladen.accountId ?? undefined);
