@@ -96,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     const csv =
       `"Girokonto";"DE89 3704 0044 0532 0130 00"\n\n` +
       `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
-      `"${tag}.${monat}.${jahr!.slice(2)}";"${tag}.${monat}.${jahr!.slice(2)}";"Gebucht";"Kunde";"Testfirma";"${zweck}";"Eingang";"DE02100100100006820101";"${euro}";"";"";""\n`;
+      `"${tag}.${monat}.${jahr!.slice(2)}";"${tag}.${monat}.${jahr!.slice(2)}";"Gebucht";"${betrag < 0 ? "Finanzamt" : "Kunde"}";"Testfirma";"${zweck}";"${betrag < 0 ? "Ausgang" : "Eingang"}";"DE02100100100006820101";"${betrag < 0 ? "-" : ""}${euro}";"";"";""\n`;
     await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: `abgabe-${lauf}.csv` }, null);
     return (await sql`select id from bank_transactions where purpose = ${zweck}`)[0]!.id as string;
   }
@@ -663,5 +663,74 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     const fehler = (await annual.annualOverview(YEAR, TODAY)).euer.issues.filter((i) => i.tone === "fehler").map((i) => i.text);
     // Was das Kopieren ablehnt, steht vorher als Fehler an der Karte und sperrt den Knopf (sperrgrund), wie am Betrieb
     if (kopieren !== null) expect(fehler.join(" ")).toMatch(/25 Zeichen/);
+  }, 120_000);
+  /*
+   * Maintainer-Befund (3-5): Was Haben einem Betrieb ohne eigene KOST1-Zeile im Jahr zurechnet, gehört in die Betriebe des Jahres. Maßstab ist
+   * dieselbe Rechnung wie in euerIssues (euerJeBetrieb: Einnahmen oder Ausgaben ≠ 0, IAB), nicht eine Näherung über Buchungszeilen.
+   * Fixture: Beratung 190 € USt, Photovoltaik 57 € USt (95 € auf die Einnahmen, 38 € Vorsteuer) im Jahr 2025.
+   */
+  const betriebeDesJahres = async (jahr: number) => (await annual.annualOverview(jahr, TODAY)).euer.betriebe?.map((b) => b.betrieb.name) ?? [];
+
+  it("Befund firsttris 1: die Abschlusszahlung der Umsatzsteuer 2025 im Februar 2026 hält Photovoltaik im Jahr 2026, auch ohne eigene Buchung", async () => {
+    await reset();
+    const { euerJeBetrieb } = await import("../auswertungen/index.ts");
+    const { abgabeBetrieb } = await import("./euer-abgabe-betrieb.ts");
+    await bank.allocate(actor, {
+      kind: "steuer",
+      transactionId: await umsatz("2026-02-20", -24_700),
+      amount: -24_700,
+      steuer: { art: "ust", jahr: 2025, posten: "steuer" },
+    } as never);
+    const je = (await euerJeBetrieb(2026))!.je;
+    expect(je.get(pv)!.euer.gewinn).toBe(-5_700);
+    expect(je.get(ber)!.euer.gewinn).toBe(-19_000);
+    expect(await betriebeDesJahres(2026)).toEqual(["Beratung", "Photovoltaik"]);
+    await expect(abgabeBetrieb("euer", 2026, pv)).resolves.toMatchObject({ name: "Photovoltaik" });
+  }, 120_000);
+
+  it("Befund firsttris 2: die Gewerbesteuer 2025 des einzigen Gewerbebetriebs im Jahr 2026: die Übersicht bietet nur Betriebe an, deren Anlage nicht an „Keine Betriebseinnahmen“ scheitert", async () => {
+    await reset();
+    await bank.allocate(actor, {
+      kind: "steuer",
+      transactionId: await umsatz("2026-03-10", -30_000),
+      amount: -30_000,
+      steuer: { art: "gewst", jahr: 2025, posten: "steuer" },
+    } as never);
+    const { euerJeBetrieb } = await import("../auswertungen/index.ts");
+    expect((await euerJeBetrieb(2026))!.je.get(pv)!.euer.gewerbesteuerNichtAbziehbar).toBe(30_000);
+    // Beratung (Rückfall-Betrieb) steht immer in der Übersicht; die Gewerbesteuer ist keine Betriebsausgabe und gibt der Anlage keine Werte
+    const stand = (await annual.annualOverview(2026, TODAY)).euer.betriebe!;
+    for (const b of stand.filter((x) => x.betrieb.id !== ber)) {
+      expect(
+        b.issues.some((i) => i.tone === "fehler" && /Keine Betriebseinnahmen/.test(i.text)),
+        b.betrieb.name,
+      ).toBe(false);
+    }
+  }, 120_000);
+
+  it("Befund firsttris 3 (Gegenprobe): ein Betrieb mit voll abgeschriebener Anlage ohne Abgang und ohne Buchungen im Jahr gehört nicht zu den Betrieben des Jahres", async () => {
+    await reset();
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2021-01-10T10:00:00Z') returning id`;
+    const [k] = await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, betrieb_id, created_by)
+      values ('kost1', 'KLE', 'KLE', ${lehre!.id}, 'test') returning id`;
+    await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, kost1_id)
+      values ('Laptop Lehre', 'edv', 'linear', '0650', '2021-02-01', 150000, 36, ${k!.id})`;
+    expect(await betriebeDesJahres(YEAR)).toEqual(["Beratung", "Photovoltaik"]);
+  }, 120_000);
+
+  it("Befund firsttris 4 (Gegenprobe): eine KOST1 nur auf einem Konto ohne Zeile der EÜR macht keinen Betrieb für das Jahr", async () => {
+    await reset();
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2021-01-10T10:00:00Z') returning id`;
+    await sql`insert into cost_centers (dimension, code, name, betrieb_id, created_by) values ('kost1', 'KLE', 'KLE', ${lehre!.id}, 'test')`;
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values ('2025-07-01', 'Umbuchung ohne EÜR-Zeile', 'manual', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit, kost1) values (${e!.id}, '1400', 1000, 0, 'KLE'), (${e!.id}, '1200', 0, 1000, null)`;
+      await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
+    });
+    expect(await betriebeDesJahres(YEAR)).toEqual(["Beratung", "Photovoltaik"]);
   }, 120_000);
 });
