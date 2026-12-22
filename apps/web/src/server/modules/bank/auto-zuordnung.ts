@@ -50,8 +50,8 @@ async function waehrungenVon(ids: readonly string[]): Promise<Map<string, string
 }
 
 /**
- * Bankkonten mit eingeschalteter Automatik; bei PayPal bucht sie nur Gebühren (auto-gebuehren.ts). Ausgeschlossene Konten haben keinen Abgleich. Ein stillgelegtes Konto nimmt noch
- * den letzten Auszug an, seine Eingänge ordnet aber nur noch eine Person zu: Der letzte Tag liegt nie in der Zukunft
+ * Bankkonten mit eingeschalteter Automatik; bei PayPal bucht sie nur Gebühren (auto-gebuehren.ts). Ausgeschlossene
+ * Konten haben keinen Abgleich. Ein stillgelegtes Konto nimmt noch den letzten Auszug an, seine Eingänge ordnet aber nur noch eine Person zu: Der letzte Tag liegt nie in der Zukunft
  * (konto-stilllegen.ts), die Automatik endet also mit dem Stilllegen.
  */
 async function kontenMitAutomatik(): Promise<string[]> {

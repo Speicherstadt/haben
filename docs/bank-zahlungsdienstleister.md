@@ -68,15 +68,16 @@ In der **Übersicht** erscheinen Umsätze eines Dienstleisters, die seit über z
 
 ### PayPal-Gebühren automatisch buchen
 
-Unter [**Name und Zweck …**](bank.md#name-und-zweck) schaltest du am PayPal-Konto **PayPal-Gebühren automatisch buchen** ein; ohne den Haken bleibt jede Gebühr offen. Nach jedem Abruf mit neuen Umsätzen und einmal je Stunde bucht Haben dann jede offene Gebühr wie **Gebühren** im Abgleich: auf die Nebenkosten des Geldverkehrs (SKR03 4970, SKR04 6855), ohne Umsatzsteuer, eine erstattete Gebühr als Minderung. Das gilt auch für Gebühren, die beim Einschalten schon offen waren.
+Unter [**Name und Zweck …**](bank.md#name-und-zweck) schaltest du am PayPal-Konto **PayPal-Gebühren automatisch buchen** ein; ohne den Haken bleibt jede Gebühr offen. Nach jedem Abruf mit neuen Umsätzen und einmal je Stunde bucht Haben dann jede offene Gebühr wie **Kontoführung und Bankgebühren** im Abgleich: auf die Nebenkosten des Geldverkehrs (SKR03 4970, SKR04 6855), ohne Umsatzsteuer, eine erstattete Gebühr als Minderung. Das gilt auch für Gebühren, die beim Einschalten schon offen waren.
 
-Gebucht wird nur die Gebühr, die PayPal beim [Abruf über die API](#paypal-umsätze-über-die-api) zu einer Zahlung oder Rückzahlung nennt. Offen bleiben:
+Gebucht wird nur die Gebühr, die PayPal beim [Abruf über die API](#paypal-umsätze-über-die-api) zu einer Transaktion nennt. Offen bleiben:
 
 - eigenständige Gebühren wie eine Monats- oder Konfliktgebühr;
 - Gebühren, die nur aus einem Aktivitätenexport stammen;
 - Gebühren mit offenem [Dublettenverdacht](bank.md#dubletten) oder ungeklärtem Konflikt des Abrufs;
 - Gebühren in einem schon gemeldeten Zeitraum (Voranmeldung, Jahreserklärung, abgeschlossenes Jahr); die [Überwachung](installation-ueberwachung.md) meldet sie einmal;
-- Gebühren, deren Zuordnung du aufgehoben hast.
+- Gebühren, deren Zuordnung du aufgehoben hast;
+- Gebühren auf einem [stillgelegten Konto](bank.md#konto-stilllegen).
 
 Buchst du die Gebühren auf eine [Sammelrechnung](#sammelrechnung-der-gebühren) von PayPal, lass den Haken aus. Die Buchung steht in der Liste als **automatisch zugeordnet**, im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) unter `system:bank-zuordnung`, und lässt sich [aufheben](bank.md#zuordnung-aufheben).
 

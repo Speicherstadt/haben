@@ -1,4 +1,5 @@
-// PayPal-Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (#3607), je Konto einschaltbar
+// PayPal-Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (#3607), je Konto einschaltbar. Ohne
+// Umsatzsteuer: Umsätze im Zahlungsverkehr sind steuerfrei (§ 4 Nr. 8 Buchst. d UStG)
 
 import { and, asc, eq, isNull, notExists, sql } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
@@ -15,8 +16,9 @@ import { lockTransactions } from "./payment-booking.ts";
  * Offene, nie zugeordnete Gebühren der PayPal-Konten mit eingeschalteter Automatik. Nur das Gebührenfeld einer
  * Transaktion aus dem Abruf (Komponente `fee` des Importvertrags): PayPal nennt es selbst als Gebühr. Eigenständige
  * Gebührenzeilen (Komponente `main`, etwa eine Monats- oder Konfliktgebühr) bleiben offen, ebenso Umsätze, die nur aus
- * einer Datei stammen, und solche, zu denen eine geänderte Lieferung noch zu klären ist. Stillgelegte und
- * ausgeschlossene Konten bucht die Automatik nicht (wie bei den Rechnungen, auto-zuordnung.ts). Wer eine Zuordnung
+ * einer Datei stammen, und solche, zu denen eine geänderte Lieferung noch zu klären ist. Stillgelegte
+ * Konten bucht die Automatik nicht (wie bei den Rechnungen, auto-zuordnung.ts); ausschließen lässt sich ein
+ * Zahlungsdienstleister nicht. Wer eine Zuordnung
  * aufhebt, hat entschieden: Die Gebühr wird nicht wieder gebucht.
  */
 async function offeneGebuehren() {
@@ -36,7 +38,6 @@ async function offeneGebuehren() {
       and(
         eq(a.autoAllocationEnabled, true),
         eq(a.provider, "paypal"),
-        isNull(a.excludedAt),
         isNull(a.closedOn),
         sql`not ${bankNeutralizedSql} and not ${bankDuplicateConfirmedSql} and not (${bankDuplicatePendingSql})`,
         notExists(db.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.transactionId, t.id))),

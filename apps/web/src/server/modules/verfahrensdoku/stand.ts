@@ -64,7 +64,7 @@ export interface InstanzStand {
   ablage: { origin: string; since: Date } | null;
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
-  /** autoAllocationEnabled: eindeutige Zahlungseingänge bucht Haben an diesem Konto ohne Klick, außer es ist stillgelegt (closedOn) */
+  /** autoAllocationEnabled: Haben bucht an diesem Konto ohne Klick (Zahlungseingänge, bei PayPal die Gebühren), außer es ist stillgelegt (closedOn) */
   bankkonten: { name: string; purpose: string; autoAllocationEnabled: boolean; closedOn: string | null }[];
   /** Kassenbuch (#3363), null ohne Zeilen; uebernommen: mit Zeilen aus einem Umzug, deren Erfassung der Tag der Übernahme ist */
   kasse: { uebernommen: boolean } | null;

@@ -22,6 +22,8 @@ const ZAHLUNG: Zeile = { id: "ZAHLUNG0000000001", code: "T0006", betrag: "100.00
 const ERSTATTUNG: Zeile = { id: "ERSTATTUNG0000001", code: "T1107", betrag: "-20.00", gebuehr: "0.60", referenz: ZAHLUNG.id };
 
 let rows: Zeile[] = [ZAHLUNG];
+/** Rechnungsnummer, die PayPal zu jeder Zahlung nennt */
+let zweck: string | undefined;
 
 const fetchAttrappe = (async (input: string | URL | Request) => {
   const url = new URL(String(input));
@@ -35,6 +37,7 @@ const fetchAttrappe = (async (input: string | URL | Request) => {
       transaction_amount: { currency_code: "EUR", value: r.betrag },
       ...(r.gebuehr ? { fee_amount: { currency_code: "EUR", value: r.gebuehr } } : {}),
       transaction_status: "S",
+      ...(zweck ? { invoice_id: zweck } : {}),
       ...(r.referenz ? { paypal_reference_id: r.referenz, paypal_reference_id_type: "TXN" } : {}),
     },
     payer_info: { payer_name: { full_name: "Erika Beispiel" } },
@@ -205,6 +208,19 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Gebühren automatisch buchen (Postgres
     expect(await zuordnungen()).toEqual([]);
   });
 
+  it("lässt eine Gebühr offen, zu der der Abruf später etwas anderes liefert, bis der Konflikt geklärt ist", async () => {
+    await firma();
+    const konto = await verbinden(false);
+    await abrufen();
+    // „Abruf ab“ neu speichern liest den Zeitraum noch einmal
+    await paypal.savePayPalConnection(actor, { clientId: "client-AB12", clientSecret: "geheim", fetchFrom: "2026-10-02" });
+    rows = [{ ...ZAHLUNG, gebuehr: "-3.50" }];
+    expect((await paypal.syncPayPal(actor, HEUTE)).error).toContain("Konflikt");
+    await bank.updateAccount(actor, { id: konto, name: "PayPal", autoAllocationEnabled: true });
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await zuordnungen()).toEqual([]);
+  });
+
   it("bucht bei gleichzeitigen Läufen einmal und meldet keinen Fehler", async () => {
     await firma();
     const konto = await verbinden(false);
@@ -214,6 +230,54 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Gebühren automatisch buchen (Postgres
     expect(laeufe.flatMap((l) => l.fehler)).toEqual([]);
     expect(laeufe.reduce((s, l) => s + l.gebucht, 0)).toBe(1);
     expect(await zuordnungen()).toHaveLength(1);
+  });
+
+  it("ordnet am PayPal-Konto keine Zahlungseingänge zu, auch wenn sie eindeutig wären", async () => {
+    await firma();
+    await leeren(sql)`truncate invoice_lines, invoices, invoice_number_counters, contact_versions, contacts cascade`;
+    const contacts = await import("../stammdaten/contacts.ts");
+    const invoices = await import("../rechnungen/index.ts");
+    const { kleinunternehmerStand } = await import("../auswertungen/test-umsatz-stand.ts");
+    const { id: contactId } = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Erika Beispiel",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "erika@example.com",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const defaults = await invoices.newDraftDefaults("2026-09-25");
+    const draft = await invoices.createDraft(actor, {
+      ...defaults,
+      contactId,
+      skonto: [],
+      lines: [{ description: "Abo", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+    });
+    const r = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await verbinden();
+    rows = [{ id: "ZAHLUNG0000000002", code: "T0006", betrag: "595.00", gebuehr: "-3.00" }];
+    zweck = `Rechnung ${r.number}`;
+    await abrufen(rows);
+    await auto.automatischZuordnen();
+    zweck = undefined;
+    expect(await zuordnungen()).toEqual([{ ref: "ZAHLUNG0000000002-gebuehr", kind: "gebuehren", amount: -300 }]);
+  });
+
+  it("übergeht eine als Dublette bestätigte Gebühr ohne Meldung", async () => {
+    await firma();
+    const konto = await verbinden(false);
+    await bank.importStatement(actor, { bytes: CSV, filename: "paypal.csv" }, konto);
+    await abrufen();
+    const [verdacht] = await sql`select r.id from bank_duplicate_reviews r join bank_transactions t on t.id = r.transaction_id
+      where t.bank_reference = ${`${ZAHLUNG.id}-gebuehr`}`;
+    await bank.decideDuplicate(actor, { id: verdacht!.id, decision: "duplicate", requestId: randomUUID() });
+    await bank.updateAccount(actor, { id: konto, name: "PayPal", autoAllocationEnabled: true });
+    expect(await auto.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
   });
 
   it("erlaubt die Einstellung bei Zahlungsdienstleistern nur an PayPal, auch in der Datenbank", async () => {
