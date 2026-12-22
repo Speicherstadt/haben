@@ -591,7 +591,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 - **Dateinamen:** `<Art>-<Nummer oder Zeitraum>[-<Zusatz>][-<Betrieb>].<Endung>`, deutsch oder in der Sprache des Belegs, Wörter mit `-` verbunden: `Rechnung-RE-2026-1-Muster-GmbH.pdf`, `BWA-2026-03-Muster-GmbH.pdf` (#2535).
     - Den Betrieb nennt, was das Haus verlässt: der Name aus den Firmendaten wie auf dem Beleg, mit Rechtsform und Umlauten, bei einem festgeschriebenen Beleg der dort gespeicherte; die Mahnung speichert ihn nicht und nimmt den heutigen. Verkaufsbelege benennt `companyFilename` (`packages/dokumente/src/dateiname.ts`); `fileSafe` ersetzt Leerraum und Zeichen, die in Dateinamen nicht gehen. `companyFilename` fasst dazu freistehende Trenner im Betrieb zusammen und kürzt ihn über 200 Byte.
     - Ohne Betrieb bleiben Lieferschein und Stundennachweis als Anhang einer Rechnung (ihr Name ist mit ihr versiegelt), Entwürfe sowie interne Dateien wie das Jahresarchiv.
-    - Lohnkonto, Entgeltabrechnung, EÜR und Steuerbescheinigung nennen ihn noch nicht (#2535).
+    - Noch nicht nennen ihn (#2535): Lohnkonto, Entgeltabrechnung, Lohnsteuerbescheinigung, Steuerbescheinigung, EÜR, Saldenliste und Kontenblatt, Feststellung und Gewerbesteuer der GbR, Jahresaufstellung zum Arbeitszimmer, Bilanz zur Hinterlegung und Gesellschafterbeschluss.
     - Gibt ein Format den Namen vor, gilt dieser: `EXTF_…` (DATEV), `UStVA_…` (Mein ELSTER).
 
 ### Oberfläche und Belegvorlagen
