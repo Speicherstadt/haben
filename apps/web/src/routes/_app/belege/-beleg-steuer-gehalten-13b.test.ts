@@ -105,6 +105,15 @@ describe("Festgehaltene Steuer bei § 13b: nur der Satz, dessen Beträge sich ä
     expect(f.summen()).toEqual([{ taxRate: 1900, net: 2_006, tax: 380, berechnet: 381 }]);
   });
 
+  it("auch eine Gutschrift zu 0 % gibt die festgehaltene Steuer frei", () => {
+    const f = maske([...zweiZuNeunzehn(), brutto("-10,00", 0)]);
+    f.umschalten("netto");
+    f.waehlen("eu");
+    f.waehlen(null);
+    // 20,06 € − 10,00 € = 10,06 € netto, zu 19 % 1,91 €
+    expect(f.summen()).toEqual([{ taxRate: 1900, net: 1_006, tax: 191, berechnet: 191 }]);
+  });
+
   it("von § 13b auf Erwerb gewechselt bleibt es bei der gerechneten Steuer", () => {
     const f = maske([...zweiZuNeunzehn(), brutto("100,00", 0)]);
     f.umschalten("netto");
