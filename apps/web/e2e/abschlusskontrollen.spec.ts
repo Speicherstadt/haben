@@ -14,7 +14,9 @@ const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
 const mm = String(monat).padStart(2, "0");
 const monatsname = `${MONTHS[monat - 1]} ${jahr}`;
 
-test("Der Abschluss bucht fehlende AfA mit; externe Lohnmonate und der Vermerk „kein Lohn in Haben“ erscheinen als Hinweis statt als Sperre", async ({ page }) => {
+test("Der Abschluss bucht fehlende AfA mit; externe Lohnmonate und der Vermerk „kein Lohn in Haben“ erscheinen als Hinweis statt als Sperre", async ({
+  page,
+}) => {
   await einrichten(page);
   const firma = page.getByRole("form", { name: "Firmendaten" });
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
