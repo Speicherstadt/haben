@@ -46,6 +46,8 @@ export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAc
   parentId?: number | null;
   /** Nur an einem Privatanteil (#2721): wie sein Betrag entstand, heute die Fläche */
   allocation?: DocumentSplit["allocation"];
+  /** Nur an einer Position „anlage“ (#1469): Nummer der Anlage des Belegs (ab 1); null = die erste */
+  assetNumber?: number | null;
 };
 
 type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId"> & Pick<Belegposition, "kost1Id" | "kost2Id">;
@@ -231,6 +233,8 @@ export async function schreibePositionen(tx: Tx, documentId: string, positionen:
       id: ids[i]!,
       documentId,
       position: i + 1,
+      // Mit einer anderen Kategorie gehört die Position zu keiner Anlage mehr
+      assetNumber: p.category === "anlage" ? (p.assetNumber ?? null) : null,
       parentId: parentId ? ids[parentId - 1]! : null,
     })),
   );

@@ -31,13 +31,14 @@ type KopfFeld =
   | "teilleistungen13b"
   | "reverseCharge"
   | "asset"
+  | "furtherAssets"
   | "statedGross";
 
 /** Änderung eines offenen Belegs; was fehlt, bleibt, wie es gespeichert ist */
 export interface BelegAenderung {
   felder: Partial<Pick<DocumentInput, KopfFeld>>;
   /** Ersetzt alle Positionen; Netto in Euro, die Steuer verteilt Haben */
-  positionen?: { category: ExpenseCategory | null; description: string; taxRate: number; net: Cents }[];
+  positionen?: { category: ExpenseCategory | null; description: string; taxRate: number; net: Cents; assetNumber?: number | null }[];
   /** Je Satz die Steuer laut Rechnung und der abziehbare Anteil; ohne Steuer rechnet Haben sie aus neuen Positionen, sonst bleibt die gespeicherte */
   saetze?: { taxRate: number; tax?: Cents; vorsteuerAnteil?: number | null }[];
   /** Gelesene Sätze laut Beleg ohne Position, die nicht gelten (#1975) */

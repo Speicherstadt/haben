@@ -13,7 +13,7 @@ import { TaxRateField } from "../../../components/TaxRateField.tsx";
 import { taxRateDate } from "../../../lib/tax-rate-field.ts";
 import { SortableBlock, SortableList, useSortableList } from "../../../lib/use-sortable-list.tsx";
 import { useWidthStep } from "../../../lib/use-width-step.ts";
-import { AnlageFelder } from "./-beleg-anlage.tsx";
+import { AnlageFelder, AnlagegutWahl } from "./-beleg-anlage.tsx";
 import { BelegSummen } from "./-beleg-summen.tsx";
 import { type Basis, istAnteil, type PositionState } from "./-beleg-positionen.ts";
 import { entfernenUndFokus, PositionAktionen, positionHinzufuegen } from "./-beleg-positionen-aktionen.tsx";
@@ -31,7 +31,15 @@ import {
   useHandy,
   usePositionBlatt,
 } from "./-beleg-positionen-handy.tsx";
-import { betragKopf, betragName, KostenstelleZelle, ohneKostenstelle, positionsNummern, verschobenAnsage } from "./-beleg-positionen-zellen.tsx";
+import {
+  betragKopf,
+  betragName,
+  KostenstelleZelle,
+  nurEineKategorie,
+  ohneKostenstelle,
+  positionsNummern,
+  verschobenAnsage,
+} from "./-beleg-positionen-zellen.tsx";
 
 /*
  * Karte „Positionen“ (#1975, #355): je Position eine Linie mit Griff, Nummer, ⋯ und Mülleimer, darunter Kategorie,
@@ -116,10 +124,6 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
     </fieldset>
   );
 }
-
-/** Innergemeinschaftlicher Erwerb und Fremdwährung buchen mit einer Kategorie (splitBookingIssues); null, wenn mehrere gehen */
-const nurEineKategorie = (f: DocumentFormState): string | null =>
-  f.reverseCharge === "ig_erwerb" ? "innergemeinschaftlichem Erwerb" : f.foreign ? "Fremdwährung" : null;
 
 /** Ein Privatanteil gehört zum Block der Position davor */
 const anteilFolgt = (list: PositionState[], i: number) => istAnteil(list[i]!);
@@ -373,6 +377,7 @@ function PositionsZeile({
           extra={eigeneSaetze}
         />
       </div>
+      <AnlagegutWahl f={f} p={p} nummer={nummer} />
       {p.category === PRIVATENTNAHME && (
         <p className="small muted position-hinweis">Privat: keine Betriebsausgabe, keine Vorsteuer. Gebucht wird brutto als Entnahme.</p>
       )}

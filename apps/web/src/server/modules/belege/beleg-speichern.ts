@@ -71,7 +71,16 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
     }
   }
   await schreibePositionen(tx, id, positionen);
-  const { amounts: _amounts, positions: _positions, asset, averageTaxRate, lautBelegVerworfen, abrechnung: _abrechnungEingabe, ...fields } = parsed;
+  const {
+    amounts: _amounts,
+    positions: _positions,
+    asset,
+    furtherAssets,
+    averageTaxRate,
+    lautBelegVerworfen,
+    abrechnung: _abrechnungEingabe,
+    ...fields
+  } = parsed;
   const nextState = { ...fields, applies: fields.averageTaxRateApplies, forRate: averageTaxRate, rates: amounts.map((a) => a.taxRate) };
   const averageTaxRateApplies = await confirmationOnSave(tx, previous, nextState);
   await tx
@@ -89,8 +98,9 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
       category: null,
       ownAccountId: null,
       privateShare: 0,
-      // Eine Anlage hat eine Kategorie: Mit Aufteilung gibt es keine (Anlagegüter lassen sich nicht aufteilen)
+      // Neben anderen Kategorien gibt es keine Anlage (splitIssues)
       asset: category === "anlage" ? (asset ?? null) : null,
+      furtherAssets: category === "anlage" && furtherAssets.length > 0 ? furtherAssets : null,
       supplierUstId: fields.supplierUstId.replace(/\s/g, "").toUpperCase(),
       ...totalsOf(amounts, fields.reverseCharge),
       averageTaxRateApplies,

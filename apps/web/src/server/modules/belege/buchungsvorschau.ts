@@ -63,6 +63,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
           amounts: _amounts,
           positions: _positions,
           asset,
+          furtherAssets,
           averageTaxRate: _satz,
           lautBelegVerworfen: _verworfen,
           statedGross: _gesamt,
@@ -92,6 +93,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
           ...rate,
           abrechnung,
           asset: belegKategorie(positionen) === "anlage" ? (asset ?? null) : null,
+          furtherAssets,
           ...totalsOf(amounts, fields.reverseCharge),
         };
         const firma = await openBooks(tx);

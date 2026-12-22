@@ -29,6 +29,10 @@ export const verschobenAnsage = (next: PositionState[], moved: PositionState) =>
 /** Betrag mit Währung, etwa der betriebliche Rest; im Betragsfeld steht er wie die Positionen ohne Zeichen */
 export const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
 
+/** Innergemeinschaftlicher Erwerb und Fremdwährung buchen mit einer Kategorie (splitBookingIssues); null, wenn mehrere gehen */
+export const nurEineKategorie = (f: DocumentFormState): string | null =>
+  f.reverseCharge === "ig_erwerb" ? "innergemeinschaftlichem Erwerb" : f.foreign ? "Fremdwährung" : null;
+
 /** Name über dem Betrag einer Position: brutto oder netto; die Währung steht im Feld */
 export const betragName = (f: DocumentFormState) => (f.reverseCharge || f.basis === "netto" ? "Netto" : "Brutto");
 

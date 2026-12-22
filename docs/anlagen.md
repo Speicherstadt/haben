@@ -11,7 +11,7 @@ Wirtschaftsgüter, die länger als ein Jahr im Betrieb bleiben und mehr als 800 
 
 ## So gehst du vor
 
-1. **Neue Anschaffung:** Lade die Rechnung als [Beleg](belege.md) hoch und wähle die Kategorie **Anlagegut (wird abgeschrieben)**. Gib Bezeichnung, Art, Abschreibung und gegebenenfalls die Nutzungsdauer an und buche den Beleg. Dabei entsteht die Anlage im Verzeichnis.
+1. **Neue Anschaffung:** Lade die Rechnung als [Beleg](belege.md) hoch und wähle die Kategorie **Anlagegut (wird abgeschrieben)**. Gib Bezeichnung, Art, Abschreibung und gegebenenfalls die Nutzungsdauer an und buche den Beleg. Dabei entsteht die Anlage im Verzeichnis, auf Wunsch [je Gerät eine](#mehrere-anlagegüter-auf-einer-rechnung).
 2. **Anlage aus Lexoffice oder einer anderen Buchhaltung:** Unter **Anlagen › Anlage übernehmen** trägst du sie mit dem Restbuchwert zum Vortag ein (siehe [Übernahme](#übernahme-aus-einer-anderen-buchhaltung)). Viele auf einmal übernimmst du unter **Einstellungen › Import** (**Was importieren?** „Anlagen“) aus einer Liste ([CSV-Import](csv-import.md#anlagen)). Aus sevDesk holt Haben das Anlagenverzeichnis selbst ([Umzug aus sevDesk](sevdesk.md#schritt-4-anlagen-übernehmen)).
 3. **Zum Jahresende:** Ab dem 1. Dezember buchst du unter **Anlagen** mit **AfA … buchen** die Abschreibungen des Jahres. Die Übersicht erinnert daran („Abschreibung (AfA) … buchen“).
 
@@ -157,6 +157,19 @@ Die Anlage übernimmt Datum und Betrag vom Beleg. Art und Anlagekonto stehen dam
 - **Verknüpft:** Von der Anlage führt ein Link zum Beleg und umgekehrt.
 
 Gutschriften zu Anlagen, etwa ein nachträglicher Rabatt, werden nicht unterstützt.
+
+### Mehrere Anlagegüter auf einer Rechnung
+
+Jedes selbständig nutzbare Gerät ist ein eigenes Wirtschaftsgut mit eigener AfA und eigenem Abgang. Stehen zwei Notebooks auf einer Rechnung, erfasst du je Gerät eine Position und wählst im Abschnitt **Anlage** **Auf mehrere Anlagegüter aufteilen**. Jede Position wird damit ein Anlagegut mit eigenen Angaben.
+
+- **Zubehör zuordnen:** Unter der Position legst du bei **Gehört zu** fest, zu welchem Anlagegut sie zählt, etwa der Arbeitsspeicher zum ersten Notebook. **Weiteres Anlagegut** legt eines für diese Position an.
+- **Bezeichnung:** Lässt du sie leer, nimmt Haben den Text der ersten Position. Eine Seriennummer schreibst du dazu, etwa „Notebook 14 Zoll, SN 4711“.
+- **Anschaffungskosten:** Die Summe der zugeordneten Positionen, dazu ihr Teil der nicht abziehbaren Vorsteuer. Ob ein Gerät ein GWG ist, entscheidet sich je Anlagegut.
+- **Entfernen:** Die Positionen eines entfernten Anlageguts gehören danach zum ersten.
+
+Beispiel: Notebook A für 1.200,00 € mit Arbeitsspeicher für 100,00 € und Notebook B für 1.200,00 € ergeben zwei Anlagen über 1.300,00 € und 1.200,00 €, zusammen 2.500,00 € netto und 475,00 € Vorsteuer. Der Beleg bleibt einer, mit einem offenen Posten und einer Zahlung.
+
+Nicht möglich sind mehrere Anlagegüter bei innergemeinschaftlichem Erwerb und in Fremdwährung, und die Positionen eines Anlageguts brauchen dieselbe Kostenstelle. Andere Kategorien auf derselben Rechnung, etwa Verbrauchsmaterial, erfasst du als eigenen Beleg.
 
 <a id="übernahme-aus-lexoffice"></a>
 ## Übernahme aus einer anderen Buchhaltung

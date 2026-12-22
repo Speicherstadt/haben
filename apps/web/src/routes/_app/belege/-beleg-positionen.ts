@@ -34,6 +34,8 @@ export interface PositionState {
   kost1Id: string;
   kost2Id: string;
   description: string;
+  /** Nur bei der Kategorie „anlage“ (#1469): Schlüssel ihrer Anlage (-beleg-anlagen.ts); ohne gehört sie zur ersten */
+  anlage?: number | undefined;
   taxRate: BasisPoints;
   /** Text im Betragsfeld, brutto oder netto nach der Basis */
   betrag: string;
@@ -217,7 +219,7 @@ export const ohneNullProzent = (positionen: readonly PositionState[]) =>
 /** § 13b oder Erwerb abgewählt: Was ohneNullProzent auf 19 % gestellt hat, bekommt wieder 0 %, wie der Beleg es ausweist */
 export const wiederNullProzent = (positionen: readonly PositionState[]) => satzStellen(positionen, (p) => p.vorherNullProzent === true, { taxRate: 0 });
 
-/** Leere Position; Kategorie, Konto, Kostenstellen und Satz der letzten Position, die kein Privatanteil ist (ohne deren Privatanteil) */
+/** Leere Position; Kategorie, Konto, Kostenstellen, Anlage und Satz der letzten Position, die kein Privatanteil ist (ohne deren Privatanteil) */
 export function neuePosition(positionen: readonly PositionState[], satz: BasisPoints, betrag = ""): PositionState {
   const vorige = positionen.findLast((p) => !istAnteil(p));
   return {
@@ -227,6 +229,7 @@ export function neuePosition(positionen: readonly PositionState[], satz: BasisPo
     kost1Id: vorige?.kost1Id ?? "",
     kost2Id: vorige?.kost2Id ?? "",
     description: "",
+    anlage: vorige?.anlage,
     taxRate: vorige?.taxRate ?? satz,
     betrag,
     net: lies(betrag) ?? 0,
@@ -339,13 +342,17 @@ export function gesamtLautBeleg(text: string): Cents | null | undefined {
 /**
  * Was saveDocument als `positions` bekommt; `parentId` ist der Platz (ab 1) der Ausgangsposition in derselben Liste. Eine
  * Position mit Unterzeile „davon privat“ geht als betrieblicher Rest und dahinter die Entnahme mit ihrer Steuer (B2,
- * -beleg-privatanteil.ts); in Fremdwährung verteilt der Server die Steuer mit dem Kurs.
+ * -beleg-privatanteil.ts); in Fremdwährung verteilt der Server die Steuer mit dem Kurs. `anlagen` nennt je Schlüssel die
+ * Nummer der Anlage (anlagenFuerSpeichern).
  */
-export function positionenFuerSpeichern(positionen: readonly PositionState[], basis: Basis) {
+export function positionenFuerSpeichern(positionen: readonly PositionState[], basis: Basis, anlagen: ReadonlyMap<number, number> = new Map()) {
   // Die Entnahmen je Steuersatz als Gruppe (#3035), gefiltert auf die Positionen, die in den Beleg gehen
   const zaehlen = new Set(gefuellt(positionen).map((p) => p.key));
   const entnahmen = entnahmenVon(positionen, basis, (p) => zaehlen.has(p.key));
-  return speicherzeilen(positionen, basis, entnahmen).map(({ key: _key, ...zeile }) => zeile);
+  return speicherzeilen(positionen, basis, entnahmen).map(({ key, ...zeile }) => ({
+    ...zeile,
+    ...(anlagen.has(key) ? { assetNumber: anlagen.get(key)! } : {}),
+  }));
 }
 
 /** Mit Formularschlüsseln, damit die Vorsteuervorschau jede gespeicherte Entnahme ihrer Unterzeile zuordnen kann. */

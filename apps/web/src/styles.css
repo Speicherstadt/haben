@@ -2240,6 +2240,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-vorschlag-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .position-vorschlag-knoepfe > .btn { white-space: nowrap; }
 .position-meldungen, .position-hinweis { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+/* Mehrere Anlagegüter aus einem Beleg (#1469): je eines eine Linie, Kopf mit Positionen und Summe, darunter die Angaben */
+.anlage-gruppe { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-strong); }
+.anlage-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.anlage-kopf > .btn-icon { margin-left: auto; }
+.anlage-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
 /* Hinweis und Fehler unter „davon privat“ setzen dessen Linie ohne Lücke fort und stehen bündig mit dessen Text */
 .positionen .position-meldungen.anteil-meldungen { margin: -12px 0 0 8px; padding: 4px 0 0 calc(var(--anteil-einzug) - 8px); border-left: var(--anteil-linie) solid var(--line-strong); }
 /* Eine Linie über „Position hinzufügen“ schließt die letzte Position ab, wie in Rechnung und Angebot */

@@ -206,10 +206,10 @@ export async function getAsset(id: string) {
   };
 }
 
-/** Die Anlage, die beim Buchen aus dem Beleg entstanden ist (document_id ist eindeutig), sonst null */
-export async function assetIdOfDocument(documentId: string): Promise<string | null> {
-  const [row] = await db.select({ id: schema.assets.id }).from(schema.assets).where(eq(schema.assets.documentId, documentId));
-  return row?.id ?? null;
+/** Die Anlagen, die beim Buchen aus dem Beleg entstanden sind (#1469), nach Namen; leer ohne */
+export async function assetsOfDocument(documentId: string): Promise<{ id: string; name: string }[]> {
+  const a = schema.assets;
+  return db.select({ id: a.id, name: a.name }).from(a).where(eq(a.documentId, documentId)).orderBy(asc(a.name), asc(a.id));
 }
 
 /** Übernimmt eine Anlage mit Restbuchwert zum Vortag des ersten Tages in Haben. */
