@@ -133,7 +133,9 @@ describe.skipIf(!testDatabaseUrl)("Korrekturkette und Anzahlung zu 0 % (Postgres
         taxRate: l.taxRate,
       })),
     } as never);
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
+    // Die Korrektur einer übernommenen Rechnung fragt nicht (#3550): Ihr Anteil zu 0 % geht nicht in Kz 87
+    const [original] = await sql`select lexoffice_voucher_id from invoices where id = ${invoiceId}`;
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: original!.lexoffice_voucher_id === null });
   }
 
   /** Quellen, die die Seite unter Kz 87 zeigt (wie -zeitraum-zeilen.ts): regulär 0 % ohne die Markierung ohneKennzahl */

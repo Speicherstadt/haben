@@ -13,8 +13,8 @@ export function NullsatzDialog({ netto, onClose, onConfirm }: { netto: Cents; on
       onConfirm={onConfirm}
     >
       <p>
-        0 % gilt nur für Photovoltaik nach § 12 Abs. 3 UStG. Haben meldet die Positionen in Kz 87 und schreibt in die E-Rechnung „Nullsatz“. Durchlaufende
-        Posten und steuerfreie Umsätze gehören nicht hierher.
+        0 % gilt nur für Photovoltaik nach § 12 Abs. 3 UStG. Haben meldet die Positionen in Kz 87 und führt sie in der E-Rechnung mit der Steuerkategorie Z
+        (Nullsatz). Durchlaufende Posten und steuerfreie Umsätze gehören nicht hierher.
       </p>
       <p>Bei Abbruch bleibt die Rechnung als Entwurf gespeichert.</p>
     </ConfirmDialog>
