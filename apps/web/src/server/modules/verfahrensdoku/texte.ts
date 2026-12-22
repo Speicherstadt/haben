@@ -188,7 +188,7 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
         : []),
       ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:mahnen"))
         ? [
-            "Mahnen über die API: Ein Token mit rechnungen:mahnen mahnt überfällige Rechnungen seiner einen Quelle wie unter Mahnwesen (Stufe, Frist, Gebühr und Texte aus den Einstellungen, PDF, auf Wunsch per E-Mail) und bucht nichts. Liegt im Bankabgleich seit dem Rechnungsdatum ein noch nicht zugeordneter Eingang mit der Rechnungsnummer im Verwendungszweck oder genau dem offenen Betrag, mahnt es nicht.",
+            "Mahnen über die API: Ein Token mit rechnungen:mahnen mahnt überfällige Rechnungen seiner einen Quelle wie unter Mahnwesen (Stufe, Frist, Gebühr und Texte aus den Einstellungen, PDF, auf Wunsch per E-Mail) und bucht nichts. Liegt im Bankabgleich ein noch nicht zugeordneter Eingang mit der Rechnungsnummer im Verwendungszweck oder genau dem offenen Betrag, mahnt es nicht.",
           ]
         : []),
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",

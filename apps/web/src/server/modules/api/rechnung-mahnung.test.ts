@@ -381,13 +381,12 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     expect(await sql`select id from dunnings`).toHaveLength(0);
   }, 60_000);
 
-  it("kein passender Eingang: anderer Betrag ohne Nummer, Abgang, vor dem Rechnungsdatum, privat oder auf einem ausgeschlossenen Konto", async () => {
+  it("kein passender Eingang: anderer Betrag ohne Nummer, Abgang, privat oder auf einem ausgeschlossenen Konto", async () => {
     const invoice = await rechnung({ externalSource: "abo", externalId: "8101" });
     const { token: bearer } = await token(["rechnungen:mahnen"]);
     await eingang("2026-10-12", 1_999, "Abo Oktober");
     // Eine Nummer, in der die Rechnungsnummer nur steckt, nennt sie nicht
     await eingang("2026-10-12", 1_000, `Zahlung ${invoice.number}9`);
-    await eingang("2026-08-20", 2_380, `Vorauszahlung ${invoice.number}`);
     // Abgänge zählen nicht
     await eingang("2026-10-12", -2_380, `Rückzahlung ${invoice.number}`);
     const privat = await eingang("2026-10-12", 2_380, `Rechnung ${invoice.number}`, "Privatkonto");
@@ -427,4 +426,60 @@ describe.skipIf(!testDatabaseUrl)("Mahnung über die API mit Recht je Quelle (#3
     expect((await request(bearer, `/rechnungen/${neu.id}/mahnungen`, {})).status).toBe(400);
     expect(await sql`select id from dunnings`).toHaveLength(0);
   });
+
+  it("passend ist auch ein Eingang vor dem Rechnungsdatum", async () => {
+    const invoice = await rechnung({ externalSource: "abo", externalId: "8301" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    // Ein Dienst, der im Voraus einzieht: die Zahlung kam, bevor die Rechnung entstand
+    await eingang("2026-08-28", 2_380, "Abo September");
+    expect((await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 })).status).toBe(422);
+    expect(await sql`select id from dunnings`).toHaveLength(0);
+  }, 60_000);
+
+  it("eine vorhandene Stufe geht nicht mehr per Mail hinaus, wenn es schon eine höhere gibt oder ihre Frist abgelaufen ist", async () => {
+    const hoeher = await rechnung({ externalSource: "abo", externalId: "9001" });
+    const abgelaufen = await rechnung({ externalSource: "abo", externalId: "9002" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    expect((await request(bearer, `/rechnungen/${hoeher.id}/mahnungen`, { level: 1 })).status).toBe(200);
+    expect((await request(bearer, `/rechnungen/${hoeher.id}/mahnungen`, { level: 2 })).status).toBe(200);
+    const erste = await (await request(bearer, `/rechnungen/${abgelaufen.id}/mahnungen`, { level: 1 })).json();
+    expect(erste.dueDate).toBe("2026-10-25");
+    await mailZugang();
+
+    const nachHoeherer = await request(bearer, `/rechnungen/${hoeher.id}/mahnungen`, { level: 1, senden: true });
+    expect(nachHoeherer.status).toBe(422);
+    expect(await nachHoeherer.json()).toMatchObject({ error: { message: expect.stringMatching(/1\. Mahnung/) } });
+    vi.setSystemTime(new Date("2026-11-05T10:00:00Z"));
+    const nachFrist = await request(bearer, `/rechnungen/${abgelaufen.id}/mahnungen`, { level: 1, senden: true });
+    expect(nachFrist.status).toBe(422);
+    expect(await nachFrist.json()).toMatchObject({ error: { message: expect.stringMatching(/Frist.*25\.10\.2026/) } });
+    expect(sent).toHaveLength(0);
+    // Ohne senden bleibt die Antwort die vorhandene Mahnung
+    expect(await (await request(bearer, `/rechnungen/${abgelaufen.id}/mahnungen`, { level: 1 })).json()).toMatchObject({ id: erste.id, gemahnt: false });
+  }, 60_000);
+
+  it("vorhandene Stufe senden ohne E-Mail-Zugang: 422 wie bei einer neuen", async () => {
+    const invoice = await rechnung({ externalSource: "abo", externalId: "9006" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    expect((await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1 })).status).toBe(200);
+    const antwort = await request(bearer, `/rechnungen/${invoice.id}/mahnungen`, { level: 1, senden: true });
+    expect(antwort.status).toBe(422);
+    expect(await antwort.json()).toMatchObject({ error: { message: expect.stringMatching(/E-Mail-Zugang.*Keine Mahnung gesendet/) } });
+  }, 60_000);
+
+  it("Mahnstand einer nicht überfälligen Rechnung, PDF nur über den Pfad seiner Rechnung", async () => {
+    const neu = await rechnung({ externalSource: "abo", externalId: "9003" }, "2026-10-10");
+    const a = await rechnung({ externalSource: "abo", externalId: "9004" });
+    const b = await rechnung({ externalSource: "abo", externalId: "9005" });
+    const { token: bearer } = await token(["rechnungen:mahnen"]);
+    expect(await (await request(bearer, `/rechnungen/${neu.id}/mahnungen`)).json()).toMatchObject({
+      overdue: false,
+      nextLevel: null,
+      waiting: false,
+      data: [],
+    });
+    const m = await (await request(bearer, `/rechnungen/${a.id}/mahnungen`, { level: 1 })).json();
+    expect((await request(bearer, `/rechnungen/${b.id}/mahnungen/${m.id}/pdf`)).status).toBe(404);
+    expect((await request(bearer, `/rechnungen/${a.id}/mahnungen/${m.id}/pdf`)).status).toBe(200);
+  }, 60_000);
 });

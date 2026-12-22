@@ -148,8 +148,8 @@ export const INVOICE_DUNNING_ROUTES: ApiRoute[] = [
       "Nur überfällige, festgeschriebene Rechnungen aus der Quelle, für die das Token in Haben freigegeben ist. Haben erstellt die Mahnung " +
       "der gewählten Stufe wie unter Mahnwesen: Frist heute plus die Frist aus den Einstellungen, Mahngebühr der Stufe, Einleitung und Schluss " +
       "aus der Vorlage der Stufe, PDF im Briefbogen; mit senden geht sie per E-Mail an den Kunden. Idempotent: Gibt es die Stufe schon, " +
-      "kommt diese Mahnung zurück, eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist und die Rechnung offen ist. " +
-      "Liegt im Bankabgleich seit dem Rechnungsdatum ein nicht zugeordneter Eingang, der zur Rechnung passt (Rechnungsnummer im " +
+      "kommt diese Mahnung zurück; eine Mail geht nur, solange zu ihr noch keine erfolgreich gegangen ist, die Rechnung offen ist, " +
+      "ihre Frist noch läuft und es keine höhere Stufe gibt. Liegt im Bankabgleich ein nicht zugeordneter Eingang, der zur Rechnung passt (Rechnungsnummer im " +
       "Verwendungszweck oder genau der offene Betrag), mahnt Haben nicht. Gebühren und Zinsen bucht Haben nicht.",
     requestBody: "DunningCreate",
     responses: {
@@ -157,7 +157,7 @@ export const INVOICE_DUNNING_ROUTES: ApiRoute[] = [
     },
     errors: {
       403: "Dem Token fehlt das Recht rechnungen:mahnen, oder die Rechnung kommt aus einer anderen Quelle",
-      422: "Rückfrage wie in Haben: eine in Haben angelegte Rechnung, nicht fällig, nichts offen, eine frühere Stufe als die nächste, Fremdwährung, Zinsen ohne Basiszinssatz, senden ohne E-Mail-Zugang oder Adresse, oder ein passender Eingang im Bankabgleich ist noch nicht zugeordnet; nichts wird erstellt oder gesendet",
+      422: "Rückfrage wie in Haben: eine in Haben angelegte Rechnung, nicht fällig, nichts offen, eine frühere Stufe als die nächste, Fremdwährung, Zinsen ohne Basiszinssatz, senden ohne E-Mail-Zugang oder Adresse, senden einer vorhandenen Stufe nach ihrer Frist oder neben einer höheren, oder ein passender Eingang im Bankabgleich ist noch nicht zugeordnet; nichts wird erstellt oder gesendet",
     },
     handler: createHandler,
   },

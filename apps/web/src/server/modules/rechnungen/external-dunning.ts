@@ -1,6 +1,7 @@
-import { addDays, type DunningLevel } from "@haben/core";
+import { addDays, DUNNING_LEVELS, type DunningLevel } from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
+import { formatDate } from "../../../lib/format.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { mitSperrPlatz } from "../../db/sperr-platz.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
@@ -31,7 +32,6 @@ const abgelehnt = (code: Ablehnung["code"], message: string): Ablehnung => ({ ok
 /** Was der Bankabgleich zur Rechnung wissen muss, um einen passenden Eingang zu finden */
 export interface ZuMahnendeRechnung {
   number: string;
-  issueDate: string;
   open: number;
 }
 
@@ -135,17 +135,33 @@ export async function dunExternalInvoice(
   const before = await dunningOfLevel(db, id, input.level);
   // Eine vorhandene Stufe ohne neue Mail ist nur eine Antwort; alles andere mahnt und fragt vorher Zahlung und Bankabgleich
   if (before && (!input.senden || (await schonGesendet(before.id)))) return { ok: true, dunning: before, created: false, versand: await versenden(before) };
-  const open = (await finalInvoice(id, input.today))?.open ?? 0;
-  if (before && open <= 0) return abgelehnt("unprocessable", "Für diese Rechnung ist nichts offen. Keine Mahnung gesendet.");
+  const keine = before ? "Keine Mahnung gesendet." : "Keine Mahnung erstellt.";
+  const veraltet = before ? await nichtMehrZuSenden(before, input.today) : null;
+  if (veraltet) return abgelehnt("unprocessable", `${veraltet} ${keine}`);
   const { invoice } = checked;
-  if (open > 0 && (await input.eingangOffen({ number: invoice.number ?? "", issueDate: invoice.issueDate, open }))) {
-    return abgelehnt("unprocessable", `${EINGANG_OFFEN} ${before ? "Keine Mahnung gesendet." : "Keine Mahnung erstellt."}`);
+  const problem = input.senden ? await mailProblem(invoice) : null;
+  if (problem) return abgelehnt("unprocessable", `${problem} ${keine}`);
+  const open = (await finalInvoice(id, input.today))?.open ?? 0;
+  if (before && open <= 0) return abgelehnt("unprocessable", `Für diese Rechnung ist nichts offen. ${keine}`);
+  if (open > 0 && (await input.eingangOffen({ number: invoice.number ?? "", open }))) {
+    return abgelehnt("unprocessable", `${EINGANG_OFFEN} ${keine}`);
   }
   if (before) return { ok: true, dunning: before, created: false, versand: await versenden(before) };
-  const problem = input.senden ? await mailProblem(invoice) : null;
-  if (problem) return abgelehnt("unprocessable", `${problem} Keine Mahnung erstellt.`);
   const { dunning, created } = await createOnce(actor, await vorgaben(id, input), input.today);
   return { ok: true, dunning, created, versand: await versenden(dunning) };
+}
+
+/**
+ * Warum eine vorhandene Mahnung nicht mehr per Mail hinausgeht, sonst null: Es gibt schon eine höhere Stufe (wie in Haben
+ * geht eine frühere nicht mehr), oder ihre Frist ist abgelaufen, dann ist die nächste Stufe dran.
+ */
+async function nichtMehrZuSenden(dunning: Dunning, today: string): Promise<string | null> {
+  const [neueste] = await dunningsFor([dunning.invoiceId]);
+  if (neueste && neueste.level > dunning.level) {
+    return `Zu dieser Rechnung gibt es schon die ${DUNNING_LEVELS[neueste.level as DunningLevel].label}; eine frühere Stufe geht nicht mehr hinaus.`;
+  }
+  if (dunning.dueDate < today) return `Die Frist dieser Mahnung ist am ${formatDate(dunning.dueDate)} abgelaufen; dran ist die nächste Stufe.`;
+  return null;
 }
 
 /** Mahnstand einer festgeschriebenen Rechnung wie unter Mahnwesen; null, wenn es keine gibt */
