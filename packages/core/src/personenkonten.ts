@@ -93,12 +93,15 @@ export function sammelkreditorBetroffen(
  * Nummer für einen Kontakt ohne Personenkonto: nach der höchsten je vergebenen Nummer der Rolle, am Ende des Bereichs
  * die erste nie vergebene; null = Bereich voll. `vergeben` enthält alle Nummern, die je an einem Kontakt standen, exportiert
  * wurden, für einen gelöschten Kontakt aus einem Umzug freigehalten sind oder im Journal stehen, damit keine wiederverwendet
- * wird.
+ * wird. `uebersprungen` sind freigehaltene Nummern, die nie an einem Kontakt standen, etwa der Sammelkreditor des
+ * DATEV-Exports (#1439): Sie bekommt kein Kontakt, die Folge der Kontakte zählt aber nicht nach ihnen weiter.
  */
-export function naechstesPersonenkonto(rolle: PersonenkontoRolle, vergeben: Iterable<number>): number | null {
+export function naechstesPersonenkonto(rolle: PersonenkontoRolle, vergeben: Iterable<number>, uebersprungen: Iterable<number> = []): number | null {
   const { von, bis } = PERSONENKONTO_BEREICH[rolle];
   const belegt = new Set([...vergeben].filter((nr) => nr >= von && nr <= bis));
+  const aus = new Set(uebersprungen);
   const hoechste = Math.max(von - 1, ...belegt);
-  if (hoechste < bis) return hoechste + 1;
-  return Array.from({ length: bis - von + 1 }, (_, i) => von + i).find((nr) => !belegt.has(nr)) ?? null;
+  const danach = Array.from({ length: bis - hoechste }, (_, i) => hoechste + 1 + i).find((nr) => !aus.has(nr));
+  if (danach !== undefined) return danach;
+  return Array.from({ length: bis - von + 1 }, (_, i) => von + i).find((nr) => !belegt.has(nr) && !aus.has(nr)) ?? null;
 }

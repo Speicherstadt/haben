@@ -1,5 +1,5 @@
 import { naechstesPersonenkonto, PERSONENKONTO_BEREICH, PERSONENKONTO_LABEL, personenkontoRolle, type PersonenkontoRolle } from "@haben/core";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { ContactError } from "./contacts.ts";
@@ -11,7 +11,8 @@ import { lockLedgerAccounts, reservedLedgerAccount, reservedOwner, reserveLedger
  * Kundennummern (customer-numbers.ts); wer danach kommt, sieht die Nummer schon am Kontakt. Wiederverwendet wird keine
  * Nummer, die je an einem Kontakt stand (contact_versions) oder exportiert wurde (datev_personenkonten), keine
  * freigehaltene eines gelöschten Kontakts aus einem Umzug (reserved_ledger_accounts) und keine, auf die Buchungen gehen
- * (journal_lines, etwa aus einem Belegimport, #2777): Unter ihr führt die Kanzlei schon einen Partner.
+ * (journal_lines, etwa aus einem Belegimport, #2777): Unter ihr führt die Kanzlei schon einen Partner. Den Sammelkreditor
+ * des DATEV-Exports (#1439) überspringt die Vergabe nur; nach ihm zählt sie nicht weiter, er stand an keinem Kontakt.
  */
 
 export const personenkontoKey = (contactId: string, rolle: PersonenkontoRolle) => `${contactId}:${rolle}`;
@@ -24,8 +25,18 @@ async function vergebeneNummern(tx: Tx, rolle: PersonenkontoRolle): Promise<Set<
     select ${column} as nr from contacts where ${column} is not null
     union select (data->>${COLUMN[rolle]})::int from contact_versions where data->>${COLUMN[rolle]} is not null
     union select nummer from datev_personenkonten where rolle = ${rolle}
-    union select number from reserved_ledger_accounts where role = ${rolle}`);
+    union select number from reserved_ledger_accounts where role = ${rolle} and source <> ${SAMMELKREDITOR_SOURCE}`);
   return new Set([...rows.map((r) => Number(r.nr)), ...(await journalNummern(tx, rolle))]);
+}
+
+/** Jetziger und frühere Sammelkreditoren (#1439): freigehalten, die Vergabe überspringt sie */
+async function sammelkreditoren(tx: Tx, rolle: PersonenkontoRolle): Promise<number[]> {
+  if (rolle !== "kreditor") return [];
+  const rows = await tx
+    .select({ number: schema.reservedLedgerAccounts.number })
+    .from(schema.reservedLedgerAccounts)
+    .where(and(eq(schema.reservedLedgerAccounts.role, "kreditor"), eq(schema.reservedLedgerAccounts.source, SAMMELKREDITOR_SOURCE)));
+  return rows.map((r) => r.number);
 }
 
 /** Debitoren bzw. Kreditoren, auf die Buchungen gehen; Haben selbst bucht auf die Sammelkonten (personenkontoRolle) */
@@ -92,10 +103,11 @@ export async function vergibPersonenkonten(actor: string, wanted: readonly { con
         (await tx.select({ id: schema.contacts.id, nr: column }).from(schema.contacts).where(inArray(schema.contacts.id, ids))).map((c) => [c.id, c.nr]),
       );
       const vergeben = await vergebeneNummern(tx, rolle);
+      const uebersprungen = await sammelkreditoren(tx, rolle);
       for (const id of ids.filter((i) => current.has(i))) {
         let nr = current.get(id) ?? null;
         if (nr === null) {
-          nr = naechstesPersonenkonto(rolle, vergeben);
+          nr = naechstesPersonenkonto(rolle, vergeben, uebersprungen);
           if (nr === null) {
             const { von, bis } = PERSONENKONTO_BEREICH[rolle];
             throw new ContactError(`Keine freie ${PERSONENKONTO_LABEL[rolle]}nummer mehr (${von} bis ${bis}).`);
