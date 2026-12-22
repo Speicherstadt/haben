@@ -148,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
       taxTreatment: "regulaer",
       lines: positionen.map(([unitPrice, taxRate]) => ({ description: "Leistung", quantity: 1000, unit: "Psch." as const, unitPrice, taxRate })),
     });
-    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   it.each(VARIANTEN)("Beispiel aus dem Issue: speicherbar, keine Umsatzsteuer für das Vorjahr, das laufende Jahr bleibt (%s, %s)", async (kr, versteuerung) => {
