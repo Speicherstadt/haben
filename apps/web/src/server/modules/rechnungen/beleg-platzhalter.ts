@@ -107,20 +107,6 @@ function eigenerBelegtext(saetze: Saetze, slug: BelegtextSlug, sprache: Belegtex
   );
 }
 
-/**
- * Eigener Satz mit eingesetzten Platzhaltern; nur auf Belegen in Deutsch, englische behalten den Satz aus i18n.ts. Leere
- * Werte hinterlassen keine doppelten Leerzeichen; bleibt nichts übrig, gilt die Vorgabe
- */
-function satzUnterSumme(vorlage: string, doc: InvoiceDocument | QuoteDocument, werte: Werte): string | undefined {
-  if (!vorlage || (doc.language ?? "de") !== "de") return undefined;
-  // Das geschützte Leerzeichen vor „€“ (t.money) bleibt
-  return (
-    fillTemplate(vorlage, werte)
-      .replace(/[^\S\u00a0]+/g, " ")
-      .trim() || undefined
-  );
-}
-
 /** Rechnung mit aufgelösten Platzhaltern in Einleitung, Hinweis und dem eigenen Zahlungssatz */
 export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): InvoiceDocument {
   const werte = rechnungsWerte(doc);
@@ -156,7 +142,7 @@ export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): I
   const { paymentText, statusPaymentText, skontoTexts } = (() => {
     if (slug) return { statusPaymentText: eigenerBelegtext(saetze, slug, sprache, { ...werte, ...zusaetzlich }) };
     if (doc.factoring) return {};
-    const paymentText = eigenerBelegtext(saetze, "rechnung.zahlung.ueberweisung", sprache, werte) ?? satzUnterSumme(saetze.zahlungssatz, doc, werte);
+    const paymentText = eigenerBelegtext(saetze, "rechnung.zahlung.ueberweisung", sprache, werte);
     const skonto = invoiceSkonto(doc);
     const eigeneSkontoSaetze = skonto.map((stufe) =>
       eigenerBelegtext(saetze, "rechnung.zahlung.skonto", sprache, {
@@ -186,7 +172,7 @@ export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): I
 /** Angebot mit aufgelösten Platzhaltern in Einleitung, Hinweis und dem eigenen Schlusssatz */
 export function angebotMitPlatzhaltern(doc: QuoteDocument, saetze: Saetze): QuoteDocument {
   const werte = angebotsWerte(doc);
-  const closingText = eigenerBelegtext(saetze, "angebot.schlusssatz", doc.language ?? "de", werte) ?? satzUnterSumme(saetze.schlusssatzAngebot, doc, werte);
+  const closingText = eigenerBelegtext(saetze, "angebot.schlusssatz", doc.language ?? "de", werte);
   return { ...mitPlatzhaltern(doc, werte), ...(closingText ? { closingText } : {}) };
 }
 

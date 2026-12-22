@@ -84,7 +84,13 @@ describe("Platzhalter in Einleitung und Hinweis (#1334)", () => {
 
     it("gilt im Angebot und im eigenen Satz unter der Summe", () => {
       const doc = { ...rechnung(mit({ name: "Mara Muster", anrede: "Sehr geehrte Frau Muster" })), validUntil: "2026-11-30" } as unknown as QuoteDocument;
-      const saetze = { zahlungssatz: "{anrede}, bitte zahlen.", schlusssatzAngebot: "{anrede}, wir freuen uns auf Ihren Auftrag." };
+      const saetze = {
+        ...vorgabe,
+        belegtexte: {
+          "rechnung.zahlung.ueberweisung": { de: "{anrede}, bitte zahlen." },
+          "angebot.schlusssatz": { de: "{anrede}, wir freuen uns auf Ihren Auftrag." },
+        },
+      };
       expect(angebotsWerte(doc).anrede).toBe("Sehr geehrte Frau Muster");
       expect(angebotMitPlatzhaltern(doc, saetze).closingText).toBe("Sehr geehrte Frau Muster, wir freuen uns auf Ihren Auftrag.");
       expect(rechnungMitPlatzhaltern(doc as unknown as InvoiceDocument, saetze).paymentText).toBe("Sehr geehrte Frau Muster, bitte zahlen.");
@@ -109,7 +115,13 @@ describe("Platzhalter in Einleitung und Hinweis (#1334)", () => {
 
 // Eigener Satz unter der Summe aus den Firmendaten (#1211): dieselben Platzhalter, nur auf Belegen in Deutsch
 describe("Eigener Satz unter der Summe (#1211)", () => {
-  const saetze = { zahlungssatz: "Bitte {betrag} bis {faellig} an {iban}, {gibtsnicht}.", schlusssatzAngebot: "Gilt bis {gueltig}{faellig}." };
+  const saetze = {
+    ...vorgabe,
+    belegtexte: {
+      "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} bis {faellig} an {iban}, {gibtsnicht}." },
+      "angebot.schlusssatz": { de: "Gilt bis {gueltig}{faellig}." },
+    },
+  };
   const angebot = (extra: Partial<InvoiceDocument> = {}) => ({ ...rechnung(extra), validUntil: "2026-11-30" }) as unknown as QuoteDocument;
 
   it("setzt die Werte in den Zahlungssatz und den Schlusssatz ein", () => {
@@ -124,17 +136,31 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
     expect(angebotMitPlatzhaltern(angebot({ language: "en" }), saetze)).not.toHaveProperty("closingText");
   });
 
+  it("ignoriert migrierte Legacy-Texte nach dem Zurücksetzen", () => {
+    expect(rechnungMitPlatzhaltern(rechnung(), { zahlungssatz: "Bitte bis {faellig} zahlen.", schlusssatzAngebot: "Gilt bis {gueltig}." })).not.toHaveProperty(
+      "paymentText",
+    );
+    expect(angebotMitPlatzhaltern(angebot(), { zahlungssatz: "", schlusssatzAngebot: "Gilt bis {gueltig}." })).not.toHaveProperty("closingText");
+  });
+
   it("nimmt die Vorgabe, wenn vom Satz nach dem Einsetzen nichts bleibt, etwa {gueltig} auf einer Rechnung", () => {
-    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungssatz: "{gueltig}" })).not.toHaveProperty("paymentText");
-    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungssatz: "{gueltig} {gueltig}" })).not.toHaveProperty("paymentText");
-    expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, schlusssatzAngebot: "{faellig}" })).not.toHaveProperty("closingText");
+    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, belegtexte: { "rechnung.zahlung.ueberweisung": { de: "{gueltig}" } } })).not.toHaveProperty(
+      "paymentText",
+    );
+    expect(
+      rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, belegtexte: { "rechnung.zahlung.ueberweisung": { de: "{gueltig} {gueltig}" } } }),
+    ).not.toHaveProperty("paymentText");
+    expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, belegtexte: { "angebot.schlusssatz": { de: "{faellig}" } } })).not.toHaveProperty("closingText");
   });
 
   it("hinterlässt bei leeren Werten keine doppelten Leerzeichen", () => {
     const ohneZeitraum = rechnung({ serviceFrom: undefined, serviceTo: undefined });
-    expect(rechnungMitPlatzhaltern(ohneZeitraum, { ...vorgabe, zahlungssatz: "Leistung {leistungszeitraum} bis {faellig} zahlen." }).paymentText).toBe(
-      "Leistung bis 16.11.2026 zahlen.",
-    );
+    expect(
+      rechnungMitPlatzhaltern(ohneZeitraum, {
+        ...vorgabe,
+        belegtexte: { "rechnung.zahlung.ueberweisung": { de: "Leistung {leistungszeitraum} bis {faellig} zahlen." } },
+      }).paymentText,
+    ).toBe("Leistung bis 16.11.2026 zahlen.");
   });
 
   it("löst eigene Zahlungstexte passend zu Status, Zahlungsart und Sprache auf", () => {
