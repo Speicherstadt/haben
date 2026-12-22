@@ -326,7 +326,7 @@ Die Antwort `200` ist die Rechnung wie bei `GET /rechnungen/{id}`, dazu `festges
 | `schon_gesendet` | ist schon erfolgreich gegangen, keine zweite Mail |
 | `fehlgeschlagen` | festgeschrieben, die Mail nicht; `versand.fehler` nennt den Grund |
 
-Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bekommt keine zweite Nummer, und eine Mail geht nur, solange noch keine erfolgreich gegangen ist. Das gilt auch für gleichzeitige Aufrufe: Der zweite wartet, bis der Versand des ersten fertig ist. Nach `fehlgeschlagen` holt derselbe Aufruf den Versand nach.
+Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bekommt keine zweite Nummer, und eine Mail geht nur, solange noch keine erfolgreich gegangen ist. Das gilt auch für gleichzeitige Aufrufe: Der zweite wartet, bis der Versand des ersten fertig ist. Wartende Aufrufe laufen zu Ende, auch wenn du das Token inzwischen widerrufst. Nach `fehlgeschlagen` holt derselbe Aufruf den Versand nach.
 
 ### Unbezahlte Entwürfe
 
