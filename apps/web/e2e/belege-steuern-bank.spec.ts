@@ -527,7 +527,7 @@ test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buc
   await expect(vollzahlung).toBeFocused();
   await betrag.fill("150,00");
   await vollzahlung.check();
-  await buchen.click();
+  await mitServerAufrufen(page, () => buchen.click());
   await gehe(page, "/bank?filter=alle");
   await umsatz.click();
   await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
