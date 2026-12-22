@@ -14,7 +14,7 @@ Wie Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine und Mahnungen au
 Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angeboten unter eigener Domain, legst du unter **Einstellungen › Beleggestaltung › Markenprofile** je Marke ein Profil an. Ein Profil bündelt alles, was ein Beleg zeigt, ohne die Firma zu ändern:
 
 - Gestaltung: Logo, Akzentfarbe, Schrift, Briefpapier, Fußzeile und Layouts, also alle Karten dieser Seite.
-- Kontaktangaben: **Marke**, **E-Mail**, **Telefon** und **Website**. E-Mail und Telefon ersetzen die aus den [Firmendaten](einrichtung.md#firmendaten), auf dem Blatt und in der E-Rechnung (BT-34, BT-42, BT-43); leer bleiben die der Firma. Marke und Website stehen in den Platzhaltern `{marke}` und `{website}` der [Fußzeile](#fusszeile) und im [Feldvertrag](belegvorlagen.md#felder).
+- Kontaktangaben: **Marke**, **E-Mail**, **Telefon** und **Website**. E-Mail und Telefon ersetzen die aus den [Firmendaten](einrichtung.md#firmendaten), auf dem Blatt und in der E-Rechnung (BT-34, BT-42, BT-43); leer bleiben die der Firma. Marke und Website stehen in den Platzhaltern `{marke}` und `{website}` der [Fußzeile](#fußzeile) und im [Feldvertrag](belegvorlagen.md#felder).
 - **Zahlungskonto**: eines der [weiteren Zahlungskonten](rechnungen-zahlung.md#zahlungskonto); es gilt, wenn am Beleg keins gewählt ist.
 
 Name, Anschrift, Steuernummer, USt-IdNr., Registerangaben und Nummernkreise bleiben die der Firma, auf jedem Beleg.
