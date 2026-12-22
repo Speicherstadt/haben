@@ -135,6 +135,8 @@ export const DURCHLAEUFE = {
   "steuerbefreiung-auswahl": 96,
   // Abgang/Privatnutzung/Leasing/BWA aus belege-steuern-anlagen getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-anlagen-nutzung": 97,
+  // Hinweis auf eine abweichende IBAN aus der KI-Auslesung (#487): In belege-steuern-bank läge der Abschnitt über 240 s (e2e/dauern.ts)
+  "belege-steuern-ki-iban": 98,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -147,6 +149,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-belege": "belege-steuern",
   "belege-steuern-erklaerungen": "belege-steuern",
   "belege-steuern-bank": "belege-steuern",
+  "belege-steuern-ki-iban": "belege-steuern",
   "belege-steuern-einstellungen": "belege-steuern",
   "belege-steuern-steuersatz": "belege-steuern",
   "belege-steuern-handy": "belege-steuern",
