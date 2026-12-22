@@ -10,6 +10,7 @@ import {
   personenkontenIm,
   personenkontoProblem,
   personenkontoRolle,
+  sammelkreditorBetroffen,
 } from "./personenkonten.ts";
 import { ACCOUNTS } from "./posting.ts";
 
@@ -79,6 +80,23 @@ describe("Schalter „DATEV-Personenkonten“ ab einem Jahr", () => {
     expect(personenkontenBetroffen(null, 2023, [2025], 2026)).toEqual([2025]);
     // Buchungen im nächsten Jahr (vorab erfasst) zählen nicht als schon abgegeben
     expect(personenkontenBetroffen(null, 2027, [2027], 2026)).toEqual([]);
+  });
+});
+
+describe("Sammelkreditor für Belege ohne Lieferant (#1439)", () => {
+  const gebucht = [2024, 2025, 2026, 2026, 2027];
+
+  it("trifft beim ersten Eintragen kein Jahr: Ohne ihn lehnte der Export jeden Beleg ohne Lieferanten ab", () => {
+    expect(sammelkreditorBetroffen(null, 70000, 2025, gebucht, 2026)).toEqual([]);
+    expect(sammelkreditorBetroffen(70000, 70000, 2025, gebucht, 2026)).toEqual([]);
+  });
+
+  it("nennt beim Ändern und Leeren die gebuchten Jahre bis heute mit Personenkonten", () => {
+    expect(sammelkreditorBetroffen(70000, 70001, 2025, gebucht, 2026)).toEqual([2025, 2026]);
+    expect(sammelkreditorBetroffen(70000, null, 2026, gebucht, 2026)).toEqual([2026]);
+    // Ohne Personenkonten steht er in keinem Stapel
+    expect(sammelkreditorBetroffen(70000, 70001, null, gebucht, 2026)).toEqual([]);
+    expect(sammelkreditorBetroffen(70000, 70001, 2027, gebucht, 2026)).toEqual([]);
   });
 });
 
