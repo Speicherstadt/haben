@@ -97,6 +97,15 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge für Belege aus früheren Belegen
 
   const kiosk = { supplierName: "Kiosk am Markt", supplierUstId: "", supplierContactId: null };
 
+  it("erkennt den Lieferanten auch an einer USt-IdNr., die mit Leerzeichen gespeichert ist, etwa aus einer E-Rechnung (#1599)", async () => {
+    await sql`insert into documents (sha256, filename, mime_type, size, status, supplier_name, supplier_ust_id, category, payment, locked_at)
+      select 'ust-' || g, 'e-rechnung.xml', 'application/xml', 1000, 'gebucht', 'Netzwerk Hosting GmbH', 'de 987 654 328', 'internet', 'privat', now()
+        from generate_series(1, 2) g`;
+    const lieferant = { supplierName: "Netzwerk Hosting", supplierUstId: "DE987654328", supplierContactId: null };
+    expect(await vorschlaege.supplierCategory(lieferant)).toMatchObject({ category: "internet", count: 2 });
+    expect(await vorschlaege.supplierPayment(lieferant)).toMatchObject({ payment: "privat", count: 2 });
+  });
+
   it("Kategorie mit Anzahl und Zeitpunkt der letzten Buchung so", async () => {
     await gebucht({ category: "telefon" });
     const zuletzt = await gebucht({ category: "telefon" });

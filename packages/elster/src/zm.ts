@@ -1,6 +1,7 @@
 import { isQuarter, isValidGermanUstId, ustIdProblem, zmEuro, type VatPeriod, type ZmZeile } from "@haben/core";
 import { splitStrasse } from "./nachricht.ts";
 import { element, ElsterEingabeError, elsterXml, TESTMERKER } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /**
  * Zusammenfassende Meldung (§ 18a UStG) an das BZSt über ERiC: Verfahren ElsterExtern, Datenart ZMDO, Empfänger „BF“ mit
@@ -76,12 +77,12 @@ export function buildZmXml(input: ZmXmlInput): string {
           // Teilnehmernummer: bei Übermittlung mit ERiC Paginierbuchstabe N und die Zeichenfolge 1111111 (Schema, zulassNr)
           `<zulassNr>${element("zulnr1", "N")}${element("zulnr2", "1111111")}</zulassNr>`,
           `<anschrift>`,
-          element("name", a.name.trim().slice(0, 100)),
-          element("strasse", adresse.strasse.slice(0, 30)),
+          element("name", zeichenErsetzen(a.name.trim(), 100)),
+          element("strasse", zeichenErsetzen(adresse.strasse, 30)),
           ...(adresse.hausnummer ? [element("hausnr", adresse.hausnummer.slice(0, 10))] : []),
           ...(adresse.zusatz ? [element("hausnrzusatz", adresse.zusatz.slice(0, 10))] : []),
           element("plz", a.plz),
-          element("ort", a.ort.trim().slice(0, 30)),
+          element("ort", zeichenErsetzen(a.ort.trim(), 30)),
           element("staat", "DE"),
           `</anschrift>`,
           `<zm-zeilen meldeart="${input.berichtigt ? 11 : 10}" waehrung="1">`,

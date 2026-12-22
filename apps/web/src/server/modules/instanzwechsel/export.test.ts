@@ -76,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     await testinstanz();
     const export_ = await datei();
 
-    expect(export_).toMatchObject({ format: "haben-einstellungen", version: 33, exportedAt: "2026-12-20T10:00:00.000Z" });
+    expect(export_).toMatchObject({ format: "haben-einstellungen", version: 34, exportedAt: "2026-12-20T10:00:00.000Z" });
     expect(export_.company).toMatchObject({
       name: "Muster Design",
       steuernummer: "231/815/08150",
@@ -107,7 +107,8 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     });
 
     expect(export_.contacts).toHaveLength(1);
-    expect(export_.contacts[0]).toMatchObject({ id: KUNDE, kundennummer: "K-0041", name: "Nordwerk GmbH", debitorNr: 10041, lexofficeId: "lx-41" });
+    // Tags als Namen am Kontakt (#2377), ohne Tag hat er eine leere Liste
+    expect(export_.contacts[0]).toMatchObject({ id: KUNDE, kundennummer: "K-0041", name: "Nordwerk GmbH", debitorNr: 10041, lexofficeId: "lx-41", tags: [] });
     expect(export_.contacts[0]).not.toHaveProperty("version");
     expect(export_.contactPersons).toEqual([
       expect.objectContaining({ contactId: KUNDE, name: "Jana Peters", funktion: "Einkauf", anrede: "Sehr geehrte Frau Peters", deactivatedAt: null }),

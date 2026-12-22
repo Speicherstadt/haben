@@ -143,6 +143,9 @@ describe("E2E-Teile", () => {
     const voll = readFileSync(new URL("../../../../.github/workflows/ci-voll.yml", import.meta.url), "utf8");
     for (const teil of Object.keys(NACHTLAUF_TEILE)) expect(voll, teil).toContain(`E2E_TEIL: ${teil}`);
     expect(voll).toContain('E2E_VOLL: "1"');
+    // Der vorab übersetzte Server läuft durch dieselben Teile und die SSO-Specs, sonst fielen Projekte still heraus
+    expect(voll).toContain(`teil: [${matrixTeile().join(", ")}, sso]`);
+    expect(voll).toContain(`format('{0}/${anzahl}', matrix.teil)`);
 
     // Jedes E2E_TEIL mit Namen in ci.yml und ci-voll.yml muss in NACHTLAUF_TEILE stehen (inkl. e2e-webkit)
     for (const [datei, text] of [

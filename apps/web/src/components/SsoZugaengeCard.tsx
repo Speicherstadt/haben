@@ -1,7 +1,7 @@
 import { formatDateTime } from "../lib/format.ts";
 import { ROLLEN_LABEL, type Rolle } from "../lib/rollen.ts";
 import { STEUERBERATUNG_DOCS } from "./ZugaengeCard.tsx";
-import { Status, Tag } from "./Status.tsx";
+import { Status, Trait } from "./Status.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 
 interface SsoAccount {
@@ -33,7 +33,7 @@ export function SsoZugaengeCard({ accounts, providerName }: { accounts: SsoAccou
             <span style={{ fontWeight: 500, overflowWrap: "anywhere" }}>
               {account.name}{" "}
               {account.role ? (
-                <Tag>{ROLLEN_LABEL[account.role]}</Tag>
+                <Trait>{ROLLEN_LABEL[account.role]}</Trait>
               ) : (
                 <Status tone="warn" emphasis="notice" inline>
                   Kein Zugang

@@ -387,8 +387,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Gutschrift Frischwasser");
     expect(blatt).toContain("Gutschrift Abwasser");
-    // Das Belegverzeichnis führt weiter den Art-Text des Belegs, nicht die einzelne Positionsbeschreibung
-    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
+    // Belegverzeichnis nennt alle Gruppen des Belegs (#3745), nicht nur die erste
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser");
     expect(blatt).not.toContain("Wasserabrechnung");
     expect(blatt).not.toContain("Wasser Grundpreis");
   }, 30_000);
@@ -428,8 +428,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Gutschrift Frischwasser");
     expect(blatt).toContain("Gutschrift Abwasser");
-    // Belegverzeichnis: der Kurztext des Belegs bleibt der Art-Text, nicht eine einzelne Kostenart
-    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
+    // Belegverzeichnis: der Kurztext nennt beide Gutschrift-Gruppen des Belegs (#3745)
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser");
   }, 30_000);
 
   it("nennt die Nachzahlung einer Wasser-Abrechnung nach ihrer Kostenart: „Nachzahlung Frischwasser“/„Nachzahlung Abwasser“ (#3616)", async () => {

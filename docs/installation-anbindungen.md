@@ -226,7 +226,7 @@ Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitu
 Konten bei Vivid Business holt Haben über die [API von Vivid](https://api.prime.vivid.money/sme-integration/docs/). Ohne API-Schlüssel bindest du Vivid wie jede andere Bank über Enable Banking an.
 
 1. Lege in Vivid Business unter **API › Add API token** einen Schlüssel mit den Rechten `accounts:read` und `transactions:read` an.
-2. Öffne in Haben **Einstellungen › Bank › Banken › Vivid Business**. Füge den Schlüssel ein, wähle bei Bedarf **Umsätze abrufen ab** und klicke **Verbinden**.
+2. Öffne in Haben **Einstellungen › Bank › Konten hinzufügen › Bank hinzufügen**, wähle **Vivid Business** und klicke **Weiter**. Füge den Schlüssel ein, wähle bei Bedarf **Umsätze abrufen ab** und klicke **Verbinden**.
 
 Haben prüft den Schlüssel, speichert ihn verschlüsselt, ordnet die Konten in Euro über die IBAN zu und ruft danach einmal täglich ab. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder FinTS, holt es ab jetzt Vivid. Der Server braucht HTTPS-Zugriff auf `api.prime.vivid.money`.
 
@@ -274,11 +274,15 @@ Unter **Einstellungen › Bank** stehen an jedem Konto:
 - unter **⋯** **Zugang ändern**: neue PIN, andere Konten; ein abgewähltes behält seine Umsätze;
 - unter **⋯** **Trennen**: löscht PIN und Bankdaten, die Umsätze bleiben.
 
-Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Meldet die Bank ein Konto ohne Saldo und ohne Umsätze im Zeitraum, etwa ein Unterkonto mit 0 €, gilt das als Abruf ohne neue Umsätze.
+Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Manche Banken schicken CAMT immer oder bei einzelnen Abrufen ohne gebuchten Saldo, etwa Vivid Business. Die Umsätze übernimmt Haben trotzdem; einen Kontostand zeigt das Konto dann erst wieder, wenn die Bank einen nennt. Nennt sie nie einen, trag den [Anfangsbestand](bank-von-hand.md#anfangsbestand) ein.
 
 ??? info "Jahr bei MT940"
 
     MT940 nennt beim Buchungstag kein Jahr; Haben nimmt es aus Anfangs- und Endsaldo des Auszugs. Passt der Tag in kein oder in mehr als ein Jahr dazwischen, nimmt es das Jahr, in dem der Buchungstag der Wertstellung am nächsten liegt: Eine Erstattung, deren Wertstellung über ein halbes Jahr zurückliegt, landet dann im Vorjahr.
+
+??? info "Buchungstag bei CAMT"
+
+    Nennt die Bank zu einem Umsatz keinen Buchungstag, nimmt Haben die Wertstellung. Reicht sie später einen anderen Tag nach, kommt der Umsatz noch einmal: [als Dublette markieren](bank.md#dubletten). Fehlen beide Tage, überspringt Haben den Umsatz und vermerkt das im [Abrufprotokoll](bank.md#verbindungen).
 
 Was an die Bank geht: Produktnummer und Version von Haben, Anmeldename und PIN und danach Abrufe von Umsätzen der Konten, über TLS direkt zur Bank. Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, damit der tägliche Abruf ohne dich läuft; im Audit-Log steht sie nicht. Eine TAN speichert Haben nie. Zahlungen auslösen kann Haben über FinTS nicht.
 

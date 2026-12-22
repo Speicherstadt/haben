@@ -61,7 +61,7 @@ Den **Lieferanten** wählst du so:
 Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen Kontakt von Hand ausfüllen. Einen bestehenden Kontakt ändert der Beleg nie. Eine IBAN vom Beleg (aus der E-Rechnung oder der KI-Auslesung) steht nur als **Vorschlag** unter dem Feld IBAN, mit Herkunft und ob die Prüfziffer stimmt. Ins Feld kommt sie erst mit **IBAN übernehmen**.
 
 > [!WARNING]
-> Prüfe eine IBAN vom Beleg beim Lieferanten über einen bekannten Weg, bevor du sie übernimmst. Eine ausgetauschte IBAN in einer Rechnung ist ein bekanntes Muster für Betrug ([Abweichende IBAN](belege-bezahlen.md#abweichende-iban-in-der-e-rechnung)).
+> Prüfe eine IBAN vom Beleg beim Lieferanten über einen bekannten Weg, bevor du sie übernimmst. Eine ausgetauschte IBAN in einer Rechnung ist ein bekanntes Muster für Betrug (abweichende IBAN [in der E-Rechnung](belege-bezahlen.md#abweichende-iban-in-der-e-rechnung) und [auf PDF oder Foto](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto)).
 
 ## Hochladen
 
@@ -113,7 +113,7 @@ Sonst gilt alles wie oben. Stellst du den Versand später auf SMTP um, bricht de
 
 ## Belege aus der REST-API
 
-Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx), oder holt ein Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt) sie aus Kundenportalen, liefert es sie mit einem API-Token über die REST-API. Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts. Einrichtung und Beispiele stehen unter [REST-API › Belege](api.md#belege).
+Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx), oder holt ein Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt) sie aus Kundenportalen, liefert es sie mit einem API-Token über die REST-API. Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts. Einrichtung und Beispiele stehen unter [REST-API › Belege](api.md#belege). Ein Token mit eigenen Rechten kann ungebuchte Belege auch ändern und buchen, mit denselben Prüfungen wie hier ([Belege ändern und buchen](api-buchen.md)).
 
 ## Dauerbelege
 
@@ -223,7 +223,9 @@ Claude erhält das PDF als Datei. An einen OpenAI-kompatiblen Dienst sendet Habe
 
 Mit dem Beleg gehen eine feste Anweisung und die Liste der Ausgabenkategorien an den Dienst, sonst nichts aus deiner Buchhaltung. HEIC-Fotos und XML-Dateien gehen nicht an die KI.
 
-Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der Beleg sie nennt, Anschrift und E-Mail des Rechnungsstellers für den neuen Kontakt. Die IBAN steht nur als Vorschlag am Lieferanten (siehe [So gehst du vor](#so-gehst-du-vor)) und geht nie in eine Überweisung. Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
+Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der Beleg sie nennt, Anschrift und E-Mail des Rechnungsstellers für den neuen Kontakt. In den Kontakt kommt die IBAN nur als Vorschlag (siehe [So gehst du vor](#so-gehst-du-vor)), in eine Überweisung nie; weicht sie von der im Kontakt ab, [weist die Belegseite darauf hin](belege-bezahlen.md#abweichende-iban-auf-pdf-oder-foto).
+
+Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
 
 Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
@@ -365,7 +367,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 
 **Bezugsnebenkosten** sind Fracht und Versand, die du für den Einkauf von Ware zahlst, etwa die Lieferung eingekaufter Handelsware oder von Ersatzteilen zum Weiterverkauf. Fracht zu Hardware oder einem Anlagegut gehört zu dessen Anschaffungskosten. Bezugsnebenkosten zählen in der Anlage EÜR in derselben Zeile wie der **Wareneinkauf** (einschließlich der Nebenkosten), in der BWA beim Material- und Wareneinkauf. Anders als beim Wareneinkauf kann bei Fracht aus dem Ausland die Steuerschuldnerschaft nach [§ 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) gelten.
 
-**Zölle und Einfuhrabgaben** sind der Zoll aus dem Bescheid bei der Einfuhr aus einem Drittland. Er trägt keine Umsatzsteuer: Trage ihn als Betrag zu 0 % ein. Die Einfuhrumsatzsteuer desselben Bescheids buchst du getrennt mit der Kategorie [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer), denn nur sie ist Vorsteuer (Kz 62); beides in einem Beleg geht noch nicht.
+**Zölle und Einfuhrabgaben** sind der Zoll aus dem Bescheid bei der Einfuhr aus einem Drittland. Er trägt keine Umsatzsteuer: Trage ihn als Betrag zu 0 % ein. Die Einfuhrumsatzsteuer desselben Bescheids buchst du getrennt mit der Kategorie [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer), denn nur sie ist Vorsteuer (Kz 62). Rechnet ein Frachtführer beides mit seiner Gebühr auf einer Rechnung ab, legst du je Betrag eine Position an: Einfuhrumsatzsteuer und Zoll zu 0 %, die Gebühr mit ihrem Steuersatz. Haben meldet die Einfuhrumsatzsteuer in Kz 62 und die Umsatzsteuer der Gebühr getrennt in Kz 66 ([Sammelbeleg](belege-ausland.md#sammelbeleg-mit-zoll-und-gebühren)).
 
 Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum Weiterverkauf gehört er zu den Anschaffungskosten (§ 255 Abs. 1 HGB); lass dir von der Steuerberatung bestätigen, ob du ihn so buchst. Zoll auf Hardware oder ein Anlagegut gehört zu dessen Anschaffungskosten und hat hier keine Kategorie.
 
@@ -544,11 +546,12 @@ Gebucht wird die Differenz auf die Kontierung (Kategorie, eigenes Konto, Kostens
 
 Vor dem Buchen müssen Lieferant, Belegdatum und in jeder Position eine Kategorie gesetzt sein und mindestens ein Betrag eingetragen sein; steht ein Gesamt laut Beleg da, müssen die Positionen es ergeben, bei einer Abrechnung über einen Zeitraum prüft Haben stattdessen die Positionen gegen die Kosten des Zeitraums und den Betrag gegen den Saldo ([Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum)); bei einer Fremdwährung braucht es den Umrechnungskurs, außer er fehlt noch (ohne gestatteten Tageskurs): Dann wartet der Beleg auf den Kurs ([Fremdwährung](belege-ausland.md#fremdwährung)). Fehlt etwas, steht oberhalb der Knöpfe „Vor dem Buchen: …“.
 
-**Mögliche Dublette:** Gibt es schon einen nicht stornierten Beleg desselben Lieferanten mit derselben Rechnungsnummer (ohne Leerzeichen und Groß- und Kleinschreibung), steht ein Hinweis mit Link zu jedem solchen Beleg, auch im Dialog **Beleg buchen?**. Der Dialog nennt den Betrag, der gebucht wird; bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) ist das der Saldo, nicht die Kostensumme.
+**Mögliche Dublette:** Gibt es schon einen nicht stornierten Beleg desselben Lieferanten mit derselben Rechnungsnummer (ohne Leerzeichen und Groß- und Kleinschreibung), steht am Beleg ein Hinweis mit Links auf höchstens fünf solche Belege (ab fünf „mindestens 5 Belege“); auch der Dialog **Beleg buchen?** warnt. Der Dialog nennt den Betrag, der gebucht wird; bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) ist das der Saldo, nicht die Kostensumme.
 
+- Die [Liste](#liste-und-status) kennzeichnet jeden betroffenen Beleg.
 - Speichern und Buchen bleiben möglich: Eine Rechnungsnummer darf ein Lieferant nur einmal vergeben ([§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)), aber nicht jeder hält sich daran.
 - Ist es dieselbe Rechnung, buchst du sie nur einmal; sonst stünde die Ausgabe doppelt in den Büchern, mit Vorsteuerabzug auch die Vorsteuer.
-- Belege eines [Dauerbelegs](#dauerbelege) und Gutschriften zu einer Rechnung mit derselben Nummer gelten nicht als Dublette.
+- Belege desselben [Dauerbelegs](#dauerbelege) untereinander und Gutschriften zu einer Rechnung mit derselben Nummer gelten nicht als Dublette. Belege **In Vorlage übernommen** (Vertrag oder angekündigter Abschlag) und abgelegte Belege zählen mit, wenn sie dieselbe Nummer tragen.
 
 Beim Buchen legt Haben einen Buchungssatz mit dem Belegdatum an, schreibt ihn fest und sperrt den Beleg. Bei § 13b und innergemeinschaftlichem Erwerb bucht Haben im Monat, in dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer.md#innergemeinschaftlicher-erwerb)).
 
@@ -675,6 +678,8 @@ Die Liste zeigt je Beleg ein kleines Bild der ersten Seite, Datum, Lieferant mit
 Unter „Zu prüfen“ steht, wann der Beleg hochgeladen wurde. Ein aus einem [Dauerbeleg](#dauerbelege) angelegter Termin-Beleg nennt stattdessen „angelegt“ mit Tag.
 
 Ein Klick auf das Bild öffnet das Dokument mit seinen Angaben, der Rest der Zeile die Seite des Belegs. Ohne gewählte Spalte steht der zuletzt hochgeladene Beleg oben. Die Liste zeigt höchstens 500 Belege; Suche, Filter und Sortierung gelten trotzdem für alle.
+
+Hat derselbe Lieferant die Rechnungsnummer noch auf einem anderen, nicht stornierten Beleg, steht unter der Zeile **Mögliche Dublette**, bei mehreren Treffern mit deren Zahl, ab 100 „Über 99 mögliche Dubletten“. Der Link öffnet den anderen Beleg, bei mehreren den mit dem jüngsten Belegdatum, auch wenn der Filter ihn gerade ausblendet. Stornierte Belege tragen das Merkmal nicht. Was als Dublette gilt, steht unter [Buchen](#buchen).
 
 - **Filter:** **Alle**, **Zu prüfen** (ungebuchte ohne Vorlagegrundlagen und ohne die auf den Umrechnungskurs wartenden), **Kein Beleg** (laut KI keiner, weder abgelegt noch in einer Vorlage), **In Vorlage** (in einen Dauerbeleg übernommen), **Abgelegt** (kein Buchungsbeleg, als Gutschrift oder als Ausgangsrechnung übernommen) und **Gebucht** (gebuchte, dazu die auf den Umrechnungskurs wartenden). Ohne Wahl öffnet die Liste mit **Zu prüfen**, solange dort Belege warten, sonst mit **Alle**; kommst du mit einer Suche, zeigt sie **Alle**.
 - **Zeitraum wählen:** Jahr, Quartal, Monat oder **Von** und **Bis** nach Belegdatum; ohne Belegdatum zählt der Tag des Hochladens. Der Link **Zu den Belegen** aus der [BWA](bwa.md) wählt **Offen im Zeitraum**: alle ungebuchten Belege des Zeitraums, auch ohne Belegdatum.

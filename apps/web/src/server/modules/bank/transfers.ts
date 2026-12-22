@@ -263,6 +263,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         marketplace: schema.bankAccounts.marketplace,
         ledgerIndex: schema.bankAccounts.ledgerIndex,
         bankLedgerIndex: schema.bankAccounts.bankLedgerIndex,
+        cardClearingAccount: schema.bankAccounts.cardClearingAccount,
         purpose: schema.bankAccounts.purpose,
         excludedAt: schema.bankAccounts.excludedAt,
         open: openAmountSql.mapWith(Number),

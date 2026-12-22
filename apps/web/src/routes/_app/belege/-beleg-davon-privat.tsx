@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { Field } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
+import { useNachFokuswechsel } from "../../../lib/use-nach-fokuswechsel.ts";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
 import {
   anteilFehler,
@@ -153,8 +154,7 @@ export function AnteilZeile({ f, p: zeile, nummer, entfernen }: { f: DocumentFor
   const p = positionen.find((x) => x.key === zeile.key) ?? zeile;
   // Erst nach dem Verlassen meldet das Prozentfeld einen Fehler selbst, nicht schon beim ersten Tastendruck (#2623)
   const [verlassen, setVerlassen] = useState(false);
-  // Mit dem Fokus im Feld sagt der Screenreader beim Korrigieren nichts mitten ins Tippen, erst das nächste Verlassen
-  const [imFeld, setImFeld] = useState(false);
+  const { nachFokuswechsel, abbrechen } = useNachFokuswechsel();
   const basis = f.reverseCharge ? "netto" : f.basis;
   const position = positionVon(positionen, p);
   if (!position) return null;
@@ -207,15 +207,12 @@ export function AnteilZeile({ f, p: zeile, nummer, entfernen }: { f: DocumentFor
                 aria-invalid={prozentFehler ? true : undefined}
                 aria-describedby={prozentFehler ? `${id}-fehler` : [hinweisId, grenzeId].filter(Boolean).join(" ") || undefined}
                 onChange={(e) => {
+                  abbrechen();
                   // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
                   if (!prozentFehler) setVerlassen(false);
                   updatePosition(p.key, { prozent: e.target.value });
                 }}
-                onFocus={() => setImFeld(true)}
-                onBlur={() => {
-                  setImFeld(false);
-                  setVerlassen(true);
-                }}
+                onBlur={() => nachFokuswechsel(() => setVerlassen(true))}
               />
               <span aria-hidden="true">%</span>
             </span>
@@ -250,13 +247,7 @@ export function AnteilZeile({ f, p: zeile, nummer, entfernen }: { f: DocumentFor
       {(fehler || hinweis || feldHinweis) && (
         <div className="position-meldungen anteil-meldungen">
           {fehler ? (
-            // Die Meldung beim Verlassen sagt der Screenreader an: Der Schlüssel fügt sie beim Verlassen neu ein, im Feld bleibt sie still
-            <span
-              key={imFeld ? "im-feld" : "verlassen"}
-              id={`${id}-fehler`}
-              className="field-error"
-              role={fehler === fehlerBeimVerlassen && !imFeld ? "alert" : undefined}
-            >
+            <span id={`${id}-fehler`} className="field-error">
               {fehler}
             </span>
           ) : hinweis ? (

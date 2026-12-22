@@ -29,6 +29,7 @@ export {
   serviceEntrySchema,
   ServiceEntryError,
   serviceSummaryOfContact,
+  timeProblem,
   updateServiceEntry,
   upsertExternalServiceEntry,
   billedExternalIds,

@@ -1,3 +1,4 @@
+import { laufzeitVerhaeltnis } from "@haben/core/laufzeit-vergleich";
 import { describe, expect, it } from "vitest";
 import { DavXmlFehler, leseXml, multistatus } from "./dav-xml.ts";
 
@@ -7,6 +8,23 @@ describe("XML von WebDAV", () => {
       <A:propfind xmlns:A="DAV:" xmlns="urn:ietf:params:xml:ns:carddav"><!-- Kommentar --><A:prop><A:getetag/><address-data /></A:prop></A:propfind>`);
     expect(wurzel).toMatchObject({ ns: "DAV:", name: "propfind" });
     expect(wurzel?.children[0]?.children.map((e) => `${e.ns} ${e.name}`)).toEqual(["DAV: getetag", "urn:ietf:params:xml:ns:carddav address-data"]);
+  });
+
+  it.each([
+    ["einfachen Anführungszeichen", "<a xmlns='DAV:'/>"],
+    ["Leerraum und Zeilenumbrüchen", '<a\r\n\t b = "1"\n xmlns\t=\n"DAV:"\n/>'],
+    ["Attributen davor, die „>“ oder „xmlns=“ enthalten", `<a b="/>" c=' xmlns="x"' xmlns="DAV:"/>`],
+    ["Kommentar und CDATA davor, die wie ein Tag aussehen", '<!-- <a xmlns="x"> --><a xmlns="DAV:"><![CDATA[<a xmlns="x">]]></a>'],
+    ["Entität im Namensraum", '<a xmlns="D&#65;V&#58;"/>'],
+    ["Zeilenumbrüchen und Umlauten davor", '<?xml version="1.0"?>\r\n<!-- Ä😀 -->\r\n<a xmlns="DAV:"/>'],
+  ])("liest einen Namensraum mit %s", (_, body) => {
+    expect(leseXml(body)).toMatchObject({ ns: "DAV:", name: "a" });
+  });
+
+  it("nimmt für jedes Element den Namensraum, der ihm am nächsten steht", () => {
+    const wurzel = leseXml('<p:a xmlns:p="1" xmlns="2"><p:b xmlns:p="3"><p:c/><d/></p:b><p:e/><f xmlns=""/></p:a>');
+    const namen = (e: NonNullable<typeof wurzel>): string[] => [`${e.name}=${e.ns}`, ...e.children.flatMap(namen)];
+    expect(namen(wurzel!)).toEqual(["a=1", "b=3", "c=3", "d=2", "e=1", "f="]);
   });
 
   it("löst Entitäten und CDATA im Text auf", () => {
@@ -60,6 +78,28 @@ describe("XML von WebDAV", () => {
     const start = performance.now();
     expect(leseXml(`<a ${wurzelNs}>${kinder}</a>`)?.children).toHaveLength(5_000);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  const zaehlt = (anzahl: number, attribut: (i: number) => string) => Array.from({ length: anzahl }, (_, i) => ` ${attribut(i)}`).join("");
+
+  it.each([
+    ["langen Elementnamen", "x".repeat(500_000), "<c/>".repeat(20_000), "x"],
+    ["vielen Attributen", `x${zaehlt(5000, (i) => `a${i}="1"`)}`, "b<c/>".repeat(10_000), "x"],
+    ["vielen Namensräumen", `x${zaehlt(5000, (i) => `xmlns:a${i}="n"`)}`, "b<c/>".repeat(10_000), "x"],
+  ])("liest eine Anfrage mit %s nicht viel langsamer und mit demselben Inhalt", (_, start, inhalt, gewoehnlich) => {
+    const anfrage = (tag: string) => `<D:a xmlns:D="DAV:"><${tag}>${inhalt}</${tag.split(" ")[0]}><D:href>/b</D:href></D:a>`;
+    const [erstes, href] = leseXml(anfrage(start))!.children;
+    expect(erstes!.children).toEqual(leseXml(anfrage(gewoehnlich))!.children[0]!.children);
+    expect(href).toEqual({ ns: "DAV:", name: "href", children: [], text: "/b" });
+    expect(laufzeitVerhaeltnis(leseXml, anfrage(start), anfrage(gewoehnlich))).toBeLessThan(10);
+  });
+
+  it.each([
+    ["mit einem Namen, den der Parser umbenennt", '<toString xmlns="urn:b"/>', "urn:b"],
+    ["hinter einem einzelnen Gleichheitszeichen", '<b = xmlns="urn:b"/>', "urn:b"],
+    ["mit Zeilenumbruch im Wert", '<b xmlns="urn:\r\nb"/>', "urn:\nb"],
+  ])("liest den Namensraum an einem Element %s", (_, element, ns) => {
+    expect(leseXml(`<a xmlns="urn:a">${element}</a>`)!.children[0]!.ns).toBe(ns);
   });
 
   it("lehnt zu tief verschachtelte Elemente in linearer Zeit ab", () => {

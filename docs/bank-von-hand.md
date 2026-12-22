@@ -20,7 +20,7 @@ Rechts am Umsatz steht, wann er von Hand eingetragen wurde, und darunter seine F
 
 Auf einer offenen Rechnung und an einem offenen, gebuchten Beleg „Über das Geschäftskonto“, beide in Euro, führt **Zahlung von Hand eintragen** unter **Zahlungen** in den Dialog:
 
-- Die Richtung steht fest (Eingang bei der Rechnung, Ausgang beim Beleg). Betrag (der offene), Gegenpartei, IBAN und Verwendungszweck sind vorbelegt, der Buchungstag mit heute. Gibt es mehrere Konten für Umsätze von Hand, wählst du das Konto; vorgewählt ist ein Bankkonto, wenn es eins gibt.
+- Die Richtung steht fest (Eingang bei der Rechnung, Ausgang beim Beleg). Betrag (der offene), Gegenpartei, IBAN und Verwendungszweck sind vorbelegt, der Buchungstag mit heute. Gibt es mehrere Konten für Umsätze von Hand, wählst du das Konto; vorgewählt ist ein Bankkonto, wenn es eins gibt, eine Kreditkarte nur ohne anderes Bankkonto.
 - **Eintragen und zuordnen** legt den Umsatz an und ordnet ihn gleich zu; scheitert die Zuordnung, wird auch nichts eingetragen. Ein Teilbetrag lässt den Rest offen.
 - Skonto, Aufteilen und Erstattungen ordnest du im [Bankabgleich](bank.md) zu. Der Knopf fehlt, solange es kein Konto für Umsätze von Hand gibt.
 
@@ -30,7 +30,7 @@ Ohne Kontoauszug mit Salden kennt Haben keinen Kontostand, und die Kachel des Ko
 
 - Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kontos, in der Übersicht (Geschäfts- und Steuerkonto) und in der [Liquiditätsvorschau](liquiditaet.md).
 - Haben bucht dabei nichts. Bei GmbH und UG buchst du den Bestand selbst in der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug).
-- Das Feld gibt es auch für ein Konto, dessen Dateien keine Salden nennen ([Formattabelle](bank.md#unterstützte-formate)), nicht für ein Privatkonto. Sobald ein Kontoauszug mit Salden importiert ist, entfällt das Feld; die Kachel zeigt den Endsaldo des letzten Imports, wenn er einen nennt.
+- Das Feld gibt es auch für ein Konto, dessen Dateien ([Formattabelle](bank.md#unterstützte-formate)) oder Abrufe keine Salden nennen, nicht für ein Privatkonto. Sobald eine Datei oder ein Abruf mit Salden importiert ist, entfällt das Feld; die Kachel zeigt den Endsaldo des letzten Imports, wenn er einen nennt.
 
 > [!WARNING]
 > Trag den Kontostand nicht als Umsatz ein: Er ist kein Geldeingang. Als Einnahme gebucht erhöht er den Gewinn. Deckt später ein Kontoauszug mit Salden denselben Tag ab, steckt der Betrag schon in dessen Anfangssaldo, und der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) meldet ihn als Abweichung.

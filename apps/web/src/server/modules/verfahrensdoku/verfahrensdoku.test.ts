@@ -130,6 +130,14 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(md).toContain("ELSTER-Zertifikat ist hinterlegt, gültig bis 31.03.2028");
   });
 
+  it("nennt bei einer Kreditkarte den Zweck im Wortlaut statt des gespeicherten Werts (#2615)", async () => {
+    await seed();
+    await sql`insert into bank_accounts (name, purpose, ledger_index) values ('Firmenkarte', 'kreditkarte', 1)`;
+    const text = doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now);
+    await sql`delete from bank_accounts where name = 'Firmenkarte'`;
+    expect(text.abschnitte.find((a) => a.titel.startsWith("2."))!.liste).toContain("Bankkonto „Firmenkarte“ (Kreditkarte)");
+  });
+
   it("beschreibt das Kassenbuch, sobald es Zeilen hat (#3363)", async () => {
     await seed();
     const erfassung = async () =>
@@ -181,6 +189,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*Verwendungszweck der Rechnung/);
     // Die Nummer zählt ohne Klick nur ganz und für sich stehend, nicht nur ihr Ziffernteil (matching-eindeutig.ts)
     expect(text).toMatch(/ohne Klick.*ganze Nummer.*ohne Buchstaben oder Ziffern direkt davor oder danach/);
+    // und nicht, wenn sie zu einer anderen Nummer gehört (nenntRechnungsnummer, matching-text.ts)
+    expect(text).toMatch(/ohne Klick.*zählt nicht, wenn sie dort zu etwas anderem gehört.*„AN-2026-001“/);
   });
 
   it("zählt zum gemeldeten Zeitraum der Zuordnung ohne Klick auch eine vermerkte Jahreserklärung", async () => {
@@ -209,6 +219,19 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*schon gemeldet.*bleibt .*Vorschlag/);
     expect(text).toMatch(/ohne Klick.*IBAN des Zahlers.*nicht am Kontakt/);
     expect(text).toMatch(/ohne Klick.*stillgelegt/);
+  });
+
+  it("beschreibt die Zuordnung ohne Klick am Zahlungsdienstleister nur, wenn sie dort eingeschaltet ist (#3714)", async () => {
+    expect(await erfassungMitAutomatik()).not.toContain("Zahlungsdienstleisters");
+    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, auto_allocation_enabled)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1, true)`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toMatch(/Auf den Konten .*„PayPal“.* ordnet Haben eindeutige Zahlungseingänge ohne Klick/);
+    expect(text).toMatch(/nur Zahlungen von Kunden.*vollen Betrag.*Gebühr bleibt.*eigener Umsatz.*ganzen Bestellnummer.*externe Referenz.*keiner anderen/);
+    expect(text).toMatch(/Erstattungen, Rückbuchungen, Auszahlungen, von Hand eingetragene Umsätze und .*GBP, PLN oder SEK.*bucht dieses Verfahren nicht/);
   });
 
   it("beschreibt das Buchen der PayPal-Gebühren getrennt von der Zuordnung der Zahlungseingänge", async () => {

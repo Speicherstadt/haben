@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of, storeFile } from "../../storage.ts";
 import { OrderArchiveError } from "./orders.ts";
 
@@ -33,7 +34,7 @@ const changes = (a: SevOrder, b: SevOrder) => [
     (key) => !STATE_FIELDS.includes(key as (typeof STATE_FIELDS)[number]) && !isDeepStrictEqual(reference(a[key]), reference(b[key])),
   ),
 ];
-const message = (error: unknown) => (error instanceof Error ? error.message : "Unbekannter Fehler beim PDF-Abruf.");
+const message = (error: unknown) => (error instanceof Error ? fehlertext(error) : "Unbekannter Fehler beim PDF-Abruf.");
 const authenticationFailure = (error: unknown) => error instanceof SevdeskApiError && (error.status === 401 || error.status === 403);
 
 /** Vor jedem fehlenden PDF frisch prüfen. API-Pfad /api/v1 sagt nichts über die Buchhaltungsversion aus. */

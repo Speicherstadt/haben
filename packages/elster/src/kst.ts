@@ -3,6 +3,7 @@ import { germanDate } from "./bankverbindung.ts";
 import { checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode } from "./erklaerung.ts";
 import { kst1fNode, kstWirtschaftsjahr, type Kst1fInput } from "./kst1f.ts";
 import { ElsterEingabeError } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /**
  * Körperschaftsteuererklärung (E30, Unterfallart 30) einer GmbH oder UG: Hauptvordruck KSt 1 mit Anteilseignern,
@@ -184,7 +185,7 @@ function hauptvordruckKst1(input: KstXmlInput, von: string, bis: string, ort: st
     [
       // Zugleich Erklärung zur Feststellung des steuerlichen Einlagekontos (Anlage KSt 1 F)
       ["E8000016", "X"],
-      ["Allgemein", [["E8000101", input.absender.name.slice(0, 103)]]],
+      ["Allgemein", [["E8000101", zeichenErsetzen(input.absender.name, 103)]]],
       [
         "Steuerpflicht",
         [
@@ -332,7 +333,7 @@ function anteilseignerWa(input: KstXmlInput): XmlNode {
             (v): XmlNode => [
               "Einzel",
               [
-                ["E8123003", v.art.slice(0, 999)],
+                ["E8123003", zeichenErsetzen(v.art, 999)],
                 ["E8123004", germanDate(v.datum)],
                 ["E8123005", v.partner],
                 ["E8123006", String(euro(v.verguetung))],
@@ -364,7 +365,7 @@ export function buildKstXml(input: KstXmlInput): string {
   const bis = germanDate(wj.bis);
   const b = kstBerechnung(input);
   const h = input.hinzurechnungen;
-  const ort = input.sitz.trim().slice(0, 24);
+  const ort = zeichenErsetzen(input.sitz.trim(), 24);
 
   const kst1 = hauptvordruckKst1(input, von, bis, ort);
   const gk = gewinnermittlungGk(input, von, bis, b, h);

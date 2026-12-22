@@ -27,6 +27,7 @@ export const SETTINGS_AREAS = [
     hint: "Eigene Sachkonten, Kostenstellen und Betriebe",
     keywords: "Betrieb",
   },
+  { id: "stammdaten", gruppe: "erweitert", label: "Stammdaten", hint: "Tags und Einheiten", keywords: "Schlagworte Etiketten Mengeneinheiten" },
   { id: "waehrung", gruppe: "erweitert", label: "Fremdwährung", hint: "Umrechnungskurse zur Umsatzsteuer", keywords: "USt-Umrechnungskurse BMF Tageskurs" },
   {
     id: "ki",

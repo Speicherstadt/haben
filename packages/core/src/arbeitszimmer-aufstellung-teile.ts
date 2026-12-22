@@ -37,6 +37,8 @@ export interface AufstellungBelegQuelle {
   lieferant: string | null;
   vorlagenname: string | null;
   beschreibung: string | null;
+  /** Gruppenbezeichnungen des Belegs (#3745); fehlen sie, gilt `beschreibung` */
+  bezeichnungen?: readonly string[];
   dokumentId: string | null;
 }
 
@@ -222,10 +224,7 @@ export function belegReferenz(quelle: AufstellungBelegQuelle, erstesDatum: strin
   return datum ? `Beleg vom ${tagText(datum)}` : "Beleg ohne Datum";
 }
 
-/**
- * Kurztext eines Belegs: „Lieferant · Vorlage/Bezeichnung“, leere Teile entfallen; ohne beide Teile ein Strich. Bei einem
- * Dauerbeleg steht der Vorlagenname, sonst die erste nicht-leere Positionsbeschreibung.
- */
+/** Kurztext eines Belegs: „Lieferant · Vorlage/Bezeichnung“; leere Teile entfallen, ohne beide ein Strich (#3590). */
 export function belegKurztext(quelle: AufstellungBelegQuelle): string {
   const lieferant = (quelle.lieferant ?? "").trim();
   const zweiter = (quelle.vorlagenname ?? "").trim() || (quelle.beschreibung ?? "").trim();
@@ -233,58 +232,59 @@ export function belegKurztext(quelle: AufstellungBelegQuelle): string {
   return teile.length === 0 ? "–" : teile.join(" · ");
 }
 
+// Freie Positionstexte können schon im Plural stehen oder „für“ enthalten. Zusammensetzungen wie „Nachzahlungszinsen“ bleiben erhalten.
+const ROLLENKOPF = /^(Gutschrift|Nachzahlung)(?:en)?(?:\s+für)?(?=\s|$)/i;
+
 /**
- * Die Rolle eines Belegs im Belegverzeichnis (#3590), aus den vorhandenen Angaben gelesen: Der Vorlagenname nennt
- * Vorauszahlung, Abschlag oder Miete, sonst ist es eine Vorlage; der Buchungstext eines Abrechnungsbelegs beginnt mit
- * „Gutschrift“ oder „Nachzahlung“, sonst ist es ein gewöhnlicher Beleg.
+ * Die Rollen einer Quelle (#3590, #3745): Der Vorlagenname nennt Vorauszahlung, Abschlag, Miete oder Vorlage; ohne ihn
+ * liefert jede Bezeichnung (fehlt sie, `beschreibung`) ihre Rolle aus dem Buchungstext („Gutschrift“, „Nachzahlung“).
  */
-function rolleVon(quelle: AufstellungBelegQuelle): { art: string; text: string } | null {
+function rollenVon(quelle: AufstellungBelegQuelle): { art: string; text: string }[] {
   const vorlage = (quelle.vorlagenname ?? "").trim();
   if (vorlage !== "") {
     const klein = vorlage.toLowerCase();
-    if (klein.includes("vorauszahlung") || klein.includes("vorzahlung")) return { art: "vorauszahlung", text: vorlage };
-    if (klein.includes("abschlag")) return { art: "abschlag", text: vorlage };
-    if (klein.includes("miete")) return { art: "miete", text: vorlage };
-    return { art: "vorlage", text: vorlage };
+    if (klein.includes("vorauszahlung") || klein.includes("vorzahlung")) return [{ art: "vorauszahlung", text: vorlage }];
+    if (klein.includes("abschlag")) return [{ art: "abschlag", text: vorlage }];
+    if (klein.includes("miete")) return [{ art: "miete", text: vorlage }];
+    return [{ art: "vorlage", text: vorlage }];
   }
-  const text = (quelle.beschreibung ?? "").trim();
-  if (text === "") return null;
-  const klein = text.toLowerCase();
-  if (klein.startsWith("gutschrift")) return { art: "gutschrift", text };
-  if (klein.startsWith("nachzahlung")) return { art: "nachzahlung", text };
-  return { art: "beleg", text };
+  const roh = quelle.bezeichnungen?.length ? quelle.bezeichnungen : [quelle.beschreibung ?? ""];
+  const texte = [...new Set(roh.map((t) => t.trim()).filter((t) => t !== ""))];
+  return texte.map((text) => ({ art: ROLLENKOPF.exec(text)?.[1]?.toLowerCase() ?? "beleg", text }));
 }
 
-/** Texte einer Rolle: Ein gemeinsamer Wortanfang steht einmal vorn („Abschlag Wasser 2025/26 und 2026/27“) */
-function rollenTexte(texte: readonly string[]): string {
+/** Texte einer Rolle (#3590, #3745): gemeinsamer Wortanfang vorn; Gutschrift/Nachzahlung mehrfach im Plural mit „für“. */
+function rollenTexte(texte: readonly string[], art: string): string {
   if (texte.length === 1) return texte[0]!;
-  const woerter = texte.map((t) => t.split(/\s+/));
-  const erste = woerter[0]!;
+  const plural = art === "gutschrift" ? "Gutschriften" : art === "nachzahlung" ? "Nachzahlungen" : "";
+  const kostenarten = plural ? [...new Set(texte.map((t) => t.replace(ROLLENKOPF, "").trim()))] : [];
+  const mitPlural = kostenarten.length > 0 && !kostenarten.includes("");
+  const teile = (mitPlural ? kostenarten : texte).map((t) => t.split(/\s+/));
+  const erste = teile[0]!;
   // Gemeinsamer Wortanfang: Das erste Wort, das fehlt oder abweicht, beendet ihn — ohne Zählschleife.
-  const abweichend = erste.findIndex((_wort, i) => !woerter.every((w) => w.length > i && w[i] === erste[i]));
+  const abweichend = erste.findIndex((_wort, i) => !teile.every((w) => w.length > i && w[i] === erste[i]));
   const gleich = abweichend === -1 ? erste.length : abweichend;
-  if (gleich === 0 || !woerter.every((w) => w.length > gleich)) return texte.join(" und ");
-  const anfang = erste.slice(0, gleich).join(" ");
-  return `${anfang} ${woerter.map((w) => w.slice(gleich).join(" ")).join(" und ")}`;
+  const gemeinsam = gleich > 0 && teile.every((w) => w.length > gleich);
+  const anfang = gemeinsam ? `${erste.slice(0, gleich).join(" ")} ` : "";
+  const text = `${anfang}${teile.map((w) => w.slice(gemeinsam ? gleich : 0).join(" ")).join(" und ")}`;
+  return mitPlural ? `${plural} für ${text}` : text;
 }
 
-/**
- * Kurztext eines Quelldokuments (#3590): Bei einer Rolle bleibt es wie bisher (`belegKurztext` der ersten Quelle). Hat
- * die Quelldatei mehrere Rollen — etwa Vorlage (Vorauszahlungen, Abschläge) und Abrechnung (Gutschrift, Nachzahlung) —
- * nennt der Text die erste Rolle und alle weiteren mit „einschließlich“, samt der Perioden der zugehörigen Belege.
- */
+/** Kurztext eines Quelldokuments (#3590, #3745): `belegKurztext` oder Gruppen ohne Vorlagenname zusammengefasst, Rollen mit „einschließlich“. */
 function kurztextQuelldokument(quellen: readonly AufstellungBelegQuelle[], erste: AufstellungBelegQuelle): string {
   const rollen = new Map<string, string[]>();
   for (const q of quellen) {
-    const rolle = rolleVon(q);
-    if (!rolle) continue;
-    const texte = rollen.get(rolle.art) ?? [];
-    if (!texte.includes(rolle.text)) texte.push(rolle.text);
-    rollen.set(rolle.art, texte);
+    for (const rolle of rollenVon(q)) {
+      const texte = rollen.get(rolle.art) ?? [];
+      if (!texte.includes(rolle.text)) texte.push(rolle.text);
+      rollen.set(rolle.art, texte);
+    }
   }
-  if (rollen.size <= 1) return belegKurztext(erste);
-  const gruppen = [...rollen.values()].map((texte) => rollenTexte(texte));
-  const zweiter = `${gruppen[0]} einschließlich ${gruppen.slice(1).join(" sowie ")}`;
+  const eintraege = [...rollen.entries()];
+  const ausVorlage = quellen.some((q) => (q.vorlagenname ?? "").trim() !== "");
+  if (eintraege.length === 0 || (eintraege.length === 1 && (ausVorlage || eintraege[0]![1].length < 2))) return belegKurztext(erste);
+  const gruppen = eintraege.map(([art, texte]) => rollenTexte(texte, art));
+  const zweiter = gruppen.length === 1 ? gruppen[0]! : `${gruppen[0]} einschließlich ${gruppen.slice(1).join(" sowie ")}`;
   const lieferant = (erste.lieferant ?? "").trim();
   const teile = [lieferant, zweiter].filter((t) => t !== "");
   return teile.length === 0 ? "–" : teile.join(" · ");
