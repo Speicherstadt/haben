@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Regelbesteuerung ab, ohne dass es in Haben je einen Kleinunternehmer gab (#3540): Ab dem Tag ändert sich nichts und nichts
@@ -20,6 +21,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
   let annual: typeof import("../jahreserklaerung/annual.ts");
   let invoices: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let documents: typeof import("../belege/documents.ts");
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
   const year = Number(today.slice(0, 4));
   const vj = year - 1;
@@ -45,6 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
     annual = await import("../jahreserklaerung/annual.ts");
     invoices = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    documents = await import("../belege/documents.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -53,6 +56,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
 
   beforeEach(async () => {
     await leeren(sql)`truncate journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
+      document_amounts, document_splits, documents,
       vat_return_submissions, vat_returns, annual_submissions, vat_frequencies, einrichtung, company, seals, audit_log, audit_chain cascade`;
   });
 
@@ -230,6 +234,37 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
       [200_000, 0],
     ]);
     await expect(speichern(januar)).rejects.toThrow("eine festgeschriebene Rechnung mit Umsatzsteuer");
+    await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("darunter ist schon");
+  });
+
+  // Den Vorsteuerabzug entscheidet der Stand beim Bezug der Leistung, nicht das Rechnungsdatum (§ 15 Abs. 1 Satz 1 Nr. 1
+  // UStG, Abschn. 15.1 Abs. 5 UStAE, wie kleinunternehmerBeimBezug): Für die Dezemberleistung gäbe es als Kleinunternehmer
+  // keine Vorsteuer, der gebuchte Abzug im Januar sähe also anders aus.
+  it.each(VARIANTEN)("Vorsteuer aus einer Leistung vor dem Tag sperrt, auch mit Rechnung danach (%s, %s)", async (kr, versteuerung) => {
+    await regelbesteuert(kr, versteuerung);
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), filename: "beleg.jpg" });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Lieferant",
+        supplierUstId: "",
+        invoiceNumber: "R1",
+        documentDate: januar,
+        serviceFrom: `${vj}-12-01`,
+        serviceTo: `${vj}-12-31`,
+        dueDate: null,
+        category: "edv",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+        privateShare: 0,
+        reverseCharge: null,
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    expect((await vat.computeVatFigures({ year, month: 1 })).kz66).toBe(1_900);
+    await expect(speichern(januar)).rejects.toThrow("festgehalten");
     await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("darunter ist schon");
   });
 
