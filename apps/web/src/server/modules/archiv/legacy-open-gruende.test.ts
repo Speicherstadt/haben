@@ -50,5 +50,7 @@ describe("Gründe gegen die Übernahme", () => {
     const stand = (gewinnermittlung: string) => ({ ...(input([null]) as object), onlyNonDeductible: true, gewinnermittlung }) as never;
     expect(blockerFor(beleg, stand("euer"))).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
     expect(blockerFor(beleg, stand("bilanz"))).toBeNull();
+    // Nach dem Stichtag gehört der Beleg ohnehin in die Bücher von Haben; dieser Weg geht vor
+    expect(blockerFor({ ...(beleg as object), date: "2026-01-05" } as never, stand("euer"))).toMatch(/^nach dem Stichtag ausgestellt/);
   });
 });

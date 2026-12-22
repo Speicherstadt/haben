@@ -135,9 +135,9 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
   if (vat) return vat;
   const neutral = neutralBlocker(voucher, accountKinds, rechtsform) ?? ownerTaxBlocker(voucher, accountKinds, rechtsform);
   if (neutral) return neutral;
-  if (onlyNonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASON;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
+  if (onlyNonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASON;
   const type = typeBlocker(voucher.type, accountingTypeUnclear);
   if (type) return type;
   if (state.issue) return `Stand am Stichtag unklar (${state.issue}) – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
