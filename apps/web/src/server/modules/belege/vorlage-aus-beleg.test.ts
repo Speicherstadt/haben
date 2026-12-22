@@ -230,6 +230,45 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
       expect(amounts(null, { ...doc, net: 0, tax: 1900 })).toEqual(LEER);
     });
 
+    const werte = (extraction: Record<string, unknown> | null, beleg = doc) => vorlageAusBeleg.vorlageWerteAusBeleg(beleg, extraction, "2026-12-16");
+    const hinweis = (extraction: Record<string, unknown> | null, beleg = doc) => vorlageAusBeleg.vorlageHinweis(beleg, extraction);
+    const LEER_WEIL = "Deshalb sind die Beträge leer, trag sie selbst ein. Bei ausländischer Umsatzsteuer: „Nicht ausgewiesen“ und der Bruttobetrag.";
+
+    it("weist der Beleg Steuer aus, steht nicht „Nicht ausgewiesen“ da, und der Hinweis nennt den Grund", () => {
+      const zwanzig = { betraege: [zeile("20", "120.00", "24.00")] };
+      expect(werte(zwanzig).taxShown).toBe(true);
+      expect(hinweis(zwanzig)).toBe(`Dauerbelege kennen nur 19, 7 und 0 %, der Beleg weist 20\u00a0% aus. ${LEER_WEIL}`);
+      const gemischt = { betraege: [zeile("19", "100.00", "19.00"), zeile("7.8", "20.00", "1.56"), zeile("20", "20.00", "4.00")] };
+      expect(hinweis(gemischt)).toContain("der Beleg weist 7,8\u00a0% und 20\u00a0% aus");
+      // Unleserlich oder über 25 %: Beträge hat der Beleg dann keine, die Steuer steht nur in der Auslesung
+      const ohneBetraege = { ...doc, net: 0, tax: 0 };
+      for (const satz of ["", "27"]) {
+        expect(werte({ betraege: [zeile(satz, "120.00", "22.80")] }, ohneBetraege).taxShown).toBe(true);
+        expect(hinweis({ betraege: [zeile(satz, "120.00", "22.80")] }, ohneBetraege)).toBe(
+          `Ein Steuersatz des Belegs ist nicht lesbar oder liegt über 25 %. ${LEER_WEIL}`,
+        );
+      }
+      expect(hinweis(null)).toBe(`Netto und Steuer des Belegs passen weder zu 19 noch zu 7 %. ${LEER_WEIL}`);
+    });
+
+    it("weist er keine Steuer aus, bleibt „Nicht ausgewiesen“", () => {
+      expect(werte({ betraege: [zeile("", "120.00", "0.00")] }, { ...doc, net: 0, tax: 0 }).taxShown).toBe(false);
+    });
+
+    it("ohne Hinweis, wenn die Beträge übernommen sind oder der Beleg keine hat", () => {
+      expect(hinweis({ betraege: [zeile("19", "100.00", "19.00")] }, { ...doc, net: 10_000, tax: 1900 })).toBeNull();
+      expect(hinweis(null, { ...doc, net: 0, tax: 0 })).toBeNull();
+      expect(hinweis(null, { ...doc, net: -10_000, tax: -1900 })).toBeNull();
+      expect(hinweis(null, { ...doc, currency: "USD", net: 10_000, tax: 700 })).toBeNull();
+    });
+
+    it("die Seite bekommt den Hinweis mit der Vorbelegung", async () => {
+      const b = await beleg({ extraction: { ...AUSLESUNG, betraege: [zeile("20", "120.00", "24.00")] }, net: 12_000, tax: 2400 });
+      const ergebnis = await vorlageAusBeleg.vorlageAusBeleg(b.id, "2026-12-16");
+      expect(ergebnis!.hinweis).toContain("der Beleg weist 20\u00a0% aus");
+      expect((await vorlageAusBeleg.vorlageAusBeleg((await beleg()).id, "2026-12-16"))!.hinweis).toBeNull();
+    });
+
     it("liest „19 %“ und „19,0“ weiter als 19 %", () => {
       for (const satz of ["19 %", "19,0", "19.00"])
         expect(amounts({ betraege: [zeile(satz, "10.00", "1.90")] })[0]).toMatchObject({ taxRate: 1900, net: 1000 });

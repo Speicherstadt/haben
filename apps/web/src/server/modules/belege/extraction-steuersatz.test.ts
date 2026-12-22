@@ -32,9 +32,13 @@ const position = (beschreibung: string, steuersatz: string, netto: string) =>
 /** Durch das gemeinsame Schema wie bei jedem Anbieter, dann in Belegfelder */
 const felder = (extraction: Partial<Extraction>) => toFields(extractionSchema.parse({ ...basis, ...extraction }));
 
-/** Der Hinweis zum eigenen Satz, wie ihn auch eine E-Rechnung bekommt (e-rechnung-felder.test.ts) */
-const eigenerSatz = (saetze: string) =>
-  `${saetze}: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG). Prüf und bestätige ihn. Ausländische Umsatzsteuer, etwa 20 % aus Österreich, ist keine Vorsteuer. Wähle dort 0 %`;
+/** Was bei ausländischer Umsatzsteuer hilft: Netto eingegeben ließe der Wechsel auf 0 % die Steuer übrig */
+const BRUTTO_NULL = "Stell „Beträge“ auf „Brutto“ und wähle den Satz 0 %";
+/** Die Hinweise zu eigenen Sätzen, wie sie auch eine E-Rechnung bekommt (e-rechnung-felder.test.ts) */
+const eigenerSatz = (satz: string) =>
+  `${satz}: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG), dann setz den Haken unter den Positionen. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${BRUTTO_NULL}`;
+const mehrereEigene = (saetze: string) =>
+  `${saetze}: Haben bucht höchstens einen eigenen Satz je Beleg. Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer: ${BRUTTO_NULL}`;
 
 describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
   it.each([
@@ -71,7 +75,7 @@ describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
       { taxRate: 490, net: 10_000, tax: 490 },
     ]);
     expect(gelesen.statedGross).toBe(44_790);
-    expect(gelesen.warnings).toEqual([eigenerSatz("20\u00a0% und 10\u00a0% und 13\u00a0% und 4,9\u00a0%")]);
+    expect(gelesen.warnings).toEqual([mehrereEigene("20\u00a0% und 10\u00a0% und 13\u00a0% und 4,9\u00a0%")]);
   });
 
   it("Gutschrift zu 4,9 % bleibt negativ", () => {
@@ -110,11 +114,17 @@ describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
     expect(gelesen.warnings).toEqual([]);
   });
 
+  it("in Fremdwährung gibt es keinen eigenen Satz: Der Hinweis bittet nicht um eine Bestätigung", () => {
+    const gelesen = felder({ waehrung: "CHF", betraege: [zeile("8.1", "100.00", "8.10")], brutto: "108.10" });
+    expect(gelesen.amounts).toEqual([{ taxRate: 810, net: 10_000, tax: 810 }]);
+    expect(gelesen.warnings[0]).toBe(`8,1\u00a0%: Ausländische Umsatzsteuer ist keine Vorsteuer. ${BRUTTO_NULL}`);
+  });
+
   it("16 und 5 % sind im 2. Halbjahr 2020 Vorgaben; es zählt der Tag der Leistung", () => {
     const betraege = [zeile("16", "100.00", "16.00"), zeile("5", "100.00", "5.00")];
     expect(felder({ belegdatum: "2020-11-10", betraege, brutto: "221.00" }).warnings).toEqual([]);
     expect(felder({ belegdatum: "2021-01-15", leistungBis: "2020-12-20", betraege, brutto: "221.00" }).warnings).toEqual([]);
-    expect(felder({ belegdatum: "2021-01-15", betraege, brutto: "221.00" }).warnings).toEqual([eigenerSatz("16\u00a0% und 5\u00a0%")]);
+    expect(felder({ belegdatum: "2021-01-15", betraege, brutto: "221.00" }).warnings).toEqual([mehrereEigene("16\u00a0% und 5\u00a0%")]);
   });
 
   // Bei § 13b und Erwerb gibt es keine Bestätigung nach § 24 UStG und keine 0 % am Beleg; 19 und 7 % gelten dort unabhängig
@@ -135,7 +145,7 @@ describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)
     const gelesen = felder({ betraege: [zeile(satz, "100.00", "19.00")], brutto: "119.00" });
     expect(gelesen.amounts).toEqual([]);
     expect(gelesen.warnings).toEqual([
-      "Steuersatz nicht lesbar: netto 100,00\u00a0€, Steuer 19,00\u00a0€. Ergänze die Position von Hand",
+      "Steuersatz nicht lesbar: netto 100,00\u00a0€, Steuer 19,00\u00a0€. Lies ihn am Beleg ab und ergänze die Position mit diesem Satz",
       "Summe aus Netto und Steuer weicht vom Gesamtbetrag ab",
     ]);
     expect(gelesen.statedGross).toBe(11_900);
@@ -153,16 +163,27 @@ describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)
     const beleg = { betraege: [zeile(satz, "100.00", "0.00")], brutto: "100.00", lieferantUstId: "ATU66123456" };
     const gelesen = felder(beleg);
     expect(gelesen.amounts).toEqual([]);
-    expect(gelesen.warnings[0]).toBe("Steuersatz nicht lesbar: netto 100,00\u00a0€, Steuer 0,00\u00a0€. Ergänze die Position von Hand");
+    expect(gelesen.warnings[0]).toBe(
+      "Steuersatz nicht lesbar: netto 100,00\u00a0€, Steuer 0,00\u00a0€. Ergänze die Position; weist der Beleg keine Steuer aus, mit 0 %",
+    );
     expect(gelesen.statedGross).toBe(10_000);
     expect(felder({ ...beleg, reverseCharge: "eu" }).reverseCharge).toBe("eu");
+  });
+
+  it("nennt auch ohne lesbaren Betrag, was zu tun ist", () => {
+    expect(felder({ betraege: [zeile("", "x", "19.00")] }).warnings[0]).toBe("Steuersatz nicht lesbar. Lies ihn am Beleg ab und ergänze die Position");
+    expect(felder({ betraege: [zeile("27", "x", "27.00")] }).warnings[0]).toBe(
+      "Steuersatz 27\u00a0% wird nicht unterstützt. Ausländische Umsatzsteuer ist keine Vorsteuer: Ergänze die Position mit dem Bruttobetrag zu 0 %",
+    );
   });
 
   it("27 %: derselbe Hinweis wie bei einer E-Rechnung, keine Betragszeile", () => {
     const gelesen = felder({ betraege: [zeile("27", "100.00", "27.00")], brutto: "127.00", positionen: [position("Hotel", "27", "100.00")] });
     expect(gelesen.amounts).toEqual([]);
     expect(gelesen.positionen).toBeUndefined();
-    expect(gelesen.warnings).toContain("Steuersatz 27\u00a0% wird nicht unterstützt");
+    expect(gelesen.warnings).toContain(
+      "Steuersatz 27\u00a0% wird nicht unterstützt: netto 100,00\u00a0€, Steuer 27,00\u00a0€. Ausländische Umsatzsteuer ist keine Vorsteuer: Ergänze die Position mit dem Bruttobetrag zu 0 %",
+    );
   });
 
   it("die lesbaren Zeilen daneben bleiben, das Gesamt laut Beleg auch", () => {

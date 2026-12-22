@@ -76,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
       expect(amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual([[2000, 10_000, 2000]]);
       expect(positionen.map((p) => [p.description, p.taxRate, p.net, p.tax])).toEqual([["Ware 1", 2000, 10_000, 2000]]);
       expect(document).toMatchObject({ status: "neu", extractionStatus: "fertig", averageTaxRateApplies: false, statedGross: 12_000 });
-      expect(document.extractionError).toMatch(/^20\u00a0%: Vorsteuer nur als Durchschnittssatz .* Wähle dort 0 %$/);
+      expect(document.extractionError).toMatch(/^20\u00a0%: Vorsteuer nur als Durchschnittssatz .* wähle den Satz 0 %$/);
       await expect(belege.bookDocument(actor, id)).rejects.toThrow(/20\u00a0%: Bestätige den Durchschnittssatz nach § 24 UStG/);
       expect(await buchungen()).toBe(0);
       expect((await belege.getDocument(id))!.document.status).toBe("neu");
@@ -108,7 +108,9 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     const { id, document, amounts } = await ausgelesen([["", "100.00", "19.00"]], "119.00");
     expect(amounts).toEqual([]);
     expect(document).toMatchObject({ status: "neu", net: 0, tax: 0, statedGross: 11_900 });
-    expect(document.extractionError).toContain("Steuersatz nicht lesbar: netto 100,00\u00a0€, Steuer 19,00\u00a0€. Ergänze die Position von Hand");
+    expect(document.extractionError).toContain(
+      "Steuersatz nicht lesbar: netto 100,00\u00a0€, Steuer 19,00\u00a0€. Lies ihn am Beleg ab und ergänze die Position mit diesem Satz",
+    );
     await expect(belege.bookDocument(actor, id)).rejects.toThrow("Beträge fehlen");
     expect(await buchungen()).toBe(0);
   }, 60_000);

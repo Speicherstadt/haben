@@ -54,6 +54,7 @@ describe("Dauerbeleg-Formular aus einem Beleg vorbelegen (#3298)", () => {
     return {
       belegId,
       datei: { href: `/api/beleg/${belegId}?download`, name: "abschlagsplan.pdf", groesse: "2 KB" },
+      hinweis: null as string | null,
       initial: {
         name: "Abschlag Nordlicht Energie",
         supplierName: "Nordlicht Energie",
@@ -121,6 +122,13 @@ describe("Dauerbeleg-Formular aus einem Beleg vorbelegen (#3298)", () => {
     expect(markup).toContain("In Vorlage übernommen");
     // Kein Hochladen: Die Datei steht fest, und der Beleg wird danach „In Vorlage übernommen“
     expect(markup).not.toContain('type="file"');
+  });
+
+  it("nennt den Grund, wenn der Beleg einen Steuersatz hat, den Dauerbelege nicht kennen (#2805)", () => {
+    state.data = angaben({ ...vorbelegung(), hinweis: "Dauerbelege kennen nur 19, 7 und 0 %, der Beleg weist 20 % aus." });
+    expect(rendern()).toMatch(/<div class="banner"[^>]*>.*der Beleg weist 20 % aus\./);
+    state.data = angaben({ ...vorbelegung(), hinweis: null });
+    expect(rendern()).not.toContain('class="banner"');
   });
 
   it("zeigt ohne passende Vorlage das leere Formular", () => {
