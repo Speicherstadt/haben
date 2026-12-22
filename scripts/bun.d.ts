@@ -30,6 +30,7 @@ declare namespace Bun {
     /** Ein ausführbares Programm statt eines Bündels; mit `runtime: false` ohne Bun darin */
     compile?: {
       aot?: boolean;
+      aotHarden?: ("proof-checks" | "bounds-checks")[];
       runtime?: boolean;
       outfile: string;
       assets?: string[];

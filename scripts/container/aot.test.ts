@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -60,7 +60,10 @@ console.log(JSON.stringify({
     schreiben(".output/public/datei.txt", "statisch\n");
     // Neben dem Programm, wie node_modules und .env im Arbeitsverzeichnis des Images
     schreiben("lauf/node_modules/aussen-paket/package.json", '{ "name": "aussen-paket", "main": "index.js" }');
-    schreiben("lauf/node_modules/aussen-paket/index.js", 'exports.name = "von außen";\n');
+    schreiben("lauf/node_modules/aussen-paket/index.js", 'exports.name = require("aussen-bindung").name;\n');
+    // Wie die nativen Bindungen von Typst: ein Paket von außen, das ein weiteres über dessen `main` lädt
+    schreiben("lauf/node_modules/aussen-bindung/package.json", '{ "name": "aussen-bindung", "main": "bindung.js" }');
+    schreiben("lauf/node_modules/aussen-bindung/bindung.js", 'exports.name = "von außen";\n');
     schreiben("lauf/.env", "AUS_DOTENV=gelesen\n");
     await uebersetzen("server.aot");
   });
@@ -91,8 +94,12 @@ console.log(JSON.stringify({
     expect(starten("vorab.aot").gesehen).toMatchObject({ vorab: "zuerst", statisch: "statisch", paket: "haben" });
   });
 
-  it("bricht ab, wenn sich ein Paket nicht auflösen lässt, statt ein unvollständiges Programm zu schreiben", async () => {
-    const fehlend = schreiben("fehlt.ts", 'import "gibt-es-nicht";\n');
-    await expect(uebersetzen("fehlt.aot", fehlend)).rejects.toThrow("ließ sich nicht vorab übersetzen");
+  it.each([
+    ["ein Paket fehlt", 'import "gibt-es-nicht";\n'],
+    ["eine gelesene Datei nicht im Programm liegt", 'import { readFileSync } from "node:fs";\nreadFileSync(new URL("./daten.txt", import.meta.url));\n'],
+  ])("bricht ab, wenn %s, und lässt kein unvollständiges Programm liegen", async (_fall, inhalt) => {
+    schreiben("daten.txt", "neben der Quelle vorhanden\n");
+    await expect(uebersetzen("fehlt.aot", schreiben("fehlt.ts", inhalt))).rejects.toThrow("ließ sich nicht vorab übersetzen");
+    expect(existsSync(join(ordner, "fehlt.aot"))).toBe(false);
   });
 });
