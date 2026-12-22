@@ -38,7 +38,7 @@ export function NeuesKontoForm({
   const [busy, setBusy] = useState(false);
   const [bankLedgerIndex, setBankLedgerIndex] = useState<number | null>(null);
   const [iban, setIban] = useState("");
-  const [purpose, setPurpose] = useState<keyof typeof ACCOUNT_PURPOSES>("geschaeft");
+  const [purpose, setPurpose] = useState<Zweck>("geschaeft");
   const [abrechnung, setAbrechnung] = useState(false);
   const [ziffern, setZiffern] = useState("");
   const karte = purpose === "kreditkarte";
@@ -86,34 +86,20 @@ export function NeuesKontoForm({
           </p>
         )}
         <Field label="Name">{(control) => <input {...control} name="name" required placeholder="N26 Business" />}</Field>
-        <Field label="Zweck">
-          {(control) => (
-            <select {...control} value={purpose} onChange={(e) => setPurpose(e.target.value as keyof typeof ACCOUNT_PURPOSES)}>
-              {Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label={karte ? "IBAN (freiwillig)" : "IBAN"} error={pruefung.error("iban")}>
-          {(control) => (
-            <IbanInput {...control} name="iban" required={!karte} value={iban} onChange={setIban} className="mono" spellCheck={false} autoCapitalize="off" />
-          )}
-        </Field>
-        {karte ? (
-          <KartenFelder
-            daten={sachkonten}
-            abrechnung={abrechnung}
-            onAbrechnung={setAbrechnung}
-            ziffern={ziffern}
-            onZiffern={setZiffern}
-            ziffernFehler={pruefung.error("ziffern")}
-          />
-        ) : (
-          purpose !== "privat" && <SachkontoFeld daten={sachkonten} wert={bankLedgerIndex} onChange={setBankLedgerIndex} />
-        )}
+        <ZweckUndKontoFelder
+          purpose={purpose}
+          onPurpose={setPurpose}
+          iban={iban}
+          onIban={setIban}
+          sachkonten={sachkonten}
+          bankLedgerIndex={bankLedgerIndex}
+          onBankLedgerIndex={setBankLedgerIndex}
+          abrechnung={abrechnung}
+          onAbrechnung={setAbrechnung}
+          ziffern={ziffern}
+          onZiffern={setZiffern}
+          fehler={pruefung.error}
+        />
         <p className="small muted" style={{ margin: 0 }}>
           PayPal, Stripe, Amazon und andere Zahlungsdienstleister:{" "}
           <button type="button" className="link-button" onClick={onZahlungsdienstleister}>
@@ -130,6 +116,71 @@ export function NeuesKontoForm({
         </div>
       </form>
     </FormDialog>
+  );
+}
+
+type Zweck = keyof typeof ACCOUNT_PURPOSES;
+
+/** Zweck, IBAN und das Konto im Kontenrahmen: Sachkonto, bei einer Kreditkarte ihre Kartenfelder (#2615) */
+function ZweckUndKontoFelder({
+  purpose,
+  onPurpose,
+  iban,
+  onIban,
+  sachkonten,
+  bankLedgerIndex,
+  onBankLedgerIndex,
+  abrechnung,
+  onAbrechnung,
+  ziffern,
+  onZiffern,
+  fehler,
+}: {
+  purpose: Zweck;
+  onPurpose: (purpose: Zweck) => void;
+  iban: string;
+  onIban: (iban: string) => void;
+  sachkonten: SachkontoDaten;
+  bankLedgerIndex: number | null;
+  onBankLedgerIndex: (index: number | null) => void;
+  abrechnung: boolean;
+  onAbrechnung: (abrechnung: boolean) => void;
+  ziffern: string;
+  onZiffern: (ziffern: string) => void;
+  fehler: (feld: "iban" | "ziffern") => string | undefined;
+}) {
+  const karte = purpose === "kreditkarte";
+  return (
+    <>
+      <Field label="Zweck">
+        {(control) => (
+          <select {...control} value={purpose} onChange={(e) => onPurpose(e.target.value as Zweck)}>
+            {Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label={karte ? "IBAN (freiwillig)" : "IBAN"} error={fehler("iban")}>
+        {(control) => (
+          <IbanInput {...control} name="iban" required={!karte} value={iban} onChange={onIban} className="mono" spellCheck={false} autoCapitalize="off" />
+        )}
+      </Field>
+      {karte ? (
+        <KartenFelder
+          daten={sachkonten}
+          abrechnung={abrechnung}
+          onAbrechnung={onAbrechnung}
+          ziffern={ziffern}
+          onZiffern={onZiffern}
+          ziffernFehler={fehler("ziffern")}
+        />
+      ) : (
+        purpose !== "privat" && <SachkontoFeld daten={sachkonten} wert={bankLedgerIndex} onChange={onBankLedgerIndex} />
+      )}
+    </>
   );
 }
 

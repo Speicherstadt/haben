@@ -164,6 +164,36 @@ describe.skipIf(!testDatabaseUrl)("Kreditkarte (Postgres, #2615)", () => {
     );
   });
 
+  it("in der Liquiditätsvorschau zählt der Saldo der Karte mit, macht allein aber keinen Kontostand bekannt", async () => {
+    const k = await karte(u);
+    await u.sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
+      values (${k.id}, '2025-12-31', -30000, 'set', 'sevdesk', 'test')`;
+    const { kontostaende, bankdatenBeginn } = await import("../liquiditaet/konten.ts");
+    expect(await kontostaende("2026-10-02")).toMatchObject({ bestand: -30_000, bekannt: false });
+    await kartenumsatz(u, k.id, -500, "2026-09-01");
+    expect(await bankdatenBeginn()).toBeNull();
+  });
+
+  it("eine ausgeschlossene Karte sperrt die Kreditkartenabrechnung nicht", async () => {
+    const manual = await import("../buchhaltung/manual.ts");
+    const k = await karte(u, { cardClearingAccount: true });
+    expect(await manual.karteAufAbrechnung()).toBe(true);
+    await u.sql`update bank_accounts set excluded_at = now() where id = ${k.id}`;
+    expect(await manual.karteAufAbrechnung()).toBe(false);
+  });
+
+  it("SKR04: ein Umsatz der Karte auf der Kreditkartenabrechnung bucht auf 3610", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const k = await karte(u, { cardClearingAccount: true });
+    await u.bank.allocate(actor, { kind: "gebuehren", transactionId: await kartenumsatz(u, k.id, -500, "2026-10-01"), amount: -500 });
+    expect(await zeilen(u)).toContainEqual({ date: "2026-10-01", account: "3610", debit: 0, credit: 500 });
+  });
+
+  it("eine Karte mit IBAN ist auch nicht Gläubigerkonto einer Lastschrift", async () => {
+    const k = await karte(u, { iban: IBAN });
+    await expect(u.bank.createDirectDebitFile(actor, { bankAccountId: k.id, items: [] } as never)).rejects.toThrow(/Gläubigerkonto/);
+  });
+
   it("die Karte zählt bei den offenen Posten, ist aber weder Auftraggeber- noch Gläubigerkonto", async () => {
     const k = await karte(u, { iban: IBAN });
     const offen = await import("../vollstaendigkeit/index.ts");

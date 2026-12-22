@@ -90,11 +90,7 @@ export function NameUndZweckDialog({
   return (
     <FormDialog open title="Name und Zweck" onClose={onClose}>
       <form ref={form} onSubmit={onSubmit} aria-label="Name und Zweck des Kontos" noValidate>
-        <p className="small muted" style={{ margin: 0 }}>
-          {PURPOSE_SHORT[account.purpose]} ·{" "}
-          {account.iban ? account.iban.replace(/(.{4})/g, "$1 ").trim() : `${account.ledgerIndex !== null ? "Verrechnungskonto" : "Sachkonto"} ${ledger ?? ""}`}
-          {account.cardLast4 ? ` · Karte •••• ${account.cardLast4}` : ""}
-        </p>
+        <KontoKopf account={account} ledger={ledger} />
         <Field label="Name des Kontos" error={error("name")}>
           {(control) => <input {...control} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />}
         </Field>
@@ -146,13 +142,7 @@ export function NameUndZweckDialog({
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} karte={karte} error={error} />}
         {mitAutomatik && <AutomatikFeld checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
         {mitGebuehrenautomatik && <GebuehrenFeld checked={autoFeeBookingEnabled} onChange={setAutoFeeBookingEnabled} />}
-        {!dienstleister && (
-          <span className="small muted">
-            Der Name ist nur Anzeige; Umsätze und Import bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen
-            eigenen Konten, Umsatzsteuer auf dem Steuerkonto, Privat beim Privatkonto), die IBAN für „Bankverbindung ändern“ beim Finanzamt und die Deckung der
-            Zahllast in der Übersicht.
-          </span>
-        )}
+        {!dienstleister && <ZweckHinweis />}
         <NoticeBanner notice={notice} />
         <div className="actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
@@ -188,5 +178,27 @@ function MarktplatzFeld({ wert, onChange, fest }: { wert: string; onChange: (wer
           : "Jede Amazon-Abrechnung gehört zu ihrem Marktplatz; ein Report für einen anderen Marktplatz wird abgelehnt."}
       </span>
     </>
+  );
+}
+
+/** Zweck und IBAN bzw. Konto im Kontenrahmen, bei einer Kreditkarte mit den letzten Ziffern */
+function KontoKopf({ account, ledger }: { account: Data["accounts"][number]; ledger: string | undefined }) {
+  const konto = `${account.ledgerIndex !== null ? "Verrechnungskonto" : "Sachkonto"} ${ledger ?? ""}`;
+  return (
+    <p className="small muted" style={{ margin: 0 }}>
+      {PURPOSE_SHORT[account.purpose]} · {account.iban ? account.iban.replace(/(.{4})/g, "$1 ").trim() : konto}
+      {account.cardLast4 ? ` · Karte •••• ${account.cardLast4}` : ""}
+    </p>
+  );
+}
+
+/** Was Name und Zweck eines Bankkontos bewirken */
+function ZweckHinweis() {
+  return (
+    <span className="small muted">
+      Der Name ist nur Anzeige; Umsätze und Import bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen eigenen Konten,
+      Umsatzsteuer auf dem Steuerkonto, Privat beim Privatkonto), die IBAN für „Bankverbindung ändern“ beim Finanzamt und die Deckung der Zahllast in der
+      Übersicht.
+    </span>
   );
 }

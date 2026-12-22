@@ -16,7 +16,7 @@ import {
   MONTHS,
   wirtschaftsjahrZu,
 } from "@haben/core";
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -68,7 +68,11 @@ export type ManualEntryInput = z.input<typeof manualEntrySchema>;
 
 /** Ob eine Kreditkarte auf die Kreditkartenabrechnung bucht (#2615); dann führt „Bank“ das Konto */
 export async function karteAufAbrechnung(q: Db | Tx = db): Promise<boolean> {
-  const [karte] = await q.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.cardClearingAccount, true)).limit(1);
+  const [karte] = await q
+    .select({ id: schema.bankAccounts.id })
+    .from(schema.bankAccounts)
+    .where(and(eq(schema.bankAccounts.cardClearingAccount, true), isNull(schema.bankAccounts.excludedAt)))
+    .limit(1);
   return karte !== undefined;
 }
 
