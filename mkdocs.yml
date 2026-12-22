@@ -109,6 +109,7 @@ nav:
       - Ohne Abruf:
           - Andere Banken: bank-spaltenzuordnung.md
           - Umsätze von Hand: bank-von-hand.md
+          - Kontoauszüge als Datei: bank-kontoauszuege.md
       - Steuerzahlungen und Darlehen: bank-steuern-darlehen.md
   - Steuern:
       - Umsatzsteuer:
