@@ -66,10 +66,11 @@ const istStand = (wert: unknown): wert is string[] => Array.isArray(wert) && wer
 
 /*
  * Wann die Anlage EÜR eines Jahres abgegeben ist (#484, Stufe 3-5): gemeinsam mit einer Abgabe, je Betrieb erst mit der Abgabe jedes
- * Betriebs, den die letzte Abgabe des Jahres mit Stand als Betrieb des Jahres festhält (BETRIEBE_DES_JAHRES). Wie bei der gemeinsamen Abgabe öffnet
- * eine spätere Buchung oder das Ausschalten der Betriebe das Jahr nicht wieder; die Übersicht des Jahres rechnet dagegen weiter live
- * (betriebeDesJahres) und zeigt einen später „wertigen“ Betrieb als offen. Übermittelt oder vermerkt zählt gleich; nur erfolgreiche Abgaben zählen.
- * Nur Abgaben ohne festgehaltenen Stand rechnen betriebeDesJahres live; ohne Rechnung entschieden ist auch ein Jahr, in dem der Rückfall-Betrieb fehlt.
+ * Betriebs, der für das Jahr zählt. Erledigt ist es ohne Rechnung, sobald jeder Betrieb aus dem Stand der letzten Abgabe mit Stand
+ * (BETRIEBE_DES_JAHRES) abgegeben hat: Wie bei der gemeinsamen Abgabe öffnet dann eine spätere Buchung oder das Ausschalten der Betriebe das Jahr
+ * nicht wieder. Sonst entscheidet die Rechnung von heute (betriebeDesJahres), damit ein Betrieb, der seit dem Stand keine Werte mehr hat (IAB
+ * zurückgenommen), das Jahr nicht für immer offen hält. Offen ohne Rechnung ist ein Jahr, in dem der Rückfall-Betrieb fehlt.
+ * Übermittelt oder vermerkt zählt gleich; nur erfolgreiche Abgaben zählen.
  * `jahr`: nur dieses Jahr.
  */
 export async function euerAbgegebeneJahre(q: Db | Tx = db, jahr?: number): Promise<Set<number>> {
@@ -93,7 +94,8 @@ export async function euerAbgegebeneJahre(q: Db | Tx = db, jahr?: number): Promi
     [...je].map(async ([year, { ids, stand }]) => {
       if (ids.has(null)) return year;
       if (rueckfall && !ids.has(rueckfall)) return null;
-      return (stand ?? [...(await betriebeDesJahres(q, year))]).every((id) => ids.has(id)) ? year : null;
+      if (stand?.every((id) => ids.has(id))) return year;
+      return [...(await betriebeDesJahres(q, year))].every((id) => ids.has(id)) ? year : null;
     }),
   );
   return new Set(jahre.filter((year) => year !== null));
