@@ -293,7 +293,8 @@ export function toFields(extraction: Extraction): ExtractedFields {
     amounts.map((a) => a.taxRate),
     taxRateDate(daten, today()),
   );
-  if (eigenerSatz) warnings.push(eigenerSatz);
+  // Bei § 13b und Erwerb gibt es keine Bestätigung nach § 24 UStG und am Beleg keine 0 %
+  if (eigenerSatz && !netto) warnings.push(eigenerSatz);
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
   if (!keinBeleg && hinweis) warnings.push(hinweis);
