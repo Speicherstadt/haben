@@ -232,6 +232,9 @@ export function belegKurztext(quelle: AufstellungBelegQuelle): string {
   return teile.length === 0 ? "–" : teile.join(" · ");
 }
 
+// Freie Positionstexte können schon im Plural stehen oder „für“ enthalten. Zusammensetzungen wie „Nachzahlungszinsen“ bleiben erhalten.
+const ROLLENKOPF = /^(Gutschrift|Nachzahlung)(?:en)?(?:\s+für)?(?=\s|$)/i;
+
 /**
  * Die Rollen einer Quelle (#3590, #3745): Der Vorlagenname nennt Vorauszahlung, Abschlag, Miete oder Vorlage; ohne ihn
  * liefert jede Bezeichnung (fehlt sie, `beschreibung`) ihre Rolle aus dem Buchungstext („Gutschrift“, „Nachzahlung“).
@@ -247,20 +250,16 @@ function rollenVon(quelle: AufstellungBelegQuelle): { art: string; text: string 
   }
   const roh = quelle.bezeichnungen?.length ? quelle.bezeichnungen : [quelle.beschreibung ?? ""];
   const texte = [...new Set(roh.map((t) => t.trim()).filter((t) => t !== ""))];
-  const artVon = (text: string) => {
-    const klein = text.toLowerCase();
-    if (klein.startsWith("gutschrift")) return "gutschrift";
-    return klein.startsWith("nachzahlung") ? "nachzahlung" : "beleg";
-  };
-  return texte.map((text) => ({ art: artVon(text), text }));
+  return texte.map((text) => ({ art: ROLLENKOPF.exec(text)?.[1]?.toLowerCase() ?? "beleg", text }));
 }
 
 /** Texte einer Rolle (#3590, #3745): gemeinsamer Wortanfang vorn; Gutschrift/Nachzahlung mehrfach im Plural mit „für“. */
 function rollenTexte(texte: readonly string[], art: string): string {
   if (texte.length === 1) return texte[0]!;
-  const woerter = texte.map((t) => t.trim().split(/\s+/));
-  const plural = (art === "gutschrift" || art === "nachzahlung") && woerter.every((w) => w.length > 1);
-  const teile = plural ? woerter.map((w) => w.slice(1)) : woerter;
+  const plural = art === "gutschrift" ? "Gutschriften" : art === "nachzahlung" ? "Nachzahlungen" : "";
+  const kostenarten = plural ? [...new Set(texte.map((t) => t.replace(ROLLENKOPF, "").trim()))] : [];
+  const mitPlural = kostenarten.length > 0 && !kostenarten.includes("");
+  const teile = (mitPlural ? kostenarten : texte).map((t) => t.split(/\s+/));
   const erste = teile[0]!;
   // Gemeinsamer Wortanfang: Das erste Wort, das fehlt oder abweicht, beendet ihn — ohne Zählschleife.
   const abweichend = erste.findIndex((_wort, i) => !teile.every((w) => w.length > i && w[i] === erste[i]));
@@ -268,7 +267,7 @@ function rollenTexte(texte: readonly string[], art: string): string {
   const gemeinsam = gleich > 0 && teile.every((w) => w.length > gleich);
   const anfang = gemeinsam ? `${erste.slice(0, gleich).join(" ")} ` : "";
   const text = `${anfang}${teile.map((w) => w.slice(gemeinsam ? gleich : 0).join(" ")).join(" und ")}`;
-  return plural ? `${woerter[0]![0]}en für ${text}` : text;
+  return mitPlural ? `${plural} für ${text}` : text;
 }
 
 /** Kurztext eines Quelldokuments (#3590, #3745): `belegKurztext` oder Gruppen ohne Vorlagenname zusammengefasst, Rollen mit „einschließlich“. */
