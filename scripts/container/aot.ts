@@ -37,7 +37,8 @@ export async function vorabUebersetzen({ ausgabe, paketJson, ziel, aussen, vorab
     const server = join(ordner, "server");
     cpSync(join(ausgabe, "server"), server, { recursive: true });
     const einstieg = join(server, vorab ? "mit-vorab.mjs" : "index.mjs");
-    // Nacheinander wie mit --preload: Zwei `import` nebeneinander warteten nicht aufeinander, sobald die erste Datei `await` nutzt
+    // Nacheinander wie mit --preload: Zwei `import` nebeneinander warten nicht aufeinander, sobald die erste Datei
+    // `await` nutzt
     if (vorab) writeFileSync(einstieg, `await import(${JSON.stringify(resolve(vorab))});\nawait import("./index.mjs");\n`);
     const ergebnis = await Bun.build({
       entrypoints: [einstieg],

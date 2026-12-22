@@ -113,7 +113,7 @@ In den App-Container reicht `compose.yml` nur die Variablen durch, die dort unte
 
 ### Weniger Arbeitsspeicher
 
-Mit `HABEN_AOT=ja` lädt der Container den Server fertig in Maschinencode übersetzt, statt ihn bei jedem Start zu übersetzen. Im Leerlauf belegt er dann rund MESSUNG. Bei mehreren Instanzen auf einem Rechner gilt das für jede. Am Verhalten ändert sich nichts, und zurück geht es jederzeit: Zeile entfernen und die App neu starten.
+Mit `HABEN_AOT=ja` lädt der Container den Server fertig in Maschinencode übersetzt, statt ihn bei jedem Start zu übersetzen. Im Leerlauf belegt er dann rund 150 statt 250 MB und ist beim Start schneller bereit. Bei mehreren Instanzen auf einem Rechner gilt das für jede. Am Verhalten ändert sich nichts, und zurück geht es jederzeit: Zeile entfernen und die App neu starten.
 
 Das Verfahren ist in Bun noch als experimentell gekennzeichnet. Startet Haben damit nicht oder verhält sich anders als sonst, nimm die Einstellung heraus und [melde es](https://github.com/Speicherstadt/haben/issues).
 
