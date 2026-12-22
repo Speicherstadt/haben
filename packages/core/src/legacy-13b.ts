@@ -13,6 +13,11 @@ import { taxRatesOn } from "./tax-rate.ts";
  * dem Konto liegen teils auch Kategorien ohne § 13b.
  */
 
+/*
+ * Kz 67 (Vorsteuer daraus) gehört immer dazu: Als Kleinunternehmer lassen sich die Kategorien in Lexware Office nicht wählen
+ * (https://help.lexware.de/de-form/articles/930554), und sevDesk führt „ohne Vorsteuerabzug“ als eigene Regel.
+ */
+
 /** Sonstige Leistungen eines Unternehmers aus dem übrigen Gemeinschaftsgebiet (§ 13b Abs. 1 UStG), Vordruck USt 1 A */
 const EU: Pick<LegacyVatFields, "net" | "tax"> = { net: "46", tax: ["47", "67"] };
 /** Andere Leistungen (§ 13b Abs. 2 UStG): Unternehmer im Drittland, Bauleistungen */
@@ -42,9 +47,10 @@ const LEXWARE_CATEGORIES: Record<string, typeof EU> = {
 
 /**
  * Kategorie nach § 13b, auch eine, die Haben nicht kennt: „§13b“, „§ 13b“, auch mit geschütztem Leerzeichen. Als Text, weil
- * die Datenbank dasselbe Muster prüft (lexware-13b.ts in apps/web); gültig in JavaScript und PostgreSQL.
+ * die Datenbank dasselbe Muster prüft (lexware-13b.ts in apps/web). Die Leerzeichen stehen einzeln da: `\s` trifft in
+ * JavaScript mehr als in PostgreSQL, und der Beleg zählte dann doppelt.
  */
-export const LEXWARE_13B_PATTERN = "13[\\s\\u00a0\\u202f]*b";
+export const LEXWARE_13B_PATTERN = "13[ \\u00a0\\u2009\\u202f]*b";
 
 const PATTERN = new RegExp(LEXWARE_13B_PATTERN, "i");
 

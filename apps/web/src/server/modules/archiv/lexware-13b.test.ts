@@ -267,6 +267,24 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     ]);
     const { vouchers } = await lexoffice.legacyVouchersForPeriod({ period: "2026-03", direction: "alle", search: "", withPayments: true, limit: 50 });
     expect(vouchers.map((v) => [v.net, v.tax, v.gross])).toEqual([[30_000, 1_900, 31_900]]);
+
+    // Jahresexport: Steuersätze und Kategorien in belege.csv passen zu Netto und Steuer derselben Zeile
+    const { legacyFiles } = await import("./export-legacy.ts");
+    const files = new Map<string, unknown>();
+    for await (const file of legacyFiles(2026, [])) files.set(file.path, file.content);
+    const csv = new TextDecoder().decode(files.get("lexoffice/belege.csv") as Uint8Array).replaceAll('""', '"');
+    expect(csv).toContain(";300,00;19,00;319,00;EUR;");
+    const lists = [...csv.matchAll(/\[\{.*?\}\]/g)].map(([text]) => JSON.parse(text) as { rate: number; net: number; tax: number }[]);
+    expect(lists.map((rows) => rows.map((r) => [r.rate, r.net, r.tax]))).toEqual([
+      [
+        [1900, 10_000, 1_900],
+        [0, 20_000, 0],
+      ],
+      [
+        [1900, 10_000, 1_900],
+        [1900, 20_000, 0],
+      ],
+    ]);
   });
 
   it("Gutschrift des Lieferanten mindert dieselben Kennzahlen", async () => {
@@ -298,11 +316,11 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
   });
 
   it("Datenbank und Nachrechnung erkennen dieselben Schreibweisen", async () => {
-    const names = ["Beratung § 13b", "Beratung §\u00a013b", "Beratung §\u202f13b", "BERATUNG §13B"];
+    const names = ["Beratung § 13b", "Beratung §\u00a013b", "Beratung §\u202f13b", "BERATUNG §13B", "Beratung § 13\u00a0b", "Beratung § 13\u2009b"];
     await umzug(names.map((category, i) => ({ id: i + 1, date: "2026-05-20", total: 10, positions: [{ category, amount: 10 }] })));
     const year = await jahr();
-    expect(year.vat[0]).toMatchObject({ kz46: 4_000, kz66: 0, otherPurchases: 0 });
-    expect(year.ausgaben).toMatchObject({ net: 4_000, tax: 0 });
+    expect(year.vat[0]).toMatchObject({ kz46: 6_000, kz66: 0, otherPurchases: 0 });
+    expect(year.ausgaben).toMatchObject({ net: 6_000, tax: 0 });
   });
 
   it("Position mit Satz 0: die Steuer nach dem Regelsatz des Belegdatums", async () => {
@@ -332,6 +350,18 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
     const year = await jahr();
     expect(year.einnahmen).toEqual({ count: 1, net: 12_605, tax: 2_395, gross: 15_000 });
     expect(year.vat.every((m) => m.kz46 === 0 && m.kz47 === 0 && m.kz67 === 0)).toBe(true);
+  });
+
+  it("gleichnamige Kategorie aus einer anderen Quelle bleibt, wie sie ist", async () => {
+    await umzug([{ id: 1, date: "2026-02-10", total: 119, positions: [{ category: "Bürobedarf", amount: 119 }] }]);
+    // FastBill nennt nur den Namen der Kategorie, die Steuer ist dort schon getrennt (fastbill.ts)
+    await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      select 'fastbill/1', 'fastbill', import_id, type, direction, 'F-1', date, 'paid', 20000, 3800, 23800, '[{"rate":1900,"net":20000,"tax":3800}]'::jsonb,
+        '[{"categoryId":"Beratung §13b","name":"Beratung §13b","rate":1900,"net":20000,"tax":3800}]'::jsonb, '{}'::jsonb
+      from lexoffice_vouchers`;
+    const year = await jahr();
+    expect(year.ausgaben).toEqual({ count: 2, net: 30_000, tax: 5_700, gross: 35_700 });
+    expect(year.vat[0]).toMatchObject({ kz66: 5_700, kz46: 0, kz47: 0, kz67: 0, otherPurchases: 0 });
   });
 
   it("Buchung ohne Beleg mit § 13b-Kategorie zählt wie ein Beleg", async () => {
