@@ -76,6 +76,13 @@ describe("lexwareReverseCharge", () => {
     expect(unknownLexwareReverseCharge(positions, "2020-08-05")).toEqual([`Innergemeinschaftlicher Erwerb, ${percent}\u00a0%`]);
   });
 
+  it("Erwerb zu 0 % im Jahr 2026: null, nicht der Regelsatz", () => {
+    // Solarmodule, § 12 Abs. 3 Nr. 2 UStG: Kz 90 (Vordruck USt 1 A 2026, Zeile 27), nicht Kz 89 und 61
+    const positions = [position("Innergemeinschaftlicher Erwerb", 4_000, 0)];
+    expect(lexwareReverseCharge(positions, DATE)).toEqual([{ net: 4_000, vatFields: null }]);
+    expect(unknownLexwareReverseCharge(positions, DATE)).toEqual(["Innergemeinschaftlicher Erwerb, 0\u00a0%"]);
+  });
+
   it("andere Kategorien, auch mit ähnlichen Namen, sind keine", () => {
     const names = ["Fremdleistungen", "Beratung", "Werbung", "Bauleistungen", "Raum 13", "Innergemeinschaftliche Lieferung", "Erwerb", ""];
     expect(
