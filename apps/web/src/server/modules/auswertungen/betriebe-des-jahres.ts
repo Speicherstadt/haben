@@ -14,6 +14,8 @@ export const euerHatWerte = (data: { einnahmen: number; ausgaben: number; figure
  * vorliegt oder seine Anlage EÜR Werte hat: nach derselben Rechnung wie `euerIssues` (euerHatWerte), also Einnahmen oder Ausgaben der EÜR je
  * Betrieb (`euerJeBetrieb`, mit Zahlungen ans Finanzamt, verschobenen Vorauszahlungen und Anteilen an Zinsen und Zuschlägen) oder eine IAB-Korrektur.
  * Eine Anlage, bei der `euerIssues` „Keine Betriebseinnahmen und -ausgaben im Jahr“ meldet, ließe sich nicht abgeben und sperrte nur das Jahr.
+ * Ohne `euerJeBetrieb` (Betriebe ausgeschaltet) lässt sich für Betriebe ohne Abgabe nichts entscheiden: sie zählen alle, das Jahr bleibt offen,
+ * bis die Betriebe wieder eingeschaltet und abgegeben sind (die Karte meldet das als Fehler).
  * Den Durchlauf rechnet die Funktion nur, wenn ein Betrieb ohne Abgabe zu prüfen ist; `vorab` ist ein schon gerechneter Durchlauf des Jahres.
  */
 export async function betriebeDesJahres(q: Db | Tx, year: number, vorab?: JeBetrieb): Promise<Set<string>> {
@@ -30,7 +32,10 @@ export async function betriebeDesJahres(q: Db | Tx, year: number, vorab?: JeBetr
   const offen = betriebe.filter((b) => !dabei.has(b.id));
   if (offen.length === 0) return dabei;
   const alle = vorab ?? (await euerJeBetrieb(year, q));
-  if (!alle) return dabei;
+  if (!alle) {
+    for (const { id } of offen) dabei.add(id);
+    return dabei;
+  }
   await Promise.all(
     offen.map(async ({ id }) => {
       const euer = alle.je.get(id)?.euer;
