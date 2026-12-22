@@ -50,11 +50,13 @@ import {
 } from "./types.ts";
 import { type SevAsset, sevAssetSchema } from "./types-anlagen.ts";
 import {
+  SEV_ARCHIVE_LISTS,
   sevContactCustomFieldSchema,
   sevContactCustomFieldSettingSchema,
   sevFeedSchema,
   sevTagRelationSchema,
   sevTagSchema,
+  type SevArchiveListItem,
   type SevContactCustomField,
   type SevContactCustomFieldSetting,
   type SevFeed,
@@ -317,6 +319,11 @@ export class SevdeskClient {
     return objects[0]!;
   }
 
+  /** Listen nur fürs Archiv: Dateiablage, Ordner, Zeiten und Textvorlagen (#3629, SEV_ARCHIVE_LISTS) */
+  archiveList<K extends keyof typeof SEV_ARCHIVE_LISTS>(name: K): AsyncGenerator<SevArchiveListItem<K>> {
+    return pages(this.#connection, SEV_ARCHIVE_LISTS[name].path, {}, SEV_ARCHIVE_LISTS[name].schema) as AsyncGenerator<SevArchiveListItem<K>>;
+  }
+
   /** Korrekturen zu Zahlungsdifferenzen (Skonto, Gebühren, Sonstiges …), nicht in der OpenAPI (#3629) */
   accountingCorrections(): AsyncGenerator<SevAccountingCorrection> {
     return pages(this.#connection, "/AccountingCorrection", {}, sevAccountingCorrectionSchema);
@@ -388,5 +395,3 @@ export class SevdeskClient {
 function enc(id: string): string {
   return encodeURIComponent(id);
 }
-
-export { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";

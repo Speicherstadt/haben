@@ -185,6 +185,52 @@ function konto({ path, url, list }: SevdeskFakeRequest): Response | undefined {
       return list(tagRelation.objects);
     case "/Feed":
       return list(feed.objects);
+    // Dateiablage (#3629): eine Datei am Kontakt, dazu das PDF einer Rechnung, das der Plan über getPdf schon holt
+    case "/DocumentFolder":
+      return list([
+        { id: "1", objectName: "DocumentFolder", name: "Kunden" },
+        { id: "2", objectName: "DocumentFolder", name: "Berliner Kindl GmbH", parent: { id: "1" }, object: { id: "7", objectName: "Contact" } },
+      ]);
+    case "/Document":
+      return list([
+        {
+          id: "DA1",
+          objectName: "Document",
+          create: "2024-03-01T10:00:00+01:00",
+          object: { id: "7", objectName: "Contact" },
+          folder: { id: "2" },
+          filename: "Vertrag",
+          extension: "pdf",
+        },
+        {
+          id: "DA2",
+          objectName: "Document",
+          create: "2024-03-02T10:00:00+01:00",
+          baseObject: { id: "101", objectName: "Invoice" },
+          folder: { id: "2" },
+          filename: "RE-1001",
+          extension: "pdf",
+        },
+      ]);
+    case "/Document/DA1/download":
+      return new Response(new TextEncoder().encode("%PDF-1.4 Vertrag"), { headers: { "content-type": "application/pdf" } });
+    case "/ContactTimeTracking":
+      return list([
+        {
+          id: "T1",
+          objectName: "ContactTimeTracking",
+          contact: { id: "7" },
+          date: "2024-04-02",
+          quantity: "1.5",
+          hourlyNet: "80",
+          sumNet: "120",
+          description: "Beratung",
+        },
+      ]);
+    case "/TextTemplate":
+      return list([
+        { id: "TT1", objectName: "TextTemplate", name: "Kopftext", text: "<p>Guten Tag</p>", objectType: "RE", textType: "HEAD", category: "DOCUMENT" },
+      ]);
   }
   if (/^\/(Invoice|CreditNote)\/[^/]+\/getPdf$/.test(path)) return pdfAntwort(path.split("/")[2]!);
   if (/^\/Invoice\/[^/]+\/getXml$/.test(path)) return json({ error: { message: "keine E-Rechnung" } }, 400);
@@ -275,7 +321,10 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Sicherung aus der Web-Oberfläche wi
     expect(apiLauf!.status).toBe("fertig");
     const tabellen = (await gefuellt()).filter((t) => !vorher.has(t));
     const api = await bestand(sql, tabellen);
-    expect(Object.keys(api)).toEqual(expect.arrayContaining(["contacts", "lexoffice_vouchers", "lexoffice_voucher_files", "legacy_bank_transactions"]));
+    expect(Object.keys(api)).toEqual(
+      expect.arrayContaining(["contacts", "lexoffice_vouchers", "lexoffice_voucher_files", "legacy_bank_transactions", "archive_files"]),
+    );
+    expect(api.archive_files!.filter((r) => r.includes("sevDesk-Dateiablage"))).toHaveLength(1);
 
     // 2. Das Skript im Browser: Plan über die Aufzeichnung, ohne Token, mit der Anmeldung der Seite
     const speicher = speicherImArbeitsspeicher();
