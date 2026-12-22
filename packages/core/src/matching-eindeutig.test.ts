@@ -189,6 +189,7 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
     "Zahlung · Rechnung zur Bestellung 1001",
     "Zahlung · Store 1001",
     "Zahlung · Rechnung 1001A",
+    "Zahlung · 1001 Nächte, Hörbuch",
   ])("„%s“ nennt die Rechnung mit der Nummer 1001 nicht", (purpose) => {
     expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "1001" })])).toBeNull();
   });
@@ -210,14 +211,18 @@ describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnumm
 
   it.each<[string, boolean]>([
     ["2026-001 Webdesign Oktober", true],
-    ["Webdesign Oktober 2026-001", true],
+    ["Zahlung · 2026-001 Webdesign", true],
     ["Rechnung 2026001", true],
-    ["Bestellung 2026001", false],
-    ["Bestellung Nr. 2026-001", false],
-    ["Payment for Order 2026-001", false],
+    ["2026001 Webdesign", false],
+    ["2026-001-17", false],
+    ["2026-0012 Webdesign", false],
+    ["Webdesign Oktober 2026-001", false],
+    ["WC-2026-001", false],
+    ["Angebot AN-2026-001", false],
+    ["Bestell-Nr. 2026-001", false],
+    ["Kundennummer 2026-001", false],
     ["Zahlung #2026-001", false],
-    ["Webdesign 2026-0012", false],
-  ])("„%s“ und die Rechnung 2026-001: mit Trennzeichen reicht sie genau so geschrieben (%s)", (purpose, genannt) => {
+  ])("„%s“ und die Rechnung 2026-001: mit Trennzeichen reicht sie am Anfang eines Feldes (%s)", (purpose, genannt) => {
     expect(beimDienstleister(umsatz({ purpose }), [rechnung({ number: "2026-001" })]) !== null).toBe(genannt);
   });
 
@@ -270,6 +275,7 @@ describe("nenntRechnungImVorschlag", () => {
   it("die Bestellnummer reicht, außer der Umsatz nennt eine andere Rechnung", () => {
     const nennt = (purpose: string) => nenntRechnungImVorschlag(umsatz({ purpose }), rahmen);
     expect([nennt("Bestellung 4500012345"), nennt("Rechnung A-117 Bestellung 4500012345"), nennt("Danke")]).toEqual([true, false, false]);
+    expect(nennt("Rechnung 4500012345")).toBe(true);
   });
 });
 

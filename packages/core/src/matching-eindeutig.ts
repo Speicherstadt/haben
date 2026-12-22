@@ -74,6 +74,6 @@ export function eindeutigeRechnungszahlung(
  * Die zählt nicht, wenn er ausdrücklich eine andere Rechnung nennt: Bei einer Rahmenbestellung steht sie an jeder.
  */
 export function nenntRechnungImVorschlag(tx: MatchTransaction, item: OpenItem): boolean {
-  const posten = nenntAndereRechnung(tx.purpose, item.number) ? { ...item, orderReferences: [] } : item;
+  const posten = nenntAndereRechnung(tx.purpose, item.number, item.orderReferences) ? { ...item, orderReferences: [] } : item;
   return suggestMatches(tx, [posten], 1).some((vorschlag) => vorschlag.reasons.some(nenntPosten));
 }

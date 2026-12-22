@@ -76,7 +76,7 @@ describe("kannZurueckholen", () => {
     const anZahler = (purpose: string) =>
       kannZurueckholen(abgang({ counterpartyIban: IBAN, purpose }), eingang(), rechnung({ orderReferences: ["4500012345"] }));
 
-    it.each(["Erstattung RE-2026-0012", "Erstattung Rechnung A-117 Bestellung 4500012345", "Rechnungsnummer: 4711", "Schlussrechnung Nr. 12"])(
+    it.each(["Erstattung RE-2026-0012", "Erstattung Rechnung A-117 Bestellung 4500012345", "Rechnungsnummer: 4711", "Schlussrechnung Nr. 4712"])(
       "„%s“ nennt eine andere Rechnung und gehört zu der",
       (purpose) => expect(anZahler(purpose)).toBe(false),
     );
@@ -84,8 +84,18 @@ describe("kannZurueckholen", () => {
     it.each([
       "Erstattung RE-2026-0012 und RE-2026-0031",
       "Rückzahlung zur Rechnung vom 05.10.2026",
+      "Rückzahlung Rechnung 2026-0031",
+      "Rückzahlung Rechnung 2026-031",
+      "Rückzahlung Rechnung RG20260031",
+      "Rückzahlung Rechnung 4500012345",
       "Rechnung 05.10.2026",
-      "Rechnung 595,00 EUR",
+      "Rechnung 2026-10-05",
+      "Rechnung 10/2026",
+      "Rechnung 2026",
+      "Rechnung Q4/2026",
+      "Rechnung 595 EUR",
+      "Rechnung 1.190,00",
+      "Rechnung 2. Rate",
       "Rechnungsbetrag 595,00",
       "Referenz 4711",
       "Abrechnung 4711",

@@ -50,7 +50,7 @@ function gleicheGegenpartei(abgang: Abgang, eingang: MatchTransaction): boolean 
 export function kannZurueckholen(abgang: Abgang, eingang: MatchTransaction, item: OpenItem): boolean {
   if (abgang.bookingDate < eingang.bookingDate || abgang.amount > -eingang.amount) return false;
   if (abgang.amount < -eingang.amount && (abgang.anbieter || !istRueckgabe(abgang))) return false;
-  const andere = nenntAndereRechnung(abgang.purpose, item.number);
+  const andere = nenntAndereRechnung(abgang.purpose, item.number, item.orderReferences);
   return nenntRechnung(abgang, item, andere) || (abgang.offen && !andere && gleicheGegenpartei(abgang, eingang));
 }
 
