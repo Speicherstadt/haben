@@ -143,6 +143,16 @@ test("Fehlt der Kunde erst dem Server, steht die Meldung ebenso am Feld; solange
     await expect(feld).toHaveAccessibleDescription(/Der Kunde fehlt\./);
     await expect(feld).toBeFocused();
     await expect(page.getByRole("alert")).toHaveCount(0);
+    // Ein danach neu angelegter Kunde nimmt die Meldung mit, wie einer aus der Liste
+    await page.getByRole("button", { name: "Neuen Kunden anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+    await dialog.getByLabel("Name oder Firma").fill("Gärtnerei Sommer");
+    await dialog.getByLabel("Ort").fill("Regensburg");
+    await dialog.getByRole("button", { name: "Kunden anlegen" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(feld).toHaveValue(/Gärtnerei Sommer/);
+    await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Der Kunde fehlt.")).toHaveCount(0);
   } finally {
     await page.unroute("**/_serverFn/**");
   }
