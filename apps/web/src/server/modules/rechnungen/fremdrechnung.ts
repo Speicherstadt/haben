@@ -212,7 +212,7 @@ export async function adoptForeignInvoice(
  * Satz 4 UStG), nicht mit der Leistung; als Rechnung gebucht stünde sie zu früh in der Voranmeldung.
  */
 const PREPAYMENT = "386";
-const PREPAYMENT_TEXT = "Das ist eine Anzahlungsrechnung; Haben übernimmt hier nur Rechnungen über erbrachte Leistungen.";
+const PREPAYMENT_TEXT = "Eine Anzahlungsrechnung kannst du hier nicht übernehmen.";
 
 export interface ForeignInvoiceProposal extends FremdReferenzen {
   /** Woher die Werte stammen: eingebettetes ZUGFeRD, XRechnung oder gar nicht (dann tippt der Nutzer sie ein) */
