@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
@@ -10,6 +10,19 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
  * Photovoltaik (gewerblich). Mit eingeschalteten Betrieben geht die Anlage EÜR je Betrieb raus, übermittelt (Fake-Client mit ERiC-Prüfung, wo
  * ERiC da ist) oder vermerkt; die gemeinsame Abgabe ist gesperrt, ein Altjahr mit gemeinsamer Abgabe bleibt gemeinsam.
  */
+
+/** Review Runde 3b: zählt die Durchläufe der EÜR je Betrieb (euerJeBetrieb), die euerAbgegebeneJahre für die Fristen rechnet */
+const zaehler = vi.hoisted(() => ({ euerJeBetrieb: 0 }));
+vi.mock("../auswertungen/betriebe-euer.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../auswertungen/betriebe-euer.ts")>();
+  return {
+    ...original,
+    euerJeBetrieb: (...args: Parameters<typeof original.euerJeBetrieb>) => {
+      zaehler.euerJeBetrieb++;
+      return original.euerJeBetrieb(...args);
+    },
+  };
+});
 
 const TODAY = "2026-10-02";
 const YEAR = 2025;
@@ -817,4 +830,34 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect(stand.sent ?? stand.submitted, "Stand der Karte: abgegeben").not.toBeNull();
   }, 120_000);
 
+
+  /** Vermerk der Anlage EÜR eines Betriebs für ein Jahr, ohne Prüfung (wie die Tests oben) */
+  const vermerkDirekt = (jahr: number, betriebId: string) =>
+    sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, transfer_ticket)
+      values ('euer', ${jahr}, ${betriebId}, 'vermerk', true, 0, '', '{}', '', '', '', ${`et${jahr}${betriebId.slice(0, 6)}`})`;
+
+  /*
+   * Review Runde 3b, Befund 3 (Frage 4): Ein Jahr, in dem ein Betrieb ohne Werte keine Abgabe braucht, ist kein Zwischenstand, sondern der Dauerzustand
+   * jedes Jahres, bevor ein Betrieb begonnen oder nachdem er aufgehört hat. Für jedes solche Jahr rechnet euerAbgegebeneJahre bei jedem Aufruf die EÜR
+   * je Betrieb neu; listFristen läuft auf jeder Übersicht (ueberfaelligeFristen in getOverview), auf der Seite Fristen, im Kalender-Abo und im MCP.
+   * Hier: Beratung und Photovoltaik haben 2025 bis 2027 abgegeben, 2028 kommt die Vermietung dazu. Ab dann kostet jeder Aufruf drei Durchläufe.
+   */
+  it("Review Runde 3b: abgegebene Jahre rechnen bei der Fristprüfung nicht bei jedem Aufruf die EÜR je Betrieb neu", async () => {
+    await reset();
+    for (const jahr of [2026, 2027]) {
+      await rechnung(`${jahr}-05-10`, 100_000, "BER");
+      await rechnung(`${jahr}-06-10`, 50_000, "PV");
+    }
+    for (const jahr of [2025, 2026, 2027]) for (const b of [ber, pv]) await vermerkDirekt(jahr, b);
+    const { euerAbgegebeneJahre } = await import("../auswertungen/index.ts");
+    expect([...(await euerAbgegebeneJahre())].sort()).toEqual([2025, 2026, 2027]);
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Vermietung', 'selbstaendig', false, 'test', '2028-01-15T10:00:00Z')`;
+    expect([...(await euerAbgegebeneJahre())].sort()).toEqual([2025, 2026, 2027]);
+    zaehler.euerJeBetrieb = 0;
+    const start = performance.now();
+    await fristen.listFristen("2028-03-01");
+    console.info(`listFristen, drei abgegebene Jahre und ein neuer Betrieb: ${Math.round(performance.now() - start)} ms, ${zaehler.euerJeBetrieb} Durchläufe`);
+    expect(zaehler.euerJeBetrieb).toBe(0);
+  }, 180_000);
 });
