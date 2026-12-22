@@ -1,7 +1,8 @@
 import { betriebeAktiv } from "@haben/core";
 import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { betriebeDesJahres, listBetriebe, type Betrieb } from "../kostenstellen/index.ts";
+import { betriebeDesJahres } from "../auswertungen/index.ts";
+import { listBetriebe, type Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { AnnualError } from "./fehler.ts";
 

@@ -2,6 +2,7 @@ import { euerTotals, euerUstUmgliedern, type EuerFigures } from "@haben/elster";
 import { iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import {
   euerJeBetrieb,
+  type JeBetrieb,
   lohnZahlungenUmJahreswechsel,
   umsatzsteuerVorjahreUmJahreswechsel,
   vorauszahlungVorjahrHinweis,
@@ -14,7 +15,7 @@ import { aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
 import { AnnualError } from "./fehler.ts";
 import type { EuerYear } from "./typen.ts";
 
-export type JeBetrieb = NonNullable<Awaited<ReturnType<typeof euerJeBetrieb>>>;
+export type { JeBetrieb };
 
 /*
  * Anlage EÜR eines Betriebs (#484, Stufe 3, euerYear mit Betrieb): Zeilen, Entnahmen und Einlagen, IAB, Pauschalen und AVEÜR des Betriebs

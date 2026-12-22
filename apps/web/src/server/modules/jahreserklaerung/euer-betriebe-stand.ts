@@ -1,8 +1,8 @@
 import { db } from "../../db/index.ts";
+import { betriebeDesJahres, type JeBetrieb } from "../auswertungen/index.ts";
 import { afaBuchenStand } from "../buchhaltung/index.ts";
-import { betriebeDesJahres } from "../kostenstellen/index.ts";
 import { gesendeteEuerWerte, iabBerichtigungNoetig, abgabeImVerlauf, type Verlauf } from "./abgaben.ts";
-import { euerYearJeBetrieb, type JeBetrieb } from "./euer-betriebe.ts";
+import { euerYearJeBetrieb } from "./euer-betriebe.ts";
 import { abweichungHinweis, betriebIssues } from "./erklaerung-hinweise.ts";
 import { euerIssues } from "./euer-hinweise.ts";
 import type { Issue } from "./typen.ts";
@@ -14,7 +14,7 @@ import { erklaerteZeilen } from "./zeilenwerte.ts";
  */
 export async function euerBetriebeStand(year: number, today: string, alle: JeBetrieb, history: Verlauf, firmaIssues: Issue[]) {
   // Nur die Betriebe, die für das Jahr zählen (betriebeDesJahres), bekommen eine Abgabe angeboten
-  const dabei = await betriebeDesJahres(db, year);
+  const dabei = await betriebeDesJahres(db, year, alle);
   return Promise.all(
     alle.zuordnung.betriebe
       .filter((b) => dabei.has(b.id))

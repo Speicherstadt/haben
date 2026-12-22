@@ -2,7 +2,7 @@ import { faltZeile, fristUeberfaellig, periodKey, textWert, type Bundesland, typ
 import { and, eq, inArray } from "drizzle-orm";
 import { kleinunternehmerHistory, loadCompany } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
-import { euerAbgegebeneJahre } from "../kostenstellen/index.ts";
+import { euerAbgegebeneJahre } from "../auswertungen/index.ts";
 import { gbrGewstPflicht } from "../jahreserklaerung/index.ts";
 import { openAppealDeadlines } from "./postfach.ts";
 import { loadActiveCertificate } from "../elster/index.ts";

@@ -443,8 +443,8 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     ]);
   }, 120_000);
 
-  // Selbstprüfung 3-5, Befund 2: Was für ein Jahr zählt (betriebeDesJahres): der Rückfall-Betrieb, wer bis zum Jahresende angelegt ist, im Jahr bucht,
-  // einen IAB hat oder schon eine Abgabe; ein sonst später angelegter Betrieb nicht
+  // Selbstprüfung 3-5, Befund 2: Was für ein Jahr zählt (betriebeDesJahres): der Rückfall-Betrieb, wer schon abgegeben hat und wer Werte der EÜR hat
+  // (hier ein geprüfter IAB des Jahres); ein Betrieb ohne Werte nicht
   it("ein später angelegter Betrieb bekommt für das Jahr keine Abgabe, solange er dort keine Werte hat; ein IAB des Jahres zählt", async () => {
     await reset();
     const { euerAbgabeModus, abgabeBetrieb } = await import("./euer-abgabe-betrieb.ts");
@@ -455,7 +455,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     const namen = async () => (await annual.annualOverview(YEAR, TODAY)).euer.betriebe!.map((b) => b.betrieb.name);
     expect(await namen()).toEqual(["Beratung", "Photovoltaik"]);
     await expect(abgabeBetrieb("euer", YEAR, neu!.id)).rejects.toThrow(/keine Anlage EÜR/);
-    await sql`insert into iab_abzuege (jahr, betrag, art, bestand_vollstaendig, geprueft, betrieb_id) values (${YEAR}, 100000, 'neu', false, false, ${neu!.id})`;
+    await sql`insert into iab_abzuege (jahr, betrag, art, bestand_vollstaendig, geprueft, betrieb_id) values (${YEAR}, 100000, 'neu', true, true, ${neu!.id})`;
     expect(await namen()).toEqual(["Beratung", "Photovoltaik", "Lehrtätigkeit"]);
     await expect(abgabeBetrieb("euer", YEAR, neu!.id)).resolves.toMatchObject({ name: "Lehrtätigkeit" });
   }, 120_000);
@@ -486,9 +486,8 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect(protokoll?.filename).toBe(`EUER-${YEAR}-Photovoltaik-Protokoll.pdf`);
   }, 120_000);
 
-  // tdd-review 3-5: Ein Betrieb, der bis zum Jahresende angelegt ist, im Jahr aber keine Werte hat (Tätigkeit beendet oder erst im Folgejahr
-  // begonnen), zählt nach betriebeDesJahres für das Jahr. Seine Anlage EÜR sperrt euerIssues mit „Keine Betriebseinnahmen und -ausgaben im Jahr“:
-  // Haben erwartet eine Abgabe, die es nicht zulässt; Frist, „Alle abgegeben“ und der Wechsel zur Bilanz bleiben offen.
+  // tdd-review 3-5: Ein Betrieb ohne Werte im Jahr (Tätigkeit beendet oder erst im Folgejahr begonnen) zählt nicht für das Jahr; sonst sperrte
+  // seine Anlage EÜR euerIssues („Keine Betriebseinnahmen und -ausgaben im Jahr“), Frist, „Alle abgegeben“ und der Wechsel zur Bilanz blieben offen.
   it("tdd-review 3-5: jeder Betrieb, den Haben für das Jahr erwartet, lässt sich abgeben; danach ist die Frist erledigt", async () => {
     await reset();
     await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
@@ -600,9 +599,8 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect((await annual.loadAnnualProtocol(id))?.filename).toBe(`EUER-${YEAR - 1}-a-Set-Cookie-b-Protokoll.pdf`);
   }, 120_000);
 
-  // Runde 2 (3-5): betriebeDesJahres zählt einen Betrieb mit einer Anlage seiner KOST1, die bis zum Jahresende angeschafft ist, auch wenn sie
-  // vor dem Jahr abgegangen ist. Eine beendete Tätigkeit (Laptop 2023 gekauft, 2024 verkauft) zählt so in jedem Folgejahr, ohne Werte; ihre
-  // Anlage EÜR sperrt euerIssues („Keine Betriebseinnahmen“), die Frist bleibt offen wie in tdd-review 3-5, Finding 1.
+  // Runde 2 (3-5): Eine beendete Tätigkeit (Laptop 2023 gekauft, 2024 verkauft) hat in den Folgejahren keine Werte und zählt dort nicht; die
+  // Frist bleibt nicht an ihr hängen (tdd-review 3-5, Finding 1).
   it("Runde 2 3-5: eine vor dem Jahr abgegangene Anlage hält einen beendeten Betrieb nicht im Jahr; die Frist wird erledigt", async () => {
     await reset();
     const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)

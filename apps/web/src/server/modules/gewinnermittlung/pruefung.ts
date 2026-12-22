@@ -4,7 +4,7 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
 import { type Company, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { offeneAfaText } from "../../../lib/offene-afa.ts";
 import { offeneAfa } from "../buchhaltung/index.ts";
-import { euerAbgegebeneJahre } from "../kostenstellen/index.ts";
+import { euerAbgegebeneJahre } from "../auswertungen/index.ts";
 import { GewinnermittlungError } from "./eingabe.ts";
 
 type Beginn = { year: number; kind: "wechsel" | "direkt" };

@@ -96,6 +96,8 @@ async function gewinnOhneBetrieb(year: number, q: Db | Tx, z: BetriebeZuordnung,
   return euerErgebnis(year, new Map(), { einnahmen: nullen, ausgaben: nullen }, leer().nichtAbziehbar, plan.dep, plan.entnahmen).gewinn;
 }
 
+export type JeBetrieb = NonNullable<Awaited<ReturnType<typeof euerJeBetrieb>>>;
+
 /** Die EÜR jedes Betriebs im Jahr (`je`, nach der Reihenfolge der Betriebe) mit der Zuordnung, nach der sie gerechnet ist; null ohne eingeschaltete Betriebe */
 export async function euerJeBetrieb(year: number, q: Db | Tx = db): Promise<{ je: Map<string, BetriebEuer>; zuordnung: BetriebeZuordnung } | null> {
   const [z, ust] = await Promise.all([betriebeZuordnung(q), betriebeUstZahlungen(year, q)]);
