@@ -64,8 +64,39 @@ export function effectiveContactName(alias: string): SQL<string> {
 }
 
 /**
- * Steuersätze einer Rechnung ohne Positionen: Frühere Abrufe haben Satz 0 gespeichert, obwohl der Kopf Steuer nennt (#472).
- * Wie rateFromHead in @haben/import; `bigint`, weil Netto mal Satz über den Bereich von integer hinausgeht.
+ * Trinkgeld eines Ausgabebelegs in Cent mit dem Vorzeichen des Belegs, sonst 0. Nur solange die gespeicherten Kategorien
+ * genau den Positionen entsprechen: Seit #3637 steht das Trinkgeld als weitere Kategorie dahinter und ist schon aufgeteilt.
+ */
+function tipOutsideCategories(alias: string): string {
+  const { isVoucher, income } = sevdeskVoucher(alias);
+  const positions = `${alias}.raw->'positions'`;
+  const count = `case when jsonb_typeof(${positions}) = 'array' then jsonb_array_length(${positions}) else 0 end`;
+  const tip = `btrim(${alias}.raw->>'tip')`;
+  return `(case when ${isVoucher} and not ${income} and ${tip} ~ '^-?[0-9]+([.,][0-9]+)?$' and jsonb_array_length(${alias}.categories) > 0
+      and jsonb_array_length(${alias}.categories) = ${count}
+    then round(abs(replace(${tip}, ',', '.')::numeric) * 100)::bigint * case when ${alias}.gross < 0 then -1 else 1 end else 0 end)`;
+}
+
+/**
+ * Netto und Steuer je Satz mit dem Trinkgeld als Teil mit 0 %, wie mapSevVoucher mit taxesFromPositions in @haben/import:
+ * Der Rest zum Kopf geht beim Netto an den größten Satz, bei der Steuer an den größten mit Steuer.
+ */
+function taxesWithTip(alias: string, tip: string): string {
+  const size = "abs(sum((c.category->>'net')::bigint)) desc, min(c.position)";
+  return `(select jsonb_agg(jsonb_build_object('rate', r.rate,
+        'net', r.net + case when r.largest = 1 then ${alias}.net - r.total_net else 0 end,
+        'tax', r.tax + case when r.largest_taxed = 1 then ${alias}.tax - r.total_tax else 0 end) order by r.first)
+    from (select (c.category->>'rate')::int as rate, sum((c.category->>'net')::bigint) as net, sum((c.category->>'tax')::bigint) as tax, min(c.position) as first,
+        sum(sum((c.category->>'net')::bigint)) over () as total_net, sum(sum((c.category->>'tax')::bigint)) over () as total_tax,
+        row_number() over (order by ${size}) as largest, row_number() over (order by (c.category->>'rate')::int = 0, ${size}) as largest_taxed
+      from jsonb_array_elements(${alias}.categories || jsonb_build_object('rate', 0, 'net', ${tip}, 'tax', 0)) with ordinality as c(category, position)
+      group by 1) r)`;
+}
+
+/**
+ * Steuersätze eines Belegs. Zwei Stände früherer Abrufe rechnet Haben zur Laufzeit nach: Eine Rechnung ohne Positionen hat
+ * Satz 0 gespeichert, obwohl der Kopf Steuer nennt (#472); das Trinkgeld steckt im Netto des größten Satzes (#3629).
+ * Satz aus dem Kopf wie rateFromHead in @haben/import; `bigint`, weil Netto mal Satz über den Bereich von integer hinausgeht.
  */
 export function effectiveTaxes(alias: string): SQL<LegacyTaxRow[]> {
   const distance = `abs(${alias}.net::bigint * head.rate - ${alias}.tax::bigint * 10000)`;
@@ -76,7 +107,7 @@ export function effectiveTaxes(alias: string): SQL<LegacyTaxRow[]> {
     and jsonb_array_length(${alias}.taxes) = 1 and (${alias}.taxes->0->>'rate')::int = 0`;
   const taxes = `case when ${withoutPositions} then coalesce(${fromHead}, ${alias}.taxes) else ${alias}.taxes end`;
   const mirrored = `(select coalesce(jsonb_agg(jsonb_build_object('rate', (row->>'rate')::int, 'net', -(row->>'net')::bigint, 'tax', -(row->>'tax')::bigint)), '[]'::jsonb) from jsonb_array_elements(${taxes}) as row)`;
-  return sql.raw(`case when ${expenseCreditNote(alias)} then ${mirrored} when ${lexware13b(alias)} then ${lexware13bTaxes(alias)} else ${taxes} end`) as SQL<
-    LegacyTaxRow[]
-  >;
+  const tip = tipOutsideCategories(alias);
+  return sql.raw(`case when ${expenseCreditNote(alias)} then ${mirrored} when ${lexware13b(alias)} then ${lexware13bTaxes(alias)}
+    when ${tip} <> 0 then ${taxesWithTip(alias, tip)} else ${taxes} end`) as SQL<LegacyTaxRow[]>;
 }
