@@ -3,8 +3,9 @@ import { parseCamt053 } from "./camt.ts";
 import { StatementParseError } from "./errors.ts";
 
 /*
- * Ob ein Betrag Eingang oder Ausgabe ist, sagt in CAMT nur CdtDbtInd (ISO 20022: Pflicht, CRDT oder DBIT). Fehlt es oder
- * steht dort etwas anderes, darf aus einer Ausgabe kein Eingang werden.
+ * Ob ein Betrag Eingang oder Ausgabe ist, sagt in CAMT nur CdtDbtInd (CRDT oder DBIT): Pflicht bei Saldo und Umsatz,
+ * freiwillig am Posten (DFÜ-Abkommen, Anlage 3 V26.11, Kap. 7.1.5 bis 7.1.7). Fehlt es oder steht dort etwas anderes, darf
+ * aus einer Ausgabe kein Eingang werden.
  */
 const richtung = (wert: string | undefined) => (wert === undefined ? "" : `<CdtDbtInd>${wert}</CdtDbtInd>`);
 const umsatz = (wert: string | undefined, { status = "BOOK", posten = "" } = {}) =>
@@ -36,6 +37,11 @@ describe("Richtung in einer CAMT-Datei (CdtDbtInd)", () => {
 
   it.each(UNGUELTIG)("lehnt einen Saldo mit Richtung %j ab und nennt ihn", (wert) => {
     expect(() => lesen(saldo(wert))).toThrow(`Ungültige Richtung „${wert ?? ""}“ (Saldo CLBD)`);
+  });
+
+  it("lehnt einen negativen Betrag ab, statt aus Minus und DBIT einen Eingang zu machen", () => {
+    expect(() => lesen(umsatz("DBIT").replace("49.99", "-49.99"))).toThrow("Negativer Betrag „-49.99“ (Auszug 1, Umsatz 1).");
+    expect(() => lesen(saldo("DBIT").replace("49.99", "-49.99"))).toThrow("Negativer Betrag „-49.99“ (Saldo CLBD).");
   });
 
   it("nimmt für einen Posten ohne eigene Richtung die des Umsatzes und lehnt eine unbekannte ab", () => {

@@ -51,11 +51,14 @@ function attr(node: unknown, name: string, ...path: string[]): string | undefine
 
 /**
  * <Amt Ccy="EUR">12.34</Amt> mit <CdtDbtInd>DBIT</CdtDbtInd> → -1234. ISO 20022 erlaubt bis zu fünf
- * Nachkommastellen; was über den Cent hinausgeht, muss null sein. Ohne gültige Richtung ist das Vorzeichen offen: Fehler.
+ * Nachkommastellen; was über den Cent hinausgeht, muss null sein. Das Vorzeichen steht nur in CdtDbtInd: Pflicht bei Saldo
+ * und Umsatz, freiwillig am Posten (DFÜ-Abkommen, Anlage 3 V26.11, Kap. 7.1.5 bis 7.1.7), der Betrag ist nie negativ
+ * (ISO 20022, ActiveOrHistoricCurrencyAndAmount). Sonst würde aus einer Ausgabe still ein Eingang.
  */
 function signedAmount(amountNode: unknown, indicator: string | undefined, where: string): Cents {
   const raw = text(amountNode) ?? "";
   const cents = requireAmount(parseDotAmount(raw.trim().replace(/(\.\d{2})0{1,3}$/, "$1")), raw, where);
+  if (cents < 0) throw new StatementParseError(`Negativer Betrag „${raw}“ (${where}).`);
   if (indicator !== "CRDT" && indicator !== "DBIT") {
     throw new StatementParseError(`Ungültige Richtung „${indicator ?? ""}“ (${where}), erwartet CRDT für Eingang oder DBIT für Ausgabe.`);
   }
@@ -252,7 +255,8 @@ export function parseCamt053(xml: string): ParsedStatement {
         return;
       }
       const umsaetze = umsaetzeAus(entry, where, currency ?? "EUR");
-      txs.push(...umsaetze.txs);
+      // Nicht als Argumente (...): Ein Umsatz kann Hunderttausende Posten haben
+      for (const tx of umsaetze.txs) txs.push(tx);
       result.warnings.push(...umsaetze.warnings);
     });
   });
