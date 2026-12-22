@@ -130,6 +130,14 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(md).toContain("ELSTER-Zertifikat ist hinterlegt, gültig bis 31.03.2028");
   });
 
+  it("nennt bei einer Kreditkarte den Zweck im Wortlaut statt des gespeicherten Werts (#2615)", async () => {
+    await seed();
+    await sql`insert into bank_accounts (name, purpose, ledger_index) values ('Firmenkarte', 'kreditkarte', 1)`;
+    const text = doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now);
+    await sql`delete from bank_accounts where name = 'Firmenkarte'`;
+    expect(text.abschnitte.find((a) => a.titel.startsWith("2."))!.liste).toContain("Bankkonto „Firmenkarte“ (Kreditkarte)");
+  });
+
   it("beschreibt das Kassenbuch, sobald es Zeilen hat (#3363)", async () => {
     await seed();
     const erfassung = async () =>
