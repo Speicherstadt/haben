@@ -192,17 +192,38 @@ it("Vorschau mit „davon privat“ zeigt 3,80 €, wenn die gespeicherte Entnah
   });
 });
 
-it.each<Basis>(["brutto", "netto"])("neben „davon privat“ bekommt der Betrieb von 15,00 € statt 28,00 € seinen Teil nach Netto: 6,43 € (%s)", (basis) => {
-  // Von 100,00 € Telefon sind 40,00 € privat, dazu 40,00 € ganz privat: 15,00 € × 60 / 140 = 6,43 €, × 40 / 140 = 4,29 €
-  const zeilen: readonly Zeile[] = [
-    ["telefon", 6_000, 1_200],
-    ["privatentnahme", 4_000, 800],
-    ["privatentnahme", 4_000, 800],
+describe("Privatentnahme neben „davon privat“ im selben Satz", () => {
+  // Von 100,00 € Telefon sind 40,00 € privat, dazu 40,00 € ganz privat
+  const mitBeidem = (betrieb: number, davonPrivat: number, privat: number): readonly Zeile[] => [
+    ["telefon", 6_000, betrieb],
+    ["privatentnahme", 4_000, davonPrivat],
+    ["privatentnahme", 4_000, privat],
   ];
-  const { positionen } = oeffne(zeilen, basis, [{}, { parentId: 1 }, {}]);
-  const { gespeichert, vorschau } = ergebnis(positionen, { 1900: "15,00" }, basis);
-  expect(gespeichert[0]).toEqual(["telefon", 6_000, 643]);
-  expect(vorschau).toEqual([{ net: 6_000, tax: 643 }]);
+
+  it.each<Basis>(["brutto", "netto"])("28,00 € auf 15,00 € berichtigt (%s): Betrieb 15,00 € × 60 / 140 = 6,43 €", (basis) => {
+    const { positionen } = oeffne(mitBeidem(1_200, 800, 800), basis, [{}, { parentId: 1 }, {}]);
+    const { gespeichert, vorschau } = ergebnis(positionen, { 1900: "15,00" }, basis);
+    expect(gespeichert).toEqual(mitBeidem(643, 428, 429));
+    expect(vorschau).toEqual([{ net: 6_000, tax: 643 }]);
+  });
+
+  it("35,00 € auf 26,60 € berichtigt, „davon privat“ passt noch: Betrieb 26,60 € × 60 / 140 = 11,40 €", () => {
+    const { positionen } = oeffne(mitBeidem(1_740, 760, 1_000), "brutto", [{}, { parentId: 1 }, {}]);
+    expect(ergebnis(positionen, { 1900: "26,60" }, "brutto").gespeichert).toEqual(mitBeidem(1_140, 760, 760));
+  });
+
+  it("ein zweiter Satz zählt nicht mit: 9,80 € zu 7 % teilen sich in 7,00 € und 2,80 €", () => {
+    const siebenProzent: readonly Zeile[] = [
+      ["software", 10_000, 500, 700],
+      ["privatentnahme", 4_000, 200, 700],
+    ];
+    const { positionen } = oeffne([...mitBeidem(1_200, 800, 800), ...siebenProzent], "brutto", [{}, { parentId: 1 }]);
+    expect(ergebnis(positionen, { 1900: "15,00", 700: "9,80" }, "brutto").gespeichert).toEqual([
+      ...mitBeidem(643, 428, 429),
+      ["software", 10_000, 700],
+      ["privatentnahme", 4_000, 280],
+    ]);
+  });
 });
 
 it("Vorschau mit zwei Betrieben teilt die Steuer der Positionen wie das Speichern", () => {
