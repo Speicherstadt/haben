@@ -2,7 +2,7 @@
 export const ABSCHLUSS_NICHT_BESTAETIGT = "Haben kann den Jahresabschluss nicht bestätigen.";
 
 /** Offener Punkt des Jahresabschlusses, soweit der Browser ihn liest; `afa` wie in AbschlussHinweis */
-interface Punkt {
+export interface Punkt {
   tone: string;
   afa?: true | undefined;
 }

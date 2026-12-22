@@ -1,8 +1,8 @@
-import type { AbschlussAfaStand, BestaetigteAfa } from "../../../lib/offene-afa.ts";
+import { afaVorSteuern, afaWas, type AbschlussAfaStand, type BestaetigteAfa } from "../../../lib/offene-afa.ts";
 import type { Tx } from "../../db/index.ts";
 import { afaBuchenStand, bookDepreciationInTx, offeneAfa } from "../buchhaltung/index.ts";
 import { AbschlussError, closeYear, type AbschlussHinweis } from "../jahresabschluss/index.ts";
-import { steuernHaengenAmErgebnis } from "./koerperschaft.ts";
+import { steuernAmErgebnis } from "./koerperschaft.ts";
 
 /*
  * Fehlende AfA mit dem Jahresabschluss buchen (#3545). Steht hier und nicht im Jahresabschluss, weil es davon abhängt, ob
@@ -14,7 +14,8 @@ export async function abschlussAfa(year: number, today: string, issues: readonly
   if (!issues.some((i) => i.afa)) return null;
   const stand = await afaBuchenStand(year, today);
   const laufend = issues.some((i) => i.laufend);
-  return { ...stand, mitAbschluss: stand.buchbar && !laufend && !(await steuernHaengenAmErgebnis(year)) };
+  const steuern = await steuernAmErgebnis(year);
+  return { ...stand, steuern, mitAbschluss: stand.buchbar && !laufend && !steuern };
 }
 
 /** Wie closeYear; `afa` ist die in der Rückfrage bestätigte AfA, die in derselben Transaktion vorher gebucht wird */
@@ -33,9 +34,6 @@ async function bucheBestaetigteAfa(tx: Tx, year: number, today: string, bestaeti
   if (offen.anlagen + offen.fahrzeuge === 0) throw new AbschlussError(geaendert);
   const { booked, vehicles, summe } = await bookDepreciationInTx(tx, year, today);
   if (booked !== bestaetigt.anlagen || vehicles !== bestaetigt.fahrzeuge || summe !== bestaetigt.summe) throw new AbschlussError(geaendert);
-  if (await steuernHaengenAmErgebnis(year, tx)) {
-    throw new AbschlussError(
-      `Mit der AfA ${year} ändern sich Ergebnis und Steuern. Buche sie zuerst, prüfe danach die Steuerrückstellungen und schließe dann das Jahr ab.`,
-    );
-  }
+  const steuern = await steuernAmErgebnis(year, tx);
+  if (steuern) throw new AbschlussError(afaVorSteuern(afaWas(bestaetigt), steuern));
 }

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { sperrendePunkte } from "../../lib/jahresabschluss.ts";
-import { afaBuchenTexte, type AbschlussAfaStand } from "../../lib/offene-afa.ts";
+import { useId } from "react";
+import { sperrendePunkte, type Punkt } from "../../lib/jahresabschluss.ts";
+import { afaBuchenTexte, afaVorSteuern, type AbschlussAfaStand } from "../../lib/offene-afa.ts";
 import { useAfaBuchen } from "../AfaBuchen.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 
@@ -8,7 +9,7 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 interface PunkteDaten {
   year: number;
   kapitalgesellschaft: boolean;
-  issues: readonly { tone: string; text: string; laufend?: true | undefined; afa?: true | undefined }[];
+  issues: readonly (Punkt & { text: string; laufend?: true | undefined })[];
   afaBuchen: AbschlussAfaStand | null;
 }
 
@@ -21,6 +22,13 @@ export function OffenePunkte({ data }: { data: PunkteDaten }) {
     zuDenAnlagen: true,
   });
   const sperrend = new Set(sperrendePunkte(data));
+  const wannId = useId();
+  const wann =
+    afaBuchen &&
+    wannBuchen(
+      afaBuchen,
+      issues.some((i) => i.laufend),
+    );
   return (
     <>
       {issues.length > 0 && (
@@ -36,21 +44,18 @@ export function OffenePunkte({ data }: { data: PunkteDaten }) {
               </li>
             ))}
           </ul>
+          {wann && (
+            <p id={wannId} className="small muted" style={{ maxWidth: 760 }}>
+              {wann}
+            </p>
+          )}
           {afaBuchen &&
             (afaBuchen.buchbar ? (
-              <>
-                <p className="small muted" style={{ maxWidth: 760 }}>
-                  {reihenfolge(
-                    afaBuchen,
-                    issues.some((i) => i.laufend),
-                  )}
-                </p>
-                <div className="actions">
-                  <button type="button" className="btn" onClick={afa.oeffnen} disabled={afa.busy}>
-                    {afa.titel}
-                  </button>
-                </div>
-              </>
+              <div className="actions" style={wann ? undefined : { marginTop: 12 }}>
+                <button type="button" className="btn" onClick={afa.oeffnen} disabled={afa.busy} aria-describedby={wann ? wannId : undefined}>
+                  {afa.titel}
+                </button>
+              </div>
             ) : (
               <p style={{ marginBottom: 0 }}>
                 <Link to="/anlagen" search={{ jahr: year }}>
@@ -66,10 +71,14 @@ export function OffenePunkte({ data }: { data: PunkteDaten }) {
   );
 }
 
-/** Wann die AfA zu buchen ist: Hängen Steuern am Ergebnis, vor den Rückstellungen, sonst auch erst mit dem Abschluss */
-function reihenfolge(stand: AbschlussAfaStand, laufend: boolean): string | null {
+/** Wann die AfA zu buchen ist: Hängen Steuern an ihr, vor den Rückstellungen, sonst auch erst mit dem Abschluss */
+function wannBuchen(stand: AbschlussAfaStand, laufend: boolean): string | null {
   const { was } = afaBuchenTexte(stand);
-  if (stand.mitAbschluss) return `Buche die ${was} hier oder zusammen mit dem Abschluss.`;
+  if (!stand.buchbar) {
+    return laufend
+      ? "Buchen lässt sie sich ab dem letzten Monat des Wirtschaftsjahres, nach der AfA früherer Jahre."
+      : "Zuerst ist die AfA früherer Jahre zu buchen.";
+  }
   if (laufend) return null;
-  return `Buche die ${was} zuerst und prüfe danach die Steuerrückstellungen: Mit dem Ergebnis ändern sich auch die Steuern.`;
+  return stand.steuern ? afaVorSteuern(was, stand.steuern) : `Buche die ${was} hier oder zusammen mit dem Abschluss.`;
 }

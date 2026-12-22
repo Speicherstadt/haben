@@ -19,6 +19,7 @@ import {
 import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
+import type { SteuerGrund } from "../../../lib/offene-afa.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -318,16 +319,20 @@ export async function kapgSteuernJahr(year: number): Promise<{
 }
 
 /**
- * Hängen Steuern am Ergebnis des Jahres, sodass eine weitere Aufwandsbuchung sie noch ändert (#3545)? Ja, wenn eine
- * Rückstellung gebucht ist (jede Rechtsform) oder bei GmbH und UG auf das Ergebnis Steuer anfällt. Ohne gespeicherte
- * Angaben des Jahres ist das unbekannt und zählt als ja. Fällt vor dem Aufwand keine Steuer an, dann danach erst recht nicht.
+ * Warum am Ergebnis des Jahres Steuern hängen, sodass eine weitere Aufwandsbuchung sie noch ändert (#3545); null, wenn keine.
+ * Eine Rückstellung ist mit dem nötigen Erfüllungsbetrag anzusetzen (§ 249 Abs. 1 Satz 1, § 253 Abs. 1 Satz 2 HGB), die für
+ * Steuern also nach dem Ergebnis mit allem Aufwand. Eine gebuchte zählt in jeder Rechtsform; sonst rechnet Haben die Steuern
+ * nur für GmbH und UG, ohne gespeicherte Angaben des Jahres sind sie unbekannt. Fällt vor dem Aufwand keine Steuer an, dann
+ * danach erst recht nicht; ein angegebener Verlustrücktrag kann sich mit dem Verlust aber ändern (§ 10d Abs. 1 EStG).
  */
-export async function steuernHaengenAmErgebnis(year: number, q: Db | Tx = db): Promise<boolean> {
-  if (await rueckstellungGebucht(year, q)) return true;
-  if (!isKapitalgesellschaft((await loadCompany(q)).rechtsform)) return false;
+export async function steuernAmErgebnis(year: number, q: Db | Tx = db): Promise<SteuerGrund | null> {
+  if (await rueckstellungGebucht(year, q)) return "rueckstellung";
+  if (!isKapitalgesellschaft((await loadCompany(q)).rechtsform)) return null;
   const angaben = await storedAngaben(year, q);
   const s = angaben && (await berechne(year, angaben, q));
-  return !s || s.kst + s.soli + s.gewst > 0;
+  if (!s) return "angaben";
+  if (s.kst + s.soli + s.gewst > 0) return "steuern";
+  return (angaben.verlustruecktrag ?? 0) > 0 ? "ruecktrag" : null;
 }
 
 /**

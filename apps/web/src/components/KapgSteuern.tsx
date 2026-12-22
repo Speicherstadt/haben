@@ -154,7 +154,8 @@ function SteuerRechnung({ year, s, hebesatz }: { year: number; s: Steuern; hebes
       </ScrollTable>
       {(s.rueckstellung.kst < 0 || s.rueckstellung.gewst < 0) && (
         <p className="small" style={{ marginBottom: 0 }}>
-          Die Vorauszahlungen übersteigen die Steuer: Die Erstattung bucht ihr als Forderung gegen das Finanzamt mit der Steuerberatung.
+          Gebucht ist mehr als die Steuer. Ist eine Rückstellung zu hoch, storniert sie und bucht sie neu; zu hohe Vorauszahlungen bucht ihr als Forderung gegen
+          das Finanzamt mit der Steuerberatung.
         </p>
       )}
     </>

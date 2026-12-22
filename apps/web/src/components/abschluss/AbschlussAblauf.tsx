@@ -1,7 +1,7 @@
 import type { KapgSteuern } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { formatDate } from "../../lib/format.ts";
-import { sperrendePunkte } from "../../lib/jahresabschluss.ts";
+import { sperrendePunkte, type Punkt } from "../../lib/jahresabschluss.ts";
 import { Ablauf } from "../Ablauf.tsx";
 
 export const ABSCHLUSS_SCHRITTE = ["Offene Punkte klären", "Steuern", "Abschließen", "E-Bilanz senden", "Hinterlegen"] as const;
@@ -29,7 +29,7 @@ export interface AbschlussLage {
 export interface AbschlussDaten {
   year: number;
   status: unknown;
-  issues: readonly { tone: string; afa?: true | undefined }[];
+  issues: readonly Punkt[];
   /** Fehlende AfA; bucht der Abschluss sie mit, sperrt sie ihn nicht (#3545) */
   afaBuchen: { mitAbschluss: boolean } | null;
   steuern: { gespeichert: boolean; steuern: KapgSteuern | null } | null;

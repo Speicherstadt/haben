@@ -1,8 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { formatDateTime } from "../../lib/format.ts";
-import { ABSCHLUSS_NICHT_BESTAETIGT, sperrendePunkte } from "../../lib/jahresabschluss.ts";
+import { ABSCHLUSS_NICHT_BESTAETIGT, sperrendePunkte, type Punkt } from "../../lib/jahresabschluss.ts";
 import { afaBuchenTexte, type AbschlussAfaStand } from "../../lib/offene-afa.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { closeYearFn } from "../../server/functions/abschluss.ts";
@@ -15,7 +15,7 @@ interface AbschliessenDaten {
   year: number;
   kapitalgesellschaft: boolean;
   status: { closedAt: Date; entries: number; intact: boolean } | null;
-  issues: readonly { tone: string; afa?: true | undefined }[];
+  issues: readonly Punkt[];
   afaBuchen: AbschlussAfaStand | null;
 }
 
@@ -27,6 +27,7 @@ export function JahrAbschliessen({ data, jahrName }: { data: AbschliessenDaten; 
   const close = useServerFn(closeYearFn);
   const { busy, notice, run } = useAction();
   const [confirming, setConfirming] = useState(false);
+  const folgenId = useId();
   const afa = data.afaBuchen?.mitAbschluss ? data.afaBuchen : null;
   const texte = afa && afaBuchenTexte(afa);
   const bestaetigt = afa && { anlagen: afa.anlagen, summe: afa.summe, fahrzeuge: afa.fahrzeuge.length };
@@ -51,11 +52,17 @@ export function JahrAbschliessen({ data, jahrName }: { data: AbschliessenDaten; 
         </p>
       ) : (
         <>
-          <p className="small muted" style={{ marginTop: 0, maxWidth: 760 }}>
+          <p id={folgenId} className="small muted" style={{ marginTop: 0, maxWidth: 760 }}>
             {ENDGUELTIG} Haben hält Zahl und Prüfwert der Buchungen fest und zeigt hier, ob sie unverändert sind. Schließe erst ab, wenn die Steuerberatung den
             Abschluss freigegeben hat.{texte && ` Haben bucht dabei auch die fehlende ${texte.was} ${data.year}.`}
           </p>
-          <button type="button" className="btn btn-primary" disabled={busy || sperrendePunkte(data).length > 0} onClick={() => setConfirming(true)}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy || sperrendePunkte(data).length > 0}
+            aria-describedby={folgenId}
+            onClick={() => setConfirming(true)}
+          >
             {jahrName} abschließen
           </button>
           <ConfirmDialog
@@ -69,10 +76,13 @@ export function JahrAbschliessen({ data, jahrName }: { data: AbschliessenDaten; 
             onClose={() => setConfirming(false)}
           >
             <p>{ENDGUELTIG}</p>
-            {afa && (
+            {afa && texte && (
               <>
                 <AfaFolgen stand={afa} person={!data.kapitalgesellschaft} zuDenAnlagen />
-                <p>Bilanz und GuV auf dieser Seite enthalten das noch nicht. Um sie vorher damit zu sehen, brich hier ab und buche unter „Offene Punkte“.</p>
+                <p>
+                  Bilanz und GuV auf dieser Seite enthalten die {texte.was} noch nicht. Um sie vorher damit zu sehen, brich hier ab und buche unter „Offene
+                  Punkte“.
+                </p>
               </>
             )}
           </ConfirmDialog>
