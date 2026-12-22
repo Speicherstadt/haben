@@ -204,7 +204,7 @@ function EuerJeBetrieb({
     <div className="stack" style={{ gap: 8 }}>
       <div className="konten-kacheln betriebe-liste" role="group" aria-label="Anlage EÜR für">
         {betriebe.map((b) => {
-          const fehler = b.issues.filter((i) => i.tone === "fehler").length;
+          const fehler = cardIssues(b.issues).warnings;
           const stand = b.sent ? (
             <Status tone="ok" inline>
               Übermittelt
