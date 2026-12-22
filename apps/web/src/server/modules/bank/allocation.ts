@@ -147,7 +147,7 @@ export const angezeigterRest = inCents(z.number().int()).optional();
 export function assertAngezeigterRest(open: Cents, angezeigt: Cents | undefined): void {
   if (angezeigt === undefined || angezeigt === open) return;
   throw new BankError(
-    `Der offene Betrag hat sich inzwischen geändert: Offen sind jetzt ${formatEuro(open)}, nicht ${formatEuro(angezeigt)}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
+    `Der offene Betrag hat sich inzwischen geändert: Offen sind jetzt ${formatEuro(Math.abs(open))}, nicht ${formatEuro(Math.abs(angezeigt))}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
   );
 }
 
