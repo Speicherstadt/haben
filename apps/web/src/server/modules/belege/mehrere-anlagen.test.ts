@@ -43,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
+  let kostenstellen: typeof import("../kostenstellen/index.ts");
   const actor = "mehrere-anlagen";
   let seq = 0;
 
@@ -55,17 +56,18 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
+    kostenstellen = await import("../kostenstellen/index.ts");
   }, 30_000);
   afterAll(async () => {
     await sql?.end();
   });
 
-  async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", { kleinunternehmer = false, art = "ist" } = {}) {
+  async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", { kleinunternehmer = false, art = "ist", rechtsform = "einzelunternehmen" } = {}) {
     await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts,
       cash_entries, asset_depreciations, assets, journal_lines, journal_entries, document_splits, document_amounts, documents,
-      cost_centers, year_closings, company cascade`;
-    await sql`insert into company(id,name,strasse,plz,ort,email,steuernummer,bundesland,versteuerung,kontenrahmen,kleinunternehmer)
-      values(1,'Testfirma','Testweg 1','93047','Regensburg','test@example.com','198/113/10010','BY',${art},${kontenrahmen},${kleinunternehmer})`;
+      cost_centers, betriebe, year_closings, company cascade`;
+    await sql`insert into company(id,name,strasse,plz,ort,email,steuernummer,bundesland,versteuerung,kontenrahmen,kleinunternehmer,rechtsform)
+      values(1,'Testfirma','Testweg 1','93047','Regensburg','test@example.com','198/113/10010','BY',${art},${kontenrahmen},${kleinunternehmer},${rechtsform})`;
   }
 
   const eingabe = (positions: Position[], weitere: Partial<DocumentInput> = {}): DocumentInput => ({
@@ -159,6 +161,12 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
       ["0490", summe("0490")],
     ]);
     expect(je.reduce((s, a) => s + a.cost, 0) + gebucht.find((z) => z.account === "1576")!.debit).toBe(99_999 + 19_000);
+    // Von Hand, je Zeile gerundet und der Restcent an der ersten: Steuer 63,34 + 63,33 + 63,33, abziehbar 31,66 + 31,67 + 31,67
+    expect(je.map((a) => [a.name, a.cost])).toEqual([
+      ["Heißgetränkeautomat", 36_499],
+      ["Kaltgetränkeautomat", 36_501],
+      ["Kartenleser", 36_499],
+    ]);
   });
 
   it("mehrere Positionen ohne Angabe bleiben eine Anlage, wie bisher", async () => {
@@ -199,6 +207,98 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
     expect((await anlagen(id)).map((a) => a.cost)).toEqual([70_000, 70_000]);
     const zuTeuer = await entwurf([position(70_000, 1), position(90_000, 2)], { asset: LESER, furtherAssets: [{ ...LESER, name: "Monitor" }] });
     await expect(documents.bookDocument(actor, zuTeuer)).rejects.toThrow(/„Monitor“: .*800/);
+  });
+
+  it("GmbH: je Gerät eine Anlage, eine Buchung", async () => {
+    await reset("SKR04", { rechtsform: "gmbh", art: "soll" });
+    const id = await entwurf([position(100_000, 1), position(200_000, 2)]);
+    await documents.bookDocument(actor, id);
+    expect((await anlagen(id)).map((a) => a.cost)).toEqual([200_000, 100_000]);
+    expect(await soll(id)).toEqual([
+      { account: "0690", debit: 300_000 },
+      { account: "1406", debit: 57_000 },
+    ]);
+  });
+
+  it.each([
+    ["innergemeinschaftlichem Erwerb", { reverseCharge: "ig_erwerb", supplierUstId: "ATU12345678" }, /Innergemeinschaftlicher Erwerb mit/],
+    ["Fremdwährung", { currency: "USD", exchangeRate: "1.1000" }, /Fremdwährung mit/],
+  ] as const)("bei %s nur ein Anlagegut", async (_fall, weitere, meldung) => {
+    await reset();
+    const id = await entwurf([position(100_000, 1), position(200_000, 2)], weitere as Partial<DocumentInput>);
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(meldung);
+    expect(await sql`select count(*)::int as n from assets`).toEqual([{ n: 0 }]);
+  });
+
+  describe("Abrechnung über einen Zeitraum (#3005): gebucht wird die Differenz, die Positionen sind nur die Aufstellung", () => {
+    // 1.000 € netto Kosten zu 19 %, 833 € vorausbezahlt, Saldo 357 €: gebucht werden 300 € und 57 € Vorsteuer
+    const abrechnung = { abrechnung: { aufwand: 119_000, zahlungen: [83_300], saldo: 35_700, kostensumme: 119_000, betrag: 35_700 } } as Partial<DocumentInput>;
+    const NOTEBOOK: Asset = { name: "Notebook", kind: "edv", method: "digital", usefulLifeMonths: null };
+
+    it("ein Anlagegut: Kosten und Konto im Verzeichnis wie in der Buchung", async () => {
+      await reset();
+      const id = await entwurf([position(60_000, null), position(40_000, null)], { ...abrechnung, asset: NOTEBOOK, furtherAssets: [] });
+      await documents.bookDocument(actor, id);
+      expect((await anlagen(id)).map((a) => [a.account, a.cost])).toEqual([["0420", 30_000]]);
+      expect(await soll(id)).toEqual([
+        { account: "0420", debit: 30_000 },
+        { account: "1576", debit: 5_700 },
+      ]);
+    });
+
+    it("die GWG-Grenze gilt für die gebuchte Differenz", async () => {
+      await reset();
+      const id = await entwurf([position(100_000, null)], { ...abrechnung, asset: LESER, furtherAssets: [] });
+      await documents.bookDocument(actor, id);
+      expect((await anlagen(id)).map((a) => a.cost)).toEqual([30_000]);
+    });
+
+    it("mehrere Anlagegüter gehen nicht", async () => {
+      await reset();
+      const id = await entwurf([position(60_000, 1), position(40_000, 2)], abrechnung);
+      await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Abrechnung .*nur ein Anlagegut/);
+      expect(await sql`select count(*)::int as n from assets`).toEqual([{ n: 0 }]);
+    });
+  });
+
+  it("nennt die Anlagen in der Reihenfolge des Belegs, auch bei gleichen Namen und nach dem Umbenennen", async () => {
+    await reset();
+    const id = await entwurf([position(100_000, 1), position(200_000, 2), position(300_000, 3)], { furtherAssets: [HEISS, KALT] });
+    await documents.bookDocument(actor, id);
+    const namen = async () => (await assets.assetsOfDocument(id)).map((a) => a.name);
+    expect(await namen()).toEqual(["Kaltgetränkeautomat", "Heißgetränkeautomat", "Kaltgetränkeautomat"]);
+    const [erste] = await assets.assetsOfDocument(id);
+    await sql`update assets set name = 'Zapfanlage' where id = ${erste!.id}`;
+    expect(await namen()).toEqual(["Zapfanlage", "Heißgetränkeautomat", "Kaltgetränkeautomat"]);
+    // Dieselbe Nummer am selben Beleg gibt es nicht zweimal, auch nicht neben einer Anlage von vor #1469 ohne Nummer
+    const doppelt = (
+      nummer: number | null,
+    ) => sql`insert into assets(name, kind, account, method, acquisition_date, cost, useful_life_months, document_id, document_asset_number)
+      values('Doppelt', 'sonstiges', '0490', 'linear', '2026-11-04', 100, 60, ${id}, ${nummer})`;
+    await expect(doppelt(2)).rejects.toThrow(/assets_document_asset_number/);
+    await expect(doppelt(null)).rejects.toThrow(/assets_document_asset_number/);
+  });
+
+  it("„Beim Kauf Vorsteuer gezogen“ gilt je Anlage: ohne ausgewiesene Steuer nicht vorbelegt (§ 3 Abs. 1b Satz 2 UStG)", async () => {
+    await reset();
+    const id = await entwurf([position(100_000, 1, { taxRate: 0 as Position["taxRate"] }), position(200_000, 2)]);
+    await documents.bookDocument(actor, id);
+    const je = await Promise.all((await assets.assetsOfDocument(id)).map(async (a) => (await assets.getAsset(a.id))!.documentInputVat));
+    expect(je).toEqual([false, true]);
+  });
+
+  it("„Beim Kauf Vorsteuer gezogen“ bei zwei Betrieben: nur die Anlage des Betriebs mit Vorsteuerabzug", async () => {
+    await reset();
+    await sql`update company set taetigkeit = 'Photovoltaik', einkunftsart = 'gewerbe'`;
+    await kostenstellen.setBetriebe(actor, true);
+    const [pv] = await kostenstellen.listBetriebe();
+    const lehre = await kostenstellen.createBetrieb(actor, { name: "Lehrtätigkeit", einkunftsart: "selbstaendig", ohneVorsteuerabzug: true });
+    const kost = (code: string, betriebId: string) => kostenstellen.createCostCenter(actor, { dimension: "kost1", code, name: code, betriebId });
+    const id = await entwurf([position(100_000, 1, { kost1Id: await kost("LEHRE", lehre) }), position(200_000, 2, { kost1Id: await kost("PV", pv!.id) })]);
+    await documents.bookDocument(actor, id);
+    expect((await anlagen(id)).map((a) => a.cost)).toEqual([200_000, 119_000]);
+    const je = await Promise.all((await assets.assetsOfDocument(id)).map(async (a) => (await assets.getAsset(a.id))!.documentInputVat));
+    expect(je).toEqual([false, true]);
   });
 
   it("neben anderen Kategorien gibt es weiter keine Anlage", async () => {

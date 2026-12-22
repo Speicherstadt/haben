@@ -246,7 +246,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       const t = await token(["belege:bearbeiten", "belege:buchen"]);
       const id = await beleg();
       const automat = { name: "Automat", kind: "sonstiges", method: "linear", usefulLifeMonths: 60 };
-      const leser = { name: "Kartenleser", kind: "sonstiges", method: "gwg", usefulLifeMonths: null };
+      const leser = { name: "Akzeptor", kind: "sonstiges", method: "gwg", usefulLifeMonths: null };
       const zeile = (net: number, assetNumber: number) => ({ category: "anlage", taxRate: 1900, net, assetNumber });
       const geaendert = await send(t, "PATCH", `/belege/${id}`, {
         version: await version(t, id),
@@ -264,11 +264,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
 
       const gebucht = await send(t, "POST", `/belege/${id}/buchen`, { version: await version(t, id) });
       expect(gebucht.status).toBe(200);
-      const zeilen = await sql`select id, name, cost from assets where document_id = ${id} order by name`;
+      const zeilen = await sql`select id, name, cost from assets where document_id = ${id} order by cost desc`;
       expect(zeilen.map((a) => [a.name, a.cost])).toEqual([
         ["Automat", 920_000],
-        ["Kartenleser", 30_000],
+        ["Akzeptor", 30_000],
       ]);
+      // Die Reihenfolge ist die von asset und furtherAssets, nicht die der Namen
       expect(gebucht.json).toMatchObject({ assetId: zeilen[0]!.id, assetIds: zeilen.map((a) => a.id) });
     });
 
