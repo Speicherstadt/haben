@@ -152,6 +152,37 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export: Sammelkreditor für Belege ohne
     20_000,
   );
 
+  it.each([
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+  ] as const)(
+    "%s, %s: Storno nach dem abgegebenen Stapel gleicht den Sammelkreditor aus wie den Kreditor eines Lieferanten (#452)",
+    async (kr, versteuerung) => {
+      await reset(kr, versteuerung);
+      await sql`delete from vat_returns`;
+      await datev.saveDatevNumbers(actor, einstellung(70000), ANFANG_2026);
+      const papierwerk = await contacts.createContact(actor, lieferant("Papierwerk Süd AG", { kreditorNr: 70001 }));
+      const mitLieferant = await beleg(papierwerk.id, 119_00, "2026-11-20");
+      const parkschein = await beleg(null, 11_90, "2026-11-20");
+      // Der Stapel 2026 geht Anfang 2027 an die Kanzlei, beide Belege sind offen
+      await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 11, 'sent', 0, 0, 0, 0, now())`;
+      const stapel2026 = salden((await datev.datevExport(2026, new Date(2027, 0, 5), inhaber)).bytes);
+      expect([stapel2026.get("70001"), stapel2026.get("70000")]).toEqual([-119_00, -11_90]);
+      // Danach storniert; November ist gemeldet, also tragen beide Stornos den Tag des Stornos im Januar 2027
+      const { cancelDocument } = await import("../belege/cancellation.ts");
+      for (const id of [mitLieferant, parkschein])
+        expect((await cancelDocument(actor, id, { reason: "doppelt erfasst" }, "2027-01-12")).date).toBe("2027-01-12");
+      const stapel2027 = salden((await datev.datevExport(2027, new Date(2027, 1, 1), inhaber)).bytes);
+      await sql`delete from vat_returns`;
+
+      // Bei der Kanzlei, über beide abgegebenen Stapel: Jeder Kreditor ist ausgeglichen, das Sammelkonto kommt nicht vor
+      const summe = (konto: string) => (stapel2026.get(konto) ?? 0) + (stapel2027.get(konto) ?? 0);
+      expect(summe("70001")).toBe(0);
+      expect({ sammelkreditor: summe("70000"), sammelkonto: summe(SAMMELKONTO[kr]) }).toEqual({ sammelkreditor: 0, sammelkonto: 0 });
+    },
+    20_000,
+  );
+
   it("ohne Eintrag lehnt der Export einen Beleg ohne Lieferanten ab wie bisher", async () => {
     await reset("SKR03", "soll");
     await datev.saveDatevNumbers(actor, einstellung(null), ANFANG_2026);
