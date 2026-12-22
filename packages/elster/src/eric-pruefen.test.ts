@@ -97,7 +97,7 @@ describe.skipIf(!mockHome)("pruefeEric mit dem ERiC-Nachbau", WORKER, () => {
     const ergebnis = await pruefeEric(eingabe({ ericHome: ericHome(true), herstellerId: "00000" }));
     expect(ergebnis.ok).toBe(false);
     expect(ergebnis.herstellerIdAngenommen).toBe(false);
-    expect(ergebnis.proben[0]).toMatchObject({ ok: false, code: 99, meldungen: ["Die HerstellerID ist nicht zugelassen."] });
+    expect(ergebnis.proben[0]).toMatchObject({ ok: false, code: 610001002, message: "Die HerstellerID ist nicht zugelassen." });
     expect(ericPruefungAlsText(ergebnis)).toContain("Hersteller-ID angenommen: nein");
   });
 
@@ -168,7 +168,7 @@ describe("pruefeEric: Grenzfälle", WORKER, () => {
 });
 
 describe("ericPruefungAlsText: Erfolg und Fehlschlag", () => {
-  const probe = { name: "Probe", datenartVersion: "X_1", ok: true, code: 0, message: "", meldungen: [] as string[] };
+  const probe = { name: "Probe", datenartVersion: "X_1", ok: true, code: 0, message: "" };
   const basis: EricPruefung = { ok: true, fehler: [], ericHome: "/e", version: "45.1.3.0", herstellerIdAngenommen: true, proben: [probe] };
 
   it("Erfolg: Version, Haken und Schlusszeile", () => {
@@ -178,14 +178,14 @@ describe("ericPruefungAlsText: Erfolg und Fehlschlag", () => {
     expect(text.split("\n").at(-1)).toBe("ERiC prüft ohne Fehler.");
   });
 
-  it("Fehlschlag: Kreuz, Code, Text von ERiC, Meldungen eingerückt, Schlusszeile", () => {
+  it("Fehlschlag: Kreuz, Code, Grund von ERiC, Schlusszeile", () => {
     const text = ericPruefungAlsText({
       ...basis,
       ok: false,
       herstellerIdAngenommen: false,
-      proben: [{ ...probe, ok: false, code: 99, message: "Text zu 99", meldungen: ["Die HerstellerID ist nicht zugelassen."] }],
+      proben: [{ ...probe, ok: false, code: 610001002, message: "Die HerstellerID ist nicht zugelassen." }],
     });
-    expect(text).toContain("✗ Probe (X_1): 99 Text zu 99\n    Die HerstellerID ist nicht zugelassen.");
+    expect(text).toContain("✗ Probe (X_1): 610001002 Die HerstellerID ist nicht zugelassen.");
     expect(text.split("\n").at(-1)).toBe("ERiC-Prüfung fehlgeschlagen.");
   });
 });

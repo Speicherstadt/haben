@@ -2,9 +2,12 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
 import { createServer } from "node:https";
+import { mitVorab } from "./vorab.ts";
 
 /** TLS vor dem unveränderten Produktionsbuild, wie im Betrieb der Reverse Proxy. Nur im isolierten E2E-Lauf. */
-const child = spawn(process.execPath, [".output/server/index.mjs"], { env: { ...process.env, PORT: "3219" }, stdio: "inherit" });
+const befehl = process.env.SSO_E2E_SERVER_COMMAND!;
+// exec: kill() trifft den Server selbst, nicht nur die Shell
+const child = spawn("sh", ["-c", `exec ${befehl}`], { env: mitVorab(befehl, { ...process.env, PORT: "3219" }), stdio: "inherit" });
 const proxy = createServer({ cert: readFileSync(process.env.SSO_E2E_TLS_CERT!), key: readFileSync(process.env.SSO_E2E_TLS_KEY!) }, (req, res) => {
   const upstream = request(
     { hostname: "127.0.0.1", port: 3219, path: req.url, method: req.method, headers: { ...req.headers, "x-forwarded-proto": "https" } },

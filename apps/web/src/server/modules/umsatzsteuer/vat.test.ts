@@ -1,5 +1,5 @@
 import { EricGeprueftClient } from "../../test-eric.ts";
-import type { ElsterClient } from "@haben/elster";
+import { FakeElsterClient, type ElsterClient } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -176,6 +176,16 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung (Postgres)", () => {
     const [row] = await sql`select status from vat_returns where id = ${draft.id}`;
     expect(row?.status).toBe("draft");
     await expect(sql`delete from vat_return_submissions`).rejects.toThrow(/nur ergänzt/);
+  });
+
+  it("eine abgelehnte Prüfung nennt den Grund, auch im Verlauf", async () => {
+    const draft = await vat.saveDraft(actor, period, { kz81: 100_000, kz86: 0, kz66: 0 });
+    // Der simulierte Client lehnt eine Voranmeldung ohne Kz 83 ab; Haben setzt sie immer, deshalb fällt sie hier unterwegs weg
+    const client = new FakeElsterClient();
+    const ohneKz83: ElsterClient = { ...liveClient(), validate: (xml) => client.validate(xml.replace(/<Kz83>[^<]*<\/Kz83>/, "")) };
+    const grund = { ok: false, code: 610001002, message: "Bitte machen Sie Angaben im Feld „Kz 83“." };
+    expect(await vat.submitReturn(actor, draft.id, ohneKz83, { kind: "validate", herstellerId: "12345" })).toMatchObject(grund);
+    expect(await vat.submissionsFor([draft.id])).toMatchObject([{ kind: "validate", ...grund }]);
   });
 
   it("verlangt vollständige Firmendaten", async () => {

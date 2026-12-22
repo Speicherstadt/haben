@@ -3,7 +3,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
-import { BankError, closedProviderAccount, keinAbrufStillgelegt } from "../bank/index.ts";
+import { BankError, closedProviderAccount, keinAbrufStillgelegt, zuordnenNachImport } from "../bank/index.ts";
 import { abrufFaellig, dayOf, type EtsyRhythmus, gebuehrenBisAm, naechsterAbrufStart } from "./abruf-regeln.ts";
 import { etsyClientFor, EtsyError, loadEtsyConnection, storeEtsySecret } from "./connections.ts";
 import { importEtsyLedger, type EtsyImportResult } from "./import.ts";
@@ -72,9 +72,15 @@ export function syncEtsy(actor: string, now = new Date(), ausloeser: AbrufAusloe
             ]
           : [],
       }),
-  ).finally(() => {
-    laufend = null;
-  });
+  )
+    // Wie beim Bankabruf: nach dem Lauf, damit ein Fehler der Automatik den Abruf nicht scheitern lässt
+    .then(async (result) => {
+      if (result.added > 0) await zuordnenNachImport();
+      return result;
+    })
+    .finally(() => {
+      laufend = null;
+    });
   return laufend;
 }
 

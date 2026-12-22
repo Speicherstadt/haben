@@ -28,7 +28,8 @@ vi.mock("./modules/bank/index.ts", () => ({
   runExistingDuplicateCheck: jobs.runExistingDuplicateCheck,
 }));
 vi.mock("./modules/elster/index.ts", () => ({ elsterClient: vi.fn(), elsterMode: () => "simuliert" }));
-vi.mock("./env.ts", () => ({ env: () => ({}) }));
+// Ohne DATABASE_URL nähme postgres.js PGHOST/PGDATABASE oder localhost:5432, und „Protokoll der Webhooks“ löschte dort Zeilen
+vi.mock("./env.ts", () => ({ env: () => ({ DATABASE_URL: process.env.DATABASE_URL }) }));
 vi.mock("./modules/belege/index.ts", () => ({
   applyPublishedRates: vi.fn(async () => 0),
   runDueDauerbelege: vi.fn(async () => ({ created: 0, errors: [] })),
@@ -92,6 +93,12 @@ describe("Scheduler", () => {
       fehler: [],
     });
     scheduler = await import("./scheduler.ts");
+  });
+
+  it("spricht nur mit der Datenbank aus test-setup.ts, nicht mit PGHOST/PGDATABASE oder localhost:5432", async () => {
+    const { host, database } = (await import("./db/index.ts")).db.$client.options;
+    const target = new URL(process.env.DATABASE_URL!);
+    expect({ host: host[0], database }).toEqual({ host: target.hostname, database: target.pathname.slice(1) });
   });
 
   it("meldet einen ausgefallenen PDF-Leser und kündigt den nächsten Versuch an", async () => {

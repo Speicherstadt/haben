@@ -203,6 +203,7 @@ TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun --bun vit
 Die Integrationstests in `apps/web/src/server` brauchen `TEST_DATABASE_URL`, sonst werden sie übersprungen.
 
 - **Datenbank je Worker:** Jeder Worker klont seine Datenbank neben der genannten einmal aus der migrierten Vorlage, leert sie zwischen Testdateien per `DELETE` und stellt Startzeilen der Migrationen sowie alle Sequenzen wieder her; ändert ein Test Schema, Defaults, Constraints, Trigger, Funktionen, Rollen, Schemata oder Datenbank-Parameter, klont der nächste Aufruf selbsttätig neu (`apps/web/src/server/test-db.ts`). Auch `leeren` löscht für bekannte Tabellen der Vorlage per `DELETE` statt `TRUNCATE`.
+- **Umgebung:** Vor jeder Testdatei ersetzt `apps/web/src/server/test-setup.ts` `DATABASE_URL` und den Belegordner durch Werte für Tests und setzt die übrigen Pflichtvariablen der App. Die Datenbank aus deiner `.env` oder dem Dev-Container erreicht so kein Test, auch wenn er Module mit Datenbankzugriff statisch importiert. Übergibt ein Test einem Skript eine eigene Umgebung (`env`) ohne `...process.env`, gehört `--no-env-file` dazu: Aus `apps/web` gestartet liest Bun die fehlenden Variablen sonst aus `apps/web/.env`.
 - **Platzhalter-PDF:** Um bei den fünf Belegarten ohne eigenes Layout (Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Entwurfsvorschauen) nicht jedes Mal Typst samt Schriften zu starten, setzt `setupTestDb()` ein minimales Platzhalter-PDF (XML und Einbettung laufen weiter echt); Tests, die PDF-Inhalt, Schriften oder Bilder prüfen, rufen `setupTestDb({ echtePdf: true })` auf.
 - **Rechte:** Der Benutzer braucht `CREATEDB` und, damit die Tests gesperrte Tabellen leeren können, Superuser-Rechte. Der aus `compose.yml` hat beides.
 
@@ -333,11 +334,22 @@ Ein Teil mit Abschnitten von `rechnungen` oder `belege-steuern` hat nur die eine
 
 `E2E_TEIL=<k>/<n> bun run e2e` startet nur die Projekte und Server des k-ten von n Teilen, `E2E_TEIL=<name>` einen Teil aus `NACHTLAUF_TEILE` (`barrierefreiheit-voll`, `handy-webkit`); ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
-`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
+`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit`, `search-messung.test.ts` und alle Teile samt SSO gegen den [vorab übersetzten Server](#vorab-übersetzter-server) (`e2e-aot`) prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
-- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in `MIT_DATEN_DATEIEN`, ein neuer Durchlauf in `DURCHLAEUFE`; verteilt werden sie von selbst. Liegt die Schätzung eines Teils mehr als 5 % über 5 Minuten oder, wenn die länger ist, über der längsten Einheit allein, schlägt `e2e-teile.test.ts` fehl: dann eine Zahl mehr in die Matrix von `e2e-teil` in `ci.yml` oder das längste Projekt teilen.
-- **Ziel:** jeder E2E-Job unter 5 Minuten; ab 4:30 warnt der Lauf. Ein Teil ist nie kürzer als sein längstes Projekt (ein Abschnitt samt seinem Durchlauf), denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker. Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Darüber wird der Job rot; Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`). Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
-- **Bericht und Traces** hängen als Artefakt `e2e-bericht-teil-<teil>` (`ci.yml`) bzw. `e2e-bericht-barrierefreiheit-voll` und `e2e-bericht-handy-webkit` (`ci-voll.yml`) am Lauf.
+- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in `MIT_DATEN_DATEIEN`, ein neuer Durchlauf in `DURCHLAEUFE`; verteilt werden sie von selbst. Liegt die Schätzung eines Teils mehr als 5 % über 5 Minuten oder, wenn die länger ist, über der längsten Einheit allein, schlägt `e2e-teile.test.ts` fehl: dann eine Zahl mehr in die Matrix von `e2e-teil` in `ci.yml` und von `e2e-aot` in `ci-voll.yml` (dort auch die Gesamtzahl in `E2E_TEIL`) oder das längste Projekt teilen.
+- **Ziel:** jeder E2E-Job in `ci.yml` unter 5 Minuten; ab 4:30 warnt der Lauf. Ein Teil ist nie kürzer als sein längstes Projekt (ein Abschnitt samt seinem Durchlauf), denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker. Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Darüber wird der Job rot; Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`). Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
+- **Bericht und Traces** hängen als Artefakt `e2e-bericht-teil-<teil>` (`ci.yml`) bzw. `e2e-bericht-barrierefreiheit-voll`, `e2e-bericht-aot-<teil>` und `e2e-bericht-handy-webkit` (`ci-voll.yml`) am Lauf.
+
+### Vorab übersetzter Server
+
+Das Image enthält den Server ein zweites Mal, vorab in Maschinencode übersetzt ([Bun, AOT](https://bun.com/docs/compiler/aot)); mit `HABEN_AOT=ja` startet ihn der Entrypoint. `scripts/container/aot.ts` baut ihn aus `apps/web/.output`. Für die Ende-zu-Ende-Tests kommt `e2e/aot-vorab.ts` hinein. Sie lädt vor der App, was beim normalen Server `--preload` lädt:
+
+```sh
+bun run build && bun scripts/container/aot.ts --vorab apps/web/e2e/aot-vorab.ts
+E2E_SERVER_COMMAND="bun --aot-program-file .output/haben-server.aot" bun run e2e --project=<projekt>
+```
+
+Liest der Server eine Datei neben sich, muss sie in `assets` in `aot.ts` stehen, sonst fehlt sie nur in diesem Programm.
 
 ### Laufzeiten der Tests
 

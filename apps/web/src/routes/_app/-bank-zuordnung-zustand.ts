@@ -60,17 +60,14 @@ function useAusfuehren(nextOpenId: string | undefined) {
   const router = useRouter();
   const navigate = useNavigate({ from: "/bank" });
   const action = useAction();
-  const run = (work: () => Promise<unknown>) =>
-    action.run(async () => {
-      await work();
-      await router.invalidate();
-    });
   const runAndAdvance = (work: () => Promise<unknown>, completes: boolean) =>
     action.run(async () => {
       await work();
       if (completes && nextOpenId) await navigate({ search: (prev) => ({ ...prev, umsatz: nextOpenId }), replace: true });
-      else await router.invalidate();
+      // Der Wechsel allein lädt die Liste nicht neu (bank.tsx, loaderDeps); nach der Buchung braucht sie den neuen Stand
+      await router.invalidate();
     });
+  const run = (work: () => Promise<unknown>) => runAndAdvance(work, false);
   return { busy: action.busy, notice: action.notice, run, runAndAdvance };
 }
 

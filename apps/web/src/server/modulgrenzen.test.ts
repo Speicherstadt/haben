@@ -229,6 +229,8 @@ describe("Struktur der Module", () => {
         "test-erzeugtes-pdf.ts",
         "test-evatr.ts",
         "test-pdf.ts",
+        "test-setup.ts",
+        "test-umgebung.ts",
         "today.ts",
         "two-factor-request.ts",
       ].sort(),

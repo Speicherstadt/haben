@@ -23,10 +23,10 @@ export class McpError extends UserError {}
 
 /**
  * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
- * übrigen für die REST-API. Gebucht wird über ein
- * Token nur mit rechnungen:festschreiben: Es schreibt Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben
- * gewählt wird, samt Buchung, und versendet sie (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch
- * unbezahlte; Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
+ * übrigen für die REST-API. Gebucht wird über ein Token nur mit eigenen Rechten: rechnungen:festschreiben schreibt
+ * Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben gewählt wird, samt Buchung, und versendet sie
+ * (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch unbezahlte; belege:buchen bucht geprüfte Belege mit
+ * denselben Prüfungen wie in der Oberfläche (#439). Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
  */
 export const TOKEN_SCOPES = [
   "haben:lesen",
@@ -48,6 +48,8 @@ export const TOKEN_SCOPES = [
   "lieferscheine:entwuerfe",
   "belege:lesen",
   "belege:anlegen",
+  "belege:bearbeiten",
+  "belege:buchen",
   "anlagen:lesen",
   "artikel:lesen",
   "artikel:schreiben",
@@ -81,6 +83,9 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "lieferscheine:entwuerfe": "API: Lieferscheine lesen, Entwürfe anlegen, ändern und löschen",
   "belege:lesen": "API: Belege lesen",
   "belege:anlegen": "API: Belege lesen und hochladen (landen als „Zu prüfen“)",
+  "belege:bearbeiten": "API: Belege lesen und ungebuchte Belege ändern (Lieferant, Datum, Positionen, Steuer); bucht nichts",
+  "belege:buchen":
+    "API: Belege lesen, die Buchungsvorschau mit Konten lesen und geprüfte Belege buchen, mit denselben Prüfungen wie in Haben; Storno bleibt in Haben",
   "anlagen:lesen": "API: Anlagenverzeichnis lesen: Anlagen mit AfA, Restbuchwert und Beleg",
   "artikel:lesen": "API: Katalogartikel lesen",
   "artikel:schreiben": "API: Katalogartikel lesen, anlegen und ändern",
@@ -103,6 +108,8 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "auftragsbestaetigungen:anlegen": "auftragsbestaetigungen:lesen",
   "lieferscheine:entwuerfe": "lieferscheine:lesen",
   "belege:anlegen": "belege:lesen",
+  "belege:bearbeiten": "belege:lesen",
+  "belege:buchen": "belege:lesen",
   "artikel:schreiben": "artikel:lesen",
   "leistungen:schreiben": "leistungen:lesen",
 };

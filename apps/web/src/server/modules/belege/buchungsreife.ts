@@ -142,7 +142,7 @@ export function pageBookingIssues(
   return [
     ...bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible, company.tageskurs, anteil),
     ...betriebeVorsteuerHinweise(doc, amounts, vorgaben && wirksameAnteile(vorgaben, ohneAbzug), leistungNochNichtAusgefuehrt(doc, positionen)),
-    ...(company.ohneSphaere ? [{ text: company.ohneSphaere }] : []),
+    ...(company.ohneSphaere ? [{ text: company.ohneSphaere, feld: "positions" as const }] : []),
   ];
 }
 
@@ -191,6 +191,7 @@ export function bookingIssueList(
   if (doc.abgelegtAm || doc.inVorlage) return [{ text: VORLAGE_BUCHEN_TEXT }];
   const issues: BookingIssue[] = [];
   const add = (...texts: string[]) => issues.push(...texts.map((text) => ({ text })));
+  const amFeld = (feld: keyof DocumentInput, ...texts: string[]) => issues.push(...texts.map((text) => ({ text, feld })));
   const category = belegKategorie(positionen);
   // Die Vorgaben richten sich nach dem Tag der Leistung (§ 27 Abs. 1 UStG); ohne Belegdatum nach heute
   const date = taxRateDate(doc, todayDate);
@@ -209,14 +210,14 @@ export function bookingIssueList(
   // Fremdwährung, zwei eigene Sätze) bleiben auch mit Haken und stehen ohne Feld
   const onlyConfirmation = customRateProblem({ ...rateCheck, averageTaxRateApplies: true }) === null;
   if (rateProblem) issues.push({ text: rateProblem.replace(/\.$/, ""), ...(onlyConfirmation ? { feld: "averageTaxRateApplies" as const } : {}) });
-  if (!doc.supplierName) add("Lieferant fehlt");
-  if (!doc.documentDate) add("Belegdatum fehlt");
+  if (!doc.supplierName) amFeld("supplierName", "Lieferant fehlt");
+  if (!doc.documentDate) amFeld("documentDate", "Belegdatum fehlt");
   // „Bezahlt am“ (#3625): nur bei privat bezahlt, nie vor dem Belegdatum und nicht in der Zukunft; ein Entwurf verstößt nicht dagegen (Schema)
   if (doc.paidAt != null && doc.payment !== "privat") add("„Bezahlt am“ gibt es nur bei „Privat bezahlt (Privateinlage)“");
   else if (doc.paidAt != null && doc.documentDate !== null && doc.paidAt < doc.documentDate)
     issues.push({ text: "„Bezahlt am“ darf nicht vor dem Belegdatum liegen", feld: "paidAt" });
   else if (doc.paidAt != null && doc.paidAt > todayDate) issues.push({ text: "„Bezahlt am“ darf nicht in der Zukunft liegen", feld: "paidAt" });
-  add(...kontierungIssues(doc, amounts, positionen, rechtsform));
+  amFeld("positions", ...kontierungIssues(doc, amounts, positionen, rechtsform));
   // Die Betragsprobe gegen den Saldo gilt auch auf dem Server (#3212): Die Maske nennt denselben Satz, ein Entwurf mit
   // falschem Vorzeichen im Feld ließe sich aber speichern, und die Richtung steht im Merker (`saldo`), nicht im Betrag.
   issues.push(...abrechnungBetragIssues(doc, amounts, positionen));
@@ -229,10 +230,9 @@ export function bookingIssueList(
   if (foreign && amounts.some((a) => a.originalNet === null || a.originalTax === null)) add(`Beträge in ${doc.currency} fehlen`);
   // Bei Fremdwährung zählen die Beträge laut Beleg; ohne Kurs stehen die Euro-Beträge noch auf 0
   const values = foreign ? amounts.map((a) => ({ net: a.originalNet ?? 0, tax: a.originalTax ?? 0 })) : amounts;
-  if (values.length === 0 || values.every((a) => a.net === 0 && a.tax === 0)) add("Beträge fehlen");
+  if (values.length === 0 || values.every((a) => a.net === 0 && a.tax === 0)) amFeld("positions", "Beträge fehlen");
   // Mit Kurs, aber umgerechnet 0,00 € (winzige Beträge oder ein falscher Kurs): eine Buchung ohne Zeilen ginge nicht
-  else if (foreign && doc.exchangeRate && amounts.every((a) => a.net === 0 && a.tax === 0))
-    issues.push({ text: "Umgerechnet 0,00 €, bitte den Kurs prüfen", feld: "exchangeRate" });
+  else if (foreign && doc.exchangeRate && amounts.every((a) => a.net === 0 && a.tax === 0)) amFeld("exchangeRate", "Umgerechnet 0,00 €, bitte den Kurs prüfen");
   // Vor #331 ließ sich die selbst geschuldete Steuer von Hand ändern; solche Entwürfe erst neu speichern
   if (doc.reverseCharge && !foreign && amounts.some((a) => a.tax !== taxOf(a.net, a.taxRate))) {
     add(`${doc.reverseCharge === "ig_erwerb" ? "Erwerbsteuer" : "Steuer § 13b"} passt nicht zu Netto und Satz; öffne den Beleg und speichere ihn`);
