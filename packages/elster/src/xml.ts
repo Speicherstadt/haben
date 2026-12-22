@@ -114,10 +114,14 @@ export function testmerkerMismatch(xml: string, test: boolean): string | undefin
   return test ? "Testübermittlung angefordert, aber das XML trägt keinen Testmerker." : "Echte Übermittlung angefordert, aber das XML trägt einen Testmerker.";
 }
 
-/** Maskiert für Text und Attribute; in XML 1.0 unzulässige Steuerzeichen fallen weg (sonst Parserfehler in ERiC) */
+/**
+ * Text und Attribute im Zeichensatz von ELSTER, maskiert; in XML 1.0 unzulässige Steuerzeichen fallen weg (sonst
+ * Parserfehler in ERiC). Jeder Text aller Datenarten läuft hier durch; wer kürzt, ersetzt vorher selbst mit
+ * zeichenErsetzen(text, max).
+ */
 export function escapeXml(value: string): string {
   return (
-    value
+    zeichenErsetzen(value)
       // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
       .replace(/&/g, "&amp;")
@@ -187,8 +191,7 @@ export function elsterXml(kopf: TransferKopf, bloecke: Nutzdatenblock[]): string
     ...(kopf.testmerker ? [element("Testmerker", kopf.testmerker)] : []),
     ...(kopf.ziel !== undefined ? [`<Empfaenger id="L">${element("Ziel", kopf.ziel)}</Empfaenger>`] : []),
     element("HerstellerID", kopf.herstellerId),
-    // Der TransferHeader erlaubt nur den Zeichensatz der Datenarten (th000011_extern.xsd); ein „·“ im Firmennamen machte das XML ungültig
-    element("DatenLieferant", zeichenErsetzen(kopf.datenlieferant)),
+    element("DatenLieferant", kopf.datenlieferant),
     `<Datei>`,
     element("Verschluesselung", "CMSEncryptedData"),
     element("Kompression", "GZIP"),
@@ -307,7 +310,7 @@ export function datenlieferantXml(dl: Datenlieferant): string[] {
     `<DatenLieferant>`,
     element("Name", zeichenErsetzen(dl.name, 45)),
     element("Strasse", zeichenErsetzen(dl.strasse, 30)),
-    element("PLZ", zeichenErsetzen(dl.plz)),
+    element("PLZ", dl.plz),
     element("Ort", zeichenErsetzen(dl.ort, 30)),
     `</DatenLieferant>`,
   ];

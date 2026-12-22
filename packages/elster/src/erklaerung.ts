@@ -19,12 +19,11 @@ export const ERSTES_ERKLAERUNGSJAHR = 2023;
 /** Element mit Text, mit Kindelementen oder weggelassen (undefined bzw. ohne Kinder) */
 export type XmlNode = readonly [name: string, content: string | readonly (XmlNode | null | undefined | false)[] | undefined];
 
-/** Texte im Zeichensatz von ELSTER; ein Feld mit Höchstlänge kürzt vorher mit zeichenErsetzen(text, max) */
 export function render(node: XmlNode | null | undefined | false, indent: string): string[] {
   if (!node) return [];
   const [name, content] = node;
   if (content === undefined) return [];
-  if (typeof content === "string") return [`${indent}<${name}>${escapeXml(zeichenErsetzen(content))}</${name}>`];
+  if (typeof content === "string") return [`${indent}<${name}>${escapeXml(content)}</${name}>`];
   const children = content.flatMap((child) => render(child, `${indent}  `));
   if (children.length === 0) return [];
   return [`${indent}<${name}>`, ...children, `${indent}</${name}>`];
