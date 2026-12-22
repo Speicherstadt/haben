@@ -35,11 +35,11 @@ export function rundung(kosten: readonly Betragszeile[], zahlungen: readonly Cen
 }
 
 /**
- * Stehen die Zeilen mit anderem Vorzeichen da als der Betrag, etwa bei einem Storno ohne Minus an den Zeilen? Heben sich ein
- * Satz im Plus und einer im Minus bis auf eine Rundung auf, sagt das Vorzeichen ihrer Summe das nicht: 119,00 € und
- * −119,01 € gegen 0,02 € laut Beleg sind kein Storno.
+ * Stehen die Zeilen mit anderem Vorzeichen da als der Betrag, etwa bei einem Storno ohne Minus an den Zeilen? Stehen Sätze im
+ * Plus und im Minus nebeneinander, sagt das Vorzeichen einer kleinen Summe das nicht, es kann von einer Rundung kommen:
+ * 119,00 € und −119,01 € gegen 0,02 € laut Beleg sind kein Storno. Dann gilt, was an den Zeilen steht.
  */
 export function gedreht(zeilen: readonly Betragszeile[], summe: Cents, { betrag: gross, zahlungen }: Differenz): boolean {
   if (Math.sign(summe) === Math.sign(gross)) return false;
-  return !saetzeGegenlaeufig(zeilen) || Math.abs(gross - summe) > rundung(zeilen, zahlungen).erlaubt;
+  return !saetzeGegenlaeufig(zeilen) || Math.min(Math.abs(summe), Math.abs(gross)) > rundung(zeilen, zahlungen).erlaubt;
 }

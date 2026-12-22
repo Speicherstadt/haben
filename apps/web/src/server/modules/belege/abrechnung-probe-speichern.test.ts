@@ -177,6 +177,16 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung: Probe der Aufteilung und Speicher
     expect(await salden(id)).toEqual({ "1571": 700, "1576": 1_902, "1600": -22_650, "4210": 20_048 });
   }, 30_000);
 
+  it("rundet der Beleg je Zeile ab, bleibt nach dem Speichern die gedruckte Steuer", async () => {
+    await firma();
+    // 110 × 0,97 € = 106,70 €, Steuer je Zeile 0,18 € statt 0,1843 €: 19,80 € statt 20,27 €
+    const id = await auslesen(antwort("233.50", { betraege: betraege(["19", "106.70", "19.80"], ["7", "100.00", "7.00"]) }));
+    await speichern(id);
+    expect(await hinweise(id)).toEqual([]);
+    await documents.bookDocument(actor, id);
+    expect(await salden(id)).toEqual({ "1571": 700, "1576": 1_980, "1600": -23_350, "4210": 20_670 });
+  }, 30_000);
+
   const NK = zeilen(["19", "33.33"], ["19", "33.33"], ["19", "33.34"], ["7", "100.00"]);
   /** 226,00 € nach 100 : 100 verteilt, je Satz 113,00 € (Stand v0.19.1); `v` dreht für Storno */
   async function verschieben(id: string, v: 1 | -1 = 1) {
