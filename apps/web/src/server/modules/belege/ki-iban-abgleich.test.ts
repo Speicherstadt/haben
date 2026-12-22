@@ -1,0 +1,217 @@
+import { readFileSync } from "node:fs";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { completion, startTestService, type TestService } from "./test-ki-dienst.ts";
+import { mitKontierung } from "./test-kontierung.ts";
+
+/*
+ * Abweichende IBAN auf einem PDF oder Foto (#487): Die Belegseite vergleicht die von der KI gelesene IBAN mit der des
+ * Kontakts. Es bleibt ein Hinweis: In SEPA-Datei, GiroCode und Bankabgleich zählt weiter nur die IBAN des Kontakts.
+ */
+
+const ACCOUNT_IBAN = "DE89370400440532013000";
+const KONTAKT_IBAN = "DE75512108001245126199";
+const GELESENE_IBAN = "DE02120300000000202051";
+const FUNDSTELLE = "Bankverbindung: Elbdruck GmbH, IBAN DE02 1203 0000 0000 2020 51";
+
+const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3];
+
+const antwort = (iban: string | null, fundstelle: string | null) => ({
+  lieferant: "Elbdruck GmbH",
+  lieferantUstId: null,
+  lieferantIban: iban,
+  lieferantIbanFundstelle: fundstelle,
+  empfaenger: null,
+  empfaengerUstId: null,
+  rechnungsnummer: "ED-2026-118",
+  belegdatum: "2026-09-14",
+  faelligAm: null,
+  waehrung: "EUR",
+  istGutschrift: false,
+  betraege: [{ steuersatz: "19", netto: "1243.70", steuer: "236.30" }],
+  brutto: "1480.00",
+  kategorie: "werbung",
+  hinweis: null,
+});
+
+/** Kontoauszug als camt.053 mit einer Abbuchung über 1.480,00 € */
+const camt = (iban: string) =>
+  new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><GrpHdr><MsgId>T</MsgId><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm></GrpHdr>
+<Stmt><Id>1</Id><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm><Acct><Id><IBAN>${ACCOUNT_IBAN}</IBAN></Id><Ccy>EUR</Ccy></Acct>
+<Ntry><Amt Ccy="EUR">1480.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-09-18</Dt></BookgDt>
+<AcctSvcrRef>BANK-1</AcctSvcrRef><NtryDtls><TxDtls><RltdPties><Cdtr><Nm>Elbdruck GmbH</Nm></Cdtr><CdtrAcct><Id><IBAN>${iban}</IBAN></Id></CdtrAcct></RltdPties>
+<RmtInf><Ustrd>Rechnung</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`);
+
+describe.skipIf(!testDatabaseUrl)("Von der KI gelesene IBAN gegen die des Kontakts (Postgres, #487)", () => {
+  let abgleich: typeof import("./ki-iban-abgleich.ts");
+  let bank: typeof import("../bank/index.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
+  let documents: typeof import("./documents.ts");
+  let service: TestService;
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  let counter = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    service = await startTestService(() => ({ body: completion(JSON.stringify(antwort(null, null))) }));
+    Object.assign(process.env, { EXTRACTION_BASE_URL: service.baseUrl, EXTRACTION_MODEL: "qwen2.5vl:7b", EXTRACTION_TIMEOUT_SECONDS: "10" });
+    abgleich = await import("./ki-iban-abgleich.ts");
+    bank = await import("../bank/index.ts");
+    contacts = await import("../stammdaten/contacts.ts");
+    documents = await import("./documents.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await service?.close();
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate document_iban_decisions, sepa_transfer_items, sepa_transfers, write_offs, allocations, bank_transactions, bank_imports,
+      bank_accounts, journal_lines, journal_entries, document_amounts, documents, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, versteuerung, kontenrahmen)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'a@example.com', '198/113/10010', 'BY',
+              ${ACCOUNT_IBAN}, 'COBADEFFXXX', 'ist', 'SKR03')`;
+  });
+
+  const kontakt = (iban: string) =>
+    contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Elbdruck GmbH",
+      strasse: "",
+      plz: "",
+      ort: "",
+      land: "DE",
+      email: "",
+      ustId: "",
+      iban,
+      leitwegId: "",
+      defaultFormat: null,
+      isCustomer: false,
+      isSupplier: true,
+    });
+
+  /** Vom KI-Dienst ausgelesener Beleg über 1.480,00 €, mit dem Kontakt gespeichert wie im Formular */
+  async function kiBeleg(iban: string | null, contactId: string | null, fundstelle: string | null = FUNDSTELLE) {
+    service.reply(() => ({ body: completion(JSON.stringify(antwort(iban, fundstelle))) }));
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++counter]), filename: `elbdruck-${counter}.jpg` });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Elbdruck GmbH",
+        supplierUstId: "",
+        supplierContactId: contactId,
+        invoiceNumber: "ED-2026-118",
+        documentDate: "2026-09-14",
+        dueDate: null,
+        category: "werbung",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 124_370, tax: 23_630 }],
+      }),
+    );
+    return id;
+  }
+
+  it("abweichend und gültig: beide IBANs und die Fundstelle, vor und nach dem Buchen gleich", async () => {
+    const { id: contactId } = await kontakt("DE75 5121 0800 1245 1261 99");
+    const id = await kiBeleg("DE02 1203 0000 0000 2020 51", contactId);
+    const erwartet = { kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: FUNDSTELLE };
+    expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
+    await documents.bookDocument(actor, id);
+    expect(await abgleich.kiIbanAbweichung(id)).toEqual(erwartet);
+  });
+
+  it("ohne Fundstelle bleibt der Hinweis, die Fundstelle fehlt", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    const id = await kiBeleg(GELESENE_IBAN, contactId, null);
+    expect(await abgleich.kiIbanAbweichung(id)).toEqual({ kontaktIban: KONTAKT_IBAN, geleseneIban: GELESENE_IBAN, fundstelle: null });
+  });
+
+  it.each([
+    { fall: "gleiche IBAN, anders geschrieben", gelesen: "DE02 1203 0000 0000 2020 51", imKontakt: "de02120300000000202051" },
+    { fall: "Kontakt ohne IBAN", gelesen: GELESENE_IBAN, imKontakt: "" },
+    { fall: "keine gelesene IBAN", gelesen: null, imKontakt: KONTAKT_IBAN },
+    { fall: "falsche Prüfziffer", gelesen: "DE03 1203 0000 0000 2020 51", imKontakt: KONTAKT_IBAN },
+    { fall: "maskierte IBAN", gelesen: "DE02 XXXX XXXX XXXX XX20 51", imKontakt: KONTAKT_IBAN },
+  ])("kein Hinweis: $fall", async ({ gelesen, imKontakt }) => {
+    const { id: contactId } = await kontakt(imKontakt);
+    const id = await kiBeleg(gelesen, contactId);
+    expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
+  });
+
+  it("kein Hinweis ohne Kontakt am Beleg", async () => {
+    await kontakt(KONTAKT_IBAN);
+    expect(await abgleich.kiIbanAbweichung(await kiBeleg(GELESENE_IBAN, null))).toBeNull();
+  });
+
+  it("ändert sich die IBAN im Kontakt, vergleicht Haben mit der neuen", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    const id = await kiBeleg(GELESENE_IBAN, contactId);
+    await sql`update contacts set iban = ${GELESENE_IBAN} where id = ${contactId}`;
+    expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
+  });
+
+  it("E-Rechnung: ihre abweichende IBAN bleibt beim Abgleich aus #410, kein zweiter Hinweis", async () => {
+    const { id: contactId } = await kontakt(KONTAKT_IBAN);
+    const xml = readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array(xml), filename: "RE-2026-0815.xml" });
+    await sql`update documents set supplier_contact_id = ${contactId} where id = ${id}`;
+    expect(await bank.documentIbanCheck(id)).toMatchObject({ art: "abweichend", kontaktIban: KONTAKT_IBAN, rechnungsIban: GELESENE_IBAN });
+    expect(await abgleich.kiIbanAbweichung(id)).toBeNull();
+  });
+
+  describe("wirkt nicht auf Zahlung und Bankabgleich", () => {
+    async function gebucht(iban = KONTAKT_IBAN) {
+      const { id: contactId } = await kontakt(iban);
+      const id = await kiBeleg(GELESENE_IBAN, contactId);
+      await documents.bookDocument(actor, id);
+      return id;
+    }
+    const konto = () => bank.createAccount(actor, { name: "Geschäftskonto", iban: ACCOUNT_IBAN });
+
+    it("unter Überweisungen auswählbar, SEPA-Datei und GiroCode mit der IBAN des Kontakts", async () => {
+      const id = await gebucht();
+      expect(await abgleich.kiIbanAbweichung(id)).not.toBeNull();
+      // Der Abgleich der E-Rechnung kennt die gelesene IBAN nicht, es gibt nichts zu entscheiden
+      expect(await bank.documentIbanCheck(id)).toEqual({ art: "keine" });
+      const kandidat = (await bank.transferCandidates()).find((c) => c.documentId === id);
+      expect(kandidat).toMatchObject({ iban: KONTAKT_IBAN, ibanSource: "kontakt", ibanDecisionNeeded: false, problem: null, warning: null });
+      expect(await bank.belegGirocode(id, "2026-09-16")).toMatchObject({ iban: KONTAKT_IBAN, problem: null });
+
+      const { id: bankAccountId } = await konto();
+      const { id: transferId } = await bank.createSepaTransfer(
+        actor,
+        { bankAccountId, executionDate: "2026-09-17", items: [{ documentId: id, skonto: false }] },
+        new Date("2026-09-16T08:00:00Z"),
+      );
+      const datei = await bank.sepaTransferFile(transferId);
+      expect(datei?.xml).toContain(`<IBAN>${KONTAKT_IBAN}</IBAN>`);
+      expect(datei?.xml).not.toContain(GELESENE_IBAN);
+    });
+
+    it("im Bankabgleich zählt eine Abbuchung an die gelesene IBAN nicht als „IBAN des Lieferanten“", async () => {
+      const id = await gebucht();
+      expect((await bank.openItems()).find((i) => i.type === "document" && i.id === id)?.partyIbans).toEqual([KONTAKT_IBAN]);
+      const { id: bankAccountId } = await konto();
+      await bank.importStatement(actor, { bytes: camt(GELESENE_IBAN), filename: "auszug.xml" }, bankAccountId);
+      const [tx] = await sql`select id from bank_transactions`;
+      const vorschlag = (await bank.transactionDetail(tx!.id))?.suggestions.find((s) => s.item.id === id);
+      expect(vorschlag?.reasons).toContain("Betrag stimmt exakt");
+      expect(vorschlag?.reasons).not.toContain("IBAN des Lieferanten");
+    });
+
+    it("Kontakt ohne IBAN: die gelesene füllt die Lücke nicht", async () => {
+      const id = await gebucht("");
+      expect((await bank.transferCandidates()).find((c) => c.documentId === id)).toMatchObject({
+        iban: null,
+        problem: "IBAN fehlt: im Kontakt des Lieferanten eintragen",
+      });
+      expect((await bank.openItems()).find((i) => i.type === "document" && i.id === id)?.partyIbans).toEqual([]);
+    });
+  });
+});
