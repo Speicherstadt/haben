@@ -37,9 +37,10 @@ describe.skipIf(!testDatabaseUrl)("Eigener Satz unter der Summe (Postgres, #1211
     await leeren(sql)`truncate mail_log, quote_lines, quotes, quote_number_counters, journal_lines, journal_entries, invoice_lines, invoices,
       invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days,
-                zahlungssatz, schlusssatz_angebot)
+                belegtexte)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
-              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 14, ${zahlungssatz}, ${schlusssatz})`;
+              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 14,
+              ${JSON.stringify({ "rechnung.zahlung.ueberweisung": { de: zahlungssatz }, "angebot.schlusssatz": { de: schlusssatz } })}::jsonb)`;
     contactId = (
       await contacts.createContact(actor, {
         kundennummer: "10001",
@@ -99,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Eigener Satz unter der Summe (Postgres, #1211
   }, 60_000);
 
   it("nimmt ohne eigenen Satz die Vorgabe", async () => {
-    await sql`update company set zahlungssatz = '', schlusssatz_angebot = ''`;
+    await sql`update company set belegtexte = '{}'::jsonb`;
     const rechnung = await invoices.finalizeInvoice(actor, (await rechnungsEntwurf()).id, kleinunternehmerStand);
     expect(textOf(await pdfOf(rechnung))).toContain("Bitte überweisen Sie den Betrag bis zum 16.11.2026 unter Angabe der Rechnungsnummer.");
     const angebot = await quotes.finalizeQuote(actor, (await angebotsEntwurf()).id);

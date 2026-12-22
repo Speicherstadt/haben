@@ -67,6 +67,7 @@ export {
   uebernahmen,
   type LedgerRange,
 } from "./ledger.ts";
+export { umgebuchteUst } from "./ust-umbuchung.ts";
 export {
   activeOpenings,
   firstEntryBefore,

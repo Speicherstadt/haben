@@ -233,6 +233,7 @@ export {
   contactPersonProblem,
   createContactPerson,
   insertContactPerson,
+  listAllContactPersons,
   listContactPersons,
   setContactPersonActive,
   updateContactPerson,
@@ -246,6 +247,7 @@ export {
   type Lieferanschrift,
 } from "./lieferanschriften.ts";
 export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
+export { belegtextSchema, belegtexteSchema, loadBelegtexte, resetBelegtext, saveBelegtext, type Belegtexte } from "./belegtexte.ts";
 export {
   createTextBlock,
   deleteTextBlock,

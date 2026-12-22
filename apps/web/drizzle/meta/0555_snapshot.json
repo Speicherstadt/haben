@@ -1,5 +1,5 @@
 {
-  "id": "c1289752-e80a-468c-a65e-2383f0a0d669",
+  "id": "500142f1-3e53-4b72-b15e-3ae79d56ff3a",
   "prevId": "a38755c6-48a6-4eaf-9699-6ed4a05ad88d",
   "version": "7",
   "dialect": "postgresql",
@@ -5311,6 +5311,13 @@
           "notNull": true,
           "default": "''"
         },
+        "belegtexte": {
+          "name": "belegtexte",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "skonto": {
           "name": "skonto",
           "type": "jsonb",
@@ -5479,12 +5486,6 @@
         },
         "datev_personenkonten_ab": {
           "name": "datev_personenkonten_ab",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "datev_sammelkreditor": {
-          "name": "datev_sammelkreditor",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -5702,10 +5703,6 @@
         "company_mindestbestand": {
           "name": "company_mindestbestand",
           "value": "\"company\".\"mindestbestand\" >= 0"
-        },
-        "company_datev_sammelkreditor": {
-          "name": "company_datev_sammelkreditor",
-          "value": "\"company\".\"datev_sammelkreditor\" between 70000 and 99999"
         },
         "company_regelbesteuerung_ab": {
           "name": "company_regelbesteuerung_ab",

@@ -12,7 +12,7 @@ import { STEUER_KONTEN } from "./steuerzahlung.ts";
  */
 
 /** „Umsatzsteuer laufendes Jahr“ im Abschluss einer Kanzlei. */
-const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
+export const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
 
 /**
  * „Umsatzsteuerforderungen Vorjahr“ und „frühere Jahre“. SKR03 1539 heißt bei DATEV seit 2025 so (Kontenrahmenänderungen

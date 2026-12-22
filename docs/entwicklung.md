@@ -139,7 +139,8 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | --- | --- |
 | `bun run dev` | Dev-Server der Web-App auf Port 3000 (Vite) |
 | `bun run build` | Baut die Web-App (`apps/web/.output`) |
-| `bun run typecheck` | `tsc -p .` in jedem Paket (TypeScript 7, der Compiler in Go), in `apps/web` zusätzlich `tsc -p e2e` für die Ende-zu-Ende-Tests und beide Playwright-Konfigurationen, danach `tsc -p deploy` für das Werkzeug in `deploy/instanzen` (kein Workspace, Gründe in `deploy/tsconfig.json`) und den [Compose-Generator](compose-generator.md), zuletzt `tsc -p scripts` für die Skripte unter `scripts/` |
+| `bun run typecheck` | `bun check` in jedem Paket, in `apps/web` zusätzlich für `e2e` (Ende-zu-Ende-Tests und beide Playwright-Konfigurationen), danach für `deploy` (das Werkzeug in `deploy/instanzen`, kein Workspace, Gründe in `deploy/tsconfig.json`, und den [Compose-Generator](compose-generator.md)) und für die Skripte unter `scripts/`. [`bun check`](https://bun.com/docs/runtime/check) meldet dieselben Fehler wie `tsc` aus TypeScript 7.1, braucht aber viel weniger Zeit und Speicher; `--no-script`, damit nie ein Skript namens `check` statt der Prüfung läuft |
+| `bun run typecheck:tsc` | Dieselben Projekte mit `tsc` (TypeScript 7, der Compiler in Go); läuft in der CI als Gegenprobe zu `bun check` |
 | `bun run lint` | Biome über das ganze Repository (Lint und Formatierung), danach Modulgrenzen, Seitenabdeckung, Dateigröße, 4px-Raster, natives Aufklappen, `let`, Einheiten und Skills ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)) |
 | `bun run format` | Formatiert JavaScript, TypeScript und JSON mit Biome |
 | `bunx knip@5.88.1 --include files,dependencies,unlisted` | Unbenutzte Dateien und Abhängigkeiten (Einstiegspunkte in `knip.jsonc`); nicht in der CI, vor dem Löschen mit `git grep` gegenprüfen |

@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
+import { mitSperrPlatz } from "../../db/sperr-platz.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
+import { underSendLock } from "../elster/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -55,12 +57,23 @@ async function sentByMail(id: string): Promise<boolean> {
   return !!row;
 }
 
-/** Mail mit der Vorlage; ein Fehler macht das Festschreiben nicht rückgängig und steht in der Antwort */
-async function sendOnce(actor: string, id: string): Promise<Versand> {
+async function sendUnlessSent(actor: string, id: string): Promise<Versand> {
   if (await sentByMail(id)) return { status: "schon_gesendet" };
+  // Während des Wartens kann jemand die Rechnung in Haben storniert haben
+  const now = await getInvoice(id);
+  if (now && storniert(now.correctedBy)) return { status: "fehlgeschlagen", fehler: "Die Rechnung wurde inzwischen storniert. Keine Mail gesendet." };
+  const sent = await sendInvoiceMailWithTemplate(actor, id);
+  return sent.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: sent.error ?? "unbekannter Fehler" };
+}
+
+/**
+ * Mail mit der Vorlage, höchstens eine erfolgreiche je Rechnung (#3589): Unter der Sperre wartet ein gleichzeitiger Aufruf, bis
+ * der Versand des ersten in mail_log steht, und sieht dann, ob er noch nötig ist. Ein Fehler macht das Festschreiben nicht
+ * rückgängig und steht in der Antwort.
+ */
+async function sendOnce(actor: string, id: string): Promise<Versand> {
   try {
-    const sent = await sendInvoiceMailWithTemplate(actor, id);
-    return sent.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: sent.error ?? "unbekannter Fehler" };
+    return await mitSperrPlatz(() => underSendLock(`haben.rechnung-versand.${id}`, "send", () => sendUnlessSent(actor, id)));
   } catch (error) {
     return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand nach dem Festschreiben über die API", error) };
   }

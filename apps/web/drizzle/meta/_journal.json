@@ -3890,8 +3890,15 @@
     {
       "idx": 555,
       "version": "7",
-      "when": 1797927799126,
-      "tag": "0555_datev_sammelkreditor",
+      "when": 1797889177233,
+      "tag": "0555_belegtexte",
+      "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1797933127449,
+      "tag": "0556_datev_sammelkreditor",
       "breakpoints": true
     }
   ]
