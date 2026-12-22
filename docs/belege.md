@@ -518,7 +518,7 @@ Erkennt die KI-Auslesung § 13b oder Erwerb nicht, kann sie Steuer aus einem Bet
 > [!IMPORTANT]
 > Die Versionen 0.19.0 und 0.19.1 rechneten manche Abrechnungen falsch. Prüfe gebuchte Abrechnungen; sind sie falsch, [storniere sie und erfasse sie neu](#stornieren-und-neu-erfassen):
 >
-> - **Mehrere Steuersätze**, mit einer Minus-Position oder ohne Vorauszahlungen: Aufwand und Vorsteuer können falsch aufgeteilt sein.
+> - **Mehrere Steuersätze**, mit einer Minus-Position oder ohne Vorauszahlungen: Aufwand und Vorsteuer können falsch aufgeteilt sein. Meldet **Buchen** nach der Neuerfassung, dass wenige Cent nicht verteilt sind, stell die **Beträge** der Positionen auf **Netto**.
 > - **§ 13b und innergemeinschaftlicher Erwerb**, wenn der Beleg keinen Saldo nennt: Die Verbindlichkeit muss Kosten minus Zahlungen sein. Ist sie kleiner, etwa 97,01 € statt 115,44 €, sind auch Aufwand und Steuer falsch; ein Guthaben ist dann zu klein gebucht.
 > - **Abrechnung ohne ausgewiesene Umsatzsteuer**, etwa von einem ausländischen Lieferanten, aber mit Vorsteuer gebucht: Haben hat die Steuer aus dem Betrag herausgerechnet und weder § 13b noch Erwerb vorgeschlagen. Die Neuerfassung übernimmt das: Wähle dort die Behandlung unter **Umsatzsteuer** und trag die Kosten ohne Abzug ein.
 

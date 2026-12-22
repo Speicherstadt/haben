@@ -15,6 +15,7 @@ vi.mock("./extraction.ts", async (importOriginal) => {
 });
 
 type Rahmen = "SKR03" | "SKR04";
+type Zeile = readonly [satz: string, netto: string, steuer: string];
 const KONTEN = {
   SKR03: { lieferant: "1600", steuer: "1787", vorsteuer: "1577", erwerbsteuer: "1774", erwerbsvorsteuer: "1574", fremdleistung: "3100", ware: "3200" },
   SKR04: { lieferant: "3300", steuer: "3837", vorsteuer: "1407", erwerbsteuer: "3804", erwerbsvorsteuer: "1404", fremdleistung: "5900", ware: "5200" },
@@ -353,14 +354,30 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung nach § 13b und Erwerb: der Betrag
     30_000,
   );
 
-  it("Steuer auf dem Beleg einen Cent anders gerundet, § 13b von Hand: hält trotzdem an", async () => {
-    await firma();
-    // 100,03 € zu 19 % sind 19,01 €, der Beleg druckt 19,00 €
-    const betraege = [{ steuersatz: "19", netto: "100.03", steuer: "19.00", vorzeichen: "plus" }] as Extraction["betraege"];
-    const id = await auslesen(antwort({ aufwand: "119.03", rest: "119.03" }, { betraege, lieferantUstId: null }));
-    await speichern(id, { reverseCharge: "eu" });
-    expect(await hinweise(id)).toEqual([expect.stringMatching(/ergeben netto 100,03\s€, die Kosten des Zeitraums sind 119,03\s€/)]);
-  }, 30_000);
+  it.each<[string, brutto: string, Zeile[], hinweis: RegExp]>([
+    // 100,03 € zu 19 % sind 19,01 €
+    ["einen Cent", "119.03", [["19", "100.03", "19.00"]], /netto 100,03\s€, .* sind 119,03\s€/],
+    // 80,00 € zu 19 % sind 15,20 €; je Zeile gerundet kommen fünf Cent dazu, und die Zeilen hat das Modell nicht gelesen
+    [
+      "je Zeile um fünf Cent",
+      "309.25",
+      [
+        ["19", "80.00", "15.25"],
+        ["7", "200.00", "14.00"],
+      ],
+      /netto 280,00\s€, .* sind 309,25\s€/,
+    ],
+  ])(
+    "Steuer auf dem Beleg %s anders gerundet, § 13b von Hand: hält trotzdem an",
+    async (_, brutto, saetze, hinweis) => {
+      await firma();
+      const betraege = saetze.map(([steuersatz, netto, steuer]) => ({ steuersatz, netto, steuer, vorzeichen: "plus" })) as Extraction["betraege"];
+      const id = await auslesen(antwort({ aufwand: brutto, rest: brutto }, { betraege, lieferantUstId: null }));
+      await speichern(id, { reverseCharge: "eu" });
+      expect(await hinweise(id)).toEqual([expect.stringMatching(hinweis)]);
+    },
+    30_000,
+  );
 
   it("drei Positionen zu 0,05 €: die Steuer liegt im Spielraum der Rundung, der Beleg ist trotzdem buchbar", async () => {
     await firma();

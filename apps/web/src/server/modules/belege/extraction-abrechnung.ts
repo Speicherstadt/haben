@@ -90,7 +90,7 @@ export interface AbrechnungMerker {
    * Speichern und Neuladen nicht kippen (#3212).
    */
   saldo: Cents | null;
-  /** Summe der Kostenpositionen (Netto und Steuer, bei § 13b und Erwerb nur Netto); ohne gelesene Zeilen der Aufwand, denn dann gibt es keine Aufstellung */
+  /** Summe der Kostenpositionen (Netto und Steuer, bei § 13b und Erwerb nur Netto); ohne Aufstellung der Aufwand */
   kostensumme: Cents;
   /** Was der Beleg trägt: Aufwand minus Zahlungen, negativ als Guthaben oder Storno */
   betrag: Cents;
@@ -148,18 +148,29 @@ export function saetzeGegenlaeufig(kosten: readonly Betragszeile[]): boolean {
   return gemischteVorzeichen(betraegeJeSatz(kosten).map((a) => a.net));
 }
 
+/** Was von den Kosten zu buchen ist und was schon gezahlt war */
+type Differenz = Pick<AbrechnungMerker, "betrag" | "zahlungen">;
+
+/**
+ * Bis hierher gilt ein Rest ohne Vorauszahlung als Rundung des Belegs: Rundet er die Steuer je Zeile und hat die Auslesung
+ * keine Zeilen gelesen, kennt Haben ihre Zahl nicht; hundert Zeilen zu einem halben Cent sind 50 Cent. Ein größerer Rest ist
+ * eher eine fehlende Kostenposition, und deren Betrag ist keine Steuer.
+ */
+const RUNDUNG_OHNE_ZAHLUNG: Cents = 50;
+
 /**
  * Ergeben die Kosten schon die Differenz (keine Vorauszahlung, oder die Zeilen sind der Saldo je Satz), gibt es nichts zu
  * teilen: Jeder Satz behält sein Netto mit der Steuer darauf, auch einer im Minus. Weil Haben die Steuer je Position und je
- * Satz rundet, gilt das bis zu einem halben Cent für jede davon; den Rest trägt wie bei `distribute` der größte Anteil,
- * hier unter den Sätzen mit Steuer. `null` heißt: Es bleibt mehr als eine Rundung.
+ * Satz rundet, gilt das bis zu einem halben Cent für jede davon, ohne Vorauszahlung bis `RUNDUNG_OHNE_ZAHLUNG`; den Rest
+ * trägt wie bei `distribute` der größte Anteil, hier unter den Sätzen mit Steuer. `null` heißt: Es bleibt mehr als eine Rundung.
  */
-export function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betragszeile[] | null {
+export function ohneTeilung(kosten: readonly Betragszeile[], { betrag: gross, zahlungen }: Differenz): Betragszeile[] | null {
   const jeSatz = betraegeJeSatz(kosten).map(({ taxRate, net }) => ({ taxRate, net, tax: taxOf(net, taxRate) }));
   const summe = bruttosumme(jeSatz);
   const richtung = Math.sign(summe) === Math.sign(gross) ? 1 : -1;
   const rest = gross - richtung * summe;
-  if (Math.abs(rest) > Math.ceil((kosten.length + jeSatz.length) / 2)) return null;
+  const grenze = Math.ceil((kosten.length + jeSatz.length) / 2);
+  if (Math.abs(rest) > (zahlungen.some((z) => z !== 0) ? grenze : Math.max(grenze, RUNDUNG_OHNE_ZAHLUNG))) return null;
   const mitSteuer = jeSatz.filter((a) => a.tax !== 0);
   const groesstes = Math.max(...mitSteuer.map((a) => Math.abs(a.net)));
   const traeger = mitSteuer.find((a) => Math.abs(a.net) === groesstes);
@@ -179,12 +190,11 @@ export function ohneTeilung(kosten: readonly Betragszeile[], gross: Cents): Betr
  * auf deren Steuersätze geteilt: Die Steuer des Belegs gehört zu ihren Kosten, also geht die Vorsteuer im selben
  * Verhältnis zurück, und die Summe bleibt centgenau. Ohne Betragszeile, wenn ihre Summe weder Betrag noch Aufwand ergibt
  * oder die Kosten eines Satzes im Minus und die eines anderen im Plus sind, bleibt die Auslesung stehen, statt eine
- * Aufteilung zu raten.
- *
- * `netto` gilt bei § 13b und Erwerb: Der Beleg weist keine Steuer aus (§ 14a Abs. 5, § 14 Abs. 7 UStG), Kosten, Zahlungen und Saldo sind
- * netto. Aus der Differenz ist dann keine Steuer herauszurechnen; die Zeilen kommen ohne sie zurück.
+ * Aufteilung zu raten. Mit `netto` (§ 13b, Erwerb) weist der Beleg keine Steuer aus (§ 14a Abs. 5, § 14 Abs. 7 UStG): Aus der
+ * Differenz ist keine herauszurechnen, die Zeilen kommen ohne sie zurück.
  */
-function alsBetraege(zeilen: readonly Betragszeile[], gross: Cents, aufwand: Cents, netto: boolean): Aufteilung | null {
+function alsBetraege(zeilen: readonly Betragszeile[], differenz: Differenz, aufwand: Cents, netto: boolean): Aufteilung | null {
+  const gross = differenz.betrag;
   const amounts = netto ? zeilen.map((a) => ({ ...a, tax: 0 })) : zeilen;
   const steuerIn = (betrag: Cents, taxRate: BasisPoints): Cents => (netto ? 0 : taxIncluded(betrag, taxRate));
   const [zeile, ...rest] = amounts;
@@ -215,7 +225,7 @@ function alsBetraege(zeilen: readonly Betragszeile[], gross: Cents, aufwand: Cen
   }
   if (Math.abs(summe) !== Math.abs(aufwand)) return null;
   // Netto rundet nichts: Ergäben die Kosten die Differenz, stünde sie schon oben
-  const ungeteilt = netto ? null : ohneTeilung(amounts, gross);
+  const ungeteilt = netto ? null : ohneTeilung(amounts, differenz);
   if (ungeteilt) return { amounts: ungeteilt, ausKosten: false };
   if (saetzeGegenlaeufig(amounts)) return null;
   // Erst je Steuersatz mit Vorzeichen zusammenzählen, dann verteilen und die Steuer einmal je Satz rechnen: Eine
@@ -343,7 +353,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
   // „Gutschrift oder Rechnungskorrektur zu unseren Gunsten“, und genau das ist ein Guthaben — mit dem Haken würde daraus
   // still ein Beleg (#3005).
   const gross = storno ? -differenz : differenz;
-  const aufteilung = alsBetraege(gelesen.amounts, gross, aufwand, gelesen.netto);
+  const aufteilung = alsBetraege(gelesen.amounts, { betrag: gross, zahlungen }, aufwand, gelesen.netto);
   if (aufteilung === null) {
     // Sind die Betragszeilen die Kosten, dürfen sie nicht als Betrag stehen bleiben: Der Beleg bucht sonst die
     // Vorauszahlungen ein zweites Mal. Er trägt dann nur die Differenz als Gesamt, und Buchen hält an, bis die Beträge je
@@ -383,12 +393,12 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
 /**
  * Die Beträge je Steuersatz, die ein Abrechnungsbeleg bucht (#3005): die Differenz, im Verhältnis der Nettokostenpositionen
  * auf deren Sätze geteilt. Die Positionen selbst tragen die Aufstellung der Kosten und werden nicht gebucht; `null` heißt,
- * die Differenz lässt sich auf diese Sätze nicht aufteilen. Mit `netto` (§ 13b, Erwerb) ist die Differenz das Netto, und die
- * Steuer, die der Empfänger schuldet, kommt darauf (§ 13b Abs. 5, § 13a Abs. 1 Nr. 2, § 10 Abs. 1 UStG, UStAE 13b.13 Abs. 1).
+ * die Differenz lässt sich auf diese Sätze nicht aufteilen. Mit `netto` kommt die Steuer, die der Empfänger schuldet, auf die
+ * Differenz (§ 13b Abs. 5, § 13a Abs. 1 Nr. 2, § 10 Abs. 1 UStG, UStAE 13b.13 Abs. 1).
  */
 export function abrechnungBetraege(kosten: readonly Betragszeile[], merker: AbrechnungMerker, netto: boolean): Betragszeile[] | null {
   const aufwand = Math.abs(netto ? nettosumme(kosten) : bruttosumme(kosten));
   // Ohne Kostenzeile gibt es keinen Verteilschlüssel; `abrechnungAmounts` nimmt dann die Differenz aus den Betragszeilen
-  const amounts = alsBetraege(kosten, merker.betrag, aufwand === 0 ? merker.aufwand : aufwand, netto)?.amounts ?? null;
+  const amounts = alsBetraege(kosten, merker, aufwand === 0 ? merker.aufwand : aufwand, netto)?.amounts ?? null;
   return netto && amounts ? amounts.map((a) => ({ ...a, tax: taxOf(a.net, a.taxRate) })) : amounts;
 }

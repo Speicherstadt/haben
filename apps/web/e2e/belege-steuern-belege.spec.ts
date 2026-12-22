@@ -1504,7 +1504,8 @@ test("Beleg verlassen: Navigation, Zurück und Schnellsuche fragen mit Änderung
   // Gespeichert: keine Rückfrage, eine weitere Änderung fragt wieder
   await belegAendern(adresse!, "VER-3");
   const kopf = page.locator(".page-head");
-  await kopf.getByRole("button", { name: "Speichern" }).click();
+  // Der Knopf ist schon während des Speicherns gesperrt: Ohne die Antwort abzuwarten, fragt der Klick danach unter Last nach
+  await mitServerAufrufen(page, () => kopf.getByRole("button", { name: "Speichern" }).click());
   await expect(kopf.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await warteAufSeite(page);
   await navigationsLink("Kontakte").click();

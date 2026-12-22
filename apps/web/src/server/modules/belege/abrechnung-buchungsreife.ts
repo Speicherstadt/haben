@@ -1,13 +1,4 @@
-import {
-  betraegeAusPositionen,
-  einzigeKontierung,
-  formatEuro,
-  gemischteVorzeichen,
-  privatZulaessig,
-  type BasisPoints,
-  type Cents,
-  type Rechtsform,
-} from "@haben/core";
+import { einzigeKontierung, formatEuro, gemischteVorzeichen, privatZulaessig, type BasisPoints, type Cents, type Rechtsform } from "@haben/core";
 import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { abrechnungNichtTeilbar } from "./beleg-eingabe.ts";
 import { totalsOf } from "./belegbuchung.ts";
@@ -75,14 +66,12 @@ const NEU_SPEICHERN = "speichere den Beleg neu";
  * Auslesung herausgerechnet, bevor jemand § 13b oder Erwerb wählte. Welches von beiden, steht nur auf dem Beleg.
  */
 function nettoIssue(merker: AbrechnungMerker, amounts: readonly Betragszeile[], positionen: readonly Belegposition[]): AbrechnungIssue | null {
-  const jeSatz = betraegeAusPositionen(positionen);
-  const steuer = jeSatz.reduce<Cents>((total, satz) => total + satz.tax, 0);
-  const kosten = nettosumme(jeSatz);
-  // Je Position darf die Steuer um einen Cent anders gerundet sein als auf dem Beleg
-  const enthaeltSteuer = (betrag: Cents) => betrag !== Math.abs(kosten) && Math.abs(Math.abs(kosten + steuer) - betrag) <= positionen.length;
-  if (steuer !== 0 && Math.abs(kosten) !== merker.kostensumme && [merker.kostensumme, Math.abs(merker.betrag)].some(enthaeltSteuer))
+  const kosten = Math.abs(nettosumme(positionen));
+  // Mit demselben Spielraum für Rundung wie bei einem Beleg, der Umsatzsteuer ausweist
+  const mitSteuer = (betrag: Cents) => betrag !== kosten && ohneTeilung(positionen, { betrag, zahlungen: merker.zahlungen }) !== null;
+  if (kosten !== merker.kostensumme && [merker.kostensumme, Math.abs(merker.betrag)].some(mitSteuer))
     return {
-      text: `Die Positionen ergeben netto ${formatEuro(Math.abs(kosten))}, die Kosten des Zeitraums sind ${formatEuro(merker.kostensumme)}. Weist der Beleg keine Umsatzsteuer aus, trag die Kosten ohne Abzug ein; weist er sie aus, prüfe die Auswahl unter „Umsatzsteuer“`,
+      text: `Die Positionen ergeben netto ${formatEuro(kosten)}, die Kosten des Zeitraums sind ${formatEuro(merker.kostensumme)}. Weist der Beleg keine Umsatzsteuer aus, trag die Kosten ohne Abzug ein; weist er sie aus, prüfe die Auswahl unter „Umsatzsteuer“`,
     };
   if (amounts.length === 0 || nettosumme(amounts) === merker.betrag) return null;
   return {
@@ -109,7 +98,7 @@ function aufteilungIssue(
   netto: boolean,
 ): AbrechnungIssue | null {
   const gemischt = gemischteVorzeichen(positionen.map((p) => p.net));
-  const ungeteilt = netto ? Math.abs(nettosumme(positionen)) === Math.abs(merker.betrag) : ohneTeilung(positionen, merker.betrag) !== null;
+  const ungeteilt = netto ? Math.abs(nettosumme(positionen)) === Math.abs(merker.betrag) : ohneTeilung(positionen, merker) !== null;
   if (!gemischt && !ungeteilt) return null;
   const soll = abrechnungBetraege(positionen, merker, netto);
   if (soll === null) return gemischt ? { text: abrechnungNichtTeilbar(positionen).replace(/\.$/, "") } : null;
