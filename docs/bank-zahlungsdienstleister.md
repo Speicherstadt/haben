@@ -65,6 +65,14 @@ Gebucht wird statt auf die Bank auf das Verrechnungskonto des Dienstleisters ode
 
 In der **Übersicht** erscheinen Umsätze eines Dienstleisters, die seit über zwei Wochen offen sind.
 
+### Zahlungen automatisch zuordnen
+
+Unter **⋯ › Name und Zweck …** schaltest du je Konto **Eindeutige Zahlungseingänge automatisch zuordnen** ein. Haben bucht dann nach jedem Abruf oder Import und einmal je Stunde Zahlungen von Kunden, bei denen nichts zu entscheiden ist, brutto wie beim Bestätigen von Hand. Es gelten die [Bedingungen der Bankkonten](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen), dazu:
+
+- Statt der Rechnungsnummer reicht die ganze **Bestellnummer** der Rechnung (mindestens fünf Zeichen), wenn sie an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht. Teilen sich mehrere Rechnungen eine Rahmenbestellung, bleibt die Zahlung ein Vorschlag, auch wenn die anderen schon bezahlt sind.
+- Die **Gebühr** bleibt offen, du buchst sie wie oben beschrieben.
+- Erstattungen, Rückbuchungen, Auszahlungen und die aus einer Fremdwährung umgerechneten Verkäufe von Amazon.co.uk, .pl und .se ordnest du selbst zu.
+
 ## Auszahlungen
 
 Auszahlungen sind Geldtransit:

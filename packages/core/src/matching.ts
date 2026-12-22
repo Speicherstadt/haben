@@ -49,6 +49,11 @@ export interface OpenItem {
    */
   orderReferences?: string[];
   /**
+   * Davon die Bestellnummern, die noch an einer anderen Rechnung stehen, auch an einer bezahlten (Rahmenbestellung,
+   * Abschläge): Ohne Klick bucht Haben nicht auf sie (`mehrfacheBestellnummern`)
+   */
+  sharedOrderReferences?: string[];
+  /**
    * Nur bei Rechnungen aus einem Fremdsystem: Verwendungszweck der Rechnung (BT-83, #2554). Er zählt wie eine zweite
    * Rechnungsnummer, aber nur, wenn er unter allen offenen Posten eindeutig ist (`eindeutigeVerwendungszwecke`).
    */
@@ -154,7 +159,7 @@ function skontoTaken(tx: Pick<MatchTransaction, "amount" | "bookingDate">, item:
   return skontoGezogen(item.skonto, tx.bookingDate, tx.amount);
 }
 
-const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+export const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const STOP_WORDS = new Set(["gmbh", "ag", "ug", "kg", "ohg", "mbh", "co", "und", "der", "die", "das", "ek", "se", "ltd", "inc"]);
 

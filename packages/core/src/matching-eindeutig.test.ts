@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { skontoZahlfristen } from "./skonto.ts";
-import { eindeutigeRechnungszahlung, suggestMatches, type MatchTransaction, type OpenItem } from "./matching.ts";
+import { eindeutigeRechnungszahlung, mehrfacheBestellnummern, suggestMatches, type MatchTransaction, type OpenItem } from "./matching.ts";
 
 const rechnung = (over: Partial<OpenItem> = {}): OpenItem => ({
   type: "invoice",
@@ -123,5 +123,58 @@ describe("eindeutigeRechnungszahlung", () => {
 
   it("ohne Vorschlag: kein Treffer", () => {
     expect(eindeutigeRechnungszahlung({ ...umsatz(), currency: "EUR" }, [])).toBeNull();
+  });
+});
+
+describe("eindeutigeRechnungszahlung beim Zahlungsdienstleister: die Bestellnummer reicht (#3714)", () => {
+  /** Beim Zahlungsdienstleister nennt der Umsatz die Bestellung, nicht die Rechnung */
+  const beimDienstleister = (tx: MatchTransaction, items: OpenItem[]) =>
+    eindeutigeRechnungszahlung({ ...tx, currency: "EUR" }, suggestMatches(tx, items, items.length), { bestellnummer: true });
+  const zahlung = umsatz({ counterpartyName: "", purpose: "Zahlung · Bestellung 4000123456" });
+  const bestellt = rechnung({ orderReferences: ["4000123456"] });
+
+  it("ganze Bestellnummer und exakter Betrag: eindeutig", () => {
+    expect(beimDienstleister(zahlung, [bestellt])?.item.id).toBe("r31");
+  });
+
+  it("am Bankkonto reicht die Bestellnummer weiterhin nicht", () => {
+    expect(eindeutig(zahlung, [bestellt])).toBeNull();
+  });
+
+  it("die Rechnungsnummer zählt wie am Bankkonto", () => {
+    expect(beimDienstleister(umsatz(), [rechnung()])?.item.id).toBe("r31");
+  });
+
+  it("nur Name und Betrag: kein Treffer", () => {
+    expect(beimDienstleister(umsatz({ purpose: "Zahlung · kunde@nordwerk.example" }), [bestellt])).toBeNull();
+  });
+
+  it("Bestellnummer als Teil einer längeren oder zu kurze Bestellnummer: kein Treffer", () => {
+    expect(beimDienstleister(umsatz({ purpose: "Bestellung 40001234567" }), [bestellt])).toBeNull();
+    expect(beimDienstleister(umsatz({ purpose: "Bestellung 4711" }), [rechnung({ orderReferences: ["4711"] })])).toBeNull();
+  });
+
+  it("abweichender Betrag: kein Treffer", () => {
+    expect(beimDienstleister({ ...zahlung, amount: 59_400 }, [bestellt])).toBeNull();
+  });
+
+  it("zwei offene Rechnungen mit derselben Bestellnummer und demselben Betrag: kein Treffer", () => {
+    expect(beimDienstleister(zahlung, [bestellt, rechnung({ id: "r32", number: "2026-032", orderReferences: ["4000123456"] })])).toBeNull();
+  });
+
+  it("die Bestellnummer steht noch an einer anderen, schon bezahlten Rechnung: kein Treffer, die Rechnungsnummer reicht weiter", () => {
+    const rahmen = rechnung({ orderReferences: ["4000123456"], sharedOrderReferences: ["4000123456"] });
+    expect(beimDienstleister(zahlung, [rahmen])).toBeNull();
+    expect(beimDienstleister(umsatz({ purpose: "Bestellung 4000123456, Rechnung 2026-031" }), [rahmen])?.item.id).toBe("r31");
+  });
+});
+
+describe("mehrfacheBestellnummern", () => {
+  it("nennt Nummern, die an mehr als einer Rechnung stehen, in jeder Schreibweise", () => {
+    expect(mehrfacheBestellnummern([["PO-4711-A", "88001"], ["po 4711 a"], ["88002"]])).toEqual(new Set(["PO-4711-A", "po 4711 a"]));
+  });
+
+  it("dieselbe Nummer in zwei Feldern einer Rechnung zählt einmal", () => {
+    expect(mehrfacheBestellnummern([["PO-4711", "PO 4711"], ["88002"]])).toEqual(new Set());
   });
 });

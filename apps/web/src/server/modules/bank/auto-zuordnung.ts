@@ -1,6 +1,6 @@
-// Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen, je Bankkonto einschaltbar
+// Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen, je Bankkonto und Zahlungsdienstleister einschaltbar
 
-import { eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
+import { AMAZON_FREMDWAEHRUNGEN, eindeutigeRechnungszahlung, suggestMatches } from "@haben/core";
 import { INTERNAL_PROVIDERS } from "@haben/import";
 import { and, eq, isNull, notInArray, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -23,28 +23,49 @@ export { AUTO_ZUORDNUNG_ACTOR };
  */
 const unter = (spalte: AnyPgColumn, ids: readonly string[]): SQL => sql`${spalte} = any(${sql.param([...ids])}::uuid[])`;
 
+/** Was die Prüfung vom Umsatz und seinem Konto braucht, die Liste der Umsätze aber nicht führt; es ändert sich nie */
+interface Merkmale {
+  currency: string;
+  /** Am Zahlungsdienstleister reicht die Bestellnummer: Seine Umsätze nennen die Bestellung statt der Rechnung (#3714) */
+  bestellnummer: boolean;
+}
+
 /**
- * Die Prüfung der Automatik am frisch berechneten Vorschlag: Bestätigbar wie von Hand (`bestaetigungFuer`) ist die
- * Voraussetzung; dazu muss der Eingang ganz offen sein und genau eine Rechnung treffen (`eindeutigeRechnungszahlung`).
- * `waehrungen` nennt die Währung je Umsatz; die Liste der Umsätze führt sie nicht, und sie ändert sich nie.
+ * Die Prüfung der Automatik am frisch berechneten Vorschlag: Bestätigbar wie von Hand (`bestaetigungFuer`, beim
+ * Zahlungsdienstleister nur Zahlungen von Kunden) ist die Voraussetzung; dazu muss der Eingang ganz offen sein und genau
+ * eine Rechnung treffen (`eindeutigeRechnungszahlung`).
  */
 const eindeutigIn =
-  (waehrungen: ReadonlyMap<string, string>): NurWenn =>
+  (merkmale: ReadonlyMap<string, Merkmale>): NurWenn =>
   (zeile, items) => {
     const vorschlag = zeile?.bestaetigung;
     if (!zeile || !vorschlag || !("input" in vorschlag) || vorschlag.input.kind !== "invoice") return false;
     if (zeile.amount <= 0 || zeile.open !== zeile.amount) return false;
-    const currency = waehrungen.get(zeile.id);
-    if (!currency) return false;
-    const treffer = eindeutigeRechnungszahlung({ ...zeile, currency }, suggestMatches(zeile, items, items.length));
+    const merkmal = merkmale.get(zeile.id);
+    if (!merkmal) return false;
+    const { currency, bestellnummer } = merkmal;
+    const treffer = eindeutigeRechnungszahlung({ ...zeile, currency }, suggestMatches(zeile, items, items.length), { bestellnummer });
     return treffer?.item.id === vorschlag.input.invoiceId;
   };
 
-/** Währung je Umsatz */
-async function waehrungenVon(ids: readonly string[]): Promise<Map<string, string>> {
+/**
+ * Merkmale je Umsatz. Ein Amazon-Konto in GBP, PLN oder SEK trägt schon umgerechnete Beträge in Euro (#2565); ob einer
+ * davon eine Rechnung genau trifft, hängt am Monatskurs, deshalb zählt dort die Währung des Marktplatzes.
+ */
+async function merkmaleVon(ids: readonly string[]): Promise<Map<string, Merkmale>> {
   const t = schema.bankTransactions;
-  const rows = await db.select({ id: t.id, currency: t.currency }).from(t).where(unter(t.id, ids));
-  return new Map(rows.map((row) => [row.id, row.currency]));
+  const a = schema.bankAccounts;
+  const rows = await db
+    .select({ id: t.id, currency: t.currency, purpose: a.purpose, marketplace: a.marketplace })
+    .from(t)
+    .innerJoin(a, eq(a.id, t.bankAccountId))
+    .where(unter(t.id, ids));
+  return new Map(
+    rows.map(({ id, currency, purpose, marketplace }) => [
+      id,
+      { currency: AMAZON_FREMDWAEHRUNGEN[marketplace ?? ""] ?? currency, bestellnummer: purpose === "zahlungsdienstleister" },
+    ]),
+  );
 }
 
 /**
@@ -142,7 +163,8 @@ const gemeldet = new Map<string, string>();
 
 /**
  * Bucht auf den Konten mit eingeschalteter Automatik jeden eindeutigen Zahlungseingang auf seine Rechnung, über
- * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste.
+ * `bestaetigeVorschlaege`, also mit denselben Prüfungen, Sperren und derselben Buchung wie „Bestätigen“ in der Liste;
+ * beim Zahlungsdienstleister brutto, seine Gebühr bleibt ein eigener offener Umsatz.
  * Jeder Umsatz in seiner eigenen Transaktion: Scheitert einer, bleiben die anderen gebucht, und zwei Eingänge zur selben
  * Rechnung buchen nur den ersten, weil der zweite danach keinen Vorschlag mehr hat. Ohne eingeschaltetes Konto kostet
  * der Lauf eine Abfrage.
@@ -150,11 +172,16 @@ const gemeldet = new Map<string, string>();
 async function zuordnen(): Promise<{ gebucht: number; meldungen: Meldung[] }> {
   const kontoIds = await kontenMitAutomatik();
   if (kontoIds.length === 0) return { gebucht: 0, meldungen: [] };
-  const umsaetze = await offeneEingaenge(kontoIds);
+  const eingaenge = await offeneEingaenge(kontoIds);
+  if (eingaenge.length === 0) return { gebucht: 0, meldungen: [] };
+  const [items, own] = await Promise.all([openItems(), ownAccounts()]);
+  // Nur ein genau offener Betrag kommt in Frage; ein Shop hat sonst Tausende Eingänge ohne Rechnung in Haben, und jeder
+  // liefe gegen alle offenen Posten
+  const betraege = new Set(items.map((item) => item.open));
+  const umsaetze = eingaenge.filter((umsatz) => betraege.has(umsatz.open));
   if (umsaetze.length === 0) return { gebucht: 0, meldungen: [] };
   // Vorauswahl mit einem Stand für alle; gebucht wird je Umsatz am neu berechneten Vorschlag
-  const [items, own, waehrungen] = await Promise.all([openItems(), ownAccounts(), waehrungenVon(umsaetze.map((umsatz) => umsatz.id))]);
-  const eindeutig = eindeutigIn(waehrungen);
+  const eindeutig = eindeutigIn(await merkmaleVon(umsaetze.map((umsatz) => umsatz.id)));
   const kandidaten = (await mitHinweisen(umsaetze, items, own, own)).filter((zeile) => eindeutig(zeile, items));
   const gebucht: number[] = [];
   const meldungen: Meldung[] = [];
