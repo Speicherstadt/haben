@@ -258,6 +258,33 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
       await expect(fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31")).rejects.toThrow(nichtLesbar);
     });
 
+    describe("überlange XML-Deklaration", () => {
+      const zuLang = `<?xml version="1.0"${" ".repeat(200)}?>`;
+      const mitUmsatz = (saldo: boolean) => camtBericht(IBAN, { saldo, buchungen: [UMSATZ] });
+
+      it.each([
+        ["am Anfang", mitUmsatz(true).replace(/<\?xml.*?\?>/, zuLang)],
+        ["groß geschrieben", mitUmsatz(true).replace(/<\?xml.*?\?>/, zuLang.replace("xml", "XML"))],
+        // lib-fints sucht sie in der ganzen Nachricht
+        ["in einem Kommentar", mitUmsatz(true).replace("</Rpt>", `<!-- ${zuLang} --></Rpt>`)],
+        // Daran scheitert auch lib-fints: Die Meldung von Haben zeigt, dass es die Nachricht nicht gelesen hat
+        ["vor kaputtem XML", `${zuLang}<Document><BkToCstmrAcctRpt><Rpt>`],
+        ["in einem Bericht mit Umsatz und ohne Saldo", mitUmsatz(false).replace(/<\?xml.*?\?>/, zuLang)],
+      ])("lehnt sie %s ab, bevor lib-fints die Nachricht liest", async (_, nachricht) => {
+        const { client, konto } = await camtKonto([camtBericht(IBAN, { saldo: true }), nachricht]);
+        const fehler = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31").catch((error: Error) => error.message);
+        expect(fehler).toMatch(nichtLesbar);
+        expect(fehler).toContain("Die XML-Deklaration ist zu lang");
+        expect(fehler).not.toMatch(/Muster GmbH|RE-2026-0042|100[.,]00/);
+      });
+    });
+
+    it("liest einen Umsatz, in dessen Verwendungszweck eine XML-Deklaration ohne Ende steht", async () => {
+      const zweck = `<?xml ${"x".repeat(300)}`;
+      const { client, konto } = await camtKonto([camtBericht(IBAN, { saldo: true, buchungen: [{ ...UMSATZ, zweck }] })]);
+      expect(await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31")).toMatchObject({ art: "ok", wert: [{ transactions: [{ amount: 100 }] }] });
+    });
+
     it("wirft weiter bei einer XML, die keine ist", async () => {
       const { client, konto } = await camtKonto(["<Document><BkToCstmrAcctRpt><Rpt>"]);
       await expect(fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31")).rejects.toThrow(nichtLesbar);

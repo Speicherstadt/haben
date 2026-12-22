@@ -38,6 +38,18 @@ const camtSegmente = (message: Message) => message.findAllSegments<Segment & { b
 
 const camtNachrichten = (message: Message): string[] => camtSegmente(message).flatMap((segment) => segment.bookedTransactions ?? []);
 
+/**
+ * lib-fints sucht die XML-Deklaration in der ganzen Nachricht mit einem Ausdruck, dessen Laufzeit mit der Länge bis zum nächsten >
+ * stark wächst (1.7.0, dist/interactions/statementInteractionCAMT.js, isUtf8Encoded), und so lange antwortet der Server niemandem.
+ * Eine überlange lehnt Haben deshalb vorher ab. Echte haben bis zu rund 60 Zeichen; unter 200 wächst die Laufzeit nur noch mit der
+ * Größe der Nachricht. Sucht lib-fints nur am Anfang der Nachricht, kann die Prüfung weg.
+ */
+const UEBERLANGE_DEKLARATION = /<\?xml[^>]{200}/i;
+
+function deklarationPruefen(message: Message): void {
+  if (camtNachrichten(message).some((xml) => UEBERLANGE_DEKLARATION.test(xml))) throw new Error("Die XML-Deklaration ist zu lang");
+}
+
 /** Kürzt Tage mit Uhrzeit oder Offset, bevor lib-fints sie liest (camt-tage.ts); rawDocuments der Antwort nutzt Haben nicht */
 function camtTageKuerzen(message: Message): void {
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtTageOhneZone);
@@ -58,8 +70,11 @@ export function formatMerken(client: FinTSClient): void {
     const lesen = auftrag.handleResponse.bind(auftrag);
     auftrag.handleResponse = (message, response) => {
       formate.set(response, format);
-      if (format === "CAMT") camtTageKuerzen(message);
       try {
+        if (format === "CAMT") {
+          deklarationPruefen(message);
+          camtTageKuerzen(message);
+        }
         lesen(message, response);
       } catch (error) {
         if (format === "CAMT" && camtOhneSaldoUndUmsaetze(camtNachrichten(message))) {
