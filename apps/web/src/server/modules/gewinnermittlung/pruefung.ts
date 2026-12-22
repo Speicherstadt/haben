@@ -53,7 +53,7 @@ export async function euerVorjahrAbgeschlossen(q: Db | Tx, year: number): Promis
     .from(schema.yearClosings)
     .where(eq(schema.yearClosings.year, year - 1));
   // Mit Betrieben ist das Jahr erst mit der Anlage EÜR jedes Betriebs abgegeben (#484)
-  return Boolean(abschluss || (await euerAbgegebeneJahre(q)).has(year - 1));
+  return Boolean(abschluss || (await euerAbgegebeneJahre(q, year - 1)).has(year - 1));
 }
 
 /** Eröffnungskapital wird berechnet; Erfolgs-, Privat- und Vortragskonten sind keine Eröffnungsbestände. */

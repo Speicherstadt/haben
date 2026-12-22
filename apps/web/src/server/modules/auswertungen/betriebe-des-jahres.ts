@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { EUER_IAB_KORREKTUREN } from "@haben/elster";
 import { iabEuerWerte } from "../buchhaltung/index.ts";
@@ -51,28 +51,49 @@ export async function betriebeDesJahres(q: Db | Tx, year: number, vorab?: JeBetr
   return dabei;
 }
 
+/** Schlüssel in den gespeicherten Werten (annual_submissions.figures) einer Anlage EÜR je Betrieb: die Betriebe des Jahres bei dieser Abgabe */
+export const BETRIEBE_DES_JAHRES = "betriebeDesJahres";
+
+/**
+ * Die Betriebe des Jahres zum Festhalten mit einer Abgabe der Anlage EÜR je Betrieb (unter der Sperre der Abgabe gerechnet, mit dem abgebenden
+ * Betrieb); leer ohne Betrieb (gemeinsame Abgabe), dann schreibt Haben den Schlüssel nicht.
+ */
+export async function betriebeZumFesthalten(q: Db | Tx, year: number, betriebId: string | null): Promise<{ [BETRIEBE_DES_JAHRES]?: string[] }> {
+  return betriebId ? { [BETRIEBE_DES_JAHRES]: [...(await betriebeDesJahres(q, year))].sort() } : {};
+}
+
+const istStand = (wert: unknown): wert is string[] => Array.isArray(wert) && wert.every((id) => typeof id === "string");
+
 /*
  * Wann die Anlage EÜR eines Jahres abgegeben ist (#484, Stufe 3-5): gemeinsam mit einer Abgabe, je Betrieb erst mit der Abgabe jedes
- * Betriebs, der für das Jahr zählt (betriebeDesJahres). Übermittelt oder vermerkt zählt gleich; nur erfolgreiche Abgaben zählen.
- * Ohne Rechnung entschieden ist ein Jahr, in dem jeder Betrieb abgegeben hat oder der Rückfall-Betrieb fehlt; sonst rechnet betriebeDesJahres das Jahr.
+ * Betriebs, den die letzte Abgabe des Jahres mit Stand als Betrieb des Jahres festhält (BETRIEBE_DES_JAHRES). Wie bei der gemeinsamen Abgabe öffnet
+ * eine spätere Buchung oder das Ausschalten der Betriebe das Jahr nicht wieder; die Übersicht des Jahres rechnet dagegen weiter live
+ * (betriebeDesJahres) und zeigt einen später „wertigen“ Betrieb als offen. Übermittelt oder vermerkt zählt gleich; nur erfolgreiche Abgaben zählen.
+ * Nur Abgaben ohne festgehaltenen Stand rechnen betriebeDesJahres live; ohne Rechnung entschieden ist auch ein Jahr, in dem der Rückfall-Betrieb fehlt.
+ * `jahr`: nur dieses Jahr.
  */
-export async function euerAbgegebeneJahre(q: Db | Tx = db): Promise<Set<number>> {
+export async function euerAbgegebeneJahre(q: Db | Tx = db, jahr?: number): Promise<Set<number>> {
   const s = schema.annualSubmissions;
   const [abgaben, betriebe] = await Promise.all([
     q
-      .selectDistinct({ year: s.year, betriebId: s.betriebId })
+      .select({ year: s.year, betriebId: s.betriebId, stand: sql<unknown>`${s.figures} -> ${BETRIEBE_DES_JAHRES}` })
       .from(s)
-      .where(and(eq(s.form, "euer"), eq(s.ok, true), inArray(s.kind, ["send", "vermerk"]))),
+      .where(and(eq(s.form, "euer"), eq(s.ok, true), inArray(s.kind, ["send", "vermerk"]), jahr === undefined ? undefined : eq(s.year, jahr)))
+      .orderBy(asc(s.createdAt), asc(s.id)),
     q.select({ id: schema.betriebe.id, isFallback: schema.betriebe.isFallback }).from(schema.betriebe),
   ]);
   const rueckfall = betriebe.find((b) => b.isFallback)?.id;
-  const je = new Map<number, Set<string | null>>();
-  for (const { year, betriebId } of abgaben) je.set(year, (je.get(year) ?? new Set()).add(betriebId));
+  const je = new Map<number, { ids: Set<string | null>; stand: string[] | null }>();
+  // Die letzte Abgabe mit Stand gibt ihn (eine Berichtigung hält keinen fest, sie öffnet das Jahr nicht neu)
+  for (const { year, betriebId, stand } of abgaben) {
+    const eintrag = je.get(year) ?? { ids: new Set(), stand: null };
+    je.set(year, { ids: eintrag.ids.add(betriebId), stand: istStand(stand) ? stand : eintrag.stand });
+  }
   const jahre = await Promise.all(
-    [...je].map(async ([year, ids]) => {
+    [...je].map(async ([year, { ids, stand }]) => {
       if (ids.has(null)) return year;
       if (rueckfall && !ids.has(rueckfall)) return null;
-      return [...(await betriebeDesJahres(q, year))].every((id) => ids.has(id)) ? year : null;
+      return (stand ?? [...(await betriebeDesJahres(q, year))]).every((id) => ids.has(id)) ? year : null;
     }),
   );
   return new Set(jahre.filter((year) => year !== null));

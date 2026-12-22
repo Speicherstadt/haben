@@ -830,10 +830,10 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect(stand.sent ?? stand.submitted, "Stand der Karte: abgegeben").not.toBeNull();
   }, 120_000);
 
-  /** Vermerk der Anlage EÜR eines Betriebs für ein Jahr, ohne Prüfung (wie die Tests oben) */
-  const vermerkDirekt = (jahr: number, betriebId: string) =>
+  /** Vermerk der Anlage EÜR eines Betriebs für ein Jahr, ohne Prüfung (wie die Tests oben), mit dem Stand der Betriebe des Jahres, den jede Abgabe festhält (ohne `stand` wie eine Abgabe von davor) */
+  const vermerkDirekt = (jahr: number, betriebId: string, stand?: string[]) =>
     sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, transfer_ticket)
-      values ('euer', ${jahr}, ${betriebId}, 'vermerk', true, 0, '', '{}', '', '', '', ${`et${jahr}${betriebId.slice(0, 6)}`})`;
+      values ('euer', ${jahr}, ${betriebId}, 'vermerk', true, 0, '', ${JSON.stringify(stand ? { betriebeDesJahres: stand } : {})}::jsonb, '', '', '', ${`et${jahr}${betriebId.slice(0, 6)}`})`;
 
   /*
    * Review Runde 3b, Befund 3 (Frage 4): Ein Jahr, in dem ein Betrieb ohne Werte keine Abgabe braucht, ist kein Zwischenstand, sondern der Dauerzustand
@@ -847,7 +847,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
       await rechnung(`${jahr}-05-10`, 100_000, "BER");
       await rechnung(`${jahr}-06-10`, 50_000, "PV");
     }
-    for (const jahr of [2025, 2026, 2027]) for (const b of [ber, pv]) await vermerkDirekt(jahr, b);
+    for (const jahr of [2025, 2026, 2027]) for (const b of [ber, pv]) await vermerkDirekt(jahr, b, [ber, pv]);
     const { euerAbgegebeneJahre } = await import("../auswertungen/index.ts");
     expect([...(await euerAbgegebeneJahre())].sort()).toEqual([2025, 2026, 2027]);
     await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
@@ -859,6 +859,17 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     console.info(`listFristen, drei abgegebene Jahre und ein neuer Betrieb: ${Math.round(performance.now() - start)} ms, ${zaehler.euerJeBetrieb} Durchläufe`);
     expect(zaehler.euerJeBetrieb).toBe(0);
   }, 180_000);
+
+  /*
+   * Eine Abgabe ohne festgehaltenen Stand (von vor dem Stand) rechnet die Betriebe des Jahres live. Sind die Betriebe ausgeschaltet, lässt sich nichts
+   * entscheiden: Betriebe ohne Abgabe zählen alle, das Jahr bleibt offen (15b4ba875), bis die Betriebe wieder eingeschaltet und abgegeben sind.
+   */
+  it("Review Runde 3b: eine Abgabe ohne festgehaltenen Stand lässt das Jahr bei ausgeschalteten Betrieben offen", async () => {
+    await reset();
+    await vermerkDirekt(YEAR, ber);
+    await sql`update company set mehrere_betriebe = false`;
+    expect((await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status).toBe("offen");
+  }, 120_000);
 
   /*
    * Review Runde 3b, Gegenprobe (Frage 7, Antwort an den Maintainer): Mit Dauerfristverlängerung ist die Vorauszahlung für Dezember 2025 erst am

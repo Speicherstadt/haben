@@ -59,7 +59,7 @@ export { bwaDatei, bwaExport, type BwaAuswahl, type BwaDatei } from "./bwa-expor
 export { kostenstellenBericht } from "./kostenstellen-bericht.ts";
 export { betriebeBericht } from "./betriebe-bericht.ts";
 export { betriebeZuordnung, euerEinesBetriebs, euerJeBetrieb, type BetriebEuer, type BetriebeZuordnung, type JeBetrieb } from "./betriebe-euer.ts";
-export { betriebeDesJahres, euerAbgegebeneJahre, euerHatWerte } from "./betriebe-des-jahres.ts";
+export { betriebeDesJahres, betriebeZumFesthalten, euerAbgegebeneJahre, euerHatWerte } from "./betriebe-des-jahres.ts";
 export { betriebeUmsatzsteuer, betriebeUstStandardzeitraum } from "./betriebe-umsatzsteuer.ts";
 export { UST_ZAHLUNGEN_BETRIEBE } from "./betriebe-ust-einfrieren.ts";
 export { betriebeUstZahlungen, ustZahlungenZumEinfrieren, type BetriebeUstZahlungen } from "./betriebe-ust-zahlungen.ts";

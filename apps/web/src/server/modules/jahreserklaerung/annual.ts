@@ -10,6 +10,8 @@ import { kleinunternehmerForYear, missingAnnualFields, loadCompany, versteuerung
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import {
+  betriebeZumFesthalten,
+  euerAbgegebeneJahre,
   euerForYear,
   euerJeBetrieb,
   lohnZahlungenUmJahreswechsel,
@@ -99,18 +101,22 @@ export async function annualOverview(year: number, today: string) {
   const modus = await euerAbgabeModus(year);
   const bilanz = gewinnermittlungImJahr(company, year) === "bilanz";
   const jeBetrieb = modus.gemeinsam || bilanz ? null : await euerJeBetrieb(year);
-  // Ein Jahr, das je Betrieb abgegeben ist, bleibt je Betrieb; sind die Betriebe danach ausgeschaltet, gibt es keine Abgabe mehr dafür
-  const betriebeAus: Issue[] =
-    !bilanz && modus.jeBetrieb && !jeBetrieb
-      ? [
+  // Ein Jahr, das je Betrieb abgegeben ist, bleibt je Betrieb; sind die Betriebe danach ausgeschaltet, gibt es keine Abgabe mehr dafür.
+  // Ist es nach dem Stand der Abgaben vollständig abgegeben (euerAbgegebeneJahre), bleibt nichts zu tun, und die Karte gilt als abgegeben.
+  const betriebeAus = !bilanz && modus.jeBetrieb && !jeBetrieb;
+  const alleAbgegeben = betriebeAus && (await euerAbgegebeneJahre(db, year)).has(year);
+  const betriebeAusIssues: Issue[] = !betriebeAus
+    ? []
+    : alleAbgegeben
+      ? [{ tone: "hinweis", text: `Die Anlage EÜR ${year} ist je Betrieb abgegeben; die Anlagen der Betriebe stehen im Verlauf.` }]
+      : [
           {
             tone: "fehler",
             text: `Die Anlage EÜR ${year} gibst du je Betrieb ab, für mindestens einen ist sie schon abgegeben. Schalte mehrere Betriebe wieder ein, um die übrigen abzugeben.`,
             link: "/einstellungen",
             bereich: "konten",
           },
-        ]
-      : [];
+        ];
   const euer = await euerYear(year);
   const steuergewinn = isEinzelunternehmen(company.rechtsform) && gewinnermittlungImJahr(company, year) === "bilanz" ? await einzelBilanzgewinn(year) : euer;
   // Eine Zeile für alles, was in den Firmendaten fehlt; die Anlage EÜR nennt dazu Einkunftsart und Art des Betriebs
@@ -118,6 +124,12 @@ export async function annualOverview(year: number, today: string) {
   // Eine außerhalb von Haben abgegebene Erklärung zählt als erledigt und trägt ihren Betrag (Umsatzsteuer: Abschlusszahlung, EÜR: Gewinn)
   const { sent: ustAbgabe, submitted: ustVermerk } = abgabeImVerlauf(history, "ust", null);
   const { sent: euerAbgabe, submitted: euerVermerk } = abgabeImVerlauf(history, "euer", null);
+  // Je Betrieb vollständig abgegeben, Betriebe ausgeschaltet: Der Stand der Karte ist der der letzten Abgabe (mit Habens Gewinn des Jahres statt des Betrags des Betriebs)
+  const letzteAbgabe = alleAbgegeben ? history.find((h) => h.form === "euer" && h.betriebId && h.ok && (h.kind === "send" || h.kind === "vermerk")) : undefined;
+  const letzte = letzteAbgabe && abgabeImVerlauf(history, "euer", letzteAbgabe.betriebId);
+  const euerStand = letzte
+    ? { sent: letzte.sent, submitted: letzte.submitted && { ...letzte.submitted, amount: euer.gewinn } }
+    : { sent: euerAbgabe, submitted: euerVermerk };
   const iabBerichtigung = euerAbgabe ? iabBerichtigungNoetig(await gesendeteEuerWerte(euerAbgabe.id), euer.figures) : false;
   // Ein Vermerk „außerhalb von Haben abgegeben“ nimmt den Meldungen zu Habens leerem Jahr den Grund (#869)
   const [ustZeilen, euerZeilen] = await Promise.all([erklaerteZeilen(ustVermerk?.id ?? null), erklaerteZeilen(euerVermerk?.id ?? null)]);
@@ -150,15 +162,15 @@ export async function annualOverview(year: number, today: string) {
       ...euer,
       issues: [
         ...base(betriebe ? [] : missingAnnualFields(company)),
-        ...betriebeAus,
+        ...betriebeAusIssues,
         ...euerIssues(euer, { vermerkt: euerVermerk !== null }),
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
-      sent: euerAbgabe,
+      sent: euerStand.sent,
       // Für den Knopf am Fehler zur fehlenden AfA (#2884)
       afaBuchen: euer.pendingAssets + euer.pendingVehicles > 0 ? await afaBuchenStand(year, today) : null,
       iabBerichtigung,
-      submitted: euerVermerk,
+      submitted: euerStand.submitted,
       erklaert: euerZeilen,
       betriebe,
     },
@@ -248,8 +260,10 @@ async function prepare(form: AnnualForm, year: number, options: AnnualSubmitOpti
   }
   const { xml, daten } = await annualXml(form, year, checked, test, herstellerId);
   // Mit eingeschalteten Betrieben hält die Anlage EÜR fest, wie die Zahlungen ans Finanzamt verteilt sind (betriebe-ust-einfrieren.ts)
+  // und, außer bei einer Berichtigung, welche Betriebe für das Jahr zählen (betriebe-des-jahres.ts)
   const betriebe = form === "euer" ? await ustZahlungenZumEinfrieren(year) : null;
-  const figures = betriebe ? { ...daten, [UST_ZAHLUNGEN_BETRIEBE]: betriebe } : daten;
+  const stand = options.berichtigung ? {} : await betriebeZumFesthalten(db, year, betriebId);
+  const figures = { ...daten, ...(betriebe && { [UST_ZAHLUNGEN_BETRIEBE]: betriebe }), ...stand };
   return { xml, daten: { figures, correctsId: options.berichtigung ? already!.id : null, betriebId } };
 }
 
