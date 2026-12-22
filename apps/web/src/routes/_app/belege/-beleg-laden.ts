@@ -75,7 +75,8 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
  * Gespeicherte Positionen fürs Formular; `fremd`: Netto laut Beleg statt Euro. Brutto steht, wie es gespeichert ist:
  * Netto und Anteil an der Steuer des Satzes, so bleiben 119,00 € zu 7 % auch nach dem Neuöffnen 119,00 €. Eine Entnahme
  * mit Verweis wird die Unterzeile „davon privat“ direkt unter ihrer Position, die dann ihr ganzes Netto trägt
- * (zeilenAusGespeichert). Trägt eine Position nur eine Kostenstelle, bleibt ihr Betrag leer (#3501). Bei § 13b und Erwerb (`selbstGerechnet`) weist der Beleg keine Steuer aus, Haben rechnet sie.
+ * (zeilenAusGespeichert). Trägt eine Position nur eine Kostenstelle, bleibt ihr Betrag leer (#3501). Bei § 13b und
+ * Erwerb (`selbstGerechnet`) weist der Beleg keine Steuer aus, Haben rechnet sie.
  */
 export function positionenAusDetail(
   positionen: readonly GespeichertePosition[],
