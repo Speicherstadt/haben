@@ -118,6 +118,11 @@ async function speichern(a: Abruf, index: number, konto: FintsKonto, statements:
     a.hinweise.push(stored.gap);
     a.unvollstaendig = true;
   }
+  // Folgeabrufe überlappen sich, ein übersprungener Umsatz fällt deshalb nicht als Lücke auf
+  if (statement.transactions.length < statements.flatMap((s) => s.transactions).length) {
+    a.hinweise.push(...statement.warnings);
+    a.unvollstaendig = true;
+  }
   if (stored.quelle) a.hinweise.push(stored.quelle);
   a.accounts[index] = { ...account, syncedTo: a.today };
 }
