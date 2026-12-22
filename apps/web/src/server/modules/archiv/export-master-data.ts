@@ -16,7 +16,8 @@ export async function* masterDataFiles(
   accounts: (typeof schema.bankAccounts.$inferSelect)[],
 ): AsyncGenerator<ArchiveFile> {
   const contacts = await db.select().from(schema.contacts).orderBy(asc(schema.contacts.name), asc(schema.contacts.id));
-  // Tags (#2377) mit Komma getrennt, von A bis Z; ein Name enthält kein Komma (Prüfung tags_name)
+  // Tags (#2377) mit Komma getrennt, von A bis Z; ein Name enthält kein Komma (Prüfung tags_name). Neue Spalten stehen
+  // hinten, damit ein Einlesen nach Spaltenposition weiter stimmt
   const tags = await tagsOfContacts(contacts.map((c) => c.id));
   yield {
     path: "stammdaten/kontakte.csv",
@@ -35,12 +36,12 @@ export async function* masterDataFiles(
         "IBAN",
         "Leitweg-ID",
         "Rechnungsformat",
-        "Tags",
         "Version",
         "Archiviert",
         "Angelegt",
         "Geändert",
         "ID",
+        "Tags",
       ],
       contacts.map((c) => [
         c.kundennummer,
@@ -56,12 +57,12 @@ export async function* masterDataFiles(
         c.iban,
         c.leitwegId,
         c.defaultFormat,
-        (tags.get(c.id) ?? []).map((tag) => tag.name).join(", "),
         c.version,
         iso(c.archivedAt),
         iso(c.createdAt),
         iso(c.updatedAt),
         c.id,
+        (tags.get(c.id) ?? []).map((tag) => tag.name).join(", "),
       ]),
     ),
     compress: true,
