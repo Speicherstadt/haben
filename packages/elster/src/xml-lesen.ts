@@ -28,3 +28,15 @@ export const int = (value: unknown): number => {
   const n = Number.parseInt(text(value), 10);
   return Number.isFinite(n) ? n : 0;
 };
+
+/** Zeichenverweise in Text, der ohne Parser aus dem XML gelesen ist; &amp; zuletzt, sonst würde &amp;lt; zu < */
+export function entitaetenLesen(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
