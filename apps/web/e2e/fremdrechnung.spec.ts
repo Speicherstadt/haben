@@ -364,7 +364,7 @@ test("Storno aus dem Fremdsystem: E-Rechnung mit Bezug (BT-25) auf eine übernom
   expect(await axeVerstoesse(page), "Storno aus dem Fremdsystem").toEqual([]);
   const stornoFrage = await rueckfrage(page, "Storno übernehmen");
   await expect(stornoFrage).toHaveAccessibleName("Storno SHOP-S1 übernehmen?");
-  for (const text of ["SHOP-S1", CUSTOMERS[0]!.name, "17.409,58"]) await expect(stornoFrage.locator("dl")).toContainText(text);
+  for (const text of ["SHOP-S1", CUSTOMERS[0]!.name, "-17.409,58"]) await expect(stornoFrage.locator("dl")).toContainText(text);
   await stornoFrage.getByRole("button", { name: "Storno übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Stornorechnung\s+SHOP-S1/);
@@ -404,7 +404,7 @@ test("Korrektur aus dem Fremdsystem: Teilgutschrift zu einer übernommenen Rechn
   expect(await axeVerstoesse(page), "Korrektur aus dem Fremdsystem").toEqual([]);
   const korrekturFrage = await rueckfrage(page, "Korrektur übernehmen");
   await expect(korrekturFrage).toHaveAccessibleName("Korrektur SHOP-G3 übernehmen?");
-  for (const text of ["SHOP-G3", CUSTOMERS[0]!.name, "225,98"]) await expect(korrekturFrage.locator("dl")).toContainText(text);
+  for (const text of ["SHOP-G3", CUSTOMERS[0]!.name, "-225,98"]) await expect(korrekturFrage.locator("dl")).toContainText(text);
   await korrekturFrage.getByRole("button", { name: "Korrektur übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-G3/);
@@ -475,8 +475,35 @@ test("Storno oder Korrektur zu einer Rechnung vor dem Start: unbezahlt ins Archi
   await bezahlt.getByRole("radio", { name: "Ja, bezahlt" }).check();
   await kundeWaehlen(page, KUNDE);
   await axeInAllenAnsichten(page, "vor dem Start: Ja");
+
+  // Fehlt der Kunde erst dem Server, steht die Meldung auch hier am Feld. Als Bytes ersetzt: Das PDF muss heil ankommen
+  await page.route("**/_serverFn/**", async (route) => {
+    const body = route.request().postDataBuffer()?.toString("latin1");
+    if (!body?.includes('"contactId"')) return route.fallback();
+    const geaendert = body.replace(/"contactId":"[0-9a-f-]{36}"/, '"contactId":"00000000-0000-4000-8000-000000000000"');
+    await route.continue({ postData: Buffer.from(geaendert, "latin1") });
+  });
+  const kundenfeld = page.getByRole("combobox", { name: "Kunde", exact: true });
+  try {
+    await uebernehmen(page, "Storno oder Korrektur übernehmen");
+    await expect(kundenfeld).toHaveAccessibleDescription(/Der Kunde fehlt\./);
+    await expect(kundenfeld).toBeFocused();
+    await expect(bezahlt.getByRole("alert")).toHaveCount(0);
+  } finally {
+    await page.unroute("**/_serverFn/**");
+  }
+  // Ein im Dialog neu angelegter Kunde ist gewählt: Die Meldung des Servers gilt ihm nicht mehr
+  await page.getByRole("button", { name: "Neuen Kunden anlegen" }).click();
+  const neu = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+  await neu.getByLabel("Name oder Firma").fill("Tischlerei Nachgereicht");
+  await neu.getByLabel("Ort").fill("Kiel");
+  await neu.getByRole("button", { name: "Kunden anlegen" }).click();
+  await expect(neu).toBeHidden();
+  await expect(kundenfeld).toHaveValue(/Tischlerei Nachgereicht/);
+  await expect(kundenfeld).not.toHaveAccessibleDescription(/Der Kunde fehlt\./);
+  await kundeWaehlen(page, KUNDE);
   const bezahltFrage = await rueckfrage(page, "Storno oder Korrektur übernehmen");
-  for (const text of ["SHOP-K2", CUSTOMERS[0]!.name, "29,90"]) await expect(bezahltFrage.locator("dl")).toContainText(text);
+  for (const text of ["SHOP-K2", CUSTOMERS[0]!.name, "-29,90"]) await expect(bezahltFrage.locator("dl")).toContainText(text);
   await bezahltFrage.getByRole("button", { name: "Storno oder Korrektur übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-K2/);
