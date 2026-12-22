@@ -76,14 +76,13 @@ export const Route = createFileRoute("/_app/bank")({
   // Der gewählte Umsatz steht nicht in loaderDeps: Sein Wechsel lädt nur seine Details (useUmsatzDetails), nicht die Liste.
   // Gelesen wird er hier für das erste Laden und für router.invalidate nach einer Buchung.
   loader: async ({ deps, location }) => {
-    const { umsatz } = location.search as { umsatz?: string };
     const [overview, amazonAbruf] = await Promise.all([
       getBankOverview({
         data: {
           konto: deps.konto,
           filter: deps.filter ?? "offen",
           suche: (deps.suche ?? "").slice(0, UMSATZ_SUCHE_MAX),
-          umsatz,
+          umsatz: (location.search as { umsatz?: string }).umsatz,
           sort: deps.sort ?? "datum",
           dir: deps.dir ?? "ab",
           von: deps.von,
@@ -97,7 +96,7 @@ export const Route = createFileRoute("/_app/bank")({
       // „Amazon Datenabruf“ nur mit eingerichtetem Zugang (#1947)
       amazonSpEingerichtetFn(),
     ]);
-    return { ...overview, amazonAbruf, detailsFuer: umsatz };
+    return { ...overview, amazonAbruf };
   },
   head: () => ({ meta: [{ title: tabTitel("Bank") }], links: [{ rel: "stylesheet", href: bankStyles }] }),
   component: BankPage,
@@ -129,19 +128,19 @@ const nurDetails = ({ detail, directKinds, ueberzahlungAngeboten, kategorien, ow
 /**
  * Bis zum nächsten Detail bleibt der angezeigte Umsatz stehen, auch für J/K. Beim Zurückwechseln braucht auch der erste
  * Umsatz frische Details: Sonst belegt das Formular nach einer Buchung seine Felder mit dem alten Vorschlag vor.
- * Lädt der Loader die Liste neu, gelten seine Details, außer die Wahl hat inzwischen gewechselt (`detailsFuer`): Dann
- * bleibt der angezeigte Umsatz samt Eingaben stehen. Ist er schon der gewählte, lädt er noch einmal, denn seine Details
- * können älter sein als die Liste.
+ * Lädt der Loader die Liste neu, gelten seine Details, außer die Wahl hat inzwischen gewechselt: Dann bleibt der
+ * angezeigte Umsatz samt Eingaben stehen. Ist er schon der gewählte, lädt er noch einmal, denn seine Details können
+ * älter sein als die Liste. Ein anderes Konto zeigt nie den Umsatz des vorigen.
  */
-function useUmsatzDetails<T extends Data & { detailsFuer: string | undefined }>(geladen: T, umsatz: string | undefined): T {
+function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T {
   const router = useRouter();
-  const [gezeigt, setGezeigt] = useState({ liste: geladen, details: nurDetails(geladen), veraltet: false });
-  if (gezeigt.liste !== geladen) {
-    const veraltet = geladen.detailsFuer !== umsatz;
-    setGezeigt({ liste: geladen, details: veraltet ? gezeigt.details : nurDetails(geladen), veraltet });
-  }
   // Ein Direktlink kann auf einen Umsatz außerhalb der Liste zeigen. Ohne ihn gilt wieder die Vorauswahl der Liste.
   const ziel = umsatz ?? geladen.vorauswahlId;
+  const [gezeigt, setGezeigt] = useState({ liste: geladen, details: nurDetails(geladen), veraltet: false });
+  if (gezeigt.liste !== geladen) {
+    const veraltet = ziel !== geladen.detail?.transaction.id && geladen.accountId === gezeigt.liste.accountId;
+    setGezeigt({ liste: geladen, details: veraltet ? gezeigt.details : nurDetails(geladen), veraltet });
+  }
   const zuLaden = gezeigt.veraltet || ziel !== gezeigt.details.detail?.transaction.id ? ziel : undefined;
   const konto = geladen.allAccounts ? "alle" : (geladen.accountId ?? undefined);
   useEffect(() => {
