@@ -29,18 +29,19 @@ const CHUNK = 10_000;
 /** Die Tags je Kontakt, von A bis Z; ein Kontakt ohne Tags fehlt in der Map */
 export async function tagsOfContacts(contactIds: readonly string[], q: Db | Tx = db): Promise<Map<string, TagRef[]>> {
   const ids = [...new Set(contactIds)];
-  const rows: { contactId: string; id: string; name: string }[] = [];
-  for (const start of Array.from({ length: Math.ceil(ids.length / CHUNK) }, (_, i) => i * CHUNK)) {
-    rows.push(
-      ...(await q
-        .select({ contactId: ct.contactId, id: schema.tags.id, name: schema.tags.name })
-        .from(ct)
-        .innerJoin(schema.tags, eq(schema.tags.id, ct.tagId))
-        .where(inArray(ct.contactId, ids.slice(start, start + CHUNK)))),
-    );
-  }
   const byContact = new Map<string, TagRef[]>();
-  for (const { contactId, ...tag } of rows) byContact.set(contactId, [...(byContact.get(contactId) ?? []), tag]);
+  for (const start of Array.from({ length: Math.ceil(ids.length / CHUNK) }, (_, i) => i * CHUNK)) {
+    const rows = await q
+      .select({ contactId: ct.contactId, id: schema.tags.id, name: schema.tags.name })
+      .from(ct)
+      .innerJoin(schema.tags, eq(schema.tags.id, ct.tagId))
+      .where(inArray(ct.contactId, ids.slice(start, start + CHUNK)));
+    for (const { contactId, ...tag } of rows) {
+      const tags = byContact.get(contactId);
+      if (tags) tags.push(tag);
+      else byContact.set(contactId, [tag]);
+    }
+  }
   for (const [id, tags] of byContact) byContact.set(id, sortTags(tags));
   return byContact;
 }

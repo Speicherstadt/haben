@@ -14,7 +14,7 @@ function raender(element: HTMLElement) {
 }
 
 /** true, solange das Element breiter ist als sein Platz und deshalb waagrecht scrollt; hält die Schatten an den Kanten nach */
-function useScrolls(ref: RefObject<HTMLElement | null>): boolean {
+export function useScrolls(ref: RefObject<HTMLElement | null>): boolean {
   const [scrolls, setScrolls] = useState(false);
   useEffect(() => {
     const element = ref.current;

@@ -3,6 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { deleteTagFn, mergeTagsFn, renameTagFn } from "../server/functions/tags.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -26,10 +27,12 @@ type Action = ReturnType<typeof useAction>;
 
 /**
  * Tags verwalten (#2377, Einstellungen › Stammdaten): umbenennen, zusammenführen, löschen. Angelegt werden Tags dort, wo
- * man sie vergibt (`TagPicker`); hier stehen sie mit der Zahl ihrer Kontakte. Löschen und Zusammenführen fragen nach.
+ * man sie vergibt (`TagCombobox`); hier stehen sie mit der Zahl ihrer Kontakte. Löschen und Zusammenführen fragen nach.
  */
 export function TagsCard({ tags }: { tags: ManagedTag[] }) {
   const action = useAction();
+  // Scheitert das Speichern, etwa an einem vergebenen Namen, kommt der Fokus auf den gesperrten Knopf zurück
+  useFokusNachSperre(action.busy);
   return (
     <section className="card stack" aria-labelledby="tags-heading">
       <h2 id="tags-heading">Tags</h2>
@@ -131,14 +134,14 @@ function TagRowItem({ tag, others, busy, run }: { tag: ManagedTag; others: Manag
   return (
     <li className="history-row">
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-        <span className="tag-pill">
-          <span className="tag-pill-text">{tag.name}</span>
+        <span className="pill">
+          <span className="pill-text">{tag.name}</span>
         </span>
         <div className="small muted">
           {tag.uses === 0 ? (
             "Keinem Kontakt zugeordnet"
           ) : (
-            <Link to="/kontakte" search={{ tags: tag.id }} aria-label={`${usesText(tag.uses)} mit Tag ${tag.name} zeigen`}>
+            <Link to="/kontakte" search={{ tags: tag.id, archiv: true }} aria-label={`${usesText(tag.uses)} mit Tag ${tag.name} zeigen`}>
               {usesText(tag.uses)}
             </Link>
           )}

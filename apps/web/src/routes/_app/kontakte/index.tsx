@@ -1,6 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Link, createFileRoute, useRouterState } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { FORMAT_LABEL, type InvoiceFormat } from "../../../lib/invoice.ts";
 import { getContacts } from "../../../server/functions/contacts.ts";
@@ -10,8 +9,9 @@ import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { TagList } from "../../../components/TagList.tsx";
-import { TagPicker } from "../../../components/TagPicker.tsx";
-import { tagIds, tagNames } from "../../../lib/tag-picker.ts";
+import { TagCombobox } from "../../../components/TagCombobox.tsx";
+import { suchziel } from "../../../lib/suchziel.ts";
+import { tagIds, tagNames } from "../../../lib/tag-combobox.ts";
 
 /** Tags in der Adresse: `?tags=<id>,<id>`; was keine id ist, fällt weg */
 const idsInAdresse = (tags: string | undefined) => (tags ?? "").split(",").filter((id) => /^[0-9a-f-]{36}$/i.test(id));
@@ -116,13 +116,10 @@ function KontaktTabelle() {
 function KontaktFilter() {
   const { contacts, gesamt, tags } = Route.useLoaderData();
   const { archiv, rolle, suche, sort, dir, tags: tagsInAdresse } = Route.useSearch();
-  // Bis die Liste neu geladen ist, steht noch die alte Adresse da: Die Wahl gilt sofort, sonst ersetzte eine zweite die
-  // erste. Ist die Adresse angekommen, gilt wieder sie, auch nach Zurück im Browser
-  const [unterwegs, setUnterwegs] = useState<{ ziel: string | undefined; namen: string[] } | null>(null);
-  useEffect(() => {
-    if (unterwegs && unterwegs.ziel === tagsInAdresse) setUnterwegs(null);
-  }, [unterwegs, tagsInAdresse]);
-  const gewaehlt = unterwegs ? unterwegs.namen : tagNames(tags, idsInAdresse(tagsInAdresse));
+  // Bis die Liste neu geladen ist, gilt schon das Ziel der Navigation: Sonst ersetzte eine zweite Wahl die erste, und nach
+  // Zurück während des Ladens bliebe die abgebrochene Wahl stehen
+  const tagsZiel = useRouterState({ select: (state) => suchziel(state, tagsInAdresse ?? "", "tags") });
+  const gewaehlt = tagNames(tags, idsInAdresse(tagsZiel));
   const navigate = Route.useNavigate();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: (prev) => ({ ...prev, suche }), replace: true, resetScroll: false }));
   const anzahl = zaehlerText(contacts.length, gesamt, ["Kontakt", "Kontakte", "Kontakten"]);
@@ -158,7 +155,7 @@ function KontaktFilter() {
       {(tags.some((tag) => tag.uses > 0) || gewaehlt.length > 0) && (
         <Field label="Tags" hideLabel className="filter-tags">
           {(control) => (
-            <TagPicker
+            <TagCombobox
               id={control.id}
               aria-describedby={control["aria-describedby"]}
               filter
@@ -166,10 +163,8 @@ function KontaktFilter() {
               value={gewaehlt}
               onChange={(names) => {
                 const ids = tagIds(tags, names);
-                const ziel = ids.length > 0 ? ids.join(",") : undefined;
-                setUnterwegs({ ziel, namen: names });
                 void navigate({
-                  search: (prev) => ({ ...prev, suche: query || undefined, tags: ziel }),
+                  search: (prev) => ({ ...prev, suche: query || undefined, tags: ids.length > 0 ? ids.join(",") : undefined }),
                   resetScroll: false,
                 });
               }}

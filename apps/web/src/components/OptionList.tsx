@@ -195,7 +195,7 @@ export function OptionList({
    */
   onOutOfView: () => void;
   /**
-   * Mehrere Einträge gewählt (`TagPicker`): `aria-multiselectable`, und `aria-selected` sagt nach APG, ob ein Eintrag
+   * Mehrere Einträge gewählt (`MultiCombobox`): `aria-multiselectable`, und `aria-selected` sagt nach APG, ob ein Eintrag
    * gewählt ist, nicht, auf welchem man steht; das zeigt `aria-activedescendant`
    */
   multiselectable?: boolean;

@@ -1,5 +1,7 @@
 import { sortTags } from "@haben/core";
-import { tagsInRow } from "../lib/tag-picker.ts";
+import { useRef } from "react";
+import { tagsInRow } from "../lib/tag-combobox.ts";
+import { useScrolls } from "./ScrollTable.tsx";
 
 /**
  * Tags zum Lesen (#2377, DESIGN.md › Tags): Pillen mit Haarlinie wie das Merkmal, aber in `--ink`, denn ein Tag ist ein
@@ -12,18 +14,37 @@ import { tagsInRow } from "../lib/tag-picker.ts";
  */
 export function TagList({ tags, row = false }: { tags: readonly { id: string; name: string }[]; row?: boolean }) {
   if (tags.length === 0) return null;
-  const { shown, more } = row ? tagsInRow(tags) : { shown: sortTags(tags), more: [] };
+  return row ? <RowTags tags={tags} /> : <AllTags tags={tags} />;
+}
+
+function RowTags({ tags }: { tags: readonly { id: string; name: string }[] }) {
+  const { shown, more } = tagsInRow(tags);
   return (
     <>
-      {row && <span className="visually-hidden"> Tags: {[...shown, ...more].map((tag) => tag.name).join(", ")} </span>}
-      <ul className={row ? "tag-list tag-list-row" : "tag-list"} aria-label={row ? undefined : "Tags"} aria-hidden={row || undefined}>
-        {shown.map((tag) => (
-          <li key={tag.id} className="tag-pill">
-            <span className="tag-pill-text">{tag.name}</span>
-          </li>
-        ))}
+      <span className="visually-hidden"> Tags: {[...shown, ...more].map((tag) => tag.name).join(", ")} </span>
+      <ul className="tag-list tag-list-row" aria-hidden="true">
+        <Pills tags={shown} />
         {more.length > 0 && <li className="tag-more">+{more.length}</li>}
       </ul>
     </>
   );
+}
+
+/** Alle Tags; am Handy rollen sie im Seitenkopf waagerecht und nehmen dann den Fokus an, damit die Pfeiltasten den Rest zeigen (WCAG 2.1.1) */
+function AllTags({ tags }: { tags: readonly { id: string; name: string }[] }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const scrolls = useScrolls(ref);
+  return (
+    <ul ref={ref} className="tag-list" aria-label="Tags" tabIndex={scrolls ? 0 : undefined}>
+      <Pills tags={sortTags(tags)} />
+    </ul>
+  );
+}
+
+function Pills({ tags }: { tags: readonly { id: string; name: string }[] }) {
+  return tags.map((tag) => (
+    <li key={tag.id} className="pill">
+      <span className="pill-text">{tag.name}</span>
+    </li>
+  ));
 }

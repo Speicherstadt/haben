@@ -19,7 +19,7 @@ import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 import { ibanFehler, plzFehler, ustIdFehler } from "./contact-form-pruefung.ts";
 import { kontaktEingaben } from "./contact-form-eingaben.ts";
-import type { TagChoice } from "./TagPicker.tsx";
+import type { TagChoice } from "./TagCombobox.tsx";
 
 const EMPTY: ContactInput = {
   kundennummer: "",

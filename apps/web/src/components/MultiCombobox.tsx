@@ -1,52 +1,61 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useId, useRef, useState } from "react";
-import { createProblem, type TagChoice, type TagRow, tagRows, toggleMessage, toggleTag } from "../lib/tag-picker.ts";
+import { isChosen, type MultiChange, type MultiEntry, toggleEntry } from "../lib/multi-combobox.ts";
 import { useComboboxList } from "../lib/use-combobox-list.ts";
 import { useLabelClick } from "../lib/use-label-click.ts";
 import { Icon } from "./Icon.tsx";
 import { fieldNameOf, OptionSheet, useSheet } from "./OptionSheet.tsx";
 import { actionsId, type OptionAction, OptionList, optionId } from "./OptionList.tsx";
 
-export type { TagChoice } from "../lib/tag-picker.ts";
+/** Was das Feld über seine Einträge sagt; die Hülle kennt die Art der Einträge */
+export interface MultiTexts {
+  /** Name der Einträge für die Liste, wenn das Feld keinen Feldnamen hat */
+  name: string;
+  /** Aktion der Fußzeile, die den getippten Eintrag anlegt */
+  create: (label: string) => string;
+  /** Name des × an einer Pille */
+  remove: (label: string) => string;
+  /** Ansage für den Screenreader nach jeder Änderung */
+  announce: (label: string, change: MultiChange) => string;
+}
 
-interface TagPickerProps {
+interface MultiComboboxProps {
   id?: string;
-  /** Zugänglicher Name, wenn kein <label htmlFor> zum Feld gehört (Filterleiste) */
-  label?: string;
-  /** Vorhandene Tags; im Filter mit `uses` */
-  tags: readonly TagChoice[];
-  /** Gewählte Tags als Namen */
-  value: readonly string[];
-  onChange: (names: string[]) => void;
-  filter?: boolean;
-  placeholder?: string;
-  disabled?: boolean;
   "aria-describedby"?: string | undefined;
+  texts: MultiTexts;
+  placeholder: string;
+  value: readonly MultiEntry[];
+  onChange: (value: MultiEntry[]) => void;
+  /** Die Einträge zum Suchtext in der Reihenfolge der Liste */
+  search: (query: string) => MultiEntry[];
+  /** Neuer Eintrag zum Suchtext, null: so geht keiner; ohne legt das Feld nichts an */
+  createEntry?: ((query: string) => MultiEntry | null) | undefined;
+  /** Satz statt der Liste, wenn nichts passt und nichts anzulegen ist */
+  noHits: (query: string) => string;
 }
 
 /**
- * Feld für mehrere Tags (#2377, DESIGN.md › Tags): Die gewählten stehen als Pillen vor der Einfügemarke, jede mit ×; das
+ * Combobox für mehrere Einträge (DESIGN.md › Felder): Die gewählten stehen als Pillen vor der Einfügemarke, jede mit ×; das
  * Feld wächst in die Höhe. Getippt wird ein Suchtext, die Liste darunter (`OptionList`, Mehrfachauswahl mit Haken) schaltet
- * mit Klick oder Enter an und aus, bleibt offen und leert den Suchtext. Passt kein Tag, legt Enter ihn an (Ausnahme von der
- * Regel der Fußzeile), ebenso „Tag „…“ anlegen“ in der Fußzeile; angelegt wird er erst mit dem Speichern des Formulars.
- * Backspace im leeren Suchtext entfernt die letzte Pille. Am Handy öffnet das Feld ein Blatt mit Suche, Haken und „Fertig“.
+ * mit Klick oder Enter an und aus, bleibt offen und leert den Suchtext. Mit `createEntry` legt Enter ohne Treffer den
+ * getippten Eintrag an (Ausnahme von der Regel der Fußzeile), ebenso die Aktion in der Fußzeile. Rücktaste im leeren
+ * Suchtext entfernt die letzte Pille. Am Handy öffnet das Feld ein Blatt mit Suche, Haken und „Fertig“.
  *
- * Im Filter (`filter`) wird nichts angelegt, die Liste zeigt nur Tags mit Einträgen, und ohne Wahl steht „Alle Tags“ da.
+ * Was die Einträge sind und wie sie heißen dürfen, weiß die Hülle, etwa `TagCombobox`.
  */
-export function TagPicker(props: TagPickerProps) {
-  const { id, label, tags, value, filter = false, placeholder, disabled = false, "aria-describedby": describedBy } = props;
-  const picker = useTagPicker(props);
+export function MultiCombobox(props: MultiComboboxProps) {
+  const { id, texts, value, placeholder, createEntry, noHits, "aria-describedby": describedBy } = props;
+  const picker = useMultiCombobox(props);
   const { list, sheet, field } = picker;
   const fromLabelClick = useLabelClick(id);
   const chosenId = useId();
-  const shownPlaceholder = value.length > 0 ? undefined : (placeholder ?? (filter ? "Alle Tags" : "Tags wählen oder anlegen"));
-  const fieldName = list.open ? fieldNameOf(id, label) : "";
+  const fieldName = list.open ? fieldNameOf(id, undefined) : "";
   const describedByAll = [value.length > 0 && chosenId, describedBy].filter(Boolean).join(" ") || undefined;
 
   const popup = (
     <OptionList
       id={picker.listId}
-      label={`${fieldName || "Tags"} Einträge`}
-      groups={[{ key: "tags", items: picker.rows.map((row) => ({ key: row.key, label: row.name, selected: row.checked })) }]}
+      label={`${fieldName || texts.name} Einträge`}
+      groups={[{ key: "treffer", items: picker.hits.map((entry) => ({ ...entry, selected: isChosen(value, entry) })) }]}
       active={list.active}
       keyboard={list.keyboard}
       onSelect={list.commit}
@@ -54,7 +63,8 @@ export function TagPicker(props: TagPickerProps) {
       multiselectable
       actions={list.visibleActions}
       onOutOfView={list.close}
-      empty={<EmptyNote filter={filter} problem={picker.problem} create={picker.create} anyTags={tags.length > 0 || value.length > 0} />}
+      // Die Fußzeile bietet das Anlegen an; ein Satz darüber wiederholte sie nur
+      empty={picker.create ? null : <p className="combobox-note">{noHits(picker.query)}</p>}
     />
   );
 
@@ -62,21 +72,20 @@ export function TagPicker(props: TagPickerProps) {
     // Ein Druck auf die Fläche neben den Pillen fokussiert die Eingabe und öffnet die Liste wie ein Klick ins Feld; nur
     // für die Maus, die Tastatur erreicht die Eingabe selbst
     <div
-      className={["tag-picker combobox", disabled && "disabled"].filter(Boolean).join(" ")}
+      className="multi-combobox combobox"
       onMouseDown={(event: MouseEvent<HTMLDivElement>) => {
-        if (disabled || event.target !== event.currentTarget) return;
+        if (event.target !== event.currentTarget || field.current?.matches(":disabled")) return;
         event.preventDefault();
         field.current?.focus();
         if (!list.open) list.openList();
       }}
     >
-      <TagPills value={value} disabled={disabled} remove={picker.remove} />
-      <span className="tag-picker-input">
+      <Pills value={value} texts={texts} remove={picker.remove} />
+      <span className="multi-combobox-input">
         <input
           id={id}
           ref={field}
           role="combobox"
-          aria-label={label}
           aria-autocomplete={sheet ? undefined : "list"}
           aria-haspopup={sheet ? "dialog" : undefined}
           aria-expanded={sheet ? list.open : list.expanded}
@@ -85,10 +94,9 @@ export function TagPicker(props: TagPickerProps) {
           aria-describedby={describedByAll}
           autoComplete="off"
           inputMode={sheet ? "none" : undefined}
-          enterKeyHint={filter ? "search" : "enter"}
+          enterKeyHint={createEntry ? "enter" : "search"}
           value={sheet ? "" : picker.query}
-          placeholder={shownPlaceholder}
-          disabled={disabled}
+          placeholder={value.length > 0 ? undefined : placeholder}
           onChange={list.onType}
           onKeyDown={sheet ? (event) => (event.key === "Backspace" ? picker.onKey(event) : list.onSheetFieldKey(event)) : picker.onKey}
           onMouseDown={list.pressedInField}
@@ -108,7 +116,7 @@ export function TagPicker(props: TagPickerProps) {
       </span>
       {value.length > 0 && (
         <span id={chosenId} className="visually-hidden">
-          Gewählt: {value.join(", ")}. Rücktaste entfernt den letzten.
+          Gewählt: {value.map((entry) => entry.label).join(", ")}. Rücktaste entfernt den letzten.
         </span>
       )}
       <span role="status" className="visually-hidden">
@@ -116,9 +124,9 @@ export function TagPicker(props: TagPickerProps) {
       </span>
       {list.popup &&
         (sheet ? (
-          <TagSheet picker={picker} title={fieldName} filter={filter}>
+          <MultiSheet picker={picker} title={fieldName} placeholder={createEntry ? "Suchen oder neu anlegen" : "Suchen"}>
             {popup}
-          </TagSheet>
+          </MultiSheet>
         ) : (
           popup
         ))}
@@ -126,8 +134,8 @@ export function TagPicker(props: TagPickerProps) {
   );
 }
 
-/** Zustand und Tasten des Felds; die Darstellung steht in `TagPicker` */
-function useTagPicker({ tags, value, onChange, filter = false }: TagPickerProps) {
+/** Zustand und Tasten des Felds; die Darstellung steht in `MultiCombobox` */
+function useMultiCombobox({ texts, value, onChange, search, createEntry }: MultiComboboxProps) {
   const [query, setQuery] = useState("");
   /** Letzte Ansage für den Screenreader, auch bei geschlossener Liste (Backspace, ×) */
   const [message, setMessage] = useState("");
@@ -136,23 +144,30 @@ function useTagPicker({ tags, value, onChange, filter = false }: TagPickerProps)
   const sheetId = useId();
   const field = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const { rows, create } = tagRows({ tags, value, query, filter });
+  const hits = search(query);
+  const create = createEntry?.(query) ?? null;
 
-  function toggle(name: string, created = false) {
-    setMessage(toggleMessage(value, name, created));
-    onChange(toggleTag(value, name));
+  function toggle(entry: MultiEntry) {
+    setMessage(texts.announce(entry.label, isChosen(value, entry) ? "removed" : "added"));
+    onChange(toggleEntry(value, entry));
     setQuery("");
   }
 
-  const actions: OptionAction[] = create ? [{ key: "anlegen", label: `Tag „${create}“ anlegen`, icon: "plus", run: () => toggle(create, true) }] : [];
-  const list = useComboboxList<TagRow>({
+  function add(entry: MultiEntry) {
+    setMessage(texts.announce(entry.label, "created"));
+    onChange([...value, entry]);
+    setQuery("");
+  }
+
+  const actions: OptionAction[] = create ? [{ key: "anlegen", label: texts.create(create.label), icon: "plus", run: () => add(create) }] : [];
+  const list = useComboboxList<MultiEntry>({
     sheet,
     value: query,
     onInput: setQuery,
-    search: () => ({ hits: rows, total: rows.length }),
+    search: () => ({ hits, total: hits.length }),
     // Kein Eintrag ist „der gewählte“: Sonst stünde nach dem Öffnen der erste mit Haken aktiv, und Enter wählte ihn ab
-    describe: (row) => ({ key: row.key, label: row.name }),
-    onPick: (row) => toggle(row.name),
+    describe: (entry) => entry,
+    onPick: toggle,
     actions,
     freeText: false,
     commitOnTab: false,
@@ -160,10 +175,10 @@ function useTagPicker({ tags, value, onChange, filter = false }: TagPickerProps)
     afterKey: undefined,
     onBlur: () => setQuery(""),
   });
-  /** Passt kein Tag zum getippten Text, legt ihn an; wie Enter */
+  /** Passt kein Eintrag zum getippten Text, legt ihn an; wie Enter */
   const createTyped = () => {
     if (!create || list.options.length > 0) return false;
-    toggle(create, true);
+    add(create);
     return true;
   };
 
@@ -176,17 +191,15 @@ function useTagPicker({ tags, value, onChange, filter = false }: TagPickerProps)
     }
     if (event.key === "Backspace" && query === "" && value.length > 0 && !event.repeat) {
       event.preventDefault();
-      const last = value.at(-1)!;
-      setMessage(toggleMessage(value, last));
-      onChange(value.slice(0, -1));
+      toggle(value.at(-1)!);
       return;
     }
     list.onKeyDown(event);
   }
 
-  function remove(name: string) {
-    setMessage(toggleMessage(value, name));
-    onChange(toggleTag(value, name));
+  function remove(entry: MultiEntry) {
+    setMessage(texts.announce(entry.label, "removed"));
+    onChange(toggleEntry(value, entry));
     field.current?.focus();
   }
 
@@ -194,32 +207,29 @@ function useTagPicker({ tags, value, onChange, filter = false }: TagPickerProps)
     ? [list.options.length > 0 && listId, list.visibleActions.length > 0 && actionsId(listId)].filter(Boolean).join(" ")
     : undefined;
   const activeId = list.expanded && list.active >= 0 ? optionId(listId, list.active) : undefined;
-  const problem = filter ? null : createProblem(query);
-  return { query, setQuery, message, sheet, listId, sheetId, field, searchRef, rows, create, list, onKey, remove, createTyped, controls, activeId, problem };
+  return { query, setQuery, message, sheet, listId, sheetId, field, searchRef, hits, create, list, onKey, remove, createTyped, controls, activeId };
 }
 
-type Picker = ReturnType<typeof useTagPicker>;
+type Picker = ReturnType<typeof useMultiCombobox>;
 
-/** Die gewählten Tags im Feld, je mit ×; eigene Hülle (display: contents), sonst hinge der Abgleich die Eingabe um und sie verlöre den Fokus */
-function TagPills({ value, disabled, remove }: { value: readonly string[]; disabled: boolean; remove: (name: string) => void }) {
+/** Die gewählten Einträge im Feld, je mit ×; eigene Hülle (display: contents), sonst hinge der Abgleich die Eingabe um und sie verlöre den Fokus */
+function Pills({ value, texts, remove }: { value: readonly MultiEntry[]; texts: MultiTexts; remove: (entry: MultiEntry) => void }) {
   return (
-    <span className="tag-picker-pills">
-      {value.map((name) => (
-        <span key={name.toLowerCase()} className="tag-pill">
-          <span className="tag-pill-text">{name}</span>
-          {!disabled && (
-            <button type="button" className="tag-pill-remove" aria-label={`Tag ${name} entfernen`} tabIndex={-1} onClick={() => remove(name)}>
-              <Icon name="close" size={12} />
-            </button>
-          )}
+    <span className="multi-combobox-pills">
+      {value.map((entry) => (
+        <span key={entry.key} className="pill">
+          <span className="pill-text">{entry.label}</span>
+          <button type="button" className="pill-remove" aria-label={texts.remove(entry.label)} tabIndex={-1} onClick={() => remove(entry)}>
+            <Icon name="close" size={12} />
+          </button>
         </span>
       ))}
     </span>
   );
 }
 
-/** Blatt am Handy: Suche oben, Liste mit Haken, „Fertig“ unten; „Fertig“ legt einen getippten Tag an wie Enter */
-function TagSheet({ picker, title, filter, children }: { picker: Picker; title: string; filter: boolean; children: ReactNode }) {
+/** Blatt am Handy: Suche oben, Liste mit Haken, „Fertig“ unten; „Fertig“ legt einen getippten neuen Eintrag an wie Enter */
+function MultiSheet({ picker, title, placeholder, children }: { picker: Picker; title: string; placeholder: string; children: ReactNode }) {
   const { list } = picker;
   return (
     <OptionSheet
@@ -241,7 +251,7 @@ function TagSheet({ picker, title, filter, children }: { picker: Picker; title: 
           autoComplete="off"
           enterKeyHint="done"
           value={picker.query}
-          placeholder={filter ? "Suchen" : "Suchen oder neu anlegen"}
+          placeholder={placeholder}
           onChange={list.onType}
           onKeyDown={picker.onKey}
         />
@@ -265,13 +275,4 @@ function TagSheet({ picker, title, filter, children }: { picker: Picker; title: 
       {children}
     </OptionSheet>
   );
-}
-
-/** Steht statt der Liste, wenn kein Tag passt */
-function EmptyNote({ filter, problem, create, anyTags }: { filter: boolean; problem: string | null; create: string | null; anyTags: boolean }) {
-  if (problem) return <p className="combobox-note">{problem}</p>;
-  // Die Fußzeile bietet das Anlegen an; ein Satz darüber wiederholte sie nur
-  if (create) return null;
-  if (filter) return <p className="combobox-note">Kein Tag passt.</p>;
-  return <p className="combobox-note">{anyTags ? "Kein Tag passt." : "Noch keine Tags. Tippe einen Namen, um einen anzulegen."}</p>;
 }

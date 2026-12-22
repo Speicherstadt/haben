@@ -26,7 +26,7 @@ test.beforeAll(async ({ browser }) => {
 
 const tagFeld = (page: Page) => page.getByRole("combobox", { name: "Tags", exact: true });
 const tagListe = (page: Page) => page.getByRole("listbox", { name: "Tags Einträge" });
-const pillen = (page: Page) => page.locator(".tag-picker .tag-pill-text");
+const pillen = (page: Page) => page.locator(".multi-combobox .pill-text");
 const kopfTags = (page: Page) => page.locator(".page-head").getByRole("list", { name: "Tags" });
 
 async function kontaktAnlegen(page: Page, name: string) {
@@ -60,7 +60,7 @@ test("Tastatur: Enter legt Tags an, Rücktaste nimmt den letzten ab, gespeichert
 
   await feld.press("Backspace");
   await expect(pillen(page)).toHaveText(["Stammkunde", "Messe 2026"]);
-  await expect(page.locator(".tag-picker [role=status]")).toHaveText("Tag „Agentur“ entfernt");
+  await expect(page.locator(".multi-combobox [role=status]")).toHaveText("Tag „Agentur“ entfernt");
 
   // Ein Komma trennt Tags im Export: kein Anlegen, der Grund steht in der Liste
   await feld.pressSequentially("Hamburg, Altona");
@@ -115,7 +115,7 @@ test("Liste: Pillen in den Zeilen, Filter mit ODER in der Adresse, ohne Treffer 
   const zeile = (name: string) => liste.getByRole("link", { name: new RegExp(`^${name}`) });
   // Die Zeile ist ein Link; sein Name nennt die Tags
   await expect(zeile("Nordwerk GmbH")).toHaveAccessibleName(/^Nordwerk GmbH Tags: Messe 2026, Stammkunde/);
-  await expect(zeile("Nordwerk GmbH").locator(".tag-pill-text")).toHaveText(["Messe 2026", "Stammkunde"]);
+  await expect(zeile("Nordwerk GmbH").locator(".pill-text")).toHaveText(["Messe 2026", "Stammkunde"]);
   await expect(zeile("Ohne Tags KG").locator(".tag-list")).toHaveCount(0);
 
   const filter = tagFeld(page);
@@ -153,6 +153,19 @@ test("Liste: Pillen in den Zeilen, Filter mit ODER in der Adresse, ohne Treffer 
   await expect(pillen(page)).toHaveText(["Stammkunde", "Agentur"]);
   await expect(zeile("Ohne Tags KG")).toHaveCount(0);
 
+  // Zurück, bevor die Liste geladen ist: Die abgebrochene Wahl bleibt nicht stehen
+  await page.route("**/_serverFn/**", async (route) => {
+    await new Promise((weiter) => setTimeout(weiter, 800));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Tag Agentur entfernen" }).click();
+  await expect(pillen(page)).toHaveText(["Stammkunde"]);
+  await page.goBack();
+  await expect(pillen(page)).toHaveText(["Stammkunde", "Agentur"]);
+  await page.unrouteAll({ behavior: "wait" });
+  await expect(zeile("Rheinpixel Agentur")).toBeVisible();
+  await expect(pillen(page)).toHaveText(["Stammkunde", "Agentur"]);
+
   // Neu laden zeigt dieselbe Liste, die Tags in der Reihenfolge der Adresse
   await page.reload();
   await warteAufSeite(page);
@@ -174,8 +187,11 @@ test("Einstellungen › Stammdaten: umbenennen, zusammenführen und löschen mit
   await expect(zeile("Stammkunde")).toContainText("1 Kontakt");
   await expect(page.getByRole("heading", { name: "Einheiten" })).toBeVisible();
 
-  // Die Zahl führt zur gefilterten Liste
-  await expect(zeile("Stammkunde").getByRole("link", { name: "1 Kontakt mit Tag Stammkunde zeigen" })).toHaveAttribute("href", /\/kontakte\?tags=/);
+  // Die Zahl führt zur gefilterten Liste, mit den archivierten Kontakten, die sie mitzählt
+  await expect(zeile("Stammkunde").getByRole("link", { name: "1 Kontakt mit Tag Stammkunde zeigen" })).toHaveAttribute(
+    "href",
+    /\/kontakte\?(?=.*tags=)(?=.*archiv=true)/,
+  );
 
   // Umbenennen im ⋯ der Zeile; Esc bricht ab, danach steht der Fokus wieder auf ⋯
   const menue = (tag: string) => karte.getByRole("button", { name: `Aktionen für Tag ${tag}` });
@@ -192,6 +208,17 @@ test("Einstellungen › Stammdaten: umbenennen, zusammenführen und löschen mit
   await name.press("Enter");
   await expect(zeile("Messe Hamburg")).toBeVisible();
   await expect(menue("Messe Hamburg")).toBeFocused();
+
+  // Ein vergebener Name: Die Meldung steht da, der Fokus bleibt auf „Speichern“ statt auf der Seite
+  await menue("Messe Hamburg").click();
+  await page.getByRole("menuitem", { name: "Umbenennen" }).click();
+  await karte.getByRole("textbox", { name: "Neuer Name für „Messe Hamburg“" }).fill("Agentur");
+  const speichern = karte.getByRole("button", { name: "Speichern" });
+  await speichern.focus();
+  await speichern.press("Enter");
+  await expect(karte.getByText("gibt es schon")).toBeVisible();
+  await expect(speichern).toBeFocused();
+  await karte.getByRole("button", { name: "Abbrechen" }).click();
 
   // Zusammenführen: Nordwerk trägt dann „Stammkunde“ einmal
   await menue("Messe Hamburg").click();
@@ -212,8 +239,37 @@ test("Einstellungen › Stammdaten: umbenennen, zusammenführen und löschen mit
 
   await gehe(page, "/kontakte");
   const liste = page.getByRole("region", { name: "Kontaktliste" });
-  await expect(liste.getByRole("link", { name: /^Nordwerk GmbH/ }).locator(".tag-pill-text")).toHaveText(["Stammkunde"]);
+  await expect(liste.getByRole("link", { name: /^Nordwerk GmbH/ }).locator(".pill-text")).toHaveText(["Stammkunde"]);
   await expect(liste.getByRole("link", { name: /^Rheinpixel Agentur/ }).locator(".tag-list")).toHaveCount(0);
+});
+
+test("Unberührtes Feld: Nach Umbenennen im zweiten Tab bringt das Speichern der Adresse den alten Tag nicht zurück", async ({ page, context }) => {
+  await kontaktAnlegen(page, "Zweitab GmbH");
+  await tagFeld(page).pressSequentially("Altname");
+  await tagFeld(page).press("Enter");
+  await tagFeld(page).press("Escape");
+  await anlegenUndWarten(page);
+
+  const zweiter = await context.newPage();
+  await gehe(zweiter, "/einstellungen?bereich=stammdaten");
+  const karte = zweiter.getByRole("region", { name: "Tags", exact: true });
+  await karte.getByRole("button", { name: "Aktionen für Tag Altname" }).click();
+  await zweiter.getByRole("menuitem", { name: "Umbenennen" }).click();
+  await karte.getByRole("textbox", { name: "Neuer Name für „Altname“" }).fill("Neuname");
+  await zweiter.keyboard.press("Enter");
+  await expect(karte.getByText("Neuname", { exact: true })).toBeVisible();
+  await zweiter.close();
+
+  // Archivieren lädt die Seite neu, das Formular bleibt stehen
+  await page.getByRole("button", { name: "Archivieren", exact: true }).click();
+  await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Neuname"]);
+  await expect(pillen(page)).toHaveText(["Neuname"]);
+  await page.getByRole("textbox", { name: "Straße" }).first().fill("Hafenstr. 1");
+  await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
+  await expect(page.getByText("Gespeichert. Die vorige Fassung")).toBeVisible();
+  await page.reload();
+  await warteAufSeite(page);
+  await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Neuname"]);
 });
 
 test.describe("Handy", () => {
@@ -237,5 +293,10 @@ test.describe("Handy", () => {
     await expect(pillen(page)).toHaveText(["Stammkunde", "Baustelle", "Herbst"]);
     await anlegenUndWarten(page);
     await expect(kopfTags(page).getByRole("listitem")).toHaveText(["Baustelle", "Herbst", "Stammkunde"]);
+
+    // Passen die Tags in die Zeile, sind sie kein Halt für die Tastatur; rollen sie, nehmen sie den Fokus an (WCAG 2.1.1)
+    await expect(kopfTags(page)).not.toHaveAttribute("tabindex");
+    await page.setViewportSize({ width: 220, height: HANDY.height });
+    await expect(kopfTags(page)).toHaveAttribute("tabindex", "0");
   });
 });

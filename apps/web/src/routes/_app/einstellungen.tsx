@@ -81,13 +81,13 @@ import { ElsterMeldungenCard } from "../../components/ElsterMeldungenCard.tsx";
 import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
 import { loadGestaltung } from "./-einstellungen-gestaltung.ts";
 
-/** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
 /** Bereich Stammdaten (#2377): Tags und eigene Einheiten */
 async function loadStammdaten() {
   const [units, tags] = await Promise.all([getUnits(), getTags()]);
   return { units, tags };
 }
 
+/** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
 async function loadBankConnections(bank: boolean, filter: VerbindungenSuche) {
   const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen(filter) : null]);
   return { enableBanking, verbindungen };

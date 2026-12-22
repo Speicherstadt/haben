@@ -64,4 +64,12 @@ describe.skipIf(!testDatabaseUrl)("Review Tags (PostgreSQL, #2377)", () => {
     const ids = Array.from({ length: 70_000 }, () => randomUUID());
     await expect(tags.tagsOfContacts(ids)).resolves.toEqual(new Map());
   }, 60_000);
+
+  it("verkraftet mehr Zuordnungen je Block, als eine Funktion Argumente nimmt", async () => {
+    // 1.000.000 Zeilen aus einem Block; `push(...zeilen)` bräche mit „RangeError“ ab
+    const viele = Array.from({ length: 1_000_000 }, (_, i) => ({ contactId: String(i), id: "t", name: "T" }));
+    const kette = { from: () => kette, innerJoin: () => kette, where: async () => viele };
+    const q = { select: () => kette } as unknown as Parameters<typeof tags.tagsOfContacts>[1];
+    expect((await tags.tagsOfContacts(["0"], q)).size).toBe(1_000_000);
+  }, 60_000);
 });
