@@ -138,6 +138,7 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt au
 
 - Vorgemerkte Umsätze überspringt Haben und meldet ihre Anzahl.
 - CAMT-Sammelbuchungen mit eigenen Einzelbeträgen werden in einzelne Umsätze aufgeteilt.
+- Sagt eine CAMT-Datei bei einem Umsatz oder Saldo nicht eindeutig, ob er im Plus oder im Minus ist, lehnt Haben sie ab. Importiere dann den CSV-Export der Bank.
 - Eine Datei mit Umsätzen mehrerer Konten lehnt Haben ab; exportiere je Konto bzw. Pocket eine Datei.
 - Ohne Gegen-IBAN (Commerzbank-Eingänge, ING, Umbuchungen zwischen C24-Pockets) zählen für die [Vorschläge](#vorschläge) Betrag, Rechnungsnummer und Name; einen [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit) wählst du dort selbst.
 - Bei CAMT.053 von Vivid Business liest Haben Name und IBAN der Gegenpartei aus dem Freitext des Umsatzes.

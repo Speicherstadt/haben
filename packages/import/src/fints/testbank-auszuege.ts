@@ -66,14 +66,15 @@ function buchungCamt(u: FintsTestbankUmsatz): string {
 
 /**
  * Eine CAMT.052-Nachricht (camt.052.001.08, BkToCstmrAcctRpt) für ein Konto, wie sie die Bank je Buchungstag in HICAZ
- * schickt. Ohne `saldo` fehlen Anfangs- und Endsaldo (Bal), wie bei einem Unterkonto mit 0 € ohne Umsätze, das die Bank
- * ohne Saldo meldet (Speicherstadt/haben#2629); `buchungen` werden zu Ntry, ohne sind es keine.
+ * schickt. `saldo` ist der Anfangssaldo („1.234,56“, true für 0,00), der Endsaldo folgt aus den Buchungen; ohne `saldo`
+ * fehlen beide (Bal), wie bei Vivid Business (Speicherstadt/haben#2487, #2629). `buchungen` werden zu Ntry.
  */
-export function camtBericht(iban: string, optionen: { saldo?: boolean; buchungen?: FintsTestbankUmsatz[]; tag?: string } = {}): string {
+export function camtBericht(iban: string, optionen: { saldo?: boolean | string; buchungen?: FintsTestbankUmsatz[]; tag?: string } = {}): string {
   const tag = optionen.tag ?? "2026-10-31";
-  const buchungen = optionen.buchungen ?? [];
-  const summe = buchungen.reduce((s, u) => s + cents(u.betrag), 0);
-  const salden = optionen.saldo ? saldoCamt("OPBD", 0, tag) + saldoCamt("CLBD", summe, tag) : "";
+  const { saldo, buchungen = [] } = optionen;
+  const anfang = typeof saldo === "string" ? cents(saldo) : 0;
+  const ende = buchungen.reduce((s, u) => s + cents(u.betrag), anfang);
+  const salden = saldo ? saldoCamt("OPBD", anfang, tag) + saldoCamt("CLBD", ende, tag) : "";
   return (
     `<?xml version="1.0" encoding="ISO-8859-1"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08"><BkToCstmrAcctRpt>` +
     `<GrpHdr><MsgId>TESTBANK-${tag}</MsgId><CreDtTm>${tag}T12:00:00</CreDtTm></GrpHdr>` +

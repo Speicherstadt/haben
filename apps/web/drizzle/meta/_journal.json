@@ -3932,15 +3932,22 @@
     {
       "idx": 561,
       "version": "7",
-      "when": 1797959561860,
-      "tag": "0561_zahlungsstand_umzug",
+      "when": 1797959645571,
+      "tag": "0561_datev_sammelkreditor",
       "breakpoints": true
     },
     {
       "idx": 562,
       "version": "7",
-      "when": 1797959565435,
-      "tag": "0562_zahlungsstand_umzug_trigger",
+      "when": 1797964009507,
+      "tag": "0562_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 563,
+      "version": "7",
+      "when": 1797964015306,
+      "tag": "0563_zahlungsstand_umzug_trigger",
       "breakpoints": true
     }
   ]
