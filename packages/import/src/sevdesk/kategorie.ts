@@ -84,7 +84,7 @@ export function sevDatevNumbers(account: { number?: string | number | null; numb
   return { skr03: text(account.number03), skr04: text(account.number) };
 }
 
-/** Neutrale Konten: Name des DATEV-Kontos und Kontoart */
+/** Neutrale Konten: Name des DATEV-Kontos, bei verwandten Konten ein gemeinsamer, und Kontoart */
 const NEUTRAL_NAMES = {
   gesellschafter: ["Verbindlichkeiten gegenüber Gesellschaftern", "gesellschafter"],
   kapital: ["Gezeichnetes Kapital", "kapital"],

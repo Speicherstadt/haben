@@ -6,14 +6,14 @@ import { loadSevdeskAccountKinds, sevdeskAccountKinds, sevdeskPositionAccountsOf
 type LegacyVoucher = typeof schema.lexofficeVouchers.$inferSelect;
 type AccountKinds = (LegacyAccountKind | null)[] | null;
 
-const grund = (zuordnung: string) => `Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als ${zuordnung}`;
+const vatReason = (zuordnung: string) => `Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als ${zuordnung}`;
 
 /**
- * Grund für die Umsatzsteuer ohne Sondervorauszahlung. Ob eine Zahlung zur Voranmeldung oder zu einem Vorjahr gehört, sagen
- * Kontoart und Belegnummer nicht sicher, deshalb nennt er beide Wege wie UST_VORANMELDUNG_HINT (-bank-daten.ts): Umsatzsteuer
- * aus Jahreserklärung oder Bescheid bucht „Steuerzahlung“ auf Vorjahr bzw. frühere Jahre (SKR03 1790, 1791; SKR04 3841, 3845).
+ * Grund für die Umsatzsteuer ohne Sondervorauszahlung. Ob eine Zahlung zur Voranmeldung oder zu einem Vorjahr gehört, sagt
+ * die Kontoart nicht, deshalb nennt er beide Wege wie UST_VORANMELDUNG_HINT (-bank-daten.ts): Umsatzsteuer aus
+ * Jahreserklärung oder Bescheid bucht „Steuerzahlung“ auf Vorjahr bzw. frühere Jahre (SKR03 1790, 1791; SKR04 3841, 3845).
  */
-export const UST_GRUND = grund(`„${DIRECT_BOOKINGS.ustVorauszahlung}“ zuordnen, aus Jahreserklärung oder Bescheid als „Steuerzahlung“`);
+export const VAT_REASON = vatReason(`„${DIRECT_BOOKINGS.ustVorauszahlung}“ zuordnen, aus Jahreserklärung oder Bescheid als „Steuerzahlung“`);
 
 /**
  * Zahllast an das Finanzamt (#269): als Beleg zählte die Zahlung in der EÜR als Ausgabe ihrer Kategorie. Im Bankabgleich
@@ -24,7 +24,7 @@ export const UST_GRUND = grund(`„${DIRECT_BOOKINGS.ustVorauszahlung}“ zuordn
 export function vatPaymentBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds): string | null {
   if (!isLegacyVatPayment({ ...voucher, categories: voucher.categories.map((c) => c.name), accountKinds })) return null;
   const nurSondervorauszahlung = accountKinds && accountKinds.length > 0 && accountKinds.every((k) => k === "sondervorauszahlung");
-  return nurSondervorauszahlung ? grund(`„${DIRECT_BOOKINGS.sondervorauszahlung}“ zuordnen`) : UST_GRUND;
+  return nurSondervorauszahlung ? vatReason(`„${DIRECT_BOOKINGS.sondervorauszahlung}“ zuordnen`) : VAT_REASON;
 }
 
 /** Kontoart je Position für Belege aus sevDesk und der Export-ZIP von Papierkram; der Kontostamm wird nur gelesen, wenn sevDesk dabei ist */
