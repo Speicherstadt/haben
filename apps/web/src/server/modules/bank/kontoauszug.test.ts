@@ -109,8 +109,9 @@ describe.skipIf(!testDatabaseUrl)("Kontoauszug (Postgres, #2546)", () => {
     await expect(bank.auszugAnlegen(actor, angaben({ transactionIds: [spaet] }), pdf("y"))).rejects.toThrow("zu weit");
     expect(await bank.auszugListe(kontoId)).toEqual([]);
     expect(await bank.auszugListe(anderes)).toEqual([]);
-    // Die abgelegte Datei eines abgebrochenen Versuchs räumt die Dateiprüfung auf; ohne Datensatz verweist nichts darauf
-    expect((await dateien()) - vorher).toBeLessThanOrEqual(2);
+    // Die zwei erst nach dem Ablegen abgebrochenen Versuche lassen je eine Datei zurück, die abgewiesene SVG keine; ohne
+    // Datensatz verweist nichts darauf, die Dateiprüfung räumt sie auf
+    expect((await dateien()) - vorher).toBe(2);
   });
 
   it("ändert und löscht einen Entwurf samt Datei", async () => {
@@ -170,5 +171,15 @@ describe.skipIf(!testDatabaseUrl)("Kontoauszug (Postgres, #2546)", () => {
     await expect(bank.excludeAccount(actor, kontoId)).rejects.toThrow("Kontoauszug im Entwurf");
     await bank.auszugLoeschen(actor, id);
     await bank.excludeAccount(actor, kontoId);
+  });
+
+  it("nimmt auch den Auszug eines Zahlungsdienstleisters", async () => {
+    const paypal = (await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" })).id;
+    const zahlung = await umsatz("2026-03-10", 5_000, paypal);
+    const kandidaten = await bank.auszugKandidaten(paypal, { von: "2026-03-01", bis: "2026-03-31" }, null);
+    expect(kandidaten.map((k) => [k.id, k.vorgewaehlt])).toEqual([[zahlung, true]]);
+    const { id } = await bank.auszugAnlegen(actor, angaben({ bankAccountId: paypal, transactionIds: [zahlung] }), pdf("paypal"));
+    await bank.auszugFestschreiben(actor, id);
+    expect((await bank.auszugZumUmsatz(zahlung))?.bankAccountId).toBe(paypal);
   });
 });

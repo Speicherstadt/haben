@@ -57,6 +57,23 @@ it.skipIf(!testDatabaseUrl)(
       expect(Buffer.from(files[`bank/kontoauszuege/${id}/Auszug-Maerz.pdf`]!)).toEqual(Buffer.from(bytes));
       expect(datei("index.xml")).toContain("kontoauszuege.csv");
       expect(datei("LIESMICH.txt")).toContain("bank/kontoauszuege.csv");
+
+      // Ein ausgeschlossenes Konto (möglich erst nach dem Storno) fehlt samt Auszug und Datei
+      const fremd = await bank.createAccount(actor, { name: "Fremdkonto", iban: "DE02 1203 0000 0000 2020 51" });
+      const storniert = await bank.auszugAnlegen(
+        actor,
+        { ...angaben, bankAccountId: fremd.id, transactionIds: [] },
+        { bytes: new TextEncoder().encode("%PDF-1.7\nfremd\n%%EOF"), filename: "fremd.pdf" },
+      );
+      await bank.auszugFestschreiben(actor, storniert.id);
+      await bank.auszugStornieren(actor, storniert.id);
+      await bank.excludeAccount(actor, fremd.id);
+      const danach: Uint8Array[] = [];
+      for await (const chunk of exportYear(year)) danach.push(chunk);
+      const ohne = unzipSync(Buffer.concat(danach));
+      expect(new TextDecoder().decode(ohne["bank/kontoauszuege.csv"])).not.toContain(storniert.id);
+      expect(Object.keys(ohne).filter((path) => path.includes(storniert.id))).toEqual([]);
+      expect(Object.keys(ohne)).toContain(`bank/kontoauszuege/${id}/Auszug-Maerz.pdf`);
     } finally {
       await sql.end();
     }

@@ -29,28 +29,12 @@ export function formatProben(input: FormatProbeInput): FormatProbe[] {
   ];
 }
 
-/** Texte aller Meldungen aus dem Rückgabepuffer von ERiC, ohne Doppelte */
-export function ericMeldungen(responseXml: string): string[] {
-  const texte = [...responseXml.matchAll(/<Text>([\s\S]*?)<\/Text>/g)].map((m) =>
-    m[1]!
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'")
-      .replace(/&amp;/g, "&")
-      .replace(/\s+/g, " ")
-      .trim(),
-  );
-  return [...new Set(texte.filter(Boolean))];
-}
-
 export interface FormatProbeResult {
   name: string;
   datenartVersion: string;
   ok: boolean;
   code: number;
   message: string;
-  meldungen: string[];
 }
 
 /** Validiert alle Proben der Nachrichten des Postfachs */
@@ -69,7 +53,6 @@ export async function validiereProben(client: ElsterClient, proben: readonly For
       ok: result.ok,
       code: result.code,
       message: result.message,
-      meldungen: result.ok ? [] : ericMeldungen(result.responseXml),
     });
   }
   return results;

@@ -3911,15 +3911,22 @@
     {
       "idx": 558,
       "version": "7",
-      "when": 1797949998047,
-      "tag": "0558_bank_kontoauszuege",
+      "when": 1797941979386,
+      "tag": "0558_auto_allocation_zahlungsdienstleister",
       "breakpoints": true
     },
     {
       "idx": 559,
       "version": "7",
-      "when": 1797950014632,
-      "tag": "0559_bank_kontoauszuege_trigger",
+      "when": 1797956453802,
+      "tag": "0559_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 560,
+      "version": "7",
+      "when": 1797956462193,
+      "tag": "0560_bank_kontoauszuege_trigger",
       "breakpoints": true
     }
   ]

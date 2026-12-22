@@ -129,14 +129,21 @@ async function auszahlungSonstigeAnlegen() {
   await anlegen(konto.id, 75_00, "Auszahlung", "konto");
 }
 
+/** Aktivitätenexport von PayPal mit einer Zahlung von 595,00 € samt Gebühr, die nur die Bestellnummer nennt (#3714) */
+function paypalCsv(bestellnummer: string) {
+  const kopf = '"Date","Time","TimeZone","Name","Type","Status","Currency","Gross","Fee","Net","Transaction ID","Subject"';
+  const zahlung = `"2026-10-23","10:00:00","CEST","Erika Beispiel","Express Checkout payment","Completed","EUR","595.00","-15.00","580.00","9XY12345AB678901C","Bestellung ${bestellnummer}"`;
+  return { bytes: new TextEncoder().encode(`${kopf}\n${zahlung}`), filename: "paypal.csv" };
+}
+
 /** Eine festgeschriebene, offene Rechnung über 595,00 € (#3561), angelegt wie im Modul; gibt die Rechnungsnummer zurück */
-async function offeneRechnungAnlegen(): Promise<string> {
+async function offeneRechnungAnlegen(name = "Lindenhof Studio GmbH", bestellnummer = ""): Promise<string> {
   const contacts = await import("../src/server/modules/stammdaten/contacts.ts");
   const invoices = await import("../src/server/modules/rechnungen/index.ts");
   const { kleinunternehmerStand } = await import("../src/server/modules/auswertungen/test-umsatz-stand.ts");
   const kunde = await contacts.createContact(ACTOR, {
     kundennummer: "",
-    name: "Lindenhof Studio GmbH",
+    name,
     strasse: "Lindenweg 3",
     plz: "10115",
     ort: "Berlin",
@@ -155,6 +162,7 @@ async function offeneRechnungAnlegen(): Promise<string> {
     paymentTermDays: 14,
     format: "zugferd",
     note: "",
+    buyerOrderReference: bestellnummer,
     lines: [{ description: "Fotoproduktion", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
   });
   const rechnung = await invoices.finalizeInvoice(ACTOR, entwurf.id, kleinunternehmerStand);
@@ -357,5 +365,33 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
     await panel.getByRole("button", { name: "Beide Seiten als Geldtransit buchen" }).click();
     await expect(seiten.first()).toContainText("Zugeordnet");
     await expect(seiten.last()).toContainText("Zugeordnet");
+  });
+
+  await test.step("Kundenzahlung beim Zahlungsdienstleister ohne Klick zuordnen, die Gebühr bleibt offen (#3714)", async () => {
+    const nummer = await offeneRechnungAnlegen("Nordwerk Software GmbH", "4000123456");
+    const bank = await import("../src/server/modules/bank/index.ts");
+    const { id: kontoId } = await bank.createProviderAccount(ACTOR, { name: "PayPal", provider: "paypal" });
+    await gehe(page, `/bank?filter=alle&konto=${kontoId}`);
+    await page.getByRole("button", { name: "Aktionen für PayPal" }).click();
+    await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+    const automatik = dialog.getByRole("checkbox", { name: "Eindeutige Zahlungseingänge automatisch zuordnen" });
+    await expect(automatik).not.toBeChecked();
+    await expect(automatik).toHaveAccessibleDescription(/Bestellnummer.*Die Gebühr bucht Haben dabei nicht/);
+    await automatik.check();
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toBeHidden();
+
+    await bank.importStatement(ACTOR, paypalCsv("4000123456"), kontoId);
+    await gehe(page, `/bank?filter=alle&konto=${kontoId}`);
+    const zahlung = page.locator(".tx-wrap").filter({ hasText: "automatisch zugeordnet" });
+    await expect(zahlung).toHaveCount(1);
+    await expect(zahlung).toContainText("595,00");
+    await zahlung.locator(".tx-row").click();
+    await expect(panel.getByText(nummer)).toBeVisible();
+    // Die Gebühr steht jetzt als eigene, offene Zeile da
+    await gehe(page, `/bank?filter=offen&konto=${kontoId}`);
+    await expect(page.locator(".tx-row")).toHaveCount(1);
+    await expect(page.locator(".tx-row")).toContainText(/Gebühr.*15,00/);
   });
 });
