@@ -1,13 +1,13 @@
 import { kalenderjahrZeitraum } from "@haben/core";
-import { and, between, eq, inArray, isNull, lte, or, isNotNull } from "drizzle-orm";
+import { and, between, eq, gte, inArray, isNull, lte, or, isNotNull } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /**
  * Die Betriebe, die für ein Jahr eine Anlage EÜR haben (#484, Stufe 3-5), nach der Frist und der Übersicht gleich: die, die eine abgeben
  * können oder schon abgegeben haben. Ein Betrieb zählt, wenn er der Rückfall-Betrieb ist, für das Jahr schon eine Abgabe oder ein Vermerk
  * vorliegt oder er im Jahr Werte hat. Das nähert eine billige Abfrage an (kein Durchlauf der EÜR je Jahr): Buchungszeilen des Jahres mit
- * einer KOST1 von ihm, ein IAB-Abzug des Jahres oder der drei Jahre davor, eine Anlage mit seiner KOST1 bis zum Jahresende angeschafft
- * (AfA, Privatnutzung). Ein Betrieb ohne Werte im Jahr, ob später angelegt oder nicht mehr tätig, sperrt das Jahr so nicht.
+ * einer KOST1 von ihm, ein IAB-Abzug des Jahres oder der drei Jahre davor, eine Anlage mit seiner KOST1, bis zum Jahresende angeschafft
+ * und nicht vor dem Jahr abgegangen (AfA, Privatnutzung). Ein Betrieb ohne Werte im Jahr, ob später angelegt oder nicht mehr tätig, sperrt das Jahr so nicht.
  * Pauschalen und Umsatzsteuer-Zahlungsanteile entstehen aus Buchungszeilen mit KOST1. Buchungszeilen zählen auch, wenn die KOST1 nur
  * auf einem Konto ohne Zeile der EÜR steht; dann gäbe es für den Betrieb eine Abgabe ohne Werte.
  */
@@ -32,7 +32,7 @@ export async function betriebeDesJahres(q: Db | Tx, year: number): Promise<Set<s
       .selectDistinct({ id: c.betriebId })
       .from(schema.assets)
       .innerJoin(c, and(kost1, eq(c.id, schema.assets.kost1Id)))
-      .where(lte(schema.assets.acquisitionDate, bis)),
+      .where(and(lte(schema.assets.acquisitionDate, bis), or(isNull(schema.assets.disposalDate), gte(schema.assets.disposalDate, von)))),
     q
       .selectDistinct({ id: s.betriebId })
       .from(s)

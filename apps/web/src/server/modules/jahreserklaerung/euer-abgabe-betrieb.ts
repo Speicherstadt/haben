@@ -54,6 +54,6 @@ export async function abgabeBetrieb(form: string, year: number, betriebId: strin
   const betrieb = (await listBetriebe()).find((b) => b.id === betriebId);
   if (!betrieb) throw new AnnualError("Betrieb nicht gefunden.");
   if (!(await betriebeDesJahres(db, year)).has(betriebId))
-    throw new AnnualError(`${betrieb.name} hat für ${year} keine Anlage EÜR: Er wurde erst später angelegt und hat in dem Jahr keine Werte.`);
+    throw new AnnualError(`${betrieb.name} hat für ${year} keine Anlage EÜR: Er hat in dem Jahr keine Werte.`);
   return betrieb;
 }
