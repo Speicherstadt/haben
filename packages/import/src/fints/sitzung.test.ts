@@ -55,6 +55,7 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
       mt940Unlesbar: false,
       camt: false,
       camtXml: {},
+      camtGeteilt: false,
     });
   });
 
@@ -292,6 +293,34 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
         expect(antwort).toMatchObject({ art: "ok", wert: [{ transactions: [{ amount: 100 }] }] });
       });
 
+      it("behält Umsätze und Endsaldo eines Berichts neben einem leeren Bericht ohne Saldo", async () => {
+        const statement = await auszug([camtBericht(IBAN, { tag: "2026-10-05" }), camtBericht(IBAN, { saldo: true, tag: "2026-10-05", buchungen: [UMSATZ] })]);
+        expect(statement).toMatchObject({ transactions: [{ amount: 10000 }], openingBalance: 0, closingBalance: 10000 });
+      });
+
+      it("liest auch eine Antwort in mehreren HICAZ und ordnet Salden und vorgemerkte Umsätze dem richtigen Bericht zu", async () => {
+        const umsatz = (tag: string, betrag: string, ref: string) => ({ ...UMSATZ, tag, betrag, ref });
+        bank.zustand.camtGeteilt = true;
+        const statement = await auszug([
+          camtBericht(IBAN, { tag: "2026-10-05", buchungen: [umsatz("2026-10-05", "100,00", "R1")] }),
+          camtBericht(IBAN, { saldo: "500,00", tag: "2026-10-06", buchungen: [umsatz("2026-10-06", "-49,99", "R2")] }),
+          camtBericht(IBAN, { tag: "2026-10-06" }),
+          camtBericht(IBAN, { tag: "2026-10-07", buchungen: [umsatz("2026-10-07", "-7,00", "R3"), umsatz("2026-10-07", "-5,00", "R4")] }).replace(
+            "BOOK",
+            "PDNG",
+          ),
+          camtBericht(IBAN, { saldo: "445,01", tag: "2026-10-08", buchungen: [umsatz("2026-10-08", "1,00", "R5")] }),
+        ]);
+        expect(statement.transactions.map((t) => [t.bookingDate, t.amount, t.bankReference])).toEqual([
+          ["2026-10-05", 10000, "R1"],
+          ["2026-10-06", -4999, "R2"],
+          ["2026-10-07", -500, "R4"],
+          ["2026-10-08", 100, "R5"],
+        ]);
+        // Ende 445,01 + 1,00; Anfang 446,01 − (100,00 − 49,99 − 5,00 + 1,00)
+        expect(statement).toMatchObject({ closingBalance: 44601, openingBalance: 40000 });
+      });
+
       it("lässt einen vorgemerkten Umsatz aus und behält den gebuchten daneben", async () => {
         const vorgemerkt = camtBericht(IBAN, { buchungen: [UMSATZ, ZWEITER] }).replace("<Cd>BOOK</Cd>", "<Cd>PDNG</Cd>");
         expect((await auszug([vorgemerkt])).transactions.map((t) => t.counterpartyName)).toEqual(["Telekom"]);
@@ -324,8 +353,19 @@ describe("FinTS-Sitzung gegen die nachgebaute Bank", () => {
         const { client, konto } = await camtKonto([camtBericht(IBAN, { buchungen: [UMSATZ] }).replace(muster, "")]);
         const fehler = await fintsUmsaetze(client, konto, "2026-10-01", "2026-10-31").catch((error: Error) => error.message);
         expect(fehler).toMatch(nichtLesbar);
-        expect(fehler).toContain(`Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar`);
+        expect(fehler).toContain(`(lib-fints: CAMT ohne Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar)`);
         expect(fehler).not.toMatch(/Muster GmbH|RE-2026-0042|100[.,]00/);
+      });
+
+      it("bucht bei UTF-8 keine Ausgabe als Eingang, wenn hinter der Richtung ein ungültiges Byte steht", async () => {
+        const utf8 = camtBericht(IBAN, { buchungen: [ZWEITER] }).replace("ISO-8859-1", "UTF-8");
+        await expect(auszug([utf8.replace("DBIT", "DBIT\u00A0")])).rejects.toThrow("CdtDbtInd fehlt oder ist nicht lesbar");
+      });
+
+      it("liest UTF-8 mit Umlauten und Byte Order Mark", async () => {
+        const text = camtBericht(IBAN, { buchungen: [{ ...ZWEITER, name: "Bäckerei Muster" }] }).replace("ISO-8859-1", "UTF-8");
+        const bytes = Buffer.from(`\ufeff${text}`, "utf8").toString("latin1");
+        expect((await auszug([bytes])).transactions).toMatchObject([{ amount: -4999, counterpartyName: "Bäckerei Muster" }]);
       });
 
       it("wirft weiter, wenn eine zweite Nachricht keine XML ist", async () => {

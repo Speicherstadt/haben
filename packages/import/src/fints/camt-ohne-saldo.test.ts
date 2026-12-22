@@ -46,6 +46,21 @@ describe("camtBerichte", () => {
     expect(camtBerichte([nachricht(bericht(BUCHUNG)), xml])).toBeUndefined();
   });
 
+  it("löst keine Entities auf und findet den Umsatz daneben", () => {
+    const dtd = `<!DOCTYPE Document [<!ENTITY a "&b;&b;&b;&b;&b;&b;&b;&b;"><!ENTITY b "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">]>`;
+    const mitEntity = (inhalt: string) => dtd + nachricht(bericht(inhalt).replace("<Id>R1</Id>", "<Id>&a;</Id>"));
+    expect(camtBerichte([mitEntity("")])).toEqual([{ saldo: false, umsaetze: [] }]);
+    expect(camtBerichte([mitEntity(BUCHUNG)])).toEqual([{ saldo: false, umsaetze: [{ gebucht: true }] }]);
+  });
+
+  it("prüft bei UTF-8 im XML-Kopf denselben Text, den lib-fints liest", () => {
+    // Die Bytes kommen als Latin-1 an; A0 wäre dort ein Leerzeichen hinter DBIT, in UTF-8 ist es ungültig
+    const xml = nachricht(bericht(BUCHUNG.replace("CRDT", "DBIT\u00A0")));
+    const kopf = (zeichensatz: string) => `<?xml version="1.0" encoding="${zeichensatz}"?>${xml}`;
+    expect(camtBerichte([kopf("ISO-8859-1")])).toEqual([{ saldo: false, umsaetze: [{ gebucht: true }] }]);
+    expect(camtBerichte([kopf("UTF-8")])).toEqual([{ saldo: false, umsaetze: [{ gebucht: true, mangel: "CdtDbtInd" }] }]);
+  });
+
   it("hält PDNG und INFO für nicht gebucht, BOOK und keinen Status für gebucht", () => {
     const gebucht = (sts: string) => camtBerichte([nachricht(bericht(status(sts)))])?.[0]?.umsaetze;
     expect(["<Sts><Cd>BOOK</Cd></Sts>", "<Sts>BOOK</Sts>", ""].map(gebucht)).toEqual([[{ gebucht: true }], [{ gebucht: true }], [{ gebucht: true }]]);
@@ -60,7 +75,7 @@ describe("camtBerichte", () => {
 describe("camtMangel", () => {
   it("nennt Bericht, Umsatz und Feld", () => {
     const berichte = camtBerichte([nachricht(bericht(BUCHUNG)), nachricht(bericht(BUCHUNG + BUCHUNG.replace("CRDT", "")))]);
-    expect(camtMangel(berichte ?? [])).toBe("Umsatz 2 in Bericht 2: CdtDbtInd fehlt oder ist nicht lesbar");
+    expect(camtMangel(berichte ?? [])).toBe("CAMT ohne Saldo, Umsatz 2 in Bericht 2: CdtDbtInd fehlt oder ist nicht lesbar");
   });
 
   it.each([
@@ -77,7 +92,7 @@ describe("camtMangel", () => {
     ["BookgDt", BUCHUNG.replace("2026-10-05", "05.10.2026")],
     ["BookgDt", BUCHUNG.replace("<Dt>2026-10-05</Dt>", "")],
   ])("beanstandet %s in %s", (feld, buchung) => {
-    expect(mangel(buchung)).toBe(`Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar`);
+    expect(mangel(buchung)).toBe(`CAMT ohne Saldo, Umsatz 1 in Bericht 1: ${feld} fehlt oder ist nicht lesbar`);
   });
 
   it("beanstandet weder vollständige noch nicht gebuchte Umsätze noch Berichte mit Saldo", () => {

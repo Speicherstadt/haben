@@ -14,8 +14,8 @@ const PORTO = { tag: "2026-10-21", betrag: "-5,00", name: "Post", zweck: "Porto"
 const ZINSEN = { tag: "2026-10-22", betrag: "1,00", name: "Bank", zweck: "Zinsen", ref: "A4" };
 
 /**
- * Eine Bank, die CAMT mal ohne und mal mit Saldo schickt, wie Vivid Business (Speicherstadt/haben#2487), gegen die
- * nachgebaute Bank (@haben/import/fints-testbank). Die Fälle bauen aufeinander auf, wie die Abrufe Tag für Tag.
+ * Eine Bank, die CAMT mal ohne und mal mit Saldo schickt (Speicherstadt/haben#2487, #2629), gegen die nachgebaute Bank
+ * (@haben/import/fints-testbank). Die Fälle bauen aufeinander auf, wie die Abrufe Tag für Tag.
  */
 describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS mit CAMT ohne Saldo (Postgres)", () => {
   let abruf: typeof import("./fints-abruf.ts");

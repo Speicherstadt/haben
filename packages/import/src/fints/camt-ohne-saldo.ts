@@ -4,18 +4,21 @@ import { parseDate } from "../text.ts";
 import { fintsCents } from "./map.ts";
 
 /*
- * CAMT.052 ohne Saldo (Bal): Vivid Business schickt je nach Abruf Berichte mit oder ohne, auch mit Umsätzen darin
- * (Speicherstadt/haben#2487, #2629). Das ist erlaubt, in camt.052 ist der Saldo optional (DK, Anlage 3 V26.11, Kap. 7,
- * Tabelle „Salden“, und Kap. 7.2, Bal [0..n]). lib-fints verlangt trotzdem einen und wirft "No balance information found in
- * CAMT report" (1.7.0, src/camtParser.ts, parseReport).
+ * CAMT.052 ohne Saldo (Bal): Vivid Business schickt solche Berichte (Speicherstadt/haben#2487), jedenfalls für ein leeres
+ * Konto ohne Umsätze (#2629); eine Antwort mit Umsätzen darin liegt uns nicht vor. Erlaubt ist beides, in camt.052 ist der
+ * Saldo optional (DK, Anlage 3 V26.11, Kap. 7, Tabelle „Salden“, und Kap. 7.2.5, Bal [0..n]). lib-fints verlangt trotzdem
+ * einen und wirft "No balance information found in CAMT report" (1.7.0, src/camtParser.ts, parseReport). Liest es solche
+ * Berichte einmal selbst, kann der Platzhalter weg.
  *
  * Haben gibt solchen Berichten einen Platzhalter, lässt lib-fints noch einmal lesen und nimmt den Platzhalter wieder heraus. Der
  * Kontostand bleibt so unbekannt. Ein eigener Leser wie camt.ts gäbe Zweck und Sammelbuchungen anders wieder als lib-fints:
  * Derselbe Umsatz bekäme mit und ohne Saldo verschiedene Hashes und stünde doppelt da, sobald die Bank wechselt.
  *
- * lib-fints ergänzt fehlende Angaben still: Betrag 0, Haben, Buchungstag heute. Mit Saldo fiele das im Kontostandsabgleich
- * auf, ohne nicht; deshalb müssen sie in Berichten ohne Saldo dastehen. Die XML kommt von der Bank: Entities werden nicht
- * aufgelöst, und Fehlertexte nennen nur den Namen des Felds.
+ * lib-fints ergänzt fehlende Angaben still: Betrag 0, Haben, Buchungstag heute. Ein falscher Betrag fiele mit Saldo im
+ * Kontostandsabgleich auf, ohne nicht; ein falscher Tag fiele nie auf und brächte den Umsatz beim nächsten Abruf doppelt.
+ * In Berichten ohne Saldo müssen die Angaben deshalb dastehen, auch der Buchungstag, den die DK freistellt (Kap. 7.2.6,
+ * BookgDt [0..1]); camt.ts verlangt ihn in einer Datei ebenso. Die XML kommt von der Bank: Entities werden nicht aufgelöst,
+ * und Fehlertexte nennen nur den Namen des Felds.
  */
 
 const parser = new XMLParser({ removeNSPrefix: true, parseTagValue: false, processEntities: false, htmlEntities: false });
@@ -40,14 +43,15 @@ function status(ntry: Knoten): unknown {
   return istKnoten(ntry.Sts) ? ntry.Sts.Cd : ntry.Sts;
 }
 
+/** Prüft die Zahl, die lib-fints aus dem Text macht, denn aus ihr rechnet map.ts die Cent; der Betrag selbst kommt nicht von hier */
 const istBetrag = (wert: unknown) => typeof wert === "string" && /^\d+(?:\.\d+)?$/.test(wert) && fintsCents(Number(wert)) !== null;
 
 /** Tag, wie camt-tage.ts ihn hinterlässt */
 const istTag = (wert: unknown) => typeof wert === "string" && parseDate(wert) === wert;
 
 /**
- * PDNG und INFO sind in camt.052 neben BOOK erlaubt und nicht gebucht (DK, Anlage 3, Kap. 7.2.6): Haben lässt sie aus, die
- * Bank schickt den Umsatz nach der Buchung mit BOOK.
+ * PDNG und INFO sind in camt.052 neben BOOK erlaubt und nicht gebucht (DK, Anlage 3, Kap. 7.2.6). Haben lässt sie aus: Auf
+ * PDNG folgt der gebuchte Umsatz mit BOOK, INFO ist nur eine Information und nie eine Buchung.
  */
 function umsatz(ntry: unknown): CamtBericht["umsaetze"][number] {
   if (!istKnoten(ntry)) return { gebucht: false, mangel: "Ntry" };
@@ -63,9 +67,17 @@ function umsatz(ntry: unknown): CamtBericht["umsaetze"][number] {
   return { gebucht: true, mangel: angaben.find(([, lesbar]) => !lesbar)?.[0] };
 }
 
+/**
+ * Der Text, den lib-fints liest: Die Bytes der Bank kommen als Latin-1 an, nennt der XML-Kopf UTF-8, dekodiert lib-fints sie neu
+ * (1.7.0, src/interactions/statementInteractionCAMT.ts). Sonst prüfte Haben etwas anderes: Das Byte A0 hinter DBIT ist in Latin-1
+ * ein Leerzeichen, in UTF-8 ungültig, und lib-fints machte aus der Ausgabe einen Eingang.
+ */
+const wieLibFints = (xml: string) => (/<\?xml[^>]*encoding="UTF-8"[^>]*\?>/i.test(xml) ? Buffer.from(xml, "latin1").toString("utf8") : xml);
+
 /** Wie lib-fints (camtParser.ts, getReports): Document/BkToCstmrAcctRpt/Rpt, mit einem oder mehreren Rpt */
-function berichte(xml: string): CamtBericht[] | undefined {
+function berichte(nachricht: string): CamtBericht[] | undefined {
   try {
+    const xml = wieLibFints(nachricht);
     if (XMLValidator.validate(xml) !== true) return undefined;
     const wurzel = Object.entries(parser.parse(xml) as Knoten).find(([name]) => !name.startsWith("?"))?.[1];
     const inhalt = istKnoten(wurzel) ? wurzel.BkToCstmrAcctRpt : undefined;
@@ -88,7 +100,9 @@ export function camtBerichte(nachrichten: string[]): CamtBericht[] | undefined {
 /** Erste Angabe, die einem Umsatz in einem Bericht ohne Saldo fehlt, als Text für die Meldung */
 export function camtMangel(alle: CamtBericht[]): string | undefined {
   return alle.flatMap((bericht, b) =>
-    bericht.umsaetze.flatMap(({ mangel }, u) => (mangel ? [`Umsatz ${u + 1} in Bericht ${b + 1}: ${mangel} fehlt oder ist nicht lesbar`] : [])),
+    bericht.umsaetze.flatMap(({ mangel }, u) =>
+      mangel ? [`CAMT ohne Saldo, Umsatz ${u + 1} in Bericht ${b + 1}: ${mangel} fehlt oder ist nicht lesbar`] : [],
+    ),
   )[0];
 }
 

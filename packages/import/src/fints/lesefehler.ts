@@ -44,7 +44,7 @@ function ohneSaldoLesen(lesen: Auftrag["handleResponse"], message: Message, resp
   const berichte = camtBerichte(camtNachrichten(message));
   if (!berichte || berichte.every((bericht) => bericht.saldo)) throw fehler;
   const mangel = camtMangel(berichte);
-  if (mangel) throw new Error(`${fehler instanceof Error ? fehler.message : String(fehler)}; ${mangel}`, { cause: fehler });
+  if (mangel) throw new Error(mangel, { cause: fehler });
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtMitPlatzhalter);
   lesen(message, response);
   const antwort = response as ClientResponse & { statements: Auszug[] };
