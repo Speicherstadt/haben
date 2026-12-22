@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
+import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
 
 /*
  * Weitere ausgewiesene Steuersätze in der KI-Auslesung (#2805): Die KI liefert den Satz als Dezimaltext, Haben rechnet ihn
@@ -118,6 +119,13 @@ describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
     const gelesen = felder({ waehrung: "CHF", betraege: [zeile("8.1", "100.00", "8.10")], brutto: "108.10" });
     expect(gelesen.amounts).toEqual([{ taxRate: 810, net: 10_000, tax: 810 }]);
     expect(gelesen.warnings[0]).toBe(`8,1\u00a0%: Ausländische Umsatzsteuer ist keine Vorsteuer. ${bruttoNull("die Zeile zu 8,1\u00a0%")}`);
+  });
+
+  it("die Bitte um den Kurs bleibt am Beleg, bis es einen gibt; der Hinweis zum Satz bleibt immer", () => {
+    const gelesen = felder({ waehrung: "CHF", betraege: [zeile("8.1", "100.00", "8.10")], brutto: "108.10" });
+    const [satz] = gelesen.warnings;
+    expect(hinweiseAmBeleg(gelesen, false, true)).toEqual([satz, "Währung CHF: bitte den Umrechnungskurs eintragen"]);
+    expect(hinweiseAmBeleg(gelesen, true, true)).toEqual([satz]);
   });
 
   it("16 und 5 % sind im 2. Halbjahr 2020 Vorgaben; es zählt der Tag der Leistung", () => {
