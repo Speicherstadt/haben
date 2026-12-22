@@ -216,6 +216,30 @@ describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)
     expect(gelesen.warnings).toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   });
 
+  describe("ohne gelesenes Gesamt", () => {
+    const gerechnetAus = (betrag: string) => `Kein Gesamtbetrag gelesen: ${betrag} sind aus allen gelesenen Beträgen gerechnet, prüf sie am Beleg`;
+
+    it("rechnet Haben es aus allen Zeilen, damit der Rest nicht als ganzer Beleg gebucht wird", () => {
+      const gelesen = felder({ betraege: [zeile("19", "50.00", "9.50"), zeile("", "30.00", "2.10")] });
+      expect(gelesen.amounts).toEqual([{ taxRate: 1900, net: 5000, tax: 950 }]);
+      expect(gelesen.statedGross).toBe(9160);
+      expect(gelesen.warnings).toEqual([expect.stringMatching(/^Steuersatz nicht lesbar: netto 30,00/), gerechnetAus("91,60\u00a0€")]);
+      const zuHoch = felder({ betraege: [zeile("19", "50.00", "9.50"), zeile("27", "100.00", "27.00")] });
+      expect(zuHoch.statedGross).toBe(18_650);
+    });
+
+    it("mit dem Vorzeichen jeder Zeile, auch wenn es vom Belegkopf kommt", () => {
+      expect(felder({ betraege: [zeile("19", "50.00", "9.50"), zeile("", "30.00", "2.10", "minus")] }).statedGross).toBe(2740);
+      expect(felder({ istGutschrift: true, betraege: [zeile("19", "50.00", "9.50", null), zeile("", "30.00", "2.10", null)] }).statedGross).toBe(-9160);
+    });
+
+    it("rät es nicht, wenn ein Betrag unleserlich ist oder kein Satz fehlt", () => {
+      expect(felder({ betraege: [zeile("19", "50.00", "9.50"), zeile("", "x", "2.10")] }).statedGross).toBeNull();
+      expect(felder({ betraege: [zeile("19", "x", "9.50"), zeile("", "30.00", "2.10")] }).statedGross).toBeNull();
+      expect(felder({ betraege: [zeile("19", "50.00", "9.50")] })).toMatchObject({ statedGross: null, warnings: [] });
+    });
+  });
+
   it("zählt eine verworfene Zeile nicht als Zeile ohne Vorzeichen", () => {
     const gelesen = felder({ betraege: [zeile("19", "50.00", "9.50"), zeile("7", "10.00", "0.70"), zeile("", "30.00", "2.10", null)], brutto: "92.30" });
     expect(gelesen.warnings.filter((w) => w.startsWith("Vorzeichen"))).toEqual([]);

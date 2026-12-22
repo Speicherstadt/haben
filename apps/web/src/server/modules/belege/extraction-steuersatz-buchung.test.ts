@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   type Zeile = [satz: string, netto: string, steuer: string];
 
   /** Die nächste Auslesung liefert diese Beträge; je Betrag eine Belegzeile */
-  function kiAntwortet(zeilen: Zeile[], brutto: string) {
+  function kiAntwortet(zeilen: Zeile[], brutto: string | null) {
     const ki: Extraction = {
       lieferant: "Musterhandel",
       lieferantUstId: null,
@@ -62,7 +62,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   }
 
   /** Hochgeladen und von der KI mit diesen Beträgen ausgelesen */
-  async function ausgelesen(zeilen: Zeile[], brutto: string) {
+  async function ausgelesen(zeilen: Zeile[], brutto: string | null) {
     kiAntwortet(zeilen, brutto);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 28, 5, seq]);
     const { id } = await belege.uploadDocument(actor, { bytes, filename: `beleg-${seq}.jpg` });
@@ -141,6 +141,25 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     const neu = (await belege.getDocument(id))!.document;
     expect(neu.extractionError).toMatch(/^7,8\u00a0%: Vorsteuer gibt es nur/);
     expect(neu.extractionError).not.toContain("Haken");
+  }, 60_000);
+
+  it("fehlt ein Satz und liest die KI kein Gesamt, hält das Buchen trotzdem am fehlenden Betrag an", async () => {
+    await firma("SKR03", "ist");
+    const { id, document, amounts } = await ausgelesen(
+      [
+        ["19", "50.00", "9.50"],
+        ["", "30.00", "2.10"],
+      ],
+      null,
+    );
+    expect(amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual([[1900, 5000, 950]]);
+    expect(document.statedGross).toBe(9160);
+    // Dieselbe Prüfung wie im Formular (formularPruefung)
+    const { belegBuchungsvorschau, belegMitVersionBuchen } = await import("./beleg-freigabe.ts");
+    const vorschau = (await belegBuchungsvorschau(id))!;
+    expect(vorschau).toMatchObject({ problem: expect.stringContaining("32,10\u00a0€ sind noch nicht verteilt") });
+    expect(await belegMitVersionBuchen(actor, id, vorschau.version, {})).toMatchObject({ ok: false });
+    expect(await buchungen()).toBe(0);
   }, 60_000);
 
   it("19 % bucht wie bisher ohne Bestätigung", async () => {

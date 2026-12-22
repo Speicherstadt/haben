@@ -252,6 +252,13 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
       expect(hinweis(null)).toBe(`Netto und Steuer des Belegs passen weder zu 19 noch zu 7 %. ${LEER_WEIL}`);
     });
 
+    it("ist neben dem Satz auch die Steuer unleserlich, gilt sie als ausgewiesen: Sonst entstünde still eine Vorlage ohne Vorsteuer", () => {
+      const ohneBetraege = { ...doc, net: 0, tax: 0 };
+      for (const steuer of ["x", ""]) expect(werte({ betraege: [zeile("", "120.00", steuer)] }, ohneBetraege).taxShown).toBe(true);
+      // Eine Zeile zu 0 % weist keine aus, auch ohne lesbare Steuer daneben
+      expect(werte({ betraege: [zeile("0", "120.00", ""), zeile("", "10.00", "0.00")] }, ohneBetraege).taxShown).toBe(false);
+    });
+
     it("weist er keine Steuer aus, bleibt „Nicht ausgewiesen“", () => {
       expect(werte({ betraege: [zeile("", "120.00", "0.00")] }, { ...doc, net: 0, tax: 0 }).taxShown).toBe(false);
     });
