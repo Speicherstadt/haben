@@ -8,12 +8,36 @@ import type { InvoiceFormat, InvoiceKind, InvoiceVariant, Seller } from "./types
 export const fileSafe = (value: string) => value.replace(/[\\/:*?"<>|\s]+/g, "-");
 
 /**
+ * Längster Dateiname in Byte (UTF-8). Dateisysteme erlauben meist 255 Byte; der Abstand lässt Platz für Zusätze anderer
+ * Programme wie „ (1)“ oder „.crdownload“.
+ */
+const MAX_BYTES = 200;
+
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+const segmenter = new Intl.Segmenter("de", { granularity: "grapheme" });
+
+/** Der Anfang von `text`, der in `max` Byte passt, ohne ein Zeichen zu teilen und ohne „-“ oder „.“ am Schnitt */
+function cutToBytes(text: string, max: number): string {
+  if (byteLength(text) <= max) return text;
+  // let: der Anfang wächst, bis das nächste Zeichen nicht mehr passt
+  let kept = "";
+  for (const { segment } of segmenter.segment(text)) {
+    if (byteLength(kept + segment) > max) break;
+    kept += segment;
+  }
+  return kept.replace(/[-.]+$/, "");
+}
+
+/**
  * Dateiname eines Belegs, der das Haus verlässt, mit dem Betrieb hinten (#2535): „Angebot-AN-2026-1-Muster-GmbH.pdf“.
  * `company` ist der Name, wie er auf dem Beleg steht, mit Rechtsform und Umlauten; ohne ihn endet der Name mit `stem`.
+ * Ist der ganze Name länger als MAX_BYTES, wird der Betrieb gekürzt.
  */
 export function companyFilename(stem: string, company: string | null | undefined, extension: "pdf" | "xml"): string {
-  const suffix = fileSafe(company?.trim() ?? "");
-  return `${fileSafe(stem)}${suffix ? `-${suffix}` : ""}.${extension}`;
+  const max = MAX_BYTES - byteLength(`.${extension}`);
+  const start = cutToBytes(fileSafe(stem), max);
+  const suffix = cutToBytes(fileSafe(company?.trim() ?? ""), max - byteLength(`${start}-`));
+  return `${start}${suffix ? `-${suffix}` : ""}.${extension}`;
 }
 
 /** Was den Dateinamen einer festgeschriebenen Rechnung bestimmt */
@@ -23,7 +47,7 @@ export interface InvoiceFileFacts {
   number: string;
   language: Language;
   format: InvoiceFormat;
-  /** Verkäufer, wie er auf der Rechnung steht; null, wo keiner gespeichert ist oder der Betrieb nicht in den Namen soll */
+  /** Verkäufer, wie er auf der Rechnung steht; null, wo keiner gespeichert ist */
   seller: Pick<Seller, "name"> | null;
 }
 

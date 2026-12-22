@@ -8,7 +8,7 @@ import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
 /*
  * PDF festgeschriebener Rechnungen und Angebote über die REST-API (#2427): genau die Datei, die Haben beim Festschreiben
- * gespeichert hat (bei ZUGFeRD mit eingebettetem XML), unter dem Namen wie beim Herunterladen in Haben. Ein Shop oder eine
+ * gespeichert hat (bei ZUGFeRD mit eingebettetem XML), unter dem Namen wie im Anhang der E-Mail. Ein Shop oder eine
  * Kundenverwaltung kann sie so selbst anbieten. Entwürfe haben noch kein PDF; ihre Vorschau bleibt in Haben.
  */
 
@@ -42,7 +42,7 @@ export const INVOICE_PDF_ROUTES: ApiRoute[] = [
     summary: "PDF einer festgeschriebenen Rechnung",
     description:
       "Das PDF, das Haben beim Festschreiben gespeichert hat, bei ZUGFeRD mit eingebettetem XML; auch Storno und Korrektur. " +
-      "Als Download, der Dateiname in der Sprache der Rechnung und mit dem Betrieb, etwa Rechnung-<Nummer>-<Betrieb>.pdf oder Invoice-<Nummer>-<Betrieb>.pdf.",
+      "Als Download mit dem Dateinamen wie im Anhang der E-Mail (in der Sprache der Rechnung und mit dem Betrieb, etwa Rechnung-<Nummer>-<Betrieb>.pdf oder Invoice-<Nummer>-<Betrieb>.pdf).",
     responses: { 200: { schema: null, mediaType: PDF, description: "Das PDF" } },
     errors: { 409: "Die Rechnung ist ein Entwurf" },
     handler: invoicePdfHandler,

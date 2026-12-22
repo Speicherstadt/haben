@@ -28,6 +28,7 @@ import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts"
 import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
 import { replacedByNumber } from "./quote-revision.ts";
+import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 
@@ -160,14 +161,14 @@ function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
   return skonto.map((s) => ` oder bis zum ${datumDeutsch(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
 }
 
-/** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben. Anhänge ohne Betrieb im Namen: mail_log hält sie fest (#2535) */
+/** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
 async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
-  if (pdf) attachments.push({ filename: invoiceFilename({ ...invoice, seller: null }, "pdf"), content: pdf, contentType: "application/pdf" });
+  if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });
   // ZUGFeRD trägt das XML im PDF; XRechnung braucht es als eigene Datei
   if (invoice.xml && invoice.format !== "zugferd") {
-    attachments.push({ filename: invoiceFilename({ ...invoice, seller: null }, "xml"), content: invoice.xml, contentType: "application/xml" });
+    attachments.push({ filename: invoiceFilename(invoice, "xml"), content: invoice.xml, contentType: "application/xml" });
   }
   return attachments;
 }
@@ -250,7 +251,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
     templates,
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company),
-    attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!, "")],
+    attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!, company.name)],
     configured: Boolean(settings),
   };
 }
@@ -266,7 +267,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
-    attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!, ""), dunning)],
+    attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!, company.name), dunning)],
     invoiceId: invoice.id,
     dunningId,
   });
@@ -313,24 +314,14 @@ async function loadQuote(id: string) {
 }
 
 function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): MailValues<"angebot"> {
-  // Betrag in der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
-  const betrag = texts(quote.language, quote.currency).money(quote.gross);
-  if (quote.language === "en") {
-    const t = texts("en");
-    return {
-      nummer: quote.number ?? "",
-      datum: t.date(quote.issueDate),
-      gueltig: t.date(quote.validUntil),
-      betrag,
-      ...kundenNamen(quote.buyer),
-      firma,
-    };
-  }
+  const t = texts(quote.language, quote.currency);
+  const date = quote.language === "en" ? t.date : datumDeutsch;
   return {
     nummer: quote.number ?? "",
-    datum: datumDeutsch(quote.issueDate),
-    gueltig: datumDeutsch(quote.validUntil),
-    betrag,
+    datum: date(quote.issueDate),
+    gueltig: date(quote.validUntil),
+    // In der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
+    betrag: t.money(quote.gross),
     ...kundenNamen(quote.buyer),
     firma,
   };
@@ -349,7 +340,7 @@ export async function quoteMailDraft(quoteId: string, senderName = "") {
     body: templates[0]!.body,
     templates,
     signature: legalSignature(company, quote.language),
-    attachments: [`Angebot-${quote.number}.pdf`],
+    attachments: [quoteFilename(quote)],
     /** Zusätzliche Anhänge am Angebot zur Auswahl */
     extraAttachments: choosable(await listQuoteAttachments(quoteId)),
     configured: Boolean(settings),
@@ -368,7 +359,7 @@ export async function sendQuoteMail(actor: string, quoteId: string, input: Invoi
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company, quote.language)),
-    attachments: [await generatedPdfAttachment(`Angebot-${quote.number}.pdf`, quote), ...extra],
+    attachments: [await generatedPdfAttachment(quoteFilename(quote), quote), ...extra],
     quoteId,
   });
 }
