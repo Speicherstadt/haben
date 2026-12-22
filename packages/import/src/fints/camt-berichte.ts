@@ -17,7 +17,9 @@ import { fintsCents } from "./map.ts";
 
 const ATTRIBUT = "@";
 const parser = new XMLParser({
-  ignoreAttributes: false,
+  // Von den Attributen braucht Haben nur die Währung am Betrag, den Pfad der Knoten als Text (jPath) nie
+  ignoreAttributes: (name) => name !== "Ccy",
+  jPath: false,
   attributeNamePrefix: ATTRIBUT,
   removeNSPrefix: true,
   parseTagValue: false,

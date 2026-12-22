@@ -62,6 +62,7 @@ function platzhalterSetzen(message: Message, berichte: CamtBericht[]): void {
 const camtLesen =
   (lesen: Auftrag["handleResponse"]): Auftrag["handleResponse"] =>
   (message, response) => {
+    deklarationPruefen(message);
     camtTageKuerzen(message);
     const berichte = camtBerichte(camtNachrichten(message));
     if (!berichte) {
@@ -93,10 +94,6 @@ export function formatMerken(client: FinTSClient): void {
     auftrag.handleResponse = (message, response) => {
       formate.set(response, format);
       try {
-        if (format === "CAMT") {
-          deklarationPruefen(message);
-          camtTageKuerzen(message);
-        }
         lesen(message, response);
       } catch (error) {
         if (istObjekt(error)) lesefehlerFormate.set(error, format);

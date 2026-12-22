@@ -47,6 +47,14 @@ describe("camtBerichte", () => {
     expect(camtBerichte([nachricht(bericht(BUCHUNG)), xml])).toBeUndefined();
   });
 
+  it("liest von den Attributen nur die Währung", () => {
+    const ohne = nachricht(bericht(saldo("OPBD", "0.00") + saldo("CLBD", "10.00") + BUCHUNG));
+    const mit = ohne.replace(/<([A-Z]\w*)/g, '<$1 Nr="1" n:Art="x"');
+    expect(mit).toContain('<Cd Nr="1" n:Art="x">BOOK</Cd>');
+    expect(camtBerichte([mit])).toEqual(camtBerichte([ohne]));
+    expect(camtBerichte([mit])).toMatchObject([{ endsaldo: { currency: "EUR", value: 10 }, umsaetze: [GEBUCHT] }]);
+  });
+
   it("löst keine Entities auf und findet den Umsatz daneben", () => {
     const dtd = `<!DOCTYPE Document [<!ENTITY a "&b;&b;&b;&b;&b;&b;&b;&b;"><!ENTITY b "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">]>`;
     const mitEntity = (inhalt: string) => dtd + nachricht(bericht(inhalt).replace("<Id>R1</Id>", "<Id>&a;</Id>"));
