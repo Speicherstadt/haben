@@ -1,4 +1,4 @@
-import { discountInput, type InvoicePaymentMethod, type OutgoingTaxDetails, type PriceMode, type TaxTreatment } from "@haben/core";
+import { type Cents, discountInput, type InvoicePaymentMethod, type OutgoingTaxDetails, type PriceMode, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
@@ -53,6 +53,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   useFokusNachSperre(busy);
   const [confirming, setConfirming] = useState(false);
   const [umsatzwarnung, setUmsatzwarnung] = useState<({ id: string; version: string } & UmsatzgrenzeBestaetigung) | null>(null);
+  const [nullsatzfrage, setNullsatzfrage] = useState<{ id: string; version: string; netto: Cents } | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   function touch<T>(setter: (value: T) => void) {
@@ -112,6 +113,8 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setConfirming,
     umsatzwarnung,
     setUmsatzwarnung,
+    nullsatzfrage,
+    setNullsatzfrage,
     confirmingDelete,
     setConfirmingDelete,
     setNeuerEntwurf,

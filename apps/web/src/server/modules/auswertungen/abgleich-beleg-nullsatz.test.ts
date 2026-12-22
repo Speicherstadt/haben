@@ -57,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich Rechnung gegen Buchung zu 0 % (Postg
       note: "",
       lines: [{ description: "Photovoltaikanlage samt Speicher", quantity: 1000, unit: "Psch.", unitPrice: 1_450_099, taxRate: 0 }],
     });
-    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
     // Gebucht ist wirklich etwas: das Netto auf „Erlöse 0 % USt“
     const [netto] = await sql`select sum(credit - debit)::bigint as betrag from journal_lines where tax_code = 'USt0'`;
     expect(Number(netto!.betrag)).toBe(1_450_099);
