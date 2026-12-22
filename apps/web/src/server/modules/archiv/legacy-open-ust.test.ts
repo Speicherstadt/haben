@@ -26,4 +26,10 @@ describe("vatPaymentBlocker", () => {
       "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung)“ zuordnen",
     );
   });
+
+  it("nennt die Sondervorauszahlung nur, wenn jede Position darauf steht", () => {
+    const voranmeldung = /als „Umsatzsteuer-Voranmeldung \(Zahlung oder Erstattung\)“ zuordnen/;
+    expect(vatPaymentBlocker(base, ["sondervorauszahlung", "umsatzsteuer"])).toMatch(voranmeldung);
+    expect(vatPaymentBlocker(base, ["umsatzsteuer", "sondervorauszahlung"])).toMatch(voranmeldung);
+  });
 });
