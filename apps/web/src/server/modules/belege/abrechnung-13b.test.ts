@@ -354,25 +354,34 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung nach § 13b und Erwerb: der Betrag
     30_000,
   );
 
-  it.each<[string, brutto: string, Zeile[], hinweis: RegExp]>([
+  it.each<[string, Parameters<typeof antwort>[0], Zeile[], hinweis: RegExp]>([
     // 100,03 € zu 19 % sind 19,01 €
-    ["einen Cent", "119.03", [["19", "100.03", "19.00"]], /netto 100,03\s€, .* sind 119,03\s€/],
+    ["einen Cent", { aufwand: "119.03", rest: "119.03" }, [["19", "100.03", "19.00"]], /netto 100,03\s€, .* sind 119,03\s€/],
     // 80,00 € zu 19 % sind 15,20 €; je Zeile gerundet kommen fünf Cent dazu, und die Zeilen hat das Modell nicht gelesen
     [
       "je Zeile um fünf Cent",
-      "309.25",
+      { aufwand: "309.25", rest: "309.25" },
       [
         ["19", "80.00", "15.25"],
         ["7", "200.00", "14.00"],
       ],
       /netto 280,00\s€, .* sind 309,25\s€/,
     ],
+    [
+      "mit Abschlag um fünf Cent",
+      { aufwand: "309.25", zahlungen: ["154.60"], rest: "154.65" },
+      [
+        ["19", "40.00", "7.65"],
+        ["7", "100.00", "7.00"],
+      ],
+      /netto 140,00\s€, .* sind 309,25\s€/,
+    ],
   ])(
     "Steuer auf dem Beleg %s anders gerundet, § 13b von Hand: hält trotzdem an",
-    async (_, brutto, saetze, hinweis) => {
+    async (_, beleg, saetze, hinweis) => {
       await firma();
       const betraege = saetze.map(([steuersatz, netto, steuer]) => ({ steuersatz, netto, steuer, vorzeichen: "plus" })) as Extraction["betraege"];
-      const id = await auslesen(antwort({ aufwand: brutto, rest: brutto }, { betraege, lieferantUstId: null }));
+      const id = await auslesen(antwort(beleg, { betraege, lieferantUstId: null }));
       await speichern(id, { reverseCharge: "eu" });
       expect(await hinweise(id)).toEqual([expect.stringMatching(hinweis)]);
     },

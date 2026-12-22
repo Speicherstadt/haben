@@ -67,8 +67,8 @@ const NEU_SPEICHERN = "speichere den Beleg neu";
  */
 function nettoIssue(merker: AbrechnungMerker, amounts: readonly Betragszeile[], positionen: readonly Belegposition[]): AbrechnungIssue | null {
   const kosten = Math.abs(nettosumme(positionen));
-  // Mit demselben Spielraum für Rundung wie bei einem Beleg, der Umsatzsteuer ausweist
-  const mitSteuer = (betrag: Cents) => betrag !== kosten && ohneTeilung(positionen, { betrag, zahlungen: merker.zahlungen }) !== null;
+  // Hier ist nur gefragt, ob Steuer darin steckt: Es gilt immer der weite Spielraum für Rundung (ohne Zahlungen, ohneTeilung)
+  const mitSteuer = (betrag: Cents) => betrag !== kosten && ohneTeilung(positionen, { betrag, zahlungen: [] }) !== null;
   if (kosten !== merker.kostensumme && [merker.kostensumme, Math.abs(merker.betrag)].some(mitSteuer))
     return {
       text: `Die Positionen ergeben netto ${formatEuro(kosten)}, die Kosten des Zeitraums sind ${formatEuro(merker.kostensumme)}. Weist der Beleg keine Umsatzsteuer aus, trag die Kosten ohne Abzug ein; weist er sie aus, prüfe die Auswahl unter „Umsatzsteuer“`,
