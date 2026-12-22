@@ -12,8 +12,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
   const today = "2027-02-10";
 
   const KONTEN = {
-    SKR03: { bank: "1200", gesellschafter: "0730", erloes: "8400", aufwand: "4900", anlage: "0490", afa: "4830" },
-    SKR04: { bank: "1800", gesellschafter: "3510", erloes: "4400", aufwand: "6300", anlage: "0690", afa: "6220" },
+    SKR03: { bank: "1200", gesellschafter: "0730", erloes: "8400", aufwand: "4900", anlage: "0490", afa: "4830", gewst: "4320", steuerrueckstellungen: "0955" },
+    SKR04: { bank: "1800", gesellschafter: "3510", erloes: "4400", aufwand: "6300", anlage: "0690", afa: "6220", gewst: "7610", steuerrueckstellungen: "3020" },
   } as const;
   type Kontenrahmen = keyof typeof KONTEN;
   type Zeile = [string, number, number];
@@ -77,6 +77,16 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
     await koerperschaft.saveKapgAngaben(actor, 2026, { hebesatz: 460, verlustvortragKst: 0, verlustvortragGewst: 0 });
   }
 
+  /** Bilanzierendes Einzelunternehmen mit einer Anlage ohne AfA 2026: 200.000 Cent */
+  async function einzel(kr: Kontenrahmen) {
+    await leer("einzelunternehmen", kr);
+    const { bilanzEntwurf, bilanzFestschreiben } = await import("../gewinnermittlung/index.ts");
+    const entwurf = await bilanzEntwurf({ year: 2026, kind: "direkt" }, today);
+    const balances = [{ account: KONTEN[kr].bank, saldo: 2_000_000 }];
+    await bilanzFestschreiben(actor, { year: 2026, kind: "direkt", stand: entwurf.stand, balances, corrections: [], bestaetigt: true }, today);
+    await anlage("Regalanlage", 1_000_000, kr, KONTEN[kr].bank);
+  }
+
   /** Der Abschluss mit der fehlenden AfA, wie die Seite ihn lädt (getJahresabschluss) */
   const stand = async (heute = today) => {
     const result = await abschluss.jahresabschluss(2026, heute);
@@ -88,7 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
       (select count(*)::int from year_closings) as closings, (select count(*)::int from leased_vehicle_years) as vehicles`;
     return n;
   };
-  const bestaetigt = { anlagen: 2, summe: 240_000, fahrzeuge: 0 };
+  const bestaetigt = { anlagen: 2, summe: 240_000, restbuchwert: 0, fahrzeuge: 0 };
 
   describe.each(["SKR03", "SKR04"] as const)("%s", (kr) => {
     it("nennt Zahl und Summe und bucht die bestätigte AfA mit dem Abschluss", async () => {
@@ -158,13 +168,32 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
       expect(await gebucht()).toEqual({ afa: 0, closings: 0, vehicles: 0 });
     });
 
+    it("erkennt im Einzelunternehmen auch eine Rückstellung auf dem allgemeinen Konto Steuerrückstellungen", async () => {
+      const k = KONTEN[kr];
+      const umbuchung = (soll: string) =>
+        buchhaltung.createManualEntry(
+          actor,
+          {
+            kind: "umbuchung",
+            date: "2026-12-31",
+            description: "Rückstellung",
+            lines: [
+              { account: soll, debit: 50_000, credit: 0 },
+              { account: k.steuerrueckstellungen, debit: 0, credit: 50_000 },
+            ],
+          },
+          today,
+        );
+      await einzel(kr);
+      // Andere Steuern auf demselben Konto, etwa Kfz-Steuer, hängen nicht am Ergebnis
+      await umbuchung(k.aufwand);
+      expect((await stand()).afaBuchen).toMatchObject({ steuern: null, mitAbschluss: true });
+      await umbuchung(k.gewst);
+      expect((await stand()).afaBuchen).toMatchObject({ steuern: "rueckstellung", mitAbschluss: false });
+    });
+
     it("schließt die Privatnutzung eines geleasten Fahrzeugs im bilanzierenden Einzelunternehmen ein", async () => {
-      await leer("einzelunternehmen", kr);
-      const { bilanzEntwurf, bilanzFestschreiben } = await import("../gewinnermittlung/index.ts");
-      const entwurf = await bilanzEntwurf({ year: 2026, kind: "direkt" }, today);
-      const balances = [{ account: KONTEN[kr].bank, saldo: 2_000_000 }];
-      await bilanzFestschreiben(actor, { year: 2026, kind: "direkt", stand: entwurf.stand, balances, corrections: [], bestaetigt: true }, today);
-      await anlage("Regalanlage", 1_000_000, kr, KONTEN[kr].bank);
+      await einzel(kr);
       await buchhaltung.createLeasedVehicle(actor, {
         name: "Leasingwagen",
         listPrice: 8_000_000,
@@ -177,8 +206,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
         note: "",
       });
       expect((await stand()).afaBuchen).toMatchObject({ anlagen: 1, summe: 200_000, fahrzeuge: ["Leasingwagen"], mitAbschluss: true });
-      await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, { anlagen: 1, summe: 200_000, fahrzeuge: 0 })).rejects.toThrow("hat sich geändert");
-      expect(await koerperschaft.closeYearMitAfa(actor, 2026, today, { anlagen: 1, summe: 200_000, fahrzeuge: 1 })).toMatchObject({ intact: true });
+      await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, { anlagen: 1, summe: 200_000, restbuchwert: 0, fahrzeuge: 0 })).rejects.toThrow(
+        "hat sich geändert",
+      );
+      expect(await koerperschaft.closeYearMitAfa(actor, 2026, today, { anlagen: 1, summe: 200_000, restbuchwert: 0, fahrzeuge: 1 })).toMatchObject({
+        intact: true,
+      });
       expect(await gebucht()).toEqual({ afa: 1, closings: 1, vehicles: 1 });
     });
   });
@@ -203,8 +236,86 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
 
     await anlage("Altgerät", 100_000, "SKR04", KONTEN.SKR04.gesellschafter, 2025);
     expect((await stand()).afaBuchen).toMatchObject({ buchbar: false, mitAbschluss: false });
-    await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, { anlagen: 3, summe: 260_000, fahrzeuge: 0 })).rejects.toThrow(
+    await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, { anlagen: 3, summe: 260_000, restbuchwert: 0, fahrzeuge: 0 })).rejects.toThrow(
       "Zuerst die AfA früherer Jahre buchen",
     );
+  });
+
+  it("nennt den Restbuchwert der Abgänge und bucht keinen, der erst nach der Bestätigung dazukam", async () => {
+    await gmbh("SKR04");
+    // Der Abgang zum Jahresende ändert Zahl und AfA nicht, bucht aber 800.000 Cent Restbuchwert als Aufwand
+    await sql`update assets set disposal_date = '2026-12-31' where name = 'Regalanlage'`;
+    expect((await stand()).afaBuchen).toMatchObject({ anlagen: 2, summe: 240_000, restbuchwert: 800_000, mitAbschluss: true });
+    await expect(koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt)).rejects.toThrow("hat sich geändert");
+    expect(await gebucht()).toEqual({ afa: 0, closings: 0, vehicles: 0 });
+    expect(await koerperschaft.closeYearMitAfa(actor, 2026, today, { ...bestaetigt, restbuchwert: 800_000 })).toMatchObject({ intact: true });
+  });
+
+  it("zählt Sonder-AfA in der bestätigten Summe mit", async () => {
+    await einzel("SKR04");
+    await sql`update assets set special_depreciation = '[{"year": 2026, "amount": 300000}]'::jsonb`;
+    expect((await stand()).afaBuchen).toMatchObject({ anlagen: 1, summe: 500_000, mitAbschluss: true });
+    expect(await koerperschaft.closeYearMitAfa(actor, 2026, today, { anlagen: 1, summe: 500_000, restbuchwert: 0, fahrzeuge: 0 })).toMatchObject({
+      intact: true,
+    });
+  });
+
+  it("bucht auch nicht mit, wenn nur Gewerbesteuer anfällt", async () => {
+    await gmbh("SKR04", { erloese: 5_000_000 });
+    await koerperschaft.saveKapgAngaben(actor, 2026, { hebesatz: 460, verlustvortragKst: 50_000_000, verlustvortragGewst: 0 });
+    expect((await stand()).afaBuchen).toMatchObject({ steuern: "steuern", mitAbschluss: false });
+    await koerperschaft.saveKapgAngaben(actor, 2026, { hebesatz: 460, verlustvortragKst: 50_000_000, verlustvortragGewst: 50_000_000 });
+    expect((await stand()).afaBuchen).toMatchObject({ steuern: null, mitAbschluss: true });
+  });
+
+  it("prüft die Steuern unter der Sperre mit der gebuchten AfA", async () => {
+    // 200.000 Cent Gewinn vor, Verlust nach der AfA: Die Seite bietet es vorsichtig nicht an, der Abschluss rechnet mit der AfA
+    await gmbh("SKR04", { erloese: 300_000 });
+    expect((await stand()).afaBuchen).toMatchObject({ steuern: "steuern", mitAbschluss: false });
+    expect(await koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt)).toMatchObject({ intact: true });
+  });
+
+  it("liest alles über die eigene Transaktion und wartet deshalb bei vollem Pool nicht auf sich selbst", async () => {
+    await gmbh("SKR04");
+    const { db } = await import("../../db/index.ts");
+    let frei = () => {};
+    const tor = new Promise<void>((resolve) => (frei = resolve));
+    const belegt: Promise<void>[] = [];
+    // Alle Verbindungen bis auf eine
+    for (let i = 1; i < db.$client.options.max; i++) {
+      await new Promise<void>((bereit, fehler) => {
+        const verbindung = db.transaction(async () => {
+          bereit();
+          await tor;
+        });
+        verbindung.catch(fehler);
+        belegt.push(verbindung);
+      });
+    }
+    try {
+      const wartet = new Promise((resolve) => setTimeout(() => resolve("wartet auf eine zweite Verbindung"), 8_000));
+      expect(await Promise.race([koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt), wartet])).toMatchObject({ intact: true });
+    } finally {
+      frei();
+      await Promise.all(belegt);
+    }
+  });
+
+  it("wartet auf eine gesperrte Anlage, ohne schon die Audit-Kette zu halten", async () => {
+    await gmbh("SKR04");
+    let abschliessen: Promise<unknown> = Promise.resolve();
+    // Dieselbe Reihenfolge wie beim Buchen der AfA: erst die Anlagen, dann die Kette. Umgekehrt gäbe es einen Deadlock
+    await sql.begin(async (tx) => {
+      await tx`select id from assets for update`;
+      abschliessen = koerperschaft.closeYearMitAfa(actor, 2026, today, bestaetigt).catch((e: unknown) => e);
+      await expect
+        .poll(async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length, {
+          timeout: 5_000,
+        })
+        .toBeGreaterThan(0);
+      await tx`set local lock_timeout = '3s'`;
+      await tx`select haben_lock_audit_chain()`;
+    });
+    expect(await abschliessen).toMatchObject({ intact: true });
   });
 });

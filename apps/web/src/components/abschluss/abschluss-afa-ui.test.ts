@@ -38,6 +38,7 @@ const stand = (teil: Partial<AbschlussAfaStand> = {}): AbschlussAfaStand => ({
   jahr: 2025,
   anlagen: 2,
   summe: 720_000,
+  restbuchwert: 0,
   fahrzeuge: [],
   buchbar: true,
   steuern: null,
@@ -86,7 +87,20 @@ describe("JahrAbschliessen", () => {
     expect(folgen).toContain("Bilanz und GuV auf dieser Seite enthalten die AfA noch nicht.");
     expect(folgen).toContain('<a href="/anlagen">unter Anlagen</a>');
     dialog!.onConfirm();
-    await vi.waitFor(() => expect(close).toHaveBeenCalledWith({ data: { year: 2025, afa: { anlagen: 2, summe: 720_000, fahrzeuge: 0 } } }));
+    await vi.waitFor(() => expect(close).toHaveBeenCalledWith({ data: { year: 2025, afa: { anlagen: 2, summe: 720_000, restbuchwert: 0, fahrzeuge: 0 } } }));
+  });
+
+  it("nennt den Restbuchwert der Abgänge, den der Abschluss mit der AfA ausbucht", async () => {
+    seite([AFA], stand({ restbuchwert: 800_000 }));
+    expect(dialoge[0]!.facts).toEqual([
+      { label: "Anlagen", value: "2" },
+      { label: "AfA 2025", value: formatEuro(720_000), strong: true },
+      { label: "Restbuchwert der Abgänge", value: formatEuro(800_000), strong: true },
+    ]);
+    dialoge[0]!.onConfirm();
+    await vi.waitFor(() =>
+      expect(close).toHaveBeenCalledWith({ data: { year: 2025, afa: { anlagen: 2, summe: 720_000, restbuchwert: 800_000, fahrzeuge: 0 } } }),
+    );
   });
 
   it("nennt im Einzelunternehmen auch die Privatnutzung gemieteter Fahrzeuge", () => {
