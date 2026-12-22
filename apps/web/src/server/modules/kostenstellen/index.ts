@@ -2,6 +2,7 @@ export { BetriebError, createBetrieb, listBetriebe, setBetriebe, updateBetrieb, 
 export {
   COST_CENTER_DIMENSIONS,
   betriebJeKennung,
+  costCentersByCode,
   createCostCenter,
   listCostCenters,
   loadCostCenterCodes,
