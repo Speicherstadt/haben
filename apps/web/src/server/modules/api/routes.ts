@@ -4,6 +4,7 @@ import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticl
 import { BANK_IMPORT_DESCRIPTION, createBankImportHandler, listBankSourcesHandler } from "./bankimporte.ts";
 import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
+import { DOCUMENT_EDIT_ROUTES } from "./belege-bearbeiten.ts";
 import { UPLOAD_LIMIT, type Handler } from "./http.ts";
 import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from "./documents.ts";
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
@@ -306,10 +307,11 @@ export const API_ROUTES: ApiRoute[] = [
     scope: "belege:lesen",
     tag: "Belege",
     summary: "Beleg lesen",
-    description: "Stand der Prüfung: Status, ob gebucht, was vor dem Buchen noch fehlt, und der Link zur Seite in Haben.",
+    description: "Stand der Prüfung: Status, ob gebucht, was vor dem Buchen noch fehlt, die version zum Ändern und Buchen und der Link zur Seite in Haben.",
     responses: { 200: { schema: "Document", description: "Der Beleg" } },
     handler: getDocumentHandler,
   },
+  ...DOCUMENT_EDIT_ROUTES,
   ...ASSET_ROUTES,
   {
     method: "GET",

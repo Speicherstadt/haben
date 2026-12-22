@@ -14,7 +14,7 @@ import { sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
 import { customTaxSetId } from "./sevdesk-steuerarten.ts";
 import { latestFileStateSql } from "./dateistand.ts";
-import { LEXWARE_REVERSE_CHARGE } from "./lexware-13b.ts";
+import { LEXWARE_REVERSE_CHARGE_FLAG } from "./lexware-13b.ts";
 import { WITHOUT_RECEIPT } from "./umzug-belege.ts";
 import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
 import type { SevVatTaxation } from "./sevdesk-versteuerung.ts";
@@ -38,7 +38,7 @@ export async function reconciliationVoucherRows() {
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
         taxes: effectiveTaxes("lexoffice_vouchers"),
         categories: effectiveCategories("lexoffice_vouchers"),
-        reverseCharge: LEXWARE_REVERSE_CHARGE,
+        reverseCharge: LEXWARE_REVERSE_CHARGE_FLAG,
         payment: effectivePayment("lexoffice_vouchers"),
         payDate: sql<string | null>`lexoffice_vouchers.raw->>'payDate'`,
         taxType: TAX_TYPE,

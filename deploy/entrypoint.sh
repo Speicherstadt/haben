@@ -27,4 +27,8 @@ if [ -z "${ERIC_HOME:-}" ] && [ "${ERIC_AUTO_INSTALL:-}" = "ja" ]; then
   bun /app/packages/elster/src/install-cli.ts --lizenz-akzeptiert --nur-wenn-fehlt \
     || echo "ERiC konnte nicht geladen werden; Prüfen und Senden laufen simuliert." >&2
 fi
+# HABEN_AOT=ja: der vorab übersetzte Server (scripts/container/aot.ts), braucht weniger Speicher; experimentell
+if [ "${HABEN_AOT:-}" = "ja" ]; then
+  exec bun --aot-program-file .output/haben-server.aot
+fi
 exec bun .output/server/index.mjs
