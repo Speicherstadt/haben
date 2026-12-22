@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
   let importPkg: typeof import("@haben/import");
   const calls: string[] = [];
   let served: unknown[] = mitKontoart.objects;
+  let assetStatus = 200;
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -38,6 +39,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
           sleep: async () => {},
           fetch: sevdeskFakeFetch(({ path, url, method }) => {
             calls.push(`${method} ${path}?embed=${url.searchParams.get("embed") ?? ""}`);
+            if (path === "/Asset" && assetStatus !== 200) return json({ error: { message: "kein Recht" } }, assetStatus);
             if (path === "/Asset") return json({ objects: url.searchParams.get("offset") === "0" ? served : [] });
           }),
         }),
@@ -95,9 +97,9 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
           kind: "kfz",
           method: "linear",
           account: pkwKonto,
-          life: 84,
+          life: 72,
           opening: STICHTAG,
-          value: 914_286,
+          value: 2_100_694,
           note: "Aus sevDesk: Anlage Nr. 1001, ID ID_1",
         },
         {
@@ -105,29 +107,29 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
           kind: "edv",
           method: "linear",
           account: kontenrahmen === "SKR03" ? "0420" : "0650",
-          life: 36,
+          life: 48,
           opening: STICHTAG,
-          value: 3_333,
+          value: 45_333,
           note: "Aus sevDesk: Anlage Nr. 1005, ID ID_12",
         },
       ]);
       expect(await sql`select id from journal_entries`).toHaveLength(0);
 
       // Zweiter Abruf: übernommene als vorhanden, auch wenn die Bezeichnung geändert ist
-      await sql`update assets set name = 'Motorrad' where note like '%ID ID_1'`;
+      await sql`update assets set name = 'Lieferwagen' where note like '%ID ID_1'`;
       const again = await anlagen.previewSevdeskAssets(STICHTAG);
       expect(again.rows.find((r) => r.sevId === "ID_1")).toMatchObject({ status: "vorhanden" });
       await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")])).rejects.toThrow("Gibt es schon");
 
       await assets.bookDepreciation(actor, 2026, "2026-12-01");
-      const [pkw] = await sql`select id from assets where name = 'Motorrad'`;
+      const [pkw] = await sql`select id from assets where name = 'Lieferwagen'`;
       const lines = await sql`select e.date::text as date, l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
         where e.source_id = ${pkw!.id} order by e.date, l.debit desc`;
-      // 914.286 Cent über die restlichen 64 Monate, 12 davon in 2026
-      const afa = Math.round((914_286 * 12) / 64);
+      // 2.100.694 Cent über die restlichen 55 Monate, 12 davon in 2026
+      const afa = Math.round((2_100_694 * 12) / 55);
       expect(lines.map((r) => ({ ...r }))).toEqual([
-        { date: STICHTAG, account: pkwKonto, debit: 914_286, credit: 0 },
-        { date: STICHTAG, account: "9000", debit: 0, credit: 914_286 },
+        { date: STICHTAG, account: pkwKonto, debit: 2_100_694, credit: 0 },
+        { date: STICHTAG, account: "9000", debit: 0, credit: 2_100_694 },
         { date: "2026-12-31", account: afaKonto, debit: afa, credit: 0 },
         { date: "2026-12-31", account: pkwKonto, debit: 0, credit: afa },
       ]);
@@ -171,8 +173,68 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
     const pkw = mitKontoart.objects[0]!;
     served = [pkw];
     await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, opening_date, opening_book_value)
-      values ('<anon>', 'kfz', 'linear', '0320', '2024-05-16', 1200000, 84, ${STICHTAG}, 914286)`;
+      values ('<anon>', 'kfz', 'linear', '0320', '2024-08-27', 2750000, 72, ${STICHTAG}, 2100694)`;
     const preview = await anlagen.previewSevdeskAssets(STICHTAG);
     expect(preview.rows.map((r) => [r.sevId, r.status])).toEqual([["ID_1", "vorhanden"]]);
+  });
+
+  it("bewahrt das Anlagenverzeichnis beim Abruf auf; nach dem Entfernen des Tokens gilt der gespeicherte Stand", async () => {
+    await sevdesk.startSevdeskImport(actor, { wait: true });
+    const live = await anlagen.previewSevdeskAssets(STICHTAG);
+    expect(live.stand).toBeNull();
+    // Mit Token zählt sevDesk, nicht der gespeicherte Stand
+    served = mitKontoart.objects.slice(0, 1);
+    expect((await anlagen.previewSevdeskAssets(STICHTAG)).rows).toHaveLength(1);
+    await sevdesk.removeSevdeskKey(actor);
+    calls.length = 0;
+    const gespeichert = await anlagen.previewSevdeskAssets(STICHTAG);
+    expect(gespeichert.rows).toEqual(live.rows);
+    expect(Date.parse(gespeichert.stand!)).toBeGreaterThan(Date.now() - 60_000);
+    expect(calls).toEqual([]);
+  });
+
+  it("ein Abruf ohne Recht auf /Asset (403) meldet nur die Anlagen und bricht den Umzug nicht ab", async () => {
+    assetStatus = 403;
+    await sevdesk.startSevdeskImport(actor, { wait: true });
+    assetStatus = 200;
+    const lauf = (await sevdesk.latestSevdeskImport())!;
+    expect(lauf.status).toBe("fertig");
+    expect(lauf.progress.failed.map((f) => f.number)).toEqual(["Anlagen"]);
+    // Ohne Token nennt Schritt 4 diesen Grund, nicht ein altes Skript
+    await sevdesk.removeSevdeskKey(actor);
+    await leeren(sql)`truncate sevdesk_list_snapshots, lexoffice_imports cascade`;
+    await sql`insert into lexoffice_imports (status, source, progress) values ('fertig', 'sevdesk', ${JSON.stringify({ ...lauf.progress, sevdeskWeb: { erstellt: "2026-12-01T00:00:00.000Z" } })}::text::jsonb)`;
+    await expect(anlagen.previewSevdeskAssets(STICHTAG)).rejects.toThrow(
+      /nicht geliefert \(Anlagen nicht abgerufen: .*Kein Zugriff.*\)\. Ruf sevDesk später noch einmal ab oder lade eine neue Sicherung hoch\. Bleibt es dabei/s,
+    );
+  });
+
+  it("sagt ohne Verzeichnis, ob der Lauf noch läuft oder nicht fertig geworden ist", async () => {
+    await sevdesk.removeSevdeskKey(actor);
+    await leeren(sql)`truncate sevdesk_list_snapshots, lexoffice_imports cascade`;
+    const web = JSON.stringify({ failed: [], sevdeskWeb: { erstellt: "2026-12-01T00:00:00.000Z" } });
+    await sql`insert into lexoffice_imports (status, source, progress) values ('laeuft', 'sevdesk', ${web}::text::jsonb)`;
+    await expect(anlagen.previewSevdeskAssets(STICHTAG)).rejects.toThrow("läuft noch");
+    await sql`update lexoffice_imports set status = 'abgebrochen'`;
+    await expect(anlagen.previewSevdeskAssets(STICHTAG)).rejects.toThrow("nicht fertig geworden");
+  });
+
+  it("ordnet einer Liste das Datum ihres eigenen Laufs zu und lehnt eine Bestätigung zu einem älteren Stand ab", async () => {
+    await sevdesk.removeSevdeskKey(actor);
+    await leeren(sql)`truncate sevdesk_list_snapshots, lexoffice_imports cascade`;
+    const lauf = async (erstellt: string, gestartet: string, fertig: boolean, liste: unknown[]) => {
+      const progress = JSON.stringify({ failed: [], sevdeskWeb: { erstellt }, ...(fertig ? { sevdeskLists: { Asset: liste.length } } : {}) });
+      await sql`with l as (insert into lexoffice_imports (status, source, started_at, progress) values ('fertig', 'sevdesk', ${gestartet}, ${progress}::text::jsonb) returning id)
+        insert into sevdesk_list_snapshots (import_id, endpoint, raw, created_at) select id, 'Asset', ${JSON.stringify(liste)}::text::jsonb, ${gestartet} from l`;
+    };
+    await lauf("2026-12-01T00:00:00.000Z", "2026-12-01T01:00:00Z", true, mitKontoart.objects);
+    const vorschau = await anlagen.previewSevdeskAssets(STICHTAG);
+    expect(vorschau.stand).toBe("2026-12-01T00:00:00.000Z");
+    // Zweiter Lauf: Liste gespeichert, der Fortschritt nennt sie noch nicht
+    await lauf("2026-12-02T00:00:00.000Z", "2026-12-02T01:00:00Z", false, mitKontoart.objects.slice(0, 1));
+    const neu = await anlagen.previewSevdeskAssets(STICHTAG);
+    expect(neu).toMatchObject({ stand: "2026-12-02T00:00:00.000Z", rows: [{ sevId: "ID_1" }] });
+    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.stand)).rejects.toThrow("neuen Stand aus sevDesk");
+    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, neu.stand)).toEqual({ created: 1 });
   });
 });

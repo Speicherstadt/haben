@@ -57,8 +57,8 @@ export function Migration({
   onSchritt: (schritt: string, ersetzen?: boolean) => void;
 }) {
   const config = ALL_SOURCES[source];
-  // Das Anlagenverzeichnis liefert nur die API von sevDesk
-  const assets = source === "sevdesk" && Boolean(data.sevdeskConnection);
+  // Das Anlagenverzeichnis kommt mit Token aus der API von sevDesk, ohne aus der Sicherung (#3629)
+  const assets = source === "sevdesk";
   // Lexware Office und sevDesk: über die API oder ohne; mit Verbindung oder Übernommenem steht die Antwort fest
   const [weg, setWeg] = useState<ApiWeg | null>(() => startWeg(source, data));
   const imported = Boolean(

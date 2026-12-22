@@ -210,6 +210,17 @@ test("sevDesk ohne API: Sicherung aus der Web-Oberfläche in allen Teilen hochla
   await expect(card.getByRole("status")).toContainText(`Alle ${teile.length} Teile sind übernommen`, { timeout: 60_000 });
   await expect(page.getByRole("region", { name: "Stand der Übernahme" })).toContainText("Fertig am");
 
+  // Schritt 4 ohne Token: Vorschlag und Übernahme aus der Sicherung, mit ihrem Stand (#3629)
+  await umzugSchritt(page, "Anlagen übernehmen");
+  const karte = page.getByRole("region", { name: "Anlagen übernehmen" });
+  await karte.getByLabel("Erster Tag in Haben").fill("2026-01-01");
+  await karte.getByRole("button", { name: "Anlagen abrufen" }).click();
+  await expect(karte).toContainText(/Stand in sevDesk vom \d{2}\.\d{2}\.\d{4}/);
+  const zeile = karte.getByRole("table", { name: "Anlagen aus sevDesk" }).getByRole("row").filter({ hasText: "Lieferwagen" });
+  await expect(zeile).toContainText("21.006,94 €");
+  await karte.getByRole("button", { name: "3 Anlagen übernehmen" }).click();
+  await expect(karte.getByRole("status")).toContainText("3 Anlagen übernommen.");
+  await expect(zeile).toContainText("Übernommen");
   // Kopf- und Fußtexte aus der Sicherung einzeln als Textbausteine (#3775); die E-Mail-Vorlage steht nicht zur Auswahl
   const texte = page.getByRole("region", { name: "Kopf- und Fußtexte übernehmen" });
   await expect(texte.getByRole("checkbox")).toHaveCount(2);

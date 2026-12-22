@@ -55,7 +55,8 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
   }
 
   async function submit() {
-    const missing = preview?.rows.find((r) => picked.has(r.sevId) && !picked.get(r.sevId));
+    if (!preview) return;
+    const missing = preview.rows.find((r) => picked.has(r.sevId) && !picked.get(r.sevId));
     if (missing) {
       setMessage({ tone: "danger", text: `${missing.name} (Nr. ${missing.nummer}): Art wählen.` });
       return;
@@ -63,7 +64,9 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
     setBusy("uebernehmen");
     setMessage(null);
     try {
-      const { created } = await takeOver({ data: { stichtag, opStichtag: cutoff.date, picks: [...picked].map(([sevId, kind]) => ({ sevId, kind })) } });
+      const { created } = await takeOver({
+        data: { stichtag, opStichtag: cutoff.date, stand: preview.stand, picks: [...picked].map(([sevId, kind]) => ({ sevId, kind })) },
+      });
       await fetchPreview();
       setMessage({ tone: "ok", text: `${created === 1 ? "Eine Anlage" : `${created} Anlagen`} übernommen.` });
     } catch (e) {
@@ -119,6 +122,11 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
       {preview?.problem && (
         <p className="banner banner-danger" role="alert" style={{ margin: 0 }}>
           {preview.problem}
+        </p>
+      )}
+      {preview?.stand && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Stand in sevDesk vom {formatDate(preview.stand)}. Was du danach dort geändert hast, kommt erst mit einer neuen Sicherung oder einem neuen Abruf.
         </p>
       )}
       {preview && preview.rows.length === 0 && (
