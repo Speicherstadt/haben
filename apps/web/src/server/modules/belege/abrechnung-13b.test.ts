@@ -309,15 +309,49 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung nach § 13b und Erwerb: der Betrag
     expect(await gebucht(id)).toEqual({ "3100": 11_544, "1577": 2_193, "1787": -2_193, "1600": -11_544 });
   }, 30_000);
 
-  it("§ 13b von Hand an einer Abrechnung mit Umsatzsteuer und Abschlag, ohne Positionen: hält an", async () => {
-    await firma();
-    // 1.190,00 € brutto, 595,00 € gezahlt; ohne Aufstellung trägt die Position den Rest von 500,00 € + 95,00 €
-    const mitSteuer = [{ steuersatz: "19", netto: "500.00", steuer: "95.00", vorzeichen: "plus" }] as Extraction["betraege"];
-    const id = await auslesen(antwort({ aufwand: "1190.00", zahlungen: ["595.00"], rest: "595.00" }, { betraege: mitSteuer, lieferantUstId: null }));
-    await speichern(id, { reverseCharge: "eu" });
-    expect(await hinweise(id)).toEqual([expect.stringMatching(/ergeben netto 500,00\s€, die Kosten des Zeitraums sind 1\.190,00\s€/)]);
-    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Noch nicht bereit/);
-  }, 30_000);
+  // Brutto 1.190,00 € mit 595,00 € oder 190,00 € gezahlt, 119,00 € mit 178,50 € gezahlt. Ohne Aufstellung trägt die Position den Rest
+  it.each<[string, Parameters<typeof antwort>[0], netto: string, steuer: string, positionen: Extraction["positionen"], hinweis: RegExp]>([
+    ["ohne Aufstellung", { aufwand: "1190.00", zahlungen: ["595.00"], rest: "595.00" }, "500.00", "95.00", null, /netto 500,00\s€, .* sind 1\.190,00\s€/],
+    ["Guthaben ohne Aufstellung", { aufwand: "119.00", zahlungen: ["178.50"], rest: "59.50" }, "50.00", "9.50", null, /netto 50,00\s€, .* sind 119,00\s€/],
+    [
+      "der Rest ist so hoch wie das Netto",
+      { aufwand: "1190.00", zahlungen: ["190.00"], rest: "1000.00" },
+      "1000.00",
+      "190.00",
+      zeilen(["19", "1000.00"]),
+      /netto 1\.000,00\s€, .* sind 1\.190,00\s€/,
+    ],
+  ])(
+    "§ 13b von Hand an einer Abrechnung mit Umsatzsteuer und Abschlag, %s: hält an",
+    async (_, beleg, netto, steuer, positionen, hinweis) => {
+      await firma();
+      const betraege = [{ steuersatz: "19", netto, steuer, vorzeichen: "plus" }] as Extraction["betraege"];
+      const id = await auslesen(antwort(beleg, { betraege, positionen, lieferantUstId: null }));
+      await speichern(id, { reverseCharge: "eu" });
+      expect(await hinweise(id)).toEqual([expect.stringMatching(hinweis)]);
+      await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Noch nicht bereit/);
+    },
+    30_000,
+  );
+
+  it.each<[string, Extraction, betrag: [number, number, number]]>([
+    [
+      "Guthaben so hoch wie die Kosten samt Steuer",
+      antwort({ aufwand: "100.00", zahlungen: ["219.00"], rest: "119.00" }, { positionen: zeilen(["0", "80.00"], ["0", "20.00"]) }),
+      [1900, -11_900, -2_261],
+    ],
+    ["Rest von 0,05 €, die Steuer liegt im Spielraum der Rundung", antwort({ aufwand: "9500.00", zahlungen: ["9499.95"], rest: "0.05" }), [1900, 5, 1]],
+  ])(
+    "%s: kein Hinweis bei einem Beleg nach § 13b",
+    async (_, gelesen, betrag) => {
+      await firma();
+      const id = await auslesen(gelesen);
+      await speichern(id);
+      expect(await hinweise(id)).toEqual([]);
+      expect(await zeilenAm(id)).toEqual([betrag]);
+    },
+    30_000,
+  );
 
   it("Steuer auf dem Beleg einen Cent anders gerundet, § 13b von Hand: hält trotzdem an", async () => {
     await firma();

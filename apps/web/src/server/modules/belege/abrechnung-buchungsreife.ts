@@ -78,10 +78,9 @@ function nettoIssue(merker: AbrechnungMerker, amounts: readonly Betragszeile[], 
   const jeSatz = betraegeAusPositionen(positionen);
   const steuer = jeSatz.reduce<Cents>((total, satz) => total + satz.tax, 0);
   const kosten = nettosumme(jeSatz);
-  const lautBeleg = [merker.kostensumme, Math.abs(merker.betrag)];
   // Je Position darf die Steuer um einen Cent anders gerundet sein als auf dem Beleg
-  const brutto = lautBeleg.some((betrag) => Math.abs(Math.abs(kosten + steuer) - betrag) <= positionen.length);
-  if (steuer !== 0 && !lautBeleg.some((betrag) => betrag === Math.abs(kosten)) && brutto)
+  const enthaeltSteuer = (betrag: Cents) => betrag !== Math.abs(kosten) && Math.abs(Math.abs(kosten + steuer) - betrag) <= positionen.length;
+  if (steuer !== 0 && Math.abs(kosten) !== merker.kostensumme && [merker.kostensumme, Math.abs(merker.betrag)].some(enthaeltSteuer))
     return {
       text: `Die Positionen ergeben netto ${formatEuro(Math.abs(kosten))}, die Kosten des Zeitraums sind ${formatEuro(merker.kostensumme)}. Weist der Beleg keine Umsatzsteuer aus, trag die Kosten ohne Abzug ein; weist er sie aus, prüfe die Auswahl unter „Umsatzsteuer“`,
     };
