@@ -132,6 +132,8 @@ export function ServiceEntryForm({
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Die Meldung des letzten Versuchs gilt nicht mehr, auch wenn jetzt ein Feld das Absenden aufhält
+    setError(null);
     if (!check.check()) return;
     const read = readServiceEntry(new FormData(event.currentTarget));
     if ("error" in read) return setError(read.error);

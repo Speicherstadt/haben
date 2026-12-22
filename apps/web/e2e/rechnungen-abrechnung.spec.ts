@@ -952,3 +952,21 @@ test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });
+
+test("Leistungen: Eine alte Meldung des Formulars bleibt nicht neben der Meldung am Feld stehen (#2572)", async () => {
+  await go("/leistungen");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();
+  const neu = page.getByRole("form", { name: "Neuer Eintrag" });
+  await neu.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
+  await neu.getByLabel("Dauer", { exact: true }).fill("1:30");
+  await neu.getByLabel(/Stundensatz/).fill("abc");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(neu.getByRole("alert")).toBeVisible();
+  await neu.getByLabel(/Stundensatz/).fill("");
+  await neu.getByRole("radio", { name: "Von/Bis" }).check();
+  await neu.getByLabel("Von", { exact: true }).fill("22:00");
+  await neu.getByLabel("Bis", { exact: true }).fill("1:00");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(neu.getByLabel("Bis", { exact: true })).toHaveAccessibleDescription(/zwei Einträge/);
+  await expect(neu.getByRole("alert")).toHaveCount(0);
+});
