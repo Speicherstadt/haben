@@ -5541,8 +5541,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9c9cf7e3db2c2152d2add07267924aeccde0fe1a8e3298c7c53e38ac60a03797",
-      "definitionHash": "10feb868e2c58d19e8b6a85cd2d258f7e50980ec810a42410b8eff94553d901f"
+      "sourceHash": "8ea4169649014d83372db7c233b58aff72c9601720affea06721ccda1de9c9df",
+      "definitionHash": "b9f62cc2aede1094fbabe0c969588a53040b7724f210b3eda8cd6dea933cae18"
     },
     {
       "name": "public.haben_reject_booked_asset()",

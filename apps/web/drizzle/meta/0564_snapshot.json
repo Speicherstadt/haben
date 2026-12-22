@@ -1,6 +1,6 @@
 {
-  "id": "2d6f92b8-8990-48f6-8b23-43d5bf629092",
-  "prevId": "6c60b7b5-4ab9-4457-ad5e-9a7b78c00698",
+  "id": "f913733b-03df-4e68-acb7-8c7fb19a1984",
+  "prevId": "d8db7f6f-c325-4a16-a730-854a8481fa7f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17315,145 +17315,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.legacy_payment_states": {
-      "name": "legacy_payment_states",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "voucher_id": {
-          "name": "voucher_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "import_id": {
-          "name": "import_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "as_of": {
-          "name": "as_of",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment": {
-          "name": "payment",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment_ids": {
-          "name": "payment_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "raw": {
-          "name": "raw",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "legacy_payment_states_voucher_import": {
-          "name": "legacy_payment_states_voucher_import",
-          "columns": [
-            {
-              "expression": "voucher_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "import_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "legacy_payment_states_voucher": {
-          "name": "legacy_payment_states_voucher",
-          "columns": [
-            {
-              "expression": "voucher_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "legacy_payment_states_voucher_id_lexoffice_vouchers_id_fk": {
-          "name": "legacy_payment_states_voucher_id_lexoffice_vouchers_id_fk",
-          "tableFrom": "legacy_payment_states",
-          "columnsFrom": [
-            "voucher_id"
-          ],
-          "tableTo": "lexoffice_vouchers",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "legacy_payment_states_import_id_lexoffice_imports_id_fk": {
-          "name": "legacy_payment_states_import_id_lexoffice_imports_id_fk",
-          "tableFrom": "legacy_payment_states",
-          "columnsFrom": [
-            "import_id"
-          ],
-          "tableTo": "lexoffice_imports",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.legacy_quote_decisions": {
       "name": "legacy_quote_decisions",
       "schema": "",
@@ -24429,6 +24290,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "start_minute": {
+          "name": "start_minute",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_minute": {
+          "name": "end_minute",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "project": {
           "name": "project",
           "type": "text",
@@ -24603,6 +24476,14 @@
         "service_entries_billable_minutes": {
           "name": "service_entries_billable_minutes",
           "value": "\"service_entries\".\"billable_minutes\" is null or \"service_entries\".\"billable_minutes\" between 1 and 1440"
+        },
+        "service_entries_times_pair": {
+          "name": "service_entries_times_pair",
+          "value": "(\"service_entries\".\"start_minute\" is null) = (\"service_entries\".\"end_minute\" is null)"
+        },
+        "service_entries_times_range": {
+          "name": "service_entries_times_range",
+          "value": "\"service_entries\".\"start_minute\" is null or (\"service_entries\".\"start_minute\" >= 0 and \"service_entries\".\"end_minute\" <= 1439 and \"service_entries\".\"end_minute\" - \"service_entries\".\"start_minute\" = \"service_entries\".\"minutes\")"
         },
         "service_entries_rate": {
           "name": "service_entries_rate",
