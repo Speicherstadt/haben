@@ -844,6 +844,30 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     ]);
   });
 
+  it("überführt Zahlungssätze aus einer Datei der Version 32 in Belegtexte (#3630)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const { belegtexte: _b, ...company } = inhalt.company;
+    const alt = withChecksum({
+      ...inhalt,
+      version: 32,
+      company: {
+        ...company,
+        zahlungssatz: "Bitte {betrag} an {iban} unter {nummer} zahlen.",
+        schlusssatzAngebot: "Angebot bis {gueltig}.",
+      },
+    });
+
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+
+    const [firma] = await sql`select belegtexte from company`;
+    expect(firma!.belegtexte).toMatchObject({
+      "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} an {iban} unter {nummer} zahlen." },
+      "angebot.schlusssatz": { de: "Angebot bis {gueltig}." },
+    });
+  });
+
   it("liest eine Datei der Version 10: Firmendaten ohne Schalter für den Lohn in der Liquiditätsvorschau bekommen „automatisch“ (#1381)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();

@@ -58,5 +58,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 32: Nummernformat der Auftragsbestätigungen und „Zähler läuft weiter“ für Auftragsbestätigungen und Lieferscheine
 // (#3610). Eine ältere Datei hat sie nicht; die Firma behält ihre, in einer neuen Instanz also die Vorgabe (formateSchema
 // in rechnungen/uebernahme.ts).
-// 33: Eigene Belegtexte je Slug und Sprache (#3630). Eine ältere Datei hat keine; die Zielinstanz behält ihre Texte.
+// 33: Eigene Belegtexte je Slug und Sprache (#3630). Ältere Dateien überführen Zahlungssatz und Angebotsschlusssatz.
 export const SETTINGS_EXPORT_VERSION = 33;
