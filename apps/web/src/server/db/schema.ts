@@ -3820,7 +3820,7 @@ export const abrufLaeufe = pgTable(
     /** Nur Wechselkurse: vom BMF neu übernommene und geänderte Kurse */
     neueKurse: integer("neue_kurse").notNull().default(0),
     geaenderteKurse: integer("geaenderte_kurse").notNull().default(0),
-    /** Fehlertext im Wortlaut, vor dem Schreiben von Zugangsdaten befreit und gekürzt */
+    /** Fehlertext im Wortlaut, vor dem Schreiben von Zugangsdaten und Werten einer Abfrage befreit und gekürzt */
     meldung: text("meldung"),
     /** Betroffene Konten bzw. Amazon-Reports, damit die Anzeige ohne Nachladen auskommt */
     bezug: jsonb("bezug").$type<AbrufBezug[]>().notNull().default([]),

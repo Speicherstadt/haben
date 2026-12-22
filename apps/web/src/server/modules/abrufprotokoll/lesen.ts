@@ -1,6 +1,7 @@
 import { and, count, desc, eq, lt, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import type { AbrufAnbieter, AbrufErgebnis } from "../../../lib/abrufprotokoll.ts";
+import { ohneSqlParameter } from "../../fehlertext.ts";
 
 export type AbrufLauf = typeof schema.abrufLaeufe.$inferSelect;
 
@@ -53,5 +54,7 @@ export async function listAbrufLaeufe(filter: AbrufprotokollFilter = {}): Promis
       .orderBy(desc(schema.abrufLaeufe.id))
       .limit(1),
   ]);
-  return { eintraege: zeilen.slice(0, limit), gesamt: zaehler?.n ?? 0, hatMehr: zeilen.length > limit, letzter: letzter ?? null };
+  // Ältere Zeilen nennen noch die Werte einer gescheiterten Abfrage, und das Protokoll lässt sich nicht nachträglich ändern
+  const eintraege = zeilen.slice(0, limit).map((zeile) => ({ ...zeile, meldung: zeile.meldung && ohneSqlParameter(zeile.meldung) }));
+  return { eintraege, gesamt: zaehler?.n ?? 0, hatMehr: zeilen.length > limit, letzter: letzter ?? null };
 }
