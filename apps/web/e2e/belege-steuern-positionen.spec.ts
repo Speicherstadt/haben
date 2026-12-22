@@ -1127,6 +1127,52 @@ test("Dauerbeleg: Lieferanten suchen und direkt anlegen, ohne die Eingaben zu ve
   }
 });
 
+test("Kostenstelle vom Hochladen über die REST-API: sichtbar ohne Kategorie, bleibt beim Speichern und geht auf die Rest-Position über (#3501)", async ({
+  browser,
+}) => {
+  await neuerBeleg(browser, "kostenstelle-3501.jpg", "Tankstelle Beispiel GmbH");
+  // Der Beleg, wie ihn POST /belege mit kost1 hinterlässt: eine leere Position mit der Kostenstelle
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const [stelle] = await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, created_by)
+    values ('kost1', 'KFZ_A', 'Transporter A', 'e2e') returning id`;
+  await sql`insert into document_splits (document_id, position, tax_rate, net, tax, kost1_id)
+    values (${page.url().split("/").at(-1)!}, 1, 1900, 0, 0, ${stelle!.id})`;
+  await page.reload();
+  await warteAufHydrierung(page);
+  const kostenstelle = (n: number) => positionsKarte(page).getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
+  await expect(kostenstelle(1)).toHaveText("KFZ_A Transporter A");
+  await expect(bruttoFeld(page)).toHaveValue("");
+
+  // Nur die Rechnungsnummer gespeichert: Die Kostenstelle bleibt
+  await page.getByLabel("Rechnungsnummer", { exact: true }).fill("T-3501");
+  await speichernUndNeuLaden();
+  await expect(kostenstelle(1)).toHaveText("KFZ_A Transporter A");
+
+  // Der Rest übernimmt sie, die leere Position fällt beim Speichern weg
+  await gesamtLautBeleg(page).fill("119,00");
+  await positionsKarte(page).getByRole("button", { name: "Rest als Position" }).click();
+  await expect(bruttoFeld(page, 2)).toHaveValue("119,00");
+  await expect(kostenstelle(2)).toHaveText("KFZ_A Transporter A");
+  // Die leere Position hält das Buchen nicht auf
+  await waehleKategorie(kategorieFeld(page, 2), "kfzBetrieb");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Tankstelle Beispiel GmbH");
+  await page.getByLabel("Belegdatum").fill(day(-5));
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Beleg buchen?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  await speichernUndNeuLaden();
+  await expect(bruttoFeld(page)).toHaveValue("119,00");
+  await expect(kostenstelle(1)).toHaveText("KFZ_A Transporter A");
+  await expect(kategorieFeld(page, 2)).toHaveCount(0);
+
+  await belegLoeschen(page);
+  await page.waitForURL(/\/belege(\?.*)?$/);
+  await sql`delete from cost_centers where id = ${stelle!.id}`;
+  await sql.end();
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
   await ohneAxeVerstoesse(page, ["/belege"]);
 });

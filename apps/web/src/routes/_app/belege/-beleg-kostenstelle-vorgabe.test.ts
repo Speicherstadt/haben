@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { betraegeDerEingabe, positionenDerEingabe } from "../../../server/modules/belege/beleg-eingabe.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
 import { aenderePositionen, neuePosition, type PositionState } from "./-beleg-positionen.ts";
-import { documentFieldErrors, documentFigures } from "./-beleg-pruefung.ts";
+import { neuePositionenWieVorige } from "./-beleg-positionen-vorige.ts";
+import { documentFieldErrors, documentFigures, documentInput } from "./-beleg-pruefung.ts";
 import { restErgaenzen } from "./-beleg-steuer-gehalten.ts";
 import { abgeschickt, detail, felder, stand } from "./-beleg-steuer-testhilfe.ts";
 
@@ -58,6 +59,34 @@ describe("Belegformular nach einem Upload mit Kostenstelle (#3501)", () => {
     const positionen = mitRest(geoeffnet());
     expect(kategorieFehler(positionen)).toEqual([]);
     expect(gespeichert(positionen).positionen).toMatchObject([{ category: "kfzBetrieb", net: 10_000, kost1Id: KFZ, kost2Id: NORD }]);
+  });
+
+  it("öffnet ohne Betrag wie ein leerer Beleg; eine Position zu 0,00 € mit Kategorie oder Beschreibung zeigt ihn weiter", () => {
+    expect(geoeffnet()).toMatchObject([{ betrag: "", kost1Id: KFZ, kost2Id: NORD }]);
+    const null_ = { category: null, ownAccountId: null, kost1Id: KFZ, description: "", taxRate: 1900, net: 0, tax: 0, originalNet: null };
+    for (const echte of [
+      { ...null_, category: "kfzBetrieb" },
+      { ...null_, description: "Kulanz" },
+      { ...null_, kost1Id: null },
+    ]) {
+      expect(positionenAusDetail([echte], [], false, "brutto")).toMatchObject([{ betrag: "0,00" }]);
+    }
+  });
+
+  it("„Position hinzufügen“: die neue übernimmt die Kostenstelle, die leere davor wird nicht gespeichert", () => {
+    const [leer] = geoeffnet();
+    const [neu] = neuePositionenWieVorige([leer!], 1900);
+    const positionen = aenderePositionen([leer!, neu!], neu!.key, { category: "kfzBetrieb", betrag: "119,00" }, "brutto");
+    expect(kategorieFehler(positionen)).toEqual([]);
+    const { positionen: danach } = gespeichert(positionen);
+    expect(danach).toMatchObject([{ category: "kfzBetrieb", net: 10_000, kost1Id: KFZ, kost2Id: NORD }]);
+    expect(danach).toHaveLength(1);
+  });
+
+  it("eine Abrechnung über einen Zeitraum bekommt keine leere Position, aus ihr ließe sich der Betrag nicht aufteilen", () => {
+    const z = stand(geoeffnet(), {}, "brutto");
+    const abrechnung = { aufwand: 11_900, zahlungen: [], saldo: null, kostensumme: 11_900, betrag: 11_900 };
+    expect(documentInput(felder, z, documentFigures(felder, z, detail(abrechnung), false)).positions).toEqual([]);
   });
 
   it("Betrag „0,00“ geleert und gespeichert: die Kostenstelle geht nicht verloren", () => {

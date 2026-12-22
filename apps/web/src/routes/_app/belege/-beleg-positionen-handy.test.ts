@@ -24,6 +24,25 @@ describe("Knopf einer Position am Handy (#1975)", () => {
     expect(knopfInhalt(f, daten, kauf, anteil).privatBetrag).toBe("15,00 USD");
   });
 
+  it("nennt die Kostenstelle auch ohne Kategorie und mit nur KOST2 (#3501)", () => {
+    const f = {
+      basis: "brutto",
+      reverseCharge: false,
+      foreign: false,
+      currencyCode: "EUR",
+      positionen: [],
+      geltendePositionen: [],
+    } as unknown as DocumentFormState;
+    const kostenstellen = [
+      { id: "10", name: "Transporter A" },
+      { id: "20", name: "Filiale Nord" },
+    ];
+    const mit = (kost: object) => knopfInhalt(f, { ...daten, kostenstellen } as unknown as Detail, { ...neuePosition([], 1900), ...kost }, undefined).kost;
+    expect(mit({ kost1Id: "10", kost2Id: "20" })).toBe("Transporter A");
+    expect(mit({ kost2Id: "20" })).toBe("Filiale Nord");
+    expect(mit({})).toBeNull();
+  });
+
   it("eine Unterzeile nach Fläche heißt wie in der Liste und zeigt die Entnahme (#2721)", () => {
     const miete = aenderePosition({ ...neuePosition([], 0), category: "miete" }, { betrag: "1.150,00" }, "brutto");
     // 14,77 von 80,42 qm: 18,37 % betrieblich, 81,63 % privat, von 1.150,00 € also 938,75 €

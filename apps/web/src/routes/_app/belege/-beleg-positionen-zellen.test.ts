@@ -30,6 +30,14 @@ describe("Zelle Kostenstelle am Beleg (#355)", () => {
     expect(nameAmZiel(zelle([kost("20", "kost2")]))).toEqual({ label: "Kostenstelle", name: "Kostenstelle KOST2 Position 1" });
   });
 
+  it("steht ohne Kategorie nur an einer Position, die eine Kostenstelle mitbringt (#3501)", () => {
+    const stellen = [kost("10", "kost1"), kost("20", "kost2")];
+    expect(zelle(stellen, { ...p, category: "" })).toContain("position-kost leer");
+    expect(zelle(stellen, { ...p, category: "", kost1Id: "10" })).toContain("Stelle 10");
+    expect(zelle(stellen, { ...p, category: "", kost2Id: "20" })).toContain("Stelle 20");
+    expect(zelle(stellen, { ...p, category: "privatentnahme", kost1Id: "10" })).toContain("position-kost leer");
+  });
+
   it("zeigt ohne Auswahl keinen Namen ohne Feld", () => {
     const html = zelle([kost("10", "kost1", "2026-01-01")]);
     expect(html).not.toContain("<label");

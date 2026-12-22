@@ -312,6 +312,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Kostenstelle beim Hochladen eines B
         expect(status, JSON.stringify(felder)).toBe(422);
         expect(json.error).toMatchObject({ code: "unprocessable", message: expect.stringMatching(meldung) });
         expect(json.error!.issues!.map((issue) => issue.path)).toEqual(pfade);
+        // Je Feld die eigene Meldung, nicht die gemeinsame
+        for (const { path, message } of json.error!.issues!) expect(message).toMatch(new RegExp(`^Die Kostenstelle ${path.toUpperCase()} „[^“]*“ [^“]*\\.$`));
       }
       expect(await anzahl("documents")).toBe(0);
       expect(storeFile).not.toHaveBeenCalled();
