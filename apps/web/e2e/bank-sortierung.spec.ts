@@ -186,6 +186,26 @@ test("Zurück in einer schon geladenen Liste gilt sofort deren Umsatz, nicht der
   await server.freigeben();
 });
 
+test("Zurück in einer Liste, die für einen anderen als ihren ersten Umsatz geladen war, steht im Panel keiner der anderen Liste", async ({ page }) => {
+  await gehe(page, "/bank?filter=zugeordnet");
+  const zeile = page.locator(".tx-row").filter({ hasText: "Hafen Immobilien GmbH" });
+  await umsatzWaehlen(zeile);
+  // Ein zweiter Klick lädt die Liste für diesen Umsatz neu, wie nach einer Buchung mitten in der Liste
+  await mitServerAufrufen(page, () => zeile.click());
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await filtern(page, /^Offen · /);
+  await expect(panel).toContainText("Rheinpixel GmbH");
+  await warteAufSeite(page);
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await filtern(page, "Zugeordnet");
+  await server.wartet();
+  await expect(zeile).toBeVisible();
+  await expect(panel).not.toContainText("Rheinpixel GmbH", { timeout: 2_000 });
+  await server.freigeben();
+  await expect(page.locator(".tx-row.selected")).toContainText("Finanzamt Regensburg");
+});
+
 test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {
   for (const [breite, hoehe] of [
     [426, 900],
