@@ -930,6 +930,44 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
   }, 120_000);
 
   /*
+   * Review Runde 3c, Befund 1 (Frage 2): Für die Lehrtätigkeit (ab 2026) bildet der Nutzer 2025 einen IAB (Laptop und Beamer); der Abzug gibt ihr
+   * 2025 Werte. Beratung und Photovoltaik übermitteln 2025, beide Abgaben halten den Stand {Beratung, Photovoltaik, Lehrtätigkeit} fest. Vor der
+   * Abgabe der Lehrtätigkeit verzichtet der Nutzer auf den IAB und nimmt ihn mit „Rest zurücknehmen“ zurück (iabRestZuruecknehmen, „auch vor
+   * Fristende möglich“, der einzige Weg, einen IAB aufzugeben). Die Lehrtätigkeit hat 2025 keine Werte mehr: abgabeBetrieb lehnt Übermittlung und
+   * Vermerk ab, die Übersicht nennt sie nicht mehr. Der Stand verlangt sie aber weiter: Frist 2025 für immer offen, Wechsel zur Bilanz 2026 gesperrt,
+   * ohne dass der Nutzer es lösen kann (Beratung und Photovoltaik sind übermittelt, eine Berichtigung hält keinen Stand fest). Vor 23f387855 erledigt.
+   */
+  it("Review Runde 3c: ein Betrieb im Stand, der danach keine Werte mehr hat und nicht abgeben kann, hält das Jahr nicht für immer offen", async () => {
+    await reset();
+    const { abgabeBetrieb } = await import("./euer-abgabe-betrieb.ts");
+    const status = async () => (await fristen.listFristen("2026-08-15")).find((f) => f.id === `euer-${YEAR}`)?.status;
+    const [lehre] = await sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by, created_at)
+      values ('Lehrtätigkeit', 'selbstaendig', false, 'test', '2025-09-01T10:00:00Z') returning id`;
+    const abzug = await iab.iabErfassen(actor, {
+      jahr: YEAR,
+      art: "neu",
+      betrag: 15_000,
+      kosten: 30_000,
+      gewinn: 30_000,
+      bestandVollstaendig: true,
+      betriebId: lehre!.id,
+    });
+    expect((await abgabe("send", ber)).ok).toBe(true);
+    expect((await abgabe("send", pv)).ok).toBe(true);
+    expect(await status()).toBe("offen");
+    await iab.iabRestZuruecknehmen(actor, abzug.id);
+    // Die Lehrtätigkeit hat 2025 nichts mehr abzugeben, die Übersicht des Jahres ist vollständig abgegeben
+    await expect(abgabeBetrieb("euer", YEAR, lehre!.id)).rejects.toThrow(/keine Anlage EÜR/);
+    const liste = (await annual.annualOverview(YEAR, TODAY)).euer.betriebe!;
+    expect(liste.map((b) => [b.betrieb.name, b.sent !== null])).toEqual([
+      ["Beratung", true],
+      ["Photovoltaik", true],
+    ]);
+    expect(await status()).toBe("erledigt");
+    expect(await gewinnermittlung.euerVorjahrAbgeschlossen(dbModul.db, YEAR + 1)).toBe(true);
+  }, 120_000);
+
+  /*
    * Review Runde 3b, Befund 5 (Nebenfund zu Frage 3, außerhalb des Diffs): Die Gewerbesteuer und ihre Nachzahlungszinsen ordnet Haben dem einzigen
    * Gewerbebetrieb zu (euerTeilZuordnen, gewerbesteuerNichtAbziehbar). Die Erstattungszinsen nach § 233a AO zur selben Gewerbesteuer sind
    * Betriebseinnahmen (steuerzahlung.test.ts, #312), landen aber ohne KOST1 beim Rückfall-Betrieb (Beratung, selbständig). Hat Photovoltaik im
