@@ -240,6 +240,16 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     expect(items.find((i) => i.number === "E-18")?.blocker).toBe("keine Datei aus sevDesk");
   });
 
+  it("Positionen teils ganz nicht abziehbar, teils unklar: der Grund ist „Bewirtung unklar“", async () => {
+    await setup("1");
+    for (const skr03 of ["4650", "4654"]) {
+      const raw = { id: "umnummeriert", objectName: "AccountingType", name: "Eigenes Konto", skr03, skr04: null };
+      await sql`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw) values (${importId}, ${raw.id}, ${JSON.stringify(raw)}::jsonb)`;
+    }
+    await voucher({ number: "E-20", account: "bewirtungNicht", net: 10_000, second: { account: "umnummeriert", net: 3_000 }, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-20")?.blocker).toMatch(/^Bewirtung unklar/);
+  });
+
   it("Trinkgeld: bekommt Namen und Kontoart der Hauptposition, im Abgleich mit dem ganzen Betrag", async () => {
     await setup("2");
     const id = await voucher({ number: "E-8", account: "tanken", net: 5_000, tax: 950, tip: 300 });
