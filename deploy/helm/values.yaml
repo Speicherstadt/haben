@@ -29,6 +29,7 @@ app:
     # HABEN_BETREIBER_DIR: "/etc/haben/betreiber"
     # ERIC_AUTO_INSTALL: "ja"
     # FILE_CHECK_TIME: "02:00"
+    # HABEN_AOT: "ja" # vorab übersetzter Server, weniger Arbeitsspeicher, experimentell
     # EXTRACTION_BASE_URL: "http://ollama.ki.svc:11434/v1"
     # EXTRACTION_MODEL: "qwen2.5vl:7b"
   persistence:

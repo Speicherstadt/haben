@@ -2,6 +2,7 @@ import type { z } from "zod";
 import {
   belegKategorie,
   belegOhneSphaere,
+  belegVersion,
   betriebeDerPositionen,
   bookingIssues,
   documentCancellation,
@@ -22,8 +23,8 @@ import { documentQuerySchema, documentUploadSchema, type documentSchema, type do
 
 /*
  * Belege über die REST-API (#104): eigene Werkzeuge, Dokumentenarchive und Skripte liefern Eingangsbelege, die wie beim
- * Upload unter Belege als „Zu prüfen“ landen; dazu lesen sie den Stand. Prüfen, Buchen, Ändern und Löschen bleiben in
- * Haben, auf die Seite zeigt `url` in jeder Antwort.
+ * Upload unter Belege als „Zu prüfen“ landen; dazu lesen sie den Stand. Ändern und Buchen mit eigenen Rechten stehen in
+ * belege-bearbeiten.ts (#439); Löschen und Stornieren bleiben in Haben, auf die Seite zeigt `url` in jeder Antwort.
  */
 
 // „Kein Beleg“ (#2353) und der Hinweis „angekündigter Abschlag“ (#3398) geben die API nicht aus; ein einzelner Beleg
@@ -97,9 +98,17 @@ function documentOut(
     extractedBy: document.extractedBy,
     extractionError: document.extractionError,
     supplierUstId: document.supplierUstId,
+    supplierContactId: document.supplierContactId,
     dueDate: document.dueDate,
+    serviceFrom: document.serviceFrom,
+    serviceTo: document.serviceTo,
     payment: document.payment,
+    paidAt: document.paidAt,
+    reverseCharge: document.reverseCharge,
+    erstattetBezahltes: document.erstattetBezahltes,
+    teilleistungen13b: document.teilleistungen13b,
     note: document.note,
+    statedGross: document.statedGross,
     net: document.net,
     tax: document.tax,
     vorsteuerAnteil: document.vorsteuerAnteil,
@@ -107,9 +116,10 @@ function documentOut(
     amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
     lines: vorlagegrundlage
       ? []
-      : positionen.map(({ category, description, taxRate, net, tax, vorsteuerAnteil }) => ({
+      : positionen.map(({ category, description, ownAccountId, taxRate, net, tax, vorsteuerAnteil }) => ({
           category,
           description,
+          ownAccountId,
           taxRate,
           net,
           tax,
@@ -118,8 +128,10 @@ function documentOut(
     issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
+    asset: document.asset,
     assetId,
     updatedAt: document.updatedAt.toISOString(),
+    version: belegVersion(document),
   };
 }
 
@@ -139,10 +151,15 @@ async function load(id: string): Promise<Loaded | null> {
   };
 }
 
-async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {
+/** Der Beleg, wie GET /belege/{id} ihn liefert; null, wenn es ihn nicht gibt */
+export async function documentBody(id: string, request: ApiRequest): Promise<z.output<typeof documentSchema> | null> {
   const loaded = await load(id);
-  if (!loaded) return notFound(DOCUMENT_NOT_FOUND);
-  return ok(documentOut(loaded, request), status, headers);
+  return loaded ? documentOut(loaded, request) : null;
+}
+
+async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {
+  const body = await documentBody(id, request);
+  return body ? ok(body, status, headers) : notFound(DOCUMENT_NOT_FOUND);
 }
 
 export async function listDocumentsHandler(request: ApiRequest): Promise<ApiResult> {
