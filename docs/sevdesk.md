@@ -120,7 +120,7 @@ Haben übernimmt alle gültigen, je Art höchstens fünf, die Hauptadresse zuers
 
 Webseiten sind immer Allgemein. Hat ein Kontakt mehrere allgemeine Adressen und keine für die Buchhaltung, gehen Rechnungen an alle, auch beim automatischen Versand. Der Abruf nennt jeden Kontakt, bei dem Rechnungen, Mahnungen oder Angebote danach an andere Adressen gehen; stell dort den Zweck um, wenn es nicht passt.
 
-Ein erneuter Abruf ergänzt, was in sevDesk neu ist. Was du in Haben geändert oder entfernt hast, bleibt so. Nur eine ungültige E-Mail-Adresse aus einem früheren Umzug ersetzt er durch die gültigen aus sevDesk, weil an sie kein Versand möglich ist, und nennt den Kontakt.
+Ein erneuter Abruf ergänzt, was in sevDesk neu ist. Was du in Haben geändert oder entfernt hast, bleibt so. Nur eine ungültige E-Mail-Adresse aus einem früheren Umzug entfernt er, sobald der Kontakt eine gültige hat, und nennt sie: Mit ihr scheitert der ganze Versand.
 
 ## Wie sevDesk-Belege abgebildet werden
 

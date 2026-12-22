@@ -180,26 +180,54 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kon
     expect(await run()).toEqual([]);
   });
 
+  async function expectSendable(name: string) {
+    const { outgoingMailSchema } = await import("../rechnungen/invoice-mail.ts");
+    const saved = await contact(name);
+    for (const dispatch of ["rechnung", "mahnung", "angebot"] as const) {
+      const to = joinEmails(empfaengerFuer(saved.kommunikation as KommunikationEintrag[], dispatch));
+      expect(outgoingMailSchema.safeParse({ to, subject: "Betreff", body: "Text" }).success, `${dispatch} an ${to}`).toBe(true);
+    }
+  }
+
   // Eine einzige ungültige Adresse in der Empfängerliste lässt den ganzen Versand scheitern
   it.each([
     ["8", "83", "Altfeld KG", "rechnung@altfeld.example"],
     ["2", "84", "Altpost AG", "info@altpost.example"],
   ])("ersetzt ein ungültiges altes E-Mail-Feld durch die Adresse aus sevDesk (Art %s) und nennt es", async (key, id, name, mail) => {
-    const { outgoingMailSchema } = await import("../rechnungen/invoice-mail.ts");
     await sql`insert into contacts (name, sevdesk_id, email) values (${name}, ${id}, 'kein-at.example')`;
     contacts = [{ id, name, category: { id: "3" } }];
     // sevDesk nennt die ungültige Adresse oft selbst noch, aus einem früheren Umzug stammt sie ja
     ways = [way(id, "EMAIL", "kein-at.example", "2"), way(id, "EMAIL", mail, key)];
     const messages = (await run()).join("\n");
     expect(messages.match(/„kein-at\.example“/g)).toHaveLength(1);
-    expect(messages).toContain("ungültig und durch die Adressen aus sevDesk ersetzt");
+    expect(messages).toContain("ungültig, deshalb am Kontakt entfernt");
     const saved = await contact(name);
     expect(short(saved)).toEqual([`email allgemein ${mail}`]);
     expect(saved.email).toBe(mail);
-    for (const dispatch of ["rechnung", "mahnung", "angebot"] as const) {
-      const to = joinEmails(empfaengerFuer(saved.kommunikation as KommunikationEintrag[], dispatch));
-      expect(outgoingMailSchema.safeParse({ to, subject: "Betreff", body: "Text" }).success, `${dispatch} an ${to}`).toBe(true);
-    }
+    await expectSendable(name);
+    expect(await run()).toEqual([]);
+  });
+
+  it.each(["2", "8"])("entfernt die ungültige Adresse auch nach einem Abruf, der nur Telefon ergänzte (Art %s)", async (key) => {
+    const [id, name] = [`90${key}`, `Später ${key} GmbH`];
+    await sql`insert into contacts (name, sevdesk_id, email) values (${name}, ${id}, 'kein-at.example')`;
+    contacts = [{ id, name, category: { id: "3" } }];
+    ways = [way(id, "EMAIL", "kein-at.example", key), way(id, "PHONE", "030 90", "2")];
+    await run();
+    ways = [way(id, "EMAIL", "post@spaeter.example", key), way(id, "PHONE", "030 90", "2")];
+    await run();
+    expect(short(await contact(name)).sort()).toEqual(["email allgemein post@spaeter.example", "telefon arbeit 030 90"]);
+    await expectSendable(name);
+  });
+
+  it.each(["2", "8"])("behält aus einem gemischten alten Feld nur die gültige Adresse (Art %s)", async (key) => {
+    const [id, name] = [`91${key}`, `Gemischt ${key} GmbH`];
+    await sql`insert into contacts (name, sevdesk_id, email) values (${name}, ${id}, 'rechnung@gemischt.example; kaputt.example')`;
+    contacts = [{ id, name, category: { id: "3" } }];
+    ways = [way(id, "EMAIL", "rechnung@gemischt.example; kaputt.example", key)];
+    expect((await run()).join("\n")).toContain("„kaputt.example“: ungültig, deshalb am Kontakt entfernt");
+    expect(short(await contact(name))).toEqual(["email allgemein rechnung@gemischt.example"]);
+    await expectSendable(name);
     expect(await run()).toEqual([]);
   });
 

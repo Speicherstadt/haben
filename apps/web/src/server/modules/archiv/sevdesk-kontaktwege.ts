@@ -71,13 +71,14 @@ function currentWays(contact: { kommunikation: KommunikationEintrag[]; email: st
   return current.map((e) => incoming.find((way) => keyOf(way) === keyOf(e)) ?? e);
 }
 
+const isValidMail = (e: KommunikationEintrag) => e.art === "email" && kommunikationSchema.safeParse([e]).success;
+
 /**
- * Ungültige Adressen im alten E-Mail-Feld, das frühere Umzüge ungeprüft füllten. Kommt eine gültige aus sevDesk dazu,
- * ersetzt sie diese: Der Versand lehnt eine Empfängerliste ab, sobald eine Adresse darin ungültig ist.
+ * Ungültige Adressen, die am Kontakt wegfallen, sobald er eine gültige hat: Der Versand lehnt eine Empfängerliste ab, wenn
+ * eine Adresse darin ungültig ist. Sie stammen aus früheren Umzügen, das Kontaktformular und die API nehmen sie nicht an.
  */
-function replacedMails(contact: { kommunikation: KommunikationEintrag[] }, current: KommunikationEintrag[], fresh: KommunikationEintrag[]) {
-  if (contact.kommunikation.length > 0 || !fresh.some((e) => e.art === "email")) return [];
-  return current.filter((e) => e.art === "email" && !kommunikationSchema.safeParse([e]).success);
+function invalidMails(current: KommunikationEintrag[], fresh: KommunikationEintrag[]): KommunikationEintrag[] {
+  return [...current, ...fresh].some(isValidMail) ? current.filter((e) => e.art === "email" && !isValidMail(e)) : [];
 }
 
 /**
@@ -86,7 +87,7 @@ function replacedMails(contact: { kommunikation: KommunikationEintrag[] }, curre
  */
 function withOfferRecipient(contact: { kommunikation: KommunikationEintrag[] }, ways: KommunikationEintrag[]): KommunikationEintrag[] {
   const mails = ways.filter((e) => e.art === "email");
-  if (contact.kommunikation.some((e) => e.art === "email") || mails.some((e) => e.zweck !== "buchhaltung")) return ways;
+  if (contact.kommunikation.some(isValidMail) || mails.some((e) => e.zweck !== "buchhaltung")) return ways;
   return ways.map((e) => (e.art === "email" ? { ...e, zweck: "allgemein" } : e));
 }
 
@@ -117,9 +118,9 @@ export async function addSevdeskContactWays(
   const current = currentWays(contact!, incoming);
   const known = new Set(history.flatMap((version) => kontaktwege(version as Parameters<typeof kontaktwege>[0]).map(keyOf)));
   const fresh = incoming.filter((way) => !known.has(keyOf(way)));
-  const replaced = replacedMails(contact!, current, fresh);
-  for (const way of replaced) reject(way, "ungültig und durch die Adressen aus sevDesk ersetzt");
-  const added = current.filter((way) => !replaced.includes(way));
+  const invalid = invalidMails(current, fresh);
+  for (const way of invalid) reject(way, "ungültig, deshalb am Kontakt entfernt");
+  const added = current.filter((way) => !invalid.includes(way));
   for (const way of fresh) {
     if (added.filter((e) => e.art === way.art).length < MAX_KOMMUNIKATION_JE_ART) added.push(way);
     else reject(way, `höchstens ${MAX_KOMMUNIKATION_JE_ART} je Kontakt`);
