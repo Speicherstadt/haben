@@ -18,6 +18,8 @@ export interface ImportedTags {
   unusable: string[];
   /** Namen, deren Tag in Haben gelöscht oder zusammengeführt ist und die deshalb an einem Kontakt fehlen */
   gone: string[];
+  /** Namen, die an einem Kontakt fehlen, weil er schon einen anderen Tag hatte, der früher so hieß */
+  skipped: string[];
 }
 
 /** Je Einfügen höchstens so viele Zuordnungen; Postgres erlaubt 65535 Parameter je Anweisung */
@@ -72,13 +74,13 @@ async function prepareTags(tx: Tx, nameByKey: ReadonlyMap<string, string>) {
  * Ordnet Kontakten die Tags aus einem Umzug zu. Nimmt nie einen Tag weg und überspringt jede Zuordnung, die es in Haben
  * schon einmal gab, auch unter einem früheren Namen des Tags: Wer sie gelöst hat, will sie nicht zurück. Eine neue
  * Zuordnung zu einem umbenannten Tag landet am umbenannten, zu einem gelöschten oder zusammengeführten bleibt sie weg und
- * steht in `gone`. Ungültige Namen gleicht `fitTagName` an, statt den Umzug abzubrechen.
+ * steht in `gone`. Hatte der Kontakt nur einen früheren Tag dieses Namens, steht der Name in `skipped`. Ungültige Namen gleicht `fitTagName` an, statt den Umzug abzubrechen.
  */
 export async function importContactTags(tx: Tx, wanted: ReadonlyMap<string, readonly string[]>): Promise<ImportedTags> {
   const fitted = new Map([...new Set([...wanted.values()].flat())].map((text) => [text, fitTagName(text)]));
   const names = [...new Set([...fitted.values()].filter((name) => name !== null))];
   const unusable = [...fitted].filter(([, name]) => name === null).map(([text]) => text);
-  if (names.length === 0) return { assigned: 0, adjusted: [], unusable, gone: [] };
+  if (names.length === 0) return { assigned: 0, adjusted: [], unusable, gone: [], skipped: [] };
 
   const keys = await withKeys(tx, names);
   const keyByName = new Map(keys.map(({ name, key }) => [name, key]));
@@ -91,10 +93,16 @@ export async function importContactTags(tx: Tx, wanted: ReadonlyMap<string, read
   const pairs = new Map<string, { contactId: string; tagId: string }>();
   const assignedNames = new Set<string>();
   const gone = new Set<string>();
+  const skipped = new Set<string>();
   for (const [contactId, texts] of wanted) {
     for (const text of texts) {
       const tag = tagsByKey.get(keyByName.get(fitted.get(text) ?? "") ?? "");
-      if (!tag || tag.ids.some((id) => had.has(pairKey(contactId, id)))) continue;
+      if (!tag) continue;
+      if (tag.ids.some((id) => had.has(pairKey(contactId, id)))) {
+        // Hieß ein anderer Tag früher so, ist offen, ob dieser hier gewollt ist: nicht zuordnen, aber nennen
+        if (tag.target !== null && !had.has(pairKey(contactId, tag.target))) skipped.add(text);
+        continue;
+      }
       if (tag.target === null) {
         gone.add(text);
         continue;
@@ -111,5 +119,5 @@ export async function importContactTags(tx: Tx, wanted: ReadonlyMap<string, read
       .onConflictDoNothing();
   }
   const adjusted = [...assignedNames].map((from) => ({ from, name: fitted.get(from)! })).filter(({ from, name }) => name !== tagName(from));
-  return { assigned: rows.length, adjusted, unusable, gone: [...gone] };
+  return { assigned: rows.length, adjusted, unusable, gone: [...gone], skipped: [...skipped] };
 }

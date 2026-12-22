@@ -15,12 +15,15 @@ const SOURCE_ID = { sevdesk: schema.contacts.sevdeskId, fastbill: schema.contact
 export type TagSource = keyof typeof SOURCE_ID;
 
 /** Offene Punkte zu Namen, die Haben anders oder gar nicht führt */
-function tagProblems(source: TagSource, { adjusted, unusable, gone }: ImportedTags): LexofficeImportProgress["failed"] {
+function tagProblems(source: TagSource, { adjusted, unusable, gone, skipped }: ImportedTags): LexofficeImportProgress["failed"] {
   const problem = (name: string, message: string) => ({ lexofficeId: `${source}/tag/${name}`, number: `Tag „${name}“`, message });
   return [
     ...adjusted.map(({ from, name }) => problem(from, `heißt in Haben „${name}“. Ein Tag hat dort kein Komma und höchstens 40 Zeichen.`)),
     ...unusable.map((name) => problem(name, "nicht übernommen, ohne Komma bleibt kein Name übrig.")),
     ...gone.map((name) => problem(name, "nicht an alle Kontakte übernommen. In Haben ist er gelöscht oder mit einem anderen zusammengeführt.")),
+    ...skipped.map((name) =>
+      problem(name, "nicht an alle Kontakte übernommen. Sie hatten schon einen anderen Tag, der früher so hieß. Trage ihn bei Bedarf von Hand ein."),
+    ),
   ];
 }
 

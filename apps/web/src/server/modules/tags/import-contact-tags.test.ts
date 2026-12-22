@@ -34,7 +34,13 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
 
   it("legt fehlende Tags an, nimmt vorhandene in anderer Schreibweise und lässt von Hand gesetzte stehen", async () => {
     await byHand(nordwerk, ["Stammkunde"]);
-    expect(await run({ [nordwerk]: ["Messe"], [rheinpixel]: ["STAMMKUNDE", "messe"] })).toEqual({ assigned: 3, adjusted: [], unusable: [], gone: [] });
+    expect(await run({ [nordwerk]: ["Messe"], [rheinpixel]: ["STAMMKUNDE", "messe"] })).toEqual({
+      assigned: 3,
+      adjusted: [],
+      unusable: [],
+      gone: [],
+      skipped: [],
+    });
     expect(await namesOf(nordwerk)).toEqual(["Messe", "Stammkunde"]);
     expect(await namesOf(rheinpixel)).toEqual(["Messe", "Stammkunde"]);
   });
@@ -85,11 +91,26 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
     expect(await namesOf(rheinpixel)).toEqual(["Messe"]);
   });
 
+  it("nennt einen Tag, den es heute neu gibt, wenn der Kontakt schon einen früheren dieses Namens hatte", async () => {
+    await run({ [nordwerk]: ["Kunde", "Messe"] });
+    await tags.renameTag("test-hand", await tagId("Kunde"), "Stammkunde");
+    await tags.deleteTag("test-hand", await tagId("Messe"));
+    await byHand(rheinpixel, ["Kunde", "Messe"]);
+    expect(await run({ [nordwerk]: ["Kunde", "Messe"], [rheinpixel]: ["Kunde"] })).toEqual({
+      assigned: 0,
+      adjusted: [],
+      unusable: [],
+      gone: [],
+      skipped: ["Kunde", "Messe"],
+    });
+    expect(await namesOf(nordwerk)).toEqual(["Stammkunde"]);
+  });
+
   it("holt einen zusammengeführten Tag nicht zurück und nennt ihn nur, wenn eine neue Zuordnung ausfällt", async () => {
     await run({ [nordwerk]: ["Messen", "Messe"] });
     await tags.mergeTags("test-hand", await tagId("Messen"), await tagId("Messe"));
-    expect(await run({ [nordwerk]: ["Messen", "Messe"] })).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: [] });
-    expect(await run({ [rheinpixel]: ["Messen"] })).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: ["Messen"] });
+    expect(await run({ [nordwerk]: ["Messen", "Messe"] })).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: [], skipped: [] });
+    expect(await run({ [rheinpixel]: ["Messen"] })).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: ["Messen"], skipped: [] });
     expect(await namesOf(nordwerk)).toEqual(["Messe"]);
     expect((await tags.listTags()).map((t) => t.name)).toEqual(["Messe"]);
   });
@@ -112,9 +133,10 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
       ],
       unusable: [" , "],
       gone: [],
+      skipped: [],
     });
     expect(await namesOf(nordwerk)).toEqual([`Großkunde ${"x".repeat(30)}`, "Messe Köln", "VIP"]);
-    expect(await run(wanted)).toEqual({ assigned: 0, adjusted: [], unusable: [" , "], gone: [] });
+    expect(await run(wanted)).toEqual({ assigned: 0, adjusted: [], unusable: [" , "], gone: [], skipped: [] });
   });
 
   it("ordnet einen Tag nur einmal zu, wenn zwei Namen angeglichen gleich heißen", async () => {
@@ -130,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Tags aus einem Umzug (PostgreSQL, #2377)", ()
   });
 
   it("schreibt ohne Namen nichts", async () => {
-    expect(await run({})).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: [] });
-    expect(await run({ [nordwerk]: [] })).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: [] });
+    expect(await run({})).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: [], skipped: [] });
+    expect(await run({ [nordwerk]: [] })).toEqual({ assigned: 0, adjusted: [], unusable: [], gone: [], skipped: [] });
   });
 });
