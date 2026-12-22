@@ -7,6 +7,7 @@ vi.mock("../../rollen.ts", () => ({ pruefeZugriff: async () => ({ role: "inhaber
 
 describe.skipIf(!testDatabaseUrl)("Dateiname beim Rechnungsdownload (Postgres)", () => {
   let sql: postgres.Sql;
+  let route: typeof import("../../../routes/api/rechnung/$id.$datei.ts");
   let id: string;
   let ohneVerkaeufer: string;
 
@@ -25,15 +26,16 @@ describe.skipIf(!testDatabaseUrl)("Dateiname beim Rechnungsdownload (Postgres)",
       values ('final', now(), '2026-09-01', '2026-09-15', 'RE/2026/43', '%PDF-')
       returning id`;
     ohneVerkaeufer = alt!.id;
-  });
+    // Hier statt im ersten Testfall: Das erste Laden dauert unter Last länger als dessen Zeitlimit
+    route = await import("../../../routes/api/rechnung/$id.$datei.ts");
+  }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
   });
 
   async function dispositionOf(id: string, datei: string) {
-    const { Route } = await import("../../../routes/api/rechnung/$id.$datei.ts");
-    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "datei">) => Promise<Response> } };
+    const { handlers } = route.Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "datei">) => Promise<Response> } };
     const request = new Request(`http://localhost/api/rechnung/${id}/${datei}?download`);
     const response = await handlers.GET({ request, params: { id, datei } });
     expect(response.status).toBe(200);
