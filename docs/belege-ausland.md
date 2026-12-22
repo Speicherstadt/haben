@@ -10,7 +10,7 @@ description: >-
 | --- | --- | --- |
 | Rechnung ohne Umsatzsteuer für eine Dienstleistung aus dem Ausland (Software, Cloud, Beratung) oder eine Bauleistung im Inland | **Umsatzsteuer**: **§ 13b, EU-Leistung**, **§ 13b, Drittland-Leistung** oder **§ 13b, Bauleistung im Inland** | [Reverse Charge](#reverse-charge-als-leistungsempfänger--13b) |
 | Rechnung ohne Umsatzsteuer für Ware, die aus einem anderen EU-Land zu dir kommt | **Umsatzsteuer**: **§ 1a, Erwerb aus der EU** | [Innergemeinschaftlicher Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg) |
-| Einfuhrabgabenbescheid des Zolls | Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)**; der Zoll desselben Bescheids als eigener Beleg mit **Zölle und Einfuhrabgaben** | [Einfuhrumsatzsteuer](#einfuhrumsatzsteuer) |
+| Einfuhrabgabenbescheid des Zolls | Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)**. Zoll als eigene Position oder eigener Beleg mit **Zölle und Einfuhrabgaben** | [Einfuhrumsatzsteuer](#einfuhrumsatzsteuer) |
 | Rechnung in US-Dollar, Pfund oder einer anderen Währung | **Währung** unter **Steuer und Währung** | [Fremdwährung](#fremdwährung) |
 
 Was Haben bei § 13b, beim innergemeinschaftlichen Erwerb und bei Fremdwährung nicht abdeckt, steht unter [Grenzen](#grenzen).
