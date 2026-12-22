@@ -6,7 +6,17 @@ import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, belegLoeschen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
-import { aufNetto, bruttoFeld, kategorieFeld, nettoEintragen, nettoFeld, positionHinzufuegen, positionsKarte, satzFeld, steuerLautBeleg } from "./beleg-positionen.ts";
+import {
+  aufNetto,
+  bruttoFeld,
+  kategorieFeld,
+  nettoEintragen,
+  nettoFeld,
+  positionHinzufuegen,
+  positionsKarte,
+  satzFeld,
+  steuerLautBeleg,
+} from "./beleg-positionen.ts";
 import { gehe, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 const summen = (page: Page) => positionsKarte(page).locator(".summen-tabelle");
