@@ -4,7 +4,6 @@
  * USt 2025: „fields[eruUSt2AUmsaetzeTabelleUms_allgE3003303]“). Die Werte kommen deshalb aus genau dem XML, das Haben
  * über ERiC senden würde; so laufen Versand und Ausfüllen nicht auseinander.
  */
-import { entitaetenLesen } from "./xml-lesen.ts";
 
 /**
  * Hersteller-ID für ein XML, aus dem nur die Felder gelesen werden (elsterFelder). Sie steht allein im Transferkopf,
@@ -34,6 +33,17 @@ export interface ElsterFeld {
 /** Feldkennungen der Erklärungen (E6000401) und Kennzahlen der Voranmeldung (Kz81) */
 const KENNUNG = /^(E\d{7}|Kz\d{2})$/;
 const TOKEN = /<(\/?)([A-Za-z_][\w.-]*)(?:\s[^>]*?)?(\/?)>|([^<]+)/g;
+
+function decode(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
 
 /** Ein Abschnitt: wievielter seines Namens unter demselben Elternteil, und für welche Person er steht */
 interface Abschnitt {
@@ -73,7 +83,7 @@ function lesen(body: string): { felder: Roh[]; anzahl: Map<string, number> } {
       if (KENNUNG.test(node.name)) {
         felder.push({
           kennung: node.name,
-          wert: entitaetenLesen(text.trim()),
+          wert: decode(text.trim()),
           pfad: stack.slice(1).map((s) => s.name),
           abschnitte: stack.flatMap((s) => (s.abschnitt ? [s.abschnitt] : [])),
         });

@@ -21,7 +21,7 @@ export class FakeElsterClient implements ElsterClient {
     const fehler = checkXml(xml);
     if (fehler) {
       const responseXml = fakeResponse(fehler);
-      return { ...failure(mitPruefgrund(fehler, responseXml), ERIC_GLOBAL_PRUEF_FEHLER), responseXml };
+      return { ...failure(mitPruefgrund(fehler, responseXml, xml), ERIC_GLOBAL_PRUEF_FEHLER), responseXml };
     }
     return { ok: true, code: 0, message: "Validierung erfolgreich (Fake, ohne ERiC).", responseXml: fakeResponse(), serverResponseXml: "" };
   }

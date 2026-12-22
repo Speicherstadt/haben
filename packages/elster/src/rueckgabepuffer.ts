@@ -1,4 +1,4 @@
-import { entitaetenLesen } from "./xml-lesen.ts";
+import { asNodes, findDeep, int, type Node, text, xmlLesen } from "./xml-lesen.ts";
 
 /**
  * Der Rückgabepuffer von ERiC (EricBearbeiteVorgang.xsd, Dokumentation/API-Rueckgabe-Schemata im ERiC-Paket). Verletzen
@@ -6,33 +6,64 @@ import { entitaetenLesen } from "./xml-lesen.ts";
  * der Text zum Rückgabecode sagt dann nur, dass man in den Puffer sehen soll (ERiC-Entwicklerhandbuch, Kap. 10.1.3).
  */
 
-/** Texte aller Meldungen aus dem Rückgabepuffer, wie ERiC sie schreibt, ohne Doppelte */
-export function ericMeldungen(responseXml: string): string[] {
-  const texte = [...responseXml.matchAll(/<Text>([\s\S]*?)<\/Text>/g)].map((m) => entitaetenLesen(m[1]!).replace(/\s+/g, " ").trim());
-  return [...new Set(texte.filter(Boolean))];
+interface Meldung {
+  text: string;
+  /** Der wievielte Eintrag des Felds, bei Datenarten ohne Kontexte wie der Zusammenfassenden Meldung; sonst 0 */
+  eintrag: number;
+  /** Zeile im amtlichen Vordruck, z. B. „12a“; leer, wenn ERiC keine nennt */
+  zeile: string;
 }
 
+function meldungen(responseXml: string): Meldung[] {
+  const puffer = xmlLesen(responseXml);
+  return [...findDeep(puffer, "FehlerRegelpruefung"), ...findDeep(puffer, "Hinweis")]
+    .map((m) => ({ text: text(m.Text).replace(/\s+/g, " "), eintrag: int(m.Mehrfachzeilenindex), zeile: text(m.VordruckZeilennummer) }))
+    .filter((m) => m.text !== "");
+}
+
+/** Texte aller Meldungen aus dem Rückgabepuffer, wie ERiC sie schreibt, ohne Doppelte */
+export const ericMeldungen = (responseXml: string): string[] => [...new Set(meldungen(responseXml).map((m) => m.text))];
+
+const feldname = (name: string): string => name.replace(/^Kz(?=\d)/, "Kz ");
+
 /**
- * Ein Platzhalter von ERiC in Worten: Felder nennt es mit vollem Pfad, `/Elster[1]/…/Meldezeile[3]/Kz81[1]` wird zu
- * „Kz 81 (Meldezeile 3)“. Die Nummer steht nur bei Wiederholungen dabei. Eingesetzte Werte wie eine USt-IdNr. bleiben.
+ * Ein Platzhalter von ERiC in Worten: Felder nennt es mit vollem Pfad, `/Elster[1]/…/Einzel[2]/Kz81[1]` wird zu
+ * „Kz 81 (Einzel 2)“. Die Nummer steht nur dabei, wo das gesendete XML den Abschnitt wiederholt; 0 heißt, dass ERiC sie
+ * nicht bestimmen kann. Eingesetzte Werte wie eine USt-IdNr. bleiben.
  */
-function platzhalter(inhalt: string): string {
-  const abschnitte = inhalt.startsWith("/") ? inhalt.slice(1).split("/") : [inhalt];
-  const teile = abschnitte.map((abschnitt) => {
-    const [, name = abschnitt, nummer = "1"] = /^(.*)\[(\d+)\]$/.exec(abschnitt) ?? [];
-    return { name, nummer: Number(nummer) };
-  });
-  const feld = teile.at(-1)!.name.replace(/^Kz(?=\d)/, "Kz ");
-  const wiederholt = teile.filter((teil) => teil.nummer > 1).map((teil) => `${teil.name} ${teil.nummer}`);
-  return wiederholt.length > 0 ? `${feld} (${wiederholt.join(", ")})` : feld;
+function platzhalter(inhalt: string, gesendet: Node): string {
+  if (!inhalt.startsWith("/")) return feldname(inhalt);
+  const pfad = inhalt
+    .slice(1)
+    .split("/")
+    .map((abschnitt) => ({ name: abschnitt.replace(/\[\d+\]$/, ""), nummer: Number(/\[(\d+)\]$/.exec(abschnitt)?.[1] ?? 1) }));
+  const { orte } = pfad.reduce<{ knoten: Node | undefined; orte: string[] }>(
+    ({ knoten, orte }, { name, nummer }) => {
+      const gleiche = knoten?.[name.replace(/^.*:/, "")];
+      const wiederholt = nummer > 1 || (nummer === 1 && Array.isArray(gleiche));
+      return { knoten: asNodes(gleiche)[nummer - 1], orte: wiederholt ? [...orte, `${name} ${nummer}`] : orte };
+    },
+    { knoten: gesendet, orte: [] },
+  );
+  return `${feldname(pfad.at(-1)!.name)}${orte.length > 0 ? ` (${orte.join(", ")})` : ""}`;
 }
 
 /** ERiC setzt Felder und Werte zwischen Dollarzeichen, meist noch in einfache Anführungszeichen */
-const inWorten = (text: string): string =>
-  text.replace(/'\$([^$]+)\$'/g, (_, inhalt: string) => `„${platzhalter(inhalt)}“`).replace(/\$([^$]+)\$/g, (_, inhalt: string) => platzhalter(inhalt));
+function inWorten(meldung: Meldung, gesendet: Node): string {
+  const satz = meldung.text
+    .replace(/'\$([^$]*)\$'/g, (_, inhalt: string) => `„${platzhalter(inhalt, gesendet)}“`)
+    .replace(/\$([^$]*)\$/g, (_, inhalt: string) => platzhalter(inhalt, gesendet));
+  const ort = [...(meldung.eintrag > 1 ? [`Eintrag ${meldung.eintrag}`] : []), ...(meldung.zeile ? [`Zeile ${meldung.zeile} im Vordruck`] : [])];
+  return ort.length > 0 ? `${satz} (${ort.join(", ")})` : satz;
+}
 
-/** Die Gründe aus dem Rückgabepuffer statt des allgemeinen Texts zum Rückgabecode; nennt ERiC keinen, bleibt `message` */
-export function mitPruefgrund(message: string, responseXml: string): string {
-  const gruende = new Set(ericMeldungen(responseXml).map(inWorten));
-  return gruende.size > 0 ? [...gruende].join(" ") : message;
+/**
+ * Die Gründe aus dem Rückgabepuffer statt des allgemeinen Texts zum Rückgabecode; nennt ERiC keinen, bleibt `message`.
+ * `gesendetesXml` sagt, welche Abschnitte sich wiederholen.
+ */
+export function mitPruefgrund(message: string, responseXml: string, gesendetesXml: string): string {
+  const gefunden = meldungen(responseXml);
+  if (gefunden.length === 0) return message;
+  const gesendet = xmlLesen(gesendetesXml);
+  return [...new Set(gefunden.map((m) => inWorten(m, gesendet)))].join(" ");
 }

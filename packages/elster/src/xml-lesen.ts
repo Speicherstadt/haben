@@ -1,6 +1,21 @@
-/** Helfer zum Lesen der Serverantworten, die fast-xml-parser geliefert hat (Attribute mit Präfix @) */
+import { XMLParser } from "fast-xml-parser";
+
+/** Helfer zum Lesen der Antworten von ERiC und Server, die fast-xml-parser geliefert hat (Attribute mit Präfix @) */
 
 export type Node = Record<string, unknown>;
+
+// htmlEntities löst auch Zeichenverweise wie &#220; auf
+const parser = new XMLParser({ ignoreAttributes: true, removeNSPrefix: true, parseTagValue: false, htmlEntities: true });
+
+/** Elemente ohne Attribute und Namensraum-Präfix, mehrere gleichen Namens als Array; {} ohne Text oder bei fehlerhaftem XML */
+export function xmlLesen(xml: string): Node {
+  if (!xml.trim()) return {};
+  try {
+    return parser.parse(xml) as Node;
+  } catch {
+    return {};
+  }
+}
 
 export const asNodes = (value: unknown): Node[] =>
   (Array.isArray(value) ? value : value === undefined ? [] : [value]).filter((v): v is Node => typeof v === "object" && v !== null);
@@ -28,15 +43,3 @@ export const int = (value: unknown): number => {
   const n = Number.parseInt(text(value), 10);
   return Number.isFinite(n) ? n : 0;
 };
-
-/** Zeichenverweise in Text, der ohne Parser aus dem XML gelesen ist; &amp; zuletzt, sonst würde &amp;lt; zu < */
-export function entitaetenLesen(text: string): string {
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
-}

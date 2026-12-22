@@ -61,7 +61,8 @@ export function bearbeiteVorgang(
       code,
       // Bei einem Fehler nennt ERiC nur den allgemeinen Text; was seine Prüfregeln bemängeln, steht im Rückgabepuffer, was
       // der Server bemängelt, in seiner Antwort (#525)
-      message: code === ERIC_OK ? message : mitServerMeldung(mitPruefgrund(message, responseXml), serverResponseXml, testabruf(request.op, request.xml)),
+      message:
+        code === ERIC_OK ? message : mitServerMeldung(mitPruefgrund(message, responseXml, request.xml), serverResponseXml, testabruf(request.op, request.xml)),
       responseXml,
       serverResponseXml,
     };
