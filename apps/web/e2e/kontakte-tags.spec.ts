@@ -328,6 +328,8 @@ test("CSV-Import: Spalte „Tags“ ist zugeordnet, ein gekürzter Tag steht als
   await page.getByRole("button", { name: "Vorschau" }).click();
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   await expect(vorschau.getByRole("row", { name: /Weinhaus Ahr GmbH/ })).toContainText(`Auf 40 Zeichen gekürzt: Tag „${lang.slice(0, 40).trim()}“`);
+  // Mit Hinweis vor den übrigen neuen, sonst fiele er in einer langen Datei hinter die 200 gezeigten Zeilen
+  await expect(vorschau.locator("tbody tr").first()).toContainText("Weinhaus Ahr GmbH");
   await vorschau.getByRole("button", { name: "2 Kontakte übernehmen" }).click();
   await expect(page.getByText(/2 Kontakte übernommen/)).toBeVisible();
 

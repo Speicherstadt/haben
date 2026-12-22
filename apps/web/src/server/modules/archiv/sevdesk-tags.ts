@@ -3,6 +3,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { legacyTagsByObject } from "./sevdesk-zusatzdaten.ts";
+import { importControllersFor } from "./umzug-lauf.ts";
 import { importLegacyContactTags, writeLegacyContactTags } from "./umzug-tags.ts";
 
 /*
@@ -25,17 +26,18 @@ export const importSevdeskContactTags = (actor: string, progress: LexofficeImpor
 
 /**
  * Einmal nach dem Start: holt den Schritt für einen Umzug nach, der ihn noch nicht kannte oder davor abbrach. Ob er lief,
- * steht am letzten Lauf (`contactTags`); ein laufender macht ihn selbst.
+ * steht am letzten Lauf (`contactTags`). Ein Abruf, der in diesem Prozess läuft, macht ihn selbst; steht einer nur noch
+ * in der Datenbank auf „läuft“, hat ihn der Neustart abgebrochen, und der Schritt wird nachgeholt.
  */
 export async function catchUpSevdeskContactTags(): Promise<void> {
   const imports = schema.lexofficeImports;
   const [run] = await db
-    .select({ id: imports.id, status: imports.status, progress: imports.progress })
+    .select({ id: imports.id, progress: imports.progress })
     .from(imports)
     .where(eq(imports.source, "sevdesk"))
     .orderBy(desc(imports.startedAt))
     .limit(1);
-  if (!run || run.status === "laeuft" || run.progress.contactTags !== undefined) return;
+  if (!run || importControllersFor("sevdesk").has(run.id) || run.progress.contactTags !== undefined) return;
   const tags = await legacyContactTags();
   if (tags.size === 0) return;
   const progress = structuredClone(run.progress);

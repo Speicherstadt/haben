@@ -7,7 +7,6 @@ import {
   normalizeUstId,
   parsePersonenkonto,
   plzProblem,
-  sameTag,
   splitEmails,
   TAG_NAME_MAX,
   tagName,
@@ -132,17 +131,25 @@ export interface ContactRow {
   tags: string[];
 }
 
-/** Tags einer Zelle, mit Komma getrennt wie im Export; ein zu langer Name wird gekürzt und steht im Hinweis */
+/**
+ * Tags einer Zelle, mit Komma getrennt wie im Export; ein zu langer Name wird gekürzt und steht im Hinweis. Der Export
+ * setzt einen Apostroph vor eine Zelle, die eine Tabellenkalkulation als Formel läse („+Partner“, `csvField`); er gehört
+ * nicht zum Namen. Nur genau gleiche Namen fallen hier zusammen, über Groß- und Kleinschreibung entscheidet die
+ * Datenbank (`ensureTags`).
+ */
 function parseTags(cell: string): { tags: string[]; hint: string | null } {
-  const tags: string[] = [];
-  const shortened: string[] = [];
-  for (const text of cell.split(",")) {
-    const tag = fitTagName(text);
-    if (tag === null || tags.some((other) => sameTag(other, tag))) continue;
-    tags.push(tag);
-    if (tag !== tagName(text)) shortened.push(`„${tag}“`);
-  }
-  return { tags, hint: shortened.length > 0 ? `Auf ${TAG_NAME_MAX} Zeichen gekürzt: Tag ${shortened.join(", ")}` : null };
+  const names = cell
+    .replace(/^'(?=[=+@-])/, "")
+    .split(",")
+    .flatMap((text) => {
+      const tag = fitTagName(text);
+      return tag === null ? [] : [{ tag, shortened: tag !== tagName(text) }];
+    });
+  const shortened = new Set(names.flatMap((name) => (name.shortened ? [`„${name.tag}“`] : [])));
+  return {
+    tags: [...new Set(names.map((name) => name.tag))],
+    hint: shortened.size > 0 ? `Auf ${TAG_NAME_MAX} Zeichen gekürzt: Tag ${[...shortened].join(", ")}` : null,
+  };
 }
 
 /**

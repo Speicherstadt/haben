@@ -40,7 +40,7 @@ Haben übernimmt deinen Bestand aus FastBill über die API. Den Ablauf, der für
 
 Telefon, Leitweg-ID und Debitor füllen nur leere Felder. Einen Debitor übernimmt Haben nur, wenn er frei ist und im Bereich liegt, wie [beim sevDesk-Umzug](sevdesk.md#kontaktrollen-und-nummern-prüfen); sonst nennt der Abruf den Kunden in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem.
 
-Für Tags gelten dieselben Regeln wie [beim sevDesk-Umzug](sevdesk.md#tags-kontaktfelder-und-verlauf): Ein weiterer Abruf ergänzt neue und holt keine zurück, die du in Haben entfernt hast. Umzüge aus der Zeit vor den Tags brauchen **Erneut abrufen**, weil Haben die Kundendaten von FastBill nicht archiviert.
+Für Tags gelten bei einem weiteren Abruf und bei zu langen Namen dieselben Regeln wie [beim sevDesk-Umzug](sevdesk.md#tags-kontaktfelder-und-verlauf). Umzüge aus der Zeit vor den Tags brauchen **Erneut abrufen**, weil Haben die Kundendaten von FastBill nicht archiviert.
 
 ### Belege, die FastBill nur im Browser herausgibt
 

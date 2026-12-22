@@ -88,7 +88,7 @@ describe("Kontakte", () => {
 
   it("liest Tags mit Komma getrennt wie im Export, ohne Doppelte, und nennt einen gekürzten", () => {
     const lang = "x".repeat(41);
-    const { t, mapping } = mapped(`Firmenname;Tags\nA GmbH;"Stammkunde, #Messe 2026,, stammkunde"\nB GmbH;\nC GmbH;${lang}\nD GmbH;=1+1\n`, CONTACT_FIELDS);
+    const { t, mapping } = mapped(`Firmenname;Tags\nA GmbH;"Stammkunde, #Messe 2026,, Stammkunde"\nB GmbH;\nC GmbH;${lang}\nD GmbH;=1+1\n`, CONTACT_FIELDS);
     const plan = planRows(contactCandidates(t, mapping), []);
     expect(plan.map((r) => [r.status, r.value?.tags, r.message])).toEqual([
       ["neu", ["Stammkunde", "Messe 2026"], null],
@@ -96,6 +96,22 @@ describe("Kontakte", () => {
       ["neu", ["x".repeat(40)], `Auf 40 Zeichen gekürzt: Tag „${"x".repeat(40)}“`],
       ["fehler", undefined, expect.stringMatching(/^Tags: beginnt mit „=“/)],
     ]);
+  });
+
+  it("überlässt der Datenbank, welche Tags gleich sind: JavaScript schreibt „ΟΔΟΣ“ und „οδος“ gleich klein, Postgres nicht", () => {
+    const { t, mapping } = mapped("Firmenname;Tags\nA GmbH;ΟΔΟΣ, οδος, οδος\n", CONTACT_FIELDS);
+    expect(planRows(contactCandidates(t, mapping), []).map((r) => r.value?.tags)).toEqual([["ΟΔΟΣ", "οδος"]]);
+  });
+
+  it("nimmt den Apostroph weg, den der Export vor eine Formel setzt, und lässt andere stehen", () => {
+    const { t, mapping } = mapped("Firmenname;Tags\nA GmbH;'+Partner, 'n Tag\nB GmbH;'n Tag\nC GmbH;'-Alt\n", CONTACT_FIELDS);
+    expect(planRows(contactCandidates(t, mapping), []).map((r) => r.value?.tags)).toEqual([["+Partner", "'n Tag"], ["'n Tag"], ["-Alt"]]);
+  });
+
+  it("nennt eine Kürzung auch, wenn der gekürzte Tag schon da ist", () => {
+    const kurz = "x".repeat(40);
+    const { t, mapping } = mapped(`Firmenname;Tags\nA GmbH;"${kurz}, ${kurz}yz"\n`, CONTACT_FIELDS);
+    expect(planRows(contactCandidates(t, mapping), []).map((r) => [r.value?.tags, r.message])).toEqual([[[kurz], `Auf 40 Zeichen gekürzt: Tag „${kurz}“`]]);
   });
 
   it("legt Zeilen der Lieferanten-Vorlage ohne Nummer als Lieferanten an", () => {

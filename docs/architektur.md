@@ -337,7 +337,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 
 Außerhalb des Timers laufen als Promise im Serverprozess:
 
-- **Tags aus sevDesk:** einmal nach dem Start (`archiv/sevdesk-tags.ts`, Akteur `system:sevdesk-tags`), wenn der letzte Umzug seine Tags noch nicht an die Kontakte gebracht hat. Was in Haben schon entfernt, umbenannt oder zusammengeführt wurde, erkennt `importContactTags` am Änderungsprotokoll.
+- **Tags aus sevDesk:** einmal nach dem Start (`archiv/sevdesk-tags.ts`, Akteur `system:sevdesk-tags`), wenn der letzte Umzug seine Tags noch nicht an die Kontakte gebracht hat.
 - **KI-Auslesung von Belegen:** eine Warteschlange (`belege/extraction-queue.ts`) mit genau einem Anbieter, den `extraction-config.ts` aus der Umgebung oder den Einstellungen wählt; kein Ausweichen auf einen zweiten. Beide Anbieter liefern dasselbe Zod-Schema mit Beträgen als Dezimaltext. Ins Log kommen nur Fehlercode, Anbieter und Modell, nie Beleginhalt, Antwort oder Schlüssel. Nach einem Neustart reiht `resumeExtractionQueue` laufende Belege wieder ein. Nach einem vorübergehenden Fehler steht der nächste Versuch am Beleg (`extraction_retry_at`, [Belege](belege.md#warteschlange-und-grenzen)).
 - **Lexoffice-Abruf:** mit `AbortController`, Fortschritt in `lexoffice_imports`; ein Lauf ohne Fortschritt seit drei Minuten gilt als hängengeblieben, ein neuer setzt fort.
 

@@ -127,13 +127,22 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags an Kontakten (Postgres)", () =>
     expect((await sevdesk.latestSevdeskImport())!.progress).toEqual(run.progress);
   });
 
-  it("lässt beim Start einen laufenden Umzug und einen ohne Tags im Archiv in Ruhe", async () => {
-    await catchUp();
+  it("holt auch nach, wenn der letzte Abruf durch einen Neustart auf „läuft“ stehen blieb", async () => {
     await finishedBeforeTags();
     await sql`update lexoffice_imports set status = 'laeuft'`;
     await catchUp();
+    expect(await assigned()).toHaveLength(2);
+  });
+
+  it("lässt beim Start einen laufenden Umzug und einen ohne Tags im Archiv in Ruhe", async () => {
+    await catchUp();
+    await finishedBeforeTags();
+    const { importControllersFor } = await import("./umzug-lauf.ts");
+    const [run] = await sql<{ id: string }[]>`update lexoffice_imports set status = 'laeuft' returning id`;
+    importControllersFor("sevdesk").set(run!.id, new AbortController());
+    await catchUp();
+    importControllersFor("sevdesk").delete(run!.id);
     expect(await assigned()).toEqual([]);
-    await sql`update lexoffice_imports set status = 'fertig'`;
     await leeren(sql)`truncate sevdesk_list_snapshots`;
     await catchUp();
     expect(await assigned()).toEqual([]);
