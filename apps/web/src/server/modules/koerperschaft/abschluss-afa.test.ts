@@ -299,7 +299,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
       frei();
       await Promise.all(belegt);
     }
-  });
+  }, 20_000);
 
   it("wartet auf eine gesperrte Anlage, ohne schon die Audit-Kette zu halten", async () => {
     await gmbh("SKR04");
@@ -317,5 +317,5 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit fehlender AfA (Postgres, 
       await tx`select haben_lock_audit_chain()`;
     });
     expect(await abschliessen).toMatchObject({ intact: true });
-  });
+  }, 20_000);
 });

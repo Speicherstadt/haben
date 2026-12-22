@@ -148,6 +148,8 @@ describe("OffenePunkte", () => {
     expect(html).toContain("Vor dem Abschluss: AfA 2025 fehlt für 2 Anlagen.");
     expect(html).toContain("AfA 2025 buchen</button>");
     expect(html).toContain(satz);
+    // Storniert wird unter Buchungen, der Hinweis verlinkt dorthin (DESIGN.md, Gesperrte Knöpfe)
+    expect(html.includes('<a href="/buchungen">Zu den Buchungen</a>')).toBe(steuern === "rueckstellung");
     // Der Satz beschreibt den Knopf (DESIGN.md, Knöpfe)
     const id = html.match(/aria-describedby="([^"]+)"[^>]*>AfA 2025 buchen/)?.[1];
     expect(html).toContain(`<p id="${id}"`);
@@ -164,9 +166,9 @@ describe("OffenePunkte", () => {
     const zu = stand({ buchbar: false, mitAbschluss: false });
     const frueher = karte([AFA], zu);
     expect(frueher).not.toContain("<button");
-    expect(frueher).toContain("Zuerst ist die AfA früherer Jahre zu buchen.");
+    expect(frueher).toContain("Zuerst sind frühere Jahre zu buchen.");
     expect(frueher).toContain('<a href="/anlagen">Zu den Anlagen</a>');
-    expect(karte([LAUFEND, AFA], zu)).toContain("Buchen lässt sie sich ab dem letzten Monat des Wirtschaftsjahres, nach der AfA früherer Jahre.");
+    expect(karte([LAUFEND, AFA], zu)).toContain("Buchen lässt sich das Jahr ab dem letzten Monat des Wirtschaftsjahres und erst nach früheren Jahren.");
   });
 
   it("zeigt ohne offene Punkte keine Karte", () => {

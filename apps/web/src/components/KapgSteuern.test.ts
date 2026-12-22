@@ -54,14 +54,20 @@ it("nennt bei zu viel Gebuchtem beide Ursachen: eine zu hohe Rückstellung oder 
   // 300.000 Cent Körperschaftsteuer gebucht, auf den Verlust fällt keine an
   const steuern = kapgSteuern("SKR04", 2025, [{ account: "7600", saldo: 300_000 }], -500_000, angaben);
   expect(steuern.rueckstellung.kst).toBeLessThan(0);
-  const markup = renderToStaticMarkup(
-    createElement(KapgSteuern, {
-      year: 2025,
-      data: { angaben, gespeichert: true, angehobenVon: null, steuern, sperre: null },
-      closed: false,
-      stichtag: "31.12.2025",
-    }),
+  const seite = (closed: boolean) =>
+    renderToStaticMarkup(
+      createElement(KapgSteuern, {
+        year: 2025,
+        data: { angaben, gespeichert: true, angehobenVon: null, steuern, sperre: null },
+        closed,
+        stichtag: "31.12.2025",
+      }),
+    );
+  expect(seite(false)).toContain("Gebucht ist mehr als die Steuer. Ist eine Rückstellung zu hoch, storniert sie und bucht sie neu;");
+  expect(seite(false)).not.toContain("Die Vorauszahlungen übersteigen die Steuer");
+  // Im abgeschlossenen Jahr geht auch kein Storno mehr
+  expect(seite(true)).toContain(
+    "Gebucht ist mehr als die Steuer. Das Jahr ist abgeschlossen; die Korrektur bucht ihr mit der Steuerberatung im laufenden Jahr.",
   );
-  expect(markup).toContain("Gebucht ist mehr als die Steuer. Ist eine Rückstellung zu hoch, storniert sie und bucht sie neu;");
-  expect(markup).not.toContain("Die Vorauszahlungen übersteigen die Steuer");
+  expect(seite(true)).not.toContain("storniert sie");
 });
