@@ -341,6 +341,8 @@ Die Grenze von 7 Tagen ist dieselbe wie auf der Seite Fristen. Was nur wartet, o
 
 **Merkmal (`Tag`):** Eine Eigenschaft ohne Zustand, etwa Lieferant, eine Rolle, archiviert, inaktiv oder Test, ist kein Status. Sie bekommt keinen Punkt und keine Farbe, nur eine Haarlinie. Ein Verweis auf ein anderes Objekt, etwa die Quelle einer Buchung, ist ein normaler Link.
 
+**Hinweis mit eigenem Ziel in einer Liste:** Ist die ganze Zeile schon ein Link, steht ein Hinweis, der zu einem anderen Objekt führt, als eigener Link unter der Zeile, bündig mit der Spalte des Namens: „Mögliche Dublette“ in der Belegliste (`DubletteMerkmal`), ein `Status` mit `notice`, das Wort unterstrichen. Der Name des Links nennt Screenreadern das Ziel. Ein Link in einem Link ist ungültig.
+
 **Ergebnis im Protokoll (`OutcomeStatus`):** Einträge von ELSTER und E-Mail zeigen Erfolg ruhig und einen Fehler dringend. Im Verlauf einer Abgabe ist das Wort kurz, siehe Verlauf.
 
 **Hüllen:** Zustände, die an mehreren Stellen vorkommen, stehen einmal in einer Hülle mit einer Tabelle Zustand → Aussehen (`StatusLook`) und einer Funktion für die Auskunft: `InvoiceStatus`, `QuoteStatus` mit `BillingStatus`, `DocumentStatus` und `BankStatus.tsx`. Ein neuer Zustand dieser Bereiche kommt dort dazu; ein Status, den nur eine Seite kennt, steht als `<Status>` in der Seite.
