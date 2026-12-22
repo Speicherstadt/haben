@@ -221,6 +221,13 @@ describe("Anderer Satz an einer geöffneten Privatentnahme", () => {
     ]);
   });
 
+  // Etwa ausländische Umsatzsteuer: Das Feld „laut Beleg“ gibt es auch zu 0 %, brutto geöffnet stehen dann 120,00 € im Feld
+  it("0 % mit 20,00 € Steuer laut Beleg: das Netto bleibt bei § 13b 100,00 €", () => {
+    const offen = positionenAusDetail([gespeichert("fremdleistung", 0, 10_000, 2_000)], [], false, "brutto");
+    expect(offen[0]!.betrag).toBe("120,00");
+    expect(wechsleBasis(ohneNullProzent(offen), "netto")).toMatchObject([{ taxRate: 1900, net: 10_000, betrag: "100,00" }]);
+  });
+
   it("bleibt der Satz, bleibt auch die gespeicherte Steuer mit ihrem Rundungscent", () => {
     const [entnahme] = positionenAusDetail([gespeichert("privatentnahme", 1900, 1_260, 240)], [], false, "netto");
     const [neu] = aenderePositionen([entnahme!], entnahme!.key, { description: "Telefon", taxRate: 1900 }, "netto");

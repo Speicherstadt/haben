@@ -99,9 +99,11 @@ export function aenderePosition(p: PositionState, patch: Partial<Omit<PositionSt
   // Eine eigene Steuer gibt es nur an einer Privatentnahme (mitSteuer); mit einer anderen Kategorie fällt sie weg
   const next = { ...p, ...patch, ...(patch.category !== undefined && patch.category !== PRIVATENTNAHME ? { tax: null } : {}) };
   const betragGeaendert = patch.betrag !== undefined && patch.betrag !== p.betrag;
-  // Brutto bleibt beim Wechsel des Satzes stehen, das Netto folgt; netto bleibt das Netto
   const satzGeaendert = patch.taxRate !== undefined && patch.taxRate !== p.taxRate;
   if (!betragGeaendert && !satzGeaendert) return next;
+  // Brutto bleibt beim Wechsel des Satzes stehen, das Netto folgt; netto bleibt das Netto, auch wenn ohneNullProzent den
+  // Text noch brutto vor sich hat
+  if (!betragGeaendert && basis === "netto") return { ...next, tax: null };
   const gelesen = lies(next.betrag);
   return { ...next, net: gelesen === null ? null : nettoAus(gelesen, next.taxRate, basis), tax: null };
 }
