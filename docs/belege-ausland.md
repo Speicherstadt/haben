@@ -163,7 +163,7 @@ Frachtführer rechnen Einfuhrumsatzsteuer, Zoll und die eigene Gebühr auf einer
 
 - **Voranmeldung:** Die Einfuhrumsatzsteuer steht in Kz 62, die Umsatzsteuer der Gebühr getrennt in Kz 66, beides im Monat des Belegdatums.
 - **EÜR:** Die Einfuhrumsatzsteuer und die Umsatzsteuer der Gebühr sind gezahlte Vorsteuer; Zoll und Gebühr sind Betriebsausgaben.
-- **Regeln:** An der Position Einfuhrumsatzsteuer gilt, was für den Bescheid allein gilt: 0 %, voller Vorsteuerabzug, kein Privatanteil, kein § 13b. Ohne Vorsteuerabzug lehnt Haben die Position ab; trage den Betrag mit der Kategorie der Ware ein, denn er gehört zu ihren Kosten.
+- **Regeln:** An der Position Einfuhrumsatzsteuer gilt, was für den Bescheid allein gilt: 0 %, voller Vorsteuerabzug, kein Privatanteil, kein § 13b, keine Gutschrift, die Bezahltes erstattet. Ohne Vorsteuerabzug lehnt Haben die Position ab; trage den Betrag mit der Kategorie der Ware ein, denn er gehört zu ihren Kosten.
 - **Bestehende Belege** mit der Kategorie Einfuhrumsatzsteuer für den ganzen Beleg ändern sich nicht.
 
 ## Fremdwährung

@@ -180,6 +180,8 @@ describe.skipIf(!testDatabaseUrl)("Einfuhrumsatzsteuer (Postgres)", () => {
 
   it.each([
     ["SKR03", "ist", "1588", "3850", "1576", "1600"],
+    ["SKR03", "soll", "1588", "3850", "1576", "1600"],
+    ["SKR04", "ist", "1433", "5840", "1406", "3300"],
     ["SKR04", "soll", "1433", "5840", "1406", "3300"],
   ] as const)(
     "%s, %s: Sammelbeleg mit Einfuhrumsatzsteuer, Zoll und Gebühr bucht je Position, Kz 62 und Kz 66 getrennt",
@@ -200,6 +202,7 @@ describe.skipIf(!testDatabaseUrl)("Einfuhrumsatzsteuer (Postgres)", () => {
       );
       const september = await figures.computeVatFigures({ year: 2026, month: 9 });
       expect(september).toMatchObject({ kz62: 380_00, kz66: 1_90 });
+      expect(computeUstva({ ...september }).kz83).toBe(-381_90);
       expect(abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2026, month: 9 })).zeilen)).toEqual([]);
       // Bezahlt im Oktober: EÜR mit Zoll und Gebühr als Ausgabe, Einfuhrumsatzsteuer und Umsatzsteuer der Gebühr als gezahlte Vorsteuer
       await bank.importStatement(
@@ -249,6 +252,16 @@ describe.skipIf(!testDatabaseUrl)("Einfuhrumsatzsteuer (Postgres)", () => {
     }
     const [konto] = await sql`select sum(l.debit - l.credit)::int as saldo from journal_lines l where l.account = '1588'`;
     expect(konto?.saldo).toBe(0);
+  });
+
+  it("zählt die Erläuterung zu Kz 62 nach einem Storno im selben Monat gleich null", async () => {
+    await reset("SKR03", "ist");
+    const id = await sammelbeleg(SAMMEL, "2026-11-05");
+    await documents.bookDocument(actor, id);
+    await documents.cancelDocument(actor, id, { reason: "", allocationIds: [] }, "2026-11-20");
+    const november = await figures.computeVatFigures({ year: 2026, month: 11 });
+    expect(november.kz62).toBe(0);
+    expect(november.einfuhr.reduce((summe, z) => summe + z.tax, 0)).toBe(0);
   });
 
   it("lehnt Einfuhrumsatzsteuer neben anderen Positionen ohne Vorsteuerabzug, mit Steuersatz und mit Privatanteil ab", async () => {

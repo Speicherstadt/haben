@@ -12,12 +12,13 @@ export function einfuhrumsatzsteuerProbleme(
   vollerAbzug: boolean,
 ): string[] {
   if (!positionen.some((p) => p.category === "einfuhrumsatzsteuer")) return [];
-  const privat = privatteil({ privateShare: doc.privateShare }, positionen);
   if (einzigePosition(positionen)?.category === "einfuhrumsatzsteuer") {
+    const privat = privatteil({ privateShare: doc.privateShare }, positionen);
     const rows = amounts.map((a) => ({ rate: a.taxRate, base: a.net, tax: a.tax }));
     return einfuhrumsatzsteuerIssues({ taxes: rows }, vollerAbzug, privat, doc.reverseCharge);
   }
-  const issues = einfuhrumsatzsteuerPositionenIssues(positionen, vollerAbzug, privat, doc.reverseCharge);
+  // Entnahmen der anderen Positionen sind erlaubt; eine von der Einfuhrumsatzsteuer abgespaltene prüft die Funktion am Verweis
+  const issues = einfuhrumsatzsteuerPositionenIssues(positionen, vollerAbzug, privatteil({ privateShare: doc.privateShare }, []), doc.reverseCharge);
   if (doc.erstattetBezahltes) issues.push("„Erstattet bereits Bezahltes“ gibt es nicht bei der Einfuhrumsatzsteuer");
   return issues;
 }

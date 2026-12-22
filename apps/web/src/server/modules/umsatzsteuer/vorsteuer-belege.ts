@@ -20,7 +20,7 @@ import {
 import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { abzugZeilen } from "./abzug-zeilen.ts";
-import { einfuhrZeilen } from "./einfuhr-zeilen.ts";
+import { einfuhrAusPositionen } from "./einfuhr-zeilen.ts";
 import { entnahmeZeilen } from "./entnahme-zeilen.ts";
 import { gutschriftAnteile } from "./gutschrift.ts";
 import { ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
@@ -112,29 +112,7 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
       base: 0,
       tax: sign * (a.base + a.tax),
     }));
-  // Einfuhrumsatzsteuer als Position neben anderen (#3648): ein Beleg mit mehreren Kontierungen hat keine Belegkategorie, die
-  // Steuer steht in seinen Positionen; ein Satz zu 0 % enthält auch den Zoll und gibt sie nicht her
-  const einfuhrPositionen = await einfuhrZeilen(
-    amounts.filter((a) => a.category !== "einfuhrumsatzsteuer").map((a) => a.documentId),
-    q,
-  );
-  const jeBeleg = new Map(amounts.map((a) => [a.documentId, a] as const));
-  for (const [documentId, betrag] of einfuhrPositionen) {
-    const a = jeBeleg.get(documentId)!;
-    if (!a.vorsteuerAbzug || a.reverseCharge) continue;
-    const {
-      privateShare: _p,
-      vorsteuerAbzug: _v,
-      vorsteuerAnteil: _va,
-      satzAnteil: _sa,
-      reverseCharge: _rc,
-      category: _c,
-      erstattetBezahltes: _e,
-      sign,
-      ...rest
-    } = a;
-    einfuhr.push({ ...rest, rate: 0, base: 0, tax: sign * betrag });
-  }
+  einfuhr.push(...(await einfuhrAusPositionen(amounts, q)));
   return { inputTax, reverseCharge, igErwerb, einfuhr };
 }
 
