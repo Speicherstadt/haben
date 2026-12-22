@@ -413,6 +413,49 @@ describe.skipIf(!testDatabaseUrl)("Belege mit gleicher Rechnungsnummer desselben
     ).toEqual(["2026-04-10", "2026-04-11"]);
   }, 60_000);
 
+  it("Belegliste: auch über der Zählgrenze führt der Link zum jüngsten, und 100 Treffer sind schon „über 99“ (#1599)", async () => {
+    // Der jüngste kommt zuletzt in die Datenbank, damit er nicht zufällig unter den zuerst gelesenen ist
+    const viele = async (nummer: string, zahl: number) =>
+      (
+        await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, invoice_number, document_date, gross)
+          select ${nummer} || g, 'v.pdf', 'application/pdf', 1, 'Viele GmbH', ${nummer}, date '2026-01-01' + g, 100 from generate_series(1, ${zahl}::int) g
+          returning id, document_date`
+      )
+        .sort((a, b) => (a.document_date < b.document_date ? 1 : -1))
+        .map((d) => d.id as string);
+    const [hundertEins, dreihundert] = [await viele("V-101", 101), await viele("V-300", 300)];
+    const zeilen = await inDerListe();
+    for (const [juengster, zweiter, ...uebrige] of [hundertEins, dreihundert]) {
+      expect(zeilen.get(juengster!)).toMatchObject({ id: zweiter, anzahl: 100 });
+      for (const id of [zweiter!, ...uebrige]) expect(zeilen.get(id)).toMatchObject({ id: juengster, anzahl: 100 });
+    }
+  }, 30_000);
+
+  it("Belegliste: Groß-/Kleinschreibung zählt bis zu den 200 Zeichen des Formulars nicht, darüber schon (#1599)", async () => {
+    const paar = async (nummer: string, zeichen: number) => {
+      const [a, b] = [await beleg({ lieferant: "x".repeat(zeichen), nummer }), await beleg({ lieferant: "Anderer", nummer })];
+      await sql`update documents set supplier_name = ${"X".repeat(zeichen)} where id = ${b.id}`;
+      return [a.id, b.id];
+    };
+    const im = await paar("Z-200", 200);
+    const lang = await eRechnung("y".repeat(201), "", "Z-201");
+    const langGross = await eRechnung("Y".repeat(201), "", "Z-201");
+    const zeilen = await inDerListe();
+    expect(im.map((id) => zeilen.get(id)?.id)).toEqual([im[1], im[0]]);
+    expect([zeilen.get(lang.id), zeilen.get(langGross.id)]).toEqual([null, null]);
+  }, 30_000);
+
+  it("Belegliste: ein Name aus Ziffern ist keine USt-IdNr.; die Nummer des anderen Belegs kommt gekürzt (#1599)", async () => {
+    const name = await beleg({ lieferant: "4711", nummer: "W-1" });
+    const ustId = await beleg({ lieferant: "Ganz anders", ustId: "4711", nummer: "W-1" });
+    const lang = "7".repeat(5_000);
+    const [a, b] = [await eRechnung("Lang GmbH", "DE1", lang), await eRechnung("Lang GmbH", "DE1", lang)];
+    const zeilen = await inDerListe();
+    expect([zeilen.get(name.id), zeilen.get(ustId.id)]).toEqual([null, null]);
+    expect(await ids(name)).toEqual([]);
+    expect(zeilen.get(a.id)).toMatchObject({ id: b.id, invoiceNumber: "7".repeat(200) });
+  }, 30_000);
+
   it.each(["USt-IdNr.", "Rechnungsnummer"])(
     "Belegliste: E-Rechnungen mit übergroßer %s legen sie nicht lahm (#1599)",
     async (feld) => {
