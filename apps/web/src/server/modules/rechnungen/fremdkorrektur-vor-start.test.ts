@@ -204,6 +204,15 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
     await integrity();
   }, 60_000);
 
+  // #3293: Die Meldung gehört ans Feld „Kunde“; der Vorschlag nennt die Belegart für die Aufschrift des Knopfs
+  it("nennt ohne Kunden das Feld contactId", async () => {
+    await firma({ kontenrahmen: "SKR03", versteuerung: "soll" });
+    await expect(uebernehmen("00000000-0000-4000-8000-000000000000", await datei())).rejects.toMatchObject({
+      message: "Der Kunde fehlt.",
+      felder: ["contactId"],
+    });
+  });
+
   it("Vorschlag beim Einlesen: erkennt die Korrektur zu einer Rechnung vor dem Start, über die REST-API nur als Hinweis", async () => {
     await firma({ kontenrahmen: "SKR04", versteuerung: "ist" });
     const formular = await m.foreign.foreignInvoiceProposal(await datei(), null, startInHaben);
@@ -213,6 +222,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start üb
       issueDate: rechnungsdatum,
       start,
       behandlung: "regulaer",
+      typeCode: "381",
       gross: -29_90,
       versteuerung: "ist",
       minderung: [{ rate: 1900, net: -25_13, tax: -4_77 }],

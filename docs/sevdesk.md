@@ -39,7 +39,7 @@ Die Web-Oberfläche von sevDesk fragt selbst dieselben Adressen ab wie die REST-
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
-Das Skript liest nur. Jede Anfrage prüft es, bevor sie hinausgeht: nur lesende Abfragen unter `/api/v1`. Einzige Ausnahme ist der Auftrag für den DATEV-Export je Jahr, den sevDesk nur als POST annimmt; er steht fest auf „nicht festschreiben“ (`enshrineDocuments=false`), wie beim [DATEV-Export über die API](#schritt-3-5-und-6). Bis zum Herunterladen liegen die Antworten im Speicher des Browsers für `my.sevdesk.de`; nach mehr als einem Tag oder in einem anderen sevDesk-Konto beginnt das Skript von vorn. Wer später noch einmal sichert und hochlädt, bekommt fehlende Belege und Dateien nach, Vorhandenes überspringt Haben.
+Das Skript liest nur. Jede Anfrage prüft es, bevor sie hinausgeht: nur lesende Abfragen unter `/api/v1`. Einzige Ausnahme ist der Auftrag für den DATEV-Export je Jahr, den sevDesk nur als POST annimmt; er steht fest auf „nicht festschreiben“ (`enshrineDocuments=false`), wie beim [DATEV-Export über die API](#schritt-3-5-und-6). Bis zum Herunterladen liegen die Antworten im Speicher des Browsers für `my.sevdesk.de`; nach mehr als einem Tag oder in einem anderen sevDesk-Konto beginnt das Skript von vorn. Wer später noch einmal sichert und hochlädt, bekommt fehlende Belege und Dateien und den neuen [Zahlungsstand](#zahlungen) nach, sonst überspringt Haben Vorhandenes.
 
 Ein Skript aus einer älteren Version von Haben kann Antworten auslassen, die eine neuere braucht. Haben nennt solche Belege unter den offenen Punkten des Abrufs („Nicht in der Sicherung“); kopiere das Skript dann neu und sichere noch einmal.
 
@@ -72,7 +72,7 @@ Nur die API liefert Positionen, Steuerregel, Zahlungsstand, Angebote und Aufträ
 
 <a id="schritt-1-verbindung-zu-sevdesk"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="andere-api-adresse"></a><a id="grenzen-des-aktuellen-imports"></a>Füge den Token ein und klicke **Prüfen und speichern**. **Alles abrufen** holt dann:
 
-1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse, Haupt-E-Mail, USt-IdNr. und Leitweg-ID, Kunden mit Kundennummer; Ansprechpartner werden keine eigenen Kontakte. Siehe [Kontaktrollen und Nummern](#kontaktrollen-und-nummern-prüfen) und [weitere Kontaktfelder](#weitere-kontaktfelder).
+1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse, allen E-Mail-Adressen, Telefonnummern und Webseiten, USt-IdNr., Leitweg-ID, IBAN und Skonto, Kunden mit Kundennummer; Ansprechpartner werden keine eigenen Kontakte. Siehe [Kontaktrollen und Nummern](#kontaktrollen-und-nummern-prüfen) und [weitere Kontaktfelder](#weitere-kontaktfelder).
 2. **[Artikel](#artikel).**
 3. **Rechnungen, Gutschriften und Belege** mit Positionen, dem PDF bzw. der hochgeladenen Datei und bei E-Rechnungen dem XML. Der Abruf markiert keine Rechnung als versendet. Belege aus einer Vorlage für wiederkehrende Belege bekommen deren Datei, wenn sie nach dem Hochladen entstanden sind; spätere Dateien holt jeder neue Abruf nach.
 4. **[Mahnungen](#mahnungen)** und **[übermittelte Voranmeldungen](#übermittelte-voranmeldungen)**.
@@ -101,7 +101,26 @@ Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten un
 
 Die **Käuferreferenz** wird Leitweg-ID, wenn sie die Form einer Leitweg-ID hat (etwa `991-01234-44`), und nur in ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Mit Leitweg-ID schlägt Haben für den Kunden XRechnung vor. Eine andere Käuferreferenz (etwa „9“) oder eine längere als 46 Zeichen nennt der Abruf beim Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (etwa eine Befreiung nach § 4 UStG, eine Ausfuhr, Reverse Charge nach § 13b UStG oder Kleinunternehmer nach § 19 UStG): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
 
-Für Behörde, Zahlungsziel und Rabatt hat der Kontakt in Haben kein Feld. Skonto, IBAN, BIC und Mandatsreferenz übernimmt Haben nicht an den Kontakt; prüfe sie dort selbst. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+**Skonto** wird eine Stufe am Kunden und gilt für neue Rechnungen an ihn, wenn die Frist nicht länger als das Zahlungsziel ist ([Skonto](rechnungen-zahlung.md#skonto)), die **IBAN** kommt ohne Leerzeichen an den Kontakt. Beide füllen nur ein leeres Feld: Eigene Werte bleiben, auch „kein Skonto“, und was du in Haben geleert hast, bleibt leer. Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage. Skonto eines reinen Lieferanten bleibt im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-bezahlen.md#überweisen-sepa-datei) vor.
+
+Für Behörde, Zahlungsziel, Rabatt und BIC hat der Kontakt in Haben kein Feld, die Mandatsreferenz kommt nicht an den Kontakt. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+
+### E-Mail-Adressen, Telefonnummern und Webseiten
+
+Haben übernimmt alle gültigen, je Art höchstens fünf, die Hauptadresse zuerst; was fehlt, nennt der Abruf, wenn er den Kontakt ergänzt oder dem Kontakt die Art ganz fehlt. Die Art in sevDesk bestimmt den Zweck in Haben und damit, [wohin Rechnungen, Mahnungen und Angebote gehen](kontakte.md):
+
+| Art in sevDesk | E-Mail in Haben | Telefon in Haben |
+| --- | --- | --- |
+| Arbeit | Allgemein | Arbeit |
+| Privat | Allgemein | Privat |
+| Mobil | Allgemein | Mobil |
+| Fax | Allgemein | Fax |
+| Rechnungsadresse | Buchhaltung; ohne andere Adresse Allgemein | Arbeit |
+| Autobox, Newsletter, ohne Art | Allgemein | Arbeit |
+
+Webseiten sind immer Allgemein. Hat ein Kontakt mehrere allgemeine Adressen und keine für die Buchhaltung, gehen Rechnungen an alle, auch beim automatischen Versand. Der Abruf nennt jeden Kontakt, bei dem Rechnungen, Mahnungen oder Angebote danach an andere Adressen gehen; stell dort den Zweck um, wenn es nicht passt.
+
+Ein erneuter Abruf ergänzt, was in sevDesk neu ist. Was du in Haben geändert oder entfernt hast, bleibt so. Nur eine ungültige E-Mail-Adresse aus einem früheren Umzug entfernt er, sobald der Kontakt eine gültige hat, und nennt sie: Mit ihr scheitert der ganze Versand.
 
 ## Wie sevDesk-Belege abgebildet werden
 
@@ -176,7 +195,13 @@ Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Ba
 
 Die Belegansicht zeigt jede Zahlung und die Korrekturen mit Wirkung. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung. Ergeben sie ihn nicht (etwa bei Verrechnung oder Zahlung und Rückbuchung), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
 
-Zahlungen, die sevDesk erst nach dem Abruf eines Belegs eingetragen hat, holt jeder neue Abruf mit. Sie zählen noch nicht, weil die Archivkopie den Stand ihres Abrufs zeigt ([#2645](https://github.com/Speicherstadt/haben/issues/2645)).
+**Nach dem Abruf bezahlt:** Führt sevDesk einen Beleg inzwischen anders, etwa als bezahlt oder nach einer aufgehobenen Zahlung wieder als offen, oder nennt es andere Zahlungen dazu, trägt **Erneut abrufen** den neuen Stand nach. Er ersetzt den alten bei den offenen Posten, im Gesamtumsatz und in der Umsatzsteuer je Monat; bei Ist-Versteuerung zählt die Umsatzsteuer einer Rechnung dann im Monat der nachgetragenen Zahlung. Ergeben die Zahlungen den neuen Stand nicht, ist er unklar wie oben.
+
+- Unklar bleibt auch eine teilweise erstattete Gutschrift (sevDesk nennt den Betrag nicht) und eine Teilzahlung auf einen Beleg, dessen Betrag du in sevDesk nach dem Abruf geändert hast.
+- Die Archivkopie bleibt unverändert. Der Nachtrag steht im Änderungsprotokoll und im Jahresexport (`lexoffice/zahlungsstand.csv`), die Belegansicht nennt sein Datum.
+- Einen Beleg, den du in sevDesk löschst oder auf Entwurf zurücksetzt, nennt sevDesk nicht mehr: Sein letzter Stand bleibt.
+- Ein schon übernommener offener Posten bleibt in Haben, wie er ist. War er nach dem neuen Stand schon bis zum Stichtag ganz oder teilweise bezahlt, meldet es der [Abgleich](umzug.md#schritt-5-abgleich-je-jahr).
+- Eine Sicherung aus der Web-Oberfläche trägt nur nach, wenn sie neuer ist als der Stand in Haben.
 
 ### Stornierte Rechnungen
 
@@ -248,6 +273,22 @@ Haben archiviert jede Voranmeldung, die sevDesk an ELSTER übermittelt hat, mit 
 #### Versteuerung wie in sevDesk
 
 Ob sevDesk nach Ist oder Soll versteuert hat, steht in den Voranmeldungen. Weicht das von Haben ab, nennt der Abgleich die Zeiträume; prüfe die [Versteuerung](einrichtung.md#versteuerung-ist-oder-soll) mit **Zur Einrichtung**.
+
+Dazu holt Haben den Verlauf der Buchhaltungseinstellungen: Versteuerung, Kleinunternehmer und Gewinnermittlung je Änderung. Stand sevDesk in einem Jahr mit Daten aus sevDesk anders als Haben, nennt die Karte des Jahres die Stände mit dem Tag der Änderung. sevDesk speichert nur diesen Tag, nicht den Monat, ab dem die Änderung galt: Eine Umstellung auf Ist am 29. Dezember kann schon für das 4. Quartal gelten. Haben stellt nichts selbst um.
+
+#### Gewinnermittlung von sevDesk
+
+Je Jahr mit Belegen oder Voranmeldungen holt Haben die Gewinnermittlung von sevDesk: als EÜR nach Zu- und Abfluss, als GuV nach Belegdatum, wenn sevDesk zum Jahresende auf GuV stand. Die EÜR zählt auch in einem Jahr mit Soll-Versteuerung nach Zahlung (belegt für ein Jahr, das teils Soll war). Scheitert der Abruf für ein Jahr, bleibt dessen letzter Stand.
+
+Die Karte des Jahres zeigt unter **EÜR in sevDesk** Einnahmen, Umsatzsteuer, Ausgaben und Vorsteuer neben denselben Summen aus den übernommenen Belegen mit Differenz sowie den Gewinn von sevDesk (ohne Haben-Wert und Differenz). Haben rechnet dafür je Beleg den Teil, der im Jahr gezahlt wurde. Bei der GuV heißt der Abschnitt **GuV in sevDesk**, ohne Umsatzsteuer und Vorsteuer, und beide Seiten zählen nach Belegdatum.
+
+Kleine Differenzen sind normal. Größere haben meist einen dieser Gründe:
+
+- sevDesk zählt bei den Ausgaben die Abschreibung, Haben die Anschaffung.
+- sevDesk rechnet Konten wie Darlehen mit, die Haben weder als Einnahme noch als Ausgabe zählt.
+- Ein Beleg ohne klare Einzelzahlungen fehlt auf der Seite von Haben. Die Karte nennt ihre Zahl.
+
+Umsatzsteuer an das und Erstattungen vom Finanzamt stehen nur im Gewinn von sevDesk.
 
 ## Schritt 4: Anlagen übernehmen
 

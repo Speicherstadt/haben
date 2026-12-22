@@ -4,7 +4,7 @@ import { UserError } from "../../errors.ts";
 /*
  * XML für WebDAV (RFC 4918), so weit das Adressbuch es braucht: Anfragen von PROPFIND und REPORT lesen, Multistatus
  * schreiben. Das Parsen übernimmt fast-xml-parser mit abgeschalteter Entitäten-Auflösung und begrenzter Tiefe; hier liegen
- * nur das Ablehnen von DTDs, die Namensraum-Auflösung auf Präfix-Ebene, die fünf Standard-Entitäten und das Schreiben von
+ * nur das Ablehnen von DTDs, die Namensräume samt ihrer Deklarationen, die fünf Standard-Entitäten und das Schreiben von
  * Multistatus.
  */
 
@@ -75,37 +75,52 @@ function sucheNamensraum(scope: Scope | undefined, praefix: string): string | un
   return scope.eigen.has(praefix) ? scope.eigen.get(praefix) : sucheNamensraum(scope.eltern, praefix);
 }
 
+/*
+ * updateTag legt die Deklarationen eines Elements in ein einziges Attribut: Der Parser zählt die Attribute bei jedem Textstück darin neu.
+ * jPath: false, weil er sonst für jeden Knoten den ganzen Pfad als Text baut, auch wenn ihn niemand liest.
+ */
 const xmlParser = new XMLParser({
   preserveOrder: true,
-  ignoreAttributes: false,
+  ignoreAttributes: (name) => name !== "xmlns" && !name.startsWith("xmlns:"),
   attributeNamePrefix: "",
+  updateTag: (_name, _pfad, attribute: Record<string, unknown> | undefined) => {
+    const deklarationen = Object.entries(attribute ?? {});
+    if (!attribute || deklarationen.length === 0) return true;
+    for (const [name] of deklarationen) delete attribute[name];
+    attribute.xmlns = deklarationen;
+    return true;
+  },
+  jPath: false,
   processEntities: false,
   htmlEntities: false,
   trimValues: false,
   parseTagValue: false,
-  parseAttributeValue: false,
   commentPropName: "#comment",
   cdataPropName: "#cdata",
   maxNestedTags: MAX_TIEFE,
 });
 
-const knotenName = (knoten: Knoten) => Object.keys(knoten).find((schluessel) => schluessel !== ":@");
+const knotenName = (knoten: Knoten) => Object.keys(knoten)[0];
 
 function cdataText(wert: unknown): string {
   return Array.isArray(wert) ? wert.map((teil) => String((teil as Knoten)["#text"] ?? "")).join("") : "";
 }
 
+/** Deklarationen eines Elements als Präfix und Namensraum, wie updateTag sie ablegt */
+function namensraeume(knoten: Knoten): [string, string][] {
+  const { xmlns = [] } = (knoten[":@"] ?? {}) as { xmlns?: [string, string][] };
+  return xmlns.map(([attribut, wert]) => {
+    const praefix = attribut.slice("xmlns:".length);
+    const uri = entitaeten(wert);
+    if (praefix && !uri) throw new DavXmlFehler(`Leerer Namensraum für Präfix ${kurz(praefix)}`);
+    return [praefix, uri];
+  });
+}
+
 function knotenZuElement(knoten: Knoten, scope?: Scope): XmlElement {
   const qname = knotenName(knoten);
   if (!qname || !QNAME.test(qname)) throw new DavXmlFehler(`Ungültiger Elementname ${kurz(qname ?? "")}`);
-  const attribute = (knoten[":@"] ?? {}) as Record<string, unknown>;
-  const deklariert = Object.entries(attribute).flatMap(([attribut, wert]): [string, string][] => {
-    const praefix = attribut === "xmlns" ? "" : attribut.startsWith("xmlns:") ? attribut.slice(6) : null;
-    if (praefix === null) return [];
-    const uri = entitaeten(String(wert ?? ""));
-    if (praefix && !uri) throw new DavXmlFehler(`Leerer Namensraum für Präfix ${kurz(praefix)}`);
-    return [[praefix, uri]];
-  });
+  const deklariert = namensraeume(knoten);
   const naechsterScope: Scope | undefined = deklariert.length > 0 ? { eigen: new Map(deklariert), eltern: scope } : scope;
   const doppelpunkt = qname.indexOf(":");
   const praefix = doppelpunkt < 0 ? "" : qname.slice(0, doppelpunkt);

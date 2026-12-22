@@ -12,6 +12,7 @@ import { istZahlungsanteil, mitBetragOderBasis } from "./ist-zahlung.ts";
 import { kost1Kennung, kost1Teile, nachKost1, steuerzeilen, type Kost1JeSatz } from "./steuer-kost1.ts";
 
 export * from "./kontenplan.ts";
+export { ownerAccount } from "./inhaberkonto.ts";
 export type { TaxCode } from "./posting-tax-code.ts";
 export { nullsatzOhneKennzahl } from "./posting-tax-code.ts";
 export {

@@ -1,0 +1,105 @@
+{
+  "objects": [
+    {
+      "id": "1001",
+      "objectName": "SevClientBookkeepingSettingsHistory",
+      "additionalInformation": null,
+      "create": "2023-06-10T14:13:04+02:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "smallSettlement": "0",
+      "accountingSystem": {
+        "id": "2",
+        "objectName": "AccountingSystem"
+      },
+      "taxationTarget": "0",
+      "profitDeterminationMethod": "1"
+    },
+    {
+      "id": "1002",
+      "objectName": "SevClientBookkeepingSettingsHistory",
+      "additionalInformation": null,
+      "create": "2023-11-26T00:49:57+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "smallSettlement": "0",
+      "accountingSystem": {
+        "id": "2",
+        "objectName": "AccountingSystem"
+      },
+      "taxationTarget": "1",
+      "profitDeterminationMethod": "1",
+      "sevUser": {
+        "id": "2",
+        "objectName": "SevUser"
+      }
+    },
+    {
+      "id": "1003",
+      "objectName": "SevClientBookkeepingSettingsHistory",
+      "additionalInformation": null,
+      "create": "2023-11-26T00:50:11+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "smallSettlement": "0",
+      "accountingSystem": {
+        "id": "2",
+        "objectName": "AccountingSystem"
+      },
+      "taxationTarget": "0",
+      "profitDeterminationMethod": "1",
+      "sevUser": {
+        "id": "2",
+        "objectName": "SevUser"
+      }
+    },
+    {
+      "id": "1004",
+      "objectName": "SevClientBookkeepingSettingsHistory",
+      "additionalInformation": null,
+      "create": "2023-12-29T12:57:00+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "smallSettlement": "0",
+      "accountingSystem": {
+        "id": "2",
+        "objectName": "AccountingSystem"
+      },
+      "taxationTarget": "1",
+      "profitDeterminationMethod": "1",
+      "sevUser": {
+        "id": "2",
+        "objectName": "SevUser"
+      }
+    },
+    {
+      "id": "1005",
+      "objectName": "SevClientBookkeepingSettingsHistory",
+      "additionalInformation": null,
+      "create": "2023-12-29T13:32:45+01:00",
+      "sevClient": {
+        "id": "1",
+        "objectName": "SevClient"
+      },
+      "smallSettlement": "0",
+      "accountingSystem": {
+        "id": "1",
+        "objectName": "AccountingSystem"
+      },
+      "taxationTarget": "1",
+      "profitDeterminationMethod": "1",
+      "sevUser": {
+        "id": "2",
+        "objectName": "SevUser"
+      }
+    }
+  ]
+}

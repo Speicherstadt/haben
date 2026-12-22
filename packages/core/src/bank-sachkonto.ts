@@ -38,11 +38,16 @@ export function bankSachkonten(kontenrahmen: Kontenrahmen): string[] {
   return [null, ...Array.from({ length: BANK_SACHKONTO_MAX }, (_, i) => i + 1)].map((i) => bankSachkonto(kontenrahmen, i));
 }
 
+/** Die Spalten eines Kontos aus „Bank“, aus denen sein Geldkonto folgt */
+export type Geldkontowahl = { ledgerIndex: number | null; bankLedgerIndex: number | null; cardClearingAccount: boolean };
+
 /**
- * Das Geldkonto, auf das ein Konto aus „Bank“ bucht: das Verrechnungskonto eines Zahlungsdienstleisters (ledgerIndex),
- * sonst sein Bank-Sachkonto (bankLedgerIndex, ohne die Bank). Höchstens eins von beiden ist gesetzt (CHECK in der Datenbank).
+ * Das Geldkonto, auf das ein Konto aus „Bank“ bucht: die Kreditkartenabrechnung einer Kreditkarte (cardClearingAccount,
+ * #2615), das Verrechnungskonto eines Zahlungsdienstleisters oder einer Kreditkarte (ledgerIndex), sonst sein Bank-Sachkonto
+ * (bankLedgerIndex, ohne die Bank). Höchstens eins davon ist gesetzt (CHECK in der Datenbank).
  */
-export function geldkonto(kontenrahmen: Kontenrahmen, konto: { ledgerIndex: number | null; bankLedgerIndex: number | null }): string {
+export function geldkonto(kontenrahmen: Kontenrahmen, konto: Geldkontowahl): string {
+  if (konto.cardClearingAccount) return ACCOUNTS[kontenrahmen].kreditkartenabrechnung;
   if (konto.ledgerIndex !== null) return paymentProviderAccount(kontenrahmen, konto.ledgerIndex);
   return bankSachkonto(kontenrahmen, konto.bankLedgerIndex);
 }

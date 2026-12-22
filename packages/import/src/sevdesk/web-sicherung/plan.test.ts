@@ -145,3 +145,28 @@ describe("Sicherungsplan: Dateiablage", () => {
     expect(await dateienBei(status)).toEqual(["DA2"]);
   });
 });
+
+describe("Sicherungsplan: Einstellungen und Gewinnermittlung", () => {
+  it("meldet bei 404 auf nicht-OpenAPI-Endpunkten für Verlauf und Gewinnermittlung keinen Fehler", async () => {
+    const fetch = (async (u: string | URL) => {
+      const url = new URL(String(u));
+      const pfad = url.pathname.replace("/api/v1", "");
+      const ersteSeite = (url.searchParams.get("offset") ?? "0") === "0";
+      const liste = (a: unknown[]) => json({ objects: ersteSeite ? a : [], total: a.length });
+      if (pfad === "/Tools/bookkeepingSystemVersion") return json({ objects: { version: "2.0" } });
+      if (pfad === "/Invoice" && !url.searchParams.get("invoiceType"))
+        return liste([
+          { id: "1", objectName: "Invoice", invoiceDate: "2024-06-01T00:00:00+02:00", status: "1000", invoiceType: "RE", currency: "EUR", sumNet: "100" },
+        ]);
+      if (pfad === "/Invoice/1/getPdf") return new Response(PDF, { headers: { "content-type": "application/pdf" } });
+      if (pfad === "/SevClientBookkeepingSettingsHistory" || pfad === "/Aggregator/getProfitAndLossCalculation")
+        return json({ error: { message: "not found" } }, 404);
+      return liste([]);
+    }) as typeof globalThis.fetch;
+    const speicher = speicherImArbeitsspeicher();
+    const rec = aufzeichnenderFetch({ fetch, speicher, origin: ORIGIN, baseUrl: BASE });
+    const client = new SevdeskClient({ apiKey: "web-sitzung", baseUrl: BASE, fetch: rec.fetch, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} });
+    const res = await sevdeskSicherungsplan(client, { stichtag: "2026-12-22" });
+    expect(res.fehler).toEqual([]);
+  });
+});
