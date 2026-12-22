@@ -1,6 +1,6 @@
 import type { Cents } from "@haben/core";
 import { lexDate, lexToBasisPoints, lexToCents, type ImportedPayments, type LegacyVoucher, type LegacyVoucherType } from "../lexoffice/map.ts";
-import type { SevCommunicationWay, SevContact, SevContactAddress, SevCreditNote, SevDocumentPos, SevInvoice, SevVoucher, SevVoucherPos } from "./types.ts";
+import type { SevContact, SevContactAddress, SevCreditNote, SevDocumentPos, SevInvoice, SevVoucher, SevVoucherPos } from "./types.ts";
 import { taxesFromPositions } from "./steuersaetze.ts";
 
 /*
@@ -22,7 +22,6 @@ export interface SevImportedContact {
   ort: string;
   /** ISO-Ländercode, Standard "DE" */
   land: string;
-  email: string;
   ustId: string;
   steuernummer: string;
 }
@@ -65,7 +64,7 @@ export function isSevMainContact(c: SevContact): boolean {
   return refId(c.parent) === null;
 }
 
-export function mapSevContact(c: SevContact, address?: SevContactAddress, email?: SevCommunicationWay): SevImportedContact {
+export function mapSevContact(c: SevContact, address?: SevContactAddress): SevImportedContact {
   // Contact-Tags der sevDesk-OpenAPI: Supplier 2, Customer 3, Partner 4, Prospect 28.
   // Partner und Interessent belegen keine der beiden Haben-Rollen: https://api.sevdesk.de/openapi.yaml
   const category = refId(c.category);
@@ -85,20 +84,17 @@ export function mapSevContact(c: SevContact, address?: SevContactAddress, email?
     plz: address?.zip?.trim() ?? "",
     ort: address?.city?.trim() ?? "",
     land: address?.country?.code?.trim().toUpperCase() || "DE",
-    email: email?.value?.trim() ?? "",
     ustId: c.vatNumber?.trim() ?? "",
     steuernummer: c.taxNumber?.trim() ?? "",
   };
 }
 
-/** Erste Adresse bzw. Haupt-E-Mail je Kontakt. */
-export function firstByContact<T extends { contact?: { id: string | number } | null; main?: unknown }>(items: Iterable<T>): Map<string, T> {
+/** Erste Adresse je Kontakt. */
+export function firstByContact<T extends { contact?: { id: string | number } | null }>(items: Iterable<T>): Map<string, T> {
   const out = new Map<string, T>();
   for (const item of items) {
     const contactId = refId(item.contact);
-    if (!contactId) continue;
-    const isMain = item.main === true || item.main === "1" || item.main === 1;
-    if (!out.has(contactId) || isMain) out.set(contactId, item);
+    if (contactId && !out.has(contactId)) out.set(contactId, item);
   }
   return out;
 }

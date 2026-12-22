@@ -49,7 +49,7 @@ describe("Grundbausteine", () => {
 });
 
 describe("mapSevContact", () => {
-  it("nimmt Firmennamen, sonst Vor- und Nachname, mit Adresse, Land und Haupt-E-Mail", () => {
+  it("nimmt Firmennamen, sonst Vor- und Nachname, mit Adresse und Land", () => {
     const org = sevContactSchema.parse({ id: 7, name: "Berliner Kindl GmbH", category: { id: "3" }, customerNumber: "1001", vatNumber: "DE123456789" });
     const person = sevContactSchema.parse({ id: "8", surename: "Erika", familyname: "Mustermann" });
     const addresses = firstByContact([
@@ -62,11 +62,7 @@ describe("mapSevContact", () => {
         country: { id: 1, objectName: "StaticCountry", code: "de" },
       },
     ]);
-    const mails = firstByContact([
-      { id: 1, contact: { id: 7 }, type: "EMAIL", value: "info@example.com", main: false },
-      { id: 2, contact: { id: 7 }, type: "EMAIL", value: "rechnung@example.com", main: "1" },
-    ]);
-    expect(mapSevContact(org, addresses.get("7"), mails.get("7"))).toEqual({
+    expect(mapSevContact(org, addresses.get("7"))).toEqual({
       sevdeskId: "7",
       name: "Berliner Kindl GmbH",
       kundennummer: "1001",
@@ -75,7 +71,6 @@ describe("mapSevContact", () => {
       plz: "10115",
       ort: "Berlin",
       land: "DE",
-      email: "rechnung@example.com",
       ustId: "DE123456789",
       steuernummer: "",
     });

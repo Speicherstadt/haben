@@ -57,6 +57,7 @@ export type {
 } from "./types-zusatzdaten.ts";
 export { mapSevStoredDocument, sevFolderPaths, type SevStoredFile } from "./dateiablage.ts";
 export { mapSevContactDetails, SEV_EXEMPT_VAT_HINT, sevContactArchiveFields, sevFlag, type SevContactDetails } from "./kontaktfelder.ts";
+export { mapSevContactWays, SEV_WAY_TYPES, sevWaysByContact, type SevWayType } from "./kontaktwege.ts";
 export { mapSevTextTemplate, mapSevTimeTracking, type SevTextTemplateRow, type SevTimeEntry } from "./zeiten.ts";
 export {
   mapSevFeed,

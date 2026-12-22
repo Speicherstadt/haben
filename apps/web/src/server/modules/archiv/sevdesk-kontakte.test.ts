@@ -1,0 +1,191 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { json, sevdeskFakeFetch } from "./test-sevdesk-api.ts";
+
+// #916, #3773: Kontaktwege, Skonto und IBAN der Kontakte aus sevDesk; alle Werte erfunden
+describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kontakte (Postgres)", () => {
+  const TOKEN = "0123456789abcdef0123456789abcdef";
+  const IBAN = "DE02120300000000202051";
+  let sql: postgres.Sql;
+  let sevdesk: typeof import("./sevdesk.ts");
+
+  const way = (contact: string, type: string, value: string, key: string, main = "0") => ({
+    id: `${contact}-${value}`,
+    objectName: "CommunicationWay",
+    contact: { id: contact, objectName: "Contact" },
+    type,
+    value,
+    key: { id: key, objectName: "CommunicationWayKey" },
+    main,
+  });
+  let contacts: Record<string, unknown>[] = [];
+  let ways: ReturnType<typeof way>[] = [];
+  /** Wie die Wiedergabe einer Sicherung aus einem älteren Skript: nur ?type=EMAIL ist enthalten */
+  let onlyEmails = false;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    sevdesk = await import("./sevdesk.ts");
+    const { SevdeskClient } = await import("@haben/import");
+    sevdesk.setSevdeskClientFactory(
+      (o) =>
+        new SevdeskClient({
+          ...o,
+          minIntervalMs: 0,
+          maxRetries: 0,
+          sleep: async () => {},
+          fetch: sevdeskFakeFetch(({ path, url, list }) => {
+            if (path === "/Contact") return list(contacts);
+            if (path === "/CommunicationWay" && onlyEmails && url.searchParams.get("type") !== "EMAIL") return json({ message: "Nicht in der Sicherung" }, 410);
+            if (path === "/CommunicationWay") return list(ways.filter((w) => w.type === url.searchParams.get("type")));
+            return undefined;
+          }),
+        }),
+    );
+    await sevdesk.saveSevdeskKey("test-user", TOKEN);
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  /** Ruft ab und gibt die Punkte zu Kontakten zurück */
+  async function run() {
+    await sevdesk.startSevdeskImport("test-user", { wait: true });
+    const latest = (await sevdesk.latestSevdeskImport())!;
+    expect(latest.status).toBe("fertig");
+    return latest.progress.failed.filter((f) => f.lexofficeId.startsWith("sevdesk/contact")).map((f) => `${f.number}: ${f.message}`);
+  }
+  const contact = async (name: string) =>
+    (await sql`select email, telefon, kommunikation, skonto, iban, version from contacts where name = ${name}`)[0] as {
+      email: string;
+      telefon: string;
+      kommunikation: { art: string; zweck: string; wert: string }[];
+      skonto: unknown;
+      iban: string;
+      version: number;
+    };
+  const short = (c: Awaited<ReturnType<typeof contact>>) => c.kommunikation.map((e) => `${e.art} ${e.zweck} ${e.wert}`);
+
+  it("legt einen Kontakt mit allen Kontaktwegen, Skonto und IBAN an", async () => {
+    contacts = [
+      {
+        id: "71",
+        name: "Nordwerk GmbH",
+        category: { id: "3" },
+        bankAccount: "DE02 1203 0000 0000 2020 51",
+        defaultCashbackPercent: "2.5",
+        defaultCashbackTime: "10",
+      },
+    ];
+    ways = [
+      way("71", "EMAIL", "rechnung@nordwerk.example", "8"),
+      way("71", "EMAIL", "info@nordwerk.example", "2", "1"),
+      way("71", "PHONE", "+49 40 1234", "2"),
+      way("71", "MOBILE", "0151 5678", "4"),
+      way("71", "WEB", "www.nordwerk.example", "2"),
+    ];
+    expect(await run()).toEqual([]);
+    const c = await contact("Nordwerk GmbH");
+    expect(short(c)).toEqual([
+      "email allgemein info@nordwerk.example",
+      "email buchhaltung rechnung@nordwerk.example",
+      "telefon arbeit +49 40 1234",
+      "telefon mobil 0151 5678",
+      "webseite allgemein www.nordwerk.example",
+    ]);
+    expect(c).toMatchObject({
+      email: "info@nordwerk.example, rechnung@nordwerk.example",
+      telefon: "+49 40 1234",
+      iban: IBAN,
+      skonto: [{ days: 10, percent: 250 }],
+    });
+  });
+
+  it("ändert beim erneuten Abruf nichts und holt nichts zurück, was in Haben geändert oder entfernt wurde", async () => {
+    const before = await contact("Nordwerk GmbH");
+    await run();
+    expect(await contact("Nordwerk GmbH")).toEqual(before);
+
+    // Zweck geändert, Mobilnummer entfernt, Telefonnummer korrigiert, IBAN geleert, Skonto wieder „wie in den Einstellungen“
+    const edited = before.kommunikation
+      .filter((e) => e.zweck !== "mobil")
+      .map((e) => (e.zweck === "buchhaltung" ? { ...e, zweck: "mahnungen" } : e.art === "telefon" ? { ...e, wert: "+49 40 9999" } : e));
+    await sql`update contacts set kommunikation = ${JSON.stringify(edited)}::text::jsonb, telefon = '+49 40 9999', iban = '', skonto = null where name = 'Nordwerk GmbH'`;
+    const own = await contact("Nordwerk GmbH");
+    expect(await run()).toEqual([]);
+    expect(await contact("Nordwerk GmbH")).toEqual(own);
+
+    // Neu in sevDesk kommt dazu
+    ways.push(way("71", "PHONE", "+49 40 5555", "3"));
+    await run();
+    expect(short(await contact("Nordwerk GmbH"))).toEqual([...short(own), "telefon fax +49 40 5555"]);
+  });
+
+  it("ergänzt einen Kontakt aus einem früheren Abruf und sagt, wenn Rechnungen danach an andere Adressen gehen", async () => {
+    // Vor #916 kam nur die Haupt-E-Mail als Text an
+    await sql`insert into contacts (name, sevdesk_id, email, skonto) values
+      ('Altbau KG', '72', 'post@altbau.example', '[]'::jsonb), ('Zweipost OHG', '73', 'eins@zweipost.example', null)`;
+    contacts = [
+      { id: "72", name: "Altbau KG", category: { id: "3" }, defaultCashbackPercent: "2", defaultCashbackTime: "14" },
+      { id: "73", name: "Zweipost OHG", category: { id: "3" } },
+    ];
+    ways = [
+      way("72", "EMAIL", "post@altbau.example", "2", "1"),
+      way("72", "EMAIL", "buchhaltung@altbau.example", "8"),
+      way("73", "EMAIL", "eins@zweipost.example", "2"),
+      way("73", "EMAIL", "zwei@zweipost.example", "7"),
+    ];
+    const zweck = "Passt das nicht, ändere am Kontakt den Zweck der Adressen.";
+    expect(await run()).toEqual([
+      `Altbau KG: Rechnungen gehen an buchhaltung@altbau.example statt an post@altbau.example. ${zweck}`,
+      `Zweipost OHG: Rechnungen gehen an eins@zweipost.example, zwei@zweipost.example statt an eins@zweipost.example. ${zweck}`,
+    ]);
+    // „Kein Skonto“ (leere Liste) bleibt
+    expect((await contact("Altbau KG")).skonto).toEqual([]);
+    expect(await run()).toEqual([]);
+  });
+
+  it("nennt, was nicht passt, bis das Feld in Haben gefüllt ist; Skonto gilt nur für Kunden", async () => {
+    contacts = [
+      {
+        id: "74",
+        name: "Papier Nord",
+        category: { id: "2" },
+        bankAccount: "DE03 1203 0000 0000 2020 51",
+        defaultCashbackPercent: "3",
+        defaultCashbackTime: "7",
+      },
+    ];
+    ways = [way("74", "EMAIL", "kein-at.example", "2"), way("74", "PHONE", "030 11", "2")];
+    const [message, ...rest] = await run();
+    expect(rest).toEqual([]);
+    expect(message).toContain("IBAN „DE03 1203 0000 0000 2020 51“ stimmt nicht");
+    expect(message).toContain("Skonto: gilt in Haben nur für Kunden");
+    expect(message).toContain("E-Mail-Adresse „kein-at.example“: Keine gültige E-Mail-Adresse");
+    expect(await contact("Papier Nord")).toMatchObject({ iban: "", skonto: null, email: "", telefon: "030 11" });
+    await sql`update contacts set iban = ${IBAN} where name = 'Papier Nord'`;
+    expect((await run())[0]).not.toContain("IBAN");
+  });
+
+  it("nimmt höchstens fünf Einträge je Art und nennt die übrigen", async () => {
+    contacts = [{ id: "75", name: "Vielpost AG", category: { id: "3" } }];
+    ways = [1, 2, 3, 4, 5, 6].map((n) => way("75", "PHONE", `030 ${n}`, "2"));
+    expect(await run()).toEqual(["Vielpost AG: Kontakt übernommen, ohne: Telefonnummer „030 6“: höchstens 5 je Kontakt"]);
+    expect((await contact("Vielpost AG")).kommunikation).toHaveLength(5);
+  });
+
+  it("läuft mit einer älteren Sicherung ohne Telefonnummern und Webseiten durch und verlangt eine neue", async () => {
+    contacts = [{ id: "76", name: "Altsicherung GmbH", category: { id: "3" } }];
+    ways = [way("76", "EMAIL", "post@altsicherung.example", "2", "1"), way("76", "PHONE", "030 7", "2")];
+    onlyEmails = true;
+    expect(await run()).toEqual([]);
+    const failed = (await sevdesk.latestSevdeskImport())!.progress.failed.filter((f) => f.lexofficeId === "sevdesk/communicationway");
+    expect(failed.map((f) => f.message)).toEqual([expect.stringContaining("Der Sicherung fehlen Telefonnummern und Webseiten.")]);
+    expect(await contact("Altsicherung GmbH")).toMatchObject({ email: "post@altsicherung.example", telefon: "" });
+    onlyEmails = false;
+    await run();
+    expect((await contact("Altsicherung GmbH")).telefon).toBe("030 7");
+  });
+});

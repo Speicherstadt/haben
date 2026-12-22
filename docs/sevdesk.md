@@ -72,7 +72,7 @@ Nur die API liefert Positionen, Steuerregel, Zahlungsstand, Angebote und Aufträ
 
 <a id="schritt-1-verbindung-zu-sevdesk"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="andere-api-adresse"></a><a id="grenzen-des-aktuellen-imports"></a>Füge den Token ein und klicke **Prüfen und speichern**. **Alles abrufen** holt dann:
 
-1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse, Haupt-E-Mail, USt-IdNr. und Leitweg-ID, Kunden mit Kundennummer; Ansprechpartner werden keine eigenen Kontakte. Siehe [Kontaktrollen und Nummern](#kontaktrollen-und-nummern-prüfen) und [weitere Kontaktfelder](#weitere-kontaktfelder).
+1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse, allen E-Mail-Adressen, Telefonnummern und Webseiten, USt-IdNr., Leitweg-ID, IBAN und Skonto, Kunden mit Kundennummer; Ansprechpartner werden keine eigenen Kontakte. Siehe [Kontaktrollen und Nummern](#kontaktrollen-und-nummern-prüfen) und [weitere Kontaktfelder](#weitere-kontaktfelder).
 2. **[Artikel](#artikel).**
 3. **Rechnungen, Gutschriften und Belege** mit Positionen, dem PDF bzw. der hochgeladenen Datei und bei E-Rechnungen dem XML. Der Abruf markiert keine Rechnung als versendet. Belege aus einer Vorlage für wiederkehrende Belege bekommen deren Datei, wenn sie nach dem Hochladen entstanden sind; spätere Dateien holt jeder neue Abruf nach.
 4. **[Mahnungen](#mahnungen)** und **[übermittelte Voranmeldungen](#übermittelte-voranmeldungen)**.
@@ -101,7 +101,26 @@ Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten un
 
 Die **Käuferreferenz** wird Leitweg-ID, wenn sie die Form einer Leitweg-ID hat (etwa `991-01234-44`), und nur in ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Mit Leitweg-ID schlägt Haben für den Kunden XRechnung vor. Eine andere Käuferreferenz (etwa „9“) oder eine längere als 46 Zeichen nennt der Abruf beim Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (etwa eine Befreiung nach § 4 UStG, eine Ausfuhr, Reverse Charge nach § 13b UStG oder Kleinunternehmer nach § 19 UStG): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
 
-Für Behörde, Zahlungsziel und Rabatt hat der Kontakt in Haben kein Feld. Skonto, IBAN, BIC und Mandatsreferenz übernimmt Haben nicht an den Kontakt; prüfe sie dort selbst. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+**Skonto** wird eine Stufe am Kunden und gilt für neue Rechnungen an ihn, die **IBAN** kommt ohne Leerzeichen an den Kontakt. Beide füllen nur ein leeres Feld: Eigene Werte bleiben, auch „kein Skonto“, und was du in Haben geleert hast, bleibt leer. Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage, Skonto bei einem reinen Lieferanten. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-bezahlen.md#überweisen-sepa-datei) vor.
+
+Für Behörde, Zahlungsziel, Rabatt und BIC hat der Kontakt in Haben kein Feld, die Mandatsreferenz kommt nicht an den Kontakt. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+
+### E-Mail-Adressen, Telefonnummern und Webseiten
+
+Haben übernimmt alle, je Art höchstens fünf, die Hauptadresse zuerst. Die Art in sevDesk bestimmt den Zweck in Haben und damit, [wohin Rechnungen, Mahnungen und Angebote gehen](kontakte.md):
+
+| Art in sevDesk | E-Mail in Haben | Telefon in Haben |
+| --- | --- | --- |
+| Arbeit | Allgemein | Arbeit |
+| Privat | Allgemein | Privat |
+| Mobil | Allgemein | Mobil |
+| Fax | Allgemein | Fax |
+| Rechnungsadresse | Buchhaltung; als einzige Adresse Allgemein | Arbeit |
+| Autobox, Newsletter, ohne Art | Allgemein | Arbeit |
+
+Webseiten sind immer Allgemein. Hat ein Kontakt mehrere allgemeine Adressen und keine für die Buchhaltung, gehen Rechnungen an alle, auch beim automatischen Versand. Der Abruf nennt jeden Kontakt, bei dem sich die Empfänger so ändern; stell dort den Zweck um, wenn es nicht passt.
+
+Ein erneuter Abruf ergänzt, was in sevDesk neu ist. Was du in Haben geändert oder entfernt hast, bleibt so.
 
 ## Wie sevDesk-Belege abgebildet werden
 

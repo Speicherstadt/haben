@@ -4,6 +4,7 @@ import type { SevdeskClient } from "../client.ts";
 import { mapSevStoredDocument } from "../dateiablage.ts";
 import { sevFileExpectation } from "../dateistand.ts";
 import { isStatus } from "../error.ts";
+import { SEV_WAY_TYPES } from "../kontaktwege.ts";
 import { isSevDunning } from "../mahnung.ts";
 import { isSevCreditNoteImportable, isSevInvoiceImportable, isSevVoucherImportable } from "../map.ts";
 import { type SevPositionenArt, sevPositionenQuelle } from "../positionen-quelle.ts";
@@ -79,7 +80,7 @@ export async function sevdeskSicherungsplan(
   melde(`Buchhaltungsversion ${version}. Kontakte und Artikel …`);
   await schritt("Kontakte", async () => {
     await alle(client.contactAddresses());
-    await alle(client.emailAddresses());
+    for (const type of SEV_WAY_TYPES) await alle(client.communicationWays(type));
     await alle(client.contacts());
   });
   await schritt("Personenkonten", () => alle(client.accountingContacts()));

@@ -48,6 +48,7 @@ import {
   type SevVoucher,
   type SevVoucherPos,
 } from "./types.ts";
+import type { SevWayType } from "./kontaktwege.ts";
 import { type SevAsset, sevAssetSchema } from "./types-anlagen.ts";
 import {
   SEV_ARCHIVE_LISTS,
@@ -104,9 +105,9 @@ export class SevdeskClient {
     return pages(this.#connection, "/ContactAddress", { embed: "country" }, sevContactAddressSchema);
   }
 
-  /** Alle E-Mail-Adressen. */
-  emailAddresses(): AsyncGenerator<SevCommunicationWay> {
-    return pages(this.#connection, "/CommunicationWay", { type: "EMAIL" }, sevCommunicationWaySchema);
+  /** Alle Kontaktwege einer Art (SEV_WAY_TYPES). */
+  communicationWays(type: SevWayType): AsyncGenerator<SevCommunicationWay> {
+    return pages(this.#connection, "/CommunicationWay", { type }, sevCommunicationWaySchema);
   }
 
   invoices(): AsyncGenerator<SevInvoice> {
