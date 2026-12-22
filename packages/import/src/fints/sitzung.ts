@@ -1,4 +1,5 @@
-import { type BankAccount, type BankAnswer, type BankingInformation, type ClientResponse, FinTSClient, FinTSConfig, type Statement } from "lib-fints";
+import { type BankAccount, type BankAnswer, type BankingInformation, type ClientResponse, FinTSClient, FinTSConfig } from "lib-fints";
+import type { Auszug } from "./camt-ohne-saldo.ts";
 import { formatMerken, lesefehlerFormat, type UmsatzFormat, umsatzFormat } from "./lesefehler.ts";
 import { ohneAbgelehntenMedienabruf } from "./medienabruf.ts";
 import { gespeichertesSparkassenMediumErgaenzen, synchronisierenMitSparkassenMedium } from "./sparkasse-medium.ts";
@@ -188,7 +189,7 @@ export async function fintsSynchronisieren(client: FinTSClient, weiter?: FintsWe
 }
 
 /** Auszug aus lib-fints mit dem Format, in dem die Bank ihn geschickt hat */
-export type FintsAuszug = Statement & { format?: UmsatzFormat };
+export type FintsAuszug = Auszug & { format?: UmsatzFormat };
 
 /**
  * Tag als Mitternacht UTC: lib-fints schreibt ihn in HKKAZ und HKCAZ mit toISOString (dataElements/Dat.js). Als lokale
@@ -217,7 +218,7 @@ export async function fintsUmsaetze(
   if (umsatzabrufMitTanSchritt(client, response)) response = await abrufen();
   fehlerWerfen(response, konto);
   const format = umsatzFormat(response);
-  return antwort(client, response, () => ("statements" in response ? (response.statements as Statement[]) : []).map((s) => ({ ...s, format })));
+  return antwort(client, response, () => ("statements" in response ? (response.statements as Auszug[]) : []).map((s) => ({ ...s, format })));
 }
 
 /** Die TAN-Verfahren, die die Bank diesem Zugang erlaubt (Rückmeldung 3920); das Einschrittverfahren 999 nie */

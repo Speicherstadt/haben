@@ -268,6 +268,24 @@ export function sucheBelege<T extends { id: string; supplierName: string; invoic
   return direkt.length > 0 ? direkt : documents.filter((doc) => nachText.has(doc.id));
 }
 
+/** So viele Belege mit gleicher Rechnungsnummer nennt die Belegseite höchstens (#1314) */
+export const GLEICHE_NUMMER_HOECHSTENS = 5;
+
+/** „Vom selben Lieferanten gibt es schon …“; sind es so viele, wie die Seite höchstens nennt, können es mehr sein */
+export function gleicheNummerText(anzahl: number): string {
+  if (anzahl === 1) return "einen Beleg";
+  return `${anzahl >= GLEICHE_NUMMER_HOECHSTENS ? "mindestens " : ""}${anzahl} Belege`;
+}
+
+/** Bis hier zählt die Belegliste mögliche Dubletten je Beleg (#1599); darüber hieße es Aufwand ohne Nutzen */
+export const DUBLETTEN_GEZAEHLT = 99;
+
+/** Merkmal unter einer Zeile der Belegliste */
+export function dublettenText(anzahl: number): string {
+  if (anzahl === 1) return "Mögliche Dublette";
+  return `${anzahl > DUBLETTEN_GEZAEHLT ? `Über ${DUBLETTEN_GEZAEHLT}` : anzahl} mögliche Dubletten`;
+}
+
 /* Texte der Spalten Lieferant und Kategorie; die Sortierung nimmt dieselben, damit die Liste so sortiert ist, wie sie aussieht */
 export const lieferantText = (doc: { supplierName: string; filename: string }) => doc.supplierName || doc.filename;
 export const kategorieText = (doc: { category: string | null; splitCount: number }, kontenrahmen: Kontenrahmen) =>

@@ -12,6 +12,7 @@ import { type FintsSchritt, mitTan } from "./fints-vorgang.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { type AbrufAusloeser, type AbrufBezug, bewerteUmsatzlauf, schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
@@ -46,10 +47,6 @@ export interface Abruf {
   ausloeser: AbrufAusloeser;
   gestartetAm: Date;
   bezug: AbrufBezug[];
-}
-
-function text(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -147,7 +144,7 @@ async function schreibeFehlerzeile(a: Abruf, error: unknown): Promise<void> {
     gestartetAm: a.gestartetAm,
     beendetAm: new Date(),
     ergebnis: "fehler",
-    meldung: text(error),
+    meldung: fehlertext(error),
     bezug: a.bezug,
   });
 }
@@ -165,7 +162,7 @@ async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
   try {
     antwort = await fintsUmsaetze(a.client, konto, from, a.today);
   } catch (error) {
-    return abschliessen(a, `Abruf fehlgeschlagen: ${text(error)}`, null);
+    return abschliessen(a, `Abruf fehlgeschlagen: ${fehlertext(error)}`, null);
   }
   if (antwort.art === "tan" && !a.interaktiv) {
     return abschliessen(a, "Die Bank verlangt eine TAN. Unter Bank „Jetzt abrufen“ wählen und mit TAN bestätigen.", "tan");
@@ -177,7 +174,7 @@ async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
       return kontenAbrufen(a, i + 1);
     },
     abgelehnt: (meldung) => abschliessen(a, `Abruf fehlgeschlagen: ${meldung}`, "fehler"),
-    ausfall: (error) => abschliessen(a, `Abruf fehlgeschlagen: ${text(error)}`, null),
+    ausfall: (error) => abschliessen(a, `Abruf fehlgeschlagen: ${fehlertext(error)}`, null),
   });
 }
 
@@ -202,7 +199,7 @@ async function abrufStarten(actor: string, id: string, today: string, interaktiv
       gestartetAm,
       beendetAm: new Date(),
       ergebnis: "fehler",
-      meldung: text(error),
+      meldung: fehlertext(error),
       bezug: [],
     });
     throw error;
@@ -256,7 +253,7 @@ export async function runDueFintsSyncs(now = new Date()): Promise<{ synced: numb
         await withActor(BANK_SYNC_ACTOR, (tx) => tx.update(schema.fintsConnections).set({ lastSyncAt: now }).where(eq(schema.fintsConnections.id, row.id)));
       }
     } catch (error) {
-      summary.errors.push(`${row.bankName}: ${text(error)}`);
+      summary.errors.push(`${row.bankName}: ${fehlertext(error)}`);
     }
   }
   return summary;

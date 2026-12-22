@@ -1,5 +1,5 @@
 {
-  "id": "b71ce958-7d29-4a97-a0cc-aee83671ac2a",
+  "id": "7e0877e5-cd0f-4f9f-8296-2840f0eacf9b",
   "prevId": "59afea0d-12f0-4524-b38e-c85d895260d4",
   "version": "7",
   "dialect": "postgresql",
@@ -5501,6 +5501,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "datev_sammelkreditor": {
+          "name": "datev_sammelkreditor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "journal_ab": {
           "name": "journal_ab",
           "type": "integer",
@@ -5730,6 +5736,10 @@
         "company_mindestbestand": {
           "name": "company_mindestbestand",
           "value": "\"company\".\"mindestbestand\" >= 0"
+        },
+        "company_datev_sammelkreditor": {
+          "name": "company_datev_sammelkreditor",
+          "value": "\"company\".\"datev_sammelkreditor\" between 70000 and 99999"
         },
         "company_regelbesteuerung_ab": {
           "name": "company_regelbesteuerung_ab",
@@ -24280,18 +24290,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "start_minute": {
-          "name": "start_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "end_minute": {
-          "name": "end_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "project": {
           "name": "project",
           "type": "text",
@@ -24466,14 +24464,6 @@
         "service_entries_billable_minutes": {
           "name": "service_entries_billable_minutes",
           "value": "\"service_entries\".\"billable_minutes\" is null or \"service_entries\".\"billable_minutes\" between 1 and 1440"
-        },
-        "service_entries_times_pair": {
-          "name": "service_entries_times_pair",
-          "value": "(\"service_entries\".\"start_minute\" is null) = (\"service_entries\".\"end_minute\" is null)"
-        },
-        "service_entries_times_range": {
-          "name": "service_entries_times_range",
-          "value": "\"service_entries\".\"start_minute\" is null or (\"service_entries\".\"start_minute\" >= 0 and \"service_entries\".\"end_minute\" <= 1439 and \"service_entries\".\"end_minute\" - \"service_entries\".\"start_minute\" = \"service_entries\".\"minutes\")"
         },
         "service_entries_rate": {
           "name": "service_entries_rate",

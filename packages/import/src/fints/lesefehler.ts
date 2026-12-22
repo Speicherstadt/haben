@@ -1,5 +1,5 @@
 import type { ClientResponse, FinTSClient, Message, Segment } from "lib-fints";
-import { camtOhneSaldoUndUmsaetze } from "./camt-leer.ts";
+import { type Auszug, camtBerichte, camtMangel, camtMitPlatzhalter, camtOhnePlatzhalter } from "./camt-ohne-saldo.ts";
 import { camtTageOhneZone } from "./camt-tage.ts";
 
 /*
@@ -9,11 +9,7 @@ import { camtTageOhneZone } from "./camt-tage.ts";
  * error.cause und beendet den Dialog bei der Bank (dist/interactions/customerInteraction.js, handleClientResponse;
  * dist/dialog.js, sendAndProcess).
  *
- * Eine Ausnahme: ein Konto ohne Umsätze und ohne Saldo (Speicherstadt/haben#2629). Die Bank schickt dafür CAMT ohne Bal
- * und ohne Ntry; lib-fints verlangt einen Saldo (camtParser.ts, parseReport: "No balance information found in CAMT report",
- * Tag v1.6.0, github.com/robocode13/lib-fints) und scheitert beim Lesen. Sind alle CAMT-Nachrichten der Antwort leer
- * (camt-leer.ts), fängt Haben den Fehler hier ab und setzt statements auf [], sodass der Abruf ohne Fehler mit 0 Umsätzen
- * endet; ist nur eine von mehreren leer oder hat eine davon Buchungen, bleibt der Fehler bestehen.
+ * Scheitert lib-fints an CAMT ohne Saldo, liest Haben die Antwort noch einmal (camt-ohne-saldo.ts).
  */
 
 /** MT940 (HKKAZ) oder CAMT (HKCAZ) */
@@ -55,11 +51,34 @@ function camtTageKuerzen(message: Message): void {
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtTageOhneZone);
 }
 
+/** Liest CAMT mit Berichten ohne Saldo noch einmal; lag es nicht am Saldo, bleibt der Fehler */
+function ohneSaldoLesen(lesen: Auftrag["handleResponse"], message: Message, response: ClientResponse, fehler: unknown): void {
+  const berichte = camtBerichte(camtNachrichten(message));
+  if (!berichte || berichte.every((bericht) => bericht.saldo)) throw fehler;
+  const mangel = camtMangel(berichte);
+  if (mangel) throw new Error(mangel, { cause: fehler });
+  for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtMitPlatzhalter);
+  lesen(message, response);
+  const antwort = response as ClientResponse & { statements: Auszug[] };
+  antwort.statements = camtOhnePlatzhalter(antwort.statements, berichte);
+}
+
+/** Was Haben beim Lesen von CAMT um lib-fints herum tut */
+const camtLesen =
+  (lesen: Auftrag["handleResponse"]): Auftrag["handleResponse"] =>
+  (message, response) => {
+    camtTageKuerzen(message);
+    try {
+      lesen(message, response);
+    } catch (error) {
+      ohneSaldoLesen(lesen, message, response, error);
+    }
+  };
+
 /**
  * Hängt sich an jeden Auftrag des Clients, bevor sein Dialog läuft: startCustomerOrderInteraction ist in lib-fints
  * privat, bekommt den Auftrag aber als einzige Stelle vorher, und derselbe Auftrag liest auch die Antwort nach einer TAN.
- * Den Fehler beim Lesen gibt lib-fints unverändert als error.cause der Antwort zurück, außer bei leeren CAMT-Berichten
- * ohne Saldo und ohne Umsätze.
+ * Den Fehler beim Lesen gibt lib-fints unverändert als error.cause der Antwort zurück.
  */
 export function formatMerken(client: FinTSClient): void {
   const intern = client as unknown as { startCustomerOrderInteraction(auftrag: Auftrag): Promise<ClientResponse> };
@@ -67,7 +86,8 @@ export function formatMerken(client: FinTSClient): void {
   intern.startCustomerOrderInteraction = (auftrag) => {
     const format: UmsatzFormat | undefined = auftrag.segId === "HKCAZ" ? "CAMT" : auftrag.segId === "HKKAZ" ? "MT940" : undefined;
     if (!format) return starten(auftrag);
-    const lesen = auftrag.handleResponse.bind(auftrag);
+    const original = auftrag.handleResponse.bind(auftrag);
+    const lesen = format === "CAMT" ? camtLesen(original) : original;
     auftrag.handleResponse = (message, response) => {
       formate.set(response, format);
       try {
@@ -77,10 +97,6 @@ export function formatMerken(client: FinTSClient): void {
         }
         lesen(message, response);
       } catch (error) {
-        if (format === "CAMT" && camtOhneSaldoUndUmsaetze(camtNachrichten(message))) {
-          (response as ClientResponse & { statements?: unknown[] }).statements = [];
-          return;
-        }
         if (istObjekt(error)) lesefehlerFormate.set(error, format);
         throw error;
       }

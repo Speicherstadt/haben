@@ -4700,6 +4700,14 @@
       "definitionHash": "c3236f0a118c63f766598dede6df5ff382c93b506ee5eb29c10c44626f6446cf"
     },
     {
+      "name": "public.haben_buchungszeile_steuerlich(kontenrahmen public.kontenrahmen, account text, tax_code text)",
+      "config": ["search_path=public, pg_temp"],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "4dc011e7e57495299349b11b04092108b4a886a25be3baa2f24513d1e43cf73c",
+      "definitionHash": "8ca81d9be42873f4f91f8fa36f0af8408a6e0f597142eea7ff8bd1c9b7c259f3"
+    },
+    {
       "name": "public.haben_cash_entry_invoice()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
@@ -4848,8 +4856,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "546305cb2e01033aece03effc49e3b58bf98df58cfa1988e9c5976bfb5026fad",
-      "definitionHash": "d2fe00e962c75f60985e0d0a87498a93d193c74e53da1571cbf41683dc0cf7d7"
+      "sourceHash": "04c7514a45bc7535a9b692e31ad7f0a7aae29134dd71f5ce7a6114ae6d4f67b7",
+      "definitionHash": "a937f351c3d6adca0ef62a672e0581a7b6805d57dbc205ad6fb5f41b3e52df41"
     },
     {
       "name": "public.haben_check_company_wirtschaftsjahr()",
@@ -5500,12 +5508,12 @@
       "definitionHash": "bf620762819490a9ec7ff0a9aeedc6e25307606443e64bf9b7f752081db0fd62"
     },
     {
-      "name": "public.haben_regelbesteuerung_festgehalten(von date, bis date)",
+      "name": "public.haben_regelbesteuerung_festgehalten(von date, bis date, nur_steuerlich boolean)",
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "0a01f942d25055e4fb20582d9e28b78258ad9d48763c292d3c33d3f6433097b0",
-      "definitionHash": "40c83ac29b4e89cf552f26509b6c2204acaee2a4f67650302bd8c2a0f26a7f25"
+      "sourceHash": "f3920f3f4200b78a9e5268e22bf308336cf3af148bfaf79d7b3778330114428d",
+      "definitionHash": "d0b6d33cb71eeb57c476629ef9192d578a574d1fa5ed67f068ae1c9b7cb5d8a8"
     },
     {
       "name": "public.haben_reject_billed_service_entry()",

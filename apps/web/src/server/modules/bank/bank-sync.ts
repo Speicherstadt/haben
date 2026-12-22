@@ -13,13 +13,14 @@ import { kontokennung } from "./kontokennung.ts";
 import { ABGELAUFEN, abgelaufen, abrufstandSchreiben } from "./eb-abrufstand.ts";
 import { DAY, syncStart } from "./abruf-beginn.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
-import { apiMessage, client, enableBankingConfigured, envCredentials, listBanks, loadSettingsRow } from "./eb-zugang.ts";
+import { client, enableBankingConfigured, envCredentials, listBanks, loadSettingsRow } from "./eb-zugang.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
 import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { env } from "../../env.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import type { AbrufAusloeser } from "../abrufprotokoll/index.ts";
@@ -80,7 +81,7 @@ export async function startConnection(
       psuType,
     }));
   } catch (error) {
-    throw new BankError(`Die Verbindung konnte nicht gestartet werden: ${apiMessage(error)}`);
+    throw new BankError(`Die Verbindung konnte nicht gestartet werden: ${fehlertext(error)}`);
   }
   await withActor(actor, async (tx) => {
     // Abgebrochene Versuche aufräumen
@@ -129,7 +130,7 @@ export async function completeConnection(
   try {
     session = await (await client()).createSession(input.code);
   } catch (error) {
-    return fehlgeschlagen(`Die Bank hat die Freigabe nicht bestätigt: ${apiMessage(error)}`);
+    return fehlgeschlagen(`Die Bank hat die Freigabe nicht bestätigt: ${fehlertext(error)}`);
   }
 
   const { konten, fremd, ohneIban } = freigegebeneKonten(session.accounts);
@@ -260,7 +261,7 @@ async function syncConnectionMitVerbindung(
         if (!refused) throw error;
         // Ohne Rückfall (Folgeabruf, etwa eines Kontos, das ein Konflikt anhält) nur dieses Konto anhalten
         if (!fallback) {
-          konflikte.push(`${account.name}: Abruf fehlgeschlagen: ${apiMessage(error)}`);
+          konflikte.push(`${account.name}: Abruf fehlgeschlagen: ${fehlertext(error)}`);
           continue;
         }
         // Manche Banken geben ohne frische Anmeldung nur 90 Tage heraus
@@ -326,7 +327,7 @@ async function syncConnectionMitVerbindung(
       result.konflikt = true;
     }
   } catch (error) {
-    const message = `Abruf fehlgeschlagen: ${apiMessage(error)}`;
+    const message = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
     await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
     result.error = expired ? `${message}. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.` : message;
@@ -355,7 +356,7 @@ export async function runDueBankSyncs(now = new Date()): Promise<{ synced: numbe
         );
       }
     } catch (error) {
-      summary.errors.push(`${connection.aspspName}: ${apiMessage(error)}`);
+      summary.errors.push(`${connection.aspspName}: ${fehlertext(error)}`);
     }
   }
   return summary;

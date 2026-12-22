@@ -3932,15 +3932,29 @@
     {
       "idx": 561,
       "version": "7",
-      "when": 1797962431941,
-      "tag": "0561_leistungen_uhrzeit",
+      "when": 1797959645571,
+      "tag": "0561_datev_sammelkreditor",
       "breakpoints": true
     },
     {
       "idx": 562,
       "version": "7",
-      "when": 1797962441741,
-      "tag": "0562_leistungen_uhrzeit_sperre",
+      "when": 1797964056198,
+      "tag": "0562_regelbesteuerung_ohne_kleinunternehmer",
+      "breakpoints": true
+    },
+    {
+      "idx": 563,
+      "version": "7",
+      "when": 1797964857205,
+      "tag": "0563_leistungen_uhrzeit",
+      "breakpoints": true
+    },
+    {
+      "idx": 564,
+      "version": "7",
+      "when": 1797964877839,
+      "tag": "0564_leistungen_uhrzeit_sperre",
       "breakpoints": true
     }
   ]

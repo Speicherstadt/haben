@@ -13,6 +13,7 @@ import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { env } from "../../env.ts";
 import { db, schema } from "../../db/index.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { vividStart } from "./vivid-start.ts";
@@ -121,7 +122,7 @@ async function vividAbrufenMitVerbindung(
         transactions = await api.transactions(account.uid);
       } catch (error) {
         if (vividZugangAbgelehnt(error)) throw error;
-        konflikte.push(`${account.name}: ${error instanceof Error ? error.message : String(error)}`);
+        konflikte.push(`${account.name}: ${fehlertext(error)}`);
         continue;
       }
       const fetchId = randomBytes(8).toString("hex");
@@ -163,7 +164,7 @@ async function vividAbrufenMitVerbindung(
       }
     }
   } catch (error) {
-    const meldung = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Abgelehnter Schlüssel: Der Hintergrund versucht es nicht wieder, bis jemand einen neuen einträgt
     await update({ accounts, lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) });
     return { ok: false, meldung, hinweise, neu, bezug, unvollstaendig, konflikt: false };
@@ -194,7 +195,7 @@ export async function runDueVividSyncs(now = new Date()): Promise<{ synced: numb
         await withActor(BANK_SYNC_ACTOR, (tx) => tx.update(schema.vividConnections).set({ lastSyncAt: now }).where(eq(schema.vividConnections.id, row.id)));
       }
     } catch (error) {
-      summary.errors.push(`Vivid: ${error instanceof Error ? error.message : String(error)}`);
+      summary.errors.push(`Vivid: ${fehlertext(error)}`);
     }
   }
   return summary;
