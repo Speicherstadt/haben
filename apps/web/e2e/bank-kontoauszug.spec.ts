@@ -49,14 +49,17 @@ test("Kontoauszug hochladen, Umsätze wählen, festschreiben und stornieren", as
   await page.getByRole("menuitem", { name: "Kontoauszüge" }).click();
   await expect(page.getByRole("heading", { name: "Kontoauszüge", level: 1 })).toBeVisible();
 
-  await page.getByRole("button", { name: "Auszug hochladen" }).click();
+  // Ohne Auszug steht der Knopf im Seitenkopf und im Leerzustand
+  await expect(page.getByRole("button", { name: "Auszug hochladen" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Auszug hochladen" }).first().click();
   const dialog = page.getByRole("dialog", { name: /Auszug hochladen/ });
   await dialog.getByRole("button", { name: "Als Entwurf speichern" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Wähle die Datei des Kontoauszugs.");
+  await expect(dialog.getByLabel("Datei")).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog).toContainText("Wähle die Datei des Kontoauszugs.");
 
   await dialog.getByLabel("Datei").setInputFiles({ name: "auszug-oktober.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") });
   await dialog.getByRole("textbox", { name: "Zeitraum von" }).fill("01.10.2026");
-  await dialog.getByRole("textbox", { name: "bis" }).fill("31.10.2026");
+  await dialog.getByRole("textbox", { name: "Zeitraum bis" }).fill("31.10.2026");
   await dialog.getByLabel("Auszugsnummer").fill("10/2026");
   await dialog.getByLabel("Anfangssaldo (€)").fill("1.000,00");
   await dialog.getByLabel("Endsaldo (€)").fill("1.099,00");
@@ -72,6 +75,14 @@ test("Kontoauszug hochladen, Umsätze wählen, festschreiben und stornieren", as
   await umsaetze.getByRole("checkbox", { name: /Funknetz Mobil/ }).check();
   await expect(dialog.getByRole("status")).not.toContainText("weichen");
 
+  // Ein Datum, das es nicht gibt, hält das Speichern an und steht am Feld; sonst gälte still der vorige Zeitraum
+  const ende = dialog.getByRole("textbox", { name: "Zeitraum bis" });
+  await ende.fill("31.11.2026");
+  await dialog.getByRole("button", { name: "Als Entwurf speichern" }).click();
+  await expect(ende).toHaveAttribute("aria-invalid", "true");
+  await expect(ende).toBeFocused();
+  await ende.fill("31.10.2026");
+
   await dialog.getByRole("button", { name: "Als Entwurf speichern" }).click();
   const liste = page.getByRole("region", { name: "Hochgeladene Kontoauszüge" });
   const zeile = liste.getByRole("row", { name: /Auszug 10\/2026/ });
@@ -79,6 +90,9 @@ test("Kontoauszug hochladen, Umsätze wählen, festschreiben und stornieren", as
 
   await zeile.getByRole("button", { name: /Aktionen für Auszug 10\/2026/ }).click();
   await page.getByRole("menuitem", { name: "Festschreiben …" }).click();
+  // Die Rückfrage nennt, was festgeschrieben wird
+  await expect(page.getByRole("dialog")).toContainText("Girokonto");
+  await expect(page.getByRole("dialog")).toContainText("Endsaldo");
   await page.getByRole("dialog").getByRole("button", { name: "Festschreiben" }).click();
   await expect(zeile).toContainText("Festgeschrieben");
 

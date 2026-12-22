@@ -8,6 +8,7 @@ import { FilePicker } from "../../components/FilePicker.tsx";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { errorMessage } from "../../lib/format.ts";
 import { saldenHinweise, vorgaengerEnde } from "../../lib/kontoauszug.ts";
+import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { auszugAendernFn, auszugAnlegenFn, getAuszugKandidaten } from "../../server/functions/bank-auszuege.ts";
 import { type Kandidat, UmsatzAuswahl } from "./-bank-auszug-auswahl.tsx";
 import type { AuszugZeile } from "./-bank-auszug-liste.tsx";
@@ -33,7 +34,8 @@ function useKandidaten(accountId: string, von: string, bis: string, statementId:
       aktuell = false;
     };
   }, [laden, accountId, von, bis, statementId, schluessel]);
-  return { kandidaten: schluessel && stand?.schluessel === schluessel ? stand.kandidaten : null, fehler };
+  const kandidaten = schluessel && stand?.schluessel === schluessel ? stand.kandidaten : null;
+  return { kandidaten, fehler, laedt: schluessel !== "" && !kandidaten && !fehler };
 }
 
 const saldoText = (cent: number | null) => (cent === null ? "" : formatDecimal(cent));
@@ -65,7 +67,8 @@ export function AuszugDialog({
   const [wahl, setWahl] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { kandidaten, fehler: ladeFehler } = useKandidaten(konto.id, von, bis, auszug?.id ?? null);
+  const [mitDatei, setMitDatei] = useState(false);
+  const { kandidaten, fehler: ladeFehler, laedt } = useKandidaten(konto.id, von, bis, auszug?.id ?? null);
   const gewaehlt = (k: Kandidat) => wahl.get(k.id) ?? (auszug ? auszug.transactionIds.includes(k.id) : k.vorgewaehlt);
   const ausgewaehlt = (kandidaten ?? []).filter(gewaehlt);
   const [anfangCent, endeCent] = [saldo(anfang), saldo(ende)];
@@ -79,14 +82,23 @@ export function AuszugDialog({
         }),
       )
     : [];
+  const betragFehler = (cent: Cents | null | undefined) => (cent === undefined ? "Gib einen Betrag an, etwa 1.234,56." : null);
+  // Fehlende und unlesbare Daten melden die Datumsfelder selbst (`feldregeln`); sonst gälte still der zuletzt lesbare Zeitraum
+  const pruefung = useSubmitCheck(
+    {
+      datei: auszug || mitDatei ? null : "Wähle die Datei des Kontoauszugs.",
+      bis: von && bis && von > bis ? "Das Ende liegt vor dem Beginn." : null,
+      anfang: betragFehler(anfangCent),
+      ende: betragFehler(endeCent),
+    },
+    { feldregeln: true },
+  );
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const datei = form.get("datei");
-    if (!auszug && !(datei instanceof File && datei.size > 0)) return setFehler("Wähle die Datei des Kontoauszugs.");
-    if (!von || !bis || von > bis) return setFehler("Gib den Zeitraum des Auszugs an.");
-    if (anfangCent === undefined || endeCent === undefined) return setFehler("Gib die Salden als Betrag an, etwa 1.234,56.");
+    if (!pruefung.check() || anfangCent === undefined || endeCent === undefined) return;
     if (!kandidaten) return setFehler("Die Umsätze werden noch geladen.");
     const angaben = {
       periodFrom: von,
@@ -117,36 +129,41 @@ export function AuszugDialog({
 
   return (
     <FormDialog open title={auszug ? "Auszug bearbeiten" : `Auszug hochladen: ${konto.name}`} onClose={onClose}>
-      <form noValidate onSubmit={(e) => void onSubmit(e)} aria-label={auszug ? "Auszug bearbeiten" : "Auszug hochladen"}>
+      <form ref={pruefung.form} noValidate onSubmit={(e) => void onSubmit(e)} aria-label={auszug ? "Auszug bearbeiten" : "Auszug hochladen"}>
         {!auszug && (
-          <Field label="Datei" hint="PDF, JPG oder PNG, höchstens 20 MB. Haben liest nichts daraus.">
-            {(control) => <FilePicker {...control} name="datei" accept="application/pdf,image/jpeg,image/png" />}
+          <Field label="Datei" hint="PDF, JPG oder PNG, höchstens 20 MB. Haben liest nichts daraus." error={pruefung.error("datei")}>
+            {(control) => (
+              <FilePicker {...control} name="datei" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setMitDatei(!!e.target.files?.[0]?.size)} />
+            )}
           </Field>
         )}
         <div className="form-row cols-2">
           <Field label="Zeitraum von">{(control) => <DatumFeld {...control} value={von} onChange={setVon} required />}</Field>
-          <Field label="bis">{(control) => <DatumFeld {...control} value={bis} onChange={setBis} required />}</Field>
+          <Field label="Zeitraum bis" error={pruefung.error("bis")}>
+            {(control) => <DatumFeld {...control} value={bis} onChange={setBis} required />}
+          </Field>
         </div>
         <Field label="Auszugsnummer" hint="Wie auf dem Auszug, etwa 3/2026. Freiwillig.">
-          {(control) => <input {...control} name="nummer" type="text" maxLength={100} defaultValue={auszug?.number} />}
+          {(control) => <input {...control} name="nummer" type="text" autoComplete="off" maxLength={100} defaultValue={auszug?.number} />}
         </Field>
         <div className="form-row cols-2">
-          <Field label="Anfangssaldo (€)">
-            {(control) => <input {...control} type="text" inputMode="decimal" value={anfang} onChange={(e) => setAnfang(e.target.value)} />}
+          <Field label="Anfangssaldo (€)" error={pruefung.error("anfang")}>
+            {(control) => <input {...control} type="text" inputMode="decimal" autoComplete="off" value={anfang} onChange={(e) => setAnfang(e.target.value)} />}
           </Field>
-          <Field label="Endsaldo (€)">
-            {(control) => <input {...control} type="text" inputMode="decimal" value={ende} onChange={(e) => setEnde(e.target.value)} />}
+          <Field label="Endsaldo (€)" error={pruefung.error("ende")}>
+            {(control) => <input {...control} type="text" inputMode="decimal" autoComplete="off" value={ende} onChange={(e) => setEnde(e.target.value)} />}
           </Field>
         </div>
-        <UmsatzAuswahl kandidaten={kandidaten} gewaehlt={gewaehlt} onWahl={(id, an) => setWahl((alt) => new Map(alt).set(id, an))} />
+        <UmsatzAuswahl kandidaten={kandidaten} laedt={laedt} gewaehlt={gewaehlt} onWahl={(id, an) => setWahl((alt) => new Map(alt).set(id, an))} />
         <div role="status" className="small">
-          {kandidaten && `${ausgewaehlt.length} Umsätze gewählt, Summe ${formatEuro(ausgewaehlt.reduce((summe, k) => summe + k.amount, 0))}. `}
-          {hinweise.join(" ")}
+          {kandidaten &&
+            `${ausgewaehlt.length} ${ausgewaehlt.length === 1 ? "Umsatz" : "Umsätze"} gewählt, Summe ${formatEuro(ausgewaehlt.reduce((summe, k) => summe + k.amount, 0))}. `}
+          {hinweise.length > 0 && <div className="banner banner-warn">{hinweise.join(" ")}</div>}
         </div>
         {(fehler ?? ladeFehler) && (
-          <p className="error" role="alert" style={{ margin: 0 }}>
+          <div className="banner banner-danger" role="alert">
             {fehler ?? ladeFehler}
-          </p>
+          </div>
         )}
         <div className="actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>

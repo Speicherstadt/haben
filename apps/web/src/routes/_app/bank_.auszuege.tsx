@@ -48,7 +48,13 @@ function KontoauszuegePage() {
       </div>
 
       {!konto ? (
-        <p className="muted">Ohne Konto gibt es keine Kontoauszüge. Ein Konto legst du unter Einstellungen › Bank an.</p>
+        <p className="muted">
+          Ohne Konto gibt es keine Kontoauszüge. Ein Konto legst du unter{" "}
+          <Link to="/einstellungen" search={{ bereich: "bank" }}>
+            Einstellungen › Bank
+          </Link>{" "}
+          an.
+        </p>
       ) : (
         <>
           {data.accounts.length > 1 && (
@@ -63,7 +69,7 @@ function KontoauszuegePage() {
               )}
             </Field>
           )}
-          <AuszugListe auszuege={data.auszuege} onBearbeiten={setDialog} />
+          <AuszugListe konto={konto.name} auszuege={data.auszuege} onNeu={() => setDialog("neu")} onBearbeiten={setDialog} />
           {dialog && <AuszugDialog konto={konto} auszug={dialog === "neu" ? null : dialog} auszuege={data.auszuege} onClose={() => setDialog(null)} />}
         </>
       )}

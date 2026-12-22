@@ -2,7 +2,8 @@ import { auszugSaldenPruefung, formatEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { ConfirmDialog, type ConfirmFact } from "../../components/ConfirmDialog.tsx";
+import { Icon } from "../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
 import { NewTabLink } from "../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
@@ -15,6 +16,25 @@ import { auszugFestschreibenFn, auszugLoeschenFn, auszugStornierenFn, type getKo
 export type AuszugZeile = Awaited<ReturnType<typeof getKontoauszuege>>["auszuege"][number];
 
 type Aktion = "festschreiben" | "loeschen" | "stornieren";
+
+const ERFOLG: Record<Aktion, string> = { festschreiben: "Auszug festgeschrieben.", loeschen: "Auszug gelöscht.", stornieren: "Auszug storniert." };
+
+const betrag = (cent: number | null) => (cent === null ? "–" : formatEuro(cent));
+
+/** Was die Rückfrage nennt: worüber entschieden wird, bevor sich nichts mehr ändern lässt */
+const fakten = (a: AuszugZeile, konto: string): ConfirmFact[] => [
+  { label: "Konto", value: konto },
+  { label: "Umsätze", value: String(a.transactionIds.length) },
+  { label: "Anfangssaldo", value: betrag(a.openingBalance) },
+  { label: "Endsaldo", value: betrag(a.closingBalance) },
+];
+
+const hinweiseZu = (a: AuszugZeile, auszuege: AuszugZeile[]) =>
+  a.cancelledAt
+    ? []
+    : saldenHinweise(
+        auszugSaldenPruefung({ anfang: a.openingBalance, ende: a.closingBalance, betraege: [a.sum], vorgaengerEnde: vorgaengerEnde(auszuege, a) }),
+      );
 
 const RUECKFRAGEN: Record<Aktion, { titel: string; knopf: string; danger: boolean; text: string }> = {
   festschreiben: {
@@ -32,7 +52,17 @@ const RUECKFRAGEN: Record<Aktion, { titel: string; knopf: string; danger: boolea
   },
 };
 
-export function AuszugListe({ auszuege, onBearbeiten }: { auszuege: AuszugZeile[]; onBearbeiten: (auszug: AuszugZeile) => void }) {
+export function AuszugListe({
+  konto,
+  auszuege,
+  onNeu,
+  onBearbeiten,
+}: {
+  konto: string;
+  auszuege: AuszugZeile[];
+  onNeu: () => void;
+  onBearbeiten: (auszug: AuszugZeile) => void;
+}) {
   const router = useRouter();
   const funktionen = {
     festschreiben: useServerFn(auszugFestschreibenFn),
@@ -42,12 +72,13 @@ export function AuszugListe({ auszuege, onBearbeiten }: { auszuege: AuszugZeile[
   const [rueckfrage, setRueckfrage] = useState<{ aktion: Aktion; auszug: AuszugZeile } | null>(null);
   const { busy, notice, run } = useAction();
   const text = rueckfrage && RUECKFRAGEN[rueckfrage.aktion];
+  const warnungen = rueckfrage ? hinweiseZu(rueckfrage.auszug, auszuege) : [];
 
   function ausfuehren({ aktion, auszug }: { aktion: Aktion; auszug: AuszugZeile }) {
     void run(async () => {
       await funktionen[aktion]({ data: { id: auszug.id } });
       await router.invalidate();
-    });
+    }, ERFOLG[aktion]);
   }
 
   return (
@@ -60,13 +91,21 @@ export function AuszugListe({ auszuege, onBearbeiten }: { auszuege: AuszugZeile[
         danger={text?.danger ?? false}
         onConfirm={() => rueckfrage && ausfuehren(rueckfrage)}
         onClose={() => setRueckfrage(null)}
+        {...(rueckfrage && { facts: fakten(rueckfrage.auszug, konto) })}
       >
+        {warnungen.length > 0 && <div className="banner banner-warn">{warnungen.join(" ")}</div>}
         <p>{text?.text}</p>
       </ConfirmDialog>
       {auszuege.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
-          Noch kein Kontoauszug. Lade ihn mit „Auszug hochladen“ hoch und wähle seine Umsätze.
-        </p>
+        <>
+          <p className="muted">Noch kein Kontoauszug. Lade einen Auszug hoch und wähle seine Umsätze.</p>
+          <div>
+            <button type="button" className="btn btn-primary" onClick={onNeu}>
+              <Icon name="upload" size={16} />
+              Auszug hochladen
+            </button>
+          </div>
+        </>
       ) : (
         <table className="report-table stack-table">
           <thead>
@@ -81,7 +120,7 @@ export function AuszugListe({ auszuege, onBearbeiten }: { auszuege: AuszugZeile[
               <th scope="col" className="num">
                 Ende
               </th>
-              <th scope="col">Stand</th>
+              <th scope="col">Status</th>
               <th scope="col">
                 <span className="visually-hidden">Aktion</span>
               </th>
@@ -118,17 +157,7 @@ function Zeile({
   onBearbeiten: () => void;
   onAktion: (aktion: Aktion) => void;
 }) {
-  const betrag = (cent: number | null) => (cent === null ? "–" : formatEuro(cent));
-  const hinweise = a.cancelledAt
-    ? []
-    : saldenHinweise(
-        auszugSaldenPruefung({
-          anfang: a.openingBalance,
-          ende: a.closingBalance,
-          betraege: [a.sum],
-          vorgaengerEnde: vorgaengerEnde(auszuege, a),
-        }),
-      );
+  const hinweise = hinweiseZu(a, auszuege);
   const punkte: ActionMenuItem[] = a.cancelledAt
     ? []
     : a.lockedAt
@@ -140,11 +169,11 @@ function Zeile({
         ];
   return (
     <tr style={a.cancelledAt ? { color: "var(--muted)" } : undefined}>
-      <td data-label="Auszug">
+      <td data-label="Auszug" style={{ overflowWrap: "anywhere" }}>
         <NewTabLink href={`/api/bankauszug/${a.id}`}>{auszugName(a)}</NewTabLink>
         <div className="small muted">{a.filename}</div>
         {hinweise.map((h) => (
-          <div key={h} className="small muted">
+          <div key={h} className="small" style={{ color: "var(--warn-ink)" }}>
             {h}
           </div>
         ))}
@@ -158,9 +187,11 @@ function Zeile({
       <td data-label="Ende" className="num">
         {betrag(a.closingBalance)}
       </td>
-      <td data-label="Stand">
+      <td data-label="Status">
         {a.cancelledAt ? (
-          <Status detail={formatDate(a.cancelledAt.slice(0, 10))}>Storniert</Status>
+          <Status tone="danger" detail={`am ${formatDate(a.cancelledAt)}`}>
+            Storniert
+          </Status>
         ) : a.lockedAt ? (
           <Status tone="ok">Festgeschrieben</Status>
         ) : (

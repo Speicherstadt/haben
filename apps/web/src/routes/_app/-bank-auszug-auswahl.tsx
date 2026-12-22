@@ -7,14 +7,16 @@ export type Kandidat = Awaited<ReturnType<typeof getAuszugKandidaten>>[number];
 /** Die Umsätze zum Zeitraum als Kästchen; vorgewählt sind die im Zeitraum, die davor und danach sind gekennzeichnet */
 export function UmsatzAuswahl({
   kandidaten,
+  laedt,
   gewaehlt,
   onWahl,
 }: {
   kandidaten: Kandidat[] | null;
+  laedt: boolean;
   gewaehlt: (k: Kandidat) => boolean;
   onWahl: (id: string, an: boolean) => void;
 }) {
-  if (!kandidaten) return <p className="small muted">Die Umsätze erscheinen, sobald der Zeitraum steht.</p>;
+  if (!kandidaten) return <p className="small muted">{laedt ? "Lädt …" : "Die Umsätze erscheinen, sobald der Zeitraum steht."}</p>;
   if (kandidaten.length === 0) return <p className="small muted">Keine Umsätze in diesem Zeitraum, die auf keinem anderen Auszug liegen.</p>;
   return (
     <fieldset className="korrektur-auswahl">
@@ -26,7 +28,10 @@ export function UmsatzAuswahl({
             {formatDate(k.bookingDate)} · {k.counterpartyName || "–"}
             <span className="small muted">{[!k.imZeitraum && "außerhalb des Zeitraums", k.dublette && "Dublette", k.purpose].filter(Boolean).join(" · ")}</span>
           </span>
-          <span className="amount">{formatEuro(k.amount)}</span>
+          <span className="amount">
+            {k.amount > 0 ? "+" : "−"}
+            {formatEuro(Math.abs(k.amount))}
+          </span>
         </label>
       ))}
     </fieldset>
