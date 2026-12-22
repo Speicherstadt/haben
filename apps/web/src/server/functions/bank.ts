@@ -83,7 +83,8 @@ export const getBankOverview = createServerFn({ method: "GET" })
     const shown = allAccounts ? accounts : [accounts.find((a) => a.id === data.konto) ?? accounts[0]].filter((a) => a !== undefined);
     const transactions = shown.length > 0 ? await umsatzauswahl(shown, data.filter, suche, { feld: data.sort, richtung: data.dir }) : [];
     const dienstleister = new Set(accounts.filter((a) => a.purpose === "zahlungsdienstleister").map((a) => a.id));
-    const selectedId = data.umsatz ?? vorauswahlUmsatz(transactions, dienstleister)?.id;
+    const vorauswahlId = vorauswahlUmsatz(transactions, dienstleister)?.id;
+    const selectedId = data.umsatz ?? vorauswahlId;
     const found = selectedId ? await transactionDetail(selectedId) : null;
     const detail = found && shown.some((a) => a.id === found.transaction.bankAccountId) ? found : null;
     // Das gewählte Konto; in „Alle Konten“ das des gewählten Umsatzes, nach dessen Zweck sich die Buchungsarten richten
@@ -108,6 +109,7 @@ export const getBankOverview = createServerFn({ method: "GET" })
           : null,
       excludedAccounts: (await listExcludedAccounts()).map((a) => ({ ...a, excludedAt: a.excludedAt?.toISOString() ?? null })),
       transactions,
+      vorauswahlId,
       /** Steht die Liste an ihrer Grenze von 500, die Zahl aller Treffer (#1974) */
       grenze: await listenGrenze(
         shown.map((a) => a.id),

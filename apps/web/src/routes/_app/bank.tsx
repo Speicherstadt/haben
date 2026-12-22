@@ -122,7 +122,8 @@ function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined
   const router = useRouter();
   const [gewechselt, setGewechselt] = useState<{ fuer: T; details: Awaited<ReturnType<typeof getBankTransaction>> } | null>(null);
   const aktuell = gewechselt?.fuer === geladen ? { ...geladen, ...gewechselt.details } : geladen;
-  const ziel = umsatz ?? geladen.detail?.transaction.id;
+  // Ein Direktlink kann auf einen Umsatz außerhalb der Liste zeigen. Ohne ihn gilt wieder die Vorauswahl der Liste.
+  const ziel = umsatz ?? geladen.vorauswahlId;
   const zuLaden = ziel !== aktuell.detail?.transaction.id ? ziel : undefined;
   useEffect(() => {
     if (!zuLaden) return;
@@ -136,7 +137,7 @@ function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined
     );
     return () => vorbei.abort();
   }, [geladen, zuLaden, router]);
-  return aktuell;
+  return ziel ? aktuell : { ...geladen, detail: null };
 }
 
 function BankPage() {
