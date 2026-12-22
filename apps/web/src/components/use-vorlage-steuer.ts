@@ -12,7 +12,7 @@ export type VorlageVorgaben = Partial<KontaktSteuer> & { paymentTermDays?: numbe
  * Umsatzsteuer (#2512) und Zahlungsziel (#2585) einer Vorlage beim Kundenwechsel, wie im Rechnungseditor: In einer neuen
  * Vorlage folgen sie der Vorgabe des Kunden; selbst gewählt oder schon an der gespeicherten Vorlage bleiben sie, jedes für
  * sich. `setAbschnitte` ersetzt `set` für die Abschnitte, damit eine Änderung an Umsatzsteuer, Vorschrift, Hinweis oder
- * Zahlungsziel sie festhält. Das Skonto wählt erst jede erzeugte Rechnung (invoiceFromRecurring)
+ * Zahlungsziel sie festhält. Das Skonto wählt erst jede erzeugte Rechnung (runOne in rechnungen/recurring.ts)
  */
 export function useVorlageSteuer({
   gespeichert,

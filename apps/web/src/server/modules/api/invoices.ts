@@ -237,11 +237,11 @@ export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResu
   const { externalSource, externalId, ...fields } = request.body as Record<string, unknown>;
   const steuer = await kundenSteuer(contact, fields);
   const company = await loadCompany();
-  // Zahlungsziel und Skonto ohne Angabe wie im Editor: vom Kunden, sonst aus den Firmendaten (#2585)
-  const merged = { ...(await newDraftDefaults(request.today)), ...contactDefaults(contact), ...zahlungsVorgabe(company, contact), ...steuer, ...fields };
-  // Das Skonto passend zu einem gesendeten Zahlungsziel; in Fremdwährung und bei Lastschrift keins
-  if (!("skonto" in fields))
-    merged.skonto = isEuro(fields.currency) && fields.paymentMethod !== "lastschrift" ? zahlungsVorgabe(company, contact, merged.paymentTermDays).skonto : [];
+  // Zahlungsziel und Skonto ohne Angabe wie im Editor: vom Kunden, sonst aus den Firmendaten (#2585), das Skonto passend zu
+  // einem gesendeten Zahlungsziel; in Fremdwährung und bei Lastschrift keins
+  const zahlung = zahlungsVorgabe(company, contact, shape.data.paymentTermDays);
+  if (!isEuro(fields.currency) || fields.paymentMethod === "lastschrift") zahlung.skonto = [];
+  const merged = { ...(await newDraftDefaults(request.today)), ...contactDefaults(contact), ...zahlung, ...steuer, ...fields };
   const input = validate(draftSchema, merged);
   if ("failure" in input) return input.failure;
   if (steuer) input.data.lines = mitFestemSatz(input.data.lines, input.data.taxTreatment);

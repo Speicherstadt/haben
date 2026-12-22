@@ -91,6 +91,7 @@ export function InvoiceEditorDialogs({ editor }: { editor: InvoiceEditorModel })
       <NewContactDialog
         rolle="kunde"
         name={newContactName}
+        firmenZahlungsziel={editor.companyPaymentTermDays}
         onSaved={(saved) => chooseContact(saved.id, saved)}
         onPickExisting={(id) => chooseContact(id)}
         onClose={() => setNewContactName(null)}

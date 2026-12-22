@@ -20,6 +20,7 @@ export function NewContactDialog({
   name,
   prefill = {},
   ibanSuggestion = null,
+  firmenZahlungsziel,
   onSaved,
   onPickExisting,
   onClose,
@@ -31,6 +32,8 @@ export function NewContactDialog({
   prefill?: Partial<ContactInput>;
   /** IBAN vom Beleg zum ausdrücklichen Übernehmen (#329) */
   ibanSuggestion?: IbanSuggestion | null;
+  /** Zahlungsziel aus den Einstellungen, wo gleich eine Rechnung an den neuen Kunden entsteht (#2585) */
+  firmenZahlungsziel?: number;
   onSaved: (saved: SavedContact) => void;
   onPickExisting: (id: string) => void;
   onClose: () => void;
@@ -43,6 +46,7 @@ export function NewContactDialog({
         anlegenText={ANLEGEN[rolle]}
         prefill={{ ...prefill, ...(name ? { name } : {}), isCustomer: rolle === "kunde", isSupplier: rolle === "lieferant" }}
         ibanSuggestion={ibanSuggestion}
+        {...(firmenZahlungsziel === undefined ? {} : { firmenZahlungsziel })}
         onSaved={(saved) => {
           onSaved(saved);
           // Die Kontaktliste neu laden; die übrigen Eingaben bleiben stehen, das Formular wird nicht neu aufgebaut

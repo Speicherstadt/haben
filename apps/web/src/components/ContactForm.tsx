@@ -95,7 +95,7 @@ interface ContactFormProps {
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
   /** Kleinunternehmerregelung der Firma (#2512): Nur damit steht die Auswahl „Umsatzsteuer“ da; Dialoge lassen die Vorgabe, wie sie ist */
   kleinunternehmer?: boolean;
-  /** Zahlungsziel aus den Einstellungen (#2585), das ohne eigenes am Kontakt gilt; Dialoge nennen es nicht */
+  /** Zahlungsziel aus den Einstellungen (#2585), das ohne eigenes am Kontakt gilt; ohne Angabe kein Hinweis auf zu lange Skontostufen */
   firmenZahlungsziel?: number;
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
   anlegenText?: string;

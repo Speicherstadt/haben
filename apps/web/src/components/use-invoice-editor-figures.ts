@@ -65,25 +65,36 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
 
 export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInvoiceEditorFigures>;
 
+/** Zahlungsziel: selbst eingetragen oder vom Kunden (#2585), dann mit seinem Skonto */
+function zahlungszielChoices(state: InvoiceEditorState, { term, termValid }: { term: number; termValid: boolean }) {
+  const { companyPaymentTermDays, companySkonto, setPaymentTermDays, setSkontoRows, setZielFest, touch, zielFest } = state;
+
+  /** Eigene Eingabe: Das Zahlungsziel folgt danach nicht mehr dem Kunden */
+  function choosePaymentTerm(value: string) {
+    setZielFest(true);
+    touch(setPaymentTermDays)(value);
+  }
+
+  /**
+   * Zahlungsziel des neuen Kunden, solange es niemand selbst eingetragen hat, und sein Skonto, gemessen am geltenden Ziel. Ein
+   * geleertes Kundenfeld bringt beides aus den Firmendaten zurück: Stufen des alten Kunden wären länger als deren Ziel.
+   */
+  function zahlungNachKunde(chosen: ContactOption | SavedContact | undefined) {
+    // Ein ungültig eingetragenes Ziel filtert nicht; „Zahlungsziel“ zeigt dann den Fehler
+    const festes = zielFest ? (termValid ? term : Number.POSITIVE_INFINITY) : undefined;
+    const firma = { paymentTermDays: companyPaymentTermDays, skonto: companySkonto };
+    const vorgabe = zahlungsVorgabe(firma, chosen && { paymentTermDays: chosen.paymentTermDays, skonto: chosen.skonto ?? null }, festes);
+    if (!zielFest) setPaymentTermDays(String(vorgabe.paymentTermDays));
+    if (chosen || !zielFest) setSkontoRows(toSkontoRows(vorgabe.skonto));
+  }
+
+  return { choosePaymentTerm, zahlungNachKunde };
+}
+
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
-function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, { term, termValid }: { term: number; termValid: boolean }) {
-  const {
-    abschlaege,
-    bankverbindungen,
-    companyPaymentTermDays,
-    companySkonto,
-    contactId,
-    contactPersons,
-    contacts,
-    deducts,
-    delivery,
-    kind,
-    mandates,
-    quoteId,
-    quotes,
-    touch,
-  } = state;
-  const { kleinunternehmer, lines, steuerFest, taxTreatment, zielFest } = state;
+function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, zahlungsziel: { term: number; termValid: boolean }) {
+  const { abschlaege, bankverbindungen, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
+  const { kleinunternehmer, lines, steuerFest, taxTreatment } = state;
   const {
     setBankverbindungId,
     setContactId,
@@ -94,16 +105,14 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setLanguage,
     setLines,
     setMandateId,
-    setPaymentTermDays,
     setQuoteId,
     setExemptionReason,
-    setSkontoRows,
     setSteuerFest,
     setTaxDetails,
     setTaxTreatment,
     setVariant,
-    setZielFest,
   } = state;
+  const { choosePaymentTerm, zahlungNachKunde } = zahlungszielChoices(state, zahlungsziel);
   /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
   const suggestedDeducts = (forQuote: string, forContact = contactId) =>
     abschlaege.filter((a) => a.contactId === forContact && (!forQuote || a.quoteId === forQuote)).map((a) => a.id);
@@ -136,22 +145,6 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setExemptionReason(neu.exemptionReason);
     // Auf den neuesten Stand: setLanguage hat die Positionen eben erst übersetzt (#2150)
     setLines((prev) => steuerBeiKundenwechsel(chosen, kleinunternehmer, taxTreatment, prev).lines);
-  }
-
-  /** Eigene Eingabe: Das Zahlungsziel folgt danach nicht mehr dem Kunden (#2585) */
-  function choosePaymentTerm(value: string) {
-    setZielFest(true);
-    touch(setPaymentTermDays)(value);
-  }
-
-  /** Zahlungsziel des neuen Kunden (#2585), solange es niemand selbst eingetragen hat, und sein Skonto, gemessen am geltenden Ziel */
-  function zahlungNachKunde(chosen: ContactOption | SavedContact | undefined) {
-    // Ein ungültig eingetragenes Ziel filtert nicht; „Zahlungsziel“ zeigt dann den Fehler
-    const festes = zielFest ? (termValid ? term : Number.POSITIVE_INFINITY) : undefined;
-    const firma = { paymentTermDays: companyPaymentTermDays, skonto: companySkonto };
-    const vorgabe = zahlungsVorgabe(firma, chosen && { paymentTermDays: chosen.paymentTermDays, skonto: chosen.skonto ?? null }, festes);
-    if (!zielFest) setPaymentTermDays(String(vorgabe.paymentTermDays));
-    if (chosen) setSkontoRows(toSkontoRows(vorgabe.skonto));
   }
 
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */

@@ -28,6 +28,8 @@ export interface KontaktWeitereWerte {
 }
 
 const tage = (n: number) => `${n} ${n === 1 ? "Tag" : "Tage"}`;
+/** Nach „von“ */
+const tagen = (n: number | string) => `${n} ${String(n) === "1" ? "Tag" : "Tagen"}`;
 
 /**
  * Hinweis auf eigene Skontostufen, die ohne eigenes Zahlungsziel auf neuen Rechnungen entfallen, weil ihre Frist länger ist als
@@ -43,9 +45,9 @@ export function skontoZielHinweis(stufen: readonly SkontoStufe[], zahlungsziel: 
     .join(", ")
     .replace(/, (\d+)$/, " und $1");
   return (
-    `Die ${eine ? "Skontofrist" : "Skontofristen"} von ${fristen} Tagen ${eine ? "ist" : "sind"} länger als das Zahlungsziel aus den Einstellungen ` +
+    `Die ${eine ? "Skontofrist" : "Skontofristen"} von ${tagen(fristen)} ${eine ? "ist" : "sind"} länger als das Zahlungsziel aus den Einstellungen ` +
     `(${tage(firmenZahlungsziel)}) und ${eine ? "entfällt" : "entfallen"} auf neuen Rechnungen. ` +
-    `Trage bei diesem Kunden ein eigenes Zahlungsziel ein, damit sie ${eine ? "gilt" : "gelten"}.`
+    `Trage bei diesem Kunden ein Zahlungsziel von mindestens ${tagen(zuLang.at(-1)!.days)} ein, damit sie ${eine ? "gilt" : "gelten"}.`
   );
 }
 
