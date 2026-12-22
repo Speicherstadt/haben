@@ -303,6 +303,10 @@ export const company = pgTable(
     extractionTokensPerMinute: integer("extraction_tokens_per_minute"),
     /** Höchstens so viele Belege liest Haben gleichzeitig aus */
     extractionMaxParallel: smallint("extraction_max_parallel").notNull().default(4),
+    /** Nach einem vorübergehenden Fehler erneut auslesen (#3627): nach so vielen Minuten, höchstens so oft; beide null = nie */
+    extractionRetryMinutes: smallint("extraction_retry_minutes"),
+    /** Versuche einschließlich des ersten */
+    extractionRetryAttempts: smallint("extraction_retry_attempts"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -319,6 +323,10 @@ export const company = pgTable(
       sql`(${t.postanschriftStrasse} = '') = (${t.postanschriftPlz} = '') and (${t.postanschriftPlz} = '') = (${t.postanschriftOrt} = '')`,
     ),
     check("company_extraction_max_parallel", sql`${t.extractionMaxParallel} between 1 and 20`),
+    check(
+      "company_extraction_retry",
+      sql`(${t.extractionRetryMinutes} is null and ${t.extractionRetryAttempts} is null) or (${t.extractionRetryMinutes} is not null and ${t.extractionRetryAttempts} is not null and ${t.extractionRetryMinutes} between 1 and 1440 and ${t.extractionRetryAttempts} between 2 and 10)`,
+    ),
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
     // Kreditoren 70000 bis 99999: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, jeweils S. 36 (PERSONENKONTO_BEREICH)
@@ -3258,6 +3266,10 @@ export const documents = pgTable(
     extractionError: text("extraction_error"),
     /** Platz in der Warteschlange der KI-Auslesung (#1735), kleiner kommt zuerst; null, solange der Beleg nicht wartet oder ausgelesen wird */
     extractionQueuePosition: bigint("extraction_queue_position", { mode: "number" }),
+    /** Versuche der Auslesung seit dem letzten Anstoß von Hand oder beim Hochladen (#3627); null = noch keiner gescheitert */
+    extractionAttempt: smallint("extraction_attempt"),
+    /** Wann Haben nach einem vorübergehenden Fehler erneut ausliest (#3627); null = kein Versuch ausstehend */
+    extractionRetryAt: timestamp("extraction_retry_at", { withTimezone: true }),
     /** Rohdaten der Auslesung zum Nachvollziehen */
     extraction: jsonb("extraction").$type<Record<string, unknown>>(),
     supplierName: text("supplier_name").notNull().default(""),

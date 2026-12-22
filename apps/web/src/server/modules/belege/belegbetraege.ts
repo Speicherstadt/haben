@@ -55,3 +55,9 @@ export function euroAmounts(input: {
   }
   return originals.map((o, i) => ({ ...o, net: euro[i]!.net, tax: euro[i]!.tax }));
 }
+
+/** Summe der Zeilen ohne Steuer */
+export const nettosumme = (zeilen: readonly { net: Cents }[]): Cents => zeilen.reduce<Cents>((total, a) => total + a.net, 0);
+
+/** Summe der Zeilen, Netto und Steuer */
+export const bruttosumme = (zeilen: readonly { net: Cents; tax: Cents }[]): Cents => zeilen.reduce<Cents>((total, a) => total + a.net + a.tax, 0);

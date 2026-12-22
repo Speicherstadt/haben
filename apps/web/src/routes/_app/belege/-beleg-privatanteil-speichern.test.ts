@@ -271,11 +271,30 @@ it("verhindert, dass 90,01 % bei 34,99 € als abziehbare 90 % gespeichert werde
 });
 
 it("meldet, wenn eine korrigierte Belegsteuer die 90-%-Grenze verschieben würde (#2078)", () => {
+  // Zwei Geräte zu je 90 % runden gemeinsam (#3035): Von 19,32 € bekommt das erste einen Cent mehr als seine 90 %
+  const [p, q] = positionenAusDetail([gespeichert("hardware", 1900, 10_000, 1_900), gespeichert("hardware", 1900, 3_000, 570)], [], false, "brutto");
+  const positionen = [p!, neuerAnteil(p!.key, 999, "90", 1900), q!, neuerAnteil(q!.key, 998, "90", 1900)];
+  const meldung = (steuer: Record<number, string>) => {
+    const z = zeilen(positionen, steuer);
+    const zahlen = documentFigures(felder(), z, data, false);
+    expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual([]);
+    return documentFieldErrors(felder(), z, zahlen)["position-privat-999"];
+  };
+  expect(meldung({})).toBeNull();
+  expect(meldung({ 1900: "19,32" })).toMatch(/Rundung/);
+});
+
+it("90 % privat von einer korrigierten Belegsteuer bleiben 90 % und lassen sich speichern (#2078)", () => {
   const [p] = positionenAusDetail([gespeichert("hardware", 1900, 10_000, 1_900)], [], false, "brutto");
   const z = zeilen([p!, neuerAnteil(p!.key, 999, "90", 1900)], { 1900: "18,99" });
   const zahlen = documentFigures(felder(), z, data, false);
-  expect(zahlen.vorsteuerBeleg.saetzeOhneAbzug).toEqual([]);
-  expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/Rundung/);
+  expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toBeNull();
+  // 118,99 € × 90 % = 107,09 € privat, 18,99 € × 90 % = 17,09 €
+  const input = documentInputSchema.parse(documentInput(felder(), z, zahlen));
+  expect(positionenDerEingabe(input, betraegeDerEingabe(input)).map((x) => [x.net, x.tax])).toEqual([
+    [1_000, 190],
+    [9_000, 1_709],
+  ]);
 });
 
 it.each([

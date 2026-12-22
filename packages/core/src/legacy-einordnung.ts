@@ -169,8 +169,8 @@ export interface LegacyVatPaymentInput {
  * bucht auf das Konto der Vorauszahlungen. Erkennbar an der Belegnummer, die Lexware Office selbst vergibt, oder am
  * Finanzamt als Kontakt mit Umsatzsteuer in Kategorie bzw. Nummer, wie Haben die Lastschrift im Bankabgleich erkennt
  * (TAX_OFFICE, VAT_PURPOSE). Eine Zahllast trägt selbst keine Vorsteuer; andere Steuern desselben Finanzamts bleiben außen vor.
- * Aus sevDesk am Buchungskonto: jede Position auf den Umsatzsteuer-Vorauszahlungen oder der Sondervorauszahlung (SKR03
- * 1780, 1781; SKR04 3820, 3830).
+ * Aus sevDesk am Buchungskonto: jede Position auf einem Verrechnungskonto der Umsatzsteuer (legacy-kontoart.ts), etwa den
+ * Vorauszahlungen oder der Sondervorauszahlung (SKR03 1780, 1781; SKR04 3820, 3830).
  */
 export function isLegacyVatPayment(voucher: LegacyVatPaymentInput): boolean {
   if (voucher.tax !== 0) return false;

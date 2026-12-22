@@ -190,8 +190,8 @@ describe.skipIf(!testDatabaseUrl).each([
   });
 
   it("sperrt einen Beleg, der nur teils auf einem solchen Konto steht", () => {
-    expect(item("B-2025-0105")?.blocker).toMatch(/^teils Privates, Darlehen oder Steuern vom Einkommen – /);
-    expect(item("B-2025-0107")?.blocker).toMatch(/^teils Privates, Darlehen oder Steuern vom Einkommen – /);
+    expect(item("B-2025-0105")?.blocker).toMatch(/^teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /);
+    expect(item("B-2025-0107")?.blocker).toMatch(/^teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /);
   });
 
   it("zeigt einen offenen Einnahmebeleg mit Grund statt ohne", () => {

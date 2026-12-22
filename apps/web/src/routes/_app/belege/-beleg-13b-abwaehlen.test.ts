@@ -12,6 +12,7 @@ import {
   type SteuerLautBeleg,
 } from "./-beleg-positionen.ts";
 import { entnahme, neuerAnteil } from "./-beleg-privatanteil.ts";
+import { oeffne } from "./-beleg-steuer-testhilfe.ts";
 import { documentActions } from "./-beleg-zustand.ts";
 
 // Die Server-Funktion liest beim Import die Umgebung; die Aktionen der Maske rufen sie nicht auf
@@ -28,7 +29,7 @@ const brutto = (betrag: string, taxRate: number) => aenderePosition({ ...neuePos
 const zweiZuNeunzehn = () => [brutto("11,93", 1900), brutto("11,93", 1900)];
 
 /** Die Aktionen der Maske auf einem Stand ohne React; die Setter schreiben ihn wie useState fort */
-function maske(positionen: PositionState[], eingetragen: SteuerLautBeleg = {}) {
+function maske(positionen: PositionState[], eingetragen: SteuerLautBeleg = {}, abrechnung = false) {
   const stand = { positionen, basis: "brutto" as Basis, steuerLautBeleg: eingetragen, reverseCharge: null as SelfAssessedTax | null };
   const steuerGehalten = { current: new Set<number>() };
   const setter =
@@ -48,6 +49,7 @@ function maske(positionen: PositionState[], eingetragen: SteuerLautBeleg = {}) {
         setDirty: () => {},
       } as unknown as DocumentRows,
       [],
+      abrechnung,
     );
   return {
     stand,
@@ -225,4 +227,14 @@ describe("Zurück auf 0 % beim Abwählen von § 13b", () => {
     expect(f.stand.positionen.map((p) => p.taxRate)).toEqual([0, 0]);
     expect(entnahme(f.stand.positionen[0]!, f.stand.positionen[1]!, "netto")).toEqual({ net: 4_000, tax: 0 });
   });
+});
+
+it("Umschalten bei einer Abrechnung über einen Zeitraum: Die Steuer laut Beleg gehört zur Differenz, nicht zu „davon privat“ (#3005)", () => {
+  const zeilen = [
+    ["telefon", 8_740, 1_660],
+    ["privatentnahme", 1_260, 240],
+  ] as const;
+  const { stand, umschalten } = maske(oeffne(zeilen, "brutto", [{}, { parentId: 1 }]).positionen, { 1900: "5,00" }, true);
+  umschalten("netto");
+  expect(stand.positionen[1]!.privatBetrag).toBe("12,60");
 });

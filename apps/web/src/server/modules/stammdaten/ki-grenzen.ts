@@ -11,13 +11,21 @@ import { loadCompany } from "./company.ts";
 
 const grenze = z.number().int().min(1).max(100_000_000).nullable();
 
-export const extractionLimitsSchema = z.object({
-  maxTokensPerRequest: grenze,
-  requestsPerMinute: grenze,
-  tokensPerMinute: grenze,
-  /** Höchstens so viele Belege gleichzeitig */
-  maxParallel: z.number().int().min(1).max(20),
-});
+export const extractionLimitsSchema = z
+  .object({
+    maxTokensPerRequest: grenze,
+    requestsPerMinute: grenze,
+    tokensPerMinute: grenze,
+    /** Höchstens so viele Belege gleichzeitig */
+    maxParallel: z.number().int().min(1).max(20),
+    /** Nach einem vorübergehenden Fehler erneut auslesen (#3627): Wartezeit in Minuten und Versuche, den ersten mitgezählt */
+    retryMinutes: z.number().int().min(1).max(1440).nullable(),
+    retryAttempts: z.number().int().min(2).max(10).nullable(),
+  })
+  .refine((v) => (v.retryMinutes === null) === (v.retryAttempts === null), {
+    message: "Wartezeit und Versuche nur zusammen",
+    path: ["retryAttempts"],
+  });
 
 export type ExtractionLimitsInput = z.infer<typeof extractionLimitsSchema>;
 
@@ -32,6 +40,8 @@ export async function saveExtractionLimits(actor: string, input: ExtractionLimit
         extractionRequestsPerMinute: limits.requestsPerMinute,
         extractionTokensPerMinute: limits.tokensPerMinute,
         extractionMaxParallel: limits.maxParallel,
+        extractionRetryMinutes: limits.retryMinutes,
+        extractionRetryAttempts: limits.retryAttempts,
         updatedAt: new Date(),
       })
       .where(eq(schema.company.id, 1)),
