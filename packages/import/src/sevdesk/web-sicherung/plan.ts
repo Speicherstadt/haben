@@ -10,6 +10,7 @@ import { SEV_WAY_TYPES } from "../kontaktwege.ts";
 import { isSevDunning } from "../mahnung.ts";
 import { isSevCreditNoteImportable, isSevInvoiceImportable, isSevVoucherImportable } from "../map.ts";
 import { type SevPositionenArt, sevPositionenQuelle } from "../positionen-quelle.ts";
+import { sevEmailFilter } from "../types-zusatzdaten.ts";
 import type { SevCreditNote, SevInvoice, SevOrder, SevVoucher } from "../types.ts";
 import { isSevVatReportArchivable, mapSevVatReport } from "../voranmeldung.ts";
 
@@ -246,6 +247,8 @@ async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: 
   await schritt("Ordner der Dateiablage", () => alle(client.archiveList("DocumentFolder")));
   await schritt("Zeiten", () => alle(client.archiveList("ContactTimeTracking")));
   await schritt("Textvorlagen", () => alle(client.archiveList("TextTemplate")));
+  for (const { id } of (await schritt("E-Mails", () => alle(client.archiveList("Email")))) ?? [])
+    await schritt(`Anhänge der E-Mail ${id}`, () => alle(client.archiveList("Document", sevEmailFilter(String(id)))));
   return jahre;
 }
 

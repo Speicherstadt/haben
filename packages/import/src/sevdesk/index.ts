@@ -49,13 +49,16 @@ export type {
   SevContactTimeTracking,
   SevContactWithDetails,
   SevDocumentFolder,
+  SevEmail,
   SevFeed,
   SevStoredDocument,
   SevTag,
   SevTagRelation,
   SevTextTemplate,
 } from "./types-zusatzdaten.ts";
+export { sevEmailFilter } from "./types-zusatzdaten.ts";
 export { mapSevStoredDocument, sevFolderPaths, type SevStoredFile } from "./dateiablage.ts";
+export { mapSevEmail, type SevEmailDocuments, type SevSentEmail } from "./emails.ts";
 export { mapSevContactDetails, SEV_EXEMPT_VAT_HINT, sevContactArchiveFields, sevFlag, type SevContactDetails } from "./kontaktfelder.ts";
 export { mapSevContactWays, SEV_WAY_TYPES, sevWaysByContact, type SevWayType } from "./kontaktwege.ts";
 export { mapSevTextTemplate, mapSevTimeTracking, type SevTextTemplateRow, type SevTimeEntry } from "./zeiten.ts";

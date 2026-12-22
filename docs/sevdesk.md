@@ -76,7 +76,7 @@ Nur die API liefert Positionen, Steuerregel, Zahlungsstand, Angebote und Aufträ
 2. **[Artikel](#artikel).**
 3. **Rechnungen, Gutschriften und Belege** mit Positionen, dem PDF bzw. der hochgeladenen Datei und bei E-Rechnungen dem XML. Der Abruf markiert keine Rechnung als versendet. Belege aus einer Vorlage für wiederkehrende Belege bekommen deren Datei, wenn sie nach dem Hochladen entstanden sind; spätere Dateien holt jeder neue Abruf nach.
 4. **[Mahnungen](#mahnungen)** und **[übermittelte Voranmeldungen](#übermittelte-voranmeldungen)**.
-5. **[Bankumsätze](#bankumsätze)**, **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)** und **[Dateiablage, Zeiten und Textvorlagen](#dateiablage-zeiten-und-textvorlagen)**, nur ins Archiv.
+5. **[Bankumsätze](#bankumsätze)**, **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)**, **[Dateiablage, Zeiten und Textvorlagen](#dateiablage-zeiten-und-textvorlagen)** und **[versendete E-Mails](#versendete-e-mails)**, nur ins Archiv.
 6. **Vorlagen** für [wiederkehrende Belege](#vorlagen-für-wiederkehrende-belege) und [Rechnungen](#wiederkehrende-rechnungen), angehalten bzw. pausiert.
 7. **[Auftragsdokumente](#angebote-auftragsbestätigungen-und-lieferscheine).**
 
@@ -233,7 +233,13 @@ Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) k
 
 **Zeiten** und **Textvorlagen** stehen im Archiv und im Jahresexport (`sevdesk/zeiten.csv` je Jahr, `sevdesk/textvorlagen.csv` in jedem Jahr). Offene Zeiten werden keine Leistungen in Haben.
 
-<a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast. Die API nennt je Beleg nur eine Datei; weitere Anhänge eines Belegs in sevDesk sieht Haben nicht, sichere sie bei Bedarf selbst.
+<a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast. sevDesk führt je Beleg eine Datei: Weitere, die du dort hinzufügst, hängt es als Seiten an, und Haben übernimmt die ganze Datei.
+
+### Versendete E-Mails
+
+Was du aus sevDesk zu Rechnungen und Aufträgen verschickt hast, steht als Nachweis des Versands im Archiv und im Jahresexport (`sevdesk/emails.csv`): Zeitpunkt, Absender, Empfänger, Betreff, Text, Nummer der Rechnung oder des Auftrags, Namen und Prüfsummen weiterer Anhänge. Dass das PDF der Rechnung oder des Auftrags mitging, sagt sevDesk nicht. Kopien an weitere Empfänger (Cc, Bcc) nennt sevDesk nicht. Am Versandstatus und an den Buchungen ändert das nichts.
+
+Wie den Verlauf kannst du die E-Mails in Haben nicht einzeln löschen.
 
 ## Vorlagen und Aufträge
 

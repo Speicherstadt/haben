@@ -13,6 +13,7 @@ import ausVorlage from "../../../../../../packages/import/test-fixtures/sevdesk/
 import bankLog from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account-transaction-log.json";
 import bankUmsatz from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account-transaction.json";
 import bankKonto from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account.json";
+import emails from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/emails.json";
 import feed from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/feed.json";
 import mahnungen from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/mahnung-mit-rechnung.json";
 import dauerbelege from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/beleg-wiederkehrend-rv.json";
@@ -206,7 +207,11 @@ function konto({ path, url, list }: SevdeskFakeRequest): Response | undefined {
         { id: "1", objectName: "DocumentFolder", name: "Kunden" },
         { id: "2", objectName: "DocumentFolder", name: "Berliner Kindl GmbH", parent: { id: "1" }, object: { id: "7", objectName: "Contact" } },
       ]);
+    // Versendete E-Mails (#3629), die Anhänge fragt der Umzug je E-Mail ab
+    case "/Email":
+      return list(emails.Email.objects);
     case "/Document":
+      if (url.searchParams.get("object[objectName]") === "Email") return list(url.searchParams.get("object[id]") === "8001" ? emails.Document.objects : []);
       return list([
         {
           id: "DA1",
