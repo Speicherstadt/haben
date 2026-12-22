@@ -30,8 +30,9 @@ const effectiveRaw = (alias: string) => `coalesce(${latestState(`${alias}.id`, "
 /** Was sevDesk nach dem jüngsten Stand zur Zahlung nennt, zum Vergleich mit einer neuen Belegliste (`sameSevPaymentState`) */
 export const effectivePaymentFields = (alias: string) =>
   sql<
-    Pick<SevInvoice, "status" | "paidAmount" | "payDate">
-  >`(select jsonb_build_object('status', stand.raw->'status', 'paidAmount', stand.raw->'paidAmount', 'payDate', stand.raw->'payDate')
+    Pick<SevInvoice, "status" | "paidAmount" | "payDate" | "sumGross">
+  >`(select jsonb_build_object('status', stand.raw->'status', 'paidAmount', stand.raw->'paidAmount', 'payDate', stand.raw->'payDate',
+      'sumGross', stand.raw->'sumGross')
     from (select ${sql.raw(effectiveRaw(alias))} as raw) stand)`;
 
 /** `payDate` nach dem jüngsten Stand, für `settledOn` und `unclearFrom` */

@@ -304,6 +304,14 @@ describe("Zahlungsstand aus einem späteren Abruf (#2645)", () => {
     expect(sameSevPaymentState(offen, raw)).toBe(false);
   });
 
+  it("wertet einen anderen Belegbetrag nur bei einer Teilzahlung als Änderung", () => {
+    const teil = { ...offen, status: "750", paidAmount: 50 };
+    expect(sameSevPaymentState(teil, { ...teil, sumGross: "119.00" })).toBe(true);
+    expect(sameSevPaymentState(teil, { ...teil, sumGross: "238" })).toBe(false);
+    expect(sameSevPaymentState(offen, { ...offen, sumGross: "238" })).toBe(true);
+    expect(sameSevPaymentState(bezahlt, { ...bezahlt, sumGross: "238" })).toBe(true);
+  });
+
   it("wertet teilbezahlt und offen nicht als Änderung, solange der bezahlte Betrag gleich ist", () => {
     expect(sameSevPaymentState(offen, { ...offen, status: "750", paidAmount: "0" })).toBe(true);
   });

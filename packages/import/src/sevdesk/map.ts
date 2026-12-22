@@ -157,12 +157,16 @@ export function mapSevPaymentState(
   return { status: statusName(status, String(raw.status ?? "")), payment: payments(status, gross, comparable ? raw.paidAmount : null, raw.payDate) };
 }
 
-/** Führt sevDesk den Beleg in beiden Antworten gleich: bezahlt oder nicht, bezahlter Betrag (oder teilweise ohne Betrag), Zahldatum? */
+/**
+ * Führt sevDesk den Beleg in beiden Antworten gleich: bezahlt oder nicht, bezahlter Betrag (oder teilweise ohne Betrag), Zahldatum?
+ * Bei einer Teilzahlung zählt auch der Belegbetrag: Von ihm hängt ab, was offen ist.
+ */
 export function sameSevPaymentState(a: SevPaymentFields, b: SevPaymentFields): boolean {
   const key = (r: SevPaymentFields) => {
     const status = sevNumber(r.status);
     const amount = status === PARTLY_PAID && !hasAmount(r.paidAmount) ? "teilweise" : Math.abs(cents(r.paidAmount));
-    return `${status === PAID}|${amount}|${lexDate(r.payDate) ?? ""}`;
+    const partly = status !== PAID && amount !== 0;
+    return `${status === PAID}|${amount}|${lexDate(r.payDate) ?? ""}|${partly ? cents(r.sumGross) : ""}`;
   };
   return key(a) === key(b);
 }
