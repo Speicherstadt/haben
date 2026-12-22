@@ -15,6 +15,8 @@ import { istUstAufrechnung, istUstVerrechnung, ustVerrechnungskonten } from "./u
 const KONTENRAHMEN: Kontenrahmen[] = ["SKR03", "SKR04"];
 /** „Umsatzsteuer laufendes Jahr“ im DATEV-Kontenrahmen 2026 */
 const LAUFEND = { SKR03: "1789", SKR04: "3840" } as const;
+/** „Umsatzsteuerforderungen Vorjahr“ und „Umsatzsteuerforderungen frühere Jahre“ */
+const FORDERUNGEN_VORJAHRE = { SKR03: ["1546", "1539"], SKR04: ["1422", "1425"] } as const;
 
 const zeile = (account: string, debit: number, credit: number, taxCode: string | null = null): JournalZeile => ({ account, debit, credit, taxCode });
 /** Eine Buchung „soll an haben“ wie ein DATEV-Buchungssatz, ohne Steuerschlüssel */
@@ -56,7 +58,8 @@ describe.each(KONTENRAHMEN)("Verrechnungskonten der Umsatzsteuer (%s)", (kr) => 
   const laufend = LAUFEND[kr];
 
   it("erkennt Forderungen und Verbindlichkeiten aus Umsatzsteuer-Vorauszahlungen und ihre Zahlung", () => {
-    const weitere = kr === "SKR03" ? ["1545", "1546", "1797"] : ["1420", "1422", "1425", "3860"];
+    const [ausVorauszahlungen, verbindlichkeit] = kr === "SKR03" ? ["1545", "1797"] : ["1420", "3860"];
+    const weitere = [ausVorauszahlungen, ...FORDERUNGEN_VORJAHRE[kr], verbindlichkeit];
     const steuer = STEUER_KONTEN[kr];
     expect(ustVerrechnungskonten(kr)).toEqual([a.ustVorauszahlung, a.sondervorauszahlung, laufend, steuer.ustVorjahr, steuer.ustFruehereJahre, ...weitere]);
     const bisher = kr === "SKR03" ? ["1780", "1781", "1789", "1790", "1791"] : ["3820", "3830", "3840", "3841", "3845"];
@@ -84,6 +87,7 @@ describe.each(KONTENRAHMEN)("Verrechnungskonten der Umsatzsteuer (%s)", (kr) => 
     const vorjahre = [zeile(ustVorjahr, 0, 7_000), zeile(ustFruehereJahre, 0, 4_000)];
     expect(istUstAufrechnung(kr, [zeile(a.ustVorauszahlung, 11_000, 0), ...vorjahre])).toBe(true);
     expect(istUstAufrechnung(kr, satz(ustVorjahr, ustFruehereJahre, 4_000))).toBe(false);
+    for (const konto of FORDERUNGEN_VORJAHRE[kr]) expect(istUstAufrechnung(kr, satz(a.ustVorauszahlung, konto, 500)), konto).toBe(true);
     // Im Sammelabschluss steht zusätzlich „Umsatzsteuer laufendes Jahr“.
     const abschluss = [zeile(laufend, 13_000, 0), zeile(a.ustVorauszahlung, 0, 2_000), ...vorjahre];
     expect(istUstAufrechnung(kr, abschluss)).toBe(false);

@@ -14,7 +14,8 @@ import { STEUER_KONTEN } from "./steuerzahlung.ts";
 /** „Umsatzsteuer laufendes Jahr“ im Abschluss einer Kanzlei. */
 const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
 
-const FORDERUNGEN_VORJAHRE = { SKR03: ["1546"], SKR04: ["1422", "1425"] } as const;
+/** „Umsatzsteuerforderungen Vorjahr“ und „frühere Jahre“. SKR03 1539 gibt es seit 2025 (DATEV-Kontenrahmenänderungen 2024/2025). */
+const FORDERUNGEN_VORJAHRE = { SKR03: ["1546", "1539"], SKR04: ["1422", "1425"] } as const;
 const DATEV_FORDERUNGEN_VERBINDLICHKEITEN = {
   SKR03: ["1545", ...FORDERUNGEN_VORJAHRE.SKR03, "1797"],
   SKR04: ["1420", ...FORDERUNGEN_VORJAHRE.SKR04, "3860"],
