@@ -688,8 +688,9 @@ test("Abweichende IBAN auf einem PDF: Hinweis mit Fundstelle vor und nach dem Bu
   await expect(angesagt).toHaveCount(1);
   // Beim Laden bleibt die Seite oben, auch wenn der Hinweis nicht ganz ins Fenster passt
   await page.setViewportSize({ width: 320, height: 480 });
+  // Über die Liste: Dieselbe Adresse noch einmal geladen behielte die gescrollte Stelle
+  await go("/belege");
   await go(kiIbanBeleg);
-  await warteAufHydrierung(page);
   await hinweisSteht();
   await expect(pruefen).not.toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);

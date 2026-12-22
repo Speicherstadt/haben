@@ -174,7 +174,8 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
         booked={doc.lockedAt !== null}
         hasContact={doc.supplierContactId !== null}
       />
-      <KiIbanHinweis abweichung={data.kiIbanAbweichung} />
+      {/* key: Beim Wechsel zu einem anderen Beleg gilt der Hinweis als mitgeladen, die Seite springt nicht */}
+      <KiIbanHinweis key={doc.id} abweichung={data.kiIbanAbweichung} />
       {geprueft && doc.status === "gebucht" && (
         <div className="banner banner-ok" role="status">
           <Icon name="check" />

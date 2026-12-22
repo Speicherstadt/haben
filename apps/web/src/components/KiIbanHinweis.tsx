@@ -1,38 +1,61 @@
 import { gruppierteIban } from "@haben/core";
-import { useId } from "react";
+import { useId, useState } from "react";
+import { useRevealWhen } from "../lib/use-page-head.ts";
 import type { KiIbanAbweichung } from "../server/modules/belege/index.ts";
 import { Icon } from "./Icon.tsx";
 
 /**
+ * Die Abweichung, wenn sie erst auf der offenen Seite dazukam, etwa nach „Speichern“ mit einem neuen Kontakt. War sie
+ * schon beim Laden da, null: Dann soll die Seite nicht springen.
+ */
+function useNeueAbweichung(abweichung: KiIbanAbweichung | null): string | null {
+  const paar = abweichung && `${abweichung.kontaktIban} ${abweichung.geleseneIban}`;
+  const [stand, setStand] = useState({ paar, neu: false });
+  if (stand.paar !== paar) setStand({ paar, neu: true });
+  return stand.neu ? stand.paar : null;
+}
+
+/**
  * Von der KI gelesene IBAN gegen die des Kontakts am Beleg (#487), im Aufbau von IbanCheck. Nur ein Hinweis: Die KI kann
- * sich verlesen, deshalb gibt es hier nichts zu entscheiden, und unter Überweisungen bleibt der Beleg wählbar.
+ * sich verlesen, deshalb gibt es hier nichts zu entscheiden, und unter Überweisungen bleibt der Beleg wählbar. Der Text
+ * nennt weder „Rechnung“ noch „bezahlen“, denn er steht auch an einer Gutschrift.
  */
 export function KiIbanHinweis({ abweichung }: { abweichung: KiIbanAbweichung | null }) {
   const headingId = useId();
-  if (!abweichung) return null;
-  const { kontaktIban, geleseneIban, fundstelle } = abweichung;
+  const ref = useRevealWhen<HTMLElement>(useNeueAbweichung(abweichung));
   return (
-    <section className="banner" aria-labelledby={headingId} style={{ flexDirection: "column", gap: 8 }}>
-      <h2 id={headingId} style={{ margin: 0, fontSize: 15, display: "flex", gap: 8, alignItems: "center" }}>
-        <Icon name="alert" />
-        Bankverbindung prüfen
-      </h2>
-      <p style={{ margin: 0 }}>
-        Die KI hat auf dem Beleg eine andere IBAN gelesen, als im Kontakt des Lieferanten steht. Das kann ein Lesefehler sein: Vergleiche sie mit dem Beleg.
-        Steht sie wirklich so da, prüfe sie vor dem Bezahlen über einen bekannten Weg beim Lieferanten, nicht über Telefonnummer oder E-Mail aus dieser
-        Rechnung. Eine ausgetauschte Bankverbindung ist ein bekanntes Muster für Betrug.
-      </p>
-      {/* Kurze Begriffe: So steht jede IBAN auch am Handy in einer Zeile, und beide lassen sich vergleichen */}
-      <dl className="facts" style={{ maxWidth: 520 }}>
-        <dt>Im Kontakt</dt>
-        <dd className="mono">{gruppierteIban(kontaktIban)}</dd>
-        <dt>Auf dem Beleg</dt>
-        <dd className="mono">{gruppierteIban(geleseneIban)}</dd>
-      </dl>
-      {fundstelle && <p style={{ margin: 0, overflowWrap: "anywhere" }}>Fundstelle auf dem Beleg: „{fundstelle}“</p>}
-      <p className="small" style={{ margin: 0 }}>
-        Überweisungen aus Haben gehen weiter an die IBAN des Kontakts.
-      </p>
-    </section>
+    <>
+      {abweichung && (
+        <section ref={ref} className="banner" aria-labelledby={headingId} style={{ flexDirection: "column", gap: 8 }}>
+          <h2 id={headingId} style={{ margin: 0, fontSize: 16, display: "flex", gap: 8, alignItems: "center" }}>
+            <Icon name="alert" />
+            Bankverbindung prüfen
+          </h2>
+          <p style={{ margin: 0 }}>
+            Auf dem Beleg hat die KI eine andere IBAN gelesen, als im Kontakt des Lieferanten steht. Prüfe sie, bevor du dorthin überweist: Eine ausgetauschte
+            Bankverbindung ist ein bekanntes Muster für Betrug.
+          </p>
+          <dl className="facts facts-iban">
+            <dt>Im Kontakt</dt>
+            <dd className="mono" translate="no">
+              {gruppierteIban(abweichung.kontaktIban)}
+            </dd>
+            <dt>Auf dem Beleg</dt>
+            <dd className="mono" translate="no">
+              {gruppierteIban(abweichung.geleseneIban)}
+            </dd>
+          </dl>
+          {abweichung.fundstelle && <p style={{ margin: 0, overflowWrap: "anywhere" }}>Fundstelle laut KI: „{abweichung.fundstelle}“</p>}
+          <p style={{ margin: 0 }}>
+            Es kann ein Lesefehler sein: Vergleiche zuerst mit dem Beleg. Steht die IBAN wirklich so da, frag beim Lieferanten über einen bekannten Weg nach,
+            nicht über Telefonnummer oder E-Mail aus diesem Beleg. Überweisungen aus Haben gehen weiter an die IBAN im Kontakt.
+          </p>
+        </section>
+      )}
+      {/* Bleibt stehen, auch leer: Ein neu eingefügter Live-Bereich würde oft nicht angesagt (WCAG 4.1.3) */}
+      <span className="visually-hidden" role="status">
+        {abweichung ? "Bankverbindung prüfen: andere IBAN auf dem Beleg" : ""}
+      </span>
+    </>
   );
 }
