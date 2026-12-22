@@ -180,6 +180,8 @@ export const company = pgTable(
      */
     zahlungssatz: text("zahlungssatz").notNull().default(""),
     schlusssatzAngebot: text("schlusssatz_angebot").notNull().default(""),
+    /** Eigene Belegtexte je stabilem Slug und Sprache; leere Überschreibung gilt als Standardtext. */
+    belegtexte: jsonb("belegtexte").$type<Record<string, Partial<Record<"de" | "en", string>>>>().notNull().default({}),
     /** Vorgabe für das Skonto neuer Rechnungen, je Stufe Frist in Tagen und Satz in Basispunkten; leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>().notNull().default([]),
     defaultFormat: invoiceFormatEnum("default_format").notNull().default("zugferd"),

@@ -1,5 +1,5 @@
 {
-  "id": "ce8cb148-eced-4dd8-8946-126179243635",
+  "id": "500142f1-3e53-4b72-b15e-3ae79d56ff3a",
   "prevId": "a38755c6-48a6-4eaf-9699-6ed4a05ad88d",
   "version": "7",
   "dialect": "postgresql",
@@ -3089,13 +3089,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_fee_booking_enabled": {
-          "name": "auto_fee_booking_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3162,10 +3155,6 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
-        },
-        "bank_accounts_auto_fee_booking": {
-          "name": "bank_accounts_auto_fee_booking",
-          "value": "not \"bank_accounts\".\"auto_fee_booking_enabled\" or (\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not distinct from 'paypal')"
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
@@ -5321,6 +5310,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "belegtexte": {
+          "name": "belegtexte",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         "skonto": {
           "name": "skonto",

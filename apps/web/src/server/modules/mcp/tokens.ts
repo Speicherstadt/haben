@@ -15,13 +15,15 @@ import { loadCompany } from "../stammdaten/index.ts";
  * allein seine Rechte (scopes), ein Schalter in den Firmendaten sperrt alle auf einmal.
  *
  * Alles hinter /api/mcp und /api/v1 kennt nur das Ergebnis von authenticateMcp (Zugang mit Rechten), nicht die Art der
- * Anmeldung: API-Token (hb_) oder Access-Token einer OAuth-Verbindung (hba_, oauth.ts).
+ * Anmeldung: API-Token (hb_) oder Access-Token einer OAuth-Verbindung (hba_, oauth.ts). Das Adressbuch unter /api/carddav
+ * (#3554) nimmt das API-Token als Passwort (authenticateBasicToken), weil Adressbuch-Apps nur Benutzer und Passwort kennen.
  */
 
 export class McpError extends UserError {}
 
 /**
- * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, die übrigen für die REST-API. Gebucht wird über ein
+ * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
+ * übrigen für die REST-API. Gebucht wird über ein
  * Token nur mit rechnungen:festschreiben: Es schreibt Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben
  * gewählt wird, samt Buchung, und versendet sie (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch
  * unbezahlte; Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
@@ -54,6 +56,7 @@ export const TOKEN_SCOPES = [
   "bank:importieren",
   "uebersicht:lesen",
   "webhooks:verwalten",
+  "adressbuch:lesen",
 ] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 
@@ -87,6 +90,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "uebersicht:lesen":
     "API: Stand auf einen Blick und offene Posten lesen: Summen, Fristen und einzelne offene Rechnungen und Belege mit Kunde oder Lieferant; keine einzelnen Bankumsätze",
   "webhooks:verwalten": "API: Eigene Webhooks anlegen, lesen, testen und löschen, nur für Ereignisse zu Daten, die das Token lesen darf",
+  "adressbuch:lesen": "Adressbuch (CardDAV): Kontakte und Ansprechpartner mit Telefon, E-Mail, Anschrift, Webseite, Kundennummer und Funktion lesen",
 };
 
 /** Ein Recht schließt ein anderes mit ein: wer schreiben darf, darf auch lesen */
@@ -264,7 +268,25 @@ export async function listMcpTokens(now = new Date(), actor?: string) {
  */
 export async function authenticateMcp(request: Request, now = new Date()): Promise<McpAccess | null> {
   const token = bearerToken(request.headers, [TOKEN_PREFIX, OAUTH_ACCESS_PREFIX]);
-  if (!token) return null;
+  return token ? accessForToken(token, now) : null;
+}
+
+/**
+ * Prüft die Anmeldung einer Adressbuch-App (HTTP Basic, RFC 7617): Das Passwort ist ein API-Token (hb_), der Benutzername
+ * zählt nicht. Access-Tokens einer OAuth-Verbindung gelten hier nicht, sie laufen nach einer Stunde ab. Nur für
+ * /api/carddav; MCP und REST-API bleiben beim Bearer-Header. Null wie bei authenticateMcp.
+ */
+export async function authenticateBasicToken(request: Request, now = new Date()): Promise<McpAccess | null> {
+  const match = /^Basic\s+([A-Za-z0-9+/=]+)\s*$/i.exec(request.headers.get("authorization") ?? "");
+  if (!match) return null;
+  const decoded = Buffer.from(match[1]!, "base64").toString("utf8");
+  const password = decoded.slice(decoded.indexOf(":") + 1);
+  // Die Form eines Tokens ist hb_ und Base64url; alles andere fragt die Datenbank gar nicht erst
+  if (!decoded.includes(":") || !/^hb_[A-Za-z0-9_-]{16,200}$/.test(password)) return null;
+  return accessForToken(password, now);
+}
+
+async function accessForToken(token: string, now: Date): Promise<McpAccess | null> {
   if (!(await mcpEnabled())) return null;
   // Gesucht wird über den Hash; ein Vergleich in konstanter Zeit ist damit nicht nötig. Ein OAuth-Access-Token gilt
   // zusätzlich nur bis access_expires_at, ein selbst angelegtes Token hat dort nichts stehen.

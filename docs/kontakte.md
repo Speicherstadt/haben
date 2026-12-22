@@ -76,6 +76,30 @@ Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du
 
 **Archivieren.** Kontakte lassen sich nicht löschen, nur mit **Archivieren** ausblenden und mit **Wiederherstellen** zurückholen. Archivierte Kontakte stehen nicht in der Kundenauswahl des Editors; in der Liste zeigst du sie mit **Archivierte zeigen**.
 
+## Adressbuch am Handy
+
+Haben gibt Kontakte und Ansprechpartner als Adressbuch heraus (CardDAV, nur zum Lesen). Im Handy steht es neben den eigenen Kontakten: Ruft ein Kunde oder Lieferant an, zeigt das Telefon seinen Namen, und ein neuer Kontakt in Haben kommt beim nächsten Abgleich an.
+
+1. Unter **Einstellungen › KI-Assistenten und API** den Zugang einschalten und ein Token anlegen: **KI-Assistent (MCP)** auf **Aus** stellen, unter **Weitere Rechte** nur **Adressbuch (CardDAV)** anhaken, Gültigkeit **1 Jahr**.
+2. Das Konto im Handy anlegen, überall mit beliebigem Benutzernamen und dem Token als Passwort:
+    - iPhone: **Einstellungen › Apps › Kontakte › Kontakteaccounts › Account hinzufügen › Anderen Account hinzufügen › CardDAV-Account hinzufügen** (unter iOS 18 heißt der vorletzte Punkt **Andere**). Server ist die Adresse von Haben ohne `https://`, etwa `haben.example.de`.
+    - Android: eine App für CardDAV wie DAVx⁵, Anmeldung mit URL und Benutzername, URL `https://haben.example.de`.
+    - Thunderbird: neues CardDAV-Adressbuch mit der Adresse `https://haben.example.de/api/carddav/`.
+
+Jeder aktive Kontakt wird eine Karte mit seinem Namen als Firma, Telefonnummern, E-Mail-Adressen, Webseite, Anschrift und Kundennummer; jeder aktive Ansprechpartner eine eigene Karte mit Firma, Funktion, Telefon und E-Mail, sein Name für die Sortierung geteilt in Nach- und Vorname („Muster, Erika“ am Komma, sonst am letzten Leerzeichen). Sammelkontakte stehen nie darin. Ein archivierter Kontakt verschwindet beim nächsten Abgleich samt seinen Ansprechpartnern, ein deaktivierter Ansprechpartner ebenso.
+
+- Bankverbindung, USt-IdNr. und alles andere aus Haben stehen nicht darin.
+- Geändert wird nur in Haben; Änderungen am Handy übernimmt Haben nicht. Das iPhone lässt eine Karte trotzdem bearbeiten, die Änderung bleibt aber nur dort, bis sich in Haben etwas ändert, das auf der Karte steht.
+- Im Handy sehen alle Apps mit Zugriff auf die Kontakte auch diese Karten, etwa Messenger.
+- Das Handy gleicht nur ab, wenn es Haben erreicht, unterwegs also nur, wenn Haben aus dem Internet oder per VPN erreichbar ist.
+- Ein API-Token gilt höchstens ein Jahr; danach legst du ein neues an und trägst es am Handy als Passwort ein.
+
+| Am Handy | Was du tust |
+| --- | --- |
+| iPhone, beim Anlegen: keine Verbindung per SSL möglich | Prüfen, ob Safari die Adresse öffnet, ob sie ohne `https://` und bei einem anderen Port mit `:Port` eingetragen ist und ob das Token das Recht **Adressbuch (CardDAV)** hat. Ohne SSL weiterzumachen ablehnen, sonst geht das Token unverschlüsselt. Danach das Formular abbrechen und neu beginnen. |
+| iPhone, beim Sichern: der Account könne Kontakte möglicherweise nicht synchronisieren | Das Formular hat vorher einen Fehler gemeldet: abbrechen und neu beginnen. |
+| Fragt nach dem Passwort | Das Token ist abgelaufen oder widerrufen, oder der Zugang ist ausgeschaltet: den Zugang einschalten oder ein neues Token anlegen und eintragen. |
+
 ## USt-IdNr. beim BZSt bestätigen
 
 Für innergemeinschaftliche Lieferungen muss die USt-IdNr. des Kunden gültig sein ([§ 6a Abs. 1 Satz 1 Nr. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__6a.html)); bei Reverse Charge gilt der Kunde mit ihr als Unternehmer, wenn du sie samt Name und Anschrift hast bestätigen lassen (UStAE 3a.2 Abs. 9 Sätze 4 und 5). Das tut das Bundeszentralamt für Steuern (BZSt) im Bestätigungsverfahren ([§ 18e UStG](https://www.gesetze-im-internet.de/ustg_1980/__18e.html)); Haben fragt es über dessen [eVatR-Schnittstelle](https://api.evatr.vies.bzst.de/api-docs).

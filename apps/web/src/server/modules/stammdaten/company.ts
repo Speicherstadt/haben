@@ -29,6 +29,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
+import { belegtexteSchema } from "./belegtexte.ts";
 
 /**
  * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
@@ -117,6 +118,7 @@ export const companySchema = z
       .transform((text) => eigenerSatz(text, "angebot"))
       .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
       .optional(),
+    belegtexte: belegtexteSchema.optional(),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
     kleinunternehmer: z.boolean(),
     /** Regelbesteuerung ab (#2772), nur ohne Kleinunternehmer; fehlt = unverändert, null = ab dem Tag der Umstellung */
