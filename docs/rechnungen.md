@@ -485,7 +485,9 @@ Eine Gutschrift des Lieferanten an dich (Aufwandsminderung) bleibt ein Beleg.
 
 ### Storno und Korrektur aus dem Fremdsystem
 
-Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg. Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen). Hebt die Datei Netto und Steuer je Satz der Rechnung genau auf, ist sie ein Storno, sonst eine Korrektur. Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem. Vor dem Übernehmen fragt Haben mit Nummer, betroffener Rechnung, Kunde und Betrag nach.
+Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg. Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen). Hebt die Datei Netto und Steuer je Satz der Rechnung genau auf, ist sie ein Storno, sonst eine Korrektur. Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem.
+
+Vor dem Übernehmen fragt Haben mit Nummer, betroffener Rechnung, Kunde und Betrag nach.
 
 - **Storno übernehmen**: Ist die Rechnung schon storniert, korrigiert, teilweise ausgebucht oder verrechnet, lehnt Haben ab; nach einer Korrektur stornierst du sie in Haben.
 - **Korrektur übernehmen**: Die Datei mindert die Rechnung, auch nach einer früheren Korrektur. Haben zeigt Netto und Steuer je Satz und den Betrag der Rechnung vorher und danach. Netto und Steuer je Satz rechnet Haben aus dem Gesamtstand der Rechnung wie bei einer eigenen Korrektur; weicht die Datei davon ab, lehnt Haben ab.
