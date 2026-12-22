@@ -17,6 +17,8 @@ interface Position {
   calcPercent?: number;
   /** Merkmal der Kategorie in Lexware */
   reverseCharge?: boolean;
+  /** Kategorie in correctedPostingCategory; sie geht vor (convert.ts) */
+  corrected?: { category: string; reverseCharge?: boolean };
 }
 
 interface Beleg {
@@ -69,7 +71,9 @@ function eintrag(b: Beleg) {
           type: b.income ? "income" : "outgo",
           reverseCharge: p.reverseCharge ?? false,
         },
-        correctedPostingCategory: null,
+        correctedPostingCategory: p.corrected
+          ? { postingCategoryId: `cat-${p.corrected.category}`, name: p.corrected.category, type: "outgo", reverseCharge: p.corrected.reverseCharge ?? false }
+          : null,
       })),
     },
     capsa: { voucherType: type, identificationNumber: `B-${b.id}`, voucherDate: b.date, taxType: b.taxType ?? "gross", totalGrossAmount: b.total },
@@ -340,6 +344,21 @@ describe.skipIf(!testDatabaseUrl)("§ 13b-Eingangsbelege aus Lexware Office (Pos
       { id: 1, date: "2026-07-05", total: 70, positions: [{ category: "Goldankauf", amount: 70, reverseCharge: true }] },
       { id: 2, date: "2026-07-06", total: 150, positions: [{ category: "Fremdleistungen §13b", amount: 150, reverseCharge: true }] },
       { id: 3, date: "2026-07-07", total: 119, positions: [{ category: "Bürobedarf", amount: 119 }] },
+    ]);
+    const check = kategorieCheck((await jahr()).checks);
+    expect(check).toMatchObject({ ok: false, detail: expect.stringMatching(/^1 Ausgabe wie .*: „Goldankauf“$/) });
+  });
+
+  it("Reverse-Charge-Merkmal: zählt bei Ausgaben und an der geänderten Kategorie, nicht bei Einnahmen", async () => {
+    await umzug([
+      { id: 1, date: "2026-07-05", total: 500, income: true, positions: [{ category: "Goldverkauf", amount: 500, calcPercent: 0, reverseCharge: true }] },
+      { id: 2, date: "2026-07-06", total: 70, positions: [{ category: "Bürobedarf", amount: 70, corrected: { category: "Goldankauf", reverseCharge: true } }] },
+      {
+        id: 3,
+        date: "2026-07-07",
+        total: 119,
+        positions: [{ category: "Schrottankauf", amount: 119, reverseCharge: true, corrected: { category: "Bürobedarf" } }],
+      },
     ]);
     const check = kategorieCheck((await jahr()).checks);
     expect(check).toMatchObject({ ok: false, detail: expect.stringMatching(/^1 Ausgabe wie .*: „Goldankauf“$/) });

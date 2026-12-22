@@ -14,8 +14,9 @@ import { taxRatesOn } from "./tax-rate.ts";
  */
 
 /*
- * Kz 67 (Vorsteuer daraus) gehört immer dazu: Als Kleinunternehmer lassen sich die Kategorien in Lexware Office nicht wählen
- * (https://help.lexware.de/de-form/articles/930554), und sevDesk führt „ohne Vorsteuerabzug“ als eigene Regel.
+ * Kz 67 (Vorsteuer daraus) gehört immer dazu: Als Kleinunternehmer lässt sich „Fremdleistungen §13b“ in Lexware Office nicht
+ * wählen (https://help.lexware.de/de-form/articles/930554; für die übrigen Kategorien angenommen), und sevDesk führt „ohne
+ * Vorsteuerabzug“ als eigene Regel.
  */
 
 /** Sonstige Leistungen eines Unternehmers aus dem übrigen Gemeinschaftsgebiet (§ 13b Abs. 1 UStG), Vordruck USt 1 A */
