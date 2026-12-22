@@ -7,10 +7,14 @@ describe("Import alter Belegtexte aus #1211", () => {
   it("übernimmt bisherige Zahlungssätze mit alten Platzhaltern", () => {
     expect(
       belegtexteSchema.safeParse({
-        "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} an {iban} unter {nummer} zahlen." },
+        "rechnung.zahlung.ueberweisung": {
+          de: "Bitte {betrag} an {iban} unter {nummer} zahlen.",
+          en: "Please pay {betrag} to {iban}, invoice {nummer}.",
+        },
         "angebot.schlusssatz": { de: "Angebot bis {gueltig}." },
       }).success,
     ).toBe(true);
+    expect(belegtexteSchema.safeParse({ "rechnung.zahlung.ueberweisung": { de: "Bitte {not_a_token} zahlen." } }).success).toBe(false);
   });
 });
 

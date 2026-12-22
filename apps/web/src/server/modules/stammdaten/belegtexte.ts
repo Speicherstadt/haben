@@ -6,6 +6,15 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 
 const slugSchema = z.enum(BELEGTEXT_VORLAGEN.map(({ slug }) => slug));
+const alteZahlungssatzPlatzhalter = new Set(["betrag", "iban", "bic", "nummer", "datum", "faellig", "gueltig"]);
+
+function alterZahlungssatzProblem(text: string): string | null {
+  const benutzt = [...text.matchAll(/\{(\w+)\}/g)].map(([, name]) => name!);
+  const unbekannt = benutzt.find((name) => !alteZahlungssatzPlatzhalter.has(name));
+  if (unbekannt) return `Unbekannter Platzhalter: {${unbekannt}}`;
+  if (/[{}]/.test(text.replace(/\{\w+\}/g, ""))) return "Ungültiger Platzhalter.";
+  return null;
+}
 
 export const belegtextSchema = z.object({
   slug: slugSchema,
@@ -18,10 +27,9 @@ export type Belegtexte = Record<string, Partial<Record<BelegtextSprache, string>
 export const belegtexteSchema = z.partialRecord(slugSchema, z.partialRecord(z.enum(["de", "en"]), z.string().max(300))).superRefine((texte, ctx) => {
   for (const [slug, sprachen] of Object.entries(texte)) {
     for (const [sprache, text] of Object.entries(sprachen)) {
-      // Einstellungen aus Versionen vor #3630 enthalten die bisherigen #1211-Texte mit deren Platzhaltern.
-      // Beim Instanzwechsel übernehmen, ohne den Text zu verlieren; die aktuellen Eingabemasken prüfen ihre Vorlagen selbst.
-      const ausAltemZahlungssatz = slug === "rechnung.zahlung.ueberweisung" || slug === "angebot.schlusssatz";
-      const problem = ausAltemZahlungssatz ? null : belegtextProblem(text, slug as BelegtextSlug);
+      // Vor #3630 durften die #1211-Sätze alle alten Platzhalter und auch keinen {faellig} enthalten.
+      const alterZahlungssatz = slug === "rechnung.zahlung.ueberweisung" || slug === "angebot.schlusssatz";
+      const problem = alterZahlungssatz ? alterZahlungssatzProblem(text) : belegtextProblem(text, slug as BelegtextSlug);
       if (problem) ctx.addIssue({ code: "custom", message: problem, path: [slug, sprache] });
     }
   }
