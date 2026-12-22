@@ -116,6 +116,18 @@ describe("Ausgewiesener Steuersatz in Basispunkten (#2805)", () => {
     expect(felder({ belegdatum: "2021-01-15", leistungBis: "2020-12-20", betraege, brutto: "221.00" }).warnings).toEqual([]);
     expect(felder({ belegdatum: "2021-01-15", betraege, brutto: "221.00" }).warnings).toEqual([eigenerSatz("16\u00a0% und 5\u00a0%")]);
   });
+
+  // Bei § 13b und Erwerb gibt es keine Bestätigung nach § 24 UStG und keine 0 % am Beleg; 19 und 7 % gelten dort unabhängig
+  // vom Datum (taxRatesOn). Der Beleg weist keine Steuer aus, das Modell liest den Satz trotzdem daneben
+  it.each([
+    ["eu", "19", "2020-09-30"],
+    ["ig_erwerb", "7", "2020-09-30"],
+    ["eu", "20", "2026-09-30"],
+  ] as const)("%s mit Satz %s neben 0,00 € Steuer (%s): kein Hinweis zu § 24 UStG", (reverseCharge, satz, belegdatum) => {
+    const gelesen = felder({ reverseCharge, lieferantUstId: "ATU66123456", belegdatum, betraege: [zeile(satz, "100.00", "0.00")], brutto: "100.00" });
+    expect(gelesen.reverseCharge).toBe(reverseCharge);
+    expect(gelesen.warnings.filter((w) => w.includes("§ 24 UStG"))).toEqual([]);
+  });
 });
 
 describe("Steuersatz fehlt, ist unleserlich oder wird nicht unterstützt (#2805)", () => {
