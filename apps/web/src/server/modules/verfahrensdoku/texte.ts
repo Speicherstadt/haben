@@ -26,6 +26,7 @@ const ZWECK: Record<string, string> = {
   steuer: "Steuerkonto",
   ruecklage: "Rücklage",
   privat: "privates Konto",
+  kreditkarte: "Kreditkarte",
   zahlungsdienstleister: "Zahlungsdienstleister",
 };
 
