@@ -27,6 +27,8 @@ describe.skipIf(!testDatabaseUrl)("MCP-Listen mit offset weiterblättern (Postgr
     await sql`insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, category, document_date, due_date, net, tax, gross)
       select 'beleg.pdf', 'sha-' || g, 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R1', 'telefon', '2026-03-01', '2026-03-31',
              20000 + g, 0, 20000 + g from generate_series(1, 120) g`;
+    // Alle mit demselben Namen: Nur die ID ordnet sie
+    await sql`insert into contacts (name, kundennummer) select 'Filiale Nord GmbH', 'F-' || g from generate_series(1, 120) g`;
 
     for (const [name, iban] of [
       ["Girokonto", "DE89370400440532013000"],
@@ -135,6 +137,25 @@ describe.skipIf(!testDatabaseUrl)("MCP-Listen mit offset weiterblättern (Postgr
     await sql`cluster documents using documents_pkey`;
     const rest = [...(await lesen(50)), ...(await lesen(100))];
     expect(new Set([...erste, ...rest].map((p) => p.brutto)).size).toBe(120);
+  });
+
+  it("kontakte: feste Reihenfolge bei gleichem Namen, auch wenn Postgres die Zeilen anders liefert", async () => {
+    const args = { suche: "Filiale Nord" };
+    await blaettern(
+      "kontakte",
+      args,
+      (a) => [{ total: (a as Antwort).total, eintraege: (a as { kontakte: Antwort[] }).kontakte }],
+      (e) => e.link,
+    );
+    // CLUSTER legt die Zeilen zwischen zwei Seiten in eine andere Reihenfolge, wie oben bei den Verbindlichkeiten
+    const lesen = async (offset: number) => ((await run("kontakte", { ...args, limit: 50, offset })) as { kontakte: Antwort[] }).kontakte;
+    const erste = await lesen(0);
+    await sql`create index kontakte_andersherum on contacts (kundennummer desc)`;
+    await sql`cluster contacts using kontakte_andersherum`;
+    await sql`drop index kontakte_andersherum`;
+    const rest = [...(await lesen(50)), ...(await lesen(100))];
+    expect(new Set([...erste, ...rest].map((k) => k.link)).size).toBe(120);
+    expect(await run("kontakte", { ...args, limit: 50, offset: 120 })).toEqual({ total: 120, limit: 50, offset: 120, kontakte: [] });
   });
 
   it("bankumsaetze_ohne_zuordnung: ein offset für alle Konten, total je Konto", async () => {
