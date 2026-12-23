@@ -29,7 +29,7 @@ interface Antwort {
   total: number;
   mitarbeiter: { personalnummer: number; name: string; stand: string }[];
   lohnsteuerAnmeldungen: Anmeldung[];
-  offeneLohnverbindlichkeiten: { stand: string; summe: number };
+  offeneLohnverbindlichkeiten: { datum: string; summe: number };
   link: string;
 }
 
@@ -120,7 +120,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
           link: "http://localhost:3000/lohn/anmeldung/2026-10",
         },
       ],
-      offeneLohnverbindlichkeiten: { stand: HEUTE, summe: Number(verbindlichkeit!.offen) / 100 },
+      offeneLohnverbindlichkeiten: { datum: HEUTE, summe: Number(verbindlichkeit!.offen) / 100 },
       link: "http://localhost:3000/lohn?jahr=2026&monat=10",
     });
   });
