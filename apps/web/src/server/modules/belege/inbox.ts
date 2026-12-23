@@ -1,7 +1,6 @@
 import { eq, inArray, or, sql } from "drizzle-orm";
 import { simpleParser } from "mailparser";
 import { createHash } from "node:crypto";
-import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { DocumentError } from "./document-error.ts";
@@ -10,10 +9,11 @@ import { ablegenAusgang } from "./inbox-ausgang.ts";
 import { senderAllowed } from "./inbox-absender.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
 import { clean, errorText, isBeleg, settle } from "./inbox-danach.ts";
-import { GRAPH_FEHLT, type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
-import { graphConnector } from "./inbox-graph.ts";
-import { type Connector, type InboxConnection, imapConnect, InboxError, type MailHead } from "./inbox-imap.ts";
-import { graphTokenProvider, loadMailSettings } from "../mail/index.ts";
+import { env } from "../../env.ts";
+import { type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
+import { type InboxConnection, InboxError, type MailHead } from "./inbox-imap.ts";
+import { fetchErrorText, opener } from "./inbox-oeffnen.ts";
+import { logFailure } from "../mail/index.ts";
 
 /**
  * Belege per E-Mail: Haben ruft ein Postfach über IMAP oder Microsoft Graph ab, legt die Anhänge ungelesener Mails als
@@ -22,6 +22,7 @@ import { graphTokenProvider, loadMailSettings } from "../mail/index.ts";
  */
 
 export { InboxError };
+export { connectErrorText, setInboxConnectorForTests } from "./inbox-oeffnen.ts";
 export {
   deleteInboxSettings,
   inboxSettingsSchema,
@@ -35,29 +36,6 @@ export const INBOX_ACTOR = "system:belege-mail";
 
 /** Je Lauf höchstens so viele Mails; der Rest folgt beim nächsten Abruf */
 const MAX_MESSAGES = 50;
-
-/** Im Test ein Postfach im Speicher statt IMAP oder Graph */
-const testHook: { connector: Connector | null } = { connector: null };
-
-export function setInboxConnectorForTests(next: Connector | null): void {
-  testHook.connector = next;
-}
-
-/**
- * Öffnet einen Ordner des Postfachs auf dem eingestellten Weg. Für Microsoft 365 meldet sich Haben mit der App aus dem
- * E-Mail-Versand an; ist der auf SMTP umgestellt, bricht der Abruf mit einer Meldung ab.
- */
-async function opener(settings: InboxSettings): Promise<(folder: string) => Promise<InboxConnection>> {
-  if (settings.transport === "graph") {
-    const mail = await loadMailSettings();
-    if (mail?.transport !== "graph") throw new InboxError(GRAPH_FEHLT);
-    const test = testHook.connector;
-    if (test) return (folder) => test(settings, "", folder);
-    return graphConnector(settings.username, { tokenProvider: graphTokenProvider(mail) });
-  }
-  const password = new TextDecoder().decode(decrypt(settings.ciphertext!));
-  return (folder) => (testHook.connector ?? imapConnect)(settings, password, folder);
-}
 
 export interface InboxRunResult {
   messages: number;
@@ -164,16 +142,6 @@ async function* openMails(connection: InboxConnection, settings: InboxSettings, 
   }
   yield* flush();
   yield* later;
-}
-
-/** Meldung beim Verbinden: ein Server ohne STARTTLS bekommt eine verständliche Erklärung statt der englischen der Bibliothek */
-export function connectErrorText(e: unknown): string {
-  const text = errorText(e);
-  // Nur die Meldung von imapflow bei doSTARTTLS ohne Angebot des Servers; ein gescheiterter Handshake (Zertifikat) bleibt, wie er ist
-  if (/does not support STARTTLS/i.test(text)) {
-    return "Der Server bietet kein STARTTLS an. Wähle „TLS“ (meist Port 993) oder einen Server mit STARTTLS; ohne Verschlüsselung ruft Haben kein Postfach ab.";
-  }
-  return text;
 }
 
 async function processMessage(
@@ -347,20 +315,23 @@ async function fetchFolder(
 
 /** Ruft das Postfach einmal ab: den Ordner für Eingangsrechnungen und, falls eingerichtet, den für Ausgangsrechnungen */
 export async function fetchInbox(actor: string, background?: (work: Promise<void>) => void): Promise<InboxRunResult> {
-  const settings = await loadInboxSettings();
+  const saved = await loadInboxSettings();
+  const settings = saved && env().HABEN_MAIL_IMAP_FOLDER ? { ...saved, folder: env().HABEN_MAIL_IMAP_FOLDER! } : saved;
   if (!settings) throw new InboxError("Es ist kein Postfach für Belege eingerichtet.");
   const result: InboxRunResult = { messages: 0, documents: 0, duplicates: 0, skipped: 0, rejected: 0 };
+  const managed = settings.transport === "instance";
+  const cause = (e: unknown) => fetchErrorText(settings, e);
   let error: string | null = null;
   const problems: string[] = [];
   const open = await opener(settings).catch((e: unknown) => {
-    error = connectErrorText(e);
+    error = cause(e);
     return null;
   });
   if (open) {
     try {
       await fetchFolder(settings, open, actor, background, result, problems);
     } catch (e) {
-      error = connectErrorText(e);
+      error = cause(e);
     }
   }
   // Der Ausgangsordner hängt nicht am Eingangsordner: scheitert der eine, wird der andere trotzdem abgerufen
@@ -368,16 +339,24 @@ export async function fetchInbox(actor: string, background?: (work: Promise<void
     try {
       await fetchFolder(settings, open, actor, background, result, problems, "ausgang");
     } catch (e) {
-      error = error ?? `Ausgangsordner „${settings.outboundFolder}“: ${connectErrorText(e)}`;
+      error = error ?? `Ausgangsordner „${settings.outboundFolder}“: ${cause(e)}`;
     }
   }
   // Ein Mail, die sich nicht verschieben oder löschen ließ, hält den Abruf nicht an; der Fehler steht danach in lastError
   const settleError = problems[0] ? `${problems[0]}${problems.length > 1 ? ` (und ${problems.length - 1} weitere)` : ""}` : null;
-  await db
-    .update(schema.inboxSettings)
-    .set({ lastRunAt: new Date(), lastRejected: result.rejected, lastError: error ?? settleError })
-    .where(eq(schema.inboxSettings.id, 1));
-  if (error) throw new InboxError(`Abruf fehlgeschlagen: ${error}`);
+  const reason = error ?? settleError;
+  if (managed && reason) logFailure("Belegpostfach der Instanz", reason);
+  const lastError = managed && reason ? "Bitte die Konfiguration des Belegpostfachs und die Ordner prüfen. Details stehen im Server-Log." : reason;
+  const status = { lastRunAt: new Date(), lastRejected: result.rejected, lastError };
+  await withActor(actor, async (tx) => {
+    if (managed)
+      await tx
+        .insert(schema.inboxSettings)
+        .values({ id: 1, transport: "instance", username: "", ...status })
+        .onConflictDoUpdate({ target: schema.inboxSettings.id, set: status });
+    else await tx.update(schema.inboxSettings).set(status).where(eq(schema.inboxSettings.id, 1));
+  });
+  if (error) throw new InboxError(`Abruf fehlgeschlagen: ${lastError}`);
   return result;
 }
 
