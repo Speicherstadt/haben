@@ -59,6 +59,8 @@ export const FELDER = {
       "kontenrahmen",
       "rechtsform",
       "wirtschaftsjahrBeginn",
+      "ersteVoranmeldung",
+      "ersteJahreserklaerung",
       "sitz",
       "registergericht",
       "registernummer",

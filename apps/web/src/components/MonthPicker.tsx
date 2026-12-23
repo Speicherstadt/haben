@@ -12,6 +12,8 @@ export interface MonthPickerProps {
   max?: string;
   disabled?: boolean;
   placeholder?: string;
+  /** Freiwilliges Feld: Beschriftung des Knopfs unter den Monaten, der die Wahl zurücknimmt */
+  leeren?: string;
   ariaLabel?: string;
   /** Von `Field`: Hinweis und Fehler gehören an den Auslöser */
   "aria-describedby"?: string | undefined;
@@ -31,6 +33,7 @@ export function MonthPicker({
   max,
   disabled = false,
   placeholder = "Monat wählen",
+  leeren,
   ariaLabel,
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
@@ -105,6 +108,7 @@ export function MonthPicker({
           viewYear={viewYear}
           min={min}
           max={max}
+          leeren={leeren}
           onYearChange={setViewYear}
           onPick={(ym) => {
             onChange(ym);
@@ -119,12 +123,14 @@ export function MonthPicker({
 
 function MonthPopup({
   onClose,
+  leeren,
   ...raster
 }: {
   value: string;
   viewYear: number;
   min?: string;
   max?: string;
+  leeren?: string;
   onYearChange: (year: number) => void;
   onPick: (ym: string) => void;
   onClose: () => void;
@@ -142,6 +148,11 @@ function MonthPopup({
       }}
     >
       <MonthGrid {...raster} />
+      {leeren && raster.value && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => raster.onPick("")}>
+          {leeren}
+        </button>
+      )}
     </div>
   );
 }

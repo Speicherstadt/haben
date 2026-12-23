@@ -633,7 +633,7 @@ Wird eine Datei sofort hochgeladen, ohne Formular (Belege, Kontoauszüge, Anhän
 
 ### Monatsauswahl
 
-Monate (`JJJJ-MM`) im Formular wählt `MonthPicker` (`components/MonthPicker.tsx`) in einem `Field`, nicht `<input type="month">`: Firefox kennt diesen Feldtyp nicht und zeigt sonst ein Textfeld. Der Auslöser zeigt den gewählten Monat als deutschen Monatsnamen mit Jahr und öffnet ein 3×4-Monatsraster mit Jahreswechsel und `min`/`max`-Grenzen. Den Monat, für den die ganze Seite gilt, wählt `Zeitraumwahl` (siehe Seitenkopf, Jahr und Zeitraum).
+Monate (`JJJJ-MM`) im Formular wählt `MonthPicker` (`components/MonthPicker.tsx`) in einem `Field`, nicht `<input type="month">`: Firefox kennt diesen Feldtyp nicht und zeigt sonst ein Textfeld. Der Auslöser zeigt den gewählten Monat als deutschen Monatsnamen mit Jahr und öffnet ein 3×4-Monatsraster mit Jahreswechsel und `min`/`max`-Grenzen. In einem freiwilligen Feld nimmt ein Knopf unter den Monaten die Wahl zurück; `leeren` nennt, was dann gilt, wie der Platzhalter („Ab der ersten Buchung“). Den Monat, für den die ganze Seite gilt, wählt `Zeitraumwahl` (siehe Seitenkopf, Jahr und Zeitraum).
 
 ### Datumsfelder
 

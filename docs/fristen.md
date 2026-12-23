@@ -14,7 +14,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 | Frist | Datum | Erledigt, sobald |
 | --- | --- | --- |
 | Umsatzsteuer-Voranmeldung | 10. nach Ablauf des [Voranmeldungszeitraums](umsatzsteuer.md#voranmeldungszeitraum), mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) einen Monat später | echt übermittelt oder [außerhalb von Haben vermerkt](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); die Zahlung ist ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt) |
-| Sondervorauszahlung | Termin der ersten monatlichen Voranmeldung ohne Verlängerung, ganz monatlich der 10. Februar (§ 48 Abs. 2 UStDV), [beim Wechsel auf monatlich im Jahr oder im Gründungsjahr](umsatzsteuer.md#dauerfristverlängerung) später; bei monatlicher Abgabe, auch in einem Teil des Jahres, mit Dauerfristverlängerung ab dem zweiten Jahr mit Buchungen | übermittelt oder eingetragen |
+| Sondervorauszahlung | Termin der ersten monatlichen Voranmeldung ohne Verlängerung, ganz monatlich der 10. Februar (§ 48 Abs. 2 UStDV), [beim Wechsel auf monatlich im Jahr oder im Gründungsjahr](umsatzsteuer.md#dauerfristverlängerung) später; bei monatlicher Abgabe, auch in einem Teil des Jahres, mit Dauerfristverlängerung ab dem zweiten Jahr mit Buchungen oder ab dem [eingestellten Beginn](#beginn-nach-einem-umzug) | übermittelt oder eingetragen |
 | [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) | 25. nach Quartalsende (§ 18a Abs. 2 UStG), nur für Quartale mit Leistungen ins EU-Ausland (Reverse Charge) oder innergemeinschaftlichen Lieferungen | echt übermittelt oder [Abgabe vermerkt](umsatzsteuer.md#außerhalb-von-haben-abgegeben) |
 | Umsatzsteuererklärung, Anlage EÜR | ohne Steuerberater 31. Juli des Folgejahres (§ 149 Abs. 2 AO) | echt übermittelt oder [außerhalb von Haben vermerkt](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) |
 | Lohnsteuer-Anmeldung | 10. nach Ablauf des [Anmeldungszeitraums](lohn.md#anmeldungszeitraum) (§ 41a Abs. 1 EStG) | echt übermittelt und passend zu den Abrechnungen |
@@ -27,7 +27,8 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 
 Ausnahmen und Einzelheiten:
 
-- **Voranmeldung:** ab dem ersten Buchungsmonat; keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
+- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr. Hat sie vorher jemand anderes abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
+- **Voranmeldung:** keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
 - **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist (§ 18 Abs. 3 UStG).
 - **Lohn:** Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung erst für Zeiträume mit festgeschriebenen Abrechnungen, die SV-Meldungen ab dem ersten Lohnlauf in Haben. Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
@@ -46,6 +47,20 @@ Rechts steht der Status jeder Frist: **Offen** mit den Tagen bis zur Frist, dana
 Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO). Die Liste reicht ein Jahr voraus; Offenes bleibt stehen, bis es erledigt ist, Erledigtes der letzten 60 Tage steht eingeklappt darunter unter **Erledigt**. Ein Klick auf eine Frist führt zur Seite, auf der sie sich erledigen lässt. Ab drei Voranmeldungen, Lohnsteuer-Anmeldungen oder Zusammenfassenden Meldungen in den nächsten 30 Tagen oder später steht eine Zeile für alle (Überfälliges steht einzeln); ein Klick darauf zeigt sie einzeln.
 
 Beim Einzelunternehmen erscheinen die Einkommensteuer-Vorauszahlungen, sobald [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt sind. Die Fristen der Einkommen- und der Gewerbesteuererklärung stehen nicht im Kalender, weil Haben nicht erfährt, wann du sie in Mein ELSTER abgibst. Die [Feststellung der GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) führst du außerhalb des Fristenkalenders. Mit Steuerberater gelten längere Fristen; die kennt Haben nicht.
+
+### Beginn nach einem Umzug
+
+Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldungen und Erklärungen dieser Jahre als überfällig da, obwohl sie zum Beispiel das Steuerbüro abgegeben hat. Unter **Einstellungen › Firma › Steuern** legst du deshalb fest, ab wann du selbst abgibst. Beide Angaben sind freiwillig und gelten unabhängig voneinander:
+
+| Feld | Beispiel | Wirkung |
+| --- | --- | --- |
+| Erste Voranmeldung aus Haben | November 2026 | Frühere Voranmeldungen sind nicht fällig. Ein Quartal zählt, wenn sein letzter Monat nicht davor liegt, die Sondervorauszahlung, wenn sie zum Termin einer Voranmeldung ab diesem Monat fällig ist |
+| Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe |
+
+- **Überall gleich:** Die Angaben gelten auch für Übersicht, E-Mail, Kalender-Abo, die Seite **Umsatzsteuer** und die [Liquiditätsvorschau](liquiditaet.md).
+- **Sichtbar:** Die Seite **Fristen** nennt den eingestellten Beginn und verlinkt die Einstellung.
+- **Nicht als abgegeben vermerkt:** Frühere Zeiträume gelten nur als nicht fällig. Haben hat keinen Nachweis; vermerken und berichtigen kannst du sie weiter. Hat sie niemand abgegeben, sind sie beim Finanzamt trotzdem offen (§ 18 Abs. 1 und 3 UStG).
+- **Leer** zählt wieder alles ab der ersten Buchung.
 
 ## Kalender-Abo
 

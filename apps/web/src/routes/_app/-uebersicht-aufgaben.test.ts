@@ -57,7 +57,7 @@ function fixture() {
     vatOpen: [] as unknown[],
     dueDate: inTagen(30),
     /** Erster Buchungsmonat (JJJJ-MM); ohne Buchung der heutige Monat */
-    ersterBuchungsmonat: "2026-01",
+    voranmeldungenAb: "2026-01",
     exempt: false,
     kleinunternehmer: false,
     afaPending: [] as unknown[],
@@ -292,7 +292,7 @@ describe("Übersicht: Voranmeldung vor dem ersten Buchungsmonat", () => {
   it("ein Zeitraum, der vor dem ersten Buchungsmonat endete, steht nicht als fällig oder überfällig da", () => {
     data.period = quartal3;
     data.dueDate = frist;
-    data.ersterBuchungsmonat = "2026-11";
+    data.voranmeldungenAb = "2026-11";
     expect(titel(render())).toEqual([]);
     expect(render()).not.toContain("Fällig");
   });
@@ -300,18 +300,18 @@ describe("Übersicht: Voranmeldung vor dem ersten Buchungsmonat", () => {
   it("ab dem Monat, in dem der Zeitraum endet, bleibt die Aufgabe wie bisher", () => {
     data.period = quartal3;
     data.dueDate = frist;
-    data.ersterBuchungsmonat = "2026-09";
+    data.voranmeldungenAb = "2026-09";
     expect(aufgabe(render(), "Voranmeldung 3. Quartal 2026 senden")).toEqual({
       href: "/umsatzsteuer/$zeitraum",
       detail: `Fällig ${formatLongDate(frist)}`,
     });
-    data.ersterBuchungsmonat = "2026-07";
+    data.voranmeldungenAb = "2026-07";
     expect(titel(render())).toEqual(["Voranmeldung 3. Quartal 2026 senden"]);
   });
 
   it("eine unbezahlte Voranmeldung eines früheren Zeitraums bleibt davon unberührt", () => {
     data.period = quartal3;
-    data.ersterBuchungsmonat = "2026-11";
+    data.voranmeldungenAb = "2026-11";
     data.vatOpen = [{ vatReturnId: "v2", year: 2026, month: 42, offen: 1900, faellig: inTagen(-5), berichtigt: false }];
     expect(titel(render())).toEqual(["Umsatzsteuer 2. Quartal 2026 nicht bezahlt"]);
   });
@@ -323,7 +323,7 @@ describe("Übersicht: Voranmeldung vor dem ersten Buchungsmonat", () => {
     ["4. Quartal 2025, Start im Dezember 2025", { year: 2025, month: 44 }, "2025-12", true],
   ])("%s: Aufgabe da = %s", (_name, period, start, da) => {
     data.period = period;
-    data.ersterBuchungsmonat = start;
+    data.voranmeldungenAb = start;
     expect(titel(render()).some((t) => t?.startsWith("Voranmeldung "))).toBe(da);
   });
 });
@@ -333,7 +333,7 @@ describe("Übersicht: Kennzahl „USt-Zahllast“ vor dem ersten Buchungsmonat",
   const mitZahlen = (start: string) => {
     data.period = { year: 2026, month: 43 };
     data.dueDate = frist;
-    data.ersterBuchungsmonat = start;
+    data.voranmeldungenAb = start;
     data.invoices.openCount = 1;
   };
 
@@ -384,10 +384,10 @@ describe("Übersicht: Kennzahl „USt-Zahllast“ vor dem ersten Buchungsmonat",
 
   it("allein eine Zahllast vor dem Start hält die Kennzahlenreihe nicht", () => {
     data.period = { year: 2026, month: 43 };
-    data.ersterBuchungsmonat = "2026-11";
+    data.voranmeldungenAb = "2026-11";
     data.computedKz83 = 7600;
     expect(render()).not.toContain("grid-4");
-    data.ersterBuchungsmonat = "2026-09";
+    data.voranmeldungenAb = "2026-09";
     expect(render()).toContain("USt-Zahllast");
   });
 
