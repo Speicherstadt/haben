@@ -75,7 +75,7 @@ podman build -t haben -f Containerfile --build-arg HABEN_COMMIT="$(git rev-parse
 
 `HABEN_COMMIT` setzt den Commit, den `haben status` hinter der Version zeigt. Zum Bauen braucht der Rechner Zugriff auf `packages.wolfi.dev` und `cgr.dev`. Ein eigener Build hat keine Registrierungsnummer für FinTS; die [eigene](installation-anbindungen.md#eigene-nummer) trägst du als `FINTS_PRODUKT_ID` ein.
 
-Die App läuft als Nutzer `bun` (ID 1000) in einem schreibgeschützten Container; beschreibbar sind nur die Volumes unter `/var/lib/haben` und `/tmp`. Schreibt etwas Eigenes außerhalb davon, hängst du dafür ein Volume ein, statt den Schreibschutz abzuschalten. Ob die App bereit ist, meldet [`/api/health`](installation-ueberwachung.md#health).
+Die App läuft als Nutzer `bun` (ID 1000) in einem schreibgeschützten Container; beschreibbar sind nur `/tmp` und die Volumes unter `/var/lib/haben` und `/run/haben-export`. Schreibt etwas Eigenes außerhalb davon, hängst du dafür ein Volume ein, statt den Schreibschutz abzuschalten. Ob die App bereit ist, meldet [`/api/health`](installation-ueberwachung.md#health).
 
 ## Docker Compose
 

@@ -39,7 +39,14 @@ Ergebnis und Ziel stehen unter **Einstellungen › Prüfung und Betrieb** und in
 
 Mit der aktuellen Vorlage sichert der Backup-Dienst zusätzlich zwei [Jahresarchive](exporte.md#jahresexport) als `Haben-<Jahr>.zip`, für das laufende und das vorige Kalenderjahr. Ältere Jahre bleiben im Dump und in den Belegdateien. Die App muss während des Exports laufen. Der Export folgt auf den Dump. Eine Änderung nach dem Dump kann schon im ZIP stehen. Kommt während der Erstellung eines ZIPs eine Buchung hinzu, verwirft der Dienst dieses ZIP. So haben Journal und DATEV-Stapel denselben Buchungsstand.
 
-Neue Images allein reichen dafür nicht: Lade beim Update auch deine Vorlage neu (`compose.yml`, Quadlets, Unraid). Ohne das Volume `/run/haben-export` sichert das Backup weiter Datenbank und Belege, meldet aber jedes Mal fehlende Jahresarchive.
+App und Backup brauchen dafür ein gemeinsames Volume unter `/run/haben-export`. Fehlt es, sichert das Backup weiter Datenbank und Belege, meldet aber jedes Mal fehlende Jahresarchive. In einer älteren Installation ergänzt du es einmal:
+
+- **Compose:** nur `compose.yml` neu laden ([Docker Compose](installation.md#docker-compose)), nicht `.env`, dann `docker compose up -d`.
+- **Quadlets:** `Volume=haben-backup-export:/run/haben-export` in `haben-app.container` und `Volume=haben-backup-export:/run/haben-export:ro` in `haben-backup.container` eintragen, dann `systemctl --user daemon-reload` und `systemctl --user restart haben-app`.
+- **Synology, TrueNAS, Coolify:** die aktuelle YAML einfügen und deine Werte aus der bisherigen übernehmen.
+- **Unraid:** in der **Advanced View** bei **Extra Parameters** ergänzen, in `haben` `-v haben-backup-export:/run/haben-export`, in `haben-backup` `-v haben-backup-export:/run/haben-export:ro`. Lade die Vorlagen nicht neu, das überschreibt deine Schlüssel.
+
+Für die Archive gilt:
 
 - Im ZIP liegen die Originale, `buchungen/journal.csv` und der [DATEV-Stapel](exporte.md#datev-export-für-die-steuerberatung) unter `datev/EXTF_Buchungsstapel.csv`. Der Stapel gehört zum laufenden bzw. vorigen **Wirtschaftsjahr**. Die genauen Daten stehen in `LIESMICH.txt`.
 - Fehlt die Berater- oder Mandantennummer, nennt `LIESMICH.txt` den Platzhalter, den die Kanzlei vor dem Import ersetzen muss. Das Backup vergibt keine Personenkonten. Fehlt bei eingeschalteten Personenkonten auch nur eine festgeschriebene Nummer, verwendet der ganze Stapel die Sammelkonten.
@@ -339,6 +346,8 @@ podman pull docker.io/tristanteu/haben-backup:latest
 ```
 
 `podman auto-update` erfasst nur laufende Container. Das Backup läuft bloß kurz, sein Image holst du deshalb mit `podman pull`.
+
+Für die Jahresarchive im Backup braucht eine ältere Installation einmal [ein weiteres Volume](#jahresarchive-ohne-haben-lesen).
 
 - **Automatisch:** `haben-app.container` und `haben-db.container` tragen `AutoUpdate=registry`; mit `systemctl --user enable --now podman-auto-update.timer` prüft Podman täglich selbst auf neue Images.
 - **Fester Stand:** Lade die Quadlet-Vorlagen mit `TAG=vx.y.z` und setze `Image=` in `haben-app.container`, `haben-db.container` und `haben-backup.container` jeweils auf den Image-Tag `x.y.z`.
