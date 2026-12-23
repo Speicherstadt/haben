@@ -5,6 +5,7 @@ import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
 import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { AttachmentNames } from "./AttachmentNames.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
@@ -187,9 +188,7 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
           <p style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{state.draft.signature}</p>
         </div>
       )}
-      <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
-        Anhang: {state.draft.attachments.join(", ")}
-      </p>
+      <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         anhaenge={extraAttachmentsOf(state.draft)}
         gewaehlt={state.attachmentIds}

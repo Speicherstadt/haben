@@ -313,6 +313,17 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(zeilen.at(-1)).toMatchObject({ description: "Anfahrt", quantity: 1000, unit_price: 0 });
   });
 
+  it("wartet bei einer Position zu 0 % als Entwurf auf die Bestätigung, ohne Mail (#3550)", async () => {
+    const lines = [...template().lines, { description: "Gerichtskosten", quantity: 1000, unit: "Psch." as const, unitPrice: 12_000, taxRate: 0 as const }];
+    const created = await recurring.createRecurring(actor, template({ mode: "festschreiben", sendByMail: true, nextDate: "2026-10-01", lines }));
+    const result = await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand);
+    expect(result).toMatchObject({ created: 1, finalized: 0, mailed: 0 });
+    expect(result.errors[0]).toContain("0 %");
+    expect(await sql`select status, number from invoices`).toEqual([{ status: "draft", number: null }]);
+    const [after] = await sql`select last_error from recurring_invoices where id = ${created.id}`;
+    expect(after?.last_error).toContain("als Entwurf angelegt");
+  });
+
   it("lässt den Entwurf stehen, wenn das Festschreiben scheitert", async () => {
     await sql`update company set iban = ''`;
     const created = await recurring.createRecurring(actor, template({ mode: "festschreiben", nextDate: "2026-10-01" }));

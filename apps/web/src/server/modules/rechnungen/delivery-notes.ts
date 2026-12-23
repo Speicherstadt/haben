@@ -316,6 +316,7 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
       detail: withDetail(line.detail ?? "", added.get(line.position)),
       itemNumber: line.itemNumber ?? "",
       heading: line.heading ?? "",
+      textAfter: line.textAfter ?? "",
       subtotalAfter: line.subtotalAfter ?? false,
     })),
   };

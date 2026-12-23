@@ -1,4 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { getKontaktVorgaben } from "../server/functions/company.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { ContactForm, type SavedContact } from "./ContactForm.tsx";
 import type { IbanSuggestion } from "./ContactFormTeile.tsx";
@@ -36,6 +39,19 @@ export function NewContactDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const loadVorgaben = useServerFn(getKontaktVorgaben);
+  const [firmenZahlungsziel, setFirmenZahlungsziel] = useState<number>();
+  const kundeOffen = rolle === "kunde" && name !== null;
+
+  // Für den Hinweis auf zu lange Skontostufen (#2585). Der Dialog wartet nicht darauf: Ohne den Wert fehlt nur der Hinweis
+  useEffect(() => {
+    if (!kundeOffen) return;
+    loadVorgaben().then(
+      (vorgaben) => setFirmenZahlungsziel(vorgaben.firmenZahlungsziel),
+      () => {},
+    );
+  }, [kundeOffen, loadVorgaben]);
+
   return (
     <FormDialog open={name !== null} title={TITLE[rolle]} onClose={onClose}>
       <ContactForm
@@ -43,6 +59,7 @@ export function NewContactDialog({
         anlegenText={ANLEGEN[rolle]}
         prefill={{ ...prefill, ...(name ? { name } : {}), isCustomer: rolle === "kunde", isSupplier: rolle === "lieferant" }}
         ibanSuggestion={ibanSuggestion}
+        {...(firmenZahlungsziel === undefined ? {} : { firmenZahlungsziel })}
         onSaved={(saved) => {
           onSaved(saved);
           // Die Kontaktliste neu laden; die übrigen Eingaben bleiben stehen, das Formular wird nicht neu aufgebaut

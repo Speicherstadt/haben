@@ -277,6 +277,24 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kon
     expect((await run())[0]).not.toContain("IBAN");
   });
 
+  it("übernimmt kein Skonto, dessen Frist länger ist als das eigene Zahlungsziel des Kunden (#2585)", async () => {
+    await sql`insert into contacts (name, sevdesk_id, payment_term_days) values ('Kurzziel GmbH', '2585', 10), ('Langziel GmbH', '2586', 14)`;
+    const cashback = { category: { id: "3" }, defaultCashbackPercent: "2", defaultCashbackTime: "14" };
+    contacts = [
+      { id: "2585", name: "Kurzziel GmbH", ...cashback },
+      { id: "2586", name: "Langziel GmbH", ...cashback },
+    ];
+    ways = [];
+    const messages = await run();
+    expect((await contact("Kurzziel GmbH")).skonto).toBeNull();
+    expect((await contact("Langziel GmbH")).skonto).toEqual([{ days: 14, percent: 200 }]);
+    expect(messages).toEqual([expect.stringContaining("Skonto nur im Archiv: Die Skontofrist von 14 Tagen ist länger als das Zahlungsziel von 10 Tagen")]);
+    // Mit längerem Ziel holt der nächste Abruf es nach
+    await sql`update contacts set payment_term_days = 30 where name = 'Kurzziel GmbH'`;
+    expect(await run()).toEqual([]);
+    expect((await contact("Kurzziel GmbH")).skonto).toEqual([{ days: 14, percent: 200 }]);
+  });
+
   it("nimmt höchstens fünf Einträge je Art und nennt die übrigen", async () => {
     contacts = [{ id: "75", name: "Vielpost AG", category: { id: "3" } }];
     ways = [1, 2, 3, 4, 5, 6].map((n) => way("75", "PHONE", `030 ${n}`, "2"));

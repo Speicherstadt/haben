@@ -1,4 +1,5 @@
-import { DIRECT_BOOKINGS, formatEuro } from "@haben/core";
+import { DirektNotiz } from "./-bank-zuordnung-notiz.tsx";
+import { DIRECT_BOOKINGS, formatEuro, istDirektbuchung } from "@haben/core";
 import { getRouteApi } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
@@ -71,12 +72,14 @@ export function ZuordnungenListe({
   busy,
   onBeleg,
   onAufheben,
+  onNotiz,
 }: {
   allocations: Allocation[];
   gesellschaft: boolean;
   busy: boolean;
   onBeleg: (id: string, file: File) => void;
   onAufheben: (a: Allocation) => void;
+  onNotiz: (id: string, note: string) => Promise<boolean>;
 }) {
   // Je Öffnen ein neuer Lauf: Wer gleich nach Escape wieder öffnet, ersetzt den hinausfahrenden Dialog (wie overlayRun)
   const [vorschau, setVorschau] = useState<(OffeneVorschau & { lauf: number }) | null>(null);
@@ -131,6 +134,7 @@ export function ZuordnungenListe({
             )}
             <VorschauKnopf a={a} titel={zuordnungText(a, gesellschaft)} onOpen={(offen) => setVorschau({ ...offen, lauf: ++lauf.current })} />
           </div>
+          {istDirektbuchung(a) && <DirektNotiz note={a.note} aenderbar={!a.reversed} busy={busy} onSave={(note) => onNotiz(a.id, note)} />}
         </div>
       ))}
       {vorschau && <ZuordnungVorschau key={vorschau.lauf} offen={vorschau} onClose={() => setVorschau((akt) => (akt?.lauf === vorschau.lauf ? null : akt))} />}

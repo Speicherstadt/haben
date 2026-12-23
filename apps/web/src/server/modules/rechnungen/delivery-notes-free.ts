@@ -44,6 +44,7 @@ const freeLineSchema = z.strictObject({
   unit: invoiceLineInputSchema.shape.unit,
   /** Gliederung aus der Rechnung; die Oberfläche reicht sie unverändert durch */
   heading: z.string().trim().max(LINE_DESCRIPTION_MAX).optional(),
+  textAfter: z.string().trim().max(LINE_DETAIL_MAX, `Textzeile höchstens ${LINE_DETAIL_MAX} Zeichen`).optional(),
   subtotalAfter: z.boolean().optional(),
 });
 
@@ -88,6 +89,7 @@ export function freeLine(line: {
   quantity: number;
   unit: string;
   heading?: string;
+  textAfter?: string | null;
   subtotalAfter?: boolean;
 }) {
   return {
@@ -98,6 +100,7 @@ export function freeLine(line: {
     ...(line.detail ? { detail: line.detail } : {}),
     ...(line.itemNumber ? { itemNumber: line.itemNumber } : {}),
     ...(line.heading ? { heading: line.heading } : {}),
+    ...(line.textAfter ? { textAfter: line.textAfter } : {}),
     ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
   } satisfies DeliveryNoteLineRef;
 }
@@ -189,6 +192,7 @@ export async function freeDraftContent(q: Db | Tx, draft: Draft) {
         quantity: line.quantity,
         unit: line.unit ?? "",
         heading: line.heading ?? "",
+        textAfter: line.textAfter ?? "",
         subtotalAfter: line.subtotalAfter ?? false,
       })),
     },

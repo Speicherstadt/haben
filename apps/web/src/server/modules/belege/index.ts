@@ -48,7 +48,7 @@ export {
   vorlagenZumSha,
   zustandVon,
 } from "./vorlagegrundlage.ts";
-export { type Lieferant, supplierCategory, supplierPayment } from "./vorschlaege.ts";
+export { type Lieferant, positionsvorschlaege, supplierCategory, supplierPayment } from "./vorschlaege.ts";
 export {
   cancelDocument,
   cancellationInputSchema,
@@ -71,6 +71,7 @@ export {
   positionenAusBeleg,
   positionenJeBeleg,
   privatteil,
+  schreibePositionen,
   schreibePositionenAusBeleg,
   type Belegposition,
   type DocumentSplit,

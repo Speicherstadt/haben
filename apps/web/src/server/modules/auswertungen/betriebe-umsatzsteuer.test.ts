@@ -119,7 +119,7 @@ describe.skipIf(!testDatabaseUrl).each(PROFILE)("Umsatzsteuer je Betrieb (Postgr
       })),
       ...extra,
     } as never);
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   async function beleg(datum: string, net: number, positions: { net: number; kost?: keyof typeof kost }[] | null) {

@@ -1,6 +1,6 @@
 import { computeInvoice, documentDiscountProblem, formatEuro, lineAmount, lineDiscountProblem, outgoingTaxIssues, treatmentIssues, UNITS } from "@haben/core";
 import { land } from "../../../lib/land.ts";
-import { buildNumberedConfirmationPdf, type NumberedConfirmationDocument } from "@haben/dokumente";
+import { buildNumberedConfirmationPdf, companyFilename, type NumberedConfirmationDocument } from "@haben/dokumente";
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDate } from "../../../lib/format.ts";
@@ -292,10 +292,16 @@ export async function orderConfirmationCount() {
 
 export async function loadOrderConfirmationPdf(id: string) {
   const [row] = await db
-    .select({ pdf: table.pdf, sha256: table.pdfSha256, number: table.number, language: sql<string>`${table.document} ->> 'language'` })
+    .select({
+      pdf: table.pdf,
+      sha256: table.pdfSha256,
+      number: table.number,
+      language: sql<string>`${table.document} ->> 'language'`,
+      company: sql<string | null>`${table.document} #>> '{seller,name}'`,
+    })
     .from(table)
     .where(eq(table.id, id));
   const pdf = row && (await generatedPdf(row.pdf, row.sha256));
   if (!pdf) return null;
-  return { pdf, filename: `${row.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${row.number}.pdf` };
+  return { pdf, filename: companyFilename(`${row.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${row.number}`, row.company, "pdf") };
 }

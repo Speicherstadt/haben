@@ -11,7 +11,8 @@ import { gehe } from "./warten.ts";
  * nach: FinTS 3.0 mit PIN/TAN, chipTAN und pushTAN, zwei Konten, Umsätze als MT940. Verbunden wird über „Konto
  * verbinden › Bank hinzufügen › FinTS“. Die Verbindungen stehen auf der Seite Verbindungen je Konto in einer Zeile mit
  * „Jetzt abrufen“ und `⋯` (Zugang ändern, Trennen); Formular, Schritte der Bank und Meldungen im Bereich „Automatischer
- * Abruf“ darüber (#1951).
+ * Abruf“ darüber (#1951). Ein zweiter Abruf legt nichts doppelt an: im Seitenkopf der Bankseite, mit „Alle abrufen“ bei zwei
+ * Banken (ohne TAN) und mit „Jetzt abrufen“ am Status „Freigabe nötig“ (#2099).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -143,6 +144,16 @@ async function verbindungsIds(): Promise<string[]> {
   }
 }
 
+/** Umsätze aller Konten; ein doppelt angelegter stünde zweimal darin */
+async function umsaetzeInHaben() {
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  try {
+    return await sql<{ amount: number; purpose: string }[]>`select amount::int as amount, purpose from bank_transactions order by booking_date, amount`;
+  } finally {
+    await sql.end();
+  }
+}
+
 test("Einrichtung", async () => {
   await einrichten(page);
 });
@@ -225,6 +236,62 @@ test("„Jetzt abrufen“ im Seitenkopf fragt die TAN ab, wenn die Bank sie verl
   await freigabe().getByRole("button", { name: "TAN senden" }).click();
   await expect(abruf().getByText("Testbank, 1 neue Umsätze.")).toBeVisible();
   await expect(page.getByText("RE-2026-0050").first()).toBeVisible();
+});
+
+test("Ein zweiter Abruf im Seitenkopf legt nichts doppelt an; die Zeile unter Verbindungen nennt Bank, Weg und IBAN (#2099)", async () => {
+  await gehe(page, "/bank?filter=alle");
+  const kopf = page.locator(".page-head");
+  const vorher = bank.zustand.anfragen.length;
+  await kopf.getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(abruf().getByText("Testbank, 0 neue Umsätze.")).toBeVisible();
+  expect(bank.zustand.anfragen.length).toBeGreaterThan(vorher);
+  const betraege = (await umsaetzeInHaben()).map((u) => u.amount).sort((a, b) => a - b);
+  expect(betraege).toEqual([-4_999, 25_000, 119_000]);
+  // Der Abruf ist der Knopf; ⋯ daneben wiederholt ihn nicht und bietet neben FinTS keine Datei an
+  await kopf.getByRole("button", { name: "Aktionen für Testbank Girokonto …2051" }).click();
+  const punkte = page.getByRole("menu", { name: "Aktionen für Testbank Girokonto …2051" }).getByRole("menuitem");
+  await expect(punkte.filter({ hasText: "Verbindung bearbeiten" })).toBeVisible();
+  await expect(punkte.filter({ hasText: /abrufen|importieren/ })).toHaveCount(0);
+  await punkte.filter({ hasText: "Alle Verbindungen" }).click();
+  await expect(zeile("Testbank").locator(".verbindung-kennung")).toHaveText("Testbank · FinTS · DE02 …2051");
+});
+
+test("„Freigabe nötig“: „Jetzt abrufen“ im Hinweis der Bankseite und an der Zeile holt die Freigabe nach und legt nichts doppelt an (#2099)", async () => {
+  // Wie nach einem Abruf im Hintergrund, bei dem die Bank eine TAN verlangt hat
+  const wartetAufFreigabe = async () => {
+    const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+    try {
+      await sql`update fints_connections set status = 'tan'`;
+    } finally {
+      await sql.end();
+    }
+    bank.zustand.scaBeiUmsaetzen = true;
+  };
+  const freigeben = async () => {
+    await freigabe().getByLabel("TAN", { exact: true }).fill("123456");
+    await freigabe().getByRole("button", { name: "TAN senden" }).click();
+    await expect(abruf().getByText("Testbank, 0 neue Umsätze.")).toBeVisible();
+  };
+  const vorher = await umsaetzeInHaben();
+
+  await wartetAufFreigabe();
+  await gehe(page, "/bank?filter=alle");
+  const hinweis = page.locator(".konto-hinweis");
+  await expect(hinweis).toContainText("Die Bank wartet auf eine Freigabe, etwa eine TAN.");
+  await hinweis.getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  await freigeben();
+  await expect(hinweis).toHaveCount(0);
+  expect(await umsaetzeInHaben()).toEqual(vorher);
+
+  await wartetAufFreigabe();
+  await gehe(page, "/einstellungen?bereich=bank");
+  const status = zeile("Testbank").locator(".spalte-status");
+  await expect(status).toHaveText("Freigabe nötig");
+  // Der Knopf zum Status, nicht das Symbol daneben („… jetzt abrufen“)
+  await zeile("Testbank").getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  await freigeben();
+  await expect(status).toHaveText("Aktiv");
+  expect(await umsaetzeInHaben()).toEqual(vorher);
 });
 
 // Bis #1951 klappte der Knopf „Über FinTS verbinden“ oben das Formular auch zu; das tut jetzt „Abbrechen“ im Formular
@@ -554,6 +621,21 @@ test("zweite Verbindung über FinTS zu einer anderen Bank", async () => {
   // Beide Verbindungen stehen in der Tabelle, jede an ihren Konten
   await expect(zeile("Testbank")).toBeVisible();
   await expect(zeile("Zweitbank")).toBeVisible();
+});
+
+test("„Alle abrufen“ bei „Alle Konten“ auf der Bankseite fragt beide Banken und legt nichts doppelt an (#2099)", async () => {
+  await gehe(page, "/bank?konto=alle&filter=alle");
+  const umsaetzeVorher = await umsaetzeInHaben();
+  expect(umsaetzeVorher).toHaveLength(3);
+  const anfragen = () => [bank, zweit!].map((b) => b.zustand.anfragen.length);
+  const [testbankVorher, zweitbankVorher] = anfragen() as [number, number];
+  await page.locator(".page-head").getByRole("button", { name: "Alle abrufen" }).click();
+  // Die zuletzt verbundene Bank zuerst; stehen bleibt die Meldung der letzten
+  await expect(abruf().getByText("Testbank, 0 neue Umsätze.")).toBeVisible();
+  const [testbank, zweitbank] = anfragen() as [number, number];
+  expect(testbank).toBeGreaterThan(testbankVorher);
+  expect(zweitbank).toBeGreaterThan(zweitbankVorher);
+  expect(await umsaetzeInHaben()).toEqual(umsaetzeVorher);
 });
 
 test("Formular oben offen bei zwei Verbindungen: jede Zeile nennt den Grund einmal", async () => {

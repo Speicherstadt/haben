@@ -9,7 +9,6 @@ import {
   suggestDirectBooking,
   kartenausgleichGegenkonten,
   suggestLohnsteuer,
-  suggestMatches,
   type DirectSuggestion,
   type OwnAccount,
 } from "@haben/core";
@@ -25,6 +24,7 @@ import { sammelrechnungVorschlag } from "./sammelrechnung.ts";
 import { privatStand } from "./privat-kennzeichnung.ts";
 import { ownAccounts } from "./accounts.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
+import { vorschlaegeImDetail } from "./vorschlaege-verteilen.ts";
 import { freieGegenbuchungen, payoutCandidates, transferCounterpart, type TransferCounterpart } from "./transfers.ts";
 import { duplicateReviewsForTransaction } from "./duplicate-review.ts";
 import { transactionAllocations } from "./transaction-allocations.ts";
@@ -56,12 +56,13 @@ export async function transactionDetail(id: string) {
   const duplicateReviews = await duplicateReviewsForTransaction(tx.id);
   const automatic = duplicateReviews.every((review) => review.decision === "distinct");
   // Offene Rechnungen und Belege, dazu Zahllast und Erstattung abgegebener Voranmeldungen
-  const items = tx.open === 0 ? [] : [...(await openItems()), ...(await ustvaOpenItems())];
+  const [posten, voranmeldungen] = tx.open === 0 ? [[], []] : [await openItems(), await ustvaOpenItems()];
+  const items = [...posten, ...voranmeldungen];
   // Ohne Rechnung: Vorschlag aus dem Zweck der Konten, bei Geldtransit mit der Gegenbuchung auf dem anderen Konto
   const accounts = await ownAccounts();
   const account = accounts.find((a) => a.id === tx.bankAccountId);
-  // Vorschläge für den noch offenen Teil des Umsatzes; das Konto zählt für Rechnungen auf diese IBAN (#1887)
-  const suggestions = !automatic || tx.open === 0 ? [] : suggestMatches({ ...tx, amount: tx.open, kontoIban: account?.iban ?? null }, items);
+  // Für den noch offenen Teil; was die Liste einem anderen Umsatz vorschlägt, fehlt, außer der Umsatz nennt seinen Posten (#3739)
+  const suggestions = !automatic || tx.open === 0 ? [] : await vorschlaegeImDetail(tx, posten, voranmeldungen, accounts);
   const candidates = items.filter((i) => Math.sign(i.open) === Math.sign(tx.amount));
   // Sammelrechnung des Monats an einer Gebührenzeile eines Zahlungsdienstleisters (#680)
   const { sammelrechnung, sammelbeleg } = automatic ? await sammelrechnungVorschlag(tx, account?.purpose, items) : { sammelrechnung: null, sammelbeleg: null };

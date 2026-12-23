@@ -42,7 +42,7 @@ OIDC_GROUP_STEUERBERATUNG=haben-steuerberatung
 
 - **Pflicht:** Mit `OIDC_ONLY=true` sind Issuer, Client-ID, Clientsecret und beide Gruppen Pflicht; fehlt etwas, startet Haben nicht.
 - **Gruppen:** Sie müssen verschieden sein und werden exakt verglichen (Groß-/Kleinschreibung zählt, keine Leerzeichen am Rand).
-- **Gruppen-Claim:** `OIDC_GROUPS_CLAIM` nennt genau einen Claim auf oberster Ebene, keinen Pfad oder Ausdruck; ein URL-förmiger Name wie `https://haben.example.de/groups` ist erlaubt.
+- `OIDC_GROUPS_CLAIM` nennt einen einzelnen Claim auf oberster Ebene, etwa `groups`, `roles` oder `https://haben.example.de/groups`. Haben liest den Namen wörtlich und wertet keine Pfade oder Ausdrücke aus.
 - **Adresse:** `BETTER_AUTH_URL` muss der öffentlichen Adresse im Browser entsprechen, einschließlich eines Ports.
 
 Wo die Werte stehen:
@@ -77,7 +77,7 @@ Alle Anbieter verwenden einen vertraulichen Client, Code-Flow, PKCE S256, `clien
 | Pocket ID | Beide Benutzergruppen zuordnen, Scopes `openid profile email groups`, Claim `groups`. [Clientbeispiele](https://pocket-id.org/docs/client-examples) |
 | Authentik | Asymmetrischen **Signing Key** auswählen, etwa RS256. Ohne Key verwendet Authentik HS256; das unterstützt Haben nicht. Scope-Mapping muss `groups` als Array liefern. Issuer exakt aus Discovery übernehmen, typischerweise `https://auth.example.de/application/o/haben/` einschließlich Schrägstrich. [Providerdoku](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) |
 | Keycloak | Issuer `https://auth.example.de/realms/<realm>`, Client-Authentifizierung, Standard Flow und PKCE S256. `OIDC_SCOPES=openid profile email` und Group-Membership-Mapper mit Claim `groups` in UserInfo oder ID-Token. Bei **Full group path** Werte wie `/haben-inhaber` konfigurieren. [Client Scopes und Mapper](https://www.keycloak.org/docs/latest/server_admin/#_client_scopes) |
-| Entra ID | Optionalen Claim `email` einrichten. Konten mit mehr als 200 Gruppen gehen nicht (dann fehlt `groups` im Token). |
+| Microsoft Entra ID | Optionalen Claim `email` einrichten. Bei [mehr als 200 Gruppen](https://learn.microsoft.com/de-de/entra/identity-platform/id-token-claims-reference#groups-overage-claim) fehlt `groups` im ID-Token. Alternativ in der App-Registrierung [App-Rollen anlegen](https://learn.microsoft.com/de-de/entra/identity-platform/howto-add-app-roles-in-apps) und unter **Unternehmensanwendungen** den Benutzern jeweils eine Rolle zuweisen. `OIDC_GROUPS_CLAIM=roles` setzen und für `OIDC_GROUP_INHABER` und `OIDC_GROUP_STEUERBERATUNG` jeweils den **Wert** der Rolle eintragen. |
 
 ??? info "Nicht unterstützt"
 

@@ -5,11 +5,20 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import manifest from "../manifest.json" with { type: "json" };
 import { docker } from "./ausfuehren.ts";
 import { instanzen } from "./instanzen.ts";
 import { pruefeFirmenname } from "./firmen.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { domainImCaddy, netzFuer, proxyDir } from "./proxy.ts";
+
+export interface SsoAngaben {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  anzeigename: string;
+  gruppenClaim?: string;
+}
 
 export interface NeuAngaben {
   name: string;
@@ -28,7 +37,7 @@ export interface NeuAngaben {
   starten: boolean;
   /** Feste Version der Images (#3206), geprüft; ohne gilt das neueste Release */
   version?: string;
-  sso?: { issuer: string; clientId: string; clientSecret: string; anzeigename: string };
+  sso?: SsoAngaben;
 }
 
 export function pruefeName(name: string): void {
@@ -103,13 +112,18 @@ export function pruefeBetreiber(b: NonNullable<NeuAngaben["betreiber"]>): void {
   }
 }
 
+// Das Betriebsmanifest enthält die Regel der App, ohne dass das Werkzeug Zod installieren muss.
+const GRUPPEN_CLAIM = new RegExp(manifest.env.properties.OIDC_GROUPS_CLAIM.pattern);
+
 /** Die Angaben zum Anmeldedienst, für neu und portal */
-export function pruefeSso(sso: NonNullable<NeuAngaben["sso"]>): void {
+export function pruefeSso(sso: SsoAngaben): void {
   if (!sso.issuer.startsWith("https://")) abbrechen("--oidc-issuer muss mit https:// beginnen.");
   pruefeWoertlich(sso.issuer, "--oidc-issuer");
   pruefeWoertlich(sso.clientId, "--oidc-client-id");
   pruefeWoertlich(sso.clientSecret, "Das Clientsecret");
   pruefeWoertlich(sso.anzeigename, "--oidc-name");
+  if (sso.gruppenClaim !== undefined && !GRUPPEN_CLAIM.test(sso.gruppenClaim))
+    abbrechen("--oidc-groups-claim braucht einen einzelnen Claim auf oberster Ebene, etwa roles oder https://auth.example.de/groups.");
 }
 
 const DOCKER_TOT = "docker antwortet nicht (läuft der Daemon, darfst du ihn nutzen?); nichts angelegt.";
