@@ -21,7 +21,7 @@ import { invoiceTotalsById } from "./invoice-taxes.ts";
 import { verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
 
 /** Satz zum Steuerschlüssel einer Erlöszeile; was keinen Satz hat, zählt als 0 % */
-const satzZumErloesSchluessel = (taxCode: string): BasisPoints => (taxCode === "USt19" ? 1900 : taxCode === "USt7" ? 700 : 0);
+export const satzZumErloesSchluessel = (taxCode: string): BasisPoints => (taxCode === "USt19" ? 1900 : taxCode === "USt7" ? 700 : 0);
 
 /**
  * Die Erlöse der Rechnung je Satz und KOST1, wie ihre eigene Buchung sie trägt: Zeilen auf Erlös- und Anlagenabgangskonten
@@ -71,7 +71,9 @@ export async function rechnungKost1Gewichte(
     const brutto = gegen.get(id)?.gross;
     if (!brutto) continue;
     for (const [rate, teile] of await buchungsErloese(q, id)) {
-      if (gewichte.has(rate)) gewichte.get(rate)!.push(...teile.map((t) => ({ kost1: t.kost1, betrag: -Math.round((t.betrag * betrag) / brutto) })));
+      // Auch ein Satz, den erst die Korrektur einführt (#3862): Seine Erlöse stehen nur in ihrer Buchung
+      const abgang = teile.map((t) => ({ kost1: t.kost1, betrag: -Math.round((t.betrag * betrag) / brutto) }));
+      gewichte.set(rate, [...(gewichte.get(rate) ?? []), ...abgang]);
     }
   }
   return auchOhneKost1 || [...gewichte.values()].some((g) => g.some(({ kost1 }) => kost1)) ? gewichte : new Map();

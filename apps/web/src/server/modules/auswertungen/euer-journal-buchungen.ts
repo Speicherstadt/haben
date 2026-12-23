@@ -5,6 +5,7 @@ import {
   istDatevSteuerkonto,
   istOffenerPostenKonto,
   ustVerrechnungskonten,
+  type BasisPoints,
   type EuerAusJournal,
   type EuerJournalZeile,
   type Kontenrahmen,
@@ -32,6 +33,8 @@ export interface Buchung {
   zeilen: Zeile[];
   /** Position der Buchung im Audit-Log: daran richtet sich die Reihenfolge von Zahlungen und Verrechnungen (#877) */
   position?: number;
+  /** Ausgleich einer Rechnung: Steuersätze seines gespeicherten Anteils (tax_shares); fehlt ohne Anteil zu dieser Rechnung */
+  saetze?: ReadonlySet<BasisPoints>;
   /** Datum im Journal, wenn die EÜR die Buchung an einem anderen Tag zählt (verschobeneBuchungen); sonst gleich `date` */
   buchungsdatum?: string;
 }

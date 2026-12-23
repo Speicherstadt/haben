@@ -1,4 +1,5 @@
-import { euerKostenanteile, saldierterKostenstand, zahlungsStand, type EuerKostenanteil, type Kontenrahmen } from "@haben/core";
+import { euerKostenanteile, saldierterKostenstand, zahlungsStand, type BasisPoints, type EuerKostenanteil, type Kontenrahmen } from "@haben/core";
+import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { Verrechnung } from "./euer-journal-ausgleiche.ts";
 import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
@@ -18,16 +19,43 @@ function kostenZusammen(a: EuerKostenanteil[] | undefined, b: EuerKostenanteil[]
   return [...gruppen.values()];
 }
 
+/** Zeile einer Rechnung; `neuerSatz` an einer leeren Zeile, deren Steuersatz erst eine Gegenrechnung einführt (mitNeuenSaetzen) */
+type RechnungsZeile = Zeile & { neuerSatz?: BasisPoints };
+
+const zeilenSchluessel = (z: Zeile) => `${z.account}|${z.taxCode ?? ""}`;
+
+/**
+ * Zeilen der Rechnung und je eine leere für jede Zeile der Gegenrechnungen mit einem Steuersatz, den die Rechnung nicht hat:
+ * Eine Korrektur berichtigt 19 % auf 7 % (#3862). Erst darauf kann restNachVerrechnungen dieses Entgelt stellen.
+ */
+export function mitNeuenSaetzen(zeilen: Zeile[], verrechnungen: readonly Verrechnung[]): RechnungsZeile[] {
+  const saetze = new Set(zeilen.flatMap((z) => (z.taxCode ? [satzZumErloesSchluessel(z.taxCode)] : [])));
+  const neu = new Map<string, RechnungsZeile>();
+  for (const z of verrechnungen.flatMap((v) => v.zeilen)) {
+    if (!z.taxCode || saetze.has(satzZumErloesSchluessel(z.taxCode))) continue;
+    neu.set(zeilenSchluessel(z), { ...z, debit: 0, credit: 0, kostenanteile: undefined, neuerSatz: satzZumErloesSchluessel(z.taxCode) });
+  }
+  return [...zeilen, ...neu.values()];
+}
+
 /**
  * Zeilen und offener Posten einer Rechnung nach ihren Verrechnungen: Eine Verrechnung nimmt das Entgelt der Gegenrechnung
  * weg, also deren Anteil an den Zeilen; über den Rest verteilen sich die Zahlungen. Ohne diesen Schritt teilt die EÜR eine
  * Zahlung über die volle Rechnung, während die Voranmeldung sie über den Rest teilt (#877, Befund 3).
+ *
+ * `gebucht` sind die Sätze der Zahlung, für die der Rest gilt. Eine Zahlung von vor #3862 ist ohne den neuen Satz gebucht;
+ * für sie bleibt der Rest wie damals, sonst änderte sich die EÜR nachträglich und wiche von der Voranmeldung ab.
  */
-export function restNachVerrechnungen(zeilen: Zeile[], gesamt: number, verrechnungen: readonly Verrechnung[]): { zeilen: Zeile[]; gesamt: number } {
+function restNachVerrechnungen(
+  zeilen: RechnungsZeile[],
+  gesamt: number,
+  verrechnungen: readonly Verrechnung[],
+  gebucht: ReadonlySet<BasisPoints> | undefined,
+): { zeilen: Zeile[]; gesamt: number } {
   if (verrechnungen.length === 0 || gesamt === 0) return { zeilen, gesamt };
   const saldo = zeilen.map((z) => z.debit - z.credit);
   const kosten = zeilen.map((z) => z.kostenanteile);
-  const jeZeile = new Map(zeilen.map((z, i) => [`${z.account}|${z.taxCode ?? ""}`, i]));
+  const jeZeile = new Map(zeilen.map((z, i) => [zeilenSchluessel(z), i]));
   // Falls die Gegenrechnung ein anderes Erlöskonto führt: je Steuerschlüssel die Zeile mit dem größten Betrag
   const jeSatz = new Map<string, number>();
   zeilen.forEach((z, i) => {
@@ -43,8 +71,10 @@ export function restNachVerrechnungen(zeilen: Zeile[], gesamt: number, verrechnu
     anteil.forEach((a, i) => {
       if (a === 0) return;
       const quelle = v.zeilen[i]!;
-      const ziel = jeZeile.get(`${quelle.account}|${quelle.taxCode ?? ""}`) ?? jeSatz.get(quelle.taxCode ?? "");
+      const ziel = jeZeile.get(zeilenSchluessel(quelle)) ?? jeSatz.get(quelle.taxCode ?? "");
       if (ziel === undefined) return;
+      const { neuerSatz } = zeilen[ziel]!;
+      if (neuerSatz !== undefined && !gebucht?.has(neuerSatz)) return;
       const korrektur = euerKostenanteile(quelle.kostenanteile, a);
       if (korrektur) {
         const bisher = kosten[ziel] ?? [{ kost1: null, kost2: null, betrag: saldo[ziel]! }];
@@ -82,7 +112,6 @@ export function rechnungsAnteile(
     ...ausgleiche.map((b) => ({ position: b.position ?? Number.MAX_SAFE_INTEGER, zahlung: b })),
     ...verrechnungen.map((v) => ({ position: v.position, verrechnung: v })),
   ].sort((a, b) => a.position - b.position);
-  let rahmen = { zeilen, gesamt };
   let aktiv: Verrechnung[] = [];
   let ausgeglichen = 0;
   let erfasst = zeilen.map(() => 0);
@@ -93,10 +122,10 @@ export function rechnungsAnteile(
       const v = e.verrechnung;
       // Eine Aufhebung gibt das Entgelt ab ihrer Stelle zurück; Zahlungen davor bleiben beim damaligen Rest
       aktiv = v.hebtAuf ? aktiv.filter((a) => a.id !== v.hebtAuf) : [...aktiv, v];
-      rahmen = restNachVerrechnungen(zeilen, gesamt, aktiv);
       continue;
     }
     const b = e.zahlung!;
+    const rahmen = restNachVerrechnungen(zeilen, gesamt, aktiv, b.saetze);
     const betrag = -offenerSaldo(b);
     const umgekehrt = b.reversesId ? anteile.get(b.reversesId) : undefined;
     const herkunft = b.sourceType === "import" ? "importZahlung" : "sonst";

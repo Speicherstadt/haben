@@ -57,11 +57,14 @@ export function settlementTaxShares(totals: InvoiceTotals, settledBefore: Cents,
  * Der Mix einer Rechnung nach Verrechnungen: Eine Verrechnung nimmt das Entgelt der Gegenrechnung weg, also genau deren
  * Steueranteile. Was übrig bleibt, ist der Mix, über den die Zahlungen verteilt werden. Ohne diesen Schritt trüge bei zwei
  * Steuersätzen der falsche Satz die Steuer (Befund aus dem Review zu #877): Die Zahlung verteilte sich anteilig auf die
- * ursprüngliche Rechnung, auch auf die Position, die die Korrektur zurückgenommen hat.
+ * ursprüngliche Rechnung, auch auf die Position, die die Korrektur zurückgenommen hat. Ein Satz, den erst die Gegenrechnung
+ * einführt (eine Korrektur berichtigt 19 % auf 7 %), gehört zum Rest: Die Zahlung ist auch das Entgelt dafür (§ 13 Abs. 1
+ * Nr. 1 Buchst. b, § 17 Abs. 1 Satz 1 UStG, #3862).
  */
 export function ohneSteueranteile(totals: InvoiceTotals, weggenommen: readonly TaxShare[]): InvoiceTotals {
   const weg = (rate: BasisPoints, feld: "base" | "tax") => weggenommen.filter((s) => s.rate === rate).reduce((sum, s) => sum + s[feld], 0);
-  const taxes = totals.taxes
+  const neu = [...new Set(weggenommen.map((s) => s.rate))].filter((rate) => !totals.taxes.some((t) => t.rate === rate));
+  const taxes = [...totals.taxes, ...neu.map((rate) => ({ rate, base: 0, tax: 0 }))]
     .map((t) => ({ rate: t.rate, base: t.base - weg(t.rate, "base"), tax: t.tax - weg(t.rate, "tax") }))
     .filter((t) => t.base !== 0 || t.tax !== 0);
   const tax = taxes.reduce((sum, t) => sum + t.tax, 0);
@@ -76,6 +79,8 @@ export function ohneSteueranteile(totals: InvoiceTotals, weggenommen: readonly T
  * `rest` ist der Mix nach Verrechnungen (#877): Ein Anteil passt zum vollen Mix (vor der Verrechnung gebucht) oder zum
  * Rest; neu gerechnet wird über den Rest. Als Liste der aktuelle Rest und danach die früheren Stände: Ein Anteil, der vor
  * der Aufhebung einer Verrechnung zum damaligen Rest gebucht wurde, gilt weiter.
+ * Ein leerer Anteil gilt immer: Stellte die Korrektur die ganze Rechnung auf einen neuen Satz um, blieb vor #3862 kein Mix
+ * übrig, und die Zahlung buchte keine Steuer. Die nächste Zahlung holt sie nach (settlementTaxShares).
  */
 export function recordedTaxShares(
   totals: InvoiceTotals,
@@ -86,6 +91,7 @@ export function recordedTaxShares(
   const mixe = Array.isArray(rest) ? (rest as readonly InvoiceTotals[]) : [rest as InvoiceTotals];
   const computed = paidTaxShares(mixe[0] ?? totals, amount);
   if (!stored) return computed;
+  if (stored.length === 0) return stored;
   const fits = (mix: InvoiceTotals) => {
     const rates = paidTaxShares(mix, amount);
     return (

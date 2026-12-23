@@ -180,4 +180,33 @@ describe.skipIf(!testDatabaseUrl)("Folgebuchungen mit KOST1 bei Ist (Postgres, #
     expect((await saldoJeKost1([unf])).reduce((s, z) => s + Number(z.split("|")[2]), 0)).toBe(0);
     expect(await saldoJeKost1([unf])).toEqual([]);
   });
+
+  it("Korrektur stellt B auf 7 % um, verrechnet, Rest bezahlt: beide „Umsatzsteuer nicht fällig“ je KOST1 auf 0 (#3862)", async () => {
+    const { a, b } = await kostenstellen();
+    const festgeschrieben = async (issueDate: string, zeilen: { netto: number; satz: 1900 | 700; kost1Id: string }[], correctsId?: string) => {
+      const lines = zeilen.map((z) => ({ description: "Leistung", quantity: 1000, unit: "Psch.", unitPrice: z.netto, taxRate: z.satz, kost1Id: z.kost1Id }));
+      const input = { contactId, issueDate, serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd", note: "", lines } as DraftInput;
+      const draft = await invoices.createDraft(actor, input, correctsId ? { kind: "korrektur", correctsId } : {});
+      return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    };
+    const rechnung = await festgeschrieben("2026-10-05", [
+      { netto: 100_000, satz: 1900, kost1Id: a },
+      { netto: 10_000, satz: 1900, kost1Id: b },
+    ]);
+    const korrektur = await festgeschrieben(
+      "2026-10-10",
+      [
+        { netto: -10_000, satz: 1900, kost1Id: b },
+        { netto: 10_000, satz: 700, kost1Id: b },
+      ],
+      rechnung.id,
+    );
+    const { settleInvoices } = await import("./verrechnung.ts");
+    await settleInvoices(actor, { invoiceId: rechnung.id, counterInvoiceId: korrektur.id, amount: 1_200, date: "2026-10-12", note: "Steuersatz berichtigt" });
+    await bank.createCashInvoiceEntry(actor, { invoiceId: rechnung.id, date: "2026-11-02", amount: 129_700 }, "2026-11-02");
+    const { ust, ustNichtFaellig } = ACCOUNTS.SKR03;
+    expect(await saldoJeKost1([ustNichtFaellig[1900], ustNichtFaellig[700]])).toEqual([]);
+    // Fällig sind 190,00 € aus A und 7,00 € aus B
+    expect(await saldoJeKost1([ust[1900], ust[700]])).toEqual([`${ust[700]}|KOST_B|-700`, `${ust[1900]}|KOST_A|-19000`]);
+  });
 });

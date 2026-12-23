@@ -18,7 +18,7 @@ import type { Db, Tx } from "../../db/index.ts";
 import type { Verrechnung as RechnungsVerrechnung } from "./euer-journal-ausgleiche.ts";
 import { type Buchung, offenerPosten, ohneVorgetrageneUst, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 import { belegTeilzahlung, nachbauHinweis, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
-import { offenerSaldo as offen, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
+import { mitNeuenSaetzen, offenerSaldo as offen, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
 import type { importAnteile } from "./euer-import.ts";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 import { belegKostenwirkungen } from "./euer-beleg-kosten.ts";
@@ -161,7 +161,8 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
   const istUebernommen = gebucht.length === 0 || alle.some((z) => z.account === ACCOUNTS[kontenrahmen].saldenvortrag);
   // Aus Lexoffice übernommen: verteilt wird auf die Zeilen, die Haben gebucht hätte
   const ersatz = istUebernommen ? await uebernommeneZeilen(l.q, typ, id, kontenrahmen) : null;
-  const zeilen = ersatz?.zeilen ?? zwischenkontoAlsVorsteuer(kontenrahmen, alle);
+  const verrechnungen = (typ === "invoice" && l.verrechnungenVon.get(id)) || [];
+  const zeilen = mitNeuenSaetzen(ersatz?.zeilen ?? zwischenkontoAlsVorsteuer(kontenrahmen, alle), verrechnungen);
   const gesamt = ersatz ? ersatz.gesamt : alle.filter((z) => offenerPosten(kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
   const herkunft: EuerHerkunft =
     typ === "document" && l.anlagen.has(id) ? "anlage" : typ === "invoice" && l.anlagenverkaeufe.has(id) ? "anlagenverkauf" : "sonst";
@@ -172,7 +173,7 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
     gesamt,
     herkunft,
     ...(typ === "invoice" && gesamt !== 0
-      ? { anteile: rechnungsAnteile(kontenrahmen, zeilen, gesamt, l.ausgleicheVon.get(id) ?? [], l.verrechnungenVon.get(id) ?? [], kosten), kosten }
+      ? { anteile: rechnungsAnteile(kontenrahmen, zeilen, gesamt, l.ausgleicheVon.get(id) ?? [], verrechnungen, kosten), kosten }
       : {}),
     ...(typ === "document" ? { beleg: l.nebenbuchVon.get(id) } : {}),
     ...(istUebernommen && !ersatz ? { hinweis: await nachbauHinweis(l.q, typ, id) } : {}),
