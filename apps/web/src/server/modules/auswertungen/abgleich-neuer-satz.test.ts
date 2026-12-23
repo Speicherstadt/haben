@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
+import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { BERICHTIGT, neuerSatz, NICHTS } from "./test-neuer-satz.ts";
 
 /*
@@ -214,6 +214,120 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" });
     expect(await kennzahlen(11)).toEqual({ kz81: -50_000, tax81: -9_500, kz86: -5_000, tax86: -350 });
     expect(await genannt()).toEqual([]);
+  }, 60_000);
+
+  it("Ist: eine Zahlung vor der Verrechnung ist richtig gebucht, genannt wird nur der Fehler der alten danach", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
+    const id = await rechnung();
+    await zahle(id, 59_500, "2026-09-05");
+    await verrechne(id, await korrektur(id));
+    await wieFrueher(() => zahle(id, 129_700 - 59_500, "2026-10-05"));
+    expect(await genannt()).toEqual([
+      { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
+      { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
+    ]);
+  }, 60_000);
+
+  it("Ist: der Monat ist der der letzten falschen Buchung, die noch gilt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await verrechnet();
+    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+    const zweite = await wieFrueher(() => zahle(id, 64_850, "2026-11-05"));
+    expect((await genannt()).map((z) => z.zeitraum)).toEqual(["2026-11", "2026-11"]);
+    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zweite}`;
+    await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-12-05");
+    expect((await genannt()).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
+      ["2026-10", 54_496, 50_000],
+      ["2026-10", 0, 5_000],
+    ]);
+  }, 60_000);
+
+  it("Ist: alte Zahlung mit Skonto in einem Schritt: Die Zahlung zählt vor dem Skonto", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    // Beide haben dasselbe created_at, nur die zufällige ID unterscheidet sie sonst
+    for (let versuch = 0; versuch < 6; versuch++) {
+      const id = await verrechnet();
+      const transactionId = await umsatz(u, 128_623, "2026-10-05");
+      await wieFrueher(() => u.bank.allocateWithRest(actor, { transactionId, offen: 128_623, target: { kind: "invoice", invoiceId: id }, rest: "skonto" }));
+      // 1.286,23 € von 1.297,00 €
+      expect((await genannt()).slice(-2).map((z) => [z.journal, z.quelle])).toEqual([
+        [108_087, 99_170],
+        [0, 9_917],
+      ]);
+    }
+  }, 180_000);
+
+  it("Ist: alte Zahlung auf eine Ersatzrechnung: Die Anzahlung auf die stornierte zählt mit", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const storniert = await rechnung();
+    await zahle(storniert, 30_000, "2026-09-05");
+    await u.invoices.cancelInvoice(actor, storniert, "2026-09-06");
+    const positionen = [
+      { netto: 100_000, satz: 1900 as const },
+      { netto: 10_000, satz: 1900 as const },
+    ];
+    const id = await beleg(positionen, "2026-09-07", undefined, { replacesInvoiceId: storniert });
+    await verrechne(id, await korrektur(id));
+    await wieFrueher(() => zahle(id, 99_700, "2026-10-05"));
+    expect(await genannt()).toEqual([
+      { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
+      { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
+    ]);
+  }, 60_000);
+
+  it("Soll: alter Forderungsausfall nach einer Teilzahlung von vor der Verrechnung: Erwartet ist nur sein Anteil am Rest", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const id = await rechnung();
+    await zahle(id, 64_850, "2026-09-05");
+    await verrechne(id, await korrektur(id));
+    await wieFrueher(() => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" }));
+    // 648,50 € sind die Hälfte des Rests von 1.297,00 €
+    expect(await genannt()).toEqual([
+      { zeitraum: "2026-11", posten: posten("Ausbuchung", 19), journal: 54_496, quelle: 50_000 },
+      { zeitraum: "2026-11", posten: posten("Ausbuchung", 7), journal: 0, quelle: 5_000 },
+    ]);
+  }, 60_000);
+
+  it("Soll: alter Forderungsausfall bei offener zweiter Korrektur, aufgehoben und neu gebucht, wird nicht mehr genannt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await verrechnet();
+    await beleg([{ netto: -20_000, satz: 1900 }], "2026-09-20", id);
+    const ausbuchen = (date: string) => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date });
+    await wieFrueher(() => ausbuchen("2026-10-05"));
+    expect(await genannt()).toHaveLength(2);
+    const [alteAusbuchung] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
+    await u.bank.reverseWriteOff(actor, alteAusbuchung!.id, "2026-11-05");
+    await ausbuchen("2026-11-05");
+    expect(await genannt()).toEqual([]);
+  }, 60_000);
+
+  it("Ist: eine alte Zahlung auf eine Rechnung mit Leistungsdatum wird nicht genannt, ihre Umsatzsteuer bucht der Anzahlungsplan", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await rechnung({ serviceFrom: "2026-08-01", serviceTo: "2026-08-31" });
+    await verrechne(id, await korrektur(id));
+    await wieFrueher(() => zahle(id, 129_700, "2026-10-05"));
+    expect((await genannt()).filter((z) => z.posten.includes("nach der Verrechnung"))).toEqual([]);
+  }, 60_000);
+
+  it("Ist: ein Anteil, der zu einer anderen Rechnung gerechnet ist, zählt weder in der EÜR noch im Abgleich", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const andere = await rechnung();
+    const id = await verrechnet();
+    await wieFrueher(() => zahle(id, 129_700, "2026-10-05"));
+    const setze = (anteile: { rate: number; base: number; tax: number }[]) =>
+      u.sql.begin(async (tx) => {
+        await tx`alter table allocations disable trigger user`;
+        await tx`update allocations set tax_shares = ${JSON.stringify(anteile)}::text::jsonb, tax_shares_invoice_id = ${andere} where invoice_id = ${id}`;
+        await tx`alter table allocations enable trigger user`;
+      });
+    await setze([{ rate: 1900, base: 108_992, tax: 20_708 }]);
+    expect(await genannt()).toEqual([]);
+    await setze([
+      { rate: 1900, base: 100_000, tax: 19_000 },
+      { rate: 700, base: 10_000, tax: 700 },
+    ]);
+    // Die EÜR bleibt bei dem, was das Journal als Umsatzsteuer führt
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 108_992, vereinnahmteUst: 20_708 });
   }, 60_000);
 
   it("Ist: nicht genannt werden Zahlungen mit dem neuen Satz und Zahlungen vor der Verrechnung", async () => {

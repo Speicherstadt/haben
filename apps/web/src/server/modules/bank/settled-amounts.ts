@@ -23,15 +23,15 @@ export async function invoiceTaxShares(tx: Tx, invoiceId: string, totals: Invoic
 
 /**
  * Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`recorded`), aus denen sich die KOST1-Teile des Zuwachses ergeben
- * (#484). `ausbuchungBeiSoll`: Nur Ausbuchungen melden Umsatzsteuer, nach einer Verrechnung zählen Zahlungen mit ihrem Anteil
- * am Rest (erfasstVorAusbuchung).
+ * (#484). `nurEigenerAnteil`: Eine Ausbuchung nach einer Verrechnung gleicht frühere Zahlungen nicht aus, auch nicht, wenn die
+ * Verrechnung wieder aufgehoben ist (erfasstVorAusbuchung).
  */
 export async function invoiceTaxSharesWithRecorded(
   tx: Tx,
   invoiceId: string,
   totals: InvoiceTotals,
   amount: number,
-  ausbuchungBeiSoll = false,
+  nurEigenerAnteil = false,
 ): Promise<{ shares: TaxShare[]; recorded: TaxShare[] }> {
   const ids = await invoicePaymentGroup(invoiceId, tx);
   const rows = await tx.execute<{
@@ -59,7 +59,7 @@ export async function invoiceTaxSharesWithRecorded(
     amount: Number(r.amount),
     shares: recordedTaxShares(totals, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null, mixe),
   }));
-  const recorded = ausbuchungBeiSoll && andererMix(totals, rest) ? erfasstVorAusbuchung(rest, bisher) : bisher.flatMap((b) => b.shares);
+  const recorded = nurEigenerAnteil && mixe.some((mix) => andererMix(totals, mix)) ? erfasstVorAusbuchung(rest, bisher) : bisher.flatMap((b) => b.shares);
   return { shares: settlementTaxShares(rest, settled, recorded, amount), recorded };
 }
 

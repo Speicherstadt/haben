@@ -30,6 +30,7 @@ import {
   invoiceTotalsById,
   invoicePostingMode,
   lockInvoice,
+  managedAdvance,
   rechnungKost1,
   unbilledAdvanceRequest,
   zeilenZurRechnung,
@@ -205,12 +206,15 @@ async function rechnungAusbuchen(
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
   const versteuerung = await invoicePostingMode(invoice, tx);
+  // Bei Ist meldet nur eine Zahlung den Unterschied früherer Zahlungen zum Rest nach einer Verrechnung: Ein Teil lässt ihn für
+  // die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“. Mit Anzahlungsplan bucht der Plan.
+  const nurEigenerAnteil = versteuerung === "soll" || (amount !== rest && !(await managedAdvance(invoice, tx)));
   const { shares: berechnet, recorded } = await invoiceTaxSharesWithRecorded(
     tx,
     invoice.id,
     vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen),
     amount,
-    versteuerung === "soll",
+    nurEigenerAnteil,
   );
   const taxShares = vorgegebeneAnteile ?? berechnet;
   const kost1 = await rechnungKost1(tx, invoice.id, recorded, taxShares);

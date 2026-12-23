@@ -93,6 +93,7 @@ export {
   invoiceVatDate,
   igMinderungVorLieferung,
   invoicePostingMode,
+  managedAdvance,
   korrekturVorStart,
   leistungstag,
   leistungstagDerKette,

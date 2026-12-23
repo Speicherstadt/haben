@@ -1,4 +1,13 @@
-import { euerKostenanteile, saldierterKostenstand, zahlungsStand, type BasisPoints, type EuerKostenanteil, type Kontenrahmen } from "@haben/core";
+import {
+  euerKostenanteile,
+  istEuerSteueranteil,
+  saldierterKostenstand,
+  zahlungsStand,
+  type BasisPoints,
+  type EuerKostenanteil,
+  type Kontenrahmen,
+  type TaxShare,
+} from "@haben/core";
 import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { Verrechnung } from "./euer-journal-ausgleiche.ts";
 import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -43,14 +52,14 @@ export function mitNeuenSaetzen(zeilen: Zeile[], verrechnungen: readonly Verrech
  * weg, also deren Anteil an den Zeilen; über den Rest verteilen sich die Zahlungen. Ohne diesen Schritt teilt die EÜR eine
  * Zahlung über die volle Rechnung, während die Voranmeldung sie über den Rest teilt (#877, Befund 3).
  *
- * `gebucht` sind die Sätze der Zahlung, für die der Rest gilt. Eine Zahlung von vor #3862 ist ohne den neuen Satz gebucht;
+ * `gebucht` ist der gespeicherte Anteil der Zahlung, für die der Rest gilt. Eine Zahlung von vor #3862 ist ohne den neuen Satz gebucht;
  * für sie bleibt der Rest wie damals, sonst änderte sich die EÜR nachträglich und wiche von der Voranmeldung ab.
  */
 function restNachVerrechnungen(
   zeilen: RechnungsZeile[],
   gesamt: number,
   verrechnungen: readonly Verrechnung[],
-  gebucht: ReadonlySet<BasisPoints> | undefined,
+  gebucht: readonly TaxShare[] | undefined,
 ): { zeilen: Zeile[]; gesamt: number } {
   if (verrechnungen.length === 0 || gesamt === 0) return { zeilen, gesamt };
   const saldo = zeilen.map((z) => z.debit - z.credit);
@@ -74,7 +83,7 @@ function restNachVerrechnungen(
       const ziel = jeZeile.get(zeilenSchluessel(quelle)) ?? jeSatz.get(quelle.taxCode ?? "");
       if (ziel === undefined) return;
       const { neuerSatz } = zeilen[ziel]!;
-      if (neuerSatz !== undefined && !gebucht?.has(neuerSatz)) return;
+      if (neuerSatz !== undefined && !gebucht?.some((s) => s.rate === neuerSatz)) return;
       const korrektur = euerKostenanteile(quelle.kostenanteile, a);
       if (korrektur) {
         const bisher = kosten[ziel] ?? [{ kost1: null, kost2: null, betrag: saldo[ziel]! }];
@@ -93,10 +102,60 @@ function restNachVerrechnungen(
   };
 }
 
+type Kostenanteile = (EuerKostenanteil[] | undefined)[];
+
+/** Ausgeglichener Betrag einer Rechnung und sein Anteil an ihren Zeilen, je Zeile auch nach Kostenstellen */
+interface Stand {
+  betrag: number;
+  anteile: number[];
+  kosten: Kostenanteile;
+}
+
+/** Anteil an den Zeilen, wenn `betrag` ausgeglichen ist */
+function standBei(
+  kr: Kontenrahmen,
+  rahmen: { zeilen: Zeile[]; gesamt: number },
+  betrag: number,
+  herkunft: "importZahlung" | "sonst",
+  mitKosten: boolean,
+): Stand {
+  const anteile = zahlungsStand(kr, rahmen.zeilen, rahmen.gesamt, betrag, herkunft);
+  const kosten = mitKosten
+    ? rahmen.zeilen.map(
+        (z, i) =>
+          euerKostenanteile(z.kostenanteile, anteile[i]!) ??
+          saldierterKostenstand(z.kostenanteile, rahmen.gesamt, betrag) ?? [{ kost1: null, kost2: null, betrag: anteile[i]! }],
+      )
+    : [];
+  return { betrag, anteile, kosten };
+}
+
+/** `a` plus oder minus `b`; die Länge gibt `a` vor */
+const verrechneStand = (a: Stand, b: Stand, vorzeichen: 1 | -1): Stand => ({
+  betrag: a.betrag + vorzeichen * b.betrag,
+  anteile: a.anteile.map((v, i) => v + vorzeichen * b.anteile[i]!),
+  kosten: a.kosten.map((k, i) => kostenZusammen(k, b.kosten[i], vorzeichen)),
+});
+
+/** Wie weit der Anteil je Steuersatz vom gespeicherten abweicht, am Entgelt gemessen */
+function abstand(kr: Kontenrahmen, zeilen: readonly Zeile[], anteile: readonly number[], gebucht: readonly TaxShare[]): number {
+  const entgelt = new Map<BasisPoints, number>();
+  zeilen.forEach((z, i) => {
+    if (!z.taxCode || istEuerSteueranteil(kr, z, "sonst")) return;
+    const satz = satzZumErloesSchluessel(z.taxCode);
+    entgelt.set(satz, (entgelt.get(satz) ?? 0) - anteile[i]!);
+  });
+  return [...entgelt].reduce((summe, [satz, betrag]) => summe + Math.abs(betrag - (gebucht.find((g) => g.rate === satz)?.base ?? 0)), 0);
+}
+
 /**
  * Jede Teilzahlung gegen das bereits Erfasste; eine Gegenbuchung hebt genau ihre ursprünglichen Anteile auf. Verrechnungen
  * wirken wie eine Zahlung ohne Geld: Sie nehmen das Entgelt der Gegenrechnung aus dem Mix, und zwar an ihrer Stelle in der
  * Reihenfolge der Buchungen — eine Zahlung davor verteilt sich über die volle Rechnung, eine danach über den Rest (#877).
+ *
+ * Eine Ausbuchung nach einer Verrechnung trägt nur ihren eigenen Anteil am Rest (erfasstVorAusbuchung) oder gleicht auch
+ * frühere Zahlungen aus: bei Ist, wenn sie den ganzen Rest ausbucht, und immer, wenn sie vor #3862 gebucht ist. Welches von
+ * beidem, sagt ihr gespeicherter Anteil; sonst wiche die nächste Zahlung in der EÜR von der Voranmeldung ab.
  */
 export function rechnungsAnteile(
   kr: Kontenrahmen,
@@ -106,51 +165,44 @@ export function rechnungsAnteile(
   verrechnungen: readonly Verrechnung[] = [],
   kosten?: Rechnungskosten,
 ): Map<string, number[]> {
-  const anteile = new Map<string, number[]>();
+  const gebucht = new Map<string, Stand>();
   type Ereignis = { position: number; zahlung?: Buchung; verrechnung?: Verrechnung };
   const ereignisse: Ereignis[] = [
     ...ausgleiche.map((b) => ({ position: b.position ?? Number.MAX_SAFE_INTEGER, zahlung: b })),
     ...verrechnungen.map((v) => ({ position: v.position, verrechnung: v })),
   ].sort((a, b) => a.position - b.position);
+  const mitKosten = Boolean(kosten && (zeilen.some((z) => z.kostenanteile) || verrechnungen.some((v) => v.zeilen.some((z) => z.kostenanteile))));
+  const leer: Stand = { betrag: 0, anteile: zeilen.map(() => 0), kosten: mitKosten ? zeilen.map(() => undefined) : [] };
   let aktiv: Verrechnung[] = [];
-  let ausgeglichen = 0;
-  let erfasst = zeilen.map(() => 0);
-  const erfassteKosten: (EuerKostenanteil[] | undefined)[] = [];
-  const hatKosten = kosten && (zeilen.some((z) => z.kostenanteile) || verrechnungen.some((v) => v.zeilen.some((z) => z.kostenanteile)));
+  let verrechnet = false;
+  let erfasst = leer;
+  let ausgebucht = leer;
   for (const e of ereignisse) {
     if (e.verrechnung) {
       const v = e.verrechnung;
       // Eine Aufhebung gibt das Entgelt ab ihrer Stelle zurück; Zahlungen davor bleiben beim damaligen Rest
       aktiv = v.hebtAuf ? aktiv.filter((a) => a.id !== v.hebtAuf) : [...aktiv, v];
+      verrechnet = true;
       continue;
     }
     const b = e.zahlung!;
-    const rahmen = restNachVerrechnungen(zeilen, gesamt, aktiv, b.saetze);
     const betrag = -offenerSaldo(b);
-    const umgekehrt = b.reversesId ? anteile.get(b.reversesId) : undefined;
-    const herkunft = b.sourceType === "import" ? "importZahlung" : "sonst";
-    const stand = umgekehrt ? null : zahlungsStand(kr, rahmen.zeilen, rahmen.gesamt, ausgeglichen + betrag, herkunft);
-    const anteil = umgekehrt ? umgekehrt.map((v) => -v) : stand!.map((v, i) => v - erfasst[i]!);
-    if (kosten && hatKosten) {
-      const original = b.reversesId ? kosten.get(b.reversesId) : undefined;
-      const dieseZahlung = rahmen.zeilen.map((z, i) =>
-        umgekehrt
-          ? kostenZusammen(undefined, original?.[i], -1)
-          : kostenZusammen(
-              euerKostenanteile(z.kostenanteile, stand![i]!) ??
-                saldierterKostenstand(z.kostenanteile, rahmen.gesamt, ausgeglichen + betrag) ?? [{ kost1: null, kost2: null, betrag: stand![i]! }],
-              erfassteKosten[i],
-              -1,
-            ),
-      );
-      dieseZahlung.forEach((teil, i) => {
-        erfassteKosten[i] = kostenZusammen(erfassteKosten[i], teil);
-      });
-      kosten.set(b.id, dieseZahlung);
-    }
-    erfasst = erfasst.map((v, i) => v + anteil[i]!);
-    ausgeglichen += betrag;
-    anteile.set(b.id, anteil);
+    const original = b.reversesId ? gebucht.get(b.reversesId) : undefined;
+    const anteil = () => {
+      if (original) return { ...verrechneStand(leer, original, -1), betrag };
+      const rahmen = restNachVerrechnungen(zeilen, gesamt, aktiv, b.anteile);
+      const stand = (bis: number) => standBei(kr, rahmen, bis, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
+      const danach = stand(erfasst.betrag + betrag);
+      const mitAusgleich = verrechneStand(danach, erfasst, -1);
+      if (b.sourceType !== "ausbuchung" || !verrechnet || !b.anteile) return mitAusgleich;
+      const fuerSich = verrechneStand(danach, verrechneStand(stand(erfasst.betrag - ausgebucht.betrag), ausgebucht, 1), -1);
+      return abstand(kr, zeilen, fuerSich.anteile, b.anteile) < abstand(kr, zeilen, mitAusgleich.anteile, b.anteile) ? fuerSich : mitAusgleich;
+    };
+    const dieser = anteil();
+    gebucht.set(b.id, dieser);
+    erfasst = verrechneStand(erfasst, dieser, 1);
+    if (b.sourceType === "ausbuchung") ausgebucht = verrechneStand(ausgebucht, dieser, 1);
+    if (mitKosten) kosten!.set(b.id, dieser.kosten);
   }
-  return anteile;
+  return new Map([...gebucht].map(([id, stand]) => [id, stand.anteile]));
 }

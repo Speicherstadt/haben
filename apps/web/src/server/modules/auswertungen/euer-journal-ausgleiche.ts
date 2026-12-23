@@ -1,12 +1,12 @@
-import type { BasisPoints, Kontenrahmen } from "@haben/core";
+import type { Kontenrahmen, TaxShare } from "@haben/core";
 import { and, eq, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
-/** Je Rechnung ihre Ausgleiche, je Ausgleich die Sätze seines gespeicherten Anteils an dieser Rechnung */
+/** Je Rechnung ihre Ausgleiche, je Ausgleich seinen gespeicherten Anteil an dieser Rechnung */
 async function ausgleichsIds(q: Db | Tx, invoiceIds: string[]) {
   const ids = new Map<string, string[]>();
-  const saetze = new Map<string, ReadonlySet<BasisPoints>>();
+  const anteile = new Map<string, readonly TaxShare[]>();
   for (const block of bloecke(invoiceIds)) {
     const rows = await Promise.all(
       [schema.allocations, schema.writeOffs, schema.cashEntries].map((t) =>
@@ -15,10 +15,10 @@ async function ausgleichsIds(q: Db | Tx, invoiceIds: string[]) {
     );
     for (const r of rows.flat()) {
       if (r.invoiceId) anhaengen(ids, r.invoiceId, r.id);
-      if (r.anteile && r.anteileZu === r.invoiceId) saetze.set(r.id, new Set(r.anteile.map((s) => s.rate)));
+      if (r.anteile && r.anteileZu === r.invoiceId) anteile.set(r.id, r.anteile);
     }
   }
-  return { ids, saetze };
+  return { ids, anteile };
 }
 
 /** Fasst Rechnungen zu Gruppen mit zusammen höchstens BLOCK Ausgleichs-IDs (eine größere Rechnung bildet eine eigene) */
@@ -56,7 +56,7 @@ async function positionen(q: Db | Tx, ids: string[]): Promise<Map<string | null,
  * Rechnungen ohne solche Buchungen fehlen in der Map.
  */
 export async function ausgleichsBuchungenJe(q: Db | Tx, invoiceIds: string[]): Promise<Map<string, Buchung[]>> {
-  const { ids, saetze } = await ausgleichsIds(q, [...new Set(invoiceIds)]);
+  const { ids, anteile } = await ausgleichsIds(q, [...new Set(invoiceIds)]);
   const rechnungVon = new Map([...ids].flatMap(([invoiceId, quelle]) => quelle.map((id): [string, string] => [id, invoiceId])));
   const gefunden = new Map<string, Buchung[]>();
   const e = schema.journalEntries;
@@ -65,7 +65,7 @@ export async function ausgleichsBuchungenJe(q: Db | Tx, invoiceIds: string[]): P
   for (const gruppe of gruppen(ids)) {
     const quelle = gruppe.flatMap((invoiceId) => ids.get(invoiceId)!);
     for (const b of await buchungen(q, and(inArray(e.sourceType, ["allocation", "ausbuchung", "kasse"]), inArray(e.sourceId, quelle))))
-      anhaengen(gefunden, rechnungVon.get(b.sourceId)!, { ...b, saetze: saetze.get(b.sourceId) });
+      anhaengen(gefunden, rechnungVon.get(b.sourceId)!, { ...b, anteile: anteile.get(b.sourceId) });
   }
   const position = await positionen(
     q,

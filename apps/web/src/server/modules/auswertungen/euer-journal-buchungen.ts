@@ -5,10 +5,10 @@ import {
   istDatevSteuerkonto,
   istOffenerPostenKonto,
   ustVerrechnungskonten,
-  type BasisPoints,
   type EuerAusJournal,
   type EuerJournalZeile,
   type Kontenrahmen,
+  type TaxShare,
   resolveOwnAccount,
 } from "@haben/core";
 import { and, asc, eq, inArray, lt, type SQL } from "drizzle-orm";
@@ -33,8 +33,8 @@ export interface Buchung {
   zeilen: Zeile[];
   /** Position der Buchung im Audit-Log: daran richtet sich die Reihenfolge von Zahlungen und Verrechnungen (#877) */
   position?: number;
-  /** Ausgleich einer Rechnung: Steuersätze seines gespeicherten Anteils (tax_shares); fehlt ohne Anteil zu dieser Rechnung */
-  saetze?: ReadonlySet<BasisPoints>;
+  /** Ausgleich einer Rechnung: sein gespeicherter Anteil (tax_shares); fehlt ohne Anteil zu dieser Rechnung */
+  anteile?: readonly TaxShare[];
   /** Datum im Journal, wenn die EÜR die Buchung an einem anderen Tag zählt (verschobeneBuchungen); sonst gleich `date` */
   buchungsdatum?: string;
 }

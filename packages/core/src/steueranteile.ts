@@ -73,10 +73,11 @@ export function ohneSteueranteile(totals: InvoiceTotals, weggenommen: readonly T
 }
 
 /**
- * Was vor einer Ausbuchung bei Soll nach einer Verrechnung als erfasst gilt, für settlementTaxShares. Bei Soll meldet nur die
- * Ausbuchung Umsatzsteuer, die Zahlungen nicht. Hat die Korrektur den Mix geändert (`rest`), tragen Zahlungen davor noch die
- * Sätze der vollen Rechnung; holte die Ausbuchung den Unterschied nach, minderte sie das falsche Entgelt (§ 17 Abs. 2 Nr. 1
- * UStG). Darum zählen Zahlungen mit ihrem Anteil am Rest, Ausbuchungen wie gebucht.
+ * Was vor einer Ausbuchung nach einer Verrechnung als erfasst gilt, für settlementTaxShares, wenn sie nur ihren eigenen Anteil
+ * trägt. Hat die Korrektur den Mix geändert (`rest`), tragen Zahlungen davor noch die Sätze der vollen Rechnung. Umsatzsteuer
+ * meldet bei Soll nur die Ausbuchung, bei Ist nur die Zahlung: Holte die Ausbuchung den Unterschied nach, minderte sie bei
+ * Soll das falsche Entgelt (§ 17 Abs. 2 Nr. 1 UStG), bei Ist meldete ihn niemand mehr. Darum zählen Zahlungen mit ihrem
+ * Anteil am Rest, Ausbuchungen wie gebucht.
  */
 export function erfasstVorAusbuchung(rest: InvoiceTotals, bisher: readonly { zahlung: boolean; amount: Cents; shares: TaxShare[] }[]): TaxShare[] {
   const bezahlt = bisher.filter((b) => b.zahlung).reduce((sum, b) => sum + b.amount, 0);
