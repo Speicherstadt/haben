@@ -64,7 +64,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Belegart an festgeschriebenen Rech
     const alt = await uebernommen("GS-2026-11", "Gutschrift aus dem Fremdsystem übernommen; das PDF ist das Original.");
     const zeile = () => sql`select to_jsonb(i) - 'document_type' as inhalt from invoices i where id = ${alt}`;
     const siegel = () => sql`select * from seals where table_name = 'invoices' and row_id = ${alt} order by id`;
-    const kette = (bis: string) => sql`select seq, hash from audit_log where seq <= ${bis} order by seq`;
+    const kette = (bis: string) => sql`select seq, prev_hash, row_hash from audit_log where seq <= ${bis} order by seq`;
     const [kopf] = await sql`select seq from audit_chain`;
     const vorher = { zeile: await zeile(), siegel: await siegel(), kette: await kette(kopf!.seq) };
     expect(vorher.siegel).toHaveLength(1);

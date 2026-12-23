@@ -1,7 +1,7 @@
 import type { TaxTreatment } from "@haben/core";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ForeignInvoiceCostCenters } from "./ForeignInvoiceCostCenters.tsx";
 import { CustomerSection } from "./ForeignInvoiceParts.tsx";
 import { TaxSection } from "./ForeignInvoiceTax.tsx";
@@ -9,6 +9,9 @@ import { nummerOf } from "./postfach-ausgang-helfer.ts";
 import { PostfachAusgangTabelle } from "./PostfachAusgangTabelle.tsx";
 import { treatmentHint } from "./treatment-hint.ts";
 import { UmsatzgrenzeDialog } from "./UmsatzgrenzeDialog.tsx";
+
+vi.mock("./EditContactDialog.tsx", () => ({ EditContactDialog: () => null }));
+vi.mock("./ConfirmDialog.tsx", () => ({ ConfirmDialog: ({ title }: { title: string }) => title }));
 
 /*
  * #3744: Ist der Haken „Der Kunde hat diese Rechnung ausgestellt (Gutschrift)“ gesetzt, spricht auch das übrige Formular

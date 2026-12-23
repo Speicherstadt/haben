@@ -65,7 +65,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
         <div className="stack">
           <RechnungAngaben data={data} cancelled={cancelled} />
 
-          <InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable={false} canAdd={inhaber} />
+          <InvoiceAttachments art={invoice.documentType} ownerId={invoice.id} attachments={data.attachments} editable={false} canAdd={inhaber} />
 
           <MailKarte
             data={data}
@@ -101,11 +101,13 @@ export function FinalInvoice({ data }: { data: Detail }) {
             <WriteOffs invoiceId={invoice.id} open={data.open} ausbuchbar={data.ausbuchbar} writeOffs={data.writeOffs} />
           )}
 
-          {invoice.status === "final" && invoice.kind !== "storno" && <RechnungVerrechnung invoiceId={invoice.id} readOnly={!inhaber} />}
+          {invoice.status === "final" && invoice.kind !== "storno" && (
+            <RechnungVerrechnung invoiceId={invoice.id} art={invoice.documentType ?? data.corrects?.documentType} readOnly={!inhaber} />
+          )}
 
           {/* Lieferscheine aus der Rechnung (#2995), nur für den Inhaber wie die Seiten der Lieferscheine */}
           {inhaber && invoice.kind === "rechnung" && (lieferscheine || data.deliveryNotes.length > 0) && (
-            <DeliveryNotesCard notes={data.deliveryNotes} quelle={{ invoiceId: invoice.id }} canCreate={lieferscheine} />
+            <DeliveryNotesCard notes={data.deliveryNotes} quelle={{ invoiceId: invoice.id, art: invoice.documentType }} canCreate={lieferscheine} />
           )}
 
           {correctedBy.length > 0 && <Korrekturen correctedBy={correctedBy} />}
@@ -166,7 +168,7 @@ function MailKarte({
         </div>
       )}
       {!inhaber ? null : formOffen ? (
-        <SendMailForm kind="rechnung" id={invoice.id} onDone={onDone} />
+        <SendMailForm kind="rechnung" art={invoice.documentType} id={invoice.id} onDone={onDone} />
       ) : (
         <div className="actions">
           <button type="button" className={primaer ? "btn btn-primary" : "btn"} onClick={onSend}>

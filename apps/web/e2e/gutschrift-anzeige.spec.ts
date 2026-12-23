@@ -83,6 +83,10 @@ test("Detailseite: Titel, Tab, Datum und Rückfrage nennen die Gutschrift", asyn
   await expect(page).toHaveTitle(new RegExp(`Gutschrift ${GUTSCHRIFT}`));
   await expect(page.getByText("Gutschriftdatum")).toBeVisible();
   await expect(page.getByText("Rechnungsdatum")).toHaveCount(0);
+  // Alle Karten der Seite; „Rechnungskorrektur“ heißt weiter so
+  const karten = ((await page.locator(".grid-main").textContent()) ?? "").replaceAll("Rechnungskorrektur", "");
+  expect(karten).toContain("Mit der Gutschrift festgeschrieben");
+  expect(karten).not.toMatch(/Rechnung/);
   expect(await axeVerstoesse(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Stornieren" }).click();

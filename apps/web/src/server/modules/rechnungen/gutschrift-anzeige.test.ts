@@ -77,7 +77,14 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
     expect(await belegart(rechnung)).toEqual({ kind: "rechnung", document_type: null });
     const buchung = (id: string) => sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
       where e.source_id = ${id} order by l.account, l.debit`;
-    expect(await buchung(gutschrift)).toHaveLength(3);
+    // Leistung nach dem Rechnungstag: Die Steuer steht bis dahin auf 1766 und geht dann auf 1776
+    expect(await buchung(gutschrift)).toEqual([
+      { account: "1400", debit: 11900, credit: 0 },
+      { account: "1766", debit: 0, credit: 1900 },
+      { account: "1766", debit: 1900, credit: 0 },
+      { account: "1776", debit: 0, credit: 1900 },
+      { account: "8400", debit: 0, credit: 10000 },
+    ]);
     expect(await buchung(gutschrift)).toEqual(await buchung(rechnung));
     expect(await probleme()).toEqual([]);
   });
@@ -102,8 +109,9 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
   });
 
   it("gibt die Belegart nur einer Rechnung, nie Storno oder Korrektur", async () => {
-    await expect(sql`insert into invoices (kind, document_type, contact_id, issue_date, due_date)
-      values ('storno', 'gutschrift', ${contactId}, '2026-10-02', '2026-10-02')`).rejects.toThrow(/invoices_document_type/);
+    const original = await uebernehmen("gutschrift");
+    await expect(sql`insert into invoices (kind, document_type, corrects_id, contact_id, issue_date, due_date)
+      values ('storno', 'gutschrift', ${original}, ${contactId}, '2026-10-02', '2026-10-02')`).rejects.toThrow(/invoices_document_type/);
   });
 
   it("nennt sie in Rechnungsliste, Schnellsuche und Kontaktverlauf", async () => {
@@ -191,13 +199,13 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
   });
 
   it("Meldungen beim Übernehmen nennen die Gutschrift, bei einer Rechnung bleiben sie", async () => {
+    const faellig = { dueDate: "2026-09-01" };
+    await expect(uebernehmen("gutschrift", faellig)).rejects.toThrow("Das Fälligkeitsdatum liegt vor dem Gutschriftdatum.");
+    await expect(uebernehmen("rechnung", faellig)).rejects.toThrow("Das Fälligkeitsdatum liegt vor dem Rechnungsdatum.");
     await uebernehmen("gutschrift");
     await uebernehmen("rechnung");
-    await expect(uebernehmen("gutschrift")).rejects.toThrow("Die Gutschrift GS-2026-12 gibt es in Haben schon.");
-    await expect(uebernehmen("rechnung")).rejects.toThrow("Die Rechnung SHOP-1042 gibt es in Haben schon.");
-    const frueher = { number: "GS-2026-13", dueDate: "2026-10-01" };
-    await expect(uebernehmen("gutschrift", frueher)).rejects.toThrow("Das Fälligkeitsdatum liegt vor dem Gutschriftdatum.");
-    await expect(uebernehmen("rechnung", frueher)).rejects.toThrow("Das Fälligkeitsdatum liegt vor dem Rechnungsdatum.");
+    await expect(uebernehmen("gutschrift")).rejects.toThrow("Die Nummer der Gutschrift GS-2026-12 gibt es in Haben schon.");
+    await expect(uebernehmen("rechnung")).rejects.toThrow("Die Rechnungsnummer SHOP-1042 gibt es in Haben schon.");
   });
 
   it("eine Kopie ist wieder eine eigene Rechnung", async () => {
