@@ -868,6 +868,26 @@ test("Anrede: {anrede} folgt dem gewählten Ansprechpartner in Vorschau und Men�
   expect(xml).not.toContain("{anrede}");
 });
 
+test("Anrede am Kontakt: {anrede} nimmt sie in der Vorschau, wenn keine Person gewählt ist (#3847)", async () => {
+  await go("/kontakte");
+  await go(
+    (await page
+      .getByRole("link", { name: /Rheinpixel GmbH/ })
+      .first()
+      .getAttribute("href"))!,
+  );
+  const formular = page.getByRole("form", { name: "Kontakt", exact: true });
+  await formular.getByLabel("Anrede").fill("Hallo Rheinpixel-Team");
+  await formular.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert. Die vorige Fassung bleibt als Version erhalten.")).toBeVisible();
+  await expect(formular.getByLabel("Anrede")).toHaveValue("Hallo Rheinpixel-Team");
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await (await belegTextFeld(page, "Kopftext")).fill("{anrede}, vielen Dank für Ihren Auftrag.");
+  await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("Hallo Rheinpixel-Team, vielen Dank für Ihren Auftrag.");
+});
+
 test("Rechnungsdatum vor der letzten festgeschriebenen Rechnung: Warnung beim Festschreiben ohne Sperre (#713)", async () => {
   await rechnungFestschreiben(page, {
     customer: "Rheinpixel GmbH · Köln",
