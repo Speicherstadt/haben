@@ -1,5 +1,5 @@
 {
-  "id": "99442302-50d3-4040-976c-a2c26be6fc0d",
+  "id": "affedd47-9ac7-4ba9-bcd5-4ffffd09e6f1",
   "prevId": "e86b689f-344c-4320-a2ca-fd30c4e12bd5",
   "version": "7",
   "dialect": "postgresql",
@@ -5947,13 +5947,6 @@
           "notNull": true,
           "default": "''"
         },
-        "is_default": {
-          "name": "is_default",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "deactivated_at": {
           "name": "deactivated_at",
           "type": "timestamp with time zone",
@@ -6049,22 +6042,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "contact_persons_default": {
-          "name": "contact_persons_default",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"contact_persons\".\"is_default\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -6086,10 +6063,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "contact_persons_default_active": {
-          "name": "contact_persons_default_active",
-          "value": "not \"contact_persons\".\"is_default\" or \"contact_persons\".\"deactivated_at\" is null"
-        },
         "contact_persons_name": {
           "name": "contact_persons_name",
           "value": "length(btrim(\"contact_persons\".\"name\")) > 0"
@@ -13551,7 +13524,7 @@
         },
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",
-          "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or (\"inbox_settings\".\"transport\" = 'graph' and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
+          "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or ((\"inbox_settings\".\"transport\" = 'graph' or (\"inbox_settings\".\"transport\" = 'instance' and \"inbox_settings\".\"username\" = '')) and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -19631,7 +19604,7 @@
         },
         "mail_settings_transport": {
           "name": "mail_settings_transport",
-          "value": "(\"mail_settings\".\"transport\" = 'smtp' and \"mail_settings\".\"host\" is not null and \"mail_settings\".\"port\" is not null and \"mail_settings\".\"secure\" is not null and \"mail_settings\".\"username\" is not null and \"mail_settings\".\"ciphertext\" is not null)\n        or (\"mail_settings\".\"transport\" = 'graph' and \"mail_settings\".\"graph_tenant_id\" is not null and \"mail_settings\".\"graph_client_id\" is not null and \"mail_settings\".\"graph_auth\" is not null and \"mail_settings\".\"ciphertext\" is not null\n        and (\"mail_settings\".\"graph_auth\" <> 'certificate' or \"mail_settings\".\"graph_thumbprint\" is not null))"
+          "value": "(\"mail_settings\".\"transport\" = 'smtp' and \"mail_settings\".\"host\" is not null and \"mail_settings\".\"port\" is not null and \"mail_settings\".\"secure\" is not null and \"mail_settings\".\"username\" is not null and \"mail_settings\".\"ciphertext\" is not null)\n        or (\"mail_settings\".\"transport\" = 'graph' and \"mail_settings\".\"graph_tenant_id\" is not null and \"mail_settings\".\"graph_client_id\" is not null and \"mail_settings\".\"graph_auth\" is not null and \"mail_settings\".\"ciphertext\" is not null\n        and (\"mail_settings\".\"graph_auth\" <> 'certificate' or \"mail_settings\".\"graph_thumbprint\" is not null))\n        or (\"mail_settings\".\"transport\" = 'instance' and \"mail_settings\".\"host\" is null and \"mail_settings\".\"port\" is null and \"mail_settings\".\"secure\" is null and \"mail_settings\".\"username\" is null and \"mail_settings\".\"ciphertext\" is null\n        and \"mail_settings\".\"from_address\" = '' and \"mail_settings\".\"imap_host\" = '' and \"mail_settings\".\"graph_tenant_id\" is null and \"mail_settings\".\"graph_client_id\" is null and \"mail_settings\".\"graph_auth\" is null and \"mail_settings\".\"graph_thumbprint\" is null and \"mail_settings\".\"graph_mailbox\" is null)"
         }
       },
       "isRLSEnabled": false

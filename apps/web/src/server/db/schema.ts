@@ -1032,8 +1032,8 @@ export const mailSettings = pgTable(
   "mail_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Versandweg; bestehende Zeilen sind SMTP */
-    transport: text("transport", { enum: ["smtp", "graph"] })
+    /** „instance“ speichert nur Vorgaben der Firma, der SMTP-Zugang kommt aus der Umgebung. */
+    transport: text("transport", { enum: ["smtp", "graph", "instance"] })
       .notNull()
       .default("smtp"),
     host: text("host"),
@@ -1085,7 +1085,9 @@ export const mailSettings = pgTable(
       "mail_settings_transport",
       sql`(${t.transport} = 'smtp' and ${t.host} is not null and ${t.port} is not null and ${t.secure} is not null and ${t.username} is not null and ${t.ciphertext} is not null)
         or (${t.transport} = 'graph' and ${t.graphTenantId} is not null and ${t.graphClientId} is not null and ${t.graphAuth} is not null and ${t.ciphertext} is not null
-        and (${t.graphAuth} <> 'certificate' or ${t.graphThumbprint} is not null))`,
+        and (${t.graphAuth} <> 'certificate' or ${t.graphThumbprint} is not null))
+        or (${t.transport} = 'instance' and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.username} is null and ${t.ciphertext} is null
+        and ${t.fromAddress} = '' and ${t.imapHost} = '' and ${t.graphTenantId} is null and ${t.graphClientId} is null and ${t.graphAuth} is null and ${t.graphThumbprint} is null and ${t.graphMailbox} is null)`,
     ),
   ],
 );
@@ -1114,8 +1116,8 @@ export const inboxSettings = pgTable(
   "inbox_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Zugangsweg; bestehende Zeilen sind IMAP */
-    transport: text("transport", { enum: ["imap", "graph"] })
+    /** „instance“ speichert nur die Abrufregeln, der IMAP-Zugang kommt aus der Umgebung. */
+    transport: text("transport", { enum: ["imap", "graph", "instance"] })
       .notNull()
       .default("imap"),
     host: text("host"),
@@ -1149,7 +1151,7 @@ export const inboxSettings = pgTable(
     check(
       "inbox_settings_transport",
       sql`(${t.transport} = 'imap' and ${t.host} is not null and ${t.port} is not null and ${t.secure} is not null and ${t.ciphertext} is not null)
-        or (${t.transport} = 'graph' and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.ciphertext} is null)`,
+        or ((${t.transport} = 'graph' or (${t.transport} = 'instance' and ${t.username} = '')) and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.ciphertext} is null)`,
     ),
   ],
 );
