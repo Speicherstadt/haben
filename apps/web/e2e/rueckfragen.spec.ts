@@ -374,6 +374,7 @@ test("Einen Teil des Rests zweimal ausbuchen: gebucht wird er einmal", async () 
     await teilEintragen(zweiterTab);
     await formular(zweiterTab).ausbuchen.click();
     await expect(zweiterTab.getByRole("alert")).toContainText("Der ausbuchbare Betrag hat sich inzwischen geändert");
+    await expect(formular(zweiterTab).betrag).toHaveValue("100,00");
     await zweiterTab.close();
     await erwarteEinmal();
   });
