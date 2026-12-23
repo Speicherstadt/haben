@@ -217,4 +217,14 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz: was nicht
     expect(await u.abrufen([gutschrift(kennung)])).toMatchObject({ added: 0 });
     expect(await u.sql`select end_to_end_id from bank_transactions where amount > 0`).toEqual([{ end_to_end_id: unbrauchbar }]);
   });
+
+  it("zwei PayPal-Konten: Die Kennung führt ins richtige, auch wenn sie an zwei Stellen der Bankzeile steht", async () => {
+    const [eins, zwei] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
+    await u.stand([gutschrift(eins), gutschrift(zwei)], [lastschrift(eins, { kundenreferenz: eins })]);
+    const { id: zweites } = await u.bank.createProviderAccount(u.actor, { name: "PayPal zwei", provider: "paypal" });
+    expect(zweites).toBeTruthy();
+    const umsatz = await u.lastschriftId(eins);
+    expect((await u.detail(umsatz)).direct?.counterpart).toMatchObject({ id: await u.id(`GUT${eins}`), ueberReferenz: true, kontoName: "PayPal" });
+    expect((await u.liste()).get(umsatz)?.bestaetigung?.text).toBe("Geldtransit mit PayPal");
+  });
 });
