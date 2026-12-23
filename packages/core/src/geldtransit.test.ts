@@ -65,6 +65,13 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
     expect(vonBank.passt({ purpose: "Ausgleich Kreditkarte gem. Abrechnung" })).toBe(true);
     expect(vonBank.passt({ purpose: "Erstattung Telefonladen" })).toBe(false);
   });
+
+  it("von der Karte aus ist ein Übertrag, der ein anderes eigenes Konto nennt, nicht die Gegenbuchung", () => {
+    const { passt } = kartenausgleichGegenkonten(karte, konten);
+    expect(passt({ purpose: "Rücklage Kreditkarte", counterpartyIban: spar.iban })).toBe(false);
+    // Die IBAN des Kartenherausgebers ist kein eigenes Konto
+    expect(passt({ purpose: "Ausgleich Kreditkarte", counterpartyIban: "DE12500105170648489890" })).toBe(true);
+  });
 });
 
 describe("Regeln für das Paar (#521)", () => {

@@ -38,7 +38,10 @@ export function kartenausgleichGegenkonten(account: OwnAccount, ownAccounts: rea
   const vonKarte = account.purpose === "kreditkarte";
   const konten = ownAccounts.filter((a) => (vonKarte ? istBankkonto(a.purpose) : a.purpose === "kreditkarte")).map((a) => a.id);
   const pattern = vonKarte ? ABBUCHUNG_VOM_BANKKONTO : EINGANG_AUF_KARTE;
-  return { konten, passt: (umsatz) => pattern.test(textVon(umsatz)) };
+  // Nennt die Abbuchung ein anderes eigenes Konto, ist sie der Übertrag dorthin, nicht der Kartenausgleich
+  const andere = new Set(ownAccounts.filter((a) => a.id !== account.id && a.iban).map((a) => a.iban));
+  const uebertrag = (iban: string | null | undefined) => !!iban && andere.has(iban.replace(/\s/g, "").toUpperCase());
+  return { konten, passt: (umsatz) => !uebertrag(umsatz.counterpartyIban) && pattern.test(textVon(umsatz)) };
 }
 
 /** Umsatz auf einem eigenen Konto als Seite eines Geldtransits ohne Gegen-IBAN */

@@ -85,7 +85,7 @@ const PAYOUT_PURPOSE = /auszahlung|abbuchung|payout|withdrawal|transfer to bank|
 const APP_STORE_PAYOUT_PURPOSE = /developer\s+proceeds\W+apple/i;
 
 /** Prüft an einem Umsatz auf der Bank, ob er vom Dienstleister kommt */
-export type ProviderMatcher = (bank: { counterpartyName?: string | null; purpose?: string | null }) => boolean;
+export type ProviderMatcher = (bank: { counterpartyName?: string | null; purpose?: string | null; counterpartyIban?: string | null }) => boolean;
 
 /** Erkennt den Dienstleister eines Kontos auf der Bank: an der Gegenpartei, den App Store auch am Verwendungszweck; null bei „sonstige“ */
 export function providerMatcher(account: Pick<OwnAccount, "provider">): ProviderMatcher | null {
