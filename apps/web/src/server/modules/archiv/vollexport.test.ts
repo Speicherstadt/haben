@@ -14,12 +14,20 @@ import type { JahresErgebnis } from "./vollexport.ts";
 
 /** Jahre, deren Export mitten im ZIP scheitert, wie bei einer abgerissenen Verbindung oder mehr als 4 GB */
 const scheitert = vi.hoisted(() => new Set<number>());
+const rahmen = vi.hoisted(() => [] as boolean[]);
 vi.mock("./export.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("./export.ts")>();
   return {
     ...original,
     exportYear: async function* (...args: Parameters<typeof original.exportYear>) {
-      if (!scheitert.has(args[0])) return yield* original.exportYear(...args);
+      if (!scheitert.has(args[0])) {
+        const { isReadOnly } = await import("../../db/actor.ts");
+        for await (const stueck of original.exportYear(...args)) {
+          rahmen.push(isReadOnly());
+          yield stueck;
+        }
+        return;
+      }
       yield new Uint8Array(4096);
       throw new Error("mitten im ZIP");
     },
@@ -113,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
   }, 60_000);
 
   it("schreibt mit --jahr nur diese Jahre, doppelte einmal, mit einer gemeinsamen Prüfsummendatei", async () => {
-    await exportieren([2026, 2024, 2026]);
+    expect((await exportieren([2026, 2024, 2026])).map((e) => e.jahr)).toEqual([2024, 2026]);
     expect(inhalt()).toEqual([name(2024), name(2026), "PRUEFSUMMEN.txt"]);
     expect(summen()).toBe(erwarteteSummen([name(2024), name(2026)]));
   }, 60_000);
@@ -127,6 +135,13 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
     const vorher = await protokoll();
     await exportieren();
     expect(await protokoll()).toEqual(vorher);
+  }, 60_000);
+
+  it("lässt den ganzen Lauf im Nur-Lesen-Rahmen", async () => {
+    rahmen.length = 0;
+    await exportieren([2024]);
+    expect(rahmen.length).toBeGreaterThan(1);
+    expect(new Set(rahmen)).toEqual(new Set([true]));
   }, 60_000);
 
   it("legt fehlende Firmendaten nicht an, sondern nennt sie", async () => {
@@ -157,6 +172,28 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
     await expect(exportieren([2024])).rejects.toThrow("PRUEFSUMMEN.txt");
     expect(existsSync(fremd)).toBe(false);
   });
+
+  it.each(["", ".teil"])(
+    "überschreibt auch nicht, was erst während des Exports entsteht (Endung „%s“)",
+    async (endung) => {
+      const spaeter = join(ordner, `${name(2024)}${endung}`);
+      const ergebnisse = await modul.vollexport({
+        verzeichnis: ordner,
+        jahre: [2023, 2024],
+        now: NOW,
+        melden: ({ jahr }) => {
+          if (jahr === 2023) writeFileSync(spaeter, "fremd");
+        },
+      });
+      expect(ergebnisse).toMatchObject([
+        { jahr: 2023, bytes: expect.any(Number) },
+        { jahr: 2024, fehler: expect.anything() },
+      ]);
+      expect(readFileSync(spaeter, "utf8")).toBe("fremd");
+      expect(summen()).toBe(erwarteteSummen([name(2023)]));
+    },
+    60_000,
+  );
 
   it("nennt ein fehlendes Verzeichnis und legt es nicht an", async () => {
     const fehlt = join(ordner, "fehlt");
@@ -263,6 +300,27 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
       }
     }, 60_000);
 
+    it.each([
+      ["ohne Schlüssel", ""],
+      ["mit einem anderen Schlüssel", randomBytes(32).toString("base64")],
+    ])(
+      "endet %s mit 1 und exportiert nichts, wenn die Belegdateien verschlüsselt liegen",
+      async (_, eingetragen) => {
+        const belege = mkdtempSync(join(tmpdir(), "vollexport-belege-"));
+        try {
+          const richtig = speicherSchluessel(randomBytes(32).toString("base64"))!;
+          await dateispeicher({ verzeichnis: () => belege, verschluesselung: belegVerschluesselung(richtig) }).speichern(JPEG);
+          const lauf = haben([ordner, "--jahr", "2024"], { DOCUMENTS_DIR: belege, STORAGE_ENCRYPTION_KEY: eingetragen });
+          expect(lauf.status, lauf.stdout + lauf.stderr).toBe(1);
+          expect(lauf.stderr).toContain("STORAGE_ENCRYPTION_KEY");
+          expect(inhalt()).toEqual([]);
+        } finally {
+          rmSync(belege, { recursive: true, force: true });
+        }
+      },
+      60_000,
+    );
+
     it("Angriff: gibt bei einer nicht erreichbaren Datenbank keine Zugangsdaten aus und endet mit 1", () => {
       const lauf = haben([ordner], { DATABASE_URL: "postgres://haben:geheimes-passwort@127.0.0.1:1/haben" });
       expect(lauf.status).toBe(1);
@@ -291,7 +349,7 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
       expect(inhalt()).toEqual(["PRUEFSUMMEN.txt"]);
     }, 30_000);
 
-    it.each(["SIGINT", "SIGTERM"] as const)(
+    it.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)(
       "lässt nach %s kein halbes ZIP liegen und endet mit 1",
       async (signal) => {
         let kind: ChildProcess | undefined;
