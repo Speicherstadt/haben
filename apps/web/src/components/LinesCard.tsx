@@ -28,8 +28,8 @@ type LinesCardProps = {
     setLines: (update: (prev: LineState[]) => LineState[]) => void;
     parsed: ParsedLine[];
   };
-  /** rabatt: Positionen haben ein Feld für den Rabatt und übernehmen den Rabatt je Kunde */
-  catalog: { articles: ArticleOption[]; language: "de" | "en"; rabatt: boolean };
+  /** mitRabatt: Positionen haben ein Feld für den Rabatt und übernehmen den Rabatt je Kunde */
+  catalog: { articles: ArticleOption[]; language: "de" | "en"; mitRabatt: boolean };
   preise: {
     /** Die Behandlung lässt nur 0 % zu, die USt steht gesperrt */
     special: boolean;
@@ -68,19 +68,19 @@ type LinesCardProps = {
 /** Einfügen in eine bestehende Position (`ziel`) oder über den Knopf unter der Liste */
 function catalogSelection(props: LinesCardProps, ziel?: LineState): LineCatalog {
   const {
-    catalog: { articles, language, rabatt },
+    catalog: { articles, language, mitRabatt },
     positionen: { setLines },
     preise: { priceMode, special },
   } = props;
   const contactId = props.texte.contactId ?? "";
   return {
     articles,
-    mitRabatt: rabatt,
-    rabattHinweis: ziel && !rabatt ? rabattNichtUebernommen(ziel, { articles, contactId, language, mode: priceMode }) : null,
+    mitRabatt,
+    rabattHinweis: ziel && !mitRabatt ? rabattNichtUebernommen(ziel, { articles, contactId, mode: priceMode }) : null,
     onPick(article) {
       const fill = (line: LineState) => {
         const filled = lineWithArticle(line, article, contactId, language, priceMode, special ? 0 : null);
-        return rabatt ? filled : ohneRabatt(filled);
+        return mitRabatt ? filled : ohneRabatt(filled);
       };
       if (ziel) {
         setLines((prev) => prev.map((line) => (line.key === ziel.key ? fill(line) : line)));

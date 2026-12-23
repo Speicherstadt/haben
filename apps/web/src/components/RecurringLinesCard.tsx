@@ -18,7 +18,7 @@ export function RecurringLinesCard(props: {
   special: boolean;
   units: readonly string[];
   /** Artikel mit der Sprache des Kunden für ihre Texte */
-  katalog: { articles: ArticleOption[]; language: "de" | "en" };
+  catalog: { articles: ArticleOption[]; language: "de" | "en" };
   error: (key: string) => string | undefined;
   textBlocks: TextBlockOption[];
   arbeitskosten: boolean;
@@ -34,7 +34,7 @@ export function RecurringLinesCard(props: {
         setPriceMode: (priceMode) => set({ priceMode }),
       }}
       units={props.units}
-      catalog={{ ...props.katalog, rabatt: false }}
+      catalog={{ ...props.catalog, mitRabatt: false }}
       error={props.error}
       texte={{
         intro: v.intro,

@@ -294,13 +294,13 @@ Für Kunden im Ausland stellst du im Kontakt **Sprache von Rechnungen und Angebo
 - Betreff und Text der E-Mail aus der englischen [Vorlage](#per-e-mail-versenden),
 - Positionen aus dem Artikelkatalog, wenn der Artikel englische Texte hat.
 
-Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
+Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Stellst du einen Kontakt später um, wähle die Artikel in seinen Vorlagen neu, denn ihre Texte bleiben in der alten Sprache. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
 
 ## Wiederkehrende Rechnungen
 
 Für Pauschalen, Wartungsverträge oder Hosting legst du unter **Rechnungen › Wiederkehrend › Neue Vorlage** eine Vorlage an. Haben erzeugt daraus zu jedem Termin eine Rechnung.
 
-Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Artikel wählst du aus dem [Katalog](rechnungen-texte.md#artikelkatalog); ändert sich dort später der Preis, bleibt der in der Vorlage. Zahlung, Steuer, E-Rechnung und was am Termin passiert stehen eingeklappt darunter.
+Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Artikel wählst du aus dem [Katalog](rechnungen-texte.md#artikelkatalog). Zahlung, Steuer, E-Rechnung und was am Termin passiert stehen eingeklappt darunter.
 
 | Feld | Bedeutung |
 |---|---|

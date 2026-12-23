@@ -100,7 +100,7 @@ type RowProps = {
     remove: (() => void) | null;
     duplicateActions?: ActionMenuItem[];
   };
-  catalog?: LineCatalog | undefined;
+  catalog: LineCatalog;
   special: boolean;
   /** Einzelpreise brutto (Name über dem Preis) */
   grossPrices: boolean;
@@ -124,7 +124,7 @@ export function RecurringLineRow(props: RowProps) {
     aktionen: { update, remove, duplicateActions = [] },
     catalog,
   } = props;
-  const rabattHinweis = catalog?.rabattHinweis;
+  const { rabattHinweis } = catalog;
   return (
     <div className="line-row with-discount" data-line-key={line.key}>
       <LineHeader
@@ -149,9 +149,9 @@ export function RecurringLineRow(props: RowProps) {
             lineNumber={nummer}
             value={line.description}
             error={meldung("bezeichnung")}
-            articles={catalog?.articles.length ? catalog.articles : undefined}
+            articles={catalog.articles.length > 0 ? catalog.articles : undefined}
             onInput={(description) => update({ description })}
-            onPick={(article) => catalog?.onPick(article)}
+            onPick={catalog.onPick}
           />
           {props.arbeitskosten && (
             <Field className="line-cell" label="§ 35a EStG">
@@ -175,7 +175,7 @@ export function RecurringLineRow(props: RowProps) {
         currencyCode="EUR"
         grossPrices={props.grossPrices}
         fixedRate={props.special ? 0 : null}
-        mitRabatt={catalog?.mitRabatt ?? false}
+        mitRabatt={catalog.mitRabatt}
         preisHinweisId={rabattHinweis ? discountHintId(line.key) : undefined}
         update={update}
       />

@@ -8,7 +8,7 @@ import { articleTexts, type LineState, lineWithArticle, sameText } from "./edito
 export const ohneRabatt = (line: LineState): LineState => ({ ...line, discount: "", discountPerUnit: undefined });
 
 export type RabattHinweis = {
-  /** „10 %“ oder „5,00 €“ je Einheit, in der Preisart der Vorlage */
+  /** „10 %“ oder „5,00 € je Einheit“, in der Preisart der Vorlage */
   rabatt: string;
   /** Einzelpreis nach Rabatt */
   einzelpreis: Cents;
@@ -16,22 +16,27 @@ export type RabattHinweis = {
 
 /**
  * Rabatt je Kunde (#2921), den die Vorlage nicht abzieht, solange die Position noch Nummer, Bezeichnung und vollen Preis des
- * Artikels trägt; null = nichts zu sagen. Aus der Position abgeleitet, damit der Hinweis auch nach dem Speichern, nach
+ * Artikels trägt, auf Deutsch oder Englisch: Sie behält ihren Text, wenn der Kunde später auf eine andere Sprache umgestellt
+ * wird. null = nichts zu sagen. Aus der Position abgeleitet, damit der Hinweis auch nach dem Speichern, nach
  * einem Kundenwechsel und bei einem Rabatt stimmt, der erst später dazukommt.
  */
 export function rabattNichtUebernommen(
   line: LineState,
-  { articles, contactId, language, mode }: { articles: readonly ArticleOption[]; contactId: string; language: "de" | "en"; mode: PriceMode | null },
+  { articles, contactId, mode }: { articles: readonly ArticleOption[]; contactId: string; mode: PriceMode | null },
 ): RabattHinweis | null {
   const unitPrice = parseEuro(line.unitPrice);
   if (!unitPrice) return null;
   for (const article of articles) {
-    if (article.number !== line.itemNumber || !sameText(articleTexts(article, language).description, line.description)) continue;
+    if (article.number !== line.itemNumber) continue;
+    if (!(["de", "en"] as const).some((language) => sameText(articleTexts(article, language).description, line.description))) continue;
     // Menge 1: der Rabatt je Einheit
-    const eine = lineWithArticle({ ...line, quantity: "1" }, article, contactId, language, mode, null);
+    const eine = lineWithArticle({ ...line, quantity: "1" }, article, contactId, "de", mode, null);
     const discount = parseDiscount(eine.discount);
     if (parseEuro(eine.unitPrice) !== unitPrice || !discount || discount === "ungültig") continue;
-    return { rabatt: discountLabel(discount), einzelpreis: discountedLineAmount({ quantity: 1000, unitPrice, discount }) };
+    const einzelpreis = discountedLineAmount({ quantity: 1000, unitPrice, discount });
+    // Gerundet bleibt der Preis bei wenigen Cent derselbe
+    if (einzelpreis === unitPrice) continue;
+    return { rabatt: discount.kind === "betrag" ? `${discountLabel(discount)} je Einheit` : discountLabel(discount), einzelpreis };
   }
   return null;
 }

@@ -185,7 +185,7 @@ export function RecurringForm({
             parsed={parsed}
             special={zeroRateOnly}
             units={units}
-            katalog={{ articles, language }}
+            catalog={{ articles, language }}
             error={error}
             textBlocks={textBlocks}
             arbeitskosten={arbeitskosten}
