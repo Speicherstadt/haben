@@ -17,8 +17,8 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verre
       (z) => `${z.zeitraum} ${z.posten}: ${z.journal} statt ${z.quelle}`,
     );
   };
-  async function skonti(anzahl: number, betrag: number) {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+  async function skonti(anzahl: number, betrag: number, rechtsform: "einzelunternehmen" | "gmbh" = "einzelunternehmen") {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform });
     const id = await b.rechnung(
       [
         { netto: 100_000, satz: 1900 },
@@ -81,4 +81,21 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verre
       expect.soft((await b.salden()).ust7).toBe(0);
     });
   }
+
+  for (const rechtsform of ["einzelunternehmen", "gmbh"] as const)
+    it(`Teilverrechnung aufheben und neu verrechnen (${rechtsform}): jeder Unterschied bleibt in seinem Monat`, { timeout: 60_000 }, async () => {
+      const { id, korrektur } = await skonti(1, 2_380, rechtsform);
+      const v = await b.verrechnen(id, korrektur, 5_000, "2026-01-15");
+      const januar = await monat("01");
+      const { reverseInvoiceSettlement } = await import("../rechnungen/verrechnung.ts");
+      await reverseInvoiceSettlement(actor, v, "2026-02-15");
+      expect.soft(await verprobung(), "nach dem Aufheben").toEqual([]);
+      const februar = await monat("02");
+      await b.verrechnen(id, korrektur, 10_700, "2026-03-15");
+      expect.soft(await verprobung(), "nach der neuen Verrechnung").toEqual([]);
+      expect.soft(await monat("01"), "Januar").toEqual(januar);
+      expect.soft(await monat("02"), "Februar").toEqual(februar);
+      // Skonto 23,80 € nur zu 19 %: 1.000,00 € − 20,00 € = 980,00 € × 19 % (§ 17 Abs. 1 UStG)
+      expect.soft(await b.salden()).toMatchObject({ ust19: 18_620, ust7: 0 });
+    });
 });

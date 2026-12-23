@@ -18,38 +18,80 @@ vi.mock("../rechnungen/advance-vat-gebucht.ts", async (original) => {
 });
 
 /*
- * Ist, offenes Jahr: 500,00 € am 05.03. mit dem alten Rechenweg vereinnahmt, am 20.04. damit wieder aufgehoben. In Summe stimmt
- * die Steuer, beide Monate sind falsch: 500,00 € nur zu 19 % sind 79,83 € (§ 13 Abs. 1 Nr. 1 Buchst. b UStG), gebucht 73,24 € und
- * 2,70 € zu 7 %. Das Jahr ist offen, also nennt der Abgleich beide Monate, und die nächste Änderung berichtigt beide.
+ * Ist: 500,00 € mit dem alten Rechenweg vereinnahmt und damit wieder aufgehoben. In Summe stimmt die Steuer, beide Monate sind
+ * falsch: 500,00 € nur zu 19 % sind 79,83 € (§ 13 Abs. 1 Nr. 1 Buchst. b UStG), gebucht 73,24 € und 2,70 € zu 7 %. Im offenen
+ * Jahr nennt der Abgleich beide Monate, und die nächste Änderung berichtigt beide. Im abgeschlossenen stimmt die Jahressteuer:
+ * Im offenen Jahr ist nichts nachzubuchen.
  */
-describe.skipIf(!testDatabaseUrl)("Altfall #3820: Altfall und seine Aufhebung im offenen Jahr (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Altfall #3820: Altfall und seine Aufhebung im selben Jahr (Postgres)", () => {
   const u = umgebung();
   const b = bausteine(u);
-  it("der Abgleich nennt beide Monate, die nächste Zahlung berichtigt beide", { timeout: 60_000 }, async () => {
+
+  async function verrechneteRechnung(jahr: number) {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const id = await b.rechnung(
       [
         { netto: 100_000, satz: 1900 },
         { netto: 10_000, satz: 700 },
       ],
-      { datum: "2026-01-10" },
+      { datum: `${jahr}-01-10` },
     );
-    await b.verrechnen(id, await b.korrigieren(id, 700, 10_000, "2026-02-10"), 10_700, "2026-02-11");
+    await b.verrechnen(id, await b.korrigieren(id, 700, 10_000, `${jahr}-02-10`), 10_700, `${jahr}-02-11`);
+    return id;
+  }
+
+  /** Mit dem alten Rechenweg gebucht: 500,00 € am 05.03., mit `aufgehoben` am 20.04. zurück */
+  async function altZahlung(id: string, jahr: number, aufgehoben = true) {
     alt.an = true;
-    await b.zahlungAufheben(await b.zahlen(id, 50_000, "2026-03-05"), "2026-04-20");
+    const zahlung = await b.zahlen(id, 50_000, `${jahr}-03-05`);
+    if (aufgehoben) await b.zahlungAufheben(zahlung, `${jahr}-04-20`);
     alt.an = false;
+  }
+
+  async function befunde(jahr: number) {
     const { verrechneteSteuerumbuchungen } = await import("./abgleich-steuerumbuchung.ts");
     const { db } = await import("../../db/index.ts");
-    const befunde = async () =>
-      (await verrechneteSteuerumbuchungen(2026, db))
-        .filter((z) => z.journal !== z.vorgang)
-        .map((z) => `${z.zeitraum} ${z.journal} ${z.vorgang}`)
-        .sort();
-    expect(await befunde()).toEqual(["2026-03 270 0", "2026-03 7324 7983", "2026-04 -270 0", "2026-04 -7324 -7983"]);
+    return (await verrechneteSteuerumbuchungen(jahr, db))
+      .filter((z) => z.journal !== z.vorgang)
+      .map((z) => `${z.zeitraum} ${z.journal} ${z.vorgang}`)
+      .sort();
+  }
+  const steuerumbuchungen = async (jahr: number) => (await b.journal()).filter((z) => z.startsWith(`${jahr}`) && z.includes("Umsatzsteuer")).length;
+
+  for (const vorjahr of [false, true])
+    it(`offenes Jahr${vorjahr ? ", dazu dasselbe im abgeschlossenen Vorjahr" : ""}: beide Monate genannt und berichtigt`, { timeout: 60_000 }, async () => {
+      const id = await verrechneteRechnung(vorjahr ? 2025 : 2026);
+      if (vorjahr) await altZahlung(id, 2025);
+      await altZahlung(id, 2026);
+      if (vorjahr) await b.abschliessen(2025);
+      expect(await befunde(2026)).toEqual(["2026-03 270 0", "2026-03 7324 7983", "2026-04 -270 0", "2026-04 -7324 -7983"]);
+      await b.zahlen(id, 11_900, "2026-06-05");
+      expect(await b.salden("2026-03-01", "2026-03-31")).toMatchObject({ ust19: 7_983, ust7: 0 });
+      expect(await b.salden("2026-04-01", "2026-04-30")).toMatchObject({ ust19: -7_983, ust7: 0 });
+      expect(await b.salden("2026-06-01", "2026-06-30")).toMatchObject({ ust19: 1_900, ust7: 0 });
+      expect(await befunde(2026)).toEqual([]);
+    });
+
+  it("abgeschlossenes Jahr: bucht im offenen nichts nach", { timeout: 60_000 }, async () => {
+    const id = await verrechneteRechnung(2025);
+    await altZahlung(id, 2025);
+    await b.abschliessen(2025);
     await b.zahlen(id, 11_900, "2026-06-05");
-    expect(await b.salden("2026-03-01", "2026-03-31")).toMatchObject({ ust19: 7_983, ust7: 0 });
-    expect(await b.salden("2026-04-01", "2026-04-30")).toMatchObject({ ust19: -7_983, ust7: 0 });
-    expect(await b.salden("2026-06-01", "2026-06-30")).toMatchObject({ ust19: 1_900, ust7: 0 });
-    expect(await befunde()).toEqual([]);
+    expect(await steuerumbuchungen(2026)).toBe(2);
+    expect(await b.salden("2026-01-01")).toMatchObject({ ust19: 1_900, ust7: 0 });
+  });
+
+  it("die Nachbuchung liegt inzwischen selbst in einem abgeschlossenen Jahr: erledigt", { timeout: 60_000 }, async () => {
+    const id = await verrechneteRechnung(2024);
+    await altZahlung(id, 2024, false);
+    await b.abschliessen(2024);
+    await b.zahlen(id, 11_900, "2025-01-05");
+    // 19,00 € auf die neue Zahlung, dazu 79,83 € − 73,24 € = 6,59 € aus 2024
+    expect(await b.salden("2025-01-01", "2025-01-31")).toMatchObject({ ust19: 2_559, ust7: -270 });
+    await b.abschliessen(2025);
+    await b.zahlen(id, 11_900, "2026-06-05");
+    expect(await steuerumbuchungen(2026)).toBe(2);
+    expect(await b.salden("2026-01-01")).toMatchObject({ ust19: 1_900, ust7: 0 });
+    expect([...(await befunde(2024)), ...(await befunde(2025)), ...(await befunde(2026))]).toEqual([]);
   });
 });

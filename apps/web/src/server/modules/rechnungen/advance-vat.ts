@@ -12,7 +12,7 @@ import {
   totalsFromTaxes,
 } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { schema, type Tx } from "../../db/index.ts";
+import { schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { datevKostenstellenProblem, datumGesperrt, openBooks, post, type Posting } from "../buchhaltung/index.ts";
 import { abgrenzungenEinzeln } from "./abgrenzung-ruecknahme.ts";
@@ -125,12 +125,23 @@ type Unterschied = ReturnType<typeof unterschied>;
 
 const tageVon = ({ steuer, bilanz }: Unterschied) => [...new Set([...steuer, ...bilanz].map(({ date }) => date))].sort();
 
-/** Der Altfehler eines gesperrten Jahres steht schon mit umgekehrtem Vorzeichen im offenen: zusammen null */
-async function istNachgebucht(tx: Tx, books: Awaited<ReturnType<typeof openBooks>>, altfehler: Unterschied): Promise<boolean> {
-  const [erster] = tageVon(altfehler);
-  if (!erster || !(await datumGesperrt(tx, books, erster))) return false;
-  const amErsten = <T extends { date: string }>(changes: T[]) => changes.map((change) => ({ ...change, date: erster }));
-  return advanceVatDifference([], amErsten(altfehler.steuer)).length === 0 && advanceBalanceDifference([], amErsten(altfehler.bilanz)).length === 0;
+/**
+ * Ob die Abweichung `journal` gegen `plan` nur aus Nachbuchungen stammt: Sie hebt sich auf, und im offenen Jahr steht entweder
+ * nichts, der Ausgleich des gesperrten oder eine Buchung am Tag einer Verrechnung, an dem der Plan nichts kennt. Ein Altfehler
+ * und seine Aufhebung im offenen Jahr liegen dagegen beide an Tagen des Plans.
+ */
+export async function istNachgebucht(q: Db | Tx, books: Parameters<typeof datumGesperrt>[1], journal: Stand, plan: Stand): Promise<boolean> {
+  const { steuer, bilanz } = unterschied(journal, plan);
+  const hebtSichAuf = (tage: readonly string[]) => {
+    const zusammen = <T extends { date: string }>(changes: T[]) => changes.filter(({ date }) => tage.includes(date)).map((change) => ({ ...change, date: "" }));
+    return advanceVatDifference([], zusammen(steuer)).length === 0 && advanceBalanceDifference([], zusammen(bilanz)).length === 0;
+  };
+  const tage = tageVon({ steuer, bilanz });
+  if (!hebtSichAuf(tage)) return false;
+  const offen: string[] = [];
+  for (const tag of tage) if (!(await datumGesperrt(q, books, tag))) offen.push(tag);
+  const geplant = new Set([...plan.postingChanges, ...plan.balanceChanges].map(({ date }) => date));
+  return !offen.length || !hebtSichAuf(offen) || offen.some((tag) => !geplant.has(tag));
 }
 
 /**
@@ -154,7 +165,7 @@ async function nochZuBuchen(
     postingChanges: await gebuchteSteueranteile(after.original, tx),
     balanceChanges: (await gebuchteAbgrenzung(after.original, books.kontenrahmen, tx)) ?? before.balanceChanges,
   };
-  const davor = (await istNachgebucht(tx, books, unterschied(journal, before))) ? before : journal;
+  const davor = (await istNachgebucht(tx, books, journal, before)) ? before : journal;
   const altfehler = tageVon(unterschied(davor, before));
   const offen = unterschied(davor, after);
   const eigene = new Set(verrechnetAm ? [] : tageVon(geplant));
@@ -227,6 +238,8 @@ export async function steuerUmbuchungen(
  * verteilte der Plan ihre Zahlungen auch auf Sätze, die eine Korrektur schon zurückgenommen hatte. Heute rechnet er den Stand
  * davor richtig, im Journal steht aber noch die falsche Umbuchung; der Unterschied zweier Pläne buchte falsch weiter. So
  * berichtigt die nächste Änderung an der Rechnung sie mit; bis dahin nennt sie der Abgleich (abgleich-steuerumbuchung.ts).
+ * Fällig ist die Steuer nur auf das Entgelt, das nach der Korrektur bleibt (§ 17 Abs. 1 Satz 1 UStG), bei Ist mit der
+ * Zahlung (§ 13 Abs. 1 Nr. 1 Buchst. b UStG).
  */
 export async function withAdvanceVatChange<T>(
   tx: Tx,
