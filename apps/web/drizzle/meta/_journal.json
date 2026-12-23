@@ -4051,8 +4051,22 @@
     {
       "idx": 578,
       "version": "7",
-      "when": 1798063119136,
-      "tag": "0578_mail_instanz",
+      "when": 1798063757080,
+      "tag": "0578_elster_klaerung",
+      "breakpoints": true
+    },
+    {
+      "idx": 579,
+      "version": "7",
+      "when": 1798063760181,
+      "tag": "0579_elster_klaerung_bestand",
+      "breakpoints": true
+    },
+    {
+      "idx": 580,
+      "version": "7",
+      "when": 1798065184467,
+      "tag": "0580_mail_instanz",
       "breakpoints": true
     }
   ]

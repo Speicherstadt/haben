@@ -1,5 +1,5 @@
 {
-  "id": "2594abde-1391-467e-bb81-0485f8810534",
+  "id": "756fff95-81a4-4a33-8fa4-06e9ec55042a",
   "prevId": "5eebf56e-9e0e-4f42-9993-8dcb5c093f1b",
   "version": "7",
   "dialect": "postgresql",
@@ -10089,6 +10089,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lock_key": {
+          "name": "lock_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handed_over_at": {
+          "name": "handed_over_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clarification": {
+          "name": "clarification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clarification_note": {
+          "name": "clarification_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "acknowledged_at": {
           "name": "acknowledged_at",
           "type": "timestamp with time zone",
@@ -10146,7 +10182,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "elster_jobs_clarification": {
+          "name": "elster_jobs_clarification",
+          "value": "\"elster_jobs\".\"clarification\" is null or (\"elster_jobs\".\"acknowledged_at\" is not null and \"elster_jobs\".\"clarification_note\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.elster_messages": {
@@ -13483,7 +13524,7 @@
         },
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",
-          "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or ((\"inbox_settings\".\"transport\" = 'graph' or (\"inbox_settings\".\"transport\" = 'instance' and \"inbox_settings\".\"username\" = '')) and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
+          "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or (\"inbox_settings\".\"transport\" = 'graph' and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -19563,7 +19604,7 @@
         },
         "mail_settings_transport": {
           "name": "mail_settings_transport",
-          "value": "(\"mail_settings\".\"transport\" = 'smtp' and \"mail_settings\".\"host\" is not null and \"mail_settings\".\"port\" is not null and \"mail_settings\".\"secure\" is not null and \"mail_settings\".\"username\" is not null and \"mail_settings\".\"ciphertext\" is not null)\n        or (\"mail_settings\".\"transport\" = 'graph' and \"mail_settings\".\"graph_tenant_id\" is not null and \"mail_settings\".\"graph_client_id\" is not null and \"mail_settings\".\"graph_auth\" is not null and \"mail_settings\".\"ciphertext\" is not null\n        and (\"mail_settings\".\"graph_auth\" <> 'certificate' or \"mail_settings\".\"graph_thumbprint\" is not null))\n        or (\"mail_settings\".\"transport\" = 'instance' and \"mail_settings\".\"host\" is null and \"mail_settings\".\"port\" is null and \"mail_settings\".\"secure\" is null and \"mail_settings\".\"username\" is null and \"mail_settings\".\"ciphertext\" is null\n        and \"mail_settings\".\"from_address\" = '' and \"mail_settings\".\"imap_host\" = '' and \"mail_settings\".\"graph_tenant_id\" is null and \"mail_settings\".\"graph_client_id\" is null and \"mail_settings\".\"graph_auth\" is null and \"mail_settings\".\"graph_thumbprint\" is null and \"mail_settings\".\"graph_mailbox\" is null)"
+          "value": "(\"mail_settings\".\"transport\" = 'smtp' and \"mail_settings\".\"host\" is not null and \"mail_settings\".\"port\" is not null and \"mail_settings\".\"secure\" is not null and \"mail_settings\".\"username\" is not null and \"mail_settings\".\"ciphertext\" is not null)\n        or (\"mail_settings\".\"transport\" = 'graph' and \"mail_settings\".\"graph_tenant_id\" is not null and \"mail_settings\".\"graph_client_id\" is not null and \"mail_settings\".\"graph_auth\" is not null and \"mail_settings\".\"ciphertext\" is not null\n        and (\"mail_settings\".\"graph_auth\" <> 'certificate' or \"mail_settings\".\"graph_thumbprint\" is not null))"
         }
       },
       "isRLSEnabled": false

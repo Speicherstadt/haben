@@ -771,7 +771,8 @@ export const elsterMessages = pgTable("elster_messages", {
 /**
  * Übermittlungen an ELSTER, die im Hintergrund laufen (#1300): Die Anfrage legt den Auftrag an und antwortet sofort, die
  * Oberfläche fragt den Stand ab. Je Abgabe (`schluessel`) läuft höchstens einer. Das Ergebnis steht zusätzlich wie bisher
- * im Protokoll der Abgabe; PIN und XML stehen hier nie.
+ * im Protokoll der Abgabe. Die PIN steht hier nie; was gesendet wird, nur verschlüsselt und nur, bis feststeht, was daraus
+ * wurde (#2941).
  */
 export const elsterJobs = pgTable(
   "elster_jobs",
@@ -789,12 +790,27 @@ export const elsterJobs = pgTable(
     result: jsonb("result").$type<unknown>(),
     /** fehler und unklar: die Meldung für den Nutzer */
     message: text("message"),
-    /** unklar: Wann ein neuer Sendeversuch derselben Abgabe einmal darauf hingewiesen hat */
+    /** Echtübermittlung: Schlüssel der Sendesperre, unter der sie lief (`SPERRE`); leer bis zur Übergabe an ERiC */
+    lockKey: text("lock_key"),
+    /** Echtübermittlung: wie die Abgabe in Meldungen heißt, etwa „Umsatzsteuer-Voranmeldung November 2026“ */
+    title: text("title"),
+    /** Wann die Echtübermittlung an ERiC überging; davor ist nichts gesendet */
+    handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
+    /** Echtübermittlung: XML und Werte wie gesendet, verschlüsselt (crypto.ts); leer, sobald ihr Ausgang feststeht */
+    ciphertext: bytea("ciphertext"),
+    /** unklar: was der Nutzer geklärt hat, mit seinem Nachweis als Text; wer es war, steht im Audit-Log */
+    clarification: text("clarification", { enum: ["received", "not_received"] }),
+    clarificationNote: text("clarification_note"),
+    /** unklar: wann geklärt; bei Aufträgen von vor #2941, wann ein neuer Sendeversuch einmal darauf hingewiesen hat */
     acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`), index("elster_jobs_key").on(t.key)],
+  (t) => [
+    uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`),
+    index("elster_jobs_key").on(t.key),
+    check("elster_jobs_clarification", sql`${t.clarification} is null or (${t.acknowledgedAt} is not null and ${t.clarificationNote} is not null)`),
+  ],
 );
 
 /**
