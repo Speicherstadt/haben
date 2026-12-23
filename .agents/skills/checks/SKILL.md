@@ -43,7 +43,7 @@ Ohne Bun auf dem Rechner gilt der gemeinsame Server nicht: Der Dev-Container tei
 **Für einen Dev-Server** (Screenshots, Browser) und für Prüfungen ohne Bun ein eigenes Compose-Projekt, bei **jedem** Befehl dieselben Variablen:
 
 ```sh
-export COMPOSE_PROJECT_NAME=haben-<branch-kurz> HABEN_DEV_PORT=3201 HABEN_DEV_DB_PORT=5632
+export COMPOSE_PROJECT_NAME=haben-<branch-kurz> HABEN_DEV_PORT=3301 HABEN_DEV_DB_PORT=5632
 ```
 
 Ports vorher prüfen (`lsof -i :5632` oder `docker ps`). Am Ende `docker compose down -v` mit denselben Variablen, nur die eigene Instanz.
