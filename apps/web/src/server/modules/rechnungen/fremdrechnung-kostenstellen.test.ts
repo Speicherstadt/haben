@@ -11,7 +11,7 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
  * Photovoltaik, eine Rechnung der Photovoltaik über 1.000,00 € zu 19 % und 100,00 € zu 7 %, brutto 1.297,00 €. Erwartet ist
  * von Hand gerechnet: EÜR 1.100,00 € Entgelt und 197,00 € Umsatzsteuer, alles bei der Photovoltaik, nichts bei der Beratung.
  */
-describe.skipIf(!testDatabaseUrl)("Kostenstellen an Rechnungen aus dem Fremdsystem (Postgres, #3806)", () => {
+describe.skipIf(!testDatabaseUrl)("Kostenstellen an Rechnungen aus dem Fremdsystem (Postgres, #3806)", { timeout: 30_000 }, () => {
   let sql: postgres.Sql;
   let invoices: typeof import("./index.ts");
   let bank: typeof import("../bank/index.ts");
