@@ -85,8 +85,10 @@ async function create(request: ApiRequest): Promise<ApiResult> {
     });
     return respondCreated(invoice.id, request);
   } catch (error) {
-    // Gleichzeitig mit derselben Referenz: Die andere Anfrage hat den Entwurf am eindeutigen Index schon angelegt
-    const winner = reference && isUniqueViolation(error, "invoices_external_ref") ? await activeInvoiceByReference(reference) : null;
+    // Gleichzeitig mit derselben Referenz: Die andere Anfrage hat den Entwurf angelegt, entweder am eindeutigen Index oder,
+    // weil sie die offenen Mengen zuerst berechnet hat, an „schon berechnet“
+    const raced = reference && (isUniqueViolation(error, "invoices_external_ref") || error instanceof ConfirmationInvoiceError);
+    const winner = raced ? await activeInvoiceByReference(reference) : null;
     if (winner) return respondToReference(winner.id, request);
     if (error instanceof LineDetailError)
       return fail("unprocessable", error.message, { issues: error.felder.map((path) => ({ path, message: error.message })) });
