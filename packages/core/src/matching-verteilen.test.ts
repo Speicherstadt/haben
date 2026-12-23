@@ -142,6 +142,50 @@ describe("jeder Posten nur einmal (#3739)", () => {
     expect(verteilt(umsaetze, belege)).toEqual({ U2: "B1", U3: "B2", U4: "B3", U5: "B4", U6: "B5" });
   });
 
+  it("eine alte Zahlung ohne eigenen Beleg verschiebt die Belege der neuen nicht", () => {
+    const [alt, neu] = [umsatz("alt", "2026-03-10"), umsatz("neu", "2026-12-02")];
+    const spaeter = umsatz("spaeter", "2026-12-04");
+    expect(verteilt([alt, neu], zwei)).toEqual({ alt: "F-1002", neu: "F-1001" });
+    expect(verteilt([alt, neu, spaeter], [...zwei, beleg("F-1003", "2026-12-05")])).toEqual({ alt: "F-1003", neu: "F-1001", spaeter: "F-1002" });
+    // Ohne passenden Namen genauso, auch wenn alle Belege vor den neuen Zahlungen datieren
+    const fremd = umsatz("fremd", "2026-03-10", { counterpartyName: "Kiosk am Markt" });
+    expect(verteilt([fremd, umsatz("b", "2026-12-04"), umsatz("c", "2026-12-05")], [...zwei, beleg("F-0999", "2026-11-30")])).toEqual({
+      fremd: "F-0999",
+      b: "F-1001",
+      c: "F-1002",
+    });
+  });
+
+  it("die Reihenfolge gibt keiner Zahlung statt eines Belegs vom selben Tag einen, der nach ihr datiert", () => {
+    const items = [beleg("A", "2026-12-02"), beleg("B", "2026-12-03")];
+    expect(verteilt([umsatz("frueh", "2026-12-01"), umsatz("spaet", "2026-12-02")], items)).toEqual({ frueh: "B", spaet: "A" });
+    // Datieren ohnehin beide Belege nach beiden Zahlungen, bleibt es bei der Reihenfolge
+    const danach = [beleg("A", "2026-12-04"), beleg("B", "2026-12-05")];
+    expect(verteilt([umsatz("frueh", "2026-12-01"), umsatz("spaet", "2026-12-02")], danach)).toEqual({ frueh: "A", spaet: "B" });
+  });
+
+  it("bei gleichem Datum entscheidet die Nummer, nicht die Reihenfolge beim Laden", () => {
+    const [a, b] = [beleg("F-1", "2026-12-01"), beleg("F-2", "2026-12-01")];
+    const umsaetze = [umsatz("a", "2026-12-01"), umsatz("b", "2026-12-02")];
+    for (const items of [
+      [a, b],
+      [b, a],
+    ])
+      expect(verteilt(umsaetze, items)).toEqual({ a: "F-1", b: "F-2" });
+    expect(
+      beste("2026-12-02", [
+        { ...b, id: "1" },
+        { ...a, id: "2" },
+      ]),
+    ).toEqual(["2", "1"]);
+    expect(
+      beste("2026-12-02", [
+        { ...a, id: "2" },
+        { ...a, id: "1" },
+      ]),
+    ).toEqual(["1", "2"]);
+  });
+
   it("die Reihenfolge kostet keinen Umsatz Punkte", () => {
     // U-frueh trifft nur B-spaet mit Datum (± 5 Tage); getauscht verlöre der Vorschlag diesen Grund
     const items = [beleg("B-frueh", "2026-11-20", { dueDate: "2026-12-10" }), beleg("B-spaet", "2026-12-01")];

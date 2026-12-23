@@ -1,7 +1,7 @@
 import type { OpenItem } from "@haben/core";
 import { beforeEach, expect, it, vi } from "vitest";
 import { offeneMitBetrag } from "./transaction-list.ts";
-import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
+import { vorschlaegeImDetail, vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
 
 /*
  * Der Filter „Mit Vorschlag“ fragt Seite für Seite nach Vorschlägen (#3739). Umsätze über einen Betrag lädt eine Anfrage
@@ -57,4 +57,28 @@ it("lädt für eine spätere Seite nach, was über deren Posten noch fehlt", asy
   // Die Anzahlung ist über ihren Betrag schon geladen; ihr zweiter Posten gehört genau zum Umsatz „hotel“
   expect((await verteilung([anzahlung])).get("anzahlung")).toEqual([]);
   expect(geladen()).toEqual([[-1350], [-5000]]);
+});
+
+it("eine Voranmeldung steht in der Detailansicht nach Punkten zwischen den Belegen", async () => {
+  vi.mocked(offeneMitBetrag).mockResolvedValue([]);
+  const kasse = { ...umsatz("kasse", "2026-12-02", -1350, ""), counterpartyName: "Finanzkasse Musterstadt", purpose: "Umsatzsteuer" };
+  const fremd = (id: string) => ({ ...beleg(id, -1350, ""), partyIbans: [], date: "2026-10-01" });
+  const belege = [{ ...beleg("Druckerei", -1350, ""), partyName: "Druckerei Musterstadt" }, fremd("B-1"), fremd("B-2")];
+  const voranmeldung: OpenItem = { ...fremd("USt"), type: "ustva", partyName: "Finanzamt" };
+  const vorschlaege = await vorschlaegeImDetail(kasse, belege, [voranmeldung], []);
+  expect(vorschlaege.map(({ item, score }) => [item.id, score])).toEqual([
+    ["Druckerei", 75],
+    ["USt", 65],
+    ["B-1", 50],
+  ]);
+});
+
+it("bei Gleichstand steht die Voranmeldung hinter Belegen, unter Korrekturen nach dem Datum", async () => {
+  vi.mocked(offeneMitBetrag).mockResolvedValue([]);
+  const zahlung = { ...umsatz("zahlung", "2026-12-20", -1350, ""), counterpartyName: "Unbekannt", purpose: "Umsatzsteuer" };
+  const posten = (id: string, type: OpenItem["type"], date: string): OpenItem => ({ ...beleg(id, -1350, ""), partyIbans: [], type, date });
+  const imDetail = async (items: OpenItem[]) =>
+    (await vorschlaegeImDetail(zahlung, items, [posten("USt", "ustva", "2026-11-10")], [])).map(({ item }) => item.id);
+  expect(await imDetail([posten("K-1", "invoice", "2026-12-01"), posten("B-1", "document", "2026-12-01")])).toEqual(["B-1", "USt", "K-1"]);
+  expect(await imDetail([posten("K-0", "invoice", "2026-11-01")])).toEqual(["K-0", "USt"]);
 });

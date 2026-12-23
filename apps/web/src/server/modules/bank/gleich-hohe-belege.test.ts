@@ -139,6 +139,16 @@ describe.skipIf(!testDatabaseUrl)("Gleich hohe Belege in der Bankliste (Postgres
     expect(await zugeordnet()).toEqual({ "Fahrt eins": "F-0990" });
   });
 
+  it("eine alte Zahlung ohne eigenen Beleg ändert den Beleg der neuen nicht", async () => {
+    await beispiel();
+    await kartenzahlungen(["10.03.26", "Alte Fahrt"]);
+    await beleg("F-1003", "2026-12-05");
+    expect(await gezeigt()).toEqual({ "Alte Fahrt": "F-1003", "Fahrt eins": "F-1001", "Fahrt zwei": "F-1002" });
+    expect(await imDetail("Fahrt zwei")).toBe("F-1002");
+    await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Fahrt zwei")]);
+    expect(await zugeordnet()).toEqual({ "Fahrt zwei": "F-1002" });
+  });
+
   it("eine Voranmeldung über denselben Betrag ändert den Beleg der Detailansicht nicht", async () => {
     await beleg("F-1001", "2026-12-01");
     await sql`insert into vat_returns (year, month, kz83, status, sent_at) values (2026, 10, 1350, 'sent', now())`;
