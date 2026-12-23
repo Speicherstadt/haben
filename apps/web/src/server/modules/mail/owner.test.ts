@@ -62,6 +62,20 @@ describe.skipIf(!testDatabaseUrl)("Systemversand an den Inhaber (Postgres)", () 
     await sql?.end();
   });
 
+  const eigenerZugang = () =>
+    mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "eigen",
+      fromAddress: owner,
+      reminderTo: "privat@firma.example",
+      remindersEnabled: false,
+      pruefwertMail: false,
+      reminderDays: [],
+    });
+
   it("nimmt keinen Lesezugang und schickt Prüfwert, Fristen und Test-Mail ausschließlich an den lokalen Inhaber", async () => {
     expect(await mail.systemRecipient()).toBe(owner);
     await sql`insert into company(id,name,bundesland) values(1,'Testfirma','BW')`;
@@ -72,6 +86,17 @@ describe.skipIf(!testDatabaseUrl)("Systemversand an den Inhaber (Postgres)", () 
     expect(result?.seq).toBeGreaterThan(0);
     expect(sent[0]?.text).toContain(`Nr. ${result!.seq}`);
     await sql`insert into elster_certificates (filename,ciphertext,valid_until) values ('test.pfx',${Buffer.from("x")},'2026-10-06')`;
+    // Während der Berechnung wechselt der Inhaber zum eigenen Zugang und schaltet die Erinnerungen ab.
+    const wechsel = async () => {
+      await eigenerZugang();
+      return null;
+    };
+    try {
+      await expect(runDueFristenMails("2026-10-05", now, wechsel)).rejects.toThrow("geändert");
+      expect(sent).toHaveLength(1);
+    } finally {
+      await mail.deleteMailSettings(actor);
+    }
     expect((await runDueFristenMails("2026-10-05", now))?.sent).toBeGreaterThan(0);
     expect((await mail.sendTestMail(actor)).ok).toBe(true);
     expect(sent).toHaveLength(3);
@@ -103,18 +128,7 @@ describe.skipIf(!testDatabaseUrl)("Systemversand an den Inhaber (Postgres)", () 
     expect(sent).toHaveLength(0);
   });
   it("nimmt den eigenen Zugang samt Empfänger und ausgeschalteten Erinnerungen", async () => {
-    await mail.saveMailSettings(actor, {
-      host: "smtp.example.com",
-      port: 465,
-      secure: true,
-      username: "max",
-      password: "eigen",
-      fromAddress: owner,
-      reminderTo: "privat@firma.example",
-      remindersEnabled: false,
-      pruefwertMail: false,
-      reminderDays: [],
-    });
+    await eigenerZugang();
     expect(await mail.loadReminderSettings()).toMatchObject({ remindersEnabled: false, pruefwertMail: false });
     expect((await mail.sendTestMail(actor)).ok).toBe(true);
     expect(sent.at(-1)).toMatchObject({ to: "privat@firma.example", from: { address: owner } });
