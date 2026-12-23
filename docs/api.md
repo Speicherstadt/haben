@@ -237,7 +237,7 @@ curl -s -X POST "$HABEN/kontakte" -H "Authorization: Bearer $TOKEN" -H "Content-
   -d '{"name": "Anna Muster", "strasse": "Lindenweg 3", "plz": "10115", "ort": "Berlin", "email": "anna@example.com"}'
 ```
 
-Rechnungsentwurf zu einer Etsy-Bestellung, zwei Becher zu je 24,00 € netto mit 19 %. Nicht genannte Felder nehmen die Vorgaben aus den Firmendaten (Format, ohne Vorgabe am Kontakt Zahlungsziel und Umsatzsteuer) und Einleitung und Hinweis aus dem [Standard-Textbaustein für Rechnungen](rechnungen-texte.md#standard-je-belegart), Format, Sprache, [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden), Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden) und [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) wie im Rechnungseditor vom Kontakt (sein Standardformat, mit Leitweg-ID XRechnung), das Datum ist heute:
+Rechnungsentwurf zu einer Etsy-Bestellung, zwei Becher zu je 24,00 € netto mit 19 %. Nicht genannte Felder nehmen die Vorgaben aus den Firmendaten (Format, ohne Vorgabe am Kontakt Zahlungsziel und Umsatzsteuer) und Einleitung und Hinweis aus dem [Standard-Textbaustein für Rechnungen](rechnungen-texte.md#standard-je-belegart), Format, Sprache, [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden), Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) und [Markenprofil](beleggestaltung.md#markenprofile) wie im Rechnungseditor vom Kontakt (sein Standardformat, mit Leitweg-ID XRechnung), das Datum ist heute:
 
 ```sh
 curl -s -X POST "$HABEN/rechnungen" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
@@ -395,9 +395,10 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
     - `buyerContact` mit `name`, `ustId`, `strasse`, `plz`, `ort`, `land`, `email`: Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers;
     - `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal;
     - für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140;
-    - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen).
+    - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen);
+    - `kost1` und `kost2`: Kennung einer [Kostenstelle](buchhaltung.md#kostenstellen) für die ganze Rechnung, etwa `PV_1`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins. Unbekannt oder archiviert ergibt `422` mit `angaben.kost1` bzw. `angaben.kost2` in `issues`, es wird nichts abgelegt.
 
-    Unbekannte Felder oder ungültige Werte ergeben `400`, ein unbekannter Kunde `422` wie bei Entwürfen. Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt, Bestell- und Auftragsnummer, Verwendungszweck, Verkauf aus dem Anlagevermögen), kommt aus den Angaben. Was die Angaben anders nennen, steht in `hinweise`.
+    Unbekannte Felder oder ungültige Werte ergeben `400`, ein unbekannter Kunde `422` wie bei Entwürfen. Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt, Bestell- und Auftragsnummer, Verwendungszweck, Verkauf aus dem Anlagevermögen, Kostenstellen), kommt aus den Angaben. Was die Angaben anders nennen, steht in `hinweise`.
 
 - **Storno und Korrektur:** Ein Storno oder eine Rechnungskorrektur zu einer übernommenen Rechnung kommt auf demselben Weg, als E-Rechnung mit Bezug auf die Rechnung (BT-25) und ohne `angaben` (sonst `422`). `art` ist `korrektur` mit der Rechnung in `korrigiert` (`id`, `number`), wenn die Datei eine in Haben übernommene Rechnung teilweise mindert, sonst `storno`, mit der Rechnung in `storniert`, sobald Haben sie kennt. Was schon beim Einliefern gegen die Übernahme spricht, steht in `hinweise`; ob die Rechnung inzwischen storniert oder ausgebucht ist, prüft erst die Übernahme.
 - **Vor dem Start:** Ebenso kommt ein Storno oder eine Rechnungskorrektur zu einer [Rechnung vor dem Start](rechnungen.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start); `art` ist `storno`, `storniert` und `korrigiert` bleiben leer, und ob Haben sie übernimmt, entscheidet erst das Formular unter **Zu übernehmen**. Nach der Übernahme meldet `GET /rechnungen/extern/{id}` sie mit `art: rechnung` und `invoiceId`.
@@ -451,7 +452,7 @@ Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer 
 
 Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst du je Referenz ein Angebot an. Beide Felder gehören zusammen. Beim Anlegen antwortet Haben mit `201`. Wiederholungen liefern mit `200` dasselbe Angebot in seinem aktuellen Stand zurück, auch nach dem Festschreiben. Beide Antworten haben einen `Location`-Header. Eine Wiederholung ändert das Angebot nicht. Wurde der Entwurf bewusst gelöscht, kann die Referenz erneut verwendet werden. Ohne Referenz legt jeder Aufruf einen eigenen Entwurf an.
 
-`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen. Rabatte, Zahlungsplan, Ansprechpartner und Zahlungskonto setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
+`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
 
 ### Rechnung aus einem Angebot
 

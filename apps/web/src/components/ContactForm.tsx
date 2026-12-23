@@ -9,7 +9,7 @@ import { saveContact } from "../server/functions/contacts.ts";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ContactBasics, ContactInvoices, ContactTax, type IbanSuggestion } from "./ContactFormTeile.tsx";
-import { ContactWeitereAngaben, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
+import { ContactWeitereAngaben, type MarkenprofilOption, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
 import { type SkontoRow, toSkontoRows } from "./SkontoFields.tsx";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -94,6 +94,8 @@ interface ContactFormProps {
   onUpdated?: () => void;
   /** Weitere Zahlungskonten (#1887) zur Auswahl des bevorzugten am Kontakt */
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
+  /** Markenprofile (#245) zur Auswahl am Kontakt; die Auswahl erst ab dem zweiten */
+  markenprofile?: readonly MarkenprofilOption[];
   /** Kleinunternehmerregelung der Firma (#2512): Nur damit steht die Auswahl „Umsatzsteuer“ da; Dialoge lassen die Vorgabe, wie sie ist */
   kleinunternehmer?: boolean;
   /** Zahlungsziel aus den Einstellungen (#2585), das ohne eigenes am Kontakt gilt; ohne Angabe kein Hinweis auf zu lange Skontostufen */
@@ -121,6 +123,7 @@ export function ContactForm({
   saved = false,
   onUpdated,
   bankverbindungen,
+  markenprofile,
   kleinunternehmer,
   firmenZahlungsziel,
   anlegenText = "Kontakt anlegen",
@@ -220,6 +223,7 @@ export function ContactForm({
           offen={weitereOffen}
           onOffen={setWeitereOffen}
           {...(bankverbindungen ? { bankverbindungen } : {})}
+          {...(markenprofile ? { markenprofile } : {})}
           kleinunternehmer={kleinunternehmer}
           firmenZahlungsziel={firmenZahlungsziel}
           personenkonten={personenkonten.stand}

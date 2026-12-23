@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { openBooks } from "../buchhaltung/index.ts";
+import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { aufgehobenProblem, originalProblem, reductionProblem } from "./correction-checks.ts";
 import { korrekturMismatch, korrekturZeilen, type KorrigierteRechnung } from "./fremdkorrektur-uebernommen-pruefung.ts";
@@ -13,10 +14,9 @@ import { cancelledForeignInvoice, taxesOf } from "./fremdstorno.ts";
 import { hebtGanzAuf } from "./fremdstorno-pruefung.ts";
 import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { postInvoice } from "./invoice-replacement-posting.ts";
 import { correctionBasis } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
-import { createTakenOverInvoice, postForeignInvoice } from "./rechnung-uebernehmen.ts";
+import { bookTakenOverInvoice, createTakenOverInvoice, postForeignInvoice } from "./rechnung-uebernehmen.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
@@ -104,7 +104,9 @@ async function correctableOriginal(tx: Tx, id: string, issueDate: string) {
   const problem = await originalProblem(original, tx);
   if (problem) throw new InvoiceError(`${problem}.`);
   if (issueDate < original.issueDate) throw new InvoiceError(`Die Korrektur ist älter als die Rechnung ${original.number}.`);
-  return original;
+  // Die Kostenstellen gelten beim Übernehmen für die ganze Rechnung, jede Position trägt dieselben (#3806)
+  const { kost1Id = null, kost2Id = null } = data.lines[0] ?? {};
+  return { original, kostenstellen: { kost1Id, kost2Id } };
 }
 
 /**
@@ -124,7 +126,7 @@ export async function adoptForeignCorrectionFile(
   try {
     return await postForeignInvoice(actor, file.bytes, async (tx) => {
       const company = await openBooks(tx);
-      const original = await correctableOriginal(tx, input.invoiceId, input.issueDate);
+      const { original, kostenstellen } = await correctableOriginal(tx, input.invoiceId, input.issueDate);
       if (hebtGanzAuf(read.invoice.taxes, await taxesOf(tx, original.id)))
         throw new InvoiceError(`Die Datei hebt die Rechnung ${original.number} ganz auf; übernimm sie als Storno.`);
       const geprueft = await dateiProblem(tx, read.invoice, original, input);
@@ -133,6 +135,9 @@ export async function adoptForeignCorrectionFile(
       if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, original.contactId!));
       if (!contact) throw new InvoiceError("Der Kunde der Rechnung fehlt.");
+      // Die Korrektur erbt die Kostenstellen der Rechnung, auch archivierte
+      // Nicht entfernen: sperrt sie vor dem ersten Audit-Eintrag, sonst Deadlock mit dem, der eine gerade ändert (#1978)
+      await prepareCostCenterCodes(tx, [kostenstellen]);
       // Nach der Sperre der Rechnung, vor dem ersten Schreiben: Nummernkreis, dann Hash-Kette (#2569)
       const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);
       const { priceMode, totals, lines } = geprueft.zeilen;
@@ -159,7 +164,7 @@ export async function adoptForeignCorrectionFile(
         },
         priceMode,
         totals,
-        lines,
+        lines: lines.map((line) => ({ ...line, ...kostenstellen })),
         pdf: file.bytes,
         xml: read.xml,
         origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
@@ -169,7 +174,7 @@ export async function adoptForeignCorrectionFile(
       const grenze = await reductionProblem(korrektur, original, tx);
       if (grenze) throw new InvoiceError(`${grenze}.`);
       await assertForeignNumberingCurrent(tx, numbering);
-      await postInvoice(
+      await bookTakenOverInvoice(
         tx,
         korrektur,
         totals,

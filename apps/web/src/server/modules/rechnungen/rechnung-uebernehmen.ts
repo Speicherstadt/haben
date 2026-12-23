@@ -1,11 +1,15 @@
-import type { OutgoingTaxDetails, TaxTreatment } from "@haben/core";
+import type { InvoiceTotals, OutgoingTaxDetails, TaxTreatment } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { lockOpenDocumentsOfFile } from "../../db/document-file-lock.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { Company, Contact } from "../stammdaten/index.ts";
 import { textebeneNachUpload } from "../textebene/index.ts";
+import type { openBooks } from "../buchhaltung/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { postInvoice } from "./invoice-replacement-posting.ts";
+import { erloeseJeKost1 } from "./rechnung-kost1.ts";
+import { kostenstellenErloesPositionen, rechnungskostenstellenAusBestand } from "./rechnungs-kostenstellen.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
 import { procedureColumns } from "./invoice-finalize-columns.ts";
 import { igDeliveryReportDate } from "./invoice-tax.ts";
@@ -121,30 +125,48 @@ export async function createTakenOverInvoice(
   // Beim Umzug und bei einer Korrektur ohne Original liegt der Erlös in den alten Büchern.
   const procedure =
     "externalSource" in p.origin && (pending.kind === "rechnung" || pending.correctsId) ? await advanceProcedure(pending, [], p.company, tx) : {};
+  const erloese = erloeseJeKost1(await kostenstellenErloesPositionen(tx, p.lines), p.totals.taxes);
   const now = new Date();
   // Wie beim eigenen Festschreiben (invoice-finalize.ts): Mindern Storno oder Korrektur eine schon bezahlte Rechnung, hält
   // die Umbuchung „Umsatzsteuer bis zur Rückzahlung“ die Minderung bei Soll bis zur Rückzahlung (#853)
-  const [invoice] = await withAdvanceVatChange(tx, id, () =>
-    tx
-      .update(schema.invoices)
-      .set({
-        status: "final",
-        number: p.number,
-        ...p.origin,
-        contactVersion: p.contact.version,
-        seller: sellerFrom(p.company),
-        buyer: original?.buyer ?? buyerFrom(p.contact),
-        ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
-        igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: pending.kind }, original) : null,
-        pdfSha256,
-        xml: p.xml,
-        xmlSha256: p.xml ? sha256(p.xml) : null,
-        ...procedureColumns({ ...pending, ...procedure }),
-        lockedAt: now,
-        updatedAt: now,
-      })
-      .where(eq(schema.invoices.id, id))
-      .returning(),
+  const [invoice] = await withAdvanceVatChange(
+    tx,
+    id,
+    () =>
+      tx
+        .update(schema.invoices)
+        .set({
+          status: "final",
+          number: p.number,
+          ...p.origin,
+          contactVersion: p.contact.version,
+          seller: sellerFrom(p.company),
+          buyer: original?.buyer ?? buyerFrom(p.contact),
+          ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
+          igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: pending.kind }, original) : null,
+          pdfSha256,
+          xml: p.xml,
+          xmlSha256: p.xml ? sha256(p.xml) : null,
+          ...procedureColumns({ ...pending, ...procedure }),
+          lockedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(schema.invoices.id, id))
+        .returning(),
+    erloese,
   );
   return invoice!;
+}
+
+/** Bucht die übernommene Rechnung wie beim Festschreiben einer eigenen, mit den Kostenstellen ihrer Positionen (#3806) */
+export async function bookTakenOverInvoice(
+  tx: Tx,
+  invoice: Invoice,
+  totals: InvoiceTotals,
+  company: Awaited<ReturnType<typeof openBooks>>,
+  corrects: Invoice | undefined,
+  description: string,
+): Promise<void> {
+  const zugeordnet = await rechnungskostenstellenAusBestand(tx, invoice, totals);
+  await postInvoice(tx, invoice, totals, company, corrects, description, zugeordnet?.positionen);
 }
