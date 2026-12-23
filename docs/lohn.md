@@ -298,7 +298,8 @@ Nach dem Abschluss des Lohnkontos, am Ende des Jahres oder mit dem Austritt, üb
 | 22a, 23a | Arbeitgeber- und Arbeitnehmeranteil zur Rentenversicherung | Anteile aus früheren Abrechnungen |
 | 25 bis 27 | Arbeitnehmerbeiträge zur Kranken- (mit Zusatzbeitrag), Pflege- und Arbeitslosenversicherung | Anteile aus früheren Abrechnungen |
 | 28 (2025) | Private Basiskranken- und Pflege-Pflichtversicherung des Geschäftsführers | Summe der Monatsbeträge aus dem Lohnsteuerabzug. Für Monate mit höherer [Mindestvorsorgepauschale](https://ao.bundesfinanzministerium.de/lsth/2025/B-Anhaenge/Anhang-23/I/inhalt.html) zählt diese. |
-| links | Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal des letzten Monats und ab 2026 der private Basisbeitrag als Monatsbetrag | Stand der letzten Abrechnung, Änderungen im Jahr mit Datum |
+| links | Steuerklasse, Kinderfreibeträge und Kirchensteuermerkmal | Stand der letzten Abrechnung, Änderungen im Jahr mit Datum |
+| links (ab 2026) | Privater Basisbeitrag im Monat | Betrag der letzten Abrechnung |
 
 Der Gesellschafter-Geschäftsführer ohne Sozialversicherung hat keine Beiträge in den Zeilen 22 bis 27: Seine Kranken- und Pflegeversicherung zahlt er selbst, einen Zuschuss rechnet Haben nicht. Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht mehr (§ 41b Abs. 2 EStG). Als Personalnummer steht die Personalnummer aus Haben auf der Bescheinigung.
 
