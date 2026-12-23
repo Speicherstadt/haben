@@ -111,7 +111,7 @@ export async function underSendLock<T>(key: string, vorgang: ElsterVorgang, work
   });
 }
 
-// Getrennt, damit ein langer ERiC-Lauf keine Rechnungsmail aufhält und ein langsamer Mailserver keine Abgabe
+// Getrennt, damit ein langer ERiC-Lauf keine Rechnung oder Mahnung per Mail aufhält und ein langsamer Mailserver keine Abgabe
 const mitAbgabePlatz = sperrPlaetze(3);
 const mitVersandPlatz = sperrPlaetze(3);
 
@@ -121,7 +121,7 @@ const mitVersandPlatz = sperrPlaetze(3);
  */
 export const mitSendesperre = <T>(key: string, work: () => Promise<T>): Promise<T> => mitAbgabePlatz(() => unterSperre(key, work));
 
-/** Dieselbe Sperre für den Versand einer Rechnung per Mail (#3589), mit eigenen Plätzen */
+/** Dieselbe Sperre für den Versand einer Rechnung (#3589) oder Mahnung (#3562) per Mail, mit eigenen Plätzen */
 export const mitVersandsperre = <T>(key: string, work: () => Promise<T>): Promise<T> => mitVersandPlatz(() => unterSperre(key, work));
 
 /**

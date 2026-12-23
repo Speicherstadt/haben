@@ -4002,15 +4002,22 @@
     {
       "idx": 571,
       "version": "7",
-      "when": 1798017562995,
-      "tag": "0571_elster_klaerung",
+      "when": 1798023891621,
+      "tag": "0571_textzeile",
       "breakpoints": true
     },
     {
       "idx": 572,
       "version": "7",
-      "when": 1798017567861,
-      "tag": "0572_elster_klaerung_bestand",
+      "when": 1798026121092,
+      "tag": "0572_elster_klaerung",
+      "breakpoints": true
+    },
+    {
+      "idx": 573,
+      "version": "7",
+      "when": 1798026130146,
+      "tag": "0573_elster_klaerung_bestand",
       "breakpoints": true
     }
   ]

@@ -7,7 +7,7 @@ import { duplizierePosition } from "../lib/positionszeilen.ts";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText } from "./BelegText.tsx";
 import { EINZEILIG_AB, EINZEILIG_AB_MIT_ARBEITSKOSTEN, PREISE, Summen, usePositionenBreite } from "./InvoiceEditorLines.tsx";
-import { Belegpositionsgrenze, duplizierenAktionen, GroupedNumberingField } from "./LineLayout.tsx";
+import { AddTextLine, Belegpositionsgrenze, duplizierenAktionen, GroupedNumberingField } from "./LineLayout.tsx";
 import { LineRows } from "./LineRows.tsx";
 import { type LineState, newLine, type ParsedLine, RecurringLineRow } from "./RecurringLines.tsx";
 import { AddLineButton } from "./LineFields.tsx";
@@ -136,6 +136,7 @@ export function LinesCard(props: LinesCardProps) {
           grouped={grouped}
           subtotals={subtotals}
           updateHeading={(key, heading) => updateLine(key, { heading })}
+          updateTextAfter={(key, textAfter) => updateLine(key, { textAfter })}
           removeLayout={(key, was) => updateLine(key, was === "ueberschrift" ? { heading: null } : { subtotalAfter: false })}
           renderLine={(line, index, griff) => (
             <RecurringLineRow
@@ -206,6 +207,7 @@ function Aktionen(props: {
           Überschrift
         </AddButton>
       )}
+      <AddTextLine last={lines.at(-1)} update={updateLine} />
       {/* Fehlt, solange die letzte Position schon eine hat, statt gesperrt ohne Grund dazustehen (DESIGN.md, Gesperrte Knöpfe) */}
       {lines.length > 0 && lines.at(-1)?.subtotalAfter !== true && (
         <AddButton

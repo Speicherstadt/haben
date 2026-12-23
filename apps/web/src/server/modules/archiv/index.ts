@@ -37,6 +37,7 @@ export {
   sevdeskConnectionStatus,
   startSevdeskImport,
 } from "./sevdesk.ts";
+export { catchUpSevdeskContactTags } from "./sevdesk-tags.ts";
 export { startSevdeskWebImport } from "./sevdesk-web.ts";
 export { sevdeskPlaceholders, sevdeskRecurringOrigin } from "./sevdesk-vorlagen.ts";
 export { fastbillRecurringOrigin } from "./fastbill-vorlagen.ts";

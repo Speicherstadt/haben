@@ -72,7 +72,7 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, baseUrl: stri
     tax: quote.tax,
     decidedAt: quote.decidedAt?.toISOString() ?? null,
     lines: lines.map(
-      ({ position, description, detail, itemNumber, quantity, unit, unitPrice, taxRate, net, kind, arbeitskosten, heading, subtotalAfter, hidePrice }) => ({
+      ({
         position,
         description,
         detail,
@@ -85,6 +85,23 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, baseUrl: stri
         kind,
         arbeitskosten,
         heading,
+        textAfter,
+        subtotalAfter,
+        hidePrice,
+      }) => ({
+        position,
+        description,
+        detail,
+        itemNumber,
+        quantity,
+        unit,
+        unitPrice,
+        taxRate,
+        net,
+        kind,
+        arbeitskosten,
+        heading,
+        textAfter: textAfter ?? "",
         subtotalAfter,
         hidePrice,
       }),

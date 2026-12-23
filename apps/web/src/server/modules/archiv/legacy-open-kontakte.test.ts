@@ -212,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Kontakte bei der Übernahme offener Rechnunge
         d.body::jsonb -> 'factoring' = 'null'::jsonb as ohne_abtretung
         from seals s join seal_documents d on d.seal_id = s.id where s.table_name = 'invoices' and s.row_id = ${invoice!.id}`;
       expect(siegel).toEqual({
-        format: 5,
+        format: 6,
         ohne_anzahlungsregel: true,
         ohne_abtretung: true,
         gueltig: true,

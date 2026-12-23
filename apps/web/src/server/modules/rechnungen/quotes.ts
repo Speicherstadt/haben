@@ -13,7 +13,7 @@ import {
   treatmentIssues,
   zahlungsVorgabe,
 } from "@haben/core";
-import { buildQuotePdf, texts } from "@haben/dokumente";
+import { buildQuotePdf, companyFilename, texts } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
 import { land } from "../../../lib/land.ts";
 import {
@@ -381,9 +381,13 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
   });
 }
 
+/** Dateiname des Angebots in Download, REST-API und E-Mail, der Betrieb wie auf dem Angebot (#2535) */
+export const quoteFilename = (quote: Pick<typeof schema.quotes.$inferSelect, "number" | "seller">) =>
+  companyFilename(`Angebot-${quote.number}`, quote.seller?.name, "pdf");
+
 export async function loadQuotePdf(id: string) {
   const [row] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   const pdf = row && (await generatedPdf(row.pdf, row.pdfSha256));
   if (!pdf || !row.number) return null;
-  return { pdf, filename: `Angebot-${row.number}.pdf` };
+  return { pdf, filename: quoteFilename(row) };
 }

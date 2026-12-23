@@ -1,9 +1,15 @@
 // Umsatzliste eines oder mehrerer Konten mit Filter, Suche und Sortierung
 
 import { ganzOffen, gebuehrReferenzen, zahlungsReferenz } from "@haben/core";
-import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { bankDuplicateConfirmedSql, bankDuplicatePendingSql, bankNeutralizedSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
+import {
+  bankDuplicateConfirmedSql,
+  bankDuplicatePendingSql,
+  bankDuplicateProposalEligibleSql,
+  bankNeutralizedSql,
+  bankOpenAmountSql as openAmountSql,
+} from "../../db/bank-open.ts";
 import { STANDARD_SORTIERUNG, umsatzReihenfolge, type UmsatzSortierung } from "./umsatzliste.ts";
 import { bankTransactionMatch } from "./search.ts";
 import { automatischZugeordnetSql } from "./auto-zuordnung-kennzeichen.ts";
@@ -134,6 +140,33 @@ export async function listTransactions(
     .orderBy(...order)
     .limit(UMSATZ_LISTENLIMIT)
     .offset(offset ?? 0);
+}
+
+/**
+ * Alle offenen Umsätze der nicht ausgeschlossenen Konten mit einem dieser offenen Beträge, ohne Grenze und ohne die, für
+ * die es keine Vorschläge gibt (Dublettenverdacht, als privat gekennzeichnet): Sie teilen sich die Posten über diesen Betrag (#3739)
+ */
+export async function offeneMitBetrag(betraege: readonly number[]) {
+  if (betraege.length === 0) return [];
+  return db
+    .select(spalten())
+    .from(schema.bankTransactions)
+    .where(
+      and(
+        inArray(
+          schema.bankTransactions.bankAccountId,
+          db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(isNull(schema.bankAccounts.excludedAt)),
+        ),
+        // Der offene Betrag weicht nur mit einer Zuordnung vom Umsatz ab; das spart die teurere Rechnung für alle übrigen
+        or(
+          inArray(schema.bankTransactions.amount, [...betraege]),
+          sql`exists (select 1 from ${schema.allocations} a where a.transaction_id = ${schema.bankTransactions}.id)`,
+        ),
+        inArray(openAmountSql, [...betraege]),
+        nichtPrivat(),
+        bankDuplicateProposalEligibleSql,
+      ),
+    );
 }
 
 /**
