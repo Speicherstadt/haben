@@ -220,6 +220,54 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
     expect(cent(lohnsteuerAnmeldungen[0]!.gesamtbetrag)).toBe((await modul.lstaOverview({ year: 2026, zeitraum: 44 }, HEUTE)).kennzahlen!.kz83);
   });
 
+  it("Hinweise auf der Seite nur, wenn es etwas zu klären gibt; ein laufender Zeitraum ist keiner, am Tag der Frist ist nichts überfällig", async () => {
+    await modul.saveEmployee(actor, null, GGF);
+    await modul.saveEmployee(actor, null, ZWEITER_GGF);
+    await entwuerfe();
+    await festschreiben("Erika");
+    const anmeldung = async (today: string) => (await lohn("2026-10", {}, today)).lohnsteuerAnmeldungen[0]!;
+    // Max ist noch Entwurf und fehlt in der Anmeldung
+    expect(await anmeldung(HEUTE)).toMatchObject({ hinweiseAufDerSeite: true });
+    await festschreiben();
+    expect(await anmeldung(HEUTE)).toMatchObject({ hinweiseAufDerSeite: false });
+    expect(await anmeldung("2026-10-29")).toMatchObject({ hinweiseAufDerSeite: false, ueberfaellig: false });
+    expect(await anmeldung("2026-11-10")).toMatchObject({ frist: "2026-11-10", ueberfaellig: false });
+    expect(await anmeldung("2026-11-11")).toMatchObject({ ueberfaellig: true });
+  });
+
+  it("Zahltag im Folgejahr: jedes Jahr mit seinem Anmeldungszeitraum", async () => {
+    await modul.saveEmployee(actor, null, GGF);
+    await modul.saveEmployee(actor, null, ZWEITER_GGF);
+    await modul.saveLstaTurnus(actor, { year: 2026, turnus: "jaehrlich" });
+    await entwuerfe(2026, 12, "2027-01-05");
+    await festschreiben();
+    expect((await lohn("2026-12")).lohnsteuerAnmeldungen.map((a) => [a.zeitraum, a.enthaeltLohnDesMonats])).toEqual([
+      ["2026", false],
+      ["2027-01", true],
+    ]);
+  });
+
+  it("die Anmeldungen hängen nicht davon ab, welche Mitarbeiter auf der Seite stehen", async () => {
+    await modul.saveEmployee(actor, null, { ...GGF, eintritt: "2026-10-15" });
+    await modul.saveEmployee(actor, null, ZWEITER_GGF);
+    await entwuerfe(2026, 10, "2026-11-05");
+    // Auf der ersten Seite steht nur, wer keine Abrechnung hat
+    const erste = await lohn("2026-10", { limit: 1 });
+    expect(erste.mitarbeiter).toMatchObject([{ name: "Erika Muster", stand: "nicht_abrechenbar" }]);
+    expect(erste.lohnsteuerAnmeldungen.map((a) => a.zeitraum)).toEqual(["2026-10", "2026-11"]);
+  });
+
+  it("der Gesamtbetrag gehört auch neben Minijobs einer Person, wenn nur sie Lohnsteuer zahlt", async () => {
+    // Die Pauschsteuer im Minijob geht an die Minijob-Zentrale, nicht in die Anmeldung (§ 40a Abs. 6 EStG)
+    for (const e of [GGF, MINIJOB, { ...MINIJOB, vorname: "Nora" }]) await modul.saveEmployee(actor, null, e);
+    await entwuerfe();
+    await festschreiben();
+    const [erika] = await sql`select lohnsteuer + soli + kirchensteuer as steuern from payslips where mitarbeiter->>'vorname' = 'Erika'`;
+    const { total, lohnsteuerAnmeldungen } = await lohn("2026-10");
+    expect(total).toBe(3);
+    expect(cent(lohnsteuerAnmeldungen[0]!.gesamtbetrag)).toBe(Number(erika!.steuern));
+  });
+
   it("nach der Übermittlung erledigt, nach einem Storno eine Berichtigung nötig", async () => {
     await modul.saveEmployee(actor, null, GGF);
     await modul.saveEmployee(actor, null, ZWEITER_GGF);

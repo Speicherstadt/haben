@@ -145,6 +145,30 @@ describe.skipIf(!testDatabaseUrl)("MCP: SV-Meldungen (Postgres, #1517)", () => {
     expect(await nachweis("2026-11-15")).toEqual(["offen", null, true]);
   });
 
+  it("nach einer Korrektur im Portal zählt der letzte Vermerk; der Grund einer Rücknahme bleibt auf der Seite", async () => {
+    await oktober(MINIJOB);
+    await sv.vermerken(actor, { gegenstand: NACHWEIS, datum: "2026-10-20", notiz: "" }, HEUTE);
+    const zweiter = await sv.vermerken(actor, { gegenstand: NACHWEIS, datum: "2026-10-22", notiz: "" }, HEUTE);
+    expect((await meldungen("2026-10")).meldungen[0]).toMatchObject({ stand: "abgegeben", abgegebenAm: "2026-10-22" });
+    await sv.zuruecknehmen(actor, { id: zweiter, grund: "Grund mit Diagnose" }, HEUTE);
+    const a = await meldungen("2026-10");
+    expect(a.meldungen[0]).toMatchObject({ stand: "abgegeben", abgegebenAm: "2026-10-20" });
+    await nurErlaubtes(sql, JSON.stringify(a), ZAHLEN, ["Diagnose"]);
+  });
+
+  it("am Tag der Frist ist noch nichts überfällig", async () => {
+    await oktober(MINIJOB);
+    const { frist } = (await meldungen("2026-10")).meldungen[0]!;
+    expect((await meldungen("2026-10", frist!)).meldungen[0]).toMatchObject({ art: "beitragsnachweis", ueberfaellig: false });
+    expect((await meldungen("2026-10", "2026-10-31")).meldungen[0]).toMatchObject({ ueberfaellig: true });
+  });
+
+  it("ohne Lohn in Haben behauptet der Hinweis keine bisherige Lohnabrechnung", async () => {
+    const a = await meldungen("2026-08");
+    expect(a).toMatchObject({ total: 0, meldungen: [] });
+    expect(a.hinweis ?? "").not.toContain("bisherige Lohnabrechnung");
+  });
+
   it("ein ganzes Jahr: ab dem ersten Lohnlauf, nach Monat, Künftiges offen, aber nicht überfällig", async () => {
     // Seit 2025 beschäftigt, in Haben abgerechnet erst ab Oktober 2026
     await oktober({ ...MINIJOB, eintritt: "2025-03-01" });
