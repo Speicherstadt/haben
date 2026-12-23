@@ -144,6 +144,18 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kontakte suchen (Postgres, #1517)", () =
       expect(await suchen(suche, zugang), suche).toMatchObject({ total: 0, kontakte: [] });
   });
 
+  it("ordnet nach dem Namen und nennt das Land des Kontakts", async () => {
+    // IDs in anderer Reihenfolge als die Namen
+    await sql`insert into contacts (id, name, land) values ('00000000-0000-4000-8000-000000000001', 'Zeta Handel', 'AT'),
+      ('00000000-0000-4000-8000-000000000002', 'Mitte Handel', 'DE'), ('00000000-0000-4000-8000-000000000003', 'Alpha Handel', 'FR')`;
+    const { kontakte } = await suchen("handel");
+    expect(kontakte.map((k) => [k.name, (k.anschrift as { land: string }).land])).toEqual([
+      ["Alpha Handel", "FR"],
+      ["Mitte Handel", "DE"],
+      ["Zeta Handel", "AT"],
+    ]);
+  });
+
   it("lässt archivierte Kontakte weg, wie die Kontaktliste", async () => {
     expect(namen(await suchen("Software"))).toEqual(["Nordwerk Software GmbH"]);
     expect((await suchen("K-0900")).total).toBe(0);

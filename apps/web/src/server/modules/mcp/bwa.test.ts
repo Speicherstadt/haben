@@ -26,19 +26,21 @@ interface Zeile {
 }
 interface Antwort {
   form: "43" | "01";
+  titel: string;
   zeitraum: { von: string; bis: string; bezeichnung: string };
   kumuliert: { von: string; bis: string };
   vergleich: { von: string; bis: string; bezeichnung: string } | null;
   vergleichKumuliert: { von: string; bis: string } | null;
   zeilen: Zeile[];
-  kennzahlen: { bezeichnung: string; wert: number | null; kumuliert: number | null; vergleich: number | null }[];
+  kennzahlen: { bezeichnung: string; wert: number | null; kumuliert: number | null; vergleich: number | null; vergleichKumuliert: number | null }[];
   hinweise: string[];
   unvollstaendig: { hinweis: string; art: string; link: string }[];
   warum?: {
     betrag: number;
     vergleich: number;
     abweichung: number;
-    teile: { name: string; art: string; differenz: number; anzahl: number; anzahlVergleich: number }[];
+    unveraendert: number;
+    teile: { name: string; art: string; betrag: number; vergleich: number; differenz: number; anzahl: number; anzahlVergleich: number }[];
     uebrige: { anzahl: number; differenz: number } | null;
   } | null;
   warumHinweis?: string;
@@ -135,7 +137,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
   }
 
   /** Beleg über EDV-Wartung (Zeile Instandhaltung), privat bezahlt: Abfluss am Belegdatum */
-  async function beleg(date: string, net: number, supplierName: string, supplierContactId: string | null = null) {
+  async function beleg(date: string, net: number, supplierName: string, supplierContactId: string | null = null, category: "edv" | "telefon" = "edv") {
     docSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, Math.floor(docSeq / 256), 15]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `b${docSeq}.jpg` });
@@ -149,7 +151,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
         invoiceNumber: `B${docSeq}`,
         documentDate: date,
         dueDate: null,
-        category: "edv",
+        category,
         payment: "privat",
         note: "",
         amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
@@ -316,6 +318,56 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
       expect(fremd.link).not.toContain("zeile=");
     });
 
+    it("mit zeile und Vorperiode: zerlegt gegen den Vormonat, nicht gegen das Vorjahr", async () => {
+      const a = await bwa({ zeitraum: "2026-10", vergleich: "vorperiode", zeile: "instandhaltung" });
+      // Im September 2026 gab es keine Kosten; gegen das Vorjahr wären es 400 − 450 = −50
+      expect(a.warum).toMatchObject({ betrag: 400, vergleich: 0, abweichung: 400 });
+      expect(a.warum!.abweichung).toBe(zeile(a, "instandhaltung").abweichung!.betrag);
+    });
+
+    it("mit zeile: Betrag und Vergleich je Kontakt, unveränderte nur gezählt", async () => {
+      await beleg("2022-05-02", 5_000, "Teurer GmbH");
+      await beleg("2023-05-02", 8_000, "Teurer GmbH");
+      await beleg("2022-05-03", 10_000, "Gleichbleibend KG");
+      await beleg("2023-05-03", 10_000, "Gleichbleibend KG");
+      const { warum } = await bwa({ zeitraum: "2023-05", zeile: "instandhaltung" });
+      expect(warum).toMatchObject({ betrag: 180, vergleich: 150, unveraendert: 1 });
+      expect(warum!.teile).toEqual([{ name: "Teurer GmbH", art: "gestiegen", betrag: 80, vergleich: 50, differenz: 30, anzahl: 1, anzahlVergleich: 1 }]);
+    });
+
+    it("nennt Titel, kumulierten Vergleich und Kennzahlen aller vier Spalten, von Hand gerechnet", async () => {
+      const a = await bwa({ zeitraum: "2026-10" });
+      expect(a).toMatchObject({ titel: "Einnahmen-Ausgaben-BWA", vergleichKumuliert: { von: "2025-01-01", bis: "2025-10-31" } });
+      // 400 / 2000, 400 / 2500 und zweimal 450 / 1000
+      expect(a.kennzahlen.find((k) => k.bezeichnung === "Kostenquote")).toMatchObject({ wert: 20, kumuliert: 16, vergleich: 45, vergleichKumuliert: 45 });
+    });
+
+    it("anteil gilt für den Zeitraum, nicht für die kumulierte Spalte", async () => {
+      await beleg("2021-03-02", 10_000, "Wartung GmbH");
+      await beleg("2021-04-02", 10_000, "Wartung GmbH");
+      await beleg("2021-04-03", 30_000, "Netz GmbH", null, "telefon");
+      // April 100 von 400, seit Januar 200 von 500
+      expect(zeile(await bwa({ zeitraum: "2021-04" }), "instandhaltung")).toMatchObject({ betrag: 100, kumuliert: 200, anteil: 25 });
+    });
+
+    it("weist auf anteilige Abschreibungen hin wie die Seite", async () => {
+      expect((await bwa({ zeitraum: "2026-10" })).hinweise).toEqual([]);
+      const { createAsset } = await import("../buchhaltung/index.ts");
+      await createAsset(actor, {
+        name: "Kamera",
+        kind: "sonstiges",
+        method: "linear",
+        acquisitionDate: "2014-03-10",
+        cost: 240_000,
+        usefulLifeMonths: 48,
+        openingDate: "2014-03-10",
+        openingBookValue: 240_000,
+        disposalDate: null,
+        note: "",
+      });
+      expect((await bwa({ zeitraum: "2014-03" })).hinweise).toEqual(["Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende."]);
+    });
+
     it("nennt, was im Zeitraum noch offen ist, mit Link", async () => {
       docSeq++;
       const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq, 99]), filename: "offen.jpg" });
@@ -324,7 +376,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
         expect(a.unvollstaendig).toContainEqual({
           hinweis: "1 Beleg im Zeitraum oder ohne Datum noch nicht gebucht; fehlt in den Kosten.",
           art: "warn",
-          link: "http://localhost:3000/belege",
+          link: "http://localhost:3000/belege?status=unvollstaendig&von=2026-10-01&bis=2026-10-31",
         });
       } finally {
         await sql`delete from documents where id = ${id}`;
@@ -384,7 +436,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
 
     it("Oktober 2026 mit dem Vorjahr: periodengerecht ohne Umsatz- und Vorsteuer, von Hand gerechnet", async () => {
       const a = await bwa({ zeitraum: "2026-10" });
-      expect(a.form).toBe("01");
+      expect(a).toMatchObject({ form: "01", titel: "Kurzfristige Erfolgsrechnung" });
       expect(zeile(a, "umsatzerloese")).toMatchObject({ betrag: 2000, kumuliert: 2500, vergleich: 1000 });
       expect(zeile(a, "instandhaltung")).toMatchObject({ betrag: 400, vergleich: 450 });
       expect(zeile(a, "vorlaeufigesErgebnis")).toMatchObject({ betrag: 1600, vergleich: 550 });
@@ -404,6 +456,24 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
       expect(a).toMatchObject({ form: "01", warum: null, warumHinweis: expect.stringMatching(/Form 43/) });
       expect(a.link).toContain("&zeile=instandhaltung");
     });
+  });
+
+  it("die Links zu Unvollständigem öffnen, was der Hinweis zählt, wie die Knöpfe der Seite", async () => {
+    await firma("einzelunternehmen", "SKR03", "ist");
+    await bezahlt([]);
+    // Das zweite Konto: Ohne konto in der Adresse zeigt die Bank nur das erste, dort steht diese Ausgabe nicht
+    const [visa] = await sql`insert into bank_accounts (name, iban, purpose) values ('Visa', 'DE02120300000000202051', 'geschaeft') returning id`;
+    const [imp] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${visa!.id}, 'visa.csv', 'sha-visa', 'csv', 1, 0) returning id`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${visa!.id}, ${imp!.id}, '2026-11-15', -1000, 'Hotel', 'Reise', 'visa-1')`;
+    docSeq++;
+    await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq, 98]), filename: "offen.jpg" });
+    const { unvollstaendig } = await bwa({ zeitraum: "2026-11" });
+    const zu = (text: string) => unvollstaendig.find((h) => h.hinweis.includes(text))?.link;
+    expect.soft(zu("1 Ausgabe im Zeitraum")).toBe("http://localhost:3000/bank?konto=alle");
+    expect.soft(zu("vom Konto „Visa“ nur bis 15.11.")).toBe(`http://localhost:3000/bank?konto=${visa!.id}`);
+    expect.soft(zu("noch nicht gebucht")).toBe("http://localhost:3000/belege?status=unvollstaendig&von=2026-11-01&bis=2026-11-30");
   });
 
   it("abweichendes Wirtschaftsjahr ab Oktober: Monat nach dem Kalender, Quartal und Jahr wie die Seite", async () => {
