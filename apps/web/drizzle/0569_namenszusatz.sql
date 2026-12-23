@@ -1,1 +1,1 @@
-ALTER TABLE "company" ADD COLUMN "name_zusatz" text DEFAULT '' NOT NULL;
+ALTER TABLE "company" ADD COLUMN "namenszusatz" text DEFAULT '' NOT NULL;

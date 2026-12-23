@@ -75,5 +75,5 @@ export function mentionsOwnName(company: OwnCompany, text: string | null | undef
 /** Ist die Angabe der eigene Firmenname, mit oder ohne Namenszusatz (#1361), abgesehen von Rechtsform und Schreibweise? */
 export function isOwnName(company: OwnCompany, value: string | null | undefined): boolean {
   const core = nameCore(value ?? "");
-  return core !== "" && [company.name, nameMitZusatz(company.name, company.nameZusatz)].some((own) => nameCore(own) === core);
+  return core !== "" && [company.name, nameMitZusatz(company.name, company.namenszusatz)].some((own) => nameCore(own) === core);
 }

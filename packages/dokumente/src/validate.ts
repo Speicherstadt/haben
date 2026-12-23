@@ -20,7 +20,7 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
     problems.push("Ein abweichender Zahlungsempfänger setzt einen positiven Zahlbetrag voraus");
   }
   const factoring = activeFactoring(doc);
-  if (factoring && [seller.name, nameMitZusatz(seller.name, seller.nameZusatz)].some((name) => name.trim() === factoring.name.trim())) {
+  if (factoring && [seller.name, nameMitZusatz(seller.name, seller.namenszusatz)].some((name) => name.trim() === factoring.name.trim())) {
     problems.push("Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden");
   }
   if (blank(seller.strasse) || blank(seller.plz) || blank(seller.ort)) problems.push("Anschrift des Rechnungsstellers unvollständig");

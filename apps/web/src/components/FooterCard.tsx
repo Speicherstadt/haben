@@ -8,6 +8,7 @@ import {
   FOOTER_PLACEHOLDERS,
   footerIssues,
   isKapitalgesellschaft,
+  lacksNameAddition,
   LEGAL_PLACEHOLDERS,
   legalAsColumn,
   legalFooterIssues,
@@ -94,7 +95,7 @@ export function FooterCard({
   const inFooter = own && legalInFooter(shown, info);
   const values = previewValues(preview.values);
   const noBank = own && !shown.some((text) => text.includes("{iban}"));
-  const noAddition = own && values.namenszusatz !== "" && !shown.some((text) => text.includes("{namenszusatz}"));
+  const noAddition = own && lacksNameAddition(shown, values);
   const stellen = legalStellen(withPosition);
 
   const onSave = () =>

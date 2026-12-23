@@ -35,7 +35,7 @@ export interface Address {
 export interface Seller extends Address {
   name: string;
   /** Namenszusatz, etwa „Inh. Max Mustermann“ (#1361): eigene Zeile unter dem Namen, in BT-27 dahinter; fehlt = keiner und auf älteren Rechnungen */
-  nameZusatz?: string;
+  namenszusatz?: string;
   email: string;
   telefon?: string;
   steuernummer?: string;

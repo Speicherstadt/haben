@@ -20,28 +20,28 @@ describe.skipIf(!testDatabaseUrl)("Namenszusatz speichern (Postgres, #1361)", ()
     await sql?.end();
   });
 
-  const gespeichert = () => sql`select name, name_zusatz from company`;
+  const gespeichert = () => sql`select name, namenszusatz from company`;
   const mit = async (werte: Record<string, unknown>) => company.companySchema.safeParse({ ...(await company.loadCompany()), ...werte });
 
   it("ist leer, bis jemand ihn einträgt", async () => {
-    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", name_zusatz: "" }]);
+    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", namenszusatz: "" }]);
   });
 
   it("speichert ihn ohne Leerzeichen am Rand neben dem Namen und leert ihn wieder", async () => {
-    await guard.saveCompany("test-user", (await mit({ nameZusatz: "  Inh. Max Mustermann " })).data!, today);
-    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", name_zusatz: "Inh. Max Mustermann" }]);
-    await guard.saveCompany("test-user", (await mit({ nameZusatz: "" })).data!, today);
-    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", name_zusatz: "" }]);
+    await guard.saveCompany("test-user", (await mit({ namenszusatz: "  Inh. Max Mustermann " })).data!, today);
+    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", namenszusatz: "Inh. Max Mustermann" }]);
+    await guard.saveCompany("test-user", (await mit({ namenszusatz: "" })).data!, today);
+    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", namenszusatz: "" }]);
   });
 
   it("lässt ihn unverändert, wenn das Feld beim Speichern fehlt", async () => {
-    await guard.saveCompany("test-user", (await mit({ nameZusatz: "Inh. Max Mustermann" })).data!, today);
-    await guard.saveCompany("test-user", (await mit({ nameZusatz: undefined })).data!, today);
-    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", name_zusatz: "Inh. Max Mustermann" }]);
+    await guard.saveCompany("test-user", (await mit({ namenszusatz: "Inh. Max Mustermann" })).data!, today);
+    await guard.saveCompany("test-user", (await mit({ namenszusatz: undefined })).data!, today);
+    expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", namenszusatz: "Inh. Max Mustermann" }]);
   });
 
   it("nimmt höchstens 100 Zeichen an", async () => {
-    expect((await mit({ nameZusatz: "x".repeat(100) })).success).toBe(true);
-    expect((await mit({ nameZusatz: "x".repeat(101) })).success).toBe(false);
+    expect((await mit({ namenszusatz: "x".repeat(100) })).success).toBe(true);
+    expect((await mit({ namenszusatz: "x".repeat(101) })).success).toBe(false);
   });
 });

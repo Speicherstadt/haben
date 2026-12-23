@@ -47,7 +47,7 @@ export const companySchema = z
   .object({
     name: z.string().trim().max(200),
     /** Namenszusatz auf den Belegen (#1361), etwa „Inh. Max Mustermann“; fehlt = unverändert */
-    nameZusatz: z.string().trim().max(100).optional(),
+    namenszusatz: z.string().trim().max(100).optional(),
     strasse: z.string().trim().max(200),
     plz: firmenPlzSchema,
     ort: z.string().trim().max(100),

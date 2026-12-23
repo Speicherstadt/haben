@@ -10,7 +10,7 @@ import type { Extraction } from "./extraction-schema.ts";
 /** Firmendaten in der Form der Erkennung; die Steuernummer auch im ELSTER-Format, wie manche Programme sie drucken */
 export function ownCompanyOf(company: {
   name: string;
-  nameZusatz?: string;
+  namenszusatz?: string;
   ustId: string;
   steuernummer: string;
   bundesland: string | null;
@@ -20,7 +20,7 @@ export function ownCompanyOf(company: {
 }): OwnCompany {
   return {
     name: company.name,
-    ...(company.nameZusatz ? { nameZusatz: company.nameZusatz } : {}),
+    ...(company.namenszusatz ? { namenszusatz: company.namenszusatz } : {}),
     ustId: company.ustId,
     steuernummern: [company.steuernummer, elsterForm(company.steuernummer, company.bundesland)].filter((s): s is string => !!s),
     iban: company.iban,

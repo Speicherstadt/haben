@@ -37,7 +37,7 @@ export const FELDER = {
     schema.company,
     [
       "name",
-      "nameZusatz",
+      "namenszusatz",
       "strasse",
       "plz",
       "ort",

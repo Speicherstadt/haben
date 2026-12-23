@@ -44,9 +44,9 @@ export function Unternehmen({
       </div>
       <Field
         label="Namenszusatz"
-        hint="Eigene Zeile unter dem Namen in der Fußzeile der Belege, in der E-Rechnung hinter dem Namen; etwa der Inhaber zu einem Fantasienamen. ELSTER, Lohn und das Bankkonto nehmen nur den Namen."
+        hint="Etwa der Inhaber zu einem Fantasienamen. Eigene Zeile unter dem Namen in der Fußzeile der Belege (in einer eigenen Fußzeile mit {namenszusatz}), in der E-Rechnung hinter dem Namen. ELSTER, Lohn und das Bankkonto nehmen nur den Namen."
       >
-        {(control) => <input {...control} name="nameZusatz" defaultValue={company.nameZusatz} placeholder="z. B. Inh. Max Mustermann" maxLength={100} />}
+        {(control) => <input {...control} name="namenszusatz" defaultValue={company.namenszusatz} placeholder="z. B. Inh. Max Mustermann" maxLength={100} />}
       </Field>
       <div className="form-row cols-2">
         <Field label="E-Mail" error={error("email")}>

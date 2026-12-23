@@ -17,13 +17,13 @@ export function addressLines(address: Address, inland: string, t: Texts = TEXTS.
 /** Name der Firma für den Briefkopf der Vorlagen; den Namenszusatz (#1361) setzen Layouts klein darunter, die den Namen groß zeigen */
 export const authorData = (seller: Seller): { author: string; authorAddition?: string } => ({
   author: seller.name,
-  ...(seller.nameZusatz ? { authorAddition: seller.nameZusatz } : {}),
+  ...(seller.namenszusatz ? { authorAddition: seller.namenszusatz } : {}),
 });
 
 /** Absender als Zeilen für den Fuß: Name, Namenszusatz (#1361), dann die Anschrift */
 export const sellerLines = (seller: Seller, t: Texts = TEXTS.de): string[] => [
   seller.name,
-  ...(seller.nameZusatz ? [seller.nameZusatz] : []),
+  ...(seller.namenszusatz ? [seller.namenszusatz] : []),
   ...addressLines(seller, seller.land, t),
 ];
 

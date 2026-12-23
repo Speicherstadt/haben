@@ -70,7 +70,7 @@ export const DEFAULT_FOOTER_COLUMNS: readonly string[] = [
 interface FooterSeller {
   name: string;
   /** Namenszusatz der Firma, etwa „Inh. Max Mustermann“; ohne ihn fällt die Zeile weg (#1361) */
-  nameZusatz?: string;
+  namenszusatz?: string;
   /** Adresszusatz der Firma (c/o), leer = keiner; ohne ihn fällt die Zeile weg (#923) */
   adresszusatz?: string;
   strasse: string;
@@ -105,7 +105,7 @@ export function legalFooterValues(info: LegalInfo | undefined): Record<LegalPlac
 export function footerValues(seller: FooterSeller): FooterValues {
   return {
     firma: seller.name,
-    namenszusatz: seller.nameZusatz ?? "",
+    namenszusatz: seller.namenszusatz ?? "",
     adresszusatz: seller.adresszusatz ?? "",
     strasse: seller.strasse,
     plz: seller.plz,
@@ -151,6 +151,10 @@ export function footerIssues(columns: readonly string[]): string[] {
   if (foreign.length > 0) issues.push(`Diese Zeichen enthält keine Belegschrift, das PDF ließe sich nicht erzeugen: ${foreign.slice(0, 10).join(" ")}`);
   return issues;
 }
+
+/** Die Firma hat einen Namenszusatz (#1361), und keine Spalte nennt ihn, weder als Platzhalter noch von Hand eingetragen */
+export const lacksNameAddition = (columns: readonly string[], { namenszusatz }: FooterValues): boolean =>
+  namenszusatz !== "" && !columns.some((column) => column.includes("{namenszusatz}") || column.includes(namenszusatz));
 
 const PLACEHOLDER = /\{([^{}\s]*)\}/g;
 

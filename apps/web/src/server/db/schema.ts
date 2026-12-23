@@ -132,7 +132,7 @@ export const company = pgTable(
     id: smallint("id").primaryKey().default(1),
     name: text("name").notNull().default(""),
     /** Namenszusatz auf den Belegen (#1361), etwa „Inh. Max Mustermann“; in der E-Rechnung mit dem Namen in BT-27, leer = keiner */
-    nameZusatz: text("name_zusatz").notNull().default(""),
+    namenszusatz: text("namenszusatz").notNull().default(""),
     strasse: text("strasse").notNull().default(""),
     plz: text("plz").notNull().default(""),
     ort: text("ort").notNull().default(""),

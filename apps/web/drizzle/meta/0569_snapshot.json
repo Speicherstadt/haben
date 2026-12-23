@@ -5132,8 +5132,8 @@
           "notNull": true,
           "default": "''"
         },
-        "name_zusatz": {
-          "name": "name_zusatz",
+        "namenszusatz": {
+          "name": "namenszusatz",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

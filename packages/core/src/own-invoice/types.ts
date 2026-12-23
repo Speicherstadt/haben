@@ -8,7 +8,7 @@
 export interface OwnCompany {
   name: string;
   /** Namenszusatz (#1361): Eigene E-Rechnungen nennen ihn hinter dem Namen (BT-27) */
-  nameZusatz?: string;
+  namenszusatz?: string;
   ustId: string;
   /** Steuernummer in jeder bekannten Schreibweise (wie eingetragen, ELSTER-Format); verglichen werden nur die Ziffern */
   steuernummern: string[];

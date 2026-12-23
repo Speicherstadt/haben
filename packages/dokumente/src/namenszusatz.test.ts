@@ -21,7 +21,7 @@ import { buildEInvoice } from "./xml.ts";
  * Namen erfunden.
  */
 const ZUSATZ = "Inh. Max Mustermann#1";
-const verkaeufer: Seller = { ...sampleSeller, name: "Lindenwerk Design", nameZusatz: ZUSATZ };
+const verkaeufer: Seller = { ...sampleSeller, name: "Lindenwerk Design", namenszusatz: ZUSATZ };
 const ohne: Seller = { ...sampleSeller, name: "Lindenwerk Design" };
 const rechnung = (seller: Seller) => ({ ...sampleDocument(), seller });
 const mahnung = (seller: Seller) => ({
@@ -161,7 +161,7 @@ describe.skipIf(!hasPdftotext)("Namenszusatz im Briefkopf (#1361)", () => {
 
   // Das größte Logo ist 80 mm breit und beginnt am linken Rand bei 25 mm
   it.each(["unten", "rechts"])("Atelier mit breitem Logo links, Fuß %s: ein langer Zusatz bleibt rechts vom Logo", (fuss) => {
-    const seller = { ...verkaeufer, nameZusatz: "Kopfzusatz ".repeat(10).trim() };
+    const seller = { ...verkaeufer, namenszusatz: "Kopfzusatz ".repeat(10).trim() };
     const briefkopf: Letterhead = {
       logo: { data: BEISPIEL_PNG, format: "png" },
       options: { ...DEFAULT_OPTIONS, logoPosition: "links", logoSize: "l" },

@@ -98,7 +98,7 @@ describe("Offenes Factoring", () => {
   });
 
   it("meldet ihn auch mit dem Namenszusatz, so steht er in BT-27 (BR-17, #1361)", () => {
-    const seller = { ...invoice.seller, nameZusatz: "Inh. Erika Beispiel" };
+    const seller = { ...invoice.seller, namenszusatz: "Inh. Erika Beispiel" };
     const meldungen = (name: string) => validateForFormat({ ...invoice, seller, factoring: { ...factoring, name } });
     const meldung = "Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden";
     expect(meldungen(`${seller.name}, Inh. Erika Beispiel`)).toContain(meldung);

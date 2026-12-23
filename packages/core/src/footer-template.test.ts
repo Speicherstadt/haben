@@ -45,7 +45,7 @@ describe("Eigene Fußzeile", () => {
 
   it("setzt den Namenszusatz unter den Namen; ohne ihn fällt seine Zeile weg (#1361)", () => {
     const [vorgabe] = DEFAULT_FOOTER_COLUMNS;
-    expect(fillFooterColumn(vorgabe!, footerValues({ ...seller, nameZusatz: "Inh. Max Mustermann", adresszusatz: "c/o Musterbüro#12" }))).toEqual([
+    expect(fillFooterColumn(vorgabe!, footerValues({ ...seller, namenszusatz: "Inh. Max Mustermann", adresszusatz: "c/o Musterbüro#12" }))).toEqual([
       "Testfirma",
       "Inh. Max Mustermann",
       "c/o Musterbüro#12",
@@ -55,11 +55,11 @@ describe("Eigene Fußzeile", () => {
     ]);
     expect(fillFooterColumn("{firma}\n{namenszusatz}", values)).toEqual(["Testfirma"]);
     // Der Kontoinhaber bleibt der Name: So heißt das Konto bei der Bank
-    expect(footerValues({ ...seller, nameZusatz: "Inh. Max Mustermann" }).kontoinhaber).toBe("Testfirma");
+    expect(footerValues({ ...seller, namenszusatz: "Inh. Max Mustermann" }).kontoinhaber).toBe("Testfirma");
   });
 
   it("merkt, wenn der Namenszusatz in eigenen Spalten fehlt; von Hand eingetragen steht er da (#1361)", () => {
-    const mitZusatz = footerValues({ ...seller, nameZusatz: "Inh. Max Mustermann" });
+    const mitZusatz = footerValues({ ...seller, namenszusatz: "Inh. Max Mustermann" });
     expect(lacksNameAddition(["{firma}\n{strasse}", "{ustid}"], mitZusatz)).toBe(true);
     expect(lacksNameAddition(["{ustid}", "{firma}\n{namenszusatz}"], mitZusatz)).toBe(false);
     expect(lacksNameAddition(["{firma}\nInh. Max Mustermann", "{ustid}"], mitZusatz)).toBe(false);

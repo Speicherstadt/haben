@@ -118,7 +118,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     euroTax: { tax: 1757, taxes: [{ rate: 1900, tax: 1757 }], rate: "1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)" },
   };
   // Fantasiename mit dem Inhaber als Namenszusatz (#1361)
-  const mitInhaber = { ...sampleSeller, name: "Lindenwerk Design", nameZusatz: "Inh. Erika Mustermann" };
+  const mitInhaber = { ...sampleSeller, name: "Lindenwerk Design", namenszusatz: "Inh. Erika Mustermann" };
   const klein = { ...sampleDocument({ taxTreatment: "kleinunternehmer" }), seller: mitInhaber };
   // Alle Angaben im Infoblock: Leistungszeitraum, Kundennummer, die Referenzen von heute, Leitweg-ID, USt-IdNr. des Kunden
   // und eine abweichende Lieferanschrift (#913)

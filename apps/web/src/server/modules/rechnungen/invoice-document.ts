@@ -79,8 +79,8 @@ export async function draftSeller(q: Db | Tx, company: Company, draft: { bankver
 }
 
 /** Name und Namenszusatz (#1361) für die Belege; ohne Zusatz fehlt das Feld */
-function firmenname({ name, nameZusatz }: Company): Pick<Seller, "name" | "nameZusatz"> {
-  return { name, ...(nameZusatz ? { nameZusatz } : {}) };
+function firmenname({ name, namenszusatz }: Company): Pick<Seller, "name" | "namenszusatz"> {
+  return { name, ...(namenszusatz ? { namenszusatz } : {}) };
 }
 
 /** GmbH und UG: Pflichtangaben für Geschäftsbriefe (§ 35a Abs. 1 GmbHG) aus den Firmendaten */
@@ -96,7 +96,7 @@ function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
  */
 export function withCurrentSeller(seller: Seller, company: Company): Seller {
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg (#923)
-  const { legalInfo: _snapshot, nameZusatz: _zusatz, adresszusatz: _damals, weeeNummer: _weee, ...rest } = seller;
+  const { legalInfo: _snapshot, namenszusatz: _zusatz, adresszusatz: _damals, weeeNummer: _weee, ...rest } = seller;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
   return {

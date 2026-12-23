@@ -18,7 +18,7 @@ function sellerLegalEntity(seller: InvoiceDocument["seller"]) {
   const weee = seller.weeeNummer ? `${TEXTS.de.weee} ${seller.weeeNummer}` : null;
   const legal = [legalLine(seller.legalInfo), weee].filter(Boolean).join(" · ") || null;
   return {
-    "cbc:RegistrationName": nameMitZusatz(seller.name, seller.nameZusatz),
+    "cbc:RegistrationName": nameMitZusatz(seller.name, seller.namenszusatz),
     ...(seller.legalInfo?.registerNumber ? { "cbc:CompanyID": seller.legalInfo.registerNumber } : {}),
     ...(legal ? { "cbc:CompanyLegalForm": legal } : {}),
   };

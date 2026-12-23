@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Abweichende Postanschrift im Absender (#923)"
   const firma = (extra: Partial<Company> = {}) =>
     ({
       name: "Erika Mustermann",
-      nameZusatz: "",
+      namenszusatz: "",
       strasse: "Lindenstraße 12",
       plz: "10969",
       ort: "Berlin",
@@ -143,10 +143,10 @@ describe.skipIf(!testDatabaseUrl)("Abweichende Postanschrift im Absender (#923)"
   });
 
   it("trägt den Namenszusatz in den Absender, im neuen Brief den heutigen (#1361)", () => {
-    expect(doc.sellerFrom(firma())).not.toHaveProperty("nameZusatz");
-    const damals = doc.sellerFrom(firma({ nameZusatz: "Inh. Erika Mustermann" }));
-    expect(damals).toMatchObject({ name: "Erika Mustermann", nameZusatz: "Inh. Erika Mustermann" });
-    expect(doc.withCurrentSeller(damals, firma({ nameZusatz: "Inh. Max Mustermann" })).nameZusatz).toBe("Inh. Max Mustermann");
-    expect(doc.withCurrentSeller(damals, firma())).not.toHaveProperty("nameZusatz");
+    expect(doc.sellerFrom(firma())).not.toHaveProperty("namenszusatz");
+    const damals = doc.sellerFrom(firma({ namenszusatz: "Inh. Erika Mustermann" }));
+    expect(damals).toMatchObject({ name: "Erika Mustermann", namenszusatz: "Inh. Erika Mustermann" });
+    expect(doc.withCurrentSeller(damals, firma({ namenszusatz: "Inh. Max Mustermann" })).namenszusatz).toBe("Inh. Max Mustermann");
+    expect(doc.withCurrentSeller(damals, firma())).not.toHaveProperty("namenszusatz");
   });
 });
