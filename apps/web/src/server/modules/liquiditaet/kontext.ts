@@ -28,7 +28,7 @@ export interface Kontext {
   liquiditaetLohn: boolean | null;
   /** Forderungen zu dem Tag, an dem der Kunde erfahrungsgemäß zahlt (#2759) */
   zahlungsverhalten: boolean;
-  /** Zahlungsziel neuer Rechnungen in Tagen (Firmendaten), für Abschläge ohne Rechnung (#2538) */
+  /** Zahlungsziel neuer Rechnungen in Tagen (Firmendaten), für Abschläge ohne Rechnung (#2538) an Kunden ohne eigenes (#2585) */
   zahlungsziel: number;
 }
 

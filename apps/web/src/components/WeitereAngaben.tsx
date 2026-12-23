@@ -74,9 +74,7 @@ export function WeitereAngaben({ kurz, offen, onOffen, children }: { kurz: strin
         <strong>Weitere Angaben</strong>
         {kurz && <span className="muted">: {kurz}</span>}
       </summary>
-      <div className="form-grid" style={{ marginTop: 12 }}>
-        {children}
-      </div>
+      <div className="form-grid">{children}</div>
     </details>
   );
 }

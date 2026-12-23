@@ -116,9 +116,9 @@ export {
 } from "./zahlungsstand.ts";
 export { advanceReceivablesAt } from "./advance-receivables.ts";
 export { unbilledAdvanceRequest } from "./advance-invoice.ts";
-export { defaultSkonto } from "./skonto.ts";
 export { InvoiceError } from "./invoice-error.ts";
 export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
+export { NullsatzError } from "./nullsatz.ts";
 export { abschlagLinks, anzahlungsAbzuege, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";

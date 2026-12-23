@@ -1,4 +1,4 @@
-import { deliveredPeriod, type Delivery, LINE_DETAIL_MAX, type UnitLabel } from "@haben/core";
+import { deliveredPeriod, type Delivery, LINE_DETAIL_MAX, type UnitLabel, zahlungsVorgabe } from "@haben/core";
 import { texts } from "@haben/dokumente";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -16,7 +16,6 @@ import type { Invoice } from "./invoices.ts";
 import { firstCreated, firstIssueDate } from "./predecessors.ts";
 import { confirmationInvoiceOfQuote, lockQuotes } from "./quote-billing.ts";
 import { LineDetailError } from "./quote-line-details.ts";
-import { defaultSkonto } from "./skonto.ts";
 
 /*
  * Rechnung zur Auftragsbestätigung (#2828): ein Entwurf mit den Positionen der Bestätigung und der Menge, die noch nicht
@@ -231,8 +230,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
       ...(quote ? { bankverbindungId: await uebernommeneBankverbindung(tx, quote) } : {}),
       issueDate: today,
       ...servicePeriod(doc, invoiced, chosen, deliveries),
-      paymentTermDays: company.paymentTermDays,
-      skonto: defaultSkonto(company, contact ?? null, company.paymentTermDays),
+      ...zahlungsVorgabe(company, contact),
       format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
       intro: quote ? mitVorlage(quote).intro : (await standardTexte("rechnung", tx)).kopf,
       note: options.note ?? t.fromConfirmation(confirmation.number, t.date(confirmation.issueDate)),

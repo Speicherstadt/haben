@@ -148,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
 
   it("eine Rechnung ohne Leistungseinträge bekommt keinen Nachweis", async () => {
     const draft = await entwurfOhneLeistungen();
-    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
     expect(await attachments.listInvoiceAttachments(draft.id)).toEqual([]);
   });
 
@@ -180,7 +180,7 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
       await attachments.addInvoiceAttachment(actor, draft.id, { filename: `anhang-${i}.pdf`, bytes: pdf });
     }
     expect(await invoices.finalizeIssues(draft.id)).toEqual([]);
-    expect((await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).status).toBe("final");
+    expect((await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true })).status).toBe("final");
     expect(await attachments.listInvoiceAttachments(draft.id)).toHaveLength(10);
   });
 

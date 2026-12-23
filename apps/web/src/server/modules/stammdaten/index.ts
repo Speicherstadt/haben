@@ -181,7 +181,9 @@ export {
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
 export {
+  naechstePersonenkonten,
   personenkontoBelegtVon,
+  personenkontoInhaber,
   personenkontoKey,
   personenkontoKontakt,
   sammelkreditorFreihalten,

@@ -3,7 +3,7 @@ import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
-import type { UmsatzgrenzeBestaetigung } from "../../../lib/kleinunternehmer.ts";
+import type { FestschreibBestaetigung } from "../../../lib/festschreib-bestaetigung.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
@@ -15,6 +15,7 @@ import { deductedRefs, deductionIds, deductionProblems } from "./advance-deducti
 import { advanceProcedure } from "./advance-procedure.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
+import { pruefeNullsatz } from "./nullsatz.ts";
 import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
 import { buyerFrom, buyerIssues, documentFor, draftSeller, invoiceTitle, numberedBuyer } from "./invoice-document.ts";
 import { lockDraft } from "./invoice-drafts.ts";
@@ -170,14 +171,14 @@ export async function finalizeInvoice(
   actor: string,
   id: string,
   umsatzStand: UmsatzStand,
-  bestaetigt?: UmsatzgrenzeBestaetigung,
+  bestaetigt?: FestschreibBestaetigung,
   version?: string,
 ): Promise<Invoice> {
   return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt, version));
 }
 
 /** Festschreiben in einer laufenden Transaktion; prüft dort, was finalizeIssues meldet */
-export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: UmsatzgrenzeBestaetigung, version?: string): Promise<Invoice> {
+export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: FestschreibBestaetigung, version?: string): Promise<Invoice> {
   // Angebote zuerst (lockQuotes): Die Prüfungen gegen andere Rechnungen desselben Angebots laufen erst unter der Sperre
   const [peek] = await tx.select({ correctsId: schema.invoices.correctsId }).from(schema.invoices).where(eq(schema.invoices.id, id));
   const quoteIds = await lockQuotes(tx, await quotesTouching(tx, [id, peek?.correctsId]));
@@ -219,7 +220,8 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   const number = await documentNumber(tx, "rechnung", company.invoiceNumberFormat, invoice.issueDate, counter, buyer.kundennummer);
   const totals = recalculated?.totals ?? (await invoiceTotalsById([id], tx)).get(id)!;
   const { positionen, waehrung } = await kostenstellenFuerBuchung(tx, invoice, lines, totals, replacement, corrects, recalculated);
-  await pruefeUmsatzgrenze(tx, invoice, totals.net, company, umsatzStand, bestaetigt);
+  await pruefeNullsatz(tx, invoice, totals.taxes, corrects, bestaetigt?.nullsatz);
+  await pruefeUmsatzgrenze(tx, invoice, totals.net, company, umsatzStand, bestaetigt?.umsatzgrenze);
   const { doc, rendered, nachweis } = await renderFinal(tx, invoice, lines, recalculated, totals, {
     seller,
     buyer,
