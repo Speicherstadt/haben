@@ -44,6 +44,8 @@ export function MonthPicker({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const label = formatMonthLabel(value);
   const valueId = useId();
+  // Das <label> aus `Field` ersetzt den Knopftext als Namen; so hört man auch den gewählten Monat oder was ohne Wahl gilt
+  const beschreibung = [(label || leeren) && valueId, describedBy].filter(Boolean).join(" ") || undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -93,8 +95,7 @@ export function MonthPicker({
         className="month-picker-trigger"
         disabled={disabled}
         aria-label={ariaLabel}
-        // Das <label> aus `Field` ersetzt den Knopftext als Namen; so hört man auch den gewählten Monat
-        aria-describedby={describedBy ? `${valueId} ${describedBy}` : valueId}
+        aria-describedby={beschreibung}
         aria-invalid={invalid}
         aria-haspopup="dialog"
         aria-expanded={open}
