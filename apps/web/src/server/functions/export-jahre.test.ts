@@ -49,7 +49,11 @@ describe.skipIf(!testDatabaseUrl)("Jahre zur Auswahl beim Jahresarchiv (Postgres
   });
 
   it("lädt auch, wenn die einzige Anlage erst im nächsten Jahr beginnt", async () => {
-    await sql`update assets set acquisition_date = '2027-01-15', opening_date = null, opening_book_value = null`;
+    await sql.begin(async (tx) => {
+      // Ohne Trigger: Sonst stünde im Änderungsprotokoll das Jahr, in dem der Test läuft
+      await tx`set local session_replication_role = replica`;
+      await tx`update assets set acquisition_date = '2027-01-15', opening_date = null, opening_book_value = null`;
+    });
     const { getExportArea } = await import("./export.ts");
     const { archivJahre } = await (getExportArea as unknown as () => Promise<Record<string, unknown>>)();
     expect(archivJahre).toEqual([2027, 2026, 2025, 2023]);

@@ -160,8 +160,11 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
   }, 60_000);
 
   it("bietet beim Download dieselben Jahre an, die neuesten zuerst, ohne die, die er ablehnt (#3803)", async () => {
-    await sql`insert into quotes (status, number, locked_at, issue_date, valid_until, net, tax, gross)
-      select 'final', 'Grenze ' || tag, now(), tag, tag, 100, 19, 119 from unnest(array['1999-12-31', '2000-01-01', '2100-12-31', '2101-01-01']::date[]) tag`;
+    // Ohne Trigger: Sonst stünde im Änderungsprotokoll das Jahr, in dem der Test läuft
+    await ohneTrigger(
+      (tx) => tx`insert into quotes (status, number, locked_at, issue_date, valid_until, net, tax, gross)
+        select 'final', 'Grenze ' || tag, now(), tag, tag, 100, 19, 119 from unnest(array['1999-12-31', '2000-01-01', '2100-12-31', '2101-01-01']::date[]) tag`,
+    );
     try {
       expect(await auswahl.jahreMitDaten(NOW)).toEqual(expect.arrayContaining([1999, 2000, 2100, 2101]));
       expect(await auswahl.archivJahre(NOW)).toEqual([
@@ -209,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     try {
       expect(Buffer.from((await archiv(2020))["anlagen/fahrzeuge.csv"]!).toString()).toContain("Bus");
       expect(await dazwischen()).toEqual([2018, 2019, 2020]);
-      // Nach dem Buchen von 2021 wurde das Ende vorverlegt: Die Zeile im Archiv 2021 bleibt
+      // Ein gebuchtes Jahr nach dem Ende verhindert Haben; stünde es in der Datenbank, hätte es eine Zeile im Archiv
       await ohneTrigger(
         (tx) => tx`insert into leased_vehicle_years (vehicle_id, year, private_use, private_use_vat, entry_id) values (${ID}, 2021, 100, 19, ${ID})`,
       );
