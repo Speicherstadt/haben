@@ -248,21 +248,25 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Anlagegüter aus einem Beleg (Postgre
       ]);
     });
 
-    it("vor #1469 immer auf 0490 gebucht: der Abgleich nimmt es als Bestand, ein anderes Konto nicht", async () => {
+    it.each([
+      ["Computer", NOTEBOOK, "0420"],
+      ["GWG", LESER, "0480"],
+      ["Sammelposten", { ...LESER, method: "sammelposten" }, "0485"],
+    ] as const)("%s, vor #1469 immer auf 0490 gebucht: der Abgleich nimmt es als Bestand, ein anderes Konto nicht", async (_, asset, konto) => {
       await reset();
-      const id = await entwurf([position(100_000, null)], { ...abrechnung, asset: NOTEBOOK, furtherAssets: [] });
+      const id = await entwurf([position(100_000, null)], { ...abrechnung, asset, furtherAssets: [] });
       await documents.bookDocument(actor, id);
-      const konten = async (konto: string) => {
+      const befunde = async (gebucht: string) => {
         await sql.begin(async (tx) => {
           await tx`set local session_replication_role = replica`;
-          await tx`update journal_lines l set account = ${konto} from journal_entries e
-            where e.id = l.entry_id and e.source_id = ${id} and l.account in ('0420', '0490', '0400')`;
+          await tx`update journal_lines l set account = ${gebucht} from journal_entries e
+            where e.id = l.entry_id and e.source_id = ${id} and l.account in (${konto}, '0490', '0400')`;
         });
         return (await vorgang.vorgangZeilen(2026)).map((z) => z.posten.replace(/^.*: /, ""));
       };
-      expect(await konten("0420")).toEqual([]);
-      expect(await konten("0490")).toEqual([]);
-      expect(await konten("0400")).toEqual(["Konto 0400", "Konto 0420"]);
+      expect(await befunde(konto)).toEqual([]);
+      expect(await befunde("0490")).toEqual([]);
+      expect(await befunde("0400")).toEqual(["Konto 0400", `Konto ${konto}`]);
     });
 
     it("die GWG-Grenze gilt für die gebuchte Differenz", async () => {
