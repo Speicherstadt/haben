@@ -80,8 +80,9 @@ export interface KapgSteuern {
 }
 
 /**
- * Steuer nach der früheren Rechnung ohne Abrunden auf volle Euro (bis #3816). Danach gebuchte Rückstellungen bleiben, wie
- * sie sind: Im abgeschlossenen Jahr lassen sie sich nicht mehr anpassen, im offenen gleicht der Bescheid die paar Euro aus.
+ * Steuer nach der früheren Rechnung ohne Abrunden auf volle Euro (bis #3816). Danach gebuchte Rückstellungen gelten als
+ * vollständig: Im abgeschlossenen Jahr lassen sie sich nicht mehr anpassen. Den Rest von ein paar Euro löst man nach dem
+ * Bescheid von Hand auf, wie jeden anderen (docs/bank-steuern-darlehen.md, „Steuerzahlungen“).
  */
 function steuerAufDenCent(zvE: Cents, gewerbeertrag: Cents, hebesatz: Prozent) {
   const kst = anteil(zvE, KST_SATZ);
