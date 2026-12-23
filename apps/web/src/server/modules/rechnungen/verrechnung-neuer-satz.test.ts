@@ -113,4 +113,20 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung einer Korrektur mit neuem Steuers
     const { gesamtumsatzForYear } = await import("../auswertungen/gesamtumsatz.ts");
     expect((await gesamtumsatzForYear(2026)).included).toBe(110_000);
   }, 60_000);
+
+  it("Gesamtumsatz: fällt durch die Korrektur ein Satz weg, zählt das gebuchte Entgelt, nicht der Anteil an der vollen Rechnung (#877)", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await beleg(
+      [
+        { netto: 100_000, satz: 1900 },
+        { netto: 10_000, satz: 700 },
+      ],
+      "2026-09-01",
+    );
+    await verrechne(id, await beleg([{ netto: -10_000, satz: 700 }], "2026-09-10", id), 10_700);
+    await zahle(id, 119_000, "2026-10-05");
+    expect(await kennzahlen(10)).toEqual({ ...NICHTS, kz81: 100_000, tax81: 19_000 });
+    const { gesamtumsatzForYear } = await import("../auswertungen/gesamtumsatz.ts");
+    expect((await gesamtumsatzForYear(2026)).included).toBe(100_000);
+  }, 60_000);
 });
