@@ -159,9 +159,40 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     expect(await verzeichnis(2026)).not.toContain("Drucker");
     expect(await verzeichnis(2027)).toContain("Drucker");
     expect(await auswahl.jahreMitDaten(NOW)).toContain(2027);
+    // Auch ohne neuen Kauf: Die Abschreibung einer älteren Anlage läuft im Wirtschaftsjahr 2026/27 weiter
+    await sql`update assets set acquisition_date = '2025-08-15' where name = 'Drucker'`;
+    expect(await verzeichnis(2027)).toContain("Drucker");
+    expect(await auswahl.jahreMitDaten(NOW)).toContain(2027);
   }, 60_000);
 
+  it("zählt Anlagen und geleaste Fahrzeuge aus der Zeit vor Haben erst ab der Übernahme", async () => {
+    await sql`insert into assets (id, name, kind, method, account, acquisition_date, cost, useful_life_months, opening_date, opening_book_value)
+      values (${ID2}, 'Halle', 'sonstiges', 'linear', '0410', '1995-01-01', 90000, 600, '2024-01-01', 50000)`;
+    await sql`insert into leased_vehicles (id, name, list_price, drive, rate, vat, lease_start, opening_date)
+      values (${ID2}, 'Bus', 3000000, 'verbrenner', 100, false, '1996-05-01', '2024-01-01')`;
+    try {
+      const jahre = await auswahl.jahreMitDaten(NOW);
+      expect(jahre).toContain(2024);
+      expect(jahre.filter((jahr) => jahr < 2000)).toEqual([]);
+    } finally {
+      await sql`delete from leased_vehicles where id = ${ID2}`;
+      await sql`delete from assets where id = ${ID2}`;
+    }
+  });
+
   describe("Zeiträume mit unsinnigen Jahren", () => {
+    it("ein geleastes Fahrzeug aus dem Jahr 9999 hält die übrigen Jahre nicht auf", async () => {
+      // Leasing mit Privatnutzung gibt es nur mit dem Kalenderjahr als Wirtschaftsjahr
+      await sql`update company set wirtschaftsjahr_beginn = 1`;
+      await sql`insert into leased_vehicles (id, name, list_price, drive, rate, vat, lease_start) values (${ID2}, 'Tippfehler', 3000000, 'verbrenner', 100, false, '9999-05-01')`;
+      try {
+        expect(await auswahl.jahreMitDaten(NOW)).toEqual(expect.arrayContaining([2026, 9999]));
+      } finally {
+        await sql`delete from leased_vehicles where id = ${ID2}`;
+        await sql`update company set wirtschaftsjahr_beginn = 7`;
+      }
+    });
+
     const vorher = async () => new Set(await auswahl.jahreMitDaten(NOW));
 
     it.each([
@@ -195,6 +226,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
         expect(jahre.size).toBeLessThanOrEqual(35);
         // Das Jahr des Kaufs bleibt dabei: vollexport() nennt es, statt es zu schreiben (Wirtschaftsjahr ab Juli)
         expect(jahre).toContain(203);
+        expect(jahre).not.toContain(202);
         expect(jahre).toContain(2005);
       } finally {
         await sql`delete from leased_vehicles where id = ${ID2}`;

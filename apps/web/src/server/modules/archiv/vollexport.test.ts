@@ -251,6 +251,27 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
     }
   }, 60_000);
 
+  it("zieht die Grenze genau bei 2000 und 2100 und nennt für jedes andere Jahr nur einen Weg, den es gibt", async () => {
+    const tage = ["1999-12-31", "2000-01-01", "2100-12-31", "2101-01-01", "2205-05-01", "9999-12-31"];
+    for (const [i, tag] of tage.entries())
+      await sql`insert into documents (sha256, filename, mime_type, size, document_date) values (${String(i).repeat(64)}, 'grenze.pdf', 'application/pdf', 3, ${tag})`;
+    try {
+      const ergebnisse = await exportieren();
+      const geschrieben = ergebnisse.flatMap((e) => ("sha256" in e ? [e.jahr] : []));
+      const genannt = new Map(ergebnisse.flatMap((e) => ("fehler" in e ? [[e.jahr, (e.fehler as Error).message] as const] : [])));
+      expect(geschrieben).toEqual(expect.arrayContaining([2000, 2100]));
+      expect([...genannt.keys()]).toEqual([1999, 2101, 2205, 9999]);
+      // Eine Anlage läuft nur in die Jahre bis 2000 hinein, danach sucht der Lauf selbst
+      expect(genannt.get(1999)).toContain("Anlage");
+      expect(genannt.get(2101)).toContain("--jahr 2101");
+      expect(genannt.get(2101)).not.toContain("Anlage");
+      // --jahr nimmt höchstens 9998
+      expect(genannt.get(9999)).not.toContain("--jahr 9999");
+    } finally {
+      await ohneTrigger((tx) => tx`delete from documents where filename = 'grenze.pdf'`);
+    }
+  }, 60_000);
+
   it("schreibt ohne ein fertiges Jahr keine Prüfsummen", async () => {
     scheitert.add(2024);
     await exportieren([2024]);
