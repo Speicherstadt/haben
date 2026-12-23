@@ -1,5 +1,6 @@
 import { TAX_TREATMENT_KEYS, TAX_TREATMENTS } from "@haben/core";
 import { z } from "zod";
+import { kennungAngabe } from "../kostenstellen/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
 import { fremdNummerSchema } from "./fremdsystem.ts";
 import { fremdReferenzAngaben, referenzenMitAngaben } from "./fremdrechnung-referenzen.ts";
@@ -26,14 +27,11 @@ export const fremderKundeSchema = z.strictObject({
 
 export type FremderKunde = z.output<typeof fremderKundeSchema>;
 
-/** Kennung statt ID, weil die API die IDs nicht ausgibt (#3501); leer gilt wie nicht angegeben */
+/** Kennung statt ID, weil die API die IDs nicht ausgibt (#3501) */
 const kostenstelle = (dimension: "KOST1" | "KOST2") =>
-  z
-    .string()
-    .trim()
-    .max(36)
-    .optional()
-    .describe(`Kennung einer Kostenstelle in ${dimension} für die ganze Rechnung, z. B. PV_1, Groß- und Kleinschreibung zählt. Unbekannt oder archiviert: 422`);
+  kennungAngabe(
+    `Kennung einer Kostenstelle in ${dimension} für die ganze Rechnung, z. B. PV_1, Groß- und Kleinschreibung zählt. Unbekannt oder archiviert: 422`,
+  );
 
 /** Dieselben Felder wie im Formular zum Übernehmen, alle optional; Befreiungsvorschrift und Leistungsort wählt der Nutzer */
 export const foreignInvoiceAngabenSchema = z.strictObject({

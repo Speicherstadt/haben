@@ -1,12 +1,5 @@
 import { db, type Db, type Tx } from "../../db/index.ts";
-import {
-  findCostCenters,
-  ohneSphaere,
-  prepareCostCenterCodes,
-  SPHAERE_ANLEGEN,
-  type CostCenterAssignment,
-  type CostCenterCodes,
-} from "../kostenstellen/index.ts";
+import { findCostCenters, ohneSphaere, loadCostCenterCodes, SPHAERE_ANLEGEN, type CostCenterAssignment, type CostCenterCodes } from "../kostenstellen/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
@@ -38,6 +31,6 @@ export async function zugeordnetePositionen(
   lines: RebuiltInvoice["lines"],
   { kost1Id, kost2Id }: CostCenterAssignment,
 ): Promise<RebuiltInvoice["lines"]> {
-  (await prepareCostCenterCodes(tx, [{ kost1Id, kost2Id }]))({ kost1Id, kost2Id });
+  await loadCostCenterCodes(tx, { kost1Id, kost2Id });
   return lines.map((line) => ({ ...line, kost1Id, kost2Id }));
 }
