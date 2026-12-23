@@ -12,6 +12,14 @@ import { IMAP_PRESETS, InboxError } from "./inbox-imap.ts";
 const HOST = /^[A-Za-z0-9.-]+$/;
 const MAILBOX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Der Name steht in Fehlermeldungen: Ein Zeilenumbruch darin täuschte im Server-Log eine weitere Zeile vor */
+const folderName = () =>
+  z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "Der Ordnername darf keine Zeilenumbrüche oder anderen Steuerzeichen enthalten");
+
 export const inboxSettingsSchema = z
   .object({
     /** IMAP mit Passwort oder Microsoft 365 über Graph mit dem Zugang aus dem E-Mail-Versand */
@@ -23,12 +31,9 @@ export const inboxSettingsSchema = z
     username: z.string().trim().max(320),
     /** leer: das gespeicherte Passwort behalten */
     password: z.string().max(500).optional(),
-    folder: z.string().trim().min(1, "Ordner fehlt").max(200).default("INBOX"),
+    folder: folderName().min(1, "Ordner fehlt").default("INBOX"),
     /** Ordner für Ausgangsrechnungen aus Fremdsystemen; leer: aus */
-    outboundFolder: z
-      .string()
-      .trim()
-      .max(200)
+    outboundFolder: folderName()
       .nullish()
       .transform((value) => value || null),
     /** Adresse oder Domain je Eintrag; leer: jeder Absender */
@@ -41,10 +46,7 @@ export const inboxSettingsSchema = z
     /** Was nach dem Ablegen mit der Mail im Postfach geschieht */
     afterFetch: z.enum(["seen", "move", "delete", "keep"]).default("seen"),
     /** Zielordner bei „move“ */
-    archiveFolder: z
-      .string()
-      .trim()
-      .max(200)
+    archiveFolder: folderName()
       .nullish()
       .transform((value) => value || null),
     enabled: z.boolean().default(true),

@@ -9,7 +9,7 @@ import { uploadDocument } from "./documents.ts";
 import { ablegenAusgang } from "./inbox-ausgang.ts";
 import { senderAllowed } from "./inbox-absender.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
-import { clean, errorText, isBeleg, settle } from "./inbox-danach.ts";
+import { clean, errorText, isBeleg, settle, singleLine } from "./inbox-danach.ts";
 import { GRAPH_FEHLT, type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
 import { graphConnector } from "./inbox-graph.ts";
 import { type Connector, type InboxConnection, imapConnect, InboxError, type MailHead } from "./inbox-imap.ts";
@@ -377,7 +377,7 @@ export async function fetchInbox(actor: string, background?: (work: Promise<void
     .update(schema.inboxSettings)
     .set({ lastRunAt: new Date(), lastRejected: result.rejected, lastError: error ?? settleError })
     .where(eq(schema.inboxSettings.id, 1));
-  if (error) throw new InboxError(`Abruf fehlgeschlagen: ${error}`);
+  if (error) throw new InboxError(`Abruf fehlgeschlagen: ${singleLine(error)}`);
   return result;
 }
 

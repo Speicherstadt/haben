@@ -679,9 +679,7 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
       failFolder = "Aus\ngang\u0085mit\u2028Umbruch";
       await sql`update inbox_settings set outbound_folder = ${failFolder}`;
       // runJob in scheduler.ts schreibt diesen Fehler ins Server-Log
-      await expect(inbox.fetchInbox(actor)).rejects.toThrow(
-        /^Abruf fehlgeschlagen: Ausgangsordner „Aus gang mit Umbruch“: Mailbox doesn't exist$/,
-      );
+      await expect(inbox.fetchInbox(actor)).rejects.toThrow(/^Abruf fehlgeschlagen: Ausgangsordner „Aus gang mit Umbruch“: Mailbox doesn't exist$/);
     });
 
     it("legt eine Mail mit derselben Message-ID im Eingangs- und im Ausgangsordner in beiden Ordnern ab", async () => {
