@@ -20,7 +20,7 @@ import { LohnVorschauKarte } from "../../components/LohnVorschauKarte.tsx";
 import { ZahlungsverhaltenKarte } from "../../components/ZahlungsverhaltenKarte.tsx";
 import { MindestbestandKarte } from "../../components/MindestbestandKarte.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { darf, siehtSeite } from "../../lib/rollen.ts";
+import { darf } from "../../lib/rollen.ts";
 import { getLiquiditaet } from "../../server/functions/liquiditaet.ts";
 import type { Kontostaende } from "../../server/modules/liquiditaet/index.ts";
 import styles from "../../styles/auswertungen.css?url";

@@ -41,7 +41,10 @@ export function LiquiditaetHinweise({ konten, weitere, rolle }: { konten: Kontos
       {siehtSeite(rolle, "/bank") && (
         <>
           {" "}
-          <Link to="/bank">Zur Bank</Link>
+          {/* Die offenen Umsätze zählen über alle Konten; ohne `konto` zeigte die Bank das Standardkonto */}
+          <Link to="/bank" search={offen > 0 ? { konto: "alle" } : undefined}>
+            Zur Bank
+          </Link>
         </>
       )}
     </div>
