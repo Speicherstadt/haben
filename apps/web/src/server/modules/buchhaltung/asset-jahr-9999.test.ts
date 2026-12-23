@@ -140,6 +140,16 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
     expect(await assetImportStichtagProblem(db, "2027-01-01")).toBeNull();
   }, 60_000);
 
+  it("Vorschau und Übernahme nennen den späten ersten Tag in Haben, auch bei degressiver AfA", async () => {
+    const { previewCsvImport } = await import("../datenimport/csv-import.ts");
+    const { previewSevdeskAssets } = await import("../archiv/sevdesk-anlagen.ts");
+    const datei = "Bezeichnung;Art;Abschreibung;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer (Jahre);Restbuchwert\nPresse;Sonstiges;degressiv;01.08.2025;10000;10;9000\n";
+    const meldung = "Erster Tag in Haben: Wähle einen Tag bis zum 31.12.2100.";
+    const optionen = { kind: "anlagen" as const, encoding: "auto" as const, stichtag: "9999-01-01" };
+    await expect(previewCsvImport(new TextEncoder().encode(datei), (await import("../datenimport/csv-import.ts")).csvImportOptionsSchema.parse(optionen))).rejects.toThrow(meldung);
+    await expect(previewSevdeskAssets("9999-01-01")).rejects.toThrow(meldung);
+  }, 60_000);
+
   it("geleastes Fahrzeug ab 9999 hält die offene AfA daneben nicht auf", async () => {
     await buchhaltung.createAsset(actor, laptop);
     await buchhaltung.createLeasedVehicle(actor, {
