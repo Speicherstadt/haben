@@ -405,7 +405,7 @@ describe.skipIf(!testDatabaseUrl)("Bankabgleich (Postgres)", () => {
       kind: "geldtransit",
       reasons: ["Gegenkonto ist dein Konto Steuerkonto"],
       counterAccountId: tax.accountId,
-      counterpart: { id: into!.id, bookingDate: "2026-10-02", amount: 60_000, counterpartyName: "Tristan Teufel" },
+      counterpart: { id: into!.id, bookingDate: "2026-10-02", amount: 60_000, counterpartyName: "Tristan Teufel", kontoName: "Steuerkonto" },
     });
     expect((await bank.transactionDetail(debit!.id))?.direct).toEqual({
       kind: "ustVorauszahlung",

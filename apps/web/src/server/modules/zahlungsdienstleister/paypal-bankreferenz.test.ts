@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 import { AUSZAHLUNG, bankreferenzUmgebung, gutschrift, KENNUNGEN, lastschrift, type Umgebung, zahlung } from "./test-bankreferenz.ts";
 
 /*
@@ -23,6 +24,20 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
   afterAll(async () => {
     await u?.sql.end();
   });
+
+  /** Gebuchter Beleg der Beispiel GmbH über 6,99 € */
+  const belegBuchen = async (nummer: string) => {
+    const documents = await import("../belege/documents.ts");
+    const { id: beleg } = await documents.uploadDocument(u.actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7]), filename: "beleg.jpg" });
+    const angaben = { supplierName: "Beispiel GmbH", supplierUstId: "", invoiceNumber: nummer, documentDate: "2026-11-10", dueDate: null };
+    await documents.updateDocument(
+      u.actor,
+      beleg,
+      mitKontierung({ ...angaben, category: "software", payment: "bank", note: "", amounts: [{ taxRate: 1900, net: 587, tax: 112 }] }),
+    );
+    await documents.bookDocument(u.actor, beleg);
+    return beleg;
+  };
 
   it.each(VARIANTEN)("%s, %s: gleich hohe Lastschriften bekommen je ihr eigenes Gegenstück und lassen sich gemeinsam bestätigen", async (kr, art, salden) => {
     await u.stand(
@@ -98,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
   it("geht vor dem Beleg über denselben Betrag: Der Aufwand gehört zur Zahlung im PayPal-Konto", async () => {
     const kennung = KENNUNGEN[0]!;
     await u.stand([gutschrift(kennung), zahlung(kennung)], []);
-    const beleg = await u.belegBuchen("B-2026-7");
+    const beleg = await belegBuchen("B-2026-7");
     await u.auszug([lastschrift(kennung), lastschrift(KENNUNGEN[1]!)]);
 
     const umsatz = await u.lastschriftId(kennung);
@@ -142,7 +157,7 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
   it("Beleg an der Zahlung im PayPal-Konto und Geldtransit an der Lastschrift: Der Aufwand steht einmal im Journal", async () => {
     const kennung = KENNUNGEN[0]!;
     await u.stand([gutschrift(kennung), zahlung(kennung)], [lastschrift(kennung)]);
-    const beleg = await u.belegBuchen("B-2026-8");
+    const beleg = await belegBuchen("B-2026-8");
     await u.bestaetigeVorschlaege(u.actor, [await u.lastschriftId(kennung)]);
     await u.bank.allocate(u.actor, { kind: "document", transactionId: await u.id(`ZAHL${kennung}`), documentId: beleg, amount: -699 });
     expect(await u.salden()).toEqual({

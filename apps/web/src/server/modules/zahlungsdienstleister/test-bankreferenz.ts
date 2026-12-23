@@ -7,7 +7,6 @@
 import { PayPalClient } from "@haben/import";
 import { expect } from "vitest";
 import { leeren, setupTestDb } from "../../test-db.ts";
-import { mitKontierung } from "../belege/test-kontierung.ts";
 import { alsPayPal } from "./test-verbindung.ts";
 
 export type Zeile = { id: string; code: string; betrag: string; tag?: string; bankReferenz?: string; zahlung?: string };
@@ -64,8 +63,6 @@ export async function bankreferenzUmgebung() {
   const sql = await setupTestDb();
   const paypal = alsPayPal(await import("./index.ts"));
   const bank = await import("../bank/index.ts");
-  const documents = await import("../belege/documents.ts");
-  const { bestaetigeVorschlaege } = await import("../bank/bestaetigen.ts");
   paypal.setPayPalClientFactory((options) => new PayPalClient({ ...options, fetch: api, now: () => JETZT.getTime(), sleep: async () => {} }));
 
   /** Firma, PayPal-Konto mit diesen Zeilen aus dem Abruf und ein Girokonto mit diesen Umsätzen */
@@ -121,23 +118,13 @@ export async function bankreferenzUmgebung() {
   /** Die Umsatzliste mit ihren Vorschlägen: alle Konten oder eines, auf Wunsch mit Suche */
   const liste = async ({ konto, suche = "" }: { konto?: string; suche?: string } = {}) => {
     const konten = await bank.listAccounts();
-    const ids = konten.map((k) => k.id).filter((k) => !konto || k === konto);
-    const { mitHinweisen } = await import("../bank/umsatzauswahl.ts");
-    const zeilen = await mitHinweisen(await bank.listTransactions(ids, "alle", suche), await bank.openItems(), await bank.ownAccounts(), konten);
-    return new Map(zeilen.map((z) => [z.id, z]));
-  };
-
-  /** Gebuchter Beleg der Beispiel GmbH über 6,99 € */
-  const belegBuchen = async (nummer: string) => {
-    const { id: beleg } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7]), filename: "beleg.jpg" });
-    const angaben = { supplierName: "Beispiel GmbH", supplierUstId: "", invoiceNumber: nummer, documentDate: "2026-11-10", dueDate: null };
-    await documents.updateDocument(
-      actor,
-      beleg,
-      mitKontierung({ ...angaben, category: "software", payment: "bank", note: "", amounts: [{ taxRate: 1900, net: 587, tax: 112 }] }),
+    const zeilen = await bank.umsatzauswahl(
+      konten.filter((k) => !konto || k.id === konto),
+      "alle",
+      suche,
+      { feld: "datum", richtung: "ab" },
     );
-    await documents.bookDocument(actor, beleg);
-    return beleg;
+    return new Map(zeilen.map((z) => [z.id, z]));
   };
 
   const salden = async () => {
@@ -146,5 +133,5 @@ export async function bankreferenzUmgebung() {
   };
   const zuordnungen = async () => (await sql<{ n: number }[]>`select count(*)::int as n from allocations`)[0]!.n;
 
-  return { actor, sql, bank, bestaetigeVorschlaege, stand, abrufen, auszug, id, lastschriftId, detail, liste, belegBuchen, salden, zuordnungen };
+  return { actor, sql, bank, bestaetigeVorschlaege: bank.bestaetigeVorschlaege, stand, abrufen, auszug, id, lastschriftId, detail, liste, salden, zuordnungen };
 }
