@@ -38,7 +38,7 @@ Nicht unterstützt sind:
 
 Kirchensteuer rechnet Haben für die Merkmale ev, rk, lt, rf und ak, mit 8 % in Baden-Württemberg und Bayern, sonst 9 %; maßgeblich ist das Bundesland in den [Firmendaten](einrichtung.md#firmendaten).
 
-Du kannst auch Monate aus **2025** nachholen. Haben rechnet mit dem [Programmablaufplan des BMF](https://www.bmf-steuerrechner.de/interface/pseudocodes.xhtml) und den Minijob-Werten des jeweiligen Jahres. Für 2025 gelten [556 € im Monat und 1,10 % U1](https://magazin.minijob-zentrale.de/minijob-abgaben-2025/). Nach dem Festschreiben kannst du Lohn und Beiträge im [Bankabgleich](bank.md#direkt-buchen) zuordnen. Fehlen die [Jahreswerte](entwicklung.md#jahreswerte), bleibt die Abrechnung gesperrt.
+Du kannst auch Monate aus **2025** nachholen und [buchen](#buchung). Haben rechnet mit dem [Programmablaufplan des BMF](https://www.bmf-steuerrechner.de/interface/pseudocodes.xhtml) und den Minijob-Werten des jeweiligen Jahres. Für 2025 gelten [556 € im Monat](https://www.bundesanzeiger.de/pub/publication/PmjQpsETXHxRXIbrk8c/content/PmjQpsETXHxRXIbrk8c/BAnz%20AT%2007.12.2023%20B1.pdf?inline+=) und [1,10 % U1](https://magazin.minijob-zentrale.de/minijob-abgaben-2025/). Fehlen die [Jahreswerte](entwicklung.md#jahreswerte), bleibt die Abrechnung gesperrt.
 
 ## Mitarbeiter anlegen
 
