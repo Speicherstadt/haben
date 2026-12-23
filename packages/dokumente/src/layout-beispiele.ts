@@ -60,12 +60,16 @@ const WEITERE_REFERENZEN = [
 
 const mitWeiterenReferenzen = <T extends { meta: object[] }>(daten: T): T => ({ ...daten, meta: [...daten.meta, ...WEITERE_REFERENZEN] });
 
-/** Überschriften, ein Paket ohne Einzelpreise und seine Zwischensumme (#2084) */
+/** Überschriften, ein Paket ohne Einzelpreise mit einer Textzeile (#1210) und seiner Zwischensumme (#2084) */
 function paketMitGliederung() {
   const doc = sampleDocument({});
   return {
     ...doc,
-    lines: doc.lines.map((line, i) => (i === 0 ? { ...line, heading: "Paket", hidePrice: true, subtotalAfter: true } : { ...line, heading: "Zusätzlich" })),
+    lines: doc.lines.map((line, i) =>
+      i === 0
+        ? { ...line, heading: "Paket", hidePrice: true, textAfter: "Abrechnung nach *Aufwand*:\n- Nachweis je Monat", subtotalAfter: true }
+        : { ...line, heading: "Zusätzlich" },
+    ),
   };
 }
 

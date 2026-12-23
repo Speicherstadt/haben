@@ -360,7 +360,7 @@ In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso
 
 Für den offenen Teil eines Umsatzes sucht Haben unter den offenen Posten derselben Richtung: für Eingänge festgeschriebene Rechnungen, für Ausgänge gebuchte Belege mit Bezahlung über das Geschäftskonto und Rechnungskorrekturen, dazu abgegebene [Voranmeldungen](#voranmeldung-zahllast-und-erstattung).
 
-Rechts erscheint der beste Treffer als **Vorschlag**, alle Gründe stehen hinter dem Fragezeichen daneben; bei Gleichstand gewinnt der ältere Posten. Vorgeschlagen wird ein Posten, wenn der Betrag stimmt, eine Nummer oder Referenz im Verwendungszweck steht oder mehrere schwächere Gründe zusammenkommen, etwa IBAN und Name. Ein passender Name allein reicht nicht. Die Gründe, wie angezeigt:
+Rechts erscheint der beste Treffer als **Vorschlag**, alle Gründe stehen hinter dem Fragezeichen daneben. Vorgeschlagen wird ein Posten, wenn der Betrag stimmt, eine Nummer oder Referenz im Verwendungszweck steht oder mehrere schwächere Gründe zusammenkommen, etwa IBAN und Name. Ein passender Name allein reicht nicht. Die Gründe, wie angezeigt:
 
 - **Betrag stimmt exakt**, auch mit Skonto in der Frist ([Skonto auf eigene Rechnungen](#skonto-auf-eigene-rechnungen)) oder mit einer offenen Korrektur der Rechnung;
 - **Betrag passt bis auf eine Kursdifferenz**, nur bei Fremdwährung ([Kursdifferenz](#kursdifferenz-bei-fremdwährung));
@@ -373,6 +373,14 @@ Rechts erscheint der beste Treffer als **Vorschlag**, alle Gründe stehen hinter
 - **Auf das Konto der Rechnung**, wenn die Rechnung auf ein [weiteres Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) lautet;
 - **Datum passt (± 5 Tage)**, nur bei Belegen;
 - **Teilbetrag des offenen Betrags**.
+
+Bei Gleichstand gewinnt unter Belegen der, dessen Datum oder Fälligkeit näher am Buchungstag liegt, bei gleichem Abstand der, der nicht nach der Zahlung datiert, danach der ältere. Belege stehen vor Rechnungen, Rechnungskorrekturen und Voranmeldungen; unter diesen gewinnt der ältere Posten.
+
+Ein Posten, dessen offenen Betrag ein Umsatz genau trifft, ohne Skonto und Korrektur, steht nur bei diesem Umsatz als Vorschlag. Hast du zweimal 13,50 € mit der Karte gezahlt, bekommt so jede Zahlung ihren eigenen Beleg. Gibt es nur einen Beleg, zeigt die andere Zahlung ihren nächsten Treffer, eine [Buchung ohne Rechnung](#vorschläge-ohne-rechnung-und-geldtransit) oder keinen Vorschlag. Von Hand kannst du den Posten trotzdem wählen.
+
+Den Posten bekommt der Umsatz mit den besseren Gründen, bei Gleichstand der mit dem näheren Belegdatum, danach der ältere. Bei Rechnungen steht bei Gleichstand eine Zahlung vor dem Rechnungsdatum hinter jeder späteren. Passen mehrere Belege, vom Datum abgesehen, gleich gut zu mehreren Umsätzen, bekommt der ältere Umsatz den älteren Beleg, außer die Zahlungen lägen dadurch zusammen weiter von ihren Belegen entfernt.
+
+Haben vergleicht dafür alle offenen Umsätze, auch auf anderen Konten und außerhalb des Filters. Nennt ein Umsatz die Nummer oder Referenz, geht er vor und behält seinen Vorschlag, auch wenn ein zweiter dieselbe nennt. Eine Teilzahlung und eine Zahlung mit Skonto oder Kursdifferenz behalten ihn, wenn ihre Gründe besser sind. Passt zu einem Umsatz ein solcher Posten besser als ein genauer, steht er vorn, und der genaue bleibt für andere frei.
 
 ### Voranmeldung: Zahllast und Erstattung
 
@@ -501,7 +509,7 @@ Hebst du die Zuordnung auf, hebt Haben Ausbuchung bzw. Aufteilung mit auf.
 
 ### Vorschläge ohne Rechnung und Geldtransit
 
-Gibt es keinen passenden offenen Posten, schlägt Haben anhand der Kontozwecke eine Buchung ohne Rechnung vor, unter **Direkt buchen** als **Vorschlag**, mit der Begründung hinter dem Fragezeichen. Der Umsatz steht dann in der Liste auf „Vorschlag“.
+Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Umsatz, schlägt Haben anhand der Kontozwecke eine Buchung ohne Rechnung vor, unter **Direkt buchen** als **Vorschlag**, mit der Begründung hinter dem Fragezeichen. Der Umsatz steht dann in der Liste auf „Vorschlag“.
 
 - **Gegenkonto ist ein eigenes Konto** (Gegen-IBAN gehört zu einem deiner Konten): Geldtransit; ist das Gegenkonto ein Privatkonto, Privat (auf dem Privatkonto selbst gibt es keinen Vorschlag).
 - **Steuerkonto, Gegenpartei ist das Finanzamt** (Finanzamt, Finanzkasse, Landeshauptkasse, Bundeskasse und ähnliche) **und der Verwendungszweck nennt die Umsatzsteuer** („USt“, „Umsatzsteuer“, „Voranmeldung“): Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung); nennt er die Sondervorauszahlung („Sondervorauszahlung“, „SVZ“, „1/11“), stattdessen Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung). Nennt er eine andere Steuer oder gar keine, gibt es keinen Vorschlag: Auf dem Steuerkonto liegt oft auch die Rücklage für die private Einkommensteuer. Auf anderen Konten schlägt Haben die Umsatzsteuer nie vor.

@@ -82,3 +82,15 @@ describe("Anweisung an die Auslesung: Abschlagsplan mit gleich hohen Raten (#338
     expect(EXTRACTION_INSTRUCTIONS).toContain("Nenne in betraege das Netto der Jahressumme und in brutto die Summe aller Raten, nicht die einzelne Rate");
   });
 });
+
+describe("Anweisung an die Auslesung: ausgewiesener Steuersatz (#2805)", () => {
+  it("verlangt den gedruckten Satz statt einer festen Auswahl und keine steuerliche Einordnung", () => {
+    expect(EXTRACTION_INSTRUCTIONS).not.toContain("19, 7 oder 0 %");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("ersetze ihn nie durch einen anderen Satz und beurteile nicht, ob er zulässig ist");
+  });
+
+  it("trennt „keine Umsatzsteuer“ (0) von einem fehlenden oder unleserlichen Satz (leerer Text)", () => {
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Weist der Beleg für einen Betrag keine Umsatzsteuer aus, ist steuersatz 0.");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("setze steuersatz auf einen leeren Text, nicht auf 0");
+  });
+});

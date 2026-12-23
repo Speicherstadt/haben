@@ -314,7 +314,8 @@ function RecurringLinesCard(props: {
         setNote: (note) => set({ note }),
         blocks: props.textBlocks,
         contactId: v.contactId || null,
-        platzhalterHinweis: "Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Bezeichnung und Beschreibung.",
+        platzhalterHinweis:
+          "Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Textzeile, Bezeichnung und Beschreibung.",
         platzhalter: SERIE_PLATZHALTER,
         platzhalterNamen: SERIE_NAMEN,
       }}

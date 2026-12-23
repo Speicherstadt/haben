@@ -71,6 +71,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       values ('Shop', ${`${GEHEIMNISSE.tokenHash}-2`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:festschreiben"]}, 'ebay', '2027-06-01T00:00:00Z')`;
     await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, finalize_unpaid, expires_at)
       values ('Abo', ${`${GEHEIMNISSE.tokenHash}-3`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:festschreiben"]}, 'abo', true, '2027-06-01T00:00:00Z')`;
+    await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, expires_at)
+      values ('Mahnlauf', ${`${GEHEIMNISSE.tokenHash}-4`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:lesen", "rechnungen:mahnen"]}, 'abo', '2027-06-01T00:00:00Z')`;
     await sql`delete from elster_certificates`;
     await sql`insert into elster_certificates (filename, ciphertext, valid_until, pin_ciphertext)
       values ('zertifikat.pfx', ${Buffer.from(GEHEIMNISSE.zertifikat)}, '2028-03-31', ${Buffer.from(GEHEIMNISSE.zertifikat)})`;
@@ -108,10 +110,18 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     const festschreiben =
       /Festschreiben über die API: .*ohne Klick.*wie von Hand.*nur, wenn der Inhaber.*beim Anlegen.*nicht ändern.*„unbezahlt-freigegeben“.*Widerruf/;
     expect(zugaenge.absaetze.join("\n")).toMatch(festschreiben);
+    // Mahnen über die API gilt ebenso nur für die Quelle des Tokens und bucht nichts (#3562)
+    expect(zugaenge.liste).toContainEqual(
+      expect.stringMatching(/^API-Token „Mahnlauf“: rechnungen:lesen, rechnungen:mahnen \(nur Rechnungen der Quelle „abo“\), gültig bis/),
+    );
+    expect(zugaenge.absaetze.join("\n")).toMatch(/Mahnen über die API: .*seiner einen Quelle.*bucht nichts.*Bankabgleich/);
     const stand = await doku.readInstanzStand(now);
     const ohneFestschreiben = { ...stand, tokens: stand.tokens.filter((t) => !t.scopes.includes("rechnungen:festschreiben")) };
     const ohne = doku.buildProcedureDocument(ohneFestschreiben, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
     expect(ohne.absaetze.join("\n")).not.toMatch(/Festschreiben über die API/);
+    const ohneMahnen = { ...stand, tokens: stand.tokens.filter((t) => !t.scopes.includes("rechnungen:mahnen")) };
+    const ohneM = doku.buildProcedureDocument(ohneMahnen, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
+    expect(ohneM.absaetze.join("\n")).not.toMatch(/Mahnen über die API/);
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
     const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");
     expect(system).toContain(`„${rolle!.login}“`);

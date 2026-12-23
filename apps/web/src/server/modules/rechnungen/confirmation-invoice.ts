@@ -259,6 +259,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
         discount: line.discount ?? null,
         arbeitskosten: line.arbeitskosten ?? false,
         heading: line.heading ?? "",
+        textAfter: line.textAfter ?? "",
         subtotalAfter: line.subtotalAfter ?? false,
         hidePrice: line.hidePrice ?? false,
         confirmationPosition: line.position,

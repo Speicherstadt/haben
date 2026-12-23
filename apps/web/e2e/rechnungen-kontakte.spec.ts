@@ -1373,7 +1373,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   await expect(calls.getByText("POST /belege").first()).toBeVisible();
 });
 
-test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
+test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562)", async () => {
   await go("/einstellungen?bereich=ki");
   const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await zugang.isChecked())) await zugang.click();
@@ -1406,11 +1406,11 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByText("Weitere Rechte").click();
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
-  await form.getByLabel("Quelle zum Festschreiben").click();
+  await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
-  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
+  await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
 
   // Unbezahlte Entwürfe nur mit dem Haken, den es erst mit dem Recht zum Festschreiben gibt und der aus ist (#3558)
   await go("/einstellungen?bereich=ki");
@@ -1428,17 +1428,42 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
   await expect(unbezahlt).not.toBeChecked();
   await unbezahlt.check();
-  await form.getByLabel("Quelle zum Festschreiben").click();
+  await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
   await form.getByRole("button", { name: "Token anlegen" }).click();
   await expect(page.getByLabel(/Token für „Shop-Abo“/)).toBeVisible();
-  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, auch unbezahlte Entwürfe/)).toBeVisible();
-  await expect(page.getByText(/Festschreiben nur für die Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
+  await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, auch unbezahlte Entwürfe/)).toBeVisible();
+  await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
 
   // Ohne „Bereits bezahlt“ bleibt der Entwurf stehen; so ändert der Test keine Nummern und keine Buchungen
   const abgelehnt = await page.request.post(`/api/v1/rechnungen/${invoice.id}/festschreiben`, { headers: festschreiben, data: {} });
   expect(abgelehnt.status()).toBe(422);
   expect(((await abgelehnt.json()) as { error: { message: string } }).error.message).toMatch(/Bereits bezahlt/);
+
+  // Mahnen gilt für dieselbe Quelle, ohne den Haken für unbezahlte Entwürfe (#3562)
+  await go("/einstellungen?bereich=ki");
+  await form.getByLabel("Name").fill("Shop-Mahnen");
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByRole("checkbox", { name: /rechnungen:mahnen/ }).check();
+  await expect(unbezahlt).toHaveCount(0);
+  // Mit beiden Rechten eine Quelle für beide, unter dem Festschreiben samt Haken; ohne Festschreiben wandert sie zum Mahnen
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
+  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(1);
+  await expect(unbezahlt).toHaveCount(1);
+  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).uncheck();
+  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(1);
+  await expect(unbezahlt).toHaveCount(0);
+  await form.getByLabel("Quelle des Dienstes").click();
+  await page.getByRole("option", { name: "e2eshop", exact: true }).click();
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const mahnen = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Mahnen“/).inputValue()}` };
+  await expect(page.getByText(/^Nur für Rechnungen der Quelle e2eshop$/)).toBeVisible();
+  // Einen Entwurf mahnt das Token nicht, den Mahnstand liest es mit
+  const mahnung = await page.request.post(`/api/v1/rechnungen/${invoice.id}/mahnungen`, { headers: mahnen, data: { level: 1 } });
+  expect(mahnung.status()).toBe(422);
+  expect(((await mahnung.json()) as { error: { message: string } }).error.message).toMatch(/Entwurf/);
+  expect((await page.request.get(`/api/v1/rechnungen/${invoice.id}/mahnungen`, { headers: mahnen })).status()).toBe(404);
   expect((await page.request.delete(`/api/v1/rechnungen/${invoice.id}`, { headers: auth })).status()).toBe(204);
 });
 
