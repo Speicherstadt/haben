@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
-import { UserError } from "../../errors.ts";
 
 // ZIP-Stream des Jahresarchivs mit Prüfsummen
 
@@ -40,7 +39,7 @@ export async function* zipArchive(files: AsyncIterable<ArchiveFile>, mtime: Date
   const add = async function* (file: ArchiveFile): AsyncGenerator<Uint8Array> {
     // fflate kennt kein ZIP64: lieber abbrechen als ein still kaputtes Archiv ausliefern
     if (++entries > 0xffff || written >= 0xffffffff)
-      throw new UserError("Das Jahresarchiv überschreitet 4 GB oder 65.535 Dateien; das kann das ZIP-Format ohne ZIP64 nicht.");
+      throw new Error("Das Jahresarchiv überschreitet 4 GB oder 65.535 Dateien; das kann das ZIP-Format ohne ZIP64 nicht.");
     const entry = file.compress ? new ZipDeflate(file.path, { level: 6 }) : new ZipPassThrough(file.path);
     entry.mtime = mtime;
     zip.add(entry);
@@ -62,7 +61,7 @@ export async function* zipArchive(files: AsyncIterable<ArchiveFile>, mtime: Date
 
   for await (const file of files) yield* add(file);
   yield* add({ path: CHECKSUM_FILE, content: encoder.encode(`${checksums.join("\n")}\n`), compress: true });
-  if (written >= 0xffffffff) throw new UserError("Das Jahresarchiv überschreitet 4 GB; das kann das ZIP-Format ohne ZIP64 nicht.");
+  if (written >= 0xffffffff) throw new Error("Das Jahresarchiv überschreitet 4 GB; das kann das ZIP-Format ohne ZIP64 nicht.");
   zip.end();
   yield* drain();
 }

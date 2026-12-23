@@ -8,6 +8,8 @@ import { runReadOnly } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
+import { storageContents, storageKeyId } from "../../storage.ts";
+import { belegspeicherPruefen } from "../betrieb/index.ts";
 import { exportFilename, exportYear, exportYears } from "./export.ts";
 
 /*
@@ -45,6 +47,7 @@ interface Auftrag {
 export function vollexport({ verzeichnis, jahre, now = new Date(), melden }: Auftrag): Promise<JahresErgebnis[]> {
   return runReadOnly(async () => {
     const ziel = await zielordner(verzeichnis);
+    await belegschluesselPruefen();
     await firmendatenPruefen();
     const auswahl = [...new Set(jahre ?? (await jahreMitDaten(now)))].sort((a, b) => a - b);
     await nichtsVorhanden(ziel, [SUMMEN_DATEI, ...auswahl.map((jahr) => exportFilename(jahr, now))]);
@@ -60,6 +63,17 @@ export function vollexport({ verzeichnis, jahre, now = new Date(), melden }: Auf
     if (summen.length > 0) await dateiSchreiben(join(ziel, SUMMEN_DATEI), [new TextEncoder().encode(summen.join(""))]);
     return ergebnisse;
   });
+}
+
+/**
+ * Wie vor dem Start der App (betrieb/belegspeicher-start-cli.ts), den `--entrypoint haben` auslässt: Mit fehlendem oder
+ * falschem Schlüssel entstünden Archive ohne Belege. Eine eigene Meldung, weil hier nichts umzustellen ist.
+ */
+async function belegschluesselPruefen(): Promise<void> {
+  if (belegspeicherPruefen(await storageContents(), storageKeyId()))
+    throw new UserError(
+      "Die Belegdateien passen nicht zu STORAGE_ENCRYPTION_KEY, in den Archiven fehlten sonst Belege. Gib dem Befehl denselben Schlüssel mit wie der App; hat die App keinen, lass ihn weg.",
+    );
 }
 
 /** Fehlt die Firmenzeile, legt loadCompany sie beim Lesen an; hier wird nichts angelegt, also scheiterte jedes Jahr */
