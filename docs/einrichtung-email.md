@@ -39,7 +39,7 @@ Unter **Antworten, Ablage und Erinnerungen** wählst du Antwortadresse, Ordner f
 
 Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) gehen Rechnungen, Angebote und Mahnungen unter dem Absender ihrer Marke hinaus, über denselben Zugang. In der Karte **Absender je Markenprofil** trägst du je Profil **Absender**, **Absendername** und **Antworten an** ein; was leer bleibt, kommt aus dem E-Mail-Versand. Das Versandformular nennt den Absender der Marke, die **Blindkopie an mich** geht an ihn.
 
-- Dein E-Mail-Anbieter muss die Adresse für den Zugang erlauben, etwa als Alias oder als weitere Absenderadresse. Lehnt er sie ab, sendet Haben nichts und zeigt seine Meldung; unter dem Absender der Firma geht der Beleg nicht ersatzweise hinaus.
+- Dein E-Mail-Anbieter muss die Adresse für den Zugang erlauben, etwa als Alias oder als weitere Absenderadresse. Hat die Marke eine eigene Domain, trag den Anbieter auch dort in **SPF** und **DKIM** ein, sonst landen ihre Mails leicht im Spam. Lehnt er die Adresse ab, sendet Haben nichts und zeigt seine Meldung; unter dem Absender der Firma geht der Beleg nicht ersatzweise hinaus.
 - Schick vor dem ersten Beleg eine **Test-Mail** aus der Zeile des Profils und sieh nach, wer als Absender dasteht. Manche Anbieter, etwa Gmail, setzen statt einer nicht eingerichteten Adresse ohne Meldung die des Kontos ein; das kann Haben nicht erkennen.
 - Bei Microsoft 365 sendet Haben aus dem Postfach der Markenadresse, solange das Feld **Postfach** leer ist. Nimm es in [Schritt 5](#e-mail-über-microsoft-365) mit auf. Ist die Adresse nur ein Alias, trag unter **Postfach** das Postfach dazu ein.
 - Fristerinnerungen und der wöchentliche Prüfwert behalten den Absender aus dem E-Mail-Versand.

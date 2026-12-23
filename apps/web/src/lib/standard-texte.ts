@@ -40,3 +40,18 @@ export function texteNachProfilwechsel(texte: { intro: string; note: string }, b
   const nach = (text: string, alt: string, standard: string) => (text.trim() === alt.trim() ? standard : text);
   return { intro: nach(texte.intro, bisher.kopf, neu.kopf), note: nach(texte.note, bisher.fuss, neu.fuss) };
 }
+
+/**
+ * Dasselbe mit den Bausteinen und Profilen des Editors (editorContext): beim Wählen im Editor und im Entwurf für einen Kunden
+ * (rechnungen/neu.tsx). Leer oder null ist das Standardprofil; auch das kann eigene Texte haben.
+ */
+export function texteImProfil(
+  texte: { intro: string; note: string },
+  { markenprofile, textBlocks }: { markenprofile: readonly { id: string; isDefault: boolean }[]; textBlocks: Parameters<typeof standardFuerProfil>[0] },
+  belegart: "rechnung" | "angebot",
+  bisher: string | null,
+  neu: string | null,
+): { intro: string; note: string } {
+  const standard = (profil: string | null) => standardFuerProfil(textBlocks, belegart, profil || (markenprofile.find((p) => p.isDefault)?.id ?? null));
+  return texteNachProfilwechsel({ intro: texte.intro, note: texte.note }, standard(bisher), standard(neu));
+}

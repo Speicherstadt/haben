@@ -109,13 +109,21 @@ test("Markenprofil anlegen, seine Gestaltung wählen, am Kontakt bevorzugen, im 
   await standardTextAnlegen(page);
   await belegtextAnlegen(page);
 
-  await gehe(page, "/rechnungen/neu");
   const auswahl = page.getByLabel("Markenprofil", { exact: true });
+  const kopftext = page.getByLabel("Kopftext über den Positionen", { exact: true });
+  // Von der Kontaktseite aus steht der Entwurf gleich mit Profil und Texten des Kunden da
+  await kontaktOeffnen(page);
+  await page.getByRole("link", { name: "Rechnung schreiben" }).click();
+  await expect(auswahl).toHaveText(NAME);
+  await expect(kopftext).toHaveValue(KOPFTEXT);
+  await pickOption(auswahl, "Standard (Standard)");
+  await expect(kopftext).toHaveValue("");
+
+  await gehe(page, "/rechnungen/neu");
   await expect(auswahl).toHaveText("Standard (Standard)");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
   await expect(auswahl).toHaveText(NAME);
   // Der Kopftext der Marke kommt mit dem Profil, sichtbar ohne Klick, und geht mit ihm; ein selbst geschriebener bleibt
-  const kopftext = page.getByLabel("Kopftext über den Positionen", { exact: true });
   await expect(kopftext).toHaveValue(KOPFTEXT);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await expect(auswahl).toHaveText("Standard (Standard)");

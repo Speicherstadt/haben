@@ -283,7 +283,7 @@ Skonto steht in `skonto` als Liste von Stufen, Frist in Tagen ab dem Rechnungsda
 
 Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": "brutto"`; dann ist `unitPrice` der Bruttopreis in Cent. Einheiten sind `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-texte.md#eigene-einheiten), mit ihrer Bezeichnung als Text.
 
-`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. `lines` ersetzt alle Positionen. Gibt es eine Kostenstellenvorgabe oder Positionszuordnung, liefert `lines` den Status `422`. Bearbeite diese Positionen in Haben. Ohne `lines` bleiben Positionen samt Kostenstellen erhalten. An Rechnungen enthält REST keine Kostenstellenfelder.
+`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen. `lines` ersetzt alle Positionen. Gibt es eine Kostenstellenvorgabe oder Positionszuordnung, liefert `lines` den Status `422`. Bearbeite diese Positionen in Haben. Ohne `lines` bleiben Positionen samt Kostenstellen erhalten. An Rechnungen enthält REST keine Kostenstellenfelder.
 
 Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös eine KOST1 mit Sphäre. Wähle sie nach dem Anlegen in Haben. Bis dahin liefert das [Festschreiben](#festschreiben-und-versenden) den Status `422` und nennt die Positionen in `issues`.
 
@@ -454,7 +454,7 @@ Mit `angebote:entwuerfe` legt `POST /angebote` einen Entwurf an, etwa aus einer 
 
 Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst du je Referenz ein Angebot an. Beide Felder gehören zusammen. Beim Anlegen antwortet Haben mit `201`. Wiederholungen liefern mit `200` dasselbe Angebot in seinem aktuellen Stand zurück, auch nach dem Festschreiben. Beide Antworten haben einen `Location`-Header. Eine Wiederholung ändert das Angebot nicht. Wurde der Entwurf bewusst gelöscht, kann die Referenz erneut verwendet werden. Ohne Referenz legt jeder Aufruf einen eigenen Entwurf an.
 
-`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen. Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
+`PATCH /angebote/{id}` ändert nur die genannten Felder, `lines` ersetzt alle Positionen; ein neues `contactId` wirkt auf Markenprofil und Texte wie bei [Rechnungen](#beispiele). Rabatte, Zahlungsplan, Ansprechpartner, Zahlungskonto und Markenprofil setzt nur Haben; passen sie nicht mehr zu den neuen Positionen, antwortet die API mit `409`. `DELETE /angebote/{id}` löscht den Entwurf mit seinen Anhängen. Ein festgeschriebenes Angebot lässt sich über die API weder ändern noch löschen (`409`).
 
 ### Rechnung aus einem Angebot
 

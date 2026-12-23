@@ -226,7 +226,9 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
     const contactPersonId =
       quote?.contactPersonId && (await contactPersonProblem(tx, quote.contactId, quote.contactPersonId)) === null ? quote.contactPersonId : null;
     // Das Markenprofil des Angebots, ohne Angebot das der Bestätigung (#245)
-    const letterheadProfileId = await uebernommenesMarkenprofil(tx, quote ?? { letterheadProfileId: null, seller: doc.seller });
+    const uebernommen = await uebernommenesMarkenprofil(tx, quote ?? { letterheadProfileId: null, seller: doc.seller });
+    // Gibt es das nicht mehr, gilt das des Kunden, für Gestaltung und Kopftext dasselbe
+    const letterheadProfileId = uebernommen === undefined ? (contact?.letterheadProfileId ?? null) : uebernommen;
     const input: DraftInput = {
       contactId: confirmation.contactId,
       contactPersonId,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { standardAus, standardFuerProfil, texteNachProfilwechsel } from "./standard-texte.ts";
+import { standardAus, standardFuerProfil, texteImProfil, texteNachProfilwechsel } from "./standard-texte.ts";
 
 const STUDIO = "11111111-1111-4111-8111-111111111111";
 const alle = { kind: "kopf" as const, text: "Für alle", letterheadProfileId: null, standardFuer: "rechnung" };
@@ -28,5 +28,23 @@ describe("Standard-Textbaustein je Markenprofil (#245)", () => {
     });
     // Zurück zum ersten Profil steht wieder der erste Standard da
     expect(texteNachProfilwechsel({ intro: "Vom Studio", note: "Danke vom Studio" }, neu, bisher)).toEqual({ intro: "Für alle", note: "" });
+  });
+
+  it("Entwurf für einen Kunden: Texte seines Profils statt des Standardprofils, leer und null sind das Standardprofil", () => {
+    const FIRMA = "22222222-2222-4222-8222-222222222222";
+    const kontext = {
+      markenprofile: [
+        { id: FIRMA, isDefault: true },
+        { id: STUDIO, isDefault: false },
+      ],
+      textBlocks: [alle, fuss, studio, { ...studio, text: "Von der Beratung", letterheadProfileId: FIRMA }],
+    };
+    const leer = { intro: "Von der Beratung", note: "Danke" };
+    const imStudio = { intro: "Vom Studio", note: "Danke" };
+    expect(texteImProfil(leer, kontext, "rechnung", null, STUDIO)).toEqual(imStudio);
+    expect(texteImProfil(imStudio, kontext, "rechnung", STUDIO, "")).toEqual(leer);
+    expect(texteImProfil(leer, kontext, "rechnung", null, null)).toEqual(leer);
+    // Der Text der Firma, aus Versehen unter dem Studio, gilt als selbst geschrieben und bliebe stehen; deshalb gleich beim Vorbelegen
+    expect(texteImProfil(leer, kontext, "rechnung", STUDIO, FIRMA)).toEqual(leer);
   });
 });

@@ -2,7 +2,7 @@ import { fixedRate, type OutgoingTaxDetails, type TaxTreatment, zahlungsVorgabe 
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
-import { standardFuerProfil, texteNachProfilwechsel } from "../lib/standard-texte.ts";
+import { texteImProfil } from "../lib/standard-texte.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { einzigerAnsprechpartner, steuerBeiKundenwechsel } from "../lib/invoice.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -98,9 +98,7 @@ function markenprofilWahl(state: InvoiceEditorState) {
   return function chooseMarkenprofil(value: string) {
     touch(setLetterheadProfileId)(value);
     if (value === letterheadProfileId || (kind !== "rechnung" && kind !== "angebot")) return;
-    // Leer ist das Standardprofil; auch das kann eigene Texte haben
-    const standard = (profil: string) => standardFuerProfil(textBlocks, kind, profil || (markenprofile.find((p) => p.isDefault)?.id ?? null));
-    const texte = texteNachProfilwechsel({ intro, note }, standard(letterheadProfileId), standard(value));
+    const texte = texteImProfil({ intro, note }, { markenprofile, textBlocks }, kind, letterheadProfileId, value);
     setIntro(texte.intro);
     setNote(texte.note);
   };

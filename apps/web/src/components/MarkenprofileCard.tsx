@@ -139,7 +139,8 @@ export function MarkenprofileCard({
         <p>
           Mit dem Profil gehen seine Gestaltung, sein Logo, sein Briefpapier, sein E-Mail-Absender und seine E-Mail-Vorlagen und Belegtexte. Festgeschriebene
           Belege behalten ihr PDF, seine Textbausteine bleiben zum Einfügen. Entwürfe, Kontakte und Serienrechnungen, die es gewählt haben, nehmen danach das
-          Standardprofil, ebenso Mahnungen und E-Mails zu Belegen dieses Profils.
+          Standardprofil, ebenso Mahnungen und E-Mails zu Belegen dieses Profils. Kopf- und Fußtext bleiben in den Entwürfen stehen; prüfe sie vor dem
+          Festschreiben.
         </p>
       </ConfirmDialog>
       <ProfilTabelle

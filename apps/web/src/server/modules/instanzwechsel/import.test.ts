@@ -678,7 +678,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const vorlagen = { "rechnung:de": { subject: "", body: "Liebe Grüße\n{marke}" } };
     const belegtexte = { "rechnung.storno": { de: "Das Studio hebt die Rechnung auf." } };
     await sql`insert into letterhead_profiles(id, name, is_default, settings, mail_from_address, mail_from_name, mail_reply_to, mail_templates, belegtexte)
-      values (${MARKE}, 'Studio', false, '{}', 'hallo@studio.example', 'Muster Studio', 'antwort@studio.example', ${sql.json(vorlagen)}, ${sql.json(belegtexte)})`;
+      values (${MARKE}, 'Studio', false, '{}', 'hallo@studio.example', 'Muster Studio', 'antwort@studio.example', ${JSON.stringify(vorlagen)}::jsonb,
+        ${JSON.stringify(belegtexte)}::jsonb)`;
     await sql`insert into text_blocks(name, kind, text, standard_fuer, letterhead_profile_id)
       select 'Einleitung ' || name, 'kopf', 'Einleitung ' || name, 'rechnung', id from letterhead_profiles`;
     const zip = await exportierenUndNeu();

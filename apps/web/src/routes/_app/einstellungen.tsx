@@ -312,7 +312,7 @@ function SettingsPage() {
           )}
           {bereich === "email" && (
             <>
-              <MailCard data={mail} />
+              <MailCard data={mail} marken={markenprofile.length > 1} />
               <MarkenAbsenderCard profile={markenprofile} zugang={mail.settings} companyName={mail.companyName} />
               <MailTemplatesCard data={mail} markenprofile={markenprofile} />
               <InboxCard data={inbox} />
