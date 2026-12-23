@@ -11,7 +11,8 @@ import { aufgeklappt, gehe } from "./warten.ts";
  * Etsy Payments (#1133) in eigener, leerer Datenbank (Projekt „etsy-abruf“, e2e/durchlaeufe.ts): Zugang speichern,
  * bei Etsy freigeben, Verlauf abrufen, trennen und entfernen. Nur der Server dieses Durchlaufs fragt die nachgebaute
  * API unten (ETSY_API_URL, ETSY_TOKEN_URL, ETSY_AUTH_URL in playwright.config.ts): Die Freigabe leitet sofort mit Code
- * zurück, der Verlauf hat einen Verkauf mit Sales Tax.
+ * zurück, der Verlauf hat einen Verkauf mit Sales Tax. Am Konto selbst gibt es keinen Abruf, sondern den Weg zum Abschnitt und
+ * den Import der Monatsabrechnung; beides legt den abgerufenen Verkauf nicht noch einmal an (#2099).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -115,6 +116,11 @@ async function aufklappen() {
   await aufgeklappt(abschnitt);
 }
 
+/** Zeile des Kontos in der Tabelle „Zahlungsdienstleister“ derselben Seite; das Konto heißt „Etsy“ */
+const zeile = () => page.getByRole("region", { name: "Zahlungsdienstleister", exact: true }).getByRole("row").filter({ hasText: "Etsy" });
+/** Wie oft Haben den Verlauf bei der nachgebauten API geholt hat */
+const abrufe = () => anfragen.filter((a) => a.startsWith(`GET /v3/application/shops/${SHOP}/payment-account/ledger-entries?`)).length;
+
 async function mitDatenbank<T>(arbeit: (sql: postgres.Sql) => Promise<T>): Promise<T> {
   const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
   try {
@@ -187,6 +193,58 @@ test("Jetzt abrufen: der Verkauf kommt mit dem Betrag ohne Sales Tax ins Konto d
   expect(await umsaetze()).toEqual(ERWARTET);
 });
 
+/** Monatsabrechnung von Etsy mit dem Verkauf, den der Abruf schon geholt hat, samt Sales Tax; `tag` ist sein Buchungstag */
+function monatsabrechnung(tag: string): string {
+  const [jahr, monat, tagImMonat] = tag.split("-").map(Number) as [number, number, number];
+  const datum = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(Date.UTC(jahr, monat - 1, tagImMonat));
+  return [
+    "Date,Type,Title,Info,Currency,Amount,Fees & Taxes,Net,Tax Details",
+    `"${datum}",Tax,Sales tax paid by buyer,Order #${BESTELLUNG},EUR,--,-€1.45,-€1.45,--`,
+    `"${datum}",Sale,Payment for Order #${BESTELLUNG},,EUR,€24.95,--,€24.95,--`,
+    "",
+  ].join("\n");
+}
+
+test("Datei importieren am Konto auf der Bankseite: Der schon abgerufene Verkauf kommt nicht doppelt (#2099)", async () => {
+  const [umsatz] = await mitDatenbank((sql) => sql<{ tag: string }[]>`select booking_date::text as tag from bank_transactions`);
+  const tag = umsatz!.tag;
+  await gehe(page, "/bank?filter=alle");
+  const kopf = page.locator(".page-head");
+  // Etsy ruft im eigenen Abschnitt ab, am Konto bleibt der Weg über die Datei
+  await expect(kopf.getByRole("button", { name: "Jetzt abrufen" })).toHaveCount(0);
+  await kopf.getByRole("button", { name: "Datei importieren", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Datei importieren: Etsy" });
+  await dialog
+    .getByLabel("Monatsabrechnung (CSV) für Etsy")
+    .setInputFiles({ name: "etsy-monat.csv", mimeType: "text/csv", buffer: Buffer.from(monatsabrechnung(tag), "utf8") });
+  await expect(dialog).toHaveCount(0);
+  // Haben hat den Verkauf in der Datei gelesen und ihn dem Abruf überlassen
+  const tagLang = tag.split("-").reverse().join(".");
+  await expect(page.getByText(`etsy-monat.csv: 1 Umsatz vom ${tagLang} für Etsy nicht importiert.`)).toBeVisible();
+  expect(await umsaetze()).toEqual(ERWARTET);
+});
+
+test("Zeile des Kontos nennt den Weg, ⋯ auf der Bankseite führt zum Abschnitt; ein zweiter Abruf legt nichts doppelt an (#2099)", async () => {
+  await gehe(page, "/einstellungen?bereich=bank");
+  await expect(zeile().locator(".verbindung-kennung")).toHaveText("Etsy Payments · Abruf");
+  await expect(zeile().getByRole("button", { name: "Weitere Aktionen für Etsy" })).toBeVisible();
+  await expect(zeile().getByRole("button", { name: "Etsy jetzt abrufen" })).toHaveCount(0);
+
+  await gehe(page, "/bank");
+  await page.getByRole("button", { name: "Aktionen für Etsy" }).click();
+  await page.getByRole("menu", { name: "Aktionen für Etsy" }).getByRole("menuitem", { name: "Verbindung bearbeiten" }).click();
+  await page.waitForURL("**/einstellungen?bereich=bank#etsy");
+  await aufgeklappt(page.locator("details", { has: page.getByRole("heading", { name: "Etsy Payments" }) }));
+  const vorher = abrufe();
+  await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();
+  expect(abrufe()).toBeGreaterThan(vorher);
+  expect(await umsaetze()).toEqual(ERWARTET);
+  // Ohne den Anker weiter: Er hielte den Abschnitt auch ohne Zugang sichtbar
+  await gehe(page, "/einstellungen?bereich=bank");
+  await aufklappen();
+});
+
 test("Konflikt klären an der Karte: Etsy liefert den Verkauf anders, nach „Bisherigen behalten“ läuft der Abruf wieder (#306)", async () => {
   verkauf = 2595;
   await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
@@ -232,4 +290,7 @@ test("Trennen behält den Schlüssel, Zugang entfernen löscht ihn", async () =>
   await gehe(page, "/einstellungen?bereich=bank#etsy");
   await expect(karte().getByText("Nicht eingerichtet.")).toBeVisible();
   await expect(karte().getByLabel("App-Schlüssel (keystring)")).toHaveValue("");
+  // Das Konto bleibt mit seinem Verkauf und bekommt Umsätze jetzt nur noch als Datei
+  await expect(zeile().locator(".verbindung-kennung")).toHaveText("Etsy Payments · Datei");
+  expect(await umsaetze()).toEqual(ERWARTET);
 });
