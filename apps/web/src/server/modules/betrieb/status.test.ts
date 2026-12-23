@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   beforeEach(async () => {
     await sql`delete from backup_status`;
     await sql`delete from file_checks`;
-    await leeren(sql)`truncate company_logo, company cascade`;
+    await leeren(sql)`truncate letterhead_profiles, company cascade`;
   });
 
   async function run(kind: "backup" | "restore_check", ok: boolean, at: string) {

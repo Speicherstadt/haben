@@ -5,6 +5,7 @@ import { authMiddleware } from "../middleware.ts";
 import { kleinunternehmerStand as kleinunternehmerAenderungen, listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { angabenFuerAusBeleg, assertOutgoingOpen, outgoingEntry, rechnungUebernommen } from "../modules/belege/index.ts";
 import { kleinunternehmerStand, startInHaben } from "../modules/auswertungen/index.ts";
+import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { archiveKorrekturVorStart } from "../modules/archiv/index.ts";
 import { voranmeldungDesTags } from "../modules/umsatzsteuer/index.ts";
 import {
@@ -48,6 +49,7 @@ export const readForeignInvoice = createServerFn({ method: "POST" })
       /** Bei einer Korrektur vor dem Start die Voranmeldung ihres Datums, für den Hinweis bei Soll (#2911) */
       voranmeldung: proposal.vorStart ? await voranmeldungDesTags(proposal.issueDate) : null,
       customers: await listContactChoices("kunde"),
+      kostenstellen: await kostenstellenZurWahl(),
       /** Bestimmt, welche Steuerbehandlungen das Formular anbietet */
       kleinunternehmer: (await loadCompany()).kleinunternehmer,
       /** Nach dem Wechsel zur Regelbesteuerung: § 19 für eine Leistung aus der Kleinunternehmerzeit (#2014) */

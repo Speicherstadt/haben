@@ -5,16 +5,16 @@ import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { openBooks } from "../buchhaltung/index.ts";
+import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { originalProblem } from "./correction-checks.ts";
 import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { assertNichtAusgebucht } from "./invoice-cancellation.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { postInvoice } from "./invoice-replacement-posting.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { bookTakenOverInvoice, postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
@@ -136,6 +136,9 @@ export async function adoptForeignCancellationFile(
       if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, original.contactId!));
       if (!contact) throw new InvoiceError("Der Kunde der Rechnung fehlt.");
+      // Das Storno erbt die Kostenstellen der Rechnung, auch archivierte (#3806)
+      // Nicht entfernen: sperrt sie vor dem ersten Audit-Eintrag, sonst Deadlock mit dem, der eine gerade ändert (#1978)
+      await prepareCostCenterCodes(tx, lines);
       // Nach der Sperre der Rechnung, vor dem ersten Schreiben: Nummernkreis, dann Hash-Kette (#2569)
       const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);
 
@@ -177,6 +180,8 @@ export async function adoptForeignCancellationFile(
           unitPrice: -l.unitPrice,
           taxRate: l.taxRate,
           net: -l.net,
+          kost1Id: l.kost1Id,
+          kost2Id: l.kost2Id,
         })) as RebuiltInvoice["lines"],
         pdf: file.bytes,
         xml: read.xml,
@@ -184,7 +189,7 @@ export async function adoptForeignCancellationFile(
         storno: original,
       });
       await assertForeignNumberingCurrent(tx, numbering);
-      await postInvoice(tx, storno, totals, company, original, `Storno ${input.number} aus dem Fremdsystem · ${contact.name}`);
+      await bookTakenOverInvoice(tx, storno, totals, company, original, `Storno ${input.number} aus dem Fremdsystem · ${contact.name}`);
       await danach?.(tx, storno.id);
       return { id: storno.id };
     });
