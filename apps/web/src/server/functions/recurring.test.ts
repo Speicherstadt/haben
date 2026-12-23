@@ -31,6 +31,7 @@ vi.mock("../modules/rechnungen/index.ts", () => ({
 vi.mock("../modules/stammdaten/index.ts", () => ({
   contactsLastUsed: async () => new Map(),
   editorArticles: async () => artikel,
+  listMarkenprofile: async () => [],
   listContacts: async () => [{ id: "kunde-1", name: "Harbour Labs Ltd", language: "en" }],
   listTextBlocks: async () => [],
   listUnits: async () => [],

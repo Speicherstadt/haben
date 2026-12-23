@@ -37,6 +37,7 @@ import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { Rechnungskostenstelle } from "./InvoiceEditorKostenstellen.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
+import type { MarkenprofilOption } from "./ContactWeitereAngaben.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
 import { useVorlageSteuer, type VorlageVorgaben } from "./use-vorlage-steuer.ts";
 
@@ -64,6 +65,8 @@ export type RecurringValues = {
   sendByMail: boolean;
   /** Überweisung oder Lastschrift (#445); das Mandat wählt jeder Lauf selbst */
   paymentMethod: PaymentMethod;
+  /** Markenprofil (#245); null = das des Kunden bei jedem Lauf */
+  letterheadProfileId: string | null;
 };
 
 /** ID des Formulars: Speichern steht im Seitenkopf (`form`) */
@@ -83,6 +86,8 @@ type RecurringFormProps = {
   /** Artikelkatalog mit den Rabatten je Kunde */
   articles: ArticleOption[];
   kostenstellen: readonly KostenstellenWahlwert[];
+  /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
+  markenprofile?: readonly MarkenprofilOption[];
   kleinunternehmer: boolean;
   busy: boolean;
   run: Aktion;
@@ -104,6 +109,7 @@ export function RecurringForm({
   units = [],
   articles,
   kostenstellen,
+  markenprofile,
   kleinunternehmer,
   busy,
   run,
@@ -168,6 +174,7 @@ export function RecurringForm({
             contactHint={vorgabeHinweis}
             onChooseContact={chooseContact}
             onCreateContact={setNewContactName}
+            {...(markenprofile ? { markenprofile } : {})}
           />
           <RecurringSchedule v={v} set={set} error={error} intervalProblem={fehler.recurrence ?? null} />
           <RecurringLinesCard
@@ -237,6 +244,7 @@ function vorlageWerte(
     lines: parsed.map(({ valid: _valid, ...line }) => line),
     endDate: v.endDate || null,
     sendByMail: v.mode === "festschreiben" && v.sendByMail,
+    letterheadProfileId: v.letterheadProfileId || null,
   };
 }
 
@@ -294,6 +302,7 @@ function formState({ lines: _lines, recurrence, ...values }: RecurringValues): F
     paymentTermDays: String(values.paymentTermDays),
     endDate: values.endDate ?? "",
     taxDetails: values.taxDetails ?? null,
+    letterheadProfileId: values.letterheadProfileId ?? "",
     interval: preset ? recurrence : recurrence.endsWith("Y") ? "years" : "months",
     intervalCount: preset ? "" : recurrence.slice(1, -1),
   };

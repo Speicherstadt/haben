@@ -20,7 +20,7 @@ Erhaltene und geleistete Anzahlungen gehören mit ihrem Bestand in die Eröffnun
 
 ## Kapital und Saldenvortrag
 
-Ab der geprüften Eröffnung enthalten Bestandskonten die übernommenen Salden und die späteren Buchungen. Alte EÜR-Salden werden nicht zusätzlich vorgetragen. Ergebnis, Privatentnahmen und Privateinlagen laufen ins variable Inhaberkapital: SKR03 0881 bzw. SKR04 2011 ([DATEV-Kontenrahmen und Zuordnung](adr/gewinnermittlung.md)). Ein Gesellschafter-Verrechnungskonto und Ausschüttungen gibt es dadurch nicht.
+Ab der geprüften Eröffnung enthalten Bestandskonten die übernommenen Salden und die späteren Buchungen. Alte EÜR-Salden werden nicht zusätzlich vorgetragen. Auch der Hinweis „Geldtransit nicht ausgeglichen“ der Übersicht zählt erst ab der Eröffnung. Ergebnis, Privatentnahmen und Privateinlagen laufen ins variable Inhaberkapital: SKR03 0881 bzw. SKR04 2011 ([DATEV-Kontenrahmen und Zuordnung](adr/gewinnermittlung.md)). Ein Gesellschafter-Verrechnungskonto und Ausschüttungen gibt es dadurch nicht.
 
 Für Abschlussbuchungen stehen [manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) bereit. Festgeschriebene Buchungen werden weiter durch Gegenbuchungen berichtigt; die [Jahressperre](buchhaltung.md) gilt auch im bilanzierenden Einzelunternehmen.
 

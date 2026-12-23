@@ -10,6 +10,7 @@ const katalog = vi.hoisted(() => ({ position: null as unknown, unten: null as un
 vi.mock("../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));
 vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
 vi.mock("../server/functions/company.ts", () => ({ getKontaktVorgaben: vi.fn() }));
+vi.mock("../server/functions/markenprofile.ts", () => ({ getMarkenprofilAuswahl: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: async () => {} }),
@@ -59,7 +60,7 @@ const vorlage = (patch: Partial<RecurringValues> = {}): RecurringValues => ({
   ...{ name: "Wartungsvertrag", active: true, contactId: KUNDE, format: "zugferd", paymentTermDays: 14, intro: "", note: "" },
   ...{ propertyRetention: false, groupedNumbering: false, taxTreatment: "regulaer", taxDetails: null, exemptionReason: "", priceMode: "netto" },
   ...{ lines: [position], recurrence: "P1Y", nextDate: "2027-03-01", endDate: null, servicePeriod: "laufend", mode: "entwurf" },
-  ...{ sendByMail: false, paymentMethod: "ueberweisung" },
+  ...{ sendByMail: false, paymentMethod: "ueberweisung", letterheadProfileId: null },
   ...patch,
 });
 
