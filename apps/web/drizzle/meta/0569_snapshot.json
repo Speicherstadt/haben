@@ -1,5 +1,5 @@
 {
-  "id": "666a6558-dcec-4f7a-9fee-f63d610a98c2",
+  "id": "dddae5c3-d728-4fff-80a8-48e87d6c9bc4",
   "prevId": "dbb19f64-f183-4fbe-9316-9d8edbd970e9",
   "version": "7",
   "dialect": "postgresql",
@@ -596,109 +596,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.allocation_notes": {
-      "name": "allocation_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "allocation_notes_seq_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "allocation_id": {
-          "name": "allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "allocation_notes_allocation": {
-          "name": "allocation_notes_allocation",
-          "columns": [
-            {
-              "expression": "allocation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "allocation_notes_allocation_id_allocations_id_fk": {
-          "name": "allocation_notes_allocation_id_allocations_id_fk",
-          "tableFrom": "allocation_notes",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "allocation_notes_laenge": {
-          "name": "allocation_notes_laenge",
-          "value": "char_length(\"allocation_notes\".\"note\") <= 200"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.allocations": {
@@ -5230,6 +5127,13 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "namenszusatz": {
+          "name": "namenszusatz",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

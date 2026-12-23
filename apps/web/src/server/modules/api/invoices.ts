@@ -1,10 +1,9 @@
-import { invoiceDueDate, mitFestemSatz } from "@haben/core";
+import { invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import type { z } from "zod";
 import {
   createDraftForReference,
   findInvoiceByReference,
   createDraft,
-  defaultSkonto,
   deleteDraft,
   draftInputOf,
   draftSchema,
@@ -237,11 +236,12 @@ export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResu
   const contact = shape.data.contactId ? (await getContact(shape.data.contactId))?.contact : undefined;
   const { externalSource, externalId, ...fields } = request.body as Record<string, unknown>;
   const steuer = await kundenSteuer(contact, fields);
-  const merged = { ...(await newDraftDefaults(request.today)), ...contactDefaults(contact), ...steuer, ...fields };
-  // Skonto ohne Angabe wie im Editor: vom Kunden, sonst aus den Firmendaten, passend zum Zahlungsziel; in Fremdwährung und bei Lastschrift keins
-  if (!("skonto" in fields))
-    merged.skonto =
-      isEuro(fields.currency) && fields.paymentMethod !== "lastschrift" ? defaultSkonto(await loadCompany(), contact, merged.paymentTermDays) : [];
+  const company = await loadCompany();
+  // Zahlungsziel und Skonto ohne Angabe wie im Editor: vom Kunden, sonst aus den Firmendaten (#2585), das Skonto passend zu
+  // einem gesendeten Zahlungsziel; in Fremdwährung und bei Lastschrift keins
+  const zahlung = zahlungsVorgabe(company, contact, shape.data.paymentTermDays);
+  if (!isEuro(fields.currency) || fields.paymentMethod === "lastschrift") zahlung.skonto = [];
+  const merged = { ...(await newDraftDefaults(request.today)), ...contactDefaults(contact), ...zahlung, ...steuer, ...fields };
   const input = validate(draftSchema, merged);
   if ("failure" in input) return input.failure;
   if (steuer) input.data.lines = mitFestemSatz(input.data.lines, input.data.taxTreatment);

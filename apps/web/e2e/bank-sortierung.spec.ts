@@ -1,5 +1,5 @@
-import { filterKnopf, filtern, umsatzWaehlen } from "./bank-panel.ts";
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { detailabruf, direktBuchen, filterKnopf, filtern, listenabruf, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
+import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { abgearbeitet, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
@@ -29,13 +29,10 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
   const offen = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
   const zugeordnet = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
   const listenAbrufe: string[] = [];
-  await page.route(
-    (url) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"')),
-    (route) => {
-      listenAbrufe.push(route.request().url());
-      return route.abort();
-    },
-  );
+  await page.route(listenabruf, (route) => {
+    listenAbrufe.push(route.request().url());
+    return route.abort();
+  });
   const details = page.getByRole("region", { name: "Umsatzdetails" });
   // Per Tastatur, damit kein Überfahren anderer Zeilen etwas vorlädt
   await offen.focus();
@@ -60,29 +57,6 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
   expect(abfragen.length).toBeGreaterThan(0);
   expect(listenAbrufe).toEqual([]);
 });
-
-/** Hält alle Serverfunktionen an, bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
-async function serverAnhalten(page: Page) {
-  const wartend: Route[] = [];
-  let halten = false;
-  await page.route(
-    (url) => url.pathname.startsWith("/_serverFn/"),
-    (route) => (halten ? void wartend.push(route) : route.continue()),
-  );
-  return {
-    anhalten: () => {
-      halten = true;
-    },
-    wartet: async () => {
-      await expect.poll(() => wartend.length).toBeGreaterThan(0);
-      await abgearbeitet(page);
-    },
-    freigeben: async () => {
-      halten = false;
-      for (const route of wartend.splice(0)) await route.continue().catch(() => undefined);
-    },
-  };
-}
 
 /** Die ersten vier Umsätze unter „Alle“, der erste aus dem Loader; `gewaehlt` nennt die Stelle des markierten (-1: keiner) */
 async function vierUmsaetze(page: Page) {
@@ -156,6 +130,80 @@ test("umsatzWaehlen wartet auf die Details: Der Router ruht schon, während das 
   await server.freigeben();
   await wahl;
   expect(await gewaehlt()).toBe(1);
+});
+
+test("Kommt die Liste erst nach dem Wechsel des Umsatzes an, bleiben der gewählte Umsatz und seine Eingaben stehen", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const voriger = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  const gewaehlter = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
+  const liste = await serverAnhalten(page, listenabruf);
+  await umsatzWaehlen(voriger);
+  // Ein zweiter Klick auf denselben Umsatz lädt die Liste neu; ihre Antwort bringt dessen Details mit
+  liste.anhalten();
+  await voriger.click();
+  await liste.wartet();
+  await umsatzWaehlen(gewaehlter);
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await direktBuchen(panel);
+  const betrag = panel.getByLabel("Betrag", { exact: true });
+  await betrag.fill("12,34");
+  // Zur neuen Liste holt die Seite die Details des gewählten Umsatzes noch einmal; bis dahin ist die späte Antwort verarbeitet
+  await mitServerAufrufen(page, () => liste.freigeben());
+  await expect(gewaehlter).toContainClass("selected");
+  await expect(betrag).toHaveValue("12,34");
+});
+
+test("Lädt die Liste für den gewählten Umsatz neu, gelten ihre Details ohne weiteren Abruf", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const zeile = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  await umsatzWaehlen(zeile);
+  const abrufe: string[] = [];
+  page.on("request", (anfrage) => {
+    const url = new URL(anfrage.url());
+    if (listenabruf(url)) abrufe.push("Liste");
+    if (detailabruf(url)) abrufe.push("Details");
+  });
+  await mitServerAufrufen(page, () => zeile.click());
+  await mitServerAufrufen(page, () => abgearbeitet(page), { keinerNoetig: true });
+  expect(abrufe).toEqual(["Liste"]);
+});
+
+test("Zurück in einer schon geladenen Liste gilt sofort deren Umsatz, nicht der aus der anderen Liste", async ({ page }) => {
+  await gehe(page, "/bank?filter=alle");
+  const markiert = page.locator(".tx-row.selected");
+  const vorauswahl = (await markiert.getAttribute("id"))!;
+  // Mit dem Umsatz in der Adresse geladen, wie nach einer Buchung; der Filter nimmt ihn wieder heraus
+  await gehe(page, `/bank?filter=alle&umsatz=${vorauswahl.slice("tx-".length)}`);
+  await filtern(page, "Abgänge");
+  await expect(markiert).toBeVisible();
+  await expect(markiert).not.toHaveId(vorauswahl);
+  await warteAufSeite(page);
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await filtern(page, "Abgänge");
+  await server.wartet();
+  await expect(markiert).toHaveId(vorauswahl, { timeout: 2_000 });
+  await server.freigeben();
+});
+
+test("Zurück in einer Liste, die für einen anderen als ihren ersten Umsatz geladen war, steht im Panel keiner der anderen Liste", async ({ page }) => {
+  await gehe(page, "/bank?filter=zugeordnet");
+  const zeile = page.locator(".tx-row").filter({ hasText: "Hafen Immobilien GmbH" });
+  await umsatzWaehlen(zeile);
+  // Ein zweiter Klick lädt die Liste für diesen Umsatz neu, wie nach einer Buchung mitten in der Liste
+  await mitServerAufrufen(page, () => zeile.click());
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await filtern(page, /^Offen · /);
+  await expect(panel).toContainText("Rheinpixel GmbH");
+  await warteAufSeite(page);
+  const server = await serverAnhalten(page);
+  server.anhalten();
+  await filtern(page, "Zugeordnet");
+  await server.wartet();
+  await expect(zeile).toBeVisible();
+  await expect(panel).not.toContainText("Rheinpixel GmbH", { timeout: 2_000 });
+  await server.freigeben();
+  await expect(page.locator(".tx-row.selected")).toContainText("Finanzamt Regensburg");
 });
 
 test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {

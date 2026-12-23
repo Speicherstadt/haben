@@ -45,6 +45,7 @@ export function contactOut(contact: Contact, baseUrl: string, tags: readonly { n
     isSammelkontakt: contact.isSammelkontakt,
     defaultFormat: contact.defaultFormat,
     language: contact.language,
+    paymentTermDays: contact.paymentTermDays,
     taxTreatment: gespeicherteKontaktVorgabe(contact.taxTreatment),
     taxExemption: contact.taxExemption,
     lieferanschriften: contact.lieferanschriften.map((address) => ({ adresszusatz: "", ...address })),

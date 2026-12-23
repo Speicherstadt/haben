@@ -7,6 +7,8 @@
 /** Was Haben über die eigene Firma weiß; leere Angaben tragen zu keiner Regel bei */
 export interface OwnCompany {
   name: string;
+  /** Namenszusatz (#1361): Eigene E-Rechnungen nennen ihn hinter dem Namen (BT-27) */
+  namenszusatz?: string;
   ustId: string;
   /** Steuernummer in jeder bekannten Schreibweise (wie eingetragen, ELSTER-Format); verglichen werden nur die Ziffern */
   steuernummern: string[];

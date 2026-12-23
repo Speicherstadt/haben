@@ -97,6 +97,15 @@ describe("Offenes Factoring", () => {
     expect(validateForFormat(doc)).toContain("Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden");
   });
 
+  it("meldet ihn auch mit dem Namenszusatz, so steht er in BT-27 (BR-17, #1361)", () => {
+    const seller = { ...invoice.seller, namenszusatz: "Inh. Erika Beispiel" };
+    const meldungen = (name: string) => validateForFormat({ ...invoice, seller, factoring: { ...factoring, name } });
+    const meldung = "Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden";
+    expect(meldungen(`${seller.name}, Inh. Erika Beispiel`)).toContain(meldung);
+    expect(meldungen(seller.name)).toContain(meldung);
+    expect(meldungen(factoring.name)).not.toContain(meldung);
+  });
+
   it("meldet gespeichertes Factoring bei einer vollständig verrechneten Schlussrechnung", () => {
     const doc = { ...invoice, variant: "schluss" as const, totals: { net: 0, tax: 0, gross: 0, taxes: [] } };
     expect(validateForFormat(doc)).toContain("Ein abweichender Zahlungsempfänger setzt einen positiven Zahlbetrag voraus");

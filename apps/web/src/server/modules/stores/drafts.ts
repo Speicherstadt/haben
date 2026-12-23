@@ -1,4 +1,4 @@
-import { formatEuro, formatRateMonth, inEuVatArea, sitzImInland, vatTerritory, type TaxTreatment } from "@haben/core";
+import { formatEuro, formatRateMonth, inEuVatArea, sitzImInland, vatTerritory, type TaxTreatment, zahlungsVorgabe } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import type { StoreSettlement } from "@haben/import";
 import { eq } from "drizzle-orm";
@@ -69,7 +69,7 @@ export async function createSettlementDrafts(actor: string, store: Store, settle
     return outcome;
   }
   const [contact] = await db
-    .select({ name: schema.contacts.name, land: schema.contacts.land, plz: schema.contacts.plz })
+    .select({ name: schema.contacts.name, land: schema.contacts.land, plz: schema.contacts.plz, paymentTermDays: schema.contacts.paymentTermDays })
     .from(schema.contacts)
     .where(eq(schema.contacts.id, contactId));
   const treatment = contact ? storeTreatment(contact.land, contact.plz) : null;
@@ -77,7 +77,8 @@ export async function createSettlementDrafts(actor: string, store: Store, settle
     outcome.messages.push(`Rechnungsentwürfe an ${label}: Der gewählte Kontakt fehlt oder sitzt ${sitzImInland(land.inland)}.`);
     return outcome;
   }
-  if ((await loadCompany()).kleinunternehmer) {
+  const company = await loadCompany();
+  if (company.kleinunternehmer) {
     outcome.messages.push(
       `Rechnungsentwürfe an ${label}: Als Kleinunternehmer legt Haben keine an; wie du an den Store abrechnest, klärst du mit deiner Steuerberatung.`,
     );
@@ -85,6 +86,8 @@ export async function createSettlementDrafts(actor: string, store: Store, settle
   }
 
   const defaults = await newDraftDefaults(today);
+  // Zahlungsziel der Store-Gesellschaft (#2585); bezahlt wird über den Store, Skonto passt nicht
+  const zahlung = zahlungsVorgabe(company, { paymentTermDays: contact.paymentTermDays, skonto: [] });
   for (const settlement of settlements) {
     if (settlement.euro === null) continue;
     if (settlement.net <= 0) {
@@ -97,8 +100,7 @@ export async function createSettlementDrafts(actor: string, store: Store, settle
       contactId,
       serviceFrom: settlement.periodFrom,
       serviceTo: settlement.periodTo,
-      // Bezahlt wird über den Store; Skonto passt nicht
-      skonto: [],
+      ...zahlung,
       intro: "",
       note: "",
       taxTreatment: treatment,

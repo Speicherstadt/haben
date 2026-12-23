@@ -14,7 +14,6 @@ import {
   type ServicePeriodMode,
   section4Note,
   fixedRate,
-  type KontaktSteuer,
   TAX_TREATMENTS,
   type TaxTreatment,
   lineAmount,
@@ -23,7 +22,7 @@ import {
 import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
-import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
+import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -40,7 +39,7 @@ import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import { SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
-import { useVorlageSteuer } from "./use-vorlage-steuer.ts";
+import { useVorlageSteuer, type VorlageVorgaben } from "./use-vorlage-steuer.ts";
 
 export type RecurringValues = {
   name: string;
@@ -92,8 +91,8 @@ export function RecurringForm({
   onSubmit,
 }: {
   initial: RecurringValues;
-  /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit der Umsatzsteuer-Vorgabe des Kunden (#2512) */
-  contacts: (ContactChoice & Partial<KontaktSteuer>)[];
+  /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
+  contacts: (ContactChoice & VorlageVorgaben)[];
   /** Kopf- und Fußtexte zum Einfügen */
   textBlocks?: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */
@@ -119,6 +118,8 @@ export function RecurringForm({
     gespeichert: initial.contactId !== "",
     contacts,
     kleinunternehmer,
+    // Eine neue Vorlage beginnt mit dem Ziel aus den Firmendaten; an einer gespeicherten bleibt es ohnehin
+    firmenZahlungsziel: initial.paymentTermDays,
     v,
     set,
     setLines,
@@ -363,11 +364,7 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
         : v.endDate < v.nextDate
           ? "Letzte Rechnung darf nicht vor der nächsten liegen."
           : null,
-    term: !validTerm
-      ? "Zahlungsziel muss eine ganze Zahl von 0 bis 120 sein."
-      : validDate && !invoiceRecurrenceDueDate(v.nextDate, term, null)
-        ? RECURRING_DUE_DATE_ERROR
-        : null,
+    term: !validTerm ? ZAHLUNGSZIEL_FEHLER : validDate && !invoiceRecurrenceDueDate(v.nextDate, term, null) ? RECURRING_DUE_DATE_ERROR : null,
     tax: taxIssues[0] ?? null,
     exemption: befreiungFehlt(v.taxTreatment, taxNote),
   };

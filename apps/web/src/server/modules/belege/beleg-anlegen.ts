@@ -2,12 +2,14 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
-import { storeFile } from "../../storage.ts";
+import { sha256Of, storeFile } from "../../storage.ts";
+import { costCentersByCode, type CostCenterCodes } from "../kostenstellen/index.ts";
 import { melden } from "../webhooks/index.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
 import { updateDocumentIn } from "./beleg-speichern.ts";
 import { findDocumentByReference, type DocumentReference } from "./external-reference.ts";
-import { sperreEigeneKonten, sperreKostenstellen } from "./positionen.ts";
+import { vorgabePosition } from "./kostenstellen-vorgabe.ts";
+import { schreibePositionen, sperreEigeneKonten, sperreKostenstellen } from "./positionen.ts";
 
 /**
  * Beleg mit dieser Datei; nach einem Storno mit Neuerfassung (#237) der neueste, also die Neuerfassung. Belege aus einem
@@ -29,18 +31,38 @@ export interface UploadResult {
   duplicate: boolean;
 }
 
-/** Legt die Datei unter der Sperre bis zum Commit der Belegzeile ab, mit `fields` gleich ausgefüllt. */
+export interface UploadOptions {
+  /** Nimmt Auslesung und Textebene entgegen, die nach der Antwort weiterlaufen; ohne wartet der Upload darauf */
+  background?: (work: Promise<void>) => void;
+  reference?: DocumentReference;
+  note?: string;
+  /** Duplikat (#1295): Diese Felder stehen am Beleg, ausgelesen wird dann nichts */
+  fields?: DocumentInput;
+  /** Kennungen als Vorgabe für alle betrieblichen Positionen (REST-API, #3501); nicht zusammen mit `fields` */
+  kostenstellen?: Partial<CostCenterCodes>;
+}
+
+/**
+ * Legt die Datei unter der Sperre bis zum Commit der Belegzeile ab, mit `fields` gleich ausgefüllt, sonst mit den
+ * Kostenstellen (Kennungen) als Vorgabe an einer leeren Position (#3501).
+ */
 export async function insertDocument(
   actor: string,
   row: { bytes: Uint8Array; filename: string; mimeType: string; note: string; reference: DocumentReference | null },
   fields: DocumentInput | null,
+  kostenstellen: Partial<CostCenterCodes> = {},
 ): Promise<UploadResult> {
   const { bytes, reference, ...values } = row;
   // Vor dem Speichern: Wer dieselbe Referenz erneut schickt, hinterlässt keine zweite Datei
   const known = reference && (await findDocumentByReference(reference));
   if (known) return { id: known.id, duplicate: true };
 
+  const mitVorgabe = Boolean(kostenstellen.kost1 || kostenstellen.kost2);
   return withActor(actor, async (tx) => {
+    // Geprüft, bevor die Datei gespeichert wird; ein vorhandener Beleg geht vor, auch wenn die Kostenstelle inzwischen archiviert ist
+    const vorhanden = mitVorgabe ? await latestWithFile(tx, sha256Of(bytes)) : null;
+    if (vorhanden) return { id: vorhanden, duplicate: true };
+    const vorgabe = mitVorgabe ? await costCentersByCode(tx, kostenstellen) : {};
     const sha256 = await storeFile(bytes, tx);
     const existing = await latestWithFile(tx, sha256);
     if (existing) return { id: existing, duplicate: true };
@@ -60,6 +82,7 @@ export async function insertDocument(
       .returning({ id: schema.documents.id });
     if (!created) return { id: (await latestWithFile(tx, sha256))!, duplicate: true };
     if (fields) await updateDocumentIn(tx, created.id, fields);
+    else if (mitVorgabe) await schreibePositionen(tx, created.id, vorgabePosition(vorgabe));
     await melden(tx, "beleg.hochgeladen", created.id);
     return { id: created.id, duplicate: false };
   }).catch(async (error: unknown) => {

@@ -1,0 +1,54 @@
+{
+  "Email": {
+    "objects": [
+      {
+        "id": "8001",
+        "objectName": "Email",
+        "additionalInformation": null,
+        "create": "2025-12-31T23:40:00+01:00",
+        "update": "2025-12-31T23:40:00+01:00",
+        "object": { "id": "5003", "objectName": "Invoice" },
+        "from": "<anon>",
+        "to": "<anon>,<anon>",
+        "subject": "Rechnung RE-1",
+        "text": "<anon>",
+        "sevClient": { "id": "1", "objectName": "SevClient" }
+      },
+      {
+        "id": "8002",
+        "objectName": "Email",
+        "additionalInformation": null,
+        "create": "2026-01-01T00:10:00+01:00",
+        "update": "2026-01-01T00:10:00+01:00",
+        "object": { "id": "6008", "objectName": "Order" },
+        "from": "<anon>",
+        "to": "<anon>",
+        "subject": "Angebot",
+        "text": "<anon>",
+        "sevClient": { "id": "1", "objectName": "SevClient" }
+      }
+    ]
+  },
+  "Document": {
+    "objects": [
+      {
+        "id": "3050",
+        "objectName": "Document",
+        "additionalInformation": null,
+        "create": "2025-12-31T23:39:00+01:00",
+        "update": "2025-12-31T23:39:00+01:00",
+        "documentNumber": null,
+        "createUser": { "id": "9005", "objectName": "SevUser" },
+        "updateUser": { "id": "9005", "objectName": "SevUser" },
+        "mimeType": "application/pdf",
+        "description": null,
+        "sevClient": { "id": "1", "objectName": "SevClient" },
+        "filename": "<anon>",
+        "status": "100",
+        "extension": "pdf",
+        "filesize": "1234",
+        "contentHash": "0000000000000000000000000000000000000000000000000000000000003050"
+      }
+    ]
+  }
+}
