@@ -37,6 +37,15 @@ describe("easybank-Kreditkarte (Excel, #3864)", () => {
     expect([auszug.periodFrom, auszug.periodTo]).toEqual([undefined, "2026-12-23"]);
   });
 
+  // Neben „vorgemerkt“ gibt es „noch nicht abgerechnet“, dann schon mit Buchungsdatum
+  it("behandelt „noch nicht abgerechnet“ wie vorgemerkt, auch mit Buchungsdatum", () => {
+    const datei = easybankDatei({ umsaetze: [easybankUmsatz({ betrag: "-50,00 €", status: "noch nicht abgerechnet" })] });
+    const auszug = lesen(datei);
+    expect(auszug.transactions).toEqual([]);
+    expect(auszug.closingBalance).toBe(-750_00);
+    expect(auszug.warnings).toEqual(["1 vorgemerkter Umsatz wurde übersprungen."]);
+  });
+
   it("nimmt die zweite Spalte „Buchungsdatum“ als Buchungsdatum und die erste als Wertstellung", () => {
     const [erster] = lesen(easybankDatei()).transactions;
     expect([erster!.bookingDate, erster!.valueDate]).toEqual(["2026-12-01", "2026-11-29"]);
