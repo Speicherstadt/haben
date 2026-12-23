@@ -240,7 +240,7 @@ async function prepare(form: AnnualForm, year: number, options: AnnualSubmitOpti
   const betriebe = form === "euer" ? await ustZahlungenZumEinfrieren(year) : null;
   const stand = options.berichtigung ? {} : await betriebeZumFesthalten(db, year, betriebId);
   const figures = { ...daten, ...(betriebe && { [UST_ZAHLUNGEN_BETRIEBE]: betriebe }), ...stand };
-  return { xml, daten: { form, year, betriebId, figures, correctsId: options.berichtigung ? already!.id : null } };
+  return { xml, daten: { form, year, betriebId, betriebName: betrieb?.name, figures, correctsId: options.berichtigung ? already!.id : null } };
 }
 
 /** Firmendaten und Werte des Jahres (mit `betrieb`: die Anlage EÜR dieses Betriebs); Fehler aus den Prüfungen brechen ab */

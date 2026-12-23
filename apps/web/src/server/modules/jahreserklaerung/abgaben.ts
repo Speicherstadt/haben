@@ -118,13 +118,18 @@ export interface GesendeteErklaerung {
   year: number;
   figures: Record<string, unknown>;
   correctsId: string | null;
+  /** Anlage EÜR je Betrieb (#484) */
+  betriebId?: string | null;
+  /** Nur für den Titel: Die unklare Übermittlung sperrt alle Betriebe des Jahres, er sagt, bei welchem nachzufragen ist */
+  betriebName?: string | undefined;
 }
 
 /** Alle Jahreserklärungen und die E-Bilanz verwenden denselben Übertragungsnachweis */
 export const jahreserklaerungAbgabe: Abgabeart<GesendeteErklaerung, "jahreserklaerung"> = {
   art: "jahreserklaerung",
-  titel: ({ form, year }) => `${FORM_LABEL[form]} ${year}`,
+  titel: ({ form, year, betriebName }) => `${FORM_LABEL[form]} ${year}${betriebName ? ` „${betriebName}“` : ""}`,
   protokollieren: async (tx, versuch) => {
-    await tx.insert(schema.annualSubmissions).values({ ...versuch.daten, ...protokollSpalten(versuch) });
+    const { betriebName: _nurTitel, ...daten } = versuch.daten;
+    await tx.insert(schema.annualSubmissions).values({ ...daten, ...protokollSpalten(versuch) });
   },
 };
