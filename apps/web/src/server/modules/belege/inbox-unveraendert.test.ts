@@ -74,12 +74,12 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
   };
   const anzahl = async (tabelle: "documents" | "inbox_messages" | "inbox_outgoing") => Number((await sql`select count(*) from ${sql(tabelle)}`)[0]!.count);
   /** Lässt das Ablegen jeder Datei „kaputt….pdf“ in der Datenbank scheitern, solange `run` läuft */
-  const kaputtAblehnen = async (run: () => Promise<unknown>) => {
-    await sql`alter table documents add constraint test_kaputt check (filename not like 'kaputt%')`;
+  const kaputtAblehnen = async (run: () => Promise<unknown>, name = "test_kaputt") => {
+    await sql`alter table documents add constraint ${sql(name)} check (filename not like 'kaputt%')`;
     try {
       await run();
     } finally {
-      await sql`alter table documents drop constraint test_kaputt`;
+      await sql`alter table documents drop constraint ${sql(name)}`;
     }
   };
 
@@ -135,6 +135,15 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect(geladen).toEqual(["Mail-51", "Mail-52", "Mail-53"]);
   }, 60_000);
 
+  it("findet unter Hunderten liegen gebliebener Mails die neuen, jede einmal", async () => {
+    await einstellen();
+    for (let n = 1; n <= 402; n++) await liefern("Belege", `Mail-${n}`);
+    // Alle außer der ersten und der letzten sind schon abgelegt
+    await sql`insert into inbox_messages (message_id, sender, subject) select '<Mail-' || n || '@funknetz.example>', '', '' from generate_series(2, 401) n`;
+    expect(await abrufen()).toMatchObject({ messages: 2, documents: 2 });
+    expect(geladen).toEqual(["Mail-1", "Mail-402"]);
+  }, 60_000);
+
   it("lädt auch eine zu große Mail und eine mit unbrauchbarem Anhang nur einmal", async () => {
     await einstellen();
     await liefern("Belege", "Riesig");
@@ -185,6 +194,20 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     await abrufen();
     expect(geladen).toEqual([]);
     expect(geaendert).toEqual([]);
+  });
+
+  it("protokolliert einen anderen Fehler derselben Mail, und mit „Als gelesen markieren“ weiter jeden Versuch", async () => {
+    await einstellen();
+    await liefern("Belege", "Schaden", { datei: "kaputt.pdf" });
+    await kaputtAblehnen(abrufen);
+    await kaputtAblehnen(abrufen, "test_anders");
+    expect((await sql`select skipped[1] as grund from inbox_messages order by created_at`).map((row) => row.grund)).toEqual([
+      expect.stringContaining("test_kaputt"),
+      expect.stringContaining("test_anders"),
+    ]);
+    await einstellen("seen");
+    await kaputtAblehnen(abrufen, "test_anders");
+    expect(await anzahl("inbox_messages")).toBe(3);
   });
 
   it("versucht gescheiterte Mails erst nach den neuen, damit sie keine aufhalten", async () => {
