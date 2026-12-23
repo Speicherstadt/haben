@@ -77,7 +77,7 @@ Für jeden Mitarbeiter der Stufen A und B, der im ganzen Monat beschäftigt ist 
 | --- | --- |
 | nicht hinterlegt | Für das Jahr fehlen Programmablaufplan oder Werte für Minijobs |
 | nicht unterstützt | Ein Fall aus der Liste oben, etwa ein Teilmonat |
-| ungültig | Eine Angabe passt nicht, etwa ein Minijob über 603 € oder ein Monat außerhalb der Beschäftigung |
+| ungültig | Eine Angabe passt nicht, etwa ein Minijob über der Verdienstgrenze des jeweiligen Jahres oder ein Monat außerhalb der Beschäftigung |
 
 Im Entwurf kannst du für diesen Monat ein anderes Entgelt eintragen und **Neu berechnen**.
 
@@ -129,7 +129,7 @@ Nicht gebucht werden die Beiträge zur Berufsgenossenschaft (jährlich nach Besc
 
 ## Lohnsteuer-Anmeldung
 
-Die Lohnsteuer-Anmeldung für 2025 unterstützt Haben nicht.
+Für Zahltage im Jahr 2025 unterstützt Haben keine Lohnsteuer-Anmeldung und zeigt dafür keine Frist an. Ein Dezemberlohn mit Zahltag am 5. Januar 2026 zählt zur Anmeldung für 2026.
 
 Die einbehaltene Lohnsteuer meldest du dem Finanzamt bis zum 10. nach Ablauf jedes Anmeldungszeitraums an und zahlst sie (§ 41a Abs. 1 EStG). Unter **Personal › Lohn › Lohnsteuer-Anmeldung** rechnet Haben die Anmeldung aus den festgeschriebenen Abrechnungen, prüft und sendet sie wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben); danach ist die [Frist](fristen.md) erledigt.
 
