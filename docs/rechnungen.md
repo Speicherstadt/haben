@@ -164,6 +164,7 @@ Der Editor listet auf, was noch fehlt:
 - Kunde gewählt, mindestens eine Position.
 - Umsatzsteuer passt (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)), auch zum Kleinunternehmerstatus.
 - Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
+- Ergeben die Positionen zu 0 % auf „Regulär“ zusammen nicht 0,00 €, fragt Haben nach: Sie zählen als [Umsatz zum Nullsatz](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) (Photovoltaik, Kz 87). Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und wird nicht versendet; diese schreibst du jedes Mal von Hand fest. Ein Storno und die Korrektur einer übernommenen Rechnung fragen nicht.
 - Eine Rechnung braucht einen positiven Gesamtbetrag, eine Rechnungskorrektur einen negativen. Eine Rechnung nur aus Positionen zu 0,00 € lässt sich deshalb nicht festschreiben.
 - GmbH und UG: Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor einen Hinweis; festschreiben geht trotzdem.
 - Festgeschrieben wird der Stand, den der Editor zeigt. Hat ihn inzwischen etwas anderes geändert, etwa ein zweiter Tab, die REST-API oder der Abruf eines Wechselkurses, bleibt der Entwurf; lade die Seite neu und prüfe ihn. Das gilt auch für Angebot und Lieferschein.
@@ -425,7 +426,7 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 
 1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege.md#belege-per-e-mail) oder über die [REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem).
 2. Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistungszeitraum, Steuer je Satz und den Kunden vor; sonst trägst du die Angaben ein.
-3. Kunde und Steuerbehandlung prüfen, bei steuerfreien Umsätzen die Befreiungsvorschrift, bei Leistungen ins Ausland das Land des tatsächlichen Leistungsorts. Beim Verkauf einer Anlage **Verkauf aus dem Anlagevermögen** auf **Ja** stellen ([Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen)). Bei Soll **Leistung von** und **Leistung bis** eintragen, wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum.
+3. Kunde und Steuerbehandlung prüfen, bei steuerfreien Umsätzen die Befreiungsvorschrift, bei Leistungen ins Ausland das Land des tatsächlichen Leistungsorts. Beim Verkauf einer Anlage **Verkauf aus dem Anlagevermögen** auf **Ja** stellen ([Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen)). Bei einer [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen) den Leistungstag oder Leistungszeitraum eintragen, auch wenn die Zahlung im selben Monat eingeht. Bei Soll die Angaben auch dann eintragen, wenn Leistung und Rechnung in verschiedene Monate fallen.
 4. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
 5. **Übernehmen** und die Rückfrage mit Nummer, Kunde und Betrag bestätigen. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
 
@@ -447,7 +448,7 @@ Die übrigen bleiben mit ihrem Grund stehen, auch eine Rechnung mit Rückfrage z
 
 | Geht nicht | was du tust |
 | --- | --- |
-| Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung erkennt Haben sie nicht: übernimm nur Rechnungen über erbrachte Leistungen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
+| Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung musst du sie selbst erkennen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
 | Margenbesteuerung (§ 25 UStG), Dreiecksgeschäft, § 13b außer Bauleistung, steuerpflichtige und steuerfreie Positionen auf einer Rechnung | von Hand im Editor erfassen |
 | Steuer lässt sich nicht centgenau aus Netto je Satz nachbilden | Beträge wie auf der Rechnung prüfen; sonst von Hand erfassen |
 | Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen | Nummer im Fremdsystem ändern |

@@ -229,6 +229,12 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(Object.keys(encoding).sort()).toEqual(["datei", "file"]);
     expect(upload.properties).toHaveProperty("externalSource");
     expect(upload.properties).not.toHaveProperty("supplierName");
+    // Die Kostenstelle als Kennung (#3501); die Position nennt sie wie die Anlage
+    expect(upload.properties.kost1!.description).toMatch(/Kennung/);
+    expect(upload.properties.kost2!.description).toMatch(/Kennung/);
+    expect((post.responses as Record<string, { description: string }>)["422"]!.description).toMatch(/Kostenstelle/);
+    const position = (doc.components.schemas.Document as { properties: { lines: { items: { properties: Record<string, unknown> } } } }).properties.lines.items;
+    expect(position.properties).toHaveProperty("costCenters");
     const get = (doc.paths["/belege/{id}"] as Record<string, { security: unknown }>).get!;
     expect(get.security).toEqual([{ token: ["belege:lesen"] }]);
     expect(post).toMatchObject({ security: [{ token: ["belege:anlegen"] }] });

@@ -4,8 +4,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import type { FormEvent } from "react";
 import { downloadFrom } from "../lib/download.ts";
-import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
-import { finalizeInvoiceDraft, removeInvoiceDraft, saveInvoiceDraft } from "../server/functions/invoices.ts";
+import type { FestschreibBestaetigung } from "../lib/festschreib-bestaetigung.ts";
+import { finalizeInvoiceDraft } from "../server/functions/invoice-finalize.ts";
+import { removeInvoiceDraft, saveInvoiceDraft } from "../server/functions/invoices.ts";
 import { finalizeQuoteDraft, removeQuoteDraft, saveQuoteDraft } from "../server/functions/quotes.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 import type { InvoiceEditorFigures } from "./use-invoice-editor-figures.ts";
@@ -86,11 +87,26 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
 }
 
 /**
- * Festschreiben, bei Rechnungen mit der Rückfrage zur Kleinunternehmergrenze. Festgeschrieben wird nur der Stand, den das
+ * Festschreiben, bei Rechnungen mit den Rückfragen zur Kleinunternehmergrenze und zu 0 % auf „Regulär“. Festgeschrieben wird nur der Stand, den das
  * Formular zeigt; hat ihn inzwischen ein anderer Tab geändert, lehnt der Server ab (draft-version.ts)
  */
 function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?: string) => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
-  const { anhangLaeuft, dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setNotice, setUmsatzwarnung, shownVersion } = editor;
+  const {
+    anhangLaeuft,
+    dirty,
+    id,
+    initialId,
+    pruefe,
+    quote,
+    reload,
+    run,
+    setConfirming,
+    setNeuerEntwurf,
+    setNotice,
+    setNullsatzfrage,
+    setUmsatzwarnung,
+    shownVersion,
+  } = editor;
   const finalize = useServerFn(finalizeInvoiceDraft);
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
@@ -122,10 +138,14 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?
     });
   };
 
-  async function finalizeSaved(savedId: string, version: string, bestaetigt?: UmsatzgrenzeBestaetigung) {
+  async function finalizeSaved(savedId: string, version: string, bestaetigt?: FestschreibBestaetigung) {
     const result = await finalize({ data: { id: savedId, version, bestaetigt } });
     if (result.status === "umsatzgrenze") {
       setUmsatzwarnung({ ...result, version });
+      return;
+    }
+    if (result.status === "nullsatz") {
+      setNullsatzfrage({ id: result.id, netto: result.netto, version });
       return;
     }
     if (initialId === null) await openSaved(result.id);

@@ -15,14 +15,18 @@ export function useAusfuehren(detail: Detail, nextOpenId: string | undefined) {
   const action = useAction();
   const [stand, setStand] = useState({ detail, erledigt: false });
   if (stand.detail !== detail) setStand({ detail, erledigt: false });
-  const runAndAdvance = (work: () => Promise<unknown>, completes: boolean) =>
-    action.run(async () => {
+  const runAndAdvance = async (work: () => Promise<unknown>, completes: boolean) => {
+    const gelungen = await action.run(async () => {
       await work();
       setStand((bisher) => ({ ...bisher, erledigt: true }));
       if (completes && nextOpenId) await navigate({ search: (prev) => ({ ...prev, umsatz: nextOpenId }), replace: true });
       // Der Wechsel allein lädt die Liste nicht neu (bank.tsx, loaderDeps); nach der Buchung braucht sie den neuen Stand
       await router.invalidate();
     });
+    // Ohne neue Details bliebe das Panel sonst für immer gesperrt; einen veralteten Rest weist der Server ab
+    if (!gelungen) setStand((bisher) => ({ ...bisher, erledigt: false }));
+    return gelungen;
+  };
   const run = (work: () => Promise<unknown>) => runAndAdvance(work, false);
   return { busy: action.busy || stand.erledigt, notice: action.notice, run, runAndAdvance };
 }

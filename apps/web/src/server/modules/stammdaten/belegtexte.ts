@@ -1,4 +1,4 @@
-import { ANGEBOT_PLATZHALTER, RECHNUNG_PLATZHALTER } from "@haben/core";
+import { ANGEBOT_PLATZHALTER, eigenerSatz, MAX_SATZ, RECHNUNG_PLATZHALTER } from "@haben/core";
 import { BELEGTEXT_VORLAGEN, belegtextProblem, type BelegtextSlug, type BelegtextSprache } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -19,6 +19,14 @@ function alterZahlungssatzProblem(text: string, slug: keyof typeof alteZahlungss
   if (/[{}]/.test(text.replace(/\{\w+\}/g, ""))) return "Ungültiger Platzhalter.";
   return null;
 }
+
+/** Eigener Satz unter der Summe (#1211) in den Firmendaten; die Vorgabe selbst wird leer, fehlt = unverändert */
+export const satzSchema = (art: Parameters<typeof eigenerSatz>[1]) =>
+  z
+    .string()
+    .transform((text) => eigenerSatz(text, art))
+    .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
+    .optional();
 
 export const belegtextSchema = z.object({
   slug: slugSchema,

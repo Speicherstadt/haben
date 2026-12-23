@@ -3970,6 +3970,27 @@
       "when": 1797968899938,
       "tag": "0566_bank_kreditkarte_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 567,
+      "version": "7",
+      "when": 1797972664504,
+      "tag": "0567_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 568,
+      "version": "7",
+      "when": 1797972684878,
+      "tag": "0568_zahlungsstand_umzug_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 569,
+      "version": "7",
+      "when": 1797984773575,
+      "tag": "0569_namenszusatz",
+      "breakpoints": true
     }
   ]
 }

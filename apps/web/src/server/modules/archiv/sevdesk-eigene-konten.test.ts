@@ -19,6 +19,8 @@ const EIGENE: Record<string, [string, string]> = {
   zinsen233a: ["2105", "7308"],
   verspaetung: ["4396", "6436"],
   tanken: ["4530", "6530"],
+  bewirtung: ["4650", "6640"],
+  bewirtungNicht: ["4654", "6644"],
 };
 
 describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSystemNumber (Postgres)", () => {
@@ -74,16 +76,22 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     direction?: "einnahme" | "ausgabe";
     open?: boolean;
     tip?: number;
+    /** Zweite Position ohne Umsatzsteuer auf einem anderen Konto */
+    second?: { account: string; net: number };
+    /** Buchhaltungsversion 2.0: Nummern nach SKR03 und SKR04 in der Position statt im Kontostamm */
+    datev?: [string, string];
   }) {
     const tax = values.tax ?? 0;
     const rate = tax === 0 ? 0 : 1900;
     const categories = [{ categoryId: values.account, name: "", rate, net: values.net, tax }];
     if (values.tip) categories.push({ categoryId: values.account, name: "", rate: 0, net: values.tip, tax: 0 });
-    const net = values.net + (values.tip ?? 0);
-    const taxes = values.tip
+    if (values.second) categories.push({ categoryId: values.second.account, name: "", rate: 0, net: values.second.net, tax: 0 });
+    const untaxed = (values.tip ?? 0) + (values.second?.net ?? 0);
+    const net = values.net + untaxed;
+    const taxes = untaxed
       ? [
           { rate, net: values.net, tax },
-          { rate: 0, net: values.tip, tax: 0 },
+          { rate: 0, net: untaxed, tax: 0 },
         ]
       : [{ rate, net, tax }];
     const payment = values.open
@@ -99,7 +107,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
       id: values.number,
       creditDebit: values.direction === "einnahme" ? "D" : "C",
       tip: values.tip ? String(values.tip / 100) : "0",
-      positions: [{ id: `${values.number}-1`, accountingType: { id: values.account, objectName: "AccountingType" } }],
+      positions: [values.account, ...(values.second ? [values.second.account] : [])].map((id, i) => ({
+        id: `${values.number}-${i + 1}`,
+        ...(values.datev
+          ? { accountDatev: { id, objectName: "AccountDatev", number03: values.datev[0], number: values.datev[1] } }
+          : { accountingType: { id, objectName: "AccountingType" } }),
+      })),
     };
     const [row] =
       await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, due_date, status, contact_name, net, tax, gross,
@@ -162,6 +175,79 @@ describe.skipIf(!testDatabaseUrl)("Eigene Konten aus sevDesk mit accountingSyste
     const items = await legacy.openLegacyItems("2025-12-31");
     expect(items.find((i) => i.number === "E-6")?.blocker).toBe("Darlehen – kein offener Posten; die Zahlung im Bankabgleich als „Darlehen“ zuordnen");
     expect(items.find((i) => i.number === "E-7")?.blocker).toMatch(/^Gewerbesteuer oder nicht abziehbare Nebenleistung zu Steuern – keine Betriebsausgabe/);
+  });
+
+  it.each(["1", "2"] as const)(
+    "sevDesk-Konto mit accountingSystem %s: sperrt einen offenen Beleg ganz auf nicht abzugsfähiger Bewirtung, nicht die Aufteilung 70 zu 30",
+    async (system) => {
+      await setup(system);
+      await voucher({ number: "E-10", account: "bewirtungNicht", net: 10_000, open: true });
+      await voucher({ number: "E-11", account: "bewirtungNicht", net: 10_000, tax: 1_900, tip: 500, open: true });
+      await voucher({ number: "E-12", account: "bewirtung", net: 7_000, tax: 1_900, second: { account: "bewirtungNicht", net: 3_000 }, open: true });
+      const items = await legacy.openLegacyItems("2025-12-31");
+      const blocker = (number: string) => items.find((i) => i.number === number)?.blocker;
+      expect(blocker("E-10")).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+      expect(blocker("E-11")).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+      // Übernehmbar bis auf die Datei, die dieser Test nicht anlegt: Haben teilt die ganze Bewirtung selbst in 70 und 30 %
+      expect(blocker("E-12")).toBe("keine Datei aus sevDesk");
+    },
+  );
+
+  it("Buchhaltungsversion 2.0: sperrt ebenso nach den Nummern in der Position", async () => {
+    await setup("1");
+    await voucher({ number: "E-13", account: "d1", net: 10_000, datev: ["4654", "6644"], open: true });
+    await voucher({ number: "E-14", account: "d2", net: 10_000, datev: ["4650", "6640"], open: true });
+    const items = await legacy.openLegacyItems("2025-12-31");
+    expect(items.find((i) => i.number === "E-13")?.blocker).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+    expect(items.find((i) => i.number === "E-14")?.blocker).toBe("keine Datei aus sevDesk");
+  });
+
+  it("GmbH: sperrt nicht abzugsfähige Bewirtung nicht, die Übernahme bucht dort nur Saldenvortrag an Verbindlichkeiten", async () => {
+    await setup("1");
+    await sql`update company set rechtsform = 'gmbh'`;
+    await voucher({ number: "E-15", account: "bewirtungNicht", net: 10_000, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-15")?.blocker).toBe("keine Datei aus sevDesk");
+  });
+
+  it.each([
+    [2026, /^keine Datei aus sevDesk$/],
+    [2027, /^Ganz nicht abzugsfähige Bewirtung/],
+  ])("Einzelunternehmen mit Bilanz ab %s: für die Sperre zählt der Tag nach dem Stichtag", async (jahr, grund) => {
+    await setup("1");
+    // Der Bilanzbeginn entsteht sonst nur mit festgeschriebener Eröffnung
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update company set bilanz_ab_jahr = ${jahr}, bilanz_einstieg = 'wechsel'`;
+    });
+    await voucher({ number: "E-16", account: "bewirtungNicht", net: 10_000, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-16")?.blocker).toMatch(grund);
+  });
+
+  it("eine Position ohne Betrag hebt die Sperre nicht auf", async () => {
+    await setup("1");
+    await voucher({ number: "E-19", account: "bewirtungNicht", net: 10_000, second: { account: "bewirtung", net: 0 }, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-19")?.blocker).toMatch(/^Ganz nicht abzugsfähige Bewirtung/);
+  });
+
+  it("umnummeriertes Konto: zeigt die Bewirtung als unklar, neben klar abziehbarer bleibt der Beleg übernehmbar", async () => {
+    await setup("1");
+    const frueher = { id: "bewirtungNicht", objectName: "AccountingType", name: "Eigenes Konto", skr03: "4650", skr04: null };
+    await sql`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw) values (${importId}, ${frueher.id}, ${JSON.stringify(frueher)}::jsonb)`;
+    await voucher({ number: "E-17", account: "bewirtungNicht", net: 10_000, open: true });
+    await voucher({ number: "E-18", account: "bewirtung", net: 7_000, second: { account: "bewirtungNicht", net: 3_000 }, open: true });
+    const items = await legacy.openLegacyItems("2025-12-31");
+    expect(items.find((i) => i.number === "E-17")?.blocker).toMatch(/^Bewirtung unklar/);
+    expect(items.find((i) => i.number === "E-18")?.blocker).toBe("keine Datei aus sevDesk");
+  });
+
+  it("Positionen teils ganz nicht abziehbar, teils unklar: der Grund ist „Bewirtung unklar“", async () => {
+    await setup("1");
+    for (const skr03 of ["4650", "4654"]) {
+      const raw = { id: "umnummeriert", objectName: "AccountingType", name: "Eigenes Konto", skr03, skr04: null };
+      await sql`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw) values (${importId}, ${raw.id}, ${JSON.stringify(raw)}::jsonb)`;
+    }
+    await voucher({ number: "E-20", account: "bewirtungNicht", net: 10_000, second: { account: "umnummeriert", net: 3_000 }, open: true });
+    expect((await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "E-20")?.blocker).toMatch(/^Bewirtung unklar/);
   });
 
   it("Trinkgeld: bekommt Namen und Kontoart der Hauptposition, im Abgleich mit dem ganzen Betrag", async () => {

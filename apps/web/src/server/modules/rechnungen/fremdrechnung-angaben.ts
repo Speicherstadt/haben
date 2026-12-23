@@ -35,7 +35,11 @@ export const foreignInvoiceAngabenSchema = z.strictObject({
     .enum(["rechnung", "gutschrift"])
     .optional()
     .describe("Belegart: Gutschrift, wenn der Kunde sie ausgestellt hat (Gutschriftverfahren, EN 16931 Typ 389)"),
-  serviceFrom: z.iso.date().nullable().optional().describe("Leistung von, wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum"),
+  serviceFrom: z.iso
+    .date()
+    .nullable()
+    .optional()
+    .describe("Leistungstag oder Beginn des Leistungszeitraums bei Vorauszahlung, bei Soll-Versteuerung auch bei abweichendem Leistungsmonat"),
   serviceTo: z.iso.date().nullable().optional().describe("Leistung bis"),
   contactId: z
     .uuid()

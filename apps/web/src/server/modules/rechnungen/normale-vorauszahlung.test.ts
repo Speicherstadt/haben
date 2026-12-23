@@ -1,4 +1,6 @@
 import { ACCOUNTS } from "@haben/core";
+import { buildEInvoice } from "@haben/dokumente";
+import { sampleDocument } from "@haben/dokumente/samples";
 import { datevAccountTotals, parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -204,6 +206,29 @@ describe.skipIf(!testDatabaseUrl)("Vorauszahlung auf normale EUR-Inlandsrechnung
     expect(await balance(ACCOUNTS.SKR04.erhalteneAnzahlungen, "2025-12-31")).toBe(0);
     expect((await reports.checkIntegrity("2026-03-01")).abgleich.abweichungen).toEqual([]);
   }, 15_000);
+
+  it.each([
+    { form: "ug", frame: "SKR04", mode: "ist", month: 10 },
+    { form: "gmbh", frame: "SKR03", mode: "soll", month: 9 },
+  ] as const)("$form, $mode: Bankzahlung vor Leistungsende einer übernommenen Rechnung (#3728)", async ({ form, frame, mode, month }) => {
+    await sql`update company set rechtsform = ${form}, kontenrahmen = ${frame}, versteuerung = ${mode}`;
+    const doc = sampleDocument({ lines: [{ description: "Betrieb Aug.–Okt.", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }] });
+    const { pdf } = await buildEInvoice({ ...doc, issueDate: "2026-10-14", dueDate: "2026-10-28", serviceFrom: undefined, serviceTo: undefined });
+    const file = { bytes: pdf, filename: "betrieb.pdf", mimeType: "application/pdf" };
+    const proposal = await invoices.foreignInvoiceProposal(file);
+    expect(proposal.from).toBe("zugferd");
+    const input = { ...proposal, contactId, serviceFrom: "2026-08-01", serviceTo: "2026-10-31" };
+    const { id } = await invoices.adoptForeignInvoiceFile(actor, input, file, kleinunternehmerStand);
+    await pay(id, "bank", `2026-${String(month).padStart(2, "0")}-14`, 11_900);
+    const accounts = ACCOUNTS[frame];
+    expect(await balance(accounts.erhalteneAnzahlungen, "2026-10-31")).toBe(-10_000);
+    expect(await balance(accounts.erloese[1900], "2026-10-31")).toBe(0);
+    expect(await balance(accounts.erhalteneAnzahlungen, "2026-11-01")).toBe(0);
+    expect(await balance(accounts.erloese[1900], "2026-11-01")).toBe(-10_000);
+    await tax(2026, month, 10_000, 1_900);
+    if (month === 9) await tax(2026, 10, 0, 0);
+    expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+  });
 
   it("ein dokumentierter Leistungszeitraum verwendet sein Leistungsende", async () => {
     const finalized = await invoice("2026-01-01", "2026-01-20");

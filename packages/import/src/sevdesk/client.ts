@@ -48,6 +48,7 @@ import {
   type SevVoucher,
   type SevVoucherPos,
 } from "./types.ts";
+import type { SevWayType } from "./kontaktwege.ts";
 import { type SevAsset, sevAssetSchema } from "./types-anlagen.ts";
 import {
   SEV_ARCHIVE_LISTS,
@@ -78,7 +79,7 @@ export class SevdeskClient {
   readonly #connection: Connection;
 
   constructor(options: SevdeskClientOptions) {
-    this.#connection = createConnection(options);
+    this.#connection = createConnection(options, this);
   }
 
   // ------------------------------------------------------------ Endpunkte
@@ -104,9 +105,9 @@ export class SevdeskClient {
     return pages(this.#connection, "/ContactAddress", { embed: "country" }, sevContactAddressSchema);
   }
 
-  /** Alle E-Mail-Adressen. */
-  emailAddresses(): AsyncGenerator<SevCommunicationWay> {
-    return pages(this.#connection, "/CommunicationWay", { type: "EMAIL" }, sevCommunicationWaySchema);
+  /** Alle Kontaktwege einer Art (SEV_WAY_TYPES). */
+  communicationWays(type: SevWayType): AsyncGenerator<SevCommunicationWay> {
+    return pages(this.#connection, "/CommunicationWay", { type }, sevCommunicationWaySchema);
   }
 
   invoices(): AsyncGenerator<SevInvoice> {
@@ -319,9 +320,9 @@ export class SevdeskClient {
     return objects[0]!;
   }
 
-  /** Listen nur fürs Archiv: Dateiablage, Ordner, Zeiten und Textvorlagen (#3629, SEV_ARCHIVE_LISTS) */
-  archiveList<K extends keyof typeof SEV_ARCHIVE_LISTS>(name: K): AsyncGenerator<SevArchiveListItem<K>> {
-    return pages(this.#connection, SEV_ARCHIVE_LISTS[name].path, {}, SEV_ARCHIVE_LISTS[name].schema) as AsyncGenerator<SevArchiveListItem<K>>;
+  /** Listen nur fürs Archiv (#3629, SEV_ARCHIVE_LISTS); `filter` etwa für die Dateien eines Objekts (sevEmailFilter) */
+  archiveList<K extends keyof typeof SEV_ARCHIVE_LISTS>(name: K, filter: Record<string, string> = {}): AsyncGenerator<SevArchiveListItem<K>> {
+    return pages(this.#connection, SEV_ARCHIVE_LISTS[name].path, filter, SEV_ARCHIVE_LISTS[name].schema) as AsyncGenerator<SevArchiveListItem<K>>;
   }
 
   /** Korrekturen zu Zahlungsdifferenzen (Skonto, Gebühren, Sonstiges …), nicht in der OpenAPI (#3629) */
