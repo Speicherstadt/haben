@@ -21,8 +21,9 @@ describe("haben export: Argumente", () => {
     ["ein Jahr aus Buchstaben", ["/export", "--jahr", "abc"]],
     ["ein Jahr mit Pfad", ["/export", "--jahr", "2025/../.."]],
     ["ein Jahr mit Leerzeichen", ["/export", "--jahr", " 2025"]],
-    ["ein Jahr vor 2000", ["/export", "--jahr", "1999"]],
-    ["ein Jahr nach 2100", ["/export", "--jahr", "2101"]],
+    ["das Jahr null", ["/export", "--jahr", "0000"]],
+    ["ein Jahr mit drei Ziffern", ["/export", "--jahr", "202"]],
+    ["ein negatives Jahr", ["/export", "--jahr=-2025"]],
     ["ein falsches neben einem richtigen Jahr", ["/export", "--jahr", "2025", "--jahr", "20255"]],
     ["eine unbekannte Option", ["/export", "--json"]],
   ])("lehnt %s mit Exit-Code 2 und der Hilfe ab", (_, args) => {

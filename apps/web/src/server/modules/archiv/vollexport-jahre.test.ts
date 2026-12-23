@@ -54,7 +54,9 @@ const OHNE_EIGENES_JAHR = {
     "legacy_payment_states",
   ],
   "nur zum Rechnen gelesen": ["accounting_transitions", "iab_abzuege", "sevdesk_accounting_type_decisions", "sevdesk_accounting_types"],
-  "steht mit demselben Zeitpunkt im Änderungsprotokoll": ["app_versions", "audit_chain"],
+  // Ein Jahr ohne jeden Vorgang hat damit eine Zeile in versionen.csv, sonst nichts; der Start selbst steht im Änderungsprotokoll
+  "zählt in jedem Jahr, in dem die Version lief": ["app_versions"],
+  "Kopf der Kette beim Export": ["audit_chain"],
 };
 
 describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
@@ -85,13 +87,18 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       // Ein Kontoauszug ohne Umsätze über den Jahreswechsel
       await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
         values (${ID}, 'leer.csv', 'x', 'dkb', 0, 0, '2006-12-01', '2007-01-31')`;
+      // Ein ausgeschlossenes Konto steht nicht im Archiv, sein Auszug ergibt also kein Jahr
+      await tx`insert into bank_accounts (id, name, iban, excluded_at) values (${ID2}, 'Privat', 'DE02120300000000202051', now())`;
+      await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
+        values (${ID2}, 'privat.csv', 'y', 'dkb', 0, 0, '2013-01-01', '2013-12-31')`;
       await tx`insert into pauschalen (art, date, description, details, amount, journal_entry_id) values ('kilometer', ${tag(2009)}, 'Fahrt', '{}', 30, ${ID})`;
       await tx`insert into write_offs (kind, date, amount, invoice_id) values ('forderungsausfall', ${tag(2010)}, 100, ${ID})`;
       await tx`insert into document_settlements (document_id, counter_document_id, date, amount, created_by) values (${ID}, ${ID2}, ${tag(2011)}, 100, 'test')`;
       await tx`insert into invoice_settlements (invoice_id, counter_invoice_id, date, amount, created_by) values (${ID}, ${ID2}, ${tag(2012)}, 100, 'test')`;
       await tx`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, disposal_date)
         values ('Rechner', 'sonstiges', 'linear', '0410', '2014-01-01', 90000, 36, '2016-06-30')`;
-      await tx`insert into leased_vehicles (name, list_price, drive, rate, vat, lease_start, lease_end) values ('Auto', 3000000, 'verbrenner', 100, false, '2018-05-01', '2020-04-30')`;
+      // Vor der ersten Anlage: Die Suche beginnt beim Früheren von beiden
+      await tx`insert into leased_vehicles (name, list_price, drive, rate, vat, lease_start, lease_end) values ('Auto', 3000000, 'verbrenner', 100, false, '2008-05-01', '2008-12-31')`;
       await tx`insert into quotes (status, number, locked_at, issue_date, valid_until, net, tax, gross) values ('final', 'AN-1', now(), ${tag(2022)}, ${tag(2022)}, 100, 19, 119)`;
     });
   }, 60_000);
@@ -137,9 +144,62 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       if ([...eigenes].some(([pfad, zeilen]) => zeilen > (leer.get(pfad) ?? -1))) mitInhalt.push(jahr);
     }
     // Die Zeilen oben sind wirklich im Archiv angekommen
-    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2006, 2007, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2018, 2019, 2020, 2022, 2026]);
+    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2026]);
     const jahre = [...new Set(await auswahl.jahreMitDaten(NOW))].sort((a, b) => a - b);
     // 2025: Das vorige Jahr ist immer dabei, wie beim Download
     expect(jahre).toEqual([...mitInhalt, 2025].sort((a, b) => a - b));
   }, 60_000);
+
+  it("nimmt bei abweichendem Wirtschaftsjahr auch das laufende mit, das nach dem nächsten Kalenderjahr heißt", async () => {
+    // Beginn im Juli: Der Kauf im August 2026 gehört ins Wirtschaftsjahr 2026/27 und steht nur im Anlagenverzeichnis 2027
+    await sql`update company set wirtschaftsjahr_beginn = 7`;
+    await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
+      values ('Drucker', 'sonstiges', 'linear', '0410', '2026-08-15', 90000, 36)`;
+    const verzeichnis = async (jahr: number) => Buffer.from((await archiv(jahr))["anlagen/anlagenverzeichnis.csv"]!).toString();
+    expect(await verzeichnis(2026)).not.toContain("Drucker");
+    expect(await verzeichnis(2027)).toContain("Drucker");
+    expect(await auswahl.jahreMitDaten(NOW)).toContain(2027);
+  }, 60_000);
+
+  describe("Zeiträume mit unsinnigen Jahren", () => {
+    const vorher = async () => new Set(await auswahl.jahreMitDaten(NOW));
+
+    it.each([
+      ["über alle Zeiten", "1000-01-01", "9999-12-31", 2000],
+      ["mit falschem Beginn", "0202-01-01", "2005-01-31", 2005],
+      ["mit falschem Ende", "2005-01-01", "9999-12-31", 2005],
+      ["ganz vor 2000", "1995-01-01", "1996-12-31", 1996],
+      ["ganz in der Zukunft", "2040-01-01", "9999-12-31", 2040],
+    ])("Angriff: ein Kontoauszug %s ergibt höchstens die Jahre von 2000 bis heute, fehlt aber nicht", async (_, von, bis, jahr) => {
+      await sql`insert into bank_imports (id, bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
+        values (${ID2}, ${ID}, 'auszug.xml', 'z', 'camt', 0, 0, ${von}, ${bis})`;
+      try {
+        const jahre = await vorher();
+        expect(jahre.size).toBeLessThanOrEqual(30);
+        expect(jahre).toContain(jahr);
+        expect(Buffer.from((await archiv(jahr))["bank/importe.csv"]!).toString()).toContain("auszug.xml");
+      } finally {
+        await sql.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from bank_imports where id = ${ID2}`;
+        });
+      }
+    });
+
+    it("eine Anlage mit Erinnerungswert und ein geleastes Fahrzeug ohne Ende aus dem Jahr 202 auch nicht", async () => {
+      await sql`insert into assets (id, name, kind, method, account, acquisition_date, cost, useful_life_months, memo_value)
+        values (${ID2}, 'Tippfehler', 'sonstiges', 'linear', '0410', '0202-08-15', 90000, 36, true)`;
+      await sql`insert into leased_vehicles (id, name, list_price, drive, rate, vat, lease_start) values (${ID2}, 'Tippfehler', 3000000, 'verbrenner', 100, false, '0203-05-01')`;
+      try {
+        const jahre = await vorher();
+        expect(jahre.size).toBeLessThanOrEqual(35);
+        // Das Jahr des Kaufs bleibt dabei: vollexport() nennt es, statt es zu schreiben (Wirtschaftsjahr ab Juli)
+        expect(jahre).toContain(203);
+        expect(jahre).toContain(2005);
+      } finally {
+        await sql`delete from leased_vehicles where id = ${ID2}`;
+        await sql`delete from assets where id = ${ID2}`;
+      }
+    });
+  });
 });

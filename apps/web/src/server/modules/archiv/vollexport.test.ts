@@ -233,6 +233,24 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
     expect(summen()).toBe(erwarteteSummen([name(2025)]));
   }, 60_000);
 
+  it("schreibt ein Jahr außerhalb von 2000 bis 2100 nicht von selbst, nennt es aber; mit --jahr geht es", async () => {
+    await ohneTrigger((tx) => tx`update documents set document_date = '0202-05-01' where document_date = '2024-05-01'`);
+    try {
+      const ergebnisse = await exportieren();
+      const [erstes, ...weitere] = ergebnisse;
+      expect(erstes).toMatchObject({ jahr: 202, fehler: { message: expect.stringContaining("--jahr 0202") } });
+      expect(weitere.length).toBeGreaterThan(0);
+      expect(weitere.every((e) => "sha256" in e)).toBe(true);
+      expect(inhalt()).not.toContain(name(202));
+
+      rmSync(join(ordner, "PRUEFSUMMEN.txt"));
+      expect(await exportieren([202])).toMatchObject([{ jahr: 202, bytes: expect.any(Number) }]);
+      expect(Object.keys(unzipSync(readFileSync(join(ordner, name(202)))))).toContainEqual(expect.stringMatching(/^belege\/0202-05-01_.*\.jpg$/));
+    } finally {
+      await ohneTrigger((tx) => tx`update documents set document_date = '2024-05-01' where document_date = '0202-05-01'`);
+    }
+  }, 60_000);
+
   it("schreibt ohne ein fertiges Jahr keine Prüfsummen", async () => {
     scheitert.add(2024);
     await exportieren([2024]);
@@ -256,6 +274,12 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
       const kasse = unzipSync(readFileSync(join(ordner, zweites!)))["kasse/kassenbuch.pdf"];
       expect(Buffer.from(kasse!).subarray(0, 5).toString()).toBe("%PDF-");
     }, 60_000);
+
+    it.each(["0202", "9999"])("nimmt mit --jahr %s auch ein Jahr, das nur aus einem Tippfehler stammen kann", (jahr) => {
+      const lauf = haben([ordner, "--jahr", jahr]);
+      expect(lauf.status, lauf.stderr).toBe(0);
+      expect(inhalt()).toHaveLength(2);
+    });
 
     it("nennt fehlende Belegdateien auf stderr ohne Steuerzeichen, das ZIP entsteht mit FEHLER.txt", async () => {
       await sql`insert into documents (sha256, filename, mime_type, size, document_date)
