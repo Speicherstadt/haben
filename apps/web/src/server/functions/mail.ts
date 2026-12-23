@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import {
   deleteMailSettings,
   lastMails,
+  mailPreferencesSchema,
+  saveMailPreferences,
   mailSettingsSchema,
   mailSettingsSummary,
   mailTemplatesSchema,
@@ -39,6 +41,14 @@ export const saveMail = createServerFn({ method: "POST" })
   .validator(mailSettingsSchema)
   .handler(async ({ data, context }) => {
     await saveMailSettings(context.user.id, data);
+    return { ok: true };
+  });
+
+export const saveMailPreferencesFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(mailPreferencesSchema)
+  .handler(async ({ data, context }) => {
+    await saveMailPreferences(context.user.id, data);
     return { ok: true };
   });
 

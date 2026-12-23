@@ -690,15 +690,25 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
       expect(await sql`select 1 from documents`).toHaveLength(1);
     });
 
-    it("meldet den Fehler in einer Zeile, auch wenn der gespeicherte Ordnername Zeilenumbrüche enthält", async () => {
+    it("meldet den Fehler des Mailservers in einer Zeile", async () => {
+      await inbox.saveInboxSettings(actor, settings);
+      inbox.setInboxConnectorForTests(async () => {
+        throw new Error("NO\u0085Mailbox\u2028existiert nicht");
+      });
+      try {
+        // runJob in scheduler.ts schreibt diesen Fehler ins Server-Log
+        await expect(inbox.fetchInbox(actor)).rejects.toThrow(/^Abruf fehlgeschlagen: NO Mailbox existiert nicht$/);
+      } finally {
+        inbox.setInboxConnectorForTests(memory);
+      }
+      expect((await inbox.inboxSummary()).settings?.lastError).toBe("NO Mailbox existiert nicht");
+    });
+
+    it("ruft mit einem alten Ordnernamen mit Zeilenumbruch nicht ab und nennt ihn nicht im Fehler", async () => {
       await inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Ausgang" });
       // So gespeichert, bevor die Einstellungen Steuerzeichen ablehnten
-      failFolder = "Aus\ngang\u0085mit\u2028Umbruch";
-      await sql`update inbox_settings set outbound_folder = ${failFolder}`;
-      // runJob in scheduler.ts schreibt diesen Fehler ins Server-Log
-      await expect(inbox.fetchInbox(actor)).rejects.toThrow(/^Abruf fehlgeschlagen: [^\p{Cc}\p{Zl}\p{Zp}]+$/u);
-      const [row] = await sql`select last_error from inbox_settings`;
-      expect(row!.last_error).toMatch(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
+      await sql`update inbox_settings set outbound_folder = ${"Aus\ngang"}`;
+      await expect(inbox.fetchInbox(actor)).rejects.toThrow(/^Abruf fehlgeschlagen: Bitte den Zugang zum Belegpostfach und die Ordner prüfen\.$/);
     });
 
     it("legt eine Mail mit derselben Message-ID im Eingangs- und im Ausgangsordner in beiden Ordnern ab", async () => {
