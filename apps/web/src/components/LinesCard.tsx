@@ -70,7 +70,7 @@ function catalogSelection(props: LinesCardProps, ziel?: LineState): LineCatalog 
   const {
     catalog: { articles, language, mitRabatt },
     positionen: { setLines },
-    preise: { priceMode, special },
+    preise: { priceMode },
   } = props;
   const contactId = props.texte.contactId ?? "";
   return {
@@ -79,7 +79,8 @@ function catalogSelection(props: LinesCardProps, ziel?: LineState): LineCatalog 
     rabattHinweis: ziel && !mitRabatt ? rabattNichtUebernommen(ziel, { articles, contactId, mode: priceMode }) : null,
     onPick(article) {
       const fill = (line: LineState) => {
-        const filled = lineWithArticle(line, article, contactId, language, priceMode, special ? 0 : null);
+        // Den Satz des Artikels behalten: 0 % setzt erst das Lesen der Position, nach einem Wechsel zurück auf „Regulär“ gilt er wieder
+        const filled = lineWithArticle(line, article, contactId, language, priceMode, null);
         return mitRabatt ? filled : ohneRabatt(filled);
       };
       if (ziel) {
