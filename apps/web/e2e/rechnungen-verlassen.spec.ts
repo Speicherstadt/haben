@@ -171,6 +171,18 @@ test("Kontaktformular: ohne Eingaben keine Rückfrage, mit Eingaben Abbrechen un
   await page.waitForURL(/\/rechnungen$/);
 });
 
+test("Kontaktformular: Eine Auswahl als erste Änderung bleibt stehen und zählt (#3857)", async () => {
+  await go("/kontakte/neu");
+  await weitereAngabenOeffnen(page);
+  // Mit einer Taste statt selectOption: Nur eine echte Eingabe lässt React zwischen input und change neu zeichnen
+  const format = page.getByLabel("Standardformat für Rechnungen");
+  await format.press("X");
+  await expect(format).toHaveValue("xrechnung-cii");
+  await navigation("Rechnungen").click();
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/rechnungen$/);
+});
+
 test("Kontaktformular: Land und Skontostufen zählen als Änderung, Anlegen und Speichern nicht", async () => {
   await go("/kontakte/neu");
   await landWaehlen(page, "AT");
