@@ -144,6 +144,41 @@ describe.skipIf(!testDatabaseUrl)("Systemversand an den Inhaber (Postgres)", () 
     expect(JSON.stringify(await sql`select * from audit_log`)).not.toContain("beispiel");
     expect(JSON.stringify(await sql`select * from mail_log`)).not.toContain("beispiel");
   });
+  it("nimmt keinen gesperrten Inhaber als Empfänger des Systemversands (#950)", async () => {
+    await sql`update "user" set locked_at = now() where id = ${actor}`;
+    try {
+      expect(await mail.systemRecipient()).toBeNull();
+      await expect(mail.sendTestMail(actor)).rejects.toThrow("kein E-Mail-Zugang");
+      expect(sent).toHaveLength(0);
+    } finally {
+      await sql`update "user" set locked_at = null where id = ${actor}`;
+    }
+  });
+
+  it("nennt die tatsächliche Prüfwert-Adresse beim Systemversand in der Verfahrensdokumentation (#950)", async () => {
+    const { readInstanzStand } = await import("../verfahrensdoku/index.ts");
+    expect((await readInstanzStand()).pruefwertMail).toBe(owner);
+  });
+
+  it("verweigert auch am zulässigen Ziel Anhänge im Systemversand (#950)", async () => {
+    const attachments = [{ filename: "Beleg.pdf", content: Buffer.from("%PDF-1.7"), contentType: "application/pdf" }];
+    await expect(mail.send(actor, { kind: "test", to: owner, subject: "Probe", text: "Text", html: "Text", attachments })).rejects.toThrow(
+      "kein E-Mail-Zugang",
+    );
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each(["fristen", "pruefwert"] as const)("beachtet bei %s auch ohne Empfängerwechsel die abgeschaltete Zustellung (#950)", async (kind) => {
+    await eigenerZugang();
+    try {
+      const nachricht = { kind, to: "privat@firma.example", subject: "Probe", text: "Text", html: "Text", systemversand: false };
+      await expect(mail.send(actor, nachricht)).rejects.toThrow("geändert");
+      expect(sent).toHaveLength(0);
+    } finally {
+      await mail.deleteMailSettings(actor);
+    }
+  });
+
   it("verwendet im SSO-Modus selbst bei vorhandenem lokalen Inhaber keine alte Adresse", async () => {
     const { env } = await import("../../env.ts");
     const config = env();
