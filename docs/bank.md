@@ -128,6 +128,7 @@ Ein Konto hat höchstens eine Quelle: Mit Bank-, Etsy-, PayPal- oder Stripe-Abru
 | C24-CSV | `Transaktionen.csv` je Konto oder Pocket; Konto vorher anlegen | nein | nein |
 | Consorsbank-CSV | Konto vorher anlegen | nein | aus dem Kopfblock |
 | Volks- und Raiffeisenbank (CSV) | – | ja | aus der Spalte „Saldo nach Buchung“, wenn sie lückenlos aufgeht |
+| easybank-Kreditkarte (Excel, `Umsätze.xlsx`) | nur in eine [Kreditkarte](#easybank-kreditkarte-excel) mit dieser IBAN | ja | Endsaldo aus Verfügungsrahmen und Kreditrahmen |
 | Deutsche Bank, Norisbank und Postbank (CSV) | Norisbank: **Finanzübersicht**, Konto, Drei-Punkte-Menü, **Als CSV exportieren**; Export bis Anfang 2024: Konto vorher anlegen; noch ältere über die [Spaltenzuordnung](bank-spaltenzuordnung.md) | ja (bis Anfang 2024 nein) | Anfangs- und Endstand, wenn die Summe aufgeht |
 | CAMT.053 (XML) | nur der Tagesauszug; CAMT.052 und CAMT.054 lehnt Haben ab | ja | Anfangs- und Endsaldo des Auszugs |
 | PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon | Export des Anbieters in das Konto des [Zahlungsdienstleisters](bank-zahlungsdienstleister.md) | nein | Anfangsbestand plus Umsätze |
@@ -146,7 +147,7 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt au
 
 ## So gehst du vor
 
-1. Bei deiner Bank die Umsätze als CSV oder CAMT.053 exportieren.
+1. Bei deiner Bank die Umsätze als CSV oder CAMT.053 exportieren (easybank-Kreditkarte: Excel).
 2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen. Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, bis 20 MB je Datei).
     - Eine gespeicherte [Spaltenzuordnung](bank-spaltenzuordnung.md) gilt für dieses Konto.
     - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
@@ -181,7 +182,7 @@ Ohne eigene Wahl bucht Haben alle Bankkonten außer den privaten und den [Kredit
 
 ### Kreditkarte
 
-Eine Firmenkreditkarte, deren Umsätze gesammelt vom Girokonto abgebucht werden, legst du mit **Konto ohne Abruf anlegen** und dem Zweck **Kreditkarte** an. Eine IBAN braucht sie nicht; die letzten vier Ziffern sind freiwillig, die ganze Kartennummer speichert Haben nicht. Die Umsätze kommen per [Datei](#so-gehst-du-vor) oder [von Hand](bank-von-hand.md).
+Eine Firmenkreditkarte, deren Umsätze gesammelt vom Girokonto abgebucht werden, legst du mit **Konto ohne Abruf anlegen** und dem Zweck **Kreditkarte** an. Eine IBAN braucht sie nicht; du kannst sie beim Anlegen oder einmal später unter [Name und Zweck](#name-und-zweck) eintragen. Die letzten vier Ziffern sind freiwillig, die ganze Kartennummer speichert Haben nicht. Die Umsätze kommen per [Datei](#so-gehst-du-vor) oder [von Hand](bank-von-hand.md).
 
 Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 1461 bis 1469, gemeinsam mit den Zahlungsdienstleistern). Für höchstens eine Karte kannst du stattdessen die **Kreditkartenabrechnung** wählen, SKR03 1730 bzw. SKR04 3610 (DATEV-Kontenrahmen [SKR03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=10) und [SKR04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=12)). Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange kein Umsatz zugeordnet ist und es keinen Anfangsbestand hat; eine Karte ohne IBAN bleibt immer eine Kreditkarte. Solange eine Karte darauf bucht, lehnt die [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) das Konto ab, außer in der Eröffnung.
 
@@ -190,6 +191,15 @@ Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 146
 - **Beide Seiten in einem Schritt:** bei gleichem Betrag und höchstens fünf Tagen Abstand. Nennt die Karte etwa „Ausgleich Kreditkarte“ oder „Zahlung/Überweisung erhalten“ und das Bankkonto „Kreditkarte“ oder „Kartenabrechnung“, schlägt Haben das Paar am Umsatz unter **Direkt buchen** vor, nicht zum gemeinsamen Bestätigen in der Liste. Sonst wählst du die Gegenbuchung unter **Geldtransit mit eigenem Konto**.
 - **Jede Seite einzeln:** Passen Betrag oder Abstand nicht, buchst du jede Seite unter [**Direkt buchen**](#direkt-buchen) als **Geldtransit (eigenes Konto)**.
 - **Bilanz:** Ein Sollsaldo ist eine Forderung, ein Habensaldo eine Verbindlichkeit.
+
+#### easybank-Kreditkarte (Excel)
+
+Haben liest den Excel-Export `Umsätze.xlsx`. Die Karte braucht dafür die IBAN aus der Datei; Haben legt aus ihr kein Konto an.
+
+- **Zeitraum beim Export:** Ende heute, Anfang vor dem ältesten vorgemerkten Umsatz. Die Datei nennt ihn nicht.
+- **Kontostand:** Verfügungsrahmen minus Kreditrahmen minus Vormerkungen, zum Datum „Stand“. Fehlt eine Vormerkung im Export, stimmt er nicht.
+- **Zinsen und Gebühren,** die nicht als Umsatz in der Datei stehen, erfasst du [von Hand](bank-von-hand.md).
+- **Guthaben** über den Kreditrahmen hinaus: Ob der Verfügungsrahmen es enthält, ist nicht belegt; prüfe dann den Kontostand.
 
 ### Privates Konto: Geschäftsvorfälle gegen Entnahme und Einlage
 

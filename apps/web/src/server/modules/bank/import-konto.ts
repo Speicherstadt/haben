@@ -38,6 +38,9 @@ export async function importAccount(tx: Tx, statement: ParsedStatement, filename
         `${filename}: Das ist ein Export von ${label}, das Konto ${account.name} gehört zu ${PAYMENT_PROVIDERS[account.provider].label}. Wähle das Konto von ${label}.`,
       );
     }
+    if (statement.format === "easybank-xlsx") nurKreditkarte(filename, account);
+  } else if (statement.format === "easybank-xlsx") {
+    account = await karteZurIban(tx, filename, fileIban!);
   } else if (fileIban) {
     account = await accountForIban(tx, fileIban, statement.accountName);
   } else if (PSP_FORMATS.includes(statement.format)) {
@@ -67,6 +70,26 @@ export async function importAccount(tx: Tx, statement: ParsedStatement, filename
     // ein fremdes Verrechnungskonto; sonst umginge ein solcher Report die Prüfung.
     throw new KontoWaehlenError(`${filename}: Das ist eine Amazon-Abrechnung. Wähle das Amazon-Konto.`);
   }
+  return account;
+}
+
+/** Die Excel-Datei der easybank enthält Kartenumsätze und gehört nur in eine Kreditkarte (#3864) */
+function nurKreditkarte(filename: string, account: typeof schema.bankAccounts.$inferSelect) {
+  if (account.purpose === "kreditkarte") return;
+  throw new BankError(
+    `${filename}: Das sind Kreditkartenumsätze; ${account.name} ist keine Kreditkarte. Stell unter „Name und Zweck“ den Zweck „Kreditkarte“ ein.`,
+  );
+}
+
+/** Die Karte mit der IBAN der Datei; anders als bei einem Kontoauszug legt Haben kein Konto an, es wäre ein Geschäftskonto (#3864) */
+async function karteZurIban(tx: Tx, filename: string, iban: string) {
+  const [account] = await tx.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, iban));
+  if (!account) {
+    throw new BankError(
+      `${filename}: Es gibt noch keine Kreditkarte mit der IBAN ${iban}. Lege die Karte mit dieser IBAN an oder trag die IBAN an deiner Karte unter „Name und Zweck“ ein und importiere die Datei dann erneut.`,
+    );
+  }
+  nurKreditkarte(filename, account);
   return account;
 }
 
