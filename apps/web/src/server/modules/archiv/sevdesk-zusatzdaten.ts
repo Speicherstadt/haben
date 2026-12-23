@@ -1,4 +1,5 @@
 import {
+  mapSevEmail,
   mapSevFeed,
   mapSevTextTemplate,
   mapSevTimeTracking,
@@ -6,6 +7,7 @@ import {
   sevContactArchiveFields,
   sevContactFieldValues,
   SevdeskApiError,
+  sevEmailFilter,
   sevTagNamesByObject,
   type SevContactCustomField,
   type SevContactCustomFieldSetting,
@@ -13,6 +15,9 @@ import {
   type SevContactFieldValue,
   type SevContactTimeTracking,
   type SevdeskClient,
+  type SevEmail,
+  type SevEmailDocuments,
+  type SevSentEmail,
   type SevTag,
   type SevTagRelation,
   type SevTextTemplate,
@@ -47,8 +52,12 @@ const LABELS: Record<SevdeskListEndpoint | "Feed", string> = {
   DocumentFolder: "Ordner der Dateiablage",
   ContactTimeTracking: "Zeiten",
   TextTemplate: "Textvorlagen",
+  Email: "Versendete E-Mails",
+  EmailDocument: "Anhänge der E-Mails",
   Feed: "Verlauf",
 };
+
+const isForbidden = (error: unknown) => error instanceof SevdeskApiError && error.status === 403;
 
 function isFatal(error: unknown, signal: AbortSignal): boolean {
   if (error instanceof SevdeskApiError && (error.status === 401 || error.status === 403)) return true;
@@ -57,8 +66,9 @@ function isFatal(error: unknown, signal: AbortSignal): boolean {
 
 /**
  * Ein Teil des Schritts: Abruf und Speichern. Ein Fehler, auch beim Speichern, steht im Fortschritt, und die übrigen Teile
- * laufen weiter; 404 endet still; 401, 403 und Abbruch beenden den Umzug wie in den anderen Schritten. `detail` grenzt den
- * Teil ein (etwa das Jahr).
+ * laufen weiter; 404 endet still; 401, 403 und Abbruch beenden den Umzug wie in den anderen Schritten. Bei den E-Mails
+ * zählt 403 als Fehler des Teils: Vor #3629 fragte der Umzug sie nicht ab und lief ohne Recht darauf durch.
+ * `detail` grenzt den Teil ein (etwa das Jahr).
  */
 export async function part(
   endpoint: SevdeskListEndpoint | "Feed",
@@ -70,7 +80,8 @@ export async function part(
   try {
     await run();
   } catch (error) {
-    if (isFatal(error, signal)) throw error;
+    const ohneRechtAufEmails = endpoint === "Email" && isForbidden(error);
+    if (!ohneRechtAufEmails && isFatal(error, signal)) throw error;
     if (error instanceof SevdeskApiError && error.status === 404) return;
     const label = detail ? `${LABELS[endpoint]} ${detail}` : LABELS[endpoint];
     progress.failed.push({
@@ -104,13 +115,24 @@ export async function importSevdeskExtras(
     ["DocumentFolder", () => client.archiveList("DocumentFolder")],
     ["ContactTimeTracking", () => client.archiveList("ContactTimeTracking")],
     ["TextTemplate", () => client.archiveList("TextTemplate")],
+    ["Email", () => client.archiveList("Email")],
   ];
-  for (const [endpoint, items] of lists) {
-    await part(endpoint, progress, signal, async () => {
-      await saveList(actor, importId, endpoint, (await fetchAll(items)) as Record<string, unknown>[], progress);
-    });
-  }
+  for (const [endpoint, items] of lists) await importList(actor, importId, endpoint, items, progress, signal);
+  if (progress.sevdeskLists?.Email) await importList(actor, importId, "EmailDocument", () => emailDocuments(client, progress, signal), progress, signal);
   await part("Feed", progress, signal, () => importFeed(actor, importId, client, progress));
+}
+
+async function importList(
+  actor: string,
+  importId: string,
+  endpoint: SevdeskListEndpoint,
+  items: () => AsyncGenerator<object>,
+  progress: LexofficeImportProgress,
+  signal: AbortSignal,
+) {
+  await part(endpoint, progress, signal, async () => {
+    await saveList(actor, importId, endpoint, (await fetchAll(items)) as Record<string, unknown>[], progress);
+  });
 }
 
 /** Speichert den Stand einer Liste; ein unveränderter kommt nicht noch einmal an, Tabelle und Audit-Log wachsen nur mit Änderungen */
@@ -132,6 +154,32 @@ export async function saveList(
       .onConflictDoNothing({ target: [schema.sevdeskListSnapshots.importId, schema.sevdeskListSnapshots.endpoint] });
   });
   progress.sevdeskLists = { ...progress.sevdeskLists, [endpoint]: raw.length };
+}
+
+/**
+ * Anhänge je E-Mail. Eine versendete E-Mail ändert sich nicht: Was ein früherer Abruf schon kennt, fragt Haben nicht noch
+ * einmal ab. E-Mails, deren Anhänge sevDesk nicht nennt (auch mit 403), stehen zusammen in einem Punkt im Fortschritt und
+ * fehlen in der Liste, damit der nächste Abruf es noch einmal versucht.
+ */
+async function* emailDocuments(client: SevdeskClient, progress: LexofficeImportProgress, signal: AbortSignal): AsyncGenerator<SevEmailDocuments> {
+  const known = new Map((await latestList<SevEmailDocuments>("EmailDocument")).map((d) => [d.emailId, d]));
+  const missing: { email: SevEmail; error: unknown }[] = [];
+  for (const email of await latestList<SevEmail>("Email")) {
+    const emailId = String(email.id);
+    try {
+      yield known.get(emailId) ?? { emailId, documents: await fetchAll(() => client.archiveList("Document", sevEmailFilter(emailId))) };
+    } catch (error) {
+      if (!isForbidden(error) && isFatal(error, signal)) throw error;
+      missing.push({ email, error });
+    }
+  }
+  if (missing.length === 0) return;
+  const names = missing.slice(0, 3).map(({ email }) => `„${email.subject || email.id}“`);
+  progress.failed.push({
+    lexofficeId: "emaildocument",
+    number: LABELS.EmailDocument,
+    message: `Anhänge von ${missing.length === 1 ? "einer E-Mail" : `${missing.length} E-Mails`} nicht abgerufen (${names.join(", ")}${missing.length > 3 ? ", …" : ""}): ${progressMessage(missing[0]!.error)}`,
+  });
 }
 
 /** Verlauf aller Objekte; je Eintrag und Stand eine Zeile, ein weiterer Abruf ergänzt nur neue Fassungen */
@@ -220,20 +268,31 @@ export async function legacyContactFields(): Promise<SevContactFieldValue[]> {
   return [...standard, ...sevContactFieldValues(fields, await latestList<SevContactCustomFieldSetting>("ContactCustomFieldSetting"))];
 }
 
-/**
- * Zeiten aus allen Abrufen (#3629), je Eintrag die Fassung des jüngsten Abrufs, der ihn nennt: Eine in sevDesk später
- * gelöschte Zeit bleibt im Export. Nach Tag und Kennung.
- */
-export async function legacyTimeEntries(): Promise<SevTimeEntry[]> {
+/** Einträge aus allen Abrufen, je Kennung in der Fassung des jüngsten, der sie nennt: In sevDesk später Gelöschtes bleibt */
+async function everyList<T extends object>(endpoint: SevdeskListEndpoint, idOf: (item: T) => unknown): Promise<T[]> {
   const snapshots = await db
     .select({ raw: schema.sevdeskListSnapshots.raw })
     .from(schema.sevdeskListSnapshots)
-    .where(eq(schema.sevdeskListSnapshots.endpoint, "ContactTimeTracking"))
+    .where(eq(schema.sevdeskListSnapshots.endpoint, endpoint))
     .orderBy(asc(schema.sevdeskListSnapshots.createdAt), asc(schema.sevdeskListSnapshots.id));
-  const byId = new Map((snapshots.flatMap((s) => s.raw) as SevContactTimeTracking[]).map((t) => [String(t.id), t]));
-  return [...byId.values()]
+  return [...new Map((snapshots.flatMap((s) => s.raw) as T[]).map((item) => [String(idOf(item)), item])).values()];
+}
+
+const byId = (a: { externalId: string }, b: { externalId: string }) => a.externalId.localeCompare(b.externalId, "de", { numeric: true });
+
+/** Zeiten aus allen Abrufen (#3629), nach Tag und Kennung */
+export async function legacyTimeEntries(): Promise<SevTimeEntry[]> {
+  return (await everyList<SevContactTimeTracking>("ContactTimeTracking", (t) => t.id))
     .map(mapSevTimeTracking)
-    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.externalId.localeCompare(b.externalId, "de", { numeric: true }));
+    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || byId(a, b));
+}
+
+/** Aus sevDesk versendete E-Mails aus allen Abrufen mit ihren Anhängen (#3629), nach Tag und Kennung */
+export async function legacyEmails(): Promise<SevSentEmail[]> {
+  const documents = new Map((await everyList<SevEmailDocuments>("EmailDocument", (d) => d.emailId)).map((d) => [d.emailId, d.documents]));
+  return (await everyList<SevEmail>("Email", (e) => e.id))
+    .map((e) => mapSevEmail(e, documents.get(String(e.id)) ?? null))
+    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || byId(a, b));
 }
 
 /** Textvorlagen des jüngsten Abrufs (#3629) */

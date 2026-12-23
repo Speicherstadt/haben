@@ -15,7 +15,7 @@ import { legacyContactFields } from "./sevdesk-zusatzdaten.ts";
 
 const encoder = new TextEncoder();
 
-const OBJECT_LABELS: Record<string, string> = {
+export const OBJECT_LABELS: Record<string, string> = {
   Contact: "Kontakt",
   Voucher: "Beleg",
   Invoice: "Rechnung",
@@ -40,8 +40,8 @@ async function inChunks<T>(ids: string[], query: (chunk: string[]) => Promise<T[
 
 type Entry = typeof schema.legacyFeedEntries.$inferSelect;
 
-/** Name des Kontakts bzw. Nummer des Belegs oder Auftrags je Objekt in sevDesk, soweit übernommen */
-async function references(entries: Entry[]): Promise<Map<string, string>> {
+/** Name des Kontakts bzw. Nummer des Belegs oder Auftrags je Objekt in sevDesk („Invoice/123“), soweit übernommen */
+export async function sevdeskReferences(entries: readonly { objectName: string; objectId: string }[]): Promise<Map<string, string>> {
   const ids = (name: string) => entries.filter((e) => e.objectName === name).map((e) => e.objectId);
   const result = new Map<string, string>();
   for (const c of await contactsBySevdeskId(ids("Contact"))) result.set(`Contact/${c.sevdeskId}`, c.name);
@@ -79,7 +79,7 @@ export function contactsBySevdeskId(ids: string[]) {
 const createOf = (e: Entry) => (typeof e.raw.create === "string" ? e.raw.create : "");
 
 /** Zeitpunkt aus sevDesk („…+01:00“) in UTC wie die übrigen Zeitpunkte im Archiv; Unlesbares unverändert */
-const utc = (value: string) => {
+export const utc = (value: string) => {
   const time = Date.parse(value);
   return Number.isNaN(time) ? value : new Date(time).toISOString();
 };
@@ -91,7 +91,7 @@ export async function* sevdeskHistoryFiles(year: number): AsyncGenerator<Archive
     .where(and(isNotNull(schema.legacyFeedEntries.date), between(schema.legacyFeedEntries.date, yearStart(year), yearEnd(year))))
     .orderBy(asc(schema.legacyFeedEntries.date), asc(schema.legacyFeedEntries.externalId), asc(schema.legacyFeedEntries.createdAt));
   if (entries.length) {
-    const refs = await references(entries);
+    const refs = await sevdeskReferences(entries);
     yield {
       path: "sevdesk/verlauf.csv",
       content: csv(

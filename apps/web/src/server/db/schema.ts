@@ -131,6 +131,8 @@ export const company = pgTable(
   {
     id: smallint("id").primaryKey().default(1),
     name: text("name").notNull().default(""),
+    /** Namenszusatz auf den Belegen (#1361), etwa „Inh. Max Mustermann“; in der E-Rechnung mit dem Namen in BT-27, leer = keiner */
+    namenszusatz: text("namenszusatz").notNull().default(""),
     strasse: text("strasse").notNull().default(""),
     plz: text("plz").notNull().default(""),
     ort: text("ort").notNull().default(""),
@@ -5692,8 +5694,10 @@ export const bankOpeningBalances = pgTable(
 
 /**
  * Listen aus sevDesk, die Haben nur archiviert (#2377, #2378); dazu die Kontakte mit den Feldern, die Haben nur archiviert,
- * die Ordner der Dateiablage, Zeiten und Textvorlagen, der Verlauf der Buchhaltungseinstellungen und die Gewinnermittlung
- * je Jahr (#3629; `ProfitAndLossCalculation`: je Jahr `{ year, euer, objects }` ohne die gezählten Belege)
+ * die Ordner der Dateiablage, Zeiten, Textvorlagen und versendete E-Mails, der Verlauf der Buchhaltungseinstellungen und die
+ * Gewinnermittlung je Jahr (#3629; `ProfitAndLossCalculation`: je Jahr `{ year, euer, objects }` ohne die gezählten Belege).
+ * „EmailDocument“ ist kein Pfad von sevDesk: je E-Mail die Antwort von /Document (SevEmailDocuments), weil die den Bezug zur
+ * E-Mail nicht nennt.
  */
 export const SEVDESK_LIST_ENDPOINTS = [
   "Tag",
@@ -5706,6 +5710,8 @@ export const SEVDESK_LIST_ENDPOINTS = [
   "DocumentFolder",
   "ContactTimeTracking",
   "TextTemplate",
+  "Email",
+  "EmailDocument",
 ] as const;
 export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
 
@@ -5713,7 +5719,7 @@ export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
  * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte, die
  * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Ein Feature zieht sie über die
  * Kennung in sevDesk nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`), wie die Tags an Kontakten.
- * Gelesen wird der jüngste Abruf, die Zeiten aus allen Abrufen. Nur anhängen.
+ * Gelesen wird der jüngste Abruf, die Zeiten und E-Mails aus allen Abrufen. Nur anhängen.
  */
 export const sevdeskListSnapshots = pgTable(
   "sevdesk_list_snapshots",

@@ -14,10 +14,18 @@ import { describeExtractionError, extractDocument, extractionAvailable, type Ext
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
 import type { RequestGate } from "./extraction-limits.ts";
-import { enqueue, failExtraction, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
-import { runDueRetries, setExtractionFailed, startRetries } from "./extraction-queue.ts";
+import {
+  enqueue,
+  failExtraction,
+  isRunning,
+  kick,
+  requeueInterrupted,
+  runDueRetries,
+  setExtractionFailed,
+  startRetries,
+  SYSTEM_ACTOR,
+} from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
-import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
 import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
@@ -26,13 +34,14 @@ import { vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
-import { loadPositionen, schreibePositionenAusBeleg, schreibePositionenAusZeilen } from "./positionen.ts";
+import { ladeVorgabe, schreibePositionenMitVorgabe } from "./kostenstellen-vorgabe.ts";
+import { loadPositionen } from "./positionen.ts";
 import { resolveRate } from "./kurs.ts";
 import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
 import { DocumentError } from "./document-error.ts";
 import { type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
-import { insertDocument, type UploadResult } from "./beleg-anlegen.ts";
+import { insertDocument, type UploadOptions, type UploadResult } from "./beleg-anlegen.ts";
 import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
 import { pruefeLoeschbar } from "./ablegen.ts";
@@ -85,6 +94,7 @@ async function applyFields(
         .where(eq(schema.documents.id, id));
       return;
     }
+    const vorgabe = await ladeVorgabe(tx, id);
     // Vertrag ohne Belegdaten (#3389): Ein Datum am Dateinamenanfang gilt als Belegdatum; ein ausgelesenes bleibt.
     const documentDate = fields.documentDate ?? (keinBeleg ? datumAusDateiname(doc.filename) : null);
     // Neu ausgelesen bleibt die Steuerbehandlung; § 13b und Erwerbsteuer rechnet der Server aus dem Netto. Ist am Beleg noch
@@ -118,12 +128,9 @@ async function applyFields(
       await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
     }
     // Neu ausgelesen gilt die ausgelesene Kategorie als Position je Satz, der Privatanteil der Firmendaten gleich
-    // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen
-    const kontierung = { category, ownAccountId: null, privateShare, fremd: fields.currency !== "EUR" };
-    // Erkannte Belegzeilen gehen vor: Sie ergeben eine Position je Zeile statt einer je Steuersatz (#1975)
-    const zeilen = (fields.positionen ?? []).map(mitSatz);
-    if (zeilen.length > 0) await schreibePositionenAusZeilen(tx, id, zeilen, kontierung, amounts);
-    else await schreibePositionenAusBeleg(tx, id, kontierung, amounts);
+    // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen, nur ihre Kostenstelle bleibt (#3501)
+    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR" };
+    await schreibePositionenMitVorgabe(tx, id, vorgabe, kontierung, amounts, (fields.positionen ?? []).map(mitSatz));
     await tx
       .update(schema.documents)
       .set({
@@ -251,14 +258,9 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
 /**
  * Legt einen Beleg ab. E-Rechnungen werden sofort gelesen; andere PDFs und Fotos
  * gehen an die KI-Auslesung im Hintergrund, falls eingerichtet. Mit externer Referenz (REST-API) liefert dieselbe
- * Referenz den vorhandenen Beleg, auch bei gleichzeitigen Anfragen. Mit `fields` (Duplikat, #1295) stehen diese Felder am
- * Beleg, ausgelesen wird dann nichts.
+ * Referenz den vorhandenen Beleg, auch bei gleichzeitigen Anfragen.
  */
-export async function uploadDocument(
-  actor: string,
-  file: { bytes: Uint8Array; filename: string },
-  options: { background?: (work: Promise<void>) => void; reference?: DocumentReference; note?: string; fields?: DocumentInput } = {},
-): Promise<UploadResult> {
+export async function uploadDocument(actor: string, file: { bytes: Uint8Array; filename: string }, options: UploadOptions = {}): Promise<UploadResult> {
   const problem = documentFileProblem(file);
   if (problem) throw new DocumentError(problem.message);
   const type = sniff(file.bytes)!;
@@ -272,6 +274,7 @@ export async function uploadDocument(
       reference: options.reference ?? null,
     },
     options.fields ?? null,
+    options.kostenstellen,
   );
   if (result.duplicate) return result;
   const { id } = result;

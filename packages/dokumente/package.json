@@ -9,6 +9,7 @@
     "./belegtexte": "./src/belegtexte.ts",
     "./i18n": "./src/i18n.ts",
     "./qr": "./src/qr.ts",
+    "./samples": "./src/samples.ts",
     "./testschrift": "./src/testschrift.ts"
   },
   "scripts": {

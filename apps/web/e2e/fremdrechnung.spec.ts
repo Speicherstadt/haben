@@ -61,6 +61,7 @@ test("PDF ohne E-Rechnung: Angaben von Hand eintragen, übernehmen, die Rechnung
   const form = page.getByRole("form", { name: "Angaben zur Rechnung" });
   await expect(form.getByRole("heading", { level: 3 })).toHaveText(["Rechnung", "Kunde", "Steuer", "Bankabgleich"]);
   await expect(form.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(form.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription(/vor der Leistung|Vorauszahlung/i);
 
   // Ohne Kunden geht es nicht weiter: Die Meldung steht am Feld, der Fokus springt hin, gefragt wird nicht
   await angabenEintragen("FS-1001");

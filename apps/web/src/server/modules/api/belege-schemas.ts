@@ -10,6 +10,17 @@ import { CENTS, isoDate, page, pageQuery, requestSchemas, responseSchemas, times
 /** Formate wie beim Upload unter Belege; Haben erkennt sie am Inhalt, nicht am Namen oder am angegebenen Typ */
 export const DOCUMENT_MEDIA_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "application/xml", "text/xml"] as const;
 
+/** Kennung einer Kostenstelle; leer gilt wie nicht angegeben, etwa bei einem leeren Platzhalter der Quelle */
+const kostenstelle = (dimension: "KOST1" | "KOST2") =>
+  z
+    .string()
+    .trim()
+    .max(36)
+    .optional()
+    .describe(
+      `Kennung einer Kostenstelle in ${dimension}, z. B. KFZ_A, Groß- und Kleinschreibung zählt; belegt alle betrieblichen Positionen vor. Unbekannt oder archiviert: 422; leer: keine`,
+    );
+
 /**
  * Neuer Beleg als multipart/form-data. Lieferant, Nummer, Datum und Beträge nimmt die API bewusst nicht an: Sie kommen
  * wie beim Upload in Haben aus der E-Rechnung oder der KI-Auslesung, die sie sonst überschriebe, und geprüft wird in Haben.
@@ -33,6 +44,8 @@ export const documentUploadSchema = z
         "Anzeigename des Belegs, wenn die Quelle ihn kennt und die Datei unter einem festen Namen schickt, etwa die Webhook-Aktion von Paperless-ngx mit „document.pdf“ (#1904); ohne Endung ergänzt Haben die des erkannten Dateityps, leer gilt der Name aus dem Upload",
       ),
     note: z.string().max(2000).optional().describe("Notiz am Beleg, z. B. woher er kommt"),
+    kost1: kostenstelle("KOST1"),
+    kost2: kostenstelle("KOST2"),
     externalSource: documentReferenceSchema.shape.externalSource
       .optional()
       .describe("Quelle des Belegs, z. B. archiv, scanner oder mail; nur zusammen mit externalId"),
@@ -137,6 +150,9 @@ export const documentSchema = z
             .describe("Kategorie der Position, z. B. software; privatentnahme für einen Privatanteil; null, solange nicht zugeordnet"),
           description: z.string().describe("Freie Beschreibung der Position; leer ohne"),
           ownAccountId: z.uuid().nullable().describe("Eigenes Sachkonto der Kategorie; null = das Konto der Kategorie"),
+          costCenters: z
+            .object({ kost1: z.string().nullable(), kost2: z.string().nullable() })
+            .describe("Kostenstellen (Kennungen) der Position; null ohne Zuordnung, immer an einem Privatanteil"),
           taxRate: inBasisPoints(z.number().int()).describe("Steuersatz in Basispunkten, 1900 = 19 %"),
           net: inCents(z.number().int()).describe(`Netto in Euro; ${CENTS}`),
           tax: inCents(z.number().int()).describe(`Anteil an der Steuer des Satzes in Euro; ${CENTS}`),
@@ -148,7 +164,7 @@ export const documentSchema = z
         }),
       )
       .describe(
-        "Positionen des Belegs (Kontierung); je Satz ergeben sie Netto und Steuer aus amounts. Ein gebuchter Beleg aus der Zeit vor den Positionen hat eine je Satz",
+        "Positionen des Belegs (Kontierung); je Satz ergeben sie Netto und Steuer aus amounts. Ein gebuchter Beleg aus der Zeit vor den Positionen hat eine je Satz; mit kost1 oder kost2 hochgeladen steht bis zu den Beträgen eine leere mit den Kostenstellen da",
       ),
     issues: z.array(z.string()).describe("Was vor dem Buchen noch fehlt; leer, wenn bereit oder gebucht"),
     replacedById: z.uuid().nullable().describe("Bei einem stornierten Beleg: der neu erfasste Beleg mit derselben Datei"),

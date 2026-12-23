@@ -5,7 +5,7 @@
 #show: seite.with(groesse: 9.5pt)
 
 // Ohne Logo steht der Name groß links oben
-#if d.at("logo", default: none) == none { place(top + left, dy: 2mm, semibold(text(size: 15pt, fill: accent, d.author))) }
+#if d.at("logo", default: none) == none { place(top + left, dy: 2mm, kopf-name(semibold(text(size: 15pt, fill: accent, d.author)))) }
 // Logo rechtsbündig mit Infoblock und Tabelle
 #logo()
 #anschrift()

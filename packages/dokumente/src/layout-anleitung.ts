@@ -174,6 +174,12 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 
   „mitte“ meint die Mitte des Blatts. Sind der linke und der rechte Rand verschieden, gleicht \`dx\` das aus, bei 25 und 20 mm etwa \`dx: -2.5mm\`.
 - **Gruppen im Infoblock:** Jede Zeile in \`meta\` hat \`group\`: „kerndaten“ für die Kerndaten, „referenz“ für weitere Referenzen wie Auftrag, Lieferschein oder Leitweg-ID. Ein Layout kann die Referenzen gesondert setzen, etwa zweispaltig vor dem Betreff, wenn sie neben der Anschrift keinen Platz mehr haben. Alle Zeilen untereinander bleiben richtig.
+- **Namenszusatz:** \`authorAddition\` ist der Zusatz zum Firmennamen, etwa „Inh. Max Mustermann“, und fehlt ohne Zusatz. Die Fußzeile in \`footer\` nennt ihn schon. Ein Layout, das \`author\` groß in den Briefkopf setzt, zeigt ihn klein darunter:
+
+  \`\`\`typst
+  #let zusatz = d.at("authorAddition", default: none)
+  #if zusatz != none { text(size: 8.5pt, zusatz) }
+  \`\`\`
 
 ## Felder (Feldvertrag v${LAYOUT_SCHEMA_VERSION})
 

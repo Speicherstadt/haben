@@ -23,6 +23,23 @@ import {
 describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start übernehmen (Postgres, #2911)", () => {
   korrekturVorStartUmgebung();
 
+  it("UG: Korrektur ohne übernommene Rechnung bucht die Minderung auch bei Leistungszeitraum (#3728)", async () => {
+    const contactId = await firma({ kontenrahmen: "SKR04", versteuerung: "soll", eroeffnung: false });
+    await m.sql`update company set rechtsform = 'ug'`;
+    const a = ACCOUNTS.SKR04;
+    await m.korrektur.adoptKorrekturVorStartFile(
+      actor,
+      { contactId, number: "SHOP-S-1042", issueDate: korrekturdatum, bezahlt: true },
+      await datei(),
+      async () => start,
+    );
+    expect(await salden("SKR04")).toEqual({
+      [a.forderungen]: -29_90,
+      [a.erloese[1900]]: 25_13,
+      [a.ustNichtFaellig[1900]]: 4_77,
+    });
+  });
+
   it.each([
     ["SKR03", "ist"],
     ["SKR04", "soll"],
