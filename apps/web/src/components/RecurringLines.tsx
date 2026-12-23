@@ -28,8 +28,9 @@ export type RecurringLine = PositionsKostenstellen & {
   taxRate: Rate;
   /** § 35a EStG (#712); fehlt bei Vorlagen von vor dem Feld */
   arbeitskosten?: boolean;
-  /** Überschrift, Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084); fehlen bei Vorlagen von vor den Feldern */
+  /** Überschrift, Textzeile (#1210), Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084); fehlen bei Vorlagen von vor den Feldern */
   heading?: string;
+  textAfter?: string;
   subtotalAfter?: boolean;
   hidePrice?: boolean;
 };
@@ -43,6 +44,7 @@ export type ParsedLine = RecurringLine & {
   itemNumber: string;
   arbeitskosten: boolean;
   heading: string;
+  textAfter: string;
   subtotalAfter: boolean;
   hidePrice: boolean;
   discount?: Discount | null;
@@ -63,6 +65,7 @@ export function parseLine(line: LineState, special: boolean): ParsedLine {
     taxRate: special ? (0 as Rate) : line.taxRate,
     arbeitskosten: line.arbeitskosten,
     heading: line.heading?.trim() ?? "",
+    textAfter: line.textAfter?.trim() ?? "",
     subtotalAfter: line.subtotalAfter,
     hidePrice: line.hidePrice,
     ...(line.kost1Id === undefined ? {} : { kost1Id: line.kost1Id }),

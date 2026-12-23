@@ -1744,7 +1744,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Die erste Alternative beginnt die Linie an ihrer eigenen Oberkante, mit Luft zum letzten Feld der Hauptposition */
 .positionen-beleg-rahmen .line-row:not(.line-alternative) + .line-row.line-alternative::before { top: 0; }
 /* Ab zwei Alternativen steht jede in einem eigenen Block zum Tauschen (LineRows, Alternativen) */
-.positionen-beleg-rahmen .line-row:not(.line-alternative) + .sortable-block > .line-row.line-alternative::before { top: 0; }
+.positionen-beleg-rahmen .line-row:not(.line-alternative) + .sortable-block > .line-row.line-alternative:first-child::before { top: 0; }
 .line-header { display: contents; }
 :is(.positionen-beleg-rahmen, .positionen) .line-header { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 8px; min-height: var(--control-h); }
 :is(.positionen-beleg-rahmen, .positionen) .line-header::after { content: ""; flex: 1; order: 1; border-top: 1px solid var(--line-strong); }
@@ -1762,7 +1762,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 @media (pointer: coarse) {
   :is(.positionen-beleg-rahmen, .positionen) .line-header::after { margin-right: calc(20px - var(--control-h)); }
   :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions .btn-icon,
-  .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { justify-content: flex-end; }
+  .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row, .line-text-row) > .btn-danger { justify-content: flex-end; }
   :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu:not(:last-child) > .btn-icon { position: relative; z-index: 1; }
   :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu + .btn-icon { margin-left: calc(24px - var(--control-h)); }
 }
@@ -1849,7 +1849,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-row.line-group-head > .line-heading { grid-row: 2; grid-column: 1 / -1; }
 .positionen-beleg-rahmen .line-row.line-subtotal-row::before { content: ""; grid-row: 1; grid-column: 1; border-top: 1px solid var(--line-strong); }
 .positionen-beleg-rahmen .line-row.line-subtotal-row > .line-subtotal { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--betrag-einzug) 0 0; border-top: 0; }
-@media (pointer: fine) { .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { --control-h: 28px; } }
+@media (pointer: fine) {
+  .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row, .line-text-row) > .btn-danger, .line-text-row .field-label { --control-h: 28px; }
+}
 .positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { display: flex; flex-direction: column; align-items: flex-end; }
 /* Eine Position hat keine Fläche, die Linie mit ihrer Nummer trennt sie von der vorigen. Breit steht sie in einer Reihe;
    die Beschreibung reicht dort unter den Zahlen bis zum Betrag, wie auf dem Blatt, aber nicht unter die Knöpfe */
@@ -1944,6 +1946,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row.line-group-head > .line-heading { flex: 1; min-width: 0; }
 .line-row.line-subtotal-row { display: flex; align-items: center; gap: 8px; padding-top: 0; border-top: 0; }
 .line-row.line-subtotal-row > .line-subtotal { flex: 1; min-width: 0; padding-right: calc(var(--line-actions-w) - var(--control-h)); }
+/* Textzeile unter ihrer Position (#1210): der Name über dem Feld, der Mülleimer am Ende seiner Zeile in der Flucht der übrigen */
+.line-row.line-text-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; padding: 0; border-top: 0; }
+.line-row.line-text-row > .field { grid-area: 1 / 1 / 2 / -1; gap: 4px; min-width: 0; }
+.line-row.line-text-row .field-label { display: flex; align-items: center; min-height: var(--control-h); }
+.line-row.line-text-row > .btn-danger { grid-area: 1 / 2; align-self: start; }
+/* Oft ein ganzer Satz: Am Handy bricht er um, das Feld wächst mit (ohne field-sizing gelten die Zeilen aus dem Text) */
+.line-text-row .line-detail { field-sizing: content; max-height: 70vh; }
 /* Mülleimer von Überschrift und Zwischensumme unter dem der Position, vor der Spalte des Menüs */
 .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { margin-right: calc(var(--control-h) + 8px); }
 /* In Rechnung und Angebot ist der Mülleimer der Position der letzte Knopf: alle Mülleimer am Ende der Zeile */

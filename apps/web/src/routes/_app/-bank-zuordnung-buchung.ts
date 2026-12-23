@@ -16,7 +16,7 @@ export function zuordnung(
   partnerNumber?: number,
 ): (() => Promise<unknown>) | undefined {
   const { mode, directKind, darlehen, kategorie, steuer, best, candidate, overpaymentId } = wahl;
-  const base = { transactionId: tx.id, amount, reassignsId, partnerNumber };
+  const base = { transactionId: tx.id, offen: tx.open, amount, reassignsId, partnerNumber };
   if (mode === "direct") {
     const direkt = { ...base, note: wahl.note.trim() || undefined };
     const kostenstellen = direktMitKostenstelle(directKind) ? wahl.kostenZumBuchen : undefined;
@@ -29,7 +29,7 @@ export function zuordnung(
     }
     if (directKind === "kategorie" || directKind === "aufladung") {
       const buchung = direktKategorie(directKind, tx.id, amount, kategorie);
-      return () => allocateFn({ data: { ...buchung, reassignsId, partnerNumber, note: direkt.note, ...kostenstellen } });
+      return () => allocateFn({ data: { ...buchung, offen: tx.open, reassignsId, partnerNumber, note: direkt.note, ...kostenstellen } });
     }
     if (directKind !== "steuer") return () => allocateFn({ data: { ...direkt, kind: directKind, ...kostenstellen } });
     const angabe = steuerangabe(steuer);

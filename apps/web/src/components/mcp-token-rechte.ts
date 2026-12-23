@@ -3,6 +3,13 @@ import type { SelectOption } from "./Select.tsx";
 
 export const MCP_SCOPE: TokenScope = "haben:lesen";
 export const FESTSCHREIBEN_SCOPE: TokenScope = "rechnungen:festschreiben";
+/**
+ * Rechte der Quelle: gelten nur für Rechnungen der einen externen Quelle, die beim Anlegen gewählt wird (#1918, #3562).
+ * Gleich QUELLEN_RECHTE in server/modules/mcp/tokens.ts; McpTokenAnlegen.test.ts hält beide gleich.
+ */
+export const QUELLEN_SCOPES: readonly TokenScope[] = ["rechnungen:festschreiben", "rechnungen:mahnen"];
+
+export const istQuellenScope = (scope: TokenScope) => QUELLEN_SCOPES.includes(scope);
 
 export const GUELTIGKEIT_OPTIONEN: SelectOption[] = [
   { value: "30", label: "30 Tage" },
@@ -172,6 +179,14 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     hint: "Schreibt bereits bezahlte Entwürfe einer gewählten Quelle samt Buchung fest, unbezahlte nur mit dem Haken dafür, und versendet sie auf Wunsch per E-Mail; Storno und Korrektur bleiben in Haben.",
   },
   {
+    scope: "rechnungen:mahnen",
+    label: "Rechnungen mahnen",
+    kurz: "Mahnen",
+    zeilenLabel: "Rechnungen: Mahnen",
+    liest: "rechnungen:lesen",
+    hint: "Mahnt überfällige Rechnungen der gewählten Quelle wie unter Mahnwesen und versendet die Mahnung auf Wunsch per E-Mail; bucht nichts. Liegt im Bankabgleich ein passender Eingang, mahnt Haben nicht.",
+  },
+  {
     scope: "rechnungen:extern",
     label: "Fremdrechnungen einliefern",
     kurz: "Fremdrechnungen",
@@ -234,7 +249,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   },
 ];
 
-const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
 
 /** Alle in der Oberfläche abgebildeten Scopes (mit etwaigen Doppelten, damit der Vollständigkeitstest sie findet) */
 export function alleAbgebildetenScopes(): TokenScope[] {

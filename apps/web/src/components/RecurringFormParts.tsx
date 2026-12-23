@@ -222,10 +222,16 @@ export function RecurringPreview(props: {
           .filter((l) => l.description)
           .map((l, i) => (
             <li key={i}>
+              {l.heading && <div>{fillPlaceholders(l.heading, reference)}</div>}
               {fillPlaceholders(l.description, reference)}
               {l.detail && (
                 <div style={{ whiteSpace: "pre-wrap" }}>
                   <FormattedText text={fillPlaceholders(l.detail, reference)} />
+                </div>
+              )}
+              {l.textAfter && (
+                <div style={{ whiteSpace: "pre-wrap" }}>
+                  <FormattedText text={fillPlaceholders(l.textAfter, reference)} />
                 </div>
               )}
             </li>

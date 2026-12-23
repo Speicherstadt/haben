@@ -44,7 +44,7 @@ Unter **Einstellungen › Stammdaten › Einheiten** legst du weitere Einheiten 
 
 ## Fett, kursiv, unterstrichen und Listen
 
-Im Kopftext, im Text zu einer Position und im Fußtext, ebenso bei Artikeln, Textbausteinen und in Einleitung und Schluss einer Mahnung, gibt es einfache Auszeichnungen:
+Im Kopftext, im Text zu einer Position, in einer [Textzeile](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise) und im Fußtext, ebenso bei Artikeln, Textbausteinen und in Einleitung und Schluss einer Mahnung, gibt es einfache Auszeichnungen:
 
 | Eingabe | Darstellung |
 | --- | --- |

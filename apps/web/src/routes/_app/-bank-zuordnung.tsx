@@ -37,11 +37,18 @@ export function AllocationPanel({
   nextOpenId,
   gebuehr,
   naechster,
+  laedt,
   ...optionen
-}: Omit<Optionen, "kostenstellen" | "kostenVorgabe"> & { detail: Detail; nextOpenId: string | undefined; gebuehr: Gebuehr; naechster: (() => void) | null }) {
+}: Omit<Optionen, "kostenstellen" | "kostenVorgabe"> & {
+  detail: Detail;
+  nextOpenId: string | undefined;
+  gebuehr: Gebuehr;
+  naechster: (() => void) | null;
+  laedt: boolean;
+}) {
   const { accounts, kostenstellen, allAccounts } = bankRoute.useLoaderData();
   const konto = accounts.find((a) => a.id === detail.transaction.bankAccountId);
-  const z = useZuordnung(detail, { ...optionen, kostenstellen, kostenVorgabe: aktiveKontovorgabe(kostenstellen, konto) }, nextOpenId, gebuehr);
+  const z = useZuordnung(detail, { ...optionen, kostenstellen, kostenVorgabe: aktiveKontovorgabe(kostenstellen, konto) }, nextOpenId, gebuehr, laedt);
   const { tx, busy, notice, run, aufrufe } = z;
   // Ist ein Konto gewählt, nennt es schon die Kachel
   const kontoName = allAccounts ? konto?.name : undefined;
@@ -49,7 +56,7 @@ export function AllocationPanel({
     <BankDuplicateNotice tx={tx} reviews={detail.duplicateReviews} busy={busy} onDecision={(data) => void run(() => aufrufe.decideDuplicateFn({ data }))} />
   );
   const fokusNach = useFokusImPanel();
-  const vonHand = useVonHandAktionen(detail, fokusNach);
+  const vonHand = useVonHandAktionen(z, fokusNach);
   // Ein Vorschlag mit eigenem Knopf steht allein da; die übrigen Wege stehen an dessen Pfeil
   const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed));
   const wege = useWege(z, vorschlag, fokusNach);
@@ -58,7 +65,7 @@ export function AllocationPanel({
   // ist (#1088)
   if (detail.privat)
     return (
-      <aside ref={z.panel} className="card" aria-label="Umsatz">
+      <aside ref={z.panel} className="card" aria-label="Umsatz" aria-busy={laedt || undefined}>
         <UmsatzKopf tx={tx} konto={kontoName} />
         <div className="tx-handeln">
           <PrivatUmsatz busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
@@ -78,7 +85,7 @@ export function AllocationPanel({
     ...vonHand.punkte,
   ];
   return (
-    <aside ref={z.panel} className="card" aria-label="Zuordnung">
+    <aside ref={z.panel} className="card" aria-label="Zuordnung" aria-busy={laedt || undefined}>
       <UmsatzKopf tx={tx} konto={kontoName} vonHand={detail.vonHand} />
       <div className="tx-handeln">
         {duplicateNotice}
