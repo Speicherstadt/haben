@@ -1,4 +1,4 @@
-import { positionsText } from "@haben/core";
+import { nurEineKategorie, positionsText } from "@haben/core";
 import { KATEGORIE_BEISPIEL } from "../../../components/KategorieGruppen.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { vorgabe } from "./-beleg-davon-privat.tsx";
@@ -7,9 +7,17 @@ import { ohneKostenstelle } from "./-beleg-positionen-zellen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
-/** Innergemeinschaftlicher Erwerb und Fremdwährung buchen mit einer Kategorie (splitBookingIssues); null, wenn mehrere gehen */
-export const nurEineKategorie = (f: DocumentFormState): string | null =>
-  f.reverseCharge === "ig_erwerb" ? "innergemeinschaftlichem Erwerb" : f.foreign ? "Fremdwährung" : null;
+const EINE_KATEGORIE = {
+  ig_erwerb: "innergemeinschaftlichem Erwerb",
+  fremdwaehrung: "Fremdwährung",
+  abrechnung: "einer Abrechnung über einen Zeitraum",
+};
+
+/** Womit der Beleg alle Positionen auf eine Kategorie bucht („Mit Fremdwährung …“); null, wenn mehrere gehen */
+export function eineKategorieMit(f: DocumentFormState): string | null {
+  const grund = nurEineKategorie({ fremd: f.foreign, reverseCharge: f.reverseCharge, abrechnung: Boolean(f.abrechnung) });
+  return grund && EINE_KATEGORIE[grund];
+}
 
 /** Was sich an einer Position mit der Wahl ihrer Kategorie ändert */
 export const kategorieGewaehlt = (data: Detail, p: PositionState, category: PositionState["category"], ownAccountId = ""): Partial<PositionState> => ({
@@ -24,8 +32,11 @@ export const kategorieGewaehlt = (data: Detail, p: PositionState, category: Posi
 const kategorieName = (data: Detail, category: string) => data.categories.find((c) => c.value === category)?.label ?? category;
 
 /** Kategorie aus früheren Positionen mit derselben Beschreibung (#3636); keine, wo Haben nur mit einer Kategorie bucht */
-const positionsvorschlag = (f: DocumentFormState, data: Detail, p: PositionState) =>
-  istAnteil(p) || nurEineKategorie(f) ? undefined : data.positionHints[positionsText(p.description)];
+function positionsvorschlag(f: DocumentFormState, data: Detail, p: PositionState) {
+  const text = positionsText(p.description);
+  // hasOwn: „Constructor“ träfe sonst die geerbte Eigenschaft jedes Objekts
+  return istAnteil(p) || eineKategorieMit(f) || !Object.hasOwn(data.positionHints, text) ? undefined : data.positionHints[text];
+}
 
 /**
  * Wie Belege des Lieferanten bisher gebucht wurden (#295), über den Positionen; ohne solche ein Beispiel zur Wahl. „Übernehmen“ setzt die Kategorie in jede

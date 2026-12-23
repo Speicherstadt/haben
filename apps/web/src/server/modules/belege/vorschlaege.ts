@@ -5,6 +5,7 @@ import {
   gelernteBezahlung,
   gelerntePositionen,
   mostFrequent,
+  nurEineKategorie,
   positionsText,
   PRIVATENTNAHME,
   type Zahlweg,
@@ -144,16 +145,16 @@ export async function vorschlaege(fields: ExtractedFields, categoryKnown: boolea
 
 /**
  * Die Zeilen mit der Kategorie aus früheren Positionen (#3636) und deren Privatanteil; ohne Treffer gilt die Kategorie des
- * Belegs. Fremdwährung und innergemeinschaftlicher Erwerb buchen nur mit einer Kategorie (splitBookingIssues), dort gilt sie
- * für alle Zeilen.
+ * Belegs, ebenso, wo Haben nur mit einer Kategorie bucht (`nurEineKategorie`). Ein Anlagegut neben anderen Zeilen bleibt
+ * vorgeschlagen: Das Buchen hält dann mit „erfasse sie als eigenen Beleg“ an, statt es still als Aufwand zu buchen.
  */
 export function mitPositionsvorschlag<T extends { description: string; taxRate: BasisPoints; net: Cents }>(
   zeilen: readonly T[],
   vorschlaegeJeText: Record<string, Kategorievorschlag>,
-  beleg: { currency: string; reverseCharge: string | null },
+  beleg: { currency: string; reverseCharge: string | null; abrechnung?: object | null },
   privateShares: Record<string, number>,
 ): (T & { kontierung?: { category: ExpenseCategory; privateShare: number } })[] {
-  if (beleg.currency !== "EUR" || beleg.reverseCharge === "ig_erwerb") return [...zeilen];
+  if (nurEineKategorie({ fremd: beleg.currency !== "EUR", reverseCharge: beleg.reverseCharge, abrechnung: Boolean(beleg.abrechnung) })) return [...zeilen];
   return zeilen.map((zeile) => {
     const category = vorschlaegeJeText[positionsText(zeile.description)]?.category;
     return category ? { ...zeile, kontierung: { category, privateShare: privateShares[category] ?? 0 } } : zeile;

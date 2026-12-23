@@ -258,14 +258,21 @@ Kategorie und Bezahlung schlägt Haben aus allen gebuchten Belegen desselben Lie
 - **Kategorie der übrigen Positionen:** die häufigste aller Belege des Lieferanten.
 - **Bezahlung:** nur wenn sie mindestens zweimal und bei mehr als der Hälfte der Belege so gebucht wurde.
 
-Bei Gleichstand gilt die zuletzt gebuchte Kategorie. Von der Beschreibung zählen nur die Buchstaben, groß wie klein: „Anzeigengebühr 11/2026“ und „Anzeigengebühr 12/2026“ sind gleich. Bei [Fremdwährung](belege-ausland.md#fremdwährung) und [innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) bucht Haben mit einer Kategorie, dort gilt für alle Positionen die des Lieferanten.
+Bei Gleichstand gilt die zuletzt gebuchte Kategorie. Von der Beschreibung zählen nur die Buchstaben, groß wie klein: „Anzeigengebühr 11/2026“ und „Anzeigengebühr 12/2026“ sind gleich. Ein ausgeschriebener Monat zählt mit: „Gebühr November“ und „Gebühr Dezember“ sind verschieden.
+
+Diese Fälle weichen ab:
+
+- **Nur eine Kategorie:** Bei [Fremdwährung](belege-ausland.md#fremdwährung), [innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) und einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) schlägt Haben eine Kategorie für den ganzen Beleg vor, denn mehrere lassen sich dort nicht buchen.
+- **Anlagegüter:** War eine Position bisher ein Anlagegut, bleibt sie im Vorschlag eines. Stehen andere Positionen daneben, erfasst du sie als eigenen Beleg.
+- **Eigene Konten:** Haben schlägt nur die Kategorie vor. Das [eigene Konto](buchhaltung.md#eigene-konten) wählst du selbst.
+- **Privatentnahme** schlägt Haben nie vor. Eine private Position stellst du jedes Mal selbst um.
 
 Die Begründung nennt, wie oft und wann zuletzt so gebucht wurde:
 
 - **Über den Positionen** und unter **Bezahlung**, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“.
-- **Unter der Position**, etwa „Gleiche Beschreibung bisher 5× als Werbung (4600) gebucht, zuletzt am 03.11.2026“.
+- **Unter der Position**, etwa „Gleiche Beschreibung bisher 5× als Werbung (6600) gebucht, zuletzt am 03.11.2026“.
 
-Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es Kategorien und Bezahlung gleich ein. Sonst setzt du sie mit **übernehmen**; **für Positionen ohne Kategorie übernehmen** lässt Positionen mit eigener Begründung aus.
+Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es Kategorien und Bezahlung gleich ein. Sonst steht der Vorschlag nach dem **Speichern** da, und du setzt ihn mit **übernehmen**; **für Positionen ohne Kategorie übernehmen** lässt Positionen mit eigener Begründung aus.
 
 Für Bankumsätze ohne Beleg lernt der [Bankabgleich](bank.md#vorschläge-ohne-rechnung-und-geldtransit) auf dieselbe Weise.
 

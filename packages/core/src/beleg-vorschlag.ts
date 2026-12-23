@@ -3,8 +3,8 @@ import { mostFrequent } from "./matching.ts";
 
 /*
  * Vorschläge für einen Beleg aus den gebuchten Belegen desselben Lieferanten (#295), ohne KI-Modell: Die Kategorie
- * nimmt Haben schon lange von dort (die häufigste, documents.ts supplierCategory); dazu kommt die Bezahlung. Haben bucht
- * nie von selbst, der Beleg bleibt „Zu prüfen“, bis er bestätigt ist.
+ * nimmt Haben von dort (die häufigste, vorschlaege.ts supplierCategory), je Position aus Positionen mit derselben
+ * Beschreibung (#3636), dazu die Bezahlung. Haben bucht nie von selbst, der Beleg bleibt „Zu prüfen“, bis er bestätigt ist.
  */
 
 export type Zahlweg = "bank" | "privat" | "kasse";
@@ -19,6 +19,21 @@ export function gelernteBezahlung(
 ): { value: Zahlweg; count: number; total: number; last: string } | null {
   const top = mostFrequent(rows);
   return top && top.count >= 2 && top.count * 2 > top.total ? top : null;
+}
+
+/**
+ * Warum ein Beleg alle Positionen auf eine Kategorie bucht; null, wenn mehrere gehen: Fremdwährung und innergemeinschaftlicher
+ * Erwerb (splitBookingIssues) und die Abrechnung über einen Zeitraum, die nur die Differenz bucht (abrechnungKontierung, #3005).
+ * Dort gibt es keinen Vorschlag je Position (#3636), verschiedene hielten das Buchen an.
+ */
+export function nurEineKategorie(beleg: {
+  fremd: boolean;
+  reverseCharge: string | null;
+  abrechnung: boolean;
+}): "ig_erwerb" | "fremdwaehrung" | "abrechnung" | null {
+  if (beleg.reverseCharge === "ig_erwerb") return "ig_erwerb";
+  if (beleg.fremd) return "fremdwaehrung";
+  return beleg.abrechnung ? "abrechnung" : null;
 }
 
 /**

@@ -21,7 +21,7 @@ import { AnteilZeile, PrivatVorschlag } from "./-beleg-davon-privat.tsx";
 import { FlaecheZeile } from "./-beleg-flaeche-zeile.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
-import { KategorieHinweis, kategorieGewaehlt, nurEineKategorie, PositionsHinweis } from "./-beleg-kategorie-hinweis.tsx";
+import { eineKategorieMit, KategorieHinweis, kategorieGewaehlt, PositionsHinweis } from "./-beleg-kategorie-hinweis.tsx";
 import {
   istHandy,
   PositionBlatt,
@@ -91,7 +91,7 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
                   type="button"
                   className="btn positionen-neu"
                   onClick={() => positionHinzufuegen(f, blatt)}
-                  aria-describedby={nurEineKategorie(f) ? "nur-eine-kategorie" : undefined}
+                  aria-describedby={eineKategorieMit(f) ? "nur-eine-kategorie" : undefined}
                 >
                   <Icon name="plus" size={16} />
                   Position hinzufügen
@@ -102,8 +102,8 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
                 </p>
               )}
               <span className="small muted">
-                {nurEineKategorie(f) && (
-                  <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie. Mehrere gehen noch nicht. </span>
+                {eineKategorieMit(f) && (
+                  <span id="nur-eine-kategorie">Mit {eineKategorieMit(f)} bucht Haben alle Positionen auf eine Kategorie. Mehrere gehen noch nicht. </span>
                 )}
                 Gutschriften gibst du mit Minus ein.
               </span>
