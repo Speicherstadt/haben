@@ -11,7 +11,7 @@ import { type XlsxZelle, xlsxZeilen } from "./xlsx.ts";
  * (test-fixtures/easybank/README.md): ein Blatt mit Kopfblock (Feldname in Spalte A, Wert in B: Kontonummer, IBAN,
  * Kontoname, Kontotyp, Kreditrahmen, Verfügungsrahmen, Status, Stand „23 Dez 26“), darunter die Kopfzeile. Zwei Spalten
  * heißen „Buchungsdatum“: Die erste ist das Belegdatum (hier Wertstellung), die zweite das Buchungsdatum, bei
- * vorgemerkten Umsätzen leer. Datum und Beträge stehen als Text, „Betrag“ in Euro.
+ * vorgemerkten Umsätzen leer oder, bei „noch nicht abgerechnet“, schon gefüllt. Datum und Beträge stehen als Text, „Betrag“ in Euro.
  *
  * Kontostand: Verfügungsrahmen − Kreditrahmen ist der Stand samt Vormerkungen. Haben übernimmt die nicht, der Endsaldo
  * zum Datum „Stand“ ist deshalb der Stand ohne ihre Summe. Ob der Export alle Vormerkungen enthält, sieht man der Datei
@@ -25,6 +25,9 @@ import { type XlsxZelle, xlsxZeilen } from "./xlsx.ts";
 const MAX_ENTPACKT = 4 * 1024 * 1024;
 const MAX_ZEILEN = 5000;
 const MAX_TEXT = 1000;
+
+/** Noch nicht endgültige Umsätze; „noch nicht abgerechnet“ trägt schon ein Buchungsdatum und zählt trotzdem dazu */
+const VORGEMERKT = ["vorgemerkt", "noch nicht abgerechnet"];
 
 type Zeile = (XlsxZelle | null)[];
 
@@ -127,7 +130,7 @@ function umsatz(zeile: Zeile, kopf: Kopf, where: string): { vorgemerkt: Cents } 
   const wert = (name: string, nr = 0) => text(zelle(name, nr));
   const amount = betrag(zelle("Betrag"), where);
   const status = wert("Status");
-  if (status === "vorgemerkt") return { vorgemerkt: amount };
+  if (VORGEMERKT.includes(status)) return { vorgemerkt: amount };
   if (status !== "abgerechnet") throw new StatementParseError(`Unbekannter Status „${status}“ (${where}).`);
   const beschreibung = normalizeText(wert("Beschreibung"));
   const zweck = normalizeText(wert("Details")) || beschreibung;
