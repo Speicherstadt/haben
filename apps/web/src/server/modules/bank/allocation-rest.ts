@@ -39,6 +39,13 @@ export const restSchema = z.object({
 type RestInput = Omit<z.infer<typeof restSchema>, "restBetrag"> & { restBetrag?: Cents };
 
 /**
+ * Vergleicht den Rest, der auszubuchen wäre, mit dem angezeigten: Hat sich der Posten geändert (andere Zahlung, Aufhebung), hat
+ * ihn niemand gesehen. Jeder Weg ruft das auf, sobald er den Rest unter der Sperre des Postens kennt, möglichst vor der ersten
+ * Buchung; sonst meldet sich vorher eine Prüfung, die nur eine Folge der Änderung ist.
+ */
+type Vergleich = (rest: Cents) => void;
+
+/**
  * Zahlung unter dem offenen Betrag: den offenen Teil des Umsatzes zuordnen und den Rest der Rechnung bzw. des
  * Belegs mit Datum des Umsatzes ausbuchen (Skonto gewährt, Forderungsausfall, Skonto erhalten). Wird die Zuordnung
  * aufgehoben, wird die Ausbuchung mit aufgehoben.
@@ -49,20 +56,24 @@ export async function allocateWithRest(actor: string, input: RestInput): Promise
     const bank = await lockTransaction(tx, input.transactionId);
     if (bank.open === 0) throw new BankError("Der Umsatz ist schon ganz zugeordnet.");
     assertAngezeigterRest(bank.open, input.offen);
-    const ausgebucht = await bookWithRest(tx, company, bank, input);
-    // Hat sich der Posten geändert (andere Zahlung, Aufhebung), wäre es ein Rest, den niemand gesehen hat: alles zurück
-    assertAngezeigterRest(ausgebucht, input.restBetrag, "Auszubuchen wären");
+    await bookWithRest(tx, company, bank, input, (rest) => assertAngezeigterRest(rest, input.restBetrag, "Auszubuchen wären"));
   });
 }
 
-/** Ordnet zu und bucht den Rest aus; gibt ihn zurück, gelesen unter der Sperre des Postens */
-async function bookWithRest(tx: Tx, company: Awaited<ReturnType<typeof openBooks>>, bank: LockedTransaction, input: RestInput): Promise<Cents> {
+/** Ordnet zu und bucht den Rest aus */
+async function bookWithRest(
+  tx: Tx,
+  company: Awaited<ReturnType<typeof openBooks>>,
+  bank: LockedTransaction,
+  input: RestInput,
+  vergleichen: Vergleich,
+): Promise<void> {
   if (input.rest === "kursdifferenz") {
-    return allocateWithExchangeDifference(tx, company, bank, input.target, input.reassignsId, input.restReassignsId, input.partnerNumber);
+    return allocateWithExchangeDifference(tx, company, bank, vergleichen, input.target, input.reassignsId, input.restReassignsId, input.partnerNumber);
   }
   if (input.korrekturen) {
     if (input.target.kind !== "invoice" || input.rest !== "skonto") throw new BankError("Korrekturen gehen nur mit Skonto auf eine Rechnung.");
-    return allocateWithCorrectionsAndSkonto(tx, company, bank, input.target.invoiceId, input.korrekturen, input.reassignsId, input.partnerNumber);
+    return allocateWithCorrectionsAndSkonto(tx, company, bank, vergleichen, input.target.invoiceId, input.korrekturen, input.reassignsId, input.partnerNumber);
   }
   const isInvoice = input.target.kind === "invoice";
   if (isInvoice !== (input.rest !== "skontoErhalten")) throw new BankError("Skonto erhalten gilt für Belege, Skonto und Forderungsausfall für Rechnungen.");
@@ -74,7 +85,7 @@ async function bookWithRest(tx: Tx, company: Awaited<ReturnType<typeof openBooks
   const base = { date, transactionId: bank.id };
   // Der ganze Rest nach der Zahlung, wie angeboten: Mindern offene Korrekturen ihn, weist das Ausbuchen ab und nennt den
   // möglichen Betrag (#2136), statt still weniger auszubuchen und Rechnung und Korrektur offen zu lassen
-  return bookWriteOff(
+  const ausgebucht = await bookWriteOff(
     tx,
     company,
     input.target.kind === "invoice"
@@ -86,6 +97,8 @@ async function bookWithRest(tx: Tx, company: Awaited<ReturnType<typeof openBooks
         }
       : { ...base, kind: "skontoErhalten", documentId: input.target.documentId },
   );
+  // Erst hier: Das Ausbuchen ermittelt den Rest nach der Zahlung selbst; weicht er ab, geht auch die Zuordnung zurück
+  vergleichen(ausgebucht);
 }
 
 /**
@@ -97,11 +110,12 @@ async function allocateWithCorrectionsAndSkonto(
   tx: Tx,
   company: Awaited<ReturnType<typeof openBooks>>,
   bank: LockedTransaction,
+  vergleichen: Vergleich,
   invoiceId: string,
   korrekturen: readonly string[],
   reassignsId?: string | null,
   partnerNumber?: number,
-): Promise<Cents> {
+): Promise<void> {
   if (bank.amount <= 0) throw new BankError("Korrekturen und Skonto gibt es nur bei einem Zahlungseingang.");
   await lockPaymentTargets(
     tx,
@@ -130,6 +144,7 @@ async function allocateWithCorrectionsAndSkonto(
   const invoiceAmount = bank.open - parts.reduce((sum, p) => sum + p.amount, 0);
   const skonto = invoiceOpen({ ...invoice, paid: 0, cancelled: false }) - invoiceAmount;
   if (skonto <= 0) throw new BankError(`Die Zahlung deckt Rechnung ${invoice.number} samt Korrekturen; es bleibt kein Skonto.`);
+  vergleichen(skonto);
   // Das Skonto mindert die Entgelte nach den Korrekturen (§ 17 Abs. 1 Satz 1 UStG, #1586), nicht den Mix der Rechnung. Es
   // bucht zuerst; die Zuordnung danach schließt die Rechnung ab und bekommt so genau den Rest (settlementTaxShares). Jeder Satz
   // der Rechnung steht im Anteil, auch mit null, damit Voranmeldung und EÜR ihn als gespeichert annehmen (recordedTaxShares).
@@ -141,7 +156,6 @@ async function allocateWithCorrectionsAndSkonto(
   const splitId = randomUUID();
   await bookPart(tx, company, bank, { kind: "invoice", invoiceId, amount: invoiceAmount, reassignsId, partnerNumber }, splitId);
   for (const part of parts) await bookPart(tx, company, bank, { ...part, partnerNumber }, splitId);
-  return skonto;
 }
 
 /**
@@ -153,11 +167,12 @@ async function allocateWithExchangeDifference(
   tx: Tx,
   company: Awaited<ReturnType<typeof openBooks>>,
   bank: LockedTransaction,
+  vergleichen: Vergleich,
   target: z.infer<typeof restSchema>["target"],
   reassignsId?: string | null,
   restReassignsId?: string | null,
   partnerNumber?: number,
-): Promise<Cents> {
+): Promise<void> {
   // Vor dem Lesen des offenen Betrags: Eine gerade laufende Aufhebung änderte ihn sonst noch vor der Buchung
   await lockPaymentTargets(tx, [{ ...target, counterpartyIban: bank.counterpartyIban }]);
   let open: number;
@@ -173,6 +188,7 @@ async function allocateWithExchangeDifference(
     open = documentOpen(doc.gross, await settledOn(tx, "document_id", doc.id));
   }
   if (open === 0 || Math.sign(open) !== Math.sign(bank.open)) throw new BankError("Die Zahlung passt nicht zum offenen Betrag.");
+  vergleichen(open - bank.open);
   const toTarget = (amount: number): Part =>
     target.kind === "invoice" ? { kind: "invoice", invoiceId: target.invoiceId, amount } : { kind: "document", documentId: target.documentId, amount };
   if (Math.abs(bank.open) <= Math.abs(open)) {
@@ -191,5 +207,4 @@ async function allocateWithExchangeDifference(
     await bookPart(tx, company, bank, { ...toTarget(open), reassignsId, partnerNumber }, splitId);
     await bookPart(tx, company, bank, { kind: "kursdifferenz", amount: bank.open - open, reassignsId: restReassignsId, partnerNumber }, splitId);
   }
-  return open - bank.open;
 }

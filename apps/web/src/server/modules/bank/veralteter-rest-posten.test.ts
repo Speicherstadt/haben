@@ -92,8 +92,15 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest des Posten
     };
   }
 
-  const buchen = ({ transactionId, target, rest, korrekturen }: Fall, restBetrag: number) =>
-    bank.allocateWithRest(ACTOR, bank.restSchema.parse({ transactionId, target, rest, korrekturen, restBetrag }));
+  /** Wie `mitKorrektur`, aber umgekehrt: 10,00 € sind schon erstattet, und die Erstattung wird aufgehoben. Aus 11,90 € werden 1,90 €. */
+  async function mitErstattung(): Promise<Fall> {
+    const fall = await mitKorrektur();
+    const erstattung = await zahlen({ kind: "invoice", invoiceId: fall.korrekturen![0]! }, -10_00);
+    return { ...fall, gezeigt: fall.jetzt, jetzt: fall.gezeigt, aendern: () => aufheben(erstattung) };
+  }
+
+  const buchen = ({ transactionId, target, rest, korrekturen }: Fall, restBetrag: number, bezug?: { reassignsId: string; restReassignsId?: string }) =>
+    bank.allocateWithRest(ACTOR, bank.restSchema.parse({ transactionId, target, rest, korrekturen, restBetrag, ...bezug }));
   const euro = (cents: number) => `${(Math.abs(cents) / 100).toFixed(2).replace(".", ",")}\\s€`;
 
   it.each<[string, () => Promise<Fall>]>([
@@ -117,6 +124,27 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest des Posten
     const fall = await inDollar(40_20, 5_00, -5_00, (target) => zahlen(target, 10_00));
     await fall.aendern();
     await expect(buchen(fall, fall.gezeigt)).rejects.toThrow(/Auszubuchen wären jetzt [-−]5,00\s€, nicht 5,00\s€\. Gebucht wurde nichts/);
+  });
+
+  /** Zugeordnet, aufgehoben und beim erneuten Zuordnen auf die alten Teile bezogen */
+  async function wiederZuordnen(fall: Fall) {
+    await buchen(fall, fall.gezeigt);
+    const teile = await sql<{ id: string; kind: string }[]>`select id, kind from allocations where transaction_id = ${fall.transactionId} order by created_at`;
+    await bank.reverseAllocation(ACTOR, teile[0]!.id);
+    const { target } = fall;
+    const [posten] = await sql<{ id: string }[]>`
+      select id from allocations where transaction_id = ${fall.transactionId} and invoice_id = ${target.kind === "invoice" ? target.invoiceId : null} and reverses_id is null`;
+    return { reassignsId: posten!.id, restReassignsId: teile.find((t) => t.kind === "kursdifferenz")?.id };
+  }
+
+  it.each<[string, () => Promise<Fall>]>([
+    ["Kursdifferenz", () => inDollar(50_00, -4_80, -9_80, (target) => zahlen(target, 5_00))],
+    ["Skonto nach einer Korrektur", mitErstattung],
+  ])("%s neu zugeordnet: nennt den geänderten Rest, nicht den Bezug auf die aufgehobene Zuordnung", async (_, vorbereiten) => {
+    const fall = await vorbereiten();
+    const bezug = await wiederZuordnen(fall);
+    await fall.aendern();
+    await expect(buchen(fall, fall.gezeigt, bezug)).rejects.toThrow(new RegExp(`Auszubuchen wären jetzt ${euro(fall.jetzt)}, nicht ${euro(fall.gezeigt)}`));
   });
 
   it("ohne den angezeigten Rest nimmt die Schnittstelle der Bankseite nichts an", () => {
