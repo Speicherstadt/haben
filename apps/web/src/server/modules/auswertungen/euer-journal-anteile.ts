@@ -166,6 +166,7 @@ export function rechnungsAnteile(
   kosten?: Rechnungskosten,
 ): Map<string, number[]> {
   const gebucht = new Map<string, Stand>();
+  const ausbuchungen = ausgleiche.filter((b) => b.sourceType === "ausbuchung").map((b) => b.id);
   type Ereignis = { position: number; zahlung?: Buchung; verrechnung?: Verrechnung };
   const ereignisse: Ereignis[] = [
     ...ausgleiche.map((b) => ({ position: b.position ?? Number.MAX_SAFE_INTEGER, zahlung: b })),
@@ -174,15 +175,12 @@ export function rechnungsAnteile(
   const mitKosten = Boolean(kosten && (zeilen.some((z) => z.kostenanteile) || verrechnungen.some((v) => v.zeilen.some((z) => z.kostenanteile))));
   const leer: Stand = { betrag: 0, anteile: zeilen.map(() => 0), kosten: mitKosten ? zeilen.map(() => undefined) : [] };
   let aktiv: Verrechnung[] = [];
-  let verrechnet = false;
   let erfasst = leer;
-  let ausgebucht = leer;
   for (const e of ereignisse) {
     if (e.verrechnung) {
       const v = e.verrechnung;
       // Eine Aufhebung gibt das Entgelt ab ihrer Stelle zurück; Zahlungen davor bleiben beim damaligen Rest
       aktiv = v.hebtAuf ? aktiv.filter((a) => a.id !== v.hebtAuf) : [...aktiv, v];
-      verrechnet = true;
       continue;
     }
     const b = e.zahlung!;
@@ -194,14 +192,14 @@ export function rechnungsAnteile(
       const stand = (bis: number) => standBei(kr, rahmen, bis, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
       const danach = stand(erfasst.betrag + betrag);
       const mitAusgleich = verrechneStand(danach, erfasst, -1);
-      if (b.sourceType !== "ausbuchung" || !verrechnet || !b.anteile) return mitAusgleich;
+      if (b.sourceType !== "ausbuchung" || !b.anteile || !verrechnungen.some((v) => v.position < e.position)) return mitAusgleich;
+      const ausgebucht = ausbuchungen.flatMap((id) => gebucht.get(id) ?? []).reduce((summe, teil) => verrechneStand(summe, teil, 1), leer);
       const fuerSich = verrechneStand(danach, verrechneStand(stand(erfasst.betrag - ausgebucht.betrag), ausgebucht, 1), -1);
       return abstand(kr, zeilen, fuerSich.anteile, b.anteile) < abstand(kr, zeilen, mitAusgleich.anteile, b.anteile) ? fuerSich : mitAusgleich;
     };
     const dieser = anteil();
     gebucht.set(b.id, dieser);
     erfasst = verrechneStand(erfasst, dieser, 1);
-    if (b.sourceType === "ausbuchung") ausgebucht = verrechneStand(ausgebucht, dieser, 1);
     if (mitKosten) kosten!.set(b.id, dieser.kosten);
   }
   return new Map([...gebucht].map(([id, stand]) => [id, stand.anteile]));
