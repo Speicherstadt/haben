@@ -16,7 +16,7 @@ import {
   zahlungsdienstleisterKontoSchritt,
   umzugSchritt,
 } from "./einrichtung.ts";
-import { abgearbeitet, gehe, serverAufrufe, warteAufSeite } from "./warten.ts";
+import { abgearbeitet, gehe, mitServerAufrufen, serverAufrufe, warteAufSeite } from "./warten.ts";
 
 /**
  * Rückfragen vor Aktionen, die früher mit einem Klick auslösten (#404), in eigener, leerer Datenbank (Projekt
@@ -324,26 +324,29 @@ async function neuladenAnhalten(rechnungId: string) {
   };
 }
 
-test("Einen Teil des Rests zweimal ausbuchen, bevor der neue Rest dasteht: gebucht wird er einmal", async () => {
+test("Einen Teil des Rests zweimal ausbuchen: gebucht wird er einmal", async () => {
   const [rechnung] = await sql<{ id: string }[]>`select id from invoices where gross = 59500`;
   const adresse = `/rechnungen/${rechnung!.id}`;
+  const formular = (seite: Page) => {
+    const abschnitt = seite.getByRole("region", { name: "Rest ausbuchen" });
+    return { abschnitt, betrag: abschnitt.getByLabel("Betrag"), ausbuchen: abschnitt.getByRole("button", { name: "Ausbuchen" }) };
+  };
   /** Öffnet den Abschnitt und trägt den Teil ein */
   const teilEintragen = async (seite: Page) => {
-    const abschnitt = seite.getByRole("region", { name: "Rest ausbuchen" });
-    await abschnitt.getByRole("heading", { name: "Rest ausbuchen" }).click();
-    await abschnitt.getByLabel("Betrag").fill("100,00");
-    return abschnitt.getByRole("button", { name: "Ausbuchen" });
+    await formular(seite).abschnitt.getByRole("heading", { name: "Rest ausbuchen" }).click();
+    await formular(seite).betrag.fill("100,00");
   };
+  const { abschnitt, betrag, ausbuchen } = formular(page);
   const erwarteEinmal = async () => {
     await go(adresse);
-    await expect(page.getByRole("region", { name: "Rest ausbuchen" })).toContainText("Offen: 495,00");
+    await expect(abschnitt).toContainText("Offen: 495,00");
   };
   await go(adresse);
   const zweiterTab = await page.context().newPage();
   await gehe(zweiterTab, adresse);
 
   await test.step("Zweiter Klick, solange die Seite noch neu lädt", async () => {
-    const ausbuchen = await teilEintragen(page);
+    await teilEintragen(page);
     const aufrufe = serverAufrufe(page);
     const neuladen = await neuladenAnhalten(rechnung!.id);
     await ausbuchen.click();
@@ -354,14 +357,23 @@ test("Einen Teil des Rests zweimal ausbuchen, bevor der neue Rest dasteht: gebuc
     await neuladen.freigeben();
     await aufrufe.fertig();
     await page.unrouteAll({ behavior: "wait" });
-    // Der zweite Klick traf einen gesperrten Knopf, der Server musste nichts ablehnen
-    await expect(page.getByText("Ausgebucht.")).toBeVisible();
+    await expect(abschnitt).toContainText("Offen: 495,00");
+    // Der zweite Klick traf einen gesperrten Knopf: keine Ablehnung vom Server, kein Fehler am Feld
+    await expect(abschnitt.getByRole("status")).toHaveText("Ausgebucht.");
+    await expect(betrag).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  await test.step("Noch einmal Enter, wenn der neue Rest schon dasteht: Der Betrag ist leer, das Feld meldet es", async () => {
+    await mitServerAufrufen(page, () => betrag.press("Enter"), { keinerNoetig: true });
+    await expect(abschnitt).toContainText("Offen: 495,00");
+    await expect(betrag).toHaveAttribute("aria-invalid", "true");
     await erwarteEinmal();
   });
 
   await test.step("Zweiter Tab, der noch den alten Rest zeigt", async () => {
-    await (await teilEintragen(zweiterTab)).click();
-    await expect(zweiterTab.getByRole("alert")).toContainText("Der offene Betrag hat sich inzwischen geändert");
+    await teilEintragen(zweiterTab);
+    await formular(zweiterTab).ausbuchen.click();
+    await expect(zweiterTab.getByRole("alert")).toContainText("Der ausbuchbare Betrag hat sich inzwischen geändert");
     await zweiterTab.close();
     await erwarteEinmal();
   });

@@ -11,8 +11,8 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest (Postgres)
   const u = umgebung();
   const ausgebucht = async (id: string) => (await gebuchteAnteile(u, id)).amount;
   /** Bucht 20,00 € aus, wie das Formular mit dem Rest, den es zeigt */
-  const teil = (invoiceId: string, offen?: number) =>
-    u.bank.writeOff(actor, u.bank.writeOffSchema.parse({ kind: "forderungsausfall", invoiceId, date: "2026-10-15", amount: 2_000, offen }));
+  const teil = (invoiceId: string, ausbuchbar?: number, amount = 2_000) =>
+    u.bank.writeOff(actor, u.bank.writeOffSchema.parse({ kind: "forderungsausfall", invoiceId, date: "2026-10-15", amount, ausbuchbar }));
 
   it("derselbe Teil noch einmal mit dem alten Rest: abgewiesen, mit dem neuen geht er", async () => {
     const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
@@ -29,6 +29,15 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest (Postgres)
     const ergebnisse = await Promise.allSettled([teil(r.id, 11_900), teil(r.id, 11_900)]);
     expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect(await ausgebucht(r.id)).toBe(2_000);
+  }, 60_000);
+
+  it("der Rest ist inzwischen größer: abgewiesen, sonst bliebe ein Teil offen", async () => {
+    const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
+    await teil(r.id, 11_900);
+    const [ausbuchung] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${r.id}`;
+    await u.bank.reverseWriteOff(actor, ausbuchung!.id, "2026-10-16");
+    await expect(teil(r.id, 9_900, 9_900)).rejects.toThrow(/jetzt höchstens 119,00\s€, nicht 99,00\s€/);
+    expect(await ausgebucht(r.id)).toBe(0);
   }, 60_000);
 
   it("mit offener Korrektur zählt der Rest nach ihr, den das Formular dann zeigt", async () => {

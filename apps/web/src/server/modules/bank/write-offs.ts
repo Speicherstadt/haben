@@ -48,7 +48,7 @@ export const writeOffSchema = z.discriminatedUnion("kind", [
     date: z.iso.date(),
     amount: inCents(z.number().int()).optional(),
     /** Ausbuchbarer Rest, den die Person vor sich hatte; ohne Angabe wird er nicht verglichen */
-    offen: inCents(z.number().int()).optional(),
+    ausbuchbar: inCents(z.number().int()).optional(),
   }),
   z.object({ kind: z.literal("skontoErhalten"), documentId: z.uuid(), date: z.iso.date(), amount: inCents(z.number().int()).optional() }),
 ]);
@@ -167,7 +167,7 @@ async function skontoErhalten(
 async function rechnungAusbuchen(
   tx: Tx,
   company: Awaited<ReturnType<typeof openBooks>>,
-  input: { kind: "skonto" | "forderungsausfall"; invoiceId: string; date: string; amount?: number; offen?: number },
+  input: { kind: "skonto" | "forderungsausfall"; invoiceId: string; date: string; amount?: number; ausbuchbar?: number },
   vorgegebeneAnteile?: TaxShare[],
 ): Promise<Ausbuchung> {
   const invoice = await lockInvoice(tx, input.invoiceId);
@@ -187,9 +187,9 @@ async function rechnungAusbuchen(
   // Höchstens bis auf den Stand nach den offenen Korrekturen (#2136), gelesen unter der Sperre der Rechnung
   const { offen: open, korrekturen, rest } = await ausbuchbarerRest(invoice.id, tx);
   // Ein zweiter Klick oder ein zweiter Tab buchte denselben Teil sonst noch einmal aus, solange er in den neuen Rest passt
-  if (input.offen !== undefined && input.offen !== rest) {
+  if (input.ausbuchbar !== undefined && input.ausbuchbar !== rest) {
     throw new BankError(
-      `Der offene Betrag hat sich inzwischen geändert: Ausbuchen lassen sich jetzt höchstens ${formatEuro(rest)}, nicht ${formatEuro(input.offen)}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
+      `Der ausbuchbare Betrag hat sich inzwischen geändert: Es sind jetzt höchstens ${formatEuro(rest)}, nicht ${formatEuro(input.ausbuchbar)}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
     );
   }
   const amount = input.amount ?? rest;
