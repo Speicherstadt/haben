@@ -1,5 +1,6 @@
 import { TAX_TREATMENTS } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
+import { formatDate } from "../../../lib/format.ts";
 import { TREATMENTS_OF_CATEGORY } from "./fremdrechnung-kategorien.ts";
 import { groupByRate } from "./fremdrechnung-steuer.ts";
 import type { AdoptInput } from "./fremdrechnung.ts";
@@ -13,7 +14,7 @@ import type { AdoptInput } from "./fremdrechnung.ts";
 /** Was an der eingebetteten E-Rechnung von den bestätigten Angaben abweicht, oder null */
 export function xmlMismatch(invoice: IncomingInvoice, input: AdoptInput): string | null {
   if (invoice.number !== input.number) return `Nummer ${invoice.number} statt ${input.number}`;
-  if (invoice.issueDate !== input.issueDate) return `Rechnungsdatum ${invoice.issueDate} statt ${input.issueDate}`;
+  if (invoice.issueDate !== input.issueDate) return `Rechnungsdatum ${formatDate(invoice.issueDate)} statt ${formatDate(input.issueDate)}`;
   if (invoice.taxes.some((tax) => tax.category === "O") && invoice.taxes.some((tax) => tax.category !== "O"))
     return "Kategorie O darf nach EN 16931 nicht mit anderen Steuerkategorien kombiniert werden (BR-O-11 bis BR-O-14); lass dir dafür eine eigene Rechnung ausstellen";
   const given = groupByRate(input.taxes);

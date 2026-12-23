@@ -1,5 +1,4 @@
 import { INPUT_TAX_2020_ACCOUNTS } from "./input-tax-2020.ts";
-import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
 
 /*
  * Kontenrahmen, die bebuchten Konten je Rahmen, die Ausgabenkategorien und die Kontenbezeichnungen. Teil von
@@ -15,6 +14,8 @@ export const ACCOUNTS = {
     forderungen: "1400",
     bank: "1200",
     kasse: "1000",
+    /** Firmenkreditkarte (#2615): DATEV-Kontenrahmen 2026, Art.-Nr. 11174, S. 10: 1730 „Kreditkartenabrechnung“ */
+    kreditkartenabrechnung: "1730",
     erloese: { 1900: "8400", 700: "8300", 0: "8200" },
     /** Regulär zu 0 % nach § 12 Abs. 3 UStG (#3407): DATEV 2026 „Erlöse 0 % USt“, AM ohne Steuer, Kz 87; `erloese[0]` ohne Kennzahl */
     erloeseNullsatz: "8290",
@@ -123,6 +124,8 @@ export const ACCOUNTS = {
     forderungen: "1200",
     bank: "1800",
     kasse: "1600",
+    /** DATEV-Kontenrahmen 2026, Art.-Nr. 11175, S. 12: 3610 „Kreditkartenabrechnung“ */
+    kreditkartenabrechnung: "3610",
     erloese: { 1900: "4400", 700: "4300", 0: "4200" },
     erloeseNullsatz: "4290",
     erloeseSonder: {
@@ -189,17 +192,6 @@ export const ACCOUNTS = {
     kursErtrag: "4840",
   },
 } as const;
-
-/**
- * Gegenkonto für Geld zwischen Unternehmen und Inhaber: im Einzelunternehmen Privateinlage (Geld kommt ins Unternehmen)
- * bzw. Privatentnahme, in GmbH und UG für beide Richtungen das Gesellschafter-Verrechnungskonto. Eine Kapitalgesellschaft
- * hat kein Privat; was der Gesellschafter auslegt oder bekommt, ist eine Forderung bzw. Verbindlichkeit ihm gegenüber.
- */
-export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform, direction: "einlage" | "entnahme"): string {
-  const accounts = ACCOUNTS[kontenrahmen];
-  if (isKapitalgesellschaft(rechtsform)) return accounts.gesellschafter;
-  return direction === "einlage" ? accounts.privateinlagen : accounts.privatentnahmen;
-}
 
 /**
  * Was eine Ausgabenkategorie kann. Jede Kategorie nennt unter `nicht`, was für sie nicht gilt; so beantwortet eine neue

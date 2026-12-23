@@ -3960,15 +3960,43 @@
     {
       "idx": 565,
       "version": "7",
-      "when": 1797967963099,
-      "tag": "0565_bank_kontoauszuege",
+      "when": 1797968885963,
+      "tag": "0565_bank_kreditkarte",
       "breakpoints": true
     },
     {
       "idx": 566,
       "version": "7",
-      "when": 1797967974517,
-      "tag": "0566_bank_kontoauszuege_trigger",
+      "when": 1797968899938,
+      "tag": "0566_bank_kreditkarte_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 567,
+      "version": "7",
+      "when": 1797972664504,
+      "tag": "0567_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 568,
+      "version": "7",
+      "when": 1797972684878,
+      "tag": "0568_zahlungsstand_umzug_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 569,
+      "version": "7",
+      "when": 1797986422855,
+      "tag": "0569_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 570,
+      "version": "7",
+      "when": 1797986433216,
+      "tag": "0570_bank_kontoauszuege_trigger",
       "breakpoints": true
     }
   ]

@@ -43,6 +43,14 @@ export interface AccountableExport {
 
 const decoder = new TextDecoder("utf-8");
 
+// Nur die gelesenen Attribute und kein Pfad je Knoten: Sonst wächst die Zeit mit Attributen mal Textstücken und mit der Länge der Namen
+const parser = new XMLParser({
+  ignoreAttributes: (name) => !["guid", "name"].includes(name),
+  attributeNamePrefix: "",
+  removeNSPrefix: true,
+  jPath: false,
+});
+
 /** Dateiname ohne Ordner */
 const base = (path: string) => path.split("/").pop() ?? path;
 
@@ -93,14 +101,20 @@ export function readAccountableExport(archive: Uint8Array): AccountableExport {
     if (!xmlName) {
       warnings.push("document.xml fehlt in Belege.zip; Zuordnung Buchung → Beleg nicht möglich.");
     } else {
-      const parsed = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "", removeNSPrefix: true }).parse(decoder.decode(inner[xmlName]!)) as {
+      const parsed = parser.parse(decoder.decode(inner[xmlName]!)) as {
         archive?: { content?: { document?: unknown } };
       };
+      // Rückwärts, damit bei gleichem Namen in zwei Ordnern die erste Datei gilt
+      const nachName = new Map(
+        Object.entries(inner)
+          .reverse()
+          .map(([path, bytes]) => [base(path), bytes]),
+      );
       for (const entry of asArray(parsed.archive?.content?.document)) {
         const guid = text(entry, "guid");
         const name = text(extension(entry), "name");
         if (!guid || !name) continue;
-        const bytes = inner[name] ?? inner[Object.keys(inner).find((key) => base(key) === name) ?? ""];
+        const bytes = inner[name] ?? nachName.get(name);
         if (!bytes) {
           warnings.push(`Beleg ${name} steht in document.xml, fehlt aber in Belege.zip.`);
           continue;

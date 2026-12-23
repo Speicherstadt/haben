@@ -115,7 +115,14 @@ export function RecurringForm({
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
   // § 35a EStG (#712), dieselbe Regel wie im Rechnungseditor
   const [arbeitskosten, setArbeitskosten] = useArbeitskostenSchalter(lines, setLines);
-  const { setAbschnitte, chooseContact } = useVorlageSteuer({ gespeichert: initial.contactId !== "", contacts, kleinunternehmer, v, set, setLines });
+  const { setAbschnitte, chooseContact, vorgabeHinweis } = useVorlageSteuer({
+    gespeichert: initial.contactId !== "",
+    contacts,
+    kleinunternehmer,
+    v,
+    set,
+    setLines,
+  });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
   const treatment = TAX_TREATMENTS[v.taxTreatment];
@@ -140,22 +147,7 @@ export function RecurringForm({
     event.preventDefault();
     abschnitte.vorPruefung(fehler);
     if (!check() || !valid || recurrence === null) return;
-    const { interval: _interval, intervalCount: _count, ...values } = v;
-    void abschnitte.run(
-      () =>
-        onSubmit({
-          ...values,
-          recurrence,
-          name: v.name.trim(),
-          paymentTermDays: Number(v.paymentTermDays),
-          exemptionReason: treatment.note === null ? "" : taxNote,
-          priceMode: grossPrices ? "brutto" : "netto",
-          lines: parsed.map(({ valid: _valid, ...line }) => line),
-          endDate: v.endDate || null,
-          sendByMail: v.mode === "festschreiben" && v.sendByMail,
-        }),
-      erfolg,
-    );
+    void abschnitte.run(() => onSubmit(vorlageWerte(v, { recurrence, parsed, taxNote, grossPrices })), erfolg);
   }
 
   return (
@@ -164,7 +156,15 @@ export function RecurringForm({
         {/* Gesperrt, solange gespeichert wird: Danach baut die Seite das Formular mit dem neuen `updatedAt` im `key` neu auf,
             und was man bis dahin tippt, ginge verloren (#1793) */}
         <fieldset className="stack fieldset-plain" disabled={busy}>
-          <RecurringDetails v={v} set={set} error={error} contacts={contacts} onChooseContact={chooseContact} onCreateContact={setNewContactName} />
+          <RecurringDetails
+            v={v}
+            set={set}
+            error={error}
+            contacts={contacts}
+            contactHint={vorgabeHinweis}
+            onChooseContact={chooseContact}
+            onCreateContact={setNewContactName}
+          />
           <RecurringSchedule v={v} set={set} error={error} intervalProblem={fehler.recurrence ?? null} />
           <RecurringLinesCard
             v={v}
@@ -214,6 +214,25 @@ export function RecurringForm({
       />
     </div>
   );
+}
+
+/** Was beim Speichern übergeben wird: Text zu Zahlen, und nur, was zur Umsatzsteuer und zum Modus passt */
+function vorlageWerte(
+  v: FormState,
+  { recurrence, parsed, taxNote, grossPrices }: { recurrence: string; parsed: ParsedLine[]; taxNote: string; grossPrices: boolean },
+): RecurringValues {
+  const { interval: _interval, intervalCount: _count, ...values } = v;
+  return {
+    ...values,
+    recurrence,
+    name: v.name.trim(),
+    paymentTermDays: Number(v.paymentTermDays),
+    exemptionReason: TAX_TREATMENTS[v.taxTreatment].note === null ? "" : taxNote,
+    priceMode: grossPrices ? "brutto" : "netto",
+    lines: parsed.map(({ valid: _valid, ...line }) => line),
+    endDate: v.endDate || null,
+    sendByMail: v.mode === "festschreiben" && v.sendByMail,
+  };
 }
 
 /** Je Position wie auf der Rechnung, ohne Vorgabe für die ganze Vorlage. */

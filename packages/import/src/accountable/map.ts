@@ -214,7 +214,9 @@ function expenseBook(rows: AccountableExpenseRow[]) {
     // Mehrere Zeilen mit demselben Datum und Betrag bleiben als Liste stehen: der Rückfall darf
     // nur greifen, wenn genau eine Zeile passt
     const fallback = `${row.bookingDate}|${row.gross}`;
-    byDateAmount.set(fallback, [...(byDateAmount.get(fallback) ?? []), row]);
+    const gleiche = byDateAmount.get(fallback);
+    if (gleiche) gleiche.push(row);
+    else byDateAmount.set(fallback, [row]);
   }
   return { byNumber, byDateAmount };
 }

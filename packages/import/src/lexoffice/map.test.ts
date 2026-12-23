@@ -22,6 +22,9 @@ describe("Grundbausteine", () => {
     expect(lexDate("2023-06-17T00:00:00.000+02:00")).toBe("2023-06-17");
     expect(lexDate("2023-02-21T00:00:00.000+01:00")).toBe("2023-02-21");
     expect(lexDate("2023-02-21")).toBe("2023-02-21");
+    expect(lexDate("2024-02-29T00:00:00+01:00")).toBe("2024-02-29");
+    // Tage, die es nicht gibt, nimmt die Datenbank nicht an
+    expect(["0000-00-00", "2023-02-29", "2023-99-99T00:00:00Z"].map(lexDate)).toEqual([null, null, null]);
     expect(lexDate(null)).toBeNull();
     expect(lexDate("kaputt")).toBeNull();
   });

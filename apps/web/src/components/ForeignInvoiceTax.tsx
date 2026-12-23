@@ -89,7 +89,7 @@ export function TaxSection({
 }) {
   return (
     <section className="form-section" aria-labelledby="fremdrechnung-steuer">
-      <h2 id="fremdrechnung-steuer">Steuer</h2>
+      <h3 id="fremdrechnung-steuer">Steuer</h3>
       <Field
         label="Steuerbehandlung"
         hint={

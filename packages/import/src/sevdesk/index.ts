@@ -30,12 +30,12 @@ export {
   mapSevContact,
   mapSevCreditNote,
   mapSevInvoice,
-  mapSevPaymentLogs,
+  mapSevPaymentState,
   mapSevVoucher,
+  sameSevPaymentState,
   sevNumber,
   type SevImportedContact,
   type SevMappedVoucher,
-  type SevPaymentItem,
 } from "./map.ts";
 export { mapSevRecurringVoucher, type SevDauerbeleg, type SevDauerbelegErgebnis } from "./dauerbeleg.ts";
 export { sevFileExpectation, sevFileFinding, type SevFileExpectation, type SevFileFinding } from "./dateistand.ts";
@@ -57,6 +57,7 @@ export type {
 } from "./types-zusatzdaten.ts";
 export { mapSevStoredDocument, sevFolderPaths, type SevStoredFile } from "./dateiablage.ts";
 export { mapSevContactDetails, SEV_EXEMPT_VAT_HINT, sevContactArchiveFields, sevFlag, type SevContactDetails } from "./kontaktfelder.ts";
+export { mapSevContactWays, SEV_WAY_TYPES, sevWaysByContact, type SevWayType } from "./kontaktwege.ts";
 export { mapSevTextTemplate, mapSevTimeTracking, type SevTextTemplateRow, type SevTimeEntry } from "./zeiten.ts";
 export {
   mapSevFeed,
@@ -103,11 +104,13 @@ export {
 export { mapSevBankumsaetze, sevBankKontoArt, SEV_UMSATZ_STATUS, type SevBankKontoArt, type SevBankumsatz } from "./bankumsaetze.ts";
 export {
   mapSevCorrections,
+  mapSevPaymentLogs,
   mapSevStatusPayments,
   sevHistoryItems,
   type SevAccountingCorrection,
   type SevCorrection,
   type SevHistoryItem,
+  type SevPaymentItem,
   type SevSettlingCorrection,
   type SevStatusLog,
   type SevStatusPayment,
@@ -121,3 +124,6 @@ export { DATEV_AUFTRAG_PFAD, pruefeSevdeskAnfrage, SevdeskAnfrageAbgelehnt } fro
 export { sevdeskSicherungsplan, type SevPlanErgebnis } from "./web-sicherung/plan.ts";
 export { SEV_WEB_TEIL_GRENZE, teilBauen, teileEinteilen } from "./web-sicherung/teile.ts";
 export { leseSevdeskSicherung, SevdeskWebSicherungError, type SevWebSicherung, wiedergabeFetch } from "./web-sicherung/wiedergabe.ts";
+export { sevProfitAndLoss, sevSettingsHistory } from "./client-einstellungen.ts";
+export { mapSevSettingsHistory, sevEuerAtYearEnd, type SevSettingsChange, type SevSettingsHistory } from "./einstellungen.ts";
+export { sevEuerSummen, stripSevProfitAndLoss, sevYearRange, type SevEuerSummen } from "./euer.ts";

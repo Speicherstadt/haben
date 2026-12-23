@@ -204,6 +204,11 @@ function LegacyVoucherPage() {
                   <span className="amount">{formatEuro(item.amount)}</span>
                 </div>
               ))}
+              {voucher.paymentStateAt && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  Stand in {source.name} vom {formatDateTime(voucher.paymentStateAt)}, bei einem späteren Abruf nachgetragen.
+                </p>
+              )}
             </section>
           )}
           {dunnings.length > 0 && (

@@ -80,6 +80,7 @@ export {
 } from "./eroeffnung.ts";
 export {
   createManualEntry,
+  karteAufAbrechnung,
   ManualEntryError,
   manualEntrySchema,
   reverseManualEntry,
