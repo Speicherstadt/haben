@@ -44,7 +44,7 @@ export interface Abgabeart<T, A extends AbgabeName = AbgabeName> {
 export type AbgabeName = "ustva" | "dauerfrist" | "zm" | "jahreserklaerung" | "lsta" | "lstb" | "kapest" | "nachricht";
 
 /** Spalten, die das Protokoll jeder Abgabe hat */
-export const protokollSpalten = ({ vorgang, result, xml }: Versuch<unknown>) => ({
+export const protokollSpalten = ({ vorgang, result, xml, am }: Versuch<unknown>) => ({
   kind: vorgang,
   ok: result.ok,
   code: result.code,
@@ -54,6 +54,7 @@ export const protokollSpalten = ({ vorgang, result, xml }: Versuch<unknown>) => 
   responseXml: result.responseXml,
   serverResponseXml: result.serverResponseXml,
   protocolPdf: result.pdf ? Buffer.from(result.pdf) : null,
+  createdAt: am,
 });
 
 /** Inhalt von `elster_jobs.ciphertext` */

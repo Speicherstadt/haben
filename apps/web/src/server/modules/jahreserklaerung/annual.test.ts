@@ -948,8 +948,11 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await expect(annual.submitAnnual(actor, "euer", 2025, client, options)).rejects.toThrow(/\(Anlage EÜR 2025\) angekommen ist, ist unklar/);
     // Die Umsatzsteuererklärung desselben Jahres ist davon unabhängig
     expect((await annual.submitAnnual(actor, "ust", 2025, client, options)).ok).toBe(true);
+    const gesendetAm = new Date("2026-05-29T10:15:00Z");
+    await sql`update elster_jobs set handed_over_at = ${gesendetAm.toISOString()} where id = ${id}`;
     await klaeren(id, "angekommen");
-    expect((await annual.annualOverview(2025, TODAY)).euer.sent).not.toBeNull();
+    // „Abgegeben am“ ist der Tag des Sendens, nicht der Klärung
+    expect((await annual.annualOverview(2025, TODAY)).euer.sent?.createdAt).toEqual(gesendetAm);
     const [abgabe] = await sql`select figures, request_xml from annual_submissions where form = 'euer' and kind = 'send'`;
     expect(abgabe!.request_xml).toBe(xml);
     expect(abgabe!.figures).toMatchObject(JSON.parse(JSON.stringify(figures)));
