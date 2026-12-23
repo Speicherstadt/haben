@@ -1,4 +1,3 @@
-import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +18,7 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
   let inbox: typeof import("./inbox.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
-  type Mail = { source: Buffer; seen: boolean; tooLarge?: boolean };
+  type Mail = { source: Buffer; seen: boolean; tooLarge?: boolean; umschlag?: string | undefined };
   let ordner: Record<string, Map<number, Mail>>;
   /** Geladene Mails und jede Änderung im Postfach, in der Reihenfolge der Aufrufe */
   let geladen: string[];
@@ -27,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
 
   const composer = nodemailer.createTransport({ streamTransport: true, buffer: true });
   const pdf = (text: string) => Buffer.from(`%PDF-1.4\n% ${text}\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n`);
-  const liefern = async (ziel: string, name: string, extra: { id?: string | null; datei?: string } = {}) => {
+  const liefern = async (ziel: string, name: string, extra: { id?: string | null; umschlag?: string | undefined; datei?: string | undefined } = {}) => {
     const { message } = await composer.sendMail({
       from: "Funknetz <rechnung@funknetz.example>",
       to: "belege@mustermann.example",
@@ -39,35 +38,37 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     // id: andere Schreibweise der Message-ID in der Mail, null: gar keine
     const source = extra.id === undefined ? quelle : quelle.replace(/^Message-ID: .*\r\n/m, extra.id === null ? "" : `Message-ID: ${extra.id}\r\n`);
     const mails = ordner[ziel]!;
-    mails.set(mails.size + 1, { source: Buffer.from(source, "latin1"), seen: false });
+    mails.set(mails.size + 1, { source: Buffer.from(source, "latin1"), seen: false, umschlag: extra.umschlag });
   };
   const connector: Connector = async (_settings, _password, folder) => {
     const mails = ordner[folder]!;
-    const betreff = async (uid: number) => (await simpleParser(mails.get(uid)!.source)).subject!;
+    const betreff = (uid: number) =>
+      mails
+        .get(uid)!
+        .source.toString("latin1")
+        .match(/^Subject: (.*)\r\n/m)![1]!;
     return {
       unseen: async () => [...mails].filter(([, m]) => !m.seen).map(([uid]) => uid),
       envelopes: async function* (uids) {
         for (const uid of uids) {
           // Wie der Umschlag vom Server: der Wert der Kopfzeile, ohne ihn zu ergänzen
-          const messageId = mails
-            .get(uid)!
-            .source.toString("latin1")
-            .match(/^Message-ID: (.*)\r\n/m)?.[1];
+          const { source, umschlag } = mails.get(uid)!;
+          const messageId = umschlag ?? source.toString("latin1").match(/^Message-ID: (.*)\r\n/m)?.[1];
           yield { uid, sender: "rechnung@funknetz.example", receiptAttachment: true, messageId };
         }
       },
       source: async (uid) => {
-        geladen.push(await betreff(uid));
+        geladen.push(betreff(uid));
         const { source, tooLarge = false } = mails.get(uid)!;
         return { bytes: tooLarge ? source.subarray(0, source.indexOf("\r\n\r\n") + 4) : source, tooLarge };
       },
       markSeen: async (uid) => {
-        geaendert.push(`gelesen ${await betreff(uid)}`);
+        geaendert.push(`gelesen ${betreff(uid)}`);
         mails.get(uid)!.seen = true;
       },
-      move: async (uid) => void geaendert.push(`verschoben ${await betreff(uid)}`),
+      move: async (uid) => void geaendert.push(`verschoben ${betreff(uid)}`),
       remove: async (uid) => {
-        geaendert.push(`gelöscht ${await betreff(uid)}`);
+        geaendert.push(`gelöscht ${betreff(uid)}`);
         mails.delete(uid);
       },
       close: async () => {},
@@ -201,6 +202,16 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect(geladen).toEqual([]);
   });
 
+  it.each(["seen", "keep"] as const)("holt mit „%s“ die übrigen Mails, auch wenn die Message-ID einer Mail zu groß zum Lesen ist", async (afterFetch) => {
+    await einstellen(afterFetch);
+    await liefern("Belege", "Riesig", { id: `<${"a".repeat(1_100_000)}@funknetz.example>` });
+    await liefern("Belege", "Mai");
+    expect(await abrufen()).toMatchObject({ messages: 2, documents: 1, skipped: 1 });
+    await liefern("Belege", "Juni");
+    expect(await abrufen()).toMatchObject({ documents: 1 });
+    expect(await anzahl("inbox_messages")).toBe(3);
+  });
+
   it("hält sich mit Mails ohne Message-ID nicht auf: sie werden geladen, zählen aber nicht zu den 50", async () => {
     await einstellen();
     for (let n = 1; n <= 50; n++) await liefern("Belege", `Ohne-ID-${n}`, { id: null });
@@ -250,24 +261,32 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect(await anzahl("inbox_messages")).toBe(2);
   });
 
-  it("erkennt denselben Fehler, auch wenn eine zufällige Kennung im Text steht", async () => {
+  it("erkennt denselben Fehler, auch wenn eine zufällige Kennung oder eine andere Zahl im Text steht", async () => {
     await einstellen();
     await liefern("Belege", "Schaden", { datei: "kaputt.pdf" });
     // Wie der Name der Zwischendatei beim Speichern: „<Hash>.<12 Hex-Zeichen>.tmp“
-    for (const kennung of ["1f0c9b7a42de", "a93b5510cc07"]) await kaputtAblehnen(abrufen, `test_${kennung}`);
+    for (const kennung of ["1f0c9b7a42de", "a93b5510cc07", "4711"]) await kaputtAblehnen(abrufen, `test_${kennung}`);
     expect(geladen).toEqual(["Schaden"]);
     expect(await anzahl("inbox_messages")).toBe(1);
   });
 
-  it("kommt auch an gescheiterten Mails ohne Message-ID vorbei", async () => {
-    await einstellen();
-    for (let n = 1; n <= 50; n++) await liefern("Belege", `Schaden-${n}`, { datei: `kaputt-${n}.pdf`, id: null });
-    await kaputtAblehnen(async () => {
-      expect((await abrufen()).skipped).toBe(50);
-      await liefern("Belege", "Neu", { id: null });
-      expect((await abrufen()).documents).toBe(1);
-    });
-  }, 60_000);
+  it.each([
+    ["ohne Message-ID", () => ({ id: null })],
+    // Etwa bei doppelter Kopfzeile
+    ["mit anderer Message-ID im Umschlag", (n: number) => ({ umschlag: `<Umschlag-${n}@funknetz.example>` })],
+  ])(
+    "kommt auch an gescheiterten Mails %s vorbei",
+    async (_fall, extra) => {
+      await einstellen();
+      for (let n = 1; n <= 50; n++) await liefern("Belege", `Schaden-${n}`, { datei: `kaputt-${n}.pdf`, ...extra(n) });
+      await kaputtAblehnen(async () => {
+        expect((await abrufen()).skipped).toBe(50);
+        await liefern("Belege", "Neu", { id: null });
+        expect((await abrufen()).documents).toBe(1);
+      });
+    },
+    60_000,
+  );
 
   it("versucht gescheiterte Mails erst nach den neuen, damit sie keine aufhalten", async () => {
     await einstellen();
@@ -279,6 +298,19 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     });
     expect(geladen[0]).toBe("Neu");
     expect(geladen).toHaveLength(50);
+  }, 60_000);
+
+  it("versucht gescheiterte Mails auch dann erst nach den neuen, wenn Hunderte abgelegte dazwischen liegen", async () => {
+    await einstellen();
+    for (let n = 1; n <= 50; n++) await liefern("Belege", `Schaden-${n}`, { datei: `kaputt-${n}.pdf` });
+    await kaputtAblehnen(async () => {
+      await abrufen();
+      for (let n = 1; n <= 200; n++) await liefern("Belege", `Mail-${n}`);
+      await sql`insert into inbox_messages (message_id, sender, subject) select '<Mail-' || n || '@funknetz.example>', '', '' from generate_series(1, 200) n`;
+      await liefern("Belege", "Neu");
+      expect((await abrufen()).documents).toBe(1);
+    });
+    expect(geladen[0]).toBe("Neu");
   }, 60_000);
 
   it("wendet eine später gewählte andere Einstellung auch auf die liegen gebliebenen Mails an", async () => {
