@@ -46,6 +46,12 @@ describe("DATEV-Personenkonten im Kontaktformular (#1439)", () => {
     expect(html).toContain('aria-label="Nummer vergeben: Kreditor"');
   });
 
+  it("bietet auch dann nichts an, wenn man die gespeicherte Nummer im Feld geleert hat", () => {
+    const html = render({ initial: { debitorNr: 10001 }, werte: { debitor: { text: "", vergeben: false }, kreditor: { text: "", vergeben: false } } });
+    expect(feld(html, "debitorNr")).toContain('placeholder="optional, 10000 bis 69999"');
+    expect(feld(html, "debitorNr")).not.toContain("Nummer vergeben");
+  });
+
   it("nennt optional und den Bereich der sichtbaren Rollen im Hinweis, auch wenn der Platzhalter den Vorschlag zeigt", () => {
     expect(render({ rollen: KUNDE })).toContain("Optional, Debitor 10000 bis 69999.");
     expect(render({ rollen: LIEFERANT })).toContain("Optional, Kreditor 70000 bis 99999.");
