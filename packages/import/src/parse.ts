@@ -106,7 +106,7 @@ function detect(text: string, label: string): Detected {
   if (etsy >= 0) return { format: "etsy-csv", rows: parseCsv(text, ","), headerRow: etsy };
 
   throw new StatementParseError(
-    `${label} wurde nicht erkannt. Unterstützt werden CSV-Exporte von DKB, Commerzbank, BW-Bank, Deutscher Bank, Norisbank, Postbank, ING, C24, Consorsbank, Volks- und Raiffeisenbanken, N26 und Swan, CAMT.053 (XML) die Excel-Datei der easybank-Kreditkarte sowie die Exporte von PayPal, Stripe, Shopify Payments, der Transaktionsbericht von eBay, die Abrechnung von Amazon und die Monatsabrechnung von Etsy.`,
+    `${label} wurde nicht erkannt. Unterstützt werden CSV-Exporte von DKB, Commerzbank, BW-Bank, Deutscher Bank, Norisbank, Postbank, ING, C24, Consorsbank, Volks- und Raiffeisenbanken, N26 und Swan, CAMT.053 (XML), die Excel-Datei der easybank-Kreditkarte sowie die Exporte von PayPal, Stripe, Shopify Payments, der Transaktionsbericht von eBay, die Abrechnung von Amazon und die Monatsabrechnung von Etsy.`,
   );
 }
 

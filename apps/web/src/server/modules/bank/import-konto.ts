@@ -7,7 +7,8 @@ import { BankError, KontoWaehlenError } from "./bank-error.ts";
 
 /**
  * Konto für einen Kontoauszug: das gewählte (passend zu IBAN und Art der Datei) oder, ohne Wahl, das zur IBAN der Datei;
- * fehlt es, wird es angelegt. Ein ausgeschlossenes Konto nimmt nichts an.
+ * fehlt es, wird es angelegt
+ * (nie für eine Kartendatei, #3864). Ein ausgeschlossenes Konto nimmt nichts an.
  */
 export async function importAccount(tx: Tx, statement: ParsedStatement, filename: string, accountId: string | null) {
   let account: typeof schema.bankAccounts.$inferSelect | undefined;

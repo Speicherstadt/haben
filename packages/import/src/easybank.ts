@@ -18,6 +18,14 @@ import { type XlsxZelle, xlsxZeilen } from "./xlsx.ts";
  * nicht an: Sie nennt ihren Datumsbereich nicht (docs/bank.md). Kartennummer und Karteninhaber liest Haben nicht.
  */
 
+/*
+ * Grenzen weit über einem echten Export: Viele Zellen können auf dieselbe geteilte Zeichenkette zeigen, und gespeicherte
+ * Umsätze lassen sich nicht löschen. Entpackt genügen 4 MiB, das sind einige tausend Zeilen.
+ */
+const MAX_ENTPACKT = 4 * 1024 * 1024;
+const MAX_ZEILEN = 5000;
+const MAX_TEXT = 1000;
+
 type Zeile = (XlsxZelle | null)[];
 
 interface Kopf {
@@ -56,7 +64,7 @@ const text = (zelle: XlsxZelle | null | undefined) => zelle?.text ?? "";
 /** Die Datei als Zeilen des ersten Blatts; `null`, wenn sie keine lesbare xlsx-Datei ist */
 function blatt(bytes: Uint8Array): Zeile[] | null {
   try {
-    return xlsxZeilen(unzipBegrenzt(bytes), null);
+    return xlsxZeilen(unzipBegrenzt(bytes, { left: MAX_ENTPACKT }), null);
   } catch (error) {
     if (error instanceof EntpackGrenzeError) throw new StatementParseError(error.message);
     return null;
@@ -82,6 +90,13 @@ export function isEasybankXlsx(bytes: Uint8Array): boolean {
   } catch (error) {
     if (error instanceof StatementParseError) return false;
     throw error;
+  }
+}
+
+function grenzenPruefen(zeilen: Zeile[]) {
+  if (zeilen.length > MAX_ZEILEN) throw new StatementParseError(`Die Datei hat mehr als ${MAX_ZEILEN} Zeilen. Exportiere einen kürzeren Zeitraum.`);
+  if (zeilen.some((zeile) => zeile.some((zelle) => text(zelle).length > MAX_TEXT))) {
+    throw new StatementParseError(`Die Datei enthält einen längeren Text als ${MAX_TEXT} Zeichen.`);
   }
 }
 
@@ -136,8 +151,9 @@ export function parseEasybankXlsx(bytes: Uint8Array): ParsedStatement {
   const zeilen = blatt(bytes);
   const kopf = zeilen && kopfVon(zeilen);
   if (!zeilen || !kopf) {
-    throw new StatementParseError("Von den Excel- und ZIP-Dateien liest der Bankimport nur „Umsätze.xlsx“ der easybank-Kreditkarte.");
+    throw new StatementParseError("Diese Excel- oder ZIP-Datei kennt Haben nicht. Ein ZIP-Archiv entpackst du vorher.");
   }
+  grenzenPruefen(zeilen);
   const feld = (name: string) => kopf.felder.get(name)!;
   const iban = normalizeIban(text(feld("IBAN")));
   if (!iban) throw new StatementParseError("Die Datei nennt keine gültige IBAN.");
