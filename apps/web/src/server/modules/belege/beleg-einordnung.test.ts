@@ -255,6 +255,23 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     });
   });
 
+  it("ein leerer Text in abrechnung zählt wie in SQL als Wert (#3767)", () => {
+    // JS (`!== null`) und SQL (`jsonb_typeof(v) <> 'null'`) zählen auch „“ als Wert; der Rechenweg bildet daraus
+    // keinen Betrag, aber die Grenze ist „mindestens ein nicht-null-Wert“ und nicht „ein lesbarer Betrag“.
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0822",
+      abrechnung: { aufwand: "", zahlungen: null, saldo: null },
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0822",
+      angekuendigterAbschlag: false,
+    });
+  });
+
   it("ein einzelner Wert in abrechnung zählt als Zeitraum-Abrechnung (#3767)", () => {
     // Die Grenze ist „mindestens ein nicht-null-Wert“, nicht ein vollständiges Objekt: auch nur der Saldo genügt.
     const einordnung = belegEinordnung({

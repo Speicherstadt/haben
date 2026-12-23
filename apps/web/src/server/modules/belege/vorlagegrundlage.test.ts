@@ -218,6 +218,12 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
         extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: [], saldo: null } },
         erwartet: true,
       },
+      // Auch ein leerer Text zählt in JS und SQL als nicht-null-Wert (kein lesbarer Betrag, aber ein Wert)
+      {
+        extra: "abrechnung-leerer-text",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: "", zahlungen: null, saldo: null } },
+        erwartet: false,
+      },
       // Ein einzelner nicht-null-Wert genügt (hier nur der Saldo)
       {
         extra: "abrechnung-nur-saldo",
