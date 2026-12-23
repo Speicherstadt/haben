@@ -231,7 +231,7 @@ Den Steuersatz übernimmt Haben so, wie der Beleg ihn ausweist, bis 25 %, etwa 1
 
 Fehlt der Satz eines Betrags oder ist er unleserlich, ergänzt du die Position von Hand. Auch einen Betrag mit einem Satz über 25 % übernimmt Haben nicht; ist es ausländische Umsatzsteuer, ergänzt du ihn mit dem Bruttobetrag zu 0 %. Von selbst setzt Haben in keinem der Fälle 0 %. Hat die KI kein Gesamt gelesen, rechnet Haben es aus allen gelesenen Beträgen, damit **Buchen** am fehlenden Betrag anhält; ein Hinweis sagt es.
 
-Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
+Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Zeilen ohne Betrag lässt Haben weg. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile dieser Kategorie.
 
 Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst; eine [Vorlagegrundlage](#anhänge-die-kein-beleg-sind) steht „In Vorlage übernommen“ oder „Abgelegt“ und wird nie gebucht.
 
@@ -260,13 +260,25 @@ Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält; eine,
 
 Kategorie und Bezahlung schlägt Haben aus allen gebuchten Belegen desselben Lieferanten vor, ohne KI-Modell. Erkannt wird der Lieferant am gewählten Kontakt, an der USt-IdNr. oder am Namen. Stornierte Belege zählen nicht. Bei der Kategorie haben diese Vorschläge Vorrang vor dem der KI.
 
-- **Kategorie:** die häufigste, bei Gleichstand die zuletzt gebuchte, bei mehreren Zeilen für jede Zeile.
+- **Kategorie je Position:** Hast du bei diesem Lieferanten schon Positionen mit derselben Beschreibung gebucht, die häufigste Kategorie dieser Positionen. Auf der Rechnung eines Marktplatzes bleibt so die „Anzeigengebühr“ Werbung und die „Verkaufsprovision“ eine Fremdleistung.
+- **Kategorie der übrigen Positionen:** die häufigste aller Belege des Lieferanten.
 - **Bezahlung:** nur wenn sie mindestens zweimal und bei mehr als der Hälfte der Belege so gebucht wurde.
 
-Über den Positionen bzw. unter **Bezahlung** steht, wie oft und wann zuletzt, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“.
+Bei Gleichstand gilt die zuletzt gebuchte Kategorie. Von der Beschreibung zählen nur die Buchstaben, groß wie klein: „Anzeigengebühr 11/2026“ und „Anzeigengebühr 12/2026“ sind gleich. Ein ausgeschriebener Monat zählt mit: „Gebühr November“ und „Gebühr Dezember“ sind verschieden.
 
-- Mit **für Positionen ohne Kategorie übernehmen** setzt du die Kategorie dort, wo noch keine steht; die Bezahlung übernimmst du mit **übernehmen**.
-- Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es beides gleich ein.
+Diese Fälle weichen ab:
+
+- **Nur eine Kategorie:** Bei [Fremdwährung](belege-ausland.md#fremdwährung), [innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) und einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) schlägt Haben eine Kategorie für den ganzen Beleg vor, denn mehrere lassen sich dort nicht buchen. Wählst du den Erwerb erst danach, gib allen Positionen dieselbe Kategorie.
+- **Anlagegüter:** War eine Position bisher ein Anlagegut, bleibt sie im Vorschlag eines. Stehen andere Positionen daneben, erfasst du sie als eigenen Beleg.
+- **Eigene Konten:** Haben schlägt nur die Kategorie vor. Das [eigene Konto](buchhaltung.md#eigene-konten) wählst du selbst.
+- **Privatentnahme** schlägt Haben nie vor. Eine private Position stellst du jedes Mal selbst um.
+
+Die Begründung nennt, wie oft und wann zuletzt so gebucht wurde:
+
+- **Über den Positionen** und unter **Bezahlung**, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“.
+- **Unter der Position**, etwa „Gleiche Beschreibung bisher 5× als Werbung (6600) gebucht, zuletzt am 03.11.2026“.
+
+Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es Kategorien und Bezahlung gleich ein. Sonst steht der Vorschlag nach dem **Speichern** da, und du setzt ihn mit **übernehmen**; **für Positionen ohne Kategorie übernehmen** lässt Positionen mit eigener Begründung aus.
 
 Für Bankumsätze ohne Beleg lernt der [Bankabgleich](bank.md#vorschläge-ohne-rechnung-und-geldtransit) auf dieselbe Weise.
 

@@ -37,6 +37,7 @@ import {
   resumeExtractionQueue,
   saveExtractionKey,
   storedExtractionSchema,
+  positionsvorschlaege,
   supplierCategory,
   supplierPayment,
   supplierSuggestion,
@@ -180,6 +181,13 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // Andere Belege desselben Lieferanten mit derselben Rechnungsnummer: Hinweis auf eine mögliche Dublette (#1314)
       gleicheNummer: await belegeMitGleicherNummer(result.document),
       categoryHint: result.document.lockedAt ? null : await supplierCategory(result.document),
+      // Je Beschreibung (positionsText) die Kategorie aus früheren Positionen des Lieferanten (#3636)
+      positionHints: result.document.lockedAt
+        ? {}
+        : await positionsvorschlaege(
+            result.document,
+            result.positionen.map((p) => p.description),
+          ),
       paymentHint: result.document.lockedAt ? null : await supplierPayment(result.document),
       aiAvailable: await extractionAvailable(),
       categories: categoryOptions(company.kontenrahmen),

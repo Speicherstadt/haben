@@ -85,6 +85,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.allocation_notes",
+      "name": "allocation_notes_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER allocation_notes_append_only BEFORE DELETE OR UPDATE ON public.allocation_notes FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.allocation_notes",
+      "name": "allocation_notes_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER allocation_notes_audit AFTER INSERT ON public.allocation_notes FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.allocation_notes",
+      "name": "allocation_notes_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER allocation_notes_no_truncate BEFORE TRUNCATE ON public.allocation_notes FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.allocations",
       "name": "allocations_append_only",
       "enabled": "O",
@@ -4661,8 +4682,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "56841fff73d82d94d5f887ad35b7c1eb11b19fc0c4a2f2e4f377c1cae6419405",
-      "definitionHash": "02cf769085a53ece1664bf67a8b577b7dac14ea66f05b8a95cbff2b7e561fca1"
+      "sourceHash": "99dbf678a55b505c6474923cfcf50c3ab641a7829e5bd14fff492e9097c9dc79",
+      "definitionHash": "eeb1e07fe092d6bf4bd2a1f7352c96336aadc44d876193a7f97058eefe98884c"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

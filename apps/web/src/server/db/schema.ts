@@ -4568,6 +4568,27 @@ export const allocationFiles = pgTable(
 );
 
 /**
+ * Notiz zu einer Direktbuchung (#2438), außerhalb der versiegelten `allocations`, damit sie sich auch nach dem Buchen
+ * ergänzen lässt. Nur anhängen: die jüngste Zeile gilt, eine leere Notiz entfernt sie.
+ */
+export const allocationNotes = pgTable(
+  "allocation_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Reihenfolge der Fassungen: zwei Zeilen einer Transaktion hätten denselben Zeitstempel */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+    allocationId: uuid("allocation_id")
+      .notNull()
+      .references(() => allocations.id),
+    note: text("note").notNull(),
+    /** Wer die Fassung geschrieben hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("allocation_notes_allocation").on(t.allocationId, t.seq), check("allocation_notes_laenge", sql`char_length(${t.note}) <= 200`)],
+);
+
+/**
  * Verrechnung zweier gegenläufiger Umsätze desselben Kontos, die sich aufheben (#457), etwa +1,00 € und −1,00 € einer
  * Kartenprüfung. Beide gelten danach als erledigt, ohne Buchung und ohne Wirkung auf Voranmeldung und EÜR; die Umsätze
  * selbst bleiben unverändert. Nur anhängen; aufgehoben wird per Gegenzeile (reversesId) mit denselben Umsätzen. Der

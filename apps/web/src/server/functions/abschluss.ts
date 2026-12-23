@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { inCents } from "@haben/core";
 import { z } from "zod";
 import { closeYear, jahresabschluss } from "../modules/jahresabschluss/index.ts";
 import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
@@ -15,7 +16,14 @@ import {
   submitEbilanz,
   vermerkeAbschluss,
 } from "../modules/jahreserklaerung/index.ts";
-import { bookSteuerrueckstellungen, kapgAngabenSchema, kapgSteuernJahr, saveKapgAngaben } from "../modules/koerperschaft/index.ts";
+import {
+  abschlussAfa,
+  bookSteuerrueckstellungen,
+  closeYearMitAfa,
+  kapgAngabenSchema,
+  kapgSteuernJahr,
+  saveKapgAngaben,
+} from "../modules/koerperschaft/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
@@ -38,6 +46,7 @@ export const getJahresabschluss = createServerFn({ method: "GET" })
     const vermerke = abschluss.bilanzierend ? (await bilanzVermerkeFuer(data, abschluss.kontenrahmen)).jahr : [];
     return {
       ...abschluss,
+      afaBuchen: abschluss.bilanzierend ? await abschlussAfa(data, now, abschluss.issues) : null,
       beschluss: abschluss.bilanzierend && abschluss.rechtsform === "gmbh" ? await beschlussStand(data) : null,
       vermerke,
       restlaufzeiten,
@@ -52,10 +61,14 @@ export const getJahresabschluss = createServerFn({ method: "GET" })
     };
   });
 
+const anzahl = z.number().int().min(0);
+/** Die in der Rückfrage bestätigte AfA (#3545), Beträge in Cent */
+const bestaetigteAfaSchema = z.object({ anlagen: anzahl, summe: inCents(anzahl), restbuchwert: inCents(anzahl), fahrzeuge: anzahl });
+
 export const closeYearFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ year: yearSchema }))
-  .handler(({ data, context }) => closeYear(context.user.id, data.year, today()));
+  .validator(z.object({ year: yearSchema, afa: bestaetigteAfaSchema.optional() }))
+  .handler(({ data: { year, afa }, context }) => (afa ? closeYearMitAfa(context.user.id, year, today(), afa) : closeYear(context.user.id, year, today())));
 
 export const submitEbilanzFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
