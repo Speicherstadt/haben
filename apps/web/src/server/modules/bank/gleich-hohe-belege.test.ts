@@ -12,6 +12,7 @@ describe.skipIf(!testDatabaseUrl)("Gleich hohe Belege in der Bankliste (Postgres
   let bank: typeof import("./index.ts");
   let bestaetigen: typeof import("./bestaetigen.ts");
   let liste: typeof import("./umsatzauswahl.ts");
+  let privat: typeof import("./privat.ts");
   let documents: typeof import("../belege/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -21,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Gleich hohe Belege in der Bankliste (Postgres
     bank = await import("./index.ts");
     bestaetigen = await import("./bestaetigen.ts");
     liste = await import("./umsatzauswahl.ts");
+    privat = await import("./privat.ts");
     documents = await import("../belege/index.ts");
   }, 30_000);
 
@@ -72,6 +74,8 @@ describe.skipIf(!testDatabaseUrl)("Gleich hohe Belege in der Bankliste (Postgres
   }
 
   const idVon = async (zweck: string) => (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${zweck}`)[0]!.id;
+  const kontoVon = async (zweck: string) =>
+    (await sql<{ konto: string }[]>`select bank_account_id as konto from bank_transactions where purpose = ${zweck}`)[0]!.konto;
   const zugeordnet = async () =>
     Object.fromEntries(
       (
@@ -79,11 +83,22 @@ describe.skipIf(!testDatabaseUrl)("Gleich hohe Belege in der Bankliste (Postgres
           select t.purpose, d.invoice_number from allocations a join bank_transactions t on t.id = a.transaction_id join documents d on d.id = a.document_id`
       ).map((r) => [r.purpose, r.invoice_number]),
     );
-  const gezeigt = async (suche = "") =>
+  const gezeigt = async (suche = "", filter: "offen" | "alle" = "offen") =>
     Object.fromEntries(
-      (await liste.umsatzauswahl(await bank.listAccounts(), "offen", suche, STANDARD_SORTIERUNG)).map((r) => [r.purpose, r.suggestion?.number ?? null]),
+      (await liste.umsatzauswahl(await bank.listAccounts(), filter, suche, STANDARD_SORTIERUNG)).map((r) => [r.purpose, r.suggestion?.number ?? null]),
     );
   const imDetail = async (zweck: string) => (await bank.transactionDetail(await idVon(zweck)))?.suggestions[0]?.item.number ?? null;
+
+  /** Kartenzahlung „Fahrt eins“ vom 02.12.2026 aus einem zweiten Import, ohne Angabe auf einem privaten zweiten Konto */
+  async function fahrtEins({ konto, betrag = -1350 }: { konto?: string; betrag?: number } = {}) {
+    const [zweites] = await sql`insert into bank_accounts (name, iban, purpose) values ('Zweites Konto', 'DE44500105175407324931', 'privat') returning id`;
+    const kontoId = konto ?? String(zweites!.id);
+    const [quelle] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${kontoId}, 'b.csv', ${"b".repeat(64)}, 'swan', 1, 0) returning id`;
+    const [umsatz] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${kontoId}, ${quelle!.id}, '2026-12-02', ${betrag}, 'Kartenzahlung Flughafenbus Musterstadt', 'Fahrt eins', 'eins') returning id`;
+    return { konto: kontoId, umsatz: String(umsatz!.id) };
+  }
 
   async function beispiel() {
     await beleg("F-1001", "2026-12-01");
@@ -127,12 +142,53 @@ describe.skipIf(!testDatabaseUrl)("Gleich hohe Belege in der Bankliste (Postgres
   it("eine Voranmeldung über denselben Betrag ändert den Beleg der Detailansicht nicht", async () => {
     await beleg("F-1001", "2026-12-01");
     await sql`insert into vat_returns (year, month, kz83, status, sent_at) values (2026, 10, 1350, 'sent', now())`;
-    await kartenzahlungen(["02.12.26", "Umsatzsteuer 10/2026", "Finanzamt Regensburg"], ["04.12.26", "Fahrt zwei"]);
+    await kartenzahlungen(["02.12.26", "Umsatzsteuer 10/2026", "Finanzamt Regensburg"], ["04.12.26", "Fahrt zwei", "Kartenzahlung"]);
     // Die Liste kennt die Voranmeldung nicht; die Detailansicht zeigt sie zuerst und verteilt die Belege wie die Liste
     expect(await gezeigt()).toEqual({ "Umsatzsteuer 10/2026": "F-1001", "Fahrt zwei": null });
     expect(await imDetail("Fahrt zwei")).toBeNull();
     const detail = await bank.transactionDetail(await idVon("Umsatzsteuer 10/2026"));
     expect(detail?.suggestions.map((s) => s.item.type)).toEqual(["ustva", "document"]);
+  });
+
+  it("ein Umsatz auf einem anderen Konto belegt den Beleg mit", async () => {
+    await beleg("F-1001", "2026-12-01");
+    await kartenzahlungen(["04.12.26", "Fahrt zwei"]);
+    await fahrtEins();
+    expect(await gezeigt("Fahrt zwei")).toEqual({ "Fahrt zwei": null });
+  });
+
+  it("bei einem teilweise gebuchten Umsatz zählt der offene Rest", async () => {
+    await beleg("F-1001", "2026-12-01");
+    await kartenzahlungen(["04.12.26", "Fahrt zwei"]);
+    const { umsatz } = await fahrtEins({ konto: await kontoVon("Fahrt zwei"), betrag: -2000 });
+    expect(await gezeigt("Fahrt zwei")).toEqual({ "Fahrt zwei": "F-1001" });
+    await bank.allocate(actor, { kind: "privat", transactionId: umsatz, amount: -650 });
+    expect(await gezeigt("Fahrt zwei")).toEqual({ "Fahrt zwei": null });
+  });
+
+  it("Umsätze ohne Vorschläge belegen keinen Beleg: ausgeschlossenes Konto", async () => {
+    await beleg("F-1001", "2026-12-01");
+    await kartenzahlungen(["04.12.26", "Fahrt zwei"]);
+    const { konto } = await fahrtEins();
+    await sql`update bank_accounts set excluded_at = now() where id = ${konto}`;
+    expect(await gezeigt("Fahrt zwei")).toEqual({ "Fahrt zwei": "F-1001" });
+  });
+
+  it("Umsätze ohne Vorschläge belegen keinen Beleg: privat gekennzeichnet", async () => {
+    await beleg("F-1001", "2026-12-01");
+    await kartenzahlungen(["04.12.26", "Fahrt zwei"]);
+    await privat.markierePrivat(actor, (await fahrtEins()).umsatz);
+    expect(await gezeigt("Fahrt zwei")).toEqual({ "Fahrt zwei": "F-1001" });
+    // Auch wenn die Liste ihn mit anzeigt
+    expect(await gezeigt("", "alle")).toEqual({ "Fahrt eins": null, "Fahrt zwei": "F-1001" });
+  });
+
+  it("Umsätze ohne Vorschläge belegen keinen Beleg: Dublettenverdacht", async () => {
+    await beleg("F-1001", "2026-12-01");
+    await kartenzahlungen(["04.12.26", "Fahrt zwei"]);
+    const { umsatz } = await fahrtEins({ konto: await kontoVon("Fahrt zwei") });
+    await sql`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${umsatz}, ${await idVon("Fahrt zwei")})`;
+    expect(await gezeigt("Fahrt zwei")).toEqual({ "Fahrt zwei": "F-1001" });
   });
 
   it("ein anders gebuchter Umsatz belegt keinen Beleg mehr, der nächste rückt nach", async () => {

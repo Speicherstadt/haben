@@ -27,7 +27,7 @@ import { openItems } from "./offene-posten.ts";
 import { gebuehrPartnerLaden, listTransactions, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
 import { nachStatusSortieren, type UmsatzSortierung } from "./umsatzliste.ts";
-import { verteilteVorschlaege } from "./vorschlaege-verteilen.ts";
+import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
 
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
@@ -135,12 +135,16 @@ export function bestaetigungFuer(
   return { input: { kind, transactionId, amount, ...kost1Id }, text: directBookingLabel(kind, rechtsform) + zusatz };
 }
 
-/** Hinweis je Umsatz; Vorschläge für direkte Buchungen hängen am Konto des Umsatzes, auch in „Alle Konten“ */
+/**
+ * Hinweis je Umsatz; Vorschläge für direkte Buchungen hängen am Konto des Umsatzes, auch in „Alle Konten“. Wer mehrmals
+ * mit denselben Posten fragt, gibt seine `verteilung` mit.
+ */
 export async function mitHinweisen(
   umsatze: Umsatz[],
   items: Awaited<ReturnType<typeof openItems>>,
   own: Awaited<ReturnType<typeof ownAccounts>>,
   konten: readonly Konto[],
+  verteilung = vorschlagsverteilung(items, own),
 ) {
   const lohnsteuer = await lstaZahlbetraege();
   const learned = await learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount));
@@ -150,10 +154,8 @@ export async function mitHinweisen(
   const zahlungsdienstleister = new Set(konten.filter((konto) => konto.purpose === "zahlungsdienstleister").map((konto) => konto.id));
   const uebertraege = new Set<string>();
   // Dieselben Umsätze, die unten einen Vorschlag bekommen können
-  const posten = await verteilteVorschlaege(
+  const posten = await verteilung(
     umsatze.filter((row) => !row.duplicateConfirmed && !row.duplicatePending && !row.neutralized && !row.privat && row.open !== 0),
-    items,
-    own,
   );
   const mitVorschlaegen = umsatze.map((row) => {
     if (row.duplicateConfirmed) return { ...row, suggestion: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
@@ -262,20 +264,21 @@ export async function umsatzauswahl(konten: readonly Konto[], filter: UmsatzAusw
   let rows = await listTransactions(ids, sqlFilter, search, sortierung, proposalsOnly ? 0 : undefined);
   if (!proposalsOnly) rows = mitGebuehrPartnern(rows, await gebuehrPartnerLaden(dienstleister, sqlFilter, search, sortierung, rows), new Set(dienstleister));
   const [items, own] = rows.some((row) => row.open !== 0) ? await Promise.all([openItems(), ownAccounts()]) : [[], []];
-  const withHints = await mitHinweisen(rows, items, own, konten);
+  const verteilung = vorschlagsverteilung(items, own);
+  const withHints = await mitHinweisen(rows, items, own, konten, verteilung);
   if (!proposalsOnly) return sortierung.feld === "status" ? nachStatusSortieren(withHints, sortierung.richtung) : withHints;
 
   // Der Hinweis wird erst aus den offenen Posten und den Buchungen berechnet. Die Grenze gilt daher für Treffer.
   const matches = withHints.filter((row) => row.hint === "vorschlag");
   for (let offset = UMSATZ_LISTENLIMIT; rows.length === UMSATZ_LISTENLIMIT && matches.length < UMSATZ_LISTENLIMIT; offset += UMSATZ_LISTENLIMIT) {
     rows = await listTransactions(ids, sqlFilter, search, sortierung, offset);
-    const annotated = await mitHinweisen(rows, items, own, konten);
+    const annotated = await mitHinweisen(rows, items, own, konten, verteilung);
     matches.push(...annotated.filter((row) => row.hint === "vorschlag"));
   }
   // Der Partner eines Treffers zählt nur mit eigenem Vorschlag, wie jeder Umsatz dieses Filters
   const treffer = matches.slice(0, UMSATZ_LISTENLIMIT);
   const partner = await gebuehrPartnerLaden(dienstleister, sqlFilter, search, sortierung, treffer);
   if (partner.length === 0) return treffer;
-  const mitVorschlag = (await mitHinweisen(partner, items, own, konten)).filter((row) => row.hint === "vorschlag");
+  const mitVorschlag = (await mitHinweisen(partner, items, own, konten, verteilung)).filter((row) => row.hint === "vorschlag");
   return mitGebuehrPartnern(treffer, mitVorschlag, new Set(dienstleister));
 }

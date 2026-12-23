@@ -1,6 +1,6 @@
 /**
- * Gründe eines Vorschlags, an denen mehr hängt als die Anzeige: `eindeutigeRechnungszahlung` (matching-eindeutig.ts)
- * liest an ihnen ab, ob ein Vorschlag den Posten beim Namen nennt. Die Texte stehen so in der Begründung der Bankliste.
+ * Gründe eines Vorschlags, an denen mehr hängt als die Anzeige: `eindeutigeRechnungszahlung` (matching-eindeutig.ts) und
+ * `verteileVorschlaege` (matching-verteilen.ts) lesen an ihnen ab, ob ein Vorschlag den Posten beim Namen nennt. Die Texte stehen so in der Begründung der Bankliste.
  */
 export const GRUND_BETRAG_EXAKT = "Betrag stimmt exakt";
 export const GRUND_RECHNUNGSNUMMER = "Rechnungsnummer im Verwendungszweck";

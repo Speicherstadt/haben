@@ -44,6 +44,16 @@ describe("Gleichstand bei Belegen (#3739)", () => {
     expect(beste("2026-12-02", [beleg("danach", "2026-12-03"), beleg("davor", "2026-12-01")])).toEqual(["davor", "danach"]);
   });
 
+  it("das Datum macht aus einer Kursdifferenz einen Vorschlag", () => {
+    const dollar = beleg("D-1", "2026-12-01", { currency: "USD", open: -1330 });
+    expect(beste("2026-12-02", [dollar], { counterpartyName: "Unbekannt" })).toEqual(["D-1"]);
+    expect(beste("2026-12-20", [dollar], { counterpartyName: "Unbekannt" })).toEqual([]);
+  });
+
+  it("ein Beleg steht vor einer gleich hohen Rechnungskorrektur, auch wenn sie älter ist", () => {
+    expect(beste("2026-12-20", [rechnung("K-1", "2026-11-20", { open: -1350 }), beleg("F-1001", "2026-12-01")])).toEqual(["F-1001", "K-1"]);
+  });
+
   it("die Fälligkeit zählt wie das Belegdatum", () => {
     const faellig = beleg("faellig", "2026-11-18", { dueDate: "2026-12-02" });
     expect(beste("2026-12-02", [beleg("frisch", "2026-12-01"), faellig])).toEqual(["faellig", "frisch"]);
@@ -88,6 +98,10 @@ describe("jeder Posten nur einmal (#3739)", () => {
     expect(verteilt([umsatz("a", "2026-12-04"), umsatz("b", "2026-12-02")], [faellig])).toEqual({ a: null, b: "F-0990" });
   });
 
+  it("eine Zahlung am Tag nach dem Beleg geht vor einer am Tag davor", () => {
+    expect(verteilt([umsatz("davor", "2026-11-30"), umsatz("danach", "2026-12-02")], [zwei[0]!])).toEqual({ davor: null, danach: "F-1001" });
+  });
+
   it("der bessere Treffer geht vor dem näheren Datum", () => {
     const fremd = umsatz("fremd", "2026-12-01", { counterpartyName: "Kiosk am Markt" });
     expect(verteilt([fremd, umsatz("b", "2026-12-04")], [zwei[0]!])).toEqual({ fremd: null, b: "F-1001" });
@@ -103,9 +117,11 @@ describe("jeder Posten nur einmal (#3739)", () => {
     expect(verteilt([bekannt, nennt], [{ ...items[0]!, partyIbans: [iban] }])).toEqual({ bekannt: null, nennt: "F-1001" });
   });
 
-  it("zwei Umsätze, die dieselbe Nummer nennen, behalten beide ihren Vorschlag", () => {
+  it("zwei Umsätze, die dieselbe Nummer nennen, behalten beide ihren Vorschlag und belegen nur diesen", () => {
     const items = [rechnung("R-1", "2026-11-20", { number: "2026-031" })];
     expect(verteilt([eingang("a", "2026-12-01", "RE 2026-031"), eingang("b", "2026-12-02", "RE 2026-031")], items)).toEqual({ a: "R-1", b: "R-1" });
+    const [a, b, dritter] = [eingang("a", "2026-12-01", "RE 2026-031"), eingang("b", "2026-12-02", "RE 2026-031"), eingang("dritter", "2026-12-03")];
+    expect(verteilt([a, b, dritter], [...items, rechnung("R-2", "2026-11-25")])).toEqual({ a: "R-1", b: "R-1", dritter: "R-2" });
   });
 
   it("zwei gleich hohe Eingänge bekommen die Rechnungen nach Alter", () => {
@@ -144,6 +160,41 @@ describe("jeder Posten nur einmal (#3739)", () => {
     const dollar = beleg("D-1", "2026-12-01", { currency: "USD", partyIbans: [iban], open: -10_000 });
     const karte = umsatz("karte", "2026-12-02", { amount: -10_150, counterpartyIban: iban });
     expect(verteilt([karte, umsatz("fremd", "2026-12-20", { amount: -10_000, counterpartyName: "Unbekannt" })], [dollar]).karte).toBe("D-1");
+  });
+
+  it("eine Zahlung mit Skonto belegt keine zweite Rechnung", () => {
+    const iban = "DE02100100100006820101";
+    const skonto = skontoZahlfristen([{ days: 10, percent: 200 }], "2026-12-01", 11_900, "BY");
+    const items = [rechnung("R-1", "2026-12-01", { partyIbans: [iban], skonto }), rechnung("R-2", "2026-11-30", { open: 11_662 })];
+    const mitSkonto = umsatz("skonto", "2026-12-05", { amount: 11_662, counterpartyIban: iban });
+    const fremd = umsatz("fremd", "2026-12-06", { amount: 11_662, counterpartyName: "Unbekannt" });
+    expect(verteilt([mitSkonto, fremd], items)).toEqual({ skonto: "R-1", fremd: "R-2" });
+    // Nennt ein anderer die Rechnung, hilft auch die bekannte IBAN nicht
+    const nennt = { ...eingang("nennt", "2026-12-04", "RE 2026-031"), counterpartyName: "Unbekannt" };
+    expect(verteilt([mitSkonto, nennt], [{ ...items[0]!, number: "2026-031" }])).toEqual({ skonto: null, nennt: "R-1" });
+  });
+
+  it("wer schon einen Posten hat, zeigt den eines anderen auch nicht als zweiten Vorschlag", () => {
+    const fremd = umsatz("fremd", "2026-12-04", { counterpartyName: "Kiosk am Markt" });
+    const vorschlaege = verteile([umsatz("a", "2026-12-02"), fremd], zwei);
+    expect([...vorschlaege].map(([id, liste]) => [id, liste.map((v) => v.item.id)])).toEqual([
+      ["a", ["F-1001"]],
+      ["fremd", ["F-1002"]],
+    ]);
+  });
+
+  it("die Reihenfolge nimmt keinem Umsatz den Beleg, den er nennt", () => {
+    const items = [beleg("frueh", "2026-11-20", { number: "FB-77123", dueDate: "2026-12-10" }), beleg("spaet", "2026-12-06", { number: "FB-77124" })];
+    const nennt = umsatz("nennt", "2026-12-10", { purpose: "FB-77123 FB-77124" });
+    expect(verteilt([umsatz("a", "2026-12-05"), nennt], items)).toEqual({ a: "spaet", nennt: "frueh" });
+  });
+
+  it("ein Teilbetrag belegt den Posten auch dann nicht, wenn der genaue Treffer vergeben ist", () => {
+    const iban = "DE02100100100006820101";
+    const items = [beleg("klein", "2026-12-01", { number: "FB-77123" }), beleg("gross", "2026-12-01", { open: -5000, partyIbans: [iban] })];
+    const nennt = umsatz("nennt", "2026-12-02", { purpose: "FB-77123" });
+    const [a, b] = [umsatz("a", "2026-12-02", { counterpartyIban: iban }), umsatz("b", "2026-12-03", { amount: -1400, counterpartyIban: iban })];
+    expect(verteilt([nennt, a, b], items)).toEqual({ nennt: "klein", a: "gross", b: "gross" });
   });
 
   it("Teilzahlungen belegen den Posten nicht und behalten ihn", () => {
