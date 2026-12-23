@@ -16,7 +16,6 @@ import {
   fixedRate,
   TAX_TREATMENTS,
   type TaxTreatment,
-  lineAmount,
   befreiungFehlt,
 } from "@haben/core";
 import { land } from "../lib/land.ts";
@@ -156,10 +155,6 @@ export function RecurringForm({
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
 
-  const period = schedule?.period ?? null;
-  const reference = schedule && !fehler.term ? (period ?? { from: v.nextDate, to: v.nextDate }) : null;
-  const sum = parsed.reduce((s, l) => s + (l.valid ? lineAmount(l.quantity, l.unitPrice) : 0), 0);
-
   function submit(event: FormEvent) {
     event.preventDefault();
     abschnitte.vorPruefung(fehler);
@@ -211,13 +206,11 @@ export function RecurringForm({
         </fieldset>
       </form>
       <div className="stack">
-        {reference && (
+        {schedule && !fehler.term && (
           <RecurringPreview
             nextDate={v.nextDate}
-            period={period}
-            reference={reference}
+            period={schedule.period}
             amountLabel={grossPrices ? "Brutto" : "Netto"}
-            sum={sum}
             parsed={parsed}
             taxTreatment={v.taxTreatment}
             taxNote={taxNote}
