@@ -135,7 +135,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Angebotsentwürfe anlegen, ändern 
       { heading: "", subtotalAfter: false, hidePrice: false },
     ]);
     const patched = schemas.quoteSchema.parse((await call(t, "PATCH", `/angebote/${quote.id}`, { note: "Danke" })).json);
-    expect(patched.lines[0]).toMatchObject({ heading: "Paket", subtotalAfter: true, hidePrice: true });
+    expect(patched.lines[0]).toMatchObject({ heading: "Paket", textAfter: "ohne Anfahrt", subtotalAfter: true, hidePrice: true });
   });
 
   it("legt einen Entwurf mit den Vorgaben eines neuen Angebots an: gültig 30 Tage ab Angebotsdatum, Standardtexte, Sprache des Kunden", async () => {

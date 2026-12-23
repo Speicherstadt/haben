@@ -50,6 +50,12 @@ it("behält beim Katalogeinfügen zugeordnete und bewusst abgewählte Kostenstel
   expect(insertCatalogLine([zeile(zuordnung)], artikel)).toEqual([{ ...artikel, ...zuordnung }]);
 });
 
+it("liest eine gespeicherte Textzeile ins Formular und gibt sie beim Speichern zurück, leer steht kein Feld (#1210)", () => {
+  const gespeichert = { ...parseLine(zeile(gueltig)), textAfter: "Termin nach Absprache" };
+  expect(parseLine(toLineState(gespeichert)).textAfter).toBe("Termin nach Absprache");
+  expect(toLineState({ ...gespeichert, textAfter: "" }).textAfter).toBeNull();
+});
+
 describe("positionsFehler", () => {
   it("ist ohne Fehler für eine vollständige Position", () => {
     expect(positionsFehler(zeile(gueltig))).toEqual(ohneFehler);

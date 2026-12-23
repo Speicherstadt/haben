@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { duplizierenAktionen, lineLayoutActions } from "./LineLayout.tsx";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AddTextLine, duplizierenAktionen, lineLayoutActions } from "./LineLayout.tsx";
 
 describe("lineLayoutActions", () => {
   const ohne = { key: 1, heading: null, textAfter: null, subtotalAfter: false, hidePrice: false };
@@ -21,6 +23,14 @@ describe("lineLayoutActions", () => {
     expect(aenderungen).toEqual([{ textAfter: "" }]);
     expect(lineLayoutActions({ ...ohne, textAfter: "" }, () => {}).map((a) => a.key)).not.toContain("textzeile");
   });
+});
+
+it("zeigt den Knopf „Textzeile“ nur, solange die letzte Position keine hat (#1210)", () => {
+  const knopf = (textAfter: string | null) => renderToStaticMarkup(createElement(AddTextLine, { last: { key: 1, textAfter }, update: () => {} }));
+  expect(knopf(null)).toContain('aria-label="Textzeile nach der letzten Position hinzufügen"');
+  expect(knopf("")).toBe("");
+  expect(knopf("Text")).toBe("");
+  expect(renderToStaticMarkup(createElement(AddTextLine, { last: undefined, update: () => {} }))).toBe("");
 });
 
 it("bietet Duplizieren im Menü nur unter der Positionsgrenze an", () => {

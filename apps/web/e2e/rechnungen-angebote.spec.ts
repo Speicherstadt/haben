@@ -700,11 +700,17 @@ test("Freier Lieferschein: Positionen mit Griff und Tastatur verschieben, Übers
   await entwurf.getByRole("button", { name: "Mehr zu Position 1" }).click();
   await page.getByRole("menuitem", { name: "Überschrift darüber einfügen" }).click();
   await entwurf.getByRole("textbox", { name: /Überschrift/ }).fill("Ausrüstung");
+  // Ebenso eine Textzeile darunter (#1210)
+  await entwurf.getByRole("button", { name: "Mehr zu Position 1" }).click();
+  await page.getByRole("menuitem", { name: "Textzeile darunter einfügen" }).click();
+  const textzeile = entwurf.getByRole("textbox", { name: "Textzeile nach Position 1", exact: true });
+  await textzeile.fill("Größen nach Absprache");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await gehe(page, new URL(page.url()).pathname);
   expect(await reihenfolge()).toEqual(["Schwimmwesten", "Rettungsinsel"]);
   await expect(entwurf.getByRole("textbox", { name: /Überschrift/ })).toHaveValue("Ausrüstung");
+  await expect(textzeile).toHaveValue("Größen nach Absprache");
   await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
@@ -909,6 +915,28 @@ test("Fokus nach Entfernen und Hinzufügen bleibt in der Liste statt auf der Sei
   await expect(page.getByRole("button", { name: "Position 3 entfernen", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
   await expect(page.getByRole("button", { name: "Position 1 entfernen", exact: true })).toBeFocused();
+});
+
+test("Textzeile zwischen den Positionen bleibt nach dem Speichern in Rechnung und Angebot (#1210)", async () => {
+  for (const pfad of ["rechnungen", "angebote"]) {
+    await go(`/${pfad}/neu`);
+    await kundeWaehlen(page);
+    await bezeichnungFeld(page, 1).fill("Wartung");
+    await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("80");
+    await page.getByRole("button", { name: "Mehr zu Position 1" }).click();
+    await page.getByRole("menuitem", { name: "Textzeile darunter einfügen" }).click();
+    const textzeile = page.getByRole("textbox", { name: "Textzeile nach Position 1", exact: true });
+    await expect(textzeile).toBeFocused();
+    await textzeile.fill("Zugang über den Hausmeister\n- Keller\n- Dachboden");
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await page.waitForURL(new RegExp(`/${pfad}/[0-9a-f-]{36}$`));
+    await page.reload();
+    await warteAufHydrierung(page);
+    await expect(textzeile).toHaveValue("Zugang über den Hausmeister\n- Keller\n- Dachboden");
+    await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+    await editorMenue(page, "Entwurf löschen");
+    await bestaetigen(page, "Entwurf löschen");
+  }
 });
 
 test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptposition löschen (#358)", async () => {

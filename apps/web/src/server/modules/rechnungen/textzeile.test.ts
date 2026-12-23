@@ -2,7 +2,14 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { draftLineSchema } from "./draft-line.ts";
 import { lieferscheinZumAngebot, lieferscheinZurRechnung } from "./test-lieferschein.ts";
+
+it("nimmt höchstens 2000 Zeichen, wie die Beschreibung (#1210)", () => {
+  const position = { description: "Wartung", quantity: 1000, unit: "Psch.", unitPrice: 8000, taxRate: 1900 };
+  expect(draftLineSchema.parse({ ...position, textAfter: "x".repeat(2000) }).textAfter).toHaveLength(2000);
+  expect(draftLineSchema.safeParse({ ...position, textAfter: "x".repeat(2001) }).error?.issues[0]?.message).toBe("Textzeile höchstens 2000 Zeichen");
+});
 
 // Textzeile nach einer Position (#1210): auf allen Wegen gespeichert, Summen und Buchung bleiben, wie sie ohne sie wären
 describe.skipIf(!testDatabaseUrl)("Textzeile zwischen den Positionen (Postgres, #1210)", () => {

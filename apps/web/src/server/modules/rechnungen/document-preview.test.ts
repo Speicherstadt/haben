@@ -165,6 +165,18 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(text(result.text)).toContain("1.190,00");
   });
 
+  it("zeigt die Textzeile einer Rechnung nach ihrer Position (#1210)", async () => {
+    const position = { quantity: 1000, unit: "Psch.", unitPrice: 8000, taxRate: 1900 };
+    const lines = [
+      { ...position, description: "Wartung", textAfter: "Termin *nach* Absprache" },
+      { ...position, description: "Anfahrt" },
+    ];
+    const blatt = text((await preview.documentPreview(input({ lines }))).text);
+    const stellen = ["Wartung", "Termin nach Absprache", "Anfahrt"].map((wort) => blatt.indexOf(wort));
+    expect(stellen).not.toContain(-1);
+    expect(stellen).toEqual([...stellen].sort((a, b) => a - b));
+  });
+
   it("setzt im Angebot Überschrift, Zwischensumme und ausgeblendete Preise wie im PDF (#2084)", async () => {
     const result = text(
       (

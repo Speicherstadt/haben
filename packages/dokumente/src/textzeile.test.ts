@@ -117,6 +117,13 @@ describe("E-Rechnung", () => {
     expect(ohneHinweis).toBe(ohne);
   });
 
+  it("steht vor dem Aufbewahrungshinweis, wie auf dem Blatt über den Summen", async () => {
+    const texte = await hinweise({ ...mitText(rechnung()), propertyRetention: true });
+    const stelle = texte.indexOf(`Nach Pos. 2: ${ohneAuszeichnung}`);
+    expect(stelle).toBe(0);
+    expect(texte[1]).toMatch(/aufzubewahren|aufbewahren/);
+  });
+
   it("nennt in einer Pauschale deren Nummer: Die Position selbst steht nicht einzeln im XML", async () => {
     const texte = await hinweise(mitText(rechnung(), [{ hidePrice: true }, { hidePrice: true }]));
     expect(texte).toContain(`Nach Pos. 1: ${ohneAuszeichnung}`);
@@ -153,11 +160,14 @@ describe.skipIf(!hasPoppler)("Auf dem Blatt", () => {
     }
   }
 
-  it.each([...vorlagen])("zeigt %s die Textzeile", (vorlage, optionen) => {
+  it.each([...vorlagen])("zeigt %s die Textzeile vor der Zwischensumme", (vorlage, optionen) => {
     const daten = layoutBeispiele().find((b) => b.name === "Rechnung mit Überschriften, Zwischensumme und Paketpreis")!.data as { look: object };
     const mitOptionen = { ...daten, look: { ...daten.look, options: optionen } };
     const text = pdfText(compileWith(getCompiler(), join(PACKAGE_DIR, "templates", vorlage), mitOptionen, "2026-10-02", "Probe"));
-    expect(text).toMatch(/Abrechnung nach Aufwand/);
+    // Nach der Textzeile die Zwischensumme, dann die nächste Überschrift
+    const stellen = ["Abrechnung nach Aufwand", "Zwischensumme", "Zusätzlich"].map((wort) => text.indexOf(wort));
+    expect(stellen).not.toContain(-1);
+    expect(stellen).toEqual([...stellen].sort((a, b) => a - b));
     expect(text).not.toMatch(/\*Aufwand\*/);
   });
 });
