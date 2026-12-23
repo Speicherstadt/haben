@@ -59,7 +59,7 @@ Nach einer echten Übermittlung:
 
 - Die Voranmeldung bzw. Erklärung ist festgeschrieben und ändert sich nicht mehr.
 - Die [Frist](fristen.md) ist erledigt.
-- Im **Verlauf** steht jeder Versuch, auch ein fehlgeschlagener, mit Ergebnis, Transfer-Ticket, gesendetem XML und Protokoll-PDF. Die Einträge lassen sich nur ergänzen, nicht ändern oder löschen; im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle bei.
+- Im **Verlauf** steht jeder Versuch, auch ein fehlgeschlagener, ein [unklarer](#unklare-übermittlung-klären) erst nach der Klärung, mit Ergebnis, Transfer-Ticket, gesendetem XML und Protokoll-PDF. Die Einträge lassen sich nur ergänzen, nicht ändern oder löschen; im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle bei.
 - Eine Korrektur der Voranmeldung ist eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) aus Haben; eine berichtigte Jahreserklärung gibst du meist in Mein ELSTER ab (Ausnahmen unter [Jahreserklärungen](jahreserklaerung.md#ablauf)).
 
 Nur dieser Weg kann außerdem Bescheide aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) holen, dem Finanzamt [Nachrichten](finanzamt.md#freie-nachricht) schicken, die [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen) und die [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern).
@@ -111,9 +111,9 @@ Ergebnis, Nachweis, Name und Zeit stehen im [Änderungsprotokoll](buchhaltung.md
 | Code 610001002 mit dem Grund, etwa „Feld „Steuernummer“: Sie haben eine ungültige Steuernummer angegeben.“ | Die Prüfung von ERiC hat die Daten abgelehnt. Die genannte Angabe korrigieren, die Steuernummer etwa unter **Einstellungen › Firmendaten**, dann erneut **Nur prüfen**. „E8122110“ und Ähnliches ist die Kennung des Felds bei ELSTER; in Klammern steht, welcher von mehreren Einträgen gemeint ist („Einzel 2“) und wo die Angabe im amtlichen Formular steht („Zeile 12 im Vordruck“). |
 | Code 610001002, aber der Grund passt nicht zu deinen Angaben | Die Vordrucke ändern sich jedes Jahr ein wenig. Die Meldung aus dem Verlauf [als Issue melden](https://github.com/Speicherstadt/haben/issues); bis dahin über Mein ELSTER abgeben. |
 | „Übermittlung vom … unklar“, „Der Server wurde während der **Übermittlung** neu gestartet …“, „Eine Bestätigung von ELSTER fehlt …“ oder „Ob die Übermittlung vom … angekommen ist, ist unklar …“ | ELSTER kann die Daten schon haben. Seite neu laden und [klären](#unklare-übermittlung-klären). |
-| „Übermittlung vom … nicht gespeichert“ oder „ELSTER hat die Daten angenommen …“ | Nicht erneut senden. Seite neu laden und [nachtragen](#unklare-übermittlung-klären). |
+| „Übermittlung vom … nicht gespeichert“, „ELSTER hat die Daten angenommen …“ oder „ELSTER hat die Übermittlung vom … angenommen …“ | Nicht erneut senden. Seite neu laden und [nachtragen](#unklare-übermittlung-klären). |
 | „Die Übermittlung vom … brach mit einem Neustart des Servers ab …“ | Sie stammt von vor dem Update und lässt sich in Haben nicht klären. Beim Finanzamt nachfragen und nur erneut senden, wenn sie nicht angekommen ist: Der Hinweis kommt einmal, der nächste Klick sendet. |
-| „ERiC-Prozess … abgebrochen“ oder „ERiC-Prozess abgestürzt“, ohne dass eine Übermittlung unklar ist | Echt gesendet ist nichts. Den Vorgang wiederholen. |
+| „ERiC-Prozess … abgebrochen“ oder „ERiC-Prozess abgestürzt“, ohne dass eine Übermittlung unklar ist | Echt gesendet ist nichts. Den Vorgang wiederholen. Ausnahme: Stand eine echte Übermittlung schon vor dem Update so im **Verlauf**, kann ELSTER sie haben. Dann erst beim Finanzamt nachfragen und nur erneut senden, wenn sie nicht angekommen ist. |
 | „Der Server wurde während des Vorgangs neu gestartet. Bitte erneut versuchen.“ | Echt gesendet ist nichts. Den Vorgang wiederholen. |
 | Zertifikat abgelaufen | Neues Zertifikat unter **Einstellungen › ELSTER** hochladen ([ELSTER einrichten](einrichtung-elster.md#schritte)). |
 
