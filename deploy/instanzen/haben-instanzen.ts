@@ -3,6 +3,7 @@
  * eigenen Schlüsseln und eigenem Backup, alle hinter einem gemeinsamen Caddy (docs/installation-instanzen.md, „Mehrere Instanzen“).
  * Läuft mit Bun direkt aus dem Checkout, ohne bun install: nur node:-Module und Bun.
  */
+import { exklusiv } from "./betriebszustand.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -306,7 +307,8 @@ export async function main(args: string[], a: Abhaengigkeiten): Promise<number> 
     const nurNeu = Object.keys(werte).filter((o) => !["basis", "help", "json", "ja"].includes(o));
     if (nurNeu[0] !== undefined) abbrechen(`--${nurNeu[0]} gilt nur für ${giltFuer(nurNeu[0])}.`);
     if (rest.length > 0 && ["status", "liste"].includes(befehl)) abbrechen(`${befehl} nimmt keine weiteren Angaben: ${rest.join(" ")}`);
-    await ausfuehren(k, rest);
+    if (rest[0] && ["sperren", "entsperren", "export", "loeschen"].includes(befehl)) await exklusiv(k, rest[0], () => ausfuehren(k, rest));
+    else await ausfuehren(k, rest);
     return 0;
   } catch (error) {
     a.fehler(`Fehler: ${error instanceof Error ? error.message : String(error)}`);

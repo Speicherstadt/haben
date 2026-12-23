@@ -1,3 +1,4 @@
+import { datenquellen } from "./betriebszustand.ts";
 import { createHash, createHmac } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -64,6 +65,7 @@ async function pruefen(k: Kontext, ziel: string): Promise<string> {
 async function stand(k: Kontext, i: Instanz): Promise<string | null> {
   const config = await konfiguration(k, i);
   const ids = await containerDerInstanz(k, i);
+  await datenquellen(k, i, ids, config);
   if (statusAus(await appStatus(k, i.dir))?.readonly !== true) return null;
   return createHash("sha256")
     .update(JSON.stringify([await realpath(i.dir), ids, config]))

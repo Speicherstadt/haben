@@ -91,7 +91,7 @@ function nachbau() {
         return ok();
       }
     }
-    if (aufruf === "docker compose config --hash *") return ok("app " + (modus === "abweichende Dateien" ? "9" : "1").repeat(64) + "\ndb " + "2".repeat(64));
+    if (aufruf === "docker compose config --hash *") return ok(`app ${(modus === "abweichende Dateien" ? "9" : "1").repeat(64)}\ndb ${"2".repeat(64)}`);
     if (aufruf.startsWith("docker image inspect ")) return ok(modus === "anderes Image" ? "sha256:fremd" : "sha256:gleich");
     if (aufruf.startsWith("docker inspect ") && aufruf.includes("config-hash"))
       return ok(`app ${"1".repeat(64)} sha256:gleich\ndb ${"2".repeat(64)} sha256:db`);

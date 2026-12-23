@@ -1,3 +1,4 @@
+import { laufendeApp } from "./betriebszustand.ts";
 import { lstat, readFile, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { compose, docker } from "./ausfuehren.ts";
@@ -25,7 +26,7 @@ export async function einzelneInstanz(k: Kontext, name: string): Promise<Instanz
 
 export interface Konfiguration {
   name: string;
-  services: Record<string, { environment?: Record<string, string>; volumes?: { source: string; target: string; type: string }[] }>;
+  services: Record<string, { image?: string; environment?: Record<string, string>; volumes?: { source: string; target: string; type: string }[] }>;
   volumes?: Record<string, { name: string; external?: boolean }>;
 }
 
@@ -73,7 +74,7 @@ export async function sperren(k: Kontext, namen: string[], gesperrt: boolean): P
   const config = await konfiguration(k, i);
   if (config.services.app?.environment?.HABEN_READONLY === undefined)
     abbrechen(`${name}: Compose reicht HABEN_READONLY nicht an die App weiter. Kopiere die aktuelle deploy/compose.yml nach ${i.dir}.`);
-  await containerDerInstanz(k, i);
+  await laufendeApp(k, i, await containerDerInstanz(k, i), config);
   await nurLesbar(k, i);
   const vorher = await readFile(join(i.dir, ".env"), "utf8");
   const text = envSetzen(vorher, "HABEN_READONLY", String(gesperrt));
