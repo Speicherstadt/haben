@@ -107,7 +107,7 @@ describe("Formular der Vorlage", () => {
 
   it("nennt am Einzelpreis den Rabatt des Kunden, den die Vorlage nicht abzieht", () => {
     const text = hinweisAmPreis(formular(vorlage({ lines: [ausKatalog] }), [artikel]));
-    expect(text).toContain("10 %");
+    expect(text).toMatch(/10\s%/);
     expect(text).toMatch(/180,00\s€/);
   });
 
@@ -117,7 +117,7 @@ describe("Formular der Vorlage", () => {
 
   it("erkennt den englischen Artikeltext beim Kunden mit englischen Rechnungen", () => {
     const lines = [{ ...ausKatalog, description: "Maintenance" }];
-    expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], "en"))).toContain("10 %");
+    expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], "en"))).toMatch(/10\s%/);
     expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], "de"))).toBeUndefined();
   });
 });
@@ -127,7 +127,13 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
     let lines: LineState[] = [lineState(position)];
     renderToStaticMarkup(
       createElement(LinesCard, {
-        positionen: { lines, setLines: (update) => void (lines = update(lines)), parsed: lines.map((l) => parseLine(l, special)) },
+        positionen: {
+          lines,
+          setLines: (update) => {
+            lines = update(lines);
+          },
+          parsed: lines.map((l) => parseLine(l, special)),
+        },
         catalog: { articles: [artikel], language, rabatt },
         preise: { special, priceMode: special ? null : "netto", setPriceMode: () => undefined },
         units: [],

@@ -39,25 +39,25 @@ describe("Position der Vorlage aus einem Artikel mit Rabatt je Kunde", () => {
   });
 
   it("nennt den Prozentsatz und den Einzelpreis nach Rabatt", () => {
-    expect(hinweis(eingefuegt(artikel()), [artikel()])).toEqual({ rabatt: "10 %", einzelpreis: 18_000 });
+    expect(hinweis(eingefuegt(artikel()), [artikel()])).toEqual({ rabatt: "10\u00a0%", einzelpreis: 18_000 });
   });
 
   it("nennt einen Betrag je Einheit, unabhängig von der Menge", () => {
     const a = artikel({ discounts: [{ contactId: KUNDE, discount: { kind: "betrag", value: 500 } }] });
-    expect(hinweis({ ...eingefuegt(a), quantity: "3" }, [a])).toEqual({ rabatt: "5,00 €", einzelpreis: 19_500 });
+    expect(hinweis({ ...eingefuegt(a), quantity: "3" }, [a])).toEqual({ rabatt: "5,00\u00a0€", einzelpreis: 19_500 });
   });
 
   it("rechnet Preis und Betrag in die Preisart der Vorlage um", () => {
     const a = artikel({ discounts: [{ contactId: KUNDE, discount: { kind: "betrag", value: 1000 } }] });
     const line = eingefuegt(a, { mode: "brutto" });
     expect(line.unitPrice).toBe("238,00");
-    expect(hinweis(line, [a], { mode: "brutto" })).toEqual({ rabatt: "11,90 €", einzelpreis: 22_610 });
+    expect(hinweis(line, [a], { mode: "brutto" })).toEqual({ rabatt: "11,90\u00a0€", einzelpreis: 22_610 });
   });
 
   it("erkennt den Artikel an seinem englischen Text", () => {
     const line = eingefuegt(artikel(), { language: "en" });
     expect(line.description).toBe("Maintenance");
-    expect(hinweis(line, [artikel()], { language: "en" })).toEqual({ rabatt: "10 %", einzelpreis: 18_000 });
+    expect(hinweis(line, [artikel()], { language: "en" })).toEqual({ rabatt: "10\u00a0%", einzelpreis: 18_000 });
   });
 
   it("findet den Artikel mit Rabatt auch hinter einem gleichnamigen ohne Rabatt", () => {

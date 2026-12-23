@@ -300,7 +300,7 @@ Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnu
 
 Für Pauschalen, Wartungsverträge oder Hosting legst du unter **Rechnungen › Wiederkehrend › Neue Vorlage** eine Vorlage an. Haben erzeugt daraus zu jedem Termin eine Rechnung.
 
-Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Zahlung, Steuer, E-Rechnung und was am Termin passiert stehen eingeklappt darunter.
+Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Artikel wählst du aus dem [Katalog](rechnungen-texte.md#artikelkatalog); ändert sich dort später der Preis, bleibt der in der Vorlage. Zahlung, Steuer, E-Rechnung und was am Termin passiert stehen eingeklappt darunter.
 
 | Feld | Bedeutung |
 |---|---|

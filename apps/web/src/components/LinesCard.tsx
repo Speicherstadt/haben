@@ -4,12 +4,13 @@ import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { insertCatalogLine, lineWithArticle, newLineKey, positionsSchluessel, updateEditorLine } from "../lib/editor-lines.ts";
 import { type ArticleOption, CatalogCombobox } from "./ArticleCombobox.tsx";
 import { duplizierePosition } from "../lib/positionszeilen.ts";
+import { ohneRabatt, rabattNichtUebernommen } from "../lib/serien-artikel.ts";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText } from "./BelegText.tsx";
 import { EINZEILIG_AB, EINZEILIG_AB_MIT_ARBEITSKOSTEN, PREISE, Summen, usePositionenBreite } from "./InvoiceEditorLines.tsx";
 import { AddTextLine, Belegpositionsgrenze, duplizierenAktionen, GroupedNumberingField } from "./LineLayout.tsx";
 import { LineRows } from "./LineRows.tsx";
-import { type LineState, newLine, type ParsedLine, RecurringLineRow } from "./RecurringLines.tsx";
+import { type LineCatalog, type LineState, newLine, type ParsedLine, RecurringLineRow } from "./RecurringLines.tsx";
 import { AddLineButton } from "./LineFields.tsx";
 import { Segmented } from "./Segmented.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
@@ -17,8 +18,8 @@ import type { TextBlockOption } from "./TextBlockField.tsx";
 /*
  * Karte „Positionen“ der Serie und der Auftragsbestätigung, aufgebaut wie im Rechnungseditor (InvoiceEditorLines.tsx,
  * DESIGN.md, Beleg-Editoren): im Kopf Netto oder Brutto, Kopftext, die Positionen, darunter „Position hinzufügen“,
- * „Überschrift“ und „Zwischensumme“, die Summen wie auf dem Blatt und der Fußtext. Die direkte Bestätigung kennt
- * Positionsrabatte, die Serie nicht.
+ * „Überschrift“ und „Zwischensumme“, die Summen wie auf dem Blatt und der Fußtext. Beide kennen den Artikelkatalog, einen
+ * Positionsrabatt nur die direkte Bestätigung.
  */
 
 type LinesCardProps = {
@@ -27,7 +28,8 @@ type LinesCardProps = {
     setLines: (update: (prev: LineState[]) => LineState[]) => void;
     parsed: ParsedLine[];
   };
-  catalog?: { articles: ArticleOption[]; language: "de" | "en" };
+  /** rabatt: Positionen haben ein Feld für den Rabatt und übernehmen den Rabatt je Kunde */
+  catalog: { articles: ArticleOption[]; language: "de" | "en"; rabatt: boolean };
   preise: {
     /** Die Behandlung lässt nur 0 % zu, die USt steht gesperrt */
     special: boolean;
@@ -63,15 +65,25 @@ type LinesCardProps = {
   summe: string;
 };
 
-/** Einfügen in eine bestehende Position oder über den Knopf unter der Liste. Die Serie hat keinen Katalog. */
-function catalogSelection({ catalog, positionen: { setLines }, texte, preise: { priceMode, special } }: LinesCardProps, key?: number) {
-  if (!catalog) return undefined;
+/** Einfügen in eine bestehende Position (`ziel`) oder über den Knopf unter der Liste */
+function catalogSelection(props: LinesCardProps, ziel?: LineState): LineCatalog {
+  const {
+    catalog: { articles, language, rabatt },
+    positionen: { setLines },
+    preise: { priceMode, special },
+  } = props;
+  const contactId = props.texte.contactId ?? "";
   return {
-    articles: catalog.articles,
-    onPick(article: ArticleOption) {
-      const fill = (line: LineState) => lineWithArticle(line, article, texte.contactId ?? "", catalog.language, priceMode, special ? 0 : null);
-      if (key !== undefined) {
-        setLines((prev) => prev.map((line) => (line.key === key ? fill(line) : line)));
+    articles,
+    mitRabatt: rabatt,
+    rabattHinweis: ziel && !rabatt ? rabattNichtUebernommen(ziel, { articles, contactId, language, mode: priceMode }) : null,
+    onPick(article) {
+      const fill = (line: LineState) => {
+        const filled = lineWithArticle(line, article, contactId, language, priceMode, special ? 0 : null);
+        return rabatt ? filled : ohneRabatt(filled);
+      };
+      if (ziel) {
+        setLines((prev) => prev.map((line) => (line.key === ziel.key ? fill(line) : line)));
       } else {
         const line = fill(newLine(undefined));
         setLines((prev) => insertCatalogLine(prev, line));
@@ -142,7 +154,7 @@ export function LinesCard(props: LinesCardProps) {
             <RecurringLineRow
               key={line.key}
               zeile={{ line, parsed: parsed[index]!, nummer: nummern[index]!, griff, meldung: (feld) => props.error(positionsSchluessel(line.key, feld)) }}
-              catalog={catalogSelection(props, line.key)}
+              catalog={catalogSelection(props, line)}
               special={special}
               grossPrices={grossPrices}
               amountLabel={grossPrices ? "Gesamt brutto" : "Gesamt netto"}
@@ -185,7 +197,7 @@ const MAX_POSITIONEN = 200;
 
 /** Unter den Positionen: neue Position, Überschrift, Zwischensumme; wie im Rechnungseditor (PositionenAktionen) */
 function Aktionen(props: {
-  catalog: ReturnType<typeof catalogSelection>;
+  catalog: LineCatalog;
   lines: LineState[];
   setLines: (update: (prev: LineState[]) => LineState[]) => void;
   updateLine: (key: number, patch: Partial<LineState>) => void;
@@ -197,7 +209,7 @@ function Aktionen(props: {
     // Linie darüber schließt die letzte Position ab: Die Knöpfe gehören zur Liste, nicht zu ihr (#355)
     <div className="actions positionen-aktionen">
       {!voll && <AddLineButton onClick={() => anhaengen()} />}
-      {!voll && !!props.catalog?.articles.length && <CatalogCombobox {...props.catalog} />}
+      {!voll && props.catalog.articles.length > 0 && <CatalogCombobox articles={props.catalog.articles} onPick={props.catalog.onPick} />}
       {!voll && (
         <AddButton
           name="Position mit Überschrift hinzufügen"

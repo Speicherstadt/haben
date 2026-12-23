@@ -154,7 +154,7 @@ test("Wiederkehrende Rechnung: Artikel aus dem Katalog, ein Rabatt je Kunde steh
     await expect(preis(nummer)).toHaveAccessibleDescription(/Rabatt von 10\s%.*180,00\s€/);
   }
   await expect(page.getByLabel(/^Rabatt Position/)).toHaveCount(0);
-  await ohneAxeVerstoesse(page);
+  expect(await axeVerstoesse(page)).toEqual([]);
   await preis(1).fill("180,00");
   await expect(preis(1)).toHaveAccessibleDescription("");
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
