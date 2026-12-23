@@ -7,9 +7,19 @@ import { pruefeName } from "./pruefen.ts";
 import type { Konfiguration } from "./sperren.ts";
 import { istVersion } from "./version.ts";
 
+/** Die Auswahl kommt aus instanzen(), einzelne Namen auch direkt von der Kommandozeile. */
+export async function exklusiv(k: Kontext, auswahl: string | Instanz[], ausfuehren: () => Promise<void>): Promise<void> {
+  if (typeof auswahl === "string") {
+    pruefeName(auswahl);
+    return mitSperre(k, auswahl, ausfuehren);
+  }
+  // Vor der ersten Änderung alle Sperren holen. Bricht das ab, gibt jeder Aufruf seine eigene wieder frei.
+  const zusammen = auswahl.reduceRight<() => Promise<void>>((weiter, i) => () => mitSperre(k, i.name, weiter), ausfuehren);
+  return zusammen();
+}
+
 /** Das Verzeichnis liegt außerhalb der Instanz, damit die Sperre auch beim Löschen bis zum Schluss hält. */
-export async function exklusiv(k: Kontext, name: string, ausfuehren: () => Promise<void>): Promise<void> {
-  pruefeName(name);
+async function mitSperre(k: Kontext, name: string, ausfuehren: () => Promise<void>): Promise<void> {
   const pfad = join(k.basis, `.betrieb-${name}`);
   try {
     await mkdir(pfad, { mode: 0o700 });

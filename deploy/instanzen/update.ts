@@ -3,6 +3,7 @@
  * App gesund ist. Stopp beim ersten Fehler; die folgenden Instanzen bleiben, wie sie sind. Die neue Version kommt erst
  * nach dem Backup in die Datei (#3206): Ein `up -d` von Hand dazwischen startete sonst ihre Migrationen ohne Backup.
  */
+import { exklusiv } from "./betriebszustand.ts";
 import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -110,7 +111,11 @@ export async function update(k: Kontext, a: UpdateAngaben): Promise<void> {
   if (a.caddy) return caddyAnheben(k);
   const liste = auswaehlen(await instanzen(k.basis), a.namen);
   const ziel = a.version ?? (await neuesteVersion(k));
-  const laufend = await aeltereAblehnen(k, liste, ziel, a.version === undefined);
+  return exklusiv(k, liste, () => auswahlAktualisieren(k, liste, ziel, a.version === undefined));
+}
+
+async function auswahlAktualisieren(k: Kontext, liste: Instanz[], ziel: string, neueste: boolean): Promise<void> {
+  const laufend = await aeltereAblehnen(k, liste, ziel, neueste);
   const uebersprungen: string[] = [];
   for (const instanz of liste) {
     k.aus(`== ${instanz.name}`);

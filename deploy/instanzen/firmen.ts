@@ -6,6 +6,7 @@
  * starten (apps/web/src/server/env.ts). Die Regeln der App (parseFirmen in apps/web/src/lib/firmen.ts) stehen hier
  * noch einmal, weil das Werkzeug ohne bun install läuft; firmen-app.test.ts hält beide zusammen.
  */
+import { exklusiv } from "./betriebszustand.ts";
 import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { compose } from "./ausfuehren.ts";
@@ -104,6 +105,10 @@ export async function ersetzen(dateien: { dir: string; text: string }[]): Promis
 export async function firmen(k: Kontext, namen: string[]): Promise<void> {
   const alle = await instanzen(k.basis);
   const gewaehlt = auswaehlen(alle, namen);
+  return exklusiv(k, gewaehlt, () => firmenAbgleichen(k, alle, gewaehlt));
+}
+
+async function firmenAbgleichen(k: Kontext, alle: Instanz[], gewaehlt: Instanz[]): Promise<void> {
   const liste = firmenListe(gewaehlt.map((i) => ({ instanz: i.name, name: firmenname(i), domain: i.env.get("DOMAIN") ?? "" })));
 
   const laufend: Instanz[] = [];

@@ -229,6 +229,10 @@ export async function neu(k: Kontext, a: NeuAngaben): Promise<void> {
     return fertig(null);
   }
   const logs = await compose(k, dir, ["logs", "app"]);
+  if (k.json && logs.code !== 0) {
+    fertig(null);
+    abbrechen(`${a.name}: Die App läuft, aber der Einrichtungscode ließ sich nicht abfragen. Prüfe in ${dir} die Ausgabe von docker compose logs app.`);
+  }
   const code = logs.stdout
     .split("\n")
     .filter((z) => z.includes("Einrichtungscode"))
