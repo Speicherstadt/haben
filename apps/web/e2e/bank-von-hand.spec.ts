@@ -231,6 +231,8 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
     }));
   await test.step("Während die Buchung läuft, zu einem anderen Umsatz und zurück: gebucht wird einmal", () => waehrendDerBuchungZurueck(page, dienstleisterId));
   await test.step("Nach einer Teilbuchung zurück in eine schon geladene Liste: gebucht wird einmal", () => zurueckInGeladeneListe(page, dienstleisterId));
+  await test.step("In einem zweiten Tab eine Zahlung desselben Belegs aufgehoben: Der alte Rest wird nicht ausgebucht", () =>
+    restNachAufhebung(page, kontoId, dienstleisterId, posten.beleg));
 });
 
 /** Bucht einen Teil als privat */
@@ -290,6 +292,32 @@ async function zurueckInGeladeneListe(page: Page, kontoId: string) {
   await nochEinmalAbgelehnt(panel, "0,50");
   await liste.freigeben();
   await gehe(page, `/bank?konto=${kontoId}&filter=alle`);
+  await expect(zeile).toContainText("noch 4,00");
+}
+
+/** Vom Beleg über 119,00 sind 100,00 gezahlt, die 4,00 dieses Umsatzes ließen 15,00 Rest; nach der Aufhebung wären es 115,00 */
+async function restNachAufhebung(page: Page, kontoId: string, dienstleisterId: string, beleg: string) {
+  await gehe(page, `/bank?konto=${dienstleisterId}&filter=alle`);
+  const zeile = page.locator(".tx-row", { hasText: "Kontogebühr Oktober" });
+  await umsatzWaehlen(zeile);
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await panel.getByLabel("Rechnung, Beleg oder Voranmeldung").selectOption(`document:${beleg}`);
+  await wegWaehlen(panel, "Rest ausbuchen");
+  const ausbuchen = panel.getByRole("button", { name: /^Rest 15,00\s€ als erhaltenes Skonto$/ });
+  await expect(ausbuchen).toBeVisible();
+
+  const zweiterTab = await page.context().newPage();
+  await gehe(zweiterTab, `/bank?konto=${kontoId}&filter=alle`);
+  await umsatzWaehlen(zweiterTab.locator(".tx-row", { hasText: "−100,00" }));
+  await zweiterTab.getByRole("complementary", { name: "Zuordnung" }).getByRole("button", { name: "Aufheben", exact: true }).click();
+  const rueckfrage = zweiterTab.getByRole("dialog", { name: "Zuordnung aufheben?" });
+  await rueckfrage.getByRole("button", { name: "Zuordnung aufheben" }).click();
+  await expect(rueckfrage).toBeHidden();
+  await zweiterTab.close();
+
+  await ausbuchen.click();
+  await expect(panel.getByRole("alert")).toContainText(/Auszubuchen wären jetzt 115,00\s€, nicht 15,00\s€\. Gebucht wurde nichts\./);
+  await gehe(page, `/bank?konto=${dienstleisterId}&filter=alle`);
   await expect(zeile).toContainText("noch 4,00");
 }
 

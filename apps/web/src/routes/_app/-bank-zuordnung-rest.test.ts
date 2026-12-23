@@ -40,8 +40,8 @@ const optionen = {
 } as unknown as Optionen;
 const transaction = { id: "t", bookingDate: "2026-10-05", amount: 10_000, open: 9_000 };
 
-function panel(angaben: object, mode?: "direct"): Zuordnung {
-  const detail = { transaction, reassignment: [], suggestions: [], candidates: [], direct: null, ...angaben } as unknown as Detail;
+function panel(angaben: object, mode?: "direct", umsatz: object = transaction): Zuordnung {
+  const detail = { transaction: umsatz, reassignment: [], suggestions: [], candidates: [], direct: null, ...angaben } as unknown as Detail;
   const rendern = () => {
     zustand.index = 0;
     return useZuordnung(detail, optionen, undefined, null, false);
@@ -63,7 +63,7 @@ beforeEach(() => {
   for (const fn of Object.values(aufrufe)) fn.mockReset().mockResolvedValue({ ok: true });
 });
 
-describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeigt (haben#3790)", () => {
+describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeigt, und den Rest, den der Knopf nennt (haben#3790)", () => {
   it.each([
     ["Rechnung zuordnen", treffer({}), undefined, { kind: "invoice", invoiceId: "r" }],
     ["direkt als Privat", {}, "direct", { kind: "privat" }],
@@ -75,12 +75,37 @@ describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeig
   });
 
   it.each([
-    ["Zuordnen mit Skonto", treffer({ open: 9_200 }, { skonto: 200 }), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto" }],
-    ["Zuordnen mit Korrektur und Skonto", treffer(korrektur), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto", korrekturen: ["k"] }],
-    ["Rest als Forderungsausfall", treffer({}), (z: Zuordnung) => z.rest.bookRest("forderungsausfall"), { rest: "forderungsausfall" }],
-    ["Rest als Kursdifferenz", treffer({ currency: "USD" }), (z: Zuordnung) => z.rest.bookRest("kursdifferenz"), { rest: "kursdifferenz" }],
+    ["Zuordnen mit Skonto", treffer({ open: 9_200 }, { skonto: 200 }), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto", restBetrag: 200 }],
+    ["Zuordnen mit Korrektur und Skonto", treffer(korrektur), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto", korrekturen: ["k"], restBetrag: 520 }],
+    // Als besten Treffer bucht das der Hauptknopf, für einen gewählten Posten der Knopf unter „Mit Korrektur zuordnen“
+    [
+      "Mit Korrektur zuordnen, Rest als Skonto",
+      treffer(korrektur),
+      (z: Zuordnung) => z.rest.bookKorrekturSkonto(),
+      { rest: "skonto", korrekturen: ["k"], restBetrag: 520 },
+    ],
+    ["Rest als Skonto", treffer({}), (z: Zuordnung) => z.rest.bookRest("skonto"), { rest: "skonto", restBetrag: 2_900 }],
+    ["Rest als Forderungsausfall", treffer({}), (z: Zuordnung) => z.rest.bookRest("forderungsausfall"), { rest: "forderungsausfall", restBetrag: 2_900 }],
+    ["Rest als Kursdifferenz", treffer({ currency: "USD" }), (z: Zuordnung) => z.rest.bookRest("kursdifferenz"), { rest: "kursdifferenz", restBetrag: 2_900 }],
+    [
+      "Mehr gezahlt als offen, als Kursdifferenz",
+      treffer({ currency: "USD", open: 8_500 }),
+      (z: Zuordnung) => z.rest.bookRest("kursdifferenz"),
+      { rest: "kursdifferenz", restBetrag: -500 },
+    ],
   ] as const)("%s", async (_, angaben, buchen, ziel) => {
     await buchen(panel(angaben));
     expect(aufrufe.restFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ ...ziel, transactionId: "t", offen: 9_000 }) });
+  });
+
+  it("Skonto erhalten: Bei einem Ausgang sind Umsatz und Rest negativ, wie auf dem Server", async () => {
+    const beleg = { type: "document", id: "b", number: "L-1", date: "2026-10-01", open: -11_900, partyName: "Codewerk" };
+    await panel({ suggestions: [{ item: beleg, amount: -9_000 }] }, undefined, { ...transaction, amount: -10_000, open: -9_000 }).rest.bookRest(
+      "skontoErhalten",
+    );
+    const target = { kind: "document", documentId: "b" };
+    expect(aufrufe.restFn).toHaveBeenCalledExactlyOnceWith({
+      data: expect.objectContaining({ target, rest: "skontoErhalten", offen: -9_000, restBetrag: -2_900 }),
+    });
   });
 });

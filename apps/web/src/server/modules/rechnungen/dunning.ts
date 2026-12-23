@@ -13,7 +13,15 @@ import {
   mahnText,
   inCents,
 } from "@haben/core";
-import { buildDunningDraftPdf, fileSafe, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
+import {
+  buildDunningDraftPdf,
+  buildDunningPdf,
+  companyFilename,
+  type DraftPdf,
+  type DunningDocument,
+  dunningDraftPdfData,
+  dunningSheetText,
+} from "@haben/dokumente";
 import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany, mahnstufeStandard, standardTexte } from "../stammdaten/index.ts";
@@ -54,9 +62,10 @@ const dunningColumns = {
   createdAt: schema.dunnings.createdAt,
 };
 
-export async function dunningsFor(invoiceIds: string[]): Promise<Dunning[]> {
+/** Mahnungen der Rechnungen, neueste zuerst */
+export async function dunningsFor(invoiceIds: string[], q: Db | Tx = db): Promise<Dunning[]> {
   if (invoiceIds.length === 0) return [];
-  return db
+  return q
     .select(dunningColumns)
     .from(schema.dunnings)
     .where(inArray(schema.dunnings.invoiceId, invoiceIds))
@@ -66,7 +75,7 @@ export async function dunningsFor(invoiceIds: string[]): Promise<Dunning[]> {
 /** Bisher höchste Stufe, auch aus der bisherigen Buchhaltung (mahnung-altbestand.ts); 0 = noch nicht gemahnt */
 const previousLevel = (last: Pick<Dunning, "level"> | undefined, imported: ImportedDunning | undefined): number =>
   Math.max(last?.level ?? 0, imported?.level ?? 0);
-const nextLevel = (last: Pick<Dunning, "level"> | undefined, imported?: ImportedDunning): DunningLevel =>
+export const nextLevel = (last: Pick<Dunning, "level"> | undefined, imported?: ImportedDunning): DunningLevel =>
   Math.min(previousLevel(last, imported) + 1, 3) as DunningLevel;
 
 /**
@@ -122,7 +131,7 @@ function owed(list: Awaited<ReturnType<typeof listInvoices>>) {
 }
 
 /** Festgeschriebene Rechnung mit dem, was der Kunde schuldet; undefined, wenn es keine mit dieser Id gibt */
-async function finalInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
+export async function finalInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
   const invoice = owed(await listInvoices(today, undefined, q)).find((i) => i.id === invoiceId);
   return invoice?.status === "final" ? invoice : undefined;
 }
@@ -208,7 +217,7 @@ export const dunningPreviewSchema = dunningInputSchema.extend({
 export type DunningPreviewInput = z.input<typeof dunningPreviewSchema>;
 
 /** Prüfungen vor jeder Mahnung, auch vor dem Entwurf: offen, fällig, Frist in der Zukunft, Basiszins für Zinsen; die Vorschau lässt die Frist offen */
-async function checkedInput(input: DunningInput, today: string, preview = false) {
+export async function checkedInput(input: DunningInput, today: string, preview = false) {
   const listed = await openInvoice(input.invoiceId, today);
   if (listed.dueDate >= today) throw new DunningError("Die Rechnung ist noch nicht fällig.");
   if (!preview && input.dueDate <= today) throw new DunningError("Die neue Zahlungsfrist muss in der Zukunft liegen.");
@@ -295,38 +304,48 @@ export async function dunningPreview(input: z.output<typeof dunningPreviewSchema
   return renderPreview("mahnung", "mahnung.typ", sheet, letterhead, () => dunningSheetText(sheet), design.layoutOptions);
 }
 
+/** Speichert die Mahnung mit PDF zum Stand unter der Sperre der Rechnung (dunningDocument) */
+export async function insertDunning(
+  tx: Tx,
+  input: DunningInput,
+  today: string,
+  checked: Awaited<ReturnType<typeof checkedInput>>,
+  confirmed?: { total: Cents; customer: string },
+): Promise<Dunning> {
+  const doc = await dunningDocument(tx, input, today, checked, true);
+  if (confirmed && (doc.amounts.total !== confirmed.total || doc.buyer.name !== confirmed.customer)) {
+    throw new DunningChangedError("Kunde oder Betrag haben sich geändert. Lade die Seite neu.");
+  }
+  const pdf = await withCustomLayout("mahnung", doc, (letterhead) => buildDunningPdf({ ...doc, ...letterhead }), tx);
+  const pdfSha256 = await storeGeneratedPdf(tx, pdf);
+  const [created] = await tx
+    .insert(schema.dunnings)
+    .values({
+      invoiceId: input.invoiceId,
+      level: input.level,
+      date: today,
+      dueDate: input.dueDate,
+      ...doc.amounts,
+      intro: doc.intro,
+      closing: doc.closing,
+      pdfSha256,
+    })
+    .returning(dunningColumns);
+  return created!;
+}
+
 /**
  * Erstellt die Mahnung mit PDF; Beträge werden zum heutigen Stand berechnet. Weicht die Summe oder der Name des
  * Kunden von dem ab, was die Rückfrage gezeigt hat (`confirmed`), speichert sie nichts
  */
 export async function createDunning(actor: string, input: DunningInput, today: string, confirmed?: { total: Cents; customer: string }): Promise<Dunning> {
   const checked = await checkedInput(input, today);
-  return withActor(actor, async (tx) => {
-    const doc = await dunningDocument(tx, input, today, checked, true);
-    if (confirmed && (doc.amounts.total !== confirmed.total || doc.buyer.name !== confirmed.customer)) {
-      throw new DunningChangedError("Kunde oder Betrag haben sich geändert. Lade die Seite neu.");
-    }
-    const pdf = await withCustomLayout("mahnung", doc, (letterhead) => buildDunningPdf({ ...doc, ...letterhead }));
-    const pdfSha256 = await storeGeneratedPdf(tx, pdf);
-    const [created] = await tx
-      .insert(schema.dunnings)
-      .values({
-        invoiceId: input.invoiceId,
-        level: input.level,
-        date: today,
-        dueDate: input.dueDate,
-        ...doc.amounts,
-        intro: doc.intro,
-        closing: doc.closing,
-        pdfSha256,
-      })
-      .returning(dunningColumns);
-    return created!;
-  });
+  return withActor(actor, (tx) => insertDunning(tx, input, today, checked, confirmed));
 }
 
-/** Dateiname der Mahnung in Download und E-Mail, die Nummer bereinigt (#3491): Zahlungserinnerung-RE-2026-0042.pdf */
-export const dunningFilename = (level: DunningLevel, number: string) => `${DUNNING_LEVELS[level].title.replace(/ /g, "-")}-${fileSafe(number)}.pdf`;
+/** Dateiname der Mahnung, die Nummer bereinigt (#3491), der Betrieb hinten (#2535): Zahlungserinnerung-RE-2026-0042-Muster-GmbH.pdf */
+export const dunningFilename = (level: DunningLevel, number: string, company: string) =>
+  companyFilename(`${DUNNING_LEVELS[level].title}-${number}`, company, "pdf");
 
 export async function loadDunningPdf(id: string) {
   const [row] = await db
@@ -335,14 +354,16 @@ export async function loadDunningPdf(id: string) {
     .innerJoin(schema.invoices, eq(schema.invoices.id, schema.dunnings.invoiceId))
     .where(eq(schema.dunnings.id, id));
   if (!row) return null;
+  // Die Mahnung nennt den Betrieb vom Tag ihrer Erstellung und speichert ihn nicht einzeln; der heutige Name kommt ihm am nächsten
+  const company = await loadCompany();
   return {
     pdf: (await generatedPdf(row.pdf, row.sha256))!,
-    filename: dunningFilename(row.level as DunningLevel, row.number!),
+    filename: dunningFilename(row.level as DunningLevel, row.number!, company.name),
   };
 }
 
 /** Texte je Stufe: Kopftext des Standards der Stufe als Einleitung, sein Fußtext als Schluss (#1678), sonst die Vorgabe der Stufe */
-async function mahnTexte(): Promise<typeof DUNNING_TEXTS> {
+export async function mahnTexte(): Promise<typeof DUNNING_TEXTS> {
   const stufe = async (level: DunningLevel) => {
     const standard = await standardTexte(mahnstufeStandard(level));
     return { intro: standard.kopf || DUNNING_TEXTS[level].intro, closing: standard.fuss || DUNNING_TEXTS[level].closing };

@@ -142,12 +142,15 @@ export const angezeigterRest = inCents(z.number().int()).optional();
 
 /**
  * Hat sich der offene Betrag geändert, seit die Seite ihn zeigt, bucht Haben nichts: Ein zweiter Klick oder ein zweiter Tab
- * buchte denselben Teil sonst noch einmal, solange er in den Rest passt. Erst nach lockTransaction aufrufen.
+ * buchte denselben Teil sonst noch einmal, solange er in den Rest passt. Erst nach lockTransaction aufrufen; beim Rest eines
+ * Postens (`was`, allocateWithRest) erst unter dessen Sperre.
  */
-export function assertAngezeigterRest(open: Cents, angezeigt: Cents | undefined): void {
+export function assertAngezeigterRest(open: Cents, angezeigt: Cents | undefined, was = "Offen sind"): void {
   if (angezeigt === undefined || angezeigt === open) return;
+  // Vorzeichen nur, wenn es wechselt (Kursdifferenz: zu wenig wird zu viel gezahlt), sonst stünde zweimal derselbe Betrag da
+  const euro = (betrag: Cents) => formatEuro(open * angezeigt < 0 ? betrag : Math.abs(betrag));
   throw new BankError(
-    `Der offene Betrag hat sich inzwischen geändert: Offen sind jetzt ${formatEuro(Math.abs(open))}, nicht ${formatEuro(Math.abs(angezeigt))}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
+    `Der offene Betrag hat sich inzwischen geändert: ${was} jetzt ${euro(open)}, nicht ${euro(angezeigt)}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
   );
 }
 

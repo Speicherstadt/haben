@@ -355,9 +355,15 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
           { beschreibung: "  ", steuersatz: "19", netto: "10.00" },
           { beschreibung: "unlesbar", steuersatz: "19", netto: "x" },
           { beschreibung: "Satz fehlt", steuersatz: "x", netto: "10.00" },
+          // #2805: ein unleserlicher Satz ist leer und wird nicht zu 0 %, ein weiterer Satz bleibt genau
+          { beschreibung: "Satz unleserlich", steuersatz: "", netto: "10.00" },
+          { beschreibung: "Fernwärme", steuersatz: "4,9", netto: "10.00" },
         ],
       }),
-    ).toEqual([{ beschreibung: "12 × 121,00 €", satz: 1900, netto: 12100 }]);
+    ).toEqual([
+      { beschreibung: "12 × 121,00 €", satz: 1900, netto: 12100 },
+      { beschreibung: "Fernwärme", satz: 490, netto: 1000 },
+    ]);
   });
 
   /** Eine Handkorrektur an den Positionen, wie das Formular sie schickt */

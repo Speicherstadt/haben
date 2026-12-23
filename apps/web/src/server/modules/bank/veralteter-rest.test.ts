@@ -35,8 +35,7 @@ describe.skipIf(!testDatabaseUrl)("Zuordnen mit dem angezeigten Rest (Postgres)"
 
   it("Skonto mit dem alten Rest: abgewiesen, sonst würde mehr ausgebucht als angezeigt", async () => {
     const { id: invoiceId } = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
-    const skonto = (rest: number) =>
-      u.bank.allocateWithRest(actor, u.bank.restSchema.parse({ transactionId, target: { kind: "invoice", invoiceId }, rest: "skonto", offen: rest }));
+    const skonto = (rest: number) => u.bank.allocateWithRest(actor, { transactionId, target: { kind: "invoice", invoiceId }, rest: "skonto", offen: rest });
     await teil(10_000);
     await expect(skonto(10_000)).rejects.toThrow(/nicht 100,00/);
     expect(await u.sql`select id from write_offs`).toHaveLength(0);

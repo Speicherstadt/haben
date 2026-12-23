@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { BankError } from "./bank-error.ts";
-import { documentOpen, invoiceOpen, paidTaxShares } from "@haben/core";
+import { type Cents, documentOpen, inCents, invoiceOpen, paidTaxShares } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -26,6 +26,8 @@ export const restSchema = z.object({
     z.object({ kind: z.literal("document"), documentId: z.uuid() }),
   ]),
   rest: z.enum(["skonto", "forderungsausfall", "skontoErhalten", "kursdifferenz"]),
+  /** Betrag, den der Knopf als Rest nennt: offener Betrag des Postens (nach `korrekturen`) minus Umsatz */
+  restBetrag: inCents(z.number().int()),
   reassignsId: z.uuid().nullish(),
   /** Bei einem aufgeteilten Umsatz kann der Teil für die Kursdifferenz einen anderen Beleg haben. */
   restReassignsId: z.uuid().nullish(),
@@ -33,49 +35,70 @@ export const restSchema = z.object({
   korrekturen: z.array(z.uuid()).min(1).max(19).optional(),
 });
 
+/** Die Bankseite nennt `restBetrag` immer (restSchema); ohne Anzeige, etwa in Tests, gibt es nichts zu vergleichen */
+type RestInput = Omit<z.infer<typeof restSchema>, "restBetrag"> & { restBetrag?: Cents };
+
+/**
+ * Vergleicht den Rest, der auszubuchen wäre, mit dem angezeigten: Hat sich der Posten geändert (andere Zahlung, Aufhebung), hat
+ * ihn niemand gesehen. Jeder Weg ruft das auf, sobald er den Rest unter der Sperre des Postens kennt, möglichst vor der ersten
+ * Buchung; sonst meldet sich vorher eine Prüfung, die nur eine Folge der Änderung ist.
+ */
+type Vergleich = (rest: Cents) => void;
+
 /**
  * Zahlung unter dem offenen Betrag: den offenen Teil des Umsatzes zuordnen und den Rest der Rechnung bzw. des
  * Belegs mit Datum des Umsatzes ausbuchen (Skonto gewährt, Forderungsausfall, Skonto erhalten). Wird die Zuordnung
  * aufgehoben, wird die Ausbuchung mit aufgehoben.
  */
-export async function allocateWithRest(actor: string, input: z.infer<typeof restSchema>): Promise<void> {
+export async function allocateWithRest(actor: string, input: RestInput): Promise<void> {
   await withActor(actor, async (tx) => {
     const company = await openBooks(tx);
     const bank = await lockTransaction(tx, input.transactionId);
     if (bank.open === 0) throw new BankError("Der Umsatz ist schon ganz zugeordnet.");
     assertAngezeigterRest(bank.open, input.offen);
-    if (input.rest === "kursdifferenz") {
-      await allocateWithExchangeDifference(tx, company, bank, input.target, input.reassignsId, input.restReassignsId, input.partnerNumber);
-      return;
-    }
-    if (input.korrekturen) {
-      if (input.target.kind !== "invoice" || input.rest !== "skonto") throw new BankError("Korrekturen gehen nur mit Skonto auf eine Rechnung.");
-      await allocateWithCorrectionsAndSkonto(tx, company, bank, input.target.invoiceId, input.korrekturen, input.reassignsId, input.partnerNumber);
-      return;
-    }
-    const isInvoice = input.target.kind === "invoice";
-    if (isInvoice !== (input.rest !== "skontoErhalten")) throw new BankError("Skonto erhalten gilt für Belege, Skonto und Forderungsausfall für Rechnungen.");
-    const part: Part =
-      input.target.kind === "invoice"
-        ? { kind: "invoice", invoiceId: input.target.invoiceId, amount: bank.open }
-        : { kind: "document", documentId: input.target.documentId, amount: bank.open };
-    const date = await bookPart(tx, company, bank, { ...part, reassignsId: input.reassignsId, partnerNumber: input.partnerNumber }, null);
-    const base = { date, transactionId: bank.id };
-    // Der ganze Rest nach der Zahlung, wie angeboten: Mindern offene Korrekturen ihn, weist das Ausbuchen ab und nennt den
-    // möglichen Betrag (#2136), statt still weniger auszubuchen und Rechnung und Korrektur offen zu lassen
-    await bookWriteOff(
-      tx,
-      company,
-      input.target.kind === "invoice"
-        ? {
-            ...base,
-            kind: input.rest as "skonto" | "forderungsausfall",
-            invoiceId: input.target.invoiceId,
-            amount: (await ausbuchbarerRest(input.target.invoiceId, tx)).offen,
-          }
-        : { ...base, kind: "skontoErhalten", documentId: input.target.documentId },
-    );
+    await bookWithRest(tx, company, bank, input, (rest) => assertAngezeigterRest(rest, input.restBetrag, "Auszubuchen wären"));
   });
+}
+
+/** Ordnet zu und bucht den Rest aus */
+async function bookWithRest(
+  tx: Tx,
+  company: Awaited<ReturnType<typeof openBooks>>,
+  bank: LockedTransaction,
+  input: RestInput,
+  vergleichen: Vergleich,
+): Promise<void> {
+  if (input.rest === "kursdifferenz") {
+    return allocateWithExchangeDifference(tx, company, bank, vergleichen, input.target, input.reassignsId, input.restReassignsId, input.partnerNumber);
+  }
+  if (input.korrekturen) {
+    if (input.target.kind !== "invoice" || input.rest !== "skonto") throw new BankError("Korrekturen gehen nur mit Skonto auf eine Rechnung.");
+    return allocateWithCorrectionsAndSkonto(tx, company, bank, vergleichen, input.target.invoiceId, input.korrekturen, input.reassignsId, input.partnerNumber);
+  }
+  const isInvoice = input.target.kind === "invoice";
+  if (isInvoice !== (input.rest !== "skontoErhalten")) throw new BankError("Skonto erhalten gilt für Belege, Skonto und Forderungsausfall für Rechnungen.");
+  const part: Part =
+    input.target.kind === "invoice"
+      ? { kind: "invoice", invoiceId: input.target.invoiceId, amount: bank.open }
+      : { kind: "document", documentId: input.target.documentId, amount: bank.open };
+  const date = await bookPart(tx, company, bank, { ...part, reassignsId: input.reassignsId, partnerNumber: input.partnerNumber }, null);
+  const base = { date, transactionId: bank.id };
+  // Der ganze Rest nach der Zahlung, wie angeboten: Mindern offene Korrekturen ihn, weist das Ausbuchen ab und nennt den
+  // möglichen Betrag (#2136), statt still weniger auszubuchen und Rechnung und Korrektur offen zu lassen
+  const ausgebucht = await bookWriteOff(
+    tx,
+    company,
+    input.target.kind === "invoice"
+      ? {
+          ...base,
+          kind: input.rest as "skonto" | "forderungsausfall",
+          invoiceId: input.target.invoiceId,
+          amount: (await ausbuchbarerRest(input.target.invoiceId, tx)).offen,
+        }
+      : { ...base, kind: "skontoErhalten", documentId: input.target.documentId },
+  );
+  // Erst hier: Das Ausbuchen ermittelt den Rest nach der Zahlung selbst; weicht er ab, geht auch die Zuordnung zurück
+  vergleichen(ausgebucht);
 }
 
 /**
@@ -87,11 +110,12 @@ async function allocateWithCorrectionsAndSkonto(
   tx: Tx,
   company: Awaited<ReturnType<typeof openBooks>>,
   bank: LockedTransaction,
+  vergleichen: Vergleich,
   invoiceId: string,
   korrekturen: readonly string[],
   reassignsId?: string | null,
   partnerNumber?: number,
-) {
+): Promise<void> {
   if (bank.amount <= 0) throw new BankError("Korrekturen und Skonto gibt es nur bei einem Zahlungseingang.");
   await lockPaymentTargets(
     tx,
@@ -120,6 +144,7 @@ async function allocateWithCorrectionsAndSkonto(
   const invoiceAmount = bank.open - parts.reduce((sum, p) => sum + p.amount, 0);
   const skonto = invoiceOpen({ ...invoice, paid: 0, cancelled: false }) - invoiceAmount;
   if (skonto <= 0) throw new BankError(`Die Zahlung deckt Rechnung ${invoice.number} samt Korrekturen; es bleibt kein Skonto.`);
+  vergleichen(skonto);
   // Das Skonto mindert die Entgelte nach den Korrekturen (§ 17 Abs. 1 Satz 1 UStG, #1586), nicht den Mix der Rechnung. Es
   // bucht zuerst; die Zuordnung danach schließt die Rechnung ab und bekommt so genau den Rest (settlementTaxShares). Jeder Satz
   // der Rechnung steht im Anteil, auch mit null, damit Voranmeldung und EÜR ihn als gespeichert annehmen (recordedTaxShares).
@@ -142,11 +167,14 @@ async function allocateWithExchangeDifference(
   tx: Tx,
   company: Awaited<ReturnType<typeof openBooks>>,
   bank: LockedTransaction,
+  vergleichen: Vergleich,
   target: z.infer<typeof restSchema>["target"],
   reassignsId?: string | null,
   restReassignsId?: string | null,
   partnerNumber?: number,
-) {
+): Promise<void> {
+  // Vor dem Lesen des offenen Betrags: Eine gerade laufende Aufhebung änderte ihn sonst noch vor der Buchung
+  await lockPaymentTargets(tx, [{ ...target, counterpartyIban: bank.counterpartyIban }]);
   let open: number;
   if (target.kind === "invoice") {
     const [invoice] = await tx.select().from(schema.invoices).where(eq(schema.invoices.id, target.invoiceId));
@@ -160,6 +188,7 @@ async function allocateWithExchangeDifference(
     open = documentOpen(doc.gross, await settledOn(tx, "document_id", doc.id));
   }
   if (open === 0 || Math.sign(open) !== Math.sign(bank.open)) throw new BankError("Die Zahlung passt nicht zum offenen Betrag.");
+  vergleichen(open - bank.open);
   const toTarget = (amount: number): Part =>
     target.kind === "invoice" ? { kind: "invoice", invoiceId: target.invoiceId, amount } : { kind: "document", documentId: target.documentId, amount };
   if (Math.abs(bank.open) <= Math.abs(open)) {

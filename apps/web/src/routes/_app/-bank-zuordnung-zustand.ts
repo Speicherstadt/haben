@@ -174,6 +174,13 @@ function zuordnung(
   return id ? () => allocateFn({ data: { ...base, ...itemTarget(type, id, amount) } }) : undefined;
 }
 
+type RestBuchung = Parameters<Aufrufe["restFn"]>[0]["data"];
+
+/** Zahlung zuordnen und den Rest ausbuchen, mit dem offenen Betrag des Umsatzes und dem Rest, wie sie dastehen */
+function mitRest(tx: Detail["transaction"], { restFn }: Aufrufe, angaben: Omit<RestBuchung, "transactionId" | "offen">) {
+  return () => restFn({ data: { transactionId: tx.id, offen: tx.open, ...angaben } });
+}
+
 /** Enter ordnet zu, solange der Fokus nicht in einem Eingabefeld liegt. Aufgerufen, wo der Knopf steht (`Knoepfe`): ohne ihn kein Kürzel */
 export function useEnterOrdnetZu(primaryButton: RefObject<HTMLButtonElement | null>) {
   useTastenkuerzel(BANK_ZUORDNEN_GRUPPE, {
@@ -231,7 +238,7 @@ function useRestBuchungen(
     const refs = kind === "kursdifferenz" && splitFx ? quellen.auswahl() : { reassignsId };
     if (!refs) return;
     const t = target.type === "invoice" ? { kind: "invoice" as const, invoiceId: target.id } : { kind: "document" as const, documentId: target.id };
-    return run(() => aufrufe.restFn({ data: { transactionId: tx.id, offen: tx.open, target: t, rest: kind, ...refs, partnerNumber } }));
+    return run(mitRest(tx, aufrufe, { target: t, rest: kind, restBetrag: open - tx.open, ...refs, partnerNumber }));
   }
   /** Posten voll zuordnen, den Rest als Gebühr bzw. als Überzahlung des Kunden (#2333); als Aufteilung, aufgehoben wird beides */
   function bookRestAs(kind: "gebuehren" | "ueberzahlung") {
@@ -275,18 +282,8 @@ function korrekturBuchung(
 ) {
   if (zahlung.skonto !== 0) {
     const korrekturen = zahlung.corrections.map((k) => k.id);
-    return () =>
-      aufrufe.restFn({
-        data: {
-          transactionId: tx.id,
-          offen: tx.open,
-          target: { kind: "invoice", invoiceId: rechnung.id },
-          rest: "skonto",
-          korrekturen,
-          reassignsId,
-          partnerNumber,
-        },
-      });
+    const target = { kind: "invoice" as const, invoiceId: rechnung.id };
+    return mitRest(tx, aufrufe, { target, rest: "skonto", restBetrag: zahlung.skonto, korrekturen, reassignsId, partnerNumber });
   }
   const parts = [rechnung, ...zahlung.corrections].map((p) => ({ kind: "invoice" as const, invoiceId: p.id, amount: p.open, partnerNumber }));
   return () => aufrufe.splitFn({ data: { transactionId: tx.id, parts } });
@@ -347,11 +344,8 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     if (!check() || signedAmount === null) return;
     if (korrekturTreffer && best) return ausfuehren.runAndAdvance(korrekturBuchung(tx, best.item, korrekturTreffer, aufrufe, reassignsId, partnerNumber), true);
     if (skontoRest !== 0 && best) {
-      const work = () =>
-        aufrufe.restFn({
-          data: { transactionId: tx.id, offen: tx.open, target: { kind: "invoice", invoiceId: best.item.id }, rest: "skonto", reassignsId, partnerNumber },
-        });
-      return ausfuehren.runAndAdvance(work, true);
+      const target = { kind: "invoice" as const, invoiceId: best.item.id };
+      return ausfuehren.runAndAdvance(mitRest(tx, aufrufe, { target, rest: "skonto", restBetrag: skontoRest, reassignsId, partnerNumber }), true);
     }
     const paar = gebuehrWahl.mitbuchen && rest.target ? gebuehrPaar(rest.target.type, rest.target.id, signedAmount, gebuehrWahl.beleg) : null;
     if (paar) return ausfuehren.runAndAdvance(() => aufrufe.paymentFeeFn({ data: { transactionId: tx.id, ...paar } }), true);
