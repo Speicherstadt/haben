@@ -1,4 +1,5 @@
 import {
+  type Belegart,
   belegartWorte,
   computeInvoice,
   correctionCalculation,
@@ -80,6 +81,7 @@ export function korrekturZeilen(
   priceMode: PriceMode,
   versiegelt: TaxBreakdown[],
   number: string,
+  art?: Belegart,
 ): ({ ok: true } & RebuiltInvoice) | { ok: false; problem: string } {
   const saetze = jeSatz(xml);
   const lines = saetze.map((t, i) => ({
@@ -96,12 +98,12 @@ export function korrekturZeilen(
     if (haben.tax !== t.tax)
       return {
         ok: false,
-        problem: `die Steuer passt nicht zum Gesamtstand der Rechnung: zu ${formatRate(t.rate)} laut Datei ${formatEuro(t.tax)}, aus dem Gesamtstand ${formatEuro(haben.tax)}`,
+        problem: `die Steuer passt nicht zum Gesamtstand der ${belegartWorte(art).wort}: zu ${formatRate(t.rate)} laut Datei ${formatEuro(t.tax)}, aus dem Gesamtstand ${formatEuro(haben.tax)}`,
       };
     if (haben.base !== t.base)
       return {
         ok: false,
-        problem: `das Netto passt nicht zum Gesamtstand der Rechnung: zu ${formatRate(t.rate)} laut Datei ${formatEuro(t.base)}, aus dem Gesamtstand ${formatEuro(haben.base)}`,
+        problem: `das Netto passt nicht zum Gesamtstand der ${belegartWorte(art).wort}: zu ${formatRate(t.rate)} laut Datei ${formatEuro(t.base)}, aus dem Gesamtstand ${formatEuro(haben.base)}`,
       };
   }
   return { ok: true, priceMode, totals: adjusted.totals, lines: lines.map((l, i) => ({ ...l, net: adjusted.lineNets[i]! })) };

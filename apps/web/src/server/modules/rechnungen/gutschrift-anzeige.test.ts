@@ -77,7 +77,7 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
     expect(await belegart(rechnung)).toEqual({ kind: "rechnung", document_type: null });
     const buchung = (id: string) => sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
       where e.source_id = ${id} order by l.account, l.debit`;
-    // Leistung nach dem Rechnungstag: Die Steuer steht bis dahin auf 1766 und geht dann auf 1776
+    // Leistung im September, Beleg vom 02.10.: Die Steuer zählt im Leistungsmonat und läuft deshalb über 1766
     expect(await buchung(gutschrift)).toEqual([
       { account: "1400", debit: 11900, credit: 0 },
       { account: "1766", debit: 0, credit: 1900 },
@@ -206,6 +206,69 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
     await uebernehmen("rechnung");
     await expect(uebernehmen("gutschrift")).rejects.toThrow("Die Nummer der Gutschrift GS-2026-12 gibt es in Haben schon.");
     await expect(uebernehmen("rechnung")).rejects.toThrow("Die Rechnungsnummer SHOP-1042 gibt es in Haben schon.");
+  });
+
+  it("nennt sie in den Hinweisen zu Voranmeldung und Versteuerung", async () => {
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 9, 'sent', 0, 0, 0, 0, '2026-10-10T08:00:00Z')`;
+    const hinweis = async (art: Art) => rechnungen.leistungsmonatHinweisFuer((await rechnungen.getInvoice(await uebernehmen(art)))!.invoice);
+    expect(await hinweis("rechnung")).toMatch(/^Diese Rechnung mit Meldetag 30\.09\.2026 gehört in die Voranmeldung 09\/2026/);
+    const stelleUm = (versteuerung: string) =>
+      sql.begin(async (tx) => {
+        // Sonst sperrt Haben den Wechsel im laufenden Jahr
+        await tx`set local session_replication_role = replica`;
+        await tx`update company set versteuerung = ${versteuerung}`;
+      });
+    await stelleUm("ist");
+    await expect(uebernehmen("gutschrift")).rejects.toThrow("bitte ein Gutschriftdatum im laufenden Jahr wählen");
+    await stelleUm("soll");
+    expect(await hinweis("gutschrift")).toMatch(/^Diese Gutschrift mit Meldetag 30\.09\.2026 gehört in die Voranmeldung 09\/2026/);
+  });
+
+  it("nennt sie in den Meldungen beim Verrechnen mit ihrer Korrektur", async () => {
+    const invoiceId = await uebernehmen("gutschrift");
+    const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft') returning id`;
+    const [auszug] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'umsatz.csv', ${"a".repeat(64)}, 'swan', 1, 0) returning id`;
+    const [umsatz] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, dedup_hash)
+      values (${konto!.id}, ${auszug!.id}, '2026-10-16', 11900, 'Printshop Nord GmbH', 'gs') returning id`;
+    const bank = await import("../bank/index.ts");
+    await bank.allocate(actor, { kind: "invoice", transactionId: umsatz!.id, invoiceId, amount: 11_900 });
+    const { id: counterInvoiceId } = await rechnungen.createCorrection(actor, invoiceId, "2026-10-20");
+    await rechnungen.finalizeInvoice(actor, counterInvoiceId, kleinunternehmerStand);
+    const { settleInvoices } = await import("./verrechnung.ts");
+    const verrechnen = () => settleInvoices(actor, { invoiceId, counterInvoiceId, amount: 100, date: "2026-10-20", note: "SHOP-G-1" });
+    await expect(verrechnen()).rejects.toThrow("Die Gutschrift ist bereits ausgeglichen.");
+    const [zuordnung] = await sql`select id from allocations where invoice_id = ${invoiceId}`;
+    await bank.reverseAllocation(actor, zuordnung!.id);
+    await expect(verrechnen()).rejects.toThrow("Eine Korrektur über den vollen, noch unbezahlten Gutschriftbetrag ist ein Storno; storniere die Gutschrift");
+  });
+
+  it("nennt sie in den Meldungen der Mahnung über die REST-API", async () => {
+    const id = await uebernehmen("gutschrift");
+    const { saveMailSettings } = await import("../mail/index.ts");
+    const zugang = { host: "smtp.example.com", port: 465, secure: true, username: "test", password: "testpasswort", fromAddress: "r@example.com" };
+    await saveMailSettings(actor, { ...zugang, reminderTo: "i@example.com", remindersEnabled: false, reminderDays: [] });
+    const mahne = async (level: 1 | 2, senden: boolean, eingang = false) => {
+      const eingabe = { source: "fremdsystem", today: HEUTE, level, senden, flatFee: false, interest: null, eingangOffen: async () => eingang };
+      const ergebnis = await rechnungen.dunExternalInvoice(actor, id, eingabe);
+      return ergebnis.ok ? null : ergebnis.message;
+    };
+    expect(await mahne(1, false, true)).toContain("der zu dieser Gutschrift passt (Nummer der Gutschrift oder offener Betrag)");
+    expect(await mahne(1, false)).toBeNull();
+    expect(await mahne(2, false)).toBeNull();
+    expect(await mahne(1, true)).toMatch(/^Zu dieser Gutschrift gibt es schon die /);
+    await sql`insert into write_offs (kind, invoice_id, date, amount) values ('forderungsausfall', ${id}, '2026-11-01', 11900)`;
+    expect(await mahne(2, true)).toMatch(/^Für diese Gutschrift ist nichts offen\./);
+  });
+
+  it("nennt sie, wenn die Beträge einer Korrektur aus dem Fremdsystem nicht zum Gesamtstand passen", async () => {
+    await uebernehmen("gutschrift");
+    const { readForeignFile } = await import("./fremdrechnung.ts");
+    const { correctionProposal } = await import("./fremdkorrektur-uebernommen.ts");
+    const { invoice } = (await readForeignFile(datei(pdfs.korrektur))) as Exclude<Awaited<ReturnType<typeof readForeignFile>>, null | "unlesbar">;
+    const steuer = invoice.taxes[0]!.tax - 1;
+    const falsch = { ...invoice, taxes: [{ ...invoice.taxes[0]!, tax: steuer }], gross: invoice.gross - 1 };
+    expect(JSON.stringify(await correctionProposal(falsch))).toContain("die Steuer passt nicht zum Gesamtstand der Gutschrift: zu 19 %");
   });
 
   it("eine Kopie ist wieder eine eigene Rechnung", async () => {

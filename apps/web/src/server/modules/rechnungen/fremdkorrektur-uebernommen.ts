@@ -59,7 +59,7 @@ async function dateiProblem(q: Db | Tx, xml: IncomingInvoice, invoice: Invoice, 
   const problem = korrekturMismatch(xml, await korrigierte(q, invoice), input);
   if (problem) return { problem, zeilen: null };
   const basis = await correctionBasis(q, invoice.id);
-  const zeilen = korrekturZeilen(xml, invoice.priceMode, basis.document, input?.number ?? xml.number);
+  const zeilen = korrekturZeilen(xml, invoice.priceMode, basis.document, input?.number ?? xml.number, invoice.documentType);
   return zeilen.ok ? { problem: null, zeilen, basis } : { problem: zeilen.problem, zeilen: null };
 }
 

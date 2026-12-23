@@ -191,7 +191,7 @@ type GespeicherterEntwurf = {
     buyer?: { kundennummer?: string } | null;
   } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
-  replaces?: { id: string; number: string | null; leistungstag?: string } | null;
+  replaces?: { id: string; number: string | null; documentType: InvoiceDocumentType | null; leistungstag?: string } | null;
   /** Entwurf einer Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen (#2079) */
   correctionBasis?: TaxBreakdown[] | null;
 };
