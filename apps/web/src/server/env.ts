@@ -247,6 +247,16 @@ export const envSchema = z
       .optional()
       .transform((value) => (value?.trim() ? (parseOrigin(value.trim()) ?? value) : undefined))
       .meta({ ebene: "instanz", benoetigt: SSO, description: "HTTPS-Adresse des Firmenportals ohne Pfad. Nur mit SSO und ohne HABEN_FIRMEN." }),
+    HABEN_READONLY: schalter.meta({
+      ebene: "instanz",
+      description: "Anmelden, Lesen und Exportieren erlauben, fachliche Änderungen und Hintergrundjobs anhalten.",
+    }),
+    HABEN_READONLY_HINWEIS: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .meta({ ebene: "instanz", description: "Zusatz zum Hinweis auf den Nur-Lese-Modus nach der Anmeldung." }),
     HABEN_BETREIBER_DIR: z
       .string()
       .optional()

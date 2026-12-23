@@ -51,7 +51,8 @@ const inhaber = konto("inhaber", "inhaber");
 const steuerberatung = konto("stb", "steuerberatung");
 
 async function call(middleware: typeof authMiddleware, next: () => Promise<unknown>, method = "GET") {
-  const server = (middleware as unknown as { options: { server: (options: { method: string; next: () => Promise<unknown> }) => Promise<unknown> } }).options.server;
+  const server = (middleware as unknown as { options: { server: (options: { method: string; next: () => Promise<unknown> }) => Promise<unknown> } }).options
+    .server;
   return server({ next, method });
 }
 

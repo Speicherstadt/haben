@@ -86,6 +86,7 @@ export async function empfangeEbayLoeschung(request: Request, key?: (kid: string
     if (typeof verbindung === "number") return antwort(null, verbindung);
     return Response.json({ challengeResponse: challengeAntwort(challenge, e.EBAY_DELETION_TOKEN, e.EBAY_DELETION_URL) }, { headers });
   }
+  if (e.HABEN_READONLY) return antwort(null, 503);
   const signature = request.headers.get("x-ebay-signature") ?? "";
   const json = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() === "application/json";
   if (e.EBAY_DELETION_SETUP || request.method !== "POST" || !json || !signature || signature.length > 4096) return antwort(null, 404);

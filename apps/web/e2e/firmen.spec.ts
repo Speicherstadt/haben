@@ -4,7 +4,8 @@ import { firmenServer, PRODUKTNAME } from "./firmen-server.ts";
 import { freierPort, starteEigenenServer, warteAufServer } from "./eigener-server.ts";
 import { ANONYMOUS, USER, YEAR } from "./daten.ts";
 import { ANDERE_FIRMEN, BETREIBER, appDatabaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { bezeichnungFeld } from "./positionen.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten, CUSTOMERS, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -612,9 +613,36 @@ test.describe("mit 20 anderen Firmen", () => {
   });
 });
 
-test("Nur-Lese-Modus der Instanz: Inhaber meldet sich an, lädt das Jahresarchiv und kann keine eigene Seite speichern (#947)", async ({ browser }) => {
+async function schreibversuche(seite: Page, adresse: string, hinweis: string) {
+  await gehe(seite, `${adresse}/buchungen/neu`);
+  const buchung = seite.getByRole("form", { name: "Manuelle Buchung" });
+  await buchung.getByLabel("Buchungstext").fill("Testbuchung");
+  await buchung.getByLabel("Konto Zeile 1").fill("1800");
+  await buchung.getByLabel("Soll Zeile 1").fill("119,00");
+  await buchung.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
+  await buchung.getByLabel("Haben Zeile 2").fill("119,00");
+  await buchung.getByRole("button", { name: "Buchen" }).click();
+  await expect(seite.getByText(hinweis, { exact: true })).toHaveCount(2);
+
+  await gehe(seite, `${adresse}/rechnungen/neu`);
+  await kundeWaehlen(seite);
+  await bezeichnungFeld(seite, 1).fill("Probe");
+  await seite.getByLabel("Menge Position 1").fill("1");
+  await seite.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
+  await seite.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(seite.getByText(hinweis, { exact: true })).toHaveCount(2);
+}
+
+test("Nur-Lese-Modus der Instanz: Anmeldung und Export gelingen, Buchung, Rechnung und Einstellung bleiben gesperrt (#947)", async ({ browser }) => {
   const command = process.env.E2E_SERVER_COMMAND;
   test.skip(!command, "nur gegen den gebauten Server");
+  await kontaktAnlegen(page, CUSTOMERS[0]!);
+  await gehe(page, "/einstellungen?bereich=export");
+  const card = page.getByRole("form", { name: "DATEV-Export" });
+  await card.getByLabel("Beraternummer").fill("29098");
+  await card.getByLabel("Mandantennummer").fill("55003");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(card.getByRole("status")).toHaveText("Gespeichert.");
   const port = await freierPort();
   const adresse = `http://localhost:${port}`;
   const server = starteEigenenServer(command!, {
@@ -646,6 +674,9 @@ test("Nur-Lese-Modus der Instanz: Inhaber meldet sich an, lädt das Jahresarchiv
     await expect(seite.getByText(hinweis, { exact: true })).toHaveCount(2);
     await seite.reload();
     await expect(nav(seite).getByRole("link", { name: /Probe/ })).toHaveCount(0);
+    expect((await kontext.request.post(`${adresse}/api/hochladen`)).status()).toBe(403);
+    expect((await kontext.request.get(`${adresse}/api/datev/${YEAR}`)).status()).toBe(200);
+    await schreibversuche(seite, adresse, hinweis);
   } finally {
     await kontext.close();
     server.prozess.kill("SIGTERM");
