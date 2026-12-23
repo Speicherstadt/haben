@@ -37,10 +37,12 @@ const OHNE_EIGENES_JAHR = {
     "user_logins",
     "vivid_connections",
   ],
-  "gehört zu einer Buchung, einem Beleg oder einem Umsatz, dessen Jahr zählt": [
+  "gehört zu einer Buchung, einem Beleg, einem Umsatz oder einem Kontoauszug, dessen Jahr zählt": [
     "allocations",
     "bank_manual_entries",
     "bank_manual_entry_references",
+    "bank_statement_cancellations",
+    "bank_statement_transactions",
     "document_cancellations",
     "external_imports",
     "gbr_assignments",
@@ -87,6 +89,11 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       // Ein Kontoauszug ohne Umsätze über den Jahreswechsel
       await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
         values (${ID}, 'leer.csv', 'x', 'dkb', 0, 0, '2006-12-01', '2007-01-31')`;
+      // Ein hochgeladener Auszug ganz ohne sonstige Daten in seinem zweiten Jahr, und einer im laufenden Jahr mit Storno
+      await tx`insert into bank_statements (id, bank_account_id, filename, sha256, mime_type, period_from, period_to, created_by)
+        values (${ID}, ${ID}, 'auszug.pdf', 'z', 'application/pdf', '2004-12-01', '2005-01-31', 'test'),
+          (${ID2}, ${ID}, 'auszug-2.pdf', 'w', 'application/pdf', '2026-09-01', '2026-09-30', 'test')`;
+      await tx`insert into bank_statement_cancellations (statement_id, created_by) values (${ID2}, 'test')`;
       // Ein ausgeschlossenes Konto steht nicht im Archiv, sein Auszug ergibt also kein Jahr
       await tx`insert into bank_accounts (id, name, iban, excluded_at) values (${ID2}, 'Privat', 'DE02120300000000202051', now())`;
       await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
@@ -144,7 +151,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       if ([...eigenes].some(([pfad, zeilen]) => zeilen > (leer.get(pfad) ?? -1))) mitInhalt.push(jahr);
     }
     // Die Zeilen oben sind wirklich im Archiv angekommen
-    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2026]);
+    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2026]);
     const jahre = [...new Set(await auswahl.jahreMitDaten(NOW))].sort((a, b) => a - b);
     // 2025: Das vorige Jahr ist immer dabei, wie beim Download
     expect(jahre).toEqual([...mitInhalt, 2025].sort((a, b) => a - b));
