@@ -135,12 +135,12 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect(geladen).toEqual(["Mail-51", "Mail-52", "Mail-53"]);
   }, 60_000);
 
-  it("findet unter Hunderten liegen gebliebener Mails die neuen, jede einmal", async () => {
+  it("findet unter Hunderten liegen gebliebener Mails die neuen, jede einmal, auch wenn eine scheitert", async () => {
     await einstellen();
-    for (let n = 1; n <= 402; n++) await liefern("Belege", `Mail-${n}`);
+    for (let n = 1; n <= 402; n++) await liefern("Belege", `Mail-${n}`, { datei: n === 1 ? "kaputt.pdf" : undefined });
     // Alle außer der ersten und der letzten sind schon abgelegt
     await sql`insert into inbox_messages (message_id, sender, subject) select '<Mail-' || n || '@funknetz.example>', '', '' from generate_series(2, 401) n`;
-    expect(await abrufen()).toMatchObject({ messages: 2, documents: 2 });
+    await kaputtAblehnen(async () => expect(await abrufen()).toMatchObject({ messages: 2, documents: 1, skipped: 1 }));
     expect(geladen).toEqual(["Mail-1", "Mail-402"]);
   }, 60_000);
 
