@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gelernteBezahlung, gelerntePositionen, positionsText } from "./beleg-vorschlag.ts";
+import { gelernteBezahlung, gelerntePositionen, nurEineKategorie, positionsText } from "./beleg-vorschlag.ts";
 
 describe("gelernteBezahlung", () => {
   const z = (value: "bank" | "privat" | "kasse", count: number, last = "2026-09-01T10:00:00Z") => ({ value, count, last });
@@ -57,5 +57,17 @@ describe("Kategorie je Position (#3636)", () => {
   it("eine Privatentnahme zählt mit, wird aber nicht vorgeschlagen", () => {
     expect(gelernt([z("Handy", "privatentnahme", 3), z("Handy", "telefon", 1)], "Handy")).toMatchObject({ value: "telefon", count: 1, total: 4 });
     expect(gelernt([z("Handy", "privatentnahme", 3)], "Handy")).toBeNull();
+  });
+});
+
+describe("nurEineKategorie", () => {
+  const beleg = { fremd: false, reverseCharge: null, abrechnung: false };
+
+  it("Fremdwährung, innergemeinschaftlicher Erwerb und die Abrechnung über einen Zeitraum buchen auf eine Kategorie, alles andere auf mehrere", () => {
+    expect(nurEineKategorie({ ...beleg, fremd: true })).toBe("fremdwaehrung");
+    expect(nurEineKategorie({ ...beleg, reverseCharge: "ig_erwerb" })).toBe("ig_erwerb");
+    expect(nurEineKategorie({ ...beleg, abrechnung: true })).toBe("abrechnung");
+    expect(nurEineKategorie(beleg)).toBeNull();
+    expect(nurEineKategorie({ ...beleg, reverseCharge: "13b_eu" })).toBeNull();
   });
 });

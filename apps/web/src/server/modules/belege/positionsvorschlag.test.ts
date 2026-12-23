@@ -18,6 +18,8 @@ vi.mock("./extraction.ts", async (importOriginal) => {
 type Felder = import("./extraction.ts").ExtractedFields;
 type Zeile = [beschreibung: string, kategorie: ExpenseCategory];
 
+const ABRECHNUNG = { aufwand: 2_380, zahlungen: [1_190], saldo: 1_190, kostensumme: 2_380, betrag: 1_190 };
+
 describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (Postgres, #3636)", () => {
   let documents: typeof import("./index.ts");
   let extraction: typeof import("./extraction.ts");
@@ -137,12 +139,46 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
   it.each([
     ["Fremdwährung", { currency: "USD" }],
     ["innergemeinschaftlicher Erwerb", { reverseCharge: "ig_erwerb" as const }],
+    // Kosten 23,80 €, davon 11,90 € vorausgezahlt: Gebucht wird die Differenz, auf eine Kontierung (#3005)
+    ["Abrechnung über einen Zeitraum", { abrechnung: ABRECHNUNG, amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }] }],
   ])("%s bucht nur mit einer Kategorie: Es bleibt bei der des Lieferanten", async (_, over) => {
     await gebucht(monat(11));
-    expect(kategorien(await ausgelesen(["Verkaufsprovision", "Anzeigengebühr"], over))).toEqual([
+    const neu = await ausgelesen(["Verkaufsprovision", "Anzeigengebühr"], over);
+    expect(kategorien(neu)).toEqual([
       ["Verkaufsprovision", "fremdleistung"],
       ["Anzeigengebühr", "fremdleistung"],
     ]);
+  });
+
+  it("ein Anlagegut neben anderem hält beim Buchen an, statt still Betriebsausgabe zu werden", async () => {
+    await gebucht([["Tastatur", "buero"]]);
+    await gebucht([["Maus", "buero"]]);
+    const { id } = await documents.uploadDocument(
+      actor,
+      { bytes: jpeg(), filename: "notebook.jpg" },
+      {
+        fields: mitKontierung({
+          ...MARKTPLATZ,
+          invoiceNumber: "A-1",
+          documentDate: "2026-10-01",
+          dueDate: null,
+          payment: "bank",
+          note: "",
+          amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+          positions: [{ description: "Notebook", category: "anlage", taxRate: 1900, net: 100_000 }],
+          asset: { name: "Notebook", kind: "edv", method: "digital", usefulLifeMonths: null },
+        }),
+      },
+    );
+    await documents.bookDocument(actor, id);
+    const neu = await ausgelesen(["Notebook", "Maus"]);
+    expect(kategorien(neu)).toEqual([
+      ["Notebook", "anlage"],
+      ["Maus", "buero"],
+    ]);
+    expect(documents.bookingIssues(neu.document, neu.amounts, today(), neu.positionen)).toContain(
+      "Anlagegüter lassen sich nicht aufteilen; erfasse sie als eigenen Beleg",
+    );
   });
 
   it("zur Begründung: Anzahl der Positionen und letzte Buchung, auch zwei Zeilen eines Belegs", async () => {

@@ -10,7 +10,7 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
 describe("Hinweis zur Kategorie einer Position (#3636)", () => {
   const position = (description: string, category: "" | "werbung" | "fremdleistung" = "") => ({ ...neuePosition([], 1900), description, category });
   const formular = (positionen: ReturnType<typeof position>[], over: Partial<DocumentFormState> = {}) =>
-    ({ positionen, readOnly: false, foreign: false, reverseCharge: null, updatePosition: () => {}, ...over }) as unknown as DocumentFormState;
+    ({ positionen, readOnly: false, foreign: false, abrechnung: null, reverseCharge: null, updatePosition: () => {}, ...over }) as unknown as DocumentFormState;
   const daten = (count: number, total: number) =>
     ({
       categories: [
@@ -42,6 +42,11 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
     expect(anPosition(position("Anzeigengebühr"), { readOnly: true })).toBe("");
     expect(anPosition(position("Anzeigengebühr"), { foreign: true })).toBe("");
     expect(anPosition(position("Anzeigengebühr"), { reverseCharge: "ig_erwerb" })).toBe("");
+    expect(anPosition(position("Anzeigengebühr"), { abrechnung: {} as DocumentFormState["abrechnung"] })).toBe("");
+  });
+
+  it("eine Beschreibung, die wie eine Eigenschaft jedes Objekts heißt, ist kein Vorschlag", () => {
+    expect(anPosition(position("Constructor"))).toBe("");
   });
 
   it("die Kategorie des Lieferanten gilt nur für Positionen ohne eigenen Vorschlag", () => {
