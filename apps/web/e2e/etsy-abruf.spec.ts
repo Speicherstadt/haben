@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
+import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
 import { databaseUrlFuer, ETSY_PORT } from "./durchlaeufe.ts";
@@ -114,6 +115,15 @@ async function aufklappen() {
   await aufgeklappt(abschnitt);
 }
 
+async function mitDatenbank<T>(arbeit: (sql: postgres.Sql) => Promise<T>): Promise<T> {
+  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
+  try {
+    return await arbeit(sql);
+  } finally {
+    await sql.end();
+  }
+}
+
 test("Einrichtung", async () => {
   await einrichten(page);
 });
@@ -140,13 +150,10 @@ test("Zugangsdaten speichern: Schlüssel gespeichert, Freigabe fehlt noch", asyn
   await expect(karte().getByText("Nicht verbunden. Schlüssel gespeichert, die Freigabe bei Etsy fehlt noch.")).toBeVisible();
   // Das Geheimnis steht nicht im Feld und nicht im Klartext in der Datenbank
   await expect(karte().getByLabel("Gemeinsames Geheimnis (leer lassen zum Behalten)")).toHaveValue("");
-  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
-  try {
-    const [zeile] = await sql`select keystring, position('e2e-geheimnis' in encode(ciphertext, 'escape')) as klartext from etsy_connections`;
-    expect(zeile).toEqual({ keystring: "e2eschluessel", klartext: 0 });
-  } finally {
-    await sql.end();
-  }
+  const [zeile] = await mitDatenbank(
+    (sql) => sql`select keystring, position('e2e-geheimnis' in encode(ciphertext, 'escape')) as klartext from etsy_connections`,
+  );
+  expect(zeile).toEqual({ keystring: "e2eschluessel", klartext: 0 });
 });
 
 test("Verbinden: Etsy gibt frei, die Karte nennt den Shop", async () => {
@@ -164,24 +171,20 @@ test("Verbinden: Etsy gibt frei, die Karte nennt den Shop", async () => {
   expect(token).toContain("code_verifier=");
 });
 
-test("Jetzt abrufen: der Verkauf kommt mit dem Betrag ohne Sales Tax ins Konto des Zahlungsdienstleisters", async () => {
-  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
-  try {
-    // Das Konto hat das Verbinden angelegt (#1951)
-    expect(await sql`select name, purpose, provider from bank_accounts where purpose = 'zahlungsdienstleister'`).toEqual([
-      { name: "Etsy", purpose: "zahlungsdienstleister", provider: "etsy" },
-    ]);
-    await gehe(page, "/einstellungen?bereich=bank");
-    await aufklappen();
-    await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
-    await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();
-    await expect(karte().getByText(/Letzter Abruf: /)).toBeVisible();
+const umsaetze = () => mitDatenbank((sql) => sql`select amount, purpose from bank_transactions order by amount`);
+const ERWARTET = [{ amount: 2350, purpose: `Verkauf · Etsy Bestellung ${BESTELLUNG} · Sales Tax 1,45 € von Etsy abgeführt` }];
 
-    const umsaetze = await sql`select amount, purpose from bank_transactions order by amount`;
-    expect(umsaetze).toEqual([{ amount: 2350, purpose: `Verkauf · Etsy Bestellung ${BESTELLUNG} · Sales Tax 1,45 € von Etsy abgeführt` }]);
-  } finally {
-    await sql.end();
-  }
+test("Jetzt abrufen: der Verkauf kommt mit dem Betrag ohne Sales Tax ins Konto des Zahlungsdienstleisters", async () => {
+  // Das Konto hat das Verbinden angelegt (#1951)
+  expect(await mitDatenbank((sql) => sql`select name, purpose, provider from bank_accounts where purpose = 'zahlungsdienstleister'`)).toEqual([
+    { name: "Etsy", purpose: "zahlungsdienstleister", provider: "etsy" },
+  ]);
+  await gehe(page, "/einstellungen?bereich=bank");
+  await aufklappen();
+  await karte().getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();
+  await expect(karte().getByText(/Letzter Abruf: /)).toBeVisible();
+  expect(await umsaetze()).toEqual(ERWARTET);
 });
 
 test("Konflikt klären an der Karte: Etsy liefert den Verkauf anders, nach „Bisherigen behalten“ läuft der Abruf wieder (#306)", async () => {
@@ -202,13 +205,8 @@ test("Konflikt klären an der Karte: Etsy liefert den Verkauf anders, nach „Bi
   await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();
   await expect(karte().getByRole("button", { name: /Konflikt/ })).toHaveCount(0);
   await expect(karte().getByText("Geklärt; der nächste Abruf übernimmt das Konto wieder.")).toHaveCount(0);
-  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
-  try {
-    expect(await sql`select decision from import_resolutions`).toEqual([{ decision: "keep" }]);
-    expect(await sql`select count(*)::int as n from bank_transactions`).toEqual([{ n: 1 }]);
-  } finally {
-    await sql.end();
-  }
+  expect(await mitDatenbank((sql) => sql`select decision from import_resolutions`)).toEqual([{ decision: "keep" }]);
+  expect(await umsaetze()).toEqual(ERWARTET);
 });
 
 test("Trennen behält den Schlüssel, Zugang entfernen löscht ihn", async () => {
