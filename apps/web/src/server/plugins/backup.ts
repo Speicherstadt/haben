@@ -61,6 +61,6 @@ export default definePlugin((app) => {
         server.closeAllConnections();
       });
   } catch {
-    console.warn("Backup-Export nicht verfügbar. Rechte unter /run/haben-export prüfen.");
+    console.warn("Backup-Export nicht verfügbar. Nur mit Backup-Dienst nötig: Volume /run/haben-export aus der aktuellen Vorlage einhängen und Rechte prüfen.");
   }
 });
