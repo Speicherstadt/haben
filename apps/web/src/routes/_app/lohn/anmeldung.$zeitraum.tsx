@@ -18,6 +18,7 @@ import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
+import { ERST_KLAEREN, UebermittlungKlaeren } from "../../../components/UebermittlungKlaeren.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
 import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
 import { Icon } from "../../../components/Icon.tsx";
@@ -297,6 +298,7 @@ function Senden({ data }: { data: Data }) {
 
   return (
     <div className="stack">
+      <UebermittlungKlaeren unklar={data.unklar} />
       {data.sent && (
         <section className="card" aria-labelledby="lsta-status-heading">
           <h2 id="lsta-status-heading">Übermittelt</h2>
@@ -315,7 +317,7 @@ function Senden({ data }: { data: Data }) {
           ready={!fehler}
           busy={action.busy}
           notice={action.notice}
-          lockedHint={data.abgelaufen ? undefined : "Echt senden geht erst nach Ablauf des Zeitraums."}
+          lockedHint={data.unklar ? ERST_KLAEREN : data.abgelaufen ? undefined : "Echt senden geht erst nach Ablauf des Zeitraums."}
           bestaetigung={{
             titel: `${naechste.berichtigt ? "Berichtigte " : ""}Lohnsteuer-Anmeldung ${data.label} verbindlich senden?`,
             text: `Die ${naechste.berichtigt ? "berichtigte " : ""}Lohnsteuer-Anmeldung ${data.label} geht verbindlich an das Finanzamt.`,
@@ -329,7 +331,7 @@ function Senden({ data }: { data: Data }) {
           onSubmit={onSubmit}
         />
       )}
-      {data.ausfuellliste && (
+      {data.ausfuellliste && !data.unklar && (
         <section className="card stack" aria-labelledby="lsta-mein-elster-heading" style={{ gap: 8 }}>
           <h2 id="lsta-mein-elster-heading" style={{ margin: 0 }}>
             In Mein ELSTER eintragen

@@ -419,7 +419,7 @@ Die Voranmeldung ist am 10. nach Ablauf des Zeitraums fällig (§ 18 Abs. 1 UStG
 
 ## Übermitteln an ELSTER
 
-Rechts steht der Bereich **An ELSTER übermitteln** mit Zertifikat, **Zertifikats-PIN** und dem Haken **Nur Testübermittlung**. Wie du prüfst, testweise und echt sendest und was ohne ERiC (simuliert), ohne Hersteller-ID oder ohne Zertifikat geht, steht unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben).
+Rechts steht der Bereich **An ELSTER übermitteln** mit Zertifikat, **Zertifikats-PIN** und dem Haken **Nur Testübermittlung**. Wie du prüfst, testweise und echt sendest und was ohne ERiC (simuliert), ohne Hersteller-ID oder ohne Zertifikat geht, steht unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben). Brach ein Senden mit dem Server ab, [klärst du es](elster-abgabe.md#unklare-übermittlung-klären) zuerst; das gilt auch für Dauerfristverlängerung und Zusammenfassende Meldung.
 
 <a id="ohne-hersteller-id-xml-import-in-mein-elster"></a>
 <a id="simulierter-modus"></a>

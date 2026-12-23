@@ -6,6 +6,7 @@ import { elsterNotice, ELSTER_KIND_LABEL, type ElsterKind } from "../../lib/elst
 import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { ElsterSubmit, type ElsterSetup } from "../ElsterSubmit.tsx";
+import { ERST_KLAEREN, UebermittlungKlaeren } from "../UebermittlungKlaeren.tsx";
 import { HistoryList, outcomeError, outcomeStatus } from "../HistoryList.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatDauerfrist, submitVatDauerfrist, type getVatPeriod } from "../../server/functions/vat.ts";
@@ -85,6 +86,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
       <p className="small" style={{ margin: 0 }}>
         {status}
       </p>
+      <UebermittlungKlaeren unklar={overview.unklar} />
       {monthly ? (
         <>
           <p className="small muted" style={{ margin: 0 }}>
@@ -125,6 +127,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
         ready={setup.companyIssues.length === 0 && (!monthly || parsed !== null)}
         busy={action.busy}
         notice={action.notice}
+        lockedHint={overview.unklar ? ERST_KLAEREN : undefined}
         bestaetigung={{
           titel: monthly ? "Sondervorauszahlung verbindlich senden?" : "Antrag auf Dauerfristverlängerung verbindlich senden?",
           text: `Der Antrag geht an das Finanzamt${monthly ? ` und meldet die Sondervorauszahlung an; zahle sie bis zum ${formatDate(termin.datum)}` : ""}.`,

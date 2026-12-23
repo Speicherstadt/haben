@@ -3,6 +3,7 @@ import { formatEuro, parsePeriodKey, periodKey, periodLabel, type VatPeriod, ZM_
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
+import { ERST_KLAEREN, UebermittlungKlaeren } from "../../../components/UebermittlungKlaeren.tsx";
 import { type HistoryEntry, HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
 import { Trait } from "../../../components/Status.tsx";
 import { Icon } from "../../../components/Icon.tsx";
@@ -187,6 +188,7 @@ function ZmSenden({ data }: { data: Data }) {
 
   return (
     <div className="stack">
+      <UebermittlungKlaeren unklar={data.unklar} beim="beim Bundeszentralamt für Steuern" />
       {data.sent && (
         <section className="card" aria-labelledby="zm-status-heading">
           <h2 id="zm-status-heading">{data.vermerk && data.submissions.every((s) => s.kind !== "send" || !s.ok) ? "Abgegeben" : "Übermittelt"}</h2>
@@ -205,6 +207,7 @@ function ZmSenden({ data }: { data: Data }) {
           ready={!fehler && !nichtsZuSenden}
           busy={action.busy}
           notice={action.notice}
+          lockedHint={data.unklar ? ERST_KLAEREN : undefined}
           bestaetigung={{
             titel: `${naechste.berichtigt ? "Berichtigung" : "Meldung"} an das BZSt verbindlich senden?`,
             text: `Die ${naechste.berichtigt ? "Berichtigung" : "Meldung"} geht an das Bundeszentralamt für Steuern und lässt sich danach nur noch berichtigen.`,
@@ -217,7 +220,7 @@ function ZmSenden({ data }: { data: Data }) {
           onSubmit={onSubmit}
         />
       )}
-      {!data.sent && data.zeilen.length > 0 && (
+      {!data.sent && !data.unklar && data.zeilen.length > 0 && (
         <ZmVermerkAbschnitt period={data.period} zeilen={data.zeilen} gesperrt={fehler || !data.herstellerIdConfigured} />
       )}
       {(data.submissions.length > 0 || data.vermerk) && (

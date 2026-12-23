@@ -18,7 +18,7 @@ Unter **Finanzamt** holst du Bescheide aus deinem ELSTER-Postfach und schreibst 
 | ein neues Konto für Erstattungen melden | [Bankverbindung ändern](#bankverbindung-ändern) |
 
 - Die Nachricht geht an das Finanzamt der Steuernummer aus den Einstellungen; für Einzelunternehmer ist das meist dieselbe Steuernummer wie für die Einkommensteuer.
-- Gesendet wird mit Zertifikat und PIN wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben).
+- Gesendet wird mit Zertifikat und PIN wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben). Eine [unklare Übermittlung](elster-abgabe.md#unklare-übermittlung-klären) sperrt bis zur Klärung alle Nachrichten derselben Art.
 - Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung stehen unter [Lohn](lohn.md#lohnsteuer-anmeldung).
 
 ## Bescheide aus dem ELSTER-Postfach

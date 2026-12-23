@@ -2,6 +2,8 @@ import type { ElsterClient } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { beimSendenBeendet } from "../elster/test-abbruch.ts";
+import { klaeren } from "../finanzamt/test-klaeren.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import type { EmployeeInput } from "./employees.ts";
 
@@ -178,6 +180,20 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuer-Anmeldung (Postgres)", () => {
     },
     90_000,
   );
+
+  it("eine geklärte Übermittlung gilt mit den gesendeten Kennzahlen als Anmeldung (#2941)", async () => {
+    await firma("SKR03", "soll");
+    await lohn.saveEmployee(actor, null, GGF);
+    await abrechnen(2026, 10, "2026-10-28");
+    const { naechste } = await lohn.lstaOverview(oktober, "2026-11-05");
+    const options = { kind: "send" as const, zeitraum: oktober, pin: "1", herstellerId: "12345", today: "2026-11-05" };
+    const { id } = await beimSendenBeendet(sql, (c) => lohn.submitLsta(actor, c, options));
+    await expect(senden()).rejects.toThrow(/\(Lohnsteuer-Anmeldung Oktober 2026\) angekommen ist, ist unklar/);
+    await klaeren(id, "angekommen");
+    expect(await lohn.lstaOverview(oktober, "2026-11-05")).toMatchObject({ sent: true, abweichend: false, naechste: null });
+    const [anmeldung] = await sql`select kind, ok, berichtigt, kennzahlen from lsta_submissions where kind = 'send'`;
+    expect(anmeldung).toEqual({ kind: "send", ok: true, berichtigt: false, kennzahlen: naechste!.kennzahlen });
+  }, 60_000);
 
   it("Echtübermittlung: erst nach Ablauf, Frist erledigt, Verlauf nur anhängbar; nach Storno berichtigte Anmeldung; Bankvorschlag", async () => {
     await firma("SKR04", "ist");

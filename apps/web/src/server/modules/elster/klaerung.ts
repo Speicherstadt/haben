@@ -1,0 +1,74 @@
+import type { ElsterResult } from "@haben/elster";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { decrypt } from "../../crypto.ts";
+import { withActor } from "../../db/actor.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
+import { UserError } from "../../errors.ts";
+import { NACHWEIS_MAX, NACHWEIS_MIN } from "../../../lib/elster.ts";
+import { mitSendesperre } from "./elster-gateway.ts";
+import { type Abgabeart, type AbgabeName, type Sendestand, ungeklaert, zeitpunkt } from "./unklar.ts";
+
+export const klaerungSchema = z.object({
+  id: z.uuid(),
+  ergebnis: z.enum(["angekommen", "nicht-angekommen"]),
+  nachweis: z
+    .string()
+    .trim()
+    .min(NACHWEIS_MIN, `Trag als Nachweis mindestens ${NACHWEIS_MIN} Zeichen ein.`)
+    .max(NACHWEIS_MAX, `Der Nachweis hat höchstens ${NACHWEIS_MAX} Zeichen.`),
+});
+
+export type Klaerung = z.output<typeof klaerungSchema>;
+
+/** Je Art, wie ihr gesendeter Stand festgeschrieben wird; der Typ verlangt jede Art */
+export type Abgabearten = { [A in AbgabeName]: Abgabeart<never, A> };
+
+/** Anstelle der verlorenen Antwort von ERiC: angekommen laut Nachweis, ohne Transferticket und Protokoll */
+const bestaetigt = (am: Date, nachweis: string): ElsterResult => ({
+  ok: true,
+  code: 0,
+  message: `Gesendet am ${zeitpunkt(am)}. Die Antwort ging verloren, der Eingang ist bestätigt: ${nachweis}`,
+  responseXml: "",
+  serverResponseXml: "",
+});
+
+/** Schreibt die Abgabe mit dem gespeicherten Stand fest, wie es nach dem Senden geschehen wäre */
+async function nachtragen(tx: Tx, abgaben: Abgabearten, { ciphertext, am }: { ciphertext: Uint8Array; am: Date }, nachweis: string): Promise<string | null> {
+  const { art, xml, daten } = JSON.parse(new TextDecoder().decode(decrypt(ciphertext))) as Sendestand;
+  const hinweis = await abgaben[art].protokollieren(tx, { vorgang: "send", result: bestaetigt(am, nachweis), xml, daten: daten as never, am });
+  return hinweis ?? null;
+}
+
+/**
+ * Klärt eine unklare Übermittlung (#2941). „Angekommen“ schreibt die Abgabe fest, wie es nach dem Senden geschehen wäre, mit
+ * den Werten und dem XML von damals; gesendet wird nichts. „Nicht angekommen“ gibt das Senden frei. Beides steht mit Nutzer,
+ * Zeit und Nachweis im Audit-Log. Unter der Sendesperre der Abgabe, damit nicht zwei Tabs verschieden antworten.
+ */
+export async function klaereUebermittlung(actor: string, { id, ergebnis, nachweis }: Klaerung, abgaben: Abgabearten): Promise<string | null> {
+  const j = schema.elsterJobs;
+  const [auftrag] = await db.select({ sperre: j.lockKey }).from(j).where(eq(j.id, id));
+  if (!auftrag?.sperre) throw new UserError("Diese Übermittlung ist nicht bekannt.");
+  return mitSendesperre(auftrag.sperre, () =>
+    withActor(actor, async (tx) => {
+      const [offen] = await tx
+        .select({ ciphertext: j.ciphertext, am: j.handedOverAt })
+        .from(j)
+        .where(and(eq(j.id, id), ungeklaert))
+        .for("update");
+      if (!offen?.ciphertext || !offen.am) throw new UserError("Diese Übermittlung ist schon geklärt. Lade die Seite neu.");
+      const { ciphertext, am } = offen;
+      const hinweis = ergebnis === "angekommen" ? await nachtragen(tx, abgaben, { ciphertext, am }, nachweis) : null;
+      await tx
+        .update(j)
+        .set({
+          acknowledgedAt: new Date(),
+          clarification: ergebnis === "angekommen" ? "received" : "not_received",
+          clarificationNote: nachweis,
+          ciphertext: null,
+        })
+        .where(eq(j.id, id));
+      return hinweis;
+    }),
+  );
+}

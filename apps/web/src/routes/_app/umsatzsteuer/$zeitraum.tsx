@@ -335,7 +335,7 @@ function VatReturnEditor({
               <button type="submit" className="btn" disabled={busy || !allowed || (!dirty && Boolean(current) && !stale)}>
                 Entwurf speichern
               </button>
-              {current && !dirty && !stale && data.companyIssues.length === 0 && (
+              {current && !dirty && !stale && !data.unklar && data.companyIssues.length === 0 && (
                 <a className="btn" href={`/api/ustva/${current.id}`} download>
                   XML für Mein ELSTER
                 </a>

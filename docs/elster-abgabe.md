@@ -83,6 +83,18 @@ Ohne eingerichtetes ERiC zeigen alle Seiten, die an ELSTER senden, den Hinweis �
 
 Eine echte Übermittlung lehnt Haben ab, solange kein ERiC eingerichtet ist; der Haken **Nur Testübermittlung** bleibt gesetzt. So wird nichts als gesendet festgeschrieben, das nie beim Finanzamt war.
 
+### Unklare Übermittlung klären
+
+Endet der Server, während ERiC sendet, weiß Haben nicht, ob ELSTER die Daten bekommen hat, und fragen lässt sich das bei ELSTER nicht. An der Abgabe steht dann „Übermittlung vom … unklar“. Bis du das klärst, sendet Haben sie nicht noch einmal und nimmt auch keinen Vermerk an; **Nur prüfen** und die Testübermittlung gehen weiter.
+
+1. Beim Finanzamt nachfragen, ob die Abgabe angekommen ist, bei der Zusammenfassenden Meldung beim Bundeszentralamt für Steuern.
+2. **Klären** öffnen und das Ergebnis wählen:
+    - **Beim Finanzamt angekommen:** Haben schreibt die Abgabe mit den Werten fest, die damals gesendet wurden, auch wenn sich die Buchungen seitdem geändert haben. Gesendet wird nichts. Transferticket und Protokoll-PDF fehlen im Verlauf, sie gingen mit der Antwort verloren.
+    - **Nicht angekommen:** Danach sendest du wie gewohnt.
+3. Als **Nachweis** eintragen, wer es wann bestätigt hat, etwa „Telefonat mit dem Finanzamt am 23.12.2026“.
+
+Antwort, Nachweis, Name und Zeit stehen im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll).
+
 ### Wenn etwas schiefgeht
 
 | Meldung | Was du tust |
@@ -91,7 +103,8 @@ Eine echte Übermittlung lehnt Haben ab, solange kein ERiC eingerichtet ist; der
 | **Fehler** mit Code im Verlauf, „Antwort des ELSTER-Servers: …“ | Hinter dem Text von ERiC steht, was der Server bemängelt. Daten korrigieren, erneut **Nur prüfen**. |
 | Code 610001002 mit dem Grund, etwa „Feld „Steuernummer“: Sie haben eine ungültige Steuernummer angegeben.“ | Die Prüfung von ERiC hat die Daten abgelehnt. Die genannte Angabe korrigieren, die Steuernummer etwa unter **Einstellungen › Firmendaten**, dann erneut **Nur prüfen**. „E8122110“ und Ähnliches ist die Kennung des Felds bei ELSTER; in Klammern steht, welcher von mehreren Einträgen gemeint ist („Einzel 2“) und wo die Angabe im amtlichen Formular steht („Zeile 12 im Vordruck“). |
 | Code 610001002, aber der Grund passt nicht zu deinen Angaben | Die Vordrucke ändern sich jedes Jahr ein wenig. Die Meldung aus dem Verlauf [als Issue melden](https://github.com/Speicherstadt/haben/issues); bis dahin über Mein ELSTER abgeben. |
-| „Der Server wurde während der Übermittlung neu gestartet …“ oder „Die Übermittlung vom … brach mit einem Neustart des Servers ab …“ | Haben wiederholt eine abgebrochene Übermittlung nie von selbst: ERiC kann die Daten schon an ELSTER gegeben haben. Frag beim Finanzamt nach, ob sie angekommen ist. Wenn nicht, sende erneut; der erste Versuch danach zeigt nur diesen Hinweis, erst der nächste sendet. Im Änderungsprotokoll steht, wer den Hinweis beim Sendeversuch erhalten hat. Prüfen, Testübermittlung und Postfachabruf kannst du einfach wiederholen. |
+| „Übermittlung vom … unklar“ | [Klären](#unklare-übermittlung-klären), ob sie angekommen ist. |
+| „Der Server wurde während des Vorgangs neu gestartet. Bitte erneut versuchen.“ | Echt gesendet ist nichts. Den Vorgang wiederholen. |
 | Zertifikat abgelaufen | Neues Zertifikat unter **Einstellungen › ELSTER** hochladen ([ELSTER einrichten](einrichtung-elster.md#schritte)). |
 
 ## Über Mein ELSTER

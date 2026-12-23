@@ -6,6 +6,10 @@ import type { Notice } from "./use-action.ts";
 export type ElsterKind = "validate" | "test" | "send";
 export const ELSTER_KIND_LABEL = { validate: "Prüfung", test: "Testübermittlung", send: "Übermittlung", vermerk: "Vermerk" } as const;
 
+/** Kürzester und längster Nachweis, mit dem ein Nutzer eine unklare Übermittlung klärt (#2941); Formular und Server prüfen beide */
+export const NACHWEIS_MIN = 10;
+export const NACHWEIS_MAX = 2000;
+
 /** Stand einer Erklärung für ihren `Status`: Wort, Tag als Auskunft und ob noch etwas zu tun ist */
 export interface FilingState {
   done: boolean;

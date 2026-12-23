@@ -20,7 +20,7 @@ import { buildDauerfristXml, type ElsterClient, type ElsterResult } from "@haben
 import { and, desc, eq, min, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { PRODUKT_VERSION, uebermitteln, type ElsterVorgang } from "../elster/index.ts";
+import { type Abgabeart, PRODUKT_VERSION, protokollSpalten, SPERRE, uebermitteln, type ElsterVorgang } from "../elster/index.ts";
 import { companyIssueSentences, loadCompany } from "../stammdaten/index.ts";
 import { VatError } from "./vat.ts";
 import { loadFrequencies } from "./zeitraum.ts";
@@ -219,6 +219,27 @@ function antragProblem(frequency: VatFrequency, options: DauerfristSubmitOptions
   return null;
 }
 
+type GesendeterAntrag = Pick<DauerfristSubmitOptions, "year" | "sondervorauszahlung" | "berichtigt">;
+
+/** Der Hinweis nennt die Folge für die EÜR, wenn sich mit der Verlängerung eine Fälligkeit verschiebt */
+export const dauerfristAbgabe: Abgabeart<GesendeterAntrag, "dauerfrist"> = {
+  art: "dauerfrist",
+  titel: ({ year, sondervorauszahlung }) =>
+    sondervorauszahlung === null ? `Dauerfristverlängerung ${year}` : `Dauerfristverlängerung ${year} mit Sondervorauszahlung`,
+  protokollieren: async (tx, versuch) => {
+    const { year, sondervorauszahlung, berichtigt } = versuch.daten;
+    await tx.insert(schema.vatExtensionSubmissions).values({ year, kz38: sondervorauszahlung, berichtigt, ...protokollSpalten(versuch) });
+    if (!versuch.result.ok || versuch.vorgang !== "send") return null;
+    const values = { active: true, sondervorauszahlung, updatedAt: new Date() };
+    const hinweis = await dauerfristEuerHinweis(tx, await loadDauerfrist(tx), { year, ...values });
+    await tx
+      .insert(schema.vatExtensions)
+      .values({ year, ...values })
+      .onConflictDoUpdate({ target: schema.vatExtensions.year, set: values });
+    return hinweis;
+  },
+};
+
 /**
  * Prüft oder übermittelt den Antrag auf Dauerfristverlängerung bzw. die Anmeldung der Sondervorauszahlung. Jeder Versuch
  * landet in vat_extension_submissions; eine erfolgreiche Echtübermittlung trägt die Verlängerung für das Jahr ein.
@@ -228,9 +249,9 @@ export async function submitDauerfrist(
   client: ElsterClient,
   options: DauerfristSubmitOptions,
 ): Promise<ElsterResult & { euerHinweis: string | null }> {
-  let euerHinweis: string | null = null;
-  const result = await uebermitteln(client, {
-    sperre: `haben.dauerfrist.${options.year}`,
+  const { hinweis, ...result } = await uebermitteln(client, {
+    actor,
+    sperre: SPERRE.dauerfrist(options.year),
     vorgang: options.kind,
     herstellerId: options.herstellerId,
     pin: options.pin,
@@ -254,35 +275,11 @@ export async function submitDauerfrist(
         produktVersion: PRODUKT_VERSION,
         test,
       });
-      return { xml, daten: null };
+      return { xml, daten: { year: options.year, sondervorauszahlung: options.sondervorauszahlung, berichtigt: options.berichtigt } };
     },
-    protokollieren: (result, xml) =>
-      withActor(actor, async (tx) => {
-        await tx.insert(schema.vatExtensionSubmissions).values({
-          year: options.year,
-          kz38: options.sondervorauszahlung,
-          berichtigt: options.berichtigt,
-          kind: options.kind,
-          ok: result.ok,
-          code: result.code,
-          message: result.message,
-          transferTicket: result.transferTicket ?? null,
-          requestXml: xml,
-          responseXml: result.responseXml,
-          serverResponseXml: result.serverResponseXml,
-          protocolPdf: result.pdf ? Buffer.from(result.pdf) : null,
-        });
-        if (result.ok && options.kind === "send") {
-          const values = { active: true, sondervorauszahlung: options.sondervorauszahlung, updatedAt: new Date() };
-          euerHinweis = await dauerfristEuerHinweis(tx, await loadDauerfrist(tx), { year: options.year, ...values });
-          await tx
-            .insert(schema.vatExtensions)
-            .values({ year: options.year, ...values })
-            .onConflictDoUpdate({ target: schema.vatExtensions.year, set: values });
-        }
-      }),
+    abgabe: dauerfristAbgabe,
   });
-  return { ...result, euerHinweis };
+  return { ...result, euerHinweis: hinweis };
 }
 
 export async function loadDauerfristProtocol(id: string) {
