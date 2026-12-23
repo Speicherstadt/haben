@@ -66,6 +66,12 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
     expect(vonBank.passt({ purpose: "Erstattung Telefonladen" })).toBe(false);
   });
 
+  it("erkennt den Übertrag auf ein anderes eigenes Konto auch an einer formatierten IBAN", () => {
+    const formatiert = { ...spar, iban: "de02 1203 0000 0000 2020 51" };
+    const vonKarte = kartenausgleichGegenkonten(karte, [giro, formatiert, karte]);
+    expect(vonKarte.passt({ purpose: "Kreditkarte", counterpartyIban: spar.iban })).toBe(false);
+  });
+
   it("von der Karte aus ist ein Übertrag, der ein anderes eigenes Konto nennt, nicht die Gegenbuchung", () => {
     const { passt } = kartenausgleichGegenkonten(karte, konten);
     expect(passt({ purpose: "Rücklage Kreditkarte", counterpartyIban: spar.iban })).toBe(false);
@@ -91,6 +97,8 @@ describe("Regeln für das Paar (#521)", () => {
   it("Kartenausgleich braucht den Eingang auf der Karte, die Abbuchung vom Bankkonto und auf beiden Seiten den passenden Text", () => {
     expect(istKartenausgleich(eingang, abbuchung)).toBe(true);
     expect(istKartenausgleich(abbuchung, eingang)).toBe(true);
+    expect(istKartenausgleich(eingang, { ...abbuchung, bookingDate: "2026-01-10" })).toBe(true);
+    expect(istKartenausgleich(eingang, { ...abbuchung, bookingDate: "2026-01-11" })).toBe(false);
     expect(istKartenausgleich({ ...eingang, text: "Erstattung" }, abbuchung)).toBe(false);
     expect(istKartenausgleich(eingang, { ...abbuchung, text: "Miete" })).toBe(false);
     expect(istKartenausgleich({ ...eingang, amount: -119_00 }, { ...abbuchung, amount: 119_00 })).toBe(false);

@@ -24,6 +24,8 @@ interface Umsatztext {
 
 const textVon = (umsatz: Umsatztext) => `${umsatz.counterpartyName ?? ""} ${umsatz.purpose ?? ""}`;
 
+const ohneLeerzeichen = (iban: string) => iban.replace(/\s/g, "").toUpperCase();
+
 /** Bankkonto im engeren Sinn: weder Karte noch Privatkonto noch Zahlungsdienstleister */
 const istBankkonto = (zweck: AccountPurpose) => zweck !== "kreditkarte" && zweck !== "privat" && zweck !== "zahlungsdienstleister";
 
@@ -39,8 +41,8 @@ export function kartenausgleichGegenkonten(account: OwnAccount, ownAccounts: rea
   const konten = ownAccounts.filter((a) => (vonKarte ? istBankkonto(a.purpose) : a.purpose === "kreditkarte")).map((a) => a.id);
   const pattern = vonKarte ? ABBUCHUNG_VOM_BANKKONTO : EINGANG_AUF_KARTE;
   // Nennt die Abbuchung ein anderes eigenes Konto, ist sie der Übertrag dorthin, nicht der Kartenausgleich
-  const andere = new Set(ownAccounts.filter((a) => a.id !== account.id && a.iban).map((a) => a.iban));
-  const uebertrag = (iban: string | null | undefined) => !!iban && andere.has(iban.replace(/\s/g, "").toUpperCase());
+  const andere = new Set(ownAccounts.filter((a) => a.id !== account.id && a.iban).map((a) => ohneLeerzeichen(a.iban!)));
+  const uebertrag = (iban: string | null | undefined) => !!iban && andere.has(ohneLeerzeichen(iban));
   return { konten, passt: (umsatz) => !uebertrag(umsatz.counterpartyIban) && pattern.test(textVon(umsatz)) };
 }
 
@@ -64,10 +66,13 @@ function karteUndBank<T extends FreieSeite>(a: T, b: T): [karte: T, bank: T] | n
   return bank.kontoZweck && istBankkonto(bank.kontoZweck) && bank.amount < 0 ? [karte, bank] : null;
 }
 
-/** Ein Kartenausgleich, wie Haben ihn vorschlägt: beide Seiten passen nach Konto, Richtung und Text */
+/** Ein Kartenausgleich, wie Haben ihn vorschlägt: beide Seiten passen nach Konto, Richtung, Abstand und Text */
 export function istKartenausgleich<T extends FreieSeite & { counterpartyName: string; text: string }>(a: T, b: T): boolean {
   const paar = karteUndBank(a, b);
-  return !!paar?.every((seite) => istKartenausgleichSeite(seite.kontoZweck!, seite.amount, { counterpartyName: seite.counterpartyName, purpose: seite.text }));
+  return (
+    daysBetween(a.bookingDate, b.bookingDate) <= 5 &&
+    !!paar?.every((seite) => istKartenausgleichSeite(seite.kontoZweck!, seite.amount, { counterpartyName: seite.counterpartyName, purpose: seite.text }))
+  );
 }
 
 /**

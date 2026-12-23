@@ -70,6 +70,15 @@ describe.skipIf(!testDatabaseUrl)("Kartenausgleich als Geldtransit (Postgres, #5
     expect((await zeilen(u)).filter((z) => z.account === "1360")).toHaveLength(2);
   });
 
+  it("mehr als fünf Tage auseinander lehnt der Server das Paar auch ohne freie Wahl ab", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const k = await karte(u);
+    const ab = await umsatz(u, u.kontoId, -60_00, "Kreditkartenabrechnung", "2026-02-10");
+    const an = await umsatz(u, k.id, 60_00, "Ausgleich Kreditkarte", "2026-01-05");
+    await expect(u.bank.allocateTransfer(actor, { transactionId: ab, counterpartId: an })).rejects.toThrow(/Gegenkonto/);
+    expect(await zeilen(u)).toEqual([]);
+  });
+
   it("eine Gutschrift in gleicher Höhe ist kein Vorschlag, und zwischen zwei Bankkonten bleibt die freie Wahl gesperrt", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     const k = await karte(u);
