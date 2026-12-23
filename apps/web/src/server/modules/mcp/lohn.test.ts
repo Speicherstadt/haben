@@ -268,20 +268,87 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
     expect(cent(lohnsteuerAnmeldungen[0]!.gesamtbetrag)).toBe(Number(erika!.steuern));
   });
 
+  async function uebermitteln(year: number, zeitraum: number, today: string) {
+    const r = await modul.submitLsta(actor, echterClient(), { kind: "send", zeitraum: { year, zeitraum }, pin: "1234", herstellerId: "12345", today });
+    expect(r.ok, r.message).toBe(true);
+  }
+  /** Storniert die festgeschriebene Abrechnung und löscht den Entwurf, den Haben dabei anlegt */
+  async function stornierenOhneNeue(heute: string) {
+    const [p] = await sql<{ id: string }[]>`select p.id from payslips p left join payslip_cancellations c on c.payslip_id = p.id
+      where p.locked_at is not null and c.id is null`;
+    const { entwurf } = await modul.stornieren(actor, { id: p!.id }, heute);
+    await modul.entwurfLoeschen(actor, entwurf!);
+  }
+  const zeitraeume = async (monat: string, today = HEUTE) =>
+    (await lohn(monat, {}, today)).lohnsteuerAnmeldungen.map((a) => [a.zeitraum, a.enthaeltLohnDesMonats, a.status, a.ueberfaellig]);
+
+  it("Zahltag im Folgemonat, übermittelt und dann storniert: die Anmeldung des Folgemonats braucht eine Berichtigung", async () => {
+    await modul.saveEmployee(actor, null, GGF);
+    await entwuerfe(2026, 10, "2026-11-05");
+    await festschreiben();
+    await uebermitteln(2026, 11, "2026-12-03");
+    await stornierenOhneNeue("2026-12-04");
+    expect(await zeitraeume("2026-10")).toEqual([
+      ["2026-10", false, "ohne_abrechnung", false],
+      ["2026-11", false, "berichtigung_noetig", true],
+    ]);
+  });
+
+  it("Storno und neue Abrechnung: mit demselben Zahltag ein Zeitraum, mit einem anderen beide", async () => {
+    await modul.saveEmployee(actor, null, GGF);
+    await entwuerfe(2026, 10, "2026-11-05");
+    await festschreiben();
+    await uebermitteln(2026, 11, "2026-12-03");
+    const [p] = await sql<{ id: string }[]>`select id from payslips`;
+    await modul.stornieren(actor, { id: p!.id }, "2026-12-04");
+    expect(await zeitraeume("2026-10")).toEqual([
+      ["2026-10", false, "ohne_abrechnung", false],
+      ["2026-11", true, "berichtigung_noetig", true],
+    ]);
+    // Der neue Entwurf wandert in den Dezember, die Berichtigung für November bleibt
+    await entwuerfe(2026, 10, "2026-12-15");
+    expect(await zeitraeume("2026-10")).toEqual([
+      ["2026-10", false, "ohne_abrechnung", false],
+      ["2026-11", false, "berichtigung_noetig", true],
+      ["2026-12", true, "ohne_abrechnung", false],
+    ]);
+  });
+
+  it("mehrere Stornos: jeder festgeschriebene Zahltag zählt, der eines gelöschten Entwurfs nicht", async () => {
+    await modul.saveEmployee(actor, null, GGF);
+    for (const zahltag of ["2026-10-28", "2026-11-05", "2026-12-15"]) {
+      await entwuerfe(2026, 10, zahltag);
+      if (zahltag === "2026-12-15") break;
+      await festschreiben();
+      await stornierenOhneNeue("2026-12-04");
+    }
+    const [entwurf] = await sql<{ id: string }[]>`select id from payslips where locked_at is null`;
+    await modul.entwurfLoeschen(actor, entwurf!.id);
+    expect(await zeitraeume("2026-10")).toEqual([
+      ["2026-10", false, "ohne_abrechnung", false],
+      ["2026-11", false, "ohne_abrechnung", false],
+    ]);
+  });
+
+  it("Storno über den Jahreswechsel: die Berichtigung steht im Anmeldungszeitraum des neuen Jahres", async () => {
+    await modul.saveEmployee(actor, null, GGF);
+    await modul.saveLstaTurnus(actor, { year: 2026, turnus: "jaehrlich" });
+    await entwuerfe(2026, 12, "2027-01-05");
+    await festschreiben();
+    await uebermitteln(2027, 1, "2027-02-03");
+    await stornierenOhneNeue("2027-02-04");
+    expect(await zeitraeume("2026-12", "2027-02-20")).toEqual([
+      ["2026", false, "ohne_abrechnung", false],
+      ["2027-01", false, "berichtigung_noetig", true],
+    ]);
+  });
+
   it("nach der Übermittlung erledigt, nach einem Storno eine Berichtigung nötig", async () => {
     await modul.saveEmployee(actor, null, GGF);
     await modul.saveEmployee(actor, null, ZWEITER_GGF);
     await entwuerfe();
     await festschreiben();
-    const zeitraum = { year: 2026, zeitraum: 10 };
-    const gesendet = await modul.submitLsta(actor, echterClient(), {
-      kind: "send",
-      zeitraum,
-      pin: "1234",
-      herstellerId: "12345",
-      today: "2026-11-05",
-    });
-    expect(gesendet.ok).toBe(true);
+    await uebermitteln(2026, 10, "2026-11-05");
     expect((await lohn("2026-10")).lohnsteuerAnmeldungen).toMatchObject([{ status: "uebermittelt", ueberfaellig: false }]);
     const [p] = await sql<{ id: string }[]>`select id from payslips where mitarbeiter->>'vorname' = 'Max'`;
     await modul.stornieren(actor, { id: p!.id }, "2026-11-20");
