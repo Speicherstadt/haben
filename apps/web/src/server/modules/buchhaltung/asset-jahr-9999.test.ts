@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -90,13 +91,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
       ]);
       expect((await buchhaltung.getAsset(id))?.asset.acquisitionDate).toBe("9999-09-01");
       expect((await buchhaltung.pendingDepreciation(HEUTE)).map(({ year, count }) => [year, count])).toContainEqual([2026, 1]);
-      await expect(buchhaltung.afaBuchenStand(2026, HEUTE)).resolves.toBeDefined();
+      expect(await buchhaltung.afaBuchenStand(2026, HEUTE)).toMatchObject({ anlagen: 1, buchbar: true });
 
       const { exportYear } = await import("../archiv/export.ts");
       const { jahreMitDaten } = await import("../archiv/vollexport-jahre.ts");
       const teile: Uint8Array[] = [];
       for await (const teil of exportYear(2026)) teile.push(teil);
-      expect(teile.length).toBeGreaterThan(0);
+      const zip = unzipSync(Buffer.concat(teile));
+      expect(Object.entries(zip).some(([name, inhalt]) => name.endsWith(".csv") && strFromU8(inhalt).includes("Laptop"))).toBe(true);
       expect(await jahreMitDaten(new Date(`${HEUTE}T12:00:00Z`))).toContain(2026);
     },
     60_000,
@@ -141,12 +143,13 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
   }, 60_000);
 
   it("Vorschau und Übernahme nennen den späten ersten Tag in Haben, auch bei degressiver AfA", async () => {
-    const { previewCsvImport } = await import("../datenimport/csv-import.ts");
+    const { previewCsvImport, csvImportOptionsSchema } = await import("../datenimport/csv-import.ts");
     const { previewSevdeskAssets } = await import("../archiv/sevdesk-anlagen.ts");
-    const datei = "Bezeichnung;Art;Abschreibung;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer (Jahre);Restbuchwert\nPresse;Sonstiges;degressiv;01.08.2025;10000;10;9000\n";
+    const datei =
+      "Bezeichnung;Art;Abschreibung;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer (Jahre);Restbuchwert\nPresse;Sonstiges;degressiv;01.08.2025;10000;10;9000\n";
     const meldung = "Erster Tag in Haben: Wähle einen Tag bis zum 31.12.2100.";
-    const optionen = { kind: "anlagen" as const, encoding: "auto" as const, stichtag: "9999-01-01" };
-    await expect(previewCsvImport(new TextEncoder().encode(datei), (await import("../datenimport/csv-import.ts")).csvImportOptionsSchema.parse(optionen))).rejects.toThrow(meldung);
+    const optionen = csvImportOptionsSchema.parse({ kind: "anlagen", stichtag: "9999-01-01" });
+    await expect(previewCsvImport(new TextEncoder().encode(datei), optionen)).rejects.toThrow(meldung);
     await expect(previewSevdeskAssets("9999-01-01")).rejects.toThrow(meldung);
   }, 60_000);
 
@@ -163,14 +166,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
       leaseEnd: null,
       note: "",
     });
-    await expect(buchhaltung.afaBuchenStand(2026, HEUTE)).resolves.toBeDefined();
+    expect(await buchhaltung.afaBuchenStand(2026, HEUTE)).toMatchObject({ anlagen: 1, fahrzeuge: [], buchbar: true });
     expect(await buchhaltung.listLeasedVehicles(2026)).toHaveLength(1);
   }, 60_000);
 
   it("Beleg „Anlagegut“ nennt das Datum, ein gewöhnlicher Beleg mit Jahr 9999 bleibt unbuchbar", async () => {
     await expect(buchen("9999-05-01", "anlage")).rejects.toThrow("Die Anlage käme am 01.05.9999 ins Verzeichnis, möglich ist es bis zum 31.12.2100");
     await expect(buchen("2101-05-01", "anlage")).rejects.toThrow("Die Anlage käme am 01.05.2101 ins Verzeichnis");
-    await expect(buchen("9999-05-01", "buero")).rejects.toThrow();
+    await expect(buchen("9999-05-01", "buero")).rejects.toThrow("Invalid Date");
     expect((await sql`select count(*)::int as n from journal_entries`)[0]?.n).toBe(0);
     expect((await sql`select count(*)::int as n from assets`)[0]?.n).toBe(0);
   }, 60_000);
@@ -181,6 +184,22 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
     expect(bookingIssueList(document, amounts, HEUTE, positionen)).toEqual([
       { text: "Die Anlage käme am 01.05.9999 ins Verzeichnis, möglich ist es bis zum 31.12.2100", feld: "documentDate" },
     ]);
+    // Erwerb mit später Rechnung: Die Anlage kommt im Monat nach der Lieferung ins Verzeichnis (#2139)
+    const erwerb = { ...document, reverseCharge: "ig_erwerb" as const, documentDate: "2101-03-15" };
+    const spaet = (serviceFrom: string) =>
+      bookingIssueList({ ...erwerb, serviceFrom }, amounts, HEUTE, positionen).filter(({ text }) => text.startsWith("Die Anlage käme"));
+    expect(spaet("2100-11-10")).toEqual([]);
+    expect(spaet("2101-01-10")).toHaveLength(1);
+  }, 60_000);
+
+  it("an einer gebuchten Anlage bleibt die Bezeichnung änderbar", async () => {
+    const { id } = await buchhaltung.createAsset(actor, laptop);
+    await buchhaltung.bookDepreciation(actor, 2026, HEUTE);
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update assets set acquisition_date = '2206-05-01', opening_date = '2206-05-01' where id = ${id}`;
+    });
+    expect(await buchhaltung.updateAsset(actor, id, { name: "Laptop alt" })).toMatchObject({ name: "Laptop alt", acquisitionDate: "2206-05-01" });
   }, 60_000);
 
   it("eine vor #3804 aus einem Beleg gebuchte Anlage behält ihr Datum, die Bezeichnung bleibt änderbar", async () => {

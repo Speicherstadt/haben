@@ -175,7 +175,7 @@ Diese Fälle lehnt der Import ab, weil Haben sonst im Jahr des ersten Tages in H
 | Fall | Warum |
 | --- | --- |
 | Erster Tag in Haben kein Monatserster | Der Import sperrt die ganze Datei: Haben schreibt ab dem Monat des ersten Tages ab, nimm den Monatsersten. |
-| Erster Tag in Haben oder Anschaffungsdatum nach dem 31.12.2100 | Ein vertipptes Jahr. Beim ersten Tag in Haben sperrt der Import die ganze Datei. |
+| Erster Tag in Haben nach dem 31.12.2100 | Ein vertipptes Jahr; der Import sperrt die ganze Datei. |
 | Anschaffung am oder nach dem ersten Tag in Haben | Das ist ein Zugang, keine Übernahme. Buche den Beleg mit der Kategorie **Anlagegut**; dann stimmen Vorsteuer und Anlagekonto ([Anschaffung per Beleg](anlagen.md#anschaffung-per-beleg)). |
 | GWG oder Computer mit einem Jahr aus einem Vorjahr mit Restbuchwert über 0 | Beide sind im Anschaffungsjahr voll abgeschrieben. |
 | Linear mit abgelaufener Nutzungsdauer und Restbuchwert über 0, Sammelposten nach fünf Jahren mit Restbuchwert | Der Rest müsste schon abgeschrieben sein. |

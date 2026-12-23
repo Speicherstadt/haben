@@ -170,7 +170,7 @@ Aus Lexoffice und den meisten anderen Programmen kommt kein Anlagenverzeichnis �
 | Erster Tag in Haben | in der Regel der 01.01. des ersten Jahres, das du in Haben buchst; ein Monatserster oder der Anschaffungstag |
 | Restbuchwert zum Vortag | Buchwert am Tag davor, beim 01.01. der 31.12. des Vorjahres laut bisheriger Buchhaltung |
 
-Anschaffungsdatum, erster Tag in Haben und Abgang gehen bis zum 31.12.2100. Ein späteres Datum ist fast immer ein Tippfehler, etwa 2206 statt 2026; Haben meldet es am Feld. Auch ein Beleg mit der Kategorie **Anlagegut** lässt sich mit einem späteren Tag nicht buchen. Eine schon übernommene Anlage mit so einem Datum steht in keinem Jahr der Liste: Öffne sie über die Suche und trag das richtige Datum ein.
+Anschaffungsdatum, erster Tag in Haben und Abgang gehen bis zum 31.12.2100. Ein späteres Datum ist fast immer ein Tippfehler, etwa 2206 statt 2026; Haben meldet es am Feld. Auch ein Beleg mit der Kategorie **Anlagegut** lässt sich mit einem späteren Tag nicht buchen. Eine schon übernommene Anlage, deren Anschaffungsdatum oder erster Tag in Haben danach liegt, steht in keinem Jahr der Liste: Öffne sie über die Suche und trag das richtige Datum ein.
 
 Ab dem Monat des ersten Tages in Haben schreibt Haben den Restbuchwert über die restliche Nutzungsdauer ab. Beispiel: Ein Auto für 36.000 € vom März 2024 mit sechs Jahren Nutzungsdauer hat zum 01.01.2026 noch 50 Monate. Bei einem Restbuchwert von 25.000 € sind das 6.000 € im Jahr.
 

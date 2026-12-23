@@ -94,6 +94,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /anlagen (Postgres, #3467)", () 
     expect(schemas.assetListSchema.parse(json).data.map((a) => [a.id, a.status])).toEqual([[assetId, "active"]]);
   });
 
+  it("zählt einen Abgang im August bei einem Wirtschaftsjahr ab Juli erst zum folgenden", async () => {
+    await sql`update company set rechtsform = 'gmbh', wirtschaftsjahr_beginn = 7`;
+    const { assetId } = await kaufMitBeleg("2026-03-10", 1_200_000, { name: "Fräse", kind: "sonstiges", method: "linear", usefulLifeMonths: 84 });
+    await sql`update assets set disposal_date = '2026-08-15' where id = ${assetId}`;
+    const t = await token(["anlagen:lesen"]);
+    const jahre = async (status: string) =>
+      Promise.all([2026, 2027].map(async (year) => schemas.assetListSchema.parse((await get(t, `/anlagen?year=${year}&status=${status}`)).json).data.length));
+    expect(await jahre("active")).toEqual([1, 0]);
+    expect(await jahre("disposed")).toEqual([0, 1]);
+  });
+
   it("liefert dieselben Anlagen, AfA und Restbuchwerte wie das Anlagenverzeichnis, linear und degressiv", async () => {
     const fraese = await kaufMitBeleg("2026-03-10", 1_200_000, { name: "Fräse", kind: "sonstiges", method: "linear", usefulLifeMonths: 84 });
     const presse = await kaufMitBeleg("2025-07-01", 1_000_000, { name: "Presse", kind: "sonstiges", method: "degressiv", usefulLifeMonths: 120 });

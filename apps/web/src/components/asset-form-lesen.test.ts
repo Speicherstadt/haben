@@ -52,6 +52,13 @@ describe("readAsset", () => {
     expect(gesperrt.values).not.toBeNull();
   });
 
+  it("verlangt bei der Übernahme Anschaffungsdatum und Restbuchwert, 0 € ist einer", () => {
+    const uebernahme = { ...assetState(pkw), openingDate: "2026-04-01", openingBookValue: "0,00" };
+    expect(readAsset(uebernahme, true).values).toMatchObject({ openingBookValue: 0 });
+    expect(readAsset({ ...uebernahme, openingBookValue: "" }, true).values).toBeNull();
+    expect(readAsset({ ...uebernahme, acquisitionDate: "" }, true).values).toBeNull();
+  });
+
   it("verlangt als ersten Tag in Haben einen Monatsersten oder den Anschaffungstag (#2714)", () => {
     const uebernahme = { ...assetState({ ...pkw, acquisitionDate: "2025-10-01" }), openingDate: "2025-12-31", openingBookValue: "1.140,00" };
     const falsch = readAsset(uebernahme, true);
