@@ -150,6 +150,53 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     expect(jahre).toEqual([...mitInhalt, 2025].sort((a, b) => a - b));
   }, 60_000);
 
+  it("bietet beim Download dieselben Jahre an, die neuesten zuerst, ohne die, die er ablehnt (#3803)", async () => {
+    const [vor, nach] = ["1998-06-15", "2101-06-15"];
+    await sql`insert into quotes (id, status, number, locked_at, issue_date, valid_until, net, tax, gross)
+      values (${ID}, 'final', 'AN-V', now(), ${vor}, ${vor}, 100, 19, 119), (${ID2}, 'final', 'AN-N', now(), ${nach}, ${nach}, 100, 19, 119)`;
+    try {
+      const alle = new Set(await auswahl.jahreMitDaten(NOW));
+      expect([...alle]).toEqual(expect.arrayContaining([1998, 2101]));
+      expect(await auswahl.archivJahre(NOW)).toEqual([...alle].filter((jahr) => jahr >= 2000 && jahr <= 2100).sort((a, b) => b - a));
+    } finally {
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from quotes where id in (${ID}, ${ID2})`;
+      });
+    }
+  });
+
+  it("findet die Jahre des Anlagenverzeichnisses auch mit Erinnerungswert und bei Privatnutzung nach der letzten AfA", async () => {
+    const auto = JSON.stringify({ listPrice: 3000000, drive: "verbrenner", rate: 100, vat: false });
+    await sql`insert into assets (id, name, kind, method, account, acquisition_date, cost, useful_life_months, disposal_date, memo_value, private_use) values
+      (${ID}, 'Regal', 'sonstiges', 'linear', '0410', '2017-01-01', 90000, 12, '2018-12-31', true, null),
+      (${ID2}, 'Auto', 'kfz', 'linear', '0320', '2020-01-01', 1200000, 12, '2021-06-30', false, ${auto}::text::jsonb)`;
+    try {
+      const { assetsOfYear } = await import("./export-bookings.ts");
+      const jahre = await auswahl.jahreMitDaten(NOW);
+      const mitZeile: number[] = [];
+      for (let jahr = 2017; jahr <= 2021; jahr++) if ((await assetsOfYear(jahr)).length > 0) mitZeile.push(jahr);
+      expect(mitZeile).toEqual([2017, 2018, 2020, 2021]);
+      expect([...new Set(jahre)].filter((jahr) => jahr >= 2017 && jahr <= 2021).sort()).toEqual(mitZeile);
+    } finally {
+      await sql`delete from assets where id in (${ID}, ${ID2})`;
+    }
+  });
+
+  it("lädt Anlagen und Fahrzeuge einmal, nicht für jedes Jahr", async () => {
+    const mal = async (tabelle: string) => {
+      mitschrift.abfragen = [];
+      try {
+        await auswahl.jahreMitDaten(NOW);
+        return mitschrift.abfragen.filter((abfrage) => new RegExp(`from "${tabelle}"`).test(abfrage)).length;
+      } finally {
+        mitschrift.abfragen = null;
+      }
+    };
+    expect(await mal("assets")).toBe(1);
+    expect(await mal("leased_vehicles")).toBe(1);
+  });
+
   it("nimmt bei abweichendem Wirtschaftsjahr auch das laufende mit, das nach dem nächsten Kalenderjahr heißt", async () => {
     // Beginn im Juli: Der Kauf im August 2026 gehört ins Wirtschaftsjahr 2026/27 und steht nur im Anlagenverzeichnis 2027
     await sql`update company set wirtschaftsjahr_beginn = 7`;
