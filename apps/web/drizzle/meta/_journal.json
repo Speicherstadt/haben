@@ -4047,6 +4047,13 @@
       "when": 1798061970130,
       "tag": "0577_inbox_unveraendert",
       "breakpoints": true
+    },
+    {
+      "idx": 578,
+      "version": "7",
+      "when": 1798063978788,
+      "tag": "0578_belegart_gutschrift",
+      "breakpoints": true
     }
   ]
 }

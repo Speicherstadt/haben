@@ -121,8 +121,8 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
   it("nennt sie in der E-Mail, auch im Namen des Anhangs", async () => {
     const entwurf = await mail.invoiceMailDraft(await uebernehmen("gutschrift"));
     expect(entwurf.subject).toContain("Gutschrift GS-2026-12");
-    expect(entwurf.text).toContain("Gutschrift");
-    expect(`${entwurf.subject} ${entwurf.text}`).not.toMatch(/Rechnung/);
+    expect(entwurf.body).toContain("Gutschrift");
+    expect(`${entwurf.subject} ${entwurf.body}`).not.toMatch(/Rechnung/);
     expect(entwurf.attachments).toEqual(["Gutschrift-GS-2026-12-Erika-Mustermann.pdf"]);
     expect((await mail.invoiceMailDraft(await uebernehmen("rechnung"))).subject).toContain("Rechnung SHOP-1042");
   });
@@ -140,7 +140,7 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
     expect(gutschrift.entwurf.invoice.documentType).toBe("gutschrift");
     expect(gutschrift.intro).toContain("Für die folgende Gutschrift");
     expect(gutschrift.mail.subject).toBe("Zahlungserinnerung zur Gutschrift GS-2026-12");
-    expect(gutschrift.mail.text).toContain("zur Gutschrift GS-2026-12 vom 02.10.2026");
+    expect(gutschrift.mail.body).toContain("zur Gutschrift GS-2026-12 vom 02.10.2026");
     const rechnung = await mahnen("rechnung");
     expect(rechnung.intro).toContain("Für die folgende Rechnung");
     expect(rechnung.mail.subject).toBe("Zahlungserinnerung zur Rechnung SHOP-1042");

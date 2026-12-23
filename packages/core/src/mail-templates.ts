@@ -6,6 +6,7 @@
  */
 
 import { BELEG_PLATZHALTER } from "./beleg-platzhalter.ts";
+import { type Belegart, belegartWorte } from "./belegart.ts";
 import type { PlaceholderCatalog } from "./placeholders.ts";
 
 export type MailLanguage = "de" | "en";
@@ -89,6 +90,19 @@ export const MAIL_TEMPLATE_KEYS: string[] = Object.entries(MAIL_TEMPLATE_KINDS).
   k.languages.map((language) => mailTemplateKey(kind as MailTemplateKind, language)),
 );
 
+/** Standardtext der Mahnung; zu einer erhaltenen Gutschrift nennt er diese (#3744) */
+const mahnungVorlage = (art: Belegart): MailTemplate => ({
+  subject: `{stufe} zur ${belegartWorte(art).wort} {nummer}`,
+  body: `Guten Tag,
+
+anbei erhalten Sie unsere {stufe} zur ${belegartWorte(art).wort} {nummer} vom {datum}. Bitte überweisen Sie den offenen Betrag von {betrag} bis zum {frist}.
+
+Sollten Sie inzwischen bezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.
+
+Mit freundlichen Grüßen
+{firma}`,
+});
+
 /** Eingebaute Standardtexte je Gruppe und Sprache; {art} nennt die genaue Art („Abschlagsrechnung“, „Corrective invoice“) */
 export const DEFAULT_MAIL_TEMPLATES: Record<"rechnung" | "angebot" | "mahnung", Partial<Record<MailLanguage, MailTemplate>>> = {
   rechnung: {
@@ -135,19 +149,7 @@ Kind regards
 {firma}`,
     },
   },
-  mahnung: {
-    de: {
-      subject: "{stufe} zur Rechnung {nummer}",
-      body: `Guten Tag,
-
-anbei erhalten Sie unsere {stufe} zur Rechnung {nummer} vom {datum}. Bitte überweisen Sie den offenen Betrag von {betrag} bis zum {frist}.
-
-Sollten Sie inzwischen bezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.
-
-Mit freundlichen Grüßen
-{firma}`,
-    },
-  },
+  mahnung: { de: mahnungVorlage("rechnung") },
 };
 
 /**
@@ -201,10 +203,11 @@ export function mailTemplateChoices(
   named: readonly MailNamedTemplate[] | null | undefined,
   kind: MailTemplateKind,
   language: MailLanguage,
+  art?: Belegart,
 ): MailTemplateChoice[] {
   const entry = MAIL_TEMPLATE_KINDS[kind];
   const lang: MailLanguage = (entry.languages as readonly MailLanguage[]).includes(language) ? language : "de";
-  const standard = resolveMailTemplate(templates, kind, lang);
+  const standard = resolveMailTemplate(templates, kind, lang, art);
   const kinds: MailTemplateKind[] = entry.general ? [kind, entry.general] : [kind];
   const own = (named ?? [])
     .filter((t) => t.language === lang && kinds.includes(t.kind))
@@ -218,13 +221,14 @@ export type MailTemplateSource = { kind: MailTemplateKind } | "standard";
 
 /**
  * Wirksame Vorlage für Art und Sprache: eigene Vorlage der Art, sonst die allgemeine der Gruppe in derselben Sprache,
- * sonst der Standardtext. Gibt es die Art in der Sprache nicht (Mahnung auf Englisch), gilt die deutsche.
+ * sonst der Standardtext. Gibt es die Art in der Sprache nicht (Mahnung auf Englisch), gilt die deutsche. `art` ist die
+ * Belegart der gemahnten Rechnung: Zu einer erhaltenen Gutschrift nennt der Standardtext diese; eigene Vorlagen bleiben.
  */
-export function resolveMailTemplate(templates: MailTemplates | null | undefined, kind: MailTemplateKind, language: MailLanguage): MailTemplate {
+export function resolveMailTemplate(templates: MailTemplates | null | undefined, kind: MailTemplateKind, language: MailLanguage, art?: Belegart): MailTemplate {
   const entry = MAIL_TEMPLATE_KINDS[kind];
   const lang: MailLanguage = (entry.languages as readonly MailLanguage[]).includes(language) ? language : "de";
   const chain: MailTemplateKind[] = entry.general ? [kind, entry.general] : [kind];
-  const fallback = DEFAULT_MAIL_TEMPLATES[entry.group][lang] ?? DEFAULT_MAIL_TEMPLATES[entry.group].de!;
+  const fallback = entry.group === "mahnung" ? mahnungVorlage(art) : (DEFAULT_MAIL_TEMPLATES[entry.group][lang] ?? DEFAULT_MAIL_TEMPLATES[entry.group].de!);
   const pick = (field: keyof MailTemplate) =>
     chain.map((k) => templates?.[mailTemplateKey(k, lang)]?.[field]?.trim()).find((value) => value) ?? fallback[field];
   return { subject: pick("subject"), body: pick("body") };

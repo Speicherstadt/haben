@@ -87,8 +87,9 @@ test("Detailseite: Titel, Tab, Datum und Rückfrage nennen die Gutschrift", asyn
 
   await page.getByRole("button", { name: "Stornieren" }).click();
   const frage = page.getByRole("dialog");
-  await expect(frage).toContainText(`Gutschrift ${GUTSCHRIFT}`);
-  await expect(frage).not.toContainText(`Rechnung ${GUTSCHRIFT}`);
+  await expect(frage).toContainText("Gutschrift stornieren?");
+  await expect(frage).toContainText(GUTSCHRIFT);
+  await expect(frage).not.toContainText("Rechnung stornieren");
   await frage.getByRole("button", { name: "Abbrechen" }).click();
 });
 

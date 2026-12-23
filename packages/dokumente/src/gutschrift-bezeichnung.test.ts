@@ -50,7 +50,7 @@ describe("Mahnung zu einer erhaltenen Gutschrift", () => {
     expect(data.reference).toBe("zur Gutschrift GS-2026-12 vom 02.09.2026");
     expect(data.docTitle).toContain("zur Gutschrift GS-2026-12");
     expect(data.meta).toContainEqual({ label: "Nummer der Gutschrift", value: "GS-2026-12" });
-    expect(data.rows[0]!.label).toBe("Offener Betrag");
+    expect(data.rows[0]!.label).toBe("Offener Gutschriftbetrag");
     expect(data.payment).toContain("unter Angabe der Gutschrift GS-2026-12");
     expect(data.paymentDetails!.reference).toBe("Gutschrift GS-2026-12");
     expect(data.invoiceLabels).toEqual({ number: "Gutschrift", date: "Gutschriftdatum" });
@@ -102,7 +102,7 @@ describe("Storno und Korrektur zu einer erhaltenen Gutschrift", () => {
       const doc = { ...sampleDocument({ kind }), corrects: { ...corrects, documentType: "gutschrift" as const } };
       expect(pdfData(doc)).toMatchObject({ title: titel, reference: "zur Gutschrift GS-2026-12 vom 02.09.2026", payment: satz });
       expect(pdfData({ ...doc, language: "en" })).toMatchObject({
-        reference: "relating to self-billed invoice GS-2026-12 of 2 September 2026",
+        reference: "relating to self-billed invoice GS-2026-12 of 2 Sept 2026",
         payment: original,
       });
     });

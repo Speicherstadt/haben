@@ -218,7 +218,7 @@ function entryNumber(row: ContactHistoryRow): string {
 }
 
 function entryKind(row: ContactHistoryRow, kontenrahmen: Kontenrahmen): string {
-  if (row.kind === "rechnung") return invoiceTitle(row.invoiceKind, row.variant);
+  if (row.kind === "rechnung") return invoiceTitle(row.invoiceKind, row.variant, row.documentType);
   if (row.kind === "archiv") return LEGACY_TYPES[row.type] ?? row.type;
   return belegArt(row, kontenrahmen);
 }

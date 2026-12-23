@@ -7,6 +7,7 @@ import { ansprechpartnerSnapshot, loadCompany, loadLetterhead, loadUnitCodes, wi
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { deductedRefs } from "./advance-deductions.ts";
 import { buyerFrom, documentFor, draftSeller } from "./invoice-document.ts";
+import { documentReference } from "./invoice-finalize-columns.ts";
 import { loadReplacement } from "./invoice-replacement.ts";
 import { getInvoice } from "./invoices.ts";
 import { timesheetEntries } from "./stundennachweis.ts";
@@ -55,7 +56,7 @@ export async function invoiceDraftPdf(id: string): Promise<DraftPdf | null> {
       await draftSeller(db, company, invoice),
       buyer,
       "",
-      prior?.number ? { number: prior.number, issueDate: prior.issueDate } : null,
+      documentReference(prior),
       await deductedRefs(lines),
       await directDebitFor(invoice, company, db),
       await loadUnitCodes(),

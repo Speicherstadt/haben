@@ -1,4 +1,4 @@
-import { mailTemplateChoices, type MailLanguage, type MailTemplateKind } from "@haben/core";
+import { type InvoiceDocumentType, mailTemplateChoices, type MailLanguage, type MailTemplateKind } from "@haben/core";
 import type { loadMailSettings } from "../mail/index.ts";
 import { fillTemplate } from "./beleg-platzhalter.ts";
 
@@ -12,11 +12,13 @@ export function mailChoices(
   language: MailLanguage,
   documentValues: Record<string, string>,
   senderName: string,
+  /** Belegart der gemahnten Rechnung: Der Standardtext der Mahnung nennt eine erhaltene Gutschrift so (#3744) */
+  documentType?: InvoiceDocumentType | null,
 ) {
   // Ohne Profilnamen liefert SSO die E-Mail-Adresse (oidc.ts). Sie gehört nicht in die Grußformel.
   const absender = senderName.includes("@") ? "" : senderName.trim().replace(/\s+/g, " ");
   const values = { ...documentValues, absender };
-  return mailTemplateChoices(settings?.templates, settings?.namedTemplates, kind, language).map((c) => ({
+  return mailTemplateChoices(settings?.templates, settings?.namedTemplates, kind, language, documentType).map((c) => ({
     id: c.id,
     name: c.name,
     subject: fillTemplate(c.subject, values),

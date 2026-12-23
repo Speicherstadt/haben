@@ -3,6 +3,7 @@ import type {
   PaymentPlanRow,
   PlanTemplate,
   FinalizedCircleRef,
+  InvoiceDocumentType,
   Bundesland,
   KleinunternehmerStand,
   PriceMode,
@@ -182,7 +183,13 @@ type GespeicherterEntwurf = {
   /** Stand des geladenen Entwurfs (draft-version.ts); festgeschrieben wird nur er oder der zuletzt hier gespeicherte */
   version: string | null;
   issues: string[];
-  corrects?: { number: string | null; issueDate: string; finalInvoiceGross?: number | null; buyer?: { kundennummer?: string } | null } | null;
+  corrects?: {
+    number: string | null;
+    issueDate: string;
+    documentType?: InvoiceDocumentType | null;
+    finalInvoiceGross?: number | null;
+    buyer?: { kundennummer?: string } | null;
+  } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
   replaces?: { id: string; number: string | null; leistungstag?: string } | null;
   /** Entwurf einer Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen (#2079) */

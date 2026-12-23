@@ -82,8 +82,8 @@ async function createOnce(actor: string, input: DunningInput, today: string): Pr
 }
 
 /** Eingabe wie das Formular sie vorschlägt: Frist, Gebühr der Stufe, Einleitung und Schluss aus den Einstellungen */
-async function vorgaben(invoiceId: string, { today, level, flatFee, interest }: ExternalDunningInput): Promise<DunningInput> {
-  const [{ dunning }, texts] = await Promise.all([loadCompany(), mahnTexte()]);
+async function vorgaben({ id: invoiceId, documentType }: Invoice, { today, level, flatFee, interest }: ExternalDunningInput): Promise<DunningInput> {
+  const [{ dunning }, texts] = await Promise.all([loadCompany(), mahnTexte(documentType)]);
   const fee = dunning.fees[String(level) as "1" | "2" | "3"] ?? 0;
   return { invoiceId, level, dueDate: addDays(today, dunning.deadlineDays), fee, flatFee, interest, ...texts[level] };
 }
@@ -149,7 +149,7 @@ export async function dunExternalInvoice(
     return abgelehnt("unprocessable", `${EINGANG_OFFEN} ${keine}`);
   }
   if (before) return { ok: true, dunning: before, created: false, versand: await versenden(before) };
-  const { dunning, created } = await createOnce(actor, await vorgaben(id, input), input.today);
+  const { dunning, created } = await createOnce(actor, await vorgaben(checked.invoice, input), input.today);
   return { ok: true, dunning, created, versand: await versenden(dunning) };
 }
 

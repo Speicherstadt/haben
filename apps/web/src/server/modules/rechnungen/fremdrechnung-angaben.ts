@@ -1,4 +1,4 @@
-import { TAX_TREATMENT_KEYS, TAX_TREATMENTS } from "@haben/core";
+import { belegartWorte, TAX_TREATMENT_KEYS, TAX_TREATMENTS } from "@haben/core";
 import { z } from "zod";
 import { kennungAngabe } from "../kostenstellen/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
@@ -102,7 +102,7 @@ function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngabe
   const hinweise: string[] = [];
   if (angaben.number !== undefined && angaben.number !== xml.number) hinweise.push(gilt("Nummer", angaben.number, xml.number));
   if (angaben.issueDate !== undefined && angaben.issueDate !== xml.issueDate)
-    hinweise.push(gilt("Rechnungsdatum", datum(angaben.issueDate), datum(xml.issueDate)));
+    hinweise.push(gilt(belegartWorte(xml.art).datum, datum(angaben.issueDate), datum(xml.issueDate)));
   if (!ohneFaelligkeit && angaben.dueDate !== undefined && angaben.dueDate !== xml.dueDate)
     hinweise.push(gilt("Fälligkeit", datum(angaben.dueDate), datum(xml.dueDate)));
   const mitZeitraum = xml.serviceFrom !== null || xml.serviceTo !== null;

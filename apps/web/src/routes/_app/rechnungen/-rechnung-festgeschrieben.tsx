@@ -1,4 +1,4 @@
-import { DUNNING_LEVELS, formatEuro, positionNumbers, type DunningLevel } from "@haben/core";
+import { belegartWorte, DUNNING_LEVELS, formatEuro, positionNumbers, type DunningLevel } from "@haben/core";
 import { Link, useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -61,7 +61,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        <PdfVorschau src={`/api/rechnung/${invoice.id}/pdf`} title={`PDF der Rechnung ${invoice.number}`} />
+        <PdfVorschau src={`/api/rechnung/${invoice.id}/pdf`} title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`} />
         <div className="stack">
           <RechnungAngaben data={data} cancelled={cancelled} />
 
@@ -181,6 +181,7 @@ function MailKarte({
 /** Storno oder Rechnungskorrektur; das Storno erst nach der Rückfrage mit Nummer, Kunde und Betrag. Danach geht es zum neuen Beleg */
 function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<typeof useAction>, "busy" | "run"> }) {
   const { invoice, correctedBy } = data;
+  const { wort, mehrzahl } = belegartWorte(invoice.documentType);
   const router = useRouter();
   const navigate = useNavigate();
   const cancel = useServerFn(cancelFinalInvoice);
@@ -205,11 +206,11 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
     <section className="card" aria-labelledby="amend-heading">
       <h2 id="amend-heading">Korrigieren</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Festgeschriebene Rechnungen bleiben unverändert.
+        Festgeschriebene {mehrzahl} bleiben unverändert.
       </p>
       <ConfirmDialog
         open={confirming}
-        title="Rechnung stornieren?"
+        title={`${wort} stornieren?`}
         facts={[
           { label: "Nummer", value: invoice.number ?? "–" },
           ...(buyer ? [{ label: "Kunde", value: buyer.name }] : []),
@@ -226,6 +227,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
         </p>
       </ConfirmDialog>
       <KorrekturAktionen
+        art={invoice.documentType}
         busy={action.busy}
         positionen={data.lines.flatMap((line, i) => (line.deductionOf ? [] : [{ ...line, nummer: nummern[i]! }]))}
         waehrung={invoice.currency}

@@ -1,12 +1,14 @@
 import type { TaxTreatment } from "@haben/core";
-import { createElement } from "react";
+import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ForeignInvoiceCostCenters } from "./ForeignInvoiceCostCenters.tsx";
+import { CustomerSection } from "./ForeignInvoiceParts.tsx";
 import { TaxSection } from "./ForeignInvoiceTax.tsx";
 import { nummerOf } from "./postfach-ausgang-helfer.ts";
 import { PostfachAusgangTabelle } from "./PostfachAusgangTabelle.tsx";
 import { treatmentHint } from "./treatment-hint.ts";
+import { UmsatzgrenzeDialog } from "./UmsatzgrenzeDialog.tsx";
 
 /*
  * #3744: Ist der Haken „Der Kunde hat diese Rechnung ausgestellt (Gutschrift)“ gesetzt, spricht auch das übrige Formular
@@ -45,7 +47,7 @@ const text = (html: string) => html.replace(/<select[\s\S]*?<\/select>/g, " ").r
 
 describe("Upload-Formular einer Gutschrift (#3744)", () => {
   it.each(BEHANDLUNGEN)("Steuer, %s: spricht nirgends von der Rechnung", (treatment) => {
-    for (const kleinunternehmer of [false, true]) expect(text(steuer(treatment, "gutschrift", kleinunternehmer))).not.toMatch(/Rechnung(?!en nach)/);
+    for (const kleinunternehmer of [false, true]) expect(text(steuer(treatment, "gutschrift", kleinunternehmer))).not.toMatch(/Rechnung/);
   });
 
   it("Steuer, Rechnung: bleibt wie bisher", () => {
@@ -58,6 +60,37 @@ describe("Upload-Formular einer Gutschrift (#3744)", () => {
     expect(treatmentHint("ig_lieferung", false, undefined, "gutschrift")).toContain("zur Gutschrift aufbewahren");
     expect(treatmentHint("kleinunternehmer", false, true, "gutschrift")).toContain("Die Gutschrift bleibt nach § 19 UStG");
     expect(treatmentHint("kleinunternehmer", false, true, "gutschrift")).toContain("nicht das Gutschriftdatum");
+  });
+
+  it("Hinweis unter dem Kunden und Rückfrage zur Umsatzgrenze nennen die Belegart", () => {
+    const kunde = (art: "rechnung" | "gutschrift") =>
+      text(
+        renderToStaticMarkup(
+          createElement(CustomerSection, {
+            art,
+            proposal: { buyerName: "Printshop Nord GmbH", contactId: null } as ComponentProps<typeof CustomerSection>["proposal"],
+            customers: [],
+            contactId: "",
+            onContactId: () => {},
+            onNewContact: () => {},
+            onContactSaved: () => {},
+          }),
+        ),
+      );
+    expect(kunde("gutschrift")).toContain("Auf der Gutschrift: Printshop Nord GmbH.");
+    expect(kunde("rechnung")).toContain("Auf der Rechnung: Printshop Nord GmbH.");
+    const grenze = (art?: "gutschrift") =>
+      renderToStaticMarkup(
+        createElement(UmsatzgrenzeDialog, {
+          warnung: { umsatz: 9_900_000, rechnung: 200_000, grenze: 10_000_000 },
+          action: "übernehmen",
+          onClose: () => {},
+          onConfirm: () => {},
+          ...(art ? { art } : {}),
+        }),
+      );
+    expect(grenze("gutschrift")).toContain("Gutschrift trotz möglicher Überschreitung der Umsatzgrenze übernehmen?");
+    expect(grenze()).toContain("Rechnung trotz möglicher Überschreitung der Umsatzgrenze übernehmen?");
   });
 
   it("Kostenstellen gelten für die ganze Gutschrift", () => {

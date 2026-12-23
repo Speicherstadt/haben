@@ -9,9 +9,16 @@ describe("Worte je Belegart", () => {
       mehrzahl: "Gutschriften",
       nummer: "Nummer der Gutschrift",
       datum: "Gutschriftdatum",
+      betrag: "Gutschriftbetrag",
     });
     for (const ohne of ["rechnung", null, undefined] as const) {
-      expect(belegartWorte(ohne)).toEqual({ wort: "Rechnung", mehrzahl: "Rechnungen", nummer: "Rechnungsnummer", datum: "Rechnungsdatum" });
+      expect(belegartWorte(ohne)).toEqual({
+        wort: "Rechnung",
+        mehrzahl: "Rechnungen",
+        nummer: "Rechnungsnummer",
+        datum: "Rechnungsdatum",
+        betrag: "Rechnungsbetrag",
+      });
     }
   });
 });
