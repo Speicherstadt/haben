@@ -63,28 +63,41 @@ const waehrungNennen = (waehrung: string) =>
   `Der Beleg ist in ${waehrung}: net in lines und tax in amounts gelten in dieser Währung, nicht in Euro. Schick currency mit, damit das klar ist.`;
 const KONTIERUNG_GEAENDERT = "Mit dieser Änderung ergäben sich andere Beträge je Satz. Schick lines mit, damit klar ist, wie gebucht wird.";
 
-/** Ein Entwurf ohne Beträge; bei Fremdwährung ohne Kurs stehen nur die in Belegwährung da */
-const ohneBetrag = (positionen: readonly Belegposition[]) => positionen.every((p) => p.net === 0 && p.tax === 0 && !p.originalNet);
+type Satzbetrag = Pick<typeof schema.documentAmounts.$inferSelect, "net" | "tax" | "originalNet" | "originalTax">;
+
+/** Ein Entwurf ohne Beträge; bei Fremdwährung ohne Kurs stehen nur die in Belegwährung da, die Steuer laut Beleg nur je Satz */
+const ohneBetrag = (positionen: readonly Belegposition[], saetze: readonly Satzbetrag[]) =>
+  positionen.every((p) => p.net === 0 && p.tax === 0 && !p.originalNet) && saetze.every((a) => a.net === 0 && a.tax === 0 && !a.originalNet && !a.originalTax);
 
 /** Eine Position, deren Zuordnung die API beim Ersetzen verlöre: Kostenstelle, eigenes Konto, Verweis oder Fläche */
 const mitZuordnung = (p: Belegposition) => Boolean(p.kost1Id || p.kost2Id || p.ownAccountId || p.parentId != null || p.allocation);
 
 /** Ob die Änderung sagt, in welcher Währung ihre Beträge stehen, und beim Wechsel der Währung neue mitbringt */
-function waehrungProblem(aenderung: BelegAenderung, doc: Document, positionen: readonly Belegposition[]): FreigabeHinweis | null {
+function waehrungProblem(
+  aenderung: BelegAenderung,
+  doc: Document,
+  positionen: readonly Belegposition[],
+  saetze: readonly Satzbetrag[],
+): FreigabeHinweis | null {
   const { currency } = aenderung.felder;
   const mitBetraegen = Boolean(aenderung.positionen) || (aenderung.saetze ?? []).some((s) => s.tax !== undefined);
   if (currency === undefined) return doc.currency !== "EUR" && mitBetraegen ? { path: "currency", message: waehrungNennen(doc.currency) } : null;
-  if (currency === doc.currency || aenderung.positionen || ohneBetrag(positionen)) return null;
+  if (currency === doc.currency || aenderung.positionen || ohneBetrag(positionen, saetze)) return null;
   return positionen.some(mitZuordnung) ? { path: "currency", message: WAEHRUNG_NUR_IN_HABEN } : { path: "lines", message: WAEHRUNG_NUR_MIT_LINES };
 }
 
 /** Ob die Änderung die Positionen ersetzen dürfte oder müsste; ein anderer Zahlbetrag verlangt sie ausdrücklich, ein Entwurf ohne Beträge hat keinen */
-function positionenProblem(aenderung: BelegAenderung, doc: Document, positionen: readonly Belegposition[]): FreigabeHinweis | null {
+function positionenProblem(
+  aenderung: BelegAenderung,
+  doc: Document,
+  positionen: readonly Belegposition[],
+  saetze: readonly Satzbetrag[],
+): FreigabeHinweis | null {
   const zugeordnet = positionen.some(mitZuordnung);
   if (aenderung.positionen) return zugeordnet ? { path: "lines", message: ERSETZEN_NUR_IN_HABEN } : null;
   const { reverseCharge } = aenderung.felder;
   if (reverseCharge === undefined || Boolean(reverseCharge) === Boolean(doc.reverseCharge)) return null;
-  if (ohneBetrag(positionen)) return null;
+  if (ohneBetrag(positionen, saetze)) return null;
   return zugeordnet ? { path: "reverseCharge", message: WECHSEL_NUR_IN_HABEN } : { path: "lines", message: ZAHLBETRAG_NUR_MIT_LINES };
 }
 
@@ -153,7 +166,7 @@ function haekchenWieImFormular(eingabe: DocumentInput, felder: BelegAenderung["f
     eingabe.reverseCharge,
   );
   const gutschriftUeberBank = gross < 0 && eingabe.payment === "bank";
-  const teilleistungen = eingabe.reverseCharge === "eu" && gross >= 0 && mehrereTeilleistungsmonate(eingabe.serviceFrom, eingabe.serviceTo);
+  const teilleistungen = !fremd && eingabe.reverseCharge === "eu" && gross >= 0 && mehrereTeilleistungsmonate(eingabe.serviceFrom, eingabe.serviceTo);
   return {
     erstattetBezahltes: felder.erstattetBezahltes ?? (Boolean(eingabe.erstattetBezahltes) && gutschriftUeberBank),
     teilleistungen13b: felder.teilleistungen13b ?? (Boolean(eingabe.teilleistungen13b) && teilleistungen),
@@ -177,7 +190,7 @@ export async function belegMitVersionAendern(actor: string, id: string, version:
       if (grund) return abgelehnt("unprocessable", `${grund} Ändere den Beleg dort.`);
       const amounts = await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
       const positionen = await loadPositionen(id, tx);
-      const problem = waehrungProblem(aenderung, doc, positionen) ?? positionenProblem(aenderung, doc, positionen);
+      const problem = waehrungProblem(aenderung, doc, positionen, amounts) ?? positionenProblem(aenderung, doc, positionen, amounts);
       if (problem) return abgelehnt("unprocessable", problem.message, [problem]);
       const stand = eingabeAusStand(doc, amounts, positionen);
       const waehrung = aenderung.felder.currency ?? doc.currency;

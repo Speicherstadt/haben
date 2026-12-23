@@ -241,6 +241,40 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege in Fremdwährung (#439, Post
     expect((await sql`select kost1_id from document_splits where document_id = ${mitKostenstelle}`)[0]!.kost1_id).toBe(kost1!.id);
   });
 
+  it("verlangt lines beim Wechsel auch, solange der Kurs fehlt und Euro 0 ist, selbst wenn der Beleg nur Steuer nennt", async () => {
+    const mitNetto = await beleg({ documentDate: "2026-10-15" });
+    const nurSteuer = await beleg({
+      documentDate: "2026-10-15",
+      positions: [{ category: "software", taxRate: 1900, net: 0 }],
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 0, originalTax: 1_900 }],
+    } as Partial<Eingabe>);
+    for (const id of [mitNetto, nurSteuer]) {
+      const vorher = await lesen(id);
+      for (const felder of [{ currency: "GBP" }, { currency: "EUR" }, { reverseCharge: "drittland" }]) {
+        const antwort = await patchen(id, felder);
+        expect(antwort.status).toBe(422);
+        expect(antwort.json.error!.issues).toEqual([{ path: "lines", message: expect.any(String) }]);
+      }
+      expect(await lesen(id)).toEqual(vorher);
+    }
+  });
+
+  it("lässt Teilleistungen beim Wechsel in eine Fremdwährung wegfallen wie das Formular, der Beleg bleibt buchbar", async () => {
+    await kurs("2026-09", "1.250000");
+    const id = await beleg({
+      currency: "EUR",
+      reverseCharge: "eu",
+      supplierUstId: "ATU12345675",
+      serviceFrom: "2026-07-01",
+      serviceTo: "2026-09-30",
+      teilleistungen13b: true,
+      amounts: [{ taxRate: 1900, net: 30_000, tax: 5_700 }],
+    } as Partial<Eingabe>);
+    expect(await lesen(id)).toMatchObject({ teilleistungen13b: true });
+    expect((await patchen(id, { currency: "USD", lines: [zeile(30_000)] })).json).toMatchObject({ teilleistungen13b: false, net: 24_000 });
+    expect((await buchen(id)).json).toMatchObject({ status: "gebucht" });
+  });
+
   it("rechnet mit § 13b die Steuer aus dem Netto in Euro und lehnt eine andere ab", async () => {
     await kurs("2026-09", "1.170000");
     const id = await beleg();
@@ -266,6 +300,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege in Fremdwährung (#439, Post
       erstattetBezahltes: true,
     } as Partial<Eingabe>);
     expect((await patchen(id, { note: "x" })).json).toMatchObject({ erstattetBezahltes: true, gross: -9_520 });
+    expect((await patchen(id, { currency: "USD", lines: [zeile(-5_000)] })).json).toMatchObject({ erstattetBezahltes: true, gross: -4_760 });
     expect((await patchen(id, { currency: "USD", lines: [zeile(10_000)] })).json).toMatchObject({ erstattetBezahltes: false, gross: 9_520 });
   });
 

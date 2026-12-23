@@ -94,10 +94,13 @@ export const documentPatchSchema = z
       .boolean()
       .optional()
       .describe(
-        "Nur bei reverseCharge eu mit Leistungszeitraum über mehrere Monate: Teilleistungen je Monat. Ohne Angabe bleibt der Wert, solange er gilt, sonst fällt er weg wie im Formular",
+        "Nur in Euro und bei reverseCharge eu mit Leistungszeitraum über mehrere Monate: Teilleistungen je Monat. Ohne Angabe bleibt der Wert, solange er gilt, sonst fällt er weg wie im Formular",
       ),
     note: z.string().max(2000).optional(),
-    statedGross: betrag.nullable().optional().describe(`Gesamt laut Beleg, nur zum Abgleich mit den Positionen vor dem Buchen; null ohne; ${CENTS}`),
+    statedGross: betrag
+      .nullable()
+      .optional()
+      .describe(`Gesamt laut Beleg in der Währung des Belegs, nur zum Abgleich mit den Positionen vor dem Buchen; null ohne; ${CENTS}`),
     asset: z
       .object({
         name: z.string().trim().min(1, "Bezeichnung der Anlage fehlt").max(200),

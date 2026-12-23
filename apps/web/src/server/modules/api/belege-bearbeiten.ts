@@ -114,7 +114,7 @@ export const DOCUMENT_EDIT_ROUTES: ApiRoute[] = [
     summary: "Beleg buchen",
     description:
       "Bucht wie „Buchen“ in Haben, mit denselben Prüfungen: Aufwand und Vorsteuer gegen Verbindlichkeiten (oder Kasse, Privat), danach ist der " +
-      "Beleg festgeschrieben. Nur mit der version, die das Programm geprüft hat. Fehlt der USt-Kurs des Monats, wartet der Beleg (status wartend). " +
+      "Beleg festgeschrieben. Nur mit der version, die das Programm geprüft hat. Fehlt der USt-Kurs des Monats, wartet der Beleg (status wartend), mit gestattetem Tageskurs kommt 422. " +
       "Gibt es vom selben Lieferanten einen Beleg mit derselben Rechnungsnummer, nur mit duplicateConfirmed: true. Idempotent: Ist der Beleg mit " +
       "diesem Stand schon gebucht oder freigegeben, kommt er mit bookedNow: false zurück, ohne zweite Buchung. Storno und Neuerfassung bleiben in Haben.",
     requestBody: "DocumentBook",
