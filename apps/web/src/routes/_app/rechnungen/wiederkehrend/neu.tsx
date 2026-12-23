@@ -21,7 +21,7 @@ function nextMonthStart(today: string): string {
 }
 
 function NewRecurringPage() {
-  const { contacts, textBlocks, units, defaults, today, kostenstellen, markenprofile } = Route.useLoaderData();
+  const { contacts, textBlocks, units, articles, defaults, today, kostenstellen, markenprofile } = Route.useLoaderData();
   const navigate = useNavigate();
   const save = useServerFn(saveRecurring);
   const { busy, notice, run } = useAction();
@@ -69,6 +69,7 @@ function NewRecurringPage() {
         contacts={contacts}
         textBlocks={textBlocks}
         units={units}
+        articles={articles}
         kostenstellen={kostenstellen}
         markenprofile={markenprofile}
         kleinunternehmer={defaults.kleinunternehmer}

@@ -143,6 +143,8 @@ export const DURCHLAEUFE = {
   "belege-steuern-kostenstellen": 100,
   // Kategorie, Privatanteil und Dauerbelege aus belege-steuern-belege getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-kategorien": 101,
+  // „So wird gebucht“ vor dem Übernehmen aus einem Fremdsystem (#3743): eigener Server, damit fremdrechnung nicht länger wird (e2e/dauern.ts)
+  "fremdrechnung-vorschau": 102,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 

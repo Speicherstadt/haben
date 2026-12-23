@@ -4037,8 +4037,22 @@
     {
       "idx": 576,
       "version": "7",
-      "when": 1798058936654,
-      "tag": "0576_easybank_dubletten",
+      "when": 1798041530246,
+      "tag": "0576_ansprechpartner_loeschbar",
+      "breakpoints": true
+    },
+    {
+      "idx": 577,
+      "version": "7",
+      "when": 1798061970130,
+      "tag": "0577_inbox_unveraendert",
+      "breakpoints": true
+    },
+    {
+      "idx": 578,
+      "version": "7",
+      "when": 1798063703768,
+      "tag": "0578_easybank_dubletten",
       "breakpoints": true
     }
   ]

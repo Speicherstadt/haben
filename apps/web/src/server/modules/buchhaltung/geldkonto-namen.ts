@@ -1,6 +1,6 @@
 import { geldkontoNamen, mitGeldkontoName, type Kontenrahmen } from "@haben/core";
 import { eq, isNull } from "drizzle-orm";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 
 /*
  * Namen der Konten aus „Bank“ an ihren Geldkonten (#3761), nur zur Anzeige und bei jedem Aufruf neu gelesen: Ein
@@ -11,8 +11,8 @@ const a = schema.bankAccounts;
 const spalten = { name: a.name, ledgerIndex: a.ledgerIndex, bankLedgerIndex: a.bankLedgerIndex, cardClearingAccount: a.cardClearingAccount };
 
 /** Je Kontenrahmen Nummer → Name; ein ausgeschlossenes Konto (#462) gehört nicht zur Firma */
-export async function loadGeldkontoNamen(): Promise<Record<Kontenrahmen, Map<string, string>>> {
-  const konten = await db.select(spalten).from(a).where(isNull(a.excludedAt));
+export async function loadGeldkontoNamen(executor: Tx | typeof db = db): Promise<Record<Kontenrahmen, Map<string, string>>> {
+  const konten = await executor.select(spalten).from(a).where(isNull(a.excludedAt));
   return { SKR03: geldkontoNamen("SKR03", konten), SKR04: geldkontoNamen("SKR04", konten) };
 }
 

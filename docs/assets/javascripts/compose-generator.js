@@ -150,6 +150,7 @@ export const envBlocks = (cfg) => [
       ["AWS_SECRET_ACCESS_KEY", cfg.backupMode === "s3" ? PLATZHALTER : ""],
       ["AWS_DEFAULT_REGION", ""],
       ["BACKUP_TIME", cfg.backupTime],
+      ["BACKUP_EXPORT", ""],
       ["FILE_CHECK_TIME", ""],
       ["RESTORE_CHECK_DAYS", cfg.restoreCheckDays],
       ["RCLONE_CONFIG", ""],

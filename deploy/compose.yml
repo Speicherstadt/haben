@@ -32,6 +32,7 @@ x-backup: &backup
     # Eigener Name je Instanz, wenn mehrere ein Repository teilen
     BACKUP_HOST: ${BACKUP_HOST:-haben}
     BACKUP_TIME: ${BACKUP_TIME:-03:15}
+    BACKUP_EXPORT: ${BACKUP_EXPORT:-true}
     # Test-Restore nach dem Backup alle so viele Tage, 0 schaltet ihn ab
     RESTORE_CHECK_DAYS: ${RESTORE_CHECK_DAYS:-7}
     # Zugangsdaten für ein Repository auf S3, sonst leer
@@ -146,6 +147,7 @@ services:
     volumes:
       # Belegdateien: gehören ins Backup; Aufbewahrung: Bücher und Aufzeichnungen 10 Jahre, Buchungsbelege 8 Jahre (§ 147 Abs. 3 AO)
       - belege:/var/lib/haben/belege
+      - backup-export:/run/haben-export
       # Protokolle von ERiC (eric.log), zur Fehlersuche bei der Übermittlung
       - eric-log:/var/lib/haben/eric-log
       # ERiC, von Haben heruntergeladen (Einstellungen › ELSTER › ERiC oder ERIC_AUTO_INSTALL=ja)
@@ -168,6 +170,7 @@ services:
     restart: unless-stopped
     volumes:
       - belege:/belege:ro
+      - backup-export:/run/haben-export:ro
       - backups:/backups
       # Repository über sftp: SSH-Schlüssel einhängen (in compose.override.yml, wie beim Dienst app beschrieben)
       # - ~/.ssh:/root/.ssh:ro
@@ -231,6 +234,7 @@ configs:
 volumes:
   db:
   belege:
+  backup-export:
   eric-log:
   eric:
   caddy:

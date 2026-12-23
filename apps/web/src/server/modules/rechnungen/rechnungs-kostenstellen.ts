@@ -93,8 +93,9 @@ export async function schlussAbschlagKostenstellen(q: Db | Tx, schlussrechnung: 
   return [...erloese].flatMap(([taxRate, teile]) => teile.map(({ betrag, ...kostenstellen }) => ({ taxRate, net: betrag, ...kostenstellen })));
 }
 
-export async function rechnungskostenstellenAusBestand(q: Db | Tx, rechnung: Invoice, summen: InvoiceTotals) {
-  const positionen = await q.select().from(zeilen).where(eq(zeilen.invoiceId, rechnung.id)).orderBy(asc(zeilen.position));
+/** `neu`: Positionen eines Belegs, der noch nicht gespeichert ist (Buchungsvorschau, #3743) */
+export async function rechnungskostenstellenAusBestand(q: Db | Tx, rechnung: Invoice, summen: InvoiceTotals, neu?: InvoiceLine[]) {
+  const positionen = neu ?? (await q.select().from(zeilen).where(eq(zeilen.invoiceId, rechnung.id)).orderBy(asc(zeilen.position)));
   const zugeordnet = await kostenstellenErloesPositionen(q, positionen);
   if (!zugeordnet) return;
   const waehrung =
@@ -104,8 +105,13 @@ export async function rechnungskostenstellenAusBestand(q: Db | Tx, rechnung: Inv
   return { positionen: zugeordnet, summen, waehrung };
 }
 
-export async function nettoErloesPositionen(q: Db | Tx, rechnung: Invoice, summen: InvoiceTotals): Promise<InvoiceRevenuePosition[] | undefined> {
-  const daten = await rechnungskostenstellenAusBestand(q, rechnung, summen);
+export async function nettoErloesPositionen(
+  q: Db | Tx,
+  rechnung: Invoice,
+  summen: InvoiceTotals,
+  neu?: InvoiceLine[],
+): Promise<InvoiceRevenuePosition[] | undefined> {
+  const daten = await rechnungskostenstellenAusBestand(q, rechnung, summen, neu);
   if (!daten) return;
   const erloese = invoiceRevenueShares(daten.positionen, summen.taxes, daten.waehrung);
   return [...erloese].flatMap(([taxRate, teile]) => teile.map(({ betrag, ...kostenstellen }) => ({ taxRate, net: betrag, ...kostenstellen })));
