@@ -48,7 +48,7 @@ import {
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
 import { abgleichIssues, kleinunternehmerStand, vatAbgleich } from "../modules/auswertungen/index.ts";
-import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, SPERRE, starteAuftrag, unklareUebermittlung } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
 import { openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/index.ts";
@@ -103,7 +103,9 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       // Mit Dauerfristverlängerung einen Monat später (§ 46 UStDV)
       dueDate: dueDate(period, company.bundesland, dauerfrist.active),
       /** Dauerfristverlängerung und Sondervorauszahlung des Jahres */
-      dauerfrist,
+      dauerfrist: { ...dauerfrist, unklar: await unklareUebermittlung(SPERRE.dauerfrist(period.year)) },
+      /** Übermittlung des Entwurfs, deren Ausgang der Nutzer klären muss (#2941) */
+      unklar: current && (await unklareUebermittlung(SPERRE.ustva(current.id))),
       /** Abzug der Sondervorauszahlung, nur in der letzten Voranmeldung des Jahres */
       kz39: await kz39For(period),
       /** Zeiträume zur Auswahl nach der Einstellung: der laufende und die der letzten zwölf Monate */

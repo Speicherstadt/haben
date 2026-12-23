@@ -1,5 +1,5 @@
 {
-  "id": "66c76afa-1700-4c27-8151-27abb17a4cab",
+  "id": "756fff95-81a4-4a33-8fa4-06e9ec55042a",
   "prevId": "5eebf56e-9e0e-4f42-9993-8dcb5c093f1b",
   "version": "7",
   "dialect": "postgresql",
@@ -6393,13 +6393,6 @@
           "notNull": true,
           "default": "''"
         },
-        "anrede": {
-          "name": "anrede",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "default_format": {
           "name": "default_format",
           "type": "invoice_format",
@@ -10096,6 +10089,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lock_key": {
+          "name": "lock_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handed_over_at": {
+          "name": "handed_over_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clarification": {
+          "name": "clarification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clarification_note": {
+          "name": "clarification_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "acknowledged_at": {
           "name": "acknowledged_at",
           "type": "timestamp with time zone",
@@ -10153,7 +10182,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "elster_jobs_clarification": {
+          "name": "elster_jobs_clarification",
+          "value": "\"elster_jobs\".\"clarification\" is null or (\"elster_jobs\".\"acknowledged_at\" is not null and \"elster_jobs\".\"clarification_note\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.elster_messages": {

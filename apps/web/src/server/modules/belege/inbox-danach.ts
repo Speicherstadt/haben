@@ -2,6 +2,7 @@ import { simpleParser, type Attachment } from "mailparser";
 import { inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile, sha256Of } from "../../storage.ts";
+import { errorCause } from "../mail/index.ts";
 import { type InboxConnection, isEmbedded } from "./inbox-imap.ts";
 
 /** Der Abruf aus dem Postfach: was nach dem Ablegen mit einer Mail im Postfach geschieht, und die Hilfen dafür */
@@ -70,7 +71,7 @@ export async function settle(
     }
   } catch (error) {
     await connection.markSeen(uid);
-    return errorText(error);
+    return settings.transport === "instance" ? errorCause(error) : errorText(error);
   }
   await connection.markSeen(uid);
   return null;
