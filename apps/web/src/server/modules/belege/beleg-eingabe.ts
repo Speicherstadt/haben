@@ -1,6 +1,8 @@
 import { betraegeAusPositionen, steuerDerBelegpositionen, positionenInEuro, taxOf, type BasisPoints, type Cents, PRIVATENTNAHME } from "@haben/core";
 import { UserError } from "../../errors.ts";
-import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
+import { saetzeGegenlaeufig } from "./abrechnung-rundung.ts";
+import { abrechnungBetraege, type AbrechnungMerker, type Betragszeile } from "./extraction-abrechnung.ts";
+import { istVorgabePosition } from "./kostenstellen-vorgabe.ts";
 import { ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput } from "./splits.ts";
 
@@ -36,7 +38,8 @@ const fremd = (eingabe: { currency: string }) => eingabe.currency !== "EUR";
 /**
  * Beträge je Satz der Eingabe: mit `positions` aus ihnen summiert, die Steuer je Satz aus `amounts`, wenn sie dort für den
  * Satz steht, sonst kaufmännisch aus dem Netto; Vorsteueranteil je Satz aus `amounts`. Bei Fremdwährung gilt das für die
- * Beträge laut Beleg, Euro rechnet euroAmounts mit dem Kurs. Ohne `positions` die Beträge wie eingegeben.
+ * Beträge laut Beleg, Euro rechnet euroAmounts mit dem Kurs. Ohne `positions` die Beträge wie eingegeben. Die leere
+ * Position mit der Kostenstelle vom Hochladen (#3501) ergibt keinen Satz zu 0,00 €, außer die Steuer laut Beleg steht schon da.
  */
 export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
   if (eingabe.positions.length === 0) return eingabe.amounts;
@@ -45,7 +48,8 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
     const tax = fremd(eingabe) ? a.originalTax : a.tax;
     return tax === null ? [] : [{ taxRate: a.taxRate, tax }];
   });
-  return betraegeAusPositionen(eingabe.positions, steuer).map(({ taxRate, net, tax }) => {
+  const mitBetrag = eingabe.positions.filter((p) => !istVorgabePosition(p) || steuer.some((s) => s.taxRate === p.taxRate && s.tax !== 0));
+  return betraegeAusPositionen(mitBetrag, steuer).map(({ taxRate, net, tax }) => {
     const vorsteuerAnteil = korrektur(taxRate)?.vorsteuerAnteil ?? null;
     return fremd(eingabe)
       ? { taxRate, net: 0, tax: 0, vorsteuerAnteil, originalNet: net, originalTax: tax }
@@ -61,6 +65,15 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
 export const ABRECHNUNG_NUR_EURO =
   "Eine Abrechnung über einen Zeitraum gibt es nur in Euro: Die Differenz wird im Verhältnis der Kosten auf die Steuersätze verteilt.";
 
+/**
+ * Warum sich die Differenz nicht auf die Kostenpositionen aufteilen lässt. Speichern lehnt damit ab, und ein gespeicherter
+ * Entwurf nennt denselben Grund vor dem Buchen (abrechnung-buchungsreife.ts)
+ */
+export const abrechnungNichtTeilbar = (kosten: Parameters<typeof saetzeGegenlaeufig>[0]): string =>
+  saetzeGegenlaeufig(kosten)
+    ? "Bei einem Steuersatz sind die Kosten zusammen im Minus, bei einem anderen im Plus. Daraus lässt sich die Differenz nicht auf die Steuersätze aufteilen. Bitte Netto und Steuersatz der Positionen prüfen."
+    : "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen.";
+
 /** Eine Betragszeile, aus der eine Abrechnung ohne Kostenpositionen die Differenz nehmen kann */
 export type AbrechnungsSatz = {
   taxRate: BasisPoints;
@@ -75,25 +88,23 @@ export type AbrechnungsSatz = {
  * Aufstellung der Kosten und tragen keine Beträge des Belegs. Ohne Kostenpositionen (der Beleg nennt nur eine Kostensumme,
  * Auslesung oder gespeicherte Betragszeilen) kommt die Differenz aus diesen Betragszeilen; gibt es auch keine, bleibt sie
  * leer, damit sich der Entwurf speichern lässt und Buchen an der fehlenden Kontierung anhält. Lässt sich die Differenz
- * dagegen nicht aufteilen, bleibt der Beleg stehen, statt eine Aufteilung zu raten.
+ * dagegen nicht aufteilen, bleibt der Beleg stehen, statt eine Aufteilung zu raten. Mit `netto` (§ 13b, Erwerb) ist die
+ * Differenz netto, wie der Beleg sie nennt.
  */
-export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: AbrechnungMerker, gegeben: readonly AbrechnungsSatz[]) {
+export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: AbrechnungMerker, gegeben: readonly AbrechnungsSatz[], netto: boolean) {
+  const grundlage: readonly Betragszeile[] = kosten.length > 0 ? kosten : gegeben;
   const geteilt =
-    kosten.length > 0
-      ? abrechnungBetraege(
-          kosten.map((p) => ({ taxRate: p.taxRate, net: p.net, tax: p.tax })),
+    grundlage.length === 0
+      ? []
+      : abrechnungBetraege(
+          grundlage.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
           merker,
-        )
-      : gegeben.length === 0
-        ? []
-        : abrechnungBetraege(
-            gegeben.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
-            merker,
-          );
+          netto,
+        );
   if (geteilt === null)
     throw new UserError(
       kosten.length > 0
-        ? "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen."
+        ? abrechnungNichtTeilbar(kosten)
         : "Die Differenz der Abrechnung lässt sich nicht aufteilen: Es gibt weder Kostenpositionen noch Beträge, aus denen sie sich auf die Steuersätze verteilen lässt; bitte Netto und Steuersatz der Beträge prüfen.",
     );
   return geteilt.map((a) => ({

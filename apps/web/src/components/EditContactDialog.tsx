@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { getBankverbindungAuswahl } from "../server/functions/bankverbindungen.ts";
+import { getKontaktVorgaben } from "../server/functions/company.ts";
 import { getContactDetail } from "../server/functions/contacts.ts";
 import { getMarkenprofilAuswahl } from "../server/functions/markenprofile.ts";
 import { ContactForm, type SavedContact } from "./ContactForm.tsx";
@@ -13,6 +14,7 @@ type Loaded =
       contact: Awaited<ReturnType<typeof getContactDetail>>["contact"];
       bankverbindungen: Awaited<ReturnType<typeof getBankverbindungAuswahl>>;
       markenprofile: Awaited<ReturnType<typeof getMarkenprofilAuswahl>>;
+      firmenZahlungsziel: number;
     }
   | { error: string };
 
@@ -21,7 +23,7 @@ type Loaded =
  * Dialog öffnet erst, wenn der Kontakt geladen ist, damit der Fokus wie bei jedem Dialog im ersten Feld steht. Nach dem
  * Speichern lädt die Seite ihre Daten neu; die Eingaben des Formulars darunter bleiben stehen. Hält das Formular seine
  * Kontakte selbst (Fremdrechnung), übernimmt es den gespeicherten über `onSaved`. Was der
- * Kontakt beim Wählen vorbelegt hat (Format, Sprache, Skonto), bleibt, wie es ist.
+ * Kontakt beim Wählen vorbelegt hat (Format, Sprache, Zahlungsziel, Skonto), bleibt, wie es ist.
  */
 export function EditContactDialog({
   contactId,
@@ -40,6 +42,7 @@ export function EditContactDialog({
   const load = useServerFn(getContactDetail);
   const loadAccounts = useServerFn(getBankverbindungAuswahl);
   const loadProfiles = useServerFn(getMarkenprofilAuswahl);
+  const loadVorgaben = useServerFn(getKontaktVorgaben);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   /** Zählt die Versuche; „Noch einmal versuchen“ lädt neu, ohne die Seite und den Entwurf darunter neu zu laden */
   const [attempt, setAttempt] = useState(0);
@@ -57,14 +60,15 @@ export function EditContactDialog({
       setLoaded(result);
       reportLoading.current?.(false);
     };
-    Promise.all([load({ data: contactId }), loadAccounts(), loadProfiles()]).then(
-      ([detail, bankverbindungen, markenprofile]) => done({ contact: detail.contact, bankverbindungen, markenprofile }),
+    Promise.all([load({ data: contactId }), loadAccounts(), loadProfiles(), loadVorgaben()]).then(
+      ([detail, bankverbindungen, markenprofile, { firmenZahlungsziel }]) =>
+        done({ contact: detail.contact, bankverbindungen, markenprofile, firmenZahlungsziel }),
       () => done({ error: "Der Kontakt ließ sich nicht laden. Versuche es noch einmal; deine Eingaben im Formular bleiben stehen." }),
     );
     return () => {
       current = false;
     };
-  }, [contactId, load, loadAccounts, loadProfiles, attempt]);
+  }, [contactId, load, loadAccounts, loadProfiles, loadVorgaben, attempt]);
 
   return (
     <FormDialog open={contactId !== null && loaded !== null} title="Kontakt bearbeiten" onClose={onClose}>
@@ -86,6 +90,7 @@ export function EditContactDialog({
             contact={loaded.contact}
             bankverbindungen={loaded.bankverbindungen}
             markenprofile={loaded.markenprofile}
+            firmenZahlungsziel={loaded.firmenZahlungsziel}
             onSaved={(saved) => {
               onSaved?.(saved);
               void router.invalidate();

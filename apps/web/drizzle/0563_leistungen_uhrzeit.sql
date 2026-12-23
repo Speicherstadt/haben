@@ -1,0 +1,4 @@
+ALTER TABLE "service_entries" ADD COLUMN "start_minute" integer;--> statement-breakpoint
+ALTER TABLE "service_entries" ADD COLUMN "end_minute" integer;--> statement-breakpoint
+ALTER TABLE "service_entries" ADD CONSTRAINT "service_entries_times_pair" CHECK (("service_entries"."start_minute" is null) = ("service_entries"."end_minute" is null));--> statement-breakpoint
+ALTER TABLE "service_entries" ADD CONSTRAINT "service_entries_times_range" CHECK ("service_entries"."start_minute" is null or ("service_entries"."start_minute" >= 0 and "service_entries"."end_minute" <= 1439 and "service_entries"."end_minute" - "service_entries"."start_minute" = "service_entries"."minutes"));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { versteuerungAbweichung, versteuerungHinweis, versteuerungJahrHinweis } from "./sevdesk-versteuerung.ts";
+import { einstellungenJahrHinweis, versteuerungAbweichung, versteuerungHinweis, versteuerungJahrHinweis } from "./sevdesk-versteuerung.ts";
 
 /*
  * Versteuerung der übermittelten Voranmeldungen aus sevDesk gegen die Einstellung in Haben (#472). Zeiträume erfunden,
@@ -91,5 +91,114 @@ describe("Versteuerung aus sevDesk gegen Haben", () => {
   it("ein Zeitraum, den Haben nicht kennt, steht für sich", () => {
     const a = versteuerungAbweichung([report(2024, null, true), report(2024, 41, true)], "soll")!;
     expect(a.zeitraeume).toEqual(["2024 (yearly 1)", "1. Quartal 2024"]);
+  });
+});
+
+describe("Einstellungen aus sevDesk gegen Haben (#3629)", () => {
+  const change = (at: string, ist: boolean, kleinunternehmer = false, euer = true) => ({ at, ist, kleinunternehmer, euer });
+  const haben = (versteuerung: "ist" | "soll", ku: (d: string) => boolean = () => false, bilanzAb = 9999) => ({
+    versteuerung,
+    kleinunternehmerAm: ku,
+    gewinnermittlungImJahr: (y: number) => (y >= bilanzAb ? ("bilanz" as const) : ("euer" as const)),
+  });
+
+  it("schweigt, wenn alles passt oder kein Verlauf da ist", () => {
+    expect(einstellungenJahrHinweis([change("2023-06-10T14:13:04+02:00", true)], 2024, haben("ist"))).toBeNull();
+    expect(einstellungenJahrHinweis([], 2024, haben("soll"))).toBeNull();
+  });
+
+  it("zählt mehrere Änderungen an einem Tag als die letzte", () => {
+    const changes = [change("2023-06-10T14:13:04+02:00", false), change("2023-11-26T00:49:57+01:00", true), change("2023-11-26T00:50:11+01:00", false)];
+    expect(einstellungenJahrHinweis(changes, 2023, haben("ist"))).toContain("Versteuerung Soll (Haben: Ist)");
+    expect(einstellungenJahrHinweis(changes, 2023, haben("soll"))).toBeNull();
+  });
+
+  it("nimmt bei einem Wechsel zum 01.01. den neuen Stand für das ganze Jahr", () => {
+    const versteuerung = [change("2022-03-01T10:00:00+01:00", false), change("2024-01-01T00:00:00+01:00", true)];
+    expect(einstellungenJahrHinweis(versteuerung, 2024, haben("ist"))).toBeNull();
+    expect(einstellungenJahrHinweis(versteuerung, 2024, haben("soll"))).toContain("Versteuerung Ist (Haben: Soll)");
+    expect(einstellungenJahrHinweis(versteuerung, 2023, haben("soll"))).toBeNull();
+    const gewinnermittlung = [change("2022-03-01T10:00:00+01:00", true, false, true), change("2024-01-01T09:30:00+01:00", true, false, false)];
+    expect(
+      einstellungenJahrHinweis(
+        gewinnermittlung,
+        2024,
+        haben("ist", () => false, 2024),
+      ),
+    ).toBeNull();
+  });
+
+  it("behält den Vorjahresstand bei einem Wechsel am 02.01.", () => {
+    const changes = [change("2022-03-01T10:00:00+01:00", false), change("2024-01-02T10:00:00+01:00", true)];
+    expect(einstellungenJahrHinweis(changes, 2024, haben("ist"))).toContain("Versteuerung Soll, ab 02.01.2024 Ist (Haben: Ist)");
+  });
+
+  it("nimmt für ein Jahr vor der ersten Änderung deren Stand, bei mehreren am ersten Tag den letzten", () => {
+    const changes = [change("2023-06-10T14:13:04+02:00", false), change("2023-11-26T00:49:57+01:00", true)];
+    expect(einstellungenJahrHinweis(changes, 2022, haben("ist"))).toContain("Versteuerung Soll (Haben: Ist)");
+    expect(einstellungenJahrHinweis(changes, 2022, haben("soll"))).toBeNull();
+    const amSelbenTag = [change("2023-06-10T14:13:04+02:00", false), change("2023-06-10T14:20:00+02:00", true)];
+    expect(einstellungenJahrHinweis(amSelbenTag, 2022, haben("ist"))).toBeNull();
+  });
+
+  it("nennt Kleinunternehmer nach dem Stand in Haben am Tag", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", false, true), change("2024-07-01T10:00:00+02:00", false, false)];
+    expect(
+      einstellungenJahrHinweis(
+        changes,
+        2024,
+        haben("soll", (d) => d < "2024-07-01"),
+      ),
+    ).toBeNull();
+    expect(einstellungenJahrHinweis(changes, 2024, haben("soll"))).toContain("Kleinunternehmer, ab 01.07.2024 regelbesteuert (Haben: regelbesteuert)");
+    expect(
+      einstellungenJahrHinweis(
+        changes,
+        2023,
+        haben("soll", () => false),
+      ),
+    ).toContain("Kleinunternehmer (Haben: regelbesteuert)");
+  });
+
+  it("nennt die Gewinnermittlung, wenn Haben bilanziert und sevDesk auf EÜR stand", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", true, false, true)];
+    expect(
+      einstellungenJahrHinweis(
+        changes,
+        2025,
+        haben("ist", () => false, 2025),
+      ),
+    ).toContain("Gewinnermittlung EÜR (Haben: Bilanz)");
+    expect(
+      einstellungenJahrHinweis(
+        changes,
+        2024,
+        haben("ist", () => false, 2025),
+      ),
+    ).toBeNull();
+  });
+
+  it("lässt die Versteuerung weg, wenn die Voranmeldungen sie schon nennen, und behält den Rest", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", false, true)];
+    const hinweis = einstellungenJahrHinweis(changes, 2024, haben("ist"), { ohneVersteuerung: true })!;
+    expect(hinweis).not.toContain("Versteuerung");
+    expect(hinweis).toContain("Kleinunternehmer (Haben: regelbesteuert)");
+    expect(einstellungenJahrHinweis([change("2022-01-01T00:00:00+01:00", false)], 2024, haben("ist"), { ohneVersteuerung: true })).toBeNull();
+  });
+
+  it("behält einen Wechsel der Versteuerung im Jahr, auch wenn die Voranmeldungen abweichen", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", false), change("2023-12-29T10:00:00+01:00", true)];
+    expect(einstellungenJahrHinweis(changes, 2023, haben("ist"), { ohneVersteuerung: true })).toContain("Versteuerung Soll, ab 29.12.2023 Ist (Haben: Ist)");
+  });
+
+  it("erkennt Kleinunternehmer auch, wenn Haben und sevDesk an verschiedenen Tagen im Jahr wechseln", () => {
+    const changes = [change("2022-01-01T00:00:00+01:00", false, true), change("2024-08-01T10:00:00+02:00", false, false)];
+    expect(
+      einstellungenJahrHinweis(
+        changes,
+        2024,
+        haben("soll", (d) => d < "2024-07-01"),
+      ),
+    ).toContain("Kleinunternehmer, ab 01.08.2024 regelbesteuert (Haben: wechselt im Jahr)");
   });
 });

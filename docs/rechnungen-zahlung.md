@@ -14,8 +14,16 @@ Fällig ist eine Rechnung am Rechnungsdatum plus Zahlungsziel. Fällt dieser Tag
 Unter der Summe steht ein Satz zur Zahlung:
 
 - Standard: „Bitte überweisen Sie den Betrag bis zum … unter Angabe der Rechnungsnummer.“ [Skonto](#skonto) folgt dahinter.
-- Einen eigenen Satz, etwa in der Du-Form, trägst du in den [Firmendaten](einrichtung.md#firmendaten) als **Zahlungssatz auf Rechnungen** ein, mit `{faellig}` und den übrigen [Platzhaltern](rechnungen-texte.md#platzhalter). Er gilt für Rechnungen auf Deutsch ab dem nächsten Festschreiben; festgeschriebene PDFs bleiben.
-- [Lastschrift](#lastschrift), [Bereits bezahlt](#bereits-bezahlt), [Storno und Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) und Rechnungen ohne Zahlbetrag haben eigene Sätze.
+- Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten auf Deutsch und Englisch anpassen. Speichern geht erst, wenn alle für den jeweiligen Text angezeigten Platzhalter mindestens einmal vorkommen. Zum Standardtext kehrst du zurück, indem du den eigenen Text leerst und speicherst.
+- Die Auswahl richtet sich weiter nach Zahlungsart und Belegzustand: Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Rechnungen ohne Zahlbetrag zeigen ihren eigenen Satz. Neue Texte gelten ab dem nächsten Festschreiben; festgeschriebene PDFs bleiben unverändert.
+
+### Zahlungsziel vom Kunden
+
+Das Zahlungsziel aus den [Firmendaten](einrichtung.md) gilt für Kunden ohne eigenes, es ist keine Obergrenze. Bekommt ein Kunde andere Bedingungen, trägst du sie am [Kontakt](kontakte.md) unter **Weitere Angaben › Zahlungsziel in Tagen** ein. Beispiel: In den Firmendaten stehen 14 Tage, ein Kunde zahlt nach 30 Tagen netto oder mit 2 % Skonto in 20 Tagen. Mit 30 Tagen am Kontakt beginnt eine neue Rechnung an ihn mit diesem Ziel und behält die Skontostufe.
+
+- **Wo es gilt:** beim Wählen des Kunden in einer neuen Rechnung oder [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen), bei **Rechnung schreiben** auf der Seite des Kontakts, für Rechnung, Abschlags- und Schlussrechnung aus einem [Angebot](angebote.md), die [Rechnung aus einer Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung), Entwürfe an die [Store-Gesellschaft](bank-zahlungsdienstleister.md#google-play-und-app-store), das [Abrechnen von Zeiteinträgen](leistungen.md) und die [REST-API](api.md#zahlungsziel-am-kontakt), wenn sie kein eigenes nennt.
+- **Im Entwurf änderbar:** Hast du das Zahlungsziel selbst eingetragen, bleibt es, wenn du danach den Kunden wechselst. Gespeicherte Entwürfe, Kopien und gespeicherte wiederkehrende Rechnungen behalten ihres. Soll eine gespeicherte Vorlage das neue Ziel bekommen, trägst du es dort ein; bis dahin misst Haben auch das Skonto an ihrem alten. Änderst du den Kontakt über den Stift im Entwurf, bleibt der Entwurf, wie er ist.
+- **Skonto des Kunden:** Hat der Kunde ein eigenes Zahlungsziel, darf keine seiner Skontostufen länger sein; Speichern nennt sonst die Stufe. Hat er keins, zeigt der Kontakt einen Hinweis, wenn eine Stufe länger ist als das Ziel aus den Einstellungen, denn dann entfällt sie auf neuen Rechnungen.
 
 ## Skonto
 
@@ -114,6 +122,8 @@ Der Knopf rechts schlägt die nächste Stufe vor:
 Läuft die Frist der letzten Mahnung noch, steht unter „Zuletzt“ „Frist läuft bis …“. Mahnen kannst du trotzdem.
 
 Bei einer aus sevDesk übernommenen Rechnung zählt die Mahnstufe aus sevDesk mit ([Mahnungen aus sevDesk](sevdesk.md#mahnungen)).
+
+Rechnungen, die ein eigener Dienst über die REST-API anlegt, kann er mit eigenem Recht auch selbst mahnen, nie aber, solange eine passende Zahlung im Bankabgleich auf ihre Zuordnung wartet ([Rechnungen mahnen](api-mahnen.md)).
 
 Gemahnt wird immer der volle offene Betrag. Bot die Rechnung [Skonto](#skonto) an, ist dessen Frist bei der Mahnung vorbei (sie endet spätestens mit dem Zahlungsziel); das Schreiben sagt deshalb unter der Zahlungsaufforderung, dass das Skonto entfallen ist.
 

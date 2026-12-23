@@ -1,0 +1,1 @@
+ALTER TABLE "company" ADD COLUMN "namenszusatz" text DEFAULT '' NOT NULL;

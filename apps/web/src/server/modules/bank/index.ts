@@ -51,6 +51,7 @@ export { addAllocationFile, allocationFile } from "./allocation-files.ts";
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
 export { openItems } from "./offene-posten.ts";
+export { eingangZurRechnungOffen } from "./eingang-zur-rechnung.ts";
 export { learnedDirectSuggestions } from "./learned-suggestions.ts";
 export { allocateTransfer, allocateTransferIn, freieGegenbuchungen, transferSchema, type FreieGegenbuchung } from "./transfers.ts";
 export { allocate, allocateExchangeDifferenceIn, allocateIn, allocateSplit, allocationSchema, splitSchema } from "./allocation.ts";
@@ -63,6 +64,7 @@ export { allocatePaymentWithFee, zahlungMitGebuehrSchema } from "./zahlung-gebue
 export { documentBankAllocations } from "./document-allocations.ts";
 export { umsatzauswahl } from "./umsatzauswahl.ts";
 export { bestaetigeVorschlaege } from "./bestaetigen.ts";
+export { AUTO_ZUORDNUNG_ACTOR, automatischZuordnen, zuordnenNachImport } from "./auto-zuordnung.ts";
 export {
   nachStatusSortieren,
   SORTIERRICHTUNGEN,

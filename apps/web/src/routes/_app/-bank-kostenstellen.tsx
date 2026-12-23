@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Field } from "../../components/Field.tsx";
 import { kostenstellenEintraege, type KostenstellenWahlwert } from "../../components/KostenstelleWahl.tsx";
 import { Select } from "../../components/Select.tsx";
@@ -20,18 +20,39 @@ export function aktiveKontovorgabe(
   return { kost1Id: aktiv(konto?.defaultKost1Id), kost2Id: aktiv(konto?.defaultKost2Id) };
 }
 
+/** Die früher immer gewählte KOST1 (#3325); hat sie gewechselt oder ist sie archiviert, bleibt es bei der Vorgabe des Kontos */
+export function gelernteKostenwahl(ids: readonly string[] | undefined, kostenstellen: readonly KostenstellenWahlwert[]): BankKostenwahl {
+  const kost1Id = ids?.length === 1 ? kostenstellen.find((k) => k.id === ids[0] && !k.archivedAt)?.id : undefined;
+  return kost1Id ? { kost1Id } : {};
+}
+
+/**
+ * `Select` ist ein Knopf und kennt keine Regeln des Browsers: Dieses verdeckte Feld meldet `felderPruefen` die fehlende Wahl,
+ * `Field` zeigt sie. Eine Wahl löst selbst kein Ereignis aus, deshalb `change`, damit die Meldung danach verschwindet.
+ */
+function PflichtWahl({ value }: { value: string }) {
+  const feld = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (value) feld.current?.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [value]);
+  return <input ref={feld} hidden required value={value} onChange={() => {}} />;
+}
+
 export function BankKostenstellenWahl({
   kostenstellen,
   wert,
   vorgabe,
   onChange,
   label = "",
+  kost1Pflicht = false,
 }: {
   kostenstellen: readonly KostenstellenWahlwert[];
   wert: BankKostenwahl;
   vorgabe?: BankKostenwahl;
   onChange: (wahl: BankKostenwahl) => void;
   label?: string;
+  /** Mit eingeschalteten Sphären braucht die Buchung eine KOST1 (#3325); ob sie eine Sphäre hat, prüft der Server */
+  kost1Pflicht?: boolean;
 }) {
   const wahl = sichtbareKostenwahl(wert, vorgabe);
   // Beim Abwählen einer archivierten Kostenstelle bleibt das aktive Feld bis zum Schließen des Formulars stehen.
@@ -47,11 +68,19 @@ export function BankKostenstellenWahl({
   if (felder.length === 0) return null;
   return (
     <div className="form-row cols-2" style={{ gridColumn: "1 / -1" }}>
-      {felder.map(({ dimension, feld, value, options }) => (
-        <Field key={dimension} label={`${dimension.toUpperCase()}${label}`}>
-          {(control) => <Select {...control} options={options} value={value} onChange={(id) => onChange({ ...wert, [feld]: id || null })} />}
-        </Field>
-      ))}
+      {felder.map(({ dimension, feld, value, options }) => {
+        const pflicht = kost1Pflicht && dimension === "kost1";
+        return (
+          <Field key={dimension} label={`${dimension.toUpperCase()}${label}`} hint={pflicht && "Pflicht, weil Sphären eingeschaltet sind."}>
+            {(control) => (
+              <>
+                <Select {...control} required={pflicht} options={options} value={value} onChange={(id) => onChange({ ...wert, [feld]: id || null })} />
+                {pflicht && <PflichtWahl value={value} />}
+              </>
+            )}
+          </Field>
+        );
+      })}
     </div>
   );
 }

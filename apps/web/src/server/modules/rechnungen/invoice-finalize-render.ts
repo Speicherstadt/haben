@@ -48,12 +48,15 @@ export async function renderFinal(
     company,
   );
   // Gestaltung des Markenprofils, das der Verkäufer nennt (#245)
-  const letterhead = await loadLetterhead(undefined, seller.profil?.id ?? invoice.letterheadProfileId);
+  const letterhead = await loadLetterhead(tx, seller.profil?.id ?? invoice.letterheadProfileId);
   // Der Nachweis entsteht vor dem XML, damit er mit „Anhänge in die E-Rechnung“ hineinkommt (#1279)
   const timesheet = await renderTimesheet(tx, invoice.id, doc, letterhead);
   const supportingDocuments = invoice.attachmentsInEInvoice ? await eRechnungUnterlagen(tx, invoice.id, timesheet) : [];
-  const rendered = await withCustomLayout("rechnung", letterhead, (lh) =>
-    buildEInvoice({ ...doc, ...lh, ...(supportingDocuments.length > 0 ? { supportingDocuments } : {}) }),
+  const rendered = await withCustomLayout(
+    "rechnung",
+    letterhead,
+    (lh) => buildEInvoice({ ...doc, ...lh, ...(supportingDocuments.length > 0 ? { supportingDocuments } : {}) }),
+    tx,
   );
   const zuGross = eRechnungZuGross(Buffer.byteLength(rendered.xml, "utf8"));
   if (zuGross) throw new InvoiceError(zuGross);

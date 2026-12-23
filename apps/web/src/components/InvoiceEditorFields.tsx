@@ -3,14 +3,15 @@ import { formatDate } from "../lib/format.ts";
 import { BankverbindungField, standardIbanFuer } from "./BankverbindungField.tsx";
 import { ContactCombobox } from "./ContactCombobox.tsx";
 import { ContactPersonField } from "./ContactPersonField.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { KLEINBETRAG_ANSCHRIFT_HINT, kleinbetragOhneAnschrift } from "./InvoiceEditorHinweise.tsx";
 import { InvoiceFactoringFields } from "./InvoiceFactoringFields.tsx";
 import { OutgoingTaxFields } from "./OutgoingTaxFields.tsx";
 import { OHNE_RECHNUNGSDATUM, PaymentMethodFields, PaymentTermField } from "./PaymentMethodFields.tsx";
 import { Select } from "./Select.tsx";
 import { SkontoFields } from "./SkontoFields.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
-import { DatumFeld } from "./DatumFeld.tsx";
 
 // Felder der Karte „Rechnungsdaten“ bzw. „Angebotsdaten“ (InvoiceEditorDetails): Kunde, Daten und Zahlung, Steuer und Preise
 
@@ -22,20 +23,35 @@ export function InvoiceCustomerFields({ editor, territoryDescription }: { editor
     contactChoices,
     contactId,
     contactPersonId,
+    contact,
     contactPersons,
+    currencyCode,
     customerQuotes,
     editable,
     error,
+    format,
     kind,
+    previewGross,
     quoteId,
+    taxTreatment,
     setContactPersonId,
     setNewContactName,
     touch,
     variant,
+    vorgabeHinweis,
   } = editor;
+  // Folge der Auswahl von Kunde und Betrag (#3639): steht leer bereit und wird angesagt, sobald er gilt
+  const kleinbetrag = editable && kleinbetragOhneAnschrift({ kind, variant, format, currency: currencyCode, gross: previewGross, taxTreatment, contact });
   return (
     <>
-      <Field label="Kunde" error={error("contact")} describedBy={territoryDescription} className="ek-kunde">
+      <Field
+        label="Kunde"
+        error={error("contact")}
+        describedBy={territoryDescription}
+        hint={[vorgabeHinweis, kleinbetrag && KLEINBETRAG_ANSCHRIFT_HINT].filter(Boolean).join(" ")}
+        announceHint={editable}
+        className="ek-kunde"
+      >
         {(control) => (
           <ContactCombobox
             {...control}
@@ -125,7 +141,7 @@ export function InvoiceDateFields({ editor }: { editor: InvoiceEditorModel }) {
 
 /** Zahlungsziel, Zahlungsweg, Zahlungskonto und Skonto */
 export function InvoicePaymentFields({ editor }: { editor: InvoiceEditorModel }) {
-  const { alreadyPaid, dueDate, error, hasIssueDate, issueDate, kind, paymentTermDays, quote, setPaymentTermDays, termValid, touch } = editor;
+  const { alreadyPaid, choosePaymentTerm, dueDate, error, hasIssueDate, issueDate, kind, paymentTermDays, quote, termValid, touch } = editor;
   return (
     <>
       {!quote && !alreadyPaid && (
@@ -134,7 +150,7 @@ export function InvoicePaymentFields({ editor }: { editor: InvoiceEditorModel })
           dueDate={hasIssueDate ? dueDate : null}
           valid={termValid}
           error={error("term")}
-          onChange={touch(setPaymentTermDays)}
+          onChange={choosePaymentTerm}
         />
       )}
       {kind === "rechnung" && <InvoicePaymentMethod editor={editor} />}

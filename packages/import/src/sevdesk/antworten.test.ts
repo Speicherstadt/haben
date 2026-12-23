@@ -14,15 +14,8 @@ import gutschriftV2 from "../../test-fixtures/sevdesk/buchhaltung-2.0/gutschrift
 import stornoFolgejahrV2 from "../../test-fixtures/sevdesk/buchhaltung-2.0/storno-paar-folgejahr.json" with { type: "json" };
 import stornoV2 from "../../test-fixtures/sevdesk/buchhaltung-2.0/storno-paar.json" with { type: "json" };
 import zahlungenV2 from "../../test-fixtures/sevdesk/buchhaltung-2.0/zahlungen.json" with { type: "json" };
-import {
-  isSevCreditNoteImportable,
-  isSevInvoiceImportable,
-  isSevVoucherImportable,
-  mapSevCreditNote,
-  mapSevInvoice,
-  mapSevPaymentLogs,
-  mapSevVoucher,
-} from "./map.ts";
+import { isSevCreditNoteImportable, isSevInvoiceImportable, isSevVoucherImportable, mapSevCreditNote, mapSevInvoice, mapSevVoucher } from "./map.ts";
+import { mapSevPaymentLogs } from "./zahlungsverlauf.ts";
 import { isDatevFile, parseDatevBuchungsstapel } from "../datev.ts";
 import { sevCheckAccountTransactionLogSchema, sevCreditNoteSchema, sevFileResponseSchema, sevInvoiceSchema, sevVoucherSchema } from "./types.ts";
 

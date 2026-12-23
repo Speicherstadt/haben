@@ -194,6 +194,22 @@ describe("fintsStatement", () => {
     expect(result.openingBalance).toBe(50000);
   });
 
+  it("nimmt den Endsaldo eines Tages aus MT940 auch neben einem Auszug mit Zwischensaldo (:62M:), nicht aber neben CAMT ohne Saldo", () => {
+    const amTag = (format: "MT940" | "CAMT") =>
+      fintsStatement({
+        iban: "DE02120300000000202051",
+        statements: [
+          // Ohne Endsaldo; den Anfangssaldo (:60F:) nennt nur MT940
+          { ...statement([tx({ amount: 100 })]), format, ...(format === "CAMT" ? { openingBalance: undefined } : {}) },
+          { ...statement([tx({ amount: 50 })], { date: new Date(2026, 9, 5), value: 600 }), format },
+        ],
+        dateFrom: "2026-10-01",
+        dateTo: "2026-10-31",
+      });
+    expect(amTag("MT940").closingBalance).toBe(60000);
+    expect(amTag("CAMT").statedBalance).toBeUndefined();
+  });
+
   it("setzt das Jahr des Buchungstags aus MT940 nach der Wertstellung, auch wenn die Buchung im Folgemonat liegt", () => {
     // :61: nennt die Wertstellung mit Jahr (JJMMTT), den Buchungstag ohne (MMTT): Kartenzahlung am 30.04., gebucht am 02.05.;
     // Entgelt mit Wertstellung 31.12., gebucht am 04.01. des Folgejahres

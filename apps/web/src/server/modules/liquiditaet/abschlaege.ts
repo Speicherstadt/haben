@@ -46,7 +46,7 @@ export async function abschlaegePosten(k: Kontext): Promise<{ posten: Liquiditae
       { id: plan.id, nummer: plan.number ?? "", kunde: plan.customer, angenommenAm: plan.decidedOn, leistungBis: plan.serviceTo, zeilen },
       {
         heute: k.heute,
-        zahlungsziel: k.zahlungsziel,
+        zahlungsziel: plan.customerTermDays ?? k.zahlungsziel,
         bundesland: k.bundesland,
         versteuerung: k.versteuerung,
         kleinunternehmer: k.kleinunternehmer,

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-// eine Vorlage mit einer eigenen Einheit aus Einstellungen › Rechnungen › Einheiten (#748)
+// eine Vorlage mit einer eigenen Einheit aus Einstellungen › Stammdaten › Einheiten (#748)
 const API = "https://my.fastbill.com/api/1.0/api.php";
 const RECURRING = [
   {

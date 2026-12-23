@@ -14,7 +14,7 @@ import {
 } from "../modules/rechnungen/index.ts";
 import { fastbillRecurringOrigin, mocoRecurringOrigin, sevdeskRecurringOrigin } from "../modules/archiv/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
-import { listCostCenters } from "../modules/kostenstellen/index.ts";
+import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
@@ -25,7 +25,7 @@ async function formContext() {
     listUnits(),
     listContacts(),
     contactsLastUsed("kunde"),
-    listCostCenters(),
+    kostenstellenZurWahl(),
     listMarkenprofile(),
   ]);
   return {
@@ -47,6 +47,7 @@ async function formContext() {
       isSupplier: c.isSupplier,
       taxTreatment: c.taxTreatment,
       taxExemption: c.taxExemption,
+      paymentTermDays: c.paymentTermDays,
       lastUsed: lastUsed.get(c.id) ?? null,
     })),
     defaults: { paymentTermDays: company.paymentTermDays, format: company.defaultFormat, kleinunternehmer: company.kleinunternehmer },

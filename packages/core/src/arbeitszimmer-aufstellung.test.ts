@@ -139,7 +139,8 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
       "Gutschrift Strom",
       "Nachzahlung Strom",
       "Abschlag Strom",
-      "Nachzahlung Nebenkosten",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Gutschrift Betriebskosten und Heizung",
       "Gutschrift Nebenkosten",
       "Vorauszahlungen Betriebskosten und Heizung",
       "Miete Arbeitszimmer",
@@ -161,8 +162,9 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const erwartet = [
       "Miete Arbeitszimmer",
       "Vorauszahlungen Betriebskosten und Heizung",
+      "Gutschrift Betriebskosten und Heizung",
       "Gutschrift Nebenkosten",
-      "Nachzahlung Nebenkosten",
+      "Nachzahlung Betriebskosten und Heizung",
       "Abschlag Strom",
       "Nachzahlung Strom",
       "Gutschrift Strom",
@@ -416,7 +418,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const kosten = [
       // Dieselbe Datei dreimal: Vorlage/Vorauszahlung, Abrechnung mit Rechnungsnummer, weitere Abschlagsperiode
       zeile({ beleg: "vorlage-1", datum: "2026-01-10", bezeichnung: "Vorauszahlungen Betriebskosten" }),
-      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Nachzahlung Nebenkosten" }),
+      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Nachzahlung Betriebskosten und Heizung" }),
       zeile({ beleg: "periode-2", datum: "2026-03-10", bezeichnung: "Abschlag Wasser" }),
       // Eine andere Datei bleibt eine eigene Kennung
       zeile({ beleg: "strom-1", datum: "2026-04-10", bezeichnung: "Abschlag Strom" }),
@@ -518,7 +520,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
         quelldokument: "sha256:betrieb",
         rechnungsnummer: "BK-1",
         vorlagenname: null,
-        beschreibung: "Gutschrift Nebenkosten",
+        beschreibung: "Gutschrift Betriebskosten und Heizung",
         belegdatum: "2026-02-10",
       }),
       // Wasser-Datei: zwei Abschlagsperioden und Gutschrift
@@ -543,7 +545,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
         quelldokument: "sha256:wasser",
         rechnungsnummer: "W-1",
         vorlagenname: null,
-        beschreibung: "Gutschrift Wasser",
+        beschreibung: "Gutschrift Frischwasser",
         belegdatum: "2026-03-18",
       }),
       // Nur Abschläge (eine Rolle, eine Periode): Der Kurztext bleibt wie bisher
@@ -575,18 +577,18 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     ];
     const kosten = [
       zeile({ beleg: "voraus-1", datum: "2026-01-10", bezeichnung: "Vorauszahlungen Betriebskosten" }),
-      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Gutschrift Nebenkosten" }),
+      zeile({ beleg: "abrechnung-1", datum: "2026-02-10", bezeichnung: "Gutschrift Betriebskosten und Heizung" }),
       zeile({ beleg: "wasser-1", datum: "2026-01-18", bezeichnung: "Abschlag Wasser" }),
       zeile({ beleg: "wasser-2", datum: "2026-02-18", bezeichnung: "Abschlag Wasser" }),
-      zeile({ beleg: "wasser-gutschrift", datum: "2026-03-18", bezeichnung: "Gutschrift Wasser" }),
+      zeile({ beleg: "wasser-gutschrift", datum: "2026-03-18", bezeichnung: "Gutschrift Frischwasser" }),
       zeile({ beleg: "nur-abschlag", datum: "2026-04-16", bezeichnung: "Versorger Muster Abschlag Strom" }),
       zeile({ beleg: "nur-abschlag-2a", datum: "2026-05-05", bezeichnung: "Abschlag Wasser" }),
       zeile({ beleg: "nur-abschlag-2b", datum: "2026-06-05", bezeichnung: "Abschlag Wasser" }),
     ];
     const a = bauen(kosten, { belege });
     expect(a.belege.map((b) => b.kurztext)).toEqual([
-      "Hausverwaltung Muster · Vorauszahlungen Betriebskosten und Heizung einschließlich Gutschrift Nebenkosten",
-      "Hausverwaltung Muster · Stadtwerke Muster Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschrift Wasser",
+      "Hausverwaltung Muster · Vorauszahlungen Betriebskosten und Heizung einschließlich Gutschrift Betriebskosten und Heizung",
+      "Hausverwaltung Muster · Stadtwerke Muster Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschrift Frischwasser",
       "Hausverwaltung Muster · Versorger Muster Abschlag Strom",
       "Hausverwaltung Muster · Abschlag Wasser 2025/26",
     ]);
@@ -627,6 +629,121 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const a = bauen(kosten, { belege });
     expect(a.belege.map((b) => b.kurztext)).toEqual([
       "Hausverwaltung Muster · Vorauszahlungen Betriebskosten einschließlich Hausmeister sowie Nachzahlung Betriebskosten",
+    ]);
+  });
+
+  it("nennt in einem Quelldokument ohne Vorlage alle Gruppenbezeichnungen und bildet für Gutschrift/Nachzahlung den Plural (#3745)", () => {
+    const quellen = [
+      // Wasserabrechnung mit zwei Gutschrift-Gruppen: beide stehen im Kurztext
+      quelle({
+        id: "wasser-gutschrift",
+        quelldokument: "sha256:wasser",
+        rechnungsnummer: "W-1",
+        vorlagenname: null,
+        beschreibung: "Gutschrift Frischwasser",
+        bezeichnungen: ["Gutschrift Frischwasser", "Gutschrift Abwasser"],
+        belegdatum: "2026-03-18",
+      }),
+      // Nachzahlung analog: mehrere Gruppen ergeben den Plural mit „für“
+      quelle({
+        id: "wasser-nachzahlung",
+        quelldokument: "sha256:nachzahlung",
+        rechnungsnummer: "W-2",
+        vorlagenname: null,
+        beschreibung: "Nachzahlung Frischwasser",
+        bezeichnungen: ["Nachzahlung Frischwasser", "Nachzahlung Abwasser"],
+        belegdatum: "2026-04-18",
+      }),
+      // Eine einzelne Gruppe bleibt wie bisher
+      quelle({
+        id: "wasser-eine",
+        quelldokument: "sha256:eine",
+        rechnungsnummer: "W-3",
+        vorlagenname: null,
+        beschreibung: "Gutschrift Frischwasser",
+        bezeichnungen: ["Gutschrift Frischwasser"],
+        belegdatum: "2026-05-18",
+      }),
+      // Fehlende `bezeichnungen` (Fixture/andere Quelle) fallen auf `beschreibung` zurück
+      quelle({
+        id: "wasser-alt",
+        quelldokument: "sha256:alt",
+        rechnungsnummer: "W-4",
+        vorlagenname: null,
+        beschreibung: "Gutschrift Frischwasser",
+        belegdatum: "2026-06-18",
+      }),
+      // Vorlagenname hat Vorrang vor den Gruppen des Belegs
+      quelle({
+        id: "vorlage-gruppen",
+        quelldokument: "sha256:vorlage",
+        rechnungsnummer: "V-1",
+        vorlagenname: "Abschlag Wasser 2026/27",
+        beschreibung: "Abschlag Wasser 2026/27",
+        bezeichnungen: ["Abschlag Frischwasser", "Abschlag Abwasser"],
+        belegdatum: "2026-07-18",
+      }),
+    ];
+    const kosten = quellen.map((q) => zeile({ beleg: q.id, datum: q.belegdatum, bezeichnung: "Gutschrift Frischwasser" }));
+    const a = bauen(kosten, { belege: quellen });
+    expect(a.belege.map((b) => b.kurztext)).toEqual([
+      "Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser",
+      "Hausverwaltung Muster · Nachzahlungen für Frischwasser und Abwasser",
+      "Hausverwaltung Muster · Gutschrift Frischwasser",
+      "Hausverwaltung Muster · Gutschrift Frischwasser",
+      "Hausverwaltung Muster · Abschlag Wasser 2026/27",
+    ]);
+  });
+
+  it.each([
+    ["Gutschriften für Frischwasser", "Gutschriften für Abwasser", "Gutschriften für Frischwasser und Abwasser"],
+    ["Nachzahlung für Strom", "Nachzahlungen Wasser", "Nachzahlungen für Strom und Wasser"],
+    ["Nachzahlung für Strom", "Nachzahlungen Strom", "Nachzahlungen für Strom"],
+    ["Gutschrift", "Gutschrift für Abwasser", "Gutschrift und Gutschrift für Abwasser"],
+    ["Nachzahlung Heizkosten", "Nachzahlungszinsen 2025", "Nachzahlung Heizkosten einschließlich Nachzahlungszinsen 2025"],
+  ])("bildet den Plural bei freien Positionstexten nur einmal: %s und %s (#3745)", (erste, zweite, erwartet) => {
+    const beleg = quelle({ beschreibung: erste, bezeichnungen: [erste, zweite] });
+    const a = bauen([zeile()], { belege: [beleg] });
+    expect(a.belege[0]!.kurztext).toBe(`Hausverwaltung Muster · ${erwartet}`);
+  });
+
+  it("nennt bei Abschlag und Wasserabrechnung in einer Datei die Gruppe im Plural und die Abschläge wie bisher (#3745)", () => {
+    // Ziel-Beispiel F: eine Quelldatei mit Abschlag-Vorlage über zwei Perioden und einer Abrechnung mit zwei Gutschrift-Gruppen
+    const belege = [
+      quelle({
+        id: "abschlag-1",
+        quelldokument: "sha256:wasser",
+        rechnungsnummer: "",
+        vorlagenname: "Abschlag Wasser 2025/26",
+        beschreibung: "",
+        belegdatum: "2026-01-18",
+      }),
+      quelle({
+        id: "abschlag-2",
+        quelldokument: "sha256:wasser",
+        rechnungsnummer: "",
+        vorlagenname: "Abschlag Wasser 2026/27",
+        beschreibung: "",
+        belegdatum: "2026-02-18",
+      }),
+      quelle({
+        id: "abrechnung-1",
+        quelldokument: "sha256:wasser",
+        rechnungsnummer: "W-1",
+        vorlagenname: null,
+        beschreibung: "Gutschrift Frischwasser",
+        bezeichnungen: ["Gutschrift Frischwasser", "Gutschrift Abwasser"],
+        belegdatum: "2026-03-18",
+      }),
+    ];
+    const kosten = [
+      zeile({ beleg: "abschlag-1", datum: "2026-01-18", bezeichnung: "Abschlag Wasser" }),
+      zeile({ beleg: "abschlag-2", datum: "2026-02-18", bezeichnung: "Abschlag Wasser" }),
+      zeile({ beleg: "abrechnung-1", datum: "2026-03-18", bezeichnung: "Gutschrift Frischwasser" }),
+    ];
+    const a = bauen(kosten, { belege });
+    expect(a.belege.map((b) => b.kurztext)).toEqual([
+      "Hausverwaltung Muster · Abschlag Wasser 2025/26 und 2026/27 einschließlich Gutschriften für Frischwasser und Abwasser",
     ]);
   });
 

@@ -93,6 +93,11 @@ export const contactSchema = z
     isSammelkontakt: z.boolean().describe("Sammelkontakt für Fremdrechnungen an Privatkunden ohne USt-IdNr. (#3442); nur Kunden"),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
     language: z.enum(["de", "en"]),
+    paymentTermDays: z
+      .number()
+      .int()
+      .nullable()
+      .describe("Zahlungsziel in Tagen für neue Rechnungen und Vorlagen an diesen Kunden (#2585); null: wie in den Firmendaten"),
     taxTreatment: z
       .enum(TAX_TREATMENT_KEYS)
       .nullable()
@@ -111,6 +116,7 @@ export const contactSchema = z
         }),
       )
       .describe("Gespeicherte Lieferanschriften (#913); der Beleg speichert eine Kopie in deliveryAddress"),
+    tags: z.array(z.string()).describe("Namen der Tags, alphabetisch (#2377); ändern mit tags im PATCH, die Liste ersetzt die bisherige"),
     externalSource: z.string().nullable().describe("Quelle des Kontakts in einem anderen System (#3500); null: keine Referenz"),
     externalId: z.string().nullable().describe("Kennung des Kontakts in der Quelle"),
     version: z.number().int().describe("Steigt mit jeder Änderung; alte Stände bleiben in Haben erhalten"),

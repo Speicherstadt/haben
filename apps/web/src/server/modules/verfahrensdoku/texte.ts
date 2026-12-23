@@ -2,6 +2,7 @@ import { RECHTSFORMEN } from "@haben/core";
 import { abschnitt, angabenAbsaetze, fehlendeAngaben, type VerfahrensdokuAbschnitt } from "@speicherstadt/gobd-kern/verfahrensdoku";
 import { ROLLEN_LABEL, isRolle } from "../../../lib/rollen.ts";
 import type { ProcedureDetails } from "./angaben.ts";
+import { AUTO_ZUORDNUNG_ACTOR } from "../bank/index.ts";
 import type { InstanzStand } from "./stand.ts";
 
 /**
@@ -25,6 +26,7 @@ const ZWECK: Record<string, string> = {
   steuer: "Steuerkonto",
   ruecklage: "Rücklage",
   privat: "privates Konto",
+  kreditkarte: "Kreditkarte",
   zahlungsdienstleister: "Zahlungsdienstleister",
 };
 
@@ -55,7 +57,33 @@ function bank(s: InstanzStand): string[] {
   return [
     "Kontoumsätze kommen aus importierten Kontoauszugsdateien (deren SHA-256 Haben festhält) oder aus dem Kontoabruf über Enable Banking, FinTS oder die Vivid Business API und sind ab dem Import unveränderlich. Jeder Umsatz wird einer Rechnung, einem Beleg oder einer Buchung ohne Beleg zugeordnet; aufgehobene Zuordnungen bleiben als Gegenzeile erhalten.",
     s.bankabruf.length || s.fintsabruf.length || s.vividabruf.length ? "" : "Ein Kontoabruf über Enable Banking, FinTS oder Vivid ist nicht eingerichtet.",
+    automatischeZuordnung(s),
+    automatischeGebuehren(s),
   ];
+}
+
+/** „Auf dem Konto …“ der Konten, an denen diese Automatik eingeschaltet ist; ein stillgelegtes bucht nichts mehr ohne Klick */
+function kontenMitAutomatik(s: InstanzStand, einstellung: "autoAllocationEnabled" | "autoFeeBookingEnabled"): string | null {
+  const konten = s.bankkonten.filter((k) => k[einstellung] && !k.closedOn).map((k) => `„${k.name}“`);
+  if (konten.length === 0) return null;
+  return konten.length === 1 ? `Auf dem Konto ${konten[0]}` : `Auf den Konten ${konten.join(", ")}`;
+}
+
+/** Buchen der PayPal-Gebühren ohne Klick (auto-gebuehren.ts) */
+function automatischeGebuehren(s: InstanzStand): string {
+  const wo = kontenMitAutomatik(s, "autoFeeBookingEnabled");
+  if (!wo) return "";
+  return `${wo} bucht Haben die Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs, ohne Umsatzsteuer: nur das Gebührenfeld einer Transaktion aus dem Abruf über die PayPal-API, auch eine erstattete Gebühr als Minderung, nicht aber eigenständige Gebührenzeilen und nicht Umsätze, die nur aus einer Datei stammen. Ein offener Dublettenverdacht, ein ungeklärter Konflikt des Abrufs und ein schon gemeldeter Zeitraum (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung, abgeschlossenes Jahr) verhindern die Buchung; eine Gebühr in einem gemeldeten Zeitraum meldet die Überwachung. Im Änderungsprotokoll steht sie unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben; danach bucht Haben denselben Umsatz nicht erneut.`;
+}
+
+/** Die Zuordnung ohne Klick ist ein automatisiertes Verfahren und gehört deshalb mit Regel und Kontrolle in die Dokumentation */
+function automatischeZuordnung(s: InstanzStand): string {
+  const wo = kontenMitAutomatik(s, "autoAllocationEnabled");
+  if (!wo) return "";
+  const beimDienstleister = s.bankkonten.some((k) => k.autoAllocationEnabled && !k.closedOn && k.purpose === "zahlungsdienstleister")
+    ? " Am Konto eines Zahlungsdienstleisters ordnet Haben so nur Zahlungen von Kunden zu, mit dem vollen Betrag des Umsatzes; eine getrennt gelieferte Gebühr bleibt dabei ein eigener Umsatz. Dort nennt der Umsatz die Rechnung auch mit ihrer ganzen Bestellnummer (Bestellnummer des Kunden, eigene Auftragsnummer oder externe Referenz, ab fünf Buchstaben oder Ziffern, darunter eine Ziffer), sofern diese an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht und nicht deren Nummer ist. Eine Rechnungsnummer nur aus Ziffern zählt dort nur, wenn der Text sie als Rechnung nennt, sie allein in einem Feld steht oder ein Feld mit ihr beginnt, dann genau so geschrieben und nur, wenn sie Trennzeichen hat. Erstattungen, Rückbuchungen, Auszahlungen, von Hand eingetragene Umsätze und die von Haben aus GBP, PLN oder SEK umgerechneten Verkäufe bei Amazon bucht dieses Verfahren nicht."
+    : "";
+  return `${wo} ordnet Haben eindeutige Zahlungseingänge ohne Klick ihrer Ausgangsrechnung zu: nur wenn ein Zahlungseingang in Euro genau den offenen Betrag einer festgeschriebenen Rechnung in Euro trifft, der Umsatz die Rechnung nennt (ihre ganze Nummer oder den Verwendungszweck der Rechnung im Verwendungszweck des Umsatzes, ohne Buchstaben oder Ziffern direkt davor oder danach, oder die Referenz einer Lastschrift aus Haben) und kein anderer offener Posten in Frage kommt, ohne Skonto und ohne Teilzahlung. Der Verwendungszweck der Rechnung zählt nur ab acht Buchstaben oder Ziffern und wenn ihn keine andere offene Rechnung trägt. Die Rechnungsnummer zählt nicht, wenn sie dort zu etwas anderem gehört: wenn mit Binde- oder Unterstrich ein Kürzel oder Wort davor hängt, das nicht für eine Rechnung steht („AN-2026-001“ für die Rechnung 2026-001, „AN-2026-1001“ für die Rechnung 1001), oder wenn direkt vor einer Nummer ohne Buchstaben ein Wort für etwas anderes steht, auch mit „Nr.“ oder mit Ziffern dazwischen, die mit Binde- oder Unterstrich an der Nummer hängen. Das sind Angebot, Kostenvoranschlag, Auftrag, Auftragsbestätigung, Bestellung, Lieferschein, Vertrag und Projekt, auch am Ende eines längeren Worts außer Dauerauftrag, Zahlungsauftrag und Überweisungsauftrag, dazu Kunde und Kundennummer, die Kürzel AN, Ang., KVA, AB, Auftr., Auftragsbest., Best., LS, PO und Kd. und auf Englisch quote, quotation, offer, order, order confirmation, delivery note, project, contract und customer. Andere Wörter davor halten die Buchung nicht auf, und nennt der Text die Nummer mehrmals, reicht eine Stelle, an der sie zählt („Rechnung 2026-001 zu Angebot AN-2026-001“). Hat dasselbe Konto die Zahlung schon zurückgebucht, bleibt sie ein Vorschlag. Das nimmt Haben an bei einem Abgang über denselben Betrag am selben Tag oder später, bei einer Rückgabe durch die Bank auch über mehr, der die Rechnung nennt, sich laut Abruf auf diese Zahlung bezieht oder an denselben Zahler geht, solange er nicht zugeordnet ist und keine andere Rechnung nennt. Von zwei offenen Zahlungen derselben Rechnung zählt die ältere, auch auf einem anderen Konto; darf nur eine Person sie zuordnen, bleiben beide Vorschläge. Ging eine der beiden als Erstattung zurück, zählt die erste, nach einer Rücklastschrift keine.${beimDienstleister} Liegt sein Buchungstag in einem schon gemeldeten Zeitraum (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung, abgeschlossenes Jahr), bleibt der Umsatz ein Vorschlag, und die Überwachung meldet ihn. Gebucht wird wie beim Bestätigen von Hand, nur hinterlegt Haben dabei die IBAN des Zahlers nicht am Kontakt; im Änderungsprotokoll steht die Zuordnung unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben. Auf einem stillgelegten Konto ordnet Haben nichts mehr ohne Klick zu. Umsätze, die eine externe Quelle über die REST-API geliefert hat, bucht Haben nie ohne Klick, denn das Recht „bank:importieren“ liefert nur. Alle anderen Umsätze bleiben Vorschläge, die eine Person bestätigt.`;
 }
 
 /** Nur was Haben selbst tut; wer zählt und vertritt, weiß Haben nicht und prüft auch nicht, ob es beschrieben ist */
@@ -106,7 +134,8 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
         ? [
             nummernkreis("Rechnungsnummern", c.invoiceNumberFormat, c.invoiceCounterRunning, c.invoiceCounterPerCustomer),
             nummernkreis("Angebotsnummern", c.quoteNumberFormat, c.quoteCounterRunning, c.quoteCounterPerCustomer),
-            nummernkreis("Lieferscheinnummern", c.deliveryNoteNumberFormat, false, false),
+            nummernkreis("Nummern der Auftragsbestätigungen", c.orderConfirmationNumberFormat, c.orderConfirmationCounterRunning, false),
+            nummernkreis("Lieferscheinnummern", c.deliveryNoteNumberFormat, c.deliveryNoteCounterRunning, false),
             c.customerNumberFormat ? `Kundennummern: Format „${c.customerNumberFormat}“, fortlaufend ohne Jahr` : "Kundennummern: von Hand",
           ]
         : []),
@@ -127,10 +156,20 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
 
 const rolle = (r: string | null) => (r && isRolle(r) ? ROLLEN_LABEL[r] : "ohne Rolle");
 
-/** Rechte eines Tokens; das Recht zum Festschreiben gilt nur für die eine Quelle, die beim Anlegen gewählt wurde (#1918) */
+/**
+ * Rechte eines Tokens; das Recht zum Festschreiben gilt nur für die eine Quelle, die beim Anlegen gewählt wurde (#1918),
+ * und für unbezahlte Entwürfe nur mit dem Schalter dafür; wo dessen Freigabe protokolliert ist, steht dabei. Das Recht zum
+ * Mahnen gilt ebenso nur für die Quelle (#3562).
+ */
 const tokenRechte = (t: InstanzStand["tokens"][number]) =>
   t.scopes
-    .map((scope) => (scope === "rechnungen:festschreiben" && t.finalizeSource ? `${scope} (nur Entwürfe der Quelle „${t.finalizeSource}“)` : scope))
+    .map((scope) =>
+      scope === "rechnungen:festschreiben" && t.finalizeSource
+        ? `${scope} (nur Entwürfe der Quelle „${t.finalizeSource}“, ${t.finalizeUnpaid ? "auch unbezahlte, Freigabe im Änderungsprotokoll als „unbezahlt-freigegeben“" : "nur „Bereits bezahlt“"})`
+        : scope === "rechnungen:mahnen" && t.finalizeSource
+          ? `${scope} (nur Rechnungen der Quelle „${t.finalizeSource}“)`
+          : scope,
+    )
     .join(", ");
 
 export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
@@ -143,6 +182,16 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
       s.company?.mcpEnabled
         ? "Programme und KI-Assistenten greifen mit API-Tokens zu, die der Inhaber anlegt und widerruft; jedes Token hat nur die genannten Rechte und läuft ab. Im Änderungsprotokoll steht das Token als Akteur."
         : "Der Zugang für Programme über API-Tokens (MCP, REST-API) ist ausgeschaltet.",
+      ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:festschreiben"))
+        ? [
+            "Festschreiben über die API: Ein Token mit rechnungen:festschreiben schreibt Entwürfe seiner einen Quelle ohne Klick fest, auf demselben Weg wie von Hand (Nummer, PDF, E-Rechnung, Buchung) und mit denselben Prüfungen; Storno und Korrektur bleiben in Haben. Unbezahlte Entwürfe nur, wenn der Inhaber das beim Anlegen des Tokens erlaubt hat. Quelle und Freigabe lassen sich danach nicht ändern; die Freigabe steht mit Konto und Zeitpunkt im Änderungsprotokoll („unbezahlt-freigegeben“), ihr Ende mit dem Widerruf des Tokens.",
+          ]
+        : []),
+      ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:mahnen"))
+        ? [
+            "Mahnen über die API: Ein Token mit rechnungen:mahnen mahnt überfällige Rechnungen seiner einen Quelle wie unter Mahnwesen (Stufe, Frist, Gebühr und Texte aus den Einstellungen, PDF, auf Wunsch per E-Mail) und bucht nichts. Liegt im Bankabgleich ein noch nicht zugeordneter Eingang mit der Rechnungsnummer im Verwendungszweck oder genau dem offenen Betrag, mahnt es nicht.",
+          ]
+        : []),
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",
     ],
     liste: [

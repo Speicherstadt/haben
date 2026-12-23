@@ -10,7 +10,7 @@ import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
 import { Select } from "./Select.tsx";
-import { Tag } from "./Status.tsx";
+import { Trait } from "./Status.tsx";
 
 export interface MarkenprofilZeile {
   id: string;
@@ -199,7 +199,7 @@ function ProfilTabelle({
         {profile.map((row) => (
           <tr key={row.id}>
             <td>
-              {row.name} {row.isDefault && <Tag>Standard</Tag>}
+              {row.name} {row.isDefault && <Trait>Standard</Trait>}
               <div className="small muted">
                 {[row.brand, row.email, row.phone, row.website].filter(Boolean).join(" · ") || "Kontaktangaben aus den Firmendaten"}
               </div>

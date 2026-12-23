@@ -1,5 +1,4 @@
 import { INPUT_TAX_2020_ACCOUNTS } from "./input-tax-2020.ts";
-import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
 
 /*
  * Kontenrahmen, die bebuchten Konten je Rahmen, die Ausgabenkategorien und die Kontenbezeichnungen. Teil von
@@ -15,6 +14,8 @@ export const ACCOUNTS = {
     forderungen: "1400",
     bank: "1200",
     kasse: "1000",
+    /** Firmenkreditkarte (#2615): DATEV-Kontenrahmen 2026, Art.-Nr. 11174, S. 10: 1730 „Kreditkartenabrechnung“ */
+    kreditkartenabrechnung: "1730",
     erloese: { 1900: "8400", 700: "8300", 0: "8200" },
     /** Regulär zu 0 % nach § 12 Abs. 3 UStG (#3407): DATEV 2026 „Erlöse 0 % USt“, AM ohne Steuer, Kz 87; `erloese[0]` ohne Kennzahl */
     erloeseNullsatz: "8290",
@@ -123,6 +124,8 @@ export const ACCOUNTS = {
     forderungen: "1200",
     bank: "1800",
     kasse: "1600",
+    /** DATEV-Kontenrahmen 2026, Art.-Nr. 11175, S. 12: 3610 „Kreditkartenabrechnung“ */
+    kreditkartenabrechnung: "3610",
     erloese: { 1900: "4400", 700: "4300", 0: "4200" },
     erloeseNullsatz: "4290",
     erloeseSonder: {
@@ -191,17 +194,6 @@ export const ACCOUNTS = {
 } as const;
 
 /**
- * Gegenkonto für Geld zwischen Unternehmen und Inhaber: im Einzelunternehmen Privateinlage (Geld kommt ins Unternehmen)
- * bzw. Privatentnahme, in GmbH und UG für beide Richtungen das Gesellschafter-Verrechnungskonto. Eine Kapitalgesellschaft
- * hat kein Privat; was der Gesellschafter auslegt oder bekommt, ist eine Forderung bzw. Verbindlichkeit ihm gegenüber.
- */
-export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform, direction: "einlage" | "entnahme"): string {
-  const accounts = ACCOUNTS[kontenrahmen];
-  if (isKapitalgesellschaft(rechtsform)) return accounts.gesellschafter;
-  return direction === "einlage" ? accounts.privateinlagen : accounts.privatentnahmen;
-}
-
-/**
  * Was eine Ausgabenkategorie kann. Jede Kategorie nennt unter `nicht`, was für sie nicht gilt; so beantwortet eine neue
  * Kategorie jede Frage an einer Stelle, statt in verstreuten Listen zu fehlen (#1975):
  *
@@ -214,7 +206,7 @@ export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform,
  *   EStG); und nicht bei Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der
  *   Privatentnahme: Sie entsteht nur in einer Aufteilung.
  * - `eigenesKonto`: Elternkategorie eines eigenen Sachkontos (#270). Nicht bei Kategorien ohne Aufwandsbuchung, mit eigener
- *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Bezugsnebenkosten, Fremdleistungen,
+ *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Bezugsnebenkosten, Zölle, Fremdleistungen,
  *   Kfz-Steuer, Privatentnahme und nicht abziehbare Geschenke, für die niemand ein Sachkonto anlegt. Zusätzlich muss
  *   das Konto in der Aufwandsklasse liegen (ownAccountParents).
  * - `dauerbeleg`: Vorlage für wiederkehrende Belege. Nicht beim Anlagegut, das je Anschaffung eine eigene Anlage wird, und
@@ -291,11 +283,11 @@ export const EXPENSE_CATEGORIES = {
   buchfuehrung: { label: "Buchführung und Steuerberatung", SKR03: "4955", SKR04: "6830", nicht: [] },
   // Waren zum Weiterverkauf; DATEV „Wareneingang“, Vorsteuer je nach Beleg
   wareneinkauf: { gegenstand: true, label: "Wareneinkauf (Handelsware)", SKR03: "3200", SKR04: "5200", nicht: ["eigenesKonto"] },
-  // DATEV „Bezugsnebenkosten“ (#3374; Kontenrahmen 2026, SKR03 Art.-Nr. 11174, SKR04 11175): Fracht und Versand beim Einkauf der Ware, Anschaffungsnebenkosten nach § 255 Abs. 1
-  // HGB. Wie der Wareneinkauf in der Anlage EÜR „einschließlich der Nebenkosten“ (Zeile Waren, Rohstoffe und Hilfsstoffe), in
-  // der BWA im Material- und Wareneinkauf. Anders als Wareneinkauf kein Gegenstand mit Mindestnutzung (§ 15 Abs. 1 Satz 2
-  // UStG): Die Fracht ist eine sonstige Leistung. Nicht der Versand an Kunden (ausgangsfrachten) und nicht die Post (porto).
+  // DATEV „Bezugsnebenkosten“ (#3374; Kontenrahmen 2026, SKR03 Art.-Nr. 11174, SKR04 11175): Fracht und Versand beim Einkauf der Ware (§ 255 Abs. 1 HGB), nicht an Kunden (ausgangsfrachten), nicht die Post (porto)
+  // Wie der Wareneinkauf in der EÜR „einschließlich der Nebenkosten“, in der BWA im Material- und Wareneinkauf; kein Gegenstand mit Mindestnutzung (§ 15 Abs. 1 Satz 2 UStG): Fracht ist eine sonstige Leistung
   bezugsnebenkosten: { label: "Bezugsnebenkosten (Fracht und Versand beim Wareneinkauf)", SKR03: "3800", SKR04: "5800", nicht: ["eigenesKonto"] },
+  // DATEV „Zölle und Einfuhrabgaben“ (#3601, Kontenrahmen 2026): ohne Steuerfunktion, Zoll ohne Umsatzsteuer; Anschaffungsnebenkosten wie die Bezugsnebenkosten (§ 255 Abs. 1 HGB)
+  zoelle: { label: "Zölle und Einfuhrabgaben", SKR03: "3850", SKR04: "5840", nicht: ["eigenesKonto"] },
   fremdleistung: { label: "Fremdleistungen", SKR03: "3100", SKR04: "5900", nicht: ["eigenesKonto"] },
   geldverkehr: { label: "Kontoführung und Gebühren", SKR03: "4970", SKR04: "6855", nicht: ["direkt", "eigenesKonto"] },
   kfzBetrieb: { label: "Kfz: Laden, Tanken, Wartung", SKR03: "4530", SKR04: "6530", nicht: [] },

@@ -16,6 +16,7 @@ type Data = Awaited<ReturnType<typeof getMcpSettings>>;
 
 export const MCP_DOCS = "https://haben.app/ki-assistenten.html";
 export const API_DOCS = "https://haben.app/api.html";
+const ADRESSBUCH_DOCS = "https://haben.app/kontakte.html#adressbuch-am-handy";
 
 const STATUS: Record<"aktiv" | "abgelaufen" | "widerrufen" | "deaktiviert" | "unbestaetigt", StatusLook> = {
   aktiv: { text: "Aktiv", tone: "ok" },
@@ -112,6 +113,7 @@ export function McpCard({ data }: { data: Data }) {
               created={created}
               command={command}
               apiBase={apiBase}
+              server={origin.replace(/^https?:\/\//, "")}
               copied={copied}
               onCopy={() => void navigator.clipboard?.writeText(command).then(() => setCopied(true))}
             />
@@ -152,9 +154,11 @@ function McpIntro() {
       </p>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Über die REST-API legen eigene Werkzeuge und Automationen Kontakte und Rechnungsentwürfe an, etwa aus Bestellungen bei Etsy oder eBay, und liefern
-        Belege, etwa aus einem Dokumentenarchiv; sie landen unter Belege als „Zu prüfen“. Die API bucht nichts und schreibt nichts fest, mit einer Ausnahme: Ein
-        Token mit dem Recht <span className="mono">rechnungen:festschreiben</span> schreibt bereits bezahlte Entwürfe der Quelle, die du beim Anlegen wählst,
-        fest (samt Buchung) und versendet sie auf Wunsch per E-Mail. <NewTabLink href={API_DOCS}>Anleitung zur API</NewTabLink>
+        Belege, etwa aus einem Dokumentenarchiv; sie landen unter Belege als „Zu prüfen“. Gebucht und festgeschrieben wird nur mit eigenen Rechten: Ein Token
+        mit dem Recht <span className="mono">rechnungen:festschreiben</span> schreibt bereits bezahlte Entwürfe der Quelle, die du beim Anlegen wählst, fest
+        (samt Buchung) und versendet sie auf Wunsch per E-Mail, unbezahlte nur mit dem Haken dafür; eines mit <span className="mono">rechnungen:mahnen</span>{" "}
+        mahnt überfällige Rechnungen dieser Quelle, ohne zu buchen; eines mit <span className="mono">belege:buchen</span> bucht geprüfte Belege.{" "}
+        <NewTabLink href={API_DOCS}>Anleitung zur API</NewTabLink>
       </p>
       <div className="banner banner-info" style={{ maxWidth: 760 }}>
         Was der Assistent liest, geht an den Anbieter des Modells, bei Claude also an die Server von Anthropic, auch wenn Haben nur im Heimnetz läuft. Ganz
@@ -174,17 +178,19 @@ function McpAdressen({ endpoint, apiBase }: { endpoint: string; apiBase: string 
   );
 }
 
-/** Gerade angelegtes Token: nur jetzt sichtbar, mit dem Befehl für Claude Code und den Angaben für die REST-API */
+/** Gerade angelegtes Token: nur jetzt sichtbar, mit dem Befehl für Claude Code und den Angaben für REST-API und Adressbuch */
 function NeuesToken({
   created,
   command,
   apiBase,
+  server,
   copied,
   onCopy,
 }: {
   created: { name: string; token: string; scopes: string[] };
   command: string;
   apiBase: string;
+  server: string;
   copied: boolean;
   onCopy: () => void;
 }) {
@@ -205,10 +211,16 @@ function NeuesToken({
           </div>
         </>
       )}
-      {created.scopes.some((scope) => scope !== "haben:lesen") && (
+      {created.scopes.some((scope) => scope !== "haben:lesen" && scope !== "adressbuch:lesen") && (
         <p className="small muted" style={{ margin: 0 }}>
           Für die REST-API: Adresse <span className="mono">{apiBase}</span>, Header{" "}
           <span className="mono">Authorization: Bearer {created.token.slice(0, 7)}…</span>.
+        </p>
+      )}
+      {created.scopes.includes("adressbuch:lesen") && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Fürs Adressbuch im Handy (CardDAV-Account): Server <span className="mono">{server}</span>, Benutzername beliebig, Passwort ist das Token.{" "}
+          <NewTabLink href={ADRESSBUCH_DOCS}>Anleitung</NewTabLink>
         </p>
       )}
       <p className="small muted" style={{ margin: 0 }}>
@@ -260,7 +272,8 @@ function TokenZeile({
         <span className="small muted">Rechte: {token.scopes.map(label).join(" · ")}</span>
         {token.finalizeSource && (
           <span className="small muted">
-            Festschreiben nur für die Quelle <span className="mono">{token.finalizeSource}</span>
+            Nur für Rechnungen der Quelle <span className="mono">{token.finalizeSource}</span>
+            {token.scopes.includes("rechnungen:festschreiben") && (token.finalizeUnpaid ? ", auch unbezahlte Entwürfe" : ", nur „Bereits bezahlt“")}
           </span>
         )}
       </div>

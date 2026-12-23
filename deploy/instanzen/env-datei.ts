@@ -7,6 +7,21 @@
  * Variablen wie ${X} ersetzt das Werkzeug nicht; in den Werten, die es liest (Projekt, Domain), kommen sie nicht vor.
  */
 import { chmod, readFile, writeFile } from "node:fs/promises";
+import type { SsoAngaben } from "./pruefen.ts";
+
+export type EnvEintrag = [key: string, wert: string, woertlich?: boolean];
+
+/** Gemeinsame Angaben für Instanz und Firmenportal. Ohne eigenen Claim bleibt die Vorlage unverändert. */
+export function ssoWerte(sso: SsoAngaben): EnvEintrag[] {
+  const werte: EnvEintrag[] = [
+    ["OIDC_ISSUER", sso.issuer, true],
+    ["OIDC_CLIENT_ID", sso.clientId, true],
+    ["OIDC_CLIENT_SECRET", sso.clientSecret, true],
+    ["OIDC_DISPLAY_NAME", sso.anzeigename, true],
+  ];
+  if (sso.gruppenClaim !== undefined) werte.push(["OIDC_GROUPS_CLAIM", sso.gruppenClaim]);
+  return werte;
+}
 
 const ZEILE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*)$/;
 

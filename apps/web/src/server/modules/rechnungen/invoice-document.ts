@@ -53,7 +53,7 @@ function postanschrift(company: Company): Pick<Seller, "adresszusatz" | "strasse
 export function sellerFrom(company: Company, bank: SellerBank | null = null): Seller {
   const { iban, bic, kontoinhaber, bank: bankName } = bank ?? company;
   return {
-    name: company.name,
+    ...firmenname(company),
     ...postanschrift(company),
     land: land.inland,
     email: company.email,
@@ -103,6 +103,11 @@ function mitProfil(seller: Seller, profil: ProfilFuerBeleg | null): Seller {
   };
 }
 
+/** Name und Namenszusatz (#1361) für die Belege; ohne Zusatz fehlt das Feld */
+function firmenname({ name, namenszusatz }: Company): Pick<Seller, "name" | "namenszusatz"> {
+  return { name, ...(namenszusatz ? { namenszusatz } : {}) };
+}
+
 /** GmbH und UG: Pflichtangaben für Geschäftsbriefe (§ 35a Abs. 1 GmbHG) aus den Firmendaten */
 function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
   const info = legalInfo(company);
@@ -110,18 +115,18 @@ function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
 }
 
 /**
- * Absender eines festgeschriebenen Belegs in einem neuen Brief (Mahnung, Auftragsbestätigung, Lieferschein): Name,
+ * Absender eines festgeschriebenen Belegs in einem neuen Brief (Mahnung, Auftragsbestätigung, Lieferschein): Name mit Zusatz,
  * Anschrift, Pflichtangaben und WEEE-Reg.-Nr. von heute. Ausstellerland, Bankverbindung und Steuernummer bleiben wie auf
  * dem Beleg.
  */
 export function withCurrentSeller(seller: Seller, company: Company): Seller {
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg (#923)
-  const { legalInfo: _snapshot, adresszusatz: _damals, weeeNummer: _weee, ...rest } = seller;
+  const { legalInfo: _snapshot, namenszusatz: _zusatz, adresszusatz: _damals, weeeNummer: _weee, ...rest } = seller;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
   return {
     ...rest,
-    name: company.name,
+    ...firmenname(company),
     ...postanschrift(company),
     ...kontoinhaber,
     ...sellerLegalInfo(company),
@@ -247,10 +252,11 @@ export function lineDiscountOf(line: { discountPercent: number | null; discountA
   return discount ? { discount } : {};
 }
 
-/** Überschrift, Zwischensumme und ausgeblendeter Preis (#2084); ohne sie fehlen die Felder, PDF und XML bleiben wie bisher */
-export function lineLayoutOf(line: { heading?: string; subtotalAfter?: boolean; hidePrice?: boolean }) {
+/** Überschrift, Textzeile (#1210), Zwischensumme und ausgeblendeter Preis (#2084); ohne sie fehlen die Felder, PDF und XML bleiben wie bisher */
+export function lineLayoutOf(line: { heading?: string; textAfter?: string | null; subtotalAfter?: boolean; hidePrice?: boolean }) {
   return {
     ...(line.heading?.trim() ? { heading: line.heading.trim() } : {}),
+    ...(line.textAfter?.trim() ? { textAfter: line.textAfter.trim() } : {}),
     ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
     ...(line.hidePrice ? { hidePrice: true } : {}),
   };

@@ -1,24 +1,23 @@
-import { formatEuro, formatRate, kalenderjahr } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
-import { formatDate } from "../lib/format.ts";
+import { formatEuro, kalenderjahr } from "@haben/core";
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { fehlerFelder } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { adoptKorrekturVorStartFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
-import { fieldNotes } from "./Field.tsx";
-import { CustomerSection, FormMessages } from "./ForeignInvoiceParts.tsx";
-import { Icon } from "./Icon.tsx";
+import { Abgelegt, BezahltFrage, Lage } from "./ForeignCorrectionBeforeStartParts.tsx";
+import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
-import { ScrollTable } from "./ScrollTable.tsx";
 
 type Read = Awaited<ReturnType<typeof readForeignInvoice>>;
 type VorStart = NonNullable<Read["proposal"]["vorStart"]>;
 
-/** Kennzahl der Voranmeldung je Steuersatz mit ihrem Namen im Formular */
-const KENNZAHL: Record<number, { nummer: string; name: string }> = {
-  1900: { nummer: "81", name: "Umsätze zu 19 %" },
-  700: { nummer: "86", name: "Umsätze zu 7 %" },
-};
+/**
+ * Was die E-Rechnung nach ihrer Art ist: 384 ist eine berichtigte Rechnung. Eine Gutschrift (381) kann alles aufheben oder
+ * nur einen Teil, auch Haben schreibt beides so (packages/dokumente/src/daten.ts)
+ */
+export const korrekturArt = (typeCode: string) => (typeCode === "384" ? "Korrektur" : "Storno oder Korrektur");
 
 /**
  * Storno oder Rechnungskorrektur aus dem Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911): Die Rechnung steht in
@@ -46,41 +45,28 @@ export function ForeignCorrectionBeforeStartForm({
   onClose: () => void;
 }) {
   const p = read.proposal;
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [archiviert, setArchiviert] = useState(false);
+  const { error, busy, archiviert, kundeFehler, setKundeFehler, adopt } = useKorrekturVorStart({ file, postfach, onAdopted, onArchiviert });
   const [bezahlt, setBezahlt] = useState<boolean | null>(null);
   const [customers, setCustomers] = useState(read.customers);
   const [contactId, setContactId] = useState(p.contactId ?? "");
   const [newContactName, setNewContactName] = useState<string | null>(null);
+  const [frage, setFrage] = useState(false);
   const pruefung = useSubmitCheck({
     bezahlt: bezahlt === null ? `Bitte angeben, ob die Rechnung ${vorStart.number} im alten Programm bezahlt war.` : null,
-    kunde: bezahlt && !contactId ? "Bitte einen Kunden wählen oder neu anlegen." : null,
+    kunde: bezahlt && !contactId ? KUNDE_FEHLT : null,
   });
+  const art = korrekturArt(vorStart.typeCode);
+  const absenden = () => void adopt({ ...(bezahlt ? { contactId } : {}), number: p.number, issueDate: p.issueDate, bezahlt });
 
-  async function submit(event: React.FormEvent) {
+  /** Aus der Liste oder dem Dialog „Neuer Kunde“: Die Meldung des Servers gilt dem alten */
+  function waehleKunde(id: string) {
+    setContactId(id);
+    setKundeFehler(null);
+  }
+
+  function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!pruefung.check()) return;
-    const form = new FormData();
-    form.set("file", file);
-    form.set("korrektur", JSON.stringify({ ...(bezahlt ? { contactId } : {}), number: p.number, issueDate: p.issueDate, bezahlt }));
-    if (postfach) form.set("postfach", postfach);
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await adoptKorrekturVorStartFn({ data: form });
-      setBusy(false);
-      if (onAdopted) return onAdopted();
-      if (result.status === "archiviert") {
-        onArchiviert?.();
-        return setArchiviert(true);
-      }
-      await router.navigate({ to: "/rechnungen/$id", params: { id: result.id } });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Die Korrektur konnte nicht übernommen werden.");
-      setBusy(false);
-    }
+    if (pruefung.check()) setFrage(true);
   }
 
   if (archiviert) return <Abgelegt vorStart={vorStart} issueDate={p.issueDate} voranmeldung={read.voranmeldung} onClose={onClose} />;
@@ -90,7 +76,7 @@ export function ForeignCorrectionBeforeStartForm({
       <form
         ref={pruefung.form}
         noValidate
-        onSubmit={(e) => void submit(e)}
+        onSubmit={submit}
         aria-label="Storno oder Korrektur vor dem Start"
         style={{ display: "flex", flexDirection: "column" }}
       >
@@ -102,7 +88,10 @@ export function ForeignCorrectionBeforeStartForm({
             issueDate={p.issueDate}
             voranmeldung={read.voranmeldung}
             bezahlt={bezahlt}
-            onBezahlt={setBezahlt}
+            onBezahlt={(wert) => {
+              setBezahlt(wert);
+              setKundeFehler(null);
+            }}
             error={pruefung.error("bezahlt")}
           />
         )}
@@ -112,238 +101,144 @@ export function ForeignCorrectionBeforeStartForm({
             customers={customers}
             contactId={contactId}
             error={pruefung.error("kunde")}
-            onContactId={setContactId}
+            vomServer={kundeFehler}
+            onContactId={waehleKunde}
             onNewContact={setNewContactName}
             onContactSaved={(saved) => setCustomers((list) => replaceContactChoice(list, saved, "kunde"))}
           />
         )}
-        <div className="actions form-footer">
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
-          {!vorStart.problem && (
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {bezahlt === null ? "Weiter" : bezahlt ? "Storno oder Korrektur übernehmen" : "Im Archiv ablegen"}
-            </button>
-          )}
-        </div>
+        <FormFooter aktion={vorStart.problem ? null : knopf(bezahlt, art, busy)} busy={busy} onClose={onClose} />
       </form>
+      <RueckfrageVorStart
+        open={frage}
+        bezahlt={bezahlt === true}
+        art={art}
+        number={p.number}
+        rechnung={vorStart.number}
+        issueDate={p.issueDate}
+        kunde={customers.find((c) => c.id === contactId)?.name ?? ""}
+        gross={vorStart.gross}
+        onConfirm={absenden}
+        onClose={() => setFrage(false)}
+      />
       <NewContactDialog
         rolle="kunde"
         name={newContactName}
         onSaved={(saved) => {
           setCustomers((list) => [...list.filter((c) => c.id !== saved.id), savedAsChoice(saved)]);
-          setContactId(saved.id);
+          waehleKunde(saved.id);
         }}
-        onPickExisting={setContactId}
+        onPickExisting={waehleKunde}
         onClose={() => setNewContactName(null)}
       />
     </>
   );
 }
 
-/** Was die Datei ist und, wenn etwas gegen die Übernahme spricht, warum; mit den Angaben aus der E-Rechnung */
-function Lage({ vorStart, number, issueDate }: { vorStart: VorStart; number: string; issueDate: string }) {
-  return (
-    <div className="form-section">
-      {vorStart.problem ? (
-        <div className="banner banner-danger" role="alert">
-          <Icon name="alert" />
-          <span>{vorStart.problem}</span>
-        </div>
-      ) : (
-        <div className="banner banner-info">
-          <Icon name="info" />
-          <span>
-            Die Datei mindert die Rechnung {vorStart.number}
-            {vorStart.issueDate ? ` vom ${formatDate(vorStart.issueDate)}` : ""}. Diese Rechnung liegt vor dem Start in Haben
-            {vorStart.start ? ` (${formatDate(vorStart.start)})` : ""} und steht in den Büchern des alten Programms. Nummer und PDF bleiben, wie sie sind.
-          </span>
-        </div>
-      )}
-      <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
-        <dt className="muted">Nummer</dt>
-        <dd style={{ margin: 0 }}>{number}</dd>
-        <dt className="muted">Datum</dt>
-        <dd style={{ margin: 0 }}>{formatDate(issueDate)}</dd>
-        <dt className="muted">Betrag laut Datei</dt>
-        <dd style={{ margin: 0 }}>{formatEuro(vorStart.gross)}</dd>
-        {vorStart.behandlung === "kleinunternehmer" && (
-          <>
-            <dt className="muted">Steuer</dt>
-            <dd style={{ margin: 0 }}>nach § 19 UStG, wie die Rechnung</dd>
-          </>
-        )}
-      </dl>
-    </div>
-  );
-}
-
-/** Die Frage nach der Zahlung im alten Programm; bei „Nein“ und Soll darunter, was von Hand bleibt */
-function BezahltFrage({
-  vorStart,
-  issueDate,
-  voranmeldung,
+/** Bezahlt wird gebucht, offen nur abgelegt; beides erst nach der Rückfrage */
+function RueckfrageVorStart({
+  open,
   bezahlt,
-  onBezahlt,
-  error,
+  art,
+  number,
+  rechnung,
+  issueDate,
+  kunde,
+  gross,
+  onConfirm,
+  onClose,
 }: {
-  vorStart: VorStart;
+  open: boolean;
+  bezahlt: boolean;
+  art: string;
+  number: string;
+  rechnung: string;
   issueDate: string;
-  voranmeldung: string | null;
-  bezahlt: boolean | null;
-  onBezahlt: (bezahlt: boolean) => void;
-  error: string | undefined;
+  kunde: string;
+  gross: number;
+  onConfirm: () => void;
+  onClose: () => void;
 }) {
-  const name = useId();
-  const notes = fieldNotes(name, { hint: undefined, error, describedBy: undefined, announceError: false, announceHint: false });
+  if (!bezahlt)
+    return (
+      <ConfirmDialog
+        open={open}
+        title={`Original ${number} im Archiv ablegen?`}
+        confirmLabel="Im Archiv ablegen"
+        facts={[
+          { label: "Nummer", value: number },
+          { label: "Jahr", value: String(kalenderjahr(issueDate)) },
+        ]}
+        onConfirm={onConfirm}
+        onClose={onClose}
+      >
+        <p>Haben bucht nichts. Das Original im Archiv lässt sich nicht mehr löschen.</p>
+      </ConfirmDialog>
+    );
   return (
-    <section className="form-section" aria-labelledby="korrektur-bezahlt">
-      <h2 id="korrektur-bezahlt">Rechnung im alten Programm</h2>
-      {/* Ohne die Klasse `field` von FieldGroup: Deren Regeln für Eingaben gelten nicht für Optionsfelder mit Hinweis */}
-      <fieldset className="choice-group" aria-invalid={notes.invalid} aria-describedby={notes.describedBy}>
-        <legend>War die Rechnung {vorStart.number} im alten Programm bezahlt?</legend>
-        <Wahl
-          name={name}
-          value="ja"
-          checked={bezahlt === true}
-          onChange={() => onBezahlt(true)}
-          fehler={error !== undefined}
-          label="Ja, bezahlt"
-          hint="Haben bucht die Korrektur. Die Rückzahlung an den Kunden ordnest du ihr im Bankabgleich zu; erst sie mindert die Umsatzsteuer."
-        />
-        <Wahl
-          name={name}
-          value="nein"
-          checked={bezahlt === false}
-          onChange={() => onBezahlt(false)}
-          label="Nein, noch offen"
-          hint="Haben bucht nichts und legt das Original im Archiv ab. Die offene Forderung buchst du im alten Programm aus."
-        />
-        {notes.elements}
-      </fieldset>
-      {/* Steht bereit, damit der Hinweis bei „Nein“ angesagt wird (DESIGN.md › Felder) */}
-      <div aria-live="polite">{bezahlt === false && <UnbezahltSchritte vorStart={vorStart} issueDate={issueDate} voranmeldung={voranmeldung} />}</div>
-    </section>
+    <UebernahmeRueckfrage
+      open={open}
+      title={`${art} ${number} übernehmen?`}
+      confirmLabel={`${art} übernehmen`}
+      facts={[
+        { label: "Nummer", value: number },
+        { label: "Zur Rechnung", value: rechnung },
+        { label: "Kunde", value: kunde },
+        { label: "Betrag", value: formatEuro(gross), strong: true },
+      ]}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   );
 }
 
-/** Nach dem Ablegen: was geschehen ist, der Weg ins Archiv und bei Soll, was von Hand bleibt. Der Fokus geht auf die Meldung. */
-function Abgelegt({ vorStart, issueDate, voranmeldung, onClose }: { vorStart: VorStart; issueDate: string; voranmeldung: string | null; onClose: () => void }) {
-  const meldung = useRef<HTMLDivElement>(null);
-  useEffect(() => meldung.current?.focus(), []);
-  const jahr = kalenderjahr(issueDate);
-  return (
-    <>
-      <div className="form-section">
-        <div ref={meldung} tabIndex={-1} className="banner banner-ok" role="status">
-          <Icon name="check" />
-          <span>
-            Das Original liegt im Archiv unter „Sonstiges“ {jahr}. Gebucht ist nichts.{" "}
-            <Link to="/archiv" search={{ ansicht: "dateien", jahr }}>
-              Im Archiv öffnen
-            </Link>
-          </span>
-        </div>
-        <UnbezahltSchritte vorStart={vorStart} issueDate={issueDate} voranmeldung={voranmeldung} />
-      </div>
-      <div className="actions form-footer">
-        <button type="button" className="btn" onClick={onClose}>
-          Schließen
-        </button>
-      </div>
-    </>
-  );
+/** Aufschrift der Hauptaktion je nach Antwort auf die Frage nach der Zahlung */
+function knopf(bezahlt: boolean | null, art: string, busy: boolean): string {
+  if (bezahlt === null) return "Weiter";
+  if (busy) return bezahlt ? "Übernehme …" : "Lege ab …";
+  return bezahlt ? `${art} übernehmen` : "Im Archiv ablegen";
 }
 
-function Wahl({
-  name,
-  value,
-  checked,
-  onChange,
-  fehler = false,
-  label,
-  hint,
+/** Absenden an den Server: gebucht geht es zur Korrektur, abgelegt bleibt die Meldung stehen */
+function useKorrekturVorStart({
+  file,
+  postfach,
+  onAdopted,
+  onArchiviert,
 }: {
-  name: string;
-  value: string;
-  checked: boolean;
-  onChange: () => void;
-  /** Die erste Option trägt den Fehler der Gruppe und bekommt beim Prüfen den Fokus (wie in `Optionsfelder`) */
-  fehler?: boolean;
-  label: string;
-  hint: string;
+  file: File;
+  postfach?: string | undefined;
+  onAdopted?: (() => void) | undefined;
+  onArchiviert?: (() => void) | undefined;
 }) {
-  const hintId = `${name}-${value}-hint`;
-  return (
-    <div className="checkbox-hinted">
-      <label className="checkbox">
-        <input
-          type="radio"
-          name={name}
-          value={value}
-          checked={checked}
-          onChange={onChange}
-          aria-describedby={fehler ? `${name}-error ${hintId}` : hintId}
-          aria-invalid={fehler || undefined}
-        />
-        <span>{label}</span>
-      </label>
-      <span id={hintId} className="field-hint">
-        {hint}
-      </span>
-    </div>
-  );
-}
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [kundeFehler, setKundeFehler] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [archiviert, setArchiviert] = useState(false);
 
-/**
- * Bei Soll mindert die unbezahlte Korrektur die Steuer im Zeitraum ihres Datums, ohne Buchung in Haben: Um die Minderung ändert
- * man die berechneten Werte der Voranmeldung über „Werte von Hand ändern“, die ganze Kennzahl ersetzt (Entscheidung in #2911).
- */
-function UnbezahltSchritte({ vorStart, issueDate, voranmeldung }: { vorStart: VorStart; issueDate: string; voranmeldung: string | null }) {
-  if (vorStart.versteuerung !== "soll" || vorStart.minderung.length === 0) return null;
-  const jahr = kalenderjahr(issueDate);
-  return (
-    <div className="banner banner-warn">
-      <Icon name="alert" />
-      <div className="stack" style={{ gap: 8 }}>
-        <span>
-          Bei Soll-Versteuerung mindert die Korrektur die Umsatzsteuer {voranmeldung ? `der Voranmeldung ${voranmeldung}` : `des Jahres ${jahr}`}. Haben bucht
-          sie nicht
-          {voranmeldung ? <>: Ändere dort über „Werte von Hand ändern“ die berechneten Werte um diese Beträge.</> : "."} Die Umsatzsteuererklärung {jahr}{" "}
-          rechnet Haben aus den Buchungen, ohne diese Minderung: Gib sie mit der Minderung über Mein ELSTER ab und vermerke die Abgabe in Haben.
-        </span>
-        <ScrollTable className="report-table" aria-label="Minderung je Kennzahl">
-          <thead>
-            <tr>
-              <th scope="col">Kennzahl</th>
-              <th scope="col" className="num">
-                Bemessungsgrundlage
-              </th>
-              <th scope="col" className="num">
-                Steuer
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {vorStart.minderung.map((t) => (
-              <tr key={t.rate}>
-                <td>
-                  {KENNZAHL[t.rate] ? (
-                    <>
-                      <span className="mono">{KENNZAHL[t.rate]!.nummer}</span> {KENNZAHL[t.rate]!.name}
-                    </>
-                  ) : (
-                    `Umsätze zu ${formatRate(t.rate)}`
-                  )}
-                </td>
-                <td className="num amount">{formatEuro(t.net)}</td>
-                <td className="num amount">{formatEuro(t.tax)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </ScrollTable>
-      </div>
-    </div>
-  );
+  async function adopt(korrektur: object) {
+    const form = new FormData();
+    form.set("file", file);
+    form.set("korrektur", JSON.stringify(korrektur));
+    if (postfach) form.set("postfach", postfach);
+    setBusy(true);
+    setError(null);
+    setKundeFehler(null);
+    try {
+      const result = await adoptKorrekturVorStartFn({ data: form });
+      setBusy(false);
+      if (onAdopted) return onAdopted();
+      if (result.status === "archiviert") {
+        onArchiviert?.();
+        return setArchiviert(true);
+      }
+      await router.navigate({ to: "/rechnungen/$id", params: { id: result.id } });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Die Korrektur konnte nicht übernommen werden.";
+      (fehlerFelder(e).includes("contactId") ? setKundeFehler : setError)(message);
+      setBusy(false);
+    }
+  }
+  return { error, busy, archiviert, kundeFehler, setKundeFehler, adopt };
 }

@@ -1,3 +1,4 @@
+import { PERSONENKONTO_BEREICH } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -10,20 +11,34 @@ import {
   getContact,
   lieferanschriftenSchema,
   listContacts,
+  naechstePersonenkonten,
+  personenkontoInhaber,
   setContactArchived,
   setLieferanschriften,
   updateContact,
 } from "../modules/stammdaten/index.ts";
+import { listTags, tagsOfContacts } from "../modules/tags/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { detailId, yearSchema } from "./schemas.ts";
 
+const personenkontoRolle = z.enum(["debitor", "kreditor"]);
+
 export const getContacts = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.object({ archived: z.boolean().default(false), query: z.string().trim().max(100).optional(), role: z.enum(["kunde", "lieferant"]).optional() }))
+  .validator(
+    z.object({
+      archived: z.boolean().default(false),
+      query: z.string().trim().max(100).optional(),
+      role: z.enum(["kunde", "lieferant"]).optional(),
+      /** Nur Kontakte mit mindestens einem dieser Tags (#2377) */
+      tags: z.array(z.uuid()).max(50).default([]),
+    }),
+  )
   .handler(async ({ data }) => {
-    const [contacts, gesamt] = await Promise.all([listContacts(data.archived, data.role, data.query), contactCount()]);
-    return { contacts, gesamt };
+    const [contacts, gesamt, tags] = await Promise.all([listContacts(data.archived, data.role, data.query, data.tags), contactCount(), listTags()]);
+    const byContact = await tagsOfContacts(contacts.map((contact) => contact.id));
+    return { contacts: contacts.map((contact) => ({ ...contact, tags: byContact.get(contact.id) ?? [] })), gesamt, tags };
   });
 
 /** Hinweis beim Eintippen einer USt-IdNr.: gibt es sie schon bei einem Kontakt, gleich welcher Rolle? */
@@ -38,7 +53,8 @@ export const getContactDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getContact(data);
     if (!result) throw notFound();
-    return result;
+    const [tags, allTags] = await Promise.all([tagsOfContacts([data]), listTags()]);
+    return { ...result, tags: tags.get(data) ?? [], allTags };
   });
 
 /** Rechnungen und Belege des Kontakts mit Summen je Jahr, aus Haben und dem Altbestand (#587); nur lesend */
@@ -49,11 +65,30 @@ export const getContactHistory = createServerFn({ method: "GET" })
 
 export const saveContact = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid().nullable(), contact: contactSchema }))
-  .handler(async ({ data, context }) => {
-    const saved = data.id ? await updateContact(context.user.id, data.id, data.contact) : await createContact(context.user.id, data.contact);
+  .validator(
+    z.object({
+      id: z.uuid().nullable(),
+      contact: contactSchema,
+      /** „Nummer vergeben“ (#1439): Rollen, für die Haben beim Speichern die nächste freie Nummer nimmt */
+      personenkonten: z.array(personenkontoRolle).max(2).default([]),
+    }),
+  )
+  .handler(async ({ data: { id, contact, personenkonten }, context }) => {
+    const actor = context.user.id;
+    const saved = id ? await updateContact(actor, id, contact, undefined, personenkonten) : await createContact(actor, contact, undefined, personenkonten);
     return { id: saved.id };
   });
+
+/** Nächste freie DATEV-Personenkonten als Vorschlag im Kontaktformular (#1439); vergeben wird erst beim Speichern */
+export const getNaechstePersonenkonten = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(() => naechstePersonenkonten());
+
+/** Kontakt, der eine doppelte Nummer schon hat, für den Link an der Meldung (#1439); null = keiner, etwa bei einer freigehaltenen */
+export const getPersonenkontoInhaber = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ rolle: personenkontoRolle, nummer: z.number().int().min(PERSONENKONTO_BEREICH.debitor.von).max(PERSONENKONTO_BEREICH.kreditor.bis) }))
+  .handler(({ data }) => personenkontoInhaber(data.rolle, data.nummer));
 
 export const archiveContact = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

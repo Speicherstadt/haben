@@ -200,6 +200,14 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(contact.required).toEqual(["name"]);
   });
 
+  it("nennt 409 mit existingId, wenn die externe Referenz eine stornierte Rechnung trifft (#1315)", () => {
+    for (const path of ["/rechnungen", "/angebote/{id}/rechnung", "/auftragsbestaetigungen/{id}/rechnung"]) {
+      const responses = (doc.paths[path] as { post: { responses: Record<string, { description: string }> } }).post.responses;
+      expect(responses["200"]!.description, path).toMatch(/nicht stornierte Rechnung/);
+      expect(responses["409"]!.description, path).toMatch(/Referenz ist storniert.*existingId/);
+    }
+  });
+
   it("beschreibt den Beleg-Upload als multipart/form-data mit genau einer Datei", () => {
     const post = (doc.paths["/belege"] as Record<string, { requestBody: { content: Record<string, { schema: { $ref: string } }> }; responses: object }>).post!;
     expect(Object.keys(post.requestBody.content)).toEqual(["multipart/form-data"]);
@@ -221,6 +229,12 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(Object.keys(encoding).sort()).toEqual(["datei", "file"]);
     expect(upload.properties).toHaveProperty("externalSource");
     expect(upload.properties).not.toHaveProperty("supplierName");
+    // Die Kostenstelle als Kennung (#3501); die Position nennt sie wie die Anlage
+    expect(upload.properties.kost1!.description).toMatch(/Kennung/);
+    expect(upload.properties.kost2!.description).toMatch(/Kennung/);
+    expect((post.responses as Record<string, { description: string }>)["422"]!.description).toMatch(/Kostenstelle/);
+    const position = (doc.components.schemas.Document as { properties: { lines: { items: { properties: Record<string, unknown> } } } }).properties.lines.items;
+    expect(position.properties).toHaveProperty("costCenters");
     const get = (doc.paths["/belege/{id}"] as Record<string, { security: unknown }>).get!;
     expect(get.security).toEqual([{ token: ["belege:lesen"] }]);
     expect(post).toMatchObject({ security: [{ token: ["belege:anlegen"] }] });
@@ -320,6 +334,24 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(list.parameters.find((p) => p.name === "limit")!.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 500, default: 100 });
   });
 
+  it("beschreibt das Mahnen mit eigenem Recht, den Mahnstand und das PDF der Mahnung mit dem Leserecht (#3562)", () => {
+    const schema = (name: string) => ({ content: { "application/json": { schema: { $ref: `#/components/schemas/${name}` } } } });
+    expect(doc.paths["/rechnungen/{id}/mahnungen"]).toMatchObject({
+      get: { security: [{ token: ["rechnungen:lesen"] }], responses: { 200: schema("DunningStatus") } },
+      post: {
+        security: [{ token: ["rechnungen:mahnen"] }],
+        requestBody: schema("DunningCreate"),
+        responses: { 200: schema("DunningCreated"), 403: {}, 422: {} },
+      },
+    });
+    expect(doc.paths["/rechnungen/{id}/mahnungen/{mahnungId}/pdf"]).toMatchObject({
+      get: { security: [{ token: ["rechnungen:lesen"] }], responses: { 200: { content: { "application/pdf": {} } } } },
+    });
+    const dunning = doc.components.schemas.DunningCreate as { required: string[]; properties: Record<string, unknown> };
+    expect(dunning.required).toEqual(["level"]);
+    expect(Object.keys(dunning.properties).sort()).toEqual(["flatFee", "interest", "level", "senden"]);
+  });
+
   it("nennt Schadensersatz bei der Umsatzsteuer-Vorgabe des Kontakts nicht als erlaubten Wert (#2512)", () => {
     for (const name of ["ContactCreate", "ContactPatch"]) {
       const feld = JSON.stringify((doc.components.schemas[name] as { properties: Record<string, unknown> }).properties.taxTreatment);
@@ -337,5 +369,31 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(contact.properties.isCustomer!.type).toBe("boolean");
     expect(contact.properties.isSupplier!.type).toBe("boolean");
     expect(contact.required).toEqual(expect.arrayContaining(["isCustomer", "isSupplier"]));
+  });
+
+  it("Belege ändern und buchen: je eigenes Recht, version im Body (#439)", () => {
+    const operation = (path: string, method: string) => (doc.paths[path] as Record<string, { security: unknown; responses: Record<string, unknown> }>)[method]!;
+    expect(operation("/belege/{id}", "patch").security).toEqual([{ token: ["belege:bearbeiten"] }]);
+    // Die Vorschau nennt Konten und mögliche Dubletten: nur für das Programm, das bucht, nicht für jedes Lese-Token
+    expect(operation("/belege/{id}/buchungsvorschau", "get").security).toEqual([{ token: ["belege:buchen"] }]);
+    expect(operation("/belege/{id}/buchen", "post").security).toEqual([{ token: ["belege:buchen"] }]);
+    expect(Object.keys(operation("/belege/{id}", "patch").responses)).toEqual(expect.arrayContaining(["200", "409", "422"]));
+    expect(Object.keys(operation("/belege/{id}/buchen", "post").responses)).toEqual(expect.arrayContaining(["200", "409", "422"]));
+
+    const schemas = doc.components.schemas as Record<string, { required?: string[]; additionalProperties?: unknown }>;
+    for (const name of ["DocumentPatch", "DocumentBook"]) {
+      expect(schemas[name]!.required, name).toEqual(["version"]);
+      expect(schemas[name]!.additionalProperties, name).toBe(false);
+    }
+  });
+
+  it("die neuen Rechte schließen nur belege:lesen ein, nicht Hochladen oder einander (#439)", async () => {
+    const { hasScope } = await import("../mcp/index.ts");
+    expect(hasScope(["belege:bearbeiten"], "belege:lesen")).toBe(true);
+    expect(hasScope(["belege:buchen"], "belege:lesen")).toBe(true);
+    expect(hasScope(["belege:buchen"], "belege:bearbeiten")).toBe(false);
+    expect(hasScope(["belege:bearbeiten"], "belege:buchen")).toBe(false);
+    expect(hasScope(["belege:buchen"], "belege:anlegen")).toBe(false);
+    expect(hasScope(["belege:anlegen"], "belege:buchen")).toBe(false);
   });
 });

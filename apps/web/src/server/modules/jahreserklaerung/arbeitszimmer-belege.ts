@@ -1,15 +1,15 @@
-import { type Allocation, type AufstellungKostenzeile, einzigeKontierung, flaechenSatz } from "@haben/core";
-import { asc, inArray } from "drizzle-orm";
+import { type Allocation, type AufstellungKostenzeile, belegAnteile, einzigeKontierung, flaechenSatz, PRIVATENTNAHME } from "@haben/core";
+import { asc, desc, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { abrechnungPrivatteil } from "../belege/index.ts";
+import { abrechnungPrivatteil, positionenAusBeleg } from "../belege/index.ts";
 
 /*
- * Die Belege eines Jahres für die Jahresaufstellung des Arbeitszimmers (#2934, #3369, #3538): je Beleg eine Gruppe pro
- * Aufwandszeile des Journals — Satz und Kostenstelle mit Netto, Steuer und Entnahme. Bei einem gewöhnlichen Beleg kommen
- * sie aus seinen Positionen und den Entnahmen darunter. Bei einer Abrechnung über einen Zeitraum (#3005,
- * docs/adr/abrechnung-privatanteil.md) bucht das Journal nicht die Aufstellung der Kosten, sondern den Saldo je
- * Steuersatz; die Gruppen kommen deshalb aus dem Abrechnungsmodell: den Saldo-Beträgen (`document_amounts`) und dem
- * privaten Anteil aus `abrechnungPrivatteil`. So trägt die Aufstellung dieselben Werte wie das Journal.
+ * Die Belege eines Jahres für die Jahresaufstellung des Arbeitszimmers (#2934, #3369, #3538): je Beleg eine Gruppe pro Aufwandszeile des
+ * Journals — Satz und Kostenstelle mit Netto, Steuer und Entnahme. Bei einem gewöhnlichen Beleg kommen sie aus seinen Positionen und den
+ * Entnahmen darunter; hat ein Altbestandsbeleg keine Positionen, aus Kategorie, Privatanteil und Beträgen am Beleg (#3624). Bei einer
+ * Abrechnung über einen Zeitraum (#3005, docs/adr/abrechnung-privatanteil.md) bucht das Journal nicht die Aufstellung der Kosten, sondern
+ * den Saldo je Steuersatz; die Gruppen kommen deshalb aus dem Abrechnungsmodell: den Saldo-Beträgen (`document_amounts`) und dem privaten
+ * Anteil aus `abrechnungPrivatteil`. So trägt die Aufstellung dieselben Werte wie das Journal.
  */
 
 /** Netto, Steuer und privater Anteil eines Belegs, getrennt nach Steuersatz */
@@ -24,7 +24,11 @@ export interface Gruppe extends Betraege {
   satz: number;
   kost1: string | null;
   kost2: string | null;
-  /** erste nicht-leere Beschreibung der Positionen dieser Gruppe (#3519); bei einem Abrechnungsbeleg der Buchungstext (#3577) */
+  /**
+   * erste nicht-leere Beschreibung der Positionen dieser Gruppe (#3519). Bei einem Abrechnungsbeleg einer Art („wasser“/
+   * „strom“) ist es die Richtung mit der ersten Beschreibung ihres Satzes (#3616, „Gutschrift Frischwasser“), sonst der
+   * Buchungstext nach Richtung und Art (#3577); bei Saldo 0 bleibt die erste Positionsbeschreibung (`abrechnungsText`).
+   */
   beschreibung: string;
 }
 
@@ -38,12 +42,14 @@ export interface Beleg {
   /** Name des Dauerbelegs, aus dem der Beleg stammt; null bei einem gewöhnlichen Beleg (#3485) */
   dauerbelegName: string | null;
   /**
-   * Schlüssel des Quelldokuments (#3579): Belege derselben Datei tragen denselben `sha256` in `documents` und damit
-   * denselben Schlüssel, unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer. `quelleFuerDokument` setzt ihn als
-   * `quelldokument`.
+   * Schlüssel des Quelldokuments (#3579): Belege derselben Datei tragen denselben `sha256` in `documents` und damit denselben Schlüssel,
+   * unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer; `quelleFuerDokument` setzt ihn als `quelldokument`.
    */
   quelldokument: string;
-  /** Bezeichnung aus der ersten Position mit Text; bei einem Abrechnungsbeleg der Buchungstext nach Saldo und Art (#3577) */
+  /**
+   * Bezeichnung aus der ersten Position mit Text; bei einem Abrechnungsbeleg der Buchungstext nach Richtung und Art,
+   * bei Saldo 0 die erste Positionsbeschreibung (#3577).
+   */
   beschreibung: string;
   flaeche: AufstellungKostenzeile["flaeche"];
   /** Eine Gruppe je Aufwandszeile: Satz und Kostenstelle mit Netto, Steuer und Entnahme */
@@ -60,34 +66,46 @@ type Splitzeile = Pick<
 /** Tausendstel (Fläche wie gespeichert) in Quadratmetern, zwei Nachkommastellen */
 const quadratmeter = (milli: number) => Math.round(milli / 10) / 100;
 
-/** Erste nicht-leere Beschreibung einer Liste, sonst leer */
-const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): string => texte.find((text) => (text ?? "").trim() !== "") ?? "";
+/** Erste nicht-leere Beschreibung einer Liste, ohne umschließende Leerzeichen, sonst leer */
+const ersteBeschreibung = (texte: readonly (string | null | undefined)[]): string => {
+  const text = texte.find((t) => (t ?? "").trim() !== "");
+  return (text ?? "").trim();
+};
 
-/**
- * Die Arten, die eine Abrechnung über eine einzelne Leistung nennt (#3577): Enthält jede nicht-leere Beschreibung der
- * Kostenpositionen dasselbe Wort `wasser` oder `strom` (auch in Zusammensetzungen wie „Abwasser“ oder „Strom Grundpreis“),
- * trägt der Buchungstext die Art; sonst sind es verschiedene Kostenarten (Nebenkosten). Ein Posten, der nur „Grundpreis“
- * heißt, trägt das Wort nicht und macht aus der Abrechnung keine Stromabrechnung.
- */
-const EINZELNE_ARTEN: readonly (readonly [string, string])[] = [
-  ["wasser", "Wasser"],
-  ["strom", "Strom"],
-];
+/** Strom setzt in jeder nicht-leeren Kostenbeschreibung ein Strom-Wort voraus. Andere Versorgungsgüter schließen Strom auch im Dateinamen oder beim Lieferanten aus (#3725). */
+const STROM_WORTE = ["strom", "arbeitspreis", "grundpreis", "messstellenbetrieb", "zählerwechsel", "netzentgelt", "leistungspreis", "kwh"];
+// Brennstoffe zählen wie Gas und Heizung als anderes Gut: „Arbeitspreis Pellets“ und „Grundpreis Holz“ sind keine Strom-Abrechnung
+const KEIN_STROM = ["gas", "wasser", "heizöl", "heizung", "fernwärme", "nahwärme", "heizkosten", "dampf", "pellets", "holz", "kohle", "briketts"];
 
-/**
- * Der Buchungstext eines Abrechnungsbelegs (#3577): Gebucht wird der Saldo aus Aufwand und Zahlungen, nicht eine
- * Kostenaufstellung. Der Text nennt deshalb die Richtung und die Art des Belegs, nicht die erste Kostenposition — deren
- * Reihenfolge stammt aus der Auslesung („Hausmeister“ bei einer Gutschrift über dreizehn Posten). Negativ ist eine
- * Gutschrift („Ihr Guthaben“), positiv eine Nachzahlung; die Art kommt aus den Beschreibungen der Kostenpositionen.
- * Ohne Saldo entscheidet das Vorzeichen des Betrags; bei Null bleibt die erste Positionsbeschreibung, denn dann trägt
- * der Beleg keine Buchung, die den Text braucht.
- */
-function abrechnungsText(abrechnung: { saldo: number | null; betrag: number }, positionen: readonly Splitzeile[]): string {
-  const saldo = abrechnung.saldo ?? abrechnung.betrag;
-  if (saldo === 0) return ersteBeschreibung(positionen.map((p) => p.description));
+function einzelneArt(positionen: readonly Splitzeile[], herkunft: string): readonly [string, string] | undefined {
   const texte = positionen.map((p) => p.description.trim().toLowerCase()).filter((text) => text !== "");
-  const art = texte.length > 0 ? EINZELNE_ARTEN.find(([wort]) => texte.every((text) => text.includes(wort))) : undefined;
-  return `${saldo < 0 ? "Gutschrift" : "Nachzahlung"} ${art?.[1] ?? "Nebenkosten"}`;
+  if (texte.length === 0) return undefined;
+  // Nur reines Abwasser vor Wasser erkennen. „Wasser/Abwasser“ bleibt ein gemeinsamer Wasserposten (#3590, #3668).
+  if (texte.every((text) => text.includes("abwasser") && !text.replaceAll("abwasser", "").includes("wasser"))) return ["abwasser", "Abwasser"];
+  const jedes = (woerter: readonly string[], text: string) => woerter.some((wort) => text.includes(wort));
+  if (texte.every((text) => jedes(["wasser"], text))) return ["wasser", "Frischwasser"];
+  if (texte.every((text) => jedes(STROM_WORTE, text) && !jedes(KEIN_STROM, text)) && !jedes(KEIN_STROM, herkunft)) return ["strom", "Strom"];
+  return undefined;
+}
+
+/** Die Richtung eines Abrechnungsbelegs nach seinem Saldo (#3577): negativ Gutschrift, positiv Nachzahlung, 0 keine */
+function richtungAus(abrechnung: { saldo: number | null; betrag: number }): "Gutschrift" | "Nachzahlung" | null {
+  const saldo = abrechnung.saldo ?? abrechnung.betrag;
+  if (saldo === 0) return null;
+  return saldo < 0 ? "Gutschrift" : "Nachzahlung";
+}
+
+/**
+ * Der Buchungstext eines Abrechnungsbelegs (#3577): Gebucht wird der Saldo aus Aufwand und Zahlungen, nicht eine Kostenaufstellung. Der Text
+ * nennt deshalb die Richtung und die Art des Belegs, nicht die erste Kostenposition — deren Reihenfolge stammt aus der Auslesung („Hausmeister“
+ * bei einer Gutschrift über dreizehn Posten). Negativ ist eine Gutschrift („Ihr Guthaben“), positiv eine Nachzahlung; die Art kommt aus den
+ * Beschreibungen der Kostenpositionen. Ohne Saldo entscheidet das Vorzeichen des Betrags; bei Null bleibt die erste Positionsbeschreibung,
+ * denn dann trägt der Beleg keine Buchung, die den Text braucht.
+ */
+function abrechnungsText(abrechnung: { saldo: number | null; betrag: number }, positionen: readonly Splitzeile[], herkunft: string): string {
+  const richtung = richtungAus(abrechnung);
+  if (richtung === null) return ersteBeschreibung(positionen.map((p) => p.description));
+  return `${richtung} ${einzelneArt(positionen, herkunft)?.[1] ?? "Betriebskosten und Heizung"}`;
 }
 
 /** Fläche einer Entnahme in Quadratmetern und Hundertsteln Prozent, wie sie am Beleg steht */
@@ -142,6 +160,8 @@ function gruppenAusAbrechnung(
   amounts: readonly { taxRate: number; net: number; tax: number }[],
   kennungen: ReadonlyMap<string, string>,
   beschreibung: string,
+  richtung: "Gutschrift" | "Nachzahlung" | null,
+  herkunft: string,
 ): Gruppe[] {
   // Der Verweis der Entnahme zählt den Platz ihrer Ausgangsposition in der Liste, wie in belege/positionen.ts
   const platzDer = new Map(alleZeilen.map((z, i) => [z.id, i + 1]));
@@ -158,6 +178,10 @@ function gruppenAusAbrechnung(
   const eine = einzigeKontierung(alleZeilen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   const kost1 = eine?.kost1Id ? (kennungen.get(eine.kost1Id) ?? null) : null;
   const kost2 = eine?.kost2Id ? (kennungen.get(eine.kost2Id) ?? null) : null;
+  // Eine Abrechnung über eine einzelne Art nennt je Steuersatz die Beschreibung ihrer Position (#3616); gemischte Arten
+  // (Betriebskosten und Heizung) und ein Saldo 0 ohne Richtung behalten den Belegtext für jede Gruppe
+  const kosten = alleZeilen.filter((z) => z.category === "arbeitszimmer");
+  const art = richtung === null ? undefined : einzelneArt(kosten, herkunft);
   const gruppen: Gruppe[] = [];
   for (const a of amounts) {
     const anteil = privat.privatteil.find((s) => s.rate === a.taxRate);
@@ -166,22 +190,96 @@ function gruppenAusAbrechnung(
     const netto = a.net - privatNetto;
     const steuer = a.tax - privatSteuer;
     if (netto === 0 && steuer === 0 && privatNetto === 0 && privatSteuer === 0) continue;
-    gruppen.push({ satz: a.taxRate, kost1, kost2, beschreibung, netto, steuer, privat: privatNetto + privatSteuer });
+    // Die eigene Beschreibung gilt, wenn sie die Art nennt („Abwasser“); „Wasser“ allein wird „Frischwasser“, sonst gilt die Art (#3668, #3725)
+    const eigene = art === undefined ? "" : ersteBeschreibung(kosten.filter((z) => z.taxRate === a.taxRate).map((z) => z.description));
+    const nenntArt = eigene !== "" && eigene.toLowerCase().includes(art![0]) && eigene.toLowerCase() !== art![0];
+    const text = art !== undefined && eigene !== "" ? `${richtung} ${nenntArt ? eigene : art[1]}` : beschreibung;
+    gruppen.push({ satz: a.taxRate, kost1, kost2, beschreibung: text, netto, steuer, privat: privatNetto + privatSteuer });
   }
   return gruppen;
 }
 
-/** Die Saldo-Beträge der Abrechnungsbelege, je Beleg; Belege ohne Abrechnung fehlen in der Map */
-async function abrechnungsBetraege(ids: readonly string[], q: Db | Tx): Promise<Map<string, { taxRate: number; net: number; tax: number }[]>> {
+/** Ein Betrag je Steuersatz aus `document_amounts`, wie die Tabelle ihn liefert */
+type Betrag = Pick<typeof schema.documentAmounts.$inferSelect, "taxRate" | "net" | "tax">;
+/**
+ * Die Beträge je Beleg (Saldo der Abrechnungsbelege und Altbestand ohne Zeilen); Belege ohne Beträge fehlen in der Map. Je Beleg höchster
+ * Steuersatz zuerst — wie die Betragsliste des Belegs (`documents.ts`) und der Privatanteil je Satz
+ * (`abrechnungPrivatteil`). Die Zeilen der Tabelle tragen eine zufällige uuid als Schlüssel; ohne Sortierung läge die
+ * Reihenfolge der Gruppen und damit die erste Gruppe für `ganz.beschreibung` (in `belege()`) im Belieben von Postgres.
+ */
+async function abrechnungsBetraege(ids: readonly string[], q: Db | Tx): Promise<Map<string, Betrag[]>> {
   const a = schema.documentAmounts;
-  const result = new Map<string, { taxRate: number; net: number; tax: number }[]>();
+  const result = new Map<string, Betrag[]>();
   if (ids.length === 0) return result;
   const rows = await q
     .select({ documentId: a.documentId, taxRate: a.taxRate, net: a.net, tax: a.tax })
     .from(a)
-    .where(inArray(a.documentId, [...ids]));
+    .where(inArray(a.documentId, [...ids]))
+    .orderBy(desc(a.taxRate));
   for (const row of rows) result.set(row.documentId, [...(result.get(row.documentId) ?? []), row]);
   return result;
+}
+
+/**
+ * Die Zeilen eines Altbestandsbelegs ohne `document_splits` (#3624): Kategorie, Konto und Privatanteil stehen am Beleg
+ * (`positionenAusBeleg`), die Beträge in `document_amounts` — dieselben Werte, aus denen das Journal gebucht hat. Den
+ * Privatanteil teilt es über `belegAnteile` (getrennt auf Netto und Steuer, `documentPosting` → `satzAnteile`), nicht
+ * über `bruttoAnteile`; die Entnahme steht mit Verweis auf ihre Ausgangsposition (verweisIssues/`parentId`). Ein
+ * Altbestand ohne Beträge fehlt ganz (keine Nullposition zu 19 %). Kennung und Verweis sind der Platz in der Liste.
+ */
+function altbestandZeilen(
+  doc: Pick<typeof schema.documents.$inferSelect, "id" | "category" | "ownAccountId" | "privateShare">,
+  amounts: readonly Betrag[],
+): Splitzeile[] {
+  if (amounts.length === 0) return [];
+  // Bei 100 % Privatanteil bucht das Journal nichts aufs Arbeitszimmerkonto: keine Aufwandszeile, keine Entnahme.
+  // Unter 100 % bleibt die Zeile hier stehen, auch wenn der betriebliche Rest auf 0 Cent rundet (die Entnahme bucht das
+  // Journal); ins Blatt kommt der Beleg dann nicht, weil seine Journalzeile auf dem Arbeitszimmerkonto fehlt (docs/pauschalen.md).
+  if (doc.privateShare === 100) return [];
+  const betrieblich = positionenAusBeleg({ category: doc.category, ownAccountId: doc.ownAccountId, privateShare: 0, fremd: false }, amounts);
+  const kennung = (platz: number, entnahme = false) => `altbestand:${doc.id}:${entnahme ? "privat" : "betrieblich"}:${platz}`;
+  const zeilen: Splitzeile[] = [];
+  for (const [i, p] of betrieblich.entries()) {
+    const platz = i + 1;
+    const netto = belegAnteile(p.net, doc.privateShare);
+    const steuer = belegAnteile(p.tax, doc.privateShare);
+    const gemeinsam = { documentId: doc.id, description: p.description, taxRate: p.taxRate, allocation: p.allocation ?? null };
+    zeilen.push({
+      ...gemeinsam,
+      id: kennung(platz),
+      category: p.category,
+      ownAccountId: p.ownAccountId,
+      kost1Id: p.kost1Id ?? null,
+      kost2Id: p.kost2Id ?? null,
+      net: netto.business,
+      tax: steuer.business,
+      parentId: null,
+    });
+    if (netto.private === 0 && steuer.private === 0) continue;
+    zeilen.push({
+      ...gemeinsam,
+      id: kennung(platz, true),
+      category: PRIVATENTNAHME,
+      ownAccountId: null,
+      kost1Id: null,
+      kost2Id: null,
+      net: netto.private,
+      tax: steuer.private,
+      parentId: kennung(platz),
+    });
+  }
+  return zeilen;
+}
+
+/** Die Beträge der Belege: der Altbestand ohne Zeilen und die Abrechnungsbelege */
+async function betraegeDerBelege(
+  docs: readonly { id: string; abrechnung: unknown }[],
+  mitZeilen: ReadonlySet<string>,
+  q: Db | Tx,
+): Promise<{ alt: Map<string, Betrag[]>; salden: Map<string, Betrag[]> }> {
+  const ohneZeilen = docs.filter((doc) => !mitZeilen.has(doc.id)).map((doc) => doc.id);
+  const abrechnungen = docs.filter((doc) => doc.abrechnung !== null).map((doc) => doc.id);
+  return { alt: await abrechnungsBetraege(ohneZeilen, q), salden: await abrechnungsBetraege(abrechnungen, q) };
 }
 
 /** Namen der Dauerbelege zu den Beleg-IDs; ein Beleg ohne Dauerbeleg fehlt in der Map */
@@ -221,6 +319,9 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
       documentDate: d.documentDate,
       recurringDocumentId: d.recurringDocumentId,
       abrechnung: d.abrechnung,
+      category: d.category,
+      ownAccountId: d.ownAccountId,
+      privateShare: d.privateShare,
     })
     .from(d)
     .where(inArray(d.id, [...ids]));
@@ -253,26 +354,29 @@ export async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<st
   const kennungen = new Map(
     (stellen.length === 0 ? [] : await q.select({ id: k.id, code: k.code }).from(k).where(inArray(k.id, stellen))).map((c) => [c.id, c.code]),
   );
-  const salden = await abrechnungsBetraege(
-    docs.filter((doc) => doc.abrechnung !== null).map((doc) => doc.id),
-    q,
-  );
+  const mitZeilen = new Set(zeilen.map((z) => z.documentId));
+  const { alt: altBetraege, salden } = await betraegeDerBelege(docs, mitZeilen, q);
   for (const doc of docs) {
-    const eigeneZeilen = zeilen.filter((z) => z.documentId === doc.id);
+    // Ein Altbestandsbeleg ohne Zeilen (#3624) liest seine Positionen aus Kategorie, Privatanteil und Beträgen am Beleg
+    const eigeneZeilen = mitZeilen.has(doc.id) ? zeilen.filter((z) => z.documentId === doc.id) : altbestandZeilen(doc, altBetraege.get(doc.id) ?? []);
     const positionen = eigeneZeilen.filter((z) => z.category === "arbeitszimmer");
     if (positionen.length === 0) continue;
-    // Jede „davon privat“-Entnahme einer Position; sie trägt ihren Betrag in privat, mit oder ohne Fläche
+    // Jede „davon privat“-Entnahme einer Position; eine eigenständige Privatentnahme ohne Verweis zählt hier nicht mit
     const entnahmen = eigeneZeilen.filter((z) => z.parentId !== null && positionen.some((p) => p.id === z.parentId));
     // Eine Fläche je Beleg: Zwei Räume an einem Beleg lassen sich nicht auf eine Zeile zurückführen. Eine Entnahme ohne
     // Fläche bestimmt keine Fläche, ihr Betrag zählt aber in privat und Summe privat mit
     const mitFlaeche = entnahmen.filter((z) => z.allocation !== null);
     const flaechen = [...new Set(mitFlaeche.map((z) => JSON.stringify(z.allocation)))];
+    const herkunft = `${doc.filename} ${doc.supplierName}`.toLowerCase();
     // Der Buchungstext: bei einem gewöhnlichen Beleg die erste Positionsbeschreibung, beim Abrechnungsbeleg Saldo und Art
-    const beschreibung = doc.abrechnung === null ? ersteBeschreibung(positionen.map((z) => z.description)) : abrechnungsText(doc.abrechnung, positionen);
+    const beschreibung =
+      doc.abrechnung === null ? ersteBeschreibung(positionen.map((z) => z.description)) : abrechnungsText(doc.abrechnung, positionen, herkunft);
     const gruppen =
       doc.abrechnung === null
         ? gruppenAusPositionen(positionen, entnahmen, kennungen)
-        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung);
+        : gruppenAusAbrechnung(eigeneZeilen, salden.get(doc.id) ?? [], kennungen, beschreibung, richtungAus(doc.abrechnung), herkunft);
+    // Die eine Zeile, die den ganzen Beleg trägt, heißt wie ihre Gruppe (#3616): bei einer Ein-Satz-Abrechnung einer Art mit
+    // eigener Beschreibung „Gutschrift Frischwasser“. Der Belegtext bleibt `Beleg.beschreibung` für Kurztext und Belegverzeichnis.
     const ganz = { netto: 0, steuer: 0, privat: 0, beschreibung: ersteBeschreibung(gruppen.map((g) => g.beschreibung)) };
     for (const g of gruppen) {
       ganz.netto += g.netto;

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { Fragment, useId, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { TokenScope } from "../server/modules/mcp/index.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -11,7 +11,9 @@ import {
   ERWEITERTE_RECHTE,
   erweiterteKurzstatus,
   FESTSCHREIBEN_SCOPE,
+  istQuellenScope,
   GUELTIGKEIT_OPTIONEN,
+  leseHinweis,
   MCP_BEREICH,
   MCP_SCOPE,
   rechteZaehlerText,
@@ -22,6 +24,7 @@ import {
 } from "./mcp-token-rechte.ts";
 import { Segmented } from "./Segmented.tsx";
 import { Select } from "./Select.tsx";
+import { DienstQuelle } from "./McpTokenQuelle.tsx";
 import "./mcp-token-anlegen.css";
 
 export interface NeuesTokenEingabe {
@@ -29,20 +32,25 @@ export interface NeuesTokenEingabe {
   days: 30 | 90 | 365;
   scopes: TokenScope[];
   finalizeSource: string | null;
+  /** Auch Entwürfe ohne „Bereits bezahlt“ festschreiben (#3558); ab Werk aus */
+  finalizeUnpaid: boolean;
 }
 
 /**
- * Neues Token: Name, Gültigkeit und nach Bereichen geordnete Rechte (#3585). Das Recht zum Festschreiben gilt nur für eine
- * Quelle, aus der schon Rechnungen kommen (#1918); ohne solche Rechnungen lässt es sich nicht wählen.
+ * Neues Token: Name, Gültigkeit und nach Bereichen geordnete Rechte (#3585). Die Rechte der Quelle (Festschreiben, Mahnen)
+ * gelten nur für eine Quelle, aus der schon Rechnungen kommen (#1918, #3562); ohne solche Rechnungen lassen sie sich nicht
+ * wählen. Unbezahlte Entwürfe schreibt das Token nur mit dem Haken dafür fest (#3558).
  */
 export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; busy: boolean; onCreate: (eingabe: NeuesTokenEingabe) => Promise<boolean> }) {
   const [name, setName] = useState("");
   const [days, setDays] = useState<"30" | "90" | "365">("90");
   const [selected, setSelected] = useState<Set<TokenScope>>(() => new Set([MCP_SCOPE]));
   const [finalizeSource, setFinalizeSource] = useState("");
+  const [finalizeUnpaid, setFinalizeUnpaid] = useState(false);
   const [erweitertOffen, setErweitertOffen] = useState(false);
 
   const hatFestschreiben = selected.has(FESTSCHREIBEN_SCOPE);
+  const mitQuelle = [...selected].some(istQuellenScope);
   const {
     form,
     error: fieldError,
@@ -50,7 +58,7 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
   } = useSubmitCheck({
     name: name.trim() === "" ? "Name fehlt." : null,
     scopes: selected.size === 0 ? "Bitte mindestens ein Recht wählen." : null,
-    finalizeSource: hatFestschreiben && !finalizeSource ? "Bitte die Quelle wählen, deren Entwürfe das Token festschreiben darf." : null,
+    finalizeSource: mitQuelle && !finalizeSource ? "Quelle des Dienstes fehlt." : null,
   });
 
   useFokusNachSperre(busy);
@@ -63,13 +71,15 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
   }
 
   function onScopeToggle(scope: TokenScope, aktiv: boolean) {
-    setSelected((aktuell) => setzeScope(aktuell, scope, aktiv));
-    if (scope === FESTSCHREIBEN_SCOPE && !aktiv) setFinalizeSource("");
+    const neu = setzeScope(selected, scope, aktiv);
+    setSelected(neu);
+    if (!neu.has(FESTSCHREIBEN_SCOPE)) setFinalizeUnpaid(false);
+    if (![...neu].some(istQuellenScope)) setFinalizeSource("");
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (hatFestschreiben && !finalizeSource && !erweitertOffen) {
+    if (mitQuelle && !finalizeSource && !erweitertOffen) {
       flushSync(() => setErweitertOffen(true));
     }
     if (!check()) return;
@@ -77,13 +87,15 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
       name: name.trim(),
       days: Number(days) as 30 | 90 | 365,
       scopes: [...selected],
-      finalizeSource: hatFestschreiben ? finalizeSource : null,
+      finalizeSource: mitQuelle ? finalizeSource : null,
+      finalizeUnpaid: hatFestschreiben && finalizeUnpaid,
     });
     if (!ok) return;
     setName("");
     setDays("90");
     setSelected(new Set([MCP_SCOPE]));
     setFinalizeSource("");
+    setFinalizeUnpaid(false);
     setErweitertOffen(false);
   }
 
@@ -104,11 +116,13 @@ export function TokenAnlegen({ quellen, busy, onCreate }: { quellen: string[]; b
             quellen={quellen}
             finalizeSource={finalizeSource}
             finalizeSourceError={fieldError("finalizeSource")}
+            finalizeUnpaid={finalizeUnpaid}
             offen={erweitertOffen}
             busy={busy}
             onOffen={setErweitertOffen}
             onToggle={onScopeToggle}
             onFinalizeSourceChange={setFinalizeSource}
+            onFinalizeUnpaidChange={setFinalizeUnpaid}
           />
         </fieldset>
         <div className="token-fuss">
@@ -215,23 +229,36 @@ function RestApiMatrix({
   busy: boolean;
   onChange: (bereich: RestBereich, stufe: "aus" | TokenScope) => void;
 }) {
+  const basisId = useId();
   return (
     <div className="token-rechte-gruppe">
       <h3 className="token-rechte-kopf">REST-API</h3>
       <p className="small muted token-rechte-hinweis">Schreibrechte schließen das Leserecht ihres Bereichs automatisch mit ein.</p>
       <div className="token-matrix">
-        {REST_BEREICHE.map((bereich) => (
-          <div key={bereich.id} className="token-matrix-zeile" data-stufen={bereich.stufen.length}>
-            <span className="token-matrix-bereich">{bereich.label}</span>
-            <Segmented
-              label={bereich.label}
-              options={[...bereich.stufen]}
-              value={bereichStufe(selected, bereich)}
-              onChange={(stufe) => onChange(bereich, stufe)}
-              disabled={busy}
-            />
-          </div>
-        ))}
+        {REST_BEREICHE.map((bereich) => {
+          const hinweis = leseHinweis(selected, bereich);
+          const hinweisId = `${basisId}-${bereich.id}`;
+          return (
+            <div key={bereich.id} className="token-matrix-zeile" data-stufen={bereich.stufen.length}>
+              <div className="token-matrix-text">
+                <span className="token-matrix-bereich">{bereich.label}</span>
+                {hinweis && (
+                  <span className="small muted" id={hinweisId}>
+                    {hinweis}
+                  </span>
+                )}
+              </div>
+              <Segmented
+                label={bereich.label}
+                options={[...bereich.stufen]}
+                value={bereichStufe(selected, bereich)}
+                onChange={(stufe) => onChange(bereich, stufe)}
+                disabled={busy}
+                describedBy={hinweis ? hinweisId : undefined}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -242,74 +269,73 @@ function ErweiterteRechteAbschnitt({
   quellen,
   finalizeSource,
   finalizeSourceError,
+  finalizeUnpaid,
   offen,
   busy,
   onOffen,
   onToggle,
   onFinalizeSourceChange,
+  onFinalizeUnpaidChange,
 }: {
   selected: ReadonlySet<TokenScope>;
   quellen: string[];
   finalizeSource: string;
   finalizeSourceError: string | undefined;
+  finalizeUnpaid: boolean;
   offen: boolean;
   busy: boolean;
   onOffen: (offen: boolean) => void;
   onToggle: (scope: TokenScope, aktiv: boolean) => void;
   onFinalizeSourceChange: (quelle: string) => void;
+  onFinalizeUnpaidChange: (aktiv: boolean) => void;
 }) {
   const basisId = useId();
-  const quellenOptionen = quellen.map((quelle) => ({ value: quelle, label: quelle }));
+  // Die Wahl der Quelle steht unter dem ersten gewählten Recht der Quelle und gilt für alle; mit dem Festschreiben dort wie bisher
+  const ersteGewaehlteQuelle = ERWEITERTE_RECHTE.find((recht) => istQuellenScope(recht.scope) && selected.has(recht.scope))?.scope;
   return (
     <Accordion inKarte>
       <EinklappAbschnitt id="mcp-erweiterte-rechte" titel="Weitere Rechte" kurz={erweiterteKurzstatus(selected)} offen={offen} onOffen={onOffen}>
         <div className="token-erweitert-liste">
-          {ERWEITERTE_RECHTE.map((recht) => {
-            const istFestschreiben = recht.scope === FESTSCHREIBEN_SCOPE;
-            const gesperrt = busy || (istFestschreiben && quellen.length === 0);
+          {ERWEITERTE_RECHTE.map((recht, index) => {
+            const istQuelle = istQuellenScope(recht.scope);
+            const gesperrt = busy || (istQuelle && quellen.length === 0);
             const aktiv = selected.has(recht.scope);
             const hintId = `${basisId}-${recht.scope}`;
+            const ueberschrift = recht.gruppe !== ERWEITERTE_RECHTE[index - 1]?.gruppe ? recht.gruppe : undefined;
             return (
-              <div key={recht.scope} className="checkbox-hinted" data-gesperrt={gesperrt && !busy ? "" : undefined}>
-                <label className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={aktiv}
-                    disabled={gesperrt}
-                    aria-describedby={hintId}
-                    onChange={(e) => onToggle(recht.scope, e.currentTarget.checked)}
-                  />
-                  <span>
-                    {recht.label} <span className="mono small muted">{recht.scope}</span>
+              <Fragment key={recht.scope}>
+                {ueberschrift && <h4 className="token-rechte-kopf">{ueberschrift}</h4>}
+                <div className="checkbox-hinted" data-gesperrt={gesperrt && !busy ? "" : undefined}>
+                  <label className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={aktiv}
+                      disabled={gesperrt}
+                      aria-describedby={hintId}
+                      onChange={(e) => onToggle(recht.scope, e.currentTarget.checked)}
+                    />
+                    <span>
+                      {recht.label} <span className="mono small muted">{recht.scope}</span>
+                    </span>
+                  </label>
+                  <span className="field-hint" id={hintId}>
+                    {recht.hint}
+                    {istQuelle && quellen.length === 0 && " Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat."}
                   </span>
-                </label>
-                <span className="field-hint" id={hintId}>
-                  {recht.hint}
-                  {istFestschreiben && quellen.length === 0 && " Erst wählbar, wenn ein Dienst Entwürfe mit externer Referenz angelegt hat."}
-                </span>
-                {istFestschreiben && aktiv && (
-                  <div className="token-festschreiben-quelle">
-                    <Field
-                      label="Quelle zum Festschreiben"
-                      hint="Das Token schreibt nur Entwürfe dieser Quelle (externalSource) fest, keine anderen."
-                      error={finalizeSourceError}
-                    >
-                      {(control) => (
-                        <Select
-                          {...control}
-                          name="finalizeSource"
-                          value={finalizeSource || null}
-                          onChange={onFinalizeSourceChange}
-                          options={quellenOptionen}
-                          placeholder="Quelle wählen"
-                          required
-                          disabled={busy}
-                        />
-                      )}
-                    </Field>
-                  </div>
-                )}
-              </div>
+                  {recht.scope === ersteGewaehlteQuelle && (
+                    <DienstQuelle
+                      festschreiben={selected.has(FESTSCHREIBEN_SCOPE)}
+                      quellen={quellen}
+                      finalizeSource={finalizeSource}
+                      finalizeSourceError={finalizeSourceError}
+                      finalizeUnpaid={finalizeUnpaid}
+                      busy={busy}
+                      onFinalizeSourceChange={onFinalizeSourceChange}
+                      onFinalizeUnpaidChange={onFinalizeUnpaidChange}
+                    />
+                  )}
+                </div>
+              </Fragment>
             );
           })}
         </div>

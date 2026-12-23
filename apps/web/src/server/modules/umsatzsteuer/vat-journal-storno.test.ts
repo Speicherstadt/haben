@@ -82,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Stornos im Folgejahr von Buchungen im alten F
       lines: lines.map((l, i) => ({ description: `Leistung ${i}`, quantity: 1000, unit: "Psch." as const, unitPrice: l.unitPrice, taxRate: l.taxRate })),
       ...extra,
     } as never);
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   type Figures = Awaited<ReturnType<typeof figures.computeVatFigures>>;

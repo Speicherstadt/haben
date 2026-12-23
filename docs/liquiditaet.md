@@ -13,7 +13,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 
 ## Kontostand am Start
 
-**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten aus dem letzten Kontoauszug oder Abruf, beim [Zahlungsdienstleister](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand) und bei einem Bankkonto ohne Salden im Auszug der [Anfangsbestand](bank-von-hand.md#anfangsbestand) plus die Umsätze danach. Rücklagekonten stehen nur daneben, private, ausgeschlossene und [stillgelegte](bank.md#konto-stilllegen) Konten zählen nicht. Ein Hinweis oben nennt:
+**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten sowie [Kreditkarten](bank.md#kreditkarte) (ihr Saldo, meist eine Schuld) aus dem letzten Kontoauszug oder Abruf, beim [Zahlungsdienstleister](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand) und bei einem Bankkonto ohne Salden im Auszug der [Anfangsbestand](bank-von-hand.md#anfangsbestand) plus die Umsätze danach. Rücklagekonten stehen nur daneben, private, ausgeschlossene und [stillgelegte](bank.md#konto-stilllegen) Konten zählen nicht. Ein Hinweis oben nennt:
 
 - Konten ohne Saldo, etwa aus Dateien ohne Kontostand,
 - Stände, die älter als drei Tage sind,
@@ -58,7 +58,7 @@ Lastschriften, Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen
 Hat ein angenommenes, festgeschriebenes Angebot einen Zahlungsplan, stehen seine Abschläge in der Vorschau, solange sie nicht festgeschrieben sind; festgeschriebene stehen als offene Rechnung bzw. Anforderung. Den Termin schätzt Haben, denn der Plan nennt nur einen Text wie „bei Lieferung“:
 
 - Ein Entwurf der Abschlagsrechnung steht zu seiner Fälligkeit, liegt sie vor heute, heute plus sein Zahlungsziel.
-- Die erste Zeile des Plans (die Anzahlung) steht, solange sie ohne Rechnung ist, zur Annahme plus Zahlungsziel aus den Firmendaten, frühestens heute plus Zahlungsziel. Ist sie abgerechnet, rückt keine andere Zeile nach.
+- Die erste Zeile des Plans (die Anzahlung) steht, solange sie ohne Rechnung ist, zur Annahme plus Zahlungsziel des Kunden (ohne [eigenes](rechnungen-zahlung.md#zahlungsziel-vom-kunden) das aus den Firmendaten), frühestens heute plus Zahlungsziel. Ist sie abgerechnet, rückt keine andere Zeile nach.
 - Jede weitere Zeile ohne Rechnung steht zum Ende des Leistungszeitraums des Angebots plus Zahlungsziel, ebenfalls frühestens heute plus Zahlungsziel. Nennt das Angebot keinen Leistungszeitraum, fehlen sie, und ein Hinweis oben nennt das Angebot.
 
 Nicht in der Vorschau stehen:
@@ -154,7 +154,7 @@ Unten auf der Seite trägst du ein, wie viel mindestens auf den Konten bleiben s
 - Die Kurve zeigt ihn als gestrichelte Linie.
 - Fällt der erwartete Stand im gewählten Horizont darunter, nennt ein Hinweis über den Kennzahlen den ersten solchen Tag mit Stand und Fehlbetrag.
 - Liegt der Stand in den nächsten 13 Wochen an einem Tag darunter, steht unter **Zu erledigen** in der [Übersicht](einrichtung.md#die-übersicht) „Kontostand unterschreitet Mindestbestand am …“, und jede [Fristen-Mail](fristen.md#erinnerungen-per-e-mail) nennt es.
-- Kennt Haben für kein Konto einen Kontostand, warnt er nirgends, weil die Vorschau dann bei 0 € beginnt.
+- Kennt Haben außer für Kreditkarten für kein Konto einen Kontostand, warnt er nirgends.
 
 Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquiditaet` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
 
@@ -163,7 +163,7 @@ Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquid
 - Beiträge zur Berufsgenossenschaft, Erstattungen aus U1 und U2, Privatentnahmen und angenommene Angebote ohne Zahlungsplan fehlen.
 - Skonto kennt Haben nur aus der E-Rechnung (BT-20); bei einem Beleg aus PDF oder Foto bleibt die Fälligkeit.
 - Vorauszahlungen zu Einkommen-, Gewerbe- und Körperschaftsteuer ohne frühere Zahlung fehlen; ihre Höhe schätzt Haben nicht.
-- Im Einzelunternehmen und in der GbR fehlen Nachzahlungen zur Einkommen- und Gewerbesteuer; Haben rechnet beide nicht.
+- Im Einzelunternehmen und in der GbR fehlen Nachzahlungen zur Einkommen- und Gewerbesteuer: Die Einkommensteuer rechnet Haben nicht, die Gewerbesteuer aus der Jahreserklärung übernimmt die Vorschau nicht.
 - Eine Steuerzahlung, die noch nicht im Bankabgleich zugeordnet ist, lässt ihren Termin überfällig erscheinen, ebenso Löhne, Lohnsteuer und Beiträge, solange ihre Zahlung nicht im Saldo des Kontos steht.
 - Bei Sollversteuerung steht die Steuer einer Anforderung im Zeitraum der Leistung, nicht im Monat des Zahlungseingangs, in dem sie schon entsteht (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG); die Summe stimmt, nur der Monat kann abweichen.
 - Ein Beleg aus einem Dauerbeleg, der noch „Zu prüfen“ ist, fehlt, bis er gebucht ist.

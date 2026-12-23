@@ -1,5 +1,6 @@
 import type { ClientResponse, FinTSClient, Message, Segment } from "lib-fints";
-import { camtOhneSaldoUndUmsaetze } from "./camt-leer.ts";
+import { type Auszug, type CamtBericht, camtAuszuege, camtBerichte } from "./camt-berichte.ts";
+import { camtMangel, camtMitPlatzhalter } from "./camt-ohne-saldo.ts";
 import { camtTageOhneZone } from "./camt-tage.ts";
 
 /*
@@ -9,11 +10,7 @@ import { camtTageOhneZone } from "./camt-tage.ts";
  * error.cause und beendet den Dialog bei der Bank (dist/interactions/customerInteraction.js, handleClientResponse;
  * dist/dialog.js, sendAndProcess).
  *
- * Eine Ausnahme: ein Konto ohne Umsätze und ohne Saldo (Speicherstadt/haben#2629). Die Bank schickt dafür CAMT ohne Bal
- * und ohne Ntry; lib-fints verlangt einen Saldo (camtParser.ts, parseReport: "No balance information found in CAMT report",
- * Tag v1.6.0, github.com/robocode13/lib-fints) und scheitert beim Lesen. Sind alle CAMT-Nachrichten der Antwort leer
- * (camt-leer.ts), fängt Haben den Fehler hier ab und setzt statements auf [], sodass der Abruf ohne Fehler mit 0 Umsätzen
- * endet; ist nur eine von mehreren leer oder hat eine davon Buchungen, bleibt der Fehler bestehen.
+ * Was lib-fints an CAMT falsch liest, berichtigt Haben hier vor und nach dem Lesen (camt-tage.ts, camt-ohne-saldo.ts, camt-berichte.ts).
  */
 
 /** MT940 (HKKAZ) oder CAMT (HKCAZ) */
@@ -38,16 +35,53 @@ const camtSegmente = (message: Message) => message.findAllSegments<Segment & { b
 
 const camtNachrichten = (message: Message): string[] => camtSegmente(message).flatMap((segment) => segment.bookedTransactions ?? []);
 
+/**
+ * lib-fints sucht die XML-Deklaration in der ganzen Nachricht mit einem Ausdruck, dessen Laufzeit mit der Länge bis zum nächsten >
+ * stark wächst (1.7.0, dist/interactions/statementInteractionCAMT.js, isUtf8Encoded), und so lange antwortet der Server niemandem.
+ * Eine überlange lehnt Haben deshalb vorher ab. Echte haben bis zu rund 60 Zeichen; unter 200 wächst die Laufzeit nur noch mit der
+ * Größe der Nachricht. Sucht lib-fints nur am Anfang der Nachricht, kann die Prüfung weg.
+ */
+const UEBERLANGE_DEKLARATION = /<\?xml[^>]{200}/i;
+
+function deklarationPruefen(message: Message): void {
+  if (camtNachrichten(message).some((xml) => UEBERLANGE_DEKLARATION.test(xml))) throw new Error("Die XML-Deklaration ist zu lang");
+}
+
 /** Kürzt Tage mit Uhrzeit oder Offset, bevor lib-fints sie liest (camt-tage.ts); rawDocuments der Antwort nutzt Haben nicht */
 function camtTageKuerzen(message: Message): void {
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtTageOhneZone);
 }
 
+/** Gibt Berichten ohne Saldo den Platzhalter, ohne den lib-fints sie ablehnt */
+function platzhalterSetzen(message: Message, berichte: CamtBericht[]): void {
+  if (berichte.every((bericht) => bericht.saldo)) return;
+  for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtMitPlatzhalter);
+}
+
+/** Was Haben beim Lesen von CAMT um lib-fints herum tut */
+const camtLesen =
+  (lesen: Auftrag["handleResponse"]): Auftrag["handleResponse"] =>
+  (message, response) => {
+    deklarationPruefen(message);
+    camtTageKuerzen(message);
+    const berichte = camtBerichte(camtNachrichten(message));
+    if (!berichte) {
+      // Den Grund nennt lib-fints; liest es die Antwort trotzdem, wären Saldo und Status ungeprüft
+      lesen(message, response);
+      throw new Error("CAMT ist kein lesbarer Kontobericht");
+    }
+    const mangel = camtMangel(berichte);
+    if (mangel) throw new Error(mangel);
+    platzhalterSetzen(message, berichte);
+    lesen(message, response);
+    const antwort = response as ClientResponse & { statements: Auszug[] };
+    antwort.statements = camtAuszuege(antwort.statements, berichte);
+  };
+
 /**
  * Hängt sich an jeden Auftrag des Clients, bevor sein Dialog läuft: startCustomerOrderInteraction ist in lib-fints
  * privat, bekommt den Auftrag aber als einzige Stelle vorher, und derselbe Auftrag liest auch die Antwort nach einer TAN.
- * Den Fehler beim Lesen gibt lib-fints unverändert als error.cause der Antwort zurück, außer bei leeren CAMT-Berichten
- * ohne Saldo und ohne Umsätze.
+ * Den Fehler beim Lesen gibt lib-fints unverändert als error.cause der Antwort zurück.
  */
 export function formatMerken(client: FinTSClient): void {
   const intern = client as unknown as { startCustomerOrderInteraction(auftrag: Auftrag): Promise<ClientResponse> };
@@ -55,17 +89,13 @@ export function formatMerken(client: FinTSClient): void {
   intern.startCustomerOrderInteraction = (auftrag) => {
     const format: UmsatzFormat | undefined = auftrag.segId === "HKCAZ" ? "CAMT" : auftrag.segId === "HKKAZ" ? "MT940" : undefined;
     if (!format) return starten(auftrag);
-    const lesen = auftrag.handleResponse.bind(auftrag);
+    const original = auftrag.handleResponse.bind(auftrag);
+    const lesen = format === "CAMT" ? camtLesen(original) : original;
     auftrag.handleResponse = (message, response) => {
       formate.set(response, format);
-      if (format === "CAMT") camtTageKuerzen(message);
       try {
         lesen(message, response);
       } catch (error) {
-        if (format === "CAMT" && camtOhneSaldoUndUmsaetze(camtNachrichten(message))) {
-          (response as ClientResponse & { statements?: unknown[] }).statements = [];
-          return;
-        }
         if (istObjekt(error)) lesefehlerFormate.set(error, format);
         throw error;
       }

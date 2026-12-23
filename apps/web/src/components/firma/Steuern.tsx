@@ -287,23 +287,32 @@ function Versteuerung({ company, locks }: { company: Firma; locks: Sperren }) {
 }
 
 /**
- * Haken „Kleinunternehmer“ und „Regelbesteuerung ab“ (#2772). Das Feld steht ohne Haken da, wenn es den Kleinunternehmer
- * gibt oder gab: beim Ausschalten mit dem Vorschlag 1. Januar, sonst mit dem gespeicherten Tag oder leer zum Nachtragen.
+ * Haken „Kleinunternehmer“ und „Regelbesteuerung ab“ (#2772). Das Feld steht ohne Haken immer da: beim Ausschalten mit dem
+ * Vorschlag 1. Januar, sonst mit dem gespeicherten Tag oder leer zum Nachtragen, auch ohne früheren Kleinunternehmer (#3540).
  * Ein gespeicherter Tag lässt sich verschieben, nicht leeren (regelbesteuerungAbNach in @haben/core).
  */
 export function useRegelbesteuerung(company: Firma, angaben: Angaben) {
   const [kleinunternehmer, setKleinunternehmer] = useState(company.kleinunternehmer);
   const [ab, setAb] = useState(company.regelbesteuerungAb ?? "");
   const pflicht = company.regelbesteuerungAb !== null;
-  const feld = !kleinunternehmer && (company.kleinunternehmer || pflicht || angaben.warKleinunternehmer);
+  const feld = !kleinunternehmer;
+  const nachtrag = !company.kleinunternehmer && !pflicht && !angaben.warKleinunternehmer;
   function umschalten(neu: boolean) {
     setKleinunternehmer(neu);
     if (!neu && company.kleinunternehmer && ab === "") setAb(angaben.vorschlag);
   }
   const problem = !feld || (ab === "" && !pflicht) ? null : datumFehler(ab, "0001-01-01", angaben.heute);
-  return { kleinunternehmer, umschalten, ab, setAb, feld, pflicht, heute: angaben.heute, fehler: { regelbesteuerungAb: problem } };
+  return { kleinunternehmer, umschalten, ab, setAb, feld, pflicht, nachtrag, heute: angaben.heute, fehler: { regelbesteuerungAb: problem } };
 }
 type Regelbesteuerung = ReturnType<typeof useRegelbesteuerung>;
+
+function regelbesteuerungAbHinweis(warAngehakt: boolean, regel: Regelbesteuerung): string {
+  if (warAngehakt) {
+    return "Bis zum Vortag bleibt es beim Kleinunternehmer. Lag der Umsatz im Vorjahr über 25.000 €, gilt die Regelbesteuerung ab 1. Januar (§ 19 Abs. 1 UStG). Leer: ab heute.";
+  }
+  if (regel.nachtrag) return "Nur ausfüllen, wenn du vorher Kleinunternehmer warst. Bis zum Vortag gilt dann die Kleinunternehmerregelung.";
+  return `Spätestens ${formatDate(regel.heute)}. Beim Verschieben zählt der frühere Wechseltag. Liegen Original und Storno samt Leistung ab diesem Tag, sperren sie ihn nicht. Gesendete Voranmeldungen sperren ihn weiterhin.`;
+}
 
 function Umsatzsteuer({ company, locks, regel, error }: { company: Firma; locks: Sperren; regel: Regelbesteuerung; error: Fehler }) {
   return (
@@ -332,15 +341,7 @@ function Umsatzsteuer({ company, locks, regel, error }: { company: Firma; locks:
       </div>
       {regel.feld && (
         <div className="form-row cols-2">
-          <Field
-            label="Regelbesteuerung ab"
-            hint={
-              company.kleinunternehmer
-                ? "Bis zum Vortag bleibt es beim Kleinunternehmer. Lag der Umsatz im Vorjahr über 25.000 €, gilt die Regelbesteuerung ab 1. Januar (§ 19 Abs. 1 UStG). Leer: ab heute."
-                : `Spätestens ${formatDate(regel.heute)}. Beim Verschieben zählt der frühere Wechseltag. Liegen Original und Storno samt Leistung ab diesem Tag, sperren sie ihn nicht. Gesendete Voranmeldungen sperren ihn weiterhin.`
-            }
-            error={error("regelbesteuerungAb")}
-          >
+          <Field label="Regelbesteuerung ab" hint={regelbesteuerungAbHinweis(company.kleinunternehmer, regel)} error={error("regelbesteuerungAb")}>
             {(control) => (
               <DatumFeld {...control} name="regelbesteuerungAb" value={regel.ab} onChange={regel.setAb} max={regel.heute} required={regel.pflicht} />
             )}

@@ -7,7 +7,7 @@ import {
   startwertFuerBuchungsart,
   type ZahlungMitKorrektur,
 } from "@haben/core";
-import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router";
+import { getRouteApi } from "@tanstack/react-router";
 import { type RefObject, useRef, useState } from "react";
 import { BANK_ZUORDNEN_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
@@ -17,7 +17,6 @@ import { ueberzahlungFuer } from "../../components/UeberzahlungFelder.tsx";
 import type { OffeneUeberzahlung } from "../../server/modules/bank/index.ts";
 import { BEZUGSJAHR_FEHLER, type SteuerOptionen, type SteuerWahl, steuerangabe, steuerWahlFuer } from "../../components/SteuerFelder.tsx";
 import type { AufzuhebendeZuordnung } from "../../components/ZuordnungAufheben.tsx";
-import { useAction } from "../../lib/use-action.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { gebuehrMoeglich, gebuehrPaar, useGebuehrWahl } from "../../components/BankGebuehr.tsx";
 import {
@@ -32,8 +31,9 @@ import {
   restAngebot,
 } from "./-bank-daten.ts";
 import { useZuordnungsAufrufe } from "./-bank-zuordnung-aufrufe.ts";
+import { useAusfuehren } from "./-bank-zuordnung-ausfuehren.ts";
 import { reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
-import { sichtbareKostenwahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
+import { gelernteKostenwahl, sichtbareKostenwahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
 
 /*
  * Zustand und Abläufe der Zuordnung eines Bankumsatzes (AllocationPanel in -bank-zuordnung.tsx): was gewählt ist, was
@@ -55,27 +55,11 @@ export type Optionen = {
 
 type Modus = "best" | "other" | "direct" | "split";
 
-/** Ausführen mit Neuladen; ist der Umsatz danach ganz zugeordnet, weiter zum nächsten offenen, wie bei den Belegen */
-function useAusfuehren(nextOpenId: string | undefined) {
-  const router = useRouter();
-  const navigate = useNavigate({ from: "/bank" });
-  const action = useAction();
-  const run = (work: () => Promise<unknown>) =>
-    action.run(async () => {
-      await work();
-      await router.invalidate();
-    });
-  const runAndAdvance = (work: () => Promise<unknown>, completes: boolean) =>
-    action.run(async () => {
-      await work();
-      if (completes && nextOpenId) await navigate({ search: (prev) => ({ ...prev, umsatz: nextOpenId }), replace: true });
-      else await router.invalidate();
-    });
-  return { busy: action.busy, notice: action.notice, run, runAndAdvance };
-}
-
 /** Was gewählt ist: Art der Zuordnung, Rechnung oder Beleg, Buchungsart mit ihren Angaben und Betrag */
-function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen, kategorieOptionen, ueberzahlungOptionen, kostenVorgabe }: Optionen) {
+function useWahl(
+  detail: Detail,
+  { directKinds, steuerOptionen, darlehenOptionen, kategorieOptionen, ueberzahlungOptionen, kostenVorgabe, kostenstellen }: Optionen,
+) {
   const { transaction: tx, suggestions, candidates, direct } = detail;
   const best = suggestions[0];
   // Ein Rechnungstreffer geht vor; sonst beginnt die Rechnungsauswahl, auch ohne offene Posten. Direktbuchungen sind eine bewusste Wahl.
@@ -98,7 +82,7 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
       : kategorieWahlFuer(kategorieOptionen, tx.amount);
   });
   const [amount, setAmount] = useState(formatDecimal(Math.abs(best?.amount ?? tx.open)));
-  const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>({});
+  const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>(() => gelernteKostenwahl(direct?.kost1Ids, kostenstellen));
   const parsedAmount = parseEuro(amount);
   const signedAmount = parsedAmount === null ? null : Math.sign(tx.amount) * Math.abs(parsedAmount);
   const selectedCandidate = candidates.find((c) => `${c.type}:${c.id}` === candidate);
@@ -167,7 +151,7 @@ function zuordnung(
   partnerNumber?: number,
 ): (() => Promise<unknown>) | undefined {
   const { mode, directKind, darlehen, kategorie, steuer, best, candidate, overpaymentId } = wahl;
-  const base = { transactionId: tx.id, amount, reassignsId, partnerNumber };
+  const base = { transactionId: tx.id, offen: tx.open, amount, reassignsId, partnerNumber };
   if (mode === "direct") {
     const kostenstellen = direktMitKostenstelle(directKind) ? wahl.kostenZumBuchen : undefined;
     if (directKind === "darlehen") {
@@ -178,7 +162,8 @@ function zuordnung(
       return overpaymentId ? () => allocateFn({ data: { ...base, kind: "ueberzahlung", overpaymentId } }) : undefined;
     }
     if (directKind === "kategorie" || directKind === "aufladung") {
-      return () => allocateFn({ data: { ...direktKategorie(directKind, tx.id, amount, kategorie), reassignsId, partnerNumber, ...kostenstellen } });
+      return () =>
+        allocateFn({ data: { ...direktKategorie(directKind, tx.id, amount, kategorie), offen: tx.open, reassignsId, partnerNumber, ...kostenstellen } });
     }
     if (directKind !== "steuer") return () => allocateFn({ data: { ...base, kind: directKind, ...kostenstellen } });
     const angabe = steuerangabe(steuer);
@@ -187,6 +172,13 @@ function zuordnung(
   const choice = mode === "best" && best ? `${best.item.type}:${best.item.id}` : candidate;
   const [type, id] = choice.split(":");
   return id ? () => allocateFn({ data: { ...base, ...itemTarget(type, id, amount) } }) : undefined;
+}
+
+type RestBuchung = Parameters<Aufrufe["restFn"]>[0]["data"];
+
+/** Zahlung zuordnen und den Rest ausbuchen, mit dem offenen Betrag des Umsatzes und dem Rest, wie sie dastehen */
+function mitRest(tx: Detail["transaction"], { restFn }: Aufrufe, angaben: Omit<RestBuchung, "transactionId" | "offen">) {
+  return () => restFn({ data: { transactionId: tx.id, offen: tx.open, ...angaben } });
 }
 
 /** Enter ordnet zu, solange der Fokus nicht in einem Eingabefeld liegt. Aufgerufen, wo der Knopf steht (`Knoepfe`): ohne ihn kein Kürzel */
@@ -246,7 +238,7 @@ function useRestBuchungen(
     const refs = kind === "kursdifferenz" && splitFx ? quellen.auswahl() : { reassignsId };
     if (!refs) return;
     const t = target.type === "invoice" ? { kind: "invoice" as const, invoiceId: target.id } : { kind: "document" as const, documentId: target.id };
-    return run(() => aufrufe.restFn({ data: { transactionId: tx.id, target: t, rest: kind, ...refs, partnerNumber } }));
+    return run(mitRest(tx, aufrufe, { target: t, rest: kind, restBetrag: open - tx.open, ...refs, partnerNumber }));
   }
   /** Posten voll zuordnen, den Rest als Gebühr bzw. als Überzahlung des Kunden (#2333); als Aufteilung, aufgehoben wird beides */
   function bookRestAs(kind: "gebuehren" | "ueberzahlung") {
@@ -290,10 +282,8 @@ function korrekturBuchung(
 ) {
   if (zahlung.skonto !== 0) {
     const korrekturen = zahlung.corrections.map((k) => k.id);
-    return () =>
-      aufrufe.restFn({
-        data: { transactionId: tx.id, target: { kind: "invoice", invoiceId: rechnung.id }, rest: "skonto", korrekturen, reassignsId, partnerNumber },
-      });
+    const target = { kind: "invoice" as const, invoiceId: rechnung.id };
+    return mitRest(tx, aufrufe, { target, rest: "skonto", restBetrag: zahlung.skonto, korrekturen, reassignsId, partnerNumber });
   }
   const parts = [rechnung, ...zahlung.corrections].map((p) => ({ kind: "invoice" as const, invoiceId: p.id, amount: p.open, partnerNumber }));
   return () => aufrufe.splitFn({ data: { transactionId: tx.id, parts } });
@@ -302,10 +292,11 @@ function korrekturBuchung(
 /** Gebühr derselben Bewegung, wenn der Umsatz eine Zahlung mit abgezogener Gebühr ist */
 export type Gebuehr = Data["transactions"][number] | null;
 
-export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: string | undefined, gebuehr: Gebuehr) {
+/** `laedt`: Die Details gehören noch zum vorigen Umsatz oder können veraltet sein; bis die neuen da sind, ist alles gesperrt */
+export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: string | undefined, gebuehr: Gebuehr, laedt: boolean) {
   const tx = detail.transaction;
   const aufrufe = useZuordnungsAufrufe();
-  const ausfuehren = useAusfuehren(nextOpenId);
+  const ausfuehren = useAusfuehren(detail, nextOpenId);
   // Eine GmbH oder UG hat kein Privat; dieselbe Zuordnung geht dort auf das Gesellschafter-Verrechnungskonto
   const gesellschaft = isKapitalgesellschaft(bankRoute.useRouteContext().rechtsform);
   // Monate mit abgegebener Voranmeldung: sie entscheiden über die Vorbelegung des Aufhebungstags (#782)
@@ -353,9 +344,8 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     if (!check() || signedAmount === null) return;
     if (korrekturTreffer && best) return ausfuehren.runAndAdvance(korrekturBuchung(tx, best.item, korrekturTreffer, aufrufe, reassignsId, partnerNumber), true);
     if (skontoRest !== 0 && best) {
-      const work = () =>
-        aufrufe.restFn({ data: { transactionId: tx.id, target: { kind: "invoice", invoiceId: best.item.id }, rest: "skonto", reassignsId, partnerNumber } });
-      return ausfuehren.runAndAdvance(work, true);
+      const target = { kind: "invoice" as const, invoiceId: best.item.id };
+      return ausfuehren.runAndAdvance(mitRest(tx, aufrufe, { target, rest: "skonto", restBetrag: skontoRest, reassignsId, partnerNumber }), true);
     }
     const paar = gebuehrWahl.mitbuchen && rest.target ? gebuehrPaar(rest.target.type, rest.target.id, signedAmount, gebuehrWahl.beleg) : null;
     if (paar) return ausfuehren.runAndAdvance(() => aufrufe.paymentFeeFn({ data: { transactionId: tx.id, ...paar } }), true);
@@ -369,6 +359,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     optionen,
     aufrufe,
     ...ausfuehren,
+    busy: ausfuehren.busy || laedt,
     gesellschaft,
     gemeldeteMonate,
     gbrPartners,

@@ -41,6 +41,7 @@ const anfrage = (body: unknown, params = {}): ApiRequest => ({
   today: tag,
   tokenName: actor,
   finalizeSource: null,
+  finalizeUnpaid: false,
   tokenId: "",
   scopes: [],
 });
@@ -108,6 +109,17 @@ describe.skipIf(!testDatabaseUrl)("Installation mit abweichenden Ländervorgaben
     expect(await drafts.createSettlementDrafts(actor, "googleplay", [abrechnung], tag)).toMatchObject({ created: 1 });
     const [draft] = await sql`select id, tax_treatment, contact_id from invoices where external_id = ${abrechnung.reference}`;
     expect(draft).toMatchObject({ tax_treatment: "reverse_charge", contact_id: fr!.id });
+
+    // Zahlungsziel der Store-Gesellschaft (#2585), sonst das aus den Firmendaten; Skonto nie, bezahlt wird über den Store
+    await sql`update contacts set payment_term_days = 45, skonto = '[{"days": 30, "percent": 200}]' where id = ${fr!.id}`;
+    await drafts.createSettlementDrafts(actor, "googleplay", [{ ...abrechnung, reference: "land-ziel" }], tag);
+    const ziele =
+      await sql`select payment_term_days, skonto from invoices where external_id in (${abrechnung.reference}, 'land-ziel') order by payment_term_days`;
+    expect([...ziele]).toEqual([
+      { payment_term_days: 14, skonto: [] },
+      { payment_term_days: 45, skonto: [] },
+    ]);
+    await sql`delete from invoices where external_id = 'land-ziel'`;
 
     const ort = (country: string) => ({ exemption: null, ancillary: null, foreignPlace: { country, noForeignVat: true }, assetDisposal: false });
     await sql`update invoices set tax_details = ${JSON.stringify(ort("NL"))}::jsonb where id = ${draft!.id}`;

@@ -13,7 +13,7 @@ Rechts in jeder Zeile eines eigenen Angebots stehen dieselben Schnellaktionen wi
 
 ## Angebot schreiben
 
-**Neues Angebot** öffnet den Editor. Die Felder sind dieselben wie bei der [Rechnung](rechnungen.md#so-gehst-du-vor): Kunde und [Ansprechpartner](kontakte.md#ansprechpartner), Leistungszeitraum, [Bestellnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein), [Lieferanschrift](rechnungen.md#lieferanschrift), [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), Sprache, [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto), [Netto- oder Bruttopreise](rechnungen.md#nettopreise-oder-bruttopreise), [Positionen](rechnungen.md#positionen) mit Beschreibung, Artikelnummer und [Rabatten](rechnungen.md#rabatte), [Gliederung](rechnungen.md#überschriften-zwischensummen-und-paketpreise), [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg) sowie Kopf- und Fußtext aus [Textbausteinen](rechnungen-texte.md#textbausteine) mit [Platzhaltern](rechnungen-texte.md#platzhalter) wie `{gueltig}`. Zusätzlich hat ein Angebot:
+**Neues Angebot** öffnet den Editor. Die Felder sind dieselben wie bei der [Rechnung](rechnungen.md#so-gehst-du-vor): Kunde und [Ansprechpartner](kontakte.md#ansprechpartner), Leistungszeitraum, [Bestellnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein), [Lieferanschrift](rechnungen.md#lieferanschrift), [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), Sprache, [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto), [Netto- oder Bruttopreise](rechnungen.md#nettopreise-oder-bruttopreise), [Positionen](rechnungen.md#positionen) mit Beschreibung, Artikelnummer und [Rabatten](rechnungen.md#rabatte), [Gliederung](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise), [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg) sowie Kopf- und Fußtext aus [Textbausteinen](rechnungen-texte.md#textbausteine) mit [Platzhaltern](rechnungen-texte.md#platzhalter) wie `{gueltig}`. Zusätzlich hat ein Angebot:
 
 - **Gültig bis**, vorbelegt mit 30 Tagen,
 - **optionale** und **alternative** Positionen, die nicht zur Summe zählen (unten),
@@ -52,7 +52,7 @@ So legst du sie an:
 
 Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungsplan. Im PDF steht darüber „Optional“ bzw. „Alternative zu Pos. 1“ und unter dem Betrag „nicht in der Angebotssumme“.
 
-Auf dem festgeschriebenen Angebot hältst du unter **Auswahl des Kunden** fest, was er nimmt: optionale Positionen per Haken, je Hauptposition eine Variante. Rechnung, Abschläge, Auftragsbestätigung und Lieferschein übernehmen nur die gewählten Positionen, ohne Auswahl die Hauptpositionen. Sobald eine Rechnung zum Angebot festgeschrieben ist, ist die Auswahl fest; nach dem Storno dieser Rechnung lässt sie sich wieder ändern.
+Auf dem festgeschriebenen Angebot hältst du unter **Auswahl des Kunden** fest, was er nimmt: optionale Positionen per Haken, je Hauptposition eine Variante. Rechnung, Abschläge, Auftragsbestätigung und Lieferschein übernehmen nur die gewählten Positionen, ohne Auswahl die Hauptpositionen. Überschrift und Zwischensumme einer Hauptposition gehen auf die gewählte Alternative über, ihre [Textzeile](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise) nicht: Gilt der Text für beide, trage ihn auch an der Alternative ein. Sobald eine Rechnung zum Angebot festgeschrieben ist, ist die Auswahl fest; nach dem Storno dieser Rechnung lässt sie sich wieder ändern.
 
 ### Zahlungsplan
 
@@ -124,7 +124,7 @@ Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](
 
 - Kunde, Ansprechpartner, Kopftext, Positionen, Leistungszeitraum, Umsatzsteuer, Währung, Preismodus, Rabatte, Lieferanschrift und Zahlungskonto,
 - Bestell- und Lieferscheinnummer, als eigene Auftragsnummer die des Angebots, sonst die Angebotsnummer,
-- Datum heute, Zahlungsziel und Skonto wie bei einer neuen Rechnung, das E-Rechnungsformat des Kunden,
+- Datum heute, [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) und Skonto des Kunden wie bei einer neuen Rechnung, das E-Rechnungsformat des Kunden,
 - den Hinweis „Gemäß unserem Angebot AN-2026-001 vom …“.
 
 Vor dem Festschreiben passt du den Entwurf an, etwa die tatsächlich geleisteten Stunden. Jedes Angebot lässt sich nur einmal abrechnen; löschst du den Rechnungsentwurf, wieder. Gibt es schon eine [Rechnung zu einer Auftragsbestätigung](#rechnungen-zur-auftragsbestätigung) des Angebots, fehlen hier die Knöpfe für Rechnungen; du rechnest an der Bestätigung weiter ab. Ein abgelehntes Angebot rechnet Haben nicht ab; mit **Antwort zurücknehmen** setzt du es wieder auf offen.
@@ -153,7 +153,7 @@ Mit **Als Entwurf übernehmen** legst du ein neues Angebot auf Basis des Origina
 
 In den Listen haben Auftragsbestätigungen und festgeschriebene Lieferscheine **PDF herunterladen** und **Drucken**, Lieferschein-Entwürfe **Entwurf löschen** im Menü `⋯`.
 
-Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer in der festen Form `AB-JJJJ-NNN` und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
+Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
 
 - **direkt** unter **Verkauf › Auftragsbestätigungen** mit Kunde, Belegdatum und Positionen wie im Rechnungseditor. Wähle Artikel aus dem Katalog oder gib sie von Hand ein. [Rabatte je Kunde](rechnungen-texte.md#rabatte-je-kunde) gelten auch hier. Die Bestellnummer des Kunden steht eingeklappt unter **Bestellung**.
 - **aus einem angenommenen Angebot** mit **Bestätigung festschreiben** unter **Antwort des Kunden**: mit der Auswahl des Kunden, Preisen, Rabatten und Lieferanschrift, auf Wunsch mit Zahlungsplan; das Belegdatum liegt frühestens am Tag der Annahme. Zu einem Angebot kann es mehrere geben.
@@ -165,7 +165,7 @@ Außerdem gibt es bei einem angenommenen Angebot die **Auftragsbestätigung (PDF
 
 Lieferscheine legst du an einer festgeschriebenen Auftragsbestätigung an, beliebig viele, etwa für Teillieferungen, an einer festgeschriebenen Rechnung oder ohne beides (unten). Entwürfe zu einer Bestätigung und ohne sie legt auch eine Integration über die [REST-API](api.md#lieferscheine) an:
 
-- **Entwurf:** Er übernimmt die Positionen mit der noch offenen Menge und als Fußtext den [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart). Datum, Lieferdatum, Lieferanschrift (ab Werk die der Bestätigung), Mengen, je Position mit **Beschreibung ergänzen** etwa Seriennummern und den Fußtext änderst du bis zum Festschreiben; eine Position mit Menge 0 steht nicht darauf. Mehr als offen geht, mit einem Hinweis.
+- **Entwurf:** Er übernimmt die Positionen mit der noch offenen Menge und als Fußtext den [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart). Überschriften und Textzeilen der Bestätigung kommen mit; du siehst sie in der Vorschau und änderst sie hier nicht. Datum, Lieferdatum, Lieferanschrift (ab Werk die der Bestätigung), Mengen, je Position mit **Beschreibung ergänzen** etwa Seriennummern und den Fußtext änderst du bis zum Festschreiben; eine Position mit Menge 0 steht nicht darauf. Mehr als offen geht, mit einem Hinweis.
 - **Entwurf speichern** und **Festschreiben** stehen im Seitenkopf, am Handy in der Leiste unten, **Entwurf löschen** im Menü **⋯** daneben. **Vorschau** zeigt den Lieferschein, wie du ihn gerade eingibst, angeheftet oder als Überblendung wie bei der [Rechnung](rechnungen.md#vorschau), ohne Gestaltung. **Entwurf speichern** geht erst mit Änderungen. Bei [ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen) fragt Haben vor dem Verlassen nach.
 - **Festschreiben** gibt die nächste Nummer, ab Werk `LS-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und speichert das PDF.
 - **Stornieren** hebt die Lieferung auf: Der Lieferschein bleibt mit seinem PDF erhalten, ist als storniert erkennbar und zählt nicht mehr als geliefert. **Korrigieren** legt einen neuen Lieferschein mit denselben Mengen an, den du vor dem Festschreiben änderst; festgeschrieben verweist er auf den alten und zählt statt seiner. Wird eine Korrektur storniert, bleibt auch der ersetzte Lieferschein unwirksam; die Mengen sind offen und für eine neue Lieferung legst du einen neuen Lieferschein an.
@@ -174,7 +174,7 @@ Lieferscheine legst du an einer festgeschriebenen Auftragsbestätigung an, belie
 **Ohne Auftragsbestätigung**, etwa für ein Leih- oder Vorführgerät, legst du einen Lieferschein mit **Neuer Lieferschein** unter **Verkauf › Lieferscheine** an. Er geht an einen **Kunden aus den Kontakten**, mit seiner Lieferanschrift, oder an einen **Empfänger ohne Kontakt**, den du nur für diesen Lieferschein eintippst. Bei einem Kunden gilt die Sprache aus dem Kontakt, für einen Empfänger ohne Kontakt ist der Lieferschein auf Deutsch.
 
 - Die Positionen trägst du frei ein oder wählst einen Artikel, jede mit einer Menge über 0.
-- Wie in der Rechnung verschiebst du sie am Griff vorn, auch mit der Tastatur, und gliederst sie mit **Überschrift**.
+- Wie in der Rechnung verschiebst du sie am Griff vorn, auch mit der Tastatur, und gliederst sie mit **Überschrift** und **Textzeile**.
 - Eine Rückgabe vermerkst du in der Beschreibung der Position oder im Fußtext.
 
 Nummer, Vorschau, Entwurf löschen, Festschreiben, Stornieren und Korrigieren sind beim Lieferschein ohne Auftragsbestätigung wie oben, nur zählt keine Menge als geliefert. Enthält das Nummernformat der Lieferscheine `{KUNDENNR}`, geht er nur an einen Kunden aus den Kontakten: Ohne Kundennummer bekäme er keine Nummer.
@@ -186,7 +186,7 @@ Nummer, Vorschau, Entwurf löschen, Festschreiben, Stornieren und Korrigieren si
 - Ist das Datum auf der Rechnung falsch, stornierst du sie und schreibst eine neue. **Ersatzrechnung erstellen** passt dafür nicht, sie behält den [Leistungszeitraum](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen). Für Schlussrechnungen gelten [eigene Regeln](rechnungen.md#abschlags--und-schlussrechnung).
 - Zu einer Rechnung kann es mehrere geben; die Karte zeigt sie alle mit Status, Storno und Ersatz.
 
-Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst, dann die festgeschriebenen absteigend nach Nummer, jeder mit Kunde, Lieferdatum, Bezug (Auftragsbestätigung oder Rechnung) und Status. Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
+Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst, dann die festgeschriebenen, die neuesten zuerst, jeder mit Kunde, Lieferdatum, Bezug (Auftragsbestätigung oder Rechnung) und Status. Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
 
 Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auftragsbestätigung oder Rechnung, Bestell- und Auftragsnummer (beim Lieferschein ohne Bezug entfallen diese drei), der [Lieferanschrift](rechnungen.md#lieferanschrift) und einem Feld für die Empfangsbestätigung; eine Korrektur nennt dort zusätzlich den ersetzten Lieferschein. Lieferscheine buchen nichts. An eine Rechnung an denselben Kunden hängst du sein PDF im Entwurf mit [Lieferschein anhängen](rechnungen.md#zusätzliche-anhänge).
 
@@ -194,7 +194,7 @@ Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auft
 
 Unter **Rechnungen** an der festgeschriebenen Auftragsbestätigung legt **Rechnung erstellen** einen Rechnungsentwurf über alles an, was noch auf keiner Rechnung steht; **Nur Geliefertes berechnen** im Menü daneben nimmt je Position nur, was festgeschriebene Lieferscheine geliefert haben. Eine Integration legt solche Entwürfe über die [REST-API](api.md#rechnung-zur-auftragsbestätigung) an.
 
-- Der Entwurf übernimmt Kunde, Positionen mit Einzelpreis, Rabatt und Steuersatz, Gesamtrabatt, Umsatzsteuer, Leistungszeitraum, Lieferanschrift, Währung (eine Rechnung in Fremdwährung ohne Skonto) und Bestellnummer der Bestätigung, als eigene Auftragsnummer die der Bestätigung oder, wenn sie keine hat, ihre Nummer, und den Hinweis „Gemäß unserer Auftragsbestätigung AB-2026-001 vom …“. Die Mengen änderst du im Entwurf.
+- Der Entwurf übernimmt Kunde, Positionen mit Einzelpreis, Rabatt und Steuersatz, Gesamtrabatt, Umsatzsteuer, Leistungszeitraum, Lieferanschrift, Währung (eine Rechnung in Fremdwährung ohne Skonto) und Bestellnummer der Bestätigung, als eigene Auftragsnummer die der Bestätigung oder, wenn sie keine hat, ihre Nummer, und den Hinweis „Gemäß unserer Auftragsbestätigung AB-2026-001 vom …“. [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) und Skonto kommen vom Kunden, sonst aus den Firmendaten. Die Mengen änderst du im Entwurf.
 - Bei **Nur Geliefertes berechnen** ist der Leistungszeitraum das erste bis letzte Lieferdatum der Lieferungen, die noch auf keiner Rechnung stehen. Bei [Soll-Versteuerung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung) zählt die ganze Rechnung im Monat des letzten Tags: Reichen die Lieferungen über mehrere Monate, kürze im Entwurf Mengen und Zeitraum auf einen Monat und wähle die Funktion für den Rest noch einmal.
 - Prüfe den Zeitraum im Entwurf, wenn eine andere Rechnung storniert ist oder vor ihrem Lieferschein entstand: Welche Lieferung zu welcher Rechnung gehört, schließt Haben aus Datum, Menge und Reihenfolge.
 - Als **berechnet** zählt je Position, was auf Rechnungen zur Bestätigung steht, auch auf Entwürfen; stornierte zählen nicht, ihre Ersatzrechnung wieder. Mehr als bestätigt geht, mit einem Hinweis an der Bestätigung.

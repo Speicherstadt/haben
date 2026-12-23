@@ -1,6 +1,6 @@
 import type { LayoutDocumentType } from "@haben/core";
 import { z } from "zod";
-import { absender, blocks, flag, row, runs, text } from "./layout-schema-teile.ts";
+import { absender, blocks, flag, row, runs, text } from "./layout-schema-text.ts";
 
 /*
  * Feldvertrag der Belegvorlagen (#113): Was eine Vorlage über sys.inputs.data bekommt, mit Beschreibung. Eigene Layouts
@@ -18,6 +18,7 @@ export const LAYOUT_SCHEMA_VERSION = 1;
 const common = {
   docTitle: text("Titel des PDF-Dokuments, z. B. „Rechnung 2026-001“"),
   author: text("Verfasser im PDF, der Firmenname"),
+  authorAddition: text("Namenszusatz der Firma, z. B. „Inh. Max Mustermann“, klein unter author im Briefkopf; fehlt ohne").optional(),
   title: text("Überschrift auf dem Blatt, z. B. „Rechnung“ oder „Angebot“"),
   reference: text("Bezugszeile unter der Überschrift, etwa auf die stornierte Rechnung").nullable(),
   senderLine: text("Kleine Absenderzeile über dem Anschriftfeld"),
@@ -128,6 +129,11 @@ const line = z.strictObject({
   kindLabel: text(
     "Angebot: kurze Kennzeile über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“, für Layouts, die labels.notInTotal am Betrag zeigen; fehlt wie kind bei einer regulären Position",
   ).optional(),
+  textAfter: text(
+    "Textzeile als eigene Zeile nach der Position, vor einer Zwischensumme, ohne Nummer, Menge und Preis; Text wie eingegeben, samt Auszeichnungszeichen, zum Setzen textAfterFormatted oder textAfterBlocks; fehlt ohne",
+  ).optional(),
+  textAfterFormatted: runs.optional().describe("Textzeile nach der Position mit Auszeichnungen; fehlt ohne"),
+  textAfterBlocks: blocks.optional().describe("Textzeile nach der Position in Absätzen und Listen; fehlt ohne"),
   subtotal: row
     .optional()
     .describe("Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein"),
@@ -339,8 +345,7 @@ const ALLE_BELEGE = ["rechnung", "angebot", "auftragsbestaetigung", "lieferschei
  * Nennt das zugeordnete eigene Layout keines der Felder, ändert die Einstellung dort nichts. belege sind die Belegarten,
  * auf die sie überhaupt wirkt, etwa der GiroCode nur auf Rechnung und Mahnung. Gesucht wird wie bei den Pflichtfeldern
  * der letzte Teil des Pfads im Quelltext (look.foldMarks → foldMarks), mehrere Pfade mit „|“: einer genügt.
- * Kundennummer, Fußzeile und „Fußzeile steht auf dem Briefpapier“ fehlen hier: Sie wirken über Pflichtfelder (meta,
- * footer, legal), die jedes Layout verwendet.
+ * Kundennummer, Fußzeile und „Fußzeile steht auf dem Briefpapier“ fehlen: Sie wirken über Pflichtfelder (meta, footer, legal) jedes Layouts.
  */
 export const LAYOUT_GESTALTUNG = {
   accent: { label: "Akzentfarbe", felder: "accent|palette", belege: ALLE_BELEGE },

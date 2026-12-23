@@ -129,12 +129,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     saldo: number,
     zahlungen: number,
     beschreibung: string,
+    vorDemBuchen?: (id: string) => Promise<void>,
+    optionen: { betrag?: number; buchen?: boolean; dateiname?: string; lieferant?: string } = {},
   ) {
-    const id = await hochladen("abrechnung");
+    const id = await hochladen(optionen.dateiname ?? "abrechnung");
     const zeilen = positionen(kosten, beschreibung);
     const aufwand = zeilen.reduce((summe, p) => summe + p.net + Math.round((p.net * p.taxRate) / 10_000), 0);
     await documents.updateDocument(actor, id, {
-      supplierName: "Hausverwaltung Muster",
+      supplierName: optionen.lieferant ?? "Hausverwaltung Muster",
       supplierUstId: "",
       invoiceNumber: `AZ-${fileSeq}`,
       documentDate: datum,
@@ -148,9 +150,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       exchangeRate: null,
       amounts: [],
       positions: zeilen,
-      abrechnung: { aufwand, zahlungen: [zahlungen], saldo, kostensumme: aufwand, betrag: saldo },
+      abrechnung: { aufwand, zahlungen: [zahlungen], saldo, kostensumme: aufwand, betrag: optionen.betrag ?? saldo },
     } as Parameters<typeof documents.updateDocument>[2]);
-    await documents.bookDocument(actor, id);
+    if (vorDemBuchen) await vorDemBuchen(id);
+    if (optionen.buchen !== false) await documents.bookDocument(actor, id);
     return id;
   }
 
@@ -229,8 +232,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
       expect(blatt).toContain("Ohne Zahlung");
       // Die Abrechnungsbelege tragen den Buchungstext nach Saldo und Art (#3577), nicht ihre Kostenbeschreibungen
-      expect(blatt).toContain("Nachzahlung Nebenkosten");
-      expect(blatt).toContain("Gutschrift Nebenkosten");
+      expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+      expect(blatt).toContain("Gutschrift Betriebskosten und Heizung");
       expect(blatt).toContain("150,00");
       expect(blatt).toContain("28,50");
       expect(blatt).toContain("238,00");
@@ -300,7 +303,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
     expect(hinweis[0]).toContain("50,00\u00a0€");
   }, 30_000);
 
-  it("nennt die Buchung einer Betriebskosten-Gutschrift „Gutschrift Nebenkosten“ statt der ersten Kostenposition (#3577)", async () => {
+  it("nennt die Buchung einer Betriebskosten-Gutschrift „Gutschrift Betriebskosten und Heizung“ statt der ersten Kostenposition (#3577, #3668)", async () => {
     await firma("SKR03");
     // Dreizehn Kostenposten zu 19 %, je halb privat: 1.547,00 € Aufwand brutto (13 × 119,00 €), Zahlungen 1.785,00 € → Guthaben 238,00 €.
     // Der erste Posten „Hausmeister“ steht nur zufällig vorn; der eine Posten „Wasser“ unter dreizehn macht daraus keine Wasserabrechnung.
@@ -329,18 +332,18 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(1);
-    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Gutschrift Nebenkosten", netto: -10_000, steuer: -1_900, privat: -11_900 });
+    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Gutschrift Betriebskosten und Heizung", netto: -10_000, steuer: -1_900, privat: -11_900 });
 
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain("Gutschrift Nebenkosten");
+    expect(blatt).toContain("Gutschrift Betriebskosten und Heizung");
     expect(blatt).not.toContain("Hausmeister");
-    expect(blatt).not.toContain("Gutschrift Wasser");
+    expect(blatt).not.toContain("Gutschrift Frischwasser");
     // Auch der Kurztext im Belegverzeichnis trägt den Buchungstext, nicht die erste Kostenposition
-    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Nebenkosten");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Betriebskosten und Heizung");
   }, 30_000);
 
-  it("nennt die Buchung einer Betriebskosten-Nachzahlung „Nachzahlung Nebenkosten“ (#3577)", async () => {
+  it("nennt die Buchung einer Betriebskosten-Nachzahlung „Nachzahlung Betriebskosten und Heizung“ (#3577, #3668)", async () => {
     await firma("SKR03");
     // 19 %: Hausmeister 600,00 €, 0 %: Grundsteuer 400,00 €, je halb privat; Zahlungen 914,00 €, Nachzahlung 200,00 €
     await abrechnungBeleg(
@@ -356,13 +359,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(2);
-    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Nebenkosten", "Nachzahlung Nebenkosten"]);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Betriebskosten und Heizung", "Nachzahlung Betriebskosten und Heizung"]);
   }, 30_000);
 
-  it("benennt eine Wasser-Abrechnung nach ihrer Art: „Gutschrift Wasser“ statt „Abwasser“/„Wasser Grundpreis“ (#3577)", async () => {
+  it("gibt einer Wasser-Abrechnung je Satz die Beschreibung ihres Postens: „Gutschrift Frischwasser“ und „Gutschrift Abwasser“ (#3577, #3616, #3668)", async () => {
     await firma("SKR03");
     // Wasser 7 % (300,00 €, davon 60,00 € Grundpreis) und Abwasser 0 % (100,00 €), je halb privat; Aufwand 421,00 €,
-    // Zahlungen 669,00 € → Guthaben 248,00 €. Jede Kostenposition nennt Wasser (auch Abwasser), also trägt der Text die Art.
+    // Zahlungen 669,00 € → Guthaben 248,00 €. Jede Kostenposition nennt Wasser (auch Abwasser), also ist es eine
+    // Wasserabrechnung: Je Satz gilt die erste Beschreibung seiner Posten; ein Posten, der nur „Wasser“ heißt, trägt
+    // den Art-Text „Frischwasser“ (#3668), der Belegtext lautet „Gutschrift Frischwasser“.
     await abrechnungBeleg(
       "2025-08-20",
       [
@@ -377,15 +382,223 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a.ohneZahlung).toHaveLength(2);
-    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Wasser", "Gutschrift Wasser"]);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Abwasser"]);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain("Gutschrift Wasser");
+    expect(blatt).toContain("Gutschrift Frischwasser");
+    expect(blatt).toContain("Gutschrift Abwasser");
+    // Belegverzeichnis nennt alle Gruppen des Belegs (#3745), nicht nur die erste
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser");
     expect(blatt).not.toContain("Wasserabrechnung");
     expect(blatt).not.toContain("Wasser Grundpreis");
   }, 30_000);
 
-  it("benennt eine Strom-Abrechnung „Gutschrift Strom“ und hält das Wortkriterium bei „Grundpreis“ fest (#3577)", async () => {
+  it("trennt die Gutschrift einer Wasser-Abrechnung in „Gutschrift Frischwasser“ und „Gutschrift Abwasser“ (#3616)", async () => {
+    await firma("SKR03");
+    // Frischwasser 7 % (200,00 € netto) und Abwasser 0 % (100,00 € brutto), keine private Nutzung; Zahlungen 471,00 €
+    // gegen Aufwand 314,00 € → Guthaben 157,00 €, je Satz im Verhältnis der Kosten.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      -15_700,
+      47_100,
+      "Wasserabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    const frisch = a.ohneZahlung.find((z) => z.bezeichnung === "Gutschrift Frischwasser")!;
+    const abwasser = a.ohneZahlung.find((z) => z.bezeichnung === "Gutschrift Abwasser")!;
+    expect(frisch).toMatchObject({ netto: -9_782, steuer: -685, brutto: -10_467, betrieblich: -9_782 });
+    expect(Math.abs(frisch.privat)).toBe(0);
+    expect(abwasser).toMatchObject({ netto: -5_233, brutto: -5_233, betrieblich: -5_233 });
+    expect(Math.abs(abwasser.steuer)).toBe(0);
+    expect(Math.abs(abwasser.privat)).toBe(0);
+    // Die zwei Zeilen zusammen sind der unveränderte Gutschriftbetrag des Journals
+    expect(frisch.netto + frisch.steuer + abwasser.netto).toBe(-15_700);
+    const { summe } = await zaehlen(a);
+    expect(summe("betrieblich")).toBe(-15_015);
+    expect(await saldoKonto("4288")).toBe(-15_015);
+    expect(await saldoKonto("1571")).toBe(-685);
+
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Frischwasser");
+    expect(blatt).toContain("Gutschrift Abwasser");
+    // Belegverzeichnis: der Kurztext nennt beide Gutschrift-Gruppen des Belegs (#3745)
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser");
+  }, 30_000);
+
+  it("behält den gemeinsamen Kurztext, wenn Wasser und Abwasser in einer Position stehen (#3668)", async () => {
+    await firma("SKR03");
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 0, gesamt: 10_000, privat: 0 }], -2_000, 12_000, "Wasser/Abwasser");
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Gutschrift Frischwasser");
+    expect(a.ohneZahlung[0]!.bezeichnung).toBe("Gutschrift Wasser/Abwasser");
+  });
+
+  it("nennt im Belegverzeichnis bei einer reinen Abwasserabrechnung „Gutschrift Abwasser“ (#3590, #3616, #3668)", async () => {
+    await firma("SKR03");
+    // Einziger Posten Abwasser zu 0 %: Aufwand 100,00 €, Vorauszahlung 120,00 €, Gutschrift 20,00 €.
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" }], -2_000, 12_000, "Abwasser");
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Gutschrift Abwasser", netto: -2_000 });
+    expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Gutschrift Abwasser");
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Abwasser");
+    expect(blatt).not.toContain("Frischwasser");
+  }, 30_000);
+
+  it("behält bei einer reinen Abwassernachzahlung die genauere Positionsbeschreibung in der Zeile (#3668, #3725)", async () => {
+    await firma("SKR04");
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 0, gesamt: 10_000, privat: 0 }], 2_000, 8_000, "Abwasser Grundpreis");
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Nachzahlung Abwasser");
+    expect(a.ohneZahlung[0]).toMatchObject({ bezeichnung: "Nachzahlung Abwasser Grundpreis", netto: 2_000 });
+  });
+
+  it("nennt die Nachzahlung einer Wasser-Abrechnung nach ihrer Kostenart: „Nachzahlung Frischwasser“/„Nachzahlung Abwasser“ (#3616)", async () => {
+    await firma("SKR03");
+    // Frischwasser 7 % (200,00 € netto) und Abwasser 0 % (100,00 € brutto), Zahlungen 157,00 € → Nachzahlung 157,00 €
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      15_700,
+      15_700,
+      "Wasserabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Nachzahlung Abwasser", "Nachzahlung Frischwasser"]);
+    expect(a.ohneZahlung.find((z) => z.bezeichnung === "Nachzahlung Frischwasser")).toMatchObject({ netto: 9_782, steuer: 685, brutto: 10_467 });
+    expect(a.ohneZahlung.find((z) => z.bezeichnung === "Nachzahlung Abwasser")).toMatchObject({ netto: 5_233, brutto: 5_233 });
+    expect(Math.abs(a.ohneZahlung.find((z) => z.bezeichnung === "Nachzahlung Abwasser")!.steuer)).toBe(0);
+  }, 30_000);
+
+  it("fällt für einen Satz ohne Beschreibung auf den Art-Text der Abrechnung zurück (#3616)", async () => {
+    await firma("SKR03");
+    // Frischwasser 7 % (200,00 € netto) und Abwasser 0 % (100,00 € brutto) ohne eigene Beschreibung; die eine Art ist
+    // über den 7 %-Posten belegt, der 0 %-Satz trägt deshalb den Art-Text „Gutschrift Frischwasser“ (#3668).
+    // Der 7 %-Posten trägt bewusst eine Mischbeschreibung, damit sich der Rückfall von seiner eigenen Beschreibung unterscheidet.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser Zähler" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "" },
+      ],
+      -15_700,
+      47_100,
+      "Wasserabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser Zähler", "Gutschrift Frischwasser"]);
+  }, 30_000);
+
+  it("benennt die allein tragende Zeile einer Ein-Satz-Abrechnung einer Art „Gutschrift Frischwasser“ (#3616)", async () => {
+    await firma("SKR03");
+    // Frischwasser 7 % (200,00 € brutto, 14,00 € USt), keine private Nutzung; Guthaben 100,00 €. Die eine Aufwandszeile
+    // trägt den ganzen Beleg (`ganz.beschreibung`); sie heißt wie ihre Gruppe, der Belegtext im Belegverzeichnis bleibt der
+    // Art-Text „Gutschrift Frischwasser“ (#3668). Der Fall hält die Änderung an `ganz.beschreibung` fest (Plan-Review-R1-Blocker 2).
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" }], -10_000, 31_400, "Wasserabrechnung");
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(1);
+    expect(a.ohneZahlung[0]!.bezeichnung).toBe("Gutschrift Frischwasser");
+    expect(a.ohneZahlung[0]!.netto + a.ohneZahlung[0]!.steuer).toBe(-10_000);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Frischwasser");
+    // Belegverzeichnis/Kurztext: weiter der Buchungstext des Belegs, nicht die einzelne Positionsbeschreibung
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Frischwasser");
+    expect(blatt).not.toContain("Wasserabrechnung");
+  }, 30_000);
+
+  it("trimmt umschließende Leerzeichen einer gespeicherten Positionsbeschreibung (#3616)", async () => {
+    await firma("SKR03");
+    // Rohwerte wie aus Import oder Altbestand umgehen den Eingabefilter (`splits.ts` trimmt beim Speichern); in die
+    // Bezeichnung gehören sie ohne umschließende Leerzeichen. Die Schreibweise bleibt die gespeicherte Beschreibung.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      -15_700,
+      31_400,
+      "Wasserabrechnung",
+      async (docId) => {
+        await sql`update document_splits set description = '  Frischwasser  ' where document_id = ${docId} and category = 'arbeitszimmer' and tax_rate = 700`;
+        await sql`update document_splits set description = ' Abwasser ' where document_id = ${docId} and category = 'arbeitszimmer' and tax_rate = 0`;
+      },
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Abwasser"]);
+  }, 30_000);
+
+  it("setzt ganz.beschreibung einer Ein-Art-Abrechnung mit zwei Sätzen auf die erste Gruppe (#3616)", async () => {
+    await firma("SKR03");
+    const id = await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      -15_700,
+      31_400,
+      "Wasserabrechnung",
+    );
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { belege } = await import("./arbeitszimmer-belege.ts");
+    const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
+    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Gutschrift Frischwasser", "Gutschrift Abwasser"]);
+    expect(beleg.ganz.beschreibung).toBe("Gutschrift Frischwasser");
+  }, 30_000);
+
+  it("nimmt bei mehreren Beschreibungen eines Satzes die erste in Lesereihenfolge (#3616)", async () => {
+    await firma("SKR03");
+    // Dieselbe Wasser-Abrechnung wie oben, aber „Wasser Grundpreis“ steht vor „Wasser“: Je Satz gilt die erste nicht-leere
+    // Beschreibung seiner Posten in Positionsreihenfolge, auch wenn die knappere dahinter steht — wie bei jeder gewöhnlichen
+    // Gruppe (#3519). Nur ein Posten, der genau „Wasser“ heißt, trägt den Art-Text „Frischwasser“; die Zusammensetzung bleibt
+    // „Wasser Grundpreis“ (#3668). Der Test hält die Reihenfolge fest, statt sie zu verschweigen; die Gegenrichtung steht oben.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 6_000, privat: 3_000, beschreibung: "Wasser Grundpreis" },
+        { taxRate: 700, gesamt: 24_000, privat: 12_000, beschreibung: "Wasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 5_000, beschreibung: "Abwasser" },
+      ],
+      -24_800,
+      66_900,
+      "Wasserabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung).toHaveLength(2);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Gutschrift Wasser Grundpreis", "Gutschrift Abwasser"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gutschrift Wasser Grundpreis");
+    expect(blatt).toContain("Gutschrift Abwasser");
+    expect(blatt).not.toContain("Wasserabrechnung");
+  }, 30_000);
+
+  it("benennt eine Strom-Abrechnung „Gutschrift Strom“ und „Nachzahlung Strom“ — auch bei „Grundpreis“ (#3577, #3725)", async () => {
     await firma("SKR03");
     // Strom 19 %: 100,00 € und 20,00 € Grundpreis, je halb privat. Beide Beschreibungen tragen „Strom“ („Strom Grundpreis“),
     // also Gutschrift Strom; Zahlungen 214,20 € gegen Aufwand 142,80 € → Guthaben 71,40 €.
@@ -399,7 +612,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       21_420,
       "Stromabrechnung",
     );
-    // Gegenprobe zum Wortkriterium: Ein Posten, der nur „Grundpreis“ heißt, enthält `strom` nicht; dann bleibt es Nebenkosten.
+    // Ein Posten, der nur „Grundpreis“ heißt, zählt seit #3725 als Strom-Wort: Nachzahlung Strom statt Betriebskosten und Heizung.
     await abrechnungBeleg(
       "2025-08-21",
       [
@@ -410,14 +623,378 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer bei Abrechnun
       7_140,
       "Stromabrechnung",
     );
+    // Gegenprobe: Gemischt bleibt Betriebskosten und Heizung, auch wenn ein Posten „Grundpreis“ heißt und der andere
+    // „Hausmeister“ (kein Strom-Wort) das verhindert.
+    await abrechnungBeleg(
+      "2025-08-22",
+      [
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Hausmeister" },
+      ],
+      7_140,
+      21_420,
+      "Betriebskosten",
+    );
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
-    expect(a.ohneZahlung).toHaveLength(2);
-    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Gutschrift Strom", "Nachzahlung Nebenkosten"]);
+    expect(a.ohneZahlung).toHaveLength(3);
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Gutschrift Strom", "Nachzahlung Betriebskosten und Heizung", "Nachzahlung Strom"]);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Gutschrift Strom");
-    expect(blatt).toContain("Nachzahlung Nebenkosten");
+    expect(blatt).toContain("Nachzahlung Strom");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
     expect(blatt).not.toContain("Stromabrechnung");
+  }, 30_000);
+
+  it("erkennt eine Strom-Abrechnung an „Grundpreis“ und „Arbeitspreis“ auch ohne das Wort „Strom“ (#3725)", async () => {
+    await firma("SKR03");
+    // Strom 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis, je halb privat — keine Beschreibung nennt „Strom“.
+    // Aufwand 142,80 €; Zahlungen 71,40 € → Nachzahlung 71,40 €, Zahlungen 214,20 € → Guthaben 71,40 €.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 4_000, privat: 2_000, beschreibung: "Grundpreis" },
+        { taxRate: 1900, gesamt: 20_000, privat: 10_000, beschreibung: "Arbeitspreis" },
+      ],
+      7_140,
+      7_140,
+      "Abschlags- und Verbrauchsabrechnung",
+    );
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 10_000, beschreibung: "Arbeitspreis" },
+        { taxRate: 1900, gesamt: 4_000, privat: 2_000, beschreibung: "Grundpreis" },
+      ],
+      -7_140,
+      21_420,
+      "Abschlags- und Verbrauchsabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Gutschrift Strom", "Nachzahlung Strom"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    // Die Zeile trägt die Art, nicht die erste Position: „Grundpreis“ und „Arbeitspreis“ sind Tarifteile, keine Kostenart.
+    expect(blatt).not.toContain("Grundpreis");
+    expect(blatt).not.toContain("Arbeitspreis");
+    expect(blatt).not.toContain("Betriebskosten und Heizung");
+    expect(blatt).not.toContain("Abschlags- und Verbrauchsabrechnung");
+    expect(blatt).toContain("Hausverwaltung Muster · Nachzahlung Strom");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschrift Strom");
+  }, 30_000);
+
+  it("erkennt Strom auch an „Messstellenbetrieb“ und „Zählerwechsel“ (#3725)", async () => {
+    await firma("SKR03");
+    // Strom 19 %: 100,00 € Messstellenbetrieb und 20,00 € Zählerwechsel, keine private Nutzung; die beiden Wörter der
+    // Strom-Wortliste stehen für die Erkennung (#3725). Aufwand 285,60 €, Zahlungen 214,20 € → Nachzahlung 71,40 €.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Messstellenbetrieb" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Zählerwechsel" },
+      ],
+      7_140,
+      21_420,
+      "Stromabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Strom"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Strom");
+    expect(blatt).not.toContain("Messstellenbetrieb");
+    expect(blatt).not.toContain("Zählerwechsel");
+    expect(blatt).not.toContain("Stromabrechnung");
+  }, 30_000);
+
+  it("lässt Gas und Heizung trotz „Grundpreis“/„Arbeitspreis“ bei Betriebskosten und Heizung und gibt Wasser Vorrang (#3725)", async () => {
+    await firma("SKR03");
+    // Gas 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis — beides Strom-Wörter, aber „Gas“ schließt Strom aus.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis Gas" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis Gas" },
+      ],
+      7_140,
+      21_420,
+      "Gasabrechnung",
+    );
+    // Dasselbe mit Heizung: „Heizung“ ist ein Nicht-Strom-Wort.
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis Heizung" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis Heizung" },
+      ],
+      7_140,
+      21_420,
+      "Heizungsabrechnung",
+    );
+    // Wasser 7 %: „Wasser Grundpreis“ nennt ein Strom-Wort und „wasser“; Wasser hat Vorrang. Der Buchungstext (Kurztext)
+    // heißt Frischwasser, die Zeile trägt weiter die eigene Beschreibung, weil sie die Art nennt (#3668).
+    const wasserId = await abrechnungBeleg(
+      "2025-08-22",
+      [{ taxRate: 700, gesamt: 6_000, privat: 0, beschreibung: "Wasser Grundpreis" }],
+      3_000,
+      3_420,
+      "Wasserabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual([
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Wasser Grundpreis",
+    ]);
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { belege } = await import("./arbeitszimmer-belege.ts");
+    const wasser = (await belege([wasserId], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(wasserId)!;
+    expect(wasser.beschreibung).toBe("Nachzahlung Frischwasser");
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+    expect(blatt).toContain("Hausverwaltung Muster · Nachzahlung Frischwasser");
+  }, 30_000);
+
+  it("gibt einem Einzelposten „Grundpreis“ die Art Strom und lässt Gemischtes bei Betriebskosten und Heizung (#3725)", async () => {
+    await firma("SKR03");
+    // Einzelposten „Grundpreis“ (19 %, 40,00 €, keine private Nutzung): Entscheidung #3725 — gilt als Strom.
+    // Grenze der Regel: Ein Wasserbeleg, der ohne das Wort „Wasser“ nur „Grundpreis“ heißt, wäre Strom.
+    await abrechnungBeleg("2025-08-20", [{ taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" }], 1_140, 3_620, "Stromabrechnung");
+    // Gemischt: „Grundpreis“ und „Hausmeister“; „Hausmeister“ nennt kein Strom-Wort → Rückfall.
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Hausmeister" },
+      ],
+      7_140,
+      21_420,
+      "Betriebskosten",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual(["Nachzahlung Betriebskosten und Heizung", "Nachzahlung Strom"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Strom");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+  }, 30_000);
+
+  it("erkennt eine Strom-Abrechnung an „Netzentgelt“ ohne „Strom“, „Grundpreis“ oder „Arbeitspreis“ (#3725)", async () => {
+    await firma("SKR03");
+    // Strom 19 %: 100,00 € Netzentgelt und 40,00 € Netzentgelt Verbrauchsstelle, keine private Nutzung. Kein Posten nennt
+    // „Strom“, „Grundpreis“ oder „Arbeitspreis“; allein das Strom-Wort „Netzentgelt“ trägt die Art (#3725).
+    // Aufwand 166,60 €, Zahlungen 100,00 € → Nachzahlung 66,60 €.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 10_000, privat: 0, beschreibung: "Netzentgelt" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Netzentgelt Verbrauchsstelle" },
+      ],
+      6_660,
+      10_000,
+      "Stromabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Strom"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Strom");
+    expect(blatt).not.toContain("Betriebskosten und Heizung");
+    // Die Zeile trägt die Art, nicht die erste Position („Netzentgelt …“ ist ein Tarifteil, keine Kostenart).
+    expect(blatt).not.toContain("Netzentgelt");
+    expect(blatt).not.toContain("Stromabrechnung");
+  }, 30_000);
+
+  it("lässt Nahwärme und Heizkosten trotz „Arbeitspreis“/„Grundpreis“ bei Betriebskosten und Heizung (#3725)", async () => {
+    await firma("SKR03");
+    // Nahwärme 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis, keine private Nutzung. Beide Beschreibungen tragen
+    // ein Strom-Wort („Arbeitspreis“, „Grundpreis“) und mit „Nahwärme“ ein anderes Gut aus `KEIN_STROM` (#3725).
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis Nahwärme" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis Nahwärme" },
+      ],
+      7_140,
+      21_420,
+      "Nahwärmeabrechnung",
+    );
+    // Heizkosten 19 %: genauso; „Heizkosten“ steht in `KEIN_STROM`.
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis Heizkosten" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis Heizkosten" },
+      ],
+      7_140,
+      21_420,
+      "Heizkostenabrechnung",
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung)).toEqual(["Nachzahlung Betriebskosten und Heizung", "Nachzahlung Betriebskosten und Heizung"]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+    expect(blatt).not.toContain("Nachzahlung Strom");
+  }, 30_000);
+
+  it("erkennt Gas am Dateinamen und Lieferanten und hält eine Strom-Abrechnung mit „Strom“ im Dateinamen als Strom (#3725)", async () => {
+    await firma("SKR03");
+    // Gas 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis, keine private Nutzung; die Beschreibungen tragen nur
+    // Strom-Wörter („Arbeitspreis“, „Grundpreis“), „Gas“ steht allein im Dateinamen.
+    await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis 1.000 kWh" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+      ],
+      7_140,
+      21_420,
+      "Abschlags- und Verbrauchsabrechnung",
+      undefined,
+      { dateiname: "Gasabrechnung" },
+    );
+    // Dasselbe mit „Gas“ nur im Lieferanten; der Dateiname nennt die Art nicht.
+    await abrechnungBeleg(
+      "2025-08-21",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis 1.000 kWh" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+      ],
+      7_140,
+      21_420,
+      "Abschlags- und Verbrauchsabrechnung",
+      undefined,
+      { lieferant: "Gasversorgung Muster" },
+    );
+    // Gegenprobe: „Strom“ im Dateinamen schließt nicht aus; die Posten tragen die Strom-Wörter.
+    await abrechnungBeleg(
+      "2025-08-22",
+      [
+        { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: "Arbeitspreis 1.000 kWh" },
+        { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: "Grundpreis" },
+      ],
+      7_140,
+      21_420,
+      "Abschlags- und Verbrauchsabrechnung",
+      undefined,
+      { dateiname: "Stromabrechnung" },
+    );
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual([
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Strom",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Gasversorgung Muster · Nachzahlung Betriebskosten und Heizung");
+    expect(blatt).toContain("Hausverwaltung Muster · Nachzahlung Strom");
+  }, 30_000);
+
+  it("lässt Brennstoffe (Pellets, Holz, Kohle, Briketts) trotz „Arbeitspreis“/„Grundpreis“ bei Betriebskosten und Heizung (#3725)", async () => {
+    await firma("SKR03");
+    // Je Beleg 19 %: 20,00 € Arbeitspreis und 4,00 € Grundpreis, keine private Nutzung. „Arbeitspreis“ und „Grundpreis“
+    // sind Strom-Wörter, der Brennstoff meint aber ein anderes Gut; der Beleg bleibt deshalb gemischt (Rückfall).
+    for (const [datum, brennstoff] of [
+      ["2025-08-20", "Pellets"],
+      ["2025-08-21", "Holz"],
+      ["2025-08-22", "Kohle"],
+      ["2025-08-23", "Briketts"],
+    ] as const) {
+      await abrechnungBeleg(
+        datum,
+        [
+          { taxRate: 1900, gesamt: 20_000, privat: 0, beschreibung: `Arbeitspreis ${brennstoff}` },
+          { taxRate: 1900, gesamt: 4_000, privat: 0, beschreibung: `Grundpreis ${brennstoff}` },
+        ],
+        14_280,
+        28_560,
+        `${brennstoff}abrechnung`,
+      );
+    }
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.ohneZahlung.map((z) => z.bezeichnung).sort()).toEqual([
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+      "Nachzahlung Betriebskosten und Heizung",
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Nachzahlung Betriebskosten und Heizung");
+    expect(blatt).not.toContain("Nachzahlung Strom");
+  }, 30_000);
+
+  it("lässt bei Saldo 0 die erste Positionsbeschreibung stehen und nimmt keine Ein-Art-Benennung (#3616)", async () => {
+    await firma("SKR03");
+    // Der Beleg nennt Saldo 0 (Aufwand und Zahlungen gleich), der eingetragene Betrag weicht davon ab (etwa nach einer
+    // Korrektur an der Maske). Ohne Richtung gilt keine Ein-Art-Benennung „Gutschrift Frischwasser“/„Gutschrift
+    // Abwasser“: Belegtext und jede Gruppe tragen die erste nicht-leere Positionsbeschreibung. Gespeichert als Entwurf,
+    // denn die Betragsprobe gegen den Saldo hält die Buchung an.
+    const id = await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      0,
+      31_400,
+      "Wasserabrechnung",
+      undefined,
+      { betrag: -15_700, buchen: false },
+    );
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { belege } = await import("./arbeitszimmer-belege.ts");
+    const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
+    expect(beleg.beschreibung).toBe("Frischwasser");
+    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Frischwasser", "Frischwasser"]);
+    expect(beleg.ganz.beschreibung).toBe("Frischwasser");
+  }, 30_000);
+
+  it("führt die Gruppen einer Abrechnung nach Steuersatz absteigend, unabhängig von der Zeilenreihenfolge der Beträge (#3616)", async () => {
+    await firma("SKR03");
+    // Drei Sätze derselben Wasser-Abrechnung, keine private Nutzung: 19 % „Wasser Grundpreis“, 7 % „Frischwasser“,
+    // 0 % „Abwasser“. Die Betragszeilen stehen in der Tabelle in aufsteigender Satzreihenfolge (in dieser Reihenfolge
+    // eingefügt), die Gruppen müssen trotzdem absteigend kommen: höchster Satz zuerst, wie die Betragsliste des Belegs.
+    // Daran hängt auch `ganz.beschreibung`, das die erste Gruppe nimmt.
+    const id = await abrechnungBeleg(
+      "2025-08-20",
+      [
+        { taxRate: 1900, gesamt: 10_000, privat: 0, beschreibung: "Wasser Grundpreis" },
+        { taxRate: 700, gesamt: 20_000, privat: 0, beschreibung: "Frischwasser" },
+        { taxRate: 0, gesamt: 10_000, privat: 0, beschreibung: "Abwasser" },
+      ],
+      -10_000,
+      53_300,
+      "Wasserabrechnung",
+      async (docId) => {
+        const zeilen = await sql<{ taxRate: number; net: number; tax: number }[]>`
+          select tax_rate as "taxRate", net, tax from document_amounts where document_id = ${docId} order by tax_rate asc`;
+        await sql`delete from document_amounts where document_id = ${docId}`;
+        for (const z of zeilen) {
+          await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${docId}, ${z.taxRate}, ${z.net}, ${z.tax})`;
+        }
+      },
+    );
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { belege } = await import("./arbeitszimmer-belege.ts");
+    const beleg = (await belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belege>[1])).get(id)!;
+    expect(beleg.gruppen.map((g) => g.satz)).toEqual([1900, 700, 0]);
+    expect(beleg.gruppen.map((g) => g.beschreibung)).toEqual(["Gutschrift Wasser Grundpreis", "Gutschrift Frischwasser", "Gutschrift Abwasser"]);
+    expect(beleg.ganz.beschreibung).toBe("Gutschrift Wasser Grundpreis");
   }, 30_000);
 });

@@ -1,9 +1,11 @@
+import { keineKontaktVorgabe, kontaktSteuerVorgabe, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
-import { steuerVorgabeGruppen, steuerVorgabeKurz } from "./ContactSteuerVorgabe.tsx";
+import { steuerVorgabeGruppen, steuerVorgabeHinweis, steuerVorgabeKurz } from "./ContactSteuerVorgabe.tsx";
 import { initialValues } from "./ContactForm.tsx";
+import { kontaktEingaben } from "./contact-form-eingaben.ts";
 import { ContactWeitereAngaben, feldFehler, type KontaktWeitereWerte, kontaktWeitereKurz, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
 
 // ContactForm importiert Server-Funktionen, die ohne Env-Variablen beim Laden scheitern; initialValues braucht keinen Server
@@ -27,14 +29,18 @@ const initial = {
   defaultFormat: "xrechnung-cii",
 } as ContactInput;
 
-function render(offen: boolean, mehr: { initial?: ContactInput; kleinunternehmer?: boolean } = {}) {
+function render(
+  offen: boolean,
+  mehr: { initial?: ContactInput; kleinunternehmer?: boolean; firmenZahlungsziel?: number; skonto?: { percent: string; days: string }[] } = {},
+) {
   return renderToStaticMarkup(
     createElement(ContactWeitereAngaben, {
       initial: mehr.initial ?? initial,
       kleinunternehmer: mehr.kleinunternehmer,
-      ownSkonto: false,
+      firmenZahlungsziel: mehr.firmenZahlungsziel,
+      ownSkonto: mehr.skonto !== undefined,
       onOwnSkonto: () => {},
-      skontoRows: [],
+      skontoRows: (mehr.skonto ?? []).map((zeile, i) => ({ key: String(i), ...zeile })),
       onSkontoRows: () => {},
       offen,
       onOffen: () => {},
@@ -44,7 +50,9 @@ function render(offen: boolean, mehr: { initial?: ContactInput; kleinunternehmer
 
 describe("Weitere Angaben am Kontakt", () => {
   it("nennt in der Überschrift, was gesetzt ist, sonst was im Bereich steht", () => {
-    expect(kontaktWeitereKurz(leer)).toBe("optional: DATEV-Konten, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat");
+    expect(kontaktWeitereKurz(leer)).toBe(
+      "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat",
+    );
     expect(kontaktWeitereKurz({ ...leer, leitwegId: "991-01234-44", ownSkonto: true, skonto: [{ days: 10, percent: 200 }] })).toBe(
       "Leitweg-ID gesetzt · Skonto 2 % in 10 Tagen",
     );
@@ -59,6 +67,16 @@ describe("Weitere Angaben am Kontakt", () => {
       "Leitweg-ID gesetzt · Unsere Lieferantennummer 70815",
     );
     expect(kontaktWeitereKurz({ ...leer, unsereLieferantennummer: "  " })).toContain("optional:");
+  });
+
+  it("nennt in der Überschrift auch die gespeicherte DATEV-Nummer einer abgewählten Rolle: Sie bleibt am Kontakt (#1439)", () => {
+    const beide = { ...initial, debitorNr: 10050, kreditorNr: 70050 };
+    const kopf = (rollen: Partial<ContactInput>) => /<summary.*?<\/summary>/s.exec(render(false, { initial: { ...beide, ...rollen } }))![0];
+    for (const rollen of [
+      { isCustomer: true, isSupplier: false },
+      { isCustomer: false, isSupplier: true },
+    ])
+      expect(kopf(rollen)).toContain("DATEV-Debitor 10050 · DATEV-Kreditor 70050");
   });
 
   it("zeigt eigenes Skonto ohne Stufe als „ohne Skonto“ und krumme Sätze mit Komma", () => {
@@ -117,6 +135,37 @@ describe("Weitere Angaben am Kontakt", () => {
     expect(kontaktWeitereKurz({ ...leer, steuer: steuerVorgabeKurz("") })).toContain("optional:");
   });
 
+  it("kennzeichnet eine Vorgabe, die nach dem Wechsel zur Kleinunternehmerregelung nicht mehr passt, und behält sie (#3502)", () => {
+    const bau = { ...initial, taxTreatment: "bauleistung_13b" } as ContactInput;
+    const vorher = render(true, { initial: bau, kleinunternehmer: false });
+    expect(vorher).not.toContain("gilt nicht");
+    const nachher = render(true, { initial: bau, kleinunternehmer: true });
+    // In der Überschrift des Bereichs und im geschlossenen Feld
+    expect(nachher.split("(gilt nicht) Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge)")).toHaveLength(3);
+    expect(nachher).toContain("gilt nicht, weil du die Kleinunternehmerregelung nutzt. Neue Belege beginnen ohne Umsatzsteuer.");
+    expect(nachher).toContain('<input type="hidden" name="taxTreatment" value="bauleistung_13b"/>');
+  });
+
+  it("kennzeichnet auch § 19 nach dem Wechsel zur Regelbesteuerung; was passt, bleibt ohne Kennzeichnung (#3502)", () => {
+    const klein = { ...initial, taxTreatment: "kleinunternehmer" } as ContactInput;
+    expect(render(true, { initial: klein, kleinunternehmer: false })).toContain(
+      "gilt nicht, weil du die Kleinunternehmerregelung nicht nutzt. Neue Belege beginnen mit Umsatzsteuer.",
+    );
+    expect(render(true, { initial: klein, kleinunternehmer: true })).not.toContain("gilt nicht");
+    const frei = { ...initial, taxTreatment: "steuerfrei", taxExemption: { number: "21" } } as ContactInput;
+    expect(render(true, { initial: frei, kleinunternehmer: true })).not.toContain("gilt nicht");
+  });
+
+  it("nennt den Grund genau dann, wenn die Vorgabe wegen der Kleinunternehmerregelung nicht übernommen wird (#3502)", () => {
+    for (const kleinunternehmer of [true, false])
+      for (const treatment of Object.keys(TAX_TREATMENTS) as TaxTreatment[]) {
+        if (keineKontaktVorgabe(treatment)) continue;
+        const uebernommen = kontaktSteuerVorgabe({ taxTreatment: treatment, taxExemption: null }, kleinunternehmer) !== null;
+        expect(steuerVorgabeHinweis(treatment, kleinunternehmer) === undefined, `${treatment}, ${kleinunternehmer}`).toBe(uebernommen);
+      }
+    for (const leer of ["", null, undefined] as const) expect(steuerVorgabeHinweis(leer, true)).toBeUndefined();
+  });
+
   it("sperrt für Kleinunternehmer, was § 19 ausschließt; „wie in den Einstellungen“ steht vorn", () => {
     const gesperrt = (kleinunternehmer: boolean) =>
       steuerVorgabeGruppen(kleinunternehmer)
@@ -161,5 +210,66 @@ describe("Weitere Angaben am Kontakt", () => {
     // Auch ein Kontakt, dessen Name ein Stichwort trägt, trifft nicht das falsche Feld: Der Text zählt nicht
     expect(weitereAngabenFeld(Object.assign(new Error("Kreditor 70087 hat schon „Debitor Müller GmbH“."), { felder: ["kreditorNr"] }))).toBe("kreditorNr");
     for (const fehler of [vomServer("name"), vomServer(), new Error("Debitor: 10000 bis 69999"), null]) expect(weitereAngabenFeld(fehler)).toBeUndefined();
+  });
+});
+
+describe("Zahlungsziel am Kontakt (#2585)", () => {
+  it("steht in der Überschrift vor dem Skonto, auch 0 und 1", () => {
+    expect(kontaktWeitereKurz({ ...leer, zahlungsziel: "30", ownSkonto: true, skonto: [{ days: 10, percent: 200 }] })).toBe(
+      "Zahlungsziel 30 Tage · Skonto 2 % in 10 Tagen",
+    );
+    expect(kontaktWeitereKurz({ ...leer, zahlungsziel: "1" })).toBe("Zahlungsziel 1 Tag");
+    expect(kontaktWeitereKurz({ ...leer, zahlungsziel: "0" })).toBe("Zahlungsziel 0 Tage");
+    expect(kontaktWeitereKurz({ ...leer, zahlungsziel: " " })).toContain("optional:");
+    // Was nicht gespeichert werden kann, steht nicht als gesetzt da
+    expect(kontaktWeitereKurz({ ...leer, zahlungsziel: "abc" })).toContain("optional:");
+  });
+
+  it("das Feld zeigt den gespeicherten Wert, leer nennt es das Ziel aus den Einstellungen", () => {
+    expect(render(true, { initial: { ...initial, paymentTermDays: 30 } })).toMatch(/<input[^>]*name="paymentTermDays"[^>]*value="30"/);
+    expect(render(true, { firmenZahlungsziel: 14 })).toContain("Leer gilt das Ziel aus den Einstellungen, 14 Tage.");
+    expect(render(true)).toContain("Leer gilt das Ziel aus den Einstellungen.");
+  });
+
+  const hinweis = (mehr: Parameters<typeof render>[1]) => /Die Skontofrist[^<]*/.exec(render(false, mehr))?.[0];
+  const stufe = (days: string, percent = "2") => ({ percent, days });
+
+  it("weist auch zugeklappt auf eine Stufe hin, die länger ist als das Ziel aus den Einstellungen", () => {
+    expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("20")] })).toBe(
+      "Die Skontofrist von 20 Tagen ist länger als das Zahlungsziel aus den Einstellungen (14 Tage) und entfällt auf neuen Rechnungen. Trage bei diesem Kunden ein Zahlungsziel von mindestens 20 Tagen ein, damit sie gilt.",
+    );
+    expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("10", "3"), stufe("20"), stufe("30", "1")] })).toBe(
+      "Die Skontofristen von 20 und 30 Tagen sind länger als das Zahlungsziel aus den Einstellungen (14 Tage) und entfallen auf neuen Rechnungen. Trage bei diesem Kunden ein Zahlungsziel von mindestens 30 Tagen ein, damit sie gelten.",
+    );
+    // In den Einstellungen „sofort fällig“
+    expect(hinweis({ firmenZahlungsziel: 0, skonto: [stufe("1")] })).toBe(
+      "Die Skontofrist von 1 Tag ist länger als das Zahlungsziel aus den Einstellungen (0 Tage) und entfällt auf neuen Rechnungen. Trage bei diesem Kunden ein Zahlungsziel von mindestens 1 Tag ein, damit sie gilt.",
+    );
+  });
+
+  it("ohne Hinweis, wenn alle Stufen passen, der Kunde ein eigenes Ziel oder kein eigenes Skonto hat", () => {
+    expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("14")] })).toBeUndefined();
+    expect(hinweis({ firmenZahlungsziel: 14, skonto: [stufe("20")], initial: { ...initial, paymentTermDays: 30 } })).toBeUndefined();
+    expect(hinweis({ firmenZahlungsziel: 14 })).toBeUndefined();
+    // Solange das Ziel der Firma nicht geladen ist
+    expect(hinweis({ skonto: [stufe("20")] })).toBeUndefined();
+  });
+
+  it("das Formular schickt ganze Tage, leer als „wie in den Einstellungen“, und lehnt anderes am Feld ab", () => {
+    const eingaben = (paymentTermDays: string) => {
+      const form = new FormData();
+      form.set("isCustomer", "on");
+      form.set("paymentTermDays", paymentTermDays);
+      return kontaktEingaben(form, false, [], []);
+    };
+    expect(eingaben("30")).toMatchObject({ paymentTermDays: 30 });
+    expect(eingaben("0")).toMatchObject({ paymentTermDays: 0 });
+    expect(eingaben(" ")).toMatchObject({ paymentTermDays: null });
+    for (const falsch of ["121", "-1", "14,5", "14.5", "bald"]) {
+      const fehler = eingaben(falsch);
+      expect(fehler, falsch).toBeInstanceOf(Error);
+      expect(weitereAngabenFeld(fehler), falsch).toBe("paymentTermDays");
+      expect((fehler as Error).message).toBe("Zahlungsziel muss eine ganze Zahl von 0 bis 120 sein.");
+    }
   });
 });

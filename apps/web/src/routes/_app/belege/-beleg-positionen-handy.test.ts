@@ -19,8 +19,28 @@ describe("Knopf einer Position am Handy (#1975)", () => {
       foreign: true,
       currencyCode: "USD",
       positionen: [kauf, anteil],
+      geltendePositionen: [kauf, anteil],
     } as unknown as DocumentFormState;
     expect(knopfInhalt(f, daten, kauf, anteil).privatBetrag).toBe("15,00 USD");
+  });
+
+  it("nennt die Kostenstelle auch ohne Kategorie und mit nur KOST2 (#3501)", () => {
+    const f = {
+      basis: "brutto",
+      reverseCharge: false,
+      foreign: false,
+      currencyCode: "EUR",
+      positionen: [],
+      geltendePositionen: [],
+    } as unknown as DocumentFormState;
+    const kostenstellen = [
+      { id: "10", name: "Transporter A" },
+      { id: "20", name: "Filiale Nord" },
+    ];
+    const mit = (kost: object) => knopfInhalt(f, { ...daten, kostenstellen } as unknown as Detail, { ...neuePosition([], 1900), ...kost }, undefined).kost;
+    expect(mit({ kost1Id: "10", kost2Id: "20" })).toBe("Transporter A");
+    expect(mit({ kost2Id: "20" })).toBe("Filiale Nord");
+    expect(mit({})).toBeNull();
   });
 
   it("eine Unterzeile nach Fläche heißt wie in der Liste und zeigt die Entnahme (#2721)", () => {
@@ -33,6 +53,7 @@ describe("Knopf einer Position am Handy (#1975)", () => {
       foreign: false,
       currencyCode: "EUR",
       positionen: [miete, anteil],
+      geltendePositionen: [miete, anteil],
     } as unknown as DocumentFormState;
     const inhalt = knopfInhalt(f, daten, miete, anteil);
     expect(inhalt.privat).toBe("davon privat nach Fläche 81,63\u00a0%");
@@ -53,6 +74,7 @@ describe("Knopf einer Position am Handy (#1975)", () => {
       foreign: false,
       currencyCode: "EUR",
       positionen: [erste, zweite, anteilErste, anteilZweite],
+      geltendePositionen: [erste, zweite, anteilErste, anteilZweite],
     } as unknown as DocumentFormState;
     expect(knopfInhalt(f, daten, erste, anteilErste).privatBetrag).toMatch(/^9,82\s€$/);
     expect(knopfInhalt(f, daten, zweite, anteilZweite).privatBetrag).toMatch(/^9,81\s€$/);

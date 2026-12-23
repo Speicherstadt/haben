@@ -8,8 +8,8 @@ import { extractionSchema } from "./extraction-schema.ts";
  * Vorschlag für einen neuen Lieferanten aus dem Beleg (#329, #330): aus der E-Rechnung Name, Anschrift, USt-IdNr. und
  * E-Mail des Verkäufers (EN 16931, BG-4/BG-5, BT-31), aus der KI-Auslesung dieselben Angaben, wenn der Beleg sie nennt.
  * Die IBAN ist immer nur ein Vorschlag mit Herkunft, Fundstelle und Prüfziffer: In den Kontakt kommt sie erst, wenn man
- * sie ausdrücklich übernimmt; eine IBAN aus der KI-Auslesung steht nie am Beleg und geht nie in eine Überweisung
- * (document-payees.ts liest nur die der E-Rechnung).
+ * sie ausdrücklich übernimmt; eine IBAN aus der KI-Auslesung geht nie in eine Überweisung (document-payees.ts liest nur
+ * die der E-Rechnung), am Beleg steht sie nur im Hinweis auf eine Abweichung vom Kontakt (ki-iban-abgleich.ts).
  */
 
 export interface SupplierSuggestion {

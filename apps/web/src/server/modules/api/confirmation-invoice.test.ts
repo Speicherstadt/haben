@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /auftragsbestaetigungen/{id}/re
   beforeEach(async () => {
     mcpServer.resetRateLimitForTests();
     await leeren(sql)`truncate mcp_calls, mcp_tokens, delivery_notes, delivery_note_drafts, order_confirmations, invoice_lines, invoices,
-      invoice_number_counters, contact_versions, contacts, company cascade`;
+      invoice_number_counters, contact_versions, contacts, company, order_confirmation_number_counters, delivery_note_number_counters cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
@@ -110,6 +110,28 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /auftragsbestaetigungen/{id}/re
     // Den Entwurf ändert nur Haben, sonst ginge der Bezug der Positionen verloren
     expect((await call("PATCH", `/rechnungen/${(rest.json as { id: string }).id}`, { note: "x" })).status).toBe(409);
     expect((await call("POST", path(), {})).status).toBe(409);
+  });
+
+  it("die Referenz einer stornierten Rechnung: 409 mit Nummer und ID, festgeschrieben und nicht storniert 200 (#1315)", async () => {
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    const body = { quantities: [{ position: 1, quantity: 1_000 }], externalSource: "alfcon2", externalId: "AB-1-storniert" };
+    const created = (await call("POST", path(), body)).json as { id: string };
+    const final = await rechnungen.finalizeInvoice(actor, created.id, (await import("../auswertungen/test-umsatz-stand.ts")).kleinunternehmerStand);
+    const again = await call("POST", path(), body);
+    expect(again.status).toBe(200);
+    expect(again.json).toMatchObject({ id: created.id, status: "final" });
+
+    await rechnungen.cancelInvoice(actor, created.id, today);
+    const cancelled = await call("POST", path(), body);
+    expect(cancelled.status).toBe(409);
+    const error = (cancelled.json as { error: { code: string; message: string; existingId: string } }).error;
+    expect(error).toMatchObject({ code: "conflict", existingId: created.id });
+    expect(error.message).toContain(final.number!);
+    expect(error.message).toContain(created.id);
+    expect(error.message).toContain("replacesInvoiceId");
+    // Kein zweiter Entwurf zur Bestätigung
+    const rows = await sql`select id from invoices where order_confirmation_id = ${confirmationId} and kind = 'rechnung'`;
+    expect(rows.map((row) => row.id)).toEqual([created.id]);
   });
 
   it("bereits bezahlt mit Fußtext, danach mit eigenem Token festgeschrieben (#3530)", async () => {

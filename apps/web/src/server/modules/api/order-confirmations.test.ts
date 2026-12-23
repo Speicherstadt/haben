@@ -99,11 +99,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     const pdf = () => call("GET", `${path}/${first.id}/pdf`, undefined, reader);
     const download = await pdf();
     expect(download.headers.get("content-type")).toBe("application/pdf");
-    expect(download.headers.get("content-disposition")).toContain("Auftragsbestaetigung-AB-2026-001.pdf");
+    expect(download.headers.get("content-disposition")).toBe("attachment; filename*=UTF-8''Auftragsbestaetigung-AB-2026-001-Belegtest-Alpha.pdf");
     const bytes = Buffer.from(await download.arrayBuffer());
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
     await sql`update company set name = 'Belegtest Gamma' where id = 1`;
-    expect(Buffer.from(await (await pdf()).arrayBuffer())).toEqual(bytes);
+    const renamed = await pdf();
+    expect(renamed.headers.get("content-disposition")).toBe(download.headers.get("content-disposition"));
+    expect(Buffer.from(await renamed.arrayBuffer())).toEqual(bytes);
     expect(await (await call("POST", path, { ...input, lines: [{ ...lines[0], unitPrice: 3000 }] })).json()).toEqual(first);
     expect(await sql`select 1 from invoices`).toHaveLength(0);
     expect(await sql`select 1 from journal_entries`).toHaveLength(0);
@@ -118,7 +120,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     ]);
     await expect(sql`update order_confirmations set pdf = 'falsch'`).rejects.toThrow();
     await expect(sql`delete from order_confirmations`).rejects.toThrow();
-    await expect(sql`truncate order_confirmations`).rejects.toThrow();
+    await expect(sql`truncate order_confirmations, order_confirmation_number_counters, delivery_note_number_counters`).rejects.toThrow();
   });
 
   it("verwendet nur ausgewählte Angebotspositionen und vergibt nach einem Fehler keine Nummer", async () => {

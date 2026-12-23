@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import logs from "../../test-fixtures/sevdesk/buchhaltung-1.0/check-account-transaction-log.json" with { type: "json" };
 import { SevdeskClient } from "./client.ts";
-import { mapSevPaymentLogs } from "./map.ts";
+import { mapSevPaymentLogs } from "./zahlungsverlauf.ts";
 import { sevCheckAccountTransactionLogSchema } from "./types.ts";
 
 // Echte V1-Antworten (anonymisiert, #343): Rechnung 1.190 € mit drei Teilzahlungen über zwei Konten.
@@ -11,7 +11,7 @@ const parsed = logs.objects.map((l) => sevCheckAccountTransactionLogSchema.parse
 describe("sevDesk-Einzelzahlungen aus CheckAccountTransactionLog", () => {
   it("ordnet jede Zahlung mit Datum, Betrag, Konto und Umsatz ihrem Beleg zu", () => {
     const byVoucher = mapSevPaymentLogs(parsed);
-    expect(byVoucher.get("invoice/9001")).toEqual([
+    expect(byVoucher.get("invoice/9001")).toMatchObject([
       { sourceId: "8002", transactionId: "7001", accountId: "501", date: "2025-03-16", amount: 50000 },
       { sourceId: "8001", transactionId: "7002", accountId: "502", date: "2025-03-22", amount: 50000 },
       { sourceId: "8003", transactionId: "7003", accountId: "501", date: "2025-04-03", amount: 19000 },
@@ -20,7 +20,7 @@ describe("sevDesk-Einzelzahlungen aus CheckAccountTransactionLog", () => {
 
   it("teilt einen Umsatz nach den zugeordneten Beträgen, nicht nach dem Umsatzbetrag", () => {
     const byVoucher = mapSevPaymentLogs(parsed);
-    expect(byVoucher.get("invoice/9002")).toEqual([{ sourceId: "8004", transactionId: "7003", accountId: "501", date: "2025-04-03", amount: 25000 }]);
+    expect(byVoucher.get("invoice/9002")).toMatchObject([{ sourceId: "8004", transactionId: "7003", accountId: "501", date: "2025-04-03", amount: 25000 }]);
   });
 
   it("übernimmt keine Zahlung eines gelöschten Umsatzes und keine ohne Datum", () => {

@@ -1,10 +1,10 @@
-import { type BillingPreview, billingPreview, kontaktSteuerFelder, mitFestemSatz, type OffeneLeistung, SERVICE_UNIT } from "@haben/core";
+import { type BillingPreview, billingPreview, kontaktSteuerFelder, mitFestemSatz, type OffeneLeistung, SERVICE_UNIT, zahlungsVorgabe } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { einzigerAnsprechpartner, lieferVorgabe } from "../../../lib/invoice.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { assertCustomer, defaultSkonto, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
+import { assertCustomer, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
 import { UserError } from "../../errors.ts";
 import { onActiveInvoice, ServiceEntryError } from "./service-entries.ts";
 
@@ -51,7 +51,7 @@ async function openEntries(q: typeof db | Tx, input: z.infer<typeof billingSchem
         sql`not ${onActiveInvoice}`,
       ),
     )
-    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.createdAt));
+    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.startMinute), asc(schema.serviceEntries.createdAt));
   // Gesperrt, damit zwei gleichzeitige Abrechnungen dieselben Einträge nicht beide nehmen: die zweite sieht sie danach als abgerechnet
   const entries = await (lock ? query.for("update") : query);
   // Nichts abrechnen, wenn ein gewählter Eintrag fehlt: anderer Kunde, schon abgerechnet, nicht abrechenbar oder gelöscht
@@ -70,13 +70,14 @@ export async function previewBilling(input: BillingInput): Promise<BillingPrevie
 
 /** Vorgaben des Kunden für den Entwurf und sein einziger aktiver Ansprechpartner */
 async function customerDefaults(tx: Tx, contactId: string) {
-  // Vorgaben des Kunden wie im Rechnungseditor (chooseContact), bei Angebot und API: Format (mit Leitweg-ID XRechnung), Sprache, Skonto,
+  // Vorgaben des Kunden wie im Rechnungseditor (chooseContact), bei Angebot und API: Format (mit Leitweg-ID XRechnung), Sprache, Zahlungsziel (#2585) und Skonto,
   // die Lieferanschrift aus der Vorgabe (#913), die Umsatzsteuer (#2512)
   const [contact] = await tx
     .select({
       defaultFormat: schema.contacts.defaultFormat,
       leitwegId: schema.contacts.leitwegId,
       language: schema.contacts.language,
+      paymentTermDays: schema.contacts.paymentTermDays,
       skonto: schema.contacts.skonto,
       lieferanschriften: schema.contacts.lieferanschriften,
       taxTreatment: schema.contacts.taxTreatment,
@@ -148,7 +149,7 @@ export async function billServiceEntries(actor: string, input: BillingInput, tod
       contactId: data.contactId,
       format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : defaults.format),
       language,
-      skonto: defaultSkonto({ skonto: defaults.skonto }, contact, defaults.paymentTermDays),
+      ...zahlungsVorgabe(defaults, contact),
       contactPersonId,
       deliveryAddress: lieferVorgabe(contact?.lieferanschriften),
       issueDate: today,
@@ -193,13 +194,15 @@ export async function billManyCustomers(actor: string, input: z.input<typeof bil
   return results;
 }
 
-/** Die Einträge, die eine Rechnung enthält (Nachweis für den Kunden und für dich), nach Arbeitstag */
+/** Die Einträge, die eine Rechnung enthält (Nachweis für den Kunden und für dich), nach Arbeitstag und Beginn */
 export async function serviceEntriesOfInvoice(invoiceId: string) {
   return db
     .select({
       id: schema.serviceEntries.id,
       workedOn: schema.serviceEntries.workedOn,
       minutes: schema.serviceEntries.minutes,
+      startMinute: schema.serviceEntries.startMinute,
+      endMinute: schema.serviceEntries.endMinute,
       billableMinutes: schema.serviceEntries.billableMinutes,
       nonBillable: schema.serviceEntries.nonBillable,
       description: schema.serviceEntries.description,
@@ -208,5 +211,5 @@ export async function serviceEntriesOfInvoice(invoiceId: string) {
     })
     .from(schema.serviceEntries)
     .where(eq(schema.serviceEntries.invoiceId, invoiceId))
-    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.createdAt));
+    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.startMinute), asc(schema.serviceEntries.createdAt));
 }

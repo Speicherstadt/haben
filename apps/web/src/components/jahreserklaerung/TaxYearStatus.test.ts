@@ -23,6 +23,18 @@ describe("TaxYearStatus", () => {
     expect(html({ ust: gesendet, euer: offen })).toBe("");
   });
 
+  it("wartet bei der gewerblichen GbR auf die Prüfung der Pflicht oder den Vermerk", () => {
+    const basis = { ust: gesendet, euer: vermerkt, gbr: {}, history: [] };
+    const pflicht = { gespeichert: true, steuer: { erklaerungsgruende: ["gewerbeertrag"] } };
+    expect(html({ ...basis, gbrGewerbesteuer: { gespeichert: false } })).toBe("");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht })).toBe("");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "test", ok: true }] })).toBe("");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "send", ok: false }] })).toBe("");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "send", ok: true }] })).toContain("Alle abgegeben");
+    expect(html({ ...basis, gbrGewerbesteuer: pflicht, history: [{ form: "gewst", kind: "vermerk", ok: true }] })).toContain("Alle abgegeben");
+    expect(html({ ...basis, gbrGewerbesteuer: { gespeichert: true, steuer: { erklaerungsgruende: [] } } })).toContain("Alle abgegeben");
+  });
+
   it("meldet alle abgegeben, übermittelt oder außerhalb vermerkt (#2174)", () => {
     expect(html({ ust: gesendet, euer: vermerkt })).toContain("Alle abgegeben");
   });
@@ -44,6 +56,19 @@ describe("TaxYearStatus", () => {
     expect(html({ ...fertig, gbr: { rows: [] }, est: null })).toContain("ohne Feststellung");
     expect(html({ ...fertig, gbr: null, est: { gewinn: 100 } })).toContain("ohne Einkommensteuer");
     expect(html({ ust: gesendet, gbr: null, est: null, kapg: { kst: gesendet, gewst: gesendet } })).not.toContain("ohne");
+  });
+
+  // Haben sendet und vermerkt sie im Einzelunternehmen nicht (#3638)
+  it("nimmt im Einzelunternehmen auch eine nötige Gewerbesteuererklärung aus", () => {
+    const fertig = { ust: gesendet, euer: vermerkt, gbr: null, est: { gewinn: 100 } };
+    const mit = (erklaerungsgruende: string[], gespeichert = true) => html({ ...fertig, einzelGewerbesteuer: { gespeichert, steuer: { erklaerungsgruende } } });
+    expect(mit(["gewerbeertrag"])).toContain("ohne Einkommen- und Gewerbesteuer");
+    expect(mit([])).toContain("ohne Einkommensteuer");
+    expect(html({ ...fertig, einzelGewerbesteuer: null })).toContain("ohne Einkommensteuer");
+    // Den Gewerbeverlust aus einem Vorschlag hat noch niemand mit dem Bescheid verglichen
+    expect(mit([], false)).toContain("ohne Einkommen- und Gewerbesteuer");
+    // Ohne Hebesatz oder mit mehreren Betrieben weiß Haben nicht, ob sie nötig ist
+    expect(html({ ...fertig, einzelGewerbesteuer: { steuer: null } })).toContain("ohne Einkommen- und Gewerbesteuer");
   });
 
   it("wartet auch in der GbR auf die Anlage EÜR (#639)", () => {

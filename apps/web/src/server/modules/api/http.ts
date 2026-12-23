@@ -41,8 +41,10 @@ export interface ApiRequest {
   baseUrl: string;
   /** Heutiges Datum in Deutschland, JJJJ-MM-TT */
   today: string;
-  /** Externe Quelle, deren Entwürfe das Token festschreiben darf (rechnungen:festschreiben), sonst null */
+  /** Externe Quelle, für deren Rechnungen das Token die Rechte aus QUELLEN_RECHTE hat (festschreiben, mahnen), sonst null */
   finalizeSource: string | null;
+  /** Schalter am Token: auch Entwürfe festschreiben, die nicht „Bereits bezahlt“ sind */
+  finalizeUnpaid: boolean;
   /** Das Token selbst: Webhooks gehören dem Token, das sie anlegt, und abonnieren nur, was seine Rechte lesen */
   tokenId: string;
   scopes: TokenScope[];

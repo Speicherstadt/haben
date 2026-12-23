@@ -21,17 +21,18 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
   let importPkg: typeof import("@haben/import");
   let run: string;
   let logsStatus = 200;
+  const UNREADABLE = /Zahlungshistorie unvollständig: .*lesbar/;
 
-  const voucher = async (lexofficeId: string, number: string, payment: object, raw: object) => {
+  const voucher = async (lexofficeId: string, number: string, payment: object, raw: object, status = "paid") => {
     const [v] = await sql`insert into lexoffice_vouchers
       (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
-      values (${lexofficeId}, 'sevdesk', ${run}, 'invoice', 'einnahme', ${number}, '2026-10-01', 'paid', 'Kunde', 100000, 19000, 119000,
+      values (${lexofficeId}, 'sevdesk', ${run}, 'invoice', 'einnahme', ${number}, '2026-10-01', ${status}, 'Kunde', 100000, 19000, 119000,
       '[{"rate":1900,"net":100000,"tax":19000}]', '[]', ${JSON.stringify(payment)}::jsonb, ${JSON.stringify(raw)}::jsonb) returning id`;
     return v!.id as string;
   };
-  const pay = (voucherId: string, externalId: string, account: string, date: string, amount: number) =>
+  const pay = (voucherId: string, externalId: string, account: string, date: string, amount: number, raw: object = {}) =>
     sql`insert into legacy_voucher_payments (voucher_id, import_id, source, external_id, transaction_id, account_id, account_name, date, amount, raw)
-      values (${voucherId}, ${run}, 'sevdesk', ${externalId}, ${`tx-${externalId}`}, ${account}, ${`Konto ${account}`}, ${date}, ${amount}, '{}')`;
+      values (${voucherId}, ${run}, 'sevdesk', ${externalId}, ${`tx-${externalId}`}, ${account}, ${`Konto ${account}`}, ${date}, ${amount}, ${JSON.stringify(raw)}::jsonb)`;
 
   // Beispiel aus #343: 1.190 € brutto, 595 € am 15.10. über Konto A, 595 € am 15.11. über Konto B.
   // Altbestand vor #348: beide Raten als eine Zahlung am 15.11. gespeichert.
@@ -113,6 +114,56 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
       expect((await archive.legacyVoucherDetail(mixed))!.voucher.paymentHistoryIssue).toMatch(/Rückbuchung/);
     });
 
+    // Die Zeile ist nur anhängbar: Bräche sie die Abfrage ab, wären offene Posten, Abgleich und Export auf Dauer nicht lesbar.
+    // Ob sevDesk die Zahlung vor dem Abruf der Kopie kannte, sagt ein unlesbarer Zeitpunkt nicht. `-infinity` und `epoch`
+    // liest nur PostgreSQL als Zeitpunkt.
+    it.each(["2026-99-99T10:00:00+02:00", "2026-10-15Tunbekannt", "0000-00-00T00:00:00+00:00", "gestern", "infinity", "-infinity", "epoch"])(
+      "sperrt nur den Beleg, zu dem eine Zuordnung ohne lesbaren Zeitpunkt gehört: %s",
+      async (create) => {
+        const id = await voucher(`invoice/${create}`, `RE-${create}`, condensed, raw);
+        await pay(id, `lesbar-${create}`, "501", "2026-10-15", 59500);
+        await pay(id, `log-${create}`, "502", "2026-11-15", 59500, { create });
+        expect((await archive.legacyVoucherDetail(id))!.voucher.paymentHistoryIssue).toMatch(UNREADABLE);
+        const items = await legacy.openLegacyItems("2026-10-31");
+        expect(items.find((v) => v.id === id)).toMatchObject({ openKnown: false, blocker: expect.stringMatching(UNREADABLE) });
+        expect(items.find((v) => v.id === split)!.blocker ?? "").not.toMatch(/Zahlungshistorie/);
+        expect((await archive.reconciliation()).years.map((y) => y.year)).toContain(2026);
+      },
+    );
+
+    // Der Zahlungsstand der Kopie geht hier auch ohne die Zuordnung auf; ohne eigene Sperre fiele sie still weg
+    it("sperrt auch einen beim Abruf offenen Beleg, dessen Zuordnung keinen lesbaren Zeitpunkt hat", async () => {
+      const id = await voucher(
+        "invoice/205",
+        "RE-205",
+        { status: "open", openAmount: 119000, paidDate: null, items: [] },
+        { ...raw, status: "200", paidAmount: 0, payDate: null },
+        "open",
+      );
+      await pay(id, "log-9", "501", "2026-10-15", 119000, { create: "2026-99-99T10:00:00+02:00" });
+      expect((await archive.legacyVoucherDetail(id))!.voucher.paymentHistoryIssue ?? "keine Sperre").toMatch(UNREADABLE);
+      expect((await legacy.openLegacyItems("2026-10-31")).find((v) => v.id === id)).toMatchObject({ openKnown: false });
+    });
+
+    it.each(["2026-10-16 10:00:00", "2026-10-16"])("zählt eine Zuordnung, deren Zeitpunkt ohne T lesbar ist: %s", async (create) => {
+      const id = await voucher(`invoice/${create}`, `RE-${create}`, condensed, raw);
+      await pay(id, `log-${create}`, "501", "2026-10-15", 119000, { create });
+      expect((await archive.legacyVoucherDetail(id))!.voucher.paymentHistoryIssue).toBeNull();
+    });
+
+    it("sperrt einen vollständig belegten Beleg, wenn eine Rückbuchung ohne lesbaren Zeitpunkt dazukommt", async () => {
+      const id = await voucher("invoice/206", "RE-206", condensed, raw);
+      await pay(id, "log-10", "501", "2026-10-15", 119000, { create: "2026-10-16T10:00:00+02:00" });
+      await pay(id, "log-11", "501", "2026-10-20", -119000, { create: "gestern" });
+      expect((await archive.legacyVoucherDetail(id))!.voucher.paymentHistoryIssue).toMatch(UNREADABLE);
+    });
+
+    it("zählt eine Zuordnung mit leerem Zeitpunkt wie eine ohne", async () => {
+      const id = await voucher("invoice/207", "RE-207", condensed, raw);
+      await pay(id, "log-12", "501", "2026-10-15", 119000, { create: "" });
+      expect((await archive.legacyVoucherDetail(id))!.voucher.paymentHistoryIssue).toBeNull();
+    });
+
     // Review #361: Die Archivkopie vom 01.09. zeigt 595 € bezahlt (bar, ohne Umsatz). Die zweite Rate kam am 15.09. per
     // Bank und wurde danach zugeordnet. Diese spätere Zahlung kann den Stand der Kopie nicht erklären, auch wenn der
     // Betrag zufällig gleich ist; sonst stünde die Zahlung im September statt im August und am 31.08. alles offen.
@@ -124,9 +175,12 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
         '[{"rate":1900,"net":100000,"tax":19000}]', '[]', ${JSON.stringify(partly)}::jsonb,
         ${JSON.stringify({ ...raw, status: "750", paidAmount: 595, payDate: null })}::jsonb, '2026-09-01T12:00:00+02:00') returning id`;
       const later = row!.id as string;
-      await sql`insert into legacy_voucher_payments (voucher_id, import_id, source, external_id, transaction_id, account_id, account_name, date, amount, raw)
-        values (${later}, ${run}, 'sevdesk', 'log-6', 'tx-log-6', '501', 'Konto 501', '2026-09-15', 59500,
-        ${JSON.stringify({ id: "log-6", create: "2026-09-16T10:00:00+02:00", amountPaid: 595, bookingDate: "2026-09-15T00:00:00+02:00" })}::jsonb)`;
+      await pay(later, "log-6", "501", "2026-09-15", 59500, {
+        id: "log-6",
+        create: "2026-09-16T10:00:00+02:00",
+        amountPaid: 595,
+        bookingDate: "2026-09-15T00:00:00+02:00",
+      });
       expect((await archive.legacyVoucherDetail(later))!.voucher.paymentHistoryIssue ?? "keine Sperre").toMatch(/Zahlungshistorie/);
       expect((await legacy.openLegacyItems("2026-08-31")).find((v) => v.id === later)!.blocker ?? "keine Sperre").toMatch(/Zahlungshistorie/);
     });
@@ -145,8 +199,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
         ["log-7", "2026-08-16T10:00:00+02:00", "2026-08-15"],
         ["log-8", "2026-09-16T10:00:00+02:00", "2026-09-15"],
       ] as const)
-        await sql`insert into legacy_voucher_payments (voucher_id, import_id, source, external_id, transaction_id, account_id, account_name, date, amount, raw)
-          values (${copy}, ${run}, 'sevdesk', ${id}, ${`tx-${id}`}, '501', 'Konto 501', ${date}, 59500, ${JSON.stringify({ id, create, amountPaid: 595 })}::jsonb)`;
+        await pay(copy, id, "501", date, 59500, { id, create, amountPaid: 595 });
       const { voucher: v } = (await archive.legacyVoucherDetail(copy))!;
       expect(v.paymentHistoryIssue).toBeNull();
       expect(v.payment!.items).toMatchObject([{ date: "2026-08-15", amount: 59500 }]);
@@ -173,6 +226,15 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
   describe("Abruf aus sevDesk mit echten V1-Antworten", () => {
     const TOKEN = "0123456789abcdef0123456789abcdef";
     const calls: string[] = [];
+    // Rechnung 9005: wie 9001, aber eine ihrer drei Zuordnungen trägt einen Zeitpunkt, den es nicht gibt
+    let unreadable = false;
+    const unreadableInvoice = () => (unreadable ? [{ ...invoiceFixture.objects[0]!, id: "9005", invoiceNumber: "RE-9005" }] : []);
+    const unreadableLogs = () =>
+      unreadable
+        ? logFixture.objects
+            .filter((l) => l.object.id === "9001")
+            .map((l, i) => ({ ...l, id: `81${i}`, object: { ...l.object, id: "9005" }, create: i === 0 ? "2025-99-99T10:00:00+01:00" : l.create }))
+        : [];
 
     beforeAll(async () => {
       sevdesk.setSevdeskClientFactory(
@@ -189,9 +251,10 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
                 case "/Contact":
                   return list([{ id: "1", name: "Kunde GmbH", customerNumber: "1001" }]);
                 case "/Invoice":
-                  return list([...invoiceFixture.objects, ...unlinkedInvoiceFixture.objects]);
+                  return list([...invoiceFixture.objects, ...unlinkedInvoiceFixture.objects, ...unreadableInvoice()]);
                 case "/Invoice/9003/getPositions":
                 case "/Invoice/9001/getPositions":
+                case "/Invoice/9005/getPositions":
                   return list([{ id: 1, taxRate: "19", sumNet: "1000", sumTax: "190" }]);
                 case "/CheckAccount":
                   return list([
@@ -199,9 +262,12 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
                     { id: "502", name: "Geschäftskonto B", currency: "EUR" },
                   ]);
                 case "/CheckAccountTransactionLog":
-                  return logsStatus === 200 ? list([...logFixture.objects, ...unlinkedLogFixture.objects]) : json({ error: { message: "kaputt" } }, logsStatus);
+                  return logsStatus === 200
+                    ? list([...logFixture.objects, ...unlinkedLogFixture.objects, ...unreadableLogs()])
+                    : json({ error: { message: "kaputt" } }, logsStatus);
                 case "/Invoice/9003/getPdf":
                 case "/Invoice/9001/getPdf":
+                case "/Invoice/9005/getPdf":
                   return json({
                     objects: {
                       filename: "RE-0001.pdf",
@@ -267,6 +333,17 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Einzelzahlungen (Postgres)", () => {
       expect(await rows()).toHaveLength(3);
       expect((await sql`select count(*)::int as n from legacy_voucher_payments where external_id = '8004'`)[0]!.n).toBe(0);
       expect(calls.filter((p) => /\/(bookAmount|enshrine|sendBy|changeParameter)$/.test(p))).toEqual([]);
+    });
+
+    it("läuft mit einer Zuordnung ohne lesbaren Zeitpunkt durch, auch beim nächsten Abruf, und lässt nur ihren Beleg gesperrt", async () => {
+      unreadable = true;
+      for (const _ of ["erster Abruf", "nächster Abruf"]) {
+        await sevdesk.startSevdeskImport("test-user", { wait: true });
+        expect(await sevdesk.latestSevdeskImport()).toMatchObject({ status: "fertig", error: null, progress: { failed: [] } });
+        const [v] = await sql`select id from lexoffice_vouchers where lexoffice_id = 'invoice/9005'`;
+        expect((await archive.legacyVoucherDetail(v!.id as string))!.voucher.paymentHistoryIssue).toMatch(UNREADABLE);
+        expect(await item("2025-03-20")).toMatchObject({ open: 69000, paidAfter: 69000 });
+      }
     });
   });
 });

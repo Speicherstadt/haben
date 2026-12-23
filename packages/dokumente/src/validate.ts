@@ -1,4 +1,4 @@
-import { treatmentIssues } from "@haben/core";
+import { istKleinbetragsrechnung, nameMitZusatz, treatmentIssues } from "@haben/core";
 import { COUNTRY_CODES, CURRENCY_CODES, UNIT_CODES } from "@speicherstadt/einvoice/code-lists";
 import { unitCodeOf } from "./einheit-code.ts";
 import { activeFactoring, invoicePaymentAccount, isCreditNote, paidInvoicePayment } from "./format.ts";
@@ -20,7 +20,7 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
     problems.push("Ein abweichender Zahlungsempfänger setzt einen positiven Zahlbetrag voraus");
   }
   const factoring = activeFactoring(doc);
-  if (factoring && factoring.name.trim() === seller.name.trim()) {
+  if (factoring && [seller.name, nameMitZusatz(seller.name, seller.namenszusatz)].some((name) => name.trim() === factoring.name.trim())) {
     problems.push("Der abweichende Zahlungsempfänger muss sich vom Rechnungssteller unterscheiden");
   }
   if (blank(seller.strasse) || blank(seller.plz) || blank(seller.ort)) problems.push("Anschrift des Rechnungsstellers unvollständig");
@@ -30,7 +30,15 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
   if (!isCreditNote(doc) && doc.totals.gross > 0 && !paidInvoicePayment(doc) && blank(invoicePaymentAccount(doc).iban)) problems.push("IBAN fehlt");
 
   if (blank(buyer.name)) problems.push("Name des Kunden fehlt");
-  if (blank(buyer.strasse) || blank(buyer.plz) || blank(buyer.ort)) problems.push("Anschrift des Kunden unvollständig");
+  // Bis 250 € genügt eine Kleinbetragsrechnung ohne Anschrift des Kunden (§ 33 UStDV, #3639); der Name bleibt Pflicht (oben)
+  const kleinbetrag = istKleinbetragsrechnung({
+    format: doc.format,
+    currency: doc.currency,
+    gross: doc.totals.gross,
+    taxTreatment: doc.taxTreatment ?? "regulaer",
+    variant: doc.variant,
+  });
+  if (!kleinbetrag && (blank(buyer.strasse) || blank(buyer.plz) || blank(buyer.ort))) problems.push("Anschrift des Kunden unvollständig");
   if (xrechnung && blank(buyer.email) && blank(buyer.leitwegId)) {
     problems.push("E-Mail-Adresse oder Leitweg-ID des Kunden fehlt (für XRechnung Pflicht)");
   }

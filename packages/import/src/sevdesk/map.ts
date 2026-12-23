@@ -1,16 +1,6 @@
 import type { Cents } from "@haben/core";
 import { lexDate, lexToBasisPoints, lexToCents, type ImportedPayments, type LegacyVoucher, type LegacyVoucherType } from "../lexoffice/map.ts";
-import type {
-  SevCheckAccountTransactionLog,
-  SevCommunicationWay,
-  SevContact,
-  SevContactAddress,
-  SevCreditNote,
-  SevDocumentPos,
-  SevInvoice,
-  SevVoucher,
-  SevVoucherPos,
-} from "./types.ts";
+import type { SevContact, SevContactAddress, SevCreditNote, SevDocumentPos, SevInvoice, SevVoucher, SevVoucherPos } from "./types.ts";
 import { taxesFromPositions } from "./steuersaetze.ts";
 
 /*
@@ -32,7 +22,6 @@ export interface SevImportedContact {
   ort: string;
   /** ISO-Ländercode, Standard "DE" */
   land: string;
-  email: string;
   ustId: string;
   steuernummer: string;
 }
@@ -75,7 +64,7 @@ export function isSevMainContact(c: SevContact): boolean {
   return refId(c.parent) === null;
 }
 
-export function mapSevContact(c: SevContact, address?: SevContactAddress, email?: SevCommunicationWay): SevImportedContact {
+export function mapSevContact(c: SevContact, address?: SevContactAddress): SevImportedContact {
   // Contact-Tags der sevDesk-OpenAPI: Supplier 2, Customer 3, Partner 4, Prospect 28.
   // Partner und Interessent belegen keine der beiden Haben-Rollen: https://api.sevdesk.de/openapi.yaml
   const category = refId(c.category);
@@ -95,20 +84,17 @@ export function mapSevContact(c: SevContact, address?: SevContactAddress, email?
     plz: address?.zip?.trim() ?? "",
     ort: address?.city?.trim() ?? "",
     land: address?.country?.code?.trim().toUpperCase() || "DE",
-    email: email?.value?.trim() ?? "",
     ustId: c.vatNumber?.trim() ?? "",
     steuernummer: c.taxNumber?.trim() ?? "",
   };
 }
 
-/** Erste Adresse bzw. Haupt-E-Mail je Kontakt. */
-export function firstByContact<T extends { contact?: { id: string | number } | null; main?: unknown }>(items: Iterable<T>): Map<string, T> {
+/** Erste Adresse je Kontakt. */
+export function firstByContact<T extends { contact?: { id: string | number } | null }>(items: Iterable<T>): Map<string, T> {
   const out = new Map<string, T>();
   for (const item of items) {
     const contactId = refId(item.contact);
-    if (!contactId) continue;
-    const isMain = item.main === true || item.main === "1" || item.main === 1;
-    if (!out.has(contactId) || isMain) out.set(contactId, item);
+    if (contactId && !out.has(contactId)) out.set(contactId, item);
   }
   return out;
 }
@@ -126,14 +112,18 @@ function positionAmounts(p: SevDocumentPos | SevVoucherPos): { net: Cents; tax: 
 // ------------------------------------------------------------ Zahlungen
 
 const PAID = 1000;
+const PARTLY_PAID = 750;
+const hasAmount = (paidAmount: string | number | null | undefined) => paidAmount != null && paidAmount !== "";
 
 /**
  * Zahlungsstand ohne erfundene Einzelzahlungen: paidAmount/payDate belegen keine zeitliche Aufteilung. Ausgeglichen
  * ist payDate laut sevDesk-OpenAPI der Tag der Zahlung (https://api.sevdesk.de/openapi.yaml) und wird paidDate;
- * fehlt es, bleibt paidDate leer statt des Belegdatums.
+ * fehlt es, bleibt paidDate leer statt des Belegdatums. Nennt sevDesk eine Teilzahlung ohne Betrag (Gutschriften haben kein
+ * paidAmount), ist sie teilweise bezahlt mit dem ganzen Betrag offen: So erkennt paymentHistoryIssue den ungeklärten Rest.
  */
 function payments(statusCode: number, gross: Cents, paidAmount: string | number | null | undefined, payDate: string | null | undefined): ImportedPayments {
   const absGross = Math.abs(gross);
+  if (statusCode === PARTLY_PAID && !hasAmount(paidAmount)) return { status: "partlyPaid", openAmount: gross + 0, paidDate: null, items: [] };
   let paid = Math.min(Math.abs(cents(paidAmount)), absGross);
   if (statusCode === PAID) paid = absGross;
   const open = absGross - paid;
@@ -145,44 +135,36 @@ function payments(statusCode: number, gross: Cents, paidAmount: string | number 
   };
 }
 
-/** Einzelzahlung aus sevDesk: zugeordneter Betrag mit Vorzeichen der Zahlungsrichtung */
-export interface SevPaymentItem {
-  sourceId: string;
-  transactionId: string | null;
-  accountId: string | null;
-  date: string;
-  amount: Cents;
-}
-
-const LOG_OBJECTS: Record<string, string> = { Invoice: "invoice", CreditNote: "creditnote", Voucher: "voucher" };
+/** Was sevDesk in der Belegliste zum Zahlungsstand nennt */
+export type SevPaymentFields = Pick<SevInvoice, "status" | "paidAmount" | "payDate" | "sumGross">;
 
 /**
- * Einzelzahlungen je Beleg ("invoice/123") aus CheckAccountTransactionLog. Betrag ist amountPaid, also der dem Beleg
- * zugeordnete Teil; bei einem geteilten Umsatz nicht der Umsatzbetrag. Gelöschte Umsätze und Zahlungen ohne Datum
- * entfallen: Ob die übrigen den Zahlungsstand ergeben, prüft erst die Auswertung.
+ * Status und Zahlungsstand eines Belegs aus einem späteren Abruf der Belegliste (#2645), gerechnet gegen den archivierten
+ * Betrag: Die Archivkopie bleibt, wie sie ist. Hat sevDesk den Beleg seitdem über einen anderen Betrag (`archivedSumGross`),
+ * sagt eine Teilzahlung nicht, was vom archivierten Betrag offen ist.
  */
-export function mapSevPaymentLogs(logs: SevCheckAccountTransactionLog[]): Map<string, SevPaymentItem[]> {
-  const out = new Map<string, SevPaymentItem[]>();
-  for (const log of logs) {
-    const kind = LOG_OBJECTS[log.object?.objectName ?? ""];
-    const objectId = refId(log.object);
-    if (!kind || !objectId) continue;
-    const tx = log.checkAccountTransaction;
-    if (tx?.deletedAt) continue;
-    const date = lexDate(log.bookingDate) ?? lexDate(tx?.valueDate);
-    if (!date) continue;
-    const item: SevPaymentItem = {
-      sourceId: String(log.id),
-      transactionId: refId(log.checkAccountTransaction),
-      accountId: refId(tx?.checkAccount),
-      date,
-      amount: cents(log.amountPaid),
-    };
-    const key = `${kind}/${objectId}`;
-    out.set(key, [...(out.get(key) ?? []), item]);
-  }
-  for (const items of out.values()) items.sort((a, b) => a.date.localeCompare(b.date) || a.sourceId.localeCompare(b.sourceId));
-  return out;
+export function mapSevPaymentState(
+  raw: SevPaymentFields,
+  gross: Cents,
+  archivedSumGross: SevInvoice["sumGross"],
+): { status: string; payment: ImportedPayments } {
+  const status = sevNumber(raw.status);
+  const comparable = cents(raw.sumGross) === cents(archivedSumGross);
+  return { status: statusName(status, String(raw.status ?? "")), payment: payments(status, gross, comparable ? raw.paidAmount : null, raw.payDate) };
+}
+
+/**
+ * Führt sevDesk den Beleg in beiden Antworten gleich: bezahlt oder nicht, bezahlter Betrag (oder teilweise ohne Betrag), Zahldatum?
+ * Bei einer Teilzahlung zählt auch der Belegbetrag: Von ihm hängt ab, was offen ist.
+ */
+export function sameSevPaymentState(a: SevPaymentFields, b: SevPaymentFields): boolean {
+  const key = (r: SevPaymentFields) => {
+    const status = sevNumber(r.status);
+    const amount = status === PARTLY_PAID && !hasAmount(r.paidAmount) ? "teilweise" : Math.abs(cents(r.paidAmount));
+    const partly = status !== PAID && amount !== 0;
+    return `${status === PAID}|${amount}|${lexDate(r.payDate) ?? ""}|${partly ? cents(r.sumGross) : ""}`;
+  };
+  return key(a) === key(b);
 }
 
 function statusName(code: number, fallback: string): string {
@@ -326,6 +308,8 @@ export function isSevVoucherImportable(v: SevVoucher): boolean {
  * Beleg aus der Buchhaltung. creditDebit D ist eine Einnahme, C eine Ausgabe: Die OpenAPI nennt nur „credit (C) or
  * debit (D)“, echte Antworten tragen bei C Aufwandskonten, bei D Erlöse und Erstattungen (#472). Negative Summen sind
  * Gutschriften und bleiben negativ, wie beim Lexoffice-Import.
+ * Trinkgeld (`tip`) führt sevDesk außerhalb der Positionen in `sumGross` (#3629): Auf Ausgabebelegen als 0-%-Kategorie
+ * auf dem Konto der Hauptposition (R 4.10 Abs. 5 EStR / § 4 Abs. 5 S. 1 Nr. 2 EStG); bei Einnahmen steuerpflichtig (UStAE 10.1 Abs. 5).
  */
 export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMappedVoucher {
   const id = String(v.id);
@@ -345,8 +329,10 @@ export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMap
       rate: lexToBasisPoints(sevNumber(p.taxRate)),
     };
   });
+  const tip = income ? null : tipCategory(categories, cents(v.tip), gross);
+  if (tip) categories.push(tip);
   const taxes = taxesFromPositions(
-    categories.map((c) => ({ rate: c.rate, net: c.net, tax: c.tax })),
+    categories.map(({ rate, net: n, tax: t }) => ({ rate, net: n, tax: t })),
     net,
     tax,
   );
@@ -380,4 +366,13 @@ export function mapSevVoucher(v: SevVoucher, positions: SevVoucherPos[]): SevMap
     },
     payment: payments(status, gross, v.paidAmount, v.payDate),
   };
+}
+
+type VoucherCategory = LegacyVoucher["categories"][number];
+
+/** Trinkgeld als Kategorie mit 0 % auf dem Konto der Hauptposition, mit dem Vorzeichen des Belegs; ohne Trinkgeld null */
+function tipCategory(categories: readonly VoucherCategory[], tip: Cents, gross: Cents): VoucherCategory | null {
+  if (tip === 0 || categories.length === 0) return null;
+  const main = categories.reduce((best, c) => (Math.abs(c.net) > Math.abs(best.net) ? c : best));
+  return { categoryId: main.categoryId, net: gross < 0 ? -Math.abs(tip) : Math.abs(tip), tax: 0, rate: 0 };
 }

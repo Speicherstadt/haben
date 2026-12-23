@@ -38,9 +38,11 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
   /** Eine Testinstanz mit allem, was mitgehen soll, und Zugängen und Bestätigungen, die nicht mitgehen dürfen */
   async function testinstanz() {
     await sql`insert into company(id, name, ort, steuernummer, iban, kontenrahmen, invoice_number_format, customer_number_format, customer_number_next,
-        taxpayer, mcp_enabled, elster_datenschutz_at, calendar_token_hash, firmendaten_gespeichert_at)
+      taxpayer, belegtexte, mcp_enabled, elster_datenschutz_at, calendar_token_hash, firmendaten_gespeichert_at)
       values (1, 'Muster Design', 'Leipzig', '231/815/08150', 'DE02120300000000202051', 'SKR04', 'RE-{JJJJ}-{NNNN}', 'K-{NNNN}', 42,
-        ${JSON.stringify({ a: { vorname: "Erika", name: "Mustermann" } })}::jsonb, true, now(), 'hash-des-kalender-abos', now())`;
+        ${JSON.stringify({ a: { vorname: "Erika", name: "Mustermann" } })}::jsonb,
+        ${JSON.stringify({ "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
+        true, now(), 'hash-des-kalender-abos', now())`;
     await sql`insert into einrichtung(id, ausgeblendete_bereiche) values (1, ${JSON.stringify(["personal"])}::jsonb)`;
     await sql`insert into mail_settings(id, transport, host, port, secure, username, ciphertext, from_address, from_name, reply_to, reminder_to, templates)
       values (1, 'smtp', 'smtp.example.org', 587, false, 'versand@example.org', ${Buffer.from("geheimes-passwort")}, 'rechnung@example.org',
@@ -77,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     await testinstanz();
     const export_ = await datei();
 
-    expect(export_).toMatchObject({ format: "haben-einstellungen", version: 32, exportedAt: "2026-12-20T10:00:00.000Z" });
+    expect(export_).toMatchObject({ format: "haben-einstellungen", version: 37, exportedAt: "2026-12-20T10:00:00.000Z" });
     expect(export_.company).toMatchObject({
       name: "Muster Design",
       steuernummer: "231/815/08150",
@@ -86,6 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
       customerNumberFormat: "K-{NNNN}",
       customerNumberNext: 42,
       taxpayer: { a: { vorname: "Erika", name: "Mustermann" } },
+      belegtexte: { "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } },
     });
     for (const feld of ["mcpEnabled", "elsterDatenschutzAt", "calendarTokenHash", "id"]) expect(export_.company).not.toHaveProperty(feld);
     // Nur damit der Import weiß, ob die Firmendaten bewusst gespeichert waren
@@ -107,6 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     });
 
     expect(export_.contacts).toHaveLength(1);
+    // Tags als Namen am Kontakt (#2377), ohne Tag hat er eine leere Liste
     expect(export_.contacts[0]).toMatchObject({
       id: KUNDE,
       kundennummer: "K-0041",
@@ -114,6 +118,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
       debitorNr: 10041,
       lexofficeId: "lx-41",
       letterheadProfileId: MARKE,
+      tags: [],
     });
     expect(export_.contacts[0]).not.toHaveProperty("version");
     expect(export_.contactPersons).toEqual([

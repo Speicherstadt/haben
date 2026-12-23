@@ -5,6 +5,7 @@ import { formatDate } from "../lib/format.ts";
 import { Icon } from "./Icon.tsx";
 import { adoptForeignCancellationFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { DateiAngaben, FehlerBanner, UebernahmeRueckfrage, Warnungen, FormFooter } from "./ForeignInvoiceParts.tsx";
 
 type Proposal = Awaited<ReturnType<typeof readForeignInvoice>>["proposal"];
 
@@ -29,12 +30,71 @@ export function ForeignCancellationForm({
   onAdopted?: () => void;
   onClose: () => void;
 }) {
+  const { error, busy, adopt } = useStornoUebernahme({ file, proposal, cancels, postfach, onAdopted });
+  const [frage, setFrage] = useState(false);
+  const gross = proposal.taxes.reduce((sum, t) => sum + t.net + t.tax, 0);
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setFrage(true);
+  }
+
+  return (
+    <form noValidate onSubmit={nachPruefung(submit)} aria-label="Storno aus dem Fremdsystem" style={{ display: "flex", flexDirection: "column" }}>
+      <div className="form-section">
+        <Warnungen texte={[...proposal.warnings, ...(cancels.problem ? [cancels.problem] : [])]} />
+        <div className="banner banner-info" role="status">
+          <Icon name="info" />
+          <span>
+            Die Datei storniert die Rechnung {cancels.number} vom {formatDate(cancels.issueDate)} über {formatEuro(cancels.gross)}
+            {cancels.contactName ? ` an ${cancels.contactName}` : ""}. Haben bucht das Storno zu seinem Datum; Nummer und PDF bleiben wie im Fremdsystem.
+          </span>
+        </div>
+        <FehlerBanner text={error} />
+        <DateiAngaben
+          angaben={[
+            { name: "Nummer des Stornos", wert: proposal.number },
+            { name: "Datum", wert: formatDate(proposal.issueDate) },
+            { name: "Betrag laut Datei", wert: formatEuro(gross), betrag: true },
+          ]}
+        />
+      </div>
+      <FormFooter aktion={busy ? "Übernehme …" : "Storno übernehmen"} busy={busy} onClose={onClose} />
+      <UebernahmeRueckfrage
+        open={frage}
+        title={`Storno ${proposal.number} übernehmen?`}
+        confirmLabel="Storno übernehmen"
+        facts={[
+          { label: "Nummer", value: proposal.number },
+          { label: "Zur Rechnung", value: cancels.number },
+          ...(cancels.contactName ? [{ label: "Kunde", value: cancels.contactName }] : []),
+          { label: "Betrag", value: formatEuro(gross), strong: true },
+        ]}
+        onConfirm={() => void adopt()}
+        onClose={() => setFrage(false)}
+      />
+    </form>
+  );
+}
+
+/** Absenden an den Server: danach zum Storno oder zur nächsten wartenden Datei */
+function useStornoUebernahme({
+  file,
+  proposal,
+  cancels,
+  postfach,
+  onAdopted,
+}: {
+  file: File;
+  proposal: Proposal;
+  cancels: NonNullable<Proposal["cancels"]>;
+  postfach?: string | undefined;
+  onAdopted?: (() => void) | undefined;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function adopt() {
     const form = new FormData();
     form.set("file", file);
     form.set("storno", JSON.stringify({ invoiceId: cancels.invoiceId, number: proposal.number, issueDate: proposal.issueDate }));
@@ -55,49 +115,5 @@ export function ForeignCancellationForm({
     }
   }
 
-  return (
-    <form
-      noValidate
-      onSubmit={nachPruefung((e) => void submit(e))}
-      aria-label="Storno aus dem Fremdsystem"
-      style={{ display: "flex", flexDirection: "column" }}
-    >
-      <div className="form-section">
-        {[...proposal.warnings, ...(cancels.problem ? [cancels.problem] : [])].map((w) => (
-          <div key={w} className="banner banner-warn" role="status">
-            <Icon name="alert" />
-            <span>{w}</span>
-          </div>
-        ))}
-        <div className="banner banner-info" role="status">
-          <Icon name="info" />
-          <span>
-            Die Datei storniert die Rechnung {cancels.number} vom {formatDate(cancels.issueDate)} über {formatEuro(cancels.gross)}
-            {cancels.contactName ? ` an ${cancels.contactName}` : ""}. Haben bucht das Storno zu seinem Datum; Nummer und PDF bleiben wie im Fremdsystem.
-          </span>
-        </div>
-        {error && (
-          <div className="banner banner-danger" role="alert">
-            {error}
-          </div>
-        )}
-        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
-          <dt className="muted">Nummer des Stornos</dt>
-          <dd style={{ margin: 0 }}>{proposal.number}</dd>
-          <dt className="muted">Datum</dt>
-          <dd style={{ margin: 0 }}>{formatDate(proposal.issueDate)}</dd>
-          <dt className="muted">Betrag laut Datei</dt>
-          <dd style={{ margin: 0 }}>{formatEuro(proposal.taxes.reduce((sum, t) => sum + t.net + t.tax, 0))}</dd>
-        </dl>
-      </div>
-      <div className="actions form-footer">
-        <button type="button" className="btn" onClick={onClose}>
-          Abbrechen
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          Storno übernehmen
-        </button>
-      </div>
-    </form>
-  );
+  return { error, busy, adopt };
 }

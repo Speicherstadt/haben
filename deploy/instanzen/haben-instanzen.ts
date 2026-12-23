@@ -17,7 +17,7 @@ import { abbrechen, type Kontext } from "./kontext.ts";
 import { liste } from "./liste.ts";
 import { neu } from "./neu.ts";
 import { type PortalAngaben, portal } from "./portal.ts";
-import type { NeuAngaben } from "./pruefen.ts";
+import type { NeuAngaben, SsoAngaben } from "./pruefen.ts";
 import { status } from "./status.ts";
 import { type UpdateAngaben, update } from "./update.ts";
 import { versionPruefen } from "./version.ts";
@@ -81,6 +81,8 @@ Optionen für neu (--oidc-… ohne --sso auch für das erste portal):
                              Als Argument gibt es das Secret nicht: Es stünde in der Prozessliste und in der
                              Shell-Historie.
   --oidc-name NAME           mit --sso: Anzeigename der Anmeldung (Vorgabe Authelia)
+  --oidc-groups-claim NAME   einzelner Claim für die Gruppen bei neu --sso und beim ersten portal
+                             (Vorgabe groups, für App-Rollen in Microsoft Entra ID roles)
   --nicht-starten            nur die Dateien anlegen, nichts starten`;
 
 const OPTIONEN = {
@@ -102,6 +104,7 @@ const OPTIONEN = {
   "oidc-client-secret-file": { type: "string" },
   "oidc-client-secret-stdin": { type: "boolean" },
   "oidc-name": { type: "string" },
+  "oidc-groups-claim": { type: "string" },
   "nicht-starten": { type: "boolean" },
   neueste: { type: "boolean" },
   version: { type: "string" },
@@ -110,6 +113,7 @@ const OPTIONEN = {
 
 /** Für welche Befehle eine Option gilt, für die Meldung bei einem anderen */
 function giltFuer(option: string): string {
+  if (option.startsWith("oidc-")) return "neu --sso und das erste portal";
   if (option === "neueste" || option === "version") return "neu und update";
   return option === "caddy" ? "update" : "neu";
 }
@@ -155,18 +159,34 @@ function clientSecret(werte: Werte, a: Abhaengigkeiten): string {
   return secret;
 }
 
+function hatOidcOption(werte: Werte): boolean {
+  return Object.keys(werte).some((o) => o.startsWith("oidc-"));
+}
+
+function ssoAngaben(werte: Werte, a: Abhaengigkeiten, befehl: "neu" | "portal"): SsoAngaben {
+  const issuer = werte["oidc-issuer"];
+  const clientId = werte["oidc-client-id"];
+  if (!issuer || !clientId) {
+    const wofuer = befehl === "portal" ? "portal braucht beim Einrichten" : "--sso braucht";
+    abbrechen(`${wofuer} --oidc-issuer und --oidc-client-id.`);
+  }
+  return {
+    issuer,
+    clientId,
+    clientSecret: clientSecret(werte, a),
+    anzeigename: werte["oidc-name"] ?? "Authelia",
+    gruppenClaim: werte["oidc-groups-claim"],
+  };
+}
+
 /** portal: beim ersten Aufruf Domain und Anmeldedienst, danach nichts (nur der Abgleich) */
 function portalAngaben(werte: Werte, positionen: string[], a: Abhaengigkeiten): PortalAngaben {
   if (positionen.length > 1) abbrechen("Aufruf: bun deploy/instanzen/haben-instanzen.ts portal [<domain> --oidc-issuer URL --oidc-client-id ID …]");
   const andere = Object.keys(werte).filter((o) => o !== "basis" && o !== "help" && !o.startsWith("oidc-"));
   if (andere[0] !== undefined) abbrechen(`--${andere[0]} gilt nur für ${giltFuer(andere[0])}.`);
-  const issuer = werte["oidc-issuer"];
-  const clientId = werte["oidc-client-id"];
-  const mitSso = Object.keys(werte).some((o) => o.startsWith("oidc-"));
-  if (!mitSso) return positionen[0] === undefined ? {} : { domain: positionen[0] };
+  if (!hatOidcOption(werte)) return positionen[0] === undefined ? {} : { domain: positionen[0] };
   if (positionen[0] === undefined) abbrechen("--oidc-… nur zusammen mit der Domain des Firmenportals, beim ersten portal.");
-  if (!issuer || !clientId) abbrechen("portal braucht beim Einrichten --oidc-issuer und --oidc-client-id.");
-  return { domain: positionen[0], sso: { issuer, clientId, clientSecret: clientSecret(werte, a), anzeigename: werte["oidc-name"] ?? "Authelia" } };
+  return { domain: positionen[0], sso: ssoAngaben(werte, a, "portal") };
 }
 
 /** Die Betreiber-Angaben (#949); `undefined`, wenn keine Option gesetzt ist */
@@ -199,14 +219,7 @@ function neuAngaben(werte: Werte, positionen: string[], a: Abhaengigkeiten): Neu
   if (positionen.length !== 2) abbrechen("Aufruf: bun deploy/instanzen/haben-instanzen.ts neu <name> <domain> [Optionen]");
   if (werte.caddy) abbrechen("--caddy gilt nur für update.");
   const [name = "", domain = ""] = positionen;
-  const issuer = werte["oidc-issuer"];
-  const clientId = werte["oidc-client-id"];
-  const nurSso = [issuer, clientId, werte["oidc-client-secret-file"], werte["oidc-client-secret-stdin"], werte["oidc-name"]];
-  let sso: NeuAngaben["sso"];
-  if (werte.sso) {
-    if (!issuer || !clientId) abbrechen("--sso braucht --oidc-issuer und --oidc-client-id.");
-    sso = { issuer, clientId, clientSecret: clientSecret(werte, a), anzeigename: werte["oidc-name"] ?? "Authelia" };
-  } else if (nurSso.some((w) => w !== undefined)) abbrechen("--oidc-… nur zusammen mit --sso.");
+  if (!werte.sso && hatOidcOption(werte)) abbrechen("--oidc-… nur zusammen mit --sso.");
   return {
     name,
     domain,
@@ -219,7 +232,7 @@ function neuAngaben(werte: Werte, positionen: string[], a: Abhaengigkeiten): Neu
     eigenerProxy: werte["eigener-proxy"] === true,
     starten: werte["nicht-starten"] !== true,
     version: versionAus(werte),
-    sso,
+    sso: werte.sso ? ssoAngaben(werte, a, "neu") : undefined,
   };
 }
 

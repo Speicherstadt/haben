@@ -34,6 +34,8 @@ export interface Address {
 
 export interface Seller extends Address {
   name: string;
+  /** Namenszusatz, etwa „Inh. Max Mustermann“ (#1361): eigene Zeile unter dem Namen, in BT-27 dahinter; fehlt = keiner und auf älteren Rechnungen */
+  namenszusatz?: string;
   /** Marke des Markenprofils (#245), etwa für die Fußzeile ({marke}); fehlt = keine */
   marke?: string;
   /** E-Mail-Adresse, die des Markenprofils oder aus den Firmendaten */
@@ -136,6 +138,8 @@ export interface InvoiceDocumentLine {
   arbeitskosten?: boolean;
   /** Überschrift über der Position (#2084), im XML der Name einer Pauschale; fehlt oder leer = keine */
   heading?: string;
+  /** Textzeile nach der Position, ohne Nummer, Menge und Preis (#1210), im XML ein Hinweis (BT-22); fehlt oder leer = keine */
+  textAfter?: string;
   /** Zwischensumme nach der Position: Beträge seit der vorigen (#2084), im XML das Ende einer Pauschale; fehlt = nein */
   subtotalAfter?: boolean;
   /**
@@ -234,6 +238,10 @@ export interface InvoiceDocument extends Letterhead {
   note?: string;
   /** Eigener Zahlungssatz aus den Firmendaten (#1211), Platzhalter eingesetzt; statt der Bitte um Überweisung, Skonto folgt dahinter */
   paymentText?: string;
+  /** Eigener Satz für den aktuellen Zahlungszustand; getrennt von älteren transfer-only `paymentText`-Snapshots. */
+  statusPaymentText?: string;
+  /** Eigene Skontosätze je Stufe; fehlt = vorhandener Standard je Stufe. */
+  skontoTexts?: string[];
   /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; fehlt = durchgehend */
   groupedNumbering?: boolean;
   /** Fester Aufbewahrungshinweis für private Grundstücksleistungen (§ 14 Abs. 4 Nr. 9, § 14b Abs. 1 Satz 5 UStG); fehlt = aus */

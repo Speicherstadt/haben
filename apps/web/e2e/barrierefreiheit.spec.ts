@@ -100,6 +100,7 @@ const PAGES = [
   "/einstellungen?bereich=betrieb",
   "/einstellungen/verfahrensdokumentation",
   "/einstellungen?bereich=konten",
+  "/einstellungen?bereich=stammdaten",
   "/einstellungen?bereich=seiten",
   "/einstellungen?bereich=sicherheit",
   "/einstellungen?bereich=persoenlich",

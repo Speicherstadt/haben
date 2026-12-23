@@ -3,13 +3,14 @@ import { schema, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { addDocumentCashEntry, lockCash } from "../bank/index.ts";
 import { openBooks } from "../buchhaltung/index.ts";
+import { gbrPartnerWahl } from "../stammdaten/index.ts";
 import { freigabeAmAusfuehrung } from "../umsatzsteuer/index.ts";
 import { anlageAusBeleg } from "./beleg-anlage.ts";
 import { betriebeDerPositionen } from "./beleg-betriebe.ts";
-import { type BelegBuchenOptionen, belegGesellschafter } from "./beleg-gesellschafter.ts";
+import { type BelegBuchenOptionen, belegBeruehrtPrivatkonto, belegGesellschafter } from "./beleg-gesellschafter.ts";
 import { lockOpen } from "./beleg-speichern.ts";
 import { belegBuchungstagIn, belegbuchungPlanen, belegSummen, bucheBelegzeilen, leistungNochNichtAusgefuehrt, wirksameVorsteuer } from "./belegbuchung.ts";
-import { belegZahlungBuchen, zahlungGetrennt } from "./belegzahlung.ts";
+import { belegZahlungBuchen, belegZahlungstag, zahlungGetrennt } from "./belegzahlung.ts";
 import { pruefeBuchungsreife } from "./buchungsreife.ts";
 import { kursAusstehend } from "./kurs.ts";
 import { belegKategorie, loadPositionen } from "./positionen.ts";
@@ -32,11 +33,13 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   const kursMonat = kursAusstehend(doc, company.tageskurs);
   await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege, tag, kursMonat !== null, betriebe);
   if (kursMonat) {
+    // Schon vor dem Warten prüfen: Der Beleg hält die Nummer fest, gebucht wird erst mit dem Kurs
+    const gbrPartnerNumber = await gbrPartnerWahl(tx, belegBeruehrtPrivatkonto(company, doc, positionen), optionen.gbrPartnerNumber);
     // Wer freigibt, gibt auch die spätere Buchung frei: Der Akteur der Transaktion bleibt am Beleg (siehe wartendBuchen)
     const [{ actor }] = (await tx.execute(sql`select current_setting('haben.actor', true) as actor`)) as unknown as [{ actor: string | null }];
     await tx
       .update(schema.documents)
-      .set({ status: "wartend", gbrPartnerNumber: optionen.gbrPartnerNumber ?? null, wartendVon: actor || null, wartendFehler: null, updatedAt: new Date() })
+      .set({ status: "wartend", gbrPartnerNumber, wartendVon: actor || null, wartendFehler: null, updatedAt: new Date() })
       .where(eq(schema.documents.id, id));
     return;
   }
@@ -46,8 +49,9 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   const totals = belegSummen(doc, amounts);
   const asset = belegKategorie(positionen) === "anlage" ? doc.asset : null;
   const now = new Date();
-  // Bar oder privat bezahlt und früher gebucht (#2147): der Beleg gegen Verbindlichkeiten, die Zahlung zum Belegdatum;
-  // dann parkt er wie über die Bank bezahlt, die Zahlung zum Belegdatum gibt den Rest der Steuer nach § 13b frei (#2182)
+  // Bar oder privat bezahlt und früher gebucht (#2147) oder privat mit „Bezahlt am“ (#3625): der Beleg gegen
+  // Verbindlichkeiten, die Zahlung zum Tag der Zahlung; dann parkt er wie über die Bank bezahlt, die Zahlung gibt den
+  // Rest der Steuer nach § 13b frei (#2182)
   const { lines, getrennt, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, company, buchungstag, { betriebe });
   const gesellschafter = await belegGesellschafter(tx, company, lines, getrennt && doc.payment === "privat", optionen.gbrPartnerNumber);
   const entryId = await bucheBelegzeilen(tx, company, {
@@ -60,7 +64,7 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   });
   // Leistung beim Buchen noch nicht ausgeführt: Die Vorsteuer verlässt das Zwischenkonto im Monat der Ausführung (#693),
   // nicht erst mit der Zahlung. Die Freigabe entsteht als eigene Buchung, damit der Beleg selbst unverändert bleibt.
-  if (leistungNochNichtAusgefuehrt(wieBank, positionen)) await freigabeAmAusfuehrung(tx, wieBank, company, getrennt ? doc.documentDate : null);
+  if (leistungNochNichtAusgefuehrt(wieBank, positionen)) await freigabeAmAusfuehrung(tx, wieBank, company, getrennt ? belegZahlungstag(doc) : null);
   // zahlungGetrennt wie in belegbuchungPlanen, hier für den Typ der Bezahlung
   const zahlungId = zahlungGetrennt(doc, buchungstag) ? await belegZahlungBuchen(tx, company, doc, totals.gross, gesellschafter.zahlung) : entryId;
   // Bar aus der Kasse: Zeile im Kassenbuch; lehnt ab, wenn der Bestand dadurch negativ würde

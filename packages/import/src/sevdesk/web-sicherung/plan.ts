@@ -1,11 +1,16 @@
 import { kalenderjahr } from "@haben/core/wirtschaftsjahr";
 import { isSevOrderImportable, SEV_AUFTRAG_PDF_VERSIONEN } from "../auftrag.ts";
 import type { SevdeskClient } from "../client.ts";
+import { sevProfitAndLoss, sevSettingsHistory } from "../client-einstellungen.ts";
+import { mapSevStoredDocument } from "../dateiablage.ts";
 import { sevFileExpectation } from "../dateistand.ts";
+import { mapSevSettingsHistory, sevEuerAtYearEnd } from "../einstellungen.ts";
 import { isStatus } from "../error.ts";
+import { SEV_WAY_TYPES } from "../kontaktwege.ts";
 import { isSevDunning } from "../mahnung.ts";
 import { isSevCreditNoteImportable, isSevInvoiceImportable, isSevVoucherImportable } from "../map.ts";
 import { type SevPositionenArt, sevPositionenQuelle } from "../positionen-quelle.ts";
+import { sevEmailFilter } from "../types-zusatzdaten.ts";
 import type { SevCreditNote, SevInvoice, SevOrder, SevVoucher } from "../types.ts";
 import { isSevVatReportArchivable, mapSevVatReport } from "../voranmeldung.ts";
 
@@ -78,9 +83,9 @@ export async function sevdeskSicherungsplan(
   melde(`Buchhaltungsversion ${version}. Kontakte und Artikel …`);
   await schritt("Kontakte", async () => {
     await alle(client.contactAddresses());
-    await alle(client.emailAddresses());
     await alle(client.contacts());
   });
+  for (const type of SEV_WAY_TYPES) await schritt(`Kontaktwege ${type}`, () => alle(client.communicationWays(type)));
   await schritt("Personenkonten", () => alle(client.accountingContacts()));
   await schritt("Artikel", async () => {
     await alle(client.parts());
@@ -89,14 +94,26 @@ export async function sevdeskSicherungsplan(
 
   melde("Rechnungen, Gutschriften, Belege und Aufträge …");
   const gelistet = await liste(client, schritt);
-  await belege(client, gelistet, version, schritt, melde);
-  await nurArchiv(client, schritt, melde);
+  const mitPdf = await belege(client, gelistet, version, schritt, melde);
+  const voranmeldungsjahre = await nurArchiv(client, schritt, melde);
+  await dateiablage(client, mitPdf, schritt, melde);
   await vorlagen(client, gelistet, schritt, melde);
   melde("Zahlungen und Bankumsätze …");
   await schritt("Zahlungen", async () => {
     await alle(client.checkAccountTransactionLogs());
     await alle(client.checkAccounts());
   });
+  // Korrekturen und Statusverläufe stehen nicht in der OpenAPI: Fehlt einer (404), sichert die Aufzeichnung die Antwort,
+  // und der Umzug arbeitet wie über die API ohne ihn weiter
+  const ohne404 = async (liste: AsyncGenerator<unknown>) => {
+    try {
+      await alle(liste);
+    } catch (error) {
+      if (!isStatus(error, 404)) throw error;
+    }
+  };
+  await schritt("Korrekturen", () => ohne404(client.accountingCorrections()));
+  for (const art of ["Invoice", "Voucher", "CreditNote"] as const) await schritt(`Statusverlauf ${art}`, () => ohne404(client.statusLogs(art)));
   await schritt("Bankumsätze", async () => {
     const konten = await alle(client.checkAccounts());
     await alle(client.checkAccountTransactions());
@@ -104,12 +121,36 @@ export async function sevdeskSicherungsplan(
   });
 
   const jahre = new Set<number>();
+  const alleJahre = new Set(voranmeldungsjahre);
   for (const g of gelistet) {
-    const raw = g.raw as { invoiceDate?: unknown; creditNoteDate?: unknown; voucherDate?: unknown };
-    const year = kalenderjahr(String(raw.invoiceDate ?? raw.creditNoteDate ?? raw.voucherDate ?? ""));
-    if (g.kind !== "order" && Number.isInteger(year) && year >= 2000) jahre.add(year);
+    const raw = g.raw as { invoiceDate?: unknown; creditNoteDate?: unknown; voucherDate?: unknown; orderDate?: unknown };
+    const year = kalenderjahr(String(raw.invoiceDate ?? raw.creditNoteDate ?? raw.voucherDate ?? raw.orderDate ?? ""));
+    if (!Number.isInteger(year) || year < 2000) continue;
+    alleJahre.add(year);
+    if (g.kind !== "order") jahre.add(year);
   }
+  await gewinnermittlung(client, [...alleJahre].sort(), schritt, melde);
   return { jahre: [...jahre].sort(), fehler };
+}
+
+/**
+ * Wie importSevdeskSettings: Verlauf der Einstellungen, dann je Jahr die Gewinnermittlung nach dem Stand zum Jahresende.
+ * Haben fragt Jahre mit übernommenen Belegen oder Voranmeldungen ab; der Plan nimmt jedes Jahr, das dafür in Frage kommt.
+ */
+async function gewinnermittlung(client: SevdeskClient, jahre: number[], schritt: Schritt, melde: (text: string) => void) {
+  melde("Einstellungen und Gewinnermittlung je Jahr …");
+  // Beide Endpunkte stehen nicht in der OpenAPI: 404 sichert die Aufzeichnung, ohne einen Fehler zu melden (wie importSevdeskSettings)
+  const optional404 = async <T>(run: () => Promise<T>, leer: T): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (isStatus(error, 404)) return leer;
+      throw error;
+    }
+  };
+  const verlauf = mapSevSettingsHistory((await schritt("Verlauf der Einstellungen", () => optional404(() => alle(sevSettingsHistory(client)), []))) ?? []);
+  for (const jahr of jahre)
+    await schritt(`Gewinnermittlung ${jahr}`, () => optional404(() => sevProfitAndLoss(client, jahr, sevEuerAtYearEnd(verlauf, jahr)), null));
 }
 
 type Schritt = <T>(name: string, run: () => Promise<T>) => Promise<T | null>;
@@ -128,22 +169,26 @@ async function liste(client: SevdeskClient, schritt: Schritt): Promise<Gelistet[
   return out;
 }
 
-/** Je Beleg Positionen und Dateien wie importListed und fetchSevdeskFiles, dazu die Buchungskonten (sevdesk-kontoart-abruf) */
-async function belege(client: SevdeskClient, gelistet: Gelistet[], version: string, schritt: Schritt, melde: (text: string) => void) {
+/**
+ * Je Beleg Positionen und Dateien wie importListed und fetchSevdeskFiles, dazu die Buchungskonten (sevdesk-kontoart-abruf).
+ * Gibt die Rechnungen und Gutschriften (`invoice/<id>`) zurück, deren PDF getPdf geliefert hat.
+ */
+async function belege(client: SevdeskClient, gelistet: Gelistet[], version: string, schritt: Schritt, melde: (text: string) => void): Promise<Set<string>> {
   const positionen = sevPositionenQuelle(client, gelistet as { kind: SevPositionenArt }[], gelistet as { kind: SevPositionenArt }[]);
   const konten = new Set<string>();
   const auftragsPdf = { gestoppt: false };
+  const mitPdf = new Set<string>();
   for (const [n, g] of gelistet.entries()) {
     if (n % 50 === 0) melde(`Beleg ${n + 1} von ${gelistet.length} …`);
     await schritt(`${g.kind}/${g.id}`, async () => {
       const pos = await positionen[g.kind](g.id, g.raw.sumNet);
       if (g.kind === "invoice") {
-        await client.invoicePdf(g.id);
+        if (await client.invoicePdf(g.id)) mitPdf.add(`${g.kind}/${g.id}`);
         await client.invoiceXml(g.id).catch((error: unknown) => {
           if (isStatus(error, 401)) throw error;
         });
       } else if (g.kind === "creditnote") {
-        await client.creditNotePdf(g.id);
+        if (await client.creditNotePdf(g.id)) mitPdf.add(`${g.kind}/${g.id}`);
         const raw = g.raw as { bookingCategory?: unknown; accountingType?: unknown };
         const konto = refId(raw.accountingType);
         if (String(raw.bookingCategory ?? "").toUpperCase() === "ACCOUNTING_TYPE" && konto) konten.add(konto);
@@ -176,17 +221,20 @@ async function belege(client: SevdeskClient, gelistet: Gelistet[], version: stri
     });
   }
   for (const id of [...konten].sort()) await schritt(`Buchungskonto ${id}`, () => client.accountingType(id));
+  return mitPdf;
 }
 
 /** Wie importSevdeskArchiveOnly: Mahnungen mit PDF, Voranmeldungen mit Protokoll, Steuerarten, Tags, Kontaktfelder, Verlauf */
-async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: string) => void) {
+async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: string) => void): Promise<number[]> {
   melde("Mahnungen, Voranmeldungen, Tags und Verlauf …");
+  const jahre: number[] = [];
   for (const raw of (await schritt("Mahnungen", () => alle(client.dunnings()))) ?? [])
     if (isSevDunning(raw)) await schritt(`Mahnung ${raw.id}`, () => client.invoicePdf(String(raw.id)));
   for (const raw of (await schritt("Voranmeldungen", () => alle(client.vatReports()))) ?? []) {
     if (!isSevVatReportArchivable(raw)) continue;
     await schritt(`Voranmeldung ${raw.id}`, async () => {
-      const documentId = mapSevVatReport(raw).documentId;
+      const { documentId, year } = mapSevVatReport(raw);
+      jahre.push(year);
       if (documentId) await client.document(documentId);
     });
   }
@@ -196,6 +244,25 @@ async function nurArchiv(client: SevdeskClient, schritt: Schritt, melde: (text: 
   await schritt("Kontaktfelder", () => alle(client.contactCustomFields()));
   await schritt("Eigene Kontaktfelder", () => alle(client.contactCustomFieldSettings()));
   await schritt("Verlauf", () => alle(client.feed()));
+  await schritt("Ordner der Dateiablage", () => alle(client.archiveList("DocumentFolder")));
+  await schritt("Zeiten", () => alle(client.archiveList("ContactTimeTracking")));
+  await schritt("Textvorlagen", () => alle(client.archiveList("TextTemplate")));
+  for (const { id } of (await schritt("E-Mails", () => alle(client.archiveList("Email")))) ?? [])
+    await schritt(`Anhänge der E-Mail ${id}`, () => alle(client.archiveList("Document", sevEmailFilter(String(id)))));
+  return jahre;
+}
+
+/**
+ * Wie importSevdeskFileStore: die Liste der Dateiablage und jede Datei darin. Ausgenommen sind Kopien von Rechnungen und
+ * Gutschriften, deren PDF getPdf schon geliefert hat (`mitPdf`); ob Haben sie noch braucht, entscheidet erst der Lauf.
+ */
+async function dateiablage(client: SevdeskClient, mitPdf: Set<string>, schritt: Schritt, melde: (text: string) => void) {
+  melde("Dateiablage …");
+  for (const raw of (await schritt("Dateiablage", () => alle(client.archiveList("Document")))) ?? []) {
+    const datei = mapSevStoredDocument(raw, new Map());
+    if (datei.baseObject && mitPdf.has(datei.baseObject)) continue;
+    await schritt(`Datei ${datei.documentId}`, () => client.document(datei.documentId));
+  }
 }
 
 /** Vorlagen wiederkehrender Belege und Rechnungen samt Dateien (sevdesk-dauerbelege, sevdesk-vorlagen-dateien, sevdesk-vorlagen) */

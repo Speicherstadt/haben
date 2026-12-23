@@ -1,3 +1,4 @@
+import { laufzeitVerhaeltnis, UNGEWOEHNLICHES_XML } from "@haben/core/laufzeit-vergleich";
 import { describe, expect, it } from "vitest";
 import { checkXml } from "./fake-client.ts";
 import { buildPostfachAnfrageXml, buildPostfachBestaetigungXml, parsePostfachAntwort, testabruf, postfachDateiname } from "./postfach.ts";
@@ -80,6 +81,12 @@ describe("parsePostfachAntwort", () => {
   it("kommt mit leerer Antwort zurecht", () => {
     expect(parsePostfachAntwort("")).toEqual([]);
     expect(parsePostfachAntwort("<Elster/>")).toEqual([]);
+  });
+
+  it.each(UNGEWOEHNLICHES_XML)("liest eine Antwort mit %s nicht viel langsamer und mit demselben Ergebnis", (_, ungewoehnlich, gewoehnlich) => {
+    const mit = (zusatz: string) => antwort.replace("</da:PostfachAnfrage>", `${zusatz}</da:PostfachAnfrage>`);
+    expect(parsePostfachAntwort(mit(ungewoehnlich))).toEqual(parsePostfachAntwort(antwort));
+    expect(laufzeitVerhaeltnis(parsePostfachAntwort, mit(ungewoehnlich), mit(gewoehnlich))).toBeLessThan(10);
   });
 
   it("baut Dateinamen wie viking", () => {

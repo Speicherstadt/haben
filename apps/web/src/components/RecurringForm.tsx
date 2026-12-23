@@ -14,7 +14,6 @@ import {
   type ServicePeriodMode,
   section4Note,
   fixedRate,
-  type KontaktSteuer,
   TAX_TREATMENTS,
   type TaxTreatment,
   lineAmount,
@@ -23,7 +22,7 @@ import {
 import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
-import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
+import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -41,7 +40,7 @@ import { SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import type { MarkenprofilOption } from "./ContactWeitereAngaben.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
-import { useVorlageSteuer } from "./use-vorlage-steuer.ts";
+import { useVorlageSteuer, type VorlageVorgaben } from "./use-vorlage-steuer.ts";
 
 export type RecurringValues = {
   name: string;
@@ -96,8 +95,8 @@ export function RecurringForm({
   onSubmit,
 }: {
   initial: RecurringValues;
-  /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit der Umsatzsteuer-Vorgabe des Kunden (#2512) */
-  contacts: (ContactChoice & Partial<KontaktSteuer>)[];
+  /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
+  contacts: (ContactChoice & VorlageVorgaben)[];
   /** Kopf- und Fußtexte zum Einfügen */
   textBlocks?: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */
@@ -121,7 +120,16 @@ export function RecurringForm({
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
   // § 35a EStG (#712), dieselbe Regel wie im Rechnungseditor
   const [arbeitskosten, setArbeitskosten] = useArbeitskostenSchalter(lines, setLines);
-  const { setAbschnitte, chooseContact } = useVorlageSteuer({ gespeichert: initial.contactId !== "", contacts, kleinunternehmer, v, set, setLines });
+  const { setAbschnitte, chooseContact, vorgabeHinweis } = useVorlageSteuer({
+    gespeichert: initial.contactId !== "",
+    contacts,
+    kleinunternehmer,
+    // Eine neue Vorlage beginnt mit dem Ziel aus den Firmendaten; an einer gespeicherten bleibt es ohnehin
+    firmenZahlungsziel: initial.paymentTermDays,
+    v,
+    set,
+    setLines,
+  });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
   const treatment = TAX_TREATMENTS[v.taxTreatment];
@@ -146,8 +154,7 @@ export function RecurringForm({
     event.preventDefault();
     abschnitte.vorPruefung(fehler);
     if (!check() || !valid || recurrence === null) return;
-    const exemptionReason = treatment.note === null ? "" : taxNote;
-    void abschnitte.run(() => onSubmit(gespeicherteWerte(v, recurrence, parsed, { exemptionReason, grossPrices })), erfolg);
+    void abschnitte.run(() => onSubmit(vorlageWerte(v, { recurrence, parsed, taxNote, grossPrices })), erfolg);
   }
 
   return (
@@ -161,6 +168,7 @@ export function RecurringForm({
             set={set}
             error={error}
             contacts={contacts}
+            contactHint={vorgabeHinweis}
             onChooseContact={chooseContact}
             onCreateContact={setNewContactName}
             {...(markenprofile ? { markenprofile } : {})}
@@ -216,12 +224,10 @@ export function RecurringForm({
   );
 }
 
-/** Die Vorlage, wie sie gespeichert wird: aus dem Formular, mit dem Intervall als `recurrence` und geprüften Positionen */
-function gespeicherteWerte(
+/** Was beim Speichern übergeben wird: Text zu Zahlen, und nur, was zur Umsatzsteuer und zum Modus passt */
+function vorlageWerte(
   v: FormState,
-  recurrence: string,
-  parsed: ReturnType<typeof parseLine>[],
-  { exemptionReason, grossPrices }: { exemptionReason: string; grossPrices: boolean },
+  { recurrence, parsed, taxNote, grossPrices }: { recurrence: string; parsed: ParsedLine[]; taxNote: string; grossPrices: boolean },
 ): RecurringValues {
   const { interval: _interval, intervalCount: _count, ...values } = v;
   return {
@@ -229,7 +235,7 @@ function gespeicherteWerte(
     recurrence,
     name: v.name.trim(),
     paymentTermDays: Number(v.paymentTermDays),
-    exemptionReason,
+    exemptionReason: TAX_TREATMENTS[v.taxTreatment].note === null ? "" : taxNote,
     priceMode: grossPrices ? "brutto" : "netto",
     lines: parsed.map(({ valid: _valid, ...line }) => line),
     endDate: v.endDate || null,
@@ -316,7 +322,8 @@ function RecurringLinesCard(props: {
         setNote: (note) => set({ note }),
         blocks: props.textBlocks,
         contactId: v.contactId || null,
-        platzhalterHinweis: "Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Bezeichnung und Beschreibung.",
+        platzhalterHinweis:
+          "Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Textzeile, Bezeichnung und Beschreibung.",
         platzhalter: SERIE_PLATZHALTER,
         platzhalterNamen: SERIE_NAMEN,
       }}
@@ -367,11 +374,7 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
         : v.endDate < v.nextDate
           ? "Letzte Rechnung darf nicht vor der nächsten liegen."
           : null,
-    term: !validTerm
-      ? "Zahlungsziel muss eine ganze Zahl von 0 bis 120 sein."
-      : validDate && !invoiceRecurrenceDueDate(v.nextDate, term, null)
-        ? RECURRING_DUE_DATE_ERROR
-        : null,
+    term: !validTerm ? ZAHLUNGSZIEL_FEHLER : validDate && !invoiceRecurrenceDueDate(v.nextDate, term, null) ? RECURRING_DUE_DATE_ERROR : null,
     tax: taxIssues[0] ?? null,
     exemption: befreiungFehlt(v.taxTreatment, taxNote),
   };

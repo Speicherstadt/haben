@@ -1,8 +1,8 @@
-import type { Cents } from "@haben/core";
+import { kalenderjahr, type Cents } from "@haben/core";
 import { germanDate } from "./bankverbindung.ts";
 import { amount, type XmlNode } from "./erklaerung.ts";
 import { elsterDecimal } from "./xml.ts";
-import { kalenderjahr } from "@haben/core";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /* Anlage AVEÜR zur Anlage EÜR (euer-erklaerung.ts) */
 
@@ -102,7 +102,7 @@ function beweglicheGruppe(gruppe: "kfz" | "buero" | "andere", anlagen: AveuerAnl
         (a): XmlNode => [
           "Einz",
           [
-            [einz.bez, a.bezeichnung.slice(0, 100)],
+            [einz.bez, zeichenErsetzen(a.bezeichnung, 100)],
             [einz.datum, germanDate(a.anschaffung)],
             [einz.ak, elsterDecimal(a.anschaffungskosten)],
             [einz.bwBeginn, elsterDecimal(a.buchwertBeginn)],
@@ -143,7 +143,7 @@ function sammelposten(year: number, sammel: AveuerAnlage[]): XmlNode[] {
           (a): XmlNode => [
             "Einz",
             [
-              ["E6007381", a.bezeichnung.slice(0, 100)],
+              ["E6007381", zeichenErsetzen(a.bezeichnung, 100)],
               ["E6007384", elsterDecimal(a.anschaffungskosten)],
               ["E6007385", amount(a.afa)],
               ["E6007386", elsterDecimal(a.buchwertEnde)],

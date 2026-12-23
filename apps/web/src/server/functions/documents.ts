@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   belegeMitGleicherNummer,
   belegliste,
+  belegOhneSphaere,
   betriebeDerPositionen,
   bookDocument,
   cancelDocument,
@@ -24,7 +25,9 @@ import {
   extractionAvailable,
   extractionSettings,
   getDocument,
+  kiIbanAbweichung,
   loadExtractionLimits,
+  nextExtractionAttempt,
   pageBookingIssues,
   plannedCancellationDate,
   queueExtraction,
@@ -57,7 +60,7 @@ import {
 } from "../modules/bank/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
-import { listBetriebe, listCostCenters } from "../modules/kostenstellen/index.ts";
+import { listBetriebe, kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import {
   extractionLimitsSchema,
   gbrPartnerNumberSchema,
@@ -120,6 +123,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       privatanteilAmBeleg: result.document.privateShare !== 0,
       // Nur der Zeitpunkt der Auslesung, für den Hinweis neben den Belegdaten
       extractedAt: extractedAt(extraction),
+      // Nach einem vorübergehenden Fehler: wann Haben erneut ausliest (#3627)
+      naechsterVersuch: await nextExtractionAttempt(data),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)
       lautBeleg: lautBelegGelesen(extraction),
       cancellation,
@@ -135,6 +140,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       zahlungVonHand: await zahlungVonHandMoeglich(context.user.role, { kind: "document", documentId: data }),
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
+      // Von der KI gelesene IBAN, die von der des Kontakts abweicht: nur ein Hinweis (#487)
+      kiIbanAbweichung: await kiIbanAbweichung(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.
       cancellationAllocations: result.document.lockedAt && !cancellation && result.document.payment === "bank" ? await documentBankAllocations(data) : [],
       // Was gegen einen Storno spricht; Bankzuordnungen werden nach ausdrücklicher Bestätigung mit aufgehoben.
@@ -162,6 +169,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
         : pageBookingIssues({ ...result.document, inVorlage: vorlage.inVorlage }, result.amounts, today(), result.positionen, {
             ...company,
             betriebe: betriebe ?? new Map(),
+            ohneSphaere: await belegOhneSphaere(db, company, result.positionen),
           }),
       // Wartend: Monat, auf dessen USt-Umrechnungskurs der Beleg wartet
       kursMonat,
@@ -179,7 +187,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       entnahme: privatZulaessig(company.rechtsform) ? { value: PRIVATENTNAHME, label: kategorieMitKonto(company.kontenrahmen, PRIVATENTNAHME) } : null,
       // Eigene Sachkonten (#270) zur Wahl bei der Kategorie und je Zeile der Aufteilung
       ownAccounts: (await ownAccountsOverview()).accounts,
-      kostenstellen: await listCostCenters(),
+      kostenstellen: await kostenstellenZurWahl(),
       // Die Betriebe mit ihrem Vorsteuerabzug für die Vorsteuervorschau des Entwurfs (#484); null ohne eingeschaltete Betriebe
       betriebe: betriebeAktiv(company) ? await listBetriebe() : null,
       // Vorschlag für „Neuen Lieferanten anlegen“ aus E-Rechnung oder Auslesung; die IBAN nur zum ausdrücklichen Übernehmen (#329)

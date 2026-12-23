@@ -313,6 +313,17 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(zeilen.at(-1)).toMatchObject({ description: "Anfahrt", quantity: 1000, unit_price: 0 });
   });
 
+  it("wartet bei einer Position zu 0 % als Entwurf auf die Bestätigung, ohne Mail (#3550)", async () => {
+    const lines = [...template().lines, { description: "Gerichtskosten", quantity: 1000, unit: "Psch." as const, unitPrice: 12_000, taxRate: 0 as const }];
+    const created = await recurring.createRecurring(actor, template({ mode: "festschreiben", sendByMail: true, nextDate: "2026-10-01", lines }));
+    const result = await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand);
+    expect(result).toMatchObject({ created: 1, finalized: 0, mailed: 0 });
+    expect(result.errors[0]).toContain("0 %");
+    expect(await sql`select status, number from invoices`).toEqual([{ status: "draft", number: null }]);
+    const [after] = await sql`select last_error from recurring_invoices where id = ${created.id}`;
+    expect(after?.last_error).toContain("als Entwurf angelegt");
+  });
+
   it("lässt den Entwurf stehen, wenn das Festschreiben scheitert", async () => {
     await sql`update company set iban = ''`;
     const created = await recurring.createRecurring(actor, template({ mode: "festschreiben", nextDate: "2026-10-01" }));
@@ -340,6 +351,21 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     const [after] = await sql`select last_error, next_date::text from recurring_invoices where id = ${broken.id}`;
     expect(after).toMatchObject({ next_date: "2026-10-01" });
     expect(after?.last_error).toBe(result.errors[0]!.replace(/^Kaputt: /, ""));
+  });
+
+  it("pausiert jemand die Vorlage während des Laufs, bleibt sie pausiert", async () => {
+    const created = await recurring.createRecurring(actor, template({ nextDate: "2026-09-30" }));
+    // Pausieren in der Oberfläche, während der Lauf den Entwurf anlegt: zwischen dem Lesen der Vorlage und dem Zurückschreiben
+    await sql.unsafe(`create function pause_waehrend_lauf() returns trigger language plpgsql as $$
+      begin update recurring_invoices set active = false where id = new.recurring_id; return new; end $$`);
+    await sql.unsafe("create trigger pause_waehrend_lauf after insert on invoices for each row execute function pause_waehrend_lauf()");
+    try {
+      expect((await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).created).toBe(1);
+    } finally {
+      await sql.unsafe("drop trigger pause_waehrend_lauf on invoices; drop function pause_waehrend_lauf()");
+    }
+    const [row] = await sql`select active, next_date::text as "nextDate" from recurring_invoices where id = ${created.id}`;
+    expect({ ...row }).toEqual({ active: false, nextDate: "2026-10-30" });
   });
 
   it("zwei gleichzeitige Läufe legen jeden Termin nur einmal an", async () => {

@@ -1,10 +1,13 @@
 // Beispielrechnungen aller Fälle, die Haben als E-Rechnung erzeugt: geprüft mit dem KoSIT-Validator
 // (scripts/kosit-check.ts) und als festgehaltenes XML (e-rechnung-vergleich.test.ts)
 import type { Discount } from "@haben/core";
+import { KLEINBETRAG } from "./beispielrechnungen-kleinbetrag.ts";
 import { KORREKTUREN_AUS_GESAMTSTAND, korrekturMitZuschlag } from "./beispielrechnungen-korrektur.ts";
 import { LIEFERANSCHRIFTEN } from "./beispielrechnungen-lieferanschrift.ts";
+import { NAMENSZUSAETZE } from "./beispielrechnungen-namenszusatz.ts";
 import { NULLPOSITIONEN } from "./beispielrechnungen-nullposition.ts";
 import { PAKETPREISE } from "./beispielrechnungen-paketpreis.ts";
+import { POSITIONSTEXTE } from "./beispielrechnungen-positionstexte.ts";
 import {
   discountLines,
   euBuyer,
@@ -35,6 +38,7 @@ const orderReferences = { buyerOrder: "4500012345", sellerOrder: "AN-2026-007", 
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
   ...UNTERLAGEN,
+  ...NAMENSZUSAETZE,
   "rechnung-19-zugferd": sampleDocument({ note: "Vielen Dank für die gute Zusammenarbeit." }),
   "rechnung-19-xr-cii": sampleDocument({ format: "xrechnung-cii" }),
   "rechnung-19-xr-ubl": sampleDocument({ format: "xrechnung-ubl" }),
@@ -45,14 +49,6 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
         { ...sampleDocument({ format }), paidPayment: { paidVia, paidOn: "2026-10-01" } },
       ]),
     ),
-  ),
-  // Beschreibung der Position (BT-154) unter der Bezeichnung
-  ...Object.fromEntries(
-    (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).map((format) => {
-      const doc = sampleDocument({ format });
-      doc.lines[0]!.detail = "Konzeption und Umsetzung\nlaut Rahmenvertrag RV-2026-17";
-      return [`positionstext-${format}`, doc];
-    }),
   ),
   "gemischt-19-7-zugferd": sampleDocument({ lines: mixedRateLines }),
   "gemischt-19-7-xr-cii": sampleDocument({ format: "xrechnung-cii", lines: mixedRateLines }),
@@ -362,6 +358,8 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
   ),
   ...PAKETPREISE,
   ...NULLPOSITIONEN,
+  ...POSITIONSTEXTE,
+  ...KLEINBETRAG,
 };
 
 /**

@@ -22,7 +22,7 @@ function pdfText(pdf: Uint8Array): string {
  * Steuersatz und nicht am ganzen Beleg (#3000, Nachprüfung, #3538): Zwei Positionen desselben Satzes in zwei Kostenstellen
  * sind zwei Journalzeilen, und ohne Vorsteuerabzug bucht das Journal je Satz Netto und Steuer in einem Betrag unter
  * `keineVSt`. In beiden Fällen trägt jede Zeile ihre eigene Position. Die Spalten der Zeile sind Betr. netto, USt betr.,
- * Betr. brutto, Privat brutto; `betrieblich` steht in E6003101 und wird nicht gedruckt.
+ * Betr. brutto, Privat brutto; die Summe von `betrieblich` steht unter der Jahresübersicht als Zeile zu E6003101 (#3624).
  */
 
 describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzeile (Postgres)", () => {
@@ -32,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   let kostenstellen: typeof import("../kostenstellen/index.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
   let belegeModul: typeof import("./arbeitszimmer-belege.ts");
+  let annual: typeof import("./annual.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let fileSeq = 0;
@@ -44,6 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     kostenstellen = await import("../kostenstellen/index.ts");
     aufstellung = await import("./arbeitszimmer-aufstellung.ts");
     belegeModul = await import("./arbeitszimmer-belege.ts");
+    annual = await import("./annual.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -176,6 +178,37 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const [doc] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
     await documents.bookDocument(actor, doc!.id);
     return doc!.id;
+  }
+
+  /**
+   * Ein Terminbeleg aus einem Dauerbeleg mit Frischwasser (7 %) und Abwasser (0 %), je Position die übergebene Beschreibung;
+   * der Lauf legt den Beleg an und er wird gebucht.
+   */
+  async function dauerbelegWasser(beschreibungen: readonly [string, string]) {
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      {
+        name: "Abschlag Wasser",
+        supplierName: "Hausverwaltung Muster",
+        supplierUstId: "",
+        reference: "",
+        payment: "privat",
+        amounts: [
+          { category: "arbeitszimmer", taxRate: 700, net: 30_000, tax: 2_100, description: beschreibungen[0] },
+          { category: "arbeitszimmer", taxRate: 0, net: 10_000, tax: 0, description: beschreibungen[1] },
+        ],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2025-02-10",
+        endDate: null,
+        dueDays: 0,
+      },
+      { bytes: new TextEncoder().encode("%PDF-1.4\n% Vertrag\n%%EOF\n"), filename: "wasser.pdf" },
+    );
+    await lauf.runDueDauerbelege("2025-02-10");
+    const [doc] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
+    await documents.bookDocument(actor, doc!.id);
   }
 
   it("gibt jeder Journalzeile ihren eigenen Betrag bei gleichem Steuersatz (Kostenstellen)", async () => {
@@ -345,7 +378,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(hinweis[0]).toContain("1.140,00\u00a0€");
   });
 
-  it("setzt den Hinweis der Zeile ohne Position auf das Blatt und nennt die Vorsteuer im USt-Hinweis", async () => {
+  it("setzt den Hinweis der Zeile ohne Position auf das Blatt und nennt den E6003101-Betrag", async () => {
     await beleg("2025-02-10", [betrieblich(1900, 10_000, null)], 5_000);
 
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
@@ -353,11 +386,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(blatt).toContain("stammt der Betrag aus keiner Position des Belegs");
     expect(blatt).toContain("nicht abziehbare Vorsteuer (§ 15 Abs. 4 UStG)");
     expect(blatt).toContain("9,50 €");
-    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
+    // #3624: Statt der Kontrollsumme der Vorsteuerzeilen steht die Summe von betrieblich (10.000 + 950) als E6003101-Zeile
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 109,50 €");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
+    expect((await annual.euerYear(2025)).figures.arbeitszimmer ?? 0).toBe(10_950);
     expect(blatt).not.toContain("steht nicht fest, welche Position");
   });
 
-  it("nennt im USt-Hinweis die Steuer der Position, nicht den abziehbaren Teil, und die Vorsteuer getrennt", async () => {
+  it("trennt die Steuer der Position von der nicht abziehbaren Vorsteuer und druckt die E6003101-Zeile", async () => {
     await beleg("2025-02-10", [betrieblich(1900, 10_000, null)], 5_000);
 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
@@ -367,12 +404,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
     expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil");
-    // #3574: Der Betrag steht als gebuchte Vorsteuer in den Vorsteuerzeilen, ohne Abzugsversprechen
-    expect(blatt).toContain("Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €");
-    // #3581: Wortlaut des Maintainers, nicht die abgelehnte Fassung „entspricht den im Journal erfassten Vorsteuerbeträgen“
-    expect(blatt).toContain(
-      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 9,50 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
-    );
+    expect(blatt).toContain("Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    // #3624: Die Kontrollsumme der gebuchten Vorsteuer ist entfallen; die E6003101-Zeile trägt die Summe von betrieblich
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 109,50 €");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("Kein zusätzlicher Abzug");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(blatt).not.toContain("entspricht den im Journal erfassten Vorsteuerbeträgen");
     expect(blatt).not.toContain("Die Abzugsberechtigung richtet sich");
     expect(blatt).not.toContain("entscheidet die Buchung");
@@ -390,8 +427,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   it("bucht die Vorsteuer des Mischbelegs aus den Vorsteuerzeilen und zeigt in „USt betr.“ nur die USt der Arbeitszimmer-Position", async () => {
     // Arbeitszimmer 100,00/19,00 plus Position 50,00/9,50 eines anderen Kontos: Das Journal bucht die Vorsteuer je Satz für
     // den ganzen Beleg (document-split-posting.ts), also 28,50 €. Die Spalte USt betr. zeigt nur die USt der
-    // Arbeitszimmer-Position (19,00 €). Der USt-Hinweis nennt die gebuchte Vorsteuer und sagt, dass es bei Belegen mit
-    // weiteren Positionen die Vorsteuer der ganzen Buchung ist (#3574).
+    // Arbeitszimmer-Position (19,00 €). #3624: Die Kontrollsumme der ganzen Buchung ist entfallen; die E6003101-Zeile
+    // trägt die betriebliche Summe des Arbeitszimmers, nicht die Vorsteuer des Mischbelegs.
     await beleg("2025-02-10", [
       betrieblich(1900, 10_000, null),
       { category: "software", ownAccountId: null, taxRate: 1900, net: 5_000, description: "Lizenz", parentId: null },
@@ -402,15 +439,37 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(zeilen).toHaveLength(1);
     expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, betrieblich: 10_000 });
     expect(a.zusammenfassung.vorsteuerAbziehbar).toBe(2_850);
+    expect((await annual.euerYear(2025)).figures.arbeitszimmer ?? 0).toBe(10_000);
     const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
     const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
-    expect(blatt).toContain(
-      "Die gebuchte Vorsteuer aus den Vorsteuerzeilen derselben Buchungen beträgt 28,50 €. Ob sie abziehbar ist, richtet sich nach § 15 UStG.",
-    );
-    expect(blatt).toContain("Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal");
-    // #3574: Der Betrag ist beim Mischbeleg die Vorsteuer der ganzen Buchung, auch wenn „USt betr.“ nur 19,00 € zeigt
-    expect(blatt).toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
+    expect(blatt).toContain("USt betr.");
+    expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 100,00 €");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("Kein zusätzlicher Abzug; die Zahlen des Blatts stehen so im Journal");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
     expect(blatt).not.toContain("ganze Vorsteuer des Belegs");
+  });
+
+  it("druckt bei Kleinunternehmer ohne Vorsteuerabzug den Bruttobetrag als E6003101-Zeile und trifft damit die Anlage EÜR (#3624)", async () => {
+    await sql`update company set kleinunternehmer = true where id = 1`;
+    // 19 % 300,00 + 300,00 privat und 7 % 100,00 + 100,00 privat: ohne Vorsteuerabzug bucht das Journal je Satz brutto
+    await beleg("2025-02-10", [betrieblich(1900, 30_000, null), entnahme(1900, 30_000, 1), betrieblich(700, 10_000, null), entnahme(700, 10_000, 3)]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen.reduce((summe, z) => summe + z.betrieblich, 0)).toBe(46_400);
+    // Die Nettosumme der Zeilen ist 400,00 €, in E6003101 stehen 464,00 € brutto
+    expect(a.zusammenfassung.netto).toBe(40_000);
+    expect(a.zusammenfassung.brutto).toBe(46_400);
+    expect((await annual.euerYear(2025)).figures.arbeitszimmer ?? 0).toBe(46_400);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: 464,00 €");
+    expect(blatt).toContain("USt betr.");
+    expect(blatt).toContain("Die Spalte „USt betr.“ zeigt die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG.");
+    expect(blatt).not.toContain("Die gebuchte Vorsteuer");
+    expect(blatt).not.toContain("(bei Belegen mit weiteren Positionen die Vorsteuer der ganzen Buchung)");
   });
 
   it("nennt die Zeile nach dem Dauerbeleg und in der Referenz die Datei, wenn Beschreibung und Rechnungsnummer fehlen", async () => {
@@ -440,6 +499,37 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(zeilen[0]).toMatchObject({ bezeichnung: "Miete Februar", referenz: "miete.pdf" });
     // Der Kurztext nennt bei einem Dauerbeleg die Vorlage, nicht die einzelne Positionsbeschreibung
     expect(a.belege[0]!.kurztext).toBe("Hausverwaltung Muster · Miete Arbeitszimmer");
+  });
+
+  it("trennt Frischwasser und Abwasser in der Jahresübersicht nach ihrer Beschreibung und beschriftet die Zeilen damit (#3612)", async () => {
+    await dauerbelegWasser(["Frischwasser", "Abwasser"]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    // Beide Positionen desselben Terminbelegs stehen als eigene Buchungszeilen und in der Jahresübersicht getrennt
+    expect(
+      alleZeilen(a)
+        .map((z) => [z.bezeichnung, z.netto, z.steuer])
+        .sort(),
+    ).toEqual([
+      ["Abwasser", 10_000, 0],
+      ["Frischwasser", 30_000, 2_100],
+    ]);
+    expect(a.jahresuebersicht.map((u) => [u.buchung, u.summe.netto, u.summe.steuer]).sort()).toEqual([
+      ["Abwasser", 10_000, 0],
+      ["Frischwasser", 30_000, 2_100],
+    ]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Frischwasser");
+    expect(blatt).toContain("Abwasser");
+  });
+
+  it("führt zwei unbeschriebene Dauerbeleg-Positionen wie bisher unter dem Vorlagennamen zusammen (#3612)", async () => {
+    await dauerbelegWasser(["", ""]);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(alleZeilen(a).map((z) => z.bezeichnung)).toEqual(["Abschlag Wasser", "Abschlag Wasser"]);
+    expect(a.jahresuebersicht.map((u) => [u.buchung, u.summe.netto, u.summe.steuer])).toEqual([["Abschlag Wasser", 40_000, 2_100]]);
   });
 
   it("gibt der Referenz den vollständigen Dateinamen vor der Vertragsnummer des Dauerbelegs (#3600)", async () => {
@@ -623,5 +713,200 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     });
     const b = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(alleZeilen(b)[0]!.referenz).toBe("Beleg vom 10.02.2025");
+  });
+
+  it("liest einen Altbestand-Beleg ohne Positionen aus Kategorie und Beträgen", async () => {
+    // Beleg aus der Zeit vor #1975: Kategorie und Privatanteil stehen am Beleg, Positionen gibt es nicht. Das Journal
+    // bucht ihn korrekt; die Aufstellung nimmt Satz, Netto, Steuer und Entnahme aus denselben Werten.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 0 where id = ${docId}`;
+    });
+    const [doc] = await sql<{ filename: string }[]>`select filename from documents where id = ${id}`;
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, betrieblich: 10_000 });
+    expect(a.zusammenfassung).toEqual({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, gesamt: 11_900, vorsteuerAbziehbar: 1_900 });
+    expect(a.belege.map((b) => b.referenz)).toEqual([doc!.filename]);
+  });
+
+  /** Die Zeilen, die das Journal zu einem Beleg gebucht hat: Konto, Steuerschlüssel und Betrag */
+  async function journalZeilen(id: string) {
+    const zeilen = await sql<
+      { account: string; tax_code: string | null; debit: number; credit: number }[]
+    >`select l.account, l.tax_code, l.debit, l.credit from journal_lines l
+      join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${id}`;
+    const summe = (account: string) => zeilen.filter((z) => z.account === account).reduce((s, z) => s + z.debit - z.credit, 0);
+    return { privat: summe("1800"), aufwand: summe("4288"), vorsteuer: summe("1576") };
+  }
+
+  it("rechnet den Privatanteil eines Altbestandsbelegs ohne Positionen wie das Journal", async () => {
+    // Altbestand mit Privatanteil am Beleg (50 %): gebucht wird über den Prozentsatz am Beleg (privatteil), der Aufwand
+    // steht mit seinem betrieblichen Netto, die Entnahme brutto auf 1800. Die Aufstellung zeigt dieselben Werte.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 50 where id = ${docId}`;
+    });
+    expect(await journalZeilen(id)).toEqual({ privat: 5_950, aufwand: 5_000, vorsteuer: 950 });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 5_000, steuer: 950, brutto: 5_950, privat: 5_950, betrieblich: 5_000 });
+    expect(a.zusammenfassung).toEqual({ netto: 5_000, steuer: 950, brutto: 5_950, privat: 5_950, gesamt: 11_900, vorsteuerAbziehbar: 950 });
+  });
+
+  it("trifft bei einem Altbestandsbeleg ohne Positionen die Rundung des Journals (Privatanteil getrennt auf Netto und Steuer)", async () => {
+    // 10,04 € netto und 1,91 € Steuer zu 10 % privat: Das Journal rundet den Prozentsatz getrennt auf Netto und Steuer
+    // (belegAnteile) — 1,00 € + 0,19 € privat, 9,04 € netto und 1,72 € Vorsteuer betrieblich. Vom Brutto gerundet wären
+    // es 1,20 € privat und 9,03 € netto (bruttoAnteile); die Aufstellung muss die gebuchten Werte tragen.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 1_004, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 10 where id = ${docId}`;
+    });
+    expect(await journalZeilen(id)).toEqual({ privat: 119, aufwand: 904, vorsteuer: 172 });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 904, steuer: 172, brutto: 1_076, privat: 119, betrieblich: 904 });
+    expect(a.zusammenfassung).toEqual({ netto: 904, steuer: 172, brutto: 1_076, privat: 119, gesamt: 1_195, vorsteuerAbziehbar: 172 });
+  });
+
+  it("lässt einen Altbestandsbeleg ohne Beträge ohne Position, statt eine Nullposition zu 19 % zu zeigen", async () => {
+    // Ohne document_amounts kennt die Aufstellung keine Beträge zum Beleg; gebucht wurde er trotzdem (Altbestand vor der
+    // Betragstabelle). Die Zeile trägt ihren gebuchten Betrag wie vor #3624, ohne Position — keine 0,00-Zeile aus einer
+    // erfundenen Nullposition zu 19 %. Die Trigger der GoBD halten den gebuchten Beleg fest, deshalb hier kurz aus.
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {});
+    await sql.begin(async (tx) => {
+      await tx`alter table documents disable trigger user`;
+      await tx`alter table document_amounts disable trigger user`;
+      await tx`alter table document_splits disable trigger user`;
+      await tx`delete from document_splits where document_id = ${id}`;
+      await tx`delete from document_amounts where document_id = ${id}`;
+      await tx`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 0 where id = ${id}`;
+      await tx`alter table documents enable trigger user`;
+      await tx`alter table document_amounts enable trigger user`;
+      await tx`alter table document_splits enable trigger user`;
+    });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 0, brutto: 10_000, privat: 0, betrieblich: 10_000 });
+  });
+
+  it("teilt den Privatanteil eines Altbestandsbelegs mit mehreren Sätzen je Satz wie das Journal", async () => {
+    // Altbestand mit 19 %, 7 % und 0 % am selben Beleg, 30 % privat: Das Journal rundet den Anteil je Satz getrennt
+    // (belegAnteile) und bucht 0 % ohne Vorsteuer; das Blatt braucht je Satz eine Zeile mit denselben Werten.
+    const id = await beleg(
+      "2025-02-10",
+      [betrieblich(1900, 1_004, null, "Miete AZ"), betrieblich(700, 2_333, null, "Strom AZ"), betrieblich(0, 500, null, "Beitrag AZ")],
+      null,
+      {},
+      async (docId) => {
+        await sql`delete from document_splits where document_id = ${docId}`;
+        await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 30 where id = ${docId}`;
+      },
+    );
+    const konten = await sql<{ account: string; debit: number; credit: number }[]>`select l.account, l.debit, l.credit
+      from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${id}`;
+    const summe = (konto: string) => konten.filter((z) => z.account === konto).reduce((s, z) => s + z.debit - z.credit, 0);
+    expect({ entnahme: summe("1800"), aufwand: summe("4288"), vorsteuer19: summe("1576"), vorsteuer7: summe("1571") }).toEqual({
+      entnahme: 1_257,
+      aufwand: 2_686,
+      vorsteuer19: 134,
+      vorsteuer7: 114,
+    });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a).sort((x, y) => y.netto - x.netto);
+    expect(zeilen).toHaveLength(3);
+    expect(zeilen.map((z) => [z.netto, z.steuer, z.privat, z.betrieblich])).toEqual([
+      [1_633, 114, 749, 1_633],
+      [703, 134, 358, 703],
+      [350, 0, 150, 350],
+    ]);
+    expect(a.zusammenfassung).toEqual({ netto: 2_686, steuer: 248, brutto: 2_934, privat: 1_257, gesamt: 4_191, vorsteuerAbziehbar: 248 });
+  });
+
+  it("führt einen Altbestandsbeleg mit 100 % Privatanteil nicht im Blatt, das Journal bucht ihn ganz auf 1800", async () => {
+    // 100 % privat an einem Altbestandsbeleg: Das Journal setzt den ganzen Bruttobetrag auf 1800 und bucht nichts als
+    // Aufwand oder Vorsteuer. Ohne Arbeitszimmer-Journalzeile erscheint der Beleg nicht im Blatt — eine bekannte Grenze,
+    // die nur der Beleg daneben zeigt; dokumentiert in docs/pauschalen.md. Vor #3624 fiel er an derselben Stelle weg.
+    await beleg("2025-03-10", [betrieblich(1900, 10_000, null, "Miete AZ")]);
+    const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 100 where id = ${docId}`;
+    });
+    expect(await journalZeilen(id)).toEqual({ privat: 11_900, aufwand: 0, vorsteuer: 0 });
+    // `belege()` selbst führt den Beleg nicht: die Grenze hängt nicht erst an der Kandidatenauswahl des Blatts
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    expect((await belegeModul.belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belegeModul.belege>[1])).has(id)).toBe(false);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen.map((z) => z.datum)).toEqual(["2025-03-10"]);
+    expect(a.belege).toHaveLength(1);
+  });
+
+  it("hält einen Altbestandsbeleg unter 100 % Privatanteil in belege(), führt ihn im Blatt aber nicht ohne Aufwandszeile", async () => {
+    // 1 Cent netto zu 0 % bei 50 % Privatanteil: Das Journal bucht 1 Cent Entnahme auf 1800 und keinen Aufwand; belege()
+    // trägt die Gruppe mit privat 1, weil die Grenze an privateShare === 100 hängt. Das Blatt führt den Beleg nicht, weil
+    // ihm die Arbeitszimmer-Journalzeile fehlt — dieselbe Grenze wie bei 100 % (docs/pauschalen.md).
+    const id = await beleg("2025-02-10", [betrieblich(0, 1, null, "Miete AZ")], null, {}, async (docId) => {
+      await sql`delete from document_splits where document_id = ${docId}`;
+      await sql`update documents set category = 'arbeitszimmer', own_account_id = null, private_share = 50 where id = ${docId}`;
+    });
+    expect(await journalZeilen(id)).toEqual({ privat: 1, aufwand: 0, vorsteuer: 0 });
+    const aufwand = await sql`
+      select 1 from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${id} and l.account = '4288'`;
+    expect(aufwand).toHaveLength(0);
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const eintrag = (await belegeModul.belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belegeModul.belege>[1])).get(id);
+    expect(eintrag?.gruppen).toEqual([expect.objectContaining({ satz: 0, netto: 0, steuer: 0, privat: 1 })]);
+    expect(await aufstellung.arbeitszimmerAufstellungJahr(2025)).toBeNull();
+  });
+
+  it("erhält den Plural freier Positionstexte im Belegverzeichnis des PDF (#3745)", async () => {
+    await beleg("2025-02-10", [betrieblich(700, -10_000, null, "Gutschriften für Frischwasser"), betrieblich(0, -5_000, null, "Gutschriften für Abwasser")]);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const blatt = pdfText(datei.pdf).replace(/\s+/g, " ");
+    expect(blatt).toContain("Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser");
+  });
+
+  it("gibt die Gruppenbeschreibungen eines Belegs als `bezeichnungen` an die Quelle und nennt beide im Kurztext (#3745)", async () => {
+    // Zwei Positionen zu 7 % und 0 % in einem gewöhnlichen Beleg: `Beleg.beschreibung` trägt nur die erste,
+    // die Quelle bekommt alle Gruppenbeschreibungen und der Kurztext nennt beide.
+    const id = await beleg("2025-02-10", [betrieblich(700, 10_000, null, "Frischwasser"), betrieblich(0, 5_000, null, "Abwasser")]);
+
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { schema } = await import("../../db/index.ts");
+    const { quelleFuerDokument } = await import("./arbeitszimmer-aufstellung-zeilen.ts");
+    const eintrag = (await belegeModul.belege([id], drizzle(sql, { schema }) as unknown as Parameters<typeof belegeModul.belege>[1])).get(id)!;
+    expect(eintrag.gruppen.map((g) => g.beschreibung)).toEqual(["Frischwasser", "Abwasser"]);
+    expect(eintrag.beschreibung).toBe("Frischwasser");
+    expect(quelleFuerDokument(id, eintrag)).toMatchObject({ beschreibung: "Frischwasser", bezeichnungen: ["Frischwasser", "Abwasser"] });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.belege.map((b) => b.kurztext)).toEqual(["Hausverwaltung Muster · Frischwasser und Abwasser"]);
+  });
+
+  it("zählt eine eigenständige Privatentnahme ohne Verweis nicht als Privatanteil des Arbeitszimmers", async () => {
+    // Eine losgelöste Zeile `privatentnahme` gehört zu keiner Arbeitszimmer-Position; das Journal bucht sie auf 1800, der
+    // Arbeitszimmer-Aufwand bleibt voll betrieblich. Als bekannte Grenze in docs/pauschalen.md beschrieben.
+    await beleg("2025-02-10", [
+      betrieblich(1900, 10_000, null, "Miete AZ"),
+      { category: "software", ownAccountId: null, taxRate: 1900, net: 20_000, description: "Lizenz", parentId: null },
+      { category: "privatentnahme", ownAccountId: null, taxRate: 1900, net: 5_000, tax: 950, description: "privat", parentId: null },
+    ]);
+    const b = await sql<
+      { account: string; debit: number; credit: number }[]
+    >`select l.account, l.debit, l.credit from journal_lines l where l.account = '1800'`;
+    expect(b.reduce((s, z) => s + z.debit - z.credit, 0)).toBe(5_950);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = alleZeilen(a);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({ netto: 10_000, steuer: 1_900, brutto: 11_900, privat: 0, betrieblich: 10_000 });
   });
 });

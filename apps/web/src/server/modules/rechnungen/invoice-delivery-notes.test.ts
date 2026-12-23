@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein an Rechnungsentwurf hängen (Pos
 
   beforeEach(async () => {
     await leeren(sql)`truncate invoice_attachments, invoice_lines, invoices, invoice_number_counters, delivery_notes, delivery_note_drafts,
-      order_confirmations, documents, contact_versions, contacts, company, audit_log cascade`;
+      order_confirmations, documents, contact_versions, contacts, company, audit_log, order_confirmation_number_counters, delivery_note_number_counters cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
@@ -44,8 +44,9 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein an Rechnungsentwurf hängen (Pos
     rheinpixel = await kontakt("Rheinpixel GmbH", "10002");
   });
 
-  async function kontakt(name: string, kundennummer: string) {
+  async function kontakt(name: string, kundennummer: string, language: "de" | "en" = "de") {
     const { id } = await contacts.createContact(actor, {
+      language,
       kundennummer,
       name,
       strasse: "Hafenstraße 5",
@@ -118,6 +119,16 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein an Rechnungsentwurf hängen (Pos
 
     expect(await lieferscheine.attachDeliveryNoteToInvoice(actor, id, note.id)).toMatchObject({ id: added.id, duplicate: true });
     expect(await attachments.listInvoiceAttachments(id)).toHaveLength(1);
+  });
+
+  it("nennt den Anhang in der Sprache des Lieferscheins und ohne den Betrieb, anders als beim Herunterladen (#2535)", async () => {
+    const harbour = await kontakt("Harbour Labs Ltd", "10003", "en");
+    const note = await lieferschein(harbour);
+    const { id } = await entwurf(harbour);
+    const added = await lieferscheine.attachDeliveryNoteToInvoice(actor, id, note.id);
+    expect(added.filename).toBe("Delivery-note-LS-2026-001.pdf");
+    expect(await attachments.listInvoiceAttachments(id)).toMatchObject([{ id: added.id, filename: "Delivery-note-LS-2026-001.pdf" }]);
+    expect((await notes.deliveryNoteFile(note.id)).filename).toBe("Delivery-note-LS-2026-001-Testfirma.pdf");
   });
 
   it("führt den Stand des Entwurfs mit, wie beim Hochladen (basis)", async () => {

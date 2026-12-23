@@ -7,7 +7,9 @@ import {
   mapSevContact,
   mapSevCreditNote,
   mapSevInvoice,
+  mapSevPaymentState,
   mapSevVoucher,
+  sameSevPaymentState,
   sevNumber,
 } from "./map.ts";
 import { sevContactSchema, sevCreditNoteSchema, sevInvoiceSchema, sevVoucherSchema } from "./types.ts";
@@ -47,7 +49,7 @@ describe("Grundbausteine", () => {
 });
 
 describe("mapSevContact", () => {
-  it("nimmt Firmennamen, sonst Vor- und Nachname, mit Adresse, Land und Haupt-E-Mail", () => {
+  it("nimmt Firmennamen, sonst Vor- und Nachname, mit Adresse und Land", () => {
     const org = sevContactSchema.parse({ id: 7, name: "Berliner Kindl GmbH", category: { id: "3" }, customerNumber: "1001", vatNumber: "DE123456789" });
     const person = sevContactSchema.parse({ id: "8", surename: "Erika", familyname: "Mustermann" });
     const addresses = firstByContact([
@@ -60,11 +62,7 @@ describe("mapSevContact", () => {
         country: { id: 1, objectName: "StaticCountry", code: "de" },
       },
     ]);
-    const mails = firstByContact([
-      { id: 1, contact: { id: 7 }, type: "EMAIL", value: "info@example.com", main: false },
-      { id: 2, contact: { id: 7 }, type: "EMAIL", value: "rechnung@example.com", main: "1" },
-    ]);
-    expect(mapSevContact(org, addresses.get("7"), mails.get("7"))).toEqual({
+    expect(mapSevContact(org, addresses.get("7"))).toEqual({
       sevdeskId: "7",
       name: "Berliner Kindl GmbH",
       kundennummer: "1001",
@@ -73,7 +71,6 @@ describe("mapSevContact", () => {
       plz: "10115",
       ort: "Berlin",
       land: "DE",
-      email: "rechnung@example.com",
       ustId: "DE123456789",
       steuernummer: "",
     });
@@ -266,5 +263,51 @@ describe("mapSevInvoice ohne Positionen", () => {
 
   it("lässt 0, wenn der Kopf keinen bekannten Satz trägt", () => {
     expect(taxesFor("100", "12.34", "112.34")).toEqual([{ rate: 0, net: 10_000, tax: 1_234 }]);
+  });
+});
+
+describe("Zahlungsstand aus einem späteren Abruf (#2645)", () => {
+  const offen = { status: "200", paidAmount: 0, payDate: null, sumGross: "119" };
+  const bezahlt = { status: "1000", paidAmount: 119, payDate: "2025-12-15T00:00:00+01:00", sumGross: "119" };
+
+  it("rechnet gegen den archivierten Betrag, auch mit dessen Vorzeichen", () => {
+    expect(mapSevPaymentState(offen, 11_900, "119")).toEqual({ status: "open", payment: { status: "open", openAmount: 11_900, paidDate: null, items: [] } });
+    expect(mapSevPaymentState({ ...offen, paidAmount: "50.00" }, 11_900, "119").payment).toMatchObject({ status: "partlyPaid", openAmount: 6_900 });
+    expect(mapSevPaymentState(bezahlt, 11_900, "119")).toMatchObject({
+      status: "paid",
+      payment: { status: "balanced", openAmount: 0, paidDate: "2025-12-15" },
+    });
+    expect(mapSevPaymentState({ ...offen, paidAmount: 50 }, -11_900, "119").payment.openAmount).toBe(-6_900);
+  });
+
+  it.each([
+    ["andere Schreibweise des Betrags", { ...bezahlt, paidAmount: "119.00" }, true],
+    ["Betrag mit Vorzeichen der Zahlung", { ...bezahlt, paidAmount: -119 }, true],
+    ["anderes Zahldatum", { ...bezahlt, payDate: "2026-01-02T00:00:00+01:00" }, false],
+    ["anderer Betrag", { ...bezahlt, paidAmount: 118 }, false],
+    ["nicht mehr bezahlt", { ...bezahlt, status: "750" }, false],
+  ])("vergleicht zwei Abrufe: %s", (_, neu, gleich) => {
+    expect(sameSevPaymentState(bezahlt, neu)).toBe(gleich);
+  });
+
+  // Gutschriften haben kein paidAmount; ein in sevDesk geänderter Beleg passt nicht mehr zum archivierten Betrag
+  it.each([
+    ["ohne Betrag", { ...offen, status: "750", paidAmount: undefined }],
+    ["zu einem inzwischen höheren Beleg", { ...offen, status: "750", paidAmount: 119, sumGross: "238" }],
+  ])("führt eine Teilzahlung %s als teilweise bezahlt mit dem ganzen Betrag offen", (_, raw) => {
+    expect(mapSevPaymentState(raw, 11_900, "119").payment).toEqual({ status: "partlyPaid", openAmount: 11_900, paidDate: null, items: [] });
+    expect(sameSevPaymentState(offen, raw)).toBe(false);
+  });
+
+  it("wertet einen anderen Belegbetrag nur bei einer Teilzahlung als Änderung", () => {
+    const teil = { ...offen, status: "750", paidAmount: 50 };
+    expect(sameSevPaymentState(teil, { ...teil, sumGross: "119.00" })).toBe(true);
+    expect(sameSevPaymentState(teil, { ...teil, sumGross: "238" })).toBe(false);
+    expect(sameSevPaymentState(offen, { ...offen, sumGross: "238" })).toBe(true);
+    expect(sameSevPaymentState(bezahlt, { ...bezahlt, sumGross: "238" })).toBe(true);
+  });
+
+  it("wertet teilbezahlt und offen nicht als Änderung, solange der bezahlte Betrag gleich ist", () => {
+    expect(sameSevPaymentState(offen, { ...offen, status: "750", paidAmount: "0" })).toBe(true);
   });
 });

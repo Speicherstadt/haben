@@ -37,6 +37,9 @@ export interface InstanzStand {
     invoiceNumberFormat: string;
     quoteNumberFormat: string;
     deliveryNoteNumberFormat: string;
+    orderConfirmationNumberFormat: string;
+    orderConfirmationCounterRunning: boolean;
+    deliveryNoteCounterRunning: boolean;
     invoiceCounterRunning: boolean;
     quoteCounterRunning: boolean;
     invoiceCounterPerCustomer: boolean;
@@ -48,7 +51,7 @@ export interface InstanzStand {
   } | null;
   sso: boolean;
   zugaenge: Zugang[];
-  tokens: { name: string; scopes: string[]; finalizeSource: string | null; expiresAt: Date }[];
+  tokens: { name: string; scopes: string[]; finalizeSource: string | null; finalizeUnpaid: boolean; expiresAt: Date }[];
   datenbank: DatabaseAccessInfo;
   backup: BackupOverview;
   versionen: AppVersionEntry[];
@@ -61,7 +64,8 @@ export interface InstanzStand {
   ablage: { origin: string; since: Date } | null;
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
-  bankkonten: { name: string; purpose: string }[];
+  /** Ohne Klick: Zahlungseingänge (autoAllocationEnabled) und PayPal-Gebühren (autoFeeBookingEnabled), außer am stillgelegten Konto */
+  bankkonten: { name: string; purpose: string; autoAllocationEnabled: boolean; autoFeeBookingEnabled: boolean; closedOn: string | null }[];
   /** Kassenbuch (#3363), null ohne Zeilen; uebernommen: mit Zeilen aus einem Umzug, deren Erfassung der Tag der Übernahme ist */
   kasse: { uebernommen: boolean } | null;
   bankabruf: { aspspName: string; status: string; validUntil: Date | null; lastSyncAt: Date | null }[];
@@ -88,6 +92,9 @@ async function company(): Promise<InstanzStand["company"]> {
       invoiceNumberFormat: c.invoiceNumberFormat,
       quoteNumberFormat: c.quoteNumberFormat,
       deliveryNoteNumberFormat: c.deliveryNoteNumberFormat,
+      orderConfirmationNumberFormat: c.orderConfirmationNumberFormat,
+      orderConfirmationCounterRunning: c.orderConfirmationCounterRunning,
+      deliveryNoteCounterRunning: c.deliveryNoteCounterRunning,
       invoiceCounterRunning: c.invoiceCounterRunning,
       quoteCounterRunning: c.quoteCounterRunning,
       invoiceCounterPerCustomer: c.invoiceCounterPerCustomer,
@@ -111,11 +118,11 @@ async function zugaenge(): Promise<Zugang[]> {
   return accounts.map((a) => ({ name: a.name, email: a.email, role: a.role, createdAt: a.createdAt, lockedAt: a.lockedAt, lastLoginAt: a.lastLoginAt }));
 }
 
-/** Nur gültige Tokens: Name, Rechte samt Quelle zum Festschreiben und Ablauf, nie Hash oder Anfang des Tokens */
+/** Nur gültige Tokens: Name, Rechte samt Quelle des Dienstes (QUELLEN_RECHTE) und Ablauf, nie Hash oder Anfang des Tokens */
 async function tokens(now: Date) {
   const t = schema.mcpTokens;
   const rows = await db
-    .select({ name: t.name, scopes: t.scopes, finalizeSource: t.finalizeSource, expiresAt: t.expiresAt })
+    .select({ name: t.name, scopes: t.scopes, finalizeSource: t.finalizeSource, finalizeUnpaid: t.finalizeUnpaid, expiresAt: t.expiresAt })
     .from(t)
     .where(and(isNull(t.revokedAt), isNull(t.disabledAt)))
     .orderBy(t.createdAt);
@@ -154,7 +161,17 @@ async function voranmeldungenGesendet(): Promise<number> {
 
 async function bankkonten() {
   const a = schema.bankAccounts;
-  return db.select({ name: a.name, purpose: a.purpose }).from(a).where(isNull(a.excludedAt)).orderBy(a.createdAt);
+  return db
+    .select({
+      name: a.name,
+      purpose: a.purpose,
+      autoAllocationEnabled: a.autoAllocationEnabled,
+      autoFeeBookingEnabled: a.autoFeeBookingEnabled,
+      closedOn: a.closedOn,
+    })
+    .from(a)
+    .where(isNull(a.excludedAt))
+    .orderBy(a.createdAt);
 }
 
 async function kasse(): Promise<InstanzStand["kasse"]> {

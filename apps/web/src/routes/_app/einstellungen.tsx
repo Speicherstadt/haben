@@ -63,12 +63,12 @@ import { getZugaenge } from "../../server/functions/zugang.ts";
 import { getExtractionSettings } from "../../server/functions/documents.ts";
 import { getVatPeriod } from "../../server/functions/vat.ts";
 import { CompanyForm } from "../../components/firma/FirmaForm.tsx";
+import { BelegtexteCard } from "../../components/BelegtexteCard.tsx";
 import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
 import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
-import { UnitsCard } from "../../components/UnitsCard.tsx";
-import { getUnits } from "../../server/functions/units.ts";
+import { loadStammdaten, StammdatenBereich } from "./-stammdaten-bereich.tsx";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
 import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
@@ -124,7 +124,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       ownAccounts,
       costCenters,
       betriebe,
-      units,
+      stammdaten,
       bankverbindungen,
       migration,
       webhooks,
@@ -150,7 +150,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getOwnAccounts(),
       getCostCenters(),
       getBetriebe(),
-      getUnits(),
+      loadStammdaten(),
       getBankverbindungen(),
       deps.umzug ? getMigration({ data: {} }) : null,
       getWebhookSettings(),
@@ -178,7 +178,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       ownAccounts,
       costCenters,
       betriebe,
-      units,
+      ...stammdaten,
       bankverbindungen,
       migration,
       webhooks,
@@ -256,6 +256,7 @@ function SettingsPage() {
     ablage,
     neueInstanz,
     migration,
+    tags,
   } = Route.useLoaderData();
   const search = Route.useSearch();
   const bereich = search.bereich ?? "firma";
@@ -288,24 +289,16 @@ function SettingsPage() {
           )}
           {bereich === "rechnungen" && (
             <>
-              <NumberingCard numbering={numbering.invoice} />
-              <NumberingCard numbering={numbering.quote} />
-              <NumberFormatCard
-                invoice={company.invoiceNumberFormat}
-                quote={company.quoteNumberFormat}
-                invoiceRunning={company.invoiceCounterRunning}
-                quoteRunning={company.quoteCounterRunning}
-                invoicePerCustomer={company.invoiceCounterPerCustomer}
-                quotePerCustomer={company.quoteCounterPerCustomer}
-                deliveryNote={company.deliveryNoteNumberFormat}
-                date={numbering.invoice.date}
-              />
-              <UnitsCard units={units} />
+              {([numbering.invoice, numbering.quote, numbering.orderConfirmation, numbering.deliveryNote] as const).map((kreis) => (
+                <NumberingCard key={kreis.kind} numbering={kreis} />
+              ))}
+              <NumberFormatCard company={company} date={numbering.invoice.date} />
               <PlanTemplatesCard templates={company.paymentPlanTemplates} />
               <InvoiceAttachments kind="standard" attachments={quoteDefaultAttachments} editable />
               <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
             </>
           )}
+          {bereich === "belegtexte" && <BelegtexteCard texte={company.belegtexte} />}
           {bereich === "gestaltung" && <GestaltungBereich />}
           {bereich === "elster" && (
             <>
@@ -347,6 +340,7 @@ function SettingsPage() {
             </>
           )}
           {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
+          {bereich === "stammdaten" && <StammdatenBereich tags={tags} units={units} />}
           {bereich === "seiten" && <EigeneSeitenCard pages={eigeneSeiten} />}
           {bereich === "waehrung" && (
             <>

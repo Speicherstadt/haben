@@ -176,6 +176,15 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: true },
       // Betriebs-/Heizkostenabrechnung und Wasser-Jahresabrechnung: echte Rechnungen ohne Hinweis
       { rechnungsnummer: "R-2", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: false },
+      // Widersprüchliche KI-Antwort: Abrechnung gefüllt und dazu das Kein-Beleg-Flag mit eigener Rechnungsnummer
+      {
+        rechnungsnummer: "R-9",
+        vertragsnummer: [],
+        kuenftigeForderung: false,
+        abschlagszahlung: true,
+        keinBeleg: true,
+        abrechnung: { aufwand: "119.00", zahlungen: null, saldo: null },
+      },
     ];
     const erwartet = new Map<string, boolean>();
     let nr = 0;
@@ -192,6 +201,80 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     const rows = await dbMod.db.select({ id: schema.documents.id, wert: vorlage.inVorlageSql(schema.documents) }).from(schema.documents);
     expect(rows).toHaveLength(faelle.length);
     for (const row of rows) expect(row.wert, `Beleg ${row.id}`).toBe(erwartet.get(row.id));
+  });
+
+  it("eine Zeitraum-Abrechnung mit Abschlagszahlung ist an derselben Datei nicht In Vorlage (#3767)", async () => {
+    // Fester Erwartungswert, nicht aus belegEinordnung abgeleitet: Der SQL-Spiegel muss den Guard selbst tragen.
+    const abrechnung = { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" };
+    const faelle: { extra: string; extraction: Record<string, unknown>; erwartet: boolean }[] = [
+      { extra: "abrechnung", extraction: { ...HINWEIS, abrechnung }, erwartet: false },
+      {
+        extra: "kuenftige-forderung",
+        extraction: { ...HINWEIS, kuenftigeForderung: true, abschlagszahlung: false, abrechnung },
+        erwartet: false,
+      },
+      // Gegenprobe ohne Abrechnung: derselbe Abschlagshinweis bleibt und der Beleg ist In Vorlage
+      { extra: "ohne-abrechnung", extraction: { ...HINWEIS }, erwartet: true },
+      // Ein alles-null-Objekt zählt nicht als Abrechnung
+      {
+        extra: "abrechnung-null",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: null, saldo: null } },
+        erwartet: true,
+      },
+      // Eine leere Zahlungsliste zählt nicht als Abrechnung
+      {
+        extra: "abrechnung-leere-zahlungen",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: [], saldo: null } },
+        erwartet: true,
+      },
+      // Auch ein leerer Text zählt in JS und SQL als nicht-null-Wert (kein lesbarer Betrag, aber ein Wert)
+      {
+        extra: "abrechnung-leerer-text",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: "", zahlungen: null, saldo: null } },
+        erwartet: false,
+      },
+      // Ein einzelner nicht-null-Wert genügt (hier nur der Saldo)
+      {
+        extra: "abrechnung-nur-saldo",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: null, saldo: "0.00" } },
+        erwartet: false,
+      },
+      // Auch eine nichtleere Zahlungsliste allein genügt
+      {
+        extra: "abrechnung-nur-zahlung",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: ["100.00"], saldo: null } },
+        erwartet: false,
+      },
+      // Ein Nicht-Objekt zählt nicht als Abrechnung
+      { extra: "abrechnung-kein-objekt", extraction: { ...HINWEIS, abrechnung: "119.00" }, erwartet: true },
+      // Legacy-Antwort ohne das Feld `abrechnung`
+      { extra: "legacy", extraction: { ...HINWEIS, abrechnung: null }, erwartet: true },
+      // Kein-Beleg-Pfad bleibt unberührt: ohne eigene Rechnungsnummer (oder mit Vertragsnummer als Rechnungsnummer)
+      // ist das Schreiben kein Beleg und bleibt In Vorlage, auch wenn es einen Zeitraum abrechnet
+      {
+        extra: "abrechnung-ohne-rechnungsnummer",
+        extraction: { ...HINWEIS, rechnungsnummer: "", kuenftigeForderung: true, abrechnung },
+        erwartet: true,
+      },
+      {
+        extra: "abrechnung-vertragsnummer",
+        extraction: { ...HINWEIS, rechnungsnummer: "V-7", vertragsnummer: ["V-7"], kuenftigeForderung: true, abrechnung },
+        erwartet: true,
+      },
+      // Widersprüchliche KI-Antwort: gefüllte Abrechnung und Kein-Beleg-Flag mit eigener Rechnungsnummer; das Flag
+      // gilt unabhängig von der Nummer (docs/belege.md:294), der Beleg bleibt In Vorlage
+      {
+        extra: "abrechnung-keinBeleg",
+        extraction: { ...HINWEIS, rechnungsnummer: "R-2026-231", abrechnung, keinBeleg: true },
+        erwartet: true,
+      },
+    ];
+    for (const fall of faelle) {
+      const sha = `zeitraum-${fall.extra}`;
+      await vorlageAnlegen(sha);
+      const { id } = await beleg({ sha, extraction: fall.extraction });
+      expect(await vorlage.inVorlageLautKi(id), fall.extra).toBe(fall.erwartet);
+    }
   });
 
   it("Mietvertrag (Kein Beleg?) an einem Dauerbeleg ist in Vorlage, echte Rechnungen mit geteilter Datei bleiben Zu prüfen", async () => {
@@ -272,9 +355,15 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
           { beschreibung: "  ", steuersatz: "19", netto: "10.00" },
           { beschreibung: "unlesbar", steuersatz: "19", netto: "x" },
           { beschreibung: "Satz fehlt", steuersatz: "x", netto: "10.00" },
+          // #2805: ein unleserlicher Satz ist leer und wird nicht zu 0 %, ein weiterer Satz bleibt genau
+          { beschreibung: "Satz unleserlich", steuersatz: "", netto: "10.00" },
+          { beschreibung: "Fernwärme", steuersatz: "4,9", netto: "10.00" },
         ],
       }),
-    ).toEqual([{ beschreibung: "12 × 121,00 €", satz: 1900, netto: 12100 }]);
+    ).toEqual([
+      { beschreibung: "12 × 121,00 €", satz: 1900, netto: 12100 },
+      { beschreibung: "Fernwärme", satz: 490, netto: 1000 },
+    ]);
   });
 
   /** Eine Handkorrektur an den Positionen, wie das Formular sie schickt */
@@ -355,6 +444,17 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     expect(zeilen[0]).toEqual({ beschreibung: "", satz: 1900, netto: 12_000 });
     expect(zeilen.slice(1)).toEqual(Array.from({ length: 11 }, () => ({ beschreibung: "", satz: 1900, netto: 10_000 })));
     expect((await vorlage.detailVorlage(id, geladen.document, geladen.document.extraction)).abschlag).toEqual(zeilen);
+  });
+
+  it("Abschlag laut Schreiben: die leere Position mit der Kostenstelle vom Hochladen verdeckt die gelesenen Zeilen nicht (#3501)", async () => {
+    const sha = "abschlagsplan-kostenstelle";
+    await vorlageAnlegen(sha, "Abschlag");
+    const auslesung = { ...HINWEIS, positionen: [{ beschreibung: "Abschlag monatlich", steuersatz: "19", netto: "100.00" }] };
+    const { id } = await beleg({ sha, extraction: auslesung });
+    const [kost] = await sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'KFZ_A', 'Transporter', ${actor})
+      on conflict (dimension, code) do update set name = excluded.name returning id`;
+    await sql`insert into document_splits (document_id, position, tax_rate, net, tax, kost1_id) values (${id}, 1, 1900, 0, 0, ${kost!.id})`;
+    expect(await vorlage.abschlagZeilen(id, auslesung)).toEqual([{ beschreibung: "Abschlag monatlich", satz: 1900, netto: 10_000 }]);
   });
 
   it("Abschlag laut Schreiben: nach Fläche geteilte Raten zählen mit Wurzel und Privatanteil als eine Rate (#3479)", async () => {
@@ -587,8 +687,8 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
     await vorlageAnlegen(sha);
     const vertrag = await beleg({ sha, extraction: { ...HINWEIS, abschlagszahlung: false, kuenftigeForderung: false, keinBeleg: true } });
     expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
-    // Scheitert die Neuauslesung am offenen Original, setzt setExtractionState nur den Status: Auslesung und Hinweis
-    // stehen weiter am Beleg (documents.ts:188), also bleibt er Vorlagegrundlage und damit gesperrt
+    // Scheitert die Neuauslesung am offenen Original, setzt failExtraction nur den Status: Auslesung und Hinweis
+    // stehen weiter am Beleg, also bleibt er Vorlagegrundlage und damit gesperrt
     await sql`update documents set extraction_status = 'fehler'::extraction_status where id = ${vertrag.id}`;
     expect(await vorlage.inVorlageLautKi(vertrag.id)).toBe(true);
     expect(await vorlage.vorlagegrundlageLautKi(vertrag.id)).toBe(true);

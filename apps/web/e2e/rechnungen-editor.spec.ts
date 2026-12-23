@@ -15,6 +15,7 @@ import {
 } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { pickAndClear, pickOption } from "./pick-option.ts";
+import { kleinbetragOhneAnschriftPruefen } from "./kleinbetrag.ts";
 import { manuelleSondergebietePruefen, sondergebietePruefen, sondergebietsLeistungsortPruefen } from "./sondergebiete.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
@@ -54,6 +55,10 @@ test("Sondergebiete: tatsächlichen Leistungsort in Rechnung, Angebot und Serie 
 
 test("Sondergebiete: Anschrift und Leistungsort ohne erkannte PLZ ausdrücklich bestätigen (#2392)", async () => {
   await manuelleSondergebietePruefen(page);
+});
+
+test("Kleinbetragsrechnung: ohne Straße des Kunden ein Hinweis statt der Meldung, und sie lässt sich festschreiben (#3639)", async () => {
+  await kleinbetragOhneAnschriftPruefen(page);
 });
 
 test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahmens, „PDF öffnen“ auch am Desktop (#2113)", async ({ browser }) => {

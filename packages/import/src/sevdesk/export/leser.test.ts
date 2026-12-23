@@ -88,7 +88,6 @@ describe("Export aus Buchhaltungsversion 1.0", () => {
     expect(rechnung.lines[0]!.info.entries).toMatchObject({ Nettobetrag: "100,00", Umsatzsteuerprozent: "19", Leistungsdatum: "15.01.2024" });
     const name = "2024-01-15_Rechnung_XX-1111-11-1111_00000000000000000000000000000000.pdf";
     expect(rechnung.document).toMatchObject({ guid: guid(1), direction: "ausgang", fileName: name, archive: `DATEV_Rechnungsausgang_${ZEITRAUM}.zip` });
-    expect(rechnung.document!.element).toMatchObject({ guid: guid(1), type: "2" });
     expect(data.files.get(guid(1))).toEqual({ fileName: name, bytes: pdfBytes(name) });
   });
 

@@ -4,10 +4,20 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { db, schema } from "../../db/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { loadFile } from "../../storage.ts";
-import { effectiveAmount, effectiveContactName, effectiveDirection, effectivePayment, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
+import {
+  effectiveAmount,
+  effectiveCategories,
+  effectiveContactName,
+  effectiveDirection,
+  effectivePayment,
+  effectiveStatus,
+  effectiveTaxes,
+  effectiveType,
+} from "../auswertungen/index.ts";
 import { csv, type CsvValue, json, money } from "./csv.ts";
 import { FILE_STATE_LABELS, FILE_STATUS_LABELS, fileStatesForYear, latestFileStates, legacyFileStatus } from "./dateistand.ts";
 import { legacyBankFile } from "./export-legacy-bank.ts";
+import { paymentStatesFile, paymentsFile } from "./export-legacy-zahlungen.ts";
 import { EXTENSIONS, safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { groupBy } from "./group-by.ts";
@@ -110,7 +120,7 @@ export async function* orderFiles(year: number, problems: string[]): AsyncGenera
 export async function* legacyFiles(year: number, problems: string[], importsUntil?: Date): AsyncGenerator<ArchiveFile> {
   const usedPaths = new Set<string>();
   yield* voucherArchiveFiles(year, problems, usedPaths);
-  for (const file of [fileStatesFile, paymentsFile, (y: number) => legacyBankFile(y, importsUntil), datevBookingsFile]) {
+  for (const file of [fileStatesFile, paymentsFile, paymentStatesFile, (y: number) => legacyBankFile(y, importsUntil), datevBookingsFile]) {
     const content = await file(year);
     if (content) yield content;
   }
@@ -127,9 +137,11 @@ async function vouchersOfYear(year: number) {
         direction: effectiveDirection("lexoffice_vouchers"),
         contactName: effectiveContactName("lexoffice_vouchers"),
         taxes: effectiveTaxes("lexoffice_vouchers"),
+        categories: effectiveCategories("lexoffice_vouchers"),
         net: effectiveAmount("lexoffice_vouchers", "net"),
         tax: effectiveAmount("lexoffice_vouchers", "tax"),
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
+        status: effectiveStatus("lexoffice_vouchers"),
         payment: effectivePayment("lexoffice_vouchers"),
       })
       .from(schema.lexofficeVouchers)
@@ -155,7 +167,7 @@ async function* voucherArchiveFiles(year: number, problems: string[], usedPaths:
     : [];
   const filesByVoucher = groupBy(files, (f) => f.voucherId);
   const fileStates = await latestFileStates(vouchers.map((v) => v.id));
-  // Tags aus sevDesk (#2377), nur Archiv; Haben hat noch keine eigenen
+  // Tags aus sevDesk (#2377); an Belegen und Aufträgen gibt es sie nur im Archiv
   const tags = vouchers.some((v) => v.source === "sevdesk") ? await legacyTagsByObject() : new Map<string, string[]>();
   const rows: CsvValue[][] = [];
   for (const voucher of vouchers) {
@@ -264,36 +276,6 @@ async function fileStatesFile(year: number): Promise<ArchiveFile | null> {
         r.message,
         r.importId ?? "",
         r.importId ? "" : r.createdBy,
-      ]),
-    ),
-    compress: true,
-  };
-}
-
-/** Einzelzahlungen nach Zahlungsdatum, also im Jahr des Geldflusses; der Beleg kann in einem anderen Jahr liegen */
-async function paymentsFile(year: number): Promise<ArchiveFile | null> {
-  const payments = await db
-    .select({ payment: schema.legacyVoucherPayments, number: schema.lexofficeVouchers.number, voucher: schema.lexofficeVouchers.lexofficeId })
-    .from(schema.legacyVoucherPayments)
-    .innerJoin(schema.lexofficeVouchers, eq(schema.lexofficeVouchers.id, schema.legacyVoucherPayments.voucherId))
-    .where(between(schema.legacyVoucherPayments.date, yearStart(year), yearEnd(year)))
-    .orderBy(asc(schema.legacyVoucherPayments.date), asc(schema.lexofficeVouchers.number), asc(schema.legacyVoucherPayments.externalId));
-  if (payments.length === 0) return null;
-  return {
-    path: "lexoffice/zahlungen.csv",
-    content: csv(
-      ["Datum", "Belegnummer", "Betrag", "Konto", "Konto-ID", "Umsatz-ID", "Zuordnungs-ID", "Beleg-ID der Quelle", "Quelle", "Abgerufen am"],
-      payments.map(({ payment: p, number, voucher }) => [
-        p.date,
-        number,
-        money(p.amount),
-        p.accountName ?? "",
-        p.accountId ?? "",
-        p.transactionId ?? "",
-        p.externalId,
-        voucher,
-        LEGACY_SOURCE[p.source].name,
-        p.createdAt.toISOString(),
       ]),
     ),
     compress: true,

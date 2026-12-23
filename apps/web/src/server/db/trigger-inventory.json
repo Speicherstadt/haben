@@ -480,7 +480,7 @@
       "table": "public.bank_accounts",
       "name": "bank_accounts_geldkonto_fest",
       "enabled": "O",
-      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
+      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index, card_clearing_account ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
       "function": "public.haben_check_bank_account_ledger()"
     },
     {
@@ -981,6 +981,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.contact_tags",
+      "name": "contact_tags_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_tags_audit AFTER INSERT OR DELETE OR UPDATE ON public.contact_tags FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.contact_tags",
+      "name": "contact_tags_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_tags_no_truncate BEFORE TRUNCATE ON public.contact_tags FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.contact_versions",
       "name": "contact_versions_append_only",
       "enabled": "O",
@@ -1188,6 +1202,27 @@
       "name": "delivery_note_drafts_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER delivery_note_drafts_no_truncate BEFORE TRUNCATE ON public.delivery_note_drafts FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.delivery_note_number_counters",
+      "name": "delivery_note_number_counters_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_number_counters_audit AFTER INSERT OR UPDATE ON public.delivery_note_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.delivery_note_number_counters",
+      "name": "delivery_note_number_counters_monotonic",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_number_counters_monotonic BEFORE DELETE OR UPDATE ON public.delivery_note_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_counter_monotonic()",
+      "function": "public.haben_counter_monotonic()"
+    },
+    {
+      "table": "public.delivery_note_number_counters",
+      "name": "delivery_note_number_counters_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_number_counters_no_truncate BEFORE TRUNCATE ON public.delivery_note_number_counters FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -1748,6 +1783,20 @@
       "name": "gbr_shares_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER gbr_shares_no_truncate BEFORE TRUNCATE ON public.gbr_shares FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.gbr_special_items",
+      "name": "gbr_special_items_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_special_items_audit AFTER INSERT OR DELETE OR UPDATE ON public.gbr_special_items FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_special_items",
+      "name": "gbr_special_items_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_special_items_no_truncate BEFORE TRUNCATE ON public.gbr_special_items FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -2556,6 +2605,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.legacy_payment_states",
+      "name": "legacy_payment_states_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_payment_states_append_only BEFORE DELETE OR UPDATE ON public.legacy_payment_states FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.legacy_payment_states",
+      "name": "legacy_payment_states_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_payment_states_audit AFTER INSERT ON public.legacy_payment_states FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.legacy_payment_states",
+      "name": "legacy_payment_states_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_payment_states_no_truncate BEFORE TRUNCATE ON public.legacy_payment_states FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.legacy_quote_decisions",
       "name": "legacy_quote_decisions_append_only",
       "enabled": "O",
@@ -2875,6 +2945,27 @@
       "name": "moco_recurring_templates_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER moco_recurring_templates_no_truncate BEFORE TRUNCATE ON public.moco_recurring_templates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.order_confirmation_number_counters",
+      "name": "order_confirmation_number_counters_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER order_confirmation_number_counters_audit AFTER INSERT OR UPDATE ON public.order_confirmation_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.order_confirmation_number_counters",
+      "name": "order_confirmation_number_counters_monotonic",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER order_confirmation_number_counters_monotonic BEFORE DELETE OR UPDATE ON public.order_confirmation_number_counters FOR EACH ROW EXECUTE FUNCTION public.haben_counter_monotonic()",
+      "function": "public.haben_counter_monotonic()"
+    },
+    {
+      "table": "public.order_confirmation_number_counters",
+      "name": "order_confirmation_number_counters_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER order_confirmation_number_counters_no_truncate BEFORE TRUNCATE ON public.order_confirmation_number_counters FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -3984,6 +4075,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.tags",
+      "name": "tags_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER tags_audit AFTER INSERT OR DELETE OR UPDATE ON public.tags FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.tags",
+      "name": "tags_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER tags_no_truncate BEFORE TRUNCATE ON public.tags FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.text_blocks",
       "name": "text_blocks_audit",
       "enabled": "O",
@@ -4528,8 +4633,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "8d13af244a45a46758fa7a81e022bb25fc0c62fd04a3c3c407aa5f7b291ad019",
-      "definitionHash": "744deab4f6732ff7bc1275a0dfff62a779f34d4f03039a46b7dd979732501bb3"
+      "sourceHash": "56841fff73d82d94d5f887ad35b7c1eb11b19fc0c4a2f2e4f377c1cae6419405",
+      "definitionHash": "02cf769085a53ece1664bf67a8b577b7dac14ea66f05b8a95cbff2b7e561fca1"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4586,6 +4691,14 @@
       "securityDefiner": false,
       "sourceHash": "411c2b6b56d43c79cdcfd465843f96e2cb4b82ce7a2502471427f67b2b78dc65",
       "definitionHash": "c3236f0a118c63f766598dede6df5ff382c93b506ee5eb29c10c44626f6446cf"
+    },
+    {
+      "name": "public.haben_buchungszeile_steuerlich(kontenrahmen public.kontenrahmen, account text, tax_code text)",
+      "config": ["search_path=public, pg_temp"],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "4dc011e7e57495299349b11b04092108b4a886a25be3baa2f24513d1e43cf73c",
+      "definitionHash": "8ca81d9be42873f4f91f8fa36f0af8408a6e0f597142eea7ff8bd1c9b7c259f3"
     },
     {
       "name": "public.haben_cash_entry_invoice()",
@@ -4656,8 +4769,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9310856da68c0a49c66650767e60dea2ec74d66602d810aa1464b4ac420b0ffb",
-      "definitionHash": "fd3ce5713eaef683293b6a84bd16f03d3bbddc5321b2536d4d39a2d45b6a96ba"
+      "sourceHash": "dc45819b9b5bd35136385628e83693cc4d421371d8f0d4b36fb2ea4fbc80b7b8",
+      "definitionHash": "cbcda35f462dc5ced0246ec9f98b801c25ce63702b32c8b82599ac521f194fa2"
     },
     {
       "name": "public.haben_check_bank_duplicate_decision()",
@@ -4736,8 +4849,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "546305cb2e01033aece03effc49e3b58bf98df58cfa1988e9c5976bfb5026fad",
-      "definitionHash": "d2fe00e962c75f60985e0d0a87498a93d193c74e53da1571cbf41683dc0cf7d7"
+      "sourceHash": "04c7514a45bc7535a9b692e31ad7f0a7aae29134dd71f5ce7a6114ae6d4f67b7",
+      "definitionHash": "a937f351c3d6adca0ef62a672e0581a7b6805d57dbc205ad6fb5f41b3e52df41"
     },
     {
       "name": "public.haben_check_company_wirtschaftsjahr()",
@@ -5068,6 +5181,22 @@
       "definitionHash": "3c2225519eadb06736e57265b52bdee27927443f7e1535eac7a17e40aaa09b8f"
     },
     {
+      "name": "public.haben_doc_documents_5(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "24a641481c93fb708527fa07c2dbfe99b120617e010241bada425fbc9af669da"
+    },
+    {
+      "name": "public.haben_doc_documents_6(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "9f71daf8eeaa1817221e596b9afdcdfb98777e2f64c142b93fdd9219531f6a17"
+    },
+    {
       "name": "public.haben_doc_invoices_0(rid uuid)",
       "config": [],
       "language": "sql",
@@ -5121,7 +5250,15 @@
       "language": "sql",
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "definitionHash": "c192b97f7898fa99ec422c82a88713f345035ca8203edd6be677b137ae5bc303"
+      "definitionHash": "6c3d44d3a2bea83ed83df54ce7d46ebd912186f727ebbad0e6fd586fe0dee8bd"
+    },
+    {
+      "name": "public.haben_doc_invoices_7(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "8d905f186b36dc786da0b844555da621a7bb6fbb12033c31203fa34341dbd9ef"
     },
     {
       "name": "public.haben_doc_journal_entries_0(rid uuid)",
@@ -5233,7 +5370,15 @@
       "language": "sql",
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "definitionHash": "f5c5c4d33fb211d083b76226f349637e3573d34b1bbf179e68d22a81f8446f41"
+      "definitionHash": "92b7709e3d7b82333cd93b8f3300af1f5068689296e83cfbb1c9bc43e45f6004"
+    },
+    {
+      "name": "public.haben_doc_quotes_4(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "5dab7245a39b883977ec0ce8c3c5f8b62151730caa1f75a01560b7f6239accd8"
     },
     {
       "name": "public.haben_doc_vat_returns_0(rid uuid)",
@@ -5388,20 +5533,20 @@
       "definitionHash": "bf620762819490a9ec7ff0a9aeedc6e25307606443e64bf9b7f752081db0fd62"
     },
     {
-      "name": "public.haben_regelbesteuerung_festgehalten(von date, bis date)",
+      "name": "public.haben_regelbesteuerung_festgehalten(von date, bis date, nur_steuerlich boolean)",
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "0a01f942d25055e4fb20582d9e28b78258ad9d48763c292d3c33d3f6433097b0",
-      "definitionHash": "40c83ac29b4e89cf552f26509b6c2204acaee2a4f67650302bd8c2a0f26a7f25"
+      "sourceHash": "f3920f3f4200b78a9e5268e22bf308336cf3af148bfaf79d7b3778330114428d",
+      "definitionHash": "d0b6d33cb71eeb57c476629ef9192d578a574d1fa5ed67f068ae1c9b7cb5d8a8"
     },
     {
       "name": "public.haben_reject_billed_service_entry()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9c9cf7e3db2c2152d2add07267924aeccde0fe1a8e3298c7c53e38ac60a03797",
-      "definitionHash": "10feb868e2c58d19e8b6a85cd2d258f7e50980ec810a42410b8eff94553d901f"
+      "sourceHash": "8ea4169649014d83372db7c233b58aff72c9601720affea06721ccda1de9c9df",
+      "definitionHash": "b9f62cc2aede1094fbabe0c969588a53040b7724f210b3eda8cd6dea933cae18"
     },
     {
       "name": "public.haben_reject_booked_asset()",

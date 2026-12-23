@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { creditNoteHint, erkennungRecord, ownInvoiceHint } from "./own-invoice.ts";
-import { schreibePositionenAusBeleg } from "./positionen.ts";
+import { ladeVorgabe, schreibePositionenMitVorgabe } from "./kostenstellen-vorgabe.ts";
 
 /**
  * Ohne Felder aus E-Rechnung oder KI: nur der Hinweis aus der Textebene des PDFs auf die eigene Ausgangsrechnung oder die
@@ -17,10 +17,10 @@ export async function applyBelegHinweis(actor: string, id: string, verdict: OwnI
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
-    // Keine Ausgabe: die Positionen ohne Kategorie und ohne Privatanteil, die Beträge bleiben
+    // Keine Ausgabe: die Positionen ohne Kategorie und ohne Privatanteil, Beträge und Kostenstelle bleiben
     const amounts = await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
     const fremd = doc.currency !== "EUR";
-    await schreibePositionenAusBeleg(tx, id, { category: null, ownAccountId: null, privateShare: 0, fremd }, amounts);
+    await schreibePositionenMitVorgabe(tx, id, await ladeVorgabe(tx, id), { category: null, privateShare: 0, fremd }, amounts);
     await tx
       .update(schema.documents)
       .set({

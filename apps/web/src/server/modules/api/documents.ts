@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import {
   belegKategorie,
+  belegOhneSphaere,
+  belegVersion,
   betriebeDerPositionen,
   bookingIssues,
   documentCancellation,
@@ -8,12 +10,14 @@ import {
   countDocuments,
   getDocument,
   inVorlageLautKi,
+  kostenstellenDerPositionen,
   listDocuments,
   uploadDocument,
   type DocumentReference,
 } from "../belege/index.ts";
 import { type DocumentKind, sniff } from "../../storage.ts";
 import { assetIdOfDocument } from "../buchhaltung/index.ts";
+import { CostCenterCodeError } from "../kostenstellen/index.ts";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { fail, fileProblemFailure, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { db } from "../../db/index.ts";
@@ -21,14 +25,17 @@ import { documentQuerySchema, documentUploadSchema, type documentSchema, type do
 
 /*
  * Belege über die REST-API (#104): eigene Werkzeuge, Dokumentenarchive und Skripte liefern Eingangsbelege, die wie beim
- * Upload unter Belege als „Zu prüfen“ landen; dazu lesen sie den Stand. Prüfen, Buchen, Ändern und Löschen bleiben in
- * Haben, auf die Seite zeigt `url` in jeder Antwort.
+ * Upload unter Belege als „Zu prüfen“ landen; dazu lesen sie den Stand. Ändern und Buchen mit eigenen Rechten stehen in
+ * belege-bearbeiten.ts (#439); Löschen und Stornieren bleiben in Haben, auf die Seite zeigt `url` in jeder Antwort.
  */
 
 // „Kein Beleg“ (#2353) und der Hinweis „angekündigter Abschlag“ (#3398) geben die API nicht aus; ein einzelner Beleg
 // kommt ohne die Spalten der Liste. Seit #3298 stehen `abgelegtAm`, `abgelegtGrund` und `inVorlage` auch an der
 // Einzelansicht; `status` bleibt roh (`neu`).
-type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg" | "angekuendigterAbschlag" | "kursMonat">;
+type ListRow = Omit<
+  Awaited<ReturnType<typeof listDocuments>>[number],
+  "splitCount" | "ownAccount" | "keinBeleg" | "angekuendigterAbschlag" | "kursMonat" | "suchBruttoEuro" | "suchBruttoFremd"
+>;
 /** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975) */
 type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
   Awaited<ReturnType<typeof documentCancellation>> & {
@@ -36,6 +43,8 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
     inVorlage: boolean;
     assetId: string | null;
     betriebe: Awaited<ReturnType<typeof betriebeDerPositionen>>;
+    ohneSphaere: string | null;
+    kostenstellen: Awaited<ReturnType<typeof kostenstellenDerPositionen>>;
   };
 
 const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
@@ -81,7 +90,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
 }
 
 function documentOut(
-  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, assetId }: Loaded,
+  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, ohneSphaere, assetId, kostenstellen }: Loaded,
   request: ApiRequest,
 ): z.output<typeof documentSchema> {
   // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Zeilen bleiben leer, die Splits nur gespeichert
@@ -95,9 +104,17 @@ function documentOut(
     extractedBy: document.extractedBy,
     extractionError: document.extractionError,
     supplierUstId: document.supplierUstId,
+    supplierContactId: document.supplierContactId,
     dueDate: document.dueDate,
+    serviceFrom: document.serviceFrom,
+    serviceTo: document.serviceTo,
     payment: document.payment,
+    paidAt: document.paidAt,
+    reverseCharge: document.reverseCharge,
+    erstattetBezahltes: document.erstattetBezahltes,
+    teilleistungen13b: document.teilleistungen13b,
     note: document.note,
+    statedGross: document.statedGross,
     net: document.net,
     tax: document.tax,
     vorsteuerAnteil: document.vorsteuerAnteil,
@@ -105,19 +122,23 @@ function documentOut(
     amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
     lines: vorlagegrundlage
       ? []
-      : positionen.map(({ category, description, taxRate, net, tax, vorsteuerAnteil }) => ({
-          category,
-          description,
-          taxRate,
-          net,
-          tax,
-          vorsteuerAnteil: vorsteuerAnteil ?? null,
+      : positionen.map((position) => ({
+          category: position.category,
+          description: position.description,
+          ownAccountId: position.ownAccountId,
+          costCenters: { kost1: null, kost2: null, ...kostenstellen.get(position) },
+          taxRate: position.taxRate,
+          net: position.net,
+          tax: position.tax,
+          vorsteuerAnteil: position.vorsteuerAnteil ?? null,
         })),
-    issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe }),
+    issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
+    asset: document.asset,
     assetId,
     updatedAt: document.updatedAt.toISOString(),
+    version: belegVersion(document),
   };
 }
 
@@ -132,14 +153,21 @@ async function load(id: string): Promise<Loaded | null> {
     company,
     inVorlage: await inVorlageLautKi(id),
     betriebe: await betriebeDerPositionen(db, loaded.positionen, company),
+    ohneSphaere: await belegOhneSphaere(db, company, loaded.positionen),
+    kostenstellen: await kostenstellenDerPositionen(db, loaded.positionen, false),
     assetId: await assetIdOfDocument(id),
   };
 }
 
-async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {
+/** Der Beleg, wie GET /belege/{id} ihn liefert; null, wenn es ihn nicht gibt */
+export async function documentBody(id: string, request: ApiRequest): Promise<z.output<typeof documentSchema> | null> {
   const loaded = await load(id);
-  if (!loaded) return notFound(DOCUMENT_NOT_FOUND);
-  return ok(documentOut(loaded, request), status, headers);
+  return loaded ? documentOut(loaded, request) : null;
+}
+
+async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {
+  const body = await documentBody(id, request);
+  return body ? ok(body, status, headers) : notFound(DOCUMENT_NOT_FOUND);
 }
 
 export async function listDocumentsHandler(request: ApiRequest): Promise<ApiResult> {
@@ -198,7 +226,7 @@ function belegDateiname(wunsch: string, original: string, kind: DocumentKind): s
 export async function createDocumentHandler(request: ApiRequest): Promise<ApiResult> {
   const input = validate(documentUploadSchema, request.body);
   if ("failure" in input) return input.failure;
-  const { note, externalSource, externalId } = input.data;
+  const { note, externalSource, externalId, kost1, kost2 } = input.data;
   // Genau eines der beiden Felder ist gesetzt (documentUploadSchema); Fehler nennen das Feld, in dem die Datei kam
   const field = input.data.datei ? "datei" : "file";
   const datei = (input.data.datei ?? input.data.file)!;
@@ -209,7 +237,13 @@ export async function createDocumentHandler(request: ApiRequest): Promise<ApiRes
 
   const filename = belegDateiname(input.data.dateiname ?? "", original, sniff(bytes)!.kind);
   const reference = externalSource && externalId ? { externalSource, externalId } : null;
-  const { id, duplicate } = await uploadDocument(request.actor, { bytes, filename }, { background: inBackground, note, ...(reference ? { reference } : {}) });
-  if (duplicate) return existing(id, reference, request);
-  return respondWith(id, request, 201, { Location: location(id) });
+  const options = { background: inBackground, note, kostenstellen: { kost1, kost2 }, ...(reference ? { reference } : {}) };
+  try {
+    const { id, duplicate } = await uploadDocument(request.actor, { bytes, filename }, options);
+    if (duplicate) return await existing(id, reference, request);
+    return await respondWith(id, request, 201, { Location: location(id) });
+  } catch (error) {
+    if (!(error instanceof CostCenterCodeError)) throw error;
+    return fail("unprocessable", error.message, { issues: [...error.issues] });
+  }
 }

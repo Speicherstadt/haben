@@ -2,6 +2,7 @@ import { berichtigung15aSummen, NUTZUNGSAENDERUNG_15A, type Berichtigung15a, typ
 import type { XmlNode } from "./erklaerung.ts";
 import { elsterZeichen } from "./nachricht.ts";
 import { elsterDecimal } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /*
  * Berichtigung des Vorsteuerabzugs nach § 15a UStG in der Umsatzsteuererklärung (Ber_VoSt_15a, #3144). Feldkennungen,
@@ -32,7 +33,7 @@ const betrag = (feld: string, cents: Cents): XmlNode | false => cents !== 0 && [
 const ja = (feld: string, wert: boolean, zeichen: "1" | "X"): XmlNode | false => wert && [feld, zeichen];
 
 /** Begründung in einer Zeile (StringBaseCType verbietet Zeilenumbrüche), höchstens 999 Zeichen */
-const begruendung = (text: string) => elsterZeichen(text.replace(/\s+/g, " ").trim(), "Begründung der Nutzungsänderung").slice(0, 999);
+const begruendung = (text: string) => zeichenErsetzen(elsterZeichen(text.replace(/\s+/g, " ").trim(), "Begründung der Nutzungsänderung"), 999);
 
 /** Der Abschnitt Ber_VoSt_15a; ohne Betrag entfällt er */
 export function ust2aBerichtigung15a(b: Berichtigung15a | undefined, year: number): XmlNode | false {

@@ -8,8 +8,9 @@ import {
   RECURRENCE_KEYS,
   type Recurrence,
   recurrenceParts,
+  zahlungsVorgabe,
 } from "@haben/core";
-import { and, asc, desc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -17,7 +18,6 @@ import { hasRecurringCostCenter, pruefeVorlagenKostenstellen } from "./recurring
 import { invoiceForDate } from "./recurring-invoice-for-date.ts";
 import { planRecurringRun } from "./recurring-schedule.ts";
 import { recurringInputSchema, type recurringPatchSchema, type RecurringInput } from "./recurring-schema.ts";
-import { defaultSkonto } from "./skonto.ts";
 import { contactRoleProblem, loadCompany, markenprofilProblem, validMandateOn, type Company } from "../stammdaten/index.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
 import { createDraft } from "./invoice-drafts.ts";
@@ -275,7 +275,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
   const company = await loadCompany();
   const { dates, nextDate, active, calendarError } = planRecurringRun(recurring, today, company.bundesland);
   // Bei Lastschrift kein Skonto: eingezogen wird der volle Betrag
-  const skonto = recurring.paymentMethod === "lastschrift" ? [] : defaultSkonto(company, contact, recurring.paymentTermDays);
+  const skonto = recurring.paymentMethod === "lastschrift" ? [] : zahlungsVorgabe(company, contact, recurring.paymentTermDays).skonto;
   for (const date of dates) {
     const [existing] = await db
       .select({ id: schema.invoices.id })
@@ -323,8 +323,13 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
     result.errors.push(`${recurring.name}: ${calendarError}`);
     lastError = [lastError, calendarError].filter(Boolean).join(" ");
   }
+  // Der Lauf beendet eine Vorlage nur (Enddatum, Kalender); aktiv schaltet er sie nie. Wer sie währenddessen pausiert hat, behält das.
+  const r = schema.recurringInvoices;
   await withActor(RECURRING_ACTOR, (tx) =>
-    tx.update(schema.recurringInvoices).set({ nextDate, active, lastRunAt: new Date(), lastError }).where(eq(schema.recurringInvoices.id, recurring.id)),
+    tx
+      .update(r)
+      .set({ nextDate, active: active ? sql`${r.active}` : false, lastRunAt: new Date(), lastError })
+      .where(eq(r.id, recurring.id)),
   );
 }
 

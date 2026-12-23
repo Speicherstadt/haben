@@ -1,7 +1,7 @@
 // Jahresaufstellung des häuslichen Arbeitszimmers (#2934, #3538), A4 hoch, Zielbild 3-Seiten-Form: Seite 1 mit Kopf,
-// betriebenem Anteil netto, Abzugsmethode und Konto der Anlage EÜR, Jahresübersicht nach Kostenart, Vorsteuer-Hinweis,
-// Belegverzeichnis und Umfang; danach je ein Halbjahr (Januar bis Juni, Juli bis Dezember) mit Monatssummen. Alle Texte und
-// Beträge kommen fertig formatiert als JSON über sys.inputs.data; diese Vorlage rechnet nichts und liest nur `d`.
+// betriebenem Anteil netto, Abzugsmethode und Konto der Anlage EÜR, Jahresübersicht nach Kostenart, Zeile zu E6003101,
+// USt-Hinweis, Belegverzeichnis und Umfang; danach je ein Halbjahr (Januar bis Juni, Juli bis Dezember) mit Monatssummen.
+// Alle Texte und Beträge kommen fertig formatiert als JSON über sys.inputs.data; diese Vorlage rechnet nichts und liest nur `d`.
 
 // Beleg-Spalte: Ein Dateiname ohne Leerstelle (#3485) bricht in der Spalte um, statt in die Bezeichnung zu laufen
 #import "footer-format.typ": zellentext
@@ -111,6 +111,12 @@
   )
 ]
 
+// E6003101-Zeile (#3624): die Zeile E6003101 der Anlage EÜR (ohne Jahrespauschale; 2023 samt der verbleibenden Tagespauschale)
+#if d.e6003101Zeile != "" [
+  #v(2mm)
+  #semibold(text(size: 9.5pt, d.e6003101Zeile))
+]
+
 // Jahrespauschale statt tatsächlicher Kosten (zwischen Jahresübersicht und Hinweis/Verzeichnis)
 #if d.pauschale != none [
   #v(2.5mm)
@@ -128,7 +134,7 @@
   #text(size: 8pt, fill: muted, d.pauschale.satz)
 ]
 
-// USt- und Vorsteuer-Hinweis
+// USt-Hinweis, ohne Kontrollsumme (#3624)
 #v(2mm)
 #text(size: 8pt, fill: muted, d.ustHinweis)
 

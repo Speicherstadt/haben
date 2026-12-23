@@ -1,5 +1,5 @@
 import { userMessage } from "../../errors.ts";
-import { ACCOUNTS, periodRange, type VatPeriod, type OwnInvoiceVerdict } from "@haben/core";
+import { abziehbarerAnteil, ACCOUNTS, periodRange, type VatPeriod, type OwnInvoiceVerdict } from "@haben/core";
 import { readEInvoice } from "@haben/dokumente";
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -13,10 +13,19 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
-import { isPaused, type RequestGate } from "./extraction-limits.ts";
-import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
+import type { RequestGate } from "./extraction-limits.ts";
+import {
+  enqueue,
+  failExtraction,
+  isRunning,
+  kick,
+  requeueInterrupted,
+  runDueRetries,
+  setExtractionFailed,
+  startRetries,
+  SYSTEM_ACTOR,
+} from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
-import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
 import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
@@ -25,13 +34,15 @@ import { vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
-import { loadPositionen, schreibePositionenAusBeleg, schreibePositionenAusZeilen } from "./positionen.ts";
+import { ladeVorgabe, schreibePositionenMitVorgabe } from "./kostenstellen-vorgabe.ts";
+import { loadPositionen } from "./positionen.ts";
 import { resolveRate } from "./kurs.ts";
+import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
 import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
 import { DocumentError } from "./document-error.ts";
-import type { DocumentInput } from "./beleg-schema.ts";
+import { type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
-import { insertDocument, type UploadResult } from "./beleg-anlegen.ts";
+import { insertDocument, type UploadOptions, type UploadResult } from "./beleg-anlegen.ts";
 import { lockOpen, updateDocumentIn } from "./beleg-speichern.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
 import { pruefeLoeschbar } from "./ablegen.ts";
@@ -72,6 +83,8 @@ async function applyFields(
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
+    // Während der Auslesung von Hand gespeichert (#3627): Was dort steht, gilt
+    if (extractedBy === "ki" && doc.extractionStatus !== "laeuft") return;
     // Eine Vorlagegrundlage wird nicht neu ausgelesen (#3386): Der Hinweis „angekündigter Abschlag“/„Kein Beleg?“ und die
     // Sperre bleiben, wie sie sind; die Auslesung gilt trotzdem als beendet, sonst bliebe der Beleg auf „läuft“ gesperrt
     if (await vorlagegrundlageInTx(tx, id)) {
@@ -82,11 +95,11 @@ async function applyFields(
         .where(eq(schema.documents.id, id));
       return;
     }
+    const vorgabe = await ladeVorgabe(tx, id);
     // Vertrag ohne Belegdaten (#3389): Ein Datum am Dateinamenanfang gilt als Belegdatum; ein ausgelesenes bleibt.
     const documentDate = fields.documentDate ?? (keinBeleg ? datumAusDateiname(doc.filename) : null);
-    // Neu ausgelesen bleibt die Steuerbehandlung des Belegs; § 13b und Erwerbsteuer rechnet der Server aus dem Netto.
-    // Ist am Beleg noch nichts gewählt, gilt der Vorschlag aus dem Beleg (Reverse-Charge-Hinweis, #1054), nicht aber bei
-    // einer eigenen Ausgangsrechnung: Dort schuldet der Kunde die Steuer (§ 13b Abs. 5 UStG)
+    // Neu ausgelesen bleibt die Steuerbehandlung; § 13b und Erwerbsteuer rechnet der Server aus dem Netto. Ist am Beleg noch
+    // nichts gewählt, gilt der Vorschlag aus dem Beleg (Reverse-Charge-Hinweis, #1054), nicht bei eigener Ausgangsrechnung (§ 13b Abs. 5 UStG)
     const reverseCharge = doc.reverseCharge ?? (keineAusgabe ? null : (fields.reverseCharge ?? null));
     // Fremdwährung: die ausgelesenen Beträge sind die Originalbeträge; Euro mit dem USt-Kurs des Monats, sobald es ihn
     // gibt, nach Leistungszeitraum und Steuerbehandlung (kursdatumBeleg)
@@ -97,8 +110,8 @@ async function applyFields(
       null,
       company.tageskurs,
     );
-    // Mit dem Kurs des Monats ist der Hinweis auf den fehlenden Kurs erledigt
-    const rateWarnings = rate.exchangeRate ? fields.warnings.filter((w) => !w.startsWith(`Währung ${fields.currency}`)) : fields.warnings;
+    // Mit dem Kurs des Monats ist der Hinweis auf den fehlenden Kurs erledigt, ohne Vorsteuerabzug der auf den Haken § 24
+    const rateWarnings = hinweiseAmBeleg(fields, Boolean(rate.exchangeRate), abziehbarerAnteil(company, doc.vorsteuerAnteil) > 0);
     const warnings = hint ? [hint, ...rateWarnings.filter((w) => !w.startsWith(KEIN_BELEG_HINWEIS))] : rateWarnings;
     // Der Beleg weist bei § 13b 0 % aus; gebucht wird mit dem Satz, den der Leistungsempfänger schuldet (§ 12 Abs. 1
     // UStG, 19 %; einen ermäßigten Satz stellt der Nutzer von Hand ein). Die Zeilen ziehen mit, sonst passten sie nicht
@@ -116,12 +129,9 @@ async function applyFields(
       await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
     }
     // Neu ausgelesen gilt die ausgelesene Kategorie als Position je Satz, der Privatanteil der Firmendaten gleich
-    // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen
-    const kontierung = { category, ownAccountId: null, privateShare, fremd: fields.currency !== "EUR" };
-    // Erkannte Belegzeilen gehen vor: Sie ergeben eine Position je Zeile statt einer je Steuersatz (#1975)
-    const zeilen = (fields.positionen ?? []).map(mitSatz);
-    if (zeilen.length > 0) await schreibePositionenAusZeilen(tx, id, zeilen, kontierung, amounts);
-    else await schreibePositionenAusBeleg(tx, id, kontierung, amounts);
+    // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen, nur ihre Kostenstelle bleibt (#3501)
+    const kontierung = { category, privateShare, fremd: fields.currency !== "EUR" };
+    await schreibePositionenMitVorgabe(tx, id, vorgabe, kontierung, amounts, (fields.positionen ?? []).map(mitSatz));
     await tx
       .update(schema.documents)
       .set({
@@ -140,6 +150,7 @@ async function applyFields(
         category: null,
         ownAccountId: null,
         ...(payment ? { payment } : {}),
+        paidAt: gueltigesBezahltAm(payment ?? doc.payment, doc.paidAt, documentDate), // #3625: sonst Belegdatum wie ohne Angabe
         privateShare: 0,
         ...totalsOf(amounts, reverseCharge),
         statedGross: fields.statedGross ?? null,
@@ -176,16 +187,6 @@ function textLinesOf(bytes: Uint8Array, kind: string) {
   return kind === "pdf" ? pdfTextLines(bytes) : Promise.resolve(null);
 }
 
-async function setExtractionState(actor: string, id: string, status: "fehler" | "wartet", error: string | null) {
-  await withActor(actor, (tx) =>
-    tx
-      .update(schema.documents)
-      // Nur ein wartender Beleg behält seinen Platz in der Warteschlange
-      .set({ extractionStatus: status, extractionError: error, ...(status === "wartet" ? {} : { extractionQueuePosition: null }), updatedAt: new Date() })
-      .where(and(eq(schema.documents.id, id), sql`${schema.documents.lockedAt} is null`)),
-  );
-}
-
 /**
  * Reiht Belege zur KI-Auslesung ein (extraction-queue.ts) und stößt die Warteschlange an; mit `first` vor allen
  * Wartenden. Gibt die Zahl der eingereihten Belege und den Durchgang zurück, der sie ausliest.
@@ -209,6 +210,10 @@ export async function resumeExtractionQueue(): Promise<void> {
   await requeueInterrupted();
   await kick(extractQueued);
 }
+
+/** Fällige Wiederholungen nach einem vorübergehenden Fehler (#3627) jetzt einreihen, und jede Minute ab dem Start */
+export const runDueExtractionRetries = () => runDueRetries(extractQueued);
+export const startExtractionRetries = () => startRetries(extractQueued);
 
 /** Ein Beleg aus der Warteschlange, schon auf „läuft“; Fehler stehen danach am Beleg */
 async function extractQueued(id: string, gate: RequestGate): Promise<void> {
@@ -247,23 +252,16 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
     });
     await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice, creditNote);
   } catch (error) {
-    // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter
-    if (isPaused(error)) await setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
-    else await setExtractionState(SYSTEM_ACTOR, id, "fehler", describeExtractionError(error));
+    await failExtraction(id, doc.extractionAttempt, error);
   }
 }
 
 /**
  * Legt einen Beleg ab. E-Rechnungen werden sofort gelesen; andere PDFs und Fotos
  * gehen an die KI-Auslesung im Hintergrund, falls eingerichtet. Mit externer Referenz (REST-API) liefert dieselbe
- * Referenz den vorhandenen Beleg, auch bei gleichzeitigen Anfragen. Mit `fields` (Duplikat, #1295) stehen diese Felder am
- * Beleg, ausgelesen wird dann nichts.
+ * Referenz den vorhandenen Beleg, auch bei gleichzeitigen Anfragen.
  */
-export async function uploadDocument(
-  actor: string,
-  file: { bytes: Uint8Array; filename: string },
-  options: { background?: (work: Promise<void>) => void; reference?: DocumentReference; note?: string; fields?: DocumentInput } = {},
-): Promise<UploadResult> {
+export async function uploadDocument(actor: string, file: { bytes: Uint8Array; filename: string }, options: UploadOptions = {}): Promise<UploadResult> {
   const problem = documentFileProblem(file);
   if (problem) throw new DocumentError(problem.message);
   const type = sniff(file.bytes)!;
@@ -277,6 +275,7 @@ export async function uploadDocument(
       reference: options.reference ?? null,
     },
     options.fields ?? null,
+    options.kostenstellen,
   );
   if (result.duplicate) return result;
   const { id } = result;
@@ -313,7 +312,7 @@ export async function uploadDocument(
     } catch (error) {
       if (type.kind === "xml") {
         // Meldungen für den Nutzer übernehmen; Interna wie Datenbankfehler gehören ins Server-Log
-        await setExtractionState(actor, id, "fehler", userMessage(error) ?? describeExtractionError(error));
+        await setExtractionFailed(actor, id, userMessage(error) ?? describeExtractionError(error));
         return { id, duplicate: false };
       }
     }

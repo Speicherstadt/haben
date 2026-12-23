@@ -1,6 +1,6 @@
 # Haben – App-Container. ERiC wird nicht mitgeliefert (Lizenz); Haben lädt es auf Wunsch nach /var/lib/haben/eric
 # (Volume) oder es wird nach /opt/eric gemountet.
-FROM docker.io/oven/bun:1.4.5-slim AS build
+FROM docker.io/oven/bun:1.5.0-slim AS build
 WORKDIR /app
 COPY bun.lock bunfig.toml package.json ./
 COPY apps/web/package.json apps/web/
@@ -16,15 +16,17 @@ COPY . .
 # Ins Laufzeit-Image kommt nur, was zur Laufzeit läuft (scripts/container/laufzeit.ts): das Server-Bundle, die Skripte,
 # die Bun im Image startet, gebündelt unter ihrem Pfad aus dem Repository, und ein node_modules nur mit den Paketen, die
 # sich nicht bündeln lassen (Typst, koffi, mupdf). Keine Build-Werkzeuge und keine Pakete, die schon im Bundle stecken;
-# der CI-Job container lädt die externen Module aller Bundles
+# der CI-Job container lädt die externen Module aller Bundles. Dazu derselbe Server vorab übersetzt, den der Entrypoint
+# nur mit HABEN_AOT=ja startet (scripts/container/aot.ts); er läuft nur mit genau diesem Bun
 RUN bun run build \
+ && bun scripts/container/aot.ts \
  && bun scripts/container/laufzeit.ts /laufzeit
 
 # Laufzeit auf Wolfi statt Debian: glibc wie bisher (ERiC ist eine glibc-Bibliothek, Alpine mit musl ginge nicht),
 # mit aktuellen Systempaketen. Der Digest hält den Build reproduzierbar, Renovate hebt ihn an.
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5
 # Dasselbe Bun wie in der Build-Stufe (glibc-Build); Renovate verfolgt oven/bun weiter an beiden Stellen
-COPY --from=docker.io/oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=docker.io/oven/bun:1.5.0-slim /usr/local/bin/bun /usr/local/bin/bun
 # MuPDF bringt Ersatzschriften für die PDF-Standardschriften selbst mit.
 # libstdc++: koffi lädt die C++-Laufzeit für den ERiC-Prozess.
 # libgcc: libgcc_s braucht ERiC neben glibc (steckt schon in wolfi-base, hier ausdrücklich).

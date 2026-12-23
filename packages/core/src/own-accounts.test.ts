@@ -3,7 +3,7 @@ import { kostenartOf } from "./bwa-kostenart.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { bereichPosten } from "./hgb.ts";
 import { euerZuordnung } from "./journal-euer.ts";
-import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt } from "./koerperschaft.ts";
+import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt } from "./gewerbesteuer.ts";
 import { ledgerManagedAccounts } from "./manual.ts";
 import {
   ownAccountNameProblem,
@@ -34,7 +34,17 @@ describe.each(KR)("Elternkategorien (%s)", (kr) => {
 
   it("lassen Anlagen, Hardware, Einfuhrumsatzsteuer, Wareneinkauf, Fremdleistung, Kontoführung und Kfz-Steuer aus", () => {
     const parents = ownAccountParents(kr) as ExpenseCategory[];
-    for (const k of ["anlage", "hardware", "einfuhrumsatzsteuer", "wareneinkauf", "bezugsnebenkosten", "fremdleistung", "geldverkehr", "kfzSteuer"] as const) {
+    for (const k of [
+      "anlage",
+      "hardware",
+      "einfuhrumsatzsteuer",
+      "wareneinkauf",
+      "bezugsnebenkosten",
+      "zoelle",
+      "fremdleistung",
+      "geldverkehr",
+      "kfzSteuer",
+    ] as const) {
       expect(parents, k).not.toContain(k);
     }
   });

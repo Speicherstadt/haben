@@ -168,7 +168,7 @@ export const adoptKorrekturVorStartFn = createServerFn({ method: "POST" })
       await archiveKorrekturVorStart(context.user.id, { number, issueDate }, file, data.postfach);
       return { status: "archiviert" as const };
     }
-    if (!contactId) throw new UserError("Der Kunde fehlt.");
+    if (!contactId) throw new UserError("Der Kunde fehlt.", { felder: ["contactId"] });
     const { id } = await adoptKorrekturVorStartFile(
       context.user.id,
       { contactId, number, issueDate, bezahlt },

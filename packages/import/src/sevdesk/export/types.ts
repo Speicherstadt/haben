@@ -42,8 +42,6 @@ export interface SevExportDocument {
   fileName: string;
   /** Pfad der inneren ZIP in der Export-ZIP */
   archive: string;
-  /** Das Element, wie es der XML-Parser liefert (Attribute ohne Präfix) */
-  element: Record<string, unknown>;
 }
 
 export interface SevExportFile {

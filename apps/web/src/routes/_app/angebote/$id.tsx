@@ -67,6 +67,7 @@ function QuotePage() {
             kind: line.kind,
             arbeitskosten: line.arbeitskosten,
             heading: line.heading,
+            textAfter: line.textAfter ?? "",
             subtotalAfter: line.subtotalAfter,
             hidePrice: line.hidePrice,
           })),

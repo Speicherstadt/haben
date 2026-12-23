@@ -4,11 +4,10 @@ import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { adoptForeignCorrectionFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
+import { DateiAngaben, FehlerBanner, UebernahmeRueckfrage, Warnungen, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { Icon } from "./Icon.tsx";
 
 type Proposal = Awaited<ReturnType<typeof readForeignInvoice>>["proposal"];
-
-const zeile = { margin: 0 } as const;
 
 /**
  * Korrektur einer übernommenen Rechnung aus dem Fremdsystem (#3108): Die E-Rechnung bezieht sich mit BT-25 auf die
@@ -36,8 +35,10 @@ export function ForeignCorrectionForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  const [frage, setFrage] = useState(false);
+  const gross = proposal.taxes.reduce((sum, t) => sum + t.net + t.tax, 0);
+
+  async function adopt() {
     const form = new FormData();
     form.set("file", file);
     form.set("korrektur", JSON.stringify({ invoiceId: korrigiert.invoiceId, number: proposal.number, issueDate: proposal.issueDate }));
@@ -58,20 +59,15 @@ export function ForeignCorrectionForm({
     }
   }
 
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setFrage(true);
+  }
+
   return (
-    <form
-      noValidate
-      onSubmit={nachPruefung((e) => void submit(e))}
-      aria-label="Korrektur aus dem Fremdsystem"
-      style={{ display: "flex", flexDirection: "column" }}
-    >
+    <form noValidate onSubmit={nachPruefung(submit)} aria-label="Korrektur aus dem Fremdsystem" style={{ display: "flex", flexDirection: "column" }}>
       <div className="form-section">
-        {[...proposal.warnings, ...(korrigiert.problem ? [korrigiert.problem] : [])].map((w) => (
-          <div key={w} className="banner banner-warn" role="status">
-            <Icon name="alert" />
-            <span>{w}</span>
-          </div>
-        ))}
+        <Warnungen texte={[...proposal.warnings, ...(korrigiert.problem ? [korrigiert.problem] : [])]} />
         <div className="banner banner-info" role="status">
           <Icon name="info" />
           <span>
@@ -80,53 +76,34 @@ export function ForeignCorrectionForm({
             wie im Fremdsystem.
           </span>
         </div>
-        {error && (
-          <div className="banner banner-danger" role="alert">
-            {error}
-          </div>
-        )}
-        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
-          <dt className="muted">Nummer der Korrektur</dt>
-          <dd style={zeile}>{proposal.number}</dd>
-          <dt className="muted">Datum</dt>
-          <dd style={zeile}>{formatDate(proposal.issueDate)}</dd>
-          {proposal.taxes.map((t) => (
-            <Satz key={t.rate} rate={t.rate} net={t.net} tax={t.tax} />
-          ))}
-          <dt className="muted">Rechnung bisher</dt>
-          <dd style={zeile} className="amount">
-            {formatEuro(korrigiert.vorher)}
-          </dd>
-          <dt className="muted">Rechnung danach</dt>
-          <dd style={zeile} className="amount">
-            {formatEuro(korrigiert.danach)}
-          </dd>
-        </dl>
+        <FehlerBanner text={error} />
+        <DateiAngaben
+          angaben={[
+            { name: "Nummer der Korrektur", wert: proposal.number },
+            { name: "Datum", wert: formatDate(proposal.issueDate) },
+            ...proposal.taxes.flatMap((t) => [
+              { name: `Netto ${formatRate(t.rate)}`, wert: formatEuro(t.net), betrag: true },
+              { name: `Steuer ${formatRate(t.rate)}`, wert: formatEuro(t.tax), betrag: true },
+            ]),
+            { name: "Rechnung bisher", wert: formatEuro(korrigiert.vorher), betrag: true },
+            { name: "Rechnung danach", wert: formatEuro(korrigiert.danach), betrag: true },
+          ]}
+        />
       </div>
-      <div className="actions form-footer">
-        <button type="button" className="btn" onClick={onClose}>
-          Abbrechen
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          Korrektur übernehmen
-        </button>
-      </div>
+      <FormFooter aktion={busy ? "Übernehme …" : "Korrektur übernehmen"} busy={busy} onClose={onClose} />
+      <UebernahmeRueckfrage
+        open={frage}
+        title={`Korrektur ${proposal.number} übernehmen?`}
+        confirmLabel="Korrektur übernehmen"
+        facts={[
+          { label: "Nummer", value: proposal.number },
+          { label: "Zur Rechnung", value: korrigiert.number },
+          ...(korrigiert.contactName ? [{ label: "Kunde", value: korrigiert.contactName }] : []),
+          { label: "Betrag", value: formatEuro(gross), strong: true },
+        ]}
+        onConfirm={() => void adopt()}
+        onClose={() => setFrage(false)}
+      />
     </form>
-  );
-}
-
-/** Netto und Steuer eines Satzes laut Datei */
-function Satz({ rate, net, tax }: { rate: number; net: number; tax: number }) {
-  return (
-    <>
-      <dt className="muted">Netto {formatRate(rate)}</dt>
-      <dd style={zeile} className="amount">
-        {formatEuro(net)}
-      </dd>
-      <dt className="muted">Steuer {formatRate(rate)}</dt>
-      <dd style={zeile} className="amount">
-        {formatEuro(tax)}
-      </dd>
-    </>
   );
 }

@@ -205,7 +205,7 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await kategorie.fill("telefon");
   await kategorie.press("Tab");
   await expect(kategorie).toHaveValue(kategorieName("telefon"));
-  // Stichwörter, die nicht im Namen stehen („Karton“, „Eingangsfracht“, „Müll“), prüft CategoryCombobox.test.ts
+  // Stichwörter, die nicht im Namen stehen („Karton“, „Eingangsfracht“, „Einfuhrzoll“, „Müll“), prüft CategoryCombobox.test.ts
   // Mehrere Wörter in beliebiger Reihenfolge, gewählt per Klick
   await kategorie.fill("leasing kfz");
   await trefferliste(page).getByRole("option", { name: "Kfz: Leasing" }).click();
@@ -223,6 +223,22 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(\?.*)?$/);
 });
+
+/**
+ * Tab im Feld, und ob schon im Moment, in dem das nächste Feld den Fokus bekommt, eine Fehlermeldung in der Karte steht. Sie
+ * kommt erst nach dem Fokuswechsel (DESIGN.md, Felder), damit der Screenreader sie nicht am verlassenen Feld vorliest.
+ */
+async function meldungBeimFokuswechsel(page: Page, feld: Locator) {
+  await page.evaluate(() => {
+    Object.assign(window, {
+      meldungBeimFokus: new Promise<boolean>((fertig) => {
+        document.addEventListener("focusin", () => fertig(document.querySelector(".positionen-karte .field-error") !== null), { once: true });
+      }),
+    });
+  });
+  await feld.press("Tab");
+  return page.evaluate(() => (window as unknown as { meldungBeimFokus: Promise<boolean> }).meldungBeimFokus);
+}
 
 test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vor, „Position hinzufügen“ übernimmt sie (#2274)", async ({ browser }) => {
   const vorgabe = async (anteil: string) => {
@@ -304,24 +320,34 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(privat).toHaveAttribute("inputmode", "decimal");
     await expect(privat).toHaveAccessibleDescription("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
     await privat.fill("81,6339");
-    await privat.press("Tab");
+    expect(await meldungBeimFokuswechsel(page, privat)).toBe(false);
     await expect(privat).toHaveAttribute("aria-invalid", "true");
     await expect(privat).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
     await expect(privat).toHaveValue("81,6339");
     await expect(feldHinweis).toHaveCount(0);
-    // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
-    await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    await expect(karte.getByRole("alert")).toHaveCount(0);
     // Auch mit der Meldung am Feld barrierefrei (#2623); die axe-Läufe weiter unten sehen nur den gültigen Stand
     const mitMeldung = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
     expect(mitMeldung.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-    // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
     await privat.fill("81,6339x");
     await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
     await expect(karte.getByRole("alert")).toHaveCount(0);
     await privat.press("Tab");
-    await expect(karte.getByRole("alert")).toHaveText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.");
+    await expect(privat).toHaveAccessibleDescription("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.");
+    await expect(karte.getByRole("alert")).toHaveCount(0);
     await privat.fill("20");
     await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    // Tippt jemand sofort nach dem Verlassen weiter, kommt die Meldung nicht nachträglich, sondern erst beim nächsten Verlassen
+    await privat.evaluate((feld: HTMLInputElement) => {
+      feld.blur();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(feld, "81,6339");
+      feld.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.evaluate(() => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(fertig)))));
+    await expect(privat).toHaveValue("81,6339");
+    await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    await expect(karte.locator(".field-error")).toHaveCount(0);
+    await privat.fill("20");
     // Nach einem gültigen Verlassen meldet das Feld eine neue Eingabe wieder erst beim nächsten Verlassen
     await privat.press("Tab");
     await privat.fill("81,6339");
@@ -385,7 +411,8 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
           await feld.fill("81,6339");
           await feld.press("Tab");
           await expect(feld).toHaveAttribute("aria-invalid", "true");
-          await expect(bereich.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+          await expect(feld).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+          await expect(bereich.getByRole("alert")).toHaveCount(0);
           const mitMeldungAxe = await new AxeBuilder({ page })
             .include(handy ? ".position-blatt" : ".positionen-karte")
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -462,12 +489,33 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespei
   await page.keyboard.press("Escape");
   // Was nicht geht, meldet die Zeile beim Verlassen
   await ganze.fill("14,77");
-  await expect(karte.getByRole("alert")).toHaveCount(0);
-  await ganze.press("Tab");
-  await expect(karte.getByRole("alert")).toHaveText("Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.");
+  await expect(ganze).not.toHaveAttribute("aria-invalid", "true");
+  await ganze.press("Shift+Tab");
+  await expect(betrieblich).toBeFocused();
+  await expect(betrieblich).not.toHaveAttribute("aria-invalid", "true");
+  await betrieblich.press("Tab");
+  expect(await meldungBeimFokuswechsel(page, ganze)).toBe(false);
+  const flaechenfehler = "Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.";
+  await expect(karte.getByText(flaechenfehler, { exact: true })).toBeVisible();
+  await expect(ganze).toHaveAccessibleDescription(flaechenfehler);
+  await expect(betrieblich).toHaveAccessibleDescription(flaechenfehler);
+  await expect(entnahmeFeld).toBeFocused();
+  await expect(entnahmeFeld).toHaveAccessibleDescription("");
   await expect(ganze).toHaveAttribute("aria-invalid", "true");
-  await ganze.fill("80,42");
   await expect(karte.getByRole("alert")).toHaveCount(0);
+  await ganze.fill("80,42");
+  await expect(ganze).not.toHaveAttribute("aria-invalid", "true");
+  // Tippt jemand sofort nach dem Verlassen weiter, kommt die Meldung nicht nachträglich, sondern erst beim nächsten Verlassen
+  await ganze.evaluate((feld: HTMLInputElement) => {
+    feld.blur();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(feld, "14,77");
+    feld.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.evaluate(() => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(fertig)))));
+  await expect(ganze).toHaveValue("14,77");
+  await expect(ganze).not.toHaveAttribute("aria-invalid", "true");
+  await expect(karte.locator(".field-error")).toHaveCount(0);
+  await ganze.fill("80,42");
   const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await gespeichert).ok()).toBe(true);
@@ -994,6 +1042,98 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
+/** Beträge je Satz in Cent */
+type Satz = [taxRate: number, net: number, tax: number];
+
+/** Abrechnung über einen Zeitraum, deren Beträge Haben bis v0.19.1 falsch gespeichert hat: gilt als geändert, Speichern rechnet neu */
+async function alteAbrechnung(browser: Browser, eingeben: () => Promise<void>, merker: Record<string, number | number[] | null>, alt: Satz[], neu: Satz[]) {
+  await go("/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .first()
+    .setInputFiles([{ name: "nebenkosten.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Beispiel Hausverwaltung") }]);
+  await expect(page.getByText("nebenkosten.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /nebenkosten\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await page.locator("#beleg-form").waitFor();
+  await eingeben();
+  const speichern = page.getByRole("button", { name: "Speichern", exact: true });
+  const speichernUndWarten = async () => {
+    const antwort = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+    await speichern.click();
+    expect((await antwort).ok()).toBe(true);
+    await expect(speichern).toBeDisabled();
+  };
+  await speichernUndWarten();
+  // Den Merker der Abrechnung setzt nur die Auslesung. Erst schreiben, wenn die Seite nichts mehr schickt (wie bei § 13b oben)
+  await warteAufSeite(page);
+  const id = page.url().split("/").pop()!;
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const betraege = async () =>
+    (await sql`select tax_rate, net::int, tax::int from document_amounts where document_id = ${id} order by tax_rate desc`).map((r) => [
+      r.tax_rate,
+      r.net,
+      r.tax,
+    ]);
+  try {
+    await sql`update documents set abrechnung = ${sql.json(merker)} where id = ${id}`;
+    for (const [satz, net, tax] of alt) await sql`update document_amounts set net = ${net}, tax = ${tax} where document_id = ${id} and tax_rate = ${satz}`;
+    await page.reload();
+    await warteAufHydrierung(page);
+    // Ungespeichert, damit auch „Buchen“ die neuen Beträge zuerst speichert
+    await expect(speichern).toBeEnabled();
+    await speichernUndWarten();
+    await expect.poll(betraege).toEqual(neu);
+    await page.reload();
+    await warteAufHydrierung(page);
+    await expect(speichern).toBeDisabled();
+  } finally {
+    await sql.end();
+  }
+  // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
+  await belegLoeschen(page);
+  await page.waitForURL(/\/belege(\?.*)?$/);
+}
+
+test("Abrechnung mit Minus-Position: ein Entwurf mit alter Aufteilung gilt als geändert und rechnet beim Speichern neu (#3005)", async ({ browser }) => {
+  const eingeben = async () => {
+    await nettoEintragen(page, "100");
+    await positionHinzufuegen(page);
+    await nettoEintragen(page, "-20", 2);
+    await positionHinzufuegen(page);
+    await nettoEintragen(page, "80", 3);
+    await pickTaxRate(satzFeld(page, 3), "7");
+  };
+  // Die Gutschrift über 20,00 € zählte wie weitere Kosten
+  await alteAbrechnung(
+    browser,
+    eingeben,
+    { aufwand: 18_080, zahlungen: [8_080], saldo: 10_000, kostensumme: 18_080, betrag: 10_000 },
+    [
+      [1900, 5_042, 958],
+      [700, 3_738, 262],
+    ],
+    [
+      [1900, 4_202, 798],
+      [700, 4_673, 327],
+    ],
+  );
+});
+
+test("Abrechnung nach § 13b ohne Saldo: ein Entwurf mit herausgerechneter Steuer gilt als geändert und rechnet beim Speichern neu (#3005)", async ({
+  browser,
+}) => {
+  const eingeben = async () => {
+    await umsatzsteuerWaehlen(page, "eu");
+    await nettoEintragen(page, "115,44");
+  };
+  const merker = { aufwand: 11_544, zahlungen: [], saldo: null, kostensumme: 11_544, betrag: 11_544 };
+  await alteAbrechnung(browser, eingeben, merker, [[1900, 9_701, 1_843]], [[1900, 11_544, 2_193]]);
+});
+
 test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält das Brutto (#917)", async ({ browser }) => {
   await go("/belege");
   await page
@@ -1025,6 +1165,22 @@ test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält
   // Wieder brutto: aus dem Netto und der Steuer des Satzes, 111,21 € und 7,78 €
   await aufBrutto(page);
   await expect(bruttoFeld(page)).toHaveValue("118,99");
+  // 0 % gibt es bei § 13b nicht: Haben stellt die Position auf 19 % und beim Abwählen wieder auf 0 %
+  await pickTaxRate(satzFeld(page), "0");
+  await umsatzsteuerWaehlen(page, "eu");
+  await expect(satzFeld(page)).toHaveValue(/^19\s%$/);
+  await umsatzsteuerWaehlen(page, "");
+  await expect(satzFeld(page)).toHaveValue(/^0\s%$/);
+  await expect(summenWert(page, /^Gesamt/)).toHaveText(/^118,99\s€$/);
+  // Direkt aus Brutto an und ab: 11,93 € bleiben 11,93 €, obwohl 19 % auf 10,03 € netto 1,91 € statt 1,90 € ergeben
+  await aufBrutto(page);
+  await pickTaxRate(satzFeld(page), "19");
+  await bruttoFeld(page).fill("11,93");
+  await umsatzsteuerWaehlen(page, "eu");
+  await expect(summenWert(page, /von dir geschuldet/)).toHaveText(/^1,91\s€$/);
+  await umsatzsteuerWaehlen(page, "");
+  await expect(nettoFeld(page)).toHaveValue("10,03");
+  await expect(summenWert(page, /^Gesamt/)).toHaveText(/^11,93\s€$/);
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(\?.*)?$/);
@@ -1125,11 +1281,12 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
   // Seit #2391 mit dem häuslichen Arbeitszimmer eine Kategorie mehr, seit #2474 zusätzlich
-  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten, seit #3301 Entsorgung, seit #3374 Bezugsnebenkosten
-  await expect(liste).toHaveCount(44);
+  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten, seit #3301 Entsorgung, seit #3374 Bezugsnebenkosten, seit #3601 Zölle und Einfuhrabgaben
+  await expect(liste).toHaveCount(45);
   await expect(liste.filter({ hasText: "Waren und Fremdleistungen" })).toHaveText([
     /Wareneinkauf/,
     /Bezugsnebenkosten/,
+    /Zölle und Einfuhrabgaben/,
     /Fremdleistungen \(/,
     /Verpackungsmaterial/,
     /Ausgangsfrachten/,
@@ -1411,7 +1568,8 @@ test("Beleg verlassen: Navigation, Zurück und Schnellsuche fragen mit Änderung
   // Gespeichert: keine Rückfrage, eine weitere Änderung fragt wieder
   await belegAendern(adresse!, "VER-3");
   const kopf = page.locator(".page-head");
-  await kopf.getByRole("button", { name: "Speichern" }).click();
+  // Der Knopf ist schon während des Speicherns gesperrt: Ohne die Antwort abzuwarten, fragt der Klick danach unter Last nach
+  await mitServerAufrufen(page, () => kopf.getByRole("button", { name: "Speichern" }).click());
   await expect(kopf.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await warteAufSeite(page);
   await navigationsLink("Kontakte").click();
