@@ -101,7 +101,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
         const { lines, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, buchungstag, { sperren: false, betriebe });
         const problem = (await datumGesperrt(tx, firma, buchungstag)) ?? datevKostenstellenProblem(firma, { date: buchungstag, description: "", lines });
         if (problem) return { problem };
-        const buchungen: VorschauBuchung[] = [{ datum: buchungstag, art: "beleg", zeilen: vorschauZeilen(firma, buchungstag, "document", lines) }];
+        const buchungen: VorschauBuchung[] = [{ datum: buchungstag, art: "beleg", zeilen: await vorschauZeilen(tx, firma, buchungstag, "document", lines) }];
         // Bar oder privat bezahlt und früher gebucht, oder privat mit „Bezahlt am“: die Zahlung als eigene Buchung zum
         // Tag der Zahlung (#2147, #3625)
         if (zahlungGetrennt(doc, buchungstag)) {
@@ -109,7 +109,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
           const gesperrt = await datumGesperrt(tx, firma, datum);
           if (gesperrt) return { problem: gesperrt };
           const zahlung = belegZahlungPosting(doc.gross, doc.payment, firma.kontenrahmen, firma.rechtsform);
-          buchungen.push({ datum, art: "zahlung", zeilen: vorschauZeilen(firma, datum, "belegzahlung", zahlung) });
+          buchungen.push({ datum, art: "zahlung", zeilen: await vorschauZeilen(tx, firma, datum, "belegzahlung", zahlung) });
         }
         if (doc.payment === "kasse") {
           const kasse = await kassenbestandProblem(tx, doc.documentDate!, -doc.gross);

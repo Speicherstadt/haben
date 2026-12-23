@@ -217,6 +217,7 @@ export {
   type ForeignInvoiceProposal,
 } from "./fremdrechnung.ts";
 export { UEBERNAHME_ARTEN, uebernahmeVorschau, type UebernahmeArt, type UebernahmeBuchung, type Uebernahmevorschau } from "./fremdrechnung-vorschau.ts";
+export { merkeVorschauDatei, vorschauDatei } from "./vorschau-datei.ts";
 export { adoptForeignCancellationFile, foreignCancellationSchema, type ForeignCancellationInput } from "./fremdstorno.ts";
 export { adoptForeignCorrectionFile, foreignCorrectionSchema, type ForeignCorrectionInput } from "./fremdkorrektur-uebernommen.ts";
 export {

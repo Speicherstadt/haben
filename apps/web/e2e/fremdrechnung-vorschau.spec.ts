@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { buildEInvoice } from "@haben/dokumente";
 import { sampleDocument } from "../../../packages/dokumente/src/samples.ts";
 import { testClient } from "../src/server/test-db-client.ts";
@@ -149,6 +149,33 @@ test("Die Vorschau folgt einem über den Stift geänderten Kunden", async () => 
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(titel).toContainText("Südwerk GmbH");
+});
+
+test("Die Vorschau lädt das PDF nur einmal hoch", async () => {
+  const mitDatei: boolean[] = [];
+  const zaehle = (request: Request) => {
+    if (request.method() !== "POST") return;
+    // Eine Anfrage mit Datei meldet Playwright ohne Inhalt
+    mitDatei.push(request.postDataBuffer() === null);
+  };
+  await formularOeffnen(page);
+  await datei(page, "FS-10.pdf", await fremdesPdf(page, "FS-10"));
+  await page.getByLabel("Rechnungsnummer").fill("FS-10");
+  await page.getByLabel("Rechnungsdatum").fill(day(-20));
+  await page.getByLabel("Fällig am").fill(day(-6));
+  await page.getByLabel("Netto 1 (€)").fill("100,00");
+  await page.getByLabel("Steuer 1 (€)").fill("19,00");
+  // Der Test davor hat den Kunden umbenannt
+  await kundeWaehlen(page, `Südwerk GmbH · ${CUSTOMERS[0]!.city}`);
+  page.on("request", zaehle);
+  await aufklappen();
+  await expect(vorschau().locator("tfoot").first()).toContainText("119,00");
+  await page.getByLabel("Netto 1 (€)").fill("200,00");
+  await page.getByLabel("Steuer 1 (€)").fill("38,00");
+  await expect(vorschau().locator("tfoot").first()).toContainText("238,00");
+  page.off("request", zaehle);
+  expect(mitDatei.length).toBeGreaterThan(1);
+  expect(mitDatei.filter(Boolean)).toHaveLength(1);
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

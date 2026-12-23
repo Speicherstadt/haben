@@ -131,7 +131,7 @@ async function buchungenDer(tx: Tx, { beleg, corrects, description, hinweis }: U
   for (const { date, description: titel, lines: zeilen } of buchungen) {
     const gesperrt = await datumGesperrt(tx, beleg.company, date);
     if (gesperrt) return { problem: gesperrt };
-    angezeigt.push({ datum: date, titel, zeilen: vorschauZeilen(beleg.company, date, "invoice", zeilen) });
+    angezeigt.push({ datum: date, titel, zeilen: await vorschauZeilen(tx, beleg.company, date, "invoice", zeilen) });
   }
   return { kontenrahmen: beleg.company.kontenrahmen, buchungen: angezeigt, hinweis: hinweis ?? null };
 }
