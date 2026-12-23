@@ -294,7 +294,7 @@ Für Kunden im Ausland stellst du im Kontakt **Sprache von Rechnungen und Angebo
 - Betreff und Text der E-Mail aus der englischen [Vorlage](#per-e-mail-versenden),
 - Positionen aus dem Artikelkatalog, wenn der Artikel englische Texte hat.
 
-Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Stellst du einen Kontakt später um, wähle die Artikel in seinen Vorlagen neu, denn ihre Texte bleiben in der alten Sprache. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
+Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Stellst du einen Kontakt später um, bleiben die Artikeltexte in seinen Vorlagen in der alten Sprache: Füge die Artikel dort mit **Aus dem Katalog einfügen** neu ein, lösche die alten Positionen und prüfe Menge und Preis. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
 
 ## Wiederkehrende Rechnungen
 

@@ -39,8 +39,9 @@ export function useVorlageSteuer({
 }) {
   const [steuerFest, setSteuerFest] = useState(gespeichert);
   const [zielFest, setZielFest] = useState(gespeichert);
-  // Als Zustand: Ein gerade angelegter Kunde steht erst nach dem Neuladen in `contacts`
-  const [language, setLanguage] = useState<"de" | "en">(contacts.find((c) => c.id === v.contactId)?.language ?? "de");
+  /** Der zuletzt gewählte Kunde: Gerade angelegt steht er erst nach dem Neuladen in `contacts`, danach gilt sein Stand dort */
+  const [gewaehlt, setGewaehlt] = useState<VorlageVorgaben | undefined>(undefined);
+  const language = (contacts.find((c) => c.id === v.contactId) ?? gewaehlt)?.language ?? "de";
 
   function setAbschnitte(patch: Partial<FormState>) {
     if ("taxTreatment" in patch || "taxDetails" in patch || "exemptionReason" in patch) setSteuerFest(true);
@@ -51,14 +52,15 @@ export function useVorlageSteuer({
   function chooseContact(contactId: string, chosen: VorlageVorgaben | undefined = contacts.find((c) => c.id === contactId)) {
     if (contactId === v.contactId) return;
     const sprache = chosen?.language ?? "de";
-    setLines((prev) => linesInLanguage(prev, articles, language, sprache));
-    setLanguage(sprache);
+    // Aus der jeweils anderen Sprache: Nach dem Bearbeiten des Kunden können die Texte noch in der alten stehen
+    setLines((prev) => linesInLanguage(prev, articles, sprache === "en" ? "de" : "en", sprache));
+    setGewaehlt(chosen);
     const firma = { paymentTermDays: firmenZahlungsziel, skonto: [] };
     const ziel = zielFest ? {} : { paymentTermDays: String(zahlungsVorgabe(firma, { ...chosen, skonto: null }).paymentTermDays) };
     if (steuerFest) return set({ contactId, ...ziel });
+    // Die Sätze der Positionen bleiben: 0 % setzt erst das Lesen (parseLine), danach gilt wieder der Satz des Artikels
     const { lines: _lines, ...steuer } = steuerBeiKundenwechsel(chosen, kleinunternehmer, v.taxTreatment, []);
     set({ contactId, ...ziel, ...steuer });
-    setLines((prev) => steuerBeiKundenwechsel(chosen, kleinunternehmer, v.taxTreatment, prev).lines);
   }
 
   /** Unter „Kunde“: Die Vorgabe passt nicht mehr zur Kleinunternehmerregelung (#3502); nicht, wenn die Umsatzsteuer feststeht */
