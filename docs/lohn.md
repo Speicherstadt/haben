@@ -336,8 +336,10 @@ Für 2025 übermittelst du die Bescheinigung in Haben über ERiC. Ab 2026 gibst 
 
 ### Korrektur und Storno
 
-- **Korrektur:** Wird eine Abrechnung des Jahres nach der Übermittlung storniert und neu festgeschrieben, steht die Bescheinigung auf „Korrektur nötig“. Du korrigierst sie in Mein ELSTER mit demselben Formular und vermerkst die **Korrektur**. Nach Ablauf der Frist ist eine Korrektur nur für falsch übermittelte Daten gedacht: Den Lohnsteuerabzug selbst darf der Arbeitgeber nach der Übermittlung nicht mehr ändern (§ 41c Abs. 3 Satz 1 EStG).
-- **Stornierung:** für Bescheinigungen, die nie hätten übermittelt werden dürfen, etwa für den falschen Arbeitnehmer (§ 93c Abs. 3 AO); auch sie vermerkst du mit Transferticket.
+- **Korrektur:** Wird eine Abrechnung des Jahres nach der Übermittlung storniert und neu festgeschrieben, steht die Bescheinigung auf „Korrektur nötig“. Nach Ablauf der Frist ist eine Korrektur nur für falsch übermittelte Daten gedacht. Den Lohnsteuerabzug selbst darf der Arbeitgeber nach der Übermittlung nicht mehr ändern (§ 41c Abs. 3 Satz 1 EStG).
+- **Stornierung:** für Bescheinigungen, die nie hätten übermittelt werden dürfen, etwa für den falschen Arbeitnehmer (§ 93c Abs. 3 AO).
+
+Hast du die Bescheinigung über Haben gesendet, sendest du auch die Korrektur oder Stornierung direkt in Haben. Hast du sie in Mein ELSTER abgegeben, korrigierst oder stornierst du sie dort und vermerkst in Haben den Tag und das Transferticket.
 
 Jede Übermittlung, jeder Vermerk und jede Prüfung steht im Verlauf der Karte. Die Einträge lassen sich nicht ändern oder löschen und stehen im Änderungsprotokoll. In den [Fristen](fristen.md) steht die Lohnsteuerbescheinigung je Jahr, bis für jeden Arbeitnehmer eine passende übermittelt oder sie storniert ist.
 
