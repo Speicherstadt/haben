@@ -1,5 +1,6 @@
 // Das Helm-Chart (deploy/helm) beschreibt denselben Stack wie deploy/compose.yml. Gerendert mit `helm template`; ohne
 // helm übersprungen (docs/entwicklung.md, Tests), der Runner der CI bringt es mit.
+import { type ComposeVolume, volumeZiele } from "./volume-ziele.ts";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -113,7 +114,7 @@ const abweichungen = (schema: Schema, werte: unknown, pfad = ""): string[] => {
   return [...anders.map(unter), ...darunter];
 };
 
-type ComposeService = { image: string; volumes?: string[]; read_only?: boolean; cap_drop?: string[]; tmpfs?: string[] };
+type ComposeService = { image: string; volumes?: ComposeVolume[]; read_only?: boolean; cap_drop?: string[]; tmpfs?: string[] };
 const compose = (Bun.YAML.parse(readFileSync(join(root, "deploy/compose.yml"), "utf8")) as { services: Record<string, ComposeService> }).services;
 
 describe.skipIf(helm.status !== 0)("deploy/helm", () => {
@@ -173,7 +174,7 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
   test("hängt dieselben Verzeichnisse der App ein und härtet sie wie deploy/compose.yml", () => {
     const c = container(appPod(), "app");
     const ziele = (c.volumeMounts ?? []).map((m) => m.mountPath);
-    const composeZiele = (compose.app!.volumes ?? []).map((v) => v.split(":")[1]!).filter((z) => z.startsWith("/var/lib/haben"));
+    const composeZiele = volumeZiele(compose.app!.volumes).filter((z) => z.startsWith("/var/lib/haben"));
     expect(ziele.filter((z) => z.startsWith("/var/lib/haben")).sort()).toEqual(composeZiele.sort());
     expect(compose.app!.read_only).toBe(true);
     expect(c.securityContext).toMatchObject({

@@ -4065,8 +4065,15 @@
     {
       "idx": 580,
       "version": "7",
-      "when": 1798066002647,
-      "tag": "0580_belegart_gutschrift",
+      "when": 1798065184467,
+      "tag": "0580_mail_instanz",
+      "breakpoints": true
+    },
+    {
+      "idx": 581,
+      "version": "7",
+      "when": 1798066663746,
+      "tag": "0581_belegart_gutschrift",
       "breakpoints": true
     }
   ]
