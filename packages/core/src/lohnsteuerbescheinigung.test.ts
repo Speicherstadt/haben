@@ -84,10 +84,10 @@ const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zah
   },
 };
 
-function abrechnung(stammdaten: LohnStammdaten, monat: number, jahr = 2026): LstbAbrechnung {
+function abrechnung(stammdaten: LohnStammdaten, monat: number, jahr = 2026, entgelt?: number): LstbAbrechnung {
   if (stammdaten.art === "beschaeftigt")
     return { ...BESTAND[stammdaten.monatsgehalt]!, stammdaten, monat, zahltag: `2026-${String(monat).padStart(2, "0")}-28` };
-  const r = lohnabrechnung({ jahr, monat, stammdaten, bundesland: "HB" });
+  const r = lohnabrechnung({ jahr, monat, stammdaten, entgelt, bundesland: "HB" });
   if (!r.ok) throw new Error(r.meldung);
   return {
     monat,
@@ -205,6 +205,13 @@ describe("lohnsteuerbescheinigung", () => {
       kv: { art: "privat", basisbeitrag: beitrag, arbeitgeberzuschuss: 0 },
     };
     expect(bereit(eingabe(s, { jahr: 2025, abrechnungen: [abrechnung(s, 1, 2025)] })).pkvBasis).toEqual({ letzterMonat: beitrag, jahr: erwartet });
+  });
+
+  it("Zeile 28 für 2025 folgt dem abweichenden Entgelt des Monats", () => {
+    // BMF-PAP 2025, UPVKVLZZ. Bei 1.250,57 € Entgelt beträgt die Mindestvorsorge 150,06 € statt 158,33 € beim Stammgehalt.
+    const s: LohnStammdaten = { ...GGF, austritt: "2025-01-31", kv: { art: "privat", basisbeitrag: 90_00, arbeitgeberzuschuss: 0 } };
+    const januar = abrechnung(s, 1, 2025, 1250_57);
+    expect(bereit(eingabe(s, { jahr: 2025, abrechnungen: [januar] })).pkvBasis?.jahr).toBe(150_06);
   });
 
   it("Zeile 28 für 2025 vergleicht jeden Monat einzeln und zählt auch die Mindestpauschale ohne nachgewiesenen Beitrag", () => {
