@@ -85,6 +85,15 @@ describe("workerEnvironment", () => {
     expect(env).toEqual({ PATH: "/usr/bin" });
   });
 
+  it("entfernt die Einstellungen der KI-Auslesung: Adresse und Zusatzfelder können Zugangsdaten enthalten", () => {
+    const env = workerEnvironment({
+      PATH: "/usr/bin",
+      EXTRACTION_BASE_URL: "https://nutzer:geheim@ki.example/v1",
+      EXTRACTION_EXTRA_BODY: '{"user":"geheim"}',
+    });
+    expect(env).toEqual({ PATH: "/usr/bin" });
+  });
+
   it("der gestartete Worker erbt die Schlüssel der App nicht", async () => {
     vi.stubEnv("HABEN_ENCRYPTION_KEY", "nicht-an-den-worker");
     vi.stubEnv("DATABASE_URL", "postgres://haben:geheim@db/haben");
