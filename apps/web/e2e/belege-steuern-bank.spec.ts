@@ -1464,9 +1464,11 @@ test("easybank-Kreditkarte: IBAN nachtragen und die Excel-Datei importieren (#38
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.locator('input[type=file][aria-label="Kontoauszugsdateien"]').setInputFiles([
-    { name: "Umsätze.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(easybankDatei()) },
-  ]);
+  await page
+    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+    .setInputFiles([
+      { name: "Umsätze.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(easybankDatei()) },
+    ]);
   await expect(page.getByText("Umsätze.xlsx: 4 neue Umsätze für easybank Karte.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("1 vorgemerkter Umsatz wurde übersprungen.")).toBeVisible();
 });

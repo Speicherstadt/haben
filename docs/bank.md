@@ -128,7 +128,7 @@ Ein Konto hat höchstens eine Quelle: Mit Bank-, Etsy-, PayPal- oder Stripe-Abru
 | C24-CSV | `Transaktionen.csv` je Konto oder Pocket; Konto vorher anlegen | nein | nein |
 | Consorsbank-CSV | Konto vorher anlegen | nein | aus dem Kopfblock |
 | Volks- und Raiffeisenbank (CSV) | – | ja | aus der Spalte „Saldo nach Buchung“, wenn sie lückenlos aufgeht |
-| easybank-Kreditkarte (Excel, `Umsätze.xlsx`) | nur in eine [Kreditkarte](#easybank-kreditkarte-excel) mit dieser IBAN | ja | Endsaldo aus Verfügungsrahmen und Kreditrahmen |
+| easybank-Kreditkarte (Excel, `Umsätze.xlsx`) | nur in eine [Kreditkarte](#easybank-kreditkarte-excel) | ja | Endsaldo aus Verfügungsrahmen und Kreditrahmen |
 | Deutsche Bank, Norisbank und Postbank (CSV) | Norisbank: **Finanzübersicht**, Konto, Drei-Punkte-Menü, **Als CSV exportieren**; Export bis Anfang 2024: Konto vorher anlegen; noch ältere über die [Spaltenzuordnung](bank-spaltenzuordnung.md) | ja (bis Anfang 2024 nein) | Anfangs- und Endstand, wenn die Summe aufgeht |
 | CAMT.053 (XML) | nur der Tagesauszug; CAMT.052 und CAMT.054 lehnt Haben ab | ja | Anfangs- und Endsaldo des Auszugs |
 | PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon | Export des Anbieters in das Konto des [Zahlungsdienstleisters](bank-zahlungsdienstleister.md) | nein | Anfangsbestand plus Umsätze |
@@ -194,7 +194,7 @@ Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 146
 
 #### easybank-Kreditkarte (Excel)
 
-Haben liest den Excel-Export `Umsätze.xlsx`. Die Karte braucht dafür die IBAN aus der Datei; Haben legt aus ihr kein Konto an.
+Haben liest den Excel-Export `Umsätze.xlsx` in eine Kreditkarte und legt aus ihm kein Konto an. Hat die Karte die IBAN aus der Datei, findet Haben sie ohne Kontowahl und erkennt den Einzug auf dem Girokonto als [Geldtransit](#kreditkarte); ohne IBAN wählst du Karte und Gegenbuchung selbst. Trägt die Karte eine andere IBAN, lehnt Haben die Datei ab.
 
 - **Zeitraum beim Export:** Ende heute, Anfang vor dem ältesten vorgemerkten Umsatz. Die Datei nennt ihn nicht.
 - **Kontostand:** Verfügungsrahmen minus Kreditrahmen minus Vormerkungen, zum Datum „Stand“. Fehlt eine Vormerkung im Export, stimmt er nicht.

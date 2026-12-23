@@ -45,8 +45,8 @@ describe.skipIf(!testDatabaseUrl)("easybank-Kreditkarte aus Excel (Postgres, #38
     expect(await u.sql`select 1 from bank_transactions`).toHaveLength(5);
   });
 
-  it("legt ohne passende Karte kein Konto an und nennt den Weg", async () => {
-    await expect(importieren(u)).rejects.toThrow(/noch keine Kreditkarte mit der IBAN DE18201306001000000001.*„Name und Zweck“/);
+  it("legt ohne passende Karte kein Konto an und fragt nach der Karte", async () => {
+    await expect(importieren(u)).rejects.toThrow("Keine Kreditkarte hat die IBAN DE18201306001000000001. Wähle die Karte, zu der die Datei gehört.");
     expect(await konten(u)).toHaveLength(1);
     expect(await u.sql`select 1 from bank_imports`).toHaveLength(0);
   });
@@ -57,9 +57,20 @@ describe.skipIf(!testDatabaseUrl)("easybank-Kreditkarte aus Excel (Postgres, #38
     expect(await u.sql`select 1 from bank_transactions`).toHaveLength(0);
   });
 
-  it("lehnt eine gewählte Karte mit anderer oder ohne IBAN ab", async () => {
+  it("nimmt in eine gewählte Karte ohne IBAN an und lässt deren IBAN leer", async () => {
     const k = await karte(u, {});
-    await expect(importieren(u, k.id)).rejects.toThrow(`Die Datei gehört zum Konto ${IBAN}, nicht zu easybank Karte.`);
+    expect(await importieren(u, k.id)).toMatchObject({ accountId: k.id, added: 4 });
+    const [konto] = await u.sql`select iban from bank_accounts where id = ${k.id}`;
+    expect(konto).toEqual({ iban: null });
+  });
+
+  it("prüft eine gesetzte IBAN: andere Karte oder IBAN eines anderen Kontos lehnt Haben ab", async () => {
+    const andere = await karte(u, { iban: "DE02120300000000202051" });
+    await expect(importieren(u, andere.id)).rejects.toThrow(`Die Datei gehört zum Konto ${IBAN}, nicht zu easybank Karte.`);
+    await karte(u, { name: "Richtige", iban: IBAN });
+    const ohne = await karte(u, { name: "Ohne" });
+    await expect(importieren(u, ohne.id)).rejects.toThrow(`Die Datei gehört zum Konto ${IBAN}, nicht zu Ohne.`);
+    expect(await u.sql`select 1 from bank_transactions`).toHaveLength(0);
   });
 
   it("trägt die IBAN einer Karte einmal nach; danach findet der Import sie", async () => {

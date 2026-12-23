@@ -178,7 +178,7 @@ function ZweckFeld({
 /** Die IBAN einer Karte, die noch keine hat (#3864): einmal, denn der Import findet das Konto über sie */
 function IbanNachtragenFeld({ wert, onChange, error }: { wert: string; onChange: (wert: string) => void; error: string | undefined }) {
   return (
-    <Field label="IBAN (freiwillig)" error={error} hint="Die easybank-Datei findet die Karte über sie. Einmal gespeichert, lässt sie sich nicht mehr ändern.">
+    <Field label="IBAN (freiwillig)" error={error} hint="Einmal gespeichert, lässt sie sich nicht mehr ändern.">
       {(control) => <IbanInput {...control} value={wert} onChange={onChange} className="mono" spellCheck={false} autoCapitalize="off" />}
     </Field>
   );

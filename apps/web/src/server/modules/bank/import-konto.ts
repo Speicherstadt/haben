@@ -15,7 +15,7 @@ export async function importAccount(tx: Tx, statement: ParsedStatement, filename
   if (accountId) {
     [account] = await tx.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.id, accountId));
     if (!account) throw new BankError("Konto nicht gefunden.");
-    if (fileIban && fileIban !== account.iban) {
+    if (fileIban && fileIban !== account.iban && !(await karteOhneIbanNimmt(tx, statement, account, fileIban))) {
       throw new BankError(`Die Datei gehört zum Konto ${fileIban}, nicht zu ${account.name}.`);
     }
     // Export eines Zahlungsdienstleisters nur in dessen Konto, ein Kontoauszug nie dorthin
@@ -81,14 +81,20 @@ function nurKreditkarte(filename: string, account: typeof schema.bankAccounts.$i
   );
 }
 
+/**
+ * Die IBAN einer Karte ist freiwillig (#3864): Eine gewählte Karte ohne IBAN nimmt die Kartendatei an, solange kein
+ * anderes Konto deren IBAN trägt.
+ */
+async function karteOhneIbanNimmt(tx: Tx, statement: ParsedStatement, account: typeof schema.bankAccounts.$inferSelect, iban: string) {
+  if (statement.format !== "easybank-xlsx" || account.purpose !== "kreditkarte" || account.iban) return false;
+  const [anderes] = await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, iban));
+  return !anderes;
+}
+
 /** Die Karte mit der IBAN der Datei; anders als bei einem Kontoauszug legt Haben kein Konto an, es wäre ein Geschäftskonto (#3864) */
 async function karteZurIban(tx: Tx, filename: string, iban: string) {
   const [account] = await tx.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, iban));
-  if (!account) {
-    throw new BankError(
-      `${filename}: Es gibt noch keine Kreditkarte mit der IBAN ${iban}. Lege die Karte mit dieser IBAN an oder trag die IBAN an deiner Karte unter „Name und Zweck“ ein und importiere die Datei dann erneut.`,
-    );
-  }
+  if (!account) throw new KontoWaehlenError(`${filename}: Keine Kreditkarte hat die IBAN ${iban}. Wähle die Karte, zu der die Datei gehört.`);
   nurKreditkarte(filename, account);
   return account;
 }
