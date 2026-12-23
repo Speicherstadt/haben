@@ -22,6 +22,7 @@ function pdfText(pdf: Uint8Array): string {
 describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgres, #1334)", () => {
   let invoices: typeof import("./index.ts");
   let quotes: typeof import("./quotes.ts");
+  let confirmations: typeof import("./order-confirmations.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let sql: postgres.Sql;
   let contactId: string;
@@ -31,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     sql = await setupTestDb({ echtePdf: true });
     invoices = await import("./index.ts");
     quotes = await import("./quotes.ts");
+    confirmations = await import("./order-confirmations.ts");
     contacts = await import("../stammdaten/contacts.ts");
   }, 30_000);
 
@@ -232,6 +234,38 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     });
     expect((await quotes.finalizeQuote(actor, entwurf.id)).intro).toBe("Sehr geehrte Frau Muster, gerne bieten wir an:");
   }, 60_000);
+
+  it.each([
+    { fall: "geändert", damals: "Sehr geehrte Frau Muster", heute: "Sehr geehrte Frau Beispiel", erwartet: "Sehr geehrte Frau Beispiel" },
+    { fall: "nachgetragen", damals: "", heute: "Sehr geehrte Frau Beispiel", erwartet: "Sehr geehrte Frau Beispiel" },
+    { fall: "entfernt", damals: "Sehr geehrte Frau Muster", heute: "", erwartet: "Guten Tag" },
+  ])(
+    "Auftragsbestätigung nennt Name und Anrede des Kontakts von heute: Anrede $fall (#3847)",
+    async ({ damals, heute, erwartet }) => {
+      const { contact } = (await contacts.getContact(contactId))!;
+      await contacts.updateContact(actor, contactId, { ...contact, name: "Erika Muster", anrede: damals });
+      const entwurf = await invoices.createQuoteDraft(actor, {
+        contactId,
+        issueDate: "2026-11-02",
+        validUntil: "2026-11-30",
+        serviceFrom: null,
+        serviceTo: null,
+        intro: "{anrede}, wie besprochen:",
+        note: "",
+        lines: [zeile],
+      });
+      const angebot = await invoices.finalizeQuote(actor, entwurf.id);
+      await invoices.setQuoteDecision(actor, angebot.id, "angenommen");
+      await sql`update quotes set decided_at = '2026-11-03T10:00:00+01:00' where id = ${angebot.id}`;
+      await contacts.updateContact(actor, contactId, { ...contact, name: "Erika Beispiel", anrede: heute });
+
+      const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: angebot.id }, "2026-11-04", { id: crypto.randomUUID() });
+      const [beleg] =
+        await sql`select document #>> '{buyer,name}' as name, document ->> 'intro' as intro from order_confirmations where id = ${confirmation.id}`;
+      expect({ ...beleg }).toEqual({ name: "Erika Beispiel", intro: `${erwartet}, wie besprochen:` });
+    },
+    60_000,
+  );
 
   it("Kopie und Rechnung aus dem Angebot bekommen die Platzhalter, nicht die Werte des Originals", async () => {
     const entwurf = await invoices.createDraft(actor, {
