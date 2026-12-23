@@ -9,10 +9,10 @@ import { gehe } from "./warten.ts";
 /**
  * PayPal über die Transaction Search (#1512) in eigener, leerer Datenbank (Projekt „paypal-abruf“, e2e/durchlaeufe.ts):
  * über die geführte Einrichtung (#1951) Zugang prüfen, speichern und zum ersten Mal abrufen, den Anfangsbestand eintragen
- * (#2503), erneut abrufen ohne Dubletten, entfernen. Nur der Server dieses Durchlaufs fragt
- * die nachgebaute API unten (PAYPAL_API_URL in playwright.config.ts). Sie kennt nur die Client-ID unten und liefert eine
- * Zahlung mit Gebühr und eine Abbuchung per Hand (T0403), später eine zweite Zahlung: Am Konto eingeschaltet, bucht Haben
- * dann die Gebühren ohne Klick (#3607).
+ * (#2503), erneut abrufen ohne Dubletten (an der Verbindung, im Seitenkopf der Bankseite und mit „Alle abrufen“, #2099),
+ * entfernen. Nur der Server dieses Durchlaufs fragt die nachgebaute API unten (PAYPAL_API_URL in playwright.config.ts). Sie
+ * kennt nur die Client-ID unten und liefert eine Zahlung mit Gebühr und eine Abbuchung per Hand (T0403), später eine zweite
+ * Zahlung: Am Konto eingeschaltet, bucht Haben dann die Gebühren ohne Klick (#3607).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -249,6 +249,34 @@ test("Jetzt abrufen an der Verbindung legt nichts doppelt an; Bearbeiten zeigt C
   await expect(dialog.getByLabel("Secret (leer lassen zum Behalten)")).toHaveValue("");
   await expect(dialog.getByLabel("Client-ID (leer lassen zum Behalten)")).toHaveValue("");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
+});
+
+/** Wie oft Haben die Transaktionen bei der nachgebauten API geholt hat */
+const abrufe = () => anfragen.filter((a) => a === "GET /v1/reporting/transactions").length;
+
+test("Jetzt abrufen im Seitenkopf der Bankseite legt nichts doppelt an (#2099)", async () => {
+  await gehe(page, "/bank?filter=alle");
+  const kopf = page.locator(".page-head");
+  const vorher = abrufe();
+  await kopf.getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(abrufBereich().getByText("PayPal: Abruf durchgelaufen.")).toBeVisible();
+  expect(abrufe()).toBeGreaterThan(vorher);
+  expect(await umsaetze()).toEqual(ERWARTET);
+  // Der Abruf ist der Knopf; ⋯ daneben wiederholt ihn nicht und bietet neben der API keine Datei an
+  await kopf.getByRole("button", { name: "Aktionen für PayPal" }).click();
+  const punkte = page.getByRole("menu", { name: "Aktionen für PayPal" }).getByRole("menuitem");
+  await expect(punkte.filter({ hasText: "Verbindung bearbeiten" })).toBeVisible();
+  await expect(punkte.filter({ hasText: /abrufen|importieren/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
+test("„Alle abrufen“ über den Verbindungen ruft PayPal ab und legt nichts doppelt an (#2099)", async () => {
+  await gehe(page, "/einstellungen?bereich=bank");
+  const vorher = abrufe();
+  await page.getByRole("button", { name: "Alle abrufen", exact: true }).click();
+  await expect(abrufBereich().getByText("PayPal: Abruf durchgelaufen.")).toBeVisible();
+  expect(abrufe()).toBeGreaterThan(vorher);
+  expect(await umsaetze()).toEqual(ERWARTET);
 });
 
 test("PayPal-Gebühren am Konto einschalten: Der nächste Abruf bucht die offenen Gebühren ohne Klick (#3607)", async () => {

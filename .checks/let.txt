@@ -319,7 +319,6 @@
 1 apps/web/src/server/modules/bank/paypal-dateiabgleich.ts let occurrence
 1 apps/web/src/server/modules/bank/sammelzuordnung.ts let count
 1 apps/web/src/server/modules/bank/statement-import.ts let statement
-1 apps/web/src/server/modules/bank/transaction-detail.ts let counterpart
 1 apps/web/src/server/modules/bank/transaction-detail.ts let direct
 1 apps/web/src/server/modules/bank/umsatzauswahl.ts let direct
 1 apps/web/src/server/modules/bank/umsatzauswahl.ts let offset

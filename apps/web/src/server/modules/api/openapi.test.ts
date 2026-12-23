@@ -50,6 +50,13 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(collect(doc.components, "$id")).toEqual([]);
   });
 
+  it("nennt die Instanzsperre bei 403 für jede schreibende Methode, auch bei eigenen Fehlern", () => {
+    for (const route of routes) {
+      const op = (doc.paths[route.path] as Record<string, { responses: { 403: { description: string } } }>)[route.method.toLowerCase()]!;
+      expect(op.responses[403].description.includes("Nur-Lese-Modus"), route.path).toBe(route.method !== "GET");
+    }
+  });
+
   it("beschreibt Artikelabruf, Anlage und Teiländerung mit den passenden Rechten", () => {
     expect(doc.paths["/artikel"]).toMatchObject({
       get: {

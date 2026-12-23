@@ -175,7 +175,7 @@ function Werte({ werte: w, name }: { werte: LstbWerte; name: string }) {
       ? ([
           w.jahr >= 2026
             ? ["Private Basiskranken- und Pflege-Pflichtversicherung im Monat", formatEuro(w.pkvBasis.letzterMonat)]
-            : ["28. Private Kranken- und Pflege-Pflichtversicherung", formatEuro(w.pkvBasis.jahr)],
+            : ["28. Private Kranken- und Pflege-Pflichtversicherung oder Mindestvorsorgepauschale", formatEuro(w.pkvBasis.jahr)],
         ] as [string, string][])
       : []),
     ...w.merkmale.map((x): [string, string] => [

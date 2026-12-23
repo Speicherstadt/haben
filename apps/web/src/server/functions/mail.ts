@@ -9,6 +9,7 @@ import {
   saveMailTemplates,
   sendTestMail,
   SMTP_PRESETS,
+  systemRecipient,
 } from "../modules/mail/index.ts";
 import { loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -17,6 +18,7 @@ export const getMailSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => ({
     settings: await mailSettingsSummary(),
+    systemRecipient: await systemRecipient(),
     presets: SMTP_PRESETS,
     last: await lastMails(),
     /** Vorgabe für den Absendernamen, solange keiner eingetragen ist */
