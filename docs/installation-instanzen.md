@@ -361,7 +361,7 @@ Eine offizielle Aussage der Finanzverwaltung zum Betrieb freier Software für an
 
 ### Alle Jahre exportieren
 
-`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Dabei ist jedes Jahr, in dessen Archiv etwas steht, auch wenn es nur festgeschriebene Angebote, übernommene Mahnungen oder Einträge im Änderungsprotokoll sind. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
+`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Dabei ist jedes Jahr von 2000 bis 2100, in dessen Archiv etwas steht, auch wenn es nur festgeschriebene Angebote, übernommene Mahnungen oder Einträge im Änderungsprotokoll sind. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
 
 > [!WARNING]
 > Die Archive enthalten die ganze Buchhaltung **unverschlüsselt**, auch wenn die Belegdateien verschlüsselt liegen. Lesen darf sie nur ihr Besitzer. Gib sie nur verschlüsselt weiter und lösche sie danach vom Server.
@@ -397,9 +397,10 @@ podman unshare chown -R 0:0 export
 ```
 
 - **Einzelne Jahre:** `--jahr 2025` hinter dem Ordner, auch mehrfach (`--jahr 2025 --jahr 2026`).
+- **Jahre vor 2000 oder nach 2100:** Meist steckt ein Tippfehler in einem Datum. Der Befehl schreibt sie nicht von selbst, nennt sie auf stderr und endet mit 1. Mit `--jahr 0202` bekommst du das Archiv trotzdem, in einem eigenen Ordner. Hast du eine Anlage von vor 2000 ohne Übernahmestand erfasst, steht sie auch in den Jahren danach bis 1999; hol dir diese ebenso.
 - **Nichts wird überschrieben:** Liegt im Ordner schon ein Archiv vom selben Tag oder eine `PRUEFSUMMEN.txt`, bricht der Befehl vorher ab. Nimm für jeden Lauf einen leeren Ordner.
 - **Nach einem harten Abbruch,** etwa bei Stromausfall oder `docker kill`, kann eine unfertige `….zip.teil` liegen bleiben. Du kannst sie löschen. Nach Strg+C räumt der Befehl sie selbst weg; fertige Archive bleiben, nur `PRUEFSUMMEN.txt` fehlt.
 - **Fehlende Dateien:** Lässt sich ein Beleg nicht lesen, entsteht das Archiv trotzdem. Der Befehl nennt die Datei auf stderr, und im Archiv steht sie in `FEHLER.txt`. Der Exit-Code bleibt 0. Ein Skript prüft deshalb zusätzlich jedes ZIP: `unzip -l <Datei>.zip FEHLER.txt` endet mit 0, wenn etwas fehlt.
-- **Exit-Code:** 0 heißt, alle Archive sind geschrieben. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
+- **Exit-Code:** 0 heißt, alle Archive sind geschrieben. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist oder vor 2000 liegt; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
 - **Prüfen:** `sha256sum -c PRUEFSUMMEN.txt` im Ordner vergleicht die ZIP-Dateien. Für die Dateien in einem ZIP liegt dort `pruefsummen.sha256` ([Prüfsummen prüfen](exporte.md#prüfsummen-prüfen)).
 - **Prüfwert:** Den Prüfwert des Änderungsprotokolls beim Export enthält jedes Archiv unter `protokoll/pruefwert.txt`.
