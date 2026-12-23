@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { ElsterResult } from "@haben/elster";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { isUniqueViolation, reportInternalError, UserError, userMessage } from "../../errors.ts";
 
 /*
@@ -160,13 +160,10 @@ async function ausfuehren(lauf: Lauf, arbeit: () => Promise<unknown>): Promise<A
 }
 
 async function abschliessen(id: string, actor: string) {
-  const abschluss = offeneAbschluesse.get(id);
-  await withActor(actor, (tx) =>
-    tx
-      .update(schema.elsterJobs)
-      .set({ ...abschluss, finishedAt: new Date() })
-      .where(eq(schema.elsterJobs.id, id)),
-  );
+  await withActor(actor, async (tx) => {
+    const [stand] = await tx.select(STAND).from(schema.elsterJobs).where(eq(schema.elsterJobs.id, id)).for("update");
+    if (stand) await endeSpeichern(tx, id, stand);
+  });
   offeneAbschluesse.delete(id);
 }
 
@@ -206,12 +203,29 @@ async function alteUnklareMelden(schluessel: string, actor: string): Promise<voi
   );
 }
 
+/** Was am laufenden Auftrag schon in der Datenbank steht */
+const STAND = { protokolliert: sql<boolean>`${schema.elsterJobs.result} is not null`, uebergeben: schema.elsterJobs.handedOverAt };
+type Stand = { protokolliert: boolean; uebergeben: Date | null };
+
 /** Was aus einem Auftrag wurde, dessen Prozess nicht mehr lebt */
-const verwaistAls = (auftrag: { protokolliert: boolean; uebergeben: Date | null }) => {
+const verwaistAls = (auftrag: Stand) => {
   if (auftrag.protokolliert) return { status: "completed" as const };
   if (auftrag.uebergeben) return { status: "unknown" as const, message: UNKLAR };
   return { status: "error" as const, message: ABGEBROCHEN };
 };
+
+/**
+ * Speichert, womit der Auftrag endet. Steht das Protokoll schon, ging nur die Antwort der Datenbank darauf verloren: Dann gibt
+ * es nichts zu klären, auch wenn die Arbeit deshalb scheiterte.
+ */
+function endeSpeichern(tx: Tx, id: string, stand: Stand) {
+  const abschluss = offeneAbschluesse.get(id);
+  const ende = !abschluss || (abschluss.status === "unknown" && stand.protokolliert) ? verwaistAls(stand) : abschluss;
+  return tx
+    .update(schema.elsterJobs)
+    .set({ ...ende, finishedAt: new Date() })
+    .where(eq(schema.elsterJobs.id, id));
+}
 
 /**
  * Schließt laufende Aufträge ab, deren Prozess nicht mehr lebt: Echtübermittlungen, die ERiC schon hatte, als unklar, alles
@@ -246,15 +260,12 @@ export async function verwaisteAbschliessen({
       const [{ frei } = { frei: false }] = await tx.execute<{ frei: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${sperre(auftrag.id)})) as frei`);
       if (!frei) return 0;
       const [stand] = await tx
-        .select({ protokolliert: sql<boolean>`${schema.elsterJobs.result} is not null`, uebergeben: schema.elsterJobs.handedOverAt })
+        .select(STAND)
         .from(schema.elsterJobs)
         .where(and(eq(schema.elsterJobs.id, auftrag.id), eq(schema.elsterJobs.status, "running")))
         .for("update");
       if (!stand) return 0;
-      await tx
-        .update(schema.elsterJobs)
-        .set({ ...(offeneAbschluesse.get(auftrag.id) ?? verwaistAls(stand)), finishedAt: new Date() })
-        .where(eq(schema.elsterJobs.id, auftrag.id));
+      await endeSpeichern(tx, auftrag.id, stand);
       return 1;
     });
     if (geschlossen) offeneAbschluesse.delete(auftrag.id);

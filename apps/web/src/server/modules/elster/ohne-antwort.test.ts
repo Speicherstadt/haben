@@ -173,6 +173,24 @@ describe.skipIf(!testDatabaseUrl)("Echtübermittlung ohne Antwort oder ohne Prot
     expect(await offen()).toBeNull();
   });
 
+  it("steht das Protokoll schon und geht nur die Antwort der Datenbank verloren, ist nichts zu klären", async () => {
+    const { withActor } = await import("../../db/actor.ts");
+    const gateway = await import("./elster-gateway.ts");
+    const { sendestandErledigt, sendestandSpeichern } = await import("./unklar.ts");
+    const stand = { art: "nachricht" as const, xml: "<X/>", daten: nachricht };
+    const result: ElsterResult = { ok: true, code: 0, message: "OK", responseXml: "<R/>", serverResponseXml: "<S/>", transferTicket: TICKET };
+    const ende = await senden(eric(ANGENOMMEN).client, async () => {
+      await sendestandSpeichern(actor, elster.SPERRE.nachricht("nachricht"), "Nachricht", stand);
+      return gateway.protocolSubmission("send", result, stand, async () => {
+        await withActor(actor, (tx) => sendestandErledigt(tx, result));
+        throw new Error("Verbindung nach dem Commit weg");
+      });
+    });
+    expect(ende.stand).toMatchObject({ status: "fertig", ergebnis: { ok: true, transferTicket: TICKET } });
+    expect(await offen()).toBeNull();
+    expect((await sql`select ciphertext from elster_jobs`)[0]).toEqual({ ciphertext: null });
+  });
+
   it("ist die Datenbank auch beim Abschluss des Auftrags weg, kennt Haben Grund und Ticket trotzdem, sobald sie wieder da ist", async () => {
     const protokollErlauben = await speichernScheitert("elster_messages", "insert");
     const abschlussErlauben = await speichernScheitert("elster_jobs", "update");

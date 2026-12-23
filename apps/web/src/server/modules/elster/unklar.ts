@@ -8,9 +8,10 @@ import { alsUnklarMelden, type ElsterAntwort, laufenderAuftrag, verwaisteAbschli
 import type { ElsterVorgang } from "./elster-gateway.ts";
 
 /*
- * Unklare Echtübermittlungen (#2941). Endet der Server oder ERiC ohne Antwort (#3825), nachdem ERiC die Daten bekommen hat,
- * weiß niemand, ob ELSTER sie hat. Abfragen lässt sich das nicht: Das Transferticket entsteht erst beim Übermitteln und ging mit der Antwort verloren
- * (ERiC-Entwicklerhandbuch 45.2.6.0, Kap. 6.2.5), eine Statusabfrage gibt es nur für ElsterBereitstellung (Kap. 9.15.1).
+ * Unklare Echtübermittlungen (#2941). Endet der Server oder ERiC ohne Antwort (#3825), nachdem ERiC die Daten bekommen
+ * hat, weiß niemand, ob ELSTER sie hat. Abfragen lässt sich das nicht: Das Transferticket entsteht erst beim Übermitteln und
+ * ging mit der Antwort verloren (ERiC-Entwicklerhandbuch 45.2.6.0, Kap. 6.2.5), eine Statusabfrage gibt es nur für
+ * ElsterBereitstellung (Kap. 9.15.1).
  *
  * - Vor der Übergabe an ERiC speichert das Gateway verschlüsselt am Auftrag, was gesendet wird: Danach steht der
  *   Entwurf vielleicht auf anderen Zahlen, und festgeschrieben werden muss, was beim Finanzamt liegt.
