@@ -135,6 +135,26 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv im Backup (Postgres, #1093)", ()
     expect((await entpacken(archiv.exportYear(2026, now)))[stapel]).toBeUndefined();
   });
 
+  it.each([
+    ["SKR03", "soll", "1400"],
+    ["SKR04", "ist", "1200"],
+  ] as const)(
+    "%s, %s: Vorjahresarchiv der GmbH enthält den Stapel bis September und die Rechnung vom Mai",
+    async (rahmen, steuer, konto) => {
+      await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, versteuerung, kontenrahmen, rechtsform, wirtschaftsjahr_beginn)
+        values (1, 'Test GmbH', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'DE89370400440532013000', ${steuer}, ${rahmen}, 'gmbh', 10)`;
+      await rechnung("Erste GmbH");
+      const vorher = await stand();
+      const zip = await entpacken(archiv.backupArchive(2025, now));
+      const { header, bookings } = parseDatevBuchungsstapel(zip[stapel]!);
+      expect(header).toMatchObject({ dateFrom: "2025-10-01", dateTo: "2026-09-30", kontenrahmen: rahmen });
+      expect(bookings.filter((b) => b.account === konto).reduce((sum, b) => sum + (b.side === "S" ? b.amount : -b.amount), 0)).toBe(119_00);
+      expect(text(zip["LIESMICH.txt"])).toContain("2025-10-01 bis 2026-09-30");
+      expect(await stand()).toEqual(vorher);
+    },
+    30_000,
+  );
+
   it("bei abweichendem Wirtschaftsjahr enthält der Stapel den laufenden Zeitraum und nennt ihn", async () => {
     await sql`insert into company (id, name, wirtschaftsjahr_beginn) values (1, 'Testfirma', 10)`;
     const zip = await entpacken(archiv.backupArchive(2026, now));

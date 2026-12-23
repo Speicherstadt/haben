@@ -44,7 +44,7 @@ Mit der aktuellen Vorlage sichert der Backup-Dienst zusätzlich zwei [Jahresarch
 - Das Erstellen kostet Zeit und vorübergehend Platz für beide ZIPs neben dem Dump. Mit `BACKUP_EXPORT=false` beim Dienst `backup` schaltest du es ab. Mit `STORAGE_ENCRYPTION_KEY` entfällt der Export immer, damit Belege im Backup nur mit diesem Schlüssel lesbar bleiben.
 - Bei einem Exportfehler sichert restic weiterhin Dump, Belegdateien und jedes vollständige ZIP. Den Hinweis findest du in `haben status` und unter `lastRun.message` in `/var/lib/haben-backup/status.json` im Backup-Container. Prüfe, ob die App läuft und nur App und Backup dasselbe Volume unter `/run/haben-export` haben. Wer auf den Socket darin zugreifen kann, kann die Archive lesen.
 
-Für den Notfall brauchst du nur restic, die Adresse und Zugangsdaten des Repositorys und das Backup-Passwort. So holst du die Archive auf einem zweiten Rechner aus einem Snapshot. Setze `RESTIC_REPOSITORY` auf dein Ziel und ersetze `SNAPSHOT` durch die Kennung aus der Liste und `2026` durch das gewünschte Jahr.
+Auf dem zweiten Rechner brauchst du restic, die Adresse und Zugangsdaten des Repositorys und das Backup-Passwort. Für ein Ziel über rclone brauchst du auch dort rclone mit der passenden Konfiguration. Zum Entpacken und Prüfen nutzt die Anleitung `unzip` und `sha256sum`. Setze `RESTIC_REPOSITORY` auf dein Ziel und ersetze `SNAPSHOT` durch die Kennung aus der Liste und `2026` durch das gewünschte Jahr.
 
 ```bash
 umask 077
