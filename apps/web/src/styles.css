@@ -3036,6 +3036,9 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 @media (pointer: coarse) { .placeholder-trigger { min-height: 44px; margin-block: -12px; } }
 /* Tippfläche bis an das Feld darunter (8px Abstand), nicht darüber hinaus: Dort träfe ein Tipp das Feld; der Text bleibt auf der Zeile */
 @media (pointer: coarse) { .field-label-action { min-height: 44px; margin-block: -16px -8px; padding-top: 8px; } }
+/* Unter der Überschrift zum Aufklappen; am Touchscreen so viel, wie die Tippfläche in der ersten Zeile nach oben braucht */
+.weitere-angaben > .form-grid { margin-top: 12px; }
+@media (pointer: coarse) { .weitere-angaben > .form-grid { margin-top: 16px; } }
 .placeholder-field .placeholder-unknown { display: block; color: var(--warn-ink); }
 /* Menü des Knopfs und Liste nach „{“: links der Platzhalter, rechts sein Wert im Beleg, darunter die Bezeichnung */
 .placeholder-list, .more-actions-menu .placeholder-list { min-width: 280px; max-width: min(400px, calc(100vw - 16px)); }
