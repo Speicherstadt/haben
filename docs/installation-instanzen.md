@@ -405,7 +405,7 @@ Eine offizielle Aussage der Finanzverwaltung zum Betrieb freier Software für an
 
 ### Alle Jahre exportieren
 
-`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Dabei ist jedes Jahr von 2000 bis 2100, in dessen Archiv etwas steht, auch wenn es nur festgeschriebene Angebote, übernommene Mahnungen oder Einträge im Änderungsprotokoll sind. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
+`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Es sind dieselben Jahre, die auch der Download zur Auswahl stellt. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
 
 > [!WARNING]
 > Die Archive enthalten die ganze Buchhaltung **unverschlüsselt**, auch wenn die Belegdateien verschlüsselt liegen. Lesen darf sie nur ihr Besitzer. Gib sie nur verschlüsselt weiter und lösche sie danach vom Server.

@@ -6,11 +6,12 @@ import { promisify } from "node:util";
 import { runReadOnly } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { UserError } from "../../errors.ts";
 import { storageContents, storageKeyId } from "../../storage.ts";
 import { belegspeicherPruefen } from "../betrieb/index.ts";
 import { exportFilename, exportYear } from "./export.ts";
-import { ERSTES_JAHR, jahreMitDaten, LETZTES_JAHR } from "./vollexport-jahre.ts";
+import { jahreMitDaten } from "./vollexport-jahre.ts";
 
 /*
  * Vollexport (#948): die Jahresarchive mehrerer Jahre als Dateien in einem Verzeichnis, mit demselben Inhalt wie der
