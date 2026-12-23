@@ -31,7 +31,7 @@ const steuer: NonNullable<Daten["steuer"]> = {
   erklaerungsgruende: ["gewerbeertrag"],
 };
 const html = (daten: Partial<Daten>, gewinnermittlung: "euer" | "bilanz" = "euer") =>
-  renderToStaticMarkup(createElement(EinzelGewerbesteuer, { year: 2025, gewinnermittlung, daten: { ...leer, ...daten } })).replaceAll("\u00a0", " ");
+  renderToStaticMarkup(createElement(EinzelGewerbesteuer, { year: 2025, gewinnermittlung, daten: { ...leer, ...daten } as Daten })).replaceAll("\u00a0", " ");
 
 describe("Gewerbesteuer im Einzelunternehmen", () => {
   it("fragt ohne Angaben nur nach ihnen", () => {

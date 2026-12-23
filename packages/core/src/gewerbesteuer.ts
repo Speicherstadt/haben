@@ -6,7 +6,8 @@ import { abrunden, anteil, verlustabzug } from "./steuer-rechnen.ts";
 /*
  * Gewerbesteuer aus dem Gewinn: Hinzurechnung nach § 8 Nr. 1 GewStG, Kürzungen, Verlustabzug nach § 10a GewStG, Abrunden,
  * Freibetrag, Messbetrag und Steuer. Die GmbH oder UG (koerperschaft.ts) rechnet ohne Freibetrag aus den Salden ihrer
- * Konten, die gewerbliche GbR (#2542) mit dem Freibetrag für Personengesellschaften aus den Zeilen ihrer EÜR.
+ * Konten, die gewerbliche GbR (#2542) mit Freibetrag aus den Zeilen ihrer EÜR, das gewerbliche Einzelunternehmen (#3638) mit
+ * demselben Freibetrag je nach Gewinnermittlung aus der EÜR oder den Salden.
  */
 
 /** § 11 Abs. 2 GewStG */
@@ -189,7 +190,7 @@ function gruppe(art: HinzurechnungArt, text: string, brutto: Cents, quote: Basis
 }
 
 /**
- * Hinzurechnung aus den Salden der Konten (Soll − Haben, nur das Jahr), für die GmbH oder UG. `konto` ist bei einem eigenen
+ * Hinzurechnung aus den Salden der Konten (Soll − Haben, nur das Jahr), für die GmbH oder UG und das bilanzierende Einzelunternehmen. `konto` ist bei einem eigenen
  * Sachkonto (#270) die gebuchte Nummer, `account` das Konto der Elternkategorie: Gezählt wird nach der gebuchten Nummer, wenn
  * sie im Kontenrahmen zu einer Gruppe gehört, denn so liest die Steuerberatung sie im DATEV-Export; sonst nach der
  * Elternkategorie (#1348).
@@ -214,7 +215,7 @@ export function hinzurechnungAusSalden(
 }
 
 /**
- * Hinzurechnung aus den Ausgaben der EÜR (abgeflossen im Jahr, § 11 Abs. 2 EStG), für die gewerbliche GbR: Eine Kategorie
+ * Hinzurechnung aus den Ausgaben der EÜR (abgeflossen im Jahr, § 11 Abs. 2 EStG), für die gewerbliche GbR und das Einzelunternehmen mit EÜR: Eine Kategorie
  * zählt in der Gruppe, in der ihr Konto steht, die Schuldzinsen der EÜR bei den Zinsen. Die EÜR-Zeilen der Schuldzinsen
  * enthalten auch Kreditprovisionen und Verwaltungskostenbeiträge (2141 bzw. 7355, darlehen.ts); wie bei der GmbH zählen sie
  * nicht, `darlehensgebuehren` nimmt sie heraus. R 8.1 Abs. 1 Satz 9 GewStR: Geldbeschaffungskosten und laufende
@@ -314,11 +315,11 @@ export function gewerbesteuer(gewinn: Cents, hinzurechnungen: GewstHinzurechnung
   };
 }
 
-/** Grund der Pflicht zur Gewerbesteuererklärung einer Personengesellschaft nach § 25 Abs. 1 GewStDV */
+/** Grund der Pflicht zur Gewerbesteuererklärung einer Personengesellschaft oder eines Einzelunternehmens nach § 25 Abs. 1 GewStDV */
 export type GewstErklaerungsgrund = "gewerbeertrag" | "fehlbetrag";
 
 /**
- * Pflicht zur Erklärung einer Personengesellschaft nach § 25 Abs. 1 GewStDV: Nr. 1, wenn der Gewerbeertrag 24.500 €
+ * Pflicht zur Erklärung einer Personengesellschaft oder eines Einzelunternehmens nach § 25 Abs. 1 GewStDV: Nr. 1, wenn der Gewerbeertrag 24.500 €
  * übersteigt: der Gewerbeertrag nach § 7 Satz 1 GewStG, also Gewinn mit Hinzurechnungen und Kürzungen, vor Verlustabzug
  * (§ 10a GewStG kürzt erst den maßgebenden Gewerbeertrag), Abrunden und Freibetrag; Nr. 6, wenn zum Schluss des
  * Vorjahres ein vortragsfähiger Fehlbetrag gesondert festgestellt ist, hier der eingetragene Gewerbeverlust zum 31.12.

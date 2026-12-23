@@ -802,7 +802,8 @@ export const elsterJobs = pgTable(
 
 /**
  * Steuerangaben je Jahr: einer GmbH oder UG zu Körperschaft- und Gewerbesteuer (Hebesatz, Verlustvorträge), einer
- * gewerblichen GbR unter „gbrGewerbesteuer“ (#2542); änderbar, mit Audit
+ * gewerblichen GbR unter „gbrGewerbesteuer“ (#2542) und einem gewerblichen Einzelunternehmen unter „einzelGewerbesteuer“
+ * (#3638); änderbar, mit Audit
  */
 export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   year: smallint("year").primaryKey(),

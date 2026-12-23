@@ -13,12 +13,14 @@ vi.mock("../../../server/functions/annual.ts", () => ({ getMeinElsterWerte: vi.f
 vi.mock("../../../server/functions/assets.ts", () => ({ bookDepreciationFn: vi.fn() }));
 vi.mock("./-jahr-senden.tsx", () => ({ FORM_LABEL: {}, SubmitPanel: () => null }));
 
-const anzeigen = (gewinnermittlung: "euer" | "bilanz", uebergang = 0, gewinn = 110001, anlageG: Parameters<typeof EstSection>[0]["anlageG"] = null) =>
+type Gewst = NonNullable<Parameters<typeof EstSection>[0]["gewst"]>;
+
+const anzeigen = (gewinnermittlung: "euer" | "bilanz", uebergang = 0, gewinn = 110001, anlageG: Gewst["anlageG"] = null, mehrereBetriebe = false) =>
   renderToStaticMarkup(
     createElement(EstSection, {
       year: 2027,
       laufend: false,
-      anlageG,
+      gewst: { mehrereBetriebe, angaben: null, gespeichert: false, steuer: null, anlageG } as Gewst,
       est: { einkunftsart: "gewerbe", taetigkeit: "Musterbetrieb", gewinn, gewinnermittlung, uebergang, issues: [] },
     }),
   );
@@ -56,7 +58,9 @@ describe("Einkommensteuer beim Bilanzwechsel (#418)", () => {
     });
     expect(html).toMatch(/Gewerbesteuer-Messbetrag laut Bescheid.*?1\.190,00/s);
     expect(html).toMatch(/Tatsächlich zu zahlende Gewerbesteuer laut Rechnung von Haben.*?4\.760,00/s);
-    expect(html).toContain("Die Erweiterung trägt sie nicht ein.");
+    expect(html).toContain("trag sie oben unter Gewerbesteuer ein");
+    // Bei mehreren Betrieben gibt es die Felder dafür nicht
+    expect(anzeigen("euer", 0, 110001, null, true)).toContain("Maßgebend sind die Bescheide. In Mein ELSTER trägst");
     expect(anzeigen("euer")).not.toContain("Gewerbesteuer-Messbetrag laut");
   });
   // Ohne seinen Namen läse sich der Betrag unter „Einkommensteuer“ als Steuer, und die rechnet Haben nicht (#2739)

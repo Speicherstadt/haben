@@ -7,7 +7,7 @@ description: >-
 
 # Jahreserklärungen
 
-Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen in EÜR-Jahren und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
+Unter **Jahreserklärung** berechnet Haben für ein abgelaufenes Jahr die **Umsatzsteuererklärung**, für Einzelunternehmen in EÜR-Jahren und GbRs die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und für Einzelunternehmen den Gewinn [für die Einkommensteuer](#für-die-einkommensteuer), mit Gewerbebetrieb auch die [Gewerbesteuer](#gewerbesteuer-im-einzelunternehmen). Bei einer GmbH oder UG stehen dort Umsatzsteuer-, [Körperschaft- und Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
 
 Die Erklärungen stehen untereinander in der Reihenfolge, in der sie anstehen. Links steht der Stand: „2 Warnungen“, solange etwas die Abgabe sperrt, „1 Hinweis“, wenn nur etwas zu prüfen ist (ein Klick darauf zeigt es), sonst „Offen“, „Abgegeben“ mit dem Tag oder, bei der Umsatzsteuer eines Kleinunternehmers ab 2024, „Keine Erklärung nötig“. Darunter stehen das Ergebnis und die Abgabe, solange eine Warnung sie sperrt, ausgegraut. Rechts steht die Rechnung mit dem Ergebnis zuletzt; **Umsatzsteuer**, **Betriebseinnahmen** und **Betriebsausgaben** klappen ihre Zeilen mit Kennzahl bzw. Feldkennung auf.
 
@@ -157,6 +157,29 @@ Das Anlagenverzeichnis listet jede Anlage mit Bezeichnung, Anschaffungsdatum, An
 - ab 2025 je Kraftfahrzeug der Antrieb: Mit AfA nach § 7 Abs. 2a oder erfasstem Elektro- oder Hybridantrieb meldet Haben ein Elektrofahrzeug,
 - mit [Erinnerungswert](anlagen.md#erinnerungswert) eine abgeschriebene Anlage mit 1 €, bis sie ausscheidet.
 
+## Gewerbesteuer im Einzelunternehmen
+
+Steht unter **Einstellungen › Firma** als Einkunftsart **Gewerbebetrieb**, rechnet Haben auf der Seite des Jahres die **Gewerbesteuer**. Es ist ein Werteblatt: Die Gewerbesteuererklärung gibst du in Mein ELSTER ab, Haben sendet und vermerkt sie nicht.
+
+**Angaben:** der Hebesatz der Gemeinde, der Gewerbeverlust zum 31.12. des Vorjahres laut Bescheid und die Kürzungen nach [§ 9 GewStG](https://www.gesetze-im-internet.de/gewstg/__9.html) als Summe. Ohne eigene Angaben schlägt Haben Hebesatz und Gewerbeverlust aus dem Werteblatt des Vorjahres vor. Damit rechnet die Seite, bis du Angaben für das Jahr speicherst.
+
+**Rechnung:**
+
+1. **Gewinn:** laut Anlage EÜR oder der steuerliche Bilanzgewinn, wie unter [Für die Einkommensteuer](#für-die-einkommensteuer). Ein Übergangsgewinn aus dem Bilanzwechsel zählt mit.
+2. **Hinzurechnung nach [§ 8 Nr. 1 GewStG](https://www.gesetze-im-internet.de/gewstg/__8.html):** ein Viertel der gewichteten Zinsen, Mieten, Leasingraten und Lizenzen über 200.000 €. Mit EÜR zählen die im Jahr bezahlten Ausgaben in denselben Gruppen [wie bei der GbR](gbr-gewerbesteuer.md#rechnung), mit Bilanz die Salden der Konten wie [bei GmbH und UG](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug).
+3. **Abzüge:** Kürzungen und Gewerbeverlust ([§ 10a GewStG](https://www.gesetze-im-internet.de/gewstg/__10a.html)), dann auf volle 100 € abrunden und den Freibetrag von 24.500 € für natürliche Personen abziehen ([§ 11 Abs. 1 Satz 3 Nr. 1 GewStG](https://www.gesetze-im-internet.de/gewstg/__11.html)).
+4. **Steuer:** Steuermessbetrag 3,5 %, darauf der Hebesatz.
+
+Unter der Tabelle steht, ob du eine Gewerbesteuererklärung abgeben musst: bei einem Gewerbeertrag über 24.500 € oder wenn zum Ende des Vorjahres ein Gewerbeverlust festgestellt ist ([§ 25 Abs. 1 Nr. 1 und 6 GewStDV](https://www.gesetze-im-internet.de/gewstdv_1955/__25.html)), sonst nur auf Verlangen des Finanzamts. Eine [Frist](fristen.md) führt Haben dafür nicht.
+
+**Bescheide:** Sobald sie da sind, trägst du den Steuermessbetrag und die tatsächlich zu zahlende Gewerbesteuer ein. Sie gehen für die Anlage G vor, das Werteblatt daneben bleibt, wie es ist.
+
+Nicht mitgerechnet:
+
+- **Mehrere Betriebe:** Jeder Gewerbebetrieb ist für sich zu besteuern ([R 2.4 Abs. 1 GewStR](https://gewsth.bundesfinanzministerium.de/gewsth/2024/A-Gewerbesteuergesetz/I-Allgemeines/Paragraf-2/paragraf-2.html)). Mit eingeschalteten [mehreren Betrieben](buchhaltung.md#mehrere-betriebe) steht statt des Werteblatts nur ein Hinweis.
+- **Was nicht zum laufenden Betrieb gehört**, etwa Ausgaben vor der Eröffnung oder der Gewinn aus Verkauf oder Aufgabe des Betriebs, zählt nicht zum Gewerbeertrag ([R 7.1 Abs. 3 GewStR](https://gewsth.bundesfinanzministerium.de/gewsth/2024/A-Gewerbesteuergesetz/II-Bemessung-der-Gewerbesteuer/Paragraf-7/paragraf-7.html)). Haben trennt es nicht ab.
+- **Zerlegung** auf mehrere Gemeinden und die Gewerbesteuerrückstellung; mit Bilanz buchst du sie selbst.
+
 <a id="einkommensteuererklärung"></a><a id="belege-von-elster"></a>
 
 ## Für die Einkommensteuer
@@ -173,7 +196,7 @@ Beim Bilanzwechsel zeigt Haben den enthaltenen Übergangsgewinn oder Übergangsv
 
 **Für ELSTER kopieren** gibt diese Werte der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist. Gesperrt ist das Eintragen bis zum Ende des Jahres und solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag offen sind.
 
-Bei Gewerbebetrieb fragt Anlage G für die Steuerermäßigung nach [§ 35 EStG](https://www.gesetze-im-internet.de/estg/__35.html) nach dem Gewerbesteuer-Messbetrag und der tatsächlich zu zahlenden Gewerbesteuer. Beide stehen in den Bescheiden; die trägst du in Mein ELSTER selbst ein.
+Bei Gewerbebetrieb fragt Anlage G für die Steuerermäßigung nach [§ 35 EStG](https://www.gesetze-im-internet.de/estg/__35.html) nach dem Gewerbesteuer-Messbetrag und der tatsächlich zu zahlenden Gewerbesteuer. Sind die Angaben zur [Gewerbesteuer](#gewerbesteuer-im-einzelunternehmen) da, stehen beide Werte in der Tabelle, laut Bescheid oder, solange du keinen eingetragen hast, laut Rechnung von Haben. Maßgebend sind die Bescheide. In Mein ELSTER trägst du beide Werte selbst ein, auch mit der Erweiterung.
 
 Arbeitslohn, Vorsorge, Sonderausgaben, Kinder, Kapitalerträge und alle übrigen Anlagen trägst du in Mein ELSTER ein. Dort holst du auch die Belege der vorausgefüllten Steuererklärung ab. Einkommensteuererklärungen, die frühere Versionen von Haben übermittelt oder vermerkt haben, stehen weiter im **Verlauf**, mit ihrem Protokoll.
 

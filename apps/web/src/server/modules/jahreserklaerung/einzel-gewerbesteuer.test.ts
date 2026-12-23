@@ -110,9 +110,9 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
       const { createOwnAccount } = await import("../eigene-konten/index.ts");
       const eigenes = kr === "SKR03" ? "4212" : "6312";
       await createOwnAccount(actor, { account: eigenes, name: "Miete Lager", parentCategory: "miete" });
-      await buche("2027-03-01", k.bank, k.erloes, 119_000_000, "USt19");
-      await buche("2027-04-01", eigenes, k.bank, 60_000_000);
-      await buche("2027-05-01", k.gewst, k.bank, 500_000);
+      await buche("2027-03-01", k.privat, k.erloes, 119_000_000, "USt19");
+      await buche("2027-04-01", eigenes, k.einlage, 60_000_000);
+      await buche("2027-05-01", k.gewst, k.einlage, 500_000);
       await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2027, ANGABEN);
 
       const g = await jahr(2027);
@@ -186,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
 
   it("prüft die Angaben wie bei der GbR und lässt deren Angaben stehen", async () => {
     await euerFirma("SKR03");
-    await sql`insert into corporate_tax_inputs (year, data) values (2025, ${sql.json({ gbrGewerbesteuer: { ...ANGABEN, hebesatz: 300 } })})`;
+    await sql`insert into corporate_tax_inputs (year, data) values (2025, ${JSON.stringify({ gbrGewerbesteuer: { ...ANGABEN, hebesatz: 300 } })}::text::jsonb)`;
     expect((await jahr(2025))?.angaben).toBeNull();
     const speichern = (patch: object) => jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2025, { ...ANGABEN, ...patch });
     await expect(speichern({ hebesatz: 199 })).rejects.toThrow("Der Hebesatz beträgt 2025 mindestens 200 %.");

@@ -33,8 +33,10 @@ export function TaxYearStatus({ data }: { data: Data }) {
   )
     return null;
   if (!taxReturns(data).every((taxReturn) => filingState(taxReturn).done)) return null;
-  // Ob Feststellungs- und Einkommensteuererklärung abgegeben sind, erfährt Haben nicht
-  const detail = data.gbr ? "ohne Feststellung" : data.est ? "ohne Einkommensteuer" : undefined;
+  // Ob Feststellungs- und Einkommensteuererklärung abgegeben sind, erfährt Haben nicht, im Einzelunternehmen auch nicht bei der
+  // Gewerbesteuer (#3638)
+  const gewstPflicht = data.einzelGewerbesteuer?.steuer?.erklaerungsgruende.length;
+  const detail = data.gbr ? "ohne Feststellung" : data.est ? (gewstPflicht ? "ohne Einkommen- und Gewerbesteuer" : "ohne Einkommensteuer") : undefined;
   return (
     <Status tone="ok" inline detail={detail}>
       Alle abgegeben
