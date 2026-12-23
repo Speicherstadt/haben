@@ -3,13 +3,13 @@ import { z } from "zod";
 import { refreshOwnAccountNames } from "../modules/eigene-konten/index.ts";
 import {
   bucheUmlage,
-  umlageSchema,
   createManualEntry,
   karteAufAbrechnung,
-  knownAccounts,
+  kontenZurAuswahl,
   loadJournal,
   manualEntrySchema,
   reverseManualEntry,
+  umlageSchema,
 } from "../modules/buchhaltung/index.ts";
 import { bookDatevEroeffnung, datevEroeffnung, datevEroeffnungSchema, eroeffnungAusSevdesk } from "../modules/archiv/index.ts";
 import { checkCashReversal } from "../modules/bank/index.ts";
@@ -45,7 +45,7 @@ export const getManualEntryForm = createServerFn({ method: "GET" })
       karteAufAbrechnung: await karteAufAbrechnung(),
       // GbR: Gesellschafter einer Buchung auf ein Privatkonto (#2540)
       gbrPartners: company.rechtsform === "gbr" ? await listGbrPartners() : null,
-      accounts: knownAccounts(company.kontenrahmen),
+      accounts: await kontenZurAuswahl(company.kontenrahmen),
       datevEroeffnung: await datevEroeffnung(today()),
       sevdeskEroeffnung: await eroeffnungAusSevdesk(),
     };

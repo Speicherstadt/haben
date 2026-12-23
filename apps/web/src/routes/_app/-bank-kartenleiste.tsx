@@ -196,6 +196,7 @@ export function kartenAktionen(
   {
     abruf,
     dateiFuer,
+    dateiAlle,
     nameUndZweck,
     vonHand,
     zuVerbindungen,
@@ -205,6 +206,8 @@ export function kartenAktionen(
   }: {
     abruf: KontoAbruf;
     dateiFuer: (id: string) => void;
+    /** „Datei importieren“ unter „Alle Konten“ mit Kontowahl; null, wenn kein Konto Dateien annimmt */
+    dateiAlle: (() => void) | null;
     nameUndZweck: (id: string) => void;
     vonHand: VonHandAktion;
     zuVerbindungen: () => void;
@@ -219,7 +222,8 @@ export function kartenAktionen(
   if (karte === "alle")
     return [
       ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.beschaeftigt, onSelect: () => void abruf.alleAbrufen() }] : []),
-      { ...alle, trenner: hatVerbindungen },
+      ...(dateiAlle ? [{ key: "datei", label: "Datei importieren …", onSelect: dateiAlle }] : []),
+      { ...alle, trenner: hatVerbindungen || dateiAlle !== null },
     ];
   // Ein Store, Etsy und Amazon rufen selbst ab: am Konto nur Dateien, die Verbindung steht in den Einstellungen
   const z = abrufZugang(karte.zugang);

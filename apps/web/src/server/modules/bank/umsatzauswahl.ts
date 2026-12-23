@@ -11,6 +11,8 @@ import {
   type Suggestion,
   sphaerenAktiv,
   suggestDirectBooking,
+  kartenausgleichGegenkonten,
+  findTransferCounterpart,
   suggestLohnsteuer,
   zahlungsReferenz,
 } from "@haben/core";
@@ -136,6 +138,23 @@ export function bestaetigungFuer(
 }
 
 /**
+ * Umsätze, die nur nach ihrem Text ein Kartenausgleich wären, weil die Gegenbuchung fehlt (#521): Wie in der Detailansicht
+ * gilt dann das Gelernte, etwa die Jahresgebühr zur Kreditkarte.
+ */
+async function ohneKartenausgleich(umsatze: Umsatz[], own: Awaited<ReturnType<typeof ownAccounts>>) {
+  const ids = new Set<string>();
+  for (const row of umsatze) {
+    const account = own.find((a) => a.id === row.bankAccountId);
+    if (!account || !suggestDirectBooking(row, account, own)?.kartenausgleich) continue;
+    const gegen = kartenausgleichGegenkonten(account, own);
+    const vorrat = await offeneUebertragsKandidaten([-row.amount], row.bookingDate, row.bookingDate);
+    const aufGegenkonten = vorrat.filter((c) => gegen.konten.includes(c.bankAccountId));
+    if (!findTransferCounterpart(row, null, aufGegenkonten, gegen.passt, true)) ids.add(row.id);
+  }
+  return ids;
+}
+
+/**
  * Hinweis je Umsatz; Vorschläge für direkte Buchungen hängen am Konto des Umsatzes, auch in „Alle Konten“. Wer mehrmals
  * mit denselben Posten fragt, gibt seine `verteilung` mit.
  */
@@ -148,6 +167,11 @@ export async function mitHinweisen(
 ) {
   const lohnsteuer = await lstaZahlbetraege();
   const learned = await learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount));
+  // Nur mit Gelerntem kommt es darauf an, ob es die Gegenbuchung gibt
+  const gelerntStattAusgleich = await ohneKartenausgleich(
+    umsatze.filter((row) => learned.has(row.id)),
+    own,
+  );
   const company = await loadCompany();
   const { rechtsform, kontenrahmen } = company;
   const mitSphaere = sphaerenAktiv(company) ? new Map((await listCostCenters()).filter((k) => k.sphaere && !k.archivedAt).map((k) => [k.id, k])) : null;
@@ -170,6 +194,7 @@ export async function mitHinweisen(
     const match = posten.get(row.id)?.[0];
     // PayPal auf dem Bankkonto braucht die Gegenbuchung, die erst die Detailansicht sucht.
     let direct = !match && row.open === row.amount && current ? suggestDirectBooking(row, current, own) : null;
+    if (gelerntStattAusgleich.has(row.id)) direct = null;
     // Wie die Detailansicht: Lastschrift des Finanzamts über den Betrag einer Lohnsteuer-Anmeldung, vor dem Gelernten
     if (!match && !direct && row.open === row.amount) direct = suggestLohnsteuer(row, lohnsteuer);
     // Gelernte Buchungsarten müssen auf diesem Konto zulässig sein (#873).

@@ -338,8 +338,8 @@ export async function uploadDocument(actor: string, file: { bytes: Uint8Array; f
   return { id, duplicate: false };
 }
 
-export async function updateDocument(actor: string, id: string, input: DocumentInput): Promise<void> {
-  await withActor(actor, (tx) => updateDocumentIn(tx, id, input));
+export async function updateDocument(actor: string, id: string, input: DocumentInput): Promise<string> {
+  return withActor(actor, (tx) => updateDocumentIn(tx, id, input));
 }
 
 export async function getDocument(id: string) {

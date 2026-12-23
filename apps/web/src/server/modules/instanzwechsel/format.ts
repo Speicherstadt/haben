@@ -65,4 +65,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // keinen (companySchema in stammdaten/company.ts, das Feld ist optional).
 // 36: Zahlungsziel am Kontakt (paymentTermDays, #2585). Eine ältere Datei hat keins; ihre Kontakte bekommen keins (contactSchema in
 // stammdaten/contact-input.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 36;
+// 37: Markenprofile (#245): alle Profile mit Kontaktangaben, Zahlungskonto, Logo und Briefpapier, das Profil am Kontakt.
+// Eine ältere Datei hat nur das Standardprofil mit Logo und Briefpapier daneben (logo, background); ihre Kontakte nutzen es.
+export const SETTINGS_EXPORT_VERSION = 37;
