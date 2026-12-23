@@ -12,11 +12,16 @@ const CODES = {
   serverResponseCode: /^[A-Z-]+$/,
 };
 
+/** Der Antwortcode ist in IMAP freiwillig (RFC 9051, 7.1). Diese beiden Gründe erkennt imapflow auch ohne ihn. */
+const FLAGS = { authenticationFailed: "Anmeldung abgelehnt", mailboxMissing: "Ordner nicht gefunden" };
+
 function codesOf(error: Error): string[] {
-  return Object.entries(CODES).flatMap(([field, pattern]) => {
+  const flags = Object.entries(FLAGS).flatMap(([field, text]) => (Reflect.get(error, field) === true ? [text] : []));
+  const codes = Object.entries(CODES).flatMap(([field, pattern]) => {
     const value = String(Reflect.get(error, field) ?? "");
     return pattern.test(value) ? [value] : [];
   });
+  return [...flags, ...codes];
 }
 
 /**

@@ -25,8 +25,13 @@ describe("Ursache eines Mailfehlers für das Server-Log", () => {
     ],
     [
       "falsches IMAP-Passwort",
-      fehler("Command failed", { responseText: password, executedCommand: `2 LOGIN "nutzer" "${password}"`, serverResponseCode: "AUTHENTICATIONFAILED" }),
-      "AUTHENTICATIONFAILED",
+      fehler("Command failed", {
+        responseText: password,
+        executedCommand: `2 LOGIN "nutzer" "${password}"`,
+        serverResponseCode: "AUTHENTICATIONFAILED",
+        authenticationFailed: true,
+      }),
+      "Anmeldung abgelehnt, AUTHENTICATIONFAILED",
     ],
     ["Datenbankfehler hinter der Hülle von Drizzle", new Error(`insert … ${password}`, { cause: fehler("doppelt", { code: "23505" }) }), "23505"],
     ["eigene Meldung", new MailError("Der SMTP-Zugang ist unvollständig."), "Der SMTP-Zugang ist unvollständig."],

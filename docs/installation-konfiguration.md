@@ -151,7 +151,7 @@ HABEN_MAIL_IMAP_PASSWORD=<Passwort>
 - **Passwörter** stehen bei Compose in der `.env`, mit Zeichen wie `$` oder `#` in einfachen Anführungszeichen. Mit `_FILE` am Namen liest Haben sie stattdessen aus einer eigenen Datei. Bei Podman gehören sie immer in ein Secret, nicht in `haben.env`:
     - **Compose:** `_FILE` ist der absolute Pfad **auf dem Host**, etwa `HABEN_MAIL_SMTP_PASSWORD_FILE=/opt/haben/secrets/smtp`. Die Datei muss für UID 1000 lesbar sein, Compose bindet sie nur für die App und schreibgeschützt ein. Fehlt sie, startet der Container nicht.
     - **Podman:** `_FILE` ist der Pfad im Container, `/run/secrets/haben-smtp` bzw. `/run/secrets/haben-imap`. Leg die [Secrets](installation.md#podman-quadlets) an und aktiviere die passenden `Secret=`-Zeilen in `haben-app.container`.
-- **Schlägt Versand oder Abruf fehl**, steht die Ursache nur im [Server-Log](installation-probleme.md#start-und-server-log), bei einer abgelehnten Anmeldung etwa `E-Mail-Zugang der Instanz: EAUTH, 535, AUTH PLAIN` oder `Belegpostfach der Instanz: AUTHENTICATIONFAILED`. Die Antwort des Mailservers lässt Haben weg, sie kann Zugangsdaten enthalten.
+- **Schlägt Versand oder Abruf fehl**, steht die Ursache nur im [Server-Log](installation-probleme.md#start-und-server-log), bei einer abgelehnten Anmeldung etwa `E-Mail-Zugang der Instanz: EAUTH, 535, AUTH PLAIN` oder `Belegpostfach der Instanz: Anmeldung abgelehnt, AUTHENTICATIONFAILED`. Die Antwort des Mailservers lässt Haben weg, sie kann Zugangsdaten enthalten.
 
 ### Systemversand
 
