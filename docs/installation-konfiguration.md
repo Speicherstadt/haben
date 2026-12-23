@@ -130,7 +130,7 @@ Bun nennt das Verfahren selbst [experimentell](https://bun.com/docs/compiler/aot
 
 ### E-Mail-Zugang der Instanz
 
-Du kannst den [Versand](einrichtung-email.md#zugang-der-instanz), das [Belegpostfach](belege.md#belege-per-e-mail) oder beides in `.env` bzw. `haben.env` vorgeben. Pro Zugang müssen alle Angaben zusammenpassen, sonst startet Haben mit einer Fehlermeldung im Log nicht. Den Zugang sieht und ändert dann niemand in den Einstellungen. Die Vorgabe hat Vorrang vor früher gespeicherten Zugangsdaten. Entfernst du sie ganz und startest Haben neu, gelten diese wieder.
+Du kannst den [Versand](einrichtung-email.md#zugang-der-instanz), das [Belegpostfach](belege.md#belege-per-e-mail) oder beides in `.env` bzw. `haben.env` vorgeben. Ein Zugang muss vollständig sein und jede Angabe gültig, sonst startet Haben nicht und nennt die Variable im Log. Den Zugang sieht und ändert dann niemand in den Einstellungen. Die Vorgabe hat Vorrang vor früher gespeicherten Zugangsdaten. Entfernst du sie ganz und startest Haben neu (bei Compose mit `docker compose up -d`), gelten diese wieder.
 
 ```dotenv
 HABEN_MAIL_SMTP_HOST=smtp.firma.example
@@ -148,10 +148,10 @@ HABEN_MAIL_IMAP_PASSWORD=<Passwort>
 
 - **Versand** braucht alle sechs Angaben. `HABEN_MAIL_SMTP_SECURE=true` bedeutet direktes TLS (meist Port 465), `false` verlangt STARTTLS (587). Für `HABEN_MAIL_FROM` reicht die Adresse, dann erscheint der Firmenname beim Empfänger.
 - **Abruf** braucht die vier IMAP-Angaben im Beispiel. Haben nutzt direktes TLS, auf Port 143 STARTTLS. Mit `HABEN_MAIL_IMAP_SECURE` wählst du wie beim Versand selbst. `HABEN_MAIL_IMAP_FOLDER` legt auf Wunsch den Eingangsordner fest. Sonst wählst du ihn in Haben, anfangs gilt `INBOX`.
-- **Passwörter** können statt im Klartext in Dateien stehen, mit `_FILE` am Namen:
-    - **Compose:** der absolute Pfad **auf dem Host**, etwa `HABEN_MAIL_SMTP_PASSWORD_FILE=/opt/haben/secrets/smtp`. Compose bindet die für UID 1000 lesbare Datei nur für die App schreibgeschützt ein. Fehlt sie, startet der Container nicht.
-    - **Podman:** der Pfad im Container, `/run/secrets/haben-smtp` und `/run/secrets/haben-imap`. Leg die [Secrets](installation.md#podman-quadlets) an und aktiviere die passenden `Secret=`-Zeilen in `haben-app.container`.
-- **Schlägt Versand oder Abruf fehl**, steht die Ursache nur im Server-Log, etwa `EAUTH, 535` für eine abgelehnte Anmeldung. Die Antwort des Mailservers lässt Haben weg, sie kann Zugangsdaten enthalten.
+- **Passwörter** stehen bei Compose in der `.env`, mit Zeichen wie `$` oder `#` in einfachen Anführungszeichen. Mit `_FILE` am Namen liest Haben sie stattdessen aus einer eigenen Datei. Bei Podman gehören sie immer in ein Secret, nicht in `haben.env`:
+    - **Compose:** `_FILE` ist der absolute Pfad **auf dem Host**, etwa `HABEN_MAIL_SMTP_PASSWORD_FILE=/opt/haben/secrets/smtp`. Die Datei muss für UID 1000 lesbar sein, Compose bindet sie nur für die App und schreibgeschützt ein. Fehlt sie, startet der Container nicht.
+    - **Podman:** `_FILE` ist der Pfad im Container, `/run/secrets/haben-smtp` bzw. `/run/secrets/haben-imap`. Leg die [Secrets](installation.md#podman-quadlets) an und aktiviere die passenden `Secret=`-Zeilen in `haben-app.container`.
+- **Schlägt Versand oder Abruf fehl**, steht die Ursache nur im [Server-Log](installation-probleme.md#start-und-server-log), bei einer abgelehnten Anmeldung etwa `E-Mail-Zugang der Instanz: EAUTH, 535, AUTH PLAIN` oder `Belegpostfach der Instanz: AUTHENTICATIONFAILED`. Die Antwort des Mailservers lässt Haben weg, sie kann Zugangsdaten enthalten.
 
 ### Systemversand
 
