@@ -123,6 +123,8 @@ Läuft die Frist der letzten Mahnung noch, steht unter „Zuletzt“ „Frist l�
 
 Bei einer aus sevDesk übernommenen Rechnung zählt die Mahnstufe aus sevDesk mit ([Mahnungen aus sevDesk](sevdesk.md#mahnungen)).
 
+Rechnungen, die ein eigener Dienst über die REST-API anlegt, kann er mit eigenem Recht auch selbst mahnen, nie aber, solange eine passende Zahlung im Bankabgleich auf ihre Zuordnung wartet ([Rechnungen mahnen](api-mahnen.md)).
+
 Gemahnt wird immer der volle offene Betrag. Bot die Rechnung [Skonto](#skonto) an, ist dessen Frist bei der Mahnung vorbei (sie endet spätestens mit dem Zahlungsziel); das Schreiben sagt deshalb unter der Zahlungsaufforderung, dass das Skonto entfallen ist.
 
 Im Formular legst du fest:

@@ -227,10 +227,11 @@ export function lineDiscountOf(line: { discountPercent: number | null; discountA
   return discount ? { discount } : {};
 }
 
-/** Überschrift, Zwischensumme und ausgeblendeter Preis (#2084); ohne sie fehlen die Felder, PDF und XML bleiben wie bisher */
-export function lineLayoutOf(line: { heading?: string; subtotalAfter?: boolean; hidePrice?: boolean }) {
+/** Überschrift, Textzeile (#1210), Zwischensumme und ausgeblendeter Preis (#2084); ohne sie fehlen die Felder, PDF und XML bleiben wie bisher */
+export function lineLayoutOf(line: { heading?: string; textAfter?: string | null; subtotalAfter?: boolean; hidePrice?: boolean }) {
   return {
     ...(line.heading?.trim() ? { heading: line.heading.trim() } : {}),
+    ...(line.textAfter?.trim() ? { textAfter: line.textAfter.trim() } : {}),
     ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
     ...(line.hidePrice ? { hidePrice: true } : {}),
   };

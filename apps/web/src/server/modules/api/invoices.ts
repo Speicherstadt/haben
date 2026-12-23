@@ -89,7 +89,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
     exchangeRate: invoice.exchangeRate,
     tax: invoice.tax,
     lines: lines.map(
-      ({ position, description, detail, itemNumber, quantity, unit, unitPrice, taxRate, net, arbeitskosten, heading, subtotalAfter, hidePrice }) => ({
+      ({
         position,
         description,
         detail,
@@ -101,6 +101,22 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
         net,
         arbeitskosten,
         heading,
+        textAfter,
+        subtotalAfter,
+        hidePrice,
+      }) => ({
+        position,
+        description,
+        detail,
+        itemNumber,
+        quantity,
+        unit,
+        unitPrice,
+        taxRate,
+        net,
+        arbeitskosten,
+        heading,
+        textAfter: textAfter ?? "",
         subtotalAfter,
         hidePrice,
       }),

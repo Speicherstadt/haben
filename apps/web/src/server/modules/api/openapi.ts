@@ -21,7 +21,8 @@ const DESCRIPTION = [
   "als „Zu prüfen“. Gebucht wird nur mit eigenen Rechten: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
   "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch;",
   "unbezahlte nur, wenn am Token zusätzlich „Auch unbezahlte Entwürfe“ gewählt ist. Ein Token mit belege:buchen bucht geprüfte",
-  "Belege mit denselben Prüfungen wie in Haben und nur in der Version, die das Programm gelesen hat.",
+  "Belege mit denselben Prüfungen wie in Haben und nur in der Version, die das Programm gelesen hat. Ein Token mit",
+  "rechnungen:mahnen mahnt überfällige Rechnungen derselben Quelle, ohne zu buchen.",
   "Storno, Korrektur und ELSTER bleiben ein Klick in Haben.",
   "",
   "Anmeldung mit einem API-Token aus Einstellungen › KI-Assistenten und API als `Authorization: Bearer hb_…`. Jeder",
@@ -137,7 +138,7 @@ function buildDocument() {
       {
         name: "Rechnungen",
         description:
-          "Alle Rechnungen lesen, festgeschriebene auch als PDF, Entwürfe anlegen, ändern und löschen, PDFs an Entwürfe anhängen, Entwürfe einer Quelle festschreiben und versenden",
+          "Alle Rechnungen und ihren Mahnstand lesen, festgeschriebene auch als PDF, Entwürfe anlegen, ändern und löschen, PDFs an Entwürfe anhängen; Rechnungen einer Quelle festschreiben, versenden und mahnen",
       },
       {
         name: "Angebote",

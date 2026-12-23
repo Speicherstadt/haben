@@ -28,11 +28,11 @@ Für Abschlussbuchungen stehen [manuelle und freie Buchungen](buchhaltung.md#man
 
 Unter **Jahresabschluss** wählst du ein Bilanzjahr. Die Seite zeigt Bilanz und GuV als Entwurf für die Steuerberatung. Der Ablauf hat drei Schritte:
 
-1. **Offene Punkte klären:** Die angezeigten Fehler beheben, bevor du das Jahr abschließt.
+1. **Offene Punkte klären:** Die angezeigten Fehler beheben, bevor du das Jahr abschließt. Fehlende AfA und Privatnutzung buchst du dort mit **AfA … buchen**. Fehlt nur noch sie, bucht der Abschluss sie nach der Rückfrage mit, wenn die früheren Jahre gebucht sind und für das Jahr keine Steuerrückstellung gebucht ist. Brauchst du eine Rückstellung für die Gewerbesteuer, buche zuerst die AfA, dann die Rückstellung; ist sie schon gebucht, [storniere](buchhaltung.md#manuelle-und-freie-buchungen) sie und buche sie nach der AfA neu.
 2. **Abschließen:** Nach fachlicher Prüfung das Jahr schließen. Weitere Buchungen in dieses Jahr sind danach gesperrt.
 3. **E-Bilanz senden:** Im Abschnitt **E-Bilanz** prüfen und übermitteln oder eine außerhalb von Haben erfolgte Übermittlung vermerken.
 
-Es gibt keinen Schritt für Körperschaftsteuer-Rückstellungen, Ausschüttung oder Hinterlegung beim Unternehmensregister. Den steuerlichen Gewinn für Anlage G oder S findest du unter [Jahreserklärung › Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer); die Einkommensteuererklärung gibst du in Mein ELSTER ab.
+Es gibt keinen Schritt für Körperschaftsteuer-Rückstellungen, Ausschüttung oder Hinterlegung beim Unternehmensregister. Den steuerlichen Gewinn für Anlage G oder S findest du unter [Jahreserklärung › Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer), bei Gewerbebetrieb die [Gewerbesteuer](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen) darüber; die Einkommensteuererklärung gibst du in Mein ELSTER ab.
 
 ## E-Bilanz
 

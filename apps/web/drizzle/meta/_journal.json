@@ -4002,15 +4002,36 @@
     {
       "idx": 571,
       "version": "7",
-      "when": 1798019362833,
-      "tag": "0571_bank_kontoauszuege",
+      "when": 1798023891621,
+      "tag": "0571_textzeile",
       "breakpoints": true
     },
     {
       "idx": 572,
       "version": "7",
-      "when": 1798019371486,
-      "tag": "0572_bank_kontoauszuege_trigger",
+      "when": 1798026171856,
+      "tag": "0572_allocation_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 573,
+      "version": "7",
+      "when": 1798026195153,
+      "tag": "0573_allocation_notes_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 574,
+      "version": "7",
+      "when": 1798031874099,
+      "tag": "0574_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 575,
+      "version": "7",
+      "when": 1798031912097,
+      "tag": "0575_bank_kontoauszuege_trigger",
       "breakpoints": true
     }
   ]

@@ -136,8 +136,9 @@ const nurDetails = ({ detail, directKinds, ueberzahlungAngeboten, kategorien, ow
  * noch zum vorigen: Dann bleibt er samt Eingaben stehen und lädt noch einmal, denn seine Details können älter sein als
  * die Liste. Steht der gewählte noch aus, gelten sie immer; nach einer Teilbuchung bliebe sonst das alte Formular
  * stehen, nach dem Wechsel von Konto oder Filter ein Umsatz der anderen Liste.
+ * `laedt`: Das Panel zeigt noch den vorigen Umsatz oder womöglich veraltete Details; bis zur Antwort darf dort nichts buchen.
  */
-function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T {
+function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T & { laedt: boolean } {
   const router = useRouter();
   // Ein Direktlink kann auf einen Umsatz außerhalb der Liste zeigen. Ohne ihn gilt wieder die Vorauswahl der Liste.
   const ziel = umsatz ?? geladen.vorauswahlId;
@@ -159,7 +160,7 @@ function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined
     );
     return () => vorbei.abort();
   }, [konto, zuLaden, router]);
-  return { ...geladen, ...(ziel ? gezeigt.details : { detail: null }) };
+  return { ...geladen, ...(ziel ? gezeigt.details : { detail: null }), laedt: Boolean(zuLaden) };
 }
 
 function BankPage() {
@@ -301,7 +302,7 @@ function UmsatzListe({
   sichtbar,
   bestaetigen,
 }: {
-  data: Data;
+  data: Data & { laedt: boolean };
   search: ReturnType<typeof Route.useSearch>;
   zeilen: Zeilen["zeilen"];
   sichtbar: Zeilen["sichtbar"];
@@ -372,6 +373,7 @@ function UmsatzListe({
             nextOpenId={nextOpenAfter(sichtbar, detail.transaction.id)}
             gebuehr={zeilen.find((z) => z.umsatz.id === selectedId)?.gebuehr ?? null}
             naechster={naechster}
+            laedt={data.laedt}
           />
         ) : (
           <aside className="card" aria-label="Zuordnung">
