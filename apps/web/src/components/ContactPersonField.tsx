@@ -48,6 +48,7 @@ export function ContactPersonField({
       {(control) => (
         <Select
           {...control}
+          name="contactPersonId"
           value={value}
           options={[
             { value: "", label: "Keiner" },

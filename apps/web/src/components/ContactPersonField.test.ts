@@ -17,6 +17,13 @@ describe("Ansprechpartner im Entwurf", () => {
     expect(html).toContain("Erika Muster (deaktiviert)");
     expect(html).toContain("Steht im PDF als");
   });
+
+  it("trägt den Feldnamen der Serverprüfung, damit der Fokus nach einem Fehler dorthin springt (#3465)", () => {
+    const html = renderToStaticMarkup(
+      createElement(ContactPersonField, { persons: [person], contactId: "k1", value: "p1", disabled: false, onChange: () => {} }),
+    );
+    expect(html).toContain('name="contactPersonId"');
+  });
 });
 
 describe("Ansprechpartner in der Vorlage einer wiederkehrenden Rechnung (#3465)", () => {

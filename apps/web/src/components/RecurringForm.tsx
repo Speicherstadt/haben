@@ -82,7 +82,7 @@ type RecurringFormProps = {
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
   contacts: (ContactChoice & VorlageVorgaben)[];
   /** Ansprechpartner aller Kunden (#3465) */
-  contactPersons?: ContactPersonOption[];
+  contactPersons: ContactPersonOption[];
   /** Kopf- und Fußtexte zum Einfügen */
   textBlocks?: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */
@@ -109,7 +109,7 @@ type RecurringFormProps = {
 export function RecurringForm({
   initial,
   contacts,
-  contactPersons = [],
+  contactPersons,
   textBlocks = [],
   units = [],
   articles,

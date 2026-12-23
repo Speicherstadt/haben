@@ -87,6 +87,7 @@ const formular = (initial: RecurringValues, articles: ArticleOption[], language:
   renderToStaticMarkup(
     createElement(RecurringForm, {
       initial,
+      contactPersons: [],
       articles,
       contacts: [{ ...kunde, language }],
       kostenstellen: [],
