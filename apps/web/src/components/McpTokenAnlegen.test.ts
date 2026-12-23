@@ -99,6 +99,31 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     }
   });
 
+  test("wer dem Hinweis folgt, entzieht das Lesen ganz, mit jeder Auswahl in der Matrix und jeder Kombination der Haken", () => {
+    const einschliessend = ERWEITERTE_RECHTE.filter((recht) => recht.liest);
+    expect(einschliessend.map((recht) => recht.scope).sort()).toEqual(["belege:bearbeiten", "belege:buchen", "rechnungen:festschreiben", "rechnungen:mahnen"]);
+    for (const bereich of REST_BEREICHE) {
+      const lesen = bereich.stufen[1]!.value as TokenScope;
+      const haken = einschliessend.filter((recht) => recht.liest === lesen).map((recht) => recht.scope);
+      for (const stufe of bereich.stufen) {
+        for (let maske = 1; maske < 2 ** haken.length; maske++) {
+          const gewaehlt = haken.filter((_, index) => maske & (2 ** index));
+          const fall = `${bereich.label} ${stufe.name}, ${gewaehlt.join(" und ")}`;
+          let rechte = setzeBereichStufe(new Set<TokenScope>(gewaehlt), bereich, stufe.value);
+          const hinweis = leseHinweis(rechte, bereich)!;
+          // Wörtlich folgen: jeden genannten Haken entfernen und nur dann auf „Aus“ stellen, wenn der Hinweis es verlangt
+          for (const recht of ERWEITERTE_RECHTE) if (hinweis.includes(`„${recht.label}“`)) rechte = setzeScope(rechte, recht.scope, false);
+          // Die eigene Auswahl in der Matrix bleibt ohne die Haken stehen
+          expect(bereichStufe(rechte, bereich), fall).toBe(stufe.value);
+          expect(hinweis.includes(`„${bereich.label}“ auf „Aus“`), fall).toBe(stufe.value !== "aus");
+          if (hinweis.includes("auf „Aus“")) rechte = setzeBereichStufe(rechte, bereich, "aus");
+          expect(hasScope([...rechte], lesen), fall).toBe(false);
+          expect(leseHinweis(rechte, bereich), fall).toBeNull();
+        }
+      }
+    }
+  });
+
   test("Kurzstatus im Abschnitt „Weitere Rechte“ nennt Inhalte bzw. aktive Rechte", () => {
     expect(erweiterteKurzstatus(new Set())).toBe(UEBERSICHT);
     expect(erweiterteKurzstatus(new Set(["haben:lesen", "kontakte:lesen"]))).toBe(UEBERSICHT);
@@ -136,6 +161,11 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(html).toContain(UEBERSICHT);
     expect(html).toContain("1 Recht gewählt");
     expect(html).toContain("Token anlegen");
+  });
+
+  test("hält je Bereich der Matrix eine leere Live-Region für die Folge eines Hakens unter „Weitere Rechte“ bereit", () => {
+    const html = renderToStaticMarkup(createElement(TokenAnlegen, { quellen: [], busy: false, onCreate: async () => true }));
+    expect(html.match(/<div class="field-hint" id="[^"]+" aria-live="polite"><\/div>/g)).toHaveLength(REST_BEREICHE.length);
   });
 
   test("sperrt rechnungen:festschreiben ohne externe Quellen und gibt es mit Quellen frei", () => {
