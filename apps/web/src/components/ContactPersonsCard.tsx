@@ -97,7 +97,7 @@ export function ContactPersonsCard({ contactId, persons }: Props) {
         Ansprechpartner
       </h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Im Angebot, in der Rechnung und in der Vorlage einer wiederkehrenden Rechnung wählbar; das PDF nennt sie als „z. Hd.“ unter dem Firmennamen, die
+        Im Angebot, in der Rechnung und in der Vorlage einer wiederkehrenden Rechnung wählbar; das PDF nennt die Person als „z. Hd.“ unter dem Firmennamen, die
         E-Rechnung als Ansprechpartner des Käufers. Beleg und Mahnung behalten den Stand vom Festschreiben, auch wenn sich die Person später ändert. Wer nicht
         mehr dabei ist, wird deaktiviert. Löschen geht, solange die Person auf keinem Angebot und keiner Rechnung steht, auch nicht im Entwurf, und in keiner
         Vorlage gewählt ist.

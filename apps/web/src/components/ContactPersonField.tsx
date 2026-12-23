@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
 
@@ -14,7 +15,7 @@ export interface ContactPersonOption {
 /**
  * Auswahl des Ansprechpartners im Entwurf von Rechnung und Angebot (#424) und in der Vorlage einer wiederkehrenden Rechnung
  * (#3465); steht nur da, wenn der Kunde Personen hat.
- * Eine schon gewählte, inzwischen deaktivierte Person bleibt in der Liste, neu wählbar sind nur aktive.
+ * Eine beim Öffnen gewählte, inzwischen deaktivierte Person bleibt in der Liste, neu wählbar sind nur aktive.
  */
 export function ContactPersonField({
   persons,
@@ -33,7 +34,9 @@ export function ContactPersonField({
   deactivatedHint?: string;
   onChange: (id: string) => void;
 }) {
-  const choices = persons.filter((p) => p.contactId === contactId && (!p.deactivated || p.id === value));
+  // Auch abgewählt: Sonst verschwände das Feld unter dem Fokus, wenn der Kunde keine aktive Person hat
+  const [atOpening] = useState(value);
+  const choices = persons.filter((p) => p.contactId === contactId && (!p.deactivated || p.id === value || p.id === atOpening));
   if (choices.length === 0) return null;
   const deactivated = choices.some((p) => p.deactivated && p.id === value);
   return (
