@@ -142,14 +142,21 @@ describe.skipIf(!testDatabaseUrl)("Vermerk „Schon außerhalb von Haben bezahlt
     60_000,
   );
 
-  it("SKR04, soll: ohne Haken bleibt die vermerkte Voranmeldung ein Posten wie bisher", async () => {
-    await firma("SKR04", "soll");
-    const draft = await entwurf(100_000);
-    await vermerk.vermerkeAbgabe(actor, draft.id, abgabe(19_000, false), "2026-11-09");
-    expect(await vermerk.filingsFor([draft.id])).toEqual([expect.objectContaining({ paidInPreviousBooks: false })]);
-    expect((await zahlung.ustvaPosten()).posten).toEqual([expect.objectContaining({ vatReturnId: draft.id, betrag: 19_000, offen: 19_000 })]);
-    expect(await zahlung.ustvaOpenItems()).toEqual([expect.objectContaining({ id: draft.id, open: -19_000 })]);
-  }, 60_000);
+  it.each([
+    ["mit erster Buchung", firma],
+    ["ohne Journal", firmaOhneJournal],
+  ] as const)(
+    "SKR04, soll, %s: ohne Haken bleibt die vermerkte Voranmeldung ein offener Posten",
+    async (_, vorbereiten) => {
+      await vorbereiten("SKR04", "soll");
+      const draft = await entwurf(100_000);
+      await vermerk.vermerkeAbgabe(actor, draft.id, abgabe(19_000, false), "2026-11-09");
+      expect(await vermerk.filingsFor([draft.id])).toEqual([expect.objectContaining({ paidInPreviousBooks: false })]);
+      expect((await zahlung.ustvaPosten()).posten).toEqual([expect.objectContaining({ vatReturnId: draft.id, betrag: 19_000, offen: 19_000 })]);
+      expect(await zahlung.ustvaOpenItems()).toEqual([expect.objectContaining({ id: draft.id, open: -19_000 })]);
+    },
+    60_000,
+  );
 
   it("SKR03, ist: Berichtigung mit Haken ist kein Posten, ohne Haken einer über die Differenz", async () => {
     await firma("SKR03", "ist");
