@@ -100,6 +100,20 @@ test("Der Kundensatz steht erst nach der Wahl des Kunden am Stundensatz", async 
   await hinweisErscheint(hinweisPlatz(satz), () => kunde.selectOption({ index: 1 }).then(() => undefined), /Stundensatz/, [satz]);
 });
 
+test("Eine Auswahl behält die erste Wahl nach der Meldung „fehlt“ (#3857)", async ({ page }) => {
+  await gehe(page, "/leistungen");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();
+  const formular = page.getByRole("form", { name: "Neuer Eintrag" });
+  const kunde = formular.getByLabel("Kunde");
+  await formular.getByRole("button", { name: "Anlegen" }).click();
+  await expect(kunde).toHaveAccessibleDescription("Kunde fehlt.");
+  // Eine Taste statt selectOption: Nur eine echte Eingabe lässt React zwischen input und change neu zeichnen
+  const erster = kunde.locator("option:not([disabled])").first();
+  await kunde.press((await erster.innerText()).slice(0, 1));
+  await expect(kunde).not.toHaveValue("");
+  await expect(kunde).toHaveAccessibleDescription("");
+});
+
 test("Die Einstellungen verwenden aria-label nur an Elementen, die einen Namen tragen dürfen", async ({ page }) => {
   await gehe(page, "/einstellungen");
   const { violations, incomplete } = await new AxeBuilder({ page }).withRules(["aria-prohibited-attr"]).analyze();
