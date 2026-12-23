@@ -13,6 +13,7 @@ import ausVorlage from "../../../../../../packages/import/test-fixtures/sevdesk/
 import bankLog from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account-transaction-log.json";
 import bankUmsatz from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account-transaction.json";
 import bankKonto from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account.json";
+import emails from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/emails.json";
 import feed from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/feed.json";
 import mahnungen from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/mahnung-mit-rechnung.json";
 import dauerbelege from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/beleg-wiederkehrend-rv.json";
@@ -112,20 +113,35 @@ const AUFTRAG = {
 
 const mitJahr = (r: Record<string, unknown>) => ({ ...r, reportingYear: "2024", reportingPeriodCode: "monthly" });
 
+const KONTAKTWEGE = [
+  { id: 1, contact: { id: "7" }, type: "EMAIL", value: "kindl@example.com", main: true, key: { id: "2" } },
+  { id: 2, contact: { id: "7" }, type: "EMAIL", value: "rechnung@example.com", main: "0", key: { id: "8" } },
+  { id: 3, contact: { id: "7" }, type: "PHONE", value: "030 1234", main: "0", key: { id: "2" } },
+  { id: 4, contact: { id: "7" }, type: "MOBILE", value: "0151 5678", main: "0", key: { id: "4" } },
+  { id: 5, contact: { id: "7" }, type: "WEB", value: "www.example.com", main: "0", key: { id: "2" } },
+];
+
 /** Ein Konto in Buchhaltungsversion 1.0 mit allem, was der Umzug abruft */
 function konto({ path, url, list }: SevdeskFakeRequest): Response | undefined {
   const q = url.searchParams;
   switch (path) {
     case "/Contact":
       return list([
-        { id: "7", name: "Berliner Kindl GmbH", customerNumber: "1001" },
+        {
+          id: "7",
+          name: "Berliner Kindl GmbH",
+          customerNumber: "1001",
+          bankAccount: "DE02120300000000202051",
+          defaultCashbackPercent: "2",
+          defaultCashbackTime: "10",
+        },
         { id: "12", name: "Bürohaus GmbH" },
         ...vorlagenWkr.map((v, n) => ({ id: v.invoice.contact.id, name: `Kunde ${n + 1}`, customerNumber: String(2001 + n) })),
       ]);
     case "/ContactAddress":
       return list([{ id: 1, contact: { id: "7", objectName: "Contact" }, street: "Weg 2", zip: "50667", city: "Köln", country: { id: 1, code: "de" } }]);
     case "/CommunicationWay":
-      return list([{ id: 1, contact: { id: "7" }, type: "EMAIL", value: "kindl@example.com", main: true }]);
+      return list(KONTAKTWEGE.filter((w) => w.type === q.get("type")));
     case "/Invoice":
       if (q.get("invoiceType") === "MA") return list([mahnungen[0]!.invoice]);
       if (q.get("invoiceType") === "WKR") return list(vorlagenWkr.map((v) => v.invoice));
@@ -191,7 +207,11 @@ function konto({ path, url, list }: SevdeskFakeRequest): Response | undefined {
         { id: "1", objectName: "DocumentFolder", name: "Kunden" },
         { id: "2", objectName: "DocumentFolder", name: "Berliner Kindl GmbH", parent: { id: "1" }, object: { id: "7", objectName: "Contact" } },
       ]);
+    // Versendete E-Mails (#3629), die Anhänge fragt der Umzug je E-Mail ab
+    case "/Email":
+      return list(emails.Email.objects);
     case "/Document":
+      if (url.searchParams.get("object[objectName]") === "Email") return list(url.searchParams.get("object[id]") === "8001" ? emails.Document.objects : []);
       return list([
         {
           id: "DA1",

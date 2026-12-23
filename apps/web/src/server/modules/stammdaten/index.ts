@@ -72,6 +72,7 @@ export {
   regelbesteuerungAngaben,
 } from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
+export { kommunikationSchema } from "./kommunikation.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
 export { activeUnitLabels, articleOptions, editorArticles, editorContext } from "./editor-context.ts";
 export {
@@ -106,7 +107,7 @@ export {
 } from "./contacts.ts";
 export { contactReferenceSchema, createContactForReference, findContactByReference, type ContactReference } from "./contact-reference.ts";
 export { contactsLastUsed, listContactChoices, listCustomerChoicesWithDelivery, type ContactChoice } from "./contact-choices.ts";
-export { searchContacts, type ContactHit } from "./contact-search.ts";
+export { searchContactAddresses, searchContacts, type ContactHit } from "./contact-search.ts";
 export {
   deleteExchangeRate,
   ExchangeRateFetchError,
@@ -180,7 +181,9 @@ export {
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
 export {
+  naechstePersonenkonten,
   personenkontoBelegtVon,
+  personenkontoInhaber,
   personenkontoKey,
   personenkontoKontakt,
   sammelkreditorFreihalten,

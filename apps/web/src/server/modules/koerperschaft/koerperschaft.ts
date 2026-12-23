@@ -105,8 +105,8 @@ export type KapgErklaerungInput = z.input<typeof kapgErklaerungSchema>;
 
 /*
  * Gespeichert je Jahr als ein JSON: die Steuerangaben (Hebesatz, Vorträge) oben, die Angaben zur Erklärung unter
- * „erklaerung“, die Gewerbesteuer einer gewerblichen GbR unter „gbrGewerbesteuer“ (#2542). Jedes Formular speichert seinen
- * Teil, die anderen bleiben.
+ * „erklaerung“, die Gewerbesteuer einer gewerblichen GbR unter „gbrGewerbesteuer“ (#2542), die eines gewerblichen
+ * Einzelunternehmens unter „einzelGewerbesteuer“ (#3638). Jedes Formular speichert seinen Teil, die anderen bleiben.
  */
 async function storedRow(year: number, q: Db | Tx = db): Promise<Record<string, unknown> | null> {
   const [row] = await q.select({ data: schema.corporateTaxInputs.data }).from(schema.corporateTaxInputs).where(eq(schema.corporateTaxInputs.year, year));
@@ -161,14 +161,22 @@ async function merge(actor: string, year: number, patch: Record<string, unknown>
   );
 }
 
-/** Teil „gbrGewerbesteuer“ der Angaben (#2542), ungeprüft; die Angaben der GmbH bleiben außen vor */
-export async function gbrGewerbesteuerGespeichert(year: number): Promise<unknown> {
-  return (await storedRow(year))?.gbrGewerbesteuer;
+/** Schlüssel der Angaben zur Gewerbesteuer einer gewerblichen GbR (#2542) und eines gewerblichen Einzelunternehmens (#3638) */
+export type GewerbesteuerSchluessel = "gbrGewerbesteuer" | "einzelGewerbesteuer";
+
+/** Teil der Angaben unter diesem Schlüssel, ungeprüft; die übrigen Angaben bleiben außen vor */
+export async function gewerbesteuerGespeichert(schluessel: GewerbesteuerSchluessel, year: number): Promise<unknown> {
+  return (await storedRow(year))?.[schluessel];
 }
 
-/** Speichert nur den Teil „gbrGewerbesteuer“; einen anderen Schlüssel kann der Aufrufer nicht überschreiben */
-export async function gbrGewerbesteuerSpeichern(actor: string, year: number, angaben: Record<string, unknown>): Promise<void> {
-  await merge(actor, year, { gbrGewerbesteuer: angaben });
+/** Speichert nur den Teil unter diesem Schlüssel */
+export async function gewerbesteuerSpeichern(
+  actor: string,
+  schluessel: GewerbesteuerSchluessel,
+  year: number,
+  angaben: Record<string, unknown>,
+): Promise<void> {
+  await merge(actor, year, { [schluessel]: angaben });
 }
 
 /** „Steuerrückstellungen“ ohne Steuerart (DATEV-Kontenrahmen 2026, Namen in kontennamen.ts); hier stehen auch andere Steuern als die vom Ertrag */
@@ -263,14 +271,18 @@ export async function saveKapgErklaerungAngaben(actor: string, year: number, inp
   await merge(actor, year, { erklaerung });
 }
 
+/** Salden des Jahres, eigene Sachkonten auf das Konto der Elternkategorie aufgelöst, mit der gebuchten Nummer für die Hinzurechnung (hinzurechnungAusSalden) */
+export async function saldenMitKonto(company: Company, year: number, q: Db | Tx = db) {
+  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year), {}, q)).filter((r) => r.kontenrahmen === company.kontenrahmen);
+  const eigene = await loadOwnAccountParents(company.kontenrahmen, q);
+  return rows.map((r) => ({ account: resolveOwnAccount(company.kontenrahmen, r.account, eigene), konto: r.account, saldo: r.saldo }));
+}
+
 /** Salden und Jahresergebnis des Jahres; null, wenn das Unternehmen keine Kapitalgesellschaft ist */
 async function berechne(year: number, angaben: KapgSteuerAngaben, q: Db | Tx = db): Promise<KapgSteuern | null> {
   const company = await loadCompany(q);
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
-  // Eigene Sachkonten auf das Konto der Elternkategorie aufgelöst, mit der gebuchten Nummer für die Hinzurechnung (kapgSteuern)
-  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year), {}, q)).filter((r) => r.kontenrahmen === company.kontenrahmen);
-  const eigene = await loadOwnAccountParents(company.kontenrahmen, q);
-  const salden = rows.map((r) => ({ account: resolveOwnAccount(company.kontenrahmen, r.account, eigene), konto: r.account, saldo: r.saldo }));
+  const salden = await saldenMitKonto(company, year, q);
   const [iab, anlagenkorrektur] = await Promise.all([iabEuerWerte(year, q), iabAnlagenGewinn(year, q)]);
   return kapgSteuern(company.kontenrahmen, year, salden, abschluss(company.kontenrahmen, salden).jahresergebnis, angaben, iab.figures, anlagenkorrektur);
 }

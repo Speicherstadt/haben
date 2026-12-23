@@ -11,6 +11,7 @@ describe("README des Jahresarchivs", () => {
       "kontaktnotizen.txt",
       "kontaktfelder.csv",
       "zeiten.csv",
+      "emails.csv",
       "textvorlagen.csv",
       "Dateiablage aus sevDesk",
       "Spalte Tags",

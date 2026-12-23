@@ -50,6 +50,11 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
   return pg?.code === "23505" && pg.constraint_name === constraint;
 }
 
+/** Postgres-Klasse 22: ein Wert, den die Datenbank nicht annimmt, etwa ein unmögliches Datum oder ein NUL-Zeichen in jsonb */
+export function isDataException(error: unknown): boolean {
+  return (error as { cause?: { code?: string } } | null)?.cause?.code?.startsWith("22") ?? false;
+}
+
 const { localeError } = de();
 
 /**

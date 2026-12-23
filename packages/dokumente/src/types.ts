@@ -34,6 +34,8 @@ export interface Address {
 
 export interface Seller extends Address {
   name: string;
+  /** Namenszusatz, etwa „Inh. Max Mustermann“ (#1361): eigene Zeile unter dem Namen, in BT-27 dahinter; fehlt = keiner und auf älteren Rechnungen */
+  namenszusatz?: string;
   email: string;
   telefon?: string;
   steuernummer?: string;
@@ -126,6 +128,8 @@ export interface InvoiceDocumentLine {
   arbeitskosten?: boolean;
   /** Überschrift über der Position (#2084), im XML der Name einer Pauschale; fehlt oder leer = keine */
   heading?: string;
+  /** Textzeile nach der Position, ohne Nummer, Menge und Preis (#1210), im XML ein Hinweis (BT-22); fehlt oder leer = keine */
+  textAfter?: string;
   /** Zwischensumme nach der Position: Beträge seit der vorigen (#2084), im XML das Ende einer Pauschale; fehlt = nein */
   subtotalAfter?: boolean;
   /**

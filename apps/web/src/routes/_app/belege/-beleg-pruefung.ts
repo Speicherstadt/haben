@@ -20,6 +20,7 @@ import { averageRateConfirmed, taxRateDate, taxRateFieldError } from "../../../l
 import { parseUsefulLifeMonths } from "../../../lib/format.ts";
 import { mitGeltenderSteuer } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
+import { leereMitKostenstelle } from "./-beleg-kostenstelle-vorgabe.ts";
 import {
   gefuellt,
   gesamtLautBeleg,
@@ -329,7 +330,9 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
   const basis = f.reverseCharge ? "netto" : rowState.basis;
   // Bei einer Abrechnung gehört die Steuer je Satz zur Differenz (#3005): Jede Position trägt die ihre (positionenDerAbrechnung)
   const positionen = abrechnung ? rowState.positionen : mitGeltenderSteuer(rowState.positionen, parsed, basis);
-  const positions = positionenFuerSpeichern(positionen, basis);
+  const gefuellte = positionenFuerSpeichern(positionen, basis);
+  // Eine Abrechnung teilt ihren Betrag nach den Positionen auf, eine leere hülfe dort nicht
+  const positions = gefuellte.length > 0 || abrechnung ? gefuellte : leereMitKostenstelle(positionen);
   const gesamt = gesamtLautBeleg(rowState.gesamt);
   return {
     supplierName: f.supplierName,

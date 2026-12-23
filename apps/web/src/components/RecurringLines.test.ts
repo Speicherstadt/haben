@@ -120,3 +120,17 @@ describe("Beschreibung der Position in der Vorlage wie im Rechnungseditor (#2642
     expect(html).not.toContain("Beschreibung ergänzen");
   });
 });
+
+it("liest eine gespeicherte Textzeile ins Formular der Vorlage und gibt sie beim Speichern zurück (#1210)", () => {
+  const gespeichert = {
+    description: "Wartung",
+    detail: "",
+    quantity: 1000,
+    unit: "Psch.",
+    unitPrice: 9500,
+    taxRate: 1900,
+    textAfter: "Turnus {monat}",
+  } as const;
+  expect(parseLine(lineState(gespeichert), false).textAfter).toBe("Turnus {monat}");
+  expect(lineState({ ...gespeichert, textAfter: "" }).textAfter).toBeNull();
+});

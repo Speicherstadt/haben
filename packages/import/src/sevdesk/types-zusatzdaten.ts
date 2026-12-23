@@ -90,6 +90,13 @@ export const sevTextTemplateSchema = z.looseObject({
 });
 export type SevTextTemplate = z.infer<typeof sevTextTemplateSchema>;
 
+/**
+ * GET /Email, in der OpenAPI nicht beschrieben (#3629, belegt am echten Konto, Version 1.0, 22.12.2026): aus sevDesk
+ * versendete E-Mail zu einer Rechnung oder einem Auftrag (`object`). `to` nennt alle Empfänger mit Komma getrennt, `text` ist HTML.
+ */
+export const sevEmailSchema = z.looseObject({ id, objectName: str, create: str, update: str, object: ref, from: str, to: str, subject: str, text: str });
+export type SevEmail = z.infer<typeof sevEmailSchema>;
+
 /** Wahrheitswert: sevDesk schreibt "1"/"0", die OpenAPI "true"/"false" */
 const flag = z.union([z.string(), z.number(), z.boolean()]).nullish();
 const numeric = z.union([z.string(), z.number()]).nullish();
@@ -117,6 +124,10 @@ export const SEV_ARCHIVE_LISTS = {
   DocumentFolder: { path: "/DocumentFolder", schema: sevDocumentFolderSchema },
   ContactTimeTracking: { path: "/ContactTimeTracking", schema: sevContactTimeTrackingSchema },
   TextTemplate: { path: "/TextTemplate", schema: sevTextTemplateSchema },
+  Email: { path: "/Email", schema: sevEmailSchema },
 } as const;
 export type SevArchiveList = keyof typeof SEV_ARCHIVE_LISTS;
 export type SevArchiveListItem<K extends SevArchiveList> = z.infer<(typeof SEV_ARCHIVE_LISTS)[K]["schema"]>;
+
+/** Filter für GET /Document: die Anhänge einer E-Mail; Skript und Abruf müssen dieselbe Anfrage stellen (web-sicherung) */
+export const sevEmailFilter = (emailId: string) => ({ "object[id]": emailId, "object[objectName]": "Email" });

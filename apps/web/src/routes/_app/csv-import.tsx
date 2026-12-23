@@ -62,7 +62,7 @@ const STATUS: Record<Preview["rows"][number]["status"], StatusLook> = {
   fehler: { text: "Fehler", tone: "danger", emphasis: "urgent" },
 };
 
-/** So viele Zeilen zeigt die Vorschau; Fehler und Dubletten stehen vorn, damit keiner im Rest untergeht */
+/** So viele Zeilen zeigt die Vorschau; Fehler, Dubletten und neue Zeilen mit Hinweis stehen vorn, damit keine im Rest untergeht */
 const SHOWN_ROWS = 200;
 
 function CsvImportPage() {
@@ -309,7 +309,7 @@ function PreviewCard({
     onChoose(next);
   };
   const order = { fehler: 0, zuordnen: 1, dublette: 2, geaendert: 3, unveraendert: 4, neu: 5 } as const;
-  const rows = [...preview.rows].sort((a, b) => order[a.status] - order[b.status] || a.line - b.line);
+  const rows = [...preview.rows].sort((a, b) => order[a.status] - order[b.status] || Number(!a.message) - Number(!b.message) || a.line - b.line);
   // Vorschläge stehen alle in der Liste, sonst ließe sich einer jenseits der Grenze nicht bestätigen; die Grenze gilt für den Rest
   const limited = new Set(rows.filter((r) => r.status !== "zuordnen").slice(0, SHOWN_ROWS));
   const shown = rows.filter((r) => r.status === "zuordnen" || limited.has(r));

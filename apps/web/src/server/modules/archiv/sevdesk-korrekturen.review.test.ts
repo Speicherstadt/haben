@@ -52,7 +52,11 @@ describe.skipIf(!testDatabaseUrl)("Review #3629: Zahlungsverlauf bei Belegen fr√
       async *statusLogs() {},
     } as unknown as Parameters<typeof payments.importSevdeskPayments>[2];
     const progress = { failed: [] } as unknown as Parameters<typeof payments.importSevdeskPayments>[3];
-    await payments.importSevdeskPayments("test", imp!.id as string, client, progress, new AbortController().signal);
+    await payments.importSevdeskPayments("test", imp!.id as string, client, progress, new AbortController().signal, {
+      asOf: new Date(),
+      backup: false,
+      raw: new Map(),
+    });
   }, 60_000);
 
   afterAll(async () => {

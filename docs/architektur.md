@@ -108,7 +108,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `zugang` | Zugänge anderer Personen: Einladungen, Links für ein neues Passwort, Konten mit Rolle sperren und entfernen |
 | `eigene-seiten` | Eigene Menüeinträge, die eine Seite außerhalb von Haben zeigen, mit Prüfung der Adresse |
 | `abrufprotokoll` | Verlauf der Abrufe von Banken und Zahlungsdienstleistern, Stores, Marktplätzen und Wechselkursen: je Lauf eine Zeile, nur anhängbar (#2874) |
-| `tags` | Tags anlegen, umbenennen, zusammenführen und löschen, ihre Zuordnung an Kontakten und der Filter danach (#2377) |
+| `tags` | Tags anlegen, umbenennen, zusammenführen und löschen, ihre Zuordnung an Kontakten, der Filter danach und die Übernahme aus einem Umzug (#2377) |
 | `stammdaten` | Firmendaten mit Versteuerung und Kleinunternehmer je Jahr, Kontakte, Artikel, Einheiten, SEPA-Mandate, Bestätigung von USt-IdNrn. beim BZSt |
 | `eigene-konten` | Eigene Sachkonten, die wie ihre Elternkategorie zählen (#270) |
 | `kostenstellen` | Eigene Kostenstellen für KOST1 und KOST2 (#313) |
@@ -135,7 +135,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `finanzamt` | Postfach und Bescheide, Fristen und Erinnerungen |
 | `liquiditaet` | Liquiditätsvorschau (#1381), liest nur, je Quelle ein Adapter |
 | `verfahrensdoku` | Angaben zum Betrieb und die [Verfahrensdokumentation](verfahrensdokumentation.md) aus dem Stand der Instanz |
-| `archiv` | Jahresarchiv mit `index.xml`, Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
+| `archiv` | Jahresarchiv mit `index.xml` als Download oder für alle Jahre mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren), Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
 | `datenimport` | CSV-Import und der geprüfte Belegimport per Betreiber-CLI ([Belegimport](belegimport.md)) |
 | `instanzwechsel` | Einstellungen und Stammdaten in eine neue Instanz übernehmen (#488) |
 | `stores`, `amazon`, `etsy` | Abruf der Finanzberichte von Google Play und App Store, Amazon und Etsy |
@@ -337,6 +337,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 
 Außerhalb des Timers laufen als Promise im Serverprozess:
 
+- **Tags aus sevDesk:** einmal nach dem Start (`archiv/sevdesk-tags.ts`, Akteur `system:sevdesk-tags`), wenn der letzte Umzug seine Tags noch nicht an die Kontakte gebracht hat.
 - **KI-Auslesung von Belegen:** eine Warteschlange (`belege/extraction-queue.ts`) mit genau einem Anbieter, den `extraction-config.ts` aus der Umgebung oder den Einstellungen wählt; kein Ausweichen auf einen zweiten. Beide Anbieter liefern dasselbe Zod-Schema mit Beträgen als Dezimaltext. Ins Log kommen nur Fehlercode, Anbieter und Modell, nie Beleginhalt, Antwort oder Schlüssel. Nach einem Neustart reiht `resumeExtractionQueue` laufende Belege wieder ein. Nach einem vorübergehenden Fehler steht der nächste Versuch am Beleg (`extraction_retry_at`, [Belege](belege.md#warteschlange-und-grenzen)).
 - **Lexoffice-Abruf:** mit `AbortController`, Fortschritt in `lexoffice_imports`; ein Lauf ohne Fortschritt seit drei Minuten gilt als hängengeblieben, ein neuer setzt fort.
 

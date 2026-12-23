@@ -292,7 +292,7 @@ function BasicsSection({ value, onChange }: { value: Basics; onChange: (value: B
         </Field>
         <Field
           label="Leistung von"
-          hint="Nur wenn die Leistung in einem anderen Monat liegt als das Belegdatum: Bei Soll-Versteuerung zählt der Monat der Leistung"
+          hint="Bei Zahlung vor der Leistung immer eintragen. Bei Soll-Versteuerung auch, wenn Leistung und Rechnung in verschiedene Monate fallen."
         >
           {(control) => <DatumFeld {...control} value={value.serviceFrom} onChange={(wert) => set({ serviceFrom: wert })} />}
         </Field>

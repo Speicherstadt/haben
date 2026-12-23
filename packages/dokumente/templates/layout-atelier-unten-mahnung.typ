@@ -14,13 +14,13 @@
 // 14,5 mm). Die Linie steht 4 mm darunter bei 42,5 mm, über dem Anschriftfeld (ab 45 mm), damit sie im Fensterumschlag
 // nicht zu sehen ist
 // Steht das Logo links, steht der Name rechts daneben; mittig oder rechts steht nur das Logo
-// Grundlinie des Namens an der Unterkante der Box (bottom-edge: baseline)
-#let name = text(font: serif, size: 21pt, tracking: 0.02em, d.author)
+// Grundlinie des Namens an der Unterkante der Box (bottom-edge: baseline); mit Namenszusatz dessen Grundlinie, der Name rückt nach oben
+#let name(breite) = kopf-name(text(font: serif, size: 21pt, tracking: 0.02em, d.author), breite: breite)
 #if d.at("logo", default: none) != none {
   logo(dy: -5.5mm, unten: 24mm)
-  if logo-stelle == "links" { place(top + right, dy: -5.5mm, box(height: 24mm, align(bottom + right, name))) }
+  if logo-stelle == "links" { place(top + right, dy: -5.5mm, box(height: 24mm, align(bottom + right, name(satzbreite - look.logoWidth * 1mm - 6mm)))) }
 } else {
-  place(top + left, dy: -5.5mm, box(height: 24mm, align(bottom, name)))
+  place(top + left, dy: -5.5mm, box(height: 24mm, align(bottom, name(auto))))
 }
 #place(top + left, dy: 22.5mm, line(length: satzbreite, stroke: haar))
 #anschrift()

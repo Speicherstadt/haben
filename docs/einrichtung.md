@@ -194,6 +194,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Feld | Wofür |
 | --- | --- |
 | Name | Absender auf Rechnungen, Datenlieferant in der Voranmeldung. Pflicht für beides. Steht auch oben in der Navigation, damit du bei [mehreren Instanzen](installation-instanzen.md) siehst, in welcher Firma du gerade bist |
+| Namenszusatz | Optional, etwa „Inh. Max Mustermann“ zu einem Fantasienamen. Steht als eigene Zeile unter dem Namen im Fuß der Belege und dort, wo Klar (Kerndaten auf Karte, ohne Logo) und Atelier den Namen groß in den Briefkopf setzen; in der E-Rechnung hinter dem Namen (BT-27: „Lindenwerk Design, Inh. Max Mustermann“). Die kleine Absenderzeile über der Anschrift, die Grußformel der Mahnung, `{firma}` in Belegtexten, E-Mails, ELSTER, Lohn, Bescheinigungen, das Bankkonto und die Navigation nehmen nur den Namen. In einer [eigenen Fußzeile](beleggestaltung.md#fußzeile) setzt ihn `{namenszusatz}`; steht der Fuß auf dem Briefpapier, gehört er dorthin. Festgeschriebene Belege behalten ihren Stand |
 | Art des Betriebs | z. B. „Softwareentwicklung“; für die Anlage EÜR, bei GmbH und UG als Gegenstand des Unternehmens für die Gewerbesteuererklärung, siehe [Jahreserklärungen](jahreserklaerung.md) |
 | E-Mail | Absender auf Rechnungen. Pflicht zum Festschreiben einer Rechnung |
 | Straße und Hausnummer, PLZ, Ort | Anschrift für ELSTER, Lohn und Bescheinigungen, auf den Belegen nur, wenn keine [abweichende Postanschrift](#abweichende-postanschrift) eingetragen ist. Pflicht; die PLZ hat fünf Ziffern. Ein „c/o …“ gehört in die abweichende Postanschrift, nicht hierher: Sonst steht er bei ELSTER in der Straße, oder Haben findet die Hausnummer nicht („In der Anschrift fehlt die Hausnummer“) |
@@ -207,12 +208,12 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Kontoinhaber | Nur nötig, wenn das Konto nicht auf den Firmennamen läuft. Steht im GiroCode, in der Fußzeile und in der E-Rechnung (BT-85); leer = Firmenname. Höchstens 70 Zeichen, siehe [GiroCode](rechnungen-zahlung.md#girocode) |
 | Gläubiger-ID | Nur für [SEPA-Lastschriften](kontakte.md#sepa-lastschriftmandate) nötig. Die Bundesbank vergibt sie auf Antrag; 18 Stellen wie `DE98ZZZ09999999999` |
 | Rechtsform | Einzelunternehmen, e.K., GbR (mit EÜR), GmbH oder UG (haftungsbeschränkt), siehe [unten](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
-| Einkunftsart | Im Einzelunternehmen und in der GbR: selbständige Arbeit oder Gewerbebetrieb; bei e.K. Gewerbebetrieb. Für die Anlage EÜR, siehe [Jahreserklärungen](jahreserklaerung.md) |
+| Einkunftsart | Im Einzelunternehmen und in der GbR: selbständige Arbeit oder Gewerbebetrieb; bei e.K. Gewerbebetrieb. Für die Anlage EÜR und die Gewerbesteuer, siehe [Jahreserklärungen](jahreserklaerung.md) |
 | Sitz bzw. Handelsniederlassung, Registergericht, Registernummer | Bei e.K. siehe [eingetragene Kaufleute](#eingetragene-kaufleute-ek). Bei GmbH und UG im Abschnitt **Handelsregister und Geschäftsführung**: wie im Registerauszug, etwa „Amtsgericht Bremen“ und „HRB 12345 HB“. Sie gehören in den Jahresabschluss (§ 264 Abs. 1a HGB), stehen auf der [Bilanz zur Hinterlegung](gmbh-abschluss.md#hinterlegung-beim-unternehmensregister-gmbh-und-ug) und auf jedem Geschäftsbrief (siehe [Pflichtangaben einer GmbH oder UG](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)). Sitz laut Gesellschaftsvertrag; leer = Ort der Anschrift |
 | Geschäftsführer | Nur GmbH und UG: alle Geschäftsführer, einer je Zeile, mit Familiennamen und mindestens einem ausgeschriebenen Vornamen, etwa „Erika Mustermann“ (§ 35a Abs. 1 GmbHG). Stehen im Fuß von Rechnung, Angebot, Mahnung und Lieferschein und unter E-Mails an Kunden |
 | Vorsitz des Aufsichtsrats | Nur, wenn die Gesellschaft einen Aufsichtsrat mit Vorsitz gebildet hat; sonst leer lassen |
 | Kontenrahmen | SKR03 oder SKR04, siehe unten |
-| Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage) |
+| Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage); für einzelne Kunden am Kontakt änderbar (siehe [Zahlungsziel vom Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden)) |
 | Skonto | Vorgabe für neue Rechnungen, bis zu drei Stufen aus Satz und Frist in Tagen, z. B. 2 % in 10 Tagen; am Kunden und in der Rechnung änderbar (siehe [Skonto](rechnungen-zahlung.md#skonto)) |
 | Standardformat für Rechnungen | ZUGFeRD (PDF mit eingebettetem XML), XRechnung (CII) oder XRechnung (UBL). Vorgabe für neue Rechnungen |
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |
@@ -276,8 +277,9 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | [Manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) | ja | ja | ja |
 | Saldenvortrag, Eröffnungsbuchung | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#kapital-und-saldenvortrag), vorher ohne Vortrag | nein | [ja](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) |
 | Jahresabschluss: Bilanz und GuV (Entwurf), Jahr abschließen | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#jahresabschluss) | nein | [ja](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) |
-| [Körperschaft- und Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | nein | ja |
-| [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | nein | ja |
+| Gewerbesteuer rechnen | [bei Gewerbebetrieb](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen) | [bei Gewerbebetrieb](gbr-gewerbesteuer.md) | [ja](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) |
+| [Körperschaftsteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | nein | ja |
+| [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | [Gewerbesteuer 2024 und 2025](gbr-gewerbesteuer.md#abgabe) | ja |
 | E-Bilanz an das Finanzamt | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#e-bilanz) | nein | [ja](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) |
 | [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
 

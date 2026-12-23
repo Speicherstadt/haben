@@ -131,6 +131,8 @@ export const company = pgTable(
   {
     id: smallint("id").primaryKey().default(1),
     name: text("name").notNull().default(""),
+    /** Namenszusatz auf den Belegen (#1361), etwa „Inh. Max Mustermann“; in der E-Rechnung mit dem Namen in BT-27, leer = keiner */
+    namenszusatz: text("namenszusatz").notNull().default(""),
     strasse: text("strasse").notNull().default(""),
     plz: text("plz").notNull().default(""),
     ort: text("ort").notNull().default(""),
@@ -661,10 +663,7 @@ export const vatReturnFilings = pgTable(
     sha256: text("sha256").notNull(),
     size: integer("size").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    /**
-     * „In der alten Buchhaltung bezahlt“ (#2649): Die Zahlung steht im übernommenen Journal, die Voranmeldung zählt wie
-     * Altbestand (zahlung.ts). Fest mit dem Vermerk, im Siegel der Voranmeldung
-     */
+    /** Außerhalb von Haben bezahlt, auch ohne übernommenes Journal. Gehört zum Siegel der Voranmeldung (#2649, #2866). */
     paidInPreviousBooks: boolean("paid_in_previous_books").notNull().default(false),
   },
   (t) => [uniqueIndex("vat_return_filings_return").on(t.vatReturnId), index("vat_return_filings_sha256").on(t.sha256)],
@@ -800,7 +799,8 @@ export const elsterJobs = pgTable(
 
 /**
  * Steuerangaben je Jahr: einer GmbH oder UG zu Körperschaft- und Gewerbesteuer (Hebesatz, Verlustvorträge), einer
- * gewerblichen GbR unter „gbrGewerbesteuer“ (#2542); änderbar, mit Audit
+ * gewerblichen GbR unter „gbrGewerbesteuer“ (#2542) und einem gewerblichen Einzelunternehmen unter „einzelGewerbesteuer“
+ * (#3638); änderbar, mit Audit
  */
 export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   year: smallint("year").primaryKey(),
@@ -1478,6 +1478,8 @@ export const contacts = pgTable(
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
     defaultFormat: invoiceFormatEnum("default_format"),
+    /** Zahlungsziel neuer Rechnungen an diesen Kunden in Tagen (#2585); null = Vorgabe aus den Firmendaten, 0 = fällig am Rechnungsdatum */
+    paymentTermDays: smallint("payment_term_days"),
     /** Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>(),
     /**
@@ -2187,6 +2189,8 @@ export const invoiceLines = pgTable(
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
     /** Überschrift über der Position (#2084); leer = keine */
     heading: text("heading").notNull().default(""),
+    /** Textzeile nach der Position, ohne Menge und Preis (#1210); null oder leer = keine */
+    textAfter: text("text_after"),
     /** Zwischensumme nach der Position: Beträge seit der vorigen (#2084) */
     subtotalAfter: boolean("subtotal_after").notNull().default(false),
     /** Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */
@@ -2447,6 +2451,7 @@ export interface DeliveryNoteLineRef {
   itemNumber?: string;
   /** Nur aus der Rechnung (#390): Gliederung wie auf ihr (#2084, #2259) */
   heading?: string;
+  textAfter?: string;
   subtotalAfter?: boolean;
 }
 
@@ -2598,6 +2603,8 @@ export const quoteLines = pgTable(
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
     /** Überschrift über der Position (#2084); leer = keine */
     heading: text("heading").notNull().default(""),
+    /** Textzeile nach der Position, ohne Menge und Preis (#1210); null oder leer = keine */
+    textAfter: text("text_after"),
     /** Zwischensumme nach der Position: Beträge seit der vorigen (#2084) */
     subtotalAfter: boolean("subtotal_after").notNull().default(false),
     /** Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */
@@ -5240,6 +5247,8 @@ export type LexofficeImportProgress = {
   sevdeskBank?: { imported: number; known: number; accounts: number };
   /** sevDesk: Einträge je Liste (Tags, Zuordnungen, eigene Kontaktfelder) in sevdesk_list_snapshots (#2377, #2378) */
   sevdeskLists?: Partial<Record<SevdeskListEndpoint, number>>;
+  /** sevDesk, FastBill: neu zugeordnete Tags an Kontakten (#2377); gesetzt, sobald der Schritt lief (sevdesk-tags.ts) */
+  contactTags?: number;
   /** sevDesk: Verlauf (GET /Feed) in legacy_feed_entries, neue Fassungen und schon archivierte (#2378) */
   sevdeskFeed?: { imported: number; known: number; notes: number };
   /**
@@ -5573,6 +5582,34 @@ export const legacyVoucherPayments = pgTable(
 );
 
 /**
+ * Zahlungsstand eines archivierten sevDesk-Belegs aus einem späteren Abruf (#2645). Nur anhängen; es gilt der jüngste je Beleg,
+ * ohne Nachtrag die Archivkopie in lexoffice_vouchers. Die Kopie bleibt unverändert.
+ */
+export const legacyPaymentStates = pgTable(
+  "legacy_payment_states",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    voucherId: uuid("voucher_id")
+      .notNull()
+      .references(() => lexofficeVouchers.id),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    /** Zeitpunkt des Stands in der Quelle: Abruf der Belegliste, bei einer Sicherung aus der Web-Oberfläche ihr Beginn */
+    asOf: timestamp("as_of", { withTimezone: true }).notNull(),
+    status: text("status").notNull(),
+    /** Wie lexoffice_vouchers.payment ohne Einzelzahlungen, gerechnet gegen den archivierten Betrag */
+    payment: jsonb("payment").$type<LegacyPayment>().notNull(),
+    /** external_id der Zeilen in legacy_voucher_payments, die laut Quelle zu diesem Stand gehören; aufgehobene fehlen */
+    paymentIds: text("payment_ids").array().notNull(),
+    /** Antwort der API, zum Nachweis */
+    raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("legacy_payment_states_voucher_import").on(t.voucherId, t.importId), index("legacy_payment_states_voucher").on(t.voucherId, t.createdAt)],
+);
+
+/**
  * Bankumsätze der bisherigen Buchhaltung (sevDesk und Papierkram), alle Konten, auch ohne Zuordnung zu einem
  * Beleg. Nur Archiv: keine Buchung und kein Umsatz im Bankabgleich (#472). Nur anhängen; jeder Umsatz kommt einmal an, ein
  * späterer Abruf ergänzt nur neue.
@@ -5662,24 +5699,32 @@ export const bankOpeningBalances = pgTable(
 
 /**
  * Listen aus sevDesk, die Haben nur archiviert (#2377, #2378); dazu die Kontakte mit den Feldern, die Haben nur archiviert,
- * die Ordner der Dateiablage, Zeiten und Textvorlagen (#3629)
+ * die Ordner der Dateiablage, Zeiten, Textvorlagen und versendete E-Mails, der Verlauf der Buchhaltungseinstellungen und die
+ * Gewinnermittlung je Jahr (#3629; `ProfitAndLossCalculation`: je Jahr `{ year, euer, objects }` ohne die gezählten Belege).
+ * „EmailDocument“ ist kein Pfad von sevDesk: je E-Mail die Antwort von /Document (SevEmailDocuments), weil die den Bezug zur
+ * E-Mail nicht nennt.
  */
 export const SEVDESK_LIST_ENDPOINTS = [
   "Tag",
   "TagRelation",
   "ContactCustomField",
   "ContactCustomFieldSetting",
+  "SevClientBookkeepingSettingsHistory",
+  "ProfitAndLossCalculation",
   "Contact",
   "DocumentFolder",
   "ContactTimeTracking",
   "TextTemplate",
+  "Email",
+  "EmailDocument",
 ] as const;
 export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
 
 /**
  * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte, die
- * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Haben hat dafür noch keine Funktion; ein späteres Feature zieht sie über die Kennung in sevDesk
- * nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`). Gelesen wird der jüngste Abruf, die Zeiten aus allen Abrufen. Nur anhängen.
+ * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Ein Feature zieht sie über die
+ * Kennung in sevDesk nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`), wie die Tags an Kontakten.
+ * Gelesen wird der jüngste Abruf, die Zeiten und E-Mails aus allen Abrufen. Nur anhängen.
  */
 export const sevdeskListSnapshots = pgTable(
   "sevdesk_list_snapshots",
@@ -6075,6 +6120,8 @@ export const recurringInvoices = pgTable(
           arbeitskosten?: boolean;
           /** Überschrift, Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084); fehlen bei Vorlagen von vor den Feldern */
           heading?: string;
+          /** Textzeile nach der Position (#1210) */
+          textAfter?: string;
           subtotalAfter?: boolean;
           hidePrice?: boolean;
           /** Interne Kostenzuordnungen (#2521); Vorlagen von vor den Feldern haben keine. */

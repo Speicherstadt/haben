@@ -58,7 +58,8 @@ export function knopfInhalt(f: DocumentFormState, data: Detail, p: PositionState
   // Ein eingegebener Betrag steht wie in seinem Feld; neu gerechnet wiche er in Fremdwährung ohne eigene Steuer ab
   const eingegeben = anteil?.privatBetrag ? parseEuro(anteil.privatBetrag.trim()) : null;
   const prozent = anteil ? prozentAnzeige(wieGespeichert(geltend(p), privat, f.gespeicherteSteuer), geltend(anteil), basis, f.foreign).text : "";
-  const kost = p.kost1Id ? (data.kostenstellen.find((k) => k.id === p.kost1Id)?.name ?? null) : null;
+  const kostId = p.kost1Id || p.kost2Id;
+  const kost = kostId ? (data.kostenstellen.find((k) => k.id === kostId)?.name ?? null) : null;
   return {
     kategorie,
     beschreibung: p.description.trim(),

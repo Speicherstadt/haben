@@ -229,6 +229,12 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(Object.keys(encoding).sort()).toEqual(["datei", "file"]);
     expect(upload.properties).toHaveProperty("externalSource");
     expect(upload.properties).not.toHaveProperty("supplierName");
+    // Die Kostenstelle als Kennung (#3501); die Position nennt sie wie die Anlage
+    expect(upload.properties.kost1!.description).toMatch(/Kennung/);
+    expect(upload.properties.kost2!.description).toMatch(/Kennung/);
+    expect((post.responses as Record<string, { description: string }>)["422"]!.description).toMatch(/Kostenstelle/);
+    const position = (doc.components.schemas.Document as { properties: { lines: { items: { properties: Record<string, unknown> } } } }).properties.lines.items;
+    expect(position.properties).toHaveProperty("costCenters");
     const get = (doc.paths["/belege/{id}"] as Record<string, { security: unknown }>).get!;
     expect(get.security).toEqual([{ token: ["belege:lesen"] }]);
     expect(post).toMatchObject({ security: [{ token: ["belege:anlegen"] }] });
@@ -326,6 +332,24 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     const names = list.parameters.map((p) => p.name);
     expect(names).toEqual(expect.arrayContaining(["status", "externalSource", "externalId", "limit", "offset"]));
     expect(list.parameters.find((p) => p.name === "limit")!.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 500, default: 100 });
+  });
+
+  it("beschreibt das Mahnen mit eigenem Recht, den Mahnstand und das PDF der Mahnung mit dem Leserecht (#3562)", () => {
+    const schema = (name: string) => ({ content: { "application/json": { schema: { $ref: `#/components/schemas/${name}` } } } });
+    expect(doc.paths["/rechnungen/{id}/mahnungen"]).toMatchObject({
+      get: { security: [{ token: ["rechnungen:lesen"] }], responses: { 200: schema("DunningStatus") } },
+      post: {
+        security: [{ token: ["rechnungen:mahnen"] }],
+        requestBody: schema("DunningCreate"),
+        responses: { 200: schema("DunningCreated"), 403: {}, 422: {} },
+      },
+    });
+    expect(doc.paths["/rechnungen/{id}/mahnungen/{mahnungId}/pdf"]).toMatchObject({
+      get: { security: [{ token: ["rechnungen:lesen"] }], responses: { 200: { content: { "application/pdf": {} } } } },
+    });
+    const dunning = doc.components.schemas.DunningCreate as { required: string[]; properties: Record<string, unknown> };
+    expect(dunning.required).toEqual(["level"]);
+    expect(Object.keys(dunning.properties).sort()).toEqual(["flatFee", "interest", "level", "senden"]);
   });
 
   it("nennt Schadensersatz bei der Umsatzsteuer-Vorgabe des Kontakts nicht als erlaubten Wert (#2512)", () => {

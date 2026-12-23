@@ -12,6 +12,7 @@ import { bookingFiles } from "./export-bookings.ts";
 import { documentFiles } from "./export-documents.ts";
 import { invoiceFiles, quoteFiles } from "./export-invoices.ts";
 import { legacyFiles, orderFiles } from "./export-legacy.ts";
+import { sevdeskEmailFiles } from "./export-legacy-emails.ts";
 import { sevdeskHistoryFiles } from "./export-legacy-verlauf.ts";
 import { sevdeskTimeFiles } from "./export-legacy-zeiten.ts";
 import { masterDataFiles } from "./export-master-data.ts";
@@ -43,9 +44,9 @@ import { kalenderjahr } from "@haben/core";
 
 const encoder = new TextEncoder();
 
-/** Das ZIP-Archiv eines Kalenderjahrs als Byte-Stücke */
-export function exportYear(year: number, now = new Date()): AsyncGenerator<Uint8Array> {
-  return zipArchive(withIndex(withProcedure(yearFiles(year, now), now), year), now);
+/** Das ZIP-Archiv eines Kalenderjahrs als Byte-Stücke. `problems` bekommt die Zeilen, die im Archiv in FEHLER.txt stehen */
+export function exportYear(year: number, now = new Date(), problems: string[] = []): AsyncGenerator<Uint8Array> {
+  return zipArchive(withIndex(withProcedure(yearFiles(year, now, problems), now), year), now);
 }
 
 /** Hängt die Verfahrensdokumentation in der Fassung beim Erstellen des Archivs an (#860, GoBD Rz. 154), wie unter Einstellungen › Prüfung und Betrieb */
@@ -88,6 +89,8 @@ export async function exportYears(now = new Date()): Promise<number[]> {
     union select extract(year from date)::int from legacy_feed_entries where date is not null
     union select substring(t->>'date' from 1 for 4)::int from sevdesk_list_snapshots s, jsonb_array_elements(s.raw) t
       where s.endpoint = 'ContactTimeTracking' and t->>'date' ~ '^[0-9]{4}-'
+    union select substring(t->>'create' from 1 for 4)::int from sevdesk_list_snapshots s, jsonb_array_elements(s.raw) t
+      where s.endpoint = 'Email' and t->>'create' ~ '^[0-9]{4}-'
     union select year::int from legacy_vat_reports
     union select year::int from archive_files where year is not null`);
   const current = kalenderjahr(today(now));
@@ -95,11 +98,10 @@ export async function exportYears(now = new Date()): Promise<number[]> {
   return [...years].sort((a, b) => b - a);
 }
 
-async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> {
+async function* yearFiles(year: number, now: Date, problems: string[]): AsyncGenerator<ArchiveFile> {
   // Beginn des Exports nach der Uhr der Datenbank: Importe danach zählen für den Altbestand nicht (export-legacy-bank.ts)
   const [start] = await db.execute<{ at: string }>(sql`select clock_timestamp() as at`);
   const [company] = await db.select().from(schema.company).where(eq(schema.company.id, 1));
-  const problems: string[] = [];
   await refreshOwnAccountNames();
 
   yield { path: "LIESMICH.txt", content: encoder.encode(readme(year, now, company)), compress: true };
@@ -130,6 +132,7 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   yield* await vatReportFiles(year, problems);
   yield* sevdeskHistoryFiles(year);
   yield* sevdeskTimeFiles(year);
+  yield* sevdeskEmailFiles(year);
 
   // Stammdaten ------------------------------------------------------------
   yield* masterDataFiles(year, company, accounts);

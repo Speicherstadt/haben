@@ -75,6 +75,8 @@ export const sevCommunicationWaySchema = z.looseObject({
   type: str,
   value: str,
   main: z.union([z.boolean(), z.string(), z.number()]).nullish(),
+  /** Art nach /CommunicationWayKey, etwa 2 Arbeit oder 8 Rechnungsadresse (kontaktwege.ts) */
+  key: ref,
 });
 export type SevCommunicationWay = z.infer<typeof sevCommunicationWaySchema>;
 
