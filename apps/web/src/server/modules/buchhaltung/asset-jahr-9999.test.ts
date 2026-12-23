@@ -44,8 +44,8 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
   };
   const vertippt = { ...laptop, name: "Vertippt", acquisitionDate: "9999-09-01", openingDate: "9999-09-01" };
 
-  /** Beleg über 1.000 € netto, privat bezahlt, mit Buchung */
-  async function buchen(documentDate: string, category: "anlage" | "buero") {
+  /** Beleg über 1.000 € netto, privat bezahlt */
+  async function erfassen(documentDate: string, category: "anlage" | "buero") {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7]), filename: "beleg.jpg" });
     await documents.updateDocument(
       actor,
@@ -64,6 +64,11 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
         asset: category === "anlage" ? { name: "Server", kind: "edv", method: "linear", usefulLifeMonths: 36 } : null,
       }),
     );
+    return id;
+  }
+
+  async function buchen(documentDate: string, category: "anlage" | "buero") {
+    const id = await erfassen(documentDate, category);
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -158,6 +163,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
     await expect(buchen("9999-05-01", "buero")).rejects.toThrow();
     expect((await sql`select count(*)::int as n from journal_entries`)[0]?.n).toBe(0);
     expect((await sql`select count(*)::int as n from assets`)[0]?.n).toBe(0);
+  }, 60_000);
+
+  it("der Hinweis „Vor dem Buchen“ steht am Belegdatum", async () => {
+    const { bookingIssueList } = await import("../belege/index.ts");
+    const { document, amounts, positionen } = (await documents.getDocument(await erfassen("9999-05-01", "anlage")))!;
+    expect(bookingIssueList(document, amounts, HEUTE, positionen)).toEqual([
+      { text: "Die Anlage käme am 01.05.9999 ins Verzeichnis, möglich ist es bis zum 31.12.2100", feld: "documentDate" },
+    ]);
   }, 60_000);
 
   it("eine vor #3804 aus einem Beleg gebuchte Anlage behält ihr Datum, die Bezeichnung bleibt änderbar", async () => {

@@ -9,7 +9,7 @@ import {
   type PlannedRow,
   type RowCandidate,
 } from "@haben/import";
-import { type Cents, openingDateIssue, wirtschaftsjahrZu } from "@haben/core";
+import { assetDateIssue, type Cents, openingDateIssue, wirtschaftsjahrZu } from "@haben/core";
 import { gte, max } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, schema, type Tx } from "../../db/index.ts";
@@ -30,7 +30,7 @@ import { type AssetInput, assetInputSchema, insertAsset } from "./assets.ts";
  * womöglich schon abgegeben sind. Das lehnt der Import ab; einzelne Nachträge gehen weiter über „Anlage übernehmen“.
  */
 export async function assetImportStichtagProblem(q: Db | Tx, stichtag: string): Promise<string | null> {
-  const openingIssue = openingDateIssue(stichtag);
+  const openingIssue = assetDateIssue(stichtag) ?? openingDateIssue(stichtag);
   if (openingIssue) return openingIssue;
   // Jahre sind Wirtschaftsjahre wie asset_depreciations.year und year_closings.year (#2880)
   const company = await loadCompany(q);
