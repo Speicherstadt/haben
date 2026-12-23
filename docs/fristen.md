@@ -27,7 +27,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 
 Ausnahmen und Einzelheiten:
 
-- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
+- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
 - **Voranmeldung:** keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
 - **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist (§ 18 Abs. 3 UStG).
@@ -55,9 +55,9 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 | Feld | Beispiel | Wirkung |
 | --- | --- | --- |
 | Erste Voranmeldung aus Haben | November 2026 | Frühere Voranmeldungen sind nicht fällig. Ein Quartal zählt, wenn sein letzter Monat nicht davor liegt, die Sondervorauszahlung, wenn sie zum Termin einer Voranmeldung ab diesem Monat fällig ist |
-| Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Vor dem ersten Wirtschaftsjahr laut Gründungsdatum zählt nur die Umsatzsteuererklärung |
+| Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Vor dem Jahr, in dem das erste Wirtschaftsjahr endet (ab Gründungsdatum oder früherer erster Buchung), zählt nur die Umsatzsteuererklärung |
 
-- **Auch anderswo:** Beide Angaben gelten für Übersicht, E-Mail und Kalender-Abo, die erste Voranmeldung auch dafür, welchen Zeitraum **Umsatzsteuer** öffnet und ab welchem überfälligen Zeitraum die [Liquiditätsvorschau](liquiditaet.md) rechnet. Eine Zahlung, die erst noch fällig wird, steht dort auch für einen Zeitraum davor, bis du seine Abgabe vermerkst. Die Sondervorauszahlung steht dort unabhängig davon, die Nachzahlung der Umsatzsteuer für Vorjahre vor der Abgabe der Erklärung erst, wenn [keine Voranmeldung des Jahres fehlt](liquiditaet.md#nachzahlung-der-vorjahre).
+- **Auch anderswo:** Beide Angaben gelten für Übersicht, E-Mail und Kalender-Abo, die erste Voranmeldung auch dafür, welchen Zeitraum **Umsatzsteuer** öffnet und ab welchem überfälligen Zeitraum die [Liquiditätsvorschau](liquiditaet.md) rechnet. Eine noch nicht fällige Zahlung für einen Zeitraum davor steht dort bis zum Tag ihrer Fälligkeit. Die Sondervorauszahlung steht dort unabhängig davon, die Nachzahlung der Umsatzsteuer für Vorjahre vor der Abgabe der Erklärung erst, wenn [keine Voranmeldung des Jahres fehlt](liquiditaet.md#nachzahlung-der-vorjahre).
 - **Sichtbar:** Die Seite **Fristen** nennt den eingestellten Beginn und verlinkt die Einstellung.
 - **Nicht als abgegeben vermerkt:** Frühere Zeiträume gelten nur als nicht fällig. Haben hat keinen Nachweis; vermerken und berichtigen kannst du sie weiter. Gibst du die Umsatzsteuererklärung des Jahres aus Haben ab, vermerke seine früheren Voranmeldungen, sonst fehlen sie im [Vorauszahlungssoll](jahreserklaerung.md#umsatzsteuererklärung). Hat sie niemand abgegeben, sind sie beim Finanzamt trotzdem offen (§ 18 Abs. 1 und 3 UStG).
 - **Leer** zählt wieder alles ab der ersten Buchung.

@@ -31,8 +31,9 @@ import type { Kontext } from "./kontext.ts";
  */
 
 /**
- * Noch nicht abgegebene Zeiträume ab dem ersten Buchungsmonat, spätestens ab dem laufenden. Der Beginn der Fristen
- * (`voranmeldungenAb`, #3662) nimmt nur überfällige davor heraus: Was noch fällig wird, geht vom Konto ab, wer auch meldet.
+ * Noch nicht abgegebene Zeiträume ab dem ersten Buchungsmonat oder einem früheren Beginn, spätestens ab dem laufenden.
+ * Der Beginn der Fristen (`voranmeldungenAb`, #3662) nimmt nur überfällige davor heraus: Was noch fällig wird, geht vom
+ * Konto ab, wer auch meldet.
  */
 async function zeitraeume(k: Kontext): Promise<(UstZeitraum & { gebucht: Cents })[]> {
   const [frequencies, dauerfrist, abgegeben, buchungsmonat, erster] = await Promise.all([
