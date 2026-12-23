@@ -16,7 +16,7 @@ describe("easybank-Kreditkarte (Excel, #3864)", () => {
       accountIban: EASYBANK_TEST_IBAN,
       accountName: "easybank Kreditkarte Test",
       currency: "EUR",
-      periodFrom: "2026-12-01",
+      periodFrom: "2026-11-29",
       periodTo: "2026-12-23",
       warnings: ["1 vorgemerkter Umsatz wurde übersprungen."],
     });
@@ -46,9 +46,11 @@ describe("easybank-Kreditkarte (Excel, #3864)", () => {
     expect(auszug.warnings).toEqual(["1 vorgemerkter Umsatz wurde übersprungen."]);
   });
 
-  it("nimmt die zweite Spalte „Buchungsdatum“ als Buchungsdatum und die erste als Wertstellung", () => {
-    const [erster] = lesen(easybankDatei()).transactions;
-    expect([erster!.bookingDate, erster!.valueDate]).toEqual(["2026-12-01", "2026-11-29"]);
+  // Die erste Spalte „Buchungsdatum“ ist das Belegdatum: Es gilt, nicht der Tag, an dem die Bank bucht
+  it("nimmt die erste Spalte „Buchungsdatum“ als Buchungsdatum und Wertstellung", () => {
+    const auszug = lesen(easybankDatei());
+    const [erster] = auszug.transactions;
+    expect([erster!.bookingDate, erster!.valueDate, auszug.periodFrom]).toEqual(["2026-11-29", "2026-11-29", "2026-11-29"]);
   });
 
   it("bucht in Euro und nennt bei fremder Währung den Originalbetrag im Verwendungszweck", () => {
@@ -86,7 +88,7 @@ describe("easybank-Kreditkarte (Excel, #3864)", () => {
     ["unmöglichem Datum", easybankDatei({ felder: { Stand: "31 Nov 26" } }), /Ungültiges Datum/],
     ["unbekanntem Status", easybankDatei({ umsaetze: [easybankUmsatz({ status: "storniert" })] }), /Unbekannter Status „storniert“ \(Zeile 14\)/],
     ["Betrag als Zahlenzelle", easybankDatei({ felder: { Kreditrahmen: 5000 } }), /Ungültiger Betrag „5000“/],
-    ["abgerechnetem Umsatz ohne Buchungsdatum", easybankDatei({ umsaetze: [easybankUmsatz({ buchungsdatum: "" })] }), /Ungültiges Datum/],
+    ["abgerechnetem Umsatz ohne Belegdatum", easybankDatei({ umsaetze: [easybankUmsatz({ belegdatum: "" })] }), /Ungültiges Datum/],
     ["fehlender IBAN", easybankDatei({ felder: { IBAN: "" } }), /keine gültige IBAN/],
   ])("lehnt die Datei bei %s ab", (_fall, datei, meldung) => {
     expect(detectStatementFormat(datei)).toBe("easybank-xlsx");
