@@ -96,7 +96,13 @@ test("Umzug ohne Public API: Skript abrufen, Sicherung hochladen und übernehmen
   await expect(card.getByRole("status")).toContainText("Der Teil ist übernommen", { timeout: 60_000 });
   const step2 = page.getByRole("region", { name: "Stand der Übernahme" });
   await expect(step2).toContainText("Fertig am");
-  await expect(step2).toContainText("Artikel");
+  // Die Kachel steht auch mit 0 da; die Sicherung bringt zwei Artikel
+  await expect(
+    step2
+      .locator("div", { has: page.getByText("Artikel", { exact: true }) })
+      .last()
+      .locator("strong"),
+  ).toHaveText("2");
   // Die überfällige Ausgabe steht als offener Posten bereit
   await umzugSchritt(page, "Offene Posten übernehmen");
   const offen = page.getByRole("region", { name: "Offene Posten übernehmen" });
