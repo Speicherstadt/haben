@@ -17,7 +17,7 @@ Die Zuordnung beginnt mit dem passenden Vorschlag, sonst mit der Auswahl **Rechn
 
 Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Saldo und offenen Umsätzen. **Alle Konten** nennt die Summe, wenn jedes Konto einen vollständigen Saldo hat.
 
-- **Beim Öffnen:** Ab zwei Konten zeigt **Bank** alle. Soll stattdessen immer ein Konto ausgewählt sein, wähle unter **Einstellungen › Bank** an seiner Zeile **⋯ › Beim Öffnen von Bank zeigen**; **Beim Öffnen alle Konten zeigen** nimmt das zurück. Die Wahl gilt für alle Benutzer. Ein Link auf ein Konto oder auf **Alle Konten** geht vor. Stilllegen oder Ausschließen nimmt die Wahl zurück.
+- **Beim Öffnen:** Ab zwei Konten zeigt **Bank** alle. Soll stattdessen immer ein Konto ausgewählt sein, wähle unter **Einstellungen › Bank** an seiner Zeile **⋯ › Beim Öffnen von Bank zeigen**; derselbe Punkt nimmt die Wahl zurück. Die Wahl gilt für alle Benutzer. Ein Link auf ein Konto oder auf **Alle Konten** geht vor. Stilllegen oder Ausschließen nimmt die Wahl zurück.
 
 - **Seitenkopf:** Rechts steht zum gewählten Konto, woher der Stand kommt („FinTS · heute 06:00“), daneben **Jetzt abrufen** oder **Datei importieren** und unter **⋯** alles Weitere.
 - **Ohne vollständigen Saldo:** Ein Zahlungsdienstleister ohne [Anfangsbestand](bank-zahlungsdienstleister.md) zeigt auf der Kachel „Summe seit …“. Ein Bankkonto ohne Salden im Auszug hat erst mit [Anfangsbestand](bank-von-hand.md#anfangsbestand) einen Saldo.
@@ -44,7 +44,7 @@ Das **Abrufprotokoll** führt je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis u
 
 ## Automatischer Abruf
 
-Unter **Verbindungen** öffnet **Konten hinzufügen** ein Menü: **Bank hinzufügen**, **Zahlungsdienstleister hinzufügen** ([geführte Einrichtung](bank-zahlungsdienstleister.md), für jeden Anbieter, mit API oder Exportdatei) und **Konto ohne Abruf anlegen** (ein Bankkonto mit IBAN oder eine [Kreditkarte](#kreditkarte)). **Datei importieren** findest du am ausgewählten Konto ohne automatischen Abruf und auch bei verbundenem App Store, Google Play, Etsy oder Amazon. **Bank hinzufügen** fragt **Wie verbinden?**:
+Unter **Verbindungen** öffnet **Konten hinzufügen** ein Menü: **Bank hinzufügen**, **Zahlungsdienstleister hinzufügen** ([geführte Einrichtung](bank-zahlungsdienstleister.md), für jeden Anbieter, mit API oder Exportdatei) und **Konto ohne Abruf anlegen** (ein Bankkonto mit IBAN oder eine [Kreditkarte](#kreditkarte)). **Datei importieren** findest du unter **Alle Konten**, am ausgewählten Konto ohne automatischen Abruf und auch bei verbundenem App Store, Google Play, Etsy oder Amazon. **Bank hinzufügen** fragt **Wie verbinden?**:
 
 - **Online-Banking über Enable Banking (PSD2):** für die meisten Banken in Europa; braucht den Zugang zu Enable Banking unter **Einstellungen › Bank** ([Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking)).
 - **FinTS (PIN/TAN):** vor allem für Sparkassen, Volks- und Raiffeisenbanken; im offiziellen Image ohne Einrichtung, siehe [FinTS und Vivid](#fints-und-vivid).
@@ -149,7 +149,7 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt au
 ## So gehst du vor
 
 1. Bei deiner Bank die Umsätze als CSV oder CAMT.053 exportieren.
-2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen. Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (unter **Alle Konten** fragt **Datei importieren …** zuerst nach dem Konto) (bis 50 Dateien auf einmal, bis 20 MB je Datei).
+2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen. Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, bis 20 MB je Datei). Unter **Alle Konten** fragt **Datei importieren …** zuerst nach dem Konto.
     - Eine gespeicherte [Spaltenzuordnung](bank-spaltenzuordnung.md) gilt für dieses Konto.
     - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
 3. Haben meldet je Datei „… neue Umsätze für …“ und wie viele schon vorhanden waren, dazu Hinweise und eine eventuelle Lücke. Kennt Haben die Bank nicht, ordnest du die Spalten einmal zu ([Andere Banken](bank-spaltenzuordnung.md)).

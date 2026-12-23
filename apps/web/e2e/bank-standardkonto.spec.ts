@@ -14,6 +14,7 @@ const ACTOR = "system:bank-standardkonto-e2e";
 
 let page: Page;
 let pageErrors: string[];
+let depotUmsatz: string;
 
 async function kontenAnlegen() {
   const url = databaseUrlFuer(DURCHLAUF);
@@ -25,7 +26,13 @@ async function kontenAnlegen() {
     HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
   });
   const bank = await import("../src/server/modules/bank/index.ts");
-  await bank.createAccount(ACTOR, { name: "Depot-Verrechnung", iban: "DE45 1203 0000 1234 5678 90" });
+  const depot = await bank.createAccount(ACTOR, { name: "Depot-Verrechnung", iban: "DE45 1203 0000 1234 5678 90" });
+  const kopf = `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  const zeile = `"01.12.26";"01.12.26";"Gebucht";"Mustermann IT";"Musterdepot";"Depotgebühr";"Ausgang";"";"-9,90";"";"";""\n`;
+  await bank.importStatement(ACTOR, { bytes: new TextEncoder().encode(`﻿${kopf}${zeile}`), filename: "depot.csv" }, null);
+  const { db, schema } = await import("../src/server/db/index.ts");
+  const rows = await db.select({ id: schema.bankTransactions.id, konto: schema.bankTransactions.bankAccountId }).from(schema.bankTransactions);
+  depotUmsatz = rows.find((r) => r.konto === depot.id)!.id;
   await bank.createAccount(ACTOR, { name: "Geschäftskonto", iban: "DE89 3704 0044 0532 0130 00" });
   await bank.createProviderAccount(ACTOR, { name: "PayPal", provider: "paypal" });
 }
@@ -33,17 +40,21 @@ async function kontenAnlegen() {
 const kachel = (name: string) => page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name });
 const gewaehlt = async (name: string) => expect(kachel(name)).toHaveAttribute("aria-current", "page");
 
+const WAHL = "Beim Öffnen von Bank zeigen";
+const menue = (konto: string) => page.getByRole("button", { name: `Weitere Aktionen für ${konto}` });
+const wahlpunkt = () => page.getByRole("menuitemcheckbox", { name: WAHL });
+
 async function zeilenAktion(konto: string, punkt: string) {
   await gehe(page, "/einstellungen?bereich=bank");
-  await page.getByRole("button", { name: `Weitere Aktionen für ${konto}` }).click();
-  await page.getByRole("menuitem", { name: punkt }).click();
+  await menue(konto).click();
+  await page.getByRole(punkt === WAHL ? "menuitemcheckbox" : "menuitem", { name: punkt }).click();
 }
 
 const zeile = (konto: string) => page.getByRole("row").filter({ hasText: konto });
 const KENNZEICHEN = "Wird beim Öffnen von Bank gezeigt";
 
 async function alsStandard(konto: string) {
-  await zeilenAktion(konto, "Beim Öffnen von Bank zeigen");
+  await zeilenAktion(konto, WAHL);
   await expect(zeile(konto)).toContainText(KENNZEICHEN);
 }
 
@@ -91,25 +102,37 @@ test("auch ein Zahlungsdienstleister lässt sich wählen und zurücknehmen", asy
   await expect(zeile("Geschäftskonto")).not.toContainText(KENNZEICHEN);
   await gehe(page, "/bank");
   await gewaehlt("PayPal");
-  await zeilenAktion("PayPal", "Beim Öffnen alle Konten zeigen");
+  await zeilenAktion("PayPal", WAHL);
   await expect(zeile("PayPal")).not.toContainText(KENNZEICHEN);
   await gehe(page, "/bank");
   await gewaehlt("Alle Konten");
 });
 
+test("Links auf offene Umsätze führen am Standardkonto vorbei zu allen Konten", async () => {
+  await alsStandard("Geschäftskonto");
+  await gehe(page, "/");
+  const zuordnen = page.getByRole("region", { name: "Zu erledigen" }).locator('a[href^="/bank"]');
+  await expect(zuordnen).toHaveAttribute("href", "/bank?konto=alle");
+  // Ein Link nur mit Umsatz eines anderen Kontos zeigt alle und schreibt das in die Adresse
+  await gehe(page, `/bank?umsatz=${depotUmsatz}`);
+  await expect(page).toHaveURL(/konto=alle/);
+  await gewaehlt("Alle Konten");
+  await expect(page.getByRole("heading", { name: "Musterdepot" })).toBeVisible();
+});
+
 test("Menü und Kennzeichnung am Handy, hell und dunkel, ohne axe-Verstöße", async () => {
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 812 });
-  await alsStandard("Geschäftskonto");
+  // Die Wahl „Geschäftskonto“ steht noch aus dem vorigen Test
   for (const modus of ["hell", "dunkel"]) {
     // Modus setzen und neu laden: Während des Umschaltens laufen die Übergänge noch, und axe mäße Zwischenfarben
     await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
     await gehe(page, "/einstellungen?bereich=bank");
     await expect(zeile("Geschäftskonto")).toContainText(KENNZEICHEN);
-    await page.getByRole("button", { name: "Weitere Aktionen für Geschäftskonto" }).click();
-    await expect(page.getByRole("menuitem", { name: "Beim Öffnen alle Konten zeigen" })).toBeVisible();
+    await menue("Geschäftskonto").click();
+    await expect(wahlpunkt()).toHaveAttribute("aria-checked", "true");
+    expect(await axeVerstoesse(page), `Menü ${modus}`).toEqual([]);
     await page.keyboard.press("Escape");
-    expect(await axeVerstoesse(page), `Verbindungen ${modus}`).toEqual([]);
   }
   await page.evaluate(() => localStorage.removeItem("haben-modus"));
   await page.setViewportSize(desktop);

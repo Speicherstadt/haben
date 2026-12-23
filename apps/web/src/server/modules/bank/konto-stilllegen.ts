@@ -61,7 +61,7 @@ export async function closeAccount(actor: string, input: z.input<typeof closeAcc
       );
     }
     if (offen > 0) throw new BankError(offenText(offen));
-    await tx.update(schema.bankAccounts); // Ein stillgelegtes Konto ist nicht mehr das Standardkonto; „Bank“ zeigt wieder „Alle Konten“
+    // Ein stillgelegtes Konto ist nicht mehr das Standardkonto; „Bank“ zeigt wieder „Alle Konten“
     await tx.update(schema.bankAccounts).set({ closedOn, openByDefault: false }).where(eq(schema.bankAccounts.id, id));
   });
 }

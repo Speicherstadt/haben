@@ -188,7 +188,7 @@ export function KlaerungHinweis({ klaerung }: { klaerung: { provider: string; ad
   if (!klaerung) return null;
   const { wer } = quelleTexte(quelleZuAnbieter(klaerung.provider));
   const verweis = (u: Bezug) => (
-    <Link from="/bank" to="/bank" search={(prev) => ({ ...prev, konto: prev.konto ?? "alle", umsatz: u.id })}>
+    <Link from="/bank" to="/bank" search={(prev) => ({ ...prev, umsatz: u.id })}>
       {formatDate(u.bookingDate)}, {betrag(u.amount)}
     </Link>
   );

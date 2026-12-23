@@ -193,8 +193,8 @@ export function zeilenMenue(
   if (id && amazon?.konten.has(id)) items.push(amazonMenuePunkt(amazon));
   if (id) items.push({ key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(id) });
   if (id && standard) {
-    const label = zeile.standard ? "Beim Öffnen alle Konten zeigen" : "Beim Öffnen von Bank zeigen";
-    items.push({ key: "standard", label, onSelect: () => standard(id, !zeile.standard) });
+    const an = zeile.standard ?? false;
+    items.push({ key: "standard", label: "Beim Öffnen von Bank zeigen", checked: an, onSelect: () => standard(id, !an) });
   }
   if (z?.art === "enablebanking" && abruf.finde(z).eb?.kontenwahl)
     items.push({ key: "waehlen", label: "Konten wählen …", disabled: abruf.eb.gesperrt, onSelect: () => abruf.kontenWaehlen(z) });
