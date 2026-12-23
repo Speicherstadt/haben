@@ -3,7 +3,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { env } from "../../env.ts";
-import { errorCause } from "./error-cause.ts";
+import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
 import { loadReminderSettings, systemRecipient } from "./owner.ts";
 import { loadMailSettings } from "./settings.ts";
@@ -63,11 +63,11 @@ type Versand = { error: string | null; sentFolder: string | null; sentFolderErro
 /** Eine Antwort des SMTP-Servers kann Teile eines Zugangs aus der Umgebung enthalten. Sie käme in Protokoll und Oberfläche. */
 function sendError(settings: Sender, error: unknown): string {
   if ("system" in settings) {
-    console.error(`Systemversand: ${errorCause(error)}`);
+    logFailure("Systemversand", errorCause(error));
     return "Der Systemversand ist fehlgeschlagen. Bitte den Betreiber fragen.";
   }
   if (settings.managed) {
-    console.error(`E-Mail-Zugang der Instanz: ${errorCause(error)}`);
+    logFailure("E-Mail-Zugang der Instanz", errorCause(error));
     return `Der E-Mail-Versand ist fehlgeschlagen. ${CHECK_INSTANCE}`;
   }
   return error instanceof Error ? error.message : String(error);

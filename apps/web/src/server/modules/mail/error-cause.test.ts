@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { errorCause } from "./error-cause.ts";
+import { describe, expect, it, vi } from "vitest";
+import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
 
 const password = "geheim-2758";
@@ -40,4 +40,14 @@ describe("Ursache eines Mailfehlers für das Server-Log", () => {
   ])("%s", (_, error, erwartet) => {
     expect(errorCause(error)).toBe(erwartet);
   });
+});
+
+it("schreibt je Fehler genau eine Zeile ohne Steuerzeichen ins Server-Log", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    logFailure("Versand", "a\nb\u001bc\u0085d\u009be\u2028f\u2029g\u202eh – Büro „Süd“");
+    expect(log.mock.calls).toEqual([["Versand: a b c d e f g h – Büro „Süd“"]]);
+  } finally {
+    log.mockRestore();
+  }
 });

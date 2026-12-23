@@ -14,7 +14,7 @@ import { env } from "../../env.ts";
 import { inboxSettingsSchema, GRAPH_FEHLT, type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
 import { graphConnector } from "./inbox-graph.ts";
 import { type Connector, type InboxConnection, imapConnect, InboxError, type MailHead } from "./inbox-imap.ts";
-import { errorCause, graphTokenProvider, storedGraph } from "../mail/index.ts";
+import { errorCause, graphTokenProvider, logFailure, storedGraph } from "../mail/index.ts";
 
 /**
  * Belege per E-Mail: Haben ruft ein Postfach über IMAP oder Microsoft Graph ab, legt die Anhänge ungelesener Mails als
@@ -400,7 +400,7 @@ export async function fetchInbox(actor: string, background?: (work: Promise<void
   // Ein Mail, die sich nicht verschieben oder löschen ließ, hält den Abruf nicht an; der Fehler steht danach in lastError
   const settleError = problems[0] ? `${problems[0]}${problems.length > 1 ? ` (und ${problems.length - 1} weitere)` : ""}` : null;
   const reason = error ?? settleError;
-  if (managed && reason) console.error(clean(`Belegpostfach der Instanz: ${reason}`));
+  if (managed && reason) logFailure("Belegpostfach der Instanz", reason);
   const lastError = managed && reason ? "Bitte die Konfiguration des Belegpostfachs und die Ordner prüfen. Details stehen im Server-Log." : reason;
   const status = { lastRunAt: new Date(), lastRejected: result.rejected, lastError };
   await withActor(actor, async (tx) => {

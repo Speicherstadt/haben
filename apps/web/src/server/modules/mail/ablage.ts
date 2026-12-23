@@ -2,7 +2,7 @@ import { ImapFlow } from "imapflow";
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
 import { smtpAccess } from "./transport-smtp.ts";
 import { decrypt } from "../../crypto.ts";
-import { errorCause } from "./error-cause.ts";
+import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
 import type { MailSettingsRow, OutgoingMail } from "./transport.ts";
 
@@ -93,7 +93,7 @@ export async function ablegen(settings: MailSettingsRow, raw: Buffer): Promise<s
     return null;
   } catch (error) {
     if (settings.managed) {
-      console.error(`Ablage mit dem E-Mail-Zugang der Instanz: ${errorCause(error)}`);
+      logFailure("Ablage mit dem E-Mail-Zugang der Instanz", errorCause(error));
       return `Nicht abgelegt. ${CHECK_INSTANCE}`;
     }
     const grund = (error as { responseText?: string }).responseText || (error instanceof Error ? error.message : String(error));

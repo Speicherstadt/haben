@@ -30,3 +30,8 @@ export function errorCause(error: unknown): string {
   const codes = [error, error.cause].flatMap((e) => (e instanceof Error ? codesOf(e) : []));
   return [...new Set(codes)].join(", ") || `ohne Kennung (${error.name})`;
 }
+
+/** Eine Zeile je Fehler: Steuerzeichen und Zeilentrenner, etwa aus einem Ordnernamen, dürfen keine weitere vortäuschen. */
+export function logFailure(what: string, reason: string): void {
+  console.error(`${what}: ${reason}`.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " "));
+}
