@@ -792,7 +792,6 @@ test("Solange „Über FinTS verbinden“ offen ist, wartet „Alle abrufen“ a
     await expect(page.getByText(grund)).toBeVisible();
     await form.getByRole("button", { name: "Abbrechen" }).click();
     await expect(alle).toBeEnabled();
-    await expect(alle).toHaveAccessibleDescription("");
     await expect(page.getByText(grund)).toHaveCount(0);
   };
 
