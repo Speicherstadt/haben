@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { requireUser, vorschauDatei, bild } = vi.hoisted(() => ({ requireUser: vi.fn(), vorschauDatei: vi.fn(), bild: vi.fn() }));
 vi.mock("./rollen.ts", () => ({ requireUser }));
 vi.mock("./modules/rechnungen/index.ts", () => ({ vorschauDatei }));
-vi.mock("./modules/belege/index.ts", () => ({ dateiSeiten: () => ({ bild }) }));
+vi.mock("./modules/belege/index.ts", async () => ({
+  dateiSeiten: () => ({ bild }),
+  seitenbildAntwort: (await import("./modules/belege/seitenbild-antwort.ts")).seitenbildAntwort,
+}));
 
 const { Route } = await import("../routes/api/uebernahmeseite/$datei.$nr.ts");
 

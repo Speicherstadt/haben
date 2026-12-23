@@ -1,5 +1,4 @@
-/** Wie `Seitenbild` der Belegvorschau; gemeinsame Infrastruktur darf das Modul nicht importieren */
-type Seitenbild = { bytes: Uint8Array; typ: string };
+import type { Seitenbild } from "./belegseiten-merker.ts";
 
 /** Antwort der Routen für Seitenbilder: nie zwischengespeichert, nie als Dokument ausgeführt */
 export function seitenbildAntwort(bild: Seitenbild | null | "ausgelastet"): Response {

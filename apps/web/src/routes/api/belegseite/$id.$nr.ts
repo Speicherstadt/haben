@@ -2,8 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { ARCHIV_SEITENQUELLEN, BILDBREITEN, SEITEN_HOECHSTENS } from "../../../lib/belegseiten.ts";
 import { lesend } from "../../../server/lese-route.ts";
-import { belegSeitenbild } from "../../../server/modules/belege/index.ts";
-import { seitenbildAntwort } from "../../../server/seitenbild-antwort.ts";
+import { belegSeitenbild, seitenbildAntwort } from "../../../server/modules/belege/index.ts";
 
 const eingabe = z.object({
   id: z.uuid(),

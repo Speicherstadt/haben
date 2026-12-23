@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { BILDBREITEN, SEITEN_HOECHSTENS } from "../../../lib/belegseiten.ts";
-import { dateiSeiten } from "../../../server/modules/belege/index.ts";
+import { dateiSeiten, seitenbildAntwort } from "../../../server/modules/belege/index.ts";
 import { vorschauDatei } from "../../../server/modules/rechnungen/index.ts";
 import { requireUser } from "../../../server/rollen.ts";
-import { seitenbildAntwort } from "../../../server/seitenbild-antwort.ts";
 
 const eingabe = z.object({
   datei: z.string().regex(/^[0-9a-f]{64}$/),
