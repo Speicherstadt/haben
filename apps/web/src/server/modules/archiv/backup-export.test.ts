@@ -133,7 +133,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv im Backup (Postgres, #1093)", ()
     const vorher = await stand();
     await expect(entpacken(archiv.backupArchive(2026, now))).rejects.toThrow("Unvollständiges Jahresarchiv");
     expect(await stand()).toEqual(vorher);
-    expect(text((await entpacken(archiv.exportYear(2026, now)))["FEHLER.txt"])).toContain("nicht-da.pdf");
+    const probleme: string[] = [];
+    const download = await entpacken(archiv.exportYear(2026, now, probleme));
+    expect(probleme).toEqual([expect.stringContaining("nicht-da.pdf")]);
+    expect(text(download["FEHLER.txt"])).toContain(probleme[0]);
   });
 
   it("legt beim Lesen keine Firma an", async () => {

@@ -46,7 +46,7 @@ import { kalenderjahr } from "@haben/core";
 
 const encoder = new TextEncoder();
 
-/** Das ZIP-Archiv eines Kalenderjahrs als Byte-Stücke */
+/** Das ZIP-Archiv eines Kalenderjahrs als Byte-Stücke. `problems` bekommt die Zeilen, die im Archiv in FEHLER.txt stehen */
 export function exportYear(year: number, now = new Date(), problems: string[] = []): AsyncGenerator<Uint8Array> {
   return zipArchive(withIndex(withProcedure(yearFiles(year, now, problems), now), year), now);
 }
