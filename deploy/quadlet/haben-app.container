@@ -39,6 +39,10 @@ Secret=haben-encryption-key,type=env,target=HABEN_ENCRYPTION_KEY
 # Secret=haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY
 # Optional: SSO-Modus (OIDC_ONLY=true); übrige OIDC-Werte und Gruppen stehen in haben.env
 # Secret=haben-oidc-client-secret,type=env,target=OIDC_CLIENT_SECRET
+# Eigener Zugang über HABEN_MAIL_* in haben.env. Für Passwörter als Datei dort
+# HABEN_MAIL_SMTP_PASSWORD_FILE=/run/secrets/haben-smtp bzw. HABEN_MAIL_IMAP_PASSWORD_FILE=/run/secrets/haben-imap setzen.
+# Secret=haben-smtp,type=mount,target=haben-smtp,uid=1000,mode=0400
+# Secret=haben-imap,type=mount,target=haben-imap,uid=1000,mode=0400
 # Systemversand an den Inhaber. In haben.env HABEN_SYSTEM_MAIL_FROM und HABEN_SYSTEM_SMTP_URL_FILE=/run/secrets/system-smtp setzen
 # Secret=haben-system-smtp,type=mount,target=system-smtp,uid=1000,mode=0400
 # Optional: KI-Auslesung von Belegen

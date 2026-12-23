@@ -1,0 +1,93 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import nodemailer from "nodemailer";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => {
+  let inbox: typeof import("./inbox.ts");
+  let sql: postgres.Sql;
+  let dir: string;
+  const actor = "max";
+  const config = { host: "imap.instanz.example", username: "postfach-2758", password: "passwort-2758", folder: "Eingang-2758" };
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    dir = mkdtempSync(join(tmpdir(), "haben-imap-"));
+    const path = join(dir, "imap");
+    writeFileSync(path, config.password + "\r\n");
+    for (const [key, value] of Object.entries({
+      HABEN_MAIL_IMAP_HOST: config.host,
+      HABEN_MAIL_IMAP_PORT: "143",
+      HABEN_MAIL_IMAP_USER: config.username,
+      HABEN_MAIL_IMAP_PASSWORD: "",
+      HABEN_MAIL_IMAP_PASSWORD_FILE: path,
+      HABEN_MAIL_IMAP_FOLDER: config.folder,
+    }))
+      vi.stubEnv(key, value);
+    inbox = await import("./inbox.ts");
+  }, 30_000);
+  beforeEach(async () => {
+    await leeren(sql)`truncate inbox_settings,inbox_messages,documents cascade`;
+  });
+  afterAll(async () => {
+    inbox?.setInboxConnectorForTests(null);
+    vi.unstubAllEnvs();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    await sql?.end();
+  });
+  it("holt ohne Eintrag in der Oberfläche einen Beleg aus dem vorgegebenen Ordner", async () => {
+    const seen: number[] = [];
+    const message = await nodemailer.createTransport({ streamTransport: true, buffer: true }).sendMail({
+      from: "shop@example.com",
+      to: "kunde@example.org",
+      subject: "Ihre Rechnung",
+      attachments: [{ filename: "Rechnung.pdf", content: Buffer.from("%PDF-1.4\n% MF-0815\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") }],
+    });
+    inbox.setInboxConnectorForTests(async (settings, password, folder) => {
+      expect({ ...settings, password, folder }).toMatchObject({ ...config, port: 143, secure: false });
+      return {
+        unseen: async () => [1],
+        envelopes: async function* () {
+          yield { uid: 1, sender: "shop@example.com", receiptAttachment: true };
+        },
+        source: async () => ({ bytes: message.message as Buffer, tooLarge: false }),
+        markSeen: async (uid) => void seen.push(uid),
+        move: async () => {},
+        remove: async () => {},
+        close: async () => {},
+      };
+    });
+    expect(await inbox.runDueInboxFetch()).toMatchObject({ messages: 1, documents: 1 });
+    expect(seen).toEqual([1]);
+    const summary = await inbox.inboxSummary();
+    expect(summary.settings).toMatchObject({ managed: true, fixedFolder: true, host: null, lastRejected: 0, lastRunAt: expect.any(Date) });
+    const all = JSON.stringify([summary, await sql`select * from inbox_settings`, await sql`select * from audit_log`]);
+    for (const value of Object.values(config)) expect(all).not.toContain(value);
+  });
+  it("schützt den Zugang und den festen Ordner, lässt die Abrufregeln ändern", async () => {
+    const saved = { transport: "instance" as const, username: "", afterFetch: "move" as const, archiveFolder: "Erledigt", enabled: false };
+    await expect(inbox.saveInboxSettings(actor, { ...saved, archiveFolder: config.folder })).rejects.toThrow("Zielordner");
+    await expect(inbox.saveInboxSettings(actor, { ...saved, host: "fremd.example" })).rejects.toThrow("Konfiguration");
+    await expect(inbox.saveInboxSettings(actor, { ...config, host: "fremd.example", port: 993, secure: true })).rejects.toThrow("Konfiguration");
+    await expect(inbox.deleteInboxSettings(actor)).rejects.toThrow("Konfiguration");
+    await inbox.saveInboxSettings(actor, saved);
+    expect(await inbox.runDueInboxFetch()).toBeNull();
+    expect(await sql`select folder,archive_folder,after_fetch,enabled,ciphertext from inbox_settings`).toEqual([
+      { folder: "INBOX", archive_folder: "Erledigt", after_fetch: "move", enabled: false, ciphertext: null },
+    ]);
+  });
+  it("überstimmt den alten Zugang und gibt Serverantworten nicht an Browser oder Protokoll weiter", async () => {
+    await sql`insert into inbox_settings(host,port,secure,username,ciphertext)values('alt.example',993,true,'alt',${Buffer.from("alt")})`;
+    const opened: string[] = [];
+    inbox.setInboxConnectorForTests(async (settings, password) => {
+      opened.push(settings.host!);
+      throw new Error(password);
+    });
+    await expect(inbox.fetchInbox(actor)).rejects.toThrow("Konfiguration");
+    expect(opened).toEqual([config.host]);
+    expect(await sql`select host,username from inbox_settings`).toEqual([{ host: "alt.example", username: "alt" }]);
+    expect(JSON.stringify([await inbox.inboxSummary(), await sql`select * from audit_log`])).not.toContain(config.password);
+  });
+});

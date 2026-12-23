@@ -1,5 +1,6 @@
 import { ImapFlow } from "imapflow";
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
+import { smtpAccess } from "./transport-smtp.ts";
 import { decrypt } from "../../crypto.ts";
 import type { MailSettingsRow, OutgoingMail } from "./transport.ts";
 
@@ -41,11 +42,14 @@ export function imapHostFor(settings: Pick<MailSettingsRow, "imapHost" | "host">
 function imapSentFolder(settings: MailSettingsRow): SentFolder {
   return {
     append: async (folder, raw) => {
+      const access = settings.managed ? smtpAccess(settings) : null;
       const client = new ImapFlow({
-        host: imapHostFor(settings),
+        host: imapHostFor(access ? { host: access.host, imapHost: "" } : settings),
         port: IMAP_PORT,
         secure: true,
-        auth: { user: settings.username ?? "", pass: new TextDecoder().decode(decrypt(settings.ciphertext!)) },
+        auth: access
+          ? { user: access.user, pass: access.password }
+          : { user: settings.username ?? "", pass: new TextDecoder().decode(decrypt(settings.ciphertext!)) },
         logger: false,
         // wie beim SMTP-Zugang (transport-smtp.ts): ein nicht erreichbarer Server hält den Versand nicht lange auf
         connectionTimeout: 15_000,
@@ -83,6 +87,7 @@ export async function ablegen(settings: MailSettingsRow, raw: Buffer): Promise<s
     await sentFolderFactory(settings).append(settings.sentFolder, raw);
     return null;
   } catch (error) {
+    if (settings.managed) return "Nicht abgelegt. Bitte die Konfiguration der Instanz prüfen.";
     const grund = (error as { responseText?: string }).responseText || (error instanceof Error ? error.message : String(error));
     return `Nicht in „${settings.sentFolder}“ abgelegt: ${grund}`;
   }

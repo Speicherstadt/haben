@@ -10,10 +10,11 @@ import { ablegenAusgang } from "./inbox-ausgang.ts";
 import { senderAllowed } from "./inbox-absender.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
 import { clean, errorText, isBeleg, settle } from "./inbox-danach.ts";
-import { GRAPH_FEHLT, type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
+import { env } from "../../env.ts";
+import { inboxSettingsSchema, GRAPH_FEHLT, type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
 import { graphConnector } from "./inbox-graph.ts";
 import { type Connector, type InboxConnection, imapConnect, InboxError, type MailHead } from "./inbox-imap.ts";
-import { graphTokenProvider, loadMailSettings } from "../mail/index.ts";
+import { graphTokenProvider, storedGraph } from "../mail/index.ts";
 
 /**
  * Belege per E-Mail: Haben ruft ein Postfach über IMAP oder Microsoft Graph ab, legt die Anhänge ungelesener Mails als
@@ -49,11 +50,26 @@ export function setInboxConnectorForTests(next: Connector | null): void {
  */
 async function opener(settings: InboxSettings): Promise<(folder: string) => Promise<InboxConnection>> {
   if (settings.transport === "graph") {
-    const mail = await loadMailSettings();
+    const mail = await storedGraph();
     if (mail?.transport !== "graph") throw new InboxError(GRAPH_FEHLT);
     const test = testHook.connector;
     if (test) return (folder) => test(settings, "", folder);
     return graphConnector(settings.username, { tokenProvider: graphTokenProvider(mail) });
+  }
+  if (settings.transport === "instance") {
+    const config = env();
+    const port = config.HABEN_MAIL_IMAP_PORT!;
+    const connection = {
+      ...settings,
+      transport: "imap" as const,
+      username: config.HABEN_MAIL_IMAP_USER!,
+      host: config.HABEN_MAIL_IMAP_HOST!,
+      port,
+      secure: config.HABEN_MAIL_IMAP_SECURE ?? port !== 143,
+    };
+    // Eine neu vorgegebene Ordnerwahl darf weder Ziel- noch Ausgangsordner zum Eingang machen.
+    inboxSettingsSchema.parse(connection);
+    return (folder) => (testHook.connector ?? imapConnect)(connection, config.HABEN_MAIL_IMAP_PASSWORD!, folder);
   }
   const password = new TextDecoder().decode(decrypt(settings.ciphertext!));
   return (folder) => (testHook.connector ?? imapConnect)(settings, password, folder);
@@ -347,7 +363,8 @@ async function fetchFolder(
 
 /** Ruft das Postfach einmal ab: den Ordner für Eingangsrechnungen und, falls eingerichtet, den für Ausgangsrechnungen */
 export async function fetchInbox(actor: string, background?: (work: Promise<void>) => void): Promise<InboxRunResult> {
-  const settings = await loadInboxSettings();
+  const saved = await loadInboxSettings();
+  const settings = saved && env().HABEN_MAIL_IMAP_FOLDER ? { ...saved, folder: env().HABEN_MAIL_IMAP_FOLDER! } : saved;
   if (!settings) throw new InboxError("Es ist kein Postfach für Belege eingerichtet.");
   const result: InboxRunResult = { messages: 0, documents: 0, duplicates: 0, skipped: 0, rejected: 0 };
   let error: string | null = null;
@@ -373,11 +390,18 @@ export async function fetchInbox(actor: string, background?: (work: Promise<void
   }
   // Ein Mail, die sich nicht verschieben oder löschen ließ, hält den Abruf nicht an; der Fehler steht danach in lastError
   const settleError = problems[0] ? `${problems[0]}${problems.length > 1 ? ` (und ${problems.length - 1} weitere)` : ""}` : null;
-  await db
-    .update(schema.inboxSettings)
-    .set({ lastRunAt: new Date(), lastRejected: result.rejected, lastError: error ?? settleError })
-    .where(eq(schema.inboxSettings.id, 1));
-  if (error) throw new InboxError(`Abruf fehlgeschlagen: ${error}`);
+  const managed = settings.transport === "instance";
+  const lastError = managed && (error || settleError) ? "Bitte die Konfiguration des Belegpostfachs und die Ordner prüfen." : (error ?? settleError);
+  const status = { lastRunAt: new Date(), lastRejected: result.rejected, lastError };
+  await withActor(actor, async (tx) => {
+    if (managed)
+      await tx
+        .insert(schema.inboxSettings)
+        .values({ id: 1, transport: "instance", username: "", ...status })
+        .onConflictDoUpdate({ target: schema.inboxSettings.id, set: status });
+    else await tx.update(schema.inboxSettings).set(status).where(eq(schema.inboxSettings.id, 1));
+  });
+  if (error) throw new InboxError(`Abruf fehlgeschlagen: ${lastError}`);
   return result;
 }
 

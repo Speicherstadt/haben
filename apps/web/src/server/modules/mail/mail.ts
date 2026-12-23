@@ -76,7 +76,12 @@ async function versenden(settings: Sender, mail: OutgoingMail): Promise<Versand>
     return { error: null, sentFolder: sentFolderError ? null : settings.sentFolder, sentFolderError };
   } catch (e) {
     // Eine Antwort des SMTP-Servers kann Teile des Zugangs enthalten. Sie käme in Protokoll und Oberfläche.
-    const error = "system" in settings ? "Der Systemversand ist fehlgeschlagen. Bitte den Betreiber fragen." : e instanceof Error ? e.message : String(e);
+    if ("system" in settings) return { error: "Der Systemversand ist fehlgeschlagen. Bitte den Betreiber fragen.", sentFolder: null, sentFolderError: null };
+    const error = settings.managed
+      ? "Der E-Mail-Versand ist fehlgeschlagen. Bitte die Konfiguration der Instanz prüfen."
+      : e instanceof Error
+        ? e.message
+        : String(e);
     return { error, sentFolder: null, sentFolderError: null };
   }
 }
@@ -126,7 +131,8 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
       sentFolderError,
       reminderKeys: error === null ? (message.reminderKeys ?? []) : [],
       cc: message.cc ?? null,
-      bcc: message.bcc ?? null,
+      // Eine Kopie an die vorgegebene Absenderadresse verrät sie sonst in Datenbank und Audit-Log.
+      bcc: "managed" in settings && settings.managed && message.bcc === settings.fromAddress ? null : (message.bcc ?? null),
       invoiceId: message.invoiceId ?? null,
       dunningId: message.dunningId ?? null,
       quoteId: message.quoteId ?? null,

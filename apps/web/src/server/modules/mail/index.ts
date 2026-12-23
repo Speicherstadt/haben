@@ -24,5 +24,6 @@ export {
   sendTestMail,
   SMTP_PRESETS,
 } from "./mail.ts";
+export { mailPreferencesSchema, saveMailPreferences, storedGraph } from "./settings.ts";
 export { loadReminderSettings, systemRecipient } from "./owner.ts";
 export { graphTokenProvider, type TokenProvider } from "./transport-graph.ts";
