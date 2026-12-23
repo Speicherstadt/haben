@@ -177,7 +177,7 @@ function zuordnung(
 type RestBuchung = Parameters<Aufrufe["restFn"]>[0]["data"];
 
 /** Zahlung zuordnen und den Rest ausbuchen, mit dem offenen Betrag des Umsatzes und dem Rest, wie sie dastehen */
-function mitRest(tx: Detail["transaction"], { restFn }: Aufrufe, angaben: Omit<RestBuchung, "transactionId" | "offen"> & { restBetrag: number }) {
+function mitRest(tx: Detail["transaction"], { restFn }: Aufrufe, angaben: Omit<RestBuchung, "transactionId" | "offen">) {
   return () => restFn({ data: { transactionId: tx.id, offen: tx.open, ...angaben } });
 }
 

@@ -105,6 +105,13 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest des Posten
     expect(await ausgebucht(fall.transactionId)).toEqual([fall.jetzt]);
   });
 
+  it("ohne den angezeigten Rest nimmt die Schnittstelle der Bankseite nichts an", () => {
+    const target = { kind: "invoice", invoiceId: crypto.randomUUID() };
+    const angaben = { transactionId: crypto.randomUUID(), target, rest: "skonto" };
+    expect(bank.restSchema.safeParse(angaben).success).toBe(false);
+    expect(bank.restSchema.safeParse({ ...angaben, restBetrag: 9_00 }).success).toBe(true);
+  });
+
   it.each<[string, () => Promise<Fall>]>([
     ["Skonto", async () => teilbezahlt("skonto", { kind: "invoice", invoiceId: await festeRechnung(100_00) }, 1)],
     ["Kursdifferenz", () => inDollar(40_00, 5_20, 55_20, (_, erste) => aufheben(erste))],
