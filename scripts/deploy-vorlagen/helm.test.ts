@@ -426,8 +426,15 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
       expect(rendern({ ...extern, postgresql: { enabled: false, unlockSecret: "db-entsperren" } }).stderr).toContain("postgresql.enabled");
 
       const alle = manifeste({ ...mitRichtlinie, postgresql, restore: { enabled: false } });
-      const db = container(finde(alle, "StatefulSet", "haben-db").spec.template.spec, "db");
+      const pod = finde(alle, "StatefulSet", "haben-db").spec.template.spec;
+      const db = container(pod, "db");
       expect(db.securityContext?.privileged).toBe(true);
+      expect.soft(db).toMatchObject({ readinessProbe: { exec: { command: ["haben-db-bereit"] } } });
+      expect.soft(pod.volumes.find((v) => v.name === "entsperren")).toMatchObject({ secret: { secretName: "db-entsperren" } });
+      expect.soft(finde(alle, "Service", "haben-db").spec).toMatchObject({
+        ports: expect.arrayContaining([expect.objectContaining({ port: 5433, targetPort: "entsperren" })]),
+      });
+      expect(db).toMatchObject({ ports: expect.arrayContaining([expect.objectContaining({ name: "entsperren", containerPort: 5433 })]) });
       expect(variable(db, "HABEN_DB_LOCK")?.value).toBe("true");
       expect(db.volumeMounts).toContainEqual({ name: "entsperren", mountPath: "/run/haben-db", readOnly: true });
       expect(db.startupProbe).toMatchObject({ exec: { command: ["haben-db-bereit"] } });
