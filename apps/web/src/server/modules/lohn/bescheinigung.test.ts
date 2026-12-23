@@ -263,20 +263,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
   it("bis 2025 über ERiC: neu, Korrektur mit RefKmId, Storno; ohne Abweichung nichts zu senden", async () => {
     await firma("SKR03", "soll");
     const id = await lohn.saveEmployee(actor, null, GGF);
-    for (const m of [1, 2, 3]) await abrechnen(2026, m);
-    // Abrechnungen 2025 rechnet Haben nicht (kein PAP 2025); für die Übermittlung bis 2025 dieselben Zeilen als 2025
-    for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
-      const [run] = await sql<
-        { id: string }[]
-      >`insert into payroll_runs (year, month, zahltag) values (2025, ${m}, ${`2025-${String(m).padStart(2, "0")}-28`}) returning id`;
-      await sql`insert into payslips (run_id, employee_id, year, month, zahltag, mitarbeiter, bestandteile, brutto, steuer_brutto, sv_brutto, pauschal_brutto,
-          lohnsteuer, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung, steuertage, sv_tage, stufe, gegenpruefen,
-          gegengeprueft, hinweise, pdf, sha256, locked_at)
-        select ${run!.id}, employee_id, 2025, ${m}, ${`2025-${String(m).padStart(2, "0")}-28`}, mitarbeiter, bestandteile, brutto, steuer_brutto, sv_brutto,
-          pauschal_brutto, lohnsteuer, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung, steuertage, sv_tage, stufe,
-          gegenpruefen, gegengeprueft, hinweise, pdf, sha256, locked_at
-        from payslips where year = 2026 and month = 1`;
-    }
+    for (let monat = 1; monat <= 12; monat++) await abrechnen(2025, monat);
     const tag = "2026-02-10";
     const senden = (kind: "validate" | "test" | "send") =>
       lohn.submitLstb(actor, client(), { kind, employeeId: id, year: 2025, heute: tag, herstellerId: "12345", pin: "1234" });
