@@ -110,7 +110,7 @@ const draftApiFields = {
   serviceFrom: draftFields.serviceFrom,
   serviceTo: draftFields.serviceTo,
   replacesInvoiceId: draftFields.replacesInvoiceId.describe("Rechnungsaustausch: UUID der bereits stornierten Rechnung; null entfernt den Bezug"),
-  paymentTermDays: draftFields.paymentTermDays.describe("Zahlungsziel in Tagen, Vorgabe aus den Firmendaten"),
+  paymentTermDays: draftFields.paymentTermDays.describe("Zahlungsziel in Tagen, Vorgabe vom Kontakt, sonst aus den Firmendaten"),
   paymentMethod: z
     .enum(INVOICE_PAYMENT_METHODS)
     .describe("Zahlungsart; bereits_bezahlt erfordert paidVia und paidOn, lastschrift ein Mandat des Kunden und kein Skonto"),

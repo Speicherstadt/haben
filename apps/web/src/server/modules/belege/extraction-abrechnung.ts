@@ -56,7 +56,9 @@ export const abrechnungSchema = z
   })
   .nullable()
   .default(null)
-  .describe("Nur bei einer Abrechnung über einen Zeitraum mit Vorauszahlungen oder Abschlägen, sonst null");
+  .describe(
+    "Nur bei einer Abrechnung über einen Zeitraum (Jahres-, Betriebskosten-, Nebenkosten- oder Abschlagsabrechnung), auch ohne Vorauszahlungen, sonst null",
+  );
 
 export type Abrechnung = z.input<typeof abrechnungSchema>;
 

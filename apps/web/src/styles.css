@@ -3027,11 +3027,18 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .placeholder-trigger.compact > .placeholder-trigger-text { display: none; }
 .field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .field-label-row > .field-label { align-self: auto; }
-.placeholder-trigger { min-height: 32px; margin: -8px -8px -8px 0; padding: 0 8px; gap: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+/* Leiser Knopf rechts in der Zeile des Feldnamens: „Platzhalter“, „Nummer vergeben“ */
+.placeholder-trigger, .field-label-action { min-height: 32px; margin: -8px -8px -8px 0; padding: 0 8px; gap: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.field-label-action { color: var(--link); }
 .placeholder-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--ink); }
-.placeholder-trigger, .placeholder-braces { white-space: nowrap; }
+.placeholder-trigger, .placeholder-braces, .field-label-action { white-space: nowrap; }
 .placeholder-braces { font-family: var(--mono); font-size: 12px; }
 @media (pointer: coarse) { .placeholder-trigger { min-height: 44px; margin-block: -12px; } }
+/* Tippfläche bis an das Feld darunter (8px Abstand), nicht darüber hinaus: Dort träfe ein Tipp das Feld; der Text bleibt auf der Zeile */
+@media (pointer: coarse) { .field-label-action { min-height: 44px; margin-block: -16px -8px; padding-top: 8px; } }
+/* Unter der Überschrift zum Aufklappen; am Touchscreen so viel, wie die Tippfläche in der ersten Zeile nach oben braucht */
+.weitere-angaben > .form-grid { margin-top: 12px; }
+@media (pointer: coarse) { .weitere-angaben > .form-grid { margin-top: 16px; } }
 .placeholder-field .placeholder-unknown { display: block; color: var(--warn-ink); }
 /* Menü des Knopfs und Liste nach „{“: links der Platzhalter, rechts sein Wert im Beleg, darunter die Bezeichnung */
 .placeholder-list, .more-actions-menu .placeholder-list { min-width: 280px; max-width: min(400px, calc(100vw - 16px)); }

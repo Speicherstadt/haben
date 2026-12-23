@@ -204,6 +204,7 @@ export const FELDER = {
       "leitwegId",
       "unsereLieferantennummer",
       "defaultFormat",
+      "paymentTermDays",
       "skonto",
       "lieferanschriften",
       "language",

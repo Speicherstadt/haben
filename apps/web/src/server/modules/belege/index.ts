@@ -71,6 +71,7 @@ export {
   positionenAusBeleg,
   positionenJeBeleg,
   privatteil,
+  schreibePositionen,
   schreibePositionenAusBeleg,
   type Belegposition,
   type DocumentSplit,

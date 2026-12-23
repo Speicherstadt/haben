@@ -22,6 +22,7 @@ type Form = Parameters<typeof useVorlageSteuer>[0]["v"];
 const contacts = [
   { id: "bau", taxTreatment: "bauleistung_13b" as const, taxExemption: null },
   { id: "ohne", taxTreatment: null, taxExemption: null },
+  { id: "lang", taxTreatment: null, taxExemption: null, paymentTermDays: 60 },
 ];
 
 /** Eine Vorlage mit Formular- und Positionsstand; `hook()` rendert neu, wie React nach jedem Update */
@@ -32,6 +33,7 @@ function vorlage(gespeichert: boolean, kleinunternehmer = false) {
     taxTreatment: kleinunternehmer ? "kleinunternehmer" : "regulaer",
     taxDetails: null,
     exemptionReason: "",
+    paymentTermDays: gespeichert ? "21" : "14",
   } as unknown as Form;
   let lines = [{ taxRate: 1900 }] as unknown as LineState[];
   const hook = () => {
@@ -40,6 +42,7 @@ function vorlage(gespeichert: boolean, kleinunternehmer = false) {
       gespeichert,
       contacts,
       kleinunternehmer,
+      firmenZahlungsziel: 14,
       v,
       set: (patch) => (v = { ...v, ...patch }),
       setLines: (neu) => (lines = typeof neu === "function" ? neu(lines) : neu),
@@ -47,6 +50,7 @@ function vorlage(gespeichert: boolean, kleinunternehmer = false) {
   };
   return {
     hook,
+    ziel: () => v.paymentTermDays,
     stand: () => ({ taxTreatment: v.taxTreatment, contactId: v.contactId, rates: lines.map((l) => (l as unknown as { taxRate: number }).taxRate) }),
   };
 }
@@ -93,5 +97,37 @@ describe("Vorlage: Umsatzsteuer beim Kundenwechsel (#2512)", () => {
     const gespeichert = vorlage(true, true).hook;
     gespeichert().chooseContact("bau");
     expect(gespeichert().vorgabeHinweis).toBeUndefined();
+  });
+});
+
+describe("Vorlage: Zahlungsziel beim Kundenwechsel (#2585)", () => {
+  it("eine neue Vorlage nimmt das Ziel des Kunden, ein Kunde ohne eigenes bringt das aus den Firmendaten zurück", () => {
+    const { hook, ziel } = vorlage(false);
+    hook().chooseContact("lang");
+    expect(ziel()).toBe("60");
+    hook().chooseContact("ohne");
+    expect(ziel()).toBe("14");
+  });
+
+  it("selbst eingetragen bleibt es, auch wenn die Umsatzsteuer weiter dem Kunden folgt", () => {
+    const { hook, ziel, stand } = vorlage(false);
+    hook().setAbschnitte({ paymentTermDays: "30" });
+    hook().chooseContact("lang");
+    expect(ziel()).toBe("30");
+    hook().chooseContact("bau");
+    expect(stand().taxTreatment).toBe("bauleistung_13b");
+  });
+
+  it("folgt dem Kunden auch, wenn die Umsatzsteuer selbst gewählt ist", () => {
+    const { hook, ziel } = vorlage(false);
+    hook().setAbschnitte({ taxTreatment: "steuerfrei" });
+    hook().chooseContact("lang");
+    expect(ziel()).toBe("60");
+  });
+
+  it("eine gespeicherte Vorlage behält ihr Ziel", () => {
+    const { hook, ziel } = vorlage(true);
+    hook().chooseContact("lang");
+    expect(ziel()).toBe("21");
   });
 });
