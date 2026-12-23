@@ -15,7 +15,7 @@ Unter **Personal › Lohn** legst du Mitarbeiter an, rechnest jeden Monat ab und
 - übermittelt die [Lohnsteuer-Anmeldung](#lohnsteuer-anmeldung) über ELSTER und erstellt die [Lohnsteuerbescheinigung](#lohnsteuerbescheinigung).
 
 > [!IMPORTANT]
-> Haben übermittelt nicht an die Sozialversicherung. Beitragsnachweise und Meldungen für Minijobs gibst du selbst im SV-Meldeportal ab; Haben liefert die Werte dafür Feld für Feld. Die [Lohnsteuerbescheinigung](#lohnsteuerbescheinigung) rechnet Haben; übermitteln musst du sie in Mein ELSTER.
+> Haben übermittelt nicht an die Sozialversicherung. Beitragsnachweise und Meldungen für Minijobs gibst du selbst im SV-Meldeportal ab; Haben liefert die Werte dafür Feld für Feld. Die [Lohnsteuerbescheinigung](#lohnsteuerbescheinigung) übermittelst du ab 2026 in Mein ELSTER.
 
 ## Was Haben abrechnet
 
@@ -38,7 +38,7 @@ Nicht unterstützt sind:
 
 Kirchensteuer rechnet Haben für die Merkmale ev, rk, lt, rf und ak, mit 8 % in Baden-Württemberg und Bayern, sonst 9 %; maßgeblich ist das Bundesland in den [Firmendaten](einrichtung.md#firmendaten).
 
-Gerechnet wird mit den Werten eines Jahres: dem Programmablaufplan des BMF für die Lohnsteuer und den Sätzen und Grenzen für Minijobs. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres („nicht hinterlegt“, siehe [Entwicklung](entwicklung.md#jahreswerte)).
+Du kannst auch Monate aus **2025** nachholen. Haben rechnet mit dem [Programmablaufplan des BMF](https://www.bmf-steuerrechner.de/interface/pseudocodes.xhtml) und den Minijob-Werten des jeweiligen Jahres. Für 2025 gelten [556 € im Monat und 1,10 % U1](https://magazin.minijob-zentrale.de/minijob-abgaben-2025/). Nach dem Festschreiben kannst du Lohn und Beiträge im [Bankabgleich](bank.md#direkt-buchen) zuordnen. Fehlen die [Jahreswerte](entwicklung.md#jahreswerte), bleibt die Abrechnung gesperrt.
 
 ## Mitarbeiter anlegen
 
@@ -128,6 +128,8 @@ Die Zuordnung bucht die Verbindlichkeit an Bank. Das geht erst, wenn es eine fes
 Nicht gebucht werden die Beiträge zur Berufsgenossenschaft (jährlich nach Bescheid, als Beleg der Kategorie „Beiträge“ oder von der Steuerberatung auf SKR03 4138 bzw. SKR04 6120) und ein Zuschuss zur privaten Krankenversicherung, den Haben nicht abrechnet.
 
 ## Lohnsteuer-Anmeldung
+
+Die Lohnsteuer-Anmeldung für 2025 unterstützt Haben nicht.
 
 Die einbehaltene Lohnsteuer meldest du dem Finanzamt bis zum 10. nach Ablauf jedes Anmeldungszeitraums an und zahlst sie (§ 41a Abs. 1 EStG). Unter **Personal › Lohn › Lohnsteuer-Anmeldung** rechnet Haben die Anmeldung aus den festgeschriebenen Abrechnungen, prüft und sendet sie wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben); danach ist die [Frist](fristen.md) erledigt.
 
@@ -295,7 +297,8 @@ Nach dem Abschluss des Lohnkontos, am Ende des Jahres oder mit dem Austritt, üb
 | 4 bis 6 | Lohnsteuer, Soli, Kirchensteuer des Arbeitnehmers | einbehaltene Beträge |
 | 22a, 23a | Arbeitgeber- und Arbeitnehmeranteil zur Rentenversicherung | Anteile aus früheren Abrechnungen |
 | 25 bis 27 | Arbeitnehmerbeiträge zur Kranken- (mit Zusatzbeitrag), Pflege- und Arbeitslosenversicherung | Anteile aus früheren Abrechnungen |
-| links | Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal des letzten Monats; private Basiskranken- und Pflege-Pflichtversicherung des Geschäftsführers als Monatsbeitrag | Stand der letzten Abrechnung, Änderungen im Jahr mit Datum |
+| 28 (2025) | Private Basiskranken- und Pflege-Pflichtversicherung des Geschäftsführers | Summe der Monatsbeträge aus dem Lohnsteuerabzug. Für Monate mit höherer [Mindestvorsorgepauschale](https://ao.bundesfinanzministerium.de/lsth/2025/B-Anhaenge/Anhang-23/I/inhalt.html) zählt diese. |
+| links | Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal des letzten Monats und ab 2026 der private Basisbeitrag als Monatsbetrag | Stand der letzten Abrechnung, Änderungen im Jahr mit Datum |
 
 Der Gesellschafter-Geschäftsführer ohne Sozialversicherung hat keine Beiträge in den Zeilen 22 bis 27: Seine Kranken- und Pflegeversicherung zahlt er selbst, einen Zuschuss rechnet Haben nicht. Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht mehr (§ 41b Abs. 2 EStG). Als Personalnummer steht die Personalnummer aus Haben auf der Bescheinigung.
 
@@ -321,7 +324,7 @@ Der Gesellschafter-Geschäftsführer ohne Sozialversicherung hat keine Beiträge
 
 ### Übermitteln
 
-Ab 2026 gibst du die Bescheinigung in Mein ELSTER ab; die Schnittstelle dafür liegt nicht im ERiC-Paket (ERiC-Entwicklerhandbuch, Kap. 9.8). Haben liefert die Werte:
+Für 2025 übermittelst du die Bescheinigung in Haben über ERiC. Ab 2026 gibst du sie in Mein ELSTER ab. Die Schnittstelle dafür liegt nicht im ERiC-Paket (ERiC-Entwicklerhandbuch, Kap. 9.8). Haben liefert die Werte:
 
 1. In Mein ELSTER das Formular **Lohnsteuerbescheinigung (Neu / Korrektur) ab 2026** öffnen und die Werte von der Seite eintragen.
 2. Absenden und aus der Bestätigung Tag und Transferticket notieren.
@@ -329,7 +332,7 @@ Ab 2026 gibst du die Bescheinigung in Mein ELSTER ab; die Schnittstelle dafür l
 
 ### Ausdruck
 
-**Entwurf des Ausdrucks (PDF)** zeigt die Werte vor der Übermittlung, quer mit „Entwurf“ beschriftet. Nach dem Vermerk ist es der **Ausdruck für den Arbeitnehmer** nach dem Muster des BMF für 2026 (BMF-Schreiben vom 29. August 2025) mit Tag der Übermittlung und Transferticket; den gibst du dem Arbeitnehmer (§ 41b Abs. 1 Satz 3 EStG).
+**Entwurf des Ausdrucks (PDF)** zeigt die Werte vor der Übermittlung, quer mit „Entwurf“ beschriftet. Nach der Übermittlung oder dem Vermerk gibst du dem Arbeitnehmer den **Ausdruck für den Arbeitnehmer** mit Tag der Übermittlung und Transferticket (§ 41b Abs. 1 Satz 3 EStG).
 
 ### Korrektur und Storno
 
