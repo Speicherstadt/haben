@@ -86,7 +86,8 @@ function vergleichbar(datei: Datei) {
   };
 }
 
-describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => {
+// Jede Übernahme setzt das eigene Layout mit Typst zur Probe, die erste startet es; unter der Last der CI dauert das mehrere Sekunden
+describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { timeout: 30_000 }, () => {
   let instanzwechsel: typeof import("./index.ts");
   let storage: typeof import("../../storage.ts");
   let sql: postgres.Sql;
