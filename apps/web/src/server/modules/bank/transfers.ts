@@ -5,6 +5,7 @@ import { reassignmentSource } from "./allocation-reassignment.ts";
 import { BankError } from "./bank-error.ts";
 import {
   amazonAusgleichMarktplatz,
+  gemeinsameReferenz,
   providerMatcher,
   type ProviderMatcher,
   directPosting,
@@ -70,7 +71,16 @@ export async function transferCounterpart(
     : null;
 }
 
-export type TransferCounterpart = { id: string; bookingDate: string; amount: number; counterpartyName: string; payoutIds?: string[]; privat?: boolean };
+export type TransferCounterpart = {
+  id: string;
+  bookingDate: string;
+  amount: number;
+  counterpartyName: string;
+  payoutIds?: string[];
+  privat?: boolean;
+  /** Beide Seiten nennen dieselbe Referenz (geldtransit-referenz.ts) */
+  ueberReferenz?: true;
+};
 
 /** Teile von Auszahlungen (Referenz „payout-…|“) in den Konten der Dienstleister, ± 10 Tage um den Eingang */
 export async function payoutCandidates(accountIds: string[], bookingDate: string) {
@@ -198,13 +208,17 @@ type TransferSeite = Parameters<typeof freieSeite>[0] & {
   counterpartyName: string;
   counterpartyIban: string | null;
   text: string;
+  currency: string;
+  bankReference: string | null;
+  endToEndId: string | null;
   accountIban: string | null;
 };
 
 /**
  * Passen die beiden Seiten zueinander? Mit freier Wahl (#2094) prüft nur `freieGegenbuchungFehler`; bei einem Ausgleich
  * zwischen zwei Amazon-Marktplätzen (#3659) verweisen beide Seiten auf den jeweiligen Gegenmarktplatz; sonst muss bei einem
- * Zahlungsdienstleister die Bankseite ihn nennen, zwischen Bankkonten das Gegenkonto das andere Konto.
+ * Zahlungsdienstleister die Bankseite ihn nennen oder dieselbe Referenz tragen (#1949), zwischen Bankkonten das Gegenkonto
+ * das andere Konto.
  */
 function gegenseitePruefen(first: TransferSeite, second: TransferSeite, umsaetze: number, freeChoice: boolean) {
   if (freeChoice) {
@@ -224,6 +238,8 @@ function gegenseitePruefen(first: TransferSeite, second: TransferSeite, umsaetze
   }
   const provider = [first, second].find((r) => r.provider);
   if (provider) {
+    // Dieselbe Referenz auf beiden Seiten genügt, auch mit dem Händler als Gegenpartei
+    if (gemeinsameReferenz({ ...first, purpose: first.text }, { ...second, purpose: second.text })) return;
     // Zahlungsdienstleister ohne IBAN: die Bankseite muss ihn nennen (Auszahlung von PayPal), als Gegenpartei oder,
     // beim App Store, im Verwendungszweck
     const bankSide = provider === first ? second : first;
@@ -257,7 +273,9 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         counterpartyName: schema.bankTransactions.counterpartyName,
         counterpartyIban: schema.bankTransactions.counterpartyIban,
         text: schema.bankTransactions.purpose,
+        currency: schema.bankTransactions.currency,
         bankReference: schema.bankTransactions.bankReference,
+        endToEndId: schema.bankTransactions.endToEndId,
         accountIban: schema.bankAccounts.iban,
         provider: schema.bankAccounts.provider,
         marketplace: schema.bankAccounts.marketplace,

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PayPalClient } from "@haben/import";
@@ -225,7 +226,7 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
       values (${gegen}, ${await id(`ZAHL${kennung}`)}) returning id`;
     expect((await detail(umsatz)).direct).toBeNull();
     expect((await liste()).get(umsatz)?.bestaetigung).toBeNull();
-    await bank.decideDuplicate(actor, { id: verdacht!.id, decision: "distinct" });
+    await bank.decideDuplicate(actor, { id: verdacht!.id, decision: "distinct", requestId: randomUUID() });
     expect((await detail(umsatz)).direct?.counterpart).toMatchObject({ id: gegen });
 
     await bank.allocate(actor, { kind: "geldtransit", transactionId: gegen, amount: 699 });
