@@ -190,7 +190,7 @@ describe("lohnsteuerbescheinigung", () => {
     ]);
   });
 
-  // BMF 2025, LStH Anhang 23 I Nr. 6 und VKVLZZ aus /interface/2025Version1.xhtml (Eingaben in bmf-2025.json).
+  // BMF 2025, LStH Anhang 23 I Nr. 6 und VKVLZZ aus https://www.bmf-steuerrechner.de/interface/2025Version1.xhtml (Eingaben in bmf-2025.json).
   // Zeile 28 enthält pro Monat den berücksichtigten Betrag, auch wenn der nachgewiesene Basisbeitrag darunter liegt.
   it.each([
     { steuerklasse: 1, gehalt: 1250_00, beitrag: 0, erwartet: 150_00 },
@@ -205,6 +205,19 @@ describe("lohnsteuerbescheinigung", () => {
       kv: { art: "privat", basisbeitrag: beitrag, arbeitgeberzuschuss: 0 },
     };
     expect(bereit(eingabe(s, { jahr: 2025, abrechnungen: [abrechnung(s, 1, 2025)] })).pkvBasis).toEqual({ letzterMonat: beitrag, jahr: erwartet });
+  });
+
+  it("Zeile 28 für 2025 vergleicht jeden Monat einzeln und zählt auch die Mindestpauschale ohne nachgewiesenen Beitrag", () => {
+    // BMF-Schnittstelle 2025Version1, 23.12.2026. Monatslohn 6.000 €, Klasse I, KRV = 1, PKV = 1.
+    // VKVLZZ bei PKPV = 0 sind 158,33 € (1.900 € / 12, abgerundet), bei PKPV = 60.000 Cent sind es 600 €.
+    const monat = (basisbeitrag: number): LohnStammdaten => ({
+      ...GGF,
+      austritt: "2025-02-28",
+      kv: { art: "privat", basisbeitrag, arbeitgeberzuschuss: 0 },
+    });
+    const februar = monat(600_00);
+    const abrechnungen = [abrechnung(monat(0), 1, 2025), abrechnung(februar, 2, 2025)];
+    expect(bereit(eingabe(februar, { jahr: 2025, abrechnungen })).pkvBasis).toEqual({ letzterMonat: 600_00, jahr: 758_33 });
   });
 
   it("privat versicherter Geschäftsführer: Basisbeitrag des letzten Monats und Summe des Jahres", () => {

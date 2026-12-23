@@ -187,6 +187,22 @@ function mztabfb(e: PapEingabe, ZRE4: Dezimal, p: PapJahr): Tabellenfreibetraege
   };
 }
 
+/** VSP2 im PAP 2025, vor der Rundung der gesamten Vorsorgepauschale auf volle Euro. */
+function mindestvorsorge2025(basis: Dezimal, klasse: PapEingabe["STKL"], p: Pap2025): Dezimal {
+  const VHB = klasse === 3 ? p.hoechstbetragKlasse3 : p.hoechstbetragVorsorge;
+  return kleinster(runden(mal(basis, p.mindestvorsorgeSatz), 2, "ab"), VHB);
+}
+
+/**
+ * UPVKV und UPVKVLZZ 2025 für einen vollen Monat ohne Arbeitgeberzuschuss und ohne RV-Pflicht.
+ * Der höhere Betrag aus VSP2 und dem privaten Basisbeitrag (VSP3) geht in Zeile 28 ein.
+ */
+export function vkvlzz2025(brutto: Cents, klasse: PapEingabe["STKL"], beitrag: Cents, p: Pap2025): Cents {
+  const jahreslohn = geteiltExakt(mal(ganzzahl(brutto), ZAHL12), ZAHL100);
+  const minimum = mindestvorsorge2025(jahreslohn, klasse, p);
+  return Math.max(beitrag, alsGanzzahl(upanteil(mal(minimum, ZAHL100), 2)));
+}
+
 /**
  * UPEVP und MVSP im BMF-PAP 2025. Die Mindestvorsorgepauschale gilt auch ohne Rentenversicherung
  * und in Klasse VI. Der PAP 2025 kennt keinen gesonderten Beitrag zur Arbeitslosenversicherung.
@@ -194,8 +210,7 @@ function mztabfb(e: PapEingabe, ZRE4: Dezimal, p: PapJahr): Tabellenfreibetraege
 function upevp2025(e: PapEingabe, ZRE4VP: Dezimal, p: Pap2025): Dezimal {
   const basis = e.KRV === 1 ? ZRE4VP : kleinster(ZRE4VP, p.BBGRV);
   const VSP1 = e.KRV === 1 ? NULL : runden(mal(basis, p.RVSATZAN), 2, "ab");
-  const VHB = e.STKL === 3 ? p.hoechstbetragKlasse3 : p.hoechstbetragVorsorge;
-  const VSP2 = kleinster(runden(mal(basis, p.mindestvorsorgeSatz), 2, "ab"), VHB);
+  const VSP2 = mindestvorsorge2025(basis, e.STKL, p);
   const VSPN = runden(plus(VSP1, VSP2), 0, "auf");
   const VSP3 = mvsp2025(e, kleinster(basis, p.BBGKVPV), p);
   return groesster(VSPN, runden(plus(VSP3, VSP1), 0, "auf"));

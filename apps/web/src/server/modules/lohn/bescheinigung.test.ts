@@ -260,6 +260,23 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     120_000,
   );
 
+  it("SKR04, Soll: Zeile 28 übernimmt für 2025 die Mindestvorsorgepauschale aus der Abrechnung", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, {
+      ...GGF,
+      monatsgehalt: 4500_00,
+      steuerklasse: 3,
+      krankenversicherung: "privat",
+      pkvBasisbeitrag: 180_00,
+      austritt: "2025-01-31",
+    });
+    await abrechnen(2025, 1);
+    // BMF-PAP 2025, VKVLZZ bei 4.500 € Monatslohn in Klasse III ohne RV und ohne Zuschuss, siehe bmf-2025.json.
+    const r = await lohn.submitLstb(actor, client(), { kind: "validate", employeeId: id, year: 2025, heute: "2025-02-10", herstellerId: "12345", pin: "1234" });
+    expect(r.ok).toBe(true);
+    expect(lastXml).toContain("<BeitrPrKrankVers>250.00</BeitrPrKrankVers>");
+  });
+
   it("bis 2025 über ERiC: neu, Korrektur mit RefKmId, Storno; ohne Abweichung nichts zu senden", async () => {
     await firma("SKR03", "soll");
     const id = await lohn.saveEmployee(actor, null, GGF);
