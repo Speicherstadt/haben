@@ -4,6 +4,7 @@ export {
   betriebJeKennung,
   costCentersByCode,
   createCostCenter,
+  findCostCenters,
   listCostCenters,
   loadCostCenterCodes,
   prepareCostCenterCodes,

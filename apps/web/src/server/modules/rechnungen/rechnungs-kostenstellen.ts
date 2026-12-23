@@ -14,7 +14,7 @@ const zeilen = schema.invoiceLines;
 /** Die Kennung und Dimension sind unveränderlich. Archivierte Zuordnungen bleiben buchbar. */
 export async function kostenstellenErloesPositionen(
   tx: Db | Tx,
-  positionen: readonly InvoiceLine[],
+  positionen: readonly (Pick<InvoiceLine, "taxRate" | "net"> & Partial<Pick<InvoiceLine, "deductionOf">> & CostCenterAssignment)[],
   neueNettos?: readonly number[],
 ): Promise<InvoiceRevenuePosition[] | undefined> {
   if (!positionen.some(({ kost1Id, kost2Id }) => kost1Id || kost2Id)) return;

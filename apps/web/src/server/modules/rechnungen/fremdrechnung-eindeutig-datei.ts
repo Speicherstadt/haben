@@ -3,9 +3,11 @@ import type { IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { geprueft as nachSchema, UserError } from "../../errors.ts";
+import { loadCostCenterCodes } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { foreignInvoiceAngabenSchema } from "./fremdrechnung-angaben.ts";
 import { eindeutigeAngaben, type Eindeutig, steuerText } from "./fremdrechnung-eindeutig.ts";
+import { sphaereFehlt } from "./fremdrechnung-kostenstellen.ts";
 import { foreignInvoiceSchema, proposalOfRead, readForeignFile } from "./fremdrechnung.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { passtZumKaeufer, zuordnungErlaubt } from "./passt-zum-kaeufer.ts";
@@ -73,6 +75,11 @@ export async function eindeutigeFremdrechnung(
     const grund = `Zu „${invoice.buyer?.name?.trim()}“ gibt es eigene Kontakte; wähle den Kunden im Formular statt des Sammelkontakts „${kontakt.name}“.`;
     return { eindeutig: false, nummer, grund };
   }
+  const [ohneSphaere] = await sphaereFehlt(db, await loadCompany(), ergebnis.angaben);
+  if (ohneSphaere) return { eindeutig: false, nummer, grund: `${ohneSphaere}.` };
+  const { kost1, kost2 } = await loadCostCenterCodes(db, ergebnis.angaben, { sperren: false });
+  const kostenstellen = [kost1, kost2].filter((code) => code !== null);
   const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, 0);
-  return { eindeutig: true, angaben: ergebnis.angaben, nummer: proposal.number, kunde: kontakt.name, steuer: steuerText(ergebnis.angaben), brutto };
+  const { angaben: geprueft } = ergebnis;
+  return { eindeutig: true, angaben: geprueft, nummer: proposal.number, kunde: kontakt.name, steuer: steuerText(geprueft), kostenstellen, brutto };
 }
