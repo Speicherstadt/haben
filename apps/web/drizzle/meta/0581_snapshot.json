@@ -1,5 +1,5 @@
 {
-  "id": "3a29578e-ac1a-437a-b421-2a3d59390cc3",
+  "id": "7a47c90d-00dc-4be2-a349-bbe1dcb6bb30",
   "prevId": "affedd47-9ac7-4ba9-bcd5-4ffffd09e6f1",
   "version": "7",
   "dialect": "postgresql",
@@ -3212,6 +3212,13 @@
           "notNull": true,
           "default": false
         },
+        "open_by_default": {
+          "name": "open_by_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3221,6 +3228,22 @@
         }
       },
       "indexes": {
+        "bank_accounts_one_default": {
+          "name": "bank_accounts_one_default",
+          "columns": [
+            {
+              "expression": "open_by_default",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"bank_accounts\".\"open_by_default\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "bank_accounts_card_clearing": {
           "name": "bank_accounts_card_clearing",
           "columns": [
@@ -3299,6 +3322,10 @@
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
           "value": "not \"bank_accounts\".\"auto_fee_booking_enabled\" or (\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not distinct from 'paypal')"
+        },
+        "bank_accounts_open_by_default": {
+          "name": "bank_accounts_open_by_default",
+          "value": "not \"bank_accounts\".\"open_by_default\" or (\"bank_accounts\".\"closed_on\" is null and \"bank_accounts\".\"excluded_at\" is null)"
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
@@ -5521,18 +5548,6 @@
           "notNull": true,
           "default": 1
         },
-        "erste_voranmeldung": {
-          "name": "erste_voranmeldung",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erste_jahreserklaerung": {
-          "name": "erste_jahreserklaerung",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
           "type": "boolean",
@@ -5888,14 +5903,6 @@
         "company_wirtschaftsjahr_beginn": {
           "name": "company_wirtschaftsjahr_beginn",
           "value": "\"company\".\"wirtschaftsjahr_beginn\" between 1 and 12"
-        },
-        "company_erste_voranmeldung": {
-          "name": "company_erste_voranmeldung",
-          "value": "\"company\".\"erste_voranmeldung\" ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'"
-        },
-        "company_erste_jahreserklaerung": {
-          "name": "company_erste_jahreserklaerung",
-          "value": "\"company\".\"erste_jahreserklaerung\" between 2000 and 2099"
         },
         "company_mindestbestand": {
           "name": "company_mindestbestand",

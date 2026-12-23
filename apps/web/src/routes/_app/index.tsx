@@ -145,6 +145,7 @@ function bankAufgaben(data: UebersichtDaten): Todo[] {
       action: "Zuordnen",
       tone: "info",
       to: "/bank",
+      konto: provider.id,
     });
   }
   const openBank = data.invoices.bank.reduce((sum, a) => sum + a.openCount, 0);
