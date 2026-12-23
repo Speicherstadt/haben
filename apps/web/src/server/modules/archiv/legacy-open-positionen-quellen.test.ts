@@ -63,9 +63,14 @@ describe("Steuer und Rundung je Position", () => {
   });
 
   it("verteilt sie nach Netto, wenn sie abweicht", () => {
-    const { problem, lines } = positions("lexoffice", [buero, geschenk], {}, [{ rate: 1900, net: 1_103, tax: 209 }]);
-    expect(problem).toBeNull();
-    expect(lines.reduce((s, l) => s + (l[3] as number), 0)).toBe(209);
+    // 2,09 € auf 10,00 € und 1,03 €: 1,8948 € und 0,1952 €
+    expect(positions("lexoffice", [buero, geschenk], {}, [{ rate: 1900, net: 1_103, tax: 209 }])).toEqual({
+      problem: null,
+      lines: [
+        ["buero", 1900, 1_000, 189],
+        ["geschenkeNichtAbziehbar", 1900, 103, 20],
+      ],
+    });
   });
 
   it("zählt für die Rundung nur Positionen desselben Satzes", () => {
@@ -80,13 +85,18 @@ describe("Steuer und Rundung je Position", () => {
 });
 
 describe("Anteil der nicht abzugsfähigen Bewirtung", () => {
-  const stand = (abziehbar: number, nicht: number) => {
+  const stand = (abziehbar: number, nicht: number, trinkgeld = 0) => {
     const accounts = { "4650": abziehbar, "4654": nicht };
     const raw = {
       positions: Object.keys(accounts).map((number03) => ({ accountDatev: { id: number03, number03, number: number03 === "4650" ? "6640" : "6644" } })),
     };
     return nonDeductible(
-      { source: "sevdesk", direction: "ausgabe", raw, positions: Object.entries(accounts).map(([id, net]) => row(id, "", net, 0)) },
+      {
+        source: "sevdesk",
+        direction: "ausgabe",
+        raw,
+        positions: [...Object.entries(accounts).map(([id, net]) => row(id, "", net, 0)), ...(trinkgeld ? [row("4650", "", trinkgeld, 0, 0)] : [])],
+      },
       new Map(),
     );
   };
@@ -101,5 +111,10 @@ describe("Anteil der nicht abzugsfähigen Bewirtung", () => {
     [6_900, 3_100, "anteil"],
   ])("%i neben %i: %s", (abziehbar, nicht, erwartet) => {
     expect(stand(abziehbar, nicht)).toBe(erwartet);
+  });
+
+  it("zählt das Trinkgeld nicht mit, sevDesk hat es auf keines der Konten gebucht", () => {
+    expect(stand(6_500, 3_500, 2_000)).toBe("anteil");
+    expect(stand(7_000, 3_000, 2_000)).toBeNull();
   });
 });

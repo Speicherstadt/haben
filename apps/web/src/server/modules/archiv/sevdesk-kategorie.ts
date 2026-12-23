@@ -193,17 +193,17 @@ type SevdeskVoucher = Pick<typeof schema.lexofficeVouchers.$inferSelect, "source
 
 export function nonDeductible(voucher: SevdeskVoucher, known: SevdeskAccountCategories): NonDeductible {
   if (voucher.source !== "sevdesk" || voucher.direction !== "ausgabe") return null;
-  const accounts = accountsOfCategories(voucher.positions, sevdeskPositionAccountsOf(voucher.raw)) ?? [];
+  const stated = sevdeskPositionAccountsOf(voucher.raw);
+  const accounts = accountsOfCategories(voucher.positions, stated) ?? [];
   const entertainment = accounts.flatMap((account, i) => {
     const { net, tax } = voucher.positions[i]!;
     const category = account && (net !== 0 || tax !== 0) ? resolve(account, known, sevAccountCategory) : null;
-    return category?.art === "ausgabe" && category.kategorie === "bewirtung" ? [{ net, nonDeductible: category.nichtAbziehbar }] : [];
+    return category?.art === "ausgabe" && category.kategorie === "bewirtung" ? [{ net, tip: i >= stated!.length, nonDeductible: category.nichtAbziehbar }] : [];
   });
   const blocked = entertainment.filter((p) => p.nonDeductible);
   if (blocked.length === 0) return null;
   if (blocked.length === entertainment.length) return blocked.some((p) => p.nonDeductible === "unklar") ? "unklar" : "ganz";
-  // sevDesk rundet je Position: ein Cent je Position Spielraum
-  const total = Math.abs(entertainment.reduce((s, p) => s + p.net, 0));
-  const share = Math.abs(blocked.reduce((s, p) => s + p.net, 0));
-  return share * 10 > total * 3 + entertainment.length * 10 ? "anteil" : null;
+  // Aufgeteilt hat sevDesk nur seine Positionen, nicht das Trinkgeld; es rundet je Position, deshalb ein Cent je Position Spielraum
+  const net = (rows: typeof entertainment) => Math.abs(rows.filter((p) => !p.tip).reduce((s, p) => s + p.net, 0));
+  return net(blocked) * 10 > net(entertainment) * 3 + entertainment.length * 10 ? "anteil" : null;
 }

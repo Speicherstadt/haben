@@ -32,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege mit einer Kategorie
   let legacy: typeof import("./legacy-open.ts");
   let bank: typeof import("../bank/index.ts");
   let figures: typeof import("../umsatzsteuer/vat-figures.ts");
+  let journal: typeof import("../auswertungen/euer-journal.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let storage: typeof import("../../storage.ts");
@@ -42,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege mit einer Kategorie
     legacy = await import("./legacy-open.ts");
     bank = await import("../bank/index.ts");
     figures = await import("../umsatzsteuer/vat-figures.ts");
+    journal = await import("../auswertungen/euer-journal.ts");
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
     storage = await import("../../storage.ts");
@@ -386,6 +388,30 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege mit einer Kategorie
     expect(e.buero).toBe(3_333);
     expect(e.bewirtung + e.bewirtungNicht).toBe(1_117);
     await ohneAbweichung();
+  });
+
+  it("Verrechnung mit einer Gutschrift und Restzahlung: EÜR und Konten je Kategorie", async () => {
+    const rechnung = await sevdesk("P-16", [
+      ["buero", 19, 10_000, 1_900],
+      ["bewirtung", 19, 5_000, 950],
+    ]);
+    const gutschrift = await sevdesk("P-17", [["buero", 19, -5_000, -950]]);
+    await legacy.takeOverAll(ACTOR, CUTOFF);
+    const id = async (voucher: string) => (await sql`select id from documents where lexoffice_voucher_id = ${voucher}`)[0]!.id as string;
+    await bank.settleDocuments(ACTOR, {
+      documentId: await id(rechnung),
+      counterDocumentId: await id(gutschrift),
+      amount: 5_950,
+      date: "2026-01-10",
+      note: "Gutschrift P-17",
+    });
+    await pay(await id(rechnung), 11_900);
+    expect(await euer()).toEqual({ vorsteuer: 1_900, buero: 5_000, bewirtung: 3_500, bewirtungNicht: 1_500, geschenkeNicht: 0, gewinn: -10_400 });
+    const konten: Record<string, number> = {};
+    await journal.euerAusJournal(2026, undefined, false, (_, beitrag) => {
+      for (const k of beitrag.konten ?? []) konten[k.konto] = (konten[k.konto] ?? 0) + k.betrag;
+    });
+    expect(konten).toEqual({ "1576": 1_900, "4930": 5_000, "4650": 5_000 });
   });
 
   it("Skonto berichtigt nur die Vorsteuer der abziehbaren Position", async () => {
