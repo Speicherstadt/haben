@@ -29,10 +29,13 @@ function mapping(datei: string) {
 /** Nach einem Abbruch zwischen open und close --deferred. Ein Klon hat dieselbe UUID, aber ein anderes Loop-Gerät. */
 function aufraeumen(datei: string) {
   const name = mapping(datei);
-  if (spawnSync("dmsetup", ["info", name]).status !== 0) return;
+  const info = spawnSync("dmsetup", ["info", name]);
+  if (info.error || info.status === null) throw new Error("Die Gerätezuordnung konnte nicht geprüft werden.");
+  if (info.status !== 0) return;
   const loop = befehl("losetup", ["--noheadings", "--output", "MAJ:MIN", "--associated", datei]);
-  const treffer = /^(\d+):(\d+)$/.exec(loop);
-  if (!treffer || befehl("dmsetup", ["deps", name]) !== `1 dependencies : (${treffer[1]}, ${treffer[2]})`) {
+  // dmsetup trennt die Zahl der Geräte und den Doppelpunkt mit einem Tabulator oder Leerzeichen.
+  const geraet = /^1 dependencies[ \t]+:[ \t]*\((\d+),[ \t]*(\d+)\)$/.exec(befehl("dmsetup", ["deps", name]));
+  if (!geraet || loop !== `${geraet[1]}:${geraet[2]}`) {
     throw new Error("Gleiche LUKS-UUID auf einem anderen Gerät. Zuordnung prüfen.");
   }
   befehl("cryptsetup", ["close", name]);
