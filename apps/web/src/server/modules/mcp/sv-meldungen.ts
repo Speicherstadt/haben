@@ -44,7 +44,7 @@ function monatsEintraege(liste: Liste, monat: string, today: string) {
 /** Der erste Monat, für den Haben Offenes nennt, wenn der gefragte Zeitraum davor beginnt */
 function startHinweis(start: string) {
   const { year, month } = monthOfDate(start);
-  return `Offenes nennt Haben ab ${monatsname(year, month)}; was davor liegt, hat die bisherige Lohnabrechnung gemeldet.`;
+  return `Offenes nennt Haben ab ${monatsname(year, month)}; ob für die Monate davor etwas fehlt, prüft es nicht.`;
 }
 
 export const SV_MELDUNGEN_TOOLS: McpTool[] = [
