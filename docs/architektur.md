@@ -135,7 +135,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `finanzamt` | Postfach und Bescheide, Fristen und Erinnerungen |
 | `liquiditaet` | Liquiditätsvorschau (#1381), liest nur, je Quelle ein Adapter |
 | `verfahrensdoku` | Angaben zum Betrieb und die [Verfahrensdokumentation](verfahrensdokumentation.md) aus dem Stand der Instanz |
-| `archiv` | Jahresarchiv mit `index.xml`, Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
+| `archiv` | Jahresarchiv mit `index.xml` als Download oder für alle Jahre mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren), Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
 | `datenimport` | CSV-Import und der geprüfte Belegimport per Betreiber-CLI ([Belegimport](belegimport.md)) |
 | `instanzwechsel` | Einstellungen und Stammdaten in eine neue Instanz übernehmen (#488) |
 | `stores`, `amazon`, `etsy` | Abruf der Finanzberichte von Google Play und App Store, Amazon und Etsy |

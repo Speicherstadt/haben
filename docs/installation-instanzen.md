@@ -351,10 +351,48 @@ Betreibst du Haben für andere, etwa als gehostete Instanz für Kunden, übernim
 - **ERiC von dir.** Bindest du ERiC über `ERIC_HOME` ein, verweist Einstellungen › ELSTER deine Kunden auf dich statt auf die Variable, sobald `HABEN_BETREIBER_NAME` gesetzt ist.
 - **Auftragsverarbeiter nach DSGVO.** Wer Buchhaltungen für andere hostet, verarbeitet Namen, Anschriften, Bankverbindungen und Umsätze in deren Auftrag und braucht mit jedem Kunden einen Vertrag nach Art. 28 DSGVO mit den technischen und organisatorischen Maßnahmen (Art. 32 DSGVO). Dienste, die du dazuschaltest, etwa die [KI-Auslesung](installation-anbindungen.md#ki-auslesung-anthropic) bei einem Cloud-Anbieter, sind dann deine Unterauftragsverarbeiter.
 - **Jeder sendet mit seinem eigenen Zertifikat.** Haben übermittelt mit dem ELSTER-Zertifikat der Instanz. Sendest du für Kunden mit deinem eigenen, ist das Datenübermittlung im Auftrag nach [§ 87d AO](https://www.gesetze-im-internet.de/ao_1977/__87d.html) mit Pflichten zu Identifizierung, Aufbewahrung und Zustimmung ([Warum Lexoffice ohne dein Zertifikat sendet](einrichtung-elster.md#warum-lexoffice-ohne-dein-zertifikat-sendet)). Dafür ist Haben nicht gebaut.
-- **Aufbewahrung und Datenzugriff.** Für die Bücher bleibt der Kunde verantwortlich, auch für den Zugriff des Finanzamts bei einer Außenprüfung (§ 147 Abs. 3 und 6 AO, siehe [Aufbewahrung](exporte.md#aufbewahrung)). Regle im Vertrag, wie er an seine Daten kommt, wenn er kündigt oder du den Dienst einstellst: mindestens das [Jahresarchiv](exporte.md#jahresexport) und das Änderungsprotokoll, rechtzeitig vor dem Löschen.
+- **Aufbewahrung und Datenzugriff.** Für die Bücher bleibt der Kunde verantwortlich, auch für den Zugriff des Finanzamts bei einer Außenprüfung (§ 147 Abs. 3 und 6 AO, siehe [Aufbewahrung](exporte.md#aufbewahrung)). Regle im Vertrag, wie er an seine Daten kommt, wenn er kündigt oder du den Dienst einstellst: mindestens das [Jahresarchiv](exporte.md#jahresexport) mit dem Änderungsprotokoll, rechtzeitig vor dem Löschen. Alle Jahre auf einmal schreibt [`haben export`](#alle-jahre-exportieren).
 - **Du hast vollen Zugriff.** Die GoBD-Sperren schützen vor Versehen, nicht vor Absicht: Wer Server und Datenbank betreibt, kann sie abschalten ([Architektur › Entwurfsentscheidungen](architektur.md#entwurfsentscheidungen)). Sag das deinen Kunden. Den Nachweis, dass nachträglich nichts verändert wurde, tragen der wöchentliche Prüfwert des Änderungsprotokolls an die Adresse des Kunden und seine eigenen Exporte.
 - **Betrieb und Haftung.** Updates, Backups mit Test-Restore, Erneuerung von ERiC und Überwachung liegen bei dir. Fällt deine Instanz vor einer Frist aus, trifft der Verspätungszuschlag den Kunden. Leg im Vertrag fest, was du zusagst, und sag ihm, wie er im Notfall in Mein ELSTER abgibt ([Abgabe an ELSTER](elster-abgabe.md)).
 - **Kein FinTS.** Mit PIN und TAN deiner Kunden ihre Konten abzurufen braucht eine Registrierung bei der BaFin. Schalte FinTS ab ([Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints)).
 - **Nur Software, keine Steuerberatung.** Bucht der Kunde selbst, stellst du nur Software und Server bereit. Buchst du für ihn, erstellst seine Voranmeldung oder berätst ihn, ist das Hilfeleistung in Steuersachen, die das Steuerberatungsgesetz nur bestimmten Personen erlaubt (§§ 2 bis 6 StBerG).
 
 Eine offizielle Aussage der Finanzverwaltung zum Betrieb freier Software für andere gibt es nicht; wer es genau wissen will, fragt beim Bayerischen Landesamt für Steuern nach.
+
+### Alle Jahre exportieren
+
+`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Auch Jahre, in denen es nur Angebote oder Einträge im Änderungsprotokoll gibt, sind dabei. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
+
+> [!WARNING]
+> Die Archive enthalten die ganze Buchhaltung **unverschlüsselt**, auch wenn die [Belegdateien verschlüsselt](installation-konfiguration.md#belegdateien-verschlüsseln) liegen. Lesen darf sie nur ihr Besitzer. Gib sie nur verschlüsselt weiter und lösche sie danach vom Server.
+
+Der Container der App ist schreibgeschützt. Deshalb läuft der Befehl in einem eigenen Container mit eingehängtem Ordner. Die App darf dabei laufen; vor einer Übergabe hältst du sie an, damit alle Jahre denselben Stand haben: `docker compose stop app` bzw. `systemctl --user stop haben-app`.
+
+**Compose:** Der Ordner muss dem Benutzer mit der ID 1000 gehören. Hast du eine andere ID (`id -u`), führst du nach der ersten Zeile `sudo chown 1000 export` aus und am Ende `sudo chown -R "$(id -u)" export`.
+
+```bash
+mkdir -m 700 export
+docker compose run --rm -v "$PWD/export:/export" --entrypoint haben app export /export
+```
+
+**Quadlets:** `podman unshare` gibt den Ordner dem Benutzer im Container und danach dir zurück.
+
+```bash
+mkdir -m 700 export && podman unshare chown 1000:1000 export
+podman run --rm --network haben --env-file ~/.config/haben/haben.env \
+  --secret haben-database-url,type=env,target=DATABASE_URL \
+  --secret haben-auth-secret,type=env,target=BETTER_AUTH_SECRET \
+  --secret haben-encryption-key,type=env,target=HABEN_ENCRYPTION_KEY \
+  -v haben-belege:/var/lib/haben/belege -v "$PWD/export:/export:Z" \
+  --entrypoint haben docker.io/tristanteu/haben:latest export /export
+podman unshare chown -R 0:0 export
+```
+
+Liegen die Belegdateien verschlüsselt, kommt `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY` dazu, mit Single Sign-on (`OIDC_ONLY=true`) `--secret haben-oidc-client-secret,type=env,target=OIDC_CLIENT_SECRET`.
+
+- **Einzelne Jahre:** `--jahr 2025` hinter dem Ordner, auch mehrfach (`--jahr 2025 --jahr 2026`).
+- **Nichts wird überschrieben:** Liegt im Ordner schon ein Archiv vom selben Tag oder eine `PRUEFSUMMEN.txt`, bricht der Befehl vorher ab. Nimm für jeden Lauf einen leeren Ordner.
+- **Fehlende Dateien:** Lässt sich ein Beleg nicht lesen, entsteht das Archiv trotzdem. Der Befehl nennt die Datei, und im Archiv steht sie in `FEHLER.txt`. Lies die Ausgabe, bevor du eine Instanz löschst.
+- **Exit-Code:** 0 heißt, alle Archive sind geschrieben, auch wenn darin eine Datei fehlt. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
+- **Prüfen:** `sha256sum -c PRUEFSUMMEN.txt` im Ordner vergleicht die ZIP-Dateien. Für die Dateien in einem ZIP liegt dort `pruefsummen.sha256` ([Prüfsummen prüfen](exporte.md#prüfsummen-prüfen)).
+- **Prüfwert:** Den Prüfwert des Änderungsprotokolls beim Export enthält jedes Archiv unter `protokoll/pruefwert.txt`.
