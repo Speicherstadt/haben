@@ -13,6 +13,7 @@ const UNKLAR = {
   am: new Date("2026-11-13T09:12:00Z"),
   grund: "neustart",
   transferTicket: null,
+  nurNachtragen: false,
 } as const;
 const html = (props: Parameters<typeof UebermittlungKlaeren>[0]) => renderToStaticMarkup(createElement(UebermittlungKlaeren, props));
 

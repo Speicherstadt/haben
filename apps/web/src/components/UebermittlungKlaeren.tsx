@@ -54,12 +54,14 @@ export function UebermittlungKlaeren({ unklar, beim = "beim Finanzamt", melden }
       <button type="button" className="btn btn-sm" onClick={() => setOffen(true)}>
         Klären
       </button>
-      <FormDialog open={offen} title="Unklare Übermittlung klären" onClose={() => setOffen(false)}>
-        <KlaerungForm unklar={unklar} beim={beim} melden={melden ?? setNotice} onClose={() => setOffen(false)} />
+      <FormDialog open={offen} title={unklar.nurNachtragen ? "Übermittlung nachtragen" : "Unklare Übermittlung klären"} onClose={() => setOffen(false)}>
+        <KlaerungForm key={unklar.id} unklar={unklar} beim={beim} melden={melden ?? setNotice} onClose={() => setOffen(false)} />
       </FormDialog>
     </div>
   );
 }
+
+const FOLGE_ANGEKOMMEN = "Haben vermerkt die Abgabe mit den Werten, die damals gesendet wurden, und schreibt sie fest. Gesendet wird nichts.";
 
 const KNOPF = { angekommen: "Als übermittelt vermerken", "nicht-angekommen": "Senden wieder freigeben" } as const;
 
@@ -77,9 +79,9 @@ function KlaerungForm({
   const router = useRouter();
   const klaeren = useServerFn(klaereElsterUebermittlung);
   const { busy, notice, run } = useAction();
-  // Nur wenn ELSTER sie angenommen hat, weiß Haben die Antwort und hat mit dem Transferticket den Nachweis
+  // Nur wenn ELSTER sie angenommen hat, kennt Haben die Antwort und hat mit dem Transferticket den Nachweis
   const angenommen = unklar.grund === "nicht-gespeichert";
-  const [ergebnis, setErgebnis] = useState<Ergebnis | null>(angenommen ? "angekommen" : null);
+  const [ergebnis, setErgebnis] = useState<Ergebnis | null>(unklar.nurNachtragen ? "angekommen" : null);
   const [nachweis, setNachweis] = useState(angenommen && unklar.transferTicket ? `Transferticket ${unklar.transferTicket}` : "");
   const { form, error, check } = useSubmitCheck({
     ergebnis: ergebnis ? null : "Wähle, ob die Abgabe angekommen ist.",
@@ -104,13 +106,14 @@ function KlaerungForm({
       <p style={{ marginBottom: 0 }}>
         {unklar.titel}, gesendet am {formatDateTime(unklar.am)} Uhr. {GRUND[unklar.grund]}{" "}
         {angenommen ? "Erneut gesendet wäre sie doppelt." : `Abfragen lässt sich das bei ELSTER nicht, frag ${beim} nach.`}
+        {unklar.nurNachtragen && ` ${FOLGE_ANGEKOMMEN}`}
       </p>
       {unklar.transferTicket && !angenommen && (
         <p style={{ marginBottom: 0 }}>
           Transferticket: <span className="mono">{unklar.transferTicket}</span>
         </p>
       )}
-      <ErgebnisWahl wahl={ergebnis} setWahl={setErgebnis} beim={beim} fehler={error("ergebnis")} />
+      {!unklar.nurNachtragen && <ErgebnisWahl wahl={ergebnis} setWahl={setErgebnis} beim={beim} fehler={error("ergebnis")} />}
       <Field
         label="Nachweis"
         hint={`Wer hat es wann bestätigt? Mindestens ${NACHWEIS_MIN} Zeichen; steht mit deinem Namen und der Zeit im Änderungsprotokoll.`}
@@ -140,7 +143,7 @@ function ErgebnisWahl({ wahl, setWahl, beim, fehler }: { wahl: Ergebnis | null; 
     {
       value: "angekommen",
       label: `${beim.charAt(0).toUpperCase()}${beim.slice(1)} angekommen`,
-      folge: "Haben vermerkt die Abgabe mit den Werten, die damals gesendet wurden, und schreibt sie fest. Gesendet wird nichts.",
+      folge: FOLGE_ANGEKOMMEN,
     },
     {
       value: "nicht-angekommen",

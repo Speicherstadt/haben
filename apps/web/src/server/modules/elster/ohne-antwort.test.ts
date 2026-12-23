@@ -1,6 +1,7 @@
 import type { ElsterClient, ElsterResult } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { UserError } from "../../errors.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import { klaeren, NACHWEIS } from "../finanzamt/test-klaeren.ts";
@@ -153,7 +154,8 @@ describe.skipIf(!testDatabaseUrl)("Echtübermittlung ohne Antwort oder ohne Prot
       });
       // Solange das Speichern scheitert, bleibt die Abgabe gesperrt, statt ihren Nachweis zu verlieren
       await expect(klaeren(id, "angekommen")).rejects.toThrow();
-      expect(await offen()).toMatchObject({ id, transferTicket: TICKET });
+      await expect(klaeren(id, "nicht-angekommen")).rejects.toThrow("erneut gesendet wären sie doppelt");
+      expect(await offen()).toMatchObject({ id, transferTicket: TICKET, nurNachtragen: true });
     } finally {
       await erlauben();
     }
@@ -171,6 +173,34 @@ describe.skipIf(!testDatabaseUrl)("Echtübermittlung ohne Antwort oder ohne Prot
       },
     ]);
     expect(await offen()).toBeNull();
+  });
+
+  it("lässt sich der angenommene Stand nicht mehr entschlüsseln, bleibt „nicht angekommen“ der Ausweg", async () => {
+    const erlauben = await speichernScheitert("elster_messages", "insert");
+    const { id } = await senden(eric(ANGENOMMEN).client).finally(erlauben);
+    await sql`update elster_jobs set ciphertext = '\\x00' where id = ${id}`;
+    expect(await offen()).toMatchObject({ grund: "nicht-gespeichert", nurNachtragen: false });
+    await klaeren(id, "nicht-angekommen");
+    expect(await offen()).toBeNull();
+  });
+
+  it.each([
+    ["Ergebnis", async () => ({ ok: true, message: "geprüft" }), { status: "fertig", ergebnis: { ok: true, message: "geprüft" } }],
+    ["Fachfehler", () => Promise.reject(new UserError("Die Zertifikats-PIN fehlt.")), { status: "fehler", meldung: "Die Zertifikats-PIN fehlt." }],
+  ])("%s, dessen Abschluss nicht gespeichert wurde, steht am Auftrag, sobald die Datenbank wieder da ist", async (_name, arbeit, erwartet) => {
+    const erlauben = await speichernScheitert("elster_jobs", "update");
+    const { auftrag } = await elster.starteAuftrag<unknown>({ schluessel: "abschluss", vorgang: "test", actor, arbeit });
+    const stand = () => elster.auftragStand(auftrag);
+    await expect
+      .poll(() =>
+        stand().then(
+          () => "da",
+          () => "weg",
+        ),
+      )
+      .toBe("weg")
+      .finally(erlauben);
+    expect(await stand()).toEqual(erwartet);
   });
 
   it("steht das Protokoll schon und geht nur die Antwort der Datenbank verloren, ist nichts zu klären", async () => {

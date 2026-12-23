@@ -45,7 +45,7 @@ export interface EricRequest {
   echt?: {
     /** Diese Datei legt der Worker an, unmittelbar bevor ERiC den Sendeauftrag bekommt; fehlt sie, ist nichts gesendet */
     markierung: string;
-    /** Nach so vielen Sekunden ohne Antwort von ELSTER meldet ERiC selbst einen Fehler (transfer.response_timeout) */
+    /** Nach so vielen Sekunden ohne Antwort von ELSTER meldet ERiC selbst einen Fehler (transfer.response_timeout, Entwicklerhandbuch 45.2.6.0, Kap. 4.1.2.1) */
     antwortfrist: number;
   };
 }

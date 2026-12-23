@@ -1,14 +1,13 @@
 import type { ElsterResult } from "@haben/elster";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { EINGANG_BESTAETIGT, NACHWEIS_MAX, NACHWEIS_MIN } from "../../../lib/elster.ts";
 import type { ElsterAntwort } from "./auftrag.ts";
 import { mitSendesperre } from "./elster-gateway.ts";
-import { type Abgabeart, type AbgabeName, type Sendestand, ungeklaert } from "./unklar.ts";
+import { type Abgabeart, type AbgabeName, nurNachtragen, type Sendestand, sendestandLesen, ungeklaert } from "./unklar.ts";
 
 export const klaerungSchema = z.object({
   id: z.uuid(),
@@ -39,27 +38,21 @@ function ergebnisLautNachweis({ ergebnis, nachweis }: Klaerung, transferTicket: 
   };
 }
 
-/** Der gespeicherte Stand; null, wenn er sich nicht lesen lässt, etwa nach einer Wiederherstellung ohne den alten HABEN_ENCRYPTION_KEY */
-function sendestandLesen(ciphertext: Uint8Array): Sendestand | null {
-  try {
-    return JSON.parse(new TextDecoder().decode(decrypt(ciphertext))) as Sendestand;
-  } catch {
-    return null;
-  }
-}
-
 interface Offen {
   ciphertext: Uint8Array;
   am: Date;
-  transferTicket: string | null;
+  antwort: ElsterAntwort | null;
 }
 
 /**
  * Protokolliert den gespeicherten Stand, wie es nach dem Senden geschehen wäre, und schreibt eine angekommene Abgabe fest.
  * Ein nicht lesbarer Stand hält das Freigeben nicht auf, sonst bliebe die Abgabe für immer gesperrt.
  */
-async function nachtragen(tx: Tx, abgaben: Abgabearten, klaerung: Klaerung, { ciphertext, am, transferTicket }: Offen) {
+async function nachtragen(tx: Tx, abgaben: Abgabearten, klaerung: Klaerung, { ciphertext, am, antwort }: Offen) {
   const stand = sendestandLesen(ciphertext);
+  if (klaerung.ergebnis === "nicht-angekommen" && nurNachtragen(antwort, ciphertext)) {
+    throw new UserError("ELSTER hat die Daten angenommen, erneut gesendet wären sie doppelt. Lade die Seite neu und trag die Übermittlung nach.");
+  }
   if (!stand && klaerung.ergebnis === "angekommen") {
     throw new UserError(
       "Haben kann den gesendeten Inhalt nicht mehr entschlüsseln. Wähle „Nicht angekommen“, nenne den Eingang im Nachweis und vermerke die Abgabe danach als außerhalb von Haben abgegeben.",
@@ -67,7 +60,7 @@ async function nachtragen(tx: Tx, abgaben: Abgabearten, klaerung: Klaerung, { ci
   }
   if (!stand) return "Der Versuch fehlt im Verlauf, weil sich der gesendete Inhalt nicht mehr entschlüsseln lässt.";
   const { art, xml, daten, beleg } = stand;
-  const result = ergebnisLautNachweis(klaerung, transferTicket, beleg);
+  const result = ergebnisLautNachweis(klaerung, antwort?.transferTicket ?? null, beleg);
   const hinweis = await abgaben[art].protokollieren(tx, { vorgang: "send", result, xml, daten: daten as never, am });
   return hinweis ?? null;
 }
@@ -91,8 +84,7 @@ export async function klaereUebermittlung(actor: string, klaerung: Klaerung, abg
         .for("update");
       if (!offen?.ciphertext || !offen.am) throw new UserError("Diese Übermittlung ist schon geklärt. Lade die Seite neu.");
       const { ciphertext, am } = offen;
-      const transferTicket = (offen.result as ElsterAntwort | null)?.transferTicket ?? null;
-      const hinweis = await nachtragen(tx, abgaben, klaerung, { ciphertext, am, transferTicket });
+      const hinweis = await nachtragen(tx, abgaben, klaerung, { ciphertext, am, antwort: offen.result as ElsterAntwort | null });
       await tx
         .update(j)
         .set({

@@ -1,36 +1,68 @@
 /**
- * Codes, mit denen ERiC einen Versand beendet, obwohl ELSTER die Daten schon haben kann. Weder API-Referenz noch
- * Entwicklerhandbuch (45.2.6.0) sagen das je Code; ausprobiert ohne Verbindung zu ELSTER (#3825): ERR_TIMEOUT kommt, wenn der
- * Server annimmt und schweigt, ERR_SEND, wenn die Verbindung beim Empfangen abreißt. Im Zweifel steht ein Code hier: Eine
- * Rückfrage zu viel ist besser als eine doppelte Abgabe. Nicht hier stehen Codes ohne Verbindung (CONNECTSERVER, PROXY…,
- * SEND_INIT), Ablehnungen durch den Server (THEADER, NHEADER) und alles, was ERiC vor dem Senden prüft.
+ * Codes, nach denen ELSTER die Daten sicher nicht angenommen hat, aus eric_fehlercodes.h (ERiC 45.2.6.0): ERiC beanstandet
+ * Eingabe, Zertifikat oder Installation, bekommt keine Verbindung, oder der Server lehnt ab. Jeder andere Code lässt es offen,
+ * auch einer, den erst eine neuere Version kennt. Im Zweifel fehlt ein Code hier: Eine Rückfrage zu viel ist besser als eine
+ * doppelte Abgabe (#3825).
  */
-const ANGEKOMMEN_MOEGLICH = new Set([
-  610001001, // GLOBAL_UNKNOWN: keine genaueren Informationen
-  610001013, // GLOBAL_NICHT_GENUEGEND_ARBEITSSPEICHER
-  610101200, // TRANSFER_COM_ERROR: allgemeiner Kommunikationsfehler
-  610101271, // TRANSFER_ERR_SEND: Fehler beim Datenaustausch
-  610101274, // TRANSFER_ERR_NOTENCRYPTED: Antwort nicht verschlüsselt
-  610101279, // TRANSFER_ERR_NORESPONSE
-  610101283, // TRANSFER_ERR_TIMEOUT
-  610101291, // TRANSFER_ERR_OTHER
-  // Die Antwort kam an, ließ sich aber nicht lesen oder entschlüsseln (PKCS#7, ASN.1)
-  610201108,
-  610201109,
-  610201110,
-  610201114,
-  610201125,
-  610201229,
-  610201230,
-  610201231,
-  610201232,
+const NICHT_ANGENOMMEN = new Set([
+  610001002, // GLOBAL_PRUEF_FEHLER
+  610001003, // GLOBAL_HINWEISE
+  610001016, // GLOBAL_HERSTELLER_ID_NICHT_ERLAUBT
+  610001019, // GLOBAL_ECHTFALL_NICHT_ERLAUBT
+  610001020, // GLOBAL_NO_VERSAND_IN_BETA_VERSION
+  610001025, // GLOBAL_TESTMERKER_UNGUELTIG
+  610001026, // GLOBAL_DATENSATZ_ZU_GROSS
+  610001034, // GLOBAL_STEUERNUMMER_UNGUELTIG
+  610001035, // GLOBAL_STEUERNUMMER_FALSCHE_LAENGE
+  610001036, // GLOBAL_STEUERNUMMER_NICHT_NUMERISCH
+  610001037, // GLOBAL_LANDESNUMMER_UNBEKANNT
+  610001038, // GLOBAL_BUFANR_UNBEKANNT
+  610001039, // GLOBAL_LANDESNUMMER_BUFANR
+  610001042, // GLOBAL_DATENARTVERSION_UNBEKANNT: auch bei fehlendem Plugin
+  610001044, // GLOBAL_DATENARTVERSION_XML_INKONSISTENT
+  610001045, // GLOBAL_COMMONDATA_NICHT_VERFUEGBAR
+  610001051, // GLOBAL_VORSATZ_UNGUELTIG
+  610001206, // GLOBAL_VERSCHLUESSELUNGS_PARAMETER_NICHT_ANGEGEBEN
+  610001218, // GLOBAL_UNGUELTIGE_FLAG_KOMBINATION
+  610001222, // GLOBAL_UNGUELTIGER_PARAMETER
+  610001225, // GLOBAL_VERSAND_ART_NICHT_UNTERSTUETZT
+  610001226, // GLOBAL_UNGUELTIGE_PARAMETER_VERSION
+  610001228, // GLOBAL_PLUGININITIALISIERUNG
+  610001229, // GLOBAL_INKOMPATIBLE_VERSIONEN
+  610001404, // GLOBAL_UTI_COUNTRY_NOT_SUPPORTED: Finanzamt nimmt am Verfahren nicht teil
+  610001851, // GLOBAL_UPDATE_NECESSARY
+  610101210, // TRANSFER_ERR_XML_THEADER: Der Server lehnt ab
+  610101276, // TRANSFER_ERR_PROXYCONNECT
+  610101278, // TRANSFER_ERR_CONNECTSERVER: ausprobiert, wenn niemand antwortet
+  610101280, // TRANSFER_ERR_PROXYAUTH
+  610101282, // TRANSFER_ERR_SEND_INIT
+  610101284, // TRANSFER_ERR_PROXYPORT_INVALID
+  610101292, // TRANSFER_ERR_XML_NHEADER: Der Server lehnt ab
+  610201105, // CRYPT_E_PSE_PATH
+  610201106, // CRYPT_E_PIN_WRONG
+  610201107, // CRYPT_E_PIN_LOCKED
+  610201111, // CRYPT_E_P12_READ
+  610201112, // CRYPT_E_P12_DECODE
+  610201113, // CRYPT_E_P12_SIG_KEY
+  610201118, // CRYPT_E_XML_SIG_ADD
+  610201120, // CRYPT_E_XML_SIG_SIGN
+  610201124, // CRYPT_E_ENCRYPT
+  610201140, // CRYPT_E_ESIGNER_NICHT_GELADEN
+  610201141, // CRYPT_E_INKOMPATIBLE_ESIGNER_VERSION
+  610201142, // CRYPT_E_VERALTETE_ESIGNER_VERSION
+  610201201, // CRYPT_SIGNATUR
+  610201203, // CRYPT_NICHT_UNTERSTUETZTES_PSE_FORMAT
+  610201205, // CRYPT_PIN_BENOETIGT
+  610201213, // CRYPT_CORRUPTED: Zertifikat
+  610201221, // CRYPT_E_P12_NO_SIG_CERT
 ]);
 
-/** ERIC_PRINT_…: Das Protokoll druckt ERiC erst nach dem Senden (ausprobiert, #3825) */
-const istDruckfehler = (code: number) => Math.floor(code / 1000) === 610501;
+/** IO_… ab 610301104: ERiC liest das XML ein und prüft es gegen das Schema */
+const istEinlesefehler = (code: number) => code >= 610301104 && code < 610302000;
 
 /**
  * Ob ELSTER die Daten haben kann, obwohl ERiC sie nicht bestätigt hat. Gilt nur, wenn ERiC den Sendeauftrag bekam; −1 heißt
- * dann, dass es ohne Antwort endete (Zeitgrenze, Absturz).
+ * dann, dass es ohne Antwort endete (Zeitgrenze, Absturz). Offen lassen es auch Druckfehler: Das Protokoll druckt ERiC erst,
+ * wenn der Server die Daten angenommen hat (Entwicklerhandbuch 45.2.6.0, Kap. 5.1.2.6).
  */
-export const angekommenMoeglich = (code: number): boolean => code === -1 || ANGEKOMMEN_MOEGLICH.has(code) || istDruckfehler(code);
+export const angekommenMoeglich = (code: number): boolean => !NICHT_ANGENOMMEN.has(code) && !istEinlesefehler(code);

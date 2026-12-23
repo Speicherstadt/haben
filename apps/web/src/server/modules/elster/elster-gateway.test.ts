@@ -50,7 +50,7 @@ describe("ELSTER-Gateway: Struktur", () => {
 
 describe("ELSTER-Gateway: Struktur, echtes Senden", () => {
   it("nur das Gateway sendet Abgaben, damit eine unklare immer sperrt (#3825); die Bestätigung im Postfach ist keine", () => {
-    const sendend = serverSources().filter((file) => /\bclient\.send\(/.test(readFileSync(file, "utf8")));
+    const sendend = serverSources().filter((file) => /(?<!\bchild|\bsuper)\.send\(/.test(readFileSync(file, "utf8")));
     expect(sendend.map((file) => file.split(sep).slice(-2).join("/")).sort()).toEqual(["elster/elster-gateway.ts", "finanzamt/postfach.ts"]);
   });
 });

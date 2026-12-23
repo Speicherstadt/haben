@@ -117,8 +117,9 @@ export class EricProcessClient implements ElsterClient {
   }
 
   /**
-   * Sekunden, die ERiC beim echten Senden auf ELSTER wartet: drei Viertel der Zeitgrenze des Clients, damit ERiC auch mit
-   * langsamem Start (QEMU) selbst antwortet, statt beendet zu werden
+   * Sekunden, die ERiC beim echten Senden auf die Antwort von ELSTER wartet: drei Viertel der Zeitgrenze des Clients, damit
+   * ERiC in der Regel selbst antwortet, statt beendet zu werden. Der Verbindungsaufbau zählt extra (transfer.connect_timeout,
+   * voreingestellt 30 s, Entwicklerhandbuch 45.2.6.0, Kap. 4.1.2.1); dauert beides zu lang, greift die Zeitgrenze
    */
   #antwortfrist(): number {
     return Math.max(1, Math.floor(((this.#options.timeoutMs ?? DEFAULT_TIMEOUT_MS) * 0.75) / 1000));
@@ -228,7 +229,9 @@ function endeMeldung(code: number | null, signal: NodeJS.Signals | null, sendefe
   // Worker-Befehl), schließt damit auch den Kanal, und sein Exit-Code sagt mehr
   if (sendefehler && signal === "SIGKILL") return failure(`Anfrage an ERiC-Prozess fehlgeschlagen: ${sendefehler.message}`);
   const grund = signal ? `Signal ${signal}` : `Exit-Code ${code}`;
-  const detail = stderr.trim() ? `: ${stderr.trim().split("\n").slice(-3).join(" ")}` : "";
+  // Steuerzeichen raus: Ein NUL aus dem abgestürzten ERiC könnte Postgres nicht speichern
+  const zeilen = stderr.trim().split("\n").slice(-3);
+  const detail = stderr.trim() ? `: ${zeilen.join(" ").replace(/\p{Cc}+/gu, "")}` : "";
   return failure(`ERiC-Prozess abgestürzt (${grund})${detail}`);
 }
 

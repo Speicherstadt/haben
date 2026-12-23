@@ -20,7 +20,7 @@ import { isUniqueViolation, reportInternalError, UserError, userMessage } from "
  *   Echtübermittlung, die ERiC noch nicht hatte. Danach ist sie „unklar“: ERiC kann sie schon an ELSTER übergeben haben,
  *   die Antwort ist verloren. Automatisch wiederholt wird sie nie; erneut senden lässt sie sich erst, wenn der Nutzer sie
  *   geklärt hat (unklar.ts). Dasselbe gilt ohne Neustart, wenn ERiC nicht antwortet oder sich eine angenommene
- *   Übermittlung nicht speichern lässt (#3825, `alsUnklarMelden`).
+ *   Übermittlung nicht speichern lässt (#3825, `UnklarError`).
  */
 
 type Vorgang = (typeof schema.elsterJobs.$inferSelect)["operation"];
@@ -59,9 +59,17 @@ export interface UnklarerAusgang {
   ciphertext: Buffer;
 }
 
-interface Lauf {
-  id: string;
-  unklar?: UnklarerAusgang;
+/**
+ * Beendet den Auftrag unklar statt als Fehler. Wer eine Echtübermittlung startet, reicht ihn unverändert durch: Umverpackt
+ * gäbe er das Senden wieder frei.
+ */
+export class UnklarError extends UserError {
+  readonly ausgang: UnklarerAusgang;
+
+  constructor(ausgang: UnklarerAusgang, options?: ErrorOptions) {
+    super(ausgang.message, options);
+    this.ausgang = ausgang;
+  }
 }
 
 /**
@@ -70,19 +78,10 @@ interface Lauf {
  * Auftrag nicht, wäre nach einem Neustart nichts zu klären.
  */
 const KEY = Symbol.for("haben.elsterAuftrag");
-const store = globalThis as { [KEY]?: AsyncLocalStorage<Lauf> };
-store[KEY] ??= new AsyncLocalStorage<Lauf>();
+const store = globalThis as { [KEY]?: AsyncLocalStorage<string> };
+store[KEY] ??= new AsyncLocalStorage<string>();
 const arbeitVon = store[KEY];
-export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore()?.id;
-
-/**
- * Der laufende Auftrag endet unklar statt als Fehler, sobald seine Arbeit scheitert. Nur im Speicher, damit es auch gilt,
- * wenn die Datenbank gerade weg ist und der Fehler unterwegs umverpackt wird.
- */
-export function alsUnklarMelden(ausgang: UnklarerAusgang): void {
-  const lauf = arbeitVon.getStore();
-  if (lauf) lauf.unklar = ausgang;
-}
+export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore();
 
 /** Abschlüsse, die noch nicht in der Datenbank stehen; scheitert das Speichern, holt `verwaisteAbschliessen` es damit nach */
 const offeneAbschluesse = new Map<string, Abschluss>();
@@ -119,8 +118,7 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
       gestartet = true;
       angelegtMelden();
       // Ein Fehler der Arbeit endet im Auftrag, nicht in der Transaktion: Sie hält nur die Sperre
-      const lauf: Lauf = { id };
-      offeneAbschluesse.set(id, await arbeitVon.run(lauf, () => ausfuehren(lauf, options.arbeit)));
+      offeneAbschluesse.set(id, await arbeitVon.run(id, () => ausfuehren(options.arbeit)));
       await abschliessen(id, actor);
     } finally {
       aktiveAuftraege.delete(id);
@@ -150,11 +148,11 @@ type Abschluss =
   | { status: "error"; message: string; ciphertext: null }
   | ({ status: "unknown" } & UnklarerAusgang);
 
-async function ausfuehren(lauf: Lauf, arbeit: () => Promise<unknown>): Promise<Abschluss> {
+async function ausfuehren(arbeit: () => Promise<unknown>): Promise<Abschluss> {
   try {
     return { status: "completed", result: (await arbeit()) ?? null, ciphertext: null };
   } catch (error) {
-    if (lauf.unklar) return { status: "unknown", ...lauf.unklar };
+    if (error instanceof UnklarError) return { status: "unknown", ...error.ausgang };
     return { status: "error", message: userMessage(error) ?? reportInternalError("ELSTER-Auftrag", error), ciphertext: null };
   }
 }

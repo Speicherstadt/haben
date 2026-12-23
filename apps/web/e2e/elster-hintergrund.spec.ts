@@ -206,7 +206,7 @@ test("eine unklare Übermittlung klären: nicht angekommen gibt frei, angekommen
   expect(nein?.name).toBeTruthy();
 });
 
-test("ohne Bestätigung von ELSTER und ohne gespeichertes Protokoll: Grund, Ticket und Vorwahl stimmen (#3825)", async () => {
+test("ohne Bestätigung von ELSTER und ohne gespeichertes Protokoll: Grund, Ticket und Auswahl stimmen (#3825)", async () => {
   const hinweis = page.getByRole("alert").filter({ hasText: /Übermittlung vom / });
   const dialog = page.getByRole("dialog", { name: "Unklare Übermittlung klären" });
   const angekommen = dialog.getByRole("radio", { name: "Beim Finanzamt angekommen" });
@@ -230,9 +230,11 @@ test("ohne Bestätigung von ELSTER und ohne gespeichertes Protokoll: Grund, Tick
   await nachrichtAusfuellen(page, "Ohne Protokoll");
   await expect(hinweis).toContainText("ELSTER hat sie angenommen, Haben konnte das aber nicht speichern.");
   await hinweis.getByRole("button", { name: "Klären" }).click();
-  await expect(angekommen).toBeChecked();
-  await expect(nachweis).toHaveValue("Transferticket eh-ticket-3825");
-  await dialog.getByRole("button", { name: "Als übermittelt vermerken" }).click();
+  const nachtragen = page.getByRole("dialog", { name: "Übermittlung nachtragen" });
+  await expect(nachtragen.getByRole("textbox", { name: "Nachweis" })).toHaveValue("Transferticket eh-ticket-3825");
+  // Freigeben ließe sie doppelt hinausgehen
+  await expect(nachtragen.getByRole("radio")).toHaveCount(0);
+  await nachtragen.getByRole("button", { name: "Als übermittelt vermerken" }).click();
   await expect(hinweis).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Verlauf" }).getByText("Ticket eh-ticket-3825")).toBeVisible();
 });
