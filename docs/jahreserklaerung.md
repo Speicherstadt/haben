@@ -62,7 +62,7 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 
 [Vermerke Voranmeldungen](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken), die du in einem anderen Programm abgegeben hast. Sonst fehlen sie im Vorauszahlungssoll und die Abschlusszahlung stimmt nicht. Haben weist dich darauf hin.
 
-Ist die Zahllast schon bezahlt oder die Erstattung eingegangen, setze beim Vermerken den Haken [Schon außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt). So entsteht auch beim Wechsel unter dem Jahr ohne übernommenes Journal kein offener Posten. Willst du die Zahlung im Bankabgleich zuordnen, lass den Haken frei.
+Auch beim Wechsel unter dem Jahr ohne übernommenes Journal verhindert der Haken [Schon außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt) einen offenen Posten.
 
 Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt der erste Eintrag unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), wenn kein früheres Jahr einen hat. Wechselt das Finanzamt mitten im Jahr und hast du bisher nichts eingestellt, stell auch das Vorjahr ein, sonst gilt der Wechsel als Beginn.
 
