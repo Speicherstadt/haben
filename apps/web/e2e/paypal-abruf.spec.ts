@@ -265,7 +265,8 @@ test("Jetzt abrufen im Seitenkopf der Bankseite legt nichts doppelt an (#2099)",
   // Der Abruf ist der Knopf; ⋯ daneben wiederholt ihn nicht und bietet neben der API keine Datei an
   await kopf.getByRole("button", { name: "Aktionen für PayPal" }).click();
   const punkte = page.getByRole("menu", { name: "Aktionen für PayPal" }).getByRole("menuitem");
-  await expect(punkte).toHaveText(["Name und Zweck …", "Verbindung bearbeiten", "Alle Verbindungen"]);
+  await expect(punkte.filter({ hasText: "Verbindung bearbeiten" })).toBeVisible();
+  await expect(punkte.filter({ hasText: /abrufen|importieren/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
 

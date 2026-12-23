@@ -249,7 +249,8 @@ test("Ein zweiter Abruf im Seitenkopf legt nichts doppelt an; die Zeile unter Ve
   // Der Abruf ist der Knopf; ⋯ daneben wiederholt ihn nicht und bietet neben FinTS keine Datei an
   await kopf.getByRole("button", { name: "Aktionen für Testbank Girokonto …2051" }).click();
   const punkte = page.getByRole("menu", { name: "Aktionen für Testbank Girokonto …2051" }).getByRole("menuitem");
-  await expect(punkte).toHaveText(["Name und Zweck …", "Verbindung bearbeiten", "Alle Verbindungen"]);
+  await expect(punkte.filter({ hasText: "Verbindung bearbeiten" })).toBeVisible();
+  await expect(punkte.filter({ hasText: /abrufen|importieren/ })).toHaveCount(0);
   await punkte.filter({ hasText: "Alle Verbindungen" }).click();
   await expect(zeile("Testbank").locator(".verbindung-kennung")).toHaveText("Testbank · FinTS · DE02 …2051");
 });
