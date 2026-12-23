@@ -59,7 +59,7 @@ test("PDF ohne E-Rechnung: Angaben von Hand eintragen, übernehmen, die Rechnung
 
   // Abschnitte stehen eine Stufe unter der Überschrift der Karte (#3293); eine gleiche Stufe meldet axe nicht
   const form = page.getByRole("form", { name: "Angaben zur Rechnung" });
-  await expect(form.getByRole("heading", { level: 3 })).toHaveText(["Rechnung", "Kunde", "Steuer", "Bankabgleich"]);
+  await expect(form.getByRole("heading", { level: 3 })).toHaveText(["Rechnung", "Kunde", "Steuer", "Bankabgleich", "So wird gebucht"]);
   await expect(form.getByRole("heading", { level: 2 })).toHaveCount(0);
   await expect(form.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription(/vor der Leistung|Vorauszahlung/i);
 

@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, ne } from "drizzle-orm";
 import { ausblendungLesen } from "../../../lib/bereiche.ts";
 import { readAppVersion } from "../../db/app-version.ts";
 import { db, schema } from "../../db/index.ts";
@@ -69,7 +69,8 @@ export async function exportSettings(now = new Date()) {
         .orderBy(asc(schema.contactPersons.contactId), asc(schema.contactPersons.name), asc(schema.contactPersons.id));
       const textBlocks = await tx.select(auswahl(f.textBlocks)).from(schema.textBlocks).orderBy(asc(schema.textBlocks.name), asc(schema.textBlocks.id));
       const ownAccounts = await tx.select(auswahl(f.ownAccounts)).from(schema.ownAccounts).orderBy(asc(schema.ownAccounts.account));
-      const [mail] = await tx.select(auswahl(f.mailSettings)).from(schema.mailSettings);
+      // Das Austauschformat setzt einen eigenen Absender voraus. Die Absenderadresse der Instanz wird nie exportiert.
+      const [mail] = await tx.select(auswahl(f.mailSettings)).from(schema.mailSettings).where(ne(schema.mailSettings.transport, "instance"));
       const anhaenge = await tx
         .select(auswahl(f.quoteDefaultAttachments))
         .from(schema.quoteDefaultAttachments)

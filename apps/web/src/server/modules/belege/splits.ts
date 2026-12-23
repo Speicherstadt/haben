@@ -15,6 +15,7 @@ import {
   type Prozent,
 } from "@haben/core";
 import { z } from "zod";
+import type { BookingIssue } from "./buchungsreife.ts";
 import { einzigePosition, istEntnahme, type Belegposition } from "./positionen.ts";
 
 /*
@@ -98,18 +99,19 @@ export function splitBookingIssues(
   splits: readonly Pick<Belegposition, "category" | "taxRate" | "net" | "tax">[],
   /** Ohne Angabe wird die Rechtsform nicht geprüft; das Buchen prüft sie in jedem Fall */
   rechtsform?: Rechtsform,
-): string[] {
-  const issues: string[] = [];
+): BookingIssue[] {
+  const issues: BookingIssue[] = [];
+  const amFeld = (feld: BookingIssue["feld"], text: string) => issues.push({ text, feld });
   // Eine Entnahme gibt es nur im Einzelunternehmen; in GmbH und UG ist privat Genutztes Arbeitslohn oder verdeckte
   // Gewinnausschüttung (#1975). Dieselbe Regel wie am Beleg und in der Buchung: privatZulaessig
   if (rechtsform && !privatZulaessig(rechtsform) && splits.some((s) => s.category === PRIVATENTNAHME))
-    issues.push("Einen Privatanteil gibt es nur im Einzelunternehmen");
-  if (doc.reverseCharge === "ig_erwerb") issues.push("Innergemeinschaftlicher Erwerb mit Aufteilung wird nicht unterstützt");
+    amFeld("positions", "Einen Privatanteil gibt es nur im Einzelunternehmen");
+  if (doc.reverseCharge === "ig_erwerb") amFeld("positions", "Innergemeinschaftlicher Erwerb mit Aufteilung wird nicht unterstützt");
   // § 13b Abs. 1 und Abs. 2 Nr. 1 UStG: nur sonstige Leistungen und Werklieferungen, wie ohne Aufteilung (bookingIssues)
-  else if (doc.reverseCharge && splits.some((s) => s.category === "wareneinkauf")) issues.push("Bei Wareneinkäufen gilt § 13b nicht");
-  if (doc.privateShare > 0) issues.push("Ein Privatanteil mit Aufteilung wird nicht unterstützt");
-  if (doc.currency !== "EUR") issues.push("Fremdwährung mit Aufteilung wird nicht unterstützt");
-  return [...issues, ...splitIssues(splitLines(splits), amounts)];
+  else if (doc.reverseCharge && splits.some((s) => s.category === "wareneinkauf")) amFeld("reverseCharge", "Bei Wareneinkäufen gilt § 13b nicht");
+  if (doc.privateShare > 0) amFeld("positions", "Ein Privatanteil mit Aufteilung wird nicht unterstützt");
+  if (doc.currency !== "EUR") amFeld("positions", "Fremdwährung mit Aufteilung wird nicht unterstützt");
+  return [...issues, ...splitIssues(splitLines(splits), amounts).map((text) => ({ text, feld: "positions" as const }))];
 }
 
 /**
