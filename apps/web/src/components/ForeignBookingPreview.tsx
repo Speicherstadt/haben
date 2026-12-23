@@ -1,5 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { dateiEinmal } from "../lib/datei-einmal.ts";
 import { formatDate } from "../lib/format.ts";
 import { previewForeignAdoption } from "../server/functions/fremdrechnung.ts";
 import type { UebernahmeArt } from "../server/modules/rechnungen/index.ts";
@@ -27,24 +28,18 @@ export function ForeignBookingPreview({
   const [offen, setOffen] = useState(false);
   const vorschau = useServerFn(previewForeignAdoption);
 
-  /** Kennung, unter der der Server die Datei schon hat: Sie geht nicht nach jeder Eingabe neu hoch */
-  const geschickt = useRef<{ file: File; kennung: string } | null>(null);
-
-  async function frage(angaben: unknown, kennung: string | undefined) {
-    const form = new FormData();
-    if (!kennung) form.set("file", file);
-    form.set("vorschau", JSON.stringify({ art, angaben, datei: kennung }));
-    return vorschau({ data: form });
-  }
+  // Das PDF geht nicht nach jeder Eingabe neu hoch; was der Server schon hat, merkt sich `hole` je Datei
+  const [hole] = useState(() =>
+    dateiEinmal(async (datei, kennung, angaben: unknown) => {
+      const form = new FormData();
+      if (datei) form.set("file", datei);
+      form.set("vorschau", JSON.stringify({ art, angaben, datei: kennung }));
+      return vorschau({ data: form });
+    }),
+  );
 
   async function rechne(eingabe: string): Promise<VorschauErgebnis> {
-    const angaben = JSON.parse(eingabe)[0];
-    const bekannt = geschickt.current?.file === file ? geschickt.current.kennung : undefined;
-    const erste = await frage(angaben, bekannt);
-    // Der Server hat die Datei nicht mehr (Neustart, abgelaufen): noch einmal mit ihr
-    const ergebnis = "dateiFehlt" in erste ? await frage(angaben, undefined) : erste;
-    if ("dateiFehlt" in ergebnis) throw new Error("Datei fehlt");
-    geschickt.current = { file, kennung: ergebnis.datei };
+    const ergebnis = await hole(file, JSON.parse(eingabe)[0]);
     if ("problem" in ergebnis) return { problem: ergebnis.problem };
     return {
       ...ergebnis,
