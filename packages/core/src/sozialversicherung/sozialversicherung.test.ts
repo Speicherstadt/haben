@@ -15,8 +15,8 @@ const MINIJOB: SvMinijob = {
   u1: true,
 };
 
-function rechne(eingabe: SvEingabe) {
-  const r = sozialversicherung(2026, eingabe);
+function rechne(eingabe: SvEingabe, jahr = 2026) {
+  const r = sozialversicherung(jahr, eingabe);
   if (!r.ok) throw new Error(r.meldung);
   return r;
 }
@@ -53,8 +53,7 @@ describe("Minijob (gewerblich)", () => {
   it("2025: 556 € ergeben 194,99 € im Beitragsnachweis (#3240)", () => {
     // DATEV-Gegenprobe https://github.com/Speicherstadt/haben/issues/3240 und Abgabentabelle der Minijob-Zentrale
     // https://magazin.minijob-zentrale.de/minijob-abgaben-2025/ – 163,85 € AG-Beiträge, 11,12 € Steuer, 20,02 € AN-Rente.
-    const r = sozialversicherung(2025, { ...MINIJOB, entgelt: 556_00 });
-    if (!r.ok) throw new Error(r.meldung);
+    const r = rechne({ ...MINIJOB, entgelt: 556_00 }, 2025);
     expect(r.kv).toEqual({ an: 0, ag: 72_28 });
     expect(r.rv).toEqual({ an: 20_02, ag: 83_40 });
     expect(r.umlagen).toEqual({ u1: 6_12, u2: 1_22, insolvenzgeld: 83 });
@@ -102,15 +101,16 @@ describe("Minijob (gewerblich)", () => {
     expect(r.arbeitnehmer + r.arbeitgeber).toBe(188_48);
   });
 
-  it("rechnet den RV-Anteil unter 175 € aus der Mindestbemessung", () => {
+  it.each([2025, 2026])("%i rechnet den RV-Anteil unter 175 € aus der Mindestbemessung", (jahr) => {
+    // Mindestbemessung nach § 163 Abs. 8 SGB VI, https://www.gesetze-im-internet.de/sgb_6/__163.html
     // Minijob-Zentrale, FAQ „Kann ich von jedem noch so kleinen Gehalt in die Rentenversicherung einzahlen?“: 150 € →
     // Mindestbeitrag 32,55 €, AG 22,50 €, AN 10,05 € (§ 2 Abs. 1 Satz 5 BVV)
     // https://www.minijob-zentrale.de/DE/meta/faq-bereich/rentenversicherung/54_kann_ich_von_kleinem_gehalt_in_rv_einzahlen/faq_54_kann_ich_von_kleinem_gehalt_in_rv_einzahlen.html
-    expect(rechne({ ...MINIJOB, entgelt: 150_00 }).rv).toEqual({ an: 10_05, ag: 22_50 });
-    const r = rechne({ ...MINIJOB, entgelt: 100_00 });
+    expect(rechne({ ...MINIJOB, entgelt: 150_00 }, jahr).rv).toEqual({ an: 10_05, ag: 22_50 });
+    const r = rechne({ ...MINIJOB, entgelt: 100_00 }, jahr);
     expect(r.rv).toEqual({ an: 17_55, ag: 15_00 }); // 32,55 € − 15,00 €
     expect(r.bemessung.rvAv).toBe(175_00);
-    expect(rechne({ ...MINIJOB, entgelt: 175_00 }).rv).toEqual({ an: 6_30, ag: 26_25 }); // 3,6 % / 15 %
+    expect(rechne({ ...MINIJOB, entgelt: 175_00 }, jahr).rv).toEqual({ an: 6_30, ag: 26_25 }); // 3,6 % / 15 %
   });
 
   it("lässt den Anteil des Beschäftigten bei RV-Befreiung weg und ohne gesetzliche KV die Pauschale", () => {
