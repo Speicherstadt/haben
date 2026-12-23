@@ -135,22 +135,17 @@ describe.skipIf(!testDatabaseUrl)("Anlage mit Jahr 9999 (Postgres)", () => {
     expect(richtig.disposalDate).toBe("2027-03-31");
   }, 60_000);
 
-  it("der CSV-Import lehnt einen ersten Tag in Haben nach 2100 für die ganze Datei ab", async () => {
-    const { assetImportStichtagProblem } = await import("./asset-import.ts");
-    const { db } = await import("../../db/index.ts");
-    for (const tag of ["9999-07-01", "9999-12-31"]) expect(await assetImportStichtagProblem(db, tag)).toBe("Wähle einen Tag bis zum 31.12.2100.");
-    expect(await assetImportStichtagProblem(db, "2027-01-01")).toBeNull();
-  }, 60_000);
-
   it("Vorschau und Übernahme nennen den späten ersten Tag in Haben, auch bei degressiver AfA", async () => {
-    const { previewCsvImport, csvImportOptionsSchema } = await import("../datenimport/csv-import.ts");
-    const { previewSevdeskAssets } = await import("../archiv/sevdesk-anlagen.ts");
+    const { previewCsvImport, runCsvImport, csvImportOptionsSchema } = await import("../datenimport/csv-import.ts");
+    const { previewSevdeskAssets, takeOverSevdeskAssets } = await import("../archiv/sevdesk-anlagen.ts");
     const datei =
       "Bezeichnung;Art;Abschreibung;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer (Jahre);Restbuchwert\nPresse;Sonstiges;degressiv;01.08.2025;10000;10;9000\n";
     const meldung = "Erster Tag in Haben: Wähle einen Tag bis zum 31.12.2100.";
     const optionen = csvImportOptionsSchema.parse({ kind: "anlagen", stichtag: "9999-01-01" });
     await expect(previewCsvImport(new TextEncoder().encode(datei), optionen)).rejects.toThrow(meldung);
+    await expect(runCsvImport(actor, new TextEncoder().encode(datei), optionen)).rejects.toThrow(meldung);
     await expect(previewSevdeskAssets("9999-01-01")).rejects.toThrow(meldung);
+    await expect(takeOverSevdeskAssets(actor, "9999-01-01", [{ sevId: "1", kind: "sonstiges" }])).rejects.toThrow(meldung);
   }, 60_000);
 
   it("geleastes Fahrzeug ab 9999 hält die offene AfA daneben nicht auf", async () => {
