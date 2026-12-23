@@ -58,7 +58,8 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
       "Setze abschlagszahlung auf true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt",
     );
     expect(EXTRACTION_INSTRUCTIONS).toContain("abschlagszahlung trägt nur den Hinweis am Beleg und ändert die Einordnung nicht");
-    expect(EXTRACTION_INSTRUCTIONS).toContain("außer bei einer Zeitraum-Abrechnung (abrechnung): Sie trägt den Hinweis nicht");
+    // Die Ausnahme betrifft nur den Hinweis, nicht die Einordnung; „der Beleg“ statt des mehrdeutigen „Sie“ (#3767)
+    expect(EXTRACTION_INSTRUCTIONS).toContain("ausgenommen ist nur der Hinweis: Bei einer Zeitraum-Abrechnung (abrechnung) trägt der Beleg den Hinweis nicht");
   });
 
   it("die Beschreibung von abrechnung verlangt sie bei jeder Zeitraum-Abrechnung, auch ohne Vorauszahlungen (#3767)", () => {

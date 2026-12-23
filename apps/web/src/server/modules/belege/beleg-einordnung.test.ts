@@ -321,9 +321,9 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
   });
 
   it("eine Zeitraum-Abrechnung ohne eigene Rechnungsnummer bleibt kein Beleg (#3767)", () => {
-    // Der Kein-Beleg-Pfad bleibt von der Ausnahme unberührt (docs/belege.md:294 grenzt sie auf die eigene
-    // Rechnungsnummer ein): Mit künftiger Forderung ist ein Schreiben ohne eigene Nummer kein Beleg, auch wenn es
-    // einen Zeitraum abrechnet — und ebenso mit der Vertragsnummer im Feld Rechnungsnummer.
+    // Der Kein-Beleg-Pfad bleibt von der Ausnahme unberührt (docs/belege.md:294): Mit künftiger Forderung ist ein
+    // Schreiben ohne eigene Nummer kein Beleg, auch wenn es einen Zeitraum abrechnet — und ebenso mit der
+    // Vertragsnummer im Feld Rechnungsnummer.
     const ohneNummer = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: true,
@@ -340,5 +340,18 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
       abrechnung: { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" },
     });
     expect(alsVertragsnummer).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
+  });
+
+  it("eine Zeitraum-Abrechnung mit eigenem Kein-Beleg-Flag bleibt kein Beleg, auch mit eigener Rechnungsnummer (#3767)", () => {
+    // Widersprüchliche KI-Antwort: gefüllte Abrechnung, aber das Dokument als Kein-Beleg eingestuft. Das Flag gilt
+    // unabhängig von der Rechnungsnummer (docs/belege.md:294); der Hinweis bleibt aus, weil das kein Beleg ist.
+    const einordnung = belegEinordnung({
+      keinBeleg: true,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0823",
+      abrechnung: { aufwand: "119.00", zahlungen: ["100.00"], saldo: "19.00" },
+    });
+    expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "2026-0823", angekuendigterAbschlag: false });
   });
 });

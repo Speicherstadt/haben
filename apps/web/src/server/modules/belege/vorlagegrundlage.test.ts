@@ -176,6 +176,15 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       { rechnungsnummer: "", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: true },
       // Betriebs-/Heizkostenabrechnung und Wasser-Jahresabrechnung: echte Rechnungen ohne Hinweis
       { rechnungsnummer: "R-2", vertragsnummer: [], kuenftigeForderung: false, abschlagszahlung: false, keinBeleg: false },
+      // Widersprüchliche KI-Antwort: Abrechnung gefüllt und dazu das Kein-Beleg-Flag mit eigener Rechnungsnummer
+      {
+        rechnungsnummer: "R-9",
+        vertragsnummer: [],
+        kuenftigeForderung: false,
+        abschlagszahlung: true,
+        keinBeleg: true,
+        abrechnung: { aufwand: "119.00", zahlungen: null, saldo: null },
+      },
     ];
     const erwartet = new Map<string, boolean>();
     let nr = 0;
@@ -250,6 +259,13 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
       {
         extra: "abrechnung-vertragsnummer",
         extraction: { ...HINWEIS, rechnungsnummer: "V-7", vertragsnummer: ["V-7"], kuenftigeForderung: true, abrechnung },
+        erwartet: true,
+      },
+      // Widersprüchliche KI-Antwort: gefüllte Abrechnung und Kein-Beleg-Flag mit eigener Rechnungsnummer; das Flag
+      // gilt unabhängig von der Nummer (docs/belege.md:294), der Beleg bleibt In Vorlage
+      {
+        extra: "abrechnung-keinBeleg",
+        extraction: { ...HINWEIS, rechnungsnummer: "R-2026-231", abrechnung, keinBeleg: true },
         erwartet: true,
       },
     ];
