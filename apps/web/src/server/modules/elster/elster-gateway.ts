@@ -3,7 +3,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { mitSperrPlatz } from "../../db/sperr-platz.ts";
+import { sperrPlaetze } from "../../db/sperr-platz.ts";
 import { UserError } from "../../errors.ts";
 import { recordElsterSubmission } from "../../metriken.ts";
 import { type Abgabeart, sendestandErledigt, sendestandSpeichern, unklareAblehnen } from "./unklar.ts";
@@ -111,11 +111,18 @@ export async function underSendLock<T>(key: string, vorgang: ElsterVorgang, work
   });
 }
 
+// Getrennt, damit ein langer ERiC-Lauf keine Rechnungsmail aufhält und ein langsamer Mailserver keine Abgabe
+const mitAbgabePlatz = sperrPlaetze(3);
+const mitVersandPlatz = sperrPlaetze(3);
+
 /**
  * Die Sendesperre allein, für das Klären. Weil sie neben der Arbeit eine eigene Verbindung belegt, gibt es dafür nur wenige
- * Plätze (`mitSperrPlatz`); unter der Sperre keine zweite nehmen, sonst warten die Plätze aufeinander.
+ * Plätze (`sperrPlaetze`); unter der Sperre keine zweite nehmen, sonst warten die Plätze aufeinander.
  */
-export const mitSendesperre = <T>(key: string, work: () => Promise<T>): Promise<T> => mitSperrPlatz(() => unterSperre(key, work));
+export const mitSendesperre = <T>(key: string, work: () => Promise<T>): Promise<T> => mitAbgabePlatz(() => unterSperre(key, work));
+
+/** Dieselbe Sperre für den Versand einer Rechnung per Mail (#3589), mit eigenen Plätzen */
+export const mitVersandsperre = <T>(key: string, work: () => Promise<T>): Promise<T> => mitVersandPlatz(() => unterSperre(key, work));
 
 /**
  * Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen: Das Protokoll einer erfolgten Übermittlung

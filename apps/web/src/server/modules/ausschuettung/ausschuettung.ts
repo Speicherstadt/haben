@@ -294,6 +294,7 @@ export async function kapestSubmissions(dividendId: string) {
       code: schema.kapestSubmissions.code,
       message: schema.kapestSubmissions.message,
       transferTicket: schema.kapestSubmissions.transferTicket,
+      hasPdf: sql<boolean>`${schema.kapestSubmissions.protocolPdf} is not null`,
       createdAt: schema.kapestSubmissions.createdAt,
     })
     .from(schema.kapestSubmissions)

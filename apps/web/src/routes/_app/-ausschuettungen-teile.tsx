@@ -120,7 +120,7 @@ export function AusschuettungCard({ data, a }: { data: Data; a: Ausschuettung })
               title: ELSTER_KIND_LABEL[h.kind],
               facts: [outcomeTicket(h)],
               error: outcomeError(h),
-              protocolHref: h.ok && h.kind !== "validate" ? `/api/protokoll/${h.id}` : undefined,
+              protocolHref: h.hasPdf ? `/api/protokoll/${h.id}` : undefined,
               status: outcomeStatus(h.ok, h.createdAt),
             }))}
           />

@@ -36,9 +36,9 @@ export function outcomeStatus(ok: boolean, at: Date | string): HistoryStatus {
   return ok ? { label: "OK", tone: "ok", detail } : { label: "Fehler", tone: "danger", emphasis: "urgent", detail };
 }
 
-/** Fehlercode und Meldung eines fehlgeschlagenen Versuchs, sonst nichts */
+/** Fehlercode und Meldung eines fehlgeschlagenen Versuchs, sonst nichts; −1 heißt, dass kein Code von ERiC kam */
 export const outcomeError = (entry: { ok: boolean; code: number; message: string }): HistoryEntry["error"] =>
-  entry.ok ? undefined : { code: entry.code, message: entry.message };
+  entry.ok ? undefined : { ...(entry.code !== -1 && { code: entry.code }), message: entry.message };
 
 /** Womit eine Übermittlung belegt ist: das Transferticket oder, nach einer Klärung (#2941), der Nachweis des Eingangs */
 export function outcomeTicket({ ok, message, transferTicket }: { ok: boolean; message: string; transferTicket: string | null }): string | null {

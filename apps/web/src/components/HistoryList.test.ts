@@ -26,6 +26,12 @@ const erfolg: HistoryEntry = {
   status: outcomeStatus(true, new Date("2026-12-09T08:40:00+01:00")),
 };
 
+describe("outcomeError", () => {
+  it("lässt den Code weg, wenn keiner von ERiC kam", () => {
+    expect(outcomeError({ ok: false, code: -1, message: "Nicht angekommen: Telefonat" })).toEqual({ message: "Nicht angekommen: Telefonat" });
+  });
+});
+
 describe("outcomeTicket", () => {
   it("nennt das Transferticket, nach einer Klärung den Nachweis des Eingangs und sonst nichts", () => {
     expect(outcomeTicket({ ok: true, message: "Übermittelt.", transferTicket: "lx90" })).toBe("Ticket lx90");

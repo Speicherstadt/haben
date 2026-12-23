@@ -68,7 +68,7 @@ function Betreff({ nachricht: m }: { nachricht: Nachricht }) {
           {!m.ok && (
             // Klartext zuerst, der Code dahinter (DESIGN.md, Klartext zuerst); „Fehler“ sagt schon der Status darüber
             <p className="small verlauf-dialog-fehler">
-              {m.message} <span className="muted">Code {m.code}</span>
+              {m.message} {m.code !== -1 && <span className="muted">Code {m.code}</span>}
             </p>
           )}
           <pre className="small verlauf-dialog-text">{m.text}</pre>

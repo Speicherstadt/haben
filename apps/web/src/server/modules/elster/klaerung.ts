@@ -33,9 +33,28 @@ const ergebnisLautNachweis = ({ ergebnis, nachweis }: Klaerung): ElsterResult =>
   serverResponseXml: "",
 });
 
-/** Protokolliert den gespeicherten Stand, wie es nach dem Senden geschehen wäre, und schreibt eine angekommene Abgabe fest */
+/** Der gespeicherte Stand; null, wenn er sich nicht lesen lässt, etwa nach einer Wiederherstellung ohne den alten HABEN_ENCRYPTION_KEY */
+function sendestandLesen(ciphertext: Uint8Array): Sendestand | null {
+  try {
+    return JSON.parse(new TextDecoder().decode(decrypt(ciphertext))) as Sendestand;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Protokolliert den gespeicherten Stand, wie es nach dem Senden geschehen wäre, und schreibt eine angekommene Abgabe fest.
+ * Ein nicht lesbarer Stand hält das Freigeben nicht auf, sonst bliebe die Abgabe für immer gesperrt.
+ */
 async function nachtragen(tx: Tx, abgaben: Abgabearten, { ciphertext, am }: { ciphertext: Uint8Array; am: Date }, result: ElsterResult) {
-  const { art, xml, daten } = JSON.parse(new TextDecoder().decode(decrypt(ciphertext))) as Sendestand;
+  const stand = sendestandLesen(ciphertext);
+  if (!stand && result.ok) {
+    throw new UserError(
+      "Haben kann den gesendeten Inhalt nicht mehr entschlüsseln. Wähle „Nicht angekommen“, nenne den Eingang im Nachweis und vermerke die Abgabe danach als außerhalb von Haben abgegeben.",
+    );
+  }
+  if (!stand) return "Der Versuch fehlt im Verlauf, weil sich der gesendete Inhalt nicht mehr entschlüsseln lässt.";
+  const { art, xml, daten } = stand;
   const hinweis = await abgaben[art].protokollieren(tx, { vorgang: "send", result, xml, daten: daten as never, am });
   return hinweis ?? null;
 }
