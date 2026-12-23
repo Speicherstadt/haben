@@ -63,7 +63,7 @@ beforeEach(() => {
   for (const fn of Object.values(aufrufe)) fn.mockReset().mockResolvedValue({ ok: true });
 });
 
-describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeigt (haben#3790)", () => {
+describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeigt, und den Rest, den der Knopf nennt (haben#3790)", () => {
   it.each([
     ["Rechnung zuordnen", treffer({}), undefined, { kind: "invoice", invoiceId: "r" }],
     ["direkt als Privat", {}, "direct", { kind: "privat" }],
@@ -75,10 +75,10 @@ describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeig
   });
 
   it.each([
-    ["Zuordnen mit Skonto", treffer({ open: 9_200 }, { skonto: 200 }), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto" }],
-    ["Zuordnen mit Korrektur und Skonto", treffer(korrektur), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto", korrekturen: ["k"] }],
-    ["Rest als Forderungsausfall", treffer({}), (z: Zuordnung) => z.rest.bookRest("forderungsausfall"), { rest: "forderungsausfall" }],
-    ["Rest als Kursdifferenz", treffer({ currency: "USD" }), (z: Zuordnung) => z.rest.bookRest("kursdifferenz"), { rest: "kursdifferenz" }],
+    ["Zuordnen mit Skonto", treffer({ open: 9_200 }, { skonto: 200 }), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto", restBetrag: 200 }],
+    ["Zuordnen mit Korrektur und Skonto", treffer(korrektur), (z: Zuordnung) => z.submitAllocation(), { rest: "skonto", korrekturen: ["k"], restBetrag: 520 }],
+    ["Rest als Forderungsausfall", treffer({}), (z: Zuordnung) => z.rest.bookRest("forderungsausfall"), { rest: "forderungsausfall", restBetrag: 2_900 }],
+    ["Rest als Kursdifferenz", treffer({ currency: "USD" }), (z: Zuordnung) => z.rest.bookRest("kursdifferenz"), { rest: "kursdifferenz", restBetrag: 2_900 }],
   ] as const)("%s", async (_, angaben, buchen, ziel) => {
     await buchen(panel(angaben));
     expect(aufrufe.restFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ ...ziel, transactionId: "t", offen: 9_000 }) });

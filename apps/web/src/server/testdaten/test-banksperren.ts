@@ -151,10 +151,14 @@ async function rechnungsdaten(unitPrice: number, correctsId?: string): Promise<D
   };
 }
 
-async function festeRechnung(unitPrice: number, correctsId?: string) {
+async function festeRechnung(unitPrice: number, correctsId?: string, waehrung?: Pick<DraftInput, "currency" | "exchangeRate">) {
   const { kleinunternehmerStand } = await import("../modules/auswertungen/index.ts");
   const { createDraft, finalizeInvoice } = await import("../modules/rechnungen/index.ts");
-  const draft = await createDraft(ACTOR, await rechnungsdaten(unitPrice, correctsId), correctsId ? { kind: "korrektur", correctsId } : undefined);
+  const draft = await createDraft(
+    ACTOR,
+    { ...(await rechnungsdaten(unitPrice, correctsId)), ...waehrung },
+    correctsId ? { kind: "korrektur", correctsId } : undefined,
+  );
   return (await finalizeInvoice(ACTOR, draft.id, kleinunternehmerStand)).id;
 }
 
