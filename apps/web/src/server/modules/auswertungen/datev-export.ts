@@ -26,6 +26,7 @@ import {
 } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { direktbuchungsNotizen, sonstigeErtragsZuordnungen } from "./datev-zuordnungen.ts";
 import { darf, type Rolle } from "../../../lib/rollen.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
 import { datevZeilen } from "../buchhaltung/index.ts";
@@ -248,6 +249,7 @@ export async function datevExport(
   const vorgaenge = await datevVorgaenge(entries);
   const storniert = await stornierte(entries.map((e) => e.id));
   const sonstigeErtraege = await sonstigeErtragsZuordnungen(entries);
+  const notizen = await direktbuchungsNotizen(entries);
   const journal = entries.map((e) => {
     const vorgang = vorgaenge.get(e.sourceId);
     return {
@@ -258,6 +260,7 @@ export async function datevExport(
       eroeffnung: e.sourceType === "eroeffnung" || vorgang?.inEroeffnung === true,
       date: e.date,
       description: e.description,
+      note: e.sourceType === "allocation" ? notizen.get(e.sourceId) : undefined,
       voucher: vorgang?.voucher ?? "",
       locked: e.lockedAt !== null,
       sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
@@ -336,17 +339,6 @@ async function vergibFuerExport(actor: string, fehlend: Parameters<typeof vergib
     if (error instanceof UserError) throw new DatevExportError(error.message);
     throw error;
   }
-}
-
-/** Zuordnungen aus „Direkt buchen“ auf sonstige betriebliche Erträge; ihre Buchung und Gegenbuchung exportieren brutto (#2347) */
-async function sonstigeErtragsZuordnungen(entries: readonly { sourceType: string; sourceId: string }[]): Promise<Set<string>> {
-  const ids = entries.filter((e) => e.sourceType === "allocation").map((e) => e.sourceId);
-  if (ids.length === 0) return new Set();
-  const rows = await db
-    .select({ id: schema.allocations.id })
-    .from(schema.allocations)
-    .where(and(inArray(schema.allocations.id, ids), eq(schema.allocations.category, "sonstigeErtraege")));
-  return new Set(rows.map((r) => r.id));
 }
 
 /** Buchungen, die eine Gegenbuchung haben, auch in einem anderen Jahr */
