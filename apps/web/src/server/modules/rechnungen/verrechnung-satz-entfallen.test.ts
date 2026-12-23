@@ -7,11 +7,13 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 /*
  * Nimmt eine Korrektur einen von zwei Steuersätzen ganz zurück und ist sie verrechnet, trägt der Rest nur noch den anderen
  * Satz. Rechnung 1.000,00 € zu 19 % und 100,00 € zu 7 %, die 7-%-Position kommt zurück, offen bleiben 1.190,00 €.
+ * Beide Positionen tragen die KOST1 eines Betriebs: Journal, Voranmeldung, Bericht je Betrieb und EÜR nennen dieselbe Steuer.
  */
 describe.skipIf(!testDatabaseUrl)("Verrechnete Korrektur nimmt einen Steuersatz ganz zurück (Postgres)", () => {
   let invoices: typeof import("./index.ts");
   let bank: typeof import("../bank/index.ts");
   let vat: typeof import("../umsatzsteuer/index.ts");
+  let auswertungen: typeof import("../auswertungen/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
@@ -20,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrektur nimmt einen Steuersatz 
     invoices = await import("./index.ts");
     bank = await import("../bank/index.ts");
     vat = await import("../umsatzsteuer/index.ts");
+    auswertungen = await import("../auswertungen/index.ts");
   }, 60_000);
 
   afterAll(async () => {
@@ -28,15 +31,19 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrektur nimmt einen Steuersatz 
 
   beforeEach(async () => {
     await leeren(sql)`truncate seals, audit_log, company, invoice_settlements, invoices, invoice_number_counters, contacts,
-      journal_entries, write_offs, allocations, bank_transactions, bank_imports, bank_accounts cascade`;
+      journal_entries, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cost_centers, betriebe cascade`;
   }, 60_000);
 
   /** Rechnung, Korrektur der 7-%-Position und Verrechnung; liefert die Rechnung */
   async function aufbau(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll"): Promise<string> {
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban,
-        versteuerung, kontenrahmen)
+        versteuerung, kontenrahmen, mehrere_betriebe)
       values (1, 'Erika Mustermann', 'Lindenstraße 12', '10969', 'Berlin', 'rechnung@mustermann.example', '+49 30 1234567',
-              '13/345/67890', 'DE123456789', 'BE', 'DE89370400440532013000', ${versteuerung}, ${kontenrahmen})`;
+              '13/345/67890', 'DE123456789', 'BE', 'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, true)`;
+    const [betrieb] = await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('Beratung', 'gewerbe', true, 'test') returning id`;
+    const [kost1] = await sql`insert into cost_centers (dimension, code, name, betrieb_id, created_by)
+      values ('kost1', 'BER', 'Beratung', ${betrieb!.id}, 'test') returning id`;
+    const kost1Id = kost1!.id as string;
     const { createContact } = await import("../stammdaten/index.ts");
     const contact = await createContact(actor, {
       kundennummer: "",
@@ -66,6 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrektur nimmt einen Steuersatz 
           unit: "Psch.",
           unitPrice: 100_000,
           taxRate: 1900,
+          kost1Id,
         },
         {
           description: "Buch",
@@ -73,6 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrektur nimmt einen Steuersatz 
           unit: "Psch.",
           unitPrice: 10_000,
           taxRate: 700,
+          kost1Id,
         },
       ],
     });
@@ -135,15 +144,23 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrektur nimmt einen Steuersatz 
     };
   }
 
+  /** Umsatzsteuer im März je Gruppe des Berichts je Betrieb: [19 %, 7 %] */
+  async function jeBetrieb() {
+    const bericht = (await auswertungen.betriebeUmsatzsteuer({ year: 2026, month: 3 }))!;
+    return Object.fromEntries(bericht.gruppen.map((g) => [g.name, [g.kennzahlen.tax81, g.kennzahlen.tax86]]));
+  }
+
+  // euer: im März vereinnahmtes Entgelt und vereinnahmte Umsatzsteuer (§ 11 Abs. 1 EStG), bei Ist und Soll gleich
   const faelle = [
-    { art: "ist", rest: "Zahlung", maerz: [100_000, 19_000], ust19: 19_000 },
-    { art: "ist", rest: "Skonto", maerz: [98_000, 18_620], ust19: 18_620 },
-    { art: "soll", rest: "Skonto", maerz: [-2_000, -380], ust19: 18_620 },
+    { art: "ist", rest: "Zahlung", maerz: [100_000, 19_000], ust19: 19_000, euer: [100_000, 19_000] },
+    { art: "ist", rest: "Skonto", maerz: [98_000, 18_620], ust19: 18_620, euer: [98_000, 18_620] },
+    { art: "soll", rest: "Skonto", maerz: [-2_000, -380], ust19: 18_620, euer: [98_000, 18_620] },
     {
       art: "soll",
       rest: "Forderungsausfall",
       maerz: [-100_000, -19_000],
       ust19: 0,
+      euer: [0, 0],
     },
   ] as const;
 
@@ -183,5 +200,8 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrektur nimmt einen Steuersatz 
           nichtFaellig19: 0,
           nichtFaellig7: 0,
         });
+        expect.soft(await jeBetrieb(), "Bericht je Betrieb").toEqual({ Beratung: [fall.maerz[1], 0], "Ohne KOST1": [0, 0] });
+        const { zeilen } = (await auswertungen.euerAusJournal(2026)).summe;
+        expect.soft([zeilen.einnahmenSteuerpflichtig ?? 0, zeilen.vereinnahmteUst ?? 0], "EÜR").toEqual(fall.euer);
       });
 });
