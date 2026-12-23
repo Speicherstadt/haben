@@ -5,7 +5,7 @@ import type { LineState } from "../lib/editor-lines.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 
 type Auswahl = { articles: ArticleOption[]; onPick: (article: ArticleOption) => void };
-const katalog = vi.hoisted(() => ({ position: null as unknown, unten: null as unknown, sprache: null as unknown }));
+const katalog = vi.hoisted(() => ({ position: null as unknown, unten: null as unknown, sprache: null as unknown, kundenwechsel: null as unknown }));
 
 vi.mock("../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));
 vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
@@ -23,6 +23,15 @@ vi.mock("./LinesCard.tsx", async (original) => {
     LinesCard: (props: Parameters<typeof echt.LinesCard>[0]) => {
       katalog.sprache = props.catalog.language;
       return createElement(echt.LinesCard, props);
+    },
+  };
+});
+vi.mock("./use-vorlage-steuer.ts", async (original) => {
+  const echt = await original<typeof import("./use-vorlage-steuer.ts")>();
+  return {
+    useVorlageSteuer: (props: Parameters<typeof echt.useVorlageSteuer>[0]) => {
+      katalog.kundenwechsel = props.articles;
+      return echt.useVorlageSteuer(props);
     },
   };
 });
@@ -112,6 +121,8 @@ describe("Formular der Vorlage", () => {
   it.each(["de", "en"] as const)("fügt Artikel in der Sprache des Kunden ein (%s)", (language) => {
     formular(vorlage(), [artikel], language);
     expect(katalog.sprache).toBe(language);
+    // Damit wechseln die Texte beim Kundenwechsel mit (use-vorlage-steuer.test.ts)
+    expect(katalog.kundenwechsel).toEqual([artikel]);
   });
 
   const ausKatalog = { ...position, description: "Wartung", itemNumber: "W-100", unit: "Std.", unitPrice: 20_000 };
@@ -138,10 +149,10 @@ describe("Formular der Vorlage", () => {
 });
 
 describe("Artikel in die Karte „Positionen“ übernehmen", () => {
-  type Karte = { mitRabatt: boolean; language?: "de" | "en"; special?: boolean };
-  /** Karte mit einer Position; `lines()` liest den Stand nach einer Auswahl */
-  function karte({ mitRabatt, language = "de", special = false }: Karte, start: Parameters<typeof lineState>[0] = position) {
-    let lines: LineState[] = [lineState(start)];
+  type Karte = { mitRabatt: boolean; language?: "de" | "en"; special?: boolean; priceMode?: "netto" | "brutto" };
+  /** Karte mit einer leeren Position oder denen aus `start`; `lines()` liest den Stand nach einer Auswahl */
+  function karte({ mitRabatt, language = "de", special = false, priceMode = "netto" }: Karte, ...start: Parameters<typeof lineState>[0][]) {
+    let lines: LineState[] = (start.length > 0 ? start : [position]).map(lineState);
     const html = renderToStaticMarkup(
       createElement(LinesCard, {
         positionen: {
@@ -152,7 +163,7 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
           parsed: lines.map((l) => parseLine(l, special)),
         },
         catalog: { articles: [artikel], language, mitRabatt },
-        preise: { special, priceMode: special ? null : "netto", setPriceMode: () => undefined },
+        preise: { special, priceMode: special ? null : priceMode, setPriceMode: () => undefined },
         units: [],
         error: () => undefined,
         texte: {
@@ -196,12 +207,34 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
     expect(waehlen(ort, { mitRabatt: true })[0]).toMatchObject({ ...werte, discount: "10 %" });
   });
 
-  it("nimmt englische Texte und den festen Satz 0 %", () => {
-    expect(waehlen("position", { mitRabatt: false, language: "en", special: true })[0]).toMatchObject({
+  it("füllt nur die gewählte Position", () => {
+    const hosting = { ...position, description: "Hosting", unitPrice: 5_000 };
+    // Gemerkt ist die Auswahl der zuletzt gezeichneten, also der zweiten Position
+    const { lines } = karte({ mitRabatt: false }, hosting, position);
+    (katalog.position as Auswahl).onPick(artikel);
+    expect(lines().map((line) => [line.description, line.unitPrice])).toEqual([
+      ["Hosting", "50,00"],
+      ["Wartung", "200,00"],
+    ]);
+  });
+
+  it("rechnet den Preis in einer Vorlage mit Bruttopreisen um, auch im Hinweis", () => {
+    expect(waehlen("position", { mitRabatt: false, priceMode: "brutto" })[0]!.unitPrice).toBe("238,00");
+    const voll = { ...position, description: "Wartung", itemNumber: "W-100", unitPrice: 23_800 };
+    expect(karte({ mitRabatt: false, priceMode: "brutto" }, voll).html).toMatch(/trag 214,20\s€/);
+  });
+
+  it("merkt sich bei 0 % den Satz des Artikels: Zurück auf „Regulär“ gelten wieder 19 %", () => {
+    const [line] = waehlen("position", { mitRabatt: false, special: true });
+    expect(parseLine(line!, true).taxRate).toBe(0);
+    expect(parseLine(line!, false).taxRate).toBe(1900);
+  });
+
+  it("nimmt für einen Kunden mit englischen Rechnungen die englischen Texte", () => {
+    expect(waehlen("position", { mitRabatt: false, language: "en" })[0]).toMatchObject({
       description: "Maintenance",
       detail: "Mit Protokoll",
       unitPrice: "200,00",
-      taxRate: 0,
     });
   });
 });
