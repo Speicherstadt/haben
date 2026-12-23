@@ -346,7 +346,19 @@ url = "https://hilfe.example.de"
 
 Inhaber und Steuerberatung sehen diese Links nach der Anmeldung. Trage nur Adressen ein, die beide kennen dürfen. Die Links bleiben beim Instanzwechsel auf der jeweiligen Instanz.
 
+## Nur lesen und exportieren
+
+Vor einem Umzug oder bis zur Übergabe der Daten kannst du die Buchhaltung für Änderungen sperren. Setze `HABEN_READONLY=true` und erstelle den App-Container mit der geänderten Umgebung neu. Mit `HABEN_READONLY_HINWEIS` kannst du den Grund ergänzen. Nach der Anmeldung steht der Hinweis auf jeder Seite. `haben status --json` meldet dann `"readonly": true`.
+
+Inhaber und Steuerberatung können im Rahmen ihrer Rechte weiter lesen, das Protokoll einsehen und das Jahresarchiv herunterladen. Richte DATEV vor der Sperre ein. Wenn der Stapel neue Personenkonten festschreiben müsste, ist dieser Export erst nach der Freigabe möglich.
+
+Auch die API lässt nur Lesezugriffe zu. Der Zeitplan, die Belegauslesung und das Aufräumen pausieren. Anmeldung, Sitzungen, Zugriffsprotokolle und Sicherungen laufen weiter. Die Sperre gilt in der App. Sie verhindert weder Datenbankmigrationen noch Eingriffe des Betreibers.
+
+Zum Freigeben entfernst du `HABEN_READONLY` oder setzt es auf `false` und erstellst den App-Container wieder neu.
+
 ## Für andere betreiben
+
+Bis zur Datenübergabe kannst du den [Nur-Lese-Modus](#nur-lesen-und-exportieren) einschalten.
 
 Betreibst du Haben für andere, etwa als gehostete Instanz für Kunden, übernimmst du Pflichten, die bei einer eigenen Instanz nicht anfallen. Diese Liste ist keine Rechtsberatung: Lass Vertrag, AGB und Auftragsverarbeitung von einer Anwältin oder einem Anwalt für IT- und Steuerrecht prüfen, bevor du anbietest.
 
@@ -407,13 +419,3 @@ podman unshare chown -R 0:0 export
 - **Exit-Code:** 0 heißt, alle Archive sind geschrieben. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist oder vor 2000 liegt; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
 - **Prüfen:** `sha256sum -c PRUEFSUMMEN.txt` im Ordner vergleicht die ZIP-Dateien. Für die Dateien in einem ZIP liegt dort `pruefsummen.sha256` ([Prüfsummen prüfen](exporte.md#prüfsummen-prüfen)).
 - **Prüfwert:** Den Prüfwert des Änderungsprotokolls beim Export enthält jedes Archiv unter `protokoll/pruefwert.txt`.
-
-### Nur lesen und exportieren
-
-Vor einem Umzug oder bis zur Übergabe der Daten kannst du die Buchhaltung für Änderungen sperren. Setze `HABEN_READONLY=true` und erstelle den App-Container mit der geänderten Umgebung neu. Mit `HABEN_READONLY_HINWEIS` kannst du den Grund ergänzen. Nach der Anmeldung steht der Hinweis auf jeder Seite. `haben status --json` meldet dann `"readonly": true`.
-
-Inhaber und Steuerberatung können im Rahmen ihrer Rechte weiter lesen, das Protokoll einsehen und das Jahresarchiv herunterladen. Richte DATEV vor der Sperre ein. Wenn der Stapel neue Personenkonten festschreiben müsste, ist dieser Export erst nach der Freigabe möglich.
-
-Auch die API lässt nur Lesezugriffe zu. Der Zeitplan, die Belegauslesung und das Aufräumen pausieren. Anmeldung, Sitzungen, Zugriffsprotokolle und Sicherungen laufen weiter. Die Sperre gilt in der App. Sie verhindert weder Datenbankmigrationen noch Eingriffe des Betreibers.
-
-Zum Freigeben entfernst du `HABEN_READONLY` oder setzt es auf `false` und erstellst den App-Container wieder neu.
