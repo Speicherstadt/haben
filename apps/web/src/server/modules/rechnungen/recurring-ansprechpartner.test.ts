@@ -126,7 +126,10 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner in wiederkehrenden Rechnungen
   it("wählbar sind nur aktive Personen des Kunden; die schon gewählte bleibt beim Speichern auch deaktiviert", async () => {
     const fremd = await persons.createContactPerson(actor, otherContactId, { name: "Fremde Person" });
     const weg = await persons.createContactPerson(actor, contactId, { name: "Ehemals Beispiel" });
-    await expect(recurring.createRecurring(actor, template({ contactPersonId: fremd }))).rejects.toThrow(/anderen Kunden/);
+    await expect(recurring.createRecurring(actor, template({ contactPersonId: fremd }))).rejects.toMatchObject({
+      message: expect.stringMatching(/anderen Kunden/),
+      felder: ["contactPersonId"],
+    });
     await expect(recurring.createRecurring(actor, template({ contactPersonId: crypto.randomUUID() }))).rejects.toThrow(/nicht gefunden/);
     const { id } = await recurring.createRecurring(actor, template({ contactPersonId: weg }));
     await persons.setContactPersonActive(actor, weg, false);
