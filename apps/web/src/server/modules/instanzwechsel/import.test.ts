@@ -752,11 +752,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     it.each([
       ["einem elften Markenprofil", namen("Neu", 1)],
       ["neun weiteren Markenprofilen auf zehn der Instanz (19 wären es)", namen("Neu", 9)],
+      ["acht gleichnamigen und einem neuen Markenprofil (elf wären es)", [...namen("ALT", 8), "Neu 1"]],
     ])("bricht bei %s ab, und nichts ändert sich", async (_, inDatei) => {
       const zip = await dateiFuerInstanz(inDatei, namen("Alt", 9));
 
       await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow(
-        "Mehr als 10 Markenprofile gehen nicht, und mit denen aus der Datei wären es mehr. Lösche hier zuerst Profile, die du nicht brauchst.",
+        "Mehr als 10 Markenprofile gehen nicht. Lösche hier unter Einstellungen › Beleggestaltung zuerst Profile, die du nicht brauchst; übernommen wurde nichts.",
       );
 
       expect(await weitere()).toEqual(namen("Alt", 9));
@@ -764,6 +765,15 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       expect(await sql`select name from company`).toEqual([]);
       expect(await sql`select id from beleg_layouts`).toEqual([]);
       expect(await sql`select filename from custom_fonts`).toEqual([]);
+    });
+
+    it("übernimmt eine Datei nur mit dem Standardprofil auch in eine Instanz, die schon mehr als zehn Profile hat", async () => {
+      const zip = await dateiFuerInstanz([], namen("Alt", 9));
+      await sql`insert into letterhead_profiles(name, is_default, settings) values ('Alt 10', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
+
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+      expect(await anzahl()).toBe(11);
     });
   });
 

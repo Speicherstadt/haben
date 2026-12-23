@@ -86,7 +86,6 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
     const bezeichnung = raw.isDefault === true ? "Beleggestaltung" : `Markenprofil ${genannt(raw, "name")}`;
     const profil = geprueft(profilSchema, raw, bezeichnung);
     const id = await mitBezeichnung(bezeichnung, () => profilUebernehmen(tx, profil, arten));
-    await grenzePruefen(tx);
     if (profil.id) ids.set(profil.id, id);
     if (raw.logo) await mitBezeichnung(`Logo: ${bezeichnung}`, () => putLogo(tx, raw.logo!, id));
     if (raw.background) await mitBezeichnung(`Briefpapier: ${bezeichnung}`, () => putBackground(tx, raw.background!, false, id));
@@ -99,20 +98,8 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
 }
 
 /**
- * Wie beim Anlegen gehen höchstens MAX_MARKENPROFILE (#3881). Gezählt wird nach jedem Profil, denn ob es eins ersetzt
- * (Standardprofil, gleicher Name ohne Groß- und Kleinschreibung) oder dazukommt, entscheidet profilUebernehmen. Die
- * Übernahme läuft in einer Transaktion: Der Abbruch nimmt alles zurück.
- */
-async function grenzePruefen(tx: Tx): Promise<void> {
-  if ((await anzahlMarkenprofile(tx)) > MAX_MARKENPROFILE)
-    throw new UebernahmeError(
-      `Mehr als ${MAX_MARKENPROFILE} Markenprofile gehen nicht, und mit denen aus der Datei wären es mehr. Lösche hier zuerst Profile, die du nicht brauchst.`,
-    );
-}
-
-/**
  * Ein Profil mit seinen Layouts: das Standardprofil ersetzt das dieser Instanz, ein weiteres das gleichen Namens (wie die
- * übrige Gestaltung); sonst kommt es mit seiner Id dazu
+ * übrige Gestaltung); sonst kommt es mit seiner Id dazu, höchstens bis MAX_MARKENPROFILE (#3881)
  */
 async function profilUebernehmen(tx: Tx, profil: z.infer<typeof profilSchema>, arten: ReadonlyMap<string, LayoutArt>): Promise<string> {
   const settings = einstellungen(profil, arten);
@@ -129,6 +116,12 @@ async function profilUebernehmen(tx: Tx, profil: z.infer<typeof profilSchema>, a
         .set({ name, settings, ...kontakt, updatedAt: new Date() })
         .where(eq(profiles.id, vorhanden.id));
       return vorhanden.id;
+    }
+    // In der Transaktion gezählt, damit die Profile derselben Datei mitzählen; ein Abbruch nimmt die ganze Übernahme zurück
+    if ((await anzahlMarkenprofile(tx)) >= MAX_MARKENPROFILE) {
+      throw new UebernahmeError(
+        `Mehr als ${MAX_MARKENPROFILE} Markenprofile gehen nicht. Lösche hier unter Einstellungen › Beleggestaltung zuerst Profile, die du nicht brauchst; übernommen wurde nichts.`,
+      );
     }
     const [row] = await tx
       .insert(profiles)
