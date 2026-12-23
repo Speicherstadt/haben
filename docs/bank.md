@@ -360,7 +360,7 @@ In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso
 
 Für den offenen Teil eines Umsatzes sucht Haben unter den offenen Posten derselben Richtung: für Eingänge festgeschriebene Rechnungen, für Ausgänge gebuchte Belege mit Bezahlung über das Geschäftskonto und Rechnungskorrekturen, dazu abgegebene [Voranmeldungen](#voranmeldung-zahllast-und-erstattung).
 
-Rechts erscheint der beste Treffer als **Vorschlag**, alle Gründe stehen hinter dem Fragezeichen daneben; bei Gleichstand gewinnt der ältere Posten. Vorgeschlagen wird ein Posten, wenn der Betrag stimmt, eine Nummer oder Referenz im Verwendungszweck steht oder mehrere schwächere Gründe zusammenkommen, etwa IBAN und Name. Ein passender Name allein reicht nicht. Die Gründe, wie angezeigt:
+Rechts erscheint der beste Treffer als **Vorschlag**, alle Gründe stehen hinter dem Fragezeichen daneben. Vorgeschlagen wird ein Posten, wenn der Betrag stimmt, eine Nummer oder Referenz im Verwendungszweck steht oder mehrere schwächere Gründe zusammenkommen, etwa IBAN und Name. Ein passender Name allein reicht nicht. Die Gründe, wie angezeigt:
 
 - **Betrag stimmt exakt**, auch mit Skonto in der Frist ([Skonto auf eigene Rechnungen](#skonto-auf-eigene-rechnungen)) oder mit einer offenen Korrektur der Rechnung;
 - **Betrag passt bis auf eine Kursdifferenz**, nur bei Fremdwährung ([Kursdifferenz](#kursdifferenz-bei-fremdwährung));
@@ -373,6 +373,10 @@ Rechts erscheint der beste Treffer als **Vorschlag**, alle Gründe stehen hinter
 - **Auf das Konto der Rechnung**, wenn die Rechnung auf ein [weiteres Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) lautet;
 - **Datum passt (± 5 Tage)**, nur bei Belegen;
 - **Teilbetrag des offenen Betrags**.
+
+Bei Gleichstand gewinnt unter Belegen der, dessen Datum oder Fälligkeit näher am Buchungstag liegt, bei gleichem Abstand der, der nicht nach der Zahlung datiert, danach der ältere. Unter Ausgangsrechnungen gewinnt die ältere.
+
+Ein Posten, dessen offenen Betrag ein Umsatz genau trifft, steht nur bei diesem Umsatz als Vorschlag. Hast du zweimal 13,50 € mit der Karte gezahlt, bekommt so jede Zahlung ihren eigenen Beleg; gibt es nur einen, bleibt die andere Zahlung ohne Vorschlag. Es gewinnt der Umsatz mit den besseren Gründen, dann der mit dem näheren Datum. Haben vergleicht dafür alle offenen Umsätze, auch auf anderen Konten und außerhalb des Filters. Von Hand kannst du den Posten trotzdem wählen. Nennt ein Umsatz die Nummer oder Referenz, behält er seinen Vorschlag, auch wenn ein zweiter dieselbe nennt.
 
 ### Voranmeldung: Zahllast und Erstattung
 

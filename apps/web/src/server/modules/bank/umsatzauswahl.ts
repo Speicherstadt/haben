@@ -12,7 +12,6 @@ import {
   sphaerenAktiv,
   suggestDirectBooking,
   suggestLohnsteuer,
-  suggestMatches,
   zahlungsReferenz,
 } from "@haben/core";
 import { paypalKundenzahlungsart } from "@haben/import";
@@ -28,6 +27,7 @@ import { openItems } from "./offene-posten.ts";
 import { gebuehrPartnerLaden, listTransactions, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
 import { nachStatusSortieren, type UmsatzSortierung } from "./umsatzliste.ts";
+import { verteilteVorschlaege } from "./vorschlaege-verteilen.ts";
 
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
@@ -149,6 +149,12 @@ export async function mitHinweisen(
   const mitSphaere = sphaerenAktiv(company) ? new Map((await listCostCenters()).filter((k) => k.sphaere && !k.archivedAt).map((k) => [k.id, k])) : null;
   const zahlungsdienstleister = new Set(konten.filter((konto) => konto.purpose === "zahlungsdienstleister").map((konto) => konto.id));
   const uebertraege = new Set<string>();
+  // Dieselben Umsätze, die unten einen Vorschlag bekommen können
+  const posten = await verteilteVorschlaege(
+    umsatze.filter((row) => !row.duplicateConfirmed && !row.duplicatePending && !row.neutralized && !row.privat && row.open !== 0),
+    items,
+    own,
+  );
   const mitVorschlaegen = umsatze.map((row) => {
     if (row.duplicateConfirmed) return { ...row, suggestion: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
     if (row.duplicatePending) return { ...row, suggestion: null, bestaetigung: null, hint: "dublette" as const };
@@ -159,8 +165,7 @@ export async function mitHinweisen(
     const current = own.find((account) => account.id === row.bankAccountId);
     const konto = konten.find((k) => k.id === row.bankAccountId);
     const purpose = konto?.purpose ?? "geschaeft";
-    // Wie die Detailansicht mit dem Konto des Umsatzes: Es zählt für Rechnungen auf diese IBAN (#1887)
-    const [match] = suggestMatches({ ...row, amount: row.open, kontoIban: current?.iban ?? null }, items, 1);
+    const match = posten.get(row.id)?.[0];
     // PayPal auf dem Bankkonto braucht die Gegenbuchung, die erst die Detailansicht sucht.
     let direct = !match && row.open === row.amount && current ? suggestDirectBooking(row, current, own) : null;
     // Wie die Detailansicht: Lastschrift des Finanzamts über den Betrag einer Lohnsteuer-Anmeldung, vor dem Gelernten

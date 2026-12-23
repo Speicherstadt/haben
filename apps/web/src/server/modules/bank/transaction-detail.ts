@@ -1,15 +1,6 @@
 // Ein Umsatz mit Zuordnungen und Vorschlägen für den offenen Teil
 
-import {
-  amazonAusgleichMatcher,
-  providerMatcher,
-  findPayoutGroup,
-  payoutKey,
-  aufKontoAngeboten,
-  suggestDirectBooking,
-  suggestLohnsteuer,
-  suggestMatches,
-} from "@haben/core";
+import { amazonAusgleichMatcher, providerMatcher, findPayoutGroup, payoutKey, aufKontoAngeboten, suggestDirectBooking, suggestLohnsteuer } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
@@ -22,6 +13,7 @@ import { sammelrechnungVorschlag } from "./sammelrechnung.ts";
 import { privatStand } from "./privat-kennzeichnung.ts";
 import { ownAccounts } from "./accounts.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
+import { verteilteVorschlaege } from "./vorschlaege-verteilen.ts";
 import { freieGegenbuchungen, payoutCandidates, transferCounterpart, type TransferCounterpart } from "./transfers.ts";
 import { duplicateReviewsForTransaction } from "./duplicate-review.ts";
 import { transactionAllocations } from "./transaction-allocations.ts";
@@ -57,8 +49,8 @@ export async function transactionDetail(id: string) {
   // Ohne Rechnung: Vorschlag aus dem Zweck der Konten, bei Geldtransit mit der Gegenbuchung auf dem anderen Konto
   const accounts = await ownAccounts();
   const account = accounts.find((a) => a.id === tx.bankAccountId);
-  // Vorschläge für den noch offenen Teil des Umsatzes; das Konto zählt für Rechnungen auf diese IBAN (#1887)
-  const suggestions = !automatic || tx.open === 0 ? [] : suggestMatches({ ...tx, amount: tx.open, kontoIban: account?.iban ?? null }, items);
+  // Die besten drei für den noch offenen Teil, ohne Posten, die die Liste einem anderen Umsatz vorschlägt (#3739)
+  const suggestions = !automatic || tx.open === 0 ? [] : ((await verteilteVorschlaege([tx], items, accounts)).get(tx.id) ?? []).slice(0, 3);
   const candidates = items.filter((i) => Math.sign(i.open) === Math.sign(tx.amount));
   // Sammelrechnung des Monats an einer Gebührenzeile eines Zahlungsdienstleisters (#680)
   const { sammelrechnung, sammelbeleg } = automatic ? await sammelrechnungVorschlag(tx, account?.purpose, items) : { sammelrechnung: null, sammelbeleg: null };
