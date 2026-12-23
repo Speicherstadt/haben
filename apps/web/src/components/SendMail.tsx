@@ -231,7 +231,7 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
  * Die beiden Kopien unter dem Empfänger (#912, #272): an den Ansprechpartner am Beleg, wenn er eine Adresse hat, und
  * blind an sich selbst, wenn es dafür eine Adresse gibt. Beim Angebot ist der Ansprechpartner schon der Empfänger, dort entfällt die erste Kopie.
  */
-function KopieWahl({
+export function KopieWahl({
   ansprechpartnerEmail,
   ansprechpartnerCopy,
   onAnsprechpartnerCopy,
