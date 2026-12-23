@@ -18,9 +18,9 @@ Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du 
 
 | Bereich | Was die API kann |
 | --- | --- |
-| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert), mit [Tags](#tags-am-kontakt) |
+| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert), mit [Tags](#tags-am-kontakt); [Kundennummernkreis](#nummernkreise) lesen |
 | Lastschriftmandate | [je Kunde lesen, mit Status am Stichtag, anlegen und widerrufen](#lastschriftmandate); nicht ändern oder löschen |
-| Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); Entwürfe einer freigegebenen Quelle [festschreiben und versenden](#festschreiben-und-versenden), bereits bezahlte und mit dem Haken am Token auch unbezahlte; ihren [Mahnstand](api-mahnen.md#mahnstand-lesen) lesen und sie [mahnen](api-mahnen.md) |
+| Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); Entwürfe einer freigegebenen Quelle [festschreiben und versenden](#festschreiben-und-versenden), bereits bezahlte und mit dem Haken am Token auch unbezahlte; ihren [Mahnstand](api-mahnen.md#mahnstand-lesen) lesen und sie [mahnen](api-mahnen.md); den [Nummernkreis](#nummernkreise) lesen |
 | Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur als E-Rechnung; übernommen und gebucht wird in Haben |
 | Wiederkehrende Rechnungen | [Vorlagen lesen, anlegen, ändern und löschen](#wiederkehrende-rechnungen); an jeder Rechnung steht, aus welcher Vorlage sie entstand |
 | Angebote | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote), der Antwort des Kunden und der Rechnung daraus; [Entwürfe](#angebotsentwürfe) anlegen, ändern und löschen, solange sie Entwurf sind; aus einem festgeschriebenen Angebot einen [Rechnungsentwurf](#rechnung-aus-einem-angebot) anlegen |
@@ -408,7 +408,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 
 ## Nummernkreise
 
-Schreibt ein anderes Programm Rechnungen oder Kundennummern im selben Format wie Haben, fragt es vorher den Stand ab. Beide Endpunkte zeigen nur eine **Vorschau**: Sie vergeben und reservieren nichts, und bis zum Festschreiben oder Anlegen kann sich die nächste Nummer ändern.
+Vergibt ein anderes Programm Nummern im selben Format wie Haben, fragt es vorher den Stand ab. Beide Endpunkte zeigen nur eine **Vorschau**: Sie reservieren nichts, und die nächste Nummer kann sich noch ändern.
 
 ```sh
 curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bearer $TOKEN"
@@ -427,9 +427,11 @@ curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bear
 }
 ```
 
-- **Rechnungen:** `date` ist das Rechnungsdatum (Vorgabe heute), `last` der Stand des [Zählers](einrichtung.md#zähler) und `lastInvoice` die zuletzt in Haben festgeschriebene Rechnung des Kreises. Nach einer von Hand gesetzten nächsten Nummer oder einer übernommenen Fremdrechnung ist `last` höher als sie. Was noch unter **Zu übernehmen** wartet, zählt nicht.
-- **Zähler je Kunde:** Ist `perCustomer` `true`, liefert `contactId` den Kreis des Kunden; ohne sie bleibt `{KUNDENNR}` in `next` stehen. Ist der Zähler je Kunde aus oder der Kontakt unbekannt, kommt `422`.
-- **Kundennummern:** `GET /kontakte/nummernkreis` liefert `format`, `next` (den Zähler), `preview` (die Nummer, die `POST /kontakte` ohne `kundennummer` jetzt vergäbe; ohne Format `null`) und `highest` (die höchste vergebene im Format, auch von Hand vergebene und archivierte).
+- **Rechnungen:** `date` ist das Rechnungsdatum (Vorgabe heute), `last` der Stand des [Zählers](einrichtung.md#zähler) und `lastInvoice` die zuletzt in Haben festgeschriebene Rechnung des Kreises. Eine von Hand gesetzte nächste Nummer oder eine übernommene Fremdrechnung mit höherer Nummer im eigenen Format hebt `last` darüber.
+- **Selbst mitzählen:** Eine eingelieferte Rechnung ändert `next` erst, wenn du sie übernimmst. Schreibt Haben vorher eine eigene Rechnung fest, bekommt sie dieselbe Nummer, und das Übernehmen scheitert. Dein Programm zählt deshalb hinter seinen schon vergebenen Nummern weiter, solange `next` nicht höher ist, und du übernimmst vor dem Festschreiben. Ganz vermeidet das nur ein eigenes Format, etwa `SHOP-1042`.
+- **Schon vergeben:** Nach einem Wechsel von Format oder Zähler kann es die Nummer in `next` schon geben. Das Festschreiben lehnt sie dann ab; setze in den Einstellungen eine höhere.
+- **Zähler je Kunde:** Ist `perCustomer` `true`, liefert `contactId` den Kreis des Kunden. Ohne sie bleibt `{KUNDENNR}` in `next` stehen, und `last` und `lastInvoice` gehören zum früheren gemeinsamen Kreis. Ist `perCustomer` `false`, setzt dein Programm `{KUNDENNR}` selbst ein; `contactId` ergibt dann `422`, ebenso ein unbekannter Kontakt.
+- **Kundennummern:** `GET /kontakte/nummernkreis` liefert `format`, `next` (den Zähler), `preview` (die Nummer, die `POST /kontakte` ohne `kundennummer` jetzt vergäbe) und `highest` (die höchste im Format, auch von Hand vergeben oder archiviert). `preview` füllt Lücken und kann unter `highest` liegen.
 
 ## Wiederkehrende Rechnungen
 
