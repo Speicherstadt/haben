@@ -227,7 +227,7 @@ Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der B
 
 Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
 
-Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile dieser Kategorie.
+Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Zeilen ohne Betrag lässt Haben weg. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile dieser Kategorie.
 
 Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst; eine [Vorlagegrundlage](#anhänge-die-kein-beleg-sind) steht „In Vorlage übernommen“ oder „Abgelegt“ und wird nie gebucht. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen; an einer Vorlagegrundlage steht der Punkt gesperrt da und nennt den Grund. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt; eine Vorlagegrundlage bleibt auch dann „In Vorlage übernommen“ oder „Abgelegt“.
 

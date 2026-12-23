@@ -61,10 +61,13 @@ export function belegzeilen(gelesen: readonly GeleseneZeile[] | null | undefined
       return null;
     }
     if (net.gerundet) warnings.push(`Belegzeile ${beschreibung} mit mehr als zwei Nachkommastellen, auf ${betrag(net.cents)} gerundet`);
+    // Trägt nichts bei und hielte neben Zeilen mit anderer Kategorie das Buchen an (splitIssues); wie bei der E-Rechnung
+    if (net.cents === 0) continue;
     const taxRate = (Number(zeile.steuersatz) * 100) as 1900 | 700 | 0;
     zeilen.push({ description: beschreibung, taxRate, net: mitVorzeichen(net.cents, abrechnung ? abrechnung.kostenSign : vorzeichen(taxRate)) });
   }
-  // Eine Abrechnung ohne gelesene Kostenzeile hat keine Aufstellung; sie bleibt bei den Beträgen je Satz
+  // Ohne Zeile mit Betrag gibt es keine Aufstellung; der Beleg bleibt bei den Beträgen je Satz
+  if (zeilen.length === 0) return null;
   if (abrechnung) return kostenzeilen(zeilen, abrechnung, betrag, warnings) ? zeilen : null;
   return satzweisen(zeilen, amounts, betrag, warnings) ? zeilen : null;
 }
@@ -85,7 +88,6 @@ function kostenzeilen(
   betrag: (cents: Cents) => string,
   warnings: string[],
 ): boolean {
-  if (zeilen.length === 0) return false;
   const summe = Math.abs(zeilen.reduce<Cents>((total, zeile) => total + (netto ? zeile.net : brutto(zeile)), 0));
   const abweichung = Math.abs(summe - aufwand);
   if (abweichung <= Math.max(1, Math.ceil((zeilen.length + 1) / 2))) return true;
