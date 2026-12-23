@@ -25,11 +25,11 @@ const artikel = (patch: Partial<ArticleOption> = {}): ArticleOption => ({
   ...patch,
 });
 
-type Preise = { language?: "de" | "en"; mode?: "netto" | "brutto" | null; contactId?: string };
-const eingefuegt = (a: ArticleOption, { language = "de", mode = "netto" }: Preise = {}): LineState =>
+type Preise = { mode?: "netto" | "brutto" | null; contactId?: string };
+const eingefuegt = (a: ArticleOption, { language = "de", mode = "netto" }: Preise & { language?: "de" | "en" } = {}): LineState =>
   ohneRabatt(lineWithArticle(emptyLine("Psch.", 1900), a, KUNDE, language, mode, null));
-const hinweis = (line: LineState, articles: ArticleOption[], { language = "de", mode = "netto", contactId = KUNDE }: Preise = {}) =>
-  rabattNichtUebernommen(line, { articles, contactId, language, mode });
+const hinweis = (line: LineState, articles: ArticleOption[], { mode = "netto", contactId = KUNDE }: Preise = {}) =>
+  rabattNichtUebernommen(line, { articles, contactId, mode });
 
 describe("Position der Vorlage aus einem Artikel mit Rabatt je Kunde", () => {
   it("trägt keinen Rabatt, auch keinen je Einheit, der bei einer neuen Menge zurückkäme", () => {
@@ -44,20 +44,21 @@ describe("Position der Vorlage aus einem Artikel mit Rabatt je Kunde", () => {
 
   it("nennt einen Betrag je Einheit, unabhängig von der Menge", () => {
     const a = artikel({ discounts: [{ contactId: KUNDE, discount: { kind: "betrag", value: 500 } }] });
-    expect(hinweis({ ...eingefuegt(a), quantity: "3" }, [a])).toEqual({ rabatt: "5,00\u00a0€", einzelpreis: 19_500 });
+    expect(hinweis({ ...eingefuegt(a), quantity: "3" }, [a])).toEqual({ rabatt: "5,00\u00a0€ je Einheit", einzelpreis: 19_500 });
   });
 
   it("rechnet Preis und Betrag in die Preisart der Vorlage um", () => {
     const a = artikel({ discounts: [{ contactId: KUNDE, discount: { kind: "betrag", value: 1000 } }] });
     const line = eingefuegt(a, { mode: "brutto" });
     expect(line.unitPrice).toBe("238,00");
-    expect(hinweis(line, [a], { mode: "brutto" })).toEqual({ rabatt: "11,90\u00a0€", einzelpreis: 22_610 });
+    expect(hinweis(line, [a], { mode: "brutto" })).toEqual({ rabatt: "11,90\u00a0€ je Einheit", einzelpreis: 22_610 });
   });
 
-  it("erkennt den Artikel an seinem englischen Text", () => {
+  // Der Text bleibt, wie er eingefügt wurde, auch wenn der Kunde später auf eine andere Sprache umgestellt wird
+  it("erkennt den Artikel auch an seinem englischen Text", () => {
     const line = eingefuegt(artikel(), { language: "en" });
     expect(line.description).toBe("Maintenance");
-    expect(hinweis(line, [artikel()], { language: "en" })).toEqual({ rabatt: "10\u00a0%", einzelpreis: 18_000 });
+    expect(hinweis(line, [artikel()])).toEqual({ rabatt: "10\u00a0%", einzelpreis: 18_000 });
   });
 
   it("findet den Artikel mit Rabatt auch hinter einem gleichnamigen ohne Rabatt", () => {
@@ -77,5 +78,10 @@ describe("Position der Vorlage aus einem Artikel mit Rabatt je Kunde", () => {
     expect(hinweis(eingefuegt(artikel()), [artikel({ discounts: [] })])).toBeNull();
     const umsonst = artikel({ unitPrice: 0 });
     expect(hinweis(eingefuegt(umsonst), [umsonst])).toBeNull();
+  });
+
+  it("schweigt, wenn der Rabatt gerundet nichts am Einzelpreis ändert", () => {
+    const klein = artikel({ unitPrice: 4 });
+    expect(hinweis(eingefuegt(klein), [klein])).toBeNull();
   });
 });

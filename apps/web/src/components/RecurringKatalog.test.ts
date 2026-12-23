@@ -5,7 +5,7 @@ import type { LineState } from "../lib/editor-lines.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 
 type Auswahl = { articles: ArticleOption[]; onPick: (article: ArticleOption) => void };
-const katalog = vi.hoisted(() => ({ position: null as unknown, unten: null as unknown }));
+const katalog = vi.hoisted(() => ({ position: null as unknown, unten: null as unknown, sprache: null as unknown }));
 
 vi.mock("../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));
 vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
@@ -16,6 +16,16 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: async () => {} }),
   Link: ({ children }: { children?: unknown }) => createElement("span", null, children as never),
 }));
+// Die echte Karte; gemerkt wird nur, mit welcher Sprache das Formular sie aufruft
+vi.mock("./LinesCard.tsx", async (original) => {
+  const echt = await original<typeof import("./LinesCard.tsx")>();
+  return {
+    LinesCard: (props: Parameters<typeof echt.LinesCard>[0]) => {
+      katalog.sprache = props.catalog.language;
+      return createElement(echt.LinesCard, props);
+    },
+  };
+});
 // Ziehen und Ablegen (dnd-kit) läuft nicht im Rendern ohne DOM
 vi.mock("./LineRows.tsx", () => ({
   LineRows: ({ lines, renderLine }: { lines: LineState[]; renderLine: (line: LineState, index: number, griff: null) => unknown }) =>
@@ -99,6 +109,11 @@ describe("Formular der Vorlage", () => {
     expect(html).toContain('aria-label="Bezeichnung Position 1"');
   });
 
+  it.each(["de", "en"] as const)("fügt Artikel in der Sprache des Kunden ein (%s)", (language) => {
+    formular(vorlage(), [artikel], language);
+    expect(katalog.sprache).toBe(language);
+  });
+
   const ausKatalog = { ...position, description: "Wartung", itemNumber: "W-100", unit: "Std.", unitPrice: 20_000 };
   /** Text des Hinweises, auf den das Feld Einzelpreis zeigt */
   const hinweisAmPreis = (html: string) => {
@@ -116,17 +131,16 @@ describe("Formular der Vorlage", () => {
     expect(hinweisAmPreis(formular(vorlage({ lines: [{ ...ausKatalog, unitPrice: 18_000 }] }), [artikel]))).toBeUndefined();
   });
 
-  it("erkennt den englischen Artikeltext beim Kunden mit englischen Rechnungen", () => {
-    const lines = [{ ...ausKatalog, description: "Maintenance" }];
-    expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], "en"))).toMatch(/10\s%/);
-    expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], "de"))).toBeUndefined();
+  it.each(["Wartung", "Maintenance"])("nennt ihn für „%s“ unabhängig von der Sprache des Kunden", (description) => {
+    const lines = [{ ...ausKatalog, description }];
+    for (const language of ["de", "en"] as const) expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], language))).toMatch(/10\s%/);
   });
 });
 
 describe("Artikel in die Karte „Positionen“ übernehmen", () => {
-  type Karte = { rabatt: boolean; language?: "de" | "en"; special?: boolean };
+  type Karte = { mitRabatt: boolean; language?: "de" | "en"; special?: boolean };
   /** Karte mit einer Position; `lines()` liest den Stand nach einer Auswahl */
-  function karte({ rabatt, language = "de", special = false }: Karte, start: Parameters<typeof lineState>[0] = position) {
+  function karte({ mitRabatt, language = "de", special = false }: Karte, start: Parameters<typeof lineState>[0] = position) {
     let lines: LineState[] = [lineState(start)];
     const html = renderToStaticMarkup(
       createElement(LinesCard, {
@@ -137,7 +151,7 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
           },
           parsed: lines.map((l) => parseLine(l, special)),
         },
-        catalog: { articles: [artikel], language, rabatt },
+        catalog: { articles: [artikel], language, mitRabatt },
         preise: { special, priceMode: special ? null : "netto", setPriceMode: () => undefined },
         units: [],
         error: () => undefined,
@@ -160,8 +174,8 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
 
   it("weist nur in der Vorlage auf den Rabatt hin, die Auftragsbestätigung hat ein Feld dafür", () => {
     const voll = { ...position, description: "Wartung", itemNumber: "W-100", unitPrice: 20_000 };
-    expect(karte({ rabatt: false }, voll).html).toContain("Für diesen Kunden gilt am Artikel ein Rabatt");
-    const auftrag = karte({ rabatt: true }, voll).html;
+    expect(karte({ mitRabatt: false }, voll).html).toContain("Für diesen Kunden gilt am Artikel ein Rabatt");
+    const auftrag = karte({ mitRabatt: true }, voll).html;
     expect(auftrag).not.toContain("Für diesen Kunden gilt am Artikel ein Rabatt");
     expect(auftrag).toContain("Rabatt Position 1");
   });
@@ -176,14 +190,14 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
       taxRate: 1900,
       arbeitskosten: true,
     };
-    const vorlage = waehlen(ort, { rabatt: false });
+    const vorlage = waehlen(ort, { mitRabatt: false });
     expect(vorlage).toHaveLength(1);
     expect(vorlage[0]).toMatchObject({ ...werte, quantity: "1", discount: "" });
-    expect(waehlen(ort, { rabatt: true })[0]).toMatchObject({ ...werte, discount: "10 %" });
+    expect(waehlen(ort, { mitRabatt: true })[0]).toMatchObject({ ...werte, discount: "10 %" });
   });
 
   it("nimmt englische Texte und den festen Satz 0 %", () => {
-    expect(waehlen("position", { rabatt: false, language: "en", special: true })[0]).toMatchObject({
+    expect(waehlen("position", { mitRabatt: false, language: "en", special: true })[0]).toMatchObject({
       description: "Maintenance",
       detail: "Mit Protokoll",
       unitPrice: "200,00",
