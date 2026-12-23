@@ -2189,6 +2189,8 @@ export const invoiceLines = pgTable(
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
     /** Überschrift über der Position (#2084); leer = keine */
     heading: text("heading").notNull().default(""),
+    /** Textzeile nach der Position, ohne Menge und Preis (#1210); null oder leer = keine */
+    textAfter: text("text_after"),
     /** Zwischensumme nach der Position: Beträge seit der vorigen (#2084) */
     subtotalAfter: boolean("subtotal_after").notNull().default(false),
     /** Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */
@@ -2449,6 +2451,7 @@ export interface DeliveryNoteLineRef {
   itemNumber?: string;
   /** Nur aus der Rechnung (#390): Gliederung wie auf ihr (#2084, #2259) */
   heading?: string;
+  textAfter?: string;
   subtotalAfter?: boolean;
 }
 
@@ -2600,6 +2603,8 @@ export const quoteLines = pgTable(
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
     /** Überschrift über der Position (#2084); leer = keine */
     heading: text("heading").notNull().default(""),
+    /** Textzeile nach der Position, ohne Menge und Preis (#1210); null oder leer = keine */
+    textAfter: text("text_after"),
     /** Zwischensumme nach der Position: Beträge seit der vorigen (#2084) */
     subtotalAfter: boolean("subtotal_after").notNull().default(false),
     /** Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */
@@ -6112,6 +6117,8 @@ export const recurringInvoices = pgTable(
           arbeitskosten?: boolean;
           /** Überschrift, Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084); fehlen bei Vorlagen von vor den Feldern */
           heading?: string;
+          /** Textzeile nach der Position (#1210) */
+          textAfter?: string;
           subtotalAfter?: boolean;
           hidePrice?: boolean;
           /** Interne Kostenzuordnungen (#2521); Vorlagen von vor den Feldern haben keine. */

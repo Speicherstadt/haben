@@ -13,7 +13,7 @@ Rechts in jeder Zeile eines eigenen Angebots stehen dieselben Schnellaktionen wi
 
 ## Angebot schreiben
 
-**Neues Angebot** öffnet den Editor. Die Felder sind dieselben wie bei der [Rechnung](rechnungen.md#so-gehst-du-vor): Kunde und [Ansprechpartner](kontakte.md#ansprechpartner), Leistungszeitraum, [Bestellnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein), [Lieferanschrift](rechnungen.md#lieferanschrift), [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), Sprache, [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto), [Netto- oder Bruttopreise](rechnungen.md#nettopreise-oder-bruttopreise), [Positionen](rechnungen.md#positionen) mit Beschreibung, Artikelnummer und [Rabatten](rechnungen.md#rabatte), [Gliederung](rechnungen.md#überschriften-zwischensummen-und-paketpreise), [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg) sowie Kopf- und Fußtext aus [Textbausteinen](rechnungen-texte.md#textbausteine) mit [Platzhaltern](rechnungen-texte.md#platzhalter) wie `{gueltig}`. Zusätzlich hat ein Angebot:
+**Neues Angebot** öffnet den Editor. Die Felder sind dieselben wie bei der [Rechnung](rechnungen.md#so-gehst-du-vor): Kunde und [Ansprechpartner](kontakte.md#ansprechpartner), Leistungszeitraum, [Bestellnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein), [Lieferanschrift](rechnungen.md#lieferanschrift), [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), Sprache, [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto), [Netto- oder Bruttopreise](rechnungen.md#nettopreise-oder-bruttopreise), [Positionen](rechnungen.md#positionen) mit Beschreibung, Artikelnummer und [Rabatten](rechnungen.md#rabatte), [Gliederung](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise), [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg) sowie Kopf- und Fußtext aus [Textbausteinen](rechnungen-texte.md#textbausteine) mit [Platzhaltern](rechnungen-texte.md#platzhalter) wie `{gueltig}`. Zusätzlich hat ein Angebot:
 
 - **Gültig bis**, vorbelegt mit 30 Tagen,
 - **optionale** und **alternative** Positionen, die nicht zur Summe zählen (unten),
@@ -174,7 +174,7 @@ Lieferscheine legst du an einer festgeschriebenen Auftragsbestätigung an, belie
 **Ohne Auftragsbestätigung**, etwa für ein Leih- oder Vorführgerät, legst du einen Lieferschein mit **Neuer Lieferschein** unter **Verkauf › Lieferscheine** an. Er geht an einen **Kunden aus den Kontakten**, mit seiner Lieferanschrift, oder an einen **Empfänger ohne Kontakt**, den du nur für diesen Lieferschein eintippst. Bei einem Kunden gilt die Sprache aus dem Kontakt, für einen Empfänger ohne Kontakt ist der Lieferschein auf Deutsch.
 
 - Die Positionen trägst du frei ein oder wählst einen Artikel, jede mit einer Menge über 0.
-- Wie in der Rechnung verschiebst du sie am Griff vorn, auch mit der Tastatur, und gliederst sie mit **Überschrift**.
+- Wie in der Rechnung verschiebst du sie am Griff vorn, auch mit der Tastatur, und gliederst sie mit **Überschrift** und **Textzeile**.
 - Eine Rückgabe vermerkst du in der Beschreibung der Position oder im Fußtext.
 
 Nummer, Vorschau, Entwurf löschen, Festschreiben, Stornieren und Korrigieren sind beim Lieferschein ohne Auftragsbestätigung wie oben, nur zählt keine Menge als geliefert. Enthält das Nummernformat der Lieferscheine `{KUNDENNR}`, geht er nur an einen Kunden aus den Kontakten: Ohne Kundennummer bekäme er keine Nummer.

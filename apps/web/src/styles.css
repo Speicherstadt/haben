@@ -1944,6 +1944,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row.line-group-head > .line-heading { flex: 1; min-width: 0; }
 .line-row.line-subtotal-row { display: flex; align-items: center; gap: 8px; padding-top: 0; border-top: 0; }
 .line-row.line-subtotal-row > .line-subtotal { flex: 1; min-width: 0; padding-right: calc(var(--line-actions-w) - var(--control-h)); }
+/* Textzeile unter ihrer Position (#1210): das Feld ab der Kante der Bezeichnung, der Mülleimer in der Flucht der übrigen */
+.line-row.line-text-row { display: flex; align-items: flex-start; gap: 8px; padding-top: 0; border-top: 0; }
+.line-row.line-text-row > .format-field { flex: 1; min-width: 0; }
 /* Mülleimer von Überschrift und Zwischensumme unter dem der Position, vor der Spalte des Menüs */
 .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { margin-right: calc(var(--control-h) + 8px); }
 /* In Rechnung und Angebot ist der Mülleimer der Position der letzte Knopf: alle Mülleimer am Ende der Zeile */

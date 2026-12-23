@@ -89,7 +89,6 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
         detail: leihgeraet.detail,
         itemNumber: "MX-200",
         heading: "",
-        textAfter: "",
         subtotalAfter: false,
         quantity: 1_000,
         unit: "Stk.",

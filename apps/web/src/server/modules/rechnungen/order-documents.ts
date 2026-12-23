@@ -89,7 +89,16 @@ export interface DeliverySource {
   /** Gegliederte Nummern (#2259) wie im Beleg, aus dem der Lieferschein kommt */
   groupedNumbering: boolean;
   /** heading und subtotalAfter: Gliederung wie auf Rechnung und Angebot (#2084); die Zwischensumme schließt eine Gruppe (#2259) */
-  lines: { description: string; detail: string; itemNumber: string; quantity: number; unit: string; heading: string; subtotalAfter: boolean }[];
+  lines: {
+    description: string;
+    detail: string;
+    itemNumber: string;
+    quantity: number;
+    unit: string;
+    heading: string;
+    textAfter: string | null;
+    subtotalAfter: boolean;
+  }[];
   /** Bestellnummer des Kunden und eigene Auftragsnummer; die Lieferscheinnummer nennt der Lieferschein nicht noch einmal */
   references: OrderReferences;
   /** Abweichende Lieferanschrift des Belegs (#913); null = die des Kunden */
@@ -132,6 +141,7 @@ export async function deliveryNoteContent(
       ...(l.detail ? { detail: l.detail } : {}),
       ...(l.itemNumber ? { itemNumber: l.itemNumber } : {}),
       heading: l.heading,
+      ...(l.textAfter ? { textAfter: l.textAfter } : {}),
       // Ohne Preise steht keine Zwischensumme da, sie schließt aber die Gruppe der gegliederten Nummern
       subtotalAfter: l.subtotalAfter,
       quantity: l.quantity,

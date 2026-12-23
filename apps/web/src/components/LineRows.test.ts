@@ -1,7 +1,16 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { LineRows } from "./LineRows.tsx";
+import { describe, expect, it, vi } from "vitest";
+
+// Ohne dnd-kit: Hier geht es um die Reihenfolge der Zeilen, jede ist ihr eigener Block; das Verschieben prüft positionszeilen.test.ts
+vi.mock("../lib/use-sortable-list.tsx", () => ({
+  useSortableList: ({ items }: { items: unknown[] }) => ({ blocks: items.map((_, i) => ({ id: `${i}`, index: i, start: i, length: 1 })) }),
+  SortableList: ({ children }: { children: ReactNode }) => children,
+  SortableBlock: ({ children }: { children: (griff: object) => ReactNode }) => children({}),
+}));
+vi.mock("./LineHandle.tsx", () => ({ LineHandle: () => null }));
+
+const { LineRows } = await import("./LineRows.tsx");
 
 type Zeile = { key: number; heading: string | null; textAfter: string | null; subtotalAfter: boolean };
 const zeile = (key: number, mehr: Partial<Zeile> = {}): Zeile => ({ key, heading: null, textAfter: null, subtotalAfter: false, ...mehr });

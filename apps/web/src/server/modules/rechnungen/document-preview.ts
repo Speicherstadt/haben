@@ -114,6 +114,7 @@ export const documentPreviewSchema = z.object({
         arbeitskosten: z.boolean().default(false),
         /** Überschrift, Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084) */
         heading: z.string().max(LINE_DESCRIPTION_MAX).default(""),
+        textAfter: z.string().max(LINE_DETAIL_MAX).default(""),
         subtotalAfter: z.boolean().default(false),
         hidePrice: z.boolean().default(false),
         /** Abzug einer Abschlagsrechnung: zählt nicht zur Grundlage des Gesamtrabatts (discountBasis) */

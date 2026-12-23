@@ -44,6 +44,7 @@ function freeDraftNote(draft: DraftRow, customer: string, replaces: NoteRef | nu
     baseDetail: "",
     detail: line.detail ?? "",
     heading: line.heading ?? "",
+    textAfter: line.textAfter ?? "",
     subtotalAfter: line.subtotalAfter ?? false,
   }));
   return {
