@@ -65,7 +65,7 @@ Namen und Anschriften der Debitoren und Kreditoren schreibt der Buchungsstapel n
 
 ## Jahresexport
 
-Unter **Einstellungen › Export › Jahresarchiv** wählst du ein Jahr und lädst mit „ZIP herunterladen“ alles herunter, was Haben zu diesem Jahr gespeichert hat. Die Datei heißt `Haben-<Jahr>-<Datum>.zip`. Ein guter Zeitpunkt ist, wenn das Jahr abgeschlossen ist: alle Umsätze zugeordnet, alle Belege gebucht, die Dezember-Voranmeldung abgegeben. Du kannst den Export jederzeit wiederholen; spätere Änderungen, etwa eine berichtigte Voranmeldung, stehen dann im neuen ZIP. Wer Haben selbst betreibt, schreibt mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren) alle Jahre auf einmal in einen Ordner.
+Unter **Einstellungen › Export › Jahresarchiv** wählst du ein Jahr und lädst mit „ZIP herunterladen“ alles herunter, was Haben zu diesem Jahr gespeichert hat. Zur Auswahl steht jedes Jahr von 2000 bis 2100, in dessen Archiv etwas steht, auch wenn es nur ein festgeschriebenes Angebot oder eine Anlage ohne gebuchte Abschreibung ist; das laufende und das vorige Jahr sind immer dabei. Die Datei heißt `Haben-<Jahr>-<Datum>.zip`. Ein guter Zeitpunkt ist, wenn das Jahr abgeschlossen ist: alle Umsätze zugeordnet, alle Belege gebucht, die Dezember-Voranmeldung abgegeben. Du kannst den Export jederzeit wiederholen; spätere Änderungen, etwa eine berichtigte Voranmeldung, stehen dann im neuen ZIP. Wer Haben selbst betreibt, schreibt mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren) alle Jahre auf einmal in einen Ordner.
 
 ### Inhalt
 

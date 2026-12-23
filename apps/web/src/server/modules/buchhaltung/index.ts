@@ -16,6 +16,7 @@ export {
   deleteAsset,
   getAsset,
   listAssets,
+  privateUseForYear,
   type Asset,
   updateAsset,
 } from "./assets.ts";
@@ -39,6 +40,7 @@ export {
   pendingLeasedVehicles,
   updateLeasedVehicle,
   vehiclePrivateUseForMonth,
+  vehicleUseForYear,
   vehicleWithdrawalsForEuer,
 } from "./leased-vehicles.ts";
 export { anlagenFuerBwa, fahrzeugeFuerBwa } from "./assets-bwa.ts";

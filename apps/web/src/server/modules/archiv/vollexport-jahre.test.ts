@@ -172,10 +172,10 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       (${ID}, 'Regal', 'sonstiges', 'linear', '0410', '2017-01-01', 90000, 12, '2018-12-31', true, null),
       (${ID2}, 'Auto', 'kfz', 'linear', '0320', '2020-01-01', 1200000, 12, '2021-06-30', false, ${auto}::text::jsonb)`;
     try {
-      const { assetsOfYear } = await import("./export-bookings.ts");
       const jahre = await auswahl.jahreMitDaten(NOW);
       const mitZeile: number[] = [];
-      for (let jahr = 2017; jahr <= 2021; jahr++) if ((await assetsOfYear(jahr)).length > 0) mitZeile.push(jahr);
+      for (let jahr = 2017; jahr <= 2021; jahr++)
+        if (/Regal|Auto/.test(Buffer.from((await archiv(jahr))["anlagen/anlagenverzeichnis.csv"]!).toString())) mitZeile.push(jahr);
       expect(mitZeile).toEqual([2017, 2018, 2020, 2021]);
       expect([...new Set(jahre)].filter((jahr) => jahr >= 2017 && jahr <= 2021).sort()).toEqual(mitZeile);
     } finally {

@@ -65,7 +65,10 @@ export function exportFilename(year: number, now = new Date()): string {
   return `Haben-${year}-${today(now)}.zip`;
 }
 
-/** Kalenderjahre mit Daten (jahr.ts), absteigend; das laufende und das vorige Jahr sind immer dabei. */
+/**
+ * Kalenderjahre mit Belegen, Buchungen, Umsätzen oder Meldungen (jahr.ts), absteigend; das laufende und das vorige Jahr sind
+ * immer dabei. Für den DATEV-Export; jedes Jahr mit Inhalt im Archiv nennt archivJahre (vollexport-jahre.ts).
+ */
 export async function exportYears(now = new Date()): Promise<number[]> {
   // Kalenderjahr: das Archiv ist nach Kalenderjahren geordnet (jahr.ts)
   const rows = await db.execute<{ y: number }>(sql`
