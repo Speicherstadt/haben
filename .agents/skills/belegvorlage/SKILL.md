@@ -231,7 +231,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung mit dem Hinweis, etwa „Optional, nicht in der Angebotssumme“ oder „Alternative zu Pos. 1, nicht in der Angebotssumme“ |
 | `lines[].kind` | `"optional" \| "alternative"` | nein |  | Angebot: Art der Position; fehlt bei einer regulären Position, die zur Summe zählt. Eine Alternative steht unter ihrer Hauptposition, `pos` trägt deren Nummer mit Buchstaben (1a) |
 | `lines[].kindLabel` | `string` | nein |  | Angebot: kurze Kennzeile über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“, für Layouts, die labels.notInTotal am Betrag zeigen; fehlt wie kind bei einer regulären Position |
-| `lines[].textAfter` | `string` | nein |  | Textzeile nach der Position über die ganze Breite, ohne Nummer, Menge und Preis, ohne Auszeichnungszeichen; fehlt ohne |
+| `lines[].textAfter` | `string` | nein |  | Textzeile als eigene Zeile nach der Position, vor einer Zwischensumme, ohne Nummer, Menge und Preis und ohne Auszeichnungszeichen; fehlt ohne |
 | `lines[].textAfterFormatted` | `object[]` | nein |  | Textzeile nach der Position mit Auszeichnungen; fehlt ohne |
 | `lines[].textAfterFormatted[].text` | `string` | ja |  | Text des Abschnitts |
 | `lines[].textAfterFormatted[].bold` | `boolean` | ja |  | fett |

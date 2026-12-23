@@ -2,6 +2,7 @@ import { BELEG_POSITIONEN_MAX } from "../lib/belegpositionsgrenze.ts";
 import { formatEuro, LINE_DESCRIPTION_MAX, LINE_DETAIL_MAX } from "@haben/core";
 import { useId } from "react";
 import { AddButton } from "./AddButton.tsx";
+import { Field } from "./Field.tsx";
 import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import type { ActionMenuItem } from "./MoreActionsMenu.tsx";
 
@@ -91,19 +92,27 @@ export function LineHeading({ nummer, lineKey, value, onChange }: { nummer: stri
   );
 }
 
-/** Textzeile nach der Position (#1210): mehrzeilig und formatierbar wie die Beschreibung; leer gelassen steht keine auf dem Blatt */
+/**
+ * Textzeile nach der Position (#1210): mehrzeilig und formatierbar wie die Beschreibung; leer gelassen steht keine auf dem
+ * Blatt. Der Name steht darüber, sonst sähe sie wie eine zweite Beschreibung aus
+ */
 export function LineText({ nummer, lineKey, value, onChange }: { nummer: string; lineKey: number; value: string; onChange: (text: string) => void }) {
   return (
-    <FormattedTextarea
-      className="line-detail"
-      data-text-key={lineKey}
-      rows={Math.min(6, value.split("\n").length)}
-      aria-label={`Textzeile nach Position ${nummer}`}
-      placeholder="Textzeile ohne Menge und Preis"
-      value={value}
-      maxLength={LINE_DETAIL_MAX}
-      onChange={(e) => onChange(e.target.value)}
-    />
+    <Field label="Textzeile">
+      {(control) => (
+        <FormattedTextarea
+          {...control}
+          className="line-detail"
+          data-text-key={lineKey}
+          rows={Math.min(6, value.split("\n").length)}
+          aria-label={`Textzeile nach Position ${nummer}`}
+          placeholder="Ohne Menge und Preis"
+          value={value}
+          maxLength={LINE_DETAIL_MAX}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Field>
   );
 }
 

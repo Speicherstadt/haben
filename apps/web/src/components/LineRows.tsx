@@ -183,11 +183,11 @@ function Alternativen<L extends Position>(props: {
   );
 }
 
-/** Textzeile unter ihrer Position (#1210): Teil der Position, wandert mit ihr */
+/** Textzeile unter ihrer Position (#1210): Teil der Position, wandert mit ihr und rückt mit einer Alternative ein */
 function TextRow({ line, nummer, update }: { line: Position; nummer: string; update: (key: number, text: string | null) => void }) {
   if (line.textAfter == null) return null;
   return (
-    <div className="line-row line-text-row">
+    <div className={line.kind === "alternative" ? "line-row line-text-row line-alternative" : "line-row line-text-row"}>
       <LineText nummer={nummer} lineKey={line.key} value={line.textAfter} onChange={(text) => update(line.key, text)} />
       <RemoveButton name={`Textzeile nach Position ${nummer} entfernen`} tip="Textzeile entfernen" onClick={() => update(line.key, null)} />
     </div>

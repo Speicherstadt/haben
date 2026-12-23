@@ -107,12 +107,14 @@ Der Zeilenbetrag ist Menge mal Einzelpreis, kaufmännisch auf Cent gerundet. Er 
 
 In einer Rechnung, einem Angebot, einer Auftragsbestätigung, einer Vorlage für wiederkehrende Rechnungen und einem Lieferschein ohne Auftragsbestätigung kopierst du eine Position über **⋯ → Duplizieren**. Die Kopie lässt sich getrennt bearbeiten. Alternativen bleiben bei ihrer Hauptposition. Endet die ursprüngliche Position mit einer Zwischensumme, steht die Kopie dahinter.
 
+<a id="überschriften-zwischensummen-und-paketpreise"></a>
+
 ### Überschriften, Textzeilen, Zwischensummen und Paketpreise
 
 **Überschrift**, **Textzeile** und **Zwischensumme** unter den Positionen hängen eine Überschrift mit neuer Position, einen Text bzw. eine Zwischensumme ans Ende. Mitten in der Liste gliedert das Menü `⋯` an jeder Position die Rechnung, etwa für ein Paket, das der Kunde nur zusammen bezahlt:
 
 - **Überschrift darüber einfügen:** eine eigene Zeile über der Position, z. B. „Paket Website“. Sie beginnt eine Gruppe; der Griff an der Überschrift verschiebt die ganze Gruppe. Zeigst du auf die Überschrift, umrahmt ein Rahmen, was mitwandert.
-- **Textzeile darunter einfügen:** ein Text zwischen zwei Positionen ohne Nummer, Menge und Preis, z. B. „Lieferung in zwei Teilen“, bis 2000 Zeichen, mit [Formatierung und Listen](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen). Er gehört zu seiner Position und wandert mit ihr; entfernst du die Position, geht er mit. **Duplizieren** kopiert ihn nicht. Leer gelassen steht keine Zeile auf dem Blatt.
+- **Textzeile darunter einfügen:** ein Text zwischen zwei Positionen ohne Nummer, Menge und Preis, z. B. „Lieferung in zwei Teilen“, bis 2000 Zeichen, mit [Formatierung und Listen](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen). Je Position geht einer, eine Zwischensumme steht dahinter. Er gehört zu seiner Position und wandert mit ihr; entfernst du die Position, geht er mit. **Duplizieren** kopiert ihn nicht. Leer gelassen steht keine Zeile auf dem Blatt.
 - **Zwischensumme darunter einfügen:** eine Zeile mit der Summe seit der vorigen Zwischensumme, sonst seit der ersten Position; mit gegliederter Nummerierung (unten) ab der Überschrift der Gruppe.
 - **Preis ausblenden:** Einzelpreis, Betrag und Rabatt der Position bleiben im PDF leer; sie zählt trotzdem in den Summen. Über der Position steht dann „Preis ausgeblendet“.
 
@@ -122,7 +124,7 @@ Mit **Positionen nach Überschriften nummerieren (1, 2.1, 2.2)** zählt Haben ge
 
 In der E-Rechnung fasst Haben Positionen ohne Preis zu einer Pauschale zusammen, das PDF zeigt sie einzeln; das ist zulässig, solange beide dieselben Leistungen und dasselbe Entgelt je Steuersatz nennen ([Abschn. 14c.1 Abs. 4a UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57), [§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Steht eine Position ohne Preis allein in ihrer Pauschale, nennt die E-Rechnung ihren Betrag; das zeigt der Editor an der Position.
 
-Eine Textzeile steht in der E-Rechnung als Hinweis zur Rechnung nach dem Kopftext, mit der Position davor: „Nach Pos. 2: Lieferung in zwei Teilen“. Eine eigene Position kann sie dort nicht sein, weil die Norm EN 16931 an jeder Position Menge und Preis verlangt.
+Eine Textzeile steht in der E-Rechnung als Hinweis zur Rechnung nach dem Kopftext, mit der Position davor: „Nach Pos. 2: Lieferung in zwei Teilen“. Gehört die Position zu einer Pauschale, steht deren Nummer da, also die ihrer ersten Position. Eine eigene Position kann die Textzeile dort nicht sein, weil die Norm EN 16931 an jeder Position Menge und Preis verlangt ([XRechnung 3.0.2, Regeln BR-22 und BR-26](https://xeinkauf.de/app/uploads/2024/07/XRechnung-v3.0.2.pdf#page=75)).
 
 ### Nettopreise oder Bruttopreise
 
