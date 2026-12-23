@@ -94,9 +94,14 @@ export async function betriebsStatus(options: BetriebsStatusOptions = {}): Promi
     eric,
     backup,
     speicher,
-    summary: { eric: ericKurz(eric), backup: sicherungKurz(backup), speicher: speicherKurz(speicher) },
+    summary: { eric: ericKurz(eric), backup: sicherungKurz(backup) + archivHinweis(overview), speicher: speicherKurz(speicher) },
     zeichen,
   };
+}
+
+// Nur der feste Hinweis für den Betreiber, keine freien Meldungen des Backup-Programms in die Instanzenliste.
+function archivHinweis(uebersicht: BackupOverview): string {
+  return uebersicht.lastBackup?.message.endsWith("Jahresarchive fehlen oder sind unvollständig.") ? " (Jahresarchive unvollständig)" : "";
 }
 
 /** Speicher kurz, in KB, MB oder GB wie die Dateigrößen in der App */

@@ -1,6 +1,8 @@
 import { eq, sql } from "drizzle-orm";
+import { runReadOnly } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
+import { datevBackup } from "../auswertungen/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { abgegebeneFeststellung, euerYear, gbrReport, mitGewerbesteuer } from "../jahreserklaerung/index.ts";
 import { procedureMarkdown } from "../verfahrensdoku/index.ts";
@@ -45,8 +47,8 @@ import { kalenderjahr } from "@haben/core";
 const encoder = new TextEncoder();
 
 /** Das ZIP-Archiv eines Kalenderjahrs als Byte-Stücke */
-export function exportYear(year: number, now = new Date()): AsyncGenerator<Uint8Array> {
-  return zipArchive(withIndex(withProcedure(yearFiles(year, now), now), year), now);
+export function exportYear(year: number, now = new Date(), problems: string[] = []): AsyncGenerator<Uint8Array> {
+  return zipArchive(withIndex(withProcedure(yearFiles(year, now, problems), now), year), now);
 }
 
 /** Hängt die Verfahrensdokumentation in der Fassung beim Erstellen des Archivs an (#860, GoBD Rz. 154), wie unter Einstellungen › Prüfung und Betrieb */
@@ -98,11 +100,10 @@ export async function exportYears(now = new Date()): Promise<number[]> {
   return [...years].sort((a, b) => b - a);
 }
 
-async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> {
+async function* yearFiles(year: number, now: Date, problems: string[]): AsyncGenerator<ArchiveFile> {
   // Beginn des Exports nach der Uhr der Datenbank: Importe danach zählen für den Altbestand nicht (export-legacy-bank.ts)
   const [start] = await db.execute<{ at: string }>(sql`select clock_timestamp() as at`);
   const [company] = await db.select().from(schema.company).where(eq(schema.company.id, 1));
-  const problems: string[] = [];
   await refreshOwnAccountNames();
 
   yield { path: "LIESMICH.txt", content: encoder.encode(readme(year, now, company)), compress: true };
@@ -146,4 +147,34 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   if (problems.length > 0) {
     yield { path: "FEHLER.txt", content: encoder.encode(`Beim Erstellen des Archivs fehlten Dateien:\n\n${problems.join("\n")}\n`), compress: true };
   }
+}
+
+/** Auch das Lesen jedes ZIP-Stücks bleibt im Nur-Lese-Kontext. Anders als beim Download zählt ein Archiv mit FEHLER.txt nicht als Sicherung. */
+export async function* backupArchive(year: number, now = new Date()): AsyncGenerator<Uint8Array> {
+  const zip = zipArchive(backupFiles(year, now), now);
+  try {
+    for (;;) {
+      const part = await runReadOnly(() => zip.next());
+      if (part.done) return;
+      yield part.value;
+    }
+  } finally {
+    await runReadOnly(() => zip.return(undefined));
+  }
+}
+
+async function* backupFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> {
+  const { bytes, hinweise } = await datevBackup(year, now);
+  const path = "datev/EXTF_Buchungsstapel.csv";
+  const problems: string[] = [];
+  const files = yearFiles(year, now, problems);
+  for await (const file of withIndex(withProcedure(files, now), year)) {
+    if (file.path === "LIESMICH.txt" && file.content instanceof Uint8Array) {
+      const anhang = encoder.encode(["", path, ...hinweise, ""].join("\n"));
+      yield { ...file, content: Buffer.concat([file.content, anhang]) };
+    } else yield file;
+  }
+  if (problems.length) throw new Error("Unvollständiges Jahresarchiv.");
+  // EXTF hat zwei Kopfzeilen und einen anderen Zeichensatz, gehört also nicht in die index.xml der CSV-Tabellen.
+  yield { path, content: bytes, compress: true };
 }

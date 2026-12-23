@@ -35,6 +35,31 @@ Ergebnis und Ziel stehen unter **Einstellungen › Prüfung und Betrieb** und in
 > - `BETTER_AUTH_SECRET` (Compose: `AUTH_SECRET`, Quadlet-Secret: `haben-auth-secret`): Ohne ihn sind Authenticator-Schlüssel und Wiederherstellungscodes nicht lesbar; die Passwort-Anmeldung mit aktiviertem Authenticator scheitert. Ein vorhandener Passkey bleibt nutzbar.
 > - `RESTIC_PASSWORD` (Quadlet-Secret: `haben-restic-password`): Ohne dieses Passwort lässt sich das Backup nicht öffnen.
 
+### Jahresarchive ohne Haben lesen
+
+Mit der aktuellen Vorlage sichert der Backup-Dienst zusätzlich zwei [Jahresarchive](exporte.md#jahresexport) als `Haben-<Jahr>.zip`, für das laufende und das vorige Kalenderjahr. Ältere Jahre bleiben im Dump und in den Belegdateien. Die App muss während des Exports laufen. Der Export folgt auf den Dump. Eine Änderung während des Laufs kann schon im ZIP stehen.
+
+- Im ZIP liegen die Originale, `buchungen/journal.csv` und der [DATEV-Stapel](exporte.md#datev-export-für-die-steuerberatung) unter `datev/EXTF_Buchungsstapel.csv`. Der Stapel gehört zum laufenden bzw. vorigen **Wirtschaftsjahr**. Die genauen Daten stehen in `LIESMICH.txt`.
+- Fehlt die Berater- oder Mandantennummer, nennt `LIESMICH.txt` den Platzhalter, den die Kanzlei vor dem Import ersetzen muss. Das Backup vergibt keine Personenkonten. Fehlt bei eingeschalteten Personenkonten auch nur eine festgeschriebene Nummer, verwendet der ganze Stapel die Sammelkonten.
+- Das Erstellen kostet Zeit und vorübergehend Platz für beide ZIPs neben dem Dump. Mit `BACKUP_EXPORT=false` beim Dienst `backup` schaltest du es ab. Mit `STORAGE_ENCRYPTION_KEY` entfällt der Export immer, damit Belege im Backup nur mit diesem Schlüssel lesbar bleiben.
+- Bei einem Exportfehler sichert restic weiterhin Dump, Belegdateien und jedes vollständige ZIP. Den Hinweis findest du in `haben status` und unter `lastRun.message` in `/var/lib/haben-backup/status.json` im Backup-Container. Prüfe, ob die App läuft und nur App und Backup dasselbe Volume unter `/run/haben-export` haben. Wer auf den Socket darin zugreifen kann, kann die Archive lesen.
+
+Für den Notfall brauchst du nur restic, die Adresse und Zugangsdaten des Repositorys und das Backup-Passwort. So holst du die Archive auf einem zweiten Rechner aus einem Snapshot. Setze `RESTIC_REPOSITORY` auf dein Ziel und ersetze `SNAPSHOT` durch die Kennung aus der Liste und `2026` durch das gewünschte Jahr.
+
+```bash
+umask 077
+export RESTIC_REPOSITORY=/pfad/zum/repository
+restic snapshots --tag haben
+ziel=$(mktemp -d)
+restic restore SNAPSHOT --target "$ziel" --include '/var/lib/haben-backup/stand/Haben-*.zip'
+cd "$ziel/var/lib/haben-backup/stand"
+unzip Haben-2026.zip -d 2026
+cd 2026
+sha256sum -c pruefsummen.sha256
+```
+
+Die ZIPs und die entpackten Dateien sind unverschlüsselt. Bewahre sie geschützt auf und lösche sie nach Gebrauch.
+
 ### Uhrzeit des Backups ändern
 
 Laufen viele Instanzen auf einem Server, verteilst du die Zeiten, damit nicht alle Backups gleichzeitig Platte, Prozessor und Backup-Ziel belasten.
