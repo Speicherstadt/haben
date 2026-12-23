@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankKennungen, gegenbuchungUeberReferenz, gemeinsameReferenz, mitReferenzabgleich, type ReferenzSeite } from "./matching.ts";
+import { bankKennungen, gegenbuchungUeberReferenz, gemeinsameReferenz, mitReferenzabgleich, type ReferenzSeite } from "./matching-referenz.ts";
 
 /*
  * Abgleich über die Referenz (#1949): Bankzeile und Umsatz im Konto des Zahlungsdienstleisters nennen dieselbe Kennung.
