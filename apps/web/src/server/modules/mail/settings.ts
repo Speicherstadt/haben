@@ -9,7 +9,7 @@ import {
   type MailTemplateKind,
   type MailTemplates,
 } from "@haben/core";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
@@ -330,7 +330,7 @@ export async function saveMailTemplates(actor: string, input: MailTemplatesInput
     tx
       .update(schema.mailSettings)
       .set({ templates: data.templates, namedTemplates: data.namedTemplates, updatedAt: new Date() })
-      .where(eq(schema.mailSettings.id, 1))
+      .where(and(eq(schema.mailSettings.id, 1), ne(schema.mailSettings.transport, "instance")))
       .returning({ id: schema.mailSettings.id }),
   );
   if (updated.length === 0) throw new MailError("Richte zuerst den E-Mail-Zugang ein, dann lassen sich Vorlagen speichern.");

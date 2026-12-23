@@ -12,7 +12,8 @@ Rechnungen, Buchungen und Bankumsätze aus dem Testen lassen sich nicht löschen
 - Firmendaten mit Mahnwesen, Privatanteilen und DATEV-Nummern, persönliche Angaben, ausgeblendete Bereiche, den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) sowie den [Mindestbestand](liquiditaet.md), den Schalter für Löhne und den Schalter für das Zahlungsverhalten der Liquiditätsvorschau
 - Beleggestaltung mit Logo, Briefpapier, eigenen Layouts und [eigenen Schriften](belegvorlagen.md#eigene-schriften), je [Markenprofil](beleggestaltung.md#markenprofile)
 - Nummernformate, Vorlagen für den Zahlungsplan, Standardanhänge für Angebote, Format und nächste Kundennummer
-- Absender, Antwortadresse und Vorlagen der E-Mails, [Erinnerungen an Fristen](fristen.md#erinnerungen-per-e-mail), Textbausteine, eigene Konten, eigene Seiten und die Angaben zur Verfahrensdokumentation
+- Bei einem eigenen gespeicherten E-Mail-Zugang auch Absender, Antwortadresse, Vorlagen und [Erinnerungen an Fristen](fristen.md#erinnerungen-per-e-mail). Gibt nur die Instanz den Zugang vor, fehlen diese Einstellungen im ZIP.
+- Textbausteine, eigene Konten, eigene Seiten und die Angaben zur Verfahrensdokumentation
 - [Weitere Zahlungskonten](rechnungen-zahlung.md#zahlungskonto), Einheiten, Artikel und Kontakte mit Ansprechpartnern, [Tags](kontakte.md#tags) und bevorzugtem Zahlungskonto
 
 Nicht darin sind Kostenstellen mit ihren Sphären und Betrieben (die Schalter dafür bleiben aus), Zugangsdaten und Schlüssel (ELSTER-Zertifikat, E-Mail, Kontoabruf, Zahlungsdienstleister, KI, API-Tokens), Zugänge und Passkeys, die Zählerstände der Nummern, Bankkonten, Personal, Darlehen, Mandate, wiederkehrende Vorgänge, alles Gebuchte und der [Sammelkreditor](exporte.md#personenkonten) des DATEV-Exports; trag ihn in der neuen Instanz wieder ein. Das ZIP enthält Steuernummer, Steuer-ID und Bankverbindung. Bewahre es so sicher auf wie ein Backup; herunterladen kann es nur der Inhaber.
@@ -21,7 +22,7 @@ Nimm für beide Instanzen dieselbe Version von Haben: Aktualisiere die Testinsta
 
 ## In der neuen Instanz
 
-1. [Konto anlegen](einrichtung.md#konto-anlegen). Soll der E-Mail-Versand Absender, Antwortadresse, Vorlagen und Erinnerungen mitbringen, richte ihn jetzt unter **Einstellungen › E-Mail** ein ([E-Mail-Versand](einrichtung-email.md)). Bleibt bei Microsoft 365 das Feld **Postfach** leer, behält diese Instanz ihre Absenderadresse, denn aus deren Postfach sendet Haben.
+1. [Konto anlegen](einrichtung.md#konto-anlegen). Gibt die neue Instanz den [E-Mail-Zugang](einrichtung-email.md#zugang-der-instanz) vor, überspringt Haben beim Übernehmen alle E-Mail-Einstellungen. Andernfalls richte jetzt unter **Einstellungen › E-Mail** den [E-Mail-Versand](einrichtung-email.md) ein, damit Haben Absender, Antwortadresse, Vorlagen und Erinnerungen übernehmen kann. Bleibt bei Microsoft 365 das Feld **Postfach** leer, behält diese Instanz ihre Absenderadresse, denn aus deren Postfach sendet Haben.
 2. Unter **Einstellungen › Export** in der Karte **Einstellungen übernehmen** mit **Datei übernehmen …** das ZIP wählen und bestätigen. Haben prüft die Prüfsummen von `einstellungen.json` und jeder Datei daneben und jeden Wert wie im Formular und übernimmt alles oder nichts; ein Fehler nennt den Eintrag. Schon eingetragene Firmendaten und Gestaltung ersetzt das ZIP, ein Markenprofil gleichen Namens ebenso.
 3. Braucht ein eigenes Layout Pakete, unter **Einstellungen › Beleggestaltung** **Pakete neu laden**; bis dahin lässt sich mit dem Layout nichts erzeugen.
 

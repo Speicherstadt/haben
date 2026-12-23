@@ -33,7 +33,7 @@ Zum Ändern anderer Angaben das Passwortfeld leer lassen.
 
 Steht der [SMTP-Zugang in der Konfiguration der Instanz](installation-konfiguration.md#e-mail-zugang-der-instanz), gilt er für alle Mails. Ein in Haben gespeicherter Zugang ruht so lange. Unter **E-Mail-Versand** kannst du eine Test-Mail senden. Die Absenderadresse kommt aus `HABEN_MAIL_FROM`, der Name aus derselben Angabe oder aus den Firmendaten.
 
-Unter **Antworten, Ablage und Erinnerungen** wählst du Antwortadresse, Ordner für gesendete Mails und Empfänger der Erinnerungen. Der Server für die Ablage ergibt sich aus dem SMTP-Server wie oben. Ohne eingetragenen Empfänger nimmt Haben die Adresse des lokalen Inhabers. Bei SSO trägst du den Empfänger vor dem ersten Test ein. Deine Vorlagen änderst du wie bisher.
+Unter **Antworten, Ablage und Erinnerungen** wählst du Antwortadresse, Ordner für gesendete Mails und Empfänger der Erinnerungen. Der Server für die Ablage ergibt sich aus dem SMTP-Server wie oben. Ohne eingetragenen Empfänger nimmt Haben die Adresse des lokalen Inhabers. Bei SSO trägst du den Empfänger vor dem ersten Test ein. Deine Vorlagen änderst du wie bisher. Beim [Wechsel in den Echtbetrieb](einrichtung-echtbetrieb.md#in-der-neuen-instanz) gelten für die Übernahme eigene Regeln.
 
 ## Versand über den Betreiber
 
@@ -135,7 +135,7 @@ Ein eigener Bereich hält das Lesen vom Senden getrennt: Die App liest dann nur 
 | „Die App darf das Postfach … nicht lesen“ (403) | Die Rolle `Application Mail.ReadWrite` fehlt für dieses Postfach, oder die Änderung ist noch nicht wirksam (bis zu 2 Stunden) |
 | „Das Postfach … oder der Ordner wurde nicht gefunden“ (404) | Adresse des Postfachs falsch, bei einer Alias-Adresse den Benutzerprinzipalnamen eintragen. Kommt sie nur einmal, wurde wohl eine Mail während des Abrufs in Outlook verschoben; der nächste Abruf holt den Rest |
 | „Den Ordner … gibt es im Postfach … nicht“ | Ordnername falsch geschrieben; Unterordner mit „/“ angeben |
-| „Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand“ | Der Versand läuft über SMTP; für den Abruf muss er über Microsoft 365 laufen |
+| „Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand“ | Für den Abruf muss ein Zugang zu Microsoft 365 gespeichert sein. Die Instanz kann für den Versand trotzdem SMTP vorgeben. |
 | „Die Liste aus dem Postfach … hat mehr als 50 Seiten“ | Mehr als 50.000 ungelesene Mails im Ordner. Alte Mails als gelesen markieren oder einen eigenen Ordner für Belege nehmen |
 
 In der Oberfläche hinterlegtes SMTP-Passwort, Client Secret und privater Schlüssel liegen verschlüsselt in der Datenbank; sie stehen nicht im Audit-Log und werden nie angezeigt. Tenant, Client, Fingerabdruck und Postfach stehen im Audit-Log, sie sind keine Geheimnisse. Sichere `HABEN_ENCRYPTION_KEY` wie sonst getrennt vom Backup.

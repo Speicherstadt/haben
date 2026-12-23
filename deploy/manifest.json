@@ -184,7 +184,7 @@
         "description": "SMTP-Server für alle ausgehenden E-Mails.",
         "type": "string",
         "maxLength": 253,
-        "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+        "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
       },
       "HABEN_MAIL_SMTP_PORT": { "ebene": "instanz", "description": "Port für SMTP, meist 465 oder 587.", "type": "string", "pattern": "^[0-9]{1,5}$" },
       "HABEN_MAIL_SMTP_SECURE": {
@@ -216,7 +216,7 @@
         "description": "IMAP-Server für das Belegpostfach.",
         "type": "string",
         "maxLength": 253,
-        "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+        "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
       },
       "HABEN_MAIL_IMAP_PORT": { "ebene": "instanz", "description": "Port für IMAP, meist 993 oder 143.", "type": "string", "pattern": "^[0-9]{1,5}$" },
       "HABEN_MAIL_IMAP_SECURE": {
