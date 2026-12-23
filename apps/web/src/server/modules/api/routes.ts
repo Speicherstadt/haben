@@ -29,11 +29,8 @@ import { DOCUMENT_MEDIA_TYPES, documentQuerySchema } from "./belege-schemas.ts";
 import { contactQuerySchema } from "./contacts-schemas.ts";
 import { invoiceQuerySchema } from "./schemas.ts";
 
-/*
- * Alle Endpunkte von /api/v1 an einer Stelle: Pfad, Recht, Handler und was die OpenAPI-Beschreibung über sie sagt.
- * router.ts verteilt danach, openapi.ts beschreibt danach; beides kann nicht auseinanderlaufen.
- */
-
+// Dieselben Routen bestimmen Rechte und Handler in router.ts sowie die API-Beschreibung in openapi.ts.
+// Im Nur-Lese-Modus lässt der Router nur GET zu.
 export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 /** Datei-Upload: Grenze des Bodys und was der Endpunkt annimmt; Router und OpenAPI-Beschreibung lesen dasselbe */
