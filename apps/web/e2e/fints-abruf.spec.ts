@@ -255,6 +255,44 @@ test("Ein zweiter Abruf im Seitenkopf legt nichts doppelt an; die Zeile unter Ve
   await expect(zeile("Testbank").locator(".verbindung-kennung")).toHaveText("Testbank · FinTS · DE02 …2051");
 });
 
+test("„Freigabe nötig“: „Jetzt abrufen“ im Hinweis der Bankseite und an der Zeile holt die Freigabe nach und legt nichts doppelt an (#2099)", async () => {
+  // Wie nach einem Abruf im Hintergrund, bei dem die Bank eine TAN verlangt hat
+  const wartetAufFreigabe = async () => {
+    const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+    try {
+      await sql`update fints_connections set status = 'tan'`;
+    } finally {
+      await sql.end();
+    }
+    bank.zustand.scaBeiUmsaetzen = true;
+  };
+  const freigeben = async () => {
+    await freigabe().getByLabel("TAN", { exact: true }).fill("123456");
+    await freigabe().getByRole("button", { name: "TAN senden" }).click();
+    await expect(abruf().getByText("Testbank, 0 neue Umsätze.")).toBeVisible();
+  };
+  const vorher = await umsaetzeInHaben();
+
+  await wartetAufFreigabe();
+  await gehe(page, "/bank?filter=alle");
+  const hinweis = page.locator(".konto-hinweis");
+  await expect(hinweis).toContainText("Die Bank wartet auf eine Freigabe, etwa eine TAN.");
+  await hinweis.getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  await freigeben();
+  await expect(hinweis).toHaveCount(0);
+  expect(await umsaetzeInHaben()).toEqual(vorher);
+
+  await wartetAufFreigabe();
+  await gehe(page, "/einstellungen?bereich=bank");
+  const status = zeile("Testbank").locator(".spalte-status");
+  await expect(status).toHaveText("Freigabe nötig");
+  // Der Knopf zum Status, nicht das Symbol daneben („… jetzt abrufen“)
+  await zeile("Testbank").getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  await freigeben();
+  await expect(status).toHaveText("Aktiv");
+  expect(await umsaetzeInHaben()).toEqual(vorher);
+});
+
 // Bis #1951 klappte der Knopf „Über FinTS verbinden“ oben das Formular auch zu; das tut jetzt „Abbrechen“ im Formular
 test("„Bank hinzufügen › FinTS“ öffnet nach abgebrochenem „Zugang ändern“ ein leeres Formular", async () => {
   await gehe(page, "/einstellungen?bereich=bank");
