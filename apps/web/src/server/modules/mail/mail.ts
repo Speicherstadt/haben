@@ -45,6 +45,8 @@ export interface Message {
   html: string;
   attachments?: { filename: string; content: Buffer | string; contentType: string }[];
   reminderKeys?: string[];
+  /** Beim Zusammenstellen der Nachricht gewählter Weg für Mails an den Inhaber. */
+  systemversand?: boolean;
   invoiceId?: string;
   dunningId?: string;
   quoteId?: string;
@@ -82,6 +84,11 @@ async function versenden(settings: Sender, mail: OutgoingMail): Promise<Versand>
 /** Auch nach einer längeren Prüfung die Zieladresse vor dem Versand neu ermitteln. Kein Ausweichen bei einem Fehler des eigenen Zugangs. */
 async function senderFor(message: Message): Promise<Sender | null> {
   const settings = await loadMailSettings();
+  if (message.systemversand !== undefined) {
+    const gewechselt = message.systemversand !== !settings || (settings && settings.reminderTo !== message.to);
+    const gestoppt = settings && ((message.kind === "fristen" && !settings.remindersEnabled) || (message.kind === "pruefwert" && !settings.pruefwertMail));
+    if (gewechselt || gestoppt) throw new MailError("Die E-Mail-Einstellungen haben sich geändert. Die Nachricht wurde nicht gesendet.");
+  }
   if (settings) return settings;
   if (!["test", "fristen", "pruefwert"].includes(message.kind) || message.cc || message.bcc || message.attachments?.length) return null;
   const { HABEN_SYSTEM_SMTP_URL: system, HABEN_SYSTEM_MAIL_FROM: fromAddress } = env();
@@ -136,7 +143,14 @@ export async function sendTestMail(actor: string) {
   const settings = await loadReminderSettings();
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
   const text = `Diese Test-Mail kommt von Haben (${baseUrl()}). Der E-Mail-Zugang funktioniert.`;
-  return send(actor, { kind: "test", to: settings.reminderTo, subject: "Haben: Test-Mail", text, html: `<p>${escapeHtml(text)}</p>` });
+  return send(actor, {
+    kind: "test",
+    to: settings.reminderTo,
+    systemversand: "system" in settings,
+    subject: "Haben: Test-Mail",
+    text,
+    html: `<p>${escapeHtml(text)}</p>`,
+  });
 }
 
 /** Stunde in Berlin, damit Erinnerungen nicht nachts kommen */

@@ -114,7 +114,7 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
   });
   const mail = fristenMail(neu, ustIds, today, zusatz);
   const reminderKeys = [...neu.map((n) => n.key), ...ustIds.map((u) => `ustid:${u.bestaetigungId}`)];
-  const result = await send(MAIL_ACTOR, { kind: "fristen", to: settings.reminderTo, ...mail, reminderKeys });
+  const result = await send(MAIL_ACTOR, { kind: "fristen", to: settings.reminderTo, systemversand: "system" in settings, ...mail, reminderKeys });
   if (!result.ok) throw new MailError(`Erinnerung nicht gesendet: ${result.error}`);
   return { sent: neu.length };
 }

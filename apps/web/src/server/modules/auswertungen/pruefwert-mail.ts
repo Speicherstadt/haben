@@ -155,7 +155,15 @@ export async function runDuePruefwertMail(now = new Date(), zusatz?: () => Promi
     `<p><small>${escapeHtml(hinweis)}</small></p>`,
   ].join("\n");
   const subject = mitBefund ? `Haben: Änderungsprotokoll mit Befunden (Nr. ${head.seq})` : `Haben: Prüfwert des Änderungsprotokolls (Nr. ${head.seq})`;
-  const result = await send(MAIL_ACTOR, { kind: "pruefwert", to: settings.reminderTo, subject, text, html, reminderKeys: [String(head.seq), head.hash] });
+  const result = await send(MAIL_ACTOR, {
+    kind: "pruefwert",
+    to: settings.reminderTo,
+    systemversand: "system" in settings,
+    subject,
+    text,
+    html,
+    reminderKeys: [String(head.seq), head.hash],
+  });
   if (!result.ok) throw new MailError(`Prüfwert nicht gesendet: ${result.error}`);
   return {
     seq: head.seq,
