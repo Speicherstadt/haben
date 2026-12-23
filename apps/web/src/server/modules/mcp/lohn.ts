@@ -44,14 +44,14 @@ async function anmeldungen(monat: string, zahltage: readonly string[], today: st
   const liste = [];
   for (const { zeitraum, lohnDesMonats } of zeitraeume.values()) {
     const o = await lstaOverview(zeitraum, today);
-    const stand = anmeldungStand(o);
+    const status = anmeldungStand(o);
     liste.push({
       zeitraum: o.key,
       bezeichnung: o.label,
       enthaeltLohnDesMonats: lohnDesMonats,
       frist: o.frist,
-      stand,
-      ueberfaellig: (stand === "nicht_uebermittelt" || stand === "berichtigung_noetig") && o.frist < today,
+      status,
+      ueberfaellig: (status === "nicht_uebermittelt" || status === "berichtigung_noetig") && o.frist < today,
       gesamtbetrag: o.kennzahlen ? euro(o.kennzahlen.kz83) : null,
       // Nur ob, nicht was: Die Texte können Angaben zu einer Person nennen
       hinweiseAufDerSeite: o.issues.some((i) => i.tone !== "info"),
@@ -66,9 +66,9 @@ export const LOHN_TOOLS: McpTool[] = [
     name: "lohn",
     title: "Lohn",
     description:
-      "Stand der Lohnabrechnung eines Monats wie die Seite Personal › Lohn: je Mitarbeiter Name, Personalnummer und stand, ohne Beträge. stand ist offen (noch " +
+      "Stand der Lohnabrechnung eines Monats wie die Seite Personal › Lohn: je Mitarbeiter Name, Personalnummer und status, ohne Beträge. status ist offen (noch " +
       "keine Abrechnung), entwurf, festgeschrieben (noch nicht gebucht), gebucht, storniert (ohne neue Abrechnung), nicht_abrechenbar (Grund auf der Seite) oder " +
-      "extern (rechnet ein Lohnbüro ab). Ein Vermerk „Kein Lohn in Haben“ ändert den stand nicht. lohnsteuerAnmeldungen gilt für die ganze Firma je " +
+      "extern (rechnet ein Lohnbüro ab). Ein Vermerk „Kein Lohn in Haben“ ändert den status nicht. lohnsteuerAnmeldungen gilt für die ganze Firma je " +
       "Anmeldungszeitraum, mit Frist und Gesamtbetrag: der Zeitraum, in dem der Monat liegt, und der seiner Zahltage, denn angemeldet wird nach dem Zahltag. " +
       "ohne_abrechnung heißt, dass im Zeitraum keine festgeschriebene Abrechnung ihren Zahltag hat; Entwürfe zählen nicht, deshalb dann 0 € und nicht überfällig, " +
       "auch nach der Frist. nicht_uebermittelt heißt nur, dass Haben nichts gesendet hat; eine Abgabe in Mein ELSTER kennt Haben nicht. offeneLohnverbindlichkeiten gilt am " +
@@ -98,7 +98,7 @@ export const LOHN_TOOLS: McpTool[] = [
         mitarbeiter: eintraege.map((zeile) => ({
           personalnummer: zeile.employee.personalnummer,
           name: zeile.employee.name,
-          stand: abrechnungStand(zeile),
+          status: abrechnungStand(zeile),
         })),
         lohnsteuerAnmeldungen,
         offeneLohnverbindlichkeiten: { datum: today, summe: euro(saldo + saldoLohnsteuer + saldoSozialversicherung) },
