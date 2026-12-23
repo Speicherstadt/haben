@@ -349,7 +349,7 @@ Bei [Pauschalen](pauschalen.md#buchung-und-storno) steht nur KOST1 zur Wahl.
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 
-Bei [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem) wählst du KOST1 und KOST2 beim Übernehmen einmal für die ganze Rechnung. Storno und Korrektur übernehmen sie.
+Bei [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem) wählst du KOST1 und KOST2 beim Übernehmen einmal für die ganze Rechnung.
 
 Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank.md#direkt-buchen) und Bareinnahme ohne Rechnung tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht. Bei Buchungen erhaltener [Anzahlungen vor Leistung](#anzahlungen-vor-leistung) bei Bilanzierung bleibt die Steuer ohne Kostenstelle. Bei einer Rechnung mit mehreren Kostenstellen teilt Haben die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht. Der [DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) beschreibt, wie der Stapel damit umgeht.
 
