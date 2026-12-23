@@ -186,6 +186,7 @@ openssl rand -base64 32 | tr -d '\n' | podman secret create haben-restic-passwor
 | `haben-encryption-key` | `HABEN_ENCRYPTION_KEY` | Schlüssel für ELSTER-Zertifikat und die API-Schlüssel für Lexoffice und sevDesk |
 | `haben-restic-password` | `RESTIC_PASSWORD` (in `haben-backup`) | Verschlüsselt das Backup |
 | `haben-storage-key` (optional) | `STORAGE_ENCRYPTION_KEY` | Verschlüsselt die Belegdateien, siehe [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln) |
+| `haben-system-smtp` (optional) | `HABEN_SYSTEM_SMTP_URL_FILE` | [Systemversand](installation-konfiguration.md#systemversand) für Prüfwert, Fristen und Test-Mail an den Inhaber. Dazu `HABEN_SYSTEM_MAIL_FROM` in `haben.env` setzen |
 | `haben-anthropic-key` (optional) | `ANTHROPIC_API_KEY` | Für die KI-Auslesung, siehe [KI-Auslesung (Anthropic)](installation-anbindungen.md#ki-auslesung-anthropic) |
 | `haben-extraction-key` (optional) | `EXTRACTION_API_KEY` | Schlüssel eines eigenen KI-Dienstes, falls er einen verlangt, siehe [OpenAI-kompatible Schnittstelle](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle) |
 | `haben-oidc-client-secret` (optional) | `OIDC_CLIENT_SECRET` | Clientsecret für den SSO-Modus, siehe [Single Sign-on](installation-sso.md) |
