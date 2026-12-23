@@ -264,7 +264,7 @@ Bei Gleichstand gilt die zuletzt gebuchte Kategorie. Von der Beschreibung zähle
 
 Diese Fälle weichen ab:
 
-- **Nur eine Kategorie:** Bei [Fremdwährung](belege-ausland.md#fremdwährung), [innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) und einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) schlägt Haben eine Kategorie für den ganzen Beleg vor, denn mehrere lassen sich dort nicht buchen.
+- **Nur eine Kategorie:** Bei [Fremdwährung](belege-ausland.md#fremdwährung), [innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) und einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) schlägt Haben eine Kategorie für den ganzen Beleg vor, denn mehrere lassen sich dort nicht buchen. Wählst du den Erwerb erst danach, gib allen Positionen dieselbe Kategorie.
 - **Anlagegüter:** War eine Position bisher ein Anlagegut, bleibt sie im Vorschlag eines. Stehen andere Positionen daneben, erfasst du sie als eigenen Beleg.
 - **Eigene Konten:** Haben schlägt nur die Kategorie vor. Das [eigene Konto](buchhaltung.md#eigene-konten) wählst du selbst.
 - **Privatentnahme** schlägt Haben nie vor. Eine private Position stellst du jedes Mal selbst um.

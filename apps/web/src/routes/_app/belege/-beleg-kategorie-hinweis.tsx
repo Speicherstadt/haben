@@ -8,13 +8,13 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 const EINE_KATEGORIE = {
-  ig_erwerb: "innergemeinschaftlichem Erwerb",
-  fremdwaehrung: "Fremdwährung",
-  abrechnung: "einer Abrechnung über einen Zeitraum",
+  ig_erwerb: "Mit innergemeinschaftlichem Erwerb bucht Haben alle Positionen auf eine Kategorie. Mehrere gehen noch nicht.",
+  fremdwaehrung: "Mit Fremdwährung bucht Haben alle Positionen auf eine Kategorie. Mehrere gehen noch nicht.",
+  abrechnung: "Die Differenz einer Abrechnung bucht Haben auf eine Kategorie. Für jede weitere gehört ein eigener Beleg.",
 };
 
-/** Womit der Beleg alle Positionen auf eine Kategorie bucht („Mit Fremdwährung …“); null, wenn mehrere gehen */
-export function eineKategorieMit(f: DocumentFormState): string | null {
+/** Warum der Beleg nur auf eine Kategorie bucht, als Satz neben „Position hinzufügen“; null, wenn mehrere gehen */
+export function eineKategorieText(f: DocumentFormState): string | null {
   const grund = nurEineKategorie({ fremd: f.foreign, reverseCharge: f.reverseCharge, abrechnung: Boolean(f.abrechnung) });
   return grund && EINE_KATEGORIE[grund];
 }
@@ -35,7 +35,7 @@ const kategorieName = (data: Detail, category: string) => data.categories.find((
 function positionsvorschlag(f: DocumentFormState, data: Detail, p: PositionState) {
   const text = positionsText(p.description);
   // hasOwn: „Constructor“ träfe sonst die geerbte Eigenschaft jedes Objekts
-  return istAnteil(p) || eineKategorieMit(f) || !Object.hasOwn(data.positionHints, text) ? undefined : data.positionHints[text];
+  return istAnteil(p) || eineKategorieText(f) || !Object.hasOwn(data.positionHints, text) ? undefined : data.positionHints[text];
 }
 
 /**

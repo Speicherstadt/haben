@@ -299,7 +299,12 @@ function anteileJeZeile(
 }
 
 /** Eine erkannte Belegzeile, auf Wunsch mit eigener Kategorie und deren Privatanteil statt der des Belegs (#3636) */
-export type Belegzeile = { description: string; taxRate: BasisPoints; net: Cents; kontierung?: { category: ExpenseCategory; privateShare: Prozent } };
+export type Belegzeile = {
+  description: string;
+  taxRate: BasisPoints;
+  net: Cents;
+  kontierung?: { category: ExpenseCategory; privateShare: Prozent } & Pick<Belegposition, "kost1Id" | "kost2Id">;
+};
 
 /**
  * Positionen aus erkannten Belegzeilen (#1975): Jede Zeile wird eine betriebliche Position mit ihrer Beschreibung. Die

@@ -66,10 +66,9 @@ export function belegzeilen(gelesen: readonly GeleseneZeile[] | null | undefined
     const taxRate = (Number(zeile.steuersatz) * 100) as 1900 | 700 | 0;
     zeilen.push({ description: beschreibung, taxRate, net: mitVorzeichen(net.cents, abrechnung ? abrechnung.kostenSign : vorzeichen(taxRate)) });
   }
+  const passt = abrechnung ? kostenzeilen(zeilen, abrechnung, betrag, warnings) : satzweisen(zeilen, amounts, betrag, warnings);
   // Ohne Zeile mit Betrag gibt es keine Aufstellung; der Beleg bleibt bei den Beträgen je Satz
-  if (zeilen.length === 0) return null;
-  if (abrechnung) return kostenzeilen(zeilen, abrechnung, betrag, warnings) ? zeilen : null;
-  return satzweisen(zeilen, amounts, betrag, warnings) ? zeilen : null;
+  return passt && zeilen.length > 0 ? zeilen : null;
 }
 
 /**
