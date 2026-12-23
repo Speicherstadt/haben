@@ -127,6 +127,14 @@ test("Am Handy (375 × 812) öffnet und schließt „Beleg“ das PDF, ohne Eing
     await datei(page, "FA-2.pdf", await fremdesPdf(page, "FA-2"));
     await angaben("FA-2");
     await expect(spalte()).toBeHidden();
+    // Ein Feld, das gerade hinter der Leiste liegt, rollt beim Fokussieren darüber (WCAG 2.4.11)
+    const faellig = page.getByLabel("Fällig am");
+    await faellig.evaluate((feld: HTMLInputElement) => {
+      window.scrollBy(0, feld.getBoundingClientRect().top - (window.innerHeight - 40));
+      feld.focus();
+    });
+    const unterkante = await faellig.evaluate((feld) => feld.getBoundingClientRect().bottom);
+    expect(unterkante).toBeLessThanOrEqual((await page.locator(".form-card > .action-bar").boundingBox())!.y);
     await karte().getByRole("button", { name: "Beleg" }).click();
     const blatt = page.getByRole("dialog");
     await geladen(blatt);
