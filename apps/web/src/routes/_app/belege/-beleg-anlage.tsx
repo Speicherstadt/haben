@@ -1,4 +1,4 @@
-import { ASSET_KINDS, ASSET_METHODS, type AssetKind, type AssetMethod, usesUsefulLife, elektroAvailable } from "@haben/core";
+import { ASSET_KINDS, ASSET_METHODS, type AssetKind, type AssetMethod, nurEineKategorie, usesUsefulLife, elektroAvailable } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { Field } from "../../../components/Field.tsx";
@@ -16,7 +16,7 @@ import {
   positionenDerAnlage,
 } from "./-beleg-anlagen.ts";
 import type { PositionState } from "./-beleg-positionen.ts";
-import { mitWaehrung, nurEineKategorie, positionsNummern } from "./-beleg-positionen-zellen.tsx";
+import { mitWaehrung, positionsNummern } from "./-beleg-positionen-zellen.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -30,10 +30,14 @@ const uebernehmen = (f: DocumentFormState, stand: AnlagenStand) => {
 };
 
 /** Wo der Beleg nur ein Anlagegut bucht (kontierungIssues), als Satzanfang; null, wenn mehrere gehen */
-const nurEinAnlagegut = (f: DocumentFormState, data: Detail): string | null => {
-  if (data.document.abrechnung) return "Bei einer Abrechnung über einen Zeitraum";
-  const grund = nurEineKategorie(f);
-  return grund && `Mit ${grund}`;
+const nurEinAnlagegut = (f: DocumentFormState): string | null => {
+  const grund = nurEineKategorie({ fremd: f.foreign, reverseCharge: f.reverseCharge, abrechnung: Boolean(f.abrechnung) });
+  return grund && NUR_EIN_ANLAGEGUT[grund];
+};
+const NUR_EIN_ANLAGEGUT = {
+  ig_erwerb: "Mit innergemeinschaftlichem Erwerb",
+  fremdwaehrung: "Mit Fremdwährung",
+  abrechnung: "Bei einer Abrechnung über einen Zeitraum",
 };
 
 /** Angaben zu den Anlagen bei Kategorie „anlage“ (#1469): eine für alle Positionen oder mehrere, je mit ihren Positionen */
@@ -41,7 +45,7 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
   const { anlagen, positionen } = f;
   const mehrere = anlagen.length > 1;
   const aufteilbar = !f.readOnly && !mehrere && positionenDerAnlage(anlagen[0]!, anlagen, positionen).length > 1;
-  const nurEine = nurEinAnlagegut(f, data);
+  const nurEine = nurEinAnlagegut(f);
   const aufteilen = () => {
     uebernehmen(f, jePositionEineAnlage(anlagen, positionen));
     // Der Knopf verschwindet; weiter geht es beim ersten Anlagegut
@@ -170,7 +174,7 @@ function Angaben({
 }
 
 /** Zu welchem Anlagegut eine Position gehört, unter ihren Feldern; erst ab zwei Anlagegütern */
-export function AnlagegutWahl({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
+export function AnlagegutWahl({ f, p, nummer }: { f: DocumentFormState; p: PositionState; nummer: number }) {
   const { anlagen, positionen } = f;
   if (f.category !== "anlage" || p.category !== "anlage" || anlagen.length < 2) return null;
   const eintraege = anlagen.map((a, i) => {
@@ -186,7 +190,7 @@ export function AnlagegutWahl({ f, data, p, nummer }: { f: DocumentFormState; da
           label={`Gehört zu, Position ${nummer}`}
           value={String(anlageDerPosition(p, anlagen)?.key)}
           options={eintraege}
-          actions={nurEinAnlagegut(f, data) ? [] : [neu]}
+          actions={nurEinAnlagegut(f) ? [] : [neu]}
           disabled={f.readOnly}
           onChange={(key) => f.updatePosition(p.key, { anlage: Number(key) })}
         />

@@ -31,13 +31,7 @@ import {
   useHandy,
   usePositionBlatt,
 } from "./-beleg-positionen-handy.tsx";
-import {
-  betragKopf,
-  betragName,
-  KostenstelleZelle,
-  positionsNummern,
-  verschobenAnsage,
-} from "./-beleg-positionen-zellen.tsx";
+import { betragKopf, betragName, KostenstelleZelle, positionsNummern, verschobenAnsage } from "./-beleg-positionen-zellen.tsx";
 
 /*
  * Karte „Positionen“ (#1975, #355): je Position eine Linie mit Griff, Nummer, ⋯ und Mülleimer, darunter Kategorie,
@@ -366,7 +360,7 @@ function PositionsZeile({
           extra={eigeneSaetze}
         />
       </div>
-      <AnlagegutWahl f={f} data={data} p={p} nummer={nummer} />
+      <AnlagegutWahl f={f} p={p} nummer={nummer} />
       {p.category === PRIVATENTNAHME && (
         <p className="small muted position-hinweis">Privat: keine Betriebsausgabe, keine Vorsteuer. Gebucht wird brutto als Entnahme.</p>
       )}
