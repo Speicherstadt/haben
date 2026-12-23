@@ -1,5 +1,5 @@
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
-import { inCents, previousMonthKey } from "@haben/core";
+import { previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
   correctionDetails,
@@ -16,7 +16,7 @@ import { z } from "zod";
 import { bankkontoStand } from "../../lib/kontenkarten.ts";
 import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs, zahlungVonHandMoeglich } from "../modules/bank/index.ts";
 import { buchungenZu } from "../modules/buchhaltung/index.ts";
-import { kleinunternehmerStand, openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
+import { openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
 import { deliverSoon, deliveryForInvoice } from "../modules/ablage/index.ts";
 import { serviceEntriesOfInvoice } from "../modules/leistungen/index.ts";
 import { editorContext } from "../modules/stammdaten/index.ts";
@@ -30,8 +30,6 @@ import {
   documentPreview,
   documentPreviewSchema,
   draftSchema,
-  finalizeInvoice,
-  UmsatzgrenzeError,
   finalizeIssues,
   type getInvoice,
   invoiceSummary,
@@ -291,36 +289,6 @@ export const removeInvoiceDraft = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await deleteDraft(context.user.id, data);
     return { ok: true };
-  });
-
-export const finalizeInvoiceDraft = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(
-    z.object({
-      id: z.uuid(),
-      /** Stand, den der Editor gespeichert oder geladen hat (draft-version.ts) */
-      version: draftVersionSchema,
-      bestaetigt: z
-        .object({ umsatz: inCents(z.int()), rechnung: inCents(z.int()), grenze: inCents(z.int()), vorjahresumsatz: inCents(z.int()).optional() })
-        .optional(),
-    }),
-  )
-  .handler(async ({ data, context }) => {
-    try {
-      const invoice = await finalizeInvoice(context.user.id, data.id, kleinunternehmerStand, data.bestaetigt, data.version);
-      deliverSoon();
-      return { status: "final" as const, id: invoice.id };
-    } catch (error) {
-      if (!(error instanceof UmsatzgrenzeError)) throw error;
-      return {
-        status: "umsatzgrenze" as const,
-        id: data.id,
-        umsatz: error.umsatz,
-        rechnung: error.rechnung,
-        grenze: error.grenze,
-        vorjahresumsatz: error.vorjahresumsatz,
-      };
-    }
   });
 
 export const cancelFinalInvoice = createServerFn({ method: "POST" })

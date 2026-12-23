@@ -76,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("TDD: gespeicherte Steueranteile, Journal = Vo
       note: "",
       lines: lines.map((l, i) => ({ description: `Leistung ${i}`, quantity: 1000, unit: "Psch." as const, unitPrice: l.unitPrice, taxRate: l.taxRate })),
     });
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   async function pay(invoiceId: string, rows: [date: string, purpose: string, amount: string][]) {

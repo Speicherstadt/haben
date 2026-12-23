@@ -1,8 +1,6 @@
 import {
   BUNDESLAENDER,
   BELEGKATEGORIEN,
-  eigenerSatz,
-  MAX_SATZ,
   glaeubigerIdProblem,
   normalizeGlaeubigerId,
   RECHTSFORM_KEYS,
@@ -29,7 +27,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
-import { belegtexteSchema } from "./belegtexte.ts";
+import { belegtexteSchema, satzSchema } from "./belegtexte.ts";
 
 /**
  * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
@@ -48,6 +46,8 @@ const firmenPlzSchema = z.string().trim().regex(land.firmenPlz.muster, land.firm
 export const companySchema = z
   .object({
     name: z.string().trim().max(200),
+    /** Namenszusatz auf den Belegen (#1361), etwa „Inh. Max Mustermann“; fehlt = unverändert */
+    namenszusatz: z.string().trim().max(100).optional(),
     strasse: z.string().trim().max(200),
     plz: firmenPlzSchema,
     ort: z.string().trim().max(100),
@@ -108,16 +108,8 @@ export const companySchema = z
     /** Vorgabe für das Skonto neuer Rechnungen; fehlt = unverändert */
     skonto: z.optional(skontoStufenSchema),
     /** Eigener Satz unter der Summe (#1211) mit Belegplatzhaltern; die Vorgabe selbst wird leer gespeichert, die Länge zählt danach. Fehlt = unverändert */
-    zahlungssatz: z
-      .string()
-      .transform((text) => eigenerSatz(text, "rechnung"))
-      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
-      .optional(),
-    schlusssatzAngebot: z
-      .string()
-      .transform((text) => eigenerSatz(text, "angebot"))
-      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
-      .optional(),
+    zahlungssatz: satzSchema("rechnung"),
+    schlusssatzAngebot: satzSchema("angebot"),
     belegtexte: belegtexteSchema.optional(),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
     kleinunternehmer: z.boolean(),
@@ -303,12 +295,12 @@ function missingSentence(felder: string[]): string {
   return `In den Firmendaten ${felder.length === 1 ? "fehlt" : "fehlen"} ${joinWithAnd(felder)}.`;
 }
 
-/** Was auf einer Rechnung als Absender fehlt (§ 14 UStG und Zahlungsangaben). */
-export function sellerIssues(company: Company, requiresIban = true): string[] {
+/** Was auf einer Rechnung als Absender fehlt (§ 14 UStG und Zahlungsangaben); ein Angebot geht ohne Steuernummer und USt-IdNr. (#3831) */
+export function sellerIssues(company: Company, requiresIban = true, requiresTaxNumber = true): string[] {
   const issues: string[] = [];
   if (!company.name) issues.push("Firmenname fehlt");
   if (!company.strasse || !company.plz || !company.ort) issues.push("Anschrift unvollständig");
-  if (!company.steuernummer && !company.ustId) issues.push("Steuernummer oder USt-IdNr. fehlt");
+  if (requiresTaxNumber && !company.steuernummer && !company.ustId) issues.push("Steuernummer oder USt-IdNr. fehlt");
   if (!company.email) issues.push("E-Mail-Adresse fehlt");
   if (requiresIban && !company.iban) issues.push("IBAN fehlt");
   return issues;

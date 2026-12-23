@@ -57,6 +57,7 @@ export * from "./bwa-afa.ts";
 export * from "./bwa-nachweis.ts";
 export * from "./bwa-export.ts";
 export * from "./wirtschaftsjahr.ts";
+export * from "./anlagedatum.ts";
 export * from "./vollstaendigkeit.ts";
 export * from "./lieferant.ts";
 export * from "./datev-eroeffnung.ts";
@@ -191,6 +192,7 @@ export {
 export * from "./anzahlung-bilanz.ts";
 export * from "./advance-receivables.ts";
 export * from "./offene-posten-vorjahre.ts";
+export * from "./geldtransit.ts";
 export * from "./own-accounts.ts";
 export * from "./external-settlements.ts";
 export * from "./leistungsdatum.ts";

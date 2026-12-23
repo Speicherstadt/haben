@@ -37,6 +37,13 @@
   for run in runs { run-style(run, text(run.text)) }
 }
 
+// Firmenname groß im Briefkopf, der Namenszusatz (authorAddition, #1361) klein darunter; ohne Zusatz nur der Name
+// `breite` begrenzt nur den Zusatz: Neben einem Logo links bricht er um, statt darüber zu laufen
+#let kopf-name(name, breite: auto) = {
+  let zusatz = d.at("authorAddition", default: none)
+  if zusatz == none { name } else { stack(spacing: 3mm, name, box(width: breite, text(size: 8.5pt, fill: muted, zusatz))) }
+}
+
 // Satzspiegel: 25 mm links, 20 mm rechts, Anschriftfeld und Infoblock nach DIN 5008 Form B
 #let links = 25mm
 #let rechts = 20mm
@@ -351,12 +358,16 @@
 
 // Überschrift als eigene Zeile über die ganze Breite, Zwischensumme als eigene Zeile mit dem Betrag in der letzten Spalte
 // (#2084); ohne die Felder bleibt eine Position eine Zeile. Über der Überschrift steht mehr Luft und unter ihr keine Linie,
-// damit sie ihre Gruppe beginnt und nicht wie eine weitere Position wirkt (#2259)
+// damit sie ihre Gruppe beginnt und nicht wie eine weitere Position wirkt (#2259). Eine Textzeile (#1210) steht zwischen ihrer
+// Position und der Zwischensumme und beginnt wie diese in der Spalte nach „Pos.“, mit Artikelnummern also unter „Art.-Nr.“
 #let ueberschrift-zelle(n, inhalt) = table.cell(colspan: n, stroke: (bottom: none), pad(top: 3mm, inhalt))
 #let gegliedert(l, zeile, n, ueber: medium, summe: medium, vor: ()) = {
   let ueberschrift = l.at("heading", default: none)
   let zwischen = l.at("subtotal", default: none)
+  let textzeile = l.at("textAfterBlocks", default: none)
   (if ueberschrift != none { (ueberschrift-zelle(n, ueber(zellentext(ueberschrift))),) } else { () }) + zeile + (
+    if textzeile != none { vor + (table.cell(colspan: n - vor.len(), align: left, zellenbloecke(textzeile, footer-wrap, run-style)),) } else { () }
+  ) + (
     if zwischen != none { vor + (table.cell(colspan: n - 1 - vor.len(), summe(zwischen.label)), summe(zwischen.value)) } else { () }
   )
 }

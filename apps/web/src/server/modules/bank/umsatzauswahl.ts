@@ -11,8 +11,9 @@ import {
   type Suggestion,
   sphaerenAktiv,
   suggestDirectBooking,
+  kartenausgleichGegenkonten,
+  findTransferCounterpart,
   suggestLohnsteuer,
-  suggestMatches,
   zahlungsReferenz,
 } from "@haben/core";
 import { paypalKundenzahlungsart } from "@haben/import";
@@ -28,6 +29,7 @@ import { openItems } from "./offene-posten.ts";
 import { gebuehrPartnerLaden, listTransactions, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
 import { nachStatusSortieren, type UmsatzSortierung } from "./umsatzliste.ts";
+import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
 
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
@@ -135,20 +137,50 @@ export function bestaetigungFuer(
   return { input: { kind, transactionId, amount, ...kost1Id }, text: directBookingLabel(kind, rechtsform) + zusatz };
 }
 
-/** Hinweis je Umsatz; Vorschläge für direkte Buchungen hängen am Konto des Umsatzes, auch in „Alle Konten“ */
+/**
+ * Umsätze, die nur nach ihrem Text ein Kartenausgleich wären, weil die Gegenbuchung fehlt (#521): Wie in der Detailansicht
+ * gilt dann das Gelernte, etwa die Jahresgebühr zur Kreditkarte.
+ */
+async function ohneKartenausgleich(umsatze: Umsatz[], own: Awaited<ReturnType<typeof ownAccounts>>) {
+  const ids = new Set<string>();
+  for (const row of umsatze) {
+    const account = own.find((a) => a.id === row.bankAccountId);
+    if (!account || !suggestDirectBooking(row, account, own)?.kartenausgleich) continue;
+    const gegen = kartenausgleichGegenkonten(account, own);
+    const vorrat = await offeneUebertragsKandidaten([-row.amount], row.bookingDate, row.bookingDate);
+    const aufGegenkonten = vorrat.filter((c) => gegen.konten.includes(c.bankAccountId));
+    if (!findTransferCounterpart(row, null, aufGegenkonten, gegen.passt, true)) ids.add(row.id);
+  }
+  return ids;
+}
+
+/**
+ * Hinweis je Umsatz; Vorschläge für direkte Buchungen hängen am Konto des Umsatzes, auch in „Alle Konten“. Wer mehrmals
+ * mit denselben Posten fragt, gibt seine `verteilung` mit.
+ */
 export async function mitHinweisen(
   umsatze: Umsatz[],
   items: Awaited<ReturnType<typeof openItems>>,
   own: Awaited<ReturnType<typeof ownAccounts>>,
   konten: readonly Konto[],
+  verteilung = vorschlagsverteilung(items, own),
 ) {
   const lohnsteuer = await lstaZahlbetraege();
   const learned = await learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount));
+  // Nur mit Gelerntem kommt es darauf an, ob es die Gegenbuchung gibt
+  const gelerntStattAusgleich = await ohneKartenausgleich(
+    umsatze.filter((row) => learned.has(row.id)),
+    own,
+  );
   const company = await loadCompany();
   const { rechtsform, kontenrahmen } = company;
   const mitSphaere = sphaerenAktiv(company) ? new Map((await listCostCenters()).filter((k) => k.sphaere && !k.archivedAt).map((k) => [k.id, k])) : null;
   const zahlungsdienstleister = new Set(konten.filter((konto) => konto.purpose === "zahlungsdienstleister").map((konto) => konto.id));
   const uebertraege = new Set<string>();
+  // Dieselben Umsätze, die unten einen Vorschlag bekommen können
+  const posten = await verteilung(
+    umsatze.filter((row) => !row.duplicateConfirmed && !row.duplicatePending && !row.neutralized && !row.privat && row.open !== 0),
+  );
   const mitVorschlaegen = umsatze.map((row) => {
     if (row.duplicateConfirmed) return { ...row, suggestion: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
     if (row.duplicatePending) return { ...row, suggestion: null, bestaetigung: null, hint: "dublette" as const };
@@ -159,10 +191,10 @@ export async function mitHinweisen(
     const current = own.find((account) => account.id === row.bankAccountId);
     const konto = konten.find((k) => k.id === row.bankAccountId);
     const purpose = konto?.purpose ?? "geschaeft";
-    // Wie die Detailansicht mit dem Konto des Umsatzes: Es zählt für Rechnungen auf diese IBAN (#1887)
-    const [match] = suggestMatches({ ...row, amount: row.open, kontoIban: current?.iban ?? null }, items, 1);
+    const match = posten.get(row.id)?.[0];
     // PayPal auf dem Bankkonto braucht die Gegenbuchung, die erst die Detailansicht sucht.
     let direct = !match && row.open === row.amount && current ? suggestDirectBooking(row, current, own) : null;
+    if (gelerntStattAusgleich.has(row.id)) direct = null;
     // Wie die Detailansicht: Lastschrift des Finanzamts über den Betrag einer Lohnsteuer-Anmeldung, vor dem Gelernten
     if (!match && !direct && row.open === row.amount) direct = suggestLohnsteuer(row, lohnsteuer);
     // Gelernte Buchungsarten müssen auf diesem Konto zulässig sein (#873).
@@ -257,20 +289,21 @@ export async function umsatzauswahl(konten: readonly Konto[], filter: UmsatzAusw
   let rows = await listTransactions(ids, sqlFilter, search, sortierung, proposalsOnly ? 0 : undefined);
   if (!proposalsOnly) rows = mitGebuehrPartnern(rows, await gebuehrPartnerLaden(dienstleister, sqlFilter, search, sortierung, rows), new Set(dienstleister));
   const [items, own] = rows.some((row) => row.open !== 0) ? await Promise.all([openItems(), ownAccounts()]) : [[], []];
-  const withHints = await mitHinweisen(rows, items, own, konten);
+  const verteilung = vorschlagsverteilung(items, own);
+  const withHints = await mitHinweisen(rows, items, own, konten, verteilung);
   if (!proposalsOnly) return sortierung.feld === "status" ? nachStatusSortieren(withHints, sortierung.richtung) : withHints;
 
   // Der Hinweis wird erst aus den offenen Posten und den Buchungen berechnet. Die Grenze gilt daher für Treffer.
   const matches = withHints.filter((row) => row.hint === "vorschlag");
   for (let offset = UMSATZ_LISTENLIMIT; rows.length === UMSATZ_LISTENLIMIT && matches.length < UMSATZ_LISTENLIMIT; offset += UMSATZ_LISTENLIMIT) {
     rows = await listTransactions(ids, sqlFilter, search, sortierung, offset);
-    const annotated = await mitHinweisen(rows, items, own, konten);
+    const annotated = await mitHinweisen(rows, items, own, konten, verteilung);
     matches.push(...annotated.filter((row) => row.hint === "vorschlag"));
   }
   // Der Partner eines Treffers zählt nur mit eigenem Vorschlag, wie jeder Umsatz dieses Filters
   const treffer = matches.slice(0, UMSATZ_LISTENLIMIT);
   const partner = await gebuehrPartnerLaden(dienstleister, sqlFilter, search, sortierung, treffer);
   if (partner.length === 0) return treffer;
-  const mitVorschlag = (await mitHinweisen(partner, items, own, konten)).filter((row) => row.hint === "vorschlag");
+  const mitVorschlag = (await mitHinweisen(partner, items, own, konten, verteilung)).filter((row) => row.hint === "vorschlag");
   return mitGebuehrPartnern(treffer, mitVorschlag, new Set(dienstleister));
 }

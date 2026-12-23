@@ -1,4 +1,4 @@
-import { invoiceRecurrenceDueDate, invoiceRecurrenceSchedule, mitFestemSatz } from "@haben/core";
+import { invoiceRecurrenceDueDate, invoiceRecurrenceSchedule, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import { z } from "zod";
 import {
   createRecurring,
@@ -17,12 +17,14 @@ import type { ApiRoute } from "./routes.ts";
 import { invoiceSchema, isoDate, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
 
 const recurringCreateSchema = recurringInputSchema
-  // Gegliederte Nummern (#2259) setzt nur die Oberfläche
-  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true })
+  // Gegliederte Nummern (#2259) und das Markenprofil (#245) setzt nur die Oberfläche
+  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true })
   .extend({
     lines: recurringPatchSchema.shape.lines.unwrap(),
     format: recurringInputSchema.shape.format.optional(),
-    paymentTermDays: recurringInputSchema.shape.paymentTermDays.optional(),
+    paymentTermDays: recurringInputSchema.shape.paymentTermDays
+      .optional()
+      .describe("Zahlungsziel in Tagen; ohne Angabe das des Kunden (paymentTermDays am Kontakt), sonst aus den Firmendaten"),
     note: recurringInputSchema.shape.note.default(""),
     taxTreatment: recurringInputSchema.shape.taxTreatment
       .optional()
@@ -129,6 +131,7 @@ function recurringOut(recurring: RecurringInvoice, customer: string, baseUrl: st
       taxRate: line.taxRate,
       arbeitskosten: line.arbeitskosten ?? false,
       heading: line.heading ?? "",
+      textAfter: line.textAfter ?? "",
       subtotalAfter: line.subtotalAfter ?? false,
       hidePrice: line.hidePrice ?? false,
     })),
@@ -177,7 +180,7 @@ async function createRecurringInvoiceHandler(request: ApiRequest): Promise<ApiRe
     }),
     format: data.format ?? company.defaultFormat,
     taxTreatment: data.taxTreatment ?? steuer?.taxTreatment ?? (company.kleinunternehmer ? "kleinunternehmer" : "regulaer"),
-    paymentTermDays: data.paymentTermDays ?? company.paymentTermDays,
+    paymentTermDays: zahlungsVorgabe(company, contact, data.paymentTermDays).paymentTermDays,
     active: false,
     mode: "entwurf",
     sendByMail: false,

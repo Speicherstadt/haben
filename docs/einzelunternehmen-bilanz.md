@@ -20,7 +20,7 @@ Erhaltene und geleistete Anzahlungen gehören mit ihrem Bestand in die Eröffnun
 
 ## Kapital und Saldenvortrag
 
-Ab der geprüften Eröffnung enthalten Bestandskonten die übernommenen Salden und die späteren Buchungen. Alte EÜR-Salden werden nicht zusätzlich vorgetragen. Ergebnis, Privatentnahmen und Privateinlagen laufen ins variable Inhaberkapital: SKR03 0881 bzw. SKR04 2011 ([DATEV-Kontenrahmen und Zuordnung](adr/gewinnermittlung.md)). Ein Gesellschafter-Verrechnungskonto und Ausschüttungen gibt es dadurch nicht.
+Ab der geprüften Eröffnung enthalten Bestandskonten die übernommenen Salden und die späteren Buchungen. Alte EÜR-Salden werden nicht zusätzlich vorgetragen. Auch der Hinweis „Geldtransit nicht ausgeglichen“ der Übersicht zählt erst ab der Eröffnung. Ergebnis, Privatentnahmen und Privateinlagen laufen ins variable Inhaberkapital: SKR03 0881 bzw. SKR04 2011 ([DATEV-Kontenrahmen und Zuordnung](adr/gewinnermittlung.md)). Ein Gesellschafter-Verrechnungskonto und Ausschüttungen gibt es dadurch nicht.
 
 Für Abschlussbuchungen stehen [manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) bereit. Festgeschriebene Buchungen werden weiter durch Gegenbuchungen berichtigt; die [Jahressperre](buchhaltung.md) gilt auch im bilanzierenden Einzelunternehmen.
 
@@ -28,11 +28,11 @@ Für Abschlussbuchungen stehen [manuelle und freie Buchungen](buchhaltung.md#man
 
 Unter **Jahresabschluss** wählst du ein Bilanzjahr. Die Seite zeigt Bilanz und GuV als Entwurf für die Steuerberatung. Der Ablauf hat drei Schritte:
 
-1. **Offene Punkte klären:** Die angezeigten Fehler beheben, bevor du das Jahr abschließt.
+1. **Offene Punkte klären:** Die angezeigten Fehler beheben, bevor du das Jahr abschließt. Fehlende AfA und Privatnutzung buchst du dort mit **AfA … buchen**. Fehlt nur noch sie, bucht der Abschluss sie nach der Rückfrage mit, wenn die früheren Jahre gebucht sind und für das Jahr keine Steuerrückstellung gebucht ist. Brauchst du eine Rückstellung für die Gewerbesteuer, buche zuerst die AfA, dann die Rückstellung; ist sie schon gebucht, [storniere](buchhaltung.md#manuelle-und-freie-buchungen) sie und buche sie nach der AfA neu.
 2. **Abschließen:** Nach fachlicher Prüfung das Jahr schließen. Weitere Buchungen in dieses Jahr sind danach gesperrt.
 3. **E-Bilanz senden:** Im Abschnitt **E-Bilanz** prüfen und übermitteln oder eine außerhalb von Haben erfolgte Übermittlung vermerken.
 
-Es gibt keinen Schritt für Körperschaftsteuer-Rückstellungen, Ausschüttung oder Hinterlegung beim Unternehmensregister. Den steuerlichen Gewinn für Anlage G oder S findest du unter [Jahreserklärung › Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer); die Einkommensteuererklärung gibst du in Mein ELSTER ab.
+Es gibt keinen Schritt für Körperschaftsteuer-Rückstellungen, Ausschüttung oder Hinterlegung beim Unternehmensregister. Den steuerlichen Gewinn für Anlage G oder S findest du unter [Jahreserklärung › Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer), bei Gewerbebetrieb die [Gewerbesteuer](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen) darüber; die Einkommensteuererklärung gibst du in Mein ELSTER ab.
 
 ## E-Bilanz
 

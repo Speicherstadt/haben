@@ -8,6 +8,7 @@ import {
   FOOTER_PLACEHOLDERS,
   footerIssues,
   isKapitalgesellschaft,
+  lacksNameAddition,
   LEGAL_PLACEHOLDERS,
   legalAsColumn,
   legalFooterIssues,
@@ -29,6 +30,7 @@ import {
 import { placeholderGroups } from "../lib/placeholders.ts";
 import { useAction } from "../lib/use-action.ts";
 import { saveLetterheadDesign } from "../server/functions/logo.ts";
+import { useMarkenprofil } from "./markenprofil-kontext.ts";
 import { Segmented } from "./Segmented.tsx";
 import { FooterAlignField, FooterAlignValuesField, LegalPositionField } from "./FooterLayoutFields.tsx";
 import { FormattedRuns } from "./FormattedText.tsx";
@@ -81,6 +83,7 @@ export function FooterCard({
   hints?: LayoutHints | undefined;
 }) {
   const save = useServerFn(saveLetterheadDesign);
+  const profil = useMarkenprofil();
   const router = useRouter();
   const { busy, notice, run } = useAction();
   const { own, setOwn, shown, edit, setCount, position, setPosition, align, setAlign, alignValues, setAlignValues } = useFooterDraft(design);
@@ -94,6 +97,7 @@ export function FooterCard({
   const inFooter = own && legalInFooter(shown, info);
   const values = previewValues(preview.values);
   const noBank = own && !shown.some((text) => text.includes("{iban}"));
+  const noAddition = own && lacksNameAddition(shown, values);
   const stellen = legalStellen(withPosition);
 
   const onSave = () =>
@@ -105,6 +109,7 @@ export function FooterCard({
           footerAlign: align,
           ...(own ? { footerColumns: shown, footerAlignValues: alignValues } : {}),
           ...(info ? { legalPosition: position } : {}),
+          profil,
         },
       });
       // Erst mit dem neuen Stand melden: Ohne sync lädt der Router im Hintergrund nach, und dieser Stand überschriebe
@@ -128,7 +133,7 @@ export function FooterCard({
             onAlignValues={setAlignValues}
             alignmentHint={layoutHint(hints, "footerAlignValues")}
           />
-          <FooterIssues issues={issues} noBank={noBank} />
+          <FooterIssues issues={issues} noBank={noBank} noAddition={noAddition} />
         </>
       )}
       <FooterAlignField align={align} onChange={setAlign} stellen={stellen} hint={layoutHint(hints, "footerAlign")} />
@@ -272,8 +277,8 @@ function OwnFooterColumns({
   );
 }
 
-/** Warum sich die Fußzeile nicht speichern lässt, und der Hinweis ohne Bankverbindung */
-function FooterIssues({ issues, noBank }: { issues: readonly string[]; noBank: boolean }) {
+/** Warum sich die Fußzeile nicht speichern lässt, und die Hinweise ohne Bankverbindung und ohne Namenszusatz (#1361) */
+function FooterIssues({ issues, noBank, noAddition }: { issues: readonly string[]; noBank: boolean; noAddition: boolean }) {
   return (
     <>
       {issues.map((issue) => (
@@ -284,6 +289,11 @@ function FooterIssues({ issues, noBank }: { issues: readonly string[]; noBank: b
       {noBank && (
         <div className="banner banner-warn" role="status">
           Ohne {"{iban}"} steht die Bankverbindung nicht auf dem Blatt.
+        </div>
+      )}
+      {noAddition && (
+        <div className="banner banner-warn" role="status">
+          Ohne {"{namenszusatz}"} fehlt der Namenszusatz aus den Firmendaten in der Fußzeile.
         </div>
       )}
     </>

@@ -76,7 +76,7 @@ Nur die API liefert Positionen, Steuerregel, Zahlungsstand, Angebote und Aufträ
 2. **[Artikel](#artikel).**
 3. **Rechnungen, Gutschriften und Belege** mit Positionen, dem PDF bzw. der hochgeladenen Datei und bei E-Rechnungen dem XML. Der Abruf markiert keine Rechnung als versendet. Belege aus einer Vorlage für wiederkehrende Belege bekommen deren Datei, wenn sie nach dem Hochladen entstanden sind; spätere Dateien holt jeder neue Abruf nach.
 4. **[Mahnungen](#mahnungen)** und **[übermittelte Voranmeldungen](#übermittelte-voranmeldungen)**.
-5. **[Bankumsätze](#bankumsätze)**, **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)** und **[Dateiablage, Zeiten und Textvorlagen](#dateiablage-zeiten-und-textvorlagen)**, nur ins Archiv.
+5. **[Bankumsätze](#bankumsätze)**, **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)**, **[Dateiablage, Zeiten und Textvorlagen](#dateiablage-zeiten-und-textvorlagen)** und **[versendete E-Mails](#versendete-e-mails)**, nur ins Archiv. Die Tags der Kontakte stehen danach auch an den Kontakten.
 6. **Vorlagen** für [wiederkehrende Belege](#vorlagen-für-wiederkehrende-belege) und [Rechnungen](#wiederkehrende-rechnungen), angehalten bzw. pausiert.
 7. **[Auftragsdokumente](#angebote-auftragsbestätigungen-und-lieferscheine).**
 
@@ -101,9 +101,11 @@ Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten un
 
 Die **Käuferreferenz** wird Leitweg-ID, wenn sie die Form einer Leitweg-ID hat (etwa `991-01234-44`), und nur in ein leeres Feld, wie beim [Umzug aus FastBill](fastbill.md#kunden). Mit Leitweg-ID schlägt Haben für den Kunden XRechnung vor. Eine andere Käuferreferenz (etwa „9“) oder eine längere als 46 Zeichen nennt der Abruf beim Kontakt mit Grund; angelegt ist er trotzdem. **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (etwa eine Befreiung nach § 4 UStG, eine Ausfuhr, Reverse Charge nach § 13b UStG oder Kleinunternehmer nach § 19 UStG): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
 
-**Skonto** wird eine Stufe am Kunden und gilt für neue Rechnungen an ihn, wenn die Frist nicht länger als das Zahlungsziel ist ([Skonto](rechnungen-zahlung.md#skonto)), die **IBAN** kommt ohne Leerzeichen an den Kontakt. Beide füllen nur ein leeres Feld: Eigene Werte bleiben, auch „kein Skonto“, und was du in Haben geleert hast, bleibt leer. Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage. Skonto eines reinen Lieferanten bleibt im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-bezahlen.md#überweisen-sepa-datei) vor.
+**Skonto** wird eine Stufe am Kunden und gilt für neue Rechnungen an ihn, wenn die Frist nicht länger als das Zahlungsziel ist ([Skonto](rechnungen-zahlung.md#skonto)), die **IBAN** kommt ohne Leerzeichen an den Kontakt. Beide füllen nur ein leeres Feld: Eigene Werte bleiben, auch „kein Skonto“, und was du in Haben geleert hast, bleibt leer.
 
-Für Behörde, Zahlungsziel, Rabatt und BIC hat der Kontakt in Haben kein Feld, die Mandatsreferenz kommt nicht an den Kontakt. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
+Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage oder über dem eigenen Zahlungsziel des Kunden. Skonto eines reinen Lieferanten bleibt im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-bezahlen.md#überweisen-sepa-datei) vor.
+
+Für Behörde, Rabatt und BIC hat der Kontakt in Haben kein Feld. **Zahlungsziel** und Mandatsreferenz übernimmt Haben nicht an den Kontakt; ein abweichendes [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) trägst du dort selbst ein. Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte.md#sepa-lastschriftmandate)).
 
 ### E-Mail-Adressen, Telefonnummern und Webseiten
 
@@ -142,7 +144,7 @@ Ein erneuter Abruf ergänzt, was in sevDesk neu ist. Was du in Haben geändert o
 
 | Konto | Kategorie in Haben |
 | --- | --- |
-| Konto einer Ausgabenkategorie, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf; der nicht abzugsfähige Teil einer Bewirtung (4654 / 6644) zählt zur Bewirtung. Konten ohne passende Kategorie in Haben, etwa Zinsen oder abzugsfähige Verspätungszuschläge (4396 / 6436), als „Sonstiger Aufwand“ mit dem Namen des Kontos |
+| Konto einer Ausgabenkategorie, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf; der nicht abzugsfähige Teil einer Bewirtung (4654 / 6644) zählt zur Bewirtung. Steht bei einem offenen Beleg nur dieses Konto und nicht das der abzugsfähigen Bewirtung, oder stehen dort mehr als 30 % der Bewirtung (ohne Trinkgeld), [übernimmt Haben den Beleg bei EÜR nicht](umzug.md#was-nicht-übernommen-wird). Es zöge sonst zu viel ab. Konten ohne passende Kategorie in Haben, etwa Zinsen oder abzugsfähige Verspätungszuschläge (4396 / 6436), als „Sonstiger Aufwand“ mit dem Namen des Kontos |
 | Privat, Geldtransit, Darlehen, Umsatzsteuer, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen; Anlagekonten | Name des Kontos, bei verwandten Konten ein gemeinsamer wie „Umsatzsteuerforderungen und -verbindlichkeiten“; [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) bzw. Anlage ([Schritt 4](#schritt-4-anlagen-übernehmen)) |
 | Nicht abzugsfähige Zinsen und Zuschläge zu Steuern, etwa § 233a AO (2105 / 7308) oder Verspätungszuschläge (4397 / 6437) | Name des Kontos; wie die Gewerbesteuer keine Betriebsausgabe ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen)). Bei GmbH und UG weder Einnahme noch Ausgabe, im Einzelunternehmen im Abgleich Ausgabe. Offen übernimmt Haben sie nicht: die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen |
 | Erlöskonto | Erlöse |
@@ -150,7 +152,7 @@ Ein erneuter Abruf ergänzt, was in sevDesk neu ist. Was du in Haben geändert o
 
 **Eigene Kategorien** aus sevDesk haben keine Nummer nach SKR03 und SKR04, nur die Nummer im Kontenrahmen deines sevDesk-Kontos. Haben liest sie mit dem Kontenrahmen ab, den sevDesk dazu nennt. Eine eigene Kategorie „Darlehen“ auf 1705 zählt dann wie das Darlehenskonto. Eine Nummer, die der DATEV-Kontenrahmen nicht kennt (etwa 4531), bleibt „Sonstiges“, ebenso jede eigene Kategorie aus einem anderen Kontenrahmen als SKR03 und SKR04. Ein früherer Abruf hat die Nummer nicht mitgeholt: Ruf einmal erneut ab.
 
-Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag. **Trinkgeld** führt sevDesk neben den Positionen. Haben nimmt es ohne Umsatzsteuer zur Kategorie der Position mit dem größten Nettobetrag, bei einer Bewirtung also zur Bewirtung. Belege aus einem früheren Abruf behalten die alte Aufteilung: Dort steckt das Trinkgeld im Netto des größten Steuersatzes, ein neuer Abruf ändert sie nicht.
+Ein übernommener offener Ausgabebeleg behält die Kategorie jeder Position. Positionen mit gleicher Kategorie und gleichem Steuersatz fasst Haben zusammen. **Trinkgeld** führt sevDesk neben den Positionen. Haben nimmt es ohne Umsatzsteuer zur Kategorie der Position mit dem größten Nettobetrag, bei einer Bewirtung also zur Bewirtung. Das gilt auch für Belege aus einem früheren Abruf, du musst nicht erneut abrufen. Belege, die du vorher schon in Haben übernommen hast, behalten ihre Aufteilung: Dort steckt das Trinkgeld im Netto des Steuersatzes mit dem größten Nettobetrag.
 
 ### Weder Einnahme noch Ausgabe
 
@@ -225,7 +227,13 @@ Zu jedem Bankkonto in Haben, das zu einem Zahlungskonto in sevDesk passt (gleich
 
 ### Tags, Kontaktfelder und Verlauf
 
-Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) kommen nur ins Archiv und in den Jahresexport (`sevdesk/kontaktfelder.csv`, `sevdesk/verlauf.csv`, Spalte „Tags“ in `belege.csv`), ohne Wirkung auf Buchung und Steuer.
+Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) kommen ins Archiv und in den Jahresexport (`sevdesk/kontaktfelder.csv`, `sevdesk/verlauf.csv`, Spalte „Tags“ in `belege.csv` und `auftraege.csv`), ohne Wirkung auf Buchung und Steuer.
+
+Die Tags deiner Kontakte übernimmt Haben zusätzlich als [Tags am Kontakt](kontakte.md#tags). Tags an Belegen und Aufträgen bleiben im Archiv, ebenso die an Ansprechpartnern, die in Haben keine eigenen Kontakte sind.
+
+- **Weiterer Abruf:** Er ergänzt neue Zuordnungen aus sevDesk, bei einem umbenannten Tag am neuen Namen. Was du in Haben entfernt, zusammengeführt oder gelöscht hast, holt er nicht zurück. Trägt in sevDesk ein weiterer Kontakt einen Tag, den es in Haben so nicht mehr gibt, steht er unter den offenen Punkten. Von Hand vergebene Tags bleiben. Das gilt nicht über einen [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) hinweg: Ein Abruf dort bringt entfernte und umbenannte Tags wieder.
+- **Andere Namen:** Ein Tag hat in Haben kein Komma und höchstens 40 Zeichen. Aus „Messe, Köln“ wird „Messe Köln“, ein längerer Name wird gekürzt. Der Abruf nennt solche Tags als Hinweis unter den offenen Punkten, übernommen sind sie trotzdem.
+- **Umzug schon fertig:** Hast du mit Version 0.17 oder neuer abgerufen, liegen die Tags im Archiv. Haben ordnet sie nach dem Update beim Start von selbst zu, auch wenn es das Konto in sevDesk nicht mehr gibt. Aus einem älteren Abruf fehlen sie. Hole sie mit **Erneut abrufen**, solange das Konto besteht.
 
 ### Dateiablage, Zeiten und Textvorlagen
 
@@ -233,7 +241,13 @@ Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) k
 
 **Zeiten** und **Textvorlagen** stehen im Archiv und im Jahresexport (`sevdesk/zeiten.csv` je Jahr, `sevdesk/textvorlagen.csv` in jedem Jahr). Offene Zeiten werden keine Leistungen in Haben.
 
-<a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast. Die API nennt je Beleg nur eine Datei; weitere Anhänge eines Belegs in sevDesk sieht Haben nicht, sichere sie bei Bedarf selbst.
+<a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast. sevDesk führt je Beleg eine Datei: Weitere, die du dort hinzufügst, hängt es als Seiten an, und Haben übernimmt die ganze Datei.
+
+### Versendete E-Mails
+
+Was du aus sevDesk zu Rechnungen und Aufträgen verschickt hast, steht als Nachweis des Versands im Archiv und im Jahresexport (`sevdesk/emails.csv`): Zeitpunkt, Absender, Empfänger, Betreff, Text, Nummer der Rechnung oder des Auftrags, Namen und Prüfsummen weiterer Anhänge. Dass das PDF der Rechnung oder des Auftrags mitging, sagt sevDesk nicht. Kopien an weitere Empfänger (Cc, Bcc) nennt sevDesk nicht. Am Versandstatus und an den Buchungen ändert das nichts.
+
+Wie den Verlauf kannst du die E-Mails in Haben nicht einzeln löschen.
 
 ## Vorlagen und Aufträge
 

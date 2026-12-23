@@ -18,6 +18,7 @@ import type { useAction } from "../lib/use-action.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { KIND_TITLE } from "../lib/invoice.ts";
+import type { OwnTaxNumbers } from "./InvoiceEditorHinweise.tsx";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 import type { Lieferanschrift, MandateOption } from "../server/modules/stammdaten/index.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
@@ -40,6 +41,8 @@ export interface ContactOption {
   defaultFormat: DraftInput["format"] | null;
   leitwegId: string;
   language: "de" | "en";
+  /** Eigenes Zahlungsziel des Kunden (#2585); fehlt oder null = Vorgabe aus den Firmendaten */
+  paymentTermDays?: number | null;
   /** Eigenes Skonto des Kunden; null = Vorgabe aus den Firmendaten */
   skonto: SkontoStufe[] | null;
   /** Nur Kunden stehen zur Auswahl; ein schon gewählter Kontakt bleibt sichtbar */
@@ -50,6 +53,8 @@ export interface ContactOption {
   lieferanschriften?: Lieferanschrift[];
   /** Bankverbindung für Belege an diesen Kunden (#1887); null = Standard */
   bankverbindungId?: string | null;
+  /** Markenprofil für Belege an diesen Kunden (#245); null = Standardprofil */
+  letterheadProfileId?: string | null;
   /** Umsatzsteuer für neue Entwürfe an diesen Kunden (#2512); null = wie in den Firmendaten */
   taxTreatment?: TaxTreatment | null;
   taxExemption?: Section4Provision | null;
@@ -105,11 +110,23 @@ export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObje
  */
 export type LieferscheinBezug = { contactId: string; kundeGespeichert: boolean; nummerVorschlagen: (nummer: string) => void };
 
+/** Markenprofil für Auswahl, Gestaltung und Logo im Editor (#245) */
+export interface EditorMarkenprofil {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  design: LetterheadDesign;
+  /** SHA-256 des Logos; null = keins */
+  logo: string | null;
+  /** Zahlungskonto des Profils; null = das aus den Firmendaten */
+  bankverbindungId: string | null;
+}
+
 /** Stammdaten aus editorContext, bei Rechnungen ergänzt um Nummernstand, Abschläge und Angebote. */
 type EditorKontext = {
   contacts: ContactOption[];
   /** Gestaltung aus dem Profil und das Logo; die Firmendaten fürs Blatt liest der Server */
-  company: { logo?: string | null; design?: LetterheadDesign };
+  company: { logo?: string | null; design?: LetterheadDesign } & Partial<OwnTaxNumbers>;
   sellerIssues: string[];
   /** GmbH und UG: fehlende Pflichtangaben für Geschäftsbriefe (§ 35a GmbHG); nur ein Hinweis, keine Sperre */
   letterIssues: string[];
@@ -143,6 +160,8 @@ type EditorKontext = {
   tageskurs: boolean;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto: SkontoStufe[];
+  /** Zahlungsziel für Kunden ohne eigenes (#2585) */
+  companyPaymentTermDays: number;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */
@@ -151,6 +170,8 @@ type EditorKontext = {
   contactPersons: ContactPersonOption[];
   /** Weitere Zahlungskonten (#1887); ohne keine Auswahl im Editor */
   bankverbindungen: BankverbindungOption[];
+  /** Markenprofile (#245) mit Gestaltung und Logo; die Auswahl im Editor erst ab dem zweiten */
+  markenprofile?: EditorMarkenprofil[];
   /** IBAN der Standard-Bankverbindung aus den Firmendaten, für die Auswahl */
   standardIban: string;
 };

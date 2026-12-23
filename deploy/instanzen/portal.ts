@@ -3,23 +3,24 @@
  * gemeinsamen Caddy, und gleicht es bei jedem Aufruf mit den Instanzen ab (portal-abgleich.ts; docs/installation.md,
  * „Mit dem Werkzeug“, `portal`). Eine Sperrdatei hält zwei Läufe auseinander, etwa cron und einen von Hand.
  */
+import { exklusiv } from "./betriebszustand.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { docker } from "./ausfuehren.ts";
-import { envSchreiben, envSetzen, envWert } from "./env-datei.ts";
+import { type EnvEintrag, envSchreiben, envSetzen, envWert, ssoWerte } from "./env-datei.ts";
 import { instanzen } from "./instanzen.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { abgleichen, PORTAL_DIENST } from "./portal-abgleich.ts";
 import { domainImCaddy, netzFuer, proxyDir, proxyEintragen, proxyStarten } from "./proxy.ts";
-import { type NeuAngaben, pruefeDomain, pruefeSso } from "./pruefen.ts";
+import { pruefeDomain, pruefeSso, type SsoAngaben } from "./pruefen.ts";
 
 /** Verzeichnis, Name im gemeinsamen Caddy und Netz; als Name einer Instanz reserviert (pruefeName) */
 export const PORTAL = "firmenportal";
 
 export interface PortalAngaben {
   domain?: string;
-  sso?: NeuAngaben["sso"];
+  sso?: SsoAngaben;
 }
 
 const base64 = (bytes: number) => Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("base64");
@@ -28,16 +29,13 @@ const base64 = (bytes: number) => Buffer.from(crypto.getRandomValues(new Uint8Ar
  * Die .env aus firmenportal.env.example. COMPOSE_PROJECT_NAME ohne haben- davor: Sonst hielte instanzen() das
  * Firmenportal für eine Instanz, und update, status und firmen liefen auch dort.
  */
-export function portalEnv(vorlage: string, domain: string, sso: NonNullable<NeuAngaben["sso"]>): string {
-  const werte: [string, string, boolean?][] = [
+export function portalEnv(vorlage: string, domain: string, sso: SsoAngaben): string {
+  const werte: EnvEintrag[] = [
     ["COMPOSE_PROJECT_NAME", PORTAL],
     ["PORTAL_URL", `https://${domain}`],
     ["PORTAL_SECRET", base64(32)],
     ["PORTAL_FIRMEN", "", true],
-    ["OIDC_ISSUER", sso.issuer, true],
-    ["OIDC_CLIENT_ID", sso.clientId, true],
-    ["OIDC_CLIENT_SECRET", sso.clientSecret, true],
-    ["OIDC_DISPLAY_NAME", sso.anzeigename, true],
+    ...ssoWerte(sso),
   ];
   return werte.reduce((text, [key, wert, woertlich]) => envSetzen(text, key, wert, woertlich), `COMPOSE_PROJECT_NAME=\n${vorlage}`);
 }
@@ -71,7 +69,7 @@ export function portalOverride(): string {
   ].join("\n");
 }
 
-async function einrichten(k: Kontext, dir: string, domain: string, sso: NonNullable<NeuAngaben["sso"]>): Promise<void> {
+async function einrichten(k: Kontext, dir: string, domain: string, sso: SsoAngaben): Promise<void> {
   pruefeDomain(domain);
   pruefeSso(sso);
   const alle = await instanzen(k.basis);
@@ -150,5 +148,5 @@ export async function portal(k: Kontext, a: PortalAngaben): Promise<void> {
       );
     await einrichten(k, dir, a.domain, a.sso);
   }
-  await gesperrt(dir, () => abgleichen(k, dir, !vorhanden));
+  await gesperrt(dir, async () => exklusiv(k, await instanzen(k.basis), () => abgleichen(k, dir, !vorhanden)));
 }

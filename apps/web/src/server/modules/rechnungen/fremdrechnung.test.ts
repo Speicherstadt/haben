@@ -755,6 +755,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         })
       ).id,
       kleinunternehmerStand,
+      { nullsatz: true },
     );
     const xml = own.xml!.replaceAll("<ram:CategoryCode>Z</ram:CategoryCode>", "<ram:CategoryCode>O</ram:CategoryCode>");
     expect(xml).not.toBe(own.xml);
@@ -930,6 +931,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         })
       ).id,
       kleinunternehmerStand,
+      { nullsatz: true },
     );
     // So schreibt eine Praxissoftware Gutachten (19 %) und Heilbehandlung (§ 4 Nr. 14 UStG) auf eine Rechnung
     const xml = own.xml!.replace(/<ram:CategoryCode>Z<\/ram:CategoryCode>/g, "<ram:CategoryCode>E</ram:CategoryCode>");

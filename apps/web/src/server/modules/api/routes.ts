@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { TokenScope } from "../mcp/index.ts";
 import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticlesHandler, updateArticleHandler } from "./articles.ts";
-import { BANK_IMPORT_DESCRIPTION, createBankImportHandler, listBankSourcesHandler } from "./bankimporte.ts";
+import { BANK_ROUTES } from "./bankimporte.ts";
 import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
 import { DOCUMENT_EDIT_ROUTES } from "./belege-bearbeiten.ts";
@@ -10,6 +10,7 @@ import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from 
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
+import { INVOICE_DUNNING_ROUTES } from "./invoice-dunning.ts";
 import { MANDATE_ROUTES } from "./mandate.ts";
 import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
@@ -28,11 +29,8 @@ import { DOCUMENT_MEDIA_TYPES, documentQuerySchema } from "./belege-schemas.ts";
 import { contactQuerySchema } from "./contacts-schemas.ts";
 import { invoiceQuerySchema } from "./schemas.ts";
 
-/*
- * Alle Endpunkte von /api/v1 an einer Stelle: Pfad, Recht, Handler und was die OpenAPI-Beschreibung über sie sagt.
- * router.ts verteilt danach, openapi.ts beschreibt danach; beides kann nicht auseinanderlaufen.
- */
-
+// Dieselben Routen bestimmen Rechte und Handler in router.ts sowie die API-Beschreibung in openapi.ts.
+// Im Nur-Lese-Modus lässt der Router nur GET zu.
 export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 /** Datei-Upload: Grenze des Bodys und was der Endpunkt annimmt; Router und OpenAPI-Beschreibung lesen dasselbe */
@@ -161,6 +159,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...RECURRING_INVOICE_ROUTES,
   ...QUOTE_INVOICE_ROUTES,
   ...INVOICE_FINALIZE_ROUTES,
+  ...INVOICE_DUNNING_ROUTES,
   ...EXTERNAL_INVOICE_ROUTES,
   ...INVOICE_ATTACHMENT_ROUTES,
   ...INVOICE_PDF_ROUTES,
@@ -301,7 +300,10 @@ export const API_ROUTES: ApiRoute[] = [
       201: { schema: "Document", description: "Beleg angelegt; Location zeigt auf ihn" },
       200: { schema: "Document", description: "Diese Referenz oder ohne Referenz diese Datei gibt es schon; der Beleg bleibt unverändert" },
     },
-    errors: { 409: "Dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor; existingId nennt den Beleg" },
+    errors: {
+      409: "Dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor; existingId nennt den Beleg",
+      422: "Die Kostenstelle in kost1 oder kost2 gibt es nicht, oder sie ist archiviert; es wird nichts angelegt",
+    },
     handler: createDocumentHandler,
   },
   {
@@ -361,36 +363,7 @@ export const API_ROUTES: ApiRoute[] = [
     handler: updateArticleHandler,
   },
   ...SERVICE_ENTRY_ROUTES,
-  {
-    method: "GET",
-    path: "/bankquellen",
-    scope: "bank:importieren",
-    tag: "Bank",
-    summary: "Freigegebene Quellen auflisten",
-    description: "Die am Konto freigegebenen externen Quellen mit Stichtag, Abrufstand und offenen Konflikten; daraus plant ein Dienst sein nächstes Fenster.",
-    responses: { 200: { schema: "BankSourceList", description: "Alle freigegebenen Quellen" } },
-    handler: listBankSourcesHandler,
-  },
-  {
-    method: "POST",
-    path: "/bankimporte",
-    scope: "bank:importieren",
-    tag: "Bank",
-    summary: "Bankumsätze liefern",
-    description: BANK_IMPORT_DESCRIPTION,
-    requestBody: "BankImport",
-    responses: {
-      201: { schema: "BankImportResult", description: "Angenommen; Umsätze angelegt" },
-      200: { schema: "BankImportResult", description: "Dieselbe Lieferung kam schon; nichts neu angelegt" },
-    },
-    errors: {
-      404: "Die Quelle (provider, externalAccountId) ist in Haben nicht freigegeben",
-      409: "Konflikt: eine schon übernommene Bewegung kommt mit anderem Betrag, Tag oder anderer Art, die Quelle hat noch einen offenen Konflikt, oder derselbe idempotencyKey kam mit anderem Inhalt. Klären in Haben unter Bank.",
-      413: "Mehr als 1.000 Bewegungen in einer Lieferung",
-      422: "Verstoß gegen den Importvertrag (Version, Feld, Fenster, Kontoart); eine Bewegung in anderer Währung oder vor dem Stichtag nimmt Haben nicht an und nennt sie in warnings",
-    },
-    handler: createBankImportHandler,
-  },
+  ...BANK_ROUTES,
   ...OVERVIEW_ROUTES,
   ...WEBHOOK_ROUTES,
 ];

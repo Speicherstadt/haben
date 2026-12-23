@@ -5,7 +5,7 @@ import { env } from "../../env.ts";
 import { ssoOnly } from "../../sso-policy.ts";
 import { chainHead } from "../auswertungen/index.ts";
 import { backupOverview, listAppVersions, type AppVersionEntry, type BackupOverview } from "../betrieb/index.ts";
-import { loadMailSettings } from "../mail/index.ts";
+import { loadReminderSettings } from "../mail/index.ts";
 import { listAccounts, listSsoAccounts } from "../zugang/index.ts";
 import { storageKeyId } from "../../storage.ts";
 
@@ -118,7 +118,7 @@ async function zugaenge(): Promise<Zugang[]> {
   return accounts.map((a) => ({ name: a.name, email: a.email, role: a.role, createdAt: a.createdAt, lockedAt: a.lockedAt, lastLoginAt: a.lastLoginAt }));
 }
 
-/** Nur gültige Tokens: Name, Rechte samt Quelle zum Festschreiben und Ablauf, nie Hash oder Anfang des Tokens */
+/** Nur gültige Tokens: Name, Rechte samt Quelle des Dienstes (QUELLEN_RECHTE) und Ablauf, nie Hash oder Anfang des Tokens */
 async function tokens(now: Date) {
   const t = schema.mcpTokens;
   const rows = await db
@@ -239,7 +239,7 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     listAppVersions(),
     chainHead(),
     siegelUmstellung(),
-    loadMailSettings(),
+    loadReminderSettings(),
     postfach(),
     ablage(),
     elster(),

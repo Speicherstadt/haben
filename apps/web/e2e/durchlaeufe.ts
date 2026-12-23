@@ -141,6 +141,10 @@ export const DURCHLAEUFE = {
   "belege-steuern-ki-iban": 99,
   // Kostenstellen und die Lage von „davon privat“ aus belege-steuern-vorsteuer getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-kostenstellen": 100,
+  // Kategorie, Privatanteil und Dauerbelege aus belege-steuern-belege getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "belege-steuern-kategorien": 101,
+  // „So wird gebucht“ vor dem Übernehmen aus einem Fremdsystem (#3743): eigener Server, damit fremdrechnung nicht länger wird (e2e/dauern.ts)
+  "fremdrechnung-vorschau": 102,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -151,6 +155,7 @@ export type Durchlauf = keyof typeof DURCHLAEUFE;
  */
 export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-belege": "belege-steuern",
+  "belege-steuern-kategorien": "belege-steuern",
   "belege-steuern-erklaerungen": "belege-steuern",
   "belege-steuern-bank": "belege-steuern",
   "belege-steuern-ki-iban": "belege-steuern",
@@ -222,10 +227,12 @@ export const MIT_DATEN_DATEIEN = [
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
   "kontakt-umsatzsteuer.spec.ts",
+  "kontakt-zahlungsziel.spec.ts",
   "kopfzeile.spec.ts",
   "layouts.spec.ts",
   "liquiditaet.spec.ts",
   "listen-zeitraum.spec.ts",
+  "markenprofile.spec.ts",
   "nav-einfahrbar.spec.ts",
   "platzhalter.spec.ts",
   "rechtsform.spec.ts",

@@ -1,10 +1,11 @@
-import { deliveredPeriod, type Delivery, LINE_DETAIL_MAX, type UnitLabel } from "@haben/core";
+import { deliveredPeriod, type Delivery, LINE_DETAIL_MAX, type UnitLabel, zahlungsVorgabe } from "@haben/core";
 import { texts } from "@haben/dokumente";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { contactPersonProblem, loadCompany, standardTexte } from "../stammdaten/index.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
+import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { mitVorlage } from "./beleg-platzhalter.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { deliveriesOfConfirmation, orderState, withDetail } from "./delivery-notes.ts";
@@ -16,7 +17,6 @@ import type { Invoice } from "./invoices.ts";
 import { firstCreated, firstIssueDate } from "./predecessors.ts";
 import { confirmationInvoiceOfQuote, lockQuotes } from "./quote-billing.ts";
 import { LineDetailError } from "./quote-line-details.ts";
-import { defaultSkonto } from "./skonto.ts";
 
 /*
  * Rechnung zur Auftragsbestätigung (#2828): ein Entwurf mit den Positionen der Bestätigung und der Menge, die noch nicht
@@ -229,10 +229,11 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
       contactId: confirmation.contactId,
       contactPersonId,
       ...(quote ? { bankverbindungId: await uebernommeneBankverbindung(tx, quote) } : {}),
+      // Das Markenprofil des Angebots, ohne Angebot das der Bestätigung (#245)
+      letterheadProfileId: await uebernommenesMarkenprofil(tx, quote ?? { letterheadProfileId: null, seller: doc.seller }),
       issueDate: today,
       ...servicePeriod(doc, invoiced, chosen, deliveries),
-      paymentTermDays: company.paymentTermDays,
-      skonto: defaultSkonto(company, contact ?? null, company.paymentTermDays),
+      ...zahlungsVorgabe(company, contact),
       format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
       intro: quote ? mitVorlage(quote).intro : (await standardTexte("rechnung", tx)).kopf,
       note: options.note ?? t.fromConfirmation(confirmation.number, t.date(confirmation.issueDate)),
@@ -261,6 +262,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
         discount: line.discount ?? null,
         arbeitskosten: line.arbeitskosten ?? false,
         heading: line.heading ?? "",
+        textAfter: line.textAfter ?? "",
         subtotalAfter: line.subtotalAfter ?? false,
         hidePrice: line.hidePrice ?? false,
         confirmationPosition: line.position,

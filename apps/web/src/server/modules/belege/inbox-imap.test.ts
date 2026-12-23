@@ -44,7 +44,7 @@ vi.mock("imapflow", () => ({
 
 const { imapConnect, imapOptions, InboxError, mayCarryReceipt } = await import("./inbox-imap.ts");
 
-const settings = (afterFetch: "seen" | "move" | "delete") =>
+const settings = (afterFetch: "seen" | "move" | "delete" | "keep") =>
   ({ host: "imap.example.com", port: 993, secure: true, username: "u", afterFetch }) as Parameters<typeof imapConnect>[0];
 
 describe("IMAP: gezielt löschen und verschieben (RFC 4315)", () => {
@@ -68,6 +68,7 @@ describe("IMAP: gezielt löschen und verschieben (RFC 4315)", () => {
     ["move", ["MOVE"]],
     ["move", ["UIDPLUS"]],
     ["seen", []],
+    ["keep", []],
   ] as const)("lässt „%s“ bei den Fähigkeiten %j zu", async (afterFetch, caps) => {
     state.capabilities = new Map(caps.map((cap) => [cap, true]));
     const connection = await imapConnect(settings(afterFetch), "pw", "Belege");
@@ -182,12 +183,12 @@ describe("envelopes: Absender und Struktur blockweise", () => {
 
   it("fragt je 200 Mails einmal nach Umschlag und Struktur, ohne eine Mail zu laden", async () => {
     state.head = () => ({
-      envelope: { from: [{ address: "rechnung@lieferant.example" }] },
+      envelope: { from: [{ address: "rechnung@lieferant.example" }], messageId: "<mai@lieferant.example>" },
       bodyStructure: { type: "multipart/mixed", childNodes: [{ type: "text/plain" }, { type: "application/pdf", disposition: "attachment" }] },
     });
     const heads = await read(Array.from({ length: 450 }, (_, i) => i + 1));
     expect(heads).toHaveLength(450);
-    expect(heads[449]).toEqual({ uid: 450, sender: "rechnung@lieferant.example", receiptAttachment: true });
+    expect(heads[449]).toEqual({ uid: 450, sender: "rechnung@lieferant.example", receiptAttachment: true, messageId: "<mai@lieferant.example>" });
     expect(state.calls.filter((call) => call.startsWith("fetchAll"))).toEqual([
       "fetchAll 1-200 envelope,bodyStructure uid",
       "fetchAll 201-400 envelope,bodyStructure uid",

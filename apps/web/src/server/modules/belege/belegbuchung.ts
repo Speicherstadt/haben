@@ -39,7 +39,7 @@ type Kostenstellen = Pick<PostingLine, "kost1" | "kost2">;
 /** Den Beleg erst festschreiben, wenn seine Kostenstellen in den DATEV-Buchungssatz passen. */
 export async function bucheBelegzeilen(tx: Tx, firma: Parameters<typeof post>[1], buchung: Parameters<typeof post>[2]): Promise<string> {
   const problem = datevKostenstellenProblem(firma, buchung);
-  if (problem) throw new UserError(problem);
+  if (problem) throw new UserError(problem, { felder: ["positions"] });
   return post(tx, firma, buchung);
 }
 
@@ -171,7 +171,7 @@ export function belegZeilen(
     // Anlagen eines Belegs (#1469).
     if (eine) {
       const [issue] = splitBookingIssues(doc, amounts, positionen, books.rechtsform);
-      if (issue) throw new UserError(issue);
+      if (issue) throw new UserError(issue.text);
     }
     return documentSplitPosting(
       totals,

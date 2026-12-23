@@ -11,7 +11,7 @@ import {
 import { dunningLayoutData, dunningRate } from "./dunning-layout-data.ts";
 import { accountHolder, formatDate, formatIban } from "./format.ts";
 import { TEXTS } from "./i18n.ts";
-import { recipientLines, senderLine } from "./anschrift.ts";
+import { authorData, recipientLines, senderData, senderLine } from "./anschrift.ts";
 import { asDraft, draftFilename, footerData, renderDunningPdf, showsCustomerNumber, type DraftPdf } from "./pdf.ts";
 import { girocodeSvg } from "./qr.ts";
 import type { Buyer, Letterhead, Seller } from "./types.ts";
@@ -60,10 +60,11 @@ export function dunningPdfData(doc: DunningDocument) {
   return {
     ...details,
     docTitle: `${title} zur Rechnung ${doc.invoice.number}`,
-    author: seller.name,
+    ...authorData(seller),
     title,
     reference: `zur Rechnung ${doc.invoice.number} vom ${formatDate(doc.invoice.issueDate)}`,
     senderLine: senderLine(seller),
+    sender: senderData(seller),
     recipient: recipientLines(buyer, seller.land),
     meta,
     salutation,

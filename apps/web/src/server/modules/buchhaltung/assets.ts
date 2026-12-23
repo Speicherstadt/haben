@@ -3,6 +3,7 @@ import { UserError } from "../../errors.ts";
 import {
   germanDay,
   wirtschaftsjahr,
+  wirtschaftsjahrNummer,
   wirtschaftsjahrZu,
   assetAccount,
   assetIssues,
@@ -116,7 +117,7 @@ export function yearPlan(
   tax = false,
   herabsetzung = 0,
 ) {
-  const minderung = tax && wirtschaftsjahrZu(asset.acquisitionDate, { beginnMonat }).jahr === year ? herabsetzung : 0;
+  const minderung = tax && wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat) === year ? herabsetzung : 0;
   const row = scheduleOf(asset, year, { beginnMonat, tax, herabsetzung }).find((r) => r.year === year) ?? null;
   const privateUse = privateUseForYear(asset, year, kleinunternehmer);
   const withdrawal = withdrawalForYear(asset, year, kleinunternehmer);
@@ -167,7 +168,7 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     const minderung = minderungen.get(asset.id) ?? 0;
     const schedule = scheduleOf(asset, year, { beginnMonat, tax, herabsetzung: minderung });
     const row = schedule.find((r) => r.year === year) ?? null;
-    const first = schedule[0]?.year ?? wirtschaftsjahrZu(asset.acquisitionDate, { beginnMonat }).jahr;
+    const first = schedule[0]?.year ?? wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat);
     // Nach dem Plan: Buchwert 0 bzw. vor Beginn kein Eintrag; zur Anzeige den Stand am Jahresende
     const closing = row?.closing ?? (year < first ? null : 0);
     const years = booked.get(asset.id) ?? [];

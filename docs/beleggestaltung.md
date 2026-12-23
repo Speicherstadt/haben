@@ -7,7 +7,26 @@ description: >-
 
 # Beleggestaltung
 
-Wie Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine und Mahnungen aussehen: Logo, Farbe, Schrift, Briefpapier, Fußzeile und Layout. Alles hier gilt für das, was ab dann erzeugt wird, auch für Mahnung, Auftragsbestätigung und Lieferschein zu älteren Belegen; schon festgeschriebene PDFs bleiben unverändert. Jede Änderung steht im Änderungsprotokoll, bei Logo und Briefpapier mit SHA-256, aber ohne die Bilddaten.
+Wie Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine und Mahnungen aussehen: Logo, Farbe, Schrift, Briefpapier, Fußzeile und Layout, bei mehreren Marken je [Markenprofil](#markenprofile). Alles hier gilt für das, was ab dann erzeugt wird, auch für Mahnung, Auftragsbestätigung und Lieferschein zu älteren Belegen; schon festgeschriebene PDFs bleiben unverändert. Jede Änderung steht im Änderungsprotokoll, bei Logo und Briefpapier mit SHA-256, aber ohne die Bilddaten.
+
+## Markenprofile
+
+Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angeboten unter eigener Domain, legst du unter **Einstellungen › Beleggestaltung › Markenprofile** je Marke ein Profil an. Ein Profil bündelt alles, was ein Beleg zeigt, ohne die Firma zu ändern:
+
+- Gestaltung: Logo, Akzentfarbe, Schrift, Briefpapier, Fußzeile und Layouts, also alle Karten dieser Seite.
+- Kontaktangaben: **Marke**, **E-Mail**, **Telefon** und **Website**. E-Mail und Telefon ersetzen die aus den [Firmendaten](einrichtung.md#firmendaten), auf dem Blatt und in der E-Rechnung (BT-34, BT-42, BT-43); leer bleiben die der Firma. Marke und Website stehen in den Platzhaltern `{marke}` und `{website}` der [Fußzeile](#fußzeile) und im [Feldvertrag](belegvorlagen.md#felder).
+- **Zahlungskonto**: eines der [weiteren Zahlungskonten](rechnungen-zahlung.md#zahlungskonto); es gilt, wenn am Beleg keins gewählt ist.
+
+Name, Anschrift, Steuernummer, USt-IdNr., Registerangaben und Nummernkreise bleiben die der Firma, auf jedem Beleg.
+
+- Das erste Profil heißt **Standard**; es ist die Gestaltung, die du bisher hattest. Ein neues Profil übernimmt dessen Akzentfarbe, Schrift, Fußzeile und Layouts; Logo und Briefpapier lädst du je Profil hoch. Höchstens zehn Profile.
+- Ab dem zweiten Profil wählst du oben in der Karte, für welches Profil die Karten darunter gelten (**Gestaltung bearbeiten für**). Das Zahnrad in der [Vorschau](rechnungen.md#vorschau) bearbeitet das Profil des Belegs.
+- **Als Standard** macht ein anderes Profil zum Standard. Es gilt für Kontakte und Entwürfe ohne eigene Wahl, für Lohnabrechnungen und Ausschüttungen, Auftragsbestätigungen und Lieferscheine ohne Angebot oder Rechnung sowie das Logo in der Navigation.
+- Am [Kontakt](kontakte.md) wählst du unter **Weitere Angaben** das Profil, das neue Rechnungen, Angebote und Serienrechnungen an ihn vorschlagen. In Rechnung und Angebot steht das Feld **Markenprofil** unter dem Kunden; ein anderer Kunde bringt sein Profil mit.
+- Beim Festschreiben hält der Beleg sein Profil mit Kontaktangaben und Zahlungskonto fest wie die übrigen Angaben zum Verkäufer. Storno, Korrektur, Kopie, Mahnung, Auftragsbestätigung, Lieferschein und die Rechnung aus dem Angebot erscheinen im Profil des Belegs, auf den sie sich beziehen, mit der Gestaltung von heute.
+- **Löschen** fragt nach; das Standardprofil lässt sich nicht löschen. Kontakte, Entwürfe und Serienrechnungen mit diesem Profil nehmen danach das Standardprofil, festgeschriebene Belege behalten ihr PDF und ihre Angaben.
+
+Mit nur einem Profil gibt es keine Auswahl.
 
 ## Logo
 
@@ -57,16 +76,18 @@ Unter **Einstellungen › Beleggestaltung › Briefpapier** legst du Briefpapier
 - **Erste Seite** (ab Werk) oder **Alle Seiten** legt fest, wo es erscheint. Die Vorschau zeigt es genauso, auf jeder Seite des Belegs.
 - Logo und Falzmarken liegen über dem Briefpapier. Hat dein Briefbogen schon ein Logo, entferne das hochgeladene.
 - Trägt dein Briefbogen auch den Fuß, schalte **Fußzeile steht auf dem Briefpapier** ein. Haben fragt nach, denn dann druckt es nur noch die Seitenzahl: Steuernummer oder USt-IdNr. muss auf dem Briefpapier stehen (§ 14 Abs. 4 Nr. 2 UStG), bei Reverse Charge und innergemeinschaftlicher Lieferung die USt-IdNr. (§ 14a UStG), bei GmbH und UG auch die Angaben nach § 35a GmbHG. Ob diese Pflichtangaben auf dem Briefpapier stehen, kann Haben nicht prüfen. Entfernst du das Briefpapier (nach einer Rückfrage), druckt Haben die Fußzeile wieder.
+- Einen [Namenszusatz](einrichtung.md#firmendaten) druckt Haben dann nur noch in Layouts, die den Namen im Briefkopf zeigen. Steht er nicht auf deinem Briefpapier, ergänze ihn dort.
 
 ## Fußzeile
 
 Unter **Einstellungen › Beleggestaltung › Fußzeile** schaltest du von der automatischen Fußzeile auf eigene Spalten um. Ab Werk setzt Haben sie aus den Firmendaten zusammen: Kontakt, Bank, Steuernummern und WEEE-Reg.-Nr., bei GmbH und UG dazu die Registerangaben. Die Anschrift darin, auch in den Platzhaltern eigener Spalten, ist die [abweichende Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist. Schaltest du die eigene Fußzeile aus, bleiben deine Spalten gespeichert und sind beim Einschalten wieder da. Unten in der Karte siehst du, wie die Fußzeile auf der Rechnung steht, auch ohne eigene Spalten.
 
-- Du wählst zwei bis vier Spalten mit je höchstens fünf Zeilen und schreibst freien Text mit Platzhaltern: `{firma}`, `{adresszusatz}`, `{strasse}`, `{plz}`, `{ort}`, `{email}`, `{telefon}`, `{bank}`, `{kontoinhaber}`, `{iban}`, `{bic}`, `{steuernummer}`, `{ustid}`, `{weee}`. Jede Spalte hat dafür **{ } Platzhalter** mit dem Wert aus den Firmendaten, oder du tippst `{` wie in den [Belegtexten](rechnungen-texte.md#platzhalter).
+- Du wählst zwei bis vier Spalten mit je höchstens sechs Zeilen und schreibst freien Text mit Platzhaltern: `{firma}`, `{namenszusatz}`, `{adresszusatz}`, `{strasse}`, `{plz}`, `{ort}`, `{email}`, `{telefon}`, `{bank}`, `{kontoinhaber}`, `{iban}`, `{bic}`, `{steuernummer}`, `{ustid}`, `{weee}`, dazu aus dem [Markenprofil](#markenprofile) `{marke}` und `{website}`. `{email}`, `{telefon}` und die Bankangaben nennen die des Markenprofils, wenn es eigene hat. Jede Spalte hat dafür **{ } Platzhalter** mit dem Wert aus den Firmendaten, oder du tippst `{` wie in den [Belegtexten](rechnungen-texte.md#platzhalter).
 - Text lässt sich auszeichnen wie in den Belegtexten, nur ohne Listen: markieren und **F**, **K** oder **U** wählen, oder die Zeichen tippen (`*fett*`, `_kursiv_`, `__unterstrichen__`). Das gilt für deinen Text, auch um Platzhalter herum; Zeichen aus den Firmendaten bleiben wörtlich. Text in Backticks bleibt wörtlich wie in den [Belegtexten](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen).
 - Fehlt der Wert zu einem Platzhalter, entfällt die ganze Zeile: Ohne Telefonnummer erscheint keine Zeile „Telefon“.
+- Hat deine Firma einen Namenszusatz und keine Spalte nennt ihn, weder mit `{namenszusatz}` noch von Hand, weist die Karte darauf hin.
 - `{weee}` setzt die WEEE-Reg.-Nr. aus den [Firmendaten](einrichtung.md#firmendaten) ein. Steht der Platzhalter nirgends, hängt Haben „WEEE-Reg.-Nr. …“ ans Ende der letzten Spalte, wenn die Firma eine Nummer hat, wie bei der Steuernummer. In der automatischen Fußzeile steht sie in der Spalte der Steuernummern.
-- Eine leere Zeile bleibt als Abstand stehen, auch am Anfang einer Spalte, und zählt zu den fünf Zeilen. Leere Zeilen am Ende einer Spalte entfallen.
+- Eine leere Zeile bleibt als Abstand stehen, auch am Anfang einer Spalte, und zählt zu den sechs Zeilen. Leere Zeilen am Ende einer Spalte entfallen.
 - Steuernummer oder USt-IdNr. muss auf der Rechnung stehen (§ 14 Abs. 4 Nr. 2 UStG). Haben speichert die Fußzeile nur, wenn `{steuernummer}` oder `{ustid}` vorkommt.
 - Hat deine Firma die genannte Nummer nicht, setzt Haben die vorhandene ans Ende der letzten Spalte. Bei Reverse Charge und innergemeinschaftlicher Lieferung steht die USt-IdNr. immer auf der Rechnung (§ 14a UStG).
 - Lange Wörter wie E-Mail-Adressen brechen um, in der Randspalte von Elegant und Atelier wird die Zeile kleiner gesetzt; der untere Rand wächst mit.

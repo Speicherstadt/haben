@@ -1,14 +1,15 @@
+import { ACCOUNTS } from "@haben/core";
 import { buildEInvoice } from "@haben/dokumente";
+import { sampleDocument } from "@haben/dokumente/samples";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Storno und Korrektur aus dem Fremdsystem zu einer bezahlten, übernommenen Rechnung bei Soll (#3108, #853): Wie beim eigenen
  * Festschreiben hält Haben die Minderung der Umsatzsteuer bis zur Rückzahlung (§ 17 Abs. 1 UStG, Abschn. 17.1 Abs. 2 UStAE),
- * mit der Umbuchung „Umsatzsteuer bis zur Rückzahlung“, und gibt sie mit der Rückzahlung im Bankabgleich genau einmal frei.
+ * auch bei einem Leistungszeitraum (#3728). Die Rückzahlung im Bankabgleich gibt sie genau einmal frei.
  * Beispiel aus dem Issue (erfunden): SHOP-1042 über 119,00 €, bezahlt; Teilretoure SHOP-G-0077 über −59,50 €.
  */
 describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach Zahlung, Soll (Postgres, #3108)", () => {
@@ -21,7 +22,6 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
   let reports: typeof import("../auswertungen/index.ts");
   let sql: postgres.Sql;
   const actor = "test:fremdkorrektur-rueckgewaehr";
-  let rechnungPdf: Uint8Array;
   let stornoPdf: Uint8Array;
   let gutschriftPdf: Uint8Array;
   const bezug = { number: "SHOP-1042", issueDate: "2026-10-02" };
@@ -37,7 +37,6 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
     bank = await import("../bank/index.ts");
     reports = await import("../auswertungen/index.ts");
     const lines = [artikel("Artikel A"), artikel("Artikel B")];
-    rechnungPdf = (await buildEInvoice(sampleDocument({ number: "SHOP-1042", lines }))).pdf;
     stornoPdf = (await buildEInvoice({ ...sampleDocument({ kind: "storno", number: "SHOP-S-0001", lines }), issueDate: "2026-10-09", corrects: bezug })).pdf;
     gutschriftPdf = (
       await buildEInvoice({
@@ -55,12 +54,12 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
 
   const datei = (bytes: Uint8Array, filename: string) => ({ bytes, filename, mimeType: "application/pdf" });
 
-  async function firma(kontenrahmen: "SKR03" | "SKR04") {
+  async function firma(kontenrahmen: "SKR03" | "SKR04", mitZeitraum = true, rechtsform: "einzelunternehmen" | "ug" = "einzelunternehmen") {
     await leeren(sql)`truncate seals, audit_log, write_offs, allocations, cash_entries, bank_transactions, bank_imports, bank_accounts,
       journal_lines, journal_entries, invoice_settlements, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
+    await sql`insert into company (id, rechtsform, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
                                    payment_term_days, skonto)
-      values (1, 'Erika Mustermann', 'Lindenstraße 12', '10969', 'Berlin', 'rechnung@mustermann.example', '+49 30 1234567', '13/345/67890',
+      values (1, ${rechtsform}, 'Erika Mustermann', 'Lindenstraße 12', '10969', 'Berlin', 'rechnung@mustermann.example', '+49 30 1234567', '13/345/67890',
               'DE123456789', 'BE', 'DE89370400440532013000', 'soll', ${kontenrahmen}, 14, '[]'::jsonb)`;
     const { id } = await contacts.createContact(actor, {
       kundennummer: "",
@@ -84,8 +83,11 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
         values (${konto!.id}, ${imp!.id}, ${datum}, ${betrag}, 'Musterkunde GmbH', ${`${datum}-${betrag}`}) returning id`;
       await bank.allocate(actor, { kind: "invoice", transactionId: zeile!.id as string, invoiceId, amount: betrag });
     };
-    const proposal = await foreign.foreignInvoiceProposal(datei(rechnungPdf, "SHOP-1042.pdf"));
-    const rechnung = await foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId: id }, datei(rechnungPdf, "SHOP-1042.pdf"), kleinunternehmerStand);
+    const doc = sampleDocument({ number: bezug.number, lines: [artikel("Artikel A"), artikel("Artikel B")] });
+    const { pdf } = await buildEInvoice(mitZeitraum ? doc : { ...doc, serviceFrom: undefined, serviceTo: undefined });
+    const file = datei(pdf, "SHOP-1042.pdf");
+    const proposal = await foreign.foreignInvoiceProposal(file);
+    const rechnung = await foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId: id }, file, kleinunternehmerStand);
     return { rechnungId: rechnung.id, buchen };
   }
 
@@ -96,13 +98,19 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
   }
 
-  const gehalten = async () =>
-    (await sql`select count(*)::int as n from journal_entries where description like 'Umsatzsteuer bis zur Rückzahlung%'`)[0]!.n as number;
+  const saldo = async (konto: string) => (await sql`select sum(debit - credit)::bigint as saldo from journal_lines where account = ${konto}`)[0]!.saldo;
 
-  it.each(["SKR03", "SKR04"] as const)(
-    "%s: Korrektur hält die Minderung bis zur Rückzahlung und gibt sie dann einmal frei",
-    async (kontenrahmen) => {
-      const { rechnungId, buchen } = await firma(kontenrahmen);
+  it.each([
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR03", mitZeitraum: true },
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR04", mitZeitraum: true },
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR03", mitZeitraum: false },
+    { rechtsform: "einzelunternehmen", kontenrahmen: "SKR04", mitZeitraum: false },
+    { rechtsform: "ug", kontenrahmen: "SKR04", mitZeitraum: true },
+  ] as const)(
+    "$rechtsform, $kontenrahmen, Leistungszeitraum $mitZeitraum: Korrektur mindert die Steuer einmal bei Rückzahlung",
+    async ({ rechtsform, kontenrahmen, mitZeitraum }) => {
+      const { rechnungId, buchen } = await firma(kontenrahmen, mitZeitraum, rechtsform);
+      const konten = ACCOUNTS[kontenrahmen];
       await buchen(rechnungId, "2026-10-05", 11_900);
 
       const vorschlag = await foreign.foreignInvoiceProposal(datei(gutschriftPdf, "SHOP-G-0077.pdf"));
@@ -112,13 +120,21 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur aus dem Fremdsystem nach
         datei(gutschriftPdf, "SHOP-G-0077.pdf"),
       );
       // Bezahlt: die Minderung wartet auf die Rückzahlung, in der Voranmeldung und im Journal
-      expect(await vat.computeVatFigures({ year: 2026, month: 10 })).toMatchObject({ kz81: 0, tax81: 0 });
-      expect(await gehalten()).toBe(1);
+      // Mit Leistungszeitraum gehört die ursprüngliche Steuer in den September, sonst in den Rechnungsmonat.
+      const umsatz = { kz81: 10_000, tax81: 1_900 };
+      const leer = { kz81: 0, tax81: 0 };
+      expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject(mitZeitraum ? umsatz : leer);
+      expect(await vat.computeVatFigures({ year: 2026, month: 10 })).toMatchObject(mitZeitraum ? leer : umsatz);
+      expect(await saldo(konten.erloese[1900])).toBe(-5_000);
+      expect(await saldo(konten.forderungen)).toBe(-5_950);
+      expect(await saldo(konten.ust[1900])).toBe(-1_900);
+      expect(await saldo(konten.ustNichtFaellig[1900])).toBe(950);
       await stimmig(10);
 
       await buchen(id, "2026-11-03", -5_950);
       expect(await vat.computeVatFigures({ year: 2026, month: 11 })).toMatchObject({ kz81: -5_000, tax81: -950 });
-      expect(await gehalten()).toBe(2);
+      expect(await saldo(konten.ust[1900])).toBe(-950);
+      expect(await saldo(konten.ustNichtFaellig[1900])).toBe(0);
       await stimmig(11);
     },
     60_000,

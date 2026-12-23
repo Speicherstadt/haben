@@ -1,3 +1,4 @@
+import { skontoProblem } from "@haben/core";
 import {
   firstByContact,
   isSevMainContact,
@@ -108,13 +109,24 @@ async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails, 
   const c = schema.contacts;
   const problems = { ...details.problems };
   const [contact] = await tx
-    .select({ leitwegId: c.leitwegId, skonto: c.skonto, iban: c.iban, taxTreatment: c.taxTreatment, isCustomer: c.isCustomer })
+    .select({
+      leitwegId: c.leitwegId,
+      skonto: c.skonto,
+      iban: c.iban,
+      taxTreatment: c.taxTreatment,
+      isCustomer: c.isCustomer,
+      paymentTermDays: c.paymentTermDays,
+    })
     .from(c)
     .where(eq(c.id, contactId));
   // Skonto am Kontakt gilt in Haben für Rechnungen an ihn, nicht für seine Rechnungen an dich: beim Lieferanten nur im Archiv,
   // ohne Punkt beim Abruf, wie die übrigen Angaben ohne Feld in Haben
-  const skonto = contact!.isCustomer ? details.skonto : null;
+  const kundenSkonto = contact!.isCustomer ? details.skonto : null;
   if (!contact!.isCustomer) delete problems.skonto;
+  // Gegen ein eigenes Zahlungsziel wie beim Speichern des Kontakts (assertSkontoImZiel), sonst ließe er sich danach nicht ändern
+  const zuLang = kundenSkonto && contact!.paymentTermDays != null ? skontoProblem([kundenSkonto], contact!.paymentTermDays) : null;
+  if (zuLang) problems.skonto = `Skonto nur im Archiv: ${zuLang.replace(/\.$/, "")}`;
+  const skonto = zuLang ? null : kundenSkonto;
   const neverFilled = (column: string) => history.every((version) => version[column] == null || version[column] === "");
   const values = {
     ...(details.leitwegId && neverFilled("leitweg_id") ? { leitwegId: details.leitwegId } : {}),

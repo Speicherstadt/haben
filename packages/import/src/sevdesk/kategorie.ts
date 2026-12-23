@@ -36,7 +36,8 @@ import { RANGES, type Kontenrahmen } from "../datev.ts";
  * - Erlöskonto nach den Kontenbereichen des DATEV-Imports (RANGES): „Erlöse“.
  *
  * Stehen beide Nummern da, müssen sie dasselbe ergeben; eine nicht erkannte Nummer zählt als eigenes Ergebnis. Mehrere
- * Antworten zum selben Konto (spätere Abrufe) müssen ebenso übereinstimmen. Sonst, ohne Antwort und ohne Nummer: null, die
+ * Antworten zum selben Konto (spätere Abrufe) müssen ebenso übereinstimmen; einzige Ausnahme sind das Konto einer Kategorie
+ * und das ihres nicht abziehbaren Teils (sevAccountCategory). Sonst, ohne Antwort und ohne Nummer: null, die
  * Position bleibt „Sonstiges“ wie vor #472.
  */
 
@@ -44,7 +45,11 @@ import { RANGES, type Kontenrahmen } from "../datev.ts";
 export type SevAccountKind = "privat" | "geldtransit" | "darlehen" | "kapital" | "gesellschafter" | "ertragsteuern" | "umsatzsteuer" | "sondervorauszahlung";
 
 export type SevAccountCategory =
-  | { art: "ausgabe"; kategorie: ExpenseCategory; name: string }
+  /**
+   * nichtAbziehbar: ein Konto nur für den nicht abziehbaren Teil, den Haben sonst selbst aus der Kategorie rechnet;
+   * „unklar“, wenn die Antworten auch das abziehbare Konto nennen
+   */
+  | { art: "ausgabe"; kategorie: ExpenseCategory; name: string; nichtAbziehbar?: true | "unklar" }
   | { art: "neutral"; name: string; kontoart: SevAccountKind }
   | { art: "anlage"; name: string }
   | { art: "erloes"; name: string };
@@ -165,7 +170,7 @@ function neutralAccounts(kr: Kontenrahmen): Map<string, NeutralKey> {
   return out;
 }
 
-type StandardAufwand = { SKR03: string; SKR04: string } & ({ kategorie: ExpenseCategory } | { name: string });
+type StandardAufwand = { SKR03: string; SKR04: string } & ({ kategorie: ExpenseCategory; nichtAbziehbar?: true } | { name: string });
 
 /**
  * Aufwandskonten, die sevDesk als Standardkonto anbietet und für die Haben keine eigene Ausgabenkategorie hat (Echtlauf
@@ -180,7 +185,7 @@ const STANDARD_AUFWAND: Record<string, StandardAufwand> = {
   rohstoffe: { SKR03: "3000", SKR04: "5100", kategorie: "wareneinkauf" },
   garage: { SKR03: "4550", SKR04: "6550", kategorie: "kfzSonstige" },
   // Der nicht abziehbare Teil einer Bewirtung: Haben führt die ganze Bewirtung in einer Kategorie und teilt sie in der EÜR
-  bewirtungNichtAbziehbar: { SKR03: "4654", SKR04: "6644", kategorie: "bewirtung" },
+  bewirtungNichtAbziehbar: { SKR03: "4654", SKR04: "6644", kategorie: "bewirtung", nichtAbziehbar: true },
   zinsenKurz: { SKR03: "2110", SKR04: "7310", name: "Zinsaufwendungen für kurzfristige Verbindlichkeiten" },
   zinsenLang: { SKR03: "2120", SKR04: "7320", name: "Zinsaufwendungen für langfristige Verbindlichkeiten" },
   minijobLohn: { SKR03: "4195", SKR04: "6035", name: "Löhne für Minijobs" },
@@ -198,7 +203,7 @@ function numberKey(kr: Kontenrahmen, value: string | null | undefined): string |
     if (hatEigenschaft(key, "aufwand") && accounts[kr] === padded) return `ausgabe:${key}`;
   }
   for (const [key, entry] of Object.entries(STANDARD_AUFWAND)) {
-    if (entry[kr] === padded) return "kategorie" in entry ? `ausgabe:${entry.kategorie}` : `aufwand:${key}`;
+    if (entry[kr] === padded) return "kategorie" in entry && !entry.nichtAbziehbar ? `ausgabe:${entry.kategorie}` : `aufwand:${key}`;
   }
   // Schlüssel nach der Art der Anlage, damit SKR03 und SKR04 dasselbe ergeben
   // Nebenleistungen zu Steuern: Schlüssel nach der Stelle in der Liste, die in SKR03 und SKR04 dieselbe Reihenfolge hat
@@ -219,7 +224,11 @@ function fromKey(key: string): SevAccountCategory | null {
   if (key === "erloes") return { art: "erloes", name: "Erlöse" };
   const [art, rest] = key.split(":") as [string, string];
   if (art === "ausgabe") return { art, kategorie: rest as ExpenseCategory, name: EXPENSE_CATEGORIES[rest as ExpenseCategory].label };
-  if (art === "aufwand") return { art: "ausgabe", kategorie: "sonstiges", name: (STANDARD_AUFWAND[rest] as { name: string }).name };
+  if (art === "aufwand") {
+    const entry = STANDARD_AUFWAND[rest]!;
+    if ("name" in entry) return { art: "ausgabe", kategorie: "sonstiges", name: entry.name };
+    return { art: "ausgabe", kategorie: entry.kategorie, name: EXPENSE_CATEGORIES[entry.kategorie].label, nichtAbziehbar: true };
+  }
   if (art === "anlage") return { art, name: ASSET_ACCOUNT_NAMES.SKR03[rest]! };
   if (art === "nebenleistung") return { art: "ausgabe", kategorie: "sonstiges", name: STEUER_KONTO_NAMEN.SKR03[rest]! };
   if (art === "nebenleistungNicht") return { art: "neutral", name: STEUER_KONTO_NAMEN.SKR03[rest]!, kontoart: "ertragsteuern" };
@@ -232,13 +241,19 @@ function fromKey(key: string): SevAccountCategory | null {
 
 /**
  * Kategorie aus allen gespeicherten Antworten zu einem Konto; null = unklar, die Position bleibt „Sonstiges“. Eine Antwort
- * ohne Nummer zählt nicht, etwa ein Abruf vor `accountingSystemNumber` neben einem späteren mit.
+ * ohne Nummer zählt nicht, etwa ein Abruf vor `accountingSystemNumber` neben einem späteren mit. Nennen die Antworten das
+ * Konto einer Kategorie und das ihres nicht abziehbaren Teils (umnummeriert), bleibt es die Kategorie, der Abzug ist „unklar“.
  */
 export function sevAccountCategory(answers: readonly SevAccountNumbers[]): SevAccountCategory | null {
   const keys = new Set<string>();
   for (const answer of answers) {
     for (const k of [numberKey("SKR03", answer.skr03), numberKey("SKR04", answer.skr04)]) if (k !== null) keys.add(k);
   }
+  const split = Object.entries(STANDARD_AUFWAND).flatMap(([key, entry]) =>
+    "kategorie" in entry && entry.nichtAbziehbar && keys.has(`aufwand:${key}`) && keys.has(`ausgabe:${entry.kategorie}`) ? [`ausgabe:${entry.kategorie}`] : [],
+  );
+  for (const key of split) keys.delete(key);
   if (keys.size !== 1) return null;
-  return fromKey([...keys][0]!);
+  const category = fromKey([...keys][0]!);
+  return split.length && category?.art === "ausgabe" ? { ...category, nichtAbziehbar: "unklar" } : category;
 }

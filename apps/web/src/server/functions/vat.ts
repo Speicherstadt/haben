@@ -48,7 +48,7 @@ import {
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
 import { abgleichIssues, kleinunternehmerStand, vatAbgleich } from "../modules/auswertungen/index.ts";
-import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, SPERRE, starteAuftrag, unklareUebermittlung } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
 import { openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/index.ts";
@@ -103,7 +103,9 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       // Mit Dauerfristverlängerung einen Monat später (§ 46 UStDV)
       dueDate: dueDate(period, company.bundesland, dauerfrist.active),
       /** Dauerfristverlängerung und Sondervorauszahlung des Jahres */
-      dauerfrist,
+      dauerfrist: { ...dauerfrist, unklar: await unklareUebermittlung(SPERRE.dauerfrist(period.year)) },
+      /** Übermittlung des Entwurfs, deren Ausgang der Nutzer klären muss (#2941) */
+      unklar: current && (await unklareUebermittlung(SPERRE.ustva(current.id))),
       /** Abzug der Sondervorauszahlung, nur in der letzten Voranmeldung des Jahres */
       kz39: await kz39For(period),
       /** Zeiträume zur Auswahl nach der Einstellung: der laufende und die der letzten zwölf Monate */
@@ -367,7 +369,6 @@ export const fileVatReturnElsewhere = createServerFn({ method: "POST" })
     const file = data.get("protokoll");
     if (!(file instanceof File) || file.size === 0) throw new UserError("Bitte das Übermittlungsprotokoll (PDF) auswählen.");
     if (file.size > MAX_DOCUMENT_SIZE) throw new UserError("Das Protokoll ist größer als 20 MB.");
-    // Haken „In der alten Buchhaltung bezahlt“ (#2649): gesetzt als „1“, sonst fehlt das Feld
     return { ...fields.data, file, paidInPreviousBooks: data.get("paidInPreviousBooks") === "1" };
   })
   .handler(async ({ data, context }) => {

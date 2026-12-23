@@ -82,6 +82,10 @@ function webServer(durchlauf?: Durchlauf) {
       ELSTER_HERSTELLER_ID: "",
       // Langsames ERiC (#1300), muss zu ERIC_DAUER_MS in elster-hintergrund.spec.ts passen
       ELSTER_SIMULIERT_DAUER_MS: durchlauf === "elster-hintergrund" ? "4000" : "",
+      // Systemversand nur im Durchlauf „firmen“. Port 1 nimmt keine Mails an.
+      HABEN_SYSTEM_SMTP_URL: durchlauf === "firmen" ? "smtps://127.0.0.1:1" : "",
+      HABEN_SYSTEM_SMTP_URL_FILE: "",
+      HABEN_SYSTEM_MAIL_FROM: durchlauf === "firmen" ? "haben@betreiber.example" : "",
       ANTHROPIC_API_KEY: "",
       EXTRACTION_PROVIDER: "",
       // KI-Auslesung (#1735) nur im Durchlauf „ki-warteschlange“ gegen den nachgebauten Dienst; sonst ist sie aus

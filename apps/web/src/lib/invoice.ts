@@ -1,4 +1,4 @@
-import { fixedRate, type KontaktSteuer, kontaktSteuerFelder, mitFestemSatz, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
+import { fixedRate, type KontaktSteuer, kontaktSteuerFelder, mitFestemSatz, type OutgoingTaxDetails, type TaxTreatment, zahlungsVorgabe } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 
@@ -7,6 +7,8 @@ export function gueltigesZahlungsziel(eingabe: string): boolean {
   const tage = Number(eingabe);
   return eingabe.trim() !== "" && Number.isInteger(tage) && tage >= 0 && tage <= 120;
 }
+
+export const ZAHLUNGSZIEL_FEHLER = "Zahlungsziel muss eine ganze Zahl von 0 bis 120 sein.";
 
 export type InvoiceFormat = DraftInput["format"];
 
@@ -58,8 +60,12 @@ interface DraftContact<S, L> {
   defaultFormat: InvoiceFormat | null;
   leitwegId: string | null;
   language: L;
+  /** Eigenes Zahlungsziel (#2585); fehlt oder null = das aus den Firmendaten */
+  paymentTermDays?: number | null;
   skonto: S[] | null;
   bankverbindungId?: string | null;
+  /** Markenprofil des Kunden (#245); null = Standardprofil */
+  letterheadProfileId?: string | null;
   lieferanschriften?: readonly (DeliveryAddress & { vorgabe: boolean })[];
   /** Umsatzsteuer-Vorgabe (#2512); fehlt = keine */
   taxTreatment?: KontaktSteuer["taxTreatment"];
@@ -99,8 +105,8 @@ export function lieferVorgabe(saved: DraftContact<unknown, unknown>["lieferansch
 
 /**
  * Neuer Entwurf für einen Kunden (Kontaktseite, #1557; Schlussrechnung) mit seinen Vorgaben wie beim Wählen im Editor
- * (chooseContact in use-invoice-editor-figures.ts): Format (mit Leitweg-ID XRechnung), Sprache, Skonto ohne Fristen über das
- * Zahlungsziel hinaus, der einzige aktive Ansprechpartner (einzigerAnsprechpartner), das bevorzugte Zahlungskonto (#1887), die Lieferanschrift aus der Vorgabe (#913), die Umsatzsteuer (kontaktSteuerFelder, #2512). null, wenn der Kontakt fehlt (archiviert, unbekannt) oder kein Kunde ist.
+ * (chooseContact in use-invoice-editor-figures.ts): Format (mit Leitweg-ID XRechnung), Sprache, Zahlungsziel und Skonto
+ * (zahlungsVorgabe, #2585), der einzige aktive Ansprechpartner (einzigerAnsprechpartner), das bevorzugte Zahlungskonto (#1887), das Markenprofil (#245), die Lieferanschrift aus der Vorgabe (#913), die Umsatzsteuer (kontaktSteuerFelder, #2512). null, wenn der Kontakt fehlt (archiviert, unbekannt) oder kein Kunde ist.
  */
 export function customerDraft<S extends { days: number }, L, D extends { format: InvoiceFormat; paymentTermDays: number }>(
   draft: D,
@@ -120,6 +126,7 @@ export function customerDraft<S extends { days: number }, L, D extends { format:
       skonto: S[];
       contactPersonId: string;
       bankverbindungId: string | null;
+      letterheadProfileId: string | null;
       deliveryAddress: DeliveryAddress | null;
     } & Partial<NonNullable<ReturnType<typeof kontaktSteuerFelder>>>)
   | null {
@@ -130,9 +137,12 @@ export function customerDraft<S extends { days: number }, L, D extends { format:
     contactId: contact.id,
     language: contact.language,
     format: contact.defaultFormat ?? (contact.leitwegId ? ("xrechnung-cii" as const) : draft.format),
-    skonto: (contact.skonto ?? companySkonto).filter((s) => s.days <= draft.paymentTermDays),
+    // Der leere Entwurf trägt das Zahlungsziel aus den Firmendaten
+    ...zahlungsVorgabe({ paymentTermDays: draft.paymentTermDays, skonto: companySkonto }, contact),
     contactPersonId: einzigerAnsprechpartner(persons, contact.id),
     bankverbindungId: bankverbindungen.some((b) => b.id === contact.bankverbindungId) ? contact.bankverbindungId! : null,
+    // Das Profil gibt es immer: Mit ihm gelöscht, steht am Kontakt null (#245)
+    letterheadProfileId: contact.letterheadProfileId ?? null,
     deliveryAddress: lieferVorgabe(contact.lieferanschriften),
     ...steuerNachKunde(draft, contact, kleinunternehmer),
   };

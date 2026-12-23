@@ -1,15 +1,17 @@
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
-import { legacyReferencedInvoiceId, type TakeoverCutoff } from "@haben/core";
+import { addDays, gewinnermittlungAmTag, legacyReferencedInvoiceId, type TakeoverCutoff } from "@haben/core";
 import { and, getTableColumns, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { accountKindsLookup } from "./legacy-open-ust.ts";
 import { openStateAt } from "./legacy-open-stand.ts";
+import { takeoverPositions } from "./legacy-open-positionen.ts";
+import { nonDeductible, sevdeskAccountCategoriesFor } from "./sevdesk-kategorie.ts";
 import { blockerFor, LISTED_TYPES, SALES } from "./legacy-open-gruende.ts";
 import { takeOver } from "./legacy-open-uebernahme.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { latestFileStates } from "./dateistand.ts";
-import { effectivePayDate, effectivePayment, effectiveStatus } from "../auswertungen/index.ts";
+import { effectivePayDate, effectivePayment, effectivePositions, effectiveStatus } from "../auswertungen/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { accountingTypeUnclear, effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 
@@ -84,6 +86,7 @@ async function openItemVouchers() {
         direction: effectiveDirection("lexoffice_vouchers"),
         contactName: effectiveContactName("lexoffice_vouchers"),
         taxes: effectiveTaxes("lexoffice_vouchers"),
+        positions: effectivePositions("lexoffice_vouchers"),
         status: effectiveStatus("lexoffice_vouchers"),
         payment: effectivePayment("lexoffice_vouchers"),
         payDate: effectivePayDate("lexoffice_vouchers"),
@@ -152,7 +155,9 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
   const withDatevImage = new Set(files.filter((f) => f.role === "datev-export" && f.mimeType.startsWith("image/")).map((f) => f.voucherId));
   const fileStates = await latestFileStates(candidates.map((c) => c.voucher.id));
   const accountKindsOf = await accountKindsLookup(candidates.map((c) => c.voucher));
-  const { rechtsform } = await loadCompany();
+  const accountCategories = await sevdeskAccountCategoriesFor(candidates.map((c) => c.voucher));
+  const company = await loadCompany();
+  const gewinnermittlung = gewinnermittlungAmTag(company, addDays(cutoff, 1));
   const journalCovered = new Set(
     (
       await db.execute<{ id: string }>(sql`select i.voucher_id as id from external_imports i
@@ -183,9 +188,12 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
         hasPdf: withFile.has(v.id) || (v.direction === "ausgabe" && withDatevImage.has(v.id)),
         fileState: fileStates.get(v.id) ?? null,
         accountKinds: accountKindsOf(v),
-        rechtsform,
+        rechtsform: company.rechtsform,
+        gewinnermittlung,
         effectiveGross: v.effectiveGross,
         accountingTypeUnclear: v.accountingTypeUnclear,
+        nonDeductible: nonDeductible(v, accountCategories),
+        positionsProblem: v.direction === "ausgabe" ? takeoverPositions(v, accountCategories).problem : null,
       }) ??
       (!takenOver && journalCovered.has(v.id)
         ? "Quelljournal bereits übernommen: Forderungen und Verbindlichkeiten vor einer weiteren Eröffnungsbuchung abgleichen."

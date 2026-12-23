@@ -445,6 +445,42 @@ test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespe
   await expect(zu.locator("summary")).toContainText("keine");
 });
 
+test("Namenszusatz: mit den Firmendaten gespeichert, in der Fußzeile unter dem Namen und wieder geleert (#1361)", async ({ page }) => {
+  const formular = page.getByRole("form", { name: "Firmendaten" });
+  const feld = formular.getByLabel("Namenszusatz");
+  const speichern = async (wert: string) => {
+    await gehe(page, "/einstellungen?bereich=firma");
+    await feld.fill(wert);
+    await formular.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+    await page.reload();
+    await expect(feld).toHaveValue(wert);
+  };
+  const fuss = page.getByRole("region", { name: "Fußzeile" });
+
+  await speichern("Inh. Max Mustermann");
+  try {
+    // Die Absenderzeile über dem Anschriftfeld bleibt kurz
+    const postanschrift = await aufklappen(page, "Abweichende Postanschrift");
+    await expect(postanschrift).toContainText("Absenderzeile auf den Belegen:");
+    await expect(postanschrift).not.toContainText("Inh. Max Mustermann");
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    await expect(fuss).toContainText("Inh. Max Mustermann");
+    // Eine eigene Fußzeile bekommt ihn nur mit dem Platzhalter; ohne ihn weist die Karte darauf hin. Nichts davon wird gespeichert
+    const hinweis = fuss.getByText("fehlt der Namenszusatz aus den Firmendaten in der Fußzeile.");
+    await fuss.getByLabel("Eigene Fußzeile").check();
+    await fuss.getByLabel("Spalte 1", { exact: true }).fill("{firma}");
+    await expect(hinweis).toBeVisible();
+    await fuss.getByLabel("Spalte 1", { exact: true }).fill("{firma}\n{namenszusatz}");
+    await expect(hinweis).toBeHidden();
+  } finally {
+    // Die anderen Specs lesen die Firma ohne Namenszusatz
+    await speichern("");
+  }
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  await expect(fuss).not.toContainText("Inh. Max Mustermann");
+});
+
 test("Belegtext Zahlung: eigener Satz in der Vorschau der Rechnung, zurück zum Standard (#1211, #3630)", async ({ page }) => {
   const eigenerText = "Bitte zahle bis zum {faellig}.";
   const standardtext = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
