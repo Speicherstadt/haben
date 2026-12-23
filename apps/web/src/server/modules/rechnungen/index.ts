@@ -190,6 +190,7 @@ export {
   runDueRecurring,
   updateRecurring,
 } from "./recurring.ts";
+export { recurringPreview, type RecurringPreviewInput, recurringPreviewSchema } from "./recurring-preview.ts";
 export { recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
 export { lastFinalizedByCircle, startRunning, type NumberKind } from "./number-counter.ts";
 export {

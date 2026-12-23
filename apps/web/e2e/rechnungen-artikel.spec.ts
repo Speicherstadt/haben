@@ -731,7 +731,7 @@ test("Wiederkehrende Rechnung: Beschreibung über den Knopf, die Vorschau zeigt 
   await page.getByRole("button", { name: "Fett", exact: true }).click();
   await expect(text).toHaveValue("*Wartung*");
 
-  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const vorschau = page.getByRole("region", { name: "Nächste Rechnung" });
   await expect(vorschau).toContainText("Wartung");
   await expect(vorschau).not.toContainText("*Wartung*");
 });

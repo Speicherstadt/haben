@@ -1,0 +1,72 @@
+import { invoiceRecurrenceDueDate, isRecurringCalendarDate, PAYMENT_METHODS, RECURRING_DUE_DATE_ERROR, SERVICE_PERIOD_KEYS } from "@haben/core";
+import { texts } from "@haben/dokumente";
+import { z } from "zod";
+import { db } from "../../db/index.ts";
+import { kontaktBankverbindung, kontaktMarkenprofil, loadCompany } from "../stammdaten/index.ts";
+import { type DocumentPreview, documentPreview, documentPreviewSchema } from "./document-preview.ts";
+import { effectivePriceMode } from "./draft-schema.ts";
+import { referenceColumns } from "./order-references.ts";
+import { RecurringError } from "./recurring-error.ts";
+import { recurringIntervalSchema } from "./recurring-schema.ts";
+import { rechnungenZurVorlage } from "./recurring-termin.ts";
+
+/*
+ * Vorschau der nächsten Rechnung in der Vorlage (#3829): dasselbe Blatt wie im Rechnungseditor, aus dem ungespeicherten
+ * Formular. Die Rechnung kommt aus derselben Funktion wie im Lauf. Angelegt wird nichts und keine Nummer vergeben; wie
+ * im Entwurfs-PDF steht dort „ENTWURF“, denn welche Nummer der Lauf bekommt, steht erst am Termin fest.
+ */
+
+/** Wie die Vorschau der Belegeditoren: Kunde und Positionen dürfen noch fehlen; Termin, Abstand und Zahlungsziel braucht das Blatt */
+export const recurringPreviewSchema = documentPreviewSchema
+  .pick({
+    contactId: true,
+    contactPersonId: true,
+    letterheadProfileId: true,
+    lines: true,
+    intro: true,
+    note: true,
+    propertyRetention: true,
+    groupedNumbering: true,
+    taxTreatment: true,
+    exemptionReason: true,
+    taxDetails: true,
+    priceMode: true,
+  })
+  .extend({
+    paymentTermDays: z.number().int().min(0).max(120),
+    paymentMethod: z.enum(PAYMENT_METHODS),
+    recurrence: recurringIntervalSchema,
+    nextDate: z.iso.date().refine(isRecurringCalendarDate),
+    servicePeriod: z.enum(SERVICE_PERIOD_KEYS),
+  });
+
+export type RecurringPreviewInput = z.input<typeof recurringPreviewSchema>;
+
+export async function recurringPreview(input: z.output<typeof recurringPreviewSchema>, today: string): Promise<DocumentPreview> {
+  const { contactId } = input;
+  const company = await loadCompany();
+  const dueDate = invoiceRecurrenceDueDate(input.nextDate, input.paymentTermDays, company.bundesland);
+  if (!dueDate) throw new RecurringError(RECURRING_DUE_DATE_ERROR);
+  const rechnungAm = await rechnungenZurVorlage({ ...input, priceMode: effectivePriceMode(input), format: "zugferd" }, company, today);
+  const rechnung = await rechnungAm(input.nextDate);
+  return documentPreview({
+    ...rechnung,
+    ...referenceColumns({}),
+    kind: "rechnung",
+    number: texts(rechnung.language).draft.mark,
+    dueDate,
+    validUntil: null,
+    // Zahlungskonto und Markenprofil des Kunden, wie sie der Entwurf beim Anlegen bekommt
+    bankverbindungId: rechnung.paymentMethod === "lastschrift" ? null : await kontaktBankverbindung(db, contactId),
+    letterheadProfileId: input.letterheadProfileId ?? (await kontaktMarkenprofil(db, contactId)),
+    deliveryAddress: null,
+    lines: rechnung.lines.map((line) => ({ ...line, discount: null, kind: null })),
+    discount: null,
+    plan: [],
+    variant: null,
+    corrects: null,
+    correctionBasis: null,
+    currency: "EUR",
+    design: {},
+  });
+}
