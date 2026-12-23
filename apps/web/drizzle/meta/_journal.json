@@ -3984,6 +3984,13 @@
       "when": 1797972684878,
       "tag": "0568_zahlungsstand_umzug_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 569,
+      "version": "7",
+      "when": 1797984773575,
+      "tag": "0569_namenszusatz",
+      "breakpoints": true
     }
   ]
 }

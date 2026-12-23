@@ -138,6 +138,11 @@ describe("Stundennachweis (#417)", () => {
     expect(await lesbar(nachweis!.pdf)).toEqual({ h1: ["Stundennachweis"], bilder: [sampleSeller.name], fenstertitel: true });
   });
 
+  it("nennt den Namenszusatz der Firma in der Fußzeile (#1361)", () => {
+    const { footer } = timesheetPdfData(doc({ seller: { ...sampleSeller, namenszusatz: "Inh. Erika Beispiel" } }));
+    expect(footer[0]!.slice(0, 2)).toEqual([sampleSeller.name, "Inh. Erika Beispiel"]);
+  });
+
   it("ohne Einträge gibt es keinen Nachweis", () => {
     expect(timesheetPdf(doc({ entries: [] }))).toBeNull();
   });

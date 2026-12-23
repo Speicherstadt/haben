@@ -14,7 +14,23 @@ export function addressLines(address: Address, inland: string, t: Texts = TEXTS.
   return lines;
 }
 
-/** Kleine Absenderzeile über dem Anschriftfeld; der Adresszusatz der Firma (c/o) steht zwischen Name und Straße (#923) */
+/** Name der Firma für den Briefkopf der Vorlagen; den Namenszusatz (#1361) setzen Layouts klein darunter, die den Namen groß zeigen */
+export const authorData = (seller: Seller): { author: string; authorAddition?: string } => ({
+  author: seller.name,
+  ...(seller.namenszusatz ? { authorAddition: seller.namenszusatz } : {}),
+});
+
+/** Absender als Zeilen für den Fuß: Name, Namenszusatz (#1361), dann die Anschrift */
+export const sellerLines = (seller: Seller, t: Texts = TEXTS.de): string[] => [
+  seller.name,
+  ...(seller.namenszusatz ? [seller.namenszusatz] : []),
+  ...addressLines(seller, seller.land, t),
+];
+
+/**
+ * Kleine Absenderzeile über dem Anschriftfeld; der Adresszusatz der Firma (c/o) steht zwischen Name und Straße (#923). Der
+ * Namenszusatz fehlt hier: Die Zeile muss ins Fenster des Umschlags passen (#1361)
+ */
 export function senderLine(seller: Seller): string {
   return [seller.name, ...(seller.adresszusatz ? [seller.adresszusatz] : []), seller.strasse, `${seller.plz} ${seller.ort}`].join(" · ");
 }

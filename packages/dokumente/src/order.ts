@@ -1,6 +1,6 @@
 import type { OutgoingTaxDetails } from "@haben/core";
 import { texts, type Language } from "./i18n.ts";
-import { deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
+import { authorData, deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
 import {
   asDraft,
   belegText,
@@ -122,7 +122,7 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
   meta.push(...delivery.meta);
   return {
     docTitle: [t.deliveryNote, doc.number ?? doc.reference?.number].filter(Boolean).join(" "),
-    author: seller.name,
+    ...authorData(seller),
     title: t.deliveryNote,
     labels: templateLabels(t),
     reference: null,

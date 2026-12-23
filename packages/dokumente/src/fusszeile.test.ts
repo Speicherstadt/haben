@@ -38,8 +38,8 @@ describe("Eigene Fußzeile im PDF", () => {
     expect(dunningPdfData(doc).footer[0]).toEqual(["Eigene Zeile"]);
   });
 
-  it("vier Spalten mit je fünf Zeilen bleiben auf einer Seite", () => {
-    const voll = "{firma}\n{strasse}\n{plz} {ort}\n{email}\nSteuernummer {steuernummer}";
+  it("vier Spalten mit je sechs Zeilen bleiben auf einer Seite", () => {
+    const voll = "{firma}\n{strasse}\n{plz} {ort}\n{email}\n{telefon}\nSteuernummer {steuernummer}";
     const standard = pages(renderInvoicePdf(sampleDocument()));
     expect(standard).toBeGreaterThan(0);
     expect(pages(renderInvoicePdf(own([voll, voll, voll, voll])))).toBe(standard);
