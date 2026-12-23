@@ -101,6 +101,10 @@ describe("easybank-Kreditkarte (Excel, #3864)", () => {
     expect(() => lesen(datei)).toThrow(meldung);
   });
 
+  it("trennt in der Meldung einer unbekannten CSV CAMT.053 und die Excel-Datei durch ein Komma", () => {
+    expect(() => parseStatement(new TextEncoder().encode("a;b\n1;2\n"), "x.csv")).toThrow("CAMT.053 (XML), die Excel-Datei");
+  });
+
   it("entpackt höchstens 4 MiB, ein Kartenexport ist viel kleiner", () => {
     const gross = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(5 * 1024 * 1024) }, { level: 9 });
     expect(() => lesen(gross)).toThrow(/entpackt viel größer/);

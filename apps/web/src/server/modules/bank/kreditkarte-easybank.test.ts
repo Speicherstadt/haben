@@ -73,6 +73,21 @@ describe.skipIf(!testDatabaseUrl)("easybank-Kreditkarte aus Excel (Postgres, #38
     expect(await u.sql`select 1 from bank_transactions`).toHaveLength(0);
   });
 
+  it("nimmt in eine Karte ohne IBAN keinen Girokontoauszug mit fremder IBAN", async () => {
+    const k = await karte(u, {});
+    const dkb = [
+      '"Girokonto";"DE12 1203 0000 1234 5678 90"',
+      '""',
+      '"Kontostand vom 01.10.2026:";"100,00 €"',
+      '""',
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+      '"01.10.26";"01.10.26";"Gebucht";"Ich";"Laden";"Einkauf";"Ausgang";"";"-10,00";"";"";""',
+    ].join("\n");
+    await expect(u.bank.importStatementFile(actor, { bytes: new TextEncoder().encode(dkb), filename: "giro.csv" }, k.id)).rejects.toThrow(
+      "Die Datei gehört zum Konto DE12120300001234567890, nicht zu easybank Karte.",
+    );
+  });
+
   it("trägt die IBAN einer Karte einmal nach; danach findet der Import sie", async () => {
     const k = await karte(u, {});
     const aendern = (iban: string, id = k.id) => u.bank.updateAccount(actor, { id, name: "easybank Karte", iban });
