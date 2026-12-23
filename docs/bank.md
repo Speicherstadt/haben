@@ -140,7 +140,7 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt au
 - CAMT-Sammelbuchungen mit eigenen Einzelbeträgen werden in einzelne Umsätze aufgeteilt.
 - Sagt eine CAMT-Datei bei einem Umsatz oder Saldo nicht eindeutig, ob er im Plus oder im Minus ist, lehnt Haben sie ab. Importiere dann den CSV-Export der Bank.
 - Eine Datei mit Umsätzen mehrerer Konten lehnt Haben ab; exportiere je Konto bzw. Pocket eine Datei.
-- Ohne Gegen-IBAN (Commerzbank-Eingänge, ING, Umbuchungen zwischen C24-Pockets) zählen für die [Vorschläge](#vorschläge) Betrag, Rechnungsnummer und Name; einen [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit) wählst du dort selbst.
+- Ohne Gegen-IBAN (Commerzbank-Eingänge, ING, Umbuchungen zwischen C24-Pockets) zählen für die [Vorschläge](#vorschläge) Betrag, Rechnungsnummer und Name; einen [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit) wählst du dort selbst, außer Haben erkennt die [Sammelabbuchung einer Kreditkarte](#kreditkarte) am Text.
 - Bei CAMT.053 von Vivid Business liest Haben Name und IBAN der Gegenpartei aus dem Freitext des Umsatzes.
 - Fremdwährungen in der Datei werden gemeldet; Bankkonten führt Haben nur in Euro. Rechnungen und Belege in Fremdwährung gleichst du mit dem Euro-Betrag aus ([Kursdifferenz](#kursdifferenz-bei-fremdwährung)).
 
@@ -186,7 +186,9 @@ Eine Firmenkreditkarte, deren Umsätze gesammelt vom Girokonto abgebucht werden,
 Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 1461 bis 1469, gemeinsam mit den Zahlungsdienstleistern). Für höchstens eine Karte kannst du stattdessen die **Kreditkartenabrechnung** wählen, SKR03 1730 bzw. SKR04 3610 (DATEV-Kontenrahmen [SKR03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=10) und [SKR04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=12)). Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange kein Umsatz zugeordnet ist und es keinen Anfangsbestand hat; eine Karte ohne IBAN bleibt immer eine Kreditkarte. Solange eine Karte darauf bucht, lehnt die [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) das Konto ab, außer in der Eröffnung.
 
 - **Ausgabe mit der Karte:** wie jeder Umsatz zuordnen. In der EÜR zählt sie mit dem Buchungsdatum des Kartenumsatzes, nicht erst mit der Abrechnung ([§ 11 Abs. 2 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Bucht die Karte einen Einkauf vom Dezember erst im Januar, zählt er im neuen Jahr.
-- **Sammelabbuchung:** auf dem Girokonto und auf der Karte jeweils [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit) buchen, auf der Karte aus dem Eingang im Export oder von Hand. So zählt die Abbuchung nicht ein zweites Mal.
+- **Sammelabbuchung:** Die Abbuchung vom Bankkonto und der Eingang auf der Karte sind ein [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit), auch ohne Gegen-IBAN; so zählt die Abbuchung nicht ein zweites Mal. Fehlt der Eingang im Export, erfasst du ihn auf der Karte [von Hand](bank-von-hand.md).
+- **Beide Seiten in einem Schritt:** bei gleichem Betrag und höchstens fünf Tagen Abstand. Nennt die Karte etwa „Ausgleich Kreditkarte“ oder „Zahlung/Überweisung erhalten“ und das Bankkonto „Kreditkarte“ oder „Kartenabrechnung“, schlägt Haben das Paar am Umsatz unter **Direkt buchen** vor, nicht zum gemeinsamen Bestätigen in der Liste. Sonst wählst du die Gegenbuchung unter **Geldtransit mit eigenem Konto**.
+- **Jede Seite einzeln:** Passen Betrag oder Abstand nicht, buchst du jede Seite unter [**Direkt buchen**](#direkt-buchen) als **Geldtransit (eigenes Konto)**.
 - **Bilanz:** Ein Sollsaldo ist eine Forderung, ein Habensaldo eine Verbindlichkeit.
 
 ### Privates Konto: Geschäftsvorfälle gegen Entnahme und Einlage
@@ -516,7 +518,7 @@ Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Um
 
 Findet Haben auf dem anderen Konto die Gegenbuchung (umgekehrter Betrag, höchstens fünf Tage auseinander, noch offen), bucht **Beide Seiten als Geldtransit buchen** beide Umsätze über das Geldtransitkonto (1360 bzw. 1460), wo sie sich aufheben. Mehrere Überträge mit eindeutiger Gegenbuchung bestätigst du [gemeinsam](#vorschläge-bestätigen).
 
-Ohne Vorschlag, etwa bei einem Konto „Anderer Zahlungsdienstleister“, dessen Gegenpartei Haben nicht an einem Namen erkennt, wählst du die Gegenbuchung selbst: Unter **Geldtransit mit eigenem Konto** nennt die Liste die Umsätze auf anderen eigenen Konten mit umgekehrtem Betrag, höchstens fünf Tage auseinander, beide noch ganz offen, und auf einer Seite muss ein [Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen) liegen. **Beide Seiten als Geldtransit buchen** bucht dann beide Umsätze in einem Schritt, auch zwischen zwei Zahlungsdienstleistern; zwischen zwei Bankkonten entscheidet weiter das Gegenkonto.
+Ohne Vorschlag, etwa bei einem Konto „Anderer Zahlungsdienstleister“, dessen Gegenpartei Haben nicht an einem Namen erkennt, wählst du die Gegenbuchung selbst: Unter **Geldtransit mit eigenem Konto** nennt die Liste die Umsätze auf anderen eigenen Konten mit umgekehrtem Betrag, höchstens fünf Tage auseinander, beide noch ganz offen. Auf einer Seite muss ein [Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen) liegen, oder es ist die [Sammelabbuchung einer Kreditkarte](#kreditkarte). **Beide Seiten als Geldtransit buchen** bucht dann beide Umsätze in einem Schritt, auch zwischen zwei Zahlungsdienstleistern; zwischen zwei Bankkonten entscheidet weiter das Gegenkonto.
 
 ### Aus früheren Zuordnungen gelernt
 

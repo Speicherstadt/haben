@@ -24,7 +24,7 @@ import {
   vergibPersonenkonten,
   wirtschaftsjahrEinstellung,
 } from "../stammdaten/index.ts";
-import { withActor } from "../../db/actor.ts";
+import { ReadOnlyError, withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { direktbuchungsNotizen, sonstigeErtragsZuordnungen } from "./datev-zuordnungen.ts";
 import { darf, type Rolle } from "../../../lib/rollen.ts";
@@ -336,7 +336,7 @@ async function vergibFuerExport(actor: string, fehlend: Parameters<typeof vergib
   try {
     return await vergibPersonenkonten(actor, fehlend);
   } catch (error) {
-    if (error instanceof UserError) throw new DatevExportError(error.message);
+    if (error instanceof UserError && !(error instanceof ReadOnlyError)) throw new DatevExportError(error.message);
     throw error;
   }
 }

@@ -176,6 +176,13 @@ export const envBlocks = (cfg) => [
   },
   { titel: "Vorab übersetzter Server (experimentell)", variablen: [["HABEN_AOT", ""]] },
   {
+    titel: "Nur lesen und exportieren (optionaler Hinweis für angemeldete Konten)",
+    variablen: [
+      ["HABEN_READONLY", "false"],
+      ["HABEN_READONLY_HINWEIS", ""],
+    ],
+  },
+  {
     titel: "Betreiber für andere (Name und https://-Links; leer heißt nicht angezeigt)",
     variablen: [
       ["HABEN_BETREIBER_DIR", ""],

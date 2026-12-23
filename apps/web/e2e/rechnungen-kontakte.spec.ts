@@ -30,6 +30,7 @@ import { abzugEinspielen } from "./abzug.ts";
 import { eingabeNachAktion, fokusNachFehlschlag } from "./felder-sperre.ts";
 import { TAX_TREATMENTS } from "@haben/core";
 import { footerAction, pickOption } from "./pick-option.ts";
+import { hinweisErscheint, leerOhneAbstand } from "./hinweis-ansage.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 /**
@@ -1306,6 +1307,37 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   const mcp = rechte.getByRole("group", { name: "KI-Assistent (MCP)" });
   await expect(mcp.getByRole("button", { name: "Lesen" })).toHaveAttribute("aria-pressed", "true");
   await mcp.getByRole("button", { name: "Aus" }).click();
+
+  // Ein Haken unter „Weitere Rechte“ schließt Lesen ein (#439): Die Zeile „Belege“ sagt es an, der Fokus bleibt am Haken
+  const belege = rechte.getByRole("group", { name: "Belege" });
+  const stufe = (name: string) => belege.getByRole("button", { name });
+  const folge = rechte
+    .locator(".token-matrix-zeile")
+    .filter({ has: page.getByRole("group", { name: "Belege" }) })
+    .locator(".field-hint[aria-live]");
+  await leerOhneAbstand(folge);
+  await rechte.getByText("Weitere Rechte").click();
+  const buchen = rechte.getByRole("checkbox", { name: /belege:buchen/ });
+  await buchen.focus();
+  await hinweisErscheint(folge, () => page.keyboard.press("Space"), /^„Belege buchen“ schließt das Lesen unter „Belege“ ein\. .* entfernen\.$/, [belege]);
+  await expect(buchen).toBeFocused();
+  await expect(stufe("Lesen")).toHaveAttribute("aria-pressed", "true");
+  // Eine eigene Auswahl in der Zeile bleibt ohne den Haken stehen, auch „Lesen“, das schon gedrückt aussah; der Hinweis nennt dann „Aus“ dazu
+  for (const eigene of ["Lesen", "Hochladen"]) {
+    await stufe(eigene).click();
+    await expect(folge).toHaveText(/entfernen und „Belege“ auf „Aus“ stellen\.$/);
+    await buchen.focus();
+    await page.keyboard.press("Space");
+    await expect(buchen).not.toBeChecked();
+    await expect(folge).toHaveText("");
+    await expect(stufe(eigene)).toHaveAttribute("aria-pressed", "true");
+    await stufe("Aus").click();
+    await expect(stufe("Aus")).toHaveAttribute("aria-pressed", "true");
+    await buchen.check();
+  }
+  await buchen.uncheck();
+  await expect(stufe("Aus")).toHaveAttribute("aria-pressed", "true");
+
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
   await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
   await rechte.getByRole("group", { name: "Belege" }).getByRole("button", { name: "Hochladen" }).click();

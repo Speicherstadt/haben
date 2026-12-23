@@ -75,6 +75,8 @@ const sso = [
 // Betreiber-Angaben (#949) gibt es für Instanzen, die jemand für andere betreibt: auf Compose und Coolify, nicht auf dem
 // eigenen NAS (Synology, TrueNAS) oder Unraid; wer sie dort braucht, ergänzt sie nach docs/installation-konfiguration.md
 const betreiber = [
+  "HABEN_READONLY",
+  "HABEN_READONLY_HINWEIS",
   "HABEN_BETREIBER_DIR",
   "HABEN_BETREIBER_NAME",
   "HABEN_BETREIBER_SUPPORT_URL",

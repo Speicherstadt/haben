@@ -207,6 +207,7 @@ describe("Struktur der Module", () => {
         "manifest.ts",
         "metriken.ts",
         "middleware.ts",
+        "nur-lesen.ts",
         "rollen.ts",
         "scheduler.ts",
         "secret-dateien.ts",

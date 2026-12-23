@@ -134,6 +134,8 @@ services:
       HABEN_FIRMEN: ${HABEN_FIRMEN:-}
       # Wer die Instanz für andere betreibt (#949): „Betrieben von …“ und Links unten in der Navigation und auf der Anmeldeseite; nur https
       HABEN_BETREIBER_DIR: ${HABEN_BETREIBER_DIR:-}
+      HABEN_READONLY: ${HABEN_READONLY:-false}
+      HABEN_READONLY_HINWEIS: ${HABEN_READONLY_HINWEIS:-}
       HABEN_BETREIBER_NAME: ${HABEN_BETREIBER_NAME:-}
       HABEN_BETREIBER_SUPPORT_URL: ${HABEN_BETREIBER_SUPPORT_URL:-}
       HABEN_BETREIBER_IMPRESSUM_URL: ${HABEN_BETREIBER_IMPRESSUM_URL:-}

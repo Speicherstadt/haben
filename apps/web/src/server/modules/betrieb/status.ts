@@ -16,6 +16,8 @@ import { datenbankBytes, verzeichnisBytes } from "./speicher.ts";
 export interface BetriebsStatus {
   /** Format dieser Ausgabe; steigt, wenn ein Feld entfällt oder seine Bedeutung ändert. Neue Felder zählen nicht */
   schema: 1;
+  /** Die Instanz lässt nur Lesezugriffe auf die Buchhaltung zu. */
+  readonly: boolean;
   /** Version aus der package.json im Wurzelverzeichnis */
   version: string;
   /** Commit, aus dem das Image gebaut ist (Build-Argument HABEN_COMMIT); null ohne Angabe beim Bauen */
@@ -89,6 +91,7 @@ export async function betriebsStatus(options: BetriebsStatusOptions = {}): Promi
   const speicher = { datenbankBytes: datenbank, belegeBytes: belege, verwaist };
   return {
     schema: 1,
+    readonly: env().HABEN_READONLY,
     version: pkg.version,
     commit,
     eric,
@@ -143,6 +146,7 @@ export function statusAlsText(status: BetriebsStatus): string {
   const version = status.commit ? `${status.version} (${status.commit.slice(0, 7)})` : status.version;
   return [
     `Version:          ${version}`,
+    ...(status.readonly ? ["Zugriff:          nur lesbar"] : []),
     `ERiC:             ${status.summary.eric}`,
     `Letzte Sicherung: ${status.summary.backup}`,
     `Speicher:         ${status.summary.speicher}`,
