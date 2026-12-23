@@ -29,7 +29,7 @@ import { type VonHandTexte, vonHandTexte, vorgewaehltesKonto } from "../../lib/v
  * Mit Vorlage (von Rechnung oder Beleg aus, „Zahlung von Hand eintragen“, `?rechnung=` bzw. `?beleg=`) ist der Dialog gleich
  * offen und vorbelegt; Schließen nimmt die Vorlage wieder aus der Adresse.
  */
-export function useVonHand(data: Pick<Data, "accounts" | "gbrPartners" | "vonHandKonten" | "vonHandVorlage" | "accountId">) {
+export function useVonHand(data: Pick<Data, "accounts" | "gbrPartners" | "vonHandKonten" | "vonHandVorlage" | "accountId" | "allAccounts">) {
   const navigate = useNavigate({ from: "/bank" });
   const [eintragenFuer, setEintragenFuer] = useState<string | null>(null);
   const konto = data.accounts.find((a) => a.id === eintragenFuer);
@@ -41,7 +41,7 @@ export function useVonHand(data: Pick<Data, "accounts" | "gbrPartners" | "vonHan
       <UmsatzEintragenDialog
         partners={data.gbrPartners}
         konten={zahlungKonten}
-        kontoId={vorgewaehltesKonto(zahlungKonten, data.accountId)!}
+        kontoId={vorgewaehltesKonto(zahlungKonten, data.allAccounts ? null : data.accountId)!}
         vorlage={vorlage}
         onClose={() => void navigate({ search: (prev) => ({ ...prev, rechnung: undefined, beleg: undefined }), replace: true })}
       />

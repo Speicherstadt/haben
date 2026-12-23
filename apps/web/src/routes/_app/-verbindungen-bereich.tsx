@@ -1,4 +1,5 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { type ComponentProps, useEffect, useState } from "react";
 import { useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
 import { AmazonAbrufOben, AmazonSpApiCard } from "../../components/AmazonSpApiCard.tsx";
@@ -17,9 +18,10 @@ import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { StoreReportsCard } from "../../components/StoreReportsCard.tsx";
 import { VividAbschnitt } from "../../components/VividCard.tsx";
+import { errorMessage } from "../../lib/format.ts";
 import type { Notice } from "../../lib/use-action.ts";
 import { getExternalBankSources } from "../../server/functions/bank-quellen.ts";
-import { getBankVerbindungen } from "../../server/functions/bank-verbindungen.ts";
+import { getBankVerbindungen, setDefaultBankAccount } from "../../server/functions/bank-verbindungen.ts";
 import { getAmazonSpSettings } from "../../server/functions/amazon.ts";
 import { getEtsySettings } from "../../server/functions/etsy.ts";
 import { getStoreConnections } from "../../server/functions/stores.ts";
@@ -108,6 +110,9 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
     if (blocker) setHinweis({ tone: "info", text: blocker });
     else setDialog({ art: "stilllegen", id });
   };
+  const standard = useStandardkonto(setHinweis);
+  // Erst ab zwei Konten gibt es etwas zu wählen; stillgelegte stehen auch auf der Bankseite
+  const mehrereKonten = data.accounts.length + data.closedAccounts.length > 1;
   const menue = (zeile: Zeile) =>
     zeilenMenue(zeile, {
       abruf,
@@ -115,6 +120,7 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
       quelleFreigeben: (id) => setDialog({ art: "quelle", id }),
       ausschliessen,
       stilllegen,
+      standard: mehrereKonten ? standard : null,
       kannQuelle: zeile.kontoId !== null && !data.gebundeneKonten.includes(zeile.kontoId) && !data.quellen.some((q) => q.accountId === zeile.kontoId),
       istBank: data.accounts.some((a) => a.id === zeile.kontoId && a.purpose !== "zahlungsdienstleister"),
       amazon: data.amazon.configured && amazonKonten.size > 0 ? { konten: amazonKonten, starten: amazonAbruf.start, laeuft: amazonAbruf.laeuft } : null,
@@ -185,6 +191,19 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
       )}
     </>
   );
+}
+
+/** „Beim Öffnen von Bank zeigen“ speichern und zurücknehmen; ein Fehler steht als Hinweis auf der Seite */
+function useStandardkonto(setHinweis: (notice: Notice) => void) {
+  const router = useRouter();
+  const speichern = useServerFn(setDefaultBankAccount);
+  return (id: string, openByDefault: boolean) => {
+    setHinweis(null);
+    void speichern({ data: { id, openByDefault } }).then(
+      () => router.invalidate(),
+      (error: unknown) => setHinweis({ tone: "danger", text: errorMessage(error) }),
+    );
+  };
 }
 
 /** Nur eingerichtete Kontogruppen anzeigen; der Leerzustand verweist auf die gemeinsame Auswahl. */

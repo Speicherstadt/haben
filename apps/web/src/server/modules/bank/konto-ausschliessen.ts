@@ -47,7 +47,7 @@ export async function excludeAccount(actor: string, accountId: string): Promise<
     const grund = await hindernis(tx, accountId);
     if (grund) throw new BankError(grund);
     try {
-      await tx.update(schema.bankAccounts).set({ excludedAt: sql`now()` }).where(eq(schema.bankAccounts.id, accountId));
+      await tx.update(schema.bankAccounts).set({ excludedAt: sql`now()`, openByDefault: false }).where(eq(schema.bankAccounts.id, accountId));
     } catch (error) {
       // Eine Zuordnung, die gleichzeitig durchging, fängt der Trigger ab
       if (

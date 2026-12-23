@@ -143,6 +143,8 @@ export const DURCHLAEUFE = {
   "belege-steuern-kostenstellen": 100,
   // Kategorie, Privatanteil und Dauerbelege aus belege-steuern-belege getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-kategorien": 101,
+  // Standardkonto der Bankseite (#3755): braucht mehrere Konten, die der Grundbestand nicht hat
+  "bank-standardkonto": 102,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
