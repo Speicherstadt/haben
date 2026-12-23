@@ -111,7 +111,7 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung und bei ungültigen 
 | --- | --- | --- |
 | 400 | `validation_failed`, `invalid_json`, `invalid_multipart` | Eingabe ungültig, unbekanntes Feld, kein JSON oder kein gültiges Formular |
 | 401 | `unauthorized` | Kein, ein falsches, abgelaufenes oder widerrufenes Token, oder der Zugang ist ausgeschaltet |
-| 403 | `forbidden` | Dem Token fehlt das Recht; die Meldung nennt es |
+| 403 | `forbidden` | Dem Token fehlt das genannte Recht oder die Instanz ist im [Nur-Lese-Modus](installation-konfiguration.md) für Änderungen gesperrt |
 | 404 | `not_found` | Unbekannter Pfad oder Datensatz |
 | 405 | `method_not_allowed` | Methode gibt es hier nicht; `Allow` nennt die erlaubten |
 | 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, das PDF einer Rechnung oder eines Angebots wird angefragt, solange sie Entwurf sind, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot oder einer Auftragsbestätigung); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg; beim [Ändern und Buchen](api-buchen.md) eines Belegs: die `version` ist nicht mehr aktuell, der Beleg wird gerade ausgelesen, ist schon gebucht (beim Buchen: mit einem anderen Stand) oder eine mögliche Dublette ist nicht bestätigt; bei Mandaten: die Referenz ist vergeben; bei einer externen Referenz: ihre Rechnung ist [storniert](#externe-referenz-eine-rechnung-je-bestellung), `existingId` nennt sie |
