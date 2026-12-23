@@ -38,7 +38,7 @@ async function aeltereAblehnen(k: Kontext, liste: Instanz[], ziel: string, neues
     laufend.set(name, version);
     if (version !== undefined && istVersion(version)) {
       if (vergleichen(ziel, version) < 0) neuer.push(`${name} (${version})`);
-    } else if (!(neueste && (version === undefined || version === "latest"))) unbekannt.push(`${name} (${version ?? "kein Image"})`);
+    } else if (!(neueste && version === "latest")) unbekannt.push(`${name} (${version ?? "kein Image"})`);
   }
   if (neuer.length > 0)
     abbrechen(
