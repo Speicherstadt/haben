@@ -51,9 +51,10 @@ function spawnWorker(workerPath: string, command: readonly string[] = [process.e
 const WORKER_BLOCKED_ENV = new Set(["HABEN_SETUP_CODE", "HABEN_SETUP_CODE_FILE", "ENABLE_BANKING_KEY", "ENABLE_BANKING_KEY_FILE"]);
 /**
  * DATABASE_URL auch mit Vorsilbe: MIGRATION_DATABASE_URL (Eigentümer), TEST_DATABASE_URL, E2E_DATABASE_URL. SMTP_URL:
- * HABEN_SYSTEM_SMTP_URL trägt Benutzername und Passwort. Jede geheime Variable prüft scripts/betrieb/manifest.test.ts.
+ * HABEN_SYSTEM_SMTP_URL trägt Benutzername und Passwort. EXTRACTION_: Adresse und Zusatzfelder der KI-Auslesung können
+ * Zugangsdaten enthalten. Was das Betriebs-Manifest als geheim kennzeichnet, prüft scripts/betrieb/manifest.test.ts.
  */
-const WORKER_BLOCKED_ENV_PATTERN = /DATABASE_URL|SMTP_URL|SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|ENCRYPTION_KEY|PRIVATE_KEY/i;
+const WORKER_BLOCKED_ENV_PATTERN = /^EXTRACTION_|DATABASE_URL|SMTP_URL|SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|ENCRYPTION_KEY|PRIVATE_KEY/i;
 
 /**
  * Die Umgebung des Workers: die der App ohne Schlüssel, Zugangsdaten und Datenbankadresse. ERiC ist Software eines
