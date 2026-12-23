@@ -132,10 +132,10 @@ function VatPeriodPage() {
   const key = periodKey(data.period);
   // Meldungen überleben das Neuaufsetzen des Formulars nach dem Speichern; die Seite entsteht je Zeitraum neu
   const [notice, setNotice] = useState<Notice>(null);
-  // Passt der Zeitraum nicht zur Voranmeldung, lässt es sich dort beheben: Bis man selbst auf- oder zuklappt, steht der
-  // Bereich dann offen. Wie die Meldung gilt die Wahl nur für diesen Zeitraum
+  // Passt der Zeitraum nicht zur Voranmeldung oder ist eine Dauerfristverlängerung unklar, lässt es sich dort beheben: Bis
+  // man selbst auf- oder zuklappt, steht der Bereich dann offen. Wie die Meldung gilt die Wahl nur für diesen Zeitraum
   const [fristen, setFristen] = useState<boolean | null>(null);
-  const fristenOffen = fristen ?? Boolean(data.periodProblem);
+  const fristenOffen = fristen ?? Boolean(data.periodProblem || data.dauerfrist.unklar);
   // „Schon anders abgegeben?“: Ohne ERiC oder ohne eigene Hersteller-ID (`herstellerIdConfigured` false) ist Mein ELSTER der Hauptweg und der Vermerk der nächste Schritt, dann steht er offen.
   // Wie die Fristen hier, weil der Editor beim Speichern neu entsteht und die Wahl sonst verwürfe
   const [vermerk, setVermerk] = useState<boolean | null>(null);

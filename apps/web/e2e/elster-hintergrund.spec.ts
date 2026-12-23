@@ -60,6 +60,12 @@ async function mitDatenbank<T>(abfrage: (sql: ReturnType<typeof testClient>) => 
 
 const nachrichten = () => mitDatenbank((sql) => sql<{ kind: string; betreff: string }[]>`select kind, betreff from elster_messages order by created_at`);
 
+/** Echte Nachrichten im Verlauf mit Ausgang und Meldung */
+const gesendete = () =>
+  mitDatenbank(
+    (sql) => sql<{ betreff: string; ok: boolean; message: string }[]>`select betreff, ok, message from elster_messages where kind = 'send' order by created_at`,
+  );
+
 /**
  * Ein Server, der endete, während ERiC eine freie Nachricht echt sendete: Der Auftrag läuft laut Datenbank noch. Echt senden
  * lässt sich hier nicht, der simulierte Client lehnt es ab.
@@ -176,7 +182,8 @@ test("eine unklare Übermittlung klären: nicht angekommen gibt frei, angekommen
   const freigegeben = page.getByRole("status").filter({ hasText: "Nachricht „Fristverlängerung“ kannst du jetzt erneut senden." });
   await expect(freigegeben).toBeFocused();
   await expect(hinweis).toHaveCount(0);
-  expect((await nachrichten()).filter((n) => n.betreff === "Fristverlängerung")).toEqual([]);
+  const abgebrochen = { betreff: "Fristverlängerung", ok: false, message: "Nicht angekommen: Telefonat am 2.11., nichts eingegangen" };
+  expect(await gesendete()).toEqual([abgebrochen]);
 
   await serverBeimSendenBeendet("Adresse geändert");
   await nachrichtAusfuellen(page, "Etwas anderes");
@@ -187,7 +194,8 @@ test("eine unklare Übermittlung klären: nicht angekommen gibt frei, angekommen
   await expect(page.getByRole("status").filter({ hasText: "Nachricht „Adresse geändert“ als übermittelt vermerkt." })).toBeFocused();
   await expect(hinweis).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Verlauf" }).getByText("Adresse geändert")).toBeVisible();
-  expect((await nachrichten()).filter((n) => n.betreff === "Adresse geändert")).toEqual([{ kind: "send", betreff: "Adresse geändert" }]);
+  await expect(page.getByRole("region", { name: "Verlauf" }).getByText("Eingang bestätigt: Telefonat am 3.11., liegt vor")).toBeVisible();
+  expect(await gesendete()).toEqual([abgebrochen, { betreff: "Adresse geändert", ok: true, message: "Eingang bestätigt: Telefonat am 3.11., liegt vor" }]);
 
   const [nein, ja, ...weitere] = await klaerungen();
   expect(weitere).toEqual([]);
