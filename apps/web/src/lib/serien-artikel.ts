@@ -26,8 +26,7 @@ export function rabattNichtUebernommen(
   const unitPrice = parseEuro(line.unitPrice);
   if (!unitPrice) return null;
   for (const article of articles) {
-    if (article.number !== line.itemNumber || !article.discounts?.some((d) => d.contactId === contactId)) continue;
-    if (!sameText(articleTexts(article, language).description, line.description)) continue;
+    if (article.number !== line.itemNumber || !sameText(articleTexts(article, language).description, line.description)) continue;
     // Menge 1: der Rabatt je Einheit
     const eine = lineWithArticle({ ...line, quantity: "1" }, article, contactId, language, mode, null);
     const discount = parseDiscount(eine.discount);

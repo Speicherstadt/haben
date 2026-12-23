@@ -123,9 +123,11 @@ describe("Formular der Vorlage", () => {
 });
 
 describe("Artikel in die Karte „Positionen“ übernehmen", () => {
-  function waehlen(ort: "position" | "unten", { rabatt, language = "de", special = false }: { rabatt: boolean; language?: "de" | "en"; special?: boolean }) {
-    let lines: LineState[] = [lineState(position)];
-    renderToStaticMarkup(
+  type Karte = { rabatt: boolean; language?: "de" | "en"; special?: boolean };
+  /** Karte mit einer Position; `lines()` liest den Stand nach einer Auswahl */
+  function karte({ rabatt, language = "de", special = false }: Karte, start: Parameters<typeof lineState>[0] = position) {
+    let lines: LineState[] = [lineState(start)];
+    const html = renderToStaticMarkup(
       createElement(LinesCard, {
         positionen: {
           lines,
@@ -146,9 +148,22 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
         summe: "Gesamtbetrag",
       }),
     );
-    (katalog[ort] as Auswahl).onPick(artikel);
-    return lines;
+    return { html, lines: () => lines };
   }
+
+  function waehlen(ort: "position" | "unten", props: Karte) {
+    const { lines } = karte(props);
+    (katalog[ort] as Auswahl).onPick(artikel);
+    return lines();
+  }
+
+  it("weist nur in der Vorlage auf den Rabatt hin, die Auftragsbestätigung hat ein Feld dafür", () => {
+    const voll = { ...position, description: "Wartung", itemNumber: "W-100", unitPrice: 20_000 };
+    expect(karte({ rabatt: false }, voll).html).toContain("Für diesen Kunden gilt am Artikel ein Rabatt");
+    const auftrag = karte({ rabatt: true }, voll).html;
+    expect(auftrag).not.toContain("Für diesen Kunden gilt am Artikel ein Rabatt");
+    expect(auftrag).toContain("Rabatt Position 1");
+  });
 
   it.each(["position", "unten"] as const)("ohne Rabatt in der Vorlage, mit Rabatt in der Auftragsbestätigung (%s)", (ort) => {
     const werte = {
