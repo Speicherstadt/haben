@@ -50,5 +50,7 @@
   {"eingabe": {"LZZ": 2, "RE4": 551249, "STKL": 1, "KVZ": 250, "PVZ": 1}, "LSTLZZ": 94116, "SOLZLZZ": 0, "BK": 0},
   {"eingabe": {"LZZ": 2, "RE4": 551251, "STKL": 1, "KVZ": 250, "PVZ": 1}, "LSTLZZ": 94116, "SOLZLZZ": 0, "BK": 0},
   {"eingabe": {"LZZ": 2, "RE4": 805001, "STKL": 1, "KVZ": 250, "PVZ": 1}, "LSTLZZ": 186633, "SOLZLZZ": 2425, "BK": 0},
-  {"eingabe": {"LZZ": 2, "RE4": 804999, "STKL": 1, "KVZ": 250, "PVZ": 1}, "LSTLZZ": 186625, "SOLZLZZ": 2424, "BK": 0}
+  {"eingabe": {"LZZ": 2, "RE4": 804999, "STKL": 1, "KVZ": 250, "PVZ": 1}, "LSTLZZ": 186625, "SOLZLZZ": 2424, "BK": 0},
+  {"eingabe": {"LZZ": 2, "RE4": 281500, "STKL": 5, "KRV": 1, "ALV": 1, "PKV": 1, "PKPV": 60000, "R": 1}, "LSTLZZ": 56416, "SOLZLZZ": 0, "BK": 56416},
+  {"eingabe": {"LZZ": 2, "RE4": 282100, "STKL": 5, "KRV": 1, "ALV": 1, "PKV": 1, "PKPV": 60000, "R": 1}, "LSTLZZ": 56650, "SOLZLZZ": 0, "BK": 56650}
 ]
