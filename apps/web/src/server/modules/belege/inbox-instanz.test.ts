@@ -108,12 +108,12 @@ describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => 
     await sql`insert into inbox_settings(host,port,secure,username,ciphertext)values('alt.example',993,true,'alt',${Buffer.from("alt")})`;
     const opened: string[] = [];
     inbox.setInboxConnectorForTests(async (settings, password) => {
-      opened.push(settings.host!);
+      opened.push(`${settings.transport} ${settings.host}`);
       throw Object.assign(new Error("Command failed"), { responseText: password, serverResponseCode: "AUTHENTICATIONFAILED" });
     });
     await expect(inbox.fetchInbox(actor)).rejects.toThrow("Konfiguration des Belegpostfachs und die Ordner prüfen. Details stehen im Server-Log.");
     expect(log.mock.calls).toEqual([["Belegpostfach der Instanz: AUTHENTICATIONFAILED"]]);
-    expect(opened).toEqual([config.host]);
+    expect(opened).toEqual([`instance ${config.host}`]);
     expect(await sql`select host,username from inbox_settings`).toEqual([{ host: "alt.example", username: "alt" }]);
     expect(JSON.stringify([await inbox.inboxSummary(), await sql`select * from audit_log`])).not.toContain(config.password);
   });

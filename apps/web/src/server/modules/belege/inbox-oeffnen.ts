@@ -35,14 +35,13 @@ export async function opener(settings: InboxSettings): Promise<(folder: string) 
     const port = config.HABEN_MAIL_IMAP_PORT!;
     const connection = {
       ...settings,
-      transport: "imap" as const,
       username: config.HABEN_MAIL_IMAP_USER!,
       host: config.HABEN_MAIL_IMAP_HOST!,
       port,
       secure: config.HABEN_MAIL_IMAP_SECURE ?? port !== 143,
     };
     // Eine neu vorgegebene Ordnerwahl darf weder Ziel- noch Ausgangsordner zum Eingang machen.
-    const checked = inboxSettingsSchema.safeParse(connection);
+    const checked = inboxSettingsSchema.safeParse({ ...connection, transport: "imap" });
     if (!checked.success) throw new InboxError(checked.error.issues[0]!.message);
     return (folder) => (testHook.connector ?? imapConnect)(connection, config.HABEN_MAIL_IMAP_PASSWORD!, folder);
   }
