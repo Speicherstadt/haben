@@ -117,7 +117,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Lohn Stufe C im Bestand (Postgres)
     expect(vorher.buchungen).toHaveLength(1);
     expect(vorher.siegel.map((s) => s.table_name)).toEqual(expect.arrayContaining(["payslips", "journal_entries"]));
     // 0519, 0531, 0535, 0541, 0542, 0543, 0554 und 0556 protokollieren jeweils ein neues Siegelformat, 0571 und 0574 je zwei
-    // (invoices und quotes), 0578 eins.
+    // (invoices und quotes), 0580 eins.
     // Bestand und bisherige Audit-Kette bleiben gleich.
     const nachher = await stand();
     expect(nachher.kette.slice(0, vorher.kette.length)).toEqual(vorher.kette);

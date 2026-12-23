@@ -1,5 +1,5 @@
 {
-  "id": "ff045490-539f-4c78-9b27-ba57264daee7",
+  "id": "756fff95-81a4-4a33-8fa4-06e9ec55042a",
   "prevId": "5eebf56e-9e0e-4f42-9993-8dcb5c093f1b",
   "version": "7",
   "dialect": "postgresql",
@@ -10089,6 +10089,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lock_key": {
+          "name": "lock_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handed_over_at": {
+          "name": "handed_over_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clarification": {
+          "name": "clarification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clarification_note": {
+          "name": "clarification_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "acknowledged_at": {
           "name": "acknowledged_at",
           "type": "timestamp with time zone",
@@ -10146,7 +10182,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "elster_jobs_clarification": {
+          "name": "elster_jobs_clarification",
+          "value": "\"elster_jobs\".\"clarification\" is null or (\"elster_jobs\".\"acknowledged_at\" is not null and \"elster_jobs\".\"clarification_note\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.elster_messages": {
@@ -14763,12 +14804,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "document_type": {
-          "name": "document_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "advance_type": {
           "name": "advance_type",
           "type": "text",
@@ -15499,10 +15534,6 @@
         "invoices_variant_kind": {
           "name": "invoices_variant_kind",
           "value": "\"invoices\".\"variant\" is null or \"invoices\".\"kind\" = 'rechnung'"
-        },
-        "invoices_document_type": {
-          "name": "invoices_document_type",
-          "value": "\"invoices\".\"document_type\" is null or (\"invoices\".\"document_type\" = 'gutschrift' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"variant\" is null)"
         },
         "invoices_advance_type": {
           "name": "invoices_advance_type",
