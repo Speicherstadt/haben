@@ -83,6 +83,18 @@ describe("--json", () => {
     expect((await t.lauf("status")).status).toBe(0);
   });
 
+  it("meldet bei neu --json einen Fehler, wenn Docker die Logs mit dem Einrichtungscode nicht liefern kann (#945)", async () => {
+    const docker = t.docker.ausfuehren;
+    t.docker.ausfuehren = async (befehl, optionen) => {
+      if (befehl.join(" ") === "docker compose logs app") return { code: 1, stdout: "", stderr: "Fehler beim Lesen der Logs" };
+      return docker(befehl, optionen);
+    };
+    const r = await t.lauf("neu", "a", "a.example.de", "--json");
+    expect(r.status, r.stdout).toBe(1);
+    expect(JSON.parse(r.stdout)).toMatchObject({ schema: 1, gestartet: true, einrichtungscode: null });
+    expect(r.stderr).toContain("docker compose logs app");
+  });
+
   it("bricht einen misslungenen Start mit Fehlercode ab", async () => {
     t.docker.z.upKaputt.add("a");
     const r = await t.lauf("neu", "a", "a.example.de", "--json");

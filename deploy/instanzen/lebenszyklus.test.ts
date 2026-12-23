@@ -171,6 +171,45 @@ describe("Vollexport und Löschen", () => {
     expect((await loeschen()).status).toBe(0);
     expect(parallel).toBe(1);
   });
+  it.each([["update", "a", "--version", "10.1.0"], ["firmen", "a", "b"], ["backup-zeit", "a", "07:15"], ["portal"]])(
+    "verhindert eine Änderung durch %s zwischen Exportprüfung und Löschen (#945)",
+    async (...args) => {
+      if (args[0] === "portal") {
+        t.eingabe("geheim");
+        const r = await t.lauf(
+          "portal",
+          "portal.example.de",
+          "--oidc-issuer",
+          "https://auth.example.de",
+          "--oidc-client-id",
+          "portal",
+          "--oidc-client-secret-stdin",
+        );
+        expect(r.status, r.stderr).toBe(0);
+        appendFileSync(datei(".env"), "OIDC_ONLY=true\nOIDC_GROUP_INHABER=haben-a-inhaber\n");
+      }
+      await vollstaendig();
+      const docker = t.docker.ausfuehren;
+      const vorher = env();
+      let parallel: number | undefined;
+      let geaendert = false;
+      t.docker.ausfuehren = async (befehl, optionen) => {
+        if (befehl.join(" ").startsWith("docker volume ls ")) {
+          parallel = (await t.lauf(...args)).status;
+          geaendert = env() !== vorher;
+        }
+        if (befehl.join(" ") === "docker compose up -d" && optionen.cwd === dir()) container = "c".repeat(64);
+        return docker(befehl, optionen);
+      };
+      const entfernen = await loeschen();
+      expect({ parallel, loeschen: entfernen.status, geaendert, app: t.docker.z.gestartet.get("a") }).toEqual({
+        parallel: 1,
+        loeschen: 0,
+        geaendert: false,
+        app: "tristanteu/haben:10.0.0",
+      });
+    },
+  );
   it("löscht weder ohne Export noch ohne Bestätigung", async () => {
     expect((await loeschen()).status).toBe(1);
     unveraendert();
