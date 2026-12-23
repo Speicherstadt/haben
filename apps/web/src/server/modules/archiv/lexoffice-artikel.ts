@@ -12,11 +12,15 @@ function isFatal(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || (error instanceof Error && error.name === "AbortError");
 }
 
+/** Postgres speichert kein Nullbyte: Ein einziges in Text oder offenem Punkt ließe den Lauf auf „läuft“ stehen */
+const withoutNul = (article: LexArticle): LexArticle =>
+  JSON.parse(JSON.stringify(article, (_key, value: unknown) => (typeof value === "string" ? value.replaceAll("\u0000", "") : value)));
+
 /** Bricht die Liste ab, bleiben die schon gelesenen Artikel; die Meldung steht bei den offenen Punkten */
 async function listArticles(client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal): Promise<LexArticle[]> {
   const articles: LexArticle[] = [];
   try {
-    for await (const article of client.articles()) articles.push(article);
+    for await (const article of client.articles()) articles.push(withoutNul(article));
   } catch (error) {
     if (isFatal(error, signal)) throw error;
     // Artikel sind Stammdaten: Ein Fehler darf den Abruf der Belege nicht verhindern

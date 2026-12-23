@@ -110,4 +110,14 @@ describe.skipIf(!testDatabaseUrl)("Artikel aus Lexware Office (Postgres)", { tim
     const [row] = await sql`select count(*)::int as count, max(description) filter (where lexoffice_id = '11') as description from articles`;
     expect(row).toMatchObject({ count: 3, description: "In Haben geändert" });
   });
+
+  it("ein Nullbyte, das Postgres nicht speichert, hält den Abruf nicht an (#1910)", async () => {
+    const result = await run({
+      articles: [article("21", { title: "Null\u0000byte", note: "a\u0000b" }), article("22", { title: "Kiste\u0000", unitName: "Kis\u0000te" })],
+    });
+    expect(result.status).toBe("fertig");
+    const [row] = await sql`select description, note from articles where lexoffice_id = '21'`;
+    expect(row).toEqual({ description: "Nullbyte", note: "ab" });
+    expect(result.progress?.failed).toEqual([expect.objectContaining({ lexofficeId: "article/22", number: "P-22 · Kiste" })]);
+  });
 });
