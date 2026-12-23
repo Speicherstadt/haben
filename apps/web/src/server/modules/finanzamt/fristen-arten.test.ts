@@ -67,7 +67,9 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
   it("GmbH mit Wirtschaftsjahr ab Oktober: Ob das Jahr der ersten Erklärung aus Haben schon ein Wirtschaftsjahr hat, sagt das Gründungsdatum (#3662)", () => {
     const c = kontext("gmbh");
     const ids = (ersteJahreserklaerung: number, foundedOn: string | null) =>
-      erklaerungFristen({ ...c, start: "2024-10", company: { ...c.company, wirtschaftsjahrBeginn: 10, ersteJahreserklaerung, foundedOn } }, []).map((f) => f.id);
+      erklaerungFristen({ ...c, start: "2024-10", company: { ...c.company, wirtschaftsjahrBeginn: 10, ersteJahreserklaerung, foundedOn } }, []).map(
+        (f) => f.id,
+      );
     const alle = (jahr: number) => [`ust-${jahr}`, `kst-${jahr}`, `gewst-${jahr}`, `ebilanz-${jahr}`];
     // Mit der ersten Buchung gegründet: Das erste Wirtschaftsjahr endet 2025
     expect(ids(2024, "2024-10-01").filter((id) => id.endsWith("2024"))).toEqual(["ust-2024"]);

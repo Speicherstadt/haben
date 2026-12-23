@@ -137,9 +137,10 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
   const ab = c.company.ersteJahreserklaerung;
   const sentForms = new Set(sentAnnual.map((s) => `${s.form}-${s.year}`));
   // Kalenderjahr: Veranlagungszeitraum der Jahreserklärungen. Erklärungen zum Gewinn erst ab dem Jahr, in dem das erste
-  // Wirtschaftsjahr endet (#2880); nur eine Angabe vor dem ersten Buchungsjahr geht weiter zurück
-  const erstesWirtschaftsjahr =
-    ab !== null && ab < kalenderjahr(c.start) ? ab : wirtschaftsjahrZu(`${c.start}-01`, { beginnMonat: c.company.wirtschaftsjahrBeginn }).jahr;
+  // Wirtschaftsjahr endet (#2880). Mit Angabe zählt statt der ersten Buchung die Gründung: Nach einem Umzug gab es die
+  // Firma schon vorher; ohne Gründungsdatum gilt die Angabe
+  const gewinnAb = (tag: string) => wirtschaftsjahrZu(tag, { beginnMonat: c.company.wirtschaftsjahrBeginn }).jahr;
+  const erstesWirtschaftsjahr = ab === null ? gewinnAb(`${c.start}-01`) : c.company.foundedOn ? gewinnAb(c.company.foundedOn) : ab;
   for (let year = ab ?? kalenderjahr(c.start); year <= kalenderjahr(c.today); year++) {
     const datum = abgabefrist(year, c.bundesland);
     // Kleinunternehmer geben erst ab 2024 keine Umsatzsteuererklärung mehr ab (§ 18 Abs. 3 UStG); Stand im Jahr selbst

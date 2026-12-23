@@ -54,7 +54,7 @@ export async function ersterBuchungsmonat(today: string, q: Db | Tx = db): Promi
 
 /**
  * Monat (JJJJ-MM), ab dem Voranmeldungen zählen: die erste aus Haben laut Firmendaten (#3662), sonst der erste Buchungsmonat.
- * Dieselbe Regel für Fristen, Übersicht, /umsatzsteuer und Liquiditätsvorschau (#2103).
+ * Dieselbe Regel für Fristen, Übersicht, /umsatzsteuer und Überfälliges in der Liquiditätsvorschau (#2103).
  */
 export function voranmeldungenAb(company: Pick<Company, "ersteVoranmeldung">, buchungsmonat: string): string {
   return company.ersteVoranmeldung ?? buchungsmonat;
@@ -67,7 +67,7 @@ export async function ersterVoranmeldungszeitraum(today: string, q: Db | Tx = db
 
 /**
  * Der älteste abgelaufene Zeitraum ohne Abgabe ab `voranmeldungenAb`, wie bei den Fristen (#2103); null, wenn alle
- * abgegeben sind. Für /umsatzsteuer und die Liquiditätsvorschau; `today` als JJJJ-MM-TT.
+ * abgegeben sind. Für /umsatzsteuer; `today` als JJJJ-MM-TT.
  */
 export async function aeltesterOffenerZeitraum(today: string): Promise<VatPeriod | null> {
   const [settings, start, abgegeben, kleinunternehmerAm] = await Promise.all([
