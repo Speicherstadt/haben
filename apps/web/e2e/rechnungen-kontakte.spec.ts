@@ -1314,11 +1314,21 @@ test("Wiederkehrende Rechnung: Ansprechpartner des Kunden wählen, er steht auf 
     await expect(feld).toContainText("Erika Muster");
 
     // Deaktiviert bleibt sie an der Vorlage stehen, und das Feld sagt, was das heißt
-    await alsE2e(sql, (tx) => tx`update contact_persons set deactivated_at = now() where contact_id = ${kontakte[1]!} and name = 'Erika Muster'`);
+    await alsE2e(sql, (tx) => tx`update contact_persons set deactivated_at = now() where contact_id = ${kontakte[1]!}`);
     await go(vorlage);
     await expect(feld).toContainText("Erika Muster (deaktiviert)");
     await expect(feld).toHaveAccessibleDescription(/Neue Rechnungen entstehen ohne Ansprechpartner/);
     await ohneAxeVerstoesse(page, [vorlage]);
+
+    // Abgewählt bleibt das Feld mit dem Fokus stehen, auch ohne aktive Person, und die Wahl lässt sich zurücknehmen
+    await pickOption(feld, "Keiner");
+    await expect(feld).toBeFocused();
+    await feld.click();
+    await page.getByRole("option", { name: /^Erika Muster/ }).click();
+    await expect(feld).toContainText("Erika Muster (deaktiviert)");
+
+    await alsE2e(sql, (tx) => tx`update contact_persons set deactivated_at = null where contact_id = ${kontakte[1]!} and name = 'Max Beispiel'`);
+    await go(vorlage);
     await pickOption(feld, "Max Beispiel");
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
