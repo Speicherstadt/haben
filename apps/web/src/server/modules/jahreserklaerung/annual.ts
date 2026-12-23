@@ -18,7 +18,6 @@ import {
 } from "../auswertungen/index.ts";
 import { SPERRE, uebermitteln } from "../elster/index.ts";
 
-export { AnnualError } from "./fehler.ts";
 import { AnnualError } from "./fehler.ts";
 import { erklaerteZeilen } from "./zeilenwerte.ts";
 import { gesendeteEuerWerte, iabBerichtigungNoetig, jahreserklaerungAbgabe, submissions } from "./abgaben.ts";
@@ -31,12 +30,6 @@ import { estGewinnIssues, type EstGewinn } from "./est-gewinn.ts";
 import { euerIssues } from "./euer-hinweise.ts";
 import type { AnnualForm, AnnualSubmitOptions, EuerYear } from "./typen.ts";
 import { ustIssues, ustYear, type UstYear } from "./ust-erklaerung.ts";
-
-// Bleiben aus annual.ts importierbar für index.ts und mein-elster.ts, deren Importzeilen #3000 und #2978 berühren
-export { loadAnnualProtocol } from "./abgaben.ts";
-export { annualXml } from "./erklaerung-xml.ts";
-export { estGewinnIssues } from "./est-gewinn.ts";
-export type { AnnualForm } from "./typen.ts";
 
 // ------------------------------------------------------------------ Anlage EÜR
 

@@ -6,8 +6,9 @@
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
 export { abschlussVermerkSchema, nimmAbschlussVermerkZurueck, vermerkeAbschluss } from "./abschluss-vermerke.ts";
-export { jahreserklaerungAbgabe } from "./abgaben.ts";
-export { AnnualError, annualOverview, checkAnnual, euerYear, loadAnnualProtocol, submitAnnual } from "./annual.ts";
+export { jahreserklaerungAbgabe, loadAnnualProtocol } from "./abgaben.ts";
+export { annualOverview, checkAnnual, euerYear, submitAnnual } from "./annual.ts";
+export { AnnualError } from "./fehler.ts";
 export {
   type ArbeitszimmerAufstellungDatei,
   arbeitszimmerAufstellungDatei,
