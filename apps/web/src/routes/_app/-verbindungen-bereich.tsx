@@ -71,6 +71,8 @@ export type VerbindungenSuche = {
   bis?: string;
 };
 
+type KontoDialog = { art: "name" | "quelle" | "ausschliessen" | "stilllegen"; id: string } | null;
+
 export function VerbindungenBereich({ data, search }: { data: Daten; search: VerbindungenSuche }) {
   const anker = useLocation({ select: (l) => l.hash });
   const navigate = useNavigate({ from: "/einstellungen" });
@@ -94,33 +96,18 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
     setAmazonMeldungen([]);
     amazonAbruf.meldungenSchliessen();
   };
-  const [dialog, setDialog] = useState<{ art: "name" | "quelle" | "ausschliessen" | "stilllegen"; id: string } | null>(null);
+  const [dialog, setDialog] = useState<KontoDialog>(null);
   const [hinweis, setHinweis] = useState<Notice>(null);
   const [verbinden, setVerbinden] = useState<VerbindenDialog>(null);
   const konto = data.accounts.find((a) => a.id === dialog?.id);
 
-  const ausschliessen = (id: string) => {
-    const blocker = data.excludeBlockedBy[id];
-    if (blocker) setHinweis({ tone: "info", text: blocker });
-    else setDialog({ art: "ausschliessen", id });
-  };
-  // Wie beim Ausschließen: Was dagegen spricht, steht auf der Seite, statt einen Dialog zu öffnen, der nichts tun kann
-  const stilllegen = (id: string) => {
-    const blocker = data.closeStates[id]?.blocker;
-    if (blocker) setHinweis({ tone: "info", text: blocker });
-    else setDialog({ art: "stilllegen", id });
-  };
-  const standard = useStandardkonto(setHinweis);
-  // Erst ab zwei Konten gibt es etwas zu wählen; stillgelegte stehen auch auf der Bankseite
-  const mehrereKonten = data.accounts.length + data.closedAccounts.length > 1;
+  const kontoAktionen = useKontoAktionen(data, setDialog, setHinweis);
   const menue = (zeile: Zeile) =>
     zeilenMenue(zeile, {
       abruf,
       nameUndZweck: (id) => setDialog({ art: "name", id }),
       quelleFreigeben: (id) => setDialog({ art: "quelle", id }),
-      ausschliessen,
-      stilllegen,
-      standard: mehrereKonten ? standard : null,
+      ...kontoAktionen,
       kannQuelle: zeile.kontoId !== null && !data.gebundeneKonten.includes(zeile.kontoId) && !data.quellen.some((q) => q.accountId === zeile.kontoId),
       istBank: data.accounts.some((a) => a.id === zeile.kontoId && a.purpose !== "zahlungsdienstleister"),
       amazon: data.amazon.configured && amazonKonten.size > 0 ? { konten: amazonKonten, starten: amazonAbruf.start, laeuft: amazonAbruf.laeuft } : null,
@@ -193,16 +180,27 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
   );
 }
 
-/** „Beim Öffnen von Bank zeigen“ speichern und zurücknehmen; ein Fehler steht als Hinweis auf der Seite */
-function useStandardkonto(setHinweis: (notice: Notice) => void) {
+/** Die Aktionen im Zeilenmenü, vor denen die Seite erst prüft oder die sie gleich speichert */
+function useKontoAktionen(data: Daten, setDialog: (dialog: KontoDialog) => void, setHinweis: (notice: Notice) => void) {
   const router = useRouter();
   const speichern = useServerFn(setDefaultBankAccount);
-  return (id: string, openByDefault: boolean) => {
+  // Was dagegen spricht, steht auf der Seite, statt einen Dialog zu öffnen, der nichts tun kann
+  const nachPruefung = (art: "ausschliessen" | "stilllegen", id: string, blocker: string | null | undefined) => {
+    if (blocker) setHinweis({ tone: "info", text: blocker });
+    else setDialog({ art, id });
+  };
+  const standard = (id: string, openByDefault: boolean) => {
     setHinweis(null);
     void speichern({ data: { id, openByDefault } }).then(
       () => router.invalidate(),
       (error: unknown) => setHinweis({ tone: "danger", text: errorMessage(error) }),
     );
+  };
+  return {
+    ausschliessen: (id: string) => nachPruefung("ausschliessen", id, data.excludeBlockedBy[id]),
+    stilllegen: (id: string) => nachPruefung("stilllegen", id, data.closeStates[id]?.blocker),
+    // Erst ab zwei Konten gibt es etwas zu wählen; stillgelegte stehen auch auf der Bankseite
+    standard: data.accounts.length + data.closedAccounts.length > 1 ? standard : null,
   };
 }
 
