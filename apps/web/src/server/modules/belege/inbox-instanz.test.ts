@@ -142,4 +142,23 @@ describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => 
     expect(log.mock.calls).toEqual([["Belegpostfach der Instanz: TRYCREATE"]]);
     expect((await inbox.inboxSummary()).settings?.lastError).toContain("Details stehen im Server-Log.");
   });
+  it("lässt eine Mail auf Wunsch unverändert und holt sie nicht noch einmal", async () => {
+    await inbox.saveInboxSettings(actor, { transport: "instance", username: "", afterFetch: "keep" });
+    const changes: string[] = [];
+    inbox.setInboxConnectorForTests(async () => ({
+      unseen: async () => [1],
+      envelopes: async function* () {
+        yield { uid: 1, sender: "shop@example.com", receiptAttachment: true, messageId: "<bleibt@example.com>" };
+      },
+      source: async () => ({ bytes: Buffer.from("From: shop@example.com\r\nMessage-ID: <bleibt@example.com>\r\n\r\nohne Anhang"), tooLarge: false }),
+      markSeen: async () => void changes.push("gelesen"),
+      move: async () => void changes.push("verschoben"),
+      remove: async () => void changes.push("gelöscht"),
+      close: async () => {},
+    }));
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 1 });
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 0 });
+    expect(changes).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
+  });
 });
