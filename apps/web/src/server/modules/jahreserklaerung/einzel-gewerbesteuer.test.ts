@@ -9,8 +9,28 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 const actor = "test-user";
 const HEUTE = "2026-01-15";
 const KONTEN = {
-  SKR03: { privat: "1800", einlage: "1890", erloes: "8400", miete: "4210", zinsen: "2110", steuerzinsen: "2107", gewst: "4320", bank: "1200" },
-  SKR04: { privat: "2100", einlage: "2180", erloes: "4400", miete: "6310", zinsen: "7310", steuerzinsen: "7305", gewst: "7610", bank: "1800" },
+  SKR03: {
+    privat: "1800",
+    einlage: "1890",
+    erloes: "8400",
+    miete: "4210",
+    zinsen: "2110",
+    steuerzinsen: "2107",
+    gebuehren: "2141",
+    gewst: "4320",
+    bank: "1200",
+  },
+  SKR04: {
+    privat: "2100",
+    einlage: "2180",
+    erloes: "4400",
+    miete: "6310",
+    zinsen: "7310",
+    steuerzinsen: "7305",
+    gebuehren: "7355",
+    gewst: "7610",
+    bank: "1800",
+  },
 } as const;
 type Rahmen = keyof typeof KONTEN;
 
@@ -51,6 +71,14 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
       date > HEUTE ? date : HEUTE,
     );
 
+  /** Bilanz ab 2027, das EÜR-Jahr 2026 ist abgeschlossen */
+  async function wechselZurBilanz(balances: { account: string; saldo: number }[], corrections: { bezeichnung: string; betrag: number; begruendung: string }[]) {
+    await sql`insert into year_closings(year) values(2026)`;
+    const { bilanzEntwurf, bilanzFestschreiben } = await import("../gewinnermittlung/index.ts");
+    const { stand } = await bilanzEntwurf({ year: 2027, kind: "wechsel" }, "2028-03-01");
+    await bilanzFestschreiben(actor, { year: 2027, kind: "wechsel", stand, balances, corrections, bestaetigt: true }, "2028-03-01");
+  }
+
   /** Erlös 59.500 € brutto, Miete 1.000 €: Gewinn laut EÜR 58.500 € */
   async function euerFirma(kr: Rahmen) {
     await firma(kr);
@@ -67,16 +95,18 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
       await buche("2025-05-01", KONTEN[kr].zinsen, KONTEN[kr].einlage, 12_345);
       // Nachzahlungszinsen zur Umsatzsteuer stehen in der EÜR bei den Nebenleistungen, zählen aber zu den Entgelten für Schulden
       await buche("2025-06-01", KONTEN[kr].steuerzinsen, KONTEN[kr].einlage, 1_000);
+      // Verwaltungskostenbeiträge des Darlehens sind keine Entgelte für Schulden (R 8.1 Abs. 1 Satz 9 GewStR)
+      await buche("2025-06-02", KONTEN[kr].gebuehren, KONTEN[kr].einlage, 3_000);
       expect(await jahr(2025)).toEqual({ mehrereBetriebe: false, angaben: null, gespeichert: false, steuer: null, anlageG: null });
 
       await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2025, ANGABEN);
       const g = await jahr(2025);
       expect(g?.gespeichert).toBe(true);
-      // 58.366,55 € → 58.300 € − 24.500 € = 33.800 €, × 3,5 % = 1.183 €, × 400 % = 4.732 €
+      // 58.336,55 € → 58.300 € − 24.500 € = 33.800 €, × 3,5 % = 1.183 €, × 400 % = 4.732 €
       expect(g?.steuer).toMatchObject({
-        gewinn: 5_836_655,
+        gewinn: 5_833_655,
         hinzurechnung: 0,
-        ertragVorVerlust: 5_836_655,
+        ertragVorVerlust: 5_833_655,
         freibetrag: 2_450_000,
         gewerbeertrag: 3_380_000,
         messbetrag: 118_300,
@@ -93,20 +123,9 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
     it(`Bilanz: steuerlicher Bilanzgewinn mit Übergangsgewinn, Hinzurechnung aus den Salden (${kr})`, async () => {
       await firma(kr);
       const k = KONTEN[kr];
-      await sql`insert into year_closings(year) values(2026)`;
-      const wechsel = await import("../gewinnermittlung/index.ts");
-      const entwurf = await wechsel.bilanzEntwurf({ year: 2027, kind: "wechsel" }, "2028-03-01");
-      await wechsel.bilanzFestschreiben(
-        actor,
-        {
-          year: 2027,
-          kind: "wechsel",
-          stand: entwurf.stand,
-          balances: [{ account: k.bank, saldo: 200_000_000 }],
-          corrections: [{ bezeichnung: "Warenbestand", betrag: 1_000_000, begruendung: "In der EÜR bereits abgesetzte Waren laut Inventur." }],
-          bestaetigt: true,
-        },
-        "2028-03-01",
+      await wechselZurBilanz(
+        [{ account: k.bank, saldo: 200_000_000 }],
+        [{ bezeichnung: "Warenbestand", betrag: 1_000_000, begruendung: "In der EÜR bereits abgesetzte Waren laut Inventur." }],
       );
       // Miete auf einem eigenen Sachkonto unter der Miete: zählt über das Konto der Elternkategorie
       const { createOwnAccount } = await import("../eigene-konten/index.ts");
@@ -129,6 +148,22 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
       expect((await jahreserklaerung.einzelGewerbesteuerJahr(2028, 0))?.angaben?.verlustvortrag).toBe(56_490_000);
     }, 60_000);
   }
+
+  it("zieht Kürzungen nach § 9 GewStG ab", async () => {
+    await euerFirma("SKR03");
+    await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2025, { ...ANGABEN, kuerzungen: 500_000 });
+    // 58.500 € − 5.000 € − 24.500 € = 29.000 €, × 3,5 % = 1.015 €, × 400 % = 4.060 €
+    expect((await jahr(2025))?.steuer).toMatchObject({ kuerzungen: 500_000, ertragVorVerlust: 5_350_000, messbetrag: 101_500, gewst: 406_000 });
+  }, 60_000);
+
+  it("schlägt im ersten Bilanzjahr aus dem EÜR-Vorjahr vor", async () => {
+    const k = KONTEN.SKR03;
+    await firma("SKR03");
+    await buche("2026-01-10", k.miete, k.einlage, 500_000);
+    await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2026, { ...ANGABEN, verlustvortrag: 100_000 });
+    await wechselZurBilanz([{ account: k.bank, saldo: 100_000 }], []);
+    expect((await jahreserklaerung.einzelGewerbesteuerJahr(2027, 0))?.angaben).toMatchObject({ hebesatz: 400, verlustvortrag: 600_000 });
+  }, 60_000);
 
   // § 35 Abs. 1 EStG: festgesetzter Messbetrag und tatsächlich zu zahlende Gewerbesteuer; ohne Gewerbesteuerbescheid ist sie
   // Messbetrag laut Bescheid × Hebesatz (§ 16 Abs. 1 GewStG)
