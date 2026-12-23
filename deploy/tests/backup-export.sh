@@ -33,7 +33,13 @@ if [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PRO
   echo "Das Wegwerfprojekt ist belegt." >&2
   exit 1
 fi
-trap '"${compose[@]}" down -v; rm -rf "$projekt"' EXIT
+aufraeumen() {
+  ergebnis=$?
+  if [ "$ergebnis" != 0 ]; then "${compose[@]}" logs --tail 80; fi
+  "${compose[@]}" down -v
+  rm -rf "$projekt"
+}
+trap aufraeumen EXIT
 db() { "${compose[@]}" exec -T db psql -X -U haben -d haben -Atq -v ON_ERROR_STOP=1 -c "$1"; }
 backup() { "${compose[@]}" exec -T backup "$@"; }
 "${compose[@]}" up -d --wait db
