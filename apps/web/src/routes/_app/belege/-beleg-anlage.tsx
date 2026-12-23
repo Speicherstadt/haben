@@ -97,7 +97,7 @@ function AnlageGruppe({ f, data, anlage, nummer }: { f: DocumentFormState; data:
         {!f.readOnly && (
           <RemoveButton
             name={`Anlagegut ${nummer} entfernen`}
-            tip="Entfernen, seine Positionen gehören dann zum ersten"
+            tip="Anlagegut entfernen"
             onClick={() => uebernehmen(f, anlageEntfernen(f.anlagen, f.positionen, anlage.key))}
             danach={ersterName}
           />

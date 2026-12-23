@@ -100,7 +100,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
       privateShare: 0,
       // Neben anderen Kategorien gibt es keine Anlage (splitIssues)
       asset: category === "anlage" ? (asset ?? null) : null,
-      furtherAssets: category === "anlage" && furtherAssets.length > 0 ? furtherAssets : null,
+      furtherAssets: category === "anlage" && furtherAssets?.length ? furtherAssets : null,
       supplierUstId: fields.supplierUstId.replace(/\s/g, "").toUpperCase(),
       ...totalsOf(amounts, fields.reverseCharge),
       averageTaxRateApplies,

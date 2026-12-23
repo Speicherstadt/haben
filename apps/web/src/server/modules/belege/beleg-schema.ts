@@ -84,7 +84,8 @@ const documentFields = z.object({
   furtherAssets: z
     .array(documentAssetSchema)
     .max(MAX_BELEG_POSITIONEN - 1)
-    .default([]),
+    .nullable()
+    .default(null),
   /** Währung des Belegs; bei Fremdwährung tragen die Zeilen die Originalbeträge, Euro rechnet Haben mit dem Kurs aus */
   currency: z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD").default("EUR"),
   /** 1 EUR = Kurs Fremdwährung, z. B. "1,0812"; leer, solange der Kurs noch fehlt */
