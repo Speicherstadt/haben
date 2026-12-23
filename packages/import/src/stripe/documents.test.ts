@@ -275,6 +275,11 @@ describe("classifyStripeInvoice", () => {
     expect(classify(value)).toMatchObject(unclear(reason));
   });
 
+  it("nimmt ISK an: Stripe nennt 119 ISK als 11900, obwohl die Währung keine Nachkommastellen hat", () => {
+    const value = invoice({ currency: "isk", total: 11_900, total_excluding_tax: 10_000, total_taxes: [tax("txr_19", 10_000, 1900)] });
+    expect(classify(value)).toMatchObject({ kind: "document", document: { currency: "ISK", taxes: [{ rate: 1900, net: 10_000, tax: 1900 }] } });
+  });
+
   it("nennt den Tag des Stornos auch bei einer Rechnung, die es nicht einordnet", () => {
     const voided = invoice({
       invoice_pdf: null,

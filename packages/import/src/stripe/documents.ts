@@ -118,7 +118,8 @@ function foreignTaxReason(rate: StripeTaxRate): string | null {
 
 /**
  * Haben rechnet in Hundertsteln. Diese Währungen nennt Stripe in ganzen Einheiten (500 JPY als 500) oder in Tausendsteln
- * (5,000 KWD als 5000): https://docs.stripe.com/currencies#zero-decimal und die Nachkommastellen nach ISO 4217
+ * (5,000 KWD als 5000): https://docs.stripe.com/currencies#zero-decimal und die Nachkommastellen nach ISO 4217. UGX führt
+ * Stripe dort und zugleich als Sonderfall mit zwei Stellen, deshalb bleibt es vorsichtshalber gesperrt.
  */
 const NON_TWO_DECIMAL = new Set([
   ...["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"],
