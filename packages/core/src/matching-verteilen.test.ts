@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { suggestMatches, verteileVorschlaege, type MatchTransaction, type OpenItem } from "./matching.ts";
+import { skontoZahlfristen } from "./skonto.ts";
 
 /*
  * Gleich hohe offene Posten (#3739): Bei Gleichstand gewinnt der Beleg mit dem näheren Datum, und ein Posten, den ein
@@ -83,7 +84,8 @@ describe("jeder Posten nur einmal (#3739)", () => {
   });
 
   it("bei gleichem Abstand bekommt ihn der ältere Umsatz", () => {
-    expect(verteilt([umsatz("b", "2026-12-03"), umsatz("a", "2026-12-03")], [zwei[1]!])).toEqual({ a: "F-1002", b: null });
+    const faellig = beleg("F-0990", "2026-11-20", { dueDate: "2026-12-03" });
+    expect(verteilt([umsatz("a", "2026-12-04"), umsatz("b", "2026-12-02")], [faellig])).toEqual({ a: null, b: "F-0990" });
   });
 
   it("der bessere Treffer geht vor dem näheren Datum", () => {
@@ -95,6 +97,10 @@ describe("jeder Posten nur einmal (#3739)", () => {
     const items = [beleg("F-1001", "2026-12-01", { number: "FB-77123" }), beleg("F-1002", "2026-12-03")];
     const nennt = umsatz("nennt", "2026-12-20", { purpose: "FB-77123", counterpartyName: "Unbekannt" });
     expect(verteilt([umsatz("a", "2026-12-01"), nennt], items)).toEqual({ a: "F-1002", nennt: "F-1001" });
+    // Auch vor einem Umsatz mit mehr Punkten: Betrag, IBAN, Name und Datum sagen, wer zahlt, nicht was
+    const iban = "DE02100100100006820101";
+    const bekannt = umsatz("bekannt", "2026-12-01", { counterpartyIban: iban });
+    expect(verteilt([bekannt, nennt], [{ ...items[0]!, partyIbans: [iban] }])).toEqual({ bekannt: null, nennt: "F-1001" });
   });
 
   it("zwei Umsätze, die dieselbe Nummer nennen, behalten beide ihren Vorschlag", () => {
@@ -105,6 +111,39 @@ describe("jeder Posten nur einmal (#3739)", () => {
   it("zwei gleich hohe Eingänge bekommen die Rechnungen nach Alter", () => {
     const items = [rechnung("R-2", "2026-12-01"), rechnung("R-1", "2026-11-20")];
     expect(verteilt([eingang("b", "2026-12-04"), eingang("a", "2026-12-02")], items)).toEqual({ a: "R-1", b: "R-2" });
+  });
+
+  it("eine Zahlung vor der Rechnung steht hinter einer späteren", () => {
+    const items = [rechnung("R-1", "2026-12-01")];
+    expect(verteilt([eingang("alt", "2025-03-10"), eingang("neu", "2026-12-10")], items)).toEqual({ alt: null, neu: "R-1" });
+    expect(verteilt([eingang("vorkasse", "2026-11-28")], items)).toEqual({ vorkasse: "R-1" });
+  });
+
+  it("bucht die Bank immer später, bleiben Belege und Umsätze in ihrer Reihenfolge", () => {
+    const tag = (n: number) => `2026-12-0${n}`;
+    const belege = [5, 1, 4, 2, 3].map((n) => beleg(`B${n}`, tag(n)));
+    const umsaetze = [2, 6, 3, 5, 4].map((n) => umsatz(`U${n}`, tag(n)));
+    expect(verteilt(umsaetze, belege)).toEqual({ U2: "B1", U3: "B2", U4: "B3", U5: "B4", U6: "B5" });
+  });
+
+  it("die Reihenfolge kostet keinen Umsatz Punkte", () => {
+    // U-frueh trifft nur B-spaet mit Datum (± 5 Tage); getauscht verlöre der Vorschlag diesen Grund
+    const items = [beleg("B-frueh", "2026-11-20", { dueDate: "2026-12-10" }), beleg("B-spaet", "2026-12-01")];
+    expect(verteilt([umsatz("U-frueh", "2026-12-02"), umsatz("U-spaet", "2026-12-10")], items)).toEqual({ "U-frueh": "B-spaet", "U-spaet": "B-frueh" });
+  });
+
+  it("ein besserer Treffer mit Skonto oder Kursdifferenz behält seinen Vorschlag", () => {
+    const iban = "DE02100100100006820101";
+    const mitSkonto = rechnung("R-1", "2026-12-01", {
+      partyIbans: [iban],
+      skonto: skontoZahlfristen([{ days: 10, percent: 200 }], "2026-12-01", 11_900, "BY"),
+    });
+    const kunde = umsatz("kunde", "2026-12-05", { amount: 11_662, counterpartyIban: iban });
+    const fremd = umsatz("fremd", "2026-12-04", { amount: 11_900, counterpartyName: "Unbekannt" });
+    expect(verteilt([kunde, fremd], [mitSkonto]).kunde).toBe("R-1");
+    const dollar = beleg("D-1", "2026-12-01", { currency: "USD", partyIbans: [iban], open: -10_000 });
+    const karte = umsatz("karte", "2026-12-02", { amount: -10_150, counterpartyIban: iban });
+    expect(verteilt([karte, umsatz("fremd", "2026-12-20", { amount: -10_000, counterpartyName: "Unbekannt" })], [dollar]).karte).toBe("D-1");
   });
 
   it("Teilzahlungen belegen den Posten nicht und behalten ihn", () => {
