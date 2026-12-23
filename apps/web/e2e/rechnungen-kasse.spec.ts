@@ -165,7 +165,9 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await expect(form).toContainText(/Danach bleiben 69,00\s€ offen/);
   await expect(form.getByRole("checkbox", { name: /als Skonto ausbuchen/ })).not.toBeChecked();
   await form.getByRole("button", { name: "Buchen" }).click();
-  await expect(page.getByRole("status").filter({ hasText: `gebucht: Bareinnahme Rechnung ${number} über 50,00` })).toBeVisible();
+  const teilGebucht = page.getByRole("status").filter({ hasText: `gebucht: Bareinnahme Rechnung ${number} über 50,00` });
+  await expect(teilGebucht).toBeVisible();
+  const teilNr = (await teilGebucht.textContent())?.match(/Nr\. (\d+) gebucht/)?.[1] ?? "";
   const liste = page.getByRole("region", { name: "Kassenbuch" });
   await expect(liste.getByRole("link", { name: `Rechnung ${number} · Rheinpixel GmbH` })).toBeVisible();
 
@@ -237,7 +239,40 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await go(invoicePath);
   await expect(page.getByText("Teilbezahlt").first()).toBeVisible();
   await expect(zahlungen).toContainText("storniert");
+
+  await test.step("In einem zweiten Tab die Teilzahlung storniert: Der alte Rest wird nicht als Skonto ausgebucht", async () => {
+    await zahlungen.getByRole("link", { name: "Barzahlung in der Kasse erfassen" }).click();
+    await page.waitForURL(/\/kasse\?rechnung=/);
+    await restNachStorno(page, teilNr);
+  });
 });
+
+/** Von 119,00 sind 50,00 gezahlt, 60,00 bar ließen 9,00 Rest; nach dem Storno der Teilzahlung wären es 59,00 */
+async function restNachStorno(page: Page, teilNr: string) {
+  await warteAufSeite(page);
+  const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });
+  await expect(form.getByLabel("Betrag (€)")).toHaveValue("69,00");
+  await form.getByLabel("Betrag (€)").fill("60,00");
+  await form.getByRole("checkbox", { name: /^Rest von 9,00\s€ als Skonto ausbuchen$/ }).check();
+
+  const zweiterTab = await page.context().newPage();
+  await gehe(zweiterTab, "/kasse");
+  await zweiterTab.getByRole("button", { name: `Nr. ${teilNr} stornieren` }).click();
+  await bestaetigen(zweiterTab, "Stornieren");
+  await expect(zweiterTab.getByRole("status").filter({ hasText: "Storniert mit Nr." })).toBeVisible();
+  await zweiterTab.close();
+
+  await form.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByRole("alert")).toContainText(/Auszubuchen wären jetzt 59,00\s€, nicht 9,00\s€\. Gebucht wurde nichts\./);
+  await gehe(page, page.url());
+  await expect(form.getByLabel("Betrag (€)")).toHaveValue("119,00");
+
+  // Mit dem neuen Rest geht es
+  await form.getByLabel("Betrag (€)").fill("60,00");
+  await form.getByRole("checkbox", { name: /^Rest von 59,00\s€ als Skonto ausbuchen$/ }).check();
+  await form.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /über 60,00\s€, Rest als Skonto ausgebucht/ })).toBeVisible();
+}
 
 test("Kasse: Bareinnahme ohne Rechnung als Tagessumme mit Steuer und Notiz, Storno (#276)", async ({ browser }) => {
   await go("/kasse");
@@ -300,8 +335,19 @@ test("Kasse: Barzahlung aufteilen, Rechnung voll und Trinkgeld als weitere Einna
   const invoicePath = new URL(page.url()).pathname;
   const number = (await page.getByRole("heading", { level: 1 }).textContent())?.match(/^Rechnung (\S+)/)?.[1] ?? "";
 
+  await go("/einstellungen?bereich=konten");
+  const karte = page.getByRole("region", { name: "Kostenstellen", exact: true });
+  const neu = karte.getByRole("form", { name: "Neue Kostenstelle" });
+  await neu.getByLabel("Kennung").fill("SERVICE");
+  await neu.getByLabel("Name", { exact: true }).fill("Service");
+  await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
+  await expect(karte.getByText("KOST1 · SERVICE", { exact: true })).toBeVisible();
+
   await go("/kasse");
   const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });
+  // Eine Kostenstelle der Bareinnahme geht beim Wechsel der Art nicht auf die weitere Einnahme über (#3770)
+  await pickOption(form.getByRole("combobox", { name: "Art" }), "Bareinnahme ohne Rechnung");
+  await pickOption(form.getByRole("combobox", { name: "KOST1" }), "SERVICE Service");
   await pickOption(form.getByRole("combobox", { name: "Art" }), "Rechnung bar bezahlt");
   const option = form.getByRole("option", { name: new RegExp(`^${number} · Rheinpixel GmbH`) });
   await form.getByRole("combobox", { name: /^Rechnung/ }).selectOption((await option.getAttribute("value"))!);
@@ -311,6 +357,10 @@ test("Kasse: Barzahlung aufteilen, Rechnung voll und Trinkgeld als weitere Einna
   const weitere = form.getByRole("group", { name: /Weitere Einnahme über 6,00/ });
   await expect(weitere.getByLabel("Umsatzsteuer")).toHaveValue("regulaer:1900");
   await weitere.getByLabel("Notiz zur weiteren Einnahme").fill("Trinkgeld");
+  const kost1 = weitere.getByRole("combobox", { name: "KOST1 der weiteren Einnahme", exact: true });
+  await expect(kost1).toHaveText("Ohne Kostenstelle");
+  await expect(kost1).not.toHaveAttribute("aria-required");
+  await pickOption(kost1, "SERVICE Service");
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: `gebucht: Bareinnahme Rechnung ${number} über 119,00 €, dazu 6,00 € als weitere Einnahme (19 %).` }),
@@ -318,6 +368,13 @@ test("Kasse: Barzahlung aufteilen, Rechnung voll und Trinkgeld als weitere Einna
   const liste = page.getByRole("region", { name: "Kassenbuch" });
   await expect(liste).toContainText(`Trinkgeld zu Rechnung ${number}`);
   await expect(liste).toContainText("Bareinnahme · 19 %");
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    // Erlös und Umsatzsteuer der weiteren Einnahme, nicht die Rechnung
+    expect(await sql`select credit from journal_lines where kost1 = 'SERVICE' order by credit desc`).toEqual([{ credit: 5_04 }, { credit: 96 }]);
+  } finally {
+    await sql.end();
+  }
   await go(invoicePath);
   await expect(page.getByText("Bezahlt").first()).toBeVisible();
 });

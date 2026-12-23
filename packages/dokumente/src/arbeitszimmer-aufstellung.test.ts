@@ -647,6 +647,66 @@ describe("Jahresaufstellung Arbeitszimmer als PDF (#3538)", () => {
     expect(seite1).toContain("Seite 1 von 3");
   });
 
+  it("nennt im Belegverzeichnis beide Gutschrift-Gruppen einer Wasserabrechnung (#3745)", async () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile({ beleg: "b1", datum: "2026-02-10" })],
+      ohneZahlung: [],
+      belege: [
+        quelle({
+          id: "b1",
+          rechnungsnummer: "W-1",
+          dateiname: "wasserabrechnung.pdf",
+          beschreibung: "Gutschrift Frischwasser",
+          bezeichnungen: ["Gutschrift Frischwasser", "Gutschrift Abwasser"],
+        }),
+      ],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    const d = arbeitszimmerAufstellungPdfData(a, firma, "2026-12-31");
+    expect(d.belegverzeichnis.zeilen.map((b) => b.kurztext)).toEqual(["Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser"]);
+    const flach = pdfText(buildArbeitszimmerAufstellungPdf(a, firma, "2026-12-31")).replace(/\s+/g, " ");
+    expect(flach).toContain("Hausverwaltung Muster · Gutschriften für Frischwasser und Abwasser");
+  });
+
+  it("beschriftet die erste Spalte aller drei Tabellen mit „Zahlungsdatum“ (#3641)", () => {
+    // „Zahlungsdatum“ steht schon im Umfang-Satz, deshalb prüft der Test gezielt die Kopfzeile und ihre Trefferzahl am
+    // Fixture: zwei Halbjahre = zwei Tabellen, dazu der Block „Ohne Zahlung“ und der Wachposten „Außerhalb des Jahres“.
+    const kopf = /Zahlungsdatum\s+ID\s+Buchung/g;
+    const beide = pdfText(buildArbeitszimmerAufstellungPdf(aufstellung(), firma, "2026-12-31"));
+    expect(beide.match(kopf)).toHaveLength(2);
+    expect(beide).not.toMatch(/\bDatum\s+ID\s+Buchung/);
+
+    const mitOhneZahlung = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile()],
+      ohneZahlung: [
+        zeile({ beleg: "b2", datum: null, bezeichnung: "Offener Abschlag", betrieblich: 9_500, netto: 8_000, steuer: 1_520, brutto: 9_520, privat: 0 }),
+      ],
+      belege: [quelle(), quelle({ id: "b2", rechnungsnummer: "OFFEN-1", belegdatum: "2026-06-10" })],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    expect(pdfText(buildArbeitszimmerAufstellungPdf(mitOhneZahlung, firma, "2026-12-31")).match(kopf)).toHaveLength(3);
+
+    const mitAusserhalb = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile(), zeile({ beleg: "b2", datum: "2025-12-10", bezeichnung: "Miete Vorjahr" })],
+      ohneZahlung: [
+        zeile({ beleg: "b3", datum: null, bezeichnung: "Offener Abschlag", betrieblich: 9_500, netto: 8_000, steuer: 1_520, brutto: 9_520, privat: 0 }),
+      ],
+      belege: [
+        quelle(),
+        quelle({ id: "b2", rechnungsnummer: "ALT-1", belegdatum: "2025-12-10" }),
+        quelle({ id: "b3", rechnungsnummer: "OFFEN-1", belegdatum: "2026-06-10" }),
+      ],
+      pauschale: null,
+      vorsteuerAbziehbar: 0,
+    });
+    expect(pdfText(buildArbeitszimmerAufstellungPdf(mitAusserhalb, firma, "2026-12-31")).match(kopf)).toHaveLength(4);
+  });
+
   it("bricht so um, dass keine Seite fast leer ist und die Monatssummen bei ihren Zeilen stehen (#3580)", async () => {
     // Volle Abnahme: acht Quelldokumente, neun Kostenarten, lange Referenzen — nach #3579/#3583 passt Seite 1 und das Blatt hat 3 Seiten
     const arten = ["Miete Arbeitszimmer", "Vorauszahlungen Betriebskosten und Heizung", "Abschlag Wasser", "Abschlag Strom", "Grundsteuer"];

@@ -4,13 +4,16 @@ import { unclearFrom } from "../auswertungen/index.ts";
 import { fileCheck, fileCounts, legacyFileStatus, OPEN_FILE_STATUSES } from "./dateistand.ts";
 import { bookingsCheckDetail, type DatevBookingCounts } from "./datev-abgleich.ts";
 import { fastbillPartlyCanceledChecks, fastbillWaitingChecks } from "./fastbill-abgleich.ts";
+import { takenOverPaidChecks } from "./legacy-open-stand.ts";
 import { mocoOverpaidChecks } from "./moco-abgleich.ts";
 import type { ReconciliationCheck, ReconciliationData } from "./umzug-abgleich.ts";
-import { legacyPayments } from "./umzug-umsatzsteuer.ts";
+import { lexware13bChecks, lexware13bVouchers } from "./lexware-13b.ts";
+import { legacyPayments, legacyReductions } from "./umzug-umsatzsteuer.ts";
 import { SEVDESK_EXPORT_IST_CHECK, sevdeskExportIstIssue, sevdeskExportYear, voucherSourceChecks, withoutExportImage } from "./sevdesk-export-abgleich.ts";
 import { accountingTypeChecks, ACCOUNTING_TYPE_VAT_ISSUE, unclearAccountingTypes } from "./sevdesk-kontoart.ts";
 import { vatFieldsOf } from "./sevdesk-steuerarten.ts";
-import { versteuerungJahrHinweis } from "./sevdesk-versteuerung.ts";
+import { euerVergleich } from "./sevdesk-euer-abgleich.ts";
+import { einstellungenJahrHinweis, versteuerungJahrHinweis } from "./sevdesk-versteuerung.ts";
 
 type Beleg = ReconciliationData["classified"][number];
 
@@ -39,6 +42,18 @@ const vatIssueOf = (year: number, d: ReconciliationData) =>
   [paymentIssueOf(year, d), unclearAccountsIn(year, d) ? ACCOUNTING_TYPE_VAT_ISSUE : null, exportIstIssueOf(year, d), papierkramVatIssueOf(year, d)]
     .filter(Boolean)
     .join(" ") || null;
+
+/**
+ * Was sevDesk im Jahr anders hatte als Haben: Voranmeldungen, dazu die Einstellungen, ohne eine gleichbleibende Versteuerung,
+ * die jene schon nennen. Einstellungen nur für Jahre, in denen sevDesk genutzt wurde.
+ */
+function versteuerungHinweisImJahr(year: number, d: ReconciliationData): string | null {
+  const voranmeldungen = d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null;
+  const einstellungen = d.sevdeskJahre.has(year)
+    ? einstellungenJahrHinweis(d.sevdeskEinstellungen, year, d.habenEinstellungen, { ohneVersteuerung: voranmeldungen != null })
+    : null;
+  return [voranmeldungen, einstellungen].filter(Boolean).join(" ") || null;
+}
 
 /** Ein Geschäftsjahr im Abgleich: Summen, Umsatzsteuer je Monat, Dateistand und was bis zur Kündigung fehlt */
 export function abgleichJahr(year: number, d: ReconciliationData) {
@@ -78,8 +93,10 @@ export function abgleichJahr(year: number, d: ReconciliationData) {
     bookings: bookings ? { total: bookings.total, unmatched: bookings.unmatched, withoutNumber: bookings.withoutNumber } : null,
     vat,
     vatIssue,
-    /** Zeiträume des Jahres, die sevDesk anders versteuert hat als Haben; null, wenn alles passt */
-    versteuerungHinweis: d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null,
+    /** Was sevDesk im Jahr anders hatte als Haben, aus Voranmeldungen und Einstellungen; null, wenn alles passt */
+    versteuerungHinweis: versteuerungHinweisImJahr(year, d),
+    /** Gewinnermittlung von sevDesk neben den Zahlen aus Haben (#3629); null ohne Abruf */
+    sevdeskEuer: euerVergleich(year, d.businessRows, d.sevdeskEuer.get(year)),
     taxTypes: steuerartenDerEinnahmen(vouchers),
     lastInvoiceNumber: letzteRechnungsnummer(numberRows, yearRows),
     checks,
@@ -129,19 +146,24 @@ function jahresSummen(year: number, d: ReconciliationData, vouchers: Beleg[], ye
 function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets }: ReconciliationData) {
   return legacyVatByMonth(
     businessRows
-      .filter((v) => (versteuerung === "ist" ? true : v.date.startsWith(`${year}-`)))
-      .map((v) => ({
-        direction: v.direction,
-        date: v.date,
-        net: v.net,
-        tax: v.tax,
-        gross: v.gross,
-        taxes: v.taxes,
-        payments: legacyPayments(v),
-        taxType: v.taxType,
-        taxSubType: v.taxSubType,
-        vatFields: vatFieldsOf(v.taxSetId, taxSets, v.taxType),
-      })),
+      // Soll: auch Belege früherer Jahre, deren Skonto ins Jahr fällt (§ 17 Abs. 1 UStG, #3629)
+      .filter((v) => versteuerung === "ist" || v.date.startsWith(`${year}-`) || legacyReductions(v).some((r) => r.date.startsWith(`${year}-`)))
+      .flatMap((v) => [
+        {
+          direction: v.direction,
+          date: v.date,
+          net: v.net,
+          tax: v.tax,
+          gross: v.gross,
+          taxes: v.taxes,
+          payments: legacyPayments(v),
+          reductions: legacyReductions(v),
+          taxType: v.taxType,
+          taxSubType: v.taxSubType,
+          vatFields: vatFieldsOf(v.taxSetId, taxSets, v.taxType),
+        },
+        ...lexware13bVouchers(v),
+      ]),
     versteuerung,
   ).filter((m) => m.month.startsWith(`${year}-`));
 }
@@ -223,9 +245,11 @@ function jahresPruefungen(
     ...(papierkramVatIssue ? [{ ok: false, label: "Papierkram-Steuerdaten abgeglichen", detail: papierkramVatIssue }] : []),
     ...(exportIstIssueOf(year, d) ? [SEVDESK_EXPORT_IST_CHECK] : []),
     ...accountingTypeChecks(unclearAccountsIn(year, d)),
+    ...lexware13bChecks(vouchers),
     ...fastbillWaitingChecks(d.fastbillWaiting.get(year)),
     ...fastbillPartlyCanceledChecks(d.fastbillPartlyCanceled.get(year)),
     ...mocoOverpaidChecks(d.mocoOverpaid.get(year)),
+    ...takenOverPaidChecks(year, d.takenOverPaid),
     ...voucherSourceChecks({ sevdeskExport, apiVouchers: vouchers.length, yearRows, withoutReceipt }),
     fileCheck(fileStatuses),
     stackCheck(bookings),

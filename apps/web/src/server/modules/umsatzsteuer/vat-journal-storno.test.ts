@@ -82,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Stornos im Folgejahr von Buchungen im alten F
       lines: lines.map((l, i) => ({ description: `Leistung ${i}`, quantity: 1000, unit: "Psch." as const, unitPrice: l.unitPrice, taxRate: l.taxRate })),
       ...extra,
     } as never);
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   type Figures = Awaited<ReturnType<typeof figures.computeVatFigures>>;
@@ -234,7 +234,7 @@ describe.skipIf(!testDatabaseUrl)("Stornos im Folgejahr von Buchungen im alten F
       ]);
       const entry = await cashInvoice.createCashInvoiceEntry(
         actor,
-        { invoiceId: inv.id, date: "2025-12-20", amount: 160_00, skonto: true } as never,
+        { invoiceId: inv.id, date: "2025-12-20", amount: 160_00, skonto: true, restBetrag: 12_50 } as never,
         "2026-11-10",
       );
       await sql.begin(async (tx) => {

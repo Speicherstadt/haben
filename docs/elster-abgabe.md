@@ -89,7 +89,8 @@ Eine echte Übermittlung lehnt Haben ab, solange kein ERiC eingerichtet ist; der
 | --- | --- |
 | „In den Firmendaten fehlen …“ oder „Steuernummer in den Firmendaten: …“ | Die genannten Angaben unter **Einstellungen › Firmendaten** ergänzen ([Firmendaten](einrichtung.md)), auf den meisten Seiten führt **Zu den Firmendaten** direkt hin: Firmenname, Anschrift, Bundesland und eine zum Bundesland passende Steuernummer. Bis dahin sind Prüfen und Senden gesperrt. |
 | **Fehler** mit Code im Verlauf, „Antwort des ELSTER-Servers: …“ | Hinter dem Text von ERiC steht, was der Server bemängelt. Daten korrigieren, erneut **Nur prüfen**. |
-| ERiC meldet ein unbekanntes Feld oder eine verletzte Regel | Die Vordrucke ändern sich jedes Jahr ein wenig. Die Meldung aus dem Verlauf [als Issue melden](https://github.com/Speicherstadt/haben/issues); bis dahin über Mein ELSTER abgeben. |
+| Code 610001002 mit dem Grund, etwa „Feld „Steuernummer“: Sie haben eine ungültige Steuernummer angegeben.“ | Die Prüfung von ERiC hat die Daten abgelehnt. Die genannte Angabe korrigieren, die Steuernummer etwa unter **Einstellungen › Firmendaten**, dann erneut **Nur prüfen**. „E8122110“ und Ähnliches ist die Kennung des Felds bei ELSTER; in Klammern steht, welcher von mehreren Einträgen gemeint ist („Einzel 2“) und wo die Angabe im amtlichen Formular steht („Zeile 12 im Vordruck“). |
+| Code 610001002, aber der Grund passt nicht zu deinen Angaben | Die Vordrucke ändern sich jedes Jahr ein wenig. Die Meldung aus dem Verlauf [als Issue melden](https://github.com/Speicherstadt/haben/issues); bis dahin über Mein ELSTER abgeben. |
 | „Der Server wurde während der Übermittlung neu gestartet …“ oder „Die Übermittlung vom … brach mit einem Neustart des Servers ab …“ | Haben wiederholt eine abgebrochene Übermittlung nie von selbst: ERiC kann die Daten schon an ELSTER gegeben haben. Frag beim Finanzamt nach, ob sie angekommen ist. Wenn nicht, sende erneut; der erste Versuch danach zeigt nur diesen Hinweis, erst der nächste sendet. Im Änderungsprotokoll steht, wer den Hinweis beim Sendeversuch erhalten hat. Prüfen, Testübermittlung und Postfachabruf kannst du einfach wiederholen. |
 | Zertifikat abgelaufen | Neues Zertifikat unter **Einstellungen › ELSTER** hochladen ([ELSTER einrichten](einrichtung-elster.md#schritte)). |
 
@@ -148,7 +149,7 @@ Die Zusammenfassende Meldung hat ihren eigenen Vermerk mit Transferticket oder V
 Mit dem Vermerk gilt die Abgabe wie nach einem Senden aus Haben:
 
 - Die Voranmeldung bzw. Erklärung ist festgeschrieben, Status „Abgegeben … (vermerkt)“ bzw. „Abgegeben am …“, und die [Frist](fristen.md) ist erledigt.
-- Die Zahllast einer Voranmeldung wird ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt), außer sie ist [in der alten Buchhaltung bezahlt](umsatzsteuer.md#in-der-alten-buchhaltung-bezahlt); eine Berichtigung geht über **Berichtigte Anmeldung anlegen**.
+- Die Zahllast einer Voranmeldung wird ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt), außer sie ist [außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt); eine Berichtigung geht über **Berichtigte Anmeldung anlegen**.
 - Ein Jahr mit vermerkter Jahreserklärung nimmt keine rückdatierten Buchungen mehr an, und eine Übermittlung aus Haben ist nicht mehr vorgesehen.
 
 Der Vermerk lässt sich nur ergänzen, nicht ändern oder löschen. Er steht im Änderungsprotokoll und gehört zum Siegel: Ändert jemand Tag, Ticket oder Protokoll an Haben vorbei, meldet das die [Integritätsprüfung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Im [Jahresexport](exporte.md#jahresexport) liegt das Protokoll bei.

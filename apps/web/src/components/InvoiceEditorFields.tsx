@@ -38,6 +38,7 @@ export function InvoiceCustomerFields({ editor, territoryDescription }: { editor
     setNewContactName,
     touch,
     variant,
+    vorgabeHinweis,
   } = editor;
   // Folge der Auswahl von Kunde und Betrag (#3639): steht leer bereit und wird angesagt, sobald er gilt
   const kleinbetrag = editable && kleinbetragOhneAnschrift({ kind, variant, format, currency: currencyCode, gross: previewGross, taxTreatment, contact });
@@ -47,7 +48,7 @@ export function InvoiceCustomerFields({ editor, territoryDescription }: { editor
         label="Kunde"
         error={error("contact")}
         describedBy={territoryDescription}
-        hint={kleinbetrag ? KLEINBETRAG_ANSCHRIFT_HINT : undefined}
+        hint={[vorgabeHinweis, kleinbetrag && KLEINBETRAG_ANSCHRIFT_HINT].filter(Boolean).join(" ")}
         announceHint={editable}
         className="ek-kunde"
       >
@@ -116,7 +117,7 @@ export function InvoiceDateFields({ editor }: { editor: InvoiceEditorModel }) {
 
 /** Zahlungsziel, Zahlungsweg, Zahlungskonto und Skonto */
 export function InvoicePaymentFields({ editor }: { editor: InvoiceEditorModel }) {
-  const { alreadyPaid, dueDate, error, hasIssueDate, issueDate, kind, paymentTermDays, quote, setPaymentTermDays, termValid, touch } = editor;
+  const { alreadyPaid, choosePaymentTerm, dueDate, error, hasIssueDate, issueDate, kind, paymentTermDays, quote, termValid, touch } = editor;
   return (
     <>
       {!quote && !alreadyPaid && (
@@ -125,7 +126,7 @@ export function InvoicePaymentFields({ editor }: { editor: InvoiceEditorModel })
           dueDate={hasIssueDate ? dueDate : null}
           valid={termValid}
           error={error("term")}
-          onChange={touch(setPaymentTermDays)}
+          onChange={choosePaymentTerm}
         />
       )}
       {kind === "rechnung" && <InvoicePaymentMethod editor={editor} />}

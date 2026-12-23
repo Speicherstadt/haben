@@ -82,7 +82,7 @@ Eine Erstattung aus der Voranmeldung für Dezember, Zahlungen ohne Bezug auf ein
 
 **Abgegebenes Vorjahr:** War die Anlage EÜR oder die Einkommensteuererklärung des Vorjahres schon übermittelt oder vermerkt oder das Jahr abgeschlossen, als du die Zahlung zugeordnet hast, ändert Haben das Vorjahr nicht (GoBD). Die Zahlung zählt dann im Jahr der Zahlung, und die Vorprüfung der [Anlage EÜR](jahreserklaerung.md#anlage-eür) nennt sie mit Zeitraum und Betrag, damit du mit der Steuerberatung klärst, ob die Erklärung des Vorjahres zu berichtigen ist. Was eine Übermittlung ins Vorjahr verschoben hat, bleibt dort, auch wenn du später die Dauerfristverlängerung änderst.
 
-**Aufrechnung beim Finanzamt.** Verrechnet das Finanzamt etwa eine Erstattung für das Vorjahr mit einer Vorauszahlung, zählt der Betrag wie bei zwei Bankzahlungen als erstattete und als gezahlte Umsatzsteuer. Der Gewinn bleibt gleich ([Anleitung zur Anlage EÜR 2025, Zeilen 18 und 58](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025)). Im übernommenen Journal erkennt Haben das an Buchungen zwischen Vorauszahlungen und Vorjahren (SKR03 1780 mit 1790, 1791 oder 1546, SKR04 3820 mit 3841, 3845, 1422 oder 1425).
+**Aufrechnung beim Finanzamt.** Verrechnet das Finanzamt etwa eine Erstattung für das Vorjahr mit einer Vorauszahlung, zählt der Betrag wie bei zwei Bankzahlungen als erstattete und als gezahlte Umsatzsteuer. Der Gewinn bleibt gleich ([Anleitung zur Anlage EÜR 2025, Zeilen 18 und 58](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025)). Im übernommenen Journal erkennt Haben das an Buchungen zwischen Vorauszahlungen und Vorjahren (SKR03 1780 mit 1790, 1791, 1546 oder 1539, SKR04 3820 mit 3841, 3845, 1422 oder 1425).
 
 ### Was nicht zählt
 
@@ -140,7 +140,7 @@ Die drei Tabellen am Ende zeigen den Stand von heute oder, für ein vergangenes 
 
 - **Offene Forderungen:** festgeschriebene Rechnungen und Rechnungskorrekturen, die nicht storniert sind, mit Betrag abzüglich zugeordneter Zahlungen. Eine Korrektur erscheint mit negativem offenem Betrag, ebenso eine Stornorechnung, solange die Zahlung auf die stornierte Rechnung noch nicht erstattet ist.
 - **Offene Verbindlichkeiten:** gebuchte Belege mit Zahlung „Bank“, abzüglich zugeordneter Zahlungen. Ohne Fälligkeitsdatum gilt das Belegdatum.
-- **Umsatzsteuer gegenüber dem Finanzamt:** Zahllast (positiv) und Erstattung (negativ) jeder abgegebenen Voranmeldung (bei [in der alten Buchhaltung bezahlten Anmeldungen](umsatzsteuer.md#in-der-alten-buchhaltung-bezahlt) ab der ersten zugeordneten Zahlung mit Bezug), abzüglich der zugeordneten Zahlungen; eine berichtigte Anmeldung als eigene Zeile über die Differenz ([Zahlung an das Finanzamt](umsatzsteuer.md#zahlung-an-das-finanzamt)).
+- **Umsatzsteuer gegenüber dem Finanzamt:** Zahllast (positiv) und Erstattung (negativ) jeder abgegebenen Voranmeldung (bei [außerhalb von Haben bezahlten Anmeldungen](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt) ab der ersten zugeordneten Zahlung mit Bezug), abzüglich der zugeordneten Zahlungen; eine berichtigte Anmeldung als eigene Zeile über die Differenz ([Zahlung an das Finanzamt](umsatzsteuer.md#zahlung-an-das-finanzamt)).
 
 Posten aus früheren Jahren stehen als Zeile über der Liste, die Spalte **Jahr** kennzeichnet sie. Eine Erstattung des Finanzamts ist nie überfällig; sie steht als „Erstattung erwartet“.
 
@@ -177,6 +177,8 @@ Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen (auch ü
 ## EÜR als CSV
 
 „EÜR als CSV“ lädt `euer-<Jahr>.csv` mit allen Zeilen der Tabelle, den beiden Summen, dem Ergebnis und nachrichtlich den nicht abziehbaren Beträgen (30 % der Bewirtung, Geschenke über 50 €, Gewerbesteuer), im [CSV-Format der Exporte](exporte.md#csv-format). Excel und LibreOffice öffnen sie mit Doppelklick.
+
+Bei eingeschalteten [Betrieben](buchhaltung.md#mehrere-betriebe) lädt `/api/auswertungen/<Jahr>?betrieb=<id oder Name>` die EÜR eines Betriebs, als `euer-<Jahr>-<Betrieb>.csv`; ohne `betrieb` bleibt es die gemeinsame EÜR. Ein unbekannter Betrieb ergibt `404`.
 
 ## Grenzen
 

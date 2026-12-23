@@ -166,6 +166,8 @@ export const LEXOFFICE_BELEG_TOOLS: McpTool[] = [
           kategorien: voucher.categories.map((c) => ({ kategorie: c.name, satz: c.rate / 100, netto: euro(c.net), steuer: euro(c.tax) })),
           zahlungsstatus: voucher.payment && {
             hinweis: voucher.paymentHistoryIssue,
+            // Bei einem späteren Abruf nachgetragen (#2645); null: Stand von „abgerufen“, wie „apiAntwort“
+            nachgetragenerStandVom: voucher.paymentStateAt,
             status: voucher.payment.status,
             offen: euro(voucher.payment.openAmount),
             bezahltAm: voucher.payment.paidDate,

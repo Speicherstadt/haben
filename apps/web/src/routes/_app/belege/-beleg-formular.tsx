@@ -10,8 +10,8 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
-import { ablegenRuecknehmbar, alsRechnungUebernommen, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
-import { formatDate, formatDateTime, mitPunkt } from "../../../lib/format.ts";
+import { ablegenRuecknehmbar, alsRechnungUebernommen, gleicheNummerText, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
+import { formatDate, formatDateTime, mitPunkt, umUhrzeit } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
 import { steuerSaetze } from "./-beleg-wort.ts";
@@ -145,8 +145,8 @@ export function DocumentForm({
         )}
         {gleicheNummer.length > 0 && (
           <p>
-            <strong>Mögliche Dublette:</strong> Vom selben Lieferanten gibt es schon einen Beleg mit dieser Rechnungsnummer. Ist es dieselbe Rechnung, stünde
-            die Ausgabe nach dem Buchen doppelt in den Büchern, mit Vorsteuerabzug auch die Vorsteuer.
+            <strong>Mögliche Dublette:</strong> Vom selben Lieferanten gibt es schon {gleicheNummerText(gleicheNummer.length)} mit dieser Rechnungsnummer. Ist
+            es dieselbe Rechnung, stünde die Ausgabe nach dem Buchen doppelt in den Büchern, mit Vorsteuerabzug auch die Vorsteuer.
           </p>
         )}
         <UstIdVorBuchen open={aktionen.confirming} reverseCharge={f.reverseCharge} contactId={f.supplierContactId} ustId={f.supplierUstId} />
@@ -249,7 +249,12 @@ function BelegHinweise({
       {doc.extractionError && !locked && !alsRechnungUebernommen(doc.abgelegtGrund) && (
         <div className={`banner${doc.extractionStatus === "fehler" ? " banner-danger" : ""}${gutschrift ? " banner-aktion" : ""}`} role="status">
           <Icon name="alert" />
-          <span>{doc.extractionError}</span>
+          <span>
+            {doc.extractionError}
+            {/* Nach einem vorübergehenden Fehler (#3627) */}
+            {data.naechsterVersuch &&
+              ` Haben liest den Beleg ${umUhrzeit(data.naechsterVersuch.at)} erneut aus (Versuch ${data.naechsterVersuch.attempt} von ${data.naechsterVersuch.of}).`}
+          </span>
           {gutschrift && inhaber && (
             <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={onGutschrift}>
               Als Gutschrift übernehmen
@@ -322,7 +327,7 @@ function MoeglicheDublette({ belege, offen }: { belege: Detail["gleicheNummer"];
     <div className="banner" role="status">
       <Icon name="alert" />
       <span>
-        Mögliche Dublette: Vom selben Lieferanten gibt es schon {belege.length === 1 ? "einen Beleg" : `${belege.length} Belege`} mit dieser Rechnungsnummer:{" "}
+        Mögliche Dublette: Vom selben Lieferanten gibt es schon {gleicheNummerText(belege.length)} mit dieser Rechnungsnummer:{" "}
         {belege.map((b, i) => (
           <span key={b.id}>
             {i > 0 && "; "}

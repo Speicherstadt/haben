@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day, YEAR } from "./daten.ts";
-import { direktBuchen, erwarteErklaerung, erwarteOffen, wegWaehlen } from "./bank-panel.ts";
+import { direktBuchen, erwarteErklaerung, erwarteOffen, umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
   bestaetigen,
@@ -21,7 +21,7 @@ import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
-import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
+import { beschreibungFeld, bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
@@ -190,9 +190,12 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await expect(rows.nth(1).getByLabel("Betrag")).toHaveAccessibleDescription("Zusammen fehlen noch -3,00 €.");
   await rows.nth(1).getByLabel("Betrag").fill("-43,00");
   await expect(rows.nth(1).getByLabel("Betrag")).not.toHaveAttribute("aria-invalid");
+  // Jeder Teil ohne Beleg nimmt eine eigene Notiz (#2438)
+  await rows.nth(1).getByLabel("Notiz (optional) für Teil 2").fill("Säumnis Vorjahr");
   await mitServerAufrufen(page, () => form.getByRole("button", { name: "Aufteilen und buchen" }).click());
   await expect(panel.getByText(`Steuer: Gewerbesteuer ${bezugsjahr} · Zahlung`)).toBeVisible();
   await expect(panel.getByText(`Steuer: Gewerbesteuer ${bezugsjahr} · Verspätungszuschlag (§ 152 AO) oder Zwangsgeld (§ 329 AO)`)).toBeVisible();
+  await expect(panel.getByText("Notiz: Säumnis Vorjahr")).toBeVisible();
 
   // Keine Betriebsausgabe: die EÜR nennt die Gewerbesteuer nur nachrichtlich
   await go("/auswertungen");
@@ -325,13 +328,19 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   for (const n of [1, 2]) {
     await beleg(n);
     await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
+    await beschreibungFeld(page).fill(`Prepaid ${n}/2026`);
     await bezahlungWaehlen(page, "privat");
     await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
     await mitServerAufrufen(page, () => bestaetigen(page, "Buchen"));
     await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
   }
   // Der dritte: Hinweise mit Anzahl und Tag der letzten Buchung, gewählt wird erst mit „übernehmen“
+  // Seine zweite Position heißt wie die früheren, bis auf den Monat (#3636)
   await beleg(3);
+  await nettoEintragen(page, "6,00");
+  await positionHinzufuegen(page);
+  await beschreibungFeld(page, 2).fill("PREPAID 3/2026");
+  await nettoEintragen(page, "4,00", 2);
   await mitServerAufrufen(page, () => page.locator(".page-head").getByRole("button", { name: "Speichern" }).click());
   const heute = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
   const kategorie = positionsKarte(page);
@@ -344,6 +353,15 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   await expect(bezahlung.getByRole("button", { name: "übernehmen" })).toBeHidden();
   await kategorie.getByRole("button", { name: "für Positionen ohne Kategorie übernehmen" }).click();
   await expect(kategorieFeld(page)).toHaveValue(kategorieName("telefon"));
+  // Die zweite Position hat ihren eigenen Vorschlag mit eigener Begründung
+  await expect(kategorieFeld(page, 2)).toHaveValue("");
+  await expect(kategorie).toContainText(
+    new RegExp(`Gleiche Beschreibung bisher 2× als Telefon \\([0-9]{4}\\) gebucht, zuletzt am ${heute.replaceAll(".", "[.]")}`),
+  );
+  const eigener = kategorie.getByRole("button", { name: "übernehmen für Position 2" });
+  await eigener.click();
+  await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("telefon"));
+  await expect(eigener).toBeHidden();
   // Nichts ist gebucht, bis bestätigt wird
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeHidden();
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
@@ -395,8 +413,27 @@ test("Direkt buchen auf eine Kategorie: Zahlung eines Privatkunden mit 19 %, Aus
   await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "telefon");
   await expect(panel.getByRole("combobox", { name: "Steuersatz", exact: true })).toBeHidden();
   await expect(panel.getByText(/ohne Vorsteuer/)).toBeVisible();
+  await panel.getByLabel("Notiz (optional)").fill("Prepaid fürs Diensthandy");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Buchen", exact: true }).click());
   await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
+  // Unter „Zugeordnet“ lässt sich die Notiz ändern und wieder entfernen (#2438)
+  await expect(panel.getByText("Notiz: Prepaid fürs Diensthandy")).toBeVisible();
+  await panel.getByRole("button", { name: "Notiz ändern" }).click();
+  await expect(panel.getByLabel("Notiz", { exact: true })).toBeFocused();
+  await panel.getByLabel("Notiz", { exact: true }).fill("Guthaben Diensthandy");
+  // Die neuen Details kommen nach dem Speichern verzögert: So lange ist das Panel gesperrt, der Fokus kommt danach
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().method() === "GET") await new Promise((weiter) => setTimeout(weiter, 1_000));
+    await route.continue();
+  });
+  await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());
+  await expect(panel.getByText("Notiz: Guthaben Diensthandy")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Notiz ändern" })).toBeFocused();
+  await page.unroute("**/_serverFn/**");
+  await panel.getByRole("button", { name: "Notiz ändern" }).click();
+  await panel.getByLabel("Notiz", { exact: true }).fill("");
+  await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());
+  await expect(panel.getByRole("button", { name: "Notiz hinzufügen" })).toBeVisible();
 
   // In der Voranmeldung des Monats als Direktbuchung unter Kz 81, verlinkt auf den Bankumsatz mit seiner Zuordnung
   await go(`/umsatzsteuer/${day(0).slice(0, 7)}`);
@@ -527,7 +564,7 @@ test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buc
   await expect(vollzahlung).toBeFocused();
   await betrag.fill("150,00");
   await vollzahlung.check();
-  await buchen.click();
+  await mitServerAufrufen(page, () => buchen.click());
   await gehe(page, "/bank?filter=alle");
   await umsatz.click();
   await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
@@ -616,6 +653,11 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   await expect(zeile.getByRole("checkbox")).toBeEnabled();
   await expect(zeile).toContainText("DE02 1203 0000 0000 2020 51");
   await expect(zeile).toContainText("Am Beleg entschieden: IBAN der E-Rechnung nur für diesen Beleg");
+  // 12px zum nächsten Hinweis (DESIGN.md, Karten), auch mit der leeren Ansage zur gelesenen IBAN (#487) auf der Seite
+  await go(`${ibanBeleg}?geprueft=true`);
+  const oben = (await pruefen.boundingBox())!;
+  const unten = (await page.locator(".banner-ok").filter({ hasText: "Alle Belege geprüft" }).boundingBox())!;
+  expect(Math.round(unten.y - oben.y - oben.height)).toBe(12);
   // Der Kontakt bleibt, wie er war
   await go("/kontakte");
   await page
@@ -897,8 +939,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await go("/bank?filter=alle&suche=Etsy");
   const gebuehren = page.locator(".tx-row", { hasText: "Etsy" });
   await expect(gebuehren).toHaveCount(6);
-  await gebuehren.filter({ hasText: "7,44" }).click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(gebuehren.filter({ hasText: "7,44" }));
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   // Die einzelne Gebühr passt nie auf die Rechnung; Gebühren und Gutschriften des Monats zusammen schon
   await expect(panel.getByText(`Beleg ETSY-${year}-10`, { exact: true })).toBeVisible();
@@ -1304,6 +1345,34 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await expect(dialog.getByLabel("Sachkonto")).toBeDisabled();
   await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${sachkonto} Bank`);
   await expect(dialog.getByText(/^Fest, weil ein Umsatz des Kontos gebucht ist/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+});
+
+test("Firmenkreditkarte anlegen: ohne IBAN, auf der Kreditkartenabrechnung, danach unter Name und Zweck (#2615)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const { kontenrahmen } = (await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`.finally(() => sql.end()))[0]!;
+  const abrechnung = kontenrahmen === "SKR03" ? "1730" : "3610";
+  await go("/bank");
+  await kontoVerbinden(page, "Konto ohne Abruf anlegen");
+  const neuesKonto = page.locator("form", { has: page.getByRole("button", { name: "Konto anlegen" }) });
+  await neuesKonto.getByLabel("Name", { exact: true }).fill("Firmenkarte");
+  await neuesKonto.getByLabel("Zweck").selectOption("kreditkarte");
+  await expect(neuesKonto.getByLabel("Sachkonto")).toHaveValue("");
+  await neuesKonto.getByLabel("Sachkonto").selectOption({ label: `${abrechnung} Kreditkartenabrechnung` });
+  await neuesKonto.getByLabel("Letzte vier Ziffern (freiwillig)").fill("12");
+  await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(neuesKonto.getByText("Trag nur die letzten vier Ziffern der Karte ein.")).toBeVisible();
+  await neuesKonto.getByLabel("Letzte vier Ziffern (freiwillig)").fill("4711");
+  await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByRole("navigation", { name: "Konten" }).locator('[aria-current="page"]')).toContainText("Firmenkarte");
+
+  await page.getByRole("button", { name: "Aktionen für Firmenkarte" }).click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+  await expect(dialog.getByText(`Kreditkarte · Sachkonto ${abrechnung} · Karte •••• 4711`)).toBeVisible();
+  await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${abrechnung} Kreditkartenabrechnung`);
+  // Ohne IBAN bleibt es eine Karte
+  await expect(dialog.getByLabel("Zweck", { exact: true })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 

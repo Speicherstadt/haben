@@ -1,22 +1,23 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
 import { TransactionStatus } from "../../components/BankStatus.tsx";
 import { UmsatzBetrag, useGebuehrZeilen } from "../../components/BankGebuehr.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { getBankOverview } from "../../server/functions/bank.ts";
+import { getBankOverview, getBankTransaction } from "../../server/functions/bank.ts";
 import { BANK_WECHSEL_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
 import { ListenKopf, useBestaetigen, useLeertasteMarkiert, VorschlagText, ZeilenMarkierung } from "../../components/BankBestaetigen.tsx";
 import { BankSortierKopf } from "../../components/BankSortierKopf.tsx";
-import { type Data, nextOpenAfter, umsatzGrenzeText } from "./-bank-daten.ts";
+import { type Data, nextOpenAfter, umsatzGrenzeText, zuordnungsOptionen } from "./-bank-daten.ts";
 import { Fortschritt, LeereListe, useNaechsterOffener } from "./-bank-fortschritt.tsx";
 import { AllocationPanel } from "./-bank-zuordnung.tsx";
 import { useFintsZustand } from "../../components/FintsAbruf.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
-import { NameUndZweckDialog, useDateiImport } from "./-bank-konto.tsx";
+import { useDateiImport } from "./-bank-konto.tsx";
+import { NameUndZweckDialog } from "./-bank-name-zweck.tsx";
 import { UMSATZ_SUCHE_MAX, UmsatzFilter } from "./-bank-filter.tsx";
 import { textInAdresse } from "../../components/ListenFilter.tsx";
 import { isoDatum } from "../../lib/listen-zeitraum.ts";
@@ -63,7 +64,6 @@ export const Route = createFileRoute("/_app/bank")({
     konto: search.konto,
     filter: search.filter,
     suche: search.suche,
-    umsatz: search.umsatz,
     sort: search.sort,
     dir: search.dir,
     von: search.von,
@@ -73,14 +73,16 @@ export const Route = createFileRoute("/_app/bank")({
     rechnung: search.rechnung,
     beleg: search.beleg,
   }),
-  loader: async ({ deps }) => {
+  // Der gewählte Umsatz steht nicht in loaderDeps: Sein Wechsel lädt nur seine Details (useUmsatzDetails), nicht die Liste.
+  // Gelesen wird er hier für das erste Laden und für router.invalidate nach einer Buchung.
+  loader: async ({ deps, location }) => {
     const [overview, amazonAbruf] = await Promise.all([
       getBankOverview({
         data: {
           konto: deps.konto,
           filter: deps.filter ?? "offen",
           suche: (deps.suche ?? "").slice(0, UMSATZ_SUCHE_MAX),
-          umsatz: deps.umsatz,
+          umsatz: (location.search as { umsatz?: string }).umsatz,
           sort: deps.sort ?? "datum",
           dir: deps.dir ?? "ab",
           von: deps.von,
@@ -112,9 +114,54 @@ function useUmsatzTasten(transactions: Data["transactions"], index: number) {
   useTastenkuerzel(BANK_WECHSEL_GRUPPE, { naechster: () => jump(1), voriger: () => jump(-1) });
 }
 
+type Details = Awaited<ReturnType<typeof getBankTransaction>>;
+
+/** Aus den Daten der Seite nur, was `getBankTransaction` beim Wechsel des Umsatzes liefert */
+const nurDetails = ({ detail, directKinds, ueberzahlungAngeboten, kategorien, ownAccounts }: Details): Details => ({
+  detail,
+  directKinds,
+  ueberzahlungAngeboten,
+  kategorien,
+  ownAccounts,
+});
+
+/**
+ * Bis zum nächsten Detail bleibt der angezeigte Umsatz stehen, auch für J/K. Beim Zurückwechseln braucht auch der erste
+ * Umsatz frische Details: Sonst belegt das Formular nach einer Buchung seine Felder mit dem alten Vorschlag vor.
+ * Lädt der Loader die Liste neu, gelten seine Details, außer das Panel zeigt schon den gewählten Umsatz und sie gehören
+ * noch zum vorigen: Dann bleibt er samt Eingaben stehen und lädt noch einmal, denn seine Details können älter sein als
+ * die Liste. Steht der gewählte noch aus, gelten sie immer; nach einer Teilbuchung bliebe sonst das alte Formular
+ * stehen, nach dem Wechsel von Konto oder Filter ein Umsatz der anderen Liste.
+ * `laedt`: Das Panel zeigt noch den vorigen Umsatz oder womöglich veraltete Details; bis zur Antwort darf dort nichts buchen.
+ */
+function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T & { laedt: boolean } {
+  const router = useRouter();
+  // Ein Direktlink kann auf einen Umsatz außerhalb der Liste zeigen. Ohne ihn gilt wieder die Vorauswahl der Liste.
+  const ziel = umsatz ?? geladen.vorauswahlId;
+  const [gezeigt, setGezeigt] = useState({ liste: geladen, details: nurDetails(geladen), veraltet: false });
+  if (gezeigt.liste !== geladen) {
+    const veraltet = ziel === gezeigt.details.detail?.transaction.id && ziel !== geladen.detail?.transaction.id;
+    setGezeigt({ liste: geladen, details: veraltet ? gezeigt.details : nurDetails(geladen), veraltet });
+  }
+  const zuLaden = gezeigt.veraltet || ziel !== gezeigt.details.detail?.transaction.id ? ziel : undefined;
+  const konto = geladen.allAccounts ? "alle" : (geladen.accountId ?? undefined);
+  useEffect(() => {
+    if (!zuLaden) return;
+    // Nur die Antwort zur letzten Wahl gilt, auch wenn eine frühere später ankommt
+    const vorbei = new AbortController();
+    getBankTransaction({ data: { konto, umsatz: zuLaden } }).then(
+      (details) => vorbei.signal.aborted || setGezeigt((bisher) => ({ ...bisher, details, veraltet: false })),
+      // Der Loader lädt die ganze Seite und zeigt einen Fehler wie sonst auch
+      () => vorbei.signal.aborted || void router.invalidate(),
+    );
+    return () => vorbei.abort();
+  }, [konto, zuLaden, router]);
+  return { ...geladen, ...(ziel ? gezeigt.details : { detail: null }), laedt: Boolean(zuLaden) };
+}
+
 function BankPage() {
-  const data = Route.useLoaderData();
   const search = Route.useSearch();
+  const data = useUmsatzDetails(Route.useLoaderData(), search.umsatz);
   const navigate = useNavigate({ from: "/bank" });
   const filter = search.filter ?? "offen";
   const { zeilen, sichtbar, index } = useGebuehrZeilen(data.transactions, data.accounts, data.detail?.transaction.id);
@@ -226,17 +273,6 @@ function BankPage() {
   );
 }
 
-function zuordnungsOptionen(data: Data) {
-  const { directKinds, steuerarten, steuerPosten, loans, loanParts, kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre } = data;
-  return {
-    directKinds,
-    steuerOptionen: { steuerarten, steuerPosten },
-    darlehenOptionen: { loans, loanParts },
-    ueberzahlungOptionen: { angeboten: data.ueberzahlungAngeboten, offen: data.ueberzahlungen },
-    kategorieOptionen: { kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre },
-  };
-}
-
 /** Bis 1100px steht das Panel unter der Liste: Eine Auswahl rollt zu ihm, sobald seine Angaben da sind */
 function useZumPanel(selectedId: string | undefined) {
   const panel = useRef<HTMLDivElement>(null);
@@ -261,7 +297,7 @@ function UmsatzListe({
   sichtbar,
   bestaetigen,
 }: {
-  data: Data;
+  data: Data & { laedt: boolean };
   search: ReturnType<typeof Route.useSearch>;
   zeilen: Zeilen["zeilen"];
   sichtbar: Zeilen["sichtbar"];
@@ -332,6 +368,7 @@ function UmsatzListe({
             nextOpenId={nextOpenAfter(sichtbar, detail.transaction.id)}
             gebuehr={zeilen.find((z) => z.umsatz.id === selectedId)?.gebuehr ?? null}
             naechster={naechster}
+            laedt={data.laedt}
           />
         ) : (
           <aside className="card" aria-label="Zuordnung">

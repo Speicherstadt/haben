@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
@@ -15,6 +15,8 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
   const apiActor = "api:00000000-0000-0000-0000-000000000001:eBay";
   const sent: { to: string; subject: string }[] = [];
   let mailFails = false;
+  /** Läuft im Mailserver vor jeder Mail, etwa als Verzögerung */
+  let vorJederMail: () => Promise<void> = async () => {};
   let contactId: string;
 
   beforeAll(async () => {
@@ -27,6 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
       const transport = nodemailer.createTransport({ jsonTransport: true });
       return {
         sendMail: async (message: { to: string; subject: string }) => {
+          await vorJederMail();
           if (mailFails) throw new Error("Postfach voll");
           sent.push(message);
           return transport.sendMail(message);
@@ -42,6 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
   beforeEach(async () => {
     sent.length = 0;
     mailFails = false;
+    vorJederMail = async () => {};
     await leeren(sql)`truncate mail_log, mail_settings, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
       invoice_number_counters, sepa_mandate_files, sepa_mandate_revocations, sepa_mandates, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, bank, kleinunternehmer)
@@ -354,6 +358,107 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     expect(results.map((r) => r.ok && r.finalized).sort()).toEqual([false, true]);
     expect(new Set(results.map((r) => r.ok && r.invoice.number)).size).toBe(1);
   }, 30_000);
+
+  describe("mit senden, gleichzeitig (#3589)", () => {
+    type Ergebnis = Awaited<ReturnType<typeof run>>;
+    const versand = (r: Ergebnis) => (r.ok ? r.versand.status : r.code);
+
+    /** Rechnung der Quelle als Entwurf oder schon festgeschrieben */
+    async function rechnung(stand: "Entwurf" | "festgeschrieben", externalId: string) {
+      const draft = await ebayDraft({}, { externalSource: "ebay", externalId });
+      if (stand === "festgeschrieben") await rechnungen.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+      return draft.id;
+    }
+
+    it.each(["Entwurf", "festgeschrieben"] as const)("zwei Aufrufe zugleich, Rechnung vorher %s: eine Mail, dieselbe Nummer", async (stand) => {
+      await mailSettings();
+      const id = await rechnung(stand, "4711");
+      const results = await Promise.all([run(id, true), run(id, true)]);
+      expect(results.map(versand).sort()).toEqual(["gesendet", "schon_gesendet"]);
+      expect(sent).toHaveLength(1);
+      expect(new Set(results.map((r) => r.ok && r.invoice.number)).size).toBe(1);
+    });
+
+    it("scheitert der erste Versand, während ein zweiter Aufruf auf ihn wartet, verschickt der zweite die Mail", async () => {
+      await mailSettings();
+      const id = await rechnung("festgeschrieben", "4711");
+      let mails = 0;
+      vorJederMail = async () => {
+        mails++;
+        if (mails > 1) return;
+        await wartetAufSperre();
+        throw new Error("Postfach voll");
+      };
+      const results = await Promise.all([run(id, true), run(id, true)]);
+      // Mit diesem Grund: Wartete kein zweiter Aufruf an der Sperre, scheiterte der erste an wartetAufSperre
+      const gescheitert = results.find((r) => versand(r) === "fehlgeschlagen");
+      expect(gescheitert).toMatchObject({ versand: { fehler: expect.stringContaining("Postfach voll") } });
+      expect(results.map(versand).sort()).toEqual(["fehlgeschlagen", "gesendet"]);
+      expect(sent).toHaveLength(1);
+      expect(versand(await run(id, true))).toBe("schon_gesendet");
+    }, 30_000);
+
+    it("wird die Rechnung in Haben storniert, während ein zweiter Aufruf wartet, geht keine Mail mehr", async () => {
+      await mailSettings();
+      const id = await rechnung("festgeschrieben", "4711");
+      let mails = 0;
+      vorJederMail = async () => {
+        mails++;
+        if (mails > 1) return;
+        await wartetAufSperre();
+        await rechnungen.cancelInvoice(actor, id, "2026-09-02");
+        throw new Error("Postfach voll");
+      };
+      const results = await Promise.all([run(id, true), run(id, true)]);
+      expect(sent).toHaveLength(0);
+      expect(results.map((r) => r.ok && r.versand.status === "fehlgeschlagen" && r.versand.fehler).sort()).toEqual([
+        expect.stringContaining("storniert"),
+        expect.stringContaining("Postfach voll"),
+      ]);
+    }, 30_000);
+
+    it.each(["Entwurf", "festgeschrieben"] as const)(
+      "zwölf Rechnungen zugleich, vorher %s, mehr als Verbindungen im Pool (10): alle Antworten kommen, je Rechnung eine Mail",
+      async (stand) => {
+        await mailSettings();
+        const ids: string[] = [];
+        for (let i = 0; i < 12; i++) ids.push(await rechnung(stand, `B${i}`));
+        let laufend = 0;
+        let hoechstens = 0;
+        vorJederMail = async () => {
+          hoechstens = Math.max(hoechstens, ++laufend);
+          // So lange, dass ohne Grenze alle Sperren zugleich gehalten würden
+          await new Promise((r) => setTimeout(r, 200));
+          laufend--;
+        };
+        const alle = Promise.all(ids.map((id) => run(id, true))).then((results) => results.map(versand));
+        const frist = new Promise<"haengt">((r) => setTimeout(() => r("haengt"), 15_000));
+        expect(await Promise.race([alle, frist])).toEqual(Array(12).fill("gesendet"));
+        expect(sent).toHaveLength(12);
+        // Die Sperre gilt je Rechnung: Verschiedene Rechnungen gehen nebeneinander hinaus
+        expect(hoechstens).toBeGreaterThan(1);
+      },
+      45_000,
+    );
+
+    it("bricht die Verbindung ab, bevor die Sperre steht: fehlgeschlagen in der Antwort, und der nächste Aufruf verschickt die Mail", async () => {
+      const { db } = await import("../../db/index.ts");
+      await mailSettings();
+      const id = await rechnung("festgeschrieben", "4711");
+      const abbruch = vi.spyOn(db, "transaction").mockRejectedValue(new Error("Verbindung zur Datenbank verloren"));
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        // Öfter, als Sperren zugleich erlaubt sind: Jeder Platz muss wieder frei werden
+        for (let i = 0; i < 5; i++) expect(versand(await run(id, true))).toBe("fehlgeschlagen");
+      } finally {
+        abbruch.mockRestore();
+        log.mockRestore();
+      }
+      expect(sent).toHaveLength(0);
+      expect(versand(await run(id, true))).toBe("gesendet");
+      expect(sent).toHaveLength(1);
+    });
+  });
 
   it.each([
     ["SKR03", "ist"],

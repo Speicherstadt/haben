@@ -40,6 +40,8 @@ export interface ContactOption {
   defaultFormat: DraftInput["format"] | null;
   leitwegId: string;
   language: "de" | "en";
+  /** Eigenes Zahlungsziel des Kunden (#2585); fehlt oder null = Vorgabe aus den Firmendaten */
+  paymentTermDays?: number | null;
   /** Eigenes Skonto des Kunden; null = Vorgabe aus den Firmendaten */
   skonto: SkontoStufe[] | null;
   /** Nur Kunden stehen zur Auswahl; ein schon gewählter Kontakt bleibt sichtbar */
@@ -143,6 +145,8 @@ type EditorKontext = {
   tageskurs: boolean;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto: SkontoStufe[];
+  /** Zahlungsziel für Kunden ohne eigenes (#2585) */
+  companyPaymentTermDays: number;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */

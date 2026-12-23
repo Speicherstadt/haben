@@ -11,8 +11,9 @@ import {
   finalAbschlaege,
   outgoingTaxIssues,
   treatmentIssues,
+  zahlungsVorgabe,
 } from "@haben/core";
-import { buildQuotePdf, texts } from "@haben/dokumente";
+import { buildQuotePdf, companyFilename, texts } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
 import { land } from "../../../lib/land.ts";
 import {
@@ -52,7 +53,6 @@ import { copyQuoteAttachments } from "./quote-attachments.ts";
 import { storeQuoteChoices } from "./quote-choices.ts";
 import { confirmationInvoiceOfQuote } from "./quote-billing.ts";
 import { referenceColumns, referencesFromQuote } from "./order-references.ts";
-import { defaultSkonto } from "./skonto.ts";
 import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-platzhalter.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -160,7 +160,7 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
     const { number } = numbering;
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot
     const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), company);
-    const pdf = await withCustomLayout("angebot", await loadLetterhead(), (letterhead) => buildQuotePdf({ ...doc, ...letterhead }));
+    const pdf = await withCustomLayout("angebot", await loadLetterhead(tx), (letterhead) => buildQuotePdf({ ...doc, ...letterhead }), tx);
     const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     const now = new Date();
     await numbering.take();
@@ -294,8 +294,7 @@ export async function quoteToInvoice(
         issueDate: today,
         serviceFrom: newFinal ? today : locked.serviceFrom,
         serviceTo: newFinal ? null : locked.serviceTo,
-        paymentTermDays: company.paymentTermDays,
-        skonto: defaultSkonto(company, contact, company.paymentTermDays),
+        ...zahlungsVorgabe(company, contact),
         format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
         intro: mitVorlage(locked).intro,
         note: texts(locked.language).fromQuote(locked.number ?? "", texts(locked.language).date(locked.issueDate)),
@@ -382,9 +381,13 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
   });
 }
 
+/** Dateiname des Angebots in Download, REST-API und E-Mail, der Betrieb wie auf dem Angebot (#2535) */
+export const quoteFilename = (quote: Pick<typeof schema.quotes.$inferSelect, "number" | "seller">) =>
+  companyFilename(`Angebot-${quote.number}`, quote.seller?.name, "pdf");
+
 export async function loadQuotePdf(id: string) {
   const [row] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   const pdf = row && (await generatedPdf(row.pdf, row.pdfSha256));
   if (!pdf || !row.number) return null;
-  return { pdf, filename: `Angebot-${row.number}.pdf` };
+  return { pdf, filename: quoteFilename(row) };
 }

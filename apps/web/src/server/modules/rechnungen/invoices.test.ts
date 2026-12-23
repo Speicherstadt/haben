@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen (Postgres)", () => {
     const ue = await units.createUnit(actor, { label: "UE", code: "C62" });
     const created = await invoices.createDraft(actor, draft([{ ...line(2500, 0, 2000), unit: "UE" }]));
     await units.setUnitArchived(actor, ue.id, true);
-    const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand);
+    const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand, { nullsatz: true });
     expect(final.xml).toMatch(/unitCode="C62"/);
     expect(final.xml).not.toMatch(/unitCode="(HUR|H87)"/);
     const storno = await invoices.cancelInvoice(actor, final.id, "2026-10-05");

@@ -71,6 +71,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       values ('Shop', ${`${GEHEIMNISSE.tokenHash}-2`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:festschreiben"]}, 'ebay', '2027-06-01T00:00:00Z')`;
     await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, finalize_unpaid, expires_at)
       values ('Abo', ${`${GEHEIMNISSE.tokenHash}-3`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:festschreiben"]}, 'abo', true, '2027-06-01T00:00:00Z')`;
+    await sql`insert into mcp_tokens (name, token_hash, prefix, scopes, finalize_source, expires_at)
+      values ('Mahnlauf', ${`${GEHEIMNISSE.tokenHash}-4`}, ${GEHEIMNISSE.tokenPrefix}, ${["rechnungen:lesen", "rechnungen:mahnen"]}, 'abo', '2027-06-01T00:00:00Z')`;
     await sql`delete from elster_certificates`;
     await sql`insert into elster_certificates (filename, ciphertext, valid_until, pin_ciphertext)
       values ('zertifikat.pfx', ${Buffer.from(GEHEIMNISSE.zertifikat)}, '2028-03-31', ${Buffer.from(GEHEIMNISSE.zertifikat)})`;
@@ -108,10 +110,18 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     const festschreiben =
       /Festschreiben über die API: .*ohne Klick.*wie von Hand.*nur, wenn der Inhaber.*beim Anlegen.*nicht ändern.*„unbezahlt-freigegeben“.*Widerruf/;
     expect(zugaenge.absaetze.join("\n")).toMatch(festschreiben);
+    // Mahnen über die API gilt ebenso nur für die Quelle des Tokens und bucht nichts (#3562)
+    expect(zugaenge.liste).toContainEqual(
+      expect.stringMatching(/^API-Token „Mahnlauf“: rechnungen:lesen, rechnungen:mahnen \(nur Rechnungen der Quelle „abo“\), gültig bis/),
+    );
+    expect(zugaenge.absaetze.join("\n")).toMatch(/Mahnen über die API: .*seiner einen Quelle.*bucht nichts.*Bankabgleich/);
     const stand = await doku.readInstanzStand(now);
     const ohneFestschreiben = { ...stand, tokens: stand.tokens.filter((t) => !t.scopes.includes("rechnungen:festschreiben")) };
     const ohne = doku.buildProcedureDocument(ohneFestschreiben, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
     expect(ohne.absaetze.join("\n")).not.toMatch(/Festschreiben über die API/);
+    const ohneMahnen = { ...stand, tokens: stand.tokens.filter((t) => !t.scopes.includes("rechnungen:mahnen")) };
+    const ohneM = doku.buildProcedureDocument(ohneMahnen, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
+    expect(ohneM.absaetze.join("\n")).not.toMatch(/Mahnen über die API/);
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
     const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");
     expect(system).toContain(`„${rolle!.login}“`);
@@ -128,6 +138,14 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(md).toContain("seit 02.11.2026 zusätzlich als Kopie an das Dokumentenarchiv unter https://archiv.example;");
     expect(md).not.toContain("schluessel=geheim");
     expect(md).toContain("ELSTER-Zertifikat ist hinterlegt, gültig bis 31.03.2028");
+  });
+
+  it("nennt bei einer Kreditkarte den Zweck im Wortlaut statt des gespeicherten Werts (#2615)", async () => {
+    await seed();
+    await sql`insert into bank_accounts (name, purpose, ledger_index) values ('Firmenkarte', 'kreditkarte', 1)`;
+    const text = doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now);
+    await sql`delete from bank_accounts where name = 'Firmenkarte'`;
+    expect(text.abschnitte.find((a) => a.titel.startsWith("2."))!.liste).toContain("Bankkonto „Firmenkarte“ (Kreditkarte)");
   });
 
   it("beschreibt das Kassenbuch, sobald es Zeilen hat (#3363)", async () => {
@@ -181,6 +199,8 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*Verwendungszweck der Rechnung/);
     // Die Nummer zählt ohne Klick nur ganz und für sich stehend, nicht nur ihr Ziffernteil (matching-eindeutig.ts)
     expect(text).toMatch(/ohne Klick.*ganze Nummer.*ohne Buchstaben oder Ziffern direkt davor oder danach/);
+    // und nicht, wenn sie zu einer anderen Nummer gehört (nenntRechnungsnummer, matching-text.ts)
+    expect(text).toMatch(/ohne Klick.*zählt nicht, wenn sie dort zu etwas anderem gehört.*„AN-2026-001“/);
   });
 
   it("zählt zum gemeldeten Zeitraum der Zuordnung ohne Klick auch eine vermerkte Jahreserklärung", async () => {
@@ -209,6 +229,32 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*schon gemeldet.*bleibt .*Vorschlag/);
     expect(text).toMatch(/ohne Klick.*IBAN des Zahlers.*nicht am Kontakt/);
     expect(text).toMatch(/ohne Klick.*stillgelegt/);
+  });
+
+  it("beschreibt die Zuordnung ohne Klick am Zahlungsdienstleister nur, wenn sie dort eingeschaltet ist (#3714)", async () => {
+    expect(await erfassungMitAutomatik()).not.toContain("Zahlungsdienstleisters");
+    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, auto_allocation_enabled)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1, true)`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toMatch(/Auf den Konten .*„PayPal“.* ordnet Haben eindeutige Zahlungseingänge ohne Klick/);
+    expect(text).toMatch(/nur Zahlungen von Kunden.*vollen Betrag.*Gebühr bleibt.*eigener Umsatz.*ganzen Bestellnummer.*externe Referenz.*keiner anderen/);
+    expect(text).toMatch(/Erstattungen, Rückbuchungen, Auszahlungen, von Hand eingetragene Umsätze und .*GBP, PLN oder SEK.*bucht dieses Verfahren nicht/);
+  });
+
+  it("beschreibt das Buchen der PayPal-Gebühren getrennt von der Zuordnung der Zahlungseingänge", async () => {
+    await seed();
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, auto_fee_booking_enabled)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1, true)`;
+    const text = doku
+      .buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now)
+      .abschnitte.find((a) => a.titel.startsWith("2."))!
+      .absaetze.join("\n");
+    expect(text).toMatch(/Auf dem Konto „PayPal“ bucht Haben die Gebühren ohne Klick.*Nebenkosten des Geldverkehrs.*system:bank-zuordnung/);
+    expect(text).not.toContain("ordnet Haben eindeutige Zahlungseingänge");
   });
 
   it("nennt bei einem Postfach in Microsoft 365 den Dienst statt eines Servers", async () => {

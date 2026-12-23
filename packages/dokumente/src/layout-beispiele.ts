@@ -60,12 +60,16 @@ const WEITERE_REFERENZEN = [
 
 const mitWeiterenReferenzen = <T extends { meta: object[] }>(daten: T): T => ({ ...daten, meta: [...daten.meta, ...WEITERE_REFERENZEN] });
 
-/** Überschriften, ein Paket ohne Einzelpreise und seine Zwischensumme (#2084) */
+/** Überschriften, ein Paket ohne Einzelpreise mit einer Textzeile (#1210) und seiner Zwischensumme (#2084) */
 function paketMitGliederung() {
   const doc = sampleDocument({});
   return {
     ...doc,
-    lines: doc.lines.map((line, i) => (i === 0 ? { ...line, heading: "Paket", hidePrice: true, subtotalAfter: true } : { ...line, heading: "Zusätzlich" })),
+    lines: doc.lines.map((line, i) =>
+      i === 0
+        ? { ...line, heading: "Paket", hidePrice: true, textAfter: "Abrechnung nach *Aufwand*:\n- Nachweis je Monat", subtotalAfter: true }
+        : { ...line, heading: "Zusätzlich" },
+    ),
   };
 }
 
@@ -117,7 +121,9 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     currency: "USD",
     euroTax: { tax: 1757, taxes: [{ rate: 1900, tax: 1757 }], rate: "1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)" },
   };
-  const klein = sampleDocument({ taxTreatment: "kleinunternehmer" });
+  // Fantasiename mit dem Inhaber als Namenszusatz (#1361)
+  const mitInhaber = { ...sampleSeller, name: "Lindenwerk Design", namenszusatz: "Inh. Erika Mustermann" };
+  const klein = { ...sampleDocument({ taxTreatment: "kleinunternehmer" }), seller: mitInhaber };
   // Alle Angaben im Infoblock: Leistungszeitraum, Kundennummer, die Referenzen von heute, Leitweg-ID, USt-IdNr. des Kunden
   // und eine abweichende Lieferanschrift (#913)
   const referenzen = {
@@ -178,6 +184,6 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     beleg("Auftragsbestätigung", confirmationPdfData(angebot, "2026-10-05"), kopf),
     beleg("Lieferschein", deliveryNotePdfData(lieferschein), briefkopf()),
     { name: "Mahnung", art: "mahnung", data: templateInputs(dunningPdfData(mahnung), briefkopf()) },
-    { name: "Mahnung als Entwurf", art: "mahnung", data: templateInputs(dunningDraftPdfData(mahnung), briefkopf()) },
+    { name: "Mahnung als Entwurf", art: "mahnung", data: templateInputs(dunningDraftPdfData({ ...mahnung, seller: mitInhaber }), briefkopf()) },
   ];
 }

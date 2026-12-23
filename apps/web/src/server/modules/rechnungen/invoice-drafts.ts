@@ -10,6 +10,7 @@ import {
   type PriceMode,
   type TaxTreatment,
   type UnitLabel,
+  zahlungsVorgabe,
 } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -42,7 +43,6 @@ import { deliveryAddressColumn } from "./delivery-address.ts";
 import { referenceColumns } from "./order-references.ts";
 import { assertQuotesLocked, checkQuote, lockQuotes, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
 import { hatRechnungskostenstellen, positionenMitVorgabe, pruefeKostenstellenDesEntwurfs } from "./rechnungs-kostenstellen.ts";
-import { defaultSkonto } from "./skonto.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 
 /* Rechnungsentwürfe anlegen, ändern und löschen, samt Positionen, Summen und Steuerzeilen */
@@ -374,8 +374,7 @@ export async function newDraftDefaults(today: string) {
     issueDate: today,
     serviceFrom: null,
     serviceTo: null,
-    paymentTermDays: company.paymentTermDays,
-    skonto: defaultSkonto(company, null, company.paymentTermDays),
+    ...zahlungsVorgabe(company, null),
     format: company.defaultFormat,
     intro: standard.kopf,
     note: standard.fuss,

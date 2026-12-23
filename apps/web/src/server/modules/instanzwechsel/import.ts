@@ -83,9 +83,19 @@ function eigeneSeite(raw: Record<string, unknown>, version: number) {
   return { name, url, openMode: openInNewTab ? ("new_tab" as const) : ("frame" as const) };
 }
 
+function firmaMitBelegtexten(company: Record<string, unknown>, version: number): Record<string, unknown> {
+  if (version >= 33) return company;
+  const zahlungssatz = typeof company.zahlungssatz === "string" ? company.zahlungssatz.trim() : "";
+  const schlusssatzAngebot = typeof company.schlusssatzAngebot === "string" ? company.schlusssatzAngebot.trim() : "";
+  const belegtexte: Record<string, unknown> = { ...(typeof company.belegtexte === "object" && company.belegtexte ? company.belegtexte : {}) };
+  if (zahlungssatz) belegtexte["rechnung.zahlung.ueberweisung"] = { de: zahlungssatz };
+  if (schlusssatzAngebot) belegtexte["angebot.schlusssatz"] = { de: schlusssatzAngebot };
+  return { ...company, belegtexte };
+}
+
 async function uebernehmen(tx: Tx, actor: string, datei: SettingsFile, today: string): Promise<SettingsImportResult> {
   if (datei.company) {
-    await firmendatenUebernehmen(tx, datei.company, today);
+    await firmendatenUebernehmen(tx, firmaMitBelegtexten(datei.company, datei.version), today);
     await firmaErgaenzen(tx, datei.company);
     await nummernformateUebernehmen(tx, datei.company);
   }

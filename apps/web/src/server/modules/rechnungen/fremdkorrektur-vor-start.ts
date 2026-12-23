@@ -97,6 +97,8 @@ export async function korrekturVorStartVorschlag(xml: IncomingInvoice, company: 
     issueDate: ref.issueDate ?? null,
     start,
     behandlung,
+    /** Art der E-Rechnung (BT-3), für die Aufschrift des Knopfs */
+    typeCode: xml.typeCode,
     gross: xml.gross,
     /** Bei Soll und unbezahlt mindert die Korrektur im Monat ihres Datums; das Formular nennt die Werte zum Eintragen von Hand */
     versteuerung: (await versteuerungDerRechnung(xml, q)) ?? company.versteuerung,
@@ -135,7 +137,7 @@ export async function adoptKorrekturVorStartFile(
       const issues = await steuerProbleme(company, behandlung, leistung.leistungstag, input.issueDate, tx);
       if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
-      if (!contact) throw new InvoiceError("Der Kunde fehlt.");
+      if (!contact) throw new InvoiceError("Der Kunde fehlt.", { felder: ["contactId"] });
       const rebuilt = rebuild(xml, input.number);
       // Vor dem ersten Schreiben: erst der Nummernkreis, dann die Hash-Kette (#2569)
       const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);

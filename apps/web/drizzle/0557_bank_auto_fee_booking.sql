@@ -1,0 +1,2 @@
+ALTER TABLE "bank_accounts" ADD COLUMN "auto_fee_booking_enabled" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "bank_accounts" ADD CONSTRAINT "bank_accounts_auto_fee_booking" CHECK (not "bank_accounts"."auto_fee_booking_enabled" or ("bank_accounts"."purpose" = 'zahlungsdienstleister' and "bank_accounts"."provider" is not distinct from 'paypal'));

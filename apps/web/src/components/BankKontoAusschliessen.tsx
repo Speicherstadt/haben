@@ -73,7 +73,7 @@ export function ExcludedAccounts({ accounts }: { accounts: ExcludedAccount[] }) 
               {account.name}
               <span className="small muted">
                 {" "}
-                · {iban(account.iban)} · {account.transactionCount} {account.transactionCount === 1 ? "Umsatz" : "Umsätze"}
+                · {[iban(account.iban), `${account.transactionCount} ${account.transactionCount === 1 ? "Umsatz" : "Umsätze"}`].filter(Boolean).join(" · ")}
                 {account.excludedAt ? ` · ausgeschlossen am ${formatDate(account.excludedAt)}` : ""}
               </span>
             </span>

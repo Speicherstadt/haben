@@ -205,7 +205,7 @@ export async function neuenLieferantenOeffnen(page: Page, text?: string): Promis
 
 /**
  * Klappt „Steuer und Währung“ am Beleg (USt-IdNr., Währung, Vorsteueranteil; ein Abschnitt im Accordion unter den
- * Positionen) oder „Weitere Angaben“ am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind
+ * Positionen) oder „Weitere Angaben“ am Kontakt (DATEV-Konten, Zahlungsziel, Skonto, …) auf, wenn sie zu sind
  */
 export async function weitereAngabenOeffnen(page: Page): Promise<void> {
   const bereich = page.locator("details.weitere-angaben, details:has(> summary > #steuer-und-waehrung)");
@@ -338,9 +338,10 @@ const HANDY_BREITE = { width: 390, height: 844 };
 /** Die Farben außer Wald hell, als „Farbe“ oder „Farbe:dunkel“ wie in barrierefreiheit.spec.ts */
 const THEMES = ["ozean", "pflaume", "graphit", "wald:dunkel", "ozean:dunkel", "pflaume:dunkel", "graphit:dunkel"];
 
-export async function axeVerstoesse(page: Page, rules?: string[]): Promise<string[]> {
+export async function axeVerstoesse(page: Page, rules?: string[], bereich?: string): Promise<string[]> {
   const builder = new AxeBuilder({ page }).withTags(WCAG);
   if (rules) builder.withRules(rules);
+  if (bereich) builder.include(bereich);
   const { violations } = await builder.analyze();
   return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help} → ${n.target.join(" ")}`));
 }

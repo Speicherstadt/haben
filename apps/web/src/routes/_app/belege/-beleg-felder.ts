@@ -157,17 +157,33 @@ export function useDocumentFields(doc: Detail["document"], issues: Detail["issue
 export type DocumentFields = ReturnType<typeof useDocumentFields>;
 
 /**
+ * Tragen die gespeicherten Beträge eine frühere Rechnung? Bei § 13b ließ die frühere Maske die selbst geschuldete Steuer
+ * von Hand ändern. Bei einer Abrechnung über einen Zeitraum zählte eine Minus-Position beim Aufteilen der Differenz wie
+ * eine Plus-Position, und bei § 13b und Erwerb rechnete Haben die Steuer aus dem Nettobetrag heraus; beides meldet der Server
+ * am Feld `amounts` (abrechnungBetragIssues).
+ */
+export function betraegeVeraltet({
+  document: doc,
+  amounts,
+  issues,
+}: Pick<Detail, "amounts" | "issues"> & { document: Pick<Detail["document"], "currency" | "reverseCharge"> }): boolean {
+  if (issues.some((issue) => issue.feld === "amounts")) return true;
+  const fremd = doc.currency !== "EUR";
+  return Boolean(doc.reverseCharge) && amounts.some((a) => (fremd ? (a.originalTax ?? 0) : a.tax) !== taxOf(fremd ? (a.originalNet ?? 0) : a.net, a.taxRate));
+}
+
+/**
  * Positionen, Basis der Beträge, Steuer und Vorsteueranteil je Satz, Gesamt laut Beleg und ob etwas ungespeichert ist.
  * Bei § 13b und Erwerb stehen die Beträge netto, gezahlt wird ohne Steuer; sonst brutto wie auf dem Beleg.
  */
-export function useDocumentRows(data: Detail, calculateInitialTax: boolean) {
+export function useDocumentRows(data: Detail, aenderbar: boolean) {
   const { document: doc, amounts } = data;
   const fremd = doc.currency !== "EUR";
   // Netto bei § 13b und Erwerb (gezahlt wird ohne Steuer) und wenn die Auslesung Belegzeilen gelesen hat: Die stehen netto
   // auf dem Beleg, so zeigen die Positionen sie wie gelesen
   const [basis, setBasis] = useState<Basis>(doc.reverseCharge || data.lautBeleg?.zeilen ? "netto" : "brutto");
   const [positionen, setPositionen] = useState<PositionState[]>(() => {
-    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis);
+    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis, Boolean(doc.reverseCharge));
     return geladen.length > 0 ? geladen : [neuePosition([], 1900)];
   });
   // Steuer laut Beleg je Satz: ausgelesen (KI, E-Rechnung) steht sie da, wie sie auf dem Beleg steht; von Hand erfasst nur,
@@ -205,11 +221,8 @@ export function useDocumentRows(data: Detail, calculateInitialTax: boolean) {
   );
   // Gesamt laut Beleg (#1975), nur zum Abgleich; leer = kein Abgleich
   const [gesamt, setGesamt] = useState(doc.statedGross === null ? "" : formatDecimal(doc.statedGross));
-  // Altbestand mit § 13b: Die frühere Maske ließ die selbst geschuldete Steuer von Hand ändern; Haben rechnet sie neu, und
-  // der Beleg gilt als geändert, damit auch „Buchen“ sie zuerst speichert
-  const [dirty, setDirty] = useState(
-    () => calculateInitialTax && amounts.some((a) => (fremd ? (a.originalTax ?? 0) : a.tax) !== taxOf(fremd ? (a.originalNet ?? 0) : a.net, a.taxRate)),
-  );
+  // Beträge, die Haben beim Speichern neu rechnet, gelten als geändert, damit auch „Buchen“ sie zuerst speichert
+  const [dirty, setDirty] = useState(() => aenderbar && betraegeVeraltet(data));
   return {
     basis,
     setBasis,

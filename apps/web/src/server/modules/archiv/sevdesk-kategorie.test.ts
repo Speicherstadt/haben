@@ -24,6 +24,10 @@ const KONTEN: Record<string, [string | null, string | null]> = {
   ohneNummer: [null, null],
   ust: ["1780", "3820"],
   svz: ["1781", "3830"],
+  ustForderung: ["1545", "1420"],
+  ustForderungVorjahr: ["1546", "1422"],
+  ustLaufendesJahr: ["1789", "3840"],
+  ustVerbindlichkeit: ["1797", "3860"],
   entnahme: ["1800", "2100"],
   privatsteuern: ["1810", "2150"],
 };
@@ -235,7 +239,7 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
       await voucher({ number: "B-14", accounts: ["ust"], net: 25_000, date: "2025-12-10", open: true, file: true, contactName: "Finanzamt Bremen-Mitte" });
       const items = await legacy.openLegacyItems("2025-12-31");
       expect(items.find((i) => i.number === "B-14")?.blocker).toMatch(
-        /^Umsatzsteuer an das Finanzamt.*als „Umsatzsteuer-Voranmeldung \(Zahlung oder Erstattung\)“ zuordnen$/,
+        /^Umsatzsteuer an das Finanzamt.*als „Umsatzsteuer-Voranmeldung \(Zahlung oder Erstattung\)“ zuordnen, aus Jahreserklärung oder Bescheid als „Steuerzahlung“$/,
       );
     });
 
@@ -278,9 +282,8 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
       expect(await names("B-8")).toEqual(["Sonstiges (Buchungskonto widerspruch nicht erkannt)"]);
     });
 
-    it("übernimmt einen offenen Ausgabebeleg mit der Kategorie seines Buchungskontos, nicht Erkanntes als Sonstiges", async () => {
+    it("übernimmt einen offenen Ausgabebeleg mit der Kategorie des Buchungskontos je Position, nicht Erkanntes als Sonstiges", async () => {
       await setup("einzelunternehmen", "SKR03", "ist");
-      // Die größere Position bestimmt die Kategorie
       const tanken = await voucher({
         number: "B-20",
         accounts: ["buero", "tanken"],
@@ -293,17 +296,47 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
       });
       const unklar = await voucher({ number: "B-21", accounts: ["widerspruch"], net: 5_000, tax: 950, date: "2025-12-02", open: true, file: true });
       await legacy.takeOverAll("test-user", "2025-12-31");
-      // Die Kategorie steht in der Position je Satz (#1975)
-      const category = async (id: string) =>
+      const categories = async (id: string) =>
         (
-          (await sql`select s.category from document_splits s join documents d on d.id = s.document_id where d.lexoffice_voucher_id = ${id}`)[0] as {
-            category: string;
-          }
-        ).category;
-      expect(await category(tanken)).toBe("kfzBetrieb");
-      expect(await category(unklar)).toBe("sonstiges");
+          await sql`select s.category, s.net from document_splits s join documents d on d.id = s.document_id where d.lexoffice_voucher_id = ${id} order by s.position`
+        ).map((s) => [s.category, Number(s.net)]);
+      expect(await categories(tanken)).toEqual([
+        ["buero", 1_000],
+        ["kfzBetrieb", 8_000],
+      ]);
+      expect(await categories(unklar)).toEqual([["sonstiges", 5_000]]);
     });
   });
+
+  it.each([
+    ["1.0", "SKR03", "ist"],
+    ["2.0", "SKR04", "soll"],
+  ] as const)(
+    "%s, %s, %s: Forderungen, Verbindlichkeiten und laufendes Jahr der Umsatzsteuer zählen neutral, offen werden sie kein Beleg",
+    async (v, kontenrahmen, versteuerung) => {
+      version = v;
+      await setup("einzelunternehmen", kontenrahmen, versteuerung);
+      const finanzamt = { contactName: "Finanzamt Bremen-Mitte", date: "2025-05-12" };
+      const erstattung = { ...finanzamt, direction: "einnahme" } as const;
+      await voucher({ number: "B-40", accounts: ["ustForderung"], net: 5_000, ...erstattung });
+      await voucher({ number: "B-41", accounts: ["ustForderungVorjahr"], net: 3_000, ...erstattung });
+      await voucher({ number: "B-42", accounts: ["ustVerbindlichkeit"], net: 9_000, ...finanzamt });
+      const laufend = await voucher({ number: "B-43", accounts: ["ustLaufendesJahr"], net: 4_000, ...finanzamt });
+      await voucher({ number: "B-44", accounts: ["ustVerbindlichkeit"], net: 25_000, ...finanzamt, date: "2025-12-10", open: true, file: true });
+
+      const { years } = await lexoffice.reconciliation();
+      const year = years.find((y) => y.year === 2025)!;
+      // Nur die Belege aus setup(); Zahllast und Erstattung auf 1780 bzw. 3820 stehen dort schon neutral
+      expect(year.ausgaben).toEqual({ count: 7, net: 756_000, tax: 1_900, gross: 757_900 });
+      expect(year.einnahmen.count).toBe(0);
+      expect(year.neutral.find((n) => n.kind === "umsatzsteuer")).toMatchObject({ count: 7, abfluss: 68_000, zufluss: 20_000 });
+      ohneAndereSaetze(year.vat);
+
+      expect((await lexoffice.legacyVoucherDetail(laufend))!.voucher.categories.map((c) => c.name)).toEqual(["Umsatzsteuerforderungen und -verbindlichkeiten"]);
+      const items = await legacy.openLegacyItems("2025-12-31");
+      expect(items.find((i) => i.number === "B-44")?.blocker).toMatch(/^Umsatzsteuer an das Finanzamt – kein Beleg in Haben/);
+    },
+  );
 
   it.each(["SKR03", "SKR04"] as const)("2.0, %s: eingebettetes accountingType mit Nummern zählt ohne Kontostamm", async (kontenrahmen) => {
     version = "2.0";

@@ -24,6 +24,8 @@ Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, et
 
 Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen und Belege, die schon bezahlt waren, und Zahlungen, die schon zugeordnet waren, bevor es einen Webhook gab. Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.zahlung` und `rechnung.bezahlt`, bei einem übernommenen offenen Beleg `beleg.bezahlt`.
 
+Änderst du die [Tags](kontakte.md#tags) an einem Kontakt und speicherst ihn, meldet Haben `kontakt.geaendert`. Einen Tag in den Einstellungen umzubenennen, zusammenzuführen oder zu löschen, meldet nichts. Brauchst du das, schreib ein [Issue](https://github.com/Speicherstadt/haben/issues).
+
 Innerhalb von `v1` kommen Ereignisse und Felder nur dazu: Namen, Felder und `data.url` ändern sich nicht. Ein Empfänger übergeht Arten und Felder, die er nicht kennt. Welche Arten deine Version kennt, steht in `/api/v1/openapi.json` beim Anlegen eines Webhooks.
 
 Der Inhalt nennt nur Art und Objekt; die Daten liest der Empfänger mit einem Token über die API:

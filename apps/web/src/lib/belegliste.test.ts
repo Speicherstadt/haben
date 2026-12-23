@@ -9,7 +9,9 @@ import {
   belegZahlungAuskunft,
   beleglisteSchema,
   documentStatusText,
+  dublettenText,
   filterBelege,
+  gleicheNummerText,
   istVorlagegrundlage,
   offeneBelegeImZeitraum,
   standardFilter,
@@ -368,5 +370,15 @@ describe("betragText der Betragsspalte (#3398)", () => {
 
   it("zeigt an einem gebuchten Beleg mit Abschlagshinweis weiter den Betrag", () => {
     expect(betragText({ status: "gebucht", gross: 11900, angekuendigterAbschlag: true })).toBe(formatEuro(11900));
+  });
+});
+
+describe("Zahl der möglichen Dubletten (#1599)", () => {
+  it("am Merkmal der Liste: bis 99 genau, darüber „Über 99“, weil die Abfrage nicht weiter zählt", () => {
+    expect([1, 2, 99, 100].map(dublettenText)).toEqual(["Mögliche Dublette", "2 mögliche Dubletten", "99 mögliche Dubletten", "Über 99 mögliche Dubletten"]);
+  });
+
+  it("am Beleg: Mehr als fünf nennt die Belegseite nicht, dann „mindestens“", () => {
+    expect([1, 2, 4, 5].map(gleicheNummerText)).toEqual(["einen Beleg", "2 Belege", "4 Belege", "mindestens 5 Belege"]);
   });
 });

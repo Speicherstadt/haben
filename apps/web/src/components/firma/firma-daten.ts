@@ -32,6 +32,7 @@ export function firmaDaten({
   const register = gesellschaft || rechtsform === "ek";
   return {
     name: text("name"),
+    namenszusatz: text("namenszusatz"),
     rechtsform,
     // Ohne Kapitalgesellschaft stehen die Felder nicht im Formular; gespeicherte Angaben bleiben
     sitz: register ? text("sitz") : company.sitz,

@@ -32,6 +32,11 @@ test.afterAll(async () => {
 
 const go = (path: string) => gehe(page, path);
 
+/** Die Firma „Mustermann IT · Max Mustermann“ am Ende der Dateinamen (#2535) */
+const BETRIEB = "Mustermann-IT-Max-Mustermann";
+/** Anhänge des neuesten Versands im Mail-Protokoll, wenn es mehrere sind: je Name ein Eintrag */
+const anhaengeImProtokoll = () => page.getByRole("region", { name: "Per E-Mail" }).getByRole("list", { name: "Anhänge:" }).first().getByRole("listitem");
+
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
@@ -119,7 +124,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await bereich.getByRole("button", { name: "Rechnung senden" }).click();
   const formular = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Rechnung \d{4}-\d{3} von Mustermann IT/);
-  await expect(formular.getByText(/Anhang: Rechnung-\d{4}-\d{3}\.pdf/)).toBeVisible();
+  await expect(formular.getByText(new RegExp(`Anhang: Rechnung-\\d{4}-\\d{3}-${BETRIEB}\\.pdf`))).toBeVisible();
   // Auswahl der Vorlage: setzt den Text mit eingesetzten Platzhaltern; nach eigenen Änderungen fragt Haben vorher
   const vorlage = formular.getByRole("combobox", { name: "Vorlage", exact: true });
   await expect(vorlage).toHaveText("Standard");
@@ -210,6 +215,9 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   const download = await page.request.get((await anhaenge.getByRole("link", { name: "stundenzettel.pdf herunterladen" }).getAttribute("href"))!);
   expect(download.headers()["content-type"]).toBe("application/pdf");
   expect((await download.body()).toString()).toContain("Stundenzettel");
+  const rechnungDatei = page.waitForEvent("download");
+  await page.getByRole("link", { name: "PDF herunterladen", exact: true }).click();
+  expect((await rechnungDatei).suggestedFilename()).toBe(`Rechnung-${number}-${BETRIEB}.pdf`);
 
   // Der Zugang aus dem Test davor zeigt auf einen Port ohne Mailserver: der Versand scheitert, das Protokoll nennt die Dateien
   const bereich = page.getByRole("region", { name: "Per E-Mail" });
@@ -222,7 +230,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Rechnung-${number}.pdf, stundenzettel.pdf`);
+  await expect(anhaengeImProtokoll()).toHaveText([`Rechnung-${number}-${BETRIEB}.pdf`, "stundenzettel.pdf"]);
 
   // Abgewählt geht nur die Rechnung mit
   // Kein Versand ging durch, der Knopf heißt also weiter „Rechnung senden“
@@ -234,7 +242,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(zweites.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(new RegExp(`Anhang: Rechnung-${number}\\.pdf(?!, )`));
+  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Rechnung-${number}-${BETRIEB}.pdf`);
 
   // Nachreichen direkt in der Karte „Anhänge“: dauerhaft gespeichert, kein Entfernen-Knopf
   await anhaenge.locator('input[type="file"]').setInputFiles([{ name: "nachtrag.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Nachtrag") }]);
@@ -261,9 +269,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(drittes.getByRole("button", { name: /vor dem Senden entfernen/ })).toHaveCount(0);
   await expect(anhaenge.getByRole("link", { name: "abnahme-neu.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(
-    `Anhang: Rechnung-${number}.pdf, stundenzettel.pdf, nachtrag.pdf, abnahme-neu.pdf`,
-  );
+  await expect(anhaengeImProtokoll()).toHaveText([`Rechnung-${number}-${BETRIEB}.pdf`, "stundenzettel.pdf", "nachtrag.pdf", "abnahme-neu.pdf"]);
 });
 
 test("Anhänge in die E-Rechnung: im Entwurf einschalten, beim Festschreiben stehen sie im XML (#1279)", async () => {
@@ -347,7 +353,7 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Angebot-${number}.pdf, AGB.pdf`);
+  await expect(anhaengeImProtokoll()).toHaveText([`Angebot-${number}-${BETRIEB}.pdf`, "AGB.pdf"]);
 
   // Kopieren legt einen Entwurf mit denselben Anhängen an, die sich dort wieder ändern lassen
   const original = page.url();
@@ -545,7 +551,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   const aendern = page.getByRole("form", { name: "Eintrag ändern" });
   await aendern.getByLabel("Dauer", { exact: true }).fill("abc");
   await aendern.getByRole("button", { name: "Speichern" }).click();
-  await expect(aendern.getByRole("alert")).toContainText("Die Dauer ist nicht lesbar");
+  await expect(aendern.getByLabel("Dauer", { exact: true })).toHaveAccessibleDescription(/Die Dauer ist nicht lesbar/);
   await aendern.getByLabel("Dauer", { exact: true }).fill("2");
   await aendern.getByLabel(/Abrechenbare Dauer/).fill("");
   await aendern.getByRole("button", { name: "Speichern" }).click();
@@ -610,6 +616,53 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await page.getByRole("dialog", { name: "Eintrag löschen?" }).getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText("Eintrag gelöscht.")).toBeVisible();
   await expect(page.getByText("Hier stehen deine Zeiteinträge je Kunde.")).toBeVisible();
+});
+
+test("Leistungen mit Von und Bis: anlegen, Meldung über Mitternacht, ändern, zurück auf Dauer (#2572)", async () => {
+  await go("/leistungen");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();
+  const neu = page.getByRole("form", { name: "Neuer Eintrag" });
+  await neu.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
+  await neu.getByRole("radio", { name: "Von/Bis" }).check();
+  await expect(neu.getByLabel("Dauer", { exact: true })).toHaveCount(0);
+  await neu.getByLabel("Von", { exact: true }).fill("22:00");
+  await neu.getByLabel("Bis", { exact: true }).fill("1:00");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  const bisFeld = neu.getByLabel("Bis", { exact: true });
+  await expect(bisFeld).toHaveAccessibleDescription(/zwei Einträge/);
+  await expect(bisFeld).toBeFocused();
+  await neu.getByLabel("Von", { exact: true }).fill("9:00");
+  await neu.getByLabel("Bis", { exact: true }).fill("10:30");
+  await expect(neu).toContainText("Dauer: 1:30 Std.");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByText("Eintrag angelegt.")).toBeVisible();
+
+  const liste = page.getByRole("region", { name: "Leistungsliste" });
+  await expect(liste).toContainText("9:00–10:30");
+  await expect(liste).toContainText("1:30 Std.");
+  await ohneAxeVerstoesse(page, ["/leistungen"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await liste.getByRole("button", { name: /bearbeiten/ }).click();
+  const aendern = page.getByRole("form", { name: "Eintrag ändern" });
+  await expect(aendern.getByLabel("Von", { exact: true })).toHaveValue("9:00");
+  await aendern.getByLabel("Bis", { exact: true }).fill("11:00");
+  await aendern.getByRole("button", { name: "Speichern" }).click();
+  await expect(liste).toContainText("9:00–11:00");
+  await expect(liste.getByRole("button", { name: /9:00–11:00 bearbeiten/ })).toBeVisible();
+
+  await liste.getByRole("button", { name: /bearbeiten/ }).click();
+  await aendern.getByRole("radio", { name: "Nur Dauer" }).check();
+  // Die Dauer folgt Von und Bis, nicht dem zuletzt gespeicherten Stand
+  await expect(aendern.getByLabel("Dauer", { exact: true })).toHaveValue("2:00");
+  await aendern.getByRole("button", { name: "Speichern" }).click();
+  await expect(liste).toContainText("2:00 Std.");
+  await expect(liste).not.toContainText("9:00–11:00");
+
+  // Aufräumen: Die folgenden Tests beginnen ohne Einträge
+  await liste.getByRole("button", { name: /löschen/ }).click();
+  await page.getByRole("dialog", { name: "Eintrag löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText("Eintrag gelöscht.")).toBeVisible();
 });
 
 test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis im Entwurf ansehen und als Anhang (#417, #1933, #2397)", async () => {
@@ -819,6 +872,14 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
 
+  // Bar kassiert bei offener Korrektur: Die Kasse bucht den Rest nicht als Skonto aus, ihr Hinweis beginnt mit der Bareinnahme
+  await go(`/kasse?rechnung=${new URL(rechnungUrl).pathname.split("/").pop()}`);
+  const bar = page.getByRole("form", { name: "Kassenbuchung eintragen" });
+  await expect(bar.getByLabel("Betrag (€)")).toHaveValue("119,00");
+  await bar.getByLabel("Betrag (€)").fill("90,00");
+  await expect(bar).toContainText("Trage hier nur die Bareinnahme ein, verrechne danach an der Rechnung die Korrektur");
+  await expect(bar.getByRole("checkbox", { name: /als Skonto ausbuchen/ })).toHaveCount(0);
+
   // Zurück auf die Rechnung: der Rest steht bei 119,00 EUR, die Verrechnung fehlt noch
   await gehe(page, rechnungUrl);
   const karte = page.getByRole("region", { name: "Verrechnung" });
@@ -904,4 +965,22 @@ test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
 
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
+});
+
+test("Leistungen: Eine alte Meldung des Formulars bleibt nicht neben der Meldung am Feld stehen (#2572)", async () => {
+  await go("/leistungen");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();
+  const neu = page.getByRole("form", { name: "Neuer Eintrag" });
+  await neu.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
+  await neu.getByLabel("Dauer", { exact: true }).fill("1:30");
+  await neu.getByLabel(/Stundensatz/).fill("abc");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(neu.getByRole("alert")).toBeVisible();
+  await neu.getByLabel(/Stundensatz/).fill("");
+  await neu.getByRole("radio", { name: "Von/Bis" }).check();
+  await neu.getByLabel("Von", { exact: true }).fill("22:00");
+  await neu.getByLabel("Bis", { exact: true }).fill("1:00");
+  await neu.getByRole("button", { name: "Anlegen" }).click();
+  await expect(neu.getByLabel("Bis", { exact: true })).toHaveAccessibleDescription(/zwei Einträge/);
+  await expect(neu.getByRole("alert")).toHaveCount(0);
 });

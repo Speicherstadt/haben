@@ -125,6 +125,13 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     ]);
   });
 
+  // #3293: Die Meldung gehört ans Feld „Kunde“, dafür nennt der Fehler es
+  it("nennt ohne Kunden das Feld contactId", async () => {
+    await company("SKR03", "ist");
+    const fehlt = foreign.adoptForeignInvoice(actor, input("00000000-0000-4000-8000-000000000000"), pdf, kleinunternehmerStand);
+    await expect(fehlt).rejects.toMatchObject({ message: "Der Kunde fehlt.", felder: ["contactId"] });
+  });
+
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     for (const versteuerung of ["ist", "soll"] as const) {
       const a = ACCOUNTS[kontenrahmen];
@@ -748,6 +755,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         })
       ).id,
       kleinunternehmerStand,
+      { nullsatz: true },
     );
     const xml = own.xml!.replaceAll("<ram:CategoryCode>Z</ram:CategoryCode>", "<ram:CategoryCode>O</ram:CategoryCode>");
     expect(xml).not.toBe(own.xml);
@@ -923,6 +931,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         })
       ).id,
       kleinunternehmerStand,
+      { nullsatz: true },
     );
     // So schreibt eine Praxissoftware Gutachten (19 %) und Heilbehandlung (§ 4 Nr. 14 UStG) auf eine Rechnung
     const xml = own.xml!.replace(/<ram:CategoryCode>Z<\/ram:CategoryCode>/g, "<ram:CategoryCode>E</ram:CategoryCode>");

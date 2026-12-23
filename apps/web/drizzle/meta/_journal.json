@@ -3886,6 +3886,139 @@
       "when": 1797880531511,
       "tag": "0554_beleg_bezahlt_am",
       "breakpoints": true
+    },
+    {
+      "idx": 555,
+      "version": "7",
+      "when": 1797889177233,
+      "tag": "0555_belegtexte",
+      "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1797931803222,
+      "tag": "0556_auslesung_wiederholen",
+      "breakpoints": true
+    },
+    {
+      "idx": 557,
+      "version": "7",
+      "when": 1797937699666,
+      "tag": "0557_bank_auto_fee_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797941979386,
+      "tag": "0558_auto_allocation_zahlungsdienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797956574849,
+      "tag": "0559_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 560,
+      "version": "7",
+      "when": 1797956627060,
+      "tag": "0560_tags_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 561,
+      "version": "7",
+      "when": 1797959645571,
+      "tag": "0561_datev_sammelkreditor",
+      "breakpoints": true
+    },
+    {
+      "idx": 562,
+      "version": "7",
+      "when": 1797964056198,
+      "tag": "0562_regelbesteuerung_ohne_kleinunternehmer",
+      "breakpoints": true
+    },
+    {
+      "idx": 563,
+      "version": "7",
+      "when": 1797964857205,
+      "tag": "0563_leistungen_uhrzeit",
+      "breakpoints": true
+    },
+    {
+      "idx": 564,
+      "version": "7",
+      "when": 1797964877839,
+      "tag": "0564_leistungen_uhrzeit_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 565,
+      "version": "7",
+      "when": 1797968885963,
+      "tag": "0565_bank_kreditkarte",
+      "breakpoints": true
+    },
+    {
+      "idx": 566,
+      "version": "7",
+      "when": 1797968899938,
+      "tag": "0566_bank_kreditkarte_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 567,
+      "version": "7",
+      "when": 1797972664504,
+      "tag": "0567_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 568,
+      "version": "7",
+      "when": 1797972684878,
+      "tag": "0568_zahlungsstand_umzug_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 569,
+      "version": "7",
+      "when": 1797984773575,
+      "tag": "0569_namenszusatz",
+      "breakpoints": true
+    },
+    {
+      "idx": 570,
+      "version": "7",
+      "when": 1798007717238,
+      "tag": "0570_kontakt_zahlungsziel",
+      "breakpoints": true
+    },
+    {
+      "idx": 571,
+      "version": "7",
+      "when": 1798023891621,
+      "tag": "0571_textzeile",
+      "breakpoints": true
+    },
+    {
+      "idx": 572,
+      "version": "7",
+      "when": 1798026171856,
+      "tag": "0572_allocation_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 573,
+      "version": "7",
+      "when": 1798026195153,
+      "tag": "0573_allocation_notes_trigger",
+      "breakpoints": true
     }
   ]
 }

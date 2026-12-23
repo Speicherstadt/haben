@@ -65,9 +65,15 @@ export function RecurringDetails({
   set,
   error,
   contacts,
+  contactHint,
   onChooseContact,
   onCreateContact,
-}: TeilProps & { contacts: ContactChoice[]; onChooseContact: (contactId: string) => void; onCreateContact: (name: string) => void }) {
+}: TeilProps & {
+  contacts: ContactChoice[];
+  contactHint: string | undefined;
+  onChooseContact: (contactId: string) => void;
+  onCreateContact: (name: string) => void;
+}) {
   return (
     <section className="card card-editor" aria-labelledby="recurring-basics">
       <h2 id="recurring-basics">Vorlagedaten</h2>
@@ -85,7 +91,7 @@ export function RecurringDetails({
             />
           )}
         </Field>
-        <Field label="Kunde" error={error("contact")} className="ek-halb">
+        <Field label="Kunde" error={error("contact")} hint={contactHint} announceHint className="ek-halb">
           {(control) => (
             <ContactCombobox
               {...control}
@@ -216,10 +222,16 @@ export function RecurringPreview(props: {
           .filter((l) => l.description)
           .map((l, i) => (
             <li key={i}>
+              {l.heading && <div>{fillPlaceholders(l.heading, reference)}</div>}
               {fillPlaceholders(l.description, reference)}
               {l.detail && (
                 <div style={{ whiteSpace: "pre-wrap" }}>
                   <FormattedText text={fillPlaceholders(l.detail, reference)} />
+                </div>
+              )}
+              {l.textAfter && (
+                <div style={{ whiteSpace: "pre-wrap" }}>
+                  <FormattedText text={fillPlaceholders(l.textAfter, reference)} />
                 </div>
               )}
             </li>

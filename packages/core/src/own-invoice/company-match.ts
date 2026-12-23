@@ -1,3 +1,4 @@
+import { nameMitZusatz } from "../geschaeftsbrief.ts";
 import { compactId, digitsOf } from "./identifiers.ts";
 import { normalizeText } from "./terms.ts";
 import type { OwnCompany } from "./types.ts";
@@ -71,8 +72,8 @@ export function mentionsOwnName(company: OwnCompany, text: string | null | undef
   return ` ${normalizeText(text)} `.includes(` ${core} `);
 }
 
-/** Ist die Angabe der eigene Firmenname, abgesehen von Rechtsform und Schreibweise? */
+/** Ist die Angabe der eigene Firmenname, mit oder ohne Namenszusatz (#1361), abgesehen von Rechtsform und Schreibweise? */
 export function isOwnName(company: OwnCompany, value: string | null | undefined): boolean {
-  const core = nameCore(company.name);
-  return !!core && !!value && nameCore(value) === core;
+  const core = nameCore(value ?? "");
+  return core !== "" && [company.name, nameMitZusatz(company.name, company.namenszusatz)].some((own) => nameCore(own) === core);
 }

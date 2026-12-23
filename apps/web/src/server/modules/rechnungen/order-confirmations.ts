@@ -1,6 +1,6 @@
 import { computeInvoice, documentDiscountProblem, formatEuro, lineAmount, lineDiscountProblem, outgoingTaxIssues, treatmentIssues, UNITS } from "@haben/core";
 import { land } from "../../../lib/land.ts";
-import { buildNumberedConfirmationPdf, type NumberedConfirmationDocument } from "@haben/dokumente";
+import { buildNumberedConfirmationPdf, companyFilename, type NumberedConfirmationDocument } from "@haben/dokumente";
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDate } from "../../../lib/format.ts";
@@ -80,7 +80,7 @@ async function directContent(tx: Tx, company: Company, standard: { kopf: string;
   if (!contact) throw new OrderConfirmationError("Kontakt nicht gefunden.");
   const customUnits = await loadUnitCodes(tx);
   const unknown = input.lines.find((line) => !Object.hasOwn(UNITS, line.unit) && !Object.hasOwn(customUnits, line.unit));
-  if (unknown) throw new OrderConfirmationError(`Unbekannte Einheit „${unknown.unit}“. Unter Einstellungen › Rechnungen › Einheiten anlegen.`);
+  if (unknown) throw new OrderConfirmationError(`Unbekannte Einheit „${unknown.unit}“. Unter Einstellungen › Stammdaten › Einheiten anlegen.`);
   const { taxTreatment, taxDetails, exemptionReason } = outgoingTaxColumns({
     ...input,
     taxTreatment: input.taxTreatment ?? (company.kleinunternehmer ? "kleinunternehmer" : "regulaer"),
@@ -292,10 +292,16 @@ export async function orderConfirmationCount() {
 
 export async function loadOrderConfirmationPdf(id: string) {
   const [row] = await db
-    .select({ pdf: table.pdf, sha256: table.pdfSha256, number: table.number, language: sql<string>`${table.document} ->> 'language'` })
+    .select({
+      pdf: table.pdf,
+      sha256: table.pdfSha256,
+      number: table.number,
+      language: sql<string>`${table.document} ->> 'language'`,
+      company: sql<string | null>`${table.document} #>> '{seller,name}'`,
+    })
     .from(table)
     .where(eq(table.id, id));
   const pdf = row && (await generatedPdf(row.pdf, row.sha256));
   if (!pdf) return null;
-  return { pdf, filename: `${row.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${row.number}.pdf` };
+  return { pdf, filename: companyFilename(`${row.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${row.number}`, row.company, "pdf") };
 }

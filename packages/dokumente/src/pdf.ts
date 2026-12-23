@@ -37,7 +37,7 @@ import {
   type LegalInfo,
 } from "@haben/core";
 import type { InvoiceDocument, InvoiceDocumentLine, Letterhead, Logo } from "./types.ts";
-import { addressLines, deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
+import { authorData, deliveryAddressData, recipientLines, sellerLines, senderLine } from "./anschrift.ts";
 
 const TEMPLATE = join(PACKAGE_DIR, "templates", "rechnung.typ");
 const DUNNING_TEMPLATE = join(PACKAGE_DIR, "templates", "mahnung.typ");
@@ -127,7 +127,7 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
     { label: t.vat(t.rate(tax.rate)), value: t.money(tax.tax) },
   ]);
   return {
-    author: seller.name,
+    ...authorData(seller),
     labels: templateLabels(t, gross),
     senderLine: senderLine(seller),
     recipient: recipientLines(buyer, seller.land, t),
@@ -292,7 +292,7 @@ export function renderLohnPdf(
 
 /** Fußzeile wie auf der Rechnung: Kontakt, Bank, Steuernummern und WEEE-Reg.-Nr. */
 export function footerColumns(seller: InvoiceDocument["seller"], t: Texts = TEXTS.de): string[][] {
-  const contact = [seller.name, ...addressLines(seller, seller.land, t), seller.email];
+  const contact = [...sellerLines(seller, t), seller.email];
   if (seller.telefon) contact.push(`${t.phone} ${seller.telefon}`);
   const bank: string[] = [];
   if (seller.bank) bank.push(seller.bank);

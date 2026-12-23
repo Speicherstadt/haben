@@ -106,12 +106,25 @@ describe.skipIf(!testDatabaseUrl)("Archiv ohne JIT (Postgres)", () => {
   }, 30_000);
 
   it("Einzelzahlungen aus sevDesk: die Abfrage über alle sevDesk-Belege läuft ohne JIT", async () => {
+    // Diese Abfrage überschreitet jit_above_cost erst ab etwa 1.000 Belegen
+    await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, payment, raw)
+      select lexoffice_id || '-' || k, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, payment, raw
+      from lexoffice_vouchers, generate_series(1, 2) k`;
+    await sql`analyze lexoffice_vouchers`;
     const client = {
       async *checkAccountTransactionLogs() {},
       async *checkAccounts() {},
+      async *accountingCorrections() {},
+      async *statusLogs() {},
     } as unknown as Parameters<typeof sevdeskPayments.importSevdeskPayments>[2];
     const progress = { failed: [] } as unknown as Parameters<typeof sevdeskPayments.importSevdeskPayments>[3];
-    const heavy = await heavyPlans(() => sevdeskPayments.importSevdeskPayments("test", "import", client, progress, new AbortController().signal));
+    const heavy = await heavyPlans(() =>
+      sevdeskPayments.importSevdeskPayments("test", "import", client, progress, new AbortController().signal, {
+        asOf: new Date(),
+        backup: false,
+        raw: new Map(),
+      }),
+    );
     expect(heavy.length).toBeGreaterThan(0);
     expect(heavy.filter((p) => p.JIT).map((p) => p.JIT)).toEqual([]);
   }, 30_000);

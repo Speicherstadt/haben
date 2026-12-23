@@ -32,7 +32,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
   // Nur eine neue Zuordnung wird geprüft: ein Kontakt, der inzwischen kein Lieferant mehr ist, bleibt am Beleg
   if (parsed.supplierContactId && parsed.supplierContactId !== previous.supplierContactId) {
     const problem = await contactRoleProblem(tx, parsed.supplierContactId, "lieferant", "Lieferant nicht gefunden.");
-    if (problem) throw new DocumentError(problem);
+    if (problem) throw new DocumentError(problem, { felder: ["supplierContactId"] });
   }
   // Eigene Sachkonten (#270) je Position, passend zur Kategorie; ein archiviertes nur, wenn schon gewählt
   const bisherigePositionen = await loadPositionen(id, tx);
@@ -54,18 +54,19 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
       : parsed.amounts;
   // Positionen (#1975): Beträge je Satz folgen aus ihnen
   const amounts = abrechnung
-    ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege)
+    ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, Boolean(parsed.reverseCharge))
     : euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
   const positionen = kosten ?? positionenDerEingabe(parsed, amounts);
   await pruefeBelegKostenstellen(tx, positionen, bisherigePositionen);
   const category = belegKategorie(positionen);
   if (parsed.erstattetBezahltes) {
     const problem = erstattetBezahltesProblem(totalsOf(amounts, parsed.reverseCharge), parsed.reverseCharge, parsed.payment, category);
-    if (problem) throw new DocumentError(problem);
+    if (problem) throw new DocumentError(problem, { felder: ["erstattetBezahltes"] });
     // Dieselbe Sperre wie bei jeder Änderung am gebuchten Beleg: Ein gemeldeter Zeitraum bleibt unberührt (#786)
     if (!previous.erstattetBezahltes && parsed.documentDate && (await periodReported(tx, parsed.documentDate))) {
       throw new DocumentError(
         "Der Belegmonat ist schon gemeldet; die Vorsteuerminderung ließe sich nach § 17 Abs. 1 Satz 2 UStG nicht mehr in ihm ziehen. Lass die Angabe weg oder nimm ein Belegdatum im laufenden Zeitraum.",
+        { felder: ["erstattetBezahltes"] },
       );
     }
   }
@@ -99,6 +100,12 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
         ? { extraction: sql`${schema.documents.extraction} - 'keinBeleg'`, extractionError: ohneKeinBelegHinweis(previous.extractionError) }
         : {}),
       ...extractionNachSpeichern(previous, amounts.length > 0, lautBelegVerworfen),
+      // Von Hand gespeichert: Ein ausstehender, wartender oder laufender Versuch der KI (#3627) überschriebe die Felder, er
+      // entfällt. Die Auslesung schreibt nur an einen Beleg, der noch auf „läuft“ steht (applyFields, failExtraction)
+      extractionRetryAt: null,
+      ...(previous.extractionStatus === "wartet" || previous.extractionStatus === "laeuft"
+        ? { extractionStatus: previous.extraction ? ("fertig" as const) : ("keine" as const), extractionQueuePosition: null }
+        : {}),
       updatedAt: new Date(),
     })
     .where(eq(schema.documents.id, id));

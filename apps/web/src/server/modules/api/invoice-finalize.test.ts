@@ -92,6 +92,20 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     expect(tokens.find((t) => t.id === id)?.scopes).toEqual(["rechnungen:festschreiben"]);
   });
 
+  it("422 bei „Regulär“ zu 0 %: Die Rückfrage kann ein Token nicht bestätigen, der Entwurf bleibt (#3550)", async () => {
+    await sql`update company set kleinunternehmer = false`;
+    const created = await draft("ebay", "0-prozent", "de", {
+      taxTreatment: "regulaer",
+      lines: [{ description: "Solarmodul", quantity: 1000, unit: "Stk.", unitPrice: 12_000, taxRate: 0 }],
+    });
+    const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
+
+    const response = await post(token, created.id);
+    expect(response.status).toBe(422);
+    expect(JSON.stringify(await response.json())).toContain("0 %");
+    expect(await sql`select status, number from invoices where id = ${created.id}`).toEqual([{ status: "draft", number: null }]);
+  });
+
   it("schreibt fest und antwortet mit der Rechnung; fremde Quelle 403, ohne Recht 403", async () => {
     const ebay = await draft("ebay", "12-34567-89012");
     const etsy = await draft("etsy", "4711");

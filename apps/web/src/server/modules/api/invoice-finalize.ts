@@ -21,12 +21,12 @@ const finalizeRequestSchema = z
   .strict()
   .register(requestSchemas, { id: "InvoiceFinalize" });
 
-const versandSchema = z
+export const versandSchema = z
   .object({
     status: z
       .enum(["gesendet", "schon_gesendet", "nicht_verlangt", "fehlgeschlagen"])
       .describe(
-        "gesendet: jetzt per E-Mail; schon_gesendet: früher schon erfolgreich, keine zweite Mail; fehlgeschlagen: festgeschrieben, Mail nicht gesendet",
+        "gesendet: jetzt per E-Mail; schon_gesendet: schon erfolgreich gegangen, keine zweite Mail; fehlgeschlagen: festgeschrieben, Mail nicht gesendet",
       ),
     fehler: z.string().optional().describe("Bei fehlgeschlagen: warum; in Haben auf der Rechnung unter „Per E-Mail“ nachholbar"),
   })
@@ -78,7 +78,7 @@ export const INVOICE_FINALIZE_ROUTES: ApiRoute[] = [
     },
     errors: {
       403: "Dem Token fehlt das Recht rechnungen:festschreiben, oder die Rechnung kommt aus einer anderen Quelle",
-      422: "Nicht bereit (Hinweise wie im Editor in issues, auch die Rückfrage zur Kleinunternehmergrenze), nicht „Bereits bezahlt“ und das Token ohne „Auch unbezahlte Entwürfe“, ohne externe Referenz, mit senden ohne E-Mail-Adresse oder E-Mail-Zugang, mit senden für eine stornierte Rechnung, oder während des Festschreibens dreimal in Folge geändert; der Entwurf bleibt unverändert",
+      422: "Nicht bereit (Hinweise wie im Editor in issues, auch die Rückfragen zur Kleinunternehmergrenze und zu 0 % auf „Regulär“), nicht „Bereits bezahlt“ und das Token ohne „Auch unbezahlte Entwürfe“, ohne externe Referenz, mit senden ohne E-Mail-Adresse oder E-Mail-Zugang, mit senden für eine stornierte Rechnung, oder während des Festschreibens dreimal in Folge geändert; der Entwurf bleibt unverändert",
     },
     handler: finalizeInvoiceHandler,
   },

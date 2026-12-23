@@ -1,11 +1,13 @@
 import { billableMinutes, formatDuration } from "@haben/core";
-import { formatDate } from "../lib/format.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
+import { WorkDay } from "./WorkDay.tsx";
 
 export interface ProofEntry {
   id: string;
   workedOn: string;
   minutes: number;
+  startMinute?: number | null;
+  endMinute?: number | null;
   billableMinutes: number | null;
   nonBillable: boolean;
   description: string;
@@ -13,7 +15,7 @@ export interface ProofEntry {
 }
 
 /**
- * Nachweis auf der Rechnung (#417): die Leistungen, aus denen sie entstanden ist, mit Tag, abrechenbarer Dauer und Tätigkeit.
+ * Nachweis auf der Rechnung (#417): die Leistungen, aus denen sie entstanden ist, mit Tag (samt Von und Bis, #2572), abrechenbarer Dauer und Tätigkeit.
  * Im Entwurf mit `timesheetHref` darunter der Stundennachweis als PDF zum Ansehen in einem eigenen Tab (#2397); an der
  * festgeschriebenen Rechnung hängt er unter den Anhängen.
  */
@@ -35,7 +37,7 @@ export function InvoiceServiceEntries({ entries, timesheetHref }: { entries: Pro
         </div>
         {entries.map((e) => (
           <div key={e.id} className="table-row proof-cols">
-            <div>{formatDate(e.workedOn)}</div>
+            <WorkDay entry={e} />
             <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               {e.description || <span className="muted">ohne Text</span>}
               {e.project && <div className="small muted">{e.project}</div>}

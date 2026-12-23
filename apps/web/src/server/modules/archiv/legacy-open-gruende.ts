@@ -1,8 +1,8 @@
 import {
-  DIRECT_BOOKINGS,
   isKapitalgesellschaft,
   legacyAccountNeutralKind,
   legacyNeutralKind,
+  type Gewinnermittlungsart,
   type LegacyAccountKind,
   type LegacyNeutralKind,
   type LegacyOpenAt,
@@ -12,7 +12,9 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import type { LegacyFileState } from "../../db/schema.ts";
 import type { schema } from "../../db/index.ts";
 import { takeoverFileIssue } from "./dateistand.ts";
-import { vatPaymentBlocker } from "./legacy-open-ust.ts";
+import { VAT_REASON, vatPaymentBlocker } from "./legacy-open-ust.ts";
+import type { PositionsProblem } from "./legacy-open-positionen.ts";
+import type { NonDeductible } from "./sevdesk-kategorie.ts";
 
 type LegacyVoucher = typeof schema.lexofficeVouchers.$inferSelect;
 type AccountKinds = (LegacyAccountKind | null)[] | null;
@@ -42,17 +44,19 @@ const NEUTRAL_REASONS: Record<LegacyNeutralKind, (direction: LegacyVoucher["dire
   // Lexoffice kennt nur den Namen der Kategorie; „Darlehen“ und „Stammkapital“ ergeben dort dieselbe Art (legacy-einordnung.ts)
   kapital: () => "Stammkapital oder Darlehen – kein offener Posten; ein Darlehen im Bankabgleich als „Darlehen“ zuordnen, Stammkapital in Haben direkt buchen",
   ertragsteuern: () => "Steuern vom Einkommen – kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen",
-  umsatzsteuer: () => `Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „${DIRECT_BOOKINGS.ustVorauszahlung}“ zuordnen`,
+  umsatzsteuer: () => VAT_REASON,
   geldtransit: () => "Geldtransit – kein offener Posten; die Zahlung im Bankabgleich als „Geldtransit“ zuordnen",
 };
 const LOAN_REASON = "Darlehen – kein offener Posten; die Zahlung im Bankabgleich als „Darlehen“ zuordnen";
 
 /*
  * Steuern des Einzelunternehmers: Im Abgleich zählt die Gewerbesteuer als Ausgabe der alten Bücher, als Beleg übernommen
- * zöge Haben sie aber als Betriebsausgabe ab. Sie ist keine (§ 4 Abs. 5b EStG); Haben führt sie über „Steuerzahlung“ nur
+ * zöge Haben sie aber als Betriebsausgabe ab. Sie ist keine (§ 4 Abs. 5b EStG), ebenso wenig die nicht abziehbaren Zinsen und
+ * Zuschläge zu Steuern aus sevDesk (legacy-kontoart.ts); Haben führt sie über „Steuerzahlung“ nur
  * nachrichtlich. Einkommen- und Kirchensteuer sind privat (§ 12 Nr. 3 EStG); Lexoffice setzt dafür nicht immer „privat“.
  */
-const TRADE_TAX_REASON = "Gewerbesteuer – keine Betriebsausgabe, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
+const TRADE_TAX_REASON =
+  "Gewerbesteuer oder nicht abziehbare Nebenleistung zu Steuern – keine Betriebsausgabe, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
 const INCOME_TAX_REASON = "Einkommensteuer – privat, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
 
 function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
@@ -70,7 +74,7 @@ function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rec
 }
 
 const mixedReason = (voucher: LegacyVoucher) =>
-  `teils Privates, Darlehen oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
+  `teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
 
 function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
   // sevDesk: Kontoart je Position, auch mit Umsatzsteuer. Liegt nur ein Teil auf einem solchen Konto, lässt sich der Beleg
@@ -86,6 +90,26 @@ function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rech
     );
   return kind ? NEUTRAL_REASONS[kind](voucher.direction) : null;
 }
+
+/*
+ * Ein übernommener Beleg ist sofort gebucht, und Haben zieht von der Kategorie Bewirtung immer 70 % ab. Steht eine
+ * Position ohne abziehbare daneben auf dem Konto der nicht abziehbaren Bewirtung (etwa unangemessen hoch oder ohne Nachweis,
+ * § 4 Abs. 5 Satz 1 Nr. 2 EStG), wäre das zu viel; eine Kategorie ganz ohne Abzug hat Haben nicht. Nur bei EÜR: Mit Bilanz bucht die Übernahme
+ * Saldenvortrag an Verbindlichkeiten, der Aufwand steht in den alten Büchern (openingDocumentPosting).
+ */
+const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
+  ganz: "Ganz nicht abzugsfähige Bewirtung – Haben zöge 70 % als Betriebsausgabe ab; das Konto in sevDesk prüfen und die Buchung mit der Steuerberatung klären",
+  anteil:
+    "Mehr als 30 % der Bewirtung stehen auf dem Konto der nicht abzugsfähigen – Haben zöge 70 % der ganzen Bewirtung ab; in sevDesk prüfen und von Hand erfassen, sonst mit der Steuerberatung klären",
+  unklar:
+    "Bewirtung unklar – sevDesk nennt zum Konto die Nummern für abziehbare und für nicht abzugsfähige Bewirtung; in sevDesk prüfen, abziehbare von Hand erfassen, sonst mit der Steuerberatung klären",
+};
+
+/** Mehrere Kategorien, die sich nicht aufteilen lassen (takeoverPositions): Eine für alles stünde nach dem Übernehmen gesperrt in der EÜR */
+const POSITIONS_REASONS: Record<NonNullable<PositionsProblem>, string> = {
+  amounts: "Kategorien der Positionen passen nicht zu Netto und Steuersatz des Belegs",
+  unsplit: "Mehrere Kategorien ohne Betrag je Kategorie",
+};
 
 /**
  * Gutschriften übernimmt Haben nach ihrer Richtung (legacy-open-uebernahme.ts): die eines Lieferanten als Beleg mit negativen
@@ -111,17 +135,38 @@ export interface BlockerInput {
   effectiveGross: number;
   /** sevDesk-Gutschrift auf ein Buchungskonto ohne erkannte Art (altbestand-kontoart.ts) */
   accountingTypeUnclear: boolean;
+  /** Nicht abziehbare Bewirtung aus sevDesk ohne abziehbare daneben (nonDeductible in sevdesk-kategorie.ts) */
+  nonDeductible: NonDeductible;
+  /** Kategorien der Positionen eines Ausgabebelegs lassen sich nicht übernehmen (takeoverPositions) */
+  positionsProblem: PositionsProblem;
+  /** Am Tag nach dem Stichtag, an dem Haben die Übernahme bucht */
+  gewinnermittlung: Gewinnermittlungsart;
 }
 
 /** Warum sich ein Posten nicht übernehmen lässt; null = übernehmbar */
 export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string | null {
-  const { state, cutoff, hasPdf, fileState, accountKinds, rechtsform, effectiveGross, accountingTypeUnclear } = input;
+  const {
+    state,
+    cutoff,
+    hasPdf,
+    fileState,
+    accountKinds,
+    rechtsform,
+    effectiveGross,
+    accountingTypeUnclear,
+    nonDeductible,
+    positionsProblem,
+    gewinnermittlung,
+  } = input;
   const vat = vatPaymentBlocker(voucher, accountKinds);
   if (vat) return vat;
   const neutral = neutralBlocker(voucher, accountKinds, rechtsform) ?? ownerTaxBlocker(voucher, accountKinds, rechtsform);
   if (neutral) return neutral;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
+  if (nonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASONS[nonDeductible];
+  if (positionsProblem && gewinnermittlung === "euer")
+    return `${POSITIONS_REASONS[positionsProblem]} – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
   const type = typeBlocker(voucher.type, accountingTypeUnclear);
   if (type) return type;
   if (state.issue) return `Stand am Stichtag unklar (${state.issue}) – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;

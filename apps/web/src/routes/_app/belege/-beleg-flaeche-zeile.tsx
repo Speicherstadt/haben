@@ -47,8 +47,9 @@ export function flaechePunkt(f: DocumentFormState, data: Detail, p: PositionStat
   };
 }
 
-export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
-  const { readOnly, error, updatePosition, positionen } = f;
+export function FlaecheZeile({ f, p: zeile, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
+  const { readOnly, error, updatePosition, geltendePositionen: positionen } = f;
+  const p = positionen.find((x) => x.key === zeile.key) ?? zeile;
   // Wie beim Prozentsatz meldet die Zeile einen Fehler erst nach dem Verlassen, nicht beim ersten Tastendruck
   const [verlassen, setVerlassen] = useState(false);
   const basis = f.reverseCharge ? "netto" : f.basis;
@@ -89,7 +90,7 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
               aria-label={`Privat ${brutto ? "brutto" : "netto"} Position ${nummer}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
               value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
               placeholder="–"
-              aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
+              aria-describedby={entnahmeBetrag === null && !fehler && leer ? `${id}-hinweis` : undefined}
               readOnly
             />
           )}

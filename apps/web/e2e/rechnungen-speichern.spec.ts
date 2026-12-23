@@ -596,6 +596,49 @@ test("Stornierte Rechnung als Ersatz erneut ausstellen, Leistungszeitraum und Be
   await expect(ersatzAktion).toHaveCount(0);
 });
 
+test("0 % auf „Regulär“: Rückfrage vor dem Festschreiben, Abbrechen lässt den Entwurf, Bestätigen schreibt fest (#3550)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Beratung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1000,00");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await bezeichnungFeld(page, 2).fill("Gerichtskosten");
+  await page.getByLabel("Menge Position 2").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("120,00");
+  await pickOption(page.getByLabel("Steuersatz Position 2", { exact: true }), "0 %");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+
+  const festschreiben = page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" });
+  const rueckfrage = page.getByRole("dialog", { name: "Rechnung mit 0 % festschreiben?" });
+  await festschreiben.click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(rueckfrage).toContainText("120,00 €");
+
+  // Am Handy passt der Dialog ohne Querscrollen, beide Knöpfe sind zu sehen
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeInViewport({ ratio: 1 });
+  await expect(rueckfrage.getByRole("button", { name: "Trotzdem festschreiben" })).toBeInViewport({ ratio: 1 });
+  if (viewport) await page.setViewportSize(viewport);
+
+  // Der Fokus liegt auf „Abbrechen“: Enter bricht ab, der Entwurf bleibt
+  await expect(rueckfrage.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(rueckfrage).toHaveCount(0);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await expect(page.getByText(/Festgeschrieben/)).toHaveCount(0);
+
+  await festschreiben.click();
+  await bestaetigen(page, "Festschreiben");
+  await rueckfrage.getByRole("button", { name: "Trotzdem festschreiben" }).press("Enter");
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("1.310,00 €").first()).toBeVisible();
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
   await ohneAxeVerstoesse(page, ["/angebote", "/rechnungen"]);
 });

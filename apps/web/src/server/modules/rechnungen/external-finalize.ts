@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
+import { mitSperrPlatz } from "../../db/sperr-platz.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
+import { underSendLock } from "../elster/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -55,12 +57,23 @@ async function sentByMail(id: string): Promise<boolean> {
   return !!row;
 }
 
-/** Mail mit der Vorlage; ein Fehler macht das Festschreiben nicht rückgängig und steht in der Antwort */
-async function sendOnce(actor: string, id: string): Promise<Versand> {
+async function sendUnlessSent(actor: string, id: string): Promise<Versand> {
   if (await sentByMail(id)) return { status: "schon_gesendet" };
+  // Während des Wartens kann jemand die Rechnung in Haben storniert haben
+  const now = await getInvoice(id);
+  if (now && storniert(now.correctedBy)) return { status: "fehlgeschlagen", fehler: "Die Rechnung wurde inzwischen storniert. Keine Mail gesendet." };
+  const sent = await sendInvoiceMailWithTemplate(actor, id);
+  return sent.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: sent.error ?? "unbekannter Fehler" };
+}
+
+/**
+ * Mail mit der Vorlage, höchstens eine erfolgreiche je Rechnung (#3589): Unter der Sperre wartet ein gleichzeitiger Aufruf, bis
+ * der Versand des ersten in mail_log steht, und sieht dann, ob er noch nötig ist. Ein Fehler macht das Festschreiben nicht
+ * rückgängig und steht in der Antwort.
+ */
+async function sendOnce(actor: string, id: string): Promise<Versand> {
   try {
-    const sent = await sendInvoiceMailWithTemplate(actor, id);
-    return sent.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: sent.error ?? "unbekannter Fehler" };
+    return await mitSperrPlatz(() => underSendLock(`haben.rechnung-versand.${id}`, "send", () => sendUnlessSent(actor, id)));
   } catch (error) {
     return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand nach dem Festschreiben über die API", error) };
   }
@@ -80,8 +93,8 @@ async function draftProblem(invoice: Invoice, senden: boolean, auchUnbezahlt: bo
 /**
  * Festschreiben, nur auf dem geprüften Stand `version`. Hat jemand den Entwurf seit der Prüfung geändert, kommt
  * „geaendert“ zurück; hat ein anderer ihn schon festgeschrieben (etwa ein Wiederholen nach einer Zeitüberschreitung),
- * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfrage zur Kleinunternehmergrenze kann ein
- * Token nicht bestätigen: UmsatzgrenzeError wird zur 422.
+ * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfragen zur Kleinunternehmergrenze und zu 0 %
+ * kann ein Token nicht bestätigen: UmsatzgrenzeError und NullsatzError werden zur 422.
  */
 async function finalizeChecked(actor: string, id: string, umsatzStand: UmsatzStand, version: string): Promise<Invoice | "geaendert" | "festgeschrieben"> {
   try {

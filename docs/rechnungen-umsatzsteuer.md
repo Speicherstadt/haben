@@ -27,6 +27,8 @@ Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich
 | Inland: Steuerfrei mit Vorsteuerabzug, z. B. für die Luftfahrt | Steuerbefreiung nach § 4 Nr. 2 bis 7 UStG, etwa Lieferungen zur Ausrüstung oder Versorgung von Flugzeugen einer Fluggesellschaft, die überwiegend international fliegt ([§ 8 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__8.html)); der Vorsteuerabzug bleibt ([§ 15 Abs. 3 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)) | die Befreiungsvorschrift, die du auswählst oder einträgst |
 | Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du im Jahr der Leistung Kleinunternehmer bist oder warst, nach dem Stand am Jahresende; ohne Leistungsangabe zählt das Rechnungsdatum | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
 
+Bei 0 % auf „Regulär“ [fragt Haben vor dem Festschreiben nach](rechnungen.md#was-vor-dem-festschreiben-geprüft-wird). Steuerfreie Umsätze gehören auf eine eigene Rechnung mit Befreiung. Durchlaufende Posten ([§ 10 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html)) bildet Haben noch nicht ab.
+
 Außer bei „Regulär“ gilt:
 
 - Alle Positionen stehen auf 0 %; in PDF und Vorschau steht in der Spalte für den Steuersatz „–“.
@@ -42,7 +44,7 @@ Schreibst du einem Kunden immer mit derselben Behandlung, etwa Bauleistungen nac
 
 - Es ist nur eine Vorgabe. Ob die Voraussetzungen beim Kunden noch gelten, etwa seine Bescheinigung USt 1 TG, prüfst du am Beleg; beim Festschreiben gelten dieselben Prüfungen wie sonst.
 - Hast du im Beleg die Umsatzsteuer, die Befreiungsvorschrift oder den Hinweis selbst gewählt, bleibt die Umsatzsteuer, wenn du danach den Kunden wechselst. Ein gespeicherter Entwurf, eine gespeicherte Vorlage und eine Schlussrechnung behalten ihre Behandlung. Wechselst du sonst zu einem Kunden ohne Vorgabe, gilt wieder die aus den Einstellungen; Positionen, die eine Behandlung auf 0 % gesetzt hatte, stehen dann wieder auf 19 %, mit Kleinunternehmerregelung bleiben sie bei 0 %.
-- Passt die Vorgabe nicht zu deiner Einstellung zur Kleinunternehmerregelung, etwa die Bauleistung nach § 13b als Kleinunternehmer, gilt die aus den Einstellungen.
+- Passt die Vorgabe nicht zu deiner Einstellung zur Kleinunternehmerregelung, etwa die Bauleistung nach § 13b nach dem Wechsel zum Kleinunternehmer, gilt die aus den Einstellungen. Am Kontakt steht vor der Vorgabe dann „(gilt nicht)“, und in einer neuen Rechnung, einem Angebot oder einer wiederkehrenden Rechnung nennt ein Hinweis unter **Kunde** den Grund, solange du die Umsatzsteuer nicht selbst gewählt und den Beleg nicht gespeichert hast. Am Kontakt bleibt die Vorgabe erhalten: Wechselst du zurück, gilt sie wieder.
 
 ### Sonderfälle: was du prüfst und wo es gemeldet wird
 

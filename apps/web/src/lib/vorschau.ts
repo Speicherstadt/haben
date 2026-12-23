@@ -63,6 +63,15 @@ export function previewLayout(stored: PreviewMode | null, width: number | null, 
   return { canPin: true, pinned: mode === "angeheftet" };
 }
 
+/** Chrome mit gesperrten Websitedaten wirft schon beim Zugriff auf window.localStorage; dann gilt die Wahl bis zum Neuladen */
+export function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Lesen und Schreiben scheitern still, etwa im privaten Fenster: Dann gilt die Vorgabe nach Breite */
 export function readPreviewMode(storage: Pick<Storage, "getItem"> | undefined, key = PREVIEW_MODE_KEY): PreviewMode | null {
   try {
@@ -77,6 +86,66 @@ export function writePreviewMode(storage: Pick<Storage, "setItem"> | undefined, 
     storage?.setItem(key, mode);
   } catch {
     // Nur für dieses Mal: die Wahl gilt bis zum Neuladen
+  }
+}
+
+/** Auf welcher Seite des Formulars die Vorschau steht: der Beleg links, das Blatt einer Rechnung rechts */
+export type PreviewSide = "links" | "rechts";
+
+/** Schritt der Pfeiltasten: am Laptop gut 20 px */
+const SHARE_STEP = 0.02;
+
+/** Grenzen für den Anteil der Vorschau an der Breite ohne den Abstand (#3618), aus den Mindestbreiten von Vorschau und Formular */
+export function shareBounds(width: number, { formMinWidth, previewMinWidth, gap }: PreviewConfig): { min: number; max: number } {
+  const space = width - gap;
+  const min = previewMinWidth / space;
+  return { min, max: Math.max(min, (space - formMinWidth) / space) };
+}
+
+export function clampShare(share: number, width: number, config: PreviewConfig): number {
+  const { min, max } = shareBounds(width, config);
+  return Math.min(max, Math.max(min, share));
+}
+
+/** Spalten mit eigener Breite; `clamp` hält die Mindestbreiten auch, wenn das Fenster danach schmaler wird. Ohne sie gilt `styles.css` */
+export function previewColumns(share: number | null, { formMinWidth, previewMinWidth, gap }: PreviewConfig, side: PreviewSide): string | undefined {
+  if (share === null) return undefined;
+  const pane = `clamp(${previewMinWidth}px, calc((100% - ${gap}px) * ${share}), calc(100% - ${gap + formMinWidth}px))`;
+  return side === "links" ? `${pane} minmax(0, 1fr)` : `minmax(0, 1fr) ${pane}`;
+}
+
+/**
+ * Tasten des Griffs nach dem Muster „Window Splitter“ der WAI-ARIA APG (https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/):
+ * Die Pfeile verschieben die Grenze in ihre Richtung, Pos1 und Ende gehen an die Grenzen. Anders als dort
+ * klappt Enter nichts zu (dafür gibt es „Ausblenden“), sondern stellt wie der Doppelklick die Breite ab Werk her (null). undefined: keine Taste des Griffs.
+ */
+export function shareForKey(key: string, share: number, width: number, config: PreviewConfig, side: PreviewSide): number | null | undefined {
+  const wider = side === "links" ? "ArrowRight" : "ArrowLeft";
+  if (key === "Enter") return null;
+  if (key === "Home") return shareBounds(width, config).min;
+  if (key === "End") return shareBounds(width, config).max;
+  if (key === "ArrowLeft" || key === "ArrowRight") return clampShare(share + (key === wider ? SHARE_STEP : -SHARE_STEP), width, config);
+  return undefined;
+}
+
+const shareKey = (config: PreviewConfig) => `${config.key}-breite`;
+
+/** Der gemerkte Anteil; ohne ihn, mit Unsinn darin oder ohne Speicher gilt die Breite ab Werk */
+export function readPreviewShare(storage: Pick<Storage, "getItem"> | undefined, config: PreviewConfig): number | null {
+  try {
+    const share = Number(storage?.getItem(shareKey(config)) ?? Number.NaN);
+    return share > 0 && share < 1 ? share : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePreviewShare(storage: Pick<Storage, "setItem" | "removeItem"> | undefined, share: number | null, config: PreviewConfig): void {
+  try {
+    if (share === null) storage?.removeItem(shareKey(config));
+    else storage?.setItem(shareKey(config), String(Number(share.toFixed(4))));
+  } catch {
+    // Nur für dieses Mal: die Breite gilt bis zum Neuladen
   }
 }
 

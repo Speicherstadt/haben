@@ -262,6 +262,180 @@ describe.each(["SKR03", "SKR04"] as const)("Personenkonten im Buchungsstapel, %s
     expect(result).toEqual({ probleme: [`Buchung vom 01.09.2026 „Ohne Vorgang“: Konto ${s.forderungen} ohne Rechnung`] });
   });
 
+  describe("Sammelkreditor für Belege ohne Lieferant (#1439)", () => {
+    const SAMMELKREDITOR = 70000;
+    const ohneLieferant: PersonenkontoBezug = { vorgang: "Beleg „parkschein.jpg“", rolle: "kreditor", kontakt: null };
+    // Parkschein 11,90 € brutto, bezahlt; Tankquittung 23,80 € brutto, offen
+    const parkschein = entry(
+      "Parkschein",
+      [
+        [k.aufwand, 10_00, 0],
+        [k.vorsteuer, 1_90, 0],
+        [s.verbindlichkeiten, 0, 11_90],
+      ],
+      ohneLieferant,
+    );
+    const zahlung = entry(
+      "Zahlung Parkschein",
+      [
+        [s.verbindlichkeiten, 11_90, 0],
+        [k.bank, 0, 11_90],
+      ],
+      ohneLieferant,
+    );
+    const tankquittung = entry(
+      "Tankquittung",
+      [
+        [k.aufwand, 20_00, 0],
+        [k.vorsteuer, 3_80, 0],
+        [s.verbindlichkeiten, 0, 23_80],
+      ],
+      { vorgang: "Beleg „tanken.jpg“", rolle: "kreditor", kontakt: null },
+    );
+
+    it("setzt bei Beleg und Zahlung ohne Lieferanten den Sammelkreditor ein und merkt ihn nicht zum Festschreiben vor", () => {
+      const result = personenkontenEinsetzen([parkschein, zahlung, ...journal], s, SAMMELKREDITOR);
+      if (!("entries" in result)) throw new Error(result.probleme.join("\n"));
+      expect(result.entries.slice(0, 2).map((e) => e.lines.map((l) => l.account))).toEqual([
+        [k.aufwand, k.vorsteuer, "70000"],
+        ["70000", k.bank],
+      ]);
+      // Belege mit Lieferant behalten seinen Kreditor
+      expect(result.entries[6]!.lines.map((l) => l.account)).toEqual([k.aufwand, k.vorsteuer, "70087"]);
+      // Kein Kontakt trägt ihn, festgeschrieben wird nur, was an einem Kontakt steht
+      expect(result.verwendet).toEqual([
+        { rolle: "debitor", nummer: 10042 },
+        { rolle: "kreditor", nummer: 70087 },
+      ]);
+    });
+
+    it("liefert jeden Betrag nur einmal: Saldo des Sammelkreditors gleich dem Saldo des Sammelkontos, das Sammelkonto fehlt", () => {
+      const belege = [parkschein, zahlung, tankquittung];
+      const result = personenkontenEinsetzen(belege, s, SAMMELKREDITOR);
+      if (!("entries" in result)) throw new Error(result.probleme.join("\n"));
+      const { rows } = buildDatevBuchungsstapel(
+        {
+          beraterNr: "29098",
+          mandantNr: "55003",
+          fiscalYearStart: "2026-01-01",
+          dateFrom: "2026-01-01",
+          dateTo: "2026-12-31",
+          description: "x",
+          kontenrahmen: kr,
+          createdAt: new Date(2026, 0, 1),
+        },
+        result.entries,
+      );
+      const saldo = (account: string) =>
+        rows.reduce((sum, r) => sum + (r.account === account ? r.amount : 0) - (r.contraAccount === account ? r.amount : 0), 0);
+      const journalSaldo = belege.flatMap((e) => e.lines).reduce((sum, l) => sum + (l.account === s.verbindlichkeiten ? l.debit - l.credit : 0), 0);
+      // Offen bleibt die Tankquittung: 23,80 € im Haben, in Haben wie im Stapel
+      expect(journalSaldo).toBe(-23_80);
+      expect(saldo("70000")).toBe(journalSaldo);
+      expect(rows.some((r) => [r.account, r.contraAccount].includes(s.verbindlichkeiten))).toBe(false);
+    });
+
+    it("lehnt ohne Sammelkreditor wie bisher ab, mit derselben Meldung", () => {
+      expect(personenkontenEinsetzen([parkschein], s, null)).toEqual({ probleme: ["Beleg „parkschein.jpg“: ohne Lieferanten aus den Kontakten"] });
+      expect(personenkontenEinsetzen([parkschein], s)).toEqual({ probleme: ["Beleg „parkschein.jpg“: ohne Lieferanten aus den Kontakten"] });
+    });
+
+    it("lehnt weiter ab: Rechnung ohne Kunden, Lieferant ohne Kreditor, Sammelkonto ohne Vorgang", () => {
+      const result = personenkontenEinsetzen(
+        [
+          entry(
+            "Rechnung ohne Kunden",
+            [
+              [s.forderungen, 10_00, 0],
+              [k.erloese, 0, 10_00],
+            ],
+            { vorgang: "Rechnung RE-2026-0002", rolle: "debitor", kontakt: null },
+          ),
+          entry(
+            "Beleg Papier",
+            [
+              [k.aufwand, 10_00, 0],
+              [s.verbindlichkeiten, 0, 10_00],
+            ],
+            { vorgang: "Beleg ER-78", rolle: "kreditor", kontakt: { name: "Papierwerk Süd AG", nummer: null } },
+          ),
+          entry(
+            "Ohne Vorgang",
+            [
+              [s.verbindlichkeiten, 0, 10_00],
+              [k.bank, 10_00, 0],
+            ],
+            null,
+          ),
+          parkschein,
+        ],
+        s,
+        SAMMELKREDITOR,
+      );
+      expect(result).toEqual({
+        probleme: [
+          "Rechnung RE-2026-0002: ohne Kunden aus den Kontakten",
+          "Beleg ER-78: „Papierwerk Süd AG“ hat keinen Kreditor",
+          `Buchung vom 01.09.2026 „Ohne Vorgang“: Konto ${s.verbindlichkeiten} ohne Beleg`,
+        ],
+      });
+    });
+
+    it("setzt ihn auch bei Buchung und Storno ein, im selben Stapel und über die Jahresgrenze, wie den Kreditor eines Lieferanten", () => {
+      // Das Original stand vor dem Storno unstorniert auf dem Sammelkreditor im Stapel seines Zeitraums. Sein Storno gleicht
+      // ihn dort aus, auch in einem späteren Stapel, und ein erneuter Export des ersten Zeitraums bleibt bei ihm
+      const original = { ...parkschein, id: "a", storniert: true };
+      const storno = {
+        ...entry(
+          "Storno: Parkschein",
+          parkschein.lines.map((l): [string, number, number] => [l.account, l.credit, l.debit]),
+          ohneLieferant,
+        ),
+        id: "b",
+        reversesId: "a",
+      };
+      for (const stapel of [[original], [storno], [original, storno]]) {
+        const result = personenkontenEinsetzen(stapel, s, SAMMELKREDITOR);
+        if (!("entries" in result)) throw new Error(result.probleme.join("\n"));
+        const konten = result.entries.flatMap((e) => e.lines.map((l) => l.account));
+        expect(konten).toContain("70000");
+        expect(konten).not.toContain(s.verbindlichkeiten);
+        expect(result.verwendet).toEqual([]);
+      }
+      // Ohne Sammelkreditor bleiben beide auf dem Sammelkonto wie bisher (#452)
+      const ohne = personenkontenEinsetzen([original, storno], s, null);
+      if (!("entries" in ohne)) throw new Error(ohne.probleme.join("\n"));
+      expect(ohne.entries.flatMap((e) => e.lines.map((l) => l.account))).toEqual([
+        k.aufwand,
+        k.vorsteuer,
+        s.verbindlichkeiten,
+        k.aufwand,
+        k.vorsteuer,
+        s.verbindlichkeiten,
+      ]);
+    });
+
+    it("lässt Eröffnungsbuchungen auf dem Sammelkonto", () => {
+      const eroeffnung = {
+        ...entry(
+          "Eröffnung",
+          [
+            ["9000", 300_00, 0],
+            [s.verbindlichkeiten, 0, 300_00],
+          ],
+          null,
+        ),
+        eroeffnung: true,
+      };
+      const result = personenkontenEinsetzen([eroeffnung, parkschein], s, SAMMELKREDITOR);
+      if (!("entries" in result)) throw new Error(result.probleme.join("\n"));
+      expect(result.entries.map((e) => e.lines.map((l) => l.account))).toEqual([
+        ["9000", s.verbindlichkeiten],
+        [k.aufwand, k.vorsteuer, "70000"],
+      ]);
+    });
+  });
+
   it("lehnt ein Sammelkonto ab, das nicht zur Rolle des Vorgangs passt", () => {
     const result = personenkontenEinsetzen(
       [

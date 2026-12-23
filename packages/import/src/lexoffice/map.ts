@@ -92,11 +92,12 @@ export function lexToBasisPoints(percent: number): BasisPoints {
   return Math.round(percent * 100) + 0;
 }
 
-/** Kalenderdatum aus einem ISO-String, ohne Zeitzonenumrechnung. */
+/** Kalenderdatum aus einem ISO-String, ohne Zeitzonenumrechnung; einen Tag, den es nicht gibt (0000-00-00), gibt es nicht als Datum. */
 export function lexDate(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim());
-  return m ? m[1]! : null;
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(value?.trim() ?? "")?.[0];
+  if (!day) return null;
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day) ? day : null;
 }
 
 function addDays(isoDate: string, days: number): string {

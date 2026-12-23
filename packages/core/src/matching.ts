@@ -1,16 +1,20 @@
 import {
   GRUND_BETRAG_EXAKT,
+  GRUND_DATUM,
   GRUND_KORREKTURNUMMER,
   GRUND_RECHNUNGSNUMMER,
   GRUND_VERWENDUNGSZWECK,
   GRUND_ZEITRAUM,
   grundBestellnummer,
   grundReferenz,
+  PUNKTE_DATUM,
 } from "./matching-gruende.ts";
 import { formatEuro, type Cents } from "./money.ts";
 import type { VatPeriod } from "./period.ts";
 import { formatPercent, skontoGezogen, type SkontoZahlfrist } from "./skonto.ts";
 import { purposeNamesPeriod, saeumnisMonate, saeumniszuschlag } from "./ustva-posten.ts";
+import { compact, istLangeBestellnummer, purposeContainsNumber, words } from "./matching-text.ts";
+import { trefferRang, vergleicheRang } from "./matching-verteilen.ts";
 
 export interface MatchTransaction {
   bookingDate: string;
@@ -48,6 +52,11 @@ export interface OpenItem {
    * Plattform wie Etsy, Bestellnummer des Kunden, eigene Auftragsnummer)
    */
   orderReferences?: string[];
+  /**
+   * Davon die Bestellnummern, die noch an einer anderen Rechnung stehen oder deren Nummer sind, auch an einer bezahlten
+   * (Rahmenbestellung, Abschläge): Ohne Klick bucht Haben nicht auf sie (`mehrfacheNummern`)
+   */
+  sharedOrderReferences?: string[];
   /**
    * Nur bei Rechnungen aus einem Fremdsystem: Verwendungszweck der Rechnung (BT-83, #2554). Er zählt wie eine zweite
    * Rechnungsnummer, aber nur, wenn er unter allen offenen Posten eindeutig ist (`eindeutigeVerwendungszwecke`).
@@ -132,6 +141,8 @@ export interface Suggestion {
   reasons: string[];
   /** Betrag, der zugeordnet würde */
   amount: Cents;
+  /** Der Umsatz nennt den eindeutigen Verwendungszweck der Rechnung (BT-83), auch wenn `reasons` nur ihre Nummer nennt */
+  nenntVerwendungszweck?: true;
   /**
    * Nur bei Fremdwährung: Zahlung minus offener Betrag, wenn die Zahlung um höchstens 5 % abweicht. Dann lässt sich
    * die Abweichung als Kursdifferenz buchen.
@@ -154,34 +165,17 @@ function skontoTaken(tx: Pick<MatchTransaction, "amount" | "bookingDate">, item:
   return skontoGezogen(item.skonto, tx.bookingDate, tx.amount);
 }
 
-const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+const postenWoerter = new WeakMap<OpenItem, string[]>();
 
-const STOP_WORDS = new Set(["gmbh", "ag", "ug", "kg", "ohg", "mbh", "co", "und", "der", "die", "das", "ek", "se", "ltd", "inc"]);
-
-function words(value: string): Set<string> {
-  return new Set(
-    value
-      .toLowerCase()
-      .split(/[^a-zäöüß0-9]+/)
-      .filter((w) => w.length > 2 && !STOP_WORDS.has(w)),
-  );
+/** Wörter im Namen des Kunden oder Lieferanten, je Posten einmal zerlegt: suggestMatches läuft über viele Umsätze */
+function woerterDesPostens(item: OpenItem): string[] {
+  const woerter = postenWoerter.get(item) ?? [...words(item.partyName)];
+  postenWoerter.set(item, woerter);
+  return woerter;
 }
 
 export function daysBetween(a: string, b: string): number {
   return Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
-}
-
-/**
- * Rechnungsnummer im Verwendungszweck, unabhängig von Leerzeichen und Trennzeichen.
- * Direkt davor und danach darf keine Ziffer stehen, sonst steckte 2026-100 in 2026-1000.
- * Bei Bestellnummern gehören auch angrenzende Buchstaben zur Nummer (AU2026042 ist nicht AU2026042A).
- */
-export function purposeContainsNumber(purpose: string, number: string, boundary: "digits" | "alphanumeric" = "digits"): boolean {
-  const needle = compact(number);
-  if (needle.length < 3) return false;
-  const adjacent = boundary === "alphanumeric" ? "[a-z0-9]" : "[0-9]";
-  const pattern = new RegExp(`(?<!${adjacent})${[...needle].join("[^a-z0-9]*")}(?!${adjacent})`);
-  return pattern.test(purpose.toLowerCase());
 }
 
 /**
@@ -215,6 +209,10 @@ function eindeutigeVerwendungszwecke(items: readonly OpenItem[]): Set<string> {
 function umsatzNenntVerwendungszweck(tx: Pick<MatchTransaction, "purpose" | "bankReference" | "endToEndId">, zweck: string): boolean {
   return [tx.purpose, tx.bankReference, tx.endToEndId].some((value) => value && purposeContainsNumber(value, zweck, "alphanumeric"));
 }
+
+/** Ob der Umsatz den Verwendungszweck der Rechnung nennt und der an keinem anderen offenen Posten steht */
+const nenntEindeutigenZweck = (tx: MatchTransaction, { paymentReference: zweck }: OpenItem, eindeutige: Set<string>): boolean =>
+  !!zweck && eindeutige.has(compact(zweck)) && umsatzNenntVerwendungszweck(tx, zweck);
 
 /** Ein Grund für einen Vorschlag mit seinen Punkten */
 interface Hinweis {
@@ -264,13 +262,12 @@ function nummerHinweis(tx: MatchTransaction, item: OpenItem, korrektur: ZahlungM
   // „abzgl. Korrektur 2026-004“: Die Nummer der Korrektur zeigt so sicher auf die Rechnung wie ihre eigene
   if (korrektur?.corrections.some((k) => purposeContainsNumber(tx.purpose, k.number))) return [{ score: 40, reason: GRUND_KORREKTURNUMMER }];
   // Zählt wie die Rechnungsnummer, auch bei Teilbeträgen, aber nicht zusätzlich zu ihr
-  const zweck = item.paymentReference;
-  return wenn(zweck && verwendungszwecke.has(compact(zweck)) && umsatzNenntVerwendungszweck(tx, zweck), 40, GRUND_VERWENDUNGSZWECK);
+  return wenn(nenntEindeutigenZweck(tx, item, verwendungszwecke), 40, GRUND_VERWENDUNGSZWECK);
 }
 
 /**
- * Die Hinweise außer Betrag und Konto der Rechnung, in der Reihenfolge der Begründung: Überweisung aus Haben, Nummer,
- * Bestellnummer, IBAN, Name und bei Belegen das Datum
+ * Die Hinweise außer Betrag, Datum und Konto der Rechnung, in der Reihenfolge der Begründung: Überweisung aus Haben, Nummer,
+ * Bestellnummer, IBAN und Name; das Datum bei Belegen folgt in datumHinweis
  */
 function weitereHinweise(
   tx: MatchTransaction,
@@ -288,22 +285,23 @@ function weitereHinweise(
   // wenn mehrere Rechnungen denselben Betrag haben, und zählt deshalb wie die Referenz einer Überweisung aus Haben.
   // Nur bei exaktem Betrag: Gebühren, Gebühren-Gutschriften und der Ausgleich des Guthabens nach einer Erstattung nennen
   // dieselbe Bestellnummer, gehören aber nicht zur Rechnung (Teilzahlungen gibt es bei Plattformen nicht, der Verkauf kommt in voller Höhe).
-  const order = exact ? item.orderReferences?.find((r) => compact(r).length >= 5 && purposeContainsNumber(tx.purpose, r, "alphanumeric")) : undefined;
+  const order = exact ? item.orderReferences?.find((r) => istLangeBestellnummer(r) && purposeContainsNumber(tx.purpose, r, "alphanumeric")) : undefined;
   const ibanBekannt = iban && item.partyIbans.some((i) => i.replace(/\s/g, "").toUpperCase() === iban);
-  const datumPasst = item.type === "document" && [item.date, item.dueDate].some((d) => d && daysBetween(d, tx.bookingDate) <= 5);
   return [
     ...wenn(reference, 60, grundReferenz(reference ?? "")),
     ...nummerHinweis(tx, item, korrektur, verwendungszwecke),
     ...wenn(order, 60, grundBestellnummer(order ?? "")),
     ...wenn(ibanBekannt, 30, item.type === "document" ? "IBAN des Lieferanten" : "IBAN bekannt vom Kontakt"),
     ...wenn(
-      [...words(item.partyName)].some((w) => txWords.has(w)),
+      woerterDesPostens(item).some((w) => txWords.has(w)),
       15,
       "Name passt",
     ),
-    ...wenn(datumPasst, 10, "Datum passt (± 5 Tage)"),
   ];
 }
+
+const datumHinweis = (tx: MatchTransaction, { type, date, dueDate }: OpenItem): Hinweis[] =>
+  wenn(type === "document" && [date, dueDate].some((d) => d && daysBetween(d, tx.bookingDate) <= 5), PUNKTE_DATUM, GRUND_DATUM);
 
 /**
  * Vorschläge für einen Bankumsatz mit Begründung: Betrag, Rechnungsnummer im Verwendungszweck,
@@ -323,7 +321,10 @@ export function suggestMatches(tx: MatchTransaction, items: OpenItem[], limit = 
       continue;
     }
     const { hinweise: betrag, exact, nearRate, skonto, korrektur } = betragsPunkte(tx, item);
-    const hinweise = [...betrag, ...weitereHinweise(tx, item, { exact, korrektur, iban, txWords, verwendungszwecke })];
+    const ohneDatum = [...betrag, ...weitereHinweise(tx, item, { exact, korrektur, iban, txWords, verwendungszwecke })];
+    // Das Datum bringt nur 10 der nötigen 40 Punkte; für die meisten Posten fällt der Vergleich so weg
+    if (punkte(ohneDatum) < 30) continue;
+    const hinweise = [...ohneDatum, ...datumHinweis(tx, item)];
     // Ohne passenden Betrag nur mit starkem weiteren Hinweis vorschlagen
     if (punkte(hinweise) < 40) continue;
     // Das Konto der Rechnung ordnet nur unter den Vorschlägen; einen Vorschlag macht es nicht (Schwelle oben, #1887)
@@ -335,13 +336,18 @@ export function suggestMatches(tx: MatchTransaction, items: OpenItem[], limit = 
       score: punkte(alle),
       reasons: alle.map((h) => h.reason),
       amount,
+      ...(nenntEindeutigenZweck(tx, item, verwendungszwecke) ? { nenntVerwendungszweck: true } : {}),
       ...(nearRate ? { exchangeDifference: tx.amount - item.open } : {}),
       ...(skonto ? { skonto: item.open - tx.amount } : {}),
       ...(korrektur ? { corrections: korrektur.corrections, ...(korrektur.skonto ? { skonto: korrektur.skonto } : {}) } : {}),
     });
   }
 
-  return suggestions.sort((a, b) => b.score - a.score || a.item.date.localeCompare(b.item.date)).slice(0, limit);
+  return suggestions
+    .map((vorschlag) => ({ vorschlag, rang: trefferRang(tx, vorschlag) }))
+    .sort((a, b) => vergleicheRang(a.rang, b.rang))
+    .slice(0, limit)
+    .map(({ vorschlag }) => vorschlag);
 }
 
 /**
@@ -389,3 +395,6 @@ export * from "./matching-amazon.ts";
 export * from "./matching-direkt.ts";
 export * from "./matching-eindeutig.ts";
 export * from "./matching-gruende.ts";
+export * from "./matching-rueckbuchung.ts";
+export { fuegeNachRangEin, verteileVorschlaege } from "./matching-verteilen.ts";
+export { purposeContainsNumber } from "./matching-text.ts";

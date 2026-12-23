@@ -1,6 +1,6 @@
 /*
  * Belege: Hochladen, Auslesen (Extraktion), Buchen, Stornieren, Eingang per E-Mail (IMAP) und Dauerbelege; externe Referenz für Belege aus der
- * REST-API.
+ * REST-API, Ändern und Buchen mit Versionsprüfung für die REST-API (beleg-aendern.ts, beleg-freigabe.ts).
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
@@ -14,6 +14,7 @@ export {
   queueExtraction,
   reextractQueued,
   resumeExtractionQueue,
+  startExtractionRetries,
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
@@ -47,7 +48,7 @@ export {
   vorlagenZumSha,
   zustandVon,
 } from "./vorlagegrundlage.ts";
-export { type Lieferant, supplierCategory, supplierPayment } from "./vorschlaege.ts";
+export { type Lieferant, positionsvorschlaege, supplierCategory, supplierPayment } from "./vorschlaege.ts";
 export {
   cancelDocument,
   cancellationInputSchema,
@@ -59,7 +60,8 @@ export {
 } from "./cancellation.ts";
 export { extractionAvailable, extractionSettings } from "./extraction.ts";
 export { anthropicKeySchema, deleteExtractionKey, saveExtractionKey, storedExtractionSchema } from "./extraction-key.ts";
-export { loadExtractionLimits, queueOverview, type QueueOverview } from "./extraction-queue.ts";
+export { loadExtractionLimits, nextExtractionAttempt, queueOverview, type QueueOverview } from "./extraction-queue.ts";
+export { kiIbanAbweichung, type KiIbanAbweichung } from "./ki-iban-abgleich.ts";
 export { supplierSuggestion, type SupplierSuggestion } from "./lieferantenvorschlag.ts";
 export {
   belegKategorie,
@@ -69,6 +71,7 @@ export {
   positionenAusBeleg,
   positionenJeBeleg,
   privatteil,
+  schreibePositionen,
   schreibePositionenAusBeleg,
   type Belegposition,
   type DocumentSplit,
@@ -145,3 +148,6 @@ export {
 } from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";
 export { belegBezahltMelden } from "./webhook-bezahlt.ts";
+export { belegMitVersionAendern } from "./beleg-aendern.ts";
+export { belegBuchungsvorschau, belegMitVersionBuchen } from "./beleg-freigabe.ts";
+export { belegVersion, type FreigabeAblehnung } from "./beleg-version.ts";

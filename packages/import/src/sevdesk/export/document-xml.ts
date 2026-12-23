@@ -10,7 +10,13 @@ import type { SevExportDirection, SevExportDocument } from "./types.ts";
 
 export type DocumentXml = { ok: true; documents: SevExportDocument[]; hints: string[] } | { ok: false; reason: string };
 
-const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "", removeNSPrefix: true });
+// Nur die gelesenen Attribute und kein Pfad je Knoten: Sonst wächst die Zeit mit Attributen mal Textstücken und mit der Länge der Namen
+const parser = new XMLParser({
+  ignoreAttributes: (name) => !["generatingSystem", "guid", "type", "name"].includes(name),
+  attributeNamePrefix: "",
+  removeNSPrefix: true,
+  jPath: false,
+});
 
 const asArray = (value: unknown): unknown[] => (value === undefined || value === null ? [] : Array.isArray(value) ? value : [value]);
 const record = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
@@ -63,7 +69,6 @@ export function parseDocumentXml(bytes: Uint8Array, archive: string): DocumentXm
       direction: directionOf(text(element.type), archive),
       fileName,
       archive,
-      element,
       ...(new Set(dateinamen.filter(Boolean)).size > 1 ? { ambiguousFile: true as const } : {}),
     });
   }

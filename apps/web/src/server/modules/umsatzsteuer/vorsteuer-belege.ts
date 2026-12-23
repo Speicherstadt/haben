@@ -20,6 +20,7 @@ import {
 import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { abzugZeilen } from "./abzug-zeilen.ts";
+import { einfuhrAusPositionen } from "./einfuhr-zeilen.ts";
 import { entnahmeZeilen } from "./entnahme-zeilen.ts";
 import { gutschriftAnteile } from "./gutschrift.ts";
 import { ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
@@ -111,6 +112,7 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
       base: 0,
       tax: sign * (a.base + a.tax),
     }));
+  einfuhr.push(...(await einfuhrAusPositionen(amounts, q)));
   return { inputTax, reverseCharge, igErwerb, einfuhr };
 }
 

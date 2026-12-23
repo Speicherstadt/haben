@@ -148,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
 
   it("eine Rechnung ohne Leistungseinträge bekommt keinen Nachweis", async () => {
     const draft = await entwurfOhneLeistungen();
-    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
     expect(await attachments.listInvoiceAttachments(draft.id)).toEqual([]);
   });
 
@@ -180,7 +180,7 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
       await attachments.addInvoiceAttachment(actor, draft.id, { filename: `anhang-${i}.pdf`, bytes: pdf });
     }
     expect(await invoices.finalizeIssues(draft.id)).toEqual([]);
-    expect((await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).status).toBe("final");
+    expect((await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true })).status).toBe("final");
     expect(await attachments.listInvoiceAttachments(draft.id)).toHaveLength(10);
   });
 
@@ -203,6 +203,54 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
     await sql`update invoice_lines set quantity = quantity / 2 where invoice_id = ${korrektur.id}`;
     await invoices.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
     expect((await attachments.listInvoiceAttachments(korrektur.id)).map((a) => a.sha256)).toEqual([nachweis!.sha256]);
+  });
+
+  describe("Von und Bis (#2572)", () => {
+    const mitZeit = () => ({ contactId: kunde, workedOn: "2026-03-02", startMinute: 540, endMinute: 630, description: "Konzept Datenmodell" });
+    const abgerechnet = async () => {
+      const id = await entries.createServiceEntry(actor, mitZeit());
+      const { invoiceId } = await abrechnen.billServiceEntries(actor, { contactId: kunde, entryIds: [id] }, heute);
+      return { id, invoiceId };
+    };
+    const aendern = (id: string) =>
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        await tx`update service_entries set start_minute = 600, end_minute = 690 where id = ${id}`;
+      });
+
+    it("der Nachweis bekommt die Uhrzeiten, die Einträge eines Tages nach Beginn", async () => {
+      const spaet = await entries.createServiceEntry(actor, { ...mitZeit(), startMinute: 840, endMinute: 900 });
+      const frueh = await entries.createServiceEntry(actor, mitZeit());
+      const ohne = await entries.createServiceEntry(actor, { contactId: kunde, workedOn: "2026-03-02", minutes: 30 });
+      const { invoiceId } = await abrechnen.billServiceEntries(actor, { contactId: kunde, entryIds: [spaet, frueh, ohne] }, heute);
+      await invoices.finalizeInvoice(actor, invoiceId, kleinunternehmerStand);
+      expect((seen.final[0] as { entries: { startMinute: number | null }[] }).entries.map((e) => e.startMinute)).toEqual([540, 840, null]);
+      expect((await abrechnen.serviceEntriesOfInvoice(invoiceId)).map((e) => [e.startMinute, e.endMinute])).toEqual([
+        [540, 630],
+        [840, 900],
+        [null, null],
+      ]);
+    });
+
+    it("sind nach dem Festschreiben gesperrt, auch an der Anwendung vorbei, und nach dem Storno wieder frei", async () => {
+      const { id, invoiceId } = await abgerechnet();
+      await invoices.finalizeInvoice(actor, invoiceId, kleinunternehmerStand);
+      await expect(aendern(id)).rejects.toThrow(/unveränderlich/);
+      await expect(entries.updateServiceEntry(actor, id, { ...mitZeit(), startMinute: 600, endMinute: 690 })).rejects.toThrow(/Storno/);
+      await entries.upsertExternalServiceEntry(actor, { ...mitZeit(), source: "kimai", externalId: "neu" });
+      await invoices.cancelInvoice(actor, invoiceId, heute);
+      await aendern(id);
+      expect(await entries.getServiceEntry(id)).toMatchObject({ startMinute: 600, endMinute: 690 });
+    });
+
+    it("stehen weder in der Rechnungsposition noch in der E-Rechnung", async () => {
+      const { invoiceId } = await abgerechnet();
+      await invoices.finalizeInvoice(actor, invoiceId, kleinunternehmerStand);
+      const [zeile] = await sql`select xml from invoices where id = ${invoiceId}`;
+      const positionen = await sql`select description from invoice_lines where invoice_id = ${invoiceId}`;
+      expect(zeile!.xml).toContain("CrossIndustryInvoice");
+      expect(`${zeile!.xml} ${positionen.map((p) => p.description).join(" ")}`).not.toMatch(/9:00|10:30/);
+    });
   });
 
   describe("zum Entwurf ansehen (#2397)", () => {

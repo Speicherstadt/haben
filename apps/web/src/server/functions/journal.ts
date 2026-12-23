@@ -5,6 +5,7 @@ import {
   bucheUmlage,
   umlageSchema,
   createManualEntry,
+  karteAufAbrechnung,
   knownAccounts,
   loadJournal,
   manualEntrySchema,
@@ -41,6 +42,7 @@ export const getManualEntryForm = createServerFn({ method: "GET" })
       bilanzEinstieg: company.bilanzEinstieg,
       wirtschaftsjahrBeginn: company.wirtschaftsjahrBeginn,
       kleinunternehmer: company.kleinunternehmer,
+      karteAufAbrechnung: await karteAufAbrechnung(),
       // GbR: Gesellschafter einer Buchung auf ein Privatkonto (#2540)
       gbrPartners: company.rechtsform === "gbr" ? await listGbrPartners() : null,
       accounts: knownAccounts(company.kontenrahmen),

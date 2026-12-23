@@ -135,6 +135,14 @@ export const DURCHLAEUFE = {
   "steuerbefreiung-auswahl": 96,
   // Abgang/Privatnutzung/Leasing/BWA aus belege-steuern-anlagen getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
   "belege-steuern-anlagen-nutzung": 97,
+  // Tags an Kontakten (#2377): Feld, Filter der Liste und Verwaltung in den Einstellungen, eigene Daten von Anfang an
+  "kontakte-tags": 98,
+  // Hinweis auf eine abweichende IBAN aus der KI-Auslesung (#487): In belege-steuern-bank läge der Abschnitt über 240 s (e2e/dauern.ts)
+  "belege-steuern-ki-iban": 99,
+  // Kostenstellen und die Lage von „davon privat“ aus belege-steuern-vorsteuer getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "belege-steuern-kostenstellen": 100,
+  // Kategorie, Privatanteil und Dauerbelege aus belege-steuern-belege getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "belege-steuern-kategorien": 101,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -145,13 +153,16 @@ export type Durchlauf = keyof typeof DURCHLAEUFE;
  */
 export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-belege": "belege-steuern",
+  "belege-steuern-kategorien": "belege-steuern",
   "belege-steuern-erklaerungen": "belege-steuern",
   "belege-steuern-bank": "belege-steuern",
+  "belege-steuern-ki-iban": "belege-steuern",
   "belege-steuern-einstellungen": "belege-steuern",
   "belege-steuern-steuersatz": "belege-steuern",
   "belege-steuern-handy": "belege-steuern",
   "belege-steuern-positionen": "belege-steuern",
   "belege-steuern-vorsteuer": "belege-steuern",
+  "belege-steuern-kostenstellen": "belege-steuern",
   "belege-steuern-anlagen": "belege-steuern",
   "belege-steuern-anlagen-nutzung": "belege-steuern",
   "belege-steuern-fremdwaehrung": "belege-steuern",
@@ -214,6 +225,7 @@ export const MIT_DATEN_DATEIEN = [
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
   "kontakt-umsatzsteuer.spec.ts",
+  "kontakt-zahlungsziel.spec.ts",
   "kopfzeile.spec.ts",
   "layouts.spec.ts",
   "liquiditaet.spec.ts",
@@ -229,6 +241,7 @@ export const MIT_DATEN_DATEIEN = [
   "steuerberatung.spec.ts",
   "theme-picker.spec.ts",
   "verfahrensdokumentation.spec.ts",
+  "vorschau-breite.spec.ts",
   "vorschau.spec.ts",
   "webhooks.spec.ts",
   "zahlungsziel-vorlagen.spec.ts",

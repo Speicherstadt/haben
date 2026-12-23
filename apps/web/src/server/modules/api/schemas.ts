@@ -82,7 +82,7 @@ export const lineInputSchema = z
     // Die Felder kommen aus @haben/core (zod/mini) und kennen kein .describe; z.describe als Prüfung gibt es für beide
     quantity: lineFields.quantity.check(z.describe("Menge in Tausendsteln: 1 Stück = 1000, 1,5 Stunden = 1500")),
     unit: lineFields.unit.check(
-      z.describe("Einheit: Std., Tag, Monat, Stk., Psch., km oder die Bezeichnung einer eigenen Einheit (Einstellungen › Rechnungen › Einheiten)"),
+      z.describe("Einheit: Std., Tag, Monat, Stk., Psch., km oder die Bezeichnung einer eigenen Einheit (Einstellungen › Stammdaten › Einheiten)"),
     ),
     unitPrice: lineFields.unitPrice.check(z.describe("Einzelpreis in Cent, netto oder brutto je nach priceMode")),
     taxRate: lineFields.taxRate.check(z.describe("Steuersatz in Basispunkten: 1900 = 19 %, 700 = 7 %, 0")),
@@ -92,6 +92,7 @@ export const lineInputSchema = z
       "Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); ihr Anteil steht dann unter den Summen und im XML. Fehlt = nein",
     ),
     heading: lineFields.heading.describe("Überschrift als eigene Zeile über der Position im PDF; leer = keine"),
+    textAfter: lineFields.textAfter.describe("Textzeile nach der Position im PDF, ohne Menge und Preis, im XML ein Hinweis (BT-22); leer = keine"),
     subtotalAfter: lineFields.subtotalAfter.describe("Zwischensumme nach der Position im PDF: Beträge seit der vorigen. Fehlt = nein"),
     hidePrice: lineFields.hidePrice.describe(
       "Einzelpreis, Betrag und Rabatt im PDF leer; die E-Rechnung (XML) nennt nur die Pauschale der Positionen ohne Preis bis zur nächsten Überschrift oder Zwischensumme, je Steuersatz. Fehlt = nein",
@@ -110,7 +111,7 @@ const draftApiFields = {
   serviceFrom: draftFields.serviceFrom,
   serviceTo: draftFields.serviceTo,
   replacesInvoiceId: draftFields.replacesInvoiceId.describe("Rechnungsaustausch: UUID der bereits stornierten Rechnung; null entfernt den Bezug"),
-  paymentTermDays: draftFields.paymentTermDays.describe("Zahlungsziel in Tagen, Vorgabe aus den Firmendaten"),
+  paymentTermDays: draftFields.paymentTermDays.describe("Zahlungsziel in Tagen, Vorgabe vom Kontakt, sonst aus den Firmendaten"),
   paymentMethod: z
     .enum(INVOICE_PAYMENT_METHODS)
     .describe("Zahlungsart; bereits_bezahlt erfordert paidVia und paidOn, lastschrift ein Mandat des Kunden und kein Skonto"),
@@ -191,6 +192,7 @@ const lineSchema = z.object({
   net: inCents(z.number().int()).describe("Zeilennetto in Cent"),
   arbeitskosten: z.boolean().describe("Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG)"),
   heading: z.string().describe("Überschrift über der Position im PDF; leer = keine"),
+  textAfter: z.string().describe("Textzeile nach der Position im PDF, ohne Menge und Preis; leer = keine"),
   subtotalAfter: z.boolean().describe("Zwischensumme nach der Position im PDF"),
   hidePrice: z.boolean().describe("Preis ausgeblendet; im XML in einer Pauschale mit den Positionen ohne Preis bis zur Überschrift oder Zwischensumme"),
 });

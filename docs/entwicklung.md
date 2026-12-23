@@ -139,7 +139,8 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | --- | --- |
 | `bun run dev` | Dev-Server der Web-App auf Port 3000 (Vite) |
 | `bun run build` | Baut die Web-App (`apps/web/.output`) |
-| `bun run typecheck` | `tsc -p .` in jedem Paket (TypeScript 7, der Compiler in Go), in `apps/web` zusätzlich `tsc -p e2e` für die Ende-zu-Ende-Tests und beide Playwright-Konfigurationen, danach `tsc -p deploy` für das Werkzeug in `deploy/instanzen` (kein Workspace, Gründe in `deploy/tsconfig.json`) und den [Compose-Generator](compose-generator.md), zuletzt `tsc -p scripts` für die Skripte unter `scripts/` |
+| `bun run typecheck` | `bun check` in jedem Paket, in `apps/web` zusätzlich für `e2e` (Ende-zu-Ende-Tests und beide Playwright-Konfigurationen), danach für `deploy` (das Werkzeug in `deploy/instanzen`, kein Workspace, Gründe in `deploy/tsconfig.json`, und den [Compose-Generator](compose-generator.md)) und für die Skripte unter `scripts/`. [`bun check`](https://bun.com/docs/runtime/check) meldet dieselben Fehler wie `tsc` aus TypeScript 7.1, braucht aber viel weniger Zeit und Speicher; `--no-script`, damit nie ein Skript namens `check` statt der Prüfung läuft |
+| `bun run typecheck:tsc` | Dieselben Projekte mit `tsc` (TypeScript 7, der Compiler in Go); läuft in der CI als Gegenprobe zu `bun check` |
 | `bun run lint` | Biome über das ganze Repository (Lint und Formatierung), danach Modulgrenzen, Seitenabdeckung, Dateigröße, 4px-Raster, natives Aufklappen, `let`, Einheiten und Skills ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)) |
 | `bun run format` | Formatiert JavaScript, TypeScript und JSON mit Biome |
 | `bunx knip@5.88.1 --include files,dependencies,unlisted` | Unbenutzte Dateien und Abhängigkeiten (Einstiegspunkte in `knip.jsonc`); nicht in der CI, vor dem Löschen mit `git grep` gegenprüfen |
@@ -202,6 +203,7 @@ TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun --bun vit
 Die Integrationstests in `apps/web/src/server` brauchen `TEST_DATABASE_URL`, sonst werden sie übersprungen.
 
 - **Datenbank je Worker:** Jeder Worker klont seine Datenbank neben der genannten einmal aus der migrierten Vorlage, leert sie zwischen Testdateien per `DELETE` und stellt Startzeilen der Migrationen sowie alle Sequenzen wieder her; ändert ein Test Schema, Defaults, Constraints, Trigger, Funktionen, Rollen, Schemata oder Datenbank-Parameter, klont der nächste Aufruf selbsttätig neu (`apps/web/src/server/test-db.ts`). Auch `leeren` löscht für bekannte Tabellen der Vorlage per `DELETE` statt `TRUNCATE`.
+- **Umgebung:** Vor jeder Testdatei ersetzt `apps/web/src/server/test-setup.ts` `DATABASE_URL` und den Belegordner durch Werte für Tests und setzt die übrigen Pflichtvariablen der App. Die Datenbank aus deiner `.env` oder dem Dev-Container erreicht so kein Test, auch wenn er Module mit Datenbankzugriff statisch importiert. Übergibt ein Test einem Skript eine eigene Umgebung (`env`) ohne `...process.env`, gehört `--no-env-file` dazu: Aus `apps/web` gestartet liest Bun die fehlenden Variablen sonst aus `apps/web/.env`.
 - **Platzhalter-PDF:** Um bei den fünf Belegarten ohne eigenes Layout (Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Entwurfsvorschauen) nicht jedes Mal Typst samt Schriften zu starten, setzt `setupTestDb()` ein minimales Platzhalter-PDF (XML und Einbettung laufen weiter echt); Tests, die PDF-Inhalt, Schriften oder Bilder prüfen, rufen `setupTestDb({ echtePdf: true })` auf.
 - **Rechte:** Der Benutzer braucht `CREATEDB` und, damit die Tests gesperrte Tabellen leeren können, Superuser-Rechte. Der aus `compose.yml` hat beides.
 
@@ -320,7 +322,18 @@ Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was ein
   - Ein Durchlauf kann einen zweiten Stand sichern, `abzugSichern("<durchlauf>", page.context(), "<stand>")`, den Abschnitte mit `abzugEinspielen("<durchlauf>", "<abschnitt>", "<stand>")` übernehmen, etwa `gmbh` für `gmbh-geschaeftsbrief` und `gmbh-abschluss`. Die Tests vor dem zweiten Stand verlängern den Durchlauf. Das lohnt sich, solange er nicht länger braucht als der längste Durchlauf ohne Abschnitte in seinem Teil der CI: Alle Abschnitte beginnen erst, wenn diese fertig sind (`e2e/zuschnitt.ts`).
 - **`ohne-daten`** für Tests, die keine Daten brauchen.
 
-Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn er dessen Daten braucht, neue Daten dafür in `e2e/grundbestand/`. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist (`aufgeklappt`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
+Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn er dessen Daten braucht, neue Daten dafür in `e2e/grundbestand/`. Er wartet auf Ereignisse (`e2e/warten.ts`), nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage):
+
+- auf die Hydrierung: `gehe`, `warteAufHydrierung`
+- nach einer Navigation im Browser auf die geladene Seite: `warteAufSeite`
+- nach dem Klick auf einen Bankumsatz, bis er im Panel steht: `umsatzWaehlen` in `e2e/bank-panel.ts`
+- nach Speichern oder Buchen auf die Server-Functions: `mitServerAufrufen`
+- nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist: `aufgeklappt`
+- auf eine Antwort des Servers: `page.waitForResponse`
+- auf das, was die Seite danach zeigt: Assertionen wie `toBeVisible`, `expect.poll`
+- auf Zeit, die in der App vergehen muss: `page.clock`
+
+Soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen.
 
 Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEigenenServer` und `warteAufServer` aus `e2e/eigener-server.ts`: Endet der Server vorzeitig, scheitert das Warten sofort mit Exit-Code und Ausgabe.
 
@@ -332,11 +345,22 @@ Ein Teil mit Abschnitten von `rechnungen` oder `belege-steuern` hat nur die eine
 
 `E2E_TEIL=<k>/<n> bun run e2e` startet nur die Projekte und Server des k-ten von n Teilen, `E2E_TEIL=<name>` einen Teil aus `NACHTLAUF_TEILE` (`barrierefreiheit-voll`, `handy-webkit`); ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
-`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
+`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit`, `search-messung.test.ts` und alle Teile samt SSO gegen den [vorab übersetzten Server](#vorab-übersetzter-server) (`e2e-aot`) prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
-- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in `MIT_DATEN_DATEIEN`, ein neuer Durchlauf in `DURCHLAEUFE`; verteilt werden sie von selbst. Liegt die Schätzung eines Teils mehr als 5 % über 5 Minuten oder, wenn die länger ist, über der längsten Einheit allein, schlägt `e2e-teile.test.ts` fehl: dann eine Zahl mehr in die Matrix von `e2e-teil` in `ci.yml` oder das längste Projekt teilen.
-- **Ziel:** jeder E2E-Job unter 5 Minuten; ab 4:30 warnt der Lauf. Ein Teil ist nie kürzer als sein längstes Projekt (ein Abschnitt samt seinem Durchlauf), denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker. Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Darüber wird der Job rot; Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`). Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
-- **Bericht und Traces** hängen als Artefakt `e2e-bericht-teil-<teil>` (`ci.yml`) bzw. `e2e-bericht-barrierefreiheit-voll` und `e2e-bericht-handy-webkit` (`ci-voll.yml`) am Lauf.
+- **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in `MIT_DATEN_DATEIEN`, ein neuer Durchlauf in `DURCHLAEUFE`; verteilt werden sie von selbst. Liegt die Schätzung eines Teils mehr als 5 % über 5 Minuten oder, wenn die länger ist, über der längsten Einheit allein, schlägt `e2e-teile.test.ts` fehl: dann eine Zahl mehr in die Matrix von `e2e-teil` in `ci.yml` und von `e2e-aot` in `ci-voll.yml` (dort auch die Gesamtzahl in `E2E_TEIL`) oder das längste Projekt teilen.
+- **Ziel:** jeder E2E-Job in `ci.yml` unter 5 Minuten; ab 4:30 warnt der Lauf. Ein Teil ist nie kürzer als sein längstes Projekt (ein Abschnitt samt seinem Durchlauf), denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker. Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Darüber wird der Job rot; Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`). Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
+- **Bericht und Traces** hängen als Artefakt `e2e-bericht-teil-<teil>` (`ci.yml`) bzw. `e2e-bericht-barrierefreiheit-voll`, `e2e-bericht-aot-<teil>` und `e2e-bericht-handy-webkit` (`ci-voll.yml`) am Lauf.
+
+### Vorab übersetzter Server
+
+Das Image enthält den Server ein zweites Mal, vorab in Maschinencode übersetzt ([Bun, AOT](https://bun.com/docs/compiler/aot)); mit `HABEN_AOT=ja` startet ihn der Entrypoint. `scripts/container/aot.ts` baut ihn aus `apps/web/.output`. Für die Ende-zu-Ende-Tests kommt `e2e/aot-vorab.ts` hinein. Sie lädt vor der App, was beim normalen Server `--preload` lädt:
+
+```sh
+bun run build && bun scripts/container/aot.ts --vorab apps/web/e2e/aot-vorab.ts
+E2E_SERVER_COMMAND="bun --aot-program-file .output/haben-server.aot" bun run e2e --project=<projekt>
+```
+
+Liest der Server eine Datei neben sich, muss sie in `assets` in `aot.ts` stehen, sonst fehlt sie nur in diesem Programm.
 
 ### Laufzeiten der Tests
 
@@ -532,6 +556,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 - **Server-Funktionen bleiben dünn:** In `apps/web/src/server/functions/` hängt jede Funktion mit Daten `authMiddleware` an, validiert die Eingabe mit Zod und ruft die Logik im passenden Modul unter `apps/web/src/server/modules/` auf.
 - **Modulgrenzen:** Aus einem anderen Modul nur über dessen `index.ts` importieren; die Prüfung in `scripts/modulgrenzen/` bricht `bun run lint` und damit die CI sonst ab ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)). Fehlt dort ein Name, ergänze ihn in der `index.ts`. Ein Modul importiert nur Module, die in `scripts/modulgrenzen/schichten.ts` vor ihm stehen. Neuer Code gehört in das Modul, dessen Tabellen er schreibt ([Module im Server](architektur.md#module-im-server)).
 - **ERiC nie im App-Prozess:** Jeder Aufruf geht über einen kurzlebigen Kindprozess (`packages/elster/src/worker.ts`).
+- **Kein `void` vor einer Abfrage:** Drizzle schickt eine Abfrage erst bei `await`, `.then(…)` oder `.catch(…)` ab, `void db.update(…)` speichert also nie etwas. Kann der Aufrufer nicht warten, hängt `.catch(…)` mit einem Eintrag im Log daran. `bun run lint` meldet `void` vor einer solchen Abfrage über `db` oder `tx`.
 - **Teure Lesezugriffe ohne JIT:** Abfragen mit korrelierten Unterabfragen über alle Archivbelege (`effectivePayment` und Verwandte aus `modules/auswertungen/`) schätzt PostgreSQL mit Kosten, die mit dem Quadrat der Belege wachsen. Über `jit_above_cost` kompiliert es dann Hunderte Funktionen: Bei 1000 Belegen dauerte der Abgleich je Jahr so gut 3 s statt 14 ms. Solche Abfragen laufen über `ohneJit` (`apps/web/src/server/db/ohne-jit.ts`), das `jit` nur für die eigene Transaktion abschaltet; `apps/web/src/server/modules/archiv/archiv-jit.test.ts` prüft die Pläne mit `auto_explain`. Der DATEV-Jahresabgleich gleicht Belegnummern über eindeutige Schlüssel ab. So kann er alle Nummernvarianten aus sevDesk prüfen, ohne je Buchung erneut den Belegbestand zu lesen.
 
 ### Code und Werkzeuge
@@ -563,6 +588,11 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
         - Was ein Werkzeug oder Standard vorschreibt, bleibt, in jeder Schreibweise: Routen nach TanStack Router, `SKILL.md`, Felder nach OAuth wie `redirect_uris`.
         - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
     - Bestehende Namen werden nicht nur wegen der Sprache oder Schreibweise umbenannt.
+- **Dateinamen:** `<Art>-<Nummer oder Zeitraum>[-<Zusatz>][-<Betrieb>].<Endung>`, deutsch oder in der Sprache des Belegs, Wörter mit `-` verbunden: `Rechnung-RE-2026-1-Muster-GmbH.pdf`, `BWA-2026-03-Muster-GmbH.pdf` (#2535).
+    - Den Betrieb nennt, was das Haus verlässt: der Name aus den Firmendaten wie auf dem Beleg, mit Rechtsform und Umlauten, bei einem festgeschriebenen Beleg der dort gespeicherte; die Mahnung speichert ihn nicht und nimmt den heutigen. Verkaufsbelege benennt `companyFilename` (`packages/dokumente/src/dateiname.ts`); `fileSafe` ersetzt Leerraum und Zeichen, die in Dateinamen nicht gehen. `companyFilename` fasst dazu freistehende Trenner im Betrieb zusammen und kürzt ihn über 200 Byte.
+    - Ohne Betrieb bleiben Lieferschein und Stundennachweis als Anhang einer Rechnung (ihr Name ist mit ihr versiegelt), Entwürfe sowie interne Dateien wie das Jahresarchiv.
+    - Noch nicht nennen ihn (#2535): Lohnkonto, Entgeltabrechnung, Lohnsteuerbescheinigung, Steuerbescheinigung, EÜR, Saldenliste und Kontenblatt, Feststellung und Gewerbesteuer der GbR, Jahresaufstellung zum Arbeitszimmer, Bilanz zur Hinterlegung und Gesellschafterbeschluss.
+    - Gibt ein Format den Namen vor, gilt dieser: `EXTF_…` (DATEV), `UStVA_…` (Mein ELSTER).
 
 ### Oberfläche und Belegvorlagen
 

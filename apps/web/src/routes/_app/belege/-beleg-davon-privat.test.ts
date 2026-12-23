@@ -19,6 +19,7 @@ function render(prozent: string, readOnly = false) {
     error: () => undefined,
     updatePosition: () => {},
     positionen: [position!, anteil],
+    geltendePositionen: [position!, anteil],
     reverseCharge: null,
     basis: "brutto",
     foreign: false,
@@ -61,6 +62,7 @@ function zeile(readOnly: boolean) {
   expect(prozentAnzeige(positionen[0]!, positionen[1]!, "brutto").ganz).toBe(false);
   const f = {
     positionen,
+    geltendePositionen: positionen,
     readOnly,
     basis: "brutto",
     reverseCharge: null,
@@ -102,6 +104,7 @@ function unterKategorie(category: string, readOnly = false) {
     error: () => undefined,
     updatePosition: () => {},
     positionen: [position!, anteil],
+    geltendePositionen: [position!, anteil],
     reverseCharge: null,
     basis: "brutto",
     foreign: false,
@@ -140,6 +143,7 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
       error: () => undefined,
       updatePosition: () => {},
       positionen: [position!, anteil],
+      geltendePositionen: [position!, anteil],
       reverseCharge: null,
       basis: "brutto",
       foreign: false,
@@ -156,6 +160,7 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
     const rufe: Array<[number, Partial<PositionState>]> = [];
     const f = {
       positionen: [position!, anteil],
+      geltendePositionen: [position!, anteil],
       updatePosition: (key: number, patch: Partial<PositionState>) => rufe.push([key, patch]),
     } as unknown as DocumentFormState;
     arbeitszimmerStellen(f, anteil);
@@ -170,6 +175,7 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
     const rufe: Array<[number, Partial<PositionState>]> = [];
     const f = {
       positionen: [position!, anteil],
+      geltendePositionen: [position!, anteil],
       updatePosition: (key: number, patch: Partial<PositionState>) => rufe.push([key, patch]),
     } as unknown as DocumentFormState;
     expect(position!.ownAccountId).toBe("konto-miete-1");

@@ -218,8 +218,14 @@ describe("buildUstvaXml", () => {
   it("maskiert Sonderzeichen und entfernt in XML 1.0 unzulässige Steuerzeichen", () => {
     expect(escapeXml(`a&b<c>"d"'e'`)).toBe("a&amp;b&lt;c&gt;&quot;d&quot;&apos;e&apos;");
     expect(escapeXml("A\u0000B\u0007C\u001FD\uFFFEE\uD800F")).toBe("ABCDEF");
-    // Tab, Zeilenumbrüche, Umlaute und Emoji (Surrogatpaar) bleiben
-    expect(escapeXml("x\ty\r\nzäö😀")).toBe("x\ty\r\nzäö😀");
+    // Zeilenumbrüche, Umlaute und Emoji (Surrogatpaar) bleiben
+    expect(escapeXml("x\r\nzäö😀")).toBe("x\r\nzäö😀");
+  });
+
+  it("schreibt jeden Text im Zeichensatz von ELSTER", () => {
+    expect(escapeXml("Mu\u0308ller · Söhne – „Nord“")).toBe("Müller - Söhne - &quot;Nord&quot;");
+    // Den Tab kennt ELSTER nicht (Einheitliche Elster-Datenschnittstelle XML, Kap. 2.2)
+    expect(escapeXml("x\ty")).toBe("x y");
   });
 
   it("markiert berichtigte Anmeldungen mit Kz10", () => {

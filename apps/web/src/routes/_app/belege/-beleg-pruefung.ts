@@ -18,7 +18,9 @@ import { parseVorsteuerAnteil, satzGesperrt } from "../../../components/Vorsteue
 import { isEuVatId, leistungsendeFehler, teilleistungenWaehlbar } from "../../../components/WeitereAngaben.tsx";
 import { averageRateConfirmed, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
 import { parseUsefulLifeMonths } from "../../../lib/format.ts";
+import { mitGeltenderSteuer } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
+import { leereMitKostenstelle } from "./-beleg-kostenstelle-vorgabe.ts";
 import {
   gefuellt,
   gesamtLautBeleg,
@@ -30,7 +32,7 @@ import {
   saetzeDerPositionen,
   type SteuerLautBeleg,
 } from "./-beleg-positionen.ts";
-import { anteilFehler, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
+import { anteilFehler, privatBetragFehler } from "./-beleg-privatanteil.ts";
 import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
 import { RUNDUNG_MINDESTNUTZUNG, vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -192,6 +194,7 @@ export function documentFieldErrors(
   const BETRAG_FEHLER = amountError("den Betrag", 12_050);
   const zaehlen = new Set(gefuellt(positionen).map((p) => p.key));
   const basis = f.reverseCharge ? "netto" : rowState.basis;
+  const geltend = (key: number | null) => figures.geltendePositionen.find((p) => p.key === key);
   return {
     currency: CURRENCY_CODE.test(currencyCode) ? null : "Trag den Code der Währung mit drei Buchstaben ein, etwa USD.",
     paidAt: paidAtError(f, today),
@@ -214,7 +217,7 @@ export function documentFieldErrors(
               [
                 `position-privat-${p.key}`,
                 zaehlen.has(p.parentKey)
-                  ? (anteilFehler(positionVon(positionen, p), p, basis) ?? (figures.rundungsfehler?.has(p.key) ? RUNDUNG_MINDESTNUTZUNG : null))
+                  ? (anteilFehler(geltend(p.parentKey), geltend(p.key) ?? p, basis) ?? (figures.rundungsfehler?.has(p.key) ? RUNDUNG_MINDESTNUTZUNG : null))
                   : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
                     p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
                     ? "Trag zuerst den Betrag der Position darüber ein."
@@ -223,7 +226,7 @@ export function documentFieldErrors(
               [
                 `position-privat-betrag-${p.key}`,
                 zaehlen.has(p.parentKey)
-                  ? privatBetragFehler(positionVon(positionen, p), p, basis)
+                  ? privatBetragFehler(geltend(p.parentKey), geltend(p.key) ?? p, basis)
                   : // Ein eingegebener Betrag unter einer leeren Position ginge beim Speichern still verloren
                     p.privatBetrag?.trim()
                     ? "Trag zuerst den Betrag der Position darüber ein."
@@ -324,7 +327,12 @@ export function kursFuerSpeichern(f: Pick<DocumentFields, "exchangeRate" | "exch
 export function documentInput(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures) {
   const { exchangeRate, assetMethod } = f;
   const { parsed, foreign, gross, belegBetrag, abrechnung, category } = figures;
-  const positions = positionenFuerSpeichern(rowState.positionen, f.reverseCharge ? "netto" : rowState.basis);
+  const basis = f.reverseCharge ? "netto" : rowState.basis;
+  // Bei einer Abrechnung gehört die Steuer je Satz zur Differenz (#3005): Jede Position trägt die ihre (positionenDerAbrechnung)
+  const positionen = abrechnung ? rowState.positionen : mitGeltenderSteuer(rowState.positionen, parsed, basis);
+  const gefuellte = positionenFuerSpeichern(positionen, basis);
+  // Eine Abrechnung teilt ihren Betrag nach den Positionen auf, eine leere hülfe dort nicht
+  const positions = gefuellte.length > 0 || abrechnung ? gefuellte : leereMitKostenstelle(positionen);
   const gesamt = gesamtLautBeleg(rowState.gesamt);
   return {
     supplierName: f.supplierName,

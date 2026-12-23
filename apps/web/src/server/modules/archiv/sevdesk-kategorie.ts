@@ -1,7 +1,7 @@
 import { legacyAccountKindOf, type ExpenseCategory, type LegacyAccountKind } from "@haben/core";
-import { sevAccountCategory, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
+import { sevAccountCategory, sevAccountNumbersOf, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
-import { db } from "../../db/index.ts";
+import { db, type schema } from "../../db/index.ts";
 import type { LegacyCategoryRow } from "../../db/schema.ts";
 
 /*
@@ -66,6 +66,22 @@ export function sevdeskPositionAccountsOf(raw: unknown): (SevdeskPositionAccount
   });
 }
 
+/**
+ * Konto je Kategorie: in der Reihenfolge der Positionen. Eine Kategorie mehr als Positionen ist das Trinkgeld (mapSevVoucher,
+ * 0 % auf dem Konto der Hauptposition); es bekommt das Konto der Position mit derselben Kennung. Sonst, wenn die Positionen
+ * nicht zu den Kategorien passen, null.
+ */
+function accountsOfCategories(categories: readonly unknown[], accounts: (SevdeskPositionAccount | null)[] | null): (SevdeskPositionAccount | null)[] | null {
+  if (!accounts) return null;
+  if (accounts.length === categories.length) return accounts;
+  if (categories.length !== accounts.length + 1) return null;
+  const idOf = (c: unknown) => (c as { categoryId?: unknown } | null)?.categoryId;
+  const tip = categories.at(-1) as { categoryId?: unknown; rate?: unknown; tax?: unknown } | null;
+  if (tip?.rate !== 0 || tip.tax !== 0) return null;
+  const main = categories.findIndex((c, i) => i < accounts.length && idOf(c) === tip.categoryId);
+  return main < 0 ? null : [...accounts, accounts[main]!];
+}
+
 /** Kennung eines Kontos für Hinweise */
 const accountId = (account: SevdeskPositionAccount) => (typeof account === "string" ? account : account.id);
 
@@ -78,17 +94,26 @@ function resolve<T>(account: SevdeskPositionAccount, stamm: Map<string, T | null
 
 export type SevdeskAccountCategories = Map<string, SevAccountCategory | null>;
 
-/** Alle gespeicherten Antworten des Kontostamms je Konto */
-async function accountAnswers() {
-  const rows = await db.execute<{ id: string; answers: SevAccountNumbers[] }>(sql`
-    select accounting_type_id as id, jsonb_agg(jsonb_build_object('skr03', raw->>'skr03', 'skr04', raw->>'skr04')) as answers
+/**
+ * Alle gespeicherten Antworten des Kontostamms je Konto, als Nummern nach SKR03 und SKR04; ein eigenes Konto mit der
+ * Nummer aus `accountingSystemNumber` (sevAccountNumbersOf). Die Archivkopie bleibt unverändert.
+ */
+async function accountAnswers(): Promise<{ id: string; answers: SevAccountNumbers[] }[]> {
+  const rows = await db.execute<{ id: string; answers: Parameters<typeof sevAccountNumbersOf>[0][] }>(sql`
+    select accounting_type_id as id,
+      jsonb_agg(jsonb_build_object('skr03', raw->'skr03', 'skr04', raw->'skr04', 'accountingSystemNumber', raw->'accountingSystemNumber')) as answers
     from sevdesk_accounting_types group by accounting_type_id`);
-  return [...rows];
+  return rows.map((r) => ({ id: r.id, answers: r.answers.map(sevAccountNumbersOf) }));
 }
 
 /** Kategorie je Konto aus allen gespeicherten Antworten; ein Konto ohne Antwort fehlt in der Map */
 export async function loadSevdeskAccountCategories(): Promise<SevdeskAccountCategories> {
   return new Map((await accountAnswers()).map((r) => [r.id, sevAccountCategory(r.answers)]));
+}
+
+/** Wie loadSevdeskAccountCategories; der Kontostamm wird nur gelesen, wenn sevDesk dabei ist */
+export async function sevdeskAccountCategoriesFor(vouchers: readonly { source: string }[]): Promise<SevdeskAccountCategories> {
+  return vouchers.some((v) => v.source === "sevdesk") ? loadSevdeskAccountCategories() : new Map();
 }
 
 export type SevdeskAccountKinds = Map<string, LegacyAccountKind | null>;
@@ -107,8 +132,9 @@ export function sevdeskAccountKinds(
   accounts: (SevdeskPositionAccount | null)[] | null,
   kinds: SevdeskAccountKinds,
 ): (LegacyAccountKind | null)[] | null {
-  if (!accounts || accounts.length !== categories.length) return null;
-  return accounts.map((account) => {
+  const aligned = accountsOfCategories(categories, accounts);
+  if (!aligned) return null;
+  return aligned.map((account) => {
     if (!account) return null;
     return resolve(account, kinds, legacyAccountKindOf) ?? null;
   });
@@ -126,26 +152,63 @@ export function sevdeskCategories(
   accounts: (SevdeskPositionAccount | null)[] | null,
   known: SevdeskAccountCategories,
 ): LegacyCategoryRow[] {
-  if (!accounts || accounts.length !== categories.length) return categories;
+  const aligned = accountsOfCategories(categories, accounts);
+  if (!aligned) return categories;
   return categories.map((c, i) => {
-    const account = accounts[i];
+    const account = aligned[i];
     if (!account) return c;
     return { ...c, name: resolve(account, known, sevAccountCategory)?.name ?? unknownAccountName(accountId(account)) };
   });
 }
 
 /**
- * Ausgabenkategorie für einen übernommenen Beleg (eine Kategorie je Beleg): die der Position mit dem größten Nettobetrag,
- * wenn ihr Konto eine Ausgabenkategorie ergibt; sonst null, dann gilt die bisherige Zuordnung („Sonstiges“).
+ * Ausgabenkategorie je Position für einen übernommenen Beleg; null an einer Position, deren Konto keine ergibt. Ganz null, wenn die
+ * Positionen nicht zu den Konten passen.
  */
-export function sevdeskExpenseCategory(
+export function sevdeskExpenseCategories(
   categories: LegacyCategoryRow[],
   accounts: (SevdeskPositionAccount | null)[] | null,
   known: SevdeskAccountCategories,
-): ExpenseCategory | null {
-  if (!accounts || accounts.length !== categories.length || categories.length === 0) return null;
-  const largest = categories.reduce((best, c, i) => (Math.abs(c.net) > Math.abs(categories[best]!.net) ? i : best), 0);
-  const account = accounts[largest];
-  const category = account ? resolve(account, known, sevAccountCategory) : null;
-  return category?.art === "ausgabe" ? category.kategorie : null;
+): (ExpenseCategory | null)[] | null {
+  const aligned = accountsOfCategories(categories, accounts);
+  if (!aligned) return null;
+  return aligned.map((account) => {
+    const category = account ? resolve(account, known, sevAccountCategory) : null;
+    return category?.art === "ausgabe" ? category.kategorie : null;
+  });
+}
+
+/**
+ * Beleg mit einer Position auf dem Konto der nicht abziehbaren Bewirtung (SKR03 4654, SKR04 6644), ohne dass eine abziehbare (4650 /
+ * 6640) danebensteht. Neben ihr ist das Konto nur die Aufteilung 70 zu 30, die Haben aus der ganzen Bewirtung selbst rechnet.
+ * „anteil“, wenn dort mehr als diese 30 % stehen: Haben zöge auch davon 70 % ab. „unklar“, wenn sevDesk zu einem der Konten beide
+ * Nummern genannt hat; null = nicht betroffen.
+ */
+export type NonDeductible = "ganz" | "anteil" | "unklar" | null;
+
+type SevdeskVoucher = Pick<typeof schema.lexofficeVouchers.$inferSelect, "source" | "direction" | "raw"> & {
+  /** effectivePositions */
+  positions: LegacyCategoryRow[];
+};
+
+export function nonDeductible(voucher: SevdeskVoucher, known: SevdeskAccountCategories): NonDeductible {
+  if (voucher.source !== "sevdesk" || voucher.direction !== "ausgabe") return null;
+  const stated = sevdeskPositionAccountsOf(voucher.raw);
+  const accounts = accountsOfCategories(voucher.positions, stated) ?? [];
+  const entertainment = accounts.flatMap((account, i) => {
+    const { net, tax, rate } = voucher.positions[i]!;
+    const category = account && (net !== 0 || tax !== 0) ? resolve(account, known, sevAccountCategory) : null;
+    return category?.art === "ausgabe" && category.kategorie === "bewirtung"
+      ? [{ net, tax, rate, tip: i >= stated!.length, nonDeductible: category.nichtAbziehbar }]
+      : [];
+  });
+  const blocked = entertainment.filter((p) => p.nonDeductible);
+  // Was sich je Satz aufhebt, übernimmt Haben nicht (mergedLines in legacy-open-positionen.ts)
+  const remains = (key: "net" | "tax") => blocked.some(({ rate }) => blocked.reduce((s, p) => s + (p.rate === rate ? p[key] : 0), 0) !== 0);
+  if (!remains("net") && !remains("tax")) return null;
+  if (blocked.length === entertainment.length) return blocked.some((p) => p.nonDeductible === "unklar") ? "unklar" : "ganz";
+  // Aufgeteilt hat sevDesk nur seine Positionen, nicht das Trinkgeld; es rundet je Position, deshalb ein Cent je Position Spielraum
+  const split = entertainment.filter((p) => !p.tip);
+  const net = (rows: typeof entertainment) => Math.abs(rows.reduce((s, p) => s + p.net, 0));
+  return net(split.filter((p) => p.nonDeductible)) * 10 > net(split) * 3 + split.length * 10 ? "anteil" : null;
 }

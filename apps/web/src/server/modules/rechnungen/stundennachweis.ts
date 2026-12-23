@@ -15,13 +15,15 @@ import { attachStoredToInvoice, listInvoiceAttachments, storeAttachmentFile } fr
  */
 
 /**
- * Abrechenbare Einträge einer Rechnung, nach Arbeitstag. lock beim Festschreiben: Bis dahin ändert niemand einen
+ * Abrechenbare Einträge einer Rechnung, nach Arbeitstag und Beginn. lock beim Festschreiben: Bis dahin ändert niemand einen
  * Eintrag, danach sperrt sie haben_reject_billed_service_entry. Auch für den Nachweis zum Entwurf (draft-pdf.ts).
  */
 export async function timesheetEntries(q: Db | Tx, invoiceId: string, lock = false): Promise<TimesheetEntry[]> {
   const query = q
     .select({
       workedOn: schema.serviceEntries.workedOn,
+      startMinute: schema.serviceEntries.startMinute,
+      endMinute: schema.serviceEntries.endMinute,
       minutes: schema.serviceEntries.minutes,
       billableMinutes: schema.serviceEntries.billableMinutes,
       nonBillable: schema.serviceEntries.nonBillable,
@@ -31,11 +33,13 @@ export async function timesheetEntries(q: Db | Tx, invoiceId: string, lock = fal
     })
     .from(schema.serviceEntries)
     .where(eq(schema.serviceEntries.invoiceId, invoiceId))
-    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.createdAt));
+    .orderBy(asc(schema.serviceEntries.workedOn), asc(schema.serviceEntries.startMinute), asc(schema.serviceEntries.createdAt));
   // Nicht abrechenbare Einträge rechnet „Abrechnen“ nie ab; Dauer ist die abrechenbare, wie in den Positionen
   const rows = await (lock ? query.for("update") : query);
   return rows.map((e) => ({
     workedOn: e.workedOn,
+    startMinute: e.startMinute,
+    endMinute: e.endMinute,
     minutes: billableMinutes(e),
     description: e.description,
     project: e.project,

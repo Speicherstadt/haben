@@ -22,15 +22,19 @@ type XmlNode = Record<string, unknown>;
 
 const decoder = new TextDecoder("utf-8");
 
+// Nur die gelesenen Attribute und kein Pfad je Knoten: Sonst wächst die Zeit mit Attributen mal Textstücken und mit der Länge der Namen
 const parser = new XMLParser({
-  ignoreAttributes: false,
+  ignoreAttributes: (name) => !["name", "id", "Id", "Target", "r", "t"].includes(name),
   attributeNamePrefix: "",
+  jPath: false,
   // `r:id` heißt nach dem Entfernen des Präfixes `id`
   removeNSPrefix: true,
   // Werte bleiben Text: sonst würde aus „0490“ die Zahl 490 und aus 45.49 ein Float
   parseTagValue: false,
   parseAttributeValue: false,
-  trimValues: true,
+  // Leerzeichen zwischen formatierten Teilen einer Zelle gehören zum Text; die Ränder der ganzen Zelle schneidet cellValue ab
+  trimValues: false,
+  attributeValueProcessor: (_name, wert) => wert.trim(),
   isArray: (name) => name === "sheet" || name === "row" || name === "c" || name === "si" || name === "Relationship",
 });
 
@@ -70,12 +74,15 @@ export function readXlsxSheet(files: XlsxFiles, sheetName: string): XlsxRow[] {
   return table;
 }
 
+/** Die breiteste Tabelle hat 25 Spalten. Ohne Grenze legte eine einzige Zelle weit rechts Milliarden leerer Zellen davor an */
+const MAX_SPALTEN = 100;
+
 /** Zellen einer Zeile, einsortiert nach Spalte; Lücken im XML bleiben leer */
 function cellsOf(row: XmlNode, shared: string[]): (string | null)[] {
   const cells: (string | null)[] = [];
   for (const cell of children(row, "c")) {
     const index = columnIndex(String(cell.r ?? ""));
-    if (index === 0) continue;
+    if (index === 0 || index > MAX_SPALTEN) continue;
     while (cells.length < index) cells.push(null);
     cells[index - 1] = cellValue(cell, shared);
   }
@@ -86,12 +93,12 @@ function cellValue(cell: XmlNode, shared: string[]): string {
   const type = typeof cell.t === "string" ? cell.t : "";
   // inlineStr trägt den Text in <is><t>, teils in mehrere <r>-Läufe zerlegt
   if (type === "inlineStr") return textOf(cell.is).trim();
-  const raw = cell.v === undefined || cell.v === null ? "" : String(cell.v);
+  const raw = cell.v === undefined || cell.v === null ? "" : String(cell.v).trim();
   // t="s" ist ein Verweis auf sharedStrings.xml
   if (type === "s") return (shared[Number(raw)] ?? "").trim();
   // t="b" ist ein Wahrheitswert, 1 oder 0
   if (type === "b") return raw === "1" ? "TRUE" : "FALSE";
-  return raw.trim();
+  return raw;
 }
 
 /** Alle Textknoten unter einem Knoten; `<t>` und die Läufe `<r>` zählen, Formate nicht */

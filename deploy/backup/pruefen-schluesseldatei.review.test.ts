@@ -42,7 +42,8 @@ ${hashes.map((hash, i) => `INSERT INTO documents VALUES (${i + 1}, '${hash}');`)
   return s;
 }
 
-describe.skipIf(!testDatabaseUrl)("Test-Restore mit dem Schlüssel als Datei mit Windows-Zeilenende (Postgres)", () => {
+// Wie pruefen-verschluesselt.test.ts: Das Prüfskript legt eine Datenbank an und spielt den Dump ein, unter Last über 5 s
+describe.skipIf(!testDatabaseUrl)("Test-Restore mit dem Schlüssel als Datei mit Windows-Zeilenende (Postgres)", { timeout: 30_000 }, () => {
   it("prüft die Stichprobe mit einer Schlüsseldatei, die die App annimmt", async () => {
     const s = await standMitBelegen(SCHLUESSEL);
     const datei = join(s.stand, "..", "schluessel");

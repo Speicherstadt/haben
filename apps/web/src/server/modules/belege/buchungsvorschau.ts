@@ -83,7 +83,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
             ? await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id))
             : parsed.data.amounts;
         const amounts = abrechnung
-          ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege)
+          ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, Boolean(fields.reverseCharge))
           : euroAmounts({ ...parsed.data, amounts: betraegeDerEingabe(parsed.data), exchangeRate: rate.exchangeRate });
         const positionen = (kosten ?? positionenDerEingabe(parsed.data, amounts)).map((p, i) => ({ ...p, position: i + 1 }));
         const doc = {

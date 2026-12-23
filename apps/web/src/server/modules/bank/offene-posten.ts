@@ -1,4 +1,4 @@
-import { compactIban, documentOpen, invoiceOpen, paidTaxShares, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
+import { compactIban, documentOpen, invoiceOpen, mehrfacheNummern, paidTaxShares, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
@@ -22,6 +22,25 @@ import { directDebitReferences } from "./lastschrift-abgleich.ts";
 function orderReferencesOf(inv: { externalId: string | null; buyerOrderReference: string; sellerOrderReference: string }, externalId = inv.externalId) {
   const refs = [...new Set([externalId ?? "", inv.buyerOrderReference, inv.sellerOrderReference].map((r) => r.trim()).filter(Boolean))];
   return refs.length > 0 ? { orderReferences: refs } : {};
+}
+
+/**
+ * Kennzeichnet Bestellnummern, die noch an einer anderen Rechnung stehen oder deren Nummer sind
+ * (sharedOrderReferences). Bezahlte Rechnungen zählen mit, sonst bekäme die nächste Rechnung einer Rahmenbestellung ohne
+ * Klick eine doppelte Zahlung der vorigen; stornierte nicht, damit die neu ausgestellte Rechnung zur selben Bestellung
+ * eindeutig bleibt.
+ */
+function attachSharedOrderReferences(
+  items: OpenItem[],
+  invoices: Awaited<ReturnType<typeof finalInvoiceRows>>["invoices"],
+  cancelled: ReadonlySet<string | null>,
+) {
+  const gueltig = invoices.filter((inv) => inv.kind === "rechnung" && !cancelled.has(inv.id));
+  const mehrfach = mehrfacheNummern(gueltig.map((inv) => [...(orderReferencesOf(inv).orderReferences ?? []), inv.number ?? ""]));
+  for (const item of items) {
+    const shared = item.orderReferences?.filter((nummer) => mehrfach.has(nummer)) ?? [];
+    if (shared.length > 0) item.sharedOrderReferences = shared;
+  }
 }
 
 /** Festgeschriebene Rechnungen und Korrekturen, dazu die Stornos, mit Kontakt und Bestellnummern */
@@ -233,6 +252,7 @@ export async function openItems(): Promise<OpenItem[]> {
       ...(mitZielkonto && inv.zielIban ? { zielIban: inv.zielIban } : {}),
     });
   }
+  attachSharedOrderReferences(items, invoices, cancelled);
   attachOpenCorrections(items, invoices);
   await attachSkontoNachKorrektur(items, invoices, bundesland);
   // Storno einer schon bezahlten Rechnung: die Erstattung wird der Stornorechnung zugeordnet
