@@ -125,6 +125,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `document_iban_decisions` | Entscheidung je Beleg, welche IBAN gilt, wenn die E-Rechnung (BT-84) eine andere nennt als der Kontakt: Kontakt- und Rechnungs-IBAN beim Entscheiden, Wahl, Person | nur anhängen, Audit |
 | `bank_connections` | Zustimmungen für den Kontoabruf über Enable Banking: Bank, Status, Ablauf, beim Verbinden gewählter Abrufbeginn, die freigegebenen Konten in Euro mit IBAN und die gewählten mit Abrufstand | Audit ohne Chiffrat |
 | `allocations` | Zuordnung eines Umsatzes (ganz oder teilweise); die Rückzahlung einer Überzahlung verweist mit `overpayment_id` auf die Überzahlung (Check: nur bei der Art `ueberzahlung`, Pflicht beim Ausgang) | nur anhängen, Betragsprüfung, Bezug nur zu einer abgegebenen Voranmeldung, Audit |
+| `allocation_notes` | Notiz zu einer Direktbuchung, jede Fassung eine Zeile mit Benutzer, die jüngste gilt, eine leere entfernt sie | nur anhängen, Audit, `TRUNCATE` gesperrt |
 | `allocation_files` | Externe PDF-Belege je steuerfreier Direktbuchung mit Verweis auf die Datei im Dokumentenspeicher (SHA-256) | nur anhängen, Audit, `TRUNCATE` gesperrt |
 | `bank_neutralizations` | Verrechnung zweier gegenläufiger Umsätze desselben Kontos, die zusammen null ergeben, mit Notiz und Person | nur anhängen, Trigger prüft Konto, Summe, keine Zuordnung und höchstens eine gültige Verrechnung je Umsatz; Zuordnung auf einen verrechneten Umsatz lehnt ein Trigger ab; Audit |
 | `write_offs` | Ausbuchung des Rests einer Rechnung oder eines Belegs: gewährtes oder erhaltenes Skonto, Forderungsausfall, Kursdifferenz | nur anhängen, Audit |
@@ -256,7 +257,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sso_issuers`, `sso_takeovers` | Einrichtung je Issuer und Betreiberzuordnung | nur anhängen, Audit |
 | `sso_roles` | Zuletzt bestätigte externe Rolle je Konto und Issuer | Audit |
 | `token_events`, `local_owner_recoveries` | Token-Verwaltung ohne Geheimnisse und Offline-Vorbereitung eines lokalen Inhabers | nur anhängen, Audit |
-| `mcp_tokens` | API-Tokens für MCP und REST-API: Name, SHA-256 des Tokens, Anfang zum Wiedererkennen, Rechte, mit `rechnungen:festschreiben` die Quelle und ob auch unbezahlte Entwürfe, Ablauf, letzte Nutzung, Widerruf | ohne Audit (Zugangsdaten wie die Passkeys) |
+| `mcp_tokens` | API-Tokens für MCP und REST-API: Name, SHA-256 des Tokens, Anfang zum Wiedererkennen, Rechte, mit `rechnungen:festschreiben` oder `rechnungen:mahnen` die Quelle (`finalize_source`), mit `rechnungen:festschreiben` auch, ob unbezahlte Entwürfe, Ablauf, letzte Nutzung, Widerruf | ohne Audit (Zugangsdaten wie die Passkeys) |
 | `webhooks` | Ausgehende Webhooks: Adresse, Ereignisse, Beschreibung, pausiert, Secret verschlüsselt in `ciphertext`, Token, das ihn über die API angelegt hat (wird es gelöscht, auch der Webhook), Adresse von Haben beim Anlegen (eine Kopie unter anderer Adresse stellt nichts zu) | Audit ohne Secret |
 | `webhook_deliveries` | Outbox der Meldungen je Webhook: Ereignis, Objekt, Versuche, nächster Versuch, Ergebnis; nach 30 Tagen gelöscht | ohne Audit (Betriebsdaten) |
 | `webhook_bezahlt` | Rechnungen, die der Abgleich als bezahlt gemeldet hat, damit jede nur einmal meldet | ohne Audit (Betriebsdaten) |

@@ -21,7 +21,7 @@ import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
-import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
+import { beschreibungFeld, bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
@@ -190,9 +190,12 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await expect(rows.nth(1).getByLabel("Betrag")).toHaveAccessibleDescription("Zusammen fehlen noch -3,00 €.");
   await rows.nth(1).getByLabel("Betrag").fill("-43,00");
   await expect(rows.nth(1).getByLabel("Betrag")).not.toHaveAttribute("aria-invalid");
+  // Jeder Teil ohne Beleg nimmt eine eigene Notiz (#2438)
+  await rows.nth(1).getByLabel("Notiz (optional) für Teil 2").fill("Säumnis Vorjahr");
   await mitServerAufrufen(page, () => form.getByRole("button", { name: "Aufteilen und buchen" }).click());
   await expect(panel.getByText(`Steuer: Gewerbesteuer ${bezugsjahr} · Zahlung`)).toBeVisible();
   await expect(panel.getByText(`Steuer: Gewerbesteuer ${bezugsjahr} · Verspätungszuschlag (§ 152 AO) oder Zwangsgeld (§ 329 AO)`)).toBeVisible();
+  await expect(panel.getByText("Notiz: Säumnis Vorjahr")).toBeVisible();
 
   // Keine Betriebsausgabe: die EÜR nennt die Gewerbesteuer nur nachrichtlich
   await go("/auswertungen");
@@ -325,13 +328,19 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   for (const n of [1, 2]) {
     await beleg(n);
     await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
+    await beschreibungFeld(page).fill(`Prepaid ${n}/2026`);
     await bezahlungWaehlen(page, "privat");
     await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
     await mitServerAufrufen(page, () => bestaetigen(page, "Buchen"));
     await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
   }
   // Der dritte: Hinweise mit Anzahl und Tag der letzten Buchung, gewählt wird erst mit „übernehmen“
+  // Seine zweite Position heißt wie die früheren, bis auf den Monat (#3636)
   await beleg(3);
+  await nettoEintragen(page, "6,00");
+  await positionHinzufuegen(page);
+  await beschreibungFeld(page, 2).fill("PREPAID 3/2026");
+  await nettoEintragen(page, "4,00", 2);
   await mitServerAufrufen(page, () => page.locator(".page-head").getByRole("button", { name: "Speichern" }).click());
   const heute = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
   const kategorie = positionsKarte(page);
@@ -344,6 +353,15 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   await expect(bezahlung.getByRole("button", { name: "übernehmen" })).toBeHidden();
   await kategorie.getByRole("button", { name: "für Positionen ohne Kategorie übernehmen" }).click();
   await expect(kategorieFeld(page)).toHaveValue(kategorieName("telefon"));
+  // Die zweite Position hat ihren eigenen Vorschlag mit eigener Begründung
+  await expect(kategorieFeld(page, 2)).toHaveValue("");
+  await expect(kategorie).toContainText(
+    new RegExp(`Gleiche Beschreibung bisher 2× als Telefon \\([0-9]{4}\\) gebucht, zuletzt am ${heute.replaceAll(".", "[.]")}`),
+  );
+  const eigener = kategorie.getByRole("button", { name: "übernehmen für Position 2" });
+  await eigener.click();
+  await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("telefon"));
+  await expect(eigener).toBeHidden();
   // Nichts ist gebucht, bis bestätigt wird
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeHidden();
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
@@ -395,8 +413,27 @@ test("Direkt buchen auf eine Kategorie: Zahlung eines Privatkunden mit 19 %, Aus
   await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "telefon");
   await expect(panel.getByRole("combobox", { name: "Steuersatz", exact: true })).toBeHidden();
   await expect(panel.getByText(/ohne Vorsteuer/)).toBeVisible();
+  await panel.getByLabel("Notiz (optional)").fill("Prepaid fürs Diensthandy");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Buchen", exact: true }).click());
   await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
+  // Unter „Zugeordnet“ lässt sich die Notiz ändern und wieder entfernen (#2438)
+  await expect(panel.getByText("Notiz: Prepaid fürs Diensthandy")).toBeVisible();
+  await panel.getByRole("button", { name: "Notiz ändern" }).click();
+  await expect(panel.getByLabel("Notiz", { exact: true })).toBeFocused();
+  await panel.getByLabel("Notiz", { exact: true }).fill("Guthaben Diensthandy");
+  // Die neuen Details kommen nach dem Speichern verzögert: So lange ist das Panel gesperrt, der Fokus kommt danach
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().method() === "GET") await new Promise((weiter) => setTimeout(weiter, 1_000));
+    await route.continue();
+  });
+  await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());
+  await expect(panel.getByText("Notiz: Guthaben Diensthandy")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Notiz ändern" })).toBeFocused();
+  await page.unroute("**/_serverFn/**");
+  await panel.getByRole("button", { name: "Notiz ändern" }).click();
+  await panel.getByLabel("Notiz", { exact: true }).fill("");
+  await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());
+  await expect(panel.getByRole("button", { name: "Notiz hinzufügen" })).toBeVisible();
 
   // In der Voranmeldung des Monats als Direktbuchung unter Kz 81, verlinkt auf den Bankumsatz mit seiner Zuordnung
   await go(`/umsatzsteuer/${day(0).slice(0, 7)}`);

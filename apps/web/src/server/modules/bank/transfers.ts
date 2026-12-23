@@ -1,6 +1,7 @@
 // Geldtransit zwischen eigenen Konten und Auszahlungen der Zahlungsdienstleister
 import { gbrPartnerForPosting, gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { insertAllocation } from "./settlement-store.ts";
+import { addNote, noteSchema } from "./allocation-notes.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 import { BankError } from "./bank-error.ts";
 import {
@@ -182,6 +183,8 @@ export const transferSchema = z.object({
    * Zahlungsdienstleister auf einer Seite. Betrag, fünf Tage und „ganz offen“ gelten weiter.
    */
   freeChoice: z.boolean().optional(),
+  /** Notiz (#2438) an der Zuordnung des gewählten Umsatzes */
+  note: noteSchema.optional(),
 });
 
 /**
@@ -304,6 +307,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         date: source?.date,
         reassignsId: source?.id,
       });
+      if (bank.id === input.transactionId && input.note) await addNote(tx, { id: allocation!.id, kind: "geldtransit" }, input.note);
       const lines = directPosting("geldtransit", bank.amount, company.kontenrahmen, company.rechtsform);
       await post(tx, company, {
         date: source?.date ?? bank.bookingDate,

@@ -131,6 +131,7 @@ function recurringOut(recurring: RecurringInvoice, customer: string, baseUrl: st
       taxRate: line.taxRate,
       arbeitskosten: line.arbeitskosten ?? false,
       heading: line.heading ?? "",
+      textAfter: line.textAfter ?? "",
       subtotalAfter: line.subtotalAfter ?? false,
       hidePrice: line.hidePrice ?? false,
     })),

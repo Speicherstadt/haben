@@ -284,6 +284,7 @@ export interface Gewerbesteuer {
   gewerbeertrag: Cents;
   /** Abgezogener Freibetrag, höchstens der abgerundete Gewerbeertrag */
   freibetrag: Cents;
+  /** Steuermessbetrag, volle Euro */
   messbetrag: Cents;
   gewst: Cents;
   verlustvortrag: Cents;
@@ -303,7 +304,8 @@ export function gewerbesteuer(gewinn: Cents, hinzurechnungen: GewstHinzurechnung
   const abgerundet = abrunden(ertragVorVerlust - verlustabzugGewst, 10_000);
   const abgezogen = Math.min(freibetrag, abgerundet);
   const gewerbeertrag = abgerundet - abgezogen;
-  const messbetrag = anteil(gewerbeertrag, GEWST_MESSZAHL);
+  // „auf volle Euro nach unten abzurunden“ (R 14.1 Satz 3 GewStR)
+  const messbetrag = abrunden(anteil(gewerbeertrag, GEWST_MESSZAHL), 100);
   return {
     hinzurechnungen,
     hinzurechnung,
