@@ -360,7 +360,11 @@ test("Gleich hohe Lastschriften bekommen über die Bankreferenz je ihre eigene B
   await erwarteErklaerung(panel, `Dieselbe Referenz wie der Umsatz auf dem Konto PayPal: ${einzeln}`);
   await wegWaehlen(panel, "Rechnung oder Beleg wählen");
   await expect(panel.getByRole("button", { name: "Beide Seiten als Geldtransit buchen" })).toHaveCount(0);
+  // Eine Notiz aus „Direkt buchen“ geht nicht unbemerkt mit, wenn der Vorschlag ohne ihr Feld gebucht wird (#2438)
+  await wegWaehlen(panel, "Direkt buchen");
+  await panel.getByLabel("Notiz (optional)").fill("Nur für Direkt buchen");
   await wegWaehlen(panel, "Zurück zum Vorschlag");
+  await expect(panel.getByLabel("Notiz (optional)")).toHaveCount(0);
   await expect(panel).toContainText("Den Beleg zum Einkauf ordnest du der Zahlung im Konto PayPal zu.");
   await panel.getByRole("button", { name: "Beide Seiten als Geldtransit buchen" }).click();
   await expect(zeile(einzeln)).toContainText("Zugeordnet");
@@ -372,6 +376,7 @@ test("Gleich hohe Lastschriften bekommen über die Bankreferenz je ihre eigene B
         where a.kind = 'geldtransit' and t.amount > 0 order by a.created_at`,
     );
   expect(await gebucht()).toEqual([{ referenz: einzeln }]);
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from allocation_notes`)).toEqual([{ n: 0 }]);
 
   await zeile(inDerListe).getByRole("checkbox").check();
   await page.getByRole("button", { name: "1 bestätigen" }).click();

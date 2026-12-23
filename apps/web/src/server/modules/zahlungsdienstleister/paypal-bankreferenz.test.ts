@@ -131,6 +131,22 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
     expect(zeilen.get(await u.id(`ZAHL${kennung}`))?.bestaetigung?.text).toBe("Beleg B-2026-7");
   });
 
+  it("geht vor dem Ausgleich einer Kreditkarte (#521), den Haben nur am Text erkennt; der Ausgleich selbst bleibt", async () => {
+    const mit = KENNUNGEN[0]!;
+    const name = "Kreditkarten-Etui Beispiel GmbH";
+    await u.stand([gutschrift(mit)], [lastschrift(mit, { name }), { name: "Musterbank", zweck: "Kreditkartenabrechnung November", betrag: "-6,99" }]);
+    const karte = await u.bank.createAccount(u.actor, { name: "Firmenkarte", purpose: "kreditkarte" });
+    // Der Eingang auf der Karte liegt am Tag der Lastschrift, die Bankgutschrift bei PayPal zwei Tage davor
+    await u.sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      select ${karte.id}, import_id, '2026-11-12', 699, '', 'Ausgleich Kreditkarte', 'karte' from bank_transactions limit 1`;
+    const umsatz = await u.lastschriftId(mit);
+    expect((await u.detail(umsatz)).direct?.counterpart).toMatchObject({ id: await u.id(`GUT${mit}`), kontoName: "PayPal", ueberReferenz: true });
+    expect((await u.liste()).get(umsatz)?.bestaetigung?.text).toBe("Geldtransit mit PayPal");
+    const abrechnung = (await u.detail(await u.id("Kreditkartenabrechnung"))).direct;
+    expect(abrechnung).toMatchObject({ kind: "geldtransit", counterpart: { id: await u.id("Ausgleich Kreditkarte"), kontoName: "Firmenkarte" } });
+    expect(abrechnung?.counterpart).not.toHaveProperty("ueberReferenz");
+  });
+
   it("belegt keinen Beleg (#3739): Eine Lastschrift ohne Treffer bekommt ihn, auch wenn die mit Treffer näher am Belegdatum liegt", async () => {
     const [mit, ohne] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
     await u.stand([gutschrift(mit)], [lastschrift(mit), lastschrift(ohne, { tag: "13.11.26" })]);
