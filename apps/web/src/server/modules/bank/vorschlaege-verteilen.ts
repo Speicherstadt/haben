@@ -21,8 +21,8 @@ export function vorschlagsverteilung(items: OpenItem[], konten: readonly { id: s
   const berechnet = new Map<string, ReturnType<typeof mitVorschlaegen>>();
   /** Beträge, deren Umsätze schon geladen sind */
   const betraege = new Set<number>();
-  /** Die letzte Verteilung und wie viele Umsätze sie kannte; ohne neue gilt sie weiter */
-  const stand = { anzahl: 0, verteilt: new Map<string, Suggestion[]>() };
+  // let: die letzte Verteilung und wie viele Umsätze sie kannte; ohne neue gilt sie für die nächste Seite weiter
+  let stand = { anzahl: 0, verteilt: new Map<string, Suggestion[]>() };
   const ergaenze = (umsaetze: readonly Umsatz[]) => {
     for (const umsatz of umsaetze) if (!berechnet.has(umsatz.id)) berechnet.set(umsatz.id, mitVorschlaegen(umsatz));
   };
@@ -32,7 +32,7 @@ export function vorschlagsverteilung(items: OpenItem[], konten: readonly { id: s
     const fehlende = [...new Set(gefragte)].filter((betrag) => !betraege.has(betrag));
     for (const betrag of fehlende) betraege.add(betrag);
     ergaenze(await offeneMitBetrag(fehlende));
-    if (berechnet.size > stand.anzahl) Object.assign(stand, { anzahl: berechnet.size, verteilt: verteileVorschlaege([...berechnet.values()]) });
+    if (berechnet.size > stand.anzahl) stand = { anzahl: berechnet.size, verteilt: verteileVorschlaege([...berechnet.values()]) };
     return stand.verteilt;
   };
 }

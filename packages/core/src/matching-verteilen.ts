@@ -47,15 +47,29 @@ type MitVorschlaegen<T> = { tx: T; vorschlaege: Suggestion[] };
 /** Welcher Umsatz welchen Posten bekommt; `genannt`, wenn er ihn selbst nennt */
 type Vergabe<T> = { tx: T; vorschlag: Suggestion; vorschlaege: Suggestion[]; genannt: boolean };
 
+/**
+ * Die Posten, die ein Umsatz belegen darf: seine Treffer mit genauem Betrag, aber nur vor dem ersten ohne. Sonst zeigte er,
+ * wenn der beste vergeben ist, einen schwächeren genauen vor einem besseren mit Skonto oder Kursdifferenz und nähme ihn
+ * einem anderen Umsatz.
+ */
+function belegbare(vorschlaege: readonly Suggestion[]): readonly Suggestion[] {
+  const ersterOhne = vorschlaege.findIndex((vorschlag) => !istExakt(vorschlag));
+  return ersterOhne < 0 ? vorschlaege : vorschlaege.slice(0, ersterOhne);
+}
+
 /** Jeder Posten und jeder Umsatz einmal: zuerst wer seinen Posten nennt, dann nach `trefferRang`, dann der ältere Umsatz */
 function vergib<T extends Umsatz>(alle: readonly MitVorschlaegen<T>[]): Vergabe<T>[] {
   const treffer = alle
-    .filter(({ vorschlaege: [bester] }) => bester && istExakt(bester))
     .flatMap(({ tx, vorschlaege }) => {
-      const genannt = vorschlaege[0]!.reasons.some(nenntPosten);
-      return (genannt ? vorschlaege.slice(0, 1) : vorschlaege)
-        .filter(istExakt)
-        .map((vorschlag) => ({ tx, vorschlag, vorschlaege, genannt, rang: [genannt ? 0 : 1, ...trefferRang(tx, vorschlag), tx.bookingDate, tx.id] }));
+      const genannt = Boolean(vorschlaege[0]?.reasons.some(nenntPosten));
+      const eigene = belegbare(vorschlaege);
+      return (genannt ? eigene.slice(0, 1) : eigene).map((vorschlag) => ({
+        tx,
+        vorschlag,
+        vorschlaege,
+        genannt,
+        rang: [genannt ? 0 : 1, ...trefferRang(tx, vorschlag), tx.bookingDate, tx.id],
+      }));
     })
     .sort((a, b) => vergleicheRang(a.rang, b.rang));
   const vergeben = new Set<string>();
@@ -87,6 +101,23 @@ function tausch<T extends Umsatz>(frueh: Vergabe<T>, spaet: Vergabe<T>): [Sugges
   return abstand(fuerFrueh, fuerSpaet) <= abstand(vonFrueh, vonSpaet) ? [fuerFrueh, fuerSpaet] : null;
 }
 
+/** Tauscht in der nach Buchungstag sortierten Gruppe, bis kein Paar mehr überkreuzt; ein Tausch kann den eines früheren Paars erst möglich machen */
+function entkreuzeGruppe<T extends Umsatz>(gruppe: readonly Vergabe<T>[]): void {
+  // let: Durchlauf bis zum Fixpunkt; jeder Tausch stellt ein Paar in die Reihenfolge der Belege, die Zahl der verkehrten sinkt also
+  let offen = true;
+  while (offen) {
+    offen = false;
+    for (const [i, frueh] of gruppe.entries()) {
+      for (const spaet of gruppe.slice(i + 1)) {
+        const getauscht = tausch(frueh, spaet);
+        if (!getauscht) continue;
+        [frueh.vorschlag, spaet.vorschlag] = getauscht;
+        offen = true;
+      }
+    }
+  }
+}
+
 /**
  * Gleich hohe Belege in der Reihenfolge der Umsätze: Bucht die Bank immer einen Tag später, nähme sonst jeder Umsatz den
  * Beleg vom selben Tag, und der älteste Beleg bliebe für den letzten Umsatz übrig (`tausch`).
@@ -94,15 +125,9 @@ function tausch<T extends Umsatz>(frueh: Vergabe<T>, spaet: Vergabe<T>): [Sugges
 function entkreuze<T extends Umsatz>(vergaben: Vergabe<T>[]): void {
   const belege = vergaben.filter(({ vorschlag, genannt }) => !genannt && vorschlag.item.type === "document");
   for (const betrag of new Set(belege.map(({ vorschlag }) => vorschlag.item.open))) {
-    const gruppe = belege
-      .filter(({ vorschlag }) => vorschlag.item.open === betrag)
-      .sort((a, b) => vergleicheRang([a.tx.bookingDate, a.tx.id], [b.tx.bookingDate, b.tx.id]));
-    for (const [i, frueh] of gruppe.entries()) {
-      for (const spaet of gruppe.slice(i + 1)) {
-        const getauscht = tausch(frueh, spaet);
-        if (getauscht) [frueh.vorschlag, spaet.vorschlag] = getauscht;
-      }
-    }
+    entkreuzeGruppe(
+      belege.filter(({ vorschlag }) => vorschlag.item.open === betrag).sort((a, b) => vergleicheRang([a.tx.bookingDate, a.tx.id], [b.tx.bookingDate, b.tx.id])),
+    );
   }
 }
 
