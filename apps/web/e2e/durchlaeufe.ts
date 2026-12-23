@@ -145,6 +145,8 @@ export const DURCHLAEUFE = {
   "belege-steuern-kategorien": 101,
   // „So wird gebucht“ vor dem Übernehmen aus einem Fremdsystem (#3743): eigener Server, damit fremdrechnung nicht länger wird (e2e/dauern.ts)
   "fremdrechnung-vorschau": 102,
+  // Übernommene Gutschrift heißt überall Gutschrift (#3744): eigener Server aus demselben Grund
+  "gutschrift-anzeige": 103,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
