@@ -84,14 +84,14 @@ const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zah
   },
 };
 
-function abrechnung(stammdaten: LohnStammdaten, monat: number): LstbAbrechnung {
+function abrechnung(stammdaten: LohnStammdaten, monat: number, jahr = 2026): LstbAbrechnung {
   if (stammdaten.art === "beschaeftigt")
     return { ...BESTAND[stammdaten.monatsgehalt]!, stammdaten, monat, zahltag: `2026-${String(monat).padStart(2, "0")}-28` };
-  const r = lohnabrechnung({ jahr: 2026, monat, stammdaten, bundesland: "HB" });
+  const r = lohnabrechnung({ jahr, monat, stammdaten, bundesland: "HB" });
   if (!r.ok) throw new Error(r.meldung);
   return {
     monat,
-    zahltag: `2026-${String(monat).padStart(2, "0")}-28`,
+    zahltag: `${jahr}-${String(monat).padStart(2, "0")}-28`,
     stammdaten,
     steuerBrutto: r.steuerBrutto,
     svBrutto: r.svBrutto,
@@ -111,7 +111,7 @@ const eingabe = (stammdaten: LohnStammdaten, mehr: Partial<LstbEingabe> = {}): L
   entwuerfe: [],
   heute: "2027-01-15",
   ...mehr,
-  abrechnungen: mehr.abrechnungen ?? monate(1, 12).map((m) => abrechnung(stammdaten, m)),
+  abrechnungen: mehr.abrechnungen ?? monate(1, 12).map((m) => abrechnung(stammdaten, m, mehr.jahr)),
 });
 
 function bereit(e: LstbEingabe) {
@@ -188,6 +188,23 @@ describe("lohnsteuerbescheinigung", () => {
       { gueltigAb: "2026-01-01", steuerklasse: 1, faktor: 1000, kinderfreibetraege: 0, konfession: "ev" },
       { gueltigAb: "2026-05-01", steuerklasse: 3, faktor: 1000, kinderfreibetraege: 1500, konfession: null },
     ]);
+  });
+
+  // BMF 2025, LStH Anhang 23 I Nr. 6 und VKVLZZ aus /interface/2025Version1.xhtml (Eingaben in bmf-2025.json).
+  // Zeile 28 enthält pro Monat den berücksichtigten Betrag, auch wenn der nachgewiesene Basisbeitrag darunter liegt.
+  it.each([
+    { steuerklasse: 1, gehalt: 1250_00, beitrag: 0, erwartet: 150_00 },
+    { steuerklasse: 3, gehalt: 4500_00, beitrag: 180_00, erwartet: 250_00 },
+    { steuerklasse: 1, gehalt: 6000_00, beitrag: 600_00, erwartet: 600_00 },
+  ] as const)("Zeile 28 für Januar 2025, Klasse $steuerklasse und Basisbeitrag $beitrag Cent", ({ steuerklasse, gehalt, beitrag, erwartet }) => {
+    const s: LohnStammdaten = {
+      ...GGF,
+      monatsgehalt: gehalt,
+      steuerklasse,
+      austritt: "2025-01-31",
+      kv: { art: "privat", basisbeitrag: beitrag, arbeitgeberzuschuss: 0 },
+    };
+    expect(bereit(eingabe(s, { jahr: 2025, abrechnungen: [abrechnung(s, 1, 2025)] })).pkvBasis).toEqual({ letzterMonat: beitrag, jahr: erwartet });
   });
 
   it("privat versicherter Geschäftsführer: Basisbeitrag des letzten Monats und Summe des Jahres", () => {
