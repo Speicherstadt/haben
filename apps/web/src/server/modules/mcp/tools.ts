@@ -11,6 +11,7 @@ import { ausstehendeFreigaben, computeVatFigures, dauerfristFor, preflight, retu
 import { ustvaAusfuellliste } from "./ausfuellliste.ts";
 import { beleg, belegInput, belege, belegeInput } from "./belege.ts";
 import { konten } from "./konten.ts";
+import { KONTAKTE_TOOLS } from "./kontakte.ts";
 import { liquiditaet, liquiditaetInput } from "./liquiditaet.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
 import { McpError } from "./tokens.ts";
@@ -220,6 +221,8 @@ export const MCP_TOOLS: McpTool[] = [
     input: ustidBestaetigungenInput,
     run: (args) => ustidBestaetigungen(args, link),
   }),
+
+  ...KONTAKTE_TOOLS,
 
   ...JAHRESERKLAERUNG_TOOLS,
 
