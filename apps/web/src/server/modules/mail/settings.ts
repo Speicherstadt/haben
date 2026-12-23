@@ -1,13 +1,12 @@
 import {
   MAIL_LANGUAGES,
-  MAIL_TEMPLATE_KEYS,
   MAIL_TEMPLATE_KINDS,
+  mailTemplateMapSchema,
   MAX_NAMED_MAIL_TEMPLATES,
   namedMailTemplateProblem,
   type MailLanguage,
   type MailNamedTemplate,
   type MailTemplateKind,
-  type MailTemplates,
 } from "@haben/core";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
@@ -38,14 +37,6 @@ const serverName = (beispiel: string) =>
     .regex(/^[A-Za-z0-9.-]*$/, `Nur der Servername, z. B. ${beispiel}`);
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Vorlagen je Art und Sprache („abschlag:en“); leere werden nicht gespeichert, dann gilt die allgemeine bzw. der Standardtext */
-const templatesSchema = z
-  .record(
-    z.string().refine((key) => MAIL_TEMPLATE_KEYS.includes(key), "Unbekannte Vorlage"),
-    z.object({ subject: z.string().trim().max(300).default(""), body: z.string().trim().max(5000).default("") }),
-  )
-  .transform((templates): MailTemplates => Object.fromEntries(Object.entries(templates).filter(([, t]) => t.subject || t.body)));
-
 const namedTemplateSchema = z
   .object({
     id: z.string().trim().min(1).max(40),
@@ -72,9 +63,10 @@ const namedTemplatesSchema = z
   .transform((list): MailNamedTemplate[] => list);
 
 /** Die Karte „E-Mail-Vorlagen“ (#2501) speichert für sich, ohne den Zugang */
-export const mailTemplatesSchema = z.object({ templates: templatesSchema, namedTemplates: namedTemplatesSchema });
+export const mailTemplatesSchema = z.object({ templates: mailTemplateMapSchema, namedTemplates: namedTemplatesSchema });
 export type MailTemplatesInput = z.input<typeof mailTemplatesSchema>;
 
+/** Was beide Versandwege teilen: Absender, Erinnerungen, Vorlagen */
 const common = {
   fromAddress: email,
   /** leer: der Firmenname */
@@ -90,7 +82,7 @@ const common = {
   remindersEnabled: z.boolean(),
   reminderDays: z.array(z.number().int().min(0).max(60)).max(5),
   /** Vorlagen je Art und Sprache; fehlt das Feld, bleiben die gespeicherten (die Vorlagen haben eine eigene Karte, #2501) */
-  templates: z.optional(templatesSchema),
+  templates: z.optional(mailTemplateMapSchema),
   /** Benannte Vorlagen (#2501); fehlt das Feld, bleiben die gespeicherten, etwa bei einer Übernahme aus einer älteren Datei */
   namedTemplates: z.optional(namedTemplatesSchema),
   pruefwertMail: z.boolean().default(true),

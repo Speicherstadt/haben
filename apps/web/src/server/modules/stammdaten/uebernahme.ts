@@ -251,7 +251,7 @@ export async function alteStandardEinleitungen(tx: Tx, company: unknown): Promis
     { text: alt.quoteIntro ?? "", standardFuer: "angebot" as const, name: "Standard-Einleitung für Angebote" },
   ];
   for (const { text, standardFuer, name } of vorgaben) {
-    if (!text || (await standardTexte(standardFuer, tx)).kopf) continue;
-    await insertTextBlock(tx, { name, kind: "kopf", text, contactId: null, standardFuer }, { uebernommen: true });
+    if (!text || (await standardTexte(standardFuer, null, tx)).kopf) continue;
+    await insertTextBlock(tx, { name, kind: "kopf", text, contactId: null, standardFuer, letterheadProfileId: null }, { uebernommen: true });
   }
 }

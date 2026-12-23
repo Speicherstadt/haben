@@ -16,7 +16,7 @@ import {
 import { invoiceFilename, invoiceKindTitle, legalLines, texts, type Language } from "@haben/dokumente";
 import { and, desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
-import { loadCompany, type Company } from "../stammdaten/index.ts";
+import type { Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
 import { dunningFilename } from "./dunning.ts";
@@ -24,9 +24,9 @@ import { attachmentsForMail, listInvoiceAttachments } from "./attachments.ts";
 import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachments.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
-import { copyAddress, escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts";
+import { copyAddress, escapeHtml, MailError, send } from "../mail/index.ts";
 import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
-import { mailChoices } from "./mail-vorlagen.ts";
+import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
@@ -35,7 +35,7 @@ import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 /**
  * Rechnungen, Angebote und Mahnungen per E-Mail: Empfänger aus der Rechnung bzw. dem Kontakt, Betreff und Text aus
  * der Vorlage der Art in der Sprache des Belegs oder einer benannten zur Wahl (mailTemplateChoices in @haben/core), PDF und bei XRechnung das XML im
- * Anhang. Jeder Versand steht im Mail-Protokoll.
+ * Anhang. Absender und Vorlagen kommen zuerst aus dem Markenprofil des Belegs (#245, belegVersand). Jeder Versand steht im Mail-Protokoll.
  */
 
 // Dieselbe Ersetzung wie in Einleitung und Hinweis der Belege (#1334)
@@ -129,10 +129,10 @@ function skontoTerms(invoice: typeof schema.invoices.$inferSelect) {
   return invoice.kind === "rechnung" ? skontoFristen(invoice.skonto, invoice.issueDate, invoice.gross) : [];
 }
 
-/** Werte aus dem Beleg. Den Absender ergänzt mailChoices für alle Vorlagen aus der Sitzung. */
-type MailValues<G extends keyof typeof MAIL_PLACEHOLDERS> = Record<Exclude<keyof (typeof MAIL_PLACEHOLDERS)[G], "absender">, string>;
+/** Werte aus dem Beleg. Firma, Marke und Absender ergänzt mailChoices für alle Vorlagen. */
+type MailValues<G extends keyof typeof MAIL_PLACEHOLDERS> = Record<Exclude<keyof (typeof MAIL_PLACEHOLDERS)[G], "firma" | "marke" | "absender">, string>;
 
-function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: string, betrag: string, language = invoice.language): MailValues<"rechnung"> {
+function invoiceValues(invoice: typeof schema.invoices.$inferSelect, betrag: string, language = invoice.language): MailValues<"rechnung"> {
   const skonto = skontoTerms(invoice);
   // #2635: Lastschriften und bereits bezahlte Rechnungen dürfen keine weitere Zahlung anfordern.
   const zahlbar = invoice.kind === "rechnung" && invoice.gross > 0 && invoice.paymentMethod === "ueberweisung";
@@ -147,7 +147,6 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
       faellig: t.date(invoice.dueDate),
       zahlbar: zahlbar ? `, payable by ${t.date(invoice.dueDate)}${discounts ? ` without deduction${discounts}` : ""}` : "",
       ...kundenNamen(invoice.buyer),
-      firma,
     };
   }
   return {
@@ -158,7 +157,6 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
     faellig: datumDeutsch(invoice.dueDate),
     zahlbar: zahlbar ? `, zahlbar bis zum ${datumDeutsch(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
     ...kundenNamen(invoice.buyer),
-    firma,
   };
 }
 
@@ -180,9 +178,11 @@ async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect &
 
 /** Vorschlag für das Formular: Empfänger, Betreff und Text aus der Vorlage */
 export async function invoiceMailDraft(invoiceId: string, senderName = "") {
-  const [invoice, company, settings] = await Promise.all([loadInvoice(invoiceId), loadCompany(), loadMailSettings()]);
-  const values = invoiceValues(invoice, company.name, await displayGross(invoice));
-  const templates = mailChoices(settings, invoiceTemplateKind(invoice), invoice.language, values, senderName);
+  const invoice = await loadInvoice(invoiceId);
+  const versand = await belegVersand(invoice);
+  const { company, settings } = versand;
+  const values = invoiceValues(invoice, await displayGross(invoice));
+  const templates = mailChoices(versand, invoiceTemplateKind(invoice), invoice.language, values, senderName);
   const empfaenger = await empfaengerMitQuelle(invoice);
   return {
     to: empfaenger.to,
@@ -195,6 +195,7 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
     attachments: (await invoiceAttachments(invoice)).map((a) => a.filename),
     /** Zusätzliche Anhänge an der Rechnung zur Auswahl */
     extraAttachments: choosable(await listInvoiceAttachments(invoiceId)),
+    absender: markenAbsender(versand),
     configured: Boolean(settings),
     copyPossible: copyAddress(settings) !== "",
   };
@@ -203,7 +204,8 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
 /** Versand mit PDF (und bei XRechnung XML) und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
 export async function sendInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
   const mail = invoiceMailSchema.parse(input);
-  const [invoice, settings, company] = await Promise.all([loadInvoice(invoiceId), loadMailSettings(), loadCompany()]);
+  const invoice = await loadInvoice(invoiceId);
+  const { settings, company, marke } = await belegVersand(invoice);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   const extra = await attachmentsForMail(invoiceId, mail.attachmentIds);
   return send(actor, {
@@ -211,6 +213,7 @@ export async function sendInvoiceMail(actor: string, invoiceId: string, input: I
     to: mail.to,
     ...(mail.ansprechpartnerCopy && ansprechpartnerEmailOf(invoice.buyer) ? { cc: ansprechpartnerEmailOf(invoice.buyer) } : {}),
     ...blindCopy(mail, settings),
+    ...(marke ? { absender: marke } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company, invoice.language)),
     attachments: [...(await invoiceAttachments(invoice)), ...extra],
@@ -235,9 +238,9 @@ async function loadDunning(id: string) {
 }
 
 /** Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung */
-function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect, firma: string): MailValues<"mahnung"> {
+function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect): MailValues<"mahnung"> {
   return {
-    ...invoiceValues(invoice, firma, formatEuro(dunning.total), "de"),
+    ...invoiceValues(invoice, formatEuro(dunning.total), "de"),
     stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
     betrag: formatEuro(dunning.total),
     frist: datumDeutsch(dunning.dueDate),
@@ -245,9 +248,11 @@ function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: ty
 }
 
 export async function dunningMailDraft(dunningId: string, senderName = "") {
-  const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
-  const values = dunningValues(dunning, invoice, company.name);
-  const templates = mailChoices(settings, `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind, "de", values, senderName);
+  const { dunning, invoice } = await loadDunning(dunningId);
+  const versand = await belegVersand(invoice);
+  const { company, settings } = versand;
+  const values = dunningValues(dunning, invoice);
+  const templates = mailChoices(versand, `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind, "de", values, senderName);
   const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
   return {
     to: empfaenger.to,
@@ -258,6 +263,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company),
     attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!, company.name)],
+    absender: markenAbsender(versand),
     configured: Boolean(settings),
     copyPossible: copyAddress(settings) !== "",
   };
@@ -265,13 +271,15 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
 
 export async function sendDunningMail(actor: string, dunningId: string, input: OutgoingMail) {
   const mail = outgoingMailSchema.parse(input);
-  const [{ dunning, invoice }, settings, company] = await Promise.all([loadDunning(dunningId), loadMailSettings(), loadCompany()]);
+  const { dunning, invoice } = await loadDunning(dunningId);
+  const { settings, company, marke } = await belegVersand(invoice);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   return send(actor, {
     kind: "mahnung",
     to: mail.to,
     ...(mail.ansprechpartnerCopy && ansprechpartnerEmailOf(invoice.buyer) ? { cc: ansprechpartnerEmailOf(invoice.buyer) } : {}),
     ...blindCopy(mail, settings),
+    ...(marke ? { absender: marke } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
     attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!, company.name), dunning)],
@@ -320,7 +328,7 @@ async function loadQuote(id: string) {
   return quote;
 }
 
-function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): MailValues<"angebot"> {
+function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValues<"angebot"> {
   const t = texts(quote.language, quote.currency);
   const date = quote.language === "en" ? t.date : datumDeutsch;
   return {
@@ -330,15 +338,16 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): M
     // In der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
     betrag: t.money(quote.gross),
     ...kundenNamen(quote.buyer),
-    firma,
   };
 }
 
 /** Vorschlag für das Formular beim Angebot */
 export async function quoteMailDraft(quoteId: string, senderName = "") {
-  const [quote, company, settings] = await Promise.all([loadQuote(quoteId), loadCompany(), loadMailSettings()]);
-  const values = quoteValues(quote, company.name);
-  const templates = mailChoices(settings, "angebot", quote.language, values, senderName);
+  const quote = await loadQuote(quoteId);
+  const versand = await belegVersand(quote);
+  const { company, settings } = versand;
+  const values = quoteValues(quote);
+  const templates = mailChoices(versand, "angebot", quote.language, values, senderName);
   const empfaenger = await empfaengerMitQuelle(quote, "angebot");
   return {
     to: empfaenger.to,
@@ -350,6 +359,7 @@ export async function quoteMailDraft(quoteId: string, senderName = "") {
     attachments: [quoteFilename(quote)],
     /** Zusätzliche Anhänge am Angebot zur Auswahl */
     extraAttachments: choosable(await listQuoteAttachments(quoteId)),
+    absender: markenAbsender(versand),
     configured: Boolean(settings),
     copyPossible: copyAddress(settings) !== "",
   };
@@ -358,13 +368,15 @@ export async function quoteMailDraft(quoteId: string, senderName = "") {
 /** Versand mit dem PDF und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
 export async function sendQuoteMail(actor: string, quoteId: string, input: InvoiceMail) {
   const mail = invoiceMailSchema.parse(input);
-  const [quote, settings, company] = await Promise.all([loadQuote(quoteId), loadMailSettings(), loadCompany()]);
+  const quote = await loadQuote(quoteId);
+  const { settings, company, marke } = await belegVersand(quote);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   const extra = await quoteAttachmentsForMail(quoteId, mail.attachmentIds);
   return send(actor, {
     kind: "angebot",
     to: mail.to,
     ...blindCopy(mail, settings),
+    ...(marke ? { absender: marke } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company, quote.language)),
     attachments: [await generatedPdfAttachment(quoteFilename(quote), quote), ...extra],

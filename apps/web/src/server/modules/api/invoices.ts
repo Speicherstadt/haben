@@ -257,7 +257,7 @@ export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResu
   // einem gesendeten Zahlungsziel; in Fremdwährung und bei Lastschrift keins
   const zahlung = zahlungsVorgabe(company, contact, shape.data.paymentTermDays);
   if (!isEuro(fields.currency) || fields.paymentMethod === "lastschrift") zahlung.skonto = [];
-  const merged = { ...(await newDraftDefaults(request.today)), ...contactDefaults(contact), ...zahlung, ...steuer, ...fields };
+  const merged = { ...(await newDraftDefaults(request.today, contact?.letterheadProfileId)), ...contactDefaults(contact), ...zahlung, ...steuer, ...fields };
   const input = validate(draftSchema, merged);
   if ("failure" in input) return input.failure;
   if (steuer) input.data.lines = mitFestemSatz(input.data.lines, input.data.taxTreatment);

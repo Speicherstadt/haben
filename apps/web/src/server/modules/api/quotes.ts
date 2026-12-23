@@ -150,7 +150,7 @@ export async function createQuoteHandler(request: ApiRequest): Promise<ApiResult
   const problem = await contactProblem(shape.data.contactId);
   if (problem) return problem;
   const contact = shape.data.contactId ? (await getContact(shape.data.contactId))?.contact : undefined;
-  const defaults = await newQuoteDefaults(shape.data.issueDate ?? request.today);
+  const defaults = await newQuoteDefaults(shape.data.issueDate ?? request.today, contact?.letterheadProfileId);
   const steuer = await kundenSteuer(contact, request.body);
   const merged = { ...defaults, ...(contact ? { language: contact.language } : {}), ...steuer, ...(request.body as Record<string, unknown>) };
   const input = validate(quoteDraftSchema, merged);

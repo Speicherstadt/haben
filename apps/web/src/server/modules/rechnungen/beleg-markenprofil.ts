@@ -1,7 +1,7 @@
 import type { Seller } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { kontaktMarkenprofil, markenprofilProblem } from "../stammdaten/index.ts";
+import { kontaktMarkenprofil, markenprofilProblem, mitMarkenBelegtexten, type Company } from "../stammdaten/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
 
 /*
@@ -65,4 +65,9 @@ export async function uebernommenesMarkenprofil(
 /** Profil, mit dessen Gestaltung ein Beleg erscheint: am Entwurf gewählt oder beim Festschreiben im Verkäufer festgehalten */
 export function profilDesBelegs(beleg: { letterheadProfileId?: string | null; seller?: Pick<Seller, "profil"> | null }): string | null {
   return beleg.seller?.profil?.id ?? beleg.letterheadProfileId ?? null;
+}
+
+/** Firmendaten mit den Belegtexten der Marke des Belegs (#245), für die Sätze unter der Summe (beleg-platzhalter.ts) */
+export function belegSaetze(q: Db | Tx, company: Company, beleg: Parameters<typeof profilDesBelegs>[0]): Promise<Company> {
+  return mitMarkenBelegtexten(q, company, profilDesBelegs(beleg));
 }

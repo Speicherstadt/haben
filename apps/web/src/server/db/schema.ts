@@ -2759,6 +2759,14 @@ export const letterheadProfiles = pgTable(
     website: text("website").notNull().default(""),
     /** Zahlungskonto der Marke (#1887); null = das aus den Firmendaten. Ein Konto am Kontakt oder Beleg geht vor */
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),
+    /** Absender der E-Mails mit Belegen der Marke, über den Zugang aus mail_settings; leer = der von dort */
+    mailFromAddress: text("mail_from_address").notNull().default(""),
+    mailFromName: text("mail_from_name").notNull().default(""),
+    mailReplyTo: text("mail_reply_to").notNull().default(""),
+    /** Vorlagen der E-Mails wie mail_settings.templates; was fehlt, kommt von dort */
+    mailTemplates: jsonb("mail_templates").$type<MailTemplates>().notNull().default({}),
+    /** Belegtexte wie company.belegtexte (#3630); was fehlt, kommt aus den Firmendaten */
+    belegtexte: jsonb("belegtexte").$type<Record<string, Partial<Record<"de" | "en", string>>>>().notNull().default({}),
     /** Logo, PNG oder JPEG; bleibt wie alle Binärdaten aus dem Änderungsprotokoll */
     logo: bytea("logo"),
     logoFormat: text("logo_format", { enum: ["png", "jpg"] }),
@@ -2906,9 +2914,11 @@ export const textBlocks = pgTable(
     contactId: uuid("contact_id").references(() => contacts.id),
     /**
      * Standard für diese Belegart (#1494), bei der Mahnung für eine Stufe (#1678): füllt neue Belege vor, Kopftext die
-     * Einleitung, Fußtext den Hinweis bzw. Schlusstext. Höchstens ein aktiver Baustein je Belegart und Art; null = kein Standard
+     * Einleitung, Fußtext den Hinweis bzw. Schlusstext. Höchstens ein aktiver Baustein je Belegart, Art und Markenprofil; null = kein Standard
      */
     standardFuer: text("standard_fuer", { enum: textBlockStandards }),
+    /** Standard nur für Belege dieses Markenprofils (#245), vor dem für alle; null = für alle. Vor dem Löschen des Profils gelöst (markenprofilLoeschen) */
+    letterheadProfileId: uuid("letterhead_profile_id").references(() => letterheadProfiles.id),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2925,7 +2935,13 @@ export const textBlocks = pgTable(
       "text_blocks_standard_passt",
       sql`${t.standardFuer} is null or (${t.contactId} is null and not (${t.standardFuer} = 'lieferschein' and ${t.kind} = 'kopf'))`,
     ),
-    uniqueIndex("text_blocks_standard").on(t.standardFuer, t.kind).where(sql`${t.standardFuer} is not null and ${t.archivedAt} is null`),
+    check("text_blocks_markenprofil", sql`${t.letterheadProfileId} is null or ${t.standardFuer} is not null`),
+    uniqueIndex("text_blocks_standard")
+      .on(t.standardFuer, t.kind)
+      .where(sql`${t.standardFuer} is not null and ${t.archivedAt} is null and ${t.letterheadProfileId} is null`),
+    uniqueIndex("text_blocks_standard_markenprofil")
+      .on(t.letterheadProfileId, t.standardFuer, t.kind)
+      .where(sql`${t.letterheadProfileId} is not null and ${t.archivedAt} is null`),
     index("text_blocks_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("text_blocks_text_trgm_idx").using("gin", sql`haben_unaccent(${t.text}) gin_trgm_ops`),
   ],
