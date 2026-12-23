@@ -52,6 +52,23 @@ export type ReferenzTreffer = { gegenbuchung: Awaited<ReturnType<typeof kandidat
 const aufDerBank = (konten: readonly OwnAccount[]) => konten.filter((konto) => !konto.provider);
 const beimDienstleister = (konten: readonly OwnAccount[]) => konten.filter((konto) => mitReferenzabgleich(konto.provider));
 
+/** Die Kennungen eines Umsatzes: beim Dienstleister seine eigene, auf der Bank alle, die er für einen Dienstleister nennt */
+const kennungenFuer = (dienstleister: readonly OwnAccount[]) => (umsatz: Umsatz & Pick<ReferenzSeite, "provider">) =>
+  umsatz.provider ? (umsatz.endToEndId ? [umsatz.endToEndId] : []) : [...new Set(dienstleister.flatMap((konto) => bankKennungen(konto.provider, umsatz)))];
+
+/** Findet zu einem Umsatz die mit einer gemeinsamen Kennung, ohne ihn mit jedem gleich hohen zu vergleichen */
+function nachKennung<T extends Umsatz & Pick<ReferenzSeite, "provider">>(umsaetze: readonly T[], kennungenVon: ReturnType<typeof kennungenFuer>) {
+  const index = new Map<string, T[]>();
+  for (const umsatz of umsaetze) {
+    for (const kennung of kennungenVon(umsatz)) {
+      const bisher = index.get(kennung);
+      if (bisher) bisher.push(umsatz);
+      else index.set(kennung, [umsatz]);
+    }
+  }
+  return (umsatz: Parameters<typeof kennungenVon>[0]): T[] => kennungenVon(umsatz).flatMap((kennung) => index.get(kennung) ?? []);
+}
+
 /**
  * Das Gegenstück zu jedem Umsatz, von der Bank und vom Konto des Dienstleisters aus, mit höchstens drei Abfragen für alle. Es
  * zählt nur, wenn es auf beiden Seiten eindeutig ist, auch gegenüber Umsätzen, die der Aufrufer nicht kennt (andere Konten,
@@ -66,25 +83,28 @@ export async function referenzGegenbuchungen(umsaetze: readonly Umsatz[], konten
     const konto = quellen.get(umsatz.bankAccountId);
     return konto && umsatz.open === umsatz.amount ? [{ ...umsatz, provider: konto.provider ?? null }] : [];
   });
-  const genannt = (umsatz: Umsatz) => dienstleister.flatMap((konto) => bankKennungen(konto.provider, umsatz));
-  const kennungen = new Set(offene.flatMap((umsatz) => (umsatz.provider ? (umsatz.endToEndId ?? []) : genannt(umsatz))));
+  const kennungenVon = kennungenFuer(dienstleister);
+  const kennungen = new Set(offene.flatMap(kennungenVon));
   if (kennungen.size === 0) return new Map();
-  const mitKennung = (gesucht: Iterable<string>) => kandidaten(dienstleister, inArray(schema.bankTransactions.endToEndId, [...gesucht]));
+  // Ein Array-Parameter statt einer Liste: Alle gleich hohen Umsätze können mehr sein, als der Treiber Parameter je Abfrage nimmt
+  const mitKennung = (gesucht: Iterable<string>) =>
+    kandidaten(dienstleister, sql`${schema.bankTransactions.endToEndId} = any(${sql.param([...gesucht])}::text[])`);
   const gesucht = await mitKennung(kennungen);
   if (gesucht.length === 0) return new Map();
   const gegenbetraege = [...new Set(gesucht.map((umsatz) => -umsatz.amount))];
   const bank = (await kandidaten(aufDerBank(konten), inArray(schema.bankTransactions.amount, gegenbetraege))).filter((umsatz) =>
-    genannt(umsatz).some((kennung) => kennungen.has(kennung)),
+    kennungenVon(umsatz).some((kennung) => kennungen.has(kennung)),
   );
   // Nennt eine Bankzeile noch andere Kennungen, gehören auch deren Umsätze zum Vergleich
-  const alle = new Set([...kennungen, ...bank.flatMap(genannt)]);
+  const alle = new Set([...kennungen, ...bank.flatMap(kennungenVon)]);
   const dort = alle.size > kennungen.size ? await mitKennung(alle) : gesucht;
+  const [ausDort, ausBank] = [nachKennung(dort, kennungenVon), nachKennung(bank, kennungenVon)];
   return new Map(
     offene.flatMap((umsatz) => {
-      const [eigene, andere] = umsatz.provider ? [dort, bank] : [bank, dort];
-      const treffer = gegenbuchungUeberReferenz(umsatz, andere);
+      const [eigene, andere] = umsatz.provider ? [ausDort, ausBank] : [ausBank, ausDort];
+      const treffer = gegenbuchungUeberReferenz(umsatz, andere(umsatz));
       const konto = konten.find((k) => k.id === treffer?.gegenbuchung.bankAccountId);
-      if (!treffer || !konto || gegenbuchungUeberReferenz(treffer.gegenbuchung, eigene)?.gegenbuchung.id !== umsatz.id) return [];
+      if (!treffer || !konto || gegenbuchungUeberReferenz(treffer.gegenbuchung, eigene(treffer.gegenbuchung))?.gegenbuchung.id !== umsatz.id) return [];
       return [[umsatz.id, { ...treffer, konto }] as const];
     }),
   );
@@ -101,9 +121,9 @@ export async function anderswoVergeben(umsatz: Umsatz & { bookingDate: string },
   const nahe = sql`${schema.bankTransactions.bookingDate} between ${umsatz.bookingDate}::date - 5 and ${umsatz.bookingDate}::date + 5`;
   const gegenstuecke = await kandidaten(andere!, and(eq(schema.bankTransactions.amount, -umsatz.amount), nahe));
   if (gegenstuecke.length === 0) return new Set();
-  const gleiche = await kandidaten(eigene!, eq(schema.bankTransactions.amount, umsatz.amount));
+  const gleiche = nachKennung(await kandidaten(eigene!, eq(schema.bankTransactions.amount, umsatz.amount)), kennungenFuer(beimDienstleister(konten)));
   const vergeben = gegenstuecke.filter((gegenstueck) => {
-    const partner = gleiche.filter((anderer) => gemeinsameReferenz(anderer, gegenstueck));
+    const partner = gleiche(gegenstueck).filter((anderer) => gemeinsameReferenz(anderer, gegenstueck));
     return partner.length > 0 && partner.every((anderer) => anderer.id !== umsatz.id);
   });
   return new Set(vergeben.map((gegenstueck) => gegenstueck.id));

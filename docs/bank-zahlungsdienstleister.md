@@ -110,7 +110,7 @@ PayPal nennt beim [Abruf über die API](#paypal-umsätze-über-die-api) zu einer
 
 - **Bedingungen:** Gegenbetrag und Währung stimmen, beide Umsätze sind ganz offen und ohne offenen [Dublettenverdacht](bank.md#dubletten), und auf jeder Seite passt nur einer. Nennen zwei Bankumsätze dieselbe Kennung, entscheidet die Referenz nichts.
 - **Wo der Vorschlag steht:** gleich am Umsatz und in der Liste, im Bankkonto als „Geldtransit mit PayPal“, im PayPal-Konto mit dem Namen des Bankkontos. Mehrere [bestätigst du gemeinsam](bank.md#vorschläge-bestätigen). Liegt der Bankumsatz auf einem Privatkonto, steht der Vorschlag nur am Umsatz im PayPal-Konto.
-- **Beleg zum Einkauf:** Den ordnest du der Zahlung im PayPal-Konto zu. Am Bankumsatz schlägt Haben weder Beleg noch Dauerbeleg oder eine gelernte Kategorie vor, sonst zählte der Aufwand doppelt; von Hand bleiben sie wählbar.
+- **Beleg zum Einkauf:** Den ordnest du der Zahlung im PayPal-Konto zu; dort schlägt Haben ihn vor, auch wenn sein Datum besser zur Lastschrift passt. Am Bankumsatz schlägt Haben weder Beleg noch Dauerbeleg oder eine gelernte Kategorie vor, sonst zählte der Aufwand doppelt; von Hand bleiben sie wählbar.
 - **Ohne gemeinsame Kennung** bleibt es beim Vorschlag über Betrag und Datum. Ein Gegenstück, das nach seiner Kennung zu einem anderen offenen Umsatz gehört, lässt er aus.
 - **Ohne Kennung sind** Umsätze aus dem Aktivitätenexport, der sie nicht nennt, und solche, die Haben abgerufen hat, bevor es die Kennung speicherte. Einen Transaktionscode hinter `TXID` im Verwendungszweck wertet Haben nicht aus.
 
