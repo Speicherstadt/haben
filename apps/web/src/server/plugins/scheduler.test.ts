@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 
 const jobs = vi.hoisted(() => ({
   startScheduler: vi.fn(),
+  catchUpSevdeskContactTags: vi.fn(async () => undefined),
   resumeExtractionQueue: vi.fn(async () => undefined),
   startExtractionRetries: vi.fn(),
   verwaisteAbschliessen: vi.fn(async () => undefined),
@@ -10,6 +11,7 @@ const jobs = vi.hoisted(() => ({
 const config = vi.hoisted(() => ({ HABEN_READONLY: false }));
 vi.mock("../env.ts", () => ({ env: () => config }));
 vi.mock("../scheduler.ts", () => jobs);
+vi.mock("../modules/archiv/index.ts", () => jobs);
 vi.mock("../modules/belege/index.ts", () => jobs);
 vi.mock("../modules/elster/index.ts", () => jobs);
 vi.mock("../modules/stammdaten/index.ts", () => jobs);
