@@ -247,14 +247,8 @@ function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: ty
 export async function dunningMailDraft(dunningId: string, senderName = "") {
   const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
   const values = dunningValues(dunning, invoice, company.name);
-  const templates = mailChoices(
-    settings,
-    `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind,
-    "de",
-    values,
-    senderName,
-    invoice.documentType,
-  );
+  const kind: MailTemplateKind = `mahnung-${dunning.level as DunningLevel}`;
+  const templates = mailChoices(settings, kind, "de", values, senderName, invoice.documentType);
   const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
   return {
     to: empfaenger.to,

@@ -19,7 +19,7 @@ const TEXT = {
     years: "Umsatz je Jahr",
     list: "Rechnungen",
     intro:
-      "Festgeschriebene Rechnungen aus Haben und aus dem Archiv des Umzugs, je Jahr nach Rechnungsdatum. Storno, Korrektur und Gutschrift mindern im Jahr ihres Datums. Eine Übersicht, keine EÜR.",
+      "Festgeschriebene Rechnungen aus Haben und aus dem Archiv des Umzugs, je Jahr nach Rechnungsdatum. Storno, Korrektur und Gutschriften an den Kunden mindern im Jahr ihres Datums; eine Gutschrift, die der Kunde ausgestellt hat, zählt wie eine Rechnung. Eine Übersicht, keine EÜR.",
     empty: "Noch keine festgeschriebenen Rechnungen an diesen Kontakt.",
     none: "Keine Rechnungen in",
   },
