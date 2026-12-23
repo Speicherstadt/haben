@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /*
@@ -163,6 +164,28 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner an Rechnung und Angebot (Post
       const [geloescht, gespeichert] = (await arbeiten)!;
       expect(geloescht!.status).toBe("fulfilled");
       expect(gespeichert).toMatchObject({ status: "rejected", reason: { message: "Ansprechpartner nicht gefunden." } });
+    },
+  );
+
+  // Sperrfolge: erst Kontakt und Personen, dann mit dem ersten Schreiben das Änderungsprotokoll
+  it.each(["Rechnung", "Angebot"])(
+    "Wechsel des Standards verklemmt sich nicht mit einem Entwurf (%s), der die neue Person gerade wählt (#3880)",
+    async (art) => {
+      await persons.createContactPerson(actor, contactId, { ...maraInput, isDefault: true });
+      const jonas = await persons.createContactPerson(actor, contactId, { name: "Jonas Muster" });
+      const { gleichzeitig, protokoll } = sperrtest(sql);
+      const fehler = await gleichzeitig(
+        protokoll,
+        () => persons.updateContactPerson(actor, jonas, { name: "Jonas Muster", isDefault: true }),
+        () =>
+          art === "Rechnung"
+            ? invoices.createDraft(actor, draftInput({ contactPersonId: jonas }))
+            : quoteDrafts.createQuoteDraft(actor, quoteInput({ contactPersonId: jonas })),
+      );
+      expect(fehler).toEqual([]);
+      expect((await persons.listContactPersons(contactId)).filter((p) => p.isDefault).map((p) => p.name)).toEqual(["Jonas Muster"]);
+      const entwuerfe = await sql`select contact_person_id from invoices union all select contact_person_id from quotes`;
+      expect(entwuerfe.map((e) => e.contact_person_id)).toEqual([jonas]);
     },
   );
 

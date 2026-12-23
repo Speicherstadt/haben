@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 
 /*
  * Ansprechpartner am Kontakt (#424): mehrere je Kontakt mit Name, E-Mail, Telefon und Funktion. Änderbar; löschbar nur,
@@ -312,5 +313,23 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner am Kontakt (Postgres, #424)",
     await persons.createContactPerson(actor, contactId, person({ name: "Jonas Muster", isDefault: true }));
     const gewaehlt = await sql`select contact_person_id from ${sql(tabelle)} order by contact_person_id nulls last`;
     expect(gewaehlt.map((zeile) => zeile.contact_person_id)).toEqual([mara, null]);
+  });
+
+  // Sperrfolge: Kontakt, Person, dann mit dem ersten Schreiben das Änderungsprotokoll. Gegen Entwürfe: rechnungen/ansprechpartner.test.ts
+  it.each(["Ändern", "Deaktivieren"])("Standard: der Wechsel verklemmt sich nicht mit einem gleichzeitigen %s der neuen Person (#3880)", async (art) => {
+    await persons.createContactPerson(actor, contactId, person({ isDefault: true }));
+    const jonas = await persons.createContactPerson(actor, contactId, { name: "Jonas Muster" });
+    const { gleichzeitig, protokoll } = sperrtest(sql);
+    const fehler = await gleichzeitig(
+      protokoll,
+      () => persons.updateContactPerson(actor, jonas, { name: "Jonas Muster", isDefault: true }),
+      () =>
+        art === "Ändern"
+          ? persons.updateContactPerson(actor, jonas, { name: "Jonas Muster", telefon: "+49 40 1234567" })
+          : persons.setContactPersonActive(actor, jonas, false),
+    );
+    expect(fehler).toEqual([]);
+    // Der zweite Vorgang kommt danach: Er speichert Jonas ohne Standard, Mara bekommt ihn nicht zurück
+    expect(await standard()).toEqual([]);
   });
 });
