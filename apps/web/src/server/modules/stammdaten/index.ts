@@ -31,6 +31,7 @@ export {
   updateImportedArticle,
   updateArticle,
   type Article,
+  type ArticleInput,
 } from "./articles.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {

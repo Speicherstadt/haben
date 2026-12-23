@@ -67,4 +67,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // stammdaten/contact-input.ts, das Feld ist optional).
 // 37: Markenprofile (#245): alle Profile mit Kontaktangaben, Zahlungskonto, Logo und Briefpapier, das Profil am Kontakt.
 // Eine ältere Datei hat nur das Standardprofil mit Logo und Briefpapier daneben (logo, background); ihre Kontakte nutzen es.
-export const SETTINGS_EXPORT_VERSION = 37;
+// 38: Herkunft aus dem Umzug aus Lexware Office am Artikel (lexofficeId, #1910). Eine ältere Datei hat keine; ihre Artikel
+// bekommen keine (herkunftArtikel in stammdaten/uebernahme.ts).
+export const SETTINGS_EXPORT_VERSION = 38;
