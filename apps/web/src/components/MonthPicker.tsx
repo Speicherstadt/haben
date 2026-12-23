@@ -1,5 +1,5 @@
 import { MONTHS } from "@haben/core";
-import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { formatMonthLabel, formatMonthValue, initialViewYear, isMonthDisabled, yearBounds } from "../lib/month-picker.ts";
 import { Icon } from "./Icon.tsx";
 
@@ -43,6 +43,7 @@ export function MonthPicker({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const label = formatMonthLabel(value);
+  const valueId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -92,14 +93,17 @@ export function MonthPicker({
         className="month-picker-trigger"
         disabled={disabled}
         aria-label={ariaLabel}
-        aria-describedby={describedBy}
+        // Das <label> aus `Field` ersetzt den Knopftext als Namen; so hört man auch den gewählten Monat
+        aria-describedby={describedBy ? `${valueId} ${describedBy}` : valueId}
         aria-invalid={invalid}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (open ? closePopup() : openPopup())}
         onKeyDown={onTriggerKeyDown}
       >
-        <span className={label ? undefined : "month-picker-placeholder"}>{label || placeholder}</span>
+        <span id={valueId} className={label ? undefined : "month-picker-placeholder"}>
+          {label || placeholder}
+        </span>
         <Icon name="calendar" size={16} />
       </button>
       {open && (
@@ -149,7 +153,7 @@ function MonthPopup({
     >
       <MonthGrid {...raster} />
       {leeren && raster.value && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => raster.onPick("")}>
+        <button type="button" className="btn btn-ghost" onClick={() => raster.onPick("")}>
           {leeren}
         </button>
       )}

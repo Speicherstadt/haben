@@ -253,7 +253,8 @@ test("Beginn der Fristen: erste Voranmeldung und Jahreserklärung aus Haben blen
   await monat.click();
   await page.getByRole("button", { name: "Nächstes Jahr" }).click();
   await page.getByRole("button", { name: `Januar ${JAHR + 1}` }).click();
-  await page.getByLabel("Erste Jahreserklärung aus Haben").selectOption(String(JAHR));
+  await page.getByLabel("Erste Jahreserklärung aus Haben").click();
+  await page.getByRole("option", { name: String(JAHR), exact: true }).click();
   await firma();
 
   await gehe(page, "/fristen");
@@ -264,13 +265,16 @@ test("Beginn der Fristen: erste Voranmeldung und Jahreserklärung aus Haben blen
   await page.setViewportSize(BREITEN.handy);
   await page.getByRole("link", { name: "Beginn ändern" }).click();
   await expect(monat).toBeInViewport({ ratio: 1 });
+  await expect(monat).toBeFocused();
+  await expect(monat).toHaveAccessibleDescription(new RegExp(`^Januar ${JAHR + 1} `));
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await expect(monat).toHaveText(`Januar ${JAHR + 1}`);
   await monat.click();
   await page.getByRole("dialog", { name: "Monat wählen" }).getByRole("button", { name: "Ab der ersten Buchung" }).click();
   await expect(monat).toHaveText("Ab der ersten Buchung");
   await expect(monat).toBeFocused();
-  await page.getByLabel("Erste Jahreserklärung aus Haben").selectOption("");
+  await page.getByLabel("Erste Jahreserklärung aus Haben").click();
+  await page.getByRole("option", { name: "Ab der ersten Buchung" }).click();
   await firma();
   await page.setViewportSize(BREITEN.desktop);
 

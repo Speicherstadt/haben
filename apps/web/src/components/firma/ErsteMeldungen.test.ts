@@ -15,7 +15,7 @@ describe("Erste Voranmeldung und Jahreserklärung aus Haben (#3662)", () => {
 
   it("zeigt die gespeicherten Angaben", () => {
     expect(html("2026-11", 2025)).toContain("November 2026");
-    expect(html("2026-11", 2025)).toContain('<option value="2025" selected="">2025</option>');
+    expect(html("2026-11", 2025)).toContain('name="ersteJahreserklaerung" value="2025"');
   });
 
   it("bietet das nächste Jahr bis zehn zurück und ein älteres gespeichertes an", () => {

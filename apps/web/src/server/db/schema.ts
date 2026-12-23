@@ -204,8 +204,8 @@ export const company = pgTable(
      */
     wirtschaftsjahrBeginn: smallint("wirtschaftsjahr_beginn").notNull().default(1),
     /**
-     * Erste Voranmeldung (JJJJ-MM) und erste Jahreserklärung (Jahr) aus Haben (#3662): Fristen davor hat jemand anderes erledigt,
-     * etwa das Steuerbüro vor dem Umzug; null = ab der ersten Buchung
+     * Erste Voranmeldung (JJJJ-MM) und erste Jahreserklärung (Jahr) aus Haben (#3662): Was davor lag, ist ohne Haben abgegeben,
+     * etwa vom Steuerbüro; null = ab der ersten Buchung
      */
     ersteVoranmeldung: text("erste_voranmeldung"),
     ersteJahreserklaerung: smallint("erste_jahreserklaerung"),
