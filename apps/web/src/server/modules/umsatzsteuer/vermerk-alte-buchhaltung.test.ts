@@ -103,6 +103,8 @@ describe.skipIf(!testDatabaseUrl)("Vermerk „Schon außerhalb von Haben bezahlt
       const sent = await vermerk.vermerkeAbgabe(actor, draft.id, abgabe(kz83, true), "2026-11-09");
       expect(sent).toMatchObject({ kz81: 100_000, kz66, kz83, status: "sent" });
       const { ustYear } = await import("../jahreserklaerung/ust-erklaerung.ts");
+      // ELSTER-Anleitung zur Umsatzsteuererklärung 2026, Zeile 125. Für das Vorauszahlungssoll zählt die Anmeldung unabhängig vom Geldfluss.
+      // https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ust_ufa_50_2026
       expect((await ustYear(2026)).figures.vorauszahlungen).toBe(kz83);
       expect(await zahlung.ustvaOpenItems()).toEqual([]);
       expect((await reports.openPositions("2026-12-20")).vat).toEqual([]);
