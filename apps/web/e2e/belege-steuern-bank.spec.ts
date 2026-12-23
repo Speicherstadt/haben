@@ -1345,8 +1345,45 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await expect(dialog.getByLabel("Sachkonto")).toBeDisabled();
   await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${sachkonto} Bank`);
   await expect(dialog.getByText(/^Fest, weil ein Umsatz des Kontos gebucht ist/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  // Buchungen und Konten nennen den Namen des Kontos, nach dem Umbenennen den neuen, auch an der alten Buchung (#3761)
+  const name = "Rücklagenkonto für Umsatzsteuer, Einkommensteuer und Gewerbesteuervorauszahlungsverrechnung";
+  await dialog.getByLabel("Name des Kontos").fill(name);
+  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern" }).click());
+  await kontonamePruefen(sachkonto, `Bank (${name})`);
 });
+
+/** Kontenblatt, Saldenliste, Journal, manuelle Buchung und Schnellsuche, dazu am Handy ohne seitliches Scrollen (#3761) */
+async function kontonamePruefen(sachkonto: string, bezeichnung: string) {
+  await go(`/konten/${sachkonto}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${sachkonto} ${bezeichnung}`);
+  await go("/konten");
+  await expect(page.getByRole("row").filter({ hasText: sachkonto })).toContainText(bezeichnung);
+  await go("/buchungen");
+  const buchung = page.getByRole("row").filter({ hasText: "Telefon" }).filter({ hasText: sachkonto });
+  await expect(buchung.first()).toContainText(bezeichnung);
+  await buchung.first().getByRole("button", { name: "Buchungszeilen anzeigen" }).click();
+  await expect(page.locator(".lines-row").filter({ hasText: sachkonto })).toContainText(bezeichnung);
+
+  const groesse = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const pfad of ["/buchungen", "/konten", `/konten/${sachkonto}`]) {
+    await go(pfad);
+    await expect(page.getByRole("main")).toContainText(sachkonto);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), pfad).toBeLessThanOrEqual(375);
+  }
+  await page.setViewportSize(groesse);
+
+  await go("/buchungen/neu");
+  await page.getByRole("combobox", { name: "Konto Zeile 1" }).fill("Umsatzsteuer, Einkommensteuer");
+  await expect(page.getByRole("option", { name: `${sachkonto} · ${bezeichnung}` })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Befehlspalette" });
+  await palette.getByRole("combobox").fill("Gewerbesteuervorauszahlungsverrechnung");
+  await expect(palette).toContainText(`${sachkonto} ${bezeichnung}`);
+  await page.keyboard.press("Escape");
+}
 
 test("Firmenkreditkarte anlegen: ohne IBAN, auf der Kreditkartenabrechnung, danach unter Name und Zweck (#2615)", async () => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });

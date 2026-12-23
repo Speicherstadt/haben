@@ -4037,8 +4037,15 @@
     {
       "idx": 576,
       "version": "7",
-      "when": 1798053576217,
-      "tag": "0576_inbox_unveraendert",
+      "when": 1798041530246,
+      "tag": "0576_ansprechpartner_loeschbar",
+      "breakpoints": true
+    },
+    {
+      "idx": 577,
+      "version": "7",
+      "when": 1798061970130,
+      "tag": "0577_inbox_unveraendert",
       "breakpoints": true
     }
   ]
