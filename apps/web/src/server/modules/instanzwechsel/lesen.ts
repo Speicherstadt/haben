@@ -37,7 +37,7 @@ const aufbauSchema = z.object({
   version: z.int().min(1).max(SETTINGS_EXPORT_VERSION),
   company: objekt.nullable(),
   einrichtung: objekt.nullable(),
-  // Ab Version 32 (#245) mit Logo und Briefpapier je Profil; davor genau ein Profil und beides hier daneben
+  // Ab Version 37 (#245) mit Logo und Briefpapier je Profil; davor genau ein Profil und beides hier daneben
   letterheadProfiles: z.array(z.looseObject({ logo: logo.nullable().optional(), background: bild.nullable().optional() })).max(MAX_MARKENPROFILE),
   logo: logo.nullable(),
   background: bild.nullable(),

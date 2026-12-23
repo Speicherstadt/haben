@@ -713,7 +713,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow("Markenprofil „Standard“: So heißt hier schon das Standardprofil");
   });
 
-  it("liest eine Datei vor Version 32: Logo und Briefpapier daneben gehören zum Standardprofil (#245)", async () => {
+  it("liest eine Datei der Version 36: Logo und Briefpapier daneben gehören zum Standardprofil (#245)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
@@ -722,7 +722,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       ({ logo: _l, background: _b, brand: _m, email: _e, phone: _t, website: _w, bankverbindungId: _k, ...alt }: Zeile) => alt,
     );
     const kontakte = inhalt.contacts.map(({ letterheadProfileId: _p, ...alt }: Zeile) => alt);
-    const alt = withChecksum({ ...inhalt, version: 31, letterheadProfiles: profile, contacts: kontakte, logo });
+    const alt = withChecksum({ ...inhalt, version: 36, letterheadProfiles: profile, contacts: kontakte, logo });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)), "logo.png": PNG }), HEUTE);
 
     const [standard] = await sql`select logo, brand from letterhead_profiles where is_default`;
@@ -1077,7 +1077,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
 
     const pdf = { format: "pdf", file: "briefpapier.pdf", sha256: createHash("sha256").update(PDF).digest("hex") };
     const [standard] = inhalt.letterheadProfiles;
-    // Vor Version 32 daneben, ab 32 am Markenprofil (#245)
+    // Vor Version 37 daneben, ab 37 am Markenprofil (#245)
     for (const pdfBriefpapier of [
       withChecksum({ ...inhalt, background: pdf }),
       withChecksum({ ...inhalt, letterheadProfiles: [{ ...standard, background: pdf }] }),

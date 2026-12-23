@@ -136,7 +136,7 @@ export const FELDER = {
     },
   ),
   einrichtung: felder(schema.einrichtung, ["ausgeblendeteBereiche", "fragenAt", "offen"], { id: EINE_ZEILE, updatedAt: GEAENDERT }),
-  // Ab Version 32 (#245) mit allen Markenprofilen, je Profil Logo und Briefpapier als Datei im ZIP
+  // Ab Version 37 (#245) mit allen Markenprofilen, je Profil Logo und Briefpapier als Datei im ZIP
   letterheadProfiles: felder(
     schema.letterheadProfiles,
     ["id", "name", "isDefault", "settings", "brand", "email", "phone", "website", "bankverbindungId", "logo", "logoFormat", "background", "backgroundFormat"],

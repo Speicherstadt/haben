@@ -157,7 +157,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     // Familie, Schnitt und Einbettungsverbot liest der Import wieder aus der Datei
     expect(export_.fonts).toEqual([{ filename: "Haus Bold.otf", file: "schriften/1-Haus_Bold.otf", sha256: sha256(FONT) }]);
     expect(zip["schriften/1-Haus_Bold.otf"]).toEqual(FONT);
-    // Ab Version 32 je Markenprofil (#245); daneben nur in älteren Dateien
+    // Ab Version 37 je Markenprofil (#245); daneben nur in älteren Dateien
     expect(export_.logo).toBeNull();
     expect(export_.background).toBeNull();
     expect(zip["profil-1-logo.png"]).toEqual(PNG);

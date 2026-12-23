@@ -24,7 +24,7 @@ import { genannt, UebernahmeError } from "./uebernahme.ts";
 /*
  * Beleggestaltung aus der Einstellungsdatei einer anderen Instanz (#488): Schriften mit den Prüfungen des Hochladens, eigene
  * Layouts mit ihrer ID und die Markenprofile (#245) mit ihren Zuordnungen, Logo und Briefpapier. Die Dateien kommen als
- * Bytes, deren SHA-256 modules/instanzwechsel schon geprüft hat. Eine Datei vor Version 32 hat nur das Standardprofil und
+ * Bytes, deren SHA-256 modules/instanzwechsel schon geprüft hat. Eine Datei vor Version 37 hat nur das Standardprofil und
  * Logo und Briefpapier daneben.
  */
 
@@ -47,7 +47,7 @@ const profilSchema = z.object({
   name: z.string().trim().max(60),
   isDefault: z.boolean(),
   settings: z.looseObject({ layouts: z.partialRecord(z.enum(LAYOUT_DOCUMENT_TYPES), refSchema).default({}) }),
-  // Ab Version 32 (#245); ältere Dateien haben keine Kontaktangaben am Profil
+  // Ab Version 37 (#245); ältere Dateien haben keine Kontaktangaben am Profil
   brand: z.string().default(""),
   email: z.string().default(""),
   phone: z.string().default(""),
@@ -59,7 +59,7 @@ type ProfilDatei = { logo: Uint8Array | null; background: Uint8Array | null };
 
 export interface Gestaltung {
   profiles: readonly (ProfilDatei & Record<string, unknown>)[];
-  /** Nur Dateien vor Version 32: Logo und Briefpapier des Standardprofils */
+  /** Nur Dateien vor Version 37: Logo und Briefpapier des Standardprofils */
   logo: Uint8Array | null;
   background: Uint8Array | null;
   fonts: readonly { filename: string; bytes: Uint8Array }[];
@@ -90,7 +90,7 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
     if (raw.logo) await mitBezeichnung(`Logo: ${bezeichnung}`, () => putLogo(tx, raw.logo!, id));
     if (raw.background) await mitBezeichnung(`Briefpapier: ${bezeichnung}`, () => putBackground(tx, raw.background!, false, id));
   }
-  // Vor Version 32: Logo und Briefpapier gehören zum Standardprofil
+  // Vor Version 37: Logo und Briefpapier gehören zum Standardprofil
   const { logo, background } = gestaltung;
   if (logo) await mitBezeichnung("Logo", () => putLogo(tx, logo));
   if (background) await mitBezeichnung("Briefpapier", () => putBackground(tx, background));
