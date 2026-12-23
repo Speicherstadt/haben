@@ -24,4 +24,5 @@ export {
   sendTestMail,
   SMTP_PRESETS,
 } from "./mail.ts";
+export { loadReminderSettings, systemRecipient } from "./owner.ts";
 export { graphTokenProvider, type TokenProvider } from "./transport-graph.ts";

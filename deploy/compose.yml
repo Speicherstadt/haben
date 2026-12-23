@@ -108,6 +108,9 @@ services:
       # ELSTER auf arm64: startet den ERiC-Worker emuliert als x86_64 (docs/installation-anbindungen.md, „ELSTER auf arm64“)
       ERIC_WORKER_COMMAND: ${ERIC_WORKER_COMMAND:-}
       ELSTER_HERSTELLER_ID: ${ELSTER_HERSTELLER_ID:-}
+      HABEN_SYSTEM_MAIL_FROM: ${HABEN_SYSTEM_MAIL_FROM:-}
+      HABEN_SYSTEM_SMTP_URL: ${HABEN_SYSTEM_SMTP_URL:-}
+      HABEN_SYSTEM_SMTP_URL_FILE: ${HABEN_SYSTEM_SMTP_URL_FILE:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # Oder ein OpenAI-kompatibler Dienst (z. B. Ollama, OpenRouter); dann geht kein Beleg an Anthropic
       EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-}

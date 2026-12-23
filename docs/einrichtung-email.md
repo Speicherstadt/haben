@@ -7,7 +7,7 @@ description: >-
 
 # E-Mail-Versand
 
-Für [Rechnungen, Angebote und Mahnungen per E-Mail](rechnungen.md#per-e-mail-versenden) und [Erinnerungen an Fristen](fristen.md#erinnerungen-per-e-mail) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](#e-mail-über-microsoft-365). Du trägst ihn unter **Einstellungen › E-Mail › E-Mail-Versand** ein:
+Für [Rechnungen, Angebote und Mahnungen per E-Mail](rechnungen.md#per-e-mail-versenden) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](#e-mail-über-microsoft-365). Du trägst ihn unter **Einstellungen › E-Mail › E-Mail-Versand** ein:
 
 | Feld | Inhalt |
 | --- | --- |
@@ -28,6 +28,12 @@ Für [Rechnungen, Angebote und Mahnungen per E-Mail](rechnungen.md#per-e-mail-ve
 In der Karte **E-Mail-Vorlagen** legst du Betreff und Text der E-Mails je Art und Sprache fest, auf Wunsch mehrere mit eigenem Namen zur Wahl beim Versand (siehe [Per E-Mail versenden](rechnungen.md#per-e-mail-versenden)).
 
 Zum Ändern anderer Angaben das Passwortfeld leer lassen.
+
+## Versand über den Betreiber
+
+Hat dein Betreiber den [Systemversand](installation-konfiguration.md#systemversand) eingerichtet, gehen Prüfwert, [Fristerinnerungen](fristen.md#erinnerungen-per-e-mail) und Test-Mail an die Adresse deines lokalen Inhaberkontos. Haben erinnert sieben Tage und einen Tag vor der Frist. Die Einstellungen zeigen die Adresse und **Test-Mail senden**. Bei SSO kann es mehrere Inhaber geben und Adressänderungen beim Anbieter kommen in Haben nicht zuverlässig an. Dafür brauchst du einen eigenen Mailzugang.
+
+Sobald du deinen eigenen Zugang speicherst, gelten für alle Mails nur noch dieser Zugang und deine Einstellungen, auch bei einem Versandfehler. Entfernst du ihn, greift wieder der Systemversand. Rechnungen, Angebote und Mahnungen brauchen immer deinen eigenen Zugang.
 
 ## E-Mail über Microsoft 365
 

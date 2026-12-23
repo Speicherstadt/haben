@@ -17,7 +17,11 @@ import {
   type ForeignCorrectionInput,
   foreignInvoiceProposal,
   type ForeignInvoiceInput,
+  merkeVorschauDatei,
+  UEBERNAHME_ARTEN,
+  uebernahmeVorschau,
   UmsatzgrenzeError,
+  vorschauDatei,
 } from "../modules/rechnungen/index.ts";
 
 /** Wie bei Belegen: höchstens 20 MB, ein Original je Rechnung */
@@ -57,16 +61,20 @@ export const readForeignInvoice = createServerFn({ method: "POST" })
     };
   });
 
-/** Datei als Original und die Angaben als JSON im Feld `feld` */
-function fileWithJson(data: unknown, feld: string): { file: File; parsed: unknown } {
-  const file = fileOf(data);
-  const raw = (data as FormData).get(feld);
+function jsonFeld(data: FormData, feld: string): unknown {
+  const raw = data.get(feld);
   if (typeof raw !== "string") throw new UserError("Angaben zur Rechnung fehlen.");
   try {
-    return { file, parsed: JSON.parse(raw) };
+    return JSON.parse(raw);
   } catch {
     throw new UserError("Angaben zur Rechnung sind kein gültiges JSON.");
   }
+}
+
+/** Datei als Original und die Angaben als JSON im Feld `feld` */
+function fileWithJson(data: unknown, feld: string): { file: File; parsed: unknown } {
+  const file = fileOf(data);
+  return { file, parsed: jsonFeld(data as FormData, feld) };
 }
 
 /** Der wartende Eintrag unter „Zu übernehmen“, aus dem die Datei kommt und der danach als übernommen gilt; ohne Eintrag null */
@@ -77,6 +85,35 @@ function postfachOf(data: unknown): string | null {
   if (!parsed.success) throw new UserError("Unbekannter Eintrag unter „Zu übernehmen“.");
   return parsed.data;
 }
+
+const vorschauFeld = z.object({
+  art: z.enum(UEBERNAHME_ARTEN),
+  angaben: z.record(z.string(), z.unknown()),
+  /** Kennung einer schon geschickten Datei */
+  datei: z.string().optional(),
+});
+
+/**
+ * „So wird gebucht“ (#3743): die Buchungen aus dem Stand des Formulars, gespeichert wird nichts. Art, Angaben und Kennung als
+ * JSON im Feld `vorschau`, dazu beim ersten Mal die Datei (vorschau-datei.ts).
+ */
+export const previewForeignAdoption = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new UserError("FormData erwartet");
+    const file = data.has("file") ? fileOf(data) : null;
+    const vorschau = vorschauFeld.safeParse(jsonFeld(data, "vorschau"));
+    if (!vorschau.success) throw new UserError("Angaben zur Rechnung fehlen.");
+    return { file, ...vorschau.data };
+  })
+  .handler(async ({ data }) => {
+    const neu = data.file && { bytes: new Uint8Array(await data.file.arrayBuffer()), filename: data.file.name, mimeType: data.file.type };
+    const kennung = neu ? merkeVorschauDatei(neu) : data.datei;
+    const file = neu ?? (kennung ? vorschauDatei(kennung) : undefined);
+    if (!file || !kennung) return { dateiFehlt: true as const };
+    const ergebnis = await uebernahmeVorschau(data.art, data.angaben, file, { umsatzStand: kleinunternehmerStand, startInHaben });
+    return { ...ergebnis, datei: kennung };
+  });
 
 /** Legt die geprüfte Rechnung an: Datei als Original, Angaben als JSON im Feld `rechnung` */
 export const adoptForeignInvoiceFn = createServerFn({ method: "POST" })

@@ -192,6 +192,11 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
             "Mahnen über die API: Ein Token mit rechnungen:mahnen mahnt überfällige Rechnungen seiner einen Quelle wie unter Mahnwesen (Stufe, Frist, Gebühr und Texte aus den Einstellungen, PDF, auf Wunsch per E-Mail) und bucht nichts. Liegt im Bankabgleich ein noch nicht zugeordneter Eingang mit der Rechnungsnummer im Verwendungszweck oder genau dem offenen Betrag, mahnt es nicht.",
           ]
         : []),
+      ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("belege:buchen"))
+        ? [
+            "Buchen von Belegen über die API: Ein Token mit belege:buchen bucht Eingangsbelege ohne Klick, auf demselben Weg wie von Hand und mit denselben Prüfungen, nur in der Version, die das Programm gelesen hat; die USt-IdNr. des Lieferanten fragt Haben dabei nicht beim BZSt ab. Das Änderungsprotokoll nennt diese Version und das Token als Akteur; Storno und Neuerfassung bleiben in Haben.",
+          ]
+        : []),
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",
     ],
     liste: [

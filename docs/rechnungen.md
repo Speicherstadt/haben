@@ -165,7 +165,7 @@ Haben schlägt das Format so vor: Standardformat des Kontakts, sonst XRechnung (
 
 Der Editor listet auf, was noch fehlt:
 
-- Firmendaten: Name, Anschrift, E-Mail-Adresse, IBAN, Steuernummer oder USt-IdNr.
+- Firmendaten: Name, Anschrift, E-Mail-Adresse, IBAN, Steuernummer oder USt-IdNr. Ein [Angebot](angebote.md#angebot-ohne-eigene-ust-idnr) geht auch ohne die Nummern.
 - Kunde gewählt, mindestens eine Position.
 - Umsatzsteuer passt (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)), auch zum Kleinunternehmerstatus.
 - Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
@@ -294,13 +294,13 @@ Für Kunden im Ausland stellst du im Kontakt **Sprache von Rechnungen und Angebo
 - Betreff und Text der E-Mail aus der englischen [Vorlage](#per-e-mail-versenden),
 - Positionen aus dem Artikelkatalog, wenn der Artikel englische Texte hat.
 
-Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
+Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnungen die des Kontakts. Stellst du einen Kontakt später um, bleiben die Artikeltexte in seinen Vorlagen in der alten Sprache: Füge die Artikel dort mit **Aus dem Katalog einfügen** neu ein, lösche die alten Positionen und prüfe Menge und Preis. Mahnungen bleiben deutsch. Eigene Texte erscheinen so, wie du sie schreibst.
 
 ## Wiederkehrende Rechnungen
 
 Für Pauschalen, Wartungsverträge oder Hosting legst du unter **Rechnungen › Wiederkehrend › Neue Vorlage** eine Vorlage an. Haben erzeugt daraus zu jedem Termin eine Rechnung.
 
-Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Zahlung, Steuer, E-Rechnung und was am Termin passiert stehen eingeklappt darunter.
+Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Artikel wählst du aus dem [Katalog](rechnungen-texte.md#artikelkatalog). Zahlung, Steuer, E-Rechnung und was am Termin passiert stehen eingeklappt darunter.
 
 | Feld | Bedeutung |
 |---|---|
@@ -436,6 +436,8 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 4. Sind [Kostenstellen](buchhaltung.md#kostenstellen) angelegt, unter **Kostenstellen** KOST1 und KOST2 wählen. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern. Mit [Sphären](buchhaltung.md#sphären) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
 5. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
 6. **Übernehmen** und die Rückfrage mit Nummer, Kunde, gewählten Kostenstellen und Betrag bestätigen. Sind Kostenstellen angelegt und keine gewählt, steht dort „ohne Kostenstelle“. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
+
+**So wird gebucht:** In den Formularen für Rechnung, [Storno und Korrektur](#storno-und-korrektur-aus-dem-fremdsystem) klappst du vor dem Übernehmen **So wird gebucht** auf und siehst je Buchung Tag, Konto, Bezeichnung, Soll und Haben. Die Zeilen folgen deinen Eingaben, ohne zu speichern. Gehört eine Umbuchung der Umsatzsteuer oder eine Erlösabgrenzung dazu, steht sie als eigene Buchung darunter. Lässt sich so nicht übernehmen, steht dort der Grund. Die Rückfrage zur Umsatzgrenze kommt erst beim **Übernehmen**. Zu einer [Rechnung vor dem Start](#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start) erscheint der Abschnitt nach der Antwort zur Zahlung; bei **Nein, noch offen** sagt er, dass Haben nichts bucht. **Alle eindeutigen übernehmen** zeigt ihn nicht.
 
 Liegt dieselbe Datei noch als offener Beleg unter **Belege**, ist er danach **Abgelegt** („als Ausgangsrechnung“) und nicht mehr als Ausgabe buchbar; am Beleg steht **Zur Rechnung**. Ein schon gebuchter oder auf den Umrechnungskurs wartender Beleg bleibt, wie er ist; gebucht zählt dieselbe Datei als Ausgabe und als Erlös, bis du den Beleg [stornierst](belege.md#stornieren-und-neu-erfassen). Kommt die Datei erst nach der Übernahme als Beleg herein, bleibt er offen: Leg ihn unter **⋯ › Ablegen — kein Buchungsbeleg** ab oder lösche ihn.
 

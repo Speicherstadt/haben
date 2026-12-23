@@ -75,6 +75,8 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       // Nur die Zeilen selbst zählen: ohne Trigger und Fremdschlüssel, und alles im Änderungsprotokoll gehört zu 2026
       await tx`set local session_replication_role = replica`;
       await tx`update audit_log set at = ${NOW.toISOString()}`;
+      // Ein Eintrag in der Silvesternacht: nach deutscher Zeit schon 2023
+      await tx`update audit_log set at = '2022-12-31T23:30:00Z' where id = (select min(id) from audit_log)`;
       await tx`insert into lexoffice_vouchers (id, lexoffice_id, import_id, type, direction, date, status, net, tax, gross, taxes, categories, raw)
         values (${ID}, 'v1', ${ID}, 'invoice', 'einnahme', ${tag(2001)}, 'paid', 100, 19, 119, '[]', '[]', '{}')`;
       await tx`insert into legacy_voucher_payments (voucher_id, import_id, source, external_id, date, amount, raw) values (${ID}, ${ID}, 'sevdesk', 'z1', ${tag(2002)}, 119, '{}')`;
@@ -112,6 +114,13 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     return unzipSync(Buffer.concat(stuecke));
   };
 
+  /** Ändert Zeilen, die Trigger und Fremdschlüssel sonst schützen */
+  const ohneTrigger = (work: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+    sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await work(tx);
+    });
+
   /** Alle Tabellen, die `work` liest */
   async function gelesen(work: () => Promise<unknown>): Promise<Set<string>> {
     const tabellen = new Set((await sql`select tablename from pg_tables where schemaname = 'public'`).map((t) => t.tablename as string));
@@ -144,11 +153,101 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       if ([...eigenes].some(([pfad, zeilen]) => zeilen > (leer.get(pfad) ?? -1))) mitInhalt.push(jahr);
     }
     // Die Zeilen oben sind wirklich im Archiv angekommen
-    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2026]);
+    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2023, 2026]);
     const jahre = [...new Set(await auswahl.jahreMitDaten(NOW))].sort((a, b) => a - b);
     // 2025: Das vorige Jahr ist immer dabei, wie beim Download
     expect(jahre).toEqual([...mitInhalt, 2025].sort((a, b) => a - b));
   }, 60_000);
+
+  it("bietet beim Download dieselben Jahre an, die neuesten zuerst, ohne die, die er ablehnt (#3803)", async () => {
+    // Ohne Trigger: Sonst stünde im Änderungsprotokoll das Jahr, in dem der Test läuft
+    await ohneTrigger(
+      (tx) => tx`insert into quotes (status, number, locked_at, issue_date, valid_until, net, tax, gross)
+        select 'final', 'Grenze ' || tag, now(), tag, tag, 100, 19, 119 from unnest(array['1999-12-31', '2000-01-01', '2100-12-31', '2101-01-01']::date[]) tag`,
+    );
+    try {
+      expect(await auswahl.jahreMitDaten(NOW)).toEqual(expect.arrayContaining([1999, 2000, 2100, 2101]));
+      expect(await auswahl.archivJahre(NOW)).toEqual([
+        2100, 2026, 2025, 2023, 2022, 2016, 2015, 2014, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2004, 2003, 2002, 2001, 2000,
+      ]);
+    } finally {
+      await ohneTrigger((tx) => tx`delete from quotes where number like 'Grenze %'`);
+    }
+  });
+
+  it("findet die Jahre des Anlagenverzeichnisses auch bei Privatnutzung nach der letzten AfA, aber nicht nach dem Abgang", async () => {
+    const auto = JSON.stringify({ listPrice: 3000000, drive: "verbrenner", rate: 100, vat: false });
+    await sql`insert into assets (id, name, kind, method, account, acquisition_date, cost, useful_life_months, disposal_date, memo_value, private_use) values
+      (${ID}, 'Regal', 'sonstiges', 'linear', '0410', '2017-01-01', 90000, 12, '2018-12-31', true, null),
+      (${ID2}, 'Auto', 'kfz', 'linear', '0320', '2020-01-01', 1200000, 12, '2021-06-30', false, ${auto}::text::jsonb)`;
+    try {
+      const jahre = await auswahl.jahreMitDaten(NOW);
+      const mitZeile: number[] = [];
+      for (let jahr = 2017; jahr <= 2021; jahr++)
+        if (/Regal|Auto/.test(Buffer.from((await archiv(jahr))["anlagen/anlagenverzeichnis.csv"]!).toString())) mitZeile.push(jahr);
+      expect(mitZeile).toEqual([2017, 2018, 2020, 2021]);
+      expect([...new Set(jahre)].filter((jahr) => jahr >= 2017 && jahr <= 2021).sort()).toEqual(mitZeile);
+    } finally {
+      await sql`delete from assets where id in (${ID}, ${ID2})`;
+    }
+  });
+
+  /** Die Jahre von 2017 bis 2021, in denen sonst nichts liegt */
+  const dazwischen = async () => [...new Set(await auswahl.jahreMitDaten(NOW))].filter((jahr) => jahr >= 2017 && jahr <= 2021).sort();
+
+  it("findet eine Anlage mit Erinnerungswert, die nie abgeht, auch lange nach der letzten AfA", async () => {
+    await sql`insert into assets (id, name, kind, method, account, acquisition_date, cost, useful_life_months, memo_value)
+      values (${ID}, 'Regal', 'sonstiges', 'linear', '0410', '2018-01-01', 90000, 12, true)`;
+    try {
+      expect(Buffer.from((await archiv(2021))["anlagen/anlagenverzeichnis.csv"]!).toString()).toContain("Regal");
+      expect(await dazwischen()).toEqual([2018, 2019, 2020, 2021]);
+    } finally {
+      await sql`delete from assets where id = ${ID}`;
+    }
+  });
+
+  it("findet bei einem geleasten Fahrzeug jedes Jahr der Laufzeit, nicht nur das erste", async () => {
+    await sql`insert into leased_vehicles (id, name, list_price, drive, rate, vat, lease_start, lease_end)
+      values (${ID}, 'Bus', 3000000, 'verbrenner', 100, false, '2018-05-01', '2020-03-31')`;
+    try {
+      expect(Buffer.from((await archiv(2020))["anlagen/fahrzeuge.csv"]!).toString()).toContain("Bus");
+      expect(await dazwischen()).toEqual([2018, 2019, 2020]);
+      // Ein gebuchtes Jahr nach dem Ende verhindert Haben; stünde es in der Datenbank, hätte es eine Zeile im Archiv
+      await ohneTrigger(
+        (tx) => tx`insert into leased_vehicle_years (vehicle_id, year, private_use, private_use_vat, entry_id) values (${ID}, 2021, 100, 19, ${ID})`,
+      );
+      expect(Buffer.from((await archiv(2021))["anlagen/fahrzeuge.csv"]!).toString()).toContain("Bus");
+      expect(await dazwischen()).toEqual([2018, 2019, 2020, 2021]);
+    } finally {
+      await ohneTrigger((tx) => tx`delete from leased_vehicle_years where vehicle_id = ${ID}`);
+      await sql`delete from leased_vehicles where id = ${ID}`;
+    }
+  });
+
+  it("fragt die Datenbank nicht für jedes Jahr einzeln", async () => {
+    const abfragen = async () => {
+      mitschrift.abfragen = [];
+      try {
+        await auswahl.jahreMitDaten(NOW);
+        return mitschrift.abfragen.length;
+      } finally {
+        mitschrift.abfragen = null;
+      }
+    };
+    await sql`insert into assets (id, name, kind, method, account, acquisition_date, cost, useful_life_months)
+      values (${ID}, 'Tisch', 'sonstiges', 'linear', '0410', '2007-01-01', 90000, 36)`;
+    try {
+      const kurz = await abfragen();
+      expect(kurz).toBeGreaterThan(0);
+      await sql`update assets set acquisition_date = '2000-01-01' where id = ${ID}`;
+      expect(await abfragen()).toBe(kurz);
+    } finally {
+      await sql`delete from assets where id = ${ID}`;
+    }
+  });
+
+  /** Was die Datenbank zu den Testdaten protokolliert, trägt die echte Uhrzeit und ergäbe ab 2027 das Jahr von selbst */
+  const protokollAufNow = () => ohneTrigger((tx) => tx`update audit_log set at = ${NOW.toISOString()} where at > ${NOW.toISOString()}`);
 
   it("nimmt bei abweichendem Wirtschaftsjahr auch das laufende mit, das nach dem nächsten Kalenderjahr heißt", async () => {
     // Beginn im Juli: Der Kauf im August 2026 gehört ins Wirtschaftsjahr 2026/27 und steht nur im Anlagenverzeichnis 2027
@@ -156,11 +255,13 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
       values ('Drucker', 'sonstiges', 'linear', '0410', '2026-08-15', 90000, 36)`;
     const verzeichnis = async (jahr: number) => Buffer.from((await archiv(jahr))["anlagen/anlagenverzeichnis.csv"]!).toString();
+    await protokollAufNow();
     expect(await verzeichnis(2026)).not.toContain("Drucker");
     expect(await verzeichnis(2027)).toContain("Drucker");
     expect(await auswahl.jahreMitDaten(NOW)).toContain(2027);
     // Auch ohne neuen Kauf: Die Abschreibung einer älteren Anlage läuft im Wirtschaftsjahr 2026/27 weiter
     await sql`update assets set acquisition_date = '2025-08-15' where name = 'Drucker'`;
+    await protokollAufNow();
     expect(await verzeichnis(2027)).toContain("Drucker");
     expect(await auswahl.jahreMitDaten(NOW)).toContain(2027);
   }, 60_000);
@@ -210,10 +311,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
         expect(jahre).toContain(jahr);
         expect(Buffer.from((await archiv(jahr))["bank/importe.csv"]!).toString()).toContain("auszug.xml");
       } finally {
-        await sql.begin(async (tx) => {
-          await tx`set local session_replication_role = replica`;
-          await tx`delete from bank_imports where id = ${ID2}`;
-        });
+        await ohneTrigger((tx) => tx`delete from bank_imports where id = ${ID2}`);
       }
     });
 

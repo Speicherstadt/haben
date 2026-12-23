@@ -69,6 +69,8 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `ERIC_WORKER_COMMAND` | nein | Befehl, der den ERiC-Worker statt der eigenen Laufzeit startet; `worker.ts` kommt als letztes Argument dazu. Mehrere Wörter durch Leerzeichen getrennt, ohne Anführungszeichen. Für ELSTER auf arm64 das Skript aus `deploy/eric-x86_64/einrichten.sh`, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64) | `/opt/haben-x86_64/worker.sh` |
 | `ELSTER_HERSTELLER_ID` | nein | Eigene Hersteller-ID, genau fünf Ziffern. Mit ERiC nötig für Prüfen, Test- und Echtübermittlung; ohne ERiC läuft alles simuliert | `12345` |
 | `DOCUMENTS_DIR` | nein | Ablage der Belegdateien. Standard `data/belege` (relativ zum Arbeitsverzeichnis); im Image `/var/lib/haben/belege` | `/var/lib/haben/belege` |
+| `HABEN_SYSTEM_SMTP_URL` | nein | SMTP-Zugang für den [Systemversand](#systemversand), auch als Datei | `smtps://benutzer:passwort@smtp.example.org:465` |
+| `HABEN_SYSTEM_MAIL_FROM` | mit Systemversand | Absenderadresse des Betreibers | `haben@betreiber.example` |
 | `ANTHROPIC_API_KEY` | nein | Schaltet die KI-Auslesung von Belegen mit Claude ein. Ohne sie lässt sich der Zugang in den Einstellungen eintragen (Anthropic, OpenAI, OpenRouter, Ollama oder ein eigener OpenAI-kompatibler Dienst); mit ihr (oder `EXTRACTION_BASE_URL`, `EXTRACTION_PROVIDER`) nicht | `sk-ant-…` |
 | `EXTRACTION_BASE_URL` | nein | Basis-URL eines KI-Dienstes mit OpenAI-kompatibler Schnittstelle, selbst betrieben (Ollama) oder in der Cloud (OpenRouter, OpenAI, …). Ist sie gesetzt, liest nur dieser Dienst Belege aus, auch wenn `ANTHROPIC_API_KEY` gesetzt ist ([OpenAI-kompatible Schnittstelle](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | `http://host.docker.internal:11434/v1`, `https://openrouter.ai/api/v1` |
 | `EXTRACTION_MODEL` | mit `EXTRACTION_BASE_URL` | Name des Modells beim Dienst, so wie der Dienst ihn schreibt. Fehlt er, startet die App nicht | `qwen2.5vl:7b` |
@@ -124,9 +126,15 @@ Zurück geht es genauso, ohne die Zeile in `.env` bzw. `haben.env`.
 
 Bun nennt das Verfahren selbst [experimentell](https://bun.com/docs/compiler/aot) und beschreibt [Unterschiede im Verhalten](https://bun.com/docs/compiler/compatibility). Startet Haben damit nicht oder verhält sich anders als sonst, nimm die Einstellung heraus und [melde es](https://github.com/Speicherstadt/haben/issues).
 
+### Systemversand
+
+Betreibst du Haben für andere, kannst du den [Versand an den Inhaber](einrichtung-email.md#versand-über-den-betreiber) einrichten. Setze in `.env` oder `haben.env` die Absenderadresse `HABEN_SYSTEM_MAIL_FROM` und `HABEN_SYSTEM_SMTP_URL` oder den Pfad `HABEN_SYSTEM_SMTP_URL_FILE` im Container. Die Datei enthält nur die URL, etwa `smtp://name%40example.org:passwort@smtp.example.org:587`. Sonderzeichen in Benutzername und Passwort URL-kodieren. `smtp://` verlangt STARTTLS (Standardport 587), `smtps://` direktes TLS (465).
+
+Binde die Datei bei Compose als [Secret](#secrets-als-dateien) ein. Bei Podman aktiviere die Zeile für `haben-system-smtp` in `haben-app.container` und setze `HABEN_SYSTEM_SMTP_URL_FILE=/run/secrets/system-smtp`.
+
 ### Secrets als Dateien
 
-Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_FILE` am Namen, etwa `BETTER_AUTH_SECRET_FILE=/run/secrets/auth-secret` für ein Docker- oder Kubernetes-Secret: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY`, `STORAGE_ENCRYPTION_KEY`, `HABEN_SETUP_CODE`, `HABEN_METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `EXTRACTION_API_KEY` und `EBAY_DELETION_TOKEN`.
+Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_FILE` am Namen, etwa `BETTER_AUTH_SECRET_FILE=/run/secrets/auth-secret` für ein Docker- oder Kubernetes-Secret: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY`, `STORAGE_ENCRYPTION_KEY`, `HABEN_SETUP_CODE`, `HABEN_METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `HABEN_SYSTEM_SMTP_URL`, `ANTHROPIC_API_KEY`, `EXTRACTION_API_KEY` und `EBAY_DELETION_TOKEN`.
 
 - Ein Zeilenumbruch am Ende der Datei zählt nicht mit.
 - Je Variable nur eine Quelle: Stehen Variable und Datei mit verschiedenen Werten da, ist die Datei leer oder nicht lesbar, startet Haben nicht und nennt die Variable, bei der Datei auch den Pfad.

@@ -204,6 +204,7 @@ describe("Struktur der Module", () => {
         "lese-route.ts",
         "log-kontext.ts",
         "log.ts",
+        "mail-env.ts",
         "manifest.ts",
         "metriken.ts",
         "middleware.ts",

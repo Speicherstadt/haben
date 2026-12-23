@@ -17,7 +17,7 @@ import { belegKategorie, loadPositionen } from "./positionen.ts";
 
 /** Wie bookDocument, in einer laufenden Transaktion; etwa zusammen mit der Zuordnung im Bankabgleich */
 export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOptionen = {}): Promise<void> {
-  const doc = await lockOpen(tx, id);
+  const doc = await lockOpen(tx, id, optionen.version);
   // Kasse vor der ersten Buchung sperren, wie beim Kassenbuch selbst (siehe lockCash)
   if (doc.payment === "kasse") await lockCash(tx);
   const company = await openBooks(tx);
