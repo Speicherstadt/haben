@@ -5,6 +5,7 @@ import {
   istBankSachkonto,
   EXPENSE_CATEGORIES,
   LOHN_KONTO_NAMEN,
+  mitGeldkontoName,
   pauschaleKontoNamen,
   PRIVATE_USE_ACCOUNT_NAMES,
   SACHENTNAHME_KONTO_NAMEN,
@@ -19,6 +20,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { ownAccountName, ownAccountNames, refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { loadGeldkontoNamen } from "./geldkonto-namen.ts";
 import { bilanzBeginn } from "./ledger-zeitraum.ts";
 
 /** Die Privatentnahme hat als Kategorie die Einzahl, ihr Konto heißt weiter „Privatentnahmen“ (#1975) */
@@ -83,6 +85,26 @@ export function accountName(kontenrahmen: Kontenrahmen, account: string): string
 /** Alle Konten mit Namen, die Haben kennt, z. B. als Hilfe beim Erfassen einer manuellen Buchung */
 export function knownAccounts(kontenrahmen: Kontenrahmen): Record<string, string> {
   return { ...ownAccountNames(kontenrahmen), ...EXTRA_NAMES[kontenrahmen], ...ACCOUNT_NAMES[kontenrahmen] };
+}
+
+/**
+ * Konten zur Auswahl bei der manuellen Buchung und in der Suche: knownAccounts und die Geldkonten aus „Bank“ mit ihrem
+ * Namen (#3761), auch die eigenen Bank-Sachkonten
+ */
+export async function kontenZurAuswahl(kontenrahmen: Kontenrahmen): Promise<Record<string, string>> {
+  return kontenMitGeldkonten(kontenrahmen, (await loadGeldkontoNamen())[kontenrahmen]);
+}
+
+/** Wie kontenZurAuswahl, mit schon gelesenen Namen */
+export function kontenMitGeldkonten(kontenrahmen: Kontenrahmen, geldkonten: ReadonlyMap<string, string>): Record<string, string> {
+  const benannt = [...geldkonten].map(([account, name]) => [account, mitGeldkontoName(accountName(kontenrahmen, account), name)] as const);
+  return { ...knownAccounts(kontenrahmen), ...Object.fromEntries(benannt) };
+}
+
+/** Bezeichnung eines Geldkontos mit dem Namen aus „Bank“, für das Kontenblatt auch ohne Buchung (#3761) */
+export async function geldkontoBezeichnung(kontenrahmen: Kontenrahmen, account: string): Promise<string | undefined> {
+  const name = (await loadGeldkontoNamen())[kontenrahmen].get(account);
+  return name === undefined ? undefined : mitGeldkontoName(accountName(kontenrahmen, account), name);
 }
 
 /**
@@ -238,7 +260,7 @@ export async function loadJournal(year: number, month: number) {
         ).map((r) => r.id),
       )
     : new Set<string | null>();
-  const herkunft = await herkunftVerweise(entries);
+  const [herkunft, geldkonten] = await Promise.all([herkunftVerweise(entries), loadGeldkontoNamen()]);
   return entries.map((entry) => ({
     id: entry.id,
     date: entry.date,
@@ -249,7 +271,9 @@ export async function loadJournal(year: number, month: number) {
     ...herkunft(entry),
     reversal: entry.reversesId !== null,
     reversed: reversedIds.has(entry.id),
-    lines: lines.filter((l) => l.entryId === entry.id).map((l) => ({ ...l, name: accountName(entry.kontenrahmen, l.account) })),
+    lines: lines
+      .filter((l) => l.entryId === entry.id)
+      .map((l) => ({ ...l, name: mitGeldkontoName(accountName(entry.kontenrahmen, l.account), geldkonten[entry.kontenrahmen].get(l.account)) })),
   }));
 }
 

@@ -82,7 +82,7 @@ export const DOCUMENT_EDIT_ROUTES: ApiRoute[] = [
     description:
       "Nur ungebuchte Belege in Euro, mit der version aus GET /belege/{id}. Nur die genannten Felder ändern sich; gespeichert wird wie in Haben. " +
       "lines ersetzt alle Positionen, amounts setzt je Satz Steuer laut Rechnung und abziehbaren Anteil. Ohne lines und amounts bleiben Positionen " +
-      "und Beträge je Satz, wie sie sind; ergäbe die Änderung andere (etwa eine andere Steuerbehandlung), lehnt Haben mit 422 ab. Fremdwährung, " +
+      "und Beträge je Satz, wie sie sind; der Wechsel zwischen mit und ohne reverseCharge verlangt deshalb lines, sonst kommt 422. Fremdwährung, " +
       "Abrechnung über einen Zeitraum, Durchschnittssatz § 24 und Vorlagegrundlagen ändert nur Haben.",
     requestBody: "DocumentPatch",
     responses: { 200: { schema: "Document", description: "Der geänderte Beleg mit neuer version" } },
@@ -120,7 +120,7 @@ export const DOCUMENT_EDIT_ROUTES: ApiRoute[] = [
     responses: { 200: { schema: "DocumentBooked", description: "Gebucht (oder schon gebucht)" } },
     errors: {
       409: "Der Beleg wird gerade ausgelesen, hat sich seit dem Lesen geändert oder ist mit einem anderen Stand gebucht (version), oder mögliche Dublette ohne duplicateConfirmed",
-      422: "Noch nicht bereit (issues nennt je Feld, was fehlt, wie auf der Seite des Belegs), gesperrter Zeitraum, Vorlagegrundlage oder eine Abrechnung über einen Zeitraum; nichts gebucht",
+      422: "Noch nicht bereit (issues nennt die Gründe einzeln mit ihrem Feld), gesperrter Zeitraum, Vorlagegrundlage oder eine Abrechnung über einen Zeitraum; nichts gebucht",
     },
     handler: bookDocumentHandler,
   },

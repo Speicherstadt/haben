@@ -234,7 +234,8 @@ function SettingsPage() {
     logo,
     mail,
     inbox,
-    exportYears,
+    archivJahre,
+    datevJahre,
     datev,
     chainHead,
     appVersions,
@@ -352,9 +353,9 @@ function SettingsPage() {
           {bereich === "export" && (
             <>
               <SettingsImportCard neueInstanz={neueInstanz} />
-              <ExportCard years={exportYears} />
+              <ExportCard years={archivJahre} />
               <SettingsExportCard />
-              <DatevCard years={exportYears} numbers={datev} />
+              <DatevCard years={datevJahre} numbers={datev} />
               <ArchiveTargetCard data={ablage} />
               {/* Bis #2116 stand das hier; ältere Prüfwert-Mails verlinken weiter ?bereich=export */}
               <p className="small muted" style={{ margin: 0 }}>

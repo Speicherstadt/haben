@@ -25,18 +25,17 @@ import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { ContactChoice } from "./ContactCombobox.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import { RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from "./RecurringAbschnitte.tsx";
 import { type FormState, RecurringDetails, RecurringPreview, RecurringSchedule } from "./RecurringFormParts.tsx";
 import { type LineState, lineState, type ParsedLine, parseLine, type RecurringLine } from "./RecurringLines.tsx";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
-import { PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
-import { LinesCard } from "./LinesCard.tsx";
+import { RecurringLinesCard } from "./RecurringLinesCard.tsx";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { Rechnungskostenstelle } from "./InvoiceEditorKostenstellen.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
-import { SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import type { MarkenprofilOption } from "./ContactWeitereAngaben.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
@@ -76,24 +75,7 @@ export const RECURRING_FORM_ID = "recurring-form";
 /** Aus `run` von useAction: führt die Arbeit aus, zeigt einen Fehler als Meldung und sagt, ob es geklappt hat */
 type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
 
-/**
- * Formular für eine Vorlage wie der Rechnungseditor (DESIGN.md, Beleg-Editoren): Vorlagedaten, Positionen, das Seltene
- * eingeklappt; daneben die nächste Rechnung und `seite`. Platzhalter wie {monat} werden in der Vorschau ersetzt
- */
-export function RecurringForm({
-  initial,
-  contacts,
-  textBlocks = [],
-  units = [],
-  kostenstellen,
-  markenprofile,
-  kleinunternehmer,
-  busy,
-  run,
-  erfolg,
-  seite,
-  onSubmit,
-}: {
+type RecurringFormProps = {
   initial: RecurringValues;
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
   contacts: (ContactChoice & VorlageVorgaben)[];
@@ -101,6 +83,8 @@ export function RecurringForm({
   textBlocks?: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */
   units?: readonly string[];
+  /** Artikelkatalog mit den Rabatten je Kunde */
+  articles: ArticleOption[];
   kostenstellen: readonly KostenstellenWahlwert[];
   /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
   markenprofile?: readonly MarkenprofilOption[];
@@ -112,7 +96,27 @@ export function RecurringForm({
   /** In der Spalte neben dem Formular, unter der nächsten Rechnung: erzeugte Rechnungen, Herkunft aus dem Umzug */
   seite?: ReactNode;
   onSubmit: (values: RecurringValues) => Promise<unknown>;
-}) {
+};
+
+/**
+ * Formular für eine Vorlage wie der Rechnungseditor (DESIGN.md, Beleg-Editoren): Vorlagedaten, Positionen, das Seltene
+ * eingeklappt; daneben die nächste Rechnung und `seite`. Platzhalter wie {monat} werden in der Vorschau ersetzt
+ */
+export function RecurringForm({
+  initial,
+  contacts,
+  textBlocks = [],
+  units = [],
+  articles,
+  kostenstellen,
+  markenprofile,
+  kleinunternehmer,
+  busy,
+  run,
+  erfolg,
+  seite,
+  onSubmit,
+}: RecurringFormProps) {
   const [v, setV] = useState<FormState>(() => formState(initial));
   const set = (patch: Partial<FormState>) => setV((prev) => ({ ...prev, ...patch }));
   /** Getippter Name, wenn der Dialog für einen neuen Kunden offen ist; null = geschlossen */
@@ -120,9 +124,10 @@ export function RecurringForm({
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
   // § 35a EStG (#712), dieselbe Regel wie im Rechnungseditor
   const [arbeitskosten, setArbeitskosten] = useArbeitskostenSchalter(lines, setLines);
-  const { setAbschnitte, chooseContact, vorgabeHinweis } = useVorlageSteuer({
+  const { setAbschnitte, chooseContact, vorgabeHinweis, language } = useVorlageSteuer({
     gespeichert: initial.contactId !== "",
     contacts,
+    articles,
     kleinunternehmer,
     // Eine neue Vorlage beginnt mit dem Ziel aus den Firmendaten; an einer gespeicherten bleibt es ohnehin
     firmenZahlungsziel: initial.paymentTermDays,
@@ -132,12 +137,10 @@ export function RecurringForm({
   });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
-  const treatment = TAX_TREATMENTS[v.taxTreatment];
   /** Nur 0 % je Position, ohne Auswahl */
   const zeroRateOnly = fixedRate(v.taxTreatment) === 0;
   /** Bruttopreise nur mit Steuerausweis */
-  const grossPrices = treatment.showsVat && v.priceMode === "brutto";
-  const amountLabel = grossPrices ? "Brutto" : "Netto";
+  const grossPrices = TAX_TREATMENTS[v.taxTreatment].showsVat && v.priceMode === "brutto";
   const parsed = lines.map((line) => parseLine(line, zeroRateOnly));
   const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
   const { recurrence, schedule, fehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
@@ -182,6 +185,7 @@ export function RecurringForm({
             parsed={parsed}
             special={zeroRateOnly}
             units={units}
+            catalog={{ articles, language }}
             error={error}
             textBlocks={textBlocks}
             arbeitskosten={arbeitskosten}
@@ -204,7 +208,7 @@ export function RecurringForm({
             nextDate={v.nextDate}
             period={period}
             reference={reference}
-            amountLabel={amountLabel}
+            amountLabel={grossPrices ? "Brutto" : "Netto"}
             sum={sum}
             parsed={parsed}
             taxTreatment={v.taxTreatment}
@@ -287,51 +291,6 @@ function SerienKostenstellen({
         </div>
       ))}
     </EinklappAbschnitt>
-  );
-}
-
-/** Positionen der Vorlage mit Kopf- und Fußtext; die Platzhalter für den Zeitraum gelten auch in den Positionen */
-function RecurringLinesCard(props: {
-  v: FormState;
-  set: (patch: Partial<FormState>) => void;
-  lines: LineState[];
-  setLines: Dispatch<SetStateAction<LineState[]>>;
-  parsed: ParsedLine[];
-  special: boolean;
-  units: readonly string[];
-  error: (key: string) => string | undefined;
-  textBlocks: TextBlockOption[];
-  arbeitskosten: boolean;
-}) {
-  const { v, set } = props;
-  return (
-    <LinesCard
-      duplizieren
-      positionen={{ lines: props.lines, setLines: props.setLines, parsed: props.parsed }}
-      preise={{
-        special: props.special,
-        priceMode: TAX_TREATMENTS[v.taxTreatment].showsVat ? v.priceMode : null,
-        setPriceMode: (priceMode) => set({ priceMode }),
-      }}
-      units={props.units}
-      error={props.error}
-      texte={{
-        intro: v.intro,
-        note: v.note,
-        setIntro: (intro) => set({ intro }),
-        setNote: (note) => set({ note }),
-        blocks: props.textBlocks,
-        contactId: v.contactId || null,
-        platzhalterHinweis:
-          "Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Textzeile, Bezeichnung und Beschreibung.",
-        platzhalter: SERIE_PLATZHALTER,
-        platzhalterNamen: SERIE_NAMEN,
-      }}
-      gegliedert={{ an: v.groupedNumbering, setAn: (groupedNumbering) => set({ groupedNumbering }) }}
-      arbeitskosten={props.arbeitskosten}
-      preisHinweis={PREIS_AUSBLENDEN_HINWEIS}
-      summe="Gesamtbetrag"
-    />
   );
 }
 

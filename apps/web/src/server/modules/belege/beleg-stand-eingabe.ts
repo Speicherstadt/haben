@@ -1,4 +1,4 @@
-import { PRIVATENTNAHME, taxOf, type ExpenseCategory } from "@haben/core";
+import { PRIVATENTNAHME, type ExpenseCategory } from "@haben/core";
 import type { DocumentInput } from "./beleg-schema.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
 import type { Belegposition } from "./positionen.ts";
@@ -9,29 +9,6 @@ import type { Belegposition } from "./positionen.ts";
  * in Euro ohne Abrechnung über einen Zeitraum (#3005) und ohne Bestätigung § 24; die API lehnt die anderen vorher ab.
  * Gesamt laut Beleg und Abrechnung fehlen in der Eingabe: Ohne Feld behält updateDocumentIn den gespeicherten Wert.
  */
-
-/**
- * Rundungscent je betrieblicher Position (positionInputSchema): gespeicherte Steuer minus die einzeln gerundete. Mit ihm
- * verteilt steuerDerBelegpositionen die Steuer eines Satzes wieder genau wie gespeichert; eine Position mit Privatanteil
- * rechnet dabei mit dem Brutto samt Anteil. Weicht eine Position eines Satzes um mehr als einen Cent ab (Steuer laut
- * Rechnung), bekommt keine des Satzes einen; dann verteilt Haben die Steuer neu, und die API merkt die Änderung.
- */
-function rundungscentJePosition(positionen: readonly Belegposition[]): Map<number, number> {
-  const anteilVon = new Map(positionen.flatMap((p, i) => (p.parentId == null ? [] : [[p.parentId, i] as const])));
-  const betrieblich = positionen.flatMap((p, i) => {
-    if (p.parentId != null || p.category === PRIVATENTNAHME) return [];
-    const platz = anteilVon.get(i + 1);
-    const anteil = platz === undefined ? null : positionen[platz]!;
-    const tax = p.tax + (anteil?.tax ?? 0);
-    return [{ i, taxRate: p.taxRate, cent: tax - taxOf(p.net + (anteil?.net ?? 0), p.taxRate) }];
-  });
-  const cents = new Map<number, number>();
-  for (const satz of new Set(betrieblich.map((p) => p.taxRate))) {
-    const gruppe = betrieblich.filter((p) => p.taxRate === satz);
-    if (gruppe.every((p) => Math.abs(p.cent) <= 1)) for (const p of gruppe) cents.set(p.i, p.cent);
-  }
-  return cents;
-}
 
 /** Felder der Eingabe, die der gespeicherte Stand nicht nennt: seit #1975 entfallen, nur Eingabe oder ohne Angabe behalten */
 type OhneStand =
@@ -51,7 +28,6 @@ type OhneStand =
  * Eines mit Vorgabewert, das hier fehlt, löschte sonst jeder PATCH still.
  */
 export function eingabeAusStand(doc: Document, amounts: readonly DocumentAmount[], positionen: readonly Belegposition[]): DocumentInput {
-  const rundung = rundungscentJePosition(positionen);
   return {
     supplierName: doc.supplierName,
     supplierUstId: doc.supplierUstId,
@@ -81,27 +57,31 @@ export function eingabeAusStand(doc: Document, amounts: readonly DocumentAmount[
       originalNet,
       originalTax,
     })),
-    positions: positionen.map((p, i) => ({
+    positions: positionen.map((p) => ({
       category: p.category as ExpenseCategory | null,
       ownAccountId: p.ownAccountId,
       kost1Id: p.kost1Id ?? null,
       kost2Id: p.kost2Id ?? null,
       taxRate: p.taxRate,
       net: p.net,
-      // Eine Entnahme behält ihre Steuer, wie das Formular sie schickt; die übrigen verteilt Haben mit dem Rundungscent
+      // Eine Entnahme behält ihre Steuer, wie das Formular sie schickt; die übrigen verteilt Haben, wenn die API die Steuer
+      // eines Satzes ändert. Sonst bleiben die gespeicherten Positionen (positionenBehalten)
       tax: p.category === PRIVATENTNAHME ? p.tax : null,
       description: p.description,
       parentId: p.parentId ?? null,
       allocation: p.allocation ?? null,
-      ...(rundung.has(i) ? { rundungscent: rundung.get(i)! } : {}),
     })),
   } satisfies Record<Exclude<keyof DocumentInput, OhneStand>, unknown>;
 }
 
-/** Positionen und Beträge je Satz zum Vergleich vor und nach dem Speichern, ohne Kennungen */
-export function kontierungsStand(amounts: readonly DocumentAmount[], positionen: readonly Belegposition[]): string {
-  const satz = (a: DocumentAmount) => [a.taxRate, a.net, a.tax, a.vorsteuerAnteil, a.originalNet, a.originalTax];
-  const saetze = [...amounts].sort((a, b) => b.taxRate - a.taxRate).map(satz);
+/** Beträge je Satz zum Vergleich; ein Satz über 0,00 € zählt nicht, das Speichern legt ihn zu einer Position ohne Betrag an */
+export function saetzeStand(amounts: Readonly<DocumentInput["amounts"]>): string {
+  const mitBetrag = amounts.filter((a) => a.net !== 0 || a.tax !== 0).sort((a, b) => b.taxRate - a.taxRate);
+  return JSON.stringify(mitBetrag.map((a) => [a.taxRate, a.net, a.tax, a.vorsteuerAnteil ?? null]));
+}
+
+/** Positionen zum Vergleich vor und nach dem Speichern, ohne Kennungen */
+export function positionenStand(positionen: readonly Belegposition[]): string {
   const zeilen = positionen.map((p) => [
     p.category,
     p.ownAccountId,
@@ -115,5 +95,5 @@ export function kontierungsStand(amounts: readonly DocumentAmount[], positionen:
     p.parentId ?? null,
     p.allocation ?? null,
   ]);
-  return JSON.stringify({ saetze, zeilen });
+  return JSON.stringify(zeilen);
 }

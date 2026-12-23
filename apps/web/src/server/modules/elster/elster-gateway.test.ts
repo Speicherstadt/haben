@@ -122,6 +122,7 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
     for (const vorgang of ["validate", "test", "send"] as const) {
       await expect(
         gateway.uebermitteln(client, {
+          actor,
           sperre: "haben.test.ohne-id",
           vorgang,
           herstellerId: undefined,
@@ -130,7 +131,14 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
             schritte.push(`vorbereiten ${vorgang}`);
             return { xml: "<xml/>", daten: null };
           },
-          protokollieren: async () => void schritte.push(`protokollieren ${vorgang}`),
+          abgabe: {
+            art: "ustva",
+            titel: () => "Test",
+            protokollieren: async () => {
+              schritte.push(`protokollieren ${vorgang}`);
+              return null;
+            },
+          },
         }),
       ).rejects.toThrow("Zum Senden fehlt die eigene Hersteller-ID (ELSTER_HERSTELLER_ID).");
     }
@@ -166,11 +174,12 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Gateway (Postgres)", () => {
     metriken.resetMetrics();
     const zaehler = () => metriken.metricsText({ version: null, commit: null, up: true }).match(/^haben_elster_submissions_total\{.*$/gm);
     const u = (vorgang: "validate" | "test") => ({
+      actor,
       sperre: "haben.test.metriken",
       vorgang,
       herstellerId: "12345",
       vorbereiten: async () => ({ xml: "<xml/>", daten: null }),
-      protokollieren: async () => {},
+      abgabe: { art: "ustva" as const, titel: () => "Test", protokollieren: async () => null },
     });
     const geprueft: ElsterResult = { ok: true, code: 0, message: "ok", responseXml: "", serverResponseXml: "" };
     await gateway.uebermitteln({ ...liveClient(), validate: async () => geprueft }, u("validate"));
