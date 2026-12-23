@@ -143,6 +143,16 @@ async function verbindungsIds(): Promise<string[]> {
   }
 }
 
+/** Umsätze aller Konten; ein doppelt angelegter stünde zweimal darin */
+async function umsaetzeInHaben() {
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  try {
+    return await sql<{ amount: number; purpose: string }[]>`select amount::int as amount, purpose from bank_transactions order by booking_date, amount`;
+  } finally {
+    await sql.end();
+  }
+}
+
 test("Einrichtung", async () => {
   await einrichten(page);
 });
@@ -225,6 +235,23 @@ test("„Jetzt abrufen“ im Seitenkopf fragt die TAN ab, wenn die Bank sie verl
   await freigabe().getByRole("button", { name: "TAN senden" }).click();
   await expect(abruf().getByText("Testbank, 1 neue Umsätze.")).toBeVisible();
   await expect(page.getByText("RE-2026-0050").first()).toBeVisible();
+});
+
+test("Ein zweiter Abruf im Seitenkopf legt nichts doppelt an; die Zeile unter Verbindungen nennt Bank, Weg und IBAN (#2099)", async () => {
+  await gehe(page, "/bank?filter=alle");
+  const kopf = page.locator(".page-head");
+  const vorher = bank.zustand.anfragen.length;
+  await kopf.getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(abruf().getByText("Testbank, 0 neue Umsätze.")).toBeVisible();
+  expect(bank.zustand.anfragen.length).toBeGreaterThan(vorher);
+  const betraege = (await umsaetzeInHaben()).map((u) => u.amount).sort((a, b) => a - b);
+  expect(betraege).toEqual([-4_999, 25_000, 119_000]);
+  // Der Abruf ist der Knopf; ⋯ daneben wiederholt ihn nicht und bietet neben FinTS keine Datei an
+  await kopf.getByRole("button", { name: "Aktionen für Testbank Girokonto …2051" }).click();
+  const punkte = page.getByRole("menu", { name: "Aktionen für Testbank Girokonto …2051" }).getByRole("menuitem");
+  await expect(punkte).toHaveText(["Name und Zweck …", "Verbindung bearbeiten", "Alle Verbindungen"]);
+  await punkte.filter({ hasText: "Alle Verbindungen" }).click();
+  await expect(zeile("Testbank").locator(".verbindung-kennung")).toHaveText("Testbank · FinTS · DE02 …2051");
 });
 
 // Bis #1951 klappte der Knopf „Über FinTS verbinden“ oben das Formular auch zu; das tut jetzt „Abbrechen“ im Formular
@@ -554,6 +581,21 @@ test("zweite Verbindung über FinTS zu einer anderen Bank", async () => {
   // Beide Verbindungen stehen in der Tabelle, jede an ihren Konten
   await expect(zeile("Testbank")).toBeVisible();
   await expect(zeile("Zweitbank")).toBeVisible();
+});
+
+test("„Alle abrufen“ bei „Alle Konten“ auf der Bankseite fragt beide Banken und legt nichts doppelt an (#2099)", async () => {
+  await gehe(page, "/bank?konto=alle&filter=alle");
+  const umsaetzeVorher = await umsaetzeInHaben();
+  expect(umsaetzeVorher).toHaveLength(3);
+  const anfragen = () => [bank, zweit!].map((b) => b.zustand.anfragen.length);
+  const [testbankVorher, zweitbankVorher] = anfragen() as [number, number];
+  await page.locator(".page-head").getByRole("button", { name: "Alle abrufen" }).click();
+  // Die zuletzt verbundene Bank zuerst; stehen bleibt die Meldung der letzten
+  await expect(abruf().getByText("Testbank, 0 neue Umsätze.")).toBeVisible();
+  const [testbank, zweitbank] = anfragen() as [number, number];
+  expect(testbank).toBeGreaterThan(testbankVorher);
+  expect(zweitbank).toBeGreaterThan(zweitbankVorher);
+  expect(await umsaetzeInHaben()).toEqual(umsaetzeVorher);
 });
 
 test("Formular oben offen bei zwei Verbindungen: jede Zeile nennt den Grund einmal", async () => {
