@@ -52,6 +52,8 @@ export interface ContactOption {
   lieferanschriften?: Lieferanschrift[];
   /** Bankverbindung für Belege an diesen Kunden (#1887); null = Standard */
   bankverbindungId?: string | null;
+  /** Markenprofil für Belege an diesen Kunden (#245); null = Standardprofil */
+  letterheadProfileId?: string | null;
   /** Umsatzsteuer für neue Entwürfe an diesen Kunden (#2512); null = wie in den Firmendaten */
   taxTreatment?: TaxTreatment | null;
   taxExemption?: Section4Provision | null;
@@ -107,6 +109,18 @@ export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObje
  */
 export type LieferscheinBezug = { contactId: string; kundeGespeichert: boolean; nummerVorschlagen: (nummer: string) => void };
 
+/** Markenprofil für Auswahl, Gestaltung und Logo im Editor (#245) */
+export interface EditorMarkenprofil {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  design: LetterheadDesign;
+  /** SHA-256 des Logos; null = keins */
+  logo: string | null;
+  /** Zahlungskonto des Profils; null = das aus den Firmendaten */
+  bankverbindungId: string | null;
+}
+
 /** Stammdaten aus editorContext, bei Rechnungen ergänzt um Nummernstand, Abschläge und Angebote. */
 type EditorKontext = {
   contacts: ContactOption[];
@@ -155,6 +169,8 @@ type EditorKontext = {
   contactPersons: ContactPersonOption[];
   /** Weitere Zahlungskonten (#1887); ohne keine Auswahl im Editor */
   bankverbindungen: BankverbindungOption[];
+  /** Markenprofile (#245) mit Gestaltung und Logo; die Auswahl im Editor erst ab dem zweiten */
+  markenprofile?: EditorMarkenprofil[];
   /** IBAN der Standard-Bankverbindung aus den Firmendaten, für die Auswahl */
   standardIban: string;
 };

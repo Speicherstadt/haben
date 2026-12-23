@@ -8,14 +8,14 @@ import { loadCompany, sellerIssues, type Company, type Contact } from "../stammd
 import { isUniqueViolation } from "../../errors.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
-import { postInvoice } from "./invoice-replacement-posting.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { behandlungNachAngaben, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { passtZumKaeufer } from "./passt-zum-kaeufer.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { bookTakenOverInvoice, postForeignInvoice, createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { mitKostenstellen, sphaereFehlt, zugeordnetePositionen } from "./fremdrechnung-kostenstellen.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { minderungVorschlag, type MinderungVorschlag } from "./fremdminderung-vorschlag.ts";
@@ -69,6 +69,9 @@ export const foreignInvoiceSchema = z.object({
     .max(20),
   /** Bestellnummer, Auftragsnummer und Verwendungszweck für den Bankabgleich (#2554) */
   ...fremdReferenzFelder,
+  /** Kostenstellen der ganzen Rechnung, auch bei mehreren Steuersätzen (#3806) */
+  kost1Id: z.uuid().nullable().default(null),
+  kost2Id: z.uuid().nullable().default(null),
   /** Bestätigung der Umsatzgrenze wie beim Festschreiben: gilt nur für die Werte, die Haben zuvor gemeldet hat */
   bestaetigt: z.strictObject({ umsatz: cents, rechnung: cents, grenze: cents, vorjahresumsatz: cents.optional() }).optional(),
 });
@@ -77,7 +80,7 @@ export type ForeignInvoiceInput = z.input<typeof foreignInvoiceSchema>;
 
 export type AdoptInput = z.output<typeof foreignInvoiceSchema>;
 
-/** Was gegen die Übernahme spricht: Firmendaten, Versteuerung, Steuerbehandlung, Umsatzgrenze */
+/** Was gegen die Übernahme spricht: Firmendaten, Versteuerung, Steuerbehandlung, Sphäre, Umsatzgrenze */
 async function assertAdoptable(
   tx: Tx,
   company: Company,
@@ -115,6 +118,7 @@ async function assertAdoptable(
       },
       land.inland,
     ),
+    ...(await sphaereFehlt(tx, company, input)),
   ];
   if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
   await pruefeUmsatzgrenze(
@@ -162,6 +166,7 @@ export async function adoptForeignInvoice(
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
       if (!contact) throw new InvoiceError("Der Kunde fehlt.", { felder: ["contactId"] });
       await assertAdoptable(tx, company, contact, input, totals, umsatzStand);
+      const positionen = await zugeordnetePositionen(tx, lines, input);
       // Vor dem ersten Schreiben: erst der Nummernkreis, dann die Hash-Kette (#2569)
       const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);
 
@@ -184,7 +189,7 @@ export async function adoptForeignInvoice(
             : "Aus dem Fremdsystem übernommen; das PDF ist das Original.",
         priceMode,
         totals,
-        lines,
+        lines: positionen,
         pdf,
         xml,
         origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
@@ -196,7 +201,7 @@ export async function adoptForeignInvoice(
       });
       await assertForeignNumberingCurrent(tx, numbering);
       const description = `${input.art === "gutschrift" ? "Gutschrift" : "Rechnung"} ${input.number} aus dem Fremdsystem · ${contact.name}`;
-      await postInvoice(tx, invoice, totals, company, undefined, description);
+      await bookTakenOverInvoice(tx, invoice, totals, company, undefined, description);
       await danach?.(tx, invoice.id);
       return { id: invoice.id };
     });
@@ -228,6 +233,9 @@ export interface ForeignInvoiceProposal extends FremdReferenzen {
   taxes: { rate: number; net: number; tax: number }[];
   /** Verkauf aus dem Anlagevermögen (#2873); eine E-Rechnung kennt das Kennzeichen nicht, nur die Angaben der REST-API */
   assetDisposal: boolean;
+  /** Kostenstellen der ganzen Rechnung (#3806); eine E-Rechnung kennt sie nicht, nur die Angaben der REST-API */
+  kost1Id: string | null;
+  kost2Id: string | null;
   /** Kunde in Haben, wenn USt-IdNr. oder Name der Rechnung zu genau einem Kontakt passen */
   contactId: string | null;
   buyerName: string | null;
@@ -266,11 +274,14 @@ export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mim
 
 /** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
 export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
-  const gueltig = (angaben && foreignInvoiceAngabenSchema.safeParse(angaben).data) || null;
+  const geparst = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben).data : undefined;
+  const { kost1, kost2, ...rest } = geparst ?? {};
+  const gueltig = geparst ? rest : null;
   const invoice = read && read !== "unlesbar" ? read.invoice : null;
   const datei = await proposalOfFile(read, startInHaben);
   const taxTreatment = invoice ? await behandlungNachAngaben(invoice, datei, gueltig) : datei.taxTreatment;
-  return mitAngaben({ ...datei, taxTreatment }, gueltig, { ohneFaelligkeit: invoice !== null && !invoice.dueDate });
+  const vorschlag = mitAngaben({ ...datei, taxTreatment }, gueltig, { ohneFaelligkeit: invoice !== null && !invoice.dueDate });
+  return mitKostenstellen(vorschlag, { kost1, kost2 });
 }
 
 async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
@@ -285,6 +296,8 @@ async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): P
     taxTreatment: "regulaer",
     taxes: [],
     assetDisposal: false,
+    kost1Id: null,
+    kost2Id: null,
     contactId: null,
     buyerName: null,
     buyerContact: null,
@@ -328,6 +341,8 @@ async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): P
     taxTreatment: await proposedTreatment(invoice, company.kleinunternehmer),
     taxes,
     assetDisposal: false,
+    kost1Id: null,
+    kost2Id: null,
     contactId: matches.length === 1 ? matches[0]!.id : null,
     buyerName,
     // Aus der E-Rechnung nur Name und USt-IdNr. des Käufers (BT-44, BT-48); die Anschrift nennt sie nicht
