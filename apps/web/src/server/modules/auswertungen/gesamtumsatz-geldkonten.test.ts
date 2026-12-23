@@ -25,13 +25,14 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: Geldkonten freier Buchungen (Po
     return read.gesamtumsatzForYear(2026);
   }
 
-  for (const [mode, kr, sourceType] of [
-    ["ist", "SKR03", "import"],
-    ["soll", "SKR04", "manuell"],
+  // Postbank und Nebenkasse nach dem DATEV-Kontenrahmen 2026 (Art.-Nr. 11174 bzw. 11175)
+  for (const [mode, kr, sourceType, postbank, nebenkasse] of [
+    ["ist", "SKR03", "import", "1100", "1010"],
+    ["soll", "SKR04", "manuell", "1700", "1610"],
   ] as const) {
     const a = ACCOUNTS[kr];
     const erloes = a.erloese[1900];
-    const konten = [a.bank, a.kreditkartenabrechnung, paymentProviderAccount(kr, 1), paymentProviderAccount(kr, 9)];
+    const konten = [a.bank, postbank, nebenkasse, a.kreditkartenabrechnung, paymentProviderAccount(kr, 1), paymentProviderAccount(kr, 9)];
 
     it.each(konten)(`${kr}/${mode}, ${sourceType}: Erlös auf %s nennt den vereinnahmten Betrag`, async (konto) => {
       const result = await gesamtumsatz(mode, kr, sourceType, [zeile(konto, 11_900, 0), zeile(erloes, 0, 11_900)]);
