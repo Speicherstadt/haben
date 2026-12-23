@@ -64,6 +64,16 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
     });
   });
 
+  it("meldet den eingeschalteten Nur-Lese-Modus in JSON und Text (#947)", () => {
+    const env = { ...process.env, HABEN_READONLY: "true" };
+    const json = spawnSync(process.execPath, [CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env });
+    expect(json.status, json.stderr).toBe(0);
+    expect(JSON.parse(json.stdout).readonly).toBe(true);
+    const text = spawnSync(process.execPath, [CLI, "status"], { encoding: "utf8", timeout: 20_000, env });
+    expect(text.status, text.stderr).toBe(0);
+    expect(text.stdout).toMatch(/Zugriff: +nur lesbar/);
+  });
+
   it("nennt den Speicher der Datenbank wie pg_database_size", async () => {
     const vorher = await datenbankBytes();
     const s = await status.betriebsStatus({ now, ericHome: null, ericFromEnv: false, belegeVerzeichnis: belege });
