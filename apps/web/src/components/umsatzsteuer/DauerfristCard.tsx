@@ -140,32 +140,39 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
         footer="Antrag auf Dauerfristverlängerung (USt 1 H) über ERiC. Das Übertragungsprotokoll wird als PDF abgelegt."
         onSubmit={onSubmit}
       />
-      <form noValidate className="stack" onSubmit={nachPruefung(onManual)} aria-labelledby="dauerfrist-manual-heading">
-        <h3 id="dauerfrist-manual-heading">Außerhalb von Haben</h3>
-        <label className="checkbox">
-          <input type="checkbox" checked={manualActive} onChange={(e) => setManualActive(e.target.checked)} />
-          Dauerfristverlängerung besteht für {year}
-        </label>
-        <div className="actions">
-          <button type="submit" className="btn" disabled={manual.busy || (manualActive && monthly && parsed === null)}>
-            Stand speichern
-          </button>
-        </div>
-        <NoticeBanner notice={manual.notice} />
-      </form>
-      {overview.submissions.length > 0 && (
-        <HistoryList
-          label={`Verlauf Dauerfristverlängerung ${year}`}
-          entries={overview.submissions.map((entry) => ({
-            id: entry.id,
-            title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
-            facts: [entry.kz38 !== null && `Kz 38 ${formatEuro(entry.kz38)}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
-            error: outcomeError(entry),
-            protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
-            status: outcomeStatus(entry.ok, entry.createdAt),
-          }))}
-        />
+      {!overview.unklar && (
+        <form noValidate className="stack" onSubmit={nachPruefung(onManual)} aria-labelledby="dauerfrist-manual-heading">
+          <h3 id="dauerfrist-manual-heading">Außerhalb von Haben</h3>
+          <label className="checkbox">
+            <input type="checkbox" checked={manualActive} onChange={(e) => setManualActive(e.target.checked)} />
+            Dauerfristverlängerung besteht für {year}
+          </label>
+          <div className="actions">
+            <button type="submit" className="btn" disabled={manual.busy || (manualActive && monthly && parsed === null)}>
+              Stand speichern
+            </button>
+          </div>
+          <NoticeBanner notice={manual.notice} />
+        </form>
       )}
+      <Verlauf overview={overview} />
     </section>
+  );
+}
+
+function Verlauf({ overview: { year, submissions } }: { overview: Overview }) {
+  if (submissions.length === 0) return null;
+  return (
+    <HistoryList
+      label={`Verlauf Dauerfristverlängerung ${year}`}
+      entries={submissions.map((entry) => ({
+        id: entry.id,
+        title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
+        facts: [entry.kz38 !== null && `Kz 38 ${formatEuro(entry.kz38)}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+        error: outcomeError(entry),
+        protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
+        status: outcomeStatus(entry.ok, entry.createdAt),
+      }))}
+    />
   );
 }

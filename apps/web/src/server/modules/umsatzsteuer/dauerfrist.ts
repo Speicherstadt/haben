@@ -20,7 +20,7 @@ import { buildDauerfristXml, type ElsterClient, type ElsterResult } from "@haben
 import { and, desc, eq, min, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { type Abgabeart, PRODUKT_VERSION, protokollSpalten, SPERRE, uebermitteln, type ElsterVorgang } from "../elster/index.ts";
+import { type Abgabeart, PRODUKT_VERSION, protokollSpalten, SPERRE, uebermitteln, underSendLock, type ElsterVorgang } from "../elster/index.ts";
 import { companyIssueSentences, loadCompany } from "../stammdaten/index.ts";
 import { VatError } from "./vat.ts";
 import { loadFrequencies } from "./zeitraum.ts";
@@ -67,13 +67,16 @@ async function sondervorauszahlungFiled(tx: Tx, year: number): Promise<boolean> 
   return Boolean(row?.filed);
 }
 
-/** Stand von Hand: beantragt außerhalb von Haben, oder beendet (zurückgenommen oder vom Finanzamt widerrufen) */
+/**
+ * Stand von Hand: beantragt außerhalb von Haben, oder beendet (zurückgenommen oder vom Finanzamt widerrufen). Unter der
+ * Sendesperre des Antrags, damit die Klärung einer unklaren Übermittlung ihn nicht überschreibt.
+ */
 export async function saveDauerfrist(actor: string, input: DauerfristInput): Promise<{ euerHinweis: string | null }> {
   if (input.sondervorauszahlung !== null && (input.sondervorauszahlung < 0 || input.sondervorauszahlung % 100 !== 0)) {
     throw new VatError("Die Sondervorauszahlung ist ein Betrag in vollen Euro, nicht negativ.");
   }
   const values = { active: input.active, sondervorauszahlung: input.active ? input.sondervorauszahlung : null, updatedAt: new Date() };
-  return withActor(actor, async (tx) => {
+  const speichern = async (tx: Tx) => {
     // Die Sondervorauszahlung wird in der letzten Voranmeldung angerechnet, für die die Verlängerung gilt (§ 48 Abs. 4
     // UStDV). Ein Ende im Lauf des Jahres bildet Haben nicht ab; beendet würde sie aus Kz 39 und dem Vorauszahlungssoll fallen.
     const [own] = await tx.select().from(schema.vatExtensions).where(eq(schema.vatExtensions.year, input.year)).for("update");
@@ -88,7 +91,8 @@ export async function saveDauerfrist(actor: string, input: DauerfristInput): Pro
       .values({ year: input.year, ...values })
       .onConflictDoUpdate({ target: schema.vatExtensions.year, set: values });
     return { euerHinweis };
-  });
+  };
+  return underSendLock(SPERRE.dauerfrist(input.year), "send", () => withActor(actor, speichern));
 }
 
 /** Letzter Voranmeldungszeitraum des Jahres: in ihm wird die Sondervorauszahlung abgezogen (§ 48 Abs. 4 UStDV) */

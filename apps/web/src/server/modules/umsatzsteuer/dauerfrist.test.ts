@@ -165,6 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     await expect(dauerfrist.submitDauerfrist(actor, liveClient(), { ...antrag, sondervorauszahlung: 410_000 })).rejects.toThrow(
       /\(Dauerfristverlängerung 2026 mit Sondervorauszahlung\) angekommen ist, ist unklar/,
     );
+    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null })).rejects.toThrow("ist unklar");
     expect(await dauerfrist.loadDauerfrist()).toEqual([]);
     expect(await klaeren(id, "angekommen")).toBeNull();
     expect(await dauerfrist.loadDauerfrist()).toEqual([{ year: 2026, active: true, sondervorauszahlung: 400_000 }]);
