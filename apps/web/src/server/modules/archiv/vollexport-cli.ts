@@ -15,7 +15,8 @@ import type { JahresErgebnis } from "./vollexport.ts";
 const HILFE = `Aufruf: haben export <verzeichnis> [--jahr JJJJ]
 
 Schreibt für jedes Jahr mit Daten das Jahresarchiv Haben-<Jahr>-<Datum>.zip in das Verzeichnis, dazu PRUEFSUMMEN.txt.
-Mit --jahr nur dieses Jahr (2000 bis 2100); mehrfach möglich. Das Verzeichnis muss es schon geben.
+Mit --jahr nur dieses Jahr (0001 bis 9998); mehrfach möglich. Ohne --jahr schreibt der Befehl nur Jahre von 2000 bis 2100;
+andere Jahre mit Daten nennt er. Das Verzeichnis muss es schon geben.
 Die Archive sind nicht verschlüsselt. Doku: https://haben.app/installation-instanzen.html#alle-jahre-exportieren`;
 
 /** So viele fehlende Dateien nennt die Konsole je Jahr; die ganze Liste steht in FEHLER.txt */
@@ -30,8 +31,8 @@ function argumente(): { verzeichnis: string; jahre: number[] | undefined } | "hi
     });
     if (values.help) return "hilfe";
     const [verzeichnis, ...weitere] = positionals;
-    // Dieselben Jahre wie beim Download (routes/api/export/$jahr.ts)
-    if (!verzeichnis || weitere.length > 0 || values.jahr?.some((jahr) => !/^(20\d\d|2100)$/.test(jahr))) return null;
+    // 9999 nicht: Zum Rechnen braucht das Archiv den ersten Tag des Folgejahres, und Datumsangaben haben vier Stellen
+    if (!verzeichnis || weitere.length > 0 || values.jahr?.some((jahr) => !/^(?!0000|9999)\d{4}$/.test(jahr))) return null;
     return { verzeichnis, jahre: values.jahr?.map(Number) };
   } catch {
     return null;

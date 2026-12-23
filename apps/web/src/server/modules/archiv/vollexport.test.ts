@@ -275,7 +275,7 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
       expect(Buffer.from(kasse!).subarray(0, 5).toString()).toBe("%PDF-");
     }, 60_000);
 
-    it.each(["0202", "9999"])("nimmt mit --jahr %s auch ein Jahr, das nur aus einem Tippfehler stammen kann", (jahr) => {
+    it.each(["0202", "9998"])("nimmt mit --jahr %s auch ein Jahr, das nur aus einem Tippfehler stammen kann", (jahr) => {
       const lauf = haben([ordner, "--jahr", jahr]);
       expect(lauf.status, lauf.stderr).toBe(0);
       expect(inhalt()).toHaveLength(2);

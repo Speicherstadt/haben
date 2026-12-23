@@ -9,7 +9,7 @@ import { UserError } from "../../errors.ts";
 import { storageContents, storageKeyId } from "../../storage.ts";
 import { belegspeicherPruefen } from "../betrieb/index.ts";
 import { exportFilename, exportYear } from "./export.ts";
-import { jahreMitDaten } from "./vollexport-jahre.ts";
+import { ERSTES_JAHR, jahreMitDaten, LETZTES_JAHR } from "./vollexport-jahre.ts";
 
 /*
  * Vollexport (#948): die Jahresarchive mehrerer Jahre als Dateien in einem Verzeichnis, mit demselben Inhalt wie der
@@ -53,7 +53,7 @@ export function vollexport({ verzeichnis, jahre, now = new Date(), melden }: Auf
 
     const ergebnisse: JahresErgebnis[] = [];
     for (const jahr of auswahl) {
-      const ergebnis = await jahrSchreiben(ziel, jahr, now);
+      const ergebnis = jahre || (jahr >= ERSTES_JAHR && jahr <= LETZTES_JAHR) ? await jahrSchreiben(ziel, jahr, now) : ausserhalb(jahr, now);
       ergebnisse.push(ergebnis);
       melden?.(ergebnis);
     }
@@ -80,6 +80,18 @@ async function firmendatenPruefen(): Promise<void> {
   const firma = await db.select({ id: schema.company.id }).from(schema.company);
   if (firma.length === 0) throw new UserError("In dieser Instanz gibt es noch keine Firmendaten. Ohne sie entsteht kein Jahresarchiv.");
 }
+
+/** Meist ein Tippfehler in einem Datum. Das Jahr gilt als gescheitert: Wer danach die Instanz löscht, muss davon wissen */
+const ausserhalb = (jahr: number, now: Date): JahresErgebnis => ({
+  jahr,
+  datei: exportFilename(jahr, now),
+  fehler: new UserError(
+    `Von selbst schreibt der Befehl nur die Jahre ${ERSTES_JAHR} bis ${LETZTES_JAHR}. Meist steckt ein Tippfehler in einem Datum; das Archiv bekommst du mit --jahr ${String(jahr).padStart(4, "0")}.${
+      // Nur das erste Jahr ist bekannt: Der Lauf sucht die Jahre einer Anlage erst ab ERSTES_JAHR
+      jahr < ERSTES_JAHR ? ` Eine Anlage oder ein geleastes Fahrzeug von damals steht auch in den Jahren danach bis ${ERSTES_JAHR - 1}.` : ""
+    }`,
+  ),
+});
 
 async function jahrSchreiben(ziel: string, jahr: number, now: Date): Promise<JahresErgebnis> {
   const datei = exportFilename(jahr, now);

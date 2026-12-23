@@ -22,6 +22,7 @@ describe("haben export: Argumente", () => {
     ["ein Jahr mit Pfad", ["/export", "--jahr", "2025/../.."]],
     ["ein Jahr mit Leerzeichen", ["/export", "--jahr", " 2025"]],
     ["das Jahr null", ["/export", "--jahr", "0000"]],
+    ["das Jahr 9999", ["/export", "--jahr", "9999"]],
     ["ein Jahr mit drei Ziffern", ["/export", "--jahr", "202"]],
     ["ein negatives Jahr", ["/export", "--jahr=-2025"]],
     ["ein falsches neben einem richtigen Jahr", ["/export", "--jahr", "2025", "--jahr", "20255"]],
