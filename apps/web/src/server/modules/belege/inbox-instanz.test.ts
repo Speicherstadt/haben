@@ -11,6 +11,7 @@ describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => 
   let sql: postgres.Sql;
   let dir: string;
   const actor = "max";
+  const log = vi.spyOn(console, "error");
   const config = { host: "imap.instanz.example", username: "postfach-2758", password: "passwort-2758", folder: "Eingang-2758" };
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -29,9 +30,11 @@ describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => 
     inbox = await import("./inbox.ts");
   }, 30_000);
   beforeEach(async () => {
+    log.mockReset().mockImplementation(() => {});
     await leeren(sql)`truncate inbox_settings,inbox_messages,documents cascade`;
   });
   afterAll(async () => {
+    log.mockRestore();
     inbox?.setInboxConnectorForTests(null);
     vi.unstubAllEnvs();
     if (dir) rmSync(dir, { recursive: true, force: true });
@@ -106,11 +109,37 @@ describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => 
     const opened: string[] = [];
     inbox.setInboxConnectorForTests(async (settings, password) => {
       opened.push(settings.host!);
-      throw new Error(password);
+      throw Object.assign(new Error("Command failed"), { responseText: password, serverResponseCode: "AUTHENTICATIONFAILED" });
     });
-    await expect(inbox.fetchInbox(actor)).rejects.toThrow("Konfiguration");
+    await expect(inbox.fetchInbox(actor)).rejects.toThrow("Konfiguration des Belegpostfachs und die Ordner prüfen. Details stehen im Server-Log.");
+    expect(log.mock.calls).toEqual([["Belegpostfach der Instanz: AUTHENTICATIONFAILED"]]);
     expect(opened).toEqual([config.host]);
     expect(await sql`select host,username from inbox_settings`).toEqual([{ host: "alt.example", username: "alt" }]);
     expect(JSON.stringify([await inbox.inboxSummary(), await sql`select * from audit_log`])).not.toContain(config.password);
+  });
+  it("nennt im Server-Log zusammenfallende Ordner und eine Mail, die sich nicht verschieben ließ", async () => {
+    // Beide Regeln stammen aus der Zeit vor dem festen Ordner der Instanz
+    await sql`insert into inbox_settings(transport,username,outbound_folder)values('instance','',${config.folder})`;
+    await expect(inbox.fetchInbox(actor)).rejects.toThrow("Server-Log");
+    expect(log.mock.calls).toEqual([["Belegpostfach der Instanz: Ausgangsordner und Eingangsordner müssen verschieden sein"]]);
+
+    log.mockClear();
+    await sql`update inbox_settings set outbound_folder = null, after_fetch = 'move', archive_folder = 'Fehlt'`;
+    inbox.setInboxConnectorForTests(async () => ({
+      unseen: async () => [1],
+      envelopes: async function* () {
+        yield { uid: 1, sender: "shop@example.com", receiptAttachment: true };
+      },
+      source: async () => ({ bytes: Buffer.from("From: shop@example.com\r\nMessage-ID: <verschieben@example.com>\r\n\r\nohne Anhang"), tooLarge: false }),
+      markSeen: async () => {},
+      move: async () => {
+        throw Object.assign(new Error("Command failed"), { responseText: config.password, serverResponseCode: "TRYCREATE" });
+      },
+      remove: async () => {},
+      close: async () => {},
+    }));
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 1 });
+    expect(log.mock.calls).toEqual([["Belegpostfach der Instanz: TRYCREATE"]]);
+    expect((await inbox.inboxSummary()).settings?.lastError).toContain("Details stehen im Server-Log.");
   });
 });

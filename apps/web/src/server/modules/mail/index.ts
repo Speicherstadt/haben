@@ -25,5 +25,6 @@ export {
   SMTP_PRESETS,
 } from "./mail.ts";
 export { mailPreferencesSchema, saveMailPreferences, storedGraph } from "./settings.ts";
-export { loadReminderSettings, systemRecipient } from "./owner.ts";
+export { copyAddress, loadReminderSettings, systemRecipient } from "./owner.ts";
+export { errorCause } from "./error-cause.ts";
 export { graphTokenProvider, type TokenProvider } from "./transport-graph.ts";
