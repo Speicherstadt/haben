@@ -113,11 +113,12 @@ async function freeKey(base: string): Promise<string | null> {
   return retryKey(base, n);
 }
 
-/** Die Message-ID aus dem Umschlag, gelesen wie die der geladenen Mail (Klammern ergänzt, RFC 2047 dekodiert); leer, wenn die Mail keine hat */
+/** Die Message-ID aus dem Umschlag, gelesen wie die der geladenen Mail (Klammern ergänzt, RFC 2047 dekodiert); leer, wenn die Mail keine hat oder sie sich nicht lesen lässt */
 async function envelopeMessageId(raw: string | undefined): Promise<string> {
   if (!raw) return "";
-  const { messageId } = await simpleParser(`Message-ID: ${raw.replace(/[\r\n]+/g, " ")}\r\n\r\n`);
-  return clean(messageId ?? "").trim();
+  // Scheitert das Lesen (etwa an einer übergroßen Kopfzeile), darf das nicht den Abruf aller Mails abbrechen
+  const mail = await simpleParser(`Message-ID: ${raw.replace(/[\r\n]+/g, " ")}\r\n\r\n`).catch(() => null);
+  return clean(mail?.messageId ?? "").trim();
 }
 
 /** So viele Mails schlägt eine Abfrage im Abrufprotokoll nach */
@@ -147,14 +148,14 @@ async function sortByLog(batch: MailHead[], settings: InboxSettings, direction: 
 
 /**
  * Die ungelesenen Mails des Ordners, neue zuerst. Mit „Unverändert lassen“ sind auch alle abgelegten ungelesen und fallen hier
- * vor dem Laden weg. Gescheiterte und nach einem Umstellen die liegen gebliebenen folgen am Ende, sonst hielten sie neue auf.
+ * vor dem Laden weg. Gescheiterte und nach einem Umstellen die liegen gebliebenen folgen am Ende (`known`), sonst hielten sie neue auf.
  */
-async function* openMails(connection: InboxConnection, settings: InboxSettings, direction: Direction): AsyncGenerator<MailHead> {
-  const later: MailHead[] = [];
+async function* openMails(connection: InboxConnection, settings: InboxSettings, direction: Direction): AsyncGenerator<MailHead & { known?: true }> {
+  const later: (MailHead & { known: true })[] = [];
   const batch: MailHead[] = [];
   async function* flush() {
     const { fresh, known } = await sortByLog(batch.splice(0), settings, direction);
-    later.push(...known);
+    later.push(...known.map((head) => ({ ...head, known: true as const })));
     yield* fresh;
   }
   for await (const head of connection.envelopes(await connection.unseen())) {
@@ -300,7 +301,7 @@ async function fetchFolder(
   const connection = await open(direction === "ausgang" ? settings.outboundFolder! : settings.folder);
   try {
     let handled = 0;
-    for await (const { uid, sender, receiptAttachment, messageId } of openMails(connection, settings, direction)) {
+    for await (const { uid, sender, receiptAttachment, known } of openMails(connection, settings, direction)) {
       if (handled >= MAX_MESSAGES) break;
       if (!senderAllowed(sender, settings.allowedSenders)) {
         result.rejected++;
@@ -320,8 +321,8 @@ async function fetchFolder(
       } catch (failure) {
         // Lässt sich nicht einmal der Fehler speichern (Datenbank weg), bricht der Lauf ab und die Mail bleibt ungelesen
         const { repeated } = await recordFailure(actor, settings, source.bytes, failure, direction);
-        // Ohne Message-ID kommt sie nicht hinter die neuen; zählte sie jedes Mal, hielten 50 davon alle späteren auf
-        if (repeated && !messageId) handled--;
+        // Ohne passende Message-ID im Umschlag kommt sie nicht hinter die neuen; zählte sie jedes Mal, hielten 50 davon alle späteren auf
+        if (repeated && !known) handled--;
         done = { documents: 0, duplicates: 0, skipped: 1 };
         ok = false;
       }
