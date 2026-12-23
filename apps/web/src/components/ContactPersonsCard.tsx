@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { useAction } from "../lib/use-action.ts";
 import { deleteContactPersonFn, saveContactPerson, setContactPersonActiveFn } from "../server/functions/contact-persons.ts";
@@ -12,7 +12,8 @@ import { Trait } from "./Status.tsx";
 /**
  * Ansprechpartner eines Kontakts (#424): Name, Anrede, E-Mail, Telefon und Funktion. Im Entwurf von Rechnung und Angebot wählbar;
  * im PDF steht „z. Hd. <Name>“, in der E-Rechnung der Name als BT-56. Die Anrede setzt nur {anrede} im Text des Belegs ein (#3129). Löschen lässt sich
- * eine Person nur, solange sie auf keinem Angebot und keiner Rechnung steht (#3832), sonst nur deaktivieren.
+ * eine Person nur, solange sie auf keinem Angebot und keiner Rechnung steht (#3832), sonst nur deaktivieren. Höchstens eine aktive Person ist der
+ * Standard, den neue Rechnungen und Angebote vorwählen (#3880).
  */
 
 export type ContactPersonRow = {
@@ -22,6 +23,7 @@ export type ContactPersonRow = {
   telefon: string;
   funktion: string;
   anrede: string;
+  isDefault: boolean;
   deactivatedAt: string | null;
   /** Steht auf einem Angebot oder einer Rechnung, auch als Entwurf */
   inUse: boolean;
@@ -60,7 +62,14 @@ export function ContactPersonsCard({ contactId, persons }: Props) {
           data: {
             contactId,
             ...(target && target !== "neu" ? { id: target.id } : {}),
-            person: { name: text("name"), anrede: text("anrede"), email: text("email"), telefon: text("telefon"), funktion: text("funktion") },
+            person: {
+              name: text("name"),
+              anrede: text("anrede"),
+              email: text("email"),
+              telefon: text("telefon"),
+              funktion: text("funktion"),
+              isDefault: form.has("isDefault"),
+            },
           },
         });
         await router.invalidate();
@@ -170,6 +179,7 @@ function PersonZeile({
     <div className="history-row stack" style={{ alignItems: "stretch", gap: 4 }}>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <strong>{person.name}</strong>
+        {person.isDefault && <Trait>Standard</Trait>}
         {person.deactivatedAt && <Trait>deaktiviert</Trait>}
       </div>
       {(person.funktion || person.email || person.telefon) && (
@@ -216,6 +226,7 @@ function PersonFormular({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onAbbrechen: () => void;
 }) {
+  const standardHinweis = useId();
   return (
     <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)} aria-label={person === null ? "Neuer Ansprechpartner" : "Ansprechpartner ändern"}>
       <Field label="Name">{(control) => <input {...control} name="name" required maxLength={100} defaultValue={person?.name} autoFocus />}</Field>
@@ -229,6 +240,17 @@ function PersonFormular({
       <Field label="Funktion" hint="Funktion oder Abteilung, etwa „Einkauf“. Steht nur hier, nicht im PDF und nicht in der E-Rechnung.">
         {(control) => <input {...control} name="funktion" maxLength={100} defaultValue={person?.funktion} />}
       </Field>
+      {!person?.deactivatedAt && (
+        <div className="checkbox-hinted">
+          <label className="checkbox">
+            <input type="checkbox" name="isDefault" defaultChecked={person?.isDefault} aria-describedby={standardHinweis} />
+            Standard für neue Belege
+          </label>
+          <span id={standardHinweis} className="field-hint">
+            In neuen Rechnungen und Angeboten gleich ausgewählt. Höchstens eine Person je Kontakt.
+          </span>
+        </div>
+      )}
       <div className="actions">
         <button type="button" className="btn" disabled={busy} onClick={onAbbrechen}>
           Abbrechen

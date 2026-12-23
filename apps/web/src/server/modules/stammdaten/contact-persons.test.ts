@@ -216,17 +216,22 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner am Kontakt (Postgres, #424)",
     expect(await standard()).toEqual(["Jonas Muster"]);
     await persons.updateContactPerson(actor, mara, person({ isDefault: true }));
     expect(await standard()).toEqual(["Mara Beispiel"]);
+    // Andere Angabe derselben Person: ein Eintrag, der Standard wechselt dabei nicht hin und her
+    await persons.updateContactPerson(actor, mara, person({ isDefault: true, funktion: "Leitung" }));
+    expect(await standard()).toEqual(["Mara Beispiel"]);
     await persons.updateContactPerson(actor, mara, person({ isDefault: false }));
     expect(await standard()).toEqual([]);
 
-    const audit = await sql`select action, actor, row_id, new_value->>'is_default' as standard from audit_log where table_name = 'contact_persons' order by id`;
-    expect(audit.map((a) => [a.row_id === mara ? "mara" : a.row_id === jonas ? "jonas" : a.row_id, a.action, a.standard])).toEqual([
+    const audit = await sql`select action, actor, row_id, new_value->>'is_default' as standard from audit_log
+      where table_name = 'contact_persons' and row_id in ${sql([mara, jonas])} order by id`;
+    expect(audit.map((a) => [a.row_id === mara ? "mara" : "jonas", a.action, a.standard])).toEqual([
       ["mara", "INSERT", "false"],
       ["mara", "UPDATE", "true"],
       // Der Wechsel nimmt den Standard erst der bisherigen Person ab
       ["mara", "UPDATE", "false"],
       ["jonas", "INSERT", "true"],
       ["jonas", "UPDATE", "false"],
+      ["mara", "UPDATE", "true"],
       ["mara", "UPDATE", "true"],
       ["mara", "UPDATE", "false"],
     ]);

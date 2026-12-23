@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -8,7 +8,7 @@ import { UserError } from "../../errors.ts";
  * Ansprechpartner am Kontakt (#424). Eine Person ist änderbar; beim Festschreiben steht ihr Stand als `ansprechpartner` im
  * Käufer des Belegs. Löschbar ist sie nur, solange kein Angebot und keine Rechnung sie nennt, auch kein Entwurf (#3832,
  * Fremdschlüssel der Belege). Sonst wird sie deaktiviert; ein Entwurf behält die gewählte Person trotzdem, neu wählbar
- * sind nur aktive.
+ * sind nur aktive. Höchstens eine aktive Person je Kontakt ist der Standard für neue Belege (#3880).
  */
 
 export class ContactPersonError extends UserError {}
@@ -26,6 +26,8 @@ export const contactPersonInputSchema = z.object({
   funktion: z.string().trim().max(100).default(""),
   /** Freitext für {anrede} in Rechnung und Angebot (#3129), etwa „Sehr geehrte Frau Muster“; nie aus dem Namen abgeleitet, leer = „Guten Tag“ */
   anrede: z.string().trim().max(100).default(""),
+  /** Standard für neue Belege (#3880); löst den bisherigen des Kontakts ab */
+  isDefault: z.boolean().default(false),
 });
 
 export type ContactPersonInput = z.input<typeof contactPersonInputSchema>;
@@ -38,6 +40,7 @@ export interface ContactPerson {
   telefon: string;
   funktion: string;
   anrede: string;
+  isDefault: boolean;
   deactivatedAt: Date | null;
 }
 
@@ -49,6 +52,7 @@ const columns = {
   telefon: schema.contactPersons.telefon,
   funktion: schema.contactPersons.funktion,
   anrede: schema.contactPersons.anrede,
+  isDefault: schema.contactPersons.isDefault,
   deactivatedAt: schema.contactPersons.deactivatedAt,
 };
 
@@ -70,11 +74,25 @@ export async function createContactPerson(actor: string, contactId: string, inpu
   return withActor(actor, (tx) => insertContactPerson(tx, actor, contactId, input));
 }
 
+/**
+ * Nimmt der Person, die bisher Standard des Kontakts ist, das Kennzeichen ab, außer sie ist selbst die neue (#3880). Die
+ * Sperre am Kontakt reiht gleichzeitige Wahlen hintereinander, sonst scheiterte die zweite am eindeutigen Index.
+ */
+async function bisherigenStandardLoesen(tx: Tx, contactId: string, neu?: string): Promise<void> {
+  const { contacts, contactPersons } = schema;
+  await tx.select({ id: contacts.id }).from(contacts).where(eq(contacts.id, contactId)).for("no key update");
+  await tx
+    .update(contactPersons)
+    .set({ isDefault: false })
+    .where(and(eq(contactPersons.contactId, contactId), contactPersons.isDefault, neu ? ne(contactPersons.id, neu) : undefined));
+}
+
 /** createContactPerson in der Transaktion des Aufrufers */
 export async function insertContactPerson(tx: Tx, actor: string, contactId: string, input: ContactPersonInput): Promise<string> {
   const data = contactPersonInputSchema.parse(input);
   const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
   if (!contact) throw new ContactPersonError("Kontakt nicht gefunden.");
+  if (data.isDefault) await bisherigenStandardLoesen(tx, contactId);
   const [created] = await tx
     .insert(schema.contactPersons)
     .values({ ...data, contactId, createdBy: actor })
@@ -84,10 +102,21 @@ export async function insertContactPerson(tx: Tx, actor: string, contactId: stri
 
 export async function updateContactPerson(actor: string, id: string, input: ContactPersonInput): Promise<void> {
   const data = contactPersonInputSchema.parse(input);
+  const { contactPersons } = schema;
   await withActor(actor, async (tx) => {
-    const [person] = await tx.select({ id: schema.contactPersons.id }).from(schema.contactPersons).where(eq(schema.contactPersons.id, id)).for("update");
+    if (data.isDefault) {
+      // Erst der Kontakt, dann die Person: So warten zwei Wahlen am selben Kontakt aufeinander, statt sich zu verklemmen
+      const [person] = await tx.select({ contactId: contactPersons.contactId }).from(contactPersons).where(eq(contactPersons.id, id));
+      if (person) await bisherigenStandardLoesen(tx, person.contactId, id);
+    }
+    const [person] = await tx
+      .select({ name: contactPersons.name, deactivatedAt: contactPersons.deactivatedAt })
+      .from(contactPersons)
+      .where(eq(contactPersons.id, id))
+      .for("update");
     if (!person) throw new ContactPersonError("Ansprechpartner nicht gefunden.");
-    await tx.update(schema.contactPersons).set(data).where(eq(schema.contactPersons.id, id));
+    if (data.isDefault && person.deactivatedAt) throw new ContactPersonError(`${person.name} ist deaktiviert und kann nicht der Standard sein.`);
+    await tx.update(contactPersons).set(data).where(eq(contactPersons.id, id));
   });
 }
 
@@ -123,7 +152,7 @@ export async function listDeletedContactPersonIds(): Promise<string[]> {
   return rows.flatMap(({ id }) => id ?? []);
 }
 
-/** Deaktivieren oder wieder aktivieren */
+/** Deaktivieren oder wieder aktivieren; beim Deaktivieren entfällt der Standard (#3880) und kommt mit dem Aktivieren nicht zurück */
 export async function setContactPersonActive(actor: string, id: string, active: boolean): Promise<void> {
   await withActor(actor, async (tx) => {
     const [person] = await tx.select().from(schema.contactPersons).where(eq(schema.contactPersons.id, id)).for("update");
@@ -131,7 +160,7 @@ export async function setContactPersonActive(actor: string, id: string, active: 
     if (active === (person.deactivatedAt === null)) return;
     await tx
       .update(schema.contactPersons)
-      .set({ deactivatedAt: active ? null : sql`now()` })
+      .set(active ? { deactivatedAt: null } : { deactivatedAt: sql`now()`, isDefault: false })
       .where(eq(schema.contactPersons.id, id));
   });
 }
@@ -178,13 +207,16 @@ export async function ansprechpartnerSnapshot(
 }
 
 /** Alle Personen aller Kontakte für die Auswahl im Editor von Rechnung und Angebot; die Oberfläche filtert nach Kunde und Zustand */
-export async function contactPersonOptions(): Promise<{ id: string; contactId: string; name: string; anrede: string; deactivated: boolean }[]> {
+export async function contactPersonOptions(): Promise<
+  { id: string; contactId: string; name: string; anrede: string; isDefault: boolean; deactivated: boolean }[]
+> {
   const rows = await db
     .select({
       id: schema.contactPersons.id,
       contactId: schema.contactPersons.contactId,
       name: schema.contactPersons.name,
       anrede: schema.contactPersons.anrede,
+      isDefault: schema.contactPersons.isDefault,
       deactivatedAt: schema.contactPersons.deactivatedAt,
     })
     .from(schema.contactPersons)

@@ -195,7 +195,9 @@ export async function kontakteUebernehmen(
     const bezeichnung = `Ansprechpartner ${genannt(raw, "name")}`;
     const { contactId, deactivatedAt } = geprueft(z.object({ contactId: z.uuid(), deactivatedAt: zeitpunkt }), raw, bezeichnung);
     const input = geprueft(contactPersonInputSchema, raw, bezeichnung);
-    const id = await mitBezeichnung(bezeichnung, () => insertContactPerson(tx, actor, contactId, input));
+    // Eine deaktivierte Person ist nie Standard (#3880), auch nicht laut einer veränderten Datei
+    const isDefault = input.isDefault && !deactivatedAt;
+    const id = await mitBezeichnung(bezeichnung, () => insertContactPerson(tx, actor, contactId, { ...input, isDefault }));
     if (deactivatedAt) await tx.update(schema.contactPersons).set({ deactivatedAt: new Date() }).where(eq(schema.contactPersons.id, id));
   }
 }

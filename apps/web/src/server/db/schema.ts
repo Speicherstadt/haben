@@ -1737,6 +1737,8 @@ export const contactPersons = pgTable(
     funktion: text("funktion").notNull().default(""),
     /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129), frei, etwa „Sehr geehrte Frau Muster“; leer = „Guten Tag“ */
     anrede: text("anrede").notNull().default(""),
+    /** Standard-Ansprechpartner (#3880): neue Rechnungen und Angebote wählen ihn vor. Höchstens einer je Kontakt, und nur eine aktive Person */
+    isDefault: boolean("is_default").notNull().default(false),
     deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
     /** Wer angelegt hat (Benutzer-ID wie im Audit-Log) */
     createdBy: text("created_by").notNull(),
@@ -1749,6 +1751,8 @@ export const contactPersons = pgTable(
     index("contact_persons_name_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.name)} gin_trgm_ops`),
     index("contact_persons_email_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.email)} gin_trgm_ops`),
     index("contact_persons_contact").on(t.contactId),
+    uniqueIndex("contact_persons_default").on(t.contactId).where(sql`${t.isDefault}`),
+    check("contact_persons_default_active", sql`not ${t.isDefault} or ${t.deactivatedAt} is null`),
     check("contact_persons_name", sql`length(btrim(${t.name})) > 0`),
   ],
 );
