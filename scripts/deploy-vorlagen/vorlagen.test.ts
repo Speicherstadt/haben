@@ -75,11 +75,16 @@ const sso = [
 // Betreiber-Angaben (#949) gibt es für Instanzen, die jemand für andere betreibt: auf Compose und Coolify, nicht auf dem
 // eigenen NAS (Synology, TrueNAS) oder Unraid; wer sie dort braucht, ergänzt sie nach docs/installation-konfiguration.md
 const betreiber = [
+  "HABEN_READONLY",
+  "HABEN_READONLY_HINWEIS",
   "HABEN_BETREIBER_DIR",
   "HABEN_BETREIBER_NAME",
   "HABEN_BETREIBER_SUPPORT_URL",
   "HABEN_BETREIBER_IMPRESSUM_URL",
   "HABEN_BETREIBER_DATENSCHUTZ_URL",
+  "HABEN_SYSTEM_MAIL_FROM",
+  "HABEN_SYSTEM_SMTP_URL",
+  "HABEN_SYSTEM_SMTP_URL_FILE",
 ];
 // Der feste Einrichtungscode (#3207) kommt auf Compose und Coolify über die .env; auf den NAS-Vorlagen und Unraid gilt
 // weiter der Code aus dem Log, wer einen festen braucht, ergänzt ihn nach docs/installation-konfiguration.md
@@ -129,7 +134,7 @@ const vorlagen = [
     dienste: compose("deploy/coolify/compose.yml"),
     ausSchluesseln: [],
     // Ohne Datei zum Einhängen und ohne x86_64-Laufzeit auf dem Server
-    ausgelassen: ["ERIC_HOME", "ERIC_WORKER_COMMAND", "ENABLE_BANKING_APP_ID", "ENABLE_BANKING_KEY_FILE", ...belegschluessel],
+    ausgelassen: ["ERIC_HOME", "ERIC_WORKER_COMMAND", "ENABLE_BANKING_APP_ID", "ENABLE_BANKING_KEY_FILE", "HABEN_SYSTEM_SMTP_URL_FILE", ...belegschluessel],
     backupAlsDatei: {} as Record<string, string>,
   },
   {

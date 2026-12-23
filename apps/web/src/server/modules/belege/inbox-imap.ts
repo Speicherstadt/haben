@@ -84,6 +84,8 @@ export interface MailHead {
   uid: number;
   sender: string;
   receiptAttachment: boolean;
+  /** Kopfzeile Message-ID, wie der Server sie nennt; fehlt sie, erkennt der Abruf eine schon abgelegte Mail erst nach dem Laden */
+  messageId?: string;
 }
 
 /** Was ein Abruf braucht; im Test durch ein Postfach im Speicher ersetzt */
@@ -112,6 +114,7 @@ const toHead = (message: FetchMessageObject): MailHead => ({
   uid: message.uid,
   sender: message.envelope?.from?.[0]?.address ?? "",
   receiptAttachment: mayCarryReceipt(message.bodyStructure),
+  messageId: message.envelope?.messageId,
 });
 
 /**

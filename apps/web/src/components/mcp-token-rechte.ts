@@ -245,7 +245,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     zeilenLabel: "Belege: Buchen",
     liest: "belege:lesen",
     gruppe: "Belege",
-    hint: "Liest die Buchungsvorschau und bucht geprüfte Belege mit denselben Prüfungen wie in Haben; gebuchte Belege sind festgeschrieben, Storno bleibt in Haben.",
+    hint: "Liest die Buchungsvorschau und bucht Belege ohne Klick in Haben, mit denselben Prüfungen; gebuchte Belege sind festgeschrieben, Storno bleibt in Haben.",
   },
 ];
 
@@ -272,13 +272,19 @@ export function bereichStufe(selected: ReadonlySet<TokenScope>, bereich: RestBer
   return gewaehlt?.value ?? lesenDurch(selected, bereich)[0]?.liest ?? "aus";
 }
 
-/** Warum sich das Lesen eines Bereichs nicht mit „Aus“ entziehen lässt und wie es geht; null, wenn „Aus“ genügt */
+/**
+ * Warum sich das Lesen eines Bereichs nicht mit „Aus“ entziehen lässt und wie es geht; null, wenn „Aus“ genügt. Eine in der
+ * Matrix selbst gewählte Stufe bleibt ohne den Haken stehen, dann gehört auch „Aus“ dazu. Der Satz nennt den Bereich, weil
+ * der Screenreader ihn ohne die Zeile ansagt.
+ */
 export function leseHinweis(selected: ReadonlySet<TokenScope>, bereich: RestBereich): string | null {
   const durch = lesenDurch(selected, bereich);
   if (durch.length === 0) return null;
   const namen = durch.map((recht) => `„${recht.label}“`).join(" und ");
   const [verb, haken] = durch.length === 1 ? ["schließt", "den Haken"] : ["schließen", "beide Haken"];
-  return `${namen} ${verb} das Lesen ein. Zum Entziehen ${haken} unter „Weitere Rechte“ entfernen.`;
+  const gewaehlt = bereich.stufen.some((stufe) => stufe.value !== "aus" && selected.has(stufe.value));
+  const undAus = gewaehlt ? ` und „${bereich.label}“ auf „Aus“ stellen` : "";
+  return `${namen} ${verb} das Lesen unter „${bereich.label}“ ein. Zum Entziehen ${haken} unter „Weitere Rechte“ entfernen${undAus}.`;
 }
 
 /** Setzt die Stufe eines Bereichs und entfernt seine übrigen Scopes, sodass nie Lesen + Schreiben doppelt gesendet werden */

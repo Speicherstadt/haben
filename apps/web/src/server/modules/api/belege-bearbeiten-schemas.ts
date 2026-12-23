@@ -42,7 +42,7 @@ const satzangabe = z
     tax: betrag
       .optional()
       .describe(
-        `Steuer laut Rechnung für den Satz; ohne Angabe rechnet Haben sie mit lines aus dem Netto der Positionen, ohne lines bleibt die gespeicherte; ${CENTS}`,
+        `Steuer laut Rechnung für den Satz; ohne Angabe rechnet Haben sie mit lines aus dem Netto der Positionen, ohne lines bleibt die gespeicherte. Mit reverseCharge rechnet Haben sie immer selbst und lehnt eine andere ab; ${CENTS}`,
       ),
     vorsteuerAnteil: anteil.nullable().optional().describe("Abziehbarer Anteil des Satzes; null erbt den Anteil des Belegs"),
   })
@@ -70,7 +70,9 @@ export const documentPatchSchema = z
       .enum(SELF_ASSESSED_TAX_KEYS)
       .nullable()
       .optional()
-      .describe("Steuer schuldest du selbst (§ 13b UStG: eu, drittland, bau; ig_erwerb); null ohne. Ändert die Steuer je Satz, also nur zusammen mit lines"),
+      .describe(
+        "Steuer schuldest du selbst (§ 13b UStG: eu, drittland, bau; ig_erwerb); null ohne. Der Wechsel zwischen mit und ohne ändert den Zahlbetrag und geht nur zusammen mit lines",
+      ),
     vorsteuerAnteil: anteil.nullable().optional().describe("Abziehbarer Anteil am ganzen Beleg in Basispunkten; null = Vorgabe aus den Firmendaten"),
     erstattetBezahltes: z
       .boolean()

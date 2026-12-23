@@ -246,6 +246,19 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuer-Anmeldung (Postgres)", () => {
     ]);
   }, 90_000);
 
+  it("Nachgeholte Löhne 2025 erzeugen erst bei Zahltag 2026 eine Anmeldefrist", async () => {
+    await firma("SKR04", "soll");
+    await lohn.saveEmployee(actor, null, GGF);
+    await abrechnen(2025, 11, "2025-11-28");
+    await abrechnen(2025, 12, "2026-01-05");
+    await lohn.saveLstaTurnus(actor, { year: 2026, turnus: "monatlich" });
+    const november = await lohn.lstaOverview({ year: 2025, zeitraum: 11 }, "2026-02-02");
+    expect(november.abrechnungen).toHaveLength(1);
+    expect(november.issues).toContainEqual({ tone: "error", text: expect.stringContaining("nicht für 2025") });
+    expect((await lohn.lstaZeitraeume("2026-02-02")).map((z) => z.key)).toEqual(["2026-01"]);
+    expect((await fristen.listFristen("2026-02-02")).map((f) => f.id).filter((id) => id.startsWith("lsta-"))).toEqual(["lsta-2026-01"]);
+  }, 60_000);
+
   it("Dezember mit Zahltag im Januar: Anmeldung Januar mit Spalte Vorjahr", async () => {
     await firma("SKR03", "soll");
     await lohn.saveEmployee(actor, null, GGF);

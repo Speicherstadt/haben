@@ -4,6 +4,7 @@ import {
   amazonAusgleichMatcher,
   type DirectSuggestion,
   findPayoutGroup,
+  kartenausgleichGegenkonten,
   mitReferenzabgleich,
   type OwnAccount,
   payoutKey,
@@ -66,6 +67,11 @@ async function gegenbuchung(tx: Umsatz, direct: DirectSuggestion, account: OwnAc
   const targets = counterAccountId ? [counterAccountId] : accounts.filter((a) => a.purpose !== "zahlungsdienstleister").map((a) => a.id);
   const key = account.purpose === "zahlungsdienstleister" ? payoutKey(tx.bankReference) : null;
   if (key) return eingangZurTeilauszahlung(tx, key, account, targets);
+  if (direct.kartenausgleich) {
+    // Ohne Gegen-IBAN: die Gegenbuchung muss selbst nach Kartenausgleich aussehen (#521)
+    const gegen = kartenausgleichGegenkonten(account, accounts);
+    return transferCounterpart(tx, null, gegen.konten, gegen.passt, { strictProvider: true });
+  }
   const targetAccount = counterAccountId ? accounts.find((a) => a.id === counterAccountId) : undefined;
   const amazonPair = account.provider === "amazon" && targetAccount?.provider === "amazon";
   const matcher = amazonPair ? amazonAusgleichMatcher(account.marketplace) : providerMatcher(account);
