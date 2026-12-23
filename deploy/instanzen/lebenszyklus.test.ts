@@ -307,5 +307,15 @@ describe("Vollexport und Löschen", () => {
     expect(existsSync(dir())).toBe(false);
     expect(r.stderr).toContain("entfernen a");
     expect(r.stderr).toContain("Die Instanz ist gelöscht");
+    expect(r.stderr).not.toContain("nichts geändert");
+  });
+  it("verlangt nach gescheitertem Neueinlesen kein entfernen mehr, der Eintrag ist schon weg", async () => {
+    await vollstaendig();
+    const docker = t.docker.ausfuehren;
+    t.docker.ausfuehren = async (befehl, optionen) => (befehl.includes("reload") ? { code: 1, stdout: "", stderr: "kaputt" } : docker(befehl, optionen));
+    const r = await loeschen();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("Zum Nachholen");
+    expect(r.stderr).not.toContain("Danach: entfernen");
   });
 });

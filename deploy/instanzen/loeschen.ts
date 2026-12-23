@@ -56,8 +56,9 @@ export async function loeschen(k: Kontext, namen: string[], bestaetigt: boolean)
   if (existsSync(eintrag))
     return proxyEntfernen(k, name).catch((error: Error) => {
       // proxyEntfernen meldet „nichts geändert“, die Instanz ist hier aber schon weg.
-      const nachholen = existsSync(eintrag) ? ` Danach: entfernen ${name}.` : "";
-      abbrechen(`${name}: Die Instanz ist gelöscht, der gemeinsame Caddy noch nicht aufgeräumt.${nachholen} ${error.message}`);
+      const grund = error.message.replace("; nichts geändert", "");
+      const nachholen = existsSync(eintrag) ? `\nDanach: entfernen ${name}.` : "";
+      abbrechen(`${name}: Die Instanz ist gelöscht, der gemeinsame Caddy noch nicht aufgeräumt. ${grund}${nachholen}`);
     });
   k.aus(`Kein Eintrag im gemeinsamen Caddy. Entferne den Block und das Netz ${netzFuer(name)} aus deinem eigenen Proxy.`);
 }
