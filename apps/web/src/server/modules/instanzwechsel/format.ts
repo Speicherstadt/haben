@@ -61,6 +61,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 33: Eigene Belegtexte je Slug und Sprache (#3630). Ältere Dateien überführen Zahlungssatz und Angebotsschlusssatz.
 // 34: Tags am Kontakt (tags, Namen, #2377). Eine ältere Datei hat keine; ihre Kontakte kommen ohne Tags an (contactSchema in
 // stammdaten/contact-input.ts, das Feld ist optional).
-// 35: Zahlungsziel am Kontakt (paymentTermDays, #2585). Eine ältere Datei hat keins; ihre Kontakte bekommen keins (contactSchema in
+// 35: Namenszusatz in den Firmendaten (#1361). Eine ältere Datei hat keinen; die Firma behält ihren, in einer neuen Instanz also
+// keinen (companySchema in stammdaten/company.ts, das Feld ist optional).
+// 36: Zahlungsziel am Kontakt (paymentTermDays, #2585). Eine ältere Datei hat keins; ihre Kontakte bekommen keins (contactSchema in
 // stammdaten/contact-input.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 35;
+export const SETTINGS_EXPORT_VERSION = 36;

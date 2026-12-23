@@ -39,3 +39,10 @@ describe("Eigene Rechnung mit abweichender Postanschrift erkennen (#923)", () =>
     });
   });
 });
+
+describe("Eigene Rechnung mit Namenszusatz (#1361)", () => {
+  it("gibt den Namenszusatz an die Erkennung weiter, leer fehlt er", () => {
+    expect(ownCompanyOf({ ...firma, namenszusatz: "Inh. Max Mustermann" }).namenszusatz).toBe("Inh. Max Mustermann");
+    expect(ownCompanyOf({ ...firma, namenszusatz: "" })).not.toHaveProperty("namenszusatz");
+  });
+});

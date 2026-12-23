@@ -262,7 +262,8 @@ export async function updateContact(actor: string, id: string, input: ContactInp
         skonto: contacts.skonto,
       })
       .from(contacts)
-      .where(eq(contacts.id, id));
+      .where(eq(contacts.id, id))
+      .for("update");
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
     const values = clean(input, current.kommunikation);
     assertPlz(input, current);

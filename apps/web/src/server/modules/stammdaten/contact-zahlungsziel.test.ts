@@ -70,6 +70,18 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsziel am Kontakt (Postgres, #2585)", (
       felder: ["skonto"],
     });
   });
+
+  it("verhindert bei parallelem Speichern von Zahlungsziel und längerem Skonto einen ungültigen Stand", async () => {
+    const { createContact, updateContact } = contacts;
+    const eintrag = await createContact("test", kunde);
+    const [a, b] = await Promise.allSettled([
+      updateContact("test", eintrag.id, { ...kunde, paymentTermDays: 10 }),
+      updateContact("test", eintrag.id, { ...kunde, skonto: [{ days: 20, percent: 200 }] }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual(["fulfilled", "rejected"]);
+    const [row] = await sql`select payment_term_days, skonto from contacts where id = ${eintrag.id}`;
+    expect(row?.payment_term_days === 10 && Array.isArray(row?.skonto) && row.skonto.length > 0).toBe(false);
+  });
 });
 
 it("nimmt ganze Tage von 0 bis 120, sonst nichts (#2585)", async () => {

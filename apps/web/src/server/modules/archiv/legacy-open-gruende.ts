@@ -2,6 +2,7 @@ import {
   isKapitalgesellschaft,
   legacyAccountNeutralKind,
   legacyNeutralKind,
+  type Gewinnermittlungsart,
   type LegacyAccountKind,
   type LegacyNeutralKind,
   type LegacyOpenAt,
@@ -12,6 +13,7 @@ import type { LegacyFileState } from "../../db/schema.ts";
 import type { schema } from "../../db/index.ts";
 import { takeoverFileIssue } from "./dateistand.ts";
 import { VAT_REASON, vatPaymentBlocker } from "./legacy-open-ust.ts";
+import type { NonDeductible } from "./sevdesk-kategorie.ts";
 
 type LegacyVoucher = typeof schema.lexofficeVouchers.$inferSelect;
 type AccountKinds = (LegacyAccountKind | null)[] | null;
@@ -88,6 +90,18 @@ function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rech
   return kind ? NEUTRAL_REASONS[kind](voucher.direction) : null;
 }
 
+/*
+ * Ein übernommener Beleg ist sofort gebucht, und Haben zieht von der Kategorie Bewirtung immer 70 % ab. Steht der ganze
+ * Beleg auf dem Konto der nicht abziehbaren Bewirtung (etwa unangemessen hoch oder ohne Nachweis, § 4 Abs. 5 Satz 1 Nr. 2
+ * EStG), wäre das zu viel; eine Kategorie ganz ohne Abzug hat Haben nicht. Nur bei EÜR: Mit Bilanz bucht die Übernahme
+ * Saldenvortrag an Verbindlichkeiten, der Aufwand steht in den alten Büchern (openingDocumentPosting).
+ */
+const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
+  ganz: "Ganz nicht abzugsfähige Bewirtung – Haben zöge 70 % als Betriebsausgabe ab; das Konto in sevDesk prüfen und die Buchung mit der Steuerberatung klären",
+  unklar:
+    "Bewirtung unklar – sevDesk nennt zum Konto die Nummern für abziehbare und für nicht abzugsfähige Bewirtung; in sevDesk prüfen, abziehbare von Hand erfassen, sonst mit der Steuerberatung klären",
+};
+
 /**
  * Gutschriften übernimmt Haben nach ihrer Richtung (legacy-open-uebernahme.ts): die eines Lieferanten als Beleg mit negativen
  * Beträgen, eine im Gutschriftverfahren (§ 14 Abs. 2 Satz 5 UStG, Honorar und Provision aus sevDesk) wie eine Eingangsrechnung,
@@ -112,17 +126,22 @@ export interface BlockerInput {
   effectiveGross: number;
   /** sevDesk-Gutschrift auf ein Buchungskonto ohne erkannte Art (altbestand-kontoart.ts) */
   accountingTypeUnclear: boolean;
+  /** sevDesk-Beleg ganz auf dem Konto der nicht abziehbaren Bewirtung (nonDeductibleLookup) */
+  nonDeductible: NonDeductible;
+  /** Am Tag nach dem Stichtag, an dem Haben die Übernahme bucht */
+  gewinnermittlung: Gewinnermittlungsart;
 }
 
 /** Warum sich ein Posten nicht übernehmen lässt; null = übernehmbar */
 export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string | null {
-  const { state, cutoff, hasPdf, fileState, accountKinds, rechtsform, effectiveGross, accountingTypeUnclear } = input;
+  const { state, cutoff, hasPdf, fileState, accountKinds, rechtsform, effectiveGross, accountingTypeUnclear, nonDeductible, gewinnermittlung } = input;
   const vat = vatPaymentBlocker(voucher, accountKinds);
   if (vat) return vat;
   const neutral = neutralBlocker(voucher, accountKinds, rechtsform) ?? ownerTaxBlocker(voucher, accountKinds, rechtsform);
   if (neutral) return neutral;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
+  if (nonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASONS[nonDeductible];
   const type = typeBlocker(voucher.type, accountingTypeUnclear);
   if (type) return type;
   if (state.issue) return `Stand am Stichtag unklar (${state.issue}) – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;

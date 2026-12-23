@@ -1,5 +1,5 @@
 {
-  "id": "c02c69fd-f50d-4ab6-8b1f-aee0864ee700",
+  "id": "dddae5c3-d728-4fff-80a8-48e87d6c9bc4",
   "prevId": "dbb19f64-f183-4fbe-9316-9d8edbd970e9",
   "version": "7",
   "dialect": "postgresql",
@@ -5132,6 +5132,13 @@
           "notNull": true,
           "default": "''"
         },
+        "namenszusatz": {
+          "name": "namenszusatz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "strasse": {
           "name": "strasse",
           "type": "text",
@@ -6337,12 +6344,6 @@
           "name": "default_format",
           "type": "invoice_format",
           "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "payment_term_days": {
-          "name": "payment_term_days",
-          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
