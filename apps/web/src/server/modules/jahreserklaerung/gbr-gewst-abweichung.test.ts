@@ -24,9 +24,23 @@ describe("Werteblatt gegen den Stand bei der Abgabe", () => {
     expect(gewstWeichtAb(abgegeben, { ...abgegeben, messbetrag: 119_300, gewst: 477_200 })).toBe(false);
   });
 
-  it("bemerkt jeden anderen Wert, auch eine Gruppe der Hinzurechnung und den Hebesatz", () => {
-    expect(gewstWeichtAb(abgegeben, { ...abgegeben, hebesatz: 410, gewst: 489_335 })).toBe(true);
-    expect(gewstWeichtAb(abgegeben, { ...abgegeben, gewerbeertrag: 3_420_000 })).toBe(true);
+  it.each([
+    "hebesatz",
+    "verlustVorjahr",
+    "gewinn",
+    "sonderergebnis",
+    "hinzurechnung",
+    "kuerzungen",
+    "ertragVorVerlust",
+    "verlustabzug",
+    "freibetrag",
+    "gewerbeertrag",
+    "verlustvortrag",
+  ] as const)("bemerkt einen anderen Wert bei %s", (feld) => {
+    expect(gewstWeichtAb(abgegeben, { ...abgegeben, [feld]: abgegeben[feld] + 1 })).toBe(true);
+  });
+
+  it("bemerkt eine andere Gruppe der Hinzurechnung", () => {
     expect(gewstWeichtAb(abgegeben, { ...abgegeben, gruppen: [{ art: "unbeweglich", brutto: 100_002, betrag: 50_001 }] })).toBe(true);
   });
 

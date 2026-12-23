@@ -87,8 +87,31 @@ describe("Körperschaft- und Gewerbesteuer", () => {
       expect(s.rueckstellung).toEqual({ kst: 0, gewst: 0 });
     });
 
-    it("jeder andere Betrag bleibt eine Differenz", () => {
+    it("gilt je Steuer, die andere bleibt offen", () => {
+      expect(mit({ ...alt, gewst: 0 }).rueckstellung).toEqual({ kst: 0, gewst: 701_200 });
+      expect(mit({ ...alt, kst: 0, soli: 0 }).rueckstellung).toEqual({ kst: 751_500 + 41_332, gewst: 0 });
+    });
+
+    it("jeder andere Betrag bleibt eine Differenz, auch zwischen neuer und früherer Rechnung", () => {
       expect(mit({ ...alt, kst: alt.kst + 1, gewst: alt.gewst - 300 }).rueckstellung).toEqual({ kst: -17, gewst: 100 });
+      expect(mit({ ...alt, kst: alt.kst - 5, gewst: alt.gewst - 100 }).rueckstellung).toEqual({ kst: -11, gewst: -100 });
+    });
+
+    it("mit Verlustvortrag, anderem Hebesatz und Bruchteilen eines Cents (SKR04)", () => {
+      // (50.101 € − 10.000 €) × 15 % = 6.015,15 €, Soli 330,83 €; 1.753,50 € × 405 % = 7.101,675 €
+      const s = kapgSteuern(
+        "SKR04",
+        2026,
+        [
+          { account: "7600", saldo: 601_515 },
+          { account: "7608", saldo: 33_083 },
+          { account: "7610", saldo: 710_167 },
+        ],
+        5_010_100 - 601_515 - 33_083 - 710_167,
+        { hebesatz: 405, verlustvortragKst: 1_000_000, verlustvortragGewst: 0 },
+      );
+      expect(s).toMatchObject({ kst: 601_500, soli: 33_082, messbetrag: 175_300, gewst: 709_965 });
+      expect(s.rueckstellung).toEqual({ kst: 0, gewst: 0 });
     });
   });
 
