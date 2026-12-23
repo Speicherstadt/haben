@@ -200,4 +200,11 @@ describe("Namenszusatz der eigenen Firma (#1361)", () => {
     expect(regeln("Beispielbau, Inh. Erika Beispiel")).toEqual([]);
     expect(regeln("Inh. Erika Beispiel")).toEqual([]);
   });
+
+  it("erkennt einen kurzen Namen erst mit dem Zusatz, der Name allein sagt zu wenig", () => {
+    const kurz = { ...mitZusatz, name: "ABC" };
+    expect(regeln("ABC, Inh. Erika Beispiel", kurz)).toEqual(["rechnungssteller-name"]);
+    expect(regeln("ABC", kurz)).toEqual([]);
+    expect(regeln("XYZ", kurz)).toEqual([]);
+  });
 });

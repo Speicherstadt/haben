@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIONS } from "@haben/core";
+import { DEFAULT_OPTIONS, LOGO_SIZES } from "@haben/core";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,11 +121,11 @@ const MIT_NAMEN: [string, Letterhead][] = [
   ],
 ];
 
-function blattText(pdf: Uint8Array): string | null {
+function blattText(pdf: Uint8Array, art = "-layout"): string | null {
   const dir = mkdtempSync(join(tmpdir(), "haben-namenszusatz-"));
   try {
     writeFileSync(join(dir, "beleg.pdf"), pdf);
-    return execFileSync("pdftotext", ["-layout", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
+    return execFileSync("pdftotext", [art, join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
   } catch {
     return null;
   } finally {
@@ -133,6 +133,7 @@ function blattText(pdf: Uint8Array): string | null {
   }
 }
 
+const PT_JE_MM = 72 / 25.4;
 const hasPdftotext = blattText(renderInvoicePdf(sampleDocument())) !== null;
 const anzahl = (pdf: Uint8Array, gesucht: string) => blattText(pdf)!.split(gesucht).length - 1;
 
@@ -145,5 +146,22 @@ describe.skipIf(!hasPdftotext)("Namenszusatz im Briefkopf (#1361)", () => {
 
   it("Klassisch ohne Namen im Kopf: nur im Fuß", () => {
     expect(anzahl(renderInvoicePdf(rechnung(verkaeufer)), ZUSATZ)).toBe(1);
+  });
+
+  // Das größte Logo ist 80 mm breit und beginnt am linken Rand bei 25 mm
+  it.each(["unten", "rechts"])("Atelier mit breitem Logo links, Fuß %s: ein langer Zusatz bleibt rechts vom Logo", (fuss) => {
+    const seller = { ...verkaeufer, nameZusatz: "Kopfzusatz ".repeat(10).trim() };
+    const briefkopf: Letterhead = {
+      logo: { data: BEISPIEL_PNG, format: "png" },
+      options: { ...DEFAULT_OPTIONS, logoPosition: "links", logoSize: "l" },
+      layout: { id: "atelier", optionen: { fuss } },
+    };
+    for (const pdf of [renderInvoicePdf({ ...rechnung(seller), ...briefkopf }), buildDunningPdf({ ...mahnung(seller), ...briefkopf })]) {
+      const kopf = [...blattText(pdf, "-bbox")!.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>Kopfzusatz</g)]
+        .map((m) => ({ links: Number(m[1]) / PT_JE_MM, oben: Number(m[2]) / PT_JE_MM }))
+        .filter(({ oben }) => oben < 45);
+      expect(kopf).toHaveLength(10);
+      expect(Math.min(...kopf.map(({ links }) => links))).toBeGreaterThan(25 + LOGO_SIZES.l.width);
+    }
   });
 });
