@@ -90,7 +90,20 @@ describe("easybank-Kreditkarte (Excel, #3864)", () => {
     ["kaputtes ZIP", new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3])],
   ])("lehnt ab: %s", (_fall, datei) => {
     expect(detectStatementFormat(datei)).toBeNull();
-    expect(() => lesen(datei)).toThrow(/nur „Umsätze\.xlsx“ der easybank-Kreditkarte/);
+    expect(() => lesen(datei)).toThrow("Diese Excel- oder ZIP-Datei kennt Haben nicht.");
+  });
+
+  // Viele Zellen zeigen auf dieselbe geteilte Zeichenkette: wenige KB Datei, sonst viele MB in der Datenbank (Sicherheitsreview #3882)
+  it.each<[string, Uint8Array, RegExp]>([
+    ["überlangem Text", easybankDatei({ umsaetze: [easybankUmsatz({ details: "x".repeat(1001) })] }), /längeren Text als 1000 Zeichen/],
+    ["zu vielen Zeilen", easybankDatei({ umsaetze: Array.from({ length: 5001 }, () => easybankUmsatz()) }), /mehr als 5000 Zeilen/],
+  ])("lehnt die Datei bei %s ab", (_fall, datei, meldung) => {
+    expect(() => lesen(datei)).toThrow(meldung);
+  });
+
+  it("entpackt höchstens 4 MiB, ein Kartenexport ist viel kleiner", () => {
+    const gross = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(5 * 1024 * 1024) }, { level: 9 });
+    expect(() => lesen(gross)).toThrow(/entpackt viel größer/);
   });
 
   it("entpackt keine Datei, die viel größer ist als gepackt", () => {
