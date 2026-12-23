@@ -856,6 +856,7 @@ test("Voranmeldung schon außerhalb von Haben bezahlt, auch die Berichtigung (#2
   const vermerk = await vermerken(`${year}-10-12`, "et2649altbuch0926", "95,00", "Protokoll_September.pdf");
   await expect(haken(vermerk)).not.toBeChecked();
   await expect(haken(vermerk)).toHaveAccessibleDescription(/mit und ohne übernommenes Journal.*kein offener Posten/);
+  await expect(haken(vermerk)).toHaveAccessibleDescription(/im Bankabgleich zuordnen, lass den Haken frei/);
   await haken(vermerk).check();
   await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
   await faktenZeigen(page, "Tag der Abgabe", "Transferticket", "Kz 83", "Zahlung");
