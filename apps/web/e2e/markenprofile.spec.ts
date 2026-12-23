@@ -50,10 +50,10 @@ async function standardTextAnlegen(page: Page) {
   await form.getByRole("textbox", { name: "Text", exact: true }).fill(KOPFTEXT);
   // Das Markenprofil gehört zum Standard; ohne ihn steht kein Feld da
   await expect(form.getByLabel("Markenprofil", { exact: true })).toHaveCount(0);
-  await form.getByLabel("Standard für").selectOption({ label: "Rechnung" });
+  await form.getByLabel("Standard für").selectOption({ label: "Rechnungen" });
   await pickOption(form.getByLabel("Markenprofil", { exact: true }), NAME);
   await form.getByRole("button", { name: "Anlegen" }).click();
-  await expect(page.getByRole("region", { name: "Textbausteine" })).toContainText(`Standard für Rechnung (${NAME})`);
+  await expect(page.getByRole("region", { name: "Textbausteine" })).toContainText(`Standard für Rechnungen (${NAME})`);
 }
 
 async function standardTextLoeschen(page: Page) {
