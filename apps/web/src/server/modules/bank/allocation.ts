@@ -143,7 +143,7 @@ export const angezeigterRest = inCents(z.number().int()).optional();
 /**
  * Hat sich der offene Betrag geändert, seit die Seite ihn zeigt, bucht Haben nichts: Ein zweiter Klick oder ein zweiter Tab
  * buchte denselben Teil sonst noch einmal, solange er in den Rest passt. Erst nach lockTransaction aufrufen; beim Rest eines
- * Postens (`was`, allocateWithRest) erst unter dessen Sperre.
+ * Postens (`was`, allocateWithRest und Bareinnahme auf eine Rechnung) erst unter dessen Sperre.
  */
 export function assertAngezeigterRest(open: Cents, angezeigt: Cents | undefined, was = "Offen sind"): void {
   if (angezeigt === undefined || angezeigt === open) return;
