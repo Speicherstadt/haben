@@ -114,6 +114,13 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     return unzipSync(Buffer.concat(stuecke));
   };
 
+  /** Ändert Zeilen, die Trigger und Fremdschlüssel sonst schützen */
+  const ohneTrigger = (work: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+    sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await work(tx);
+    });
+
   /** Alle Tabellen, die `work` liest */
   async function gelesen(work: () => Promise<unknown>): Promise<Set<string>> {
     const tabellen = new Set((await sql`select tablename from pg_tables where schemaname = 'public'`).map((t) => t.tablename as string));
@@ -161,10 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
         2100, 2026, 2025, 2023, 2022, 2016, 2015, 2014, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2004, 2003, 2002, 2001, 2000,
       ]);
     } finally {
-      await sql.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`delete from quotes where number like 'Grenze %'`;
-      });
+      await ohneTrigger((tx) => tx`delete from quotes where number like 'Grenze %'`);
     }
   });
 
@@ -205,7 +209,14 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     try {
       expect(Buffer.from((await archiv(2020))["anlagen/fahrzeuge.csv"]!).toString()).toContain("Bus");
       expect(await dazwischen()).toEqual([2018, 2019, 2020]);
+      // Nach dem Buchen von 2021 wurde das Ende vorverlegt: Die Zeile im Archiv 2021 bleibt
+      await ohneTrigger(
+        (tx) => tx`insert into leased_vehicle_years (vehicle_id, year, private_use, private_use_vat, entry_id) values (${ID}, 2021, 100, 19, ${ID})`,
+      );
+      expect(Buffer.from((await archiv(2021))["anlagen/fahrzeuge.csv"]!).toString()).toContain("Bus");
+      expect(await dazwischen()).toEqual([2018, 2019, 2020, 2021]);
     } finally {
+      await ohneTrigger((tx) => tx`delete from leased_vehicle_years where vehicle_id = ${ID}`);
       await sql`delete from leased_vehicles where id = ${ID}`;
     }
   });
@@ -233,11 +244,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
   });
 
   /** Was die Datenbank zu den Testdaten protokolliert, trägt die echte Uhrzeit und ergäbe ab 2027 das Jahr von selbst */
-  const protokollAufNow = () =>
-    sql.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`update audit_log set at = ${NOW.toISOString()} where at > ${NOW.toISOString()}`;
-    });
+  const protokollAufNow = () => ohneTrigger((tx) => tx`update audit_log set at = ${NOW.toISOString()} where at > ${NOW.toISOString()}`);
 
   it("nimmt bei abweichendem Wirtschaftsjahr auch das laufende mit, das nach dem nächsten Kalenderjahr heißt", async () => {
     // Beginn im Juli: Der Kauf im August 2026 gehört ins Wirtschaftsjahr 2026/27 und steht nur im Anlagenverzeichnis 2027
@@ -301,10 +308,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
         expect(jahre).toContain(jahr);
         expect(Buffer.from((await archiv(jahr))["bank/importe.csv"]!).toString()).toContain("auszug.xml");
       } finally {
-        await sql.begin(async (tx) => {
-          await tx`set local session_replication_role = replica`;
-          await tx`delete from bank_imports where id = ${ID2}`;
-        });
+        await ohneTrigger((tx) => tx`delete from bank_imports where id = ${ID2}`);
       }
     });
 
