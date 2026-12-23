@@ -280,8 +280,10 @@ export function uptab(X: Dezimal, KZTAB: 1 | 2, p: PapJahr): Dezimal {
 
 /** UP5_6 (PAP Seite 30): Steuer auf ZX in den Steuerklassen V und VI */
 function up5_6(ZX: Dezimal, p: PapJahr): Dezimal {
-  const ST1 = uptab(runden(mal(ZX, p.stkl5Oben), 0, "ab"), 1, p);
-  const ST2 = uptab(runden(mal(ZX, p.stkl5Unten), 0, "ab"), 1, p);
+  // UP5_6 behält 2025 die Cent für beide Tarifaufrufe, ab 2026 nur volle Euro.
+  const stellen = p.jahr === 2025 ? 2 : 0;
+  const ST1 = uptab(runden(mal(ZX, p.stkl5Oben), stellen, "ab"), 1, p);
+  const ST2 = uptab(runden(mal(ZX, p.stkl5Unten), stellen, "ab"), 1, p);
   const DIFF = mal(minus(ST1, ST2), ZAHL2);
   const MIST = runden(mal(ZX, p.stkl5Mindest), 0, "ab");
   return groesser(MIST, DIFF) ? MIST : DIFF;
