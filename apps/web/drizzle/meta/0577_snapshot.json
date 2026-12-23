@@ -1,5 +1,5 @@
 {
-  "id": "c2d42c88-619d-4acb-a1ce-0fb8e4159954",
+  "id": "5eebf56e-9e0e-4f42-9993-8dcb5c093f1b",
   "prevId": "9ad2fffa-bce9-41de-a7ab-b50b69c429dd",
   "version": "7",
   "dialect": "postgresql",
@@ -5947,13 +5947,6 @@
           "notNull": true,
           "default": "''"
         },
-        "is_default": {
-          "name": "is_default",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "deactivated_at": {
           "name": "deactivated_at",
           "type": "timestamp with time zone",
@@ -6049,22 +6042,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "contact_persons_default": {
-          "name": "contact_persons_default",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"contact_persons\".\"is_default\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -6086,10 +6063,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "contact_persons_default_active": {
-          "name": "contact_persons_default_active",
-          "value": "not \"contact_persons\".\"is_default\" or \"contact_persons\".\"deactivated_at\" is null"
-        },
         "contact_persons_name": {
           "name": "contact_persons_name",
           "value": "length(btrim(\"contact_persons\".\"name\")) > 0"
@@ -13506,7 +13479,7 @@
         },
         "inbox_settings_after_fetch": {
           "name": "inbox_settings_after_fetch",
-          "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete')"
+          "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete', 'keep')"
         },
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",

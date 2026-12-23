@@ -39,7 +39,7 @@ export const inboxSettingsSchema = z
       .transform(normalizeSenders)
       .refine((list) => list.every((entry) => /^[^\s,;<>]+$/.test(entry)), "Je Eintrag eine Adresse oder Domain ohne Leerzeichen"),
     /** Was nach dem Ablegen mit der Mail im Postfach geschieht */
-    afterFetch: z.enum(["seen", "move", "delete"]).default("seen"),
+    afterFetch: z.enum(["seen", "move", "delete", "keep"]).default("seen"),
     /** Zielordner bei „move“ */
     archiveFolder: z
       .string()

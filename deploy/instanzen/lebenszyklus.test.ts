@@ -47,7 +47,9 @@ let modus:
   | "andere Datenbank"
   | "anderes Volume";
 let container: string;
-const volumen = ["db", "belege", "eric", "eric-log", "backups"].map((v) => `haben-a_${v}`);
+// Aus der Vorlage: Ein dort neues Volume, das loeschen nicht kennt, bliebe sonst unbemerkt liegen
+const vorlage = Bun.YAML.parse(readFileSync(join(import.meta.dirname, "../compose.yml"), "utf8")) as { volumes: Record<string, unknown> };
+const volumen = Object.keys(vorlage.volumes).map((v) => `haben-a_${v}`);
 let befehle: string[];
 function nachbau() {
   const docker = t.docker.ausfuehren;
@@ -288,7 +290,8 @@ describe("Vollexport und Löschen", () => {
     const r = await loeschen();
     expect(r.status, r.stderr).toBe(0);
     expect(befehle.filter((b) => b.includes(" down"))).toEqual(["docker compose down"]);
-    expect(befehle.filter((b) => b.includes(" volume rm "))).toEqual(["docker volume rm haben-a_db haben-a_belege haben-a_eric haben-a_eric-log"]);
+    const entfernt = befehle.filter((b) => b.startsWith("docker volume rm ")).flatMap((b) => b.split(" ").slice(3));
+    expect(entfernt.sort()).toEqual(volumen.filter((v) => v !== "haben-a_backups").sort());
     expect(existsSync(dir())).toBe(false);
     expect(existsSync(dir("b"))).toBe(true);
     expect(existsSync(join(t.basis, "proxy/sites/a.caddy"))).toBe(false);

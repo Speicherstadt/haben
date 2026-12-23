@@ -1,5 +1,6 @@
 import { installedEricVersion } from "@haben/elster";
 import pkg from "../../../../../../package.json" with { type: "json" };
+import { jahresarchiveFehlen } from "../../../lib/backup-jahresarchive.ts";
 import { formatSize } from "../../../lib/format.ts";
 import { lastFileCheck } from "../../db/file-checks.ts";
 import { env } from "../../env.ts";
@@ -97,9 +98,14 @@ export async function betriebsStatus(options: BetriebsStatusOptions = {}): Promi
     eric,
     backup,
     speicher,
-    summary: { eric: ericKurz(eric), backup: sicherungKurz(backup), speicher: speicherKurz(speicher) },
+    summary: { eric: ericKurz(eric), backup: sicherungKurz(backup) + archivHinweis(overview), speicher: speicherKurz(speicher) },
     zeichen,
   };
+}
+
+// Nur der feste Hinweis für den Betreiber, keine freien Meldungen des Backup-Programms in die Instanzenliste.
+function archivHinweis(uebersicht: BackupOverview): string {
+  return jahresarchiveFehlen(uebersicht.lastBackup) ? " (Jahresarchive unvollständig)" : "";
 }
 
 /** Speicher kurz, in KB, MB oder GB wie die Dateigrößen in der App */

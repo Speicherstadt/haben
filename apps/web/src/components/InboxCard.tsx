@@ -15,7 +15,7 @@ import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getInbox>>;
 type Settings = Data["settings"];
-type AfterFetch = "seen" | "move" | "delete";
+type AfterFetch = "seen" | "move" | "delete" | "keep";
 
 /** Absenderfreigabe aus dem Textfeld: Einträge durch Komma, Semikolon oder Leerraum getrennt */
 const absender = (text: string) => text.split(/[\s,;]+/).filter(Boolean);
@@ -209,7 +209,7 @@ function OrdnerFelder({ settings, transport }: { settings: Settings; transport: 
   );
 }
 
-/** Was mit einer abgelegten Mail im Postfach geschieht: gelesen, in einen Ordner verschoben oder gelöscht */
+/** Was mit einer abgelegten Mail im Postfach geschieht: gelesen, in einen Ordner verschoben, gelöscht oder unverändert */
 function NachAbrufFelder({
   settings,
   transport,
@@ -232,6 +232,7 @@ function NachAbrufFelder({
             <option value="seen">Als gelesen markieren</option>
             <option value="move">In einen Ordner verschieben</option>
             <option value="delete">Löschen</option>
+            <option value="keep">Unverändert lassen</option>
           </select>
         )}
       </Field>
@@ -239,6 +240,12 @@ function NachAbrufFelder({
         <Field label="Zielordner" hint="Muss im Postfach schon bestehen und ein anderer sein als die Ordner oben.">
           {(control) => <input {...control} name="archiveFolder" defaultValue={settings?.archiveFolder ?? ""} placeholder="Belege/Abgeholt" required />}
         </Field>
+      )}
+      {afterFetch === "keep" && (
+        <p className="small muted">
+          Die Mail bleibt ungelesen im selben Ordner, Haben holt sie nicht noch einmal. Es holt nur ungelesene Mails: Liest du eine vor dem Abruf, setz sie
+          wieder auf ungelesen. Stellst du später um, gilt die neue Auswahl auch für die Mails, die noch ungelesen im Ordner liegen.
+        </p>
       )}
       {afterFetch === "delete" && (
         <p className="small muted">
