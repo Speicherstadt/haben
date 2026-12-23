@@ -4,8 +4,8 @@ import { deliveryValues } from "./DeliveryAddressFields.tsx";
 
 // Nur die Entwürfe, wie der Editor sie speichert: Server-Funktionen und Datenbank bleiben draußen
 const { finalizeInvoiceDraft, saveInvoiceDraft } = vi.hoisted(() => ({ finalizeInvoiceDraft: vi.fn(), saveInvoiceDraft: vi.fn() }));
+vi.mock("../server/functions/invoice-finalize.ts", () => ({ finalizeInvoiceDraft }));
 vi.mock("../server/functions/invoices.ts", () => ({
-  finalizeInvoiceDraft,
   removeInvoiceDraft: () => undefined,
   saveInvoiceDraft,
 }));

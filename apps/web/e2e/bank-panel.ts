@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
-import { warteAufSeite } from "./warten.ts";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import { abgearbeitet, warteAufSeite } from "./warten.ts";
 
 /* Bedienung der Bankseite: Filtermenü über der Liste und die Wege am Hauptknopf im Panel „Zuordnung“ */
 
@@ -55,4 +55,31 @@ export async function erwarteErklaerung(panel: Locator, ...texte: (string | RegE
   for (const t of texte) await expect(text).toContainText(t);
   await panel.page().keyboard.press("Escape");
   await expect(text).toBeHidden();
+}
+
+const serverfunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
+const nennt = (url: URL, feld: string) => serverfunktion(url) && Boolean(url.searchParams.get("payload")?.includes(`"${feld}"`));
+/** Der Abruf der Umsatzliste; nur er nennt die Sortierung */
+export const listenabruf = (url: URL) => nennt(url, "sort");
+/** Der Abruf der Details eines Umsatzes beim Wechsel */
+export const detailabruf = (url: URL) => nennt(url, "umsatz") && !listenabruf(url);
+
+/** Hält die Serverfunktionen an (`welche`, sonst alle), bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
+export async function serverAnhalten(page: Page, welche = serverfunktion) {
+  const wartend: Route[] = [];
+  let halten = false;
+  await page.route(welche, (route) => (halten ? void wartend.push(route) : route.continue()));
+  return {
+    anhalten: () => {
+      halten = true;
+    },
+    wartet: async () => {
+      await expect.poll(() => wartend.length).toBeGreaterThan(0);
+      await abgearbeitet(page);
+    },
+    freigeben: async () => {
+      halten = false;
+      for (const route of wartend.splice(0)) await route.continue().catch(() => undefined);
+    },
+  };
 }

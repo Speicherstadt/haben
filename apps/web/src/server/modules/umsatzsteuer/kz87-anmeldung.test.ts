@@ -60,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 87 in der Anmeldung (Postgres, #3407)", ()
       note: "",
       lines: [{ description: "Photovoltaikanlage samt Speicher", quantity: 1000, unit: "Psch.", unitPrice: netto, taxRate: 0 }],
     });
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   /** Gesendete Anmeldung für September mit einer Rechnung zu 0 % über 4.000 € */

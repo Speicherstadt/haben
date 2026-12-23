@@ -93,8 +93,8 @@ async function draftProblem(invoice: Invoice, senden: boolean, auchUnbezahlt: bo
 /**
  * Festschreiben, nur auf dem geprüften Stand `version`. Hat jemand den Entwurf seit der Prüfung geändert, kommt
  * „geaendert“ zurück; hat ein anderer ihn schon festgeschrieben (etwa ein Wiederholen nach einer Zeitüberschreitung),
- * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfrage zur Kleinunternehmergrenze kann ein
- * Token nicht bestätigen: UmsatzgrenzeError wird zur 422.
+ * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfragen zur Kleinunternehmergrenze und zu 0 %
+ * kann ein Token nicht bestätigen: UmsatzgrenzeError und NullsatzError werden zur 422.
  */
 async function finalizeChecked(actor: string, id: string, umsatzStand: UmsatzStand, version: string): Promise<Invoice | "geaendert" | "festgeschrieben"> {
   try {
