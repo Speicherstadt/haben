@@ -50,8 +50,9 @@ export function AllocationPanel({
   );
   const fokusNach = useFokusImPanel();
   const vonHand = useVonHandAktionen(detail, fokusNach);
+  const ueberReferenz = detail.direct?.counterpart?.ueberReferenz === true;
   // Ein Vorschlag mit eigenem Knopf steht allein da; die übrigen Wege stehen an dessen Pfeil
-  const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed) || detail.direct?.counterpart?.ueberReferenz);
+  const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed) || ueberReferenz);
   const wege = useWege(z, vorschlag, fokusNach);
   // Auf einem privaten Konto ohne Buchungsart bleibt nur die Kennzeichnung: „Zuordnen", „Direkt buchen" und „Aufteilen"
   // wären beim selben Umsatz eine zweite Aussage zum selben Vorgang — sie gelten erst, wenn die Kennzeichnung aufgehoben
@@ -72,6 +73,8 @@ export function AllocationPanel({
   // Ein Formular mit eigenem Hauptknopf steht allein da
   const zuordnen = tx.open !== 0 && !wege.allein && !vonHand.offen;
   const beleg = linkedDocument(z, wege.nurVorschlag);
+  // Der Geldtransit über die Referenz braucht keinen Beleg, also auch keinen leeren Platz dafür
+  const belegPlatz = tx.open !== 0 && mode === "other" && !(wege.nurVorschlag && ueberReferenz);
   const punkte = [
     ...wege.punkte,
     ...(naechster ? [{ key: "naechster", icon: "chevron-right" as const, label: "Nächsten offenen", trenner: true, onSelect: naechster }] : []),
@@ -109,7 +112,7 @@ export function AllocationPanel({
         )}
         {vonHand.bereich}
       </div>
-      {(beleg || (tx.open !== 0 && mode === "other")) && <DocumentThumbnail key={beleg?.ziel.id} preview={beleg} />}
+      {(beleg || belegPlatz) && <DocumentThumbnail key={beleg?.ziel.id} preview={beleg} />}
     </aside>
   );
 }
@@ -179,7 +182,8 @@ function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenu
   const { direct } = z.detail;
   const lastschrift = mitKnopf ? z.detail.lastschrift : null;
   const dauerbelege = mitKnopf ? z.detail.dauerbelege : [];
-  const ueberReferenz = mitKnopf && direct?.counterpart?.ueberReferenz === true;
+  const ueberReferenz = direct?.counterpart?.ueberReferenz === true;
+  const transitAllein = mitKnopf && ueberReferenz;
   return (
     <>
       <LastschriftVorschlag
@@ -209,10 +213,10 @@ function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenu
         }
       />
       {wahl.mode === "best" && wahl.best && <BesterTreffer best={wahl.best} gegenpartei={tx.counterpartyName} />}
-      {direct && (wahl.mode === "direct" || ueberReferenz) && (
+      {direct && (wahl.mode === "direct" || transitAllein) && (
         <DirektVorschlagKarte
           direct={direct}
-          aktion={ueberReferenz ? (knopf) => <HauptAktion punkte={punkte}>{knopf}</HauptAktion> : undefined}
+          aktion={transitAllein ? (knopf) => <HauptAktion punkte={punkte}>{knopf}</HauptAktion> : undefined}
           directKinds={z.optionen.directKinds}
           busy={busy}
           partners={direct.counterpart && (z.detail.privatKonto || direct.counterpart.privat) ? z.gbrPartners : null}

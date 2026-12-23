@@ -211,7 +211,11 @@ export function DirektVorschlagKarte({
     <div className="stack" style={{ gap: 10 }}>
       <MatchSummary
         label="Vorschlag"
-        title={vorschlagTitel(direct, kontenrahmen) ?? directKinds.find((k) => k.value === direct.kind)?.label}
+        title={
+          counterpart
+            ? `Geldtransit mit ${counterpart.kontoName}`
+            : (vorschlagTitel(direct, kontenrahmen) ?? directKinds.find((k) => k.value === direct.kind)?.label)
+        }
         reasons={direct.reasons}
       />
       {counterpart && (
@@ -229,8 +233,9 @@ export function DirektVorschlagKarte({
           </form>
           <span className="small muted">
             Geld zwischen deinen eigenen Konten: Gegenbuchung vom {formatDate(counterpart.bookingDate)} über {formatEuro(Math.abs(counterpart.amount))} auf dem
-            anderen Konto
+            Konto {counterpart.kontoName}
             {counterpart.payoutIds?.length ? ` (Auszahlung aus ${counterpart.payoutIds.length + 1} Teilen)` : ""}; alles wird in einem Schritt zugeordnet.
+            {counterpart.belegDort && ` Den Beleg zum Einkauf ordnest du der Zahlung im Konto ${counterpart.kontoName} zu.`}
           </span>
         </>
       )}
