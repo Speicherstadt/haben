@@ -147,6 +147,8 @@ export const DURCHLAEUFE = {
   "fremdrechnung-vorschau": 102,
   // Standardkonto der Bankseite (#3755): braucht mehrere Konten, die der Grundbestand nicht hat
   "bank-standardkonto": 103,
+  // PDF neben den Formularen beim Übernehmen (#3753): eigener Server, damit fremdrechnung nicht länger wird (e2e/dauern.ts)
+  "fremdrechnung-ansicht": 104,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 

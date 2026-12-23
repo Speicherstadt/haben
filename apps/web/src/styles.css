@@ -954,6 +954,10 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-card { gap: 0; padding: 0; }
 .form-card-head { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px 0; }
 .form-card-head p { margin: 0; }
+/* „Vorschau“ neben der Überschrift; am Handy steht „Beleg“ in der Leiste am Ende der Karte (#3753) */
+.uebernahme-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.form-card > .action-bar { margin: 0; padding-inline: var(--card-pad); border-radius: 0 0 var(--card-radius) var(--card-radius); }
+@media (max-width: 860px) { .uebernahme-kopf > .actions { display: none; } }
 .form-section { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; border: 0; border-top: 1px solid var(--line); margin: 0; min-width: 0; }
 .form-section:first-child, .form-card-head + .form-section { border-top: 0; }
 .form-section > h2, .form-section > h3, .form-section > legend { float: left; width: 100%; padding: 0; margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }

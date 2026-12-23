@@ -198,13 +198,14 @@ export function PreviewLayout({
 }) {
   // Hinausfahrend bleibt die Spalte bis zum Schluss: So springt das Formular einmal auf volle Breite, statt mitzufließen
   const leaving = preview.paneMotion === "out";
-  const showPane = preview.pinned || leaving;
+  // Ohne Blatt (noch keine Datei gewählt, #3753) keine leere Spalte und keine Überblendung
+  const showPane = sheet !== null && (preview.pinned || leaving);
   const pane = useWidthStep(paneStep);
   const paneId = useId();
   const side = file ? "links" : "rechts";
   // Hier statt im Editor: Beim Ziehen zeichnet sich nur die Hülle neu, nicht das Formular
   const width = usePreviewShare(preview.config);
-  const splitter = preview.pinned && (
+  const splitter = showPane && preview.pinned && (
     <PreviewSplitter
       layoutRef={preview.layoutRef}
       paneId={paneId}
@@ -243,7 +244,7 @@ export function PreviewLayout({
       )}
       {file && splitter}
       {file && children}
-      {preview.overlayOpen && (
+      {sheet !== null && preview.overlayOpen && (
         <PreviewDialog
           key={preview.overlayRun}
           label={label}

@@ -141,9 +141,10 @@ export {
   belegSeitenbild,
   belegSeitentext,
   belegSuche,
+  dateiSeiten,
   ersteSeite,
-  type Seitentext,
   schliesseBelegseiten,
+  type Seitentext,
   vorschaubild,
 } from "./belegseiten.ts";
 export { belegFundstellen } from "./fundstellen.ts";

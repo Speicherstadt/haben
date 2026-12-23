@@ -17,7 +17,8 @@ export function ActionBar({ children }: { children: ReactNode }) {
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const own = bar.current;
-    const head = () => own?.parentElement?.querySelector<HTMLElement>(":scope > .page-head > .actions") ?? null;
+    // Der Kopf der Seite oder, in einer Karte (#3753), der Kopf der Karte
+    const head = () => own?.parentElement?.querySelector<HTMLElement>(":scope > .page-head > .actions, :scope > .form-card-head .actions") ?? null;
     let last: HTMLElement | null = null;
     const remember = (event: FocusEvent) => {
       const target = event.target;
