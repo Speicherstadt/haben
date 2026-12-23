@@ -97,9 +97,9 @@ Jede Instanz ist ein eigener Client beim Anmeldedienst und bekommt eigene Gruppe
 ### Instanz löschen
 
 > [!WARNING]
-> `docker compose down -v` entfernt alle Volumes der Instanz: Datenbank, Belege und, solange `RESTIC_REPOSITORY` nicht auf ein zweites System zeigt, auch das Backup. Sichere vorher den [Jahresexport](exporte.md#jahresexport) jedes Jahres und ein Backup an einem zweiten Ort ([Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system)). Bücher und Aufzeichnungen bewahrst du 10 Jahre auf, Buchungsbelege 8 Jahre (§ 147 Abs. 3 AO, siehe [Aufbewahrung](exporte.md#aufbewahrung)).
+> `docker compose down -v` entfernt alle Volumes der Instanz: Datenbank, Belege und, solange `RESTIC_REPOSITORY` nicht auf ein zweites System zeigt, auch das Backup. Sichere vorher den Jahresexport jedes Jahres, auf einmal mit [`haben export`](#alle-jahre-exportieren), und ein Backup an einem zweiten Ort ([Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system)). Bücher und Aufzeichnungen bewahrst du 10 Jahre auf, Buchungsbelege 8 Jahre (§ 147 Abs. 3 AO, siehe [Aufbewahrung](exporte.md#aufbewahrung)).
 
-1. Im Verzeichnis der Instanz `docker compose down -v`, dann das Verzeichnis löschen.
+1. Im Verzeichnis der Instanz `docker compose down -v`, dann das Verzeichnis löschen. Liegen exportierte Archive darin, verschiebe sie vorher.
 2. `bun deploy/instanzen/haben-instanzen.ts entfernen <name>`: entfernt ihren Eintrag und ihr Netz aus dem gemeinsamen Caddy, ohne ihn neu aufzubauen. Mit `--eigener-proxy` nimmst du stattdessen Block und Netz aus deinem Proxy, baust ihn neu auf und löschst das Netz mit `docker network rm haben-proxy-<name>`.
 
 ### Firmenportal regelmäßig abgleichen
@@ -361,12 +361,15 @@ Eine offizielle Aussage der Finanzverwaltung zum Betrieb freier Software für an
 
 ### Alle Jahre exportieren
 
-`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Auch Jahre, in denen es nur Angebote oder Einträge im Änderungsprotokoll gibt, sind dabei. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
+`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Auch Jahre, in denen es nur festgeschriebene Angebote oder Einträge im Änderungsprotokoll gibt, sind dabei. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
 
 > [!WARNING]
-> Die Archive enthalten die ganze Buchhaltung **unverschlüsselt**, auch wenn die [Belegdateien verschlüsselt](installation-konfiguration.md#belegdateien-verschlüsseln) liegen. Lesen darf sie nur ihr Besitzer. Gib sie nur verschlüsselt weiter und lösche sie danach vom Server.
+> Die Archive enthalten die ganze Buchhaltung **unverschlüsselt**, auch wenn die Belegdateien verschlüsselt liegen. Lesen darf sie nur ihr Besitzer. Gib sie nur verschlüsselt weiter und lösche sie danach vom Server.
 
-Der Container der App ist schreibgeschützt. Deshalb läuft der Befehl in einem eigenen Container mit eingehängtem Ordner. Die App darf dabei laufen; vor einer Übergabe hältst du sie an, damit alle Jahre denselben Stand haben: `docker compose stop app` bzw. `systemctl --user stop haben-app`.
+Der Container der App ist schreibgeschützt. Deshalb läuft der Befehl in einem eigenen Container mit eingehängtem Ordner. Die App darf dabei laufen; vor einer Übergabe hältst du sie an, damit alle Jahre denselben Stand haben: `docker compose stop app` bzw. `systemctl --user stop haben-app`. Danach startest du sie mit `docker compose start app` bzw. `systemctl --user start haben-app` wieder.
+
+> [!CAUTION]
+> Als Ziel taugt nur ein Ordner, den du mit `-v` einhängst, hier `/export`. In einen anderen beschreibbaren Ordner wie `/tmp` schreibt der Befehl auch und meldet „Fertig“, mit `--rm` sind die Archive danach aber zusammen mit dem Container weg. Sieh vor dem Löschen einer Instanz nach, ob die Dateien auf dem Server liegen.
 
 **Compose:** Der Ordner muss dem Benutzer mit der ID 1000 gehören. Hast du eine andere ID (`id -u`), führst du nach der ersten Zeile `sudo chown 1000 export` aus und am Ende `sudo chown -R "$(id -u)" export`.
 
@@ -375,7 +378,11 @@ mkdir -m 700 export
 docker compose run --rm -v "$PWD/export:/export" --entrypoint haben app export /export
 ```
 
-**Quadlets:** `podman unshare` gibt den Ordner dem Benutzer im Container und danach dir zurück.
+**Quadlets:** `podman unshare` gibt den Ordner dem Benutzer im Container und danach dir zurück. Der Befehl braucht dieselben Secrets wie `haben-app.container`:
+
+- Liegen die [Belegdateien verschlüsselt](installation-konfiguration.md#belegdateien-verschlüsseln), kommt `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY` dazu. Fehlt der Schlüssel oder ist es ein anderer, bricht der Befehl ab, bevor er etwas schreibt.
+- Mit Single Sign-on (`OIDC_ONLY=true`) kommt `--secret haben-oidc-client-secret,type=env,target=OIDC_CLIENT_SECRET` dazu.
+- Ohne die Zeile mit `haben-belege` fehlen in den Archiven alle Belegdateien.
 
 ```bash
 mkdir -m 700 export && podman unshare chown 1000:1000 export
@@ -388,11 +395,10 @@ podman run --rm --network haben --env-file ~/.config/haben/haben.env \
 podman unshare chown -R 0:0 export
 ```
 
-Liegen die Belegdateien verschlüsselt, kommt `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY` dazu, mit Single Sign-on (`OIDC_ONLY=true`) `--secret haben-oidc-client-secret,type=env,target=OIDC_CLIENT_SECRET`.
-
 - **Einzelne Jahre:** `--jahr 2025` hinter dem Ordner, auch mehrfach (`--jahr 2025 --jahr 2026`).
 - **Nichts wird überschrieben:** Liegt im Ordner schon ein Archiv vom selben Tag oder eine `PRUEFSUMMEN.txt`, bricht der Befehl vorher ab. Nimm für jeden Lauf einen leeren Ordner.
-- **Fehlende Dateien:** Lässt sich ein Beleg nicht lesen, entsteht das Archiv trotzdem. Der Befehl nennt die Datei, und im Archiv steht sie in `FEHLER.txt`. Lies die Ausgabe, bevor du eine Instanz löschst.
-- **Exit-Code:** 0 heißt, alle Archive sind geschrieben, auch wenn darin eine Datei fehlt. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
+- **Nach einem harten Abbruch,** etwa bei Stromausfall oder `docker kill`, kann eine unfertige `….zip.teil` liegen bleiben. Du kannst sie löschen. Nach Strg+C räumt der Befehl selbst auf.
+- **Fehlende Dateien:** Lässt sich ein Beleg nicht lesen, entsteht das Archiv trotzdem. Der Befehl nennt die Datei auf stderr, und im Archiv steht sie in `FEHLER.txt`. Der Exit-Code bleibt 0. Ein Skript prüft deshalb zusätzlich jedes ZIP: `unzip -l <Datei>.zip FEHLER.txt` endet mit 0, wenn etwas fehlt.
+- **Exit-Code:** 0 heißt, alle Archive sind geschrieben. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
 - **Prüfen:** `sha256sum -c PRUEFSUMMEN.txt` im Ordner vergleicht die ZIP-Dateien. Für die Dateien in einem ZIP liegt dort `pruefsummen.sha256` ([Prüfsummen prüfen](exporte.md#prüfsummen-prüfen)).
 - **Prüfwert:** Den Prüfwert des Änderungsprotokolls beim Export enthält jedes Archiv unter `protokoll/pruefwert.txt`.
