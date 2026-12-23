@@ -74,6 +74,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | --- | --- | --- | --- | --- |
 | `docTitle` | `string` | ja |  | Titel des PDF-Dokuments, z. B. „Rechnung 2026-001“ |
 | `author` | `string` | ja |  | Verfasser im PDF, der Firmenname |
+| `authorAddition` | `string` | nein |  | Namenszusatz der Firma, z. B. „Inh. Max Mustermann“, klein unter author im Briefkopf; fehlt ohne |
 | `title` | `string` | ja | ja | Überschrift auf dem Blatt, z. B. „Rechnung“ oder „Angebot“ |
 | `reference` | `null \| string` | ja | ja | Bezugszeile unter der Überschrift, etwa auf die stornierte Rechnung |
 | `senderLine` | `string` | ja | ja | Kleine Absenderzeile über dem Anschriftfeld |
@@ -261,6 +262,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | --- | --- | --- | --- | --- |
 | `docTitle` | `string` | ja |  | Titel des PDF-Dokuments, z. B. „Rechnung 2026-001“ |
 | `author` | `string` | ja |  | Verfasser im PDF, der Firmenname |
+| `authorAddition` | `string` | nein |  | Namenszusatz der Firma, z. B. „Inh. Max Mustermann“, klein unter author im Briefkopf; fehlt ohne |
 | `title` | `string` | ja | ja | Überschrift auf dem Blatt, z. B. „Rechnung“ oder „Angebot“ |
 | `reference` | `null \| string` | ja |  | Bezugszeile unter der Überschrift, etwa auf die stornierte Rechnung |
 | `senderLine` | `string` | ja | ja | Kleine Absenderzeile über dem Anschriftfeld |

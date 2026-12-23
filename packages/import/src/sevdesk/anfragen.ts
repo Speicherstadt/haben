@@ -43,10 +43,13 @@ export interface Connection {
   lastStart: number | null;
 }
 
-export function createConnection(options: SevdeskClientOptions): Connection {
+const connections = new WeakMap<object, Connection>();
+
+/** Verbindung eines Clients; connectionOf findet sie über ihn wieder */
+export function createConnection(options: SevdeskClientOptions, client: object): Connection {
   if (!options.apiKey.trim()) throw new Error("API-Token fehlt");
   const signal = options.signal;
-  return {
+  const connection: Connection = {
     apiKey: options.apiKey.trim(),
     baseUrl: (options.baseUrl ?? SEVDESK_DEFAULT_BASE_URL).replace(/\/+$/, ""),
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
@@ -58,6 +61,15 @@ export function createConnection(options: SevdeskClientOptions): Connection {
     gate: Promise.resolve(),
     lastStart: null,
   };
+  connections.set(client, connection);
+  return connection;
+}
+
+/** Verbindung eines SevdeskClient für Abrufe in eigenen Dateien des Pakets (client-*.ts), damit client.ts nicht weiter wächst */
+export function connectionOf(client: object): Connection {
+  const connection = connections.get(client);
+  if (!connection) throw new Error("Kein SevdeskClient");
+  return connection;
 }
 
 /** Alle Einträge einer Liste; Blättern und Vollständigkeit in seiten.ts */

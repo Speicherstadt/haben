@@ -2,6 +2,7 @@ import { betraegeAusPositionen, steuerDerBelegpositionen, positionenInEuro, taxO
 import { UserError } from "../../errors.ts";
 import { saetzeGegenlaeufig } from "./abrechnung-rundung.ts";
 import { abrechnungBetraege, type AbrechnungMerker, type Betragszeile } from "./extraction-abrechnung.ts";
+import { istVorgabePosition } from "./kostenstellen-vorgabe.ts";
 import { ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput } from "./splits.ts";
 
@@ -37,7 +38,8 @@ const fremd = (eingabe: { currency: string }) => eingabe.currency !== "EUR";
 /**
  * Beträge je Satz der Eingabe: mit `positions` aus ihnen summiert, die Steuer je Satz aus `amounts`, wenn sie dort für den
  * Satz steht, sonst kaufmännisch aus dem Netto; Vorsteueranteil je Satz aus `amounts`. Bei Fremdwährung gilt das für die
- * Beträge laut Beleg, Euro rechnet euroAmounts mit dem Kurs. Ohne `positions` die Beträge wie eingegeben.
+ * Beträge laut Beleg, Euro rechnet euroAmounts mit dem Kurs. Ohne `positions` die Beträge wie eingegeben. Die leere
+ * Position mit der Kostenstelle vom Hochladen (#3501) ergibt keinen Satz zu 0,00 €, außer die Steuer laut Beleg steht schon da.
  */
 export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
   if (eingabe.positions.length === 0) return eingabe.amounts;
@@ -46,7 +48,8 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
     const tax = fremd(eingabe) ? a.originalTax : a.tax;
     return tax === null ? [] : [{ taxRate: a.taxRate, tax }];
   });
-  return betraegeAusPositionen(eingabe.positions, steuer).map(({ taxRate, net, tax }) => {
+  const mitBetrag = eingabe.positions.filter((p) => !istVorgabePosition(p) || steuer.some((s) => s.taxRate === p.taxRate && s.tax !== 0));
+  return betraegeAusPositionen(mitBetrag, steuer).map(({ taxRate, net, tax }) => {
     const vorsteuerAnteil = korrektur(taxRate)?.vorsteuerAnteil ?? null;
     return fremd(eingabe)
       ? { taxRate, net: 0, tax: 0, vorsteuerAnteil, originalNet: net, originalTax: tax }

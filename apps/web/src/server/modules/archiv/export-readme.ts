@@ -124,7 +124,8 @@ lexoffice/               Nur bei übernommenem Altbestand: Rechnungen und Belege
                          Quelle; in Lexoffice-ID steht bei sevDesk Art und ID, z. B. invoice/123,
                          bei FastBill und MOCO mit Präfix, z. B. fastbill/invoice/123) mit
                          Originaldateien und Dateistand (belege.csv), Einzelzahlungen aus
-                         sevDesk (zahlungen.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
+                         sevDesk (zahlungen.csv), später nachgetragene Zahlungsstände aus
+                         sevDesk (zahlungsstand.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
                          ohne Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in
                          Haben für dasselbe Konto abdeckt), was an Dateien fehlte oder nachkam
                          (dateistand.csv), die Zeilen des
@@ -138,7 +139,9 @@ sevdesk/                 Nur bei Umzug aus sevDesk: Angebote, Auftragsbestätigu
                          Voranmeldungen, der Verlauf der Objekte im Jahr mit Notizen und
                          Einträgen des Systems (verlauf.csv; eine bearbeitete Notiz mit jeder
                          Fassung), die Notizen je Kontakt als Text (kontaktnotizen.txt), die
-                         Zeiten des Jahres (zeiten.csv) und beim Export die Kontaktfelder,
+                         Zeiten des Jahres (zeiten.csv), die im Jahr aus sevDesk versendeten
+                         E-Mails mit Empfänger, Text und weiteren Anhängen
+                         (emails.csv) und beim Export die Kontaktfelder,
                          die Haben nur archiviert, samt den eigenen (kontaktfelder.csv)
                          und die Textvorlagen (textvorlagen.csv).
 protokoll/audit.csv      Änderungsprotokoll des Jahres mit altem und neuem Wert, in der

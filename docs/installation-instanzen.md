@@ -65,6 +65,7 @@ Alle Optionen nennt `bun deploy/instanzen/haben-instanzen.ts --help`. Die wichti
 | `--eric-home PFAD` | bindet ein von Hand entpacktes ERiC ein, siehe [Weitere Punkte](#weitere-punkte) |
 | `--eigener-proxy` | kein gemeinsamer Caddy: legt nur das Netz `haben-proxy-<name>` an und gibt den Block für deinen Proxy aus. Trag das Netz in die Compose-Datei deines Proxys ein wie unter [Von Hand](#von-hand) und leite an `haben-<name>:3000` weiter |
 | `--sso --oidc-issuer URL --oidc-client-id ID` | nur [Single Sign-on](installation-sso.md), siehe [Mit SSO](#mit-sso). Das Clientsecret kommt mit `--oidc-client-secret-file PFAD` oder `--oidc-client-secret-stdin`, nie als Argument |
+| `--oidc-groups-claim NAME` | setzt `OIDC_GROUPS_CLAIM` bei `neu --sso` und beim ersten `portal`. Die Vorgabe ist `groups`. Für [App-Rollen in Microsoft Entra ID](installation-sso.md#scopes-und-andere-anbieter) verwende `--oidc-groups-claim roles` |
 | `--nicht-starten` | legt nur die Dateien an, etwa um `.env` vor dem Start zu ergänzen; das Werkzeug nennt die Befehle für den ersten Start |
 
 `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` jeder Instanz sicherst du zusätzlich an einem zweiten Ort, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen). Weitere Einstellungen trägst du in die `.env` der Instanz ein und startest sie mit `docker compose up -d` in ihrem Verzeichnis neu; das Werkzeug liest die Werte nur aus dieser Datei, nicht aus der Shell.
@@ -92,7 +93,9 @@ bun deploy/instanzen/haben-instanzen.ts update --caddy
 
 ### Mit SSO
 
-Jede Instanz ist ein eigener Client beim Anmeldedienst und bekommt eigene Gruppen, `haben-<name>-inhaber` und `haben-<name>-steuerberatung`. Teilten sich Instanzen dieselben Gruppennamen, wäre jedes Mitglied der Inhaber-Gruppe Inhaber in allen Firmen. Das Werkzeug nennt nach `neu` die Gruppen und die Redirect-URI `https://<domain>/api/auth/callback/oidc`; den Client legst du wie unter [Authelia konfigurieren](installation-sso.md#authelia-konfigurieren) an, je Instanz mit eigener `client_id` und eigenem Secret. Das Secret gibst du etwa aus dem Passwortmanager weiter: `pass show haben/firma1 | bun … --oidc-client-secret-stdin`.
+Jede Instanz ist ein eigener Client beim Anmeldedienst und bekommt eigene Gruppen, `haben-<name>-inhaber` und `haben-<name>-steuerberatung`. Teilten sich Instanzen dieselben Gruppennamen, wäre jedes Mitglied der Inhaber-Gruppe Inhaber in allen Firmen. Bei App-Rollen verwendest du die beiden Gruppennamen als Rollenwerte. Für das Firmenportal legst du in dessen App-Registrierung die Inhaber-Rollen der einzelnen Firmen mit denselben Werten an und weist sie den jeweiligen Inhabern zu.
+
+Nach `neu` nennt das Werkzeug die Gruppen und die Redirect-URI `https://<domain>/api/auth/callback/oidc`. Richte für jede Instanz eine eigene `client_id` und ein eigenes Secret ein (siehe [Authelia konfigurieren](installation-sso.md#authelia-konfigurieren)). Mit `pass show haben/firma1 | bun … --oidc-client-secret-stdin` gibst du das Secret aus dem Passwortmanager weiter.
 
 ### Instanz löschen
 

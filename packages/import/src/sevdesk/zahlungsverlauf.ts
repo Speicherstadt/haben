@@ -1,12 +1,13 @@
 import { z } from "zod";
 import type { Cents } from "@haben/core";
 import { lexDate, lexToCents } from "../lexoffice/map.ts";
-import { refId, sevNumber, type SevPaymentItem } from "./map.ts";
-import { id, ref, str } from "./types.ts";
+import { refId, sevNumber } from "./map.ts";
+import { id, ref, str, type SevCheckAccountTransactionLog } from "./types.ts";
 
 /*
- * Zahlungsverlauf je Beleg aus den Statusverläufen und Korrekturen von sevDesk (#3629). Beide Endpunkte stehen nicht in der
- * OpenAPI; Aufbau belegt an einem echten Konto (Buchhaltungsversion 1.0, test-fixtures/sevdesk/buchhaltung-1.0).
+ * Zahlungsverlauf je Beleg aus den Bankzuordnungen (#343), Statusverläufen und Korrekturen von sevDesk (#3629). Statusverläufe
+ * und Korrekturen stehen nicht in der OpenAPI; Aufbau belegt an einem echten Konto (Buchhaltungsversion 1.0,
+ * test-fixtures/sevdesk/buchhaltung-1.0).
  */
 
 const numeric = z.union([z.string(), z.number()]).nullish();
@@ -47,6 +48,47 @@ export const sevAccountingCorrectionSchema = z.looseObject({
   enshrined: numeric,
 });
 export type SevAccountingCorrection = z.infer<typeof sevAccountingCorrectionSchema>;
+
+/** Einzelzahlung aus sevDesk: zugeordneter Betrag mit Vorzeichen der Zahlungsrichtung */
+export interface SevPaymentItem {
+  sourceId: string;
+  transactionId: string | null;
+  accountId: string | null;
+  date: string;
+  amount: Cents;
+  /** Eintrag der Zuordnung in sevDesk */
+  create?: string | null;
+}
+
+/**
+ * Einzelzahlungen je Beleg ("invoice/123") aus CheckAccountTransactionLog. Betrag ist amountPaid, also der dem Beleg
+ * zugeordnete Teil; bei einem geteilten Umsatz nicht der Umsatzbetrag. Gelöschte Umsätze und Zahlungen ohne Datum
+ * entfallen: Ob die übrigen den Zahlungsstand ergeben, prüft erst die Auswertung.
+ */
+export function mapSevPaymentLogs(logs: SevCheckAccountTransactionLog[]): Map<string, SevPaymentItem[]> {
+  const out = new Map<string, SevPaymentItem[]>();
+  for (const log of logs) {
+    const kind = OBJECTS[log.object?.objectName ?? ""];
+    const objectId = refId(log.object);
+    if (!kind || !objectId) continue;
+    const tx = log.checkAccountTransaction;
+    if (tx?.deletedAt) continue;
+    const date = lexDate(log.bookingDate) ?? lexDate(tx?.valueDate);
+    if (!date) continue;
+    const item: SevPaymentItem = {
+      sourceId: String(log.id),
+      transactionId: refId(log.checkAccountTransaction),
+      accountId: refId(tx?.checkAccount),
+      date,
+      amount: lexToCents(sevNumber(log.amountPaid)),
+      create: log.create ?? null,
+    };
+    const key = `${kind}/${objectId}`;
+    out.set(key, [...(out.get(key) ?? []), item]);
+  }
+  for (const items of out.values()) items.sort((a, b) => a.date.localeCompare(b.date) || a.sourceId.localeCompare(b.sourceId));
+  return out;
+}
 
 /** Zahlung aus dem Statusverlauf: Betrag positiv in Richtung des Belegs (Rechnung: Eingang, Beleg einer Ausgabe: Ausgang) */
 export interface SevStatusPayment {

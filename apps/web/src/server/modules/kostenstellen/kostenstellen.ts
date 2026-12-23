@@ -1,5 +1,5 @@
 import { betriebeAktiv, sphaerenAktiv, sphaerenKennungProblem, type SphaerenZuordnung } from "@haben/core";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -8,6 +8,16 @@ import { loadCompany } from "../stammdaten/index.ts";
 export const COST_CENTER_DIMENSIONS = ["kost1", "kost2"] as const;
 export type CostCenterDimension = (typeof COST_CENTER_DIMENSIONS)[number];
 export class CostCenterError extends UserError {}
+
+/** Abgelehnte Kennungen (costCentersByCode), je Feld mit eigener Meldung */
+export class CostCenterCodeError extends CostCenterError {
+  readonly issues: readonly { path: CostCenterDimension; message: string }[];
+
+  constructor(issues: readonly { path: CostCenterDimension; message: string }[]) {
+    super(issues.map((issue) => issue.message).join(" "), { felder: issues.map((issue) => issue.path) });
+    this.issues = issues;
+  }
+}
 
 export interface CostCenter {
   id: string;
@@ -37,6 +47,9 @@ const columns = { id: t.id, dimension: t.dimension, code: t.code, name: t.name, 
 /** Der Betrieb jeder KOST1-Kennung (nur Kennungen mit Betrieb) */
 export const betriebJeKennung = (kostenstellen: readonly CostCenter[]): Map<string, string> =>
   new Map(kostenstellen.flatMap((k) => (k.dimension === "kost1" && k.betriebId ? [[k.code, k.betriebId] as const] : [])));
+
+// DATEV-Buchungsstapel: KOST1/KOST2, bis zu 36 Zeichen (Buchstaben, Ziffern, Unterstriche und Leerzeichen).
+const KENNUNG = /^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$/;
 
 export function listCostCenters(q: Db | Tx = db): Promise<CostCenter[]> {
   return q.select(columns).from(t).orderBy(sql`${t.archivedAt} is not null`, asc(t.dimension), asc(t.code));
@@ -81,8 +94,7 @@ export async function createCostCenter(
   }: { dimension: CostCenterDimension; code: string; name: string; sphaere?: SphaerenZuordnung | null; betriebId?: string | null },
 ): Promise<string> {
   const code = requestedCode.trim();
-  // DATEV-Buchungsstapel: KOST1/KOST2, bis zu 36 Zeichen (Buchstaben, Ziffern, Unterstriche und Leerzeichen).
-  if (!/^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$/.test(code))
+  if (!KENNUNG.test(code))
     throw new CostCenterError("Die Kennung braucht 1 bis 36 Zeichen aus A–Z, 0–9, Unterstrichen oder Leerzeichen.", { felder: ["code"] });
   const name = costCenterName(requestedName);
   return withActor(actor, async (tx) => {
@@ -118,6 +130,38 @@ export async function setCostCenterArchived(actor: string, id: string, archived:
       .set({ archivedAt: archived ? sql`now()` : null, updatedAt: sql`now()` })
       .where(eq(t.id, id));
   });
+}
+
+/**
+ * Kostenstellen zu ihren Kennungen, etwa aus der REST-API (#3501), gesperrt in der Reihenfolge von prepareCostCenterCodes.
+ * Eine unbekannte oder archivierte lehnt sie ab und nennt je Feld den Grund.
+ */
+export async function costCentersByCode(tx: Tx, codes: Partial<CostCenterCodes>): Promise<CostCenterAssignment> {
+  const gesucht = COST_CENTER_DIMENSIONS.flatMap((dimension) => (codes[dimension] ? [{ dimension, code: codes[dimension] }] : []));
+  // Was keine Kennung sein kann, geht nicht in die Abfrage: Postgres bricht etwa bei einem Nullzeichen ab
+  const bedingungen = gesucht.filter(({ code }) => KENNUNG.test(code)).map(({ dimension, code }) => and(eq(t.dimension, dimension), eq(t.code, code)));
+  const centers =
+    bedingungen.length > 0
+      ? await tx
+          .select(columns)
+          .from(t)
+          .where(or(...bedingungen))
+          .orderBy(asc(t.id))
+          .for("share")
+      : [];
+  const gefunden = gesucht.map((stelle) => ({ ...stelle, center: centers.find((c) => c.dimension === stelle.dimension && c.code === stelle.code) }));
+  const abgelehnt = gefunden.filter(({ center }) => !center || center.archivedAt !== null);
+  if (abgelehnt.length > 0) {
+    const grund = (center: CostCenter | undefined) => (center ? "ist archiviert" : "gibt es nicht");
+    throw new CostCenterCodeError(
+      abgelehnt.map(({ dimension, code, center }) => ({
+        path: dimension,
+        message: `Die Kostenstelle ${dimension.toUpperCase()} „${code}“ ${grund(center)}.`,
+      })),
+    );
+  }
+  const idVon = (dimension: CostCenterDimension) => gefunden.find((stelle) => stelle.dimension === dimension)?.center?.id ?? null;
+  return { kost1Id: idVon("kost1"), kost2Id: idVon("kost2") };
 }
 
 type CostCenterLookup = { allowArchived?: boolean; previous?: CostCenterAssignment };

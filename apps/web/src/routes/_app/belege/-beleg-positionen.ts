@@ -33,6 +33,8 @@ export interface PositionState {
   /** Kostenstellen KOST1 und KOST2 (#313); leer = ohne */
   kost1Id: string;
   kost2Id: string;
+  /** Trug schon eine Kostenstelle: Ihr Feld bleibt nach dem Abwählen auch ohne Kategorie stehen (KostenstelleZelle, #3501) */
+  hatteKostenstelle?: boolean;
   description: string;
   taxRate: BasisPoints;
   /** Text im Betragsfeld, brutto oder netto nach der Basis */
@@ -108,6 +110,7 @@ export function aenderePosition(p: PositionState, patch: Partial<Omit<PositionSt
   const next = {
     ...p,
     ...(patch.taxRate !== undefined ? { vorherNullProzent: undefined } : {}),
+    ...(p.kost1Id || p.kost2Id ? { hatteKostenstelle: true } : {}),
     ...patch,
     ...(patch.category !== undefined && patch.category !== PRIVATENTNAHME ? { tax: null } : {}),
   };

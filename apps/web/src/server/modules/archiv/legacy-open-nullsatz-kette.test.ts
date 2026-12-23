@@ -105,7 +105,7 @@ describe.skipIf(!testDatabaseUrl)("Korrekturkette und Anzahlung zu 0 % (Postgres
       note: "",
       lines: [{ description: "Photovoltaikanlage samt Speicher", quantity: 1000, unit: "Psch.", unitPrice: 400_000, taxRate: 0 }],
     });
-    return (await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).id;
+    return (await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true })).id;
   }
 
   /** Teilkorrektur in Haben: alle Positionen zum Anteil `anteil` des Preises */
@@ -133,7 +133,9 @@ describe.skipIf(!testDatabaseUrl)("Korrekturkette und Anzahlung zu 0 % (Postgres
         taxRate: l.taxRate,
       })),
     } as never);
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    // Die Korrektur einer übernommenen Rechnung fragt nicht (#3550): Ihr Anteil zu 0 % geht nicht in Kz 87
+    const [original] = await sql`select lexoffice_voucher_id from invoices where id = ${invoiceId}`;
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: original!.lexoffice_voucher_id === null });
   }
 
   /** Quellen, die die Seite unter Kz 87 zeigt (wie -zeitraum-zeilen.ts): regulär 0 % ohne die Markierung ohneKennzahl */
@@ -264,7 +266,7 @@ describe.skipIf(!testDatabaseUrl)("Korrekturkette und Anzahlung zu 0 % (Postgres
           advanceType: "anzahlung",
           lines: [{ description: "Anzahlung Photovoltaikanlage", quantity: 1000, unit: "Psch.", unitPrice: 300_000, taxRate: 0 }],
         } as never);
-        const anzahlung = await invoices.finalizeInvoice(actor, anforderung.id, kleinunternehmerStand);
+        const anzahlung = await invoices.finalizeInvoice(actor, anforderung.id, kleinunternehmerStand, { nullsatz: true });
         await bank.createCashInvoiceEntry(actor, { invoiceId: anzahlung.id, date: "2026-10-12", amount: 300_000 }, "2026-12-18");
         const schlussEntwurf = await invoices.createDraft(actor, {
           contactId: kontakt!.id,
@@ -278,7 +280,7 @@ describe.skipIf(!testDatabaseUrl)("Korrekturkette und Anzahlung zu 0 % (Postgres
           deducts: [anzahlung.id],
           lines: [{ description: "Photovoltaikanlage samt Speicher", quantity: 1000, unit: "Psch.", unitPrice: 1_000_000, taxRate: 0 }],
         } as never);
-        const schluss = await invoices.finalizeInvoice(actor, schlussEntwurf.id, kleinunternehmerStand);
+        const schluss = await invoices.finalizeInvoice(actor, schlussEntwurf.id, kleinunternehmerStand, { nullsatz: true });
         await bank.createCashInvoiceEntry(actor, { invoiceId: schluss.id, date: "2026-12-04", amount: 700_000 }, "2026-12-18");
         const kz87 = async (month: number) => (await figures.computeVatFigures({ year: 2026, month })).kz87;
         expect({ 10: await kz87(10), 11: await kz87(11), 12: await kz87(12) }).toEqual(

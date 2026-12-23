@@ -131,6 +131,8 @@ export const company = pgTable(
   {
     id: smallint("id").primaryKey().default(1),
     name: text("name").notNull().default(""),
+    /** Namenszusatz auf den Belegen (#1361), etwa „Inh. Max Mustermann“; in der E-Rechnung mit dem Namen in BT-27, leer = keiner */
+    namenszusatz: text("namenszusatz").notNull().default(""),
     strasse: text("strasse").notNull().default(""),
     plz: text("plz").notNull().default(""),
     ort: text("ort").notNull().default(""),
@@ -5573,6 +5575,34 @@ export const legacyVoucherPayments = pgTable(
 );
 
 /**
+ * Zahlungsstand eines archivierten sevDesk-Belegs aus einem späteren Abruf (#2645). Nur anhängen; es gilt der jüngste je Beleg,
+ * ohne Nachtrag die Archivkopie in lexoffice_vouchers. Die Kopie bleibt unverändert.
+ */
+export const legacyPaymentStates = pgTable(
+  "legacy_payment_states",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    voucherId: uuid("voucher_id")
+      .notNull()
+      .references(() => lexofficeVouchers.id),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    /** Zeitpunkt des Stands in der Quelle: Abruf der Belegliste, bei einer Sicherung aus der Web-Oberfläche ihr Beginn */
+    asOf: timestamp("as_of", { withTimezone: true }).notNull(),
+    status: text("status").notNull(),
+    /** Wie lexoffice_vouchers.payment ohne Einzelzahlungen, gerechnet gegen den archivierten Betrag */
+    payment: jsonb("payment").$type<LegacyPayment>().notNull(),
+    /** external_id der Zeilen in legacy_voucher_payments, die laut Quelle zu diesem Stand gehören; aufgehobene fehlen */
+    paymentIds: text("payment_ids").array().notNull(),
+    /** Antwort der API, zum Nachweis */
+    raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("legacy_payment_states_voucher_import").on(t.voucherId, t.importId), index("legacy_payment_states_voucher").on(t.voucherId, t.createdAt)],
+);
+
+/**
  * Bankumsätze der bisherigen Buchhaltung (sevDesk und Papierkram), alle Konten, auch ohne Zuordnung zu einem
  * Beleg. Nur Archiv: keine Buchung und kein Umsatz im Bankabgleich (#472). Nur anhängen; jeder Umsatz kommt einmal an, ein
  * späterer Abruf ergänzt nur neue.
@@ -5662,24 +5692,31 @@ export const bankOpeningBalances = pgTable(
 
 /**
  * Listen aus sevDesk, die Haben nur archiviert (#2377, #2378); dazu die Kontakte mit den Feldern, die Haben nur archiviert,
- * die Ordner der Dateiablage, Zeiten und Textvorlagen (#3629)
+ * die Ordner der Dateiablage, Zeiten, Textvorlagen und versendete E-Mails, der Verlauf der Buchhaltungseinstellungen und die
+ * Gewinnermittlung je Jahr (#3629; `ProfitAndLossCalculation`: je Jahr `{ year, euer, objects }` ohne die gezählten Belege).
+ * „EmailDocument“ ist kein Pfad von sevDesk: je E-Mail die Antwort von /Document (SevEmailDocuments), weil die den Bezug zur
+ * E-Mail nicht nennt.
  */
 export const SEVDESK_LIST_ENDPOINTS = [
   "Tag",
   "TagRelation",
   "ContactCustomField",
   "ContactCustomFieldSetting",
+  "SevClientBookkeepingSettingsHistory",
+  "ProfitAndLossCalculation",
   "Contact",
   "DocumentFolder",
   "ContactTimeTracking",
   "TextTemplate",
+  "Email",
+  "EmailDocument",
 ] as const;
 export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
 
 /**
  * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte, die
  * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Haben hat dafür noch keine Funktion; ein späteres Feature zieht sie über die Kennung in sevDesk
- * nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`). Gelesen wird der jüngste Abruf, die Zeiten aus allen Abrufen. Nur anhängen.
+ * nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`). Gelesen wird der jüngste Abruf, die Zeiten und E-Mails aus allen Abrufen. Nur anhängen.
  */
 export const sevdeskListSnapshots = pgTable(
   "sevdesk_list_snapshots",

@@ -39,7 +39,7 @@ describe.skipIf(!hasPdftotext)("Eigene Fußzeile: was gespeichert werden darf, s
     for (const text of spalten) expect(text.length).toBeLessThanOrEqual(MAX_FOOTER_TEXT);
   });
 
-  it("zeigt fünf umbrechende Zeilen in vier Spalten vollständig", () => {
+  it("zeigt sechs umbrechende Zeilen in vier Spalten vollständig", () => {
     const text = pdfText(renderInvoicePdf(eigene()))!;
     expect(["ENDEA", "ENDEB", "ENDEC"].filter((marke) => !text.includes(marke))).toEqual([]);
   });

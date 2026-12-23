@@ -84,7 +84,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
 
   async function invoice(lines: Line[], extra: Extra = {}, issueDate = "2026-05-05") {
     const draft = await invoices.createDraft(actor, fields(issueDate, lines, extra));
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   async function correctionDraft(originalId: string, date: string, lines: Line[], extra: Extra = {}) {
@@ -93,7 +93,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
   }
 
   const correction = async (originalId: string, date: string, lines: Line[], extra: Extra = {}) =>
-    invoices.finalizeInvoice(actor, (await correctionDraft(originalId, date, lines, extra)).id, kleinunternehmerStand);
+    invoices.finalizeInvoice(actor, (await correctionDraft(originalId, date, lines, extra)).id, kleinunternehmerStand, { nullsatz: true });
 
   const storedTaxes = async (invoiceId: string) =>
     (await sql`select rate, base, tax, original_base::int, original_tax::int from invoice_taxes where invoice_id = ${invoiceId} and rate = 1900`).map((r) => ({
@@ -283,7 +283,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
       const gespeichert = await invoices.updateDraft(actor, entwurf.id, eingabe);
       expect.soft(gespeichert).toMatchObject({ net: -50_000, tax: 0, gross: -50_000 });
     }
-    const final = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+    const final = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand, { nullsatz: true });
     expect(final).toMatchObject({ net: -50_000, tax: 0, gross: -50_000 });
     expect(await zeilen()).toEqual([{ unit_price: -50_000, deduction_of: null }]);
     expect(final.xml).toContain("Kaution");
