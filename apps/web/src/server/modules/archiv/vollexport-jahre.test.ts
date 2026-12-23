@@ -187,6 +187,35 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     }
   });
 
+  /** Ein weiterer Auszug nur für diesen Test */
+  const mitAuszug = async (konto: string, von: string, bis: string, pruefen: () => Promise<void>) => {
+    const id = "00000000-0000-4000-8000-000000000003";
+    await sql`insert into bank_statements (id, bank_account_id, filename, sha256, mime_type, period_from, period_to, created_by)
+      values (${id}, ${konto}, 'probe.pdf', 'p', 'application/pdf', ${von}, ${bis}, 'test')`;
+    try {
+      await pruefen();
+    } finally {
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from bank_statements where id = ${id}`;
+      });
+    }
+  };
+
+  it("der Auszug eines ausgeschlossenen Kontos ergibt kein Jahr", async () => {
+    await mitAuszug(ID2, "2019-01-01", "2019-12-31", async () => {
+      expect(await auswahl.jahreMitDaten(NOW)).not.toContain(2019);
+    });
+  }, 60_000);
+
+  it("Angriff: ein hochgeladener Auszug über alle Zeiten ergibt nur die Jahre von 2000 bis heute", async () => {
+    await mitAuszug(ID, "1000-01-01", "9999-12-31", async () => {
+      const jahre = new Set(await auswahl.jahreMitDaten(NOW));
+      expect(jahre.size).toBeLessThanOrEqual(30);
+      expect(jahre).toContain(2000);
+    });
+  }, 60_000);
+
   describe("Zeiträume mit unsinnigen Jahren", () => {
     it("ein geleastes Fahrzeug aus dem Jahr 9999 hält die übrigen Jahre nicht auf", async () => {
       // Leasing mit Privatnutzung gibt es nur mit dem Kalenderjahr als Wirtschaftsjahr
