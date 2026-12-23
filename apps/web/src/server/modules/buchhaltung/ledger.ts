@@ -137,9 +137,9 @@ const yearStart = (einstellung: WirtschaftsjahrEinstellung, date: string) => wir
 const OPENING_SOURCE = "eroeffnung" as const;
 
 /**
- * Saldenvorträge aus allen Vorjahren zum Jahresbeginn, nur wer bilanziert: Bestandskonten laufen weiter und das
- * Ergebnis steht im Eigenkapital (carryForward in @haben/core), im Einzelunternehmen ab `bilanzBeginn`. Im
- * Einzelunternehmen mit EÜR beginnt jedes Jahr bei null wie bisher. Vorgetragen wird im Kontenrahmen der Firmendaten;
+ * Saldenvorträge aus allen Vorjahren zum Jahresbeginn, nur bei Bilanzierung: Bestandskonten laufen weiter und das
+ * Ergebnis steht im Eigenkapital (GmbH und UG: carryForward, Einzelunternehmen ab `bilanzBeginn`:
+ * einzelunternehmerVortrag, beide in @haben/core). Im Einzelunternehmen mit EÜR beginnt jedes Jahr bei null wie bisher. Vorgetragen wird im Kontenrahmen der Firmendaten;
  * Vorjahre in einem anderen Kontenrahmen bleiben außen vor, ihre Kontonummern bedeuten etwas anderes.
  */
 async function openingBalances(start: string, q: Db | Tx = db): Promise<{ kontenrahmen: Kontenrahmen; balances: Map<string, Cents> }> {
