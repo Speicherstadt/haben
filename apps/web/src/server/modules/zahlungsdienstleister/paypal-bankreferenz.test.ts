@@ -259,6 +259,27 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
     expect((await detail(andere)).suggestions.map((s) => s.item.id)).toEqual([beleg]);
   });
 
+  it("geht vor der gelernten Kategorie des Händlers, in der Liste und am Umsatz", async () => {
+    const name = "Beispiel GmbH";
+    const [mit, ohne] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
+    await stand(
+      [gutschrift(mit)],
+      [
+        { name, zweck: "Einkauf eins", betrag: "-5,00" },
+        { name, zweck: "Einkauf zwei", betrag: "-5,00" },
+        lastschrift(mit, { name }),
+        lastschrift(ohne, { name }),
+      ],
+    );
+    for (const zweck of ["Einkauf eins", "Einkauf zwei"])
+      await bank.allocate(actor, { kind: "kategorie", transactionId: await id(zweck), amount: -500, kategorie: { kategorie: "software", steuersatz: 0 } });
+    const zeilen = await liste();
+    // Ohne gemeinsame Referenz bleibt das Gelernte der Vorschlag
+    expect(zeilen.get(await lastschriftId(ohne))?.bestaetigung).toMatchObject({ input: { kind: "kategorie" } });
+    expect(zeilen.get(await lastschriftId(mit))?.bestaetigung?.text).toBe("Geldtransit mit PayPal");
+    expect((await detail(await lastschriftId(mit))).direct).toMatchObject({ kind: "geldtransit" });
+  });
+
   it("gilt auch mit dem Händler als Gegenpartei; der Server prüft die Referenz beim Buchen selbst", async () => {
     const [eins, zwei] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
     await stand([gutschrift(eins), gutschrift(zwei)], [lastschrift(eins, { name: "Beispiel GmbH" })]);
