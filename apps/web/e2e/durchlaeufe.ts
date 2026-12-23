@@ -222,6 +222,7 @@ export const MIT_DATEN_DATEIEN = [
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
   "kontakt-umsatzsteuer.spec.ts",
+  "kontakt-zahlungsziel.spec.ts",
   "kopfzeile.spec.ts",
   "layouts.spec.ts",
   "liquiditaet.spec.ts",

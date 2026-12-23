@@ -39,7 +39,12 @@ vi.mock("@tanstack/react-start", async (original) => ({
   ...(await original<typeof import("@tanstack/react-start")>()),
   useServerFn: () => vi.fn(),
 }));
-vi.mock("../server/functions/contacts.ts", () => ({ saveContact: vi.fn(), findContactsByUstIdFn: vi.fn() }));
+vi.mock("../server/functions/contacts.ts", () => ({
+  saveContact: vi.fn(),
+  findContactsByUstIdFn: vi.fn(),
+  getNaechstePersonenkonten: vi.fn(),
+  getPersonenkontoInhaber: vi.fn(),
+}));
 
 const company = { ustId: "", steuernummer: "", bundesland: null, finanzamt: "" } as Parameters<typeof useSteuerangaben>[0];
 
