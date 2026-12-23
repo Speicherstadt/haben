@@ -1,6 +1,7 @@
 import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, inBasisPoints, inCents, SELF_ASSESSED_TAX_KEYS } from "@haben/core";
 import { z } from "zod";
 import { documentReferenceSchema } from "../belege/index.ts";
+import { kennungAngabe } from "../kostenstellen/index.ts";
 import { MAX_DOCUMENT_MB } from "./http.ts";
 import { documentTaxShape } from "./document-tax-schema.ts";
 import { CENTS, isoDate, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
@@ -10,16 +11,10 @@ import { CENTS, isoDate, page, pageQuery, requestSchemas, responseSchemas, times
 /** Formate wie beim Upload unter Belege; Haben erkennt sie am Inhalt, nicht am Namen oder am angegebenen Typ */
 export const DOCUMENT_MEDIA_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "application/xml", "text/xml"] as const;
 
-/** Kennung einer Kostenstelle; leer gilt wie nicht angegeben, etwa bei einem leeren Platzhalter der Quelle */
 const kostenstelle = (dimension: "KOST1" | "KOST2") =>
-  z
-    .string()
-    .trim()
-    .max(36)
-    .optional()
-    .describe(
-      `Kennung einer Kostenstelle in ${dimension}, z. B. KFZ_A, Groß- und Kleinschreibung zählt; belegt alle betrieblichen Positionen vor. Unbekannt oder archiviert: 422; leer: keine`,
-    );
+  kennungAngabe(
+    `Kennung einer Kostenstelle in ${dimension}, z. B. KFZ_A, Groß- und Kleinschreibung zählt; belegt alle betrieblichen Positionen vor. Unbekannt oder archiviert: 422; leer: keine`,
+  );
 
 /**
  * Neuer Beleg als multipart/form-data. Lieferant, Nummer, Datum und Beträge nimmt die API bewusst nicht an: Sie kommen

@@ -29,6 +29,7 @@ const YEAR = 2025;
 
 describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #484)", () => {
   let annual: typeof import("./annual.ts");
+  let abgaben: typeof import("./abgaben.ts");
   let vermerk: typeof import("./vermerk.ts");
   let pruefen: typeof import("./erklaert-pruefen.ts");
   let meinElster: typeof import("./mein-elster.ts");
@@ -51,6 +52,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
   beforeAll(async () => {
     sql = await setupTestDb();
     annual = await import("./annual.ts");
+    abgaben = await import("./abgaben.ts");
     vermerk = await import("./vermerk.ts");
     pruefen = await import("./erklaert-pruefen.ts");
     meinElster = await import("./mein-elster.ts");
@@ -495,7 +497,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     await reset();
     await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, protocol_pdf)
       values ('euer', ${YEAR}, ${pv}, 'send', true, 0, '', '{}', '<x/>', '<y/>', '<z/>', 'pdf')`;
-    const protokoll = await annual.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
+    const protokoll = await abgaben.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
     expect(protokoll?.filename).toBe(`EUER-${YEAR}-Photovoltaik-Protokoll.pdf`);
   }, 120_000);
 
@@ -524,7 +526,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     await sql`alter table betriebe enable trigger user`;
     await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, protocol_pdf)
       values ('euer', ${YEAR}, ${pv}, 'send', true, 0, '', '{}', '<x/>', '<y/>', '<z/>', 'pdf')`;
-    const protokoll = await annual.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
+    const protokoll = await abgaben.loadAnnualProtocol((await sql`select id from annual_submissions`)[0]!.id as string);
     expect(protokoll?.filename).toBe(`EUER-${YEAR}-Cafe-Creme-Protokoll.pdf`);
   }, 120_000);
 
@@ -552,7 +554,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
   /*
    * sicherheit-pruefen 3-5: Der eindeutige Index trennt null vom Betrieb. Läuft die Übermittlung eines Betriebs noch (ERiC braucht Sekunden),
    * wenn die Betriebe ausgeschaltet werden, sieht die gemeinsame Abgabe desselben Jahres keine Abgabe je Betrieb. Darum nehmen beide dieselbe
-   * Sperre je Formular und Jahr (abgabeSperre); sonst bekäme das Finanzamt für ein Jahr eine gemeinsame Anlage EÜR und eine je Betrieb.
+   * Sperre je Formular und Jahr (SPERRE.jahreserklaerung); sonst bekäme das Finanzamt für ein Jahr eine gemeinsame Anlage EÜR und eine je Betrieb.
    */
   async function waehrendBetriebSendet(gegenzug: () => Promise<unknown>) {
     await reset();
@@ -609,7 +611,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     await sql`insert into annual_submissions (form, year, betrieb_id, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, protocol_pdf)
       values ('euer', ${YEAR - 1}, ${pv}, 'send', true, 0, '', '{}', '<x/>', '<y/>', '<z/>', 'pdf')`;
     const id = (await sql<{ id: string }[]>`select id from annual_submissions where year = ${YEAR - 1}`)[0]!.id;
-    expect((await annual.loadAnnualProtocol(id))?.filename).toBe(`EUER-${YEAR - 1}-a-Set-Cookie-b-Protokoll.pdf`);
+    expect((await abgaben.loadAnnualProtocol(id))?.filename).toBe(`EUER-${YEAR - 1}-a-Set-Cookie-b-Protokoll.pdf`);
   }, 120_000);
 
   // Runde 2 (3-5): Eine beendete Tätigkeit (Laptop 2023 gekauft, 2024 verkauft) hat in den Folgejahren keine Werte und zählt dort nicht; die

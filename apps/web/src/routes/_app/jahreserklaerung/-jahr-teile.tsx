@@ -7,8 +7,9 @@ import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { ELSTER_KIND_LABEL, filingState, jahresergebnisFakt } from "../../../lib/elster.ts";
 import { formatDate } from "../../../lib/format.ts";
+import { ohneAfa } from "../../../lib/offene-afa.ts";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "../../../components/HistoryList.tsx";
 import { issuesCount, TaxReturnCard } from "../../../components/jahreserklaerung/TaxReturnCard.tsx";
 import { cardIssues, sperrgrund } from "../../../components/jahreserklaerung/TaxReturnIssues.tsx";
 import { ErklaerteZeilen } from "../../../components/jahreserklaerung/ErklaerteZeilen.tsx";
@@ -80,7 +81,7 @@ function EuerKarte({
   const { euer } = data;
   const bezeichnung = betrieb ? `Anlage EÜR ${betrieb.name}` : gesamt ? "Anlage EÜR Gesamt" : "Anlage EÜR";
   // Fehlt nur die AfA des Jahres, lässt sie sich hier buchen (#2884); die Anlage EÜR gibt es nie in GmbH und UG, Privatnutzung also immer
-  const afa = useAfaBuchen(euer.afaBuchen ?? { jahr: data.year, anlagen: 0, summe: 0, fahrzeuge: [], buchbar: false }, { person: true, zuDenAnlagen: true });
+  const afa = useAfaBuchen(euer.afaBuchen ?? ohneAfa(data.year), { person: true, zuDenAnlagen: true });
   const afaKnopf = euer.afaBuchen?.buchbar ? (
     <button type="button" className="btn btn-sm" onClick={afa.oeffnen} disabled={afa.busy}>
       {afa.titel}
@@ -253,7 +254,7 @@ export function History({ data }: { data: Data }) {
             id: entry.id,
             // Je Betrieb steht eine eigene Anlage EÜR im Verlauf: der Name sagt, welche, auch wenn die Betriebe danach ausgeschaltet sind
             title: [FORM_LABEL[entry.form], entry.betriebName].filter(Boolean).join(" · "),
-            facts: [`${ELSTER_KIND_LABEL[entry.kind]}${entry.correctsId ? " (Berichtigung)" : ""}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+            facts: [`${ELSTER_KIND_LABEL[entry.kind]}${entry.correctsId ? " (Berichtigung)" : ""}`, outcomeTicket(entry)],
             error: outcomeError(entry),
             protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
             status: outcomeStatus(entry.ok, entry.createdAt),

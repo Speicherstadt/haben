@@ -76,11 +76,41 @@ test("Sphären an KOST1 erfassen, auswerten und wieder ausschalten (#497)", asyn
   await eintrag.click();
   await expect(kost1).toHaveText("KULTUR Kulturverein");
 
+  // Bareinnahme ohne Rechnung (#3770): ohne KOST1 abgelehnt, mit KOST1 in der Sphäre gebucht
+  await go("/kasse");
+  const kasse = page.getByRole("form", { name: "Kassenbuchung eintragen" });
+  await pickOption(kasse.getByRole("combobox", { name: "Art" }), "Bareinnahme ohne Rechnung");
+  await kasse.getByLabel("Betrag (€)").fill("180,00");
+  await kasse.getByLabel("Umsatzsteuer").selectOption("steuerfrei:0");
+  await kasse.getByLabel("Notiz").fill("Sommerfest");
+  await kasse.getByRole("button", { name: "Buchen" }).click();
+  const kasseKost1 = kasse.getByRole("combobox", { name: "KOST1" });
+  // Die Pflicht steht am Feld: Meldung, Fokus und Angabe für Screenreader
+  await expect(kasse.getByText("KOST1 fehlt.", { exact: true })).toBeVisible();
+  await expect(kasseKost1).toBeFocused();
+  await expect(kasseKost1).toHaveAttribute("aria-required", "true");
+  await expect(kasseKost1).toHaveAccessibleDescription(/KOST1 fehlt\. Pflicht, weil Sphären eingeschaltet sind\./);
+  expect(await axe(), "/kasse mit fehlender KOST1").toEqual([]);
+  await pickOption(kasseKost1, "KULTUR Kulturverein");
+  await expect(kasse.getByText("KOST1 fehlt.", { exact: true })).toHaveCount(0);
+  await expect(kasse.getByRole("combobox", { name: "KOST2" })).toHaveCount(0);
+  expect(await axe(), "/kasse mit KOST1").toEqual([]);
+  await kasse.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "gebucht: Bareinnahme über 180,00 €" })).toBeVisible();
+  await expect(kasseKost1).toHaveText("Ohne Kostenstelle");
+
   await go("/auswertungen");
   await page.getByRole("link", { name: "Sphären", exact: true }).click();
   await page.getByRole("link", { name: "Ideeller Bereich", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Buchungen · Ideeller Bereich" })).toBeVisible();
+  await expect(page.getByText(/^Sommerfest/)).toBeVisible();
   const adresse = page.url();
+
+  // Zurück auf 0,00 €, damit die folgenden Abschnitte ohne diese Einnahme rechnen
+  await go("/kasse");
+  await page.getByRole("button", { name: /^Nr\. \d+ stornieren$/ }).click();
+  await bestaetigen(page, "Stornieren");
+  await expect(page.getByRole("status").filter({ hasText: "Storniert mit Nr." })).toBeVisible();
 
   await go("/einstellungen?bereich=konten");
   await karte.getByRole("button", { name: "Kostenstelle KOST1 KULTUR archivieren" }).click();

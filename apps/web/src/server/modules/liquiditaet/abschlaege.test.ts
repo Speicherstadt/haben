@@ -143,6 +143,17 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Abschläge aus Zahlungs
     60_000,
   );
 
+  it("eine Zeile ohne Rechnung rechnet mit dem Zahlungsziel des Kunden, ohne eigenes mit dem aus den Firmendaten (#2585)", async () => {
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const contactId = await kunde(contacts);
+    await angebot(contactId);
+    const ersteZeile = async () => (await abschlaege.abschlaegePosten(await kontext.ladeKontext(HEUTE, "13w"))).posten[0]!.datum;
+    // Heute, Freitag 20.11., plus 14 Tage; mit eigenem Ziel plus 30 Tage: Sonntag 20.12., also Montag
+    expect(await ersteZeile()).toBe("2026-12-04");
+    await sql`update contacts set payment_term_days = 30 where id = ${contactId}`;
+    expect(await ersteZeile()).toBe("2026-12-21");
+  }, 60_000);
+
   it("abgelehnt, als Ganzes oder über die Auftragsbestätigung abgerechnet, bezahlter Entwurf oder fremde Währung nicht; ohne Leistungszeitraum mit Hinweis (SKR03, Ist)", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const contactId = await kunde(contacts);

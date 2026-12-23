@@ -1,10 +1,10 @@
-import { type BillingPreview, billingPreview, kontaktSteuerFelder, mitFestemSatz, type OffeneLeistung, SERVICE_UNIT } from "@haben/core";
+import { type BillingPreview, billingPreview, kontaktSteuerFelder, mitFestemSatz, type OffeneLeistung, SERVICE_UNIT, zahlungsVorgabe } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { einzigerAnsprechpartner, lieferVorgabe } from "../../../lib/invoice.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { assertCustomer, defaultSkonto, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
+import { assertCustomer, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
 import { UserError } from "../../errors.ts";
 import { onActiveInvoice, ServiceEntryError } from "./service-entries.ts";
 
@@ -70,13 +70,14 @@ export async function previewBilling(input: BillingInput): Promise<BillingPrevie
 
 /** Vorgaben des Kunden für den Entwurf und sein einziger aktiver Ansprechpartner */
 async function customerDefaults(tx: Tx, contactId: string) {
-  // Vorgaben des Kunden wie im Rechnungseditor (chooseContact), bei Angebot und API: Format (mit Leitweg-ID XRechnung), Sprache, Skonto,
+  // Vorgaben des Kunden wie im Rechnungseditor (chooseContact), bei Angebot und API: Format (mit Leitweg-ID XRechnung), Sprache, Zahlungsziel (#2585) und Skonto,
   // die Lieferanschrift aus der Vorgabe (#913), die Umsatzsteuer (#2512)
   const [contact] = await tx
     .select({
       defaultFormat: schema.contacts.defaultFormat,
       leitwegId: schema.contacts.leitwegId,
       language: schema.contacts.language,
+      paymentTermDays: schema.contacts.paymentTermDays,
       skonto: schema.contacts.skonto,
       lieferanschriften: schema.contacts.lieferanschriften,
       taxTreatment: schema.contacts.taxTreatment,
@@ -148,7 +149,7 @@ export async function billServiceEntries(actor: string, input: BillingInput, tod
       contactId: data.contactId,
       format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : defaults.format),
       language,
-      skonto: defaultSkonto({ skonto: defaults.skonto }, contact, defaults.paymentTermDays),
+      ...zahlungsVorgabe(defaults, contact),
       contactPersonId,
       deliveryAddress: lieferVorgabe(contact?.lieferanschriften),
       issueDate: today,

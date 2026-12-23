@@ -95,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("KOST1 an Folgebuchungen auf Rechnungen (Postg
       lines,
       ...extra,
     } as never);
-    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand, { nullsatz: true });
   }
 
   /** Summe je Konto und Steuerschlüssel über Soll, Haben und Bemessungsgrundlage (ohne Zeilen, die sich ganz aufheben) */

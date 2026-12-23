@@ -8,8 +8,8 @@ import { sevContactDetailsSchema, type SevContactWithDetails } from "./types-zus
  * sevDesk eine allgemeine Käuferreferenz; als Leitweg-ID füllt sie nur ein leeres Feld in Haben, wie beim Umzug aus FastBill
  * (fastbill/kunden.ts), und nur in der Form einer Leitweg-ID: Mit Leitweg-ID schlägt Haben XRechnung vor (lib/invoice.ts),
  * und am echten Konto standen dort nur Werte wie „9“. Skonto und IBAN füllen ebenso nur leere Felder und nur mit Werten, die
- * auch das Kontaktformular annimmt (#3773). Behörde, Zahlungsziel, Rabatt und BIC haben am Kontakt in Haben kein Feld, die
- * Mandatsreferenz kommt nur ins Archiv. Alle stehen mit der Antwort im Archiv und im Jahresexport. Ein SEPA-Mandat
+ * auch das Kontaktformular annimmt (#3773). Behörde, Rabatt und BIC haben am Kontakt in Haben kein Feld; Zahlungsziel
+ * (#2585) und Mandatsreferenz kommen nur ins Archiv. Alle stehen mit der Antwort im Archiv und im Jahresexport. Ein SEPA-Mandat
  * entsteht nicht: sevDesk nennt kein Datum der Unterschrift.
  */
 

@@ -172,7 +172,7 @@ describe("Anlage EÜR je Betrieb auf der Seite (#484)", () => {
         { name: "Photovoltaik", einkunftsart: "gewerbe", gewinn: 2000 },
       ],
     } as unknown as NonNullable<Data["est"]>;
-    const html = renderToStaticMarkup(createElement(EstSection, { year: 2025, est, laufend: false }));
+    const html = renderToStaticMarkup(createElement(EstSection, { year: 2025, est, gewst: null, laufend: false }));
     expect(html).toContain("Anlage S: Beratung");
     expect(html).toContain("Anlage G: Photovoltaik");
     expect(html).toContain("je Betrieb in Mein ELSTER");

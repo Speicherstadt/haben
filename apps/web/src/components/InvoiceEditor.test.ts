@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 // Nur previewNumber und das Schema der Vorschau: Die Server-Funktionen und die Datenbank des Editors bleiben draußen
+vi.mock("../server/functions/invoice-finalize.ts", () => ({ finalizeInvoiceDraft: () => undefined }));
 vi.mock("../server/functions/invoices.ts", () => ({
-  finalizeInvoiceDraft: () => undefined,
   removeInvoiceDraft: () => undefined,
   saveInvoiceDraft: () => undefined,
   renderDocumentPreview: () => undefined,

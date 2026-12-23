@@ -1,4 +1,15 @@
-import { amountError, emailText, formatiereUstId, type KommunikationEintrag, parseEuro, parsePersonenkonto, telefonText, vatTerritoriesFor } from "@haben/core";
+import {
+  amountError,
+  emailText,
+  formatiereUstId,
+  type KommunikationEintrag,
+  parseEuro,
+  parsePersonenkonto,
+  type PersonenkontoRolle,
+  telefonText,
+  vatTerritoriesFor,
+} from "@haben/core";
+import { gueltigesZahlungsziel, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { land as installationsland } from "../lib/land.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { feldFehler } from "./ContactWeitereAngaben.tsx";
@@ -13,14 +24,18 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
   const isCustomer = form.get("isCustomer") === "on";
   const isSupplier = form.get("isSupplier") === "on";
   const skonto = parseSkontoRows(skontoRows);
-  const debitor = parsePersonenkonto("debitor", text("debitorNr"));
-  const kreditor = parsePersonenkonto("kreditor", text("kreditorNr"));
+  // Ein ausgeblendetes Feld (Rolle nicht gewählt) und eine Nummer, die erst der Server vergibt, gehen nicht mit (#1439)
+  const vergeben = personenkontenZuVergeben(form);
+  const debitor = isCustomer && !vergeben.includes("debitor") ? parsePersonenkonto("debitor", text("debitorNr")) : null;
+  const kreditor = isSupplier && !vergeben.includes("kreditor") ? parsePersonenkonto("kreditor", text("kreditorNr")) : null;
   const rate = text("hourlyRateCents") === "" ? null : parseEuro(text("hourlyRateCents"));
   const fields = textFields(text);
   if (!isCustomer && !isSupplier) return new Error("Ein Kontakt ist Kunde oder Lieferant oder beides.");
-  if (!debitor.ok) return feldFehler("debitorNr", debitor.error);
-  if (!kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
+  if (debitor && !debitor.ok) return feldFehler("debitorNr", debitor.error);
+  if (kreditor && !kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
   if (text("hourlyRateCents") !== "" && (rate === null || rate < 0)) return feldFehler("hourlyRateCents", amountError("den Stundensatz", 9_500));
+  const ziel = text("paymentTermDays");
+  if (ziel !== "" && !gueltigesZahlungsziel(ziel)) return feldFehler("paymentTermDays", ZAHLUNGSZIEL_FEHLER);
   if (ownSkonto && !skonto.valid) return feldFehler("skonto", "Skonto: je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.");
   return {
     ...fields,
@@ -30,19 +45,28 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
     vatTerritory: form.get("vatTerritoryConfirmed") === "ja" ? (vatTerritoriesFor(fields.land).find((id) => id === text("vatTerritory")) ?? null) : null,
     defaultFormat: format ? (format as ContactInput["defaultFormat"]) : null,
     language: text("language") === "en" ? "en" : "de",
+    paymentTermDays: ziel === "" ? null : Number(ziel),
     skonto: ownSkonto ? skonto.stufen : null,
     isCustomer,
     isSupplier,
     isSammelkontakt: isCustomer && form.get("isSammelkontakt") === "on",
-    debitorNr: debitor.value,
-    kreditorNr: kreditor.value,
+    ...(debitor ? { debitorNr: debitor.value } : {}),
+    ...(kreditor ? { kreditorNr: kreditor.value } : {}),
     hourlyRateCents: rate,
     // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
     ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
+    // Ebenso das Markenprofil (#245), erst ab dem zweiten Profil
+    ...(form.has("letterheadProfileId") ? { letterheadProfileId: text("letterheadProfileId") || null } : {}),
     // Ebenso die Umsatzsteuer-Vorgabe (#2512), die nur auf der Kontaktseite steht, und die Tags (#2377)
     ...(form.has("taxTreatment") ? steuerVorgabe(text("taxTreatment"), text("taxExemption")) : {}),
     ...(form.has("tags") ? { tags: JSON.parse(text("tags")) as string[] } : {}),
   } satisfies ContactInput;
+}
+
+/** Rollen, für die „Nummer vergeben“ gewählt ist (#1439); die Nummer nimmt der Server beim Speichern */
+export function personenkontenZuVergeben(form: FormData): PersonenkontoRolle[] {
+  const gewaehlt = { debitor: form.get("isCustomer") === "on", kreditor: form.get("isSupplier") === "on" };
+  return (["debitor", "kreditor"] as const).filter((rolle) => gewaehlt[rolle] && form.has(`${rolle}NrVergeben`));
 }
 
 /** Behandlung und Vorschrift aus den versteckten Feldern von ContactSteuerVorgabe; der Server prüft beide (contactSchema) */

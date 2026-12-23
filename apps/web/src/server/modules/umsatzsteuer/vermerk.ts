@@ -6,7 +6,7 @@ import { lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema } from "../../db/index.ts";
 import { loadFile, sha256Of, storeFile } from "../../storage.ts";
 import { today } from "../../today.ts";
-import { underSendLock } from "../elster/index.ts";
+import { SPERRE, underSendLock } from "../elster/index.ts";
 import { berechnet, saveDraft, VatError, type VatReturn } from "./vat.ts";
 import { abgabetagProblem, protocolFilename, protokollProblem } from "./vermerk-protokoll.ts";
 import { loadFrequencies, periodProblem } from "./zeitraum.ts";
@@ -15,7 +15,7 @@ import { loadFrequencies, periodProblem } from "./zeitraum.ts";
  * Abgabe vermerken: Eine Voranmeldung, die außerhalb von Haben abgegeben wurde (XML-Import in Mein ELSTER, Erweiterung
  * „Haben für Mein ELSTER“, KI-Assistent), wird mit Tag der Abgabe, Transferticket und Übermittlungsprotokoll an der
  * Anmeldung festgehalten und festgeschrieben wie nach einer Übermittlung über ERiC (submitReturn). Die Frist ist damit
- * erledigt, und die Zahllast wird ein offener Posten (zahlung.ts), außer mit dem Haken „In der alten Buchhaltung bezahlt“.
+ * erledigt, und die Zahllast wird ein offener Posten (zahlung.ts), außer bei einer schon außerhalb von Haben bezahlten Anmeldung.
  */
 
 export interface VermerkInput {
@@ -26,7 +26,7 @@ export interface VermerkInput {
   kz83: Cents;
   /** Übermittlungsprotokoll aus Mein ELSTER (PDF) */
   file: { bytes: Uint8Array; filename: string };
-  /** „In der alten Buchhaltung bezahlt“ (#2649): kein offener Posten wie Altbestand (zahlung.ts) */
+  /** Außerhalb von Haben bezahlt, mit oder ohne übernommenes Journal (#2649, #2866) */
   paidInPreviousBooks?: boolean;
 }
 
@@ -48,10 +48,10 @@ function vermerkProblem(input: VermerkInput, period: VatPeriod, heute: string): 
  * Kz 83 aus der gebuchten Steuer statt aus den Bemessungsgrundlagen in vollen Euro (`kz83LautProtokollPasst`, #2646): Dann
  * gilt Kz 83 laut Protokoll und wird mit der Anmeldung festgeschrieben; Posten und Abgleich laufen über sie. Die gebuchte
  * Steuer wird unter der Sperre gelesen und gilt nur, wenn die Kennzahlen dort noch dem Entwurf entsprechen.
- * Der Haken „In der alten Buchhaltung bezahlt“ wird mit dem Vermerk festgeschrieben (#2649).
+ * Der Zahlungsstatus wird mit dem Vermerk festgeschrieben.
  */
 export function vermerkeAbgabe(actor: string, returnId: string, input: VermerkInput, heute = today()): Promise<VatReturn> {
-  return underSendLock(`haben.ustva.${returnId}`, "send", async () => {
+  return underSendLock(SPERRE.ustva(returnId), "send", async () => {
     let [vatReturn] = await db.select().from(schema.vatReturns).where(eq(schema.vatReturns.id, returnId));
     if (!vatReturn) throw new VatError("Anmeldung nicht gefunden.");
     const sendProblem = vatReturnSendProblem(vatReturn);

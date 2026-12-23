@@ -1,8 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { mitSperrPlatz } from "../../db/sperr-platz.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
-import { underSendLock } from "../elster/index.ts";
+import { mitVersandsperre } from "../elster/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -73,7 +72,7 @@ async function sendUnlessSent(actor: string, id: string): Promise<Versand> {
  */
 async function sendOnce(actor: string, id: string): Promise<Versand> {
   try {
-    return await mitSperrPlatz(() => underSendLock(`haben.rechnung-versand.${id}`, "send", () => sendUnlessSent(actor, id)));
+    return await mitVersandsperre(`haben.rechnung-versand.${id}`, () => sendUnlessSent(actor, id));
   } catch (error) {
     return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand nach dem Festschreiben über die API", error) };
   }
@@ -93,8 +92,8 @@ async function draftProblem(invoice: Invoice, senden: boolean, auchUnbezahlt: bo
 /**
  * Festschreiben, nur auf dem geprüften Stand `version`. Hat jemand den Entwurf seit der Prüfung geändert, kommt
  * „geaendert“ zurück; hat ein anderer ihn schon festgeschrieben (etwa ein Wiederholen nach einer Zeitüberschreitung),
- * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfrage zur Kleinunternehmergrenze kann ein
- * Token nicht bestätigen: UmsatzgrenzeError wird zur 422.
+ * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfragen zur Kleinunternehmergrenze und zu 0 %
+ * kann ein Token nicht bestätigen: UmsatzgrenzeError und NullsatzError werden zur 422.
  */
 async function finalizeChecked(actor: string, id: string, umsatzStand: UmsatzStand, version: string): Promise<Invoice | "geaendert" | "festgeschrieben"> {
   try {

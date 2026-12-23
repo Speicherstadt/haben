@@ -85,12 +85,16 @@ export const contactSchema = z.object({
   /** Unsere Lieferantennummer beim Kunden (#711), im XML Verkäuferkennung BT-29; fehlt = leer */
   unsereLieferantennummer: z.string().trim().max(40, "Unsere Lieferantennummer: höchstens 40 Zeichen").default(""),
   defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
+  /** Zahlungsziel neuer Rechnungen und Vorlagen (#2585) */
+  paymentTermDays: z
+    .optional(z.nullable(z.number().int("Zahlungsziel in ganzen Tagen").min(0, "Zahlungsziel: mindestens 0 Tage").max(120, "Zahlungsziel: höchstens 120 Tage")))
+    .describe("Zahlungsziel in Tagen (0 bis 120) für neue Rechnungen und Vorlagen an diesen Kunden; null: wie in den Firmendaten, fehlt: unverändert"),
   /**
    * Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto, fehlt = unverändert.
-   * Eine Frist länger als das Zahlungsziel der Rechnung entfällt dort (defaultSkonto).
+   * Eine Frist länger als das Zahlungsziel der Rechnung entfällt dort (zahlungsVorgabe).
    */
   skonto: z.optional(z.nullable(skontoStufenSchema)).superRefine((skonto, ctx) => {
-    // Ohne Zahlungsziel des Kunden: nur doppelte Fristen und die Reihenfolge der Sätze prüfen
+    // Gegen ein eigenes Zahlungsziel prüft assertSkontoImZiel (contacts.ts), auch gegen das gespeicherte; hier nur doppelte Fristen und die Reihenfolge der Sätze prüfen
     const problem = skonto ? skontoProblem(skonto, 120) : null;
     if (problem) ctx.addIssue({ code: "custom", message: problem });
   }),
@@ -130,6 +134,8 @@ export const contactSchema = z.object({
   taxExemption: z.optional(z.nullable(section4ProvisionSchema)),
   /** Bankverbindung für neue Rechnungen und Angebote (#1887); null = Standard, fehlt = unverändert */
   bankverbindungId: z.optional(z.nullable(z.uuid())),
+  /** Markenprofil für neue Rechnungen und Angebote (#245); null = Standardprofil, fehlt = unverändert */
+  letterheadProfileId: z.optional(z.nullable(z.uuid())),
   /** Alle Kontaktwege mit Zweck (#912); fehlt = aus email und telefon, sonst gilt die Liste */
   kommunikation: z.optional(kommunikationSchema),
   /** Namen der Tags (#2377); fehlende entstehen, Groß- und Kleinschreibung zählt nicht; fehlt = unverändert */

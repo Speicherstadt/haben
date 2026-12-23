@@ -8,11 +8,13 @@ import { sniff } from "../../storage.ts";
 import { today } from "../../today.ts";
 import { betriebeZumFesthalten, UST_ZAHLUNGEN_BETRIEBE, ustZahlungenZumEinfrieren, ZEHN_TAGE_REGEL, zehnTageKennzeichen } from "../auswertungen/index.ts";
 import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
-import { underSendLock } from "../elster/index.ts";
+import { SPERRE, underSendLock } from "../elster/index.ts";
 import type { Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { AnnualError, euerYear } from "./annual.ts";
-import { abgabeBetrieb, abgabeSperre, imBetrieb } from "./euer-abgabe-betrieb.ts";
+import { FORM_LABEL } from "./abgaben.ts";
+import { euerYear } from "./annual.ts";
+import { abgabeBetrieb, imBetrieb } from "./euer-abgabe-betrieb.ts";
+import { AnnualError } from "./fehler.ts";
 import { mitGewerbesteuer } from "./gbr-gewerbesteuer.ts";
 import { gbrGewstFesthalten } from "./gbr-gewst-abgabe.ts";
 import { feststellungFestschreiben } from "./gbr.ts";
@@ -95,13 +97,6 @@ export function vermerkProblem(data: z.infer<typeof vermerkSchema>, heute: strin
   if (sniff(data.file.bytes)?.kind !== "pdf") return "Das Übermittlungsprotokoll muss eine PDF-Datei sein.";
   return null;
 }
-
-const FORM_LABEL: Record<VermerkForm, string> = {
-  ust: "Umsatzsteuererklärung",
-  euer: "Anlage EÜR",
-  kst: "Körperschaftsteuererklärung",
-  gewst: "Gewerbesteuererklärung",
-};
 
 export interface Jahresvermerk {
   id: string;
@@ -231,7 +226,7 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
   const { data, gbrGewst } = await eingabePruefen(form, year, input, heute);
   const transferTicket = data.transferTicket.trim();
 
-  return underSendLock(abgabeSperre(form, year), "send", async () => {
+  return underSendLock(SPERRE.jahreserklaerung(form, year), "send", async () => {
     const betrieb = await abgabeBetrieb(form, year, data.betriebId);
     const betriebId = betrieb?.id ?? null;
     await bestandPruefen(form, year, transferTicket, gbrGewst, betrieb);

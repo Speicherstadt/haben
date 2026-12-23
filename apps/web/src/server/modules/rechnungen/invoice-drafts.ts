@@ -10,6 +10,7 @@ import {
   type PriceMode,
   type TaxTreatment,
   type UnitLabel,
+  zahlungsVorgabe,
 } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -27,6 +28,7 @@ import { deductionLinesFor, deductionProblems } from "./advance-deductions.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { attachmentFiles, removeFiles, unusedFiles } from "./attachments.ts";
 import { bankverbindungFuerEntwurf } from "./beleg-bankverbindung.ts";
+import { rechnungsentwurfMarkenprofil } from "./beleg-markenprofil.ts";
 import { draftRate, MAX_EURO_CENTS } from "./draft-rate.ts";
 import { assertDraftVersion, draftVersion } from "./draft-version.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
@@ -42,7 +44,6 @@ import { deliveryAddressColumn } from "./delivery-address.ts";
 import { referenceColumns } from "./order-references.ts";
 import { assertQuotesLocked, checkQuote, lockQuotes, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
 import { hatRechnungskostenstellen, positionenMitVorgabe, pruefeKostenstellenDesEntwurfs } from "./rechnungs-kostenstellen.ts";
-import { defaultSkonto } from "./skonto.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 
 /* Rechnungsentwürfe anlegen, ändern und löschen, samt Positionen, Summen und Steuerzeilen */
@@ -259,10 +260,11 @@ export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra =
   const bankverbindungId = extra.correctsId
     ? await kontoDerRechnung(tx, extra.correctsId)
     : await entwurfsBankverbindung(tx, values, input.bankverbindungId, null);
+  const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, values, input.letterheadProfileId, null, extra.correctsId);
   await pruefeKostenstellenDesEntwurfs(tx, input, lines, extra.correctsId ?? input.replacesInvoiceId ?? null);
   const [invoice] = await tx
     .insert(schema.invoices)
-    .values({ ...values, ...extra, bankverbindungId, replacesInvoiceId: input.replacesInvoiceId ?? null })
+    .values({ ...values, ...extra, bankverbindungId, letterheadProfileId, replacesInvoiceId: input.replacesInvoiceId ?? null })
     .returning();
   await storeLines(tx, invoice!, lines, calculation, taxes);
   await syncQuoteBilling(tx, [invoice!.quoteId]);
@@ -336,10 +338,11 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     // Abschlag zu einer Zeile des Zahlungsplans: nur solange es ein Abschlag zu diesem Angebot bleibt
     const keepsPlanRow = values.variant === "abschlag" && values.quoteId === draft.quoteId;
     const bankverbindungId = await entwurfsBankverbindung(tx, values, input.bankverbindungId, draft);
+    const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, values, input.letterheadProfileId, draft);
     await pruefeKostenstellenDesEntwurfs(tx, input, lines, id);
     const [updated] = await tx
       .update(schema.invoices)
-      .set({ ...values, bankverbindungId, replacesInvoiceId, ...(keepsPlanRow ? {} : { paymentPlanRow: null }) })
+      .set({ ...values, bankverbindungId, letterheadProfileId, replacesInvoiceId, ...(keepsPlanRow ? {} : { paymentPlanRow: null }) })
       .where(eq(schema.invoices.id, id))
       .returning();
     await storeLines(tx, updated!, lines, calculation, taxes);
@@ -374,8 +377,7 @@ export async function newDraftDefaults(today: string) {
     issueDate: today,
     serviceFrom: null,
     serviceTo: null,
-    paymentTermDays: company.paymentTermDays,
-    skonto: defaultSkonto(company, null, company.paymentTermDays),
+    ...zahlungsVorgabe(company, null),
     format: company.defaultFormat,
     intro: standard.kopf,
     note: standard.fuss,

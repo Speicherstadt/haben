@@ -17,6 +17,14 @@ Unter der Summe steht ein Satz zur Zahlung:
 - Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten auf Deutsch und Englisch anpassen. Speichern geht erst, wenn alle für den jeweiligen Text angezeigten Platzhalter mindestens einmal vorkommen. Zum Standardtext kehrst du zurück, indem du den eigenen Text leerst und speicherst.
 - Die Auswahl richtet sich weiter nach Zahlungsart und Belegzustand: Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Rechnungen ohne Zahlbetrag zeigen ihren eigenen Satz. Neue Texte gelten ab dem nächsten Festschreiben; festgeschriebene PDFs bleiben unverändert.
 
+### Zahlungsziel vom Kunden
+
+Das Zahlungsziel aus den [Firmendaten](einrichtung.md) gilt für Kunden ohne eigenes, es ist keine Obergrenze. Bekommt ein Kunde andere Bedingungen, trägst du sie am [Kontakt](kontakte.md) unter **Weitere Angaben › Zahlungsziel in Tagen** ein. Beispiel: In den Firmendaten stehen 14 Tage, ein Kunde zahlt nach 30 Tagen netto oder mit 2 % Skonto in 20 Tagen. Mit 30 Tagen am Kontakt beginnt eine neue Rechnung an ihn mit diesem Ziel und behält die Skontostufe.
+
+- **Wo es gilt:** beim Wählen des Kunden in einer neuen Rechnung oder [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen), bei **Rechnung schreiben** auf der Seite des Kontakts, für Rechnung, Abschlags- und Schlussrechnung aus einem [Angebot](angebote.md), die [Rechnung aus einer Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung), Entwürfe an die [Store-Gesellschaft](bank-zahlungsdienstleister.md#google-play-und-app-store), das [Abrechnen von Zeiteinträgen](leistungen.md) und die [REST-API](api.md#zahlungsziel-am-kontakt), wenn sie kein eigenes nennt.
+- **Im Entwurf änderbar:** Hast du das Zahlungsziel selbst eingetragen, bleibt es, wenn du danach den Kunden wechselst. Gespeicherte Entwürfe, Kopien und gespeicherte wiederkehrende Rechnungen behalten ihres. Soll eine gespeicherte Vorlage das neue Ziel bekommen, trägst du es dort ein; bis dahin misst Haben auch das Skonto an ihrem alten. Änderst du den Kontakt über den Stift im Entwurf, bleibt der Entwurf, wie er ist.
+- **Skonto des Kunden:** Hat der Kunde ein eigenes Zahlungsziel, darf keine seiner Skontostufen länger sein; Speichern nennt sonst die Stufe. Hat er keins, zeigt der Kontakt einen Hinweis, wenn eine Stufe länger ist als das Ziel aus den Einstellungen, denn dann entfällt sie auf neuen Rechnungen.
+
 ## Skonto
 
 Skonto ist ein Abzug, den der Kunde machen darf, wenn er früh zahlt, etwa 2 % bei Zahlung innerhalb von 10 Tagen. Im Rechnungseditor stehen unter dem Zahlungsziel bis zu drei **Skontostufen**, je mit **Skonto in %** (bis zu zwei Nachkommastellen) und **Frist in Tagen**. Neben jeder Stufe zeigt der Editor das Datum, den Skontobetrag und den Zahlbetrag. Mit **Skontostufe hinzufügen** kommt eine weitere Stufe dazu, das Kreuz entfernt eine; ohne Stufe hat die Rechnung kein Skonto.
@@ -36,7 +44,7 @@ Auf der Rechnung steht als Zahlungskonto die Bankverbindung aus den [Firmendaten
 
 Sobald es ein weiteres gibt, steht in Rechnungen mit Überweisung und in Angeboten die Auswahl **Zahlungskonto**, am [Kontakt](kontakte.md) unter **Weitere Angaben** das **Bevorzugte Zahlungskonto**. Diese Auswahl gilt für eigene Konten. Bei einer Abtretung gelten die Angaben zum [abweichenden Zahlungsempfänger](#abweichender-zahlungsempfänger).
 
-- **Vorgabe:** Ein neuer Entwurf nimmt das bevorzugte Zahlungskonto des Kunden, sonst den Standard, auch bei wiederkehrenden Rechnungen, Rechnungen aus Zeiteinträgen und Entwürfen aus der [REST-API](api.md). Rechnung aus einem Angebot, Kopie, Storno und Korrektur übernehmen das Konto des Originals, solange es das Konto noch gibt.
+- **Vorgabe:** Ein neuer Entwurf nimmt das bevorzugte Zahlungskonto des Kunden. Ist am Beleg keins gewählt, gilt das Konto des [Markenprofils](beleggestaltung.md#markenprofile), sonst der Standard; die Auswahl „Standard“ zeigt dieses Konto. Das gilt auch bei wiederkehrenden Rechnungen, Rechnungen aus Zeiteinträgen und Entwürfen aus der [REST-API](api.md). Rechnung aus einem Angebot, Kopie, Storno und Korrektur übernehmen das Konto des Originals, solange es das Konto noch gibt.
 - **Auf dem Beleg:** IBAN, BIC, Bank und Kontoinhaber des Zahlungskontos stehen in Fußzeile, Zahlungsaufforderung, [GiroCode](#girocode), den Platzhaltern `{iban}` und `{bic}` und in der E-Rechnung. Mit dem Festschreiben kopiert Haben sie in den Beleg; spätere Änderungen am Zahlungskonto berühren ihn nicht, und Mahnungen nennen weiter das Konto der Rechnung.
 - **Lastschrift:** Bei [Lastschrift](#lastschrift) gibt es keine Auswahl; auf dem Beleg steht der Standard. Auf welches Konto das Geld kommt, wählst du beim Erzeugen der [Sammeldatei](#sammeldatei-für-die-bank).
 - **Löschen:** Ein Zahlungskonto lässt sich jederzeit löschen, nach einer Rückfrage. Festgeschriebene Belege behalten ihre Kopie; Entwürfe und Kontakte, die es gewählt haben, nehmen danach den Standard.
@@ -114,6 +122,8 @@ Der Knopf rechts schlägt die nächste Stufe vor:
 Läuft die Frist der letzten Mahnung noch, steht unter „Zuletzt“ „Frist läuft bis …“. Mahnen kannst du trotzdem.
 
 Bei einer aus sevDesk übernommenen Rechnung zählt die Mahnstufe aus sevDesk mit ([Mahnungen aus sevDesk](sevdesk.md#mahnungen)).
+
+Rechnungen, die ein eigener Dienst über die REST-API anlegt, kann er mit eigenem Recht auch selbst mahnen, nie aber, solange eine passende Zahlung im Bankabgleich auf ihre Zuordnung wartet ([Rechnungen mahnen](api-mahnen.md)).
 
 Gemahnt wird immer der volle offene Betrag. Bot die Rechnung [Skonto](#skonto) an, ist dessen Frist bei der Mahnung vorbei (sie endet spätestens mit dem Zahlungsziel); das Schreiben sagt deshalb unter der Zahlungsaufforderung, dass das Skonto entfallen ist.
 

@@ -5,7 +5,7 @@
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compose, docker } from "./ausfuehren.ts";
-import { envSchreiben, envSetzen, envWerte } from "./env-datei.ts";
+import { type EnvEintrag, envSchreiben, envSetzen, envWerte, ssoWerte } from "./env-datei.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { caddyBlock, netzFuer, proxyDir, proxyEintragen, proxyStarten } from "./proxy.ts";
 import { type NeuAngaben, pruefeAngaben, pruefeTrennung } from "./pruefen.ts";
@@ -26,7 +26,7 @@ const CREATEUSER = ["createuser", "-U", "haben", "--login", "--no-superuser", "-
 /** Die .env aus compose.env.example mit eigenen Zufallswerten und Namen dieser Instanz */
 export function envFuer(vorlage: string, a: NeuAngaben): string {
   const projekt = `haben-${a.name}`;
-  const werte: [string, string, boolean?][] = [
+  const werte: EnvEintrag[] = [
     ["COMPOSE_PROJECT_NAME", projekt],
     ["DOMAIN", a.domain],
     // Wie in compose.env.example: openssl rand -hex 24 bzw. -base64 32
@@ -52,10 +52,7 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
   if (a.sso) {
     werte.push(
       ["OIDC_ONLY", "true"],
-      ["OIDC_ISSUER", a.sso.issuer, true],
-      ["OIDC_CLIENT_ID", a.sso.clientId, true],
-      ["OIDC_CLIENT_SECRET", a.sso.clientSecret, true],
-      ["OIDC_DISPLAY_NAME", a.sso.anzeigename, true],
+      ...ssoWerte(a.sso),
       // Eindeutig je Instanz: Teilen sich Instanzen einen Anmeldedienst, wäre jedes Mitglied einer gemeinsamen
       // Inhaber-Gruppe Inhaber in allen Firmen
       ["OIDC_GROUP_INHABER", `${projekt}-inhaber`],
@@ -214,26 +211,34 @@ export async function neu(k: Kontext, a: NeuAngaben): Promise<void> {
     k.aus("(vollständiges Beispiel für Authelia: docs/installation-sso.md, „Authelia konfigurieren“).");
   }
 
+  const fertig = (einrichtungscode: string | null) => {
+    zuFirmen(k);
+    k.json?.({ name: a.name, domain: a.domain, verzeichnis: dir, version, gestartet: a.starten, einrichtungscode });
+  };
+
   if (!a.starten) {
     k.aus(`Nicht gestartet (--nicht-starten). Der erste Start, ${zumErstenStart(a, dir)}`);
     for (const zeile of ersterStart(k, a, dir)) k.aus(zeile);
     if (!a.sso) k.aus("Den Einrichtungscode zeigt danach: docker compose logs app");
-    zuFirmen(k);
-    return;
+    return fertig(null);
   }
   await starten(k, a, dir, version);
   k.aus("");
   if (a.sso) {
     k.aus(`Fertig. Einrichten: https://${a.domain}/setup, angemeldet als Mitglied von haben-${a.name}-inhaber.`);
-    zuFirmen(k);
-    return;
+    return fertig(null);
   }
   const logs = await compose(k, dir, ["logs", "app"]);
+  if (k.json && logs.code !== 0) {
+    fertig(null);
+    abbrechen(`${a.name}: Die App läuft, aber der Einrichtungscode ließ sich nicht abfragen. Prüfe in ${dir} die Ausgabe von docker compose logs app.`);
+  }
   const code = logs.stdout
     .split("\n")
     .filter((z) => z.includes("Einrichtungscode"))
     .at(-1);
-  if (code) k.aus(code.replace(/^[^|]*\| /, ""));
+  if (code && !k.json) k.aus(code.replace(/^[^|]*\| /, ""));
   k.aus(`Fertig. Einrichten: https://${a.domain}/setup mit dem Einrichtungscode.`);
-  zuFirmen(k);
+  // Den Code nur an den Aufrufer geben, nie ins Log der Steuerzentrale (stderr).
+  fertig(code?.match(/Einrichtungscode für .*?\/setup: ([A-Za-z0-9-]+)\s*$/)?.[1] ?? null);
 }

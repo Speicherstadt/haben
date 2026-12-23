@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ElsterSubmit, HERSTELLER_ID_DOCS, sendeStand } from "../../../components/ElsterSubmit.tsx";
+import { ERST_KLAEREN, UebermittlungKlaeren } from "../../../components/UebermittlungKlaeren.tsx";
 import { FormDialog } from "../../../components/FormDialog.tsx";
 import { VermerkAbschnitt } from "../../../components/jahreserklaerung/AbgabeVermerken.tsx";
 import { JAHR_LAEUFT_ID } from "../../../components/jahreserklaerung/TaxYearStatus.tsx";
@@ -57,7 +58,9 @@ export function SubmitPanel({
 
   // Ohne eigene Hersteller-ID ist Mein ELSTER der Weg, der geht: er ist der Knopf, Senden und Vermerken stehen hinter seinem Pfeil (#2114)
   const ohneSenden = !data.herstellerIdConfigured;
-  const zuMeinElster = uebertragbar && ohneSenden && !sent && !submitted;
+  // Bis zur Klärung führt kein Weg zu einer zweiten Abgabe, auch nicht Mein ELSTER oder der Vermerk (#2941)
+  const unklar = data.unklar[form];
+  const zuMeinElster = uebertragbar && ohneSenden && !sent && !submitted && !unklar;
   const berichtigung = form === "euer" && sent && data.euer.iabBerichtigung;
   // Mit Betrieben erledigt der Vermerk die Frist erst, wenn kein anderer Betrieb des Jahres offen ist
   const weitereOffen = data.euer.betriebe?.filter((b) => b.betrieb.id !== betrieb?.id && !filingState(b).done).length;
@@ -72,7 +75,7 @@ export function SubmitPanel({
       sperrgrund={data.laufend ? "Senden geht erst nach Ablauf des Jahres." : sperrgrund}
       busy={busy}
       notice={notice}
-      lockedHint={sent && !berichtigung ? "Schon übermittelt. Eine Berichtigung geht über das ELSTER-Portal." : undefined}
+      lockedHint={unklar ? ERST_KLAEREN : sent && !berichtigung ? "Schon übermittelt. Eine Berichtigung geht über das ELSTER-Portal." : undefined}
       bestaetigung={{
         titel: berichtigung ? `Berichtigte ${bezeichnung} ${data.year} verbindlich senden?` : `${bezeichnung} ${data.year} verbindlich senden?`,
         text: `Die ${bezeichnung} ${data.year} geht verbindlich an das Finanzamt.`,
@@ -91,6 +94,7 @@ export function SubmitPanel({
 
   return (
     <>
+      <UebermittlungKlaeren unklar={unklar} />
       {zuMeinElster && (
         <MeinElsterWerte
           load={() => loadWerte({ data: { form, year: data.year, betriebId: betrieb?.id } })}
@@ -119,7 +123,7 @@ export function SubmitPanel({
       ) : (
         senden
       )}
-      {!zuMeinElster && !sent && !submitted && (
+      {!zuMeinElster && !sent && !submitted && !unklar && (
         <button
           type="button"
           className="btn"
