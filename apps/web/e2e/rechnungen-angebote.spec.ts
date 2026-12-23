@@ -936,6 +936,7 @@ test("Textzeile zwischen den Positionen bleibt nach dem Speichern in Rechnung un
     await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
     await editorMenue(page, "Entwurf löschen");
     await bestaetigen(page, "Entwurf löschen");
+    await page.waitForURL(new RegExp(`/${pfad}(?:\\?.*)?$`));
   }
 });
 

@@ -129,7 +129,7 @@ const line = z.strictObject({
     "Angebot: kurze Kennzeile über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“, für Layouts, die labels.notInTotal am Betrag zeigen; fehlt wie kind bei einer regulären Position",
   ).optional(),
   textAfter: text(
-    "Textzeile als eigene Zeile nach der Position, vor einer Zwischensumme, ohne Nummer, Menge und Preis und ohne Auszeichnungszeichen; fehlt ohne",
+    "Textzeile als eigene Zeile nach der Position, vor einer Zwischensumme, ohne Nummer, Menge und Preis; Text wie eingegeben, samt Auszeichnungszeichen, zum Setzen textAfterFormatted oder textAfterBlocks; fehlt ohne",
   ).optional(),
   textAfterFormatted: runs.optional().describe("Textzeile nach der Position mit Auszeichnungen; fehlt ohne"),
   textAfterBlocks: blocks.optional().describe("Textzeile nach der Position in Absätzen und Listen; fehlt ohne"),
