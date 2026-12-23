@@ -139,7 +139,11 @@ Die Handler prüfen die Eingabe zuerst mit einem strengen Schema der API (unbeka
 
 Die OpenAPI-3.1-Beschreibung unter `/api/v1/openapi.json` entsteht beim ersten Abruf aus der Tabelle und den Zod-Schemas (`z.toJSONSchema`, JSON Schema 2020-12); die Tests prüfen die Antworten gegen dieselben Schemas.
 
-Die externe Referenz eines Entwurfs (`invoices.external_source`, `external_id`) macht das Anlegen idempotent: `createDraftForReference` liefert eine vorhandene Rechnung mit derselben Referenz, und kommen zwei Anfragen gleichzeitig, fängt der eindeutige Index `invoices_external_ref` die zweite ab, die dann die erste liefert. Die beiden Spalten sind gewöhnliche Spalten der versiegelten Tabelle: Das Siegel einer ab jetzt festgeschriebenen Rechnung schließt sie ein (es nimmt beim Festschreiben alle Spalten), ältere Siegel behalten ihre Spaltenliste und bleiben gültig.
+Die externe Referenz eines Entwurfs (`invoices.external_source`, `external_id`) macht das Anlegen idempotent: `createDraftForReference` liefert eine vorhandene Rechnung mit derselben Referenz, und kommen zwei Anfragen gleichzeitig, fängt der eindeutige Index `invoices_external_ref` die zweite ab, die dann die erste liefert.
+
+Eine stornierte Rechnung behält ihre Referenz. Der Index geht deshalb auch über den Zähler `external_sequence`: Die erste Rechnung hat 0, eine neue mit derselben Referenz bekommt den nächsten, aber nur, wenn die vorige storniert ist (`external-sequence.ts`). Der Zähler bleibt intern; wer nach der Referenz sucht, bekommt die Rechnung mit dem höchsten.
+
+Die drei Spalten sind gewöhnliche Spalten der versiegelten Tabelle: Das Siegel einer ab jetzt festgeschriebenen Rechnung schließt sie ein (es nimmt beim Festschreiben alle Spalten), ältere Siegel behalten ihre Spaltenliste und bleiben gültig.
 
 Belege aus der API (`POST /api/v1/belege`, multipart/form-data mit eigener Grenze je Endpunkt statt der 1 MB für JSON) gehen durch `uploadDocument` wie ein Upload in Haben: dieselbe Prüfung der Datei (`documentFileProblem`), Ablage unter dem SHA-256, E-Rechnung lesen oder KI-Auslesung im Hintergrund, Status `neu`.
 
