@@ -49,6 +49,7 @@ export function invoiceForDate(
       kost2Id: line.kost2Id,
       ...lineLayout(line),
       heading: fillPlaceholders(line.heading ?? "", reference),
+      textAfter: fillPlaceholders(line.textAfter ?? "", reference),
     })),
   };
 }

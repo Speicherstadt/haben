@@ -98,6 +98,8 @@ export async function editorContext(kind: "rechnung" | "angebot", status: "draft
     tageskurs: company.tageskurs,
     /** Skonto-Vorgabe für Kunden ohne eigenes */
     companySkonto: company.skonto,
+    /** Zahlungsziel für Kunden ohne eigenes (#2585) */
+    companyPaymentTermDays: company.paymentTermDays,
     /** Vorlagen für den Zahlungsplan im Angebot */
     planTemplates: company.paymentPlanTemplates,
     numberFormat: kind === "rechnung" ? company.invoiceNumberFormat : company.quoteNumberFormat,

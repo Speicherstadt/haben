@@ -3991,6 +3991,20 @@
       "when": 1797984773575,
       "tag": "0569_namenszusatz",
       "breakpoints": true
+    },
+    {
+      "idx": 570,
+      "version": "7",
+      "when": 1798007717238,
+      "tag": "0570_kontakt_zahlungsziel",
+      "breakpoints": true
+    },
+    {
+      "idx": 571,
+      "version": "7",
+      "when": 1798023891621,
+      "tag": "0571_textzeile",
+      "breakpoints": true
     }
   ]
 }

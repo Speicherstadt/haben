@@ -46,10 +46,13 @@ export const getCompany = createServerFn({ method: "GET" })
     };
   });
 
-/** Nur die Kleinunternehmerregelung, für die Auswahl „Umsatzsteuer“ am Kontakt (#2512) */
-export const getKleinunternehmer = createServerFn({ method: "GET" })
+/** Was am Kontakt „wie in den Einstellungen“ heißt: Kleinunternehmerregelung für die Umsatzsteuer (#2512) und das Zahlungsziel (#2585) */
+export const getKontaktVorgaben = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => (await loadCompany()).kleinunternehmer);
+  .handler(async () => {
+    const { kleinunternehmer, paymentTermDays } = await loadCompany();
+    return { kleinunternehmer, firmenZahlungsziel: paymentTermDays };
+  });
 
 export const saveCompany = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

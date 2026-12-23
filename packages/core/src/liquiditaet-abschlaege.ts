@@ -61,7 +61,7 @@ export interface AbschlagPlan {
 
 export interface AbschlagRegeln {
   heute: string;
-  /** Zahlungsziel neuer Abschlagsrechnungen in Tagen (Firmendaten) */
+  /** Zahlungsziel neuer Abschlagsrechnungen in Tagen: das des Kunden, sonst aus den Firmendaten */
   zahlungsziel: number;
   bundesland: Bundesland | null;
   versteuerung: (datum: string) => Versteuerung;

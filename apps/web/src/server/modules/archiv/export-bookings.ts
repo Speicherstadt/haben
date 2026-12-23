@@ -137,41 +137,41 @@ async function journalFile(year: number, gbr: boolean): Promise<ArchiveFile> {
   };
 }
 
+/** Anlagen mit Zeile im Anlagenverzeichnis des Jahres, auch voll abgeschriebene Fahrzeuge, die noch privat genutzt werden */
+export const assetsOfYear = async (year: number) => (await listAssets(year)).filter((a) => a.year !== null || (a.privateUseYear?.months.length ?? 0) > 0);
+
 /** anlagen/anlagenverzeichnis.csv */
 async function assetsFile(year: number): Promise<ArchiveFile> {
-  const assetRows: CsvValue[][] = (await listAssets(year))
-    // auch voll abgeschriebene Fahrzeuge, die noch privat genutzt werden
-    .filter((a) => a.year !== null || (a.privateUseYear?.months.length ?? 0) > 0)
-    .map((a) => [
-      a.name,
-      ASSET_KINDS[a.kind].label,
-      ASSET_METHODS[a.method],
-      a.account,
-      a.acquisitionDate,
-      money(a.cost),
-      a.usefulLifeMonths,
-      // Verzeichnis nach § 7a Abs. 8 EStG für die degressive AfA: Satz und Wechsel zur linearen
-      a.degressiveRate === null ? "" : formatDegressiveRate(a.degressiveRate),
-      a.linearFromYear,
-      a.memoValue,
-      a.openingDate,
-      a.openingBookValue === null ? "" : money(a.openingBookValue),
-      money(a.year?.opening ?? 0),
-      money(a.year?.addition ?? 0),
-      money(a.year?.depreciation ?? 0),
-      money(a.year?.specialDepreciation ?? 0),
-      money(a.year?.disposal ?? 0),
-      money(a.year?.closing ?? 0),
-      a.disposalDate,
-      // Beim Fahrrad keine Entnahme (#530), der Satz für die Einkommensteuer ist 0 %
-      a.privateUse ? `${a.privateUse.vehicle === "fahrrad" ? 0 : a.privateUse.rate / 100} %`.replace(".", ",") : "",
-      a.privateUse ? money(a.privateUse.listPrice) : "",
-      a.privateUseYear ? money(a.privateUseYear.withdrawal) : "",
-      a.privateUseYear ? money(a.privateUseYear.vat) : "",
-      a.bookedYears.includes(year),
-      a.documentId,
-      a.id,
-    ]);
+  const assetRows: CsvValue[][] = (await assetsOfYear(year)).map((a) => [
+    a.name,
+    ASSET_KINDS[a.kind].label,
+    ASSET_METHODS[a.method],
+    a.account,
+    a.acquisitionDate,
+    money(a.cost),
+    a.usefulLifeMonths,
+    // Verzeichnis nach § 7a Abs. 8 EStG für die degressive AfA: Satz und Wechsel zur linearen
+    a.degressiveRate === null ? "" : formatDegressiveRate(a.degressiveRate),
+    a.linearFromYear,
+    a.memoValue,
+    a.openingDate,
+    a.openingBookValue === null ? "" : money(a.openingBookValue),
+    money(a.year?.opening ?? 0),
+    money(a.year?.addition ?? 0),
+    money(a.year?.depreciation ?? 0),
+    money(a.year?.specialDepreciation ?? 0),
+    money(a.year?.disposal ?? 0),
+    money(a.year?.closing ?? 0),
+    a.disposalDate,
+    // Beim Fahrrad keine Entnahme (#530), der Satz für die Einkommensteuer ist 0 %
+    a.privateUse ? `${a.privateUse.vehicle === "fahrrad" ? 0 : a.privateUse.rate / 100} %`.replace(".", ",") : "",
+    a.privateUse ? money(a.privateUse.listPrice) : "",
+    a.privateUseYear ? money(a.privateUseYear.withdrawal) : "",
+    a.privateUseYear ? money(a.privateUseYear.vat) : "",
+    a.bookedYears.includes(year),
+    a.documentId,
+    a.id,
+  ]);
   return {
     path: "anlagen/anlagenverzeichnis.csv",
     content: csv(
@@ -209,9 +209,13 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
   };
 }
 
+/** Gemietete und geleaste Fahrzeuge mit Privatnutzung oder Buchung im Jahr */
+export const vehiclesOfYear = async (year: number) =>
+  (await listLeasedVehicles(year)).filter((v) => v.privateUseYear.months.length > 0 || v.bookedYears.includes(year));
+
 /** anlagen/fahrzeuge.csv: Privatnutzung gemieteter und geleaster Fahrzeuge (#3085); null ohne Nutzung im Jahr */
 async function vehiclesFile(year: number): Promise<ArchiveFile | null> {
-  const vehicles = (await listLeasedVehicles(year)).filter((v) => v.privateUseYear.months.length > 0 || v.bookedYears.includes(year));
+  const vehicles = await vehiclesOfYear(year);
   if (vehicles.length === 0) return null;
   return {
     path: "anlagen/fahrzeuge.csv",

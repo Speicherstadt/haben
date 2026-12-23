@@ -5,7 +5,7 @@
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compose, docker } from "./ausfuehren.ts";
-import { envSchreiben, envSetzen, envWerte } from "./env-datei.ts";
+import { type EnvEintrag, envSchreiben, envSetzen, envWerte, ssoWerte } from "./env-datei.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { caddyBlock, netzFuer, proxyDir, proxyEintragen, proxyStarten } from "./proxy.ts";
 import { type NeuAngaben, pruefeAngaben, pruefeTrennung } from "./pruefen.ts";
@@ -26,7 +26,7 @@ const CREATEUSER = ["createuser", "-U", "haben", "--login", "--no-superuser", "-
 /** Die .env aus compose.env.example mit eigenen Zufallswerten und Namen dieser Instanz */
 export function envFuer(vorlage: string, a: NeuAngaben): string {
   const projekt = `haben-${a.name}`;
-  const werte: [string, string, boolean?][] = [
+  const werte: EnvEintrag[] = [
     ["COMPOSE_PROJECT_NAME", projekt],
     ["DOMAIN", a.domain],
     // Wie in compose.env.example: openssl rand -hex 24 bzw. -base64 32
@@ -52,10 +52,7 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
   if (a.sso) {
     werte.push(
       ["OIDC_ONLY", "true"],
-      ["OIDC_ISSUER", a.sso.issuer, true],
-      ["OIDC_CLIENT_ID", a.sso.clientId, true],
-      ["OIDC_CLIENT_SECRET", a.sso.clientSecret, true],
-      ["OIDC_DISPLAY_NAME", a.sso.anzeigename, true],
+      ...ssoWerte(a.sso),
       // Eindeutig je Instanz: Teilen sich Instanzen einen Anmeldedienst, wäre jedes Mitglied einer gemeinsamen
       // Inhaber-Gruppe Inhaber in allen Firmen
       ["OIDC_GROUP_INHABER", `${projekt}-inhaber`],

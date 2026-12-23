@@ -155,6 +155,7 @@ Der Entwurf
 
 - geht über den Auszahlungsanspruch des Monats, zu 0 % mit Reverse Charge bei einer Gesellschaft im EU-Ausland (auch in Monaco, siehe [Umsatzsteuer](umsatzsteuer.md#zusammenfassende-meldung)) bzw. als nicht steuerbare Leistung ins Drittland (Kz 45) bei einer außerhalb,
 - ist auf Englisch, mit dem Berichtszeitraum als Leistungszeitraum,
+- hat das [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) des Kontakts, sonst das aus den Firmendaten, und kein Skonto,
 - trägt bei Fremdwährung den Kurs des Monatsumsatzes, damit Rechnung und Umsatz in Euro übereinstimmen.
 
 Ein gelöschter Entwurf kommt beim Abruf nicht wieder. Keinen Entwurf gibt es ohne gewählten Kontakt, für einen Monat ohne positiven Betrag und als Kleinunternehmer (das klärst du mit deiner Steuerberatung).
