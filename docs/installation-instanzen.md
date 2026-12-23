@@ -361,7 +361,7 @@ Eine offizielle Aussage der Finanzverwaltung zum Betrieb freier Software für an
 
 ### Alle Jahre exportieren
 
-`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Auch Jahre, in denen es nur festgeschriebene Angebote oder Einträge im Änderungsprotokoll gibt, sind dabei. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
+`haben export` schreibt für jedes Jahr mit Daten das [Jahresarchiv](exporte.md#jahresexport) in einen Ordner auf dem Server, mit demselben Inhalt wie der Download, dazu `PRUEFSUMMEN.txt`. Dabei ist jedes Jahr, in dessen Archiv etwas steht, auch wenn es nur festgeschriebene Angebote, übernommene Mahnungen oder Einträge im Änderungsprotokoll sind. Der Befehl liest nur und hinterlässt keinen Eintrag im Änderungsprotokoll.
 
 > [!WARNING]
 > Die Archive enthalten die ganze Buchhaltung **unverschlüsselt**, auch wenn die Belegdateien verschlüsselt liegen. Lesen darf sie nur ihr Besitzer. Gib sie nur verschlüsselt weiter und lösche sie danach vom Server.
@@ -378,11 +378,12 @@ mkdir -m 700 export
 docker compose run --rm -v "$PWD/export:/export" --entrypoint haben app export /export
 ```
 
-**Quadlets:** `podman unshare` gibt den Ordner dem Benutzer im Container und danach dir zurück. Der Befehl braucht dieselben Secrets wie `haben-app.container`:
+**Quadlets:** `podman unshare` gibt den Ordner dem Benutzer im Container und danach dir zurück. Die drei Secrets im Aufruf braucht der Befehl immer, weitere nur in diesen Fällen:
 
 - Liegen die [Belegdateien verschlüsselt](installation-konfiguration.md#belegdateien-verschlüsseln), kommt `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY` dazu. Fehlt der Schlüssel oder ist es ein anderer, bricht der Befehl ab, bevor er etwas schreibt.
 - Mit Single Sign-on (`OIDC_ONLY=true`) kommt `--secret haben-oidc-client-secret,type=env,target=OIDC_CLIENT_SECRET` dazu.
-- Ohne die Zeile mit `haben-belege` fehlen in den Archiven alle Belegdateien.
+
+Lass die Zeile mit `haben-belege` nicht weg, sonst fehlen in den Archiven alle Belegdateien.
 
 ```bash
 mkdir -m 700 export && podman unshare chown 1000:1000 export
@@ -397,7 +398,7 @@ podman unshare chown -R 0:0 export
 
 - **Einzelne Jahre:** `--jahr 2025` hinter dem Ordner, auch mehrfach (`--jahr 2025 --jahr 2026`).
 - **Nichts wird überschrieben:** Liegt im Ordner schon ein Archiv vom selben Tag oder eine `PRUEFSUMMEN.txt`, bricht der Befehl vorher ab. Nimm für jeden Lauf einen leeren Ordner.
-- **Nach einem harten Abbruch,** etwa bei Stromausfall oder `docker kill`, kann eine unfertige `….zip.teil` liegen bleiben. Du kannst sie löschen. Nach Strg+C räumt der Befehl selbst auf.
+- **Nach einem harten Abbruch,** etwa bei Stromausfall oder `docker kill`, kann eine unfertige `….zip.teil` liegen bleiben. Du kannst sie löschen. Nach Strg+C räumt der Befehl sie selbst weg; fertige Archive bleiben, nur `PRUEFSUMMEN.txt` fehlt.
 - **Fehlende Dateien:** Lässt sich ein Beleg nicht lesen, entsteht das Archiv trotzdem. Der Befehl nennt die Datei auf stderr, und im Archiv steht sie in `FEHLER.txt`. Der Exit-Code bleibt 0. Ein Skript prüft deshalb zusätzlich jedes ZIP: `unzip -l <Datei>.zip FEHLER.txt` endet mit 0, wenn etwas fehlt.
 - **Exit-Code:** 0 heißt, alle Archive sind geschrieben. 1 heißt, der Lauf ist abgebrochen oder ein Jahr fehlt, etwa weil es über 4 GB groß ist; die übrigen Jahre sind dann trotzdem da. 2 ist ein falscher Aufruf.
 - **Prüfen:** `sha256sum -c PRUEFSUMMEN.txt` im Ordner vergleicht die ZIP-Dateien. Für die Dateien in einem ZIP liegt dort `pruefsummen.sha256` ([Prüfsummen prüfen](exporte.md#prüfsummen-prüfen)).
