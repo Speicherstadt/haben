@@ -1,9 +1,9 @@
-import { belegZahlungPosting, wirtschaftsjahrZu, zeilenFuersJournal, type Cents, type Kontenrahmen, type PostingLine } from "@haben/core";
+import { belegZahlungPosting, type Kontenrahmen } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { userMessage } from "../../errors.ts";
 import { kassenbestandProblem } from "../bank/index.ts";
-import { datevKostenstellenProblem, accountName, datumGesperrt, openBooks } from "../buchhaltung/index.ts";
+import { datevKostenstellenProblem, datumGesperrt, openBooks, vorschauZeilen, type VorschauZeile } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerAbrechnung, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { euroAmounts } from "./belegbetraege.ts";
@@ -23,13 +23,6 @@ import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts
  * Zeilen. Die Transaktion liest nur: Sie sperrt nichts und schreibt nichts.
  */
 
-export interface VorschauZeile {
-  account: string;
-  name: string;
-  debit: Cents;
-  credit: Cents;
-}
-
 export interface VorschauBuchung {
   /** Buchungstag, ISO */
   datum: string;
@@ -46,8 +39,6 @@ export type Buchungsvorschau =
       hinweis: string | null;
     }
   | { problem: string };
-
-type Firma = Awaited<ReturnType<typeof openBooks>>;
 
 export async function buchungsvorschau(id: string, input: DocumentInput): Promise<Buchungsvorschau> {
   const parsed = documentInputSchema.safeParse(input);
@@ -135,13 +126,4 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
     if (problem === undefined) throw error;
     return { problem };
   }
-}
-
-/** Die Zeilen mit den Konten des Buchungsjahrs, wie post() sie ins Journal schreibt (ohne Zeilen ohne Betrag) */
-function vorschauZeilen(firma: Firma, datum: string, herkunft: "document" | "belegzahlung", lines: PostingLine[]): VorschauZeile[] {
-  // Buchungsjahr wie in ledger.post: das Wirtschaftsjahr des Tages (#2880)
-  const jahr = wirtschaftsjahrZu(datum, { beginnMonat: firma.wirtschaftsjahrBeginn }).jahr;
-  return zeilenFuersJournal(firma.kontenrahmen, { jahr, herkunft, ursprungsjahr: null, zeilen: lines })
-    .filter((l) => l.debit !== 0 || l.credit !== 0)
-    .map((l) => ({ account: l.account, name: accountName(firma.kontenrahmen, l.account), debit: l.debit, credit: l.credit }));
 }

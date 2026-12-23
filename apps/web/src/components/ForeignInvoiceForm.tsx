@@ -18,6 +18,7 @@ import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { ForeignBookingPreview } from "./ForeignBookingPreview.tsx";
 import { ForeignInvoiceCostCenters, type ForeignCostCenters, kostenstellenText } from "./ForeignInvoiceCostCenters.tsx";
 import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { ForeignInvoiceReferences, type ForeignReferences } from "./ForeignInvoiceReferences.tsx";
@@ -188,25 +189,28 @@ export function ForeignInvoiceForm({
       return;
     }
     setError(null);
-    setFrage({
-      gross: taxes.reduce((sum, t) => sum + t.net + t.tax, 0),
-      payload: {
-        number: basics.number,
-        issueDate: basics.issueDate,
-        dueDate: basics.dueDate || undefined,
-        art: basics.art,
-        contactId,
-        taxTreatment: steuer.treatment,
-        exemptionReason: steuer.exemptionReason,
-        taxDetails: steuerDetails(steuer.treatment, steuer.foreignPlace, steuer.assetDisposal),
-        serviceFrom: basics.serviceFrom || null,
-        serviceTo: basics.serviceTo || null,
-        taxes,
-        ...referenzen,
-        ...kosten,
-      },
-    });
+    setFrage({ gross: taxes.reduce((sum, t) => sum + t.net + t.tax, 0), payload: angaben(taxes) });
   }
+
+  /** Was „Übernehmen“ schickt und woraus „So wird gebucht“ rechnet */
+  function angaben(taxes: NonNullable<ReturnType<typeof centZeilen>>) {
+    return {
+      number: basics.number,
+      issueDate: basics.issueDate,
+      dueDate: basics.dueDate || undefined,
+      art: basics.art,
+      contactId,
+      taxTreatment: steuer.treatment,
+      exemptionReason: steuer.exemptionReason,
+      taxDetails: steuerDetails(steuer.treatment, steuer.foreignPlace, steuer.assetDisposal),
+      serviceFrom: basics.serviceFrom || null,
+      serviceTo: basics.serviceTo || null,
+      taxes,
+      ...referenzen,
+      ...kosten,
+    };
+  }
+  const taxes = centZeilen(steuer.rows);
 
   return (
     <>
@@ -227,6 +231,12 @@ export function ForeignInvoiceForm({
         <TaxSection {...steuer} kleinunternehmer={read.kleinunternehmer} kleinunternehmerAmLeistungstag={kuAmLeistungstag(read, basics)} />
         <ForeignInvoiceCostCenters kostenstellen={read.kostenstellen} value={kosten} onChange={setKosten} />
         <ForeignInvoiceReferences value={referenzen} onChange={setReferenzen} />
+        <ForeignBookingPreview
+          file={file}
+          art="rechnung"
+          angaben={taxes && angaben(taxes)}
+          vorab={taxes ? undefined : "Trag Netto und Steuer je Satz ein, dann stehen hier die Buchungen."}
+        />
         <FormFooter aktion={busy ? "Übernehme …" : "Übernehmen"} busy={busy} onClose={onClose} />
       </form>
       {/* Neben dem Formular, nicht darin: Das Formular im Dialog schickte sonst auch dieses ab */}

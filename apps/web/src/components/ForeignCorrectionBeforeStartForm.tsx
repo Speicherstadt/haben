@@ -7,6 +7,7 @@ import { adoptKorrekturVorStartFn, type readForeignInvoice } from "../server/fun
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
 import { Abgelegt, BezahltFrage, Lage } from "./ForeignCorrectionBeforeStartParts.tsx";
+import { ForeignBookingPreview } from "./ForeignBookingPreview.tsx";
 import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 
@@ -106,6 +107,10 @@ export function ForeignCorrectionBeforeStartForm({
             onNewContact={setNewContactName}
             onContactSaved={(saved) => setCustomers((list) => replaceContactChoice(list, saved, "kunde"))}
           />
+        )}
+        {/* Nur bei „bezahlt“ bucht Haben; sonst gibt es nichts zu zeigen */}
+        {bezahlt && !vorStart.problem && (
+          <ForeignBookingPreview file={file} art="vorstart" angaben={{ contactId, number: p.number, issueDate: p.issueDate, bezahlt }} />
         )}
         <FormFooter aktion={vorStart.problem ? null : knopf(bezahlt, art, busy)} busy={busy} onClose={onClose} />
       </form>

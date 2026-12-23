@@ -25,14 +25,15 @@ export async function sphaereFehlt(q: Db | Tx, company: Company, { kost1Id }: Co
   return problem ? [`${problem}; wähle im Formular unter „Kostenstellen“ eine KOST1 mit Sphäre. ${SPHAERE_ANLEGEN}`] : [];
 }
 
-/** Die Positionen mit der Wahl aus dem Formular; sperrt die Kostenstellen und lehnt unbekannte und archivierte ab */
+/** Die Positionen mit der Wahl aus dem Formular; sperrt die Kostenstellen (ohne `sperren` nur lesend) und lehnt unbekannte und archivierte ab */
 export async function zugeordnetePositionen(
   tx: Tx,
   lines: RebuiltInvoice["lines"],
   { kost1Id, kost2Id }: CostCenterAssignment,
+  sperren = true,
 ): Promise<RebuiltInvoice["lines"]> {
   // Der Rückgabewert bleibt ungenutzt, die Zeile nicht: Sie sperrt vor dem ersten Audit-Eintrag, sonst verklemmt sich (Deadlock),
   // wer die Kostenstelle gerade ändert (#1978), und lehnt eine inzwischen archivierte ab
-  await loadCostCenterCodes(tx, { kost1Id, kost2Id });
+  await loadCostCenterCodes(tx, { kost1Id, kost2Id }, { sperren });
   return lines.map((line) => ({ ...line, kost1Id, kost2Id }));
 }

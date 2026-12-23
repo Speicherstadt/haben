@@ -45,6 +45,7 @@ export { anlagenFuerBwa, fahrzeugeFuerBwa } from "./assets-bwa.ts";
 export { bookDepreciation, bookDepreciationInTx } from "./assets-buchen.ts";
 export { assetWithdrawalsForMonth } from "./asset-entnahme.ts";
 export { assetImportStichtagProblem, insertImportedAssets, planAssetCandidates, planAssetImport } from "./asset-import.ts";
+export { vorschauZeilen, type VorschauZeile } from "./vorschau-zeilen.ts";
 export { accountName, buchungenZu, buchungenZumArchivbeleg, knownAccounts, loadJournal, transitBalance, type BuchungVerweis } from "./journal.ts";
 export {
   searchBuchhaltung,
@@ -63,6 +64,7 @@ export {
   ledgerVonBisSchema,
   openBooks,
   post,
+  type Posting,
   saldenliste,
   uebernahmen,
   type LedgerRange,

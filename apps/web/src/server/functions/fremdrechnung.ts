@@ -17,6 +17,8 @@ import {
   type ForeignCorrectionInput,
   foreignInvoiceProposal,
   type ForeignInvoiceInput,
+  UEBERNAHME_ARTEN,
+  uebernahmeVorschau,
   UmsatzgrenzeError,
 } from "../modules/rechnungen/index.ts";
 
@@ -77,6 +79,23 @@ function postfachOf(data: unknown): string | null {
   if (!parsed.success) throw new UserError("Unbekannter Eintrag unter „Zu übernehmen“.");
   return parsed.data;
 }
+
+/**
+ * „So wird gebucht“ (#3743): die Buchungen aus dem Stand des Formulars, gespeichert wird nichts. Datei als Original, Art und
+ * Angaben als JSON im Feld `vorschau`.
+ */
+export const previewForeignAdoption = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    const { file, parsed } = fileWithJson(data, "vorschau");
+    const vorschau = z.object({ art: z.enum(UEBERNAHME_ARTEN), angaben: z.record(z.string(), z.unknown()) }).safeParse(parsed);
+    if (!vorschau.success) throw new UserError("Angaben zur Rechnung fehlen.");
+    return { file, ...vorschau.data };
+  })
+  .handler(async ({ data }) => {
+    const file = { bytes: new Uint8Array(await data.file.arrayBuffer()), filename: data.file.name, mimeType: data.file.type };
+    return uebernahmeVorschau(data.art, data.angaben, file, { umsatzStand: kleinunternehmerStand, startInHaben });
+  });
 
 /** Legt die geprüfte Rechnung an: Datei als Original, Angaben als JSON im Feld `rechnung` */
 export const adoptForeignInvoiceFn = createServerFn({ method: "POST" })
