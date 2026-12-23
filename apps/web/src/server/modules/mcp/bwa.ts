@@ -16,6 +16,7 @@ import {
 } from "@haben/core";
 import { z } from "zod";
 import { auswahl, bwaJahr, type BwaWahl } from "../../../lib/bwa-auswahl.ts";
+import { ziel, type Ziel } from "../../../lib/bwa-unvollstaendig.ts";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { db } from "../../db/index.ts";
 import { type BwaBericht, bwaBericht, bwaWarum } from "../auswertungen/index.ts";
@@ -59,6 +60,9 @@ function seitenLink({ jahr, art, vergleich }: BwaWahl, zeile: string | undefined
   const params = new URLSearchParams({ jahr: String(jahr), zeitraum: art, vergleich, ...(zeile ? { zeile } : {}) });
   return link(`/auswertungen/bwa?${params}`);
 }
+
+/** Ziel eines Hinweises zu Unvollständigem wie der Knopf der Seite, mit Konto bzw. Filter */
+const zielLink = ({ to, search }: Ziel) => link(search ? `${to}?${new URLSearchParams(search)}` : to);
 
 const warumAntwort = (w: Warum) => ({
   betrag: euro(w.betrag),
@@ -120,7 +124,7 @@ function berichtAntwort(b: BwaBericht) {
       };
     }),
     hinweise: [...(b.vergleichHinweis ? [b.vergleichHinweis] : []), ...(b.afaAnteilig ? [BWA_AFA_ANTEILIG] : [])],
-    unvollstaendig: b.unvollstaendig.hinweise.map((h) => ({ hinweis: unvollstaendigText(h, b.zeitraum), art: h.ton, link: link(h.link) })),
+    unvollstaendig: b.unvollstaendig.hinweise.map((h) => ({ hinweis: unvollstaendigText(h, b.zeitraum), art: h.ton, link: zielLink(ziel(h, b.zeitraum)) })),
   };
 }
 
