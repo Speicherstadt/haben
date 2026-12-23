@@ -87,7 +87,7 @@ export const extractionSchema = z.object({
     .describe(
       "Die erkennbaren Zeilen des Belegs; bei einer Abrechnung die Kostenzeilen des Zeitraums (Netto plus Steuer ergibt den Aufwand, nicht den Saldo); null, wenn der Beleg keine Zeilen erkennen lässt",
     ),
-  // Abrechnung über einen Zeitraum mit Vorauszahlungen (#3005): die drei Zeilen, aus denen sich der Betrag ergibt
+  // Abrechnung über einen Zeitraum, auch ohne Vorauszahlungen (#3005, #3767): die drei Zeilen, aus denen sich der Betrag ergibt
   abrechnung: abrechnungSchema,
   kategorie: z.enum(BELEGKATEGORIEN),
   // § 13b steht als Hinweis auf dem Beleg; die Wahl am Beleg bleibt bestehen und geht vor

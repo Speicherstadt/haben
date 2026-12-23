@@ -271,6 +271,23 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     });
   });
 
+  it("auch eine einzelne Zahlung in abrechnung zählt als Zeitraum-Abrechnung (#3767)", () => {
+    // Die Grenze ist „mindestens ein nicht-null-Wert“ (docs/belege.md:288): eine nichtleere Zahlungsliste genügt,
+    // auch wenn der Rechenweg ohne Aufwand keinen Betrag bildet.
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0821",
+      abrechnung: { aufwand: null, zahlungen: ["100.00"], saldo: null },
+    });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: "2026-0821",
+      angekuendigterAbschlag: false,
+    });
+  });
+
   it("ein Nicht-Objekt in abrechnung zählt nicht: der Abschlagsplan behält den Hinweis (#3767)", () => {
     const einordnung = belegEinordnung({
       keinBeleg: false,

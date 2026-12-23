@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { describe, expect, it } from "vitest";
 import { abrechnungSchema } from "./extraction-abrechnung.ts";
-import { EXTRACTION_INSTRUCTIONS } from "./extraction-schema.ts";
+import { EXTRACTION_INSTRUCTIONS, extractionSchema } from "./extraction-schema.ts";
 
 /*
  * Der Auftrag an die Auslesung für die Nummer eines Anschreibens (#3007, #3011). Ein Versorger druckt in einem
@@ -64,6 +65,9 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
     // Die Feldbeschreibung sagte früher „mit Vorauszahlungen oder Abschlägen“; dann durfte die Auslesung bei einer
     // Jahresabrechnung ohne bisherige Vorauszahlungen `abrechnung` auf null lassen und die Ausnahme vom Hinweis griffe nicht.
     expect(abrechnungSchema.description).toContain("auch ohne Vorauszahlungen");
+    // Ans Modell geht das JSON-Schema der Auslesung; die Beschreibung muss dort am Feld `abrechnung` stehen bleiben.
+    const schema = z.toJSONSchema(extractionSchema) as { properties?: Record<string, { description?: string }> };
+    expect(schema.properties?.abrechnung?.description).toContain("auch ohne Vorauszahlungen");
   });
 });
 

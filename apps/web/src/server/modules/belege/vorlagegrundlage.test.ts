@@ -224,6 +224,12 @@ describe.skipIf(!testDatabaseUrl)("Vorlagegrundlagen (Postgres, #3298)", () => {
         extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: null, saldo: "0.00" } },
         erwartet: false,
       },
+      // Auch eine nichtleere Zahlungsliste allein genügt
+      {
+        extra: "abrechnung-nur-zahlung",
+        extraction: { ...HINWEIS, abrechnung: { aufwand: null, zahlungen: ["100.00"], saldo: null } },
+        erwartet: false,
+      },
       // Ein Nicht-Objekt zählt nicht als Abrechnung
       { extra: "abrechnung-kein-objekt", extraction: { ...HINWEIS, abrechnung: "119.00" }, erwartet: true },
       // Legacy-Antwort ohne das Feld `abrechnung`
