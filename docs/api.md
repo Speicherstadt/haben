@@ -45,15 +45,15 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 
 | Recht | Erlaubt |
 | --- | --- |
-| `kontakte:lesen` | `GET /kontakte`, `GET /kontakte/{id}`, `GET /tags` |
+| `kontakte:lesen` | `GET /kontakte`, `GET /kontakte/{id}`, `GET /kontakte/nummernkreis`, `GET /tags` |
 | `kontakte:schreiben` | dazu `POST /kontakte`, `PATCH /kontakte/{id}` |
 | `mandate:lesen` | `GET /kontakte/{id}/mandate`, `GET /mandate/{id}` |
 | `mandate:schreiben` | dazu `POST /kontakte/{id}/mandate`, `POST /mandate/{id}/widerruf` |
-| `rechnungen:lesen` | `GET /rechnungen`, `GET /rechnungen/{id}`, `GET /rechnungen/{id}/pdf`, `GET /rechnungen/{id}/mahnungen` samt PDF, `GET /rechnungen/{id}/anhaenge`, `GET /rechnungen/wiederkehrend`, `GET /rechnungen/wiederkehrend/{id}` |
+| `rechnungen:lesen` | `GET /rechnungen`, `GET /rechnungen/{id}`, `GET /rechnungen/{id}/pdf`, `GET /rechnungen/{id}/mahnungen` samt PDF, `GET /rechnungen/{id}/anhaenge`, `GET /rechnungen/nummernkreis`, `GET /rechnungen/wiederkehrend`, `GET /rechnungen/wiederkehrend/{id}` |
 | `rechnungen:entwuerfe` | dazu `POST /rechnungen`, `PATCH /rechnungen/{id}`, `DELETE /rechnungen/{id}`, `POST /rechnungen/{id}/anhaenge`, `DELETE /rechnungen/{id}/anhaenge/{anhangId}`, `POST /angebote/{id}/rechnung`, `POST /auftragsbestaetigungen/{id}/rechnung` |
 | `rechnungen:festschreiben` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/festschreiben` (nur Entwürfe der gewählten Quelle; unbezahlte nur mit **Auch unbezahlte Entwürfe festschreiben**) |
 | `rechnungen:mahnen` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/mahnungen` (nur Rechnungen der gewählten Quelle, [Mahnen](api-mahnen.md)) |
-| `rechnungen:extern` | `POST /rechnungen/extern`, `GET /rechnungen/extern/{id}` |
+| `rechnungen:extern` | `POST /rechnungen/extern`, `GET /rechnungen/extern/{id}`, `GET /rechnungen/nummernkreis` |
 | `rechnungen:vorlagen-anlegen` | `POST /rechnungen/wiederkehrend` |
 | `rechnungen:vorlagen-bearbeiten` | `PATCH /rechnungen/wiederkehrend/{id}`, `DELETE /rechnungen/wiederkehrend/{id}` |
 | `angebote:lesen` | `GET /angebote`, `GET /angebote/{id}`, `GET /angebote/{id}/pdf` |
@@ -406,6 +406,31 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 - **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`). `herkunft` ist `email`, `api` oder `beleg` (aus einer im Beleg-Upload übernommenen Gutschrift).
 - **Verwendungszweck:** `GET /rechnungen` und `GET /rechnungen/{id}` nennen ihn als `paymentReference`. Bei eigenen Rechnungen ist er leer, und `POST /rechnungen` nimmt ihn nicht an: Deren E-Rechnung nennt als Verwendungszweck die Rechnungsnummer.
 
+## Nummernkreise
+
+Schreibt ein anderes Programm Rechnungen oder Kundennummern im selben Format wie Haben, fragt es vorher den Stand ab. Beide Endpunkte zeigen nur eine **Vorschau**: Sie vergeben und reservieren nichts, und bis zum Festschreiben oder Anlegen kann sich die nächste Nummer ändern.
+
+```sh
+curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{
+  "date": "2027-03-01",
+  "format": "RE-{JJJJ}-{NNNN}",
+  "running": false,
+  "perCustomer": false,
+  "circle": 2027,
+  "last": 41,
+  "next": "RE-2027-0042",
+  "lastInvoice": { "number": "RE-2027-0041", "issueDate": "2027-02-26" }
+}
+```
+
+- **Rechnungen:** `date` ist das Rechnungsdatum (Vorgabe heute), `last` der Stand des [Zählers](einrichtung.md#zähler) und `lastInvoice` die zuletzt in Haben festgeschriebene Rechnung des Kreises. Nach einer von Hand gesetzten nächsten Nummer oder einer übernommenen Fremdrechnung ist `last` höher als sie. Was noch unter **Zu übernehmen** wartet, zählt nicht.
+- **Zähler je Kunde:** Ist `perCustomer` `true`, liefert `contactId` den Kreis des Kunden; ohne sie bleibt `{KUNDENNR}` in `next` stehen. Ist der Zähler je Kunde aus oder der Kontakt unbekannt, kommt `422`.
+- **Kundennummern:** `GET /kontakte/nummernkreis` liefert `format`, `next` (den Zähler), `preview` (die Nummer, die `POST /kontakte` ohne `kundennummer` jetzt vergäbe; ohne Format `null`) und `highest` (die höchste vergebene im Format, auch von Hand vergebene und archivierte).
+
 ## Wiederkehrende Rechnungen
 
 `GET /rechnungen/wiederkehrend` listet alle Vorlagen, aktive zuerst, dann nach dem nächsten Termin, bei gleichem Termin nach dem Namen der Vorlage; `contactId` und `status` grenzen die Liste ein. `GET /rechnungen/wiederkehrend/{id}` liefert eine Vorlage. Beide nennen Kunde, Positionen, Intervall, nächsten Termin (`nextDate`), Enddatum, letzte Ausführung (`lastRunAt`) und `status`: `aktiv`, `pausiert` oder `beendet` (Enddatum erreicht). Jede Rechnung aus einer Vorlage trägt `recurringId` und den Termin `recurringDate`; `GET /rechnungen?recurringId=…` listet alle Rechnungen einer Vorlage.
@@ -749,7 +774,7 @@ Die Antwort (`201`):
 
 - Der Zugang ist standardmäßig aus. Tokens laufen nach 30, 90 oder 365 Tagen ab und lassen sich einzeln widerrufen. Gespeichert ist nur ihr SHA-256-Hash.
 - Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur beim [Festschreiben](#festschreiben-und-versenden) mit `rechnungen:festschreiben`, das von Hand angelegte Entwürfe nicht anfasst, und beim [Buchen von Belegen](api-buchen.md) mit `belege:buchen`, nur mit der gelesenen `version`.
-    - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand, nicht `GET /rechnungen`.
+    - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand und den [Nummernkreis](#nummernkreise), nicht `GET /rechnungen`.
     - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen; `belege:bearbeiten` ändert ungebuchte Belege und bucht nichts.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
     - `uebersicht:lesen` liest nur, was die [Übersicht](api-uebersicht.md) nennt, keine PDFs und keine einzelnen Bankumsätze.
