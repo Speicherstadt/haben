@@ -5,9 +5,9 @@ import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { NACHWEIS_MAX, NACHWEIS_MIN } from "../../../lib/elster.ts";
+import { EINGANG_BESTAETIGT, NACHWEIS_MAX, NACHWEIS_MIN } from "../../../lib/elster.ts";
 import { mitSendesperre } from "./elster-gateway.ts";
-import { type Abgabeart, type AbgabeName, type Sendestand, ungeklaert, zeitpunkt } from "./unklar.ts";
+import { type Abgabeart, type AbgabeName, type Sendestand, ungeklaert } from "./unklar.ts";
 
 export const klaerungSchema = z.object({
   id: z.uuid(),
@@ -24,28 +24,29 @@ export type Klaerung = z.output<typeof klaerungSchema>;
 /** Je Art, wie ihr gesendeter Stand festgeschrieben wird; der Typ verlangt jede Art */
 export type Abgabearten = { [A in AbgabeName]: Abgabeart<never, A> };
 
-/** Anstelle der verlorenen Antwort von ERiC: angekommen laut Nachweis, ohne Transferticket und Protokoll */
-const bestaetigt = (am: Date, nachweis: string): ElsterResult => ({
-  ok: true,
-  code: 0,
-  message: `Gesendet am ${zeitpunkt(am)}. Die Antwort ging verloren, der Eingang ist bestätigt: ${nachweis}`,
+/** Anstelle der verlorenen Antwort von ERiC, ohne Transferticket und Protokoll */
+const ergebnisLautNachweis = ({ ergebnis, nachweis }: Klaerung): ElsterResult => ({
+  ...(ergebnis === "angekommen"
+    ? { ok: true, code: 0, message: `${EINGANG_BESTAETIGT}: ${nachweis}` }
+    : { ok: false, code: -1, message: `Nicht angekommen: ${nachweis}` }),
   responseXml: "",
   serverResponseXml: "",
 });
 
-/** Schreibt die Abgabe mit dem gespeicherten Stand fest, wie es nach dem Senden geschehen wäre */
-async function nachtragen(tx: Tx, abgaben: Abgabearten, { ciphertext, am }: { ciphertext: Uint8Array; am: Date }, nachweis: string): Promise<string | null> {
+/** Protokolliert den gespeicherten Stand, wie es nach dem Senden geschehen wäre, und schreibt eine angekommene Abgabe fest */
+async function nachtragen(tx: Tx, abgaben: Abgabearten, { ciphertext, am }: { ciphertext: Uint8Array; am: Date }, result: ElsterResult) {
   const { art, xml, daten } = JSON.parse(new TextDecoder().decode(decrypt(ciphertext))) as Sendestand;
-  const hinweis = await abgaben[art].protokollieren(tx, { vorgang: "send", result: bestaetigt(am, nachweis), xml, daten: daten as never, am });
+  const hinweis = await abgaben[art].protokollieren(tx, { vorgang: "send", result, xml, daten: daten as never, am });
   return hinweis ?? null;
 }
 
 /**
- * Klärt eine unklare Übermittlung (#2941). „Angekommen“ schreibt die Abgabe fest, wie es nach dem Senden geschehen wäre, mit
- * den Werten und dem XML von damals; gesendet wird nichts. „Nicht angekommen“ gibt das Senden frei. Beides steht mit Nutzer,
- * Zeit und Nachweis im Audit-Log. Unter der Sendesperre der Abgabe, damit nicht zwei Tabs verschieden antworten.
+ * Klärt eine unklare Übermittlung (#2941) und trägt sie mit den Werten und dem XML von damals im Verlauf nach; gesendet wird
+ * nichts. „Angekommen“ schreibt die Abgabe fest, „nicht angekommen“ gibt das Senden frei. Beides steht mit Nutzer, Zeit und
+ * Nachweis im Audit-Log. Unter der Sendesperre der Abgabe, damit nicht zwei Tabs verschieden antworten.
  */
-export async function klaereUebermittlung(actor: string, { id, ergebnis, nachweis }: Klaerung, abgaben: Abgabearten): Promise<string | null> {
+export async function klaereUebermittlung(actor: string, klaerung: Klaerung, abgaben: Abgabearten): Promise<string | null> {
+  const { id, ergebnis, nachweis } = klaerung;
   const j = schema.elsterJobs;
   const [auftrag] = await db.select({ sperre: j.lockKey }).from(j).where(eq(j.id, id));
   if (!auftrag?.sperre) throw new UserError("Diese Übermittlung ist nicht bekannt.");
@@ -58,7 +59,7 @@ export async function klaereUebermittlung(actor: string, { id, ergebnis, nachwei
         .for("update");
       if (!offen?.ciphertext || !offen.am) throw new UserError("Diese Übermittlung ist schon geklärt. Lade die Seite neu.");
       const { ciphertext, am } = offen;
-      const hinweis = ergebnis === "angekommen" ? await nachtragen(tx, abgaben, { ciphertext, am }, nachweis) : null;
+      const hinweis = await nachtragen(tx, abgaben, { ciphertext, am }, ergebnisLautNachweis(klaerung));
       await tx
         .update(j)
         .set({

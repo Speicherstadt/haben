@@ -17,6 +17,7 @@ export {
   SENDEN,
   signatur,
   uebermitteln,
+  mitSendesperre,
   underSendLock,
   zugang,
   type ElsterVorgang,

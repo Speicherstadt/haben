@@ -31,7 +31,8 @@ export interface Versuch<T> {
 
 /**
  * Eine Art von Abgabe und wie ihr Versuch protokolliert und bei Erfolg festgeschrieben wird. `daten` trägt alles, was das
- * Protokoll braucht, als JSON: Nach einem Neustart kommt es aus dem Auftrag.
+ * Protokoll braucht, als JSON: Nach einem Neustart kommt es aus dem Auftrag, auch aus einer älteren Version. Wer `daten`
+ * ändert, liest den alten Aufbau weiter.
  */
 export interface Abgabeart<T, A extends AbgabeName = AbgabeName> {
   art: A;
@@ -121,7 +122,7 @@ export async function unklareUebermittlungen<K extends string>(sperren: Record<K
 
 export const unklareUebermittlung = async (sperre: string): Promise<UnklareUebermittlung | null> => (await unklareUebermittlungen({ sperre })).sperre;
 
-export const zeitpunkt = (am: Date) => `${am.toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium", timeStyle: "short" })} Uhr`;
+const zeitpunkt = (am: Date) => `${am.toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium", timeStyle: "short" })} Uhr`;
 
 /** Lehnt das echte Senden und Vermerken ab, solange eine frühere Übermittlung derselben Abgabe unklar ist */
 export async function unklareAblehnen(sperre: string): Promise<void> {

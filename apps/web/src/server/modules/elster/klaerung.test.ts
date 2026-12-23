@@ -82,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Unklare ELSTER-Übermittlung klären (Postgre
         text: nachricht.text,
         transfer_ticket: null,
         request_xml: xml,
-        message: expect.stringContaining(NACHWEIS),
+        message: `Eingang bestätigt: ${NACHWEIS}`,
       },
     ]);
     expect(await elster.unklareUebermittlung(sperre())).toBeNull();
@@ -91,11 +91,13 @@ describe.skipIf(!testDatabaseUrl)("Unklare ELSTER-Übermittlung klären (Postgre
     expect(gesendet).toHaveLength(1);
   });
 
-  it("„nicht angekommen“ hält keine Sendung fest und gibt das Senden frei", async () => {
-    const { id } = await abbrechen();
+  it("„nicht angekommen“ steht als Fehler mit dem XML von damals im Verlauf und gibt das Senden frei", async () => {
+    const { id, xml } = await abbrechen();
     await elster.unklareUebermittlung(sperre());
     await klaeren(id, "nicht-angekommen");
-    expect(await sql`select id from elster_messages`).toHaveLength(0);
+    expect(await sql`select kind, ok, request_xml, message from elster_messages`).toEqual([
+      { kind: "send", ok: false, request_xml: xml, message: `Nicht angekommen: ${NACHWEIS}` },
+    ]);
     const { client, gesendet } = zaehlend();
     expect((await senden(client)).ok).toBe(true);
     expect(gesendet).toHaveLength(1);

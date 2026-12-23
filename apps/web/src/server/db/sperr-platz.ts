@@ -1,6 +1,6 @@
 /**
- * Grenze für Vorgänge, die unter einer Sperre auf weiteren Verbindungen arbeiten, etwa der Versand je Rechnung unter
- * `underSendLock` (modules/elster). Deren Transaktion belegt eine Verbindung, solange die Arbeit läuft, und die Arbeit braucht
+ * Grenze für Vorgänge, die unter einer Sperre auf weiteren Verbindungen arbeiten: alles unter der Sendesperre
+ * (`mitSendesperre`, modules/elster). Deren Transaktion belegt eine Verbindung, solange die Arbeit läuft, und die Arbeit braucht
  * weitere aus demselben Pool (10, index.ts). Hielten so viele Sperren den Pool, wie er Verbindungen hat, warteten alle
  * aufeinander; darum warten weitere Aufrufe hier, ohne Verbindung.
  *

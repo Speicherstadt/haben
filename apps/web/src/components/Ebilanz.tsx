@@ -8,7 +8,7 @@ import { submitEbilanzFn } from "../server/functions/abschluss.ts";
 import type { UnklareUebermittlung } from "../server/modules/elster/index.ts";
 import { ElsterSubmit, type ElsterSetup } from "./ElsterSubmit.tsx";
 import { ERST_KLAEREN, UebermittlungKlaeren } from "./UebermittlungKlaeren.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "./HistoryList.tsx";
+import { HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "./HistoryList.tsx";
 import { AbschlussVermerk, type AbschlussVermerkStand } from "./abschluss/AbschlussVermerk.tsx";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { useElsterAuftrag } from "../lib/use-elster-auftrag.ts";
@@ -194,7 +194,7 @@ function Verlauf({ history }: { history: EbilanzEntry[] }) {
       entries={history.map((entry) => ({
         id: entry.id,
         title: ELSTER_KIND_LABEL[entry.kind],
-        facts: [entry.transferTicket && `Ticket ${entry.transferTicket}`],
+        facts: [outcomeTicket(entry)],
         error: outcomeError(entry),
         protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
         status: outcomeStatus(entry.ok, entry.createdAt),

@@ -4,7 +4,7 @@ import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
 import { ERST_KLAEREN, UebermittlungKlaeren } from "../../../components/UebermittlungKlaeren.tsx";
-import { type HistoryEntry, HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { type HistoryEntry, HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "../../../components/HistoryList.tsx";
 import { Trait } from "../../../components/Status.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
@@ -241,7 +241,7 @@ function zmHistory(data: Data): HistoryEntry[] {
     (entry): HistoryEntry => ({
       id: entry.id,
       title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
-      facts: [zeilenZahl(entry.zeilen.length), entry.transferTicket && `Ticket ${entry.transferTicket}`],
+      facts: [zeilenZahl(entry.zeilen.length), outcomeTicket(entry)],
       error: outcomeError(entry),
       protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
       status: outcomeStatus(entry.ok, entry.createdAt),

@@ -95,8 +95,8 @@ So klärst du es:
 
 1. Beim Finanzamt nachfragen, ob die Abgabe angekommen ist, bei der Zusammenfassenden Meldung beim Bundeszentralamt für Steuern.
 2. **Klären** öffnen und das Ergebnis wählen:
-    - **… angekommen**, etwa „Beim Finanzamt angekommen“: Haben schreibt die Abgabe mit den damals gesendeten Werten fest, auch wenn sich die Buchungen seitdem geändert haben, und sendet nichts. Als Tag der Abgabe gilt der des Sendens. Transferticket und Protokoll-PDF fehlen im Verlauf, sie gingen mit der Antwort von ELSTER verloren.
-    - **Nicht angekommen:** Das Senden ist wieder frei. Lag die Abgabe doch schon vor, ist sie danach doppelt. Der abgebrochene Versuch steht nicht im Verlauf.
+    - **… angekommen**, etwa „Beim Finanzamt angekommen“: Haben schreibt die Abgabe mit den damals gesendeten Werten fest, auch wenn sich die Buchungen seitdem geändert haben, und sendet nichts. Als Tag der Abgabe gilt der des Sendens. Im Verlauf steht statt Transferticket und Protokoll-PDF dein Nachweis, sie gingen mit der Antwort von ELSTER verloren.
+    - **Nicht angekommen:** Das Senden ist wieder frei. Lag die Abgabe doch schon vor, ist sie danach doppelt. Der abgebrochene Versuch steht mit deinem Nachweis als Fehler im Verlauf.
 3. Als **Nachweis** eintragen, wer es wann bestätigt hat, etwa „Telefonat mit dem Finanzamt am 23.12.2026“.
 4. **Als übermittelt vermerken** oder **Senden wieder freigeben** klicken.
 

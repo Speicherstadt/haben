@@ -3,6 +3,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
+import { mitSperrPlatz } from "../../db/sperr-platz.ts";
 import { UserError } from "../../errors.ts";
 import { recordElsterSubmission } from "../../metriken.ts";
 import { type Abgabeart, sendestandErledigt, sendestandSpeichern, unklareAblehnen } from "./unklar.ts";
@@ -111,10 +112,16 @@ export async function underSendLock<T>(key: string, vorgang: ElsterVorgang, work
 }
 
 /**
- * Die Sendesperre allein, für das Klären. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen:
- * Das Protokoll einer erfolgten Übermittlung darf nicht mit einem späteren Fehler zurückgerollt werden.
+ * Die Sendesperre allein, für das Klären. Weil sie neben der Arbeit eine eigene Verbindung belegt, gibt es dafür nur wenige
+ * Plätze (`mitSperrPlatz`); unter der Sperre keine zweite nehmen, sonst warten die Plätze aufeinander.
  */
-export async function mitSendesperre<T>(key: string, work: () => Promise<T>): Promise<T> {
+export const mitSendesperre = <T>(key: string, work: () => Promise<T>): Promise<T> => mitSperrPlatz(() => unterSperre(key, work));
+
+/**
+ * Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen: Das Protokoll einer erfolgten Übermittlung
+ * darf nicht mit einem späteren Fehler zurückgerollt werden.
+ */
+async function unterSperre<T>(key: string, work: () => Promise<T>): Promise<T> {
   let arbeit: Promise<T> | undefined;
   let sperrFehler: unknown;
   try {

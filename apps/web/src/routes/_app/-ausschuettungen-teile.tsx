@@ -10,7 +10,7 @@ import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { type getAusschuettungen, reverseAusschuettungFn, submitKapEStFn } from "../../server/functions/ausschuettung.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "../../components/HistoryList.tsx";
+import { HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "../../components/HistoryList.tsx";
 import { Status } from "../../components/Status.tsx";
 import { EmpfaengerTabelle, faelligkeit } from "./-ausschuettungen-neu.tsx";
 import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
@@ -118,7 +118,7 @@ export function AusschuettungCard({ data, a }: { data: Data; a: Ausschuettung })
             entries={a.history.map((h) => ({
               id: h.id,
               title: ELSTER_KIND_LABEL[h.kind],
-              facts: [h.transferTicket && `Ticket ${h.transferTicket}`],
+              facts: [outcomeTicket(h)],
               error: outcomeError(h),
               protocolHref: h.ok && h.kind !== "validate" ? `/api/protokoll/${h.id}` : undefined,
               status: outcomeStatus(h.ok, h.createdAt),

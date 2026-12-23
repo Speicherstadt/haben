@@ -7,7 +7,7 @@ import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { ElsterSubmit, type ElsterSetup } from "../ElsterSubmit.tsx";
 import { ERST_KLAEREN, UebermittlungKlaeren } from "../UebermittlungKlaeren.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "../HistoryList.tsx";
+import { HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "../HistoryList.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatDauerfrist, submitVatDauerfrist, type getVatPeriod } from "../../server/functions/vat.ts";
 import { Field } from "../Field.tsx";
@@ -168,7 +168,7 @@ function Verlauf({ overview: { year, submissions } }: { overview: Overview }) {
       entries={submissions.map((entry) => ({
         id: entry.id,
         title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
-        facts: [entry.kz38 !== null && `Kz 38 ${formatEuro(entry.kz38)}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+        facts: [entry.kz38 !== null && `Kz 38 ${formatEuro(entry.kz38)}`, outcomeTicket(entry)],
         error: outcomeError(entry),
         protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
         status: outcomeStatus(entry.ok, entry.createdAt),

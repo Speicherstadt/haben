@@ -5,7 +5,7 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { ELSTER_KIND_LABEL, filingState, jahresergebnisFakt } from "../../../lib/elster.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "../../../components/HistoryList.tsx";
 import { TaxReturnCard } from "../../../components/jahreserklaerung/TaxReturnCard.tsx";
 import { cardIssues, sperrgrund } from "../../../components/jahreserklaerung/TaxReturnIssues.tsx";
 import { ErklaerteZeilen } from "../../../components/jahreserklaerung/ErklaerteZeilen.tsx";
@@ -138,7 +138,7 @@ export function History({ data }: { data: Data }) {
           entries={data.history.map((entry) => ({
             id: entry.id,
             title: FORM_LABEL[entry.form],
-            facts: [`${ELSTER_KIND_LABEL[entry.kind]}${entry.correctsId ? " (Berichtigung)" : ""}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+            facts: [`${ELSTER_KIND_LABEL[entry.kind]}${entry.correctsId ? " (Berichtigung)" : ""}`, outcomeTicket(entry)],
             error: outcomeError(entry),
             protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
             status: outcomeStatus(entry.ok, entry.createdAt),

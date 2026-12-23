@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { EINGANG_BESTAETIGT } from "../lib/elster.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { Status, type StatusEmphasis, type StatusTone } from "./Status.tsx";
 import { TrimmedList } from "./TrimmedList.tsx";
@@ -38,6 +39,12 @@ export function outcomeStatus(ok: boolean, at: Date | string): HistoryStatus {
 /** Fehlercode und Meldung eines fehlgeschlagenen Versuchs, sonst nichts */
 export const outcomeError = (entry: { ok: boolean; code: number; message: string }): HistoryEntry["error"] =>
   entry.ok ? undefined : { code: entry.code, message: entry.message };
+
+/** Womit eine Übermittlung belegt ist: das Transferticket oder, nach einer Klärung (#2941), der Nachweis des Eingangs */
+export function outcomeTicket({ ok, message, transferTicket }: { ok: boolean; message: string; transferTicket: string | null }): string | null {
+  if (transferTicket) return `Ticket ${transferTicket}`;
+  return ok && message.startsWith(EINGANG_BESTAETIGT) ? message : null;
+}
 
 /** Die Angaben unter dem Titel als ein Text; null, wenn keine da ist */
 export function factsText(facts: HistoryEntry["facts"]): string | null {

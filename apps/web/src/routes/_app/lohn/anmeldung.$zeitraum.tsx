@@ -20,7 +20,7 @@ import { useState } from "react";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
 import { ERST_KLAEREN, UebermittlungKlaeren } from "../../../components/UebermittlungKlaeren.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "../../../components/HistoryList.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { ELSTER_KIND_LABEL, elsterNotice, zahllastFakt, type ElsterKind } from "../../../lib/elster.ts";
@@ -368,7 +368,7 @@ function Senden({ data }: { data: Data }) {
             entries={data.submissions.map((entry) => ({
               id: entry.id,
               title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
-              facts: [`Kz 83 ${formatEuro(entry.kennzahlen.kz83)}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+              facts: [`Kz 83 ${formatEuro(entry.kennzahlen.kz83)}`, outcomeTicket(entry)],
               error: outcomeError(entry),
               protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
               status: outcomeStatus(entry.ok, entry.createdAt),

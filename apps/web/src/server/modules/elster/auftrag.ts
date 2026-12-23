@@ -42,11 +42,18 @@ const aktiveAuftraege = new Set<string>();
 const MAX_AUFTRAEGE = 2;
 
 export const UNKLAR =
-  "Der Server wurde während der Übermittlung neu gestartet. Ob ELSTER die Daten erhalten hat, ist unbekannt. Kläre das, bevor du erneut sendest.";
+  "Der Server wurde während der Übermittlung neu gestartet. Ob ELSTER die Daten erhalten hat, ist unbekannt. Frag beim Empfänger nach, bevor du erneut sendest.";
 const ABGEBROCHEN = "Der Server wurde während des Vorgangs neu gestartet. Bitte erneut versuchen.";
 
-/** Der Auftrag, zu dem die gerade laufende Arbeit gehört; das Gateway hält an ihm fest, was es sendet (unklar.ts) */
-const arbeitVon = new AsyncLocalStorage<string>();
+/**
+ * Der Auftrag, zu dem die gerade laufende Arbeit gehört; das Gateway hält an ihm fest, was es sendet (unklar.ts). Auf
+ * globalThis wie in db/actor.ts, weil Nitro-Plugins und SSR-Bundle je eine Kopie dieser Datei haben: Fände das Gateway den
+ * Auftrag nicht, wäre nach einem Neustart nichts zu klären.
+ */
+const KEY = Symbol.for("haben.elsterAuftrag");
+const store = globalThis as { [KEY]?: AsyncLocalStorage<string> };
+store[KEY] ??= new AsyncLocalStorage<string>();
+const arbeitVon = store[KEY];
 export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore();
 
 /**
