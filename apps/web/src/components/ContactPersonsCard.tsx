@@ -10,9 +10,9 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Trait } from "./Status.tsx";
 
 /**
- * Ansprechpartner eines Kontakts (#424): Name, Anrede, E-Mail, Telefon und Funktion. Im Entwurf von Rechnung und Angebot wählbar;
- * im PDF steht „z. Hd. <Name>“, in der E-Rechnung der Name als BT-56. Die Anrede setzt nur {anrede} im Text des Belegs ein (#3129). Löschen lässt sich
- * eine Person nur, solange sie auf keinem Angebot und keiner Rechnung steht (#3832), sonst nur deaktivieren.
+ * Ansprechpartner eines Kontakts (#424): Name, Anrede, E-Mail, Telefon und Funktion. Im Entwurf von Rechnung und Angebot wählbar
+ * und in der Vorlage einer wiederkehrenden Rechnung (#3465); im PDF steht „z. Hd. <Name>“, in der E-Rechnung der Name als BT-56. Die Anrede setzt nur {anrede} im Text des Belegs ein (#3129). Löschen lässt sich
+ * eine Person nur, solange sie auf keinem Angebot, keiner Rechnung und in keiner Vorlage steht (#3832), sonst nur deaktivieren.
  */
 
 export type ContactPersonRow = {
@@ -23,7 +23,7 @@ export type ContactPersonRow = {
   funktion: string;
   anrede: string;
   deactivatedAt: string | null;
-  /** Steht auf einem Angebot oder einer Rechnung, auch als Entwurf */
+  /** Steht auf einem Angebot oder einer Rechnung, auch als Entwurf, oder in der Vorlage einer wiederkehrenden Rechnung */
   inUse: boolean;
 };
 
@@ -97,9 +97,10 @@ export function ContactPersonsCard({ contactId, persons }: Props) {
         Ansprechpartner
       </h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Im Angebot und in der Rechnung wählbar; das PDF nennt sie als „z. Hd.“ unter dem Firmennamen, die E-Rechnung als Ansprechpartner des Käufers. Beleg und
-        Mahnung behalten den Stand vom Festschreiben, auch wenn sich die Person später ändert. Wer nicht mehr dabei ist, wird deaktiviert. Löschen geht, solange
-        die Person auf keinem Angebot und keiner Rechnung steht, auch nicht im Entwurf.
+        Im Angebot, in der Rechnung und in der Vorlage einer wiederkehrenden Rechnung wählbar; das PDF nennt sie als „z. Hd.“ unter dem Firmennamen, die
+        E-Rechnung als Ansprechpartner des Käufers. Beleg und Mahnung behalten den Stand vom Festschreiben, auch wenn sich die Person später ändert. Wer nicht
+        mehr dabei ist, wird deaktiviert. Löschen geht, solange die Person auf keinem Angebot und keiner Rechnung steht, auch nicht im Entwurf, und in keiner
+        Vorlage gewählt ist.
       </p>
       <NoticeBanner notice={notice} />
       <ConfirmDialog
@@ -111,7 +112,8 @@ export function ContactPersonsCard({ contactId, persons }: Props) {
         onClose={() => setLoeschen(null)}
       >
         <p>
-          Die Person steht auf keinem Angebot und keiner Rechnung. Löschen lässt sich nicht rückgängig machen; ihr letzter Stand bleibt im Änderungsprotokoll.
+          Die Person steht auf keinem Angebot, auf keiner Rechnung und in keiner Vorlage. Löschen lässt sich nicht rückgängig machen; ihr letzter Stand bleibt
+          im Änderungsprotokoll.
         </p>
       </ConfirmDialog>
       {persons.map((person) => (

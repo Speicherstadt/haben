@@ -1,0 +1,4 @@
+-- Ansprechpartner in der Vorlage einer wiederkehrenden Rechnung (#3465). Bestehende Vorlagen haben keinen. Der Fremdschlüssel
+-- lehnt wie bei Angebot und Rechnung (0206, 0576) das Löschen einer gewählten Person ab. Die Tabelle liegt außerhalb jedes Siegels.
+ALTER TABLE "recurring_invoices" ADD COLUMN "contact_person_id" uuid;--> statement-breakpoint
+ALTER TABLE "recurring_invoices" ADD CONSTRAINT "recurring_invoices_contact_person_id_contact_persons_id_fk" FOREIGN KEY ("contact_person_id") REFERENCES "public"."contact_persons"("id") ON DELETE no action ON UPDATE no action;

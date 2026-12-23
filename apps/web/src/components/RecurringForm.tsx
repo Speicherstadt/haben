@@ -27,6 +27,7 @@ import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { ContactChoice } from "./ContactCombobox.tsx";
+import type { ContactPersonOption } from "./ContactPersonField.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import { RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from "./RecurringAbschnitte.tsx";
 import { type FormState, RecurringDetails, RecurringPreview, RecurringSchedule } from "./RecurringFormParts.tsx";
@@ -67,6 +68,8 @@ export type RecurringValues = {
   paymentMethod: PaymentMethod;
   /** Markenprofil (#245); null = das des Kunden bei jedem Lauf */
   letterheadProfileId: string | null;
+  /** Ansprechpartner des Kunden (#3465); null = keiner */
+  contactPersonId: string | null;
 };
 
 /** ID des Formulars: Speichern steht im Seitenkopf (`form`) */
@@ -79,6 +82,8 @@ type RecurringFormProps = {
   initial: RecurringValues;
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
   contacts: (ContactChoice & VorlageVorgaben)[];
+  /** Ansprechpartner aller Kunden (#3465) */
+  contactPersons?: ContactPersonOption[];
   /** Kopf- und Fußtexte zum Einfügen */
   textBlocks?: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */
@@ -105,6 +110,7 @@ type RecurringFormProps = {
 export function RecurringForm({
   initial,
   contacts,
+  contactPersons = [],
   textBlocks = [],
   units = [],
   articles,
@@ -127,6 +133,7 @@ export function RecurringForm({
   const { setAbschnitte, chooseContact, vorgabeHinweis, language } = useVorlageSteuer({
     gespeichert: initial.contactId !== "",
     contacts,
+    contactPersons,
     articles,
     kleinunternehmer,
     // Eine neue Vorlage beginnt mit dem Ziel aus den Firmendaten; an einer gespeicherten bleibt es ohnehin
@@ -174,6 +181,7 @@ export function RecurringForm({
             contactHint={vorgabeHinweis}
             onChooseContact={chooseContact}
             onCreateContact={setNewContactName}
+            contactPersons={contactPersons}
             {...(markenprofile ? { markenprofile } : {})}
           />
           <RecurringSchedule v={v} set={set} error={error} intervalProblem={fehler.recurrence ?? null} />
@@ -245,6 +253,7 @@ function vorlageWerte(
     endDate: v.endDate || null,
     sendByMail: v.mode === "festschreiben" && v.sendByMail,
     letterheadProfileId: v.letterheadProfileId || null,
+    contactPersonId: v.contactPersonId || null,
   };
 }
 
@@ -303,6 +312,7 @@ function formState({ lines: _lines, recurrence, ...values }: RecurringValues): F
     endDate: values.endDate ?? "",
     taxDetails: values.taxDetails ?? null,
     letterheadProfileId: values.letterheadProfileId ?? "",
+    contactPersonId: values.contactPersonId ?? "",
     interval: preset ? recurrence : recurrence.endsWith("Y") ? "years" : "months",
     intervalCount: preset ? "" : recurrence.slice(1, -1),
   };

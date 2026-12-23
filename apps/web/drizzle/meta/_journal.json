@@ -4040,6 +4040,13 @@
       "when": 1798041530246,
       "tag": "0576_ansprechpartner_loeschbar",
       "breakpoints": true
+    },
+    {
+      "idx": 577,
+      "version": "7",
+      "when": 1798062554297,
+      "tag": "0577_ansprechpartner_serienrechnung",
+      "breakpoints": true
     }
   ]
 }

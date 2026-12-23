@@ -17,8 +17,8 @@ import type { ApiRoute } from "./routes.ts";
 import { invoiceSchema, isoDate, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
 
 const recurringCreateSchema = recurringInputSchema
-  // Gegliederte Nummern (#2259) und das Markenprofil (#245) setzt nur die Oberfläche
-  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true })
+  // Gegliederte Nummern (#2259), Markenprofil (#245) und Ansprechpartner (#3465) setzt nur die Oberfläche
+  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true })
   .extend({
     lines: recurringPatchSchema.shape.lines.unwrap(),
     format: recurringInputSchema.shape.format.optional(),
