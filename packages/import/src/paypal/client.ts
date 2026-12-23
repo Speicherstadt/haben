@@ -63,6 +63,11 @@ export interface PayPalTransaction {
   itemTitle?: string;
   referenceId?: string;
   referenceIdType?: string;
+  /**
+   * `bank_reference_id`: Kennung, unter der die Bank den Umsatz führt (dort die EndToEndId). PayPal liefert sie etwa an der
+   * Bankgutschrift `T0300`, nicht an der Zahlung (#1949).
+   */
+  bankReferenceId?: string;
   /** Name der Gegenseite, sonst ihre E-Mail-Adresse */
   payerName?: string;
 }
@@ -82,6 +87,7 @@ const detailSchema = z.looseObject({
     invoice_id: text,
     paypal_reference_id: text,
     paypal_reference_id_type: text,
+    bank_reference_id: text,
   }),
   payer_info: z
     .looseObject({
@@ -129,6 +135,7 @@ function normalize(raw: z.infer<typeof detailSchema>): PayPalTransaction {
     ...(clean(raw.cart_info?.item_details?.[0]?.item_name) ? { itemTitle: clean(raw.cart_info?.item_details?.[0]?.item_name) } : {}),
     ...(clean(info.paypal_reference_id) ? { referenceId: clean(info.paypal_reference_id) } : {}),
     ...(clean(info.paypal_reference_id_type) ? { referenceIdType: clean(info.paypal_reference_id_type) } : {}),
+    ...(clean(info.bank_reference_id) ? { bankReferenceId: clean(info.bank_reference_id) } : {}),
     ...(payerName ? { payerName } : {}),
   };
 }
