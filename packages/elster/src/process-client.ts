@@ -57,7 +57,7 @@ const WORKER_BLOCKED_ENV = new Set(["HABEN_SETUP_CODE", "HABEN_SETUP_CODE_FILE",
 const WORKER_BLOCKED_ENV_PATTERN = /^(?:EXTRACTION|ANTHROPIC)_|_URL|SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|ENCRYPTION_KEY|PRIVATE_KEY/i;
 
 /**
- * Die Umgebung des Workers: die der App ohne Schlüssel, Zugangsdaten und Adressen. ERiC ist Software eines
+ * Die Umgebung des Workers: die der App ohne Schlüssel, Zugangsdaten und Variablen mit `_URL`. ERiC ist Software eines
  * Dritten; ein Fehler darin soll nicht an `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY` oder `DATABASE_URL` kommen.
  * Alles andere (PATH, Sprache, ERIC_HOME, Variablen eines Worker-Befehls wie QEMU) bleibt unverändert.
  */
