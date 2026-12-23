@@ -314,6 +314,23 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
       expect(await sql`select 1 from documents`).toHaveLength(2);
     });
 
+    it("speichert auch den Fehler beim Verschieben in einer Zeile", async () => {
+      await inbox.saveInboxSettings(actor, { ...settings, afterFetch: "move", archiveFolder: "Archiv" });
+      await deliver(rechnung("eins"));
+      inbox.setInboxConnectorForTests(async (...args) => ({
+        ...(await memory(...args)),
+        move: async () => {
+          throw new Error("Mail 1 ließ sich nicht nach „Er\u0085le\u2028digt“ verschieben");
+        },
+      }));
+      try {
+        await inbox.fetchInbox(actor);
+      } finally {
+        inbox.setInboxConnectorForTests(memory);
+      }
+      expect((await inbox.inboxSummary()).settings?.lastError).toBe("Mail 1 ließ sich nicht nach „Er le digt“ verschieben");
+    });
+
     it("markiert eine Mail gelesen, wenn das Löschen scheitert", async () => {
       await inbox.saveInboxSettings(actor, { ...settings, afterFetch: "delete" });
       await deliver(rechnung("eins"));

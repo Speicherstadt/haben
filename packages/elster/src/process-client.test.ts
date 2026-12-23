@@ -85,11 +85,24 @@ describe("workerEnvironment", () => {
     expect(env).toEqual({ PATH: "/usr/bin" });
   });
 
-  it("entfernt die Einstellungen der KI-Auslesung: Adresse und Zusatzfelder können Zugangsdaten enthalten", () => {
+  it("entfernt jede Adresse eines Dienstes: Sie kann Benutzername und Passwort enthalten", () => {
+    const env = workerEnvironment({
+      PATH: "/usr/bin",
+      LAYOUTS_PACKAGES_URL: "https://nutzer:geheim@pakete.example",
+      LEXOFFICE_API_URL: "https://nutzer:geheim@lexoffice.example",
+      SEVDESK_API_URL: "https://nutzer:geheim@sevdesk.example",
+    });
+    expect(env).toEqual({ PATH: "/usr/bin" });
+  });
+
+  it("entfernt die Einstellungen der KI-Auslesung: Adresse, Zusatzfelder und Kopfzeilen können Zugangsdaten enthalten", () => {
     const env = workerEnvironment({
       PATH: "/usr/bin",
       EXTRACTION_BASE_URL: "https://nutzer:geheim@ki.example/v1",
       EXTRACTION_EXTRA_BODY: '{"user":"geheim"}',
+      // Liest das SDK von Anthropic selbst
+      ANTHROPIC_BASE_URL: "https://nutzer:geheim@ki.example",
+      ANTHROPIC_CUSTOM_HEADERS: "Authorization: Basic geheim",
     });
     expect(env).toEqual({ PATH: "/usr/bin" });
   });

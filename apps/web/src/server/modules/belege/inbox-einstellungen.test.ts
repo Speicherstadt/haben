@@ -20,6 +20,17 @@ describe("Ordnernamen am Postfach für Belege", () => {
     }
   });
 
+  it("verlangt einen Eingangsordner", () => {
+    const { error } = inboxSettingsSchema.safeParse({ ...settings, folder: "  " });
+    expect(error?.issues).toEqual([expect.objectContaining({ path: ["folder"], message: "Ordner fehlt" })]);
+  });
+
+  it.each(["folder", "outboundFolder", "archiveFolder"])("nimmt in %s höchstens 200 Zeichen an", (field) => {
+    expect(inboxSettingsSchema.safeParse({ ...settings, [field]: "a".repeat(200) }).success).toBe(true);
+    const { error } = inboxSettingsSchema.safeParse({ ...settings, [field]: "a".repeat(201) });
+    expect(error?.issues).toEqual([expect.objectContaining({ path: [field], code: "too_big" })]);
+  });
+
   it("nimmt übliche Ordnernamen und einen leeren Ausgangsordner weiter an", () => {
     for (const name of ["INBOX", "Posteingang/Rechnungen", "[Gmail]/Alle Nachrichten", "Büro & Co. „2026“", "Familie 👨‍👩‍👧"]) {
       expect(inboxSettingsSchema.parse({ ...settings, folder: name, outboundFolder: ` ${name} (Ausgang) ` })).toMatchObject({
