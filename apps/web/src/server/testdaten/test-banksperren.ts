@@ -96,7 +96,7 @@ export function sperrtest(vorhanden?: postgres.Sql) {
   const zuordnung = async (id: string) =>
     (await sql<{ id: string }[]>`select id from allocations where transaction_id = ${id} and reverses_id is null order by created_at desc limit 1`)[0]!.id;
 
-  async function gebuchterBeleg() {
+  async function gebuchterBeleg(waehrung?: { currency: string; exchangeRate: string }) {
     const { id } = await belege.uploadDocument(ACTOR, {
       bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, ++nummer]),
       filename: `${nummer}.jpg`,
@@ -110,7 +110,8 @@ export function sperrtest(vorhanden?: postgres.Sql) {
       positions: [{ category: "software", taxRate: 1900, net: 100_00 }],
       payment: "bank",
       note: "",
-      amounts: [{ taxRate: 1900, net: 100_00, tax: 19_00 }],
+      amounts: [{ taxRate: 1900, net: 100_00, tax: 19_00, ...(waehrung && { originalNet: 100_00, originalTax: 19_00 }) }],
+      ...waehrung,
     });
     await belege.bookDocument(ACTOR, id);
     return id;

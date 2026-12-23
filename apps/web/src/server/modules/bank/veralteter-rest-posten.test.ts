@@ -27,7 +27,9 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest des Posten
     return transactionId;
   };
   const aufheben = async (transactionId: string) => bank.reverseAllocation(ACTOR, await zuordnung(transactionId));
-  const usd = () => festeRechnung(100_00, undefined, { currency: "USD", exchangeRate: "1,25" });
+  const DOLLAR = { currency: "USD", exchangeRate: "1,25" };
+  const inUsd = async (): Promise<Ziel> => ({ kind: "invoice", invoiceId: await festeRechnung(100_00, undefined, DOLLAR) });
+  const belegInUsd = async (): Promise<Ziel> => ({ kind: "document", documentId: await gebuchterBeleg(DOLLAR) });
 
   /** Was mit dem Umsatz ausgebucht ist, als Ausbuchung oder als Teil „Kursdifferenz“ einer Aufteilung */
   const ausgebucht = async (transactionId: string) => {
@@ -63,9 +65,15 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest des Posten
   }
 
   /** 119,00 USD sind 95,20 €, davon 50,00 € gezahlt: Offen sind 45,20 €. */
-  async function inDollar(zahlung: number, gezeigt: number, jetzt: number, aendern: (target: Ziel, erste: string) => Promise<unknown>): Promise<Fall> {
-    const target: Ziel = { kind: "invoice", invoiceId: await usd() };
-    const erste = await zahlen(target, 50_00);
+  async function inDollar(
+    zahlung: number,
+    gezeigt: number,
+    jetzt: number,
+    aendern: (target: Ziel, erste: string) => Promise<unknown>,
+    posten = inUsd,
+  ): Promise<Fall> {
+    const target = await posten();
+    const erste = await zahlen(target, Math.sign(zahlung) * 50_00);
     return { transactionId: await umsatz(zahlung), target, rest: "kursdifferenz", gezeigt, jetzt, aendern: () => aendern(target, erste) };
   }
 
@@ -105,6 +113,12 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest des Posten
     expect(await ausgebucht(fall.transactionId)).toEqual([fall.jetzt]);
   });
 
+  it("nennt die Beträge mit Vorzeichen, wenn aus zu wenig gezahlt gleich viel zu viel geworden ist", async () => {
+    const fall = await inDollar(40_20, 5_00, -5_00, (target) => zahlen(target, 10_00));
+    await fall.aendern();
+    await expect(buchen(fall, fall.gezeigt)).rejects.toThrow(/Auszubuchen wären jetzt [-−]5,00\s€, nicht 5,00\s€\. Gebucht wurde nichts/);
+  });
+
   it("ohne den angezeigten Rest nimmt die Schnittstelle der Bankseite nichts an", () => {
     const target = { kind: "invoice", invoiceId: crypto.randomUUID() };
     const angaben = { transactionId: crypto.randomUUID(), target, rest: "skonto" };
@@ -115,11 +129,14 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchen mit dem angezeigten Rest des Posten
   it.each<[string, () => Promise<Fall>]>([
     ["Skonto", async () => teilbezahlt("skonto", { kind: "invoice", invoiceId: await festeRechnung(100_00) }, 1)],
     ["Kursdifferenz", () => inDollar(40_00, 5_20, 55_20, (_, erste) => aufheben(erste))],
+    ["Kursdifferenz auf einen Beleg", () => inDollar(-40_00, -5_20, -55_20, (_, erste) => aufheben(erste), belegInUsd)],
   ])("%s: abgewiesen, wenn die andere Zahlung gerade aufgehoben wird", async (_, vorbereiten) => {
     const fall = await vorbereiten();
     const { target } = fall;
-    if (target.kind !== "invoice") throw new Error("Nur für Rechnungen.");
-    const halten = (halter: postgres.TransactionSql) => halter`select id from invoices where id = ${target.invoiceId} for update`;
+    const halten = (halter: postgres.TransactionSql) =>
+      target.kind === "invoice"
+        ? halter`select id from invoices where id = ${target.invoiceId} for update`
+        : halter`select id from documents where id = ${target.documentId} for update`;
     const fehler = await gleichzeitig(halten, fall.aendern, () => buchen(fall, fall.gezeigt));
     expect(fehler).toEqual([expect.stringMatching(new RegExp(`Auszubuchen wären jetzt ${euro(fall.jetzt)}`))]);
     expect(await ausgebucht(fall.transactionId)).toEqual([]);

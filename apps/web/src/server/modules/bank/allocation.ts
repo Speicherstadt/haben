@@ -147,8 +147,10 @@ export const angezeigterRest = inCents(z.number().int()).optional();
  */
 export function assertAngezeigterRest(open: Cents, angezeigt: Cents | undefined, was = "Offen sind"): void {
   if (angezeigt === undefined || angezeigt === open) return;
+  // Vorzeichen nur, wenn es wechselt (Kursdifferenz: zu wenig wird zu viel gezahlt), sonst stünde zweimal derselbe Betrag da
+  const euro = (betrag: Cents) => formatEuro(open * angezeigt < 0 ? betrag : Math.abs(betrag));
   throw new BankError(
-    `Der offene Betrag hat sich inzwischen geändert: ${was} jetzt ${formatEuro(Math.abs(open))}, nicht ${formatEuro(Math.abs(angezeigt))}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
+    `Der offene Betrag hat sich inzwischen geändert: ${was} jetzt ${euro(open)}, nicht ${euro(angezeigt)}. Gebucht wurde nichts. Lade die Seite neu und prüfe den Betrag.`,
   );
 }
 
