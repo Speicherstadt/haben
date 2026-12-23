@@ -107,9 +107,9 @@ test("Eine Auswahl behält die erste Wahl nach der Meldung „fehlt“ (#3857)",
   const kunde = formular.getByLabel("Kunde");
   await formular.getByRole("button", { name: "Anlegen" }).click();
   await expect(kunde).toHaveAccessibleDescription("Kunde fehlt.");
-  // Eine Taste statt selectOption: Nur eine echte Eingabe lässt React zwischen input und change neu zeichnen
+  // Eine Taste statt selectOption: Nur bei einer echten Eingabe zeichnet Redact zwischen input und change neu
   const erster = kunde.locator("option:not([disabled])").first();
-  await kunde.press((await erster.innerText()).slice(0, 1));
+  await kunde.press(((await erster.textContent()) ?? "").trim().slice(0, 1));
   await expect(kunde).not.toHaveValue("");
   await expect(kunde).toHaveAccessibleDescription("");
 });

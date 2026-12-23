@@ -174,7 +174,7 @@ test("Kontaktformular: ohne Eingaben keine Rückfrage, mit Eingaben Abbrechen un
 test("Kontaktformular: Eine Auswahl als erste Änderung bleibt stehen und zählt (#3857)", async () => {
   await go("/kontakte/neu");
   await weitereAngabenOeffnen(page);
-  // Mit einer Taste statt selectOption: Nur eine echte Eingabe lässt React zwischen input und change neu zeichnen
+  // Mit einer Taste statt selectOption: Nur bei einer echten Eingabe zeichnet Redact zwischen input und change neu
   const format = page.getByLabel("Standardformat für Rechnungen");
   await format.press("X");
   await expect(format).toHaveValue("xrechnung-cii");

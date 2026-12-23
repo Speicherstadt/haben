@@ -153,8 +153,8 @@ test("Falsche Zugangsdaten: PayPal lehnt beim Prüfen ab, nichts wird gespeicher
   await expect(zugang().getByRole("button", { name: "Weiter" })).toHaveCount(0);
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from psp_connections`)).toEqual([{ n: 0 }]);
 
-  // Eine andere Umgebung nimmt die Meldung weg und bleibt gewählt (#3857); mit einer Taste statt selectOption, weil nur
-  // eine echte Eingabe React zwischen input und change neu zeichnen lässt
+  // Eine andere Umgebung nimmt die Meldung weg und bleibt gewählt (#3857); mit einer Taste statt selectOption, weil Redact
+  // nur bei einer echten Eingabe zwischen input und change neu zeichnet
   const umgebung = zugang().getByLabel("Umgebung");
   await umgebung.press("S");
   await expect(umgebung).toHaveValue("true");

@@ -82,8 +82,8 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await anschrift.getByLabel("Straße und Hausnummer").fill("Hafenallee 3");
   await anschrift.getByLabel("PLZ").fill("28217");
   await anschrift.getByLabel("Ort").fill("Bremen");
-  // Die erste Wahl mit einer Taste, nicht mit selectOption: Nur eine echte Eingabe lässt React zwischen input und change
-  // neu zeichnen, und dabei darf die Wahl nicht verloren gehen (#3857)
+  // Die erste Wahl mit einer Taste, nicht mit selectOption: Nur bei einer echten Eingabe zeichnet Redact zwischen input
+  // und change neu, und dabei darf die Wahl nicht verloren gehen (#3857)
   const bundesland = firma.getByLabel("Bundesland");
   await bundesland.press("T");
   await expect(bundesland).toHaveValue("TH");
