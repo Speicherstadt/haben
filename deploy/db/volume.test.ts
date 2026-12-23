@@ -34,3 +34,11 @@ it("folgt keinem fremden Pfad für das Abbild", () => {
   symlinkSync("/dev/null", join(ordner, "postgres.luks"));
   expect(() => pruefeVolume(base)).toThrow("Unerwarteter Pfad");
 });
+
+it.each([0, 8193])("lehnt ungültige Schlüsselplätze mit %i Bytes schon vor dem Öffnen ab", (size) => {
+  const { ziel, datei, plaetze } = pruefeVolume(base);
+  mkdirSync(ziel, { recursive: true });
+  writeFileSync(datei, "");
+  writeFileSync(plaetze, Buffer.alloc(size));
+  expect(() => pruefeVolume(base)).toThrow("Ungültige Größe der Schlüsselplätze");
+});
