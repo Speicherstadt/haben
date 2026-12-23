@@ -203,6 +203,7 @@ export const FELDER = {
       "iban",
       "leitwegId",
       "unsereLieferantennummer",
+      "anrede",
       "defaultFormat",
       "paymentTermDays",
       "skonto",

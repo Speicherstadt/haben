@@ -1477,6 +1477,8 @@ export const contacts = pgTable(
     leitwegId: text("leitweg_id").notNull().default(""),
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
+    /** Anrede für {anrede} in den Texten des Belegs ohne gewählten Ansprechpartner (#3847), frei wie an der Person; leer = „Guten Tag“ */
+    anrede: text("anrede").notNull().default(""),
     defaultFormat: invoiceFormatEnum("default_format"),
     /** Zahlungsziel neuer Rechnungen an diesen Kunden in Tagen (#2585); null = Vorgabe aus den Firmendaten, 0 = fällig am Rechnungsdatum */
     paymentTermDays: smallint("payment_term_days"),
