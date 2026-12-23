@@ -313,6 +313,9 @@ describe.skipIf(!testDatabaseUrl)("haben export (Postgres)", () => {
           const lauf = haben([ordner, "--jahr", "2024"], { DOCUMENTS_DIR: belege, STORAGE_ENCRYPTION_KEY: eingetragen });
           expect(lauf.status, lauf.stdout + lauf.stderr).toBe(1);
           expect(lauf.stderr).toContain("STORAGE_ENCRYPTION_KEY");
+          // Bei Compose haben App und Befehl denselben Schlüssel; dann hilft nur, was die App beim Start meldet
+          expect(lauf.stderr).toContain("Startet auch die App nicht, steht der nächste Schritt in ihrem Log.");
+          expect(lauf.stderr).not.toContain(eingetragen || "kein Schlüssel");
           expect(inhalt()).toEqual([]);
         } finally {
           rmSync(belege, { recursive: true, force: true });
