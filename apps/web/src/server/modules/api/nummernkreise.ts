@@ -59,7 +59,10 @@ export const customerNumberingSchema = z
   .object({
     format: z.string().describe("Format der Kundennummern aus den Einstellungen, etwa K-{NNNN}; leer = Haben vergibt keine"),
     next: z.number().int().describe("Stand des Zählers: ab hier sucht Haben die nächste freie Nummer"),
-    preview: z.string().nullable().describe("Kundennummer, die ein neuer Kunde ohne eigene Nummer jetzt bekäme; null ohne Format"),
+    preview: z
+      .string()
+      .nullable()
+      .describe("Kundennummer, die ein neuer Kunde ohne eigene Nummer jetzt bekäme; füllt Lücken und kann unter highest liegen; null ohne Format"),
     highest: z
       .string()
       .nullable()
@@ -101,7 +104,8 @@ export const NUMBERING_ROUTES: ApiRoute[] = [
       "Stand des Zählers und nächste Rechnungsnummer für ein Rechnungsdatum. Nur eine Vorschau: Der Aufruf vergibt und reserviert nichts. Bis zum " +
       "Festschreiben kann sich next ändern, etwa durch eine andere Rechnung, eine übernommene Fremdrechnung oder neue Einstellungen. Eine Rechnung " +
       "aus POST /rechnungen/extern zählt erst, wenn sie in Haben übernommen ist; bis dahin bleibt next gleich, und Haben kann dieselbe Nummer selbst " +
-      "vergeben. Dann scheitert das Übernehmen. Schon vergebene Nummern deshalb selbst mitzählen oder ein eigenes Nummernformat verwenden.",
+      "vergeben. Dann scheitert das Übernehmen. Schon vergebene Nummern deshalb selbst mitzählen und die Rechnungen übernehmen, bevor Haben die " +
+      "nächste festschreibt, oder ein eigenes Nummernformat verwenden.",
     query: invoiceNumberingQuerySchema,
     responses: { 200: { schema: "InvoiceNumbering", description: "Der Nummernkreis zum Rechnungsdatum" } },
     errors: { 422: "contactId angegeben, aber der Zähler je Kunde ist aus oder es gibt den Kontakt nicht" },
