@@ -2,6 +2,7 @@ import { simpleParser, type Attachment } from "mailparser";
 import { inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile, sha256Of } from "../../storage.ts";
+import { errorCause } from "../mail/index.ts";
 import { type InboxConnection, isEmbedded } from "./inbox-imap.ts";
 
 /** Der Abruf aus dem Postfach: was nach dem Ablegen mit einer Mail im Postfach geschieht, und die Hilfen dafür */
@@ -48,7 +49,8 @@ export async function attachmentsStored(source: { bytes: Buffer; tooLarge: boole
  * Was nach dem Ablegen mit der Mail geschieht. Verschoben oder gelöscht wird nur, was fehlerfrei abgelegt oder
  * protokolliert ist; gelöscht außerdem nur, wenn jeder Beleganhang in Haben vorliegt. Sonst bleibt sie, als gelesen markiert.
  * Scheitert das Verschieben oder Löschen (etwa wegen eines falschen Zielordners), wird die Mail gelesen markiert und der
- * Fehler zurückgegeben, damit der Abruf nicht an dieser Mail hängen bleibt.
+ * Fehler zurückgegeben, damit der Abruf nicht an dieser Mail hängen bleibt. Mit „keep“ bleibt jede Mail, wie sie ist, auch eine
+ * gescheiterte; der nächste Lauf erkennt sie am Abrufprotokoll (openMails in inbox.ts).
  */
 export async function settle(
   connection: InboxConnection,
@@ -57,6 +59,7 @@ export async function settle(
   source: { bytes: Buffer; tooLarge: boolean },
   ok: boolean,
 ): Promise<string | null> {
+  if (settings.afterFetch === "keep") return null;
   try {
     if (ok && settings.afterFetch === "move" && settings.archiveFolder) {
       await connection.move(uid, settings.archiveFolder);
@@ -68,7 +71,7 @@ export async function settle(
     }
   } catch (error) {
     await connection.markSeen(uid);
-    return errorText(error);
+    return settings.transport === "instance" ? errorCause(error) : errorText(error);
   }
   await connection.markSeen(uid);
   return null;

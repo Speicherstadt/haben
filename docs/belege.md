@@ -82,13 +82,15 @@ Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und 
 
 Unter **Einstellungen › E-Mail › Belege per E-Mail** trägst du ein Postfach ein, aus dem Haben Rechnungen abholt: über IMAP mit Server, Port, Verschlüsselung, Benutzername und Passwort oder aus [Microsoft 365](#postfach-in-microsoft-365), dazu den Ordner für Eingangsrechnungen. Am besten nimmst du eine eigene Adresse wie `belege@…` oder einen Ordner mit Filterregel, in den du Rechnungen weiterleitest.
 
+Ist der [IMAP-Zugang in der Instanz vorgegeben](installation-konfiguration.md#e-mail-zugang-der-instanz), hat er Vorrang vor dem gespeicherten Zugang. Du kannst direkt **Jetzt abrufen** und die Abrufregeln ändern. Den Eingangsordner wählst du selbst, sofern der Betreiber ihn nicht festgelegt hat.
+
 - **Anbieter:** Für Gmail, GMX, web.de, Posteo und mailbox.org sind Server und Port vorbelegt; Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP.
-- **Sicherheit:** Das Passwort speichert Haben verschlüsselt, die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
+- **Sicherheit:** Ein hier eingegebenes Passwort speichert Haben verschlüsselt. Bei einem vorgegebenen Zugang liest Haben das Passwort aus der Umgebung oder einer Datei. Die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
 - **Abruf:** stündlich, solange **Stündlich abrufen** an ist, oder sofort mit **Jetzt abrufen**, je Lauf höchstens 50 Mails je Ordner. Haben holt jede ungelesene Mail mit möglichem Beleg und legt ihre Anhänge wie beim Hochladen als Belege ab, mit Absender und Betreff als Notiz. Eingebettete Bilder wie Logos lässt es aus; Dateien wie Word oder ZIP und Mails über 60 MB überspringt es mit Grund im Abrufprotokoll.
 - **Mails ohne möglichen Beleg** bleiben ungelesen und unverändert im Postfach, auch von freigegebenen Absendern: Mails ohne Anhang oder nur mit eingebetteten Bildern, Office-Dokumenten, Archiven wie ZIP, Kalendereinträgen oder Signaturen. Haben erkennt das am Aufbau der Mail, ohne sie zu laden, und nennt ihre Zahl nur in der Meldung von **Jetzt abrufen**; sie zählen nicht zu den 50 je Lauf. Jeder andere Anhang gilt als möglicher Beleg, auch einer mit unbekanntem Typ.
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur. So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
 - **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389), die ein Fremdsystem wie ein Shop schickt. Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
-- **Nach dem Abruf:** **Als gelesen markieren** (Standard), **In einen Ordner verschieben** (der Zielordner muss es schon geben) oder **Löschen**. Gelöscht wird eine Mail nur, wenn jeder Anhang in Haben liegt, sonst bleibt sie als gelesen im Ordner, ebenso eine Mail, deren Verarbeitung scheitert.
+- **Nach dem Abruf:** **Als gelesen markieren** (Standard), **In einen Ordner verschieben** (der Zielordner muss es schon geben), **Löschen** oder [**Unverändert lassen**](#mails-unverändert-lassen). Gelöscht wird eine Mail nur, wenn jeder Anhang in Haben liegt, sonst bleibt sie als gelesen im Ordner. Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit **Unverändert lassen**.
 
 Ein Hauptpostfach geht auch ohne Absenderliste. Dann holt Haben jede Mail mit möglichem Beleg, auch von neuen Lieferanten, aber ebenso Bewerbungen oder private Fotos, beim ersten Abruf auch alte ungelesene Mails. Ihre Anhänge werden Belege und gehen mit eingerichteter [KI-Auslesung](#ki-auslesung) an deren Anbieter; Absender und Betreff bleiben im Abrufprotokoll, auch wenn du den Beleg löschst. Was laut KI kein Beleg ist, zeigt die Liste unter [„Kein Beleg?“](#anhänge-die-kein-beleg-sind).
 
@@ -97,7 +99,17 @@ Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fre
 > [!WARNING]
 > Mit **Löschen** sind Mailtext und Original weg. Stehen im Mailtext ergänzende Angaben, etwa abweichende Zahlungskonditionen, musst du die Mail aufbewahren ([BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 121). Wähle für solche Mails **In einen Ordner verschieben**.
 
-Eine abgeholte Mail legt Haben kein zweites Mal ab, auch wenn du sie wieder als ungelesen markierst. Eine Mail, deren Verarbeitung gescheitert ist, holt es nach, wenn du sie auf ungelesen setzt. Schlägt der ganze Abruf fehl, etwa wegen eines falschen Passworts, steht der Fehler in den Einstellungen und auf der Belegseite.
+Eine abgeholte Mail legt Haben kein zweites Mal ab, auch wenn du sie wieder als ungelesen markierst. Eine Mail, deren Verarbeitung gescheitert ist, holt es nach, wenn du sie auf ungelesen setzt. Schlägt der ganze Abruf fehl, etwa wegen eines falschen Passworts, steht der Fehler in den Einstellungen und auf der Belegseite. Bei einem vorgegebenen Zugang steht dort nur ein Hinweis, die Ursache im [Server-Log](installation-konfiguration.md#e-mail-zugang-der-instanz).
+
+### Mails unverändert lassen
+
+Mit **Unverändert lassen** bleibt jede Mail ungelesen in ihrem Ordner. Das passt, wenn du dasselbe Postfach auch am Handy oder im Mailprogramm liest und neue Mails dort weiter als neu sehen willst.
+
+- **Nur ungelesene Mails:** Liest du eine Mail, bevor Haben sie abgeholt hat, fehlt ihr Beleg. Setz sie dann wieder auf ungelesen.
+- **Abgeholte Mails** erkennt Haben beim nächsten Abruf an ihrer Kennung (Message-ID) und holt sie nicht noch einmal. Sie zählen nicht zu den 50 je Lauf. Die seltenen Mails ohne Kennung lädt Haben jedes Mal neu, um sie zu erkennen; angelegt wird nichts doppelt.
+- **Gescheiterte Mails** versucht Haben bei jedem Abruf erneut, solange sie ungelesen sind, aber erst nach den neuen.
+
+Wählst du später etwas anderes, gilt das auch für die Mails, die noch ungelesen im Ordner liegen: Mit **Löschen** löscht Haben dann auch früher abgeholte.
 
 ### Postfach in Microsoft 365
 
@@ -109,7 +121,7 @@ Microsoft 365 nimmt keine Anmeldung per IMAP mit Passwort mehr an ([Microsoft](h
 - **Löschen** legt die Mail in „Gelöschte Elemente“.
 - **Mails ohne möglichen Beleg:** Haben prüft die Typen der Anhänge wie bei IMAP. Ein PDF, das nur „inline“ an der Mail hängt (manche Mailprogramme schicken es so), zählt Microsoft 365 nicht als Anhang; solche Mails bleiben ungelesen liegen.
 
-Sonst gilt alles wie oben. Stellst du den Versand später auf SMTP um, bricht der Abruf mit einer Meldung ab, bis du das Postfach wieder auf IMAP stellst oder den Versand zurück.
+Sonst gilt alles wie oben. Ein vorgegebener SMTP-Zugang lässt die gespeicherte Microsoft-Anmeldung für den Abruf bestehen. Stellst du den Versand in der Oberfläche auf SMTP um, bricht der Abruf mit einer Meldung ab, bis du das Postfach wieder auf IMAP stellst oder den Versand zurück.
 
 ## Belege aus der REST-API
 

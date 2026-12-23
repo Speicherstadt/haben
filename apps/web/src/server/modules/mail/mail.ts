@@ -3,10 +3,11 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { env } from "../../env.ts";
+import { errorCause, logFailure } from "./error-cause.ts";
 import { MailError } from "./errors.ts";
 import { loadReminderSettings, systemRecipient } from "./owner.ts";
 import { loadMailSettings } from "./settings.ts";
-import { ablegen, zusammensetzen } from "./ablage.ts";
+import { ablegen, CHECK_INSTANCE, zusammensetzen } from "./ablage.ts";
 import { type Sender, type OutgoingMail, transportFor } from "./transport.ts";
 
 export { MailError } from "./errors.ts";
@@ -59,6 +60,19 @@ export function senderName(fromName: string, companyName: string): string {
 
 type Versand = { error: string | null; sentFolder: string | null; sentFolderError: string | null };
 
+/** Eine Antwort des SMTP-Servers kann Teile eines Zugangs aus der Umgebung enthalten. Sie käme in Protokoll und Oberfläche. */
+function sendError(settings: Sender, error: unknown): string {
+  if ("system" in settings) {
+    logFailure("Systemversand", errorCause(error));
+    return "Der Systemversand ist fehlgeschlagen. Bitte den Betreiber fragen.";
+  }
+  if (settings.managed) {
+    logFailure("E-Mail-Zugang der Instanz", errorCause(error));
+    return `Der E-Mail-Versand ist fehlgeschlagen. ${CHECK_INSTANCE}`;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Schickt die Mail über den eingestellten Weg. Mit Ordner für gesendete Mails (nur SMTP, #2326) gehen genau die Bytes
  * hinaus, die Haben danach im Postfach ablegt; ohne Ordner baut nodemailer die Nachricht wie bisher selbst.
@@ -75,9 +89,7 @@ async function versenden(settings: Sender, mail: OutgoingMail): Promise<Versand>
     const sentFolderError = await ablegen(settings, raw);
     return { error: null, sentFolder: sentFolderError ? null : settings.sentFolder, sentFolderError };
   } catch (e) {
-    // Eine Antwort des SMTP-Servers kann Teile des Zugangs enthalten. Sie käme in Protokoll und Oberfläche.
-    const error = "system" in settings ? "Der Systemversand ist fehlgeschlagen. Bitte den Betreiber fragen." : e instanceof Error ? e.message : String(e);
-    return { error, sentFolder: null, sentFolderError: null };
+    return { error: sendError(settings, e), sentFolder: null, sentFolderError: null };
   }
 }
 

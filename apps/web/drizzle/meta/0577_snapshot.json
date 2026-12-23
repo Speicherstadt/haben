@@ -1,5 +1,5 @@
 {
-  "id": "1a4039ee-507e-402b-9a58-1e92911f4056",
+  "id": "5eebf56e-9e0e-4f42-9993-8dcb5c093f1b",
   "prevId": "9ad2fffa-bce9-41de-a7ab-b50b69c429dd",
   "version": "7",
   "dialect": "postgresql",
@@ -13479,7 +13479,7 @@
         },
         "inbox_settings_after_fetch": {
           "name": "inbox_settings_after_fetch",
-          "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete')"
+          "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete', 'keep')"
         },
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",
@@ -23271,12 +23271,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "contact_person_id": {
-          "name": "contact_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "format": {
           "name": "format",
           "type": "invoice_format",
@@ -23474,19 +23468,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "recurring_invoices_contact_person_id_contact_persons_id_fk": {
-          "name": "recurring_invoices_contact_person_id_contact_persons_id_fk",
-          "tableFrom": "recurring_invoices",
-          "tableTo": "contact_persons",
-          "columnsFrom": [
-            "contact_person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },

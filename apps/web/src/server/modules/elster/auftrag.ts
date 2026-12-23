@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { isUniqueViolation, reportInternalError, UserError, userMessage } from "../../errors.ts";
@@ -14,9 +15,10 @@ import { isUniqueViolation, reportInternalError, UserError, userMessage } from "
  * - Wer einen Auftrag ausführt, hält dafür eine Advisory-Sperre in einer offenen Transaktion, gesetzt vor dem Anlegen und
  *   gelöst erst nach dem Abschließen. Bei Verbindungsverlust kann die Arbeit trotzdem weiterlaufen: Die lokalen
  *   Aufträge bleiben deshalb bis zum Ende der Arbeit registriert, unabhängig von der Sperrverbindung.
- * - Verwaist wird ein Prüfen, Testen oder Abrufen zum Fehler (erneut versuchen schadet nicht), eine Echtübermittlung
- *   „unklar“: ERiC kann sie schon an ELSTER übergeben haben, die Antwort ist verloren. Automatisch wiederholt wird sie
- *   nie. Der nächste Sendeversuch derselben Abgabe weist einmal darauf hin, erst ein weiterer sendet.
+ * - Verwaist wird ein Prüfen, Testen oder Abrufen zum Fehler (erneut versuchen schadet nicht), ebenso eine
+ *   Echtübermittlung, die ERiC noch nicht hatte. Danach ist sie „unklar“: ERiC kann sie schon an ELSTER übergeben haben,
+ *   die Antwort ist verloren. Automatisch wiederholt wird sie nie; erneut senden lässt sie sich erst, wenn der Nutzer sie
+ *   geklärt hat (unklar.ts).
  */
 
 type Vorgang = (typeof schema.elsterJobs.$inferSelect)["operation"];
@@ -40,8 +42,19 @@ const aktiveAuftraege = new Set<string>();
 const MAX_AUFTRAEGE = 2;
 
 export const UNKLAR =
-  "Der Server wurde während der Übermittlung neu gestartet. Ob ELSTER die Daten erhalten hat, ist unbekannt. Steht die Abgabe in Haben nicht als übermittelt, frag beim Finanzamt nach, bevor du erneut sendest.";
+  "Der Server wurde während der Übermittlung neu gestartet. Ob ELSTER die Daten erhalten hat, ist unbekannt. Frag beim Empfänger nach, bevor du erneut sendest.";
 const ABGEBROCHEN = "Der Server wurde während des Vorgangs neu gestartet. Bitte erneut versuchen.";
+
+/**
+ * Der Auftrag, zu dem die gerade laufende Arbeit gehört; das Gateway hält an ihm fest, was es sendet (unklar.ts). Auf
+ * globalThis wie in db/actor.ts, weil Nitro-Plugins und SSR-Bundle je eine Kopie dieser Datei haben: Fände das Gateway den
+ * Auftrag nicht, wäre nach einem Neustart nichts zu klären.
+ */
+const KEY = Symbol.for("haben.elsterAuftrag");
+const store = globalThis as { [KEY]?: AsyncLocalStorage<string> };
+store[KEY] ??= new AsyncLocalStorage<string>();
+const arbeitVon = store[KEY];
+export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore();
 
 /**
  * Startet `arbeit` im Hintergrund und gibt die ID des Auftrags zurück, sobald er angelegt ist. Läuft für `schluessel`
@@ -51,8 +64,8 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
   const { vorgang, actor } = options;
   // Nachrichtentexte können länger als ein Btree-Eintrag sein und gehören nicht nochmals ins Audit-Log.
   const schluessel = createHash("sha256").update(options.schluessel).digest("hex");
-  await verwaisteAbschliessen(schluessel);
-  if (vorgang === "send") await unklareMelden(schluessel, actor);
+  await verwaisteAbschliessen({ schluessel });
+  if (vorgang === "send") await alteUnklareMelden(schluessel, actor);
   const vorhanden = await laufender(schluessel, vorgang);
   if (vorhanden) return { auftrag: vorhanden };
   if (aktiveAuftraege.size >= MAX_AUFTRAEGE)
@@ -75,7 +88,7 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
       gestartet = true;
       angelegtMelden();
       // Ein Fehler der Arbeit endet im Auftrag, nicht in der Transaktion: Sie hält nur die Sperre
-      await abschliessen(id, actor, await ausfuehren(options.arbeit));
+      await abschliessen(id, actor, await arbeitVon.run(id, () => ausfuehren(options.arbeit)));
     } finally {
       aktiveAuftraege.delete(id);
     }
@@ -113,7 +126,7 @@ function abschliessen(id: string, actor: string, abschluss: Abschluss) {
   return withActor(actor, (tx) =>
     tx
       .update(schema.elsterJobs)
-      .set({ ...abschluss, finishedAt: new Date() })
+      .set({ ...abschluss, ciphertext: null, finishedAt: new Date() })
       .where(eq(schema.elsterJobs.id, id)),
   );
 }
@@ -129,13 +142,23 @@ async function laufender(schluessel: string, vorgang: Vorgang): Promise<string |
   return row.id;
 }
 
-/** Eine unklare Echtübermittlung derselben Abgabe meldet der nächste Sendeversuch einmal, statt zu senden */
-async function unklareMelden(schluessel: string, actor: string): Promise<void> {
+/**
+ * Unklare Echtübermittlungen von vor #2941 kennen weder ihre Sendesperre noch die gesendeten Werte und lassen sich nicht
+ * klären: Der nächste Sendeversuch derselben Abgabe weist einmal darauf hin, erst ein weiterer sendet.
+ */
+async function alteUnklareMelden(schluessel: string, actor: string): Promise<void> {
   const [unklar] = await withActor(actor, (tx) =>
     tx
       .update(schema.elsterJobs)
       .set({ acknowledgedAt: new Date() })
-      .where(and(eq(schema.elsterJobs.key, schluessel), eq(schema.elsterJobs.status, "unknown"), isNull(schema.elsterJobs.acknowledgedAt)))
+      .where(
+        and(
+          eq(schema.elsterJobs.key, schluessel),
+          eq(schema.elsterJobs.status, "unknown"),
+          isNull(schema.elsterJobs.acknowledgedAt),
+          isNull(schema.elsterJobs.lockKey),
+        ),
+      )
       .returning({ createdAt: schema.elsterJobs.createdAt }),
   );
   if (!unklar) return;
@@ -144,19 +167,35 @@ async function unklareMelden(schluessel: string, actor: string): Promise<void> {
   );
 }
 
+/** Was aus einem Auftrag wurde, dessen Prozess nicht mehr lebt */
+const verwaistAls = (auftrag: { protokolliert: boolean; uebergeben: Date | null }) => {
+  if (auftrag.protokolliert) return { status: "completed" as const };
+  if (auftrag.uebergeben) return { status: "unknown" as const, message: UNKLAR };
+  return { status: "error" as const, message: ABGEBROCHEN };
+};
+
 /**
- * Schließt laufende Aufträge ab, deren Prozess nicht mehr lebt: Echtübermittlungen als unklar, alles andere als Fehler.
- * Ohne Filter alle (Scheduler); gibt die Zahl zurück.
+ * Schließt laufende Aufträge ab, deren Prozess nicht mehr lebt: Echtübermittlungen, die ERiC schon hatte, als unklar, alles
+ * andere als Fehler. Ohne Filter alle (Scheduler); gibt die Zahl zurück.
  */
-export async function verwaisteAbschliessen(schluessel?: string, id?: string): Promise<number> {
+export async function verwaisteAbschliessen({
+  schluessel,
+  id,
+  sendesperren,
+}: {
+  schluessel?: string;
+  id?: string;
+  sendesperren?: string[];
+} = {}): Promise<number> {
   const laufende = await db
-    .select({ id: schema.elsterJobs.id, vorgang: schema.elsterJobs.operation })
+    .select({ id: schema.elsterJobs.id })
     .from(schema.elsterJobs)
     .where(
       and(
         eq(schema.elsterJobs.status, "running"),
         schluessel ? eq(schema.elsterJobs.key, schluessel) : undefined,
         id ? eq(schema.elsterJobs.id, id) : undefined,
+        sendesperren ? inArray(schema.elsterJobs.lockKey, sendesperren) : undefined,
       ),
     );
   let verwaist = 0;
@@ -167,13 +206,17 @@ export async function verwaisteAbschliessen(schluessel?: string, id?: string): P
       // Lokale Arbeit ist ausgeschlossen; die Sperre schützt noch laufende Verbindungen. Der Status wird erneut geprüft.
       const [{ frei } = { frei: false }] = await tx.execute<{ frei: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${sperre(auftrag.id)})) as frei`);
       if (!frei) return 0;
-      const abschluss = auftrag.vorgang === "send" ? { status: "unknown" as const, message: UNKLAR } : { status: "error" as const, message: ABGEBROCHEN };
-      const rows = await tx
-        .update(schema.elsterJobs)
-        .set({ ...abschluss, finishedAt: new Date() })
+      const [stand] = await tx
+        .select({ protokolliert: sql<boolean>`${schema.elsterJobs.result} is not null`, uebergeben: schema.elsterJobs.handedOverAt })
+        .from(schema.elsterJobs)
         .where(and(eq(schema.elsterJobs.id, auftrag.id), eq(schema.elsterJobs.status, "running")))
-        .returning({ id: schema.elsterJobs.id });
-      return rows.length;
+        .for("update");
+      if (!stand) return 0;
+      await tx
+        .update(schema.elsterJobs)
+        .set({ ...verwaistAls(stand), finishedAt: new Date() })
+        .where(eq(schema.elsterJobs.id, auftrag.id));
+      return 1;
     });
     verwaist += geschlossen;
   }
@@ -182,7 +225,7 @@ export async function verwaisteAbschliessen(schluessel?: string, id?: string): P
 
 /** Stand eines Auftrags für die Oberfläche; ein verwaister wird dabei abgeschlossen */
 export async function auftragStand(id: string): Promise<AuftragStand> {
-  await verwaisteAbschliessen(undefined, id);
+  await verwaisteAbschliessen({ id });
   const [row] = await db.select().from(schema.elsterJobs).where(eq(schema.elsterJobs.id, id));
   if (!row) throw new UserError("Der Vorgang ist nicht bekannt.");
   if (row.status === "running") return { status: "laeuft" };
