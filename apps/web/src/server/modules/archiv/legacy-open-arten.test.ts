@@ -25,12 +25,22 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     ["Private Krankenversicherung", "privat"],
     ["Einkommensteuer", "privat"],
     ["Kirchensteuer", "privat"],
+    ["Nachzahlungszinsen zur Einkommensteuer", "privat"],
     ["Darlehen", "darlehen"],
     ["Darlehen Tilgung", "darlehen"],
     ["Tilgung", "darlehen"],
     ["Geldtransit", "geldtransit"],
     ["Gewerbesteuer", "ertragsteuern"],
+    ["Solidaritätszuschlag", "privat"],
+    ["Privat", "privat"],
+    ["Umbuchung privat", "privat"],
     // Kosten, auch wenn der Name Privates oder ein Darlehen nennt
+    ["Privatunterricht", null],
+    ["Privatpatienten Labor", null],
+    ["Kilometergeld Privatwagen", null],
+    ["Telefon (privates Handy)", null],
+    ["Bereitstellungsprovision Darlehen", null],
+    ["Disagio Darlehen", null],
     ["Zinsen Darlehen", null],
     ["Darlehenszinsen", null],
     ["Darlehensgebühren", null],
@@ -63,6 +73,10 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     expect(kinds("papierkram-export", [row("", 5_000, "Privatentnahmen allgemein, Unbekanntes")])).toEqual(["privat", null]);
     expect(kinds("fastbill", [row("Unbekanntes")], { CATEGORY: ["Unbekanntes", "Gewerbesteuer"] })).toEqual([null, "ertragsteuern"]);
     expect(kinds("import", [row("Sonstiges", 5_000, "privatentnahme")])).toEqual(["privat"]);
+    // Eine Ausgabenkategorie von Haben geht dem Namen vor, „Sonstiges“ sagt nichts, und Steuern bleiben Steuern
+    expect(kinds("import", [row("Privat", 5_000, "telefon")])).toEqual([null]);
+    expect(kinds("import", [row("Privatentnahme", 5_000, "sonstiges")])).toEqual(["privat"]);
+    expect(kinds("import", [row("Gewerbesteuer", 5_000, "beitraege")])).toEqual(["ertragsteuern"]);
     // sevDesk nennt das Buchungskonto, dort zählt kein Name
     expect(kinds("sevdesk", [row("Privatentnahme")])).toBeNull();
   });
@@ -70,6 +84,8 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
   it("zählt nur Positionen mit Betrag, auch bei Einnahmen", () => {
     expect(namedAccountKinds({ ...voucher("lexoffice", [row("Gewerbesteuer")]), direction: "einnahme" }, "einzelunternehmen")).toEqual(["ertragsteuern"]);
     expect(namedAccountKinds(voucher("lexoffice", [row("Bürobedarf"), row("Privatentnahme", 0)]), "einzelunternehmen")).toEqual([null]);
+    // Nennt die Quelle zu keiner Position einen Betrag, zählen alle
+    expect(namedAccountKinds(voucher("lexoffice", [row("Gewerbesteuer", 0)]), "einzelunternehmen")).toEqual(["ertragsteuern"]);
   });
 });
 
@@ -86,7 +102,21 @@ describe("Anlagegut", () => {
     ["Büroeinrichtung", 80_000, false],
     ["Anschaffungen", 20_000, false],
     ["Anlagevermögen", 20_000, true],
+    // Schon ab 250,01 € über fünf Jahre verteilt (§ 6 Abs. 2a EStG)
+    ["Wirtschaftsgüter Sammelposten", 50_000, true],
+    ["Büromaschinen", 100_000, true],
+    ["Kraftfahrzeuge", 2_000_000, true],
+    ["Geringwertige Anlagegüter", 30_000, false],
+    ["Anlagegüter bis 800 € (GWG)", 30_000, false],
+    ["Geringwertige Wirtschaftsgüter Sammelposten", 30_000, true],
     // Laufende Kosten
+    ["Treibstoff Pkw", 100_000, false],
+    ["Kraftstoff Fahrzeuge", 100_000, false],
+    ["Fahrzeug (Tanken)", 100_000, false],
+    ["Maut Lkw", 100_000, false],
+    ["TÜV Fahrzeuge", 100_000, false],
+    ["Ersatzteile Maschinen", 100_000, false],
+    ["Betriebsstoffe Maschinen", 100_000, false],
     ["Reparatur Maschinen", 300_000, false],
     ["Pkw-Leasing", 300_000, false],
     ["Laufende Fahrzeug-Betriebskosten", 300_000, false],
@@ -100,6 +130,8 @@ describe("Anlagegut", () => {
     expect(named("Elektronik/IT", 90_000, "accountable", "anlage")).toBe(true);
     expect(named("Laptop", 90_000, "import", "anlage")).toBe(true);
     expect(named("Laptop", 90_000, "moco", "anlage")).toBe(false);
+    expect(named("Pkw", 100_000, "import", "kfzBetrieb")).toBe(false);
+    expect(named("Pkw", 100_000, "import", "sonstiges")).toBe(true);
   });
 
   it.each([
@@ -111,6 +143,14 @@ describe("Anlagegut", () => {
   ])("sevDesk nach dem Buchungskonto: %s und %s: %s", (number03, number, erwartet) => {
     const raw = { positions: [{ accountDatev: { id: "x", number03, number } }] };
     expect(hasAsset(voucher("sevdesk", [row("", 30_000, "x", 5_700)], raw), new Map())).toBe(erwartet);
+  });
+
+  it("zählt nur Ausgaben und Positionen mit Betrag", () => {
+    expect(hasAsset({ ...voucher("lexoffice", [row("Maschinen", 300_000)]), direction: "einnahme" }, new Map())).toBe(false);
+    const raw = {
+      positions: [{ accountDatev: { id: "x", number03: "4930", number: "6815" } }, { accountDatev: { id: "x", number03: "0210", number: "0440" } }],
+    };
+    expect(hasAsset(voucher("sevdesk", [row("", 5_000, "x", 950), row("", 0, "x")], raw), new Map())).toBe(false);
   });
 
   it("sieht eine Anlage neben anderem", () => {

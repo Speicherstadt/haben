@@ -12,6 +12,7 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import type { LegacyFileState } from "../../db/schema.ts";
 import type { schema } from "../../db/index.ts";
 import { takeoverFileIssue } from "./dateistand.ts";
+import { isIncomeTaxName } from "./legacy-open-arten.ts";
 import { VAT_REASON, vatPaymentBlocker } from "./legacy-open-ust.ts";
 import type { PositionsProblem } from "./legacy-open-positionen.ts";
 import type { NonDeductible } from "./sevdesk-kategorie.ts";
@@ -63,8 +64,7 @@ function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rec
   if (isKapitalgesellschaft(rechtsform) || !accountKinds?.length) return null;
   const names = voucher.categories.map((c) => c.name);
   // sevDesk nennt das Konto; dessen Kontoart „privat“ sagt schon genug
-  if (voucher.source !== "sevdesk" && accountKinds.every((k) => k === "privat") && names.every((n) => /einkommensteuer|kirchensteuer/i.test(n)))
-    return INCOME_TAX_REASON;
+  if (voucher.source !== "sevdesk" && accountKinds.every((k) => k === "privat") && names.every(isIncomeTaxName)) return INCOME_TAX_REASON;
   const trade = accountKinds.filter((k) => k === "ertragsteuern").length;
   return trade === 0 ? null : trade === accountKinds.length ? TRADE_TAX_REASON : mixedReason(voucher);
 }
@@ -104,6 +104,10 @@ const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
 /** Nur bei EÜR, wie NON_DEDUCTIBLE_REASONS: Mit Bilanz steht das Anlagegut in den alten Büchern, gebucht wird nur die Verbindlichkeit */
 const ASSET_REASON =
   "Anlagegut – Haben zöge den ganzen Betrag mit der Zahlung als Betriebsausgabe ab, neben der Abschreibung; unter Anlagen übernehmen und die Zahlung mit der Steuerberatung klären";
+
+/** Sie mindert die Anschaffungskosten; Gutschriften zu Anlagen kann Haben nicht buchen (docs/anlagen.md) */
+const ASSET_CREDIT_REASON =
+  "Gutschrift zu einem Anlagegut – sie mindert die Anschaffungskosten, Haben zählte sie als geringere Ausgabe; mit der Steuerberatung klären";
 
 /** Mehrere Kategorien, die sich nicht aufteilen lassen (takeoverPositions): Eine für alles stünde nach dem Übernehmen gesperrt in der EÜR */
 const POSITIONS_REASONS: Record<NonNullable<PositionsProblem>, string> = {
@@ -167,7 +171,7 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
   if (neutral) return neutral;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
-  if (asset && gewinnermittlung === "euer") return ASSET_REASON;
+  if (asset && gewinnermittlung === "euer") return effectiveGross < 0 ? ASSET_CREDIT_REASON : ASSET_REASON;
   if (nonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASONS[nonDeductible];
   if (positionsProblem && gewinnermittlung === "euer")
     return `${POSITIONS_REASONS[positionsProblem]} – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;

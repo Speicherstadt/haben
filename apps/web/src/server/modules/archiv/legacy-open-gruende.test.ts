@@ -64,6 +64,10 @@ describe("Gründe gegen die Übernahme", () => {
     const stand = (gewinnermittlung: string) => ({ ...(input([null]) as object), asset: true, gewinnermittlung }) as never;
     expect(blockerFor(beleg, stand("euer"))).toMatch(/^Anlagegut – .*unter Anlagen übernehmen/);
     expect(blockerFor(beleg, stand("bilanz"))).toBeNull();
+    // Die Gutschrift eines Lieferanten mindert die Anschaffungskosten, nicht die Ausgaben
+    expect(
+      blockerFor({ ...(beleg as object), type: "purchasecreditnote" } as never, { ...(stand("euer") as object), effectiveGross: -119_00 } as never),
+    ).toMatch(/^Gutschrift zu einem Anlagegut – /);
     // Nach dem Stichtag angeschafft gehört es als Beleg mit der Kategorie Anlagegut in die Bücher von Haben
     expect(blockerFor({ ...(beleg as object), date: "2026-01-05" } as never, stand("euer"))).toMatch(/^nach dem Stichtag ausgestellt/);
   });

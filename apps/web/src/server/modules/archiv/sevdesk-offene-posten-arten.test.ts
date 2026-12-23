@@ -23,6 +23,7 @@ const KONTEN: Record<string, [string, string]> = {
   ID_PRIVAT: ["1800", "2100"],
   ID_DARLEHEN: ["0630", "3150"],
   ID_GEWST: ["4320", "7610"],
+  ID_MASCHINE: ["0210", "0440"],
   ID_ERLOES: ["8400", "4400"],
 };
 
@@ -76,6 +77,7 @@ const BELEGE = [
   beleg("7105", "B-2025-0105", "C", ["ID_BUERO", "ID_PRIVAT"]),
   beleg("7106", "E-2025-0106", "D", ["ID_ERLOES"], "350.00"),
   beleg("7107", "B-2025-0107", "C", ["ID_BUERO", "ID_GEWST"]),
+  beleg("7108", "B-2025-0108", "C", ["ID_MASCHINE"]),
 ];
 
 /** Beträge der Gutschriften: 100 € netto zu 19 %; die anonymisierte Fixture nennt 100 € Steuer */
@@ -192,6 +194,11 @@ describe.skipIf(!testDatabaseUrl).each([
   it("sperrt einen Beleg, der nur teils auf einem solchen Konto steht", () => {
     expect(item("B-2025-0105")?.blocker).toMatch(/^teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /);
     expect(item("B-2025-0107")?.blocker).toMatch(/^teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – /);
+  });
+
+  it("sperrt bei EÜR ein Anlagegut, dessen Konto nur der Kontostamm nennt (#3629)", () => {
+    if (rechtsform === "gmbh") expect(item("B-2025-0108")).toMatchObject({ blocker: null });
+    else expect(item("B-2025-0108")?.blocker).toMatch(/^Anlagegut – /);
   });
 
   it("zeigt einen offenen Einnahmebeleg mit Grund statt ohne", () => {
