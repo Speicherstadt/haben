@@ -6,6 +6,7 @@ import {
   PERSONENKONTO_LABEL,
   type PersonenkontoRolle,
   personenkontoProblem,
+  skontoProblem,
   sortSkonto,
   type TaxTreatment,
   telefonText,
@@ -170,6 +171,17 @@ function clean({ tags: _tags, ...input }: ContactInput, bisher: KommunikationEin
 }
 
 /**
+ * Hat der Kunde ein eigenes Zahlungsziel, darf keine seiner Skontostufen länger sein (#2585); die Meldung nennt die Stufe.
+ * Was die Eingabe auslässt, zählt mit dem gespeicherten Wert. Ohne eigenes Ziel lässt erst die Rechnung zu lange Stufen weg.
+ */
+function assertSkontoImZiel(input: Pick<ContactInput, "paymentTermDays" | "skonto">, current?: Pick<Contact, "paymentTermDays" | "skonto">) {
+  const ziel = input.paymentTermDays === undefined ? current?.paymentTermDays : input.paymentTermDays;
+  const skonto = input.skonto === undefined ? current?.skonto : input.skonto;
+  const problem = ziel == null || !skonto ? null : skontoProblem(skonto, ziel);
+  if (problem) throw new ContactError(problem, { felder: ["skonto"] });
+}
+
+/**
  * Mit `reference` die Referenz eines Dienstes (#3500); dieselbe Referenz liefert createContactForReference, nicht diese
  * Funktion. `personenkonten`: Rollen, für die Haben die nächste freie Nummer vergibt (#1439, personenkontenVergeben)
  */
@@ -204,6 +216,7 @@ export async function insertContact(
     personenkonten = [],
   }: { id?: string; vergeben?: boolean; reference?: ContactReference; personenkonten?: readonly PersonenkontoRolle[] } = {},
 ): Promise<Contact> {
+  assertSkontoImZiel(input);
   const eingabe = clean(input);
   const values = { ...eingabe, ...(await personenkontenVergeben(tx, null, personenkonten, eingabe)) };
   await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
@@ -266,15 +279,19 @@ export async function updateContact(
         debitorNr: contacts.debitorNr,
         kreditorNr: contacts.kreditorNr,
         kommunikation: contacts.kommunikation,
+        paymentTermDays: contacts.paymentTermDays,
+        skonto: contacts.skonto,
       })
       .from(contacts)
-      .where(eq(contacts.id, id));
+      .where(eq(contacts.id, id))
+      .for("update");
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
     const eingabe = clean(input, current.kommunikation);
     const values = { ...eingabe, ...(await personenkontenVergeben(tx, id, personenkonten, eingabe)) };
     assertPlz(input, current);
     assertIban(input, current.iban);
     assertUstId(input, current.ustId);
+    assertSkontoImZiel(input, current);
     await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
     if (current.kundennummer !== values.kundennummer && (await customerNumberLocked(tx, id))) {
       throw new ContactError(

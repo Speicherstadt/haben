@@ -1,7 +1,7 @@
-import { formatDecimal, formatHundredths, type SkontoStufe } from "@haben/core";
+import { formatDecimal, formatHundredths, type SkontoStufe, sortSkonto } from "@haben/core";
 import { useState } from "react";
 import { fehlerFelder } from "../lib/format.ts";
-import { FORMAT_LABEL, FORMATS, type InvoiceFormat } from "../lib/invoice.ts";
+import { FORMAT_LABEL, FORMATS, gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { type BankverbindungOption, BankverbindungField } from "./BankverbindungField.tsx";
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
@@ -17,6 +17,8 @@ export interface KontaktWeitereWerte {
   leitwegId: string;
   unsereLieferantennummer: string;
   defaultFormat: InvoiceFormat | "";
+  /** Zahlungsziel in Tagen, wie eingegeben (#2585); leer = wie in den Einstellungen */
+  zahlungsziel?: string;
   /** Skonto: false = wie in den Einstellungen, true = eigene Stufen (leer = ohne Skonto) */
   ownSkonto: boolean;
   skonto: readonly SkontoStufe[];
@@ -24,6 +26,30 @@ export interface KontaktWeitereWerte {
   bankverbindung?: string;
   /** Umsatzsteuer-Vorgabe (#2512), wie steuerVorgabeKurz sie nennt; leer = wie in den Einstellungen */
   steuer?: string;
+}
+
+const tage = (n: number) => `${n} ${n === 1 ? "Tag" : "Tage"}`;
+/** Nach „von“ */
+const tagen = (n: number | string) => `${n} ${String(n) === "1" ? "Tag" : "Tagen"}`;
+
+/**
+ * Hinweis auf eigene Skontostufen, die ohne eigenes Zahlungsziel auf neuen Rechnungen entfallen, weil ihre Frist länger ist als
+ * das Ziel aus den Einstellungen (#2585); sonst null. Speichern lässt sich der Kontakt trotzdem.
+ */
+export function skontoZielHinweis(stufen: readonly SkontoStufe[], zahlungsziel: string, firmenZahlungsziel: number | undefined): string | null {
+  if (firmenZahlungsziel === undefined || zahlungsziel.trim() !== "") return null;
+  const zuLang = sortSkonto(stufen).filter((s) => s.days > firmenZahlungsziel);
+  if (zuLang.length === 0) return null;
+  const eine = zuLang.length === 1;
+  const fristen = zuLang
+    .map((s) => s.days)
+    .join(", ")
+    .replace(/, (\d+)$/, " und $1");
+  return (
+    `Die ${eine ? "Skontofrist" : "Skontofristen"} von ${tagen(fristen)} ${eine ? "ist" : "sind"} länger als das Zahlungsziel aus den Einstellungen ` +
+    `(${tage(firmenZahlungsziel)}) und ${eine ? "entfällt" : "entfallen"} auf neuen Rechnungen. ` +
+    `Trage bei diesem Kunden ein Zahlungsziel von mindestens ${tagen(zuLang.at(-1)!.days)} ein, damit sie ${eine ? "gilt" : "gelten"}.`
+  );
 }
 
 /** Was in „Weitere Angaben“ gesetzt ist, für die Überschrift des zugeklappten Bereichs: „Leitweg-ID gesetzt · Skonto 2 % in 10 Tagen“ */
@@ -41,12 +67,13 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     werte.unsereLieferantennummer.trim() && `Unsere Lieferantennummer ${werte.unsereLieferantennummer.trim()}`,
     werte.steuer,
     werte.defaultFormat && `Format ${FORMAT_LABEL[werte.defaultFormat].split(" · ")[0]}`,
+    werte.zahlungsziel && gueltigesZahlungsziel(werte.zahlungsziel) && `Zahlungsziel ${tage(Number(werte.zahlungsziel))}`,
     skonto,
     werte.bankverbindung && `Zahlungskonto ${werte.bankverbindung}`,
   ]
     .filter(Boolean)
     .join(" · ");
-  return gesetzt || "optional: DATEV-Konten, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
+  return gesetzt || "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
 }
 
 /** Die Felder im Bereich, benannt wie im Formular und in `contactSchema`; ein Fehler nennt sie in `felder` (UserError, Pfad der Zod-Prüfung) */
@@ -57,6 +84,7 @@ const WEITERE_FELDER = [
   "leitwegId",
   "unsereLieferantennummer",
   "defaultFormat",
+  "paymentTermDays",
   "skonto",
   "bankverbindungId",
   "taxTreatment",
@@ -70,7 +98,7 @@ export const weitereAngabenFeld = (error: unknown) => fehlerFelder(error).find((
 export const feldFehler = (feld: (typeof WEITERE_FELDER)[number], message: string) => Object.assign(new Error(message), { felder: [feld] });
 
 /**
- * Das Seltene am Kontakt eingeklappt (#1253): DATEV-Konten, Stundensatz, Leitweg-ID, Lieferantennummer beim Kunden, Umsatzsteuer, Rechnungsformat und Skonto. Die Felder
+ * Das Seltene am Kontakt eingeklappt (#1253): DATEV-Konten, Stundensatz, Leitweg-ID, Lieferantennummer beim Kunden, Umsatzsteuer, Rechnungsformat, Zahlungsziel und Skonto. Die Felder
  * bleiben im Formular, auch zugeklappt, und gehen wie zuvor mit dem Speichern an den Server. Den Skonto-Zustand hält die
  * Seite, weil sie ihn beim Speichern prüft; `offen` auch, damit sie den Bereich bei einem Fehler darin aufklappen kann.
  */
@@ -92,6 +120,7 @@ export function ContactWeitereAngaben({
   onOffen,
   bankverbindungen = { liste: [], standardIban: "" },
   kleinunternehmer,
+  firmenZahlungsziel,
   onGeaendert: melden,
   personenkonten = { rollen: { debitor: initial.isCustomer ?? true, kreditor: initial.isSupplier ?? false }, naechste: null, fehler: null },
 }: {
@@ -106,6 +135,8 @@ export function ContactWeitereAngaben({
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
   /** Kleinunternehmerregelung der Firma für die Auswahl „Umsatzsteuer“ (#2512); ohne steht sie nicht da, die Vorgabe bleibt */
   kleinunternehmer?: boolean | undefined;
+  /** Zahlungsziel aus den Einstellungen (#2585) für den Text am Feld und den Hinweis zum Skonto; ohne nennt das Feld keine Zahl */
+  firmenZahlungsziel?: number | undefined;
   /** Eine Änderung ohne `input`-Ereignis, etwa an der Auswahl „Umsatzsteuer“: zählt für „Ohne Speichern verlassen?“ (#2550) */
   onGeaendert?: (() => void) | undefined;
   /** Rollen, nächste freie Nummern und Fehler der DATEV-Personenkonten (#1439, usePersonenkonten) */
@@ -116,6 +147,9 @@ export function ContactWeitereAngaben({
   const [leitwegId, setLeitwegId] = useState(initial.leitwegId);
   const [unsereLieferantennummer, setUnsereLieferantennummer] = useState(initial.unsereLieferantennummer ?? "");
   const [defaultFormat, setDefaultFormat] = useState<InvoiceFormat | "">(initial.defaultFormat ?? "");
+  const [zahlungsziel, setZahlungsziel] = useState(String(initial.paymentTermDays ?? ""));
+  const stufen = parseSkontoRows(skontoRows).stufen;
+  const skontoHinweis = ownSkonto ? skontoZielHinweis(stufen, zahlungsziel, firmenZahlungsziel) : null;
   const [bankverbindungId, setBankverbindungId] = useState(initial.bankverbindungId ?? "");
   const bankverbindung = bankverbindungen.liste.find((b) => b.id === bankverbindungId)?.bezeichnung ?? "";
   const [steuer, setSteuer] = useState<SteuerVorgabe>({ taxTreatment: initial.taxTreatment ?? "", taxExemption: initial.taxExemption ?? null });
@@ -125,8 +159,9 @@ export function ContactWeitereAngaben({
     leitwegId,
     unsereLieferantennummer,
     defaultFormat,
+    zahlungsziel,
     ownSkonto,
-    skonto: parseSkontoRows(skontoRows).stufen,
+    skonto: stufen,
     bankverbindung,
     steuer: steuerVorgabeKurz(steuer.taxTreatment, kleinunternehmer),
   });
@@ -161,6 +196,7 @@ export function ContactWeitereAngaben({
             </select>
           )}
         </Field>
+        <ZahlungszielFeld value={zahlungsziel} onChange={setZahlungsziel} firmenZahlungsziel={firmenZahlungsziel} />
         <Field label="Skonto">
           {(control) => (
             <select {...control} name="skonto" value={ownSkonto ? "eigen" : "vorgabe"} onChange={(e) => onOwnSkonto(e.target.value === "eigen")}>
@@ -188,7 +224,35 @@ export function ContactWeitereAngaben({
           onChange={setBankverbindungId}
         />
       </WeitereAngaben>
+      {/* Außerhalb des Bereichs, damit der Hinweis nach dem Speichern auch zugeklappt da steht */}
+      {skontoHinweis && (
+        <div className="banner banner-warn" role="status">
+          {skontoHinweis}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Eigenes Zahlungsziel des Kunden (#2585); leer gilt das aus den Einstellungen */
+function ZahlungszielFeld({
+  value,
+  onChange,
+  firmenZahlungsziel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  firmenZahlungsziel: number | undefined;
+}) {
+  return (
+    <Field
+      label="Zahlungsziel in Tagen"
+      hint={`Für neue Rechnungen an diesen Kunden, 0 bis 120 ab Rechnungsdatum. Leer gilt das Ziel aus den Einstellungen${firmenZahlungsziel === undefined ? "" : `, ${tage(firmenZahlungsziel)}`}.`}
+    >
+      {(control) => (
+        <input {...control} name="paymentTermDays" value={value} onChange={(e) => onChange(e.target.value)} inputMode="numeric" placeholder="optional" />
+      )}
+    </Field>
   );
 }
 

@@ -799,7 +799,7 @@ test("Kontakt: Weitere Angaben sind zu und zeigen Gesetztes, ein Fehler darin kl
   await go("/kontakte/neu");
   const bereich = page.locator("details.weitere-angaben");
   await expect(bereich).toHaveJSProperty("open", false);
-  await expect(bereich.locator("summary")).toContainText("DATEV-Konten, Skonto");
+  await expect(bereich.locator("summary")).toContainText("DATEV-Konten, Zahlungsziel, Skonto");
   await page.getByLabel("Name oder Firma").fill("Landesamt Nord");
   await weitereAngabenOeffnen(page);
   await page.getByLabel("Leitweg-ID").fill("991-01234-44");

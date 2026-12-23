@@ -75,8 +75,21 @@ export const SKONTO_STUFEN_MAX_MESSAGE = `Höchstens ${MAX_SKONTO_STUFEN} Skonto
 export const skontoStufenSchema = z.array(skontoStufeSchema).check(z.maxLength(MAX_SKONTO_STUFEN, SKONTO_STUFEN_MAX_MESSAGE));
 
 /** Stufen nach Frist sortiert */
-export function sortSkonto<T extends SkontoStufe>(stufen: readonly T[]): T[] {
+export function sortSkonto<T extends { days: number }>(stufen: readonly T[]): T[] {
   return [...stufen].sort((a, b) => a.days - b.days);
+}
+
+/**
+ * Zahlungsziel und Skonto einer neuen Rechnung (#2585): das Ziel des Kunden, sonst das aus den Firmendaten, ebenso das Skonto.
+ * Stufen, deren Frist länger ist als dieses Ziel, entfallen; nach der Fälligkeit gibt es kein Skonto. Steht das Ziel schon
+ * fest (wiederkehrende Rechnung, API, im Editor eingetragen), gilt `paymentTermDays`.
+ */
+export function zahlungsVorgabe<S extends { days: number }>(
+  firma: { paymentTermDays: number; skonto: readonly S[] },
+  kunde: { paymentTermDays?: number | null; skonto: readonly S[] | null } | null | undefined,
+  paymentTermDays: number = kunde?.paymentTermDays ?? firma.paymentTermDays,
+): { paymentTermDays: number; skonto: S[] } {
+  return { paymentTermDays, skonto: sortSkonto(kunde?.skonto ?? firma.skonto).filter((s) => s.days <= paymentTermDays) };
 }
 
 /**

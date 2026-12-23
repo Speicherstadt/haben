@@ -180,6 +180,8 @@ export async function acceptedQuotePlans(today: string) {
       serviceTo: q.serviceTo,
       contactId: q.contactId,
       customer: sql<string>`coalesce(${q.buyer} ->> 'name', (select c.name from contacts c where c.id = ${q.contactId}), '')`,
+      /** Eigenes Zahlungsziel des Kunden (#2585); null = wie in den Firmendaten */
+      customerTermDays: sql<number | null>`(select c.payment_term_days from contacts c where c.id = ${q.contactId})`,
     })
     .from(q)
     .where(

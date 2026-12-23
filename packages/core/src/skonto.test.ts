@@ -11,6 +11,7 @@ import {
   skontoProblem,
   skontoStufenSchema,
   skontoZahlfristen,
+  zahlungsVorgabe,
 } from "./skonto.ts";
 
 describe("parseSkontoTerms", () => {
@@ -189,6 +190,49 @@ describe("skontoProblem", () => {
     expect(skontoStufenSchema.safeParse([{ days: 10, percent: 10_000 }]).success).toBe(false);
     expect(skontoStufenSchema.safeParse([{ days: 10, percent: 1.5 }]).success).toBe(false);
     expect(skontoStufenSchema.safeParse([1, 2, 3, 4].map((days) => ({ days, percent: 100 - days }))).success).toBe(false);
+  });
+});
+
+describe("zahlungsVorgabe (#2585)", () => {
+  const firma = { paymentTermDays: 14, skonto: [{ days: 14, percent: 100 }] };
+  const dreiStufen = [
+    { days: 45, percent: 100 },
+    { days: 14, percent: 300 },
+    { days: 30, percent: 200 },
+  ];
+
+  it("ohne Kunden und ohne Angaben am Kunden gelten die Firmendaten", () => {
+    expect(zahlungsVorgabe(firma, null)).toEqual(firma);
+    expect(zahlungsVorgabe(firma, { skonto: null })).toEqual(firma);
+    expect(zahlungsVorgabe(firma, { paymentTermDays: null, skonto: null })).toEqual(firma);
+  });
+
+  it("das Ziel des Kunden geht vor, auch über das der Firma hinaus; sein Skonto zählt gegen sein Ziel, sortiert nach Frist", () => {
+    expect(zahlungsVorgabe(firma, { paymentTermDays: 60, skonto: dreiStufen })).toEqual({
+      paymentTermDays: 60,
+      skonto: [
+        { days: 14, percent: 300 },
+        { days: 30, percent: 200 },
+        { days: 45, percent: 100 },
+      ],
+    });
+  });
+
+  it("Stufen über das geltende Ziel hinaus entfallen, gleich woher sie kommen; 0 Tage lassen keins zu", () => {
+    expect(zahlungsVorgabe(firma, { paymentTermDays: null, skonto: dreiStufen }).skonto).toEqual([{ days: 14, percent: 300 }]);
+    expect(zahlungsVorgabe(firma, { paymentTermDays: 10, skonto: null })).toEqual({ paymentTermDays: 10, skonto: [] });
+    expect(zahlungsVorgabe(firma, { paymentTermDays: 0, skonto: null })).toEqual({ paymentTermDays: 0, skonto: [] });
+    expect(zahlungsVorgabe(firma, { paymentTermDays: 30, skonto: [] }).skonto).toEqual([]);
+  });
+
+  it("ein festes Ziel, etwa aus der Vorlage oder der API, geht vor", () => {
+    expect(zahlungsVorgabe(firma, { paymentTermDays: 60, skonto: dreiStufen }, 30)).toEqual({
+      paymentTermDays: 30,
+      skonto: [
+        { days: 14, percent: 300 },
+        { days: 30, percent: 200 },
+      ],
+    });
   });
 });
 

@@ -58,7 +58,7 @@ Lastschriften, Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen
 Hat ein angenommenes, festgeschriebenes Angebot einen Zahlungsplan, stehen seine Abschläge in der Vorschau, solange sie nicht festgeschrieben sind; festgeschriebene stehen als offene Rechnung bzw. Anforderung. Den Termin schätzt Haben, denn der Plan nennt nur einen Text wie „bei Lieferung“:
 
 - Ein Entwurf der Abschlagsrechnung steht zu seiner Fälligkeit, liegt sie vor heute, heute plus sein Zahlungsziel.
-- Die erste Zeile des Plans (die Anzahlung) steht, solange sie ohne Rechnung ist, zur Annahme plus Zahlungsziel aus den Firmendaten, frühestens heute plus Zahlungsziel. Ist sie abgerechnet, rückt keine andere Zeile nach.
+- Die erste Zeile des Plans (die Anzahlung) steht, solange sie ohne Rechnung ist, zur Annahme plus Zahlungsziel des Kunden (ohne [eigenes](rechnungen-zahlung.md#zahlungsziel-vom-kunden) das aus den Firmendaten), frühestens heute plus Zahlungsziel. Ist sie abgerechnet, rückt keine andere Zeile nach.
 - Jede weitere Zeile ohne Rechnung steht zum Ende des Leistungszeitraums des Angebots plus Zahlungsziel, ebenfalls frühestens heute plus Zahlungsziel. Nennt das Angebot keinen Leistungszeitraum, fehlen sie, und ein Hinweis oben nennt das Angebot.
 
 Nicht in der Vorschau stehen:

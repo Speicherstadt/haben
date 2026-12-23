@@ -96,6 +96,8 @@ interface ContactFormProps {
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
   /** Kleinunternehmerregelung der Firma (#2512): Nur damit steht die Auswahl „Umsatzsteuer“ da; Dialoge lassen die Vorgabe, wie sie ist */
   kleinunternehmer?: boolean;
+  /** Zahlungsziel aus den Einstellungen (#2585), das ohne eigenes am Kontakt gilt; ohne Angabe kein Hinweis auf zu lange Skontostufen */
+  firmenZahlungsziel?: number;
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
   anlegenText?: string;
   /** Vorhandene Tags und die des Kontakts (#2377); ohne steht kein Feld „Tags“ da */
@@ -120,6 +122,7 @@ export function ContactForm({
   onUpdated,
   bankverbindungen,
   kleinunternehmer,
+  firmenZahlungsziel,
   anlegenText = "Kontakt anlegen",
   tags,
 }: ContactFormProps) {
@@ -218,6 +221,7 @@ export function ContactForm({
           onOffen={setWeitereOffen}
           {...(bankverbindungen ? { bankverbindungen } : {})}
           kleinunternehmer={kleinunternehmer}
+          firmenZahlungsziel={firmenZahlungsziel}
           personenkonten={personenkonten.stand}
         />
       </fieldset>
