@@ -128,3 +128,12 @@ export async function anderswoVergeben(umsatz: Umsatz & { bookingDate: string },
   });
   return new Set(vergeben.map((gegenstueck) => gegenstueck.id));
 }
+
+/** Umsätze dieser Konten über diesen Betrag, die über die Referenz schon ein Gegenstück haben */
+export async function ueberReferenzVergeben(betrag: number, kontoIds: readonly string[], konten: readonly OwnAccount[]): Promise<Set<string>> {
+  const umsaetze = await kandidaten(
+    konten.filter((konto) => kontoIds.includes(konto.id)),
+    eq(schema.bankTransactions.amount, betrag),
+  );
+  return new Set((await referenzGegenbuchungen(umsaetze, konten)).keys());
+}

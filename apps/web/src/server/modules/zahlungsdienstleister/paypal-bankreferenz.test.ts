@@ -147,6 +147,22 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
     expect(abrechnung?.counterpart).not.toHaveProperty("ueberReferenz");
   });
 
+  it("schlägt an der Karte keine Lastschrift vor, die über die Referenz zu PayPal gehört, auch wenn ihr Text eine Kreditkarte nennt", async () => {
+    const mit = KENNUNGEN[0]!;
+    await u.stand(
+      [gutschrift(mit)],
+      [
+        lastschrift(mit, { zweck: `Ihr Einkauf bei Kreditkarten-Etui GmbH EREF: ${mit}` }),
+        { name: "Musterbank", zweck: "Kreditkartenabrechnung November", betrag: "-6,99", tag: "14.11.26" },
+      ],
+    );
+    const karte = await u.bank.createAccount(u.actor, { name: "Firmenkarte", purpose: "kreditkarte" });
+    await u.sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      select ${karte.id}, import_id, '2026-11-12', 699, '', 'Ausgleich Kreditkarte', 'karte' from bank_transactions limit 1`;
+    // Die Lastschrift liegt am selben Tag wie der Eingang auf der Karte, die Abrechnung zwei Tage später
+    expect((await u.detail(await u.id("Ausgleich Kreditkarte"))).direct?.counterpart).toMatchObject({ id: await u.id("Kreditkartenabrechnung") });
+  });
+
   it("belegt keinen Beleg (#3739): Eine Lastschrift ohne Treffer bekommt ihn, auch wenn die mit Treffer näher am Belegdatum liegt", async () => {
     const [mit, ohne] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
     await u.stand([gutschrift(mit)], [lastschrift(mit), lastschrift(ohne, { tag: "13.11.26" })]);

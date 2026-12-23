@@ -11,7 +11,7 @@ import {
   providerMatcher,
   suggestDirectBooking,
 } from "@haben/core";
-import { anderswoVergeben, referenzGegenbuchungen } from "./geldtransit-referenz.ts";
+import { anderswoVergeben, referenzGegenbuchungen, ueberReferenzVergeben } from "./geldtransit-referenz.ts";
 import { payoutCandidates, transferCounterpart, type TransferCounterpart } from "./transfers.ts";
 
 type Umsatz = Parameters<typeof suggestDirectBooking>[0] & Parameters<typeof anderswoVergeben>[0];
@@ -70,7 +70,10 @@ async function gegenbuchung(tx: Umsatz, direct: DirectSuggestion, account: OwnAc
   if (direct.kartenausgleich) {
     // Ohne Gegen-IBAN: die Gegenbuchung muss selbst nach Kartenausgleich aussehen (#521)
     const gegen = kartenausgleichGegenkonten(account, accounts);
-    return transferCounterpart(tx, null, gegen.konten, gegen.passt, { strictProvider: true });
+    return transferCounterpart(tx, null, gegen.konten, gegen.passt, {
+      strictProvider: true,
+      vergeben: await ueberReferenzVergeben(-tx.amount, gegen.konten, accounts),
+    });
   }
   const targetAccount = counterAccountId ? accounts.find((a) => a.id === counterAccountId) : undefined;
   const amazonPair = account.provider === "amazon" && targetAccount?.provider === "amazon";
