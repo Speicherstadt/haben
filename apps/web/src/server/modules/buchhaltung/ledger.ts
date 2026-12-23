@@ -137,8 +137,8 @@ const yearStart = (einstellung: WirtschaftsjahrEinstellung, date: string) => wir
 const OPENING_SOURCE = "eroeffnung" as const;
 
 /**
- * Saldenvorträge aus allen Vorjahren zum Jahresbeginn, nur für GmbH und UG: Sie bilanzieren, Bestandskonten laufen weiter
- * und das Ergebnis steht als Gewinn- oder Verlustvortrag im Eigenkapital (carryForward in @haben/core). Im
+ * Saldenvorträge aus allen Vorjahren zum Jahresbeginn, nur wer bilanziert: Bestandskonten laufen weiter und das
+ * Ergebnis steht im Eigenkapital (carryForward in @haben/core), im Einzelunternehmen ab `bilanzBeginn`. Im
  * Einzelunternehmen mit EÜR beginnt jedes Jahr bei null wie bisher. Vorgetragen wird im Kontenrahmen der Firmendaten;
  * Vorjahre in einem anderen Kontenrahmen bleiben außen vor, ihre Kontonummern bedeuten etwas anderes.
  */

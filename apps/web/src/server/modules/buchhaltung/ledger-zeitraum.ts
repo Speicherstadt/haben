@@ -20,7 +20,8 @@ export function wirtschaftsjahrRange(einstellung: WirtschaftsjahrEinstellung, ye
 
 /**
  * Erster Tag der Bilanz im Einzelunternehmen, sonst null. Salden über mehrere Jahre zählen erst ab hier: Was vorher in der
- * EÜR gebucht wurde, steckt schon in der Eröffnung (docs/einzelunternehmen-bilanz.md, „Kapital und Saldenvortrag“).
+ * EÜR gebucht wurde, steckt schon in der Eröffnung (H 4.6 EStH, „Bewertung von Wirtschaftsgütern“;
+ * docs/einzelunternehmen-bilanz.md, „Kapital und Saldenvortrag“).
  */
 export function bilanzBeginn(company: Company): string | null {
   return company.bilanzAbJahr === null ? null : wirtschaftsjahrDerFirma(company, company.bilanzAbJahr).von;
