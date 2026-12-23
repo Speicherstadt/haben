@@ -80,6 +80,19 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
     expect(ids(2023, null).filter((id) => id.endsWith("2023"))).toEqual(alle(2023));
     expect(ids(2025, null)[0]).toBe("ust-2025");
   });
+
+  it.each(["einzelunternehmen", "gbr", "gmbh"] as const)(
+    "Kosten vor dem Gründungsdatum (%s): die Angabe 2024 zeigt 2024 wie ohne Angabe (#3662)",
+    (rechtsform) => {
+      const c = kontext(rechtsform);
+      const ids = (ersteJahreserklaerung: number | null) =>
+        erklaerungFristen({ ...c, start: "2024-11", company: { ...c.company, ersteJahreserklaerung, foundedOn: "2025-01-15" } }, [])
+          .map((f) => f.id)
+          .filter((id) => id.endsWith("2024"));
+      expect(ids(null).length).toBeGreaterThan(1);
+      expect(ids(2024)).toEqual(ids(null));
+    },
+  );
 });
 
 describe("Einkommensteuer-Vorauszahlungen je Rechtsform", () => {
