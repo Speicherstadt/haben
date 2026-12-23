@@ -17,7 +17,7 @@ import { bankverbindungProblem } from "./bankverbindungen.ts";
 import { insertImportedLayout } from "./layout-uebernahme.ts";
 import { artFor, type LayoutArt } from "./layouts.ts";
 import { putLogo } from "./logo.ts";
-import { markenprofilSchema } from "./markenprofile.ts";
+import { anzahlMarkenprofile, MAX_MARKENPROFILE, markenprofilSchema } from "./markenprofile.ts";
 import { putFont } from "./schriften.ts";
 import { genannt, UebernahmeError } from "./uebernahme.ts";
 
@@ -86,6 +86,7 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
     const bezeichnung = raw.isDefault === true ? "Beleggestaltung" : `Markenprofil ${genannt(raw, "name")}`;
     const profil = geprueft(profilSchema, raw, bezeichnung);
     const id = await mitBezeichnung(bezeichnung, () => profilUebernehmen(tx, profil, arten));
+    await grenzePruefen(tx);
     if (profil.id) ids.set(profil.id, id);
     if (raw.logo) await mitBezeichnung(`Logo: ${bezeichnung}`, () => putLogo(tx, raw.logo!, id));
     if (raw.background) await mitBezeichnung(`Briefpapier: ${bezeichnung}`, () => putBackground(tx, raw.background!, false, id));
@@ -95,6 +96,18 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
   if (logo) await mitBezeichnung("Logo", () => putLogo(tx, logo));
   if (background) await mitBezeichnung("Briefpapier", () => putBackground(tx, background));
   return ids;
+}
+
+/**
+ * Wie beim Anlegen gehen höchstens MAX_MARKENPROFILE (#3881). Gezählt wird nach jedem Profil, denn ob es eins ersetzt
+ * (Standardprofil, gleicher Name ohne Groß- und Kleinschreibung) oder dazukommt, entscheidet profilUebernehmen. Die
+ * Übernahme läuft in einer Transaktion: Der Abbruch nimmt alles zurück.
+ */
+async function grenzePruefen(tx: Tx): Promise<void> {
+  if ((await anzahlMarkenprofile(tx)) > MAX_MARKENPROFILE)
+    throw new UebernahmeError(
+      `Mehr als ${MAX_MARKENPROFILE} Markenprofile gehen nicht, und mit denen aus der Datei wären es mehr. Lösche hier zuerst Profile, die du nicht brauchst.`,
+    );
 }
 
 /**
