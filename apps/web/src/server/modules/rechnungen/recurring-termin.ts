@@ -24,7 +24,7 @@ async function mandatAmTermin(contactId: string, dueDate: string, today: string)
  * inzwischen deaktivierter Ansprechpartner fehlt, wie beim Kopieren einer Rechnung; an der Vorlage bleibt er stehen und
  * gilt wieder, sobald er aktiv ist (#3465).
  */
-export async function rechnungenZurVorlage<V extends RechnungsVorlage>(vorlage: V, company: Company, today: string) {
+export async function rechnungenZurVorlage(vorlage: RechnungsVorlage, company: Company, today: string) {
   const { contactId, paymentTermDays } = vorlage;
   const [contact] = contactId
     ? await db.select({ language: schema.contacts.language, skonto: schema.contacts.skonto }).from(schema.contacts).where(eq(schema.contacts.id, contactId))

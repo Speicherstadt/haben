@@ -1,22 +1,22 @@
-import { invoiceRecurrenceDueDate, isRecurringCalendarDate, PAYMENT_METHODS, RECURRING_DUE_DATE_ERROR, SERVICE_PERIOD_KEYS } from "@haben/core";
+import { invoiceRecurrenceDueDate, RECURRING_DUE_DATE_ERROR } from "@haben/core";
 import { texts } from "@haben/dokumente";
-import { z } from "zod";
+import type { z } from "zod";
 import { db } from "../../db/index.ts";
 import { kontaktBankverbindung, kontaktMarkenprofil, loadCompany } from "../stammdaten/index.ts";
 import { type DocumentPreview, documentPreview, documentPreviewSchema } from "./document-preview.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
 import { referenceColumns } from "./order-references.ts";
 import { RecurringError } from "./recurring-error.ts";
-import { recurringIntervalSchema } from "./recurring-schema.ts";
+import { recurringInputSchema } from "./recurring-schema.ts";
 import { rechnungenZurVorlage } from "./recurring-termin.ts";
 
 /*
  * Vorschau der nächsten Rechnung in der Vorlage (#3829): dasselbe Blatt wie im Rechnungseditor, aus dem ungespeicherten
  * Formular. Die Rechnung kommt aus derselben Funktion wie im Lauf. Angelegt wird nichts und keine Nummer vergeben; wie
- * im Entwurfs-PDF steht dort „ENTWURF“, denn welche Nummer der Lauf bekommt, steht erst am Termin fest.
+ * im Entwurfs-PDF steht dort „ENTWURF“, denn die Nummer entsteht erst beim Festschreiben.
  */
 
-/** Wie die Vorschau der Belegeditoren: Kunde und Positionen dürfen noch fehlen; Termin, Abstand und Zahlungsziel braucht das Blatt */
+/** Wie die Vorschau der Belegeditoren: Kunde und Positionen dürfen noch fehlen; Termin, Abstand und Zahlungsziel braucht das Blatt, mit den Grenzen der Vorlage */
 export const recurringPreviewSchema = documentPreviewSchema
   .pick({
     contactId: true,
@@ -32,13 +32,7 @@ export const recurringPreviewSchema = documentPreviewSchema
     taxDetails: true,
     priceMode: true,
   })
-  .extend({
-    paymentTermDays: z.number().int().min(0).max(120),
-    paymentMethod: z.enum(PAYMENT_METHODS),
-    recurrence: recurringIntervalSchema,
-    nextDate: z.iso.date().refine(isRecurringCalendarDate),
-    servicePeriod: z.enum(SERVICE_PERIOD_KEYS),
-  });
+  .extend(recurringInputSchema.pick({ paymentTermDays: true, paymentMethod: true, recurrence: true, nextDate: true, servicePeriod: true }).shape);
 
 export type RecurringPreviewInput = z.input<typeof recurringPreviewSchema>;
 

@@ -199,6 +199,22 @@ describe.skipIf(!testDatabaseUrl)("Vorschau der nächsten Rechnung einer Vorlage
     expect(text).not.toContain("2 %");
   });
 
+  const ohneSteuer = [{ ...wartung, taxRate: 0 as const }];
+  const heilbehandlung = { exemption: { number: "14", letter: "a" }, ancillary: null, foreignPlace: null, assetDisposal: false } as const;
+  it.each([
+    ["steuerfrei", { taxTreatment: "steuerfrei", taxDetails: heilbehandlung, lines: ohneSteuer }, "§ 4 Nr. 14 Buchst. a UStG"],
+    ["mit Reverse Charge", { taxTreatment: "reverse_charge", lines: ohneSteuer }, "Reverse Charge"],
+    ["als Kleinunternehmer", { taxTreatment: "kleinunternehmer", lines: ohneSteuer }, "§ 19"],
+    // 03.10.2026 ist Feiertag und Samstag, fällig wird die Rechnung am Montag
+    ["mit Fälligkeit am Feiertag", { paymentTermDays: 3 }, "05.10.2026"],
+    ["im Wochenabstand", { recurrence: "P2W", servicePeriod: "vorher" }, "16.09.2026"],
+  ] as const)("zeigt %s dasselbe wie der Entwurf des Laufs", async (_fall, patch, erwartet) => {
+    const form = vorlage(patch as Partial<import("./recurring.ts").RecurringInput>);
+    const blatt = await vorschau(form);
+    expect(blatt.text).toEqual(await textDesLaufs(form));
+    expect(zeilen(blatt)).toContain(erwartet);
+  });
+
   it("nimmt das gewählte Markenprofil vor dem des Kunden", async () => {
     const anlegen = (name: string) =>
       stammdaten.markenprofilAnlegen(actor, { name, brand: name, email: `${name}@marke.example`, phone: "", website: "", bankverbindungId: null });
@@ -233,7 +249,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschau der nächsten Rechnung einer Vorlage
 
   it("lehnt einen Termin oder Abstand ab, den es nicht gibt", () => {
     expect(preview.recurringPreviewSchema.safeParse(vorlage()).success).toBe(true);
-    for (const falsch of [{ nextDate: "" }, { nextDate: "2026-02-30" }, { recurrence: "P0M" }]) {
+    for (const falsch of [{ nextDate: "" }, { nextDate: "2026-02-30" }, { recurrence: "P0M" }, { paymentTermDays: 121 }]) {
       expect(preview.recurringPreviewSchema.safeParse({ ...vorlage(), ...falsch }).success, JSON.stringify(falsch)).toBe(false);
     }
   });

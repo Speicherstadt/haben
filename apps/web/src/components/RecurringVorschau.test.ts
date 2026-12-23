@@ -73,9 +73,11 @@ describe("Vorschau in der Vorlage", () => {
     ["Termin", { nextDate: "" }],
     ["Intervall", { recurrence: "P0M" }],
     ["Zahlungsziel", { paymentTermDays: 121 }],
+    // Nach „Letzte Rechnung bis“ legt der Lauf nichts mehr an
+    ["Ende", { endDate: "2026-12-30" }],
   ])("sagt ohne gültigen Wert für %s, was fehlt, statt ein falsches Blatt zu setzen", (_feld, patch) => {
     const html = formular(vorlage(patch));
-    expect(html).toContain("Das Blatt erscheint, sobald Termin, Intervall und Zahlungsziel stimmen.");
+    expect(html).toContain("Das Blatt erscheint, sobald Termine, Intervall und Zahlungsziel stimmen.");
     expect(blatt.props).toEqual([]);
   });
 
