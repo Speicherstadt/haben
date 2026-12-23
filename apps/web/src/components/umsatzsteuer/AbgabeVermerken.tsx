@@ -123,8 +123,8 @@ export function AbgabeVermerken({
           {BEZAHLT}
         </label>
         <span id={altHintId} className="field-hint">
-          Hast du schon gezahlt oder die Erstattung erhalten, kannst du den Haken mit und ohne übernommenes Journal setzen. Die Voranmeldung wird dann kein
-          offener Posten. Haben schreibt den Haken mit dem Vermerk fest.
+          Hast du schon gezahlt oder die Erstattung erhalten, kannst du den Haken mit und ohne übernommenes Journal setzen. Es entsteht kein offener Posten.
+          Willst du die Zahlung im Bankabgleich zuordnen, lass den Haken frei. Haben schreibt ihn mit dem Vermerk fest.
         </span>
       </div>
       {blocked && <p className="small muted">Erst den Entwurf speichern; vermerkt wird die gespeicherte Anmeldung.</p>}
