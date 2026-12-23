@@ -71,7 +71,7 @@ export function vollexport({ verzeichnis, jahre, now = new Date(), melden }: Auf
 async function belegschluesselPruefen(): Promise<void> {
   if (belegspeicherPruefen(await storageContents(), storageKeyId()))
     throw new UserError(
-      "Die Belegdateien passen nicht zu STORAGE_ENCRYPTION_KEY, in den Archiven fehlten sonst Belege. Gib dem Befehl denselben Schlüssel mit wie der App; hat die App keinen, lass ihn weg.",
+      "Die Belegdateien passen nicht zu STORAGE_ENCRYPTION_KEY, in den Archiven fehlten sonst Belege. Gib dem Befehl denselben Schlüssel mit wie der App; hat die App keinen, lass ihn weg. Startet auch die App nicht, steht der nächste Schritt in ihrem Log.",
     );
 }
 
