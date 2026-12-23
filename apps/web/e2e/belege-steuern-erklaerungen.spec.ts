@@ -721,6 +721,7 @@ test("Voranmeldung außerhalb von Haben abgegeben: Abgabe vermerken, Zahllast im
   await expect(vermerkRueckfrage).toContainText(`09.07.${year}`);
   await expect(vermerkRueckfrage).toContainText("et7f3k9m2q8w4x1z");
   await expect(vermerkRueckfrage).toContainText("190,00");
+  await expect(vermerkRueckfrage).not.toContainText("kein offener Posten");
   await vermerkRueckfrage.getByRole("button", { name: "Abbrechen", exact: true }).click();
   await expect(page.getByText(`Abgegeben 09.07.${year} (vermerkt)`)).toHaveCount(0);
   await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
