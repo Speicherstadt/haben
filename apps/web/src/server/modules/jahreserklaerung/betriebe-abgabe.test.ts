@@ -2,6 +2,8 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
+import { beimSendenBeendet } from "../elster/test-abbruch.ts";
+import { klaeren } from "../finanzamt/test-klaeren.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -991,4 +993,20 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb abgeben (Postgres, #48
     expect([je.get(pv)!.euer.totalEinnahmen, je.get(ber)!.euer.totalEinnahmen]).toEqual([5_000, 0]);
     expect(await betriebeDesJahres(dbModul.db, 2026)).toContain(pv);
   }, 120_000);
+
+  // #2941 mit #484: Die unklare Übermittlung sperrt die Anlagen EÜR des Jahres; ihr Titel muss sagen, bei welchem Betrieb nachzufragen ist
+  it("Review #3708: eine unklare Übermittlung nennt den Betrieb, sperrt das Jahr und wird geklärt bei ihm festgeschrieben", async () => {
+    await reset();
+    const options = { kind: "send", pin: "1234", herstellerId: "12345", today: TODAY, betriebId: pv } as const;
+    const { id } = await beimSendenBeendet(sql, (client) => annual.submitAnnual(actor, "euer", YEAR, client, options));
+    const [auftrag] = await sql`select title from elster_jobs where id = ${id}`;
+    expect(auftrag!.title).toBe(`Anlage EÜR ${YEAR} „Photovoltaik“`);
+    await expect(abgabe("send", ber)).rejects.toThrow("unklar");
+    await expect(vermerken(ber, "1234567890123")).rejects.toThrow("unklar");
+    await klaeren(id, "angekommen");
+    expect((await zeilen()).map((z) => z.betrieb_id)).toEqual([pv]);
+    await expect(abgabe("send", pv)).rejects.toThrow("schon übermittelt");
+    await abgabe("send", ber);
+    expect((await zeilen()).map((z) => z.betrieb_id)).toEqual([pv, ber]);
+  }, 30_000);
 });
