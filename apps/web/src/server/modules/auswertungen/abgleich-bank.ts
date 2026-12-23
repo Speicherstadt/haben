@@ -28,7 +28,7 @@ export async function bankZeilen(q: Db | Tx = db): Promise<BankZeile[]> {
   const t = schema.bankTransactions;
   // Nur Konten mit Salden im Auszug; ohne sie gibt es nichts zu vergleichen (ein Konto je Abfrage wäre bei vielen Konten zu langsam)
   const accounts = await q
-    .selectDistinct({ id: ba.id, name: ba.name, ledgerIndex: ba.ledgerIndex, bankLedgerIndex: ba.bankLedgerIndex })
+    .selectDistinct({ id: ba.id, name: ba.name, ledgerIndex: ba.ledgerIndex, bankLedgerIndex: ba.bankLedgerIndex, cardClearingAccount: ba.cardClearingAccount })
     .from(ba)
     .innerJoin(bi, eq(bi.bankAccountId, ba.id))
     .where(and(isNull(ba.excludedAt), notInArray(ba.purpose, ["privat", "zahlungsdienstleister"]), isNotNull(bi.closingBalance)));

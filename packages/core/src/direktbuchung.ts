@@ -2,7 +2,8 @@ import { isEinzelunternehmen } from "./rechtsform.ts";
 import type { Cents } from "./money.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
 import { isKapitalgesellschaft, ownerLabels, type Rechtsform } from "./rechtsform.ts";
-import { ACCOUNTS, ownerAccount, type Kontenrahmen } from "./kontenplan.ts";
+import { ownerAccount } from "./inhaberkonto.ts";
+import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
 import { side, type PostingLine } from "./posting.ts";
 
 /* Buchungen ohne Rechnung oder Beleg: Bankumsätze, Zahlungen über ein privates Konto, Kassenbuchungen. Teil von posting.ts. */

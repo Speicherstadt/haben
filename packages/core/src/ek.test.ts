@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { legalInfo, legalInfoGaps, nameShowsLegalForm, type LegalInfoSource } from "./geschaeftsbrief.ts";
 import { isKapitalgesellschaft, ownerLabels, privatZulaessig, RECHTSFORMEN, type Rechtsform } from "./rechtsform.ts";
-import { ownerAccount } from "./kontenplan.ts";
+import { ownerAccount } from "./inhaberkonto.ts";
 import { directBookingsFor } from "./direktbuchung.ts";
 import { legalFooterIssues, legalInFooter } from "./footer-legal.ts";
 

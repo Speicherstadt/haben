@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day, YEAR } from "./daten.ts";
-import { direktBuchen, erwarteErklaerung, erwarteOffen, wegWaehlen } from "./bank-panel.ts";
+import { direktBuchen, erwarteErklaerung, erwarteOffen, umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
   bestaetigen,
@@ -543,7 +543,7 @@ test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buc
   await expect(vollzahlung).toBeFocused();
   await betrag.fill("150,00");
   await vollzahlung.check();
-  await buchen.click();
+  await mitServerAufrufen(page, () => buchen.click());
   await gehe(page, "/bank?filter=alle");
   await umsatz.click();
   await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
@@ -918,8 +918,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await go("/bank?filter=alle&suche=Etsy");
   const gebuehren = page.locator(".tx-row", { hasText: "Etsy" });
   await expect(gebuehren).toHaveCount(6);
-  await gebuehren.filter({ hasText: "7,44" }).click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(gebuehren.filter({ hasText: "7,44" }));
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   // Die einzelne Gebühr passt nie auf die Rechnung; Gebühren und Gutschriften des Monats zusammen schon
   await expect(panel.getByText(`Beleg ETSY-${year}-10`, { exact: true })).toBeVisible();
@@ -1325,6 +1324,34 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await expect(dialog.getByLabel("Sachkonto")).toBeDisabled();
   await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${sachkonto} Bank`);
   await expect(dialog.getByText(/^Fest, weil ein Umsatz des Kontos gebucht ist/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+});
+
+test("Firmenkreditkarte anlegen: ohne IBAN, auf der Kreditkartenabrechnung, danach unter Name und Zweck (#2615)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const { kontenrahmen } = (await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`.finally(() => sql.end()))[0]!;
+  const abrechnung = kontenrahmen === "SKR03" ? "1730" : "3610";
+  await go("/bank");
+  await kontoVerbinden(page, "Konto ohne Abruf anlegen");
+  const neuesKonto = page.locator("form", { has: page.getByRole("button", { name: "Konto anlegen" }) });
+  await neuesKonto.getByLabel("Name", { exact: true }).fill("Firmenkarte");
+  await neuesKonto.getByLabel("Zweck").selectOption("kreditkarte");
+  await expect(neuesKonto.getByLabel("Sachkonto")).toHaveValue("");
+  await neuesKonto.getByLabel("Sachkonto").selectOption({ label: `${abrechnung} Kreditkartenabrechnung` });
+  await neuesKonto.getByLabel("Letzte vier Ziffern (freiwillig)").fill("12");
+  await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(neuesKonto.getByText("Trag nur die letzten vier Ziffern der Karte ein.")).toBeVisible();
+  await neuesKonto.getByLabel("Letzte vier Ziffern (freiwillig)").fill("4711");
+  await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByRole("navigation", { name: "Konten" }).locator('[aria-current="page"]')).toContainText("Firmenkarte");
+
+  await page.getByRole("button", { name: "Aktionen für Firmenkarte" }).click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+  await expect(dialog.getByText(`Kreditkarte · Sachkonto ${abrechnung} · Karte •••• 4711`)).toBeVisible();
+  await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${abrechnung} Kreditkartenabrechnung`);
+  // Ohne IBAN bleibt es eine Karte
+  await expect(dialog.getByLabel("Zweck", { exact: true })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 

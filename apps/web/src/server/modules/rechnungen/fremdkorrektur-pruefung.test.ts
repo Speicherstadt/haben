@@ -116,6 +116,6 @@ describe("Korrektur zu einer Rechnung vor dem Start prüfen", () => {
     expect(korrekturVorStartProblem(xml({ taxes: [{ rate: 1900, category: "S", base: 0, tax: 0 }] }), start)).toMatch(/keine Beträge je Steuersatz/);
     expect(korrekturVorStartProblem(xml({ gross: -3990 }), start)).toMatch(/Summe der Steuersätze \(-29,90\s€\) passt nicht zum Gesamtbetrag \(-39,90\s€/);
     expect(korrekturVorStartProblem(xml(), start, { number: "SHOP-S-1043", issueDate: "2026-01-08" })).toMatch(/Nummer SHOP-S-1042 statt SHOP-S-1043/);
-    expect(korrekturVorStartProblem(xml(), start, { number: "SHOP-S-1042", issueDate: "2026-01-09" })).toMatch(/Datum 2026-01-08 statt 2026-01-09/);
+    expect(korrekturVorStartProblem(xml(), start, { number: "SHOP-S-1042", issueDate: "2026-01-09" })).toMatch(/Datum 08\.01\.2026 statt 09\.01\.2026/);
   });
 });

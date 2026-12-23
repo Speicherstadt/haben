@@ -501,7 +501,7 @@
       "table": "public.bank_accounts",
       "name": "bank_accounts_geldkonto_fest",
       "enabled": "O",
-      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
+      "definition": "CREATE TRIGGER bank_accounts_geldkonto_fest BEFORE UPDATE OF ledger_index, bank_ledger_index, card_clearing_account ON public.bank_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_account_ledger()",
       "function": "public.haben_check_bank_account_ledger()"
     },
     {
@@ -2640,6 +2640,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.legacy_payment_states",
+      "name": "legacy_payment_states_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_payment_states_append_only BEFORE DELETE OR UPDATE ON public.legacy_payment_states FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.legacy_payment_states",
+      "name": "legacy_payment_states_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_payment_states_audit AFTER INSERT ON public.legacy_payment_states FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.legacy_payment_states",
+      "name": "legacy_payment_states_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_payment_states_no_truncate BEFORE TRUNCATE ON public.legacy_payment_states FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.legacy_quote_decisions",
       "name": "legacy_quote_decisions_append_only",
       "enabled": "O",
@@ -4661,8 +4682,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "d4d1a2d0c35ec7078472d701646763d577dcc8b5113cf7d4fe356f5fb4ea6c6e",
-      "definitionHash": "0b45c2ad71bdc0735e16964945ddb66bbdd2d603acfaddc66347b1446aeab9a5"
+      "sourceHash": "99dbf678a55b505c6474923cfcf50c3ab641a7829e5bd14fff492e9097c9dc79",
+      "definitionHash": "eeb1e07fe092d6bf4bd2a1f7352c96336aadc44d876193a7f97058eefe98884c"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4797,8 +4818,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9310856da68c0a49c66650767e60dea2ec74d66602d810aa1464b4ac420b0ffb",
-      "definitionHash": "fd3ce5713eaef683293b6a84bd16f03d3bbddc5321b2536d4d39a2d45b6a96ba"
+      "sourceHash": "dc45819b9b5bd35136385628e83693cc4d421371d8f0d4b36fb2ea4fbc80b7b8",
+      "definitionHash": "cbcda35f462dc5ced0246ec9f98b801c25ce63702b32c8b82599ac521f194fa2"
     },
     {
       "name": "public.haben_check_bank_duplicate_decision()",

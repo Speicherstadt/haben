@@ -1,4 +1,4 @@
-import { compactIban, ibanProblem } from "@haben/core";
+import { ACCOUNT_PURPOSES, compactIban, ibanProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -10,7 +10,7 @@ import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { errorMessage } from "../../lib/format.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { addBankAccount } from "../../server/functions/bank.ts";
-import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
+import { KartenFelder, kartenziffernProblem, SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 
 /**
  * Dialog „Konto hinzufügen“: ein Bankkonto ohne Abruf; über „Bank hinzufügen › Kontoauszüge als Datei“ (datei) mit dem
@@ -38,14 +38,25 @@ export function NeuesKontoForm({
   const [busy, setBusy] = useState(false);
   const [bankLedgerIndex, setBankLedgerIndex] = useState<number | null>(null);
   const [iban, setIban] = useState("");
+  const [purpose, setPurpose] = useState<Zweck>("geschaeft");
+  const [abrechnung, setAbrechnung] = useState(false);
+  const [ziffern, setZiffern] = useState("");
+  const karte = purpose === "kreditkarte";
   // Wie im Kontakt- und Firmenformular geprüft, nicht erst vom Server zurückgewiesen: Der Dialog bleibt offen, und
   // eine Meldung hinter ihm sähe niemand (DESIGN.md, Gesperrte Knöpfe: Ein Druck prüft die Angaben)
-  const pruefung = useSubmitCheck({ iban: ibanProblem(iban) }, { feldregeln: true });
+  const pruefung = useSubmitCheck(
+    // Nur eine Kreditkarte darf ohne IBAN sein (#2615)
+    { iban: karte && iban.trim() === "" ? null : ibanProblem(iban), ziffern: karte ? kartenziffernProblem(ziffern) : null },
+    { feldregeln: true },
+  );
 
   async function anlegen(name: string, iban: string) {
     setBusy(true);
     try {
-      const { id } = await addAccount({ data: { name, iban, bankLedgerIndex } });
+      const data = karte
+        ? { name, purpose, iban, cardClearingAccount: abrechnung, cardLast4: ziffern.trim() }
+        : { name, purpose, iban, bankLedgerIndex: purpose === "privat" ? null : bankLedgerIndex };
+      const { id } = await addAccount({ data });
       onClose();
       onCreated(id);
       await router.invalidate();
@@ -75,12 +86,20 @@ export function NeuesKontoForm({
           </p>
         )}
         <Field label="Name">{(control) => <input {...control} name="name" required placeholder="N26 Business" />}</Field>
-        <Field label="IBAN" error={pruefung.error("iban")}>
-          {(control) => (
-            <IbanInput {...control} name="iban" required value={iban} onChange={setIban} className="mono" spellCheck={false} autoCapitalize="off" />
-          )}
-        </Field>
-        <SachkontoFeld daten={sachkonten} wert={bankLedgerIndex} onChange={setBankLedgerIndex} />
+        <ZweckUndKontoFelder
+          purpose={purpose}
+          onPurpose={setPurpose}
+          iban={iban}
+          onIban={setIban}
+          sachkonten={sachkonten}
+          bankLedgerIndex={bankLedgerIndex}
+          onBankLedgerIndex={setBankLedgerIndex}
+          abrechnung={abrechnung}
+          onAbrechnung={setAbrechnung}
+          ziffern={ziffern}
+          onZiffern={setZiffern}
+          fehler={pruefung.error}
+        />
         <p className="small muted" style={{ margin: 0 }}>
           PayPal, Stripe, Amazon und andere Zahlungsdienstleister:{" "}
           <button type="button" className="link-button" onClick={onZahlungsdienstleister}>
@@ -97,6 +116,71 @@ export function NeuesKontoForm({
         </div>
       </form>
     </FormDialog>
+  );
+}
+
+type Zweck = keyof typeof ACCOUNT_PURPOSES;
+
+/** Zweck, IBAN und das Konto im Kontenrahmen: Sachkonto, bei einer Kreditkarte ihre Kartenfelder (#2615) */
+function ZweckUndKontoFelder({
+  purpose,
+  onPurpose,
+  iban,
+  onIban,
+  sachkonten,
+  bankLedgerIndex,
+  onBankLedgerIndex,
+  abrechnung,
+  onAbrechnung,
+  ziffern,
+  onZiffern,
+  fehler,
+}: {
+  purpose: Zweck;
+  onPurpose: (purpose: Zweck) => void;
+  iban: string;
+  onIban: (iban: string) => void;
+  sachkonten: SachkontoDaten;
+  bankLedgerIndex: number | null;
+  onBankLedgerIndex: (index: number | null) => void;
+  abrechnung: boolean;
+  onAbrechnung: (abrechnung: boolean) => void;
+  ziffern: string;
+  onZiffern: (ziffern: string) => void;
+  fehler: (feld: "iban" | "ziffern") => string | undefined;
+}) {
+  const karte = purpose === "kreditkarte";
+  return (
+    <>
+      <Field label="Zweck">
+        {(control) => (
+          <select {...control} value={purpose} onChange={(e) => onPurpose(e.target.value as Zweck)}>
+            {Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label={karte ? "IBAN (freiwillig)" : "IBAN"} error={fehler("iban")}>
+        {(control) => (
+          <IbanInput {...control} name="iban" required={!karte} value={iban} onChange={onIban} className="mono" spellCheck={false} autoCapitalize="off" />
+        )}
+      </Field>
+      {karte ? (
+        <KartenFelder
+          daten={sachkonten}
+          abrechnung={abrechnung}
+          onAbrechnung={onAbrechnung}
+          ziffern={ziffern}
+          onZiffern={onZiffern}
+          ziffernFehler={fehler("ziffern")}
+        />
+      ) : (
+        purpose !== "privat" && <SachkontoFeld daten={sachkonten} wert={bankLedgerIndex} onChange={onBankLedgerIndex} />
+      )}
+    </>
   );
 }
 

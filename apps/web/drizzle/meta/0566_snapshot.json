@@ -1,6 +1,6 @@
 {
-  "id": "9bd6c5e8-49ec-4f8e-954e-e0c194d3f434",
-  "prevId": "8684dbb8-caf9-4288-acc5-30c085319d9c",
+  "id": "1020661e-ce29-45c5-bc94-1cf56ca4934a",
+  "prevId": "01d8790e-ef9e-495a-b541-c923c51855ac",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -596,109 +596,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.allocation_notes": {
-      "name": "allocation_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "name": "allocation_notes_seq_seq",
-            "increment": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "startWith": "1",
-            "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
-          }
-        },
-        "allocation_id": {
-          "name": "allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "allocation_notes_allocation": {
-          "name": "allocation_notes_allocation",
-          "columns": [
-            {
-              "expression": "allocation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "allocation_notes_allocation_id_allocations_id_fk": {
-          "name": "allocation_notes_allocation_id_allocations_id_fk",
-          "tableFrom": "allocation_notes",
-          "columnsFrom": [
-            "allocation_id"
-          ],
-          "tableTo": "allocations",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "allocation_notes_laenge": {
-          "name": "allocation_notes_laenge",
-          "value": "char_length(\"allocation_notes\".\"note\") <= 200"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.allocations": {
@@ -3155,6 +3052,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "card_clearing_account": {
+          "name": "card_clearing_account",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "card_last4": {
+          "name": "card_last4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "excluded_at": {
           "name": "excluded_at",
           "type": "timestamp with time zone",
@@ -3207,7 +3117,24 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "bank_accounts_card_clearing": {
+          "name": "bank_accounts_card_clearing",
+          "columns": [
+            {
+              "expression": "card_clearing_account",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"bank_accounts\".\"card_clearing_account\"",
+          "concurrently": false
+        }
+      },
       "foreignKeys": {
         "bank_accounts_default_kost1_id_cost_centers_id_fk": {
           "name": "bank_accounts_default_kost1_id_cost_centers_id_fk",
@@ -3264,7 +3191,7 @@
       "checkConstraints": {
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
-          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" <> 'privat'"
+          "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -3272,11 +3199,15 @@
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
-          "value": "\"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'zahlungsdienstleister')"
+          "value": "\"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'kreditkarte', 'zahlungsdienstleister')"
         },
         "bank_accounts_provider": {
           "name": "bank_accounts_provider",
-          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" <> 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null)"
+          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
+        },
+        "bank_accounts_card_last4": {
+          "name": "bank_accounts_card_last4",
+          "value": "\"bank_accounts\".\"card_last4\" is null or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"card_last4\" ~ '^[0-9]{4}$')"
         },
         "bank_accounts_bank_ledger": {
           "name": "bank_accounts_bank_ledger",

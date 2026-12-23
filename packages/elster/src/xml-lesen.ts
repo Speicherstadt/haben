@@ -4,8 +4,8 @@ import { XMLParser } from "fast-xml-parser";
 
 export type Node = Record<string, unknown>;
 
-// htmlEntities löst auch Zeichenverweise wie &#220; auf
-const parser = new XMLParser({ ignoreAttributes: true, removeNSPrefix: true, parseTagValue: false, htmlEntities: true });
+// htmlEntities löst auch Zeichenverweise wie &#220; auf; jPath: false, weil der Parser sonst für jeden Knoten den ganzen Pfad als Text baut
+const parser = new XMLParser({ ignoreAttributes: true, removeNSPrefix: true, parseTagValue: false, htmlEntities: true, jPath: false });
 
 /** Elemente ohne Attribute und Namensraum-Präfix, mehrere gleichen Namens als Array; {} ohne Text oder bei fehlerhaftem XML */
 export function xmlLesen(xml: string): Node {

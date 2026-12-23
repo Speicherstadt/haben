@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import corrections from "../../test-fixtures/sevdesk/buchhaltung-1.0/accounting-correction.json" with { type: "json" };
 import logs from "../../test-fixtures/sevdesk/buchhaltung-1.0/statusverlauf.json" with { type: "json" };
-import type { SevPaymentItem } from "./map.ts";
 import {
   mapSevCorrections,
   mapSevStatusPayments,
@@ -9,6 +8,7 @@ import {
   sevHistoryItems,
   sevStatusLogSchema,
   type SevCorrection,
+  type SevPaymentItem,
   type SevStatusPayment,
 } from "./zahlungsverlauf.ts";
 

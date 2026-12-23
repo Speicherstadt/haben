@@ -1,5 +1,6 @@
 import { formatEuro } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
+import { formatDate } from "../../../lib/format.ts";
 
 /* Prüfung der E-Rechnung eines Stornos aus dem Fremdsystem (#1900), ohne Datenbank */
 
@@ -36,11 +37,11 @@ export function cancellationMismatch(
   if (!isCancellation(xml)) return "die E-Rechnung ist keine Gutschrift und hat keinen negativen Betrag";
   if (xml.currency !== "EUR") return `sie lautet auf ${xml.currency}`;
   if (xml.number !== input.number) return `Nummer ${xml.number} statt ${input.number}`;
-  if (xml.issueDate !== input.issueDate) return `Datum ${xml.issueDate} statt ${input.issueDate}`;
+  if (xml.issueDate !== input.issueDate) return `Datum ${formatDate(xml.issueDate)} statt ${formatDate(input.issueDate)}`;
   const ref = (xml.precedingInvoices ?? []).find((r) => r.number === original.number);
   if (!ref) return `sie nennt die Rechnung ${original.number} nicht (BT-25)`;
   if (ref.issueDate && ref.issueDate !== original.issueDate)
-    return `sie nennt die Rechnung ${original.number} vom ${ref.issueDate} statt vom ${original.issueDate} (BT-26)`;
+    return `sie nennt die Rechnung ${original.number} vom ${formatDate(ref.issueDate)} statt vom ${formatDate(original.issueDate)} (BT-26)`;
   if (!hebtGanzAuf(xml.taxes, original.taxes)) {
     const gross = (taxes: Rate[]) => formatEuro(taxes.reduce((n, t) => n + t.base + t.tax, 0));
     return `Netto oder Steuer je Satz heben die Rechnung nicht genau auf (Storno ${gross(xml.taxes)}, Rechnung ${gross(original.taxes)}); eine Minderung übernimmst du als Korrektur`;

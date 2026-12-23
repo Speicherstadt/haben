@@ -1,4 +1,4 @@
-import { erwarteOffen } from "./bank-panel.ts";
+import { erwarteOffen, umsatzWaehlen } from "./bank-panel.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { day } from "./daten.ts";
 import {
@@ -87,8 +87,7 @@ test("Zahlung ohne passenden Posten bietet die Gebühr nicht zum Mitbuchen an", 
 });
 
 test("Zuordnen und Gebühr buchen: beide Umsätze sind erledigt, danach stehen sie einzeln da und lassen sich einzeln aufheben", async () => {
-  await zeilen().filter({ hasText: "Rheinpixel GmbH" }).click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(zeilen().filter({ hasText: "Rheinpixel GmbH" }));
   const mitbuchen = panel().getByRole("checkbox", { name: "Gebühr 30,00 € mitbuchen" });
   // Standard: aus. Die Gebühr eines Dienstleisters aus dem Ausland fällt meist unter § 13b, ihr Beleg gibt es erst später
   await expect(mitbuchen).not.toBeChecked();
@@ -113,8 +112,7 @@ test("Zuordnen und Gebühr buchen: beide Umsätze sind erledigt, danach stehen s
   await expect(gebuehr).toContainText("Zugeordnet");
   await expect(gebuehr).toContainText("−30,00 €");
 
-  await gebuehr.click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(gebuehr);
   await panel().getByRole("button", { name: "Aufheben", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Zuordnung aufheben" }).click();
   await erwarteOffen(page, 2);

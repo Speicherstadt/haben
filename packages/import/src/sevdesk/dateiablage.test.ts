@@ -108,7 +108,7 @@ describe("Weitere Kontaktfelder aus sevDesk", () => {
   });
 
   it("hat ohne Angaben nichts zu übernehmen", () => {
-    expect(empty).toEqual({ sevdeskId: "7104", leitwegId: "", problems: {}, archiveOnly: [] });
+    expect(empty).toEqual({ sevdeskId: "7104", leitwegId: "", skonto: null, iban: "", problems: {}, archiveOnly: [] });
   });
 });
 

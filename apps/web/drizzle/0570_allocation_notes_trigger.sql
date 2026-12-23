@@ -8,7 +8,7 @@ CREATE TRIGGER allocation_notes_audit AFTER INSERT ON allocation_notes
 CREATE TRIGGER allocation_notes_no_truncate BEFORE TRUNCATE ON allocation_notes
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
--- Liste aus 0530 mit den Notizen.
+-- Liste aus 0568 mit den Notizen.
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$
   SELECT ARRAY['abruf_laeufe',
@@ -64,6 +64,7 @@ LANGUAGE sql IMMUTABLE AS $$
     'legacy_order_documents',
     'legacy_order_files',
     'legacy_order_pdf_attempts',
+    'legacy_payment_states',
     'legacy_quote_decisions',
     'legacy_vat_report_files',
     'legacy_vat_reports',
