@@ -21,8 +21,8 @@ import {
  * Lohnsteuer, Solidaritätszuschlag und Bemessungsgrundlage der Kirchensteuer für einen laufenden
  * Lohnzahlungszeitraum nach dem Programmablaufplan (PAP) des BMF für die maschinelle Berechnung der Lohnsteuer.
  *
- * Von Hand aus dem amtlichen PAP-XML übertragen (Herkunft und Version in `pap-2026.ts`), Methode für Methode;
- * jede Funktion nennt die Methode und die Seite im PAP. Die Namen der Felder sind die des PAP. Der PAP rechnet
+ * Von Hand aus dem amtlichen PAP-XML übertragen (Herkunft und Version in `pap-2025.ts` und `pap-2026.ts`).
+ * Die Seitenangaben beziehen sich auf den PAP 2026. Die Namen der Felder sind die des PAP. Der PAP rechnet
  * mit veränderlichen Feldern einer Java-Klasse; hier gibt jede Methode ihre Ergebnisse zurück.
  *
  * Übertragen ist nur der laufende Arbeitslohn ohne Versorgungsbezüge, Altersentlastungsbetrag, Freibetrag,
@@ -32,11 +32,8 @@ import {
  */
 
 /** Werte eines Jahres, die im PAP als Zahlen in den Methoden stehen */
-export interface PapJahr {
-  jahr: number;
+interface PapBasis {
   quelle: { datei: string; version: string; stand: string; sha256: string };
-  BBGRVALV: Dezimal;
-  AVSATZAN: Dezimal;
   RVSATZAN: Dezimal;
   BBGKVPV: Dezimal;
   /** Allgemeiner Beitragssatz der Krankenversicherung, Anteil des Arbeitnehmers (MPARA) */
@@ -75,6 +72,24 @@ export interface PapJahr {
   solzMilderung: Dezimal;
 }
 
+export interface Pap2025 extends PapBasis {
+  jahr: 2025;
+  BBGRV: Dezimal;
+  kvZusatzAg: Dezimal;
+  pvSatzAgSachsen: Dezimal;
+  pvSatzAg: Dezimal;
+  mindestvorsorgeSatz: Dezimal;
+  hoechstbetragKlasse3: Dezimal;
+}
+
+export interface Pap2026 extends PapBasis {
+  jahr: 2026;
+  BBGRVALV: Dezimal;
+  AVSATZAN: Dezimal;
+}
+
+export type PapJahr = Pap2025 | Pap2026;
+
 /** Eingaben des PAP, die hier gerechnet werden; geprüft in `index.ts` */
 export interface PapEingabe {
   /** Lohnzahlungszeitraum: 1 = Jahr, 2 = Monat, 3 = Woche, 4 = Tag */
@@ -95,7 +110,7 @@ export interface PapEingabe {
   PKV: 0 | 1;
   /** Beiträge zur privaten Basiskranken- und Pflege-Pflichtversicherung, Monatsbetrag in Cent */
   PKPV: Cents;
-  /** Arbeitgeberzuschuss dazu, Monatsbetrag in Cent */
+  /** Arbeitgeberzuschuss in Cent pro Monat. Im PAP 2025 entscheidet nur, ob es einen Zuschuss gibt (PKV = 2). */
   PKPVAGZ: Cents;
   /** 1, wenn die Besonderheiten der Pflegeversicherung in Sachsen gelten */
   PVS: 0 | 1;
@@ -172,8 +187,36 @@ function mztabfb(e: PapEingabe, ZRE4: Dezimal, p: PapJahr): Tabellenfreibetraege
   };
 }
 
+/**
+ * UPEVP und MVSP im BMF-PAP 2025. Die Mindestvorsorgepauschale gilt auch ohne Rentenversicherung
+ * und in Klasse VI. Der PAP 2025 kennt keinen gesonderten Beitrag zur Arbeitslosenversicherung.
+ */
+function upevp2025(e: PapEingabe, ZRE4VP: Dezimal, p: Pap2025): Dezimal {
+  const basis = e.KRV === 1 ? ZRE4VP : kleinster(ZRE4VP, p.BBGRV);
+  const VSP1 = e.KRV === 1 ? NULL : runden(mal(basis, p.RVSATZAN), 2, "ab");
+  const VHB = e.STKL === 3 ? p.hoechstbetragKlasse3 : p.hoechstbetragVorsorge;
+  const VSP2 = kleinster(runden(mal(basis, p.mindestvorsorgeSatz), 2, "ab"), VHB);
+  const VSPN = runden(plus(VSP1, VSP2), 0, "auf");
+  const VSP3 = mvsp2025(e, kleinster(basis, p.BBGKVPV), p);
+  return groesster(VSPN, runden(plus(VSP3, VSP1), 0, "auf"));
+}
+
+/** MVSP 2025. Bei PKV mit Zuschuss zieht der PAP den typisierten Arbeitgeberanteil aus MPARA ab. */
+function mvsp2025(e: PapEingabe, basis: Dezimal, p: Pap2025): Dezimal {
+  if (e.PKV === 0) {
+    const { KVSATZAN, PVSATZAN } = mpara(e, p);
+    return runden(mal(basis, plus(KVSATZAN, PVSATZAN)), 2, "ab");
+  }
+  if (e.STKL === 6) return NULL;
+  const privat = geteiltExakt(mal(ganzzahl(e.PKPV), ZAHL12), ZAHL100);
+  if (e.PKPVAGZ === 0) return privat;
+  const KVSATZAG = plus(p.kvSatzAnOhneZusatz, p.kvZusatzAg);
+  const PVSATZAG = e.PVS === 1 ? p.pvSatzAgSachsen : p.pvSatzAg;
+  return runden(minus(privat, mal(basis, plus(KVSATZAG, PVSATZAG))), 2, "ab");
+}
+
 /** UPEVP mit MVSPKVPV und MVSPHB (PAP Seiten 26 bis 28): Vorsorgepauschale in Euro; ZRE4VP ist ZRE4J */
-function upevp(e: PapEingabe, ZRE4VP: Dezimal, p: PapJahr): Dezimal {
+function upevp2026(e: PapEingabe, ZRE4VP: Dezimal, p: Pap2026): Dezimal {
   const { KVSATZAN, PVSATZAN } = mpara(e, p);
   const bisRvGrenze = kleinster(ZRE4VP, p.BBGRVALV);
   const VSPR = e.KRV === 1 ? NULL : runden(mal(bisRvGrenze, p.RVSATZAN), 2, "ab");
@@ -200,7 +243,7 @@ function upevp(e: PapEingabe, ZRE4VP: Dezimal, p: PapJahr): Dezimal {
   return groesster(VSP, VSPN);
 }
 
-/** UPTAB26 (PAP Seite 38): tarifliche Einkommensteuer nach § 32a EStG in Euro, mal KZTAB */
+/** UPTAB25 und UPTAB26 (PAP Seite 38): tarifliche Einkommensteuer nach § 32a EStG in Euro, mal KZTAB */
 export function uptab(X: Dezimal, KZTAB: 1 | 2, p: PapJahr): Dezimal {
   const zone = (): Dezimal => {
     if (kleiner(X, plus(p.GFB, ZAHL1))) return NULL;
@@ -270,7 +313,7 @@ export function papLaufenderArbeitslohn(e: PapEingabe, p: PapJahr): PapAusgabe {
   const ZRE4J = mre4jl(e);
   const ZRE4 = groesster(runden(ZRE4J, 2, "ab"), NULL);
   const { ZTABFB, KZTAB, KFB } = mztabfb(e, ZRE4, p);
-  const VSP = upevp(e, ZRE4J, p);
+  const VSP = p.jahr === 2025 ? upevp2025(e, ZRE4J, p) : upevp2026(e, ZRE4J, p);
 
   const LSTJAHR = runden(mlstjahr(e, ZRE4, ZTABFB, KZTAB, VSP, p), 0, "ab");
   const LSTLZZ = upanteil(mal(LSTJAHR, ZAHL100), e.LZZ);

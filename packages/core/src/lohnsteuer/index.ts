@@ -1,6 +1,7 @@
 import { fehlendeJahre } from "../jahressperre.ts";
 import type { Cents } from "../money.ts";
 import { type PapAusgabe, type PapEingabe, type PapJahr, papLaufenderArbeitslohn } from "./pap.ts";
+import { PAP_2025 } from "./pap-2025.ts";
 import { PAP_2026 } from "./pap-2026.ts";
 
 export { kirchensteuerSatzBasispunkte, lohnkirchensteuer } from "./kirchensteuer.ts";
@@ -13,7 +14,7 @@ export type { PapAusgabe, PapEingabe } from "./pap.ts";
  * ändert sich jedes Jahr (Grundfreibetrag, Tarif, Beitragsbemessungsgrenzen), und eine Lohnabrechnung mit
  * falschen Werten haftet beim Arbeitgeber (§ 42d EStG).
  */
-const PAP_JAHRE: Readonly<Record<number, PapJahr>> = { 2026: PAP_2026 };
+const PAP_JAHRE: Readonly<Record<number, PapJahr>> = { 2025: PAP_2025, 2026: PAP_2026 };
 
 /** Jahre, für die ein PAP hinterlegt ist */
 export const LOHNSTEUER_JAHRE: readonly number[] = Object.keys(PAP_JAHRE).map(Number);
