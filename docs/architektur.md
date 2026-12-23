@@ -128,7 +128,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `belege` | Eingangsbelege mit Positionen, Auslesen per KI, Buchen und Storno, Dauerbelege, Eingang per Mail (IMAP oder Microsoft Graph) |
 | `sv-meldungen` | Ausfüllliste für das SV-Meldeportal und Vermerke „im Portal abgegeben“ |
 | `auswertungen` | EÜR, BWA, offene Posten, DATEV-Export, [Abgleich im Journal](buchhaltung.md#abgleich-im-journal), Prüfung von Kette, Siegeln, Sperren und Dateien (`integrity`, `file-integrity`) samt Prüfwert-Mail, Sperren der Firmendaten, Kleinunternehmergrenze |
-| `koerperschaft` | GmbH und UG: Angaben je Jahr, Körperschaft- und Gewerbesteuer, Steuerrückstellungen |
+| `koerperschaft` | GmbH und UG: Angaben je Jahr, Körperschaft- und Gewerbesteuer, Steuerrückstellungen; für alle Bilanzierenden der Jahresabschluss, der fehlende AfA mitbucht |
 | `ausschuettung` | Gewinnverwendung, Kapitalertragsteuer-Anmeldung, Steuerbescheinigung |
 | `jahreserklaerung` | Umsatzsteuererklärung, Anlage EÜR, Gewinn für die Einkommensteuer, Erklärungen und E-Bilanz für GmbH und UG, Hinterlegung, Werte für Mein ELSTER |
 | `umstellung` | Prüfung beim Update auf das Journal als einzige Quelle (#1116) |

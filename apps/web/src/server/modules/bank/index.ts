@@ -48,6 +48,7 @@ export {
 } from "./amazon-protokoll.ts";
 export { countOpenTransactions, listTransactions, listenGrenze, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
 export { addAllocationFile, allocationFile } from "./allocation-files.ts";
+export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-notes.ts";
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
 export { openItems } from "./offene-posten.ts";

@@ -126,6 +126,7 @@ export async function afaBuchenStand(
     jahr: year,
     anlagen: offen.length,
     summe: offen.reduce((s, a) => s + (a.year?.depreciation ?? 0) + (a.year?.specialDepreciation ?? 0), 0),
+    restbuchwert: offen.reduce((s, a) => s + (a.year?.disposal ?? 0), 0),
     fahrzeuge: offeneFahrzeuge,
     buchbar: etwasOffen && canBookYear(year, today, beginnMonat) && !(await fruehereJahreOffen(year, anlagen, fahrzeuge, beginnMonat, q)),
   };

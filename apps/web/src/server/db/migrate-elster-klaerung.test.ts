@@ -8,8 +8,8 @@ import { testDatabaseUrl } from "../test-db.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
-/** Migration 0573 (#2941): Eine Echtübermittlung, die beim Update laut Datenbank noch läuft, gilt als an ERiC übergeben */
-describe.skipIf(!testDatabaseUrl)("Migration 0573: laufende Echtübermittlungen (Postgres)", () => {
+/** Migration elster_klaerung_bestand (#2941): Eine Echtübermittlung, die beim Update laut Datenbank noch läuft, gilt als an ERiC übergeben */
+describe.skipIf(!testDatabaseUrl)("Migration elster_klaerung_bestand: laufende Echtübermittlungen (Postgres)", () => {
   let sql: postgres.Sql;
   const START = "2026-12-23T09:08:00.000Z";
   const ID = {
@@ -27,7 +27,8 @@ describe.skipIf(!testDatabaseUrl)("Migration 0573: laufende Echtübermittlungen 
     const vorherFolder = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     cpSync(MIGRATIONS, vorherFolder, { recursive: true });
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0572_elster_klaerung");
+    const idx = full.entries.findIndex((e: { tag: string }) => e.tag.endsWith("_elster_klaerung"));
+    expect(idx).toBeGreaterThan(0);
     writeFileSync(join(vorherFolder, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");
