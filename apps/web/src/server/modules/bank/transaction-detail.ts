@@ -7,6 +7,7 @@ import {
   payoutKey,
   aufKontoAngeboten,
   suggestDirectBooking,
+  kartenausgleichGegenkonten,
   suggestLohnsteuer,
   suggestMatches,
 } from "@haben/core";
@@ -76,6 +77,10 @@ export async function transactionDetail(id: string) {
         ? await transferCounterpart({ ...tx, amount: total }, null, targets, providerMatcher(account))
         : null;
       counterpart = bank ? { ...bank, payoutIds: parts.filter((p) => p.id !== tx.id).map((p) => p.id) } : null;
+    } else if (direct.kartenausgleich) {
+      // Ohne Gegen-IBAN: die Gegenbuchung muss selbst nach Kartenausgleich aussehen (#521)
+      const gegen = kartenausgleichGegenkonten(account, accounts);
+      counterpart = await transferCounterpart(tx, null, gegen.konten, gegen.passt, true);
     } else {
       const counterAccountId = direct.counterAccountId;
       const targetAccount = counterAccountId ? accounts.find((a) => a.id === counterAccountId) : undefined;
