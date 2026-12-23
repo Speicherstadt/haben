@@ -37,6 +37,17 @@ describe("Abschnitt „Kostenstellen“ beim Übernehmen", () => {
     expect(html([{ ...pv, sphaerenText: "Zweckbetrieb" }, projekt]).split(hinweis)).toHaveLength(2);
   });
 
+  // DESIGN.md › Felder: Ein gemeinsamer Hinweis steht außerhalb, `describedBy` nennt ihn an jedem Feld
+  it("verknüpft den Hinweis des Abschnitts mit beiden Feldern, der zur Pflicht bleibt an KOST1", () => {
+    const seite = html([{ ...pv, sphaerenText: "Zweckbetrieb" }, projekt]);
+    const hinweis = /<p id="([^"]+)" class="field-hint">Gelten für die ganze Rechnung/.exec(seite)?.[1];
+    const felder = [...seite.matchAll(/<button[^>]*aria-describedby="([^"]*)"/g)].map((treffer) => treffer[1]!.split(" "));
+    expect(hinweis).toBeDefined();
+    expect(felder).toHaveLength(2);
+    for (const ids of felder) expect(ids).toContain(hinweis);
+    expect(felder.map((ids) => ids.length)).toEqual([2, 1]);
+  });
+
   // Die Wahl lässt sich nach dem Übernehmen nicht ändern: Auch dass keine dabei ist, gehört in die Rückfrage
   it("nennt der Rückfrage Kennung und Name, ohne Wahl „ohne Kostenstelle“, ohne offene Kostenstellen nichts", () => {
     expect(kostenstellenText([pv, projekt], { kost1Id: "a", kost2Id: "b" })).toBe("PV_1 Photovoltaik, PROJEKT Projekt");

@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Fremdrechnung mit Sammelkontakt (P
     });
   });
 
-  it("Kostenstellen aus den Angaben: eindeutig, und die Rückfrage nennt ihre Kennungen (#3806)", async () => {
+  it("Kostenstellen aus den Angaben: eindeutig, und die Rückfrage nennt sie mit Kennung und Name (#3806)", async () => {
     await firma();
     const kunde = await kontakt("Erika Beispiel");
     const kst = await import("../kostenstellen/index.ts");
@@ -175,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Fremdrechnung mit Sammelkontakt (P
       kost1: "PV_1",
       kost2: "PROJEKT",
     });
-    expect(ergebnis).toMatchObject({ eindeutig: true, kostenstellen: ["PV_1", "PROJEKT"], angaben: { kost1Id, kost2Id } });
+    expect(ergebnis).toMatchObject({ eindeutig: true, kostenstellen: ["PV_1 Photovoltaik", "PROJEKT Projekt"], angaben: { kost1Id, kost2Id } });
   });
 
   it("Kostenstellen angelegt, aber keine genannt: eindeutig, und die Rückfrage sagt „ohne Kostenstelle“ (#3806)", async () => {
