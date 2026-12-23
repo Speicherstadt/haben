@@ -15,6 +15,7 @@ function collect(value: unknown, key: string, found: unknown[] = []): unknown[] 
 describe("OpenAPI-Beschreibung der REST-API", () => {
   let doc: ReturnType<typeof import("./openapi.ts").openApiDocument>;
   let routes: typeof import("./routes.ts").API_ROUTES;
+  let routeScopes: typeof import("./routes.ts").routeScopes;
 
   beforeAll(async () => {
     Object.assign(process.env, {
@@ -24,16 +25,16 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
       HABEN_ENCRYPTION_KEY: process.env.HABEN_ENCRYPTION_KEY ?? Buffer.alloc(32).toString("base64"),
     });
     doc = (await import("./openapi.ts")).openApiDocument();
-    routes = (await import("./routes.ts")).API_ROUTES;
+    ({ API_ROUTES: routes, routeScopes } = await import("./routes.ts"));
   });
 
-  it("ist OpenAPI 3.1 mit Bearer-Token und einem Recht je Endpunkt", () => {
+  it("ist OpenAPI 3.1 mit Bearer-Token und den Rechten je Endpunkt", () => {
     expect(doc.openapi).toBe("3.1.0");
     expect(doc.servers).toEqual([{ url: "/api/v1" }]);
     expect(doc.components.securitySchemes.token).toMatchObject({ type: "http", scheme: "bearer" });
     for (const route of routes) {
       const op = (doc.paths[route.path] as Record<string, { security: unknown; operationId: string }>)[route.method.toLowerCase()]!;
-      expect(op.security, `${route.method} ${route.path}`).toEqual([{ token: [route.scope] }]);
+      expect(op.security, `${route.method} ${route.path}`).toEqual(routeScopes(route).map((scope) => ({ token: [scope] })));
     }
     const ids = collect(doc.paths, "operationId");
     expect(new Set(ids).size).toBe(routes.length);

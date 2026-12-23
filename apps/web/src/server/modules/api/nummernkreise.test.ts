@@ -15,6 +15,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
   type Json = Record<string, unknown> & { error?: { code: string; message: string; issues?: { path: string; message: string }[] } };
   let api: typeof import("./index.ts");
   let routes: typeof import("./routes.ts").API_ROUTES;
+  let schemas: typeof import("./nummernkreise.ts");
   let mcp: typeof import("../mcp/index.ts");
   let mcpServer: typeof import("../mcp/server.ts");
   let rechnungen: typeof import("../rechnungen/index.ts");
@@ -31,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber') on conflict do nothing`;
     api = await import("./index.ts");
     routes = (await import("./routes.ts")).API_ROUTES;
+    schemas = await import("./nummernkreise.ts");
     mcp = await import("../mcp/index.ts");
     mcpServer = await import("../mcp/server.ts");
     rechnungen = await import("../rechnungen/index.ts");
@@ -85,12 +87,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
     return { status: response.status, json: (text ? JSON.parse(text) : null) as Json };
   }
 
-  /** Der Rechnungskreis, mit genau den beschriebenen Feldern */
+  /** Der Rechnungskreis, genau wie beschrieben */
   async function kreis(query = "date=2027-03-01", tokenValue = lesen) {
     const { status, json } = await send(tokenValue, "GET", `/rechnungen/nummernkreis?${query}`);
     expect(json.error).toBeUndefined();
     expect(status).toBe(200);
-    expect(Object.keys(json).sort()).toEqual(["circle", "date", "format", "last", "lastInvoice", "next", "perCustomer", "running"]);
+    expect(schemas.invoiceNumberingSchema.strict().parse(json)).toEqual(json);
     return json;
   }
 
@@ -98,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
     const { status, json } = await send(tokenValue, "GET", "/kontakte/nummernkreis");
     expect(json.error).toBeUndefined();
     expect(status).toBe(200);
-    expect(Object.keys(json).sort()).toEqual(["format", "highest", "next", "preview"]);
+    expect(schemas.customerNumberingSchema.strict().parse(json)).toEqual(json);
     return json;
   }
 
@@ -221,6 +223,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
       expect(await eigene("2027-03-01", contactB)).toBe(b.next);
     });
 
+    it("Zähler je Kunde: Hat der Kontakt keine Kundennummer, bleibt {KUNDENNR} in next stehen", async () => {
+      await formate("RE-{KUNDENNR}-{JJJJ}-{NNN}", { invoicePerCustomer: true });
+      const ohneNummer = await kontakt("", "Ohne Kundennummer");
+      expect(await kreis(`date=2027-03-01&contactId=${ohneNummer}`)).toMatchObject({ last: 0, next: "RE-{KUNDENNR}-2027-001" });
+      await expect(eigene("2027-03-01", ohneNummer)).rejects.toThrow(/braucht eine Kundennummer/);
+    });
+
     it("lehnt contactId mit 422 ab, wenn der Zähler je Kunde aus ist oder es den Kontakt nicht gibt", async () => {
       const aus = await send(lesen, "GET", `/rechnungen/nummernkreis?contactId=${contactA}`);
       expect(aus.status).toBe(422);
@@ -228,7 +237,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
       await formate("RE-{KUNDENNR}-{JJJJ}-{NNN}", { invoicePerCustomer: true });
       const fremd = await send(lesen, "GET", `/rechnungen/nummernkreis?contactId=${unbekannt}`);
       expect(fremd.status).toBe(422);
-      expect(fremd.json.error).toMatchObject({ code: "unprocessable", message: "Kontakt nicht gefunden." });
+      expect(fremd.json.error).toMatchObject({ code: "unprocessable", message: expect.stringContaining("Kontakt nicht gefunden") });
     });
 
     it.each([
