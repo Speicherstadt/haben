@@ -107,3 +107,9 @@ Gebucht wird je Seite eine Buchung über das Verrechnungskonto, das danach auf n
 | Korrektur | 1400 Forderungen (SKR04 1200) | 1590 Verrechnungskonto (SKR04 1370) |
 
 Die Verrechnung trägt keine eigene Umsatzsteuer: Die Minderung hängt an der Korrektur (§ 17 Abs. 1 UStG). In der EÜR ist sie kein Zufluss (§ 11 EStG); in offenen Posten und Mahnwesen zählt sie wie eine Zahlung. Aufgehoben wird im selben Abschnitt mit Datum und Grund, gebucht am Tag der Aufhebung.
+
+**Ältere Zahlungen nach einer Verrechnung:** Frühere Versionen verteilten sie bei der Umsatzsteuer auch auf einen Steuersatz, den die Korrektur schon ganz zurückgenommen hatte. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt solche Rechnungen mit Monat und beiden Beträgen. Von selbst bucht Haben nichts um:
+
+- Die nächste Änderung an der Rechnung berichtigt die Umsatzsteuer mit, etwa eine Zahlung, eine Ausbuchung, eine Korrektur oder die Schlussrechnung. Steht keine an, hebst du die Zahlung auf und ordnest sie neu zu.
+- Gebucht wird am Tag der alten Zahlung. War die Voranmeldung für diesen Monat schon gesendet, gibst du sie berichtigt ab.
+- Liegt die Zahlung in einem abgeschlossenen Jahr, lässt sie sich nicht aufheben. Eine andere Änderung bucht die Berichtigung dann ins offene Jahr.
