@@ -139,6 +139,15 @@ describe.skipIf(!testDatabaseUrl)("Gleich hohe Belege in der Bankliste (Postgres
     expect(await zugeordnet()).toEqual({ "Fahrt eins": "F-0990" });
   });
 
+  it("eine spätere Zahlung an jemand anderen ändert den Beleg der früheren nicht", async () => {
+    await beleg("F-1001", "2026-12-01");
+    await beleg("F-1002", "2026-12-03");
+    await kartenzahlungen(["04.12.26", "Fahrt zwei"], ["20.12.26", "Getränke", "Kiosk am Markt"]);
+    expect(await gezeigt()).toEqual({ "Fahrt zwei": "F-1002", Getränke: "F-1001" });
+    await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Fahrt zwei")]);
+    expect(await zugeordnet()).toEqual({ "Fahrt zwei": "F-1002" });
+  });
+
   it("eine alte Zahlung ohne eigenen Beleg ändert den Beleg der neuen nicht", async () => {
     await beispiel();
     await kartenzahlungen(["10.03.26", "Alte Fahrt"]);

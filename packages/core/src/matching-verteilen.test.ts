@@ -188,6 +188,24 @@ describe("jeder Posten nur einmal (#3739)", () => {
     ).toEqual(["1", "2"]);
   });
 
+  it("auch bei zwölf Zahlungen, wenn die letzte mehr als fünf Tage nach dem ersten Beleg bucht", () => {
+    const tag = (n: number) => `2026-12-${String(n).padStart(2, "0")}`;
+    const nummern = [7, 1, 12, 4, 9, 2, 11, 5, 8, 3, 10, 6];
+    const belege = nummern.map((n) => beleg(`B${n}`, tag(n)));
+    const umsaetze = nummern.map((n) => umsatz(`U${n + 1}`, tag(n + 1)));
+    expect(verteilt(umsaetze, belege)).toEqual(Object.fromEntries(nummern.map((n) => [`U${n + 1}`, `B${n}`])));
+  });
+
+  it("eine spätere Zahlung an jemand anderen nimmt keiner den näheren Beleg", () => {
+    const kiosk = umsatz("kiosk", "2026-12-20", { counterpartyName: "Kiosk am Markt" });
+    expect(verteilt([umsatz("bus", "2026-12-04"), kiosk], zwei)).toEqual({ bus: "F-1002", kiosk: "F-1001" });
+  });
+
+  it("die Reihenfolge entfernt die Zahlungen zusammen nicht weiter von ihren Belegen", () => {
+    const items = [beleg("A", "2026-11-20", { dueDate: "2026-12-04" }), beleg("B", "2026-12-01")];
+    expect(verteilt([umsatz("frueh", "2026-12-01"), umsatz("spaet", "2026-12-04")], items)).toEqual({ frueh: "B", spaet: "A" });
+  });
+
   it("die Reihenfolge kostet keinen Umsatz Punkte", () => {
     // U-frueh trifft nur B-spaet mit Datum (± 5 Tage); getauscht verlöre der Vorschlag diesen Grund
     const items = [beleg("B-frueh", "2026-11-20", { dueDate: "2026-12-10" }), beleg("B-spaet", "2026-12-01")];
