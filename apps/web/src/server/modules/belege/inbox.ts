@@ -373,7 +373,8 @@ export async function fetchInbox(actor: string, background?: (work: Promise<void
   }
   // Ein Mail, die sich nicht verschieben oder löschen ließ, hält den Abruf nicht an; der Fehler steht danach in lastError
   const settleError = problems[0] ? `${problems[0]}${problems.length > 1 ? ` (und ${problems.length - 1} weitere)` : ""}` : null;
-  const reason = error ? singleLine(error) : settleError;
+  const problem = error ?? settleError;
+  const reason = problem && singleLine(problem);
   await db.update(schema.inboxSettings).set({ lastRunAt: new Date(), lastRejected: result.rejected, lastError: reason }).where(eq(schema.inboxSettings.id, 1));
   if (error) throw new InboxError(`Abruf fehlgeschlagen: ${reason}`);
   return result;
