@@ -1,8 +1,9 @@
 /**
  * DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 13) aus dem Journal von Haben, für die
  * Steuerberatung. Jede Buchung mit mehreren Zeilen wird in Buchungssätze Konto an Gegenkonto
- * zerlegt; die Summe je Konto bleibt exakt wie im Journal, nur das Verrechnungskonto einer Umlage (#3680)
- * bekommt zusätzlich gleich viel Soll und Haben. Auf DATEV-Automatikkonten setzt der
+ * zerlegt; die Summe je Konto bleibt exakt wie in den übergebenen Zeilen, außer bei der Bruttozeile
+ * (datev-brutto.ts, #2347) und beim Verrechnungskonto einer Umlage (#3680), das zusätzlich gleich viel
+ * Soll und Haben bekommt. Auf DATEV-Automatikkonten setzt der
  * Export den BU-Schlüssel 40 (Aufhebung der Automatik), weil die Umsatzsteuer schon als eigene
  * Zeile im Journal steht und DATEV sie sonst ein zweites Mal herausrechnen würde.
  */

@@ -92,13 +92,20 @@ it("sendet Zeilen, Datum und Anteile in Hundertstelprozent", async () => {
   });
 });
 
-it("gibt den Dialog erst bei genau 100 % frei", () => {
-  for (const wert of ["59,99", "60,01", "abc", "0"]) {
+it("gibt den Dialog erst bei genau 100 % und nur mit Anteilen über 0 % frei", () => {
+  const faelle: [string, string][] = [
+    ["40", "59,99"],
+    ["40", "60,01"],
+    ["40", "abc"],
+    // Summe 100 %, aber ein Ziel ohne Anteil
+    ["100", "0"],
+  ];
+  for (const [erster, zweiter] of faelle) {
     const html = zeigen(
       ["d"],
       [
-        ["1", "40"],
-        ["3", wert],
+        ["1", erster],
+        ["3", zweiter],
       ],
     );
     expect(h.dialog).toBeNull();
