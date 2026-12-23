@@ -12,7 +12,7 @@ import {
   kalenderjahr,
   MONTHS,
   wirtschaftsjahr,
-  wirtschaftsjahrZu,
+  wirtschaftsjahrNummer,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -52,7 +52,7 @@ function todoOfYear(
   const todo: { asset: Asset; plan: YearPlan }[] = [];
   for (const asset of assets) {
     const minderung = minderungen.get(asset.id) ?? 0;
-    const start = wirtschaftsjahrZu(asset.openingDate ?? asset.acquisitionDate, { beginnMonat }).jahr;
+    const start = wirtschaftsjahrNummer(asset.openingDate ?? asset.acquisitionDate, beginnMonat);
     const earlier: number[] = [];
     for (let y = start; y < year; y++)
       if (yearPlan(asset, y, beginnMonat, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`)) earlier.push(y);
@@ -91,7 +91,7 @@ async function bookOpening(tx: Tx, books: Books, asset: Asset): Promise<void> {
 function abschreibungsZeilen(books: Books, asset: Asset, row: ScheduleYear, year: number, minderung: number, kostenstellen: CostCenterCodes): PostingLine[] {
   const special = row.specialDepreciation ?? 0;
   const kr = books.kontenrahmen;
-  const disposalInYear = asset.disposalDate && wirtschaftsjahrZu(asset.disposalDate, { beginnMonat: books.wirtschaftsjahrBeginn }).jahr === year;
+  const disposalInYear = asset.disposalDate && wirtschaftsjahrNummer(asset.disposalDate, books.wirtschaftsjahrBeginn) === year;
   const lines: PostingLine[] = [];
   const abschreiben = (account: string, betrag: number) => {
     lines.push({ account, debit: betrag, credit: 0, taxCode: null, ...kostenstellen });

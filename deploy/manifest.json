@@ -279,6 +279,19 @@
         "description": "HTTPS-Adresse des Firmenportals ohne Pfad. Nur mit SSO und ohne HABEN_FIRMEN.",
         "type": "string"
       },
+      "HABEN_READONLY": {
+        "ebene": "instanz",
+        "description": "Anmelden, Lesen und Exportieren erlauben, fachliche Änderungen und Hintergrundjobs anhalten.",
+        "default": "false",
+        "type": "string",
+        "enum": ["true", "false"]
+      },
+      "HABEN_READONLY_HINWEIS": {
+        "ebene": "instanz",
+        "description": "Zusatz zum Hinweis auf den Nur-Lese-Modus nach der Anmeldung.",
+        "type": "string",
+        "maxLength": 500
+      },
       "HABEN_BETREIBER_DIR": {
         "ebene": "betreiber",
         "description": "Verzeichnis im Container mit Marke, Zeichen, Schrift und Stil des Betreibers.",

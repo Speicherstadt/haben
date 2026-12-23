@@ -30,7 +30,7 @@ Ausnahmen und Einzelheiten:
 - **Voranmeldung:** ab dem ersten Buchungsmonat; keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
 - **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist (§ 18 Abs. 3 UStG).
-- **Lohn:** Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung erst für Zeiträume mit festgeschriebenen Abrechnungen, die SV-Meldungen ab dem ersten Lohnlauf in Haben. Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
+- **Lohn:** Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung erst für Zeiträume mit festgeschriebenen Abrechnungen, die SV-Meldungen ab dem ersten Lohnlauf in Haben. Für die Anmeldung gilt die [Einschränkung für Zahltage 2025](lohn.md#lohnsteuer-anmeldung). Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
 - **Beitragsnachweis:** Er muss zwei Arbeitstage vor der Fälligkeit am drittletzten Bankarbeitstag um 0 Uhr vorliegen; Bankarbeitstage ohne die Feiertage aller Länder und ohne 24. und 31. Dezember.
 - **Einkommensteuer-Vorauszahlung:** Unter 400 € im Jahr oder 100 € je Termin setzt das Finanzamt keine fest (§ 37 Abs. 5 EStG). Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) „Keine Einkommensteuer-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
 

@@ -10,7 +10,10 @@ import {
   elektroAvailable,
   isCustomRate,
   VOLLER_ABZUG,
+  assetDateIssue,
   assetIssues,
+  datumDeutsch,
+  LETZTES_ANLAGEDATUM,
   maxDegressiveRate,
   privatZulaessig,
   satzIssues,
@@ -253,8 +256,13 @@ export function bookingIssueList(
     // In Fremdwährung ohne Kurs stehen die Euro-Beträge noch auf 0: Betrag und AfA prüft erst die Buchung mit Kurs
     else if (foreign && !doc.exchangeRate) return issues;
     else if (net <= 0) add("Gutschriften zu Anlagen werden nicht unterstützt");
-    // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
-    else if (doc.documentDate) add(...assetIssues(documentScheduleAsset(doc.asset, buchungstag ?? belegBuchungstag(doc), net)));
+    else if (doc.documentDate) {
+      // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
+      const tag = buchungstag ?? belegBuchungstag(doc);
+      if (assetDateIssue(tag))
+        amFeld("documentDate", `Die Anlage käme am ${datumDeutsch(tag)} ins Verzeichnis, möglich ist es bis zum ${datumDeutsch(LETZTES_ANLAGEDATUM)}`);
+      else add(...assetIssues(documentScheduleAsset(doc.asset, tag, net)));
+    }
   }
   return issues;
 }

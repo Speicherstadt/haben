@@ -63,17 +63,18 @@ function errorResponses(route: ApiRoute): Record<string, unknown> {
         415: errorResponse(`Body nicht als multipart/form-data, oder die Datei ist kein ${route.multipart.formats}`),
       }
     : { 413: errorResponse("Body größer als 1 MB"), 415: errorResponse("Body nicht als application/json") };
+  const verboten = route.errors?.[403] ?? `Dem Token fehlt das Recht ${route.scope}`;
   const invalid = multipart ? "kein gültiges multipart/form-data (invalid_multipart)" : "kein JSON (invalid_json)";
   return {
     ...(withBody || route.query ? { 400: errorResponse(`Ungültige Eingabe (validation_failed) oder ${invalid}`) } : {}),
     401: errorResponse("Kein gültiges Token, oder der Zugang ist in Haben ausgeschaltet"),
-    403: errorResponse(`Dem Token fehlt das Recht ${route.scope}`),
     ...(route.path.includes("{id}") ? { 404: errorResponse("Nicht gefunden") } : {}),
     ...(withBody ? bodyErrors : {}),
     ...(route.method !== "GET" ? { 422: errorResponse("Fachlich abgelehnt, z. B. unbekannter Kontakt") } : {}),
     429: errorResponse("Mehr als 120 Anfragen je Minute und Token"),
     500: errorResponse("Interner Fehler, Details im Server-Log"),
     ...Object.fromEntries(Object.entries(route.errors ?? {}).map(([status, description]) => [status, errorResponse(description)])),
+    403: errorResponse(route.method === "GET" ? verboten : `${verboten}. Auch im Nur-Lese-Modus der Instanz sind Änderungen gesperrt.`),
   };
 }
 

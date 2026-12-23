@@ -1,9 +1,9 @@
-import { kalenderjahr, kalenderjahrZeitraum, wirtschaftsjahrZu } from "@haben/core";
+import { kalenderjahr, kalenderjahrZeitraum, wirtschaftsjahrNummer } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { db } from "../../db/index.ts";
 import { today } from "../../today.ts";
-import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { exportYears } from "./export.ts";
 import { yearsWithAssets } from "./export-bookings.ts";
 
@@ -54,8 +54,8 @@ async function jahreMitAnlagen(heute: string): Promise<number[]> {
     select coalesce(opening_date, acquisition_date)::text as tag, true as anlage from assets
     union select coalesce(opening_date, lease_start)::text, false from leased_vehicles`);
   if (beginne.length === 0) return [];
-  const einstellung = wirtschaftsjahrEinstellung(await loadCompany());
-  const jahrDes = (tag: string) => wirtschaftsjahrZu(tag, einstellung).jahr;
+  const { wirtschaftsjahrBeginn } = await loadCompany();
+  const jahrDes = (tag: string) => wirtschaftsjahrNummer(tag, wirtschaftsjahrBeginn);
   const erste = beginne.map(({ tag, anlage }) => (anlage ? jahrDes(tag) : kalenderjahr(tag)));
   return [...erste, ...(await yearsWithAssets(jahreVonBis(Math.max(ERSTES_JAHR, Math.min(...erste)), jahrDes(heute))))];
 }
