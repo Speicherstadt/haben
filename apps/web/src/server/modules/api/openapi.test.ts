@@ -378,6 +378,36 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(contact.required).toEqual(expect.arrayContaining(["isCustomer", "isSupplier"]));
   });
 
+  it("beschreibt die Nummernkreise als Vorschau ohne Reservierung, den der Rechnungen mit einem von zwei Rechten (#3689)", () => {
+    type Operation = {
+      description: string;
+      security: unknown;
+      parameters: { name: string; required: boolean }[];
+      responses: Record<string, { description: string; content: Record<string, { schema: { $ref: string } }> }>;
+    };
+    const get = (path: string) => (doc.paths[path] as { get: Operation }).get;
+    const invoices = get("/rechnungen/nummernkreis");
+    // Mehrere Einträge in security heißen in OpenAPI: einer davon genügt
+    expect(invoices.security).toEqual([{ token: ["rechnungen:lesen"] }, { token: ["rechnungen:extern"] }]);
+    expect(invoices.responses[403]!.description).toBe("Dem Token fehlt das Recht rechnungen:lesen oder rechnungen:extern");
+    expect(invoices.responses[422]!.description).toContain("contactId");
+    expect(invoices.parameters.map((p) => [p.name, p.required])).toEqual([
+      ["date", false],
+      ["contactId", false],
+    ]);
+    const contacts = get("/kontakte/nummernkreis");
+    expect(contacts.security).toEqual([{ token: ["kontakte:lesen"] }]);
+    expect(contacts.parameters).toEqual([]);
+    for (const op of [invoices, contacts]) expect(op.description).toMatch(/Vorschau.*reserviert nichts/);
+
+    const felder = (op: Operation) => {
+      const name = op.responses[200]!.content["application/json"]!.schema.$ref.split("/").pop()!;
+      return Object.keys((doc.components.schemas as Record<string, { properties: object }>)[name]!.properties);
+    };
+    expect(felder(invoices)).toEqual(["date", "format", "running", "perCustomer", "circle", "last", "next", "lastInvoice"]);
+    expect(felder(contacts)).toEqual(["format", "next", "preview", "highest"]);
+  });
+
   it("Belege ändern und buchen: je eigenes Recht, version im Body (#439)", () => {
     const operation = (path: string, method: string) => (doc.paths[path] as Record<string, { security: unknown; responses: Record<string, unknown> }>)[method]!;
     expect(operation("/belege/{id}", "patch").security).toEqual([{ token: ["belege:bearbeiten"] }]);
