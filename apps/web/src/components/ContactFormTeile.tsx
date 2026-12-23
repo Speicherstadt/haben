@@ -51,13 +51,25 @@ export function ContactBasics({
       </Field>
       <fieldset className="field-group" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="small">Rolle</legend>
+        {/* defaultChecked, nicht checked: Eine Rolle, die jemand vor der Hydration wählt, steht nicht in rollen, und das nächste
+            Neuzeichnen nähme sie zurück. Gespeichert wird, was im Formular steht. */}
         <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <label className="checkbox">
-            <input type="checkbox" name="isCustomer" checked={rollen.isCustomer} onChange={(e) => onRollen({ ...rollen, isCustomer: e.target.checked })} />
+            <input
+              type="checkbox"
+              name="isCustomer"
+              defaultChecked={initial.isCustomer ?? true}
+              onChange={(e) => onRollen({ ...rollen, isCustomer: e.target.checked })}
+            />
             Kunde
           </label>
           <label className="checkbox">
-            <input type="checkbox" name="isSupplier" checked={rollen.isSupplier} onChange={(e) => onRollen({ ...rollen, isSupplier: e.target.checked })} />
+            <input
+              type="checkbox"
+              name="isSupplier"
+              defaultChecked={initial.isSupplier ?? false}
+              onChange={(e) => onRollen({ ...rollen, isSupplier: e.target.checked })}
+            />
             Lieferant
           </label>
         </div>
