@@ -64,15 +64,19 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
     expect(ids(1).filter((id) => id.endsWith("2024"))).toEqual(["ust-2024", "kst-2024", "gewst-2024", "ebilanz-2024"]);
   });
 
-  it("GmbH mit Wirtschaftsjahr ab Oktober: Die erste Jahreserklärung aus Haben erfindet kein Wirtschaftsjahr vor der ersten Buchung (#3662)", () => {
+  it("GmbH mit Wirtschaftsjahr ab Oktober: Ob das Jahr der ersten Erklärung aus Haben schon ein Wirtschaftsjahr hat, sagt das Gründungsdatum (#3662)", () => {
     const c = kontext("gmbh");
-    const ids = (ersteJahreserklaerung: number) =>
-      erklaerungFristen({ ...c, start: "2024-10", company: { ...c.company, wirtschaftsjahrBeginn: 10, ersteJahreserklaerung } }, []).map((f) => f.id);
-    expect(ids(2024).filter((id) => id.endsWith("2024"))).toEqual(["ust-2024"]);
-    expect(ids(2025)[0]).toBe("ust-2025");
-    expect(ids(2025)).toContain("kst-2025");
-    // Vor der ersten Buchung eingestellt: ausdrücklich gewollt, dann alle Erklärungen
-    expect(ids(2023).filter((id) => id.endsWith("2023"))).toEqual(["ust-2023", "kst-2023", "gewst-2023", "ebilanz-2023"]);
+    const ids = (ersteJahreserklaerung: number, foundedOn: string | null) =>
+      erklaerungFristen({ ...c, start: "2024-10", company: { ...c.company, wirtschaftsjahrBeginn: 10, ersteJahreserklaerung, foundedOn } }, []).map((f) => f.id);
+    const alle = (jahr: number) => [`ust-${jahr}`, `kst-${jahr}`, `gewst-${jahr}`, `ebilanz-${jahr}`];
+    // Mit der ersten Buchung gegründet: Das erste Wirtschaftsjahr endet 2025
+    expect(ids(2024, "2024-10-01").filter((id) => id.endsWith("2024"))).toEqual(["ust-2024"]);
+    expect(ids(2024, "2024-10-01").filter((id) => id.endsWith("2025"))).toEqual(alle(2025));
+    // Umzug ohne Vorjahre: Das Wirtschaftsjahr bis September 2024 gab es, seine Erklärungen sind ausdrücklich gewollt
+    expect(ids(2024, "2010-05-01").filter((id) => id.endsWith("2024"))).toEqual(alle(2024));
+    expect(ids(2024, null).filter((id) => id.endsWith("2024"))).toEqual(alle(2024));
+    expect(ids(2023, null).filter((id) => id.endsWith("2023"))).toEqual(alle(2023));
+    expect(ids(2025, null)[0]).toBe("ust-2025");
   });
 });
 
