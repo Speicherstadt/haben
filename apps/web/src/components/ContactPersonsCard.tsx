@@ -31,6 +31,20 @@ export type ContactPersonRow = {
 
 type Props = { contactId: string; persons: ContactPersonRow[] };
 
+/** Die Angaben aus PersonFormular, wie saveContactPerson sie erwartet */
+function personAusFormular(formular: HTMLFormElement) {
+  const form = new FormData(formular);
+  const text = (name: string) => String(form.get(name) ?? "");
+  return {
+    name: text("name"),
+    anrede: text("anrede"),
+    email: text("email"),
+    telefon: text("telefon"),
+    funktion: text("funktion"),
+    isDefault: form.has("isDefault"),
+  };
+}
+
 export function ContactPersonsCard({ contactId, persons }: Props) {
   const router = useRouter();
   const save = useServerFn(saveContactPerson);
@@ -53,8 +67,7 @@ export function ContactPersonsCard({ contactId, persons }: Props) {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "");
+    const person = personAusFormular(event.currentTarget);
     const target = editing;
     void run(
       async () => {
@@ -62,14 +75,7 @@ export function ContactPersonsCard({ contactId, persons }: Props) {
           data: {
             contactId,
             ...(target && target !== "neu" ? { id: target.id } : {}),
-            person: {
-              name: text("name"),
-              anrede: text("anrede"),
-              email: text("email"),
-              telefon: text("telefon"),
-              funktion: text("funktion"),
-              isDefault: form.has("isDefault"),
-            },
+            person,
           },
         });
         await router.invalidate();
