@@ -22,7 +22,7 @@ import { documentFileProblem } from "./belegdatei.ts";
 import { belegHinweis, detectBeleg, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
 import { textebeneNachUpload } from "../textebene/index.ts";
-import { vorschlaege } from "./vorschlaege.ts";
+import { mitPositionsvorschlag, vorschlaege } from "./vorschlaege.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
@@ -69,7 +69,7 @@ async function applyFields(
   const fields = keinBeleg ? ohneBelegdaten(ausgelesen) : ausgelesen;
   const keineAusgabe = Boolean(hint) || keinBeleg;
   const company = await loadCompany();
-  const { category, payment, privateShare } = await vorschlaege(fields, categoryKnown, keineAusgabe, company.privateShares);
+  const { category, payment, privateShare, positionen } = await vorschlaege(fields, categoryKnown, keineAusgabe, company.privateShares);
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
@@ -121,7 +121,7 @@ async function applyFields(
     // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen
     const kontierung = { category, ownAccountId: null, privateShare, fremd: fields.currency !== "EUR" };
     // Erkannte Belegzeilen gehen vor: Sie ergeben eine Position je Zeile statt einer je Steuersatz (#1975)
-    const zeilen = (fields.positionen ?? []).map(mitSatz);
+    const zeilen = mitPositionsvorschlag((fields.positionen ?? []).map(mitSatz), positionen, { ...fields, reverseCharge }, company.privateShares);
     if (zeilen.length > 0) await schreibePositionenAusZeilen(tx, id, zeilen, kontierung, amounts);
     else await schreibePositionenAusBeleg(tx, id, kontierung, amounts);
     await tx

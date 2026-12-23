@@ -21,7 +21,7 @@ import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
-import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
+import { beschreibungFeld, bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
@@ -325,13 +325,19 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   for (const n of [1, 2]) {
     await beleg(n);
     await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
+    await beschreibungFeld(page).fill(`Prepaid ${n}/2026`);
     await bezahlungWaehlen(page, "privat");
     await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
     await mitServerAufrufen(page, () => bestaetigen(page, "Buchen"));
     await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
   }
   // Der dritte: Hinweise mit Anzahl und Tag der letzten Buchung, gewählt wird erst mit „übernehmen“
+  // Seine zweite Position heißt wie die früheren, bis auf den Monat (#3636)
   await beleg(3);
+  await nettoEintragen(page, "6,00");
+  await positionHinzufuegen(page);
+  await beschreibungFeld(page, 2).fill("PREPAID 3/2026");
+  await nettoEintragen(page, "4,00", 2);
   await mitServerAufrufen(page, () => page.locator(".page-head").getByRole("button", { name: "Speichern" }).click());
   const heute = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
   const kategorie = positionsKarte(page);
@@ -344,6 +350,15 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   await expect(bezahlung.getByRole("button", { name: "übernehmen" })).toBeHidden();
   await kategorie.getByRole("button", { name: "für Positionen ohne Kategorie übernehmen" }).click();
   await expect(kategorieFeld(page)).toHaveValue(kategorieName("telefon"));
+  // Die zweite Position hat ihren eigenen Vorschlag mit eigener Begründung
+  await expect(kategorieFeld(page, 2)).toHaveValue("");
+  await expect(kategorie).toContainText(
+    new RegExp(`Gleiche Beschreibung bisher 2× als Telefon \\([0-9]{4}\\) gebucht, zuletzt am ${heute.replaceAll(".", "[.]")}`),
+  );
+  const eigener = kategorie.getByRole("button", { name: "übernehmen für Position 2" });
+  await eigener.click();
+  await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("telefon"));
+  await expect(eigener).toBeHidden();
   // Nichts ist gebucht, bis bestätigt wird
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeHidden();
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();

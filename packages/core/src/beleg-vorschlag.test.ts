@@ -39,8 +39,8 @@ describe("Kategorie je Position (#3636)", () => {
 
   it("die häufigste Kategorie über alle Schreibweisen, mit Anzahl und letzter Buchung", () => {
     const rows = [
-      z("Anzeigengebühr 10/2026", "werbung", 1, "2026-10-03T08:00:00Z"),
       z("Anzeigengebühr 11/2026", "werbung", 2, "2026-11-03T08:00:00Z"),
+      z("Anzeigengebühr 10/2026", "werbung", 1, "2026-10-03T08:00:00Z"),
       z("Anzeigengebühr 9/2026", "fremdleistung", 2, "2026-12-01T08:00:00Z"),
       z("Verkaufsprovision", "fremdleistung", 9),
     ];

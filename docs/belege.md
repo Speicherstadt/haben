@@ -227,7 +227,7 @@ Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der B
 
 Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
 
-Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
+Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile dieser Kategorie.
 
 Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst; eine [Vorlagegrundlage](#anhänge-die-kein-beleg-sind) steht „In Vorlage übernommen“ oder „Abgelegt“ und wird nie gebucht. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen; an einer Vorlagegrundlage steht der Punkt gesperrt da und nennt den Grund. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt; eine Vorlagegrundlage bleibt auch dann „In Vorlage übernommen“ oder „Abgelegt“.
 
@@ -254,13 +254,18 @@ Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält; eine,
 
 Kategorie und Bezahlung schlägt Haben aus allen gebuchten Belegen desselben Lieferanten vor, ohne KI-Modell. Erkannt wird der Lieferant am gewählten Kontakt, an der USt-IdNr. oder am Namen. Stornierte Belege zählen nicht. Bei der Kategorie haben diese Vorschläge Vorrang vor dem der KI.
 
-- **Kategorie:** die häufigste, bei Gleichstand die zuletzt gebuchte, bei mehreren Zeilen für jede Zeile.
+- **Kategorie je Position:** Hast du bei diesem Lieferanten schon Positionen mit derselben Beschreibung gebucht, die häufigste Kategorie dieser Positionen. Auf der Rechnung eines Marktplatzes bleibt so die „Anzeigengebühr“ Werbung und die „Verkaufsprovision“ eine Fremdleistung.
+- **Kategorie der übrigen Positionen:** die häufigste aller Belege des Lieferanten.
 - **Bezahlung:** nur wenn sie mindestens zweimal und bei mehr als der Hälfte der Belege so gebucht wurde.
 
-Über den Positionen bzw. unter **Bezahlung** steht, wie oft und wann zuletzt, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“.
+Bei Gleichstand gilt die zuletzt gebuchte Kategorie. Von der Beschreibung zählen nur die Buchstaben, groß wie klein: „Anzeigengebühr 11/2026“ und „Anzeigengebühr 12/2026“ sind gleich. Bei [Fremdwährung](belege-ausland.md#fremdwährung) und [innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) bucht Haben mit einer Kategorie, dort gilt für alle Positionen die des Lieferanten.
 
-- Mit **für Positionen ohne Kategorie übernehmen** setzt du die Kategorie dort, wo noch keine steht; die Bezahlung übernimmst du mit **übernehmen**.
-- Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es beides gleich ein.
+Die Begründung nennt, wie oft und wann zuletzt so gebucht wurde:
+
+- **Über den Positionen** und unter **Bezahlung**, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“.
+- **Unter der Position**, etwa „Gleiche Beschreibung bisher 5× als Werbung (4600) gebucht, zuletzt am 03.11.2026“.
+
+Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es Kategorien und Bezahlung gleich ein. Sonst setzt du sie mit **übernehmen**; **für Positionen ohne Kategorie übernehmen** lässt Positionen mit eigener Begründung aus.
 
 Für Bankumsätze ohne Beleg lernt der [Bankabgleich](bank.md#vorschläge-ohne-rechnung-und-geldtransit) auf dieselbe Weise.
 

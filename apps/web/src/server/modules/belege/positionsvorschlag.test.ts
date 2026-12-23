@@ -130,7 +130,7 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
     expect(neu.positionen.map((p) => [p.category, p.net, p.tax, p.parentId])).toEqual([
       ["telefon", 800, 152, null],
       ["werbung", 1_000, 190, null],
-      ["privatentnahme", 200, 38, neu.positionen[0]!.id],
+      ["privatentnahme", 200, 38, 1],
     ]);
   });
 
@@ -152,6 +152,8 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
     ]);
     const zuletzt = await gebucht([["Anzeigengebühr 3", "werbung"]]);
     await gebucht([["Anzeigengebühr 4", "buero"]]);
+    // Nicht gefragt, also nicht in der Antwort
+    await gebucht([["Verkaufsprovision", "fremdleistung"]]);
     const [doc] = await sql`select locked_at from documents where id = ${zuletzt}`;
     expect(await documents.positionsvorschlaege(MARKTPLATZ, ["Anzeigengebühr 12/2026", "Versand", "12/2026", ""])).toEqual({
       anzeigengebühr: { category: "werbung", count: 3, total: 4, last: new Date(doc!.locked_at as string).toISOString() },

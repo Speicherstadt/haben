@@ -14,7 +14,7 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
   const daten = (count: number, total: number) =>
     ({
       categories: [
-        { value: "werbung", label: "Werbekosten (4600)" },
+        { value: "werbung", label: "Werbung (4600)" },
         { value: "fremdleistung", label: "Fremdleistungen (3100)" },
       ],
       privateShares: {},
@@ -26,10 +26,8 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
     text(createElement(PositionsHinweis, { f: formular([p], over), data, p, nummer: 1 }));
 
   it("nennt Anzahl, Kategorie und letzte Buchung, auch mit anderem Monat in der Beschreibung", () => {
-    expect(anPosition(position("Anzeigengebühr 12/2026", "werbung"))).toBe(
-      "Gleiche Beschreibung bisher 5× als Werbekosten (4600) gebucht, zuletzt am 03.11.2026.",
-    );
-    expect(anPosition(position("Anzeigengebühr", "werbung"), {}, daten(4, 5))).toContain("bisher in 4 von 5 Positionen als Werbekosten (4600)");
+    expect(anPosition(position("Anzeigengebühr 12/2026", "werbung"))).toBe("Gleiche Beschreibung bisher 5× als Werbung (4600) gebucht, zuletzt am 03.11.2026.");
+    expect(anPosition(position("Anzeigengebühr", "werbung"), {}, daten(4, 5))).toContain("bisher in 4 von 5 Positionen als Werbung (4600)");
   });
 
   it("„übernehmen“ steht da, solange die Position eine andere oder keine Kategorie hat", () => {
