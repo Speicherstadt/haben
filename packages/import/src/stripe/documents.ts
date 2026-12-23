@@ -116,10 +116,16 @@ function foreignTaxReason(rate: StripeTaxRate): string | null {
   return rate.tax_type ? "Steuersatz ohne Land bei Stripe" : null;
 }
 
-/** Haben rechnet in Hundertsteln, diese Währungen nennt Stripe in ganzen Einheiten: 500 JPY als 500 (https://docs.stripe.com/currencies#zero-decimal) */
-const ZERO_DECIMAL = new Set(["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"]);
+/**
+ * Haben rechnet in Hundertsteln. Diese Währungen nennt Stripe in ganzen Einheiten (500 JPY als 500) oder in Tausendsteln
+ * (5,000 KWD als 5000): https://docs.stripe.com/currencies#zero-decimal und die Nachkommastellen nach ISO 4217
+ */
+const NON_TWO_DECIMAL = new Set([
+  ...["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"],
+  ...["BHD", "JOD", "KWD", "OMR", "TND"],
+]);
 const currencyProblem = (currency: string) =>
-  ZERO_DECIMAL.has(currency) ? `Betrag in ${currency}: Haben kennt nur Währungen mit zwei Nachkommastellen` : null;
+  NON_TWO_DECIMAL.has(currency) ? `Betrag in ${currency}: Haben kennt nur Währungen mit zwei Nachkommastellen` : null;
 
 type Totals = Pick<StripeInvoice, "total" | "total_excluding_tax" | "total_taxes">;
 

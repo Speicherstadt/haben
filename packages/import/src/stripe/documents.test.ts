@@ -269,6 +269,8 @@ describe("classifyStripeInvoice", () => {
     // Stripe nennt 595 JPY als 595, Haben läse 5,95 JPY
     ["Währung ohne Nachkommastellen", invoice({ currency: "jpy" }), /Betrag in JPY/],
     ["Währung ohne Nachkommastellen bei Stripe", invoice({ currency: "mga" }), /Betrag in MGA/],
+    // Stripe nennt 5,000 KWD als 5000, Haben läse 50,00 KWD
+    ["Währung mit drei Nachkommastellen", invoice({ currency: "kwd" }), /Betrag in KWD/],
   ])("rät nicht: %s", (_, value, reason) => {
     expect(classify(value)).toMatchObject(unclear(reason));
   });
@@ -321,6 +323,7 @@ describe("classifyStripeCreditNote", () => {
     expect(classifyStripeCreditNote(note({ total_taxes: [tax("txr_cy", 500, 95)] }), taxRates)).toMatchObject(unclear(/für „CY“/));
     expect(classifyStripeCreditNote(note({ pdf: null }), taxRates)).toMatchObject(unclear(/kein PDF/));
     expect(classifyStripeCreditNote(note({ currency: "jpy" }), taxRates)).toMatchObject(unclear(/Betrag in JPY/));
+    expect(classifyStripeCreditNote(note({ currency: "kwd" }), taxRates)).toMatchObject(unclear(/Betrag in KWD/));
     expect(classifyStripeCreditNote(note({ total: 0, total_excluding_tax: 0, total_taxes: [] }), taxRates)).toMatchObject({ kind: "zero" });
   });
 });
