@@ -406,9 +406,15 @@ test("Direkt buchen auf eine Kategorie: Zahlung eines Privatkunden mit 19 %, Aus
   await panel.getByRole("button", { name: "Notiz ändern" }).click();
   await expect(panel.getByLabel("Notiz", { exact: true })).toBeFocused();
   await panel.getByLabel("Notiz", { exact: true }).fill("Guthaben Diensthandy");
+  // Die neuen Details kommen nach dem Speichern verzögert: So lange ist das Panel gesperrt, der Fokus kommt danach
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().method() === "GET") await new Promise((weiter) => setTimeout(weiter, 1_000));
+    await route.continue();
+  });
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());
   await expect(panel.getByText("Notiz: Guthaben Diensthandy")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Notiz ändern" })).toBeFocused();
+  await page.unroute("**/_serverFn/**");
   await panel.getByRole("button", { name: "Notiz ändern" }).click();
   await panel.getByLabel("Notiz", { exact: true }).fill("");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Notiz speichern" }).click());

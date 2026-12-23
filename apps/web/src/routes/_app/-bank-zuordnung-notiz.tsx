@@ -1,5 +1,5 @@
 import { NOTIZ_MAX_ZEICHEN } from "@haben/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Field } from "../../components/Field.tsx";
 
 /** Notiz einer Direktbuchung unter „Zugeordnet“ (#2438): lesen, ergänzen, ändern; aufgehoben nur noch lesen */
@@ -18,6 +18,13 @@ export function DirektNotiz({
   // „geschlossen“ nach dem Bearbeiten: Der Knopf, der das Feld geöffnet hat, bekommt den Fokus zurück
   const [stand, setStand] = useState<"zu" | "offen" | "geschlossen">("zu");
   const [entwurf, setEntwurf] = useState("");
+  const knopf = useRef<HTMLButtonElement>(null);
+  // Erst wenn der Knopf wieder bedienbar ist: Nach dem Speichern bleibt das Panel gesperrt, bis die neuen Details da sind
+  useEffect(() => {
+    if (stand !== "geschlossen" || busy) return;
+    knopf.current?.focus();
+    setStand("zu");
+  }, [stand, busy]);
   if (!note && !aenderbar) return null;
   return (
     <div className="stack" style={{ gap: 4, alignItems: "flex-start", flexBasis: "100%", minWidth: 0 }}>
@@ -30,7 +37,7 @@ export function DirektNotiz({
         <button
           type="button"
           className="btn btn-sm"
-          autoFocus={stand === "geschlossen"}
+          ref={knopf}
           disabled={busy}
           onClick={() => {
             setEntwurf(note ?? "");
