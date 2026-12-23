@@ -13,7 +13,7 @@ import { gehe } from "./warten.ts";
  * (#2503), erneut abrufen ohne Dubletten (an der Verbindung, im Seitenkopf der Bankseite und mit „Alle abrufen“, #2099),
  * entfernen. Nur der Server dieses Durchlaufs fragt die nachgebaute API unten (PAYPAL_API_URL in playwright.config.ts). Sie
  * kennt nur die Client-ID unten und liefert eine Zahlung mit Gebühr und eine Abbuchung per Hand (T0403), später eine zweite
- * Zahlung: Am Konto eingeschaltet, bucht Haben dann die Gebühren ohne Klick (#3607). Zuletzt zwei gleich hohe Einkäufe,
+ * Zahlung: Am Konto eingeschaltet, bucht Haben dann die Gebühren ohne Klick (#3607). Zuletzt drei gleich hohe Einkäufe,
  * gedeckt per Lastschrift vom Girokonto: Die Bankreferenz führt zu jeder Lastschrift ihre Bankgutschrift (#1949).
  */
 
@@ -31,9 +31,9 @@ const anfragen: string[] = [];
 /** Die API liefert zusätzlich eine zweite Zahlung mit Gebühr */
 let zweiteZahlung = false;
 
-/** Die API liefert zusätzlich zwei Einkäufe über 6,99 € mit ihrer Bankgutschrift; die nennt die Kennung vom Kontoauszug */
+/** Die API liefert zusätzlich drei Einkäufe über 6,99 € mit ihrer Bankgutschrift; die nennt die Kennung vom Kontoauszug */
 let einkaeufe = false;
-const BANKREFERENZEN = ["1234567890121", "1234567890122"] as const;
+const BANKREFERENZEN = ["1234567890121", "1234567890122", "1234567890123"] as const;
 
 /** Zeitstempel wie in der API, zwei Tage vor jetzt, damit der Tag sicher im Fenster liegt */
 const vorZweiTagen = () => `${new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 19)}+0000`;
@@ -354,7 +354,7 @@ test("Gleich hohe Lastschriften bekommen über die Bankreferenz je ihre eigene B
   for (const kennung of BANKREFERENZEN) await expect(zeile(kennung)).toContainText("Vorschlag: Geldtransit mit PayPal");
 
   // Am Umsatz steht der Vorschlag gleich da, die übrigen Wege an seinem Pfeil
-  const [einzeln, inDerListe] = BANKREFERENZEN;
+  const [einzeln, mitNotiz, inDerListe] = BANKREFERENZEN;
   await umsatzWaehlen(zeile(einzeln).locator(".tx-row"));
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await erwarteErklaerung(panel, `Dieselbe Referenz wie der Umsatz auf dem Konto PayPal: ${einzeln}`);
@@ -382,6 +382,14 @@ test("Gleich hohe Lastschriften bekommen über die Bankreferenz je ihre eigene B
   await page.getByRole("button", { name: "1 bestätigen" }).click();
   await expect(page.getByText("2 Umsätze bestätigt und gebucht.")).toBeVisible();
   expect(await gebucht()).toEqual([{ referenz: einzeln }, { referenz: inDerListe }]);
+
+  // Unter „Direkt buchen“ steht das Feld neben dem Vorschlag, und die Notiz geht mit
+  await umsatzWaehlen(zeile(mitNotiz).locator(".tx-row"));
+  await wegWaehlen(panel, "Direkt buchen");
+  await panel.getByLabel("Notiz (optional)").fill("Etui fürs Büro");
+  await panel.getByRole("button", { name: "Beide Seiten als Geldtransit buchen" }).click();
+  await expect(zeile(mitNotiz)).toContainText("Zugeordnet");
+  expect(await mitDatenbank((sql) => sql`select note from allocation_notes`)).toEqual([{ note: "Etui fürs Büro" }]);
   await gehe(page, "/einstellungen?bereich=bank");
 });
 
@@ -393,5 +401,5 @@ test("Verbindung entfernen löscht Client-ID und Secret, die Umsätze bleiben", 
   await expect(abrufBereich().getByText("Verbindung entfernt. Übernommene Umsätze bleiben im Konto stehen.")).toBeVisible();
   await expect(verbindung().getByRole("button", { name: "PayPal jetzt abrufen" })).toHaveCount(0);
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from psp_connections`)).toEqual([{ n: 0 }]);
-  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 11 }]);
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 14 }]);
 });
