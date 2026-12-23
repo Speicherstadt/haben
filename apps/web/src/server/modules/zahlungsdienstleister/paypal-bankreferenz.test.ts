@@ -26,10 +26,13 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
   });
 
   /** Gebuchter Beleg der Beispiel GmbH über 6,99 € */
-  const belegBuchen = async (nummer: string) => {
+  const belegBuchen = async (nummer: string, documentDate = "2026-11-10") => {
     const documents = await import("../belege/documents.ts");
-    const { id: beleg } = await documents.uploadDocument(u.actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7]), filename: "beleg.jpg" });
-    const angaben = { supplierName: "Beispiel GmbH", supplierUstId: "", invoiceNumber: nummer, documentDate: "2026-11-10", dueDate: null };
+    const { id: beleg } = await documents.uploadDocument(u.actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new TextEncoder().encode(nummer)]),
+      filename: "beleg.jpg",
+    });
+    const angaben = { supplierName: "Beispiel GmbH", supplierUstId: "", invoiceNumber: nummer, documentDate, dueDate: null };
     await documents.updateDocument(
       u.actor,
       beleg,
@@ -116,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
     const kennung = KENNUNGEN[0]!;
     await u.stand([gutschrift(kennung), zahlung(kennung)], []);
     const beleg = await belegBuchen("B-2026-7");
-    await u.auszug([lastschrift(kennung), lastschrift(KENNUNGEN[1]!)]);
+    await u.auszug([lastschrift(kennung)]);
 
     const umsatz = await u.lastschriftId(kennung);
     expect(await u.detail(umsatz)).toMatchObject({ suggestions: [], dauerbelege: [], direct: { kind: "geldtransit" } });
@@ -124,10 +127,38 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
     expect((await u.detail(umsatz)).candidates.map((c) => c.id)).toContain(beleg);
     const zeilen = await u.liste();
     expect(zeilen.get(umsatz)?.bestaetigung?.text).toBe("Geldtransit mit PayPal");
-    // Ohne Treffer über die Referenz wie bisher der Beleg
-    const andere = await u.lastschriftId(KENNUNGEN[1]!);
-    expect(zeilen.get(andere)?.bestaetigung?.text).toBe("Beleg B-2026-7");
+    // Der Beleg steht dort, wo er hingehört
+    expect(zeilen.get(await u.id(`ZAHL${kennung}`))?.bestaetigung?.text).toBe("Beleg B-2026-7");
+  });
+
+  it("belegt keinen Beleg (#3739): Eine Lastschrift ohne Treffer bekommt ihn, auch wenn die mit Treffer näher am Belegdatum liegt", async () => {
+    const [mit, ohne] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
+    await u.stand([gutschrift(mit)], [lastschrift(mit), lastschrift(ohne, { tag: "13.11.26" })]);
+    const beleg = await belegBuchen("B-2026-9", "2026-11-12");
+    const andere = await u.lastschriftId(ohne);
+    expect((await u.liste()).get(andere)?.bestaetigung?.text).toBe("Beleg B-2026-9");
+    // Dasselbe, wenn die Liste durch die Suche nur diesen Umsatz zeigt
+    expect((await u.liste({ suche: ohne })).get(andere)?.bestaetigung?.text).toBe("Beleg B-2026-9");
     expect((await u.detail(andere)).suggestions.map((s) => s.item.id)).toEqual([beleg]);
+  });
+
+  it("gleich hohe Einkäufe mit Belegen vom Tag der Abbuchung: Belege an die Zahlungen, Geldtransit an die Lastschriften, in einem Schritt", async () => {
+    await u.stand(
+      KENNUNGEN.flatMap((k) => [zahlung(k), gutschrift(k)]),
+      KENNUNGEN.map((k) => lastschrift(k)),
+    );
+    // Vom Datum her passen die Belege besser zu den Lastschriften (12.11.) als zu den Zahlungen bei PayPal (10.11.)
+    for (const nummer of ["B-1", "B-2", "B-3"]) await belegBuchen(nummer, "2026-11-12");
+    const zeilen = await u.liste();
+    const lastschriften = await Promise.all(KENNUNGEN.map(u.lastschriftId));
+    const zahlungen = await Promise.all(KENNUNGEN.map((k) => u.id(`ZAHL${k}`)));
+    expect(lastschriften.map((l) => zeilen.get(l)?.bestaetigung?.text)).toEqual(Array(3).fill("Geldtransit mit PayPal"));
+    expect(zahlungen.map((z) => zeilen.get(z)?.bestaetigung?.text).sort()).toEqual(["Beleg B-1", "Beleg B-2", "Beleg B-3"]);
+    for (const z of zahlungen) expect((await u.detail(z)).suggestions[0]?.item.number).toBe(zeilen.get(z)?.suggestion?.number);
+
+    expect(await u.bestaetigeVorschlaege(u.actor, [...lastschriften, ...zahlungen])).toBe(9);
+    expect(await u.salden()).toEqual({ "1200": -2097, "1360": 0, "1361": 0, "1576": 336, "1600": 0, "4964": 1761 });
+    expect([...(await u.liste()).values()].filter((z) => z.open !== 0)).toEqual([]);
   });
 
   it("geht vor der gelernten Kategorie des Händlers, in der Liste und am Umsatz", async () => {
