@@ -167,6 +167,55 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     expect((await invoices.copyInvoice(actor, erste.rechnung.id, "2026-12-01")).intro).toBe("{anrede}, vielen Dank für Ihren Auftrag.");
   }, 90_000);
 
+  // Anrede am Kontakt (#3847): gilt nur, wenn am Beleg keine Person gewählt ist
+  it("löst {anrede} beim Festschreiben ohne Person nach dem Kontakt auf; der Beleg behält sie, PDF-Daten und XML nennen sie nur im Text", async () => {
+    const people = await import("../stammdaten/contact-persons.ts");
+    const [kunde] = await sql`select name, strasse, plz, ort, land from contacts where id = ${contactId}`;
+    const stammdaten = { ...kunde, kundennummer: "", ustId: "", iban: "", leitwegId: "", defaultFormat: null } as Parameters<typeof contacts.updateContact>[2];
+    await contacts.updateContact(actor, contactId, { ...stammdaten, anrede: "Sehr geehrte Frau Muster" });
+    const jonas = await people.createContactPerson(actor, contactId, { name: "Jonas Beispiel" });
+    const festschreiben = async (contactPersonId: string | null, intro: string) => {
+      const entwurf = await invoices.createDraft(actor, {
+        contactId,
+        contactPersonId,
+        issueDate: "2026-11-02",
+        serviceFrom: null,
+        serviceTo: null,
+        paymentTermDays: 14,
+        format: "zugferd",
+        intro,
+        note: "",
+        lines: [zeile],
+      });
+      return invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+    };
+
+    const ohnePerson = await festschreiben(null, "{anrede}, vielen Dank.");
+    expect(ohnePerson.intro).toBe("Sehr geehrte Frau Muster, vielen Dank.");
+    expect(ohnePerson.buyer).toMatchObject({ anrede: "Sehr geehrte Frau Muster" });
+    expect((await festschreiben(jonas, "{anrede}, vielen Dank.")).intro).toBe("Guten Tag, vielen Dank.");
+    expect((await festschreiben(null, "Vielen Dank.")).xml).not.toContain("Sehr geehrte Frau Muster");
+
+    const angebot = await invoices.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-11-02",
+      validUntil: "2026-11-30",
+      serviceFrom: null,
+      serviceTo: null,
+      intro: "{anrede}, gerne bieten wir an:",
+      note: "",
+      lines: [zeile],
+    });
+    expect((await quotes.finalizeQuote(actor, angebot.id)).intro).toBe("Sehr geehrte Frau Muster, gerne bieten wir an:");
+
+    // Geleert gilt wieder der neutrale Standard; die festgeschriebene Rechnung bleibt, wie sie ist
+    await contacts.updateContact(actor, contactId, { ...stammdaten, anrede: "" });
+    const danach = await festschreiben(null, "{anrede}, vielen Dank.");
+    expect(danach.intro).toBe("Guten Tag, vielen Dank.");
+    expect(danach.buyer).not.toHaveProperty("anrede");
+    expect((await sql`select intro from invoices where id = ${ohnePerson.id}`)[0]?.intro).toBe("Sehr geehrte Frau Muster, vielen Dank.");
+  }, 90_000);
+
   it("löst {anrede} beim Festschreiben eines Angebots auf", async () => {
     const people = await import("../stammdaten/contact-persons.ts");
     const mara = await people.createContactPerson(actor, contactId, { name: "Mara Muster", anrede: "Sehr geehrte Frau Muster" });

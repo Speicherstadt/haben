@@ -317,6 +317,20 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(schemas.contactSchema.parse((await call(t, "POST", "/kontakte", kunde)).json).unsereLieferantennummer).toBe("");
     });
 
+    it("liest und schreibt die Anrede für {anrede}; PATCH ohne sie behält sie (#3847)", async () => {
+      const t = await token(["kontakte:schreiben"]);
+      const created = await call(t, "POST", "/kontakte", { ...kunde, anrede: " Sehr geehrte Frau Muster " });
+      expect(created.status).toBe(201);
+      const contact = schemas.contactSchema.parse(created.json);
+      expect(contact.anrede).toBe("Sehr geehrte Frau Muster");
+      const patched = await call(t, "PATCH", `/kontakte/${contact.id}`, { email: "einkauf@example.com" });
+      expect(schemas.contactSchema.parse(patched.json).anrede).toBe("Sehr geehrte Frau Muster");
+      const cleared = await call(t, "PATCH", `/kontakte/${contact.id}`, { anrede: "" });
+      expect(schemas.contactSchema.parse(cleared.json).anrede).toBe("");
+      expect(schemas.contactSchema.parse((await call(t, "POST", "/kontakte", kunde)).json).anrede).toBe("");
+      expect((await call(t, "POST", "/kontakte", { ...kunde, anrede: "x".repeat(101) })).status).toBe(400);
+    });
+
     it("legt an, liest, sucht und ändert; die Antwort passt zum Schema der OpenAPI-Beschreibung", async () => {
       const t = await token(["kontakte:schreiben"]);
       const created = await call(t, "POST", "/kontakte", kunde);
