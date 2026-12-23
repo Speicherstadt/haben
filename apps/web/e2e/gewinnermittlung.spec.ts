@@ -31,7 +31,8 @@ test("Bilanzbeginn prüfen und festschreiben, frühere EÜR erhalten", async ({ 
     await sql.begin(async (tx) => {
       const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
         values (${`${currentYear() - 1}-12-30`}, 'Geld unterwegs', 'manuell', gen_random_uuid(), 'SKR04') returning id`;
-      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '1460', 100000, 0), (${e!.id}, '2180', 0, 100000)`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '1460', 100000, 0),
+        (${e!.id}, '3300', 0, 40000), (${e!.id}, '2180', 0, 60000)`;
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
     await sql`update company set kontenrahmen = 'SKR03'`;
@@ -39,8 +40,12 @@ test("Bilanzbeginn prüfen und festschreiben, frühere EÜR erhalten", async ({ 
     await page.getByRole("button", { name: "Entwurf neu erzeugen" }).click();
     await page.getByRole("button", { name: "Eröffnungsentwurf erzeugen" }).click();
     const frueher = page.getByRole("listitem").filter({ hasText: "Bestände aus SKR04 sind nicht übernommen" });
-    await expect(frueher.getByRole("term")).toHaveText("1460 Geldtransit");
-    await expect(frueher.getByRole("definition")).toHaveText(/^1\.000,00\s€$/);
+    await expect(frueher.getByRole("term")).toHaveText(["1460 Geldtransit", /^3300 Verbindlichkeiten aus Lieferungen und Leistungen/]);
+    await expect(frueher.getByRole("definition")).toHaveText([/^1\.000,00\s€$/, /400,00\s€$/]);
+    // Lange Kontonamen brechen um, statt den Betrag aus der Karte zu schieben
+    await page.setViewportSize({ width: 320, height: 720 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.getByLabel("Konto 1", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Bestand ergänzen", exact: true }).click();
     await page.getByLabel("Konto 1", { exact: true }).fill("1200");
