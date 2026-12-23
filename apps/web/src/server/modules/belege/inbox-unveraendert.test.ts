@@ -1,0 +1,228 @@
+import { simpleParser } from "mailparser";
+import nodemailer from "nodemailer";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { Connector } from "./inbox-imap.ts";
+
+/** „Unverändert lassen“ (#3697): Die Mail bleibt ungelesen im Ordner, der nächste Lauf erkennt sie am Abrufprotokoll */
+describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (Postgres)", () => {
+  let inbox: typeof import("./inbox.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  type Mail = { source: Buffer; seen: boolean; tooLarge?: boolean };
+  let ordner: Record<string, Map<number, Mail>>;
+  /** Geladene Mails und jede Änderung im Postfach, in der Reihenfolge der Aufrufe */
+  let geladen: string[];
+  let geaendert: string[];
+
+  const composer = nodemailer.createTransport({ streamTransport: true, buffer: true });
+  const pdf = (text: string) => Buffer.from(`%PDF-1.4\n% ${text}\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n`);
+  const liefern = async (ziel: string, name: string, extra: { id?: string | null; datei?: string } = {}) => {
+    const { message } = await composer.sendMail({
+      from: "Funknetz <rechnung@funknetz.example>",
+      to: "belege@mustermann.example",
+      subject: name,
+      messageId: `<${name}@funknetz.example>`,
+      attachments: [{ filename: extra.datei ?? `${name}.pdf`, content: pdf(name) }],
+    });
+    const quelle = (message as Buffer).toString("latin1");
+    // id: andere Schreibweise der Message-ID in der Mail, null: gar keine
+    const source = extra.id === undefined ? quelle : quelle.replace(/^Message-ID: .*\r\n/m, extra.id === null ? "" : `Message-ID: ${extra.id}\r\n`);
+    const mails = ordner[ziel]!;
+    mails.set(mails.size + 1, { source: Buffer.from(source, "latin1"), seen: false });
+  };
+  const connector: Connector = async (_settings, _password, folder) => {
+    const mails = ordner[folder]!;
+    const betreff = async (uid: number) => (await simpleParser(mails.get(uid)!.source)).subject!;
+    return {
+      unseen: async () => [...mails].filter(([, m]) => !m.seen).map(([uid]) => uid),
+      envelopes: async function* (uids) {
+        for (const uid of uids) {
+          // Wie der Umschlag vom Server: der Wert der Kopfzeile, ohne ihn zu ergänzen
+          const messageId = mails
+            .get(uid)!
+            .source.toString("latin1")
+            .match(/^Message-ID: (.*)\r\n/m)?.[1];
+          yield { uid, sender: "rechnung@funknetz.example", receiptAttachment: true, messageId };
+        }
+      },
+      source: async (uid) => {
+        geladen.push(await betreff(uid));
+        const { source, tooLarge = false } = mails.get(uid)!;
+        return { bytes: tooLarge ? source.subarray(0, source.indexOf("\r\n\r\n") + 4) : source, tooLarge };
+      },
+      markSeen: async (uid) => {
+        geaendert.push(`gelesen ${await betreff(uid)}`);
+        mails.get(uid)!.seen = true;
+      },
+      move: async (uid) => void geaendert.push(`verschoben ${await betreff(uid)}`),
+      remove: async (uid) => {
+        geaendert.push(`gelöscht ${await betreff(uid)}`);
+        mails.delete(uid);
+      },
+      close: async () => {},
+    };
+  };
+
+  const settings = { host: "imap.example.com", port: 993, secure: true, username: "belege@mustermann.example", password: "geheim", folder: "Belege" };
+  const einstellen = (afterFetch: "keep" | "seen" | "delete" = "keep") =>
+    inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Ausgang", afterFetch });
+  const abrufen = async () => {
+    geladen = [];
+    return inbox.fetchInbox(actor);
+  };
+  const anzahl = async (tabelle: "documents" | "inbox_messages" | "inbox_outgoing") => Number((await sql`select count(*) from ${sql(tabelle)}`)[0]!.count);
+  /** Lässt das Ablegen jeder Datei „kaputt….pdf“ in der Datenbank scheitern, solange `run` läuft */
+  const kaputtAblehnen = async (run: () => Promise<unknown>) => {
+    await sql`alter table documents add constraint test_kaputt check (filename not like 'kaputt%')`;
+    try {
+      await run();
+    } finally {
+      await sql`alter table documents drop constraint test_kaputt`;
+    }
+  };
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    inbox = await import("./inbox.ts");
+    inbox.setInboxConnectorForTests(connector);
+  }, 30_000);
+  afterAll(async () => {
+    inbox.setInboxConnectorForTests(null);
+    await sql?.end();
+  });
+  beforeEach(async () => {
+    ordner = { Belege: new Map(), Ausgang: new Map() };
+    geladen = [];
+    geaendert = [];
+    await leeren(sql)`truncate inbox_messages, inbox_outgoing, inbox_settings, document_amounts, documents cascade`;
+  });
+
+  it("legt die Anhänge beider Ordner ab, ändert im Postfach nichts und lädt die Mails beim nächsten Lauf nicht noch einmal", async () => {
+    await einstellen();
+    await liefern("Belege", "Mai");
+    await liefern("Ausgang", "RE-1");
+    expect(await abrufen()).toMatchObject({ messages: 2, documents: 1, outgoing: 1 });
+    expect(geladen).toEqual(["Mai", "RE-1"]);
+
+    await liefern("Belege", "Juni");
+    expect(await abrufen()).toMatchObject({ messages: 1, documents: 1, duplicates: 0, skipped: 0, rejected: 0 });
+    expect(geladen).toEqual(["Juni"]);
+    expect(await abrufen()).toMatchObject({ messages: 0, documents: 0 });
+    expect(geladen).toEqual([]);
+
+    expect(geaendert).toEqual([]);
+    expect([...ordner.Belege!.values(), ...ordner.Ausgang!.values()].map((m) => m.seen)).toEqual([false, false, false]);
+    expect([await anzahl("documents"), await anzahl("inbox_outgoing"), await anzahl("inbox_messages")]).toEqual([2, 1, 3]);
+  });
+
+  it("holt dieselbe Mail aus dem Ausgangsordner, auch wenn sie im Eingang schon abgelegt ist", async () => {
+    await einstellen();
+    await liefern("Belege", "Kopie");
+    await abrufen();
+    await liefern("Ausgang", "Kopie");
+    expect(await abrufen()).toMatchObject({ messages: 1, outgoing: 1 });
+    await abrufen();
+    expect(geladen).toEqual([]);
+  });
+
+  it("rechnet abgelegte Mails nicht zu den 50 je Lauf", async () => {
+    await einstellen();
+    for (let n = 1; n <= 53; n++) await liefern("Belege", `Mail-${n}`);
+    expect((await abrufen()).documents).toBe(50);
+    expect((await abrufen()).documents).toBe(3);
+    expect(geladen).toEqual(["Mail-51", "Mail-52", "Mail-53"]);
+  }, 60_000);
+
+  it("lädt auch eine zu große Mail und eine mit unbrauchbarem Anhang nur einmal", async () => {
+    await einstellen();
+    await liefern("Belege", "Riesig");
+    ordner.Belege!.get(1)!.tooLarge = true;
+    await liefern("Belege", "Leer");
+    const leer = ordner.Belege!.get(2)!;
+    leer.source = Buffer.from(
+      leer.source.toString("latin1").replace(pdf("Leer").toString("base64").slice(0, 8), Buffer.from("keinPD").toString("base64")),
+      "latin1",
+    );
+    expect(await abrufen()).toMatchObject({ messages: 2, documents: 0, skipped: 2 });
+    await abrufen();
+    expect(geladen).toEqual([]);
+    expect(geaendert).toEqual([]);
+  });
+
+  it("erkennt eine Message-ID auch ohne spitze Klammern vor dem Laden", async () => {
+    await einstellen();
+    await liefern("Belege", "Ohne-Klammern", { id: "ohne-klammern@funknetz.example" });
+    await abrufen();
+    await abrufen();
+    expect(geladen).toEqual([]);
+  });
+
+  it("hält sich mit Mails ohne Message-ID nicht auf: sie werden geladen, zählen aber nicht zu den 50", async () => {
+    await einstellen();
+    for (let n = 1; n <= 50; n++) await liefern("Belege", `Ohne-ID-${n}`, { id: null });
+    expect((await abrufen()).documents).toBe(50);
+    await liefern("Belege", "Neu");
+    expect(await abrufen()).toMatchObject({ messages: 1, documents: 1 });
+    expect(await anzahl("inbox_messages")).toBe(51);
+    expect(geaendert).toEqual([]);
+  }, 60_000);
+
+  it("lässt eine gescheiterte Mail unverändert, versucht sie erneut und protokolliert denselben Fehler nur einmal", async () => {
+    await einstellen();
+    await liefern("Belege", "Schaden", { datei: "kaputt.pdf" });
+    await kaputtAblehnen(async () => {
+      expect(await abrufen()).toMatchObject({ messages: 1, documents: 0, skipped: 1 });
+      expect(await abrufen()).toMatchObject({ messages: 1, documents: 0, skipped: 1 });
+    });
+    expect(geladen).toEqual(["Schaden"]);
+    expect(await anzahl("inbox_messages")).toBe(1);
+    expect((await sql`select skipped from inbox_messages`)[0]!.skipped[0]).toMatch(/^Verarbeitung fehlgeschlagen: .*test_kaputt/);
+
+    expect(await abrufen()).toMatchObject({ messages: 1, documents: 1, skipped: 0 });
+    expect(await anzahl("inbox_messages")).toBe(2);
+    await abrufen();
+    expect(geladen).toEqual([]);
+    expect(geaendert).toEqual([]);
+  });
+
+  it("versucht gescheiterte Mails erst nach den neuen, damit sie keine aufhalten", async () => {
+    await einstellen();
+    for (let n = 1; n <= 50; n++) await liefern("Belege", `Schaden-${n}`, { datei: `kaputt-${n}.pdf` });
+    await kaputtAblehnen(async () => {
+      await abrufen();
+      await liefern("Belege", "Neu");
+      expect((await abrufen()).documents).toBe(1);
+    });
+    expect(geladen[0]).toBe("Neu");
+    expect(geladen).toHaveLength(50);
+  }, 60_000);
+
+  it("wendet eine später gewählte andere Einstellung auch auf die liegen gebliebenen Mails an", async () => {
+    await einstellen();
+    await liefern("Belege", "Mai");
+    await liefern("Belege", "Juni");
+    await abrufen();
+    await einstellen("delete");
+    expect(await abrufen()).toMatchObject({ messages: 0 });
+    expect(geaendert).toEqual(["gelöscht Mai", "gelöscht Juni"]);
+    expect(await anzahl("documents")).toBe(2);
+  });
+
+  it("holt nach dem Umstellen auf „Unverändert lassen“ nichts zweimal, was vorher schon abgelegt war", async () => {
+    await einstellen("seen");
+    await liefern("Belege", "Mai");
+    await abrufen();
+    ordner.Belege!.get(1)!.seen = false;
+    await einstellen("keep");
+    expect((await abrufen()).messages).toBe(0);
+    expect(geladen).toEqual([]);
+    expect(geaendert).toEqual(["gelesen Mai"]);
+  });
+
+  it("speichert die Auswahl ohne Zielordner", async () => {
+    await inbox.saveInboxSettings(actor, { ...settings, afterFetch: "keep", archiveFolder: "Archiv" });
+    expect((await inbox.inboxSummary()).settings).toMatchObject({ afterFetch: "keep", archiveFolder: null });
+  });
+});
