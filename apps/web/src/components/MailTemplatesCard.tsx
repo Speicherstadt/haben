@@ -33,6 +33,12 @@ type Markenprofil = MarkenprofilOption & { mailTemplates: MailTemplates };
 /** Wert der Vorgabe in der Auswahl „Vorlage“; die benannten haben ihre Kennung */
 const STANDARD = "standard";
 
+const SPRACHEN = (Object.keys(MAIL_LANGUAGES) as MailLanguage[]).map((l) => ({ value: l, label: MAIL_LANGUAGES[l] }));
+
+/** Belegarten mit Vorlagen in dieser Sprache */
+const artenFuer = (language: MailLanguage) =>
+  (Object.keys(MAIL_TEMPLATE_KINDS) as MailTemplateKind[]).filter((k) => (MAIL_TEMPLATE_KINDS[k].languages as readonly MailLanguage[]).includes(language));
+
 /** Erster freier Vorschlag „Vorlage 1“, „Vorlage 2“ … für Art und Sprache */
 function freeName(named: readonly MailNamedTemplate[], draft: Omit<MailNamedTemplate, "name">): string {
   for (let n = 1; ; n++) {
@@ -92,9 +98,7 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
   const nameInput = useRef<HTMLInputElement>(null);
   const action = useAction();
 
-  const kinds = (Object.keys(MAIL_TEMPLATE_KINDS) as MailTemplateKind[]).filter((k) =>
-    (MAIL_TEMPLATE_KINDS[k].languages as readonly MailLanguage[]).includes(language),
-  );
+  const kinds = artenFuer(language);
   const current = kinds.includes(kind) ? kind : "rechnung";
   const ownNamed = named.filter((t) => t.kind === current && t.language === language).sort((a, b) => a.name.localeCompare(b.name, "de"));
   // Benannte Vorlagen gelten für alle Marken; beim Markenprofil gibt es nur die Vorgabe
@@ -143,19 +147,10 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
   return (
     <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={onSubmit} noValidate aria-label="E-Mail-Vorlagen">
       <TemplatesIntro />
-      {marke.waehlbar && (
-        <MarkenprofilWahl
-          profile={markenprofile}
-          value={marke.profil}
-          onChange={marke.setProfil}
-          hint={
-            marke.profil ? "Gilt nur für dieses Profil; was leer bleibt, kommt aus den Vorlagen für alle Marken" : "Gilt für jedes Profil ohne eigene Vorlage"
-          }
-        />
-      )}
+      {marke.waehlbar && <VorlagenMarke profile={markenprofile} profil={marke.profil} onChange={marke.setProfil} />}
       <Optionsfelder
         label="Sprache der Vorlage"
-        options={(Object.keys(MAIL_LANGUAGES) as MailLanguage[]).map((l) => ({ value: l, label: MAIL_LANGUAGES[l] }))}
+        options={SPRACHEN}
         value={language}
         onChange={(l) => {
           setLanguage(l);
@@ -186,10 +181,15 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
           error={active.id === invalid?.id ? error("name") : undefined}
           nameInput={nameInput}
         />
-      ) : marke.vorlagen ? (
-        <DefaultFields key={marke.profil} templates={marke.vorlagen} firma={templates} kind={current} language={language} onChange={marke.setVorlagen} />
       ) : (
-        <DefaultFields templates={templates} kind={current} language={language} onChange={setTemplates} />
+        <DefaultFields
+          key={marke.profil}
+          templates={marke.vorlagen ?? templates}
+          firma={marke.vorlagen ? templates : undefined}
+          kind={current}
+          language={language}
+          onChange={marke.vorlagen ? marke.setVorlagen : setTemplates}
+        />
       )}
       <TemplateActions
         nurVorgabe={marke.vorlagen !== null}
@@ -201,6 +201,18 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
       />
       <NoticeBanner notice={action.notice} />
     </form>
+  );
+}
+
+/** Für welches Markenprofil (#245) die Vorlagen darunter gelten */
+function VorlagenMarke({ profile, profil, onChange }: { profile: Markenprofil[]; profil: string | null; onChange: (profil: string | null) => void }) {
+  return (
+    <MarkenprofilWahl
+      profile={profile}
+      value={profil}
+      onChange={onChange}
+      hint={profil ? "Gilt nur für dieses Profil; was leer bleibt, kommt aus den Vorlagen für alle Marken" : "Gilt für jedes Profil ohne eigene Vorlage"}
+    />
   );
 }
 
