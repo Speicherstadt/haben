@@ -35,7 +35,7 @@ it("rechnet den Betrag je Einheit in die Preisart des Belegs um und lässt einen
 
 it("behält beim Einfügen aus dem Katalog die Gliederung der leeren Position und hängt bei eigenen Eingaben an", () => {
   const artikel = zeile(gueltig);
-  const gliederung = { heading: "Montagekosten", subtotalAfter: true, hidePrice: true };
+  const gliederung = { heading: "Montagekosten", textAfter: "inkl. Anfahrt", subtotalAfter: true, hidePrice: true };
   expect(insertCatalogLine([zeile({})], artikel)).toEqual([artikel]);
   expect(insertCatalogLine([zeile(gliederung)], artikel)).toEqual([{ ...artikel, ...gliederung }]);
   for (const eingabe of [{ quantity: "3" }, { detail: "Anfahrt" }, { itemNumber: "A1" }, { discount: "5 %" }]) {

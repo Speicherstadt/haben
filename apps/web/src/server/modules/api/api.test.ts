@@ -563,6 +563,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       });
     });
 
+    it("liest und schreibt die Textzeile nach einer Position (#1210)", async () => {
+      const t = await token(["rechnungen:entwuerfe"]);
+      const wartung = { description: "Wartung", quantity: 1000, unit: "Psch.", unitPrice: 8_000, taxRate: 1900 };
+      const lines = [{ ...wartung, textAfter: "Termin nach Absprache" }, wartung];
+      const invoice = schemas.invoiceSchema.parse((await call(t, "POST", "/rechnungen", draft({ lines }))).json);
+      expect(invoice.lines.map((line) => line.textAfter)).toEqual(["Termin nach Absprache", ""]);
+      const patched = schemas.invoiceSchema.parse((await call(t, "PATCH", `/rechnungen/${invoice.id}`, { note: "Danke" })).json);
+      expect(patched.lines[0]!.textAfter).toBe("Termin nach Absprache");
+    });
+
     it("liest und schreibt Überschrift, Zwischensumme und ausgeblendeten Preis je Position (#2084)", async () => {
       const t = await token(["rechnungen:entwuerfe"]);
       const paket = {

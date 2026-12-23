@@ -249,7 +249,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     const legacy = [{ description: "Alt", quantity: 2000, unit: "Std.", unitPrice: 7000, taxRate: 700 }];
     await sql`update recurring_invoices set lines = ${JSON.stringify(legacy)}::jsonb where id = ${id}`;
     const response = await (await call(readToken, "GET", path(id))).json();
-    expect(response.lines).toEqual([{ ...legacy[0], detail: "", itemNumber: "", arbeitskosten: false, heading: "", subtotalAfter: false, hidePrice: false }]);
+    expect(response.lines).toEqual([
+      { ...legacy[0], detail: "", itemNumber: "", arbeitskosten: false, heading: "", textAfter: "", subtotalAfter: false, hidePrice: false },
+    ]);
   });
 
   it("filtert auch mit UUIDs in Großbuchstaben", async () => {

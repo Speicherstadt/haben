@@ -173,7 +173,16 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
             kind: "angebot",
             validUntil: "2026-12-02",
             lines: [
-              { description: "Konzept", quantity: 1000, unit: "Psch.", unitPrice: 80000, taxRate: 1900, heading: "Paket Website", hidePrice: true },
+              {
+                description: "Konzept",
+                quantity: 1000,
+                unit: "Psch.",
+                unitPrice: 80000,
+                taxRate: 1900,
+                heading: "Paket Website",
+                textAfter: "inkl. *Workshop*",
+                hidePrice: true,
+              },
               { description: "Gestaltung", quantity: 1000, unit: "Psch.", unitPrice: 120000, taxRate: 1900, hidePrice: true, subtotalAfter: true },
               { description: "Schulung", quantity: 5000, unit: "Std.", unitPrice: 9000, taxRate: 1900, heading: "Zusätzlich" },
             ],
@@ -183,6 +192,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     );
     expect(result).toContain("Paket Website");
     expect(result).toContain("Zusätzlich");
+    expect(result).toContain("inkl. Workshop");
     expect(result).toMatch(/Zwischensumme: 2\.000,00\s€/);
     // Einzelpreis und Betrag der ausgeblendeten Positionen stehen nicht auf dem Blatt
     expect(result).not.toContain("1.200,00");

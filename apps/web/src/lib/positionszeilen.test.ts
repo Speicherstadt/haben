@@ -236,6 +236,11 @@ describe("Position duplizieren", () => {
     expect(duplizierePosition(lines, 9, 3)).toBe(lines);
   });
 
+  it("lässt auch die Textzeile am Original (#1210)", () => {
+    const original = { ...pos("Wartung"), key: 1, textAfter: "Termin nach Absprache" };
+    expect(duplizierePosition([original], 1, 2)).toEqual([original, { ...original, key: 2, textAfter: null }]);
+  });
+
   it("fügt die Kopie in eine offene Gruppe ein und nummeriert die folgenden Positionen neu", () => {
     const lines = [
       { ...pos("Design", "Website"), key: 1 },

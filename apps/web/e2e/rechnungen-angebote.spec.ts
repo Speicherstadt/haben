@@ -895,6 +895,13 @@ test("Fokus nach Entfernen und Hinzufügen bleibt in der Liste statt auf der Sei
   // „Überschrift“ legt den Fokus ins neue Feld, „Zwischensumme“ auf den Mülleimer der neuen, weil der Knopf danach fehlt
   await page.getByRole("button", { name: "Position mit Überschrift hinzufügen" }).click();
   await expect(page.locator("input.line-heading").last()).toBeFocused();
+  // „Textzeile“ (#1210) legt ihn wie „Überschrift“ ins neue Feld; der Knopf fehlt, solange die letzte Position eine hat
+  const textzeile = page.getByRole("button", { name: "Textzeile nach der letzten Position hinzufügen" });
+  await textzeile.click();
+  await expect(page.getByRole("textbox", { name: "Textzeile nach Position 3", exact: true })).toBeFocused();
+  await expect(textzeile).toHaveCount(0);
+  await page.getByRole("button", { name: "Textzeile nach Position 3 entfernen" }).click();
+  await expect(page.getByRole("button", { name: "Position 3 entfernen", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Zwischensumme nach der letzten Position hinzufügen" }).click();
   await expect(page.getByRole("button", { name: "Zwischensumme nach Position 3 entfernen" })).toBeFocused();
   await page.keyboard.press("Enter");
