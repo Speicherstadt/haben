@@ -9,10 +9,11 @@ import { lockLedgerAccounts, reservedLedgerAccount, reservedOwner, reserveLedger
  * Fehlende DATEV-Personenkonten vergeben (#327): automatisch, wenn ein Kontakt für den Export einen Debitor bzw. Kreditor
  * braucht und keinen hat, und im Kontaktformular mit „Nummer vergeben“ (#1439). Die Sperre der Firmenzeile reiht
  * gleichzeitige Vergaben hintereinander, wie bei den Kundennummern (customer-numbers.ts); wer danach kommt, sieht die
- * Nummer schon am Kontakt. Wiederverwendet wird keine Nummer, die je an einem Kontakt stand (contact_versions) oder exportiert wurde (datev_personenkonten), keine
- * freigehaltene eines gelöschten Kontakts aus einem Umzug (reserved_ledger_accounts) und keine, auf die Buchungen gehen
- * (journal_lines, etwa aus einem Belegimport, #2777): Unter ihr führt die Kanzlei schon einen Partner. Den Sammelkreditor
- * des DATEV-Exports (#1439) überspringt die Vergabe nur; nach ihm zählt sie nicht weiter, er stand an keinem Kontakt.
+ * Nummer schon am Kontakt. Wiederverwendet wird keine Nummer, die je an einem Kontakt stand (contact_versions) oder
+ * exportiert wurde (datev_personenkonten), keine freigehaltene eines gelöschten Kontakts aus einem Umzug
+ * (reserved_ledger_accounts) und keine, auf die Buchungen gehen (journal_lines, etwa aus einem Belegimport, #2777):
+ * Unter ihr führt die Kanzlei schon einen Partner. Den Sammelkreditor des DATEV-Exports (#1439) überspringt die Vergabe
+ * nur; nach ihm zählt sie nicht weiter, er stand an keinem Kontakt.
  */
 
 export const personenkontoKey = (contactId: string, rolle: PersonenkontoRolle) => `${contactId}:${rolle}`;
