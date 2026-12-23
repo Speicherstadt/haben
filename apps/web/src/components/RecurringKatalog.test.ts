@@ -79,7 +79,7 @@ const vorlage = (patch: Partial<RecurringValues> = {}): RecurringValues => ({
   ...{ name: "Wartungsvertrag", active: true, contactId: KUNDE, format: "zugferd", paymentTermDays: 14, intro: "", note: "" },
   ...{ propertyRetention: false, groupedNumbering: false, taxTreatment: "regulaer", taxDetails: null, exemptionReason: "", priceMode: "netto" },
   ...{ lines: [position], recurrence: "P1Y", nextDate: "2027-03-01", endDate: null, servicePeriod: "laufend", mode: "entwurf" },
-  ...{ sendByMail: false, paymentMethod: "ueberweisung", letterheadProfileId: null },
+  ...{ sendByMail: false, paymentMethod: "ueberweisung", letterheadProfileId: null, contactPersonId: null },
   ...patch,
 });
 
