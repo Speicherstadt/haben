@@ -38,9 +38,10 @@
 }
 
 // Firmenname groß im Briefkopf, der Namenszusatz (authorAddition, #1361) klein darunter; ohne Zusatz nur der Name
-#let kopf-name(name) = {
+// `breite` begrenzt nur den Zusatz: Neben einem Logo links bricht er um, statt darüber zu laufen
+#let kopf-name(name, breite: auto) = {
   let zusatz = d.at("authorAddition", default: none)
-  if zusatz == none { name } else { stack(spacing: 3mm, name, text(size: 8.5pt, fill: muted, zusatz)) }
+  if zusatz == none { name } else { stack(spacing: 3mm, name, box(width: breite, text(size: 8.5pt, fill: muted, zusatz))) }
 }
 
 // Satzspiegel: 25 mm links, 20 mm rechts, Anschriftfeld und Infoblock nach DIN 5008 Form B

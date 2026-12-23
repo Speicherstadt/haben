@@ -466,6 +466,13 @@ test("Namenszusatz: mit den Firmendaten gespeichert, in der Fußzeile unter dem 
     await expect(postanschrift).not.toContainText("Inh. Max Mustermann");
     await gehe(page, "/einstellungen?bereich=gestaltung");
     await expect(fuss).toContainText("Inh. Max Mustermann");
+    // Eine eigene Fußzeile bekommt ihn nur mit dem Platzhalter; ohne ihn weist die Karte darauf hin. Nichts davon wird gespeichert
+    const hinweis = fuss.getByText("fehlt der Namenszusatz aus den Firmendaten in der Fußzeile.");
+    await fuss.getByLabel("Eigene Fußzeile").check();
+    await fuss.getByLabel("Spalte 1", { exact: true }).fill("{firma}");
+    await expect(hinweis).toBeVisible();
+    await fuss.getByLabel("Spalte 1", { exact: true }).fill("{firma}\n{namenszusatz}");
+    await expect(hinweis).toBeHidden();
   } finally {
     // Die anderen Specs lesen die Firma ohne Namenszusatz
     await speichern("");

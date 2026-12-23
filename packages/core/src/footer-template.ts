@@ -57,7 +57,7 @@ export const FOOTER_PLACEHOLDER_SPECS = {
 
 export const MIN_FOOTER_COLUMNS = 2;
 export const MAX_FOOTER_COLUMNS = 4;
-/** Der untere Rand wächst mit dem Fuß (templates/rechnung.typ); mehr Zeilen nähmen den Positionen zu viel Platz */
+/** Der untere Rand wächst mit dem Fuß (templates/rechnung.typ), in der Randspalte wächst der Fuß nach oben; mehr Zeilen nähmen den Positionen zu viel Platz */
 export const MAX_FOOTER_LINES = 6;
 export const MAX_FOOTER_TEXT = 400;
 

@@ -40,7 +40,7 @@ describe.skipIf(!testDatabaseUrl)("Namenszusatz speichern (Postgres, #1361)", ()
     expect(await gespeichert()).toEqual([{ name: "Lindenwerk Design", name_zusatz: "Inh. Max Mustermann" }]);
   });
 
-  it("nimmt höchstens 100 Zeichen in einer Zeile an", async () => {
+  it("nimmt höchstens 100 Zeichen an", async () => {
     expect((await mit({ nameZusatz: "x".repeat(100) })).success).toBe(true);
     expect((await mit({ nameZusatz: "x".repeat(101) })).success).toBe(false);
   });

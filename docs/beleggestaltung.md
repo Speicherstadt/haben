@@ -57,6 +57,7 @@ Unter **Einstellungen › Beleggestaltung › Briefpapier** legst du Briefpapier
 - **Erste Seite** (ab Werk) oder **Alle Seiten** legt fest, wo es erscheint. Die Vorschau zeigt es genauso, auf jeder Seite des Belegs.
 - Logo und Falzmarken liegen über dem Briefpapier. Hat dein Briefbogen schon ein Logo, entferne das hochgeladene.
 - Trägt dein Briefbogen auch den Fuß, schalte **Fußzeile steht auf dem Briefpapier** ein. Haben fragt nach, denn dann druckt es nur noch die Seitenzahl: Steuernummer oder USt-IdNr. muss auf dem Briefpapier stehen (§ 14 Abs. 4 Nr. 2 UStG), bei Reverse Charge und innergemeinschaftlicher Lieferung die USt-IdNr. (§ 14a UStG), bei GmbH und UG auch die Angaben nach § 35a GmbHG. Ob diese Pflichtangaben auf dem Briefpapier stehen, kann Haben nicht prüfen. Entfernst du das Briefpapier (nach einer Rückfrage), druckt Haben die Fußzeile wieder.
+- Einen [Namenszusatz](einrichtung.md#firmendaten) druckt Haben dann nur noch in Layouts, die den Namen im Briefkopf zeigen. Steht er nicht auf deinem Briefpapier, ergänze ihn dort.
 
 ## Fußzeile
 
@@ -65,6 +66,7 @@ Unter **Einstellungen › Beleggestaltung › Fußzeile** schaltest du von der a
 - Du wählst zwei bis vier Spalten mit je höchstens sechs Zeilen und schreibst freien Text mit Platzhaltern: `{firma}`, `{namenszusatz}`, `{adresszusatz}`, `{strasse}`, `{plz}`, `{ort}`, `{email}`, `{telefon}`, `{bank}`, `{kontoinhaber}`, `{iban}`, `{bic}`, `{steuernummer}`, `{ustid}`, `{weee}`. Jede Spalte hat dafür **{ } Platzhalter** mit dem Wert aus den Firmendaten, oder du tippst `{` wie in den [Belegtexten](rechnungen-texte.md#platzhalter).
 - Text lässt sich auszeichnen wie in den Belegtexten, nur ohne Listen: markieren und **F**, **K** oder **U** wählen, oder die Zeichen tippen (`*fett*`, `_kursiv_`, `__unterstrichen__`). Das gilt für deinen Text, auch um Platzhalter herum; Zeichen aus den Firmendaten bleiben wörtlich. Text in Backticks bleibt wörtlich wie in den [Belegtexten](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen).
 - Fehlt der Wert zu einem Platzhalter, entfällt die ganze Zeile: Ohne Telefonnummer erscheint keine Zeile „Telefon“.
+- Hat deine Firma einen Namenszusatz und keine Spalte `{namenszusatz}`, weist die Karte darauf hin.
 - `{weee}` setzt die WEEE-Reg.-Nr. aus den [Firmendaten](einrichtung.md#firmendaten) ein. Steht der Platzhalter nirgends, hängt Haben „WEEE-Reg.-Nr. …“ ans Ende der letzten Spalte, wenn die Firma eine Nummer hat, wie bei der Steuernummer. In der automatischen Fußzeile steht sie in der Spalte der Steuernummern.
 - Eine leere Zeile bleibt als Abstand stehen, auch am Anfang einer Spalte, und zählt zu den sechs Zeilen. Leere Zeilen am Ende einer Spalte entfallen.
 - Steuernummer oder USt-IdNr. muss auf der Rechnung stehen (§ 14 Abs. 4 Nr. 2 UStG). Haben speichert die Fußzeile nur, wenn `{steuernummer}` oder `{ustid}` vorkommt.

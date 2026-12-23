@@ -20,9 +20,9 @@ function frueher({ form, company, rechtsform, skonto, fees, privatanteile }: Ein
     strasse: text("strasse"),
     plz: text("plz"),
     ort: text("ort"),
-    // Nach der Teilung dazugekommen: abweichende Postanschrift (#923)
     // Nach der Teilung dazugekommen: Namenszusatz (#1361)
     nameZusatz: text("nameZusatz"),
+    // Nach der Teilung dazugekommen: abweichende Postanschrift (#923)
     postanschriftAdresszusatz: text("postanschriftAdresszusatz"),
     postanschriftStrasse: text("postanschriftStrasse"),
     postanschriftPlz: text("postanschriftPlz"),

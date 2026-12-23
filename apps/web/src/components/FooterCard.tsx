@@ -94,6 +94,7 @@ export function FooterCard({
   const inFooter = own && legalInFooter(shown, info);
   const values = previewValues(preview.values);
   const noBank = own && !shown.some((text) => text.includes("{iban}"));
+  const noAddition = own && values.namenszusatz !== "" && !shown.some((text) => text.includes("{namenszusatz}"));
   const stellen = legalStellen(withPosition);
 
   const onSave = () =>
@@ -128,7 +129,7 @@ export function FooterCard({
             onAlignValues={setAlignValues}
             alignmentHint={layoutHint(hints, "footerAlignValues")}
           />
-          <FooterIssues issues={issues} noBank={noBank} />
+          <FooterIssues issues={issues} noBank={noBank} noAddition={noAddition} />
         </>
       )}
       <FooterAlignField align={align} onChange={setAlign} stellen={stellen} hint={layoutHint(hints, "footerAlign")} />
@@ -272,8 +273,8 @@ function OwnFooterColumns({
   );
 }
 
-/** Warum sich die Fußzeile nicht speichern lässt, und der Hinweis ohne Bankverbindung */
-function FooterIssues({ issues, noBank }: { issues: readonly string[]; noBank: boolean }) {
+/** Warum sich die Fußzeile nicht speichern lässt, und die Hinweise ohne Bankverbindung und ohne Namenszusatz (#1361) */
+function FooterIssues({ issues, noBank, noAddition }: { issues: readonly string[]; noBank: boolean; noAddition: boolean }) {
   return (
     <>
       {issues.map((issue) => (
@@ -284,6 +285,11 @@ function FooterIssues({ issues, noBank }: { issues: readonly string[]; noBank: b
       {noBank && (
         <div className="banner banner-warn" role="status">
           Ohne {"{iban}"} steht die Bankverbindung nicht auf dem Blatt.
+        </div>
+      )}
+      {noAddition && (
+        <div className="banner banner-warn" role="status">
+          Ohne {"{namenszusatz}"} fehlt der Namenszusatz aus den Firmendaten in der Fußzeile.
         </div>
       )}
     </>

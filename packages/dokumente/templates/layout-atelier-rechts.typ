@@ -48,7 +48,11 @@
 // in der Mitte steht nur das Logo
 #if d.at("logo", default: none) != none and logo-stelle != "rechts" {
   logo(rand: rechts-rand)
-  if logo-stelle == "links" { place(top + left, dy: 2mm, box(width: spalte-x + spalte-breite - links, align(right, kopf-name(text(font: serif, size: 21pt, tracking: 0.02em, d.author))))) }
+  if logo-stelle == "links" {
+    let breite = spalte-x + spalte-breite - links
+    let name = text(font: serif, size: 21pt, tracking: 0.02em, d.author)
+    place(top + left, dy: 2mm, box(width: breite, align(right, kopf-name(name, breite: breite - look.logoWidth * 1mm - 6mm))))
+  }
 } else {
   if d.at("logo", default: none) != none {
     place(top + left, dx: spalte-x - links, box(width: spalte-breite, logo-bild(d.logo, d.author, look.logoHeight * 1mm, spalte-breite)))
