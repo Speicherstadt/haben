@@ -1,6 +1,6 @@
 /**
  * firmen [<name> …]: dieselbe Liste HABEN_FIRMEN in jeder gewählten Instanz, damit die Navigation zwischen ihnen
- * wechselt (#909, docs/installation.md, „Firma wechseln“). Ohne Namen alle Instanzen der Basis.
+ * wechselt (#909, docs/installation-instanzen.md, „Firma wechseln“). Ohne Namen alle Instanzen der Basis.
  *
  * Erst alles prüfen, dann schreiben: Eine Liste, die die App ablehnt, ließe nach dem Neustart keine der Apps mehr
  * starten (apps/web/src/server/env.ts). Die Regeln der App (parseFirmen in apps/web/src/lib/firmen.ts) stehen hier
@@ -10,7 +10,7 @@ import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { compose } from "./ausfuehren.ts";
 import { envSchreiben, envSetzen } from "./env-datei.ts";
-import { type Instanz, instanzen } from "./instanzen.ts";
+import { auswaehlen, type Instanz, instanzen } from "./instanzen.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { tabelle } from "./liste.ts";
 import { dienste, lauf, wartenAufApp } from "./zustand.ts";
@@ -65,12 +65,6 @@ const firmenname = (i: Instanz) => i.env.get("HABEN_FIRMENNAME") ?? i.name;
 /** Gibt compose.yml HABEN_FIRMEN an die App weiter? Die Vorlage tut es erst seit #905 */
 async function reichtDurch(i: Instanz): Promise<boolean> {
   return /^\s*HABEN_FIRMEN:/m.test(await readFile(join(i.dir, "compose.yml"), "utf8"));
-}
-
-function auswaehlen(alle: Instanz[], namen: string[]): Instanz[] {
-  const unbekannt = namen.filter((n) => !alle.some((i) => i.name === n));
-  if (unbekannt.length > 0) abbrechen(`Keine Instanz unter der Basis: ${unbekannt.join(" ")} (siehe liste); nichts geändert.`);
-  return namen.length === 0 ? alle : alle.filter((i) => namen.includes(i.name));
 }
 
 /** Adressen in HABEN_FIRMEN, ohne Prüfung: Die Liste einer nicht gewählten Instanz kann von Hand stammen */

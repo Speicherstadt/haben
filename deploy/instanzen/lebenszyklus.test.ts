@@ -1,0 +1,212 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { bunAusfuehren } from "./ausfuehren.ts";
+import { envWert } from "./env-datei.ts";
+import { umgebung } from "./test-docker.ts";
+
+let t: ReturnType<typeof umgebung>;
+const dir = (name = "a") => join(t.basis, name);
+const datei = (name: string) => join(dir(), name);
+const ziel = () => join(t.dir, "export");
+const env = () => readFileSync(datei(".env"), "utf8");
+const ausgabe = () => t.lauf("export", "a", ziel());
+const archiv = "Haben-2026-2026-12-01.zip";
+const summen = "PRUEFSUMMEN.txt";
+const merker = ".export.json";
+const loeschen = () => t.lauf("loeschen", "a", "--ja");
+const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
+
+function exportDateien(ziel: string, fehlt: boolean) {
+  const quelle = join(t.dir, "quelle");
+  mkdirSync(join(quelle, "protokoll"), { recursive: true });
+  const dateien = ["LIESMICH.txt", "protokoll/audit.csv", "protokoll/pruefwert.txt", "pruefsummen.sha256", "index.xml", ...(fehlt ? ["FEHLER.txt"] : [])];
+  for (const name of dateien) writeFileSync(join(quelle, name), name);
+  const zeilen = [archiv.replace("2026-", "2025-"), archiv].map((name) => {
+    const pfad = join(ziel, name);
+    execFileSync("zip", ["-q", pfad, ...dateien], { cwd: quelle });
+    return `${createHash("sha256").update(readFileSync(pfad)).digest("hex")}  ${name}\n`;
+  });
+  writeFileSync(join(ziel, summen), zeilen.join(""));
+}
+
+let modus: "neu" | "altes Image" | "alte Vorlage" | "kein Export" | "Lücke" | "nur Exit-Code" | "fremdes Projekt" | "falsches Backup";
+let container: string;
+const volumen = ["db", "belege", "eric", "eric-log", "backups"].map((v) => `haben-a_${v}`);
+let befehle: string[];
+function nachbau() {
+  const docker = t.docker.ausfuehren;
+  t.docker.ausfuehren = async (befehl, optionen) => {
+    const aufruf = befehl.join(" ");
+    befehle.push(aufruf);
+    if (befehl[0] === "unzip") return bunAusfuehren(befehl, optionen);
+    if (optionen.cwd === dir()) {
+      if (aufruf === "docker compose config --format json")
+        return ok(
+          JSON.stringify({
+            name: modus === "fremdes Projekt" ? "haben-b" : "haben-a",
+            services: {
+              app: { environment: modus === "alte Vorlage" ? {} : { HABEN_READONLY: envWert(env(), "HABEN_READONLY") ?? "false" } },
+              backup: {
+                environment: { RESTIC_REPOSITORY: "/backups" },
+                volumes: [{ target: "/backups", source: modus === "falsches Backup" ? "belege" : "backups", type: "volume" }],
+              },
+            },
+            volumes: Object.fromEntries(volumen.map((name) => [name.slice("haben-a_".length), { name }])),
+          }),
+        );
+      if (aufruf === "docker compose exec -T app haben status --json" && modus !== "altes Image")
+        return ok(JSON.stringify({ version: "10.0.0", readonly: envWert(env(), "HABEN_READONLY") === "true" }));
+      if (aufruf === "docker compose up -d --no-deps app" || aufruf === "docker compose down") return ok();
+      if (aufruf === "docker compose ps -q app db") return ok(`${container}\n${"b".repeat(64)}\n`);
+      if (aufruf.startsWith("docker compose run ")) {
+        if (modus === "kein Export") return { code: 2, stdout: "", stderr: "Aufruf: haben status" };
+        if (modus !== "nur Exit-Code") exportDateien(realpathSync(ziel()), modus === "Lücke");
+        return ok();
+      }
+    }
+    if (aufruf.startsWith("docker inspect ")) return ok([realpathSync(dir()), realpathSync(dir())].join("\n"));
+    if (aufruf.startsWith("docker volume ls ") && aufruf.endsWith("=haben-a")) return ok(volumen.join("\n"));
+    return docker(befehl, optionen);
+  };
+}
+
+beforeEach(async () => {
+  t = umgebung();
+  modus = "neu";
+  container = "a".repeat(64);
+  befehle = [];
+  for (const name of ["a", "b"]) expect((await t.lauf("neu", name, `${name}.example.de`, "--version", "10.0.0")).status).toBe(0);
+  nachbau();
+});
+afterEach(() => t.aufraeumen());
+
+describe("sperren und entsperren", () => {
+  it("ändert nur die ausgewählte App, behält den Hinweis und prüft nach dem Start", async () => {
+    appendFileSync(datei(".env"), "HABEN_READONLY_HINWEIS='Für den Umzug'\n");
+    const vorher = readFileSync(join(dir("b"), ".env"), "utf8");
+    const r = await t.lauf("sperren", "a");
+    expect(r.status, r.stderr).toBe(0);
+    expect(envWert(env(), "HABEN_READONLY")).toBe("true");
+    expect(envWert(env(), "HABEN_READONLY_HINWEIS")).toBe("Für den Umzug");
+    expect(befehle.filter((b) => b.includes(" up "))).toEqual(["docker compose up -d --no-deps app"]);
+    expect(befehle.at(-1)).toBe("docker compose exec -T app haben status --json");
+    expect((await t.lauf("entsperren", "a")).status).toBe(0);
+    expect(envWert(env(), "HABEN_READONLY")).toBe("false");
+    expect(readFileSync(join(dir("b"), ".env"), "utf8")).toBe(vorher);
+  });
+  it.each(["altes Image", "alte Vorlage", "fremdes Projekt"] as const)("verweigert ohne Änderung (%s)", async (fall) => {
+    modus = fall;
+    const vorher = env();
+    expect((await t.lauf("sperren", "a")).status).toBe(1);
+    expect(env()).toBe(vorher);
+    expect(befehle.some((b) => b.includes(" up "))).toBe(false);
+  });
+});
+
+async function gesperrt() {
+  const r = await t.lauf("sperren", "a");
+  expect(r.status, r.stderr).toBe(0);
+}
+
+async function vollstaendig() {
+  await gesperrt();
+  const r = await ausgabe();
+  expect(r.status, r.stderr).toBe(0);
+}
+
+function unveraendert() {
+  expect(befehle.filter((b) => / down|volume rm|network rm|caddy reload/.test(b))).toEqual([]);
+  expect(existsSync(datei(".env"))).toBe(true);
+  expect(existsSync(join(t.basis, "proxy/sites/a.caddy"))).toBe(true);
+}
+
+describe("Vollexport und Löschen", () => {
+  it("löscht weder ohne Export noch ohne Bestätigung", async () => {
+    expect((await loeschen()).status).toBe(1);
+    unveraendert();
+    await vollstaendig();
+    expect((await t.lauf("loeschen", "a")).stderr).toContain("--ja");
+    unveraendert();
+  });
+  it("lässt im Schreibbetrieb einen Export zu, der nicht zum Löschen berechtigt", async () => {
+    expect((await ausgabe()).status).toBe(0);
+    expect(existsSync(join(ziel(), archiv))).toBe(true);
+    await gesperrt();
+    expect((await loeschen()).status).toBe(1);
+    unveraendert();
+  });
+  it.each(["kein Export", "Lücke", "nur Exit-Code"] as const)("verweigert alte Images, fehlende Belege und leere Erfolge (%s)", async (fall) => {
+    await gesperrt();
+    modus = fall;
+    const r = await ausgabe();
+    expect(r.status).toBe(1);
+    if (fall === "Lücke") expect(r.stderr).toContain("FEHLER.txt");
+    expect((await loeschen()).status).toBe(1);
+    unveraendert();
+  });
+  it("überschreibt nichts und legt den Export nie unter der Instanz ab", async () => {
+    await gesperrt();
+    mkdirSync(ziel());
+    writeFileSync(join(ziel(), "fremd"), "andere Firma");
+    expect((await ausgabe()).status).toBe(1);
+    expect((await t.lauf("export", "a", datei("ausgabe"))).status).toBe(1);
+    expect(existsSync(datei("ausgabe"))).toBe(false);
+    expect(befehle.some((b) => b.includes(" run "))).toBe(false);
+  });
+  it.each([
+    "Stammwechsel",
+    "anderer Container",
+    "entfernt",
+    "Kopie",
+    "Link",
+    "geändert",
+    "Prüfsumme",
+    "entsperrt",
+    "Backup im falschen Volume",
+    "fremde Dateien",
+  ])("prüft den Export vor dem Löschen erneut (%s)", async (fall) => {
+    await vollstaendig();
+    const zip = join(ziel(), archiv);
+    if (fall === "Stammwechsel") appendFileSync(datei(".env"), "DOMAIN=neue.example.de\n");
+    if (fall === "anderer Container") container = "c".repeat(64);
+    if (fall === "entfernt") rmSync(zip);
+    if (fall === "Kopie") {
+      copyFileSync(datei(merker), join(dir("b"), merker));
+      expect((await t.lauf("loeschen", "b", "--ja")).status).toBe(1);
+      expect(existsSync(join(dir("b"), ".env"))).toBe(true);
+      unveraendert();
+      return;
+    }
+    if (fall === "Link") {
+      const fremd = join(t.dir, "fremd.zip");
+      copyFileSync(zip, fremd);
+      rmSync(zip);
+      symlinkSync(fremd, zip);
+    }
+    if (fall === "geändert") appendFileSync(zip, "x");
+    if (fall === "Prüfsumme") writeFileSync(join(ziel(), summen), readFileSync(join(ziel(), summen), "utf8").split("\n").slice(1).join("\n"));
+    if (fall === "entsperrt") expect((await t.lauf("entsperren", "a")).status).toBe(0);
+    if (fall === "Backup im falschen Volume") modus = "falsches Backup";
+    if (fall === "fremde Dateien") mkdirSync(datei("backups"));
+    expect((await loeschen()).status, fall).toBe(1);
+    unveraendert();
+  });
+  it("exportiert alle Jahre, entfernt nur die eigenen Datenvolumes und den eigenen Proxy-Eintrag, behält Backup und Export", async () => {
+    await vollstaendig();
+    expect(befehle.filter((b) => b.includes(" run "))).toEqual([
+      `docker compose run --rm --no-deps -T -v ${realpathSync(ziel())}:/export --entrypoint haben app export /export`,
+    ]);
+    const r = await loeschen();
+    expect(r.status, r.stderr).toBe(0);
+    expect(befehle.filter((b) => b.includes(" down"))).toEqual(["docker compose down"]);
+    expect(befehle.filter((b) => b.includes(" volume rm "))).toEqual(["docker volume rm haben-a_db haben-a_belege haben-a_eric haben-a_eric-log"]);
+    expect(existsSync(dir())).toBe(false);
+    expect(existsSync(dir("b"))).toBe(true);
+    expect(existsSync(join(t.basis, "proxy/sites/a.caddy"))).toBe(false);
+    expect(existsSync(join(t.basis, "proxy/sites/b.caddy"))).toBe(true);
+    expect(readdirSync(ziel())).toHaveLength(3);
+  });
+});

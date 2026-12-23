@@ -119,7 +119,8 @@ export function compose(
   return k.ausfuehren(["docker", "compose", ...args], {
     cwd: dir,
     env: umgebungFuerDocker(k.shell),
-    sichtbar,
+    // Bei --json darf auch docker nichts auf stdout schreiben.
+    sichtbar: sichtbar && !k.json,
     eingabe,
     ...(binaer ? { binaer } : {}),
     ...(zeitlimit === undefined ? {} : { zeitlimit }),
