@@ -34,9 +34,9 @@ export function TaxYearStatus({ data }: { data: Data }) {
     return null;
   if (!taxReturns(data).every((taxReturn) => filingState(taxReturn).done)) return null;
   // Ob Feststellungs- und Einkommensteuererklärung abgegeben sind, erfährt Haben nicht, im Einzelunternehmen auch nicht bei der
-  // Gewerbesteuer (#3638). Ohne Hebesatz und bei mehreren Betrieben rechnet es nicht, die Erklärung kann trotzdem nötig sein
+  // Gewerbesteuer (#3638). Ohne geprüfte Angaben und bei mehreren Betrieben kann sie trotzdem nötig sein
   const einzelGewst = data.einzelGewerbesteuer;
-  const gewstPflicht = einzelGewst && (!einzelGewst.steuer || einzelGewst.steuer.erklaerungsgruende.length > 0);
+  const gewstPflicht = einzelGewst && (!einzelGewst.gespeichert || !einzelGewst.steuer || einzelGewst.steuer.erklaerungsgruende.length > 0);
   const detail = data.gbr ? "ohne Feststellung" : data.est ? (gewstPflicht ? "ohne Einkommen- und Gewerbesteuer" : "ohne Einkommensteuer") : undefined;
   return (
     <Status tone="ok" inline detail={detail}>
