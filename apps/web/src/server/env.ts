@@ -41,6 +41,7 @@ const apiAdresseOderLeer = z.union([z.literal(""), z.string().url()]).optional()
 // Andere Anbieteradressen für nachgebaute Dienste in Tests.
 const testAdresse = z.string().url().optional().meta({ intern: true });
 const testAdresseOderLeer = apiAdresseOderLeer.meta({ intern: true });
+const leseHinweis = z.string().trim().max(500).optional();
 const schalter = z
   .enum(["true", "false"])
   .default("false")
@@ -251,12 +252,7 @@ export const envSchema = z
       ebene: "instanz",
       description: "Anmelden, Lesen und Exportieren erlauben, fachliche Änderungen und Hintergrundjobs anhalten.",
     }),
-    HABEN_READONLY_HINWEIS: z
-      .string()
-      .trim()
-      .max(500)
-      .optional()
-      .meta({ ebene: "instanz", description: "Zusatz zum Hinweis auf den Nur-Lese-Modus nach der Anmeldung." }),
+    HABEN_READONLY_HINWEIS: leseHinweis.meta({ ebene: "instanz", description: "Zusatz zum Hinweis auf den Nur-Lese-Modus nach der Anmeldung." }),
     HABEN_BETREIBER_DIR: z
       .string()
       .optional()
