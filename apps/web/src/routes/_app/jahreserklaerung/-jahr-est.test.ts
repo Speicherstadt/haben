@@ -13,11 +13,12 @@ vi.mock("../../../server/functions/annual.ts", () => ({ getMeinElsterWerte: vi.f
 vi.mock("../../../server/functions/assets.ts", () => ({ bookDepreciationFn: vi.fn() }));
 vi.mock("./-jahr-senden.tsx", () => ({ FORM_LABEL: {}, SubmitPanel: () => null }));
 
-const anzeigen = (gewinnermittlung: "euer" | "bilanz", uebergang = 0, gewinn = 110001) =>
+const anzeigen = (gewinnermittlung: "euer" | "bilanz", uebergang = 0, gewinn = 110001, anlageG: Parameters<typeof EstSection>[0]["anlageG"] = null) =>
   renderToStaticMarkup(
     createElement(EstSection, {
       year: 2027,
       laufend: false,
+      anlageG,
       est: { einkunftsart: "gewerbe", taetigkeit: "Musterbetrieb", gewinn, gewinnermittlung, uebergang, issues: [] },
     }),
   );
@@ -46,6 +47,17 @@ describe("Einkommensteuer beim Bilanzwechsel (#418)", () => {
     const html = anzeigen("bilanz");
     expect(html).toContain("Steuerlicher Gewinn");
     expect(html).not.toContain("Übergangsgewinn");
+  });
+  // Anlage G fragt nach dem festgesetzten Messbetrag und der tatsächlich zu zahlenden Gewerbesteuer (§ 35 Abs. 1 EStG)
+  it("nennt für Anlage G Messbetrag und Gewerbesteuer mit ihrer Herkunft (#3638)", () => {
+    const html = anzeigen("euer", 0, 110001, {
+      messbetrag: { betrag: 119_000, laut: "bescheid" },
+      gewst: { betrag: 476_000, laut: "rechnung" },
+    });
+    expect(html).toMatch(/Gewerbesteuer-Messbetrag laut Bescheid.*?1\.190,00/s);
+    expect(html).toMatch(/Tatsächlich zu zahlende Gewerbesteuer laut Rechnung von Haben.*?4\.760,00/s);
+    expect(html).toContain("Die Erweiterung trägt sie nicht ein.");
+    expect(anzeigen("euer")).not.toContain("Gewerbesteuer-Messbetrag laut");
   });
   // Ohne seinen Namen läse sich der Betrag unter „Einkommensteuer“ als Steuer, und die rechnet Haben nicht (#2739)
   it("nennt den Betrag unter der Überschrift Gewinn und behauptet keinen Stand", () => {
