@@ -10,8 +10,9 @@ import { type XlsxZelle, xlsxZeilen } from "./xlsx.ts";
  * Kreditkartenumsätze der easybank als Excel-Datei (`Umsätze.xlsx`, #3864), Aufbau nach der Beispieldatei im Issue
  * (test-fixtures/easybank/README.md): ein Blatt mit Kopfblock (Feldname in Spalte A, Wert in B: Kontonummer, IBAN,
  * Kontoname, Kontotyp, Kreditrahmen, Verfügungsrahmen, Status, Stand „23 Dez 26“), darunter die Kopfzeile. Zwei Spalten
- * heißen „Buchungsdatum“: Die erste ist das Belegdatum (hier Wertstellung), die zweite das Buchungsdatum, bei
- * vorgemerkten Umsätzen leer oder, bei „noch nicht abgerechnet“, schon gefüllt. Datum und Beträge stehen als Text, „Betrag“ in Euro.
+ * heißen „Buchungsdatum“: Die erste ist das Belegdatum, die zweite der Tag, an dem die Bank bucht. Haben nimmt das
+ * Belegdatum als Buchungsdatum und Wertstellung; die zweite Spalte liest es nicht. Datum und Beträge stehen als Text,
+ * „Betrag“ in Euro.
  *
  * Kontostand: Verfügungsrahmen − Kreditrahmen ist der Stand samt Vormerkungen. Haben übernimmt die nicht, der Endsaldo
  * zum Datum „Stand“ ist deshalb der Stand ohne ihre Summe. Ob der Export alle Vormerkungen enthält, sieht man der Datei
@@ -26,7 +27,7 @@ const MAX_ENTPACKT = 4 * 1024 * 1024;
 const MAX_ZEILEN = 5000;
 const MAX_TEXT = 1000;
 
-/** Noch nicht endgültige Umsätze; „noch nicht abgerechnet“ trägt schon ein Buchungsdatum und zählt trotzdem dazu */
+/** Noch nicht endgültige Umsätze; „noch nicht abgerechnet“ trägt in der zweiten Datumsspalte schon einen Tag */
 const VORGEMERKT = ["vorgemerkt", "noch nicht abgerechnet"];
 
 type Zeile = (XlsxZelle | null)[];
@@ -135,10 +136,11 @@ function umsatz(zeile: Zeile, kopf: Kopf, where: string): { vorgemerkt: Cents } 
   const beschreibung = normalizeText(wert("Beschreibung"));
   const zweck = normalizeText(wert("Details")) || beschreibung;
   const referenz = zelle("Referenznummer");
+  const datum = requireDate(wert("Buchungsdatum"), where);
   return {
     gebucht: {
-      bookingDate: requireDate(wert("Buchungsdatum", 1), where),
-      valueDate: requireDate(wert("Buchungsdatum", 0), where),
+      bookingDate: datum,
+      valueDate: datum,
       amount,
       currency: "EUR",
       counterpartyName: beschreibung,
