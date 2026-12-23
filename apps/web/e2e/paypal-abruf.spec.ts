@@ -251,6 +251,33 @@ test("Jetzt abrufen an der Verbindung legt nichts doppelt an; Bearbeiten zeigt C
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
+/** Wie oft Haben die Transaktionen bei der nachgebauten API geholt hat */
+const abrufe = () => anfragen.filter((a) => a === "GET /v1/reporting/transactions").length;
+
+test("Jetzt abrufen im Seitenkopf der Bankseite legt nichts doppelt an (#2099)", async () => {
+  await gehe(page, "/bank?filter=alle");
+  const kopf = page.locator(".page-head");
+  const vorher = abrufe();
+  await kopf.getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(abrufBereich().getByText("PayPal: Abruf durchgelaufen.")).toBeVisible();
+  expect(abrufe()).toBeGreaterThan(vorher);
+  expect(await umsaetze()).toEqual(ERWARTET);
+  // Der Abruf ist der Knopf; ⋯ daneben wiederholt ihn nicht und bietet neben der API keine Datei an
+  await kopf.getByRole("button", { name: "Aktionen für PayPal" }).click();
+  const punkte = page.getByRole("menu", { name: "Aktionen für PayPal" }).getByRole("menuitem");
+  await expect(punkte).toHaveText(["Name und Zweck …", "Verbindung bearbeiten", "Alle Verbindungen"]);
+  await page.keyboard.press("Escape");
+});
+
+test("„Alle abrufen“ über den Verbindungen ruft PayPal ab und legt nichts doppelt an (#2099)", async () => {
+  await gehe(page, "/einstellungen?bereich=bank");
+  const vorher = abrufe();
+  await page.getByRole("button", { name: "Alle abrufen", exact: true }).click();
+  await expect(abrufBereich().getByText("PayPal: Abruf durchgelaufen.")).toBeVisible();
+  expect(abrufe()).toBeGreaterThan(vorher);
+  expect(await umsaetze()).toEqual(ERWARTET);
+});
+
 test("PayPal-Gebühren am Konto einschalten: Der nächste Abruf bucht die offenen Gebühren ohne Klick (#3607)", async () => {
   await gehe(page, "/bank?filter=alle");
   await page.getByRole("button", { name: "Aktionen für PayPal" }).click();
