@@ -295,4 +295,17 @@ describe("Vollexport und Löschen", () => {
     expect(existsSync(join(t.basis, "proxy/sites/b.caddy"))).toBe(true);
     expect(readdirSync(ziel())).toHaveLength(3);
   });
+  it("sagt nach dem Löschen nicht „nichts geändert“, wenn nur der gemeinsame Caddy übrig bleibt", async () => {
+    await vollstaendig();
+    const docker = t.docker.ausfuehren;
+    t.docker.ausfuehren = async (befehl, optionen) =>
+      optionen.cwd === join(t.basis, "proxy") && befehl.join(" ") === "docker compose ps -a --format json"
+        ? { code: 1, stdout: "", stderr: "kaputt" }
+        : docker(befehl, optionen);
+    const r = await loeschen();
+    expect(r.status).toBe(1);
+    expect(existsSync(dir())).toBe(false);
+    expect(r.stderr).toContain("entfernen a");
+    expect(r.stderr).toContain("Die Instanz ist gelöscht");
+  });
 });

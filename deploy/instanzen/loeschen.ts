@@ -52,6 +52,12 @@ export async function loeschen(k: Kontext, namen: string[], bestaetigt: boolean)
   for (const datei of dateien) await rm(join(i.dir, datei.name));
   await rmdir(i.dir);
   k.aus(`${name}: Instanz gelöscht. Export und Backup-Repository bleiben erhalten.`);
-  if (existsSync(join(proxyDir(k), "sites", `${name}.caddy`))) return proxyEntfernen(k, name);
+  const eintrag = join(proxyDir(k), "sites", `${name}.caddy`);
+  if (existsSync(eintrag))
+    return proxyEntfernen(k, name).catch((error: Error) => {
+      // proxyEntfernen meldet „nichts geändert“, die Instanz ist hier aber schon weg.
+      const nachholen = existsSync(eintrag) ? ` Danach: entfernen ${name}.` : "";
+      abbrechen(`${name}: Die Instanz ist gelöscht, der gemeinsame Caddy noch nicht aufgeräumt.${nachholen} ${error.message}`);
+    });
   k.aus(`Kein Eintrag im gemeinsamen Caddy. Entferne den Block und das Netz ${netzFuer(name)} aus deinem eigenen Proxy.`);
 }
