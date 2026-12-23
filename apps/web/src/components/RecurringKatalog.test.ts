@@ -1,0 +1,171 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { LineState } from "../lib/editor-lines.ts";
+import type { ArticleOption } from "./ArticleCombobox.tsx";
+
+type Auswahl = { articles: ArticleOption[]; onPick: (article: ArticleOption) => void };
+const katalog = vi.hoisted(() => ({ position: null as unknown, unten: null as unknown }));
+
+vi.mock("../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), saveContact: vi.fn() }));
+vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
+vi.mock("../server/functions/company.ts", () => ({ getKontaktVorgaben: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ invalidate: async () => {} }),
+  Link: ({ children }: { children?: unknown }) => createElement("span", null, children as never),
+}));
+// Ziehen und Ablegen (dnd-kit) läuft nicht im Rendern ohne DOM
+vi.mock("./LineRows.tsx", () => ({
+  LineRows: ({ lines, renderLine }: { lines: LineState[]; renderLine: (line: LineState, index: number, griff: null) => unknown }) =>
+    lines.map((line, index) => renderLine(line, index, null)),
+}));
+vi.mock("./ArticleCombobox.tsx", () => ({
+  ArticleCombobox: (props: Auswahl) => {
+    katalog.position = props;
+    return createElement("input", { "data-katalog": "position" });
+  },
+  CatalogCombobox: (props: Auswahl) => {
+    katalog.unten = props;
+    return createElement("input", { "data-katalog": "unten" });
+  },
+}));
+
+import { LinesCard } from "./LinesCard.tsx";
+import { RecurringForm, type RecurringValues } from "./RecurringForm.tsx";
+import { lineState, parseLine } from "./RecurringLines.tsx";
+
+/* Artikelkatalog in der Vorlage einer wiederkehrenden Rechnung (#3826), mit derselben Karte wie in der direkten Auftragsbestätigung */
+
+const KUNDE = "kunde-1";
+const artikel: ArticleOption = {
+  id: "artikel-1",
+  number: "W-100",
+  description: "Wartung",
+  detail: "Mit Protokoll",
+  descriptionEn: "Maintenance",
+  detailEn: "",
+  unit: "Std.",
+  unitPrice: 20_000,
+  taxRate: 1900,
+  priceIncludesTax: false,
+  arbeitskosten: true,
+  discounts: [{ contactId: KUNDE, discount: { kind: "prozent", value: 1000 } }],
+};
+const kunde = { id: KUNDE, name: "Nordwerk GmbH", ort: "Hamburg", nummer: null, ustId: "", isCustomer: true, isSupplier: false, lastUsed: null };
+const position = { description: "", detail: "", quantity: 1000, unit: "Psch.", unitPrice: 0, taxRate: 1900 as const };
+
+const vorlage = (patch: Partial<RecurringValues> = {}): RecurringValues => ({
+  ...{ name: "Wartungsvertrag", active: true, contactId: KUNDE, format: "zugferd", paymentTermDays: 14, intro: "", note: "" },
+  ...{ propertyRetention: false, groupedNumbering: false, taxTreatment: "regulaer", taxDetails: null, exemptionReason: "", priceMode: "netto" },
+  ...{ lines: [position], recurrence: "P1Y", nextDate: "2027-03-01", endDate: null, servicePeriod: "laufend", mode: "entwurf" },
+  ...{ sendByMail: false, paymentMethod: "ueberweisung" },
+  ...patch,
+});
+
+const formular = (initial: RecurringValues, articles: ArticleOption[], language: "de" | "en" = "de") =>
+  renderToStaticMarkup(
+    createElement(RecurringForm, {
+      initial,
+      articles,
+      contacts: [{ ...kunde, language }],
+      kostenstellen: [],
+      kleinunternehmer: false,
+      busy: false,
+      run: async () => true,
+      onSubmit: async () => undefined,
+    }),
+  );
+
+beforeEach(() => {
+  katalog.position = null;
+  katalog.unten = null;
+});
+
+describe("Formular der Vorlage", () => {
+  it("bietet den Katalog in der Position und unter der Liste an, ohne Rabattfeld", () => {
+    const html = formular(vorlage(), [artikel]);
+    expect(html).toContain('data-katalog="position"');
+    expect(html).toContain('data-katalog="unten"');
+    expect((katalog.unten as Auswahl).articles).toEqual([artikel]);
+    expect(html).not.toContain("Rabatt Position 1");
+    expect(html).toContain("line-zahlen-ohne-rabatt");
+  });
+
+  it("bleibt ohne Artikel beim einfachen Feld", () => {
+    const html = formular(vorlage(), []);
+    expect(html).not.toContain("data-katalog");
+    expect(html).toContain('aria-label="Bezeichnung Position 1"');
+  });
+
+  const ausKatalog = { ...position, description: "Wartung", itemNumber: "W-100", unit: "Std.", unitPrice: 20_000 };
+  /** Text des Hinweises, auf den das Feld Einzelpreis zeigt */
+  const hinweisAmPreis = (html: string) => {
+    const id = html.match(/<input[^>]*aria-label="Einzelpreis netto Position 1 in Euro"[^>]*>/)?.[0].match(/aria-describedby="([^"]+)"/)?.[1];
+    return html.match(new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`))?.[1];
+  };
+
+  it("nennt am Einzelpreis den Rabatt des Kunden, den die Vorlage nicht abzieht", () => {
+    const text = hinweisAmPreis(formular(vorlage({ lines: [ausKatalog] }), [artikel]));
+    expect(text).toContain("10 %");
+    expect(text).toMatch(/180,00\s€/);
+  });
+
+  it("zeigt ihn nicht, wenn der Einzelpreis schon der nach Rabatt ist", () => {
+    expect(hinweisAmPreis(formular(vorlage({ lines: [{ ...ausKatalog, unitPrice: 18_000 }] }), [artikel]))).toBeUndefined();
+  });
+
+  it("erkennt den englischen Artikeltext beim Kunden mit englischen Rechnungen", () => {
+    const lines = [{ ...ausKatalog, description: "Maintenance" }];
+    expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], "en"))).toContain("10 %");
+    expect(hinweisAmPreis(formular(vorlage({ lines }), [artikel], "de"))).toBeUndefined();
+  });
+});
+
+describe("Artikel in die Karte „Positionen“ übernehmen", () => {
+  function waehlen(ort: "position" | "unten", { rabatt, language = "de", special = false }: { rabatt: boolean; language?: "de" | "en"; special?: boolean }) {
+    let lines: LineState[] = [lineState(position)];
+    renderToStaticMarkup(
+      createElement(LinesCard, {
+        positionen: { lines, setLines: (update) => void (lines = update(lines)), parsed: lines.map((l) => parseLine(l, special)) },
+        catalog: { articles: [artikel], language, rabatt },
+        preise: { special, priceMode: special ? null : "netto", setPriceMode: () => undefined },
+        units: [],
+        error: () => undefined,
+        texte: {
+          ...{ intro: "", note: "", setIntro: () => undefined, setNote: () => undefined, blocks: [], contactId: KUNDE },
+          ...{ platzhalterHinweis: "", platzhalter: [], platzhalterNamen: [] },
+        },
+        arbeitskosten: false,
+        summe: "Gesamtbetrag",
+      }),
+    );
+    (katalog[ort] as Auswahl).onPick(artikel);
+    return lines;
+  }
+
+  it.each(["position", "unten"] as const)("ohne Rabatt in der Vorlage, mit Rabatt in der Auftragsbestätigung (%s)", (ort) => {
+    const werte = {
+      description: "Wartung",
+      detail: "Mit Protokoll",
+      itemNumber: "W-100",
+      unit: "Std.",
+      unitPrice: "200,00",
+      taxRate: 1900,
+      arbeitskosten: true,
+    };
+    const vorlage = waehlen(ort, { rabatt: false });
+    expect(vorlage).toHaveLength(1);
+    expect(vorlage[0]).toMatchObject({ ...werte, quantity: "1", discount: "" });
+    expect(waehlen(ort, { rabatt: true })[0]).toMatchObject({ ...werte, discount: "10 %" });
+  });
+
+  it("nimmt englische Texte und den festen Satz 0 %", () => {
+    expect(waehlen("position", { rabatt: false, language: "en", special: true })[0]).toMatchObject({
+      description: "Maintenance",
+      detail: "Mit Protokoll",
+      unitPrice: "200,00",
+      taxRate: 0,
+    });
+  });
+});

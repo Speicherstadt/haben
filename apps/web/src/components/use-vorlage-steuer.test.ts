@@ -23,7 +23,9 @@ const contacts = [
   { id: "bau", taxTreatment: "bauleistung_13b" as const, taxExemption: null },
   { id: "ohne", taxTreatment: null, taxExemption: null },
   { id: "lang", taxTreatment: null, taxExemption: null, paymentTermDays: 60 },
+  { id: "englisch", taxTreatment: null, taxExemption: null, language: "en" as const },
 ];
+const articles = [{ number: "W-100", description: "Wartung", detail: "", descriptionEn: "Maintenance", detailEn: "" }];
 
 /** Eine Vorlage mit Formular- und Positionsstand; `hook()` rendert neu, wie React nach jedem Update */
 function vorlage(gespeichert: boolean, kleinunternehmer = false) {
@@ -35,12 +37,13 @@ function vorlage(gespeichert: boolean, kleinunternehmer = false) {
     exemptionReason: "",
     paymentTermDays: gespeichert ? "21" : "14",
   } as unknown as Form;
-  let lines = [{ taxRate: 1900 }] as unknown as LineState[];
+  let lines = [{ taxRate: 1900, itemNumber: "W-100", description: "Wartung", detail: "" }] as unknown as LineState[];
   const hook = () => {
     zustand.index = 0;
     return useVorlageSteuer({
       gespeichert,
       contacts,
+      articles,
       kleinunternehmer,
       firmenZahlungsziel: 14,
       v,
@@ -51,6 +54,8 @@ function vorlage(gespeichert: boolean, kleinunternehmer = false) {
   return {
     hook,
     ziel: () => v.paymentTermDays,
+    text: () => lines[0]!.description,
+    tippe: (description: string) => (lines = lines.map((l) => ({ ...l, description }))),
     stand: () => ({ taxTreatment: v.taxTreatment, contactId: v.contactId, rates: lines.map((l) => (l as unknown as { taxRate: number }).taxRate) }),
   };
 }
@@ -129,5 +134,29 @@ describe("Vorlage: Zahlungsziel beim Kundenwechsel (#2585)", () => {
     const { hook, ziel } = vorlage(true);
     hook().chooseContact("lang");
     expect(ziel()).toBe("21");
+  });
+});
+
+describe("Vorlage: Sprache der Artikeltexte beim Kundenwechsel (#3826)", () => {
+  it.each([false, true])("eine Position aus dem Katalog folgt der Sprache des Kunden (gespeichert: %s)", (gespeichert) => {
+    const { hook, text } = vorlage(gespeichert);
+    expect(hook().language).toBe("de");
+    hook().chooseContact("englisch");
+    expect([hook().language, text()]).toEqual(["en", "Maintenance"]);
+    hook().chooseContact("lang");
+    expect([hook().language, text()]).toEqual(["de", "Wartung"]);
+  });
+
+  it("ein eigener Text bleibt", () => {
+    const { hook, text, tippe } = vorlage(false);
+    tippe("Wartung im Altbau");
+    hook().chooseContact("englisch");
+    expect(text()).toBe("Wartung im Altbau");
+  });
+
+  it("ein gerade angelegter Kunde steht noch nicht in der Liste, seine Sprache gilt trotzdem", () => {
+    const { hook, text } = vorlage(false);
+    hook().chooseContact("neu", { language: "en" });
+    expect([hook().language, text()]).toEqual(["en", "Maintenance"]);
   });
 });
