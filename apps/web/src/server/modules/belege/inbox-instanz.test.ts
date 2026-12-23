@@ -78,6 +78,29 @@ describe.skipIf(!testDatabaseUrl)("Belegpostfach der Instanz (Postgres)", () => 
       { folder: "INBOX", archive_folder: "Erledigt", after_fetch: "move", enabled: false, ciphertext: null },
     ]);
   });
+  it.each([{ outboundFolder: "inbox" }, { afterFetch: "move" as const, archiveFolder: "INBOX" }])(
+    "verhindert einen Abruf mit zusammenfallenden Ordnern nach dem Entfernen der Vorgabe (%j)",
+    async (regeln) => {
+      const { encrypt } = await import("../../crypto.ts");
+      await sql`insert into inbox_settings(host,port,secure,username,ciphertext,folder)
+        values('alt.example',993,true,'alt',${encrypt(Buffer.from("alt"))},'INBOX')`;
+      await inbox.saveInboxSettings(actor, { transport: "instance", username: "", ...regeln });
+      const modul = await import("../../env.ts");
+      const normal = { ...modul.env(), HABEN_MAIL_IMAP_HOST: undefined, HABEN_MAIL_IMAP_FOLDER: undefined };
+      const vorgabe = vi.spyOn(modul, "env").mockReturnValue(normal);
+      const verbinden = vi.fn(async () => {
+        throw new Error("Postfach geöffnet");
+      });
+      inbox.setInboxConnectorForTests(verbinden);
+      try {
+        await expect(inbox.runDueInboxFetch()).rejects.toThrow("Ordner");
+        expect(verbinden).not.toHaveBeenCalled();
+      } finally {
+        vorgabe.mockRestore();
+        inbox.setInboxConnectorForTests(null);
+      }
+    },
+  );
   it("überstimmt den alten Zugang und gibt Serverantworten nicht an Browser oder Protokoll weiter", async () => {
     await sql`insert into inbox_settings(host,port,secure,username,ciphertext)values('alt.example',993,true,'alt',${Buffer.from("alt")})`;
     const opened: string[] = [];
