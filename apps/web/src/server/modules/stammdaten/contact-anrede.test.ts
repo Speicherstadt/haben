@@ -26,19 +26,22 @@ describe.skipIf(!testDatabaseUrl)("Anrede am Kontakt (Postgres, #3847)", () => {
   });
   afterAll(() => sql.end());
 
+  // Formular, REST-API und Übernahme prüfen jede Eingabe mit contactSchema, bevor sie hier ankommt
+  const geprueft = (anrede?: string) => contacts.contactSchema.parse(anrede === undefined ? kunde : { ...kunde, anrede });
+
   it("ist ohne Angabe leer, wird getrimmt gespeichert, bleibt ohne Angabe stehen und lässt sich leeren; jeder Stand steht als Version da", async () => {
     const { createContact, updateContact } = contacts;
-    expect(await createContact("test", kunde)).toMatchObject({ anrede: "" });
-    const neu = await createContact("test", { ...kunde, anrede: "  Sehr geehrte Frau Muster  " });
+    expect(await createContact("test", geprueft())).toMatchObject({ anrede: "" });
+    const neu = await createContact("test", geprueft("  Sehr geehrte Frau Muster  "));
     expect(neu).toMatchObject({ anrede: "Sehr geehrte Frau Muster" });
-    expect(await updateContact("test", neu.id, { ...kunde, ort: "Reutlingen" })).toMatchObject({ anrede: "Sehr geehrte Frau Muster" });
-    expect(await updateContact("test", neu.id, { ...kunde, anrede: "" })).toMatchObject({ anrede: "" });
+    expect(await updateContact("test", neu.id, { ...geprueft(), ort: "Reutlingen" })).toMatchObject({ anrede: "Sehr geehrte Frau Muster" });
+    expect(await updateContact("test", neu.id, geprueft(""))).toMatchObject({ anrede: "" });
     const versionen = await sql`select data ->> 'anrede' as anrede from contact_versions where contact_id = ${neu.id} order by version`;
     expect(versionen.map((v) => v.anrede)).toEqual(["Sehr geehrte Frau Muster", "Sehr geehrte Frau Muster", ""]);
   });
 
-  it("hat höchstens 100 Zeichen, wie am Ansprechpartner", async () => {
-    expect(await contacts.createContact("test", { ...kunde, anrede: "x".repeat(100) })).toMatchObject({ anrede: "x".repeat(100) });
-    await expect(contacts.createContact("test", { ...kunde, anrede: "x".repeat(101) })).rejects.toThrow(/Anrede: höchstens 100 Zeichen/);
+  it("hat höchstens 100 Zeichen, wie am Ansprechpartner", () => {
+    expect(geprueft("x".repeat(100)).anrede).toBe("x".repeat(100));
+    expect(() => geprueft("x".repeat(101))).toThrow(/Anrede: höchstens 100 Zeichen/);
   });
 });
