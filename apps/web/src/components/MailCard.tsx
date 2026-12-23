@@ -199,7 +199,7 @@ function TestButton({ data, busy, run }: ActionProps) {
 }
 
 interface MailActionsProps extends ActionProps {
-  /** Mehrere Markenprofile: Ihre Absender und Vorlagen stehen am Profil und überstehen das Entfernen (#245) */
+  /** Ein Markenprofil hat eigene Absender oder Vorlagen; sie stehen am Profil und überstehen das Entfernen (#245) */
   marken: boolean;
 }
 

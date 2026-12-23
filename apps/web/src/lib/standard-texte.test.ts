@@ -32,6 +32,7 @@ describe("Standard-Textbaustein je Markenprofil (#245)", () => {
 
   it("Entwurf für einen Kunden: Texte seines Profils statt des Standardprofils, leer und null sind das Standardprofil", () => {
     const FIRMA = "22222222-2222-4222-8222-222222222222";
+    const KANZLEI = "33333333-3333-4333-8333-333333333333";
     const kontext = {
       markenprofile: [
         { id: FIRMA, isDefault: true },
@@ -44,7 +45,9 @@ describe("Standard-Textbaustein je Markenprofil (#245)", () => {
     expect(texteImProfil(leer, kontext, "rechnung", null, STUDIO)).toEqual(imStudio);
     expect(texteImProfil(imStudio, kontext, "rechnung", STUDIO, "")).toEqual(leer);
     expect(texteImProfil(leer, kontext, "rechnung", null, null)).toEqual(leer);
-    // Der Text der Firma, aus Versehen unter dem Studio, gilt als selbst geschrieben und bliebe stehen; deshalb gleich beim Vorbelegen
-    expect(texteImProfil(leer, kontext, "rechnung", STUDIO, FIRMA)).toEqual(leer);
+    // Der Kopftext der Firma im Profil Studio ist nicht dessen Standard: Er gilt als selbst geschrieben und bleibt; deshalb wird gleich
+    // beim Vorbelegen gewechselt
+    const kanzlei = { ...studio, text: "Von der Kanzlei", letterheadProfileId: KANZLEI };
+    expect(texteImProfil(leer, { ...kontext, textBlocks: [...kontext.textBlocks, kanzlei] }, "rechnung", STUDIO, KANZLEI)).toEqual(leer);
   });
 });

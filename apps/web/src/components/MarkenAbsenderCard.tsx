@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
+import { hatAbsender } from "../lib/marken-versand.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { sendMarkenTestMail } from "../server/functions/mail.ts";
@@ -27,7 +28,6 @@ interface Zugang {
   reminderTo: string;
 }
 
-const hatAbsender = (row: Absender) => Boolean(row.mailFromAddress || row.mailFromName || row.mailReplyTo);
 const adresseProblem = (wert: string) => (wert.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wert.trim()) ? "Keine gültige E-Mail-Adresse." : null);
 
 /**

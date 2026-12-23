@@ -15,6 +15,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { hatVorlagen } from "../lib/marken-versand.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { saveMailTemplatesFn, type getMailSettings } from "../server/functions/mail.ts";
@@ -80,7 +81,7 @@ function useMarkenVorlagen(markenprofile: Markenprofil[]) {
     setVorlagen: (templates: MailTemplates) => eigene && setMarken((alle) => ({ ...alle, [eigene.id]: templates })),
     /** Nur geänderte; ein inzwischen gelöschtes Profil fällt weg */
     geaendert: markenprofile.flatMap((p) => (marken[p.id] ? [{ id: p.id, templates: marken[p.id]! }] : [])),
-    waehlbar: markenprofile.length > 1 || markenprofile.some((p) => Object.keys(p.mailTemplates).length > 0),
+    waehlbar: markenprofile.length > 1 || markenprofile.some(hatVorlagen),
   };
 }
 

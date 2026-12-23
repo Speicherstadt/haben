@@ -49,6 +49,7 @@ import { getEnableBankingSettings } from "../../server/functions/bank.ts";
 import { ABRUF_ANBIETER, ABRUF_ERGEBNISSE } from "../../lib/abrufprotokoll.ts";
 import { COMPANY_FIELD_LABEL, type CompanyField } from "../../lib/company-fields.ts";
 import { isoDatum } from "../../lib/listen-zeitraum.ts";
+import { hatAbsender, hatVorlagen } from "../../lib/marken-versand.ts";
 import { SETTINGS_AREAS, settingsAreas, type SettingsArea } from "../../lib/settings-areas.ts";
 import { getCompany, getExchangeRates } from "../../server/functions/company.ts";
 import reportStyles from "../../styles/auswertungen.css?url";
@@ -312,7 +313,7 @@ function SettingsPage() {
           )}
           {bereich === "email" && (
             <>
-              <MailCard data={mail} marken={markenprofile.length > 1} />
+              <MailCard data={mail} marken={markenprofile.some((p) => hatAbsender(p) || hatVorlagen(p))} />
               <MarkenAbsenderCard profile={markenprofile} zugang={mail.settings} companyName={mail.companyName} />
               <MailTemplatesCard data={mail} markenprofile={markenprofile} />
               <InboxCard data={inbox} />
