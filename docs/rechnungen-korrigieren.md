@@ -106,10 +106,10 @@ Gebucht wird je Seite eine Buchung über das Verrechnungskonto, das danach auf n
 | Rechnung | 1590 Verrechnungskonto (SKR04 1370) | 1400 Forderungen (SKR04 1200) |
 | Korrektur | 1400 Forderungen (SKR04 1200) | 1590 Verrechnungskonto (SKR04 1370) |
 
-Die Verrechnung trägt keine eigene Umsatzsteuer: Die Minderung hängt an der Korrektur (§ 17 Abs. 1 UStG). In der EÜR ist sie kein Zufluss (§ 11 EStG); in offenen Posten und Mahnwesen zählt sie wie eine Zahlung. Aufgehoben wird im selben Abschnitt mit Datum und Grund, gebucht am Tag der Aufhebung.
+Die Verrechnung trägt keine eigene Umsatzsteuer: Die Minderung hängt an der Korrektur (§ 17 Abs. 1 UStG). Hast du bei Soll vorher Skonto oder einen Forderungsausfall ausgebucht, verteilt Haben dessen Umsatzsteuer mit der Verrechnung neu auf die verbliebenen Steuersätze: am Tag der Ausbuchung, in einem abgeschlossenen Jahr am Tag der Verrechnung. In der EÜR ist die Verrechnung kein Zufluss (§ 11 EStG); in offenen Posten und Mahnwesen zählt sie wie eine Zahlung. Aufgehoben wird im selben Abschnitt mit Datum und Grund, gebucht am Tag der Aufhebung.
 
-**Ältere Zahlungen nach einer Verrechnung:** Frühere Versionen verteilten sie bei der Umsatzsteuer auch auf einen Steuersatz, den die Korrektur schon ganz zurückgenommen hatte. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt solche Rechnungen mit Monat und beiden Beträgen. Von selbst bucht Haben nichts um:
+**Ältere Zahlungen und Ausbuchungen nach einer Verrechnung:** Frühere Versionen verteilten ihre Umsatzsteuer auch auf einen Steuersatz, den die Korrektur schon ganz zurückgenommen hatte. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt solche Rechnungen mit Monat und beiden Beträgen. Von selbst bucht Haben nichts um:
 
-- Die nächste Änderung an der Rechnung berichtigt die Umsatzsteuer mit, etwa eine Zahlung, eine Ausbuchung, eine Korrektur oder die Schlussrechnung. Steht keine an, hebst du die Zahlung auf und ordnest sie neu zu.
-- Gebucht wird am Tag der alten Zahlung. War die Voranmeldung für diesen Monat schon gesendet, gibst du sie berichtigt ab.
-- Liegt die Zahlung in einem abgeschlossenen Jahr, lässt sie sich nicht aufheben. Eine andere Änderung bucht die Berichtigung dann ins offene Jahr.
+- Die nächste Änderung an der Rechnung berichtigt die Umsatzsteuer mit, etwa eine Zahlung, eine Ausbuchung, eine Korrektur oder die Schlussrechnung. Steht keine an, hebst du die Zahlung oder Ausbuchung auf und erfasst sie neu.
+- Gebucht wird am Tag der alten Zahlung oder Ausbuchung. War die Voranmeldung für diesen Monat schon gesendet, gibst du sie [berichtigt](umsatzsteuer.md#berichtigte-anmeldung) ab.
+- Liegt die Zahlung in einem abgeschlossenen Jahr, lässt sie sich nicht aufheben. Eine andere Änderung bucht die Berichtigung dann ins offene Jahr; danach nennt der Abgleich die Rechnung nicht mehr. Die Umsatzsteuererklärung des abgeschlossenen Jahres bleibt falsch. Ob du sie berichtigst ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)) und wie der Betrag dann im offenen Jahr zu behandeln ist, klärst du vor der Änderung mit deiner Steuerberatung.
