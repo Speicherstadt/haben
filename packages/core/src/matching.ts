@@ -386,5 +386,6 @@ export * from "./matching-amazon.ts";
 export * from "./matching-direkt.ts";
 export * from "./matching-eindeutig.ts";
 export * from "./matching-gruende.ts";
+export * from "./matching-referenz.ts";
 export * from "./matching-rueckbuchung.ts";
 export { purposeContainsNumber } from "./matching-text.ts";
