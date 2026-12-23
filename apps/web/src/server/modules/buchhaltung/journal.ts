@@ -90,7 +90,11 @@ export function knownAccounts(kontenrahmen: Kontenrahmen): Record<string, string
  * Namen (#3761), auch die eigenen Bank-Sachkonten
  */
 export async function kontenZurAuswahl(kontenrahmen: Kontenrahmen): Promise<Record<string, string>> {
-  const geldkonten = (await loadGeldkontoNamen())[kontenrahmen];
+  return kontenMitGeldkonten(kontenrahmen, (await loadGeldkontoNamen())[kontenrahmen]);
+}
+
+/** Wie kontenZurAuswahl, mit schon gelesenen Namen */
+export function kontenMitGeldkonten(kontenrahmen: Kontenrahmen, geldkonten: ReadonlyMap<string, string>): Record<string, string> {
   const benannt = [...geldkonten].map(([account, name]) => [account, mitGeldkontoName(accountName(kontenrahmen, account), name)] as const);
   return { ...knownAccounts(kontenrahmen), ...Object.fromEntries(benannt) };
 }

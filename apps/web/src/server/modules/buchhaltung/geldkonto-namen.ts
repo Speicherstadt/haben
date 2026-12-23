@@ -1,5 +1,5 @@
 import { geldkontoNamen, mitGeldkontoName, type Kontenrahmen } from "@haben/core";
-import { isNull } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 
 /*
@@ -7,14 +7,25 @@ import { db, schema } from "../../db/index.ts";
  * umbenanntes Konto heißt auch an alten Buchungen so. Exporte nehmen weiter accountName.
  */
 
+const a = schema.bankAccounts;
+const spalten = { name: a.name, ledgerIndex: a.ledgerIndex, bankLedgerIndex: a.bankLedgerIndex, cardClearingAccount: a.cardClearingAccount };
+
 /** Je Kontenrahmen Nummer → Name; ein ausgeschlossenes Konto (#462) gehört nicht zur Firma */
 export async function loadGeldkontoNamen(): Promise<Record<Kontenrahmen, Map<string, string>>> {
-  const a = schema.bankAccounts;
-  const konten = await db
-    .select({ name: a.name, ledgerIndex: a.ledgerIndex, bankLedgerIndex: a.bankLedgerIndex, cardClearingAccount: a.cardClearingAccount })
-    .from(a)
-    .where(isNull(a.excludedAt));
+  const konten = await db.select(spalten).from(a).where(isNull(a.excludedAt));
   return { SKR03: geldkontoNamen("SKR03", konten), SKR04: geldkontoNamen("SKR04", konten) };
+}
+
+/** Kontenrahmen der Firma und die Namen ihrer Geldkonten in einer Abfrage, für die Schnellsuche (#617) */
+export async function kontenrahmenMitGeldkontoNamen(): Promise<{ kontenrahmen: Kontenrahmen; namen: Map<string, string> }> {
+  const rows = await db
+    .select({ kontenrahmen: schema.company.kontenrahmen, konto: spalten })
+    .from(schema.company)
+    .leftJoin(a, isNull(a.excludedAt))
+    .where(eq(schema.company.id, 1));
+  const kontenrahmen = rows[0]?.kontenrahmen ?? "SKR03";
+  const konten = rows.flatMap((row) => (row.konto === null ? [] : [row.konto]));
+  return { kontenrahmen, namen: geldkontoNamen(kontenrahmen, konten) };
 }
 
 /** Zeilen einer Liste mit dem Namen des Kontos aus „Bank“ hinter der Bezeichnung */

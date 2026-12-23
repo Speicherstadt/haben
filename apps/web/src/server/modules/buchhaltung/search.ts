@@ -5,7 +5,8 @@ import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { suchformIlike, suchformMuster } from "../../db/volltext.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
-import { kontenZurAuswahl } from "./journal.ts";
+import { kontenrahmenMitGeldkontoNamen } from "./geldkonto-namen.ts";
+import { kontenMitGeldkonten } from "./journal.ts";
 
 function normalizeForMatch(value: string): string {
   return value
@@ -14,9 +15,10 @@ function normalizeForMatch(value: string): string {
     .toLowerCase();
 }
 
-async function companyKontenrahmen(): Promise<"SKR03" | "SKR04"> {
-  const [row] = await db.select({ kontenrahmen: schema.company.kontenrahmen }).from(schema.company).limit(1);
-  return row?.kontenrahmen ?? "SKR03";
+/** Kontenrahmen und Konten zur Auswahl; die eigenen Konten werden davor gelesen */
+async function sachkonten(): Promise<{ frame: Kontenrahmen; konten: Record<string, string> }> {
+  const [, { kontenrahmen, namen }] = await Promise.all([refreshOwnAccountNames(), kontenrahmenMitGeldkontoNamen()]);
+  return { frame: kontenrahmen, konten: kontenMitGeldkonten(kontenrahmen, namen) };
 }
 
 /** Konten der selbst geschuldeten Umsatzsteuer und der Vorsteuer daraus (§ 13b UStG, § 1a UStG) */
@@ -121,8 +123,7 @@ function bookingEntriesSelect(query: string, limit: number, konten: Record<strin
  * In ein Objekt verpackt, weil ein `await` die Abfrage sonst gleich ausführen würde.
  */
 export async function bookingEntriesQuery(query: string, limit: number) {
-  await refreshOwnAccountNames();
-  return { select: bookingEntriesSelect(query, limit, await kontenZurAuswahl(await companyKontenrahmen())) };
+  return { select: bookingEntriesSelect(query, limit, (await sachkonten()).konten) };
 }
 
 /** Buchungen für die Befehlspalette (#617): Buchungstext, Konto, Betrag und Datum; auch für Steuerberatung */
@@ -252,9 +253,7 @@ function pauschalenPart(query: string, limit: number) {
  * Die Sachkonten kommen aus dem Kontenrahmen und den eigenen Konten, die vorher einmal gelesen werden.
  */
 export async function searchBuchhaltung(query: string, groups: readonly string[], limit = 5) {
-  const frame =
-    groups.includes("bookings") || groups.includes("accounts") ? (await Promise.all([refreshOwnAccountNames(), companyKontenrahmen()]))[1] : ("SKR03" as const);
-  const konten = groups.includes("bookings") || groups.includes("accounts") ? await kontenZurAuswahl(frame) : {};
+  const { frame, konten } = groups.includes("bookings") || groups.includes("accounts") ? await sachkonten() : { frame: "SKR03" as const, konten: {} };
   const found = await runSearchParts(
     partsFor(groups, {
       bookings: () => bookingsPart(query, limit, konten),
