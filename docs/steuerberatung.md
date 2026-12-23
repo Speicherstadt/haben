@@ -31,6 +31,8 @@ Nicht für die Steuerberatung sind:
 - Einstellungen, ELSTER-Zertifikat und PIN, Bankzugang, SEPA-Überweisungen, API-Tokens und die Verwaltung der Zugänge
 - Angebote, Auftragsbestätigungen, Bank, Kasse, Anlagen, Lohn, Umsatzsteuer, Jahreserklärungen, Finanzamt, Jahresabschluss und das Archiv aus dem Umzug; was davon für die Steuerberatung zählt, steht im Jahresarchiv
 
+Die Namen der Konten aus **Bank** sieht sie trotzdem, hinter der Kontobezeichnung in [Buchungen und Konten](buchhaltung.md#die-seite-buchungen) und in der Schnellsuche.
+
 ## Einladen
 
 Einladungen gibt es im Standardmodus. Im SSO-Modus entsteht der Zugang ohne Einladung, siehe [Im SSO-Modus](#im-sso-modus).

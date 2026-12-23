@@ -1,3 +1,4 @@
+import { systemSmtpUrl } from "./mail-env.ts";
 import { z } from "zod";
 import { parseOrigin } from "@haben/core";
 import { parseNetwork } from "@speicherstadt/auth-security/ip";
@@ -162,6 +163,8 @@ export const envSchema = z
       .url()
       .optional()
       .meta({ ebene: "betreiber", description: "Quelle der Typst-Pakete für eigene Belegvorlagen. Standard ist Typst Universe." }),
+    HABEN_SYSTEM_SMTP_URL: systemSmtpUrl,
+    HABEN_SYSTEM_MAIL_FROM: z.email().optional().meta({ ebene: "betreiber", description: "Absender des Systemversands an den Inhaber." }),
     ANTHROPIC_API_KEY: z.string().optional().meta({ ebene: "instanz", geheim: true, description: "Schlüssel für die KI-Auslesung von Belegen mit Claude." }),
     EXTRACTION_PROVIDER: z.enum(["anthropic", "openai-compatible"]).optional().meta({
       ebene: "instanz",
@@ -327,6 +330,13 @@ export const envSchema = z
           message: "nicht zusammen mit HABEN_FIRMEN; mit Firmenportal kommt die Liste aus dem Firmenportal",
         });
       }
+    }
+    if (Boolean(value.HABEN_SYSTEM_SMTP_URL) !== Boolean(value.HABEN_SYSTEM_MAIL_FROM)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [value.HABEN_SYSTEM_SMTP_URL ? "HABEN_SYSTEM_MAIL_FROM" : "HABEN_SYSTEM_SMTP_URL"],
+        message: "fehlt für den Systemversand",
+      });
     }
     const local = value.EXTRACTION_PROVIDER === "openai-compatible" || (!value.EXTRACTION_PROVIDER && value.EXTRACTION_BASE_URL);
     if (local && !value.EXTRACTION_BASE_URL) {
