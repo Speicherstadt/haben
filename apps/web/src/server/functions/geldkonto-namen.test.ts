@@ -51,10 +51,10 @@ describe.skipIf(!testDatabaseUrl)("Namen der Geldkonten in Buchungen und Konten 
     await sql`insert into bank_accounts (name, purpose, card_clearing_account) values ('Reisekarte', 'kreditkarte', true)`;
   }
 
-  async function buche(kontenrahmen: "SKR03" | "SKR04", text: string, soll: string, haben: string) {
+  async function buche(kontenrahmen: "SKR03" | "SKR04", text: string, soll: string, haben: string, datum = "2026-03-10") {
     await sql.begin(async (tx) => {
       const [je] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
-        values ('2026-03-10', ${text}, 'manuell', gen_random_uuid(), ${kontenrahmen}) returning id`;
+        values (${datum}, ${text}, 'manuell', gen_random_uuid(), ${kontenrahmen}) returning id`;
       await tx`insert into journal_lines (entry_id, account, debit, credit) values (${je!.id}, ${soll}, 500, 0), (${je!.id}, ${haben}, 0, 500)`;
       await tx`update journal_entries set locked_at = now() where id = ${je!.id}`;
     });
@@ -125,6 +125,36 @@ describe.skipIf(!testDatabaseUrl)("Namen der Geldkonten in Buchungen und Konten 
       expect(treffer.accounts?.hits.map((a) => [a.account, a.name])).toContainEqual(["1201", "Bank (Rücklage)"]);
       expect(treffer.bookings?.hits.map((b) => b.description)).toEqual(["Übertrag"]);
     }
+  });
+
+  it("nennt in der Schnellsuche kein ausgeschlossenes Konto", async () => {
+    await firma("SKR03", "ist");
+    await buche("SKR03", "Übertrag", "1201", "1200");
+    await sql`update bank_accounts set excluded_at = now() where name = 'Rücklage'`;
+    const treffer = await buchhaltung.searchBuchhaltung("Rücklage", ["accounts", "bookings"]);
+    expect(treffer.accounts?.hits).toEqual([]);
+    expect(treffer.bookings?.hits).toEqual([]);
+  });
+
+  it("SKR04: findet in der Schnellsuche Konto und Buchungen unter den Nummern des Rahmens", async () => {
+    await firma("SKR04", "soll");
+    await buche("SKR04", "Übertrag", "1801", "1800");
+    const treffer = await buchhaltung.searchBuchhaltung("Rücklage", ["accounts", "bookings"]);
+    expect(treffer.accounts?.hits.map((a) => [a.account, a.name])).toEqual([["1801", "Bank (Rücklage)"]]);
+    expect(treffer.bookings?.hits.map((b) => b.description)).toEqual(["Übertrag"]);
+  });
+
+  it("nennt den Namen nach dem Wechsel des Kontenrahmens auch an den alten Buchungen", async () => {
+    await firma("SKR03", "ist");
+    // Wechseln geht nur zum Jahreswechsel: Die Buchung liegt im Vorjahr
+    await buche("SKR03", "Übertrag", "1201", "1200", "2025-03-10");
+    await sql`update company set kontenrahmen = 'SKR04'`;
+    const eintraege = await (journal.getJournal as unknown as Aufruf<{ lines: Zeile[] }[]>)({ data: { year: 2025, month: 3 } });
+    expect(eintraege.flatMap((e) => e.lines.map((l) => l.name))).toContain("Bank (Rücklage)");
+    const { rows } = await (ledger.getSaldenliste as unknown as Aufruf<{ rows: Zeile[] }>)({ data: { year: 2025, period: "jahr" } });
+    expect(rows.find((r) => r.account === "1201")?.name).toBe("Bank (Rücklage)");
+    const blatt = await (ledger.getKontenblatt as unknown as Aufruf<{ name: string }>)({ data: { account: "1201", year: 2025, period: "jahr" } });
+    expect(blatt.name).toBe("Bank (Rücklage)");
   });
 
   it("lässt die Bezeichnungen für CSV und andere Exporte unverändert", async () => {
