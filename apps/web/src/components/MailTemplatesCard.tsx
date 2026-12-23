@@ -84,34 +84,43 @@ function useMarkenVorlagen(markenprofile: Markenprofil[]) {
   };
 }
 
+/** Was gerade offen ist: Sprache, Belegart und Vorlage; `nurVorgabe` lässt die benannten weg */
+function useVorlagenAuswahl(named: readonly MailNamedTemplate[], nurVorgabe: boolean) {
+  const [language, setLanguage] = useState<MailLanguage>("de");
+  const [kind, setKind] = useState<MailTemplateKind>("rechnung");
+  /** gewählte Vorlage: null die Vorgabe, sonst die Kennung einer benannten */
+  const [selected, setSelected] = useState<string | null>(null);
+  const kinds = artenFuer(language);
+  const current = kinds.includes(kind) ? kind : "rechnung";
+  const ownNamed = named.filter((t) => t.kind === current && t.language === language).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const active = nurVorgabe ? null : (ownNamed.find((t) => t.id === selected) ?? null);
+  const oeffnen = (l: MailLanguage, k: MailTemplateKind, id: string | null = null) => {
+    setLanguage(l);
+    setKind(k);
+    setSelected(id);
+  };
+  return { language, kinds, current, ownNamed, active, oeffnen };
+}
+
 function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["settings"]>; markenprofile: Markenprofil[] }) {
   const router = useRouter();
   const save = useServerFn(saveMailTemplatesFn);
   const [templates, setTemplates] = useState<MailTemplates>(stored.templates ?? {});
   const [named, setNamed] = useState<MailNamedTemplate[]>(stored.namedTemplates ?? []);
   const marke = useMarkenVorlagen(markenprofile);
-  const [language, setLanguage] = useState<MailLanguage>("de");
-  const [kind, setKind] = useState<MailTemplateKind>("rechnung");
-  /** gewählte Vorlage: null die Vorgabe, sonst die Kennung einer benannten */
-  const [selected, setSelected] = useState<string | null>(null);
+  // Benannte Vorlagen gelten für alle Marken; beim Markenprofil gibt es nur die Vorgabe
+  const { language, kinds, current, ownNamed, active, oeffnen } = useVorlagenAuswahl(named, marke.vorlagen !== null);
   const choice = useRef<HTMLDivElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const action = useAction();
 
-  const kinds = artenFuer(language);
-  const current = kinds.includes(kind) ? kind : "rechnung";
-  const ownNamed = named.filter((t) => t.kind === current && t.language === language).sort((a, b) => a.name.localeCompare(b.name, "de"));
-  // Benannte Vorlagen gelten für alle Marken; beim Markenprofil gibt es nur die Vorgabe
-  const active = marke.vorlagen ? null : (ownNamed.find((t) => t.id === selected) ?? null);
   // Die erste Vorlage mit falschem Namen; beim Speichern schaltet die Karte zu ihr um, damit der Fehler am Feld steht
   const invalid = named.find((t) => namedMailTemplateProblem(t, named));
   const { form, error, check } = useSubmitCheck({ name: invalid ? namedMailTemplateProblem(invalid, named) : null });
 
   const show = (t: MailNamedTemplate) => {
     marke.setProfil(null);
-    setLanguage(t.language);
-    setKind(t.kind);
-    setSelected(t.id);
+    oeffnen(t.language, t.kind, t.id);
   };
 
   function onSubmit(event: FormEvent) {
@@ -129,7 +138,7 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
     const draft = { id: crypto.randomUUID(), kind: current, language, subject: "", body: "" };
     flushSync(() => {
       setNamed((list) => [...list, { ...draft, name: freeName(list, draft) }]);
-      setSelected(draft.id);
+      oeffnen(language, current, draft.id);
     });
     nameInput.current?.select();
   }
@@ -137,7 +146,7 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
   function removeActive() {
     flushSync(() => {
       setNamed((list) => list.filter((t) => t.id !== active?.id));
-      setSelected(null);
+      oeffnen(language, current);
     });
     choice.current?.querySelectorAll<HTMLElement>("[role=combobox]")[1]?.focus();
   }
@@ -148,16 +157,7 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
     <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={onSubmit} noValidate aria-label="E-Mail-Vorlagen">
       <TemplatesIntro />
       {marke.waehlbar && <VorlagenMarke profile={markenprofile} profil={marke.profil} onChange={marke.setProfil} />}
-      <Optionsfelder
-        label="Sprache der Vorlage"
-        options={SPRACHEN}
-        value={language}
-        onChange={(l) => {
-          setLanguage(l);
-          setKind(current);
-          setSelected(null);
-        }}
-      />
+      <Optionsfelder label="Sprache der Vorlage" options={SPRACHEN} value={language} onChange={(l) => oeffnen(l, current)} />
       <TemplateSelectors
         choice={choice}
         kinds={kinds}
@@ -167,11 +167,8 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
         named={marke.vorlagen ? null : named}
         ownNamed={ownNamed}
         activeId={active?.id ?? null}
-        onKind={(k) => {
-          setKind(k);
-          setSelected(null);
-        }}
-        onSelect={setSelected}
+        onKind={(k) => oeffnen(language, k)}
+        onSelect={(id) => oeffnen(language, current, id)}
       />
       {active ? (
         <NamedFields
