@@ -310,8 +310,7 @@ Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kund
 | Letzte Rechnung bis | optional. Danach entstehen keine Rechnungen mehr, und die Vorlage wird inaktiv. |
 | Leistungszeitraum | **Laufender Zeitraum:** ab dem Rechnungsmonat (Vorauszahlung). **Vergangener Zeitraum:** die Monate davor (Abrechnung). **Bis zum Rechnungsmonat** (bei Wochen **Bis zum Rechnungsdatum**): bis einschließlich Rechnungsmonat. **Kein Leistungszeitraum:** es gilt das Rechnungsdatum. |
 | Am Termin | **Als Entwurf anlegen:** du prüfst und schreibst selbst fest. **Sofort festschreiben:** Nummer, PDF, E-Rechnung und Buchung. **Festschreiben und per E-Mail senden** schickt sie dazu an den Kunden ([Versand](#per-e-mail-versenden)). Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen. |
-| Kunde, Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
-| Ansprechpartner | nur bei Kunden mit [Ansprechpartnern](kontakte.md#ansprechpartner). Die gewählte Person steht auf jeder neuen Rechnung, wie im Rechnungseditor. Hat der Kunde genau eine aktive, ist sie gleich ausgewählt, auch wenn du in einer gespeicherten Vorlage den Kunden wechselst. |
+| Kunde, [Ansprechpartner](kontakte.md#ansprechpartner), Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
 | Zahlungsart | Überweisung oder SEPA-Lastschrift ([Lastschrift](rechnungen-zahlung.md#lastschrift)) |
 | Markenprofil | nur mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile): **wie beim Kunden** (ab Werk, auch bei Vorlagen aus der [REST-API](api.md#wiederkehrende-rechnungen)) nimmt bei jedem Termin das Profil am Kontakt, sonst gilt das gewählte |
 
